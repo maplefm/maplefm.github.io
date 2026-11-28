@@ -597,8 +597,7 @@ async function typicalIndex(env) {
     const o = { name: r.item, typical: Math.round(r.typ), basis: r.basis || null, equip: !!r.equip };
     by.set(r.item.toLowerCase(), o); by.set(shown(r.item).toLowerCase(), o);
   });
-  let at = 0; try { const pub = await fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json", { cf: { cacheTtl: 120, cacheEverything: true } }); at = Date.parse(pub.headers.get("last-modified") || "") || 0; } catch (e) {}
-  TYPX = { by, updated: new Date(at || Date.now()).toISOString() }; TYPX_AT = Date.now();
+  TYPX = { by, updated: SUMMARY_AT ? new Date(SUMMARY_AT).toISOString() : null }; TYPX_AT = Date.now();
   return TYPX;
 }
 async function typicalPrices(req, env, url) {
@@ -1584,6 +1583,7 @@ async function knownItem(env, q) {
   const m = DBN.filter((n) => { const ws = norm(n).split(/[^a-z0-9%]+/); return qw.every((w) => ws.some((x) => x.startsWith(w))); });
   return m.length === 1 ? m[0] : "";
 }
+let SUMMARY_AT = 0;   // when the board behind summaryRows was made (ms), for answers that say how fresh a price is
 async function summaryRows(env) {
   // two copies of the board: the vault's has roll prices and cheapest asks, the public one is sometimes a pump pass
   // newer. Answers use whichever is newer, with the vault's extra fields kept, so /price and !price match the site.
@@ -1595,6 +1595,7 @@ async function summaryRows(env) {
     const extra = {}; v.rows.forEach((r) => { if (r && r.item) extra[r.item] = r; });
     sm = { at: pub.at, rows: pub.rows.map((r) => { const x = extra[r && r.item]; if (!x) return r; const o = Object.assign({}, r); for (const k of ["rt", "ra", "rk", "best", "bestS", "deal", "equip"]) if (o[k] == null && x[k] != null) o[k] = x[k]; return o; }) };
   }
+  if (sm && sm.at) SUMMARY_AT = sm.at;
   return sm && Array.isArray(sm.rows) ? sm.rows.filter((r) => r && r.item && !/\u2026$|^scroll: |\|/i.test(r.item)) : [];
 }
 
