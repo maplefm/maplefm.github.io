@@ -16,6 +16,11 @@ def own(name):
     return format(x, "08x") in OWNH
 
 STREAMS = set()
+# scanners the owner pays outside Club FM (data/pay.json): never on the ladder, in tiers or rank-up posts
+try: _PAY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "pay.json"), encoding="utf-8"))
+except Exception: _PAY = {}
+OFF_TAGS = {str(t)[:4] for t in _PAY.get("unpaid_tags") or []}
+OFF_NAMES = {str(n) for n in _PAY.get("off_ladder_names") or []}
 OLDOWN = "2e55a9a5"   # the owner's old scanner name, as a fingerprint; its days fold into Maya
 
 def fp(name):
@@ -31,6 +36,7 @@ def tally(data_dir):
         except Exception: continue
         if not isinstance(docs, list): continue
         for d in docs:
+            if not name and (str(d.get("inbox") or "")[:4] in OFF_TAGS or str(d.get("who") or "") in OFF_NAMES): continue
             who = name or d.get("by") or d.get("who") or "Guest"
             who = str(who)[:24]
             if fp(who) == OLDOWN: who = "Maya"
@@ -95,6 +101,7 @@ def main():
             new = [c["s"], len(c["h"]), c["r"]]
             old = w.get(day, [0, 0, 0])
             w[day] = [max(a, b) for a, b in zip(old, new)]
+    for k in [k for k in led["who"] if k in OFF_NAMES]: del led["who"][k]
     led["stream"] = sorted(set(led.get("stream", [])) | STREAMS)
     if json.dumps(led["who"], sort_keys=True) == before:
         print("no change"); return
