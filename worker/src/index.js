@@ -791,7 +791,10 @@ async function inboxSimple(req, env) {
   for (let k = 0; k < parts.length; k++) {
     const m = { v: 3, id: sid, nm: SHOW_AS[myTag] || b.source, ign: "", ver: "simple.2", seq, k, n: parts.length, z: parts[k],
       sig: await hmacHexKey(key, [sid, seq, k, parts.length, parts[k]].join("|")), reg: key };
+    // what the post said about stats, for the admin feed (unsigned): items sent with a stats object, stat names not read, popups dropped as blank
+    const sd = ["stats_sent:" + b.items.filter((it) => it && it.stats != null).length].concat(blankStats ? ["stats_blank:" + blankStats] : [], [...new Set(notes.flatMap((x) => x.stats_ignored))].slice(0, 6).map((x) => "stat?" + String(x).slice(0, 18)));
     if (k === 0 && (unknown.post.length || Object.keys(unknown.items).length)) m.unk = [...new Set(unknown.post.concat(Object.keys(unknown.items)))].slice(0, 20);   // for the admin feed, not signed
+    if (k === 0) m.sd = sd;
     const msg = JSON.stringify(m);
     await env.INBOX_DB.prepare("INSERT INTO posts (t, msg) VALUES (?, ?)").bind(Date.now(), msg).run();
     await fastPut(env, msg, blocked);
@@ -824,7 +827,8 @@ async function liveDecode(rows) {
     const tag = /^[0-9a-f]{16}$/.test(String(m.id || "")) ? (await sha256hex("fm-inbox:" + m.id)).slice(0, 4) : "????";
     const ver = String(m.ver || ""), tool = /^simple/.test(ver) ? "partner" : m.via === "b" ? "browser" : "watcher";
     const o = { id, t: g.t, tag, name: String(m.nm || m.ign || "").slice(0, 16) || "Guest-" + tag, tool, ver: ver.slice(0, 16), parts: g.n, docs: null, error: "",
-      unk: Array.isArray(m.unk) ? m.unk.map((x) => String(x).slice(0, 24)).slice(0, 20) : [] };
+      unk: Array.isArray(m.unk) ? m.unk.map((x) => String(x).slice(0, 24)).slice(0, 20) : [],
+      sd: Array.isArray(m.sd) ? m.sd.map((x) => String(x).slice(0, 24)).slice(0, 8) : [] };
     if (Object.keys(g.parts).length < g.n) o.error = "waiting for " + (g.n - Object.keys(g.parts).length) + " more part(s)";
     else {
       try {
@@ -889,7 +893,7 @@ async function adminLiveFeed(env, url) {
       worlds[lr.world] = 1; if (lr.ch) chs[lr.ch] = 1; if (lr.room) rooms[lr.room] = 1; if (lr.seller) sellers[lr.seller] = (sellers[lr.seller] || 0) + 1; if (lr.store) stores[lr.store] = 1;
     }));
     const kinds = [...new Set((p.docs || []).map((d) => /chat/.test(d.src) ? "chat" : "shops"))];
-    return { id: p.id, t: p.t, name: p.name, tag: p.tag, tool: p.tool, ver: p.ver, error: p.error, unk: p.unk || [], rows: n, kinds, worlds: Object.keys(worlds), chs: Object.keys(chs).map(Number).sort((a, b) => a - b).slice(0, 12),
+    return { id: p.id, t: p.t, name: p.name, tag: p.tag, tool: p.tool, ver: p.ver, error: p.error, unk: p.unk || [], sd: p.sd || [], rows: n, kinds, worlds: Object.keys(worlds), chs: Object.keys(chs).map(Number).sort((a, b) => a - b).slice(0, 12),
       rooms: Object.keys(rooms).slice(0, 8), sellers: Object.keys(sellers).length, sellerTop: Object.keys(sellers).slice(0, 4), stores: Object.keys(stores).slice(0, 4), flags };
   });
   // scanning now: every sender in the last hour, active when heard from in the last 15 minutes
