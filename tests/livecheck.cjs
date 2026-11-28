@@ -27,3 +27,4 @@ const pw = require('playwright'); const { devices } = pw; const chromium = pw[pr
   const bad = ['phone', 'desktop'].some((m) => !out[m].rows || !out[m].searchRows || out[m].errors.length) || out.pageErrors.length || Object.keys(out).some((k) => /^https/.test(k) && out[k].status !== 200);
   if (bad) { console.log('FAILED'); process.exit(1); }
 })();
+// run 2026-11-28T22:04:30Z: new front page
