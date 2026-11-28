@@ -695,7 +695,8 @@ async function inboxSimple(req, env) {
   if (!b || typeof b !== "object") bad.push("body is not JSON");
   else {
     if (!str(b.source, 16)) bad.push("source: 1 to 16 characters");
-    if (b.world != null && !["Windia", "Zenith"].includes(b.world)) bad.push("world: Windia or Zenith");
+    // the world, any case and spacing ("zenith", " Zenith "): the site keeps Windia and Zenith apart
+    if (b.world != null) { const wn = String(b.world).trim().toLowerCase(); if (wn === "windia" || wn === "zenith") b.world = wn === "zenith" ? "Zenith" : "Windia"; else bad.push("world: Windia or Zenith (got " + JSON.stringify(String(b.world).slice(0, 24)) + ")"); }
     if (!str(b.seller, 24)) bad.push("seller: 1 to 24 characters");
     if (b.channel != null && !int(b.channel, 1, 40)) bad.push("channel: a whole number from 1 to 40");
     if (b.room != null && !str(b.room, 40)) bad.push("room: 1 to 40 characters");
