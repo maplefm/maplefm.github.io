@@ -30,6 +30,12 @@
   // scanners the owner pays outside Club FM (data/pay.json unpaid_tags): their scans count everywhere else, but they
   // never appear on the ladder, in tiers or in rank-up notices
   var OFF_LADDER = { "7dae": 1 };
+  // the partner's stat reads lack crit, crit damage and base vs bonus: shown on his listings, never used to price rolls
+  // or an equip's headline, whichever way they reached the listing (his own read, or carried onto a sale)
+  // Only on items that carry crit or crit damage (in the item list or on any read of the item): there a +1 crit pair
+  // reads as a plain one in his feed (Work Gloves went from 3.5K to 341K typical on Nov 28). Elsewhere his reads count.
+  var CRITI = {};
+  function pxp(l) { return !!(l && (l.xp || l.who === "Partner" || l.who === "VioletScanner") && CRITI[l.i]); }
   function sure(l) { return l && (l.who === "Partner" || l.who === "VioletScanner"); }   // the partner's names are taken as fact
   function offLadder(s) { return !!OFF_LADDER[String(s && s.inbox || "").replace("fast-", "").slice(0, 4)]; }
   // trade chat rows read wrong before a reader fix, corrected by hand: seller|item as read|price -> real item
@@ -918,6 +924,9 @@
         var sp0 = splitTier(name); if ((sp0.t || cn.tl) && !tieredBase(sp0.b)) { name = sp0.b; cn = { n: cn.n, tl: false }; }   // a tier pinned on a scroll that has none
         if (/^scroll$/i.test(name)) name = "Scroll\u2026";                                                                  // just "Scroll": the real name was cut off
         var l = { i: name, raw: r.i, tl: cn.tl, s: r.s, p: r.p, q: set ? 1 : qty, u: set ? r.p : r.p / qty, n: set ? r.q || 0 : 0, so: so, b: r.k === "b", r: room, c: r.c || 0, t: t, tx: !!r.t, chat: chat, ns: !!((chat && r.ns) || (stream && r.su)), who: by, stream: stream, sk: by + "|" + r.s + "|" + s.at, x: r.x || null, xt: r.xt || null, v: r.v || "", vt: r.vt || 0, xn: r.xn || "", xj: r.xj || "", mg: chat && /^(sm|m|im)$/.test(r.mg || "") ? r.mg : "", sn: chat ? 1 : 0 };
+        // the partner's tool sends stat lines without crit, crit damage or base vs bonus, so a +1 crit pair reads as a
+        // plain one: his stats show on the listing but never price a roll or an equip's headline (l.xp)
+        if (l.x && (by === "Partner" || by === "VioletScanner")) l.xp = 1;
         if (r.sh && !chat) l.sh = String(r.sh).slice(0, 60);                                  // the shop's title (partner feed)
         if (typeof r.sx === "number" && typeof r.sy === "number" && !chat) { l.sx = r.sx; l.sy = r.sy; }   // where it stands (map x, y)
         return l;
@@ -1267,7 +1276,7 @@
           var nx = Object.assign({}, l.x); sp.drop.forEach(function (k) { delete nx[k]; delete nx[k + "_b"]; if (nx._tip) { nx._tip = Object.assign({}, nx._tip); delete nx._tip[k]; } if (nx._tipx) { nx._tipx = Object.assign({}, nx._tipx); delete nx._tipx[k]; } });
           delete nx._ss; nx._dropped = sp.drop.slice(); l.x = nx;
         });
-        it.rolls = it.all.filter(function (x) { return !x.b && x.x && !x.pricey; }).map(function (x) { var p = rollPick(it.item, x); return { l: x, g: p ? sane(p.g, p.k) : null, k: p ? p.k : "", mv: p ? p.mv : {}, combo: p ? p.combo : "", su: slotsUsed(it.item, x) }; }).filter(function (r) { return r.g != null; }).sort(function (a, b) { return a.g - b.g || a.l.u - b.l.u; });
+        it.rolls = it.all.filter(function (x) { return !x.b && x.x && !pxp(x) && !x.pricey; }).map(function (x) { var p = rollPick(it.item, x); return { l: x, g: p ? sane(p.g, p.k) : null, k: p ? p.k : "", mv: p ? p.mv : {}, combo: p ? p.combo : "", su: slotsUsed(it.item, x) }; }).filter(function (r) { return r.g != null; }).sort(function (a, b) { return a.g - b.g || a.l.u - b.l.u; });
         // a copy whose stats no mix of real scrolls and a real drop roll can make was misread: it stays out of roll prices
         it.rollBad = 0;
         it.rolls = it.rolls.filter(function (r) { var sp = scrollSplit(it.item, r.l); if (sp && !sp.ok) { it.rollBad++; r.l.xodd = 1; return false; } return true; });
@@ -1291,14 +1300,14 @@
         // hovered could be a 10 ATT pair or a clean one, and a handful of those skews the price either way
         var bb = dbBase(it.item) || {}, rollable = it.cat === "Weapons" || Object.keys(bb).some(function (k) { return k !== "SLOTS" && !/^REQ/.test(k) && bb[k]; }) ||
           it.all.some(function (x) { return x.x && Object.keys(x.x).some(function (k) { return /^(ATT|MATT|STR|DEX|INT|LUK|WDEF|MDEF|ACC|AVOID|HP|MP|SPEED|JUMP)$/.test(k) && x.x[k] > 0; }); });
-        var hovS = it.sales.filter(function (x) { return x.x && !x.pricey && !x.b && now - x.t <= 14 * DAY && offL.indexOf(x) < 0; }).slice(0, 10);
+        var hovS = it.sales.filter(function (x) { return x.x && !pxp(x) && !x.pricey && !x.b && now - x.t <= 14 * DAY && offL.indexOf(x) < 0; }).slice(0, 10);
         if (plainS.length >= 3) {
           var pu = plainS.map(function (x) { return x.u; });
           it.typ = median(pu); it.lo = quant(pu, .25); it.hi = quant(pu, .75); it.typN = pu.length; it.typSet = plainS; it.basis = "clean"; it.moved = false;
         } else if (rollable && hovS.length >= 3) {
           var hu = hovS.map(function (x) { return x.u; });
           it.typ = median(hu); it.lo = quant(hu, .25); it.hi = quant(hu, .75); it.typN = hu.length; it.typSet = hovS; it.basis = "hovered"; it.moved = false;
-        } else if (rollable && it.typSet && it.typSet.some(function (x) { return !x.x; })) {
+        } else if (rollable && it.typSet && it.typSet.some(function (x) { return !x.x || pxp(x); })) {
           it.unreadTyp = true; it.conf = "lead";      // rests on sales nobody hovered: shown as rough, never a deal
         } else if (it.kind === "sale" && offL.length && it.typSet) {
           var keep = it.typSet.filter(function (x) { return offL.indexOf(x) < 0; });
@@ -1327,7 +1336,7 @@
       }
       // Last 3 avg follows the typical: on equips the scrolled sales (pricey, or a roll above base) stay out, so a
       // 15M pair of 10 ATT Work Gloves never lands in the 2,000 average of the plain ones
-      var l3 = it.sales.filter(function (x) { return !x.pricey && !(it.equip && x.x && rollOf(it.item, x) > 0) && !(it.equip && !x.x && it.typ && x.u > it.typ * 3); });
+      var l3 = it.sales.filter(function (x) { return !x.pricey && !(it.equip && x.x && !pxp(x) && rollOf(it.item, x) > 0) && !(it.equip && (!x.x || pxp(x)) && it.typ && x.u > it.typ * 3); });
       if (!l3.length) l3 = it.sales;
       it.last3 = l3.length ? median(l3.slice(0, 3).map(function (x) { return x.u; })) : 0;
       it.lastSale = it.sales[0] || null;
@@ -2657,7 +2666,8 @@
     return diff.length === 1 && /^(14|41|17|71)$/.test(diff[0]);
   }
   function sanitizeStats(L) {
-    CONS = {};
+    CONS = {}; CRITI = {};
+    L.forEach(function (l) { var x = l.x, b = dbBase(l.i) || {}; if ((x && (x.CRIT || x.CRITDMG)) || b.CRIT || b.CRITDMG) CRITI[l.i] = 1; });
     L.forEach(function (l) { var x = l.x; if (!x) return; BSTATS.forEach(function (k) { if (x[k]) { var bv = x[k + "_b"] != null ? x[k + "_b"] : x[k], key = l.i + "|" + k + "|" + bv; CONS[key] = (CONS[key] || 0) + 1; } }); });
     L.forEach(function (l) { if (!l.x) return; var f = statsFix(l.i, l.x); if (f !== l.x) { l.xbad = l.x; l.x = f; } });
     // Upgrades left that can't be right: more than the item comes with, or armour with more scrolled attack than its
@@ -2676,7 +2686,7 @@
     var by = {};
     // the same copy: same seller, same item, same price and bundle (the item was missing from this once, so two
     // different items one seller priced alike could share stats)
-    all.forEach(function (l) { if (!l.x || l.b || l.chat || l.x._ok) return; var k = String(l.s).toLowerCase() + "|" + String(l.i).toLowerCase() + "|" + l.u + "|" + (l.q || 1); (by[k] || (by[k] = [])).push(l); });
+    all.forEach(function (l) { if (!l.x || pxp(l) || l.b || l.chat || l.x._ok) return; var k = String(l.s).toLowerCase() + "|" + String(l.i).toLowerCase() + "|" + l.u + "|" + (l.q || 1); (by[k] || (by[k] = [])).push(l); });
     Object.keys(by).forEach(function (k) {
       var g = by[k]; if (g.length < 2) return;
       var full = g.filter(function (l) { return l.x.SLOTS != null; }).sort(function (a, b) { return b.t - a.t; });
