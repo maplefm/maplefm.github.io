@@ -26,6 +26,9 @@ sys.path.insert(0, HERE)
 import ranks   # the same tally the ladder uses, so the two never disagree on what a scan is
 
 
+ZEN_FILE = "inbox-zenith.json"
+
+
 def load(p, default):
     try: return json.load(open(p, encoding="utf-8"))
     except Exception: return default
@@ -43,13 +46,38 @@ def main():
         seed = load(seed_p, {}) if seed_p else {}
         st["items"] = sorted(set(seed.get("items") or []))
         print("seeded:", len(st["who"]), "scanners,", len(st["items"]), "items")
-    # this pass's scans, everyone included
+    # this pass's scans, everyone included, one world at a time: Windia from every file but inbox-zenith.json, Zenith
+    # from inbox-zenith.json only (each world is its own economy, so its own totals; owner's call, Nov 28 2026)
     ranks.OFF_TAGS, ranks.OFF_NAMES = set(), set()
-    for who, days in ranks.tally(data_dir).items():
-        w = st["who"].setdefault(who, {})
-        for day, c in days.items():
-            new = [c["s"], len(c["h"]), c["r"]]
-            w[day] = [max(a, b) for a, b in zip(w.get(day, [0, 0, 0]), new)]
+    files = dict(ranks.FILES)
+    ranks.FILES = {f: n for f, n in files.items() if f != ZEN_FILE}
+    win = ranks.tally(data_dir)
+    ranks.FILES = {ZEN_FILE: files.get(ZEN_FILE)}
+    zen = ranks.tally(data_dir)
+    ranks.FILES = files
+    if "zen" not in st:
+        # once: until Nov 28 2026 Zenith scans were counted in Windia's totals. Those days are all still in the inbox,
+        # so Windia's count for them is redone from Windia's scans alone (bigger-of would keep the mixed count)
+        for who, days in zen.items():
+            for day in days:
+                c = win.get(who, {}).get(day)
+                if c: st["who"].setdefault(who, {})[day] = [c["s"], len(c["h"]), c["r"]]
+                else: st["who"].get(who, {}).pop(day, None)
+        st["zen"] = {"who": {}, "hours": []}
+    for led, scans in ((st["who"], win), (st["zen"]["who"], zen)):
+        for who, days in scans.items():
+            w = led.setdefault(who, {})
+            for day, c in days.items():
+                new = [c["s"], len(c["h"]), c["r"]]
+                w[day] = [max(a, b) for a, b in zip(w.get(day, [0, 0, 0]), new)]
+    # Zenith's hours, from its own rows (the pulse is Windia's)
+    zh = set(st["zen"].get("hours") or [])
+    zdocs = load(os.path.join(data_dir, ZEN_FILE), [])
+    for d in zdocs if isinstance(zdocs, list) else []:
+        for r in (d.get("rows") or []) if isinstance(d, dict) else []:
+            if isinstance(r.get("t"), (int, float)):
+                x = datetime.datetime.fromtimestamp(r["t"], ranks.ET); zh.add(x.date().isoformat() + "|" + str(x.hour))
+    st["zen"]["hours"] = sorted(zh)
     # items with a typical price on the board right now
     summ = load(os.path.join(data_dir, "summary.json"), {})
     items = set(st.get("items") or [])
@@ -67,10 +95,15 @@ def main():
     st["hours"] = sorted(hours)
     days = sorted({d for w in st["who"].values() for d in w})
     tot = lambda i: sum(v[i] for w in st["who"].values() for v in w.values())
+    zdays = sorted({d for w in st["zen"]["who"].values() for d in w})
+    ztot = lambda i: sum(v[i] for w in st["zen"]["who"].values() for v in w.values())
     pub = {"updated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
            "since": days[0] if days else "", "listings": tot(2), "shops": tot(1), "sales": tot(0),
            "items": len(items), "items_since": "2026-10-23", "hours": len(hours),
-           "hours_since": min(hours).split("|")[0] if hours else ""}
+           "hours_since": min(hours).split("|")[0] if hours else "",
+           # Zenith has no typical prices yet, so no "items priced" for it: left out rather than guessed
+           "zenith": {"since": zdays[0] if zdays else "", "listings": ztot(2), "shops": ztot(1), "sales": ztot(0),
+                      "hours": len(zh), "hours_since": min(zh).split("|")[0] if zh else ""}}
     old = load(pub_p, {})
     json.dump(st, open(priv_p, "w", encoding="utf-8"), separators=(",", ":"), sort_keys=True)
     if {k: v for k, v in old.items() if k != "updated"} != {k: v for k, v in pub.items() if k != "updated"}:
