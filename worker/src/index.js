@@ -581,7 +581,8 @@ let SIMPLE_IDS = null, simpleIdsAt = 0;
 const SHOW_AS = { "7dae": "Partner" };
 // ---------------------------------------------------------------- typical price lookup (owner's request, Nov 28 2026)
 // For a scanner deciding whether a listing is a mega deal: the board's typical price by item name or game id.
-//   GET  /prices/typical?name=Work%20Gloves      or ?id=1082000        -> { name, typical, updated, basis, equip }
+//   GET  /prices/typical?name=Work%20Gloves      or ?id=1082000        -> { world, name, typical, updated, basis, equip }
+//   &world=Windia (default) or Zenith; Zenith has no server-built prices yet, so its answers are typical null
 //   GET  /prices/typical?name=A&name=B&id=1082000                     -> { updated, items: [ ... ] }
 //   POST /prices/typical { "names": [...], "ids": [...] }  (up to 200)  -> { updated, items: [ ... ] }
 // Unknown items come back with typical null. The board's prices are read once a minute per Worker copy and kept as a
@@ -611,17 +612,21 @@ async function typicalPrices(req, env, url) {
   }
   if (!names.length && !ids.length) return json({ error: "give name=<item name> or id=<game id>" }, 400);
   if (names.length + ids.length > 200) return json({ error: "at most 200 items in one call" }, 400);
+  // prices are per world: the server builds Windia's board; Zenith has no server-built prices yet, so a Zenith ask
+  // gets typical null and says so rather than a Windia price
+  const world = String(url.searchParams.get("world") || "Windia").trim().toLowerCase() === "zenith" ? "Zenith" : "Windia";
   const [ix, idmap] = await Promise.all([typicalIndex(env), simpleIds()]);
   const one = (q, isId) => {
     const nm = isId ? (idmap && idmap.get(Number(q))) || "" : String(q || "").trim();
-    const hit = nm ? ix.by.get(nm.toLowerCase()) : null;
-    const base = isId ? { id: Number(q) || q } : {};
+    const hit = nm && world === "Windia" ? ix.by.get(nm.toLowerCase()) : null;
+    const base = isId ? { id: Number(q) || q, world } : { world };
     return hit ? Object.assign(base, { name: hit.name, typical: hit.typical, updated: ix.updated, basis: hit.basis, equip: hit.equip })
                : Object.assign(base, { name: nm || null, typical: null });
   };
   const out = names.map((n) => one(n, false)).concat(ids.map((i) => one(i, true)));
   const H = { "Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*" };
-  return json(bulk ? { updated: ix.updated, items: out } : out[0], 200, H);
+  const note = world === "Zenith" ? { note: "no Zenith prices yet: the site prices Windia only so far" } : {};
+  return json(bulk ? Object.assign({ world, updated: ix.updated, items: out }, note) : Object.assign(out[0], note), 200, H);
 }
 
 // ---------------------------------------------------------------- scanner presence (owner's request, Nov 28 2026)
