@@ -191,6 +191,10 @@ def slots_fix(docs):
     return n
 
 
+# Nov 28 2026, owner's call: the partner's posts from 20:19 to 20:45 UTC, when his tool mixed up Windia and Zenith
+# (shops seen in Windia for weeks came labelled Zenith, and the other way round)
+PURGE = [("7dae", 1795897140, 1795898700, "partner world labels mixed up, Nov 28 20:19-20:45 UTC")]
+
 SIMPLE1_FIXED = [0]
 SIMPLE1_SIDS = set()
 
@@ -339,6 +343,16 @@ def merge(state, rows, block=()):
                 if old is None or c.get("t", 0) >= old.get("t", 0):
                     if old != c: doc["u"] = now            # when this day's copy last changed: late rows count too
                     doc["rows"][ik] = c
+    # rows taken back on the owner's word (scanner tag, from, to: unix seconds of the scan). The posts stay in the
+    # Worker's inbox for 15 days, so this is a hold, not a loss.
+    for tag, t0, t1, why in PURGE:
+        n = 0
+        for h in ids:
+            if h[:4] != tag: continue
+            for doc in ids[h].get("docs", {}).values():
+                for k in [k for k, r in doc["rows"].items() if t0 <= int(r.get("t") or 0) <= t1]:
+                    del doc["rows"][k]; n += 1
+        if n: print("taken back:", n, "rows,", why)
     # drops by day, kept for the daily scanner health check
     if DROPS:
         dd = state.setdefault("drops", {}).setdefault(datetime.date.today().isoformat(), {})
