@@ -1520,7 +1520,16 @@
   }
   // ---------- lifetime ranks: the ledger the Scanner ranks job keeps, topped up with everything loaded right now
   var RANKS = null;
-  function etDay(t) { return new Date(t - 4 * 3600e3).toISOString().slice(0, 10); }
+  // the Eastern day (daylight time included), as tools/ranks.py counts it; cached per hour, since clocks change on the hour
+  var ETF = null, ETC = {};
+  try { ETF = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }); } catch (e) {}
+  function etDay(t) {
+    var h = Math.floor(t / 36e5);
+    if (ETC[h]) return ETC[h];
+    var d = ""; try { d = ETF ? ETF.format(new Date(h * 36e5)) : ""; } catch (e) {}
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) d = new Date(t - 5 * 3600e3).toISOString().slice(0, 10);
+    return (ETC[h] = d);
+  }
   function rankAll() {
     var live = {}, streamSet = {};
     ((RANKS && RANKS.stream) || []).forEach(function (n) { streamSet[n] = 1; });

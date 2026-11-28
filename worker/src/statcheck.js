@@ -1,3 +1,8 @@
+
+// the Eastern day (daylight time included), as tools/ranks.py counts it
+const ETF = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+function etDay(ms) { const d = ETF.format(new Date(ms)); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : new Date(ms - 5 * 3600e3).toISOString().slice(0, 10); }
+
 // ---------------------------------------------------------------- daily stat accuracy report
 // Once a day, from the board the pump uploads: which items show a base stat our item list doesn't have (so the list
 // can be fixed), how many hovers were thrown out as another item's popup, and how many requirement lines were read
@@ -66,10 +71,10 @@ export function auditSnapshot(snap, db) {
 
 export async function statReport(env, opts) {
   opts = opts || {};
-  const day = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
+  const day = etDay(Date.now());
   if (!opts.force && (await env.ACCOUNTS.get("stataudit:day")) === day) return { skipped: "done today" };
   // after 9 AM Eastern, once the night's scans are in
-  if (!opts.force && new Date().getUTCHours() < 13) return { skipped: "too early" };
+  if (!opts.force && +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date()) < 9) return { skipped: "too early" };
   const gz = await env.ACCOUNTS.get("snap:board.gz", "arrayBuffer");
   const body = gz ? await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : await env.ACCOUNTS.get("snap:board");
   if (!body) return { skipped: "no board" };
