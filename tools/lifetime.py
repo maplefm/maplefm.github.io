@@ -64,6 +64,8 @@ def main():
                 if c: st["who"].setdefault(who, {})[day] = [c["s"], len(c["h"]), c["r"]]
                 else: st["who"].get(who, {}).pop(day, None)
         st["zen"] = {"who": {}, "hours": []}
+    if st.get("tz") != "America/New_York":
+        ranks.retz(st["who"], win); ranks.retz(st["zen"]["who"], zen); st["tz"] = "America/New_York"
     for led, scans in ((st["who"], win), (st["zen"]["who"], zen)):
         for who, days in scans.items():
             w = led.setdefault(who, {})
