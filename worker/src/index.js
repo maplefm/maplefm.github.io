@@ -697,6 +697,13 @@ async function inboxSimple(req, env) {
   let b = null; try { b = JSON.parse(body); } catch (e) {}
   const str = (v, n) => typeof v === "string" && v.length > 0 && v.length <= n;
   const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  // a sender that URL-encodes its text ("Red%20Potion") gets it read as plain text: only %XX escapes are undone,
+  // never "+", and a string that doesn't decode cleanly is kept as sent
+  const unurl = (v) => { if (typeof v !== "string" || !/%[0-9A-Fa-f]{2}/.test(v)) return v; try { return decodeURIComponent(v); } catch (e) { return v; } };
+  if (b && typeof b === "object") {
+    for (const k of ["seller", "room", "store_name", "source"]) b[k] = unurl(b[k]);
+    if (Array.isArray(b.items)) b.items.forEach((it) => { if (it && typeof it === "object") it.name = unurl(it.name); });
+  }
   const bad = [];
   if (!b || typeof b !== "object") bad.push("body is not JSON");
   else {
