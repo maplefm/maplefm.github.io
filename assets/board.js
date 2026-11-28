@@ -125,7 +125,7 @@
     if (!newest) return;
     var inBuy = !newest.so && Date.now() - newest.t < DAY;
     state.list = inBuy ? "buy" : "sales"; renderItem();
-    var ls = $("side").querySelector(".list");
+    var ls = $("side").querySelector(inBuy ? ".lbuy" : ".lsales");
     var li = ls && Array.prototype.filter.call(ls.querySelectorAll(".li[data-sv]"), function (x) { return x.dataset.sv === String(v); })[0];
     if (li) { li.scrollIntoView({ block: "center", behavior: "smooth" }); li.classList.add("hit"); setTimeout(function () { li.classList.remove("hit"); }, 1800); }
     // and say where the newest one with this roll was, whether or not it is in the list
@@ -141,7 +141,7 @@
     if (!newest) return;
     var inBuy = !newest.so && !newest.chat && Date.now() - newest.t < DAY;
     state.list = inBuy ? "buy" : "sales"; renderItem();
-    var ls = $("side").querySelector(".list");
+    var ls = $("side").querySelector(inBuy ? ".lbuy" : ".lsales");
     var li = ls && Array.prototype.filter.call(ls.querySelectorAll(".li[data-g]"), function (x) { return x.dataset.g === String(g); })[0];
     if (li) { li.scrollIntoView({ block: "center", behavior: "smooth" }); li.classList.add("hit"); setTimeout(function () { li.classList.remove("hit"); }, 1800); }
     var sec = $("side").querySelector(".rollbox"); if (!sec) return;
@@ -3773,7 +3773,7 @@
     t.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
   }
   function gtipHide() { var t = $("gtip"); if (t) t.hidden = true; GTIP_ON = null; }
-  function tipNode(n) { for (var k = 0; n && k < 6; k++, n = n.parentNode) if (n.classList && n.classList.contains("gtipable")) return n; return null; }
+  function tipNode(n) { for (var k = 0; n && k < 6; k++, n = n.parentNode) { if (n.classList && (n.classList.contains("pin") || n.classList.contains("pinpop"))) return null; if (n.classList && n.classList.contains("gtipable")) return n; } return null; }   // the map pin has its own popup
   (function () {
     if (!TIPL) return;
     var raf = 0, lx = 0, ly = 0, touch = false;
@@ -3969,11 +3969,9 @@
     renderItem0();
     loadGuide();
     var gb = state.sel && guideBox(state.sel); if (gb) $("ip").appendChild(gb);
-    if (cardW() <= 1180) { var pch = state.sel && D && D.byName && D.byName[state.sel] && !D.preview && bigChart(D.byName[state.sel]); if (pch) $("ip").appendChild(pch); }
-    orderCard($("ip"));
-    foldLists($("ip"));
-    foldStats($("ip"));
-    splitCard();
+    if (cardW() <= 1180 && !$("ip").querySelector(":scope > .wtb")) { var pch = state.sel && D && D.byName && D.byName[state.sel] && !D.preview && bigChart(D.byName[state.sel]); if (pch) $("ip").appendChild(pch); }
+    if ($("ip").querySelector(":scope > .wtb")) cardV2($("ip"));
+    else { orderCard($("ip")); foldLists($("ip")); foldStats($("ip")); splitCard(); }
     credit();
   }
   // phones and tablets: Price by stat starts folded so Where to buy is a short scroll away; one tap opens it, and it
@@ -4040,6 +4038,27 @@
     [].slice.call(ip.children).map(function (k, ix) { var o = order.findIndex(function (c) { return k.classList.contains(c); }); return [o < 0 ? 99 : o, ix, k]; })
       .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).forEach(function (x) { ip.appendChild(x[2]); });
     r.hidden = false;
+  }
+  // the card, listings first (owner's pick, Nov 28 2026, option A): the item and a few numbers, Where to buy, then
+  // Recent sales, Price history and More stats as folds underneath. Everything else the card makes (grades, rolls,
+  // scroll math, buyers in chat, the buttons, other ways to get it) goes in More stats, in its usual order.
+  var V2TOP = ["ih", "hstat", "wtb", "lhead", "lbuy", "mkt", "salesw"], V2HIST = ["big", "tline", "mvs"];
+  function cardV2(ip) {
+    var i = D && D.byName && D.byName[state.sel];
+    var kids = [].slice.call(ip.children), has = function (k, list) { return list.some(function (c) { return k.classList.contains(c); }); };
+    var top = V2TOP.map(function (c) { return kids.filter(function (k) { return k.classList.contains(c); }); }).reduce(function (a, b) { return a.concat(b); }, []);
+    var hist = kids.filter(function (k) { return has(k, V2HIST); });
+    var rest = kids.filter(function (k) { return top.indexOf(k) < 0 && hist.indexOf(k) < 0; });
+    ip.textContent = ""; top.forEach(function (k) { ip.appendChild(k); });
+    var ph = foldBox("histw", "Price history", i && i.mv[1] != null ? "3 days " + (i.mv[1] > 0 ? "▲ " : i.mv[1] < 0 ? "▼ " : "") + Math.abs(Math.round(i.mv[1] * 100)) + "%" : "", "hist");
+    if (ph.open) { var ch = i && !D.preview && bigChart(i); if (ch) ph.body.appendChild(ch); hist.forEach(function (k) { ph.body.appendChild(k); }); if (!ch && !hist.length) ph.body.appendChild(el("p", "note", "Not enough sales yet for a chart.")); }
+    if (i && ITEMPAGES[i.item] && idOf(i.item)) { var fl = el("a", "fullh", "Full price history, quests and drops →"); fl.href = "/item/" + itemSlug(i.item) + "/"; ph.box.querySelector(".cfb").after(fl); }
+    ip.appendChild(ph.box);
+    if (rest.length) {
+      var ms = foldBox("morew", "More stats", "grades, drops, buyers in chat, watch and alerts", "more");
+      if (ms.open) rest.forEach(function (k) { ms.body.appendChild(k); });
+      ip.appendChild(ms.box);
+    }
   }
   // the maplestory.io credit sits at the very bottom of the card, out of the way; the card's top carries our name
   function credit() {
@@ -4207,6 +4226,137 @@
     });
     return box;
   }
+  // ---------- the card's listing table (owner's pick, Nov 28 2026: option A, listings first)
+  // Sorted by clicking a column heading, like a spreadsheet: again to flip it. Price starts cheapest first, Seen newest
+  // first, Stock most first. Every card opens on Price; Recent sales keep their own sort, newest first.
+  var SALESORT = "seen";
+  var SORTS = { price: ["Price", 1], stock: ["Stock", -1], shop: ["Shop", 1], where: ["Where", 1], seen: ["Seen", -1] };
+  function roomNo(l) { var m = /^FM(\d+)$/.exec(l.r || ""); return m ? +m[1] : l.r === "FM Entrance" ? 0 : 99; }
+  function sortRows(rows, key, buy) {
+    var desc = key.charAt(0) === "-", k = desc ? key.slice(1) : key, dir = (SORTS[k] ? SORTS[k][1] : 1) * (desc ? -1 : 1);
+    var val = function (x) { return k === "price" ? x.u : k === "stock" ? (x.n > 1 ? x.n : x.q || 1) : k === "shop" ? String(sname(x)).toLowerCase() : k === "where" ? (x.c ? x.c * 100 + roomNo(x) : 1e9) : buy ? pubT(x) : x.t; };
+    return rows.map(function (x, ix) { return [x, ix]; }).sort(function (a, b) {
+      // Price, cheapest first: shops whose channel and room were read come first, as before (listRank)
+      if (buy && k === "price" && !desc) { var r = listRank(a[0]) - listRank(b[0]); if (r) return r; }
+      var va = val(a[0]), vb = val(b[0]);
+      if (va < vb) return -dir; if (va > vb) return dir;
+      return a[0].u - b[0].u || a[1] - b[1];
+    }).map(function (z) { return z[0]; });
+  }
+  function listHead(mode) {
+    var cur = mode === "buy" ? BUYSORT : SALESORT, h = el("div", "lhead " + (mode === "buy" ? "lhbuy" : "lhsales"));
+    ["price", "stock", "shop", "where", "seen"].forEach(function (k) {
+      var on = cur.replace(/^-/, "") === k, desc = cur.charAt(0) === "-", nat = SORTS[k][1];
+      var b = el("button", "lsort" + (on ? " on" : ""), mode === "sales" && k === "seen" ? "Sold" : mode === "sales" && k === "shop" ? "Seller" : SORTS[k][0]); b.type = "button";
+      if (on) { var up = (nat > 0) !== desc; b.appendChild(el("span", "lsarr", up ? "▲" : "▼")); b.setAttribute("aria-sort", up ? "ascending" : "descending"); }
+      b.title = "Sort by " + b.firstChild.nodeValue.toLowerCase() + (on ? ", click again to flip it" : "");
+      b.addEventListener("click", function () { var nk = on ? (desc ? k : "-" + k) : k; if (mode === "buy") BUYSORT = nk; else SALESORT = nk; renderItem(); });
+      h.appendChild(b);
+    });
+    if (mode === "buy") h.appendChild(el("span", "lsp"));
+    return h;
+  }
+  // one row: Price, Stock, Shop (seller, shop title, roll tags), Where (the map pin), Seen, and Sold? on listings
+  function listRow(i, x, mode, LD) {
+    var buy = mode === "buy";
+    var li = el("div", "li" + (buy && (x.st === "gone" || x.st === "sold") ? " gone" : buy && x.st === "old" ? " stale" : ""));
+    var p = el("div", "p"); p.appendChild(money(x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : x.q + " for " + M(x.p))); li.appendChild(p);
+    li.appendChild(el("span", "lq", fmt(x.n > 1 ? 1 : x.q || 1)));
+    var shop = el("div", "lshop"), nb = sellerEl(x); shop.appendChild(nb);
+    if (x.sh) shop.appendChild(el("small", "lsh", "“" + x.sh + "”"));
+    li.appendChild(shop);
+    var wh = el("div", "lwhere");
+    if (x.chat) wh.appendChild(el("small", "unk", buyWhere(x)));
+    else if (x.c || /^FM\d+$/.test(x.r || "")) wh.appendChild(pinBtn(x));
+    else wh.appendChild(el("small", "unk", "not read"));
+    li.appendChild(wh);
+    var sn = el("small", "lseen", ago(buy ? pubT(x) : x.t));
+    // seen on a stream: a small TV that opens the broadcast at that moment; the streamer's name is on hover
+    if (x.stream) { var tv = streamLink(x); tv.textContent = "📺"; tv.classList.add("tv"); tv.title = "Seen on " + x.who + "'s stream. " + tv.title; tv.setAttribute("aria-label", tv.title); sn.appendChild(document.createTextNode(" ")); sn.appendChild(tv); }
+    li.appendChild(sn);
+    if (buy) {
+      var act = el("div", "lact"), mine = (MYSOLD[soldKey(x)] || 0) > x.t;
+      if (x.st !== "gone" && !x.chat) act.appendChild(soldBtn(x, mine));
+      li.appendChild(act);
+      var sttx = x.st === "sold" ? (mine && x.sold < GONE.need ? "You marked this sold" : "Marked sold by " + x.sold + (x.sold === 1 ? " player" : " players")) : x.st === "gone" ? "Not seen on the shop's later visit" : (x.st === "up" ? "Likely still up" : "") + (x.sold ? (x.st === "up" ? " · " : "") + x.sold + " said sold" : "");
+      if (sttx) shop.appendChild(el("span", "stt " + (x.st === "sold" ? "gone" : x.st), sttx));
+    }
+    if (x.spot) shop.appendChild(el("span", "stt gone", "Spot holder"));
+    tipAttach(li, x, i.item);   // hover (or tap) for the item as the game shows it
+    if (LD) { var gx = gradeOf(i, x); if (gx) nb.appendChild(gradeTag(LD, gx)); }
+    if (x.x) { var chip = statChip(i.item, x.x, x.xj); if (chip) nb.appendChild(chip); li.classList.add("hasx"); var ksx = keyStat(i.item, x.x, x.xj); if (ksx && x.x[ksx] != null) li.dataset.sv = String(x.x[ksx]); }
+    var rr = i.rolls && i.rolls.filter(function (r) { return r.l === x; })[0]; if (rr) li.dataset.g = String(rr.g);
+    else if (i.equip && !(x.x && x.x._tip) && !x.pricey && !(x.x && statChip(i.item, x.x, x.xj))) nb.appendChild(el("span", "tg unread", "stats not read"));
+    else if (x.pricey) { var pt = el("span", "tg roll", "scrolled? hover it"); pt.title = "Far above the usual price for this item. Could be a good roll or a scroll job, or a spot holder. Hover it in game to read its stats."; nb.appendChild(pt); }
+    return li;
+  }
+  // a fold under the listings: a full-width button with a short summary; open or closed is remembered in this browser
+  function foldBox(cls, title, sum, key) {
+    var open = key === "sales" ? (state.list === "sales" || OPENS[key] === 1) : OPENS[key] === 1;
+    var box = el("section", "cfold " + cls + (open ? " open" : "")), b = el("button", "cfb"); b.type = "button"; b.setAttribute("aria-expanded", open);
+    b.appendChild(el("b", null, title)); if (sum) b.appendChild(el("small", null, sum)); b.appendChild(el("span", "fchev"));
+    b.addEventListener("click", function () { OPENS[key] = open ? 0 : 1; if (key === "sales" && open) state.list = "buy"; saveLS("fm-open", OPENS); renderItem(); });
+    box.appendChild(b); var body = el("div", "cfbody"); body.hidden = !open; box.appendChild(body);
+    return { box: box, body: body, open: open };
+  }
+  // the map pin: where the shop is, and on hover (or a tap) the room drawn from the game's map with the shop's spot
+  // flashing yellow when the scanner sent it (data/fmrooms.json, tools/fmrooms.py)
+  var FMR = null, FMR_P = null;
+  function fmRooms() { if (!FMR_P) FMR_P = fetch("data/fmrooms.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { FMR = j && j.rooms || {}; return FMR; }).catch(function () { FMR = {}; return FMR; }); return FMR_P; }
+  function pinBtn(x) {
+    var b = el("button", "pin"); b.type = "button";
+    var ch = x.c ? "Ch " + x.c + (x.ci ? "?" : "") : "Ch ?", rm = /^FM\d+$/.test(x.r || "") ? "FM " + x.r.slice(2) + (x.ri ? "?" : "") : x.r === "FM Entrance" ? "Entrance" : x.r ? roomLabel(x.r) : "room ?";
+    b.appendChild(el("span", "pinic")); b.appendChild(document.createTextNode(ch + " · " + rm));
+    b.setAttribute("aria-label", "Where " + sname(x) + "'s shop is: " + buyWhere(x) + ". Show it on the map");
+    b.setAttribute("aria-expanded", "false");
+    var shownAt = 0, show = function () { shownAt = Date.now(); openPin(b, x); }, hide = function () { closePin(b); };
+    b.addEventListener("mouseenter", show); b.addEventListener("focus", show);
+    b.addEventListener("mouseleave", function () { if (!matchMedia("(hover: none)").matches) hide(); });
+    b.addEventListener("blur", function () { if (!matchMedia("(hover: none)").matches) hide(); });
+    // a tap focuses the pin (which opens it) and then clicks it: the click right after that keeps it open
+    b.addEventListener("click", function (e) { e.stopPropagation(); if (b.getAttribute("aria-expanded") === "true" && Date.now() - shownAt > 400) hide(); else if (b.getAttribute("aria-expanded") !== "true") show(); });
+    return b;
+  }
+  var PINPOP = null;
+  function closePin(b) { if (PINPOP && (!b || PINPOP._b === b)) { PINPOP.remove(); if (PINPOP._b) PINPOP._b.setAttribute("aria-expanded", "false"); PINPOP = null; } }
+  function openPin(b, x) {
+    closePin(); var pop = el("div", "pinpop"); pop._b = b; PINPOP = pop; b.setAttribute("aria-expanded", "true");
+    var head = el("div", "pph"); head.appendChild(el("b", null, sname(x))); head.appendChild(el("span", null, where(x) || "location not read")); head.appendChild(money(x.u));
+    var cx = el("button", "ppx", "×"); cx.type = "button"; cx.setAttribute("aria-label", "Close the map"); cx.addEventListener("click", function (e) { e.stopPropagation(); closePin(); }); head.appendChild(cx);
+    pop.appendChild(head);
+    var mapw = el("div", "ppmap"); pop.appendChild(mapw);
+    var foot = el("small", "ppf", x.sh ? "“" + x.sh + "”" : ""); pop.appendChild(foot);
+    (document.querySelector("#side") || document.body).appendChild(pop);
+    placePin(pop, b);
+    fmRooms().then(function (R) {
+      if (PINPOP !== pop) return;
+      var m = /^FM(\d+)$/.exec(x.r || ""), room = m && R && R[m[1]];
+      if (!room) { mapw.appendChild(el("p", "ppno", "No map for this room yet.")); placePin(pop, b); return; }
+      mapw.appendChild(roomSvg(room, typeof x.sx === "number" ? [x.sx, x.sy] : null));
+      foot.textContent = (typeof x.sx === "number" ? "The yellow dot is the shop's spot." : "Spot in the room not read yet.") + (x.sh ? " “" + x.sh + "”" : "");
+      placePin(pop, b);
+    });
+  }
+  function placePin(pop, b) {
+    var r = b.getBoundingClientRect(), w = pop.offsetWidth || 300, h = pop.offsetHeight || 200, vw = window.innerWidth, vh = window.innerHeight;
+    if (vw <= 640) { pop.classList.add("sheet"); return; }
+    var left = Math.min(Math.max(8, r.left), vw - w - 8), top = r.bottom + 6; if (top + h > vh - 8) top = Math.max(8, r.top - h - 6);
+    pop.style.left = left + "px"; pop.style.top = top + "px";
+  }
+  function roomSvg(room, spot) {
+    var xs = [], ys = []; room.f.forEach(function (f) { xs.push(f[0], f[2]); ys.push(f[1], f[3]); });
+    var x0 = Math.min.apply(null, xs) - 30, x1 = Math.max.apply(null, xs) + 30, y0 = Math.min.apply(null, ys) - 90, y1 = Math.max.apply(null, ys) + 24;
+    var svg = svgEl("svg", { viewBox: x0 + " " + y0 + " " + (x1 - x0) + " " + (y1 - y0), role: "img", "aria-label": spot ? "Room map with the shop's spot" : "Room map", "class": "roommap", preserveAspectRatio: "xMidYMid meet" });
+    svg.appendChild(svgEl("rect", { x: x0, y: y0, width: x1 - x0, height: y1 - y0, "class": "rmsky" }));
+    room.l.forEach(function (l) { svg.appendChild(svgEl("line", { x1: l[0], x2: l[0], y1: l[1], y2: l[2], "class": "rmlad" })); });
+    room.f.forEach(function (f) { svg.appendChild(svgEl("line", { x1: f[0], y1: f[1], x2: f[2], y2: f[3], "class": "rmfl" })); });
+    (room.p || []).forEach(function (p) { svg.appendChild(svgEl("ellipse", { cx: p[0], cy: p[1] - 30, rx: 14, ry: 26, "class": "rmpo" })); });
+    if (spot) { var g = svgEl("g", { "class": "rmspot" }); g.appendChild(svgEl("circle", { cx: spot[0], cy: spot[1] - 18, r: 26, "class": "rmping" })); g.appendChild(svgEl("circle", { cx: spot[0], cy: spot[1] - 18, r: 14, "class": "rmdot" })); svg.appendChild(g); }
+    return svg;
+  }
+  document.addEventListener("click", function (e) { if (PINPOP && !e.target.closest(".pinpop, .pin")) closePin(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && PINPOP) closePin(); });
+  window.addEventListener("scroll", function () { if (PINPOP && !PINPOP.classList.contains("sheet")) closePin(); }, true);
   function renderItem0() {
     nameBar(null);
     if (state.sel) loadBase(state.sel);
@@ -4280,49 +4430,41 @@
     if (!LD && st.childNodes.length) ip.appendChild(st);
     if (i.equip && !LD && (i.bands || i.rolls.length)) ip.appendChild(rollBox(i));   // equips with grades: Price by grade covers it
     var smx = scrollMath(i.item); if (smx) ip.appendChild(smx);
-    var lt = el("div", "ltabs");
     // Where to buy shows only what can still be bought: gone and sold listings drop off (one you marked sold yourself
     // stays, struck through, until enough players agree)
     var seenS = {}, buyRows = i.buy.filter(function (x) { if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold" && !((MYSOLD[soldKey(x)] || 0) > x.t)) return false; if (seenS[x.s]) return false; seenS[x.s] = 1; return true; });
-    var bb = el("button"); bb.type = "button"; bb.appendChild(document.createTextNode("Where to buy")); bb.appendChild(el("em", null, buyRows.length)); bb.setAttribute("aria-selected", state.list === "buy");
-    var rb = el("button"); rb.type = "button"; rb.appendChild(document.createTextNode("Recent sales")); rb.setAttribute("aria-selected", state.list === "sales");
-    bb.addEventListener("click", function () { state.list = "buy"; BUYSORT = "price"; renderItem(); }); rb.addEventListener("click", function () { state.list = "sales"; renderItem(); });
-    lt.appendChild(bb); lt.appendChild(rb); ip.appendChild(lt);
-    if (state.list === "buy") {
-      // sort the sellers by cheapest first or most recently seen first; the choice is remembered
-      var bs = el("div", "seg bsort"); bs.appendChild(el("span", "bsl", "Sort"));
-      [["price", "Cheapest"], ["recent", "Most recent"]].forEach(function (x) { var b = el("button", null, x[1]); b.type = "button"; b.setAttribute("aria-pressed", BUYSORT === x[0]); b.addEventListener("click", function () { BUYSORT = x[0]; renderItem(); }); bs.appendChild(b); });
-      ip.appendChild(bs);
-      if (BUYSORT === "recent") buyRows = buyRows.slice().sort(function (a, b) { return pubT(b) - pubT(a) || a.u - b.u; });
-      buyRows = buyRows.map(function (x, k) { return [listRank(x), k, x]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (z) { return z[2]; });
-    }
-    var ls = el("div", "list"), rows = state.list === "buy" ? buyRows : i.sales.slice().sort(function (a, b) { return b.t - a.t; });   // Recent sales: always newest first
-    rows.slice(0, 40).forEach(function (x) {
-      var li = el("div", "li" + (state.list === "buy" && (x.st === "gone" || x.st === "sold") ? " gone" : state.list === "buy" && x.st === "old" ? " stale" : ""));
-      var nb = sellerEl(x); li.appendChild(nb);
-      var p = el("div", "p"); p.appendChild(money(x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : x.q + " for " + M(x.p) + " · each")); li.appendChild(p);
-      var sm = el("small"); li.appendChild(sm);
-      if (state.list === "buy") { buyWhere(x).split(", ").forEach(function (part, k) { if (k) sm.appendChild(document.createTextNode(", ")); sm.appendChild(/not (seen|read)/.test(part) ? el("span", "unk", part) : el("b", "wh", part)); }); sm.appendChild(document.createTextNode(" · " + ago(pubT(x)))); }
-      else { var w = where(x); if (w) { sm.appendChild(el("b", "wh", w)); sm.appendChild(document.createTextNode(" · ")); } sm.appendChild(document.createTextNode(ago(x.t))); }
-      // seen on a stream: a small TV that opens the broadcast at that moment; the streamer's name is on hover
-      if (x.stream) { var tv = streamLink(x); tv.textContent = "📺"; tv.classList.add("tv"); tv.title = "Seen on " + x.who + "'s stream. " + tv.title; tv.setAttribute("aria-label", tv.title); sm.appendChild(document.createTextNode(" ")); sm.appendChild(tv); }
-      if (x.spot) li.appendChild(el("span", "stt gone", "Spot holder"));
-      if (state.list === "buy") {
-        var mine = (MYSOLD[soldKey(x)] || 0) > x.t;
-        var sttx = x.st === "sold" ? (mine && x.sold < GONE.need ? "You marked this sold" : "Marked sold by " + x.sold + (x.sold === 1 ? " player" : " players")) : x.st === "gone" ? "Not seen on the shop's later visit" : (x.st === "up" ? "Likely still up" : "") + (x.sold ? (x.st === "up" ? " · " : "") + x.sold + " said sold" : "");
-        if (sttx) li.appendChild(el("span", "stt " + (x.st === "sold" ? "gone" : x.st), sttx));
-        if (x.st !== "gone" && !x.chat) li.appendChild(soldBtn(x, mine));
-      }
-      tipAttach(li, x, i.item);   // hover (or tap) for the item as the game shows it
-      if (LD) { var gx = gradeOf(i, x); if (gx) nb.appendChild(gradeTag(LD, gx)); }
-      if (x.x) { var chip = statChip(i.item, x.x, x.xj); if (chip) nb.appendChild(chip); li.classList.add("hasx"); var ksx = keyStat(i.item, x.x, x.xj); if (ksx && x.x[ksx] != null) li.dataset.sv = String(x.x[ksx]); }
-      var rr = i.rolls && i.rolls.filter(function (r) { return r.l === x; })[0]; if (rr) li.dataset.g = String(rr.g);
-      else if (i.equip && !(x.x && x.x._tip) && !x.pricey && !(x.x && statChip(i.item, x.x, x.xj))) nb.appendChild(el("span", "tg unread", "stats not read"));
-      else if (x.pricey) { var pt = el("span", "tg roll", "scrolled? hover it"); pt.title = "Far above the usual price for this item. Could be a good roll or a scroll job, or a spot holder. Hover it in game to read its stats."; nb.appendChild(pt); }
-      ls.appendChild(li);
-    });
-    if (!rows.length) { var e0 = el("div", "li"); e0.appendChild(el("small", null, state.list === "buy" ? "None up right now. Its price still counts trade chat and streams." : "No sales seen yet.")); ls.appendChild(e0); }
+    // the card leads with Where to buy (owner's pick, Nov 28 2026: option A). Sorting is by its column headings, the
+    // way a spreadsheet sorts: Price first, cheapest first, with shops whose room was read ahead of the rest
+    var wt = el("div", "wtb"); wt.appendChild(el("h4", null, "Where to buy")); wt.appendChild(el("small", null, buyRows.length ? fmt(buyRows.length) + (buyRows.length === 1 ? " shop" : " shops") : "none up now"));
+    ip.appendChild(wt);
+    buyRows = sortRows(buyRows, BUYSORT, true);
+    ip.appendChild(listHead("buy"));
+    var ls = el("div", "list lbuy");
+    var cheapest = buyRows.filter(function (x) { return !x.chat; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
+    buyRows.slice(0, 40).forEach(function (x) { var r0 = listRow(i, x, "buy", LD); if (x === cheapest) r0.classList.add("cheap"); ls.appendChild(r0); });
+    if (!buyRows.length) { var e0 = el("div", "li"); e0.appendChild(el("small", null, "None up right now. Its price still counts trade chat and streams.")); ls.appendChild(e0); }
+    else if (buyRows.length > 40) ls.appendChild(el("div", "li lmore", "Showing the first 40 of " + fmt(buyRows.length) + ". Sort by another column to see others."));
     ip.appendChild(ls);
+    // Recent sales: closed below the listings, its newest sale on the button
+    var sales = i.sales.slice();
+    var sw = foldBox("salesw", "Recent sales", sales.length ? short(sales.slice().sort(function (a, b) { return b.t - a.t; })[0].u) + " · " + ago(sales.slice().sort(function (a, b) { return b.t - a.t; })[0].t) : "none seen yet", "sales");
+    if (sw.open) {
+      if (sales.length) { sw.body.appendChild(listHead("sales")); var sl = el("div", "list lsales"); sortRows(sales, SALESORT, false).slice(0, 40).forEach(function (x) { sl.appendChild(listRow(i, x, "sales", LD)); }); sw.body.appendChild(sl); }
+      else sw.body.appendChild(el("p", "note", "No sales seen yet."));
+    }
+    ip.appendChild(sw.box);
+    // the header's few numbers: cheapest up now, typical (for an equip, its busiest grade), last sale, 24h move
+    var hs = el("dl", "hstat");
+    var hstat = function (lbl, val, cls, tip) { var d = el("div", "hsv" + (cls ? " " + cls : "")); d.appendChild(el("dt", null, lbl)); var dd = el("dd"); if (typeof val === "number") dd.appendChild(money(val)); else dd.appendChild(val); d.appendChild(dd); if (tip) d.title = tip; hs.appendChild(d); };
+    var cheap = buyRows.filter(function (x) { return !x.chat; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
+    if (cheap) hstat("Cheapest now", cheap.u, "good", sname(cheap) + (where(cheap) ? ", " + where(cheap) : ""));
+    var tv = LD && LD.top ? (typeof HG !== "undefined" && HG ? HG : LD.top) : null;
+    if (tv && tv.lo) { var tsp = el("span"); tsp.appendChild(money(tv.lo)); if (short(tv.lo) !== short(tv.hi)) { tsp.appendChild(el("span", "dash", "–")); tsp.appendChild(money(tv.hi)); } hstat("Typical · " + tv.name.toLowerCase(), tsp, null, full); }
+    else if (i.typ) hstat("Typical", i.typ, null, full);
+    var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
+    if (lastS) hstat("Last sold · " + ago(lastS.t), lastS.u, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
+    if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("24h", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
+    ip.appendChild(hs);
     // our extras: watch, sell, positions, moves, offers, base stats, price by roll
     var btns = el("div", "panelbtns");
     var stb = el("button", "pbtn", WATCH[i.item] ? "★ Watching" : "☆ Watch"); stb.type = "button"; stb.setAttribute("aria-pressed", !!WATCH[i.item]);
@@ -4455,6 +4597,8 @@
       if (list.length > 8) { var more = el("a", "dmore", "+" + (list.length - 8) + " more monsters"); more.href = ITEMPAGES[n] && idOf(n) ? "/item/" + itemSlug(n) + "/" : "/monsters/"; box.appendChild(more); }
       var gd = ip.querySelector(".gdrops");
       if (gd) { gd.style.minHeight = ""; gd.appendChild(box); return; }
+      // listings-first card: drops live in More stats, and only while it's open
+      if (ip.querySelector(":scope > .wtb")) { var mb = ip.querySelector(".morew.open > .cfbody"); if (mb) mb.appendChild(box); return; }
       var mk = ip.querySelector(".mkt"); ip.insertBefore(box, mk ? mk.nextSibling : (ip.children[1] || null));
     });
   }
@@ -4518,6 +4662,7 @@
         r.appendChild(el("span", "mkv", "View listing →")); box.appendChild(r);
       });
       if (mine.length > 5) { var m = el("a", "mkr mkmore", "All " + mine.length + " listings →"); m.href = "/market.html#q=" + encodeURIComponent(showName(n)); box.appendChild(m); }
+      if (ip.querySelector(":scope > .salesw")) { ip.insertBefore(box, ip.querySelector(":scope > .salesw")); return; }   // listings-first card: right under Where to buy
       if (late) ip.insertBefore(box, ip.querySelector(".ifoot")); else ip.insertBefore(box, ip.children[1] || null);   // the card may have redrawn since: its own foot
     };
     // already loaded: drawn with the card in the same frame; still on its way: added at the card's foot when it lands
