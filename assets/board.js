@@ -5585,7 +5585,11 @@
   var LIFE_AT = 0;
   function lifeLoad() {
     if (Date.now() - LIFE_AT < 5 * 6e4) return; LIFE_AT = Date.now();
-    getRaw("data/lifetime-public.json").then(function (j) { if (j && j.listings > 0) { LIFE = j; renderStats(); } });
+    getRaw("data/lifetime-public.json").then(function (j) {
+      // each world has its own totals (Zenith's count from Nov 28 2026); no totals for a world means no lifetime line
+      if (j && ALTW) j = WORLD === "Zenith" ? j.zenith : null;
+      if (j && j.listings > 0) { LIFE = j; renderStats(); }
+    });
   }
   var LIFE = null;
   function lifeMd(d) { var t = Date.parse(d + "T12:00:00Z"); return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); }
@@ -5599,8 +5603,8 @@
     if (LIFE) big(n(LIFE.listings), "listings scanned", "Since " + lifeMd(LIFE.since) + ". A listing counts once a day per scanner.");
     big(n(k ? k.active : D.active.length), "for sale now", "Shop listings seen in the last day that nobody has seen sold or gone");
     var parts = [];
-    if (LIFE) parts.push(n(LIFE.shops) + " shops", n(LIFE.sales) + " sales", n(LIFE.items) + " items priced", n(LIFE.hours) + " h scanned");
-    if (parts.length) { var a = el("span"); a.appendChild(el("b", null, "Since " + lifeMd(LIFE.since))); a.appendChild(document.createTextNode(" " + parts.join(" · "))); a.title = "Items priced count from " + lifeMd(LIFE.items_since) + ", hours scanned from " + lifeMd(LIFE.hours_since) + ", when those records start."; sub.appendChild(a); }
+    if (LIFE) { parts.push(n(LIFE.shops) + " shops", n(LIFE.sales) + " sales"); if (LIFE.items > 0) parts.push(n(LIFE.items) + " items priced"); parts.push(n(LIFE.hours) + " h scanned"); }
+    if (parts.length) { var a = el("span"); a.appendChild(el("b", null, "Since " + lifeMd(LIFE.since))); a.appendChild(document.createTextNode(" " + parts.join(" · "))); a.title = LIFE.items_since ? "Items priced count from " + lifeMd(LIFE.items_since) + ", hours scanned from " + lifeMd(LIFE.hours_since) + ", when those records start." : WORLD + " scans since " + lifeMd(LIFE.since) + ". No " + WORLD + " prices yet, so no items priced."; sub.appendChild(a); }
     var b = el("span"); b.appendChild(el("b", null, "On the board")); b.appendChild(document.createTextNode(" " + n(k ? k.sales : D.sales.length) + " sales caught"));
     var cov = coverage24();
     if (cov) { b.appendChild(document.createTextNode(" · ")); var cb = el("button", "hcov", n(cov.shops) + " shops read today"); cb.type = "button"; cb.addEventListener("click", openCoverage); cb.title = n(cov.spots) + " of " + (40 * 20) + " room and channel spots visited in the last day"; b.appendChild(cb); }
