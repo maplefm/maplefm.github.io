@@ -1893,6 +1893,14 @@
       b.addEventListener("click", function () { ev("#pick:" + n); pick(n); jumpToCard(); });
       box.appendChild(b);
     });
+    fitPickRows(box);
+  }
+  // chips differ in width, so a computer shows as many as fit two full rows and drops the ones that would start a third
+  function fitPickRows(box) {
+    if (innerWidth <= 700) return;
+    var tops = [], drop = [];
+    [].forEach.call(box.children, function (k) { var t = k.offsetTop; if (tops.indexOf(t) < 0) tops.push(t); if (tops.indexOf(t) >= 2) drop.push(k); });
+    drop.forEach(function (k) { box.removeChild(k); });
   }
   // one full row of popular items: as many as fit the width, 5 on a phone, 30 and more on a very wide screen
   var PICK_W = 70, PICK_GAP = 8, PICK_MAX = 40, PICK_RT = 0;
@@ -1901,7 +1909,7 @@
     if (innerWidth <= 700) return 10;
     return Math.max(8, Math.min(18, Math.floor(w / 150) * 2 || 14));
   }
-  addEventListener("resize", function () { clearTimeout(PICK_RT); PICK_RT = setTimeout(function () { if (D) renderPicks(); }, 150); });
+  addEventListener("resize", function () { clearTimeout(PICK_RT); PICK_RT = setTimeout(function () { var bx = $("picks"); if (bx) bx.dataset.sig = ""; if (D) renderPicks(); }, 150); });
   function openSources() {
     var box = $("crew"); box.textContent = "";
     D.who.forEach(function (w, k) { var d = el("div", k === 0 ? "crowned" : ""); d.appendChild(avatarBadged(w, k + 1)); var t = el("span"); var nb = el("b", null, ""); if (w.stream) { var a = el("a", null, w.name); a.href = "https://www.twitch.tv/" + encodeURIComponent(w.name); a.target = "_blank"; a.rel = "noopener"; nb.appendChild(a); } else nb.appendChild(document.createTextNode(w.name)); t.appendChild(nb); var bl = el("span", "fsub"); bl.appendChild(tierBadge(w)); if (w.club) bl.appendChild(el("span", "clubtag", "Club")); t.appendChild(bl); t.appendChild(el("small", null, fmt(w.sales) + " sales · " + fmt(w.shopsN) + " shops · " + w.daysN + (w.daysN === 1 ? " day" : " days") + (w.stream ? " · stream" : ""))); d.appendChild(t); box.appendChild(d); });
