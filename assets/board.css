@@ -1711,3 +1711,12 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 
 /* the item card while its prices load: room for the price and listings, so what sits below doesn't jump (Nov 19 2026) */
 .ipwait { min-height: 80vh; }
+
+/* lifetime totals under the search bar (data/lifetime-public.json, tools/lifetime.py) */
+.life { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 2px 0 12px; padding: 8px 10px; background: var(--panel); border: 1.5px solid var(--line); border-radius: 14px; }
+.life .lt { display: flex; align-items: center; gap: 6px; padding-right: 10px; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.life .lt i { width: 8px; height: 8px; border-radius: 50%; background: var(--up); display: inline-block; }
+.life .ls { display: flex; flex-direction: column; padding: 0 12px; border-left: 1.5px solid var(--line); min-width: 0; }
+.life .ls b { font-family: var(--display); font-size: 1.1rem; line-height: 1.2; color: var(--ink); font-variant-numeric: tabular-nums; }
+.life .ls span { font-size: .72rem; color: var(--muted); white-space: nowrap; }
+@media (max-width: 640px) { .life { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 0; } .life .lt { grid-column: 1 / -1; } .life .ls:nth-child(3n+2) { border-left: 0; } }
