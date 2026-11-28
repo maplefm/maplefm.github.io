@@ -28,3 +28,4 @@ const pw = require('playwright'); const { devices } = pw; const chromium = pw[pr
   if (bad) { console.log('FAILED'); process.exit(1); }
 })();
 // run 2026-11-28T22:04:30Z: new front page
+// run 2026-11-28T23:31:05Z: day boundary and Zenith prices
