@@ -133,7 +133,7 @@ def all_docs(data_dir, since=0):
 def tool_of(d):
     who = str(d.get("who") or "")
     if who == "Streams": return "streams"
-    return "partner" if who == "VioletScanner" else "watcher"
+    return "partner" if who in ("VioletScanner", "Partner") else "watcher"
 
 
 def flag_all(data_dir, since=0):

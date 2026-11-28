@@ -26,7 +26,11 @@
     return (OWNC[sl] = !!OWNH[("0000000" + x.toString(16)).slice(-8)]);
   }
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/";
-  var CREW = ["Maya", "Jack", "Matt", "Jimmy", "VioletScanner"];   // VioletScanner: the owner's partner, scanning full time
+  var CREW = ["Maya", "Jack", "Matt", "Jimmy", "Partner", "VioletScanner"];   // Partner (was VioletScanner): the owner's partner, scanning full time
+  // scanners the owner pays outside Club FM (data/pay.json unpaid_tags): their scans count everywhere else, but they
+  // never appear on the ladder, in tiers or in rank-up notices
+  var OFF_LADDER = { "7dae": 1 };
+  function offLadder(s) { return !!OFF_LADDER[String(s && s.inbox || "").replace("fast-", "").slice(0, 4)]; }
   // trade chat rows read wrong before a reader fix, corrected by hand: seller|item as read|price -> real item
   var CHATFIX = { "videogame|Claw Attack Scroll: Intermediate|140000": "Earring LUK Scroll: Intermediate" };
   var FILES = [["data/watcher.json", "Maya"], ["data/watcher-2.json", "Jack"], ["data/watcher-3.json", "Matt"], ["data/watcher-4.json", "Jimmy"], ["data/streams.json", "Streams"], ["data/streams-vods.json", "Streams"], ["data/inbox.json", null], ["data/fast.json", null], ["data/inbox-zenith.json", null, "Zenith"]];   // fast.json: new rows from the Worker before the pump folds them in
@@ -1508,7 +1512,7 @@
     var live = {}, streamSet = {};
     ((RANKS && RANKS.stream) || []).forEach(function (n) { streamSet[n] = 1; });
     scans.forEach(function (s) {
-      if (!Array.isArray(s.rows)) return;
+      if (!Array.isArray(s.rows) || offLadder(s)) return;
       var by = String(s.by || s.who || "Maya").slice(0, 24), st = Date.parse(s.at), chat = /chat/.test(s.src || "");
       if (s.by) streamSet[by] = 1;
       var w = live[by] || (live[by] = {});
@@ -1528,9 +1532,10 @@
     scans.forEach(function (s) { if (s.inbox && s.who) { var cur = latest[s.inbox]; if (!cur || Date.parse(s.at) > cur.t) latest[s.inbox] = { n: String(s.who).slice(0, 24), t: Date.parse(s.at) }; } });
     scans.forEach(function (s) { if (s.inbox && s.who && latest[s.inbox] && latest[s.inbox].n.toLowerCase() !== String(s.who).toLowerCase()) { ALIAS[String(s.who).toLowerCase()] = latest[s.inbox].n.toLowerCase(); ALIASTO[String(s.who).toLowerCase()] = latest[s.inbox].n; } });
     var fold = {}, canonN = function (n) { var k = ALIAS[n.toLowerCase()] || n.toLowerCase(); if (k !== n.toLowerCase()) n = ALIASTO[n.toLowerCase()] || n; if (!fold[k] || (/^[A-Z]/.test(n) && !/^[A-Z]/.test(fold[k]))) fold[k] = n; return k; };
-    Object.keys(RANKS && RANKS.who || {}).forEach(canonN); Object.keys(live).forEach(canonN);
+    Object.keys(RANKS && RANKS.who || {}).forEach(function (n) { if (n !== "VioletScanner" && n !== "Partner") canonN(n); }); Object.keys(live).forEach(canonN);
     var merge = function (src) { var o = {}; Object.keys(src).forEach(function (n) { var k = ALIAS[n.toLowerCase()] || n.toLowerCase(), d = o[k] || (o[k] = {}); Object.keys(src[n]).forEach(function (day) { var a = src[n][day], b = d[day]; if (!b) { d[day] = Array.isArray(a) ? a.slice() : a; return; } if (Array.isArray(a) && Array.isArray(b)) { b[0] += a[0]; if (typeof a[1] === "object" && typeof b[1] === "object") Object.keys(a[1]).forEach(function (x) { b[1][x] = 1; }); else b[1] += a[1]; b[2] += a[2]; } }); }); return o; };
-    var led = merge((RANKS && RANKS.who) || {}), names = {}, wk = etDay(Date.now() - 7 * 864e5); live = merge(live);
+    var ledSrc = Object.assign({}, (RANKS && RANKS.who) || {}); ["VioletScanner", "Partner"].forEach(function (n) { delete ledSrc[n]; });
+    var led = merge(ledSrc), names = {}, wk = etDay(Date.now() - 7 * 864e5); live = merge(live);
     Object.keys(led).forEach(function (n) { names[n] = 1; }); Object.keys(live).forEach(function (n) { names[n] = 1; });
     var streamSetL = {}; Object.keys(streamSet).forEach(function (n) { streamSetL[n.toLowerCase()] = 1; }); streamSet = streamSetL;
     var out = Object.keys(names).map(function (n) {

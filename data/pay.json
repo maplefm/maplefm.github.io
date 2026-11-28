@@ -27,5 +27,9 @@
  "gap_min_days": 5,
  "unpaid_tags": [
   "7dae"
+ ],
+ "off_ladder_names": [
+  "VioletScanner",
+  "Partner"
  ]
 }
