@@ -574,6 +574,8 @@ const SIMPLE_STATS = { watk: "ATT", att: "ATT", matk: "MATT", matt: "MATT", wdef
   acc: "ACC", accuracy: "ACC", avoid: "AVOID", avoidability: "AVOID", speed: "SPEED", jump: "JUMP", str: "STR", dex: "DEX",
   int: "INT", luk: "LUK", upgrade_slots: "SLOTS", slots: "SLOTS", upgrade_count: "UP", up: "UP" };
 let SIMPLE_IDS = null, simpleIdsAt = 0;
+// the name a partner feed shows under on the site, by its tag, whatever it sends as "source" (owner's call, Nov 28 2026)
+const SHOW_AS = { "7dae": "Partner" };
 async function simpleIds() {
   if (SIMPLE_IDS && Date.now() - simpleIdsAt < 3600e3) return SIMPLE_IDS;
   const r = await fetch("https://maplefm.gg/data/itemdb.json", { cf: { cacheTtl: 3600, cacheEverything: true } }).catch(() => null);
@@ -692,9 +694,10 @@ async function inboxSimple(req, env) {
   for (let i = 0; i < z.length; i += 24000) parts.push(z.slice(i, i + 24000));
   if (parts.length > 8) return json({ error: "too many items in one post, split it" }, 413);
   const sid = SID, seq = Date.now();
+  const myTag = (await sha256hex("fm-inbox:" + sid)).slice(0, 4);
   const blocked = await blockedIds(env);
   for (let k = 0; k < parts.length; k++) {
-    const m = { v: 3, id: sid, nm: b.source, ign: "", ver: "simple.2", seq, k, n: parts.length, z: parts[k],
+    const m = { v: 3, id: sid, nm: SHOW_AS[myTag] || b.source, ign: "", ver: "simple.2", seq, k, n: parts.length, z: parts[k],
       sig: await hmacHexKey(key, [sid, seq, k, parts.length, parts[k]].join("|")), reg: key };
     if (k === 0 && (unknown.post.length || Object.keys(unknown.items).length)) m.unk = [...new Set(unknown.post.concat(Object.keys(unknown.items)))].slice(0, 20);   // for the admin feed, not signed
     const msg = JSON.stringify(m);

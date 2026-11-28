@@ -579,6 +579,11 @@ def job_deals(data_dir, summary_path, state_path):
     trust = {str(w.get("name") or "").lower() for w in (summ.get("who") or []) if isinstance(w, dict) and (w.get("stream") or w.get("club") or int(w.get("sales") or 0) >= 50)}
     pinged = st.get("deals_by") or {}
     day = time.strftime("%Y-%m-%d")
+    # the owner's partner is off the ladder (data/pay.json unpaid_tags) but scans for the club: trusted like the crew
+    try: unpaid_tags = {str(t)[:4] for t in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "pay.json"))).get("unpaid_tags") or []}
+    except Exception: unpaid_tags = set()
+    for w0, d0 in scan_docs(data_dir):
+        if str(d0.get("inbox") or "").replace("fast-", "")[:4] in unpaid_tags: trust.add(str(w0).lower())
     def may_ping(who):
         k = f"{day}|{str(who).lower()}"
         return str(who).lower() in trust and pinged.get(k, 0) < PING_CAP
