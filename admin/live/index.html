@@ -121,6 +121,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     var where = [p.worlds.join(", "), p.chs.length ? "Ch " + p.chs.join(", ") : "", p.rooms.join(", ")].filter(Boolean).join(" · ");
     w.appendChild(el("small", null, where || (p.kinds.indexOf("chat") >= 0 ? "trade chat" : "")));
     if (p.unk && p.unk.length) w.appendChild(el("small", "f-away", "fields not read: " + p.unk.join(", ")));
+    if (p.sd && p.sd.length) w.appendChild(el("small", "", "stats: " + p.sd.join(", ").replace("stats_sent:", "sent on ").replace("stats_blank:", "blank ").replace(/stat\?/g, "not read ")));
     w.appendChild(el("small", null, p.error ? p.error : p.sellers + (p.sellers === 1 ? " seller" : " sellers") + (p.sellerTop.length ? ": " + p.sellerTop.join(", ") + (p.sellers > p.sellerTop.length ? "…" : "") : "")));
     if (p.stores && p.stores.length) w.appendChild(el("small", null, "shop: " + p.stores.map(function (x) { return "\u201c" + x + "\u201d"; }).join(", ")));
     h.appendChild(w);
