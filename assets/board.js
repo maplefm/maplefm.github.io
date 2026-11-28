@@ -5574,6 +5574,24 @@
   // Each viewer gets 60 API answers an hour. Files that do not exist yet are checked again only every
   // 15 minutes, and when the allowance runs low the page switches to the raw host until it resets.
   var missing = {}, rawUntil = 0;
+  // Lifetime totals under the search bar: every scanner's scans since launch (tools/lifetime.py, counting rules there).
+  // Loaded with the ranks and again every 5 minutes; a missing file leaves the strip hidden, never shows zeros.
+  var LIFE_AT = 0;
+  function lifeLoad() {
+    if (Date.now() - LIFE_AT < 5 * 6e4) return; LIFE_AT = Date.now();
+    getRaw("data/lifetime-public.json").then(function (j) {
+      var box = $("life"); if (!box || !j || !(j.listings > 0)) return;
+      var md = function (d) { var t = Date.parse(d + "T12:00:00Z"); return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); };
+      var n = function (v) { return Number(v || 0).toLocaleString("en-US"); };
+      box.textContent = "";
+      var t = el("span", "lt"); t.appendChild(el("i")); t.appendChild(document.createTextNode("Scanned since " + md(j.since))); box.appendChild(t);
+      [[n(j.listings), "listings"], [n(j.shops), "shops visited"], [n(j.sales), "sales caught"], [n(j.items), "items priced"], [n(j.hours) + " h", "scanned since " + md(j.hours_since)]].forEach(function (x) {
+        var s = el("span", "ls"); s.appendChild(el("b", null, x[0])); s.appendChild(el("span", null, x[1])); box.appendChild(s);
+      });
+      box.title = "A listing or sale counts once a day per scanner. Items priced counts every item that has had a price since " + md(j.items_since) + ".";
+      box.hidden = false;
+    });
+  }
   function getRaw(path) { return fetch(LIVE + path, { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   function getJSON(path) {
     var now = Date.now();
@@ -5749,6 +5767,7 @@
     loadGone();
     if (Date.now() >= HELD && D) { HELD = Infinity; DIRTY = true; render(); }
     getJSON("data/maintenance.json").then(function (m) { if (m && m.notices) { MAINT = m; renderMaint(); try { localStorage.setItem("fm-maint", JSON.stringify(m)); } catch (e) {} } });
+    lifeLoad();
     getJSON("data/ranks.json").then(function (r) { if (r && r.who) { var ch = !RANKS || RANKS.updated !== r.updated; RANKS = r; if (ch && D) { DIRTY = true; render(); } } });
     // Visitors on the server's finished board (the snap) never download the raw listings: they are 6 MB and
     // building the board from them froze phones for 10 seconds. The snap refreshes itself; club members, a

@@ -829,12 +829,23 @@ def post_file(kind, png, fname, embeds):
             print("discord", kind, e); time.sleep(2)
     return False
 
-def covmap_png(fresh, today, now_label):
-    """FM rooms down the side, channels across: bright for read in the last two hours, soft for earlier today."""
+COV_BANDS = [(30 * 60, (87, 242, 135), "last 30 min"), (2 * 3600, (46, 160, 98), "30 min to 2 h"), (None, (40, 80, 62), "earlier today")]
+COV_EMPTY = (52, 54, 61)
+
+
+def cov_band(age):
+    """which shade a spot read this long ago gets: 0 last 30 minutes, 1 up to 2 hours, 2 earlier today"""
+    for i, (lim, _, _) in enumerate(COV_BANDS):
+        if lim is None or age <= lim: return i
+    return len(COV_BANDS) - 1
+
+
+def covmap_png(last, now, now_label):
+    """FM rooms down the side, channels across, shaded by how long ago each spot was read today (last: spot -> time)."""
     from PIL import Image, ImageDraw, ImageFont
     cw, chh, left, top = 22, 22, 56, 44
-    W, H = left + CHANNELS * cw + 12, top + ROOMS * chh + 40
-    bg, empty, soft, bright, ink, dim = (30, 31, 36), (52, 54, 61), (52, 120, 86), (87, 242, 135), (235, 236, 240), (150, 152, 160)
+    W, H = left + CHANNELS * cw + 12, top + ROOMS * chh + 64
+    bg, ink, dim = (30, 31, 36), (235, 236, 240), (150, 152, 160)
     im = Image.new("RGB", (W, H), bg); d = ImageDraw.Draw(im)
     try:
         f = ImageFont.truetype("DejaVuSans-Bold.ttf", 12); fs = ImageFont.truetype("DejaVuSans.ttf", 11); ft = ImageFont.truetype("DejaVuSans-Bold.ttf", 14)
@@ -843,16 +854,22 @@ def covmap_png(fresh, today, now_label):
     d.text((left, 10), "FM coverage  " + now_label, fill=ink, font=ft)
     for c in range(1, CHANNELS + 1):
         if c == 1 or c % 5 == 0: d.text((left + (c - 1) * cw + 4, top - 16), str(c), fill=dim, font=fs)
+    n = [0] * (len(COV_BANDS) + 1)
     for r in range(1, ROOMS + 1):
         y = top + (r - 1) * chh
         d.text((8, y + 4), f"FM{r}", fill=ink, font=f)
         for c in range(1, CHANNELS + 1):
-            k = (f"FM{r}", c); col = bright if k in fresh else soft if k in today else empty
+            t = last.get((f"FM{r}", c))
+            b = cov_band(now - t) if t else len(COV_BANDS)
+            n[b] += 1
+            col = COV_BANDS[b][1] if b < len(COV_BANDS) else COV_EMPTY
             x = left + (c - 1) * cw + (2 if c > 20 else 0)
             d.rounded_rectangle([x + 1, y + 1, x + cw - 2, y + chh - 2], radius=4, fill=col)
     ly = top + ROOMS * chh + 12
-    for i, (col, lab) in enumerate([(bright, "last 2 hours"), (soft, "earlier today"), (empty, "not read today")]):
-        x = left + i * 150; d.rounded_rectangle([x, ly, x + 14, ly + 14], radius=3, fill=col); d.text((x + 20, ly), lab, fill=dim, font=fs)
+    keys = [(b[1], b[2]) for b in COV_BANDS] + [(COV_EMPTY, "not today")]
+    for i, (col, lab) in enumerate(keys):
+        x = left + (i % 2) * 200; yy = ly + (i // 2) * 22
+        d.rounded_rectangle([x, yy, x + 14, yy + 14], radius=3, fill=col); d.text((x + 20, yy), f"{lab}  ({n[i]})", fill=dim, font=fs)
     import io
     buf = io.BytesIO(); im.save(buf, "PNG", optimize=True); return buf.getvalue()
 
@@ -861,7 +878,7 @@ def job_covmap(data_dir, state_path):
     now = time.time()
     if now - (st.get("covmap_at") or 0) < 100 * 60: return
     today_s = datetime.datetime.now(ET).date().isoformat()
-    fresh, today, by = set(), set(), {}
+    last, by = {}, {}
     for who, d in scan_docs(data_dir):
         if "chat" in str(d.get("src", "")): continue
         try: at = datetime.datetime.fromisoformat(d["at"]).timestamp()
@@ -874,21 +891,24 @@ def job_covmap(data_dir, state_path):
             try: c = int(r.get("c") or 0)
             except Exception: continue
             if not 1 <= c <= CHANNELS: continue
-            today.add((room, c))
-            if now - t <= 2 * 3600: fresh.add((room, c)); by.setdefault(who, set()).add((room, c))
+            last[(room, c)] = max(last.get((room, c), 0), t)
+            if now - t <= 30 * 60: by.setdefault(who, set()).add((room, c))
+    today = set(last)
+    fresh = {k for k, t in last.items() if now - t <= 30 * 60}
+    recent = {k for k, t in last.items() if now - t <= 2 * 3600}
     if not today: return
     total = ROOMS * CHANNELS
     label = datetime.datetime.now(ET).strftime("%b %d, %I:%M %p ET").replace(" 0", " ")
-    try: png = covmap_png(fresh, today, label)
+    try: png = covmap_png(last, now, label)
     except Exception as e: print("covmap image", e); return
     rooms = {}
     for r, c in today: rooms[r] = rooms.get(r, 0) + 1
     gaps = [f"FM{n}" for n in range(1, ROOMS + 1) if rooms.get(f"FM{n}", 0) < CHANNELS // 4]
     sp = lambda n: f"{n} spot" + ("" if n == 1 else "s")
-    desc = (f"**{sp(len(fresh))}** read in the last 2 hours, **{len(today)} of {total}** today ({len(today) * 100 // total}%).")
+    desc = (f"**{sp(len(fresh))}** read in the last 30 minutes, {len(recent)} in the last 2 hours, **{len(today)} of {total}** today ({len(today) * 100 // total}%).")
     fields = []
     top = sorted(by.items(), key=lambda kv: -len(kv[1]))[:6]
-    if top: fields.append({"name": "Last 2 hours", "value": "\n".join(f"{plain(w, 24)} · {sp(len(s))}" for w, s in top)[:1000], "inline": True})
+    if top: fields.append({"name": "Last 30 minutes", "value": "\n".join(f"{plain(w, 24)} · {sp(len(s))}" for w, s in top)[:1000], "inline": True})
     if gaps:
         if len(gaps) <= 12: need = ", ".join(gaps)
         else:
