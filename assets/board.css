@@ -1773,3 +1773,10 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
   .hero.v2 .life .hb { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 12px; background: var(--panel2); text-align: left; }
   .hero.v2 .cards.strip { display: grid; grid-template-columns: minmax(0, 1fr); }
 }
+/* room held for what fills in after the first paint, so nothing below it jumps (heights measured filled) */
+.hero.v2 .picks { height: 106px; box-sizing: border-box; }
+.hero.v2 .life { min-height: 65px; box-sizing: border-box; }
+@media (max-width: 700px) {
+  .hero.v2 .picks { height: auto; min-height: 262px; }
+  .hero.v2 .life { min-height: 154px; }
+}
