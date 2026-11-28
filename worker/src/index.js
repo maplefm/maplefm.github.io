@@ -85,7 +85,7 @@ async function route(req, env, url) {
   if (p === "/admin/stats-report") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await statReport(env, { force: true, acc: () => accuracyReport(env), dm: url.searchParams.get("dm") ? (m) => mkCtx(env).dmAdmins(m, "Club FM stat check") : null }), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketCheck(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketSync(env, mkCtx(env))); }
-  if (p === "/data/fast" && req.method === "GET") return publicFast(env);
+  if (p === "/data/fast" && req.method === "GET") return url.searchParams.get("club") ? clubFast(req, env) : publicFast(env);
   if (p === "/data/live" && req.method === "GET") return dataLive(req, env);
   if (p === "/data/snap" && req.method === "GET") return dataSnap(env);
   if (p === "/data/snap-status" && req.method === "GET") return json((await env.ACCOUNTS.get("snap:last", "json")) || {}, 200, { "Cache-Control": "no-store" });
@@ -1156,6 +1156,20 @@ async function publicFast(env) {
     FAST_PUB = { at: Date.now(), body: JSON.stringify({ at: Date.now(), docs: docs.filter((d) => d.rows && d.rows.length) }) };
   }
   return new Response(FAST_PUB.body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=10", "Access-Control-Allow-Origin": "*" } });
+}
+// Club and Mega Deals: the same fast lane without the 10-minute deal hold, for the signed-in board's live updates
+// (Nov 28 2026: /data/live?after= ran out of CPU on the grown inbox, so members get new listings this way, like
+// everyone else, a few KB every 15 seconds). Anyone else asking gets the public copy.
+let FAST_CLUB = null;
+async function clubFast(req, env) {
+  const id = await sessionId(req, env);
+  const acct = id ? await env.ACCOUNTS.get("acct:" + id, "json") : null;
+  if (!acct || acct.locked || !(await isClub(acct, env))) return publicFast(env);
+  if (!FAST_CLUB || Date.now() - FAST_CLUB.at > 5e3) {
+    const docs = ((await fastDocs(env)).docs || []).filter((d) => d && d.src === "watcher-shop" && d.rows && d.rows.length);
+    FAST_CLUB = { at: Date.now(), body: JSON.stringify({ at: Date.now(), club: true, docs }) };
+  }
+  return new Response(FAST_CLUB.body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
 }
 async function holdPrices(env) {
   const rows = await summaryRows(env).catch(() => []), m = {};

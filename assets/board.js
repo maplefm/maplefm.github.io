@@ -4640,7 +4640,9 @@
   function clubHash(k) { return crypto.subtle.digest("SHA-256", new TextEncoder().encode("maplefm-club:" + k)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }); }
   function setClub(on) {
     DEALS_ON = on; document.body.classList.toggle("club", on);
-    if (!ENGINE) { if (on) engineStart(); else engineStop(); }
+    // the club engine (a full board built from 55 MB of raw listings in a worker) is off: members stay on the server's
+    // board with the live lane, which is lighter on phones and batteries and doesn't depend on /data/live?after=
+    if (!ENGINE && !on) engineStop();
     if (on && $("ubar").hidden) updateBar();
     if (on && state.wantDeals) { state.tab = "deals"; state.wantDeals = false; }
     if (!on && state.list === "buy") state.list = "sales";
@@ -5763,7 +5765,7 @@
     return m || Date.now() - 36e5;
   }
   // Club and Mega Deals: new listings every 15 seconds, so a deal shows up while it's still there to buy
-  setInterval(function () { if (DEALS_ON && D && !document.hidden && !engineLive()) livePoll(); }, 15000);
+  setInterval(function () { if (DEALS_ON && D && !D.snap && !document.hidden && !engineLive()) livePoll(); }, 15000);
   function livePoll() {
     getBundle().then(function (b) {
       FILES.forEach(function (f) { var x = b && b[f[0]]; if (Array.isArray(x)) { x.forEach(function (s) { s.who = f[1] || String(s.who || "Guest").slice(0, 16); if (f[2]) s.world = f[2]; }); live[f[0]] = x; } });
@@ -5872,7 +5874,7 @@
   function engineFail(msg) {
     if (window.console) console.warn("board engine off, building here:", msg);
     engineStop(true);
-    if (DEALS_ON) livePoll();
+    if (DEALS_ON && !(D && D.snap)) livePoll();
   }
   function enginePoke(ui) { if (ENGW) ENGW.postMessage(ui ? { type: "ui", ids: engineUI() } : { type: "poll" }); }
   function engineLive() { return !!ENGW && !ENG_BROKEN; }
@@ -5945,10 +5947,13 @@
   mark("start"); render(); try { if (MAINT) renderMaint(); } catch (e) {} mark("render0"); rotateFinder(); remotePreview(); window.FM_T0 = T0;
   // the server's finished board first; the raw listings follow when the page is idle (straight away for deal holders)
   var SNAP_OK = false, SNAP_SEEN = 0, SNAP_DONE = null;
-  function rawWanted() { return (SNAP_DONE || Promise.resolve()).then(function () { return ALTW || DEALS_ON || !SNAP_OK || hasRaw() || !D || !D.snap; }, function () { return true; }); }
+  // Club and Mega Deals members stay on the server's board too (Nov 28 2026): the raw listings are 55 MB now and the
+  // 15-second delta the club engine read (/data/live?after=) ran out of CPU on the server, so members got no updates
+  // at all. They get new listings from the live lane like everyone else, without the 10-minute deal hold.
+  function rawWanted() { return (SNAP_DONE || Promise.resolve()).then(function () { return ALTW || !SNAP_OK || hasRaw() || !D || !D.snap; }, function () { return true; }); }
   // a newer copy of the server's board replaces this one, unless this browser has moved on to the raw listings
   function snapRefresh() {
-    if (ALTW || !SNAP_OK || hasRaw() || DEALS_ON || document.hidden) return;
+    if (ALTW || !SNAP_OK || hasRaw() || document.hidden) return;
     // a 1 KB check first: the board itself (about 3 MB sent, 24 MB unpacked) only downloads when the server has a newer one
     fetch("https://api.maplefm.gg/data/snap-status", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
       if (st && st.at && st.at === SNAP_SEEN) return null;
@@ -5957,7 +5962,7 @@
     }).then(function (j) {
       if (!j || !D || !D.snap || j.at <= D.snapAt || hasRaw()) return;
       return snapDecodeAsync(j).then(function (d) {
-      if (!d || !D || !D.snap || D.engine || DEALS_ON || hasRaw()) return;
+      if (!d || !D || !D.snap || D.engine || hasRaw()) return;
       D = d; lastBuild = Date.now(); DIRTY = false; SIDX = null; keepRows = shownRows(); render(); keepRows = 0;
       FRESH_KEYS = {}; FRESH_T = 0; freshPoll();
       });
@@ -5972,7 +5977,7 @@
   var FRESH_KEYS = {}, FRESH_N = 0;
   function freshKey(s, i, u, q) { return String(s).toLowerCase() + "|" + i + "|" + u + "|" + q; }
   function freshApply(docs) {
-    if (!D || !D.snap || D.engine || DEALS_ON || hasRaw() || ALTW || !Array.isArray(docs)) return 0;
+    if (!D || !D.snap || D.engine || hasRaw() || ALTW || !Array.isArray(docs)) return 0;
     var now = Date.now(), touched = [], added = 0;
     docs.forEach(function (d) {
       if (!d || d.src !== "watcher-shop" || !Array.isArray(d.rows)) return;
@@ -5984,7 +5989,7 @@
         if (!i || !Array.isArray(i.asks)) return;
         var set = i.cat === "Stars", qty = r.q || 1, u = set ? r.p : r.p / qty, t = (r.t || 0) * 1000 || now;
         if (now - t > DAY || t > now + 120e3) return;
-        if (i.typ && u < i.typ * 0.8 && now - t < HOLD) return;                         // the members' head start
+        if (!DEALS_ON && i.typ && u < i.typ * 0.8 && now - t < HOLD) return;           // the members' head start
         if (i.typ >= 2000 && u < i.typ * 0.03) return;                                  // "1 for 1 mesos": a misread
         var k = freshKey(r.s, name, u, set ? 1 : qty);
         // already on the board: the same seller, item, price and bundle seen in the last day is the same listing, now seen again
@@ -6018,18 +6023,27 @@
       FRESH_N += added;
       D.latest = Math.max(D.latest || 0, now);
       keepRows = shownRows(); render(); keepRows = 0;
+      // a soft tint on the rows that just got a new listing, so an update is noticed without anything jumping
+      var names = {}; touched.forEach(function (i) { names[i.item] = 1; });
+      requestAnimationFrame(function () {
+        [].forEach.call(document.querySelectorAll("#rows > tr[data-item]"), function (tr) {
+          if (!names[tr.getAttribute("data-item")]) return;
+          tr.classList.remove("justin"); void tr.offsetWidth; tr.classList.add("justin");
+        });
+      });
     }
     return added;
   }
   var FRESH_T = 0;
   function freshPoll() {
-    if (!D || !D.snap || hasRaw() || DEALS_ON || ALTW || document.hidden || Date.now() - FRESH_T < 15e3) return;
+    if (!D || !D.snap || hasRaw() || ALTW || document.hidden || Date.now() - FRESH_T < (DEALS_ON ? 12e3 : 18e3)) return;
     FRESH_T = Date.now();
-    fetch("https://api.maplefm.gg/data/fast", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    // members ask with their sign-in and get the lane without the deal hold; everyone else gets the shared, cached copy
+    fetch("https://api.maplefm.gg/data/fast" + (DEALS_ON ? "?club=1" : ""), DEALS_ON ? { cache: "no-store", credentials: "include" } : { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (j && Array.isArray(j.docs)) { window.FM_FRESH = { at: Date.now(), n: freshApply(j.docs), total: FRESH_N }; }
     }).catch(function () {});
   }
-  setInterval(freshPoll, 20000);
+  setInterval(freshPoll, 5000);   // a cheap check; freshPoll itself waits 15 seconds (members) or 20 (everyone) between asks
   document.addEventListener("visibilitychange", function () { if (!document.hidden) freshPoll(); });
   if (!ALTW) fetch("https://api.maplefm.gg/data/snap-status", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st && st.at && !SNAP_SEEN) SNAP_SEEN = st.at; }).catch(function () {});
   SNAP_DONE = SNAP_P.then(function (j) { return snapDecodeAsync(j); }).then(function (d) {

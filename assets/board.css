@@ -1720,3 +1720,8 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .life .ls b { font-family: var(--display); font-size: 1.1rem; line-height: 1.2; color: var(--ink); font-variant-numeric: tabular-nums; }
 .life .ls span { font-size: .72rem; color: var(--muted); white-space: nowrap; }
 @media (max-width: 640px) { .life { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 0; } .life .lt { grid-column: 1 / -1; } .life .ls:nth-child(3n+2) { border-left: 0; } }
+
+/* a row that just got a new live listing: a soft tint that fades out (board.js freshApply) */
+@keyframes justin { from { background-color: var(--accent-soft, #f1eafe); } to { background-color: transparent; } }
+#rows > tr.justin > td { animation: justin 2.4s ease-out; }
+@media (prefers-reduced-motion: reduce) { #rows > tr.justin > td { animation: none; } }
