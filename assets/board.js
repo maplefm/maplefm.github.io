@@ -1159,6 +1159,9 @@
     // 3. listings that sold are trusted, unless they're over 30x the median (usually a spot swapped out, not a sale).
     var grp = {}; L.forEach(function (l) { if (!l.b) (grp[l.i] || (grp[l.i] = [])).push(l.u); });
     var gmed = {}; Object.keys(grp).forEach(function (k) { gmed[k] = grp[k].length >= 4 ? median(grp[k]) : 0; });
+    // any item seen twice or more: the median of all its listings, for the placeholder check below
+    // (the lower middle, so one placeholder among two listings doesn't pull it up)
+    var gmed2 = {}; Object.keys(grp).forEach(function (k) { if (grp[k].length >= 2) { var sv = grp[k].slice().sort(function (a, b) { return a - b; }); gmed2[k] = sv[Math.floor((sv.length - 1) / 2)]; } });
     // what the item actually sells for: a Use or Etc item that keeps selling well above its NPC price
     // (Cash Shop coupons the NPC buys for 1 meso) is a real market, so its open listings aren't spots
     var sgrp = {}; L.forEach(function (l) { if (l.so && !l.b) (sgrp[l.i] || (sgrp[l.i] = [])).push(l.u); });
@@ -1172,7 +1175,12 @@
       // it to see what it is, and is left out of typical and the roll bands until its stats are known.
       var eq = cat === "Weapons" || cat === "Equips";
       var tipUp = l.x && l.x._tip && Object.keys(l.x._tip).some(function (k) { return l.x._tip[k] > 0; });
-      if (eq) { if (m && r > 10 && !tipUp) l.pricey = true; }        // shown and counted as a sale, but kept out of typical
+      // a placeholder price (111,111,111,111 and the like) is over 1,000x what the item otherwise lists for: hidden as a
+      // spot holder, equips too, since no roll or scroll job is worth a thousand plain copies (owner's call, Nov 28 2026:
+      // every price is kept as sent and the nonsense filtered here, with no fixed meso ceiling)
+      var m2 = gmed2[l.i];
+      if (m2 && l.u > m2 * 1000) l.spot = true;
+      else if (eq) { if (m && r > 10 && !tipUp) l.pricey = true; }        // shown and counted as a sale, but kept out of typical
       else if (m && r > 10 && (!l.so || r > 30)) l.spot = true;
       else if (!l.so && npc && (cat === "Use" || cat === "Etc" || cat === "Other") && l.u >= 10000 && l.u > npc * 500 && !nxOf(l.i) && !(smed[l.i] && l.u <= smed[l.i] * 3)) l.spot = true;
       if (l.spot) spotN++;
@@ -6155,6 +6163,7 @@
         if (now - t > DAY || t > now + 120e3) return;
         if (!DEALS_ON && i.typ && u < i.typ * 0.8 && now - t < HOLD) return;           // the members' head start
         if (i.typ >= 2000 && u < i.typ * 0.03) return;                                  // "1 for 1 mesos": a misread
+        if (i.typ > 0 && u > i.typ * 1000) return;                                      // a placeholder price (111,111,111,111): the build hides these too
         var k = freshKey(r.s, name, u, set ? 1 : qty);
         // already on the board: the same seller, item, price and bundle seen in the last day is the same listing, now seen again
         var same = null; (i.buy || i.asks).some(function (x) { if (!x.chat && freshKey(x.s, x.i, x.u, x.q) === k && Math.abs(x.t - t) < DAY) { same = x; return true; } return false; });
