@@ -93,6 +93,8 @@ async function route(req, env, url) {
   if (p === "/data/sig" && req.method === "GET") return dataSig(env);
   if (p === "/inbox" && req.method === "POST") return inboxPost(req, env);
   if (p === "/inbox/simple" && req.method === "POST") return inboxSimple(req, env);
+  if (p === "/scanners/presence" && req.method === "POST") return presencePost(req, env);
+  if (p === "/scanners/presence" && req.method === "GET") return presenceGet(env);
   if (p === "/tipimg" && req.method === "POST") return tipImgPut(req, env);
   if (p.startsWith("/tipimg/") && req.method === "GET") return tipImgGet(p, env);
   if (p === "/missimg" && req.method === "POST") return missPut(req, env);
@@ -576,6 +578,40 @@ const SIMPLE_STATS = { watk: "ATT", att: "ATT", matk: "MATT", matt: "MATT", wdef
 let SIMPLE_IDS = null, simpleIdsAt = 0;
 // the name a partner feed shows under on the site, by its tag, whatever it sends as "source" (owner's call, Nov 28 2026)
 const SHOW_AS = { "7dae": "Partner" };
+// ---------------------------------------------------------------- scanner presence (owner's request, Nov 28 2026)
+// Scanners tell each other where they are, so two don't scan the same room. POST { id, channel, room } stores or
+// updates that scanner's spot; GET lists the spots heard from in the last 2 minutes. Open, rate limited per address.
+// Nothing here touches listings or prices. Rows older than 10 minutes are deleted as new ones arrive.
+let presenceMade = false;
+async function presenceTable(env) {
+  if (presenceMade) return;
+  await env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS presence (id TEXT PRIMARY KEY, ch INTEGER NOT NULL, room INTEGER NOT NULL, t INTEGER NOT NULL)").run();
+  presenceMade = true;
+}
+async function presencePost(req, env) {
+  const ip = req.headers.get("CF-Connecting-IP") || "";
+  if (overLimit("pr:" + ip, 300, 600) || await edgeOver(env, "pr:" + ip)) return json({ error: "slow down" }, 429, { "Retry-After": "60" });
+  let b = null; try { b = JSON.parse(await req.text()); } catch (e) {}
+  const bad = [];
+  if (!b || typeof b !== "object") bad.push("body is not JSON");
+  else {
+    if (typeof b.id !== "string" || !/^[A-Za-z0-9 _.-]{1,40}$/.test(b.id)) bad.push("id: 1 to 40 letters, digits, spaces, _ . -");
+    if (!Number.isInteger(b.channel) || b.channel < 1 || b.channel > 40) bad.push("channel: a whole number from 1 to 40");
+    if (!Number.isInteger(b.room) || b.room < 1 || b.room > 99) bad.push("room: a whole number from 1 to 99");
+  }
+  if (bad.length) return json({ error: "bad presence", problems: bad }, 400);
+  await presenceTable(env);
+  const now = Date.now();
+  await env.INBOX_DB.prepare("INSERT INTO presence (id, ch, room, t) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET ch = excluded.ch, room = excluded.room, t = excluded.t").bind(b.id, b.channel, b.room, now).run();
+  if (Math.random() < 0.05) await env.INBOX_DB.prepare("DELETE FROM presence WHERE t < ?").bind(now - 600e3).run().catch(() => {});
+  return json({ ok: true });
+}
+async function presenceGet(env) {
+  await presenceTable(env);
+  const r = await env.INBOX_DB.prepare("SELECT id, ch, room FROM presence WHERE t > ? ORDER BY ch, room, id LIMIT 500").bind(Date.now() - 120e3).all();
+  return json((r.results || []).map((x) => ({ id: x.id, channel: x.ch, room: x.room })), 200, { "Cache-Control": "public, max-age=5", "Access-Control-Allow-Origin": "*" });
+}
+
 async function simpleIds() {
   if (SIMPLE_IDS && Date.now() - simpleIdsAt < 3600e3) return SIMPLE_IDS;
   const r = await fetch("https://maplefm.gg/data/itemdb.json", { cf: { cacheTtl: 3600, cacheEverything: true } }).catch(() => null);
