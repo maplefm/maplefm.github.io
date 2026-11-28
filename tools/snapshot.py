@@ -11,6 +11,11 @@ import sys, os, json, time
 from playwright.sync_api import sync_playwright
 
 SITE, LIVE, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+# SNAP_WORLD=zenith: the same board run on Zenith's scans alone (inbox-zenith.json), writing Zenith's own prices to
+# OUT and its public copy beside it as summary-zenith-public.json. Nothing of Windia's goes in, and the Windia-only
+# extras (the first-visit board upload, hover nudges, spelling list) are skipped.
+WORLD = (os.environ.get("SNAP_WORLD") or "").strip().lower()
+ALT = WORLD == "zenith"
 RAW = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/"
 HOST = "https://maplefm.test/"
 
@@ -38,7 +43,7 @@ def answer(route, req):
         # the board's signed-in data comes from the Worker; here it is answered from the plain files just built
         if url[len(WORKER):] == "data/live":
             out = {}
-            for f in ("watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", "streams.json", "streams-vods.json", "inbox.json"):
+            for f in (("inbox-zenith.json",) if ALT else ("watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", "streams.json", "streams-vods.json", "inbox.json")):
                 p = os.path.join(LIVE, "data", f)
                 if os.path.isfile(p):
                     try: out["data/" + f] = trim(json.load(open(p, encoding="utf-8")))
@@ -59,23 +64,31 @@ with sync_playwright() as p:
     if not b: sys.exit(1)
     pg = b.new_page()
     pg.route("**/*", answer)
-    pg.goto(HOST + "index.html", wait_until="domcontentloaded")
+    pg.goto(HOST + "index.html" + ("?w=zenith" if ALT else ""), wait_until="domcontentloaded")
+    SKEY = "fm-summary-zenith" if ALT else "fm-summary"
     s = None
     # wait for the live build (not the preview the page shows first), then for the summary it saves after it
     for i in range(240):
-        s = pg.evaluate("(function(){var t=window.FM_T0||{}; if(!t.live) return null; var at=performance.timeOrigin+t.live; try{var x=localStorage.getItem('fm-summary'); return x&&JSON.parse(x).at>=at?x:null}catch(e){return null}})()")
+        s = pg.evaluate("(function(){var t=window.FM_T0||{}; if(!t.live) return null; var at=performance.timeOrigin+t.live; try{var x=localStorage.getItem('" + SKEY + "'); return x&&JSON.parse(x).at>=at?x:null}catch(e){return null}})()")
         if s: break
         time.sleep(0.5)
     snap = None
-    try: snap = pg.evaluate("window.fmSnap ? window.fmSnap() : null")
+    try: snap = None if ALT else pg.evaluate("window.fmSnap ? window.fmSnap() : null")
     except Exception as e: print("snap", e)
     names = pg.evaluate("(function(){var cn=window.fmNames?window.fmNames():{}, m=window.fmClean?window.fmClean():{cl:{},out:{}}, cl={}, out={}; Object.keys(cn).forEach(function(k){ if(m.cl[k]) cl[k]=m.cl[k]; if(m.out[k]) out[k]=m.out[k]; }); return JSON.stringify({at:Date.now(), v:m.v||0, cl:cl, out:out});})()")
     b.close()
     if not s:
         print("no summary built"); sys.exit(1)
     j = json.loads(s)
-    print("summary: %d items, %d scanners, %d bytes" % (len(j.get("rows") or []), len(j.get("who") or []), len(s)))
+    print("summary%s: %d items, %d scanners, %d bytes" % (" (" + WORLD + ")" if ALT else "", len(j.get("rows") or []), len(j.get("who") or []), len(s)))
+    if ALT and j.get("world") != "Zenith":
+        print("not a Zenith board, not saved"); sys.exit(1)
     json.dump(j, open(OUT, "w", encoding="utf-8"), separators=(",", ":"))
+    if ALT:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from vault import public_summary
+        json.dump(public_summary(j), open(os.path.join(os.path.dirname(OUT) or ".", "summary-zenith-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
+        sys.exit(0)
     # the public copy: prices only (tools/vault.py decides what stays for signed-in members)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from vault import public_summary

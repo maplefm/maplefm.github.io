@@ -80,6 +80,10 @@ def main():
             if isinstance(r.get("t"), (int, float)):
                 x = datetime.datetime.fromtimestamp(r["t"], ranks.ET); zh.add(x.date().isoformat() + "|" + str(x.hour))
     st["zen"]["hours"] = sorted(zh)
+    # Zenith's items priced: from Zenith's own board (summary-zenith.json, from Nov 28 2026), the game list's names only
+    zi = set(st["zen"].get("items") or [])
+    zi |= {r["item"] for r in load(os.path.join(data_dir, "summary-zenith.json"), {}).get("rows") or [] if isinstance(r, dict) and r.get("item") and r.get("typ")}
+    st["zen"]["items"] = sorted(zi)
     # items with a typical price on the board right now
     summ = load(os.path.join(data_dir, "summary.json"), {})
     items = set(st.get("items") or [])
@@ -88,6 +92,7 @@ def main():
     db = load(os.path.join(data_dir, "itemdb.json"), {}).get("items") or []
     known = {str(x[0]).lower() for x in db if x}
     if known: items = {i for i in items if i.lower() in known}
+    if known: st["zen"]["items"] = sorted(i for i in st["zen"]["items"] if i.lower() in known)
     st["items"] = sorted(items)
     # hours with any scan, from the pulse's hour-by-hour record
     hours = set(st.get("hours") or [])
@@ -103,8 +108,9 @@ def main():
            "since": days[0] if days else "", "listings": tot(2), "shops": tot(1), "sales": tot(0),
            "items": len(items), "items_since": "2026-10-23", "hours": len(hours),
            "hours_since": min(hours).split("|")[0] if hours else "",
-           # Zenith has no typical prices yet, so no "items priced" for it: left out rather than guessed
+           # Zenith's items priced count from when its own board started (Nov 28 2026)
            "zenith": {"since": zdays[0] if zdays else "", "listings": ztot(2), "shops": ztot(1), "sales": ztot(0),
+                      "items": len(st["zen"]["items"]), "items_since": "2026-11-28",
                       "hours": len(zh), "hours_since": min(zh).split("|")[0] if zh else ""}}
     old = load(pub_p, {})
     json.dump(st, open(priv_p, "w", encoding="utf-8"), separators=(",", ":"), sort_keys=True)
