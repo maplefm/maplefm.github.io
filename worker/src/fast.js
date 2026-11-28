@@ -1,3 +1,8 @@
+
+// the Eastern day (daylight time included), as tools/ranks.py counts it
+const ETF = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+function etDay(ms) { const d = ETF.format(new Date(ms)); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : new Date(ms - 5 * 3600e3).toISOString().slice(0, 10); }
+
 // Fast lane for new listings. A watcher's upload lands in the inbox at once, but the pump folds uploads into the
 // board every few minutes (it rebuilds the whole board and commits it). New open shop listings from a verified upload
 // are also kept here (D1 table fast) for a few minutes and served with /data/live as data/fast.json, so a deal
@@ -100,7 +105,7 @@ export async function fastDocs(env) {
     const p2 = await env.INBOX_DB.prepare("SELECT v FROM fastmeta WHERE k = 'pull2'").first();
     const cut = p2 ? p2.v : 0, nowMs = Date.now();
     const r = await env.INBOX_DB.prepare("SELECT h, posted, row, nm FROM fast WHERE posted > ? ORDER BY posted").bind(nowMs - SHOW_S * 1000).all();
-    const by = {}, day = new Date(nowMs - 4 * 3600e3).toISOString().slice(0, 10);
+    const by = {}, day = etDay(nowMs);
     let ver = 0;
     for (const x of r.results || []) {
       let row; try { row = JSON.parse(x.row); } catch (e) { continue; }

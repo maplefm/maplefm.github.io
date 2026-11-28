@@ -4,7 +4,11 @@ Per scanner and per day (Eastern): sales caught, shops opened, rows read. A day 
 bigger of the old and new counts, so a file that has trimmed its old days never lowers anyone.
 """
 import sys, os, json, datetime
-ET = datetime.timezone(datetime.timedelta(hours=-4))
+try:
+    from zoneinfo import ZoneInfo
+    ET = ZoneInfo("America/New_York")     # Eastern with daylight time: a day starts at local midnight all year
+except Exception:
+    ET = datetime.timezone(datetime.timedelta(hours=-5))
 FILES = {"watcher.json": "Maya", "watcher-2.json": "Jack", "watcher-3.json": "Matt", "watcher-4.json": "Jimmy",
          "streams.json": None, "streams-vods.json": None, "inbox.json": None, "inbox-zenith.json": None}
 OWNH = {"a4959daa", "bd22ad91", "6d3b4a44", "5b5738ce", "7528a716"}   # club members' own shops, as fingerprints
@@ -54,6 +58,15 @@ def tally(data_dir):
                 if not chat: c["h"].add(str(r.get("s")) + "|" + d["at"])
     return out
 
+def retz(led_who, scans):
+    """Once, when days moved from a fixed UTC-4 to real Eastern time (Nov 28 2026): a day still fully in the files is
+    counted again from scratch, so the hour that moved between two days isn't kept in both by bigger-of. Each
+    scanner's earliest day in the files may be cut short by trimming, so it keeps bigger-of."""
+    for who, days in scans.items():
+        w = led_who.setdefault(who, {})
+        for day in sorted(days)[1:]:
+            c = days[day]; w[day] = [c["s"], len(c["h"]), c["r"]]
+
 def main():
     data_dir, outp = sys.argv[1], sys.argv[2]
     try: led = json.load(open(outp, encoding="utf-8"))
@@ -95,7 +108,10 @@ def main():
         m = led["who"].setdefault(to, {})
         for day, v in days.items():
             m[day] = [max(x, y) for x, y in zip(m.get(day, [0, 0, 0]), v)]
-    for who, days in tally(data_dir).items():
+    scans = tally(data_dir)
+    if led.get("tz") != "America/New_York":
+        retz(led["who"], scans); led["tz"] = "America/New_York"
+    for who, days in scans.items():
         w = led["who"].setdefault(who, {})
         for day, c in days.items():
             new = [c["s"], len(c["h"]), c["r"]]
