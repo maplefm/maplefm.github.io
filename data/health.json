@@ -1,5 +1,5 @@
 {
- "at": 1795891387817,
+ "at": 1795893391917,
  "bars": {
   "room": 0.8,
   "late": 0.02,
@@ -25,16 +25,16 @@
    "behind": null
   },
   "laclac": {
-   "rows24": 899,
-   "room24": 899,
-   "ch24": 899,
-   "rows7": 73539,
-   "room7": 71560,
+   "rows24": 326,
+   "room24": 326,
+   "ch24": 326,
+   "rows7": 73462,
+   "room7": 71483,
    "late7": 0,
    "chat24": 2,
    "last": 1795808124,
    "ver": "2026.11.21.1",
-   "lag_median_min": 2.0,
+   "lag_median_min": 1.7,
    "room_rate24": 1.0,
    "room_rate7": 0.973,
    "late_share7": 0.0,
@@ -153,28 +153,28 @@
    "behind": 1
   },
   "Partner": {
-   "rows24": 22925,
-   "room24": 22324,
-   "ch24": 22925,
-   "rows7": 22925,
-   "room7": 22324,
+   "rows24": 23508,
+   "room24": 22910,
+   "ch24": 23508,
+   "rows7": 23508,
+   "room7": 22910,
    "late7": 0,
    "chat24": 0,
-   "last": 1795891273,
+   "last": 1795893296,
    "ver": "",
    "lag_median_min": 0.0,
-   "room_rate24": 0.974,
-   "room_rate7": 0.974,
+   "room_rate24": 0.975,
+   "room_rate7": 0.975,
    "late_share7": 0.0,
    "behind": null
   }
  },
  "stream": {
-  "age_h": 0.7,
+  "age_h": 0.2,
   "service": "active",
   "watching": 10,
-  "live_classic": 47,
-  "shops_last_hour": 690
+  "live_classic": 42,
+  "shops_last_hour": 639
  },
  "drops": {
   "2026-11-22": {
@@ -196,7 +196,7 @@
    "incomplete upload": 862
   },
   "2026-11-28": {
-   "incomplete upload": 1062
+   "incomplete upload": 1090
   }
  },
  "rejects": {
@@ -207,7 +207,7 @@
    "bad post": 1,
    "simple: nothing kept: Work Gloves (sold: true or false); Work Gloves (item_id 2000005 is Power Elixir, not Work Gloves)": 1,
    "simple: bad post: body is not JSON": 3,
-   "simple: nothing kept: Dexterity Potion (price: a whole number of mesos from 1 to 100,000,000,000)": 2
+   "simple: nothing kept: Dexterity Potion (price: a whole number of mesos from 1 to 100,000,000,000)": 3
   }
  },
  "flags": []
