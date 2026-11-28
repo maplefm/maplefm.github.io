@@ -696,7 +696,11 @@ async function inboxSimple(req, env) {
   else {
     if (!str(b.source, 16)) bad.push("source: 1 to 16 characters");
     // the world, any case and spacing ("zenith", " Zenith "): the site keeps Windia and Zenith apart
-    if (b.world != null) { const wn = String(b.world).trim().toLowerCase(); if (wn === "windia" || wn === "zenith") b.world = wn === "zenith" ? "Zenith" : "Windia"; else bad.push("world: Windia or Zenith (got " + JSON.stringify(String(b.world).slice(0, 24)) + ")"); }
+    if (b.world != null) { const wn = String(b.world).trim().toLowerCase(); if (wn === "windia" || wn === "zenith") b.world = wn === "zenith" ? "Zenith" : "Windia";
+      // the sender's tool couldn't tell the world: the post is kept, out of every board and price (a Zenith shop must never
+      // price Windia), so it can be placed later if the world turns up; the reply says so
+      else if (wn === "unknown" || wn === "") b.world = "Unknown";
+      else bad.push("world: Windia or Zenith (got " + JSON.stringify(String(b.world).slice(0, 24)) + ")"); }
     if (!str(b.seller, 24)) bad.push("seller: 1 to 24 characters");
     if (b.channel != null && !int(b.channel, 1, 40)) bad.push("channel: a whole number from 1 to 40");
     if (b.room != null && !str(b.room, 40)) bad.push("room: 1 to 40 characters");
@@ -758,7 +762,7 @@ async function inboxSimple(req, env) {
     if (b.room != null) row.r = simpleRoom(b.room);
     if (shopName) row.sh = shopName;                       // the shop's title, as the sender read it
     if (shopX != null) { row.sx = shopX; row.sy = shopY; } // where the shop stands in the room (map x, y)
-    if (b.world === "Zenith") row.w = "Zenith";
+    if (b.world === "Zenith" || b.world === "Unknown") row.w = b.world;
     // only upgrade slots and upgrades, both 0, says the popup wasn't read: kept, it reads as "every slot used, every
     // scroll failed" and prices the copy as a ruined one (tools/inbox.py blank_slots drops the same from stored rows)
     const xk = Object.keys(x);
@@ -788,10 +792,11 @@ async function inboxSimple(req, env) {
     await fastPut(env, msg, blocked);
     if (k === 0) await scannerSeen(env, m, blocked, "s");
   }
+  const worldNote = b.world === "Unknown" ? { world_unknown: "kept aside, not on any board or price: send \"Windia\" or \"Zenith\"" } : {};
   const blank = blankStats ? { blank_stats: { items: blankStats, note: "upgrade_slots and upgrade_count both 0 with no other stats were dropped as not read: leave stats out when the popup wasn't read" } } : {};
   const unk = unknown.post.length || Object.keys(unknown.items).length
     ? { unknown_fields: { post: unknown.post, items: unknown.items, note: "these fields aren't read; a sold slot is \"sold\": true on the item" } } : {};
-  return json(Object.assign({ ok: true, kept: rows.length, held, notes, tag: (await sha256hex("fm-inbox:" + sid)).slice(0, 4) }, blank, shopIgn.length ? { shop_fields_ignored: shopIgn } : {}, unk));
+  return json(Object.assign({ ok: true, kept: rows.length, held, notes, tag: (await sha256hex("fm-inbox:" + sid)).slice(0, 4) }, worldNote, blank, shopIgn.length ? { shop_fields_ignored: shopIgn } : {}, unk));
 }
 // ---------------------------------------------------------------- the admin live feed (GET /admin/live-feed)
 // Owner only. Every upload of the last 2 hours as it arrived, newest first, read straight from the inbox (D1 posts):
