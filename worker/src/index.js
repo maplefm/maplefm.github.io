@@ -575,7 +575,8 @@ async function inboxPost(req, env) {
 // Names are kept exactly as sent. An item_id that names a different item than "name" holds that item back.
 const SIMPLE_STATS = { watk: "ATT", att: "ATT", matk: "MATT", matt: "MATT", wdef: "WDEF", mdef: "MDEF", hp: "HP", mp: "MP",
   acc: "ACC", accuracy: "ACC", avoid: "AVOID", avoidability: "AVOID", speed: "SPEED", jump: "JUMP", str: "STR", dex: "DEX",
-  int: "INT", luk: "LUK", upgrade_slots: "SLOTS", slots: "SLOTS", upgrade_count: "UP", up: "UP" };
+  int: "INT", luk: "LUK", upgrade_slots: "SLOTS", slots: "SLOTS", upgrade_count: "UP", up: "UP",
+  crit_rate: "CRIT", crit: "CRIT", crit_damage: "CRITDMG", crit_dmg: "CRITDMG" };   // crit as the board reads it (itemdb critRate, critDamage)
 let SIMPLE_IDS = null, simpleIdsAt = 0;
 // the name a partner feed shows under on the site, by its tag, whatever it sends as "source" (owner's call, Nov 28 2026)
 const SHOW_AS = { "7dae": "Partner" };
