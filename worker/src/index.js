@@ -757,7 +757,9 @@ async function inboxSimple(req, env) {
     const why = [];
     if (!it || typeof it !== "object") { held.push({ index: n, why: ["not an object"] }); return; }
     if (!str(it.name, 64)) why.push("name: 1 to 64 characters");
-    if (!int(it.price, 1, 1e11)) why.push("price: a whole number of mesos from 1 to 100,000,000,000 (got " + JSON.stringify(it.price === undefined ? null : it.price).slice(0, 20) + ")");
+    // any whole price is kept as sent (owner's call, Nov 28 2026): a silly one, like a 111,111,111,111 spot holder, is
+    // filtered on the site against the item's other listings (board.js, spot holders), never refused here
+    if (!int(it.price, 1, Number.MAX_SAFE_INTEGER)) why.push("price: a whole number of mesos, 1 or more (got " + JSON.stringify(it.price === undefined ? null : it.price).slice(0, 20) + ")");
     if (it.quantity != null && !int(it.quantity, 1, 32767)) why.push("quantity: 1 to 32,767");
     if (it.sold != null && typeof it.sold !== "boolean") why.push("sold: true or false");
     if (it.item_id != null) {
@@ -783,7 +785,7 @@ async function inboxSimple(req, env) {
     const q = it.quantity || 1, gid = it.item_id || (ids && ids.byName ? ids.byName.get(it.name.toLowerCase()) : 0) || 0;
     const set = [207, 233].includes(Math.floor(gid / 10000)) || /throwing stars?$|^wooden top$/i.test(it.name);
     const p = set ? it.price : it.price * q;
-    if (!set && p > 1e11) { held.push({ index: n, name: it.name, why: ["price x quantity is over 100,000,000,000"] }); return; }
+    if (!set && p > Number.MAX_SAFE_INTEGER) { held.push({ index: n, name: it.name, why: ["price x quantity is too large to store"] }); return; }
     const base = JSON.stringify([b.seller, it.name, p, q, it.sold === true]);
     const o = occ.get(base) || 0; occ.set(base, o + 1);
     const row = { s: b.seller, i: it.name, p, q, t, _o: o };
