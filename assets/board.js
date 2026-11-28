@@ -30,6 +30,7 @@
   // scanners the owner pays outside Club FM (data/pay.json unpaid_tags): their scans count everywhere else, but they
   // never appear on the ladder, in tiers or in rank-up notices
   var OFF_LADDER = { "7dae": 1 };
+  function sure(l) { return l && (l.who === "Partner" || l.who === "VioletScanner"); }   // the partner's names are taken as fact
   function offLadder(s) { return !!OFF_LADDER[String(s && s.inbox || "").replace("fast-", "").slice(0, 4)]; }
   // trade chat rows read wrong before a reader fix, corrected by hand: seller|item as read|price -> real item
   var CHATFIX = { "videogame|Claw Attack Scroll: Intermediate|140000": "Earring LUK Scroll: Intermediate" };
@@ -1357,10 +1358,13 @@
       // one shop spot, one price, the same stats, two seller names inside two hours ("Unread", "UnReaden"): one of the
       // readings is wrong, so neither name is shown as fact (a wrong name sends buyers to the wrong player)
       var spotN = {};
+      // the owner's partner reads names exactly (owner's call, Nov 28 2026): when his reading is in the group, his name
+      // is the fact and only the other spellings are marked unsure; without him, every spelling in the group is
+      function unsure(g) { var fact = g.filter(sure); g.forEach(function (x) { if (!sure(x) && (!fact.length || fact.every(function (f) { return String(f.s).toLowerCase() !== String(x.s).toLowerCase(); }))) x.nu = true; }); }
       // only equips with stats read: two sellers in one room can ask the same price for a scroll, but not for an equip with
       // the same stats and slots
       it.buy.forEach(function (x) { if (x.chat || !placed(x) || !x.x || x.x.SLOTS == null) return; var k = x.c + "|" + x.r + "|" + x.u + "|" + (x.x ? JSON.stringify(x.x) : "") + "|" + Math.floor(x.t / 72e5); (spotN[k] || (spotN[k] = [])).push(x); });
-      Object.keys(spotN).forEach(function (k) { var g = spotN[k], names = {}; g.forEach(function (x) { names[String(x.s).toLowerCase()] = 1; }); if (Object.keys(names).length > 1) g.forEach(function (x) { x.nu = true; }); });
+      Object.keys(spotN).forEach(function (k) { var g = spotN[k], names = {}; g.forEach(function (x) { names[String(x.s).toLowerCase()] = 1; }); if (Object.keys(names).length > 1) unsure(g); });
       // any item: one shop spot and price inside two hours under two look-alike names ("Asebi" and "Asobi", "Tamar" and
       // "Itamarr") is one shop read two ways. Two real sellers with look-alike names, same room, same item and price,
       // inside two hours almost never happens; a wrong name happens about once in 20 listings
@@ -1371,7 +1375,7 @@
         for (var a = 0; a < g.length; a++) for (var b = a + 1; b < g.length; b++) {
           var A = String(g[a].s || "").toLowerCase(), Bn = String(g[b].s || "").toLowerCase();
           if (A === Bn || Math.min(A.length, Bn.length) < 3) continue;
-          if (lev(A, Bn, 3) <= 3 || ocrKey(A) === ocrKey(Bn)) g[a].nu = g[b].nu = true;
+          if (lev(A, Bn, 3) <= 3 || ocrKey(A) === ocrKey(Bn)) unsure([g[a], g[b]]);
         }
       });
       // a listing priced at a small slice of the typical is almost always a misread (a quantity read as the price, a

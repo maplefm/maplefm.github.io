@@ -82,6 +82,7 @@ def seller_flags(docs):
     Returns (name, channel, room, half-hour) spots: only the rows there are flagged, never the name everywhere."""
     seen = collections.Counter()
     by_spot = collections.defaultdict(list)
+    partner = {str(r.get("s") or "") for d in docs if str(d.get("who")) in ("Partner", "VioletScanner") for r in d.get("rows", [])}
     for d in docs:
         if "chat" in str(d.get("src", "")): continue
         for r in d.get("rows", []):
@@ -97,7 +98,10 @@ def seller_flags(docs):
         for i, a in enumerate(ss):
             for b in ss[i + 1:]:
                 if len(a) >= 4 and edit1(a, b) and sellers[a] & sellers[b]:
-                    worse = a if seen[a.lower()] < seen[b.lower()] else b if seen[b.lower()] < seen[a.lower()] else None
+                    # the partner's spelling is fact (owner's call): the other one is the misread
+                    if a in partner and b not in partner: worse = b
+                    elif b in partner and a not in partner: worse = a
+                    else: worse = a if seen[a.lower()] < seen[b.lower()] else b if seen[b.lower()] < seen[a.lower()] else None
                     if worse: bad.add((worse.lower(),) + spot)
     return bad
 
