@@ -1788,10 +1788,7 @@
       var s = el(tag || "span", "st"); if (tag === "button") { s.type = "button"; s.addEventListener("click", fn); } if (tip) s.title = tip;
       s.appendChild(document.createTextNode(icon + " ")); s.appendChild(el("b", null, num)); s.appendChild(document.createTextNode(" " + txt)); return s;
     }
-    c.appendChild(st("🧾", fmt(k ? k.sales : D.sales.length), "sales caught"));
-    c.appendChild(st("🛒", fmt(k ? k.active : D.active.length), "for sale right now"));
-    var cov = coverage24();
-    if (cov) c.appendChild(st("🗺️", fmt(cov.shops), "shops read today", "button", openCoverage, fmt(cov.spots) + " of " + (40 * 20) + " room and channel spots visited in the last day, by " + cov.scanners + (cov.scanners === 1 ? " scanner" : " scanners") + (cov.streams ? " and " + cov.streams + (cov.streams === 1 ? " stream" : " streams") : "") + ". Click for the coverage map."));
+    renderStats();
     // Scan now: starts the browser scanner right here (assets/scannow.js); without it, the Earn page
     var liveN = liveScanners(), help;
     if (window.openScanNow) {
@@ -1807,22 +1804,6 @@
       else help.appendChild(el("b", null, "Earn by scanning"));
     }
     c.appendChild(help);
-    // the hook: the biggest sales caught, one at a time
-    // skip one-off sales far above the item's normal price (a lucky roll or a typo reads as a mistake next to "about 2K")
-    var sane = function (l) { var it = D.byName[l.i]; return !it || !it.typ || l.p <= it.typ * 8; };
-    var seenBig = {}, big = D.sales.filter(sane).sort(function (a, b) { return b.p - a.p; }).filter(function (l) { if (seenBig[l.i]) return false; seenBig[l.i] = 1; return true; }).slice(0, 5);
-    if (!big.length && k && k.big && sane(k.big)) big = [k.big];
-    var hook = el("button", "st hook"); hook.type = "button"; c.appendChild(hook);
-    function showHook() {
-      if (!big.length) { hook.textContent = ""; return; }
-      var b = big[HOOK_K % big.length], sp = el("span"); hook.textContent = "";
-      var im = iconImg(b.i); if (im) hook.appendChild(im);
-      sp.appendChild(document.createTextNode("Big sale caught: ")); sp.appendChild(el("b", null, showName(b.i))); sp.appendChild(document.createTextNode(" for ")); sp.appendChild(money(b.p));
-      hook.appendChild(sp); hook.onclick = function () { ev("#pick:" + b.i); pick(b.i); jumpToCard(); };
-      hook.title = "Biggest sales the scanners caught. Click to see the item.";
-    }
-    showHook(); clearInterval(HOOK_T);
-    if (big.length > 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) HOOK_T = setInterval(function () { HOOK_K++; showHook(); }, 6000);
     // Ko-fi: one quiet line at the end of the stats; assets/kofigoal.js fills in the goal bar and the amount
     var kf = el("a", "st kofiline"); kf.href = "https://ko-fi.com/maplefm"; kf.target = "_blank"; kf.rel = "noopener";
     kf.setAttribute("aria-label", "Support Club FM on Ko-fi. Donations pay the scanners.");
@@ -1917,8 +1898,8 @@
   var PICK_W = 70, PICK_GAP = 8, PICK_MAX = 40, PICK_RT = 0;
   function picksFit(box) {
     var w = box.clientWidth || (box.parentNode && box.parentNode.clientWidth) || 0;
-    if (innerWidth <= 700) return 5;
-    return Math.max(5, Math.min(PICK_MAX, Math.floor((w + PICK_GAP) / (PICK_W + PICK_GAP)) || 10));
+    if (innerWidth <= 700) return 10;
+    return Math.max(8, Math.min(18, Math.floor(w / 150) * 2 || 14));
   }
   addEventListener("resize", function () { clearTimeout(PICK_RT); PICK_RT = setTimeout(function () { if (D) renderPicks(); }, 150); });
   function openSources() {
@@ -5143,6 +5124,11 @@
     // already filtered. Touching or scrolling anywhere else closes it and puts the keyboard away.
     document.addEventListener("touchstart", function (e) { if (!box.hidden && !box.contains(e.target) && e.target !== q) { close(); q.blur(); } }, { passive: true });
     window.addEventListener("scroll", function () { if (!box.hidden && document.activeElement !== q) close(); }, { passive: true });
+    var go = $("sgo");
+    if (go) {
+      go.addEventListener("mousedown", function (e) { e.preventDefault(); });   // keep the box focused and its list open
+      go.addEventListener("click", function () { if (!q.value.trim()) { q.focus(); return; } if (box.hidden) show(); if (hits.length) choose(at < 0 ? 0 : at); else q.focus(); });
+    }
     q.addEventListener("keydown", function (e) {
       if (box.hidden && e.key === "ArrowDown") { show(); return; }
       if (e.key === "ArrowDown") { e.preventDefault(); at = Math.min(hits.length - 1, at + 1); mark(); }
@@ -5591,18 +5577,27 @@
   var LIFE_AT = 0;
   function lifeLoad() {
     if (Date.now() - LIFE_AT < 5 * 6e4) return; LIFE_AT = Date.now();
-    getRaw("data/lifetime-public.json").then(function (j) {
-      var box = $("life"); if (!box || !j || !(j.listings > 0)) return;
-      var md = function (d) { var t = Date.parse(d + "T12:00:00Z"); return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); };
-      var n = function (v) { return Number(v || 0).toLocaleString("en-US"); };
-      box.textContent = "";
-      var t = el("span", "lt"); t.appendChild(el("i")); t.appendChild(document.createTextNode("Scanned since " + md(j.since))); box.appendChild(t);
-      [[n(j.listings), "listings"], [n(j.shops), "shops visited"], [n(j.sales), "sales caught"], [n(j.items), "items priced"], [n(j.hours) + " h", "scanned since " + md(j.hours_since)]].forEach(function (x) {
-        var s = el("span", "ls"); s.appendChild(el("b", null, x[0])); s.appendChild(el("span", null, x[1])); box.appendChild(s);
-      });
-      box.title = "A listing or sale counts once a day per scanner. Items priced counts every item that has had a price since " + md(j.items_since) + ".";
-      box.hidden = false;
-    });
+    getRaw("data/lifetime-public.json").then(function (j) { if (j && j.listings > 0) { LIFE = j; renderStats(); } });
+  }
+  var LIFE = null;
+  function lifeMd(d) { var t = Date.parse(d + "T12:00:00Z"); return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); }
+  // the stats line under Popular now: the two numbers people look for first (listings scanned, for sale now) larger,
+  // everything else in one quiet line (lifetime totals from tools/lifetime.py, the board's own counts)
+  function renderStats() {
+    var box = $("life"); if (!box || !D) return;
+    var k = D.preview && D.kpi, n = function (v) { return Number(v || 0).toLocaleString("en-US"); };
+    var main = el("div", "hsm"), sub = el("div", "hss");
+    function big(v, t, tip) { var sp = el("span", "hb"); sp.appendChild(el("b", null, v)); sp.appendChild(document.createTextNode(" " + t)); if (tip) sp.title = tip; main.appendChild(sp); }
+    if (LIFE) big(n(LIFE.listings), "listings scanned", "Since " + lifeMd(LIFE.since) + ". A listing counts once a day per scanner.");
+    big(n(k ? k.active : D.active.length), "for sale now", "Shop listings seen in the last day that nobody has seen sold or gone");
+    var parts = [];
+    if (LIFE) parts.push(n(LIFE.shops) + " shops", n(LIFE.sales) + " sales", n(LIFE.items) + " items priced", n(LIFE.hours) + " h scanned");
+    if (parts.length) { var a = el("span"); a.appendChild(el("b", null, "Since " + lifeMd(LIFE.since))); a.appendChild(document.createTextNode(" " + parts.join(" · "))); a.title = "Items priced count from " + lifeMd(LIFE.items_since) + ", hours scanned from " + lifeMd(LIFE.hours_since) + ", when those records start."; sub.appendChild(a); }
+    var b = el("span"); b.appendChild(el("b", null, "On the board")); b.appendChild(document.createTextNode(" " + n(k ? k.sales : D.sales.length) + " sales caught"));
+    var cov = coverage24();
+    if (cov) { b.appendChild(document.createTextNode(" · ")); var cb = el("button", "hcov", n(cov.shops) + " shops read today"); cb.type = "button"; cb.addEventListener("click", openCoverage); cb.title = n(cov.spots) + " of " + (40 * 20) + " room and channel spots visited in the last day"; b.appendChild(cb); }
+    sub.appendChild(b);
+    box.textContent = ""; box.appendChild(main); box.appendChild(sub); box.hidden = false;
   }
   function getRaw(path) { return fetch(LIVE + path, { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   function getJSON(path) {

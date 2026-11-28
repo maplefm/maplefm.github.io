@@ -1725,3 +1725,51 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 @keyframes justin { from { background-color: var(--accent-soft, #f1eafe); } to { background-color: transparent; } }
 #rows > tr.justin > td { animation: justin 2.4s ease-out; }
 @media (prefers-reduced-motion: reduce) { #rows > tr.justin > td { animation: none; } }
+
+/* ---------- Free Market Search, search-first layout (Nov 28 2026, option 2 of the cleanup deck) ---------- */
+.hero.v2 { padding: 28px clamp(20px, 6vw, 88px) 22px; gap: 16px; }
+.hero.v2 .htitle { text-align: center; font-size: 2rem; }
+.hero.v2 .hsearch .search input { padding-right: 236px; font-size: 1.15rem; padding-top: 16px; padding-bottom: 16px; }
+.hero.v2 .hsearch kbd { display: none; }
+.hero.v2 .sbtns { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); display: flex; gap: 8px; }
+.hero.v2 .sbtns .advbtn { height: 42px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line2); background: var(--panel); color: var(--accent-ink, var(--ink)); font-weight: 800; font-size: .88rem; }
+.hero.v2 .sbtns .advbtn svg { width: 16px; height: 16px; color: var(--accent-ink, var(--accent)); }
+.hero.v2 .sbtns .advbtn[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.hero.v2 .sgo { height: 42px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--accent, var(--orange)); color: #fff; font: 800 .95rem var(--body); cursor: pointer; }
+.hero.v2 .sgo:hover { background: var(--accent-ink, var(--orange-lo)); }
+.hero.v2 .sgo:focus-visible, .hero.v2 .sbtns .advbtn:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+/* Popular now: chips with the item's icon, wrapping, two rows */
+.hero.v2 .hrow { flex-direction: column; align-items: stretch; gap: 10px; }
+.hero.v2 .plbl { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: baseline; text-transform: none; letter-spacing: 0; gap: 12px; }
+.hero.v2 .plbl .plt { font: 800 .85rem var(--body); color: var(--muted); flex-basis: auto; }
+.hero.v2 .plbl .allitems { order: 3; margin-left: auto; font-size: .85rem; }
+.hero.v2 .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-height: 106px; overflow: hidden; padding: 6px 4px 4px; margin: -6px -4px -4px; }
+.hero.v2 .picks .pk { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 44px; padding: 0 12px 0 6px; border-radius: 13px; border: 1px solid var(--line); background: var(--panel2); grid-template-rows: none; }
+.hero.v2 .picks .pk img { width: 32px; height: 32px; max-width: 32px; max-height: 32px; object-fit: contain; }
+.hero.v2 .picks .pk .pn { font: 700 .85rem/1.15 var(--body); text-align: left; padding: 0; -webkit-line-clamp: 1; white-space: nowrap; display: block; }
+.hero.v2 .picks .pk i { position: static; box-shadow: none; background: none; padding: 0; font-size: .7rem; }
+.hero.v2 .picks .pk i.up { color: var(--up); background: none; } .hero.v2 .picks .pk i.dn { color: var(--down); background: none; }
+/* the stats line: the two numbers people want first, larger; the rest quiet */
+.hero.v2 .life { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 14px 0 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; text-align: center; }
+.hero.v2 .life .hsm { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 26px; font-size: .88rem; color: var(--muted); }
+.hero.v2 .life .hsm b { font-family: var(--display); font-size: 1.25rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.hero.v2 .life .hss { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; font-size: .82rem; color: var(--muted); }
+.hero.v2 .life .hss b { color: var(--ink); font-weight: 700; }
+.hero.v2 .life .hcov { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+/* actions: scan and support, centered under the stats */
+.hero.v2 .cards.strip { justify-content: center; border-top: 0; padding-top: 0; gap: 8px 18px; }
+@media (max-width: 700px) {
+  .hero.v2 .htitle { font-size: 1.5rem; }
+  .hero.v2 .hsearch .search input { padding-right: 62px; }
+  .hero.v2 .sbtns { right: 7px; }
+  .hero.v2 .sgo { display: none; }
+  .hero.v2 .sbtns .advbtn { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .hero.v2 .sbtns .advbtn .abt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .hero.v2 .picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: none; justify-content: stretch; }
+  .hero.v2 .picks .pk { min-width: 0; }
+  .hero.v2 .picks .pk .pn { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  .hero.v2 .life { padding-top: 10px; }
+  .hero.v2 .life .hsm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .hero.v2 .life .hb { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 12px; background: var(--panel2); text-align: left; }
+  .hero.v2 .cards.strip { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
