@@ -93,6 +93,7 @@ async function route(req, env, url) {
   if (p === "/data/sig" && req.method === "GET") return dataSig(env);
   if (p === "/inbox" && req.method === "POST") return inboxPost(req, env);
   if (p === "/inbox/simple" && req.method === "POST") return inboxSimple(req, env);
+  if (p === "/prices/typical" && (req.method === "GET" || req.method === "POST")) return typicalPrices(req, env, url);
   if (p === "/scanners/presence" && req.method === "POST") return presencePost(req, env);
   if (p === "/scanners/presence" && req.method === "GET") return presenceGet(env);
   if (p === "/tipimg" && req.method === "POST") return tipImgPut(req, env);
@@ -578,6 +579,52 @@ const SIMPLE_STATS = { watk: "ATT", att: "ATT", matk: "MATT", matt: "MATT", wdef
 let SIMPLE_IDS = null, simpleIdsAt = 0;
 // the name a partner feed shows under on the site, by its tag, whatever it sends as "source" (owner's call, Nov 28 2026)
 const SHOW_AS = { "7dae": "Partner" };
+// ---------------------------------------------------------------- typical price lookup (owner's request, Nov 28 2026)
+// For a scanner deciding whether a listing is a mega deal: the board's typical price by item name or game id.
+//   GET  /prices/typical?name=Work%20Gloves      or ?id=1082000        -> { name, typical, updated, basis, equip }
+//   GET  /prices/typical?name=A&name=B&id=1082000                     -> { updated, items: [ ... ] }
+//   POST /prices/typical { "names": [...], "ids": [...] }  (up to 200)  -> { updated, items: [ ... ] }
+// Unknown items come back with typical null. The board's prices are read once a minute per Worker copy and kept as a
+// lookup table, so a call is a table read; answers are cached 60 seconds.
+let TYPX = null, TYPX_AT = 0;
+async function typicalIndex(env) {
+  if (TYPX && Date.now() - TYPX_AT < 60e3) return TYPX;
+  const rows = await summaryRows(env).catch(() => []);
+  if (!rows.length && TYPX) return TYPX;
+  const by = new Map();
+  rows.forEach((r) => {
+    if (!(r.typ > 0)) return;
+    const o = { name: r.item, typical: Math.round(r.typ), basis: r.basis || null, equip: !!r.equip };
+    by.set(r.item.toLowerCase(), o); by.set(shown(r.item).toLowerCase(), o);
+  });
+  let at = 0; try { const pub = await fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json", { cf: { cacheTtl: 120, cacheEverything: true } }); at = Date.parse(pub.headers.get("last-modified") || "") || 0; } catch (e) {}
+  TYPX = { by, updated: new Date(at || Date.now()).toISOString() }; TYPX_AT = Date.now();
+  return TYPX;
+}
+async function typicalPrices(req, env, url) {
+  const ip = req.headers.get("CF-Connecting-IP") || "";
+  if (overLimit("tp:" + ip, 3000, 600)) return json({ error: "slow down" }, 429, { "Retry-After": "60" });
+  let names = url.searchParams.getAll("name"), ids = url.searchParams.getAll("id"), bulk = names.length + ids.length > 1;
+  if (req.method === "POST") {
+    let b = null; try { b = JSON.parse(await req.text()); } catch (e) {}
+    if (!b || typeof b !== "object") return json({ error: "body: { \"names\": [...], \"ids\": [...] }" }, 400);
+    names = Array.isArray(b.names) ? b.names : []; ids = Array.isArray(b.ids) ? b.ids : []; bulk = true;
+  }
+  if (!names.length && !ids.length) return json({ error: "give name=<item name> or id=<game id>" }, 400);
+  if (names.length + ids.length > 200) return json({ error: "at most 200 items in one call" }, 400);
+  const [ix, idmap] = await Promise.all([typicalIndex(env), simpleIds()]);
+  const one = (q, isId) => {
+    const nm = isId ? (idmap && idmap.get(Number(q))) || "" : String(q || "").trim();
+    const hit = nm ? ix.by.get(nm.toLowerCase()) : null;
+    const base = isId ? { id: Number(q) || q } : {};
+    return hit ? Object.assign(base, { name: hit.name, typical: hit.typical, updated: ix.updated, basis: hit.basis, equip: hit.equip })
+               : Object.assign(base, { name: nm || null, typical: null });
+  };
+  const out = names.map((n) => one(n, false)).concat(ids.map((i) => one(i, true)));
+  const H = { "Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*" };
+  return json(bulk ? { updated: ix.updated, items: out } : out[0], 200, H);
+}
+
 // ---------------------------------------------------------------- scanner presence (owner's request, Nov 28 2026)
 // Scanners tell each other where they are, so two don't scan the same room. POST { id, channel, room } stores or
 // updates that scanner's spot; GET lists the spots heard from in the last 2 minutes. Open, rate limited per address.
