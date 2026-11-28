@@ -709,7 +709,7 @@ async function inboxSimple(req, env) {
   if (!/^[0-9a-f]{64}$/.test(key)) { await inboxReject(env, "simple: no key", { tool: "partner" }); return json({ error: "X-Source-Key header must be 64 hex characters you made once and keep" }, 401); }
   const body = await req.text();
   if (body.length > 200000) { await inboxReject(env, "simple: too big", { tool: "partner", id: SID }); return json({ error: "too big: send at most 200,000 characters, split bigger batches" }, 413); }
-  let b = null; try { b = JSON.parse(body); } catch (e) {}
+  let b = null, perr = ""; try { b = JSON.parse(body); } catch (e) { perr = String(e && e.message || e).slice(0, 80); }
   const str = (v, n) => typeof v === "string" && v.length > 0 && v.length <= n;
   const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
   // a sender that URL-encodes its text ("Red%20Potion") gets it read as plain text: only %XX escapes are undone,
@@ -720,7 +720,9 @@ async function inboxSimple(req, env) {
     if (Array.isArray(b.items)) b.items.forEach((it) => { if (it && typeof it === "object") it.name = unurl(it.name); });
   }
   const bad = [];
-  if (!b || typeof b !== "object") bad.push("body is not JSON");
+  // what was wrong, so the sender can find it: the parser's message and the body's length and first characters
+  // (shop data only: the key travels in a header)
+  if (!b || typeof b !== "object") bad.push("body is not JSON (" + (perr || "not an object") + "; " + String(body || "").length + " characters, starts " + JSON.stringify(String(body || "").slice(0, 24)) + ")");
   else {
     if (!str(b.source, 16)) bad.push("source: 1 to 16 characters");
     // the world, any case and spacing ("zenith", " Zenith "): the site keeps Windia and Zenith apart
@@ -755,7 +757,7 @@ async function inboxSimple(req, env) {
     const why = [];
     if (!it || typeof it !== "object") { held.push({ index: n, why: ["not an object"] }); return; }
     if (!str(it.name, 64)) why.push("name: 1 to 64 characters");
-    if (!int(it.price, 1, 1e11)) why.push("price: a whole number of mesos from 1 to 100,000,000,000");
+    if (!int(it.price, 1, 1e11)) why.push("price: a whole number of mesos from 1 to 100,000,000,000 (got " + JSON.stringify(it.price === undefined ? null : it.price).slice(0, 20) + ")");
     if (it.quantity != null && !int(it.quantity, 1, 32767)) why.push("quantity: 1 to 32,767");
     if (it.sold != null && typeof it.sold !== "boolean") why.push("sold: true or false");
     if (it.item_id != null) {
