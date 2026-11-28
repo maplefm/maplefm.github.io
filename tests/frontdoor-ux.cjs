@@ -24,17 +24,19 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   const fd = await p.evaluate(() => { const h = document.getElementById("htitle"), k = document.querySelector("#cards .kofiline"), m = document.querySelector("#menu > *");
     return { title: h ? h.textContent.trim() : "", mover: !!document.getElementById("hdeal"), strip: !!document.getElementById("kofigoal"),
       line: k ? { href: k.href, text: k.innerText.replace(/\s+/g, " ").trim() } : null, menu1: m ? m.className + " " + (m.getAttribute("href") || "") : "" }; });
-  ok("heading reads Free market search, nothing under it", fd.title === "Free market search", fd.title);
+  ok("heading reads Free Market Search, nothing under it", fd.title === "Free Market Search", fd.title);
   ok("biggest mover and the Ko-fi strip are gone", !fd.mover && !fd.strip);
   ok("Ko-fi line in the stats goes to Ko-fi", fd.line && /ko-fi\.com\/maplefm/.test(fd.line.href) && /Donations pay the scanners/.test(fd.line.text), JSON.stringify(fd.line));
   ok("Ko-fi is first in the menu", /mkofi .*ko-fi\.com\/maplefm/.test(fd.menu1), fd.menu1);
-  // the popular items fill exactly one row: 5 on a phone, as many as fit on a desktop
+  // Popular now (Nov 28 2026, search-first front page): icon chips, two rows on a desktop, two columns of five on a
+  // phone; every chip shows its icon and nothing is cut off or scrolls sideways
   const row = await p.evaluate(() => { const box = document.getElementById("picks"), ks = [...box.querySelectorAll(".pk")], r = box.getBoundingClientRect();
-    const tops = new Set(ks.map((k) => Math.round(k.getBoundingClientRect().top))), last = ks.length ? ks[ks.length - 1].getBoundingClientRect() : r;
-    return { n: ks.length, rows: tops.size, gapRight: Math.round(r.right - last.right), w: Math.round(r.width), minW: Math.min.apply(null, ks.map((k) => k.getBoundingClientRect().width)) }; });
-  ok("popular items sit in one row", row.rows === 1, JSON.stringify(row));
-  ok(PHONE ? "5 popular items on a phone" : "the row is full on a desktop", PHONE ? row.n === 5 : row.n === Math.min(40, Math.floor((row.w + 8) / 78)), JSON.stringify(row));
-  ok("the row reaches the right edge", row.gapRight <= 2 && row.minW >= (PHONE ? 50 : 70), JSON.stringify(row));
+    const tops = new Set(ks.map((k) => Math.round(k.getBoundingClientRect().top))), lefts = new Set(ks.map((k) => Math.round(k.getBoundingClientRect().left)));
+    const shown = ks.filter((k) => k.getBoundingClientRect().bottom <= r.bottom + 1);
+    return { n: ks.length, shown: shown.length, rows: tops.size, cols: lefts.size, icons: ks.filter((k) => k.querySelector("img")).length, sideways: box.scrollWidth > box.clientWidth + 1, minW: Math.round(Math.min.apply(null, ks.map((k) => k.getBoundingClientRect().width))) }; });
+  ok(PHONE ? "10 popular items in two columns on a phone" : "popular items fill two rows on a desktop", PHONE ? row.n === 10 && row.cols === 2 && row.rows === 5 : row.n >= 8 && row.rows <= 2, JSON.stringify(row));
+  ok("every popular item shows its icon and none is cut off", row.icons === row.n && row.shown === row.n, JSON.stringify(row));
+  ok("popular items never scroll sideways and aren't cramped", !row.sideways && row.minW >= (PHONE ? 140 : 100), JSON.stringify(row));
   // 2. Popular: every pick is a sure price and opens itself
   const picks = await p.evaluate(() => [...document.querySelectorAll("#picks .pk")].map((b) => ({ item: b.dataset.item, label: b.getAttribute("aria-label") })));
   const unsure = await p.evaluate((ps) => ps.filter((x) => !window.fmFirm(x.item)).map((x) => x.item), picks);
