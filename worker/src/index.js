@@ -3146,7 +3146,7 @@ export async function zenithOutbox(env, opts) {
     if (deal && megaId && !(await one("zout:m:" + e.id, megaId + "|forum", e.thread || "Zenith deal", (e.embeds || []).map((m) => Object.assign({}, m, { title: "Mega deal" }))))) break;
     if (deal && t - e.t < 30 * 60) continue;
     const embeds = (e.embeds || []).map((m) => deal ? Object.assign({}, m, { title: "Zenith deal", footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } })
-      : Object.assign({}, m, { title: e.kind === "big_sales" ? "Zenith sale" : m.title }));
+      : m);   // sales and the daily wrap keep their own titles (surprise kind, "Zenith daily wrap")
     if (!(await one(feedId ? "zout:f:" + e.id : "zout:" + e.id, feed, e.thread || "Zenith", embeds))) break;
   }
   return { posted: n };
