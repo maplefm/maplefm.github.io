@@ -30,7 +30,11 @@ ok("watchdog: same check reworded sends nothing", !wdWorth({ failing: ["Fact che
 ok("watchdog: a new check failing sends", wdWorth({ failing: ["A: x", "B: y"] }, { failing: ["A: x"] }));
 ok("watchdog: one of two clearing sends nothing", !wdWorth({ failing: ["A: x"] }, { failing: ["A: x", "B: y"] }));
 ok("watchdog: all clear sends", wdWorth({ failing: [] }, { failing: ["A: x"] }));
-ok("watchdog: a new self-repair sends", wdWorth({ failing: [], repairs: [{ what: "rerun", ok: true }] }, { failing: [], repairs: [] }));
+ok("watchdog: a self-repair waits for the morning summary", !wdWorth({ failing: [], repairs: [{ what: "rerun", ok: true }] }, { failing: [], repairs: [] }));
+ok("watchdog: a first job failure (re-run on its own) waits", !wdWorth({ failing: ["Scheduled jobs: failed: Pump"] }, { failing: [] }));
+ok("watchdog: a job failing twice alerts", wdWorth({ failing: ["Jobs still failing: Pump"] }, { failing: [] }));
+ok("watchdog: Discord feeds wait for the morning summary", !wdWorth({ failing: ["Discord feeds: deal feed failed"] }, { failing: [] }));
+ok("watchdog: a page down alerts", wdWorth({ failing: ["Price board: status 503"] }, { failing: [] }));
 ok("watchdog: scanner quality waits for the morning summary", !wdWorth({ failing: ["Scanner health: Zik 79% placed"] }, { failing: [] }));
 ok("watchdog: stale prices still alert at once", wdWorth({ failing: ["Fresh prices: 40 min old"] }, { failing: ["Scanner health: x"] }));
 process.exit(fails ? 1 : 0);
