@@ -112,7 +112,7 @@ jobs:
       - name: Mega Deals post as forum threads (pump and Worker), and still post to a text channel
         run: python3 tests/forumpost.py && node tests/forum-worker.mjs
       - name: Zenith posts go to #zenith-market through the outbox, never a Windia channel
-        run: python3 tests/zenith-discord.py && node tests/zenith-worker.mjs
+        run: python3 tests/zenith-discord.py && node tests/zenith-worker.mjs && node tests/dealfeed-worker.mjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
       - name: Windia and Zenith switch in the page, no reload
