@@ -45,8 +45,13 @@ export function auditSnapshot(snap, db) {
     if (x && typeof x === "object") {
       withStats++;
       // a stat kept on the board that our item list doesn't carry as a base: the list may be missing it
+      // A read without the game's own base in brackets only counts when the copy is unscrolled (no scroll passed, every
+      // slot left): on a scrolled copy the number is the scrolls' gain, and the report listed Pansy Earrings LUK 4, 6,
+      // 8 and 10 and Squishy Shoes SPEED 3 and 5 as missing bases when every one was a scrolled copy (Nov 29 2026)
+      const clean = x.UP === 0 && e.base.SLOTS != null && x.SLOTS === e.base.SLOTS;
       STATS.forEach((k) => {
         if (!x[k] || e.base[k] != null) return;
+        if (x[k + "_b"] == null && !clean) return;
         const b = x[k + "_b"] != null ? x[k + "_b"] : x[k];
         if (b !== x[k]) return;                       // a roll on top of a base we don't know isn't evidence of the base
         const key = item + "|" + k + "|" + b; missing[key] = (missing[key] || 0) + 1;
