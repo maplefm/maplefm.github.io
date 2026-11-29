@@ -2673,6 +2673,13 @@
   var CONS = {}, SMALL = { STR: 15, DEX: 15, INT: 15, LUK: 15, ACC: 15, AVOID: 15, SPEED: 15, JUMP: 15, HP: 60, MP: 60, WDEF: 40, MDEF: 40, CRIT: 15, CRITDMG: 15 };
   function statsFix(name, x) {
     if (!x || typeof x !== "object") return x;
+    // The watcher sometimes reads an item's MP line twice, the second time as HP with the same number in brackets
+    // (Blue Jester "HP +30 (30)" next to its real MP +30; 22 copies, nearly all blue-named, Nov 29 2026). HP the item
+    // doesn't have, equal to the MP it does have, is that misread, even on an exact read.
+    var b0 = dbBase(name);
+    if (b0 && x.HP && x.HP === x.MP && x.HP_b != null && b0.MP != null && b0.HP == null) {
+      x = Object.assign({}, x); delete x.HP; delete x.HP_b; if (x._tip) { x._tip = Object.assign({}, x._tip); delete x._tip.HP; }
+    }
     if (x._ok) return x;                        // read exactly by FM Watcher and checked against the item: never "fixed"
     var r = dbRow(name); if (!r) return x;
     var kind = DBK[r[5]] || "", sub = kind.split(":")[1] || "", base = dbBase(name) || {};
