@@ -34,8 +34,16 @@
   // or an equip's headline, whichever way they reached the listing (his own read, or carried onto a sale)
   // Only on items that carry crit or crit damage (in the item list or on any read of the item): there a +1 crit pair
   // reads as a plain one in his feed (Work Gloves went from 3.5K to 341K typical on Nov 28). Elsewhere his reads count.
-  var CRITI = {};
-  function pxp(l) { return !!(l && (l.xp || l.who === "Partner" || l.who === "VioletScanner") && CRITI[l.i]); }
+  // Since the evening of Nov 28 2026 his feed sends crit rate and crit damage as totals, the same way the watchers do,
+  // so a read of his that carries a crit line prices rolls like anyone's. One without: on an item that comes with crit
+  // the line was missed (never priced or a deal); on one that doesn't, it means no crit from that evening on.
+  var CRITI = {}, PXFIX = Date.UTC(2026, 10, 28, 23, 0);
+  function pxp(l) {
+    if (!(l && (l.xp || l.who === "Partner" || l.who === "VioletScanner") && CRITI[l.i])) return false;
+    var x = l.x; if (x && (x.CRIT != null || x.CRITDMG != null)) return false;
+    var fb = fullBase(l.i).s || {}; if (fb.CRIT || fb.CRITDMG) return true;
+    return !(l.t >= PXFIX);
+  }
   function sure(l) { return l && (l.who === "Partner" || l.who === "VioletScanner"); }   // the partner's names are taken as fact
   function offLadder(s) { return !!OFF_LADDER[String(s && s.inbox || "").replace("fast-", "").slice(0, 4)]; }
   // trade chat rows read wrong before a reader fix, corrected by hand: seller|item as read|price -> real item
@@ -1294,9 +1302,12 @@
         // against sales with the same slots left, never against clean ones. Listings without a slots read don't count.
         // Kept per slots used and per natural roll: "0|CRIT+1" is a clean pair with 1 more crit rate than base,
         // "2|ATT+6" took 2 scrolls for 6 attack. A clean +1 crit pair and a clean base pair never share a price.
-        var byRoll = {}, rollWho = {}, rollMeta = {};
-        it.rolls.forEach(function (r) { if (!r.l.so || now - r.l.t > 14 * DAY || !trusted(r.l.who) || !rollKeyOk(it.item, r.l)) return; var su = slotsUsed(it.item, r.l); if (su == null) return; var rk = su + "|" + r.combo; (byRoll[rk] || (byRoll[rk] = [])).push(r.l.u); rollMeta[rk] = { g: r.g, k: r.k }; (rollWho[rk] || (rollWho[rk] = {}))[String(r.l.who).toLowerCase()] = 1; });
-        it.rollTyp = {}; Object.keys(byRoll).forEach(function (g) { if (byRoll[g].length >= 2) it.rollTyp[g] = { typ: median(byRoll[g]), n: byRoll[g].length, g: rollMeta[g].g, k: rollMeta[g].k, who: Object.keys(rollWho[g] || {}).slice(0, 8) }; });
+        // Line prices (Nov 28 2026): a line is priced only from 3 or more of its own sales in 14 days, from 2 or more
+        // sellers, with the same sale caught twice (same seller and price inside a day, any scanner) counted once.
+        // A line with fewer has no price, and nothing borrows another line's.
+        var byRoll = {}, rollWho = {}, rollMeta = {}, rollSel = {}, rollSeen = {};
+        it.rolls.slice().sort(function (a, b) { return a.l.t - b.l.t; }).forEach(function (r) { if (!r.l.so || now - r.l.t > 14 * DAY || !trusted(r.l.who) || !rollKeyOk(it.item, r.l)) return; var su = slotsUsed(it.item, r.l); if (su == null) return; var rk = rollKey(it.item, r.l, su); if (!rk) return; var dk = rk + "|" + String(r.l.s).toLowerCase() + "|" + r.l.u; if (rollSeen[dk] && r.l.t - rollSeen[dk] < DAY) return; rollSeen[dk] = r.l.t; (byRoll[rk] || (byRoll[rk] = [])).push(r.l.u); rollMeta[rk] = { g: r.g, k: r.k }; (rollWho[rk] || (rollWho[rk] = {}))[String(r.l.who).toLowerCase()] = 1; (rollSel[rk] || (rollSel[rk] = {}))[String(r.l.s).toLowerCase()] = 1; });
+        it.rollTyp = {}; Object.keys(byRoll).forEach(function (g) { var ns = Object.keys(rollSel[g]).length; if (byRoll[g].length >= DEALN && ns >= 2) it.rollTyp[g] = { typ: median(byRoll[g]), n: byRoll[g].length, ns: ns, g: rollMeta[g].g, k: rollMeta[g].k, who: Object.keys(rollWho[g] || {}).slice(0, 8) }; });
         // Identical copies only: the headline price of an equip is what a plain copy sells for (an average roll with no
         // scroll slots used). Copies known to be scrolled, failed or rolled high or low are priced in Price by roll and
         // never move the headline. With fewer than 3 plain copies sold, the usual sales are used minus the known odd ones.
@@ -1407,42 +1418,24 @@
       if (it.equip) {
         // Equips: only listings with their stats read, priced against their own roll's sales
         it.rd = [];
-        var rdSeen = {}, LG = ladderOf(it);
-        // the grade a listing falls in, when that grade's price rests on 3+ sales: deals are judged against it, the
-        // same price the card shows; otherwise against the listing's exact roll (3+ sales too). A merged grade
-        // ("+3 LUK or more", "Clean 57 ATT or more") spans rolls worth 4 times each other: there a listing is judged
-        // only against the sales of rolls no better than its own, so a +3 is never priced off the +8s sold beside it.
-        var gradeRef = function (x) {
-          if (!LG) return null; var hit = null;
-          LG.stats.some(function (k) { return LG.views[k].some(function (g) { if (g.basis === "sold" && g.asks.indexOf(x) >= 0) { hit = g; return true; } return false; }); });
-          if (!hit) return null;
-          var use = hit.use, name = hit.name;
-          if (hit.parts && hit.parts.length > 1) {
-            var mine = null; hit.parts.forEach(function (pt) { if (pt.asks.indexOf(x) >= 0) mine = pt; });
-            if (!mine) return null;
-            var low = []; hit.parts.forEach(function (pt) { if (pt.sv <= mine.sv) low = low.concat(pt.sold); });
-            use = use.filter(function (l) { return low.indexOf(l) >= 0; });
-            name = mine.name;   // the listing's own roll ("+5 LUK"), never the merged label
-          }
-          if (use.length < DEALN) return null;
-          var w = {}; use.forEach(function (l) { if (l.who) w[l.who] = 1; });
-          return { typ: median(use.map(function (l) { return l.u; })), n: use.length, who: Object.keys(w), name: name };
-        };
+        var rdSeen = {};
         var exactRef = function (x, su) { var r = it.rollTyp[rollKey(it.item, x, su)]; return r && r.n >= DEALN ? r : null; };
         still.forEach(function (x) {
-          if (!x.x || x.chat || !rollKeyOk(it.item, x)) return;
+          if (!x.x || x.chat || pxp(x) || !rollKeyOk(it.item, x)) return;   // a partner read missing its crit line: unsure, never a deal
           if (!trusted(x.who)) return;                        // stats uploaded by a fresh watcher id prove nothing yet
           var g = rollOf(it.item, x); if (g == null) return;
           var su = slotsUsed(it.item, x); if (su == null) return;
-          var rt = gradeRef(x) || exactRef(x, su); if (!rt) return;
+          // judged only against the copy's own line (owner approved, Nov 28 2026): no grade, no neighbouring line
+          var rt = exactRef(x, su); if (!rt) return;
           var off = 1 - x.u / rt.typ;
-          if (off < 0.15 || off > 0.85 || rt.typ - x.u < 100) return;
+          if (off < 0.25 || off > 0.85 || rt.typ - x.u < 100) return;
           if (x.who && String(x.who).toLowerCase() === String(x.s).toLowerCase()) return;   // a seller's own watcher vouching for the seller's own roll
           // sold already: a sale by the same seller at the same price at or after this sighting
           if (it.sales.some(function (y) { return y.s === x.s && y.u === x.u && y.t >= x.t - 6e4; })) return;
           var dk = x.s + "|" + x.u + "|" + g; if (rdSeen[dk]) return; rdSeen[dk] = 1;
           var ks = keyStat(it.item, x.x, x.xj);
-          it.rd.push({ s: x.s, p: x.u, q: x.q || 1, g: g, k: ks, v: ks && x.x[ks] != null ? x.x[ks] : null, slots: x.x.SLOTS != null ? x.x.SLOTS : null, used: su, typ: rt.typ, n: rt.n, who: rt.who, grade: rt.name || "", by: x.who || "", t: x.t, r: x.r || "", c: x.c || 0, off: off, l: x });
+          var lk = rollKey(it.item, x, su);
+          it.rd.push({ s: x.s, p: x.u, q: x.q || 1, g: g, k: ks, v: ks && x.x[ks] != null ? x.x[ks] : null, slots: x.x.SLOTS != null ? x.x.SLOTS : null, used: su, up: x.x.UP, line: lk, typ: rt.typ, n: rt.n, ns: rt.ns, who: rt.who, grade: lineLabel(it.item, lk), by: x.who || "", t: x.t, r: x.r || "", c: x.c || 0, off: off, l: x });
         });
         it.rd.sort(function (a, b) { return b.off - a.off; });
         it.deal = it.rd.length ? it.rd[0].off : -1;
@@ -2485,7 +2478,7 @@
       if (d.pin) tr.classList.add("pinned");
       var tags = el("span", "tgs"), lst = d.l || i.bestL;
       if (d.pin) tags.appendChild(el("span", "tg pin", "From alert")); else if (i.kind === "ask") tags.appendChild(el("span", "tg ask", "vs ask"));
-      if (i.equip) { var rc = lst && lst.x ? statChip(i.item, lst.x, lst.xj) : (d.roll && d.roll.k && d.roll.v != null ? el("span", "tg roll", d.roll.k + " " + d.roll.v + (d.roll.g ? " (" + (d.roll.g > 0 ? "+" : "") + d.roll.g + ")" : "")) : null); if (rc) tags.appendChild(rc); else { var rq = el("span", "tg roll", "roll ?"); rq.title = "Stats of this listing aren't known. Hover it in game to see the roll."; tags.appendChild(rq); } if (d.roll) { var rn = el("span", "tg ok", "this roll" + (d.roll.slots != null ? " with " + d.roll.slots + " slots left" : "") + " sells for " + short(d.roll.typ) + " · " + d.roll.n + (d.roll.n === 1 ? " sale" : " sales")); rn.title = "What this exact roll sold for: the typical of " + d.roll.n + " watched sales of it in the last two weeks. The deal is measured against that, not against the item's overall typical."; tags.appendChild(rn); } }
+      if (i.equip) { var rc = lst && lst.x ? statChip(i.item, lst.x, lst.xj) : (d.roll && d.roll.k && d.roll.v != null ? el("span", "tg roll", d.roll.k + " " + d.roll.v + (d.roll.g ? " (" + (d.roll.g > 0 ? "+" : "") + d.roll.g + ")" : "")) : null); if (rc) tags.appendChild(rc); else { var rq = el("span", "tg roll", "roll ?"); rq.title = "Stats of this listing aren't known. Hover it in game to see the roll."; tags.appendChild(rq); } if (d.roll) { var rn = el("span", "tg ok", "Sold " + d.roll.n + " in 14 days: " + (d.roll.grade || "this line") + ", median " + short(d.roll.typ)); rn.title = "Measured only against copies of this exact line (same slots used, scrolls passed and stats) sold in the last 14 days, from " + (d.roll.ns || 2) + " or more sellers."; tags.appendChild(rn); } }
       tr.appendChild(nameCell(i, tags));
       var pc = el("td"); pc.appendChild(el("span", "pct " + (d.pct >= HOT ? "down" : "flat"), Math.round(d.pct * 100) + "% off")); tr.appendChild(pc);
       var uc = el("td"); uc.appendChild(money(d.u)); tr.appendChild(uc);
@@ -2891,8 +2884,40 @@
   // a roll runs from about 5 under base (a bad drop) to 15 over (a full scroll job); anything else is a misread
   function sane(g, k) { return g == null ? null : k === "HP" || k === "MP" ? (g >= -40 && g <= 300 ? g : null) : g >= -6 && g <= 15 ? g : null; }
   function rollOf(name, l) { var p = rollPick(name, l); return p ? sane(p.g, p.k) : null; }
-  // the key roll prices are kept under: slots used and every paid-for stat that moved ("0|CRIT+1": clean, crit rate +1)
-  function rollKey(name, l, su) { var p = rollPick(name, l); return p ? su + "|" + p.combo : ""; }
+  // A copy's line: slots used, scrolls passed and every paid-for stat that moved ("1|0|": one slot used, that scroll
+  // failed, stats at base; "0|0|CRIT+1": clean with a +1 crit rate roll). Every price, deal and bot reads lines through
+  // this one key (owner approved, Nov 28 2026). Passed not read, or not adding up: no line, so never priced or a deal.
+  function rollKey(name, l, su) { var p = rollPick(name, l), up = scrollsPassed(name, l); if (!p || up == null || su == null) return ""; var c = lineCombo(name, l, p); return c == null ? "" : su + "|" + up + "|" + c; }
+  // The line splits on every stat a copy's roll or scrolls can move that a buyer might pay for, not only the ones the
+  // price ladder ranks by: a LUK 4 claw and a LUK 3 one are two lines. The game shows no line for a stat at 0, so a
+  // missing line is 0 where the stat can roll to 0, and a missed read (no line at all) where it can't, or where the
+  // read was dropped as a misread. HP, MP, accuracy, avoid and defense keep the ladder's rule (a drop's wobble is free).
+  var LINESTATS = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "CRIT", "CRITDMG", "SPEED", "JUMP"];
+  function lineCombo(name, l, p) {
+    var x = l.x, t = x._tip, mv = Object.assign({}, p.mv), ok = true, vs = valSet(name);
+    if (x.g != null) return p.combo;                    // a roll written in chat, no stats to split on
+    LINESTATS.forEach(function (k) {
+      if (!ok || mv[k] != null || vs[k] || k === p.k) return;   // the ladder's own stats: rollPick already read them
+      if (x._dropped && x._dropped.indexOf(k) >= 0) { ok = false; return; }
+      var m = null;
+      if (t && t[k] != null) m = t[k] === 0 && x[k] != null && x[k + "_b"] != null ? x[k] - x[k + "_b"] : t[k];
+      else {
+        var b = baseOf(name, x, k);
+        if (x[k] != null) { if (b == null) { ok = false; return; } m = x[k] - b; }
+        else if (b != null && b > 0) { if (b - natRange(b) > 0) { ok = false; return; } m = -b; }
+        else m = 0;
+      }
+      if (m) mv[k] = m;
+    });
+    return ok ? comboOf(name, mv) : null;
+  }
+  // the line as words: "clean, +1 crit rate", "1 of 5 slots used, 0 passed, base stats"
+  function lineLabel(name, key) {
+    var a = String(key || "").split("|"); if (a.length < 3) return "";
+    var su = +a[0], up = +a[1], b = fullBase(name).s.SLOTS || 0, mv = a.slice(2).join("|");
+    var st = mv ? comboLabel(mv) : su > 0 ? "no gain" : "base stats";
+    return (su === 0 ? "clean" : su + " of " + b + " slots used, " + up + " passed") + ", " + st;
+  }
   // scrolls that passed, from the popup's title: an orange name with "(+N)" (FM Watcher reads it), a white name is 0.
   // Null when it wasn't read or doesn't add up (more passed than slots used). Slots used minus passed is failed.
   function scrollsPassed(name, l) {
@@ -5009,8 +5034,8 @@
     // fm-summary is Windia's quick start; another world's goes under its own key, which only the server's
     // snapshot (tools/snapshot.py, ZENITH mode) reads, so a page never shows one world's prices as another's
     var SUMKEY = ALTW ? "fm-summary-" + WORLD.toLowerCase() : "fm-summary";
-    var rows = D.list.map(function (i) { var o = {}; SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], sp = g.indexOf("|"); if (rn++ < 60) rt[rv.g + "|" + g.slice(0, sp) + "|" + (rv.k || "") + "|" + g.slice(sp + 1)] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; }
-      // rt: sold typical per "roll|slots used|stat|every stat that moved" ("1|0|CRIT|CRIT+1": a clean pair with +1 crit rate);
+    var rows = D.list.map(function (i) { var o = {}; SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; }
+      // rt: sold typical per "roll|slots used|stat|every stat that moved|scrolls passed" ("1|0|CRIT|CRIT+1|0": a clean pair with +1 crit rate), lines only (3 sales, 2 sellers);
       // the cheapest open listing for each roll, from the last 2 days, per "roll|stat|moves|slots used": what the chat bot quotes for "7 att wg"
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut)) return; var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
       if (i.rd && i.rd.length) o.rd = i.rd.slice(0, 5).map(function (d) { var c = {}; Object.keys(d).forEach(function (k) { if (k !== "l") c[k] = d[k]; }); return c; }); return o; });
