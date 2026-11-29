@@ -1901,4 +1901,5 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 
 /* speed plan (Nov 28 2026): each board cell paints on its own. Without it the browser re-grouped every row's drawing on
    each scrolled frame (1.5 s of a 3 s scroll with 1,400 rows), and scrolling got choppier the further you went */
-#rows > tr > td { contain: paint; }
+/* Chromium only: measured there (the regrouping is Chromium's); Safari's engine scrolled no better with it, a little worse */
+.ce #rows > tr > td { contain: paint; }
