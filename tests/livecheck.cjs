@@ -1,5 +1,5 @@
 // live site check: board loads, an item opens, search works, no script errors, memory; item, quest and map pages load
-// run Nov 29 2026 after PR 665
+// run Nov 29 2026 after PR 666 (cut names, Etc scrolls, phantom HP)
 const pw = require('playwright'); const { devices } = pw; const chromium = pw[process.argv[2] || 'chromium'];
 (async () => {
   const b = await chromium.launch(); const out = {};
