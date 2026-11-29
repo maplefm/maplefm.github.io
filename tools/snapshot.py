@@ -73,7 +73,8 @@ with sync_playwright() as p:
         if s: break
         time.sleep(0.5)
     snap = None
-    try: snap = None if ALT else pg.evaluate("window.fmSnap ? window.fmSnap() : null")
+    # Zenith gets its own finished board too, so switching worlds on the site is as quick as Windia (speed plan, Nov 28 2026)
+    try: snap = pg.evaluate("window.fmSnap ? window.fmSnap() : null")
     except Exception as e: print("snap", e)
     names = pg.evaluate("(function(){var cn=window.fmNames?window.fmNames():{}, m=window.fmClean?window.fmClean():{cl:{},out:{}}, cl={}, out={}; Object.keys(cn).forEach(function(k){ if(m.cl[k]) cl[k]=m.cl[k]; if(m.out[k]) out[k]=m.out[k]; }); return JSON.stringify({at:Date.now(), v:m.v||0, cl:cl, out:out});})()")
     b.close()
@@ -88,6 +89,13 @@ with sync_playwright() as p:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from vault import public_summary
         json.dump(public_summary(j), open(os.path.join(os.path.dirname(OUT) or ".", "summary-zenith-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
+        key = os.environ.get("INBOX_PULL_KEY") or ""
+        if snap and key:
+            import urllib.request
+            try:
+                r = urllib.request.urlopen(urllib.request.Request(WORKER + "snap?w=zenith", snap.encode("utf-8"), {"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "maplefm pump"}), timeout=60)
+                print("Zenith board snapshot: %d bytes, %s" % (len(snap), r.status))
+            except Exception as e: print("Zenith board snapshot upload", e)
         sys.exit(0)
     # the public copy: prices only (tools/vault.py decides what stays for signed-in members)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

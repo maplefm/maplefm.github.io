@@ -397,10 +397,12 @@
       w.postMessage(url);
     });
   }
+  // each world has its own finished board on the server (Zenith's since Nov 28 2026); a world without one builds here
+  function snapUrl(w) { return "https://api.maplefm.gg/data/snap" + (w === "Zenith" ? "?w=zenith" : ""); }
   var SNAP_P = null;
-  if (ENGINE || ALTW) SNAP_P = Promise.resolve(null);   // the server's board is Windia's
+  if (ENGINE) SNAP_P = Promise.resolve(null);
   else try {
-    SNAP_P = snapFetch("https://api.maplefm.gg/data/snap");
+    SNAP_P = snapFetch(snapUrl(WORLD));
   } catch (e) { SNAP_P = Promise.resolve(null); }
   function mark(k) { if (!T0[k]) T0[k] = Math.round(performance.now()); }
   // items the game data names alike but the shop window tells apart by colour: name -> {item id: colour}
@@ -6264,38 +6266,74 @@
   if (ENGINE) { engineMain(); return; }
   // the Server switch at the top: both servers side by side with their game emblems, the one shown filled in. A tap on
   // the other goes to its board (the page reloads, so nothing carries over)
-  (function () {
-    function go(w) { try { localStorage.setItem("fm-world", w); } catch (e) {} location.href = "/" + (w === "Windia" ? "" : "?w=" + w.toLowerCase()); }
+  // Switching worlds swaps boards in the page, no reload: each world's finished board is fetched in a helper worker
+  // and kept, the other one quietly after the first is up, so a tap is a redraw (speed plan, Nov 28 2026). A page on the
+  // raw listings, or a world whose board can't be fetched, reloads the old way.
+  var WBOARD = {}, WSWITCH = 0;
+  function worldUi() {
     var sw = $("worldsw");
     if (sw) [].forEach.call(sw.querySelectorAll("button[data-world]"), function (b) {
       var w = b.getAttribute("data-world"), on = w === WORLD;
       b.setAttribute("aria-pressed", on ? "true" : "false");
       b.setAttribute("aria-label", on ? w + " prices, showing now" : "Show " + w + " prices");
-      b.addEventListener("click", function () { if (w !== WORLD) go(w); });
     });
     document.body.classList.toggle("altworld", ALTW);
-    if (ALTW && $("worldnote")) { $("worldnote").hidden = false; $("worldback").addEventListener("click", function () { go("Windia"); }); }
+    if ($("worldnote")) $("worldnote").hidden = !ALTW;
+  }
+  function worldGo(w) { try { localStorage.setItem("fm-world", w); } catch (e) {} location.href = "/" + (w === "Windia" ? "" : "?w=" + w.toLowerCase()); }
+  function worldBoard(w) {
+    if (WBOARD[w]) return Promise.resolve(WBOARD[w]);
+    if (WBOARD["p" + w]) return WBOARD["p" + w];
+    var pr = snapFetch(snapUrl(w)).then(function (j) { return j && Date.now() - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(function (d) { delete WBOARD["p" + w]; if (d) WBOARD[w] = d; return d; }, function () { delete WBOARD["p" + w]; return null; });
+    WBOARD["p" + w] = pr; return pr;
+  }
+  function switchWorld(w) {
+    if (w === WORLD) return;
+    if (!SNAP_OK || hasRaw() || !D || !D.snap || ENGINE) { worldGo(w); return; }
+    var seq = ++WSWITCH; WBOARD[WORLD] = D;
+    var apply = function (d) {
+      if (seq !== WSWITCH) return;
+      if (!d) { worldGo(w); return; }
+      WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d;
+      try { localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (w === "Windia" ? "" : "?w=" + w.toLowerCase()) + location.hash); } catch (e) {}
+      FRESH_KEYS = {}; FRESH_T = 0; DIRTY = false; SIDX = null; lastBuild = Date.now(); worldUi(); render(); ev("#world:" + w);
+      if (cardOpen() && state.sel) renderItem();
+      snapRefresh(); if (!ALTW) freshPoll();
+    };
+    if (WBOARD[w]) { apply(WBOARD[w]); return; }
+    $("livetxt").textContent = "Loading"; $("livepill").classList.add("stale");
+    worldBoard(w).then(apply);
+  }
+  (function () {
+    var sw = $("worldsw");
+    if (sw) [].forEach.call(sw.querySelectorAll("button[data-world]"), function (b) {
+      var w = b.getAttribute("data-world");
+      b.addEventListener("click", function () { switchWorld(w); });
+    });
+    worldUi();
+    if ($("worldback")) $("worldback").addEventListener("click", function () { switchWorld("Windia"); });
   })();
   mark("start"); render(); try { if (MAINT) renderMaint(); } catch (e) {} mark("render0"); rotateFinder(); remotePreview(); window.FM_T0 = T0;
   // the server's finished board first; the raw listings follow when the page is idle (straight away for deal holders)
-  var SNAP_OK = false, SNAP_SEEN = 0, SNAP_DONE = null;
+  var SNAP_OK = false, SNAP_SEEN = {}, SNAP_DONE = null;
   // Club and Mega Deals members stay on the server's board too (Nov 28 2026): the raw listings are 55 MB now and the
   // 15-second delta the club engine read (/data/live?after=) ran out of CPU on the server, so members got no updates
   // at all. They get new listings from the live lane like everyone else, without the 10-minute deal hold.
-  function rawWanted() { return (SNAP_DONE || Promise.resolve()).then(function () { return ALTW || !SNAP_OK || hasRaw() || !D || !D.snap; }, function () { return true; }); }
+  function rawWanted() { return (SNAP_DONE || Promise.resolve()).then(function () { return !SNAP_OK || hasRaw() || !D || !D.snap; }, function () { return true; }); }
   // a newer copy of the server's board replaces this one, unless this browser has moved on to the raw listings
   function snapRefresh() {
-    if (ALTW || !SNAP_OK || hasRaw() || document.hidden) return;
+    if (!SNAP_OK || hasRaw() || document.hidden) return;
+    var w = WORLD, q = w === "Zenith" ? "?w=zenith" : "";
     // a 1 KB check first: the board itself (about 3 MB sent, 24 MB unpacked) only downloads when the server has a newer one
-    fetch("https://api.maplefm.gg/data/snap-status", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
-      if (st && st.at && st.at === SNAP_SEEN) return null;
-      if (st && st.at) SNAP_SEEN = st.at;
-      return snapFetch("https://api.maplefm.gg/data/snap");
+    fetch("https://api.maplefm.gg/data/snap-status" + q, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
+      if (st && st.at && st.at === SNAP_SEEN[w]) return null;
+      if (st && st.at) SNAP_SEEN[w] = st.at;
+      return snapFetch(snapUrl(w));
     }).then(function (j) {
-      if (!j || !D || !D.snap || j.at <= D.snapAt || hasRaw()) return;
+      if (!j || !D || !D.snap || w !== WORLD || j.at <= D.snapAt || hasRaw()) return;
       return snapDecodeAsync(j).then(function (d) {
-      if (!d || !D || !D.snap || D.engine || hasRaw()) return;
-      D = d; lastBuild = Date.now(); DIRTY = false; SIDX = null; quietRender();
+      if (!d || !D || !D.snap || D.engine || hasRaw() || w !== WORLD) return;
+      D = d; WBOARD[w] = d; lastBuild = Date.now(); DIRTY = false; SIDX = null; quietRender();
       FRESH_KEYS = {}; FRESH_T = 0; freshPoll();
       });
     }).catch(function () {});
@@ -6381,14 +6419,18 @@
   }
   setInterval(freshPoll, 5000);   // a cheap check; freshPoll itself waits 15 seconds (members) or 20 (everyone) between asks
   document.addEventListener("visibilitychange", function () { if (!document.hidden) freshPoll(); });
-  if (!ALTW) fetch("https://api.maplefm.gg/data/snap-status", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st && st.at && !SNAP_SEEN) SNAP_SEEN = st.at; }).catch(function () {});
+  (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
   SNAP_DONE = SNAP_P.then(function (j) { return snapDecodeAsync(j); }).then(function (d) {
     if (D && D.engine) return;   // the club engine's board already landed
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
     if (Date.now() - d.snapAt > 90 * 6e4) { getBundle(); return; }   // stale copy: build it here instead
-    D = d; SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); render(); mark("live");
+    D = d; WBOARD[WORLD] = d; SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); render(); mark("live");
     setInterval(snapRefresh, 90000);
     freshPoll();
+    // the other world's board, fetched once this one is up and the page is quiet, so the switch is instant. A phone
+    // on Zenith skips fetching Windia's (24 MB unpacked) until asked.
+    var other = WORLD === "Windia" ? "Zenith" : "Windia";
+    if (!(LITE && other === "Windia")) setTimeout(function () { var go = function () { if (!hasRaw()) worldBoard(other); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go(); }, 3000);
   });
   dbReady.then(function () { poll(); setInterval(poll, 60000); }); setInterval(renderMaint, 60000);
 })();
