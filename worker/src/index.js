@@ -3060,6 +3060,9 @@ async function morningScore(env, force) {
   const wd = await env.ACCOUNTS.get("wd:last", "json").catch(() => null);
   const scan = ((wd && wd.failing) || []).filter((x) => /^scanner health/i.test(String(x)));
   if (scan.length) f.push({ name: "Scanner quality", value: scan.map((x, i) => (i + 1) + ". " + String(x).replace(/^scanner health:\s*/i, "")).join("\n").slice(0, 1024) });
+  // the other checks that wait for this summary instead of a DM (wdWorth): still failing as of the last watchdog run
+  const other = ((wd && wd.failing) || []).filter((x) => /^(search basics|visitors' browsers|scheduled jobs|jobs on schedule|discord feeds)/i.test(String(x)));
+  if (other.length) f.push({ name: "Also needs a look", value: other.map((x, i) => (i + 1) + ". " + String(x)).join("\n").slice(0, 1024) });
   const fixed = ((wd && wd.repairs) || []).filter((x) => x && x.ok && (!x.t || x.t > now() - DAY));
   if (fixed.length) f.push({ name: "The watchdog fixed on its own", value: fixed.map((x, i) => (i + 1) + ". " + x.what).join("\n").slice(0, 1024) });
   const sent = await wdDM(env, await wdAdmins(env), [{ title: "Club FM morning summary", color: flags.length ? 0xe67e22 : 0x2ecc71, fields: f, footer: { text: "Visitors once a day each. Coverage from the pulse file; hours Eastern." } }]);
