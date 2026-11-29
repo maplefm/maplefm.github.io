@@ -2546,17 +2546,26 @@
   var VALUE = { Glove: ["ATT", "MATT", "CRIT"], Earrings: ["MAIN", "MATT", "CRITDMG"], Hat: ["MAIN", "HP", "ACC"], Top: ["MAIN", "HP"], Bottom: ["MAIN", "HP"],
     Overall: ["MAIN", "HP"], Cape: ["MAIN", "HP", "ACC"], Shoes: ["SPEED", "JUMP", "DEX"], Shield: ["ATT", "MATT", "MAIN", "WDEF"], "Pet Equipment": ["SPEED", "JUMP"] };
   var VALUE_ANY = ["ATT", "MATT", "MAIN", "CRIT", "CRITDMG", "HP", "MP", "ACC", "AVOID", "SPEED", "JUMP"];
-  function subKind(name) { var r = dbRow(name), k = r && DBK[r[5]] || ""; return k.split(":")[1] || ""; }
+  // per-item answers that only change with the item list or the learned bases, kept until then (speed plan, Nov 28 2026):
+  // a card open asked subKind, valueOrder, valSet and keyStat's base thousands of times over
+  var MEMO = { lb: null, dbn: -1, sk: {}, vo: {}, vs: {}, kb: {} };
+  function memo() { if (MEMO.lb !== LB || MEMO.dbn !== DBN) { MEMO = { lb: LB, dbn: DBN, sk: {}, vo: {}, vs: {}, kb: {} }; } return MEMO; }
+  function subKind(name) { var M = memo(), c = M.sk[name]; if (c !== undefined) return c; var r = dbRow(name), k = r && DBK[r[5]] || ""; return (M.sk[name] = k.split(":")[1] || ""); }
   // the item list's own type decides (a shield files under Weapons on the board but prices like armour)
   function isWeapon(name) { var sb = subKind(name); return sb ? sb === "Wand" || sb === "Staff" || WEAPONS.test(sb) : category(name) === "Weapons"; }
   // weapons: attack first, then any crit line (a claw with +1 crit rate on a clean roll is worth knowing about)
   function valueOrder(name) {
+    var M = memo(), c = M.vo[name]; if (c && c.api === BASE[name]) return c.v.slice();
+    var o = valueOrder0(name); M.vo[name] = { api: BASE[name], v: o.slice() }; return o;
+  }
+  function valueOrder0(name) {
     var o = isWeapon(name) ? (/^(Wand|Staff)$/.test(subKind(name)) ? ["MATT", "CRIT", "CRITDMG"] : ["ATT", "MATT", "CRIT", "CRITDMG"]) : (VALUE[subKind(name)] || VALUE_ANY).slice();
     var b = fullBase(name).s; ["CRIT", "CRITDMG"].forEach(function (k) { if (b[k] && o.indexOf(k) < 0) o.push(k); });
     return o;
   }
   // every stat that counts toward a roll on this item, MAIN spelled out
-  function valSet(name) { var o = {}; valueOrder(name).forEach(function (k) { if (k === "MAIN") MAINS.forEach(function (m) { o[m] = 1; }); else o[k] = 1; }); return o; }
+  function valSet(name) { var M = memo(), c = M.vs[name]; if (c && c.api === BASE[name]) return c.v; var v = valSet0(name); M.vs[name] = { api: BASE[name], v: v }; return v; }
+  function valSet0(name) { var o = {}; valueOrder(name).forEach(function (k) { if (k === "MAIN") MAINS.forEach(function (m) { o[m] = 1; }); else o[k] = 1; }); return o; }
   function mainStat(b, x, xj) {
     var jobs = JOBSTAT.filter(function (j) { return (b.job || 0) & j[0]; }).map(function (j) { return j[1]; });
     if (xj && JOBNAME[xj]) jobs = [JOBNAME[xj]];
@@ -2567,8 +2576,9 @@
   }
   function keyStat(name, x, xj) {
     if (x && x.SUCCESS != null) return "SUCCESS";
-    var b = Object.assign({}, BASE[name] || {}, fullBase(name).s);
-    if (b.job == null) { var dr = dbRow(name); if (dr) b.job = dr[3] || 0; }
+    var M = memo(), c = M.kb[name], b;
+    if (c && c.api === BASE[name]) b = c.v;
+    else { b = Object.assign({}, BASE[name] || {}, fullBase(name).s); if (b.job == null) { var dr = dbRow(name); if (dr) b.job = dr[3] || 0; } M.kb[name] = { api: BASE[name], v: b }; }
     if (isWeapon(name)) {
       if (/^(Wand|Staff)$/.test(subKind(name)) || (b.MATT || 0) > (b.ATT || 0) || (!b.ATT && x && x.MATT != null && x.ATT == null)) return "MATT";
       return "ATT";
@@ -2726,7 +2736,16 @@
   // The game data decides every stat it has: it matched the hovers everywhere they were read cleanly, while the
   // screen reader now and then turns a 1 into a 4 or takes a "REQ LUK" line for a stat. Hovers only fill in
   // attack on weapons the data leaves without it: two or more hovers agreeing, or a single one marked unconfirmed.
+  // Worked out once per item until the item list, the learned bases or the game data for it change: opening one card
+  // asked for the same item's base hundreds of times (460 ms of a card open on a slow phone; speed plan, Nov 28 2026).
+  // Callers only read the result.
+  var FBC = {}, FBC_LB = null, FBC_DBN = -1;
   function fullBase(name) {
+    if (FBC_LB !== LB || FBC_DBN !== DBN) { FBC = {}; FBC_LB = LB; FBC_DBN = DBN; }
+    var hit = FBC[name]; if (hit && hit.api === BASE[name]) return hit.v;
+    var v = fullBase0(name); FBC[name] = { api: BASE[name], v: v }; return v;
+  }
+  function fullBase0(name) {
     var db = dbBase(name) || {}, api = BASE[name] || {}, c = LB[name] || {}, out = {}, src = {}, weak = {};
     BSTATS.forEach(function (k) {
       var dv = db[k] != null ? db[k] : api[k] || null;
@@ -3014,6 +3033,18 @@
   function ladName(k) { return k === "TOTAL" ? "stats" : k === "CRIT" ? "crit rate" : k === "CRITDMG" ? "crit damage" : STATABBR[k] || k; }
   // the server's board carries each equip's grades worked out from every listing; they stand until the item changes
   function ladStamp(i) { var b = (i.buy || []).length + "|" + i.sales.length; return i._lad && i._lad.at === b + "|snap" ? b + "|snap" : b + "|" + (D && D.L ? D.L.length : 0); }
+  // A redraw that nobody asked for (fresh scans every 15 to 20 seconds, the server board every 90, ladders worked out)
+  // waits for the scroll to stop and for a quiet moment: it rebuilds every row on screen, a hitch mid-scroll, and the
+  // further down the page the bigger (speed plan, Nov 28 2026)
+  var QR_T = 0;
+  function quietRender() {
+    if (QR_T) return;
+    var go = function () {
+      if (document.documentElement.classList.contains("fm-scrolling")) { QR_T = setTimeout(go, 300); return; }
+      QR_T = 0; if (!D) return; keepRows = shownRows(); render(); keepRows = 0;
+    };
+    QR_T = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1000 }); else go(); }, 0);
+  }
   var LADQ = [], LADQS = new Set(), LADQ_T = null;
   function ladLater(i) {
     if (LADQS.has(i)) return; LADQS.add(i); LADQ.push(i);
@@ -3032,7 +3063,7 @@
     }
     if (LADQ.length) { LADQ_T = setTimeout(ladRun, 0); if (moved) LADQ_MOVED = true; return; }
     LADQ_T = null;
-    if ((moved || LADQ_MOVED) && D && !ENGINE) { LADQ_MOVED = false; keepRows = shownRows(); render(); keepRows = 0; }
+    if ((moved || LADQ_MOVED) && D && !ENGINE) { LADQ_MOVED = false; quietRender(); }
     LADQ_MOVED = false;
   }
   var LADQ_MOVED = false;
@@ -5669,12 +5700,16 @@
   });
   // The board shows only the columns that fit its box, dropping the least needed first, so no column is ever cut in half
   // at the edge of a phone or tablet: Volume, then Trend, Cheapest now, Sales, and last 24h. Item and Typical always stay.
-  function fitBoard() {
+  // Redone in full only when the box changed width or the table now overflows: the full redo reads the layout up to six
+  // times and ran on every redraw, card opens included (speed plan, Nov 28 2026)
+  var FIT_W = 0;
+  function fitBoard(force) {
     var tb = $("rows"), t = tb && tb.closest("table"), w = t && t.parentNode; if (!w || !w.clientWidth) return;
+    var cw = w.clientWidth; if (!force && cw === FIT_W && w.scrollWidth <= cw + 1) return; FIT_W = cw;
     for (var k = 1; k <= 5; k++) t.classList.remove("fit" + k);
     for (k = 1; k <= 5 && w.scrollWidth > w.clientWidth + 1; k++) t.classList.add("fit" + k);
   }
-  var fbT = 0; window.addEventListener("resize", function () { if (!fbT) fbT = requestAnimationFrame(function () { fbT = 0; fitBoard(); }); });
+  var fbT = 0; window.addEventListener("resize", function () { if (!fbT) fbT = requestAnimationFrame(function () { fbT = 0; fitBoard(true); }); });
   // the search hint is the longest version that fits the box, so a phone never shows it cut off mid-word
   var PH = ["Try GFA 60, work gloves, white label ring...", "Try GFA 60, work gloves...", "Try GFA 60...", "Search items"];
   function fitPh() {
@@ -5697,8 +5732,18 @@
   document.addEventListener("pointerdown", function (e) { var d = $("drawer"); if (d.classList.contains("open") && !d.contains(e.target)) drawerSet(false); }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("drawer").classList.contains("open")) drawerSet(false); });
   $("q").addEventListener("focus", function () { drawerSet(false); });
+  // the 40 newest sales, found again only when the sales change: sorting all 47,000 sales on every redraw cost
+  // 90 to 200 ms on a slow phone each time a card opened (speed plan, Nov 28 2026)
+  var DRW = { d: null, n: -1, s: [] };
+  function newestSales() {
+    if (DRW.d === D && DRW.n === D.sales.length) return DRW.s;
+    var top = [];
+    for (var k = 0; k < D.sales.length; k++) { var l = D.sales[k]; if (top.length < 40) { top.push(l); if (top.length === 40) top.sort(function (a, b) { return b.t - a.t; }); } else if (l.t > top[39].t) { var j = 39; while (j > 0 && top[j - 1].t < l.t) j--; top.splice(j, 0, l); top.length = 40; } }
+    if (top.length < 40) top.sort(function (a, b) { return b.t - a.t; });
+    DRW = { d: D, n: D.sales.length, s: top }; return top;
+  }
   function renderDrawer() {
-    var s = D.sales.slice().sort(function (a, b) { return b.t - a.t; }).slice(0, 40), d = $("drawer");
+    var s = newestSales(), d = $("drawer");
     d.hidden = !s.length; if (!s.length) return;
     var f = s[0], dl = $("dlast"); dl.textContent = "";
     dl.appendChild(el("b", null, f.s)); dl.appendChild(document.createTextNode(" sold " + showName(f.i) + " for ")); dl.appendChild(money(f.p)); dl.appendChild(document.createTextNode(" · " + ago(pubT(f))));
@@ -6248,7 +6293,7 @@
       if (!j || !D || !D.snap || j.at <= D.snapAt || hasRaw()) return;
       return snapDecodeAsync(j).then(function (d) {
       if (!d || !D || !D.snap || D.engine || hasRaw()) return;
-      D = d; lastBuild = Date.now(); DIRTY = false; SIDX = null; keepRows = shownRows(); render(); keepRows = 0;
+      D = d; lastBuild = Date.now(); DIRTY = false; SIDX = null; quietRender();
       FRESH_KEYS = {}; FRESH_T = 0; freshPoll();
       });
     }).catch(function () {});
@@ -6311,7 +6356,7 @@
       // the live pill reads the newest scan from Lstat, which the server's board caches for minutes: fresh rows move it
       // at once, or a member's pill said "Updated 22m ago" while scans landed every minute (Nov 28 2026)
       if (D._lst) { var mt = D._lst.lastT || 0; for (var q = D.L.length - 1, z = 0; q >= 0 && z < 5000; q--, z++) if (D.L[q].t > mt) mt = D.L[q].t; D._lst.lastT = mt; }
-      keepRows = shownRows(); render(); keepRows = 0;
+      quietRender();
       // a soft tint on the rows that just got a new listing, so an update is noticed without anything jumping
       var names = {}; touched.forEach(function (i) { names[i.item] = 1; });
       requestAnimationFrame(function () {
