@@ -100,7 +100,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 os.environ.pop("DISCORD_HOOKS", None); os.environ.pop("DISCORD_HOOK_DEALS", None)
 D = load(os.path.join(ROOT, "tools", "discord.py"), "discord_t")
 sent = []
-D.post = lambda kind, content=None, embeds=None: sent.append(embeds[0]) or True
+D.post = lambda kind, content=None, embeds=None, **k: sent.append(embeds[0]) or True
 D.icon_url = lambda i: None
 dd = os.path.join(tmp, "dd"); os.makedirs(dd)
 summ = os.path.join(dd, "summary.json")

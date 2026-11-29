@@ -612,14 +612,23 @@ export async function marketSync(env, ctx) {
 // A member listing 25% or more under the board's typical goes to #mega-deals right away, and to everyone who stars
 // that item on the board. Equips listed with stats aren't compared: their typical is for a clean one.
 const DEAL_CUT = 0.75;   // 25% under, the same line as the scanners' Mega Deals (owner, Nov 29 2026)
-async function channelByName(env, name) {
-  const k = "ch:" + name; let id = await env.ACCOUNTS.get(k);
+// "id" or "id|forum": #mega-deals became a forum on Nov 29 2026 (each deal its own post); a forum of the name wins over
+// a text channel of the same name, and the answer is kept a day so a swap is picked up
+export async function channelByName(env, name) {
+  const k = "ch2:" + name; let id = await env.ACCOUNTS.get(k);
   if (id) return id === "-" ? "" : id;
   const cs = await (await fetch(api(env) + "/guilds/" + GUILD + "/channels", { headers: H(env) })).json().catch(() => null);
-  const c = Array.isArray(cs) ? cs.find((x) => x.name === name) : null;
-  id = c ? c.id : "";
-  await env.ACCOUNTS.put(k, id || "-", { expirationTtl: id ? 7 * DAY : 3600 });
+  const all = Array.isArray(cs) ? cs.filter((x) => x.name === name) : [];
+  const c = all.find((x) => x.type === 15) || all[0];
+  id = c ? c.id + (c.type === 15 ? "|forum" : "") : "";
+  await env.ACCOUNTS.put(k, id || "-", { expirationTtl: id ? DAY : 3600 });
   return id;
+}
+// a post in a channel, or in a forum as its own thread named title
+export async function chPost(env, ch, title, msg) {
+  const [id, kind] = String(ch).split("|");
+  if (kind === "forum") return fetch(api(env) + "/channels/" + id + "/threads", { method: "POST", headers: H(env), body: JSON.stringify({ name: String(title).slice(0, 100), message: msg }) });
+  return fetch(api(env) + "/channels/" + id + "/messages", { method: "POST", headers: H(env), body: JSON.stringify(msg) });
 }
 // the middle price of the grade most copies sell at, from the summary row's price ladder (equips only)
 export function ladTop(r) {
@@ -646,7 +655,7 @@ export async function dealAlerts(env, ctx) {
       description: "**" + meso(d.price) + "**" + (d.qty > 1 ? " each" : "") + " · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) +
         "\nListed on maplefm.gg by " + (d.ign || d.seller_name || "a member") + ". Buy it now or make an offer there; the seller gets a DM.",
       footer: { text: "Member listings never change the board's prices" } };
-    if (ch) await safe(fetch(api(env) + "/channels/" + ch + "/messages", { method: "POST", headers: H(env), body: JSON.stringify({ embeds: [emb] }) }));
+    if (ch) await safe(chPost(env, ch, shown(d.item) + " · " + meso(d.price) + " (member listing)", { embeds: [emb] }));
   }
   // everyone who stars one of these items on the board, except the seller
   const names = new Set(deals.map((d) => d.item.toLowerCase()));

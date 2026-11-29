@@ -18,7 +18,7 @@ def write(rows):
     docs = [{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 3600)), "src": "watcher-shop", "who": w, "rows": rows} for w in ("Zik", "laclac")]
     json.dump(docs, open(os.path.join(data, "inbox.json"), "w"))
 sent = []
-dc.post = lambda kind, content=None, embeds=None: sent.append((kind, json.dumps(embeds))) or True
+dc.post = lambda kind, content=None, embeds=None, **k: sent.append((kind, json.dumps(embeds))) or True
 dc.icon_url = lambda n: ""
 stp = os.path.join(tmp, "s.json")
 json.dump({"sales_mark": now - 600, "sales_v2": now - 7200}, open(stp, "w"))
