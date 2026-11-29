@@ -1,4 +1,4 @@
-import { worldChannel } from "./worlds.js";
+import { worldChannel, worldIds, channelWorld, memberWorlds } from "./worlds.js";
 // ---------------------------------------------------------------- the player market
 // Signed-in members list their own items for mesos. Listings live in D1 (env.INBOX_DB), never in the price data:
 // the board's prices come only from shops seen in game, so a fake or silly listing can't move them.
@@ -93,10 +93,18 @@ async function ensure(env) {
     env.INBOX_DB.prepare(`CREATE TABLE IF NOT EXISTS market_reports (id TEXT PRIMARY KEY, listing_id TEXT, reporter_id TEXT, why TEXT, created INTEGER)`),
   ]);
   // columns added after launch; adding one that's already there just fails quietly
-  for (const c of ["confirmed INTEGER", "seen_at INTEGER", "seen_price INTEGER", "deal_sent INTEGER", "sold_at INTEGER", "detail TEXT", "shot INTEGER"])
+  for (const c of ["confirmed INTEGER", "seen_at INTEGER", "seen_price INTEGER", "deal_sent INTEGER", "sold_at INTEGER", "detail TEXT", "shot INTEGER", "world TEXT"])
     await env.INBOX_DB.prepare("ALTER TABLE market_listings ADD COLUMN " + c).run().catch(() => {});
   READY = true;
 }
+// Worlds (Nov 29 2026): every listing is Windia's or Zenith's. Listings from before the split have no world and are
+// Windia's (the market was Windia's market: priced and deal-checked against Windia's board), as Adam decided for members.
+export const WORLDS = ["Windia", "Zenith"];
+export const worldOf = (l) => (l && l.world === "Zenith" ? "Zenith" : "Windia");
+const worldParam = (v) => { v = String(v || "").toLowerCase(); return v === "zenith" ? "Zenith" : v === "both" || v === "all" ? "both" : "Windia"; };
+const worldSql = (w) => w === "both" ? "1 = 1" : w === "Zenith" ? "world = 'Zenith'" : "COALESCE(world, 'Windia') = 'Windia'";
+// the selling forum of a world: Windia's is the old one; Zenith's comes from the worlds setup (none until it ran)
+async function sellForum(env, world) { return world === "Zenith" ? await worldChannel(env, "Zenith", "selling").catch(() => null) : SELL_FORUM; }
 const one = async (env, sql, ...b) => env.INBOX_DB.prepare(sql).bind(...b).first();
 const all = async (env, sql, ...b) => ((await env.INBOX_DB.prepare(sql).bind(...b).all()).results || []);
 const run = async (env, sql, ...b) => env.INBOX_DB.prepare(sql).bind(...b).run();
@@ -118,7 +126,7 @@ function pub(l, T) {
     seller: { id: l.seller_id, name: l.seller_name || "", avatar: l.seller_avatar || "", trades: (T && T[l.seller_id]) || 0 },
     seen: l.seen_at && now() - l.seen_at < SEEN_FOR ? { at: l.seen_at, price: l.seen_price || 0 } : null, created: l.created, updated: l.updated, expires: l.expires,
     status: l.status, source: l.source, thread: l.thread_id ? "https://discord.com/channels/" + GUILD + "/" + l.thread_id : "", url: listingUrl(l.id),
-    detail: l.detail || "", shot: shotUrl(l) };
+    detail: l.detail || "", shot: shotUrl(l), world: worldOf(l) };
 }
 
 // ---------------------------------------------------------------- routes
@@ -165,15 +173,19 @@ async function marketList(req, env, url, ctx) {
     const offs = ids.length ? await all(env, `SELECT * FROM market_offers WHERE status = 'open' AND listing_id IN (${ids.map(() => "?").join(",")})`, ...ids) : [];
     const made = await all(env, "SELECT o.*, l.item AS item FROM market_offers o JOIN market_listings l ON l.id = o.listing_id WHERE o.buyer_id = ? ORDER BY o.created DESC LIMIT 100", me.id);
     const T = await trades(env);
-    return j({ signedIn: true, me: { id: me.id, name: me.name || me.username || "", ign: me.ign || "", ok: acctOk(me) === "" , why: acctOk(me) },
+    // the member's worlds from their Discord world role (Windia when they have none)
+    const W = await worldIds(env).catch(() => null);
+    return j({ signedIn: true, worlds: memberWorlds(W, me.roles || []), me: { id: me.id, name: me.name || me.username || "", ign: me.ign || "", ok: acctOk(me) === "" , why: acctOk(me) },
       trades: T[me.id] || 0,
       listings: ls.map((l) => Object.assign(pub(l, T), { buyer: l.buyer_id ? { id: l.buyer_id, name: l.buyer_name, ign: l.buyer_ign } : null, dealPrice: l.deal_price || 0, closed: l.closed_reason || "", offers: offs.filter((o) => o.listing_id === l.id).map(offPub) })),
       offers: made.map((o) => Object.assign(offPub(o), { item: o.item })) });
   }
   const item = url.searchParams.get("item");
+  // one world's listings only (Windia when the page doesn't say, so an old page never mixes worlds); "both" for both
+  const ws = worldSql(worldParam(url.searchParams.get("world")));
   const ls = item
-    ? await all(env, "SELECT * FROM market_listings WHERE status IN ('active','pending') AND item = ? ORDER BY price ASC LIMIT 200", item)
-    : await all(env, "SELECT * FROM market_listings WHERE status IN ('active','pending') ORDER BY created DESC LIMIT 2000");
+    ? await all(env, `SELECT * FROM market_listings WHERE status IN ('active','pending') AND item = ? AND ${ws} ORDER BY price ASC LIMIT 200`, item)
+    : await all(env, `SELECT * FROM market_listings WHERE status IN ('active','pending') AND ${ws} ORDER BY created DESC LIMIT 2000`);
   const T = await trades(env);
   return new Response(JSON.stringify({ at: now(), listings: ls.map((l) => pub(l, T)) }), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=15" } });
 }
@@ -233,6 +245,10 @@ function checkFields(b, ctx, l) {
   if (b.detail !== undefined) out.detail = clean(b.detail, 300);
   if (b.shot !== undefined && b.shot !== "" && !shotBytes(b.shot)) return { err: "That picture couldn't be used. Try a PNG or JPEG under 1.5 MB." };
   if (b.note !== undefined) out.note = clean(b.note, 200);
+  if (b.world !== undefined) {
+    if (!WORLDS.includes(b.world)) return { err: "Pick the world you're selling on: Windia or Zenith." };
+    out.world = b.world;
+  }
   if (b.ign !== undefined) {
     const g = String(b.ign == null ? "" : b.ign).trim();
     if (g && !/^[A-Za-z0-9]{2,12}$/.test(g)) return { err: "That doesn't look like a MapleStory name (letters and numbers, up to 12)." };
@@ -247,14 +263,15 @@ async function create(env, me, b, ctx) {
   if (f.ign === undefined || !f.ign) f.ign = clean(me.ign, 20);
   if (!f.ign) return j({ error: "Add your in-game name so buyers can find you." }, 400);
   // no cap on how many, but the same item at the same price twice is a double tap
-  const dup = await one(env, "SELECT id FROM market_listings WHERE seller_id = ? AND item = ? AND price = ? AND COALESCE(stats,'') = ? AND status IN ('active','pending')", me.id, f.item, f.price, f.stats || "");
+  if (!f.world) return j({ error: "Pick the world you're selling on: Windia or Zenith." }, 400);
+  const dup = await one(env, "SELECT id FROM market_listings WHERE seller_id = ? AND item = ? AND price = ? AND COALESCE(stats,'') = ? AND COALESCE(world,'Windia') = ? AND status IN ('active','pending')", me.id, f.item, f.price, f.stats || "", f.world);
   if (dup) return j({ error: "You already have this listed at that price.", id: dup.id }, 409);
   if (ctx.overLimit("mkc:" + me.id, (Number(env.MARKET_RATE) || 60) / 2, 3600)) return j({ error: "That's a lot of listings in an hour. Try again a little later." }, 429);
   const t = now(), id = rid();
   const l = { id, seller_id: String(me.id), seller_name: clean(me.name || me.username, 40), seller_avatar: me.avatar || "", ign: f.ign, item: f.item, qty: f.qty, price: f.price,
-    stats: f.stats || "", note: f.note || "", detail: f.detail || "", shot: null, created: t, updated: t, expires: t + LIFE, status: "active", source: "site", thread_id: null, title: "" };
-  await run(env, `INSERT INTO market_listings (id, seller_id, seller_name, seller_avatar, ign, item, qty, price, stats, note, created, updated, expires, status, source, detail)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, l.id, l.seller_id, l.seller_name, l.seller_avatar, l.ign, l.item, l.qty, l.price, l.stats, l.note, l.created, l.updated, l.expires, l.status, l.source, l.detail);
+    stats: f.stats || "", note: f.note || "", detail: f.detail || "", shot: null, created: t, updated: t, expires: t + LIFE, status: "active", source: "site", thread_id: null, title: "", world: f.world };
+  await run(env, `INSERT INTO market_listings (id, seller_id, seller_name, seller_avatar, ign, item, qty, price, stats, note, created, updated, expires, status, source, detail, world)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, l.id, l.seller_id, l.seller_name, l.seller_avatar, l.ign, l.item, l.qty, l.price, l.stats, l.note, l.created, l.updated, l.expires, l.status, l.source, l.detail, l.world);
   if (b.shot) await shotSave(env, l, b.shot);
   const th = await threadOpen(env, l).catch((e) => ({ err: String(e.message || e) }));
   if (th && th.id) { await run(env, "UPDATE market_listings SET thread_id = ?, title = ? WHERE id = ?", th.id, th.name || "", id); l.thread_id = th.id; }
@@ -268,6 +285,17 @@ async function edit(env, l, b, ctx) {
   delete f.equip;
   if (f.ign === "") return j({ error: "Add your in-game name so buyers can find you." }, 400);
   const keys = Object.keys(f).filter((k) => ["item", "price", "qty", "stats", "note", "ign", "detail"].includes(k) && f[k] !== (l[k] || (k === "detail" ? "" : l[k])));
+  // a listing moved to the other world: its forum post moves too (closed in the old forum, opened in the new one)
+  if (f.world && f.world !== worldOf(l)) {
+    const was = worldOf(l);
+    await run(env, "UPDATE market_listings SET world = ?, updated = ?, deal_sent = NULL WHERE id = ?", f.world, now(), l.id);
+    if (l.thread_id && l.source === "site") await safe(threadClose(env, l, "Moved to " + f.world + "'s market."));
+    l.world = f.world; l.thread_id = null;
+    const th = await threadOpen(env, l).catch((e) => ({ err: String(e.message || e) }));
+    await run(env, "UPDATE market_listings SET thread_id = ?, title = ?, dsc_err = ? WHERE id = ?", th && th.id || null, th && th.name || "", th && th.err ? th.err.slice(0, 200) : null, l.id);
+    if (th && th.id) l.thread_id = th.id;
+    if (!keys.length) return j({ ok: true, listing: pub(l), moved: was + " to " + f.world });
+  }
   // a new picture replaces the old one; an empty one takes it down
   let shotNew = false;
   if (b.shot) shotNew = await shotSave(env, l, b.shot);
@@ -479,20 +507,25 @@ export async function tagName(env, item) {
   }
   return "Etc";
 }
-let FORUM = null;
-async function forumTags(env, item, sold) {
-  if (!FORUM || Date.now() - FORUM.at > 3600e3) {
-    const c = await (await fetch(api(env) + "/channels/" + SELL_FORUM, { headers: H(env) })).json().catch(() => null);
-    FORUM = { at: Date.now(), tags: c && Array.isArray(c.available_tags) ? c.available_tags : [] };
+const FORUM = {};
+async function forumTags(env, item, sold, forum) {
+  forum = forum || SELL_FORUM;
+  let F = FORUM[forum];
+  if (!F || Date.now() - F.at > 3600e3) {
+    const c = await (await fetch(api(env) + "/channels/" + forum, { headers: H(env) })).json().catch(() => null);
+    F = FORUM[forum] = { at: Date.now(), tags: c && Array.isArray(c.available_tags) ? c.available_tags : [] };
   }
   const want = sold ? "Sold" : await tagName(env, item);
-  const t = FORUM.tags.find((x) => x.name.toLowerCase() === want.toLowerCase()) || FORUM.tags.find((x) => /^etc/i.test(x.name)) || FORUM.tags.find((x) => !/sold/i.test(x.name));
+  const t = F.tags.find((x) => x.name.toLowerCase() === want.toLowerCase()) || F.tags.find((x) => /^etc/i.test(x.name)) || F.tags.find((x) => !/sold/i.test(x.name));
   return t ? [t.id] : [];
 }
 async function threadOpen(env, l) {
   if (!env.DISCORD_BOT_TOKEN) return null;
-  const body = { name: title(l), message: { content: "Seller <@" + l.seller_id + ">", embeds: [embed(l, await coinE(env))], allowed_mentions: { parse: [] } }, applied_tags: await forumTags(env, l.item, false) };
-  const r = await fetch(api(env) + "/channels/" + SELL_FORUM + "/threads", { method: "POST", headers: H(env), body: JSON.stringify(body) });
+  // each world's listings in its own world's selling forum, by id (both forums are named "selling")
+  const forum = await sellForum(env, worldOf(l));
+  if (!forum) throw new Error("no " + worldOf(l) + " selling forum yet");
+  const body = { name: title(l), message: { content: "Seller <@" + l.seller_id + ">", embeds: [embed(l, await coinE(env))], allowed_mentions: { parse: [] } }, applied_tags: await forumTags(env, l.item, false, forum) };
+  const r = await fetch(api(env) + "/channels/" + forum + "/threads", { method: "POST", headers: H(env), body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error("forum post " + r.status + " " + (d.message || ""));
   return { id: d.id, name: d.name };
@@ -515,7 +548,7 @@ async function threadClose(env, l, msg) {
   if (!env.DISCORD_BOT_TOKEN || !l.thread_id) return;
   await threadSay(env, l, msg);
   // a sale gets the Sold tag first: tags can't change once the post is archived
-  if (/^Sold/.test(msg)) await fetch(api(env) + "/channels/" + l.thread_id, { method: "PATCH", headers: H(env), body: JSON.stringify({ applied_tags: await forumTags(env, l.item, true) }) });
+  if (/^Sold/.test(msg)) await fetch(api(env) + "/channels/" + l.thread_id, { method: "PATCH", headers: H(env), body: JSON.stringify({ applied_tags: await forumTags(env, l.item, true, await sellForum(env, worldOf(l))) }) });
   await fetch(api(env) + "/channels/" + l.thread_id, { method: "PATCH", headers: H(env), body: JSON.stringify(l.source === "site" ? { archived: true, locked: true } : { archived: true }) });
 }
 async function dm(env, id, content) {
@@ -565,7 +598,10 @@ export async function marketSync(env, ctx) {
   const r = await fetch(api(env) + "/guilds/" + GUILD + "/threads/active", { headers: H(env) });
   if (!r.ok) return { error: "threads " + r.status };
   const d = await r.json().catch(() => ({}));
-  const threads = (d.threads || []).filter((x) => x.parent_id === SELL_FORUM);
+  // both worlds' selling forums; a member's own forum post becomes a listing of that forum's world
+  const zf = await sellForum(env, "Zenith");
+  const forumWorld = { [SELL_FORUM]: "Windia" }; if (zf) forumWorld[zf] = "Zenith";
+  const threads = (d.threads || []).filter((x) => forumWorld[x.parent_id]);
   const me = await botId(env);
   const live = new Set(threads.map((x) => x.id));
   const known = new Map((await all(env, "SELECT id, thread_id, status, source, title, price, seller_id FROM market_listings WHERE thread_id IS NOT NULL AND created > ?", now() - 60 * DAY)).map((l) => [l.thread_id, l]));
@@ -593,7 +629,7 @@ export async function marketSync(env, ctx) {
     let ps = parseSale(th.name, rows, abbr, ctx.findRows, ctx.splitRoll);
     // a vague title ("selling stuff") with the item in the first line of the post
     for (const alt of body ? [body.split("\n")[0], th.name + " " + body.split("\n")[0]] : []) { if (ps.item) break; const p2 = parseSale(alt, rows, abbr, ctx.findRows, ctx.splitRoll); if (p2.item) ps = p2; }
-    const why = ps.item ? await importOne(env, th, ps, body) : ps.why;
+    const why = ps.item ? await importOne(env, th, ps, body, forumWorld[th.parent_id]) : ps.why;
     await run(env, "INSERT OR REPLACE INTO market_seen (thread_id, at, why) VALUES (?,?,?)", th.id, now(), why || "listed");
     if (why) out.skipped++; else out.imported++;
   }
@@ -639,10 +675,16 @@ export function ladTop(r) {
 export async function dealAlerts(env, ctx) {
   const cand = await all(env, "SELECT * FROM market_listings WHERE status = 'active' AND deal_sent IS NULL AND updated > ? LIMIT 30", now() - DAY);
   if (!cand.length) return 0;
-  const rows = await ctx.rows(), by = {}; rows.forEach((r) => { by[r.item] = r; });
+  // each listing against its own world's board (Zenith's prices never judge a Windia listing, nor the other way)
+  const byWorld = {};
+  for (const w of WORLDS) {
+    if (!cand.some((l) => worldOf(l) === w)) continue;
+    const rows = ctx.rowsFor ? await ctx.rowsFor(w) : w === "Windia" ? await ctx.rows() : [];
+    const by = {}; (rows || []).forEach((r) => { by[r.item] = r; }); byWorld[w] = by;
+  }
   const deals = [];
   for (const l of cand) {
-    const r = by[l.item];
+    const r = (byWorld[worldOf(l)] || {})[l.item];
     // equips go by their busiest grade (usually Clean), the price the item card shows, not one number mixing grades
     const ref = r ? ladTop(r) || r.typ : 0;
     const isDeal = r && ref && !l.stats && l.price <= ref * DEAL_CUT;
@@ -650,16 +692,21 @@ export async function dealAlerts(env, ctx) {
     if (isDeal) deals.push(Object.assign({}, l, { typ: ref, off: 1 - l.price / ref }));
   }
   if (!deals.length) return 0;
-  // Windia's mega-deals by id once the worlds setup ran (both worlds have a channel of that name); by name until then
-  const wid = await worldChannel(env, "Windia", "mega").catch(() => null);
-  const ch = wid ? wid + "|forum" : await channelByName(env, env.MEGA_CHANNEL || "mega-deals");
+  // each world's mega-deals by id once the worlds setup ran (both are named "mega-deals"); Windia's by name until then
+  const chFor = {};
+  for (const w of WORLDS) {
+    const id = await worldChannel(env, w, "mega").catch(() => null);
+    chFor[w] = id ? id + "|forum" : w === "Windia" ? await channelByName(env, env.MEGA_CHANNEL || "mega-deals") : "";
+  }
   for (const d of deals) {
+    const ch = chFor[worldOf(d)];
     const emb = { title: "Member listing: " + shown(d.item) + (d.qty > 1 ? " x" + d.qty : ""), url: listingUrl(d.id), color: 0x2ecc71,
-      description: "**" + meso(d.price) + "**" + (d.qty > 1 ? " each" : "") + " · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) +
+      description: "**" + meso(d.price) + "**" + (d.qty > 1 ? " each" : "") + " · " + Math.round(d.off * 100) + "% under " + worldOf(d) + "'s typical " + meso(d.typ) +
         "\nListed on maplefm.gg by " + (d.ign || d.seller_name || "a member") + ". Buy it now or make an offer there; the seller gets a DM.",
       footer: { text: "Member listings never change the board's prices" } };
     if (ch) await safe(chPost(env, ch, shown(d.item) + " · " + meso(d.price) + " (member listing)", { embeds: [emb] }));
   }
+  const ch = chFor.Windia;
   // everyone who stars one of these items on the board, except the seller
   const names = new Set(deals.map((d) => d.item.toLowerCase()));
   let cursor, dms = 0;
@@ -819,7 +866,7 @@ let ROWS_FN = null;
 export function setRows(fn) { ROWS_FN = fn; }
 const mkRowsFrom = async (env) => (ROWS_FN ? await ROWS_FN(env) : []);
 
-async function importOne(env, th, ps, body) {
+async function importOne(env, th, ps, body, world) {
   const uid = th.owner_id;
   if (!uid) return "no owner";
   const born = Number((BigInt(uid) >> 22n) + 1420070400000n) / 1000 | 0;
@@ -834,9 +881,9 @@ async function importOne(env, th, ps, body) {
   const ignM = /\b(?:ign|in game|igName)\s*[:\-]?\s*([A-Za-z0-9]{2,12})\b/i.exec(body || "");
   const t = now(), id = rid();
   const l = { id, seller_id: String(uid), seller_name: clean(name, 40), seller_avatar: avatar, ign: ignM ? ignM[1] : clean(acct.ign, 20), item: ps.item, qty: ps.qty, price: ps.price,
-    stats: ps.stats || "", note: clean((body || "").split("\n").slice(0, 3).join(" "), 200), created: t, updated: t, expires: t + LIFE, status: "active", source: "discord", thread_id: th.id, title: th.name };
-  await run(env, `INSERT INTO market_listings (id, seller_id, seller_name, seller_avatar, ign, item, qty, price, stats, note, created, updated, expires, status, source, thread_id, title)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, l.id, l.seller_id, l.seller_name, l.seller_avatar, l.ign, l.item, l.qty, l.price, l.stats, l.note, l.created, l.updated, l.expires, l.status, l.source, l.thread_id, l.title);
+    stats: ps.stats || "", note: clean((body || "").split("\n").slice(0, 3).join(" "), 200), created: t, updated: t, expires: t + LIFE, status: "active", source: "discord", thread_id: th.id, title: th.name, world: world === "Zenith" ? "Zenith" : "Windia" };
+  await run(env, `INSERT INTO market_listings (id, seller_id, seller_name, seller_avatar, ign, item, qty, price, stats, note, created, updated, expires, status, source, thread_id, title, world)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, l.id, l.seller_id, l.seller_name, l.seller_avatar, l.ign, l.item, l.qty, l.price, l.stats, l.note, l.created, l.updated, l.expires, l.status, l.source, l.thread_id, l.title, l.world);
   await threadSay(env, l, "Listed on maplefm.gg as " + shown(l.item) + (l.stats ? " (" + l.stats + ")" : "") + " at " + meso(l.price) + (l.qty > 1 ? " each" : "") +
     ": " + listingUrl(id) + "\nBuyers there can buy it now or make an offer, and you'll get a DM. Sign in on the site with this Discord account to change the price or take it down.");
   return "";
@@ -858,18 +905,22 @@ export async function marketCommand(env, it, ctx) {
   const u = (it.member && it.member.user) || it.user || {};
   const opts = {}; ((it.data && it.data.options) || []).forEach((o) => { opts[o.name] = o.value; });
   const say = (content, pub) => ({ type: 4, data: Object.assign({ content: String(content).slice(0, 1900), allowed_mentions: { parse: [] } }, pub ? {} : { flags: 64 }) });
+  // the world: the market channel it's used in (or a thread in one), else the member's world role; Both or none is Windia
+  const W = await worldIds(env).catch(() => null);
+  const world = channelWorld(W, it.channel_id, it.channel && it.channel.parent_id) || (memberWorlds(W, (it.member && it.member.roles) || []).length === 1 ? memberWorlds(W, (it.member && it.member.roles) || [])[0] : "Windia");
+  const ws = worldSql(world);
   if (it.data.name === "market") {
     let item = "";
     if (opts.item) { const ex = ctx.rows.find((r) => r.item === opts.item); item = ex ? ex.item : ((ctx.findRows(ctx.rows, String(opts.item), ctx.abbr)[0] || {}).item || ""); }
     const ls = item
-      ? await all(env, "SELECT * FROM market_listings WHERE status = 'active' AND item = ? ORDER BY price ASC LIMIT 8", item)
-      : await all(env, "SELECT * FROM market_listings WHERE status = 'active' ORDER BY created DESC LIMIT 8");
+      ? await all(env, `SELECT * FROM market_listings WHERE status = 'active' AND item = ? AND ${ws} ORDER BY price ASC LIMIT 8`, item)
+      : await all(env, `SELECT * FROM market_listings WHERE status = 'active' AND ${ws} ORDER BY created DESC LIMIT 8`);
     if (!ls.length) return say(item ? "Nobody has **" + shown(item) + "** listed right now. Have one? `/sell` it, or list it at " + SITE_URL + "/market.html#new=" + encodeURIComponent(item) : "Nothing listed right now. Be the first: `/sell`", true);
     const T = await trades(env), by = {}; ctx.rows.forEach((r) => { by[r.item] = r; });
     const lines = ls.map((l) => { const r = by[l.item], off = r && r.typ && !l.stats ? Math.round((1 - l.price / r.typ) * 100) : null;
       return "**" + meso(l.price) + "**" + (l.qty > 1 ? " ea x" + l.qty : "") + " · " + (item ? "" : shown(l.item) + " · ") + (l.stats ? l.stats + " · " : "") + (l.ign || l.seller_name) +
         (T[l.seller_id] ? " (" + T[l.seller_id] + " trades)" : "") + (off != null && off >= 5 ? " · " + off + "% under typical" : "") + " · [view](" + listingUrl(l.id) + ")"; });
-    return { type: 4, data: { embeds: [{ title: item ? shown(item) + " for sale by members" : "Newest member listings", url: SITE_URL + "/market.html" + (item ? "#q=" + encodeURIComponent(shown(item)) : ""), color: 0xffb020,
+    return { type: 4, data: { embeds: [{ title: (item ? shown(item) + " for sale by members" : "Newest member listings") + " · " + world, url: SITE_URL + "/market.html" + (item ? "#q=" + encodeURIComponent(shown(item)) : ""), color: 0xffb020,
       description: lines.join("\n"), footer: { text: "Buy it now or offer on maplefm.gg · the seller gets a DM" } }], allowed_mentions: { parse: [] } } };
   }
   if (it.data.name === "sell") {
@@ -887,11 +938,11 @@ export async function marketCommand(env, it, ctx) {
       if (h && (hs.length === 1 || h.item.toLowerCase() === want || shown(h.item).toLowerCase() === want)) item = h.item;
       else return say("Pick the item from the list that pops up as you type" + (h ? ". Did you mean **" + shown(h.item) + "**?" : "."));
     }
-    const r = await create(env, me, { item, price: opts.price, qty: opts.qty, stats: opts.stats, note: opts.note, ign: opts.ign }, ctx);
+    const r = await create(env, me, { item, price: opts.price, qty: opts.qty, stats: opts.stats, note: opts.note, ign: opts.ign, world }, ctx);
     const d = await r.json();
     if (!d.ok) return say(d.error + (d.id ? " " + listingUrl(d.id) : ""));
     return say("Listed **" + shown(d.listing.item) + "**" + (d.listing.stats ? " (" + d.listing.stats + ")" : "") + " at **" + meso(d.listing.price) + "**" + (d.listing.qty > 1 ? " each x" + d.listing.qty : "") +
-      ". It's up on maplefm.gg and in #selling, and you'll get a DM when someone buys or offers.\nChange the price or take it down here: " + d.listing.url);
+      " on **" + world + "**. It's up on maplefm.gg and in " + world + "'s #selling, and you'll get a DM when someone buys or offers." + (world === "Windia" ? " Selling on Zenith? Use /sell in a Zenith channel or pick Zenith on the site." : "") + "\nChange the price or take it down here: " + d.listing.url);
   }
   return say("Unknown command");
 }

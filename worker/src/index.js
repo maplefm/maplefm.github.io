@@ -1626,6 +1626,8 @@ function expandQuery(q, abbr) {
 }
 // what the market needs from here: the item list it checks names against, and the chat matcher for #selling posts
 function mkCtx(env) { return { whoami, isAdmin, overLimit, findRows, splitRoll, expandQuery, rows: () => mkRows(env), abbr: abbrMap,
+  // a world's own board rows: Zenith's from its own summary, never Windia's
+  rowsFor: async (w) => w === "Zenith" ? (await zenithRows()).rows.map((x) => ({ item: x.item, typ: x.typ, n: x.n, equip: x.equip, vol: x.vol, lad: x.lad })) : mkRows(env),
   dmAdmins: async (m, title) => wdDM(env, await wdAdmins(env), [{ description: String(m).slice(0, 3900), color: 0xe74c3c, title: title || "Club FM market" }]) }; }
 setRows((env) => mkRows(env));
 let MKROWS = null, MKAT = 0;
