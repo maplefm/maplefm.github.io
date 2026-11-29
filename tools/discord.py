@@ -551,10 +551,12 @@ def kofi_week(st):
 
 # ---------------------------------------------------------------- mega deals
 # The private #mega-deals channel gets the same flips the board's deal alert shows club members: a listing from
-# the last few minutes, at least 20% under the item's typical price, flippable for 50K+ after relisting 5% under
-# typical, on an item that sold 3+ times in the last week. More than 85% under is a misread or a spot holder and
+# the last few minutes, at least 25% under the item's typical price (an equip: under its own line), any size of flip
+# on an item that sold 3+ times in the last week. More than 85% under is a misread or a spot holder and
 # is skipped. Typical prices come from data/summary.json, which the board itself builds. One post per listing.
-DEAL_MIN, DEAL_OFF, DEAL_FAST, DEAL_WIN = 50000, 0.20, 0.05, 12 * 60
+# Owner, Nov 29 2026: no mesos floor, any listing 25% or more under its typical (an equip: under its own line) posts.
+# The flip must still be positive after the 5% fast-sale cut; PING_CAP and ITEM_CAP keep the channel from flooding.
+DEAL_MIN, DEAL_OFF, DEAL_FAST, DEAL_WIN = 1, 0.25, 0.05, 12 * 60
 PING_CAP = 12   # Mega Deals pings one scanner's catches can trigger per day
 ITEM_CAP = 3    # Mega Deals posts one item can get per day, all sellers together
 def who_caught(docs, d):

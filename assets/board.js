@@ -212,6 +212,17 @@
     return med;
   }
   function dbRow(name) { return DB[String(name).toLowerCase()] || null; }
+  // Two equips with one name in the game data, told apart only by their stats. The one players actually trade decides
+  // the name's base: Blue Moon is a top (WDEF 56, LUK 3, MP 20, 7 slots) in 62 of 71 hovered listings and the earrings
+  // (MDEF 33, AVOID 3, 5 slots) in 9. With the earrings first in the data, every top's 7 slots read as impossible and
+  // was set aside (Nov 29 2026). Copies that read like the other item are set aside as another item's popup.
+  var SAMENAME = { "blue moon": "Equip:Top" }, SAMEALT = {};
+  // a read that carries more of the other item's base stats than this one's is the other item
+  function otherItem(name, x) {
+    var k = String(name).toLowerCase(), alt = SAMEALT[k], me = DB[k]; if (!alt || !me || !x) return false;
+    var fit = function (r) { var b = (r && r[7]) || {}, n = 0; Object.keys(b).forEach(function (s0) { if (s0 !== "SLOTS" && x[s0] != null) n++; }); return n; };
+    var mine = fit(me); return alt.some(function (r) { return r !== me && fit(r) > mine; });
+  }
   var DBIDS = {};   // every game id under a name: two items can share one, and only one of them may have an icon
   var T0 = { rows: 0, live: 0 };   // startup timing, readable as FM_T0 in the console
   // ---------- the finished board, built on the server: a first visit shows live listings without building anything
@@ -419,6 +430,7 @@
       DBK = j.kinds || [];
       j.items.forEach(function (r) {
         var k = r[0].toLowerCase(); if (r[6] > (VEND[k] || 0)) VEND[k] = r[6]; (DBIDS[k] || (DBIDS[k] = [])).push(r[1]); if (!DB[k]) { DB[k] = r; var b = k.slice(0, 2); (DBB[b] || (DBB[b] = [])).push(k); }
+        else if (SAMENAME[k]) { (SAMEALT[k] || (SAMEALT[k] = [DB[k]])).push(r); if (DBK[r[5]] === SAMENAME[k]) DB[k] = r; }
         // one name in the game data, two items in the shop window: each colour is its own item with its own price
         var cv = COLOURS[r[0]] && COLOURS[r[0]][r[1]];
         if (cv) { var vn = r[0] + " (" + cv + ")", vk = vn.toLowerCase(), vr = r.slice(); vr[0] = vn; if (!DB[vk]) { DB[vk] = vr; (DBB[vk.slice(0, 2)] || (DBB[vk.slice(0, 2)] = [])).push(vk); } }
@@ -2693,10 +2705,13 @@
     // Upgrades left that can't be right: more than the item comes with, or armour with more scrolled attack than its
     // used slots could give (3 per success at most). One wrong slot count moves an equip's price a lot, so the read is
     // set aside (the daily stat report counts these) and the listing is priced as if it wasn't hovered.
+    L.forEach(function (l) { if (l.x && otherItem(l.i, l.x)) { l.xbad = Object.assign({ _why: "other item" }, l.x); l.x = null; } });
     L.forEach(function (l) {
       var x = l.x; if (!x || x.SLOTS == null) return;
       var b = dbBase(l.i) || {}; if (!b.SLOTS) return;
-      var gain = category(l.i) !== "Weapons" && !b.ATT && !b.MATT ? (x.ATT || 0) + (x.MATT || 0) : 0;
+      // magic attack goes up 4 a success on gloves (Blue Arten: 4, 8, 12, 16, 20 for 1 to 5 passed, read by many
+      // scanners), so it gets 5 a slot of room; attack keeps 3 (Nov 29 2026)
+      var gain = category(l.i) !== "Weapons" && !b.ATT && !b.MATT ? (x.ATT || 0) + (x.MATT || 0) * 3 / 5 : 0;
       if (x.SLOTS > b.SLOTS || (b.SLOTS - x.SLOTS) * 3 < gain) { l.xbad = Object.assign({ _why: "slots" }, x); l.x = null; }
     });
   }
