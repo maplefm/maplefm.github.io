@@ -619,6 +619,25 @@ def who_caught(docs, d):
 
 MEGA_WORD = {"sm": "smega", "m": "megaphone", "im": "item megaphone"}
 
+def _gnorm(x):
+    return re.sub(r"\s+", " ", str(x or "").lower().replace("clean, ", "").replace("clean ", "").strip(" ,"))
+
+
+def line_held(it, d):
+    """A roll deal is held when its line's typical is over 1.5x what the board's own grade table says that grade sells
+    for (3+ sales). Nov 28 2026: Emerald Earrings "+1 crit damage" deals claimed 870K and 445K lines while the grade table
+    had 150K from 5 to 8 sales; scrolled copies had leaked into the line and five deals promised +887K to +988K flips."""
+    g = _gnorm(d.get("grade"))
+    if not g: return False
+    best = None
+    for row in (it.get("lad") or []):
+        if not isinstance(row, (list, tuple)) or len(row) < 2: continue
+        for e in row[1] or []:
+            if isinstance(e, (list, tuple)) and len(e) >= 6 and _gnorm(e[0]) == g and (best is None or (e[5] or 0) > best[1]):
+                best = (float(e[4] or 0), int(e[5] or 0))
+    return bool(best and best[1] >= 3 and best[0] > 0 and float(d.get("typ") or 0) > 1.5 * best[0])
+
+
 def job_deals(data_dir, summary_path, state_path):
     st = load(state_path, {})
     seen = st.get("deals_seen") or {}
@@ -698,6 +717,7 @@ def job_deals(data_dir, summary_path, state_path):
             off = 1 - u / typ
             flip = (typ * (1 - DEAL_FAST) - u) * q
             if off < DEAL_OFF or off > 0.85 or flip < DEAL_MIN: continue
+            if line_held(it, d): continue                                  # the line disagrees with the board's own grade price
             key = f'{str(d.get("s")).lower()}|{str(it.get("item")).lower()}|{u}'
             if key in seen: continue
             rw = [str(w).lower() for w in (d.get("who") or [])]
