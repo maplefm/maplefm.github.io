@@ -2,6 +2,7 @@
 // Run: NODE_PATH=$(npm root -g) node tests/advsearch-ux.cjs [chromium|webkit]   (exit 1 on any failure)
 const pw = require("playwright"), devices = pw.devices, ENGINE = pw[process.argv[2] || "chromium"]; const fs = require("fs"); const R = require("path").join(__dirname, "..") + "/";
 const OUT = (process.env.OUT || require("os").tmpdir()) + "/"; const log = []; const ok = (n, c, note) => { log.push((c ? "ok   " : "FAIL ") + n + (note ? " | " + note : "")); };
+process.on("exit", () => { if (!log.printed) console.log(log.join("\n")); });
 (async () => { const b = await ENGINE.launch();
 const ctx = await b.newContext(Object.assign({}, devices["iPhone 13"]));
 await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));   // automated checks stay off classicrank.com's keyless API (Nov 19 2026)
@@ -15,7 +16,7 @@ const btn = () => p.evaluate(() => (document.getElementById("advshow") || {}).te
 // A. type Claw, ATT 30
 await p.tap("#advbtn"); await p.waitForTimeout(800);
 await p.selectOption("#advbox select[aria-label='Equip type']", "Claw"); await p.waitForTimeout(800);
-const att = p.locator("#advbox input[aria-label='ATT total']"); await att.tap(); await att.fill("30"); await p.waitForTimeout(900);
+const att = p.locator("#advbox input[aria-label='ATT min']"); await att.tap(); await att.fill("30"); await p.locator("#advbox input[aria-label='ATT max']").fill("30"); await p.waitForTimeout(900);
 const rA = await rows(); ok("A claw ATT 30: box empty", (await p.inputValue("#q")) === "", await p.inputValue("#q"));
 ok("A every row shows 30 ATT", rA.length > 0 ? rA.every(t => /\b30 ATT\b/.test(t)) : true, rA.length + " rows; " + (rA[0] || "") );
 ok("A button counts", /Show \d+ cop|No exact|None match/.test(await btn()), await btn());
@@ -28,16 +29,15 @@ await p.screenshot({ path: OUT + "A-results.png" });
 // B. named item, or more
 await p.evaluate(() => scrollTo(0, 0)); await p.tap("#advbox .ax-clr"); await p.waitForTimeout(500);
 await p.fill("#q", "work gloves"); await p.waitForTimeout(1500);
-const att2 = p.locator("#advbox input[aria-label='ATT total']"); await att2.fill("6"); await p.waitForTimeout(900);
-await p.locator("#advbox .ax-stc:has(input[aria-label='ATT total']) .ax-ge").tap(); await p.waitForTimeout(900);
+const att2 = p.locator("#advbox input[aria-label='ATT min']"); await att2.fill("6"); await p.waitForTimeout(900);   // a min alone is that or more
 const rB = await rows();
 ok("B work gloves 6+ ATT: box keeps item", (await p.inputValue("#q")) === "work gloves", await p.inputValue("#q"));
 ok("B every row 6 ATT or more", rB.every(t => { const m = /(\d+) ATT/.exec(t); return m && +m[1] >= 6; }), rB.length + " rows; " + rB.slice(0, 2).join(" // "));
 const urlB = p.url(); await p.screenshot({ path: OUT + "B.png" });
 // C. typed stats then edit in panel
 await p.fill("#q", "wg 8 att"); await p.waitForTimeout(1500);
-ok("C typed 8 att shows in panel", (await p.inputValue("#advbox input[aria-label='ATT total']")) === "8", await p.inputValue("#advbox input[aria-label='ATT total']"));
-await p.fill("#advbox input[aria-label='ATT total']", "6"); await p.waitForTimeout(900);
+ok("C typed 8 att shows in panel", (await p.inputValue("#advbox input[aria-label='ATT min']")) === "8" && (await p.inputValue("#advbox input[aria-label='ATT max']")) === "8", await p.inputValue("#advbox input[aria-label='ATT min']"));
+await p.fill("#advbox input[aria-label='ATT min']", "6"); await p.waitForTimeout(400); await p.fill("#advbox input[aria-label='ATT max']", "6"); await p.waitForTimeout(900);
 ok("C edit moves stats to panel, box keeps item", (await p.inputValue("#q")) === "wg", JSON.stringify(await p.inputValue("#q")));
 ok("C results follow the panel", (await head()).includes("6 ATT"), await head());
 // D. shared link
@@ -45,8 +45,28 @@ const p2 = await ctx.newPage(); await p2.goto(urlB, { waitUntil: "load" }); awai
 const h2 = await p2.evaluate(() => { const s = document.getElementById("sres"); return s && !s.hidden ? s.innerText.split("\n").slice(0, 2).join(" | ") : "(hidden)"; });
 ok("D shared link opens the same search", /Work Gloves/.test(h2) && /6\+ ATT/.test(h2), urlB.replace("https://maplefm.gg", "") + " → " + h2);
 await p2.close();
+// F. Nov 28 2026 additions: newest first, line price on each copy, sales, scrolls passed and failed, unsure reads, Back
+await p.fill("#q", "work gloves"); await p.waitForTimeout(400); await p.tap("#advbox .ax-clr"); await p.waitForTimeout(400); await p.fill("#q", "work gloves"); await p.waitForTimeout(400);
+await p.fill("#advbox input[aria-label='Crit rate min']", "1"); await p.waitForTimeout(1200);
+ok("F sort defaults to Newest first", (await p.inputValue("#advbox select[aria-label='Sort by']")) === "new");
+const ts = await p.evaluate(() => [...document.querySelectorAll("#sres li .ax-line")].map(x => x.innerText));
+ok("F every copy shows its line", ts.length > 0 && ts.every(t => /clean|slots used|Line unknown/.test(t)), ts.length + " rows; " + ts[0]);
+await p.locator("#advbox .ax-seg button", { hasText: "Sales" }).tap(); await p.waitForTimeout(1200);
+const rS = await rows(); ok("F Sales shows sold copies only", rS.length === 0 || rS.every(t => /\bSold\b/i.test(t)), rS.length + " rows; " + (rS[0] || ""));
+await p.locator("#advbox .ax-seg button", { hasText: "Both" }).tap(); await p.waitForTimeout(1200);
+await p.fill("#advbox input[aria-label='Scrolls passed from']", "0"); await p.fill("#advbox input[aria-label='Scrolls passed to']", "0"); await p.selectOption("#advbox select[aria-label='Failed scrolls']", "1"); await p.waitForTimeout(1200);
+const rP = await p.evaluate(() => [...document.querySelectorAll("#sres ol:not(.ax-unsure) li .ax-line")].map(x => x.innerText));
+ok("F 0 passed, 1+ failed: every line used slots, 0 passed", rP.every(t => /slots used, 0 passed/.test(t)), rP.length + " rows; " + (rP[0] || ""));
+ok("F head names the scroll filters", /0 passed/.test(await head()) && /1\+ failed/.test(await head()), await head());
+await p.locator("#advbox .ax-tg", { hasText: "Unsure reads too" }).tap(); await p.waitForTimeout(1200);
+ok("F unsure reads shown apart and marked", await p.evaluate(() => { const u = document.querySelector("#sres ol.ax-unsure"); return !u || [...u.querySelectorAll("li")].every(li => /Unsure read/i.test(li.innerText)); }));
+const urlF = p.url(); ok("F link carries the new filters", /u%3A0-0|u:0-0/.test(urlF) && /m%3Aboth|m:both/.test(urlF) && /f%3A1|f:1/.test(urlF), urlF.replace("https://maplefm.gg", ""));
+const firstRow = p.locator("#sres li .ax-pr").first();   // the price, never the map pin inside the row
+if (await firstRow.count()) { await firstRow.tap(); await p.waitForTimeout(1500); await p.goBack(); await p.waitForTimeout(2500);
+  ok("F Back from a copy keeps the search", p.url() === urlF && /Work Gloves/.test(await head()), p.url().replace("https://maplefm.gg", "") + " → " + await head()); }
+await p.tap("#advbox .ax-clr"); await p.waitForTimeout(500);
 // E. panel closed, new search: no stale stats
 await p.tap("#advbtn"); await p.waitForTimeout(500); await p.fill("#q", "elixir"); await p.waitForTimeout(1500);
 ok("E closed panel, new item: no leftover stats", await p.evaluate(() => document.getElementById("sres").hidden), await head());
 ok("no script errors", !errs.length, errs.slice(0, 2).join("; "));
-console.log(log.join("\n")); await b.close(); process.exit(log.some((x) => x.startsWith("FAIL")) ? 1 : 0); })();
+log.printed = 1; console.log(log.join("\n")); await b.close(); process.exit(log.some((x) => x.startsWith("FAIL")) ? 1 : 0); })();
