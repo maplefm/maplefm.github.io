@@ -49,7 +49,9 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
     ok("Popular pick " + k + " opens itself", t && picks[k].label.indexOf(t) === 0, picks[k].label + " -> " + t); await close();
   }
   // 3. Big sales: only items the board is sure of
-  await p.waitForFunction(() => document.querySelector("#ticker [data-item], #ticker .tq"), null, { timeout: 30000 }).catch(() => {});
+  // the owner took the Big sales strip off the header (Nov 28 2026): what's checked now is that it stays off
+  ok("Big sales strip is off the header", await p.evaluate(() => !document.getElementById("tickbar")));
+  if (await p.evaluate(() => !!document.getElementById("ticker"))) await p.waitForFunction(() => document.querySelector("#ticker [data-item], #ticker .tq"), null, { timeout: 30000 }).catch(() => {});
   const tick = await p.evaluate(() => [...document.querySelectorAll("#ticker [data-item]")].map((s) => s.dataset.item));
   const tickBad = await p.evaluate((ts) => ts.filter((n) => !window.fmFirm(n)), tick);
   ok("Big sales shows only sure items", tickBad.length === 0, tick.length + " sales; unsure: " + tickBad.join(", "));

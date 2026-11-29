@@ -17,9 +17,13 @@ SEARCH = ('<form class="sn-search" action="/" method="get" role="search"><label>
 
 
 # search the site (assets/sitesearch.js): monsters, items and drops, quests and maps; the price search stays its own box
-SITE_BTN = ('<button type="button" class="sn-site" data-sitesearch aria-label="Search the site: quests, monsters, maps, drops">'
+SITE_BTN = ('<form class="sn-site ssf" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search the site</span>'
             '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/>'
-            '<path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Search site</span></button>')
+            '<path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
+            '<input type="search" data-ssin placeholder="Search the site" aria-label="Search the site: quests, monsters, maps, drops" autocomplete="off" enterkeyhint="search" maxlength="60"></label>'
+            '<button type="submit" class="ssgo" aria-label="Search the site"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/>'
+            '<path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Search</span></button></form>')
+# the board's own header carries the site search box (index.html), so its menu row doesn't repeat it
 
 # phones: the pinned menu slides away while you scroll down a page and comes back as soon as you scroll up
 PIN_JS = ('<script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};'
@@ -47,7 +51,7 @@ def nav_html(active="", home=False):
     return ('<!--nav--><nav class="sitenav' + (' sn-home' if home else ' sn-pin') + '" aria-label="Club FM">'
             '<a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a>'
             + ('' if home else SEARCH) +
-            '<div class="sn-links">' + "".join(out) + '</div>' + SITE_BTN + '</nav>' + ('' if home else PIN_JS) + (play_html(active, sub) if active in SUB else '') + '<script src="/assets/hscroll.js?v=4" defer></script><script src="/assets/sitesearch.js?v=1" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->')
+            '<div class="sn-links">' + "".join(out) + '</div>' + ('' if home else SITE_BTN) + '</nav>' + ('' if home else PIN_JS) + (play_html(active, sub) if active in SUB else '') + '<script src="/assets/hscroll.js?v=4" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->')
 
 
 FOOT_COLS = [
@@ -66,7 +70,7 @@ def foot_html():
             'Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot-->')
 
 
-NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=8">'
+NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=9">'
 PAGES = {"index.html": ("prices", True), "market.html": ("market", False), "shop.html": ("market", False), "map.html": ("training", False), "quests.html": ("quests", False), "contribute.html": ("earn", False),
          "report.html": ("prices", False), "streamers.html": ("earn", False), "how-it-works.html": ("prices", False), "shortcuts.html": ("prices", False),
          "terms.html": ("", False), "404.html": ("", False), "bot/index.html": ("prices", False), "scan/index.html": ("earn", False)}
@@ -93,5 +97,5 @@ if __name__ == "__main__":
         if "<!--foot-->" in s: s = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda m: foot_html(), s, flags=re.S)
         else: s = s.replace("</body>", foot_html() + "</body>", 1)
         if "/assets/nav.css" not in s: s = s.replace("</head>", NAV_CSS + "</head>", 1)
-        s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=8", s)
+        s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=9", s)
         open(p, "w", encoding="utf-8").write(s); print("nav", f)

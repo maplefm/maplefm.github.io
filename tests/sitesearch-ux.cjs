@@ -21,19 +21,26 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".json": "applicat
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   for (const page of ["/", "/quests.html", "/map.html"]) {
     await p.goto("https://maplefm.gg" + page, { waitUntil: "load" }); await p.waitForTimeout(page === "/" ? 3500 : 1200);
-    const g = await p.evaluate(() => { const bt = document.querySelector(".sitenav .sn-site"), nav = document.querySelector(".sitenav"); if (!bt) return null;
-      const r = bt.getBoundingClientRect(), n = nav.getBoundingClientRect(), l = (innerWidth <= 700 && nav.querySelector(".sn-search") || nav.querySelector(".sn-links")).getBoundingClientRect();
-      return { w: Math.round(r.width), h: Math.round(r.height), right: Math.round(n.right - r.right), sameRow: Math.abs((r.top + r.bottom) / 2 - (l.top + l.bottom) / 2) < 4, label: bt.innerText.trim(), over: document.documentElement.scrollWidth - innerWidth }; });
-    ok(page + " has the Search site button", !!g, JSON.stringify(g));
+    // Nov 28 2026: a real search box with its own Search button; in the board's header on the home page, at the end of the
+    // menu row elsewhere (a round button on a phone there)
+    const g = await p.evaluate((home) => { const f = home ? document.querySelector("header.top .ssf") : document.querySelector(".sitenav .sn-site.ssf"); if (!f) return null;
+      const inp = f.querySelector("input[data-ssin]"), go = f.querySelector(".ssgo"), r = f.getBoundingClientRect(), ir = inp.getBoundingClientRect();
+      return { w: Math.round(r.width), inputW: Math.round(ir.width), go: go ? go.innerText.trim() : "", goW: go ? Math.round(go.getBoundingClientRect().width) : 0, over: document.documentElement.scrollWidth - innerWidth, inNav: !!f.closest(".sitenav") }; }, page === "/");
+    ok(page + " has the site search box", !!g, JSON.stringify(g));
     if (g) {
-      ok(page + " button at the right end of the menu row", g.right <= 2 && g.sameRow, JSON.stringify(g));
-      ok(page + " button " + (PHONE ? "is an icon on a phone" : "says Search site"), PHONE ? g.label === "" && g.w >= 38 : g.label === "Search site", JSON.stringify(g));
+      const iconOnly = PHONE && page !== "/";
+      ok(page + (iconOnly ? " search is a round button on a phone" : " search box is typeable with a Search button"), iconOnly ? g.goW >= 38 : g.inputW >= 120 && g.go === "Search", JSON.stringify(g));
       ok(page + " no sideways scroll", g.over <= 0, g.over + "px");
     }
   }
   await p.goto("https://maplefm.gg/", { waitUntil: "load" }); await p.waitForTimeout(3000);
   const tap = async (sel) => { const l = p.locator(sel).first(); if (PHONE) await l.tap(); else await l.click(); };
-  await tap(".sitenav .sn-site"); await p.waitForTimeout(1200);
+  // typing in the header box carries on in the search window
+  await tap("header.top .ssf input[data-ssin]"); await p.keyboard.type("ec", { delay: 80 }); await p.waitForTimeout(1200);
+  const typed = await p.evaluate(() => ({ open: !!(document.querySelector("dialog.ss-dlg") || {}).open, v: (document.getElementById("ss-q") || {}).value, focus: document.activeElement && document.activeElement.id }));
+  ok("typing in the header box opens the search with the text", typed.open && typed.v === "ec" && typed.focus === "ss-q", JSON.stringify(typed));
+  await p.keyboard.press("Escape"); await p.keyboard.press("Escape"); await p.waitForTimeout(300);   // the first Esc clears the typed text
+  await tap("header.top .ssf .ssgo"); await p.waitForTimeout(1200);
   const opened = await p.evaluate(() => { const d = document.querySelector("dialog.ss-dlg"); return { open: !!(d && d.open), focus: document.activeElement && document.activeElement.id, ph: (document.getElementById("ss-q") || {}).placeholder }; });
   ok("opens with the box focused", opened.open && opened.focus === "ss-q" && /quests, monsters, maps, drops/.test(opened.ph), JSON.stringify(opened));
   ok("price search is untouched", await p.evaluate(() => document.getElementById("q").value === ""));
@@ -74,7 +81,7 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".json": "applicat
   await look(m[0]); await p.keyboard.press("Enter"); await p.waitForTimeout(1500);
   ok("Enter opens the monster page", new URL(p.url()).pathname === "/monster/" + m[1] + "/", p.url());
   await p.goto("https://maplefm.gg/", { waitUntil: "load" }); await p.waitForTimeout(2500);
-  await tap(".sitenav .sn-site"); await p.waitForTimeout(600); await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  await tap("header.top .ssf .ssgo"); await p.waitForTimeout(600); await p.keyboard.press("Escape"); await p.waitForTimeout(300);
   ok("Esc closes it", await p.evaluate(() => !document.querySelector("dialog.ss-dlg").open && !document.documentElement.classList.contains("ss-open")));
   ok("no script errors", !errs.length, errs.slice(0, 2).join("; "));
   ok("test visits sent nothing to the visit counter", hits === 0, hits + " beacons");
