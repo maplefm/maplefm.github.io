@@ -87,8 +87,8 @@ export async function statReport(env, opts) {
   opts = opts || {};
   const day = etDay(Date.now());
   if (!opts.force && (await env.ACCOUNTS.get("stataudit:day")) === day) return { skipped: "done today" };
-  // after 9 AM Eastern, once the night's scans are in
-  if (!opts.force && +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date()) < 9) return { skipped: "too early" };
+  // after 8 AM Eastern, once the night's scans are in, so it's ready for the 8:30 morning summary
+  if (!opts.force && +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date()) < 8) return { skipped: "too early" };
   const gz = await env.ACCOUNTS.get("snap:board.gz", "arrayBuffer");
   const body = gz ? await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : await env.ACCOUNTS.get("snap:board");
   if (!body) return { skipped: "no board" };

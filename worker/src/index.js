@@ -41,7 +41,9 @@ export default {
     ctx.waitUntil(kofiRoleWatch(env).catch(() => {}));
     ctx.waitUntil(trafficPost(env).catch(() => {}));
     ctx.waitUntil(marketSync(env, mkCtx(env)).catch(() => {}));
-    ctx.waitUntil(statReport(env, { dm: (m) => mkCtx(env).dmAdmins(m, "Club FM stat check"), acc: () => accuracyReport(env) }).catch(() => {}));
+    // the stat check no longer DMs on its own: its findings ride in the 8:30 AM morning summary (owner, Nov 29 2026)
+    ctx.waitUntil(statReport(env, { dm: (m) => env.ACCOUNTS.put("morning:stat:" + etParts(Date.now()).day, String(m), { expirationTtl: 3 * DAY }).then(() => 1), acc: () => accuracyReport(env) }).catch(() => {}));
+    ctx.waitUntil((async () => { const et = etParts(Date.now()); if ((et.hour === 8 && et.minute >= 30) || (et.hour > 8 && et.hour < 12)) await morningScore(env); })().catch((e) => env.ACCOUNTS.put("score:err", String(e && e.stack || e).slice(0, 500))));
     if (!ev.cron || /^17 /.test(ev.cron)) { ctx.waitUntil(syncRoles(env)); ctx.waitUntil(syncWorldRoles(env, GUILD).then((r) => env.ACCOUNTS.put("worlds:sync", JSON.stringify(Object.assign({ at: now() }, r)))).catch((e) => env.ACCOUNTS.put("worlds:sync", JSON.stringify({ at: now(), error: String(e) })))); }
   },
   async fetch(req, env) {
@@ -2722,7 +2724,6 @@ async function trafficPost(env) {
     await trafficSend(env, top - 3600e3, top, "Traffic, " + lab(h) + " to " + lab(et.hour), midnight);
   }
   if (et.hour === 10) await watchDigest(env).catch((e) => env.ACCOUNTS.put("digest:err", String(e && e.stack || e).slice(0, 500)));
-  if (et.hour === 8) await morningScore(env).catch((e) => env.ACCOUNTS.put("score:err", String(e && e.stack || e).slice(0, 500)));
   if (et.hour === 4) await env.INBOX_DB.prepare("DELETE FROM hits WHERE t < ?").bind(nowMs - 120 * 864e5).run();
   const dow = new Date(top - 4 * 3600e3).getUTCDay();   // 0 Sunday, Eastern near enough at these hours
   if (dow === 1 && et.hour === 9) await weeklyTraffic(env, top).catch((e) => env.ACCOUNTS.put("weekly:err", String(e && e.stack || e).slice(0, 500)));
@@ -3046,7 +3047,16 @@ async function morningScore(env, force) {
   const num = lines.map((x, i) => (/^\*\*/.test(x) ? (i + 1) + ". " : "") + x), cut = 8;   // site lines, then scanning
   const f = [{ name: Y + " site (full day, Eastern)", value: num.slice(0, cut).join("\n").slice(0, 1024) }, { name: "Scanning", value: num.slice(cut).join("\n").slice(0, 1024) || "no data yet" }];
   f.push({ name: flags.length ? "Flagged" : "Nothing dropped 10% or more", value: flags.length ? flags.map((x, i) => (i + 1) + ". " + x).join("\n").slice(0, 1024) : "All steady or up." });
-  const sent = await wdDM(env, await wdAdmins(env), [{ title: "Club FM scoreboard", color: flags.length ? 0xe67e22 : 0x2ecc71, fields: f, footer: { text: "Visitors once a day each. Coverage from the pulse file; hours Eastern." } }]);
+  // the morning summary: everything routine in one DM. The stat check's findings, scanner quality, and what the watchdog
+  // fixed on its own since yesterday; site down, a job failing twice or stale data still DM at once (watchdogAlert)
+  const stat = await env.ACCOUNTS.get("morning:stat:" + today);
+  if (stat) f.push({ name: "Stat check", value: stat.replace(/^Stat accuracy report, [0-9-]+\n\n/, "").slice(0, 1024) });
+  const wd = await env.ACCOUNTS.get("wd:last", "json").catch(() => null);
+  const scan = ((wd && wd.failing) || []).filter((x) => /^scanner health/i.test(String(x)));
+  if (scan.length) f.push({ name: "Scanner quality", value: scan.map((x, i) => (i + 1) + ". " + String(x).replace(/^scanner health:\s*/i, "")).join("\n").slice(0, 1024) });
+  const fixed = ((wd && wd.repairs) || []).filter((x) => x && x.ok && (!x.t || x.t > now() - DAY));
+  if (fixed.length) f.push({ name: "The watchdog fixed on its own", value: fixed.map((x, i) => (i + 1) + ". " + x.what).join("\n").slice(0, 1024) });
+  const sent = await wdDM(env, await wdAdmins(env), [{ title: "Club FM morning summary", color: flags.length ? 0xe67e22 : 0x2ecc71, fields: f, footer: { text: "Visitors once a day each. Coverage from the pulse file; hours Eastern." } }]);
   await env.ACCOUNTS.put("score:last", JSON.stringify({ day: Y, y, sy: sy && Object.assign({}, sy, { hrs: undefined }), flags, sent }), { expirationTtl: 40 * DAY });
   return { day: Y, sent, flags, y, sy: sy && Object.assign({}, sy, { hrs: undefined }) };
 }
@@ -3220,8 +3230,10 @@ async function wdDM(env, ids, embeds) {
 // failure, or when the watchdog fixed something new. A failing check whose wording changes, or one of several clearing
 // while others still fail, sends nothing (Nov 15 to 29: 5 of 21 alerts were the same problem reworded).
 export function wdWorth(wd, prev) {
+  // scanner quality waits for the morning summary: a scanner's room rate or lag is not the site being down
   const nm = (x) => String(x).split(":")[0].trim().toLowerCase();
-  const now = new Set((wd.failing || []).map(nm)), before = new Set(((prev && prev.failing) || []).map(nm));
+  const urgent = (list) => (list || []).map(nm).filter((x) => x !== "scanner health");
+  const now = new Set(urgent(wd.failing)), before = new Set(urgent(prev && prev.failing));
   const fresh = [...now].some((x) => !before.has(x));
   const clear = before.size > 0 && now.size === 0;
   const fixed = (wd.repairs || []).some((x) => x && x.ok && !((prev && prev.repairs) || []).some((y) => y && y.what === x.what));
