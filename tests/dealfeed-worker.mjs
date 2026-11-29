@@ -31,4 +31,6 @@ ok("watchdog: a new check failing sends", wdWorth({ failing: ["A: x", "B: y"] },
 ok("watchdog: one of two clearing sends nothing", !wdWorth({ failing: ["A: x"] }, { failing: ["A: x", "B: y"] }));
 ok("watchdog: all clear sends", wdWorth({ failing: [] }, { failing: ["A: x"] }));
 ok("watchdog: a new self-repair sends", wdWorth({ failing: [], repairs: [{ what: "rerun", ok: true }] }, { failing: [], repairs: [] }));
+ok("watchdog: scanner quality waits for the morning summary", !wdWorth({ failing: ["Scanner health: Zik 79% placed"] }, { failing: [] }));
+ok("watchdog: stale prices still alert at once", wdWorth({ failing: ["Fresh prices: 40 min old"] }, { failing: ["Scanner health: x"] }));
 process.exit(fails ? 1 : 0);
