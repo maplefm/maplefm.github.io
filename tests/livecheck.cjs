@@ -30,3 +30,4 @@ const pw = require('playwright'); const { devices } = pw; const chromium = pw[pr
 // run 2026-11-28T22:04:30Z: new front page
 // run 2026-11-28T23:31:05Z: day boundary and Zenith prices
 // run 2026-11-29T00:24:46Z: item card option A
+// live check 2026-11-29T03:36:00Z: equip overhaul and pill fix
