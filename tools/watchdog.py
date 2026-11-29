@@ -76,6 +76,38 @@ for name, path, must in PAGES:
     check(name, ok, "loads" if ok else f"status {st}" + ("" if st != 200 else f", missing '{must}'"), ms,
           "itempages" if not ok and path in ("/items/", "/item/work-gloves/", "/sitemap.xml") else None)
 
+# 1b. What search engines need (search audit, Nov 29 2026): robots.txt points at the sitemap and blocks nothing it
+# shouldn't, the sitemap lists the site, and a page of each kind answers 200, isn't noindex and names itself as canonical.
+# One check, so a single change that hides the site from Google turns it red the same quarter hour.
+import re as _re
+def _seo():
+    bad = []
+    st, rb, _ = get(SITE + "/robots.txt")
+    if st != 200: bad.append(f"robots.txt status {st}")
+    else:
+        if "Sitemap: https://maplefm.gg/sitemap.xml" not in rb: bad.append("robots.txt lost its Sitemap line")
+        if _re.search(r"(?im)^\s*Disallow:\s*/\s*$", rb): bad.append("robots.txt blocks the whole site")
+    st, sm, _ = get(SITE + "/sitemap.xml")
+    locs = _re.findall(r"<loc>([^<]+)</loc>", sm) if st == 200 else []
+    if len(locs) < 1500: bad.append(f"sitemap lists {len(locs)} pages (status {st})")
+    pick = ["https://maplefm.gg/"]
+    for k in ("/item/", "/map/", "/quest/", "/monster/", "/training/", "/items/"):
+        u = next((l for l in locs if k in l and l.count("/") >= 4), None)
+        if u: pick.append(u)
+    for u in pick:
+        st, b, _ = get(u)
+        if st != 200: bad.append(f"{u} status {st}"); continue
+        rob = _re.search(r'<meta name="robots" content="([^"]*)"', b)
+        can = _re.search(r'<link rel="canonical" href="([^"]*)"', b)
+        if rob and "noindex" in rob.group(1): bad.append(f"{u} is noindex")
+        if not can or can.group(1) != u: bad.append(f"{u} canonical {can.group(1) if can else 'missing'}")
+    return bad, len(locs), len(pick)
+try:
+    _bad, _n, _k = _seo()
+    check("Search basics", not _bad, (f"robots.txt, sitemap ({_n} pages) and {_k} sample pages ok") if not _bad else "; ".join(_bad)[:300])
+except Exception as e:
+    check("Search basics", False, f"check couldn't run: {e}"[:200])
+
 # 2. The !price answer on both addresses chat bots use
 for name, base in (("!price (api.maplefm.gg)", "https://api.maplefm.gg"),):
     st, body, ms = get(base + "/chat/price?q=work%20gloves")
