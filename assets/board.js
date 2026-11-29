@@ -5951,7 +5951,10 @@
   var LIFE_AT = 0;
   function lifeLoad() {
     if (Date.now() - LIFE_AT < 5 * 6e4) return; LIFE_AT = Date.now();
-    getRaw("data/lifetime-public.json").then(function (j) {
+    // the first load was started in the page head (index.html), seconds before this script arrives on a slow phone;
+    // the stats line was the phone's largest paint, waiting on it (LCP 5.1 s at 1.6 Mbps, Nov 29 2026)
+    var early = window.__lifeP; window.__lifeP = null;
+    (early || getRaw("data/lifetime-public.json")).then(function (j) {
       // each world has its own totals (Zenith's count from Nov 28 2026); no totals for a world means no lifetime line
       if (j && ALTW) j = WORLD === "Zenith" ? j.zenith : null;
       if (j && j.listings > 0) { LIFE = j; renderStats(); }
@@ -5962,17 +5965,19 @@
   // the stats line under Popular now: the two numbers people look for first (listings scanned, for sale now) larger,
   // everything else in one quiet line (lifetime totals from tools/lifetime.py, the board's own counts)
   function renderStats() {
-    var box = $("life"); if (!box || !D) return;
-    var k = D.preview && D.kpi, n = function (v) { return Number(v || 0).toLocaleString("en-US"); };
+    // the lifetime totals draw as soon as they arrive, before the board: on a slow phone they were the largest paint
+    // and waited seconds for it; the board's own counts join them when it lands
+    var box = $("life"); if (!box || (!D && !LIFE)) return;
+    var k = D && D.preview && D.kpi, n = function (v) { return Number(v || 0).toLocaleString("en-US"); };
     var main = el("div", "hsm"), sub = el("div", "hss");
     function big(v, t, tip) { var sp = el("span", "hb"); sp.appendChild(el("b", null, v)); sp.appendChild(document.createTextNode(" " + t)); if (tip) sp.title = tip; main.appendChild(sp); }
     if (LIFE) big(n(LIFE.listings), "listings scanned", "Since " + lifeMd(LIFE.since) + ". A listing counts once a day per scanner.");
-    big(n(k ? k.active : D.active.length), "for sale now", "Shop listings seen in the last day that nobody has seen sold or gone");
+    if (D) big(n(k ? k.active : D.active.length), "for sale now", "Shop listings seen in the last day that nobody has seen sold or gone");
     var parts = [];
     if (LIFE) { parts.push(n(LIFE.shops) + " shops", n(LIFE.sales) + " sales"); if (LIFE.items > 0) parts.push(n(LIFE.items) + " items priced"); parts.push(n(LIFE.hours) + " h scanned"); }
     if (parts.length) { var a = el("span"); a.appendChild(el("b", null, "Since " + lifeMd(LIFE.since))); a.appendChild(document.createTextNode(" " + parts.join(" · "))); a.title = LIFE.items_since ? "Items priced count from " + lifeMd(LIFE.items_since) + ", hours scanned from " + lifeMd(LIFE.hours_since) + ", when those records start." : WORLD + " scans since " + lifeMd(LIFE.since) + ". No " + WORLD + " prices yet, so no items priced."; sub.appendChild(a); }
-    var b = el("span"); b.appendChild(el("b", null, "On the board")); b.appendChild(document.createTextNode(" " + n(k ? k.sales : D.sales.length) + " sales caught"));
-    var cov = coverage24();
+    var b = el("span"); if (D) { b.appendChild(el("b", null, "On the board")); b.appendChild(document.createTextNode(" " + n(k ? k.sales : D.sales.length) + " sales caught")); }
+    var cov = D && coverage24();
     if (cov) { b.appendChild(document.createTextNode(" · ")); var cb = el("button", "hcov", n(cov.shops) + " shops read today"); cb.type = "button"; cb.addEventListener("click", openCoverage); cb.title = n(cov.spots) + " of " + (40 * 20) + " room and channel spots visited in the last day"; b.appendChild(cb); }
     sub.appendChild(b);
     box.textContent = ""; box.appendChild(main); box.appendChild(sub); box.hidden = false;
@@ -6302,6 +6307,8 @@
     openItem: function (name) { QROLL = null; window.__ladroll = null; PICK_COPY = true; pick(name); jumpToCard(); }
   };
   var dbReady = Promise.race([loadDB(), new Promise(function (ok) { setTimeout(ok, 2500); })]);
+  // the lifetime totals don't need the item list: draw them now rather than after it (up to 2.5 s on a slow phone)
+  try { lifeLoad(); } catch (e) {}
   if (ENGINE) { engineMain(); return; }
   // the Server switch at the top: both servers side by side with their game emblems, the one shown filled in. A tap on
   // the other goes to its board (the page reloads, so nothing carries over)
