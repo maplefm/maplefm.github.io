@@ -419,7 +419,14 @@
   // items the game data names alike but the shop window tells apart by colour: name -> {item id: colour}
   var COLOURS = { "Buddy Overall Jeans": { 1057090: "Blue", 1057096: "Red" } };
   function loadDB() {
-    fetch("data/abbr.json?v=2").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) { ABBR = j; SIDX = null; } }).catch(function () {});
+    // chat shortcuts (GFA, WG, PE): one failed fetch used to leave them off for the whole visit (Nov 29 2026 smoke test,
+    // during a Pages deploy), so it tries again, and a search box already open redraws once they arrive
+    (function getAbbr(n) {
+      fetch("data/abbr.json?v=2" + (n ? "&r=" + n : "")).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) {
+        if (j) { ABBR = j; SIDX = null; try { document.dispatchEvent(new Event("fm-abbr")); } catch (e) {} }
+        else if (n < 4) setTimeout(function () { getAbbr(n + 1); }, 1500 * (n + 1));
+      });
+    })(0);
     fetch("data/mapnames.json?v=1").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.length) { j.forEach(function (n) { MAPSET[n] = 1; }); frCache = {}; DIRTY = true; if (D && !ENGINE) render(); } }).catch(function () {});
     // items no source has an icon for (i/missing.json, tools/iconmirror.py): never asked for, so no failed requests
     var noIcon = fetch("/i/missing.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) (Array.isArray(j) ? j : Object.keys(j)).forEach(function (i) { NOICON[i] = 1; }); }).catch(function () {});
@@ -5479,6 +5486,7 @@
     }
     q.addEventListener("input", function () { clearTimeout(t); t = setTimeout(show, 90); });
     q.addEventListener("focus", function () { if (q.value.trim()) show(); });
+    document.addEventListener("fm-abbr", function () { if (!box.hidden && q.value.trim()) show(); });
     q.addEventListener("blur", function () { setTimeout(close, 120); });
     // phones: the box sits under the sticky search bar, so scrolling the page with it open covered the results it had
     // already filtered. Touching or scrolling anywhere else closes it and puts the keyboard away.
