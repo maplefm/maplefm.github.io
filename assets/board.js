@@ -6241,6 +6241,9 @@
     if (added || touched.length) {
       FRESH_N += added;
       D.latest = Math.max(D.latest || 0, now);
+      // the live pill reads the newest scan from Lstat, which the server's board caches for minutes: fresh rows move it
+      // at once, or a member's pill said "Updated 22m ago" while scans landed every minute (Nov 28 2026)
+      if (D._lst) { var mt = D._lst.lastT || 0; for (var q = D.L.length - 1, z = 0; q >= 0 && z < 5000; q--, z++) if (D.L[q].t > mt) mt = D.L[q].t; D._lst.lastT = mt; }
       keepRows = shownRows(); render(); keepRows = 0;
       // a soft tint on the rows that just got a new listing, so an update is noticed without anything jumping
       var names = {}; touched.forEach(function (i) { names[i.item] = 1; });
