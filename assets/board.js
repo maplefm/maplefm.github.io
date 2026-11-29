@@ -5168,7 +5168,10 @@
   function remotePreview() {
     if (ALTW) return Promise.resolve();                   // Windia's prices: never shown as another world's
     var local = loadLS("fm-summary", null), lat = local && local.at || 0;
-    return fetch(LIVE + "data/summary-public.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (sm) {
+    // started in the page head (index.html) on Windia, seconds before this script arrives on a slow phone: first rows
+    // waited 5.6 to 6.4 s at 1.6 Mbps because this file was only asked for once the board had downloaded (Nov 29 2026)
+    var early = window.__sumP; window.__sumP = null;
+    return (early || fetch(LIVE + "data/summary-public.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; })).then(function (sm) {
       if (sm && sm.rows) sm.rows.forEach(function (r) { if (r && r.item && r.typ && (r.n || 0) >= 5) ITEMPAGES[r.item] = 1; });
       mark("sumIn"); if (!sm || !sm.rows || sm.at <= lat) return;
       saveLS("fm-summary", sm);
