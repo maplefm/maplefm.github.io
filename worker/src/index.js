@@ -20,7 +20,7 @@
 import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs } from "./fast.js";
-import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId } from "./market.js";
+import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId, channelByName, chPost } from "./market.js";
 const DISCORD = "https://discord.com/api/v10";
 const COOKIE = "fm_session";
 const DAY = 86400;
@@ -36,6 +36,7 @@ export default {
     ctx.waitUntil(notifyWatchers(env));
     ctx.waitUntil(watchdogAlert(env).catch(() => {}));
     ctx.waitUntil(dealFeedPublic(env).catch(() => {}));
+    ctx.waitUntil(zenithOutbox(env).catch(() => {}));
     ctx.waitUntil(kofiRoleWatch(env).catch(() => {}));
     ctx.waitUntil(trafficPost(env).catch(() => {}));
     ctx.waitUntil(marketSync(env, mkCtx(env)).catch(() => {}));
@@ -3106,6 +3107,34 @@ async function dealFeedPublic(env) {
     n++;
   }
 }
+// ---------------------------------------------------------------- #zenith-market
+// The pump runs big sales and deals on Zenith's scans alone and leaves each post in data/discord_zenith_out.json; this
+// posts them in #zenith-market with the bot: a big sale right away, a deal 30 minutes after it was caught (as the
+// public #deal-feed does for Windia). Each entry once; nothing older than 3 hours, so a stalled run never floods.
+export async function zenithOutbox(env, opts) {
+  opts = opts || {};
+  if (!env.DISCORD_BOT_TOKEN) return { skipped: "no bot" };
+  const box = opts.box || await vaultJSON(env, "data/discord_zenith_out.json", 60).catch(() => null);
+  if (!Array.isArray(box) || !box.length) return { posted: 0 };
+  const ch = await channelByName(env, "zenith-market");
+  if (!ch) return { skipped: "no #zenith-market" };
+  const t = opts.now || now(); let n = 0;
+  for (const e of box.slice().sort((a, b) => a.t - b.t)) {
+    if (!e || !e.id || t - e.t > 3 * 3600) continue;
+    const deal = e.kind === "mega_deals";
+    if (deal && t - e.t < 30 * 60) continue;
+    const k = "zout:" + e.id;
+    if (await env.ACCOUNTS.get(k)) continue;
+    const embeds = (e.embeds || []).map((m) => deal ? Object.assign({}, m, { title: "Zenith deal", footer: { text: "Caught 30 minutes ago, so it may be gone. Zenith prices come from one scanner so far." } })
+      : Object.assign({}, m, { title: "Zenith big sale" }));
+    const r = await chPost(env, ch, e.thread || "Zenith", { embeds, allowed_mentions: { parse: [] } });
+    if (!r || !r.ok) break;
+    await env.ACCOUNTS.put(k, "1", { expirationTtl: 2 * DAY });
+    if (++n >= 6) break;
+  }
+  return { posted: n };
+}
+
 // One-time intro posts for #deal-feed, #price-check and #partner-lounge, pinned when the bot can pin.
 async function channelIntros(env) {
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
