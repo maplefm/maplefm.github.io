@@ -4,11 +4,11 @@ name: Live listings in WebKit
 on:
   push:
     branches: [qa-live]
-    paths: [.github/workflows/liveqa.yml, tests/live-fresh.cjs, tests/livecheck.cjs]
+    paths: [.github/workflows/liveqa.yml, tests/live-fresh.cjs, tests/livecheck.cjs, tests/perf.cjs]
 jobs:
   webkit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: npm i -s playwright@1.56.0 && npx playwright install --with-deps webkit chromium > /tmp/pw.log 2>&1 || tail -5 /tmp/pw.log
@@ -17,3 +17,6 @@ jobs:
       # board, item, search, errors and memory on the live site, iPhone in WebKit and desktop in Chromium (Nov 28 2026)
       - run: IT=gloves-attack-scroll-60 node tests/livecheck.cjs webkit
       - run: IT=gloves-attack-scroll-60 node tests/livecheck.cjs chromium
+      # speed and smoothness per path, Safari's engine as an iPhone 13 and as a desktop (Nov 28 2026, measurement only)
+      - run: timeout 900 node tests/perf.cjs webkit phone || echo "perf webkit phone did not finish"
+      - run: timeout 900 node tests/perf.cjs webkit desktop || echo "perf webkit desktop did not finish"
