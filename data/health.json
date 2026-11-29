@@ -1,5 +1,5 @@
 {
- "at": 1795947838407,
+ "at": 1795948388104,
  "bars": {
   "room": 0.8,
   "late": 0.02,
@@ -192,7 +192,7 @@
    "room7": 63023,
    "late7": 0,
    "chat24": 0,
-   "last": 1795947752,
+   "last": 1795948274,
    "ver": "",
    "lag_median_min": 0.0,
    "room_rate24": 0.993,
@@ -202,7 +202,7 @@
   }
  },
  "stream": {
-  "age_h": 0.2,
+  "age_h": 0.4,
   "service": "active",
   "watching": 10,
   "live_classic": 60,
@@ -230,9 +230,9 @@
    "incomplete upload": 1342
   },
   "2026-11-29": {
-   "bad row: 7dae (p range)": 17093,
-   "day cap: 7dae": 4951430,
-   "incomplete upload": 541
+   "bad row: 7dae (p range)": 17488,
+   "day cap: 7dae": 5106618,
+   "incomplete upload": 549
   }
  },
  "rejects": {
