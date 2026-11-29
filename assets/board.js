@@ -4352,12 +4352,30 @@
     placePin(pop, b);
     fmRooms().then(function (R) {
       if (PINPOP !== pop) return;
-      var m = /^FM(\d+)$/.exec(x.r || ""), room = m && R && R[m[1]];
-      if (!room) { mapw.appendChild(el("p", "ppno", "No map for this room yet.")); placePin(pop, b); return; }
-      mapw.appendChild(roomSvg(room, typeof x.sx === "number" ? [x.sx, x.sy] : null));
-      foot.textContent = (typeof x.sx === "number" ? "The yellow dot is the shop's spot." : "Spot in the room not read yet.") + (x.sh ? " “" + x.sh + "”" : "");
+      var m = /^FM(\d+)$/.exec(x.r || ""), room = m && roomFit(m[1], R);
+      var spot = typeof x.sx === "number" ? [x.sx, x.sy] : null, shq = x.sh ? " \u201c" + x.sh + "\u201d" : "";
+      // a room is drawn only once the spots scanners sent for it match one of the game's room layouts: a wrong map is
+      // worse than none (Classic's rooms don't all match the game files' numbering)
+      if (!room) { mapw.appendChild(el("p", "ppno", m ? "The map for Free Market " + m[1] + " isn't confirmed yet." : "No map for this spot.")); foot.textContent = (spot ? "Spot read, shown once the room's map is confirmed." : "Spot in the room not read yet.") + shq; placePin(pop, b); return; }
+      mapw.appendChild(roomSvg(room, spot));
+      foot.textContent = (spot ? "The yellow dot is the shop's spot." : "Spot in the room not read yet.") + shq;
       placePin(pop, b);
     });
+  }
+  // which of the game's room layouts a Free Market room really is, from the spots scanners sent for it on this board:
+  // the layout most of them stand on (8 or more spots, 85% on a floor), else none
+  var FITC = {};
+  function onFloor(room, x, y) { return room.f.some(function (f) { var lo = Math.min(f[0], f[2]) - 8, hi = Math.max(f[0], f[2]) + 8; if (x < lo || x > hi) return false; var t = f[2] === f[0] ? 0 : (x - f[0]) / (f[2] - f[0]); return Math.abs(f[1] + (f[3] - f[1]) * Math.max(0, Math.min(1, t)) - y) <= 14; }); }
+  function roomFit(n, R) {
+    var pts = [], seen = {};
+    (D && D.L || []).forEach(function (l) { if (l.r === "FM" + n && typeof l.sx === "number") { var k = l.sx + "," + l.sy; if (!seen[k]) { seen[k] = 1; pts.push([l.sx, l.sy]); } } });
+    var c = FITC[n]; if (c && c.n === pts.length) return c.room;
+    var best = null, bs = 0, layouts = {};
+    Object.keys(R || {}).forEach(function (k) { var sig = JSON.stringify(R[k].f); if (!layouts[sig]) layouts[sig] = R[k]; });
+    if (pts.length >= 8) Object.keys(layouts).forEach(function (sig) { var L0 = layouts[sig], on = pts.filter(function (p) { return onFloor(L0, p[0], p[1]); }).length / pts.length; if (on > bs) { bs = on; best = L0; } });
+    var room = bs >= 0.85 ? best : null;
+    FITC[n] = { n: pts.length, room: room };
+    return room;
   }
   function placePin(pop, b) {
     var r = b.getBoundingClientRect(), w = pop.offsetWidth || 300, h = pop.offsetHeight || 200, vw = window.innerWidth, vh = window.innerHeight;
