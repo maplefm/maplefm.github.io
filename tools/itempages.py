@@ -465,7 +465,13 @@ def questions(nm, r, top, vp, g, rng):
     """Short answers to what people search, folded shut so the page stays clean."""
     qa = []
     typ = top[4] if top else r.get("typ") or 0
-    qa.append((f"How much is {nm} worth?", f"{(gname(top[0]) + ' copies sell for ') if top else 'It sells for '}{rng} mesos on the Free Market." + (f" An NPC pays {meso(vp)}." if vp else "")))
+    # a range built from asking prices is what sellers ask, not what it sells for: 105 pages with no sale at all said
+    # "It sells for ..." (Nov 29 2026)
+    if top: ans = f"{gname(top[0])} copies sell for {rng} mesos on the Free Market."
+    elif not r.get("salesN"): ans = f"Sellers ask {rng} mesos on the Free Market; no sales seen yet."
+    elif r.get("kind") != "sale": ans = f"Asking prices and the few sales seen run {rng} mesos on the Free Market."
+    else: ans = f"It sells for {rng} mesos on the Free Market."
+    qa.append((f"How much is {nm} worth?", ans + (f" An NPC pays {meso(vp)}." if vp else "")))
     ds = [d for d in (g or {}).get("d") or [] if d and d[0]]
     if ds:
         names = []
