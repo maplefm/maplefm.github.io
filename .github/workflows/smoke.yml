@@ -49,6 +49,15 @@ jobs:
       - name: Accuracy checks
         run: python3 tests/accuracy.py
       # Nov 19 2026: the pages use the width of the screen; every link on them must land, and the map tools must work
+      # Nov 29 2026: sitemap dates move only on real change, IndexNow sends only those, thin pages are noindex and out of the sitemap
+      - name: Honest sitemap dates and no noindex page in the sitemap
+        run: |
+          python3 tests/lastmod.py
+          python3 -c "
+          import re,os,sys
+          u=re.findall(r'<loc>https://maplefm.gg/(item/[^<]+)</loc>',open('/tmp/ip/sitemap.xml').read())
+          bad=[x for x in u if 'noindex' in open(os.path.join('/tmp/ip',x,'index.html')).read()[:4000]]
+          print(len(u),'item pages in the sitemap,',len(bad),'noindex:',bad[:5]); sys.exit(1 if bad or len(u)<1000 else 0)"
       - name: Built pages link only to pages that exist
         run: python3 tests/links.py /tmp/ip
       - name: Built pages show columns, phone tabs, numbered exits and Directions

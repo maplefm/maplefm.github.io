@@ -6,7 +6,7 @@ Reads the board's own summary (data/summary.json on the live branch) and the ite
 OUT_DIR/item/<slug>/index.html for each item with enough data, an index at OUT_DIR/items/index.html, and
 OUT_DIR/sitemap.xml. Pages are plain HTML with the numbers in them, no script needed to read the price.
 """
-import urllib.parse, json, os, re, sys, html, datetime, hashlib
+import math, urllib.parse, json, os, re, sys, html, datetime, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nav import nav_html as NAV, foot_html as FOOT
 
@@ -381,6 +381,26 @@ def short_page(s, name, title, desc, img):
 <body><p><a href="{html.escape(card)}">Open {html.escape(shown(name))} on Club FM</a></p></body></html>"""
 
 
+def sigof(r, g, hidden):
+    """What an item page says, coarsely: the typical price, the sales record in doubling steps, and its drop, quest
+    and crafting facts. Compared with same_page."""
+    gh = hashlib.md5(json.dumps({k: (g or {}).get(k) for k in ("d", "q", "c", "u", "g")}, sort_keys=True, default=str).encode()).hexdigest()[:8]
+    if not r: return f"nop|{gh}|{int(hidden)}"
+    return f"{round(float(r.get('typ') or 0), 3)}|{int(math.log2((r.get('salesN') or 0) + 1))}|{gh}|{int(hidden)}"
+
+
+def same_page(a, b):
+    """Two signatures are the same page when the facts match and the typical price is within 5% of the one stored
+    when the date last moved (measured from that price, so slow drift still moves the date once it adds up)."""
+    if not a or not b: return False
+    a, b = str(a).split("|"), str(b).split("|")
+    if len(a) != len(b) or a[1:] != b[1:]: return False
+    if a[0] == "nop": return True
+    try: x, y = float(a[0]), float(b[0])
+    except ValueError: return False
+    return x == y or (y > 0 and abs(x / y - 1) <= 0.05)
+
+
 def drop_line(g):
     """Where to get it, in one line: the best drop players have measured, else the lowest-level monster that drops it."""
     ds = [d for d in (g or {}).get("d") or [] if d and d[0] and not (len(d) > 5 and d[5])]
@@ -521,8 +541,14 @@ def main():
     # the rest stay on the site for visitors but are kept out of search, so Google judges the site by its real pages
     try: SEO_KEEP = set(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "seo_keep.json")))["unpriced"])
     except Exception: SEO_KEEP = set()
+    # thin priced pages (under 5 sales, nothing about drops, quests or crafting) stay out of search unless Google already
+    # sends people to them; they stay on the site and in its links
+    try: SEO_CLICKED = set(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "seo_keep.json"))).get("clicked") or [])
+    except Exception: SEO_CLICKED = set()
+    thin = set()
     today = datetime.date.today().isoformat()
     pdate = {}
+    sig = {}
     vendor = {r[0]: r[6] for r in db if len(r) > 6}
     dbrow = {}
     for r in db: dbrow.setdefault(r[0], r)
@@ -647,7 +673,10 @@ def main():
 
         d = os.path.join(out, "item", s); os.makedirs(d, exist_ok=True)
         pp = os.path.join(d, "index.html")
-        pdate[s], txt = stamp(pp, page(title, desc, f"{SITE}/item/{s}/", body, ld, og_url(s, r), crumbs=[("Prices", "/"), ("All items", "/items/"), (nm, "")]), today)
+        g0 = GUIDE.get(name) or {}
+        if (r.get("salesN") or 0) < 5 and not (g0.get("d") or g0.get("q") or g0.get("c")) and s not in SEO_CLICKED and s not in SEO_KEEP: thin.add(s)
+        pdate[s], txt = stamp(pp, page(title, desc, f"{SITE}/item/{s}/", body, ld, og_url(s, r), crumbs=[("Prices", "/"), ("All items", "/items/"), (nm, "")], robots="noindex,follow" if s in thin else None), today)
+        sig[s] = sigof(r, g0, s in thin)
         open(pp, "w", encoding="utf-8").write(txt)
         os.makedirs(os.path.join(out, "c", s), exist_ok=True)
         open(os.path.join(out, "c", s, "index.html"), "w", encoding="utf-8").write(short_page(s, name, title, desc, og_url(s, r)))
@@ -671,6 +700,7 @@ def main():
         os.makedirs(os.path.join(out, "c", s), exist_ok=True)
         open(os.path.join(out, "c", s, "index.html"), "w", encoding="utf-8").write(short_page(s, name, ptitle, desc, ""))
         pdate[s], txt = stamp(pp, page(ptitle, desc, f"{SITE}/item/{s}/", body, f'<meta name="fm-date" content="{D_ISO}">' + card_jump(name), crumbs=[("Prices", "/"), ("All items", "/items/"), (nm, "")], robots=None if s in SEO_KEEP else "noindex,follow"), today)
+        sig[s] = sigof(None, g, s not in SEO_KEEP)
         open(pp, "w", encoding="utf-8").write(txt)
         made.append((s, nm, None))
     # the index: a searchable list, every item by category, biggest markets first; plain links so search engines read it
@@ -762,14 +792,42 @@ def main():
             try: os.rmdir(os.path.join(croot, s))
             except OSError: pass
     open(os.path.join(out, "item", "item.css"), "w").write(CSS + "\n")
-    urls = [f"{SITE}/", f"{SITE}/items/", f"{SITE}/contribute.html", f"{SITE}/report.html", f"{SITE}/shortcuts.html", f"{SITE}/bot/", f"{SITE}/quests.html", f"{SITE}/map.html", f"{SITE}/market.html", f"{SITE}/shop.html", f"{SITE}/recap/", f"{SITE}/streamers.html", f"{SITE}/how-it-works.html", f"{SITE}/scan/", f"{SITE}/builds/", f"{SITE}/items/stars/"] + [f"{SITE}/builds/{g}/" for g in sorted(d for d in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds")) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d, "index.html")) and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d + ".json")))] + [f"{SITE}/items/{h}/" for h, _ in hubs] + [SITE + p for p in guide_paths] + [f"{SITE}/item/{s}/" for s, _, r in made if r is not None or s in SEO_KEEP] + [SITE + p for p in world_paths]
+    urls = [f"{SITE}/", f"{SITE}/items/", f"{SITE}/contribute.html", f"{SITE}/report.html", f"{SITE}/shortcuts.html", f"{SITE}/bot/", f"{SITE}/quests.html", f"{SITE}/map.html", f"{SITE}/market.html", f"{SITE}/shop.html", f"{SITE}/recap/", f"{SITE}/streamers.html", f"{SITE}/how-it-works.html", f"{SITE}/scan/", f"{SITE}/builds/", f"{SITE}/items/stars/"] + [f"{SITE}/builds/{g}/" for g in sorted(d for d in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds")) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d, "index.html")) and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d + ".json")))] + [f"{SITE}/items/{h}/" for h, _ in hubs] + [SITE + p for p in guide_paths] + [f"{SITE}/item/{s}/" for s, _, r in made if (r is not None and s not in thin) or (r is None and s in SEO_KEEP)] + [SITE + p for p in world_paths]
     # lastmod only moves when a page's content does: item prices daily, world pages when the game data changed
     wbuilt = (WBUILT[0] or today)[:10]
     world = {SITE + p for p in world_paths}
     # an item page changes when a new day of prices lands for it: give Google that day, not today, so lastmod stays
     # trustworthy and Google spends its crawls on the pages that really moved
     # the date each page last really changed (stamp), the same one the page itself shows
-    imod = {f"{SITE}/item/{s}/": pdate.get(s, today) for s, _, _ in made}
+    # a page's sitemap date moves only when what it says really moved (sigof, same_page): a typical price more than 5% away, a
+    # different size of sales record, new drop, quest or crafting facts, or going in or out of search. Day-to-day
+    # wobble keeps the old date, so Bing and Google re-read the pages that changed instead of all of them daily
+    LM_P = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "lastmod.json")
+    try: LM = json.load(open(LM_P))["pages"]
+    except Exception: LM = {}
+    for s, _, _ in made:
+        o = LM.get(s)
+        LM[s] = o if o and same_page(sig.get(s), o[0]) else [sig.get(s), pdate.get(s, today) if not o else today]
+    json.dump({"note": "per item page: [what the page says, in short; the day that last changed]. Sitemap lastmod comes from here.",
+               "pages": {s: LM[s] for s in sorted(LM) if s in keep}}, open(LM_P, "w"), indent=0)
+    imod = {f"{SITE}/item/{s}/": LM[s][1] for s, _, _ in made}
+    # every other page in the sitemap (hubs, guides, builds, info pages): its date moves when its file's text does,
+    # leaving out the dates and times printed on it. The home page is the live board, so it is always today
+    try: PM = json.load(open(LM_P.replace("lastmod.json", "lastmod_pages.json")))["pages"]
+    except Exception: PM = {}
+    for u in urls:
+        if u in imod or u in world or u == SITE + "/": continue
+        rel = u[len(SITE) + 1:]
+        fp = os.path.join(out, rel + "index.html" if rel.endswith("/") or not rel else rel)
+        try: txt = open(fp, encoding="utf-8").read()
+        except Exception: continue
+        txt = re.sub(r"\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2},? \d{4}|\?v=[\w.]+", "", txt)
+        h = hashlib.md5(txt.encode()).hexdigest()[:12]
+        o = PM.get(u)
+        PM[u] = o if o and o[0] == h else [h, today]
+        imod[u] = PM[u][1]
+    json.dump({"note": "sitemap pages other than item and world pages: [hash of the text without dates, the day it last changed]",
+               "pages": {u: PM[u] for u in sorted(PM) if u in urls}}, open(LM_P.replace("lastmod.json", "lastmod_pages.json"), "w"), indent=0)
     open(os.path.join(out, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
                                                     "".join(f"<url><loc>{u}</loc><lastmod>{wbuilt if u in world else imod.get(u, today)}</lastmod></url>\n" for u in urls) + "</urlset>\n")
     # the home page is a script-built board; give search engines plain links to the most traded items
