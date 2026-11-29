@@ -123,6 +123,16 @@ try:
 except Exception:
     check("Server-built board", False, f"no status (status {st})", ms)
 
+# 2b2. Discord feeds by world: both worlds' channels set up, the hourly world role sync ran clean, no feed post failing lately
+st, body, ms = get("https://api.maplefm.gg/data/feed-status")
+try:
+    fj = json.loads(body); sy = fj.get("sync") or {}; sage = (NOW - (sy.get("at") or 0)) / 60
+    errs = [f"{k} failed {((NOW - e['t']) / 60):.0f} min ago (status {e.get('status')})" for k, e in (("deal feed", fj.get("dealFeedErr")), ("Zenith feed", fj.get("zenithErr"))) if e and NOW - (e.get("t") or 0) < 2 * 3600]
+    bad = ([] if fj.get("worlds") else ["world channels not set up"]) + ([] if sage < 150 else [f"world role sync last ran {sage:.0f} min ago"]) + ([f"world role sync: {sy.get('failed')} failed"] if sy.get("failed") else []) + ([f"world role sync: {sy['error']}"] if sy.get("error") else []) + errs
+    check("Discord feeds", st == 200 and not bad, f"both worlds set up, role sync {sage:.0f} min ago, no feed errors" if st == 200 and not bad else "; ".join(bad) or f"status {st}", ms)
+except Exception:
+    check("Discord feeds", False, f"no answer (status {st})", ms)
+
 # 2c. The player market: listings answer, and the #selling sync has run in the last half hour
 st, body, ms = get("https://api.maplefm.gg/market/stats")
 try:

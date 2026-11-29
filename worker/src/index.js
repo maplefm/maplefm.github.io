@@ -96,6 +96,12 @@ async function route(req, env, url) {
   if (p === "/data/live" && req.method === "GET") return dataLive(req, env);
   // ?w=zenith: Zenith's own finished board, built by the pump from Zenith scans only (speed plan, Nov 28 2026)
   if (p === "/data/snap" && req.method === "GET") return dataSnap(env, snapWorld(url));
+  // Discord feed health for the watchdog: world channels set up, last world role sync, last feed post errors (no ids or secrets)
+  if (p === "/data/feed-status" && req.method === "GET") {
+    const [ids, sync, df, zo] = await Promise.all(["worlds:ids", "worlds:sync", "dealfeed:err", "zout:err"].map((k) => env.ACCOUNTS.get(k, "json").catch(() => null)));
+    const pick = (e) => e ? { t: e.t, status: e.status } : null;
+    return json({ worlds: !!(ids && ids.Windia && ids.Zenith && ids.Windia.feed && ids.Zenith.feed), sync: sync ? { at: sync.at, members: sync.members, changed: sync.changed, failed: sync.failed, error: sync.error ? String(sync.error).slice(0, 120) : undefined } : null, dealFeedErr: pick(df), zenithErr: pick(zo) }, 200, { "Cache-Control": "no-store" });
+  }
   if (p === "/data/snap-status" && req.method === "GET") return json((await env.ACCOUNTS.get("snap:last" + snapWorld(url), "json")) || {}, 200, { "Cache-Control": "no-store" });
   if (p === "/snap" && req.method === "POST") return snapPut(req, env);
   if (p === "/data/sig" && req.method === "GET") return dataSig(env);
@@ -3232,14 +3238,16 @@ async function wdDM(env, ids, embeds) {
 // failure, or when the watchdog fixed something new. A failing check whose wording changes, or one of several clearing
 // while others still fail, sends nothing (Nov 15 to 29: 5 of 21 alerts were the same problem reworded).
 export function wdWorth(wd, prev) {
-  // scanner quality waits for the morning summary: a scanner's room rate or lag is not the site being down
+  // Only the site being down, a job failing twice (Jobs still failing) or stale data DM at once (Nov 29 2026). Scanner
+  // quality, search basics, a first job failure the watchdog re-runs, late jobs, Discord feeds and its own fixes wait
+  // for the 8:30 morning summary. One alert when an urgent check starts failing, one all-clear when none is left.
   const nm = (x) => String(x).split(":")[0].trim().toLowerCase();
-  const urgent = (list) => (list || []).map(nm).filter((x) => x !== "scanner health");
+  const LATER = new Set(["scanner health", "search basics", "visitors' browsers", "scheduled jobs", "jobs on schedule", "discord feeds"]);
+  const urgent = (list) => (list || []).map(nm).filter((x) => !LATER.has(x));
   const now = new Set(urgent(wd.failing)), before = new Set(urgent(prev && prev.failing));
   const fresh = [...now].some((x) => !before.has(x));
   const clear = before.size > 0 && now.size === 0;
-  const fixed = (wd.repairs || []).some((x) => x && x.ok && !((prev && prev.repairs) || []).some((y) => y && y.what === x.what));
-  return fresh || clear || fixed;
+  return fresh || clear;
 }
 async function watchdogAlert(env) {
   if (!env.DISCORD_BOT_TOKEN) return;
