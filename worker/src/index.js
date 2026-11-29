@@ -35,6 +35,7 @@ export default {
     if (ev.cron === REDDIT_CRON) { if (!REDDIT_ON) return; ctx.waitUntil(redditWatch(env).catch((e) => env.ACCOUNTS.put("reddit:err", String(e && e.stack || e).slice(0, 500)))); return; }
     // every 5 minutes: watchlist DMs; on the hourly run: the role sync too
     ctx.waitUntil(notifyWatchers(env));
+    ctx.waitUntil(surpriseDMs(env).catch((e) => env.ACCOUNTS.put("sdm:err", String(e && e.stack || e).slice(0, 300))));
     ctx.waitUntil(watchdogAlert(env).catch(() => {}));
     ctx.waitUntil(dealFeedPublic(env).catch(() => {}));
     ctx.waitUntil(zenithOutbox(env).catch(() => {}));
@@ -3293,6 +3294,59 @@ async function hasMega(a, env) {
   const ids = await clubRoleIds(env);
   return Array.isArray(a.roles) && a.roles.some((r) => ids.includes(r));
 }
+// Surprise sale DMs (Nov 29 2026): anyone who stars an item on the board gets a DM when a scanner catches a surprise
+// sale of it in their world (well above usual, a record, or a first sale), instead of more server posts. The sales job
+// writes every surprise, posted or past the daily cap, to data/discord_surprises.json in the vault. One DM per sale,
+// at most 5 an account a day, only sales from the last 30 minutes.
+const SUR_DM = { above: "Sold well above usual", record: "Record sale", first: "First sale seen" };
+export async function surpriseDMs(env, opts) {
+  opts = opts || {};
+  if (!env.DISCORD_BOT_TOKEN) return { skipped: "no bot" };
+  const box = opts.box || await vaultJSON(env, "data/discord_surprises.json", 60).catch(() => null);
+  const t = opts.now || now();
+  const fresh = (Array.isArray(box) ? box : []).filter((x) => x && x.item && x.key && t - (x.t || 0) < 30 * 60);
+  if (!fresh.length) return { sent: 0 };
+  const w = await worldIds(env).catch(() => null);
+  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
+  let cursor, sent = 0;
+  do {
+    const page = await env.ACCOUNTS.list({ prefix: "settings:", cursor });
+    for (const k of page.keys) {
+      const id = k.name.slice(9);
+      const st = await env.ACCOUNTS.get(k.name, "json");
+      const set = (st && st.settings) || {};
+      let watch = {}; try { watch = JSON.parse(set["fm-watch"] || "{}") || {}; } catch (e) {}
+      const names = Object.keys(watch).map((n) => n.toLowerCase());
+      if (!names.length) continue;
+      const a = await env.ACCOUNTS.get("acct:" + id, "json");
+      // their world: their Discord world role (Windia, Zenith or Both; none = Windia)
+      const worlds = memberWorlds(w, ((a && a.roles) || []).map(String));
+      const hits = fresh.filter((x) => names.includes(String(x.item).toLowerCase()) && worlds.includes(x.world || "Windia"));
+      if (!hits.length) continue;
+      const dayKey = "sdm-day:" + id + ":" + new Date(t * 1000).toISOString().slice(0, 10);
+      let n = Number(await env.ACCOUNTS.get(dayKey) || 0), dm = null;
+      for (const x of hits) {
+        if (n >= 5) break;
+        const seenKey = "sdm:" + id + ":" + x.key;
+        if (await env.ACCOUNTS.get(seenKey)) continue;
+        if (!dm) { const c = await (await fetch(DISCORD + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null); dm = c && c.id; if (!dm) break; }
+        const why = x.why === "above" ? "well above its usual price" : x.why === "record" ? "a new record" + (x.was ? " (the highest before was " + meso(x.was) + ")" : "") : "the first sale of it our scanners have seen";
+        const emb = { title: (SUR_DM[x.why] || "Surprise sale") + ": " + String(x.item).slice(0, 80), color: 0xf5c542, url: "https://maplefm.gg/item/" + (x.slug || shown(x.item).toLowerCase().replace(/%/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")) + "/",
+          description: "**" + String(x.item).slice(0, 64) + "**" + (x.q > 1 ? " ×" + x.q : "") + " sold for **" + meso(x.p) + "** in " + (x.world || "Windia") + ", " + why + ".",
+          fields: [{ name: "Seller", value: String(x.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(x.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(x.by || "?").slice(0, 24), inline: true }],
+          footer: { text: "You star this item on maplefm.gg. Unstar it on the board to stop these." } };
+        const r = await fetch(DISCORD + "/channels/" + dm + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb], allowed_mentions: { parse: [] } }) });
+        if (r.status === 403) break;   // DMs closed
+        if (!r.ok) continue;
+        await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY }); n++; sent++;
+      }
+      await env.ACCOUNTS.put(dayKey, String(n), { expirationTtl: 2 * DAY });
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return { sent };
+}
+
 async function notifyWatchers(env) {
   if (!env.DISCORD_BOT_TOKEN) return;
   const feed = await vaultJSON(env, FEED, 60).catch(() => null);

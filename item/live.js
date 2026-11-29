@@ -27,6 +27,17 @@
     set("upd", "Live as of " + new Date(s.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ".");
   }).catch(function () {});
 })();
+// A record sale (Nov 29 2026): the highest sale our scanners caught for this item, from the sales job's records file.
+(function () {
+  var name = window.FM_ITEM, big = document.querySelector(".big"); if (!name || !big) return;
+  fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/records.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    var x = d && d[name]; if (!x || !(x.p > 0)) return;
+    var f = function (n) { return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, "") + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : Math.round(n).toLocaleString("en-US"); };
+    var p = document.createElement("p"); p.className = "note rec";
+    p.textContent = "Record sale: " + f(x.p) + (x.q > 1 ? " each" : "") + " on " + new Date(x.t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) + (x.by ? ", caught by " + x.by : "") + ".";
+    big.parentNode.insertBefore(p, big.nextSibling);
+  }).catch(function () {});
+})();
 // Watch this price: the same watchlist the board keeps (fm-watch in this browser, synced when signed in). The board
 // shows it under ★ Watchlist. One tap here, no sign-in needed.
 (function () {

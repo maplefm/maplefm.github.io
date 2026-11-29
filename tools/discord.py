@@ -263,6 +263,30 @@ def surprise(r, it, hi, known):
 
 SUR_TITLE = {"above": "Sold well above usual", "record": "Record sale", "first": "First sale seen"}
 
+def note_surprises(data_dir, found, hiw, now):
+    """Every surprise sale, posted to the server or not (the daily cap), for the item-page record line and the Worker's
+    DMs to people who star the item (Nov 29 2026). records[-zenith].json keeps each item's record sale for good;
+    discord_surprises.json keeps the last 6 hours for the DMs."""
+    if not found: return
+    w = WORLD or "Windia"
+    rp = os.path.join(data_dir, "records" + ("-" + w.lower() if WORLD else "") + ".json")
+    recs = load(rp, {})
+    sp = os.path.join(data_dir, "discord_surprises.json")
+    box = [x for x in load(sp, []) if isinstance(x, dict) and now - int(x.get("t") or 0) < 6 * 3600]
+    have = {x.get("key") for x in box}
+    for p, r, who, key, why in found:
+        q = int(r.get("q") or 1); item = str(r.get("i")); u = p / q
+        when = int(r.get("ss") or r.get("t") or now)
+        if why == "record" and u > float((recs.get(item) or {}).get("p") or 0):
+            recs[item] = {"p": round(u), "q": q, "t": when, "by": str(who)[:24]}
+        k = w + "|" + key
+        if k in have: continue
+        have.add(k)
+        box.append({"key": k, "world": w, "why": why, "item": item, "p": p, "q": q, "s": str(r.get("s") or "")[:24],
+                    "where": spot(r).strip(), "by": str(who)[:24], "t": now, "was": int(hiw.get(item) or 0), "slug": item_slug(item)})
+    save(rp, recs); save(sp, box[-200:])
+
+
 def job_sales(data_dir, state_path):
     st = load(state_path, {})
     # a sale posts only for an item whose name and price the board is sure of (a cut-off scroll name read as the
@@ -335,6 +359,7 @@ def job_sales(data_dir, state_path):
         picked.append(x)
     if dn["n"] + len(picked) >= SUR_DAY:
         for x in new: seen[x[3]] = now          # the day is full: the rest go to the daily wrap, not tomorrow's posts
+    note_surprises(data_dir, new, hiw, now)
     for p, r, who, key, why in picked:
         dn["n"] += 1; dn["items"].append(str(r.get("i")).lower())
         seen[key] = now
