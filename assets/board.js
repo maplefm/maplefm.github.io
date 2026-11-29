@@ -761,7 +761,9 @@
     var c = (function () {
       if (CASH.test(name)) return "Cash";
       var r0 = dbRow(name); if (r0 && r0[4]) return "Cash";                     // the item list marks Cash Shop items: SP Reset Scroll is NX, not a scroll
-      if (/scroll/i.test(name) && !/^return scroll/i.test(name) && !/reset scroll/i.test(name)) return "Scrolls";
+      // an Etc item with Scroll in its name (Ancient Scroll, Scroll Crafting Catalyst) is a drop, not a scroll (Nov 29 2026)
+      var id0 = idOf(name);
+      if (/scroll/i.test(name) && !/^return scroll/i.test(name) && !/reset scroll/i.test(name) && !(id0 && Math.floor(id0 / 1e6) === 4)) return "Scrolls";
       if (/throwing stars?$|^wooden top$/i.test(name)) return "Stars";
       var id = idOf(name), r = dbRow(name);
       if (id) {
@@ -1110,6 +1112,18 @@
       if (best) { l.i = best; l.tl = false; }
       else if (!/\u2026$/.test(l.i)) l.i = l.i + "\u2026";   // tier still unknown: a cut-off name, kept out of the table like other cut-offs
     });
+    // A name that isn't a real item but is the start of one ("Overall Armor" is an Overall Armor scroll, "Return Scroll" is
+    // one of twelve town scrolls, "lron Arrows for" with I read as l) is cut off too, and kept out of the table: the
+    // board showed all four as items on Nov 29 2026, the scroll at up to 29,999 under Equips
+    var cutN = 0;
+    L.forEach(function (l) {
+      var k = String(l.i).toLowerCase(); if (DB[k] || /\u2026$/.test(l.i)) return;
+      var base = k.replace(/[^a-z0-9)]+$/, "").trim(); if (base.length < 6) return;
+      var vs = [base, base.replace(/\bl(?=[bcdfghjkmnpqrstvwxz])/g, "i")];
+      var hit = vs.some(function (v) { return (DBB[v.slice(0, 2)] || []).some(function (t) { return t.length > v.length && t.indexOf(v) === 0; }); });
+      if (hit) { l.i = l.i + "\u2026"; cutN++; }
+    });
+    if (cutN) mark("start-of-name reads held back as cut off " + cutN);
     // Before 1:25 PM ET on Oct 17 the watchers guessed a cut-off tier from the text alone and often swapped
     // Greater and Intermediate (Greater is the 10% scroll and usually the cheaper one). Rows from before then are
     // checked against prices seen since, with the icon colour working: a row far off its own tier's price and
