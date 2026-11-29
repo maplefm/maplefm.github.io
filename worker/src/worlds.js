@@ -10,7 +10,9 @@ export const P = {
   VIEW: B(10), SEND: B(11), MANAGE_MSG: B(13), EMBED: B(14), ATTACH: B(15), HISTORY: B(16), REACT: B(6),
   MANAGE_THREADS: B(34), PUB_THREADS: B(35), PRIV_THREADS: B(36), SEND_THREADS: B(38),
 };
-const BOT_ALLOW = P.VIEW | P.SEND | P.EMBED | P.ATTACH | P.HISTORY | P.REACT | P.MANAGE_THREADS | P.PUB_THREADS | P.SEND_THREADS | P.MANAGE_MSG;
+// only what the bot holds through @everyone (its role has just Manage Roles and Manage Channels): Discord refuses an
+// overwrite that grants a permission the bot doesn't have
+const BOT_ALLOW = P.VIEW | P.SEND | P.EMBED | P.ATTACH | P.HISTORY | P.REACT | P.PUB_THREADS | P.SEND_THREADS;
 const POSTING = P.SEND | P.SEND_THREADS | P.PUB_THREADS | P.PRIV_THREADS | P.REACT;
 export const WORLD_ROLES = { Windia: "Windia", Zenith: "Zenith", Both: "Both" };
 export const MEGA_ROLES = { Windia: "Mega Deals Windia", Zenith: "Mega Deals Zenith" };
