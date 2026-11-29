@@ -220,10 +220,13 @@ def job_sales(data_dir, state_path):
         if "chat" in str(d.get("src", "")): continue
         for r in d["rows"]:
             seen_by.setdefault(f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}|{r.get("p")}', set()).add(who)
+    # Every sale from the last day is looked at, by the sale's own time, not the scan file's: files are added to after
+    # they're made, so a sale that reached us after the file's time was never posted (10 of 39 qualifying sales Nov 22
+    # to 29, Steel Slain at 2,050,000 among them). "seen" keeps each sale to one post.
+    run = set()
     for who, d in scan_docs(data_dir):
         try: at = int(datetime.datetime.fromisoformat(d["at"]).timestamp())
-        except Exception: continue
-        if at <= mark: continue
+        except Exception: at = 0
         latest = max(latest, at)
         # watcher shop scans only: stream captures are OCR and misread names and prices now and then
         if not str(d.get("src", "")).startswith("watcher") or "chat" in str(d.get("src", "")): continue
@@ -232,6 +235,8 @@ def job_sales(data_dir, state_path):
             if not r.get("so") or r.get("k") == "b": continue
             p = int(r.get("p") or 0)
             if p < BIG or "cut off" in str(r.get("i") or ""): continue
+            when = int(r.get("ss") or r.get("t") or 0)
+            if now - when > 86400: continue
             it = board.get(r.get("i"))
             # past 8x the typical is usually a misread, except a scrolled equip whose popup was read exactly: a +3 LUK
             # Black Napoleon sells at 1M against an 80K clean typical
@@ -241,11 +246,18 @@ def job_sales(data_dir, state_path):
             # one sale, one post: the same seller, item and price within a day is the same sale, however many
             # scanners caught it or re-sent it (the time each one saw it differs)
             key = f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}|{p}'
-            if key in seen and now - seen[key] < 86400: continue
-            seen[key] = now
-            new.append((p, r, who))
+            if key in run or (key in seen and now - seen[key] < 86400): continue
+            run.add(key)
+            new.append((p, r, who, key))
     new.sort(key=lambda x: -x[0])
-    for p, r, who in new[:MAX_SALES]:
+    # the first run on this rule takes what's already there as done, so a day of older sales doesn't post in a burst
+    if not st.get("sales_v2"):
+        for p, r, who, key in new: seen[key] = now
+        new = []; st["sales_v2"] = now
+    # only what is posted is marked done: the rest wait for the next run (Black Blazer at 550,000 was marked and never
+    # posted when 9 or more qualified at once, Nov 28)
+    for p, r, who, key in new[:MAX_SALES]:
+        seen[key] = now
         q = int(r.get("q") or 1)
         where = spot(r)
         line = f'**{plain(shown(r.get("i")), 64)}**' + (f" ×{q}" if q > 1 else "") + f" sold for **{meso(p)}** {coin()}"
