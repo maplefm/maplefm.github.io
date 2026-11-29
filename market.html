@@ -103,6 +103,13 @@ body{padding-bottom:70px}
 .tipwrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin:12px 0}.tipshot{max-width:min(100%,320px);border-radius:10px;border:1px solid var(--line);display:block}.tipstats{margin:0;padding-left:18px;font-weight:600}.tipstats li{margin:2px 0}.tipwrap h3{margin:0 0 6px}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
+.worldbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.worldbar .wl{font-weight:800}
+.worldbar .btn.sm{padding:5px 12px;font-size:.85rem}
+.worldbar .btn.on{background:var(--accent,#6d3fd1);color:#fff;border-color:transparent}
+.wpick{border:1px solid var(--line,#e3dcf1);border-radius:10px;padding:8px 12px;display:flex;gap:16px;align-items:center;margin:0 0 8px}
+.wpick legend{font-weight:700;padding:0 4px}
+.wpick label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 </style>
 <link rel="stylesheet" href="/assets/nav.css?v=12"></head><body>
 <main>
@@ -111,12 +118,20 @@ body{padding-bottom:70px}
   <div><h1>Player market</h1><p><b>Buy now</b> or <b>make an offer</b>. Sellers get a Discord DM.</p></div>
   <div class="who" id="who"></div>
 </section>
+<div class="worldbar" id="worldbar"></div>
 <div id="view"></div>
 <p class="foot">Trades happen in game between players. Club FM never holds items or mesos and never sells for real money. #selling posts on the <a href="https://discord.gg/cXnVBTUUPk" rel="noopener">Club FM Discord</a> show here too. Not affiliated with Nexon. <a href="/terms.html">Terms</a></p>
 </main>
 <script>
 (function () {
   var API = "https://api.maplefm.gg", L = [], ME = null, MINE = null, ROWS = {}, NAMES = [], TAB = "all";
+  // Worlds (Nov 29 2026): the market shows one world's listings. The world is the one picked on the board or here
+  // (localStorage fm-world, the board's own key), else the member's Discord world role, else Windia. A member with
+  // the Both role, or anyone signed out, gets a switch; a one-world member just sees their world.
+  var WORLDS = ["Windia", "Zenith"];
+  function savedWorld() { try { var m = /[?&]w=([a-z]+)/i.exec(location.search), w = m ? m[1] : localStorage.getItem("fm-world"); w = w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : ""; return WORLDS.indexOf(w) >= 0 ? w : ""; } catch (e) { return ""; } }
+  var WORLD = savedWorld() || "Windia";
+  function setWorld(w) { if (w === WORLD) return; WORLD = w; try { localStorage.setItem("fm-world", w.toLowerCase()); } catch (e) {} ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); refresh().then(function () { rowsP.then(route); }); }
   function $(id) { return document.getElementById(id); }
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) { if (typeof x === "string" && x.indexOf("\uE000") >= 0) rich(e, x); else e.textContent = x; } return e; }
   // M(n) marks a meso amount in a sentence; el() and rich() draw it as the number plus the in-game meso coin (.mz in nav.css)
@@ -155,8 +170,20 @@ body{padding-bottom:70px}
   function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.textContent = text; m.hidden = !text; }
 
   // ---- loading
-  function loadAll() { return api("/market?t=" + Date.now()).then(function (j) { L = j.listings || []; }); }
-  function loadMine() { return api("/market?mine=1").then(function (j) { MINE = j.signedIn ? j : null; ME = j.signedIn ? j.me : null; who(); }); }
+  function loadAll() { return api("/market?world=" + WORLD + "&t=" + Date.now()).then(function (j) { L = (j.listings || []).filter(function (l) { return (l.world || "Windia") === WORLD; }); }); }
+  function loadMine() { return api("/market?mine=1").then(function (j) {
+    MINE = j.signedIn ? j : null; ME = j.signedIn ? j.me : null;
+    // a member with one world role and no world picked yet: that world
+    if (ME && !savedWorld() && j.worlds && j.worlds.length === 1 && j.worlds[0] !== WORLD) { WORLD = j.worlds[0]; ROWS = {}; NAMES = []; rowsP = loadRows(); loadAll().then(function () { rowsP.then(route); }); }
+    MYW = j.worlds || null; worldBar(); who(); }); }
+  var MYW = null;
+  function worldBar() {
+    var b = $("worldbar"); if (!b) return; b.textContent = "";
+    var canSwitch = !ME || !MYW || MYW.length !== 1 || savedWorld();
+    b.appendChild(el("span", "wl", WORLD + " market"));
+    if (!canSwitch) return;
+    WORLDS.forEach(function (w) { var x = el("button", "btn sm" + (w === WORLD ? " on" : ""), w); x.type = "button"; x.setAttribute("aria-pressed", w === WORLD); x.addEventListener("click", function () { setWorld(w); }); b.appendChild(x); });
+  }
   function who() {
     var w = $("who"); w.textContent = "";
     if (ME) { var m = el("span", "me", ME.name + (ME.ign ? " · " + ME.ign : "") + (MINE && MINE.trades ? " · " + MINE.trades + (MINE.trades === 1 ? " trade" : " trades") : "")); w.appendChild(m); var n = el("a", "btn gold", "+ List an item"); n.href = "#new"; w.appendChild(n); }
@@ -164,9 +191,15 @@ body{padding-bottom:70px}
     var sp = el("a", "btn", ME && ME.ign ? "My shop" : "Find a shop"); sp.href = "/shop.html" + (ME && ME.ign ? "#" + encodeURIComponent(ME.ign) : ""); w.appendChild(sp);
   }
   // item names and typical prices, for the picker and the "under typical" tags
-  var rowsP = fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json?m=" + Math.floor(Date.now() / 3e5)).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
-    (s && s.rows || []).forEach(function (r) { if (r && r.item && !/…$|^scroll: |\|/i.test(r.item)) { ROWS[r.item] = r; NAMES.push(r.item); } });
-  }).catch(function () {});
+  // each world's own board: Zenith's typical prices never judge a Windia listing, nor the other way
+  function loadRows() {
+    var f = WORLD === "Zenith" ? "summary-zenith-public.json" : "summary-public.json";
+    return fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/" + f + "?m=" + Math.floor(Date.now() / 3e5)).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+      if (s && s.world && s.world !== WORLD) return;
+      (s && s.rows || []).forEach(function (r) { if (r && r.item && !/…$|^scroll: |\|/i.test(r.item)) { ROWS[r.item] = r; NAMES.push(r.item); } });
+    }).catch(function () {});
+  }
+  var rowsP = loadRows();
   // item pictures: ids from the board's item list, drawn as the cards come in
   var BASES = {};
   // items no source has an icon for (i/missing.json): never asked for
@@ -319,22 +352,29 @@ body{padding-bottom:70px}
     var st = fld("Stats (equips)", "stats", { placeholder: "+5 ATT, 4 slots, clean", maxlength: "60" });
     var ig = fld("Your in-game name", "ign", { value: ME.ign || "", placeholder: "IGN", maxlength: "12", required: "" });
     var nt = fld("Note (optional)", "note", { tag: "textarea", maxlength: "200", placeholder: "When you're on, which channel, anything a buyer should know" }, true);
+    // the world you're selling on: asked every time, starting on the market you're looking at
+    var wf = el("fieldset", "wpick wide"); wf.appendChild(el("legend", null, "World"));
+    WORLDS.forEach(function (w) { var lb = el("label"), r = el("input"); r.type = "radio"; r.name = "world"; r.value = w; r.checked = w === WORLD; r.required = true; lb.appendChild(r); lb.appendChild(document.createTextNode(" " + w)); wf.appendChild(lb); });
+    f.insertBefore(wf, f.firstChild);
     function pick() { var v0 = it.value.trim().toLowerCase(); return NAMES.filter(function (n) { return shown(n).toLowerCase() === v0 || n.toLowerCase() === v0; })[0] || ""; }
     function sync() { var n = pick(), r = ROWS[n]; rich(hint, n ? (r && refOf(r) ? "Typical on the board: " + M(refOf(r)) + (r.equip ? " for a clean one" : "") : "No typical price yet for this one.") : it.value ? "Pick a name from the list so it lines up with the board." : ""); st.parentNode.hidden = !!(n && r && !r.equip); }
     it.addEventListener("input", sync); it.addEventListener("change", sync);
     if (pre) { it.value = shown(pre); }
     var go = el("button", "btn go", "Post listing"); go.type = "submit";
-    var acts = el("div", "acts"); acts.appendChild(go); f.appendChild(acts); f.appendChild(el("p", "trust wide", "Also posted in #selling on Discord. Runs a week. Renew, reprice or take it down any time."));
+    var acts = el("div", "acts"); acts.appendChild(go); f.appendChild(acts); f.appendChild(el("p", "trust wide", "Also posted in your world's #selling on Discord. Runs a week. Renew, reprice or take it down any time."));
     f.addEventListener("submit", function (e) {
       e.preventDefault(); var n = pick();
       if (!n) return msg(p, "Pick the item from the list so it matches the board.");
       go.disabled = true; msg(p, "");
-      var body = { item: n, price: pr.value, qty: qt.value === "" ? 1 : Number(qt.value), stats: st.parentNode.hidden ? "" : st.value, ign: ig.value.trim(), note: nt.value };
+      var wsel = f.querySelector("input[name=world]:checked");
+      if (!wsel) return msg(p, "Pick the world you're selling on: Windia or Zenith.");
+      var body = { item: n, price: pr.value, qty: qt.value === "" ? 1 : Number(qt.value), stats: st.parentNode.hidden ? "" : st.value, ign: ig.value.trim(), note: nt.value, world: wsel.value };
       if (shotFull) body.detail = shotFull; if (shotPic) body.shot = shotPic;
       api("/market", body).then(function (j) {
         go.disabled = false;
         if (!j.ok) return msg(p, j.error || "That didn't save. Try again.");
-        L.unshift(j.listing); refresh().then(function () { location.hash = "#l=" + j.listing.id + "&new"; });
+        if (j.listing.world && j.listing.world !== WORLD) { WORLD = j.listing.world; try { localStorage.setItem("fm-world", WORLD.toLowerCase()); } catch (e) {} ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); }
+        refresh().then(function () { location.hash = "#l=" + j.listing.id + "&new"; });
       });
     });
     rowsP.then(function () { if (!dl.firstChild) NAMES.forEach(function (n) { var o = el("option"); o.value = shown(n); dl.appendChild(o); }); sync(); });
