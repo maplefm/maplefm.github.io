@@ -655,8 +655,8 @@ def job_deals(data_dir, summary_path, state_path):
             roll = (f'{d.get("k")} {d.get("v")}' if d.get("k") and d.get("v") is not None else ("average roll" if not g else "roll"))
             roll += f' ({"+" if g > 0 else ""}{int(g)})' if g else ""
             if d.get("slots") is not None: roll += f', {int(d["slots"])} slots left'
-            if d.get("grade"): roll = str(d["grade"])[:40]          # the grade on the card's price ladder, priced from its own sales
-            r = {"i": it["item"], "s": d.get("s"), "p": u, "q": q, "r": d.get("r"), "c": d.get("c"), "x": True, "roll": roll, "rolln": int(d.get("n") or 0)}
+            if d.get("grade"): roll = str(d["grade"])[:60]          # the copy's own line ("clean, +1 crit rate"), priced from its own sales
+            r = {"i": it["item"], "s": d.get("s"), "p": u, "q": q, "r": d.get("r"), "c": d.get("c"), "x": True, "roll": roll, "rolln": int(d.get("n") or 0), "line": bool(d.get("line"))}
             hot.append((flip, off, r, dict(it, typ=typ), d.get("by") or who_caught(docs, d), key))
     hot.sort(key=lambda x: -x[0])
     # Repeats: the fast lane runs this every 15 seconds, so "one per item per run" let one seller's three copies of an
@@ -683,9 +683,10 @@ def job_deals(data_dir, summary_path, state_path):
         pk = f"{day}|{str(who).lower()}"; pinged[pk] = pinged.get(pk, 0) + 1
         q = int(r.get("q") or 1)
         where = spot(r)
-        roll = f" · **{plain(r['roll'], 40)}**, typical for this grade from {r['rolln']} sales" if r.get("roll") else ""
+        roll = (f"\nSold {r['rolln']} in 14 days: **{plain(r['roll'], 60)}**, median {mz(int(it['typ']))}" if r.get("line")
+                else f" · **{plain(r['roll'], 40)}**, typical for this grade from {r['rolln']} sales" if r.get("roll") else "")
         line = (f'**{plain(shown(r.get("i")), 64)}**' + (f" ×{q}" if q > 1 else "") + f" listed at **{meso(int(r['p']))}** {coin()}" + (" each" if q > 1 else "")
-                + f"\n**+{meso(int(flip))}** {coin()} to flip · {int(round(off * 100))}% under typical {mz(int(it['typ']))}{roll}")
+                + f"\n**+{meso(int(flip))}** {coin()} to flip · {int(round(off * 100))}% under " + ("its line" if r.get("line") else f"typical {mz(int(it['typ']))}") + roll)
         mgw = MEGA_WORD.get(r.get("mg") or "") if r.get("chat") else None
         if r.get("chat"):
             where = (mgw.capitalize() if mgw else "Trade chat") + ((", CH " + str(int(r["c"]))) if str(r.get("c") or "").isdigit() else "")
