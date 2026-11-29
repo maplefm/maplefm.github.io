@@ -12,8 +12,8 @@ now = int(time.time())
 at = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 3600))
 def row(s, i, p, w=None): return dict({"s": s, "i": i, "p": p, "q": 1, "t": now - 700, "ss": now - 600, "so": True, "r": "FM2", "c": 3}, **({"w": w} if w else {}))
 tag = json.load(open(os.path.join(ROOT, "data", "pay.json")))["unpaid_tags"][0]
-json.dump([{"at": at, "src": "watcher-shop", "who": "Partner", "inbox": tag, "rows": [row("ZenSeller", "Cromi", 1500000, "Zenith")]}], open(os.path.join(data, "inbox-zenith.json"), "w"))
-json.dump([{"at": at, "src": "watcher-shop", "who": "Partner", "inbox": tag, "rows": [row("WinSeller", "Cromi", 1400000)]}], open(os.path.join(data, "inbox.json"), "w"))
+json.dump([{"at": at, "src": "watcher-shop", "who": "Partner", "inbox": tag, "rows": [row("ZenSeller", "Cromi", 3000000, "Zenith")]}], open(os.path.join(data, "inbox-zenith.json"), "w"))
+json.dump([{"at": at, "src": "watcher-shop", "who": "Partner", "inbox": tag, "rows": [row("WinSeller", "Cromi", 2900000)]}], open(os.path.join(data, "inbox.json"), "w"))
 srow = {"item": "Cromi", "kind": "sale", "typ": 1300000, "salesN": 9, "conf": "watched"}
 json.dump({"rows": [srow]}, open(os.path.join(data, "summary-zenith.json"), "w"))
 json.dump({"rows": [srow]}, open(os.path.join(data, "summary.json"), "w"))
@@ -21,7 +21,7 @@ box = os.path.join(data, "discord_zenith_out.json")
 def run(world, state, hooks):
     env = dict(os.environ, DISCORD_HOOKS=json.dumps(hooks))
     if world: env.update(DISCORD_WORLD=world, DISCORD_OUTBOX=box)
-    json.dump({"sales_mark": now - 7200, "sales_v2": now - 7200}, open(state, "w"))
+    json.dump({"sales_mark": now - 7200, "sales_v3": now - 7200, "sales_hi": {"Cromi": 1400000}}, open(state, "w"))
     return subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, %r); import discord as d; d.icon_url = lambda n: ''; d.job_sales(%r, %r)" % (os.path.join(ROOT, "tools"), data, state)], env=env, capture_output=True, text=True)
 r = run("Zenith", os.path.join(data, "sz.json"), {"big_sales": "http://127.0.0.1:9/never"})
 out = json.load(open(box)) if os.path.exists(box) else []
