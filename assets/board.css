@@ -1876,3 +1876,13 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .lsarr.off { opacity: .55; font-size: .72rem; }
 @media (max-width: 640px) { .lsortm { margin-left: 0; width: 100%; } .lsortm select { flex: 1; min-height: 44px; } }
 @media (max-width: 640px) { .lhead.lhbuy { display: none; } .lhead.lhbuy + .list { border-top: 1px solid var(--line); border-radius: 12px; } }
+/* the in-game minimap with the shop's spot (owner's call, Nov 28 2026: the picture says it, no words) */
+.ppmap { min-height: 0; background: #1c1a24; display: flex; justify-content: center; padding: 10px; }
+.rmini { position: relative; display: inline-block; line-height: 0; }
+.rmini img { display: block; width: 300px; max-width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; }
+.rmdot2 { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #ffe600; border: 3px solid #3a2a00; box-shadow: 0 0 0 3px #fff, 0 0 14px 6px rgba(255, 230, 0, .85); animation: rmd2 1s ease-in-out infinite; z-index: 1; }
+.rmdot2::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 3px solid #ffe600; animation: rmd2p 1s ease-out infinite; }
+@keyframes rmd2 { 50% { transform: scale(1.25); background: #fff27a; } }
+@keyframes rmd2p { 0% { transform: scale(.4); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rmdot2, .rmdot2::after { animation: none; } }
+.ppf { font-size: .86rem; font-weight: 800; color: var(--ink); }
