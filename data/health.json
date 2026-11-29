@@ -1,5 +1,5 @@
 {
- "at": 1795987086253,
+ "at": 1795988163198,
  "bars": {
   "room": 0.8,
   "late": 0.02,
@@ -185,14 +185,14 @@
    "behind": null
   },
   "Partner": {
-   "rows24": 42723,
-   "room24": 42723,
-   "ch24": 42723,
+   "rows24": 42136,
+   "room24": 42136,
+   "ch24": 42136,
    "rows7": 63677,
    "room7": 63042,
    "late7": 0,
    "chat24": 0,
-   "last": 1795987006,
+   "last": 1795988068,
    "ver": "",
    "lag_median_min": 0.0,
    "room_rate24": 1.0,
@@ -218,11 +218,11 @@
   }
  },
  "stream": {
-  "age_h": 1.0,
+  "age_h": 0.3,
   "service": "active",
   "watching": 10,
-  "live_classic": 56,
-  "shops_last_hour": 23
+  "live_classic": 61,
+  "shops_last_hour": 92
  },
  "drops": {
   "2026-11-23": {
@@ -246,9 +246,9 @@
    "incomplete upload": 1342
   },
   "2026-11-29": {
-   "bad row: 7dae (p range)": 58503,
-   "day cap: 7dae": 34746587,
-   "incomplete upload": 1169
+   "bad row: 7dae (p range)": 59929,
+   "day cap: 7dae": 36027865,
+   "incomplete upload": 1185
   }
  },
  "rejects": {
