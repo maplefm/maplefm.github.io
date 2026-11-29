@@ -19,7 +19,7 @@ summ = {"rows": [{"item": "Item1", "kind": "sale", "typ": 400000, "salesN": 9, "
         "who": [{"name": "Zik", "sales": 500}]}
 sp = os.path.join(data, "summary.json"); json.dump(summ, open(sp, "w"))
 sent = []
-dc.post = lambda kind, content=None, embeds=None: sent.append((kind, json.dumps(embeds))) or True
+dc.post = lambda kind, content=None, embeds=None, **k: sent.append((kind, json.dumps(embeds))) or True
 dc.icon_url = lambda n: ""
 stp = os.path.join(tmp, "d.json")
 dc.job_deals(data, sp, stp)
