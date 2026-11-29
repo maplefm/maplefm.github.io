@@ -49,22 +49,29 @@ def load(path, default):
 def save(path, obj):
     json.dump(obj, open(path, "w", encoding="utf-8"), separators=(",", ":"))
 
-def post(kind, content=None, embeds=None):
+def post(kind, content=None, embeds=None, thread=None):
+    """A webhook post. thread names the post when the webhook's channel is a forum (#mega-deals is one from Nov 29
+    2026: each deal its own post, members reply inside it); a text channel refuses a thread name, so the post is sent
+    again without one."""
     url = hooks().get(kind)
     if not url:
         return False
     body = {"allowed_mentions": {"parse": []}}
     if content: body["content"] = content[:1900]
     if embeds: body["embeds"] = embeds[:10]
-    req = urllib.request.Request(url + "?wait=true", json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "maplefm.gg"})
-    for i in range(3):
+    if thread: body["thread_name"] = str(thread)[:100]
+    for i in range(4):
+        req = urllib.request.Request(url + "?wait=true", json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "maplefm.gg"})
         try:
             urllib.request.urlopen(req, timeout=20).read()
             return True
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 time.sleep(2 + i * 3); continue
-            print("discord", kind, e.code, e.read()[:200]); return False
+            msg = e.read()[:300]
+            if e.code == 400 and "thread_name" in body:
+                body.pop("thread_name"); continue
+            print("discord", kind, e.code, msg); return False
         except Exception as e:
             print("discord", kind, e); time.sleep(2)
     return False
@@ -722,7 +729,7 @@ def job_deals(data_dir, summary_path, state_path):
                "footer": {"text": "Profit assumes you relist 5% under typical. Listed in the last 12 minutes; it may already be gone."}}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
-        post("mega_deals", embeds=[emb])
+        post("mega_deals", embeds=[emb], thread=f'{shown(r.get("i"))} · {meso(int(r["p"]))}' + (f" ×{q}" if q > 1 else ""))
         # the public deal feed: the Worker reads it to DM Mega Deals holders watching the item
         feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who})
     save(feed_path, feed[-80:])
@@ -830,7 +837,7 @@ def job_members(summary_path, feed_path, state_path):
     emb = {"title": "The week in the FM", "color": PURPLE, "fields": fields, "url": SITE,
            "description": "Typical prices over the last 7 days from watched sales. Every listing behind these is on the board for Mega Deals holders.",
            "footer": {"text": "Club FM · Mega Deals weekly recap"}}
-    if post("mega_deals", embeds=[emb]):
+    if post("mega_deals", embeds=[emb], thread="The week in the FM · " + wk):
         st["members_week"] = wk; save(state_path, st)
 
 # ---------------------------------------------------------------- coverage map, every two hours

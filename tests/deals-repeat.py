@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 os.environ.pop("DISCORD_HOOKS", None); os.environ.pop("DISCORD_HOOK_DEALS", None)
 import discord as D
 sent = []
-D.post = lambda kind, content=None, embeds=None: sent.append(embeds[0]["description"]) or True
+D.post = lambda kind, content=None, embeds=None, **k: sent.append(embeds[0]["description"]) or True
 D.scan_docs = lambda data_dir: iter(())
 D.icon_url = lambda i: None
 fails = 0
