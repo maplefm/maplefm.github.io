@@ -1,0 +1,34 @@
+// #deal-feed: a deal is marked posted only after Discord takes it, so a failed post is retried on the next run
+// (Nov 28 2026: the Sai 499,999 deal was marked first, its post failed, and it never showed). Watchdog DMs: one per incident.
+import { dealFeedPublic, wdWorth } from "../worker/src/index.js";
+let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
+const kv = {}; const env = { DISCORD_BOT_TOKEN: "t", ACCOUNTS: { get: async (k) => kv[k] ?? null, put: async (k, v) => { kv[k] = v; } } };
+const posts = []; let down = true;
+globalThis.fetch = async (url, o) => {
+  if (o && o.method === "POST" && /\/channels\/1562554135126216804\/messages$/.test(url)) {
+    if (down) return new Response('{"message":"You are being rate limited."}', { status: 429 });
+    posts.push(JSON.parse(o.body)); return new Response("{}", { status: 200 });
+  }
+  return new Response("{}", { status: 404 });
+};
+const t = 2000000000;
+const feed = [{ key: "wholly|sai|499999", item: "Sai", t: t - 40 * 60, p: 499999, typ: 700000, off: 0.29, where: "FM7 ch3", by: "x" },
+  { key: "old|thing|1", item: "Old Thing", t: t - 4 * 3600, p: 1, typ: 2 }];
+await dealFeedPublic(env, { feed, now: t });
+ok("a failed post is not marked done", !kv["dealfeed:wholly|sai|499999"], kv);
+ok("the failure is recorded", /429/.test(kv["dealfeed:err"] || ""), kv["dealfeed:err"]);
+down = false;
+await dealFeedPublic(env, { feed, now: t + 300 });
+ok("the next run posts it", posts.length === 1 && /Sai/.test(JSON.stringify(posts)), posts);
+ok("and marks it done", kv["dealfeed:wholly|sai|499999"] === "1", kv);
+await dealFeedPublic(env, { feed, now: t + 600 });
+ok("each once", posts.length === 1, posts.length);
+ok("nothing older than 3 hours", !/Old Thing/.test(JSON.stringify(posts)), posts);
+await dealFeedPublic(env, { feed: [{ key: "a|b|1", item: "B", t: t - 5 * 60, p: 1, typ: 2 }], now: t });
+ok("under 30 minutes waits", posts.length === 1, posts.length);
+ok("watchdog: same check reworded sends nothing", !wdWorth({ failing: ["Fact check: failed 2x"] }, { failing: ["Fact check: failed 1x"] }));
+ok("watchdog: a new check failing sends", wdWorth({ failing: ["A: x", "B: y"] }, { failing: ["A: x"] }));
+ok("watchdog: one of two clearing sends nothing", !wdWorth({ failing: ["A: x"] }, { failing: ["A: x", "B: y"] }));
+ok("watchdog: all clear sends", wdWorth({ failing: [] }, { failing: ["A: x"] }));
+ok("watchdog: a new self-repair sends", wdWorth({ failing: [], repairs: [{ what: "rerun", ok: true }] }, { failing: [], repairs: [] }));
+process.exit(fails ? 1 : 0);

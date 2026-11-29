@@ -3083,11 +3083,13 @@ async function redditDraft(env) {
 // Every deal the board posts to #mega-deals shows up in the public #deal-feed 30 minutes after, so everyone sees
 // what the site catches while Mega Deals members keep first look. At most 6 a run, each deal once.
 const DEAL_FEED = "1562554135126216804", PRICE_CHECK = "1563559723540815924", PARTNER_LOUNGE = "1563560597864583248";
-async function dealFeedPublic(env) {
+export async function dealFeedPublic(env, opts) {
+  opts = opts || {};
   if (!env.DISCORD_BOT_TOKEN) return;
-  const feed = await vaultJSON(env, FEED, 60).catch(() => null);
+  const feed = opts.feed || await vaultJSON(env, FEED, 60).catch(() => null);
   if (!Array.isArray(feed) || !feed.length) return;
-  const t = now(), due = feed.filter((d) => d && d.item && d.key && d.t <= t - 30 * 60 && d.t > t - 75 * 60).sort((a, b) => a.t - b.t);
+  // a deal is due 30 minutes after it was caught and stays due for 3 hours, so a run that fails is made up by the next
+  const t = opts.now || now(), due = feed.filter((d) => d && d.item && d.key && d.t <= t - 30 * 60 && d.t > t - 3 * 3600).sort((a, b) => a.t - b.t);
   if (!due.length) return;
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
   const C = await coinE(env);
@@ -3096,14 +3098,15 @@ async function dealFeedPublic(env) {
     if (n >= 6) break;
     const k = "dealfeed:" + d.key;
     if (await env.ACCOUNTS.get(k)) continue;
-    await env.ACCOUNTS.put(k, "1", { expirationTtl: 3 * DAY });
     const emb = { title: String(d.item).slice(0, 80), color: 0xf5c542, url: "https://maplefm.gg/#item=" + encodeURIComponent(d.item),
       description: "Listed at **" + meso(d.p) + "** " + C + (d.q > 1 ? " each ×" + d.q : "") + " · " + Math.round((d.off || 0) * 100) + "% under typical " + meso(d.typ) + " " + C + (d.flip ? "\n**+" + meso(d.flip) + "** " + C + " to flip" : "") + (d.roll ? " · " + d.roll : ""),
       fields: [{ name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }, { name: "Spotted", value: "<t:" + d.t + ":R>", inline: true }],
       footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } };
     const iid = await kindId(env, d.item).catch(() => 0); if (iid) emb.thumbnail = { url: "https://maplefm.gg/i/" + iid + ".png" };   // the item's own picture
-    const r = await fetch(DISCORD + "/channels/" + DEAL_FEED + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) });
-    if (!r.ok) break;
+    const r = await fetch(DISCORD + "/channels/" + DEAL_FEED + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) }).catch((e) => ({ ok: false, status: 0, text: () => String(e) }));
+    // marked done only once Discord took it: Nov 28 the Sai 499,999 deal was marked first, its post failed, and it never showed
+    if (!r.ok) { await env.ACCOUNTS.put("dealfeed:err", JSON.stringify({ t, key: d.key, status: r.status, body: String(await r.text().catch(() => "")).slice(0, 300) }), { expirationTtl: 14 * DAY }); break; }
+    await env.ACCOUNTS.put(k, "1", { expirationTtl: 3 * DAY });
     n++;
   }
 }
@@ -3199,6 +3202,17 @@ async function wdDM(env, ids, embeds) {
   }
   return sent;
 }
+// One DM per incident: when a check starts failing that wasn't failing before, when everything is green again after a
+// failure, or when the watchdog fixed something new. A failing check whose wording changes, or one of several clearing
+// while others still fail, sends nothing (Nov 15 to 29: 5 of 21 alerts were the same problem reworded).
+export function wdWorth(wd, prev) {
+  const nm = (x) => String(x).split(":")[0].trim().toLowerCase();
+  const now = new Set((wd.failing || []).map(nm)), before = new Set(((prev && prev.failing) || []).map(nm));
+  const fresh = [...now].some((x) => !before.has(x));
+  const clear = before.size > 0 && now.size === 0;
+  const fixed = (wd.repairs || []).some((x) => x && x.ok && !((prev && prev.repairs) || []).some((y) => y && y.what === x.what));
+  return fresh || clear || fixed;
+}
 async function watchdogAlert(env) {
   if (!env.DISCORD_BOT_TOKEN) return;
   const r = await fetch(WD_URL + "?b=" + Math.floor(Date.now() / 60000), { headers: { "User-Agent": "clubfm-worker" } });
@@ -3211,7 +3225,7 @@ async function watchdogAlert(env) {
   const prevSig = prev ? (prev.failing || []).join("|") + "#" + (prev.repairs || []).map((x) => x.what).join("|") : null;
   await env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [] }));
   if (prevSig === null || sig === prevSig) return;
-  if (!(wd.failing || []).length && !(prev.failing || []).length && !(wd.repairs || []).some((x) => x.ok)) return;
+  if (!wdWorth(wd, prev)) return;
   await wdDM(env, await wdAdmins(env), wdEmbeds(wd, prev));
 }
 async function watchdogTest(me, env) {
