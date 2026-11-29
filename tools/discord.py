@@ -49,10 +49,25 @@ def load(path, default):
 def save(path, obj):
     json.dump(obj, open(path, "w", encoding="utf-8"), separators=(",", ":"))
 
+# Zenith (Nov 29 2026): DISCORD_WORLD=Zenith runs big sales and deals on Zenith's scans alone, and instead of a webhook
+# each post goes into an outbox file (DISCORD_OUTBOX) that the Worker posts to #zenith-market with the Club FM bot.
+WORLD = (os.environ.get("DISCORD_WORLD") or "").strip()
+
+def outbox(kind, embeds, thread):
+    p = os.environ.get("DISCORD_OUTBOX")
+    if not p: return False
+    box = load(p, [])
+    if not isinstance(box, list): box = []
+    now = time.time()
+    box.append({"id": f"{int(now * 1000)}-{len(box)}", "t": int(now), "kind": kind, "embeds": (embeds or [])[:10], "thread": thread or ""})
+    save(p, box[-60:])
+    return True
+
 def post(kind, content=None, embeds=None, thread=None):
     """A webhook post. thread names the post when the webhook's channel is a forum (#mega-deals is one from Nov 29
     2026: each deal its own post, members reply inside it); a text channel refuses a thread name, so the post is sent
     again without one."""
+    if WORLD: return outbox(kind, embeds, thread)
     url = hooks().get(kind)
     if not url:
         return False
@@ -179,6 +194,14 @@ def photo_of(name):
 def scan_docs(data_dir):
     """Every scan document in the data folder, with the scanner's name."""
     names = {"watcher.json": "Maya", "watcher-2.json": "Jack", "watcher-3.json": "Matt", "watcher-4.json": "Jimmy"}
+    if WORLD:
+        # another world's scans live in their own file; only rows tagged with that world are read
+        docs = load(os.path.join(data_dir, "inbox-" + WORLD.lower() + ".json"), [])
+        for d in docs if isinstance(docs, list) else []:
+            if isinstance(d, dict) and isinstance(d.get("rows"), list):
+                rows = [r for r in d["rows"] if isinstance(r, dict) and r.get("w") == WORLD]
+                if rows: yield d.get("who") or d.get("by") or "Guest", dict(d, rows=rows)
+        return
     for f in sorted(glob.glob(os.path.join(data_dir, "*.json"))):
         b = os.path.basename(f)
         if b not in names and b not in ("inbox.json", "streams.json", "streams-vods.json"):
@@ -220,7 +243,7 @@ def job_sales(data_dir, state_path):
     st = load(state_path, {})
     # a big sale posts only for an item whose name and price the board is sure of (a cut-off scroll name read as the
     # weapon it starts with once posted "Two-Handed Sword sold for 1.3M")
-    board = {r.get("item"): r for r in (load(os.path.join(data_dir, "summary.json"), {}).get("rows") or []) if isinstance(r, dict)}
+    board = {r.get("item"): r for r in (load(os.path.join(data_dir, "summary-" + WORLD.lower() + ".json" if WORLD else "summary.json"), {}).get("rows") or []) if isinstance(r, dict)}
     seen = st.get("sales_seen") or {}
     mark = st.get("sales_mark")
     now = int(time.time())
@@ -700,7 +723,7 @@ def job_deals(data_dir, summary_path, state_path):
         if was and now - int(was[0]) < 86400 and int(r.get("p") or 0) > int(was[1]) * 0.75: return True
         return per_item.get(f'{day}|{str(r.get("i")).lower()}', 0) >= ITEM_CAP
     items_done = set()
-    feed_path = os.path.join(os.path.dirname(state_path) or ".", "discord_dealfeed.json")
+    feed_path = os.path.join(os.path.dirname(state_path) or ".", "discord_dealfeed" + ("_" + WORLD.lower() if WORLD else "") + ".json")
     feed = load(feed_path, [])
     if not isinstance(feed, list): feed = []
     for flip, off, r, it, who, key in hot:
@@ -993,7 +1016,7 @@ def job_potd(summary_path, state_path):
 
 if __name__ == "__main__":
     job, a = sys.argv[1], sys.argv[2:]
-    if not hooks():
+    if not hooks() and not (WORLD and os.environ.get("DISCORD_OUTBOX")):
         print("DISCORD_HOOKS not set, skipping"); sys.exit(0)
     if job == "digest": job_news(a[0], None, True)
     else: {"sales": job_sales, "deals": job_deals, "ranks": job_ranks, "report": job_report, "coverage": job_coverage, "news": job_news, "note": job_note, "weekly": job_weekly, "members": job_members, "covmap": job_covmap, "potd": job_potd}[job](*a)

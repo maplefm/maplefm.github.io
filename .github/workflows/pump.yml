@@ -58,6 +58,9 @@ jobs:
             # Club FM Discord: big sales every pass, rank changes every half hour (quiet when the secret is missing)
             python3 $T/discord.py sales data data/discord_sales.json || true
             python3 $T/discord.py deals data data/summary.json data/discord_deals.json || true
+            # Zenith's big sales and deals go into an outbox the Worker posts to #zenith-market (never a Windia channel)
+            DISCORD_WORLD=Zenith DISCORD_OUTBOX=data/discord_zenith_out.json python3 $T/discord.py sales data data/discord_sales_zenith.json || true
+            DISCORD_WORLD=Zenith DISCORD_OUTBOX=data/discord_zenith_out.json python3 $T/discord.py deals data data/summary-zenith.json data/discord_deals_zenith.json || true
             if [ $(( n % 15 )) -eq 0 ]; then python3 $T/discord.py ranks data/ranks.json data/discord_ranks.json || true; fi
             # contributor credits for the Earn board, from the rules in tools/credits.py and the rate in data/pay.json
             if [ $(( n % 15 )) -eq 0 ]; then curl -sS -m 20 https://api.maplefm.gg/public/kofi-income -o /tmp/kofi.json || echo '{}' > /tmp/kofi.json; python3 -I $T/credits.py data data/credits.json /tmp/main/data/pay.json /tmp/main/data/itemdb.json /tmp/links.json data/credits_ledger.json /tmp/kofi.json || true; fi
