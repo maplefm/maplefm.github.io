@@ -15,7 +15,13 @@ export async function itemdb(env) {
   const r = await fetch(env.ITEMDB_URL || "https://maplefm.gg/data/itemdb.json", { cf: { cacheTtl: 86400, cacheEverything: true } }).catch(() => null);
   const d = r && r.ok ? await r.json().catch(() => null) : null;
   DB = {};
-  if (d && d.items) d.items.forEach((x) => { DB[String(x[0]).toLowerCase()] = { kind: d.kinds[x[5]] || "", base: x[7] && typeof x[7] === "object" ? x[7] : {} }; });
+  // a name can have two rows (Black Cat Gloves: the real 1082008 with its stats and an empty 1087027); the row with
+  // stats wins, as on the board, or the report lists every stat of the item as missing (Nov 29 2026)
+  if (d && d.items) d.items.forEach((x) => {
+    const k = String(x[0]).toLowerCase(), base = x[7] && typeof x[7] === "object" ? x[7] : {};
+    if (DB[k] && Object.keys(DB[k].base).length && !Object.keys(base).length) return;
+    DB[k] = { kind: d.kinds[x[5]] || "", base };
+  });
   return DB;
 }
 
@@ -35,7 +41,7 @@ export function auditSnapshot(snap, db) {
   densify(snap);
   const c = snap.cols || {}, w = snap.words || {}, n = snap.n || 0;
   const word = (k, i) => (c[k] && c[k][i] && w[k] ? w[k][c[k][i] - 1] : "");
-  const missing = {}, foreign = {}, dropped = {}, byWho = {}, slotsOff = {};
+  const missing = {}, foreign = {}, dropped = {}, byWho = {}, slotsOff = {}, copies = new Set();
   let withStats = 0;
   for (let i = 0; i < n; i++) {
     const item = word("i", i); if (!item) continue;
@@ -54,7 +60,10 @@ export function auditSnapshot(snap, db) {
         if (x[k + "_b"] == null && !clean) return;
         const b = x[k + "_b"] != null ? x[k + "_b"] : x[k];
         if (b !== x[k]) return;                       // a roll on top of a base we don't know isn't evidence of the base
-        const key = item + "|" + k + "|" + b; missing[key] = (missing[key] || 0) + 1;
+        // one copy seen again and again is one read: Blue Jester "3 reads" was one listing hovered three times
+        const key = item + "|" + k + "|" + b, copy = key + "|" + word("s", i).toLowerCase() + "|" + (c.p ? c.p[i] : 0);
+        if (copies.has(copy)) return; copies.add(copy);
+        missing[key] = (missing[key] || 0) + 1;
       });
     }
     if (bad && typeof bad === "object" && bad._why === "slots") { slotsOff[item] = (slotsOff[item] || 0) + 1; continue; }
