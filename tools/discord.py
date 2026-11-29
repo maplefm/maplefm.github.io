@@ -25,8 +25,16 @@ try:
 except Exception:
     ET = datetime.timezone(datetime.timedelta(hours=-5))
 SITE = "https://maplefm.gg"
-BIG = 250000          # a sale at or above this price gets a post in #big-sales
+BIG = 250000          # an equip sale has to reach this (and 3x its typical) to count as well above usual
 MAX_SALES = 8         # per run, the biggest ones
+# Live sale posts are surprises only (owner, Nov 29 2026: show people are scanning without flooding the Discord):
+SUR_ABOVE = 1.75      # sold at 1.75x its typical or more (equips: 3x and BIG or more, since rolls price far above clean)
+SUR_MIN = 50000       # and worth at least this
+REC_OVER = 1.10       # a record: 10% over the highest sale of the item we've seen, for an item with REC_SALES+ sales
+REC_SALES = 10
+REC_MIN = 100000
+FIRST_MIN = 100000    # a first sale: an item never seen sold before, at this price or more
+SUR_DAY = 10          # live surprise posts per world per Eastern day, one per item; the rest show in the daily wrap
 ROOMS, CHANNELS = 20, 40
 WORKER = "https://api.maplefm.gg"
 TIERS = [(100000, "Mythic"), (50000, "Titan"), (25000, "Immortal"), (10000, "Legend"), (5000, "Monarch"), (2500, "Royal"), (1000, "Tycoon"),
@@ -239,16 +247,35 @@ def partner_names(data_dir):
     except Exception: tags = set()
     return {str(w).lower() for w, d in scan_docs(data_dir) if str(d.get("inbox") or "").replace("fast-", "")[:4] in tags}
 
+def surprise(r, it, hi, known):
+    """Why a sold row is worth a live post, or None. it: the board row; hi: the highest unit price this item has sold
+    for that we know of (None if never seen sold); known: whether the item is a real item name."""
+    q = max(1, int(r.get("q") or 1)); p = int(r.get("p") or 0); u = p / q
+    if it and firm(it):
+        T = float(it["typ"])
+        if it.get("equip"):
+            if p >= BIG and u >= 3 * T: return "above"
+        elif p >= SUR_MIN and u >= SUR_ABOVE * T: return "above"
+        if hi and p >= REC_MIN and (it.get("salesN") or 0) >= REC_SALES and u >= hi * REC_OVER: return "record"
+        return None
+    if known and not hi and not (it and (it.get("salesN") or 0)) and p >= FIRST_MIN: return "first"
+    return None
+
+SUR_TITLE = {"above": "Sold well above usual", "record": "Record sale", "first": "First sale seen"}
+
 def job_sales(data_dir, state_path):
     st = load(state_path, {})
-    # a big sale posts only for an item whose name and price the board is sure of (a cut-off scroll name read as the
+    # a sale posts only for an item whose name and price the board is sure of (a cut-off scroll name read as the
     # weapon it starts with once posted "Two-Handed Sword sold for 1.3M")
     board = {r.get("item"): r for r in (load(os.path.join(data_dir, "summary-" + WORLD.lower() + ".json" if WORLD else "summary.json"), {}).get("rows") or []) if isinstance(r, dict)}
+    names = set(board)
+    try: names |= {x[0] for x in (load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "itemdb.json"), {}).get("items") or []) if x}
+    except Exception: pass
     seen = st.get("sales_seen") or {}
+    hiw = st.get("sales_hi") or {}           # item -> highest unit price seen sold (this world), for records and first sales
     mark = st.get("sales_mark")
     now = int(time.time())
     if not mark:
-        # first run: remember where we are, post nothing from the backlog
         st["sales_mark"] = now; save(state_path, st); return
     new, latest = [], mark
     # who else has seen each listing: a sale from the anonymous inbox only posts when a second party saw the listing
@@ -257,11 +284,9 @@ def job_sales(data_dir, state_path):
         if "chat" in str(d.get("src", "")): continue
         for r in d["rows"]:
             seen_by.setdefault(f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}|{r.get("p")}', set()).add(who)
-    # Every sale from the last day is looked at, by the sale's own time, not the scan file's: files are added to after
-    # they're made, so a sale that reached us after the file's time was never posted (10 of 39 qualifying sales Nov 22
-    # to 29, Steel Slain at 2,050,000 among them). "seen" keeps each sale to one post.
     run = set()
     partner = partner_names(data_dir)
+    sold_today = []                          # every trusted sale of the last day, for the highs and the daily wrap
     for who, d in scan_docs(data_dir):
         try: at = int(datetime.datetime.fromisoformat(d["at"]).timestamp())
         except Exception: at = 0
@@ -272,45 +297,159 @@ def job_sales(data_dir, state_path):
         for r in d["rows"]:
             if not r.get("so") or r.get("k") == "b": continue
             p = int(r.get("p") or 0)
-            if p < BIG or "cut off" in str(r.get("i") or ""): continue
+            if p <= 0 or "cut off" in str(r.get("i") or ""): continue
             when = int(r.get("ss") or r.get("t") or 0)
             if now - when > 86400: continue
             it = board.get(r.get("i"))
-            # past 8x the typical is usually a misread, except a scrolled equip whose popup was read exactly: a +3 LUK
-            # Black Napoleon sells at 1M against an 80K clean typical
             sure_roll = it and it.get("equip") and isinstance(r.get("x"), dict) and r["x"].get("_ok")
-            if not firm(it) or (p / max(1, int(r.get("q") or 1)) > it["typ"] * 8 and not sure_roll): continue
+            # past 8x the typical is usually a misread, except a scrolled equip whose popup was read exactly
+            if it and firm(it) and p / max(1, int(r.get("q") or 1)) > it["typ"] * 8 and not sure_roll: continue
             if not club and len(seen_by.get(f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}|{p}', ())) < 2: continue
-            # one sale, one post: the same seller, item and price within a day is the same sale, however many
-            # scanners caught it or re-sent it (the time each one saw it differs)
             key = f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}|{p}'
-            if key in run or (key in seen and now - seen[key] < 86400): continue
+            if key in run: continue
             run.add(key)
-            new.append((p, r, who, key))
+            sold_today.append((p, r, who, key, when))
+    # the first run on this rule only learns each item's highest sale; nothing from the backlog posts
+    if not st.get("sales_v3"):
+        for p, r, who, key, when in sold_today:
+            u = p / max(1, int(r.get("q") or 1)); k = str(r.get("i"))
+            hiw[k] = max(hiw.get(k, 0), u); seen[key] = now
+        for k, it in board.items():
+            if it.get("hi") and (it.get("salesN") or 0): hiw[k] = max(hiw.get(k, 0), float(it["hi"]))
+        st["sales_v3"] = now; st["sales_hi"] = hiw; st["sales_seen"] = seen; st["sales_mark"] = latest
+        save(state_path, st); return
+    for p, r, who, key, when in sold_today:
+        if key in seen and now - seen[key] < 86400: continue
+        it = board.get(r.get("i")); k = str(r.get("i"))
+        why = surprise(r, it, hiw.get(k), r.get("i") in names)
+        if why: new.append((p, r, who, key, why))
     new.sort(key=lambda x: -x[0])
-    # the first run on this rule takes what's already there as done, so a day of older sales doesn't post in a burst
-    if not st.get("sales_v2"):
-        for p, r, who, key in new: seen[key] = now
-        new = []; st["sales_v2"] = now
-    # only what is posted is marked done: the rest wait for the next run (Black Blazer at 550,000 was marked and never
-    # posted when 9 or more qualified at once, Nov 28)
-    for p, r, who, key in new[:MAX_SALES]:
+    today = datetime.datetime.now(ET).strftime("%Y-%m-%d")
+    days = {d: v for d, v in (st.get("sales_days") or {}).items() if d >= (datetime.datetime.now(ET) - datetime.timedelta(days=3)).strftime("%Y-%m-%d")}
+    dn = days.setdefault(today, {"n": 0, "items": []})
+    picked = []
+    for x in new:
+        if len(picked) >= MAX_SALES or dn["n"] + len(picked) >= SUR_DAY: break
+        it = str(x[1].get("i")).lower()
+        if it in dn["items"] or any(str(y[1].get("i")).lower() == it for y in picked): seen[x[3]] = now; continue
+        picked.append(x)
+    if dn["n"] + len(picked) >= SUR_DAY:
+        for x in new: seen[x[3]] = now          # the day is full: the rest go to the daily wrap, not tomorrow's posts
+    for p, r, who, key, why in picked:
+        dn["n"] += 1; dn["items"].append(str(r.get("i")).lower())
         seen[key] = now
         q = int(r.get("q") or 1)
         where = spot(r)
+        it = board.get(r.get("i"))
         line = f'**{plain(shown(r.get("i")), 64)}**' + (f" ×{q}" if q > 1 else "") + f" sold for **{meso(p)}** {coin()}"
-        emb = {"title": "Big sale", "description": line, "color": GOLD,
+        if why == "above" and it: line += f" · {round(p / q / float(it['typ']), 1)}x its typical {mz(int(it['typ']))}"
+        if why == "record" and hiw.get(str(r.get("i"))): line += f" · the highest we had seen was {mz(int(hiw[str(r.get('i'))]))}"
+        if why == "first": line += " · the first sale of it our scanners have seen"
+        line += f"\nGot one? List it at {SITE}/market.html"
+        emb = {"title": SUR_TITLE[why], "description": line, "color": GOLD,
                "fields": [{"name": "Seller", "value": plain(r.get("s"), 24), "inline": True},
                           {"name": "Spot", "value": where.strip() or "?", "inline": True},
                           {"name": "Caught by", "value": plain(who, 24), "inline": True}],
-               "url": f"{SITE}/?q=" + urllib.request.quote(str(r.get("i") or "")[:64]) + "&s=" + urllib.request.quote(str(r.get("s") or "")[:24]) + f"&p={int(r.get('p') or 0)}&k=sold"}
+               "url": f"{SITE}/item/{item_slug(r.get('i'))}/"}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
         post("big_sales", embeds=[emb])
+    # every trusted sale raises its item's high, posted or not, so the next record is measured against the true high
+    for p, r, who, key, when in sold_today:
+        u = p / max(1, int(r.get("q") or 1)); k = str(r.get("i"))
+        hiw[k] = max(hiw.get(k, 0), u)
     cutoff = now - 4 * 86400
     st["sales_seen"] = {k: v for k, v in seen.items() if v >= cutoff}
+    st["sales_hi"] = hiw
+    st["sales_days"] = days
     st["sales_mark"] = latest
     save(state_path, st)
+
+
+def trusted_sales(data_dir):
+    """Every sold row the sales job trusts: watcher shop scans, seen by two parties (or the crew or the partner), one per
+    seller, item and price. -> [(price, row, who, when)]"""
+    docs = list(scan_docs(data_dir)); seen_by = {}
+    for who, d in docs:
+        if "chat" in str(d.get("src", "")): continue
+        for r in d["rows"]:
+            seen_by.setdefault(f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}|{r.get("p")}', set()).add(who)
+    partner = partner_names(data_dir); out = {}
+    for who, d in docs:
+        if not str(d.get("src", "")).startswith("watcher") or "chat" in str(d.get("src", "")): continue
+        club = who in ("Maya", "Jack", "Matt", "Jimmy") or str(who).lower() in partner
+        for r in d["rows"]:
+            if not r.get("so") or r.get("k") == "b" or "cut off" in str(r.get("i") or ""): continue
+            p = int(r.get("p") or 0)
+            if p <= 0: continue
+            k = f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}|{p}'
+            if not club and len(seen_by.get(k, ())) < 2: continue
+            when = int(r.get("ss") or r.get("t") or 0)
+            if k not in out or when < out[k][3]: out[k] = (p, r, who, when)
+    return list(out.values())
+
+
+def job_wrap(data_dir, state_path):
+    """The daily wrap, one post per world after 1 AM Eastern for the day before: the top sales, the biggest movers, how
+    many sales our scanners caught and who caught the most. The live channel only gets surprises; this is the rest."""
+    st = load(state_path, {})
+    nowet = datetime.datetime.now(ET)
+    if nowet.hour < 1: return
+    day = (nowet - datetime.timedelta(days=1)).date()
+    if st.get("wrap_day") == str(day): return
+    if not st.get("wrap_day"):                   # first run: start with today's wrap tomorrow, no post for a partial day
+        st["wrap_day"] = str(day); save(state_path, st); return
+    start = int(datetime.datetime.combine(day, datetime.time(0), ET).timestamp()); end = start + 86400
+    board = {r.get("item"): r for r in (load(os.path.join(data_dir, "summary-" + WORLD.lower() + ".json" if WORLD else "summary.json"), {}).get("rows") or []) if isinstance(r, dict)}
+    def sane(p, r):
+        it = board.get(r.get("i")); u = p / max(1, int(r.get("q") or 1))
+        if not firm(it): return p >= FIRST_MIN and r.get("i") in board
+        sure = it.get("equip") and isinstance(r.get("x"), dict) and r["x"].get("_ok")
+        return u <= it["typ"] * 8 or sure                       # the live posts' misread guard
+    sold = [x for x in trusted_sales(data_dir) if start <= x[3] < end and sane(x[0], x[1])]
+    # how busy the day was: every scanner's sold rows, one per seller, item and price (not only the ones two saw)
+    caught = {}
+    for who, d in scan_docs(data_dir):
+        if not str(d.get("src", "")).startswith("watcher") or "chat" in str(d.get("src", "")): continue
+        for r in d["rows"]:
+            when = int(r.get("ss") or r.get("t") or 0)
+            if r.get("so") and r.get("k") != "b" and start <= when < end:
+                caught.setdefault(f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}|{r.get("p")}', who)
+    if not sold:
+        st["wrap_day"] = str(day); save(state_path, st); return
+    sold.sort(key=lambda x: -x[0])
+    by = {}
+    for who in caught.values(): by[who] = by.get(who, 0) + 1
+    topw = sorted(by.items(), key=lambda x: -x[1])
+    lines = [f"**{len(caught):,}** sales caught by **{len(by)}** scanner{'s' if len(by) != 1 else ''}" + (f" · most by **{plain(topw[0][0], 24)}** ({topw[0][1]:,})" if topw else "")]
+    top = []; names = set()
+    for p, r, who, when in sold:
+        if str(r.get("i")) in names: continue
+        names.add(str(r.get("i"))); q = int(r.get("q") or 1)
+        top.append(f"{len(top) + 1}. [{plain(shown(r.get('i')), 48)}]({SITE}/item/{item_slug(r.get('i'))}/) " + (f"×{q} " if q > 1 else "") + f"**{meso(p)}**")
+        if len(top) >= 5: break
+    mv = []
+    for it in board.values():
+        m = (it.get("mv") or [None])[0]
+        if firm(it) and (it.get("salesN") or 0) >= 10 and isinstance(m, (int, float)) and abs(m) >= 0.1: mv.append((abs(m), m, it))
+    mv.sort(key=lambda x: -x[0])
+    movers = [f"{'▲' if m > 0 else '▼'} {plain(shown(it['item']), 40)} {pct(m)} to {mz(int(it['typ']))}" for _, m, it in mv[:3]]
+    fields = [{"name": "Top sales", "value": "\n".join(top)[:1024], "inline": False}]
+    if movers: fields.append({"name": "Biggest movers, 24h", "value": "\n".join(movers)[:1024], "inline": False})
+    emb = {"title": f"{WORLD or 'Windia'} daily wrap · {day.strftime('%b %-d')}", "description": "\n".join(lines), "color": GOLD, "fields": fields,
+           "footer": {"text": "Scan while you shop and your name lands here · maplefm.gg/contribute.html"}}
+    if post("big_sales", embeds=[emb]):
+        st["wrap_day"] = str(day); save(state_path, st)
+
+
+def item_slug(name):
+    """The item page address, the same rule as tools/itempages.py slug()."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from itempages import slug
+        return slug(str(name or ""))
+    except Exception:
+        return re.sub(r"[^a-z0-9]+", "-", str(name or "").lower()).strip("-")
 
 # ---------------------------------------------------------------- ranks
 def totals(ranks):
@@ -1039,4 +1178,4 @@ if __name__ == "__main__":
     if not hooks() and not (WORLD and os.environ.get("DISCORD_OUTBOX")):
         print("DISCORD_HOOKS not set, skipping"); sys.exit(0)
     if job == "digest": job_news(a[0], None, True)
-    else: {"sales": job_sales, "deals": job_deals, "ranks": job_ranks, "report": job_report, "coverage": job_coverage, "news": job_news, "note": job_note, "weekly": job_weekly, "members": job_members, "covmap": job_covmap, "potd": job_potd}[job](*a)
+    else: {"sales": job_sales, "wrap": job_wrap, "deals": job_deals, "ranks": job_ranks, "report": job_report, "coverage": job_coverage, "news": job_news, "note": job_note, "weekly": job_weekly, "members": job_members, "covmap": job_covmap, "potd": job_potd}[job](*a)
