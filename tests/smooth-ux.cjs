@@ -42,7 +42,7 @@ const fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
   ok(r1.moreLast && r1.moreRows <= 1, "one Loading more row at most, and it is last");
   ok(await p.evaluate(() => !document.getElementById("tickbar")), "Big sales strip stays off the header (owner, Nov 28 2026)");
   const s = [...fr.a].sort((x, y) => x - y), jank = fr.a.filter((x) => x > 33.4).length / Math.max(1, fr.a.length);
-  ok(jank <= 0.4, "frames while scrolling: " + fr.a.length + ", median " + Math.round(s[s.length >> 1]) + " ms, 95th " + Math.round(s[Math.floor(s.length * 0.95)]) + " ms, " + Math.round(jank * 100) + "% over 33 ms");
+  ok(jank <= 0.1, "frames while scrolling (speed plan, Nov 28 2026: at most 10% over 33 ms, was 40%): " + fr.a.length + ", median " + Math.round(s[s.length >> 1]) + " ms, 95th " + Math.round(s[Math.floor(s.length * 0.95)]) + " ms, " + Math.round(jank * 100) + "% over 33 ms");
   // 2
   const lazy = await p.evaluate(() => [...document.querySelectorAll("#rows .itc img")].filter((i) => i.loading === "lazy").length);
   ok(lazy === 0, "board row icons load with their row (" + lazy + " lazy)");

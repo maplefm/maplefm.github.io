@@ -183,3 +183,7 @@ body.snf .hsearch{top:var(--snfh,52px)!important;transition:top .2s ease}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sitenav .sn-site.ssf{background:var(--card,#1d1430);border-color:var(--line,#3a3156);color:var(--ink,#eee)}}
 @media (max-width:700px){.sitenav .sn-site.ssf{flex:0 0 auto;width:auto;padding:0;border:0;background:none;height:40px}.sitenav .sn-site.ssf label{display:none}.sitenav .sn-site.ssf .ssgo{width:40px;height:40px;padding:0;justify-content:center;border-radius:999px}.sitenav .sn-site.ssf .ssgo svg{display:block}.sitenav .sn-site.ssf .ssgo span{display:none}}
 .ssf .sn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* pages fade into each other instead of flashing white between them (speed plan, Nov 28 2026; Chrome 126+, Safari 18.2+) */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
