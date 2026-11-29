@@ -19,7 +19,9 @@ const ZEN = [{ at, src: "watcher-shop", who: "ZenScanner", inbox: "zen1", day, r
     const leak = { at, src: "watcher-shop", who: "Guest-fast", inbox: "fast-zz", day, fast: 1, rows: rows("Zf", "Zenith Test Only Item", 2500, 8, 5) };
     seen.leakServed++; return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ "data/inbox.json": [win], "data/fast.json": [leak] }) }); });
   let rawOnly = false, zenEmpty = false;   // phase 4: the server board is down, so the board builds from the raw bundle
-  await ctx.route(/api\.maplefm\.gg\/data\/snap/, (r) => { seen.snap++; return rawOnly ? r.fulfill({ status: 503, body: "" }) : r.continue(); });
+  // Zenith's own server board (Nov 28 2026) is left out here so the made-up Zenith market below is what Zenith shows;
+  // tests/worlds-switch.cjs covers switching between the two server boards
+  await ctx.route(/api\.maplefm\.gg\/data\/snap/, (r) => { if (/w=zenith/.test(r.request().url())) return r.fulfill({ status: 404, body: "" }); seen.snap++; return rawOnly ? r.fulfill({ status: 503, body: "" }) : r.continue(); });
   await ctx.route(/summary-public\.json/, (r) => { seen.summary++; return rawOnly ? r.fulfill({ status: 404, body: "" }) : r.continue(); });
   await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|sitesearch\.js|advsearch\.js|kofigoal\.js|world-[a-z]+\.png)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : f.endsWith(".png") ? "image/png" : "text/html", body: fs.readFileSync(R + f) }); });
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));

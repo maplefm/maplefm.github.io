@@ -95,6 +95,10 @@ jobs:
         run: python3 tests/worlds.py
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
+      - name: Windia and Zenith switch in the page, no reload
+        run: |
+          node tests/worlds-switch.cjs chromium desktop
+          node tests/worlds-switch.cjs chromium phone
       # Nov 18: v2.0 data newer than maplestory.io (tools/gamepatch.json): new monsters reach the pages, changed
       # defense is never shown as fact, closed-test drop reports stay out
       - name: Patch data newer than the game files
