@@ -709,7 +709,14 @@ async function inboxSimple(req, env) {
   if (!/^[0-9a-f]{64}$/.test(key)) { await inboxReject(env, "simple: no key", { tool: "partner" }); return json({ error: "X-Source-Key header must be 64 hex characters you made once and keep" }, 401); }
   const body = await req.text();
   if (body.length > 200000) { await inboxReject(env, "simple: too big", { tool: "partner", id: SID }); return json({ error: "too big: send at most 200,000 characters, split bigger batches" }, 413); }
-  let b = null, perr = ""; try { b = JSON.parse(body); } catch (e) { perr = String(e && e.message || e).slice(0, 80); }
+  let b = null, perr = "", ctl = 0; try { b = JSON.parse(body); } catch (e) { perr = String(e && e.message || e).slice(0, 80); }
+  // a raw control character inside a string (a tab or line break read off the screen, a stray NUL) breaks JSON.
+  // Taken as it comes: on a failed parse, tabs and line breaks become spaces and other control characters go, then
+  // the body is read again. Outside strings a space is plain JSON whitespace, so nothing else changes (Nov 28 2026).
+  if (!b && /[\u0000-\u001f]/.test(body)) {
+    const fixed = body.replace(/[\u0000-\u001f]/g, (c) => { ctl++; return /[\t\n\r]/.test(c) ? " " : ""; });
+    try { b = JSON.parse(fixed); perr = ""; } catch (e) { ctl = 0; }
+  }
   const str = (v, n) => typeof v === "string" && v.length > 0 && v.length <= n;
   const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
   // a sender that URL-encodes its text ("Red%20Potion") gets it read as plain text: only %XX escapes are undone,
@@ -820,7 +827,7 @@ async function inboxSimple(req, env) {
     const m = { v: 3, id: sid, nm: SHOW_AS[myTag] || b.source, ign: "", ver: "simple.2", seq, k, n: parts.length, z: parts[k],
       sig: await hmacHexKey(key, [sid, seq, k, parts.length, parts[k]].join("|")), reg: key };
     // what the post said about stats, for the admin feed (unsigned): items sent with a stats object, stat names not read, popups dropped as blank
-    const sd = ["stats_sent:" + b.items.filter((it) => it && it.stats != null).length, shopX != null ? "xy:" + shopX + "," + shopY : "xy:" + (b.x === undefined ? "none" : typeof b.x)].concat(shopIgn.slice(0, 2).map((x) => "shop?" + x.slice(0, 18))).concat(blankStats ? ["stats_blank:" + blankStats] : [], [...new Set(notes.flatMap((x) => x.stats_ignored))].slice(0, 6).map((x) => "stat?" + String(x).slice(0, 18)));
+    const sd = ["stats_sent:" + b.items.filter((it) => it && it.stats != null).length, shopX != null ? "xy:" + shopX + "," + shopY : "xy:" + (b.x === undefined ? "none" : typeof b.x)].concat(shopIgn.slice(0, 2).map((x) => "shop?" + x.slice(0, 18))).concat(blankStats ? ["stats_blank:" + blankStats] : [], ctl ? ["ctl:" + ctl] : [], [...new Set(notes.flatMap((x) => x.stats_ignored))].slice(0, 6).map((x) => "stat?" + String(x).slice(0, 18)));
     if (k === 0 && (unknown.post.length || Object.keys(unknown.items).length)) m.unk = [...new Set(unknown.post.concat(Object.keys(unknown.items)))].slice(0, 20);   // for the admin feed, not signed
     if (k === 0) m.sd = sd;
     const msg = JSON.stringify(m);
