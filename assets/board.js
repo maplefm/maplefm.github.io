@@ -7,6 +7,8 @@
   var MYSRC = !ENGINE && document.currentScript ? document.currentScript.src : "";
   // The world this board shows. Windia is the server's board, the bots and every post; Zenith (opened Nov 18 2026, its
   // own economy) is built here from Zenith scans only. Picked with the World button, kept in fm-world, or ?w=zenith.
+  // Chromium (Chrome, Edge, Android) has navigator.userAgentData; styles tuned for its renderer hang off .ce
+  try { if (navigator.userAgentData) document.documentElement.classList.add("ce"); } catch (e) {}
   var WORLDS = ["Windia", "Zenith"];
   var WORLD = (function () {
     if (ENGINE) return "Windia";
