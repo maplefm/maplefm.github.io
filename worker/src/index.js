@@ -87,8 +87,9 @@ async function route(req, env, url) {
   if (p === "/admin/market/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketSync(env, mkCtx(env))); }
   if (p === "/data/fast" && req.method === "GET") return url.searchParams.get("club") ? clubFast(req, env) : publicFast(env);
   if (p === "/data/live" && req.method === "GET") return dataLive(req, env);
-  if (p === "/data/snap" && req.method === "GET") return dataSnap(env);
-  if (p === "/data/snap-status" && req.method === "GET") return json((await env.ACCOUNTS.get("snap:last", "json")) || {}, 200, { "Cache-Control": "no-store" });
+  // ?w=zenith: Zenith's own finished board, built by the pump from Zenith scans only (speed plan, Nov 28 2026)
+  if (p === "/data/snap" && req.method === "GET") return dataSnap(env, snapWorld(url));
+  if (p === "/data/snap-status" && req.method === "GET") return json((await env.ACCOUNTS.get("snap:last" + snapWorld(url), "json")) || {}, 200, { "Cache-Control": "no-store" });
   if (p === "/snap" && req.method === "POST") return snapPut(req, env);
   if (p === "/data/sig" && req.method === "GET") return dataSig(env);
   if (p === "/inbox" && req.method === "POST") return inboxPost(req, env);
@@ -1155,7 +1156,8 @@ async function same(a, b) {
 // live listings at once instead of building them on the phone. Same public view as /data/live.
 async function snapPut(req, env) {
   const want = env.INBOX_PULL_KEY || "", got = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
-  const note = (r) => env.ACCOUNTS.put("snap:last", JSON.stringify(Object.assign({ at: Date.now() }, r))).catch(() => {});
+  const w = snapWorld(new URL(req.url));
+  const note = (r) => env.ACCOUNTS.put("snap:last" + w, JSON.stringify(Object.assign({ at: Date.now() }, r))).catch(() => {});
   if (!want || got !== want) { await note({ error: "key" }); return json({ error: "no" }, 403); }
   const body = await req.text();
   // the board is kept gzipped (about a fifth of its size), so it has room to grow far past KV's 25 MiB value limit
@@ -1164,7 +1166,9 @@ async function snapPut(req, env) {
   try { sj = JSON.parse(body); if ((sj.v !== 2 && sj.v !== 3) || !sj.cols) throw 0; densify(sj); } catch (e) { await note({ error: "bad", bytes: body.length }); return json({ error: "bad" }, 400); }
   const gz = await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
   if (gz.byteLength > 24e6) { await note({ error: "size", bytes: body.length, gz: gz.byteLength }); return json({ error: "size" }, 400); }
-  await env.ACCOUNTS.put("snap:board.gz", gz);
+  await env.ACCOUNTS.put("snap:board" + w + ".gz", gz);
+  // Zenith's board is only for showing: shops, Seen in game and stat alerts stay Windia's
+  if (w) { await note({ ok: true, bytes: body.length }); return json({ ok: true, bytes: body.length, world: "Zenith" }); }
   await env.ACCOUNTS.delete("snap:board").catch(() => {});
   // shops by owner for the shop pages, and "Seen in game" on market listings
   const shopsN = await snapShops(env, sj).catch((e) => "error " + (e && e.message || e));
@@ -1174,16 +1178,18 @@ async function snapPut(req, env) {
   return json({ ok: true, bytes: body.length });
 }
 // the stored board as text: the gzipped copy, or a plain one from before it was kept gzipped
-export async function snapText(env) {
-  const gz = await env.ACCOUNTS.get("snap:board.gz", "arrayBuffer");
+// "" for Windia, "-zenith" for Zenith: the suffix of that world's stored board; any other world has none
+function snapWorld(url) { return String(url.searchParams.get("w") || "").toLowerCase() === "zenith" ? "-zenith" : ""; }
+export async function snapText(env, w = "") {
+  const gz = await env.ACCOUNTS.get("snap:board" + w + ".gz", "arrayBuffer");
   if (gz) return await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-  return await env.ACCOUNTS.get("snap:board");
+  return w ? null : await env.ACCOUNTS.get("snap:board");
 }
-async function dataSnap(env) {
-  const ck = new Request("https://archive.cache/snap?b=" + Math.floor(Date.now() / 30000));
+async function dataSnap(env, w = "") {
+  const ck = new Request("https://archive.cache/snap" + w + "?b=" + Math.floor(Date.now() / 30000));
   let hit = await caches.default.match(ck);
   if (!hit) {
-    const body = await snapText(env);
+    const body = await snapText(env, w);
     if (!body) return json({ error: "not ready" }, 404, { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
     hit = new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=30" } });
     await caches.default.put(ck, hit.clone()).catch(() => {});
