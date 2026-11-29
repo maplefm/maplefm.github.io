@@ -1791,8 +1791,8 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .wtb { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 6px; }
 .wtb h4 { margin: 0; font-family: var(--display); font-size: 1.08rem; }
 .wtb small { color: var(--muted); font-weight: 700; font-size: .8rem; }
-.lhead, .ip .lbuy .li, .ip .lsales .li { display: grid; grid-template-columns: minmax(84px, 1.1fr) 52px minmax(0, 2.6fr) minmax(118px, 1.5fr) minmax(64px, .8fr) 62px; gap: 0 10px; align-items: center; }
-.lhead.lhsales, .ip .lsales .li { grid-template-columns: minmax(84px, 1.1fr) 52px minmax(0, 2.6fr) minmax(118px, 1.5fr) minmax(64px, .8fr); }
+.lhead, .ip .lbuy .li, .ip .lsales .li { display: grid; grid-template-columns: minmax(84px, 1.1fr) 74px minmax(0, 2.6fr) minmax(118px, 1.5fr) minmax(64px, .8fr) 62px; gap: 0 10px; align-items: center; }
+.lhead.lhsales, .ip .lsales .li { grid-template-columns: minmax(84px, 1.1fr) 74px minmax(0, 2.6fr) minmax(118px, 1.5fr) minmax(64px, .8fr); }
 .lhead { padding: 0 10px; min-height: 34px; border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--panel2); }
 .lhead + .list { border-top-left-radius: 0; border-top-right-radius: 0; }
 .lsort { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-height: 34px; font: 800 .7rem var(--body); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
@@ -1860,3 +1860,19 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .pinpop.sheet .ppx { width: 44px; height: 44px; }
 @media (max-width: 640px) { .hstat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .histw .bchartw { max-width: 760px; }
+/* Nov 28 2026 fixes: the By stats icon sat on top of its text; the card's numbers fill the header's right side;
+   a Sort by menu people can see; every column heading shows it sorts */
+.search .sbtns svg, .search .advbtn svg { position: static; left: auto; }
+.ih.ihv2 { flex-wrap: wrap; align-items: center; }
+.ih.ihv2 > .hstat { margin: 0 0 0 auto; flex: 0 1 auto; }
+@media (max-width: 760px) { .ih.ihv2 > .hstat { flex: 1 1 100%; margin: 10px 0 0; } }
+.wtb { align-items: center; flex-wrap: wrap; }
+.lsortm { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 800; color: var(--muted); }
+.lsortm select { min-height: 38px; padding: 0 30px 0 12px; border: 1.5px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--ink); font: 800 .86rem var(--body); cursor: pointer; }
+.lsortm select:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.lsort { padding: 4px 8px; margin-left: -8px; border-radius: 8px; }
+.lsort:hover { background: var(--panel); }
+.lsort.on { color: var(--accent, var(--ink)); }
+.lsarr.off { opacity: .55; font-size: .72rem; }
+@media (max-width: 640px) { .lsortm { margin-left: 0; width: 100%; } .lsortm select { flex: 1; min-height: 44px; } }
+@media (max-width: 640px) { .lhead.lhbuy { display: none; } .lhead.lhbuy + .list { border-top: 1px solid var(--line); border-radius: 12px; } }
