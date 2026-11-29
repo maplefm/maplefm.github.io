@@ -150,6 +150,7 @@ FMROOM = re.compile(r"^FM\d{1,2}$")
 WORLDS = ("Zenith",)
 DROPS = {}   # why uploads or rows were dropped this run, folded into the state per day (merge)
 def drop(why, n=1): DROPS[why] = DROPS.get(why, 0) + n
+RESENT = [0]   # sold rows left out of the last publish as resends of a sale already published (see publish)
 
 
 # Posts from /inbox/simple made before Nov 28 2026 (ver "simple.1") stored the partner's per-item price as if it were
@@ -399,6 +400,31 @@ def publish(state, world=None):
         rooms = {rm for t, rm, s2 in seen.get((str(r.get("s", "")).lower(), r["c"]), ()) if abs(t - r.get("t", 0)) <= 6 * 3600}
         if len(rooms) == 1: r["r"] = rooms.pop(); r["ri"] = 1
         return r
+    # A sold slot stays in a shop until its owner collects the mesos, so a scanner who passes the shop again sends the
+    # same sale again. A watcher remembers what it sent; the partner's feed (and any sender) may not, and a resend that
+    # lands on a later day file is a second row. Within one day the copies already share a key (ident). Across days, a
+    # sold row is the same sale as one this sender already has when seller, item, price, bundle, side, stats, world
+    # and slot order all match and the earlier copy was last seen no more than 24 hours before this one was first
+    # seen. Chained, so a slot seen sold for three days is one sale. Only the first copy is published. Worked out each
+    # run, never written back (owner approved, Nov 28 2026).
+    resent = set()
+    for sid, me in state.get("ids", {}).items():
+        last = {}
+        for key in sorted(me["docs"]):
+            if not key.endswith("|watcher-shop"): continue
+            for k in sorted(me["docs"][key]["rows"]):
+                r = me["docs"][key]["rows"][k]
+                if not r.get("so"): continue
+                sk = json.dumps([str(r.get("s", "")).lower(), r.get("i"), r.get("p"), r.get("q", 1), r.get("k", ""),
+                                 r.get("_o", 0), r.get("w") or "", r.get("x")], sort_keys=True)
+                t0, t1 = int(r.get("fs") or r.get("t") or 0), int(r.get("t") or 0)
+                prev = last.get(sk)
+                if prev is not None and prev[0] != key and 0 <= t0 - prev[1] <= 86400:
+                    resent.add((sid, key, k))
+                    last[sk] = (prev[0], max(prev[1], t1))
+                else:
+                    last[sk] = (key, t1)
+    RESENT[0] = len(resent)
     out = []
     for sid, me in state.get("ids", {}).items():
         total = 0
@@ -407,7 +433,7 @@ def publish(state, world=None):
             doc = me["docs"][key]
             rows = []
             for k in sorted(doc["rows"]):              # a fixed order, so an unchanged copy writes the same file
-                if doc["rows"][k].get("w") != world: continue
+                if doc["rows"][k].get("w") != world or (sid, key, k) in resent: continue
                 r = dict(doc["rows"][k]); r.pop("_o", None)
                 rows.append(infer(r, sid) if src == "watcher-shop" else r)
             if not rows and (world or doc["rows"]): continue   # every row was another world's
@@ -459,6 +485,7 @@ def main():
         json.dump(wd, open(out.replace(".json", "-" + w.lower() + ".json"), "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
         if wd: print(w + ":", len(wd), "documents,", sum(len(d["rows"]) for d in wd), "rows")
     print(len(docs), "documents,", sum(len(d["rows"]) for d in docs), "rows, from", len(state.get("ids", {})), "watchers")
+    print("resent sold slots left out:", RESENT[0])
     if SIMPLE1_FIXED[0]: print("simple.1 rows given price x quantity:", SIMPLE1_FIXED[0])
 
 
