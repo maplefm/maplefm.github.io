@@ -32,3 +32,4 @@ const pw = require('playwright'); const { devices } = pw; const chromium = pw[pr
 // run 2026-11-29T00:24:46Z: item card option A
 // live check 2026-11-29T03:36:00Z: equip overhaul and pill fix
 // live check 2026-11-29T03:52:02Z: header mix
+// live check 2026-11-29T05:15:01Z: speed 1 and 2
