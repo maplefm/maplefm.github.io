@@ -4766,7 +4766,7 @@
   function mktLoad() {
     if (MKT.L && Date.now() - MKT.at < 60000) return Promise.resolve(MKT.L);
     if (MKT.p) return MKT.p;
-    MKT.p = fetch("https://api.maplefm.gg/market").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { MKT.p = null; MKT.at = Date.now(); MKT.L = j && j.listings || []; return MKT.L; })
+    MKT.p = fetch("https://api.maplefm.gg/market?world=" + WORLD).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { MKT.p = null; MKT.at = Date.now(); MKT.L = j && j.listings || []; return MKT.L; })
       .catch(function () { MKT.p = null; return MKT.L || []; });
     return MKT.p;
   }
@@ -6348,7 +6348,7 @@
     var apply = function (d) {
       if (seq !== WSWITCH) return;
       if (!d) { worldGo(w); return; }
-      WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d;
+      WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; MKT.L = null; MKT.at = 0;   // the player market is per world too
       try { localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (w === "Windia" ? "" : "?w=" + w.toLowerCase()) + location.hash); } catch (e) {}
       FRESH_KEYS = {}; FRESH_T = 0; DIRTY = false; SIDX = null; lastBuild = Date.now(); worldUi(); render(); ev("#world:" + w);
       if (cardOpen() && state.sel) renderItem();
