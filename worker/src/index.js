@@ -1201,7 +1201,7 @@ async function dataSnap(env, w = "") {
 
 // Mega Deals holders see a deal first; everyone else gets it 10 minutes later. The board hides those listings on
 // the page too, but the raw data now leaves them out as well, so nobody can read them out of the download.
-const HOLD_S = 600, HOLD_CUT = 0.8;
+const HOLD_S = 600, HOLD_CUT = 0.75;   // 25% under: the Mega Deals line everywhere (owner, Nov 29 2026)
 // GET /data/fast: shop listings that came in during the last 20 minutes and aren't in the board yet (the fast lane),
 // for visitors on the server-built board, which only refreshes after a pump pass. Deals 20%+ under typical are held
 // back for their first 10 minutes, as on the board, so Club and Mega Deals keep their head start. Shop rows only,
