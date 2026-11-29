@@ -11,6 +11,26 @@
   var on = function () { if (ready()) { document.removeEventListener("visibilitychange", on); document.removeEventListener("prerenderingchange", on); go(); } };
   if (ready()) go();
   else { document.addEventListener("visibilitychange", on); document.addEventListener("prerenderingchange", on); }
+  // How long real visits wait (speed plan, Nov 28 2026): the page kind, phone or desktop, and four numbers in ms,
+  // sent once when the visit ends. No page address, no search, nothing about the person.
+  (function () {
+    if (document.prerendering) return;
+    var worst = 0, sentS = false;
+    try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (e.interactionId && e.duration > worst) worst = e.duration; }); }).observe({ type: "event", durationThreshold: 40, buffered: true }); } catch (e) {}
+    var lcp = 0; try { new PerformanceObserver(function (l) { var es = l.getEntries(); if (es.length) lcp = es[es.length - 1].startTime; }).observe({ type: "largest-contentful-paint", buffered: true }); } catch (e) {}
+    function kind() { var p = location.pathname; return p === "/" || p === "/index.html" ? "board" : /^\/item\//.test(p) ? "item" : /^\/quest\//.test(p) ? "quest" : /^\/(map|maps)\//.test(p) || p === "/map.html" ? "map" : /^\/monster/.test(p) ? "monster" : /^\/market/.test(p) ? "market" : "other"; }
+    function speed() {
+      if (sentS) return; sentS = true;
+      try {
+        var n = performance.getEntriesByType("navigation")[0] || {}, f = performance.getEntriesByName("first-contentful-paint")[0];
+        var t0 = window.FM_T0 || {}, dv = matchMedia("(pointer: coarse)").matches || innerWidth <= 700 ? "m" : "d";
+        var d = JSON.stringify({ k: kind(), dv: dv, fcp: f ? Math.round(f.startTime) : null, lcp: lcp ? Math.round(lcp) : null, load: n.loadEventEnd ? Math.round(n.loadEventEnd) : null, inp: worst ? Math.round(worst) : 0, board: t0.live || null });
+        if (navigator.sendBeacon) navigator.sendBeacon("https://api.maplefm.gg/speed", new Blob([d], { type: "text/plain" }));
+      } catch (e) {}
+    }
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") speed(); });
+    addEventListener("pagehide", speed);
+  })();
   function send() {
   if (!ready()) { started = false; on(); if (!started) { document.addEventListener("visibilitychange", on); document.addEventListener("prerenderingchange", on); } return; }
   try {

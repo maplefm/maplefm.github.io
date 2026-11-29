@@ -111,6 +111,8 @@ async function route(req, env, url) {
   // the meso coin emoji for Discord posts made outside the Worker (the site's webhook posts)
   if (p === "/public/coin" && req.method === "GET") return json({ coin: await coinE(env) }, 200, { "Cache-Control": "public, max-age=3600", "Access-Control-Allow-Origin": "*" });
   if (p === "/hit" && req.method === "POST") return hit(req, env);
+  if (p === "/speed" && req.method === "POST") return speedPost(req, env);
+  if (p === "/admin/speed" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return speedReport(env, Math.min(30, Math.max(1, Number(url.searchParams.get("d")) || 1))); }
   if (p === "/reddit/push" && req.method === "POST") return redditPush(req, env);
   if (p === "/admin/reddit" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); const st = (await env.ACCOUNTS.get("reddit:state", "json")) || {}; if (url.searchParams.get("log")) return json((await env.ACCOUNTS.get("reddit:log", "json")) || []); return json({ at: st.at, lastOk: st.lastOk, status: st.status, fails: st.fails, seen: (st.seen || []).length }, 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/live-feed" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return adminLiveFeed(env, url); }
@@ -2520,6 +2522,44 @@ async function hit(req, env) {
   const anon = /^#find:/.test(page);
   await logHit(env, page, ref, tag, anon ? "" : ip, b.ret === 1 ? 1 : b.ret === 0 ? 0 : null, anon);
   return ok;
+}
+// Real visitors' waits (speed plan, Nov 28 2026): page kind, phone or desktop, and first paint, largest paint, load,
+// the slowest tap, and for the board the time to the live board, all in ms. Counted into buckets per day; nothing else
+// about the visit is kept. /admin/speed?d=7 gives the 75th percentile of each.
+const SPEED_B = [100, 200, 300, 500, 800, 1200, 2000, 3000, 5000, 8000, 15000, 1e9];
+let SPEED_READY = false;
+async function speedPost(req, env) {
+  const ok = new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": "*" } });
+  const ua = req.headers.get("User-Agent") || "", ip = req.headers.get("CF-Connecting-IP") || "";
+  if (!env.INBOX_DB || !ua || /bot|crawl|spider|slurp|headless|preview|lighthouse|playwright|python|curl/i.test(ua)) return ok;
+  if (overLimit("speed:" + ip, 30, 60)) return ok;
+  if (HOSTING.test(String((req.cf && req.cf.asOrganization) || ""))) return ok;
+  let b = {}; try { b = JSON.parse((await req.text()).slice(0, 600)); } catch (e) { return ok; }
+  const k = /^(board|item|quest|map|monster|market|other)$/.test(b.k) ? b.k : "other", dv = b.dv === "m" ? "m" : "d";
+  const day = new Date().toISOString().slice(0, 10);
+  if (!SPEED_READY) { await env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS speed (day TEXT, k TEXT, dv TEXT, m TEXT, b INTEGER, n INTEGER, PRIMARY KEY (day, k, dv, m, b))").run(); SPEED_READY = true; }
+  const st = [];
+  for (const m of ["fcp", "lcp", "load", "inp", "board"]) {
+    const v = Number(b[m]); if (!(v >= 0 && v < 600000) || (m === "board" && k !== "board")) continue;
+    const bi = SPEED_B.findIndex((x) => v <= x);
+    st.push(env.INBOX_DB.prepare("INSERT INTO speed (day, k, dv, m, b, n) VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT (day, k, dv, m, b) DO UPDATE SET n = n + 1").bind(day, k, dv, m, bi));
+  }
+  if (st.length) await env.INBOX_DB.batch(st).catch(() => {});
+  return ok;
+}
+async function speedReport(env, days) {
+  if (!env.INBOX_DB) return json({ error: "no db" }, 503);
+  const since = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
+  const r = await env.INBOX_DB.prepare("SELECT k, dv, m, b, SUM(n) n FROM speed WHERE day >= ? GROUP BY k, dv, m, b").bind(since).all().catch(() => ({ results: [] }));
+  const g = {};
+  for (const x of r.results || []) { const key = x.k + "|" + x.dv + "|" + x.m; (g[key] || (g[key] = [])).push([x.b, x.n]); }
+  const out = {};
+  for (const [key, arr] of Object.entries(g)) {
+    arr.sort((a, b) => a[0] - b[0]); const tot = arr.reduce((t, x) => t + x[1], 0); let c = 0, p75 = null;
+    for (const [bi, n] of arr) { c += n; if (p75 == null && c >= tot * 0.75) p75 = SPEED_B[bi]; }
+    const [k, dv, m] = key.split("|"); ((out[k] || (out[k] = {}))[dv === "m" ? "phone" : "desktop"] || (out[k][dv === "m" ? "phone" : "desktop"] = {}))[m] = { visits: tot, p75_under_ms: p75 };
+  }
+  return json({ since, days, pages: out }, 200, { "Cache-Control": "no-store" });
 }
 // Sold buttons: players mark a listing in Where to buy as sold. One vote per person per listing (a scrambled
 // address, never the address itself). The site hides a listing once enough people mark it and no scan has seen it
