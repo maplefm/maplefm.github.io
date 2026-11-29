@@ -1,6 +1,6 @@
 // Worlds on Discord (Nov 29 2026): world channels gated by role, mega-deals by the world's Mega Deals role, feeds read
 // only, the bot always able to post, and nothing found by channel name.
-import { worldOverwrites, channelWorld, memberWorlds, P } from "../worker/src/worlds.js";
+import { worldOverwrites, channelWorld, memberWorlds, syncWorldRoles, P } from "../worker/src/worlds.js";
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x, (k, v) => typeof v === "bigint" ? String(v) : v))); if (!c) fails++; };
 const ids = { guild: "G", bot: "BOT", roles: { Windia: "W", Zenith: "Z", Both: "B", mega: { Windia: "MW", Zenith: "MZ" }, club: "CLUB" }, oldMega: ["MEGA"] };
 const get = (o, id) => o.find((x) => x.id === id) || { allow: 0n, deny: 0n };
@@ -43,4 +43,20 @@ ok("member worlds: none -> Windia", JSON.stringify(memberWorlds(w, [])) === '["W
 ok("member worlds: Zenith", JSON.stringify(memberWorlds(w, ["Z"])) === '["Zenith"]');
 ok("member worlds: Both", JSON.stringify(memberWorlds(w, ["B"])) === '["Windia","Zenith"]');
 ok("member worlds: Windia and Zenith roles -> both", JSON.stringify(memberWorlds(w, ["W", "Z"])) === '["Windia","Zenith"]');
+// role sync rides out Discord's rate limit: a 429 waits retry_after and tries again instead of counting a failure
+{
+  const kv = { "worlds:ids": JSON.stringify({ canList: true, at: 2000000000, roles: { Windia: "W", Zenith: "Z", Both: "B", megaDeals: "MEGA", mega: { Windia: "MW", Zenith: "MZ" } } }) };
+  const env = { DISCORD_BOT_TOKEN: "x", ACCOUNTS: { get: async (k, t) => kv[k] ? (t === "json" ? JSON.parse(kv[k]) : kv[k]) : null } };
+  const members = [{ user: { id: "1" }, roles: [], joined_at: "2026-01-01T00:00:00Z" }, { user: { id: "2" }, roles: ["MEGA", "B"], joined_at: "2026-01-01T00:00:00Z" }];
+  let calls = 0, limited = 0; const waits = [];
+  globalThis.fetch = async (url, init) => {
+    if (url.includes("/members?")) return { ok: true, status: 200, json: async () => url.includes("after=0") ? members : [] };
+    calls++;
+    if (calls % 2 === 1) { limited++; return { ok: false, status: 429, headers: { get: () => null }, json: async () => ({ retry_after: 0.5 }) }; }
+    return { ok: true, status: 204 };
+  };
+  const r = await syncWorldRoles(env, "G", { sleep: async (ms) => { waits.push(ms); } });
+  ok("role sync retries after a rate limit and nothing fails", r.failed === 0 && r.changed === 3 && limited === 3, { r, limited });
+  ok("and waits what Discord asked", waits.length === 3 && waits.every((x) => x >= 500 && x < 1000), waits);
+}
 process.exit(fails ? 1 : 0);

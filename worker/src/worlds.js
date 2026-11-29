@@ -196,7 +196,18 @@ export async function syncWorldRoles(env, guild, opts) {
   const w = await worldIds(env); if (!w || !w.canList) return { skipped: "no member list" };
   const R = w.roles, H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN };
   let after = "0", n = 0, changed = 0, failed = 0;
-  const put = async (uid, rid, on) => { const r = await fetch(`${API}/guilds/${guild}/members/${uid}/roles/${rid}`, { method: on ? "PUT" : "DELETE", headers: H }); if (r.ok) changed++; else failed++; };
+  // Discord rate-limits role changes: on a 429 wait the retry_after it gives (capped) and try again, up to 3 times
+  const wait = opts.sleep || ((ms) => new Promise((res) => setTimeout(res, ms)));
+  const put = async (uid, rid, on) => {
+    for (let i = 0; i < 4; i++) {
+      const r = await fetch(`${API}/guilds/${guild}/members/${uid}/roles/${rid}`, { method: on ? "PUT" : "DELETE", headers: H });
+      if (r.ok) { changed++; return; }
+      if (r.status !== 429 || i === 3) break;
+      let ra = 1; try { ra = Number((await r.json()).retry_after) || Number(r.headers.get("retry-after")) || 1; } catch (e) {}
+      await wait(Math.min(ra, 10) * 1000 + 50);
+    }
+    failed++;
+  };
   for (;;) {
     const r = await fetch(`${API}/guilds/${guild}/members?limit=1000&after=${after}`, { headers: H });
     if (!r.ok) return { error: r.status };
