@@ -106,7 +106,7 @@ jobs:
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
-        run: python3 tests/bigsales.py
+        run: python3 tests/bigsales.py && python3 tests/wrap.py
       - name: The partner's reads count as several viewers (big sales and Mega Deals)
         run: python3 tests/partner-deals.py && python3 tests/deal-hold.py
       - name: Mega Deals post as forum threads (pump and Worker), and still post to a text channel
