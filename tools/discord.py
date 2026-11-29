@@ -265,11 +265,11 @@ SUR_TITLE = {"above": "Sold well above usual", "record": "Record sale", "first":
 
 def note_surprises(data_dir, found, hiw, now):
     """Every surprise sale, posted to the server or not (the daily cap), for the item-page record line and the Worker's
-    DMs to people who star the item (Nov 29 2026). records[-zenith].json keeps each item's record sale for good;
+    DMs to people who star the item (Nov 29 2026). records-<world>.json keeps each item's record sale for good;
     discord_surprises.json keeps the last 6 hours for the DMs."""
     if not found: return
     w = WORLD or "Windia"
-    rp = os.path.join(data_dir, "records" + ("-" + w.lower() if WORLD else "") + ".json")
+    rp = os.path.join(data_dir, "records-" + w.lower() + ".json")     # one rule for every world (item/live.js)
     recs = load(rp, {})
     sp = os.path.join(data_dir, "discord_surprises.json")
     box = [x for x in load(sp, []) if isinstance(x, dict) and now - int(x.get("t") or 0) < 6 * 3600]

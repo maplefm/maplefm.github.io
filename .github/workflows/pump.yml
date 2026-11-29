@@ -94,13 +94,13 @@ jobs:
             cd "$PUB"
             git reset -q --hard origin/live
             git rm -q --ignore-unmatch data/*.enc data/live.json
-            for f in summary-public summary-zenith-public ranks report credits names covhours health lifetime-public records records-zenith; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
+            for f in summary-public summary-zenith-public ranks report credits names covhours health lifetime-public; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
             for f in /tmp/arch/data/*-icons.json; do [ -f "$f" ] && cp "$f" data/; done
             sig=$(cat /tmp/arch/data/watcher*.json /tmp/arch/data/streams.json /tmp/arch/data/streams-vods.json /tmp/arch/data/inbox.json 2>/dev/null | sha1sum | cut -c1-12)
             if [ "$sig" != "$lastsig" ]; then echo "{\"at\":$(date +%s%3N),\"v\":\"$sig\"}" > data/live.sig; lastsig="$sig"; fi
             git add -A data
             git add -f data/covhours.json data/health.json data/lifetime-public.json data/summary-zenith-public.json 2>/dev/null || true
-            for f in records records-zenith; do [ -f data/$f.json ] && git add -f data/$f.json; done; true   # ignored by the live branch's .gitignore otherwise
+            for f in /tmp/arch/data/records-*.json; do [ -f "$f" ] && cp "$f" data/ && git add -f "data/$(basename "$f")"; done; true   # ignored by the live branch's .gitignore otherwise
             if ! git diff --cached --quiet; then
               git commit -q -m "Live pump: prices and ranks"
               for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
