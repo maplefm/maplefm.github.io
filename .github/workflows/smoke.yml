@@ -97,6 +97,8 @@ jobs:
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
         run: python3 tests/bigsales.py
+      - name: The partner's reads count as several viewers (big sales and Mega Deals)
+        run: python3 tests/partner-deals.py
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
       - name: Windia and Zenith switch in the page, no reload
