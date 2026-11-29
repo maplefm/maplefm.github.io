@@ -1663,7 +1663,7 @@
   }
   // header: how many people are in the Discord and how many are on right now
   fetch("https://api.maplefm.gg/public/stats").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    if (!j || !j.members || j.members < 25) return; var c = $("disccnt");   // a tiny number reads as an empty room; show it once the server has some people in it c.textContent = " " + fmt(j.members) + (j.online ? " · " + fmt(j.online) + " on" : ""); c.hidden = false;
+    if (!j || !j.members || j.members < 25 || !$("disccnt") || !$("discpill")) return; var c = $("disccnt");   // a tiny number reads as an empty room; show it once the server has some people in it c.textContent = " " + fmt(j.members) + (j.online ? " · " + fmt(j.online) + " on" : ""); c.hidden = false;
     $("discpill").title = fmt(j.members) + " in the Club FM Discord, " + fmt(j.online) + " online now. Price checks, scanner help, and the live feed.";
   }).catch(function () {});
   // One walk over every listing per board (redone after a minute, since "live" and "today" move with the clock),
@@ -5126,12 +5126,13 @@
   }
   function livePill() {
     if (!D) return;
-    if (D.preview) { $("livepill").classList.add("stale"); $("livetxt").textContent = MEMBER === false ? "Prices updated " + ago(D.at) : "Loading"; return; }
-    var lastT = (Lstat() || {}).lastT || 0;
-    var stale = !lastT || Date.now() - lastT > 20 * 6e4;
+    // Live while the newest scan is under 30 minutes old (green), Delayed after that (yellow); the age is in the tooltip
+    // (owner's header, Nov 28 2026)
+    var lastT = D.preview ? D.at || 0 : (Lstat() || {}).lastT || 0;
+    var stale = !lastT || Date.now() - lastT > 30 * 6e4;
     $("livepill").classList.toggle("stale", stale);
-    $("livetxt").textContent = lastT ? "Updated " + ago(lastT).replace("just now", "just now") : "No scans yet";
-    $("livepill").title = stale ? "No watcher has published in the last 20 minutes" : "A watcher is scanning now";
+    $("livetxt").textContent = !lastT ? "No scans yet" : stale ? "Delayed" : "Live";
+    $("livepill").title = lastT ? (stale ? "No new scans in the last 30 minutes. " : "Players are scanning now. ") + "Newest scan " + ago(lastT) + "." : "No scans yet";
   }
 
   // ---------- events

@@ -162,15 +162,21 @@
     dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
     dlg.addEventListener("close", function () { document.documentElement.classList.remove("ss-open"); });
   }
-  function open() {
+  function open(text) {
     if (!dlg) build();
     if (!dlg.open) { dlg.showModal(); document.documentElement.classList.add("ss-open"); }
-    inp.focus(); inp.select();
+    if (typeof text === "string") { inp.value = text; inp.focus(); try { inp.setSelectionRange(text.length, text.length); } catch (e) {} }
+    else { inp.focus(); inp.select(); }
     list.textContent = ""; list.appendChild(el("p", "ss-hint", "Loading…"));
     load().then(function () { search(inp.value); }).catch(function () { list.textContent = ""; list.appendChild(el("p", "ss-hint", "The site search didn't load. Check your connection and try again.")); });
   }
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-sitesearch]"); if (b) { e.preventDefault(); open(); } });
   // the index loads as soon as someone heads for the button, so the first results show at once
   ["pointerover", "focusin", "touchstart"].forEach(function (t) { document.addEventListener(t, function (e) { if (e.target.closest && e.target.closest("[data-sitesearch]")) load().catch(function () {}); }, { passive: true }); });
+  // the site search box in the header (and the menu row on other pages): typing in it carries on in the search
+  // window with the text so far, and Search opens it with whatever is typed
+  document.addEventListener("input", function (e) { var t = e.target; if (t && t.matches && t.matches("[data-ssin]") && t.value) { var v = t.value; t.value = ""; open(v); } });
+  document.addEventListener("submit", function (e) { var f = e.target; if (f && f.matches && f.matches("[data-ssform]")) { e.preventDefault(); var i = f.querySelector("[data-ssin]"); var v = i ? i.value : ""; if (i) i.value = ""; open(v); } });
+  ["pointerover", "focusin", "touchstart"].forEach(function (t) { document.addEventListener(t, function (e) { if (e.target.closest && e.target.closest("[data-ssform]")) load().catch(function () {}); }, { passive: true }); });
   window.fmSiteSearch = open;
 })();

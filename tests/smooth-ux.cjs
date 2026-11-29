@@ -40,7 +40,7 @@ const fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
   ok(r1.n > r0.n, "more rows arrive while scrolling (" + r0.n + " → " + r1.n + ")");
   ok(r1.uniq === r1.n, "no row shows twice (" + r1.uniq + " of " + r1.n + " distinct)");
   ok(r1.moreLast && r1.moreRows <= 1, "one Loading more row at most, and it is last");
-  ok(fr.still > 0, "Big sales strip holds still during the scroll (" + fr.still + " frames)");
+  ok(await p.evaluate(() => !document.getElementById("tickbar")), "Big sales strip stays off the header (owner, Nov 28 2026)");
   const s = [...fr.a].sort((x, y) => x - y), jank = fr.a.filter((x) => x > 33.4).length / Math.max(1, fr.a.length);
   ok(jank <= 0.4, "frames while scrolling: " + fr.a.length + ", median " + Math.round(s[s.length >> 1]) + " ms, 95th " + Math.round(s[Math.floor(s.length * 0.95)]) + " ms, " + Math.round(jank * 100) + "% over 33 ms");
   // 2
@@ -49,12 +49,6 @@ const fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
   // 3: back at the top, the strip slides again
   await p.evaluate(() => window.scrollTo(0, 0)); if (!PHONE) await p.evaluate(() => { const t = document.querySelector("#prices-view .tbox"); if (t) t.scrollTop = 0; });
   // the strip slides again 250 ms after the scroll stops; a slow CI runner can take a few seconds to say it is back in view
-  let still = true;
-  // a touch fling or rows still landing can carry the page a few px past the top again (CI saw y 35, strip fully above
-  // the screen, rightly still): put it back at the top on each look so the check is about the strip, not the scroll
-  for (let k = 0; k < 10 && still !== false; k++) { await p.waitForTimeout(500); still = await p.evaluate(() => { if (window.scrollY > 0) window.scrollTo(0, 0); const t = document.getElementById("tickbar"); return t ? t.classList.contains("still") : null; }); }
-  const why = still === false ? "" : await p.evaluate(() => { const t = document.getElementById("tickbar"); const r = t && t.getBoundingClientRect(); return JSON.stringify({ y: window.scrollY, top: r && Math.round(r.top), h: r && Math.round(r.height), vh: innerHeight, scrolling: document.documentElement.classList.contains("fm-scrolling"), cls: t && t.className }); });
-  ok(still === false, "Big sales strip slides again once the scroll stops and it is in view" + (why ? " | " + why : ""));
   // 4: a search typed while rows are still arriving
   await swipe(3);
   await p.fill("#q", "gloves"); await p.waitForTimeout(2000);
