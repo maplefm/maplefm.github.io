@@ -1391,9 +1391,9 @@
       it.lastSale = it.sales[0] || null;
       it.vol = it.sales.reduce(function (a, x) { return a + x.p; }, 0);
       it.bid = it.bids.length ? Math.max.apply(null, it.bids.map(function (x) { return x.u; })) : 0;
-      // Mega Deals first: a listing priced 20% or more under typical stays off the public board for its first 10 minutes,
+      // Mega Deals first: a listing priced 25% or more under typical stays off the public board for its first 10 minutes,
       // so Club and Mega Deals holders see it first. Then it goes public.
-      var fresh = it.asks.filter(function (x) { if (!DEALS_ON && it.typ && x.u < it.typ * 0.8 && now - x.t < HOLD) { HELD = Math.min(HELD, x.t + HOLD); return false; } return (latest - x.t <= DAY || now - x.t <= DAY) && !(x.chat && it.typ && x.u < it.typ * 0.3) && !(it.typ >= 2000 && x.u < it.typ * 0.03); })   // "1 for 1 mesos" on a 20K item is a misread
+      var fresh = it.asks.filter(function (x) { if (!DEALS_ON && it.typ && x.u < it.typ * 0.75 && now - x.t < HOLD) { HELD = Math.min(HELD, x.t + HOLD); return false; } return (latest - x.t <= DAY || now - x.t <= DAY) && !(x.chat && it.typ && x.u < it.typ * 0.3) && !(it.typ >= 2000 && x.u < it.typ * 0.03); })   // "1 for 1 mesos" on a 20K item is a misread
         .sort(function (a, b) { return a.u - b.u || b.t - a.t; });
       // Cheapest now: the lowest listing seen in the last day whose shop nobody has seen since without it. The more
       // people scan, the sooner a sold or pulled listing is caught missing, so this stays fresh as scanners grow.
@@ -5003,7 +5003,7 @@
     if (!DEALS_ON) { $("alert").hidden = true; return; }
     // A deal is a listing from the last 10 minutes you can flip for real money:
     // 1. profit = (typical less 5%, so the relist sells) minus their price, times how many are in the row; at least MINPROF;
-    // 2. and at least 20% under typical, so normal price swings on pricey items don't set it off;
+    // 2. and at least 25% under typical, the Mega Deals line, so normal price swings on pricey items don't set it off;
     // 3. the item sold at least 3 times in the last 7 days, so it turns around fast;
     // 4. anything under its NPC price always counts (profit from selling to the store), from 1K up;
     // 5. more than 85% under typical is usually a misread or a spot holder: listed with a "check" tag, never pinged.
@@ -5030,7 +5030,7 @@
       var off = ref ? 1 - l.u / ref : 0;
       var r = { l: l, typ: ref, off: off, profit: 0, why: "", check: false, roll: g };
       if (npcGain >= 1000 && npcGain >= flip) { r.profit = npcGain; r.why = "NPC buys at " + M(vp); }
-      else if (i.typ && i.kind === "sale" && sold7 >= 3 && off >= 0.2 && flip >= MINPROF && (g != null || firm(i))) {   // a flagged, rough or thin price is never a deal
+      else if (i.typ && i.kind === "sale" && sold7 >= 3 && off >= 0.25 && flip >= MINPROF && (g != null || firm(i))) {   // a flagged, rough or thin price is never a deal
         if (i.equip && g == null) r.lowFlip = i.bands ? (i.bands.lo * (1 - FASTPCT / 100) - l.u) * q : null;
         r.profit = flip; r.why = Math.round(off * 100) + "% under " + M(ref) + (i.equip ? (g == null ? " if average roll" : g === 0 ? " for an average roll" : " for a " + (g > 0 ? "+" : "") + g + " roll") : ""); r.check = off > 0.85 || (l.chat && off > 0.7) || i.check || (i.equip && g == null && i.unreadTyp);
         // the going rate, not a deal: 3 or more other sellers in the last day ask within 25% of this price

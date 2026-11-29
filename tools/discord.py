@@ -202,6 +202,13 @@ def firm(it):
     return bool(it) and it.get("kind") == "sale" and bool(it.get("typ")) and not it.get("check") and it.get("conf") != "lead" \
         and not any(str(f).startswith("Rough price") for f in (it.get("flags") or [])) and (it.get("salesN") or 0) >= 3
 
+def partner_names(data_dir):
+    """Names the owner's partner scans under (data/pay.json unpaid_tags). His reads count as if several viewers saw them:
+    the owner's call (Nov 29 2026), on 99.93% accuracy over 71,914 rows that day."""
+    try: tags = {str(t)[:4] for t in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "pay.json"))).get("unpaid_tags") or []}
+    except Exception: tags = set()
+    return {str(w).lower() for w, d in scan_docs(data_dir) if str(d.get("inbox") or "").replace("fast-", "")[:4] in tags}
+
 def job_sales(data_dir, state_path):
     st = load(state_path, {})
     # a big sale posts only for an item whose name and price the board is sure of (a cut-off scroll name read as the
@@ -224,13 +231,14 @@ def job_sales(data_dir, state_path):
     # they're made, so a sale that reached us after the file's time was never posted (10 of 39 qualifying sales Nov 22
     # to 29, Steel Slain at 2,050,000 among them). "seen" keeps each sale to one post.
     run = set()
+    partner = partner_names(data_dir)
     for who, d in scan_docs(data_dir):
         try: at = int(datetime.datetime.fromisoformat(d["at"]).timestamp())
         except Exception: at = 0
         latest = max(latest, at)
         # watcher shop scans only: stream captures are OCR and misread names and prices now and then
         if not str(d.get("src", "")).startswith("watcher") or "chat" in str(d.get("src", "")): continue
-        club = who in ("Maya", "Jack", "Matt", "Jimmy")
+        club = who in ("Maya", "Jack", "Matt", "Jimmy") or str(who).lower() in partner
         for r in d["rows"]:
             if not r.get("so") or r.get("k") == "b": continue
             p = int(r.get("p") or 0)
@@ -598,6 +606,7 @@ def job_deals(data_dir, summary_path, state_path):
     except Exception: unpaid_tags = set()
     for w0, d0 in scan_docs(data_dir):
         if str(d0.get("inbox") or "").replace("fast-", "")[:4] in unpaid_tags: trust.add(str(w0).lower())
+    partner = partner_names(data_dir)
     def may_ping(who):
         k = f"{day}|{str(who).lower()}"
         return str(who).lower() in trust and pinged.get(k, 0) < PING_CAP
@@ -635,7 +644,7 @@ def job_deals(data_dir, summary_path, state_path):
             if it.get("basis") not in ("24h", "3d"): continue              # a typical that rests on 3+ sales in 3 days
             tw = [str(w).lower() for w in (it.get("typWho") or [])]
             if not tw or not may_ping(who): continue                       # a trusted price and a trusted caller
-            if len(tw) == 1 and tw[0] == str(who).lower(): continue       # the one person who set the price can't also call the deal
+            if len(tw) == 1 and tw[0] == str(who).lower() and tw[0] not in partner: continue   # the one person who set the price can't also call the deal (the partner can)
             u, q, typ = int(r.get("p") or 0), int(r.get("q") or 1), float(it["typ"])
             if u <= 0: continue
             off = 1 - u / typ
@@ -664,7 +673,7 @@ def job_deals(data_dir, summary_path, state_path):
             rw = [str(w).lower() for w in (d.get("who") or [])]
             by = str(d.get("by") or "")
             if not rw or not may_ping(by): continue
-            if len(rw) == 1 and rw[0] == by.lower(): continue   # same person priced the roll and caught the deal
+            if len(rw) == 1 and rw[0] == by.lower() and rw[0] not in partner: continue   # same person priced the roll and caught the deal (the partner can)
             g = d.get("g") if isinstance(d.get("g"), (int, float)) else 0
             roll = (f'{d.get("k")} {d.get("v")}' if d.get("k") and d.get("v") is not None else ("average roll" if not g else "roll"))
             roll += f' ({"+" if g > 0 else ""}{int(g)})' if g else ""

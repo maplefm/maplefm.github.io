@@ -609,9 +609,9 @@ export async function marketSync(env, ctx) {
 }
 
 // ---------------------------------------------------------------- deal alerts
-// A member listing 20% or more under the board's typical goes to #mega-deals right away, and to everyone who stars
+// A member listing 25% or more under the board's typical goes to #mega-deals right away, and to everyone who stars
 // that item on the board. Equips listed with stats aren't compared: their typical is for a clean one.
-const DEAL_CUT = 0.8;
+const DEAL_CUT = 0.75;   // 25% under, the same line as the scanners' Mega Deals (owner, Nov 29 2026)
 async function channelByName(env, name) {
   const k = "ch:" + name; let id = await env.ACCOUNTS.get(k);
   if (id) return id === "-" ? "" : id;

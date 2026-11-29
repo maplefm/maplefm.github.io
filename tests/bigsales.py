@@ -45,5 +45,15 @@ dc.job_sales(data, st2)
 ok("first run on the new rule posts nothing from the backlog", not sent, sent)
 dc.job_sales(data, st2)
 ok("and doesn't post it later either", not sent, sent)
+# the owner's partner counts as several viewers: his sale posts with nobody else seeing the listing; anyone else's waits
+sent.clear()
+st3 = os.path.join(tmp, "s3.json"); json.dump({"sales_mark": now - 600, "sales_v2": now - 7200}, open(st3, "w"))
+tag = json.load(open(os.path.join(ROOT, "data", "pay.json")))["unpaid_tags"][0]
+at = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 3600))
+json.dump([{"at": at, "src": "watcher-shop", "who": "Partner", "inbox": tag + "aaaa", "rows": [row("PSolo", "Item3", 700000, 600)]},
+           {"at": at, "src": "watcher-shop", "who": "Zik", "rows": [row("ZSolo", "Item4", 650000, 600)]}], open(os.path.join(data, "inbox.json"), "w"))
+dc.job_sales(data, st3)
+ok("the partner's sale posts on his read alone", any("PSolo" in x[1] for x in sent), sent)
+ok("another scanner's lone read still waits for a second viewer", not any("ZSolo" in x[1] for x in sent), sent)
 shutil.rmtree(tmp, ignore_errors=True)
 sys.exit(1 if fails else 0)
