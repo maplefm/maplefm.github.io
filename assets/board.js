@@ -4324,7 +4324,7 @@
   // the map pin: where the shop is, and on hover (or a tap) the room drawn from the game's map with the shop's spot
   // flashing yellow when the scanner sent it (data/fmrooms.json, tools/fmrooms.py)
   var FMR = null, FMR_P = null;
-  function fmRooms() { if (!FMR_P) FMR_P = fetch("data/fmrooms.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { FMR = j && j.rooms || {}; return FMR; }).catch(function () { FMR = {}; return FMR; }); return FMR_P; }
+  function fmRooms() { if (!FMR_P) FMR_P = fetch("data/fmrooms.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { FMR = j && j.rooms || {}; Object.keys(FMR).forEach(function (k) { FMR[k].k = k; }); return FMR; }).catch(function () { FMR = {}; return FMR; }); return FMR_P; }
   function pinBtn(x) {
     var b = el("button", "pin"); b.type = "button";
     var ch = x.c ? "Ch " + x.c + (x.ci ? "?" : "") : "Ch ?", rm = /^FM\d+$/.test(x.r || "") ? "FM " + x.r.slice(2) + (x.ri ? "?" : "") : x.r === "FM Entrance" ? "Entrance" : x.r ? roomLabel(x.r) : "room ?";
@@ -4343,22 +4343,22 @@
   function closePin(b) { if (PINPOP && (!b || PINPOP._b === b)) { PINPOP.remove(); if (PINPOP._b) PINPOP._b.setAttribute("aria-expanded", "false"); PINPOP = null; } }
   function openPin(b, x) {
     closePin(); var pop = el("div", "pinpop"); pop._b = b; PINPOP = pop; b.setAttribute("aria-expanded", "true");
-    var head = el("div", "pph"); head.appendChild(el("b", null, sname(x))); head.appendChild(el("span", null, where(x) || "location not read")); head.appendChild(money(x.u));
+    var head = el("div", "pph"); head.appendChild(el("b", null, sname(x))); head.appendChild(el("span", null, (x.c ? "Ch " + x.c : "") + (/^FM\d+$/.test(x.r || "") ? (x.c ? " · " : "") + "FM " + x.r.slice(2) : "") || "location not read")); head.appendChild(money(x.u));
     var cx = el("button", "ppx", "×"); cx.type = "button"; cx.setAttribute("aria-label", "Close the map"); cx.addEventListener("click", function (e) { e.stopPropagation(); closePin(); }); head.appendChild(cx);
     pop.appendChild(head);
     var mapw = el("div", "ppmap"); pop.appendChild(mapw);
-    var foot = el("small", "ppf", x.sh ? "“" + x.sh + "”" : ""); pop.appendChild(foot);
+    if (x.sh) pop.appendChild(el("small", "ppf", x.sh));
     (document.querySelector("#side") || document.body).appendChild(pop);
     placePin(pop, b);
     fmRooms().then(function (R) {
       if (PINPOP !== pop) return;
       var m = /^FM(\d+)$/.exec(x.r || ""), room = m && roomFit(m[1], R);
-      var spot = typeof x.sx === "number" ? [x.sx, x.sy] : null, shq = x.sh ? " \u201c" + x.sh + "\u201d" : "";
-      // a room is drawn only once the spots scanners sent for it match one of the game's room layouts: a wrong map is
-      // worse than none (Classic's rooms don't all match the game files' numbering)
-      if (!room) { mapw.appendChild(el("p", "ppno", m ? "The map for Free Market " + m[1] + " isn't confirmed yet." : "No map for this spot.")); foot.textContent = (spot ? "Spot read, shown once the room's map is confirmed." : "Spot in the room not read yet.") + shq; placePin(pop, b); return; }
-      mapw.appendChild(roomSvg(room, spot));
-      foot.textContent = (spot ? "The yellow dot is the shop's spot." : "Spot in the room not read yet.") + shq;
+      var spot = typeof x.sx === "number" ? [x.sx, x.sy] : null;
+      // the room's own minimap from the game, as it looks in game, with the shop as a big yellow dot. A room shows only
+      // once the spots scanners sent for it match its layout: a wrong map is worse than none (Classic's rooms don't all
+      // match the game files' numbering)
+      if (!room) { mapw.remove(); placePin(pop, b); return; }
+      mapw.appendChild(roomMini(room, m[1], spot));
       placePin(pop, b);
     });
   }
@@ -4382,6 +4382,19 @@
     if (vw <= 640) { pop.classList.add("sheet"); return; }
     var left = Math.min(Math.max(8, r.left), vw - w - 8), top = r.bottom + 6; if (top + h > vh - 8) top = Math.max(8, r.top - h - 6);
     pop.style.left = left + "px"; pop.style.top = top + "px";
+  }
+  // the in-game minimap (data/fmmini/<room>.png, from the game files): the room this one matches, its own picture when
+  // it has the same layout, scaled up with crisp pixels; the spot placed by the minimap's own scale
+  function roomMini(room, n, spot) {
+    var R = FMR || {}, same = R[n] && JSON.stringify(R[n].f) === JSON.stringify(room.f) ? R[n] : room;
+    var w = el("div", "rmini"), im = new Image(); im.alt = "Free Market " + n + " minimap"; im.src = "data/fmmini/" + same.k + ".png"; w.appendChild(im);
+    if (spot) {
+      var b0 = same.b, d = el("span", "rmdot2"); d.setAttribute("aria-hidden", "true");
+      d.style.left = Math.max(0, Math.min(100, (spot[0] - b0[0]) / b0[2] * 100)) + "%";
+      d.style.top = Math.max(0, Math.min(100, (spot[1] - 30 - b0[1]) / b0[3] * 100)) + "%";
+      w.appendChild(d);
+    }
+    return w;
   }
   function roomSvg(room, spot) {
     var xs = [], ys = []; room.f.forEach(function (f) { xs.push(f[0], f[2]); ys.push(f[1], f[3]); });
