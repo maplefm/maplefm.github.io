@@ -72,6 +72,7 @@ jobs:
         run: |
           node tests/frontdoor-ux.cjs chromium phone
           node tests/frontdoor-ux.cjs chromium desktop
+          node tests/header-cls.cjs
       - name: Searches players type find the item meant
         run: |
           node tests/search-ux.cjs chromium phone

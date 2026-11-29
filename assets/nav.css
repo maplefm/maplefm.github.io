@@ -175,7 +175,7 @@ body.snf .hsearch{top:var(--snfh,52px)!important;transition:top .2s ease}
 .ssf .ssgo svg{display:none;width:16px;height:16px}
 .ssf .ssgo:hover{filter:brightness(1.08)}
 .ssf .ssgo:focus-visible{outline:3px solid var(--accent,#6d3fd1);outline-offset:2px}
-.top .ssf{flex:1 1 260px;max-width:420px;margin-left:18px;margin-right:auto}
+.top .ssf{flex:1 1 160px;min-width:160px;max-width:420px;margin-left:18px;margin-right:auto}
 @media (max-width:820px){.top .ssf{order:3;flex:1 1 100%;max-width:none;margin:2px 0 0}}
 .sitenav .sn-site.ssf{order:4;flex:0 1 300px;margin-left:auto;padding:0 4px 0 12px;height:42px;border:1.5px solid var(--line,#e3dcf1);background:var(--card,var(--panel,#fff));color:var(--ink,#22183d);font:inherit;border-radius:12px}
 .sitenav .sn-site.ssf:hover{background:var(--card,var(--panel,#fff))}
