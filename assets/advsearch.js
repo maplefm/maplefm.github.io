@@ -9,7 +9,9 @@
   var OPEN = false, TYPED = "", LAST = "", RUN_T = null;
   // the filters set in the panel. Stats typed in the box ("wg 8 att") count too; once a stat is set in the panel, every
   // stat lives in the panel (F.st) and the box keeps just the item, so the two never disagree or pile up
-  var F0 = function () { return { sub: "", cls: 0, lvlo: "", lvhi: "", clean: false, slots: "", sort: "price", lo: "", hi: "", older: false, st: {} }; };
+  // Nov 28 2026: per stat a min and a max, scrolls passed and failed, the natural roll, listings or sales or both,
+  // unsure reads on request, newest first, each copy's line price and its map pin
+  var F0 = function () { return { sub: "", cls: 0, lvlo: "", lvhi: "", clean: false, slots: "", sort: "new", lo: "", hi: "", older: false, st: {}, plo: "", phi: "", failed: "", nat: "", mode: "list", unsure: false }; };
   var F = F0(), COUNT = null, MULTI = false;
   var ORDER = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "CRIT", "CRITDMG", "ACC", "AVOID", "SPEED", "JUMP", "HP", "MP", "WDEF", "MDEF"];
   var WORD = { ATT: "att", MATT: "matt", STR: "str", DEX: "dex", INT: "int", LUK: "luk", CRIT: "crit", CRITDMG: "crit dmg", ACC: "acc", AVOID: "avoid", SPEED: "speed", JUMP: "jump", HP: "hp", MP: "mp", WDEF: "wdef", MDEF: "mdef" };
@@ -71,24 +73,38 @@
       ".sres .ax-ft{font:600 .76rem var(--body);color:var(--muted);margin:8px 0 0}",
       ".sres .ax-more{display:block;margin:8px auto 0;border:1px solid var(--line2);background:var(--panel2);border-radius:999px;padding:6px 14px;font:800 .8rem var(--body);cursor:pointer}",
       ".sres .ax-est{display:inline-block;font:800 .7rem var(--body);background:var(--flat-soft);border-radius:6px;padding:1px 6px;margin-left:4px;color:var(--muted)}",
-      "@media (max-width:600px){.advbox{padding:10px}.advbox .ax-al{min-width:100%}.sres{padding:10px}.sres li{grid-template-columns:26px minmax(0,1fr) auto;padding:8px 2px}}"
+      "@media (max-width:600px){.advbox{padding:10px}.advbox .ax-al{min-width:100%}.sres{padding:10px}.sres li{grid-template-columns:26px minmax(0,1fr) auto;padding:8px 2px}}",
+      ".advbox .ax-stc .ax-to{font:700 .72rem var(--body);color:var(--muted);padding:0 6px;flex:none;position:relative;z-index:1}",
+      ".advbox .ax-stc input[type=number]{flex:none}",
+      ".advbox .ax-stc input[type=number]{width:56px}",
+      ".advbox .ax-stc input[type=number]:last-child{margin-right:6px}",
+      ".advbox .ax-seg{display:inline-flex;gap:4px}",
+      ".advbox .ax-lv input[type=number]{width:60px}",
+      ".sres .ax-wh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;white-space:normal}",
+      ".sres .ax-wh .pin{margin:0;font-size:.74rem;padding:2px 8px;min-height:0}",
+      ".sres .ax-sold,.sres .ax-uns{font:800 .66rem var(--body);letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:6px;background:var(--panel2);color:var(--ink)}",
+      ".sres .ax-uns{background:#fff1cc;color:#7a5600}",
+      ".sres .ax-line{display:block;font:600 .74rem var(--body);color:var(--muted);margin-top:2px}",
+      ".sres .ax-line .num{font:800 .74rem var(--body);color:var(--ink)}",
+      ".sres ol.ax-unsure{opacity:.8}",
     ].join("\n");
     document.head.appendChild(st);
   }
 
   // ---------- what the search asks for
   function parse(text) {
-    var sq = B.statQuery(text || ""), f = { stats: [], clean: F.clean, slots: F.slots === "" ? null : +F.slots, older: F.older, lo: +F.lo || 0, hi: +F.hi || 0, rest: String(text || "").trim() };
+    var sq = B.statQuery(text || ""), f = { stats: [], clean: F.clean, slots: F.slots === "" ? null : +F.slots, older: F.older, lo: +F.lo || 0, hi: +F.hi || 0, rest: String(text || "").trim(),
+      passed: F.plo === "" && F.phi === "" ? null : { lo: F.plo === "" ? null : +F.plo, hi: F.phi === "" ? null : +F.phi }, failed: F.failed === "" ? null : +F.failed, nat: F.nat || "", mode: F.mode, unsure: F.unsure };
     if (sq) { f.stats = sq.stats; f.clean = f.clean || sq.clean; if (sq.slots != null) f.slots = sq.slots; f.rest = sq.rest; }
-    Object.keys(F.st).forEach(function (k) { f.stats = f.stats.filter(function (x) { return x.k !== k; }); f.stats.push({ k: k, v: F.st[k].v, ge: !!F.st[k].ge }); });
+    Object.keys(F.st).forEach(function (k) { var s0 = F.st[k]; f.stats = f.stats.filter(function (x) { return x.k !== k; }); f.stats.push(s0.lo != null || s0.hi != null ? { k: k, lo: s0.lo, hi: s0.hi, v: s0.lo != null ? s0.lo : s0.hi } : { k: k, v: s0.v, ge: !!s0.ge }); });
     return f;
   }
   // the items the search covers: one named item, or every item of a type (the panel's type, or a type word typed)
   // the quick first board (from the browser's last visit or the server's price summary) has prices but no listings yet
   function ready() { var D = B.D(); return !!(D && D.list && !D.preview && D.list.some(function (i) { return i.buy && i.buy.length; })); }
-  var WAIT_T = null;
+  var WAIT_T = null, PANEL_STALE = false;   // the panel was drawn before the listings loaded (a shared link): drawn again once they have
   function itemsFor(f) {
-    var D = B.D(); if (!ready()) { clearTimeout(WAIT_T); WAIT_T = setTimeout(function () { run(); }, 1500); return { list: [], why: "loading" }; }
+    var D = B.D(); if (!ready()) { clearTimeout(WAIT_T); WAIT_T = setTimeout(function () { if (OPEN) PANEL_STALE = true; run(); }, 1500); return { list: [], why: "loading" }; }
     var named = null;
     // a type typed in the box ("claw", "earrings", "gloves") picks that type
     var restN = f.rest;
@@ -127,7 +143,7 @@
     if (B.slotsUsed(n, l) === 0) box.appendChild(B.el("span", "ax-st", "clean"));
     return box;
   }
-  function row(i, l, want, multi, m) {
+  function row(i, l, want, multi, m, unsure) {
     var li = B.el("li"); li.tabIndex = 0; li.setAttribute("role", "button");
     li.appendChild(B.iconBox(i.item));
     var nm = B.el("span", "ax-nm");
@@ -135,11 +151,20 @@
     nm.appendChild(statChips(i, l, want));
     var mt = m && m.meta.get(l) || {};
     var wh = B.el("span", "ax-wh"), seller = l.ns || l.nu || mt.nameOdd ? "seller name not read clearly" : l.s;
-    wh.textContent = seller + " · " + B.where(l) + " · " + B.ago(l.t);
-    nm.appendChild(wh); li.appendChild(nm);
+    if (l.so) wh.appendChild(B.el("b", "ax-sold", "Sold"));
+    if (unsure) wh.appendChild(B.el("b", "ax-uns", "Unsure read"));
+    // a shop with a room read: its map pin says where (Ch and FM), so the words don't repeat it
+    var pinned = !l.so && B.placed(l);
+    wh.appendChild(document.createTextNode(seller + " · " + (pinned ? "" : B.where(l) + " · ") + B.ago(l.t)));
+    if (pinned) { var pb = B.pinBtn(l); pb.addEventListener("click", function (e) { e.stopPropagation(); }); wh.appendChild(pb); }
+    nm.appendChild(wh);
+    // the copy's line (slots used, passed, stats) and what that line sells for: the same price deals are judged by
+    var ln = unsure ? null : B.lineInfo(i, l), lt = B.el("span", "ax-line");
+    if (ln) { lt.appendChild(document.createTextNode(ln.label + " · ")); if (ln.typ) { lt.appendChild(document.createTextNode("sells for ")); lt.appendChild(B.money(ln.typ)); lt.appendChild(document.createTextNode(" (" + ln.n + " sold, 14 days)")); } else lt.appendChild(document.createTextNode("no price yet: under 3 sales")); }
+    else lt.textContent = "Line unknown: scrolls passed not read";
+    nm.appendChild(lt); li.appendChild(nm);
     var pr = B.el("span", "ax-pr"); pr.appendChild(B.money(l.u));
-    var vs = B.vsUsual(i, l, mt.g || null);
-    if (vs != null) pr.appendChild(B.el("small", vs <= -10 ? "ax-lo" : vs >= 10 ? "ax-hi" : "", vs === 0 ? "at usual" : (vs > 0 ? "+" : "") + vs + "% vs usual"));
+    if (ln && ln.typ && !l.so) { var vs = Math.round((l.u / ln.typ - 1) * 100); pr.appendChild(B.el("small", vs <= -10 ? "ax-lo" : vs >= 10 ? "ax-hi" : "", vs === 0 ? "at its line" : (vs > 0 ? "+" : "") + vs + "% vs its line")); }
     li.appendChild(pr);
     var go = function () { B.ev("#adv:open-copy"); B.openCopy(i.item, l, mt.g || null); };
     li.addEventListener("click", go);
@@ -147,9 +172,14 @@
     return li;
   }
   function wantText(want, f) {
-    var w = want.map(function (s) { return s.v + (s.ge ? "+" : "") + " " + (LABEL[s.k] || s.k); });
+    var w = want.map(function (s) { var nm = " " + (LABEL[s.k] || s.k);
+      if (s.lo != null || s.hi != null) return (s.lo != null && s.hi != null ? (s.lo === s.hi ? s.lo : s.lo + " to " + s.hi) : s.lo != null ? s.lo + "+" : "up to " + s.hi) + nm;
+      return s.v + (s.ge ? "+" : "") + nm; });
     if (f.clean) w.unshift("clean");
     if (f.slots != null) w.push(f.slots + "+ slots left");
+    if (f.passed) w.push((f.passed.lo != null && f.passed.hi != null ? (f.passed.lo === f.passed.hi ? f.passed.lo : f.passed.lo + " to " + f.passed.hi) : f.passed.lo != null ? f.passed.lo + "+" : "up to " + f.passed.hi) + " passed");
+    if (f.failed === 0) w.push("none failed"); else if (f.failed === 1) w.push("1+ failed");
+    if (f.nat) w.push(f.nat === "up" ? "rolled above average" : f.nat === "down" ? "rolled below average" : "average roll");
     return w.join(", ");
   }
   function sortList(rows, f) {
@@ -165,7 +195,7 @@
   var SHOWN = 25;
   function render(text) {
     var box = $("sres"); if (!box) return;
-    var f = parse(text), wantAny = f.stats.length || f.clean || f.slots != null || F.lo || F.hi;
+    var f = parse(text), wantAny = f.stats.length || f.clean || f.slots != null || F.lo || F.hi || f.passed || f.failed != null || f.nat || f.mode !== "list";
     var scope = itemsFor(f);
     COUNT = null; showBtn();
     if (!wantAny && !(OPEN && F.sub)) { box.hidden = true; box.textContent = ""; return; }
@@ -177,7 +207,7 @@
     if (scope.notEquip) { box.hidden = true; return; }
     var title = scope.name ? B.showName(scope.name) : "Every " + scope.sub.toLowerCase();
     h.appendChild(document.createTextNode(title));
-    var wt = wantText(f.stats.map(function (s) { return { k: scope.list[0] ? B.critLine(scope.list[0].item, s.k) : s.k, v: s.v, ge: s.ge }; }), f);
+    var wt = wantText(f.stats.map(function (s) { return { k: scope.list[0] ? B.critLine(scope.list[0].item, s.k) : s.k, v: s.v, ge: s.ge, lo: s.lo, hi: s.hi }; }), f);
     if (wt) h.appendChild(B.el("small", null, wt));
     box.appendChild(h);
     if (OPEN) { var up = B.el("button", "ax-edit", "Change filters"); up.type = "button"; up.addEventListener("click", function () { var a = $("advbox"); if (a) a.scrollIntoView({ block: "start", behavior: "smooth" }); }); h.appendChild(up); }
@@ -185,20 +215,22 @@
       box.appendChild(B.el("p", "ax-sum", scope.name ? "No copies of " + B.showName(scope.name) + " seen on the Free Market yet, so no price for any roll." : "No " + scope.sub.toLowerCase() + " with listings in that range."));
       B.ev("#adv:none"); return;
     }
-    var rows = [], odd = 0, unsure = 0, M = null;
+    var rows = [], odd = 0, unsure = 0, M = null, unsureRows = [];
     scope.list.forEach(function (i) {
       var m = B.statMatch(i, f); odd += m.odd; unsure += m.unsure; if (scope.list.length === 1) M = m;
       m.exact.forEach(function (l) { rows.push({ i: i, l: l, m: m, d: 0 }); });
+      if (f.unsure) (m.unsureL || []).forEach(function (l) { unsureRows.push({ i: i, l: l, m: m, d: 0 }); });
     });
     sortList(rows, f); COUNT = rows.length; MULTI = scope.list.length > 1; showBtn();
     var multi = scope.list.length > 1, want = M ? M.want : f.stats;
     // the short summary: how many copies, from what price
     var sum = B.el("p", "ax-sum");
+    var when = f.mode === "sold" ? "sold in the last 14 days" : f.mode === "both" ? "listed " + (f.older ? "lately" : "in the last 24 hours") + " or sold in the last 14 days" : "listed " + (f.older ? "lately" : "in the last 24 hours");
     if (rows.length) {
       sum.appendChild(B.el("b", null, rows.length + (rows.length === 1 ? " copy" : " copies")));
-      sum.appendChild(document.createTextNode(" listed " + (f.older ? "lately" : "in the last 24 hours") + ", from "));
+      sum.appendChild(document.createTextNode(" " + when + ", from "));
       sum.appendChild(B.money(Math.min.apply(null, rows.map(function (r) { return r.l.u; }))));
-    } else sum.appendChild(B.el("b", null, "None listed " + (f.older ? "lately" : "in the last 24 hours") + "."));
+    } else sum.appendChild(B.el("b", null, "None " + when + "."));
     box.appendChild(sum);
     // nothing exact on one item: the closest totals either side, the last sale of that exact roll, the ladder's estimate
     if (!rows.length && M) {
@@ -245,8 +277,13 @@
       var ol = B.el("ol"); list.forEach(function (r) { ol.appendChild(row(r.i, r.l, want, multi, r.m)); }); box.appendChild(ol);
       if (rows.length > SHOWN) { var mb = B.el("button", "ax-more", "Show " + Math.min(25, rows.length - SHOWN) + " more"); mb.type = "button"; mb.addEventListener("click", function () { SHOWN += 25; render(TYPED); }); box.appendChild(mb); }
     }
+    if (f.unsure && unsureRows.length) {
+      sortList(unsureRows, f);
+      box.appendChild(B.el("p", "ax-grp", "Unsure reads · " + unsureRows.length + ": stats, scrolls or the roll not read clearly, never priced"));
+      var olu = B.el("ol", "ax-unsure"); unsureRows.slice(0, SHOWN).forEach(function (r) { olu.appendChild(row(r.i, r.l, want, multi, r.m, true)); }); box.appendChild(olu);
+    }
     var ft = [];
-    if (unsure) ft.push(unsure + (unsure === 1 ? " listing" : " listings") + " left out: stats not read, or not read clearly");
+    if (unsure && !f.unsure) ft.push(unsure + (unsure === 1 ? " copy" : " copies") + " left out: stats not read, or not read clearly (turn on Unsure reads to see them)");
     if (odd) ft.push(odd + " left out: price far from that roll's usual");
     ft.push("Stats are the totals the item shows. Tap a copy for its card.");
     box.appendChild(B.el("p", "ax-ft", ft.join(" · ")));
@@ -298,30 +335,31 @@
     var keys = statsFor(name, name ? "" : F.sub);
     var r2 = B.el("div", "ax-ar"); r2.appendChild(B.el("span", "ax-al", "Stats"));
     if (!keys.length) r2.appendChild(B.el("span", "ax-hint", name || F.sub ? "No stats to pick on this item." : "Name an item or pick a type first."));
-    if (keys.length) r2.appendChild(B.el("span", "ax-hint ax-full", "Type the total the item shows, like 8. Leave empty for any."));
+    if (keys.length) r2.appendChild(B.el("span", "ax-hint ax-full", "The totals the item shows. Min only for that or more, both the same for exactly. Empty for any."));
     var cur = {}; f.stats.forEach(function (s0) { cur[name ? B.critLine(name, s0.k) : s0.k] = s0; });
     // every stat set so far moves into the panel and the box keeps only the item
     var adopt = function () {
-      var st = {}; f.stats.forEach(function (s0) { var k0 = name ? B.critLine(name, s0.k) : s0.k; st[k0] = { v: s0.v, ge: !!s0.ge }; });
+      var st = {}; f.stats.forEach(function (s0) { var k0 = name ? B.critLine(name, s0.k) : s0.k; st[k0] = s0.lo != null || s0.hi != null ? { lo: s0.lo, hi: s0.hi } : { lo: s0.v, hi: s0.ge ? null : s0.v }; });
       if (f.clean) F.clean = true;
       F.st = st; var t = f.rest || ""; if ($("q").value !== t) { $("q").value = t; TYPED = t; }
     };
     keys.forEach(function (k) {
-      var s0 = cur[k], c = B.el("label", "ax-stc" + (s0 ? " on" : ""));
+      var s0 = cur[k], c = B.el("div", "ax-stc" + (s0 ? " on" : "")); c.setAttribute("role", "group"); c.setAttribute("aria-label", (LABEL[k] || k) + " total");
       c.appendChild(B.el("b", null, LABEL[k] || k));
-      var inp = B.el("input"); inp.type = "number"; inp.min = 0; inp.max = /^(HP|MP)$/.test(k) ? 400 : 250; inp.inputMode = "numeric"; inp.placeholder = "any";
-      inp.value = s0 ? String(s0.v) : ""; inp.setAttribute("aria-label", (LABEL[k] || k) + " total");
-      var ge = B.el("button", "ax-ge", "or more"); ge.type = "button"; ge.setAttribute("aria-pressed", s0 && s0.ge ? "true" : "false"); ge.disabled = !s0;
-      ge.title = "Off: exactly this total. On: this total or more.";
+      // a typed "8 luk" is 8 to 8, "8+ luk" is 8 and up
+      var lo0 = s0 ? (s0.lo != null ? s0.lo : s0.v != null ? s0.v : "") : "", hi0 = s0 ? (s0.lo != null || s0.hi != null ? s0.hi : s0.ge ? "" : s0.v) : "";
+      var mk = function (ph, v0) { var inp = B.el("input"); inp.type = "number"; inp.min = 0; inp.max = /^(HP|MP)$/.test(k) ? 400 : 250; inp.inputMode = "numeric"; inp.placeholder = ph; inp.value = v0 == null ? "" : String(v0); inp.setAttribute("aria-label", (LABEL[k] || k) + " " + ph); return inp; };
+      var lo = mk("min", lo0), hi = mk("max", hi0);
       var set = function () {
-        adopt(); var v = inp.value.trim();
-        if (v === "" || !(+v >= 0)) delete F.st[k]; else F.st[k] = { v: Math.min(+v, +inp.max), ge: ge.getAttribute("aria-pressed") === "true" };
-        c.classList.toggle("on", !!F.st[k]); ge.disabled = !F.st[k]; B.ev("#adv:stat:" + k); run();
+        adopt(); var a0 = lo.value.trim(), b0 = hi.value.trim(), A = a0 !== "" && +a0 >= 0 ? Math.min(+a0, +lo.max) : null, Bv = b0 !== "" && +b0 >= 0 ? Math.min(+b0, +hi.max) : null;
+        if (A == null && Bv == null) delete F.st[k]; else F.st[k] = { lo: A, hi: Bv };
+        c.classList.toggle("on", !!F.st[k]); B.ev("#adv:stat:" + k); run();
       };
-      var t0 = null; inp.addEventListener("input", function () { clearTimeout(t0); t0 = setTimeout(set, 250); });
-      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); clearTimeout(t0); set(); showResults(); } });
-      ge.addEventListener("click", function (e) { e.preventDefault(); ge.setAttribute("aria-pressed", ge.getAttribute("aria-pressed") === "true" ? "false" : "true"); set(); });
-      c.appendChild(inp); c.appendChild(ge);
+      [lo, hi].forEach(function (inp) {
+        var t0 = null; inp.addEventListener("input", function () { clearTimeout(t0); t0 = setTimeout(set, 250); });
+        inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); clearTimeout(t0); set(); showResults(); } });
+      });
+      c.appendChild(lo); c.appendChild(B.el("span", "ax-to", "to")); c.appendChild(hi);
       r2.appendChild(c);
     });
     box.appendChild(r2);
@@ -334,10 +372,30 @@
     r3.appendChild(sl);
     r3.appendChild(tg("Older listings too", F.older, function () { F.older = !F.older; panel(); run(); }));
     box.appendChild(r3);
+    // scrolls passed (from-to), failed, and what the drop itself rolled
+    var r5 = B.el("div", "ax-ar"); r5.appendChild(B.el("span", "ax-al", "Scrolls"));
+    var pw = B.el("span", "ax-lv"); pw.appendChild(B.el("span", "ax-hint", "Passed "));
+    [["plo", "from"], ["phi", "to"]].forEach(function (p, k) { var inp = B.el("input"); inp.type = "number"; inp.min = 0; inp.max = 15; inp.inputMode = "numeric"; inp.placeholder = p[1]; inp.value = F[p[0]]; inp.setAttribute("aria-label", "Scrolls passed " + p[1]); inp.addEventListener("input", function () { F[p[0]] = inp.value.replace(/\D/g, "").slice(0, 2); run(); }); if (k) pw.appendChild(document.createTextNode(" – ")); pw.appendChild(inp); });
+    r5.appendChild(pw);
+    var fs = B.el("select"); fs.setAttribute("aria-label", "Failed scrolls");
+    [["", "Any failed"], ["0", "None failed"], ["1", "1 or more failed"]].forEach(function (p) { var o = B.el("option", null, p[1]); o.value = p[0]; if (String(F.failed) === p[0]) o.selected = true; fs.appendChild(o); });
+    fs.addEventListener("change", function () { F.failed = fs.value; run(); }); r5.appendChild(fs);
+    var ns = B.el("select"); ns.setAttribute("aria-label", "Natural roll");
+    [["", "Any natural roll"], ["up", "Rolled above average"], ["base", "Average roll"], ["down", "Rolled below average"]].forEach(function (p) { var o = B.el("option", null, p[1]); o.value = p[0]; if (F.nat === p[0]) o.selected = true; ns.appendChild(o); });
+    ns.addEventListener("change", function () { F.nat = ns.value; run(); }); r5.appendChild(ns);
+    box.appendChild(r5);
+    // listings, sales or both, and unsure reads on request
+    var r6 = B.el("div", "ax-ar"); r6.appendChild(B.el("span", "ax-al", "Show"));
+    var seg = B.el("span", "ax-seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Listings or sales");
+    [["list", "Listings"], ["sold", "Sales"], ["both", "Both"]].forEach(function (p) { var b0 = tg(p[1], F.mode === p[0], function () { F.mode = p[0]; panel(); run(); }); seg.appendChild(b0); });
+    r6.appendChild(seg);
+    r6.appendChild(tg("Unsure reads too", F.unsure, function () { F.unsure = !F.unsure; panel(); run(); }));
+    box.appendChild(r6);
     var r4 = B.el("div", "ax-ar"); r4.appendChild(B.el("span", "ax-al", "Price"));
     [["lo", "min"], ["hi", "max"]].forEach(function (p, k) { var inp = B.el("input"); inp.type = "number"; inp.min = 0; inp.inputMode = "numeric"; inp.placeholder = p[1] + " mesos"; inp.value = F[p[0]]; inp.setAttribute("aria-label", "Price " + p[1]); inp.style.width = "120px"; inp.addEventListener("input", function () { F[p[0]] = inp.value; run(); }); if (k) r4.appendChild(document.createTextNode("–")); r4.appendChild(inp); });
-    var so = B.el("select"); so.setAttribute("aria-label", "Sort");
-    [["price", "Cheapest first"], ["new", "Newest first"], ["sold", "Most sold item first"], ["close", "Closest to the stats"]].forEach(function (p) { var o = B.el("option", null, p[1]); o.value = p[0]; if (F.sort === p[0]) o.selected = true; so.appendChild(o); });
+    r4.appendChild(B.el("span", "ax-hint", "Sort by"));
+    var so = B.el("select"); so.setAttribute("aria-label", "Sort by");
+    [["new", "Newest first"], ["price", "Cheapest first"], ["sold", "Most sold item first"], ["close", "Closest to the stats"]].forEach(function (p) { var o = B.el("option", null, p[1]); o.value = p[0]; if (F.sort === p[0]) o.selected = true; so.appendChild(o); });
     so.addEventListener("change", function () { F.sort = so.value; run(); });
     r4.appendChild(so);
     var clr = B.el("button", "ax-clr", "Clear"); clr.type = "button";
@@ -354,8 +412,9 @@
   function advParam() {
     var p = [];
     if (F.sub) p.push("t:" + F.sub); if (F.cls) p.push("c:" + F.cls); if (F.lvlo !== "") p.push("l:" + F.lvlo); if (F.lvhi !== "") p.push("h:" + F.lvhi);
-    if (F.clean) p.push("clean"); if (F.slots !== "") p.push("s:" + F.slots); if (F.sort !== "price") p.push("o:" + F.sort); if (F.lo) p.push("p:" + F.lo); if (F.hi) p.push("q:" + F.hi); if (F.older) p.push("old");
-    Object.keys(F.st).forEach(function (k) { p.push("st:" + k + "." + F.st[k].v + (F.st[k].ge ? ".g" : "")); });
+    if (F.clean) p.push("clean"); if (F.slots !== "") p.push("s:" + F.slots); if (F.sort !== "new") p.push("o:" + F.sort); if (F.lo) p.push("p:" + F.lo); if (F.hi) p.push("q:" + F.hi); if (F.older) p.push("old");
+    if (F.plo !== "" || F.phi !== "") p.push("u:" + F.plo + "-" + F.phi); if (F.failed !== "") p.push("f:" + F.failed); if (F.nat) p.push("n:" + F.nat); if (F.mode !== "list") p.push("m:" + F.mode); if (F.unsure) p.push("un");
+    Object.keys(F.st).forEach(function (k) { var s0 = F.st[k]; p.push("st:" + k + "." + (s0.lo != null || s0.hi != null ? (s0.lo == null ? "" : s0.lo) + "-" + (s0.hi == null ? "" : s0.hi) : s0.v + (s0.ge ? ".g" : ""))); });
     return p.join(";");
   }
   function syncUrl() {
@@ -370,8 +429,9 @@
   function fromParam(a) {
     String(a || "").split(";").forEach(function (p) {
       var m = /^([a-z]+):(.*)$/.exec(p);
-      if (p === "clean") F.clean = true; else if (p === "old") F.older = true;
-      else if (m) { var v = m[2].slice(0, 40); if (m[1] === "t") F.sub = v; else if (m[1] === "c") F.cls = +v || 0; else if (m[1] === "l") F.lvlo = v.replace(/\D/g, ""); else if (m[1] === "h") F.lvhi = v.replace(/\D/g, ""); else if (m[1] === "s") F.slots = v.replace(/\D/g, ""); else if (m[1] === "o" && /^(price|new|sold|close)$/.test(v)) F.sort = v; else if (m[1] === "p") F.lo = v.replace(/\D/g, ""); else if (m[1] === "q") F.hi = v.replace(/\D/g, ""); else if (m[1] === "st") { var z = /^([A-Z]+)\.(\d{1,3})(\.g)?$/.exec(v); if (z && ORDER.indexOf(z[1]) >= 0) F.st[z[1]] = { v: +z[2], ge: !!z[3] }; } }
+      if (p === "clean") F.clean = true; else if (p === "old") F.older = true; else if (p === "un") F.unsure = true;
+      else if (m) { var v = m[2].slice(0, 40); if (m[1] === "t") F.sub = v; else if (m[1] === "c") F.cls = +v || 0; else if (m[1] === "l") F.lvlo = v.replace(/\D/g, ""); else if (m[1] === "h") F.lvhi = v.replace(/\D/g, ""); else if (m[1] === "s") F.slots = v.replace(/\D/g, ""); else if (m[1] === "o" && /^(price|new|sold|close)$/.test(v)) F.sort = v; else if (m[1] === "p") F.lo = v.replace(/\D/g, ""); else if (m[1] === "q") F.hi = v.replace(/\D/g, ""); else if (m[1] === "st") { var z = /^([A-Z]+)\.(\d{1,3})(\.g)?$/.exec(v), z2 = /^([A-Z]+)\.(\d{0,3})-(\d{0,3})$/.exec(v); if (z && ORDER.indexOf(z[1]) >= 0) F.st[z[1]] = { v: +z[2], ge: !!z[3] }; else if (z2 && ORDER.indexOf(z2[1]) >= 0 && (z2[2] || z2[3])) F.st[z2[1]] = { lo: z2[2] === "" ? null : +z2[2], hi: z2[3] === "" ? null : +z2[3] }; }
+        else if (m[1] === "u") { var pu = /^(\d{0,2})-(\d{0,2})$/.exec(v); if (pu) { F.plo = pu[1]; F.phi = pu[2]; } } else if (m[1] === "f" && /^[01]$/.test(v)) F.failed = v; else if (m[1] === "n" && /^(up|base|down)$/.test(v)) F.nat = v; else if (m[1] === "m" && /^(sold|both)$/.test(v)) F.mode = v; }
     });
   }
 
@@ -388,7 +448,7 @@
   // the search box sticks to the top while scrolling; with the panel or results under it, that whole block stuck and
   // the results could never scroll into view on a phone. Open, it scrolls with the page.
   function unstick() { var hs = $("hsearch"), r = $("sres"); if (hs) hs.classList.toggle("ax-open", OPEN || !!(r && !r.hidden)); }
-  function run() { clearTimeout(RUN_T); RUN_T = setTimeout(function () { SHOWN = 25; try { render($("q").value.trim()); unstick(); } catch (e) { var b = $("sres"); if (b) { b.hidden = false; b.textContent = "Search by stats hit an error. Try again in a moment."; } } syncUrl(); }, 60); }
+  function run() { clearTimeout(RUN_T); RUN_T = setTimeout(function () { SHOWN = 25; try { if (PANEL_STALE && ready()) { PANEL_STALE = false; if (OPEN) panel(); } render($("q").value.trim()); unstick(); } catch (e) { var b = $("sres"); if (b) { b.hidden = false; b.textContent = "Search by stats hit an error. Try again in a moment."; } } syncUrl(); }, 60); }
 
   window.FMADV = {
     init: function (fms) { B = fms; css(); },

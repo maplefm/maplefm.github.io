@@ -3208,7 +3208,7 @@
   var SQ_DAY = 864e5;
   function statMatch(i, f) {
     var n = i.item, now = Date.now(), wep = isWeapon(n), wk = wep ? keyStat(n, null) : null, base = fullBase(n).s;
-    var want = (f.stats || []).map(function (s0) { return { k: critLine(n, s0.k), v: s0.v, ge: s0.ge }; });
+    var want = (f.stats || []).map(function (s0) { return { k: critLine(n, s0.k), v: s0.v, ge: s0.ge, lo: s0.lo, hi: s0.hi }; });
     var L = ladderOf(i), out = { item: i, want: want, exact: [], near: [], odd: 0, unsure: 0, sold: null, est: null, meta: new Map() };
     // one copy is often sent many times (several scanners, an hourly re-send): one row per shop, price and stats
     var keyOf = function (l) { var x = l.x || {}; return String(l.s).toLowerCase() + "|" + l.u + "|" + x.SLOTS + "|" + BSTATS.map(function (k) { return typeof x[k] === "number" ? x[k] : ""; }).join(","); };
@@ -3221,14 +3221,29 @@
     function fits(l, loose) {
       if (f.clean && slotsUsed(n, l) !== 0) return false;
       if (f.slots != null && !(l.x.SLOTS >= f.slots)) return false;
-      if (!loose) for (var j = 0; j < want.length; j++) { var t = statTotal(n, l, want[j].k); if (t == null || (want[j].ge ? t < want[j].v : t !== want[j].v)) return false; }
+      if (f.passed != null || f.failed != null) {
+        var su0 = slotsUsed(n, l), up0 = scrollsPassed(n, l); if (su0 == null || up0 == null) return false;
+        if (f.passed != null && (f.passed.lo != null && up0 < f.passed.lo || f.passed.hi != null && up0 > f.passed.hi)) return false;
+        if (f.failed === 0 && su0 - up0 !== 0) return false;
+        if (f.failed === 1 && su0 - up0 < 1) return false;
+      }
+      if (f.nat) { var nt = natTotal(n, l); if (nt == null || (f.nat === "up" ? nt <= 0 : f.nat === "down" ? nt >= 0 : nt !== 0)) return false; }
+      if (!loose) for (var j = 0; j < want.length; j++) { var t = statTotal(n, l, want[j].k), w = want[j]; if (t == null) return false;
+        if (w.lo != null || w.hi != null) { if ((w.lo != null && t < w.lo) || (w.hi != null && t > w.hi)) return false; }
+        else if (w.ge ? t < w.v : t !== w.v) return false; }
       return true;
     }
+    // a filter on scrolls or the natural roll needs those read: a copy without them is unsure, never a match
+    var needRead = f.passed != null || f.failed != null || !!f.nat;
     // "Older listings too": Where to buy holds only the last day, so the item's other asks from the last 7 days join
     // in (the server board keeps every ask with stats). A shop seen since without the item stays out.
     var pool = i.buy || [];
     if (f.older && i.asks) { var inBuy = new Set(pool); pool = pool.concat(i.asks.filter(function (l) { return !inBuy.has(l) && l.x && !l.chat && now - l.t <= 7 * DAY && l.st !== "gone" && l.st !== "sold"; })); }
-    var live = pool.filter(function (l) { return l.st !== "gone" && l.st !== "sold" && !l.chat && (f.older || now - l.t <= SQ_DAY) && (!f.lo || l.u >= f.lo) && (!f.hi || l.u <= f.hi); });
+    var pin = function (l) { return (!f.lo || l.u >= f.lo) && (!f.hi || l.u <= f.hi); };
+    var live = f.mode === "sold" ? [] : pool.filter(function (l) { return l.st !== "gone" && l.st !== "sold" && !l.chat && (f.older || now - l.t <= SQ_DAY) && pin(l); });
+    // Sales too ("Sold" or "Both"): the item's sales with stats read in the last 14 days
+    if (f.mode === "sold" || f.mode === "both") live = live.concat((i.sales || []).filter(function (l) { return l.x && !l.chat && !l.b && now - l.t <= 14 * DAY && pin(l); }));
+    out.unsureL = [];
     var good = [], seen = {}, spot = {};
     live.slice().sort(function (a, b) { return b.t - a.t; }).forEach(function (l) {
       var k0 = keyOf(l); if (seen[k0]) { seen[k0].n++; return; }
@@ -3237,11 +3252,13 @@
       var sk = placed(l) ? l.c + "|" + l.r + "|" + k0.slice(k0.indexOf("|") + 1) : "";
       if (sk && spot[sk]) { spot[sk].n++; spot[sk].nameOdd = true; return; }
       var m0 = { n: 1, g: grade(l) }; seen[k0] = m0; if (sk) spot[sk] = m0;
-      if (!copyOk(n, l, wep, wk, base)) { out.unsure++; return; }
+      if (!copyOk(n, l, wep, wk, base) || pxp(l) || (needRead && (scrollsPassed(n, l) == null || (f.nat && natTotal(n, l) == null)))) { out.unsure++; out.unsureL.push(l); return; }
       var g = usual(l); if (g && (l.u > g.mid * 4 || l.u < g.mid / 4)) { out.odd++; return; }
       out.meta.set(l, m0); good.push(l);
     });
     out.exact = good.filter(function (l) { return fits(l, false); }).sort(function (a, b) { return a.u - b.u || b.t - a.t; });
+    // unsure copies, shown only on request and marked: the stats asked for must still read, loosely (no scroll filter)
+    out.unsureL = out.unsureL.filter(function (l) { if (f.clean && slotsUsed(n, l) !== 0) return false; return want.every(function (w) { var t = statTotal(n, l, w.k); return t == null || (w.lo != null || w.hi != null ? (w.lo == null || t >= w.lo) && (w.hi == null || t <= w.hi) : w.ge ? t >= w.v : t === w.v); }); });
     // the last sale of that exact roll, from the sales the board holds
     out.sold = (i.sales || []).filter(function (l) { return copyOk(n, l, wep, wk, base) && fits(l, false); }).sort(function (a, b) { return b.t - a.t; })[0] || null;
     if (!out.exact.length && want.length) {
@@ -3266,6 +3283,20 @@
       L.stats.some(function (s0) { return L.views[s0].some(function (g) { if (g.id === "C|" && (g.basis === "sold" || g.basis === "asking")) { out.est = g; return true; } return false; }); });
     }
     return out;
+  }
+  // the natural roll: what the drop itself rolled on the stats a buyer pays for, from the scroll split; null when the
+  // split can't pin it to one number
+  function natTotal(n, l) {
+    var sp = scrollSplit(n, l); if (!sp || !sp.ok || !sp.nat) return null;
+    var t = 0, ok = true; Object.keys(sp.nat).forEach(function (k) { if (LINESTATS.indexOf(k) < 0) return; var r = sp.nat[k]; if (!r || r[0] !== r[1]) ok = false; else t += r[0]; });
+    return ok ? t : null;
+  }
+  // a copy's line and what it sells for: { key, label, typ, n } (typ 0 when the line has no price yet), null with no line
+  function lineInfo(i, l) {
+    var su = slotsUsed(i.item, l); if (su == null || pxp(l)) return null;
+    var k = rollKey(i.item, l, su); if (!k) return null;
+    var r = i.rollTyp && i.rollTyp[k];
+    return { key: k, label: lineLabel(i.item, k), typ: r ? r.typ : 0, n: r ? r.n : 0 };
   }
   // "+12%" against the usual price for that copy's own grade (its roll), or the item's typical when it has no grade
   function vsUsual(i, l, g) {
@@ -6139,7 +6170,7 @@
   // shell shows at once and the data lands in one pass instead of three.
   // ---------- stat search results and the Advanced filters: assets/advsearch.js, fetched the first time a search asks for
   // a stat or Advanced is opened, so the board's first load never carries it
-  var ADVV = "3839b1f6", ADV_P = null;
+  var ADVV = "0817a69d", ADV_P = null;
   function advLoad() {
     if (window.FMADV) return Promise.resolve(window.FMADV);
     if (ADV_P) return ADV_P;
@@ -6163,7 +6194,7 @@
     kindOf: function (n) { var r = dbRow(n); return r && DBK[r[5]] || ""; }, allKinds: function () { return DBK.slice(); },
     scrollable: function (sub) { var o = {}; (SCROLLS[sub] || []).forEach(function (ln) { ln[1].forEach(function (g) { Object.keys(g[1] || {}).forEach(function (k) { if (g[1][k] > 0) o[k] = 1; }); }); }); return o; },
     statName: function (k) { return STATABBR[k] || k; }, iconBox: iconBox, money: money, short: short, ago: ago, el: el, showName: showName,
-    where: buyWhere, sellerEl: sellerEl, ev: ev, ladderOf: ladderOf, gradeOf: gradeOf,
+    where: buyWhere, sellerEl: sellerEl, ev: ev, ladderOf: ladderOf, gradeOf: gradeOf, lineInfo: lineInfo, natTotal: natTotal, scrollsPassed: scrollsPassed, pinBtn: pinBtn, placed: placed,
     openCopy: function (name, l, g) {
       var i = D && D.byName[name]; if (g === undefined) g = i && l ? gradeOf(i, l) : null;
       QROLL = null; window.__ladroll = g ? { n: name, k: "", v: 0, gid: g.id, at: Date.now() } : null;
