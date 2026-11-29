@@ -12,6 +12,9 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      # one retry for a page that does not finish loading in 30 s (runner network blips, Nov 29); tests/goto-retry.cjs
+      NODE_OPTIONS: --require ${{ github.workspace }}/tests/goto-retry.cjs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
