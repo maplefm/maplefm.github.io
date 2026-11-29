@@ -54,7 +54,7 @@ def check(name, ok, detail="", ms=None, fix=None):
 PAGES = [
     ("Price board", "/", "Club FM"),
     ("For streamers", "/streamers.html", "Pick your chat bot"),
-    ("How it works", "/how-it-works.html", "How Club FM works"),
+    ("How it works", "/how-it-works.html", "About Club FM"),
     ("Quest log", "/quests.html", "Quest"),
     ("Earn by scanning", "/contribute.html", "Earn by"),
     ("Maps and training", "/map.html", "Maps and Training"),
