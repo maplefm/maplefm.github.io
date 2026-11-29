@@ -96,5 +96,13 @@ json.dump([{"at": at, "src": "watcher-shop", "who": "Partner", "inbox": tag + "a
 dc.job_sales(data, st3)
 ok("the partner's sale posts on his read alone", any("PSolo" in x[1] for x in sent), sent)
 ok("another scanner's lone read still waits for a second viewer", not any("ZSolo" in x[1] for x in sent), sent)
+# every surprise is kept for the item page's record line and the starred-item DMs, posted or past the day's cap
+box = json.load(open(os.path.join(data, "discord_surprises.json")))
+ok("surprises are kept for the DMs, each once", len(box) == len({x["key"] for x in box}) and any(x["item"] == "Item2" and x["why"] == "record" for x in box), [x["key"] for x in box][:5])
+ok("capped surprises still reach the DMs", sum(1 for x in box if x["item"] in items[1:12]) >= dc.SUR_DAY + 1, len(box))
+ok("each carries its world and item page", all(x["world"] == "Windia" and x.get("slug") for x in box), box[:1])
+recs = json.load(open(os.path.join(data, "records.json")))
+ok("the record sale is saved for the item page", recs.get("Item2", {}).get("p") == 500000 and recs["Item2"].get("by"), recs.get("Item2"))
+ok("a sale above usual is not called a record", "Item0" not in recs, recs.get("Item0"))
 shutil.rmtree(tmp, ignore_errors=True)
 sys.exit(1 if fails else 0)
