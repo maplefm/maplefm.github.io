@@ -1,155 +1,153 @@
 {
- "at": 1795900861,
- "ok": false,
- "failing": [
-  "Scanner health"
- ],
+ "at": 1795916092,
+ "ok": true,
+ "failing": [],
  "checks": [
   {
    "name": "Price board",
    "ok": true,
    "detail": "loads",
-   "ms": 134,
+   "ms": 321,
    "fix": null
   },
   {
    "name": "For streamers",
    "ok": true,
    "detail": "loads",
-   "ms": 28,
+   "ms": 118,
    "fix": null
   },
   {
    "name": "How it works",
    "ok": true,
    "detail": "loads",
-   "ms": 40,
+   "ms": 111,
    "fix": null
   },
   {
    "name": "Quest log",
    "ok": true,
    "detail": "loads",
-   "ms": 39,
+   "ms": 129,
    "fix": null
   },
   {
    "name": "Earn by scanning",
    "ok": true,
    "detail": "loads",
-   "ms": 44,
+   "ms": 138,
    "fix": null
   },
   {
    "name": "Maps and training",
    "ok": true,
    "detail": "loads",
-   "ms": 64,
+   "ms": 139,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "loads",
-   "ms": 44,
+   "ms": 128,
    "fix": null
   },
   {
    "name": "Shops",
    "ok": true,
    "detail": "loads",
-   "ms": 33,
+   "ms": 126,
    "fix": null
   },
   {
    "name": "Training guide",
    "ok": true,
    "detail": "loads",
-   "ms": 38,
+   "ms": 137,
    "fix": null
   },
   {
    "name": "Quest page",
    "ok": true,
    "detail": "loads",
-   "ms": 27,
+   "ms": 120,
    "fix": null
   },
   {
    "name": "Training level page",
    "ok": true,
    "detail": "loads",
-   "ms": 41,
+   "ms": 131,
    "fix": null
   },
   {
    "name": "Map page",
    "ok": true,
    "detail": "loads",
-   "ms": 40,
+   "ms": 133,
    "fix": null
   },
   {
    "name": "Weekly recap",
    "ok": true,
    "detail": "loads",
-   "ms": 35,
+   "ms": 124,
    "fix": null
   },
   {
    "name": "Item list",
    "ok": true,
    "detail": "loads",
-   "ms": 67,
+   "ms": 175,
    "fix": null
   },
   {
    "name": "Item page",
    "ok": true,
    "detail": "loads",
-   "ms": 39,
+   "ms": 143,
    "fix": null
   },
   {
    "name": "Sitemap",
    "ok": true,
    "detail": "loads",
-   "ms": 45,
+   "ms": 153,
    "fix": null
   },
   {
    "name": "Partner link",
    "ok": true,
    "detail": "loads",
-   "ms": 43,
+   "ms": 139,
    "fix": null
   },
   {
    "name": "!price (api.maplefm.gg)",
    "ok": true,
-   "detail": "Work Gloves: clean 1,816 to 2,150 (12 sold) · clean +1 crit rate 757K to 795K (3 sold) · n",
-   "ms": 562,
+   "detail": "Work Gloves: clean 1,500 to 1,999 (27 sold) · clean +1 crit rate 689K to 774K (6 sold) · n",
+   "ms": 798,
    "fix": null
   },
   {
    "name": "Server-built board",
    "ok": true,
-   "detail": "uploaded 1 min ago",
-   "ms": 86,
+   "detail": "uploaded 2 min ago",
+   "ms": 105,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
-   "detail": "56 open listings, #selling synced 0 min ago",
-   "ms": 574,
+   "detail": "50 open listings, #selling synced 4 min ago",
+   "ms": 981,
    "fix": null
   },
   {
    "name": "Visitors' browsers",
    "ok": true,
-   "detail": "5 visits, 0 crashed",
-   "ms": 296,
+   "detail": "4 visits, 0 crashed",
+   "ms": 121,
    "fix": null
   },
   {
@@ -162,7 +160,7 @@
   {
    "name": "Board on a desktop",
    "ok": true,
-   "detail": "loads, card and search work (32s, 55 MB, 1 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (32s, 66 MB, 1 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
@@ -170,21 +168,21 @@
    "name": "Fresh prices",
    "ok": true,
    "detail": "updated 1 min ago",
-   "ms": 59,
+   "ms": 138,
    "fix": null
   },
   {
    "name": "Price data",
    "ok": true,
-   "detail": "1599 items",
-   "ms": 75,
+   "detail": "1609 items",
+   "ms": 126,
    "fix": null
   },
   {
    "name": "Scanner health",
-   "ok": false,
-   "detail": "Worker turned away 194 uploads on 2026-11-28: simple: no key 4, simple: bad post 1, simple: nothing kept 1, bad post 1, simple: nothing kept: Work Gloves (sold: true or false); Work Gloves (item_id 2000005 is Power Elixir, not Work Gloves) 1, simple: bad post: body is not JSON 5, simple: nothing kep",
-   "ms": 74,
+   "ok": true,
+   "detail": "all scanners within the bars",
+   "ms": 130,
    "fix": null
   },
   {
@@ -211,13 +209,6 @@
  ],
  "repairs": [],
  "history": [
-  {
-   "at": 1794003700,
-   "failing": [
-    "Scanner health"
-   ],
-   "repairs": []
-  },
   {
    "at": 1794014674,
    "failing": [
@@ -629,7 +620,12 @@
     "Scanner health"
    ],
    "repairs": []
+  },
+  {
+   "at": 1795916092,
+   "failing": [],
+   "repairs": []
   }
  ],
- "beat": 1795900861
+ "beat": 1795916092
 }
