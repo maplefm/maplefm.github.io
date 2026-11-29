@@ -5212,6 +5212,9 @@
     var lastT = D.preview ? D.at || 0 : (Lstat() || {}).lastT || 0;
     var stale = !lastT || Date.now() - lastT > 30 * 6e4;
     $("livepill").classList.toggle("stale", stale);
+    // the quick first board (preview) may not carry a time yet: it stays "Loading" instead of flashing "No scans yet",
+    // which was wide enough to wrap the header and shift the whole page (CLS 1.1 on desktop, Nov 29 2026)
+    if (!lastT && D.preview) return;
     $("livetxt").textContent = !lastT ? "No scans yet" : stale ? "Delayed" : "Live";
     $("livepill").title = lastT ? (stale ? "No new scans in the last 30 minutes. " : "Players are scanning now. ") + "Newest scan " + ago(lastT) + "." : "No scans yet";
   }

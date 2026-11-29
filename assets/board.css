@@ -1893,7 +1893,7 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .menu a.mdisc b { display: block; font-size: .88rem; }
 .menu a.mdisc small { display: block; font-size: .74rem; color: var(--muted); font-weight: 600; }
 .worldsw .wsl, .worldsw .wnew { display: none; }
-#livepill { font-weight: 800; }
+#livepill { font-weight: 800; min-width: 92px; justify-content: center; box-sizing: border-box; }   /* one width for Loading, Live and Delayed, so the header never reflows */
 #livepill:not(.stale) { color: #1f6b3d; background: #eaf7ef; border-color: #cbe9d6; }
 #livepill.stale { color: #7a5600; background: #fff6d6; border-color: #f0dc9a; }
 :root[data-theme="dark"] #livepill:not(.stale) { color: #8fe0b0; background: #16301f; border-color: #2a5a3b; }
