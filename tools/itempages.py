@@ -123,7 +123,7 @@ a{color:var(--accent)} .top{display:flex;justify-content:space-between;align-ite
 h1{margin:0;font-size:1.6rem;line-height:1.15}.sub{color:var(--muted);font-weight:700;font-size:.9rem;margin:2px 0 0}
 .sum{margin:12px 0 0;padding-left:20px;font-size:.95rem}.sum li{margin:4px 0}
 .faq{margin:22px 0 0;border:1px solid var(--line2);border-radius:12px;padding:10px 14px;background:var(--panel2)}.faq summary{cursor:pointer;font-weight:800}.faq h3{font-size:1rem;margin:12px 0 2px}.faq p{margin:0}
-.big{font-size:2.2rem;font-weight:900;margin:16px 0 0}.big small{font-size:.95rem;color:var(--muted);font-weight:700;margin-left:8px}
+.ans{margin:12px 0 0;font-weight:600;line-height:1.45}.big{font-size:2.2rem;font-weight:900;margin:16px 0 0}.big small{font-size:.95rem;color:var(--muted);font-weight:700;margin-left:8px}
 .chg{display:inline-block;font-size:.85rem;font-weight:800;padding:2px 10px;border-radius:999px;margin-left:8px;vertical-align:middle}.chg.up{color:var(--up);background:rgba(18,137,95,.12)}.chg.down{color:var(--down);background:rgba(208,64,47,.12)}
 .note{color:var(--muted);font-size:.9rem;margin:6px 0 0}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.grid div{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:10px 12px}.grid b{display:block;font-size:1.2rem}.grid span{color:var(--muted);font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
@@ -481,16 +481,38 @@ def summary_lines(r, top, vp, daily, g):
     return out[:3]
 
 
+def answer(r, top, rng):
+    """The price answer in one sentence, worded by what backs it: a grade's sales, sales, or only asking prices."""
+    if top: return f"{gname(top[0])} copies sell for {rng} mesos on the Free Market."
+    if not r.get("salesN"): return f"Sellers ask {rng} mesos on the Free Market; no sales seen yet."
+    if r.get("kind") != "sale": return f"Asking prices and the few sales seen run {rng} mesos on the Free Market."
+    return f"It sells for {rng} mesos on the Free Market."
+
+
+def fit_desc(parts, cap=155):
+    """Whole sentences only, as many as fit in what Google shows (about 155 characters)."""
+    out = ""
+    for p in parts:
+        p = p.strip()
+        if not p: continue
+        t = (out + " " + p).strip()
+        if len(t) <= cap: out = t
+        elif not out: return p[:cap - 1].rsplit(" ", 1)[0] + "…"
+    return out
+
+
+def in_batch(s, n):
+    """Item page changes roll out in batches so each can be measured against the rest: batch 1 is about one page in 7."""
+    return n >= 1 and int(hashlib.md5(s.encode()).hexdigest(), 16) % 7 == 0
+
+
 def questions(nm, r, top, vp, g, rng):
     """Short answers to what people search, folded shut so the page stays clean."""
     qa = []
     typ = top[4] if top else r.get("typ") or 0
     # a range built from asking prices is what sellers ask, not what it sells for: 105 pages with no sale at all said
     # "It sells for ..." (Nov 29 2026)
-    if top: ans = f"{gname(top[0])} copies sell for {rng} mesos on the Free Market."
-    elif not r.get("salesN"): ans = f"Sellers ask {rng} mesos on the Free Market; no sales seen yet."
-    elif r.get("kind") != "sale": ans = f"Asking prices and the few sales seen run {rng} mesos on the Free Market."
-    else: ans = f"It sells for {rng} mesos on the Free Market."
+    ans = answer(r, top, rng)
     qa.append((f"How much is {nm} worth?", ans + (f" An NPC pays {meso(vp)}." if vp else "")))
     ds = [d for d in (g or {}).get("d") or [] if d and d[0]]
     if ds:
@@ -641,9 +663,23 @@ def main():
             title = fit_title(pt + ", drops & quests", "MapleStory Classic", "Club FM") if not nx else fit_title(f"{nm} Cash Shop and FM price", "MapleStory Classic", "Club FM")
             if "MapleStory Classic" not in title: title = fit_title(pt, "MapleStory Classic", "Club FM")
             if "MapleStory Classic" not in title: title = fit_title(f"{nm} price", "MapleStory Classic", "Club FM")
+        # batch 1 (Nov 29 2026): one quotable sentence with the price, how many sales back it and the date under the
+        # name, and a description that fits whole in a search result; measured against the other pages before batch 2
+        b1 = in_batch(s, 1)
+        ansl = ""
+        if b1:
+            sn = r.get("salesN") or 0
+            if top: a1 = f"{nm} ({gname(top[0].lower())}) sells for {rng} mesos on the Free Market."
+            elif not sn: a1 = f"Sellers ask {rng} mesos for {nm} on the Free Market; no sales seen yet."
+            elif r.get("kind") != "sale": a1 = f"Asking prices and the few sales seen for {nm} run {rng} mesos on the Free Market."
+            else: a1 = f"{nm} sells for {rng} mesos on the Free Market."
+            ansl = f'<p class="ans">{html.escape(a1)} {f"{full(sn)} sales seen" if sn else "Prices"} as of {D_TXT}.</p>'
+            desc = fit_desc([a1.replace(" on the Free Market", " in the MapleStory Classic Free Market"),
+                             f"{full(sn)} sales seen, updated daily." if sn else "Updated daily.",
+                             f"Also called {al[0]}." if al else "", "Prices by grade and a daily chart." if top else "Daily price chart." if firm(r) else ""])
         lines = summary_lines(r, top, vp, daily, GUIDE.get(name))
         head = f"""<div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)} price</h1><p class="sub">MapleStory Classic · {html.escape(cat)}{(" · also called " + html.escape(", ".join(al))) if al else ""}</p></div></div>
-<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
+{ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
 <p class="note">{"Typical " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else "Typical" if firm(r) else "No sure typical yet, the range is what was seen"}{f' <span id="typ" class="mz">{full(top[4] if top else r["typ"])}</span>' if top or firm(r) else ''}{', from asking prices' if asked(r) and not top else ''}{f' · <span title="{html.escape(conf[1])}">{conf[0]}</span>' if conf else ''} · <a href="/how-it-works.html#grades">how prices work</a></p>
 <ul class="sum">{"".join(f"<li>{link_line(x, name, GUIDE.get(name))}</li>" for x in lines)}</ul>
 <p class="ctaw"><a class="cta" href="/#item={urllib.parse.quote(name)}">Open live card <span>→</span></a></p>
@@ -808,6 +844,9 @@ def main():
     for s, _, _ in made:
         o = LM.get(s)
         LM[s] = o if o and same_page(sig.get(s), o[0]) else [sig.get(s), pdate.get(s, today) if not o else today]
+    json.dump({"note": "item page change batches, for measuring each against the pages outside it", "b1": {"from": "2026-11-29",
+               "what": "answer sentence with sales count and date under the name; description cut to 155 characters on sentence ends",
+               "slugs": sorted(x for x, _, r in made if r is not None and in_batch(x, 1))}}, open(LM_P.replace("lastmod.json", "seo_batches.json"), "w"), indent=0)
     json.dump({"note": "per item page: [what the page says, in short; the day that last changed]. Sitemap lastmod comes from here.",
                "pages": {s: LM[s] for s in sorted(LM) if s in keep}}, open(LM_P, "w"), indent=0)
     imod = {f"{SITE}/item/{s}/": LM[s][1] for s, _, _ in made}
