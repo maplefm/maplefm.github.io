@@ -47,7 +47,7 @@
   var base = []; try { base = JSON.parse($("scan-data").textContent); } catch (e) {}
   base.forEach(function (s) { s.who = "Maya"; });
   var live = {}, scans = base.slice(), D = null;
-  var BUYSORT = "price";   // every card opens on Where to buy, cheapest first
+  var BUYSORT = "seen";   // every card opens on Where to buy, most recently seen first (owner's call, Nov 28 2026)
   var state = { tab: "prices", cat: "All", sub: "", sortK: "vol", sortDir: -1, dK: "pct", dDir: -1, sel: null, chart: "time", list: "buy", actDays: 7 };
   // Names the watcher already knows, plus full Classic names that shop windows cut short.
   var KNOWN = ["Adamantium Ore","Amethyst Ore","Angel Halo","Angel Wand","Animal Fur Bundle","Aquamarine","Aquamarine Ore","Arrows for Bows","Arrows for Crossbows","Baby Angel Wings","Battle Axe","Beetle Long Sleeve","Beige Nitty","Beige Plain Robe","Beret","Black Bandana","Black Cat Beanie","Black Enamel Shoes","Black Kitty","Black Knucklevest Pants","Black Pig","Black Sneak Pants","Black Sunglasses","Blue Bucket Hat","Blue Cap","Blue Guise","Blue Hawkeye","Blue Headband","Blue Jewelry Boots","Blue Lappy Boots","Blue Mushroom Cap","Blue Pao","Blue Qi Pao","Blue Qi Pao Pants","Blue Snail Shell","Blue Training Shirt","Blue Watch","Blue Wizardry Hat","Blue Woodsman Boots","Bronze Aroa Boots","Bronze Helmet","Bronze Ingot","Bronze Koif","Bronze Ore","Brown Bamboo Hat","Brown Doloress Robe","Brown Hard Leather Boots","Brown Kitty","Brown Lamelle","Brown Puppy","Bubbling's Huge Bubble","Bunny Earmuffs","Bunny Ears","Butterfly Skirt","Cake","Cape STR Scroll: Lesser","Cat Hat","Cat Suit","Charm of the Undead","Cherub's Bow","Chocolate Chat Ring","Chocolate Label Ring","Claw Attack Scroll: Intermediate","Composite Bow","Crossbow Attack Scroll: Intermediate","Cutlus","Dagger Attack Scroll: Intermediate","Dark Master Sergeant","Diamond Ore","Dollish Pink","Double Axe","Eagle Crow","Earring DEX Scroll: Intermediate","Earring INT Scroll: Intermediate","Earring LUK Scroll: Intermediate","Earring STR Scroll: Intermediate","Emerald Ore","Emerald Staff","Evil Eye Tail","Firewood","Fish Spear","Fork on a Stick","Fragment of Magic","Fruit Knife","Garnet","Garnet Ore","Gloves Magic Attack Scroll: Greater","Gold Kitty Slippers","Gold Ore","Green Armine Skirt","Green Bamboo Hat","Green Bennis Chainmail","Green Feather Hat","Green Mushroom Cap","Green Woodsman Boots","Grey Able Armor","Hardwood Wand","Hat Accuracy Scroll: Greater","Hat Accuracy Scroll: Intermediate","Hat Accuracy Scroll: Lesser","Heart Sunglasses","Holy Water","Horny Mushroom Cap","Ink-and-Wash Chat Ring","Ink-and-Wash Label Ring","Iron Ball","Iron Dagger","Iron Ingot","Iron Ore","Jr. Necki Skin","Kitty Chat Ring","Leaf","Leaf Earrings","Leather","Lemon","Lemona","Lined Hip-Hop Pants","Long Sword","Mace","Magic Potion","Meba","Meshcap","Metal Axe","Metal Gear","Metal Wand","Mithril Ore","Mithril Pole Arm","Mushroom Spore","Mystery Face Coupon","Mystery Hair Coupon","Nakamaki","Octopus Leg","Opal Ore","Orange Baseball Jacket","Orange Hooded Shirt","Orange Mushroom Balloon","Orange Mushroom Cap","Orange Split Piece","Orange Toy Hammer","Orihalcon Ore","Overall Armor INT Scroll: Greater","Pan Lid","Patissier Hat","Patissier Uniform","Pet Equip Speed Scroll: Intermediate","Pet Equip Speed Scroll: Lesser","Pig & Mushroom Omok Set","Pig & Octopus Omok Set","Pig Illustrated","Pig's Head","Pig's Ribbon","Pink Allstar","Pink Bunny","Pink Bunny Sweater","Pole Arm","Polearm Attack Scroll: Intermediate","Processed Cloth","Processed Leather","Processed Wood","Pure Water","Purple Dorothy Dress","Rainbow Knit","Red Bandana","Red Check Rider","Red Hwarang Shirt","Red Loosecap","Red Ninja Sandals","Red Potion","Red Sailor Shirt","Red Sailor Skirt","Red Snail Shell","Red Thief Hood","Red Trainer Jacket","Red Trainer Pants","Reggae Hat","Ribboned Pig Headband","Ripped Jeans","Sailor Hat","Sailor Outfit","Sandblasted Jeans","Sap of Ancient Tree","Sapphire Ore","Screw","Selective 5-slot Coupon","Set of Match Cards","Shoes Jump Scroll: Greater","Shoes Speed Scroll: Intermediate","Signature Hair Coupon","Silver Ore","Slime & Octopus Omok Set","Slime & Pig Omok Set","Slime Bubble","Slime Earrings","Slime Slippers","Slime T-Shirt","Snail Shell","Spear","Spear Attack Scroll: Intermediate","Splash Choco Boy","Splash Choco Girl","Squishy Liquid","Staff Magic Attack Scroll: Intermediate","Steel Fingerless Gloves","Steel Igor","Steel Shield","Stiff Feather","Stirge Wing","Sword","Toga","Topaz Ore","Topwear DEF Scroll: Lesser","Tourist T","Tree Branch","Triangular Zamadar","Unagi","Warrior Potion","Weighted Earrings","White Bunny","White Gomushin","White Hooded Vest","White Jeans","White Label Ring","White Rabbit","Wizard Staff","Wooden Buckler","Wooden Club","Wooden Mallet","Wooden Staff","Work Gloves","Yellow Bandana","Yellow Rainbow Sneaks","Yellow Spatula","Yellow Square"].concat(["Ink-and-Wash Thought Bubble Ring", "Ink-and-Wash Painting Name Tag Ring", "Ink-and-Wash Chat Ring", "Ink-and-Wash Label Ring", "Founder's Mystery Fashion Crate", "White Ribboned Sailor Dress", "Soft Chocolate Fondue Scepter", "Starlight Heart Scepter", "Arwen's Glass Shoe", "Selective 5-slot Coupon", "Kumbi Throwing Stars", "Mokbi Throwing Stars", "Wooden Top"]);
@@ -3450,7 +3450,7 @@
     PENDROLL = QROLL && Date.now() - QROLL.at < 60000 ? { n: name, k: QROLL.k, v: QROLL.v } : null; QROLL = null;   // a slow phone can take a while between typing and the card
     if (PENDROLL) window.__ladroll = { n: PENDROLL.n, k: PENDROLL.k, v: PENDROLL.v, at: Date.now() };   // the price ladder's own copy, kept until its card shows
     if (PENDROLL) STATOPEN = name;
-    state.sel = name; state.list = "buy"; BUYSORT = "price"; hideHov();
+    state.sel = name; state.list = "buy"; BUYSORT = "seen"; hideHov();
     // opening from the board adds a history step, so the browser's back button (or a phone's back gesture) closes
     // the card; a link straight to #item= gets a board step put under it for the same reason
     try {
@@ -4050,7 +4050,7 @@
   // the card, listings first (owner's pick, Nov 28 2026, option A): the item and a few numbers, Where to buy, then
   // Recent sales, Price history and More stats as folds underneath. Everything else the card makes (grades, rolls,
   // scroll math, buyers in chat, the buttons, other ways to get it) goes in More stats, in its usual order.
-  var V2TOP = ["ih", "hstat", "wtb", "lhead", "lbuy", "mkt", "salesw"], V2HIST = ["big", "tline", "mvs"];
+  var V2TOP = ["ih", "wtb", "lhead", "lbuy", "mkt", "salesw"], V2HIST = ["big", "tline", "mvs"];
   function cardV2(ip) {
     var i = D && D.byName && D.byName[state.sel];
     var kids = [].slice.call(ip.children), has = function (k, list) { return list.some(function (c) { return k.classList.contains(c); }); };
@@ -4058,6 +4058,9 @@
     var hist = kids.filter(function (k) { return has(k, V2HIST); });
     var rest = kids.filter(function (k) { return top.indexOf(k) < 0 && hist.indexOf(k) < 0; });
     ip.textContent = ""; top.forEach(function (k) { ip.appendChild(k); });
+    // the few numbers sit in the header, right of the item's name (they wrap under it on a phone)
+    var ih0 = ip.querySelector(":scope > .ih"), hs0 = kids.filter(function (k) { return k.classList.contains("hstat"); })[0];
+    if (ih0 && hs0) { ih0.classList.add("ihv2"); ih0.appendChild(hs0); }
     var ph = foldBox("histw", "Price history", i && i.mv[1] != null ? "3 days " + (i.mv[1] > 0 ? "▲ " : i.mv[1] < 0 ? "▼ " : "") + Math.abs(Math.round(i.mv[1] * 100)) + "%" : "", "hist");
     if (ph.open) { var ch = i && !D.preview && bigChart(i); if (ch) ph.body.appendChild(ch); hist.forEach(function (k) { ph.body.appendChild(k); }); if (!ch && !hist.length) ph.body.appendChild(el("p", "note", "Not enough sales yet for a chart.")); }
     if (i && ITEMPAGES[i.item] && idOf(i.item)) { var fl = el("a", "fullh", "Full price history, quests and drops →"); fl.href = "/item/" + itemSlug(i.item) + "/"; ph.box.querySelector(".cfb").after(fl); }
@@ -4251,12 +4254,23 @@
       return a[0].u - b[0].u || a[1] - b[1];
     }).map(function (z) { return z[0]; });
   }
+  // the same sorts as the column headings, as a menu people can see: "Sort by  Last seen"
+  var SORTMENU = [["seen", "Last seen"], ["price", "Lowest price"], ["-price", "Highest price"], ["stock", "Most in stock"], ["where", "Channel and room"], ["shop", "Shop name"]];
+  function sortMenu() {
+    var lab = el("label", "lsortm"); lab.appendChild(el("span", null, "Sort by"));
+    var sel = el("select"); sel.setAttribute("aria-label", "Sort Where to buy");
+    SORTMENU.forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; if (BUYSORT === o[0]) op.selected = true; sel.appendChild(op); });
+    if (!SORTMENU.some(function (o) { return o[0] === BUYSORT; })) { var cur = el("option", null, "Custom (" + (SORTS[BUYSORT.replace(/^-/, "")] || ["column"])[0].toLowerCase() + ")"); cur.value = BUYSORT; cur.selected = true; sel.appendChild(cur); }
+    sel.addEventListener("change", function () { BUYSORT = sel.value; renderItem(); });
+    lab.appendChild(sel); return lab;
+  }
   function listHead(mode) {
     var cur = mode === "buy" ? BUYSORT : SALESORT, h = el("div", "lhead " + (mode === "buy" ? "lhbuy" : "lhsales"));
     ["price", "stock", "shop", "where", "seen"].forEach(function (k) {
       var on = cur.replace(/^-/, "") === k, desc = cur.charAt(0) === "-", nat = SORTS[k][1];
       var b = el("button", "lsort" + (on ? " on" : ""), mode === "sales" && k === "seen" ? "Sold" : mode === "sales" && k === "shop" ? "Seller" : SORTS[k][0]); b.type = "button";
       if (on) { var up = (nat > 0) !== desc; b.appendChild(el("span", "lsarr", up ? "▲" : "▼")); b.setAttribute("aria-sort", up ? "ascending" : "descending"); }
+      else b.appendChild(el("span", "lsarr off", "⇅"));
       b.title = "Sort by " + b.firstChild.nodeValue.toLowerCase() + (on ? ", click again to flip it" : "");
       b.addEventListener("click", function () { var nk = on ? (desc ? k : "-" + k) : k; if (mode === "buy") BUYSORT = nk; else SALESORT = nk; renderItem(); });
       h.appendChild(b);
@@ -4444,6 +4458,7 @@
     // the card leads with Where to buy (owner's pick, Nov 28 2026: option A). Sorting is by its column headings, the
     // way a spreadsheet sorts: Price first, cheapest first, with shops whose room was read ahead of the rest
     var wt = el("div", "wtb"); wt.appendChild(el("h4", null, "Where to buy")); wt.appendChild(el("small", null, buyRows.length ? fmt(buyRows.length) + (buyRows.length === 1 ? " shop" : " shops") : "none up now"));
+    if (buyRows.length > 1) wt.appendChild(sortMenu());
     ip.appendChild(wt);
     buyRows = sortRows(buyRows, BUYSORT, true);
     ip.appendChild(listHead("buy"));
