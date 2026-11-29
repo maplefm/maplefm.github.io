@@ -17,6 +17,7 @@
 // Storage (KV): acct:<discord id> -> account JSON; code:<link code> -> discord id; watcher:<hid> -> discord id
 // Nothing here holds a watcher's real id or key: the watcher sends hid (its hashed id), and keys are masked.
 
+import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memberWorlds } from "./worlds.js";
 import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs } from "./fast.js";
@@ -41,7 +42,7 @@ export default {
     ctx.waitUntil(trafficPost(env).catch(() => {}));
     ctx.waitUntil(marketSync(env, mkCtx(env)).catch(() => {}));
     ctx.waitUntil(statReport(env, { dm: (m) => mkCtx(env).dmAdmins(m, "Club FM stat check"), acc: () => accuracyReport(env) }).catch(() => {}));
-    if (!ev.cron || /^17 /.test(ev.cron)) ctx.waitUntil(syncRoles(env));
+    if (!ev.cron || /^17 /.test(ev.cron)) { ctx.waitUntil(syncRoles(env)); ctx.waitUntil(syncWorldRoles(env, GUILD).then((r) => env.ACCOUNTS.put("worlds:sync", JSON.stringify(Object.assign({ at: now() }, r)))).catch((e) => env.ACCOUNTS.put("worlds:sync", JSON.stringify({ at: now(), error: String(e) })))); }
   },
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -84,6 +85,9 @@ async function route(req, env, url) {
   if (p === "/shop" && req.method === "GET") return shopGet(env, url);
   if (p === "/market" || p.startsWith("/market/")) return marketRoute(req, env, url, p, Object.assign(mkCtx(env), { rows: await mkRows(env) }));
   if (p === "/admin/stats-report") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await statReport(env, { force: true, acc: () => accuracyReport(env), dm: url.searchParams.get("dm") ? (m) => mkCtx(env).dmAdmins(m, "Club FM stat check") : null }), 200, { "Cache-Control": "no-store" }); }
+  if (p === "/admin/worlds/setup" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); try { return json(await setupWorlds(env, GUILD, { dry: url.searchParams.get("dry") !== "0" }), 200, { "Cache-Control": "no-store" }); } catch (e) { return json({ error: String(e && e.message || e) }, 500, { "Cache-Control": "no-store" }); } }
+  if (p === "/admin/worlds/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await syncWorldRoles(env, GUILD), 200, { "Cache-Control": "no-store" }); }
+  if (p === "/admin/worlds" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await worldIds(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketCheck(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketSync(env, mkCtx(env))); }
   if (p === "/data/fast" && req.method === "GET") return url.searchParams.get("club") ? clubFast(req, env) : publicFast(env);
@@ -3093,6 +3097,8 @@ export async function dealFeedPublic(env, opts) {
   if (!due.length) return;
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
   const C = await coinE(env);
+  // Windia's market-feed by id once the worlds setup ran; the old #deal-feed until then
+  const feedCh = opts.channel || (await worldChannel(env, "Windia", "feed").catch(() => null)) || DEAL_FEED;
   let n = 0;
   for (const d of due) {
     if (n >= 6) break;
@@ -3103,7 +3109,7 @@ export async function dealFeedPublic(env, opts) {
       fields: [{ name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }, { name: "Spotted", value: "<t:" + d.t + ":R>", inline: true }],
       footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } };
     const iid = await kindId(env, d.item).catch(() => 0); if (iid) emb.thumbnail = { url: "https://maplefm.gg/i/" + iid + ".png" };   // the item's own picture
-    const r = await fetch(DISCORD + "/channels/" + DEAL_FEED + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) }).catch((e) => ({ ok: false, status: 0, text: () => String(e) }));
+    const r = await fetch(DISCORD + "/channels/" + feedCh + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) }).catch((e) => ({ ok: false, status: 0, text: () => String(e) }));
     // marked done only once Discord took it: Nov 28 the Sai 499,999 deal was marked first, its post failed, and it never showed
     if (!r.ok) { await env.ACCOUNTS.put("dealfeed:err", JSON.stringify({ t, key: d.key, status: r.status, body: String(await r.text().catch(() => "")).slice(0, 300) }), { expirationTtl: 14 * DAY }); break; }
     await env.ACCOUNTS.put(k, "1", { expirationTtl: 3 * DAY });
@@ -3119,21 +3125,29 @@ export async function zenithOutbox(env, opts) {
   if (!env.DISCORD_BOT_TOKEN) return { skipped: "no bot" };
   const box = opts.box || await vaultJSON(env, "data/discord_zenith_out.json", 60).catch(() => null);
   if (!Array.isArray(box) || !box.length) return { posted: 0 };
-  const ch = await channelByName(env, "zenith-market");
-  if (!ch) return { skipped: "no #zenith-market" };
+  // Zenith's own channels by id (worlds:ids, from setupWorlds); before the setup ran, the old #zenith-market
+  const feedId = opts.feed !== undefined ? opts.feed : await worldChannel(env, "Zenith", "feed");
+  const megaId = opts.mega !== undefined ? opts.mega : await worldChannel(env, "Zenith", "mega");
+  const old = feedId ? null : await channelByName(env, "zenith-market");
+  const feed = feedId || old;
+  if (!feed) return { skipped: "no Zenith channel" };
   const t = opts.now || now(); let n = 0;
+  const one = async (k, ch, title, embeds) => {
+    if (await env.ACCOUNTS.get(k)) return true;
+    const r = await chPost(env, ch, title, { embeds, allowed_mentions: { parse: [] } });
+    if (!r || !r.ok) { await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return false; }
+    await env.ACCOUNTS.put(k, "1", { expirationTtl: 2 * DAY }); n++; return true;
+  };
   for (const e of box.slice().sort((a, b) => a.t - b.t)) {
+    if (n >= 6) break;
     if (!e || !e.id || t - e.t > 3 * 3600) continue;
     const deal = e.kind === "mega_deals";
+    // a deal goes to Zenith's mega-deals forum at once (Mega Deals members), and to market-feed 30 minutes later
+    if (deal && megaId && !(await one("zout:m:" + e.id, megaId + "|forum", e.thread || "Zenith deal", (e.embeds || []).map((m) => Object.assign({}, m, { title: "Mega deal" }))))) break;
     if (deal && t - e.t < 30 * 60) continue;
-    const k = "zout:" + e.id;
-    if (await env.ACCOUNTS.get(k)) continue;
-    const embeds = (e.embeds || []).map((m) => deal ? Object.assign({}, m, { title: "Zenith deal", footer: { text: "Caught 30 minutes ago, so it may be gone. Zenith prices come from one scanner so far." } })
-      : Object.assign({}, m, { title: "Zenith big sale" }));
-    const r = await chPost(env, ch, e.thread || "Zenith", { embeds, allowed_mentions: { parse: [] } });
-    if (!r || !r.ok) break;
-    await env.ACCOUNTS.put(k, "1", { expirationTtl: 2 * DAY });
-    if (++n >= 6) break;
+    const embeds = (e.embeds || []).map((m) => deal ? Object.assign({}, m, { title: "Zenith deal", footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } })
+      : Object.assign({}, m, { title: e.kind === "big_sales" ? "Zenith sale" : m.title }));
+    if (!(await one(feedId ? "zout:f:" + e.id : "zout:" + e.id, feed, e.thread || "Zenith", embeds))) break;
   }
   return { posted: n };
 }

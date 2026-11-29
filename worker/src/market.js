@@ -1,3 +1,4 @@
+import { worldChannel } from "./worlds.js";
 // ---------------------------------------------------------------- the player market
 // Signed-in members list their own items for mesos. Listings live in D1 (env.INBOX_DB), never in the price data:
 // the board's prices come only from shops seen in game, so a fake or silly listing can't move them.
@@ -649,7 +650,9 @@ export async function dealAlerts(env, ctx) {
     if (isDeal) deals.push(Object.assign({}, l, { typ: ref, off: 1 - l.price / ref }));
   }
   if (!deals.length) return 0;
-  const ch = await channelByName(env, env.MEGA_CHANNEL || "mega-deals");
+  // Windia's mega-deals by id once the worlds setup ran (both worlds have a channel of that name); by name until then
+  const wid = await worldChannel(env, "Windia", "mega").catch(() => null);
+  const ch = wid ? wid + "|forum" : await channelByName(env, env.MEGA_CHANNEL || "mega-deals");
   for (const d of deals) {
     const emb = { title: "Member listing: " + shown(d.item) + (d.qty > 1 ? " x" + d.qty : ""), url: listingUrl(d.id), color: 0x2ecc71,
       description: "**" + meso(d.price) + "**" + (d.qty > 1 ? " each" : "") + " · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) +
