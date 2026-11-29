@@ -132,6 +132,7 @@ async function route(req, env, url) {
   if (p === "/public/links") return publicLinks(env);
   if (p === "/public/supporters") return publicSupporters(env);
   if (p === "/public/stats") return publicStats(env);
+  if (p === "/public/top") return publicTop(env);
   if (p === "/public/scanners") return publicScanners(env);
   if (p === "/public/beacons") return publicBeacons(env, url);
   if (p === "/public/popular") return publicPopular(env);
@@ -441,6 +442,26 @@ async function publicSupporters(env) {
 }
 
 // Numbers for the header: Discord members and how many are online, cached ten minutes. Nothing per person.
+// The board's first screen, server-built: the most traded rows of the public summary, so a phone draws prices from a
+// small answer off Cloudflare instead of waiting for the full 1 MB file from GitHub (first rows 4.3 s on a slowed phone,
+// Nov 29 2026). The full summary still loads behind it and takes over; nothing here is computed differently.
+let TOP_MEMO = null;
+export async function publicTop(env, opts) {
+  opts = opts || {};
+  const t = opts.now || Date.now();
+  if (!opts.sm && TOP_MEMO && t - TOP_MEMO.t < 60e3) return json(TOP_MEMO.body, 200, { "Cache-Control": "public, max-age=60" });
+  let sm = opts.sm;
+  if (!sm) {
+    const r = await fetch(LIVE_RAW + "data/summary-public.json", { cf: { cacheTtl: 60, cacheEverything: true } }).catch(() => null);
+    sm = r && r.ok ? await r.json().catch(() => null) : null;
+  }
+  if (!sm || !Array.isArray(sm.rows)) return json({ error: "no summary" }, 503, { "Cache-Control": "no-store" });
+  const n = Math.max(20, Math.min(120, Number(opts.n) || 80));
+  const rows = sm.rows.filter((r) => r && r.item && r.typ && (r.n || 0) >= 5).sort((a, b) => (b.vol || 0) - (a.vol || 0)).slice(0, n);
+  const body = { at: sm.at, world: sm.world || "Windia", rows, who: (sm.who || []).slice(0, 10), kpi: sm.kpi || null, hw: sm.hw, partial: true, total: sm.rows.length };
+  if (!opts.sm) TOP_MEMO = { t, body };
+  return json(body, 200, { "Cache-Control": "public, max-age=60" });
+}
 async function publicStats(env) {
   const cached = await env.ACCOUNTS.get("stats", "json");
   if (cached && now() - (cached.at || 0) < 600) return json(cached, 200, { "Cache-Control": "public, max-age=300" });

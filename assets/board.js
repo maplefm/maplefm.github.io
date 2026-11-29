@@ -2199,7 +2199,7 @@
         $("empty").hidden = false; $("count").textContent = "Showing 0 of " + fmt(D.list.length) + " items"; return;
       }
     }
-    if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : ALTW ? "No " + WORLD + " prices yet" : "No prices yet")); $("empty").appendChild(document.createTextNode(D.list.length ? "Clear the search, pick another category or class, or open Filters." : ALTW ? " " + WORLD + " is new. Prices show here as players scan its Free Market." : "Waiting for the first scan.")); }
+    if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.partial ? "Loading every item" : D.list.length ? "No items match" : ALTW ? "No " + WORLD + " prices yet" : "No prices yet")); $("empty").appendChild(document.createTextNode(D.partial ? " The most traded items are in; the rest arrive in a moment." : D.list.length ? "Clear the search, pick another category or class, or open Filters." : ALTW ? " " + WORLD + " is new. Prices show here as players scan its Free Market." : "Waiting for the first scan.")); }
     $("count").textContent = "Showing " + shown.length + " of " + D.list.length + " items";
     fitBoard();
     document.querySelectorAll("thead button[data-k]").forEach(function (b) { if (b.dataset.k === state.sortK) b.setAttribute("aria-sort", state.sortDir < 0 ? "descending" : "ascending"); else b.removeAttribute("aria-sort"); });
@@ -5171,9 +5171,18 @@
     // started in the page head (index.html) on Windia, seconds before this script arrives on a slow phone: first rows
     // waited 5.6 to 6.4 s at 1.6 Mbps because this file was only asked for once the board had downloaded (Nov 29 2026)
     var early = window.__sumP; window.__sumP = null;
+    // the server-built first screen (Worker /public/top, the 80 most traded rows) draws first when nothing else has;
+    // the full summary below replaces it. While only those rows are in, a search says it's still loading
+    var top = window.__topP; window.__topP = null;
+    if (top) top.then(function (sm) {
+      if (!sm || !sm.rows || !sm.partial || D || scans.length) return;
+      var pv = previewFrom(sm); if (!pv) return;
+      pv.partial = true; D = pv; lastBuild = Date.now(); DIRTY = false; SIDX = null; render(); mark("top");
+    }).catch(function () {});
     return (early || fetch(LIVE + "data/summary-public.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; })).then(function (sm) {
       if (sm && sm.rows) sm.rows.forEach(function (r) { if (r && r.item && r.typ && (r.n || 0) >= 5) ITEMPAGES[r.item] = 1; });
-      mark("sumIn"); if (!sm || !sm.rows || sm.at <= lat) return;
+      mark("sumIn"); if ((!sm || !sm.rows) && D && D.partial) D.partial = false;   // the full list never came: stop saying it's loading
+      if (!sm || !sm.rows || sm.at <= lat) return;
       saveLS("fm-summary", sm);
       if (scans.length || (D && D.snap)) return;   // the real build (or the server's) already landed
       var pv = previewFrom(sm); if (!pv) return;
@@ -5459,7 +5468,7 @@
       var v = q.value.trim(); advTyped(v); if (!v || !D) { close(); return; }
       hits = searchItems(v, 5); box.textContent = ""; at = -1;
       var kq = kindQuery(v); if (kq) { hits = hits.filter(function (r) { return r.score >= 450; }).slice(0, 4); hits.unshift({ kind: kq, n: "" }); }
-      if (!hits.length) { box.appendChild(el("div", "sh", "No item matches \u201c" + v + "\u201d")); }
+      if (!hits.length) { box.appendChild(el("div", "sh", D.partial ? "Loading every item\u2026" : "No item matches \u201c" + v + "\u201d")); }
       else {
         var top = hits[0];
         var h = el("div", "sh");
