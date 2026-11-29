@@ -32,6 +32,22 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
     ok(w + " wide: page doesn't jump while loading (CLS < 0.1)", r.cls < 0.1, JSON.stringify(r));
     ok(w + " wide: no script errors", !errs.length, errs.join("; "));
   }
+  // a wider fallback font (before Outfit loads, or a PC without it) must not wrap the header either: Nov 29 2026 the
+  // 1536 wide header went to two lines and back on the CI runner's DejaVu fallback, CLS 0.34
+  for (const w of [1280, 1366, 1440, 1536, 1600, 1920]) {
+    const ctx = await b.newContext({ viewport: { width: w, height: 864 } });
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com|classicrank\.com|api\.maplefm\.gg\/(hit|speed)/, (r) => r.abort());
+    await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|sitesearch\.js)/, (r) => {
+      const u = new URL(r.request().url()), f = u.pathname === "/" ? "/index.html" : u.pathname;
+      const css = f.endsWith(".css");
+      r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "application/javascript" : css ? "text/css" : "text/html", body: css ? fs.readFileSync(R + f, "utf8") + '\n*{font-family:"DejaVu Sans",Verdana,sans-serif !important}' : fs.readFileSync(R + f) });
+    });
+    const p = await ctx.newPage();
+    await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(400);
+    const hh = await p.evaluate(() => Math.round(document.querySelector(".top").getBoundingClientRect().height));
+    ok(w + " wide, wide fallback font: header on one line", hh < 90, "header " + hh + " px");
+    await ctx.close();
+  }
   await b.close();
   console.log(log.join("\n"));
   process.exit(log.some((l) => l.startsWith("FAIL")) ? 1 : 0);
