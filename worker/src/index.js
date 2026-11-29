@@ -742,7 +742,8 @@ async function inboxSimple(req, env) {
   let shopName = "", shopX = null, shopY = null;
   if (b && typeof b === "object") {
     if (b.store_name != null) { const v = typeof b.store_name === "string" ? b.store_name.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim() : ""; if (v && v.length <= 60) shopName = v; else if (v || b.store_name !== "") shopIgn.push("store_name: text up to 60 characters"); }
-    const coord = (v, k) => { if (v == null) return null; if (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 100000) return Math.round(v); shopIgn.push(k + ": a number"); return null; };
+    const coord = (v, k) => { if (v == null) return null; if (typeof v === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(v)) v = Number(v);   // "412" read as 412
+      if (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 100000) return Math.round(v); shopIgn.push(k + ": a number"); return null; };
     shopX = coord(b.x, "x"); shopY = coord(b.y, "y");
     if ((shopX == null) !== (shopY == null)) { if (shopX != null || shopY != null) shopIgn.push("x and y: send both"); shopX = shopY = null; }
   }
@@ -819,7 +820,7 @@ async function inboxSimple(req, env) {
     const m = { v: 3, id: sid, nm: SHOW_AS[myTag] || b.source, ign: "", ver: "simple.2", seq, k, n: parts.length, z: parts[k],
       sig: await hmacHexKey(key, [sid, seq, k, parts.length, parts[k]].join("|")), reg: key };
     // what the post said about stats, for the admin feed (unsigned): items sent with a stats object, stat names not read, popups dropped as blank
-    const sd = ["stats_sent:" + b.items.filter((it) => it && it.stats != null).length].concat(blankStats ? ["stats_blank:" + blankStats] : [], [...new Set(notes.flatMap((x) => x.stats_ignored))].slice(0, 6).map((x) => "stat?" + String(x).slice(0, 18)));
+    const sd = ["stats_sent:" + b.items.filter((it) => it && it.stats != null).length, shopX != null ? "xy:" + shopX + "," + shopY : "xy:" + (b.x === undefined ? "none" : typeof b.x)].concat(shopIgn.slice(0, 2).map((x) => "shop?" + x.slice(0, 18))).concat(blankStats ? ["stats_blank:" + blankStats] : [], [...new Set(notes.flatMap((x) => x.stats_ignored))].slice(0, 6).map((x) => "stat?" + String(x).slice(0, 18)));
     if (k === 0 && (unknown.post.length || Object.keys(unknown.items).length)) m.unk = [...new Set(unknown.post.concat(Object.keys(unknown.items)))].slice(0, 20);   // for the admin feed, not signed
     if (k === 0) m.sd = sd;
     const msg = JSON.stringify(m);
