@@ -1,4 +1,13 @@
 // Item pages are built once a day; this swaps in the board's current numbers when the page opens.
+// Worlds (Nov 29 2026): the page shows the visitor's world, the one they picked on the board (fm-world, or ?w=).
+// Each world's files follow one rule, so a new world needs only its name here and on the board: prices in
+// summary-<world>-public.json (Windia: summary-public.json), records in records-<world>.json.
+var FM_WORLDS = ["Windia", "Zenith"];
+var FM_WORLD = (function () {
+  try { var m = /[?&]w=([a-z]+)/i.exec(location.search), w = m ? m[1] : localStorage.getItem("fm-world") || ""; w = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); return FM_WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; }
+})();
+var FM_LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/";
+function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD === "Windia" ? "summary-public.json" : "summary-" + FM_WORLD.toLowerCase() + "-public.json") : kind + "-" + FM_WORLD.toLowerCase() + ".json"); }
 (function () {
   var name = window.FM_ITEM; if (!name) return;
   function meso(n) {
@@ -10,10 +19,12 @@
   }
   function full(n) { return n > 0 && n < 10 && Math.round(n) !== n ? meso(n) : Math.round(n || 0).toLocaleString("en-US"); }
   function set(id, v) { var e = document.getElementById(id); if (e && v) e.textContent = v; }
-  fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+  var other = FM_WORLD !== "Windia";
+  fetch(fmWorldFile("summary")).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
     if (!s || !s.rows) return;
     var r = s.rows.filter(function (x) { return x && x.item === name; })[0];
-    if (!r || !r.typ) return;
+    // another world with no price for this item yet: say so, and leave the page's Windia numbers labeled as Windia's
+    if (!r || !r.typ) { if (other) set("upd", "No " + FM_WORLD + " price for this yet. The prices shown are Windia's."); return; }
     var rng = r.hi > r.lo && meso(r.lo) !== meso(r.hi) ? meso(r.lo) + " to " + meso(r.hi) : meso(r.typ), top = null;
     // equips: the busiest grade's range, the same one the page was built with
     (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (!top && g[7] && g[1] === "sold") top = g; }); });
@@ -24,17 +35,17 @@
     var sure = !!top || (r.kind === "sale" && !r.check && r.conf !== "lead" && (r.salesN || 0) >= 3 && !(r.flags || []).some(function (f) { return /^Rough price/.test(f); }));
     set("rng", rng); if (sure) { set("typ", full(tv)); set("t2", meso(tv)); } set("sn", full(r.salesN)); set("ln", full(r.n));
     if (r.best) set("ba", meso(r.best));
-    set("upd", "Live as of " + new Date(s.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ".");
+    set("upd", (other ? FM_WORLD + " prices, live" : "Live") + " as of " + new Date(s.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "." + (other && /Price by grade|Typical price by day/.test(document.body.textContent) ? " The grade and daily tables are Windia's." : ""));
   }).catch(function () {});
 })();
 // A record sale (Nov 29 2026): the highest sale our scanners caught for this item, from the sales job's records file.
 (function () {
   var name = window.FM_ITEM, big = document.querySelector(".big"); if (!name || !big) return;
-  fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/records.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+  fetch(fmWorldFile("records")).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
     var x = d && d[name]; if (!x || !(x.p > 0)) return;
     var f = function (n) { return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, "") + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : Math.round(n).toLocaleString("en-US"); };
     var p = document.createElement("p"); p.className = "note rec";
-    p.textContent = "Record sale: " + f(x.p) + (x.q > 1 ? " each" : "") + " on " + new Date(x.t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) + (x.by ? ", caught by " + x.by : "") + ".";
+    p.textContent = (FM_WORLD !== "Windia" ? FM_WORLD + " record sale: " : "Record sale: ") + f(x.p) + (x.q > 1 ? " each" : "") + " on " + new Date(x.t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) + (x.by ? ", caught by " + x.by : "") + ".";
     big.parentNode.insertBefore(p, big.nextSibling);
   }).catch(function () {});
 })();
