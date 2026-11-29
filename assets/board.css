@@ -1898,3 +1898,7 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 #livepill.stale { color: #7a5600; background: #fff6d6; border-color: #f0dc9a; }
 :root[data-theme="dark"] #livepill:not(.stale) { color: #8fe0b0; background: #16301f; border-color: #2a5a3b; }
 :root[data-theme="dark"] #livepill.stale { color: #f3d27a; background: #3a2f12; border-color: #6b5520; }
+
+/* speed plan (Nov 28 2026): each board cell paints on its own. Without it the browser re-grouped every row's drawing on
+   each scrolled frame (1.5 s of a 3 s scroll with 1,400 rows), and scrolling got choppier the further you went */
+#rows > tr > td { contain: paint; }

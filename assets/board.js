@@ -1957,16 +1957,17 @@
   // frame of a scroll, even with the strip off screen: on a slowed phone that was 3 s of a 12 s scroll. It holds still
   // while off screen and while the page or the board box is scrolling, and slides again 250 ms after the scroll stops.
   (function () {
-    var b = $("tickbar"); if (!b) return;
+    // the Big sales strip left the header on Nov 28 2026; the scroll flag below must run without it (it went quiet
+    // with the strip, so rows lit up under a wheel again)
+    var b = $("tickbar");
     var off = false, still = 0;
-    function set() { b.classList.toggle("still", off || !!still); }
-    if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { off = !es[es.length - 1].isIntersecting; set(); }).observe(b);
+    function set() { if (b) b.classList.toggle("still", off || !!still); }
+    if (b && "IntersectionObserver" in window) new IntersectionObserver(function (es) { off = !es[es.length - 1].isIntersecting; set(); }).observe(b);
     // while scrolling, price rows don't light up or start a hover card under the pointer: a mouse wheel over the table
     // repainted every row it passed, more than doubling the repaints of a desktop scroll. Clicks work as always.
     var de = document.documentElement, sc = 0;
     document.addEventListener("scroll", function () {
-      if (!still) { still = 1; set(); }
-      clearTimeout(still); still = setTimeout(function () { still = 0; set(); }, 250);
+      if (b) { if (!still) { still = 1; set(); } clearTimeout(still); still = setTimeout(function () { still = 0; set(); }, 250); }
       if (!sc) de.classList.add("fm-scrolling");
       clearTimeout(sc); sc = setTimeout(function () { sc = 0; de.classList.remove("fm-scrolling"); }, 150);
     }, { passive: true, capture: true });
@@ -2135,18 +2136,24 @@
       var vc = el("td", "col-vol"); if (i.vol) vc.appendChild(money(i.vol)); tr.appendChild(vc);
       return tr;
     }
-    function addRows(a, b) {
-      var frag = document.createDocumentFragment();
-      shown.slice(a, b).forEach(function (i) { frag.appendChild(row(i)); });
+    // Rows that arrive while scrolling are built 16 to a frame, not 80 at once: one 80-row batch held the screen for
+    // 100 ms on a desktop and 230 ms on a slow phone, a visible hitch mid-scroll (speed plan, Nov 28 2026)
+    var gen = tb.__gen = (tb.__gen || 0) + 1;
+    function addRows(a, b, chunked) {
+      if (tb.__gen !== gen) return;
       var old = tb.querySelector(".more-row"); if (old) old.remove();
+      var upTo = chunked ? Math.min(b, a + 16) : b;
+      var frag = document.createDocumentFragment();
+      shown.slice(a, upTo).forEach(function (i) { frag.appendChild(row(i)); });
       tb.appendChild(frag);
+      if (upTo < b) { requestAnimationFrame(function () { addRows(upTo, b, true); }); return; }
       if (b < shown.length) {
         var more = el("tr", "more-row"), td = el("td", null, "Loading more…"); td.colSpan = 7; more.appendChild(td); tb.appendChild(more);
         if ("IntersectionObserver" in window) {
           // the table box only scrolls on its own on wide screens; on phones the page scrolls, so the screen is the
           // root (with the box as root every row loaded at once, 1,000+ rows with charts, and phones stuttered)
           var tbx = tb.closest(".tbox"), ownScroll = tbx && getComputedStyle(tbx).maxHeight !== "none";
-          priceIO = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { priceIO.disconnect(); addRows(b, b + PAGE); } }, { root: ownScroll ? tbx : null, rootMargin: "600px" });
+          priceIO = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { priceIO.disconnect(); addRows(b, b + PAGE, true); } }, { root: ownScroll ? tbx : null, rootMargin: "600px" });
           priceIO.observe(more);
         } else addRows(b, shown.length);
       }
@@ -3013,6 +3020,9 @@
     if (!LADQ_T) LADQ_T = setTimeout(ladRun, 0);
   }
   function ladRun() {
+    // never while the page is being scrolled: one item's ladder can take 150 ms on a slow phone, and the redraw at the
+    // end rebuilds the whole table (speed plan, Nov 28 2026)
+    if (document.documentElement.classList.contains("fm-scrolling")) { LADQ_T = setTimeout(ladRun, 250); return; }
     var end = performance.now() + 12, moved = false;
     while (LADQ.length && performance.now() < end) {
       var i = LADQ.shift(); LADQS.delete(i);
