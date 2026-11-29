@@ -1886,3 +1886,15 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 @keyframes rmd2p { 0% { transform: scale(.4); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rmdot2, .rmdot2::after { animation: none; } }
 .ppf { font-size: .86rem; font-weight: 800; color: var(--ink); }
+/* header mix (Nov 28 2026): one row of logo, site search, server switch, live, account and menu; no ticker */
+.menu a.mdisc { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: #eef0ff; color: var(--ink); text-decoration: none; margin-bottom: 4px; }
+.menu a.mdisc:hover, .menu a.mdisc:focus-visible { background: #e0e4ff; outline: none; }
+:root[data-theme="dark"] .menu a.mdisc { background: #23264a; }
+.menu a.mdisc b { display: block; font-size: .88rem; }
+.menu a.mdisc small { display: block; font-size: .74rem; color: var(--muted); font-weight: 600; }
+.worldsw .wsl, .worldsw .wnew { display: none; }
+#livepill { font-weight: 800; }
+#livepill:not(.stale) { color: #1f6b3d; background: #eaf7ef; border-color: #cbe9d6; }
+#livepill.stale { color: #7a5600; background: #fff6d6; border-color: #f0dc9a; }
+:root[data-theme="dark"] #livepill:not(.stale) { color: #8fe0b0; background: #16301f; border-color: #2a5a3b; }
+:root[data-theme="dark"] #livepill.stale { color: #f3d27a; background: #3a2f12; border-color: #6b5520; }
