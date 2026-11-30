@@ -286,7 +286,7 @@
   window.fmSnap = function () { return snapEncode(false); }; window.fmD = function () { return D; }; window.fmSnapDec = function (j) { return snapDecode(j); };
   // Decoding a board makes a hundred thousand listing objects. It runs in slices with a breath between them
   // (snapDecodeAsync), so the page keeps scrolling and clicking while a new board comes in; snapDecode runs it in one go.
-  var BOOLK = /^(so|b|chat|stream|tl|scaled|pricey|spot|ci)$/;
+  var BOOLK = /^(so|b|chat|stream|tl|scaled|pricey|unreadHi|spot|ci)$/;
   function* snapDecodeGen(j) {
     if (!j || (j.v !== 2 && j.v !== 3) || !j.cols || !j.D) return null;
     var n = j.n, T = j.T, L = new Array(n), i, STEP = 25000;
@@ -1212,6 +1212,12 @@
     var sgrp = {}; L.forEach(function (l) { if (l.so && !l.b) (sgrp[l.i] || (sgrp[l.i] = [])).push(l.u); });
     var smed = {}; Object.keys(sgrp).forEach(function (k) { if (sgrp[k].length >= 3) smed[k] = median(sgrp[k]); });
     var spotN = 0, showSpot = $("f-spot").checked;
+    // An equip copy nobody read the stats of, priced above three quarters of the copies that were read, is likely a
+    // scroll job or a misread price: tagged "stats not read, check before buying" and left out of every price
+    // (Nov 30 2026). Needs 4 read copies of the item to judge.
+    var fullRd = function (x) { return !!(x && x.SLOTS != null && Object.keys(x).some(function (k) { return /^[A-Z]+$/.test(k) && k !== "SLOTS" && k !== "UP" && typeof x[k] === "number"; })); };
+    var rdP = {}; L.forEach(function (l) { if (!l.b && fullRd(l.x)) (rdP[l.i] || (rdP[l.i] = [])).push(l.u); });
+    var p75 = {}; Object.keys(rdP).forEach(function (k) { var v = rdP[k]; if (v.length >= 4) { v.sort(function (a, b) { return a - b; }); p75[k] = v[Math.floor(0.75 * (v.length - 1))]; } });
     L.forEach(function (l) {
       if (l.b) return;
       var m = gmed[l.i], r = m ? l.u / m : 0, cat = category(l.i), row = dbRow(l.i), npc = row && row[6] ? row[6] : 0;
@@ -1225,7 +1231,10 @@
       // every price is kept as sent and the nonsense filtered here, with no fixed meso ceiling)
       var m2 = gmed2[l.i];
       if (m2 && l.u > m2 * 1000) l.spot = true;
-      else if (eq) { if (m && r > 10 && !tipUp) l.pricey = true; }        // shown and counted as a sale, but kept out of typical
+      else if (eq) {
+        if (m && r > 10 && !tipUp) l.pricey = true;        // shown and counted as a sale, but kept out of typical
+        else if (p75[l.i] && l.u > p75[l.i] && !fullRd(l.x) && !tipUp) { l.pricey = true; l.unreadHi = true; }
+      }
       else if (m && r > 10 && (!l.so || r > 30)) l.spot = true;
       else if (!l.so && npc && (cat === "Use" || cat === "Etc" || cat === "Other") && l.u >= 10000 && l.u > npc * 500 && !nxOf(l.i) && !(smed[l.i] && l.u <= smed[l.i] * 3)) l.spot = true;
       if (l.spot) spotN++;
@@ -4455,6 +4464,7 @@
     if (x.x) { var chip = statChip(i.item, x.x, x.xj); if (chip) nb.appendChild(chip); li.classList.add("hasx"); var ksx = keyStat(i.item, x.x, x.xj); if (ksx && x.x[ksx] != null) li.dataset.sv = String(x.x[ksx]); }
     var rr = i.rolls && i.rolls.filter(function (r) { return r.l === x; })[0]; if (rr) li.dataset.g = String(rr.g);
     else if (i.equip && !(x.x && x.x._tip) && !x.pricey && !(x.x && statChip(i.item, x.x, x.xj))) nb.appendChild(el("span", "tg unread", "stats not read"));
+    else if (x.unreadHi) { var uh = el("span", "tg unread", "stats not read, check before buying"); uh.title = "Priced above most copies whose stats were read, and nobody read this one's. It could be a good scroll job or a wrong price. It's left out of the price until it's read."; nb.appendChild(uh); }
     else if (x.pricey) { var pt = el("span", "tg roll", "scrolled? hover it"); pt.title = "Far above the usual price for this item. Could be a good roll or a scroll job, or a spot holder. Hover it in game to read its stats."; nb.appendChild(pt); }
     return li;
   }
