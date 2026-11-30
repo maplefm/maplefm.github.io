@@ -1,5 +1,5 @@
 {
- "at": 1795999944519,
+ "at": 1796003822533,
  "bars": {
   "room": 0.8,
   "late": 0.02,
@@ -185,35 +185,35 @@
    "behind": null
   },
   "Partner": {
-   "rows24": 19267,
-   "room24": 19267,
-   "ch24": 19267,
-   "rows7": 63677,
-   "room7": 63042,
+   "rows24": 23396,
+   "room24": 23396,
+   "ch24": 23396,
+   "rows7": 70709,
+   "room7": 70074,
    "late7": 0,
    "chat24": 0,
-   "last": 1795991722,
+   "last": 1796003736,
    "ver": "",
    "lag_median_min": 0.0,
    "room_rate24": 1.0,
-   "room_rate7": 0.99,
+   "room_rate7": 0.991,
    "late_share7": 0.0,
    "behind": null
   },
   "smurp": {
-   "rows24": 3638,
-   "room24": 3638,
-   "ch24": 3638,
-   "rows7": 3638,
-   "room7": 3638,
-   "late7": 0,
+   "rows24": 4365,
+   "room24": 4365,
+   "ch24": 4365,
+   "rows7": 4365,
+   "room7": 4365,
+   "late7": 499,
    "chat24": 0,
-   "last": 1795969833,
+   "last": 1796003594,
    "ver": "2026.11.21.1",
-   "lag_median_min": 2.6,
+   "lag_median_min": 3.0,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
-   "late_share7": 0.0,
+   "late_share7": 0.114,
    "behind": null
   }
  },
@@ -221,8 +221,8 @@
   "age_h": 0.6,
   "service": "active",
   "watching": 10,
-  "live_classic": 65,
-  "shops_last_hour": 34
+  "live_classic": 64,
+  "shops_last_hour": 1729
  },
  "drops": {
   "2026-11-24": {
@@ -248,9 +248,9 @@
    "incomplete upload": 1313
   },
   "2026-11-30": {
-   "bad row: 7dae (p range)": 4797,
-   "day cap: 7dae": 4508309,
-   "incomplete upload": 52
+   "bad row: 7dae (p range)": 10404,
+   "day cap: 7dae": 9821423,
+   "incomplete upload": 112
   }
  },
  "rejects": {
@@ -387,5 +387,8 @@
    "simple: bad post: body is not JSON (Bad control character in string literal in JSON at position 127 (line 1 column 1; 2057 characters, starts \"{\\\"source\\\":\\\"VioletScanner\")": 1
   }
  },
- "flags": []
+ "flags": [
+  "Partner (7dae) and smurp (f357) read the same 12 shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.",
+  "smurp: 11.4% of rows reached us over an hour late this week"
+ ]
 }
