@@ -272,7 +272,7 @@
       var hb = card.querySelector(".histw .cfb"); if (hb && !card.querySelector(".histw.open")) { hb.click(); }
       setTimeout(function () {
         card = $("ip");
-        if (MODE === "CARD") return cardMode(i);
+        if (MODE === "CARD") { var mw = sp.get("open") && card.querySelector(".morew:not(.open) .cfb"); if (mw) { mw.click(); return setTimeout(function () { card = $("ip"); cardMode(i); }, 900); } return cardMode(i); }
         m = model(i);
         root = el("div", "ppage ip"); root.id = "ppage"; root.setAttribute("data-proto", MODE);
         root.appendChild(header(i));
@@ -289,10 +289,10 @@
     var ih = card.querySelector(".ih"), strip = ih && ih.querySelector(".hstat");
     if (ih && i.equip) {
       var by = document.querySelector("#advbtn, .advbtn, button[aria-controls*='adv']"), b = by ? by.cloneNode(true) : el("button", "pbtn");
-      b.removeAttribute("id"); b.classList.add("pbystat"); b.type = "button"; [].forEach.call(b.childNodes, function (n) { if (n.nodeType === 3) n.remove(); }); b.appendChild(document.createTextNode(" Prices by stat"));
+      b.removeAttribute("id"); b.classList.add("pbystat"); b.type = "button"; var sv = b.querySelector("svg"); b.textContent = ""; if (sv) b.appendChild(sv); b.appendChild(document.createTextNode(" Prices by stat"));
       b.setAttribute("aria-expanded", sp.get("open") ? "true" : "false");
       ih.insertBefore(b, strip);
-      if (sp.get("open")) { var g = card.querySelector(".gladder"); if (g) { b.lastChild.textContent = " Hide prices by stat"; card.insertBefore(g, ih.nextSibling); } }
+      if (sp.get("open")) { var mb = card.querySelector(".morew .cfbody"); if (mb) mb.hidden = false; var g = card.querySelector(".gladder"); if (g) { b.lastChild.textContent = " Hide prices by stat"; card.insertBefore(g, ih.nextSibling); } }
     }
     var a = el("a", "pfull", "Open full page →"); a.href = "/?proto=A&item=" + encodeURIComponent(i.item); (ih.querySelector("div") || ih).appendChild(a);
     window.FM_PROTO_READY = true;
@@ -334,5 +334,5 @@
     "@media(prefers-reduced-motion:reduce){.ppage *{transition:none!important;animation:none!important}}"
   ].join("\n");
   document.head.appendChild(css);
-  var w0 = setInterval(function () { var D = P && P.D(); if (D && D.snap && D.byName && D.byName[NAME] && !D.preview) { clearInterval(w0); build(); } }, 300);
+  var w0 = setInterval(function () { var D = P && P.D(); if (D && D.byName && D.byName[NAME] && !D.preview && D.list.length > 20) { clearInterval(w0); build(); } }, 300);
 })();
