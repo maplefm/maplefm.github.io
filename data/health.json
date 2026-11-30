@@ -1,5 +1,5 @@
 {
- "at": 1796012435967,
+ "at": 1796016782543,
  "bars": {
   "room": 0.8,
   "late": 0.02,
@@ -28,8 +28,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 82164,
-   "room7": 82145,
+   "rows7": 79740,
+   "room7": 79721,
    "late7": 0,
    "chat24": 0,
    "last": 1795850767,
@@ -73,18 +73,18 @@
    "behind": 1
   },
   "meisvanni-551f": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 1663,
-   "room7": 1634,
+   "rows24": 2216,
+   "room24": 2216,
+   "ch24": 2216,
+   "rows7": 3879,
+   "room7": 3850,
    "late7": 0,
    "chat24": 0,
-   "last": 1795718120,
+   "last": 1796016659,
    "ver": "2026.11.21.1",
-   "lag_median_min": null,
-   "room_rate24": null,
-   "room_rate7": 0.983,
+   "lag_median_min": 2.7,
+   "room_rate24": 1.0,
+   "room_rate7": 0.993,
    "late_share7": 0.0,
    "behind": null
   },
@@ -185,14 +185,14 @@
    "behind": null
   },
   "Partner": {
-   "rows24": 19495,
-   "room24": 19495,
-   "ch24": 19495,
-   "rows7": 72915,
-   "room7": 72280,
+   "rows24": 16970,
+   "room24": 16970,
+   "ch24": 16970,
+   "rows7": 74558,
+   "room7": 73923,
    "late7": 0,
    "chat24": 0,
-   "last": 1796012332,
+   "last": 1796016677,
    "ver": "",
    "lag_median_min": 0.0,
    "room_rate24": 1.0,
@@ -218,11 +218,11 @@
   }
  },
  "stream": {
-  "age_h": 1.0,
+  "age_h": 0.2,
   "service": "active",
   "watching": 10,
-  "live_classic": 78,
-  "shops_last_hour": 1727
+  "live_classic": 72,
+  "shops_last_hour": 1589
  },
  "drops": {
   "2026-11-24": {
@@ -248,12 +248,15 @@
    "incomplete upload": 1313
   },
   "2026-11-30": {
-   "bad row: 7dae (p range)": 22960,
-   "day cap: 7dae": 21721269,
-   "incomplete upload": 236
+   "bad row: 7dae (p range)": 29842,
+   "day cap: 7dae": 27479259,
+   "incomplete upload": 296
   }
  },
  "rejects": {
+  "2026-11-30": {
+   "simple: slow down": 1073
+  },
   "2026-11-29": {
    "simple: bad post: body is not JSON (Bad control character in string literal in JSON at position 127 (line 1 column 1; 2057 characters, starts \"{\\\"source\\\":\\\"VioletScanner\")": 1
   },
@@ -389,6 +392,7 @@
  },
  "flags": [
   "Partner (7dae) and smurp (f357) read the same 12 shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.",
-  "smurp: 11.4% of rows reached us over an hour late this week"
+  "smurp: 11.4% of rows reached us over an hour late this week",
+  "Worker turned away 1073 uploads on 2026-11-30: simple: slow down 1073"
  ]
 }
