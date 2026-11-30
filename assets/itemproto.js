@@ -260,8 +260,76 @@
     if (list.length > 10) { var b = el("button", "pmore", all ? "Show the first 10" : "Show all " + list.length.toLocaleString("en-US") + (mode === "buy" ? " shops" : " sales")); b.type = "button"; b.addEventListener("click", function () { ST[key] = !ST[key]; draw2(); }); sec.appendChild(b); }
     return sec;
   }
+  // ---- round 3 (Nov 30 2026): three ways to lay out Price by grade, on the D page
+  //   G1 one table: every grade a row (price, sold, up now, cheapest now), Every copy first, then each stat
+  //   G2 one line per stat: the stat's amounts as steps left to right, each with its price
+  //   G3 a grid: stats down the side, amounts across the top, the price where they meet
+  function med(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; }
+  function rangeTxt(g) { return g.lo ? (M(g.lo) === M(g.hi) ? M(g.lo) : M(g.lo) + " – " + M(g.hi)) : "–"; }
+  function basisTxt(g) { return g.basis === "sold" ? g.use.length + " sold" : g.basis === "asking" ? "asking, " + g.okAsks.length + " listed" : g.basis === "few" ? (g.one === "sold" ? "only 1 sold" : "only 1 listed") : "none yet"; }
+  function sets(L) {
+    var pick = L.views[L.pick] || [], every = pick.filter(function (g) { return /^C\||^S\|0$|^WC\|/.test(g.id); });
+    var by = L.stats.map(function (k) { return { k: k, gs: (L.views[k] || []).filter(function (g) { return !/^C\||^S\|0$|^WC\|/.test(g.id); }) }; }).filter(function (o) { return o.gs.length; });
+    return { every: every, by: by };
+  }
+  function pickSel(label, arr) { ST.sel = ST.sel && ST.sel.label === label ? null : { label: label, set: arr }; ST.every = false; draw2(); }
+  function selOn(label) { return ST.sel && ST.sel.label === label; }
+  function gradeSec(i, L) {
+    var sec = el("section", "pstd pgr " + MODE), S = sets(L), h = el("div", "phead"); h.appendChild(el("h3", null, "Price by grade")); h.appendChild(el("small", null, "from real sales; tap one to see those copies below")); sec.appendChild(h);
+    var label = function (k) { return P.ladName(k); };
+    if (MODE === "G1") {
+      var t = el("table", "gtab"), th = el("tr"); ["Grade", "Sells for", "Sold", "Up now", "Cheapest now"].forEach(function (x) { th.appendChild(el("th", null, x)); }); t.appendChild(th);
+      var add = function (g) { var tr = el("tr", selOn(g.id) ? "on" : ""); tr.tabIndex = 0; var c0 = el("td"); c0.appendChild(el("b", null, g.name)); tr.appendChild(c0); tr.appendChild(el("td", "gp", rangeTxt(g))); tr.appendChild(el("td", null, g.basis === "sold" ? String(g.use.length) : g.basis === "few" && g.one === "sold" ? "1" : "–")); tr.appendChild(el("td", null, String((g.okAsks || g.asks).length))); var ch = (g.okAsks || g.asks).slice().sort(function (a, b) { return a.u - b.u; })[0]; tr.appendChild(el("td", "gp", ch ? M(ch.u) : "–")); if (g.basis !== "sold") tr.children[1].appendChild(el("small", "gthin", g.basis === "asking" ? " asking" : g.basis === "few" ? " one seen" : "")); tr.addEventListener("click", function () { pickSel(g.id, g.sold.concat(g.asks)); }); t.appendChild(tr); };
+      var sh = function (txt) { var tr = el("tr", "gsh"); var td = el("td", null, txt); td.colSpan = 5; tr.appendChild(td); t.appendChild(tr); };
+      if (S.every.length) { sh(L.wep ? "Clean" : "Every copy"); S.every.forEach(add); }
+      S.by.forEach(function (o) { sh(L.wep ? "Scrolled" : "Scrolled for " + label(o.k)); o.gs.forEach(add); });
+      var wrapT = el("div", "gtabw"); wrapT.appendChild(t); sec.appendChild(wrapT);
+    }
+    if (MODE === "G2") {
+      var line = function (title, gs) { var r = el("div", "gline"); r.appendChild(el("b", "gll", title)); var st = el("div", "gsteps"); gs.forEach(function (g) { var b = el("button", "gstep" + (selOn(g.id) ? " on" : "")); b.type = "button"; b.appendChild(el("span", "gsn", /^C\||^S\|0$|^W/.test(g.id) ? g.name : g.name.replace(/ (LUK|INT|STR|DEX|ATT|MATT|crit damage|crit rate|M\.DEF|DEF|ACC|AVOID|HP|MP|speed|jump)( or more)?$/i, function (m0, k, more) { return more ? " or more" : ""; }))); b.appendChild(el("span", "gsp", g.lo ? (g.basis === "sold" ? M(g.mid || g.lo) : M(g.lo)) : "–")); b.appendChild(el("span", "gsc", basisTxt(g))); b.addEventListener("click", function () { pickSel(g.id, g.sold.concat(g.asks)); }); st.appendChild(b); }); r.appendChild(st); sec.appendChild(r); };
+      if (S.every.length) line(L.wep ? "Clean" : "Every copy", S.every);
+      S.by.forEach(function (o) { line(L.wep ? "Scrolled" : label(o.k), o.gs); });
+    }
+    if (MODE === "G3") {
+      if (L.wep) { MODE = "G1"; var r0 = gradeSec(i, L); MODE = "G3"; return r0; }
+      // each stat's amounts from the grades' own parts ("+3 LUK or more" holds +3, +4, +5...), priced from their sales
+      var cols = {}, cells = {};
+      S.by.forEach(function (o) { o.gs.forEach(function (g) { (g.parts || [{ sv: g.sv, name: g.name, sold: g.sold, asks: g.asks }]).forEach(function (pt) { var n = pt.sv - 10; if (!(n > 0)) return; var c = n >= 6 ? 6 : n; cols[c] = 1; var key = o.k + "|" + c, cur = cells[key] || (cells[key] = { sold: [], asks: [] }); cur.sold = cur.sold.concat(pt.sold.filter(function (l) { return !g.odd || g.odd.indexOf(l) < 0; })); cur.asks = cur.asks.concat(pt.asks); }); }); });
+      var cs = Object.keys(cols).map(Number).sort(function (a, b) { return a - b; });
+      var t3 = el("table", "gtab gmx"), h3 = el("tr"); h3.appendChild(el("th", null, "")); cs.forEach(function (c) { h3.appendChild(el("th", null, c >= 6 ? "+6 or more" : "+" + c)); }); t3.appendChild(h3);
+      S.by.forEach(function (o) {
+        var tr = el("tr"); var c0 = el("td"); c0.appendChild(el("b", null, label(o.k))); tr.appendChild(c0);
+        cs.forEach(function (c) {
+          var cell = cells[o.k + "|" + c], td = el("td", "gcell");
+          if (!cell || !(cell.sold.length + cell.asks.length)) { td.textContent = "–"; td.className = "gcell none"; tr.appendChild(td); return; }
+          var lab = o.k + "|" + c; if (selOn(lab)) td.className += " on";
+          var su = cell.sold.map(function (l) { return l.u; });
+          td.appendChild(el("b", null, su.length ? M(med(su)) : M(Math.min.apply(null, cell.asks.map(function (l) { return l.u; }))))); td.appendChild(el("small", su.length >= 3 ? null : "gthin", su.length >= 3 ? su.length + " sold" : su.length ? "only " + su.length + " sold" : "asking"));
+          td.tabIndex = 0; td.addEventListener("click", function () { pickSel(lab, cell.sold.concat(cell.asks)); }); tr.appendChild(td);
+        });
+        t3.appendChild(tr);
+      });
+      if (S.every.length) {
+        var ev = el("div", "gevery"); ev.appendChild(el("b", "gll", "Every copy"));
+        S.every.forEach(function (g) { var b = el("button", "gstep" + (selOn(g.id) ? " on" : "")); b.type = "button"; b.appendChild(el("span", "gsn", g.name)); b.appendChild(el("span", "gsp", rangeTxt(g))); b.appendChild(el("span", "gsc", basisTxt(g))); b.addEventListener("click", function () { pickSel(g.id, g.sold.concat(g.asks)); }); ev.appendChild(b); });
+        sec.appendChild(ev);
+      }
+      var w3 = el("div", "gtabw"); w3.appendChild(t3); sec.appendChild(w3);
+      sec.appendChild(el("p", "gnote", "Each box is the middle sale price for that stat and amount, with sales 4 times off the rest left out. Fewer than 3 sales says so. A copy scrolled for two stats counts in both rows."));
+    }
+    if (ST.sel) { var nt = el("p", "pfor"); nt.appendChild(document.createTextNode("Showing one grade below. ")); var a = el("button", "plink", "Show every copy"); a.type = "button"; a.addEventListener("click", function () { ST.sel = null; draw2(); }); nt.appendChild(a); sec.appendChild(nt); }
+    return sec;
+  }
   function draw2() {
     var i = m.i, wrap = root.querySelector(".pbody"); wrap.textContent = ""; wrap.className = "pbody p2 p2" + MODE;
+    if (/^G/.test(MODE)) {
+      if (i.equip && m.LD) wrap.appendChild(gradeSec(i, m.LD));
+      var inSel = function (x) { return !ST.sel || ST.sel.set.indexOf(x) >= 0; };
+      var seen0 = {}, buy0 = (i.buy || []).filter(function (x) { if (x.st === "gone" || x.st === "sold") return false; var k = x.s + "|" + x.u; if (seen0[k]) return false; seen0[k] = 1; return inSel(x); }).sort(function (a, b) { return a.u - b.u; });
+      var sales0 = (i.sales || []).filter(inSel).sort(function (a, b) { return b.t - a.t; });
+      wrap.appendChild(stdList("Where to buy", buy0, "buy", "allB")); wrap.appendChild(stdList("Recent sales", sales0, "sales", "allS"));
+      return;
+    }
     var g = i.equip ? grade() : null;
     if (i.equip && m.LD) {
       var lb = el("section", "pstd pgrades"), box = P.ladder(i); if (box) lb.appendChild(box);
@@ -292,7 +360,7 @@
     ["histw"].forEach(function (c) { var f = card.querySelector("." + c); if (f) { var cl = f.cloneNode(true); cl.classList.add("open"); var bd = cl.querySelector(".cfbody"); if (bd) bd.hidden = false; var bt = cl.querySelector(".cfb"); if (bt) bt.disabled = true; wrap.appendChild(cl); } });
   }
   function draw() {
-    if (/^[DEF]$/.test(MODE)) return draw2();
+    if (/^([DEF]|G[123])$/.test(MODE)) return draw2();
     var i = m.i, wrap = root.querySelector(".pbody"); wrap.textContent = "";
     var main = el("div", "pmain"), side = null;
     var noGrades = i.equip && (!m.LD || !m.fams.length || !m.fams.some(function (k) { return m.fam[k].basis === "sold" || m.fam[k].basis === "asking"; }));
@@ -385,6 +453,14 @@
     "@media(min-width:1100px){.ppage[data-proto=E]{max-width:1600px}.ptwo{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}}",
     "@media(max-width:1099px){.ptabs2{display:flex}.ptwo[data-side=buy] .pstd:nth-child(2),.ptwo[data-side=sold] .pstd:nth-child(1){display:none}}",
     ".ptag{display:inline-block;margin-left:6px;font-size:.7rem;font-weight:800;border-radius:6px;padding:1px 6px;vertical-align:middle}.ptag.up{background:var(--up-soft);color:var(--up)}.ptag.sold{background:var(--ink);color:var(--panel)}",
+    ".gtabw{overflow-x:auto}.gtab{width:100%;border-collapse:collapse;font-size:.95rem}.gtab th{text-align:left;font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 10px;background:var(--panel2);white-space:nowrap}",
+    ".gtab td{padding:9px 10px;border-top:1px solid var(--line);white-space:nowrap}.gtab tr:not(.gsh){cursor:pointer}.gtab tr:not(.gsh):hover td{background:var(--sel)}.gtab tr.on td{background:var(--sel);box-shadow:inset 0 2px 0 var(--accent,var(--wood)),inset 0 -2px 0 var(--accent,var(--wood))}",
+    ".gtab .gp{font-weight:800;font-family:var(--display)}.gthin{color:var(--ask);font-weight:700;margin-left:4px}.gsh td{font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink);padding-top:14px;border-top:0}",
+    ".gline,.gevery{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.gevery{border-top:0;margin-bottom:8px;grid-template-columns:130px repeat(auto-fit,minmax(150px,max-content))}.gll{font-size:1rem}",
+    ".gsteps{display:flex;gap:8px;flex-wrap:wrap}.gstep{font:inherit;color:var(--ink);text-align:left;background:var(--panel);border:1.5px solid var(--line2);border-radius:10px;padding:7px 11px;cursor:pointer;display:grid;min-width:110px}.gstep.on{border-color:var(--accent,var(--wood));background:var(--sel)}",
+    ".gsn{font-weight:800;font-size:.85rem}.gsp{font-weight:800;font-family:var(--display);font-size:1.05rem}.gsc{font-size:.75rem;color:var(--muted);font-weight:700}",
+    ".gmx td.gcell{text-align:center;cursor:pointer}.gmx td.gcell b{display:block;font-family:var(--display)}.gmx td.gcell small{color:var(--muted);font-weight:700}.gmx td.none{color:var(--muted);cursor:default}.gmx td.on{background:var(--sel);box-shadow:inset 0 0 0 2px var(--accent,var(--wood))}.gnote{color:var(--muted);font-size:.85rem;margin:8px 0 0}",
+    "@media(max-width:600px){.gline{grid-template-columns:1fr}.gevery{grid-template-columns:1fr 1fr}.gevery .gll{grid-column:1/-1}.gsteps .gstep{min-width:0;flex:1 1 28%}.gtab td,.gtab th{padding:7px 6px}}",
     ".pbystat{margin:0 8px;align-self:center}.pfull{display:inline-block;margin-top:6px;font-weight:800}@media(max-width:600px){.ih .pbystat{order:9;width:100%;margin:8px 0 0}}",
     "@media(prefers-reduced-motion:reduce){.ppage *{transition:none!important;animation:none!important}}"
   ].join("\n");
