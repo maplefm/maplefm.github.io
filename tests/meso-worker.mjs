@@ -17,13 +17,14 @@ const KV = { async get(k, t) { const v = kv.get(k); if (v == null) return null; 
 const env = { INBOX_DB: D1, ACCOUNTS: KV, SITE: "https://maplefm.gg", ARCHIVE_READ: "x", DISCORD_BOT_TOKEN: "t" };
 
 // outside calls: the game's character lookup, the archive's credits.json, the download, Discord
-const sent = []; let CREDITS = null;
+const sent = []; let CREDITS = null, PAYJSON = null;
 const zip = fs.readFileSync(new URL("../download/FMWatcher.zip", import.meta.url));
 globalThis.fetch = async (u, o) => {
   u = String(u);
   if (u.includes("classicrank.com")) { const n = decodeURIComponent(u.split("/characters/")[1].split("?")[0]); return n === "Ghostname" ? new Response("{}", { status: 404 }) : new Response(JSON.stringify({ name: n })); }
   if (u.includes("clubfm-archive/contents/data/credits.json")) return new Response(JSON.stringify(CREDITS));
   if (u.endsWith("/download/FMWatcher.zip")) return new Response(zip);
+  if (u.endsWith("/data/pay.json") && PAYJSON) return new Response(JSON.stringify(PAYJSON));
   if (u.includes("discord.com/api")) { sent.push([u, o && o.body]); return new Response(JSON.stringify({ id: "dmchan" })); }
   return new Response("{}", { status: 404 });
 };
@@ -167,5 +168,50 @@ clock += 300e3; Date.now = () => clock;
 const bd = await payday(env, { dry: true });
 const tot = bd.rows.reduce((t, r) => t + r.mesos, 0);
 ok("over budget: everyone scaled by one fraction, total within the budget", bd.scale === 0.8 && tot <= 40 * bd.rows[0].rate && bd.rows.every((r) => r.mesos === Math.floor(25 * 0.8 * r.rate)), bd);
+// 13. Crew Pay on (pay.json crew.on): shares on top of base pay, a held link waits, a flagged link pays nothing,
+// the claim shows two lines, the Crew tab, Adam's crew page, clearing a link pays its bucket
+const { crewCommand, CREW_TEXT } = await import("../worker/src/earn.js");
+PAYJSON = { crew: { on: true, from: wk } }; clock += 400e3; Date.now = () => clock;
+const nowSec = Math.floor(clock / 1000), mk = async (id, name, hid, extra) => { const a = Object.assign({ id, name, inGuild: true, watchers: [{ hid }], chars: [{ ign: name, world: "Windia" }], payTo: { ign: name, world: "Windia" } }, extra); await KV.put("acct:" + id, JSON.stringify(a)); return a; };
+await mk("444", "Delta", "d4d4000000000000", { crew: { by: "111", at: nowSec - 20 * 86400 } });
+await mk("555", "Echo", "e5e5000000000000", { crew: { by: "444", at: nowSec - 3 * 86400 } });
+await mk("666", "Foxy", "f6f6000000000000", { crew: { by: "111", at: nowSec - 20 * 86400 }, discordCreated: nowSec - 22 * 86400 });
+const d3 = { "2026-12-01": 300, "2026-12-02": 300, "2026-12-03": 400 };
+CREDITS.weeks[1].math = { weekly_budget: 1000 };
+CREDITS.weeks[1].rows = [{ name: "Maya", person: "maya", tag: hidA.slice(0, 4), watchers: [], credits: 20000, pays: 20, days: d3 },
+  { name: "Delta", person: "delta", tag: "d4d4", watchers: [], credits: 1000, pays: 10, days: d3 },
+  { name: "Echo", person: "echo", tag: "e5e5", watchers: [], credits: 1000, pays: 10, days: d3 },
+  { name: "Foxy", person: "foxy", tag: "f6f6", watchers: [], credits: 1000, pays: 10, days: d3 }];
+CREDITS.weeks[0].rows = CREDITS.weeks[1].rows;
+sq.prepare("DELETE FROM claims").run(); kv.delete("earn:payday:" + wk);
+let cd = await payday(env, { dry: true });
+const crowM = cd.rows.find((x) => x.acct === "111"), rt = crowM.rate;
+ok("crew on: Maya earns 10% of Delta's pay on top of her own", cd.crewOn && crowM.crew === Math.floor(1 * rt) && crowM.mesos === Math.floor(20 * rt) + Math.floor(1 * rt), crowM);
+ok("crew: nothing crosses a flagged link (a Discord account 2 days old at joining)", cd.crewUsd === 1, cd.crewUsd);
+ok("crew: a held link's share isn't paid yet", !cd.rows.some((x) => x.acct === "444" && x.crew > 0));
+await payday(env);
+ok("crew: held shares wait in buckets for Delta and Maya", Math.abs(Number(kv.get("crewhold:111|555")) - 0.5) < 1e-9 && Math.abs(Number(kv.get("crewhold:444|555")) - 1) < 1e-9, [...kv.keys()].filter((k) => k.startsWith("crewhold")));
+ok("crew: the claim keeps the crew part", sq.prepare("SELECT crew FROM claims WHERE acct = '111'").get().crew === Math.floor(1 * rt));
+const { CLAIM_TEXT } = await import("../worker/src/earn.js");
+ok("crew: the claim message shows two lines", /Your scanning: .* · Your crew: /.test(CLAIM_TEXT.open({ label: "x", mesos: 900000, crew: 100000, ign: "Maya", world: "Windia", by: "Fri" })) && !/Your crew/.test(CLAIM_TEXT.open({ label: "x", mesos: 900000, crew: 0, ign: "Maya", world: "Windia", by: "Fri" })));
+ME = JSON.parse(kv.get("acct:111"));
+s = await J("/earn/status");
+const recs = Object.fromEntries(s.crew.recruits.map((x) => [x.name, x.state]));
+ok("Crew tab: recruits by name with their state", s.crew.on && recs.Delta === "active" && recs.Foxy === "check" && s.crew.legs === 1 && s.crew.depth === 2 && s.crew.levels[0].people === 4 && s.crew.levels[1].people === 1, s.crew);
+ok("Crew tab: no dollar figure, deeper levels only as counts", !/\$|usd|dollar/i.test(JSON.stringify(s.crew)) && !/Echo/.test(JSON.stringify(s.crew)), s.crew);
+const cmd = await crewCommand(env, { user: { id: "111" } });
+ok("/crew: the link and this week's crew, only for you", cmd.data.flags === 64 && /earn\?r=/.test(cmd.data.content) && /Active recruits this week: \*\*1\*\*/.test(cmd.data.content), cmd.data.content);
+ok("/crew: someone with no scans gets the setup line", /Set up at/.test((await crewCommand(env, { user: { id: "999" } })).data.content));
+ME = { id: "admin1", name: "Maya" };
+const tree = await J("/admin/payouts/crewtree");
+ok("Adam's crew page: the tree with link states and crew pay next to base pay", tree.rows.find((x) => x.id === "666").link === "flagged" && tree.rows.find((x) => x.id === "555").link === "held" && tree.share > 0 && tree.share < 0.2, tree);
+await J("/admin/payouts/crewlink", { acct: "555", act: "clear" });
+sq.prepare("DELETE FROM claims").run(); kv.delete("earn:payday:" + wk); clock += 120e3; Date.now = () => clock;
+cd = await payday(env, { dry: true });
+ok("crew: clearing a held link pays it now, and both buckets", Math.abs(cd.crewUsd - (1 + 1 + 1 + 0.5 + 0.5)) < 1e-9, cd.crewUsd);
+ok("crew: the scale watch is worked out each payday", cd.watch && Math.abs(cd.watch.share - 4 / 50) < 1e-9 && cd.watch.bigName === "Maya" && cd.watch.bigSize === 5, cd.watch);
+await J("/admin/payouts/crewlink", { acct: "444", act: "remove" });
+ok("removing someone moves their crew up to the person above", JSON.parse(kv.get("acct:555")).crew.by === "111" && !JSON.parse(kv.get("acct:444")).crew);
+ok("no crew text uses Adam's real name", !/Adam/.test(CREW_TEXT.mine({ code: "X", on: true, mesos: 1, heldMesos: 1, legs: 1, depth: 2 }) + CREW_TEXT.mine({ code: "X", on: false }) + CREW_TEXT.none()));
 Date.now = realNow;
 console.log(log.join("\n")); process.exit(log.some((l) => l.startsWith("FAIL")) ? 1 : 0);
