@@ -31,7 +31,7 @@ ok("a Zenith member gets only the Zenith sale", to(2).length === 1 && /in Zenith
 ok("Both gets both worlds", to(3).length === 2, to(3).length);
 ok("no world role counts as Windia", to(4).length === 1 && /Unagi/.test(to(4)[0].e.title), to(4));
 ok("a sale over 30 minutes old sends nothing", !dms.some((d) => /Pan Lid/.test(d.e.title)), dms.map((d) => d.e.title));
-ok("the DM links the item page", to(1)[0].e.url === "https://maplefm.gg/item/work-gloves/", to(1)[0].e.url);
+ok("the DM opens the sale on the board in its world", to(1)[0].e.url === "https://maplefm.gg/?q=Work%20Gloves&s=Seller&p=900000&k=sold&w=windia&ref=dc-sdm-windia", to(1)[0].e.url);
 const n = dms.length;
 await surpriseDMs(env, { box, now: t + 60 });
 ok("each sale DMs once", dms.length === n, dms.length - n);
