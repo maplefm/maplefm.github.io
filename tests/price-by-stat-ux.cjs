@@ -56,7 +56,9 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
   let c1 = await card();
   ok("Sold is picked: the boxes say sold, Recent sales open, Where to buy one tap away", /Sold/.test(c1.mode || "") && c1.small.every((t) => /sold|no sales yet/.test(t)) && c1.salesOpen && c1.buyHidden, JSON.stringify(c1));
   await p.evaluate(() => [...document.querySelectorAll(".pbsw button")].find((x) => /Listed now/.test(x.textContent)).click()); await p.waitForTimeout(400);
-  const before = (await card()).buy;
+  const back = await card();
+  ok("back on Listed now: Where to buy shows and Recent sales folds", !back.buyHidden && !back.salesOpen, JSON.stringify(back));
+  const before = back.buy;
   await p.evaluate(() => [...document.querySelectorAll(".pbx")].find((x) => /^2 Crit Rate/.test(x.textContent) && /listed/.test(x.textContent)).click()); await p.waitForTimeout(500);
   const picked = await p.evaluate(() => ({ n: document.querySelectorAll("#ip .lbuy .li:not(.lmore)").length, tags: [...document.querySelectorAll("#ip .lbuy .pbtag")].map((e) => e.textContent), note: (document.querySelector(".pbfor") || {}).textContent }));
   ok("a picked box filters Where to buy to its copies", picked.n > 0 && picked.n <= before && picked.tags.every((t) => /2 Crit Rate/.test(t)) && /Show every copy/.test(picked.note || ""), JSON.stringify(picked).slice(0, 200));
