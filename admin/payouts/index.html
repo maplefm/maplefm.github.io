@@ -105,7 +105,7 @@ button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px;cur
       if (!rows.length) C.appendChild(el("p", null, "Nobody has joined a crew yet."));
       rows.forEach(function (r) {
         var d = el("div", "row"); d.appendChild(el("b", null, r.ign + " → " + r.upName));
-        d.appendChild(el("span", null, (r.link === "ok" ? (r.active ? "active" : "quiet") : r.why || r.link) + " · " + M(r.credits) + " credits" + (r.crewMesos ? " · earns crew " + M(r.crewMesos) : "")));
+        d.appendChild(el("span", null, (r.link === "ok" ? (r.active ? "active" : "quiet") : r.why || r.link) + " · " + M(r.credits) + " credits" + (r.crewMesos ? " · earns crew " + M(r.crewMesos) : "") + (r.same >= 80 ? " · scans the same hours " + r.same + "%" : "")));
         var b = el("span", "r");
         function act(label, a) { var x = el("button", "skip small", label); x.type = "button"; var armed = false;
           x.onclick = function () { if (a === "remove" && !armed) { armed = true; x.textContent = "Tap again to remove"; return; } x.disabled = true; call("/admin/payouts/crewlink", { acct: r.id, act: a }).then(crews); }; b.appendChild(x); }
