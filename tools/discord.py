@@ -654,7 +654,14 @@ def plain_change(subj):
     t = re.sub(r"^\s*FM Watcher\s*:\s*", "", t)                          # the release post already says which watcher
     t = re.sub(r"\s+(and|or|with|the)\s*$", "", t)                       # a removed file name can leave a dangling word
     t = re.sub(r"\s*[:;]\s*$", "", re.sub(r"\s{2,}", " ", t)).strip(" ,.-")
-    return t[:1].upper() + t[1:140] if t else ""
+    t = re.sub(r"\s+([,.;:])", r"\1", t)                                 # "weapons , also" left by a removed word
+    # never cut mid-word (the Ko-fi draft of Nov 29 2026 ended lines on "widt" and "off the h"): a long title keeps
+    # its whole parts up to the last comma or colon that fits
+    if len(t) > 140:
+        cut = max(t.rfind(", ", 0, 140), t.rfind(": ", 0, 140), t.rfind("; ", 0, 140))
+        t = t[:cut] if cut > 40 else t[:t.rfind(" ", 0, 140)]
+        t = t.rstrip(" ,:;")
+    return t[:1].upper() + t[1:] if t else ""
 
 def job_news(state_path, rng=None, digest=False):
     """Watcher releases post at once. Site changes are collected and go out as one plain daily note, so the
