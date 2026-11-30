@@ -3241,7 +3241,10 @@
   // Built from the price ladder's own sorting (which copies count, which sales are 4x off), so deals, Mega Deals and
   // /price, which price by the ladder's grades, never disagree with it. A box shows the cheapest listing up now (Listed
   // now) or the middle sale (Sold). Collapsed until opened; open or closed and Listed now or Sold remembered here.
-  var STATSEL = {}, PBSMODE = loadLS("fm-pbs-mode", "list") === "sold" ? "sold" : "list";
+  // Price by stat shows only once its button is tapped on this card (or a stat search lands here); the boxes follow the
+  // card's tab: Where to buy shows what's listed now, Recent sales what sold (Nov 30 2026, owner)
+  var STATSEL = {}, PBSHOW = "";
+  function pbMode() { return state.list === "sales" ? "sold" : "list"; }
   function statSel(i) { var s0 = STATSEL[i.item]; return s0 && s0.at === ladStamp(i) ? s0 : null; }
   function statModel(i, L) {
     if (L._pbs) return L._pbs;
@@ -3306,7 +3309,7 @@
   function missKey(i, L, xx) { var b = fullBase(i.item).s, k = L.wep ? L.key : b.CRITDMG > 0 ? "CRITDMG" : b.CRIT > 0 ? "CRIT" : null; return !!(k && typeof xx[k] !== "number"); }
   function med(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; }
   function statBox(i, L) {
-    var M0 = statModel(i, L), box = el("section", "cfold pbstat" + (OPENS.pbs === 1 ? " open" : "")), sel = statSel(i);
+    var M0 = statModel(i, L), box = el("section", "cfold pbstat open"), sel = statSel(i), PBSMODE = pbMode();
     // a stat search or a stat alert opens it on its box
     var LR = window.__ladroll;
     if (LR && LR.n === i.item && Date.now() - LR.at < 60000) {
@@ -3320,7 +3323,6 @@
         steps0.forEach(function (st) { var n0 = st.sold.concat(st.asks).filter(function (l) { return gs0.has(l); }).length; if (n0 > best0) { best0 = n0; want = st; } });
       } else if (pk === "CLEAN") want = steps0.filter(function (st) { return st.id === "c|base"; })[0] || null;
       else if (pk) want = steps0.filter(function (st) { return st.k === pk && st.v === pv; })[0] || null;
-      OPENS.pbs = 1; box.classList.add("open");
       if (want) STATSEL[i.item] = sel = { id: want.id, label: want.label, set: new Set(want.sold.concat(want.asks)), at: ladStamp(i) };
     }
     var open = box.classList.contains("open");
@@ -3330,16 +3332,11 @@
     if (base0 && base0.sold.length) sm.push((M0.groups[0].title === "Clean" && base0.id === "c|base" ? "Clean " : base0.label + " ") + short(med(base0.sold.map(function (l) { return l.u; }))));
     var nl = M0.groups.filter(function (g) { return g.key !== "c" && g.key !== "f" && g.key !== "wc"; }).length; if (nl) sm.push(nl + (nl === 1 ? " stat line" : " stat lines"));
     if (sm.length) tb.appendChild(el("small", null, sm.join(" · ")));
-    tb.appendChild(el("span", "fchev"));
-    tb.addEventListener("click", function () { OPENS.pbs = open ? 0 : 1; saveLS("fm-open", OPENS); var nb = statBox(i, L); box.replaceWith(nb); });
+    tb.addEventListener("click", function () { PBSHOW = ""; STATSEL[i.item] = null; renderItem(); });
     hd.appendChild(tb);
-    var sw = el("div", "pbsw"); sw.setAttribute("role", "group"); sw.setAttribute("aria-label", "Show");
-    [["list", "Listed now"], ["sold", "Sold"]].forEach(function (o) {
-      var b = el("button", PBSMODE === o[0] ? "on" : null, o[1]); b.type = "button"; b.setAttribute("aria-pressed", PBSMODE === o[0]);
-      b.addEventListener("click", function () { PBSMODE = o[0]; saveLS("fm-pbs-mode", PBSMODE); OPENS.sales = 0; saveLS("fm-open", OPENS); if (o[0] === "list") state.list = "buy"; renderItem(); });
-      sw.appendChild(b);
-    });
-    hd.appendChild(sw); box.appendChild(hd);
+    hd.appendChild(el("span", "pbmode", PBSMODE === "sold" ? "Sold prices" : "Listed now"));
+    var hx = el("button", "plink pbhide", "Hide"); hx.type = "button"; hx.addEventListener("click", function () { PBSHOW = ""; STATSEL[i.item] = null; renderItem(); }); hd.appendChild(hx);
+    box.appendChild(hd);
     if (!open) return box;
     var body = el("div", "pbbody");
     if (!M0.groups.length) body.appendChild(el("p", "note", "No copies with their stats read yet, so no prices by stat."));
@@ -3355,7 +3352,7 @@
         b.addEventListener("click", function () {
           STATSEL[i.item] = sel && sel.id === s0.id ? null : { id: s0.id, label: s0.label, set: new Set(s0.sold.concat(s0.asks)), at: ladStamp(i) };
           renderItem();
-          setTimeout(function () { var t = document.querySelector(PBSMODE === "sold" ? "#ip .salesw" : "#ip > .wtb"); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 50);
+          setTimeout(function () { var t = document.querySelector("#ip > .wtb"); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 50);
         });
         st.appendChild(b);
       });
@@ -3737,7 +3734,7 @@
     PENDROLL = QROLL && Date.now() - QROLL.at < 60000 ? { n: name, k: QROLL.k, v: QROLL.v } : null; QROLL = null;   // a slow phone can take a while between typing and the card
     if (PENDROLL) window.__ladroll = { n: PENDROLL.n, k: PENDROLL.k, v: PENDROLL.v, at: Date.now() };   // the price ladder's own copy, kept until its card shows
     if (PENDROLL) STATOPEN = name;
-    state.sel = name; state.list = "buy"; BUYSORT = "seen"; hideHov();
+    state.sel = name; state.list = "buy"; BUYSORT = "seen"; PBSHOW = ""; hideHov();
     // opening from the board adds a history step, so the browser's back button (or a phone's back gesture) closes
     // the card; a link straight to #item= gets a board step put under it for the same reason
     try {
@@ -4347,7 +4344,7 @@
   // the card, listings first (owner's pick, Nov 28 2026, option A): the item and a few numbers, Where to buy, then
   // Recent sales, Price history and More stats as folds underneath. Everything else the card makes (grades, rolls,
   // scroll math, buyers in chat, the buttons, other ways to get it) goes in More stats, in its usual order.
-  var V2TOP = ["ih", "pbstat", "wtb", "lhead", "lbuy", "mkt", "salesw"], V2HIST = ["big", "tline", "mvs"];
+  var V2TOP = ["ih", "pbstat", "wtb", "lhead", "lbuy", "salesw", "mkt"], V2HIST = ["big", "tline", "mvs"];
   function cardV2(ip) {
     var i = D && D.byName && D.byName[state.sel];
     var kids = [].slice.call(ip.children), has = function (k, list) { return list.some(function (c) { return k.classList.contains(c); }); };
@@ -4754,7 +4751,9 @@
     // equips: the price ladder replaces the one blended price, its 24h move and its sale boxes
     // every equip gets the price ladder, even before any grade has 2 copies (then it says so and gives the overall price)
     var LD = i.equip ? ladderOf(i) : null;
-    if (LD && i.equip) { ip.appendChild(statBox(i, LD)); nameBar(i); }
+    var LRa = window.__ladroll; if (LRa && LRa.n === i.item && Date.now() - LRa.at < 60000) PBSHOW = i.item;
+    if (LD && i.equip && PBSHOW === i.item) ip.appendChild(statBox(i, LD));
+    if (LD) nameBar(i);
     var big = el("div", "big");
     if (i.hi > i.lo) { big.appendChild(el("span", "num", short(i.lo))); big.appendChild(el("span", "dash", "–")); var hiS = money(i.hi); big.appendChild(hiS); }
     else big.appendChild(money(i.typ));
@@ -4790,11 +4789,19 @@
     var seenS = {}, buyRows = i.buy.filter(function (x) { if (SSEL && !SSEL.set.has(x)) return false; if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold" && !((MYSOLD[soldKey(x)] || 0) > x.t)) return false; if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
     // the card leads with Where to buy (owner's pick, Nov 28 2026: option A). Sorting is by its column headings, the
     // way a spreadsheet sorts: Price first, cheapest first, with shops whose room was read ahead of the rest
-    var wt = el("div", "wtb"); wt.appendChild(el("h4", null, "Where to buy")); wt.appendChild(el("small", null, buyRows.length ? fmt(buyRows.length) + (buyRows.length === 1 ? " shop" : " shops") : "none up now"));
-    // Price by stat's Sold switch shows one list at a time: Recent sales open, Where to buy one tap away
-    var soldView = LD && PBSMODE === "sold";
-    if (soldView) { var wb = el("button", "plink wtshow", "Show"); wb.type = "button"; wb.addEventListener("click", function () { PBSMODE = "list"; saveLS("fm-pbs-mode", PBSMODE); renderItem(); }); wt.appendChild(wb); }
-    else if (buyRows.length > 1) wt.appendChild(sortMenu());
+    // Two tabs, one list at a time (owner, Nov 30 2026): Where to buy, every time a card opens, and Recent sales. A
+    // Discord sale link opens on Recent sales.
+    var sales = i.sales.filter(function (x) { return !SSEL || SSEL.set.has(x); });
+    var soldView = state.list === "sales";
+    var wt = el("div", "wtb"), tabs = el("div", "ltabs"); tabs.setAttribute("role", "tablist");
+    [["buy", "Where to buy", buyRows.length], ["sales", "Recent sales", sales.length]].forEach(function (t) {
+      var on = (t[0] === "sales") === soldView, b = el("button", "ltab" + (on ? " on" : "")); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", on);
+      b.appendChild(el("b", null, t[1])); b.appendChild(el("small", null, t[2] ? fmt(t[2]) : "none"));
+      b.addEventListener("click", function () { if (on) return; state.list = t[0]; renderItem(); });
+      tabs.appendChild(b);
+    });
+    wt.appendChild(tabs);
+    if (!soldView && buyRows.length > 1) wt.appendChild(sortMenu());
     ip.appendChild(wt);
     buyRows = linkFirst(i, sortRows(buyRows, BUYSORT, true), false);
     ip.appendChild(listHead("buy"));
@@ -4807,11 +4814,8 @@
     else if (buyRows.length > 40) ls.appendChild(el("div", "li lmore", "Showing the first 40 of " + fmt(buyRows.length) + ". Sort by another column to see others."));
     ip.appendChild(ls);
     // Recent sales: closed below the listings, its newest sale on the button
-    var sales = i.sales.filter(function (x) { return !SSEL || SSEL.set.has(x); });
-    // Sold opens Recent sales; Listed now leaves the list as the visitor or a sale link set it (a link to a sale must
-    // land in Recent sales on its row)
-    if (soldView) state.list = "sales";
-    var sw = foldBox("salesw", "Recent sales", sales.length ? short(sales.slice().sort(function (a, b) { return b.t - a.t; })[0].u) + " · " + ago(sales.slice().sort(function (a, b) { return b.t - a.t; })[0].t) : "none seen yet", "sales");
+    // Recent sales, in the same place as Where to buy when its tab is picked
+    var sw = { box: el("section", "salesw ltab-sales"), open: soldView }; sw.body = sw.box; if (!soldView) sw.box.hidden = true;
     if (sw.open) {
       if (sales.length) { sw.body.appendChild(listHead("sales")); var sl = el("div", "list lsales"); var srt = linkFirst(i, sortRows(sales, SALESORT, false), true); srt.slice(0, 40).forEach(function (x) { var r1 = listRow(i, x, "sales", LD); linkMark(i, x, r1, true); sl.appendChild(r1); }); linkNote(i, sl, srt, true); sw.body.appendChild(sl); }
       else sw.body.appendChild(el("p", "note", "No sales seen yet."));
@@ -4827,7 +4831,11 @@
     else if (i.typ) hstat("Typical", i.typ, null, full);
     var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
     if (lastS) hstat("Last sold · " + ago(lastS.t), lastS.u, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
-    if (LD && i.equip) { var pj = el("button", "pbjump", "Price by stat ↓"); pj.type = "button"; pj.addEventListener("click", function () { if (OPENS.pbs !== 1) { OPENS.pbs = 1; saveLS("fm-open", OPENS); renderItem(); } setTimeout(function () { var t = document.querySelector("#ip .pbstat"); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 30); }); var pjd = el("div", "hsv hsjump"); pjd.appendChild(pj); hs.appendChild(pjd); }
+    if (LD && i.equip) {
+      var shown = PBSHOW === i.item, pj = el("button", "pbjump" + (shown ? " on" : ""), shown ? "Hide price by stat" : "Price by stat"); pj.type = "button"; pj.setAttribute("aria-expanded", shown);
+      pj.addEventListener("click", function () { PBSHOW = shown ? "" : i.item; if (shown) STATSEL[i.item] = null; renderItem(); if (!shown) setTimeout(function () { var t = document.querySelector("#ip .pbstat"); if (t) t.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 30); });
+      var pjd = el("div", "hsv hsjump"); pjd.appendChild(pj); hs.appendChild(pjd);
+    }
     if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("24h", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
     ip.appendChild(hs);
     // our extras: watch, sell, positions, moves, offers, base stats, price by roll

@@ -1940,3 +1940,20 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .pbstat { overflow: hidden; }
 .wtb .wtshow { all: unset; cursor: pointer; margin-left: auto; font-size: .8rem; font-weight: 800; text-decoration: underline; }
 .lgt.pbtag { background: var(--panel2); color: var(--ink); border: 1px solid var(--line2); }
+/* the card's two lists as tabs (Nov 30 2026): Where to buy and Recent sales, one at a time */
+.wtb .ltabs { display: inline-flex; gap: 4px; padding: 3px; border: 1.5px solid var(--line2); border-radius: 12px; }
+.wtb .ltab { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: baseline; gap: 7px; padding: 7px 14px; border-radius: 9px; min-height: 36px; }
+.wtb .ltab b { font-size: .95rem; font-weight: 800; }
+.wtb .ltab small { font-size: .74rem; font-weight: 700; color: var(--muted); }
+.wtb .ltab.on { background: var(--ink); color: var(--panel); }
+.wtb .ltab.on small { color: inherit; opacity: .75; }
+.wtb .ltab:not(.on):hover { background: var(--panel2); }
+.wtb .ltab:focus-visible, .pbhide:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.salesw.ltab-sales { margin-top: 6px; }
+/* the Price by stat button reads as a button: filled, bold */
+.pbjump { background: var(--accent, #7c4de6); color: #fff; border-color: transparent; font-size: .84rem; padding: 8px 14px; box-shadow: 0 2px 8px rgba(124,77,230,.35); }
+.pbjump:hover { filter: brightness(1.08); }
+.pbjump.on { background: transparent; color: var(--ink); border-color: var(--line2); box-shadow: none; }
+.pbstat .pbmode { font-size: .74rem; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pbstat .pbhide { all: unset; cursor: pointer; font-size: .8rem; font-weight: 800; text-decoration: underline; padding: 6px 4px; }
+@media (max-width: 640px) { .wtb .ltab { padding: 7px 10px; } .wtb .ltab b { font-size: .88rem; } }
