@@ -717,7 +717,7 @@ tbody tr.thin { opacity: .72; }   /* one layer of fade per row, not one per cell
 .li .p .num { display: inline-flex; align-items: center; }
 .li .p small { display: block; }
 .li.gone b, .li.gone .p { opacity: .55; }
-.li.stale b, .li.stale .p, .li.stale .wh { opacity: .6; }
+/* nothing greyed by age (owner, Nov 30): an old listing keeps its seen time, bold like the rest */
 .li .soldbtn { grid-column: 3; justify-self: end; align-self: center; font: 800 .68rem var(--body); padding: 2px 8px; border-radius: 999px; border: 1.5px solid var(--line2); background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .li .soldbtn:hover { border-color: #d64545; color: #d64545; }
 .li .soldbtn.on, .li .soldbtn:disabled { border-color: transparent; color: var(--muted); cursor: default; }
@@ -1909,3 +1909,34 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
    each scrolled frame (1.5 s of a 3 s scroll with 1,400 rows), and scrolling got choppier the further you went */
 /* Chromium only: measured there (the regrouping is Chromium's); Safari's engine scrolled no better with it, a little worse */
 .ce #rows > tr > td { contain: paint; }
+
+/* Price by stat (Nov 30 2026): a fold with Listed now and Sold on the right; one line per group, a small box per total */
+.pbstat .pbh { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
+.pbstat .pbt { flex: 1; min-width: 0; }
+.pbsw { display: inline-flex; flex: none; border: 1.5px solid var(--line2); border-radius: 999px; padding: 2px; gap: 2px; }
+.pbsw button { all: unset; box-sizing: border-box; cursor: pointer; font-size: .76rem; font-weight: 800; padding: 6px 10px; min-height: 32px; display: inline-flex; align-items: center; border-radius: 999px; color: var(--muted); }
+.pbsw button.on { background: var(--ink); color: var(--panel); }
+.pbsw button.on::before { content: "✓ "; white-space: pre; }
+.pbsw button:focus-visible, .pbx:focus-visible, .pbjump:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pbbody { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.pbline { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+.pbl { flex: none; width: 92px; display: flex; flex-direction: column; justify-content: center; }
+.pbl b { font-size: .84rem; } .pbl small { font-size: .68rem; color: var(--muted); font-weight: 700; }
+.pbsteps { display: flex; gap: 6px; overflow-x: auto; min-width: 0; padding-bottom: 2px; scrollbar-width: thin; }
+.pbx { all: unset; box-sizing: border-box; cursor: pointer; flex: none; min-width: 74px; padding: 5px 8px; border: 1.5px solid var(--line); border-radius: 9px; background: var(--panel2); display: flex; flex-direction: column; gap: 0; line-height: 1.2; }
+.pbx .pbn { font-size: .72rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.pbx .pbp { font-size: .86rem; font-weight: 800; white-space: nowrap; }
+.pbx .pbp.none { color: var(--muted); }
+.pbx small { font-size: .66rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.pbx small.thin { color: var(--ask); }
+.pbx:hover { border-color: var(--line2); }
+.pbx.on { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.pbfor { margin: 0; font-size: .8rem; font-weight: 700; }
+.pbfor .plink { all: unset; cursor: pointer; text-decoration: underline; font-weight: 800; color: var(--accent, var(--ink)); }
+.hstat .hsjump { justify-content: center; }
+.pbjump { all: unset; box-sizing: border-box; cursor: pointer; font-size: .78rem; font-weight: 800; padding: 6px 10px; border: 1.5px solid var(--line2); border-radius: 999px; white-space: nowrap; }
+@media (max-width: 640px) { .pbl { width: 70px; } .pbsw button { padding: 6px 8px; } .pbstat .pbt small { display: none; } }
+.pbstat, .pbstat .pbbody, .pbstat .pbline { min-width: 0; max-width: 100%; }
+.pbstat { overflow: hidden; }
+.wtb .wtshow { all: unset; cursor: pointer; margin-left: auto; font-size: .8rem; font-weight: 800; text-decoration: underline; }
+.lgt.pbtag { background: var(--panel2); color: var(--ink); border: 1px solid var(--line2); }

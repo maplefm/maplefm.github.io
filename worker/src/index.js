@@ -2031,8 +2031,8 @@ const ROLL_STATS = [
   [/^(hp|maxhp)$/i, "HP"], [/^(mp|maxmp)$/i, "MP"], [/^(wdef|w\.?def|def)$/i, "WDEF"], [/^(mdef|m\.?def)$/i, "MDEF"],
   [/^(crit ?rate|cr|crit)$/i, "CRIT"], [/^(crit ?dmg|crit ?damage|cd|cdmg)$/i, "CRITDMG"]];
 // how a roll's stat reads in a reply: "+1 crit damage", "+6 LUK"
-const STAT_LABEL = { ATT: "ATT", MATT: "MATT", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", ACC: "ACC", AVOID: "avoid", SPEED: "speed", JUMP: "jump",
-  WDEF: "W.DEF", MDEF: "M.DEF", CRIT: "crit rate", CRITDMG: "crit damage", TOTAL: "total stats" };
+const STAT_LABEL = { ATT: "ATT", MATT: "MATT", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", ACC: "Accuracy", AVOID: "Avoidability", SPEED: "Speed", JUMP: "Jump",
+  WDEF: "Weapon Defense", MDEF: "Magic Defense", CRIT: "Crit Rate", CRITDMG: "Crit Damage", TOTAL: "total stats" };
 const statLabel = (k) => STAT_LABEL[k] || k || "";
 // Roll prices in the members' summary. rt: sold typical per "roll|slots used|stat|moves" ([price, sales]), where moves
 // is every paid-for stat that moved, "CRIT+1" or "ATT+1.CRIT+1" ("" is base). ra: cheapest listed per
