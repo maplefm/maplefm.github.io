@@ -15,8 +15,8 @@ TIER = {"Lesser": "100%", "Intermediate": "60%", "Greater": "10%"}
 CATS = {"Cash": "Cash Shop"}
 
 
-STAT_WORD = {"ATT": "ATT", "MATT": "MATT", "STR": "STR", "DEX": "DEX", "INT": "INT", "LUK": "LUK", "HP": "HP", "MP": "MP", "ACC": "accuracy",
-             "AVOID": "avoid", "SPEED": "speed", "JUMP": "jump", "CRIT": "crit rate", "CRITDMG": "crit damage", "WDEF": "weapon def", "MDEF": "magic def"}
+STAT_WORD = {"ATT": "ATT", "MATT": "MATT", "STR": "STR", "DEX": "DEX", "INT": "INT", "LUK": "LUK", "HP": "HP", "MP": "MP", "ACC": "Accuracy",
+             "AVOID": "Avoidability", "SPEED": "Speed", "JUMP": "Jump", "CRIT": "Crit Rate", "CRITDMG": "Crit Damage", "WDEF": "Weapon Defense", "MDEF": "Magic Defense"}
 
 
 def roll_words(r1):

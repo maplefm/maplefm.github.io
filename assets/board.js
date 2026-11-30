@@ -2840,7 +2840,7 @@
       });
     });
   }
-  var BLABEL = { ATT: "ATT", MATT: "MATT", WDEF: "W.DEF", MDEF: "M.DEF", ACC: "ACC", AVOID: "AVOID", SPEED: "Speed", JUMP: "Jump", HP: "HP", MP: "MP", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", CRIT: "Crit rate", CRITDMG: "Crit damage" };
+  var BLABEL = { ATT: "ATT", MATT: "MATT", WDEF: "W.DEF", MDEF: "M.DEF", ACC: "ACC", AVOID: "AVOID", SPEED: "Speed", JUMP: "Jump", HP: "HP", MP: "MP", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", CRIT: "Crit Rate", CRITDMG: "Crit Damage" };
   function baseText(name) {
     var b = fullBase(name), s = b.s;
     var parts = BSTATS.filter(function (k) { return s[k]; }).map(function (k) { return BLABEL[k] + " " + s[k] + (b.weak[k] ? "?" : ""); });
@@ -2866,7 +2866,7 @@
       return slotTag(cs, name, x);
     }
     var k = keyStat(name, x, xj), g = rollOf(name, { x: x, xj: xj }), s = el("span", "xs");
-    if (k && x[k] != null) s.textContent = (k === "SUCCESS" ? x[k] + "%" : k + " " + x[k]);
+    if (k && x[k] != null) s.textContent = (k === "SUCCESS" ? x[k] + "%" : (GAMENAME[k] && k !== "WDEF" && k !== "MDEF" ? GAMENAME[k] : k) + " " + x[k]);
     else if (x.ATT != null || x.MATT != null) s.textContent = x.ATT != null ? "ATT " + x.ATT : "MATT " + x.MATT;
     else if (g != null) s.textContent = "Roll";
     else if (x.clean) s.textContent = "Clean";
@@ -2876,7 +2876,7 @@
   }
   // a read copy's totals in plain text, so a glance is enough: weapons their attack, gloves attack then crit, other
   // equips each main stat they have, then what buyers pay for on that slot. The gap from the item's base is coloured.
-  var TOTLAB = { ATT: "ATT", MATT: "MATT", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", CRIT: "crit", CRITDMG: "crit dmg", ACC: "ACC", AVOID: "AVOID", SPEED: "speed", JUMP: "jump", HP: "HP", MP: "MP", WDEF: "WDEF", MDEF: "MDEF" };
+  var TOTLAB = { ATT: "ATT", MATT: "MATT", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", CRIT: "Crit Rate", CRITDMG: "Crit Damage", ACC: "ACC", AVOID: "AVOID", SPEED: "Speed", JUMP: "Jump", HP: "HP", MP: "MP", WDEF: "WDEF", MDEF: "MDEF" };
   function totalKeys(name, x) {
     var wep = isWeapon(name), mag = /^(Wand|Staff)$/.test(subKind(name)), vs = valSet(name), ks = [];
     var add = function (k) { if (ks.indexOf(k) < 0 && x[k] != null && (x[k] !== 0 || k === "ATT" || k === "MATT")) ks.push(k); };
@@ -3086,7 +3086,9 @@
   // shows the middle of its sales; otherwise its asking prices, labeled as asking.
   var LADMIN = 2, DEALN = 3, LADSEL = {}, LADSTAT = {}, LADHEAD = {};   // LADHEAD: the grade a search or a picked copy opened the card on
   var CRITK = { CRIT: 1, CRITDMG: 1 };
-  function ladName(k) { return k === "TOTAL" ? "stats" : k === "CRIT" ? "crit rate" : k === "CRITDMG" ? "crit damage" : STATABBR[k] || k; }
+  // stat names as the game writes them; the six main ones stay short
+  var GAMENAME = { CRIT: "Crit Rate", CRITDMG: "Crit Damage", WDEF: "Weapon Defense", MDEF: "Magic Defense", ACC: "Accuracy", AVOID: "Avoidability", SPEED: "Speed", JUMP: "Jump" };
+  function ladName(k) { return k === "TOTAL" ? "stats" : GAMENAME[k] || STATABBR[k] || k; }
   // the server's board carries each equip's grades worked out from every listing; they stand until the item changes
   function ladStamp(i) { var b = (i.buy || []).length + "|" + i.sales.length; return i._lad && i._lad.at === b + "|snap" ? b + "|snap" : b + "|" + (D && D.L ? D.L.length : 0); }
   // A redraw that nobody asked for (fresh scans every 15 to 20 seconds, the server board every 90, ladders worked out)
@@ -3232,6 +3234,136 @@
     var pick = stats[0];
     if (top) stats.some(function (k) { if (views[k].indexOf(top) >= 0) { pick = k; return true; } return false; });
     return (i._lad = { at: stamp, wep: wep, key: wk || stats[0], stats: stats, views: views, pick: pick, top: top, grades: views[pick] || [] });
+  }
+  // ---- Price by stat (owner's direction, Nov 30 2026). One line per group, every TOTAL the copies show, left to right,
+  // never "or more": "10 LUK" means the item reads 10 LUK. Clean first (base stats, then the item's own stat at each
+  // total), a line per stat it was scrolled for, Scrolls failed last; weapons a Clean and a Scrolled line by attack.
+  // Built from the price ladder's own sorting (which copies count, which sales are 4x off), so deals, Mega Deals and
+  // /price, which price by the ladder's grades, never disagree with it. A box shows the cheapest listing up now (Listed
+  // now) or the middle sale (Sold). Collapsed until opened; open or closed and Listed now or Sold remembered here.
+  var STATSEL = {}, PBSMODE = loadLS("fm-pbs-mode", "list") === "sold" ? "sold" : "list";
+  function statSel(i) { var s0 = STATSEL[i.item]; return s0 && s0.at === ladStamp(i) ? s0 : null; }
+  function statModel(i, L) {
+    if (L._pbs) return L._pbs;
+    var n = i.item, base = fullBase(n).s, groups = [];
+    // each stat's view repeats the clean grades, so a grade is taken once by its id (a sale counted once per line)
+    var all = [], gid = {}; L.stats.forEach(function (k) { (L.views[k] || []).forEach(function (g) { if (!gid[g.id]) { gid[g.id] = 1; all.push(g); } }); });
+    var okSold = function (g) { return g.sold.filter(function (l) { return !g.odd || g.odd.indexOf(l) < 0; }); };
+    var okAsks = function (g) { return g.okAsks || g.asks; };
+    // the stat that prices the item must be read: crit on gloves and earrings, attack on weapons, the line's own stat
+    var priceK = L.wep ? L.key : base.CRITDMG > 0 ? "CRITDMG" : base.CRIT > 0 ? "CRIT" : null;
+    var has = function (l, k) { return l.x && typeof l.x[k] === "number"; };
+    var keep = function (l) { return !priceK || has(l, priceK); };
+    var dropped = 0;
+    function byTotal(gs, k, key) {
+      var at = {};
+      gs.forEach(function (g) {
+        okSold(g).forEach(function (l) { if (!keep(l) || !has(l, k)) { dropped++; return; } (at[l.x[k]] || (at[l.x[k]] = { sold: [], asks: [] })).sold.push(l); });
+        okAsks(g).forEach(function (l) { if (!keep(l) || !has(l, k)) return; (at[l.x[k]] || (at[l.x[k]] = { sold: [], asks: [] })).asks.push(l); });
+      });
+      return Object.keys(at).map(Number).sort(function (a, b) { return a - b; }).map(function (v) { return { id: key + "|" + k + "|" + v, label: v + " " + ladName(k), k: k, v: v, sold: at[v].sold, asks: at[v].asks }; });
+    }
+    function uniq(a) { var seen = new Set(); return a.filter(function (l) { if (seen.has(l)) return false; seen.add(l); return true; }); }
+    function one(g, id, label) { var so = okSold(g).filter(function (l) { if (keep(l)) return true; dropped++; return false; }); return { id: id, label: label, sold: so, asks: okAsks(g).filter(keep) }; }
+    // the floor no asking price may go under in a box without sales: a clean copy's typical, else the lowest clean
+    // sale, else what an NPC pays (a scrolled copy listed under a clean one is a misread or a troll ask)
+    var cleanG = all.filter(function (g) { return g.id === "C|" || /^WC\|/.test(g.id); });
+    var cleanSold = [].concat.apply([], cleanG.map(okSold)).map(function (l) { return l.u; }).sort(function (a, b) { return a - b; });
+    var floor = cleanSold.length >= 3 ? cleanSold[Math.floor((cleanSold.length - 1) / 2)] : cleanSold.length ? cleanSold[0] : vendor(n) || 0;
+    if (L.wep) {
+      var wc = all.filter(function (g) { return /^WC\|/.test(g.id); }), ws = all.filter(function (g) { return /^WS\|/.test(g.id); });
+      if (wc.length) groups.push({ key: "wc", title: "Clean", note: "no scrolls used", steps: byTotal(wc, L.key, "wc") });
+      if (ws.length) groups.push({ key: "ws", title: "Scrolled", note: "slots used", steps: byTotal(ws, L.key, "ws") });
+    } else {
+      var steps = [], plain = all.filter(function (g) { return g.id === "C|"; })[0];
+      if (plain) steps.push(one(plain, "c|base", "Base stats"));
+      var ck = {}; all.forEach(function (g) { var m0 = /^C\|([A-Z]+)\+/.exec(g.id); if (m0) (ck[m0[1]] || (ck[m0[1]] = [])).push(g); });
+      Object.keys(ck).forEach(function (k) { steps = steps.concat(byTotal(ck[k], k, "c")); });
+      if (steps.length) groups.push({ key: "c", title: "Clean", note: "no scrolls used", steps: steps });
+      L.stats.filter(function (k) { return k !== "MDEF" && (k !== "WDEF" || subKind(n) === "Shield"); }).forEach(function (k) { var gs = all.filter(function (g) { return g.id.indexOf("S|" + k + "|") === 0; }); var st = byTotal(gs, k, "s"); if (st.length) groups.push({ key: "s" + k, title: ladName(k), note: "scrolled", steps: st }); });
+      var ng = all.filter(function (g) { return g.id === "S|0"; })[0];
+      if (ng) groups.push({ key: "f", title: "Scrolls failed", note: "slots used, nothing added", steps: [one(ng, "f|0", "Nothing added")] });
+    }
+    groups.forEach(function (gr) { gr.steps.forEach(function (st) { st.sold = uniq(st.sold); st.asks = uniq(st.asks); }); });
+    // the floor: never a box's asking price under it (the Base stats and clean weapon boxes are the floor's own copies).
+    // A copy that gained a stat from scrolls and asks under twice a clean copy's price is a misread or a troll ask (the
+    // 12 MATT Work Gloves at 1,999): it stays in the lists, marked, and never prices its box.
+    // Weapons are priced by attack, and a scrolled copy can fairly sit under a clean one: their floor is the lowest clean
+    // sale. A copy whose scrolls all failed is worth less than a clean one, so its only floor is what an NPC pays.
+    var lowClean = cleanSold.length ? cleanSold[0] : 0, npc = vendor(n) || 0;
+    groups.forEach(function (gr) { gr.steps.forEach(function (st) {
+      if (st.id === "c|base" || gr.key === "wc") return;
+      var f0 = gr.key === "f" ? npc : L.wep ? lowClean || npc : gr.key === "c" ? floor : floor * 2, n0 = st.asks.length;
+      if (!f0) return;
+      st.low = st.asks.filter(function (l) { return l.u < f0; }); st.asks = st.asks.filter(function (l) { return l.u >= f0; }); st.odd = n0 - st.asks.length;
+    }); });
+    // each copy's box, for the tag beside it in the lists
+    var of = new Map(); groups.forEach(function (gr) { gr.steps.forEach(function (st) { var t = gr.key === "f" ? "Scrolls failed" : st.id === "c|base" ? "Clean" : gr.key === "c" ? "Clean · " + st.label : L.wep ? gr.title + " " + st.label : st.label; st.sold.concat(st.asks).forEach(function (l) { if (!of.has(l)) of.set(l, t); }); (st.low || []).forEach(function (l) { if (!of.has(l)) of.set(l, t + " · price looks wrong"); }); }); });
+    // copies a floor dropped still get their box named, with the check flag
+    return (L._pbs = { groups: groups, floor: floor, dropped: dropped, of: of });
+  }
+  if (/[?&]pbsdebug=1/.test(location.search)) window.__pbs = function (n) { var i = D.byName[n], L = ladderOf(i); return { base: fullBase(n), m: statModel(i, L), raw: [].concat(i.sales, i.buy).filter(function (l) { return l.x; }).map(function (l) { return { u: l.u, x: l.x, s: l.s, sold: i.sales.indexOf(l) >= 0 }; }) }; };
+  function missKey(i, L, xx) { var b = fullBase(i.item).s, k = L.wep ? L.key : b.CRITDMG > 0 ? "CRITDMG" : b.CRIT > 0 ? "CRIT" : null; return !!(k && typeof xx[k] !== "number"); }
+  function med(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; }
+  function statBox(i, L) {
+    var M0 = statModel(i, L), box = el("section", "cfold pbstat" + (OPENS.pbs === 1 ? " open" : "")), sel = statSel(i);
+    // a stat search or a stat alert opens it on its box
+    var LR = window.__ladroll;
+    if (LR && LR.n === i.item && Date.now() - LR.at < 60000) {
+      var want = null, pv = +LR.v, pk = LR.k, steps0 = [].concat.apply([], M0.groups.map(function (gr) { return gr.steps; }));
+      window.__ladroll = null;
+      // "1 crit" means whichever crit line the item has
+      if (/^CRIT/.test(pk) && !steps0.some(function (st) { return st.k === pk; })) pk = pk === "CRIT" ? "CRITDMG" : "CRIT";
+      if (LR.gid) {   // a copy picked in the stat search: the box holding most of its grade's copies
+        var g0 = null; L.stats.some(function (s0) { return (L.views[s0] || []).some(function (g) { if (g.id === LR.gid) { g0 = g; return true; } return false; }); });
+        var gs0 = g0 ? new Set(g0.sold.concat(g0.asks)) : new Set(), best0 = 0;
+        steps0.forEach(function (st) { var n0 = st.sold.concat(st.asks).filter(function (l) { return gs0.has(l); }).length; if (n0 > best0) { best0 = n0; want = st; } });
+      } else if (pk === "CLEAN") want = steps0.filter(function (st) { return st.id === "c|base"; })[0] || null;
+      else if (pk) want = steps0.filter(function (st) { return st.k === pk && st.v === pv; })[0] || null;
+      OPENS.pbs = 1; box.classList.add("open");
+      if (want) STATSEL[i.item] = sel = { id: want.id, label: want.label, set: new Set(want.sold.concat(want.asks)), at: ladStamp(i) };
+    }
+    var open = box.classList.contains("open");
+    var hd = el("div", "pbh"), tb = el("button", "cfb pbt"); tb.type = "button"; tb.setAttribute("aria-expanded", open);
+    tb.appendChild(el("b", null, "Price by stat"));
+    var base0 = M0.groups[0] && M0.groups[0].steps[0], sm = [];
+    if (base0 && base0.sold.length) sm.push((M0.groups[0].title === "Clean" && base0.id === "c|base" ? "Clean " : base0.label + " ") + short(med(base0.sold.map(function (l) { return l.u; }))));
+    var nl = M0.groups.filter(function (g) { return g.key !== "c" && g.key !== "f" && g.key !== "wc"; }).length; if (nl) sm.push(nl + (nl === 1 ? " stat line" : " stat lines"));
+    if (sm.length) tb.appendChild(el("small", null, sm.join(" · ")));
+    tb.appendChild(el("span", "fchev"));
+    tb.addEventListener("click", function () { OPENS.pbs = open ? 0 : 1; saveLS("fm-open", OPENS); var nb = statBox(i, L); box.replaceWith(nb); });
+    hd.appendChild(tb);
+    var sw = el("div", "pbsw"); sw.setAttribute("role", "group"); sw.setAttribute("aria-label", "Show");
+    [["list", "Listed now"], ["sold", "Sold"]].forEach(function (o) {
+      var b = el("button", PBSMODE === o[0] ? "on" : null, o[1]); b.type = "button"; b.setAttribute("aria-pressed", PBSMODE === o[0]);
+      b.addEventListener("click", function () { PBSMODE = o[0]; saveLS("fm-pbs-mode", PBSMODE); OPENS.sales = 0; saveLS("fm-open", OPENS); renderItem(); });
+      sw.appendChild(b);
+    });
+    hd.appendChild(sw); box.appendChild(hd);
+    if (!open) return box;
+    var body = el("div", "pbbody");
+    if (!M0.groups.length) body.appendChild(el("p", "note", "No copies with their stats read yet, so no prices by stat."));
+    M0.groups.forEach(function (gr) {
+      var row = el("div", "pbline"), lt = el("div", "pbl"); lt.appendChild(el("b", null, gr.title)); lt.appendChild(el("small", null, gr.note)); row.appendChild(lt);
+      var st = el("div", "pbsteps");
+      gr.steps.forEach(function (s0) {
+        var b = el("button", "pbx" + (sel && sel.id === s0.id ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", !!(sel && sel.id === s0.id));
+        b.appendChild(el("span", "pbn", s0.label));
+        var su = s0.sold.map(function (l) { return l.u; }), au = s0.asks.map(function (l) { return l.u; });
+        if (PBSMODE === "list") { b.appendChild(au.length ? money(Math.min.apply(null, au), "pbp") : el("span", "pbp none", "–")); b.appendChild(el("small", s0.odd && !au.length ? "thin" : null, au.length ? au.length + " listed" : s0.odd ? s0.odd + " listed, check it" : "none listed")); }
+        else { b.appendChild(su.length ? money(med(su), "pbp") : el("span", "pbp none", "–")); b.appendChild(el("small", su.length && su.length < 3 ? "thin" : null, su.length >= 3 ? su.length + " sold" : su.length ? "only " + su.length + " sold" : "no sales yet")); }
+        b.addEventListener("click", function () {
+          STATSEL[i.item] = sel && sel.id === s0.id ? null : { id: s0.id, label: s0.label, set: new Set(s0.sold.concat(s0.asks)), at: ladStamp(i) };
+          renderItem();
+          setTimeout(function () { var t = document.querySelector(PBSMODE === "sold" ? "#ip .salesw" : "#ip > .wtb"); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 50);
+        });
+        st.appendChild(b);
+      });
+      row.appendChild(st); body.appendChild(row);
+    });
+    if (sel) { var nt = el("p", "pbfor"); nt.appendChild(document.createTextNode("Showing " + sel.label + " copies in Where to buy and Recent sales. ")); var a = el("button", "plink", "Show every copy"); a.type = "button"; a.addEventListener("click", function () { STATSEL[i.item] = null; renderItem(); }); nt.appendChild(a); body.appendChild(nt); }
+    box.appendChild(body);
+    return box;
   }
   // the small colored tag naming a copy's grade; the color follows the grade's place on the ladder
   function gradeTag(L, g) { var k = -1; L.stats.some(function (s0) { k = L.views[s0].indexOf(g); return k >= 0; }); var t = el("span", "lgt g" + Math.min(4, Math.max(0, k)), g.name); t.title = "Grade on the price ladder"; return t; }
@@ -3411,7 +3543,7 @@
   }
   // which stat a roll's +/- number is about, for the label on Price by roll: one stat when only one moved off base,
   // "Total stats" when several did and the number is their sum, "" when only a chat grade like (-3) is known
-  var STATABBR = { ATT: "ATT", MATT: "MATT", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", WDEF: "W.DEF", MDEF: "M.DEF", ACC: "ACC", AVOID: "AVOID", SPEED: "SPEED", JUMP: "JUMP", CRIT: "Crit rate", CRITDMG: "Crit damage" };
+  var STATABBR = { ATT: "ATT", MATT: "MATT", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", WDEF: "W.DEF", MDEF: "M.DEF", ACC: "ACC", AVOID: "AVOID", SPEED: "SPEED", JUMP: "JUMP", CRIT: "Crit Rate", CRITDMG: "Crit Damage" };
   function rollBasis(name, l) {
     var x = l && l.x; if (!x || x.g != null) return "";
     var p = rollPick(name, l); return p ? p.k || "" : "";
@@ -3477,7 +3609,7 @@
     Object.keys(mv).forEach(function (s0) { if (mv[s0] && !out.some(function (o) { return o.indexOf(s0 + "+") === 0 || o.indexOf(s0 + "-") === 0; })) out.push(s0 + (mv[s0] > 0 ? "+" : "") + mv[s0]); });
     return out.join(".");
   }
-  var STATWORD = { ATT: "ATT", MATT: "MATT", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", ACC: "accuracy", AVOID: "avoid", SPEED: "speed", JUMP: "jump", CRIT: "crit rate", CRITDMG: "crit damage", WDEF: "W.DEF", MDEF: "M.DEF" };
+  var STATWORD = { ATT: "ATT", MATT: "MATT", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", ACC: "Accuracy", AVOID: "Avoidability", SPEED: "Speed", JUMP: "Jump", CRIT: "Crit Rate", CRITDMG: "Crit Damage", WDEF: "Weapon Defense", MDEF: "Magic Defense" };
   // "ATT+1.CRIT+1" read out: "+1 ATT, +1 crit rate"
   function comboLabel(combo) {
     if (!combo) return "base";
@@ -4205,7 +4337,7 @@
   // the card, listings first (owner's pick, Nov 28 2026, option A): the item and a few numbers, Where to buy, then
   // Recent sales, Price history and More stats as folds underneath. Everything else the card makes (grades, rolls,
   // scroll math, buyers in chat, the buttons, other ways to get it) goes in More stats, in its usual order.
-  var V2TOP = ["ih", "wtb", "lhead", "lbuy", "mkt", "salesw"], V2HIST = ["big", "tline", "mvs"];
+  var V2TOP = ["ih", "wtb", "lhead", "lbuy", "mkt", "pbstat", "salesw"], V2HIST = ["big", "tline", "mvs"];
   function cardV2(ip) {
     var i = D && D.byName && D.byName[state.sel];
     var kids = [].slice.call(ip.children), has = function (k, list) { return list.some(function (c) { return k.classList.contains(c); }); };
@@ -4460,11 +4592,13 @@
     }
     if (x.spot) shop.appendChild(el("span", "stt gone", "Spot holder"));
     tipAttach(li, x, i.item);   // hover (or tap) for the item as the game shows it
-    if (LD) { var gx = gradeOf(i, x); if (gx) nb.appendChild(gradeTag(LD, gx)); }
+    if (LD) { var bx = statModel(i, LD).of.get(x); if (bx) { var bt = el("span", "lgt pbtag", bx); bt.title = "Its box in Price by stat"; nb.appendChild(bt); } }
     if (x.x) { var chip = statChip(i.item, x.x, x.xj); if (chip) nb.appendChild(chip); li.classList.add("hasx"); var ksx = keyStat(i.item, x.x, x.xj); if (ksx && x.x[ksx] != null) li.dataset.sv = String(x.x[ksx]); }
     var rr = i.rolls && i.rolls.filter(function (r) { return r.l === x; })[0]; if (rr) li.dataset.g = String(rr.g);
     else if (i.equip && !(x.x && x.x._tip) && !x.pricey && !(x.x && statChip(i.item, x.x, x.xj))) nb.appendChild(el("span", "tg unread", "stats not read"));
     else if (x.unreadHi) { var uh = el("span", "tg unread", "stats not read, check before buying"); uh.title = "Priced above most copies whose stats were read, and nobody read this one's. It could be a good scroll job or a wrong price. It's left out of the price until it's read."; nb.appendChild(uh); }
+    // read, but not the stat that prices it (crit on gloves and earrings, attack on weapons): left out of Price by stat
+    else if (LD && x.x && missKey(i, LD, x.x)) nb.appendChild(el("span", "tg unread", "stats not read"));
     else if (x.pricey) { var pt = el("span", "tg roll", "scrolled? hover it"); pt.title = "Far above the usual price for this item. Could be a good roll or a scroll job, or a spot holder. Hover it in game to read its stats."; nb.appendChild(pt); }
     return li;
   }
@@ -4609,7 +4743,7 @@
     // equips: the price ladder replaces the one blended price, its 24h move and its sale boxes
     // every equip gets the price ladder, even before any grade has 2 copies (then it says so and gives the overall price)
     var LD = i.equip ? ladderOf(i) : null;
-    if (LD) { ip.appendChild(ladderBox(i, LD)); nameBar(i); }
+    if (LD) { ip.appendChild(statBox(i, LD)); nameBar(i); }
     var big = el("div", "big");
     if (i.hi > i.lo) { big.appendChild(el("span", "num", short(i.lo))); big.appendChild(el("span", "dash", "–")); var hiS = money(i.hi); big.appendChild(hiS); }
     else big.appendChild(money(i.typ));
@@ -4641,15 +4775,20 @@
     var smx = scrollMath(i.item); if (smx) ip.appendChild(smx);
     // Where to buy shows only what can still be bought: gone and sold listings drop off (one you marked sold yourself
     // stays, struck through, until enough players agree)
-    var seenS = {}, buyRows = i.buy.filter(function (x) { if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold" && !((MYSOLD[soldKey(x)] || 0) > x.t)) return false; if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
+    var SSEL = statSel(i);
+    var seenS = {}, buyRows = i.buy.filter(function (x) { if (SSEL && !SSEL.set.has(x)) return false; if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold" && !((MYSOLD[soldKey(x)] || 0) > x.t)) return false; if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
     // the card leads with Where to buy (owner's pick, Nov 28 2026: option A). Sorting is by its column headings, the
     // way a spreadsheet sorts: Price first, cheapest first, with shops whose room was read ahead of the rest
     var wt = el("div", "wtb"); wt.appendChild(el("h4", null, "Where to buy")); wt.appendChild(el("small", null, buyRows.length ? fmt(buyRows.length) + (buyRows.length === 1 ? " shop" : " shops") : "none up now"));
-    if (buyRows.length > 1) wt.appendChild(sortMenu());
+    // Price by stat's Sold switch shows one list at a time: Recent sales open, Where to buy one tap away
+    var soldView = LD && PBSMODE === "sold";
+    if (soldView) { var wb = el("button", "plink wtshow", "Show"); wb.type = "button"; wb.addEventListener("click", function () { PBSMODE = "list"; saveLS("fm-pbs-mode", PBSMODE); renderItem(); }); wt.appendChild(wb); }
+    else if (buyRows.length > 1) wt.appendChild(sortMenu());
     ip.appendChild(wt);
     buyRows = linkFirst(i, sortRows(buyRows, BUYSORT, true), false);
     ip.appendChild(listHead("buy"));
     var ls = el("div", "list lbuy");
+    if (soldView) { ip.lastChild.hidden = true; ls.hidden = true; }
     var cheapest = buyRows.filter(function (x) { return !x.chat; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
     buyRows.slice(0, 40).forEach(function (x) { var r0 = listRow(i, x, "buy", LD); if (x === cheapest) r0.classList.add("cheap"); linkMark(i, x, r0, false); ls.appendChild(r0); });
     linkNote(i, ls, buyRows, false);
@@ -4657,7 +4796,8 @@
     else if (buyRows.length > 40) ls.appendChild(el("div", "li lmore", "Showing the first 40 of " + fmt(buyRows.length) + ". Sort by another column to see others."));
     ip.appendChild(ls);
     // Recent sales: closed below the listings, its newest sale on the button
-    var sales = i.sales.slice();
+    var sales = i.sales.filter(function (x) { return !SSEL || SSEL.set.has(x); });
+    if (soldView) state.list = "sales"; else if (LD) state.list = "buy";
     var sw = foldBox("salesw", "Recent sales", sales.length ? short(sales.slice().sort(function (a, b) { return b.t - a.t; })[0].u) + " · " + ago(sales.slice().sort(function (a, b) { return b.t - a.t; })[0].t) : "none seen yet", "sales");
     if (sw.open) {
       if (sales.length) { sw.body.appendChild(listHead("sales")); var sl = el("div", "list lsales"); var srt = linkFirst(i, sortRows(sales, SALESORT, false), true); srt.slice(0, 40).forEach(function (x) { var r1 = listRow(i, x, "sales", LD); linkMark(i, x, r1, true); sl.appendChild(r1); }); linkNote(i, sl, srt, true); sw.body.appendChild(sl); }
@@ -4674,6 +4814,7 @@
     else if (i.typ) hstat("Typical", i.typ, null, full);
     var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
     if (lastS) hstat("Last sold · " + ago(lastS.t), lastS.u, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
+    if (LD) { var pj = el("button", "pbjump", "Price by stat ↓"); pj.type = "button"; pj.addEventListener("click", function () { if (OPENS.pbs !== 1) { OPENS.pbs = 1; saveLS("fm-open", OPENS); renderItem(); } setTimeout(function () { var t = document.querySelector("#ip .pbstat"); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 30); }); var pjd = el("div", "hsv hsjump"); pjd.appendChild(pj); hs.appendChild(pjd); }
     if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("24h", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
     ip.appendChild(hs);
     // our extras: watch, sell, positions, moves, offers, base stats, price by roll
@@ -5275,7 +5416,7 @@
   $("wonly").addEventListener("click", function () { state.wonly = !state.wonly; this.setAttribute("aria-pressed", state.wonly); digestBtn(); renderView(); });
   // ---------- stat alerts (Mega Deals): set on an equip's card or from the watchlist, a Discord DM when a listing
   // with those stats is read. The Worker checks access on every save and every DM; this only draws the form.
-  var ALERTS = null, ALERTS_OK = null, ALERT_MAX = 25, STATN2 = { ATT: "Attack", MATT: "Magic attack", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", WDEF: "Weapon def", MDEF: "Magic def", ACC: "Accuracy", AVOID: "Avoid", SPEED: "Speed", JUMP: "Jump", CRIT: "Crit rate", CRITDMG: "Crit damage" };
+  var ALERTS = null, ALERTS_OK = null, ALERT_MAX = 25, STATN2 = { ATT: "Attack", MATT: "Magic Attack", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", WDEF: "Weapon Defense", MDEF: "Magic Defense", ACC: "Accuracy", AVOID: "Avoid", SPEED: "Speed", JUMP: "Jump", CRIT: "Crit Rate", CRITDMG: "Crit Damage" };
   function alertsLoad() {
     if (ALERTS) return Promise.resolve(ALERTS);
     return fetch(ACCT + "/me/alerts", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (j) { ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; return ALERTS; }).catch(function () { ALERTS_OK = null; return []; });
