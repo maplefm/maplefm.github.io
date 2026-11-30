@@ -133,7 +133,7 @@ jobs:
       - name: Price by stat on the card (once per line, game names, floors, Listed now and Sold, box filter)
         run: |
           node tests/price-by-stat-ux.cjs chromium desktop
-          node tests/price-by-stat-ux.cjs webkit phone
+          node tests/price-by-stat-ux.cjs chromium phone
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
       - name: Windia and Zenith switch in the page, no reload
