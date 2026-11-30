@@ -97,6 +97,7 @@ async function route(req, env, url) {
   if (p === "/admin/market/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketSync(env, mkCtx(env))); }
   // the buyer focus list (Nov 30 2026): items owner picks, read by the site and the Discord bot. Public, no key.
   if (p === "/buyer/focus" && req.method === "GET") return buyerFocus(env);
+  if (p === "/scan/hunt" && req.method === "GET") return scanHunt(env, url.searchParams.get("world") === "zenith" ? "Zenith" : "Windia");
   if (p === "/admin/buyer-focus" && (req.method === "GET" || req.method === "POST")) { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return buyerFocusSet(req, env); }
   if (p === "/data/fast" && req.method === "GET") return url.searchParams.get("club") ? clubFast(req, env) : publicFast(env, fastWorld(req));
   if (p === "/data/live" && req.method === "GET") return dataLive(req, env);
@@ -1731,6 +1732,31 @@ async function summaryRows(env) {
   return sm && Array.isArray(sm.rows) ? sm.rows.filter((r) => r && r.item && !/\u2026$|^scroll: |\|/i.test(r.item)) : [];
 }
 
+// GET /scan/hunt (Nov 30 2026): equipment listings still up whose stats nobody has read, so a scanner can go hover
+// them: [{"seller","channel","room","item","price","seen"}], dearest first, [] when there are none. No key. The pump
+// builds the list each pass (tools/hunt.py: equips with slots, still up, a channel and room read, not in the Mega
+// Deals hold); a listing read in the fast lane since then drops off at once. Cached 30 seconds.
+const HUNT = {};
+export async function scanHunt(env, world, opts) {
+  opts = opts || {};
+  const c = HUNT[world];
+  if (!c || Date.now() - c.at > 30e3 || opts.fresh) {
+    let items = [];
+    try {
+      const r = await fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/hunt" + (world === "Zenith" ? "-zenith" : "") + ".json", { cf: { cacheTtl: 60, cacheEverything: true } });
+      const j = r.ok ? await r.json() : null; items = j && Array.isArray(j.items) ? j.items : [];
+    } catch (e) {}
+    // read since the pump's pass: the fast lane has the same seller, item and price with its slots and a stat
+    const read = new Set();
+    for (const d of ((await fastDocs(env, world).catch(() => ({ docs: [] }))).docs || [])) for (const x of d.rows || []) {
+      const st = x && x.x; if (!st || st.SLOTS == null || !Object.keys(st).some((k) => k !== "SLOTS" && k !== "UP" && k[0] !== "_" && typeof st[k] === "number")) continue;
+      read.add(String(x.s).toLowerCase() + "|" + x.i + "|" + Math.round(x.p / Math.max(1, x.q || 1)));
+    }
+    items = items.filter((e) => e && !read.has(String(e.seller).toLowerCase() + "|" + e.item + "|" + e.price)).map((e) => ({ seller: e.seller, channel: e.channel, room: e.room, item: e.item, price: e.price, seen: e.seen }));
+    HUNT[world] = { at: Date.now(), body: JSON.stringify(items) };
+  }
+  return new Response(HUNT[world].body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=30", "Access-Control-Allow-Origin": "*" } });
+}
 // GET /buyer/focus: [{"name": "Work Gloves"}, ...], the names exactly as the site shows them (scrolls by success
 // rate, "Gloves Attack Scroll 60%"), in the order set. [] when the list is empty. Cached a minute.
 export async function buyerFocus(env) {
