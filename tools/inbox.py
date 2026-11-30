@@ -52,6 +52,15 @@ PULL_PAGES = 500
 PULL = {}
 
 
+def newest_t(rows):
+    """The newest post's time in epoch seconds; the Worker sends each post's time as an ISO string."""
+    best = 0
+    for x in rows:
+        try: best = max(best, int(datetime.datetime.fromisoformat(str(x[0]).replace("Z", "+00:00")).timestamp()))
+        except Exception: pass
+    return best
+
+
 def fetch_worker_rows(get=None):
     """Posts from the Worker's inbox (watchers from 2026.10.23.3 on), read with INBOX_PULL_KEY."""
     key = os.environ.get("INBOX_PULL_KEY") or ""
@@ -69,7 +78,7 @@ def fetch_worker_rows(get=None):
         if len(rows) < 2000: capped = False; break
         after = j.get("last") or after
     PULL.clear(); PULL.update({"at": int(time.time()), "pages": pages, "posts": len(out), "capped": capped,
-                               "newest": max((int(x[0]) for x in out if str(x[0]).isdigit()), default=0) // 1000})
+                               "newest": newest_t(out)})
     if capped: print("worker inbox: stopped at %d pages; newer posts were not read" % pages)
     return out
 
