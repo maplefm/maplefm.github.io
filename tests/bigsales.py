@@ -32,7 +32,7 @@ write([row("Above", "Item0", 900000, 1800), row("Plain", "Item1", 420000, 1800)]
 dc.job_sales(data, stp)
 ok("a sale at 2.25x its typical posts as well above usual", len(sent) == 1 and "Above" in sent[0][1] and "well above usual" in sent[0][1], sent)
 ok("an ordinary sale doesn't post", not any("Plain" in s[1] for s in sent), sent)
-ok("the post links the item page and the player market", "/item/item0/" in sent[0][1] and "market.html" in sent[0][1], sent[0][1][:300])
+ok("the post opens the sale on the board in its world, and the list form", "/?q=Item0&s=" in sent[0][1] and "&k=sold&w=windia&ref=dc-sale-windia" in sent[0][1] and "market.html?w=windia&ref=dc-list-windia#new=Item0" in sent[0][1], sent[0][1][:300])
 dc.job_sales(data, stp)
 ok("and posts once", len(sent) == 1, len(sent))
 sent.clear()
