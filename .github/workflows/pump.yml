@@ -50,6 +50,8 @@ jobs:
             T=/tmp/main/tools
             mkdir -p data
             curl -sS -m 20 https://api.maplefm.gg/public/links -o /tmp/links.json || echo '{}' > /tmp/links.json
+            # set-up scanners (Earn in mesos, Nov 30 2026): from pay.json meso.earners_from only they earn
+            curl -sS -m 30 https://api.maplefm.gg/public/earners -o /tmp/earners.json || rm -f /tmp/earners.json
             python3 $T/inbox.py /tmp/inbox.json data/inbox_block.json data/inbox_state.json /tmp/links.json || true
             if [ -s /tmp/inbox.json ] && ! cmp -s /tmp/inbox.json data/inbox.json; then cp /tmp/inbox.json data/inbox.json; fi
             # other worlds (Zenith) in their own file: no Windia price, deal or post reads it; the board's world switch does
@@ -67,7 +69,7 @@ jobs:
             [ -f $T/zflush.py ] && python3 $T/zflush.py data/discord_zenith_out.json || true   # Zenith Mega Deals at once, not on the Worker's 5-minute tick
             if [ $(( n % 15 )) -eq 0 ]; then python3 $T/discord.py ranks data/ranks.json data/discord_ranks.json || true; fi
             # contributor credits for the Earn board, from the rules in tools/credits.py and the rate in data/pay.json
-            if [ $(( n % 15 )) -eq 0 ]; then curl -sS -m 20 https://api.maplefm.gg/public/kofi-income -o /tmp/kofi.json || echo '{}' > /tmp/kofi.json; python3 -I $T/credits.py data data/credits.json /tmp/main/data/pay.json /tmp/main/data/itemdb.json /tmp/links.json data/credits_ledger.json /tmp/kofi.json || true; fi
+            if [ $(( n % 15 )) -eq 0 ]; then curl -sS -m 20 https://api.maplefm.gg/public/kofi-income -o /tmp/kofi.json || echo '{}' > /tmp/kofi.json; EARNERS_JSON=/tmp/earners.json python3 -I $T/credits.py data data/credits.json /tmp/main/data/pay.json /tmp/main/data/itemdb.json /tmp/links.json data/credits_ledger.json /tmp/kofi.json || true; fi
             # the board's item list: the public copy is the one the item build keeps current
             git -C "$PUB" show origin/live:data/itemdb.json > /tmp/itemdb.json 2>/dev/null && [ -s /tmp/itemdb.json ] && ! cmp -s /tmp/itemdb.json data/itemdb.json && cp /tmp/itemdb.json data/itemdb.json || true
             # scanner health (room read rate, late rows, watcher version, dropped uploads) for the watchdog's alert
@@ -97,7 +99,9 @@ jobs:
             git rm -q --ignore-unmatch data/*.enc data/live.json
             # the stat hunt list (/scan/hunt): equips still up with no stats read, each world (tools/hunt.py)
             [ -f $T/hunt.py ] && { python3 $T/hunt.py /tmp/arch/data /tmp/arch/data/summary.json /tmp/arch/data/hunt.json || true; python3 $T/hunt.py /tmp/arch/data /tmp/arch/data/summary-zenith.json /tmp/arch/data/hunt-zenith.json Zenith || true; }
-            for f in hunt hunt-zenith summary-public summary-zenith-public ranks report credits names covhours health lifetime-public; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
+            # credits.json stays private in the archive (Nov 30 2026): only signed-in scanners see earnings, through the Worker
+            rm -f data/credits.json
+            for f in hunt hunt-zenith summary-public summary-zenith-public ranks report names covhours health lifetime-public; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
             for f in /tmp/arch/data/*-icons.json; do [ -f "$f" ] && cp "$f" data/; done
             sig=$(cat /tmp/arch/data/watcher*.json /tmp/arch/data/streams.json /tmp/arch/data/streams-vods.json /tmp/arch/data/inbox.json 2>/dev/null | sha1sum | cut -c1-12)
             if [ "$sig" != "$lastsig" ]; then echo "{\"at\":$(date +%s%3N),\"v\":\"$sig\"}" > data/live.sig; lastsig="$sig"; fi

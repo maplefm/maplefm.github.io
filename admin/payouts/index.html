@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Pay list · Club FM admin</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<style>
+:root{--bg:#f6f4fb;--card:#fff;--fg:#1d1830;--mut:#6b6684;--line:#e4dff2;--acc:#6d3fd1;--ok:#16794a;--bad:#b42318;--hi:#efe8ff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#120e1d;--card:#1c1730;--fg:#efe9ff;--mut:#a59fbf;--line:#2e2747;--acc:#a78bfa;--ok:#4ade80;--bad:#f87171;--hi:#2a2050;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0)) 48px max(16px,env(safe-area-inset-left,0))}
+.wrap{max-width:640px;margin:0 auto}
+header{padding:18px 0 10px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+h1{font-size:1.2rem;margin:0}
+h2{font-size:.8rem;margin:22px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.st{font-size:.85rem;color:var(--mut)}
+.tot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.tot div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tot b{display:block;font-size:1.25rem}
+.tot small{color:var(--mut);font-weight:600}
+.next{background:var(--card);border:2px solid var(--acc);border-radius:18px;padding:18px;margin-top:16px;text-align:center}
+.next .who{font-size:1.9rem;font-weight:800;margin:4px 0;cursor:pointer;user-select:all}
+.next .who small{display:block;font-size:.8rem;font-weight:600;color:var(--mut)}
+.next .amt{font-size:2.4rem;font-weight:900;color:var(--acc);margin:6px 0}
+.next .meta{color:var(--mut);font-weight:600}
+.btns{display:flex;gap:10px;margin-top:16px}
+button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px;cursor:pointer;flex:1}
+.paid{background:var(--ok);color:#fff;font-size:1.1rem}
+.skip{background:var(--hi);color:var(--fg)}
+.row{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0;flex-wrap:wrap}
+.row b{font-size:1rem}
+.row span{color:var(--mut);font-size:.85rem}
+.row .r{margin-left:auto;font-weight:800}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:18px}
+.done{color:var(--ok);font-weight:800}
+.texts{font-size:.9rem}
+.texts p{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0}
+.small{font-size:.85rem;padding:8px 12px;flex:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Pay list</h1><span class="st" id="st">Loading…</span></header>
+  <div class="tot" id="tot"></div>
+  <div id="next"></div>
+  <h2>Everyone this week</h2>
+  <div id="list"></div>
+  <h2>Cash Shop rate</h2>
+  <div id="rates" class="msg"></div>
+  <h2>Bot messages</h2>
+  <div class="texts" id="texts"></div>
+</div>
+<script>
+(function () {
+  var API = "https://api.maplefm.gg", $ = function (id) { return document.getElementById(id); }, D = null, SKIP = [];
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  function M(n) { n = Math.round(n || 0); return n >= 1e6 ? (Math.round(n / 1e4) / 100) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n.toLocaleString("en-US"); }
+  function call(path, body) { return fetch(API + path, { method: body ? "POST" : "GET", credentials: "include", cache: "no-store", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.json(); }); }
+  var USUAL = { morning: "mornings", afternoon: "afternoons", evening: "evenings", late: "late nights", weekend: "weekends" };
+  function usual(u) { return u ? "Usually on " + String(u).split(",").map(function (x) { return USUAL[x] || x; }).join(", ") : "No play times given"; }
+  function draw() {
+    if (!D) return;
+    if (D.error) { $("st").textContent = D.error === "admin only" ? "Sign in as the admin first." : D.error; $("next").innerHTML = '<div class="msg"><a href="' + API + '/login?back=payouts">Sign in with Discord</a></div>'; return; }
+    var rows = D.rows || [], todo = rows.filter(function (r) { return r.status === "claimed"; });
+    todo.sort(function (a, b) { return SKIP.indexOf(a.week + a.acct) - SKIP.indexOf(b.week + b.acct); });
+    var tot = $("tot"); tot.textContent = "";
+    Object.keys(D.totals || {}).forEach(function (w) { var t = D.totals[w], d = el("div"); d.appendChild(el("b", null, (t.done) + " of " + t.n + " paid")); d.appendChild(el("small", null, M(t.left) + " mesos left on " + w)); tot.appendChild(d); });
+    $("st").textContent = todo.length ? todo.length + " to send" : "Nothing to send right now";
+    var nx = $("next"); nx.textContent = "";
+    var c = todo[0];
+    if (c) {
+      var card = el("div", "next"); card.appendChild(el("div", "meta", "Send in game · " + c.world));
+      var who = el("div", "who", c.ign); who.title = "Tap to copy"; who.appendChild(el("small", null, "tap to copy · Discord " + (c.discord || "")));
+      who.onclick = function () { try { navigator.clipboard.writeText(c.ign); who.lastChild.textContent = "copied"; } catch (e) {} };
+      card.appendChild(who); card.appendChild(el("div", "amt", M(c.mesos) + " mesos")); card.appendChild(el("div", "meta", usual(c.usual) + " · week of " + c.week));
+      var b = el("div", "btns"), paid = el("button", "paid", "Paid"), skip = el("button", "skip", "Skip for now");
+      paid.onclick = function () { paid.disabled = true; call("/admin/payouts/paid", { week: c.week, acct: c.acct }).then(load); };
+      skip.onclick = function () { SKIP.push(c.week + c.acct); draw(); };
+      b.appendChild(paid); b.appendChild(skip); card.appendChild(b); nx.appendChild(card);
+    } else nx.appendChild(el("div", "msg done", "All claimed pay is sent."));
+    var L = $("list"); L.textContent = "";
+    var lab = { claimed: "claimed, to send", open: "not claimed yet", setup: "waiting on setup", unowned: "no account: assign it", paid: "sent" };
+    rows.forEach(function (r) {
+      var d = el("div", "row"); d.appendChild(el("b", null, r.ign || r.discord || r.acct.replace(/^p:/, ""))); d.appendChild(el("span", null, r.world + " · " + (lab[r.status] || r.status) + (r.status === "open" || r.status === "setup" ? " · by " + r.by : "")));
+      d.appendChild(el("span", "r", M(r.mesos)));
+      L.appendChild(d);
+    });
+    var R = $("rates"); R.textContent = "";
+    Object.keys(D.rates || {}).forEach(function (w) { var r = D.rates[w]; R.appendChild(el("div", null, w + ": 1,000 NX ≈ " + M(r.rate) + " mesos" + (r.why ? " (" + r.why + ")" : "") + (r.locked ? " · last locked " + M(r.locked.rate) + " for the week of " + r.locked.week : ""))); });
+    var T = $("texts"); T.textContent = "";
+    T.appendChild(el("div", "st", D.dmOk ? "Bot messages are on." : "Bot messages are off until you approve these texts."));
+    Object.keys(D.texts || {}).forEach(function (k) { T.appendChild(el("p", null, D.texts[k].replace(/\*\*/g, ""))); });
+  }
+  function load() { return call("/admin/payouts").then(function (j) { D = j; draw(); }).catch(function () { $("st").textContent = "Couldn't reach Club FM."; }); }
+  load();
+})();
+</script>
+</body>
+</html>

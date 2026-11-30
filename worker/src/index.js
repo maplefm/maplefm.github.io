@@ -20,7 +20,8 @@
 import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memberWorlds } from "./worlds.js";
 import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
-import { fastPut, fastPulled, fastDocs } from "./fast.js";
+import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
+import { earnRoute, earnInteraction, earnCron, hudSeen } from "./earn.js";
 import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId, channelByName, chPost } from "./market.js";
 const DISCORD = "https://discord.com/api/v10";
 const COOKIE = "fm_session";
@@ -40,6 +41,7 @@ export default {
     ctx.waitUntil(dealFeedPublic(env).catch(() => {}));
     ctx.waitUntil(zenithOutbox(env).catch(() => {}));
     ctx.waitUntil(kofiRoleWatch(env).catch(() => {}));
+    ctx.waitUntil(earnCron(env, { summaryRows, etParts }).catch((e) => env.ACCOUNTS.put("earn:err", String(e && e.stack || e).slice(0, 500))));
     ctx.waitUntil(trafficPost(env).catch(() => {}));
     ctx.waitUntil(marketSync(env, mkCtx(env)).catch(() => {}));
     // the stat check no longer DMs on its own: its findings ride in the 8:30 AM morning summary (owner, Nov 29 2026)
@@ -160,6 +162,7 @@ async function route(req, env, url) {
   if (p === "/public/gone") return goneList(env);
   if (p === "/admin/gone-need" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); const n = Math.max(1, Math.min(20, Number(url.searchParams.get("n")) || 3)); await env.ACCOUNTS.put("gone:need", String(n)); return json({ need: n }); }
   if (p === "/public/kofi-income") return kofiIncome(env);
+  if (p.startsWith("/earn/") || p === "/public/earners" || p.startsWith("/admin/payouts")) { const r = await earnRoute(req, env, url, { whoami, isAdmin, json, DISCORD, GUILD, newCode }); if (r) return r; }
   if (p === "/interactions" && req.method === "POST") return interactions(req, env);
   if (p === "/admin" && req.method === "GET") return admin(req, env);
   if (p === "/admin/note" && req.method === "POST") return adminNote(req, env);
@@ -186,12 +189,13 @@ function login(req, env, url) {
   back.searchParams.set("client_id", env.DISCORD_CLIENT_ID);
   back.searchParams.set("redirect_uri", url.origin + "/callback");
   back.searchParams.set("response_type", "code");
-  back.searchParams.set("scope", "identify guilds.members.read");
+  // guilds.join (Nov 30 2026): signing in also adds you to the Club FM Discord, so joining is never a separate step for Earn
+  back.searchParams.set("scope", "identify guilds.members.read guilds.join");
   back.searchParams.set("state", state);
   back.searchParams.set("prompt", "none");
   const h = new Headers({ Location: back.toString() });
   h.append("Set-Cookie", `fm_state=${state}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
-  h.append("Set-Cookie", `fm_back=${["home", "quests", "market", "shop", "scan", "admin", "focus"].includes(url.searchParams.get("back")) ? url.searchParams.get("back") : "earn"}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
+  h.append("Set-Cookie", `fm_back=${["home", "quests", "market", "shop", "scan", "admin", "focus", "payouts"].includes(url.searchParams.get("back")) ? url.searchParams.get("back") : "earn"}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
   return new Response(null, { status: 302, headers: h });
 }
 
@@ -219,10 +223,15 @@ async function callback(req, env, url) {
     else if (m.code === 10004) acct.inGuild = false;   // Unknown Guild: not a member; anything else (old scope, hiccup) leaves it unknown
     else delete acct.inGuild;
   } catch (e) { acct.roles = acct.roles || []; }
+  // not in the Club FM Discord yet: the bot adds them with the sign-in they just gave (guilds.join)
+  if (acct.inGuild !== true && env.DISCORD_BOT_TOKEN && /guilds\.join/.test(String(tok.scope || ""))) {
+    const j = await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + u.id, { method: "PUT", headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ access_token: tok.access_token }) }).catch(() => null);
+    if (j && (j.status === 201 || j.status === 204)) { acct.inGuild = true; acct.joinedVia = "signin"; }
+  }
   if (!acct.code) acct.code = await newCode(env, u.id);
   await env.ACCOUNTS.put(key, JSON.stringify(acct));
   const session = await sign(env.SESSION_SECRET, u.id + "|" + (now() + 30 * DAY));
-  const h = new Headers({ Location: env.SITE + ({ home: "/#signed-in", quests: "/quests.html#signed-in", market: "/market.html#signed-in", shop: "/shop.html#signed-in", scan: "/scan/#signed-in", admin: "/admin/live/", focus: "/admin/focus/#signed-in" }[cookie(req, "fm_back")] || "/earn.html#signed-in") + "&fmt=" + encodeURIComponent(session) });
+  const h = new Headers({ Location: env.SITE + ({ home: "/#signed-in", quests: "/quests.html#signed-in", market: "/market.html#signed-in", shop: "/shop.html#signed-in", scan: "/scan/#signed-in", admin: "/admin/live/", focus: "/admin/focus/#signed-in", payouts: "/admin/payouts/" }[cookie(req, "fm_back")] || "/earn.html#signed-in") + "&fmt=" + encodeURIComponent(session) });
   h.append("Set-Cookie", `${COOKIE}=${session}; Path=/; Max-Age=${30 * DAY}; Secure; HttpOnly; SameSite=None`);
   h.append("Set-Cookie", `fm_state=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`);
   return new Response(null, { status: 302, headers: h });
@@ -590,6 +599,7 @@ async function inboxPost(req, env) {
   const blocked = await blockedIds(env);
   await fastPut(env, msg, blocked);
   await scannerSeen(env, m, blocked, new URL(req.url).searchParams.get("via") === "browser" ? "b" : "w");
+  await hudSeen(env, m, viaB, LASTW, sha256hex).catch(() => {});
   return json({ ok: true });
 }
 // ---------------------------------------------------------------- the simple inbox (POST /inbox/simple)
@@ -1863,6 +1873,7 @@ async function interactions(req, env) {
   if (!(await verifyDiscord(req, env, body))) return new Response("bad signature", { status: 401 });
   const it = JSON.parse(body);
   if (it.type === 1) return json({ type: 1 });
+  if (it.type === 3 && it.data && /^fm(claim|usual):/.test(String(it.data.custom_id || ""))) return json(await earnInteraction(env, it));
   const opt = ((it.data && it.data.options) || []).find((o) => o.name === "item");
   const q = opt ? String(opt.value || "") : "";
   if (it.type === 4 && it.data && it.data.name === "build") return json(await buildChoices(it));

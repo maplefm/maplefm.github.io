@@ -6,10 +6,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Earn by Scanning · Club FM</title>
 <link rel="canonical" href="https://maplefm.gg/contribute.html">
-<meta name="description" content="Earn by scanning: get paid for the MapleStory Classic Free Market shops you already browse. Up to $50 a week on PayPal. Free, Windows, only reads your screen.">
+<meta name="description" content="Earn by scanning: get paid in mesos for the MapleStory Classic Free Market shops you already browse. Claimed in one tap every Friday. Free, only reads your screen.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Earn by Scanning · Club FM">
-<meta property="og:description" content="Get paid for the Free Market shops you already browse. Up to $50 a week on PayPal. Free, Windows, only reads your screen.">
+<meta property="og:description" content="Get paid in mesos for the Free Market shops you already browse. Free, only reads your screen.">
 <meta property="og:image" content="https://maplefm.gg/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -192,150 +192,138 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 <div class="wrap">
   <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" action="/" method="get" role="search"><label><span class="sn-sr">Search item prices</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" name="q" placeholder="Search any item price" data-ph="Search any item price|Search items|Search" autocomplete="off" enterkeyhint="search" maxlength="80"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn" aria-current="page"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div><form class="sn-site ssf" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search the site</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search the site" aria-label="Search the site: quests, monsters, maps, drops" autocomplete="off" enterkeyhint="search" maxlength="60"></label><button type="submit" class="ssgo" aria-label="Search the site"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Search</span></button></form></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=5" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
 
+<style>
+/* Earn by scanning in mesos (Nov 30 2026): look 4, a setup tracker, earnings only for people who scan */
+.strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 0; }
+.strip div { background: var(--panel); border: 2.5px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: 0 4px 0 rgba(20,6,50,.4); }
+.strip b { display: block; font: 700 1.6rem/1.1 var(--display); color: var(--ink); }
+.strip .gold b { color: var(--accent-ink); }
+.strip small { display: block; font: 800 .78rem var(--body); color: var(--muted); margin-top: 2px; }
+@media (max-width: 700px) { .strip { grid-template-columns: 1fr 1fr; } .strip b { font-size: 1.3rem; } .strip div:first-child { grid-column: 1 / -1; } }
+.herobtn { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+.btnx { display: inline-block; text-decoration: none; font: 700 .95rem var(--display); padding: 9px 16px; border-radius: 12px; background: var(--accent); color: #fff; box-shadow: 0 3px 0 rgba(20,6,50,.35); border: 0; cursor: pointer; }
+.btnx.ghost { background: transparent; color: var(--accent-ink); border: 2px solid var(--accent); box-shadow: none; }
+.btnx.light { color: #fff3c4; border-color: rgba(255,243,196,.6); }
+.btnx.ok { background: var(--ok); }
+.btnx[disabled] { opacity: .55; cursor: default; }
+.track { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.track > li { display: grid; grid-template-columns: 40px 1fr; gap: 12px; padding: 14px 0; border-bottom: 1.5px dashed var(--line); }
+.track > li:last-child { border-bottom: 0; }
+.track .n { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 700 1.05rem var(--display); background: var(--panel2); color: var(--muted); border: 2px solid var(--line); }
+.track li.done .n { background: var(--ok); color: #fff; border-color: var(--ok); }
+.track li.now .n { background: var(--accent); color: #fff; border-color: var(--accent); }
+.track h3 { margin: 4px 0 2px !important; }
+.track p { margin: 0 0 8px; color: var(--muted); font-size: .92rem; }
+.track .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.track li.done p.help, .track li.done .acts, .track li.done .note { display: none; }
+.track li.done h3::after { content: " ✓"; color: var(--ok); }
+.ask { margin: 8px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--panel2); border: 2px solid var(--accent); }
+.ask b.nm { font: 700 1.2rem var(--display); }
+.ask select { font: 700 .95rem var(--body); padding: 6px 8px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); }
+.err { color: var(--no); font-weight: 800; margin: 6px 0 0; }
+.party { margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--ok-soft); color: var(--ok); font: 700 1.05rem var(--display); }
+.mine { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 12px; }
+.mine div { background: var(--panel2); border-radius: 14px; padding: 10px 12px; }
+.mine b { display: block; font: 700 1.4rem/1.1 var(--display); color: var(--accent-ink); }
+.mine small { color: var(--muted); font-weight: 800; }
+@media (max-width: 700px) { .mine { grid-template-columns: 1fr 1fr; } }
+.claims { list-style: none; margin: 0; padding: 0; }
+.claims li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin: 6px 0; border-radius: 12px; background: var(--panel2); font-weight: 800; }
+.claims li b { font: 700 1.1rem var(--display); }
+.claims li span { color: var(--muted); font-size: .85rem; }
+.claims li .btnx { margin-left: auto; }
+.lb { width: 100%; border-collapse: separate; border-spacing: 0 6px; }
+.lb th { font: 800 .72rem var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: right; padding: 0 10px; }
+.lb th:nth-child(2) { text-align: left; }
+.lb td { background: var(--panel2); padding: 10px; text-align: right; font-weight: 800; white-space: nowrap; }
+.lb td:first-child { border-radius: 12px 0 0 12px; text-align: center; font: 700 1.05rem var(--display); color: var(--muted); width: 36px; }
+.lb td:last-child { border-radius: 0 12px 12px 0; }
+.lb td:nth-child(2) { text-align: left; white-space: normal; }
+.lb td b { font: 700 1.02rem var(--display); }
+.lb td small { display: block; color: var(--muted); font: 700 .76rem var(--body); }
+.lb tr.me td { background: var(--ok-soft); }
+#mine select, #setup select { font: 700 .95rem var(--body); padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); }
+.lb tr.top1 td:first-child { color: var(--gold); }
+@media (max-width: 700px) { .lb .wide { display: none; } }
+.showall { all: unset; cursor: pointer; display: block; text-align: center; padding: 8px; margin-top: 4px; border-radius: 10px; font-weight: 800; color: var(--accent-ink); background: var(--panel2); }
+.folds details { border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel2); margin: 8px 0; }
+.folds summary { cursor: pointer; padding: 11px 14px; font: 700 1rem var(--display); list-style: none; display: flex; justify-content: space-between; }
+.folds summary::-webkit-details-marker { display: none; }
+.folds summary::after { content: "+"; font-weight: 800; color: var(--muted); }
+.folds details[open] summary::after { content: "–"; }
+.folds details > .fb { padding: 0 14px 12px; }
+.folds .card { box-shadow: none; border: 0; padding: 0; margin: 0; background: none; }
+.hw { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.hw > div { background: var(--panel2); border-radius: 14px; padding: 12px; }
+.hw b { font: 700 1.05rem var(--display); display: block; }
+.hw p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+@media (max-width: 700px) { .hw { grid-template-columns: 1fr; } }
+</style>
+
   <div class="hero">
     <h1>Earn by <b>scanning</b></h1>
-    <p class="pitch"><b>Get paid for the shops you already browse.</b> Up to $50 a week, paid on PayPal.</p>
-    <p>Run Club FM Watcher while you play. Every shop you open becomes a price on the site. Climb the ranks, clear the bar, and your whole balance pays out.</p>
-    <div class="trust"><span>Free</span><span>Windows</span><span>Never touches your game</span><span>Pay starts at <b id="barn0">500</b> credits</span><span id="trial" hidden>Trial: real numbers, payouts start after</span><span id="wk" hidden></span></div>
-    <div class="jump"><a href="#download">Start scanning</a><a href="#gatherer">Becoming an intel gatherer</a><a href="#earn">Earn</a><a href="#safety">Safe to run</a><a href="#setup">Setup</a></div>
+    <p class="pitch"><b>Get paid in mesos for the shops you already browse.</b> Claimed in one tap every Friday.</p>
+    <div class="herobtn" id="herobtn"><a class="btnx" id="hstart" href="#setup">Start earning</a></div>
+  </div>
+  <div class="strip" id="strip">
+    <div class="gold"><b id="r100">…</b><small>mesos per 100 credits today</small></div>
+    <div><b id="rcap">…</b><small>most a person earns a week</small></div>
+    <div><b>Friday</b><small>payday, for the week before</small></div>
   </div>
 
-  <div class="pair">
-  <section class="card" id="download" aria-labelledby="dl-t">
-    <h2 id="dl-t">Start scanning</h2>
-    <p class="note two-lead">Two ways, the same scanner: same readers, same results, same Earn credit. Pick either.</p>
-    <div class="two">
-      <div class="opt">
-        <a class="btn" id="dlbtn" href="download/FMWatcher.zip" download>⬇ FM Watcher</a>
-        <div class="meta" id="dlmeta">Windows · free</div>
-        <p class="note">Unzip it anywhere, like Documents. It updates itself.</p>
-      </div>
-      <div class="opt">
-        <a class="btn" href="/scan/">🌐 In your browser</a>
-        <div class="meta">Chrome or Edge · free · no download</div>
-        <p class="note">Pick the game window each time you start, and keep the tab open behind the game. Phones and Safari can't share a game window.</p>
-      </div>
-    </div>
-  </section>
   <section class="card" id="setup" aria-labelledby="setup-t">
-    <h2 id="setup-t">Setup, about five minutes</h2>
-    <ol class="steps">
-      <li>Download and unzip <b>FMWatcher.zip</b>.</li>
-      <li>Double-click <code>install.bat</code>. It installs Python and Tesseract through Windows' own installer. Close it at Done.</li>
-      <li>Open MapleStory, then double-click <code>start.bat</code> and leave it open. It reads your IGN off screen for the ranks.</li>
-      <li>Leave the black window where you can glance at it. It says <b>DEAL</b> when a shop you open has something well under the usual price, and names the rooms and channels nobody has read at this hour.</li>
-      <li>Optional: run <code>snapshot.bat</code> with a shop open to save a picture of what it reads in <code>review</code>.</li>
+    <h2 id="setup-t">Get set up</h2>
+    <p class="note" id="setupnote" style="margin:0 0 4px">Three steps. Nothing to type or copy.</p>
+    <ol class="track" id="track">
+      <li id="s1"><span class="n">1</span><div><h3>Sign in with Discord</h3><p class="help">It also adds you to the Club FM Discord, where pay is claimed.</p><div class="acts" id="a1"><a class="btnx" id="signin" href="https://api.maplefm.gg/login?back=earn">Sign in with Discord</a></div></div></li>
+      <li id="s2"><span class="n">2</span><div><h3>Get your scanner</h3><p class="help">Pick one. Both link to your account by themselves.</p><div class="acts" id="a2"><a class="btnx" id="dlbtn" href="https://api.maplefm.gg/earn/download">⬇ FM Watcher for Windows</a><a class="btnx ghost" href="/scan/">Scan in your browser</a></div><p class="note" id="dlmeta" style="margin:6px 0 0">Unzip, double-click <code>install.bat</code> once, then <code>start.bat</code>.</p></div></li>
+      <li id="s3"><span class="n">3</span><div><h3>Play your character</h3><p class="help">Log in with your scanner running. It reads the name next to your level, and you confirm it here once.</p><div id="a3"></div></div></li>
     </ol>
-    <h2 style="margin-top:18px">While you shop</h2>
-    <div class="must"><b>Open the Change Channel window once every login.</b> Without it, your scans can't be placed on a channel and FM room.</div>
-    <ol class="steps">
-      <li>Keep the minimap in view. It tells us which FM room you're in.</li>
-      <li>Scroll each shop to the bottom, about a second per scroll.</li>
-    </ol>
-    <h3 id="stats" style="margin-top:16px">Reading equip stats</h3>
-    <p class="note" style="margin:0 0 8px">Gear is priced by stats. First to capture an equip's stats earns a tenth of a credit.</p>
-    <ol class="steps">
-      <li><b>Hover the item's icon for about a second</b>, until the chime and the watcher says <code>read</code>.</li>
-      <li><b>Keep the whole popup on screen.</b> If it runs off the bottom, scroll the item higher first.</li>
-      <li><b>Equips only.</b> Scrolls, potions and etc items have no stats to read.</li>
-      <li><b>Trade chat links count.</b> Click a linked item and its stats attach to the post.</li>
-    </ol>
-    <p class="note">Your prices show on the site within about 15 minutes.</p>
-    <p class="note">Club FM is free, always. <a href="https://ko-fi.com/maplefm" target="_blank" rel="noopener">Ko-fi support</a> funds contributor payouts.</p>
-  </section>
-  </div>
-
-  <section class="card" id="gatherer" aria-labelledby="g-t">
-    <h2 id="g-t">Becoming an intel gatherer</h2>
-    <p class="note" style="margin:0 0 12px">Every sale your watcher catches climbs the ladder. Pay switches on at the dashed line.</p>
-    <div class="side">
-      <div>
-        <h3>What you contribute</h3>
-        <ul class="gives">
-          <li><i>🛒</i><div><b>Shop scans</b><span>Open shops and scroll to the bottom. Every sold slot is a sale caught. This climbs the ranks and pays.</span></div></li>
-          <li><i>✅</i><div><b>Verified sales</b><span>Also seen by another watcher or a Twitch stream. A full credit each.</span></div></li>
-          <li><i>📺</i><div><b>Streaming</b><span>Stream on Twitch with Classic in the title. Connect Twitch below and your catches earn as yours.</span></div></li>
-          <li><i>🔎</i><div><b>Equip tooltips</b><span>Hover an equip's icon for a second so it's priced by stats. Pays the most of anything. <a href="#stats">How</a>.</span></div></li>
-          <li><i>💬</i><div><b>Trade chat</b><span>Chat posts sharpen prices. They don't earn.</span></div></li>
-          <li><i>🗺️</i><div><b>Coverage</b><span>Keep the minimap in view and open Change Channel once.</span></div></li>
-        </ul>
-      </div>
-      <div>
-        <h3>The ladder</h3>
-        <ol class="ladder" id="ladder"></ol>
-        <p class="note" style="margin:8px 0 0">Ranks count every sale caught, all time. The pay bar counts credits. Number one wears the Crown.</p>
-      </div>
-    </div>
+    <div class="party" id="party" hidden>You're earning. Every shop you scan counts toward Friday.</div>
   </section>
 
-  <section class="card" id="wall" aria-labelledby="wall-t">
-    <h2 id="wall-t">Supporters wall</h2>
-    <p class="note" style="margin:0 0 12px">Funding the FM Watchers through <a href="https://ko-fi.com/maplefm" target="_blank" rel="noopener">Ko-fi</a>. Tiger tier and up opens the Mega Deal notifier; $100 lifetime keeps it for good. Tier names nod to the first GMS #1 race.</p>
-    <div class="wallgrid" id="wallgrid"><p class="note">Nobody yet. The first name here gets bragging rights forever.</p></div>
+  <section class="card" id="mine" aria-labelledby="mine-t" hidden>
+    <h2 id="mine-t">Your earnings</h2>
+    <div class="mine" id="minebox"></div>
+    <div id="claimbox"></div>
+    <div id="paytobox"></div>
   </section>
 
-  <section class="card" id="earn" aria-labelledby="earn-t">
-    <h2 id="earn-t">Earn with FM Watcher</h2>
-    <div class="kpis" id="kpis"></div>
-    <div class="earngrid">
-    <div class="earnleft">
-    <div class="how">
-      <div><b>1. Scan</b><p>Run FM Watcher while you shop.</p></div>
-      <div><b>2. Clear the bar</b><p><span id="barn">500</span> credits, all time. Only once.</p></div>
-      <div><b>3. Link</b><p>Sign in with Discord, link your watcher, add PayPal.</p></div>
-      <div><b>4. Get paid</b><p>Your whole balance, then it starts again from 0.</p></div>
-    </div>
-    <p style="margin:14px 0 0"><a class="btn small" id="signin" aria-disabled="true" href="#" onclick="return false">Sign in with Discord</a> <a class="btn small ghost" href="#download">Get FM Watcher</a></p>
-
-    <div id="account" hidden class="acctbox">
-      <div class="who"><img id="av" alt=""><div><b id="dname"></b><div class="chips" id="dchips"></div></div><span style="flex:1"></span><button type="button" class="btn small ghost" id="logout">Sign out</button></div>
-      <div class="acct">
-        <div><label>In-game name</label><input type="text" id="ign" maxlength="13" placeholder="Maya"></div>
-        <div><label>PayPal email</label><input type="email" id="paypal" placeholder="you@example.com"></div>
-        <div class="chk"><input type="checkbox" id="adult"><label for="adult" style="margin:0">I am 18 or older</label></div>
-        <div><button type="button" class="btn small" id="save">Save</button> <span class="note" id="saved"></span></div>
-      </div>
-      <div class="linkrow">
-        <div><label>Stream on Twitch?</label><a class="btn small ghost" id="twitch" href="#">Connect Twitch</a></div>
-        <div class="note" id="twitchhelp">Verified channels earn for their catches. Unverified streams only witness.</div>
-      </div>
-      <div class="linkrow">
-        <div><label>Link code</label><span class="code" id="code"></span></div>
-        <div class="note" id="linkhelp">Add <code>"link_code": "<span id="code2"></span>"</code> to the watcher's <code>config.json</code>, then restart the watcher. <span id="watchers"></span></div>
-      </div>
-    </div>
-
-    </div>
-    <aside class="earnrank" aria-labelledby="er-t">
-      <h3 id="er-t" style="margin:0 0 4px">Earnings ranking</h3>
-      <p class="note" style="margin:0 0 10px">Owed since last payout. The bar counts every credit, all time.</p>
-      <div class="topl" id="top"></div>
-      <p class="note" id="topnote"></p>
-    </aside>
-    </div>
-
-    <h3>To get paid you need</h3>
-    <ul class="checks">
-      <li><b>A bar of <span id="barn2">500</span> credits</b>, all time, once. Your count keeps going after that as your record.</li>
-      <li><b>A linked account</b> with a PayPal email, 18 or older, linked at least 7 days.</li>
-      <li><b>At least $5 owed.</b> Less stays in your balance until the next payout.</li>
-      <li><b>Under the weekly cap:</b> <span id="capw">$50</span> a week per person<span id="capnote"> until Ko-fi support reaches $250 a month</span>. Past the weekly budget the rate scales down for everyone.</li>
-      <li><b>Your first two payouts</b> are checked by a person before they send.</li>
-    </ul>
-
-    <h3>Credits</h3>
-    <div class="wk" id="wk"></div>
-    <div class="tbl" id="board">Loading credits…</div>
-
-    <details class="more"><summary>All the rules</summary>
-      <ol class="rules" id="rules"></ol>
-      <p class="note" id="verify"></p>
-      <p class="note">Flags don't block anyone; they mark weeks for review before approval. Confirmed cheating zeroes the week and locks the account.</p>
-    </details>
+  <section class="card" id="rank" aria-labelledby="rank-t" hidden>
+    <h2 id="rank-t">Who's earning this week</h2>
+    <div class="lbwrap" style="overflow-x:auto"><table class="lb" id="lb"></table></div>
+    <button type="button" class="showall" id="showall" hidden></button>
   </section>
 
-  <section class="card" aria-labelledby="safe-t">
-    <h2 id="safe-t">What it does, and what it never does</h2>
+  <section class="card" id="how" aria-labelledby="how-t">
+    <h2 id="how-t">How it works</h2>
+    <div class="hw">
+      <div><b>Scan shops</b><p>Open shops in the Free Market as you play. Each sale your scanner catches earns credits.</p></div>
+      <div><b>Hover equips</b><p>Hover an equip's icon for a second so its stats are read. That pays the most: 2 credits each at 10K and up.</p></div>
+      <div><b>Claim Friday</b><p>Every Friday the Club FM bot sends your mesos for the week before. One tap to claim, within 7 days.</p></div>
+    </div>
+    <p class="note" style="margin:10px 0 0"><a href="/how-it-works.html">How Club FM works</a> · <a href="/guides/scan-and-earn/">Scanning guide</a></p>
+  </section>
+
+  <section class="card folds" aria-label="More">
+    <details id="pay"><summary>How pay works</summary><div class="fb"><ol class="steps" id="payrules"></ol></div></details>
+    <details><summary>While you shop</summary><div class="fb">
+      <div class="must"><b>Open the Change Channel window once every login.</b> Without it, your scans can't be placed on a channel and FM room.</div>
+      <ol class="steps">
+        <li>Keep the minimap in view. It tells us which FM room you're in.</li>
+        <li>Scroll each shop to the bottom, about a second per scroll.</li>
+        <li><b>Hover an equip's icon for about a second</b>, until the watcher says <code>read</code>. Keep the whole popup on screen.</li>
+        <li>Trade chat links count: click a linked item and its stats attach to the post.</li>
+      </ol>
+    </div></details>
+    <details><summary>What it does, and what it never does</summary><div class="fb" id="f-safe"></div></details>
+    <details id="safety"><summary>Safe to run, and can I get banned?</summary><div class="fb" id="f-sec"></div></details>
+    <details id="update"><summary>Updating and patch notes</summary><div class="fb" id="f-up"></div></details>
+    <details id="wall"><summary>Supporters wall</summary><div class="fb"><div class="wallgrid" id="wallgrid"><p class="note">Nobody yet.</p></div></div></details>
+  </section>
+</div>
+<template id="tpl-safe">
+    
     <div class="promise">
       <div class="yes">
         <h3>It only reads your screen</h3>
@@ -360,10 +348,9 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       </div>
     </div>
     <p class="note">Plain Python you can read in Notepad. It does only what writing prices down by hand would. Using it is your choice and your responsibility.</p>
-  </section>
-
-  <section class="card" id="safety" aria-labelledby="sec-t">
-    <h2 id="sec-t">Safe to run</h2>
+  </template>
+<template id="tpl-sec">
+    
     <ol class="steps">
       <li><b>Nothing hidden.</b> No .exe. Plain Python files you can read in Notepad, full source on <a href="https://github.com/maplefm/maplefm.github.io/tree/main/download/source" target="_blank" rel="noopener">GitHub</a>.</li>
       <li><b>Official installers only.</b> Python and Tesseract through Windows' own installer, or from python.org and Tesseract's official releases. Nothing else.</li>
@@ -379,231 +366,130 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       <li><b>No clicking, no keys, no automation.</b> You play by hand. The watcher only watches.</li>
       <li><b>We can't speak for Nexon.</b> It's built to stay on the safe side: screen reading only. Running it is your call.</li>
     </ol>
-  </section>
-
-
-  <section class="card" id="update" aria-labelledby="up-t">
-    <h2 id="up-t">Updating</h2>
+  </template>
+<template id="tpl-up">
+    
     <p><code>start.bat</code> patches itself each time you open it, like a game launcher. See the purple update banner or a new version notice? Close the watcher and open <code>start.bat</code> again. Settings and saved prices are kept.</p>
     <p class="note">Copy from before October 19? Download it once more and copy your <code>config.json</code> into the new folder. It updates itself from then on.</p>
     <h2 style="margin-top:18px">Patch notes</h2>
     <ul class="log" id="log"></ul>
-  </section>
-</div>
+  </template>
 <script>
 (function () {
-  var $ = function (id) { return document.getElementById(id); };
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var $ = function (id) { return document.getElementById(id); }, API = "https://api.maplefm.gg";
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
-  function usd(n) { return "$" + (Math.round((n || 0) * 100) / 100).toFixed(2); }
-  function fmt(n) { return (Math.round((n || 0) * 10) / 10).toLocaleString("en-US"); }
-  function num(n) { return (n || 0).toLocaleString("en-US"); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function M(n) { n = Math.round(n || 0); return n >= 1e6 ? (Math.round(n / 1e4) / 100) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n.toLocaleString("en-US"); }
+  function num(n) { return Math.round(n || 0).toLocaleString("en-US"); }
+  function post(path, body) { return fetch(API + path, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
 
-  // ---------------------------------------------------------------- download and patch notes
-  $("dlbtn").addEventListener("click", function () { try { localStorage.setItem("fm-gatherer", "1"); } catch (e) {} });
-  try { if (/[?&]g=1/.test(location.search)) localStorage.setItem("fm-gatherer", "1"); } catch (e) {}
-  fetch("download/version.json?t=" + Math.floor(Date.now() / 6e5), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
-    if (!v) return;
-    $("dlbtn").href = "download/FMWatcher.zip?v=" + encodeURIComponent(v.version);
-    var d = new Date(v.date);
-    $("dlmeta").innerHTML = "Windows · version <b>" + esc(v.version) + "</b> · " + esc(d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })) + " · " + Math.round((v.size || 0) / 1024) + " KB";
-    var ul = $("log");
-    (v.history || []).slice(0, 8).forEach(function (h) {
-      var li = document.createElement("li");
-      li.innerHTML = "<b>" + esc(h.version) + "</b> <span class='note'>" + esc(h.date) + "</span><br>" + esc(h.notes || "");
-      ul.appendChild(li);
-    });
+  // what 100 credits pays today, in mesos, for everyone
+  var RATE = null;
+  fetch(API + "/earn/rate").then(function (r) { return r.json(); }).then(function (j) {
+    RATE = j; var w = j.Windia || {};
+    $("r100").textContent = w.per100 ? M(w.per100) : "…"; $("rcap").textContent = w.cap ? M(w.cap) : "…";
+    var o = $("payrules"); o.textContent = "";
+    ["Pay is in mesos, worked out each Friday at the Cash Shop rate: what 1,000 NX of Cash Shop items sells for on the Free Market" + (w.per1kNX ? " (about " + M(w.per1kNX) + " today)" : "") + ".",
+     "100 credits pays " + (w.per100 ? M(w.per100) : "…") + " mesos today, up to " + (w.cap ? M(w.cap) : "…") + " a week per person. The rate follows the market and moves at most 20% a week.",
+     "Each world is paid in its own mesos at its own rate.",
+     "Weeks run Monday to Sunday, Eastern. Friday's message from the Club FM bot has a Claim button; claim within 7 days or that week expires.",
+     "Under 50K mesos in a week rolls into the next one.",
+     "Pay unlocks once your scans pass 500 credits, all time.",
+     "A sale counts once, when another scanner or a stream also saw it. Your own sales count half. Two scanners on one person count as one.",
+     "owner sends claimed mesos in game to your character within 3 days."].forEach(function (x) { o.appendChild(el("li", null, x)); });
   }).catch(function () {});
 
-  // ---------------------------------------------------------------- supporters wall
-  (function () {
-    var g = $("wallgrid"); if (!g) return;
-    fetch("https://api.maplefm.gg/public/supporters").then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
-      l = (l || []).filter(function (x) { return x.ign || x.name; }); if (!l.length) return;
-      var order = ["Beta Tester", "FangBlade", "Tiger", "curryishott", "Suuushi", ""];
-      l.sort(function (a, b) { return order.indexOf(a.tier) - order.indexOf(b.tier); });
-      g.textContent = "";
-      l.forEach(function (x) {
-        var d = el("div", "wallcard" + (x.tier === "Beta Tester" ? " top" : "")), av = el("span", "wav", (x.ign || x.name).slice(0, 1).toUpperCase());
-        // character pictures are remembered for a day, like on the board, so each visit doesn't ask classicrank again
-        if (/^[A-Za-z0-9]{3,13}$/.test(x.ign || "")) (function (ign, av) {
-          var key = "fm-wall-" + ign.toLowerCase(), show = function (u) { if (!u) return; var im = new Image(); im.alt = ""; im.onload = function () { av.textContent = ""; av.appendChild(im); }; im.src = u; };
-          var c = null; try { c = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) {}
-          if (c && Date.now() - c.t < 864e5) return show(c.u);
-          fetch("https://classicrank.com/api/v1/characters/" + encodeURIComponent(ign) + "?fields=name,photo").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-            if (!j) return; var u = (j.data && j.data.photo) || ""; try { localStorage.setItem(key, JSON.stringify({ u: u, t: Date.now() })); } catch (e) {} show(u); }).catch(function () {});
-        })(x.ign, av);
-        d.appendChild(av); d.appendChild(el("b", null, x.ign || x.name));
-        d.appendChild(el("small", null, (x.tier ? x.tier + " tier" : "Supporter") + (x.lifetime ? " · lifetime" : "")));
-        g.appendChild(d);
+  // ---------------------------------------------------------------- setup and earnings
+  var ST = null, SHOWALL = false;
+  function step(i, state) { var li = $("s" + i); li.classList.toggle("done", state === "done"); li.classList.toggle("now", state === "now"); }
+  function draw() {
+    var s = ST || { signedIn: false, steps: {} }, k = s.steps || {};
+    if (!s.signedIn) { step(1, "now"); step(2, ""); step(3, ""); $("hstart").textContent = "Start earning"; return; }
+    var a1 = $("a1"); a1.textContent = "";
+    if (!k.discord) { a1.appendChild(Object.assign(el("a", "btnx", "Join the Club FM Discord"), { href: API + "/login?back=earn" })); a1.appendChild(el("span", "note", "Signs you in again and adds you to the server.")); }
+    step(1, k.discord ? "done" : "now");
+    step(2, k.scanner ? "done" : k.discord ? "now" : "");
+    // step 3: names the linked scanner has read, waiting for a yes
+    var a3 = $("a3"); a3.textContent = "";
+    if (!k.character && (s.pending || []).length) {
+      s.pending.slice(0, 3).forEach(function (c) {
+        var d = el("div", "ask"); d.appendChild(document.createTextNode("Is ")); d.appendChild(el("b", "nm", c.ign)); d.appendChild(document.createTextNode(" yours? "));
+        var sel = el("select"); ["Windia", "Zenith"].forEach(function (w) { var o = el("option", null, w); o.value = w; if ((c.world || "Windia") === w) o.selected = true; sel.appendChild(o); });
+        d.appendChild(sel); d.appendChild(document.createTextNode(" "));
+        var yes = el("button", "btnx ok", "Yes, that's me"), no = el("button", "btnx ghost", "No"), er = el("p", "err"); er.hidden = true;
+        yes.type = no.type = "button";
+        yes.onclick = function () { yes.disabled = true; post("/earn/character", { ign: c.ign, world: sel.value }).then(function (j) { if (j.error) { er.textContent = j.error; er.hidden = false; yes.disabled = false; return; } load(); }).catch(function () { yes.disabled = false; }); };
+        no.onclick = function () { post("/earn/character", { ign: c.ign, mine: false }).then(load); };
+        d.appendChild(yes); d.appendChild(document.createTextNode(" ")); d.appendChild(no); d.appendChild(er); a3.appendChild(d);
       });
-    }).catch(function () {});
-  })();
-
-  // ---------------------------------------------------------------- the ladder
-  var TIERS = [["Scout", 0], ["Apprentice", 10], ["Merchant", 50], ["Trader", 150], ["Broker", 400], ["Tycoon", 1000], ["Royal", 2500], ["Monarch", 5000], ["Legend", 10000], ["Immortal", 25000], ["Titan", 50000], ["Mythic", 100000]];
-  var UNLOCK = 500;
-  function ladder(mine) {
-    var o = $("ladder"); o.textContent = "";
-    var placed = false;
-    TIERS.forEach(function (t, i) {
-      if (!placed && t[1] >= UNLOCK) {
-        var b = el("li", "bar"); b.appendChild(document.createTextNode("💵 Pay unlocks here")); b.appendChild(el("small", null, num(UNLOCK) + " credits earned, all time")); o.appendChild(b); placed = true;
-      }
-      if (t[0] === "Titan") {
-        var m = el("li", "bar"); m.appendChild(document.createTextNode("🔔 Mega Deals unlock here")); m.appendChild(el("small", null, "the site's deal notifier and private #mega-deals channel, from " + num(t[1]) + " sales caught, Ko-fi Tiger and up, or $100 of Ko-fi support in total")); o.appendChild(m);
-      }
-      var li = el("li", i >= 6 ? "hi" : ""); if (i === TIERS.length - 1) { var ci = document.createElement("img"); ci.src = "assets/superstar@4x.png"; ci.alt = ""; ci.style.cssText = "height:1.05em;vertical-align:-0.15em;image-rendering:pixelated;margin-right:4px"; li.appendChild(ci); } li.appendChild(document.createTextNode(t[0]));
-      li.appendChild(el("small", null, t[1] ? num(t[1]) + " sales" : "start"));
-      if (mine != null && mine.tier === t[0]) { li.classList.add("you"); li.title = "You are here"; }
-      o.appendChild(li);
-    });
-    $("barn").textContent = num(UNLOCK); $("barn2").textContent = num(UNLOCK); if ($("barn0")) $("barn0").textContent = num(UNLOCK);
-  }
-  ladder(null);
-
-  // ---------------------------------------------------------------- earn board and accounts
-  var SRC = ["https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/credits.json", "data/credits.json"];
-  var API = "https://api.maplefm.gg";   // the accounts service
-  var C = null, W = 0, LINKS = {}, ME = null;
-  // the hero's live line: this week's real numbers, and the trial note while no money moves
-  function trustLine(j) {
-    if (j.trial) $("trial").hidden = false;
-    var w = (j.weeks || []).filter(function (x) { return x.current; })[0] || j.weeks[0]; if (!w || !w.rows) return;
-    var rows = w.rows.filter(function (r) { return r.credits > 0 && !r.owner; }).sort(function (a, b) { return b.credits - a.credits; });
-    if (rows.length < 2) return;
-    $("wk").textContent = "This week: " + rows.length + " scanners earning · top " + rows[0].name + " with " + num(Math.round(rows[0].credits)) + " credits";
-    $("wk").hidden = false;
-  }
-  function api(path, opts) { return fetch(API + path, Object.assign({ credentials: "include" }, opts || {})).then(function (r) { return r.json(); }); }
-  function showAccount(a) {
-    ME = a || null; $("account").hidden = !a; if (!a) return;
-    $("av").src = a.avatar || ""; $("dname").textContent = a.name;
-    var ch = $("dchips"); ch.textContent = "";
-    function chip(t, c) { ch.appendChild(el("span", c || "", t)); }
-    chip(a.paypalSet ? "PayPal " + a.paypalHint : "No PayPal yet", a.paypalSet ? "ok" : "warn");
-    chip(a.adult ? "18+" : "Age not confirmed", a.adult ? "ok" : "warn");
-    chip(a.watchers.length ? a.watchers.length + " watcher" + (a.watchers.length > 1 ? "s" : "") + " linked" : "No watcher linked", a.watchers.length ? "ok" : "warn");
-    if (a.payoutHold) chip("First payout from " + new Date(a.payoutHold * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }));
-    if (a.club) chip("Club member", "ok");
-    if (a.inGuild === false) chip("Not in the Club FM Discord yet");
-    else if (a.inGuild === null) chip("Sign in again to check your Discord roles");
-    if (a.locked) chip("Locked", "warn");
-    $("ign").value = a.ign || ""; $("paypal").value = ""; $("paypal").placeholder = a.paypalSet ? a.paypalHint + " (saved)" : "you@example.com"; $("adult").checked = !!a.adult;
-    $("code").textContent = a.code || ""; $("code2").textContent = a.code || "";
-    var tw = $("twitch");
-    if (a.twitch) { chip("Twitch: " + a.twitch.name, "ok"); tw.textContent = "Disconnect " + a.twitch.name; tw.href = "#"; tw.onclick = function (e) { e.preventDefault(); api("/twitch/unlink", { method: "POST" }).then(function (r) { if (r.account) showAccount(r.account); }); return false; }; $("twitchhelp").textContent = "Sales caught on your stream count as yours, same rules as a watcher."; }
-    else { tw.textContent = "Connect Twitch"; tw.href = API + "/twitch/login"; tw.onclick = null; }
-    $("watchers").textContent = a.watchers.length ? "Linked. A new code appears here if you add another PC." : "";
-  }
-  function accounts() {
-    if (!API) return;
-    var b = $("signin"); b.removeAttribute("aria-disabled"); b.href = API + "/login"; b.onclick = null;
-    api("/me").then(function (m) { if (m.signedIn) { showAccount(m.account); b.hidden = true; } }).catch(function () {});
-    api("/public/links").then(function (l) { LINKS = l || {}; if (C) show(); }).catch(function () {});
-    $("save").addEventListener("click", function () {
-      var body = { ign: $("ign").value, adult: $("adult").checked }; if ($("paypal").value.trim()) body.paypal = $("paypal").value.trim();
-      api("/me", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { if (r.error) { $("saved").textContent = r.error; return; } showAccount(r.account); $("saved").textContent = "Saved."; setTimeout(function () { $("saved").textContent = ""; }, 3000); });
-    });
-    $("logout").addEventListener("click", function () { api("/logout", { method: "POST" }).then(function () { location.reload(); }); });
-  }
-  function nameOf(r) { return LINKS[r.tag] || r.name; }
-  // balances: what each person is owed since their last payout, all time
-  function balOf(r) { var b = (C && C.balances) || []; for (var i = 0; i < b.length; i++) if (b[i].person === r.person || b[i].name === r.name) return b[i]; return null; }
-  function status(r) {
-    var b = balOf(r), owed = b ? b.owed : (r.uncapped || 0);
-    if (r.owner) return usd(owed) + " not taken";
-    if (r.unlocked === false) return usd(owed) + " owed · locked";
-    return usd(owed) + " owed";
-  }
-  function topEarners(w) {
-    var box = $("top"); box.textContent = "";
-    var rows = (C.balances && C.balances.length ? C.balances.filter(function (b) { return b.owed > 0 || b.paid > 0; }) : w.rows).slice().sort(function (a, b) { return (b.owed != null ? b.owed : b.uncapped || 0) - (a.owed != null ? a.owed : a.uncapped || 0); });
-    var me = (ME && ME.ign || "").toLowerCase();
-    rows.slice(0, 25).forEach(function (r, i) {
-      var d = el("div", "er" + (me && nameOf(r).toLowerCase() === me ? " me" : "")); d.appendChild(el("b", "pos", "#" + (i + 1)));
-      var n = el("span", "nm"); n.appendChild(el("b", null, nameOf(r)));
-      var lv = r.bar != null ? r.bar : r.lifetime_verified != null ? r.lifetime_verified : r.verified, pct = Math.min(100, Math.round(100 * lv / UNLOCK));
-      var sub = r.owner ? "site owner, not paid" : r.unlocked === false ? num(Math.floor(lv)) + " of " + num(UNLOCK) + " on the bar" : num(Math.floor(lv)) + " all time · pay unlocked" + (r.paid ? " · " + usd(r.paid) + " paid out" : "");
-      n.appendChild(el("small", null, sub));
-      var bar = el("span", "bar"); var fill = el("i", r.unlocked === false ? "lock" : ""); fill.style.width = pct + "%"; bar.appendChild(fill); n.appendChild(bar);
-      d.appendChild(n);
-      var owed = r.owed != null ? r.owed : r.uncapped || 0;
-      var a = el("span", "amt"); a.appendChild(el("b", null, usd(owed))); a.appendChild(el("small", null, r.owner ? "not taken" : r.unlocked === false ? "owed, locked" : r.payable ? "owed, ready" : "owed")); d.appendChild(a);
-      box.appendChild(d);
-    });
-    $("topnote").textContent = rows.length ? usd(w.math.rate_per_100) + " per 100 credits. Pay unlocks once, at " + num(UNLOCK) + " credits. Each payout sends what you're owed and owed goes back to $0; your credit count keeps climbing." : "No scans yet.";
-  }
-  function kpi(label, val, sub) { var k = el("div", "kpi"); k.appendChild(el("small", null, label)); k.appendChild(el("b", null, val)); if (sub) k.appendChild(el("span", null, sub)); return k; }
-  function show() {
-    var w = C.weeks[W], m = w.math, k = $("kpis"); k.textContent = "";
-    if (m.unlock_verified) { UNLOCK = m.unlock_verified; ladder(null); }
-    k.appendChild(kpi("Rate", usd(m.rate_per_100) + " per 100", m.scaled ? "scaled to " + usd(m.effective_rate) + " this week to hold the budget" : "verified sales, half for unverified"));
-    k.appendChild(kpi("The bar", num(UNLOCK) + " credits", "once, all time; the count keeps going after"));
-    k.appendChild(kpi("Weekly cap", m.cap_on === false ? "None" : usd(m.weekly_cap), m.cap_on === false ? "lifted: Ko-fi support covers it" : "per person, until Ko-fi support reaches " + usd(m.uncap_kofi_month || 250) + " a month"));
-    k.appendChild(kpi("Weekly budget", usd(m.weekly_budget), m.scaled ? "reached: rate scaled this week" : (m.kofi_28d > 250 ? "follows Ko-fi support, " : "") + usd(m.paying) + " used so far this week"));
-    function md(d) { var p = String(d).split("-"); return p.length === 3 ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+p[1] - 1] + " " + (+p[2]) : d; }
-    k.appendChild(kpi("Week", md(w.start) + " to " + md(w.end), w.current ? "in progress, Eastern time" : "closed"));
-    $("capw").textContent = m.cap_on === false ? "no cap" : usd(m.weekly_cap); $("capnote").hidden = m.cap_on === false;
-    $("verify").textContent = "Watcher posts are signed and checked on arrival. Credits and flags recompute every half hour, and each week is re-checked in full before approval. A listing pays once, to whoever caught it first.";
-    var wk = $("wk"); wk.textContent = "";
-    C.weeks.forEach(function (x, i) { var b = el("button", null, x.current ? "This week" : "Week of " + x.start); b.type = "button"; b.setAttribute("aria-pressed", i === W); b.addEventListener("click", function () { W = i; show(); }); wk.appendChild(b); });
-    var box = $("board"); box.textContent = "";
-    if (!w.rows.length) { box.appendChild(el("p", "note", "No watcher scans this week yet.")); return; }
-    var t = el("table"), h = el("tr");
-    [["Scanner", ""], ["Credits", "n"], ["Verified", "n"], ["Unverified", "n"], ["Not watched", "n"], ["Stats read", "n"], ["Witnessed", "n"], ["Cold rooms", "n"], ["Hours", "n"], ["All-time verified", "n"], ["Owed", "n"], ["Flags", ""]].forEach(function (c) { h.appendChild(el("th", c[1], c[0])); });
-    t.appendChild(h);
-    w.rows.forEach(function (r) {
-      var tr = el("tr");
-      tr.appendChild(el("td", null, nameOf(r) + (r.owner ? " · site owner" : "")));
-      tr.appendChild(el("td", "n", fmt(r.credits)));
-      tr.appendChild(el("td", "n", String(r.verified)));
-      tr.appendChild(el("td", "n", String(r.self)));
-      var dr = el("td", "n dim", String(r.dropped || 0)); dr.title = "Sold slots that were already grey when the scanner walked in and nobody else saw sell. They count for rank, not for pay."; tr.appendChild(dr);
-      var hv = el("td", "n", String(r.hovers || 0)); hv.title = "Equips whose stats this scanner was first to capture by hovering them in game"; tr.appendChild(hv);
-      var wi = el("td", "n", String(r.witnessed || 0)); wi.title = "Other people's sales this scanner's watcher confirmed; each earns a quarter credit"; tr.appendChild(wi);
-      var cd = el("td", "n", String(r.cold || 0)); cd.title = "Watched sales caught in a room and channel nobody else had read in the past day; each earns extra credit"; tr.appendChild(cd);
-      tr.appendChild(el("td", "n", String(r.hours)));
-      tr.appendChild(el("td", "n", r.bar != null ? num(Math.floor(r.bar)) : r.lifetime_verified != null ? num(r.lifetime_verified) : "–"));
-      tr.appendChild(el("td", "n " + (r.unlocked === false ? "lock" : ""), status(r)));
-      var f = el("td"); if (r.flags.length) r.flags.forEach(function (x) { f.appendChild(el("span", "flag", x)); }); else f.appendChild(el("span", "ok", "clean")); tr.appendChild(f);
+    } else if (!k.character && k.scanner) a3.appendChild(el("p", "note", s.scanned ? "Your scanner is reading. Your name shows here after it's been read in 3 separate hours of play." : "Waiting for your first scan. Open a few shops with your scanner running."));
+    step(3, k.character ? "done" : k.scanner ? "now" : "");
+    $("party").hidden = !s.ready; $("setupnote").textContent = s.ready ? "All set. Paid to " + s.payTo.ign + " on " + s.payTo.world + "." : "Three steps. Nothing to type or copy.";
+    $("hstart").textContent = s.ready ? "Your earnings" : "Finish setup"; $("hstart").href = s.ready ? "#mine" : "#setup";
+    if (s.rate && s.rate.per100) { $("r100").textContent = M(s.rate.per100); $("rcap").textContent = M(s.rate.cap); }
+    // earnings and the ranking: only for people whose linked scanner has logged scans
+    $("mine").hidden = !s.scanned; $("rank").hidden = !(s.scanned && (s.board || []).length);
+    if (!s.scanned) return;
+    var w = s.week || {}, mb = $("minebox"); mb.textContent = "";
+    [[M(w.mesos), "mesos so far this week"], [num(w.credits), "credits this week"], [num(w.hovers), "equips hovered, 2 credits each"]].forEach(function (x) { var d = el("div"); d.appendChild(el("b", null, x[0])); d.appendChild(el("small", null, x[1])); mb.appendChild(d); });
+    var cb = $("claimbox"); cb.textContent = "";
+    if ((s.claims || []).length) {
+      cb.appendChild(el("h3", null, "Paydays")); var ul = el("ul", "claims");
+      s.claims.forEach(function (c) {
+        var li = el("li"); li.appendChild(el("b", null, M(c.mesos) + " mesos")); li.appendChild(document.createTextNode(" to " + (c.ign || "your character") + " on " + c.world));
+        var lab = { open: "claim by " + c.by, claimed: "claimed, owner sends it within 3 days", paid: "sent", expired: "expired", setup: "finish setup by " + c.by }[c.status] || c.status;
+        var ws = new Date(c.week + "T12:00:00Z"), we = new Date(ws.getTime() + 6 * 864e5), f = function (d) { return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); };
+        li.appendChild(el("span", null, "· " + f(ws) + " to " + f(we) + " · " + lab));
+        if (c.status === "open") { var b = el("button", "btnx ok", "Claim"); b.type = "button"; b.onclick = function () { b.disabled = true; post("/earn/claim", { week: c.week }).then(load); }; li.appendChild(b); }
+        ul.appendChild(li);
+      });
+      cb.appendChild(ul);
+    }
+    var pb = $("paytobox"); pb.textContent = "";
+    if ((s.chars || []).length > 1) {
+      pb.appendChild(el("h3", null, "Paid to")); var sel = el("select");
+      s.chars.forEach(function (c) { var o = el("option", null, c.ign + " on " + c.world); o.value = c.ign + "|" + c.world; if (s.payTo && s.payTo.ign === c.ign && s.payTo.world === c.world) o.selected = true; sel.appendChild(o); });
+      sel.onchange = function () { var v = sel.value.split("|"); post("/earn/payto", { ign: v[0], world: v[1] }).then(load); };
+      pb.appendChild(sel);
+    }
+    var t = $("lb"); t.textContent = ""; var hr = el("tr");
+    ["#", "Scanner", "Mesos so far", "Sales caught", "Equips hovered"].forEach(function (x, i) { hr.appendChild(el("th", i === 4 ? "wide" : "", x)); }); t.appendChild(hr);
+    var rows = s.board || [];
+    rows.slice(0, SHOWALL ? rows.length : 8).forEach(function (r, i) {
+      var tr = el("tr", (i === 0 ? "top1" : "") + (r.me ? " me" : "")); tr.appendChild(el("td", null, i + 1));
+      var nm = el("td"); nm.appendChild(el("b", null, r.name)); nm.appendChild(el("small", null, num(r.credits) + " credits")); tr.appendChild(nm);
+      [[M(r.mesos), ""], [num(r.sales), ""], [num(r.hovers), "wide"]].forEach(function (x) { var td = el("td", x[1]); td.appendChild(el("b", null, x[0])); tr.appendChild(td); });
       t.appendChild(tr);
     });
-    box.appendChild(t);
-    box.appendChild(el("p", "note", "Generated " + new Date(C.generated).toLocaleString("en-US") + ". Updates every half hour. Owed is everything since the last payout. Under " + usd(m.min_payout) + " waits for the next one."));
-    topEarners(w);
+    var sa = $("showall"); sa.hidden = rows.length <= 8; sa.textContent = SHOWALL ? "Show the top 8" : "Show all " + rows.length; sa.onclick = function () { SHOWALL = !SHOWALL; draw(); };
   }
-  function rules() {
-    var r = C.rules, o = $("rules");
-    ["A credit is a sale your watcher watched happen: the listing was open, then sold on a later visit, or someone else also saw it sell. A slot already grey when you walked in counts for rank, not pay" + (r.strict ? "." : " once strict mode is on."),
-     "Verified: another person's watcher or a Twitch stream saw that listing within a day of the sale. Two watchers on one account never verify each other.",
-     "Your balance builds from every credit, all time, even before the bar. Nothing pays until your credits reach " + num(UNLOCK) + " once. After that, each payout sends what you're owed, and your credit count keeps climbing.",
-     "A payout sends your whole balance, which resets to 0.",
-     "Verified sales earn the full rate. Unverified sales earn " + (r.self_rate * 100) + "% while few people scan; that share rises as more people scan.",
-     "Confirming someone else's sale earns you " + (r.witness_credit || 0) + " of a credit, up to two witnesses per sale.",
-     "First to hover an equip and capture its stats earns " + (r.hover_credit || 0) + " credits, " + ((r.hover_credit || 0) >= 2 ? (r.hover_credit) + "x a verified sale" : "") + (r.hover_min_price ? " on gear listed at " + num(r.hover_min_price) + "+ mesos" : "") + ". That's what prices gear by roll, so it pays the most.",
-     "Cold-room bounty: a watched sale in a room and channel nobody read in the past day earns an extra " + (r.cold_bonus || 0) + " of a credit. The board's coverage map shows cold spots.",
-     ...(r.gap_mult && r.gap_mult !== 1 ? ["Gap hours: hovers and sales in a room, channel and hour that went unread on " + (r.gap_min_days || 5) + " of the last 7 days earn " + r.gap_mult + "x. The coverage map's Most needed this hour list shows them, and so does the watcher window."] : []),
-     "Only real item names earn. Misreads show on the board as scraps, never credits.",
-     "Each person earns at most the weekly cap above until Ko-fi support reaches $250 a month.",
-     "Watcher shop scans earn. Stream captures earn only for streamers who connected Twitch here; other streams witness. Trade chat earns nothing.",
-     "A sale earns only above the item's NPC sell price" + (r.min_price ? ", or at least " + r.min_price + " meso when the item has no NPC price" : "") + ". Below that it still shows on the board but doesn't pay.",
-     "One seller's shop yields at most " + r.shop_cap_per_day + " credits a day across everyone.",
-     "A listing counts once. Reporting the same sold slot again earns nothing.",
-     "Two watchers on one person count as one scanner. Accounts sharing a PayPal, a PC or a network at the same hours are merged.",
-     "Club members' own shops never earn anyone credit.",
-     "If a week passes the weekly budget at the posted rate, that week's rate scales down and the board says so. The posted rate only changes for future weeks."]
-    .forEach(function (x) { o.appendChild(el("li", null, x)); });
-  }
-  function load(i) {
-    if (i >= SRC.length) { $("board").textContent = "Credits are not published yet."; return; }
-    fetch(SRC[i], { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j || !j.weeks) return load(i + 1); C = j; if (j.weeks[0] && j.weeks[0].math.unlock_verified) UNLOCK = j.weeks[0].math.unlock_verified; rules(); show(); trustLine(j); }).catch(function () { load(i + 1); });
-  }
-  load(0); accounts();
-  if (/^#signed-in/.test(location.hash)) { history.replaceState(null, "", "#earn"); var e = $("earn"); if (e) e.scrollIntoView(); }
+  function load() { return fetch(API + "/earn/status", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (j) { ST = j; draw(); }).catch(function () { draw(); }); }
+  load();
+  // the account page counts a scanner as linked a minute or two after its first start: check again while setting up
+  setInterval(function () { if (ST && ST.signedIn && !ST.ready && document.visibilityState === "visible") load(); }, 30000);
+  if (/^#signed-in/.test(location.hash)) { history.replaceState(null, "", "#setup"); var e = $("setup"); if (e) e.scrollIntoView(); }
+  $("dlbtn").addEventListener("click", function (ev) { if (!(ST && ST.signedIn)) { ev.preventDefault(); location.href = API + "/login?back=earn"; } });
+
+  // ---------------------------------------------------------------- folds: the old page's sections, kept as they were
+  [["f-safe", "tpl-safe"], ["f-sec", "tpl-sec"], ["f-up", "tpl-up"]].forEach(function (x) { var t = $(x[1]); if (t && $(x[0])) $(x[0]).appendChild(t.content.cloneNode(true)); });
+  fetch("download/version.json?t=" + Math.floor(Date.now() / 6e5), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+    if (!v) return;
+    $("dlmeta").innerHTML = "Version <b>" + esc(v.version) + "</b> · " + Math.round((v.size || 0) / 1024) + " KB. Unzip, double-click <code>install.bat</code> once, then <code>start.bat</code>.";
+    var ul = $("log"); if (!ul) return;
+    (v.history || []).slice(0, 8).forEach(function (h) { var li = document.createElement("li"); li.innerHTML = "<b>" + esc(h.version) + "</b> <span class='note'>" + esc(h.date) + "</span><br>" + esc(h.notes || ""); ul.appendChild(li); });
+  }).catch(function () {});
+  (function () {
+    var g = $("wallgrid"); if (!g) return;
+    fetch(API + "/public/supporters").then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
+      l = (l || []).filter(function (x) { return x.ign || x.name; }); if (!l.length) return;
+      var order = ["Beta Tester", "FangBlade", "Tiger", "curryishott", "Suuushi", ""];
+      l.sort(function (a, b) { return order.indexOf(a.tier) - order.indexOf(b.tier); }); g.textContent = "";
+      l.forEach(function (x) { var d = el("div", "wallcard" + (x.tier === "Beta Tester" ? " top" : "")); d.appendChild(el("span", "wav", (x.ign || x.name).slice(0, 1).toUpperCase())); d.appendChild(el("b", null, x.ign || x.name)); d.appendChild(el("small", null, (x.tier ? x.tier + " tier" : "Supporter") + (x.lifetime ? " · lifetime" : ""))); g.appendChild(d); });
+    }).catch(function () {});
+  })();
 })();
 </script>
-<div class="kofitab" id="kofitab"><button type="button" class="kx" aria-label="Hide for now" onclick="this.parentNode.hidden=true">×</button><a href="https://ko-fi.com/maplefm" target="_blank" rel="noopener" title="Support Club FM on Ko-fi"><i>☕</i><b>Support Club FM</b><span>Donations pay the FM Watchers who scan the market.</span></a></div>
+<div class="kofitab" id="kofitab"><button type="button" class="kx" aria-label="Hide for now" onclick="this.parentNode.hidden=true">×</button><a href="https://ko-fi.com/maplefm" target="_blank" rel="noopener" title="Support Club FM on Ko-fi"><i>☕</i><b>Support Club FM</b><span>Donations keep Club FM free for everyone.</span></a></div>
 <script src="/assets/hit.js" defer></script>
 <script>
   // download clicks counted for the owner's scoreboard (the page and a tag only, like every visit)

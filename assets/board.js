@@ -1862,8 +1862,8 @@
     c.appendChild(help);
     // Ko-fi: one quiet line at the end of the stats; assets/kofigoal.js fills in the goal bar and the amount
     var kf = el("a", "st kofiline"); kf.href = "https://ko-fi.com/maplefm"; kf.target = "_blank"; kf.rel = "noopener";
-    kf.setAttribute("aria-label", "Support Club FM on Ko-fi. Donations pay the scanners.");
-    kf.appendChild(el("span", "kl-cup", "☕")); kf.appendChild(el("span", "kl-t", "Donations pay the scanners"));
+    kf.setAttribute("aria-label", "Support Club FM on Ko-fi. Donations keep Club FM free.");
+    kf.appendChild(el("span", "kl-cup", "☕")); kf.appendChild(el("span", "kl-t", "Donations keep Club FM free"));
     var kb = el("span", "kl-bar"); kb.setAttribute("role", "progressbar"); kb.setAttribute("aria-label", "Ko-fi donations toward $250, last 28 days");
     kb.setAttribute("aria-valuemin", "0"); kb.setAttribute("aria-valuemax", "250"); kb.appendChild(el("span", "kl-fill")); kf.appendChild(kb);
     kf.appendChild(el("span", "kl-have")); kf.appendChild(el("span", "kl-of")); kf.appendChild(el("b", "kl-go", "Support"));
@@ -4944,7 +4944,7 @@
       b: "Your watchlist, in Discord", t: "A free DM once a day with your watched items' prices.", go: function () { return ME_ACCT ? "Turn on Daily DM" : "Sign in with Discord"; },
       act: function () { if (!ME_ACCT) { location.href = ACCT + "/login?back=home"; return; } saveLS("fm-digest", true); try { digestBtn(); } catch (e) {} tipHit("dm", "on"); } },
     { id: "earn", when: function () { return (NUDGE.s >= 3 || NUDGE.v >= 2) && !(ME_ACCT && ME_ACCT.watchers && ME_ACCT.watchers.length); },
-      b: "Get paid for the shops you already browse", t: "Up to $50 a week, paid on PayPal. Free, never touches your game.", go: "Earn by scanning", href: "contribute.html" },
+      b: "Get paid in mesos for the shops you already browse", t: "Claimed in one tap every Friday. Free, never touches your game.", go: "Earn by scanning", href: "contribute.html" },
     { id: "discord", when: function () { return NUDGE.v >= 3 && !ME_ACCT; },
       b: "Club FM on Discord", t: "Price of the day, the market close and big sales as they happen.", go: "Join the Discord", href: "https://discord.gg/cXnVBTUUPk" }
   ];
@@ -5788,8 +5788,9 @@
   function openRanks() { renderRanks(); if (!$("ranks").open) $("ranks").showModal(); loadPaid(); }
   // lifetime payouts per scanner, from the payout record (data/payouts.json), shown on the ranks
   var PAIDOUT = null, PAID_AT = 0;
+  // earnings are private from Nov 30 2026 (pay in mesos, seen only by people who scan): the ranks show no payouts
   function loadPaid() {
-    if (Date.now() - PAID_AT < 10 * 6e4) return; PAID_AT = Date.now();
+    return;
     fetch("/data/payouts.json?t=" + Math.floor(Date.now() / 6e5), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (po) {
       if (!po) return; var m = {};
       Object.keys(po).forEach(function (n) { var t = 0; (po[n] || []).forEach(function (x) { t += +x.amount || 0; }); if (t > 0) m[n.toLowerCase()] = Math.round(t * 100) / 100; });
