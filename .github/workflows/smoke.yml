@@ -120,6 +120,8 @@ jobs:
         run: node tests/surprise-dms.mjs && python3 tests/bigsales.py
       - name: The pump reads the whole Worker inbox, past 100,000 posts
         run: python3 tests/inbox-pull.py
+      - name: A scanner's lost world label never puts another world's shops on Windia
+        run: python3 tests/world-guard.py
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
       - name: Windia and Zenith switch in the page, no reload

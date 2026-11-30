@@ -222,6 +222,19 @@ def photo_of(name):
     _PHOTOS[n] = url
     return url
 
+def shop_key(r):
+    sh = str(r.get("sh") or "").strip().lower()
+    return (str(r.get("s", "")).lower(), "t:" + sh) if sh else (str(r.get("s", "")).lower(), "c:%s|%s|%s|%s" % (r.get("c"), r.get("r"), r.get("i"), r.get("p")))
+
+def zenith_shops(data_dir):
+    """Shops read in Zenith in the last day (seller and shop title, or seller, channel, room, item and price), from Zenith's inbox."""
+    now, out = time.time(), set()
+    for d in load(os.path.join(data_dir, "inbox-zenith.json"), []) or []:
+        if isinstance(d, dict):
+            for r in d.get("rows") or []:
+                if isinstance(r, dict) and r.get("w") == "Zenith" and now - int(r.get("t") or 0) <= 86400: out.add(shop_key(r))
+    return out
+
 def scan_docs(data_dir):
     """Every scan document in the data folder, with the scanner's name."""
     names = {"watcher.json": "Maya", "watcher-2.json": "Jack", "watcher-3.json": "Matt", "watcher-4.json": "Jimmy"}
@@ -249,10 +262,12 @@ def scan_docs(data_dir):
     fp = os.environ.get("FAST_DOCS")
     if fp and os.path.exists(fp):
         links = load(os.environ.get("FAST_LINKS") or "", {}) if os.environ.get("FAST_LINKS") else {}
+        zs = zenith_shops(data_dir)
         for d in load(fp, []) or []:
             if isinstance(d, dict) and isinstance(d.get("rows"), list) and d["rows"]:
-                # rows read in another world (Zenith) are its own economy: never Windia's deals or sales
-                d = dict(d, rows=[r for r in d["rows"] if not (isinstance(r, dict) and r.get("w"))])
+                # rows read in another world (Zenith) are its own economy: never Windia's deals or sales. A row with no
+                # label from a shop read in Zenith in the last day lost its label (Nov 29 2026): left out too.
+                d = dict(d, rows=[r for r in d["rows"] if isinstance(r, dict) and not r.get("w") and shop_key(r) not in zs])
                 if not d["rows"]: continue
                 tag = str(d.get("inbox") or "").replace("fast-", "")[:4]
                 yield (links.get(tag) if isinstance(links, dict) else None) or d.get("who") or "Guest", d

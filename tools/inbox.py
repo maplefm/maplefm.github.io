@@ -173,6 +173,7 @@ FMROOM = re.compile(r"^FM\d{1,2}$")
 WORLDS = ("Zenith",)
 DROPS = {}   # why uploads or rows were dropped this run, folded into the state per day (merge)
 def drop(why, n=1): DROPS[why] = DROPS.get(why, 0) + n
+WRONGW = [0]   # untagged rows left out of Windia as another world's shop (see publish)
 RESENT = [0]   # sold rows left out of the last publish as resends of a sale already published (see publish)
 
 
@@ -448,6 +449,27 @@ def publish(state, world=None):
                 else:
                     last[sk] = (key, t1)
     RESENT[0] = len(resent)
+    # A world label can drop (Nov 29 2026: the partner's Zenith rows came untagged from 04:26 UTC, so Zenith shops
+    # showed on Windia's board). A shop a scanner read tagged Zenith within the last day, sent again by the same scanner
+    # with no tag, is that world's shop with its label lost: left out of Windia. Not moved to Zenith either, since a
+    # missing price is better than a wrong one. Matched by seller and shop title, or seller, channel, room, item and
+    # price when the title wasn't read. Worked out each run, never written back.
+    def shopk(r):
+        sh = str(r.get("sh") or "").strip().lower()
+        return (str(r.get("s", "")).lower(), "t:" + sh) if sh else (str(r.get("s", "")).lower(), "c:%s|%s|%s|%s" % (r.get("c"), r.get("r"), r.get("i"), r.get("p")))
+    other = {}
+    if world is None:
+        for sid, me in state.get("ids", {}).items():
+            for key, doc in me["docs"].items():
+                if not key.endswith("|watcher-shop"): continue
+                for r in doc["rows"].values():
+                    if r.get("w") in WORLDS:
+                        t = int(r.get("t") or 0); k2 = (sid,) + shopk(r)
+                        other.setdefault(k2, []).append(t)
+    def lost_label(sid, r):
+        ts = other.get((sid,) + shopk(r))
+        return bool(ts) and any(abs(int(r.get("t") or 0) - t) <= 86400 for t in ts)
+    wrongw = 0
     out = []
     for sid, me in state.get("ids", {}).items():
         total = 0
@@ -457,6 +479,7 @@ def publish(state, world=None):
             rows = []
             for k in sorted(doc["rows"]):              # a fixed order, so an unchanged copy writes the same file
                 if doc["rows"][k].get("w") != world or (sid, key, k) in resent: continue
+                if other and src == "watcher-shop" and lost_label(sid, doc["rows"][k]): wrongw += 1; continue
                 r = dict(doc["rows"][k]); r.pop("_o", None)
                 rows.append(infer(r, sid) if src == "watcher-shop" else r)
             if not rows and (world or doc["rows"]): continue   # every row was another world's
@@ -468,6 +491,7 @@ def publish(state, world=None):
             if me.get("ver"): o["ver"] = me["ver"]
             if doc.get("hv"): o["hv"] = doc["hv"]
             out.append(o)
+    if world is None: WRONGW[0] = wrongw
     out.sort(key=lambda d: (d["at"], d["who"], d["src"]))
     return out
 
@@ -510,6 +534,7 @@ def main():
         if wd: print(w + ":", len(wd), "documents,", sum(len(d["rows"]) for d in wd), "rows")
     print(len(docs), "documents,", sum(len(d["rows"]) for d in docs), "rows, from", len(state.get("ids", {})), "watchers")
     print("resent sold slots left out:", RESENT[0])
+    print("untagged rows from another world's shops left out of Windia:", WRONGW[0])
     if SIMPLE1_FIXED[0]: print("simple.1 rows given price x quantity:", SIMPLE1_FIXED[0])
 
 
