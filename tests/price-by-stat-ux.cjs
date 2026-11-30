@@ -14,10 +14,15 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
 (async () => {
   const b = await ENGINE.launch(), ctx = await b.newContext(opts());
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" })); await local(ctx);
-  await ctx.addInitScript(() => { try { const o = JSON.parse(localStorage.getItem("fm-open") || "{}"); o.pbs = 1; localStorage.setItem("fm-open", JSON.stringify(o)); localStorage.setItem("fm-pbs-mode", '"list"'); } catch (e) {} });
+
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto("https://maplefm.gg/?pbsdebug=1#item=Work%20Gloves", { waitUntil: "domcontentloaded", timeout: 90000 });
-  await p.waitForFunction(() => document.querySelector("#ip .pbstat .pbx"), null, { timeout: 180000 });
+  await p.waitForFunction(() => document.querySelector("#ip .wtb"), null, { timeout: 180000 });
+  // hidden until its button is tapped (Nov 30 2026); every card opens on Where to buy
+  ok("Price by stat hidden when the card opens", !(await p.evaluate(() => document.querySelector("#ip .pbstat"))));
+  ok("the card opens on Where to buy", await p.evaluate(() => /Where to buy/.test((document.querySelector(".ltab.on") || {}).textContent || "")));
+  await p.evaluate(() => document.querySelector(".pbjump").click());
+  await p.waitForFunction(() => document.querySelector("#ip .pbstat .pbx"), null, { timeout: 30000 });
   const res = await p.evaluate((items) => items.map((n) => {
     let r; try { r = window.__pbs(n); } catch (e) { return { n, none: true }; }
     const base = r.base.s, sk = (window.fmD().byName[n] || {}).item && n;
@@ -49,23 +54,25 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
     ok("Work Gloves: a scrolled box with no sales never asks under the floor", scr.every((s) => s.asks.every((a) => a.u >= wg.floor)), "floor " + wg.floor);
   }
   // the switch, the box filter and the fold
-  const card = () => p.evaluate(() => ({ mode: document.querySelector(".pbsw .on") && document.querySelector(".pbsw .on").textContent, small: [...document.querySelectorAll(".pbx small")].slice(0, 3).map((e) => e.textContent), buy: document.querySelectorAll("#ip .lbuy .li:not(.lmore)").length, buyHidden: !!(document.querySelector("#ip .lbuy") || {}).hidden, salesOpen: !!document.querySelector("#ip .salesw.open") }));
+  const card = () => p.evaluate(() => ({ tab: (document.querySelector(".ltab.on") || {}).textContent, small: [...document.querySelectorAll(".pbx small")].slice(0, 3).map((e) => e.textContent), buy: document.querySelectorAll("#ip .lbuy .li:not(.lmore)").length, buyHidden: !!(document.querySelector("#ip .lbuy") || {}).hidden, salesOpen: !!(document.querySelector("#ip .salesw") && !document.querySelector("#ip .salesw").hidden), pb: !!document.querySelector("#ip .pbstat") }));
   let c0 = await card();
-  ok("Listed now is picked, and the boxes say listed", /Listed now/.test(c0.mode || "") && c0.small.every((t) => /listed|check it/.test(t)), JSON.stringify(c0));
-  await p.evaluate(() => [...document.querySelectorAll(".pbsw button")].find((x) => /Sold/.test(x.textContent)).click()); await p.waitForTimeout(400);
+  ok("Where to buy tab: the boxes say listed", /Where to buy/.test(c0.tab || "") && c0.small.every((t) => /listed|check it/.test(t)), JSON.stringify(c0));
+  await p.evaluate(() => [...document.querySelectorAll(".ltab")].find((x) => /Recent sales/.test(x.textContent)).click()); await p.waitForTimeout(400);
   let c1 = await card();
-  ok("Sold is picked: the boxes say sold, Recent sales open, Where to buy one tap away", /Sold/.test(c1.mode || "") && c1.small.every((t) => /sold|no sales yet/.test(t)) && c1.salesOpen && c1.buyHidden, JSON.stringify(c1));
-  await p.evaluate(() => [...document.querySelectorAll(".pbsw button")].find((x) => /Listed now/.test(x.textContent)).click()); await p.waitForTimeout(400);
+  ok("Recent sales tab: the boxes say sold, Recent sales shows, Where to buy hidden", /Recent sales/.test(c1.tab || "") && c1.small.every((t) => /sold|no sales yet/.test(t)) && c1.salesOpen && c1.buyHidden && c1.pb, JSON.stringify(c1));
+  await p.evaluate(() => [...document.querySelectorAll(".ltab")].find((x) => /Where to buy/.test(x.textContent)).click()); await p.waitForTimeout(400);
   const back = await card();
-  ok("back on Listed now: Where to buy shows and Recent sales folds", !back.buyHidden && !back.salesOpen, JSON.stringify(back));
+  ok("back on Where to buy: the list shows and Recent sales hides", !back.buyHidden && !back.salesOpen, JSON.stringify(back));
   const before = back.buy;
   await p.evaluate(() => [...document.querySelectorAll(".pbx")].find((x) => /^2 Crit Rate/.test(x.textContent) && /listed/.test(x.textContent)).click()); await p.waitForTimeout(500);
   const picked = await p.evaluate(() => ({ n: document.querySelectorAll("#ip .lbuy .li:not(.lmore)").length, tags: [...document.querySelectorAll("#ip .lbuy .pbtag")].map((e) => e.textContent), note: (document.querySelector(".pbfor") || {}).textContent }));
   ok("a picked box filters Where to buy to its copies", picked.n > 0 && picked.n <= before && picked.tags.every((t) => /2 Crit Rate/.test(t)) && /Show every copy/.test(picked.note || ""), JSON.stringify(picked).slice(0, 200));
   await p.evaluate(() => document.querySelector(".pbfor .plink").click()); await p.waitForTimeout(400);
   ok("one tap back to every copy", (await card()).buy === before);
-  await p.evaluate(() => document.querySelector(".pbstat .pbt").click()); await p.waitForTimeout(300);
-  ok("the fold closes and remembers it", await p.evaluate(() => !document.querySelector(".pbstat.open") && JSON.parse(localStorage.getItem("fm-open")).pbs === 0));
+  await p.evaluate(() => document.querySelector(".pbstat .pbhide").click()); await p.waitForTimeout(300);
+  ok("Hide takes Price by stat away again", await p.evaluate(() => !document.querySelector("#ip .pbstat")));
+  await p.evaluate(() => { location.hash = "item=Elixir"; }); await p.waitForFunction(() => /Elixir/.test((document.querySelector("#ip .ih") || {}).textContent || ""), null, { timeout: 30000 }).catch(() => {});
+  ok("no Price by stat button on non-equipment", await p.evaluate(() => !document.querySelector(".pbjump") && !document.querySelector("#ip .pbstat")));
   ok("no page errors", !errs.length, errs.slice(0, 2).join(" | "));
   await b.close();
   console.log(log.join("\n")); process.exit(log.some((l) => l.startsWith("FAIL")) ? 1 : 0);
