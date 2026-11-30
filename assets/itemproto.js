@@ -320,10 +320,55 @@
     if (ST.sel) { var nt = el("p", "pfor"); nt.appendChild(document.createTextNode("Showing one grade below. ")); var a = el("button", "plink", "Show every copy"); a.type = "button"; a.addEventListener("click", function () { ST.sel = null; draw2(); }); nt.appendChild(a); sec.appendChild(nt); }
     return sec;
   }
+  // ---- round 4 (Nov 30 2026): one line per stat, every TOTAL value the copies have, left to right, nothing merged.
+  // "10 LUK" means the earring shows 10 LUK. Weapons go by their attack number, clean and scrolled on their own lines.
+  function totalsSec(i, L) {
+    var sec = el("section", "pstd pgr G4"), h = el("div", "phead"); h.appendChild(el("h3", null, "Price by stat")); h.appendChild(el("small", null, "every stat total our sales show; tap one to see those copies below")); sec.appendChild(h);
+    var noOdd = function (g) { return function (l) { return !g.odd || g.odd.indexOf(l) < 0; }; };
+    var line = function (title, steps, note) {
+      var r = el("div", "gline g4"); var lt = el("div", "g4l"); lt.appendChild(el("b", "gll", title)); if (note) lt.appendChild(el("small", "g4n", note)); r.appendChild(lt);
+      var st = el("div", "gsteps g4s");
+      steps.forEach(function (o) {
+        var b = el("button", "gstep" + (selOn(o.id) ? " on" : "")); b.type = "button";
+        b.appendChild(el("span", "gsn", o.label));
+        var su = o.sold.map(function (l) { return l.u; }), au = o.asks.map(function (l) { return l.u; });
+        b.appendChild(el("span", "gsp", su.length ? M(med(su)) : au.length ? M(Math.min.apply(null, au)) : "–"));
+        b.appendChild(el("span", su.length >= 3 ? "gsc" : "gsc gthin", su.length >= 3 ? su.length + " sold" : su.length ? "only " + su.length + " sold" : "asking"));
+        b.appendChild(el("span", "gsc", au.length ? au.length + " up · from " + M(Math.min.apply(null, au)) : "none up"));
+        b.addEventListener("click", function () { pickSel(o.id, o.sold.concat(o.asks)); });
+        st.appendChild(b);
+      });
+      r.appendChild(st); sec.appendChild(r);
+    };
+    // group copies by their total of stat k
+    var byTotal = function (gs, k, prefix) {
+      var at = {};
+      gs.forEach(function (g) { var ok = noOdd(g); g.sold.filter(ok).forEach(function (l) { var v = l.x && l.x[k]; if (typeof v !== "number") return; (at[v] || (at[v] = { sold: [], asks: [] })).sold.push(l); }); (g.okAsks || g.asks).forEach(function (l) { var v = l.x && l.x[k]; if (typeof v !== "number") return; (at[v] || (at[v] = { sold: [], asks: [] })).asks.push(l); }); });
+      return Object.keys(at).map(Number).sort(function (a, b) { return a - b; }).map(function (v) { return { id: prefix + "|" + k + "|" + v, label: v + " " + P.ladName(k), sold: at[v].sold, asks: at[v].asks }; });
+    };
+    var all = []; L.stats.forEach(function (k) { (L.views[k] || []).forEach(function (g) { if (all.indexOf(g) < 0) all.push(g); }); });
+    if (L.wep) {
+      var k = L.key, wc = all.filter(function (g) { return /^WC\|/.test(g.id); }), ws = all.filter(function (g) { return /^WS\|/.test(g.id); });
+      if (wc.length) line("Clean", byTotal(wc, k, "wc"), "no scrolls used");
+      if (ws.length) line("Scrolled", byTotal(ws, k, "ws"), "slots used");
+    } else {
+      // Clean: the plain copy, then the item's own stat at each total it comes in (crit damage 2, 3...)
+      var cg = all.filter(function (g) { return /^C\|/.test(g.id); }), plain = cg.filter(function (g) { return g.id === "C|"; })[0];
+      var steps = []; if (plain) steps.push({ id: plain.id, label: "Base stats", sold: plain.sold.filter(noOdd(plain)), asks: plain.okAsks || plain.asks });
+      var ck = {}; cg.forEach(function (g) { var m0 = /^C\|([A-Z]+)\+/.exec(g.id); if (m0) (ck[m0[1]] || (ck[m0[1]] = [])).push(g); });
+      Object.keys(ck).forEach(function (k2) { steps = steps.concat(byTotal(ck[k2], k2, "c")); });
+      if (steps.length) line("Clean", steps, "no scrolls used");
+      L.stats.forEach(function (k2) { var gs = (L.views[k2] || []).filter(function (g) { return g.id.indexOf("S|" + k2 + "|") === 0; }); var st = byTotal(gs, k2, "s"); if (st.length) line(P.ladName(k2), st, "scrolled"); });
+      var ng = all.filter(function (g) { return g.id === "S|0"; })[0];
+      if (ng) line("Scrolls failed", [{ id: ng.id, label: "No stat gained", sold: ng.sold.filter(noOdd(ng)), asks: ng.okAsks || ng.asks }], "slots used, nothing added");
+    }
+    if (ST.sel) { var nt = el("p", "pfor"); nt.appendChild(document.createTextNode("Showing one stat line below. ")); var a = el("button", "plink", "Show every copy"); a.type = "button"; a.addEventListener("click", function () { ST.sel = null; draw2(); }); nt.appendChild(a); sec.appendChild(nt); }
+    return sec;
+  }
   function draw2() {
     var i = m.i, wrap = root.querySelector(".pbody"); wrap.textContent = ""; wrap.className = "pbody p2 p2" + MODE;
     if (/^G/.test(MODE)) {
-      if (i.equip && m.LD) wrap.appendChild(gradeSec(i, m.LD));
+      if (i.equip && m.LD) wrap.appendChild(MODE === "G4" ? totalsSec(i, m.LD) : gradeSec(i, m.LD));
       var inSel = function (x) { return !ST.sel || ST.sel.set.indexOf(x) >= 0; };
       var seen0 = {}, buy0 = (i.buy || []).filter(function (x) { if (x.st === "gone" || x.st === "sold") return false; var k = x.s + "|" + x.u; if (seen0[k]) return false; seen0[k] = 1; return inSel(x); }).sort(function (a, b) { return a.u - b.u; });
       var sales0 = (i.sales || []).filter(inSel).sort(function (a, b) { return b.t - a.t; });
@@ -360,7 +405,7 @@
     ["histw"].forEach(function (c) { var f = card.querySelector("." + c); if (f) { var cl = f.cloneNode(true); cl.classList.add("open"); var bd = cl.querySelector(".cfbody"); if (bd) bd.hidden = false; var bt = cl.querySelector(".cfb"); if (bt) bt.disabled = true; wrap.appendChild(cl); } });
   }
   function draw() {
-    if (/^([DEF]|G[123])$/.test(MODE)) return draw2();
+    if (/^([DEF]|G[1234])$/.test(MODE)) return draw2();
     var i = m.i, wrap = root.querySelector(".pbody"); wrap.textContent = "";
     var main = el("div", "pmain"), side = null;
     var noGrades = i.equip && (!m.LD || !m.fams.length || !m.fams.some(function (k) { return m.fam[k].basis === "sold" || m.fam[k].basis === "asking"; }));
@@ -461,6 +506,8 @@
     ".gsn{font-weight:800;font-size:.85rem}.gsp{font-weight:800;font-family:var(--display);font-size:1.05rem}.gsc{font-size:.75rem;color:var(--muted);font-weight:700}",
     ".gmx td.gcell{text-align:center;cursor:pointer}.gmx td.gcell b{display:block;font-family:var(--display)}.gmx td.gcell small{color:var(--muted);font-weight:700}.gmx td.none{color:var(--muted);cursor:default}.gmx td.on{background:var(--sel);box-shadow:inset 0 0 0 2px var(--accent,var(--wood))}.gnote{color:var(--muted);font-size:.85rem;margin:8px 0 0}",
     "@media(max-width:600px){.gline{grid-template-columns:1fr}.gevery{grid-template-columns:1fr 1fr}.gevery .gll{grid-column:1/-1}.gsteps .gstep{min-width:0;flex:1 1 28%}.gtab td,.gtab th{padding:7px 6px}}",
+    ".g4{grid-template-columns:150px minmax(0,1fr)}.g4l{display:grid}.g4n{color:var(--muted);font-size:.78rem;font-weight:700}.g4s{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}.g4s .gstep{flex:none;min-width:118px;scroll-snap-align:start}",
+    "@media(max-width:600px){.g4{grid-template-columns:1fr}.g4s .gstep{flex:none;min-width:112px}}",
     ".pbystat{margin:0 8px;align-self:center}.pfull{display:inline-block;margin-top:6px;font-weight:800}@media(max-width:600px){.ih .pbystat{order:9;width:100%;margin:8px 0 0}}",
     "@media(prefers-reduced-motion:reduce){.ppage *{transition:none!important;animation:none!important}}"
   ].join("\n");
