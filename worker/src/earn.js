@@ -19,13 +19,13 @@ export const MESO = {
 };
 const DAY = 86400, CLAIM_TEXT = {
   // Every message the bot sends about pay. Nothing goes out until owner approves these (KV earn:dm_ok).
-  open: (c) => `Your Club FM scanning pay for ${c.label} is ready: **${fmtM(c.mesos)} mesos** to **${c.ign}** on ${c.world}. Claim by ${c.by}.`,
-  setup: (c) => `You earned **${fmtM(c.mesos)} mesos** scanning for Club FM (${c.label}). Finish setup at maplefm.gg/earn by ${c.by} to claim it.`,
-  remind: (c) => `Reminder: your ${fmtM(c.mesos)} mesos for ${c.label} expire tomorrow. Tap Claim to keep them.`,
-  expired: (c) => `Your ${fmtM(c.mesos)} mesos for ${c.label} weren't claimed in 7 days, so they've expired. This week's scans are already counting toward the next payday.`,
-  claimed: (c) => `Claimed: ${fmtM(c.mesos)} mesos to ${c.ign} on ${c.world}. owner sends it in game within ${MESO.sendDays} days. When are you usually on?`,
-  sent: (c) => `Sent: ${fmtM(c.mesos)} mesos to ${c.ign}. Thanks for scanning.`,
-  welcome: (c) => `You're set up to earn on Club FM. Today 100 credits pays ${fmtM(c.per100)} mesos, and pay is claimed here every Friday. Hovering equips so their stats are read pays the most.`,
+  open: (c) => `Your Club FM pay for ${c.label} is ready: **${fmtM(c.mesos)} mesos** to **${c.ign}** on ${c.world}. Tap Claim by ${c.by}.`,
+  setup: (c) => `You earned **${fmtM(c.mesos)} mesos** scanning for Club FM (${c.label}). Finish the 3 quick setup steps at maplefm.gg/earn by ${c.by} to claim it.`,
+  remind: (c) => `Last day tomorrow: your ${fmtM(c.mesos)} mesos for ${c.label} expire if they're not claimed. Tap Claim to keep them.`,
+  expired: (c) => `Your ${fmtM(c.mesos)} mesos for ${c.label} weren't claimed in 7 days, so they've expired. This week's scans are already counting toward next Friday.`,
+  claimed: (c) => `Claimed! Maya will send ${fmtM(c.mesos)} mesos to ${c.ign} on ${c.world} in game within ${MESO.sendDays} days. When are you usually on? Pick any, so you're easy to catch.`,
+  sent: (c) => `Sent: ${fmtM(c.mesos)} mesos to ${c.ign}. Thanks for scanning. See you next Friday.`,
+  welcome: (c) => `You're set up to earn on Club FM. Today 100 credits pays ${fmtM(c.per100)} mesos, and your pay arrives here every Friday to claim in one tap. Hovering equips so their stats are read pays the most.`,
 };
 const USUAL = [["morning", "Mornings"], ["afternoon", "Afternoons"], ["evening", "Evenings"], ["late", "Late nights"], ["weekend", "Weekends"]];
 export function fmtM(n) { n = Math.round(Number(n) || 0); return n >= 1e6 ? (Math.round(n / 1e4) / 100) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n.toLocaleString("en-US"); }
@@ -315,7 +315,7 @@ export async function earnInteraction(env, it) {
     const v = (it.data.values || []).filter((x) => USUAL.some((u) => u[0] === x)).join(",");
     await tables(env);
     await env.INBOX_DB.prepare("UPDATE claims SET usual = ? WHERE week = ? AND acct = ?").bind(v, week, uid).run();
-    return { type: 7, data: { content: "Got it. owner sends it in game within " + MESO.sendDays + " days.", components: [] } };
+    return { type: 7, data: { content: "Got it. Maya sends it in game within " + MESO.sendDays + " days.", components: [] } };
   }
   return { type: 4, data: { content: "Unknown button", flags: 64 } };
 }
@@ -507,7 +507,7 @@ async function admin(req, env, url, me, H) {
     for (const c of rows) if (!c.acct.startsWith("p:") && !names[c.acct]) { const a = await env.ACCOUNTS.get("acct:" + c.acct, "json"); names[c.acct] = a ? a.name : ""; }
     const tot = {}; for (const c of rows) { const t = tot[c.world] || (tot[c.world] = { toPay: 0, left: 0, paid: 0, n: 0, done: 0 }); if (c.status === "claimed") { t.left += c.mesos; t.n++; } if (c.status === "paid") { t.paid += c.mesos; t.done++; t.n++; } }
     const rates = {}; for (const w of WORLDS) rates[w] = Object.assign(await rateNow(env, w), { locked: await env.ACCOUNTS.get("nxlock:" + w, "json") });
-    return J({ rows: rows.map((c) => Object.assign(c, { discord: names[c.acct] || "", by: byDate(c.t_open) })), totals: tot, rates, dmOk: !!(await env.ACCOUNTS.get("earn:dm_ok")), texts: Object.fromEntries(Object.entries(CLAIM_TEXT).map(([k, f]) => [k, f({ label: "Nov 30 to Dec 6", mesos: 795000, ign: "Maya", world: "Windia", by: "Thursday, Dec 17", per100: 7950 })])) });
+    return J({ rows: rows.map((c) => Object.assign(c, { discord: names[c.acct] || "", by: byDate(c.t_open) })), totals: tot, rates, dmOk: !!(await env.ACCOUNTS.get("earn:dm_ok")), texts: Object.fromEntries(Object.entries(CLAIM_TEXT).map(([k, f]) => [k, f({ label: "Nov 30 to Dec 6", mesos: 795000, ign: "Zikk", world: "Windia", by: "Thursday, Dec 17", per100: 7955 })])) });
   }
   if (p === "/admin/payouts/paid" && req.method === "POST") {
     const c = await env.INBOX_DB.prepare("SELECT * FROM claims WHERE week = ? AND acct = ?").bind(String(b.week || ""), String(b.acct || "")).first();

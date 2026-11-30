@@ -399,7 +399,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
      "Pay comes from a weekly pool. In a big week, everyone's pay scales down by the same share, so it stays fair.",
      "Pay unlocks once your scans pass 500 credits, all time.",
      "A sale counts once, when another scanner or a stream also saw it. Your own sales count half. Two scanners on one person count as one.",
-     "owner sends claimed mesos in game to your character within 3 days."].forEach(function (x) { o.appendChild(el("li", null, x)); });
+     "Maya sends claimed mesos in game to your character within 3 days."].forEach(function (x) { o.appendChild(el("li", null, x)); });
   }).catch(function () {});
 
   // ---------------------------------------------------------------- crew invites (maplefm.gg/earn?r=CODE)
@@ -445,7 +445,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       cb.appendChild(el("h3", null, "Paydays")); var ul = el("ul", "claims");
       s.claims.forEach(function (c) {
         var li = el("li"); li.appendChild(el("b", null, M(c.mesos) + " mesos")); li.appendChild(document.createTextNode(" to " + (c.ign || "your character") + " on " + c.world));
-        var lab = { open: "claim by " + c.by, claimed: "claimed, owner sends it within 3 days", paid: "sent", expired: "expired", setup: "finish setup by " + c.by }[c.status] || c.status;
+        var lab = { open: "claim by " + c.by, claimed: "claimed, Maya sends it within 3 days", paid: "sent", expired: "expired", setup: "finish setup by " + c.by }[c.status] || c.status;
         var ws = new Date(c.week + "T12:00:00Z"), we = new Date(ws.getTime() + 6 * 864e5), f = function (d) { return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); };
         li.appendChild(el("span", null, "· " + f(ws) + " to " + f(we) + " · " + lab));
         if (c.status === "open") { var b = el("button", "btnx ok", "Claim"); b.type = "button"; b.onclick = function () { b.disabled = true; post("/earn/claim", { week: c.week }).then(load); }; li.appendChild(b); }
