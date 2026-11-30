@@ -260,8 +260,13 @@ export async function payday(env, opts = {}) {
   // the weekly budget (owner, Nov 30 2026): all meso pay together is worth at most the week's budget (the $250 base,
   // higher only when Ko-fi support grows, as credits.py works it out). A bigger week scales everyone by one fraction.
   const budget = Number(week.math && week.math.weekly_budget) > 0 ? Number(week.math.weekly_budget) : MESO.budget;
-  const crewOf = (x) => (x.a && crewUsd.get(x.a.id)) || 0;
-  const total = pend.reduce((s, x) => s + x.usd + crewOf(x), 0), f = total > budget ? budget / total : 1;
+  // crew pay has its own slice (pay.json crew.slice, $50): over it, only crew pay is scaled; what it doesn't use goes
+  // back to scanning pay, so solo scanners are never cut to pay crews
+  const crewRaw = [...crewUsd.values()].reduce((a, b) => a + b, 0), slice = Math.min(Number(cs.slice) || 0, budget);
+  const fc = crewRaw > slice ? (slice > 0 ? slice / crewRaw : 0) : 1, crewPaid = crewRaw * fc;
+  const crewOf = (x) => ((x.a && crewUsd.get(x.a.id)) || 0) * fc;
+  const baseTotal = pend.reduce((s, x) => s + x.usd, 0), baseBudget = budget - crewPaid;
+  const f = baseTotal > baseBudget ? baseBudget / baseTotal : 1, total = baseTotal + crewPaid;
   for (const x of pend) {
     const rate = rates[x.world].rate;
     if (x.person) {
@@ -270,12 +275,12 @@ export async function payday(env, opts = {}) {
       continue;
     }
     const carry = Number(await env.ACCOUNTS.get("carry:" + x.a.id)) || 0;
-    const crew = Math.floor(crewOf(x) * f * rate), mesos = Math.floor(x.usd * f * rate) + crew + carry;
+    const crew = Math.floor(crewOf(x) * rate), mesos = Math.floor(x.usd * f * rate) + crew + carry;
     if (mesos <= 0) continue;
     out.push({ week: week.start, acct: x.a.id, name: x.a.name, world: x.world, ign: x.st.payTo ? x.st.payTo.ign : "", credits: x.credits, mesos, crew, rate, why: rates[x.world].why, scaled: f < 1,
       status: mesos < MESO.minClaim ? "rolled" : x.st.ready ? "open" : "setup" });
   }
-  if (opts.dry) return { week: week.start, label: label(week), rates, budget, total: Math.round(total * 100) / 100, scale: f, crewOn: !!(cs.on && week.start >= cs.from), crewUsd: Math.round([...crewUsd.values()].reduce((a, b) => a + b, 0) * 100) / 100, watch, rows: out };
+  if (opts.dry) return { week: week.start, label: label(week), rates, budget, total: Math.round(total * 100) / 100, scale: f, crewScale: fc, crewOn: !!(cs.on && week.start >= cs.from), crewUsd: Math.round(crewRaw * 100) / 100, crewPaid: Math.round(crewPaid * 100) / 100, watch, rows: out };
   const t = nowS();
   for (const r of out) {
     if (r.status === "rolled") { if (!r.acct.startsWith("p:")) await env.ACCOUNTS.put("carry:" + r.acct, String(r.mesos)); continue; }
@@ -291,8 +296,16 @@ export async function payday(env, opts = {}) {
   await plog(env, "cron", "payday", "", { week: week.start, n: out.length, rates, budget, total, scale: f, watch });
   // owner's payday note (Part H of Crew Pay): only once Crew Pay is on, so nothing changes before then
   if (watch) {
-    const wr = rates.Windia.rate, lines = [`Payday for ${label(week)}: ${out.filter((r) => r.status !== "rolled").length} claims, pool used ${Math.round(Math.min(1, total / budget) * 100)}%${f < 1 ? `, everyone scaled to ${Math.round(f * 100)}%` : ""}.`,
-      `Crew pay: ${fmtM(watch.crewUsd * f * wr)} mesos, ${Math.round(watch.share * 1000) / 10}% of scanning pay. Biggest crew: ${watch.bigName} with ${watch.bigSize}. Biggest crew payout: ${fmtM(watch.topUsd * f * wr)} to ${watch.topName}.`]
+    const wr = rates.Windia.rate, prev = new Date(Date.parse(week.start + "T12:00:00Z") - 7 * DAY * 1000).toISOString().slice(0, 10);
+    const pc = await env.INBOX_DB.prepare("SELECT SUM(CASE WHEN status IN ('claimed', 'paid') THEN 1 ELSE 0 END) AS got, COUNT(*) AS n FROM claims WHERE week = ? AND status NOT IN ('rolled', 'unowned')").bind(prev).first();
+    const paid = out.filter((r) => r.status !== "rolled" && !r.acct.startsWith("p:")), avg = (xs) => xs.length ? xs.reduce((t, r) => t + r.mesos, 0) / xs.length : 0;
+    const crewers = paid.filter((r) => r.crew > 0), solos = paid.filter((r) => !(r.crew > 0));
+    const lines = [`Payday for ${label(week)}: ${out.filter((r) => r.status !== "rolled").length} claims. Scanning pay used ${Math.round(Math.min(1, baseTotal / Math.max(1e-9, baseBudget)) * 100)}% of its pool${f < 1 ? `, scaled to ${Math.round(f * 100)}%` : ""}.`,
+      `Crew pay: ${fmtM(crewPaid * wr)} mesos, ${Math.round(watch.share * 1000) / 10}% of scanning pay, ${Math.round(Math.min(1, crewRaw / Math.max(1e-9, slice)) * 100)}% of the crew pool${fc < 1 ? `, scaled to ${Math.round(fc * 100)}%` : ""}.`,
+      `Biggest crew: ${watch.bigName} with ${watch.bigSize}. Biggest crew payout: ${fmtM(watch.topUsd * fc * wr)} to ${watch.topName}. Top 3 earners get ${Math.round(watch.top3 * 100)}% of crew pay.`,
+      `Average pay: ${fmtM(avg(solos))} for people with no crew pay (${solos.length}), ${fmtM(avg(crewers))} with crew pay (${crewers.length}).`,
+      `New recruits in the last 4 weeks: ${watch.newLinks}, ${watch.newActive} active this week.` + (pc && pc.n ? ` Last week's claims: ${pc.got || 0} of ${pc.n} claimed.` : "")]
+      .concat(watch.same.length ? ["Same hours as their recruiter, worth a look: " + watch.same.join(", ") + "."] : [])
       .concat(watch.alerts.map((x) => "Watch: " + x));
     for (const id of String(env.ADMIN_IDS || "").split(",").map((x) => x.trim()).filter(Boolean)) await dm(env, id, lines.join("\n"));
   }
@@ -448,7 +461,7 @@ export async function crewSettings(env) {
   if (CS && Date.now() - CS_AT < 300e3) return CS;
   const r = await fetch((env.SITE || "https://maplefm.gg") + "/data/pay.json", { cf: { cacheTtl: 300 } }).catch(() => null);
   const j = r && r.ok ? await r.json().catch(() => null) : null, c = (j && j.crew) || {};
-  const map = { on: "on", from: "from", first: "first", active_credits: "activeCredits", hold_days: "holdDays", new_discord_days: "newDiscordDays", count_days: "countDays", weekly_most: "weeklyMost", match: "match", budget_share: "budgetShare", depth: "depth" };
+  const map = { on: "on", from: "from", first: "first", active_credits: "activeCredits", hold_days: "holdDays", new_discord_days: "newDiscordDays", count_days: "countDays", slice: "slice", legs: "legs", weekly_most: "weeklyMost", match: "match", budget_share: "budgetShare", depth: "depth" };
   CS = Object.assign({}, CREW_DEFAULTS); for (const [k, v] of Object.entries(map)) if (c[k] !== undefined) CS[v] = c[k];
   CS_AT = Date.now(); return CS;
 }
@@ -492,13 +505,21 @@ async function crewNodes(env, all, week, s, usdOf, isAdminId) {
   for (const a of all) {
     const mine = rowsFor(week, a), rows = mine.filter((r) => !r.owner), st = await status(env, a);
     const credits = rows.reduce((x, r) => x + (r.credits || 0), 0), days = await scanDays(env, a, rows);
+    const hours = new Set(); for (const r of rows) for (const h of r.hourset || []) hours.add(h);
     const up = a.crew && a.crew.by && byId.has(a.crew.by) ? a.crew.by : null;
     const n = { up, usd: usdOf(a.id) || 0, active: st.ready && credits >= s.activeCredits, earns: !isAdminId(a.id) && !mine.some((r) => r.owner), counted: st.ready && days.size >= s.countDays, link: up ? linkState(a, byId.get(up), s, pairs, t) : "ok" };
-    nodes.set(a.id, n); info.set(a.id, { a, st, credits, days, why: up ? linkWhy(a, byId.get(up), s, pairs, t) : "" });
+    nodes.set(a.id, n); info.set(a.id, { a, st, credits, days, hours, why: up ? linkWhy(a, byId.get(up), s, pairs, t) : "" });
   }
   return { nodes, info };
 }
 
+// a softer alt check (outside review, Nov 30): a recruit and recruiter scanning in mostly the same hours of the week.
+// Friends who play together do this too, so it's shown to owner to look at, never a flag on its own.
+export function sameHours(A, B) {
+  if (!A || !B || A.size < 10 || B.size < 10) return 0;
+  let n = 0; for (const h of A) if (B.has(h)) n++;
+  return n / Math.min(A.size, B.size);
+}
 // Part H scale watch: what owner sees each payday instead of caps
 export function crewWatch(nodes, info, cr, s) {
   const base = [...nodes.values()].reduce((t, n) => t + (n.usd || 0), 0), crewUsd = [...cr.crew.values()].reduce((t, v) => t + v, 0);
@@ -515,7 +536,13 @@ export function crewWatch(nodes, info, cr, s) {
     const fl = ks.filter((k) => nodes.get(k).link === "flagged").length;
     if (fl >= 3) alerts.push(`${fl} flagged links in ${nm(id)}'s crew`);
   }
-  return { base, crewUsd, share: base ? crewUsd / base : 0, bigName: nm(bigId), bigSize, topName: nm(topId), topUsd, alerts: alerts.slice(0, 8) };
+  // first-month numbers (outside review): new recruits who became active, how concentrated crew pay is, and
+  // recruits who scan the same hours as their recruiter
+  const month = Date.now() / 1000 - 28 * DAY, fresh = [...nodes.entries()].filter(([k, n]) => n.up && info.get(k).a.crew && info.get(k).a.crew.at > month);
+  const top3 = [...cr.crew.values()].sort((a, b) => b - a).slice(0, 3).reduce((t, v) => t + v, 0);
+  const same = []; for (const [k, n] of nodes) if (n.up && info.get(k) && info.get(n.up)) { const x = sameHours(info.get(k).hours, info.get(n.up).hours); if (x >= 0.8) same.push(`${nm(k)} and ${nm(n.up)} (${Math.round(x * 100)}%)`); }
+  return { base, crewUsd, share: base ? crewUsd / base : 0, bigName: nm(bigId), bigSize, topName: nm(topId), topUsd, alerts: alerts.slice(0, 8),
+    newLinks: fresh.length, newActive: fresh.filter(([, n]) => n.active).length, top3: crewUsd ? top3 / crewUsd : 0, same: same.slice(0, 8) };
 }
 // the crew tree for the week now running, worked out the way payday will (before the weekly pool): for the Crew
 // tab, /crew and owner's crew page. Cached a minute.
@@ -546,11 +573,11 @@ export async function crewFor(env, me) {
   const legs = v.cr.legs.get(me.id) || 0, depth = v.cr.depth.get(me.id) || 0;
   return {
     on: !!v.s.on, from: v.s.from, code: await crewCode(env, me), week: v.week,
-    settings: { first: v.s.first, activeCredits: v.s.activeCredits, holdDays: v.s.holdDays, countDays: v.s.countDays },
+    settings: { first: v.s.first, activeCredits: v.s.activeCredits, holdDays: v.s.holdDays, countDays: v.s.countDays, levels: v.s.depth == null ? null : v.s.depth, legs: v.s.legs !== false },
     me: { active: !!(n && n.active), counted: !!(n && n.counted), credits: Math.round(v.info.get(me.id) ? v.info.get(me.id).credits : 0) },
     mesos: Math.floor((v.cr.crew.get(me.id) || 0) * rate), heldMesos: Math.floor((heldUsd + bucket) * rate),
     legs, depth: depth === Infinity ? "all" : depth, nextUnlock: legs >= 4 ? null : legs + 1,
-    levels: levelsBelow(v.nodes, me.id).slice(0, 12), recruits,
+    levels: levelsBelow(v.nodes, me.id).slice(0, v.s.depth == null ? 12 : v.s.depth), recruits,
   };
 }
 
@@ -596,6 +623,12 @@ export async function earnRoute(req, env, url, H) {
       const cur = (c.weeks || []).find((w) => w.current), rows = rowsFor(cur, me);
       const cr = rows.reduce((s, r) => s + (r.credits || 0), 0), usd = Math.min(MESO.usdCap, rows.reduce((s, r) => s + (Number(r.pays) || 0), 0));
       out.week = { start: cur && cur.start, credits: Math.round(cr), mesos: Math.round(usd * rate.rate), hovers: rows.reduce((s, r) => s + (r.hovers || 0), 0), sales: rows.reduce((s, r) => s + (r.verified || 0) + (r.self || 0), 0) };
+      // how full this week's pool is so far (a share, never a dollar figure), worked out the way Friday will
+      const budget = Number(cur && cur.math && cur.math.weekly_budget) > 0 ? Number(cur.math.weekly_budget) : MESO.budget;
+      const base = ((cur && cur.rows) || []).filter((r) => !r.owner).reduce((t, r) => t + Math.min(MESO.usdCap, Number(r.pays) || 0), 0);
+      let crewPaid = 0; const cs = await crewSettings(env);
+      if (cs.on && cur && cur.start >= cs.from) { const v = await crewWeek(env); crewPaid = Math.min(Number(cs.slice) || 0, [...v.cr.crew.values()].reduce((a, b) => a + b, 0)); }
+      out.pool = { used: Math.round(Math.min(1, (base + crewPaid) / budget) * 100), scale: base > budget - crewPaid ? Math.round((budget - crewPaid) / base * 100) : 100 };
       // the ranking, only for people who scan: names and this week's mesos so far
       out.board = ((cur && cur.rows) || []).filter((r) => !r.owner && r.credits > 0).sort((a, b) => b.credits - a.credits).slice(0, 25)
         .map((r) => ({ name: r.name, mesos: Math.round(Math.min(MESO.usdCap, Number(r.pays) || 0) * rate.rate), credits: Math.round(r.credits), sales: (r.verified || 0) + (r.self || 0), hovers: r.hovers || 0, me: rows.includes(r) }));
@@ -724,7 +757,7 @@ async function admin(req, env, url, me, H) {
     for (const [id, n] of v.nodes) {
       const i = v.info.get(id); base += n.usd; crew += v.cr.crew.get(id) || 0;
       if (!n.up && !v.cr.legs.get(id) && ![...v.nodes.values()].some((x) => x.up === id)) continue;   // not in any crew
-      rows.push({ id, name: i.a.name, ign: crewName(i.a), up: n.up, upName: n.up ? crewName(v.info.get(n.up).a) : "", link: n.link, why: i.why, active: n.active, counted: n.counted, earns: n.earns, credits: Math.round(i.credits), mesos: Math.floor(n.usd * rate), crewMesos: Math.floor((v.cr.crew.get(id) || 0) * rate), legs: v.cr.legs.get(id) || 0, at: i.a.crew && i.a.crew.at, cleared: !!(i.a.crew && i.a.crew.cleared) });
+      rows.push({ id, name: i.a.name, ign: crewName(i.a), up: n.up, same: n.up ? Math.round(sameHours(i.hours, v.info.get(n.up).hours) * 100) : 0, upName: n.up ? crewName(v.info.get(n.up).a) : "", link: n.link, why: i.why, active: n.active, counted: n.counted, earns: n.earns, credits: Math.round(i.credits), mesos: Math.floor(n.usd * rate), crewMesos: Math.floor((v.cr.crew.get(id) || 0) * rate), legs: v.cr.legs.get(id) || 0, at: i.a.crew && i.a.crew.at, cleared: !!(i.a.crew && i.a.crew.cleared) });
     }
     return J({ on: !!v.s.on, from: v.s.from, week: v.week, settings: v.s, rate, baseMesos: Math.floor(base * rate), crewMesos: Math.floor(crew * rate), share: base ? crew / base : 0, rows });
   }

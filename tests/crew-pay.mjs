@@ -3,7 +3,8 @@
 // Run: node tests/crew-pay.mjs
 import { CREW_DEFAULTS, crewShares, unlockDepth, levelsBelow, lineOf } from "../worker/src/crew.js";
 const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + String(JSON.stringify(x)).slice(0, 300)));
-const S = Object.assign({}, CREW_DEFAULTS, { on: true });
+// S: the full rule set (width unlocks depth, every level) so every switch is tested; L: what launches (2 levels)
+const S = Object.assign({}, CREW_DEFAULTS, { on: true, legs: true, depth: null }), L = Object.assign({}, CREW_DEFAULTS, { on: true });
 const N = (o) => Object.assign({ up: null, usd: 0, active: true, earns: true, counted: true, link: "ok" }, o);
 const near = (a, b) => Math.abs((a || 0) - (b || 0)) < 1e-9;
 
@@ -52,6 +53,16 @@ t = new Map([["A", N({})], ["a2", N({ up: "A" })], ["B", N({ up: "A" })], ["C", 
 ok("depth limit on", !crewShares(t, Object.assign({}, S, { depth: 1 })).crew.get("B") && near(crewShares(t, S).crew.get("B"), 5));
 ok("levels below: people and active on each level", JSON.stringify(levelsBelow(t, "A")) === JSON.stringify([{ people: 2, active: 2 }, { people: 1, active: 1 }, { people: 1, active: 1 }]) && lineOf(t, "D").join() === "C,B,A");
 
+// 6b. what launches: 10% and 5%, no width rule, two levels only
+t = new Map([["A", N({})], ["B", N({ up: "A" })], ["C", N({ up: "B" })], ["D", N({ up: "C", usd: 100 })]]);
+r = crewShares(t, L);
+ok("launch: 10% to the person above, 5% to the next, nothing deeper", near(r.crew.get("C"), 10) && near(r.crew.get("B"), 5) && !r.crew.get("A"));
+t = new Map([["A", N({})], ["B", N({ up: "A", usd: 100 })]]);
+ok("launch: one recruit is enough, no width rule", near(crewShares(t, L).crew.get("A"), 10));
+t.get("A").active = false;
+ok("launch: you still have to be active yourself", !crewShares(t, L).crew.get("A"));
+ok("launch defaults: 2 levels, width rule off, $50 crew slice, off until switched on", L.depth === 2 && L.legs === false && CREW_DEFAULTS.slice === 50 && CREW_DEFAULTS.on === false);
+
 // 7. the simulation: 10,000 made-up scanners, four kinds of crew, 6 weeks
 let seed = 20261130; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 const pick = (a) => a[Math.floor(rnd() * a.length)];
@@ -90,7 +101,8 @@ function reference(m, s) {
   const crew = new Map(), held = new Map();
   for (const [e, E] of m) {
     if (!(E.active && E.earns !== false)) continue;
-    const depth = unlockDepth(legs.get(e) || 0), depthH = unlockDepth(legsH.get(e) || 0);
+    const cap = (d) => Math.min(d, s.depth == null ? Infinity : s.depth);
+    const depth = cap(s.legs === false ? Infinity : unlockDepth(legs.get(e) || 0)), depthH = cap(s.legs === false ? Infinity : unlockDepth(legsH.get(e) || 0));
     // depth-first down from e; lvl = active-or-non-earning people passed between payer and e, worked out on the way back
     const stack = (kids.get(e) || []).map((k) => [k, [k]]);
     while (stack.length) {
@@ -112,21 +124,25 @@ function reference(m, s) {
 }
 const shuffled = (m) => { const a = [...m.entries()]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return new Map(a); };
 const F = forest(10000); let worst = 0, mismatch = 0, heldBad = 0, orderBad = 0, mesoBad = 0, maxDeep = 0, weeksRun = 0;
+let worstL = 0;
 for (let w = 0; w < 6; w++) {
   week(F); weeksRun++;
-  const a = crewShares(F, S), ref = reference(F, S), b = crewShares(shuffled(F), S);
+  for (const RS of [L, S]) {
+  const a = crewShares(F, RS), ref = reference(F, RS), b = crewShares(shuffled(F), RS);
   const base = [...F.values()].reduce((t, x) => t + x.usd, 0), crew = [...a.crew.values()].reduce((t, v) => t + v, 0), hold = [...a.held.values()].reduce((t, v) => t + v, 0);
-  worst = Math.max(worst, (crew + hold) / base);
+  if (RS === L) worstL = Math.max(worstL, (crew + hold) / base); else worst = Math.max(worst, (crew + hold) / base);
   for (const id of new Set([...a.crew.keys(), ...ref.crew.keys()])) if (!near(a.crew.get(id), ref.crew.get(id))) { mismatch++; if (process.env.DBG) console.log("crew", id, a.crew.get(id), ref.crew.get(id)); }
   for (const k of new Set([...a.held.keys(), ...ref.held.keys()])) if (!near(a.held.get(k), ref.held.get(k))) { mismatch++; if (process.env.DBG) console.log("held", k, a.held.get(k), ref.held.get(k)); }
   for (const [id] of a.crew) if (!F.get(id).active || F.get(id).earns === false) heldBad++;
   if (JSON.stringify([...a.crew].sort()) !== JSON.stringify([...b.crew].sort()) || JSON.stringify([...a.held].sort()) !== JSON.stringify([...b.held].sort())) orderBad++;
   // mesos: each share rounds down, so what's paid never passes the math
   for (const rate of [31818, 43333]) { const paid = [...a.crew.values()].reduce((t, v) => t + Math.floor(v * rate), 0); if (paid > Math.floor(crew * rate)) mesoBad++; }
+  }
   for (const id of F.keys()) maxDeep = Math.max(maxDeep, lineOf(F, id).length);
 }
 ok(`simulation: ${F.size} scanners, ${weeksRun} weeks, lines up to ${maxDeep + 1} deep`, F.size > 9800 && maxDeep >= 40, { n: F.size, maxDeep });
-ok(`simulation: crew pay at most ${(worst * 100).toFixed(1)}% of base pay, under 20%`, worst < 0.2, worst);
+ok(`simulation, every level: crew pay at most ${(worst * 100).toFixed(1)}% of base pay, under 20%`, worst < 0.2, worst);
+ok(`simulation, launch rules: crew pay at most ${(worstL * 100).toFixed(1)}% of base pay, never over 15%`, worstL <= 0.15 + 1e-12, worstL);
 ok("simulation: matches the rules written a second way, to the fraction", mismatch === 0, mismatch);
 ok("simulation: only active people who can earn are paid", heldBad === 0, heldBad);
 ok("simulation: the same answer in any order", orderBad === 0, orderBad);

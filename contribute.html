@@ -194,6 +194,12 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 
 <style>
 /* Earn by scanning in mesos (Nov 30 2026): look 4, a setup tracker, earnings only for people who scan */
+.ratebox { margin: 10px 0 0; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+.ratebox summary { cursor: pointer; font-weight: 700; }
+.ratebox summary span { color: var(--muted); font-weight: 700; }
+.ratebox p { margin: 8px 0 2px; color: var(--muted); font-size: .92rem; max-width: 70ch; }
+.pool { margin: 10px 0 0; color: var(--muted); font-size: .92rem; }
+.pool b { color: var(--ink); }
 .strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 0; }
 .strip div { background: var(--panel); border: 2.5px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: 0 4px 0 rgba(20,6,50,.4); }
 .strip b { display: block; font: 700 1.6rem/1.1 var(--display); color: var(--ink); }
@@ -299,6 +305,10 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     <div><b id="rcap">…</b><small>most a person earns a week</small></div>
     <div><b>Friday</b><small>payday, for the week before</small></div>
   </div>
+  <details class="ratebox" id="ratebox" hidden>
+    <summary><b>Meso rate</b> <span id="ratetxt"></span></summary>
+    <p>The rate is what Cash Shop items sell for on the Free Market. Every day we take each Cash Shop item with 3 or more sales, work out its price per 1,000 NX, and take the middle, weighted by sales. Friday locks the week's rate from the middle of the last 7 days, and it moves at most 20% from the week before. Each world has its own rate.</p>
+  </details>
 
   <section class="card" id="setup" aria-labelledby="setup-t">
     <h2 id="setup-t">Get set up</h2>
@@ -325,7 +335,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     </div>
     <div role="tabpanel" id="pane-crew" aria-labelledby="tab-crew" hidden>
       <div id="crewyay"></div>
-      <p class="crewlead"><b>Bring scanners into your crew.</b> When they scan, you earn a share, and so does whoever brought you in. The more active scanners in your crew, the deeper you earn.</p>
+      <p class="crewlead" id="crewlead"><b>Bring scanners into your crew.</b> When they scan, you earn 10% on top of your own pay, and 5% from the people they bring in. Their pay never goes down.</p>
       <div id="crewbox"></div>
     </div>
   </section>
@@ -429,6 +439,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   fetch(API + "/earn/rate").then(function (r) { return r.json(); }).then(function (j) {
     RATE = j; var w = j.Windia || {};
     $("r100").textContent = w.per100 ? M(w.per100) : "…"; $("rcap").textContent = w.cap ? M(w.cap) : "…";
+    var rt = ["Windia", "Zenith"].filter(function (k) { return j[k] && j[k].per1kNX; }).map(function (k) { return "1,000 NX : " + num(j[k].per1kNX) + " mesos on " + k; });
+    if (rt.length) { $("ratetxt").textContent = rt.join(" · "); $("ratebox").hidden = false; }
     var o = $("payrules"); o.textContent = "";
     ["Pay is in mesos, worked out each Friday at the Cash Shop rate: what 1,000 NX of Cash Shop items sells for on the Free Market" + (w.per1kNX ? " (about " + M(w.per1kNX) + " today)" : "") + ".",
      "100 credits pays " + (w.per100 ? M(w.per100) : "…") + " mesos today, up to " + (w.cap ? M(w.cap) : "…") + " a week per person. The rate follows the market and moves at most 20% a week.",
@@ -479,6 +491,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     if (!s.scanned) return;
     var w = s.week || {}, mb = $("minebox"); mb.textContent = "";
     [[M(w.mesos), "mesos so far this week"], [num(w.credits), "credits this week"], [num(w.hovers), "equips hovered, 2 credits each"]].forEach(function (x) { var d = el("div"); d.appendChild(el("b", null, x[0])); d.appendChild(el("small", null, x[1])); mb.appendChild(d); });
+    var pl = mb.nextElementSibling && mb.nextElementSibling.className === "pool" ? mb.nextElementSibling : null; if (pl) pl.remove();
+    if (s.pool) { pl = el("p", "pool"); pl.appendChild(document.createTextNode("This week's pay pool: ")); pl.appendChild(el("b", null, s.pool.used + "% used")); pl.appendChild(document.createTextNode(s.pool.scale < 100 ? ". Pay this week is scaled to " + s.pool.scale + "% for everyone." : ". If it fills, everyone's pay is scaled down evenly.")); mb.parentNode.insertBefore(pl, mb.nextSibling); }
     var cb = $("claimbox"); cb.textContent = "";
     if ((s.claims || []).length) {
       cb.appendChild(el("h3", null, "Paydays")); var ul = el("ul", "claims");
@@ -538,13 +552,21 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   function pct(x) { return String(Math.round(x * 100000) / 1000) + "%"; }
   function crewTab(s, cb, inCrew) {
     var c = s.crew, st = c.settings || { first: 0.1, activeCredits: 500, holdDays: 14, countDays: 3 }, on = !!c.on;
-    var levels = c.levels || [], unlocked = c.depth === "all" ? 99 : (c.depth || 0), shown = Math.min(6, Math.max(4, levels.length + 1, unlocked === 99 ? 0 : unlocked));
+    var legsRule = st.legs === true;
+    var levels = c.levels || [], unlocked = c.depth === "all" ? 99 : (c.depth || 0), shown = st.levels ? st.levels : Math.min(6, Math.max(4, levels.length + 1, unlocked === 99 ? 0 : unlocked));
+    if (!legsRule) unlocked = shown;
+    $("crewlead").lastChild.textContent = " When they scan, you earn " + pct(st.first) + " on top of your own pay" + (shown >= 2 ? ", and " + pct(st.first / 2) + " from the people they bring in" : "") + ". Their pay never goes down.";
     var people = levels.reduce(function (t, l) { return t + l.people; }, 0);
     // the numbers
     var nb = el("div", "mine crewnums");
-    [[on ? M(c.mesos) : "Soon", on ? "crew mesos so far this week" : "Crew Pay starts counting"], [num(c.legs || 0), "active recruits this week"], [c.depth === "all" ? "All" : num(unlocked), "levels unlocked"], [num(people), people === 1 ? "person in your crew" : "people in your crew"]]
+    var nums = [[on ? M(c.mesos) : "Soon", on ? "crew mesos so far this week" : "Crew Pay starts counting"], [num(c.legs || 0), "active recruits this week"]];
+    if (legsRule) nums.push([c.depth === "all" ? "All" : num(unlocked), "levels unlocked"]);
+    nums.push([num(people), people === 1 ? "person in your crew" : "people in your crew"]);
+    if (!legsRule) nb.className = "mine";
+    nums
       .forEach(function (x) { var d = el("div"); d.appendChild(el("b", null, x[0])); d.appendChild(el("small", null, x[1])); nb.appendChild(d); });
     cb.appendChild(nb);
+    if (on && c.me && !c.me.active) cb.appendChild(el("p", "note", "Scan " + num(st.activeCredits) + " credits this week to earn from your crew. You're at " + num(c.me.credits) + "."));
     if (on && c.heldMesos > 0) cb.appendChild(el("p", "note", M(c.heldMesos) + " more is waiting on new recruits' first " + st.holdDays + " days. It's paid once those links clear."));
     if (!on) cb.appendChild(el("p", "note", "Everyone who joins your crew now stays in it, and counts from the first Crew Pay week."));
     // the rings: you in the middle, each level a ring with its share; unlocked rings lit
@@ -563,7 +585,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       li.appendChild(el("span", "dot")); mid.appendChild(el("b", null, "Level " + k + " · " + pct(st.first / Math.pow(2, k - 1))));
       mid.appendChild(el("small", null, " " + (k === 1 ? "people you bring in" : k === 2 ? "people they bring in" : "and so on down")));
       li.appendChild(mid);
-      var need = k <= 2 ? 1 : k <= 4 ? 2 : k <= 6 ? 3 : 4, more = need - (c.legs || 0);
+      var need = !legsRule ? 0 : k <= 2 ? 1 : k <= 4 ? 2 : k <= 6 ? 3 : 4, more = need - (c.legs || 0);
       li.appendChild(el("small", null, k <= unlocked ? (L.people ? num(L.people) + (L.people === 1 ? " person" : " people") + (L.active ? ", " + num(L.active) + " active" : "") : "nobody yet") : more + " more active recruit" + (more === 1 ? " unlocks" : "s unlock") + " this"));
       ul.appendChild(li);
     }
@@ -606,12 +628,12 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     for (k = 1; k <= 3; k++) rows2.push(M(ex * st.first / Math.pow(2, k - 1)));
     [
       "Only scanning pays. Bringing someone in pays nothing until they scan.",
-      "From each crew member's scanning pay, the next active person above them earns " + pct(st.first) + ", the next " + pct(st.first / 2) + ", then " + pct(st.first / 4) + ", halving each level.",
-      "Example: if your recruit is paid " + M(ex) + " mesos for a week of scanning, you earn " + rows2[0] + ", the person who brought you in earns " + rows2[1] + ", and the next person up " + rows2[2] + ". Your recruit's pay doesn't change.",
+      "From each crew member's scanning pay, the next active person above them earns " + pct(st.first) + " and the next " + pct(st.first / 2) + (shown > 2 ? ", then " + pct(st.first / 4) + ", halving each level." : "."),
+      "Example: if your recruit is paid " + M(ex) + " mesos for a week of scanning, you earn " + rows2[0] + " and the person who brought you in earns " + rows2[1] + (shown > 2 ? ", and the next person up " + rows2[2] : "") + ". Your recruit's pay doesn't change.",
       "Active means " + num(st.activeCredits) + " credits of your own scanning that week. Someone quiet for a week is skipped, and their share goes to the next active person above.",
-      "Width unlocks depth: 1 active recruit unlocks 2 levels, 2 unlock 4, 3 unlock 6, and 4 or more unlock every level.",
+      legsRule ? "Width unlocks depth: 1 active recruit unlocks 2 levels, 2 unlock 4, 3 unlock 6, and 4 or more unlock every level." : "Crew pay goes " + shown + " levels down: the people you bring in, and the people they bring in.",
       "A recruit counts once they're set up and have scanned on " + st.countDays + " separate days. New links wait " + st.holdDays + " days, then what they earned in that time is paid.",
-      "Crew pay is added to your Friday claim, shown as its own line. The weekly pool covers all pay together.",
+      "Crew pay is added to your Friday claim, shown as its own line. It has its own weekly pool: if crews earn more than it holds, crew pay is scaled down evenly. Scanning pay is never cut to pay crews.",
       "Anyone can join anyone's crew, once. After that only Maya can move someone. Two accounts for one person count as one, and pay nothing between them."
     ].forEach(function (x) { ol.appendChild(el("li", null, x)); });
     d.appendChild(ol); cb.appendChild(d);
