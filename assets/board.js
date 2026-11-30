@@ -6419,7 +6419,7 @@
       try { if (!visit) localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (visit || w !== "Windia" ? "?w=" + w.toLowerCase() : "") + location.hash); } catch (e) {}
       FRESH_KEYS = {}; FRESH_T = 0; DIRTY = false; SIDX = null; lastBuild = Date.now(); worldUi(); render(); ev("#world:" + w);
       if (cardOpen() && state.sel) renderItem();
-      snapRefresh(); if (!ALTW) freshPoll();
+      snapRefresh(); FRESH_T = 0; freshPoll();
     };
     if (WBOARD[w]) { apply(WBOARD[w]); return; }
     $("livetxt").textContent = "Loading"; $("livepill").classList.add("stale");
@@ -6468,13 +6468,14 @@
   var FRESH_KEYS = {}, FRESH_N = 0;
   function freshKey(s, i, u, q) { return String(s).toLowerCase() + "|" + i + "|" + u + "|" + q; }
   function freshApply(docs) {
-    if (!D || !D.snap || D.engine || hasRaw() || ALTW || !Array.isArray(docs)) return 0;
+    if (!D || !D.snap || D.engine || hasRaw() || !Array.isArray(docs)) return 0;
     var now = Date.now(), touched = [], added = 0;
+    // each world's board takes only its own fast rows: Windia's have no world label, Zenith's say Zenith (Nov 29 2026)
     docs.forEach(function (d) {
       if (!d || d.src !== "watcher-shop" || !Array.isArray(d.rows)) return;
       var by = String(d.who || "Guest").slice(0, 16);
       d.rows.forEach(function (r) {
-        if (!r || r.so || r.k === "b" || r.w || !r.s || !r.i || !(r.p > 0)) return;
+        if (!r || r.so || r.k === "b" || (ALTW ? r.w !== WORLD : r.w) || !r.s || !r.i || !(r.p > 0)) return;
         var sl = String(r.s).toLowerCase(); if (ownShop(sl)) return;
         var cn = canon(r.i), name = snapScroll(cn.n), i = D.byName[name];
         if (!i || !Array.isArray(i.asks)) return;
@@ -6531,10 +6532,11 @@
   }
   var FRESH_T = 0;
   function freshPoll() {
-    if (!D || !D.snap || hasRaw() || ALTW || document.hidden || Date.now() - FRESH_T < (DEALS_ON ? 12e3 : 18e3)) return;
+    if (!D || !D.snap || hasRaw() || document.hidden || Date.now() - FRESH_T < (DEALS_ON ? 12e3 : 18e3)) return;
     FRESH_T = Date.now();
+    var fw = ALTW ? "world=" + WORLD.toLowerCase() : "";
     // members ask with their sign-in and get the lane without the deal hold; everyone else gets the shared, cached copy
-    fetch("https://api.maplefm.gg/data/fast" + (DEALS_ON ? "?club=1" : ""), DEALS_ON ? { cache: "no-store", credentials: "include" } : { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    fetch("https://api.maplefm.gg/data/fast" + (DEALS_ON ? "?club=1" + (fw ? "&" + fw : "") : fw ? "?" + fw : ""), DEALS_ON ? { cache: "no-store", credentials: "include" } : { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (j && Array.isArray(j.docs)) { window.FM_FRESH = { at: Date.now(), n: freshApply(j.docs), total: FRESH_N }; }
     }).catch(function () {});
   }

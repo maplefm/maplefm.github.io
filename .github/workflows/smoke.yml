@@ -140,6 +140,13 @@ jobs:
           node tests/links-worker.mjs
           node tests/link-landing-ux.cjs chromium desktop
           node tests/link-landing-ux.cjs chromium phone
+      # Nov 29: Zenith Mega Deals post from the 15-second check, once across both paths, and each board takes only its
+      # own world's fast rows
+      - name: Zenith fast lane
+        run: |
+          python3 tests/zenith-fast.py
+          node tests/zenith-fast-worker.mjs
+          node tests/zenith-fresh-ux.cjs chromium
       # Nov 18: v2.0 data newer than maplestory.io (tools/gamepatch.json): new monsters reach the pages, changed
       # defense is never shown as fact, closed-test drop reports stay out
       - name: Patch data newer than the game files
