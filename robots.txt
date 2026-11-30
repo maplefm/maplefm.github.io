@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /admin/
 # account and API paths that live on api.maplefm.gg; crawlers find them in the board's scripts and try them here
 Disallow: /edit$
 Disallow: /release$
