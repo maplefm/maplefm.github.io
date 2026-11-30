@@ -5,6 +5,8 @@
 // rate for the character's world, claimed in one tap (Discord DM button or the Earn page) within 7 days, and handed
 // over in game by owner, who marks it paid from /admin/payouts. No dollar figure leaves the server.
 
+import { CREW_DEFAULTS, crewShares, unlockDepth, levelsBelow, lineOf } from "./crew.js";
+
 export const MESO = {
   from: "2026-11-30",          // the first week paid in mesos (Monday, Eastern)
   earnersFrom: "2026-12-07",   // from this week on, only set-up scanners earn (credits.py, /public/earners)
@@ -17,9 +19,10 @@ export const MESO = {
   minItems: 15,                // Cash Shop items needed for a day's rate to count
   maxMove: 0.2,                // the locked rate moves at most 20% a week
 };
-const DAY = 86400, CLAIM_TEXT = {
+const DAY = 86400;
+export const CLAIM_TEXT = {
   // Every message the bot sends about pay. Nothing goes out until owner approves these (KV earn:dm_ok).
-  open: (c) => `Your Club FM pay for ${c.label} is ready: **${fmtM(c.mesos)} mesos** to **${c.ign}** on ${c.world}. Tap Claim by ${c.by}.`,
+  open: (c) => `Your Club FM pay for ${c.label} is ready: **${fmtM(c.mesos)} mesos** to **${c.ign}** on ${c.world}. Tap Claim by ${c.by}.` + (c.crew > 0 ? `\nYour scanning: ${fmtM(c.mesos - c.crew)} · Your crew: ${fmtM(c.crew)}` : ""),
   setup: (c) => `You earned **${fmtM(c.mesos)} mesos** scanning for Club FM (${c.label}). Finish the 3 quick setup steps at maplefm.gg/earn by ${c.by} to claim it.`,
   remind: (c) => `Last day tomorrow: your ${fmtM(c.mesos)} mesos for ${c.label} expire if they're not claimed. Tap Claim to keep them.`,
   expired: (c) => `Your ${fmtM(c.mesos)} mesos for ${c.label} weren't claimed in 7 days, so they've expired. This week's scans are already counting toward next Friday.`,
@@ -42,6 +45,7 @@ async function tables(env) {
     env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS paylog (t INTEGER NOT NULL, who TEXT, what TEXT NOT NULL, acct TEXT, detail TEXT)"),
     env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS nxrate (day TEXT NOT NULL, world TEXT NOT NULL, rate INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, world))"),
   ]);
+  try { await env.INBOX_DB.prepare("ALTER TABLE claims ADD COLUMN crew INTEGER").run(); } catch (e) {}   // crew mesos inside mesos
   made = true;
 }
 async function plog(env, who, what, acct, detail) {
@@ -225,10 +229,39 @@ export async function payday(env, opts = {}) {
     if (r.owner || used.has(r.person) || !(Number(r.pays) > 0)) continue;
     pend.push({ person: r, usd: Math.min(MESO.usdCap, Number(r.pays)), world: "Windia", credits: r.credits || 0 });
   }
+  // Crew Pay (when pay.json crew.on, from crew.from): shares from each crew member's base pay, added on top
+  const cs = await crewSettings(env), crewUsd = new Map();
+  let watch = null;
+  if (cs.on && week.start >= cs.from) {
+    const admins = new Set(String(env.ADMIN_IDS || "").split(",").map((x) => x.trim()).filter(Boolean));
+    const usdOf = (id) => { const x = pend.find((y) => y.a && y.a.id === id); return x ? x.usd : 0; };
+    const { nodes, info } = await crewNodes(env, all, week, cs, usdOf, (id) => admins.has(id));
+    const cr = crewShares(nodes, cs);
+    for (const [id, v] of cr.crew) if (v > 0) crewUsd.set(id, v);
+    watch = crewWatch(nodes, info, cr, cs);
+    // shares across a held link wait in a bucket; a bucket pays out the first payday its link is clear, and is dropped
+    // if the link was flagged or removed
+    const hk = await env.ACCOUNTS.list({ prefix: "crewhold:" });
+    for (const k of hk.keys) {
+      // the bucket is keyed by the earner and the held link it waits on (the earner may sit several levels above)
+      const [up, child] = k.name.slice(9).split("|"), st = nodes.get(child) && nodes.get(up) && lineOf(nodes, child).includes(up) ? nodes.get(child).link : "gone";
+      if (st === "ok" && nodes.get(up).earns !== false) { crewUsd.set(up, (crewUsd.get(up) || 0) + (Number(await env.ACCOUNTS.get(k.name)) || 0)); if (!opts.dry) await env.ACCOUNTS.delete(k.name); }
+      else if (st !== "held" && !opts.dry) await env.ACCOUNTS.delete(k.name);
+    }
+    watch.crewUsd = [...crewUsd.values()].reduce((t, v) => t + v, 0); watch.share = watch.base ? watch.crewUsd / watch.base : 0;   // with released buckets
+    if (!opts.dry) {
+      for (const [key, v] of cr.held) { const kk = "crewhold:" + key, old = Number(await env.ACCOUNTS.get(kk)) || 0; await env.ACCOUNTS.put(kk, String(old + v)); }
+      for (const [id, x] of info) if (x.days.size) await env.ACCOUNTS.put("crewdays:" + id, JSON.stringify([...x.days].sort().slice(-60)));
+    }
+    // someone with crew pay but no scanning pay of their own this week still gets a claim (they were active, or
+    // crew pay wouldn't reach them)
+    for (const id of crewUsd.keys()) if (!pend.some((y) => y.a && y.a.id === id)) { const a = all.find((z) => z.id === id), st = await status(env, a); pend.push({ a, usd: 0, st, world: st.payTo ? st.payTo.world : "Windia", credits: 0 }); }
+  }
   // the weekly budget (owner, Nov 30 2026): all meso pay together is worth at most the week's budget (the $250 base,
   // higher only when Ko-fi support grows, as credits.py works it out). A bigger week scales everyone by one fraction.
   const budget = Number(week.math && week.math.weekly_budget) > 0 ? Number(week.math.weekly_budget) : MESO.budget;
-  const total = pend.reduce((s, x) => s + x.usd, 0), f = total > budget ? budget / total : 1;
+  const crewOf = (x) => (x.a && crewUsd.get(x.a.id)) || 0;
+  const total = pend.reduce((s, x) => s + x.usd + crewOf(x), 0), f = total > budget ? budget / total : 1;
   for (const x of pend) {
     const rate = rates[x.world].rate;
     if (x.person) {
@@ -237,25 +270,32 @@ export async function payday(env, opts = {}) {
       continue;
     }
     const carry = Number(await env.ACCOUNTS.get("carry:" + x.a.id)) || 0;
-    const mesos = Math.floor(x.usd * f * rate) + carry;
+    const crew = Math.floor(crewOf(x) * f * rate), mesos = Math.floor(x.usd * f * rate) + crew + carry;
     if (mesos <= 0) continue;
-    out.push({ week: week.start, acct: x.a.id, name: x.a.name, world: x.world, ign: x.st.payTo ? x.st.payTo.ign : "", credits: x.credits, mesos, rate, why: rates[x.world].why, scaled: f < 1,
+    out.push({ week: week.start, acct: x.a.id, name: x.a.name, world: x.world, ign: x.st.payTo ? x.st.payTo.ign : "", credits: x.credits, mesos, crew, rate, why: rates[x.world].why, scaled: f < 1,
       status: mesos < MESO.minClaim ? "rolled" : x.st.ready ? "open" : "setup" });
   }
-  if (opts.dry) return { week: week.start, label: label(week), rates, budget, total: Math.round(total * 100) / 100, scale: f, rows: out };
+  if (opts.dry) return { week: week.start, label: label(week), rates, budget, total: Math.round(total * 100) / 100, scale: f, crewOn: !!(cs.on && week.start >= cs.from), crewUsd: Math.round([...crewUsd.values()].reduce((a, b) => a + b, 0) * 100) / 100, watch, rows: out };
   const t = nowS();
   for (const r of out) {
     if (r.status === "rolled") { if (!r.acct.startsWith("p:")) await env.ACCOUNTS.put("carry:" + r.acct, String(r.mesos)); continue; }
     if (!r.acct.startsWith("p:")) await env.ACCOUNTS.delete("carry:" + r.acct);
-    await env.INBOX_DB.prepare("INSERT OR IGNORE INTO claims (week, acct, world, ign, credits, mesos, rate, status, t_open) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(r.week, r.acct, r.world, r.ign, r.credits, r.mesos, r.rate, r.status, t).run();
+    await env.INBOX_DB.prepare("INSERT OR IGNORE INTO claims (week, acct, world, ign, credits, mesos, rate, status, t_open, crew) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(r.week, r.acct, r.world, r.ign, r.credits, r.mesos, r.rate, r.status, t, r.crew || 0).run();
     if (r.acct.startsWith("p:")) continue;
-    const ctx = { label: label(week), mesos: r.mesos, ign: r.ign, world: r.world, by: byDate(t) };
+    const ctx = { label: label(week), mesos: r.mesos, crew: r.crew || 0, ign: r.ign, world: r.world, by: byDate(t) };
     const how = await dm(env, r.acct, r.status === "open" ? CLAIM_TEXT.open(ctx) : CLAIM_TEXT.setup(ctx), r.status === "open" ? claimBtn(r.week) : []);
     await env.INBOX_DB.prepare("UPDATE claims SET dm = ? WHERE week = ? AND acct = ?").bind(how, r.week, r.acct).run();
   }
   for (const w of WORLDS) await env.ACCOUNTS.put("nxlock:" + w, JSON.stringify({ rate: rates[w].rate, week: week.start, why: rates[w].why }));
   await env.ACCOUNTS.put(doneKey, String(t));
-  await plog(env, "cron", "payday", "", { week: week.start, n: out.length, rates, budget, total, scale: f });
+  await plog(env, "cron", "payday", "", { week: week.start, n: out.length, rates, budget, total, scale: f, watch });
+  // owner's payday note (Part H of Crew Pay): only once Crew Pay is on, so nothing changes before then
+  if (watch) {
+    const wr = rates.Windia.rate, lines = [`Payday for ${label(week)}: ${out.filter((r) => r.status !== "rolled").length} claims, pool used ${Math.round(Math.min(1, total / budget) * 100)}%${f < 1 ? `, everyone scaled to ${Math.round(f * 100)}%` : ""}.`,
+      `Crew pay: ${fmtM(watch.crewUsd * f * wr)} mesos, ${Math.round(watch.share * 1000) / 10}% of scanning pay. Biggest crew: ${watch.bigName} with ${watch.bigSize}. Biggest crew payout: ${fmtM(watch.topUsd * f * wr)} to ${watch.topName}.`]
+      .concat(watch.alerts.map((x) => "Watch: " + x));
+    for (const id of String(env.ADMIN_IDS || "").split(",").map((x) => x.trim()).filter(Boolean)) await dm(env, id, lines.join("\n"));
+  }
   return { week: week.start, rows: out };
 }
 // claims waiting on setup open once setup is done; reminders the day before; expiry after 7 days
@@ -263,7 +303,7 @@ async function sweep(env) {
   await tables(env);
   const t = nowS(), r = await env.INBOX_DB.prepare("SELECT * FROM claims WHERE status IN ('open', 'setup', 'unowned')").all();
   for (const c of r.results || []) {
-    const ctx = { label: c.week, mesos: c.mesos, ign: c.ign, world: c.world, by: byDate(c.t_open) };
+    const ctx = { label: c.week, mesos: c.mesos, crew: c.crew || 0, ign: c.ign, world: c.world, by: byDate(c.t_open) };
     if (t - c.t_open > MESO.claimDays * DAY) {
       await env.INBOX_DB.prepare("UPDATE claims SET status = 'expired' WHERE week = ? AND acct = ?").bind(c.week, c.acct).run();
       await plog(env, "cron", "expired", c.acct, { week: c.week, mesos: c.mesos });
@@ -402,6 +442,134 @@ export async function crewJoin(env, me, code, how, H) {
   return { ok: true, crew: who ? { name: who.name } : null };
 }
 
+// ---------------------------------------------------------------- Crew Pay: settings, the tree, payday shares
+let CS = null, CS_AT = 0;
+export async function crewSettings(env) {
+  if (CS && Date.now() - CS_AT < 300e3) return CS;
+  const r = await fetch((env.SITE || "https://maplefm.gg") + "/data/pay.json", { cf: { cacheTtl: 300 } }).catch(() => null);
+  const j = r && r.ok ? await r.json().catch(() => null) : null, c = (j && j.crew) || {};
+  const map = { on: "on", from: "from", first: "first", active_credits: "activeCredits", hold_days: "holdDays", new_discord_days: "newDiscordDays", count_days: "countDays", weekly_most: "weeklyMost", match: "match", budget_share: "budgetShare", depth: "depth" };
+  CS = Object.assign({}, CREW_DEFAULTS); for (const [k, v] of Object.entries(map)) if (c[k] !== undefined) CS[v] = c[k];
+  CS_AT = Date.now(); return CS;
+}
+// two scanners the health check saw reading the same shops at the same minutes ("... (7dae) and smurp (f357) read
+// the same 12 shops ..."): a crew link between their accounts is flagged
+let HP = null, HP_AT = 0;
+async function healthPairs() {
+  if (HP && Date.now() - HP_AT < 600e3) return HP;
+  const r = await fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/health.json", { cf: { cacheTtl: 300 } }).catch(() => null);
+  const j = r && r.ok ? await r.json().catch(() => null) : null; HP = new Set();
+  for (const f of (j && j.flags) || []) { const m = String(f).match(/\(([0-9a-f]{4})\)[^(]*\(([0-9a-f]{4})\)[^.]*read the same/); if (m) { HP.add(m[1] + "|" + m[2]); HP.add(m[2] + "|" + m[1]); } }
+  HP_AT = Date.now(); return HP;
+}
+const tagsOf = (a) => (a.watchers || []).map((w) => String(w.hid).slice(0, 4));
+// a link's state: "flagged" (admin flag, a Discord account under newDiscordDays old at joining, or the two accounts'
+// scanners seen as one person), "held" (under holdDays old, not cleared), else "ok"
+export function linkState(a, up, s, pairs, nowSec) {
+  if (!a.crew || !a.crew.by) return "ok";
+  if (a.crew.cleared) return "ok";
+  if (a.crew.flag) return "flagged";
+  if (a.discordCreated && a.crew.at && a.crew.at - a.discordCreated < s.newDiscordDays * DAY) return "flagged";
+  if (up && pairs) for (const x of tagsOf(a)) for (const y of tagsOf(up)) if (pairs.has(x + "|" + y)) return "flagged";
+  if (a.crew.at && nowSec - a.crew.at < s.holdDays * DAY) return "held";
+  return "ok";
+}
+function linkWhy(a, up, s, pairs, nowSec) {
+  const st = linkState(a, up, s, pairs, nowSec);
+  if (st === "flagged") return a.crew.flag ? "flagged by Maya" : a.discordCreated && a.crew.at - a.discordCreated < s.newDiscordDays * DAY ? "new Discord account" : "same scanner as their recruiter";
+  if (st === "held") return "held until " + new Date((a.crew.at + s.holdDays * DAY) * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+  return "";
+}
+async function scanDays(env, a, weekRows) {
+  const have = new Set((await env.ACCOUNTS.get("crewdays:" + a.id, "json")) || []);
+  for (const r of weekRows || []) for (const [d, v] of Object.entries(r.days || {})) if (Number(v) > 0) have.add(d);
+  return have;
+}
+// the crew tree for a week: every account, its base pay (dollar terms, before the pool) and whether it's active,
+// set up, counted and how its link stands. Owner (admin) accounts never earn.
+async function crewNodes(env, all, week, s, usdOf, isAdminId) {
+  const nodes = new Map(), byId = new Map(all.map((a) => [a.id, a])), pairs = await healthPairs(), t = nowS(), info = new Map();
+  for (const a of all) {
+    const mine = rowsFor(week, a), rows = mine.filter((r) => !r.owner), st = await status(env, a);
+    const credits = rows.reduce((x, r) => x + (r.credits || 0), 0), days = await scanDays(env, a, rows);
+    const up = a.crew && a.crew.by && byId.has(a.crew.by) ? a.crew.by : null;
+    const n = { up, usd: usdOf(a.id) || 0, active: st.ready && credits >= s.activeCredits, earns: !isAdminId(a.id) && !mine.some((r) => r.owner), counted: st.ready && days.size >= s.countDays, link: up ? linkState(a, byId.get(up), s, pairs, t) : "ok" };
+    nodes.set(a.id, n); info.set(a.id, { a, st, credits, days, why: up ? linkWhy(a, byId.get(up), s, pairs, t) : "" });
+  }
+  return { nodes, info };
+}
+
+// Part H scale watch: what owner sees each payday instead of caps
+export function crewWatch(nodes, info, cr, s) {
+  const base = [...nodes.values()].reduce((t, n) => t + (n.usd || 0), 0), crewUsd = [...cr.crew.values()].reduce((t, v) => t + v, 0);
+  const kids = new Map(); for (const [id, n] of nodes) if (n.up) { if (!kids.has(n.up)) kids.set(n.up, []); kids.get(n.up).push(id); }
+  const size = (id) => levelsBelow(nodes, id).reduce((t, l) => t + l.people, 0);
+  let bigId = null, bigSize = 0; for (const id of kids.keys()) { const z = size(id); if (z > bigSize) { bigSize = z; bigId = id; } }
+  let topId = null, topUsd = 0; for (const [id, v] of cr.crew) if (v > topUsd) { topUsd = v; topId = id; }
+  const nm = (id) => id && info.get(id) ? crewName(info.get(id).a) : "nobody", alerts = [], week = Date.now() / 1000 - 7 * DAY;
+  if (base && crewUsd / base > 0.15) alerts.push(`crew pay is ${Math.round(crewUsd / base * 100)}% of scanning pay (mark: 15%)`);
+  for (const [id, v] of cr.crew) { const own = nodes.get(id).usd || 0; if (v > 3 * own) alerts.push(`${nm(id)} earned ${own ? Math.round(v / own * 10) / 10 + " times" : "crew pay with no"} their own scanning pay (mark: 3 times)`); }
+  for (const [id, ks] of kids) {
+    const fresh = ks.filter((k) => { const a = info.get(k).a; return a.crew && a.crew.at > week; }).length;
+    if (fresh > 20) alerts.push(`${nm(id)}'s crew grew by ${fresh} this week (mark: 20)`);
+    const fl = ks.filter((k) => nodes.get(k).link === "flagged").length;
+    if (fl >= 3) alerts.push(`${fl} flagged links in ${nm(id)}'s crew`);
+  }
+  return { base, crewUsd, share: base ? crewUsd / base : 0, bigName: nm(bigId), bigSize, topName: nm(topId), topUsd, alerts: alerts.slice(0, 8) };
+}
+// the crew tree for the week now running, worked out the way payday will (before the weekly pool): for the Crew
+// tab, /crew and owner's crew page. Cached a minute.
+let CV = null, CV_AT = 0;
+export async function crewWeek(env) {
+  if (CV && Date.now() - CV_AT < 60e3) return CV;
+  const s = await crewSettings(env), c = await credits(env), all = await accts(env);
+  const week = c && (c.weeks || []).find((w) => w.current) || null;
+  const admins = new Set(String(env.ADMIN_IDS || "").split(",").map((x) => x.trim()).filter(Boolean));
+  const usd = new Map();
+  for (const a of all) { const rows = rowsFor(week, a).filter((r) => !r.owner); usd.set(a.id, Math.min(MESO.usdCap, rows.reduce((t, r) => t + (Number(r.pays) || 0), 0))); }
+  const { nodes, info } = await crewNodes(env, all, week, s, (id) => usd.get(id) || 0, (id) => admins.has(id));
+  const cr = crewShares(nodes, s);
+  CV = { s, week: week && week.start, nodes, info, cr, byId: new Map(all.map((a) => [a.id, a])) }; CV_AT = Date.now();
+  return CV;
+}
+// one person's crew, for the Crew tab and /crew: their direct recruits by name, deeper levels as counts only
+export async function crewFor(env, me) {
+  const v = await crewWeek(env), n = v.nodes.get(me.id);
+  const st = await status(env, me), rate = (await rateNow(env, st.payTo ? st.payTo.world : "Windia")).rate;
+  const kids = [...v.nodes.entries()].filter(([, x]) => x.up === me.id).map(([id]) => id);
+  const recruits = kids.map((id) => { const x = v.nodes.get(id), i = v.info.get(id);
+    const state = x.link === "flagged" ? "check" : x.link === "held" ? "held" : !i.st.ready ? "setup" : !x.counted ? "new" : x.active ? "active" : "quiet";
+    return { name: crewName(i.a), state, why: i.why, credits: Math.round(i.credits), days: i.days.size, joined: i.a.crew && i.a.crew.at };
+  }).sort((a, b) => b.credits - a.credits || String(a.name).localeCompare(String(b.name)));
+  const heldUsd = [...v.cr.held.entries()].filter(([k]) => k.startsWith(me.id + "|")).reduce((t, [, x]) => t + x, 0);
+  let bucket = 0; const hk = await env.ACCOUNTS.list({ prefix: "crewhold:" + me.id + "|" }); for (const k of hk.keys) bucket += Number(await env.ACCOUNTS.get(k.name)) || 0;
+  const legs = v.cr.legs.get(me.id) || 0, depth = v.cr.depth.get(me.id) || 0;
+  return {
+    on: !!v.s.on, from: v.s.from, code: await crewCode(env, me), week: v.week,
+    settings: { first: v.s.first, activeCredits: v.s.activeCredits, holdDays: v.s.holdDays, countDays: v.s.countDays },
+    me: { active: !!(n && n.active), counted: !!(n && n.counted), credits: Math.round(v.info.get(me.id) ? v.info.get(me.id).credits : 0) },
+    mesos: Math.floor((v.cr.crew.get(me.id) || 0) * rate), heldMesos: Math.floor((heldUsd + bucket) * rate),
+    legs, depth: depth === Infinity ? "all" : depth, nextUnlock: legs >= 4 ? null : legs + 1,
+    levels: levelsBelow(v.nodes, me.id).slice(0, 12), recruits,
+  };
+}
+
+// /crew in Discord: your link and this week's crew, shown only to you
+export const CREW_TEXT = {
+  none: () => "Crew Pay is for people who scan for Club FM. Set up at <https://maplefm.gg/earn> and your crew link shows here.",
+  mine: (c) => `**Your crew link:** <https://maplefm.gg/earn?r=${c.code}>\n` + (c.on
+    ? `Crew mesos this week so far: **${fmtM(c.mesos)}**${c.heldMesos > 0 ? ` (plus ${fmtM(c.heldMesos)} waiting on new links)` : ""}\nActive recruits this week: **${c.legs}** · Levels unlocked: **${c.depth}**`
+    : `Crew Pay hasn't started yet. Everyone who joins your crew now stays in it, and counts from the first Crew Pay week.`)
+    + `\nMore at <https://maplefm.gg/earn#crew>`,
+};
+export async function crewCommand(env, it) {
+  const uid = String((it.member && it.member.user && it.member.user.id) || (it.user && it.user.id) || "");
+  const a = uid && await env.ACCOUNTS.get("acct:" + uid, "json");
+  const st = a && await status(env, a);
+  const content = a && st.scanned ? CREW_TEXT.mine(await crewFor(env, a)) : CREW_TEXT.none();
+  return { type: 4, data: { content, flags: 64, allowed_mentions: { parse: [] } } };
+}
+
 // ---------------------------------------------------------------- routes
 export async function earnRoute(req, env, url, H) {
   const p = url.pathname, me = await H.whoami(req, env);
@@ -435,7 +603,8 @@ export async function earnRoute(req, env, url, H) {
     await tables(env);
     const cl = await env.INBOX_DB.prepare("SELECT week, world, ign, mesos, status, t_open, t_claim, t_paid FROM claims WHERE acct = ? ORDER BY week DESC LIMIT 6").bind(me.id).all();
     out.claims = (cl.results || []).map((x) => Object.assign(x, { by: byDate(x.t_open) }));
-    out.crew = { code: await crewCode(env, me), in: null };
+    out.crew = st.scanned ? await crewFor(env, me) : { code: await crewCode(env, me) };
+    out.crew.in = null;
     if (me.crew && me.crew.by) { const up = await env.ACCOUNTS.get("acct:" + me.crew.by, "json"); out.crew.in = { name: up ? crewName(up) : "a scanner", at: me.crew.at }; }
     return J(out);
   }
@@ -548,6 +717,36 @@ async function admin(req, env, url, me, H) {
     const r = await crewJoin(env, a, b.code || null, "admin");
     if (!r.error) await plog(env, me.id, "crew-move", a.id, { to: b.code || null, note: String(b.note || "").slice(0, 120) });
     return J(r, r.error ? 400 : 200);
+  }
+  if (p === "/admin/payouts/crewtree") {
+    const v = await crewWeek(env), rate = (await rateNow(env, "Windia")).rate, rows = [];
+    let base = 0, crew = 0;
+    for (const [id, n] of v.nodes) {
+      const i = v.info.get(id); base += n.usd; crew += v.cr.crew.get(id) || 0;
+      if (!n.up && !v.cr.legs.get(id) && ![...v.nodes.values()].some((x) => x.up === id)) continue;   // not in any crew
+      rows.push({ id, name: i.a.name, ign: crewName(i.a), up: n.up, upName: n.up ? crewName(v.info.get(n.up).a) : "", link: n.link, why: i.why, active: n.active, counted: n.counted, earns: n.earns, credits: Math.round(i.credits), mesos: Math.floor(n.usd * rate), crewMesos: Math.floor((v.cr.crew.get(id) || 0) * rate), legs: v.cr.legs.get(id) || 0, at: i.a.crew && i.a.crew.at, cleared: !!(i.a.crew && i.a.crew.cleared) });
+    }
+    return J({ on: !!v.s.on, from: v.s.from, week: v.week, settings: v.s, rate, baseMesos: Math.floor(base * rate), crewMesos: Math.floor(crew * rate), share: base ? crew / base : 0, rows });
+  }
+  if (p === "/admin/payouts/crewlink" && req.method === "POST") {
+    // clear a held or flagged link (it pays from now, and its held bucket pays next Friday), flag one, or take
+    // someone out of crews entirely (their recruits move up to the person above them)
+    const a = await env.ACCOUNTS.get("acct:" + String(b.acct || ""), "json"), act = String(b.act || ""), note = String(b.note || "").slice(0, 120);
+    if (!a) return J({ error: "account not found" }, 404);
+    if (act === "clear" || act === "flag") {
+      if (!a.crew || !a.crew.by) return J({ error: "not in a crew" }, 400);
+      if (act === "clear") { a.crew.cleared = nowS(); delete a.crew.flag; } else { a.crew.flag = nowS(); delete a.crew.cleared; }
+      await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
+    } else if (act === "remove") {
+      const up = a.crew && a.crew.by || null, all = await accts(env), moved = [];
+      for (const k of all) if (k.crew && k.crew.by === a.id) { k.crew = Object.assign({}, k.crew, { by: up, moved: nowS() }); if (!up) k.crew = null; await env.ACCOUNTS.put("acct:" + k.id, JSON.stringify(k)); moved.push(k.id); }
+      a.crew = null; a.crewOut = nowS(); await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
+      const hk = await env.ACCOUNTS.list({ prefix: "crewhold:" }); for (const k of hk.keys) if (k.name.includes(a.id)) await env.ACCOUNTS.delete(k.name);
+      await plog(env, me.id, "crew-remove", a.id, { up, moved, note });
+      CV = null; return J({ ok: true, moved: moved.length });
+    } else return J({ error: "act must be clear, flag or remove" }, 400);
+    await plog(env, me.id, "crew-" + act, a.id, { note }); CV = null;
+    return J({ ok: true });
   }
   if (p === "/admin/payouts/run" && req.method === "POST") return J(await payday(env, { dry: !!b.dry }));
   if (p === "/admin/payouts/dmok" && req.method === "POST") { if (b.on) await env.ACCOUNTS.put("earn:dm_ok", String(nowS())); else await env.ACCOUNTS.delete("earn:dm_ok"); await plog(env, me.id, "dm_ok", "", { on: !!b.on }); return J({ ok: true }); }

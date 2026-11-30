@@ -21,7 +21,7 @@ import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memb
 import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
-import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin } from "./earn.js";
+import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
 import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId, channelByName, chPost } from "./market.js";
 const DISCORD = "https://discord.com/api/v10";
 const COOKIE = "fm_session";
@@ -1879,6 +1879,7 @@ async function interactions(req, env) {
   const it = JSON.parse(body);
   if (it.type === 1) return json({ type: 1 });
   if (it.type === 3 && it.data && /^fm(claim|usual):/.test(String(it.data.custom_id || ""))) return json(await earnInteraction(env, it));
+  if (it.type === 2 && it.data && it.data.name === "crew") return json(await crewCommand(env, it));
   const opt = ((it.data && it.data.options) || []).find((o) => o.name === "item");
   const q = opt ? String(opt.value || "") : "";
   if (it.type === 4 && it.data && it.data.name === "build") return json(await buildChoices(it));
@@ -3714,6 +3715,9 @@ async function setupCommands(env) {
         { type: 3, name: "ign", description: "Your in-game name (saved from the site if you set one)", required: false },
         { type: 3, name: "stats", description: "Equip stats, like +5 ATT", required: false },
         { type: 3, name: "note", description: "Anything a buyer should know", required: false }] }];
+  // /crew goes live with Crew Pay (pay.json crew.on); until then it isn't registered
+  const cs = await crewSettings(env).catch(() => null);
+  if (cs && cs.on) cmds.push({ name: "crew", description: "Your Club FM crew link and this week's crew mesos (only you see it)", integration_types: [0, 1], contexts: [0, 1, 2] });
   const g = await fetch(DISCORD + "/applications/" + APP_ID + "/commands", { method: "PUT", headers: H, body: JSON.stringify(cmds) });
   const clear = await fetch(DISCORD + "/applications/" + APP_ID + "/guilds/" + GUILD + "/commands", { method: "PUT", headers: H, body: "[]" });
   const inst = { scopes: ["applications.commands"], permissions: "0" };
