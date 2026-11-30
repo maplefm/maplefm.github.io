@@ -301,8 +301,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     <div class="herobtn" id="herobtn"><a class="btnx" id="hstart" href="#setup">Start earning</a></div>
   </div>
   <div class="strip" id="strip">
-    <div class="gold"><b id="r100">…</b><small>mesos per 100 credits today</small></div>
-    <div><b id="rcap">…</b><small>most a person earns a week</small></div>
+    <div class="gold"><b id="r100" class="mz">…</b><small>mesos per 100 credits today</small></div>
+    <div><b id="rcap" class="mz">…</b><small>most a person earns a week</small></div>
     <div><b>Friday</b><small>payday, for the week before</small></div>
   </div>
   <details class="ratebox" id="ratebox" hidden>
@@ -432,6 +432,19 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function M(n) { n = Math.round(n || 0); return n >= 1e6 ? (Math.round(n / 1e4) / 100) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n.toLocaleString("en-US"); }
   function num(n) { return Math.round(n || 0).toLocaleString("en-US"); }
+  // the meso icon after every meso amount (owner, Nov 30): amounts in tiles get class mz directly; amounts inside
+  // sentences ("600K mesos", "31,818 mesos") are found and wrapped here
+  var MZRE = /(\d[\d,]*(?:\.\d+)?[KM]?)(?= (?:crew )?mesos\b)/g;
+  function mzify(root) {
+    if (!root) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), list = [], n;
+    while ((n = w.nextNode())) { MZRE.lastIndex = 0; if (MZRE.test(n.nodeValue) && !(n.parentNode.closest && n.parentNode.closest(".mz,script,style"))) list.push(n); }
+    list.forEach(function (t) {
+      var f = document.createDocumentFragment(), str = t.nodeValue, last = 0; MZRE.lastIndex = 0; var m;
+      while ((m = MZRE.exec(str))) { f.appendChild(document.createTextNode(str.slice(last, m.index))); f.appendChild(el("span", "mz", m[1])); last = m.index + m[1].length; }
+      f.appendChild(document.createTextNode(str.slice(last))); t.parentNode.replaceChild(f, t);
+    });
+  }
   function post(path, body) { return fetch(API + path, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
 
   // what 100 credits pays today, in mesos, for everyone
@@ -442,8 +455,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     var rt = ["Windia", "Zenith"].filter(function (k) { return j[k] && j[k].per1kNX; }).map(function (k) { return "1,000 NX : " + num(j[k].per1kNX) + " mesos on " + k; });
     if (rt.length) { $("ratetxt").textContent = rt.join(" · "); $("ratebox").hidden = false; }
     var o = $("payrules"); o.textContent = "";
-    ["Pay is in mesos, worked out each Friday at the Cash Shop rate: what 1,000 NX of Cash Shop items sells for on the Free Market" + (w.per1kNX ? " (about " + M(w.per1kNX) + " today)" : "") + ".",
-     "100 credits pays " + (w.per100 ? M(w.per100) : "…") + " mesos today, up to " + (w.cap ? M(w.cap) : "…") + " a week per person. The rate follows the market and moves at most 20% a week.",
+    ["Pay is in mesos, worked out each Friday at the Cash Shop rate: what 1,000 NX of Cash Shop items sells for on the Free Market" + (w.per1kNX ? " (about " + M(w.per1kNX) + " mesos today)" : "") + ".",
+     "100 credits pays " + (w.per100 ? M(w.per100) : "…") + " mesos today, up to " + (w.cap ? M(w.cap) : "…") + " mesos a week per person. The rate follows the market and moves at most 20% a week.",
      "Each world is paid in its own mesos at its own rate.",
      "Weeks run Monday to Sunday, Eastern. Friday's message from the Club FM bot has a Claim button; claim within 7 days or that week expires.",
      "Under 50K mesos in a week rolls into the next one.",
@@ -451,6 +464,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
      "Pay unlocks once your scans pass 500 credits, all time.",
      "A sale counts once, when another scanner or a stream also saw it. Your own sales count half. Two scanners on one person count as one.",
      "Maya sends claimed mesos in game to your character within 3 days."].forEach(function (x) { o.appendChild(el("li", null, x)); });
+    mzify(document.body);
   }).catch(function () {});
 
   // ---------------------------------------------------------------- crew invites (maplefm.gg/earn?r=CODE)
@@ -490,7 +504,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     $("mine").hidden = !s.scanned; $("rank").hidden = !(s.scanned && (s.board || []).length);
     if (!s.scanned) return;
     var w = s.week || {}, mb = $("minebox"); mb.textContent = "";
-    [[M(w.mesos), "mesos so far this week"], [num(w.credits), "credits this week"], [num(w.hovers), "equips hovered, 2 credits each"]].forEach(function (x) { var d = el("div"); d.appendChild(el("b", null, x[0])); d.appendChild(el("small", null, x[1])); mb.appendChild(d); });
+    [[M(w.mesos), "mesos so far this week", "mz"], [num(w.credits), "credits this week"], [num(w.hovers), "equips hovered, 2 credits each"]].forEach(function (x) { var d = el("div"); d.appendChild(el("b", x[2] || null, x[0])); d.appendChild(el("small", null, x[1])); mb.appendChild(d); });
     var pl = mb.nextElementSibling && mb.nextElementSibling.className === "pool" ? mb.nextElementSibling : null; if (pl) pl.remove();
     if (s.pool) { pl = el("p", "pool"); pl.appendChild(document.createTextNode("This week's pay pool: ")); pl.appendChild(el("b", null, s.pool.used + "% used")); pl.appendChild(document.createTextNode(s.pool.scale < 100 ? ". Pay this week is scaled to " + s.pool.scale + "% for everyone." : ". If it fills, everyone's pay is scaled down evenly.")); mb.parentNode.insertBefore(pl, mb.nextSibling); }
     var cb = $("claimbox"); cb.textContent = "";
@@ -519,7 +533,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     rows.slice(0, SHOWALL ? rows.length : 8).forEach(function (r, i) {
       var tr = el("tr", (i === 0 ? "top1" : "") + (r.me ? " me" : "")); tr.appendChild(el("td", null, i + 1));
       var nm = el("td"); nm.appendChild(el("b", null, r.name)); nm.appendChild(el("small", null, num(r.credits) + " credits")); tr.appendChild(nm);
-      [[M(r.mesos), ""], [num(r.sales), ""], [num(r.hovers), "wide"]].forEach(function (x) { var td = el("td", x[1]); td.appendChild(el("b", null, x[0])); tr.appendChild(td); });
+      [[M(r.mesos), "", "mz"], [num(r.sales), ""], [num(r.hovers), "wide"]].forEach(function (x) { var td = el("td", x[1]); td.appendChild(el("b", x[2] || null, x[0])); tr.appendChild(td); });
       t.appendChild(tr);
     });
     var sa = $("showall"); sa.hidden = rows.length <= 8; sa.textContent = SHOWALL ? "Show the top 8" : "Show all " + rows.length; sa.onclick = function () { SHOWALL = !SHOWALL; draw(); };
@@ -559,15 +573,15 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     var people = levels.reduce(function (t, l) { return t + l.people; }, 0);
     // the numbers
     var nb = el("div", "mine crewnums");
-    var nums = [[on ? M(c.mesos) : "Soon", on ? "crew mesos so far this week" : "Crew Pay starts counting"], [num(c.legs || 0), "active recruits this week"]];
+    var nums = [[on ? M(c.mesos) : "Soon", on ? "crew mesos so far this week" : "Crew Pay starts counting", on ? "mz" : ""], [num(c.legs || 0), "active recruits this week"]];
     if (legsRule) nums.push([c.depth === "all" ? "All" : num(unlocked), "levels unlocked"]);
     nums.push([num(people), people === 1 ? "person in your crew" : "people in your crew"]);
     if (!legsRule) nb.className = "mine";
     nums
-      .forEach(function (x) { var d = el("div"); d.appendChild(el("b", null, x[0])); d.appendChild(el("small", null, x[1])); nb.appendChild(d); });
+      .forEach(function (x) { var d = el("div"); d.appendChild(el("b", x[2] || null, x[0])); d.appendChild(el("small", null, x[1])); nb.appendChild(d); });
     cb.appendChild(nb);
     if (on && c.me && !c.me.active) cb.appendChild(el("p", "note", "Scan " + num(st.activeCredits) + " credits this week to earn from your crew. You're at " + num(c.me.credits) + "."));
-    if (on && c.heldMesos > 0) cb.appendChild(el("p", "note", M(c.heldMesos) + " more is waiting on new recruits' first " + st.holdDays + " days. It's paid once those links clear."));
+    if (on && c.heldMesos > 0) cb.appendChild(el("p", "note", M(c.heldMesos) + " mesos more are waiting on new recruits' first " + st.holdDays + " days. They're paid once those links clear."));
     if (!on) cb.appendChild(el("p", "note", "Everyone who joins your crew now stays in it, and counts from the first Crew Pay week."));
     // the rings: you in the middle, each level a ring with its share; unlocked rings lit
     var g = el("div", "crewgrid"), svg = sv("svg", { viewBox: "0 0 240 240", width: "100%", role: "img", "aria-label": "Your crew rings: " + (c.depth === "all" ? "all" : unlocked) + " levels unlocked", "class": "rings" });
@@ -629,7 +643,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     [
       "Only scanning pays. Bringing someone in pays nothing until they scan.",
       "From each crew member's scanning pay, the next active person above them earns " + pct(st.first) + " and the next " + pct(st.first / 2) + (shown > 2 ? ", then " + pct(st.first / 4) + ", halving each level." : "."),
-      "Example: if your recruit is paid " + M(ex) + " mesos for a week of scanning, you earn " + rows2[0] + " and the person who brought you in earns " + rows2[1] + (shown > 2 ? ", and the next person up " + rows2[2] : "") + ". Your recruit's pay doesn't change.",
+      "Example: if your recruit is paid " + M(ex) + " mesos for a week of scanning, you earn " + rows2[0] + " mesos and the person who brought you in earns " + rows2[1] + " mesos" + (shown > 2 ? ", and the next person up " + rows2[2] + " mesos" : "") + ". Your recruit's pay doesn't change.",
       "Active means " + num(st.activeCredits) + " credits of your own scanning that week. Someone quiet for a week is skipped, and their share goes to the next active person above.",
       legsRule ? "Width unlocks depth: 1 active recruit unlocks 2 levels, 2 unlock 4, 3 unlock 6, and 4 or more unlock every level." : "Crew pay goes " + shown + " levels down: the people you bring in, and the people they bring in.",
       "A recruit counts once they're set up and have scanned on " + st.countDays + " separate days. New links wait " + st.holdDays + " days, then what they earned in that time is paid.",
@@ -646,7 +660,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   $("tab-scan").onclick = function () { tab("scan"); try { history.replaceState(null, "", "#mine"); } catch (e) {} };
   $("tab-crew").onclick = function () { tab("crew"); try { history.replaceState(null, "", "#crew"); } catch (e) {} };
   if (location.hash === "#crew") { tab("crew"); setTimeout(function () { var m = $("mine"); if (m && !m.hidden) m.scrollIntoView(); }, 600); }
-  function load() { return fetch(API + "/earn/status", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (j) { ST = j; draw(); }).catch(function () { draw(); }); }
+  function load() { return fetch(API + "/earn/status", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (j) { ST = j; draw(); mzify(document.body); }).catch(function () { draw(); }); }
   load();
   // the account page counts a scanner as linked a minute or two after its first start: check again while setting up
   setInterval(function () { if (ST && ST.signedIn && !ST.ready && document.visibilityState === "visible") load(); }, 30000);
