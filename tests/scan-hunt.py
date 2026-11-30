@@ -26,10 +26,10 @@ rows = [r("SomeName", "Work Gloves", 2500000, now - 300),                       
         r("SlotsOnly", "Work Gloves", 650000, now - 100, x={"SLOTS": 5})]                    # slots alone isn't a full read
 json.dump([{"at": "x", "src": "watcher-shop", "who": "A", "rows": rows}], open(os.path.join(data, "watcher.json"), "w"))
 json.dump([{"at": "x", "src": "watcher-shop", "who": "P", "rows": [r("ZenSeller", "Work Gloves", 4000000, now - 100, w="Zenith")]}], open(os.path.join(data, "inbox-zenith.json"), "w"))
-summ = {"rows": [{"item": "Work Gloves", "typ": 2000}]}
+summ = {"rows": [{"item": "Work Gloves", "typ": 2000, "basis": "clean"}]}
 L = hunt.build(data, summ, ROOT)
 names = [e["seller"] for e in L]
-ok("an unread copy still up is listed, in the asked shape", L and L[0] == {"seller": "SomeName", "channel": 5, "room": 12, "item": "Work Gloves", "price": 2500000, "seen": now - 300}, L[:1])
+ok("an unread copy still up is listed, in the asked shape", L and L[0] == {"seller": "SomeName", "channel": 5, "room": 12, "item": "Work Gloves", "price": 2500000, "seen": now - 300, "clean": 2000, "read": None, "statItem": True}, L[:1])
 ok("a full stats read takes it off", "ReadOne" not in names, names)
 ok("a sale takes it off", "SoldOne" not in names, names)
 ok("the shop seen again without it takes it off", "GoneOne" not in names, names)
