@@ -1962,3 +1962,10 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .hb .hbup { display: inline-block; margin-left: 6px; font-size: .78em; font-weight: 800; color: var(--good, #17a34a); animation: hbup 3s ease-out forwards; pointer-events: none; }
 @keyframes hbup { 0% { opacity: 1; transform: translateY(3px); } 10% { transform: none; } 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hb .hbup { animation: none; opacity: 0; } }
+/* Equipment prices are for clean copies (Nov 30 2026): one closable line over the price table */
+.eqnote { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line2); background: var(--panel2); color: var(--ink); font-weight: 800; font-size: .86rem; }
+.eqnote[hidden] { display: none; }
+.eqnote span { flex: 1; min-width: 0; }
+.eqnote .eqx { border: 0; background: none; color: inherit; font-size: 1.1rem; font-weight: 900; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.eqnote .eqx:hover { background: var(--line2); }
+.hstat .hnone { font-weight: 900; opacity: 1; }
