@@ -5061,7 +5061,10 @@
     $("alert").hidden = !hot.length;
     if (!hot.length) return;
     var good = hot.filter(function (r) { return !r.check; }).length; ALERTHOT = hot;
-    rich($("alert-count"), good ? "💰 " + good + (good === 1 ? " flip" : " flips") + " ready · " + M(MINPROF) + "+ profit" : "👀 Too good to be true? Double check these");
+    // the title says what's actually in the list (Nov 29 2026): it used to promise "50K+ profit" while an NPC flip of
+    // 2,160 sat under it, since NPC flips count from 1K whatever the minimum. Now the count, what kind, and the best one.
+    var goods = hot.filter(function (r) { return !r.check; }), npcOnly = goods.length && goods.every(function (r) { return /^NPC/.test(r.why); }), best = goods.reduce(function (m0, r) { return Math.max(m0, r.profit); }, 0);
+    rich($("alert-count"), good ? "💰 " + good + (npcOnly ? (good === 1 ? " NPC flip" : " NPC flips") : (good === 1 ? " flip" : " flips")) + " ready · " + (good === 1 ? "+" : "best +") + M(best) + " profit" : "👀 Too good to be true? Double check these");
     $("alert-count").title = "Listed in the last 10 minutes, biggest profit first. Profit assumes you relist " + FASTPCT + "% under typical.";
     var ul = $("alert-list"); ul.textContent = "";
     hot.slice(0, 8).forEach(function (r) {
