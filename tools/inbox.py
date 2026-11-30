@@ -6,7 +6,7 @@ Watchers without a token post their new and changed listings, compressed, split 
 watchers post whole snapshots; both work). STATE.json is the lasting copy: every upload is folded into it, so the
 sheet can be cleared once rows are in. OUT.json is the site's copy, one document per watcher, day and kind.
 """
-import sys, os, io, csv, json, re, zlib, base64, datetime, urllib.request, hmac, hashlib
+import sys, os, time, io, csv, json, re, zlib, base64, datetime, urllib.request, hmac, hashlib
 
 SHEET = "1zRYcSOQPakMtCUQ8dtZX_BcKxVm7YIBbmuEmsi0SG3Q"
 GID = "19216923"
@@ -44,19 +44,33 @@ def sig_ok(key_hex, m):
 WORKER_INBOX = "https://api.maplefm.gg/inbox/pull"
 
 
-def fetch_worker_rows():
+# Nov 29 2026: the pull stopped at 50 pages (100,000 posts), oldest first. The Worker keeps 15 days, and once the
+# partner's feed (about 2,500 posts an hour) took the store past 100,000, every post after 22:35 UTC was never read:
+# the board, sales and the coverage map went quiet while he kept scanning. Now it reads to the end (up to 1,000,000
+# posts) and records how far it got, so health.py flags it if it ever stops short again.
+PULL_PAGES = 500
+PULL = {}
+
+
+def fetch_worker_rows(get=None):
     """Posts from the Worker's inbox (watchers from 2026.10.23.3 on), read with INBOX_PULL_KEY."""
     key = os.environ.get("INBOX_PULL_KEY") or ""
-    if not key: return []
-    out, after = [], 0
-    for _ in range(50):
+    if not key and get is None: return []
+    def fetch(after):
         req = urllib.request.Request(WORKER_INBOX + "?after=%d" % after, headers={"User-Agent": "maplefm-inbox", "Authorization": "Bearer " + key})
         with urllib.request.urlopen(req, timeout=60) as r:
-            j = json.load(r)
+            return json.load(r)
+    get = get or fetch
+    out, after, pages, capped = [], 0, 0, True
+    for _ in range(PULL_PAGES):
+        j = get(after); pages += 1
         rows = j.get("rows") or []
         out += [[x[0], x[1]] for x in rows]
-        if len(rows) < 2000: break
+        if len(rows) < 2000: capped = False; break
         after = j.get("last") or after
+    PULL.clear(); PULL.update({"at": int(time.time()), "pages": pages, "posts": len(out), "capped": capped,
+                               "newest": max((int(x[0]) for x in out if str(x[0]).isdigit()), default=0) // 1000})
+    if capped: print("worker inbox: stopped at %d pages; newer posts were not read" % pages)
     return out
 
 
@@ -476,6 +490,7 @@ def main():
         except Exception:
             pass
     state = merge(state, fetch_rows(), block)
+    if PULL: state["pull"] = dict(PULL)
     if statep:
         json.dump(state, open(statep, "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False, sort_keys=True)
     docs = publish(state)
