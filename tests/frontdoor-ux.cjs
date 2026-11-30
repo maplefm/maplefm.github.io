@@ -26,7 +26,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
       line: k ? { href: k.href, text: k.innerText.replace(/\s+/g, " ").trim() } : null, menu1: m ? m.className + " " + (m.getAttribute("href") || "") : "" }; });
   ok("heading reads Free Market Search, nothing under it", fd.title === "Free Market Search", fd.title);
   ok("biggest mover and the Ko-fi strip are gone", !fd.mover && !fd.strip);
-  ok("Ko-fi line in the stats goes to Ko-fi", fd.line && /ko-fi\.com\/maplefm/.test(fd.line.href) && /Donations pay the scanners/.test(fd.line.text), JSON.stringify(fd.line));
+  ok("Ko-fi line in the stats goes to Ko-fi", fd.line && /ko-fi\.com\/maplefm/.test(fd.line.href) && /Donations keep Club FM free/.test(fd.line.text), JSON.stringify(fd.line));
   ok("Ko-fi is first in the menu", /mkofi .*ko-fi\.com\/maplefm/.test(fd.menu1), fd.menu1);
   // Popular now (Nov 28 2026, search-first front page): icon chips, two rows on a desktop, two columns of five on a
   // phone; every chip shows its icon and nothing is cut off or scrolls sideways
