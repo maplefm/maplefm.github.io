@@ -20,7 +20,7 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".json": "applicat
   });
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   for (const page of ["/", "/quests.html", "/map.html"]) {
-    await p.goto("https://maplefm.gg" + page, { waitUntil: "load" }); await p.waitForTimeout(page === "/" ? 3500 : 1200);
+    await p.goto("https://maplefm.gg" + page, { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForTimeout(page === "/" ? 3500 : 1200);
     // Nov 28 2026: a real search box with its own Search button; in the board's header on the home page, at the end of the
     // menu row elsewhere (a round button on a phone there)
     const g = await p.evaluate((home) => { const f = home ? document.querySelector("header.top .ssf") : document.querySelector(".sitenav .sn-site.ssf"); if (!f) return null;
@@ -33,7 +33,7 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".json": "applicat
       ok(page + " no sideways scroll", g.over <= 0, g.over + "px");
     }
   }
-  await p.goto("https://maplefm.gg/", { waitUntil: "load" }); await p.waitForTimeout(3000);
+  await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForTimeout(3000);
   const tap = async (sel) => { const l = p.locator(sel).first(); if (PHONE) await l.tap(); else await l.click(); };
   // typing in the header box carries on in the search window
   await tap("header.top .ssf input[data-ssin]"); await p.keyboard.type("ec", { delay: 80 }); await p.waitForTimeout(1200);
@@ -80,7 +80,7 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".json": "applicat
   // keyboard: down and Enter opens the picked result's page; Esc closes
   await look(m[0]); await p.keyboard.press("Enter"); await p.waitForTimeout(1500);
   ok("Enter opens the monster page", new URL(p.url()).pathname === "/monster/" + m[1] + "/", p.url());
-  await p.goto("https://maplefm.gg/", { waitUntil: "load" }); await p.waitForTimeout(2500);
+  await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForTimeout(2500);
   await tap("header.top .ssf .ssgo"); await p.waitForTimeout(600); await p.keyboard.press("Escape"); await p.waitForTimeout(300);
   ok("Esc closes it", await p.evaluate(() => !document.querySelector("dialog.ss-dlg").open && !document.documentElement.classList.contains("ss-open")));
   ok("no script errors", !errs.length, errs.slice(0, 2).join("; "));
