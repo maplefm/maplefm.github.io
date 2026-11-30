@@ -1,5 +1,5 @@
 {
- "at": 1796025806967,
+ "at": 1796028081033,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -34,8 +34,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 75799,
-   "room7": 75780,
+   "rows7": 73899,
+   "room7": 73880,
    "late7": 0,
    "chat24": 0,
    "last": 1795850767,
@@ -91,33 +91,33 @@
    "unread_rate24": null
   },
   "meisvanni-551f": {
-   "rows24": 5908,
-   "room24": 5907,
-   "ch24": 5908,
-   "rows7": 7571,
-   "room7": 7541,
+   "rows24": 6510,
+   "room24": 6509,
+   "ch24": 6510,
+   "rows7": 8173,
+   "room7": 8143,
    "late7": 0,
    "chat24": 0,
-   "last": 1796025678,
+   "last": 1796026248,
    "ver": "2026.11.21.1",
-   "eq24": 2783,
-   "equnread24": 2094,
+   "eq24": 3038,
+   "equnread24": 2313,
    "equnread_items": {
-    "Emerald Earrings": 67,
-    "Blue Sauna Robe": 35,
-    "Blue Arten": 34,
-    "Olympus": 27,
-    "Work Gloves": 26,
-    "Red Viper": 26,
-    "Pansy Earrings": 24,
-    "Steel Avarice": 21
+    "Emerald Earrings": 71,
+    "Blue Sauna Robe": 38,
+    "Blue Arten": 35,
+    "Work Gloves": 29,
+    "Red Viper": 28,
+    "Olympus": 28,
+    "Pansy Earrings": 26,
+    "Stolen Fence": 25
    },
    "lag_median_min": 2.8,
    "room_rate24": 1.0,
    "room_rate7": 0.996,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 0.752
+   "unread_rate24": 0.761
   },
   "Guest-2224": {
    "rows24": 0,
@@ -240,16 +240,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 25190,
-   "room24": 25190,
-   "ch24": 25190,
-   "rows7": 86702,
-   "room7": 86067,
+   "rows24": 25851,
+   "room24": 25851,
+   "ch24": 25851,
+   "rows7": 87488,
+   "room7": 86853,
    "late7": 0,
    "chat24": 0,
-   "last": 1796025698,
+   "last": 1796027946,
    "ver": "",
-   "eq24": 9370,
+   "eq24": 9593,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -267,7 +267,7 @@
    "room7": 4409,
    "late7": 499,
    "chat24": 0,
-   "last": 1796024184,
+   "last": 1796027427,
    "ver": "2026.11.21.1",
    "eq24": 1922,
    "equnread24": 1511,
@@ -290,24 +290,24 @@
   }
  },
  "stream": {
-  "age_h": 0.7,
+  "age_h": 0.3,
   "service": "active",
   "watching": 10,
-  "live_classic": 59,
-  "shops_last_hour": 1413
+  "live_classic": 54,
+  "shops_last_hour": 1132
  },
  "unread": {
-  "eq24": 14075,
-  "equnread24": 3605,
-  "rate24": 0.256,
+  "eq24": 14553,
+  "equnread24": 3824,
+  "rate24": 0.263,
   "tools": {
    "FM Watcher 2026.11.21.1": {
-    "eq24": 4705,
-    "equnread24": 3605,
-    "unread_rate24": 0.766
+    "eq24": 4960,
+    "equnread24": 3824,
+    "unread_rate24": 0.771
    },
    "partner tool": {
-    "eq24": 9370,
+    "eq24": 9593,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -337,14 +337,14 @@
    "incomplete upload": 1313
   },
   "2026-11-30": {
-   "bad row: 7dae (p range)": 46648,
-   "day cap: 7dae": 38995239,
-   "incomplete upload": 416
+   "bad row: 7dae (p range)": 50638,
+   "day cap: 7dae": 41682301,
+   "incomplete upload": 444
   }
  },
  "rejects": {
   "2026-11-30": {
-   "simple: slow down": 1253
+   "simple: slow down": 1277
   },
   "2026-11-29": {
    "simple: bad post: body is not JSON (Bad control character in string literal in JSON at position 127 (line 1 column 1; 2057 characters, starts \"{\\\"source\\\":\\\"VioletScanner\")": 1
@@ -481,9 +481,9 @@
  },
  "flags": [
   "Partner (7dae) and smurp (f357) read the same 12 shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.",
-  "meisvanni-551f: 75% of equipment rows came in with no stats read in the last 24 hours (2094 of 2783). Most: Emerald Earrings 67, Blue Sauna Robe 35, Blue Arten 34, Olympus 27",
+  "meisvanni-551f: 76% of equipment rows came in with no stats read in the last 24 hours (2313 of 3038). Most: Emerald Earrings 71, Blue Sauna Robe 38, Blue Arten 35, Work Gloves 29",
   "smurp: 79% of equipment rows came in with no stats read in the last 24 hours (1511 of 1922). Most: Emerald Earrings 45, Work Gloves 38, Star Earrings 26, Blue Sauna Robe 25",
   "smurp: 11.3% of rows reached us over an hour late this week",
-  "Worker turned away 1253 uploads on 2026-11-30: simple: slow down 1253"
+  "Worker turned away 1277 uploads on 2026-11-30: simple: slow down 1277"
  ]
 }
