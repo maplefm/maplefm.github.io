@@ -67,7 +67,10 @@ def run_deferred():
 def init(name="", ign=""):
     """Load the watcher's store and settings, and point its hooks at the shared frame."""
     cfg = dict(watcher.load_config()) if hasattr(watcher, "load_config") else {}
-    cfg.update({"publish": True, "save_review": False, "name": name, "ign": ign, "browser": True})
+    # "ign" is only ever the name read off the status bar (Earn confirms characters from it, Nov 30 2026); a typed
+    # account name is shown as "name" and never sent as the character
+    cfg.update({"publish": True, "save_review": False, "name": name, "ign": "", "browser": True})
+    ST["hud"] = {"name": "", "browser": True}
     ST["cfg"] = cfg
     watcher.HOOKS.update({"grab": _grab, "cursor": _cursor, "log": _log, "sound": _sound, "defer": _defer})
     watcher.check_update.last = float("inf")       # the page is always the newest version: nothing to update
@@ -81,7 +84,7 @@ def init(name="", ign=""):
 
 def set_who(name="", ign=""):
     if ST["cfg"] is None: return
-    ST["cfg"]["name"] = name; ST["cfg"]["ign"] = ign
+    ST["cfg"]["name"] = name
 
 
 def set_world(world="Windia"):
@@ -256,6 +259,11 @@ def step():
     game = watcher.view(cfg, ST["game"])        # every window size is read as the 1920 x 1080 picture
     track_cursor(game)
     shops0 = watcher.fmparse.STATS.get("shops", 0)
+    # the character's name off the status bar, by FM Watcher's own reader (5 matching reads), into "ign" on uploads
+    try:
+        hn = watcher.hud_name(None, game, ST["hud"])
+        if hn and cfg.get("ign") != hn: cfg["ign"] = hn; out["hn"] = hn
+    except Exception: pass
     try:
         r = watcher.look(cfg, None, game, t, L, jobs, store)
         if r == "channel": out["channel"] = L.chw.last

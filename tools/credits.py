@@ -311,7 +311,9 @@ def balances(all_rows, ledger, window_start, pool, life, payouts):
     owners = {p for p, r in meta.items() if r.get("owner")}
     per = collections.defaultdict(lambda: collections.defaultdict(float))     # person -> week -> dollars
     for p, dd in days.items():
-        for d, v in dd.items(): per[p][wk(d)] += v / 100 * rate
+        for d, v in dd.items():
+            if meso_week(wk(d)): continue      # weeks paid in mesos never add to the dollar balance
+            per[p][wk(d)] += v / 100 * rate
     weeks = sorted({w for p in per for w in per[p]})
     for w in weeks:
         if wcap:
@@ -340,11 +342,23 @@ def balances(all_rows, ledger, window_start, pool, life, payouts):
     out.sort(key=lambda x: (-x["owed"], x["name"].lower()))
     return out
 
-def payout(rows, pool):
+MESO = {}                     # pay.json "meso": weeks from "from" are paid in mesos (Nov 30 2026): their own rate and cap
+EARNERS = None                # tags of set-up scanners (Worker /public/earners); from meso "earners_from" only they earn
+def meso_week(start): return bool(MESO.get("from")) and str(start) >= str(MESO["from"])
+
+def payout(rows, pool, start=None):
     rate = float(pool.get("rate_per_100") or 0)
     dcap, wcap = float(pool.get("daily_cap") or 0), float(pool.get("weekly_cap") or 0)
     if not cap_on(pool): wcap = 0.0
     budget = float(pool.get("weekly_budget") or 0)
+    meso = start is not None and meso_week(start)
+    if meso:
+        # mesos: the meso rate and weekly most, worked out in dollar terms only to turn into mesos on the server.
+        # No Ko-fi budget scaling: mesos aren't paid from Ko-fi income.
+        rate, wcap, dcap, budget = float(MESO.get("rate_per_100") or 0), float(MESO.get("weekly_cap") or 0), 0.0, 0.0
+        gate = MESO.get("earners_from") and str(start) >= str(MESO["earners_from"]) and EARNERS is not None
+        for r in rows:
+            r["setup"] = (not gate) or str(r.get("tag") or "") in EARNERS or any(str(w)[-4:] in EARNERS for w in r.get("watchers") or [])
     # the budget follows Ko-fi support once support passes it: the last 4 weeks of income, times "share" (1.0 pays
     # out everything that came in over those weeks each week; 0.25 pays out a week's worth)
     kb = pool.get("kofi_budget") or {}
@@ -354,7 +368,7 @@ def payout(rows, pool):
         if follow > budget: budget = round(follow, 2)
     unlock = int(pool.get("unlock_verified") or 0)
     for r in rows: r["unlocked"] = r.get("bar", r["lifetime_verified"]) >= unlock
-    def paid(r): return not r["owner"] and r["unlocked"]
+    def paid(r): return not r["owner"] and r["unlocked"] and r.get("setup", True)
     def earn(r, rt):
         days = [min(v / 100 * rt, dcap) if dcap else v / 100 * rt for v in r["days"].values()]
         w = sum(days)
@@ -377,7 +391,7 @@ def payout(rows, pool):
     paying = sum(r["pays"] for r in rows)
     return {"rate_per_100": rate, "effective_rate": round(eff, 4), "daily_cap": dcap, "weekly_cap": wcap, "weekly_budget": budget, "kofi_28d": KOFI.get("total"),
             "bill": round(bill, 2), "paying": round(paying, 2), "scaled": scaled, "total_credits": total,
-            "min_payout": float(pool.get("min_payout") or 5), "unlock_verified": unlock, "cap_on": cap_on(pool), "uncap_kofi_month": float(pool.get("uncap_kofi_month") or 0)}
+            "min_payout": float(pool.get("min_payout") or 5), "unlock_verified": unlock, "cap_on": cap_on(pool), "uncap_kofi_month": float(pool.get("uncap_kofi_month") or 0), "mesos": meso}
 
 if __name__ == "__main__":
     data_dir, out = sys.argv[1], sys.argv[2]
@@ -398,6 +412,10 @@ if __name__ == "__main__":
             KNOWN.add(str(r[0]).lower())
             k = _kinds[r[5]] if len(r) > 5 and isinstance(r[5], int) and r[5] < len(_kinds) else ""
             if str(k).startswith("Equip:") and len(r) > 7 and isinstance(r[7], dict) and (r[7].get("SLOTS") or 0) > 0: EQUIP.add(str(r[0]).lower())
+    MESO.update(pool.get("meso") or {})
+    if os.environ.get("EARNERS_JSON") and os.path.exists(os.environ["EARNERS_JSON"]):
+        _e = load(os.environ["EARNERS_JSON"], {}) or {}
+        if isinstance(_e.get("tags"), dict): EARNERS = set(str(k)[:4] for k in _e["tags"])
     STRICT = bool(pool.get("strict"))
     if pool.get("hover_equip_from"): HOVER_EQUIP_FROM = int(datetime.datetime.fromisoformat(str(pool["hover_equip_from"])).replace(tzinfo=ET).timestamp())
     if "hover_credit" in pool: HOVER_RATE = float(pool.get("hover_credit") or 0)
@@ -435,7 +453,7 @@ if __name__ == "__main__":
         kept = credits(obs, int(a.timestamp()), int(b.timestamp()))
         rows = tally(kept, obs, int(a.timestamp()), int(b.timestamp()), life)
         weeks.append({"start": a.date().isoformat(), "end": (b - datetime.timedelta(days=1)).date().isoformat(),
-                      "current": a == this_wk, "math": payout(rows, pool), "rows": rows})
+                      "current": a == this_wk, "math": payout(rows, pool, a.date().isoformat()), "rows": rows})
     json.dump({"generated": now.isoformat(), "trial": bool(pool.get("trial", False)),
                "rules": {"min_price": MIN_PRICE, "vendor_floor": bool(VEND), "shop_cap_per_day": SHOP_CAP, "self_rate": SELF_RATE, "witnesses": "another person's watcher or a stream capture, within a day of the sale", "earns": "watcher shop scans only", "strict": STRICT, "known_items_only": bool(KNOWN), "hover_credit": HOVER_RATE, "hover_min_price": HOVER_MIN, "witness_credit": WITNESS_RATE, "self_to_bar": SELF_TO_BAR, "cold_bonus": COLD_BONUS, "gap_mult": GAP_MULT if not (GAP_UNTIL and datetime.datetime.now().timestamp() >= GAP_UNTIL) else 1.0, "gap_min_days": GAP_MIN},
                "weeks": weeks, "balances": bal}, open(out, "w", encoding="utf-8"), separators=(",", ":"))
