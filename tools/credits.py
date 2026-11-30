@@ -130,11 +130,13 @@ GAP_MULT = 1.0                          # pay.json gap_mult: credits for a hover
 GAP_MIN = 5                             # goes unread (unread that hour on GAP_MIN of the last 7 days, covhours.json) are multiplied
 GAPS = {}                               # "room|channel" -> 24 counts of days unread at that Eastern hour
 GAP_FROM = 0                            # pay.json gap_from (a date): never applied to anything earned before it
+GAP_UNTIL = 0                           # pay.json gap_until (a date): never applied to anything earned from it on (0: no end).
+                                        # Adam ended the 1.5x on Nov 30 2026; weeks before keep what they earned
 ROOMNUM = re.compile(r"^FM(\d{1,2})$")
 
 def is_gap(key, t):
     """The sale's spot usually goes unread at this hour: overnight and weekday-morning holes in the map."""
-    if t < GAP_FROM: return False
+    if t < GAP_FROM or (GAP_UNTIL and t >= GAP_UNTIL): return False
     spot = KEYSPOT.get(key)
     m = ROOMNUM.match(spot[0]) if spot else None
     g = GAPS.get(m.group(1) + "|" + str(spot[1])) if m else None
@@ -389,6 +391,7 @@ if __name__ == "__main__":
     if GAP_MULT != 1:
         GAP_FROM = int(datetime.datetime.fromisoformat(str(pool.get("gap_from") or "2999-01-01")).replace(tzinfo=ZoneInfo("America/Detroit")).timestamp())
         GAP_MIN = int(pool.get("gap_min_days") or GAP_MIN)
+        if pool.get("gap_until"): GAP_UNTIL = int(datetime.datetime.fromisoformat(str(pool["gap_until"])).replace(tzinfo=ZoneInfo("America/Detroit")).timestamp())
         GAPS.update({k: v.get("m") or [] for k, v in (load(os.path.join(data_dir, "covhours.json"), {}).get("spots") or {}).items()})
     ledger_path = sys.argv[6] if len(sys.argv) > 6 else None
     if len(sys.argv) > 7: KOFI = load(sys.argv[7], {}) or {}
@@ -414,7 +417,7 @@ if __name__ == "__main__":
         weeks.append({"start": a.date().isoformat(), "end": (b - datetime.timedelta(days=1)).date().isoformat(),
                       "current": a == this_wk, "math": payout(rows, pool), "rows": rows})
     json.dump({"generated": now.isoformat(), "trial": bool(pool.get("trial", False)),
-               "rules": {"min_price": MIN_PRICE, "vendor_floor": bool(VEND), "shop_cap_per_day": SHOP_CAP, "self_rate": SELF_RATE, "witnesses": "another person's watcher or a stream capture, within a day of the sale", "earns": "watcher shop scans only", "strict": STRICT, "known_items_only": bool(KNOWN), "hover_credit": HOVER_RATE, "hover_min_price": HOVER_MIN, "witness_credit": WITNESS_RATE, "self_to_bar": SELF_TO_BAR, "cold_bonus": COLD_BONUS, "gap_mult": GAP_MULT, "gap_min_days": GAP_MIN},
+               "rules": {"min_price": MIN_PRICE, "vendor_floor": bool(VEND), "shop_cap_per_day": SHOP_CAP, "self_rate": SELF_RATE, "witnesses": "another person's watcher or a stream capture, within a day of the sale", "earns": "watcher shop scans only", "strict": STRICT, "known_items_only": bool(KNOWN), "hover_credit": HOVER_RATE, "hover_min_price": HOVER_MIN, "witness_credit": WITNESS_RATE, "self_to_bar": SELF_TO_BAR, "cold_bonus": COLD_BONUS, "gap_mult": GAP_MULT if not (GAP_UNTIL and datetime.datetime.now().timestamp() >= GAP_UNTIL) else 1.0, "gap_min_days": GAP_MIN},
                "weeks": weeks, "balances": bal}, open(out, "w", encoding="utf-8"), separators=(",", ":"))
     w = weeks[0]
     print("week of %s: %d contributors, %d credits" % (w["start"], len(w["rows"]), w["math"]["total_credits"]))
