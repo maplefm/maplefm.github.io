@@ -280,6 +280,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       <li id="s3"><span class="n">3</span><div><h3>Play your character</h3><p class="help">Log in with your scanner running. It reads the name next to your level, and you confirm it here once.</p><div id="a3"></div></div></li>
     </ol>
     <div class="party" id="party" hidden>You're earning. Every shop you scan counts toward Friday.</div>
+    <div class="ask" id="crewjoin" hidden></div>
   </section>
 
   <section class="card" id="mine" aria-labelledby="mine-t" hidden>
@@ -287,6 +288,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     <div class="mine" id="minebox"></div>
     <div id="claimbox"></div>
     <div id="paytobox"></div>
+    <div id="crewbox"></div>
   </section>
 
   <section class="card" id="rank" aria-labelledby="rank-t" hidden>
@@ -394,16 +396,22 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
      "Each world is paid in its own mesos at its own rate.",
      "Weeks run Monday to Sunday, Eastern. Friday's message from the Club FM bot has a Claim button; claim within 7 days or that week expires.",
      "Under 50K mesos in a week rolls into the next one.",
+     "Pay comes from a weekly pool. In a big week, everyone's pay scales down by the same share, so it stays fair.",
      "Pay unlocks once your scans pass 500 credits, all time.",
      "A sale counts once, when another scanner or a stream also saw it. Your own sales count half. Two scanners on one person count as one.",
      "Adam sends claimed mesos in game to your character within 3 days."].forEach(function (x) { o.appendChild(el("li", null, x)); });
   }).catch(function () {});
+
+  // ---------------------------------------------------------------- crew invites (maplefm.gg/earn?r=CODE)
+  var REF = ""; try { var m0 = /[?&]r=([A-Za-z0-9]{4,8})/.exec(location.search); if (m0) { REF = m0[1].toUpperCase(); localStorage.setItem("fm-crew-ref", REF); } else REF = localStorage.getItem("fm-crew-ref") || ""; } catch (e) {}
+  if (REF) { [].forEach.call(document.querySelectorAll('a[href^="https://api.maplefm.gg/login"]'), function (a) { a.href += "&r=" + REF; }); }
 
   // ---------------------------------------------------------------- setup and earnings
   var ST = null, SHOWALL = false;
   function step(i, state) { var li = $("s" + i); li.classList.toggle("done", state === "done"); li.classList.toggle("now", state === "now"); }
   function draw() {
     var s = ST || { signedIn: false, steps: {} }, k = s.steps || {};
+    crewDraw(s);
     if (!s.signedIn) { step(1, "now"); step(2, ""); step(3, ""); $("hstart").textContent = "Start earning"; return; }
     var a1 = $("a1"); a1.textContent = "";
     if (!k.discord) { a1.appendChild(Object.assign(el("a", "btnx", "Join the Club FM Discord"), { href: API + "/login?back=earn" })); a1.appendChild(el("span", "note", "Signs you in again and adds you to the server.")); }
@@ -462,6 +470,35 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       t.appendChild(tr);
     });
     var sa = $("showall"); sa.hidden = rows.length <= 8; sa.textContent = SHOWALL ? "Show the top 8" : "Show all " + rows.length; sa.onclick = function () { SHOWALL = !SHOWALL; draw(); };
+  }
+  // joining a crew: from an invite link (one tap), or by typing a friend's code. Once joined it's locked.
+  function crewDraw(s) {
+    var cj = $("crewjoin"), cb = $("crewbox"); cj.textContent = ""; cj.hidden = true; if (cb) cb.textContent = "";
+    var inCrew = s.crew && s.crew.in;
+    if (s.signedIn && !inCrew) {
+      cj.hidden = false;
+      var er = el("p", "err"); er.hidden = true;
+      var join = function (code) { post("/earn/crew/join", { code: code }).then(function (j) { if (j.error) { er.textContent = j.error; er.hidden = false; return; } try { localStorage.removeItem("fm-crew-ref"); } catch (e) {} load(); }); };
+      if (REF && (!s.crew || REF !== s.crew.code)) {
+        fetch(API + "/earn/crew/who?code=" + REF).then(function (r) { return r.json(); }).then(function (w) {
+          if (!w.name) return; cj.appendChild(document.createTextNode("You were invited by ")); cj.appendChild(el("b", "nm", w.name)); cj.appendChild(document.createTextNode(". "));
+          var y = el("button", "btnx ok", "Join their crew"); y.type = "button"; y.onclick = function () { y.disabled = true; join(REF); }; cj.appendChild(y); cj.appendChild(er);
+        }).catch(function () {});
+      } else {
+        cj.appendChild(document.createTextNode("Brought in by a friend? Enter their crew code: "));
+        var inp = el("input"); inp.maxLength = 8; inp.placeholder = "ABC234"; inp.style.cssText = "font:700 .95rem var(--body);padding:7px 10px;border-radius:10px;border:1.5px solid var(--line);width:8em;background:var(--panel);color:var(--ink)";
+        var b = el("button", "btnx ghost", "Join"); b.type = "button"; b.onclick = function () { if (inp.value.trim()) join(inp.value.trim()); };
+        cj.appendChild(inp); cj.appendChild(document.createTextNode(" ")); cj.appendChild(b); cj.appendChild(er);
+      }
+    }
+    if (cb && s.signedIn && s.crew && s.crew.code) {
+      cb.appendChild(el("h3", null, "Your crew"));
+      var link = "https://maplefm.gg/earn?r=" + s.crew.code, row = el("div", "claims"), li = el("li");
+      li.appendChild(el("b", null, s.crew.code)); li.appendChild(el("span", null, link));
+      var c = el("button", "btnx ghost", "Copy invite"); c.type = "button"; c.onclick = function () { try { navigator.clipboard.writeText(link).then(function () { c.textContent = "Copied"; }); } catch (e) {} }; li.appendChild(c);
+      row.appendChild(li); cb.appendChild(row);
+      cb.appendChild(el("p", "note", (inCrew ? "You're in " + s.crew.in.name + "'s crew. " : "") + "Crew pay is coming: when people you bring in scan, you'll earn a share."));
+    }
   }
   function load() { return fetch(API + "/earn/status", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (j) { ST = j; draw(); }).catch(function () { draw(); }); }
   load();

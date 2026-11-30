@@ -144,5 +144,27 @@ Date.now = () => clock + 120e3;
 s = await J("/earn/status");
 ok("a scanner sees their week in mesos and the ranking", s.week && s.week.hovers === 9 && s.board && s.board.length === 1 && s.board[0].me, s.week);
 ok("no dollar figure in anything a scanner sees", !/\$|usd|dollar/i.test(JSON.stringify(s)), JSON.stringify(s).match(/.{20}(\$|usd|dollar).{20}/i));
+// 11. crews: anyone can join anyone's crew; locked once joined; no loops; only the admin moves people
+const { crewJoin, crewCode, crewWho } = await import("../worker/src/earn.js");
+const C = { id: "333", name: "Gamma", watchers: [] }; await KV.put("acct:333", JSON.stringify(C));
+const ca = await crewCode(env, JSON.parse(kv.get("acct:111"))), cc = await crewCode(env, JSON.parse(kv.get("acct:333")));
+ok("every account gets its own crew code", /^[A-Z2-9]{6}$/.test(ca) && ca !== cc && (await crewWho(env, ca)).name === "Maya");
+let g = JSON.parse(kv.get("acct:333"));
+ok("someone already scanning can join a crew", (await crewJoin(env, JSON.parse(kv.get("acct:222")), ca, "code")).ok === true);
+ok("joining is locked once done", !!(await crewJoin(env, JSON.parse(kv.get("acct:222")), cc, "code")).error);
+ok("your own code is refused", !!(await crewJoin(env, g, cc, "code")).error);
+ok("Gamma joins Beta's crew", (await crewJoin(env, g, await crewCode(env, JSON.parse(kv.get("acct:222"))), "link")).ok === true);
+ok("no loops: Maya can't join a crew below her", /above/.test((await crewJoin(env, JSON.parse(kv.get("acct:111")), cc, "code")).error || ""));
+ok("the admin can move someone", (await crewJoin(env, JSON.parse(kv.get("acct:333")), ca, "admin")).ok === true && JSON.parse(kv.get("acct:333")).crew.by === "111");
+ok("a wrong code is refused", !!(await crewJoin(env, { id: "444" }, "ZZZZZZ", "code")).error);
+
+// 12. the weekly budget: all meso pay together worth at most the week's budget, everyone scaled by one fraction
+sq.prepare("DELETE FROM claims").run(); kv.delete("earn:payday:" + wk); kv.delete("carry:222");
+CREDITS.weeks[1].math = { weekly_budget: 40 };
+CREDITS.weeks[1].rows = [{ name: "Maya", person: "maya", tag: hidA.slice(0, 4), watchers: [], credits: 20000, pays: 25 }, { name: "Beta", person: "beta", tag: hidB.slice(0, 4), watchers: [], credits: 20000, pays: 25 }];
+clock += 300e3; Date.now = () => clock;
+const bd = await payday(env, { dry: true });
+const tot = bd.rows.reduce((t, r) => t + r.mesos, 0);
+ok("over budget: everyone scaled by one fraction, total within the budget", bd.scale === 0.8 && tot <= 40 * bd.rows[0].rate && bd.rows.every((r) => r.mesos === Math.floor(25 * 0.8 * r.rate)), bd);
 Date.now = realNow;
 console.log(log.join("\n")); process.exit(log.some((l) => l.startsWith("FAIL")) ? 1 : 0);

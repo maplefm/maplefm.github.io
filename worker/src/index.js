@@ -21,7 +21,7 @@ import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memb
 import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
-import { earnRoute, earnInteraction, earnCron, hudSeen } from "./earn.js";
+import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin } from "./earn.js";
 import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId, channelByName, chPost } from "./market.js";
 const DISCORD = "https://discord.com/api/v10";
 const COOKIE = "fm_session";
@@ -195,6 +195,9 @@ function login(req, env, url) {
   back.searchParams.set("prompt", "none");
   const h = new Headers({ Location: back.toString() });
   h.append("Set-Cookie", `fm_state=${state}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
+  // a crew invite (maplefm.gg/earn?r=CODE) rides through the Discord sign-in, so signing in joins that crew
+  const ref = String(url.searchParams.get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  if (ref) h.append("Set-Cookie", `fm_ref=${ref}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
   h.append("Set-Cookie", `fm_back=${["home", "quests", "market", "shop", "scan", "admin", "focus", "payouts"].includes(url.searchParams.get("back")) ? url.searchParams.get("back") : "earn"}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
   return new Response(null, { status: 302, headers: h });
 }
@@ -230,6 +233,8 @@ async function callback(req, env, url) {
   }
   if (!acct.code) acct.code = await newCode(env, u.id);
   await env.ACCOUNTS.put(key, JSON.stringify(acct));
+  const ref = cookie(req, "fm_ref");
+  if (ref && !(acct.crew && acct.crew.by)) await crewJoin(env, acct, ref, "link", { isAdmin, env }).catch(() => {});
   const session = await sign(env.SESSION_SECRET, u.id + "|" + (now() + 30 * DAY));
   const h = new Headers({ Location: env.SITE + ({ home: "/#signed-in", quests: "/quests.html#signed-in", market: "/market.html#signed-in", shop: "/shop.html#signed-in", scan: "/scan/#signed-in", admin: "/admin/live/", focus: "/admin/focus/#signed-in", payouts: "/admin/payouts/" }[cookie(req, "fm_back")] || "/earn.html#signed-in") + "&fmt=" + encodeURIComponent(session) });
   h.append("Set-Cookie", `${COOKIE}=${session}; Path=/; Max-Age=${30 * DAY}; Secure; HttpOnly; SameSite=None`);
