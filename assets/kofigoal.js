@@ -15,7 +15,7 @@
       have.textContent = money(TOTAL); box.querySelector(".kl-of").textContent = "of " + money(GOAL);
       box.querySelector(".kl-fill").style.width = (TOTAL > 0 ? Math.max(pct, 3) : 0) + "%";
       bar.setAttribute("aria-valuenow", String(Math.round(TOTAL))); bar.setAttribute("aria-valuetext", money(TOTAL) + " of " + money(GOAL));
-      box.title = TOTAL >= GOAL ? "Goal reached: the scanners' weekly pay cap is off. Support Club FM on Ko-fi." : money(TOTAL) + " of " + money(GOAL) + " in the last 28 days. At " + money(GOAL) + " the scanners' weekly pay cap comes off.";
+      box.title = money(TOTAL) + " of " + money(GOAL) + " in the last 28 days. Support Club FM on Ko-fi.";
       box.classList.add("kl-ready");
     }
   }

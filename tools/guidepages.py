@@ -121,7 +121,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
     # ---------- guides
     G = [("price-an-item", "How to price an item", "Find what an item really sells for before you list or buy."),
          ("read-the-board", "How to read the board", "What Typical, 24h, Cheapest now, Trend, Sales and Volume mean."),
-         ("scan-and-earn", "How to scan and earn", "Run FM Watcher while you shop and get paid for the prices you catch."),
+         ("scan-and-earn", "How to scan and earn", "Run FM Watcher while you shop and get paid in mesos for the prices you catch."),
          ("make-mesos", "Ways to make mesos in Classic", "Drops, scrolls and items that sell to players for far more than the NPC pays."),
          ("what-sells-by-level", "What sells by level range", "The most traded equips and weapons in each level range, with prices.")]
 
@@ -190,7 +190,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
 <p>More on where the numbers come from: <a href="/how-it-works.html">how Club FM works</a>.</p>""")
 
     gpage("scan-and-earn", """
-<p>Every price on Club FM comes from players. FM Watcher reads the shops you open while you play, and you get paid for what it catches.</p>
+<p>Every price on Club FM comes from players. FM Watcher reads the shops you open while you play, and you get paid in mesos for what it catches.</p>
 <h2>How to start</h2>
 <ol>
 <li><b>Download FM Watcher</b> from the <a href="/contribute.html">Earn page</a>. It's free, for Windows, and updates itself.</li>
@@ -204,7 +204,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
 <ul>
 <li><b>Same chance for everyone.</b> Anyone who contributes earns by the same rules.</li>
 <li><b>Credits</b> come from verified sales, equip stats and coverage. Sales another scanner or a stream also saw count in full.</li>
-<li><b>Clear the bar once</b>, sign in with Discord, link your watcher and add PayPal. Your balance pays out.</li>
+<li><b>Paid in mesos.</b> Sign in with Discord, get your scanner and confirm your character once. Every Friday the Club FM bot sends your mesos for the week before, claimed in one tap.</li>
 <li><b>Promos change over time.</b> Current rates, bonuses and the pay bar are always on the <a href="/contribute.html">Earn page</a>.</li>
 </ul>
 <h2>Safe to run</h2>
@@ -250,7 +250,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
 <ul>
 <li><b>Best deals</b> on the <a href="/">board</a> lists listings well under their typical. Check the stats in game before you buy an equip.</li>
 <li><b>Watch the trend.</b> A price that's falling can keep falling. The 7 day trend is on every row.</li>
-<li><b>Scan while you shop.</b> FM Watcher pays you for the prices you catch. See <a href="/guides/scan-and-earn/">how to scan and earn</a>.</li>
+<li><b>Scan while you shop.</b> FM Watcher pays you in mesos for the prices you catch. See <a href="/guides/scan-and-earn/">how to scan and earn</a>.</li>
 </ul>
 <p class="note">Droppers are the monsters players have reported dropping it; others may drop it too.</p>
 <p>Leveling first? The <a href="/training/">training guides</a> show where to train at every level.</p>""",

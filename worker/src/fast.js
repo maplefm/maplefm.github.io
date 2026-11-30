@@ -61,6 +61,7 @@ function clean(r) {
 
 // After a post is stored in the inbox: keep its new shop rows. Single-part, signed (v3) posts only; a blocked
 // watcher is skipped. Never throws.
+export const LASTW = new Map();
 export async function fastPut(env, msg, blocked) {
   try {
     const m = JSON.parse(msg);
@@ -77,6 +78,8 @@ export async function fastPut(env, msg, blocked) {
       const chat = d.src === "watcher-chat";
       for (const r of d.rows) { const c = clean(r); if (c && now - c.t <= KEEP_S && c.t <= now + 120) { if (chat) c.chat = 1; rows.push(c); } }
     }
+    // the world this scanner reads, for the Earn page's character check (rows read in Zenith carry w)
+    LASTW.set(h, rows.some((r) => r.w) ? "Zenith" : "Windia");
     if (!rows.length) return 0;
     await ensure(env);
     const nm = String(m.nm || m.ign || "").replace(/[^A-Za-z0-9 _.\-]/g, "").slice(0, 16);

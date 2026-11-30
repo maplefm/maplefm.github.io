@@ -1,0 +1,488 @@
+// Earn by scanning, paid in mesos (Adam, Nov 30 2026; claude/meso-payouts-prompt-2026-11-30.md).
+// Setup is three steps: sign in with Discord (which also joins the Club FM Discord), a scanner linked to the account
+// (FM Watcher's made-for-you download, or the browser scanner while signed in), and a character the linked scanner
+// has read off the status bar, confirmed once. A week's pay is worked out in mesos at that Friday's locked Cash Shop
+// rate for the character's world, claimed in one tap (Discord DM button or the Earn page) within 7 days, and handed
+// over in game by Adam, who marks it paid from /admin/payouts. No dollar figure leaves the server.
+
+export const MESO = {
+  from: "2026-11-30",          // the first week paid in mesos (Monday, Eastern)
+  earnersFrom: "2026-12-07",   // from this week on, only set-up scanners earn (credits.py, /public/earners)
+  usdPer100: 0.25,             // half the old $0.50 per 100 credits, paid in mesos at the Cash Shop rate
+  usdCap: 25,                  // the weekly most per person, in mesos at the same rate
+  minClaim: 50000,             // smaller weeks roll into the next one instead of a claim
+  claimDays: 7,                // claim before the next payday
+  sendDays: 3,                 // Adam's promise: sent within 3 days of claiming
+  minItems: 15,                // Cash Shop items needed for a day's rate to count
+  maxMove: 0.2,                // the locked rate moves at most 20% a week
+};
+const DAY = 86400, CLAIM_TEXT = {
+  // Every message the bot sends about pay. Nothing goes out until Adam approves these (KV earn:dm_ok).
+  open: (c) => `Your Club FM scanning pay for ${c.label} is ready: **${fmtM(c.mesos)} mesos** to **${c.ign}** on ${c.world}. Claim by ${c.by}.`,
+  setup: (c) => `You earned **${fmtM(c.mesos)} mesos** scanning for Club FM (${c.label}). Finish setup at maplefm.gg/earn by ${c.by} to claim it.`,
+  remind: (c) => `Reminder: your ${fmtM(c.mesos)} mesos for ${c.label} expire tomorrow. Tap Claim to keep them.`,
+  expired: (c) => `Your ${fmtM(c.mesos)} mesos for ${c.label} weren't claimed in 7 days, so they've expired. This week's scans are already counting toward the next payday.`,
+  claimed: (c) => `Claimed: ${fmtM(c.mesos)} mesos to ${c.ign} on ${c.world}. Adam sends it in game within ${MESO.sendDays} days. When are you usually on?`,
+  sent: (c) => `Sent: ${fmtM(c.mesos)} mesos to ${c.ign}. Thanks for scanning.`,
+  welcome: (c) => `You're set up to earn on Club FM. Today 100 credits pays ${fmtM(c.per100)} mesos, and pay is claimed here every Friday. Hovering equips so their stats are read pays the most.`,
+};
+const USUAL = [["morning", "Mornings"], ["afternoon", "Afternoons"], ["evening", "Evenings"], ["late", "Late nights"], ["weekend", "Weekends"]];
+export function fmtM(n) { n = Math.round(Number(n) || 0); return n >= 1e6 ? (Math.round(n / 1e4) / 100) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n.toLocaleString("en-US"); }
+const nowS = () => Math.floor(Date.now() / 1000);
+const WORLDS = ["Windia", "Zenith"];
+
+let made = false;
+async function tables(env) {
+  if (made) return;
+  await env.INBOX_DB.batch([
+    // names a linked scanner read off the status bar: one count per hour it was seen, per scanner and name
+    env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS hud (hid TEXT NOT NULL, ign TEXT NOT NULL, n INTEGER NOT NULL, t INTEGER NOT NULL, w TEXT, PRIMARY KEY (hid, ign))"),
+    env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS claims (week TEXT NOT NULL, acct TEXT NOT NULL, world TEXT NOT NULL, ign TEXT NOT NULL, credits REAL, mesos INTEGER NOT NULL, rate INTEGER NOT NULL, status TEXT NOT NULL, t_open INTEGER, t_claim INTEGER, t_paid INTEGER, usual TEXT, dm TEXT, note TEXT, PRIMARY KEY (week, acct))"),
+    env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS paylog (t INTEGER NOT NULL, who TEXT, what TEXT NOT NULL, acct TEXT, detail TEXT)"),
+    env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS nxrate (day TEXT NOT NULL, world TEXT NOT NULL, rate INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, world))"),
+  ]);
+  made = true;
+}
+async function plog(env, who, what, acct, detail) {
+  try { await env.INBOX_DB.prepare("INSERT INTO paylog (t, who, what, acct, detail) VALUES (?, ?, ?, ?, ?)").bind(nowS(), String(who || ""), what, String(acct || ""), JSON.stringify(detail || {}).slice(0, 1000)).run(); } catch (e) {}
+}
+
+// ---------------------------------------------------------------- the name on the status bar
+// FM Watcher reads its player's name off the status bar (5 matching reads) and sends it as "ign" with every upload.
+// The browser scanner sends the name it read as "hn". Only scanners linked to an account are counted.
+export async function hudSeen(env, m, viaB, LASTW, sha256hex) {
+  const raw = m.ign;   // FM Watcher and the browser scanner both send only the name read off the status bar here
+  const ign = String(raw || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 13);
+  const hid = (await sha256hex("fm-inbox:" + m.id)).slice(0, 16);
+  if (!(await env.ACCOUNTS.get("watcher:" + hid, { cacheTtl: 300 }))) return;
+  await tables(env);
+  const t = Date.now(), w = (LASTW && LASTW.get(hid)) || null, key = ign.length >= 4 ? ign : "-";
+  // "-": a scan with no name read, so the account still counts as having logged scans
+  await env.INBOX_DB.prepare("INSERT INTO hud (hid, ign, n, t, w) VALUES (?, ?, 1, ?, ?) ON CONFLICT(hid, ign) DO UPDATE SET n = n + (CASE WHEN ? - t > 3600000 THEN 1 ELSE 0 END), t = CASE WHEN ? - t > 3600000 THEN ? ELSE t END, w = COALESCE(?, w)")
+    .bind(hid, key, t, w, t, t, t, w).run();
+}
+function lev(a, b) { a = a.toLowerCase(); b = b.toLowerCase(); const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
+async function hudOf(env, a) {
+  const hids = (a.watchers || []).map((w) => w.hid).filter((h) => /^[0-9a-f]{16}$/.test(h));
+  if (!hids.length) return { scanned: false, names: [] };
+  await tables(env);
+  const r = await env.INBOX_DB.prepare(`SELECT ign, SUM(n) AS n, MAX(t) AS t, MAX(w) AS w FROM hud WHERE hid IN (${hids.map(() => "?").join(",")}) GROUP BY ign ORDER BY n DESC`).bind(...hids).all();
+  const rows = (r.results || []);
+  // a name read in 3 separate hours, and not a misread of a stronger name (within 2 letters of it)
+  const names = [];
+  for (const x of rows.filter((x) => x.ign !== "-")) {
+    if (x.n < 3) continue;
+    if (names.some((y) => lev(y.ign, x.ign) <= 2)) continue;
+    names.push({ ign: x.ign, world: x.w || "", n: x.n, t: x.t });
+  }
+  return { scanned: rows.length > 0, names };
+}
+// the game's own character lookup (the site already uses it): true found, false not found, null couldn't ask
+async function inGame(ign) {
+  try {
+    const r = await fetch("https://classicrank.com/api/v1/characters/" + encodeURIComponent(ign) + "?fields=name", { cf: { cacheTtl: 3600 } });
+    if (r.status === 404) return false;
+    if (!r.ok) return null;
+    const j = await r.json().catch(() => null);
+    return j && String(j.name || (j.data && j.data.name) || "").toLowerCase() === ign.toLowerCase() ? true : j ? false : null;
+  } catch (e) { return null; }
+}
+
+// ---------------------------------------------------------------- setup status
+export async function status(env, a, H) {
+  const hud = await hudOf(env, a);
+  const chars = (a.chars || []).filter((c) => c && c.ign);
+  const pending = hud.names.filter((n) => !chars.some((c) => c.ign.toLowerCase() === n.ign.toLowerCase()) && !(a.notMine || []).includes(n.ign.toLowerCase()));
+  const payTo = a.payTo && chars.find((c) => c.ign.toLowerCase() === String(a.payTo.ign || "").toLowerCase() && c.world === a.payTo.world) || chars[0] || null;
+  const steps = { discord: a.inGuild === true, scanner: (a.watchers || []).length > 0, character: !!payTo };
+  return { steps, ready: steps.discord && steps.scanner && steps.character, scanned: hud.scanned, pending, chars, payTo };
+}
+async function accts(env) {
+  const out = [];
+  let cursor;
+  do {
+    const page = await env.ACCOUNTS.list({ prefix: "acct:", cursor });
+    out.push(...(await Promise.all(page.keys.map((k) => env.ACCOUNTS.get(k.name, "json").catch(() => null)))).filter(Boolean));
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return out;
+}
+
+// ---------------------------------------------------------------- the Cash Shop rate
+// What 1,000 NX of Cash Shop items sells for on the Free Market: the middle price per NX of items with 3+ sales,
+// weighted by sales, the same way the price board shows it. One row a day per world; Friday locks the week's rate.
+let NXP = null, NXP_AT = 0;
+async function nxPrices(env) {
+  if (NXP && Date.now() - NXP_AT < 3600e3) return NXP;
+  const r = await fetch((env.SITE || "https://maplefm.gg") + "/data/nx_prices.json", { cf: { cacheTtl: 3600 } }).catch(() => null);
+  const j = r && r.ok ? await r.json().catch(() => null) : null;
+  if (j && j.prices) { NXP = {}; for (const [k, v] of Object.entries(j.prices)) NXP[k.toLowerCase()] = v; NXP_AT = Date.now(); }
+  return NXP || {};
+}
+export function rateOf(rows, nx) {
+  const pts = [];
+  for (const i of rows || []) {
+    const n = nx[String(i.item || "").toLowerCase()];
+    if (!n || n < 1000 || !(i.typ > 0) || i.kind !== "sale" || (i.salesN || 0) < 3) continue;
+    pts.push([i.typ / n * 1000, i.salesN]);
+  }
+  if (!pts.length) return { rate: 0, n: 0 };
+  pts.sort((a, b) => a[0] - b[0]);
+  const tot = pts.reduce((s, x) => s + x[1], 0); let run = 0, med = pts[0][0];
+  for (const x of pts) { run += x[1]; if (run >= tot / 2) { med = x[0]; break; } }
+  return { rate: Math.round(med), n: pts.length };
+}
+async function zRows() {
+  const r = await fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-zenith-public.json", { cf: { cacheTtl: 300, cacheEverything: true } }).catch(() => null);
+  const j = r && r.ok ? await r.json().catch(() => null) : null;
+  return j && Array.isArray(j.rows) ? j.rows : [];
+}
+async function snapRates(env, H) {
+  const day = etDay(Date.now());
+  await tables(env);
+  const have = await env.INBOX_DB.prepare("SELECT world FROM nxrate WHERE day = ?").bind(day).all();
+  const done = new Set((have.results || []).map((x) => x.world));
+  if (done.size >= 2) return;
+  const nx = await nxPrices(env);
+  if (!Object.keys(nx).length) return;
+  for (const w of WORLDS) {
+    if (done.has(w)) continue;
+    const rows = w === "Windia" ? await H.summaryRows(env).catch(() => []) : await zRows();
+    const r = rateOf(rows, nx);
+    if (r.rate) await env.INBOX_DB.prepare("INSERT OR REPLACE INTO nxrate (day, world, rate, n) VALUES (?, ?, ?, ?)").bind(day, w, r.rate, r.n).run();
+  }
+}
+// the rate a week's pay uses: the middle of the last 7 days with 15+ items, moved at most 20% from last week's lock;
+// a world with no good days keeps last week's rate, then falls back to Windia's, and says so
+export async function rateNow(env, world) {
+  await tables(env);
+  const since = etDay(Date.now() - 7 * DAY * 1000);
+  const r = await env.INBOX_DB.prepare("SELECT rate FROM nxrate WHERE world = ? AND day >= ? AND n >= ? ORDER BY rate").bind(world, since, MESO.minItems).all();
+  const v = (r.results || []).map((x) => x.rate);
+  const last = await env.ACCOUNTS.get("nxlock:" + world, "json");
+  let rate = v.length ? v[Math.floor(v.length / 2)] : 0, why = v.length ? "" : "kept last week's rate: not enough Cash Shop sales this week";
+  if (!rate && last && last.rate) rate = last.rate;
+  if (!rate && world !== "Windia") { const wr = await rateNow(env, "Windia"); rate = wr.rate; why = "Windia's rate: not enough Zenith Cash Shop sales yet"; }
+  if (rate && last && last.rate) { const lo = last.rate * (1 - MESO.maxMove), hi = last.rate * (1 + MESO.maxMove); if (rate < lo || rate > hi) { why = "moved at most 20% from last week"; rate = Math.round(Math.min(hi, Math.max(lo, rate))); } }
+  return { rate: Math.round(rate || 0), why, days: v.length };
+}
+function etDay(ms) { return new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" }); }
+function etNow() { const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(new Date(Date.now())).map((x) => [x.type, x.value])); return { wd: p.weekday, h: Number(p.hour) % 24, m: Number(p.minute) }; }
+function perRate(rate) { return { per1kNX: rate, per100: Math.round(rate * MESO.usdPer100), cap: Math.round(rate * MESO.usdCap) }; }
+
+// ---------------------------------------------------------------- credits (private: the archive, never the public site)
+let CR = null, CR_AT = 0;
+async function credits(env) {
+  if (CR && Date.now() - CR_AT < 60e3) return CR;
+  if (!env.ARCHIVE_READ) return CR;
+  const r = await fetch("https://api.github.com/repos/maplefm/clubfm-archive/contents/data/credits.json?ref=live", { headers: { Authorization: "token " + env.ARCHIVE_READ, Accept: "application/vnd.github.raw", "User-Agent": "clubfm-worker" } }).catch(() => null);
+  const j = r && r.ok ? await r.json().catch(() => null) : null;
+  if (j && j.weeks) { CR = j; CR_AT = Date.now(); }
+  return CR;
+}
+function rowsFor(week, a) {
+  const tags = new Set((a.watchers || []).map((w) => String(w.hid).slice(0, 4)));
+  return (week && week.rows || []).filter((r) => tags.has(String(r.tag || "")) || (r.watchers || []).some((w) => tags.has(String(w).slice(-4))));
+}
+
+// ---------------------------------------------------------------- payday: Friday 8:30 AM Eastern
+async function dm(env, userId, content, components) {
+  if (!env.DISCORD_BOT_TOKEN || !(await env.ACCOUNTS.get("earn:dm_ok"))) return "held";
+  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
+  const ch = await (await fetch("https://discord.com/api/v10/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: userId }) })).json().catch(() => null);
+  if (!ch || !ch.id) return "nodm";
+  const r = await fetch("https://discord.com/api/v10/channels/" + ch.id + "/messages", { method: "POST", headers: H, body: JSON.stringify({ content, components: components || [], allowed_mentions: { parse: [] } }) }).catch(() => null);
+  return r && r.ok ? "sent" : "nodm";   // 50007: DMs closed; the Earn page has the same Claim button
+}
+const claimBtn = (week) => [{ type: 1, components: [{ type: 2, style: 3, label: "Claim", custom_id: "fmclaim:" + week }] }];
+function label(week) { const s = new Date(week.start + "T12:00:00Z"), e = new Date(week.end + "T12:00:00Z"); const f = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); return f(s) + " to " + f(e); }
+function byDate(tOpen) { return new Date((tOpen + (MESO.claimDays - 1) * DAY) * 1000).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/New_York" }); }
+// Builds the week's claims once (idempotent). dry: works it out and returns it without saving or sending anything.
+export async function payday(env, opts = {}) {
+  await tables(env);
+  const c = await credits(env);
+  if (!c) return { error: "credits unavailable" };
+  const week = (c.weeks || []).find((w) => !w.current && w.start >= MESO.from);
+  if (!week) return { error: "no closed meso week yet" };
+  const doneKey = "earn:payday:" + week.start;
+  if (!opts.dry && await env.ACCOUNTS.get(doneKey)) return { done: true, week: week.start };
+  const all = await accts(env), out = [], rates = {};
+  for (const w of WORLDS) rates[w] = await rateNow(env, w);
+  const used = new Set();
+  for (const a of all) {
+    const rows = rowsFor(week, a).filter((r) => !r.owner);
+    if (!rows.length) continue;
+    rows.forEach((r) => used.add(r.person));
+    const usd = Math.min(MESO.usdCap, rows.reduce((s, r) => s + (Number(r.pays) || 0), 0));
+    const st = await status(env, a);
+    const world = st.payTo ? st.payTo.world : "Windia", rate = rates[world].rate;
+    const carry = Number(await env.ACCOUNTS.get("carry:" + a.id)) || 0;
+    const mesos = Math.round(usd * rate) + carry;
+    const row = { week: week.start, acct: a.id, name: a.name, world, ign: st.payTo ? st.payTo.ign : "", credits: rows.reduce((s, r) => s + (r.credits || 0), 0), mesos, rate, why: rates[world].why };
+    if (mesos <= 0) continue;
+    row.status = mesos < MESO.minClaim ? "rolled" : st.ready ? "open" : "setup";
+    out.push(row);
+  }
+  // scanners with pay this week and no account: held for Adam to assign on the payout page (for the first meso week,
+  // people who scanned before setup existed)
+  for (const r of week.rows || []) {
+    if (r.owner || used.has(r.person) || !(Number(r.pays) > 0)) continue;
+    const rate = rates.Windia.rate, mesos = Math.round(Math.min(MESO.usdCap, Number(r.pays)) * rate);
+    if (mesos > 0) out.push({ week: week.start, acct: "p:" + String(r.person).toLowerCase(), name: r.name || r.person, world: "Windia", ign: "", credits: r.credits || 0, mesos, rate, status: mesos < MESO.minClaim ? "rolled" : "unowned" });
+  }
+  if (opts.dry) return { week: week.start, label: label(week), rates, rows: out };
+  const t = nowS();
+  for (const r of out) {
+    if (r.status === "rolled") { if (!r.acct.startsWith("p:")) await env.ACCOUNTS.put("carry:" + r.acct, String(r.mesos)); continue; }
+    if (!r.acct.startsWith("p:")) await env.ACCOUNTS.delete("carry:" + r.acct);
+    await env.INBOX_DB.prepare("INSERT OR IGNORE INTO claims (week, acct, world, ign, credits, mesos, rate, status, t_open) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(r.week, r.acct, r.world, r.ign, r.credits, r.mesos, r.rate, r.status, t).run();
+    if (r.acct.startsWith("p:")) continue;
+    const ctx = { label: label(week), mesos: r.mesos, ign: r.ign, world: r.world, by: byDate(t) };
+    const how = await dm(env, r.acct, r.status === "open" ? CLAIM_TEXT.open(ctx) : CLAIM_TEXT.setup(ctx), r.status === "open" ? claimBtn(r.week) : []);
+    await env.INBOX_DB.prepare("UPDATE claims SET dm = ? WHERE week = ? AND acct = ?").bind(how, r.week, r.acct).run();
+  }
+  for (const w of WORLDS) await env.ACCOUNTS.put("nxlock:" + w, JSON.stringify({ rate: rates[w].rate, week: week.start, why: rates[w].why }));
+  await env.ACCOUNTS.put(doneKey, String(t));
+  await plog(env, "cron", "payday", "", { week: week.start, n: out.length, rates });
+  return { week: week.start, rows: out };
+}
+// claims waiting on setup open once setup is done; reminders the day before; expiry after 7 days
+async function sweep(env) {
+  await tables(env);
+  const t = nowS(), r = await env.INBOX_DB.prepare("SELECT * FROM claims WHERE status IN ('open', 'setup', 'unowned')").all();
+  for (const c of r.results || []) {
+    const ctx = { label: c.week, mesos: c.mesos, ign: c.ign, world: c.world, by: byDate(c.t_open) };
+    if (t - c.t_open > MESO.claimDays * DAY) {
+      await env.INBOX_DB.prepare("UPDATE claims SET status = 'expired' WHERE week = ? AND acct = ?").bind(c.week, c.acct).run();
+      await plog(env, "cron", "expired", c.acct, { week: c.week, mesos: c.mesos });
+      if (!c.acct.startsWith("p:")) await dm(env, c.acct, CLAIM_TEXT.expired(ctx));
+      continue;
+    }
+    if (c.status === "setup") {
+      const a = await env.ACCOUNTS.get("acct:" + c.acct, "json"); if (!a) continue;
+      const st = await status(env, a);
+      if (st.ready) {
+        await env.INBOX_DB.prepare("UPDATE claims SET status = 'open', world = ?, ign = ? WHERE week = ? AND acct = ?").bind(st.payTo.world, st.payTo.ign, c.week, c.acct).run();
+        await dm(env, c.acct, CLAIM_TEXT.open(Object.assign(ctx, { ign: st.payTo.ign, world: st.payTo.world })), claimBtn(c.week));
+      }
+    }
+    if (c.status === "open" && t - c.t_open > (MESO.claimDays - 1) * DAY && !/remind/.test(c.dm || "")) {
+      await dm(env, c.acct, CLAIM_TEXT.remind(ctx), claimBtn(c.week));
+      await env.INBOX_DB.prepare("UPDATE claims SET dm = ? WHERE week = ? AND acct = ?").bind((c.dm || "") + ",remind", c.week, c.acct).run();
+    }
+  }
+}
+export async function earnCron(env, H) {
+  if (!env.INBOX_DB) return;
+  await snapRates(env, H).catch(() => {});
+  const et = etNow();
+  if (et.wd === "Fri" && (et.h > 8 || (et.h === 8 && et.m >= 30))) await payday(env);
+  if (et.m < 5 || et.m >= 30 && et.m < 35) await sweep(env);   // twice an hour is plenty
+}
+async function claim(env, acctId, week, via) {
+  await tables(env);
+  const c = await env.INBOX_DB.prepare("SELECT * FROM claims WHERE week = ? AND acct = ?").bind(week, acctId).first();
+  if (!c) return { error: "Nothing to claim for that week." };
+  if (c.status === "claimed" || c.status === "paid") return { ok: true, already: true, c };
+  if (c.status !== "open") return { error: c.status === "expired" ? "That week's pay expired." : "Finish setup at maplefm.gg/earn first." };
+  await env.INBOX_DB.prepare("UPDATE claims SET status = 'claimed', t_claim = ? WHERE week = ? AND acct = ? AND status = 'open'").bind(nowS(), week, acctId).run();
+  await plog(env, acctId, "claimed", acctId, { week, via, mesos: c.mesos });
+  return { ok: true, c: Object.assign(c, { status: "claimed" }) };
+}
+// the Discord button: only the account the pay belongs to can claim it (the button's user is checked, not the message)
+export async function earnInteraction(env, it) {
+  const uid = String((it.member && it.member.user && it.member.user.id) || (it.user && it.user.id) || "");
+  const [kind, week] = String(it.data.custom_id).split(":");
+  if (kind === "fmclaim") {
+    const r = await claim(env, uid, week, "discord");
+    if (r.error) return { type: 4, data: { content: r.error, flags: 64 } };
+    const c = r.c;
+    return { type: 7, data: { content: CLAIM_TEXT.claimed({ mesos: c.mesos, ign: c.ign, world: c.world }), components: [{ type: 1, components: [{ type: 3, custom_id: "fmusual:" + week, placeholder: "Pick any (optional)", min_values: 0, max_values: USUAL.length, options: USUAL.map(([v, l]) => ({ label: l, value: v })) }] }] } };
+  }
+  if (kind === "fmusual") {
+    const v = (it.data.values || []).filter((x) => USUAL.some((u) => u[0] === x)).join(",");
+    await tables(env);
+    await env.INBOX_DB.prepare("UPDATE claims SET usual = ? WHERE week = ? AND acct = ?").bind(v, week, uid).run();
+    return { type: 7, data: { content: "Got it. Adam sends it in game within " + MESO.sendDays + " days.", components: [] } };
+  }
+  return { type: 4, data: { content: "Unknown button", flags: 64 } };
+}
+
+// ---------------------------------------------------------------- the made-for-you FM Watcher download
+// The current FM Watcher zip with config.json carrying a fresh one-time link code: the watcher links itself on its
+// first start (its existing link_account), so there's no code to copy. Stored zip entries, CRCs recomputed.
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+export async function zipWithConfig(zip, edit) {
+  const u8 = new Uint8Array(zip), dv = new DataView(zip);
+  let eocd = -1; for (let i = u8.length - 22; i >= 0; i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("not a zip");
+  const n = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder(), enc = new TextEncoder(), parts = [], central = [];
+  let p = cdOff, off = 0;
+  for (let k = 0; k < n; k++) {
+    const nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), comLen = dv.getUint16(p + 32, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nameLen)), lho = dv.getUint32(p + 42, true);
+    const lNameLen = dv.getUint16(lho + 26, true), lExtraLen = dv.getUint16(lho + 28, true), csize = dv.getUint32(p + 20, true);
+    let local = u8.slice(lho, lho + 30 + lNameLen + lExtraLen + csize), cent = u8.slice(p, p + 46 + nameLen + extraLen + comLen);
+    if (/(^|\/)config\.json$/.test(name)) {
+      const method = dv.getUint16(lho + 8, true), body = local.subarray(30 + lNameLen + lExtraLen);
+      const old = method === 0 ? body : method === 8 ? new Uint8Array(await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()) : null;
+      if (!old) throw new Error("config.json packed in an unknown way");
+      const data = enc.encode(edit(dec.decode(old)));
+      const nb = enc.encode(name), crc = crc32(data);
+      local = new Uint8Array(30 + nb.length + data.length); const lv = new DataView(local.buffer);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0, true); lv.setUint16(8, 0, true); lv.setUint32(10, dv.getUint32(lho + 10, true), true);
+      lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true); lv.setUint16(26, nb.length, true); lv.setUint16(28, 0, true);
+      local.set(nb, 30); local.set(data, 30 + nb.length);
+      const c2 = new Uint8Array(46 + nb.length); const cv = new DataView(c2.buffer); c2.set(cent.subarray(0, 46));
+      cv.setUint16(10, 0, true); cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, nb.length, true); cv.setUint16(30, 0, true); cv.setUint16(32, 0, true);
+      c2.set(nb, 46); cent = c2;
+    }
+    new DataView(cent.buffer, cent.byteOffset).setUint32(42, off, true);
+    parts.push(local); central.push(cent); off += local.length;
+    p += 46 + nameLen + extraLen + comLen;
+  }
+  const cdLen = central.reduce((s, c) => s + c.length, 0), end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, n, true); ev.setUint16(10, n, true); ev.setUint32(12, cdLen, true); ev.setUint32(16, off, true);
+  const out = new Uint8Array(off + cdLen + 22); let q = 0;
+  for (const x of parts.concat(central, [end])) { out.set(x, q); q += x.length; }
+  return out;
+}
+
+// ---------------------------------------------------------------- routes
+export async function earnRoute(req, env, url, H) {
+  const p = url.pathname, me = await H.whoami(req, env);
+  const J = H.json;
+  // public: what 100 credits pays today, per world (in mesos; no dollar figure)
+  if (p === "/earn/rate") {
+    const out = {}; for (const w of WORLDS) { const r = await rateNow(env, w); out[w] = Object.assign(perRate(r.rate), { note: r.why || "" }); }
+    return J(out, 200, { "Cache-Control": "public, max-age=600" });
+  }
+  // the tags of set-up scanners, for credits.py (only they earn from MESO.earnersFrom)
+  if (p === "/public/earners") {
+    const tags = {};
+    for (const a of await accts(env)) { const st = await status(env, a); if (!st.ready) continue; for (const w of a.watchers || []) tags[String(w.hid).slice(0, 4)] = st.payTo.ign; }
+    return J({ from: MESO.earnersFrom, tags }, 200, { "Cache-Control": "public, max-age=300" });
+  }
+  if (p.startsWith("/admin/payouts")) return admin(req, env, url, me, H);
+  if (!me) return J({ signedIn: false }, 200);
+  if (p === "/earn/status") {
+    const st = await status(env, me);
+    const rate = await rateNow(env, st.payTo ? st.payTo.world : "Windia");
+    const c = await credits(env), out = { signedIn: true, name: me.name, avatar: me.avatar, steps: st.steps, ready: st.ready, scanned: st.scanned, pending: st.pending, chars: st.chars, payTo: st.payTo, rate: perRate(rate.rate), rateNote: rate.why };
+    if (st.scanned && c) {
+      const cur = (c.weeks || []).find((w) => w.current), rows = rowsFor(cur, me);
+      const cr = rows.reduce((s, r) => s + (r.credits || 0), 0), usd = Math.min(MESO.usdCap, rows.reduce((s, r) => s + (Number(r.pays) || 0), 0));
+      out.week = { start: cur && cur.start, credits: Math.round(cr), mesos: Math.round(usd * rate.rate), hovers: rows.reduce((s, r) => s + (r.hovers || 0), 0), sales: rows.reduce((s, r) => s + (r.verified || 0) + (r.self || 0), 0) };
+      // the ranking, only for people who scan: names and this week's mesos so far
+      out.board = ((cur && cur.rows) || []).filter((r) => !r.owner && r.credits > 0).sort((a, b) => b.credits - a.credits).slice(0, 25)
+        .map((r) => ({ name: r.name, mesos: Math.round(Math.min(MESO.usdCap, Number(r.pays) || 0) * rate.rate), credits: Math.round(r.credits), sales: (r.verified || 0) + (r.self || 0), hovers: r.hovers || 0, me: rows.includes(r) }));
+    }
+    await tables(env);
+    const cl = await env.INBOX_DB.prepare("SELECT week, world, ign, mesos, status, t_open, t_claim, t_paid FROM claims WHERE acct = ? ORDER BY week DESC LIMIT 6").bind(me.id).all();
+    out.claims = (cl.results || []).map((x) => Object.assign(x, { by: byDate(x.t_open) }));
+    return J(out);
+  }
+  if (p === "/earn/character" && req.method === "POST") {
+    const b = await req.json().catch(() => ({}));
+    const ign = String(b.ign || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 13), world = WORLDS.includes(b.world) ? b.world : "";
+    const st = await status(env, me);
+    const cand = st.pending.find((x) => x.ign.toLowerCase() === ign.toLowerCase());
+    if (b.mine === false) { me.notMine = Array.from(new Set((me.notMine || []).concat(ign.toLowerCase()))).slice(-20); await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me)); return J({ ok: true }); }
+    if (!cand) return J({ error: "Your scanner hasn't read that name yet. Play on that character with your scanner running." }, 400);
+    if (!world) return J({ error: "Pick the world." }, 400);
+    const found = await inGame(ign);
+    if (found === false) return J({ error: `We couldn't find ${ign} in the game's character list. If you just made it, try again tomorrow.` }, 400);
+    const key = "char:" + world + ":" + ign.toLowerCase(), owner = await env.ACCOUNTS.get(key);
+    if (owner && owner !== me.id) { await plog(env, me.id, "char-taken", me.id, { ign, world, owner }); return J({ error: `${ign} on ${world} is already set up on another account. If it's yours, message Maya in the Discord.` }, 409); }
+    await env.ACCOUNTS.put(key, me.id);
+    me.chars = (me.chars || []).filter((c) => !(c.ign.toLowerCase() === ign.toLowerCase() && c.world === world)).concat([{ ign: cand.ign, world, at: nowS(), how: "screen", lookup: found }]);
+    const first = !me.payTo; if (first) me.payTo = { ign: cand.ign, world };
+    me.ign = me.payTo.ign;                                   // the name the site shows and credits.py pays under
+    await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me));
+    await plog(env, me.id, "char-confirmed", me.id, { ign: cand.ign, world, lookup: found });
+    const st2 = await status(env, me);
+    if (st2.ready && !me.welcomed) { const r = await rateNow(env, world); await dm(env, me.id, CLAIM_TEXT.welcome({ per100: perRate(r.rate).per100 })); me.welcomed = nowS(); await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me)); }
+    return J({ ok: true, status: st2 });
+  }
+  if (p === "/earn/payto" && req.method === "POST") {
+    const b = await req.json().catch(() => ({}));
+    const c = (me.chars || []).find((x) => x.ign.toLowerCase() === String(b.ign || "").toLowerCase() && x.world === b.world);
+    if (!c) return J({ error: "Set up that character first." }, 400);
+    me.payTo = { ign: c.ign, world: c.world }; me.ign = c.ign;
+    await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me));
+    await plog(env, me.id, "payto", me.id, me.payTo);
+    return J({ ok: true });
+  }
+  if (p === "/earn/claim" && req.method === "POST") {
+    const b = await req.json().catch(() => ({}));
+    const r = await claim(env, me.id, String(b.week || ""), "site");
+    if (r.error) return J({ error: r.error }, 400);
+    if (b.usual) await env.INBOX_DB.prepare("UPDATE claims SET usual = ? WHERE week = ? AND acct = ?").bind(String(b.usual).slice(0, 80), b.week, me.id).run();
+    return J({ ok: true });
+  }
+  if (p === "/earn/download") {
+    const code = await H.newCode(env, me.id, me.code);
+    me.code = code; await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me));
+    const z = await fetch((env.SITE || "https://maplefm.gg") + "/download/FMWatcher.zip", { cf: { cacheTtl: 300 } });
+    if (!z.ok) return J({ error: "download unavailable" }, 502);
+    const out = await zipWithConfig(await z.arrayBuffer(), (txt) => { let c = {}; try { c = JSON.parse(txt); } catch (e) {} c.link_code = code; return JSON.stringify(c, null, 2); });
+    await plog(env, me.id, "download", me.id, {});
+    return new Response(out, { headers: { "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="FMWatcher.zip"', "Cache-Control": "no-store" } });
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- Adam's pay list
+async function admin(req, env, url, me, H) {
+  const J = H.json;
+  if (!H.isAdmin(me, env)) return J({ error: "admin only" }, 403);
+  await tables(env);
+  const p = url.pathname, b = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+  if (p === "/admin/payouts" && req.method === "GET") {
+    const r = await env.INBOX_DB.prepare("SELECT c.*, 0 AS x FROM claims c WHERE status IN ('claimed', 'open', 'setup', 'unowned') OR (status = 'paid' AND t_paid > ?) ORDER BY CASE status WHEN 'claimed' THEN 0 WHEN 'open' THEN 1 WHEN 'setup' THEN 2 WHEN 'unowned' THEN 3 ELSE 4 END, world, t_claim").bind(nowS() - 14 * DAY).all();
+    const rows = r.results || [];
+    const names = {};
+    for (const c of rows) if (!c.acct.startsWith("p:") && !names[c.acct]) { const a = await env.ACCOUNTS.get("acct:" + c.acct, "json"); names[c.acct] = a ? a.name : ""; }
+    const tot = {}; for (const c of rows) { const t = tot[c.world] || (tot[c.world] = { toPay: 0, left: 0, paid: 0, n: 0, done: 0 }); if (c.status === "claimed") { t.left += c.mesos; t.n++; } if (c.status === "paid") { t.paid += c.mesos; t.done++; t.n++; } }
+    const rates = {}; for (const w of WORLDS) rates[w] = Object.assign(await rateNow(env, w), { locked: await env.ACCOUNTS.get("nxlock:" + w, "json") });
+    return J({ rows: rows.map((c) => Object.assign(c, { discord: names[c.acct] || "", by: byDate(c.t_open) })), totals: tot, rates, dmOk: !!(await env.ACCOUNTS.get("earn:dm_ok")), texts: Object.fromEntries(Object.entries(CLAIM_TEXT).map(([k, f]) => [k, f({ label: "Nov 30 to Dec 6", mesos: 795000, ign: "Maya", world: "Windia", by: "Thursday, Dec 17", per100: 7950 })])) });
+  }
+  if (p === "/admin/payouts/paid" && req.method === "POST") {
+    const c = await env.INBOX_DB.prepare("SELECT * FROM claims WHERE week = ? AND acct = ?").bind(String(b.week || ""), String(b.acct || "")).first();
+    if (!c) return J({ error: "no such claim" }, 404);
+    if (c.status === "paid") return J({ ok: true, already: true });
+    await env.INBOX_DB.prepare("UPDATE claims SET status = 'paid', t_paid = ? WHERE week = ? AND acct = ? AND status != 'paid'").bind(nowS(), c.week, c.acct).run();
+    await plog(env, me.id, "paid", c.acct, { week: c.week, mesos: c.mesos, ign: c.ign, world: c.world });
+    if (!c.acct.startsWith("p:")) await dm(env, c.acct, CLAIM_TEXT.sent({ mesos: c.mesos, ign: c.ign }));
+    return J({ ok: true });
+  }
+  if (p === "/admin/payouts/assign" && req.method === "POST") {
+    // a held week from someone with no account: Adam gives it to the account it belongs to
+    const c = await env.INBOX_DB.prepare("SELECT * FROM claims WHERE week = ? AND acct = ? AND status = 'unowned'").bind(String(b.week || ""), String(b.acct || "")).first();
+    const a = await env.ACCOUNTS.get("acct:" + String(b.to || ""), "json");
+    if (!c || !a) return J({ error: "claim or account not found" }, 404);
+    const st = await status(env, a);
+    await env.INBOX_DB.prepare("UPDATE claims SET acct = ?, status = ?, world = ?, ign = ?, note = ? WHERE week = ? AND acct = ?").bind(a.id, st.ready ? "open" : "setup", st.payTo ? st.payTo.world : c.world, st.payTo ? st.payTo.ign : "", "assigned from " + c.acct, c.week, c.acct).run();
+    await plog(env, me.id, "assigned", a.id, { from: c.acct, week: c.week });
+    return J({ ok: true });
+  }
+  if (p === "/admin/payouts/confirm" && req.method === "POST") {
+    // Adam confirms a character by hand (he saw them in game), with a note
+    const a = await env.ACCOUNTS.get("acct:" + String(b.to || ""), "json"), ign = String(b.ign || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 13), world = WORLDS.includes(b.world) ? b.world : "";
+    if (!a || !ign || !world) return J({ error: "account, name and world needed" }, 400);
+    const key = "char:" + world + ":" + ign.toLowerCase(), owner = await env.ACCOUNTS.get(key);
+    if (owner && owner !== a.id) return J({ error: "that character is on another account" }, 409);
+    await env.ACCOUNTS.put(key, a.id);
+    a.chars = (a.chars || []).filter((c) => !(c.ign.toLowerCase() === ign.toLowerCase() && c.world === world)).concat([{ ign, world, at: nowS(), how: "admin", note: String(b.note || "").slice(0, 120) }]);
+    if (!a.payTo) a.payTo = { ign, world }; a.ign = a.payTo.ign;
+    await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
+    await plog(env, me.id, "char-admin", a.id, { ign, world, note: b.note });
+    return J({ ok: true });
+  }
+  if (p === "/admin/payouts/run" && req.method === "POST") return J(await payday(env, { dry: !!b.dry }));
+  if (p === "/admin/payouts/dmok" && req.method === "POST") { if (b.on) await env.ACCOUNTS.put("earn:dm_ok", String(nowS())); else await env.ACCOUNTS.delete("earn:dm_ok"); await plog(env, me.id, "dm_ok", "", { on: !!b.on }); return J({ ok: true }); }
+  if (p === "/admin/payouts/log") { const r = await env.INBOX_DB.prepare("SELECT * FROM paylog ORDER BY t DESC LIMIT 200").all(); return J(r.results || []); }
+  return J({ error: "unknown" }, 404);
+}
