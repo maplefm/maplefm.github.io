@@ -134,6 +134,8 @@ jobs:
         run: |
           node tests/price-by-stat-ux.cjs chromium desktop
           node tests/price-by-stat-ux.cjs chromium phone
+      - name: Every Price by stat box, picked, lists its own copies tagged with it (never empty, never more than it counts)
+        run: LOCAL=1 STRICT=1 ITEMS="Emerald Earrings,Blue Sauna Robe,Red Viper,Pan Lid,Black Napoleon" node tests/pbs-box-sweep.cjs
       - name: The 1.5x gap-hour pay ended Nov 30 2026, earlier weeks untouched
         run: python3 tests/gap-end.py
       - name: Payout audit fixes (hover pay for equipment only, one person on two scanners)
