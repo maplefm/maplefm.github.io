@@ -12,16 +12,16 @@ const quiet = async (ctx) => { await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r
 const opts = () => PHONE ? Object.assign({}, pw.devices["iPhone 13"]) : { viewport: { width: 1440, height: 900 } };
 const ready = (p) => p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 20, null, { timeout: 180000 });
 // a listing to link to: an item with 4+ shops whose 3rd cheapest is a plain shop (so it isn't first by default)
-const pickListing = (p) => p.evaluate(() => {
-  const D = window.fmD();
+const pickListing = (p, avoid) => p.evaluate((avoid) => {
+  const D = window.fmD(), skip = new Set(avoid || []);
   for (const i of D.list) {
-    const b = (i.buy || []).filter((x) => !x.chat && x.st !== "gone" && x.st !== "sold" && x.u > 0 && x.s);
+    const b = (i.buy || []).filter((x) => !x.chat && x.st !== "gone" && x.st !== "sold" && x.u > 0 && x.s && !skip.has(i.item + "|" + x.s.toLowerCase() + "|" + Math.round(x.u)));
     const by = {}; b.forEach((x) => { by[x.s] = (by[x.s] || 0) + 1; });
     const one = b.filter((x) => by[x.s] === 1).sort((a, c) => a.u - c.u);
     if (one.length >= 4 && one[2].u > one[0].u) return { n: i.item, s: one[2].s, p: one[2].u };
   }
   return null;
-});
+}, avoid);
 const pickSale = (p) => p.evaluate(() => {
   const D = window.fmD();
   for (const i of D.list) { const s = (i.sales || []).filter((x) => x.s && x.p > 0); if (s.length >= 4) return { n: i.item, s: s[3].s, p: s[3].p }; }
@@ -42,7 +42,11 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   // Windia's live board: a listing and a sale to link to
   const c0 = await b.newContext(); await quiet(c0); await local(c0);
   const p0 = await c0.newPage(); await p0.goto("https://maplefm.gg/", { waitUntil: "load" }); await ready(p0); await p0.waitForTimeout(3000);
-  const L = await pickListing(p0), S = await pickSale(p0); await c0.close();
+  const L = await pickListing(p0), S = await pickSale(p0);
+  // every Windia listing, so the Zenith one picked below is truly Zenith's only (a scanner whose world label slipped
+  // can put a Zenith shop on both boards, as on Nov 30 2026)
+  const WIN = await p0.evaluate(() => { const o = []; window.fmD().list.forEach((i) => (i.buy || []).forEach((x) => { if (x.s) o.push(i.item + "|" + x.s.toLowerCase() + "|" + Math.round(x.u)); })); return o; });
+  await c0.close();
   ok("found a Windia listing and sale to link to", L && S, JSON.stringify([L, S]));
   if (!L || !S) { console.log(log.join("\n")); process.exit(1); }
 
@@ -103,7 +107,7 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   // 5. Zenith: a Zenith link opens Zenith for this visit; an old link with no world finds a Zenith listing in Zenith
   const z0 = await b.newContext(); await quiet(z0); await local(z0);
   const zp = await z0.newPage(); await zp.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" }); await ready(zp); await zp.waitForTimeout(3000);
-  const Z = await pickListing(zp); await z0.close();
+  const Z = await pickListing(zp, WIN); await z0.close();
   ok("found a Zenith listing to link to", !!Z, JSON.stringify(Z));
   if (Z) for (const [extra, name] of [["&w=zenith&ref=dc-mega-zenith", "Zenith link"], ["", "old link, no world"]]) {
     ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx); p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
