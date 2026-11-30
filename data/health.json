@@ -1,6 +1,8 @@
 {
- "at": 1796021222658,
+ "at": 1796025806967,
  "bars": {
+  "unread": 0.5,
+  "min_eq": 20,
   "room": 0.8,
   "late": 0.02,
   "behind": 2,
@@ -18,27 +20,35 @@
    "chat24": 0,
    "last": 0,
    "ver": "2026.11.14.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
    "room_rate7": null,
    "late_share7": null,
-   "behind": 4
+   "behind": 4,
+   "unread_rate24": null
   },
   "Zik": {
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 79676,
-   "room7": 79657,
+   "rows7": 75799,
+   "room7": 75780,
    "late7": 0,
    "chat24": 0,
    "last": 1795850767,
    "ver": "2026.11.21.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
    "room_rate7": 1.0,
    "late_share7": 0.0,
-   "behind": null
+   "behind": null,
+   "unread_rate24": null
   },
   "laclac": {
    "rows24": 0,
@@ -50,11 +60,15 @@
    "chat24": 0,
    "last": 1795808124,
    "ver": "2026.11.21.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
    "room_rate7": 0.968,
    "late_share7": 0.0,
-   "behind": null
+   "behind": null,
+   "unread_rate24": null
   },
   "PityPocket-39f2": {
    "rows24": 0,
@@ -66,27 +80,44 @@
    "chat24": 0,
    "last": 0,
    "ver": "2026.11.18.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
    "room_rate7": null,
    "late_share7": null,
-   "behind": 1
+   "behind": 1,
+   "unread_rate24": null
   },
   "meisvanni-551f": {
-   "rows24": 3154,
-   "room24": 3154,
-   "ch24": 3154,
-   "rows7": 4817,
-   "room7": 4788,
+   "rows24": 5908,
+   "room24": 5907,
+   "ch24": 5908,
+   "rows7": 7571,
+   "room7": 7541,
    "late7": 0,
    "chat24": 0,
-   "last": 1796017761,
+   "last": 1796025678,
    "ver": "2026.11.21.1",
-   "lag_median_min": 2.9,
+   "eq24": 2783,
+   "equnread24": 2094,
+   "equnread_items": {
+    "Emerald Earrings": 67,
+    "Blue Sauna Robe": 35,
+    "Blue Arten": 34,
+    "Olympus": 27,
+    "Work Gloves": 26,
+    "Red Viper": 26,
+    "Pansy Earrings": 24,
+    "Steel Avarice": 21
+   },
+   "lag_median_min": 2.8,
    "room_rate24": 1.0,
-   "room_rate7": 0.994,
+   "room_rate7": 0.996,
    "late_share7": 0.0,
-   "behind": null
+   "behind": null,
+   "unread_rate24": 0.752
   },
   "Guest-2224": {
    "rows24": 0,
@@ -98,11 +129,15 @@
    "chat24": 0,
    "last": 1795529887,
    "ver": "2026.11.18.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
    "room_rate7": null,
    "late_share7": null,
-   "behind": 1
+   "behind": 1,
+   "unread_rate24": null
   },
   "Shuppetesr": {
    "rows24": 0,
@@ -114,11 +149,15 @@
    "chat24": 0,
    "last": 1795627310,
    "ver": "2026.11.18.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
    "room_rate7": null,
    "late_share7": null,
-   "behind": 1
+   "behind": 1,
+   "unread_rate24": null
   },
   "Guest-d628": {
    "rows24": 0,
@@ -130,11 +169,15 @@
    "chat24": 0,
    "last": 1795610627,
    "ver": "2026.11.18.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
    "room_rate7": null,
    "late_share7": null,
-   "behind": 1
+   "behind": 1,
+   "unread_rate24": null
   },
   "PityPocket": {
    "rows24": 0,
@@ -146,11 +189,15 @@
    "chat24": 0,
    "last": 1795738514,
    "ver": "2026.11.18.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
    "room_rate7": 1.0,
    "late_share7": 0.0,
-   "behind": 1
+   "behind": 1,
+   "unread_rate24": null
   },
   "Duskfalcan": {
    "rows24": 0,
@@ -162,11 +209,15 @@
    "chat24": 0,
    "last": 1795896279,
    "ver": "2026.11.18.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
    "room_rate7": 1.0,
    "late_share7": 0.0,
-   "behind": 1
+   "behind": 1,
+   "unread_rate24": null
   },
   "meisvanni": {
    "rows24": 0,
@@ -178,51 +229,89 @@
    "chat24": 0,
    "last": 1795925158,
    "ver": "2026.11.21.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
    "room_rate7": 0.992,
    "late_share7": 0.0,
-   "behind": null
+   "behind": null,
+   "unread_rate24": null
   },
   "Partner": {
-   "rows24": 21797,
-   "room24": 21797,
-   "ch24": 21797,
-   "rows7": 80639,
-   "room7": 80004,
+   "rows24": 25190,
+   "room24": 25190,
+   "ch24": 25190,
+   "rows7": 86702,
+   "room7": 86067,
    "late7": 0,
    "chat24": 0,
-   "last": 1796021103,
+   "last": 1796025698,
    "ver": "",
+   "eq24": 9370,
+   "equnread24": 0,
+   "equnread_items": {},
    "lag_median_min": 0.0,
    "room_rate24": 1.0,
-   "room_rate7": 0.992,
+   "room_rate7": 0.993,
    "late_share7": 0.0,
-   "behind": null
+   "behind": null,
+   "unread_rate24": 0.0
   },
   "smurp": {
-   "rows24": 4365,
-   "room24": 4365,
-   "ch24": 4365,
-   "rows7": 4365,
-   "room7": 4365,
+   "rows24": 4409,
+   "room24": 4409,
+   "ch24": 4409,
+   "rows7": 4409,
+   "room7": 4409,
    "late7": 499,
    "chat24": 0,
-   "last": 1796003594,
+   "last": 1796024184,
    "ver": "2026.11.21.1",
-   "lag_median_min": 3.0,
+   "eq24": 1922,
+   "equnread24": 1511,
+   "equnread_items": {
+    "Emerald Earrings": 45,
+    "Work Gloves": 38,
+    "Star Earrings": 26,
+    "Blue Sauna Robe": 25,
+    "Dark Avenger": 24,
+    "Yellow Square": 23,
+    "Steel Avarice": 20,
+    "Red Viper": 16
+   },
+   "lag_median_min": 2.9,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
-   "late_share7": 0.114,
-   "behind": null
+   "late_share7": 0.113,
+   "behind": null,
+   "unread_rate24": 0.786
   }
  },
  "stream": {
-  "age_h": 0.4,
+  "age_h": 0.7,
   "service": "active",
   "watching": 10,
-  "live_classic": 68,
-  "shops_last_hour": 1519
+  "live_classic": 59,
+  "shops_last_hour": 1413
+ },
+ "unread": {
+  "eq24": 14075,
+  "equnread24": 3605,
+  "rate24": 0.256,
+  "tools": {
+   "FM Watcher 2026.11.21.1": {
+    "eq24": 4705,
+    "equnread24": 3605,
+    "unread_rate24": 0.766
+   },
+   "partner tool": {
+    "eq24": 9370,
+    "equnread24": 0,
+    "unread_rate24": 0.0
+   }
+  }
  },
  "drops": {
   "2026-11-24": {
@@ -248,9 +337,9 @@
    "incomplete upload": 1313
   },
   "2026-11-30": {
-   "bad row: 7dae (p range)": 38109,
-   "day cap: 7dae": 33237249,
-   "incomplete upload": 356
+   "bad row: 7dae (p range)": 46648,
+   "day cap: 7dae": 38995239,
+   "incomplete upload": 416
   }
  },
  "rejects": {
@@ -392,7 +481,9 @@
  },
  "flags": [
   "Partner (7dae) and smurp (f357) read the same 12 shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.",
-  "smurp: 11.4% of rows reached us over an hour late this week",
+  "meisvanni-551f: 75% of equipment rows came in with no stats read in the last 24 hours (2094 of 2783). Most: Emerald Earrings 67, Blue Sauna Robe 35, Blue Arten 34, Olympus 27",
+  "smurp: 79% of equipment rows came in with no stats read in the last 24 hours (1511 of 1922). Most: Emerald Earrings 45, Work Gloves 38, Star Earrings 26, Blue Sauna Robe 25",
+  "smurp: 11.3% of rows reached us over an hour late this week",
   "Worker turned away 1253 uploads on 2026-11-30: simple: slow down 1253"
  ]
 }
