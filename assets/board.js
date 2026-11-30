@@ -3158,7 +3158,9 @@
           if (gain > 0) mv[k] = gain;
         });
       }
-      var up = Object.keys(mv).filter(function (k) { return mv[k] > 0; });
+      // magic defense is never a grade of its own (owner, Nov 30 2026: a slot spent on it is a wasted slot), so a
+      // copy whose only gain is M.DEF counts as slots used with no gain, and M.DEF never gets a stat tab
+      var up = Object.keys(mv).filter(function (k) { return mv[k] > 0 && k !== "MDEF"; });
       if (su === 0) {
         // clean: plain, or a natural roll above base on a stat buyers pay for (crit on gloves and earrings first)
         if (!up.length) put("C|", a, "Clean", 0);
