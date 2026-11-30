@@ -2150,7 +2150,7 @@
     shown.sort(function (a, b) {
       if (hasQ && QHIT[a.item] !== QHIT[b.item] && Math.max(QHIT[a.item], QHIT[b.item]) >= 900) return QHIT[b.item] - QHIT[a.item];
       if (k === "item") return dir * a.item.localeCompare(b.item);
-      var x = a[k] || 0, y = b[k] || 0; if (k === "typ") { x = a.ltop ? a.ltop.mid : x; y = b.ltop ? b.ltop.mid : y; } if (k === "best") { x = a.best || (dir > 0 ? 1e15 : -1); y = b.best || (dir > 0 ? 1e15 : -1); }
+      var x = a[k] || 0, y = b[k] || 0; if (k === "best") { x = shownU(a) || (dir > 0 ? 1e15 : -1); y = shownU(b) || (dir > 0 ? 1e15 : -1); }
       if (k === "chg" || k === "trend") { var ax = x === -9, bx = y === -9; if (ax !== bx) return ax ? 1 : -1; }   // rows with no data sit last either way
       return dir * (x - y) || b.n - a.n || a.item.localeCompare(b.item);
     });
@@ -2164,16 +2164,17 @@
       st.addEventListener("click", function (e) { e.stopPropagation(); if (WATCH[i.item]) delete WATCH[i.item]; else WATCH[i.item] = { t: Date.now() }; saveLS("fm-watch", WATCH); st.textContent = WATCH[i.item] ? "★" : "☆"; st.setAttribute("aria-pressed", !!WATCH[i.item]); $("wcount").textContent = Object.keys(WATCH).length; });
       ncell.firstChild.insertBefore(st, ncell.firstChild.firstChild);
       tr.appendChild(ncell);
-      var tc = el("td"), LT = i.equip && i.ltop;
-      if (LT) { tc.appendChild(money(LT.mid)); var gt = el("small", "lgt", LT.name.replace(/^Slots used, no gain$/, "no gain").toLowerCase().replace(/ (att|matt|str|dex|int|luk|hp|mp)\b/gi, function (z) { return z.toUpperCase(); })); gt.title = "The price of the grade most copies sell at. Open the item for every grade."; tc.appendChild(gt); }
-      else tc.appendChild(money(i.typ));
+      var tc = el("td"), CL = cleanTyp(i);
+      tc.appendChild(money(i.typ));
+      if (CL) { var gt = el("small", "lgt", "Clean"); gt.title = "What a clean copy sells for: read in game, no scroll used. Open the item for prices by stat."; tc.appendChild(gt); }
       tr.appendChild(tc);
       var cc = el("td", "c col-chg"); cc.appendChild(pctPill(i.mv[0])); tr.appendChild(cc);
       var bc = el("td", "c col-src clubonly");
-      // equips showing a grade price: the cheapest copy of that same grade, and how far under the grade it sits
-      var LB = LT && (LT.okAsks || LT.asks).filter(function (x) { return x.st !== "gone" && x.st !== "sold"; })[0];
-      if (LB) { var lsp = el("span", "srcp"), loff = 1 - LB.u / LT.mid; if (loff >= 0.25) lsp.classList.add("deal"); lsp.appendChild(el("span", "mz", short(LB.u))); if (loff >= 0.25) lsp.appendChild(el("small", null, "−" + Math.round(loff * 100) + "%")); lsp.title = LT.name + " · " + LB.s + (where(LB) ? ", " + where(LB) : "") + ", " + ago(pubT(LB)); bc.appendChild(lsp); }
-      else if (LT) bc.appendChild(el("span", "srcp none", "No " + LT.name.toLowerCase().replace(/ (att|matt|str|dex|int|luk)\b/gi, function (z) { return z.toUpperCase(); }) + " up"));
+      // an equip priced clean: the cheapest clean copy up, tagged Clean (owner's call, Nov 30 2026)
+      var CB = CL ? cleanCheap(i) : null;
+      if (CL && CB) { var csp = el("span", "srcp"); csp.appendChild(el("span", "mz", short(CB.u))); csp.title = "Cheapest clean copy · " + CB.s + (where(CB) ? ", " + where(CB) : "") + ", " + ago(pubT(CB)); bc.appendChild(csp); var ct = el("small", "lgt", "Clean"); ct.title = "The cheapest clean copy up now. Scrolled and failed copies are in Where to buy."; bc.appendChild(ct); }
+      else if (CL && i.buy) bc.appendChild(el("span", "srcp none", "No clean copy up"));
+      else if (CL && i._cb === undefined && i.bestL) { var psp = el("span", "srcp"); psp.appendChild(el("span", "mz", "…")); bc.appendChild(psp); }
       else if (i.bestL) { var sp = el("span", "srcp" + (i.deal >= 0.25 ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (i.deal >= 0.25) sp.appendChild(el("small", null, "−" + Math.round(i.deal * 100) + "%")); sp.title = i.bestL.s + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
       else bc.appendChild(el("span", "srcp none", "Not on sale now"));
       tr.appendChild(bc);
@@ -2206,6 +2207,8 @@
     }
     addRows(0, upto);
     $("empty").hidden = shown.length > 0;
+    // one line over the table while equipment is in the list: its prices are for clean copies (owner's call, Nov 30 2026)
+    var eqn = $("eqnote"); if (eqn) eqn.hidden = !!loadLS("fm-eqnote", 0) || !shown.slice(0, upto).some(function (i) { return cleanTyp(i); });
     if (!shown.length && hasQ) {
       var qh = searchItems(boardQ(), 3);
       if (qh.length && !qh[0].it) {
@@ -2225,6 +2228,7 @@
   function loadLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
   function saveLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (window.syncTouch) syncTouch(k); }
   var POS = loadLS("fm-pos", []), WATCH = loadLS("fm-watch", {}), WSEEN = loadLS("fm-watch-seen", {});
+  (function () { var x = document.querySelector("#eqnote .eqx"); if (x) x.addEventListener("click", function () { saveLS("fm-eqnote", 1); $("eqnote").hidden = true; }); })();
   // ---------- My positions: a trade journal. Every buy and sell is logged; each sale is matched to the oldest copies
   // still held (first in, first out), so a win or loss is counted once, and what's left is valued at today's price.
   var TRADES = loadLS("fm-trades", null), PSIDE = "buy";
@@ -2315,7 +2319,7 @@
       if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, name));
       var tc = el("td"); if (i) tc.appendChild(money(i.typ)); tr.appendChild(tc);
       [0, 1, 2].forEach(function (d) { var td = el("td"); if (i && i.mv[d] != null) td.appendChild(moveTag(i.mv[d])); else td.appendChild(el("span", "tfd", "n/a")); tr.appendChild(td); });
-      var cc = el("td", "clubonly"); if (i && i.bestL) cc.appendChild(money(i.best)); tr.appendChild(cc);
+      var cc = el("td", "clubonly"), wb0 = i ? shownBest(i) : null; if (i && cleanTyp(i)) { if (wb0 && wb0.u) cc.appendChild(money(wb0.u)); } else if (i && i.bestL) cc.appendChild(money(i.best)); tr.appendChild(cc);
       var ac = el("td");
       if (WATCH[name]) {
         var ai = el("input"); ai.type = "text"; ai.inputMode = "numeric"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
@@ -3374,6 +3378,26 @@
     return null;
   }
 
+  // Clean copy (owner's call, Nov 30 2026): an equip read in game with no scroll slot used and no odd roll, the same
+  // copies the headline Typical is priced from. Board and card show the cheapest of these as Cheapest now, tagged Clean,
+  // whenever Typical rests on clean sales; a scrolled or failed copy stays in Where to buy with its own tag.
+  function cleanCopy(i, x) {
+    if (!x || x.chat || !x.x || pxp(x) || x.pricey || x.xodd || x.b) return false;
+    var p = rollPick(i.item, x); if (!p || p.combo || p.k === "TOTAL" || sane(p.g, p.k) == null) return false;
+    var sp = scrollSplit(i.item, x); if (sp && !sp.ok) return false;
+    return !(dbBase(i.item) || {}).SLOTS || slotsUsed(i.item, x) === 0;
+  }
+  function cleanTyp(i) { return !!(i && i.equip && i.basis === "clean" && i.typ > 0); }
+  function cleanCheap(i) {
+    if (!cleanTyp(i)) return null;
+    if (i._cb !== undefined) return i._cb;
+    if (!i.buy) return null;
+    var floorU = i.typ * 0.08;
+    return (i._cb = i.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && x.u >= floorU && cleanCopy(i, x); })[0] || null);
+  }
+  // what Cheapest now shows for an item: the cheapest clean copy on an equip priced clean, else the cheapest listing
+  function shownBest(i) { return cleanTyp(i) ? cleanCheap(i) : i.bestL || null; }
+  function shownU(i) { var c = cleanTyp(i) ? cleanCheap(i) : null; return cleanTyp(i) ? (c ? c.u : 0) : i.best || 0; }
   function slotsUsed(name, l) {
     var x = l && l.x; if (!x || x.SLOTS == null) return null;
     var b = fullBase(name).s.SLOTS; if (!b || x.SLOTS > b) return null;
@@ -4761,6 +4785,11 @@
     else big.appendChild(money(i.typ));
     if (i.mv[0] != null) { var r = Math.round(i.mv[0] * 100); big.appendChild(el("span", "chg " + (r > 0 ? "up" : r < 0 ? "down" : "flat"), (r > 0 ? "↗ " : r < 0 ? "↘ " : "") + Math.abs(r) + "% in 24h")); }
     if (!LD) { ip.appendChild(big); nameBar(i); }
+    else if (cleanTyp(i) && !LADHEAD[i.item]) {
+      // equips priced clean (owner's call, Nov 30 2026): the clean price up top, tagged Clean; prices by stat sit in Price by stat
+      var ceb = el("div", "big"); ceb.appendChild(money(i.typ)); ip.appendChild(ceb);
+      ceb.appendChild(el("span", "tg roll etg", "Clean"));
+    }
     else if (LD.top) {
       // equips: the busiest grade's price up top beside the item, the same as the grade buttons show; a card opened from
       // a stat search or a picked copy shows the grade that was asked for instead, so the top price matches the copy
@@ -4829,10 +4858,17 @@
     var hs = el("dl", "hstat");
     var hstat = function (lbl, val, cls, tip) { var d = el("div", "hsv" + (cls ? " " + cls : "")); d.appendChild(el("dt", null, lbl)); var dd = el("dd"); if (typeof val === "number") dd.appendChild(money(val)); else dd.appendChild(val); d.appendChild(dd); if (tip) d.title = tip; hs.appendChild(d); };
     var cheap = buyRows.filter(function (x) { return !x.chat; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
-    if (cheap) hstat("Cheapest now", cheap.u, "good", sname(cheap) + (where(cheap) ? ", " + where(cheap) : ""));
-    var tv = LD && LD.top ? (typeof HG !== "undefined" && HG ? HG : LD.top) : null;
-    if (tv && tv.lo) { var tsp = el("span"); tsp.appendChild(money(tv.lo)); if (short(tv.lo) !== short(tv.hi)) { tsp.appendChild(el("span", "dash", "–")); tsp.appendChild(money(tv.hi)); } hstat("Typical · " + tv.name.toLowerCase(), tsp, null, full); }
-    else if (i.typ) hstat("Typical", i.typ, null, full);
+    // an equip priced clean (owner's call, Nov 30 2026): Cheapest now and Typical are both for a clean copy, and say so;
+    // scrolled and failed copies are priced in Price by stat and listed in Where to buy with their tags
+    if (cleanTyp(i)) {
+      var ccb = cleanCheap(i);
+      if (ccb) hstat("Cheapest now · Clean", ccb.u, "good", sname(ccb) + (where(ccb) ? ", " + where(ccb) : ""));
+      else hstat("Cheapest now · Clean", el("span", "hnone", "None up"), null, "No clean copy is up right now. Scrolled and failed copies are in Where to buy.");
+      hstat("Typical · Clean", i.typ, null, "What a clean copy sells for: read in game, no scroll used. " + full);
+    } else {
+      if (cheap) hstat("Cheapest now", cheap.u, "good", sname(cheap) + (where(cheap) ? ", " + where(cheap) : ""));
+      if (i.typ) hstat("Typical", i.typ, null, full);
+    }
     var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
     if (lastS) hstat("Last sold · " + ago(lastS.t), lastS.u, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
     if (LD && i.equip) {
@@ -5335,7 +5371,7 @@
     // fm-summary is Windia's quick start; another world's goes under its own key, which only the server's
     // snapshot (tools/snapshot.py, ZENITH mode) reads, so a page never shows one world's prices as another's
     var SUMKEY = ALTW ? "fm-summary-" + WORLD.toLowerCase() : "fm-summary";
-    var rows = D.list.map(function (i) { var o = {}; SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; }
+    var rows = D.list.map(function (i) { var o = {}; SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; }
       // rt: sold typical per "roll|slots used|stat|every stat that moved|scrolls passed" ("1|0|CRIT|CRIT+1|0": a clean pair with +1 crit rate), lines only (3 sales, 2 sellers);
       // the cheapest open listing for each roll, from the last 2 days, per "roll|stat|moves|slots used": what the chat bot quotes for "7 att wg"
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut)) return; var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
@@ -5349,7 +5385,7 @@
   function previewFrom(sm) {
     if (!sm || !sm.rows || Date.now() - sm.at > 3 * 864e5) return null;
     var byName = {};
-    sm.rows.forEach(function (i) { i.mv = i.mv || [null, null, null]; i.daily = i.daily || []; i.flags = i.flags || []; if (i.bestS) i.bestL = { s: i.bestS, t: sm.at }; i.asks = []; i.sales = []; i.bids = []; i.all = []; i.rolls = []; byName[i.item] = i; });
+    sm.rows.forEach(function (i) { i.mv = i.mv || [null, null, null]; i.daily = i.daily || []; i.flags = i.flags || []; if (i.bestS) i.bestL = { s: i.bestS, t: sm.at }; if (i.cbU) i._cb = { u: i.cbU, s: i.cbS, t: sm.at }; else if (i.cbN) i._cb = null; i.asks = []; i.sales = []; i.bids = []; i.all = []; i.rolls = []; byName[i.item] = i; });
     var who = (sm.who || []).map(function (w) { w.sales = w.sales || 0; w.week = w.week || 0; return w; });
     return { list: sm.rows, byName: byName, L: [], sales: [], active: [], latest: sm.at, who: who.slice(0, 10), whoAll: who, spotN: 0, preview: true, at: sm.at, kpi: sm.kpi || null };
   }
@@ -6714,6 +6750,7 @@
         // equips: deals are judged per roll, which the next board works out; everything else against typical, as the build does
         if (!i.equip) { var solid = i.basis === "24h" || i.basis === "3d"; i.deal = solid && i.typ ? 1 - i.bestL.u / i.typ : -1; }
       }
+      i._cb = undefined;   // the cheapest clean copy is worked out again from the new list
       i._lad = null;   // equips: the roll ladder and its Where to buy work themselves out again from the new list
     });
     if (added || touched.length) {
