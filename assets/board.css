@@ -1570,6 +1570,12 @@ td:has(> .lgt) { white-space: nowrap; }
 /* the listing a Discord deal or sale post linked to */
 .li.dealhit { background: var(--gold-soft); box-shadow: inset 4px 0 0 var(--gold); animation: bhit 1.6s ease-out 2; }
 .li.dealgone small { color: var(--muted); font-style: italic; }
+/* a Discord link's listing or sale (Nov 29 2026): first in its list, a gold bar and wash that fade over 6.5 s. The
+   board's redraws re-add the class with a negative delay, so the fade carries on where it was instead of restarting */
+.li.linkhit { animation: linkfade 6.5s ease-in forwards; }
+@keyframes linkfade { 0%, 55% { background: var(--gold-soft); box-shadow: inset 5px 0 0 var(--gold), 0 0 0 2px var(--gold); } 100% { background: transparent; box-shadow: inset 0 0 0 transparent, 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .li.linkhit { animation-timing-function: steps(1, end); } }
+.li.dealgone a { font-weight: 600; }
 
 /* card v3: buying on the left, worth on the right; our name on the card's title bar; letter icons gone from rows */
 .wtitle h2.cbrand { gap: 8px; font-size: 1.05rem; }

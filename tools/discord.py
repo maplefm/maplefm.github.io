@@ -61,6 +61,29 @@ def save(path, obj):
 # each post goes into an outbox file (DISCORD_OUTBOX) that the Worker posts to #zenith-market with the Club FM bot.
 WORLD = (os.environ.get("DISCORD_WORLD") or "").strip()
 
+# Every bot link carries its world and a ref tag by post type and world (Nov 29 2026), so a Zenith post never opens
+# Windia's board and clicks from Discord can be counted. A link shows that world for the visit only; the board keeps
+# the visitor's own saved world.
+def wl():
+    return (WORLD or "Windia").lower()
+
+def ref(kind):
+    return f"dc-{kind}-{wl()}"
+
+def q_(s, n=64):
+    return urllib.request.quote(str(s or "")[:n], safe="")
+
+def board_link(kind, item, seller=None, price=None, sold=False, t=None):
+    u = f"{SITE}/?q={q_(item)}"
+    if seller: u += f"&s={q_(seller, 24)}"
+    if price: u += f"&p={int(price)}"
+    if sold: u += "&k=sold"
+    if t: u += f"&t={int(t)}"
+    return u + f"&w={wl()}&ref={ref(kind)}"
+
+def item_link(kind, item):
+    return f"{SITE}/item/{item_slug(item)}/?w={wl()}&ref={ref(kind)}"
+
 def outbox(kind, embeds, thread):
     p = os.environ.get("DISCORD_OUTBOX")
     if not p: return False
@@ -370,12 +393,12 @@ def job_sales(data_dir, state_path):
         if why == "above" and it: line += f" · {round(p / q / float(it['typ']), 1)}x its typical {mz(int(it['typ']))}"
         if why == "record" and hiw.get(str(r.get("i"))): line += f" · the highest we had seen was {mz(int(hiw[str(r.get('i'))]))}"
         if why == "first": line += " · the first sale of it our scanners have seen"
-        line += f"\nGot one? List it at {SITE}/market.html"
+        line += f"\nGot one? [List it]({SITE}/market.html?w={wl()}&ref={ref('list')}#new={q_(r.get('i'))})"
         emb = {"title": SUR_TITLE[why], "description": line, "color": GOLD,
                "fields": [{"name": "Seller", "value": plain(r.get("s"), 24), "inline": True},
                           {"name": "Spot", "value": where.strip() or "?", "inline": True},
                           {"name": "Caught by", "value": plain(who, 24), "inline": True}],
-               "url": f"{SITE}/item/{item_slug(r.get('i'))}/"}
+               "url": board_link("sale", r.get("i"), r.get("s"), p, sold=True)}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
         post("big_sales", embeds=[emb])
@@ -451,7 +474,7 @@ def job_wrap(data_dir, state_path):
     for p, r, who, when in sold:
         if str(r.get("i")) in names: continue
         names.add(str(r.get("i"))); q = int(r.get("q") or 1)
-        top.append(f"{len(top) + 1}. [{plain(shown(r.get('i')), 48)}]({SITE}/item/{item_slug(r.get('i'))}/) " + (f"×{q} " if q > 1 else "") + f"**{meso(p)}**")
+        top.append(f"{len(top) + 1}. [{plain(shown(r.get('i')), 48)}]({item_link("wrap", r.get('i'))}) " + (f"×{q} " if q > 1 else "") + f"**{meso(p)}**")
         if len(top) >= 5: break
     mv = []
     for it in board.values():
@@ -551,7 +574,7 @@ def job_report(report_path, state_path, pdf_path=""):
         fields.append({"name": "Categories", "value": " · ".join(f'{c["name"]} {pct(c.get("chg") or 0)}' for c in cats)[:1000], "inline": False})
     emb = {"title": f"Market close · {day}", "color": GREEN if up else RED, "fields": fields,
            **({"thumbnail": {"url": big_icon}} if big_icon else {}),
-           "url": f"{SITE}/report.html", "footer": {"text": "Full report at maplefm.gg/report.html"}}
+           "url": f"{SITE}/report.html?ref={ref('close')}", "footer": {"text": "Full report at maplefm.gg/report.html"}}
     # the day's report as a PDF (tools/reportpdf.py), attached when it was made and fits; the post goes out either way
     pdf = b""
     try:
@@ -932,7 +955,7 @@ def job_deals(data_dir, summary_path, state_path):
                "fields": [{"name": "Seller", "value": ("`" + plain(r.get("s"), 24) + "`") if r.get("chat") else plain(r.get("s"), 24), "inline": True},
                           {"name": "Spot", "value": where.strip() or "?", "inline": True},
                           {"name": "Caught by", "value": plain(who, 24), "inline": True}],
-               "url": f"{SITE}/?q=" + urllib.request.quote(str(r.get("i") or "")[:64]) + "&s=" + urllib.request.quote(str(r.get("s") or "")[:24]) + f"&p={int(r['p'])}",
+               "url": board_link("mega", r.get("i"), r.get("s"), int(r["p"]), t=now),
                "footer": {"text": "Profit assumes you relist 5% under typical. Listed in the last 12 minutes; it may already be gone."}}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
@@ -996,7 +1019,7 @@ def job_weekly(report_path, ranks_path, state_path):
         names = [plain(x.get("ign") or "", 20) for x in (sup if isinstance(sup, list) else sup.get("supporters") or []) if x.get("ign")]
         if names: fields.append({"name": "Supporters on Ko-fi", "value": ", ".join(names[:12]) + (" and more" if len(names) > 12 else ""), "inline": False})
     except Exception: pass
-    emb = {"title": f"The week on the Free Market · {wk}", "color": PURPLE, "fields": fields, "url": f"{SITE}/report.html",
+    emb = {"title": f"The week on the Free Market · {wk}", "color": PURPLE, "fields": fields, "url": f"{SITE}/report.html?ref={ref('weekly')}",
            "description": "Prices come from sales scanners watched happen. Run FM Watcher while you shop and your name lands on this card.",
            "footer": {"text": "Full report at maplefm.gg/report.html · ranks at maplefm.gg"}}
     ic = icon_url(big["item"]) if big else None
@@ -1041,7 +1064,7 @@ def job_members(summary_path, feed_path, state_path):
     if dn: fields.append({"name": "Falling", "value": "\n".join(dn)[:1000], "inline": False})
     if best: fields.append({"name": "Best deals caught", "value": "\n".join(best)[:1000], "inline": False})
     if not fields: return
-    emb = {"title": "The week in the FM", "color": PURPLE, "fields": fields, "url": SITE,
+    emb = {"title": "The week in the FM", "color": PURPLE, "fields": fields, "url": f"{SITE}/?w={wl()}&ref={ref('members')}",
            "description": "Typical prices over the last 7 days from watched sales. Every listing behind these is on the board for Mega Deals holders.",
            "footer": {"text": "Club FM · Mega Deals weekly recap"}}
     if post("mega_deals", embeds=[emb], thread="The week in the FM · " + wk):
@@ -1189,7 +1212,7 @@ def job_potd(summary_path, state_path):
               {"name": "Most sales", "value": rng, "inline": True},
               {"name": "This week", "value": pct(w) if abs(w) >= 0.01 else "steady", "inline": True},
               {"name": "Sales seen", "value": f'{r.get("salesN") or 0:,}', "inline": True}]
-    url = f'{SITE}/item/{slug(r["item"])}/?ref=potd'
+    url = f'{SITE}/item/{slug(r["item"])}/?w={wl()}&ref={ref("potd")}'
     emb = {"title": f"Price of the day · {nm}", "url": url, "color": GOLD, "fields": fields,
            "description": f"[Price history, live listings and drops]({url})",
            **({"thumbnail": {"url": icon_url(r["item"])}} if icon_url(r["item"]) else {}), "footer": {"text": "From sales players watched happen · maplefm.gg"}}

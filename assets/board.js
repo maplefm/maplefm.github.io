@@ -4629,17 +4629,18 @@
     var smx = scrollMath(i.item); if (smx) ip.appendChild(smx);
     // Where to buy shows only what can still be bought: gone and sold listings drop off (one you marked sold yourself
     // stays, struck through, until enough players agree)
-    var seenS = {}, buyRows = i.buy.filter(function (x) { if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold" && !((MYSOLD[soldKey(x)] || 0) > x.t)) return false; if (seenS[x.s]) return false; seenS[x.s] = 1; return true; });
+    var seenS = {}, buyRows = i.buy.filter(function (x) { if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold" && !((MYSOLD[soldKey(x)] || 0) > x.t)) return false; if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
     // the card leads with Where to buy (owner's pick, Nov 28 2026: option A). Sorting is by its column headings, the
     // way a spreadsheet sorts: Price first, cheapest first, with shops whose room was read ahead of the rest
     var wt = el("div", "wtb"); wt.appendChild(el("h4", null, "Where to buy")); wt.appendChild(el("small", null, buyRows.length ? fmt(buyRows.length) + (buyRows.length === 1 ? " shop" : " shops") : "none up now"));
     if (buyRows.length > 1) wt.appendChild(sortMenu());
     ip.appendChild(wt);
-    buyRows = sortRows(buyRows, BUYSORT, true);
+    buyRows = linkFirst(i, sortRows(buyRows, BUYSORT, true), false);
     ip.appendChild(listHead("buy"));
     var ls = el("div", "list lbuy");
     var cheapest = buyRows.filter(function (x) { return !x.chat; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
-    buyRows.slice(0, 40).forEach(function (x) { var r0 = listRow(i, x, "buy", LD); if (x === cheapest) r0.classList.add("cheap"); ls.appendChild(r0); });
+    buyRows.slice(0, 40).forEach(function (x) { var r0 = listRow(i, x, "buy", LD); if (x === cheapest) r0.classList.add("cheap"); linkMark(i, x, r0, false); ls.appendChild(r0); });
+    linkNote(i, ls, buyRows, false);
     if (!buyRows.length) { var e0 = el("div", "li"); e0.appendChild(el("small", null, "None up right now. Its price still counts trade chat and streams.")); ls.appendChild(e0); }
     else if (buyRows.length > 40) ls.appendChild(el("div", "li lmore", "Showing the first 40 of " + fmt(buyRows.length) + ". Sort by another column to see others."));
     ip.appendChild(ls);
@@ -4647,7 +4648,7 @@
     var sales = i.sales.slice();
     var sw = foldBox("salesw", "Recent sales", sales.length ? short(sales.slice().sort(function (a, b) { return b.t - a.t; })[0].u) + " · " + ago(sales.slice().sort(function (a, b) { return b.t - a.t; })[0].t) : "none seen yet", "sales");
     if (sw.open) {
-      if (sales.length) { sw.body.appendChild(listHead("sales")); var sl = el("div", "list lsales"); sortRows(sales, SALESORT, false).slice(0, 40).forEach(function (x) { sl.appendChild(listRow(i, x, "sales", LD)); }); sw.body.appendChild(sl); }
+      if (sales.length) { sw.body.appendChild(listHead("sales")); var sl = el("div", "list lsales"); var srt = linkFirst(i, sortRows(sales, SALESORT, false), true); srt.slice(0, 40).forEach(function (x) { var r1 = listRow(i, x, "sales", LD); linkMark(i, x, r1, true); sl.appendChild(r1); }); linkNote(i, sl, srt, true); sw.body.appendChild(sl); }
       else sw.body.appendChild(el("p", "note", "No sales seen yet."));
     }
     ip.appendChild(sw.box);
@@ -5855,7 +5856,8 @@
   (function qParam() {
     var q = "", sel = "", pr = 0, sold = false;
     var adv = "";
-    try { var sp = new URLSearchParams(location.search); q = sp.get("q") || ""; sel = sp.get("s") || ""; pr = +sp.get("p") || 0; sold = sp.get("k") === "sold"; adv = sp.get("a") || ""; } catch (e) {}
+    var lw = "", lt = 0;
+    try { var sp = new URLSearchParams(location.search); q = sp.get("q") || ""; sel = sp.get("s") || ""; pr = +sp.get("p") || 0; sold = sp.get("k") === "sold"; adv = sp.get("a") || ""; lw = sp.get("w") || ""; lt = +sp.get("t") || 0; } catch (e) {}
     q = q.trim().slice(0, 80);
     // a search link is never a page of its own for search engines
     if (q || adv) { try { var rb = document.createElement("meta"); rb.name = "robots"; rb.content = "noindex,follow"; document.head.appendChild(rb); } catch (e) {} }
@@ -5879,7 +5881,8 @@
       }
       return;
     }
-    try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+    // the world a link opened stays in the address (a reload shows the same world); everything else is dropped
+    try { history.replaceState(null, "", location.pathname + (WORLD !== "Windia" || WORLD !== savedWorld() ? "?w=" + WORLD.toLowerCase() : "") + location.hash); } catch (e) {}
     var tries = 0, t = setInterval(function () {
       if (++tries > 120) return clearInterval(t);
       if (!D || !D.list || !D.list.length) return;
@@ -5890,9 +5893,9 @@
         if (hits.length === 1 || hits[0].score - (hits[1] ? hits[1].score : 0) >= 100 || hits[0].it) {
           // a link straight to one item (a Discord deal or sale): open its card, leave the search closed, and show
           // the listing the post was about
-          pick(hits[0].n); jumpToCard(); if (box) box.blur();
+          pick(hits[0].n); jumpToCard(); if (box) { box.value = showName(hits[0].n); box.blur(); }
           var dd = $("sugg"); if (dd) dd.hidden = true;
-          if (sel) showListing(hits[0].n, sel, pr, sold);
+          if (sel) showListing(hits[0].n, sel, pr, sold, { w: lw, t: lt });
           return;
         }
         if (box) { box.dispatchEvent(new Event("input", { bubbles: true })); }
@@ -5901,20 +5904,67 @@
   })();
   // The listing a Discord post was about, by seller and price: Where to buy (or Recent sales for a sale), scrolled to and
   // lit up so it's clear which one it was. Said plainly when it's already gone.
-  function showListing(name, seller, price, sold) {
+  // A Discord link to one listing or sale (Nov 29 2026): ?q=item&s=seller&p=price, with &w=world, &k=sold for a sale
+  // and &t=when the bot posted it. The listing (every copy that matches seller and price per item) goes to the top of
+  // its list with a highlight that fades over a few seconds; the board's live redraws keep it first and keep the fade
+  // where it was. A listing the 10-minute hold still keeps from this visitor says so (sign in for Mega Deals); only one
+  // truly gone says it's gone. An old link with no world looks in the other world before saying either.
+  var LHL = null, LHL_MS = 6500;
+  function linkOn(i, sold) { return LHL && LHL.n === i.item && !!LHL.sold === !!sold; }
+  function linkHit(x) {
+    if (!LHL || String(x.s || "").toLowerCase() !== LHL.s) return false;
+    if (!LHL.p) return true;
+    var tol = function (v) { return v > 0 && Math.abs(v - LHL.p) <= Math.max(1, LHL.p * 0.002); };
+    return tol(x.u) || tol(x.p) || tol(x.q > 1 ? x.p / x.q : 0);
+  }
+  function linkFirst(i, rows, sold) {
+    if (!linkOn(i, sold)) return rows;
+    var hit = rows.filter(linkHit);
+    LHL.found = LHL.found || hit.length > 0;
+    return hit.length ? hit.concat(rows.filter(function (x) { return hit.indexOf(x) < 0; })) : rows;
+  }
+  function linkMark(i, x, li, sold) {
+    if (!linkOn(i, sold) || !linkHit(x)) return;
+    var age = Date.now() - LHL.at;
+    if (age > LHL_MS) return;
+    li.classList.add("linkhit"); li.style.animationDelay = (-age / 1000).toFixed(2) + "s";
+    if (!LHL.scrolled) { LHL.scrolled = true; setTimeout(function () { try { li.scrollIntoView({ block: "center", behavior: REDUCED ? "auto" : "smooth" }); } catch (e) {} }, 60); }
+  }
+  function linkNote(i, ls, rows, sold) {
+    if (!linkOn(i, sold) || !LHL.ready || LHL.found) return;
+    var held = !sold && LHL.t && Date.now() / 1000 - LHL.t < 11 * 60 && !DEALS_ON;
+    var note = el("div", "li dealgone"), sm = el("small");
+    if (held) {
+      sm.appendChild(document.createTextNode(LHL.seller + "'s listing" + (LHL.p ? " at " + short(LHL.p) : "") + " is new: Mega Deals members see it for its first 10 minutes. "));
+      var a = el("a", null, ME_ACCT ? "See how to get Mega Deals" : "Sign in with Mega Deals to see this one now"); a.href = ME_ACCT ? "/contribute.html#ladder" : ACCT + "/login?back=home"; sm.appendChild(a);
+    } else sm.appendChild(document.createTextNode(LHL.seller + (sold ? "'s sale" : "'s listing") + (LHL.p ? " at " + short(LHL.p) : "") + (sold ? " isn't in the recent sales here any more. Here are the others." : " isn't up any more, or wasn't seen again. Here's everyone else selling it.")));
+    note.appendChild(sm); ls.insertBefore(note, ls.firstChild);
+  }
+  var REDUCED = (function () { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
+  function showListing(name, seller, price, sold, opts) {
+    opts = opts || {};
+    LHL = { n: name, s: String(seller).toLowerCase(), seller: seller, p: price, sold: !!sold, at: Date.now(), t: opts.t || 0, found: false, ready: false };
     var n = 0, t = setInterval(function () {
       if (++n > 240) return clearInterval(t);          // up to a minute: the listings arrive with the full board, after the quick preview
       if (state.sel !== name || !document.querySelector("#side .list")) return;
+      var it = D && D.byName && D.byName[name];
+      if (!it || (!sold && !(it.buy || []).length && n < 40)) return;   // the full listings, not the preview, when they're coming
       clearInterval(t);
-      if (sold && state.list !== "sales") { state.list = "sales"; renderItem(); }
-      var low = String(seller).toLowerCase(), hit = null;
-      [].forEach.call(document.querySelectorAll("#side .list .li"), function (li) {
-        if (hit) return; var b = li.querySelector("b"); var nm = b && b.firstChild && b.firstChild.nodeValue || "";
-        var pv = li.querySelector(".p .num, .p"); var num = pv ? +String(pv.textContent).replace(/[^0-9]/g, "").slice(0, 12) : 0;
-        if (nm.trim().toLowerCase() === low && (!price || Math.abs(num - price) <= Math.max(1, price * 0.002))) hit = li;
-      });
-      if (hit) { hit.classList.add("dealhit"); hit.scrollIntoView({ block: "center", behavior: "smooth" }); }
-      else { var ls = document.querySelector("#side .list"); var note = el("div", "li dealgone"); note.appendChild(el("small", null, seller + "'s listing" + (price ? " at " + MF(price) : "") + " isn't up any more, or wasn't seen again. Here's everyone else selling it.")); ls.insertBefore(note, ls.firstChild); }
+      var mine = it && (sold ? it.sales : it.buy) || [];
+      var here = mine.some(linkHit);
+      // an old link with no world, and the listing isn't in this one: look in the other world, and show it there for this visit
+      if (!here && !opts.w && !ENGINE) {
+        var other = WORLD === "Windia" ? "Zenith" : "Windia";
+        worldBoard(other).then(function (d) {
+          var o = d && d.byName && d.byName[name], there = o && (sold ? o.sales : o.buy) || [];
+          if (there.some(linkHit)) { LHL.at = Date.now(); switchWorld(other, "q=" + encodeURIComponent(name) + "&s=" + encodeURIComponent(seller) + (price ? "&p=" + price : "") + (sold ? "&k=sold" : "")); }
+          else { LHL.ready = true; renderItem(); }
+        }, function () { LHL.ready = true; renderItem(); });
+        return;
+      }
+      LHL.ready = true; LHL.at = Date.now();
+      if (sold && state.list !== "sales") state.list = "sales";
+      renderItem();
     }, 250);
   }
   // "Log this sale in My positions" from a market listing: #positions&plog=s,price,qty,item opens the form filled in
@@ -6332,8 +6382,18 @@
       b.setAttribute("aria-label", on ? w + " prices, showing now" : "Show " + w + " prices");
     });
     document.body.classList.toggle("altworld", ALTW);
-    if ($("worldnote")) $("worldnote").hidden = !ALTW;
+    // a link (or a ?w= address) shows its world for this visit only: the saved world stays, and the note offers one tap back
+    var wn = $("worldnote"), sv = savedWorld(), visit = WORLD !== sv;
+    if (wn) {
+      var b = wn.querySelector("b"), sp = wn.querySelector("span"), bk = $("worldback");
+      if (!wn.getAttribute("data-t0") && sp) wn.setAttribute("data-t0", sp.textContent);
+      if (b) b.textContent = visit ? "Showing " + WORLD : WORLD + " prices";
+      if (sp) sp.textContent = visit ? "From the link you opened. Your board stays on " + sv + "." : wn.getAttribute("data-t0") || "";
+      if (bk) { bk.textContent = "Back to " + (visit ? sv : "Windia"); bk.setAttribute("data-to", visit ? sv : "Windia"); }
+      wn.hidden = !(ALTW || visit);
+    }
   }
+  function savedWorld() { try { var w = localStorage.getItem("fm-world"); w = w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "Windia"; return WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; } }
   function worldGo(w) { try { localStorage.setItem("fm-world", w); } catch (e) {} location.href = "/" + (w === "Windia" ? "" : "?w=" + w.toLowerCase()); }
   function worldBoard(w) {
     if (WBOARD[w]) return Promise.resolve(WBOARD[w]);
@@ -6341,15 +6401,15 @@
     var pr = snapFetch(snapUrl(w)).then(function (j) { return j && Date.now() - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(function (d) { delete WBOARD["p" + w]; if (d) WBOARD[w] = d; return d; }, function () { delete WBOARD["p" + w]; return null; });
     WBOARD["p" + w] = pr; return pr;
   }
-  function switchWorld(w) {
+  function switchWorld(w, visit) {
     if (w === WORLD) return;
-    if (!SNAP_OK || hasRaw() || !D || !D.snap || ENGINE) { worldGo(w); return; }
+    if (!SNAP_OK || hasRaw() || !D || !D.snap || ENGINE) { if (visit) { location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; return; } worldGo(w); return; }
     var seq = ++WSWITCH; WBOARD[WORLD] = D;
     var apply = function (d) {
       if (seq !== WSWITCH) return;
-      if (!d) { worldGo(w); return; }
+      if (!d) { if (visit) location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; else worldGo(w); return; }
       WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; MKT.L = null; MKT.at = 0;   // the player market is per world too
-      try { localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (w === "Windia" ? "" : "?w=" + w.toLowerCase()) + location.hash); } catch (e) {}
+      try { if (!visit) localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (visit || w !== "Windia" ? "?w=" + w.toLowerCase() : "") + location.hash); } catch (e) {}
       FRESH_KEYS = {}; FRESH_T = 0; DIRTY = false; SIDX = null; lastBuild = Date.now(); worldUi(); render(); ev("#world:" + w);
       if (cardOpen() && state.sel) renderItem();
       snapRefresh(); if (!ALTW) freshPoll();
@@ -6365,7 +6425,7 @@
       b.addEventListener("click", function () { switchWorld(w); });
     });
     worldUi();
-    if ($("worldback")) $("worldback").addEventListener("click", function () { switchWorld("Windia"); });
+    if ($("worldback")) $("worldback").addEventListener("click", function () { switchWorld(this.getAttribute("data-to") || "Windia"); });
   })();
   mark("start"); render(); try { if (MAINT) renderMaint(); } catch (e) {} mark("render0"); rotateFinder(); remotePreview(); window.FM_T0 = T0;
   // the server's finished board first; the raw listings follow when the page is idle (straight away for deal holders)

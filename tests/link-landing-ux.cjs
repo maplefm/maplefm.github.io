@@ -1,0 +1,131 @@
+// Discord links land on their exact target (Nov 29 2026). A deal link (?q item &s seller &p price &w world &t posted)
+// opens the item's card in that world for this visit only, with every matching copy first in Where to buy and
+// highlighted for a few seconds, through the board's live redraws. A sale link (&k=sold) does the same in Recent
+// sales. A listing the 10-minute Mega Deals hold keeps back says so; only one truly gone says it's gone. An old link
+// with no world finds the listing in the other world. The saved world never changes. Uses the live boards.
+// Run: NODE_PATH=$(npm root -g) node tests/link-landing-ux.cjs [chromium|webkit] [desktop|phone]   (exit 1 on any failure)
+const pw = require("playwright"), ENGINE = pw[process.argv[2] || "chromium"], PHONE = process.argv[3] === "phone";
+const fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
+const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n + (note ? " | " + note : ""));
+const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|sitesearch\.js|advsearch\.js|hscroll\.js|kofigoal\.js)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : "application/javascript", body: fs.readFileSync(R + f) }); });
+const quiet = async (ctx) => { await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" })); await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' })); };
+const opts = () => PHONE ? Object.assign({}, pw.devices["iPhone 13"]) : { viewport: { width: 1440, height: 900 } };
+const ready = (p) => p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 20, null, { timeout: 180000 });
+// a listing to link to: an item with 4+ shops whose 3rd cheapest is a plain shop (so it isn't first by default)
+const pickListing = (p) => p.evaluate(() => {
+  const D = window.fmD();
+  for (const i of D.list) {
+    const b = (i.buy || []).filter((x) => !x.chat && x.st !== "gone" && x.st !== "sold" && x.u > 0 && x.s);
+    const by = {}; b.forEach((x) => { by[x.s] = (by[x.s] || 0) + 1; });
+    const one = b.filter((x) => by[x.s] === 1).sort((a, c) => a.u - c.u);
+    if (one.length >= 4 && one[2].u > one[0].u) return { n: i.item, s: one[2].s, p: one[2].u };
+  }
+  return null;
+});
+const pickSale = (p) => p.evaluate(() => {
+  const D = window.fmD();
+  for (const i of D.list) { const s = (i.sales || []).filter((x) => x.s && x.p > 0); if (s.length >= 4) return { n: i.item, s: s[3].s, p: s[3].p }; }
+  return null;
+});
+const link = (x, extra) => "https://maplefm.gg/?q=" + encodeURIComponent(x.n) + "&s=" + encodeURIComponent(x.s) + "&p=" + Math.round(x.p) + (extra || "");
+const landed = (p, list) => p.waitForFunction((list) => { const l = document.querySelector("#side .list." + list); return l && l.querySelector(".li.linkhit"); }, list, { timeout: 90000 }).then(() => true, () => false);
+const state = (p, list, seller) => p.evaluate(([list, seller]) => {
+  const l = document.querySelector("#side .list." + list), rows = l ? [].slice.call(l.querySelectorAll(".li")) : [];
+  const first = rows[0], hits = rows.filter((r) => r.classList.contains("linkhit"));
+  let saved = "x"; try { saved = localStorage.getItem("fm-world"); } catch (e) {}
+  return { first: first ? first.classList.contains("linkhit") && first.textContent.toLowerCase().includes(seller.toLowerCase()) : false, hits: hits.length,
+    alt: document.body.classList.contains("altworld"), saved, url: location.pathname + location.search, note: (document.getElementById("worldnote") || {}).hidden === false ? document.getElementById("worldnote").textContent : "",
+    q: (document.getElementById("q") || {}).value || "", gone: l && l.querySelector(".dealgone") ? l.querySelector(".dealgone").textContent : "" };
+}, [list, seller]);
+(async () => {
+  const b = await ENGINE.launch();
+  // Windia's live board: a listing and a sale to link to
+  const c0 = await b.newContext(); await quiet(c0); await local(c0);
+  const p0 = await c0.newPage(); await p0.goto("https://maplefm.gg/", { waitUntil: "load" }); await ready(p0); await p0.waitForTimeout(3000);
+  const L = await pickListing(p0), S = await pickSale(p0); await c0.close();
+  ok("found a Windia listing and sale to link to", L && S, JSON.stringify([L, S]));
+  if (!L || !S) { console.log(log.join("\n")); process.exit(1); }
+
+  // 1. a deal link: card open, the listing first and highlighted, the saved world untouched
+  let ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx);
+  let p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  await p.goto(link(L, "&w=windia&t=" + Math.floor(Date.now() / 1000 - 3600) + "&ref=dc-mega-windia"), { waitUntil: "load" });
+  ok("deal link: the listing is highlighted", await landed(p, "lbuy"));
+  let st = await state(p, "lbuy", L.s);
+  ok("deal link: it's first in Where to buy", st.first, JSON.stringify(st));
+  ok("deal link: Windia shown", !st.alt, st.url);
+  ok("deal link: the saved world is unchanged", st.saved === null, st.saved);
+  ok("deal link: the address keeps no seller or price", !/[?&](q|s|p|ref)=/.test(st.url), st.url);
+  ok("deal link: the search box shows the board's name", st.q.length > 0, st.q);
+  // a live redraw while it's highlighted keeps it first and highlighted, and the fade isn't restarted
+  const d1 = await p.evaluate(() => { const r = document.querySelector("#side .lbuy .li.linkhit"); return r ? parseFloat(r.style.animationDelay || "0") : 0; });
+  await p.evaluate((n) => window.fmQA.pick(n), L.n); await p.waitForTimeout(400);
+  st = await state(p, "lbuy", L.s);
+  const d2 = await p.evaluate(() => { const r = document.querySelector("#side .lbuy .li.linkhit"); return r ? parseFloat(r.style.animationDelay || "0") : 1; });
+  ok("deal link: a redraw keeps it first and highlighted", st.first, JSON.stringify(st));
+  ok("deal link: the fade carries on across the redraw", d2 < d1 && d2 < -0.2, d1 + " -> " + d2);
+  await p.waitForTimeout(7000); await p.evaluate((n) => window.fmQA.pick(n), L.n); await p.waitForTimeout(400);
+  const after = await p.evaluate(() => { const l = document.querySelector("#side .lbuy"); const f = l && l.querySelector(".li"); return { hl: !!(l && l.querySelector(".li.linkhit")), firstTxt: f ? f.textContent : "" }; });
+  ok("deal link: the highlight is gone after a few seconds", !after.hl, JSON.stringify(after));
+  ok("deal link: and it stays at the top", after.firstTxt.toLowerCase().includes(L.s.toLowerCase()), after.firstTxt.slice(0, 80));
+  await ctx.close();
+
+  // 2. a sale link: Recent sales open with the sale first and highlighted
+  ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx); p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+  await p.goto(link(S, "&k=sold&w=windia&ref=dc-sale-windia"), { waitUntil: "load" });
+  ok("sale link: the sale is highlighted in Recent sales", await landed(p, "lsales"));
+  st = await state(p, "lsales", S.s); ok("sale link: it's first", st.first, JSON.stringify(st));
+  await ctx.close();
+
+  // 3. a held listing (posted a minute ago, not on the public board yet) and a gone one (posted hours ago)
+  for (const [t, want, name] of [[Math.floor(Date.now() / 1000) - 60, /Sign in with Mega Deals to see this one now/, "held"], [Math.floor(Date.now() / 1000) - 3 * 3600, /isn't up any more/, "gone"]]) {
+    ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx); p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+    await p.goto(link({ n: L.n, s: "NoSuchShopZz", p: 12345 }, "&w=windia&t=" + t), { waitUntil: "load" });
+    const txt = await p.waitForFunction(() => { const g = document.querySelector("#side .lbuy .dealgone"); return g && g.textContent; }, null, { timeout: 90000 }).then((h) => h.jsonValue(), () => "");
+    ok(name + " listing: says " + (name === "held" ? "sign in to see it" : "it's gone"), want.test(txt), txt);
+    if (name === "held") ok("held listing: never says it's gone", !/isn't up any more|gone/i.test(txt), txt);
+    await ctx.close();
+  }
+
+  // 4. a visitor whose saved world is Zenith follows a Windia link: Windia for this visit, a note offers one tap back
+  ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx);
+  await ctx.addInitScript(() => { try { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("fm-world", "Zenith"); sessionStorage.setItem("seeded", "1"); } } catch (e) {} });
+  p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+  await p.goto(link(L, "&w=windia&ref=dc-mega-windia"), { waitUntil: "load" });
+  ok("Zenith visitor, Windia link: lands on the listing", await landed(p, "lbuy"));
+  st = await state(p, "lbuy", L.s);
+  ok("Zenith visitor, Windia link: Windia shown", !st.alt, st.url);
+  ok("Zenith visitor, Windia link: saved world still Zenith", st.saved === "Zenith", st.saved);
+  ok("Zenith visitor, Windia link: the note says so with one tap back", /Showing Windia/.test(st.note) && /Back to Zenith/.test(st.note), st.note);
+  ok("Zenith visitor, Windia link: a reload keeps Windia", /w=windia/.test(st.url), st.url);
+  await ctx.close();
+
+  // 5. Zenith: a Zenith link opens Zenith for this visit; an old link with no world finds a Zenith listing in Zenith
+  const z0 = await b.newContext(); await quiet(z0); await local(z0);
+  const zp = await z0.newPage(); await zp.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" }); await ready(zp); await zp.waitForTimeout(3000);
+  const Z = await pickListing(zp); await z0.close();
+  ok("found a Zenith listing to link to", !!Z, JSON.stringify(Z));
+  if (Z) for (const [extra, name] of [["&w=zenith&ref=dc-mega-zenith", "Zenith link"], ["", "old link, no world"]]) {
+    ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx); p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+    await p.goto(link(Z, extra), { waitUntil: "load" });
+    ok(name + ": lands on the Zenith listing", await landed(p, "lbuy"));
+    st = await state(p, "lbuy", Z.s);
+    ok(name + ": Zenith shown, listing first", st.alt && st.first, JSON.stringify(st));
+    ok(name + ": the saved world is unchanged", st.saved === null, st.saved);
+    ok(name + ": the note says Showing Zenith with one tap back to Windia", /Showing Zenith/.test(st.note) && /Back to Windia/.test(st.note), st.note);
+    if (!extra) {
+      // one tap back: Windia again, still nothing saved but Windia
+      await p.evaluate(() => document.getElementById("worldback").click()); await p.waitForFunction(() => !document.body.classList.contains("altworld"), null, { timeout: 60000 }).catch(() => null);
+      const back = await state(p, "lbuy", Z.s); ok(name + ": Back to Windia shows Windia", !back.alt && back.saved !== "Zenith", JSON.stringify(back));
+    }
+    await ctx.close();
+  }
+  // a Windia link never opens Zenith, even for a listing that isn't there any more
+  ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx); p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+  if (Z) { await p.goto(link(Z, "&w=windia"), { waitUntil: "load" }); await p.waitForFunction(() => document.querySelector("#side .lbuy .dealgone"), null, { timeout: 90000 }).catch(() => null);
+    st = await state(p, "lbuy", Z.s); ok("a Windia link to a listing only in Zenith stays on Windia", !st.alt && !!st.gone, JSON.stringify(st)); }
+  await ctx.close();
+
+  ok("no script errors", !errs.length, errs.slice(0, 3).join("; "));
+  console.log(log.join("\n")); await b.close(); process.exit(log.some((x) => x.startsWith("FAIL")) ? 1 : 0);
+})().catch((e) => { console.log(log.join("\n")); console.log("FAIL crashed: " + e.message); process.exit(1); });

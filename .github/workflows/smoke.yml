@@ -128,6 +128,12 @@ jobs:
           node tests/worlds-switch.cjs chromium phone
           node tests/market-worlds-ux.cjs chromium
           node tests/item-world-ux.cjs chromium
+      # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
+      - name: Discord links land on their listing, in their world
+        run: |
+          node tests/links-worker.mjs
+          node tests/link-landing-ux.cjs chromium desktop
+          node tests/link-landing-ux.cjs chromium phone
       # Nov 18: v2.0 data newer than maplestory.io (tools/gamepatch.json): new monsters reach the pages, changed
       # defense is never shown as fact, closed-test drop reports stay out
       - name: Patch data newer than the game files
