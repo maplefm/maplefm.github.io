@@ -3329,7 +3329,7 @@
         steps0.forEach(function (st) { var n0 = st.sold.concat(st.asks).filter(function (l) { return gs0.has(l); }).length; if (n0 > best0) { best0 = n0; want = st; } });
       } else if (pk === "CLEAN") want = steps0.filter(function (st) { return st.id === "c|base"; })[0] || null;
       else if (pk) want = steps0.filter(function (st) { return st.k === pk && st.v === pv; })[0] || null;
-      if (want) STATSEL[i.item] = sel = { id: want.id, label: want.label, set: new Set(want.sold.concat(want.asks)), at: ladStamp(i) };
+      if (want) STATSEL[i.item] = sel = { id: want.id, label: want.label, set: new Set(want.sold.concat(want.asks, want.low || [])), at: ladStamp(i) };
     }
     var open = box.classList.contains("open");
     var hd = el("div", "pbh"), tb = el("button", "cfb pbt"); tb.type = "button"; tb.setAttribute("aria-expanded", open);
@@ -3356,7 +3356,7 @@
         if (PBSMODE === "list") { b.appendChild(au.length ? money(Math.min.apply(null, au), "pbp") : el("span", "pbp none", "–")); b.appendChild(el("small", s0.odd && !au.length ? "thin" : null, au.length ? au.length + " listed" : s0.odd ? s0.odd + " listed, check it" : "none listed")); }
         else { b.appendChild(su.length ? money(med(su), "pbp") : el("span", "pbp none", "–")); b.appendChild(el("small", su.length && su.length < 3 ? "thin" : null, su.length >= 3 ? su.length + " sold" : su.length ? "only " + su.length + " sold" : "no sales yet")); }
         b.addEventListener("click", function () {
-          STATSEL[i.item] = sel && sel.id === s0.id ? null : { id: s0.id, label: s0.label, set: new Set(s0.sold.concat(s0.asks)), at: ladStamp(i) };
+          STATSEL[i.item] = sel && sel.id === s0.id ? null : { id: s0.id, label: s0.label, set: new Set(s0.sold.concat(s0.asks, s0.low || [])), at: ladStamp(i) };
           renderItem();
           setTimeout(function () { var t = document.querySelector("#ip > .wtb"); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 50);
         });
@@ -4453,7 +4453,7 @@
     var nb = el("div", "nbar"); nb.setAttribute("aria-hidden", "true");
     nb.appendChild(iconBox(i.item)); var t = el("div", "nbt"); t.appendChild(el("b", null, showName(i.item)));
     var NL = i.equip && ladderOf(i), NT = NL && NL.top && NL.top.basis === "sold" ? NL.top : null;
-    t.appendChild(el("small", null, (NT ? NT.name.toLowerCase().replace(/ (att|matt)\b/g, function (z) { return z.toUpperCase(); }) + " " + short(NT.lo) + "–" + M(NT.hi) : "typical " + M(i.typ)) + (i.salesN ? " · " + fmt(i.salesN) + " sales" : ""))); nb.appendChild(t);
+    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : "Typical " + M(i.typ)) + (i.salesN ? " · " + fmt(i.salesN) + " sales" : ""))); nb.appendChild(t);
     var nbr = el("span", "nbrand"); var nbi = el("img"); nbi.src = "/clubfm-icon-512.png"; nbi.alt = ""; nbr.appendChild(nbi); nbr.appendChild(document.createTextNode("maplefm.gg")); nb.appendChild(nbr);
     w.insertBefore(nb, w.querySelector(".meta"));
     nbIO = new IntersectionObserver(function (es) { var e = es[es.length - 1]; w.classList.toggle("named", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 80); }, { root: $("side"), rootMargin: "-56px 0px 0px 0px" });
