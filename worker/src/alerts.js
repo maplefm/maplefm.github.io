@@ -97,7 +97,7 @@ export async function runAlerts(env, snap, ctx) {
       const dk = "alertday:" + id + ":" + day, n = Number(await env.ACCOUNTS.get(dk) || 0);
       if (n >= ALERT_DM_DAY) continue;
       const where = [r.c ? "CH " + r.c + (r.ci ? " (likely)" : "") : "", /^FM\d+$/.test(r.r || "") ? "Free Market " + r.r.slice(2) : ""].filter(Boolean).join(", ") || "spot not read";
-      const emb = { title: "Stat alert: " + r.item.slice(0, 80), color: 0x6d3fd1, url: "https://maplefm.gg/#item=" + encodeURIComponent(r.item),
+      const emb = { title: "Stat alert: " + r.item.slice(0, 80), color: 0x6d3fd1, url: alertLink(r),
         description: "**" + statLine(r.x) + "**\nListed at **" + ctx.meso(r.u) + "**" + (r.q > 1 ? " each ×" + r.q : ""),
         fields: [{ name: "Seller", value: String(r.s).slice(0, 24), inline: true }, { name: "Spot", value: where.slice(0, 40), inline: true }, { name: "Seen", value: "<t:" + r.t + ":R>", inline: true }],
         footer: { text: "Your alert: " + alertLabel(hit).slice(0, 180) + ". It may already be gone." } };
@@ -117,4 +117,11 @@ export async function reindex(env, id, alerts) {
   Object.keys(idx).forEach((k) => { idx[k] = idx[k].filter((x) => x !== id); if (!idx[k].length) delete idx[k]; });
   alerts.forEach((a) => { const k = a.item.toLowerCase(); (idx[k] || (idx[k] = [])).includes(id) || idx[k].push(id); });
   await env.ACCOUNTS.put("alerts:index", JSON.stringify(idx));
+}
+
+// the stat alert's link (Nov 29 2026): the board in the listing's world, that item open, that listing first and
+// highlighted; the same shape as index.js siteLink, with a ref tag for counting clicks from Discord
+export function alertLink(r) {
+  const w = String((r && r.w) || "Windia").toLowerCase(), e = (v, n) => encodeURIComponent(String(v == null ? "" : v).slice(0, n));
+  return "https://maplefm.gg/?q=" + e(r.item, 64) + (r.s ? "&s=" + e(r.s, 24) : "") + (r.u ? "&p=" + Math.round(r.u) : "") + (r.t ? "&t=" + Math.floor(r.t > 1e12 ? r.t / 1000 : r.t) : "") + "&w=" + w + "&ref=dc-stat-" + w;
 }

@@ -1687,6 +1687,21 @@ async function summaryRows(env) {
   return sm && Array.isArray(sm.rows) ? sm.rows.filter((r) => r && r.item && !/\u2026$|^scroll: |\|/i.test(r.item)) : [];
 }
 
+// Zenith's board for /price in Zenith channels: the vault's copy (roll prices and cheapest asks), the same shape
+async function zenithPriceRows(env) {
+  const v = await vaultJSON(env, "data/summary-zenith.json", 300).catch(() => null);
+  return v && Array.isArray(v.rows) && v.rows.length ? v.rows.filter((r) => r && r.item && !/\u2026$|^scroll: |\|/i.test(r.item)) : null;
+}
+// Every bot link carries its world and a ref tag by post type and world (Nov 29 2026). A deal or sale link names the
+// seller and price, so the board opens that item with that listing first and highlighted; t is when it was posted, so
+// a listing still inside the 10-minute Mega Deals hold says so instead of looking gone.
+export function siteLink(kind, world, o) {
+  o = o || {}; const w = String(world || "Windia").toLowerCase(), e = (v, n) => encodeURIComponent(String(v == null ? "" : v).slice(0, n));
+  let u = "https://maplefm.gg/";
+  if (o.item) u += "?q=" + e(o.item, 64) + (o.s ? "&s=" + e(o.s, 24) : "") + (o.p ? "&p=" + Math.round(o.p) : "") + (o.sold ? "&k=sold" : "") + (o.t ? "&t=" + Math.floor(o.t) : "") + "&";
+  else u += "?";
+  return u + "w=" + w + "&ref=dc-" + kind + "-" + w;
+}
 // scrolls are shown by success rate, as on the board: Lesser 100%, Intermediate 60%, Greater 10%
 const shown = (name) => String(name || "").replace(/ Scroll: (Lesser|Intermediate|Greater)$/, (m, t) => " Scroll " + ({ Lesser: "100%", Intermediate: "60%", Greater: "10%" })[t]);
 // exact under 10K (1,888 not 2K), then 12.5K, 790K, 1.15M, 1.2B
@@ -1763,7 +1778,9 @@ async function interactions(req, env) {
   }
   if (it.type === 2 && it.data && it.data.name === "price") {
     logHit(env, "#dprice", String(it.guild_id || "dm"), "", "dc:" + String((it.member && it.member.user && it.member.user.id) || (it.user && it.user.id) || "")).catch(() => {});
-    return json(await discordPrice(env, q));
+    const W = await worldIds(env).catch(() => null), roles = (it.member && it.member.roles) || [];
+    const world = channelWorld(W, it.channel_id, it.channel && it.channel.parent_id) || (memberWorlds(W, roles).length === 1 ? memberWorlds(W, roles)[0] : "Windia");
+    return json(await discordPrice(env, q, world));
   }
   return json({ type: 4, data: { content: "Unknown command", flags: 64 } });
 }
@@ -1830,9 +1847,14 @@ function roughLine(r, money) {
 }
 
 // /price in Discord: the embed for one item, with the roll's own sales when a roll is asked for
-async function discordPrice(env, q) {
+export async function discordPrice(env, q, world) {
+  world = world === "Zenith" ? "Zenith" : "Windia";
   const C = " " + await coinE(env), mz = (n) => meso(n) + C;   // every amount carries the meso coin
-  const rows = await summaryRows(env), ab = await abbrMap(), sr = splitRoll(q);
+  const ab = await abbrMap(), sr = splitRoll(q);
+  // asked in a Zenith channel (or by a Zenith-only member): Zenith's prices, or Windia's said plainly when Zenith has none
+  let rows = world === "Zenith" ? await zenithPriceRows(env) : null, fromW = world;
+  if (rows && !findRows(rows, sr.roll && SLOT_ONLY.test(sr.q.trim()) && !sr.plus ? q : sr.q, ab).length) rows = null;
+  if (!rows) { rows = await summaryRows(env); fromW = "Windia"; }
   // the same checks as !price: a bare slot word is a scroll search, and a real item nobody sold lately says so
   if (sr.roll && SLOT_ONLY.test(sr.q.trim()) && !sr.plus) { sr.q = q; sr.roll = ""; }
   else if (sr.roll && SLOT_ONLY.test(sr.q.trim())) return ({ type: 4, data: { content: "Which " + sr.q.trim().toLowerCase() + "? Try `/price emerald earrings " + (sr.g || 5) + " " + (sr.stat || "int").toLowerCase() + "`", flags: 64 } });
@@ -1841,8 +1863,9 @@ async function discordPrice(env, q) {
   if (kn && (!hits.length || hits[0].item.toLowerCase() !== kn.toLowerCase())) return ({ type: 4, data: { content: "**" + shown(kn) + "**: no sales caught in the last few days, so no price yet. Star it on https://maplefm.gg to get told when one shows up.", flags: 64 } });
   if (!hits.length) return ({ type: 4, data: { content: "No listings for **" + q.slice(0, 60) + "** in the last few days. Try a shorter name, or check https://maplefm.gg", flags: 64 } });
   const r = hits[0], rawG = sr.g;
-  const link = "https://maplefm.gg/?ref=discord#item=" + encodeURIComponent(r.item);
+  const link = siteLink("price", world) + "#item=" + encodeURIComponent(r.item);
   const lines = [];
+  if (world === "Zenith" && fromW !== "Zenith") lines.push("_No Zenith price for this yet. These are Windia's prices._");
   // equips: the grades from the item card's price ladder in place of one typical that mixes clean and scrolled copies
   const ladL = Array.isArray(r.lad) && Array.isArray(r.lad[0]) ? (r.lad[0][1] || []).filter((g) => g[1] === "sold" || g[1] === "asking") : [];
   const ladRange = (g) => (meso(g[2]) === meso(g[3]) ? mz(g[2]) : meso(g[2]) + " to " + mz(g[3])) + (g[1] === "sold" ? "  from " + g[5] + " sales" : "  asking, " + g[6] + " listed");
@@ -1889,7 +1912,7 @@ async function discordPrice(env, q) {
   } else if (r.rk && r.equip && !ladL.length) lines.push((firmRow(r) ? "Typical is for clean copies. " : "") + "Rolls are priced by **" + statLabel(r.rk) + "** on the [item's card](" + link + ")");
   lines.push(r.n + " listings seen" + (r.cat ? " · " + r.cat : "") + " · [open on the board](" + link + ")");
   const more = hits.slice(1, 4).map((h) => shown(h.item)).join(", ");
-  return ({ type: 4, data: { embeds: [{ title: shown(r.item), description: lines.join("\n"), url: link, color: 0x5b4bdb, footer: { text: (more ? "Also matched: " + more + " · " : "") + "Club FM, priced by watched sales · add /price: maplefm.gg/bot" } }] } });
+  return ({ type: 4, data: { embeds: [{ title: shown(r.item) + (fromW === "Zenith" ? " · Zenith" : ""), description: lines.join("\n"), url: link, color: 0x5b4bdb, footer: { text: (more ? "Also matched: " + more + " · " : "") + "Club FM, priced by watched sales · add /price: maplefm.gg/bot" } }] } });
 }
 
 // ---------------------------------------------------------------- !price for Twitch chat
@@ -2948,7 +2971,7 @@ async function watchDigest(env, onlyId) {
         const a = weekly ? (wk ? last[1] : 0) : d.length >= 2 ? d[d.length - 1][1] : 0, b = weekly ? (wk ? wk[1] : 0) : d.length >= 2 ? d[d.length - 2][1] : 0;
         const ch = a && b ? Math.round((a - b) / b * 100) : null;
         const under = watch[n] && watch[n].under ? " · your alert under " + meso(watch[n].under) : "";
-        return "**[" + shown(n) + "](https://maplefm.gg/c/" + slug + "?ref=digest)** " + meso(r.typ) + (ch == null || ch === 0 ? "" : " (" + (ch > 0 ? "▲ " : "▼ ") + Math.abs(ch) + (weekly ? "% over the week)" : "% vs the day before)")) + under;
+        return "**[" + shown(n) + "](https://maplefm.gg/c/" + slug + "?w=windia&ref=dc-digest-windia)** " + meso(r.typ) + (ch == null || ch === 0 ? "" : " (" + (ch > 0 ? "▲ " : "▼ ") + Math.abs(ch) + (weekly ? "% over the week)" : "% vs the day before)")) + under;
       });
       const c = await (await fetch((env.DISCORD_API || DISCORD) + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null);
       if (!c || !c.id) continue;
@@ -3126,7 +3149,7 @@ export async function dealFeedPublic(env, opts) {
     if (n >= 6) break;
     const k = "dealfeed:" + d.key;
     if (await env.ACCOUNTS.get(k)) continue;
-    const emb = { title: String(d.item).slice(0, 80), color: 0xf5c542, url: "https://maplefm.gg/#item=" + encodeURIComponent(d.item),
+    const emb = { title: String(d.item).slice(0, 80), color: 0xf5c542, url: siteLink("feed", "Windia", { item: d.item, s: d.s, p: d.p, t: d.t }),
       description: "Listed at **" + meso(d.p) + "** " + C + (d.q > 1 ? " each ×" + d.q : "") + " · " + Math.round((d.off || 0) * 100) + "% under typical " + meso(d.typ) + " " + C + (d.flip ? "\n**+" + meso(d.flip) + "** " + C + " to flip" : "") + (d.roll ? " · " + d.roll : ""),
       fields: [{ name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }, { name: "Spotted", value: "<t:" + d.t + ":R>", inline: true }],
       footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } };
@@ -3167,7 +3190,7 @@ export async function zenithOutbox(env, opts) {
     // a deal goes to Zenith's mega-deals forum at once (Mega Deals members), and to market-feed 30 minutes later
     if (deal && megaId && !(await one("zout:m:" + e.id, megaId + "|forum", e.thread || "Zenith deal", (e.embeds || []).map((m) => Object.assign({}, m, { title: "Mega deal" }))))) break;
     if (deal && t - e.t < 30 * 60) continue;
-    const embeds = (e.embeds || []).map((m) => deal ? Object.assign({}, m, { title: "Zenith deal", footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } })
+    const embeds = (e.embeds || []).map((m) => deal ? Object.assign({}, m, { title: "Zenith deal", url: m.url ? String(m.url).replace("ref=dc-mega-", "ref=dc-feed-") : m.url, footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } })
       : m);   // sales and the daily wrap keep their own titles (surprise kind, "Zenith daily wrap")
     if (!(await one(feedId ? "zout:f:" + e.id : "zout:" + e.id, feed, e.thread || "Zenith", embeds))) break;
   }
@@ -3331,7 +3354,7 @@ export async function surpriseDMs(env, opts) {
         if (await env.ACCOUNTS.get(seenKey)) continue;
         if (!dm) { const c = await (await fetch(DISCORD + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null); dm = c && c.id; if (!dm) break; }
         const why = x.why === "above" ? "well above its usual price" : x.why === "record" ? "a new record" + (x.was ? " (the highest before was " + meso(x.was) + ")" : "") : "the first sale of it our scanners have seen";
-        const emb = { title: (SUR_DM[x.why] || "Surprise sale") + ": " + String(x.item).slice(0, 80), color: 0xf5c542, url: "https://maplefm.gg/item/" + (x.slug || shown(x.item).toLowerCase().replace(/%/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")) + "/",
+        const emb = { title: (SUR_DM[x.why] || "Surprise sale") + ": " + String(x.item).slice(0, 80), color: 0xf5c542, url: siteLink("sdm", x.world || "Windia", { item: x.item, s: x.s, p: x.p, sold: true }),
           description: "**" + String(x.item).slice(0, 64) + "**" + (x.q > 1 ? " ×" + x.q : "") + " sold for **" + meso(x.p) + "** in " + (x.world || "Windia") + ", " + why + ".",
           fields: [{ name: "Seller", value: String(x.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(x.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(x.by || "?").slice(0, 24), inline: true }],
           footer: { text: "You star this item on maplefm.gg. Unstar it on the board to stop these." } };
@@ -3378,7 +3401,7 @@ async function notifyWatchers(env) {
         const emb = { title: "Watchlist deal: " + String(d.item).slice(0, 80), color: 0x2ecc71,
           description: "**" + String(d.item).slice(0, 64) + "** listed at **" + meso(d.p) + "**" + (d.q > 1 ? " each ×" + d.q : "") + "\n**+" + meso(d.flip) + "** to flip · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) + (d.roll ? " · " + d.roll : ""),
           fields: [{ name: "Seller", value: String(d.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }],
-          url: "https://maplefm.gg/#item=" + encodeURIComponent(d.item), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
+          url: siteLink("watch", d.world || "Windia", { item: d.item, s: d.s, p: d.p, t: d.t }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
         const r = await fetch(DISCORD + "/channels/" + dm + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) });
         if (r.status === 403) break;   // DMs closed; try again another day
         await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY }); sent++;
