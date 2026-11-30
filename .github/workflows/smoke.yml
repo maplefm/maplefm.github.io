@@ -119,7 +119,9 @@ jobs:
       - name: Surprise sales DM people who star the item, in their own world; record sales saved for the item page
         run: node tests/surprise-dms.mjs && python3 tests/bigsales.py
       - name: GET /buyer/focus returns the item list as the site names items
-        run: node tests/buyer-focus.mjs
+        run: |
+          node tests/buyer-focus.mjs
+          node tests/buyer-focus-ux.cjs chromium
       - name: The pump reads the whole Worker inbox, past 100,000 posts
         run: python3 tests/inbox-pull.py
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
