@@ -2930,8 +2930,8 @@ async function kofiWeekDraft(env) {
     const c = await (await fetch((env.DISCORD_API || DISCORD) + "/users/@me/channels", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, H), body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null);
     if (!c || !c.id) continue;
     const fd = new FormData();
-    fd.append("payload_json", JSON.stringify({ embeds: [{ title: "Ko-fi update for the week", color: 0xf6c94a, url: "https://ko-fi.com/manage/posts",
-      description: ("Ready for a Ko-fi post (ko-fi.com, Your page, Post an update). Nothing has been posted. Tell Claude \"post it\" or paste it yourself.\n\n**Title**\n```" + j.title + "```\n**Text**\n```" + j.text + "```").slice(0, 4000),
+    fd.append("payload_json", JSON.stringify({ embeds: [{ title: "Ko-fi update for the week", color: 0xf6c94a, url: "https://ko-fi.com/maplefm",
+      description: ("Ready for a Ko-fi post (ko-fi.com/maplefm, Create, Post something, Blog post). Nothing has been posted. Tell Claude \"post it\" or paste it yourself.\n\n**Title**\n```" + j.title + "```\n**Text**\n```" + j.text + "```").slice(0, 4000),
       ...(png ? { image: { url: "attachment://club-fm-week.png" } } : {}) }] }));
     if (png) fd.append("files[0]", new Blob([png], { type: "image/png" }), "club-fm-week.png");
     await fetch((env.DISCORD_API || DISCORD) + "/channels/" + c.id + "/messages", { method: "POST", headers: H, body: fd });
