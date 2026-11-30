@@ -1957,3 +1957,8 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .pbstat .pbmode { font-size: .74rem; font-weight: 800; color: var(--muted); white-space: nowrap; }
 .pbstat .pbhide { all: unset; cursor: pointer; font-size: .8rem; font-weight: 800; text-decoration: underline; padding: 6px 4px; }
 @media (max-width: 640px) { .wtb .ltab { padding: 7px 10px; } .wtb .ltab b { font-size: .88rem; } }
+/* live counters: a small +N that rises and fades beside a number as scans land */
+.hb { position: relative; }
+.hb .hbup { display: inline-block; margin-left: 6px; font-size: .78em; font-weight: 800; color: var(--good, #17a34a); animation: hbup 3s ease-out forwards; pointer-events: none; }
+@keyframes hbup { 0% { opacity: 1; transform: translateY(3px); } 10% { transform: none; } 70% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hb .hbup { animation: none; opacity: 0; } }

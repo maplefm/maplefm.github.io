@@ -3251,7 +3251,9 @@
     var n = i.item, base = fullBase(n).s, groups = [];
     // each stat's view repeats the clean grades, so a grade is taken once by its id (a sale counted once per line)
     var all = [], gid = {}; L.stats.forEach(function (k) { (L.views[k] || []).forEach(function (g) { if (!gid[g.id]) { gid[g.id] = 1; all.push(g); } }); });
-    var okSold = function (g) { return g.sold.filter(function (l) { return !g.odd || g.odd.indexOf(l) < 0; }); };
+    // the grade's own sales: one per seller, price and 10 minutes (one sale seen by several scanners counts once), less
+    // the ones 4 times off
+    var okSold = function (g) { return g.use || g.sold.filter(function (l) { return !g.odd || g.odd.indexOf(l) < 0; }); };
     var okAsks = function (g) { return g.okAsks || g.asks; };
     // the stat that prices the item must be read: crit on gloves and earrings, attack on weapons, the line's own stat
     var priceK = L.wep ? L.key : base.CRITDMG > 0 ? "CRITDMG" : base.CRIT > 0 ? "CRIT" : null;
@@ -4791,7 +4793,9 @@
     // way a spreadsheet sorts: Price first, cheapest first, with shops whose room was read ahead of the rest
     // Two tabs, one list at a time (owner, Nov 30 2026): Where to buy, every time a card opens, and Recent sales. A
     // Discord sale link opens on Recent sales.
-    var sales = i.sales.filter(function (x) { return !SSEL || SSEL.set.has(x); });
+    // Recent sales shows one sale once: the same seller, item and price within 10 minutes is one sale, however many
+    // scanners saw it (the Partner's Steel Slain at 320K came in four times on Nov 21)
+    var sOnce = {}, sales = i.sales.filter(function (x) { if (SSEL && !SSEL.set.has(x)) return false; var k = x.s + "|" + x.u + "|" + Math.floor(x.t / 6e5); if (sOnce[k]) return false; sOnce[k] = 1; return true; });
     var soldView = state.list === "sales";
     var wt = el("div", "wtb"), tabs = el("div", "ltabs"); tabs.setAttribute("role", "tablist");
     [["buy", "Where to buy", buyRows.length], ["sales", "Recent sales", sales.length]].forEach(function (t) {
@@ -6194,8 +6198,22 @@
     (early || getRaw("data/lifetime-public.json")).then(function (j) {
       // each world has its own totals (Zenith's count from Nov 28 2026); no totals for a world means no lifetime line
       if (j && ALTW) j = WORLD === "Zenith" ? j.zenith : null;
-      if (j && j.listings > 0) { LIFE = j; renderStats(); }
+      if (j && j.listings > 0) { LIFE = j; LIVE_ADD.life = 0; LIVE_ADD.lifeBase = j.listings; renderStats(); }
     });
+  }
+  // Live counters (owner, Nov 30 2026): listings scanned and for sale now roll up as fresh scans land, between the
+  // 5-minute reloads of the real totals. A new listing from the fast lane adds one to each; the next real totals
+  // replace the running count, never jumping below a number already shown.
+  var LIVE_ADD = { life: 0, lifeBase: 0, active: 0, board: null }, STATSHOWN = {}, STATBASE = {}, STATPILL = {};
+  if (/[?&]pbsdebug=1/.test(location.search)) window.__fmLive = function () { return { add: LIVE_ADD.life + "/" + LIVE_ADD.active, shown: STATSHOWN, act: D && D.active && D.active.length, preview: D && D.preview }; };
+  function rollTo(b, from, to, key) {
+    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var fmt0 = function (v) { return Math.round(v).toLocaleString("en-US"); };
+    if (reduce || !(to > from) || to - from > 5000) { b.textContent = fmt0(to); return; }
+    var t0 = performance.now(), dur = Math.min(1800, 500 + (to - from) * 40);
+    var step = function (now) { var f = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - f, 3); b.textContent = fmt0(from + (to - from) * e); if (f < 1 && b.isConnected) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+    var old = STATPILL[key]; STATPILL[key] = { n: (old && old.until > Date.now() ? old.n : 0) + (to - from), until: Date.now() + 3000 };
   }
   var LIFE = null;
   function lifeMd(d) { var t = Date.parse(d + "T12:00:00Z"); return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); }
@@ -6207,9 +6225,21 @@
     var box = $("life"); if (!box || (!D && !LIFE)) return;
     var k = D && D.preview && D.kpi, n = function (v) { return Number(v || 0).toLocaleString("en-US"); };
     var main = el("div", "hsm"), sub = el("div", "hss");
-    function big(v, t, tip) { var sp = el("span", "hb"); sp.appendChild(el("b", null, v)); sp.appendChild(document.createTextNode(" " + t)); if (tip) sp.title = tip; main.appendChild(sp); }
-    if (LIFE) big(n(LIFE.listings), "listings scanned", "Since " + lifeMd(LIFE.since) + ". A listing counts once a day per scanner.");
-    if (D) big(n(k ? k.active : D.active.length), "for sale now", "Shop listings seen in the last day that nobody has seen sold or gone");
+    if (D && LIVE_ADD.board !== D) { LIVE_ADD.board = D; LIVE_ADD.active = 0; }      // a new board counts its own listings
+    // a counter counts up from what's on screen: when the real total reloads, it becomes the new base (never lower than
+    // the number already shown), and each fresh listing adds one on top
+    function big(real, add, t, tip) {
+      var b0 = STATBASE[t];
+      if (!b0 || b0.real !== real) b0 = STATBASE[t] = { real: real, base: Math.max(real, STATSHOWN[t] || 0), add: add };
+      var v = b0.base + Math.max(0, add - b0.add);
+      var sp = el("span", "hb"), bb = el("b", null, n(v)); sp.appendChild(bb); sp.appendChild(document.createTextNode(" " + t)); if (tip) sp.title = tip; main.appendChild(sp);
+      var was = STATSHOWN[t]; STATSHOWN[t] = Math.max(v, was || 0);
+      if (was != null && v > was) { bb.textContent = n(was); rollTo(bb, was, v, t); } else bb.textContent = n(Math.max(v, was || 0));
+      // the "+N" beside a number that just went up stays through redraws for 3 seconds
+      var pl = STATPILL[t]; if (pl && pl.until > Date.now()) { var ps = el("span", "hbup", "+" + n(pl.n)); ps.style.animationDuration = Math.max(0.3, (pl.until - Date.now()) / 1000) + "s"; sp.appendChild(ps); }
+    }
+    if (LIFE) big(LIFE.listings, LIVE_ADD.life, "listings scanned", "Since " + lifeMd(LIFE.since) + ". A listing counts once a day per scanner. Rolls up live as scans land.");
+    if (D) big(k ? k.active : D.active.length, LIVE_ADD.active, "for sale now", "Shop listings seen in the last day that nobody has seen sold or gone. Rolls up live as scans land.");
     var parts = [];
     if (LIFE) { parts.push(n(LIFE.shops) + " shops", n(LIFE.sales) + " sales"); if (LIFE.items > 0) parts.push(n(LIFE.items) + " items priced"); parts.push(n(LIFE.hours) + " h scanned"); }
     if (parts.length) { var a = el("span"); a.appendChild(el("b", null, "Since " + lifeMd(LIFE.since))); a.appendChild(document.createTextNode(" " + parts.join(" · "))); a.title = LIFE.items_since ? "Items priced count from " + lifeMd(LIFE.items_since) + ", hours scanned from " + lifeMd(LIFE.hours_since) + ", when those records start." : WORLD + " scans since " + lifeMd(LIFE.since) + ". No " + WORLD + " prices yet, so no items priced."; sub.appendChild(a); }
@@ -6687,7 +6717,8 @@
       i._lad = null;   // equips: the roll ladder and its Where to buy work themselves out again from the new list
     });
     if (added || touched.length) {
-      FRESH_N += added;
+      FRESH_N += added; LIVE_ADD.life += added; LIVE_ADD.active += added;
+      if (added) try { renderStats(); } catch (e) {}
       D.latest = Math.max(D.latest || 0, now);
       // the live pill reads the newest scan from Lstat, which the server's board caches for minutes: fresh rows move it
       // at once, or a member's pill said "Updated 22m ago" while scans landed every minute (Nov 28 2026)
