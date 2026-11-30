@@ -3336,7 +3336,7 @@
     var sw = el("div", "pbsw"); sw.setAttribute("role", "group"); sw.setAttribute("aria-label", "Show");
     [["list", "Listed now"], ["sold", "Sold"]].forEach(function (o) {
       var b = el("button", PBSMODE === o[0] ? "on" : null, o[1]); b.type = "button"; b.setAttribute("aria-pressed", PBSMODE === o[0]);
-      b.addEventListener("click", function () { PBSMODE = o[0]; saveLS("fm-pbs-mode", PBSMODE); OPENS.sales = 0; saveLS("fm-open", OPENS); renderItem(); });
+      b.addEventListener("click", function () { PBSMODE = o[0]; saveLS("fm-pbs-mode", PBSMODE); OPENS.sales = 0; saveLS("fm-open", OPENS); if (o[0] === "list") state.list = "buy"; renderItem(); });
       sw.appendChild(b);
     });
     hd.appendChild(sw); box.appendChild(hd);
@@ -4797,7 +4797,9 @@
     ip.appendChild(ls);
     // Recent sales: closed below the listings, its newest sale on the button
     var sales = i.sales.filter(function (x) { return !SSEL || SSEL.set.has(x); });
-    if (soldView) state.list = "sales"; else if (LD) state.list = "buy";
+    // Sold opens Recent sales; Listed now leaves the list as the visitor or a sale link set it (a link to a sale must
+    // land in Recent sales on its row)
+    if (soldView) state.list = "sales";
     var sw = foldBox("salesw", "Recent sales", sales.length ? short(sales.slice().sort(function (a, b) { return b.t - a.t; })[0].u) + " · " + ago(sales.slice().sort(function (a, b) { return b.t - a.t; })[0].t) : "none seen yet", "sales");
     if (sw.open) {
       if (sales.length) { sw.body.appendChild(listHead("sales")); var sl = el("div", "list lsales"); var srt = linkFirst(i, sortRows(sales, SALESORT, false), true); srt.slice(0, 40).forEach(function (x) { var r1 = listRow(i, x, "sales", LD); linkMark(i, x, r1, true); sl.appendChild(r1); }); linkNote(i, sl, srt, true); sw.body.appendChild(sl); }
