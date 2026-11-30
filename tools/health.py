@@ -112,6 +112,9 @@ def main():
                 if 0 <= lag < 86400: s["lag"].append(lag)
     flags = []
     flags += double_scans(state, now)
+    # the pump's pull from the Worker stopped before the newest posts (Nov 29 2026: it did for 3 hours unnoticed)
+    pull = state.get("pull") or {}
+    if pull.get("capped"): flags.append(f"Scan inbox: the pull stopped at {pull.get('pages')} pages ({pull.get('posts')} posts); the newest scans are not being read")
     for who, s in S.items():
         lag = sorted(s.pop("lag"))
         s["lag_median_min"] = round(lag[len(lag) // 2] / 60, 1) if lag else None
