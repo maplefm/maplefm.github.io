@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Buyer focus · Club FM admin</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<style>
+:root{--bg:#f6f4fb;--card:#fff;--fg:#1d1830;--mut:#6b6684;--line:#e4dff2;--acc:#6d3fd1;--ok:#16794a;--bad:#b42318;--hi:#efe8ff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#120e1d;--card:#1c1730;--fg:#efe9ff;--mut:#a59fbf;--line:#2e2747;--acc:#a78bfa;--ok:#4ade80;--bad:#f87171;--hi:#2a2050;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0)) 48px max(16px,env(safe-area-inset-left,0))}
+.wrap{max-width:760px;margin:0 auto}
+header{padding:18px 0 10px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+h1{font-size:1.2rem;margin:0}
+h2{font-size:.8rem;margin:22px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.st{font-size:.85rem;color:var(--mut)}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:18px}
+input[type=search]{width:100%;font:inherit;font-size:1rem;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:8px 12px;border-top:1px solid var(--line);min-height:52px}
+.row:first-child{border-top:0}
+.ic{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:8px;background:var(--bg)}
+.ic img{max-width:32px;max-height:32px;image-rendering:pixelated}
+.nm{flex:1;min-width:0}
+.nm b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm small{color:var(--mut)}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:36px;flex:none}
+button.add{border-color:var(--acc);color:var(--acc)}
+button.rm{color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+.empty{padding:16px;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0));transform:translateX(-50%);background:var(--fg);color:var(--bg);border-radius:999px;padding:8px 16px;font-size:.9rem}
+.toast.bad{background:var(--bad);color:#fff}
+code{font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Buyer focus</h1><span class="st" id="count"></span></header>
+<div id="gate" class="msg" hidden>Admin only. <a href="https://api.maplefm.gg/login?back=focus">Sign in with your Discord admin account</a>.</div>
+<div id="main" hidden>
+<h2>Find an item</h2>
+<input type="search" id="q" placeholder="Search items, like work gloves or ilbi" autocomplete="off" aria-label="Search items">
+<div class="list" id="results" style="margin-top:8px" hidden></div>
+<h2>Focus list <span class="st">· what <code>/buyer/focus</code> returns, in this order</span></h2>
+<div class="list" id="focus"></div>
+</div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+(function () {
+  var API = "https://api.maplefm.gg", LIST = [], ITEMS = [], busy = false;
+  function $(id) { return document.getElementById(id); }
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  // the sign-in comes back as #signed-in&fmt=token: kept in this browser and sent as a Bearer token with each call
+  var TOK = ""; try { TOK = localStorage.getItem("fm-tok") || ""; } catch (e) {}
+  var hm = /[#&]fmt=([^&]+)/.exec(location.hash);
+  if (hm) { TOK = decodeURIComponent(hm[1]); try { localStorage.setItem("fm-tok", TOK); } catch (e) {} try { history.replaceState(null, "", location.pathname); } catch (e) {} }
+  function call(method, body) {
+    var h = {}; if (TOK) h.Authorization = "Bearer " + TOK; if (body) h["Content-Type"] = "application/json";
+    return fetch(API + "/admin/buyer-focus", { method: method, credentials: "include", cache: "no-store", headers: h, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { if (r.status === 403 || r.status === 401) throw new Error("gate"); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  }
+  // the site's names: scrolls by success rate, the same rule as the board and the Worker
+  var TIER = { Lesser: "100%", Intermediate: "60%", Greater: "10%" };
+  function shown(n) { return String(n).replace(/ Scroll: (Lesser|Intermediate|Greater)$/, function (m, t) { return " Scroll " + TIER[t]; }); }
+  function norm(s) { return String(s).toLowerCase().replace(/-/g, " ").replace(/\s+/g, " ").trim(); }
+  var BYNAME = {};
+  function icon(name) {
+    var box = el("span", "ic"), it = BYNAME[norm(name)];
+    if (it && it.id) {
+      var im = new Image(); im.alt = ""; im.loading = "lazy"; im.decoding = "async";
+      im.src = "/i/" + it.id + ".png";
+      im.onerror = function () { if (!im.dataset.f) { im.dataset.f = 1; im.src = "https://maplestory.io/api/MCW/1/item/" + it.id + "/icon"; } else im.remove(); };
+      box.appendChild(im);
+    }
+    return box;
+  }
+  function row(name, inList) {
+    var r = el("div", "row"), it = BYNAME[norm(name)];
+    r.appendChild(icon(name));
+    var nm = el("div", "nm"); nm.appendChild(el("b", null, name)); if (it && it.kind) nm.appendChild(el("small", null, it.kind)); r.appendChild(nm);
+    var b = el("button", inList ? "rm" : "add", inList ? "Remove" : (LIST.indexOf(name) >= 0 ? "In list" : "Add"));
+    b.type = "button"; if (!inList && LIST.indexOf(name) >= 0) b.disabled = true;
+    b.setAttribute("aria-label", (inList ? "Remove " : "Add ") + name);
+    b.addEventListener("click", function () { save(inList ? LIST.filter(function (x) { return x !== name; }) : LIST.concat([name]), inList ? "Removed " + name : "Added " + name); });
+    r.appendChild(b);
+    return r;
+  }
+  function drawList() {
+    var f = $("focus"); f.textContent = "";
+    if (!LIST.length) f.appendChild(el("div", "empty", "Empty. /buyer/focus returns []."));
+    LIST.forEach(function (n) { f.appendChild(row(n, true)); });
+    $("count").textContent = LIST.length + (LIST.length === 1 ? " item" : " items");
+  }
+  function drawResults() {
+    var q = norm($("q").value), box = $("results"); box.textContent = "";
+    if (q.length < 2) { box.hidden = true; return; }
+    var words = q.split(" ");
+    var hits = ITEMS.filter(function (it) { return words.every(function (w) { return it.n.indexOf(w) >= 0; }); })
+      .sort(function (a, b) { return (a.n.indexOf(q) === 0 ? 0 : 1) - (b.n.indexOf(q) === 0 ? 0 : 1) || a.n.length - b.n.length; }).slice(0, 20);
+    box.hidden = false;
+    if (!hits.length) { box.appendChild(el("div", "empty", "No item by that name.")); return; }
+    hits.forEach(function (it) { box.appendChild(row(it.name, false)); });
+  }
+  function toast(t, bad) { var e = $("toast"); e.textContent = t; e.className = "toast" + (bad ? " bad" : ""); e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { e.hidden = true; }, 2200); }
+  // every change saves at once: the whole list goes to the Worker, which keeps only real item names
+  function save(next, done) {
+    if (busy) return; busy = true;
+    call("POST", { names: next }).then(function (j) {
+      LIST = j.set || []; drawList(); drawResults(); busy = false;
+      toast(j.unknown && j.unknown.length ? "Not saved, not an item: " + j.unknown.join(", ") : done, j.unknown && j.unknown.length);
+    }, function (e) { busy = false; if (e.message === "gate") { $("main").hidden = true; $("gate").hidden = false; } else toast("Didn't save: " + e.message + ". Try again.", true); });
+  }
+  call("GET").then(function (j) {
+    LIST = j.set || []; $("main").hidden = false; drawList();
+    fetch("/data/itemdb.json", { cache: "force-cache" }).then(function (r) { return r.json(); }).then(function (d) {
+      var kinds = d.kinds || [];
+      // one entry per name (the item list has a few names on several ids); the first id's icon is used
+      (d.items || []).forEach(function (x) { var name = shown(x[0]), k = norm(name); if (BYNAME[k]) return; var it = { name: name, n: k, id: x[1], kind: String(kinds[x[2]] || "").replace(/^\w+:/, "") }; ITEMS.push(it); BYNAME[k] = it; });
+      drawList(); drawResults();
+    });
+    $("q").addEventListener("input", drawResults);
+    $("q").focus();
+  }, function () { $("gate").hidden = false; });
+})();
+</script>
+</body>
+</html>
