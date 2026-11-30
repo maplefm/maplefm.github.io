@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/assets/api.js?v=4"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earn looks · Club FM</title><meta name="robots" content="noindex">
+<link rel="canonical" href="https://maplefm.gg/contribute.html">
+<meta name="description" content="Earn by scanning: get paid for the MapleStory Classic Free Market shops you already browse. Up to $50 a week on PayPal. Free, Windows, only reads your screen.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Earn by Scanning · Club FM">
+<meta property="og:description" content="Get paid for the Free Market shops you already browse. Up to $50 a week on PayPal. Free, Windows, only reads your screen.">
+<meta property="og:image" content="https://maplefm.gg/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}
+:root {
+  --bg1: #2a1060; --bg2: #6d3fd1; --panel: #fffaf0; --panel2: #f4ecff; --line: #e3d6f7;
+  --ink: #24104d; --muted: #6b5a8c; --accent: #6d3fd1; --accent-ink: #4a23a3; --gold: #d9a520; --gold-hi: #ffe27a;
+  --ok: #1f7a46; --ok-soft: #e2f6ea; --no: #b32b2b; --no-soft: #fde6e6;
+  --display: "Fredoka", "Trebuchet MS", system-ui, sans-serif; --body: "Nunito", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg1: #0d0620; --bg2: #2a1060; --panel: #1b1230; --panel2: #251a40; --line: #3a2c5c;
+  --ink: #f3ecff; --muted: #b9a9dc; --accent: #a07cff; --accent-ink: #c9b2ff; --ok: #6fd28a; --ok-soft: #173826; --no: #ff8a7a; --no-soft: #4a1d16; } }
+:root[data-theme="dark"] {
+  --bg1: #0d0620; --bg2: #2a1060; --panel: #1b1230; --panel2: #251a40; --line: #3a2c5c;
+  --ink: #f3ecff; --muted: #b9a9dc; --accent: #a07cff; --accent-ink: #c9b2ff; --ok: #6fd28a; --ok-soft: #173826; --no: #ff8a7a; --no-soft: #4a1d16; }
+body { font-family: var(--body); font-weight: 600; color: var(--ink); line-height: 1.5; min-height: 100vh;
+  background: radial-gradient(1200px 600px at 50% -200px, var(--bg2), var(--bg1)); }
+a { color: var(--accent-ink); }
+.wrap { max-width: 980px; margin: 0 auto; padding: 22px 16px 60px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #fff3c4; }
+.top a.home { color: #fff3c4; text-decoration: none; font: 700 1.5rem var(--display); display: flex; align-items: center; gap: 8px; }
+.top a.home span { color: var(--gold-hi); }
+.top a.back { color: #fff3c4; font-weight: 800; font-size: .9rem; }
+.hero { margin: 26px 0 18px; color: #fff; }
+.hero h1 { font: 700 clamp(1.8rem, 5vw, 2.8rem)/1.1 var(--display); margin: 0 0 10px; }
+.hero h1 b { color: var(--gold-hi); font-weight: 700; }
+.hero p { margin: 0; max-width: 680px; color: #e8dcff; font-size: 1.05rem; }
+.hero .pitch { font-size: 1.15rem; color: #fff; margin: 0 0 8px; }
+.hero .pitch b { color: var(--gold-hi); }
+.trust { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+.trust span { font: 700 .8rem var(--body); color: #fff3c4; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,243,196,.3); }
+.jump { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.jump a { color: #fff3c4; text-decoration: none; font: 700 .86rem var(--body); padding: 6px 12px; border-radius: 999px; border: 1.5px solid rgba(255,243,196,.45); background: rgba(255,255,255,.08); }
+.jump a:hover { background: rgba(255,255,255,.16); }
+.pair { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; align-items: start; }
+.pair .card { margin: 16px 0 0; height: 100%; }
+.pair + .card { margin-top: 20px; }
+@media (max-width: 760px) { .pair { grid-template-columns: 1fr; } .pair .card { margin: 16px 0 0; } }
+.card { background: var(--panel); border: 2.5px solid var(--line); border-radius: 18px; padding: 20px 22px; margin: 16px 0;
+  box-shadow: 0 5px 0 rgba(20,6,50,.45), 0 14px 30px rgba(0,0,0,.25); }
+.card h2 { font: 700 1.3rem var(--display); margin: 0 0 10px; }
+.card h3 { font: 700 1.05rem var(--display); margin: 14px 0 6px; }
+.dl { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
+.two .opt { display: flex; flex-direction: column; gap: 6px; }
+.two .opt .btn { text-align: center; justify-content: center; min-height: 76px; white-space: nowrap; padding: 14px 12px; font-size: clamp(1rem, 1.5vw + .4rem, 1.2rem); }
+.two .opt .note { margin: 0; }
+@media (max-width: 560px) { .two { grid-template-columns: 1fr; } }
+.btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 14px; text-decoration: none; cursor: pointer;
+  font: 700 1.15rem var(--display); color: #fff3c4; background: linear-gradient(135deg, #6d3fd1, #3b1a7a);
+  border: 2.5px solid var(--gold); box-shadow: 0 4px 0 #24104d; transition: transform .12s; }
+.btn:hover { transform: translateY(-2px); }
+.btn:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 3px; }
+.btn.small { padding: 9px 16px; font-size: .98rem; box-shadow: 0 3px 0 #24104d; }
+.btn.ghost { background: var(--panel2); color: var(--ink); border-color: var(--line); box-shadow: 0 3px 0 var(--line); }
+.btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.meta { color: var(--muted); font-size: .92rem; }
+.meta b { color: var(--ink); }
+.promise, .side { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.promise div { border-radius: 12px; padding: 12px 14px; }
+.promise .yes { background: var(--ok-soft); }
+.promise .no { background: var(--no-soft); }
+.promise h3 { margin: 0 0 6px; font: 700 1rem var(--display); }
+.promise .yes h3 { color: var(--ok); } .promise .no h3 { color: var(--no); }
+.promise ul { margin: 0; padding-left: 18px; }
+.promise li { margin: 3px 0; }
+ol.steps { margin: 0; padding-left: 22px; }
+ol.steps li { margin: 8px 0; }
+code, kbd { font-family: ui-monospace, Consolas, monospace; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; font-size: .9em; }
+.log { list-style: none; margin: 0; padding: 0; }
+.log li { padding: 8px 0; border-top: 1px solid var(--line); }
+.log li:first-child { border-top: 0; }
+.log b { font-family: var(--display); }
+.note { color: var(--muted); font-size: .9rem; }
+.must { margin: 8px 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--gold-hi); color: #3b2a00; border: 2px solid var(--gold); font-size: .98rem; }
+:root[data-theme="dark"] .must { background: #3a2c08; color: #ffe27a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .must { background: #3a2c08; color: #ffe27a; } }
+.side > div { background: var(--panel2); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.side h3 { margin: 0 0 8px; }
+.gives { list-style: none; margin: 0; padding: 0; }
+.gives li { display: grid; grid-template-columns: 30px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); align-items: start; }
+.gives li:first-child { border-top: 0; }
+.gives li i { font-style: normal; font-size: 1.2rem; line-height: 1.3; text-align: center; }
+.gives li b { display: block; font-family: var(--display); font-weight: 600; }
+.gives li span { color: var(--muted); font-size: .86rem; }
+.ladder { list-style: none; margin: 0; padding: 0; position: relative; }
+.ladder li { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 6px 10px; margin: 3px 0; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); font-family: var(--display); font-weight: 600; }
+.ladder li small { color: var(--muted); font: 700 .8rem var(--body); }
+.ladder li.hi { background: linear-gradient(135deg, #6d3fd1, #3b1a7a); color: #fff3c4; border-color: var(--gold); }
+.ladder li.hi small { color: #e8dcff; }
+.ladder li.bar { grid-template-columns: 1fr; text-align: center; background: var(--ok-soft); border: 2px dashed var(--ok); color: var(--ok); font-weight: 700; padding: 9px 10px; margin: 8px 0; }
+.ladder li.bar small { color: var(--ok); display: block; }
+.ladder li.you { outline: 3px solid var(--gold); }
+.banner { border: 2px solid var(--gold); background: linear-gradient(135deg, rgba(217,165,32,.14), var(--panel2)); border-radius: 12px; padding: 10px 14px; font-weight: 700; margin: 0 0 12px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 0 0 14px; }
+/* the five numbers arrive a moment after the page: keep their room so the page below never jumps */
+#kpis:empty { min-height: 505px; } @media (min-width: 600px) { #kpis:empty { min-height: 326px; } } @media (min-width: 820px) { #kpis:empty { min-height: 208px; } }
+.kpi { background: var(--panel2); border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.kpi small { display: block; color: var(--muted); font-size: .7rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.kpi b { font-family: var(--display); font-size: 1.3rem; font-weight: 700; white-space: nowrap; }
+.kpi span { display: block; color: var(--muted); font-size: .8rem; }
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.how div { background: var(--panel2); border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.how b { display: block; font-family: var(--display); font-weight: 600; margin-bottom: 4px; }
+.how p { margin: 0; color: var(--muted); font-size: .88rem; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { padding: 8px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl { overflow-x: auto; }
+.flag { display: inline-block; margin: 2px 4px 0 0; padding: 2px 8px; border-radius: 999px; background: var(--no-soft); color: var(--no); font-size: .72rem; font-weight: 800; }
+.ok { color: var(--ok); font-weight: 800; }
+.lock { color: var(--muted); font-size: .84rem; }
+.rules { margin: 0; padding-left: 22px; } .rules li { margin: 5px 0; }
+.checks { list-style: none; margin: 0; padding: 0; }
+.checks li { position: relative; padding: 5px 0 5px 26px; border-top: 1px solid var(--line); }
+.checks li:first-child { border-top: 0; }
+.checks li::before { content: "✓"; position: absolute; left: 2px; top: 5px; color: var(--ok); font-weight: 800; }
+.acctbox { margin-top: 16px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--panel2); }
+.acctbox .acct { margin-top: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.chips span { font: 800 .68rem/1.6 var(--body); padding: 0 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+.chips span.ok { color: var(--ok); border-color: var(--ok); } .chips span.warn { color: var(--no); border-color: var(--no); }
+.linkrow { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.linkrow label { display: block; font-size: .78rem; font-weight: 800; color: var(--muted); margin-bottom: 4px; }
+.more { margin-top: 14px; } .more summary { cursor: pointer; font: 700 .95rem var(--display); color: var(--accent-ink); } .more ol { margin-top: 8px; }
+@media (max-width: 640px) { .linkrow { grid-template-columns: 1fr; } }
+.acct { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; }
+.acct label { display: block; font-size: .78rem; font-weight: 800; color: var(--muted); margin-bottom: 4px; }
+.acct input[type=text], .acct input[type=email] { width: 100%; font: 700 .95rem var(--body); color: var(--ink); background: var(--panel2); border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.acct .chk { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+.code { font: 700 1.4rem var(--display); letter-spacing: .18em; background: var(--panel2); color: var(--accent-ink); border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 12px; display: inline-block; }
+.who { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .who img { width: 40px; height: 40px; border-radius: 50%; background: var(--panel2); }
+.wallgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.wallcard { border: 1px solid var(--line); border-radius: 12px; padding: 12px 8px; text-align: center; background: var(--panel2); display: grid; justify-items: center; gap: 4px; }
+.wallcard.top { border-color: #f0c040; box-shadow: 0 0 0 2px rgba(240,192,64,.25); }
+.wallcard .wav { width: 56px; height: 56px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; font-weight: 800; overflow: hidden; }
+.wallcard .wav img { width: 100%; height: 100%; object-fit: contain; }
+.wallcard small { color: var(--muted); font-weight: 700; font-size: .72rem; }
+.earngrid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); gap: 16px; align-items: start; margin-top: 2px; }
+.earnrank { background: var(--panel2); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+#top:empty { min-height: 1070px; }   /* the ranking arrives a moment later; about 17 rows today */
+@media (max-width: 900px) { .earngrid { grid-template-columns: 1fr; } }
+.topl { display: grid; gap: 6px; } .topl .er { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); }
+.topl .er.me { outline: 2px solid var(--gold); }
+.topl .er .nm { min-width: 0; } .topl .er .nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topl .er .nm small { display: block; color: var(--muted); font-size: .72rem; }
+.topl .er .bar { height: 5px; border-radius: 3px; background: var(--line); margin-top: 4px; overflow: hidden; } .topl .er .bar i { display: block; height: 100%; background: var(--ok); }
+.topl .er .bar i.lock { background: var(--accent); }
+.topl .er .amt { text-align: right; } .topl .er .amt small { display: block; font-weight: 700; color: var(--muted); font-size: .7rem; }
+.topl b.pos { color: var(--muted); font-size: .8rem; } .topl .amt { font-variant-numeric: tabular-nums; font-weight: 800; }
+.wk { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.wk button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--panel2); font-weight: 800; font-size: .84rem; }
+.wk button[aria-pressed="true"] { background: var(--accent); color: #fff3c4; border-color: var(--accent); }
+@media (max-width: 640px) { .promise, .side { grid-template-columns: 1fr; } .card { padding: 16px; } }
+.sitefoot { max-width: 1100px; margin: 8px auto 90px; padding: 0 16px; text-align: center; font-size: .74rem; color: var(--muted, #6b5a8c); line-height: 1.6; }
+.sitefoot a { color: inherit; font-weight: 700; }
+.sitefoot .fnav { margin-bottom: 6px; font-size: .8rem; }
+.kofitab { position: fixed; top: 50%; right: 0; transform: translateY(-50%); width: calc((100vw - 980px) / 2 - 28px); max-width: 150px; z-index: 45; display: none; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 16px 10px; border-radius: 16px 0 0 16px; text-decoration: none; color: #fff; background: linear-gradient(180deg, rgba(255,138,101,.85), rgba(226,87,122,.85)); border: 1px solid rgba(255,255,255,.35); border-right: 0; box-shadow: 0 8px 26px rgba(120,30,60,.22); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); opacity: .85; transition: opacity .15s, transform .15s; }
+@media (min-width: 1280px) { .kofitab { display: flex; } }
+.kofitab:hover { opacity: 1; transform: translateY(-50%) translateX(-2px); }
+.kofitab i { font-style: normal; font-size: 1.6rem; line-height: 1; }
+.kofitab b { display: block; font: 800 .9rem/1.2 var(--body, system-ui); }
+.kofitab span { display: block; font: 600 .72rem/1.3 var(--body, system-ui); opacity: .92; }
+.kofitab a { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: inherit; }
+.kofitab .kx { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border: 0; border-radius: 50%; background: rgba(255,255,255,.28); color: #fff; font: 700 .85rem/20px var(--body, system-ui); cursor: pointer; padding: 0; }
+.kofitab .kx:hover { background: rgba(255,255,255,.5); }
+.kofitab[hidden] { display: none !important; }
+/* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
+@media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
+</style>
+<link rel="stylesheet" href="/assets/nav.css?v=12"><style>.sitenav .sn-brand{color:#fff3c4}.sitenav .sn-brand b{color:var(--gold-hi)}.sitenav.sn-pin{--bg:var(--bg1);--line:rgba(255,255,255,.12)}</style></head>
+<body>
+<div class="wrap">
+  <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" action="/" method="get" role="search"><label><span class="sn-sr">Search item prices</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" name="q" placeholder="Search any item price" data-ph="Search any item price|Search items|Search" autocomplete="off" enterkeyhint="search" maxlength="80"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn" aria-current="page"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div><form class="sn-site ssf" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search the site</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search the site" aria-label="Search the site: quests, monsters, maps, drops" autocomplete="off" enterkeyhint="search" maxlength="60"></label><button type="submit" class="ssgo" aria-label="Search the site"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Search</span></button></form></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=5" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
+
+<style>
+/* Earn page looks, test page only (Nov 30 2026) */
+.lookbar { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 0; }
+.lookbar a { color: #fff3c4; text-decoration: none; font: 700 .86rem var(--body); padding: 6px 12px; border-radius: 999px; border: 1.5px solid rgba(255,243,196,.45); }
+.lookbar a.on { background: var(--gold-hi); color: #2a1060; border-color: var(--gold-hi); }
+.strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0 0; }
+.strip div { background: var(--panel); border: 2.5px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: 0 4px 0 rgba(20,6,50,.4); }
+.strip b { display: block; font: 700 1.6rem/1.1 var(--display); color: var(--ink); }
+.strip small { display: block; font: 800 .78rem var(--body); color: var(--muted); text-transform: none; margin-top: 2px; }
+.strip .gold b { color: var(--accent-ink); }
+@media (max-width: 700px) { .strip { grid-template-columns: 1fr 1fr; } .strip b { font-size: 1.3rem; } }
+.lbhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.lbhead h2 { margin: 0 !important; }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--panel2); border: 1.5px solid var(--line); }
+.seg button { all: unset; cursor: pointer; font: 800 .84rem var(--body); padding: 6px 14px; border-radius: 999px; color: var(--ink); }
+.seg button.on { background: var(--ink); color: var(--panel); }
+.lb { width: 100%; border-collapse: separate; border-spacing: 0 6px; }
+.lb th { font: 800 .72rem var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: right; padding: 0 10px; }
+.lb th:nth-child(2) { text-align: left; }
+.lb td { background: var(--panel2); padding: 10px; text-align: right; font-weight: 800; white-space: nowrap; }
+.lb td:first-child { border-radius: 12px 0 0 12px; text-align: center; font: 700 1.05rem var(--display); color: var(--muted); width: 36px; }
+.lb td:last-child { border-radius: 0 12px 12px 0; }
+.lb td:nth-child(2) { text-align: left; white-space: normal; }
+.lb td b { font: 700 1.02rem var(--display); }
+.lb td small { display: block; color: var(--muted); font: 700 .76rem var(--body); }
+.lb tr.top1 td:first-child { color: var(--gold); }
+.tier { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; font: 800 .68rem/1.7 var(--body); background: var(--ok-soft); color: var(--ok); vertical-align: 2px; }
+.tier.hi { background: linear-gradient(135deg, #6d3fd1, #3b1a7a); color: #fff3c4; }
+.lbwrap { overflow-x: auto; }
+@media (max-width: 700px) { .lb .wide { display: none; } }
+.steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.steps3 > div { background: var(--panel2); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px; }
+.steps3 b.n { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; font: 700 1rem var(--display); margin-bottom: 6px; }
+.steps3 h3 { margin: 0 0 4px !important; }
+.steps3 p { margin: 0 0 10px; font-size: .9rem; color: var(--muted); }
+.steps3.big h3 { font-size: 1.25rem !important; }
+@media (max-width: 700px) { .steps3 { grid-template-columns: 1fr; } }
+.btnx { display: inline-block; text-decoration: none; font: 700 .9rem var(--display); padding: 8px 14px; border-radius: 12px; background: var(--accent); color: #fff; box-shadow: 0 3px 0 rgba(20,6,50,.35); }
+.btnx.ghost { background: transparent; color: var(--accent-ink); border: 2px solid var(--accent); box-shadow: none; }
+.folds details { border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel2); margin: 8px 0; }
+.folds summary { cursor: pointer; padding: 11px 14px; font: 700 1rem var(--display); list-style: none; display: flex; justify-content: space-between; }
+.folds summary::after { content: "+"; font-weight: 800; color: var(--muted); }
+.folds details[open] summary::after { content: "–"; }
+.folds details > div { padding: 0 14px 12px; }
+.folds ol { margin: 0; padding-left: 20px; }
+.two { display: grid; grid-template-columns: 1fr 1.35fr; gap: 16px; align-items: start; }
+.two .card { margin-top: 16px; }
+@media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+.me h2 { margin-bottom: 4px !important; }
+.chk { list-style: none; padding: 0; margin: 10px 0; }
+.chk li { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); font-weight: 800; }
+.chk li i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: .8rem; background: var(--ok-soft); color: var(--ok); }
+.chk li.no i { background: var(--no-soft); color: var(--no); }
+.chk li span { margin-left: auto; color: var(--muted); font-size: .82rem; }
+.meter { height: 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); overflow: hidden; position: relative; margin: 6px 0 2px; }
+.meter i { position: absolute; inset: 0 auto 0 0; background: var(--ok); border-radius: 999px; }
+.meter u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.bigbal { font: 700 2.2rem/1 var(--display); color: var(--accent-ink); }
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 6px 0; border-radius: 12px; background: var(--panel2); font-weight: 800; }
+.feed li b { font: 700 1.1rem var(--display); color: var(--ok); }
+.feed li span { margin-left: auto; color: var(--muted); font-size: .85rem; }
+.mock { font: 800 .76rem var(--body); color: #fff3c4; opacity: .8; margin-top: 8px; }
+</style>
+
+  <div class="hero">
+    <h1>Earn by <b>scanning</b></h1>
+    <p class="pitch"><b>Get paid for the shops you already browse.</b> Up to <span data-k="cap">$50</span> a week on PayPal, paid Fridays for the week before.</p>
+    <div class="lookbar" id="lookbar"><a href="?look=1" data-l="1">1 · Leaderboard first</a><a href="?look=2" data-l="2">2 · Your earnings first</a><a href="?look=3" data-l="3">3 · Paydays first</a></div>
+    <p class="mock">Test page: real numbers from credits.json and the payout record. Signed in view shows a sample earner.</p>
+  </div>
+  <div class="strip" id="strip"></div>
+  <main id="look"></main>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  function usd(v) { return "$" + (Math.round(v * 100) / 100).toFixed(2); }
+  function num(v) { return Math.round(v).toLocaleString("en-US"); }
+  var LOOK = (/look=(\d)/.exec(location.search) || [])[1] || "1", ME = (/me=([^&]+)/.exec(location.search) || [])[1] || "";
+  [].forEach.call(document.querySelectorAll("#lookbar a"), function (a) { if (a.dataset.l === LOOK) a.classList.add("on"); a.href = "?look=" + a.dataset.l + (ME ? "&me=" + ME : ""); });
+  var TIERS = [["Scout", 0], ["Apprentice", 10], ["Merchant", 50], ["Trader", 150], ["Broker", 400], ["Tycoon", 1000], ["Royal", 2500], ["Monarch", 5000], ["Legend", 10000], ["Immortal", 25000], ["Titan", 50000], ["Mythic", 100000]];
+  function tier(v) { var t = TIERS[0], i = 0; TIERS.forEach(function (x, k) { if (v >= x[1]) { t = x; i = k; } }); return [t[0], i >= 6]; }
+  // next Friday payday, Eastern
+  function nextFriday() { var d = new Date(); var add = (5 - d.getDay() + 7) % 7; d.setDate(d.getDate() + add); return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); }
+  var C, P;
+  Promise.all([
+    fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/credits.json", { cache: "no-cache" }).then(function (r) { return r.json(); }),
+    fetch("data/payouts.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+  ]).then(function (a) { C = a[0]; P = a[1]; draw(); });
+
+  function people() {
+    // owner and Partner never listed; tiny stream witnesses and guests left off the ranking
+    return C.balances.filter(function (b) { return !b.owner && b.name !== "Partner" && b.tag !== "7dae" && !/^(stream:|guest-)/.test(b.name) && (b.earned >= 0.05 || b.paid > 0); });
+  }
+  function week() { return C.weeks.filter(function (w) { return w.current; })[0] || C.weeks[0]; }
+  function strip() {
+    var s = $("strip"), paid = 0, owed = 0, m = week().math;
+    people().forEach(function (b) { paid += b.paid || 0; if (b.owed >= m.min_payout) owed += b.owed; });
+    var earning = week().rows.filter(function (r) { return !r.owner && r.credits > 0; }).length;
+    [["Paid out, all time", usd(paid), "gold"], ["Owed, $" + m.min_payout + " and up", usd(owed)], ["Scanners earning this week", num(earning)], ["Next payday", nextFriday()]].forEach(function (k) {
+      var d = el("div", k[2] || ""); d.appendChild(el("b", null, k[1])); d.appendChild(el("small", null, k[0])); s.appendChild(d);
+    });
+    [].forEach.call(document.querySelectorAll('[data-k="cap"]'), function (e) { e.textContent = usd(m.weekly_cap).replace(".00", ""); });
+  }
+  var MODE = "all";
+  function board(compact) {
+    var c = el("section", "card"), h = el("div", "lbhead"); h.appendChild(el("h2", null, "Who's earning"));
+    var seg = el("div", "seg"); [["week", "This week"], ["all", "All time"]].forEach(function (o) { var b = el("button", MODE === o[0] ? "on" : "", o[1]); b.type = "button"; b.onclick = function () { MODE = o[0]; draw(); }; seg.appendChild(b); });
+    h.appendChild(seg); c.appendChild(h);
+    var wrap = el("div", "lbwrap"), t = el("table", "lb"), hr = el("tr"), w = week(), rate = w.math.rate_per_100;
+    var cols = MODE === "week" ? ["#", "Scanner", "This week", "Sales caught", "Stats read"] : ["#", "Scanner", "Total paid", "Owed", "Credits"];
+    cols.forEach(function (x, i) { var th = el("th", i >= 3 && compact ? "wide" : i === 4 ? "wide" : "", x); hr.appendChild(th); }); t.appendChild(hr);
+    var rows;
+    if (MODE === "week") rows = w.rows.filter(function (r) { return !r.owner && r.credits > 0; }).sort(function (a, b) { return b.credits - a.credits; });
+    else rows = people().sort(function (a, b) { return (b.paid + b.owed) - (a.paid + a.owed); });
+    rows.slice(0, compact ? 8 : 12).forEach(function (r, i) {
+      var tr = el("tr", i === 0 ? "top1" : ""); tr.appendChild(el("td", null, i + 1));
+      var nm = el("td"), b = el("b", null, r.name), tv = tier(r.bar || r.lifetime_verified || 0), tg = el("span", "tier" + (tv[1] ? " hi" : ""), tv[0]);
+      nm.appendChild(b); nm.appendChild(tg); nm.appendChild(el("small", null, r.direct ? "paid by hand" : r.unlocked === false ? "under the " + num(w.math.unlock_verified) + " bar" : "pay unlocked")); tr.appendChild(nm);
+      function cell(v, sub, cls) { var td = el("td", cls || ""); td.appendChild(el("b", null, v)); if (sub) td.appendChild(el("small", null, sub)); tr.appendChild(td); }
+      if (MODE === "week") { cell(usd(r.pays != null ? r.pays : r.credits * rate / 100), num(r.credits) + " credits"); cell(num(r.verified + r.self), "this week", compact ? "wide" : ""); cell(num(r.hovers), "equips hovered", "wide"); }
+      else { cell(usd(r.paid), r.last_paid ? "last " + new Date(r.last_paid + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "not yet"); cell(usd(r.owed), r.owed >= w.math.min_payout ? "over $" + w.math.min_payout : "under $" + w.math.min_payout, compact ? "wide" : ""); cell(num(r.bar || 0), "credits all time", "wide"); }
+      t.appendChild(tr);
+    });
+    wrap.appendChild(t); c.appendChild(wrap);
+    c.appendChild(el("p", "note", usd(rate) + " per 100 credits. Pay unlocks once, at " + num(w.math.unlock_verified) + " credits. Paid Fridays for the week before, " + usd(w.math.min_payout) + " minimum, " + usd(w.math.weekly_cap).replace(".00", "") + " a week cap."));
+    return c;
+  }
+  function start(big) {
+    var c = el("section", "card"); c.id = "download"; c.appendChild(el("h2", null, big ? "Three steps to get paid" : "Start scanning"));
+    var g = el("div", "steps3" + (big ? " big" : ""));
+    [["Link your account", "Sign in with Discord, add your in-game name and PayPal. Scans only earn once you're linked.", "Sign in with Discord", "#"],
+     ["Scan and hover", "Run FM Watcher or the browser scanner while you shop. Hover equips so their stats are read: that's what pays most.", "⬇ FM Watcher", "download/FMWatcher.zip"],
+     ["Get paid Fridays", "Clear " + num(week().math.unlock_verified) + " credits once, then every Friday pays the week before on PayPal.", "How pay works", "#pay"]].forEach(function (s, i) {
+      var d = el("div"); d.appendChild(el("b", "n", i + 1)); d.appendChild(el("h3", null, s[0])); d.appendChild(el("p", null, s[1])); var a = el("a", "btnx" + (i === 2 ? " ghost" : ""), s[2]); a.href = s[3]; d.appendChild(a); g.appendChild(d);
+    });
+    c.appendChild(g); return c;
+  }
+  function folds() {
+    var c = el("section", "card folds"), m = week().math; c.appendChild(el("h2", null, "Everything else"));
+    var F = [["How pay works", ["Paid Fridays for the week before, Monday to Sunday Eastern.", usd(m.rate_per_100) + " per 100 credits, " + usd(m.weekly_cap).replace(".00", "") + " a week per person, " + usd(m.min_payout) + " minimum.", "Pay unlocks once at " + num(m.unlock_verified) + " credits, all time.", "Hovered equips worth 10K or more earn 2 credits each."]],
+      ["The rules", ["Shop scans only; your own sales count half.", "A sale counts once, when another scanner or a stream also saw it.", "Two watchers on one person count as one scanner."]],
+      ["Safe to run", ["It only reads your screen. It never touches the game: no input, no memory, no packets."]],
+      ["Can I get banned?", ["It reads pixels like a screenshot tool. Nothing is sent to the game."]],
+      ["Updating", ["The watcher updates itself on start."]], ["Patch notes", ["Latest version notes, from download/version.json."]], ["Supporters wall", ["Ko-fi supporters by name."]]];
+    F.forEach(function (f, i) { var d = el("details"); if (i === 0) d.id = "pay"; d.appendChild(el("summary", null, f[0])); var b = el("div"), o = el("ol"); f[1].forEach(function (x) { o.appendChild(el("li", null, x)); }); b.appendChild(o); d.appendChild(b); c.appendChild(d); });
+    return c;
+  }
+  function meCard() {
+    var c = el("section", "card me");
+    var r = ME && C.balances.filter(function (b) { return b.name.toLowerCase() === ME.toLowerCase(); })[0];
+    if (!r) {
+      c.appendChild(el("h2", null, "Your earnings"));
+      c.appendChild(el("p", "note", "Sign in to see what you're owed, your stats read and what's missing to get paid."));
+      var a = el("a", "btnx", "Sign in with Discord"); a.href = "#"; c.appendChild(a); c.appendChild(document.createTextNode(" "));
+      var d = el("a", "btnx ghost", "⬇ FM Watcher"); d.href = "download/FMWatcher.zip"; c.appendChild(d);
+      return c;
+    }
+    var w = week(), wr = w.rows.filter(function (x) { return x.person === r.person; })[0] || {};
+    c.appendChild(el("h2", null, "Your earnings"));
+    c.appendChild(el("p", "note", "Sample view: the balance is real, the checklist and stats read are examples until Part C counts them per account."));
+    c.appendChild(el("div", "bigbal", usd(r.owed))); c.appendChild(el("p", "note", r.owed >= w.math.min_payout ? "Due Friday " + nextFriday().replace(/^\w+, /, "") : "Pays once you're over " + usd(w.math.min_payout)));
+    var pct = 64; // sample until Part C counts stats read per person
+    c.appendChild(el("h3", null, "Stats read this week")); var mt = el("div", "meter"), f = el("i"); f.style.width = pct + "%"; mt.appendChild(f); var u = el("u"); u.style.left = "30%"; mt.appendChild(u); c.appendChild(mt);
+    c.appendChild(el("p", "note", "You " + pct + "% · top scanners 90% · the line is 30%"));
+    c.appendChild(el("h3", null, "To get paid"));
+    var ul = el("ul", "chk");
+    [["Discord linked", true, ""], ["In-game name", true, ""], ["PayPal", !!r.payable, r.payable ? "" : "add it"], ["18 or older", true, ""], ["Past the " + num(w.math.unlock_verified) + " bar", r.unlocked !== false, num(r.bar || 0)], ["Over " + usd(w.math.min_payout), r.owed >= w.math.min_payout, usd(r.owed)]].forEach(function (x) { var li = el("li", x[1] ? "" : "no"); li.appendChild(el("i", null, x[1] ? "✓" : "!")); li.appendChild(document.createTextNode(x[0])); if (x[2]) li.appendChild(el("span", null, x[2])); ul.appendChild(li); });
+    c.appendChild(ul);
+    var a2 = el("a", "btnx ghost", "My credited sales this week · " + num((wr.verified || 0) + (wr.self || 0))); a2.href = "#"; c.appendChild(a2);
+    return c;
+  }
+  function feed() {
+    var c = el("section", "card"); c.appendChild(el("h2", null, "Paydays")); var ul = el("ul", "feed"), all = [];
+    Object.keys(P || {}).forEach(function (n) { (P[n] || []).forEach(function (p) { all.push({ n: n, d: p.date, a: p.amount, via: p.via }); }); });
+    all.sort(function (a, b) { return a.d < b.d ? 1 : -1; }).slice(0, 8).forEach(function (p) { var li = el("li"); li.appendChild(el("b", null, usd(p.a))); li.appendChild(document.createTextNode("to " + p.n + (p.via === "direct" ? ", paid by hand" : " on PayPal"))); li.appendChild(el("span", null, new Date(p.d + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }))); ul.appendChild(li); });
+    c.appendChild(ul); return c;
+  }
+  function draw() {
+    $("strip").textContent = ""; strip();
+    var L = $("look"); L.textContent = "";
+    if (LOOK === "1") { L.appendChild(board(false)); L.appendChild(start(false)); L.appendChild(folds()); }
+    else if (LOOK === "2") { var t = el("div", "two"); t.appendChild(meCard()); t.appendChild(board(true)); L.appendChild(t); L.appendChild(start(false)); L.appendChild(folds()); }
+    else { L.appendChild(start(true)); L.appendChild(feed()); L.appendChild(board(false)); L.appendChild(folds()); }
+  }
+})();
+</script>
+</body>
+</html>
