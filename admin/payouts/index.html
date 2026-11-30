@@ -32,7 +32,7 @@ button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px;cur
 .row{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0;flex-wrap:wrap}
 .row b{font-size:1rem}
 .row span{color:var(--mut);font-size:.85rem}
-.row .r{margin-left:auto;font-weight:800}
+.row .r{margin-left:auto;font-weight:800;display:flex;gap:6px}
 .msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:18px}
 .done{color:var(--ok);font-weight:800}
 .texts{font-size:.9rem}
@@ -47,6 +47,8 @@ button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px;cur
   <div id="next"></div>
   <h2>Everyone this week</h2>
   <div id="list"></div>
+  <h2>Crews</h2>
+  <div id="crews" class="msg">Loading…</div>
   <h2>Cash Shop rate</h2>
   <div id="rates" class="msg"></div>
   <h2>Bot messages</h2>
@@ -84,7 +86,7 @@ button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px;cur
     var lab = { claimed: "claimed, to send", open: "not claimed yet", setup: "waiting on setup", unowned: "no account: assign it", paid: "sent" };
     rows.forEach(function (r) {
       var d = el("div", "row"); d.appendChild(el("b", null, r.ign || r.discord || r.acct.replace(/^p:/, ""))); d.appendChild(el("span", null, r.world + " · " + (lab[r.status] || r.status) + (r.status === "open" || r.status === "setup" ? " · by " + r.by : "")));
-      d.appendChild(el("span", "r", M(r.mesos)));
+      d.appendChild(el("span", "r", M(r.mesos) + (r.crew > 0 ? " (crew " + M(r.crew) + ")" : "")));
       L.appendChild(d);
     });
     var R = $("rates"); R.textContent = "";
@@ -93,6 +95,28 @@ button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px;cur
     T.appendChild(el("div", "st", D.dmOk ? "Bot messages are on." : "Bot messages are off until you approve these texts."));
     Object.keys(D.texts || {}).forEach(function (k) { T.appendChild(el("p", null, D.texts[k].replace(/\*\*/g, ""))); });
   }
+  // crews: held and flagged links first, with Clear, Flag and Remove; everyone else in a crew below
+  function crews() {
+    call("/admin/payouts/crewtree").then(function (c) {
+      var C = $("crews"); C.textContent = "";
+      if (c.error) { C.textContent = c.error; return; }
+      C.appendChild(el("div", "st", (c.on ? "Crew Pay is on." : "Crew Pay is off: links are recorded, nothing is paid.") + " This week so far: crew " + M(c.crewMesos) + " mesos, " + (Math.round(c.share * 1000) / 10) + "% of scanning pay (" + M(c.baseMesos) + ")."));
+      var rows = (c.rows || []).filter(function (r) { return r.up; }).sort(function (a, b) { var o = { flagged: 0, held: 1, ok: 2 }; return o[a.link] - o[b.link] || b.credits - a.credits; });
+      if (!rows.length) C.appendChild(el("p", null, "Nobody has joined a crew yet."));
+      rows.forEach(function (r) {
+        var d = el("div", "row"); d.appendChild(el("b", null, r.ign + " → " + r.upName));
+        d.appendChild(el("span", null, (r.link === "ok" ? (r.active ? "active" : "quiet") : r.why || r.link) + " · " + M(r.credits) + " credits" + (r.crewMesos ? " · earns crew " + M(r.crewMesos) : "")));
+        var b = el("span", "r");
+        function act(label, a) { var x = el("button", "skip small", label); x.type = "button"; var armed = false;
+          x.onclick = function () { if (a === "remove" && !armed) { armed = true; x.textContent = "Tap again to remove"; return; } x.disabled = true; call("/admin/payouts/crewlink", { acct: r.id, act: a }).then(crews); }; b.appendChild(x); }
+        if (r.link !== "ok") act("Clear", "clear");
+        if (r.link !== "flagged") act("Flag", "flag");
+        act("Remove", "remove");
+        d.appendChild(b); C.appendChild(d);
+      });
+    }).catch(function () { $("crews").textContent = "Couldn't load crews."; });
+  }
+  crews();
   function load() { return call("/admin/payouts").then(function (j) { D = j; draw(); }).catch(function () { $("st").textContent = "Couldn't reach Club FM."; }); }
   load();
 })();

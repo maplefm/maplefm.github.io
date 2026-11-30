@@ -258,6 +258,35 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .hw b { font: 700 1.05rem var(--display); display: block; }
 .hw p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
 @media (max-width: 700px) { .hw { grid-template-columns: 1fr; } }
+/* Crew earnings tab */
+.tabs { display: flex; gap: 6px; margin: 0 0 14px; border-bottom: 2px solid var(--line); }
+.tabs button { font: 700 1rem var(--display); color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: 8px 12px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--gold); }
+.tabs button:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; border-radius: 8px; }
+.mine.crewnums { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 640px) { .mine.crewnums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.crewlead { margin: 0 0 14px; font-size: 1.02rem; max-width: 62ch; }
+.crewgrid { display: grid; grid-template-columns: 250px 1fr; gap: 18px; align-items: center; margin: 6px 0 14px; }
+@media (max-width: 640px) { .crewgrid { grid-template-columns: 1fr; } .crewgrid svg { max-width: 240px; margin: 0 auto; display: block; } }
+.rings text { font-family: var(--display); font-weight: 700; }
+.lv { list-style: none; margin: 0; padding: 0; }
+.lv li { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 6px 10px; margin: 3px 0; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel2); }
+.lv li .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--gold); border: 2px solid var(--gold-hi); }
+.lv li.off { opacity: .55; background: none; border-style: dashed; }
+.lv li.off .dot { background: none; border: 2px dashed var(--muted); }
+.lv li b { font-family: var(--display); }
+.lv li small { color: var(--muted); font-size: .82rem; }
+.chip { display: inline-block; font: 800 .75rem var(--body); padding: 2px 9px; border-radius: 99px; background: var(--panel2); border: 1.5px solid var(--line); color: var(--muted); white-space: nowrap; }
+.chip.active { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
+.chip.check { background: var(--no-soft); color: var(--no); border-color: var(--no); }
+.recr { list-style: none; margin: 0; padding: 0; }
+.recr li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.recr li small { color: var(--muted); }
+.invite { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--panel2); border: 1.5px solid var(--line); }
+.invite code { font-size: .92rem; overflow-wrap: anywhere; }
+.yay { border: 2px solid var(--gold); background: linear-gradient(135deg, rgba(217,165,32,.18), var(--panel2)); border-radius: 12px; padding: 10px 14px; font-weight: 800; margin: 0 0 12px; animation: pop .5s ease-out; }
+@keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .yay { animation: none; } }
 </style>
 
   <div class="hero">
@@ -285,10 +314,20 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 
   <section class="card" id="mine" aria-labelledby="mine-t" hidden>
     <h2 id="mine-t">Your earnings</h2>
-    <div class="mine" id="minebox"></div>
-    <div id="claimbox"></div>
-    <div id="paytobox"></div>
-    <div id="crewbox"></div>
+    <div class="tabs" role="tablist" aria-label="Your earnings">
+      <button type="button" role="tab" id="tab-scan" aria-controls="pane-scan" aria-selected="true">My scanning</button>
+      <button type="button" role="tab" id="tab-crew" aria-controls="pane-crew" aria-selected="false">Crew earnings</button>
+    </div>
+    <div role="tabpanel" id="pane-scan" aria-labelledby="tab-scan">
+      <div class="mine" id="minebox"></div>
+      <div id="claimbox"></div>
+      <div id="paytobox"></div>
+    </div>
+    <div role="tabpanel" id="pane-crew" aria-labelledby="tab-crew" hidden>
+      <div id="crewyay"></div>
+      <p class="crewlead"><b>Bring scanners into your crew.</b> When they scan, you earn a share, and so does whoever brought you in. The more active scanners in your crew, the deeper you earn.</p>
+      <div id="crewbox"></div>
+    </div>
   </section>
 
   <section class="card" id="rank" aria-labelledby="rank-t" hidden>
@@ -491,15 +530,100 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
         cj.appendChild(inp); cj.appendChild(document.createTextNode(" ")); cj.appendChild(b); cj.appendChild(er);
       }
     }
-    if (cb && s.signedIn && s.crew && s.crew.code) {
-      cb.appendChild(el("h3", null, "Your crew"));
-      var link = "https://maplefm.gg/earn?r=" + s.crew.code, row = el("div", "claims"), li = el("li");
-      li.appendChild(el("b", null, s.crew.code)); li.appendChild(el("span", null, link));
-      var c = el("button", "btnx ghost", "Copy invite"); c.type = "button"; c.onclick = function () { try { navigator.clipboard.writeText(link).then(function () { c.textContent = "Copied"; }); } catch (e) {} }; li.appendChild(c);
-      row.appendChild(li); cb.appendChild(row);
-      cb.appendChild(el("p", "note", (inCrew ? "You're in " + s.crew.in.name + "'s crew. " : "") + "Crew pay is coming: when people you bring in scan, you'll earn a share."));
-    }
+    if (cb && s.signedIn && s.scanned && s.crew && s.crew.code) crewTab(s, cb, inCrew);
   }
+  // ---------------------------------------------------------------- the Crew earnings tab
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function sv(tag, at, txt) { var e = document.createElementNS(SVGNS, tag); for (var k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; return e; }
+  function pct(x) { return String(Math.round(x * 100000) / 1000) + "%"; }
+  function crewTab(s, cb, inCrew) {
+    var c = s.crew, st = c.settings || { first: 0.1, activeCredits: 500, holdDays: 14, countDays: 3 }, on = !!c.on;
+    var levels = c.levels || [], unlocked = c.depth === "all" ? 99 : (c.depth || 0), shown = Math.min(6, Math.max(4, levels.length + 1, unlocked === 99 ? 0 : unlocked));
+    var people = levels.reduce(function (t, l) { return t + l.people; }, 0);
+    // the numbers
+    var nb = el("div", "mine crewnums");
+    [[on ? M(c.mesos) : "Soon", on ? "crew mesos so far this week" : "Crew Pay starts counting"], [num(c.legs || 0), "active recruits this week"], [c.depth === "all" ? "All" : num(unlocked), "levels unlocked"], [num(people), people === 1 ? "person in your crew" : "people in your crew"]]
+      .forEach(function (x) { var d = el("div"); d.appendChild(el("b", null, x[0])); d.appendChild(el("small", null, x[1])); nb.appendChild(d); });
+    cb.appendChild(nb);
+    if (on && c.heldMesos > 0) cb.appendChild(el("p", "note", M(c.heldMesos) + " more is waiting on new recruits' first " + st.holdDays + " days. It's paid once those links clear."));
+    if (!on) cb.appendChild(el("p", "note", "Everyone who joins your crew now stays in it, and counts from the first Crew Pay week."));
+    // the rings: you in the middle, each level a ring with its share; unlocked rings lit
+    var g = el("div", "crewgrid"), svg = sv("svg", { viewBox: "0 0 240 240", width: "100%", role: "img", "aria-label": "Your crew rings: " + (c.depth === "all" ? "all" : unlocked) + " levels unlocked", "class": "rings" });
+    for (var k = shown; k >= 1; k--) {
+      var lit = k <= unlocked, r = 22 + k * (96 / shown);
+      svg.appendChild(sv("circle", { cx: 120, cy: 120, r: r, fill: lit ? "rgba(217,165,32," + (0.10 + 0.05 * (shown - k)) + ")" : "none", stroke: lit ? "var(--gold)" : "var(--muted)", "stroke-width": lit ? 2.5 : 1.5, "stroke-dasharray": lit ? "" : "5 5", opacity: lit ? 1 : 0.6 }));
+      svg.appendChild(sv("text", { x: 120, y: 120 - r + 14, "text-anchor": "middle", "font-size": 11, fill: lit ? "var(--ink)" : "var(--muted)" }, pct(st.first / Math.pow(2, k - 1))));
+    }
+    svg.appendChild(sv("circle", { cx: 120, cy: 120, r: 22, fill: "var(--accent)", stroke: "var(--gold-hi)", "stroke-width": 2.5 }));
+    svg.appendChild(sv("text", { x: 120, y: 125, "text-anchor": "middle", "font-size": 14, fill: "#fff3c4" }, "You"));
+    g.appendChild(svg);
+    var ul = el("ul", "lv");
+    for (k = 1; k <= shown; k++) {
+      var L = levels[k - 1] || { people: 0, active: 0 }, li = el("li", k <= unlocked ? "" : "off"), mid = el("div");
+      li.appendChild(el("span", "dot")); mid.appendChild(el("b", null, "Level " + k + " · " + pct(st.first / Math.pow(2, k - 1))));
+      mid.appendChild(el("small", null, " " + (k === 1 ? "people you bring in" : k === 2 ? "people they bring in" : "and so on down")));
+      li.appendChild(mid);
+      var need = k <= 2 ? 1 : k <= 4 ? 2 : k <= 6 ? 3 : 4, more = need - (c.legs || 0);
+      li.appendChild(el("small", null, k <= unlocked ? (L.people ? num(L.people) + (L.people === 1 ? " person" : " people") + (L.active ? ", " + num(L.active) + " active" : "") : "nobody yet") : more + " more active recruit" + (more === 1 ? " unlocks" : "s unlock") + " this"));
+      ul.appendChild(li);
+    }
+    g.appendChild(ul); cb.appendChild(g);
+    // invite
+    cb.appendChild(el("h3", null, "Your invite"));
+    var link = "https://maplefm.gg/earn?r=" + c.code, inv = el("div", "invite");
+    inv.appendChild(el("b", null, c.code)); inv.appendChild(el("code", null, link));
+    var cp = el("button", "btnx ghost", "Copy link"), msg = "Scan the Free Market with me for Club FM and earn mesos: " + link, cm = el("button", "btnx ghost", "Copy a Discord message");
+    cp.type = cm.type = "button";
+    function copy(b, t, done) { var ok = function () { b.textContent = done; }; try { navigator.clipboard.writeText(t).then(ok, function () { prompt0(t); }); } catch (e) { prompt0(t); } }
+    function prompt0(t) { var r = document.createRange(), x = inv.querySelector("code"); if (x) { r.selectNodeContents(x); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); } }
+    cp.onclick = function () { copy(cp, link, "Copied"); }; cm.onclick = function () { copy(cm, msg, "Copied"); };
+    inv.appendChild(cp); inv.appendChild(cm); cb.appendChild(inv);
+    cb.appendChild(el("p", "note", (inCrew ? "You're in " + s.crew.in.name + "'s crew. " : "") + (on ? "In Discord, /crew shows your link." : "")));
+    // recruits: direct only, by name; deeper levels are counts above
+    cb.appendChild(el("h3", null, "Your recruits"));
+    var rs = c.recruits || [];
+    if (!rs.length) cb.appendChild(el("p", "note", "Nobody yet. Send your link to a friend who browses the FM."));
+    else {
+      var lab = { active: ["Active", "active"], "new": ["Getting started", ""], quiet: ["Quiet this week", ""], setup: ["Setting up", ""], held: ["New, counts in " + st.holdDays + " days", ""], check: ["Needs a check", "check"] };
+      var rl = el("ul", "recr");
+      rs.forEach(function (x) {
+        var li = el("li"), l = el("div"); l.appendChild(el("b", null, x.name));
+        l.appendChild(el("small", null, " · " + num(x.credits) + " credits this week" + (x.state === "new" ? ", " + x.days + " of " + st.countDays + " scanning days" : x.why ? ", " + x.why : "")));
+        var t = lab[x.state] || [x.state, ""]; li.appendChild(l); li.appendChild(el("span", "chip " + t[1], t[0])); rl.appendChild(li);
+      });
+      cb.appendChild(rl);
+    }
+    // a small celebration the first time each recruit shows as active
+    try {
+      var seen = JSON.parse(localStorage.getItem("fm-crew-seen") || "[]"), fresh = rs.filter(function (x) { return x.state === "active" && seen.indexOf(x.name) < 0; });
+      var yay = $("crewyay"); yay.textContent = "";
+      if (fresh.length && seen.length + rs.length > 0) { yay.appendChild(el("div", "yay", "🎉 " + fresh.map(function (x) { return x.name; }).join(", ") + (fresh.length === 1 ? " is" : " are") + " active in your crew!")); }
+      localStorage.setItem("fm-crew-seen", JSON.stringify(seen.concat(fresh.map(function (x) { return x.name; })).slice(-200)));
+    } catch (e) {}
+    // how it works, from the same settings the server pays from
+    var d = el("details", "more"); d.appendChild(el("summary", null, "How Crew Pay works"));
+    var ol = el("ol"), ex = 600000, rows2 = [];
+    for (k = 1; k <= 3; k++) rows2.push(M(ex * st.first / Math.pow(2, k - 1)));
+    [
+      "Only scanning pays. Bringing someone in pays nothing until they scan.",
+      "From each crew member's scanning pay, the next active person above them earns " + pct(st.first) + ", the next " + pct(st.first / 2) + ", then " + pct(st.first / 4) + ", halving each level.",
+      "Example: if your recruit is paid " + M(ex) + " mesos for a week of scanning, you earn " + rows2[0] + ", the person who brought you in earns " + rows2[1] + ", and the next person up " + rows2[2] + ". Your recruit's pay doesn't change.",
+      "Active means " + num(st.activeCredits) + " credits of your own scanning that week. Someone quiet for a week is skipped, and their share goes to the next active person above.",
+      "Width unlocks depth: 1 active recruit unlocks 2 levels, 2 unlock 4, 3 unlock 6, and 4 or more unlock every level.",
+      "A recruit counts once they're set up and have scanned on " + st.countDays + " separate days. New links wait " + st.holdDays + " days, then what they earned in that time is paid.",
+      "Crew pay is added to your Friday claim, shown as its own line. The weekly pool covers all pay together.",
+      "Anyone can join anyone's crew, once. After that only Maya can move someone. Two accounts for one person count as one, and pay nothing between them."
+    ].forEach(function (x) { ol.appendChild(el("li", null, x)); });
+    d.appendChild(ol); cb.appendChild(d);
+  }
+  function tab(which) {
+    var crew = which === "crew";
+    $("tab-scan").setAttribute("aria-selected", crew ? "false" : "true"); $("tab-crew").setAttribute("aria-selected", crew ? "true" : "false");
+    $("pane-scan").hidden = crew; $("pane-crew").hidden = !crew;
+  }
+  $("tab-scan").onclick = function () { tab("scan"); try { history.replaceState(null, "", "#mine"); } catch (e) {} };
+  $("tab-crew").onclick = function () { tab("crew"); try { history.replaceState(null, "", "#crew"); } catch (e) {} };
+  if (location.hash === "#crew") { tab("crew"); setTimeout(function () { var m = $("mine"); if (m && !m.hidden) m.scrollIntoView(); }, 600); }
   function load() { return fetch(API + "/earn/status", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (j) { ST = j; draw(); }).catch(function () { draw(); }); }
   load();
   // the account page counts a scanner as linked a minute or two after its first start: check again while setting up
