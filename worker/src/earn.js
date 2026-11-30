@@ -11,6 +11,7 @@ export const MESO = {
   usdPer100: 0.25,             // half the old $0.50 per 100 credits, paid in mesos at the Cash Shop rate
   usdCap: 25,                  // the weekly most per person, in mesos at the same rate
   minClaim: 50000,             // smaller weeks roll into the next one instead of a claim
+  budget: 250,                 // all meso pay in a week is worth at most this (credits.py's Ko-fi-led budget when it reports one)
   claimDays: 7,                // claim before the next payday
   sendDays: 3,                 // owner's promise: sent within 3 days of claiming
   minItems: 15,                // Cash Shop items needed for a day's rate to count
@@ -208,29 +209,40 @@ export async function payday(env, opts = {}) {
   if (!opts.dry && await env.ACCOUNTS.get(doneKey)) return { done: true, week: week.start };
   const all = await accts(env), out = [], rates = {};
   for (const w of WORLDS) rates[w] = await rateNow(env, w);
-  const used = new Set();
+  const used = new Set(), pend = [];
   for (const a of all) {
     const rows = rowsFor(week, a).filter((r) => !r.owner);
     if (!rows.length) continue;
     rows.forEach((r) => used.add(r.person));
     const usd = Math.min(MESO.usdCap, rows.reduce((s, r) => s + (Number(r.pays) || 0), 0));
     const st = await status(env, a);
-    const world = st.payTo ? st.payTo.world : "Windia", rate = rates[world].rate;
-    const carry = Number(await env.ACCOUNTS.get("carry:" + a.id)) || 0;
-    const mesos = Math.round(usd * rate) + carry;
-    const row = { week: week.start, acct: a.id, name: a.name, world, ign: st.payTo ? st.payTo.ign : "", credits: rows.reduce((s, r) => s + (r.credits || 0), 0), mesos, rate, why: rates[world].why };
-    if (mesos <= 0) continue;
-    row.status = mesos < MESO.minClaim ? "rolled" : st.ready ? "open" : "setup";
-    out.push(row);
+    const world = st.payTo ? st.payTo.world : "Windia";
+    pend.push({ a, usd, st, world, credits: rows.reduce((s, r) => s + (r.credits || 0), 0) });
   }
   // scanners with pay this week and no account: held for owner to assign on the payout page (for the first meso week,
   // people who scanned before setup existed)
   for (const r of week.rows || []) {
     if (r.owner || used.has(r.person) || !(Number(r.pays) > 0)) continue;
-    const rate = rates.Windia.rate, mesos = Math.round(Math.min(MESO.usdCap, Number(r.pays)) * rate);
-    if (mesos > 0) out.push({ week: week.start, acct: "p:" + String(r.person).toLowerCase(), name: r.name || r.person, world: "Windia", ign: "", credits: r.credits || 0, mesos, rate, status: mesos < MESO.minClaim ? "rolled" : "unowned" });
+    pend.push({ person: r, usd: Math.min(MESO.usdCap, Number(r.pays)), world: "Windia", credits: r.credits || 0 });
   }
-  if (opts.dry) return { week: week.start, label: label(week), rates, rows: out };
+  // the weekly budget (owner, Nov 30 2026): all meso pay together is worth at most the week's budget (the $250 base,
+  // higher only when Ko-fi support grows, as credits.py works it out). A bigger week scales everyone by one fraction.
+  const budget = Number(week.math && week.math.weekly_budget) > 0 ? Number(week.math.weekly_budget) : MESO.budget;
+  const total = pend.reduce((s, x) => s + x.usd, 0), f = total > budget ? budget / total : 1;
+  for (const x of pend) {
+    const rate = rates[x.world].rate;
+    if (x.person) {
+      const mesos = Math.floor(x.usd * f * rate);
+      if (mesos > 0) out.push({ week: week.start, acct: "p:" + String(x.person.person).toLowerCase(), name: x.person.name || x.person.person, world: "Windia", ign: "", credits: x.credits, mesos, rate, scaled: f < 1, status: mesos < MESO.minClaim ? "rolled" : "unowned" });
+      continue;
+    }
+    const carry = Number(await env.ACCOUNTS.get("carry:" + x.a.id)) || 0;
+    const mesos = Math.floor(x.usd * f * rate) + carry;
+    if (mesos <= 0) continue;
+    out.push({ week: week.start, acct: x.a.id, name: x.a.name, world: x.world, ign: x.st.payTo ? x.st.payTo.ign : "", credits: x.credits, mesos, rate, why: rates[x.world].why, scaled: f < 1,
+      status: mesos < MESO.minClaim ? "rolled" : x.st.ready ? "open" : "setup" });
+  }
+  if (opts.dry) return { week: week.start, label: label(week), rates, budget, total: Math.round(total * 100) / 100, scale: f, rows: out };
   const t = nowS();
   for (const r of out) {
     if (r.status === "rolled") { if (!r.acct.startsWith("p:")) await env.ACCOUNTS.put("carry:" + r.acct, String(r.mesos)); continue; }
@@ -243,7 +255,7 @@ export async function payday(env, opts = {}) {
   }
   for (const w of WORLDS) await env.ACCOUNTS.put("nxlock:" + w, JSON.stringify({ rate: rates[w].rate, week: week.start, why: rates[w].why }));
   await env.ACCOUNTS.put(doneKey, String(t));
-  await plog(env, "cron", "payday", "", { week: week.start, n: out.length, rates });
+  await plog(env, "cron", "payday", "", { week: week.start, n: out.length, rates, budget, total, scale: f });
   return { week: week.start, rows: out };
 }
 // claims waiting on setup open once setup is done; reminders the day before; expiry after 7 days
@@ -350,6 +362,46 @@ export async function zipWithConfig(zip, edit) {
   return out;
 }
 
+// ---------------------------------------------------------------- crews: who brought whom (Crew Pay, Nov 30 2026)
+// Every account has a crew code. Anyone can join anyone's crew at any time, by the invite link (kept through the
+// Discord sign-in) or by typing the code. Once joined it's locked: only the admin can move someone. The line is a
+// tree: nobody can join a crew they're above. Crew pay itself is worked out from this (built next); for now the
+// links are recorded from day one so nobody loses who brought them in.
+const CODEA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export async function crewCode(env, a) {
+  if (a.crewCode && await env.ACCOUNTS.get("ref:" + a.crewCode) === a.id) return a.crewCode;
+  for (let k = 0; k < 8; k++) {
+    const b = new Uint8Array(6); crypto.getRandomValues(b); const c = [...b].map((x) => CODEA[x % CODEA.length]).join("");
+    if (await env.ACCOUNTS.get("ref:" + c)) continue;
+    await env.ACCOUNTS.put("ref:" + c, a.id); a.crewCode = c; await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a)); return c;
+  }
+  return "";
+}
+function crewName(a) { return (a.payTo && a.payTo.ign) || a.ign || a.name || "a scanner"; }
+export async function crewWho(env, code) {
+  const c = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  const id = c && await env.ACCOUNTS.get("ref:" + c);
+  const a = id && await env.ACCOUNTS.get("acct:" + id, "json");
+  return a ? { id: a.id, name: crewName(a), code: c } : null;
+}
+// joins me to the crew behind code; how: "link", "code" or "admin". Admin moves may also clear (code null).
+export async function crewJoin(env, me, code, how, H) {
+  if (me.crew && me.crew.by && how !== "admin") return { error: "You're already in a crew. Message Maya in the Discord to move." };
+  if (H && H.isAdmin && H.isAdmin(me, H.env)) return { error: "The admin account isn't part of crews." };
+  const who = code ? await crewWho(env, code) : null;
+  if (code && !who) return { error: "That crew code wasn't found." };
+  if (who && who.id === me.id) return { error: "That's your own crew code." };
+  // no loops: walk up from the crew being joined; if it reaches me, I'm above them
+  if (who) {
+    let cur = who.id; for (let k = 0; k < 500 && cur; k++) { if (cur === me.id) return { error: "You can't join a crew you're above." }; const up = await env.ACCOUNTS.get("acct:" + cur, "json"); cur = up && up.crew && up.crew.by; }
+  }
+  const before = me.crew && me.crew.by || null;
+  me.crew = who ? { by: who.id, at: nowS(), how } : null;
+  await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me));
+  await tables(env); await plog(env, how === "admin" ? "admin" : me.id, "crew-" + (who ? "join" : "clear"), me.id, { by: who && who.id, before, how });
+  return { ok: true, crew: who ? { name: who.name } : null };
+}
+
 // ---------------------------------------------------------------- routes
 export async function earnRoute(req, env, url, H) {
   const p = url.pathname, me = await H.whoami(req, env);
@@ -365,6 +417,7 @@ export async function earnRoute(req, env, url, H) {
     for (const a of await accts(env)) { const st = await status(env, a); if (!st.ready) continue; for (const w of a.watchers || []) tags[String(w.hid).slice(0, 4)] = st.payTo.ign; }
     return J({ from: MESO.earnersFrom, tags }, 200, { "Cache-Control": "public, max-age=300" });
   }
+  if (p === "/earn/crew/who") { const w = await crewWho(env, url.searchParams.get("code")); return J(w ? { name: w.name, code: w.code } : { error: "not found" }, w ? 200 : 404); }
   if (p.startsWith("/admin/payouts")) return admin(req, env, url, me, H);
   if (!me) return J({ signedIn: false }, 200);
   if (p === "/earn/status") {
@@ -382,6 +435,8 @@ export async function earnRoute(req, env, url, H) {
     await tables(env);
     const cl = await env.INBOX_DB.prepare("SELECT week, world, ign, mesos, status, t_open, t_claim, t_paid FROM claims WHERE acct = ? ORDER BY week DESC LIMIT 6").bind(me.id).all();
     out.claims = (cl.results || []).map((x) => Object.assign(x, { by: byDate(x.t_open) }));
+    out.crew = { code: await crewCode(env, me), in: null };
+    if (me.crew && me.crew.by) { const up = await env.ACCOUNTS.get("acct:" + me.crew.by, "json"); out.crew.in = { name: up ? crewName(up) : "a scanner", at: me.crew.at }; }
     return J(out);
   }
   if (p === "/earn/character" && req.method === "POST") {
@@ -405,6 +460,11 @@ export async function earnRoute(req, env, url, H) {
     const st2 = await status(env, me);
     if (st2.ready && !me.welcomed) { const r = await rateNow(env, world); await dm(env, me.id, CLAIM_TEXT.welcome({ per100: perRate(r.rate).per100 })); me.welcomed = nowS(); await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me)); }
     return J({ ok: true, status: st2 });
+  }
+  if (p === "/earn/crew/join" && req.method === "POST") {
+    const b = await req.json().catch(() => ({}));
+    const r = await crewJoin(env, me, b.code, "code", Object.assign({ env }, H));
+    return J(r, r.error ? 400 : 200);
   }
   if (p === "/earn/payto" && req.method === "POST") {
     const b = await req.json().catch(() => ({}));
@@ -480,6 +540,14 @@ async function admin(req, env, url, me, H) {
     await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
     await plog(env, me.id, "char-admin", a.id, { ign, world, note: b.note });
     return J({ ok: true });
+  }
+  if (p === "/admin/payouts/crew" && req.method === "POST") {
+    // move someone to another crew, or out of one (code null): the only way a locked crew changes
+    const a = await env.ACCOUNTS.get("acct:" + String(b.acct || ""), "json");
+    if (!a) return J({ error: "account not found" }, 404);
+    const r = await crewJoin(env, a, b.code || null, "admin");
+    if (!r.error) await plog(env, me.id, "crew-move", a.id, { to: b.code || null, note: String(b.note || "").slice(0, 120) });
+    return J(r, r.error ? 400 : 200);
   }
   if (p === "/admin/payouts/run" && req.method === "POST") return J(await payday(env, { dry: !!b.dry }));
   if (p === "/admin/payouts/dmok" && req.method === "POST") { if (b.on) await env.ACCOUNTS.put("earn:dm_ok", String(nowS())); else await env.ACCOUNTS.delete("earn:dm_ok"); await plog(env, me.id, "dm_ok", "", { on: !!b.on }); return J({ ok: true }); }

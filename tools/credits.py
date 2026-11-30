@@ -354,8 +354,9 @@ def payout(rows, pool, start=None):
     meso = start is not None and meso_week(start)
     if meso:
         # mesos: the meso rate and weekly most, worked out in dollar terms only to turn into mesos on the server.
-        # No Ko-fi budget scaling: mesos aren't paid from Ko-fi income.
-        rate, wcap, dcap, budget = float(MESO.get("rate_per_100") or 0), float(MESO.get("weekly_cap") or 0), 0.0, 0.0
+        # The weekly budget (Ko-fi led, owner Nov 30 2026: at most $250 worth of mesos a week until support grows) is
+        # reported here but applied by the Worker at payday, across scanning and crew pay together.
+        rate, wcap, dcap = float(MESO.get("rate_per_100") or 0), float(MESO.get("weekly_cap") or 0), 0.0
         gate = MESO.get("earners_from") and str(start) >= str(MESO["earners_from"]) and EARNERS is not None
         for r in rows:
             r["setup"] = (not gate) or str(r.get("tag") or "") in EARNERS or any(str(w)[-4:] in EARNERS for w in r.get("watchers") or [])
@@ -375,7 +376,7 @@ def payout(rows, pool, start=None):
         return min(w, wcap) if wcap else w
     total = sum(r["credits"] for r in rows if not r["owner"])
     bill = sum(earn(r, rate) for r in rows if paid(r))
-    scaled = budget > 0 and bill > budget
+    scaled = budget > 0 and bill > budget and not meso
     eff = rate
     if scaled:                       # bring the rate down until the capped bill fits the budget
         lo, hi = 0.0, rate
