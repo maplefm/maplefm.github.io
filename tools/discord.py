@@ -245,6 +245,17 @@ def scan_docs(data_dir):
             if isinstance(d, dict) and isinstance(d.get("rows"), list):
                 rows = [r for r in d["rows"] if isinstance(r, dict) and r.get("w") == WORLD]
                 if rows: yield d.get("who") or d.get("by") or "Guest", dict(d, rows=rows)
+        # Zenith's fast lane (Nov 29 2026): the Worker's rows from the last minutes, Zenith-labeled rows only, the same
+        # way Windia's quick deal check reads its own (FAST_DOCS from /inbox/fast?world=zenith)
+        fp = os.environ.get("FAST_DOCS")
+        if fp and os.path.exists(fp):
+            links = load(os.environ.get("FAST_LINKS") or "", {}) if os.environ.get("FAST_LINKS") else {}
+            for d in load(fp, []) or []:
+                if isinstance(d, dict) and isinstance(d.get("rows"), list):
+                    rows = [r for r in d["rows"] if isinstance(r, dict) and r.get("w") == WORLD]
+                    if not rows: continue
+                    tag = str(d.get("inbox") or "").replace("fast-", "")[:4]
+                    yield (links.get(tag) if isinstance(links, dict) else None) or d.get("who") or "Guest", dict(d, rows=rows)
         return
     for f in sorted(glob.glob(os.path.join(data_dir, "*.json"))):
         b = os.path.basename(f)
