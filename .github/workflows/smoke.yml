@@ -136,6 +136,8 @@ jobs:
           node tests/price-by-stat-ux.cjs chromium phone
       - name: The 1.5x gap-hour pay ended Nov 30 2026, earlier weeks untouched
         run: python3 tests/gap-end.py
+      - name: Payout audit fixes (hover pay for equipment only, one person on two scanners)
+        run: python3 tests/pay-fixes.py
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
       - name: Windia and Zenith switch in the page, no reload

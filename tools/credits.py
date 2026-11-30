@@ -63,6 +63,14 @@ def week_start(dt):
     return monday
 
 HOVERS = {}                # listing key -> (t, scanner) of the first stats capture (an equip hovered in game)
+HOVERS_REAL = {}           # listing key -> (t, scanner) of the first real equipment read: an equip with slots, read with
+                           # its slots and a stat. From HOVER_EQUIP_FROM on, only these earn (Nov 30 2026 audit: scroll
+                           # success rates and potions were earning hover credit)
+EQUIP = set()              # items that are equipment with upgrade slots (itemdb)
+HOVER_EQUIP_FROM = 0       # pay.json hover_equip_from (a date)
+
+def full_read(x):
+    return isinstance(x, dict) and "SLOTS" in x and any(isinstance(v, (int, float)) and k not in ("SLOTS", "UP") and not str(k).startswith("_") for k, v in x.items())
 HOVER_RATE = 0.1           # credit for being the first to capture an equip's stats; the owner sets it in pay.json
 HOVER_MIN = 0              # a hovered listing must be priced at least this (pay.json hover_min_price), so junk gear can't farm it
 WITNESS_RATE = 0.25        # credit for confirming someone else's sale (max WITNESS_MAX witnesses per sale); streams get none
@@ -72,7 +80,7 @@ SELF_TO_BAR = 0.25         # an unverified sale counts this much toward the unlo
 def observations(data_dir):
     """Every look at a shop listing by a watcher: key -> [(t, scanner, sold, open)]"""
     obs = collections.defaultdict(list)
-    TAGS.clear(); HOVERS.clear(); SPOTS.clear(); KEYSPOT.clear()
+    TAGS.clear(); HOVERS.clear(); HOVERS_REAL.clear(); SPOTS.clear(); KEYSPOT.clear()
     for f in sorted(glob.glob(os.path.join(data_dir, "*.json"))):
         b = os.path.basename(f)
         if b not in NAMES and b not in ("inbox.json", "inbox-zenith.json", "streams.json", "streams-vods.json"): continue
@@ -105,6 +113,8 @@ def observations(data_dir):
                     spot = (str(r["r"]), int(r["c"])); SPOTS[spot].append((t, who)); KEYSPOT[key] = spot
                 if not stream and not unpaid(who) and isinstance(r.get("x"), dict) and r["x"] and (key not in HOVERS or t < HOVERS[key][0]):
                     HOVERS[key] = (t, who)
+                if not stream and not unpaid(who) and item in EQUIP and full_read(r.get("x")) and (key not in HOVERS_REAL or t < HOVERS_REAL[key][0]):
+                    HOVERS_REAL[key] = (t, who)
             for (key, t), (u, sld) in look.items():
                 obs[key].append((t, who, sld, u))
     return obs
@@ -217,7 +227,9 @@ def tally(kept, obs, start, end, life=None):
     by = collections.defaultdict(lambda: {"verified": 0, "self": 0, "dropped": 0, "hovers": 0, "witnessed": 0, "cold": 0, "credits": 0.0, "days": collections.Counter(), "sellers": collections.Counter(), "witnesses": collections.Counter(), "hours": set(), "volume": 0, "names": set()})
     # the first scanner to hover an equip and capture its stats: the work behind every roll price on the board
     hov_day = collections.Counter()
-    for key, (t, who) in HOVERS.items():
+    hovers = [(k, v) for k, v in HOVERS.items() if not (HOVER_EQUIP_FROM and v[0] >= HOVER_EQUIP_FROM)]
+    hovers += [(k, v) for k, v in HOVERS_REAL.items() if HOVER_EQUIP_FROM and v[0] >= HOVER_EQUIP_FROM]
+    for key, (t, who) in hovers:
         if not (start <= t < end) or not price_ok(key[1], key[2]) or key[2] < HOVER_MIN: continue
         day = datetime.datetime.fromtimestamp(t, ET).date().isoformat()
         if hov_day[(key[0], day)] >= SHOP_CAP: continue
@@ -377,9 +389,17 @@ if __name__ == "__main__":
         for k, v in (load(sys.argv[5], {}) or {}).items():
             if str(k).startswith("stream:"): EARN_STREAMS.add(str(k).lower())
             if isinstance(v, str) and v: LINKS[str(k)] = v
+    # pay.json same_person: scanner tags Adam has confirmed are one person, for scanners not linked to one account
+    for k, v in (pool.get("same_person") or {}).items():
+        if isinstance(v, str) and v: LINKS.setdefault(str(k)[:4], v)
     if len(sys.argv) > 4:
-        for r in (load(sys.argv[4], {}).get("items") or []): KNOWN.add(str(r[0]).lower())
+        _db = load(sys.argv[4], {}); _kinds = _db.get("kinds") or []
+        for r in (_db.get("items") or []):
+            KNOWN.add(str(r[0]).lower())
+            k = _kinds[r[5]] if len(r) > 5 and isinstance(r[5], int) and r[5] < len(_kinds) else ""
+            if str(k).startswith("Equip:") and len(r) > 7 and isinstance(r[7], dict) and (r[7].get("SLOTS") or 0) > 0: EQUIP.add(str(r[0]).lower())
     STRICT = bool(pool.get("strict"))
+    if pool.get("hover_equip_from"): HOVER_EQUIP_FROM = int(datetime.datetime.fromisoformat(str(pool["hover_equip_from"])).replace(tzinfo=ET).timestamp())
     if "hover_credit" in pool: HOVER_RATE = float(pool.get("hover_credit") or 0)
     if "hover_min_price" in pool: HOVER_MIN = int(pool.get("hover_min_price") or 0)
     DIRECT.update(str(x).lower() for x in (pool.get("direct_pay") or []))

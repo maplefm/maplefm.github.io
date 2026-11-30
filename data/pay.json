@@ -25,6 +25,8 @@
  "gap_mult": 1.5,
  "gap_from": "2026-10-28",
  "gap_until": "2026-11-30",
+ "hover_equip_from": "2026-11-30",
+ "same_person": {"551f": "meisvanni", "38f0": "meisvanni"},
  "gap_min_days": 5,
  "unpaid_tags": [
   "7dae"
