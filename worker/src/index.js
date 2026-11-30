@@ -90,13 +90,15 @@ async function route(req, env, url) {
   if (p === "/admin/stats-report") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await statReport(env, { force: true, acc: () => accuracyReport(env), dm: url.searchParams.get("dm") ? (m) => mkCtx(env).dmAdmins(m, "Club FM stat check") : null }), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/worlds/setup" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); try { return json(await setupWorlds(env, GUILD, { dry: url.searchParams.get("dry") !== "0" }), 200, { "Cache-Control": "no-store" }); } catch (e) { return json({ error: String(e && e.message || e) }, 500, { "Cache-Control": "no-store" }); } }
   if (p === "/admin/worlds/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await syncWorldRoles(env, GUILD), 200, { "Cache-Control": "no-store" }); }
+  // the Zenith fast posting switch: off at once if Zenith's world labels go wrong again (the 5-minute path stays)
+  if (p === "/admin/zfast" && (req.method === "GET" || req.method === "POST")) { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); if (req.method === "POST") { const on = url.searchParams.get("on") !== "0"; if (on) await env.ACCOUNTS.delete("zfast:off"); else await env.ACCOUNTS.put("zfast:off", JSON.stringify({ t: now(), by: me.id })); } return json(await zfastStatus(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/worlds" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await worldIds(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketCheck(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketSync(env, mkCtx(env))); }
   // the buyer focus list (Nov 30 2026): items owner picks, read by the site and the Discord bot. Public, no key.
   if (p === "/buyer/focus" && req.method === "GET") return buyerFocus(env);
   if (p === "/admin/buyer-focus" && (req.method === "GET" || req.method === "POST")) { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return buyerFocusSet(req, env); }
-  if (p === "/data/fast" && req.method === "GET") return url.searchParams.get("club") ? clubFast(req, env) : publicFast(env);
+  if (p === "/data/fast" && req.method === "GET") return url.searchParams.get("club") ? clubFast(req, env) : publicFast(env, fastWorld(req));
   if (p === "/data/live" && req.method === "GET") return dataLive(req, env);
   // ?w=zenith: Zenith's own finished board, built by the pump from Zenith scans only (speed plan, Nov 28 2026)
   if (p === "/data/snap" && req.method === "GET") return dataSnap(env, snapWorld(url));
@@ -123,6 +125,7 @@ async function route(req, env, url) {
   if (p === "/inbox/wrong" && req.method === "GET") return wrongList(req, env, url);
   if (p === "/inbox/pull" && req.method === "GET") return inboxPull(req, env, url);
   if (p === "/inbox/fast" && req.method === "GET") return inboxFast(req, env);
+  if (p === "/inbox/zflush" && req.method === "POST") return zenithFlush(req, env);
   if (p === "/inbox/rejects" && req.method === "GET") return inboxRejects(req, env);
   if (p === "/chat/price" && req.method === "GET") return chatPrice(req, env, url);
   // the meso coin emoji for Discord posts made outside the Worker (the site's webhook posts)
@@ -1156,7 +1159,37 @@ async function inboxPull(req, env, url) {
 async function inboxFast(req, env) {
   const want = env.INBOX_PULL_KEY || "", got = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
   if (!want || got.length !== want.length || !(await same(got, want))) return json({ error: "no" }, 403);
-  return json((await fastDocs(env)).docs, 200, { "Cache-Control": "no-store" });
+  const w = new URL(req.url).searchParams.get("world") === "zenith" ? "Zenith" : "Windia";
+  return json((await fastDocs(env, w)).docs, 200, { "Cache-Control": "no-store" });
+}
+// Zenith's fast lane (Nov 29 2026): the pump's 15-second check runs Zenith's deals on the fast lane's rows (the same
+// trusted scanners, world labels and daily ping cap as its 5-minute pass, and the same record of posted deals) and
+// hands the new outbox entries here, so a Zenith Mega Deal posts within a minute instead of on the 5-minute tick.
+// Each entry posts once (the zout:m: key the 5-minute path uses too). A post Discord rate-limits waits and is tried
+// again; anything still unposted stays in the vault outbox for the 5-minute path. market-feed keeps its 30 minutes.
+// KV zfast:off turns this off at once (/admin/zfast?on=0).
+export async function zenithFlush(req, env) {
+  const want = env.INBOX_PULL_KEY || "", got = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+  if (!want || got.length !== want.length || !(await same(got, want))) return json({ error: "no" }, 403);
+  if (await env.ACCOUNTS.get("zfast:off")) return json({ off: true });
+  let body; try { body = await req.json(); } catch (e) { return json({ error: "bad body" }, 400); }
+  const t = now();
+  const box = (Array.isArray(body && body.box) ? body.box : []).filter((e) => e && e.id && e.kind === "mega_deals" && t - (e.t || 0) < 15 * 60).slice(0, 12);
+  if (!box.length) return json({ posted: 0 });
+  const before = {}; for (const e of box) before[e.id] = !!(await env.ACCOUNTS.get("zout:m:" + e.id));
+  const r = await zenithOutbox(env, { box, now: t, megaOnly: true, retry429: true });
+  const fresh = box.filter((e) => !before[e.id]);
+  const done = []; for (const e of fresh) if (await env.ACCOUNTS.get("zout:m:" + e.id)) done.push({ id: e.id, lag: t - e.t, seen: e.seen || 0 });
+  if (done.length) {
+    const log = ((await env.ACCOUNTS.get("zfast:log", "json")) || []).concat(done.map((d) => Object.assign({ at: t }, d))).slice(-200);
+    await env.ACCOUNTS.put("zfast:log", JSON.stringify(log));
+  }
+  return json(Object.assign({ posted: done.length, waiting: fresh.length - done.length }, r));
+}
+async function zfastStatus(env) {
+  const off = await env.ACCOUNTS.get("zfast:off", "json"), log = (await env.ACCOUNTS.get("zfast:log", "json")) || [];
+  const lags = log.map((x) => x.lag).sort((a, b) => a - b);
+  return { on: !off, off, posted: log.length, medianLagS: lags.length ? lags[Math.floor(lags.length / 2)] : null, last: log.slice(-10), err: await env.ACCOUNTS.get("zout:err", "json") };
 }
 // the last 7 days of rejected uploads, for the pump's daily scanner check (same key as /inbox/pull)
 async function inboxRejects(req, env) {
@@ -1223,31 +1256,37 @@ const HOLD_S = 600, HOLD_CUT = 0.75;   // 25% under: the Mega Deals line everywh
 // for visitors on the server-built board, which only refreshes after a pump pass. Deals 20%+ under typical are held
 // back for their first 10 minutes, as on the board, so Club and Mega Deals keep their head start. Shop rows only,
 // Windia only (the fast lane's own rule). One read of the fast lane per 10 seconds, whoever asks.
-let FAST_PUB = null;
-async function publicFast(env) {
-  if (!FAST_PUB || Date.now() - FAST_PUB.at > 10e3) {
-    const docs = ((await fastDocs(env)).docs || []).filter((d) => d && d.src === "watcher-shop");
-    holdDeals(docs, await holdPrices(env).catch(() => ({})));
-    FAST_PUB = { at: Date.now(), body: JSON.stringify({ at: Date.now(), docs: docs.filter((d) => d.rows && d.rows.length) }) };
+// Zenith has its own lane (?world=zenith, Nov 29 2026), held against Zenith's own prices; Windia's never carries it.
+const FAST_PUB = {};
+const fastWorld = (req) => new URL(req.url).searchParams.get("world") === "zenith" ? "Zenith" : "Windia";
+async function publicFast(env, world) {
+  world = world === "Zenith" ? "Zenith" : "Windia";
+  const c = FAST_PUB[world];
+  if (!c || Date.now() - c.at > 10e3) {
+    const docs = ((await fastDocs(env, world)).docs || []).filter((d) => d && d.src === "watcher-shop");
+    holdDeals(docs, await holdPrices(env, world).catch(() => ({})));
+    FAST_PUB[world] = { at: Date.now(), body: JSON.stringify({ at: Date.now(), docs: docs.filter((d) => d.rows && d.rows.length) }) };
   }
-  return new Response(FAST_PUB.body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=10", "Access-Control-Allow-Origin": "*" } });
+  return new Response(FAST_PUB[world].body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=10", "Access-Control-Allow-Origin": "*" } });
 }
 // Club and Mega Deals: the same fast lane without the 10-minute deal hold, for the signed-in board's live updates
 // (Nov 28 2026: /data/live?after= ran out of CPU on the grown inbox, so members get new listings this way, like
 // everyone else, a few KB every 15 seconds). Anyone else asking gets the public copy.
-let FAST_CLUB = null;
+const FAST_CLUB = {};
 async function clubFast(req, env) {
+  const world = fastWorld(req);
   const id = await sessionId(req, env);
   const acct = id ? await env.ACCOUNTS.get("acct:" + id, "json") : null;
-  if (!acct || acct.locked || !(await isClub(acct, env))) return publicFast(env);
-  if (!FAST_CLUB || Date.now() - FAST_CLUB.at > 5e3) {
-    const docs = ((await fastDocs(env)).docs || []).filter((d) => d && d.src === "watcher-shop" && d.rows && d.rows.length);
-    FAST_CLUB = { at: Date.now(), body: JSON.stringify({ at: Date.now(), club: true, docs }) };
+  if (!acct || acct.locked || !(await isClub(acct, env))) return publicFast(env, world);
+  const c = FAST_CLUB[world];
+  if (!c || Date.now() - c.at > 5e3) {
+    const docs = ((await fastDocs(env, world)).docs || []).filter((d) => d && d.src === "watcher-shop" && d.rows && d.rows.length);
+    FAST_CLUB[world] = { at: Date.now(), body: JSON.stringify({ at: Date.now(), club: true, docs }) };
   }
-  return new Response(FAST_CLUB.body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
+  return new Response(FAST_CLUB[world].body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
 }
-async function holdPrices(env) {
-  const rows = await summaryRows(env).catch(() => []), m = {};
+async function holdPrices(env, world) {
+  const rows = world === "Zenith" ? ((await zenithRows().catch(() => null)) || { rows: [] }).rows : await summaryRows(env).catch(() => []), m = {};
   rows.forEach((r) => { if (r.typ > 0) { m[r.item.toLowerCase()] = r.typ; m[shown(r.item).toLowerCase()] = r.typ; } });
   return m;
 }
@@ -1348,11 +1387,13 @@ async function dataLive(req, env) {
     }
     const o = JSON.parse(body);
     // the fast lane and the 10-minute deal hold are Windia's: worked out from its prices
-    if (!WORLD_FILES[world]) { o["data/fast.json"] = (await fastDocs(env)).docs; if (!club) { const hp = await holdPrices(env); Object.keys(o).forEach((k) => holdDeals(o[k], hp)); } }
+    if (!WORLD_FILES[world]) o["data/fast.json"] = (await fastDocs(env)).docs;
+    // the 10-minute deal hold for everyone but deal holders, each world against its own prices (Zenith's from Nov 29 2026)
+    if (!club) { const hp = await holdPrices(env, WORLD_FILES[world] ? "Zenith" : "Windia"); Object.keys(o).forEach((k) => holdDeals(o[k], hp)); }
     body = JSON.stringify(o);
     return new Response(mk === null ? body : markTimes(body, mk), { headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store", "X-Delta": hit ? "cached" : "1" } });
   }
-  const hp = club || WORLD_FILES[world] ? null : await holdPrices(env);
+  const hp = club ? null : await holdPrices(env, WORLD_FILES[world] ? "Zenith" : "Windia");
   const { readable, writable } = new TransformStream();
   (async () => {
     const w = writable.getWriter(), enc = new TextEncoder();
@@ -3192,6 +3233,18 @@ export async function dealFeedPublic(env, opts) {
 // The pump runs big sales and deals on Zenith's scans alone and leaves each post in data/discord_zenith_out.json; this
 // posts them in #zenith-market with the bot: a big sale right away, a deal 30 minutes after it was caught (as the
 // public #deal-feed does for Windia). Each entry once; nothing older than 3 hours, so a stalled run never floods.
+// true: this caller may post k; false: another already did (or is); null: no D1 here, the KV key alone decides
+let ZP_MADE = false;
+async function zClaim(env, k, t) {
+  if (!env.INBOX_DB) return null;
+  try {
+    if (!ZP_MADE) { await env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS zposted (k TEXT PRIMARY KEY, t INTEGER NOT NULL)").run(); ZP_MADE = true; }
+    const r = await env.INBOX_DB.prepare("INSERT OR IGNORE INTO zposted (k, t) VALUES (?, ?)").bind(k, t).run();
+    if (Math.random() < 0.02) await env.INBOX_DB.prepare("DELETE FROM zposted WHERE t < ?").bind(t - 3 * DAY).run();
+    return !!(r && r.meta && r.meta.changes === 1);
+  } catch (e) { return null; }
+}
+async function zUnclaim(env, k) { try { await env.INBOX_DB.prepare("DELETE FROM zposted WHERE k = ?").bind(k).run(); } catch (e) {} }
 export async function zenithOutbox(env, opts) {
   opts = opts || {};
   if (!env.DISCORD_BOT_TOKEN) return { skipped: "no bot" };
@@ -3206,8 +3259,18 @@ export async function zenithOutbox(env, opts) {
   const t = opts.now || now(); let n = 0;
   const one = async (k, ch, title, embeds) => {
     if (await env.ACCOUNTS.get(k)) return true;
-    const r = await chPost(env, ch, title, { embeds, allowed_mentions: { parse: [] } });
-    if (!r || !r.ok) { await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return false; }
+    // one shared record for the fast and 5-minute paths: a claim in D1 (one copy, unlike KV, so two Workers can't
+    // both see "not posted" for the same deal). A failed post gives the claim back, so it's tried again.
+    const claimed = await zClaim(env, k, t);
+    if (claimed === false) return true;
+    let r = await chPost(env, ch, title, { embeds, allowed_mentions: { parse: [] } });
+    // rate limited: wait what Discord asks (up to 10 seconds) and try once more; still limited, it stays queued
+    if (r && r.status === 429 && opts.retry429) {
+      const j = await r.clone().json().catch(() => ({})), wait = Math.min(10, Number(j.retry_after) || Number(r.headers.get("retry-after")) || 2);
+      await (opts.sleep || ((s) => new Promise((ok) => setTimeout(ok, s * 1000))))(wait);
+      r = await chPost(env, ch, title, { embeds, allowed_mentions: { parse: [] } });
+    }
+    if (!r || !r.ok) { if (claimed) await zUnclaim(env, k); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return false; }
     await env.ACCOUNTS.put(k, "1", { expirationTtl: 2 * DAY }); n++; return true;
   };
   for (const e of box.slice().sort((a, b) => a.t - b.t)) {
@@ -3216,7 +3279,8 @@ export async function zenithOutbox(env, opts) {
     const deal = e.kind === "mega_deals";
     // a deal goes to Zenith's mega-deals forum at once (Mega Deals members), and to market-feed 30 minutes later
     if (deal && megaId && !(await one("zout:m:" + e.id, megaId + "|forum", e.thread || "Zenith deal", (e.embeds || []).map((m) => Object.assign({}, m, { title: "Mega deal" }))))) break;
-    if (deal && t - e.t < 30 * 60) continue;
+    if (deal && (opts.megaOnly || t - e.t < 30 * 60)) continue;
+    if (opts.megaOnly) continue;
     const embeds = (e.embeds || []).map((m) => deal ? Object.assign({}, m, { title: "Zenith deal", url: m.url ? String(m.url).replace("ref=dc-mega-", "ref=dc-feed-") : m.url, footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } })
       : m);   // sales and the daily wrap keep their own titles (surprise kind, "Zenith daily wrap")
     if (!(await one(feedId ? "zout:f:" + e.id : "zout:" + e.id, feed, e.thread || "Zenith", embeds))) break;

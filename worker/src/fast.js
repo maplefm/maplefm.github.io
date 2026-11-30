@@ -43,8 +43,11 @@ const I = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 function clean(r) {
   if (!r || !S(r.s, 24) || !S(r.i, 80) || !I(r.p, 1, Number.MAX_SAFE_INTEGER) || !I(r.q || 1, 1, 30000) || !I(r.t, 1e9, 4e9)) return null;
   if (r.k === "b") return null;                         // buy posts aren't listings
-  if (r.w && r.w !== "Windia") return null;             // another world (Zenith): the fast lane feeds Windia's board only
+  // Zenith has its own fast lane (Nov 29 2026): its rows keep their world and are only ever served as Zenith's, never
+  // Windia's. Any other world label is dropped.
+  if (r.w && r.w !== "Windia" && r.w !== "Zenith") return null;
   const o = { s: r.s, i: r.i, p: r.p, q: r.q || 1, t: r.t };
+  if (r.w === "Zenith") o.w = "Zenith";
   if (r.so) o.so = true;
   if (r.ns === 1) o.ns = 1;
   if (I(r._o, 0, 100)) o._o = r._o;
@@ -78,7 +81,7 @@ export async function fastPut(env, msg, blocked) {
     await ensure(env);
     const nm = String(m.nm || m.ign || "").replace(/[^A-Za-z0-9 _.\-]/g, "").slice(0, 16);
     const st = env.INBOX_DB.prepare("INSERT OR REPLACE INTO fast (h, k, posted, row, nm) VALUES (?, ?, ?, ?, ?)");
-    const batch = rows.slice(0, 400).map((r) => st.bind(h, JSON.stringify(r.chat ? ["c", r.s, r.i, r.p] : [r.s, r.i, r.p, r.q, r._o || 0]), Date.now(), JSON.stringify(r), nm));
+    const batch = rows.slice(0, 400).map((r) => st.bind(h, JSON.stringify((r.w ? ["Z"] : []).concat(r.chat ? ["c", r.s, r.i, r.p] : [r.s, r.i, r.p, r.q, r._o || 0])), Date.now(), JSON.stringify(r), nm));
     batch.push(env.INBOX_DB.prepare("DELETE FROM fast WHERE posted < ?").bind(Date.now() - 2 * SHOW_S * 1000));
     await env.INBOX_DB.batch(batch);
     return rows.length;
@@ -99,7 +102,9 @@ export async function fastPulled(env) {
 
 // data/fast.json: one document per scanner seen in the last hour, holding its rows not yet surely in the board.
 // Each keeps the same key (inbox and day) from poll to poll, so a browser's copy is replaced, and empties out.
-export async function fastDocs(env) {
+// world: "Windia" (the default, every older caller) gets only rows with no world label; "Zenith" only Zenith's.
+export async function fastDocs(env, world) {
+  const zen = world === "Zenith";
   try {
     await ensure(env);
     const p2 = await env.INBOX_DB.prepare("SELECT v FROM fastmeta WHERE k = 'pull2'").first();
@@ -109,8 +114,9 @@ export async function fastDocs(env) {
     let ver = 0;
     for (const x of r.results || []) {
       let row; try { row = JSON.parse(x.row); } catch (e) { continue; }
+      if (zen !== (row.w === "Zenith")) continue;
       const chat = !!row.chat, key = x.h + (chat ? "c" : "");
-      const d = by[key] || (by[key] = { at: "", src: chat ? "watcher-chat" : "watcher-shop", who: x.nm || "Guest-" + x.h.slice(0, 4), inbox: "fast-" + x.h.slice(0, 4) + (chat ? "c" : ""), day, fast: 1, rows: [], _m: 0 });
+      const d = by[key] || (by[key] = Object.assign({ at: "", src: chat ? "watcher-chat" : "watcher-shop", who: x.nm || "Guest-" + x.h.slice(0, 4), inbox: "fast-" + x.h.slice(0, 4) + (chat ? "c" : ""), day, fast: 1, rows: [], _m: 0 }, zen ? { world: "Zenith" } : {}));
       d._m = Math.max(d._m, x.posted); ver = Math.max(ver, x.posted);
       if (x.posted <= cut) continue;
       if (nowMs / 1000 - row.t > KEEP_S) continue;
