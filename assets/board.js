@@ -3307,7 +3307,7 @@
       st.low = st.asks.filter(function (l) { return l.u < f0; }); st.asks = st.asks.filter(function (l) { return l.u >= f0; }); st.odd = n0 - st.asks.length;
     }); });
     // each copy's box, for the tag beside it in the lists
-    var of = new Map(); groups.forEach(function (gr) { gr.steps.forEach(function (st) { var t = gr.key === "f" ? "Scrolls failed" : st.id === "c|base" ? "Clean" : gr.key === "c" ? "Clean · " + st.label : L.wep ? gr.title + " " + st.label : st.label; st.sold.concat(st.asks).forEach(function (l) { if (!of.has(l)) of.set(l, t); }); (st.low || []).forEach(function (l) { if (!of.has(l)) of.set(l, t + " · price looks wrong"); }); }); });
+    var of = new Map(); groups.forEach(function (gr) { gr.steps.forEach(function (st) { var t = st.tag = gr.key === "f" ? "Scrolls failed" : st.id === "c|base" ? "Clean" : gr.key === "c" ? "Clean · " + st.label : L.wep ? gr.title + " " + st.label : st.label; st.sold.concat(st.asks).forEach(function (l) { if (!of.has(l)) of.set(l, t); }); (st.low || []).forEach(function (l) { if (!of.has(l)) of.set(l, t + " · price looks wrong"); }); }); });
     // copies a floor dropped still get their box named, with the check flag
     return (L._pbs = { groups: groups, floor: floor, dropped: dropped, of: of });
   }
@@ -3329,7 +3329,7 @@
         steps0.forEach(function (st) { var n0 = st.sold.concat(st.asks).filter(function (l) { return gs0.has(l); }).length; if (n0 > best0) { best0 = n0; want = st; } });
       } else if (pk === "CLEAN") want = steps0.filter(function (st) { return st.id === "c|base"; })[0] || null;
       else if (pk) want = steps0.filter(function (st) { return st.k === pk && st.v === pv; })[0] || null;
-      if (want) STATSEL[i.item] = sel = { id: want.id, label: want.label, set: new Set(want.sold.concat(want.asks, want.low || [])), at: ladStamp(i) };
+      if (want) STATSEL[i.item] = sel = { id: want.id, label: want.label, tag: want.tag, low: new Set(want.low || []), set: new Set(want.sold.concat(want.asks, want.low || [])), at: ladStamp(i) };
     }
     var open = box.classList.contains("open");
     var hd = el("div", "pbh"), tb = el("button", "cfb pbt"); tb.type = "button"; tb.setAttribute("aria-expanded", open);
@@ -3353,10 +3353,10 @@
         var b = el("button", "pbx" + (sel && sel.id === s0.id ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", !!(sel && sel.id === s0.id));
         b.appendChild(el("span", "pbn", s0.label));
         var su = s0.sold.map(function (l) { return l.u; }), au = s0.asks.map(function (l) { return l.u; });
-        if (PBSMODE === "list") { b.appendChild(au.length ? money(Math.min.apply(null, au), "pbp") : el("span", "pbp none", "–")); b.appendChild(el("small", s0.odd && !au.length ? "thin" : null, au.length ? au.length + " listed" : s0.odd ? s0.odd + " listed, check it" : "none listed")); }
+        if (PBSMODE === "list") { b.appendChild(au.length ? money(Math.min.apply(null, au), "pbp") : el("span", "pbp none", "–")); b.appendChild(el("small", s0.odd && !au.length ? "thin" : null, au.length ? au.length + " listed" + (s0.low && s0.low.length ? ", " + s0.low.length + " to check" : "") : s0.odd ? s0.odd + " listed, check it" : "none listed")); }
         else { b.appendChild(su.length ? money(med(su), "pbp") : el("span", "pbp none", "–")); b.appendChild(el("small", su.length && su.length < 3 ? "thin" : null, su.length >= 3 ? su.length + " sold" : su.length ? "only " + su.length + " sold" : "no sales yet")); }
         b.addEventListener("click", function () {
-          STATSEL[i.item] = sel && sel.id === s0.id ? null : { id: s0.id, label: s0.label, set: new Set(s0.sold.concat(s0.asks, s0.low || [])), at: ladStamp(i) };
+          STATSEL[i.item] = sel && sel.id === s0.id ? null : { id: s0.id, label: s0.label, tag: s0.tag, low: new Set(s0.low || []), set: new Set(s0.sold.concat(s0.asks, s0.low || [])), at: ladStamp(i) };
           renderItem();
           setTimeout(function () { var t = document.querySelector("#ip > .wtb"); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 50);
         });
@@ -4626,7 +4626,7 @@
     }
     if (x.spot) shop.appendChild(el("span", "stt gone", "Spot holder"));
     tipAttach(li, x, i.item);   // hover (or tap) for the item as the game shows it
-    if (LD) { var bx = statModel(i, LD).of.get(x); if (bx) { var bt = el("span", "lgt pbtag", bx); bt.title = "Its box in Price by stat"; nb.appendChild(bt); } }
+    if (LD) { var bx = statModel(i, LD).of.get(x), psel = statSel(i); if (psel && psel.tag && psel.set.has(x)) bx = psel.tag + (psel.low && psel.low.has(x) ? " · price looks wrong" : ""); if (bx) { var bt = el("span", "lgt pbtag", bx); bt.title = "Its box in Price by stat"; nb.appendChild(bt); } }
     if (x.x) { var chip = statChip(i.item, x.x, x.xj); if (chip) nb.appendChild(chip); li.classList.add("hasx"); var ksx = keyStat(i.item, x.x, x.xj); if (ksx && x.x[ksx] != null) li.dataset.sv = String(x.x[ksx]); }
     var rr = i.rolls && i.rolls.filter(function (r) { return r.l === x; })[0]; if (rr) li.dataset.g = String(rr.g);
     else if (i.equip && !(x.x && x.x._tip) && !x.pricey && !(x.x && statChip(i.item, x.x, x.xj))) nb.appendChild(el("span", "tg unread", "stats not read"));
