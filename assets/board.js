@@ -4254,9 +4254,19 @@
   // the half-built card on the spot (three times per open on a phone)
   var RIW = 0;
   function cardW() { return RIW || window.innerWidth; }
+  // A redraw (a fresh scan coming in, a box picked) keeps the card, Where to buy and Recent sales scrolled where the
+  // visitor had them, so the list doesn't jump while they read it (Nov 30 2026)
   function renderItem() {
     RIW = window.innerWidth;
+    var ip = $("ip"), keep = [];
+    if (ip && state.sel) {
+      for (var e = ip; e && e !== document.body; e = e.parentElement) if (e.scrollTop > 0) keep.push([e, e.scrollTop]);
+      [":scope > .lbuy", ".salesw .list"].forEach(function (q) { var x = ip.querySelector(q); if (x && x.scrollTop > 0) keep.push([q, x.scrollTop]); });
+    }
+    var was = ip && ip.dataset.item;
     try { renderItem1(); } finally { RIW = 0; }
+    if (ip && was && was === state.sel) keep.forEach(function (k) { var x = typeof k[0] === "string" ? ip.querySelector(k[0]) : k[0]; if (x) x.scrollTop = k[1]; });
+    if (ip) ip.dataset.item = state.sel || "";
   }
   function renderItem1() {
     var r = $("ipr"); if (r) { r.textContent = ""; r.hidden = true; }
@@ -4337,16 +4347,17 @@
   // the card, listings first (owner's pick, Nov 28 2026, option A): the item and a few numbers, Where to buy, then
   // Recent sales, Price history and More stats as folds underneath. Everything else the card makes (grades, rolls,
   // scroll math, buyers in chat, the buttons, other ways to get it) goes in More stats, in its usual order.
-  var V2TOP = ["ih", "wtb", "lhead", "lbuy", "mkt", "pbstat", "salesw"], V2HIST = ["big", "tline", "mvs"];
+  var V2TOP = ["ih", "pbstat", "wtb", "lhead", "lbuy", "mkt", "salesw"], V2HIST = ["big", "tline", "mvs"];
   function cardV2(ip) {
     var i = D && D.byName && D.byName[state.sel];
     var kids = [].slice.call(ip.children), has = function (k, list) { return list.some(function (c) { return k.classList.contains(c); }); };
     var top = V2TOP.map(function (c) { return kids.filter(function (k) { return k.classList.contains(c); }); }).reduce(function (a, b) { return a.concat(b); }, []);
     var hist = kids.filter(function (k) { return has(k, V2HIST); });
-    var rest = kids.filter(function (k) { return top.indexOf(k) < 0 && hist.indexOf(k) < 0; });
+    var hs0 = kids.filter(function (k) { return k.classList.contains("hstat"); })[0];
+    var rest = kids.filter(function (k) { return top.indexOf(k) < 0 && hist.indexOf(k) < 0 && k !== hs0; });
     ip.textContent = ""; top.forEach(function (k) { ip.appendChild(k); });
     // the few numbers sit in the header, right of the item's name (they wrap under it on a phone)
-    var ih0 = ip.querySelector(":scope > .ih"), hs0 = kids.filter(function (k) { return k.classList.contains("hstat"); })[0];
+    var ih0 = ip.querySelector(":scope > .ih");
     if (ih0 && hs0) { ih0.classList.add("ihv2"); ih0.appendChild(hs0); }
     var ph = foldBox("histw", "Price history", i && i.mv[1] != null ? "3 days " + (i.mv[1] > 0 ? "▲ " : i.mv[1] < 0 ? "▼ " : "") + Math.abs(Math.round(i.mv[1] * 100)) + "%" : "", "hist");
     if (ph.open) { var ch = i && !D.preview && bigChart(i); if (ch) ph.body.appendChild(ch); hist.forEach(function (k) { ph.body.appendChild(k); }); if (!ch && !hist.length) ph.body.appendChild(el("p", "note", "Not enough sales yet for a chart.")); }
@@ -4743,7 +4754,7 @@
     // equips: the price ladder replaces the one blended price, its 24h move and its sale boxes
     // every equip gets the price ladder, even before any grade has 2 copies (then it says so and gives the overall price)
     var LD = i.equip ? ladderOf(i) : null;
-    if (LD) { ip.appendChild(statBox(i, LD)); nameBar(i); }
+    if (LD && i.equip) { ip.appendChild(statBox(i, LD)); nameBar(i); }
     var big = el("div", "big");
     if (i.hi > i.lo) { big.appendChild(el("span", "num", short(i.lo))); big.appendChild(el("span", "dash", "–")); var hiS = money(i.hi); big.appendChild(hiS); }
     else big.appendChild(money(i.typ));
@@ -4816,7 +4827,7 @@
     else if (i.typ) hstat("Typical", i.typ, null, full);
     var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
     if (lastS) hstat("Last sold · " + ago(lastS.t), lastS.u, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
-    if (LD) { var pj = el("button", "pbjump", "Price by stat ↓"); pj.type = "button"; pj.addEventListener("click", function () { if (OPENS.pbs !== 1) { OPENS.pbs = 1; saveLS("fm-open", OPENS); renderItem(); } setTimeout(function () { var t = document.querySelector("#ip .pbstat"); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 30); }); var pjd = el("div", "hsv hsjump"); pjd.appendChild(pj); hs.appendChild(pjd); }
+    if (LD && i.equip) { var pj = el("button", "pbjump", "Price by stat ↓"); pj.type = "button"; pj.addEventListener("click", function () { if (OPENS.pbs !== 1) { OPENS.pbs = 1; saveLS("fm-open", OPENS); renderItem(); } setTimeout(function () { var t = document.querySelector("#ip .pbstat"); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 30); }); var pjd = el("div", "hsv hsjump"); pjd.appendChild(pj); hs.appendChild(pjd); }
     if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("24h", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
     ip.appendChild(hs);
     // our extras: watch, sell, positions, moves, offers, base stats, price by roll
@@ -6504,7 +6515,9 @@
     });
     return ADV_P;
   }
-  (function () { var b = $("advbtn"); if (b) b.addEventListener("click", function () { b.disabled = true; advLoad().then(function (A) { b.disabled = false; if (A) A.toggle(); }); }); })();
+  // By stats with an item card open: the card closes first, so the stat search opens on the board instead of over the
+  // card (Nov 30 2026: the search bar sat on top of the open card)
+  (function () { var b = $("advbtn"); if (b) b.addEventListener("click", function () { if (cardOpen()) closeCard(); b.disabled = true; advLoad().then(function (A) { b.disabled = false; if (A) A.toggle(); }); }); })();
   function advTyped(v) {
     if (window.FMADV) { window.FMADV.typed(v); return; }
     if (v && statQuery(v)) advLoad().then(function (A) { if (A) A.typed($("q").value.trim()); });
