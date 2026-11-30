@@ -125,6 +125,7 @@ r = await call("/admin/payouts");
 ok("the pay list is admin only", r.status === 403);
 ME = { id: "admin1", name: "Maya" };
 const pl = await J("/admin/payouts");
+ok("no bot message or page text uses Adam's real name", !/Adam/.test(Object.values(pl.texts).join(" ")), pl.texts);
 ok("the pay list shows the claim to send first, with play times", pl.rows[0].acct === "111" && pl.rows[0].status === "claimed" && pl.rows[0].usual === "evening,weekend", pl.rows[0]);
 await J("/admin/payouts/paid", { week: wk, acct: "111" }); const p2 = await J("/admin/payouts/paid", { week: wk, acct: "111" });
 ok("Paid records once", p2.already === true && sq.prepare("SELECT COUNT(*) AS n FROM paylog WHERE what = 'paid'").get().n === 1);
