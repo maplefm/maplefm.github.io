@@ -3114,6 +3114,16 @@ function scoreWhy(key, y, p, sy, sp) {
   }
   return "";
 }
+export function unreadLines(hj) {
+  const u = hj && hj.unread; if (!u || !u.eq24) return "";
+  const pc = (x) => Math.round(x * 100) + "%", out = [pc(u.rate24) + " of " + u.eq24.toLocaleString("en-US") + " equipment rows had no stats read"];
+  Object.entries(u.tools || {}).sort((a, b) => b[1].eq24 - a[1].eq24).forEach(([t, o]) => { if (o.eq24) out.push(t + ": " + pc(o.unread_rate24) + " unread of " + o.eq24.toLocaleString("en-US")); });
+  const bar = (hj.bars && hj.bars.unread) || 0.5, min = (hj.bars && hj.bars.min_eq) || 20;
+  Object.entries(hj.scanners || {}).filter(([, s]) => s.eq24 >= min && s.unread_rate24 > bar).sort((a, b) => b[1].equnread24 - a[1].equnread24).forEach(([w, s]) => {
+    out.push("**" + w + "** " + pc(s.unread_rate24) + " unread (" + s.equnread24 + " of " + s.eq24 + "). Most: " + Object.entries(s.equnread_items || {}).slice(0, 4).map(([k, v]) => k + " " + v).join(", "));
+  });
+  return out.map((x, i) => (i + 1) + ". " + x).join("\n");
+}
 async function morningScore(env, force) {
   if (!env.DISCORD_BOT_TOKEN || !env.INBOX_DB) return { error: "offline" };
   const today = etParts(Date.now()).day, Y = dayShift(today, -1), P = dayShift(Y, -1), W = dayShift(Y, -7);
@@ -3153,10 +3163,17 @@ async function morningScore(env, force) {
   if (stat) f.push({ name: "Stat check", value: stat.replace(/^Stat accuracy report, [0-9-]+\n\n/, "").slice(0, 1024) });
   const wd = await env.ACCOUNTS.get("wd:last", "json").catch(() => null);
   const scan = ((wd && wd.failing) || []).filter((x) => /^scanner health/i.test(String(x)));
-  if (scan.length) f.push({ name: "Scanner quality", value: scan.map((x, i) => (i + 1) + ". " + String(x).replace(/^scanner health:\s*/i, "")).join("\n").slice(0, 1024) });
+  // the unread-stats flags have their own field below, so they're cut from this one
+  const scanTx = scan.map((x) => String(x).replace(/^scanner health:\s*/i, "").split("; ").filter((y) => !/no stats read/.test(y)).join("; ")).filter(Boolean);
+  if (scanTx.length) f.push({ name: "Scanner quality", value: scanTx.map((x, i) => (i + 1) + ". " + x).join("\n").slice(0, 1024) });
   // the other checks that wait for this summary instead of a DM (wdWorth): still failing as of the last watchdog run
   const other = ((wd && wd.failing) || []).filter((x) => /^(search basics|visitors' browsers|scheduled jobs|jobs on schedule|discord feeds)/i.test(String(x)));
   if (other.length) f.push({ name: "Also needs a look", value: other.map((x, i) => (i + 1) + ". " + String(x)).join("\n").slice(0, 1024) });
+  // equipment rows that came in with no stats read, per tool and per scanner, last 24 hours (Nov 30 2026: 34% of equip
+  // listings on the board had none). A scanner over half unread is named with its items.
+  const hj = await fetch(LIVE_RAW + "data/health.json", { cf: { cacheTtl: 300, cacheEverything: true } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const ur = unreadLines(hj);
+  if (ur) f.push({ name: "Equipment stats read, last 24 hours", value: ur.slice(0, 1024) });
   const fixed = ((wd && wd.repairs) || []).filter((x) => x && x.ok && (!x.t || x.t > now() - DAY));
   if (fixed.length) f.push({ name: "The watchdog fixed on its own", value: fixed.map((x, i) => (i + 1) + ". " + x.what).join("\n").slice(0, 1024) });
   const sent = await wdDM(env, await wdAdmins(env), [{ title: "Club FM morning summary", color: flags.length ? 0xe67e22 : 0x2ecc71, fields: f, footer: { text: "Visitors once a day each. Coverage from the pulse file; hours Eastern." } }]);
