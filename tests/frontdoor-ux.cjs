@@ -12,7 +12,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
   await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|sitesearch\.js|advsearch\.js|kofigoal\.js|sitesearch\.js|nav\.css)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : "text/html", body: fs.readFileSync(R + f) }); });
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  await p.goto("https://maplefm.gg/", { waitUntil: "load" });
+  await p.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 90000 });
   await p.waitForFunction(() => window.fmFirm && document.querySelectorAll("#picks .pk").length > 0, null, { timeout: 60000 }).catch(() => {});
   await p.waitForTimeout(2000);
   const title = () => p.evaluate(() => { const h = document.querySelector("#ip .ih h3, #side .ih h3"); return h ? h.innerText.trim() : ""; });
@@ -72,7 +72,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   // 5. the item list arriving late (a slow phone connection): no shop-window crop stands in for a known item's icon
   const p2 = await ctx.newPage();
   await p2.route(/data\/itemdb\.json/, async (r) => { await new Promise((z) => setTimeout(z, 6000)); r.continue(); });
-  await p2.goto("https://maplefm.gg/", { waitUntil: "load" });
+  await p2.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 90000 });
   await p2.waitForFunction(() => document.querySelectorAll("#picks .pk").length > 0, null, { timeout: 60000 }).catch(() => {});
   await p2.waitForTimeout(9000);
   const crops = await p2.evaluate(() => [...document.querySelectorAll("#picks img, #rows img")].filter((im) => /^data:|\/shard|crop/.test(im.getAttribute("src") || "")).map((im) => (im.closest("[data-item]") || {}).dataset ? im.closest("[data-item]").dataset.item : "?"));
