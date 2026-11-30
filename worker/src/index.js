@@ -93,6 +93,9 @@ async function route(req, env, url) {
   if (p === "/admin/worlds" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await worldIds(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketCheck(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketSync(env, mkCtx(env))); }
+  // the buyer focus list (Nov 30 2026): items owner picks, read by the site and the Discord bot. Public, no key.
+  if (p === "/buyer/focus" && req.method === "GET") return buyerFocus(env);
+  if (p === "/admin/buyer-focus" && (req.method === "GET" || req.method === "POST")) { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return buyerFocusSet(req, env); }
   if (p === "/data/fast" && req.method === "GET") return url.searchParams.get("club") ? clubFast(req, env) : publicFast(env);
   if (p === "/data/live" && req.method === "GET") return dataLive(req, env);
   // ?w=zenith: Zenith's own finished board, built by the pump from Zenith scans only (speed plan, Nov 28 2026)
@@ -1687,6 +1690,30 @@ async function summaryRows(env) {
   return sm && Array.isArray(sm.rows) ? sm.rows.filter((r) => r && r.item && !/\u2026$|^scroll: |\|/i.test(r.item)) : [];
 }
 
+// GET /buyer/focus: [{"name": "Work Gloves"}, ...], the names exactly as the site shows them (scrolls by success
+// rate, "Gloves Attack Scroll 60%"), in the order set. [] when the list is empty. Cached a minute.
+export async function buyerFocus(env) {
+  const list = (await env.ACCOUNTS.get("buyer:focus", "json")) || [];
+  return json((Array.isArray(list) ? list : []).map((n) => ({ name: shown(n) })), 200, { "Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*" });
+}
+// GET shows the list; POST {"names": [...]} replaces it. Each name must be an item in the item database, matched
+// exactly (any case, a hyphen read as a space, or the site's "Scroll 60%" form); anything else comes back in
+// "unknown" and isn't saved, so the list never holds a wrong or made-up name.
+export async function buyerFocusSet(req, env) {
+  if (req.method === "POST") {
+    let b; try { b = await req.json(); } catch (e) { return json({ error: "send {\"names\": [...]}" }, 400); }
+    const names = Array.isArray(b && b.names) ? b.names.slice(0, 200) : null;
+    if (!names) return json({ error: "send {\"names\": [...]}" }, 400);
+    await knownItem(env, "");
+    const norm = (n) => String(n || "").toLowerCase().replace(/-/g, " ").replace(/\s+/g, " ").trim();
+    const by = {}; for (const n of DBN) { by[norm(n)] = n; by[norm(shown(n))] = n; }
+    const set = [], unknown = [];
+    for (const n of names) { const hit = by[norm(n)]; if (hit) { if (set.indexOf(hit) < 0) set.push(hit); } else unknown.push(String(n).slice(0, 80)); }
+    await env.ACCOUNTS.put("buyer:focus", JSON.stringify(set));
+    return json({ set: set.map(shown), unknown });
+  }
+  return json({ set: ((await env.ACCOUNTS.get("buyer:focus", "json")) || []).map(shown) });
+}
 // Zenith's board for /price in Zenith channels: the vault's copy (roll prices and cheapest asks), the same shape
 async function zenithPriceRows(env) {
   const v = await vaultJSON(env, "data/summary-zenith.json", 300).catch(() => null);
