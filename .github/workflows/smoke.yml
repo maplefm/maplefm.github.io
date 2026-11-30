@@ -118,6 +118,8 @@ jobs:
         run: python3 tests/zenith-discord.py && node tests/zenith-worker.mjs && node tests/dealfeed-worker.mjs && node tests/worlds-discord.mjs && node tests/market-worlds.mjs
       - name: Surprise sales DM people who star the item, in their own world; record sales saved for the item page
         run: node tests/surprise-dms.mjs && python3 tests/bigsales.py
+      - name: GET /buyer/focus returns the item list as the site names items
+        run: node tests/buyer-focus.mjs
       - name: The pump reads the whole Worker inbox, past 100,000 posts
         run: python3 tests/inbox-pull.py
       - name: A scanner's lost world label never puts another world's shops on Windia
