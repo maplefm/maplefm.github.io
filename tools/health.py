@@ -12,7 +12,9 @@ The watchdog turns flags into an admin alert.
 """
 import json, os, re, sys, time, urllib.request
 
-BARS = {"room": 0.80,        # healthy scanners place 91 to 100% of shops in a room; under 80% means the room reader is failing
+BARS = {"unread": 0.50,      # equipment rows with no stats read; over half means the scanner isn't hovering (Nov 30 2026)
+        "min_eq": 20,        # only judge a scanner's equipment reads with this many equipment rows in 24 hours
+        "room": 0.80,        # healthy scanners place 91 to 100% of shops in a room; under 80% means the room reader is failing
         "late": 0.02,        # rows reaching the pump over an hour after the scan; normal is under 1%
         "behind": 2,         # releases behind the current watcher
         "min_rows": 300}     # only judge a scanner with this many shop rows in the last 24 hours
@@ -29,6 +31,23 @@ def placed_room(r):
 def load(p, d):
     try: return json.load(open(p, encoding="utf-8"))
     except Exception: return d
+
+
+# Equipment with slots is what a stats read prices (the same test as tools/hunt.py): a full read has the slots and at
+# least one stat; an equipment row without one can't be priced by its stats and can't be told from a misread.
+def equips(root):
+    db = load(os.path.join(root, "data", "itemdb.json"), {})
+    kinds = db.get("kinds") or []
+    out = set()
+    for x in db.get("items") or []:
+        k = kinds[x[5]] if len(x) > 5 and isinstance(x[5], int) and x[5] < len(kinds) else ""
+        st = x[7] if len(x) > 7 and isinstance(x[7], dict) else {}
+        if str(k).startswith("Equip:") and (st.get("SLOTS") or 0) > 0: out.add(x[0])
+    return out
+
+
+def full_read(x):
+    return isinstance(x, dict) and "SLOTS" in x and any(isinstance(v, (int, float)) and k not in ("SLOTS", "UP") and not k.startswith("_") for k, v in x.items())
 
 
 def rejects():
@@ -91,10 +110,12 @@ def main():
     docs = load(os.path.join(data, "inbox.json"), [])
     state = load(os.path.join(data, "inbox_state.json"), {})
     now = time.time(); day, week = now - 86400, now - 7 * 86400
-    S = {}
+    EQ = equips(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    S, TOOLS = {}, {}
     for d in docs:
         who = d.get("who") or "?"
-        s = S.setdefault(who, {"rows24": 0, "room24": 0, "ch24": 0, "rows7": 0, "room7": 0, "late7": 0, "lag": [], "chat24": 0, "last": 0, "ver": d.get("ver") or ""})
+        s = S.setdefault(who, {"rows24": 0, "room24": 0, "ch24": 0, "rows7": 0, "room7": 0, "late7": 0, "lag": [], "chat24": 0, "last": 0, "ver": d.get("ver") or "",
+                               "eq24": 0, "equnread24": 0, "equnread_items": {}})
         if d.get("ver"): s["ver"] = d["ver"]
         for r in d.get("rows") or []:
             t = r.get("t") or 0
@@ -107,6 +128,12 @@ def main():
             s["rows7"] += 1; s["room7"] += placed
             lag = (r.get("fs") or t) - t
             if lag > 3600: s["late7"] += 1
+            if t >= day and r.get("i") in EQ and r.get("k") != "b":
+                tool = ("FM Watcher " + d["ver"]) if d.get("ver") else ("partner tool" if who == "Partner" else str(d.get("src") or "?")); tt = TOOLS.setdefault(tool, {"eq24": 0, "equnread24": 0})
+                s["eq24"] += 1; tt["eq24"] += 1
+                if not full_read(r.get("x")):
+                    s["equnread24"] += 1; tt["equnread24"] += 1
+                    s["equnread_items"][r["i"]] = s["equnread_items"].get(r["i"], 0) + 1
             if t >= day:
                 s["rows24"] += 1; s["room24"] += placed; s["ch24"] += bool(r.get("c"))
                 if 0 <= lag < 86400: s["lag"].append(lag)
@@ -122,6 +149,12 @@ def main():
         s["room_rate7"] = round(s["room7"] / s["rows7"], 3) if s["rows7"] else None
         s["late_share7"] = round(s["late7"] / s["rows7"], 3) if s["rows7"] else None
         s["behind"] = hist.index(s["ver"]) if s["ver"] in hist else None
+        s["unread_rate24"] = round(s["equnread24"] / s["eq24"], 3) if s["eq24"] else None
+        top = sorted(s["equnread_items"].items(), key=lambda kv: -kv[1])
+        s["equnread_items"] = dict(top[:8])
+        if s["eq24"] >= BARS["min_eq"] and s["unread_rate24"] > BARS["unread"]:
+            flags.append(f"{who}: {round(s['unread_rate24'] * 100)}% of equipment rows came in with no stats read in the last 24 hours "
+                         f"({s['equnread24']} of {s['eq24']}). Most: " + ", ".join(f"{k} {v}" for k, v in top[:4]))
         if s["rows24"] >= BARS["min_rows"]:
             if s["room_rate24"] < BARS["room"]:
                 flags.append(f"{who}: {round(s['room_rate24'] * 100)}% of shops placed in a room in the last 24 hours ({s['rows24']} shop rows)")
@@ -148,7 +181,10 @@ def main():
                   "live_classic": len(ss.get("live_classic") or []), "shops_last_hour": ss.get("shops_last_hour")}
         if sage > 3: flags.append(f"Stream server: last report {sage:.0f} hours ago")
         elif ss.get("service") != "active": flags.append(f"Stream server: reader is {ss.get('service')}")
-    json.dump({"at": int(now * 1000), "bars": BARS, "current": cur.get("version"), "scanners": S, "stream": stream,
+    for t in TOOLS.values(): t["unread_rate24"] = round(t["equnread24"] / t["eq24"], 3) if t["eq24"] else None
+    eq_all = sum(t["eq24"] for t in TOOLS.values()); un_all = sum(t["equnread24"] for t in TOOLS.values())
+    unread = {"eq24": eq_all, "equnread24": un_all, "rate24": round(un_all / eq_all, 3) if eq_all else None, "tools": TOOLS}
+    json.dump({"at": int(now * 1000), "bars": BARS, "current": cur.get("version"), "scanners": S, "stream": stream, "unread": unread,
                "drops": dict(sorted(drops.items())[-7:]), "rejects": rej, "flags": flags}, open(out, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     print("scanner health:", len(S), "scanners,", len(flags), "flags")
     for f in flags: print(" ", f)
