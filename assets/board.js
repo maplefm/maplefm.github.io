@@ -5927,6 +5927,7 @@
     if (!linkOn(i, sold) || !linkHit(x)) return;
     var age = Date.now() - LHL.at;
     if (age > LHL_MS) return;
+    LHL.marked = true;
     li.classList.add("linkhit"); li.style.animationDelay = (-age / 1000).toFixed(2) + "s";
     if (!LHL.scrolled) { LHL.scrolled = true; setTimeout(function () { try { li.scrollIntoView({ block: "center", behavior: REDUCED ? "auto" : "smooth" }); } catch (e) {} }, 60); }
   }
@@ -5957,12 +5958,13 @@
         var other = WORLD === "Windia" ? "Zenith" : "Windia";
         worldBoard(other).then(function (d) {
           var o = d && d.byName && d.byName[name], there = o && (sold ? o.sales : o.buy) || [];
-          if (there.some(linkHit)) { LHL.at = Date.now(); switchWorld(other, "q=" + encodeURIComponent(name) + "&s=" + encodeURIComponent(seller) + (price ? "&p=" + price : "") + (sold ? "&k=sold" : "")); }
+          if (there.some(linkHit)) { if (!LHL.marked) LHL.at = Date.now(); switchWorld(other, "q=" + encodeURIComponent(name) + "&s=" + encodeURIComponent(seller) + (price ? "&p=" + price : "") + (sold ? "&k=sold" : "")); }
           else { LHL.ready = true; renderItem(); }
         }, function () { LHL.ready = true; renderItem(); });
         return;
       }
-      LHL.ready = true; LHL.at = Date.now();
+      // the fade starts when the listing first shows: the full listings arriving later never restart it
+      LHL.ready = true; if (!LHL.marked) LHL.at = Date.now();
       if (sold && state.list !== "sales") state.list = "sales";
       renderItem();
     }, 250);
