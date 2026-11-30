@@ -8,16 +8,17 @@ const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\
 (async () => {
   const b = await ENGINE.launch(), ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" })); await local(ctx);
-  let item = "Elixir"; const asked = [];
+  // the test rows are priced at twice the item's typical: the board drops anything over 1,000x typical as a placeholder
+  let item = "Elixir", price = 99999999; const asked = [];
   await ctx.route(/api\.maplefm\.gg\/data\/fast/, (r) => {
     asked.push(r.request().url()); const t = Math.floor(Date.now() / 1000) - 20;
-    const doc = { at: new Date().toISOString(), src: "watcher-shop", who: "Tester", inbox: "fast-test", rows: [{ s: "FreshWinShop", i: item, p: 99999999, q: 1, t }, { s: "FreshZenShop", i: item, p: 99999999, q: 1, t, w: "Zenith" }] };
+    const doc = { at: new Date().toISOString(), src: "watcher-shop", who: "Tester", inbox: "fast-test", rows: [{ s: "FreshWinShop", i: item, p: price, q: 1, t }, { s: "FreshZenShop", i: item, p: price, q: 1, t, w: "Zenith" }] };
     r.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify({ at: Date.now(), docs: [doc] }) });
   });
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto("https://maplefm.gg/", { waitUntil: "load" });
   await p.waitForFunction(() => window.fmD && window.fmD() && window.fmD().snap && window.fmD().list.length > 20, null, { timeout: 180000 });
-  item = await p.evaluate(() => (window.fmD().list.find((i) => i.typ > 1000 && Array.isArray(i.asks) && i.asks.length > 3) || {}).item);
+  ({ item, price } = await p.evaluate(() => { const i = window.fmD().list.find((i) => i.typ > 1000 && Array.isArray(i.asks) && i.asks.length > 3) || {}; return { item: i.item, price: Math.round(i.typ * 2) }; }));
   await p.waitForFunction(() => window.FM_FRESH, null, { timeout: 60000 }).catch(() => null); await p.evaluate(() => { window.FM_FRESH = null; });
   await p.waitForFunction(() => window.FM_FRESH, null, { timeout: 60000 }).catch(() => null);
   const w = await p.evaluate((n) => JSON.stringify((window.fmD().byName[n].buy || []).map((x) => x.s)), item);
@@ -26,7 +27,7 @@ const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\
   ok("Windia asks for Windia's lane", asked.length > 0 && asked.every((u) => !/world=/.test(u)), asked.join(" "));
   await p.click('#worldsw button[data-world="Zenith"]');
   await p.waitForFunction(() => document.body.classList.contains("altworld") && window.fmD().snap, null, { timeout: 90000 });
-  item = await p.evaluate(() => (window.fmD().list.find((i) => i.typ > 1000 && Array.isArray(i.asks) && i.asks.length > 0) || {}).item);
+  ({ item, price } = await p.evaluate(() => { const i = window.fmD().list.find((i) => i.typ > 1000 && Array.isArray(i.asks) && i.asks.length > 0) || {}; return { item: i.item, price: Math.round(i.typ * 2) }; }));
   asked.length = 0; await p.evaluate(() => { window.FM_FRESH = null; });
   await p.waitForFunction(() => window.FM_FRESH, null, { timeout: 60000 }).catch(() => null);
   const z = await p.evaluate((n) => JSON.stringify((window.fmD().byName[n].buy || []).map((x) => x.s)), item);
