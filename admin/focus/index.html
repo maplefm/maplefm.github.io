@@ -120,7 +120,7 @@ code{font-size:.85rem}
     fetch("/data/itemdb.json", { cache: "force-cache" }).then(function (r) { return r.json(); }).then(function (d) {
       var kinds = d.kinds || [];
       // one entry per name (the item list has a few names on several ids); the first id's icon is used
-      (d.items || []).forEach(function (x) { var name = shown(x[0]), k = norm(name); if (BYNAME[k]) return; var it = { name: name, n: k, id: x[1], kind: String(kinds[x[2]] || "").replace(/^\w+:/, "") }; ITEMS.push(it); BYNAME[k] = it; });
+      (d.items || []).forEach(function (x) { var name = shown(x[0]), k = norm(name); if (BYNAME[k]) return; var it = { name: name, n: k, id: x[1], kind: String(kinds[x[5]] || "").replace(/^\w+:/, "") }; ITEMS.push(it); BYNAME[k] = it; });
       drawList(); drawResults();
     });
     $("q").addEventListener("input", drawResults);
