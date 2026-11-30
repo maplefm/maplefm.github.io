@@ -38,7 +38,7 @@
           else if (g.id === "S|0") out.push({ k: "NOGAIN", n: 0, g: g, name: "Slots used, no gain" });
           else {
             var m = /^S\|([A-Z]+)\|(\d+)/.exec(g.id) || /^W[CS]\|(\d+)/.exec(g.id), part = (g.parts || []).filter(function (pt) { return pt.sold.indexOf(l) >= 0 || pt.asks.indexOf(l) >= 0; })[0];
-            if (/^W/.test(g.id)) out.push({ k: LD.key, n: Number(m[1]), g: g, name: g.name, wep: /^WC/.test(g.id) ? "clean" : "scrolled" });
+            if (/^W/.test(g.id)) { out.push({ k: LD.key, n: Number(m[1]), g: g, name: g.name, wep: /^WC/.test(g.id) ? "clean" : "scrolled" }); if (/^WC/.test(g.id)) out.push({ k: "CLEAN", n: 0, g: g, name: g.name, nat: true }); }
             else out.push({ k: m[1], n: part ? part.sv - 10 : Number(m[2]), g: g, name: part ? part.name : g.name });
           }
         });
