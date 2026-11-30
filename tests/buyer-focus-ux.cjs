@@ -43,6 +43,7 @@ const local = (c) => c.route(/^https:\/\/maplefm\.gg\//, (r) => {
     ok(dev + ": and the list shows it", /Ilbi Throwing Stars/.test(await p.textContent("#focus")));
     await p.fill("#q", "gloves attack 60"); await p.waitForTimeout(300);
     ok(dev + ": scrolls by the site's name", /Gloves Attack Scroll 60%/.test(await p.textContent("#results")), (await p.textContent("#results")).slice(0, 100));
+    ok(dev + ": each item shows its kind", /Gloves Attack Scroll 60%Gloves/.test(await p.textContent("#results")) && /Work GlovesGlove/.test(await p.textContent("#focus")), (await p.textContent("#focus")).slice(0, 100));
     if (SHOTS) await p.screenshot({ path: SHOTS + "/focus-" + dev + "-" + theme + ".png", fullPage: true });
     await p.click('#focus button[aria-label="Remove Work Gloves"]'); await p.waitForTimeout(400);
     ok(dev + ": Remove saves at once", JSON.stringify(saved[saved.length - 1]) === JSON.stringify(["Ilbi Throwing Stars"]), JSON.stringify(saved));
