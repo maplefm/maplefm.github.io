@@ -637,6 +637,7 @@
   // Item page prototypes (Part 2, test branch only, never merged): assets/itemproto.js builds three layouts from
   // the board's own parts and live data when the address has ?proto=
   window.fmProto = { D: function () { return D; }, ladderOf: function (i) { return ladderOf(i); }, gradeOf: function (i, l) { return gradeOf(i, l); },
+    ladder: function (i) { var L = ladderOf(i); return L ? ladderBox(i, L) : null; }, ladSel: function (i) { var L = ladderOf(i); if (!L) return null; var vk = LADSTAT[i.item] && L.views[LADSTAT[i.item]] ? LADSTAT[i.item] : L.pick, id = LADSEL[i.item + "|" + vk]; return (L.views[vk] || []).filter(function (g) { return g.id === id; })[0] || null; },
     row: function (i, x, mode) { return listRow(i, x, mode, i.equip ? ladderOf(i) : null); }, short: function (n) { return short(n); }, money: function (n, c) { return money(n, c); },
     ago: function (t) { return ago(t); }, showName: function (n) { return showName(n); }, ladName: function (k) { return ladName(k); }, pick: function (n) { pick(n); },
     world: function () { return WORLD; }, pubT: function (l) { return pubT(l); }, statChip: function (n, x, xj) { return statChip(n, x, xj); } };
@@ -4360,7 +4361,9 @@
       return li;
     }
     var showOdd = LADODD[i.item + "|" + g.id], list = (g.uniq || g.sold).filter(function (l) { return showOdd || !g.odd || g.odd.indexOf(l) < 0; });
-    if (list.length) { det.appendChild(el("h5", null, "Recent sales")); list.slice(0, 6).forEach(function (l) { det.appendChild(line(l, true)); }); }
+    // the grade's sales and listings in the same rows as Where to buy (owner, Nov 30 2026: one look everywhere, bold)
+    var stdRows = function (ls, mode) { var hd = el("div", "lhead " + (mode === "buy" ? "lhbuy" : "lhsales")); (mode === "buy" ? ["Price", "Stock", "Shop", "Where", "Seen"] : ["Price", "Stock", "Seller", "Where", "Sold"]).forEach(function (t) { hd.appendChild(el("span", "lsort", t)); }); det.appendChild(hd); var lw = el("div", "list " + (mode === "buy" ? "lbuy" : "lsales")); ls.forEach(function (l) { lw.appendChild(listRow(i, l, mode, L)); }); det.appendChild(lw); };
+    if (list.length) { det.appendChild(el("h5", null, "Recent sales")); stdRows(list.slice(0, 6), "sales"); }
     var nOdd = (g.odd ? g.odd.length : 0) + (g.oddA ? g.oddA.length : 0);
     if (nOdd) {
       var ob = el("button", "lodd", showOdd ? "Hide " + nOdd + " unusual " + (nOdd === 1 ? "price" : "prices") : nOdd + " unusual " + (nOdd === 1 ? "price" : "prices") + " left out · show"); ob.type = "button";
@@ -4368,7 +4371,7 @@
       ob.addEventListener("click", function () { LADODD[i.item + "|" + g.id] = !showOdd; box.replaceWith(ladderBox(i, L)); }); det.appendChild(ob);
     }
     var alist = showOdd ? g.asks : (g.okAsks || g.asks);
-    if (alist.length) { det.appendChild(el("h5", null, "Cheapest listed now")); alist.slice(0, 5).forEach(function (l) { det.appendChild(line(l, false)); }); }
+    if (alist.length) { det.appendChild(el("h5", null, "Cheapest listed now")); stdRows(alist.slice(0, 5), "buy"); }
     box.appendChild(det);
     return box;
   }

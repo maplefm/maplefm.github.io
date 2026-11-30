@@ -243,7 +243,56 @@
     });
     return ih;
   }
+  // ---- round 2 (Nov 30 2026): only the site's own parts. The header Adam liked, the card's Price by grade box, and
+  // every list in the same rows as Where to buy, bold, nothing greyed or folded away.
+  //   D  the card, unfolded: grades, then Where to buy, Recent sales and the chart, all open
+  //   E  side by side: Where to buy and Recent sales next to each other (a Buy / Sold switch on a phone)
+  //   F  one timeline: listings and sales together, newest first, so the market reads as it moves
+  function grade() { var g = P.ladSel(m.i); if (g) return g; var L = m.LD; return L && L.top && (L.views[L.pick] || []).indexOf(L.top) >= 0 ? L.top : null; }
+  function inGrade(g, x) { return !g || g.sold.indexOf(x) >= 0 || g.asks.indexOf(x) >= 0; }
+  function stdList(title, list, mode, key, sub) {
+    var sec = el("section", "pstd"), head = el("div", "phead"); head.appendChild(el("h3", null, title)); head.appendChild(el("small", null, sub || (list.length ? list.length.toLocaleString("en-US") + (mode === "buy" ? (list.length === 1 ? " shop" : " shops") : " seen") : mode === "buy" ? "none up now" : "none seen")));
+    sec.appendChild(head);
+    if (!list.length) { sec.appendChild(el("p", "pnone", mode === "buy" ? "No shop has one up right now." : "No sales seen yet.")); return sec; }
+    var hd = el("div", "lhead " + (mode === "buy" ? "lhbuy" : "lhsales")); (mode === "buy" ? ["Price", "Stock", "Shop", "Where", "Seen"] : ["Price", "Stock", "Seller", "Where", "Sold"]).forEach(function (t) { hd.appendChild(el("span", "lsort", t)); }); sec.appendChild(hd);
+    var ls = el("div", "list " + (mode === "buy" ? "lbuy" : "lsales")), all = ST[key], shown = all ? list : list.slice(0, 10);
+    shown.forEach(function (x) { var li = P.row(m.i, x, mode); if (mode === "mix" || x.so) li.classList.add("psold"); ls.appendChild(li); }); sec.appendChild(ls);
+    if (list.length > 10) { var b = el("button", "pmore", all ? "Show the first 10" : "Show all " + list.length.toLocaleString("en-US") + (mode === "buy" ? " shops" : " sales")); b.type = "button"; b.addEventListener("click", function () { ST[key] = !ST[key]; draw2(); }); sec.appendChild(b); }
+    return sec;
+  }
+  function draw2() {
+    var i = m.i, wrap = root.querySelector(".pbody"); wrap.textContent = ""; wrap.className = "pbody p2 p2" + MODE;
+    var g = i.equip ? grade() : null;
+    if (i.equip && m.LD) {
+      var lb = el("section", "pstd pgrades"), box = P.ladder(i); if (box) lb.appendChild(box);
+      // a tap on a grade (or a stat) re-draws the lists below for that grade
+      lb.addEventListener("click", function (e) { if (e.target.closest(".lg, .lstats button")) setTimeout(draw2, 30); });
+      if (g) { var note = el("p", "pfor"); note.appendChild(document.createTextNode("Showing ")); note.appendChild(el("b", null, g.name)); note.appendChild(document.createTextNode(" below. ")); var all = el("button", "plink", "Show every copy"); all.type = "button"; all.addEventListener("click", function () { ST.every = !ST.every; draw2(); }); if (ST.every) { note.textContent = ""; note.appendChild(document.createTextNode("Showing every copy below. ")); all.textContent = "Show " + g.name + " only"; } note.appendChild(all); lb.appendChild(note); }
+      wrap.appendChild(lb);
+    } else if (i.equip) wrap.appendChild(el("p", "pplain", (P.world() !== "Windia" ? P.world() + " has" : "We have") + " no grade prices for this yet: too few sales with stats read. Every listing is below, with its stats on hover."));
+    var gg = ST.every ? null : g;
+    var seenS = {}, buy = (i.buy || []).filter(function (x) { if (x.st === "gone" || x.st === "sold") return false; var k = x.s + "|" + x.u; if (seenS[k]) return false; seenS[k] = 1; return inGrade(gg, x); }).sort(function (a, b) { return a.u - b.u; });
+    var sales = (i.sales || []).filter(function (x) { return inGrade(gg, x); }).sort(function (a, b) { return b.t - a.t; });
+    if (MODE === "D") { wrap.appendChild(stdList("Where to buy", buy, "buy", "allB")); wrap.appendChild(stdList("Recent sales", sales, "sales", "allS")); }
+    if (MODE === "E") {
+      var two = el("div", "ptwo"), tabs = el("div", "ptabs2"); ["buy", "sold"].forEach(function (k) { var b = el("button", "pbtn" + (ST.side === k || (!ST.side && k === "buy") ? " on" : ""), k === "buy" ? "Where to buy · " + buy.length : "Recent sales · " + sales.length); b.type = "button"; b.addEventListener("click", function () { ST.side = k; draw2(); }); tabs.appendChild(b); });
+      wrap.appendChild(tabs); two.setAttribute("data-side", ST.side || "buy");
+      two.appendChild(stdList("Where to buy", buy, "buy", "allB")); two.appendChild(stdList("Recent sales", sales, "sales", "allS")); wrap.appendChild(two);
+    }
+    if (MODE === "F") {
+      var mix = buy.map(function (x) { return { x: x, t: P.pubT(x) }; }).concat(sales.map(function (x) { return { x: x, t: x.t }; })).sort(function (a, b) { return b.t - a.t; });
+      var sec = el("section", "pstd"), head = el("div", "phead"); head.appendChild(el("h3", null, "The market for it")); head.appendChild(el("small", null, buy.length + " up now · " + sales.length + " sales seen · newest first")); sec.appendChild(head);
+      var hd = el("div", "lhead lhbuy"); ["Price", "Stock", "Shop", "Where", "Seen"].forEach(function (t) { hd.appendChild(el("span", "lsort", t)); }); sec.appendChild(hd);
+      var ls = el("div", "list lbuy"), shown = ST.allM ? mix : mix.slice(0, 15);
+      shown.forEach(function (o) { var sold = sales.indexOf(o.x) >= 0, li = P.row(m.i, o.x, sold ? "sales" : "buy"); var tag = el("span", "ptag " + (sold ? "sold" : "up"), sold ? "Sold" : "Listed"); var pc = li.querySelector(".p"); if (pc) pc.appendChild(tag); ls.appendChild(li); });
+      sec.appendChild(ls);
+      if (mix.length > 15) { var mb = el("button", "pmore", ST.allM ? "Show fewer" : "Show all " + mix.length.toLocaleString("en-US")); mb.type = "button"; mb.addEventListener("click", function () { ST.allM = !ST.allM; draw2(); }); sec.appendChild(mb); }
+      wrap.appendChild(sec);
+    }
+    ["histw"].forEach(function (c) { var f = card.querySelector("." + c); if (f) { var cl = f.cloneNode(true); cl.classList.add("open"); var bd = cl.querySelector(".cfbody"); if (bd) bd.hidden = false; var bt = cl.querySelector(".cfb"); if (bt) bt.disabled = true; wrap.appendChild(cl); } });
+  }
   function draw() {
+    if (/^[DEF]$/.test(MODE)) return draw2();
     var i = m.i, wrap = root.querySelector(".pbody"); wrap.textContent = "";
     var main = el("div", "pmain"), side = null;
     var noGrades = i.equip && (!m.LD || !m.fams.length || !m.fams.some(function (k) { return m.fam[k].basis === "sold" || m.fam[k].basis === "asking"; }));
@@ -330,6 +379,12 @@
     ".li.pdeal{box-shadow:inset 4px 0 0 var(--up)}.pdealtag{display:block;font-size:.7rem;font-weight:800;color:var(--up)}",
     ".pmore{display:block;width:100%;margin-top:8px;font:inherit;font-weight:800;padding:10px;border-radius:10px;border:1.5px dashed var(--line2);background:transparent;color:var(--ink);cursor:pointer}",
     ".pnone,.pplain{color:var(--muted);font-weight:700}.pplain{background:var(--panel);border:var(--bw) solid var(--wood);border-radius:14px;padding:12px 14px}",
+    ".p2 .pstd,.p2>.cfold{background:var(--panel);border:var(--bw) solid var(--wood);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow-sm);margin-bottom:14px}",
+    ".p2 .gladder{margin:0}.p2 .gladder .lgsel{display:none}.pfor{margin:10px 0 0;font-weight:700}.plink{font:inherit;font-weight:800;background:none;border:0;color:var(--accent,var(--wood));text-decoration:underline;cursor:pointer;padding:0}",
+    ".ptabs2{display:none;gap:8px;margin-bottom:10px}.ptabs2 .pbtn{flex:1;font:inherit;font-weight:800;padding:10px;border-radius:10px;border:1.5px solid var(--line2);background:var(--panel);color:var(--ink)}.ptabs2 .pbtn.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}",
+    "@media(min-width:1100px){.ppage[data-proto=E]{max-width:1600px}.ptwo{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}}",
+    "@media(max-width:1099px){.ptabs2{display:flex}.ptwo[data-side=buy] .pstd:nth-child(2),.ptwo[data-side=sold] .pstd:nth-child(1){display:none}}",
+    ".ptag{display:inline-block;margin-left:6px;font-size:.7rem;font-weight:800;border-radius:6px;padding:1px 6px;vertical-align:middle}.ptag.up{background:var(--up-soft);color:var(--up)}.ptag.sold{background:var(--ink);color:var(--panel)}",
     ".pbystat{margin:0 8px;align-self:center}.pfull{display:inline-block;margin-top:6px;font-weight:800}@media(max-width:600px){.ih .pbystat{order:9;width:100%;margin:8px 0 0}}",
     "@media(prefers-reduced-motion:reduce){.ppage *{transition:none!important;animation:none!important}}"
   ].join("\n");

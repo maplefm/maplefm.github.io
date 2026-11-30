@@ -717,7 +717,7 @@ tbody tr.thin { opacity: .72; }   /* one layer of fade per row, not one per cell
 .li .p .num { display: inline-flex; align-items: center; }
 .li .p small { display: block; }
 .li.gone b, .li.gone .p { opacity: .55; }
-.li.stale b, .li.stale .p, .li.stale .wh { opacity: .6; }
+/* older listings stay bold too (owner, Nov 30 2026): the Seen column says how old, people judge it themselves */
 .li .soldbtn { grid-column: 3; justify-self: end; align-self: center; font: 800 .68rem var(--body); padding: 2px 8px; border-radius: 999px; border: 1.5px solid var(--line2); background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .li .soldbtn:hover { border-color: #d64545; color: #d64545; }
 .li .soldbtn.on, .li .soldbtn:disabled { border-color: transparent; color: var(--muted); cursor: default; }
@@ -1520,7 +1520,8 @@ dialog.scandlg { max-width: 480px; }
 .lgp { display: flex; align-items: center; gap: 3px; font-family: var(--display); font-weight: 700; font-size: 1rem; white-space: nowrap; }
 .lgp .dash { color: var(--muted); margin: 0 1px; }
 .lgc { font-size: .72rem; color: var(--muted); font-weight: 800; }
-.lgsel { margin-top: 10px; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--panel2); }
+.lgsel { margin-top: 10px; }
+.lgsel h5 { color: var(--ink) !important; font-size: .8rem !important; }
 .lgh { margin: 0 0 6px; font-size: .9rem; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .lgsel h5 { margin: 8px 0 4px; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .lgl { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px dashed var(--line); font-size: .85rem; flex-wrap: wrap; }
