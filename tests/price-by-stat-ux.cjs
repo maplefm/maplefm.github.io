@@ -71,6 +71,18 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
   ok("one tap back to every copy", (await card()).buy === before);
   await p.evaluate(() => document.querySelector(".pbstat .pbhide").click()); await p.waitForTimeout(300);
   ok("Hide takes Price by stat away again", await p.evaluate(() => !document.querySelector("#ip .pbstat")));
+  // a box whose only copies ask under the floor ("3 listed, check it") still lists them, tagged, when picked (Nov 30 2026)
+  for (const it of ["Pan Lid", "Black Napoleon", "Work Gloves"]) {
+    await p.evaluate((n) => { location.hash = "item=" + encodeURIComponent(n); }, it);
+    await p.waitForFunction((n) => ((document.querySelector("#ip .ih") || {}).textContent || "").includes(n), it, { timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(500); await p.evaluate(() => { const j = document.querySelector(".pbjump"); if (j && !document.querySelector("#ip .pbstat")) j.click(); }); await p.waitForTimeout(500);
+    const ck = await p.evaluate(() => { const x = [...document.querySelectorAll(".pbx")].find((b) => /check it/.test(b.textContent)); if (!x) return null; const want = +x.querySelector("small").textContent.match(/\d+/)[0]; x.click(); return want; });
+    if (ck == null) continue;
+    await p.waitForTimeout(500);
+    const got = await p.evaluate(() => ({ n: document.querySelectorAll("#ip .lbuy .pbtag").length, tags: [...document.querySelectorAll("#ip .lbuy .pbtag")].map((e) => e.textContent) }));
+    ok(it + ": a 'check it' box lists its copies, tagged", got.n > 0 && got.tags.every((t) => /price looks wrong/.test(t)), JSON.stringify(got).slice(0, 200));
+    break;
+  }
   await p.evaluate(() => { location.hash = "item=Elixir"; }); await p.waitForFunction(() => /Elixir/.test((document.querySelector("#ip .ih") || {}).textContent || ""), null, { timeout: 30000 }).catch(() => {});
   ok("no Price by stat button on non-equipment", await p.evaluate(() => !document.querySelector(".pbjump") && !document.querySelector("#ip .pbstat")));
   ok("no page errors", !errs.length, errs.slice(0, 2).join(" | "));
