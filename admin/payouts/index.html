@@ -38,6 +38,7 @@ button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px;cur
 .texts{font-size:.9rem}
 .texts p{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0}
 .small{font-size:.85rem;padding:8px 12px;flex:0}
+.mz::after{content:"";display:inline-block;width:.95em;height:1em;margin-left:.22em;vertical-align:-.16em;background:url(/assets/meso@2x.png) center/contain no-repeat}
 </style>
 </head>
 <body>
@@ -58,6 +59,17 @@ button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px;cur
 (function () {
   var API = "https://api.maplefm.gg", $ = function (id) { return document.getElementById(id); }, D = null, SKIP = [];
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  var MZRE = /(\d[\d,]*(?:\.\d+)?[KM]?)(?= (?:crew )?mesos\b)/g;
+  function mzify(root) {
+    if (!root) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), list = [], n;
+    while ((n = w.nextNode())) { MZRE.lastIndex = 0; if (MZRE.test(n.nodeValue) && !n.parentNode.closest(".mz,script,style")) list.push(n); }
+    list.forEach(function (t) {
+      var f = document.createDocumentFragment(), str = t.nodeValue, last = 0, m; MZRE.lastIndex = 0;
+      while ((m = MZRE.exec(str))) { f.appendChild(document.createTextNode(str.slice(last, m.index))); f.appendChild(el("span", "mz", m[1])); last = m.index + m[1].length; }
+      f.appendChild(document.createTextNode(str.slice(last))); t.parentNode.replaceChild(f, t);
+    });
+  }
   function M(n) { n = Math.round(n || 0); return n >= 1e6 ? (Math.round(n / 1e4) / 100) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n.toLocaleString("en-US"); }
   function call(path, body) { return fetch(API + path, { method: body ? "POST" : "GET", credentials: "include", cache: "no-store", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.json(); }); }
   var USUAL = { morning: "mornings", afternoon: "afternoons", evening: "evenings", late: "late nights", weekend: "weekends" };
@@ -86,7 +98,7 @@ button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px;cur
     var lab = { claimed: "claimed, to send", open: "not claimed yet", setup: "waiting on setup", unowned: "no account: assign it", paid: "sent" };
     rows.forEach(function (r) {
       var d = el("div", "row"); d.appendChild(el("b", null, r.ign || r.discord || r.acct.replace(/^p:/, ""))); d.appendChild(el("span", null, r.world + " · " + (lab[r.status] || r.status) + (r.status === "open" || r.status === "setup" ? " · by " + r.by : "")));
-      d.appendChild(el("span", "r", M(r.mesos) + (r.crew > 0 ? " (crew " + M(r.crew) + ")" : "")));
+      d.appendChild(el("span", "r", M(r.mesos) + " mesos" + (r.crew > 0 ? ", " + M(r.crew) + " crew mesos" : "")));
       L.appendChild(d);
     });
     var R = $("rates"); R.textContent = "";
@@ -105,7 +117,7 @@ button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px;cur
       if (!rows.length) C.appendChild(el("p", null, "Nobody has joined a crew yet."));
       rows.forEach(function (r) {
         var d = el("div", "row"); d.appendChild(el("b", null, r.ign + " → " + r.upName));
-        d.appendChild(el("span", null, (r.link === "ok" ? (r.active ? "active" : "quiet") : r.why || r.link) + " · " + M(r.credits) + " credits" + (r.crewMesos ? " · earns crew " + M(r.crewMesos) : "") + (r.same >= 80 ? " · scans the same hours " + r.same + "%" : "")));
+        d.appendChild(el("span", null, (r.link === "ok" ? (r.active ? "active" : "quiet") : r.why || r.link) + " · " + M(r.credits) + " credits" + (r.crewMesos ? " · earns " + M(r.crewMesos) + " crew mesos" : "") + (r.same >= 80 ? " · scans the same hours " + r.same + "%" : "")));
         var b = el("span", "r");
         function act(label, a) { var x = el("button", "skip small", label); x.type = "button"; var armed = false;
           x.onclick = function () { if (a === "remove" && !armed) { armed = true; x.textContent = "Tap again to remove"; return; } x.disabled = true; call("/admin/payouts/crewlink", { acct: r.id, act: a }).then(crews); }; b.appendChild(x); }
@@ -114,10 +126,11 @@ button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px;cur
         act("Remove", "remove");
         d.appendChild(b); C.appendChild(d);
       });
+      mzify(C);
     }).catch(function () { $("crews").textContent = "Couldn't load crews."; });
   }
   crews();
-  function load() { return call("/admin/payouts").then(function (j) { D = j; draw(); }).catch(function () { $("st").textContent = "Couldn't reach Club FM."; }); }
+  function load() { return call("/admin/payouts").then(function (j) { D = j; draw(); mzify(document.body); }).catch(function () { $("st").textContent = "Couldn't reach Club FM."; }); }
   load();
 })();
 </script>
