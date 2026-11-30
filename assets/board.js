@@ -634,6 +634,13 @@
   // bump when cleanName or the name resolver changes, so a published names.json from older rules is not reused
   var CLEANV = 6;   // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item
   window.fmClean = function () { return { cl: CNC.cl, out: CNC.out, v: CLEANV }; };
+  // Item page prototypes (Part 2, test branch only, never merged): assets/itemproto.js builds three layouts from
+  // the board's own parts and live data when the address has ?proto=
+  window.fmProto = { D: function () { return D; }, ladderOf: function (i) { return ladderOf(i); }, gradeOf: function (i, l) { return gradeOf(i, l); },
+    row: function (i, x, mode) { return listRow(i, x, mode, i.equip ? ladderOf(i) : null); }, short: function (n) { return short(n); }, money: function (n, c) { return money(n, c); },
+    ago: function (t) { return ago(t); }, showName: function (n) { return showName(n); }, ladName: function (k) { return ladName(k); }, pick: function (n) { pick(n); },
+    world: function () { return WORLD; }, pubT: function (l) { return pubT(l); }, statChip: function (n, x, xj) { return statChip(n, x, xj); } };
+  if (/[?&]proto=/.test(location.search)) { var ps = document.createElement("script"); ps.src = "/assets/itemproto.js?v=" + Date.now(); document.head.appendChild(ps); }
   window.fmQA = { statsFit: function (n, x) { return statsFit(n, x); }, statsFix: function (n, x) { return statsFix(n, x); }, canonAll: function (r) { return canonAll(r); }, pick: function (n) { pick(n); }, items: function () { return D ? D.list.map(function (i) { return i.item; }) : []; }, item: function (n) { return D && D.byName[n]; }, all: function () { return D ? D.list : []; }, D: function () { return D; } };
   // the server runs this same page and publishes the tidied spelling of every raw name it saw; seeded here, the
   // first build only has to tidy names that are new since
