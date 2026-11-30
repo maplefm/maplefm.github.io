@@ -97,7 +97,8 @@ async function route(req, env, url) {
   if (p === "/admin/market/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketSync(env, mkCtx(env))); }
   // the buyer focus list (Nov 30 2026): items Adam picks, read by the site and the Discord bot. Public, no key.
   if (p === "/buyer/focus" && req.method === "GET") return buyerFocus(env);
-  if (p === "/scan/hunt" && req.method === "GET") return scanHunt(env, url.searchParams.get("world") === "zenith" ? "Zenith" : "Windia");
+  if (p === "/scan/hunt" && req.method === "GET") return scanHunt(env, url.searchParams.get("world") === "zenith" ? "Zenith" : "Windia",
+    { hours: Number(url.searchParams.get("hours")) || 0, min: url.searchParams.has("min") ? Math.max(0, Number(url.searchParams.get("min")) || 0) : undefined });
   if (p === "/admin/buyer-focus" && (req.method === "GET" || req.method === "POST")) { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return buyerFocusSet(req, env); }
   if (p === "/data/fast" && req.method === "GET") return url.searchParams.get("club") ? clubFast(req, env) : publicFast(env, fastWorld(req));
   if (p === "/data/live" && req.method === "GET") return dataLive(req, env);
@@ -1737,8 +1738,14 @@ async function summaryRows(env) {
 // builds the list each pass (tools/hunt.py: equips with slots, still up, a channel and room read, not in the Mega
 // Deals hold); a listing read in the fast lane since then drops off at once. Cached 30 seconds.
 const HUNT = {};
+// Defaults agreed with the partner (Nov 30 2026): seen in the last hour (an older one has likely closed; this list only,
+// nothing else on the site assumes it) and priced 100K or more. ?hours= and ?min= change them. Each listing adds
+// "ago" (minutes since last seen), "clean" (a clean copy's typical, when the board prices the item clean), "read"
+// (the middle price of copies whose stats were read, from 3 copies) and "statItem" (gloves, earrings, weapons, or
+// read copies selling 5x apart). Polled every 60 seconds.
 export async function scanHunt(env, world, opts) {
   opts = opts || {};
+  const hours = opts.hours > 0 ? Math.min(12, opts.hours) : 1, min = opts.min >= 0 ? opts.min : 100000, now = opts.now || Math.floor(Date.now() / 1000);
   const c = HUNT[world];
   if (!c || Date.now() - c.at > 30e3 || opts.fresh) {
     let items = [];
@@ -1752,10 +1759,12 @@ export async function scanHunt(env, world, opts) {
       const st = x && x.x; if (!st || st.SLOTS == null || !Object.keys(st).some((k) => k !== "SLOTS" && k !== "UP" && k[0] !== "_" && typeof st[k] === "number")) continue;
       read.add(String(x.s).toLowerCase() + "|" + x.i + "|" + Math.round(x.p / Math.max(1, x.q || 1)));
     }
-    items = items.filter((e) => e && !read.has(String(e.seller).toLowerCase() + "|" + e.item + "|" + e.price)).map((e) => ({ seller: e.seller, channel: e.channel, room: e.room, item: e.item, price: e.price, seen: e.seen }));
-    HUNT[world] = { at: Date.now(), body: JSON.stringify(items) };
+    items = items.filter((e) => e && !read.has(String(e.seller).toLowerCase() + "|" + e.item + "|" + e.price));
+    HUNT[world] = { at: Date.now(), items };
   }
-  return new Response(HUNT[world].body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=30", "Access-Control-Allow-Origin": "*" } });
+  const out = HUNT[world].items.filter((e) => e.price >= min && now - e.seen <= hours * 3600).map((e) => ({ seller: e.seller, channel: e.channel, room: e.room, item: e.item, price: e.price, seen: e.seen,
+    ago: Math.max(0, Math.round((now - e.seen) / 60)), clean: e.clean ?? null, read: e.read ?? null, statItem: !!e.statItem }));
+  return new Response(JSON.stringify(out), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=30", "Access-Control-Allow-Origin": "*" } });
 }
 // GET /buyer/focus: [{"name": "Work Gloves"}, ...], the names exactly as the site shows them (scrolls by success
 // rate, "Gloves Attack Scroll 60%"), in the order set. [] when the list is empty. Cached a minute.

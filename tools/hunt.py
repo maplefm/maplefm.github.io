@@ -29,6 +29,22 @@ def equips(root):
         if str(k).startswith("Equip:") and (st.get("SLOTS") or 0) > 0: out.add(x[0])
     return out
 
+WEAPONS = ("Sword", "Axe", "Blunt", "Dagger", "Wand", "Staff", "Spear", "Pole Arm", "Bow", "Crossbow", "Claw")
+
+# Items whose stats move the price (the partner's "high stat value" flag, Nov 30 2026): gloves, earrings and weapons
+# always; anything else whose read copies sell 5x apart or more (the middle half), from 6 read copies up.
+def stat_kinds(root):
+    db = load(os.path.join(root, "data", "itemdb.json"), {})
+    kinds = db.get("kinds") or []
+    out = set()
+    for x in db.get("items") or []:
+        k = str(kinds[x[5]]) if isinstance(x[5], int) and x[5] < len(kinds) else ""
+        if k in ("Equip:Glove", "Equip:Earrings") or any(w in k for w in WEAPONS): out.add(x[0])
+    return out
+
+def mid(v):
+    v = sorted(v); return v[(len(v) - 1) // 2] if v else None
+
 def docs(data_dir, world):
     if world:
         for d in load(os.path.join(data_dir, "inbox-" + world.lower() + ".json"), []) or []:
@@ -43,6 +59,9 @@ def build(data_dir, summary, root, world=None, now=None):
     eq = equips(root)
     typ = {r.get("item"): r.get("typ") for r in (summary.get("rows") or []) if isinstance(r, dict)}
     L, shop = {}, {}
+    readp = {}                                     # item -> prices of copies whose stats were read
+    statk = stat_kinds(root)
+    clean = {r.get("item"): r.get("typ") for r in (summary.get("rows") or []) if isinstance(r, dict) and r.get("basis") == "clean"}
     for d in docs(data_dir, world):
         src = str(d.get("src", ""))
         if "chat" in src or src.endswith("-sell") or not (src.startswith("watcher") or src.startswith("stream")): continue
@@ -58,7 +77,7 @@ def build(data_dir, summary, root, world=None, now=None):
             o = L.setdefault(k, {"seller": s, "item": i, "p": p, "q": q, "t": 0, "fs": t, "c": None, "r": None, "read": False, "sold": False})
             o["fs"] = min(o["fs"], int(r.get("fs") or t) or t)
             if r.get("so"): o["sold"] = True
-            if full_read(r.get("x")): o["read"] = True
+            if full_read(r.get("x")): o["read"] = True; readp.setdefault(i, {})[k] = p / max(1, q) if q > 1 else p
             if t >= o["t"]:
                 o["t"] = t
                 if c and re.match(r"^FM\d{1,2}$", room): o["c"], o["r"] = c, room
@@ -69,7 +88,12 @@ def build(data_dir, summary, root, world=None, now=None):
         u = o["p"] / max(1, o["q"]) if o["q"] > 1 else o["p"]
         ty = typ.get(o["item"])
         if ty and u < ty * HOLD_CUT and now - o["fs"] < HOLD_S: continue          # Mega Deals see it first
-        out.append({"seller": o["seller"], "channel": int(o["c"]), "room": int(o["r"][2:]), "item": o["item"], "price": int(u), "seen": o["t"]})
+        rp = list((readp.get(o["item"]) or {}).values())
+        spread = len(rp) >= 6 and sorted(rp)[(3 * len(rp)) // 4] >= 5 * max(1, sorted(rp)[len(rp) // 4])
+        out.append({"seller": o["seller"], "channel": int(o["c"]), "room": int(o["r"][2:]), "item": o["item"], "price": int(u), "seen": o["t"],
+                    "clean": int(clean[o["item"]]) if clean.get(o["item"]) else None,
+                    "read": int(mid(rp)) if len(rp) >= 3 else None,
+                    "statItem": o["item"] in statk or spread})
     out.sort(key=lambda e: (-e["price"], -e["seen"]))
     return out
 
