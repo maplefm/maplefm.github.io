@@ -1,0 +1,82 @@
+"""The stat hunt list (Nov 30 2026): equipment listings still up in the Free Market whose stats nobody has read,
+so a scanner can walk over and hover them. GET /scan/hunt serves it (the Worker reads these files).
+    python3 tools/hunt.py data data/summary.json out/hunt.json [Zenith]
+One entry per listing: seller, channel, room, item, price (each), seen. Left out:
+1. anything but equipment that has slots (a cosmetic with no stats has nothing to read);
+2. a listing any scanner has sent with its stats read (a full read: the slots and at least one stat);
+3. a listing that sold, or whose shop was seen again in the same room without it, or not seen for 12 hours;
+4. a listing with no channel and FM room read (nobody can walk to it);
+5. a fresh deal still inside the 10-minute Mega Deals hold (25% or more under typical, seen in the last 10 minutes)."""
+import json, os, re, sys, time
+
+KEEP_S, HOLD_S, HOLD_CUT = 12 * 3600, 600, 0.75
+WINDIA_FILES = ("watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", "streams.json", "streams-vods.json", "inbox.json")
+
+def load(p, d):
+    try: return json.load(open(p, encoding="utf-8"))
+    except Exception: return d
+
+def full_read(x):
+    return isinstance(x, dict) and "SLOTS" in x and any(isinstance(v, (int, float)) and k not in ("SLOTS", "UP") and not k.startswith("_") for k, v in x.items())
+
+def equips(root):
+    db = load(os.path.join(root, "data", "itemdb.json"), {})
+    kinds = db.get("kinds") or []
+    out = set()
+    for x in db.get("items") or []:
+        k = kinds[x[5]] if isinstance(x[5], int) and x[5] < len(kinds) else ""
+        st = x[7] if len(x) > 7 and isinstance(x[7], dict) else {}
+        if str(k).startswith("Equip:") and (st.get("SLOTS") or 0) > 0: out.add(x[0])
+    return out
+
+def docs(data_dir, world):
+    if world:
+        for d in load(os.path.join(data_dir, "inbox-" + world.lower() + ".json"), []) or []:
+            if isinstance(d, dict): yield dict(d, rows=[r for r in d.get("rows") or [] if isinstance(r, dict) and r.get("w") == world])
+        return
+    for f in WINDIA_FILES:
+        for d in load(os.path.join(data_dir, f), []) or []:
+            if isinstance(d, dict): yield dict(d, rows=[r for r in d.get("rows") or [] if isinstance(r, dict) and not r.get("w")])
+
+def build(data_dir, summary, root, world=None, now=None):
+    now = int(now or time.time())
+    eq = equips(root)
+    typ = {r.get("item"): r.get("typ") for r in (summary.get("rows") or []) if isinstance(r, dict)}
+    L, shop = {}, {}
+    for d in docs(data_dir, world):
+        src = str(d.get("src", ""))
+        if "chat" in src or src.endswith("-sell") or not (src.startswith("watcher") or src.startswith("stream")): continue
+        for r in d["rows"]:
+            i, s, p = r.get("i"), str(r.get("s") or ""), r.get("p")
+            t = int(r.get("t") or 0); q = int(r.get("q") or 1)
+            room = str(r.get("r") or ""); c = r.get("c")
+            # any row from a shop says when the shop was last looked at, whatever it sells
+            if s and c and re.match(r"^FM\d{1,2}$", room):
+                sk = (s.lower(), c, room); shop[sk] = max(shop.get(sk, 0), t)
+            if i not in eq or not s or not isinstance(p, int) or p <= 0 or r.get("k") == "b": continue
+            k = (s.lower(), i, p, q)
+            o = L.setdefault(k, {"seller": s, "item": i, "p": p, "q": q, "t": 0, "fs": t, "c": None, "r": None, "read": False, "sold": False})
+            o["fs"] = min(o["fs"], int(r.get("fs") or t) or t)
+            if r.get("so"): o["sold"] = True
+            if full_read(r.get("x")): o["read"] = True
+            if t >= o["t"]:
+                o["t"] = t
+                if c and re.match(r"^FM\d{1,2}$", room): o["c"], o["r"] = c, room
+    out = []
+    for k, o in L.items():
+        if o["read"] or o["sold"] or not o["c"] or now - o["t"] > KEEP_S: continue
+        if shop.get((k[0], o["c"], o["r"]), 0) > o["t"] + 60: continue          # the shop was seen again without it
+        u = o["p"] / max(1, o["q"]) if o["q"] > 1 else o["p"]
+        ty = typ.get(o["item"])
+        if ty and u < ty * HOLD_CUT and now - o["fs"] < HOLD_S: continue          # Mega Deals see it first
+        out.append({"seller": o["seller"], "channel": int(o["c"]), "room": int(o["r"][2:]), "item": o["item"], "price": int(u), "seen": o["t"]})
+    out.sort(key=lambda e: (-e["price"], -e["seen"]))
+    return out
+
+if __name__ == "__main__":
+    data_dir, summary_path, out_path = sys.argv[1:4]
+    world = sys.argv[4] if len(sys.argv) > 4 else None
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    lst = build(data_dir, load(summary_path, {}), root, world)
+    json.dump({"at": int(time.time()), "world": world or "Windia", "items": lst}, open(out_path, "w"), separators=(",", ":"))
+    print("hunt" + ("-" + world.lower() if world else "") + ":", len(lst), "listings need a stats read")
