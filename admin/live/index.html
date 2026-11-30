@@ -59,6 +59,8 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 <div id="feed"></div>
 <h2>Accuracy <span class="st" id="accst">· last 24 hours · rows the board holds back as likely wrong</span></h2>
 <div class="acc" id="acc"></div>
+<h2>Equipment stats read <span class="st" id="unst">· last 24 hours · equipment rows with no stats are unpriced and can hide a misread</span></h2>
+<div class="acc" id="unread"></div>
 <h2>Turned away</h2>
 <div class="rej" id="rej"></div>
 </div>
@@ -88,6 +90,24 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   }
   // the pump's hourly report: one row per source. Accuracy = rows not held back as likely wrong (under 15% of
   // typical, or equipment in a stack). "Spot holders" and "unknown names" are counted, not wrong.
+  // equipment rows with no stats read, per tool and per scanner (tools/health.py, hourly from the pump; public file)
+  function unread() {
+    fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/health.json?t=" + Math.floor(Date.now() / 3e5), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (h) {
+      var box = $("unread"); box.textContent = "";
+      var u = h && h.unread;
+      if (!u) { box.appendChild(el("div", "empty f-away", "The health file has no equipment counts yet. Counts as not checked.")); return; }
+      var bar = (h.bars && h.bars.unread) || 0.5, min = (h.bars && h.bars.min_eq) || 20, pc = function (x) { return x == null ? "–" : Math.round(x * 100) + "%"; };
+      $("unst").textContent = "· last 24 hours · made " + ago(h.at) + " · " + pc(u.rate24) + " of " + (u.eq24 || 0).toLocaleString() + " equipment rows unread";
+      var t = el("table"), hd = el("tr"); ["Scanner or tool", "Equipment rows", "No stats read", "Most unread"].forEach(function (x) { hd.appendChild(el("th", null, x)); }); t.appendChild(hd);
+      var add = function (name, o, items) { var tr = el("tr"); tr.appendChild(el("td", null, name)); tr.appendChild(el("td", "n", (o.eq24 || 0).toLocaleString()));
+        tr.appendChild(el("td", "n" + (o.eq24 >= min && o.unread_rate24 > bar ? " bad" : ""), pc(o.unread_rate24) + " (" + (o.equnread24 || 0) + ")")); tr.appendChild(el("td", null, items || "")); t.appendChild(tr); };
+      Object.keys(u.tools || {}).forEach(function (k) { add(k, u.tools[k], "tool"); });
+      Object.keys(h.scanners || {}).filter(function (k) { return h.scanners[k].eq24; }).sort(function (a, b) { return h.scanners[b].equnread24 - h.scanners[a].equnread24; }).forEach(function (k) {
+        var s = h.scanners[k]; add(k, s, Object.keys(s.equnread_items || {}).slice(0, 4).map(function (n) { return n + " " + s.equnread_items[n]; }).join(", "));
+      });
+      box.appendChild(t);
+    });
+  }
   function accuracy(a) {
     var box = $("acc"); box.textContent = "";
     if (!a || !a.sources) { box.appendChild(el("div", "empty f-away", "The accuracy report couldn't be read. Counts as not checked.")); return; }
@@ -187,7 +207,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   setInterval(upd, 1000);
   $("pause").addEventListener("click", function () { paused = !paused; this.textContent = paused ? "Resume" : "Pause"; upd(); if (!paused) tick(); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
-  tick();
+  tick(); unread(); setInterval(function () { if (!document.hidden) unread(); }, 5 * 60000);
 })();
 </script>
 </body>
