@@ -213,5 +213,28 @@ ok("crew: the scale watch is worked out each payday", cd.watch && Math.abs(cd.wa
 await J("/admin/payouts/crewlink", { acct: "444", act: "remove" });
 ok("removing someone moves their crew up to the person above", JSON.parse(kv.get("acct:555")).crew.by === "111" && !JSON.parse(kv.get("acct:444")).crew);
 ok("no crew text uses Adam's real name", !/Adam/.test(CREW_TEXT.mine({ code: "X", on: true, mesos: 1, heldMesos: 1, legs: 1, depth: 2 }) + CREW_TEXT.mine({ code: "X", on: false }) + CREW_TEXT.none()));
+// 14. Crew Pay's own pool (Adam, Nov 30: $50): over it only crew pay is scaled; what it doesn't use goes back to
+// scanning pay. The pool fill a scanner sees, the same-hours check, and Adam's Friday note.
+const hrs = Array.from({ length: 12 }, (_, i) => 490000 + i);
+for (const r of CREDITS.weeks[1].rows) if (r.name === "Maya" || r.name === "Echo") r.hourset = hrs;
+CREDITS.weeks[1].math = { weekly_budget: 40 }; PAYJSON = { crew: { on: true, from: wk, slice: 1 } };
+sq.prepare("DELETE FROM claims").run(); kv.delete("earn:payday:" + wk); clock += 400e3; Date.now = () => clock;
+cd = await payday(env, { dry: true });
+const m14 = cd.rows.find((x) => x.acct === "111"), r14 = m14.rate;
+ok("crew pool: crews earning more than the slice are scaled inside it", Math.abs(cd.crewScale - 1 / 1.5) < 1e-9 && m14.crew === Math.floor(1.5 * (1 / 1.5) * r14), [cd.crewScale, m14.crew, cd.crewUsd]);
+ok("crew pool: scanning pay gets the rest of the budget", Math.abs(cd.scale - 39 / 50) < 1e-9 && m14.mesos === Math.floor(20 * (39 / 50) * r14) + m14.crew, [cd.scale, m14.mesos]);
+PAYJSON = { crew: { on: true, from: wk, slice: 50 } }; clock += 400e3; Date.now = () => clock;
+cd = await payday(env, { dry: true });
+ok("crew pool: what crews don't use goes back to scanning pay", cd.crewScale === 1 && Math.abs(cd.scale - (40 - 1.5) / 50) < 1e-9, [cd.crewScale, cd.scale]);
+ok("same hours: a recruit scanning the same hours as their recruiter is shown to Adam", cd.watch.same.length === 1 && /Echo and Maya \(100%\)/.test(cd.watch.same[0]), cd.watch.same);
+ME = JSON.parse(kv.get("acct:111")); s = await J("/earn/status");
+ok("a scanner sees how full this week's pool is, as a share only", s.pool && s.pool.used === 20 && s.pool.scale === 100 && !/\$|usd|dollar/i.test(JSON.stringify(s.pool)), s.pool);
+ok("Crew tab: 2 levels, no width rule", s.crew.settings.levels === 2 && s.crew.settings.legs === false && s.crew.depth === 2 && s.crew.levels.length <= 2, s.crew.settings);
+env.ADMIN_IDS = "admin1"; await KV.put("earn:dm_ok", "1"); sent.length = 0;
+await payday(env);
+const note = sent.map((x) => String(x[1] || "")).find((b) => /Payday for/.test(b)) || "";
+if (process.env.SHOWNOTE) console.log(JSON.parse(note).content);
+ok("Adam's Friday note: pools, biggest crew, average pay, new recruits, same hours", /Scanning pay used/.test(note) && /of the crew pool/.test(note) && /Average pay/.test(note) && /New recruits in the last 4 weeks/.test(note) && /Same hours as their recruiter/.test(note) && !/Adam/.test(note), note);
+kv.delete("earn:dm_ok");
 Date.now = realNow;
 console.log(log.join("\n")); process.exit(log.some((l) => l.startsWith("FAIL")) ? 1 : 0);
