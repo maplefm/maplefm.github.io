@@ -1763,19 +1763,27 @@ export async function scanHunt(env, world, opts) {
   const hours = opts.hours > 0 ? Math.min(12, opts.hours) : 1, min = opts.min >= 0 ? opts.min : 100000, now = opts.now || Math.floor(Date.now() / 1000);
   const c = HUNT[world];
   if (!c || Date.now() - c.at > 30e3 || opts.fresh) {
-    let items = [];
+    let items = null;
     try {
       const r = await fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/hunt" + (world === "Zenith" ? "-zenith" : "") + ".json", { cf: { cacheTtl: 60, cacheEverything: true } });
-      const j = r.ok ? await r.json() : null; items = j && Array.isArray(j.items) ? j.items : [];
+      const j = r.ok ? await r.json() : null; items = j && Array.isArray(j.items) ? j.items : null;
     } catch (e) {}
+    // a failed fetch is not an empty list (Dec 1 2026: it answered [] with 200 for 30 seconds): keep the last good
+    // list, and with none yet, say the list couldn't be read
+    if (!items) {
+      if (!c) return new Response(JSON.stringify({ error: "hunt list unavailable, try again shortly" }), { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Retry-After": "30", "Access-Control-Allow-Origin": "*" } });
+      items = null;
+    }
     // read since the pump's pass: the fast lane has the same seller, item and price with its slots and a stat
     const read = new Set();
     for (const d of ((await fastDocs(env, world).catch(() => ({ docs: [] }))).docs || [])) for (const x of d.rows || []) {
       const st = x && x.x; if (!st || st.SLOTS == null || !Object.keys(st).some((k) => k !== "SLOTS" && k !== "UP" && k[0] !== "_" && typeof st[k] === "number")) continue;
       read.add(String(x.s).toLowerCase() + "|" + x.i + "|" + Math.round(x.p / Math.max(1, x.q || 1)));
     }
-    items = items.filter((e) => e && !read.has(String(e.seller).toLowerCase() + "|" + e.item + "|" + e.price));
-    HUNT[world] = { at: Date.now(), items };
+    if (items) {
+      items = items.filter((e) => e && !read.has(String(e.seller).toLowerCase() + "|" + e.item + "|" + e.price));
+      HUNT[world] = { at: Date.now(), items };
+    } else HUNT[world].at = Date.now() - 20e3;      // keep the last good list; try GitHub again in 10 seconds
   }
   const out = HUNT[world].items.filter((e) => e.price >= min && now - e.seen <= hours * 3600).map((e) => ({ seller: e.seller, channel: e.channel, room: e.room, item: e.item, price: e.price, seen: e.seen,
     ago: Math.max(0, Math.round((now - e.seen) / 60)), clean: e.clean ?? null, read: e.read ?? null, statItem: !!e.statItem }));
