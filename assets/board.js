@@ -2605,6 +2605,60 @@
     saveSell();
   }
 
+  // ---------- Mega Deals tab (Dec 1 2026): the deals posted to #mega-deals in the last day, from the Worker
+  // (/deals/mega, holders only), with whether each listing is still up on the board right now
+  var MEGA = null, MEGA_AT = 0, MEGA_ERR = "";
+  function openMega() { state.tab = "mega"; try { history.replaceState(null, "", "#mega"); } catch (e) {} render(); }
+  function loadMega(force) {
+    if (!force && Date.now() - MEGA_AT < 3e4) return;
+    MEGA_AT = Date.now();
+    fetch(ACCT + "/deals/mega" + (ALTW ? "?world=zenith" : ""), { credentials: "include" }).then(function (r) {
+      return r.json().then(function (j) { return { st: r.status, j: j }; });
+    }).then(function (x) {
+      MEGA = x.st === 200 ? (x.j.deals || []) : null;
+      MEGA_ERR = x.st === 401 ? "Sign in with Discord to see your Mega Deals here." : x.st === 403 ? "Mega Deals are for the Club and Mega Deals roles." : x.st === 200 ? "" : "Mega Deals couldn't load. Try again in a moment.";
+      if (state.tab === "mega") renderMega(true);
+    }).catch(function () { MEGA_ERR = "Mega Deals couldn't load. Try again in a moment."; if (state.tab === "mega") renderMega(true); });
+  }
+  function megaNow(d) {
+    // the same listing on the board now: same seller, item and price each
+    var i = D && D.byName[d.item]; if (!i) return ["", ""];
+    var each = d.p, s = String(d.s || "").toLowerCase();
+    var hits = (i.buy || []).filter(function (x) { return String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - each) < 1; });
+    if (hits.length) {
+      if (hits.some(function (x) { return x.st === "sold"; })) return ["Sold", "mg-sold"];
+      if (hits.every(function (x) { return x.st === "gone"; })) return ["Gone", "mg-gone"];
+      // still listed: up if a scanner saw it in the last hour, else when it was last seen (never before the post itself)
+      var last = Math.max(d.t * 1000, Math.max.apply(null, hits.map(function (x) { return x.t || 0; })));
+      return Date.now() - last < 36e5 ? ["Still up", "mg-up"] : ["Last seen " + ago(last), "mg-gone"];
+    }
+    var sold = (i.sales || []).some(function (x) { return String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - each) < 1; });
+    return sold ? ["Sold", "mg-sold"] : ["Not seen since", "mg-gone"];
+  }
+  function renderMega(fromLoad) {
+    if (!fromLoad) loadMega();
+    var tb = $("mega-rows"), em = $("mega-empty"); tb.textContent = "";
+    var list = MEGA || [];
+    em.hidden = !!list.length;
+    if (!list.length) { em.querySelector("strong").textContent = MEGA_ERR ? MEGA_ERR : MEGA ? "No Mega Deals in the last 24 hours" : "Loading Mega Deals…"; em.lastChild.textContent = MEGA_ERR || !MEGA ? "" : "New ones show here the moment they post."; }
+    $("count").textContent = list.length ? fmt(list.length) + (list.length === 1 ? " Mega Deal" : " Mega Deals") + " in the last 24 hours" : "";
+    list.forEach(function (d) {
+      var tr = el("tr"); tr.tabIndex = 0; tr.dataset.item = d.item;
+      // the roll in the board's words ("1 of 5 slots used, 0 passed" reads as "slots used, no gain", like the posts)
+      var rl = String(d.roll || "").replace(/\b\d+ of \d+ slots used, 0 passed\b/g, "slots used, no gain").replace(/^clean, base stats$/, "clean");
+      var it = el("td", "it"); it.appendChild(el("b", null, showName(d.item) + ((d.q || 1) > 1 ? " ×" + fmt(d.q) : ""))); if (rl) it.appendChild(el("small", "mg-roll", " " + rl)); tr.appendChild(it);
+      tr.appendChild(el("td", "n", MF(d.p) + ((d.q || 1) > 1 ? " ea" : "")));
+      tr.appendChild(el("td", "n up", "+" + M(d.flip)));
+      tr.appendChild(el("td", "n", Math.round((d.off || 0) * 100) + "% under " + M(d.typ)));
+      var wh = String(d.where || "").replace(/^FM(\d+) ch(\d+)$/i, "Ch $2 · FM $1");
+      tr.appendChild(el("td", null, (d.s || "") + (wh ? " · " + wh : "")));
+      tr.appendChild(el("td", "n", ago(d.t * 1000)));
+      var nw = megaNow(d); tr.appendChild(el("td", nw[1], nw[0]));
+      tr.addEventListener("click", function () { pick(d.item); });
+      tr.addEventListener("keydown", function (e) { if (e.key === "Enter") pick(d.item); });
+      tb.appendChild(tr);
+    });
+  }
   function renderDeals() {
     var basel = visible(); renderChips(basel);
     // a gap of a few mesos (arrows at 0.3 each) isn't a deal anyone would cross the market for
@@ -3905,7 +3959,7 @@
     // opening from the board adds a history step, so the browser's back button (or a phone's back gesture) closes
     // the card; a link straight to #item= gets a board step put under it for the same reason
     try {
-      if (nav === "load" && !was) { var base = location.pathname + location.search + (state.tab === "deals" ? "#deals" : ""); history.replaceState(null, "", base); history.pushState({ fmcard: 1 }, "", h); }
+      if (nav === "load" && !was) { var base = location.pathname + location.search + (state.tab === "deals" ? "#deals" : state.tab === "mega" ? "#mega" : ""); history.replaceState(null, "", base); history.pushState({ fmcard: 1 }, "", h); }
       else if (!was && !nav) history.pushState({ fmcard: 1 }, "", h);
       else history.replaceState(history.state, "", h);
     } catch (e) {}
@@ -3948,7 +4002,7 @@
     document.querySelectorAll("tbody tr.sel").forEach(function (r) { r.classList.remove("sel"); });
     if (nav) return;
     if (history.state && history.state.fmcard) { try { history.back(); return; } catch (e) {} }
-    try { history.replaceState(null, "", location.pathname + location.search + (state.tab === "deals" ? "#deals" : "")); } catch (e) {}
+    try { history.replaceState(null, "", location.pathname + location.search + (state.tab === "deals" ? "#deals" : state.tab === "mega" ? "#mega" : "")); } catch (e) {}
   }
   // A roll's listings, for the list that opens under Price by roll: what's for sale now (cheapest first, with where to
   // find it), then what sold (newest first). The same copy read twice in one visit counts once.
@@ -5341,11 +5395,13 @@
   function clubHash(k) { return crypto.subtle.digest("SHA-256", new TextEncoder().encode("maplefm-club:" + k)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }); }
   function setClub(on) {
     DEALS_ON = on; document.body.classList.toggle("club", on);
+    $("tab-mega").hidden = !on; if (!on && state.tab === "mega") state.tab = "prices";
     // the club engine (a full board built from 55 MB of raw listings in a worker) is off: members stay on the server's
     // board with the live lane, which is lighter on phones and batteries and doesn't depend on /data/live?after=
     if (!ENGINE && !on) engineStop();
     if (on && $("ubar").hidden) updateBar();
     if (on && state.wantDeals) { state.tab = "deals"; state.wantDeals = false; }
+    if (on && state.wantMega) { state.tab = "mega"; state.wantMega = false; }
     if (!on && state.list === "buy") state.list = "sales";
     $("m-club").textContent = on ? "Club member · sign out" : "Club member sign in";
     if (D) { DIRTY = true; render(); }
@@ -5560,9 +5616,9 @@
     }
     nxRate(); renderCards(); renderAlert(); renderWatchAlert();
 
-    ["prices", "deals", "sell", "pos"].forEach(function (t) { $(t + "-view").hidden = state.tab !== t; $("tab-" + t).setAttribute("aria-selected", state.tab === t); });
-    $("chips").parentNode.hidden = state.tab === "sell" || state.tab === "pos";
-    if (state.tab === "prices") renderPrices(); else if (state.tab === "deals") renderDeals(); else if (state.tab === "sell") renderSell(); else renderPos();
+    ["prices", "deals", "mega", "sell", "pos"].forEach(function (t) { $(t + "-view").hidden = state.tab !== t; $("tab-" + t).setAttribute("aria-selected", state.tab === t); });
+    $("chips").parentNode.hidden = state.tab === "sell" || state.tab === "pos" || state.tab === "mega";
+    if (state.tab === "prices") renderPrices(); else if (state.tab === "deals") renderDeals(); else if (state.tab === "mega") renderMega(); else if (state.tab === "sell") renderSell(); else renderPos();
     if (state.sel && !D.byName[state.sel]) { var c = canon(state.sel).n; if (D.byName[c]) state.sel = c; }
     renderItem(); livePill(); try { renderMaint(); } catch (e) {}
     // the parts below the fold or off to the side draw a moment later, when the page is idle, so the table and
@@ -5735,6 +5791,7 @@
   document.querySelectorAll("thead button[data-d]").forEach(function (b) { b.addEventListener("click", function () { state.dealTop = null; if (state.dK === b.dataset.d) state.dDir = -state.dDir; else { state.dK = b.dataset.d; state.dDir = (b.dataset.d === "item" || b.dataset.d === "s" || b.dataset.d === "u") ? 1 : -1; } render(); }); });
   $("tab-prices").addEventListener("click", function () { state.tab = "prices"; try { history.replaceState(null, "", state.sel ? "#item=" + encodeURIComponent(state.sel) : "#"); } catch (e) {} render(); });
   $("tab-deals").addEventListener("click", function () { state.tab = "deals"; state.dealTop = null; try { history.replaceState(null, "", "#deals"); } catch (e) {} render(); });
+  $("tab-mega").addEventListener("click", openMega);
   $("tab-sell").addEventListener("click", function () { state.tab = "sell"; try { history.replaceState(null, "", "#sell"); } catch (e) {} render(); });
   $("tab-pos").addEventListener("click", function () { state.tab = "pos"; try { history.replaceState(null, "", "#positions"); } catch (e) {} render(); });
   function pform(side, item, q, price) {
@@ -5789,7 +5846,10 @@
   $("alert").addEventListener("click", function (e) {
     $("alert-new").hidden = true; clearInterval(titleTimer); document.title = baseTitle;
     // the row clicked, or the best deal when the headline was clicked
-    var row = e.target.closest && e.target.closest(".alert-row[data-k]"), r = row ? ALERTHOT[+row.dataset.k] : ALERTHOT.filter(function (x) { return !x.check; })[0] || ALERTHOT[0];
+    var row = e.target.closest && e.target.closest(".alert-row[data-k]");
+    // the headline opens the Mega Deals tab (Adam, Dec 1 2026); a row still opens that listing in Best deals
+    if (!row) { openMega(); var mv = $("mega-view"); if (mv && mv.scrollIntoView) mv.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    var r = ALERTHOT[+row.dataset.k];
     state.tab = "deals"; state.dK = "gap"; state.dDir = -1;
     if (r) { state.dealTop = { item: r.l.i, u: r.l.u, s: r.l.s, t: r.l.t, l: r.l }; state.sel = r.l.i; }
     render(); if (r) pick(r.l.i);
@@ -6342,7 +6402,7 @@
       try { history.replaceState(null, "", location.pathname + "#positions"); } catch (e) {}
     }, 900);
   })();
-  (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) state.sel = decodeURIComponent(m[1]); })();
+  (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) state.sel = decodeURIComponent(m[1]); })();
   // "See X on the price board" links (#item=Name): once prices load, open that item's card and scroll to it
   var first = true;
   function itemHash() {
