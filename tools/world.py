@@ -239,8 +239,11 @@ for page, m in M.items():
     if d.get("mobRate") is not None: m["rate"] = round(float(d["mobRate"]), 2)   # the map's monster rate setting in the game files
     if m.get("rate") is not None:
         # a patch that changed the rate (v2.0.0 cut it on 27 maps): fewer monsters up at once for one player, in proportion
-        now, was, day = gamepatch.map_rate(m["id"], m["rate"])
-        if was is not None: m["rate"], m["rate_was"], m["rate_day"], m["spawnf"] = now, was, day, round(now / was, 3)
+        fx = gamepatch.map_fixed(m["id"])
+        if fx: m["rate"], m["rate_fixed"] = fx          # Nov 24 (v2.1.0): Nexon fixed the cut here, no number given
+        else:
+            now, was, day = gamepatch.map_rate(m["id"], m["rate"])
+            if was is not None: m["rate"], m["rate_was"], m["rate_day"], m["spawnf"] = now, was, day, round(now / was, 3)
     mm = d.get("miniMap") or {}
     if mm.get("canvas"):
         png = base64.b64decode(mm["canvas"])
