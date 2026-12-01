@@ -257,7 +257,7 @@ table.tw{border-collapse:collapse;width:100%}
 </section>
 <p class="foot" id="credit"></p>
 </main>
-<script src="/assets/classic-dmg.js?v=6"></script>
+<script src="/assets/classic-dmg.js?v=7"></script>
 <script>
 (function () {
   "use strict";
@@ -991,10 +991,13 @@ table.tw{border-collapse:collapse;width:100%}
     fetch("/assets/training-notes.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
     fetch(LIVE + "data/summary-public.json?m=" + Math.floor(Date.now() / 3e5)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
     fetch("/data/mobs.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
-    fetch("/assets/classic-skills.json?v=3").then(function (r) { return r.json(); })
+    fetch("/assets/classic-skills.json?v=3").then(function (r) { return r.json(); }),
+    fetch("/data/trainruns.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
   ]).then(function (res) {
     MOBX = res[3] || {};
     window.__CDATA = res[4]; ENG = CD.Engine(res[4]);
+    // Adam's real runs (data/trainruns.json) tune walking time and EXP a kill (assets/classic-dmg.js calFromRuns)
+    if (ENG.calFromRuns) ENG.calFromRuns((res[5] && res[5].runs) || []);
     W = res[0]; NOTES = res[1]; MAPS = W.maps; PAGES = Object.keys(MAPS).sort();
     // one row per monster: the game lists some spawn groups twice ("Iron Hog x12" and "Iron Hog x1")
     PAGES.forEach(function (pg) { var m = MAPS[pg], by = {}, out = []; (m.mobs || []).forEach(function (x) { if (by[x[0]]) by[x[0]][1] += x[1]; else { by[x[0]] = [x[0], x[1]]; out.push(by[x[0]]); } }); m.mobs = out; });
