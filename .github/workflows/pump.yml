@@ -91,7 +91,7 @@ jobs:
             python3 $T/lifetime.py data data/lifetime.json data/lifetime-public.json /tmp/main/data/lifetime-seed.json || true; git add -A data
             if ! git diff --cached --quiet; then
               git commit -q -m "Pump: inbox, ranks and board"
-              for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
+              for i in 1 2 3 4 5; do git pull --rebase --autostash -q origin live && git push -q origin HEAD:live && break; sleep 7; done
             fi
             # public copy: prices only, ranks, the earn board, icons, and a stamp that says the listings changed
             cd "$PUB"
@@ -110,7 +110,7 @@ jobs:
             for f in /tmp/arch/data/records-*.json; do [ -f "$f" ] && cp "$f" data/ && git add -f "data/$(basename "$f")"; done; true   # ignored by the live branch's .gitignore otherwise
             if ! git diff --cached --quiet; then
               git commit -q -m "Live pump: prices and ranks"
-              for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
+              for i in 1 2 3 4 5; do git pull --rebase --autostash -q origin live && git push -q origin HEAD:live && break; sleep 7; done
             fi
             n=$(( n + 1 ))
             # GitHub runs the watchdog's 15-minute cron only every few hours and the Worker's dispatch needs a token
@@ -138,7 +138,7 @@ jobs:
               fi
               if ! git diff --quiet -- data/discord_deals.json data/discord_dealfeed.json data/discord_deals_zenith.json data/discord_zenith_out.json 2>/dev/null; then
                 git add data/discord_deals.json data/discord_dealfeed.json data/discord_deals_zenith.json data/discord_zenith_out.json 2>/dev/null
-                git commit -q -m "Pump: fast deals" && for i in 1 2 3; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 3; done
+                git commit -q -m "Pump: fast deals" && for i in 1 2 3; do git pull --rebase --autostash -q origin live && git push -q origin HEAD:live && break; sleep 3; done
               fi
             done
           done
