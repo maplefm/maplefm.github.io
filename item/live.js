@@ -26,11 +26,15 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     // another world with no price for this item yet: say so, and leave the page's Windia numbers labeled as Windia's
     if (!r || !r.typ) { if (other) set("upd", "No " + FM_WORLD + " price for this yet. The prices shown are Windia's."); return; }
     var rng = r.hi > r.lo && meso(r.lo) !== meso(r.hi) ? meso(r.lo) + " to " + meso(r.hi) : meso(r.typ), top = null;
-    // equips: the busiest grade's range, the same one the page was built with
-    (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (!top && g[7] && g[1] === "sold") top = g; }); });
-    if (top) rng = meso(top[2]) !== meso(top[3]) ? meso(top[2]) + " to " + meso(top[3]) : meso(top[4]);
-    // an equip's typical is its busiest grade's, the same grade as the big number, never a blend of clean and scrolled
-    var tv = top ? top[4] : r.typ;
+    // the same headline as the live card and tools/itempages.py card_top: an equip whose typical is a clean copy's
+    // leads with Clean at that typical; anything else with its plain typical (Dec 1 2026: the busiest grade led
+    // before, so Crescent Polearm read 390K against a 15K clean card)
+    if (r.equip && r.basis === "clean" && r.typ > 0) {
+      var lo = r.lo || r.typ, hi = r.hi || r.typ; if (!(lo <= r.typ && r.typ <= hi)) lo = hi = r.typ;
+      top = ["Clean", "sold", lo, hi, r.typ];
+      rng = meso(lo) !== meso(hi) ? meso(lo) + " to " + meso(hi) : meso(r.typ);
+    }
+    var tv = r.typ;
     // a price the board isn't sure of (flagged, rough, a lead, under 3 sales) keeps its range and never shows one number
     var sure = !!top || (r.kind === "sale" && !r.check && r.conf !== "lead" && (r.salesN || 0) >= 3 && !(r.flags || []).some(function (f) { return /^Rough price/.test(f); }));
     set("rng", rng); if (sure) { set("typ", full(tv)); set("t2", meso(tv)); } set("sn", full(r.salesN)); set("ln", full(r.n));
