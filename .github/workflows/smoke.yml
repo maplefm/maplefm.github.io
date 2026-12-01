@@ -141,6 +141,8 @@ jobs:
         run: LOCAL=1 STRICT=1 ITEMS="Emerald Earrings,Blue Sauna Robe,Red Viper,Pan Lid,Black Napoleon" node tests/pbs-box-sweep.cjs
       - name: Mega Deals on failed or base copies are checked against the board's grade table
         run: python3 tests/deal-lines.py
+      - name: One player, one rank row
+        run: python3 tests/ranks-fold.py
       - name: Each Mega Deal is posted once (the pump's record of posted deals always reaches the archive)
         run: python3 tests/pump-saves.py
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
