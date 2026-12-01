@@ -1,5 +1,5 @@
 {
- "at": 1796121246409,
+ "at": 1796126677021,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -34,7 +34,7 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 43204,
+   "rows7": 42487,
    "room7": 41863,
    "late7": 0,
    "chat24": 0,
@@ -45,7 +45,7 @@
    "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
-   "room_rate7": 0.969,
+   "room_rate7": 0.985,
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": null
@@ -220,16 +220,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 40884,
-   "room24": 40884,
-   "ch24": 40884,
-   "rows7": 122279,
-   "room7": 121644,
+   "rows24": 39602,
+   "room24": 39602,
+   "ch24": 39602,
+   "rows7": 122282,
+   "room7": 121647,
    "late7": 0,
    "chat24": 0,
-   "last": 1796121075,
+   "last": 1796126528,
    "ver": "",
-   "eq24": 16356,
+   "eq24": 15820,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -240,33 +240,33 @@
    "unread_rate24": 0.0
   },
   "smurp": {
-   "rows24": 3345,
-   "room24": 3321,
-   "ch24": 3321,
+   "rows24": 2020,
+   "room24": 2020,
+   "ch24": 2020,
    "rows7": 7750,
    "room7": 7726,
    "late7": 499,
    "chat24": 0,
    "last": 1796098768,
    "ver": "2026.11.21.1",
-   "eq24": 1466,
-   "equnread24": 1087,
+   "eq24": 902,
+   "equnread24": 656,
    "equnread_items": {
-    "Blue Sauna Robe": 32,
-    "Emerald Earrings": 32,
-    "Bazlud": 17,
-    "Work Gloves": 17,
-    "Blue Sergeant": 16,
-    "Steel Avarice": 13,
-    "Steel Slain": 13,
-    "Pansy Earrings": 13
+    "Emerald Earrings": 20,
+    "Blue Sauna Robe": 17,
+    "Work Gloves": 14,
+    "Bazlud": 9,
+    "Star Earrings": 9,
+    "Dark Cleave": 8,
+    "Steel Slain": 8,
+    "Blue Arten": 8
    },
-   "lag_median_min": 3.2,
-   "room_rate24": 0.993,
+   "lag_median_min": 3.3,
+   "room_rate24": 1.0,
    "room_rate7": 0.997,
    "late_share7": 0.064,
    "behind": null,
-   "unread_rate24": 0.741
+   "unread_rate24": 0.727
   },
   "Guest-4766": {
    "rows24": 0,
@@ -275,7 +275,7 @@
    "rows7": 0,
    "room7": 0,
    "late7": 0,
-   "chat24": 5,
+   "chat24": 0,
    "last": 1796037406,
    "ver": "2026.11.18.1",
    "eq24": 0,
@@ -290,24 +290,24 @@
   }
  },
  "stream": {
-  "age_h": 0.7,
+  "age_h": 0.2,
   "service": "active",
   "watching": 10,
-  "live_classic": 50,
-  "shops_last_hour": 1349
+  "live_classic": 44,
+  "shops_last_hour": 1048
  },
  "unread": {
-  "eq24": 19597,
-  "equnread24": 2598,
-  "rate24": 0.133,
+  "eq24": 18497,
+  "equnread24": 2167,
+  "rate24": 0.117,
   "tools": {
    "FM Watcher 2026.11.21.1": {
-    "eq24": 3241,
-    "equnread24": 2598,
-    "unread_rate24": 0.802
+    "eq24": 2677,
+    "equnread24": 2167,
+    "unread_rate24": 0.809
    },
    "partner tool": {
-    "eq24": 16356,
+    "eq24": 15820,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -340,15 +340,15 @@
    "incomplete upload": 1021
   },
   "2026-12-01": {
-   "bad row: 7dae (p range)": 120898,
-   "bad row: f357 (s long)": 424,
-   "day cap: 7dae": 78344464,
-   "incomplete upload": 388
+   "bad row: 7dae (p range)": 141895,
+   "bad row: f357 (s long)": 499,
+   "day cap: 7dae": 91890599,
+   "incomplete upload": 448
   }
  },
  "rejects": {
   "2026-12-01": {
-   "simple: slow down": 11
+   "simple: slow down": 80
   },
   "2026-11-30": {
    "simple: slow down": 1277
@@ -488,7 +488,8 @@
  },
  "flags": [
   "meisvanni-551f: 85% of equipment rows came in with no stats read in the last 24 hours (1511 of 1775). Most: Emerald Earrings 40, Pansy Earrings 29, Blue Sauna Robe 27, Red Viper 22",
-  "smurp: 74% of equipment rows came in with no stats read in the last 24 hours (1087 of 1466). Most: Blue Sauna Robe 32, Emerald Earrings 32, Bazlud 17, Work Gloves 17",
-  "smurp: 6.4% of rows reached us over an hour late this week"
+  "smurp: 73% of equipment rows came in with no stats read in the last 24 hours (656 of 902). Most: Emerald Earrings 20, Blue Sauna Robe 17, Work Gloves 14, Bazlud 9",
+  "smurp: 6.4% of rows reached us over an hour late this week",
+  "Worker turned away 80 uploads on 2026-12-01: simple: slow down 80"
  ]
 }
