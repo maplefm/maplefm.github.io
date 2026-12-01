@@ -118,7 +118,11 @@ JOBBITS = [(1, "Beginner"), (2, "Warrior"), (4, "Magician"), (8, "Bowman"), (16,
 
 
 def main():
-    import wikiapi; wikiapi.login(UA["User-Agent"])     # the wiki's Cargo tables need a signed-in account (Nov 5)
+    import wikiapi
+    # the wiki's Cargo tables need a signed-in account (Nov 5). The wiki being down is a source being down, never a
+    # failed check: on Dec 1 its 522 crashed the run before anything was checked
+    try: wikiapi.login(UA["User-Agent"])
+    except Exception as e: print("wiki login failed, reading as a visitor:", str(e)[:120]); FAILED.append("wiki login")
     ap = argparse.ArgumentParser()
     ap.add_argument("itemguide"); ap.add_argument("world"); ap.add_argument("out")
     ap.add_argument("--known", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "factcheck_known.json"))

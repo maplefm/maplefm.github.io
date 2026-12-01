@@ -61,6 +61,33 @@ GEAR = {"Warrior": (3.5, lambda L: 8 + 0.2 * L), "Magician": (1.2, lambda L: 10 
         "Thief": (2.2, lambda L: 25 + 1.3 * L), "Beginner": (1.0, lambda L: 6 + 0.2 * L)}
 
 
+# what each field is called on a quest page, for the line that says where the sources disagree (Dec 1 2026: pages said
+# "Sources disagree on: need, exp, get", the data's own field names)
+FIELD_WORDS = {"need": "the items to bring", "kill": "the monsters to hunt", "exp": "the EXP reward", "meso": "the meso reward",
+               "fame": "the fame reward", "get": "the item reward", "get2": "the item reward", "lv": "the level", "lv2": "the level",
+               "pre": "the quest before it", "g": "who gives it", "gid": "who gives it", "end": "who finishes it",
+               "jobs": "which jobs can do it", "steps": "the steps", "skill": "the skill reward"}
+
+
+def _and(xs):
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def disagree_txt(q):
+    """Plain words for a quest whose game files and wiki disagree: what is left off until confirmed, what is shown
+    from the game files."""
+    off, shown = [], []
+    for f in q.get("unconfirmed") or []:
+        w = FIELD_WORDS.get(f, "one detail")
+        v = q.get(f)
+        (shown if v not in (None, 0, [], "", {}) else off).append(w)
+    off, shown = list(dict.fromkeys(off)), [w for w in dict.fromkeys(shown) if w not in off]
+    out = []
+    if off: out.append(f"The game files and the MapleStory Classic Wiki don't agree on {_and(off)} yet, so {'it is' if len(off) == 1 else 'they are'} left off until confirmed.")
+    if shown: out.append(f"{_and(shown).capitalize()} {'is' if len(shown) == 1 else 'are'} shown from the game files; the wiki has {'a different one' if len(shown) == 1 else 'different ones'}.")
+    return " ".join(out)
+
+
 def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", str(s).lower().replace("'", "")).strip("-") or "x"
 
@@ -484,7 +511,7 @@ def build(world, guide, summary, notes, out):
         elif q.get("from") or q.get("to"): extra.append("Event quest" + (f", opens {E(q['from'][:10])}" if q.get("from") else "") + (f", ends {E(q['to'][:10])}" if q.get("to") else "") + ".")
         if q.get("start"): extra.append("You're given " + ", ".join(ilink(i, c) for i, c in q["start"]) + " when you start.")
         if q.get("src") == "client": extra.append("New quest: the wiki doesn't list it yet. From the game client's quest list, with the details matched on two community quest lists.")
-        if q.get("unconfirmed"): extra.append("Sources disagree on: " + E(", ".join(q["unconfirmed"])) + ". Shown from the game data.")
+        if q.get("unconfirmed"): extra.append(E(disagree_txt(q)))
         if extra: hd += '<div class="tip">' + "<br>".join(extra) + "</div>"
         hd += '<div class="grid">' + "".join(f"<div><span>{k}</span><b>{v}</b></div>" for k, v in [
             ("Start from", (f'<a href="/map/{MSLUG[where_g[0]]}/" title="Where {E(q["g"])} stands">{E(q["g"])}</a>' if where_g and where_g[0] in MSLUG else E(q["g"]))), ("Level", f"{q['lv']}+"), ("Who can do it", jobs_text(q.get("jobs") or [])),
