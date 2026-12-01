@@ -1,5 +1,5 @@
 {
- "at": 1796155945568,
+ "at": 1796163320469,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -34,8 +34,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 33546,
-   "room7": 33320,
+   "rows7": 33049,
+   "room7": 32823,
    "late7": 0,
    "chat24": 0,
    "last": 1795808124,
@@ -220,16 +220,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 33601,
-   "room24": 33601,
-   "ch24": 33601,
-   "rows7": 122287,
-   "room7": 121652,
+   "rows24": 33294,
+   "room24": 33294,
+   "ch24": 33294,
+   "rows7": 122288,
+   "room7": 121653,
    "late7": 0,
    "chat24": 0,
-   "last": 1796155356,
+   "last": 1796163171,
    "ver": "",
-   "eq24": 13439,
+   "eq24": 13341,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -240,19 +240,18 @@
    "unread_rate24": 0.0
   },
   "smurp": {
-   "rows24": 21,
-   "room24": 21,
-   "ch24": 21,
+   "rows24": 19,
+   "room24": 19,
+   "ch24": 19,
    "rows7": 7750,
    "room7": 7726,
    "late7": 499,
    "chat24": 0,
    "last": 1796098768,
    "ver": "2026.11.21.1",
-   "eq24": 12,
-   "equnread24": 3,
+   "eq24": 11,
+   "equnread24": 2,
    "equnread_items": {
-    "Yellow Rubber Boots": 1,
     "Blue Axe": 1,
     "Iron Axe": 1
    },
@@ -261,7 +260,7 @@
    "room_rate7": 0.997,
    "late_share7": 0.064,
    "behind": null,
-   "unread_rate24": 0.25
+   "unread_rate24": 0.182
   },
   "Guest-4766": {
    "rows24": 0,
@@ -288,21 +287,21 @@
   "age_h": 0.3,
   "service": "active",
   "watching": 10,
-  "live_classic": 43,
-  "shops_last_hour": 626
+  "live_classic": 53,
+  "shops_last_hour": 546
  },
  "unread": {
-  "eq24": 15226,
-  "equnread24": 1514,
-  "rate24": 0.099,
+  "eq24": 15127,
+  "equnread24": 1513,
+  "rate24": 0.1,
   "tools": {
    "FM Watcher 2026.11.21.1": {
-    "eq24": 1787,
-    "equnread24": 1514,
+    "eq24": 1786,
+    "equnread24": 1513,
     "unread_rate24": 0.847
    },
    "partner tool": {
-    "eq24": 13439,
+    "eq24": 13341,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -335,10 +334,10 @@
    "incomplete upload": 1021
   },
   "2026-12-01": {
-   "bad row: 7dae (p range)": 250257,
-   "bad row: f357 (s long)": 874,
-   "day cap: 7dae": 165658439,
-   "incomplete upload": 748
+   "bad row: 7dae (p range)": 272898,
+   "bad row: f357 (s long)": 949,
+   "day cap: 7dae": 182448507,
+   "incomplete upload": 808
   }
  },
  "rejects": {
