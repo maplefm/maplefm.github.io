@@ -468,11 +468,14 @@ def main():
             g(iname)["d"].append([mob, mon_lv.get(mob, 0), None, 0, mon_where.get(mob, ""), 1, mob_id.get(mob.lower())])
     # ---- player-reported drops (tools/drops_reported.json): who drops what in Classic, confirmed by players' votes.
     # Fills in the many monsters the wiki hasn't measured yet; no rate, just "drops".
-    rp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "drops_reported.json")
-    if os.path.exists(rp):
+    # tools/drops_seen.json: drops a Club FM player saw in game themselves (Dec 1 2026: Adam, Ilbi from Mushmom). Read
+    # first, so these stay on the pages even if the MeowDB-era reports above are ever taken out.
+    here = os.path.dirname(os.path.abspath(__file__))
+    rps = [os.path.join(here, f) for f in ("drops_seen.json", "drops_reported.json")]
+    if any(os.path.exists(rp) for rp in rps):
         wiki_mob = {k.lower(): k for k in mon_lv}
         added = 0
-        for mob, m in json.load(open(rp, encoding="utf-8")).items():
+        for mob, m in [kv for rp in rps if os.path.exists(rp) for kv in json.load(open(rp, encoding="utf-8")).items()]:
             wm = wiki_mob.get(mob.lower(), mob)
             for gid, nm in m["d"]:
                 iname = names.get(int(gid)) or nm
