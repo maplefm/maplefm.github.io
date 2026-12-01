@@ -72,6 +72,19 @@ def lad_top(lad):
     return None
 
 
+def card_top(r):
+    """The headline grade, the same as the live card's: an equip whose typical is a clean copy's leads with Clean at
+    that typical (the card says "Typical · Clean"); any other item leads with its plain typical, like the card. The
+    busiest grade used to lead, so 76 pages said a scrolled price the card never shows: Crescent Polearm read 390K
+    against a 15K clean card (Dec 1 2026). Prices by grade stay in their own table below."""
+    if r.get("equip") and r.get("basis") == "clean" and (r.get("typ") or 0) > 0:
+        g = lad_top(r.get("lad"))
+        lo, hi = r.get("lo") or r["typ"], r.get("hi") or r["typ"]
+        if not (lo <= r["typ"] <= hi): lo = hi = r["typ"]
+        return ["Clean", "sold", lo, hi, r["typ"], (g[5] if g and str(g[0]).startswith("Clean") else 0), 0, 1]
+    return None
+
+
 # our name at the top of every item and quest card, so a screenshot of the page says where it came from
 BRAND = '<a class="pbrand" href="/"><img src="/clubfm-icon-512.png" alt="" width="20" height="20">Club FM <b>maplefm.gg</b></a>'
 
@@ -601,7 +614,7 @@ def main():
         rng = f"{meso(r['lo'])} to {meso(r['hi'])}" if r.get("hi", 0) > r.get("lo", 0) and meso(r["lo"]) != meso(r["hi"]) else meso(r["typ"])
         # equips lead with the price of the grade most copies sell at (usually Clean), not one number blending clean
         # and scrolled copies
-        top = lad_top(r.get("lad"))
+        top = card_top(r)
         if top: rng = f"{meso(top[2])} to {meso(top[3])}" if meso(top[2]) != meso(top[3]) else meso(top[4])
         mv = (r.get("mv") or [None])[0] if (top or firm(r)) else None
         chg = f'<span class="chg {"up" if mv > 0 else "down"}">{"▲" if mv > 0 else "▼"} {abs(round(mv * 100))}% in 24h</span>' if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else ""
@@ -696,7 +709,7 @@ def main():
         mid, right = (lad, eqh + guide) if lad else (guide, eqh)
         cols = [_sec(head, "head", "Price") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=6" defer></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=7" defer></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"},
             {"@type": "ListItem", "position": 2, "name": "Item prices", "item": SITE + "/items/"},
