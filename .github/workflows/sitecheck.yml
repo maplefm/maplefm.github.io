@@ -1,0 +1,36 @@
+name: Nightly site check
+# Site audit Part F (Dec 1 2026): every night the pages are built from the live data and checked the way a visitor
+# would read them. Every link lands; every quest page shows its own facts in plain words; every drop is on both the
+# monster's and the item's page; static item pages say the live card's price. A failure shows on the watchdog,
+# which DMs the admins (tools/watchdog.py EVERY).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 7 * * *"
+concurrency: sitecheck
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the pages from the live data
+        run: |
+          git fetch -q origin live
+          for f in world itemguide summary-public; do git show origin/live:data/$f.json > /tmp/$f.json; done
+          mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
+          python3 tools/itempages.py /tmp/summary-public.json /tmp/ip /tmp/itemguide.json /tmp/world.json assets/training-notes.json
+      - name: Every link lands
+        if: always()
+        run: python3 tests/links.py /tmp/ip
+      - name: Quests, monsters and drops say the same thing on every page
+        if: always()
+        run: python3 tests/sitefacts.py /tmp/ip /tmp/itemguide.json /tmp/world.json
+      - name: Static item pages show the live card's price
+        if: always()
+        run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
