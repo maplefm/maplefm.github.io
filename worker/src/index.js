@@ -53,6 +53,7 @@ export default {
     const url = new URL(req.url);
     const origin = req.headers.get("Origin") || "";
     const cors = corsHeaders(env, origin);
+    if (req.method === "OPTIONS" && PRICE_API.test(url.pathname)) return new Response(null, { status: 204, headers: PRICE_CORS });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     try {
       const r = await route(req, env, url);
@@ -118,6 +119,7 @@ async function route(req, env, url) {
   if (p === "/inbox" && req.method === "POST") return inboxPost(req, env);
   if (p === "/inbox/simple" && req.method === "POST") return inboxSimple(req, env);
   if (p === "/prices/typical" && (req.method === "GET" || req.method === "POST")) return typicalPrices(req, env, url);
+  if (PRICE_API.test(p) && req.method === "GET") return priceApi(req, env, url, p);
   if (p === "/scanners/presence" && req.method === "POST") return presencePost(req, env);
   if (p === "/scanners/presence" && req.method === "GET") return presenceGet(env);
   if (p === "/tipimg" && req.method === "POST") return tipImgPut(req, env);
@@ -642,7 +644,7 @@ async function typicalIndex(env, world) {
     const z = await zenithRows();
     if (!z.rows.length && TYPZ) return TYPZ;
     const bz = new Map();
-    z.rows.forEach((r) => { if (!(r.typ > 0)) return; const o = { name: r.item, typical: Math.round(r.typ), basis: r.basis || null, equip: !!r.equip }; bz.set(r.item.toLowerCase(), o); bz.set(shown(r.item).toLowerCase(), o); });
+    z.rows.forEach((r) => { if (!(r.typ > 0)) return; const o = { name: r.item, typical: Math.round(r.typ), basis: r.basis || null, equip: !!r.equip, sure: priceSure(r) }; bz.set(r.item.toLowerCase(), o); bz.set(shown(r.item).toLowerCase(), o); });
     TYPZ = { by: bz, updated: z.at ? new Date(z.at).toISOString() : null }; TYPZ_AT = Date.now();
     return TYPZ;
   }
@@ -652,7 +654,7 @@ async function typicalIndex(env, world) {
   const by = new Map();
   rows.forEach((r) => {
     if (!(r.typ > 0)) return;
-    const o = { name: r.item, typical: Math.round(r.typ), basis: r.basis || null, equip: !!r.equip };
+    const o = { name: r.item, typical: Math.round(r.typ), basis: r.basis || null, equip: !!r.equip, sure: priceSure(r) };
     by.set(r.item.toLowerCase(), o); by.set(shown(r.item).toLowerCase(), o);
   });
   TYPX = { by, updated: SUMMARY_AT ? new Date(SUMMARY_AT).toISOString() : null }; TYPX_AT = Date.now();
@@ -683,6 +685,67 @@ async function typicalPrices(req, env, url) {
   const H = { "Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*" };
   const note = world === "Zenith" && !ix.by.size ? { note: "no Zenith prices right now" } : {};
   return json(bulk ? Object.assign({ world, updated: ix.updated, items: out }, note) : Object.assign(out[0], note), 200, H);
+}
+
+// ---------------------------------------------------------------- price API for owner's own tools (Dec 1 2026)
+// GET /prices.json            every item: { updated, world, items: { "<game id>": { name, vendor, fm } } }
+// GET /item/<game id>.json    one item: { id, name, vendor, fm, updated, world }
+// vendor is the NPC sell price from the game files (null for Cash items), fm the board's typical price (null when
+// the board has none). ?world=zenith for Zenith. Only for owner's tools: every call sends X-API-Key, checked against
+// the PRICE_API_KEY secret, which owner sets himself in Cloudflare (Claude never sees it; several keys may be listed
+// with commas, so one can be swapped without a gap). No secret set means the API is off. Answers are built once a
+// minute per Worker copy and marked private, so no shared cache keeps a copy.
+// the same test the item pages use (item/live.js): a clean copy's price, or one from 3+ real sales that isn't
+// flagged, rough or a lead. Asks alone (a 9,999,999 Chaos scroll nobody bought) never count as an FM price.
+function priceSure(r) {
+  if (r.equip && r.basis === "clean" && r.typ > 0) return true;
+  return r.kind === "sale" && !r.check && r.conf !== "lead" && (r.salesN || 0) >= 3 && !(r.flags || []).some((f) => /^Rough price/.test(f));
+}
+const PRICE_API = /^\/(prices\.json|item\/\d{1,9}\.json)$/;
+const PRICE_CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,OPTIONS", "Access-Control-Allow-Headers": "X-API-Key", "Access-Control-Max-Age": "86400" };
+let VENDOR = null, vendorAt = 0;
+const PRICE_ALL = {};
+async function vendorRows() {
+  if (VENDOR && Date.now() - vendorAt < 3600e3) return VENDOR;
+  const r = await fetch("https://maplefm.gg/data/itemdb.json", { cf: { cacheTtl: 3600, cacheEverything: true } }).catch(() => null);
+  const d = r && r.ok ? await r.json().catch(() => null) : null;
+  if (!d || !Array.isArray(d.items)) return VENDOR;
+  // [name, id, level, jobs, cash, kind, NPC sell price, ...]; NPC price 0 means unknown, Cash items have none
+  VENDOR = d.items.map((x) => ({ id: Number(x[1]), name: String(x[0]), vendor: x[4] ? null : (Number(x[6]) > 0 ? Number(x[6]) : null) }))
+    .filter((x) => x.id > 0).sort((a, b) => a.id - b.id);
+  vendorAt = Date.now();
+  return VENDOR;
+}
+function keyOk(req, env) {
+  const got = req.headers.get("X-API-Key") || "";
+  const keys = String(env.PRICE_API_KEY || "").split(",").map((k) => k.trim()).filter((k) => k.length >= 24);
+  if (!got || !keys.length) return false;
+  const eq = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+  return keys.some((k) => eq(got, k));
+}
+async function priceApi(req, env, url, p) {
+  const H = Object.assign({ "Cache-Control": "private, max-age=60", "Vary": "X-API-Key" }, PRICE_CORS);
+  const ip = req.headers.get("CF-Connecting-IP") || "";
+  if (overLimit("pa:" + ip, 600, 600)) return json({ error: "slow down" }, 429, Object.assign({ "Retry-After": "60" }, H));
+  if (!String(env.PRICE_API_KEY || "").trim()) return json({ error: "price API is not set up yet" }, 503, H);
+  if (!keyOk(req, env)) return json({ error: "send your key in the X-API-Key header" }, 401, H);
+  const world = String(url.searchParams.get("world") || "Windia").trim().toLowerCase() === "zenith" ? "Zenith" : "Windia";
+  const [ix, items] = await Promise.all([typicalIndex(env, world), vendorRows()]);
+  if (!items) return json({ error: "item list unavailable, try again in a minute" }, 503, Object.assign({ "Retry-After": "60" }, H));
+  const fm = (name) => { const h = ix.by.get(name.toLowerCase()); return h && h.sure ? h.typical : null; };
+  const one = p.match(/^\/item\/(\d+)\.json$/);
+  if (one) {
+    const it = items.find((x) => x.id === Number(one[1]));
+    if (!it) return json({ error: "no item with that id", id: Number(one[1]) }, 404, H);
+    return json({ id: it.id, name: it.name, vendor: it.vendor, fm: fm(it.name), updated: ix.updated, world }, 200, H);
+  }
+  const c = PRICE_ALL[world];
+  if (c && c.updated === ix.updated && c.n === items.length && Date.now() - c.at < 60e3) return new Response(c.body, { status: 200, headers: Object.assign({ "Content-Type": "application/json" }, H) });
+  const out = {};
+  for (const it of items) out[it.id] = { name: it.name, vendor: it.vendor, fm: fm(it.name) };
+  const body = JSON.stringify({ updated: ix.updated, world, items: out });
+  PRICE_ALL[world] = { body, updated: ix.updated, n: items.length, at: Date.now() };
+  return new Response(body, { status: 200, headers: Object.assign({ "Content-Type": "application/json" }, H) });
 }
 
 // ---------------------------------------------------------------- scanner presence (owner's request, Nov 28 2026)

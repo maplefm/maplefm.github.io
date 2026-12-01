@@ -1,0 +1,43 @@
+// The price API for owner's own tools (Dec 1 2026): GET /prices.json and /item/<id>.json on api.maplefm.gg, only with
+// the right X-API-Key (the PRICE_API_KEY secret owner sets himself), vendor from the game files, fm the board's
+// typical or null, private caching, and a CORS preflight that lets the key header through.
+import worker from "../worker/src/index.js";
+let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
+const KEY = "k".repeat(40), KEY2 = "z".repeat(32);
+const itemdb = { items: [["Pan Lid", 1092002, 10, 0, 0, 12, 2000, { WDEF: 44 }], ["Blue Snail Shell", 4000002, 0, 0, 0, 31, 2], ["Battle Scar", 1017000, 0, 0, 1, 0, 0], ["Mystery Thing", 4999999, 0, 0, 0, 31, 0], ["Chaos Scroll Thing", 2049999, 0, 0, 0, 40, 0], ["Rough One", 4000999, 0, 0, 0, 31, 5]] };
+const summary = { at: 1796155200000, rows: [{ item: "Pan Lid", typ: 55000.4, basis: "clean", equip: true }, { item: "Blue Snail Shell", typ: 50, kind: "sale", salesN: 40 }, { item: "Battle Scar", typ: 699999, kind: "sale", salesN: 4 }, { item: "Chaos Scroll Thing", typ: 9999999, kind: "ask", salesN: 0 }, { item: "Rough One", typ: 5000, kind: "sale", salesN: 9, flags: ["Rough price: few sales"] }] };
+globalThis.fetch = async (u) => /itemdb\.json/.test(String(u)) ? new Response(JSON.stringify(itemdb)) : /summary/.test(String(u)) ? new Response(JSON.stringify(summary)) : new Response("", { status: 404 });
+const kv = { get: async () => null, put: async () => {}, delete: async () => {} };
+const env = { PRICE_API_KEY: KEY + ", " + KEY2, ACCOUNTS: kv, SITE: "https://maplefm.gg" };
+const call = (path, h = {}, e = env, method = "GET") => worker.fetch(new Request("https://api.maplefm.gg" + path, { method, headers: Object.assign({ "CF-Connecting-IP": "1.2.3.4" }, h) }), e);
+let r = await call("/prices.json");
+ok("no key: 401", r.status === 401, r.status);
+r = await call("/prices.json", { "X-API-Key": "wrong".repeat(8) });
+ok("wrong key: 401", r.status === 401, r.status);
+r = await call("/prices.json", { "X-API-Key": KEY }, Object.assign({}, env, { PRICE_API_KEY: "" }));
+ok("no secret set: API is off (503)", r.status === 503, r.status);
+r = await call("/prices.json?key=" + KEY);
+ok("a key in the address is not accepted", r.status === 401, r.status);
+r = await call("/prices.json", { "X-API-Key": KEY });
+let j = await r.json();
+ok("right key: 200", r.status === 200, r.status);
+ok("the asked shape", j.updated === new Date(summary.at).toISOString() && JSON.stringify(j.items["1092002"]) === JSON.stringify({ name: "Pan Lid", vendor: 2000, fm: 55000 }) && JSON.stringify(j.items["4000002"]) === JSON.stringify({ name: "Blue Snail Shell", vendor: 2, fm: 50 }), j);
+ok("Cash item: vendor null, fm its price", j.items["1017000"].vendor === null && j.items["1017000"].fm === 699999, j.items["1017000"]);
+ok("no price yet: fm null; unknown NPC price: vendor null", j.items["4999999"].fm === null && j.items["4999999"].vendor === null, j.items["4999999"]);
+ok("every item listed", Object.keys(j.items).length === 6, Object.keys(j.items));
+ok("asks only, no sales: fm null, never the asking price", j.items["2049999"].fm === null, j.items["2049999"]);
+ok("a rough price: fm null", j.items["4000999"].fm === null, j.items["4000999"]);
+ok("private cache, CORS open", r.headers.get("Cache-Control") === "private, max-age=60" && r.headers.get("Access-Control-Allow-Origin") === "*", [...r.headers]);
+r = await call("/prices.json", { "X-API-Key": KEY2 });
+ok("a second key works too, for swapping keys", r.status === 200, r.status);
+r = await call("/item/1092002.json", { "X-API-Key": KEY }); j = await r.json();
+ok("one item", r.status === 200 && j.id === 1092002 && j.name === "Pan Lid" && j.vendor === 2000 && j.fm === 55000 && j.world === "Windia", j);
+r = await call("/item/123.json", { "X-API-Key": KEY });
+ok("unknown id: 404", r.status === 404, r.status);
+r = await call("/item/1092002.json");
+ok("one item needs the key too", r.status === 401, r.status);
+r = await call("/prices.json", { "Origin": "https://script.google.com", "Access-Control-Request-Headers": "x-api-key" }, env, "OPTIONS");
+ok("preflight lets X-API-Key through", r.status === 204 && /X-API-Key/.test(r.headers.get("Access-Control-Allow-Headers") || ""), [...r.headers]);
+r = await call("/prices.json", { "X-API-Key": "k".repeat(39) }, Object.assign({}, env, { PRICE_API_KEY: "k".repeat(10) }));
+ok("a short secret is never accepted", r.status === 401, r.status);
+process.exit(fails ? 1 : 0);

@@ -130,7 +130,7 @@ jobs:
           node tests/buyer-focus.mjs
           node tests/buyer-focus-ux.cjs chromium
       - name: GET /scan/hunt lists equipment still up with no stats read
-        run: python3 tests/scan-hunt.py && node tests/scan-hunt-worker.mjs
+        run: python3 tests/scan-hunt.py && node tests/scan-hunt-worker.mjs && node tests/price-api-worker.mjs
       - name: The pump reads the whole Worker inbox, past 100,000 posts
         run: python3 tests/inbox-pull.py
       - name: A scanner's lost world label never puts another world's shops on Windia
