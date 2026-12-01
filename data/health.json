@@ -1,5 +1,5 @@
 {
- "at": 1796084789348,
+ "at": 1796087891503,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -71,33 +71,33 @@
    "unread_rate24": null
   },
   "meisvanni-551f": {
-   "rows24": 6677,
-   "room24": 6676,
-   "ch24": 6677,
-   "rows7": 8340,
-   "room7": 8310,
+   "rows24": 8720,
+   "room24": 8719,
+   "ch24": 8720,
+   "rows7": 10383,
+   "room7": 10353,
    "late7": 25,
    "chat24": 0,
-   "last": 1796084659,
+   "last": 1796087769,
    "ver": "2026.11.21.1",
-   "eq24": 3115,
-   "equnread24": 2370,
+   "eq24": 4167,
+   "equnread24": 3284,
    "equnread_items": {
-    "Emerald Earrings": 75,
-    "Blue Sauna Robe": 39,
-    "Blue Arten": 35,
-    "Work Gloves": 31,
-    "Red Viper": 31,
-    "Olympus": 28,
-    "Pansy Earrings": 26,
-    "Stolen Fence": 25
+    "Emerald Earrings": 100,
+    "Blue Sauna Robe": 54,
+    "Blue Arten": 46,
+    "Red Viper": 44,
+    "Pansy Earrings": 41,
+    "Work Gloves": 39,
+    "Olympus": 37,
+    "Dark Cleave": 35
    },
-   "lag_median_min": 2.8,
+   "lag_median_min": 2.9,
    "room_rate24": 1.0,
-   "room_rate7": 0.996,
-   "late_share7": 0.003,
+   "room_rate7": 0.997,
+   "late_share7": 0.002,
    "behind": null,
-   "unread_rate24": 0.761
+   "unread_rate24": 0.788
   },
   "Guest-2224": {
    "rows24": 0,
@@ -220,16 +220,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 33403,
-   "room24": 33403,
-   "ch24": 33403,
-   "rows7": 97790,
-   "room7": 97155,
+   "rows24": 36005,
+   "room24": 36005,
+   "ch24": 36005,
+   "rows7": 101723,
+   "room7": 101088,
    "late7": 0,
    "chat24": 0,
-   "last": 1796084667,
+   "last": 1796087778,
    "ver": "",
-   "eq24": 12548,
+   "eq24": 13656,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -290,24 +290,24 @@
   }
  },
  "stream": {
-  "age_h": 0.7,
+  "age_h": 0.5,
   "service": "active",
   "watching": 10,
-  "live_classic": 67,
-  "shops_last_hour": 236
+  "live_classic": 77,
+  "shops_last_hour": 17
  },
  "unread": {
-  "eq24": 17231,
-  "equnread24": 3530,
-  "rate24": 0.205,
+  "eq24": 19391,
+  "equnread24": 4444,
+  "rate24": 0.229,
   "tools": {
    "FM Watcher 2026.11.21.1": {
-    "eq24": 4683,
-    "equnread24": 3530,
-    "unread_rate24": 0.754
+    "eq24": 5735,
+    "equnread24": 4444,
+    "unread_rate24": 0.775
    },
    "partner tool": {
-    "eq24": 12548,
+    "eq24": 13656,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -340,10 +340,10 @@
    "incomplete upload": 1021
   },
   "2026-12-01": {
-   "bad row: 7dae (p range)": 4357,
-   "bad row: f357 (s long)": 12,
-   "day cap: 7dae": 3132312,
-   "incomplete upload": 16
+   "bad row: 7dae (p range)": 13137,
+   "bad row: f357 (s long)": 36,
+   "day cap: 7dae": 9396936,
+   "incomplete upload": 48
   }
  },
  "rejects": {
@@ -487,7 +487,7 @@
   }
  },
  "flags": [
-  "meisvanni-551f: 76% of equipment rows came in with no stats read in the last 24 hours (2370 of 3115). Most: Emerald Earrings 75, Blue Sauna Robe 39, Blue Arten 35, Work Gloves 31",
+  "meisvanni-551f: 79% of equipment rows came in with no stats read in the last 24 hours (3284 of 4167). Most: Emerald Earrings 100, Blue Sauna Robe 54, Blue Arten 46, Red Viper 44",
   "smurp: 74% of equipment rows came in with no stats read in the last 24 hours (1160 of 1568). Most: Blue Sauna Robe 34, Emerald Earrings 34, Work Gloves 21, Blue Sergeant 19",
   "smurp: 6.4% of rows reached us over an hour late this week"
  ]
