@@ -720,6 +720,134 @@
     }
    },
    "map_rate_source": "Map monster rate (mobRate) before and after v2.0.0 from MetaRoad's client database (metaroad.gg, Nov 19); its 27 old values match the maplestory.io MCW/1 game files exactly. henesys.gg lists the same 27 maps and gives monsters up for one player on 7: six scale the same as these rates (Ant Tunnel Park 40 to 26, Dangerous Steam 36 to 21, Henesys Hunting Ground I 30 to 18, Snail Hunting Ground II 35 to 17, Construction Site North of Kerning City 34 to 17, The Field West of Amherst 37 to 21). The Tunnel That Lost Light I disagrees (henesys.gg 40 to 26, the same line as Ant Tunnel Park; MetaRoad 0.8 to 0.3); MetaRoad's value is used. Applies while maplestory.io serves MCW/1."
+  },
+  {
+   "version": "2.1.0",
+   "date": "2026-11-24",
+   "source": "https://www.nexon.com/maplestory/news/maintenance/49052/scheduled-maintenance-november-24-2026",
+   "about": "Read from Nexon's notice by hand on Dec 1 2026. Lorang and Clang physical defense 20 to 10; Turkey (Escaped Thanksgiving Turkey event) level 20 to 10, EXP 64 to 33, HP 18,550 to 3,440, attack 86 to 24; monster spawn rates on 12 maps 'lower than intended' fixed, with no numbers.",
+   "mobs": {
+    "36": {
+     "physicalDefense": [
+      20,
+      10
+     ],
+     "name": "Lorang"
+    },
+    "44": {
+     "physicalDefense": [
+      20,
+      10
+     ],
+     "name": "Clang"
+    },
+    "900001": {
+     "level": [
+      20,
+      10
+     ],
+     "exp": [
+      64,
+      33
+     ],
+     "maxHP": [
+      18550,
+      3440
+     ],
+     "physicalDamage": [
+      86,
+      24
+     ],
+     "name": "Turkey"
+    }
+   },
+   "map_rate_fixed": {
+    "10005076": {
+     "name": "The Tunnel That Lost Light I",
+     "mobRate": [
+      0.3,
+      0.8
+     ]
+    },
+    "10005065": {
+     "name": "Dangerous Steam",
+     "mobRate": [
+      0.4,
+      0.7
+     ]
+    },
+    "10005070": {
+     "name": "Ant Tunnel Park",
+     "mobRate": [
+      0.5,
+      0.8
+     ]
+    },
+    "10005063": {
+     "name": "Ant Tunnel IV",
+     "mobRate": [
+      0.4,
+      0.6
+     ]
+    },
+    "10005060": {
+     "name": "Ant Tunnel I",
+     "mobRate": [
+      0.5,
+      0.6
+     ]
+    },
+    "10005062": {
+     "name": "Ant Tunnel III",
+     "mobRate": [
+      0.5,
+      0.6
+     ]
+    },
+    "10005066": {
+     "name": "Deep Ant Tunnel I",
+     "mobRate": [
+      0.5,
+      0.6
+     ]
+    },
+    "10005067": {
+     "name": "Deep Ant Tunnel II",
+     "mobRate": [
+      0.5,
+      0.6
+     ]
+    },
+    "10005090": {
+     "name": "Drake's Meal Table",
+     "mobRate": [
+      0.5,
+      0.6
+     ]
+    },
+    "10005077": {
+     "name": "The Tunnel That Lost Light II",
+     "mobRate": [
+      0.5,
+      0.6
+     ]
+    },
+    "10005100": {
+     "name": "Another Path",
+     "mobRate": [
+      0.7,
+      0.8
+     ]
+    },
+    "10005061": {
+     "name": "Ant Tunnel II",
+     "mobRate": [
+      0.7,
+      0.8
+     ]
+    }
+   },
+   "map_rate_fixed_note": "Nexon's v2.1.0 notes say these 12 maps' spawn rates were lower than intended since Nov 18 and are fixed, without a number. Each is one of the 27 maps v2.0.0 cut; the rate before the cut (MetaRoad's client database, matching the MCW/1 game files) is used as the fixed rate, and the map pages say Nexon gave no number. Confirm by counting monsters up in game; replace with the real rate once the game files or Nexon publish it."
   }
  ]
 }
