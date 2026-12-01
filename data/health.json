@@ -1,5 +1,5 @@
 {
- "at": 1796135831722,
+ "at": 1796141492053,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -34,8 +34,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 37277,
-   "room7": 37004,
+   "rows7": 36260,
+   "room7": 35987,
    "late7": 0,
    "chat24": 0,
    "last": 1795808124,
@@ -45,7 +45,7 @@
    "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
-   "room_rate7": 0.993,
+   "room_rate7": 0.992,
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": null
@@ -220,16 +220,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 34577,
-   "room24": 34577,
-   "ch24": 34577,
+   "rows24": 34300,
+   "room24": 34300,
+   "ch24": 34300,
    "rows7": 122282,
    "room7": 121647,
    "late7": 0,
    "chat24": 0,
-   "last": 1796135522,
+   "last": 1796141372,
    "ver": "",
-   "eq24": 13728,
+   "eq24": 13636,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -290,16 +290,16 @@
   }
  },
  "stream": {
-  "age_h": 0.7,
+  "age_h": 0.3,
   "service": "active",
   "watching": 10,
-  "live_classic": 44,
-  "shops_last_hour": 898
+  "live_classic": 43,
+  "shops_last_hour": 751
  },
  "unread": {
-  "eq24": 16405,
+  "eq24": 16313,
   "equnread24": 2167,
-  "rate24": 0.132,
+  "rate24": 0.133,
   "tools": {
    "FM Watcher 2026.11.21.1": {
     "eq24": 2677,
@@ -307,7 +307,7 @@
     "unread_rate24": 0.809
    },
    "partner tool": {
-    "eq24": 13728,
+    "eq24": 13636,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -340,15 +340,15 @@
    "incomplete upload": 1021
   },
   "2026-12-01": {
-   "bad row: 7dae (p range)": 177454,
-   "bad row: f357 (s long)": 624,
-   "day cap: 7dae": 115196655,
-   "incomplete upload": 548
+   "bad row: 7dae (p range)": 198984,
+   "bad row: f357 (s long)": 699,
+   "day cap: 7dae": 129611199,
+   "incomplete upload": 608
   }
  },
  "rejects": {
   "2026-12-01": {
-   "simple: slow down": 80
+   "simple: slow down": 256
   },
   "2026-11-30": {
    "simple: slow down": 1277
@@ -490,6 +490,6 @@
   "meisvanni-551f: 85% of equipment rows came in with no stats read in the last 24 hours (1511 of 1775). Most: Emerald Earrings 40, Pansy Earrings 29, Blue Sauna Robe 27, Red Viper 22",
   "smurp: 73% of equipment rows came in with no stats read in the last 24 hours (656 of 902). Most: Emerald Earrings 20, Blue Sauna Robe 17, Work Gloves 14, Bazlud 9",
   "smurp: 6.4% of rows reached us over an hour late this week",
-  "Worker turned away 80 uploads on 2026-12-01: simple: slow down 80"
+  "Worker turned away 256 uploads on 2026-12-01: simple: slow down 256"
  ]
 }
