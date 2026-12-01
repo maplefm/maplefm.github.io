@@ -335,6 +335,20 @@
     // each one costs its kill time, or BLOCK seconds of stepping around it when killing it takes longer, and gives its
     // EXP only when it dies within that. The map's entry names it (h.slow) so players know what's in the way.
     var HIT_BAR = 0.8, KILL_BAR = 8, BLOCK = 12;
+    // walking, checked against owner's real runs (data/trainruns.json, set by the training page): each run's real time
+    // between kills over a whole session, town trips for potions included, over what the model said. Ranged and melee
+    // are calibrated apart, since a ranged class reaches the next monster sooner. 1 (the simulator as is) until a run
+    // of that kind exists.
+    // EXP a kill gets the same check: the real EXP a kill over what the map's spawn mix says (a player doesn't reach
+    // every spawn point equally, and the game may give less EXP for monsters far under you).
+    var WALKCAL = { far: 1, near: 1, expFar: 1, expNear: 1 };
+    // from data/trainruns.json's runs: the middle run of each kind sets walking (ranged, melee) and EXP a kill
+    function calFromRuns(runs) {
+      var cal = { far: [], near: [], expFar: [], expNear: [] }, mid = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; };
+      (runs || []).forEach(function (r) { var md = r.model || {}, k = r.per_hour && r.per_hour.kills, ek = r.per_kill && r.per_kill.exp; if (k > 0 && md.walk_s > 0 && md.kill_s >= 0) cal[r.ranged ? "far" : "near"].push((3600 / k - md.kill_s) / md.walk_s); if (ek > 0 && md.exp_kill > 0) cal[r.ranged ? "expFar" : "expNear"].push(ek / md.exp_kill); });
+      return setWalkCal({ far: mid(cal.far), near: mid(cal.near), expFar: mid(cal.expFar), expNear: mid(cal.expNear) });
+    }
+    function setWalkCal(c) { ["far", "near", "expFar", "expNear"].forEach(function (k) { var v = c && +c[k]; if (v > 0) WALKCAL[k] = Math.min(1.5, Math.max(0.5, v)); }); return WALKCAL; }
     function mapHour(b, m, mobs) {
       var rows = [], all = 0;
       (m.mobs || []).forEach(function (x) { var mb = mobs[x[0]]; if (!mb || mb.boss || !mb.hp) return; all += x[1]; rows.push({ name: x[0], n: x[1], mob: mb, r: best(b, mb) }); });
@@ -358,7 +372,8 @@
       // read the whole map; otherwise the old estimate, shorter on busy maps
       var main = null; rows.forEach(function (row) { if (row.ok && (!main || row.n > main.n)) main = row; });
       var far = !!(main && main.r && main.r.atk && (main.r.atk.kind === "m" || /^(Bow|Crossbow|Claw)$/.test(main.r.atk.w || "")));
-      var walk = m.walk && m.walk.length === 2 ? m.walk[far ? 1 : 0] : 0.8 + 12 / Math.sqrt(all * sf), cap = 0;
+      exp *= WALKCAL[far ? "expFar" : "expNear"];   // each kind tuned from its own runs
+      var walk = (m.walk && m.walk.length === 2 ? m.walk[far ? 1 : 0] : 0.8 + 12 / Math.sqrt(all * sf)) * WALKCAL[far ? "far" : "near"], cap = 0;
       rows.forEach(function (row) { if (!row.count) return; var rt = m.respawn && typeof m.respawn === "object" ? m.respawn[row.name] : 0; cap += (rt ? row.n * 3600 / Math.max(rt, 7.56) : row.n * 0.75 * 3600 / 7.56) * sf; });
       var kph = Math.min(3600 / (ks + walk), cap * 0.8);
       out.exp = exp; out.ks = ks; out.walk = walk; out.walkSim = !!(m.walk && m.walk.length === 2); out.far = far; out.cap = cap * 0.8; out.capped = 3600 / (ks + walk) > cap * 0.8; out.kph = kph; out.eph = kph * exp; out.reach = tot;
@@ -396,7 +411,7 @@
       return a + el + (r.hc < 1 ? " · " + Math.round(r.hc * 100) + "% hit" : "") + " · " + h.all + " spawns" + (h.capped ? " · respawn-limited" : "") + (slow ? " · watch for " + slow : "");
     }
 
-    return { BLOCK: BLOCK, JOBS: JOBS, BUILDS: BUILDS, buildTypes: buildTypes, isSwap: isSwap, baseType: baseType, jobName: jobName, typical: typical, mapHour: mapHour, rankMaps: rankMaps, why: why, HIT_BAR: HIT_BAR, KILL_BAR: KILL_BAR, HIT_BAR: HIT_BAR, KILL_BAR: KILL_BAR, typicalSkills: typicalSkills, acc: acc, attacks: attacks, onMob: onMob, best: best,
+    return { calFromRuns: calFromRuns, setWalkCal: setWalkCal, WALKCAL: WALKCAL, BLOCK: BLOCK, JOBS: JOBS, BUILDS: BUILDS, buildTypes: buildTypes, isSwap: isSwap, baseType: baseType, jobName: jobName, typical: typical, mapHour: mapHour, rankMaps: rankMaps, why: why, HIT_BAR: HIT_BAR, KILL_BAR: KILL_BAR, HIT_BAR: HIT_BAR, KILL_BAR: KILL_BAR, typicalSkills: typicalSkills, acc: acc, attacks: attacks, onMob: onMob, best: best,
       hitChance: hitChance, accNeeded: accNeeded, elemMult: elemMult, gapMult: gapMult, actionMs: actionMs, FRAMES: FRAMES, weaponAt: weaponAt, swapLevel: swapLevel, skill: sk };
   }
 

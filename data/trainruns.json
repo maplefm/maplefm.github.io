@@ -1,10 +1,34 @@
 {
- "about": "Real training runs owner sends (Nov 30 2026 on), to check the training page's model (map.html, assets/classic-dmg.js mapHour). One entry per run, as read off his EXP tracker; model numbers are what the page worked out for the same level, job and map on the day it was logged.",
+ "about": "Real training runs owner sends (Nov 30 2026 on). Numbers are for the whole session as read off his EXP tracker, town trips for potions included. The training page (map.html) uses them to tune walking time: (3600 / kills an hour - model kill_s) / model walk_s, the middle run of each kind (ranged true or false). model: what the page worked out for the same level, job and map before tuning, from the simulator's walk.",
  "runs": [
-  {"logged": "2026-11-30", "map": "West Rocky Mountain III", "level": 44, "job": "Assassin", "note": "one-hitting every mob",
-   "hours": 10.97, "exp": 373400, "mesos": 359500, "mobs": 17900,
-   "per_hour": {"exp": 33900, "mesos": 21600, "kills": 1630},
-   "per_kill": {"exp": 20.9, "mesos": 20.1},
-   "model": {"kills": 1324, "exp_hr": 31686, "exp_kill": 23.9, "meso_kill": 20.6, "kill_s": 0.6, "walk_s": 2.12}}
+  {
+   "logged": "2026-11-30",
+   "map": "West Rocky Mountain III",
+   "level": 44,
+   "job": "Assassin",
+   "note": "one-hitting every mob; includes walking back to town for potions",
+   "hours": 10.97,
+   "exp": 373400,
+   "mesos": 359500,
+   "mobs": 17900,
+   "per_hour": {
+    "exp": 33900,
+    "mesos": 21600,
+    "kills": 1630
+   },
+   "per_kill": {
+    "exp": 20.9,
+    "mesos": 20.1
+   },
+   "model": {
+    "kills": 1324,
+    "exp_hr": 31686,
+    "exp_kill": 23.9,
+    "meso_kill": 20.6,
+    "kill_s": 0.6,
+    "walk_s": 2.12
+   },
+   "ranged": true
+  }
  ]
 }

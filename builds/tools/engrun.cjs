@@ -7,6 +7,8 @@ const ROOT = path.join(__dirname, "..", "..");
 const CD = require(path.join(ROOT, "assets", "classic-dmg.js"));
 const D = JSON.parse(fs.readFileSync(path.join(ROOT, "assets", "classic-skills.json"), "utf8"));
 const E = CD.Engine(D);
+// owner's real runs tune walking time and EXP a kill, the same as the training page (data/trainruns.json)
+try { E.calFromRuns(JSON.parse(fs.readFileSync(path.join(ROOT, "data", "trainruns.json"), "utf8")).runs); } catch (e) {}
 const CH = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const W = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 const dps = (o) => o.avgHit * o.lines / o.ms * 1000;
