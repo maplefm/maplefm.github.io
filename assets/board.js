@@ -884,6 +884,15 @@
     // as "1 for 133,333" is a misread bundle size; equipment never comes in bundles.
     var oneSeen = {}, bundleSeen = {};
     ordered.forEach(function (s) { s.rows.forEach(function (r) { var k = String(r.s).toLowerCase() + "|" + canon(r.i).n + "|" + r.p; if ((r.q || 1) === 1) oneSeen[k] = 1; else if (r.q >= 50) bundleSeen[k] = Math.max(bundleSeen[k] || 0, r.q); }); });
+    // An item's usual bundle (Nov 30 2026, Black Friday Mystery Fashion Crate): crates sell in stacks of 11, and the
+    // reader sometimes takes "11" for "1", so a stack at 1.2M became one crate at 1.2M. When an item is seen in the same
+    // small bundle size 4+ times, a "1 for" listing priced over 4 times that bundle's price each, and right for the
+    // whole bundle (half to double its price each), is that bundle. Only for items worth 10K+ each: cheap Etc items
+    // (screws, leather) have real singles priced all over the place.
+    var bq = {};
+    ordered.forEach(function (s) { if (/chat/.test(s.src || "")) return; s.rows.forEach(function (r) { var q = r.q || 1; if (q < 2 || q >= 50 || !(r.p > 0)) return; var n = snapScroll(canon(r.i).n), b = bq[n] || (bq[n] = {}); (b[q] || (b[q] = [])).push(r.p / q); }); });
+    var usualBundle = {};
+    Object.keys(bq).forEach(function (n) { var best = 0, bn = 0; Object.keys(bq[n]).forEach(function (q) { if (bq[n][q].length > bn) { bn = bq[n][q].length; best = +q; } }); if (bn >= 4 && median(bq[n][best]) >= 10000) usualBundle[n] = { n: best, each: median(bq[n][best]) }; });
     var latest = ordered.length ? Date.parse(ordered[0].at) : now;
     // One player, one name: IGNs don't care about case, and the reader mixes up look-alike letters
     // (I l i, rn m, vv w, v w, t f). Every spelling of the same name goes under the one seen most.
@@ -915,6 +924,7 @@
         if (qty === 1 && bundleSeen[sl + "|" + name + "|" + r.p] && canStack(name, cat0)) qty = bundleSeen[sl + "|" + name + "|" + r.p];
         else if (qty > 1 && qty < 50 && (oneSeen[sl + "|" + name + "|" + r.p] || !canStack(name, cat0))) qty = 1;
         else if (qty >= 50 && !canStack(name, cat0)) qty = 1;
+        else if (qty === 1 && usualBundle[name] && canStack(name, cat0)) { var ub = usualBundle[name], pe = r.p / ub.n; if (r.p > ub.each * 4 && pe >= ub.each / 2 && pe <= ub.each * 2) qty = ub.n; }
         var key = r.s + "|" + name + "|" + r.p + "|" + qty + "|" + (r.k || "");
         if (!chat && r.k !== "b") {
           var g = G[key]; if (!g) { g = G[key] = { obs: {}, x: null }; GO.push(key); }
