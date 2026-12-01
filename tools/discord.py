@@ -883,6 +883,9 @@ def job_deals(data_dir, summary_path, state_path):
     partner = partner_names(data_dir)
     def may_ping(who):
         k = f"{day}|{str(who).lower()}"
+        # the partner has no daily cap (owner, Dec 1 2026): he is the main scanner and never paid, and his 12th deal at
+        # 01:53 UTC left Mega Deals silent for the rest of the day
+        if str(who).lower() in partner: return True
         return str(who).lower() in trust and pinged.get(k, 0) < PING_CAP
     # everyone asking for each item in the last day: a price 3+ other sellers also ask is the going rate, not a deal
     asks, docs, chats = {}, [], []
