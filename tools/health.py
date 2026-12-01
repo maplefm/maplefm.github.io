@@ -108,7 +108,10 @@ def main():
     cur = (load(sys.argv[3], {}) if len(sys.argv) > 3 else {}) or {}
     hist = [h.get("version") for h in cur.get("history", [])] or [cur.get("version")]
     docs = load(os.path.join(data, "inbox.json"), [])
-    state = load(os.path.join(data, "inbox_state.json"), {})
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import statefile
+        state = statefile.load(os.path.join(data, "inbox_state.json"))
+    except Exception: state = {}
     now = time.time(); day, week = now - 86400, now - 7 * 86400
     EQ = equips(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     S, TOOLS = {}, {}

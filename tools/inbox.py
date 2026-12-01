@@ -7,6 +7,8 @@ watchers post whole snapshots; both work). STATE.json is the lasting copy: every
 sheet can be cleared once rows are in. OUT.json is the site's copy, one document per watcher, day and kind.
 """
 import sys, os, time, io, csv, json, re, zlib, base64, datetime, urllib.request, hmac, hashlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import statefile
 
 SHEET = "1zRYcSOQPakMtCUQ8dtZX_BcKxVm7YIBbmuEmsi0SG3Q"
 GID = "19216923"
@@ -517,15 +519,14 @@ def main():
         except Exception:
             pass
     state = {"ids": {}}
-    if statep and os.path.exists(statep):
-        try:
-            state = json.load(open(statep, encoding="utf-8"))
-        except Exception:
-            pass
+    # one file per scanner (tools/statefile.py, Dec 1 2026: the single file reached 95 of GitHub's 100 MB). A state
+    # that is there but can't be read stops the run: starting from empty would throw away every scanner's history
+    if statep and statefile.exists(statep):
+        state = statefile.load(statep)
     state = merge(state, fetch_rows(), block)
     if PULL: state["pull"] = dict(PULL)
     if statep:
-        json.dump(state, open(statep, "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False, sort_keys=True)
+        statefile.save(statep, state)
     docs = publish(state)
     json.dump(docs, open(out, "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
     for w in WORLDS:                                       # data/inbox-zenith.json, written even when empty

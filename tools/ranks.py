@@ -109,7 +109,9 @@ def main():
     # that scanner id is now (its current name in the inbox), and the same days logged under the bare name during the
     # clash are the same scans, so they come off the bare name (Yint showed Zik's PC's first day twice, as Yint and as
     # Yint-3a3a, plus Yint-85ee for Yint's own days)
-    try: ids = json.load(open(os.path.join(data_dir, "inbox_state.json"), encoding="utf-8")).get("ids") or {}
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import statefile
+        ids = statefile.load(os.path.join(data_dir, "inbox_state.json")).get("ids") or {}
     except Exception: ids = {}
     owner = {h[:4]: (links.get(h[:4]) or v.get("nm") or "") for h, v in ids.items()}
     OWNER.update(owner)
