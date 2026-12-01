@@ -17,7 +17,11 @@ ok("11 Forgotten Hollow monsters released", len(rel) == 11 and rel.get(58) == ("
 dc = gamepatch.defense_changed()
 ok("no defense held back now that the v2.0 numbers are out", dc == {}, dc)
 # Nov 19: the wiki published v2.0 defense; it applies only over the old game-file value
-ok("Lorang gets its v2.0 defense", gamepatch.mob(36, {"physicalDefense": 0, "magicDefense": 30}) == {"physicalDefense": 20, "magicDefense": 10})
+ok("Lorang gets its v2.0 defense, then v2.1.0's 10", gamepatch.mob(36, {"physicalDefense": 0, "magicDefense": 30}) == {"physicalDefense": 10, "magicDefense": 10})
+ok("Lorang on the 1.2 game files gets v2.1.0's 10", gamepatch.mob(36, {"physicalDefense": 20, "magicDefense": 10}) == {"physicalDefense": 10, "magicDefense": 10})
+ok("Turkey gets v2.1.0's numbers", gamepatch.mob(900001, {"level": 20, "exp": 64, "maxHP": 18550, "physicalDamage": 86}) == {"level": 10, "exp": 33, "maxHP": 3440, "physicalDamage": 24})
+ok("Ant Tunnel Park's low spawns are fixed at the rate before Nov 18", gamepatch.map_fixed(10005070) == (0.8, "2026-11-24"))
+ok("a cut map v2.1.0 didn't name keeps its cut", gamepatch.map_fixed(41) is None)
 ok("Red Snail magic defense 30 to 15", gamepatch.mob(5, {"physicalDefense": 0, "magicDefense": 30})["magicDefense"] == 15)
 ok("newer game files win", gamepatch.mob(36, {"physicalDefense": 7, "magicDefense": 8}) == {"physicalDefense": 7, "magicDefense": 8})
 ok("26 monsters changed, Echopus, Rafflesia and Rotten Mushmom already right", len([k for p in gamepatch.patches() if p.get("version") == "2.0.0" for k in p.get("mobs", {})]) == 26)
