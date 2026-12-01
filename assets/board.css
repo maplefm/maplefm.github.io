@@ -1982,3 +1982,7 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 #mega-view .mg-up { color: var(--good, #2fbf71); font-weight: 700; }
 #mega-view .mg-gone { color: var(--muted); }
 #mega-view .mg-sold { color: var(--muted); text-decoration: line-through; }
+#mega-view td.it { display: flex; align-items: center; gap: 10px; min-width: 220px; }
+#mega-view .mg-ic { width: 32px; height: 32px; object-fit: contain; flex: none; image-rendering: pixelated; }
+#mega-view .mg-where { white-space: nowrap; }
+#mega-view .mg-where b { margin-right: 8px; }
