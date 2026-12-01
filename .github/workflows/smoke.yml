@@ -51,6 +51,8 @@ jobs:
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
+      - name: Quests, monsters and drops say the same thing on every page
+        run: python3 tests/sitefacts.py /tmp/ip /tmp/itemguide.json /tmp/world.json
       # Nov 28 2026: the accuracy report counts rows by the board's own limits; fixed cases catch a limit that drifts
       - name: Accuracy checks
         run: python3 tests/accuracy.py
