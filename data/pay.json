@@ -35,5 +35,6 @@
  "off_ladder_names": [
   "VioletScanner",
   "Partner"
- ]
+ ],
+ "crew": {"on": true, "from": "2026-12-07", "slice": 50, "depth": 2, "legs": false}
 }
