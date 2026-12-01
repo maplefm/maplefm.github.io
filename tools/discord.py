@@ -840,7 +840,12 @@ def who_caught(docs, d):
 MEGA_WORD = {"sm": "smega", "m": "megaphone", "im": "item megaphone"}
 
 def _gnorm(x):
-    return re.sub(r"\s+", " ", str(x or "").lower().replace("clean, ", "").replace("clean ", "").strip(" ,"))
+    g = re.sub(r"\s+", " ", str(x or "").lower().strip(" ,"))
+    # a copy's own line and the board's grade table name the same grades differently (Nov 30 2026: a failed Emerald
+    # Earrings, "1 of 5 slots used, 0 passed", posted at 33K against a 75K line while the table had 8K from 18 sales)
+    if re.match(r"\d+ of \d+ slots used, 0 passed", g) or g == "slots used, no gain": return "slots used, no gain"
+    if g in ("clean, base stats", "base stats", "clean"): return "clean"
+    return g.replace("clean, ", "").replace("clean ", "").strip(" ,")
 
 
 def line_held(it, d):
