@@ -23,7 +23,8 @@ def names():
     """the watcher's picture id is a hash of its inbox id; map it back to the scanner name"""
     out = {}
     try:
-        ids = json.load(open(os.path.join(D, "inbox_state.json"), encoding="utf-8")).get("ids", {})
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import statefile
+        ids = statefile.load(os.path.join(D, "inbox_state.json")).get("ids", {})
         for sid, me in ids.items():
             out[hashlib.sha256(("fm-inbox:" + sid).encode()).hexdigest()[:16]] = me.get("nm") or sid[:4]
     except Exception:
