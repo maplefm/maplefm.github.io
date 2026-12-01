@@ -110,6 +110,12 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   const Z = await pickListing(zp, WIN); await z0.close();
   ok("found a Zenith listing to link to", !!Z, JSON.stringify(Z));
   if (Z) for (const [extra, name] of [["&w=zenith&ref=dc-mega-zenith", "Zenith link"], ["", "old link, no world"]]) {
+    // the listing is live data: one that closed since it was picked would read as a wrong landing (Dec 1 2026), so
+    // it is checked again just before each link and swapped for a fresh one when it's gone
+    { const zc = await b.newContext(); await quiet(zc); await local(zc); const zq = await zc.newPage(); await zq.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" }); await ready(zq); await zq.waitForTimeout(3000);
+      const still = await zq.evaluate((z) => { const i = window.fmD().list.find((x) => x.item === z.n); return !!(i && (i.buy || []).some((x) => x.s === z.s && x.st !== "gone" && x.st !== "sold" && Math.round(x.u) === Math.round(z.p))); }, Z);
+      if (!still) { const z2 = await pickListing(zq, WIN); if (z2) Object.assign(Z, z2); }
+      await zc.close(); }
     ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx); p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(link(Z, extra), { waitUntil: "load" });
     ok(name + ": lands on the Zenith listing", await landed(p, "lbuy"));
