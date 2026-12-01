@@ -3333,6 +3333,56 @@
   if (/[?&]pbsdebug=1/.test(location.search)) window.__pbs = function (n) { var i = D.byName[n], L = ladderOf(i); return { base: fullBase(n), m: statModel(i, L), raw: [].concat(i.sales, i.buy).filter(function (l) { return l.x; }).map(function (l) { return { u: l.u, x: l.x, s: l.s, sold: i.sales.indexOf(l) >= 0 }; }) }; };
   function missKey(i, L, xx) { var b = fullBase(i.item).s, k = L.wep ? L.key : b.CRITDMG > 0 ? "CRITDMG" : b.CRIT > 0 ? "CRIT" : null; return !!(k && typeof xx[k] !== "number"); }
   function med(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; }
+  // Price by stack (Adam, Nov 30 2026): crates, coupons and megaphones sell one at a time and in stacks (a crate's
+  // stack is 11), at different prices each. One box per size, the way Price by stat has one per stat: the cheapest
+  // each listed now and how many, or the middle sale when none are up. A tap shows only that size in Where to buy
+  // and Recent sales.
+  // Where to buy: only what can still be bought, one listing per shop; Recent sales: one sale once (the same seller and
+  // price within 10 minutes, however many scanners saw it). Price by stack counts with these, so its numbers match.
+  function buyList(i, S) {
+    var seenS = {};
+    return (i.buy || []).filter(function (x) { if (S && !S.set.has(x)) return false; if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold" && !((MYSOLD[soldKey(x)] || 0) > x.t)) return false; if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
+  }
+  function saleList(i, S) {
+    var sOnce = {};
+    return (i.sales || []).filter(function (x) { if (S && !S.set.has(x)) return false; var k = x.s + "|" + x.u + "|" + Math.floor(x.t / 6e5); if (sOnce[k]) return false; sOnce[k] = 1; return true; });
+  }
+  function stackModel(i) {
+    if (i.equip) return null;
+    var by = {};
+    (i.buy || []).concat(i.sales || []).forEach(function (l) { var q = l.q || 1; if (l.n > 1 || l.b) return; (by[q] || (by[q] = { q: q, all: [] })).all.push(l); });
+    var sizes = Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (q) {
+      var g = by[q], set = { set: new Set(g.all) };
+      g.asks = buyList(i, set).filter(function (l) { return !l.chat; }); g.sold = saleList(i, set); return g;
+    }).filter(function (g) { return g.asks.length + g.sold.length >= 2; });
+    if (sizes.length < 2 || !sizes.some(function (g) { return g.q > 1; })) return null;
+    sizes.forEach(function (g) { g.id = "q|" + g.q; g.label = g.q === 1 ? "One at a time" : "Stack of " + fmt(g.q); });
+    return sizes;
+  }
+  function stackBox(i) {
+    var S = stackModel(i); if (!S) return null;
+    var sel = statSel(i), box = el("section", "cfold pbstat pbstack open"), hd = el("div", "pbh"), t = el("div", "pbt");
+    t.appendChild(el("b", null, "Price by stack")); t.appendChild(el("small", null, " Prices are each"));
+    hd.appendChild(t); box.appendChild(hd);
+    var body = el("div", "pbbody"), row = el("div", "pbline"), st = el("div", "pbsteps");
+    S.forEach(function (g) {
+      var on = !!(sel && sel.id === g.id), b = el("button", "pbx" + (on ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", on);
+      b.appendChild(el("span", "pbn", g.label));
+      var au = g.asks.map(function (l) { return l.u; }), su = g.sold.map(function (l) { return l.u; });
+      if (au.length) { var lo = Math.min.apply(null, au); b.appendChild(money(lo, "pbp")); b.appendChild(el("small", null, (g.q > 1 ? fmt(g.q) + " for " + short(lo * g.q) + " · " : "") + au.length + " listed")); }
+      else if (su.length) { b.appendChild(money(med(su), "pbp")); b.appendChild(el("small", su.length < 3 ? "thin" : null, (su.length < 3 ? "only " : "") + su.length + " sold, none listed")); }
+      b.addEventListener("click", function () {
+        STATSEL[i.item] = on ? null : { id: g.id, label: g.label, set: new Set(g.all), at: ladStamp(i) };
+        renderItem();
+        setTimeout(function () { var w = document.querySelector("#ip > .wtb"); if (w) w.scrollIntoView({ block: "start", behavior: "smooth" }); }, 50);
+      });
+      st.appendChild(b);
+    });
+    row.appendChild(st); body.appendChild(row);
+    if (sel && /^q\|/.test(sel.id)) { var nt = el("p", "pbfor"); nt.appendChild(document.createTextNode("Showing " + (sel.id === "q|1" ? "copies sold one at a time" : sel.label.replace(/^Stack/, "stacks")) + " in Where to buy and Recent sales. ")); var a = el("button", "plink", "Show every size"); a.type = "button"; a.addEventListener("click", function () { STATSEL[i.item] = null; renderItem(); }); nt.appendChild(a); body.appendChild(nt); }
+    box.appendChild(body);
+    return box;
+  }
   function statBox(i, L) {
     var M0 = statModel(i, L), box = el("section", "cfold pbstat open"), sel = statSel(i), PBSMODE = pbMode();
     // a stat search or a stat alert opens it on its box
@@ -4798,6 +4848,7 @@
     var LD = i.equip ? ladderOf(i) : null;
     var LRa = window.__ladroll; if (LRa && LRa.n === i.item && Date.now() - LRa.at < 60000) PBSHOW = i.item;
     if (LD && i.equip && PBSHOW === i.item) ip.appendChild(statBox(i, LD));
+    if (!i.equip) { var skb = stackBox(i); if (skb) ip.appendChild(skb); }
     if (LD) nameBar(i);
     var big = el("div", "big");
     if (i.hi > i.lo) { big.appendChild(el("span", "num", short(i.lo))); big.appendChild(el("span", "dash", "–")); var hiS = money(i.hi); big.appendChild(hiS); }
@@ -4836,14 +4887,14 @@
     // Where to buy shows only what can still be bought: gone and sold listings drop off (one you marked sold yourself
     // stays, struck through, until enough players agree)
     var SSEL = statSel(i);
-    var seenS = {}, buyRows = i.buy.filter(function (x) { if (SSEL && !SSEL.set.has(x)) return false; if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold" && !((MYSOLD[soldKey(x)] || 0) > x.t)) return false; if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
+    var buyRows = buyList(i, SSEL);
     // the card leads with Where to buy (owner's pick, Nov 28 2026: option A). Sorting is by its column headings, the
     // way a spreadsheet sorts: Price first, cheapest first, with shops whose room was read ahead of the rest
     // Two tabs, one list at a time (Adam, Nov 30 2026): Where to buy, every time a card opens, and Recent sales. A
     // Discord sale link opens on Recent sales.
     // Recent sales shows one sale once: the same seller, item and price within 10 minutes is one sale, however many
     // scanners saw it (the Partner's Steel Slain at 320K came in four times on Nov 21)
-    var sOnce = {}, sales = i.sales.filter(function (x) { if (SSEL && !SSEL.set.has(x)) return false; var k = x.s + "|" + x.u + "|" + Math.floor(x.t / 6e5); if (sOnce[k]) return false; sOnce[k] = 1; return true; });
+    var sales = saleList(i, SSEL);
     var soldView = state.list === "sales";
     var wt = el("div", "wtb"), tabs = el("div", "ltabs"); tabs.setAttribute("role", "tablist");
     [["buy", "Where to buy", buyRows.length], ["sales", "Recent sales", sales.length]].forEach(function (t) {
