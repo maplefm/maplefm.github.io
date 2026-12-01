@@ -1,137 +1,136 @@
 {
- "at": 1796156162,
+ "at": 1796159945,
  "ok": false,
  "failing": [
   "Jobs on schedule",
   "Jobs still failing",
   "Scanner health",
-  "Scheduled jobs",
-  "Search basics"
+  "Scheduled jobs"
  ],
  "checks": [
   {
    "name": "Price board",
    "ok": true,
    "detail": "loads",
-   "ms": 172,
+   "ms": 299,
    "fix": null
   },
   {
    "name": "For streamers",
    "ok": true,
    "detail": "loads",
-   "ms": 65,
+   "ms": 130,
    "fix": null
   },
   {
    "name": "How it works",
    "ok": true,
    "detail": "loads",
-   "ms": 57,
+   "ms": 178,
    "fix": null
   },
   {
    "name": "Quest log",
    "ok": true,
    "detail": "loads",
-   "ms": 50,
+   "ms": 141,
    "fix": null
   },
   {
    "name": "Earn by scanning",
    "ok": true,
    "detail": "loads",
-   "ms": 55,
+   "ms": 220,
    "fix": null
   },
   {
    "name": "Maps and training",
    "ok": true,
    "detail": "loads",
-   "ms": 84,
+   "ms": 146,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "loads",
-   "ms": 58,
+   "ms": 186,
    "fix": null
   },
   {
    "name": "Shops",
    "ok": true,
    "detail": "loads",
-   "ms": 47,
+   "ms": 274,
    "fix": null
   },
   {
    "name": "Training guide",
    "ok": true,
    "detail": "loads",
-   "ms": 47,
+   "ms": 164,
    "fix": null
   },
   {
    "name": "Quest page",
    "ok": true,
    "detail": "loads",
-   "ms": 31,
+   "ms": 227,
    "fix": null
   },
   {
    "name": "Training level page",
    "ok": true,
    "detail": "loads",
-   "ms": 42,
+   "ms": 117,
    "fix": null
   },
   {
    "name": "Map page",
    "ok": true,
    "detail": "loads",
-   "ms": 52,
+   "ms": 128,
    "fix": null
   },
   {
    "name": "Weekly recap",
    "ok": true,
    "detail": "loads",
-   "ms": 55,
+   "ms": 225,
    "fix": null
   },
   {
    "name": "Item list",
    "ok": true,
    "detail": "loads",
-   "ms": 67,
+   "ms": 249,
    "fix": null
   },
   {
    "name": "Item page",
    "ok": true,
    "detail": "loads",
-   "ms": 40,
+   "ms": 200,
    "fix": null
   },
   {
    "name": "Sitemap",
    "ok": true,
    "detail": "loads",
-   "ms": 68,
+   "ms": 125,
    "fix": null
   },
   {
    "name": "Partner link",
    "ok": true,
    "detail": "loads",
-   "ms": 53,
+   "ms": 154,
    "fix": null
   },
   {
    "name": "Search basics",
-   "ok": false,
-   "detail": "https://maplefm.gg/item/fairy-wand/ status 503",
+   "ok": true,
+   "detail": "robots.txt, sitemap (2237 pages) and 7 sample pages ok",
    "ms": null,
    "fix": null
   },
@@ -139,35 +138,35 @@
    "name": "!price (api.maplefm.gg)",
    "ok": true,
    "detail": "Work Gloves: clean 1,650 to 2,111 (59 sold) · clean +1 Crit Rate 669K to 700K (29 sold) · ",
-   "ms": 622,
+   "ms": 802,
    "fix": null
   },
   {
    "name": "Server-built board",
    "ok": true,
    "detail": "uploaded 2 min ago",
-   "ms": 282,
+   "ms": 247,
    "fix": null
   },
   {
    "name": "Discord feeds",
    "ok": true,
-   "detail": "both worlds set up, role sync 59 min ago, no feed errors",
-   "ms": 323,
+   "detail": "both worlds set up, role sync 2 min ago, no feed errors",
+   "ms": 220,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
-   "detail": "33 open listings, #selling synced 0 min ago",
-   "ms": 992,
+   "detail": "33 open listings, #selling synced 2 min ago",
+   "ms": 427,
    "fix": null
   },
   {
    "name": "Visitors' browsers",
    "ok": true,
-   "detail": "6 visits, 0 crashed",
-   "ms": 422,
+   "detail": "4 visits, 0 crashed",
+   "ms": 119,
    "fix": null
   },
   {
@@ -180,35 +179,35 @@
   {
    "name": "Board on a desktop",
    "ok": true,
-   "detail": "loads, card and search work (33s, 108 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (33s, 110 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
   {
    "name": "Fresh prices",
    "ok": true,
-   "detail": "updated 2 min ago",
-   "ms": 73,
+   "detail": "updated 1 min ago",
+   "ms": 123,
    "fix": null
   },
   {
    "name": "Price data",
    "ok": true,
    "detail": "1613 items",
-   "ms": 72,
+   "ms": 194,
    "fix": null
   },
   {
    "name": "Scanner health",
    "ok": false,
    "detail": "meisvanni-551f: 85% of equipment rows came in with no stats read in the last 24 hours (1511 of 1775). Most: Emerald Earrings 40, Pansy Earrings 29, Blue Sauna Robe 27, Red Viper 22; Worker turned away 256 uploads on 2026-12-01: simple: slow down 256",
-   "ms": 91,
+   "ms": 128,
    "fix": null
   },
   {
    "name": "Scheduled jobs",
    "ok": false,
-   "detail": "failed: Item guide, Smoke test",
+   "detail": "failed: Item guide",
    "ms": null,
    "fix": null
   },
@@ -222,27 +221,13 @@
   {
    "name": "Jobs on schedule",
    "ok": false,
-   "detail": "late: Item guide (last success 49h ago); Maps and training data (last success 49h ago)",
+   "detail": "late: Item guide (last success 51h ago); Maps and training data (last success 50h ago)",
    "ms": null,
    "fix": null
   }
  ],
- "repairs": [
-  {
-   "what": "re-ran failed job: Smoke test",
-   "ok": true
-  }
- ],
+ "repairs": [],
  "history": [
-  {
-   "at": 1794857726,
-   "failing": [
-    "!price (api.maplefm.gg)",
-    "Player market",
-    "Server-built board"
-   ],
-   "repairs": []
-  },
   {
    "at": 1794860484,
    "failing": [],
@@ -755,7 +740,17 @@
      "ok": true
     }
    ]
+  },
+  {
+   "at": 1796159945,
+   "failing": [
+    "Jobs on schedule",
+    "Jobs still failing",
+    "Scanner health",
+    "Scheduled jobs"
+   ],
+   "repairs": []
   }
  ],
- "beat": 1796156162
+ "beat": 1796159945
 }
