@@ -1,12 +1,12 @@
 """A stack read as one (Nov 30 2026): Black Friday Mystery Fashion Crates sell in stacks of 11, and "11" was sometimes
 read as "1", so a stack at 1.25M showed as one crate at 1.25M and the typical price jumped to 1.2M. Runs the real board
-(tools/snapshot.py) on made-up scans: 5 stacks read right, 6 read as 1, 4 real singles. Run: python3 tests/bundle-misread.py"""
+(tools/snapshot.py) on made-up scans: 9 stacks read right, 6 read as 1, 4 real singles. Run: python3 tests/bundle-misread.py"""
 import json, os, subprocess, sys, tempfile, time
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 now = int(time.time()); live = tempfile.mkdtemp(); os.makedirs(live + "/data")
 rows = []
 def row(s, q, p, k=0): rows.append({"s": s, "i": "Black Friday Mystery Fashion Crate", "p": p, "q": q, "t": now - 3600 - k * 60, "fs": now - 3600 - k * 60, "r": 1, "c": 1})
-for k, s in enumerate(["Aa", "Bb", "Cc", "Dd", "Ee"]): row(s, 11, 1300000 + k * 10000, k)
+for k, s in enumerate(["Aa", "Bb", "Cc", "Dd", "Ee", "Va", "Vb", "Vc", "Vd"]): row(s, 11, 1300000 + k * 10000, k)
 for k, s in enumerate(["Ff", "Gg", "Hh", "Ii", "Jj", "Kk"]): row(s, 1, 1200000 + k * 20000, k)
 for k, s in enumerate(["Ll", "Mm", "Nn", "Oo"]): row(s, 1, 170000 + k * 5000, k)
 # a cheap Etc item keeps its odd singles: worth under 10K each

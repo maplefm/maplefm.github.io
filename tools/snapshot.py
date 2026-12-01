@@ -76,6 +76,7 @@ with sync_playwright() as p:
     # Zenith gets its own finished board too, so switching worlds on the site is as quick as Windia (speed plan, Nov 28 2026)
     try: snap = pg.evaluate("window.fmSnap ? window.fmSnap() : null")
     except Exception as e: print("snap", e)
+    if snap and os.environ.get("SNAP_OUT"): open(os.environ["SNAP_OUT"], "w", encoding="utf-8").write(snap)   # tests and local checks
     names = pg.evaluate("(function(){var cn=window.fmNames?window.fmNames():{}, m=window.fmClean?window.fmClean():{cl:{},out:{}}, cl={}, out={}; Object.keys(cn).forEach(function(k){ if(m.cl[k]) cl[k]=m.cl[k]; if(m.out[k]) out[k]=m.out[k]; }); return JSON.stringify({at:Date.now(), v:m.v||0, cl:cl, out:out});})()")
     b.close()
     if not s:
