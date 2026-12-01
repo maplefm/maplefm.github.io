@@ -2620,6 +2620,10 @@
       if (state.tab === "mega") renderMega(true);
     }).catch(function () { MEGA_ERR = "Mega Deals couldn't load. Try again in a moment."; if (state.tab === "mega") renderMega(true); });
   }
+  function megaListing(d) {
+    var i = D && D.byName[d.item]; if (!i) return null; var s = String(d.s || "").toLowerCase();
+    return (i.buy || []).filter(function (x) { return String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - d.p) < 1; }).sort(function (a, b) { return (b.t || 0) - (a.t || 0); })[0] || null;
+  }
   function megaNow(d) {
     // the same listing on the board now: same seller, item and price each
     var i = D && D.byName[d.item]; if (!i) return ["", ""];
@@ -2646,15 +2650,20 @@
       var tr = el("tr"); tr.tabIndex = 0; tr.dataset.item = d.item;
       // the roll in the board's words ("1 of 5 slots used, 0 passed" reads as "slots used, no gain", like the posts)
       var rl = String(d.roll || "").replace(/\b\d+ of \d+ slots used, 0 passed\b/g, "slots used, no gain").replace(/^clean, base stats$/, "clean");
-      var it = el("td", "it"); it.appendChild(el("b", null, showName(d.item) + ((d.q || 1) > 1 ? " ×" + fmt(d.q) : ""))); if (rl) it.appendChild(el("small", "mg-roll", " " + rl)); tr.appendChild(it);
+      var it = el("td", "it"), ic = iconImg(d.item); if (ic) { ic.className = "mg-ic"; it.appendChild(ic); }
+      var nm = el("span", "mg-nm"); nm.appendChild(el("b", null, showName(d.item) + ((d.q || 1) > 1 ? " ×" + fmt(d.q) : ""))); if (rl) nm.appendChild(el("small", "mg-roll", " " + rl)); it.appendChild(nm); tr.appendChild(it);
       tr.appendChild(el("td", "n", MF(d.p) + ((d.q || 1) > 1 ? " ea" : "")));
       tr.appendChild(el("td", "n up", "+" + M(d.flip)));
       tr.appendChild(el("td", "n", Math.round((d.off || 0) * 100) + "% under " + M(d.typ)));
-      var wh = String(d.where || "").replace(/^FM(\d+) ch(\d+)$/i, "Ch $2 · FM $1");
-      tr.appendChild(el("td", null, (d.s || "") + (wh ? " · " + wh : "")));
+      // seller and spot: the same pin as Where to buy, so hovering or tapping it shows the room on the map. The board's
+      // own copy of the listing when it has one (shop name, exact spot), else the spot the post named
+      var sp = /^FM(\d+) ch(\d+)$/i.exec(String(d.where || "")), lst = megaListing(d);
+      var px = lst || { s: d.s, u: d.p, c: sp ? +sp[2] : 0, r: sp ? "FM" + sp[1] : "", i: d.item };
+      var wtd = el("td", "mg-where"); wtd.appendChild(el("b", null, d.s || "")); if (px.c || px.r) wtd.appendChild(pinBtn(px)); else if (d.where) wtd.appendChild(el("small", null, " " + d.where));
+      tr.appendChild(wtd);
       tr.appendChild(el("td", "n", ago(d.t * 1000)));
       var nw = megaNow(d); tr.appendChild(el("td", nw[1], nw[0]));
-      tr.addEventListener("click", function () { pick(d.item); });
+      tr.addEventListener("click", function (e) { if (e.target.closest && e.target.closest(".pin, .pinpop")) return; pick(d.item); });
       tr.addEventListener("keydown", function (e) { if (e.key === "Enter") pick(d.item); });
       tb.appendChild(tr);
     });
