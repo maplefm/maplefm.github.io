@@ -78,6 +78,14 @@ def released_weapons():
     return out
 
 
+def map_fixed(mid):
+    """(rate, date) for a map whose low spawn rate a later patch fixed (v2.1.0 on 12 Ant Tunnel area maps), or None"""
+    for p in patches():
+        ch = (p.get("map_rate_fixed") or {}).get(str(mid))
+        if ch: return ch["mobRate"][1], p.get("date") or ""
+    return None
+
+
 def map_rate(mid, rate):
     """(rate now, rate before the patch) for a map whose monster rate a patch changed, while the game files hold the old one"""
     for p in patches():
