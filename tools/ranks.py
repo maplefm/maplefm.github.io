@@ -33,6 +33,17 @@ def fp(name):
         x ^= c; x = (x * 0x01000193) & 0xffffffff
     return format(x, "08x")
 
+OWNER = {}   # scanner tag -> its account or in-game name now (main fills it from links.json and inbox_state.json)
+
+def fold(who):
+    """"Name-tag" whose scanner id is now Name itself is the same player: the game name is read off their screen, and
+    two scanners reading the same character name are one person's two PCs. Counted once under Name. Before Dec 1 2026
+    the ledger folded the old days but each run's tally added "Name-tag" back, so meisvanni showed twice on the ranks
+    with the same Nov 21 to 29 days."""
+    base, _, tag = who.rpartition("-")
+    if base and OWNER.get(tag, "").lower() == base.lower(): return base
+    return who
+
 def tally(data_dir):
     out = {}
     for f, name in FILES.items():
@@ -42,7 +53,7 @@ def tally(data_dir):
         for d in docs:
             if not name and (str(d.get("inbox") or "")[:4] in OFF_TAGS or str(d.get("who") or "") in OFF_NAMES): continue
             who = name or d.get("by") or d.get("who") or "Guest"
-            who = str(who)[:24]
+            who = fold(str(who)[:24])
             if fp(who) == OLDOWN: who = "Maya"
             if f.startswith("streams"): STREAMS.add(who)
             try: st = datetime.datetime.fromisoformat(d["at"]).timestamp()
@@ -95,6 +106,7 @@ def main():
     try: ids = json.load(open(os.path.join(data_dir, "inbox_state.json"), encoding="utf-8")).get("ids") or {}
     except Exception: ids = {}
     owner = {h[:4]: (links.get(h[:4]) or v.get("nm") or "") for h, v in ids.items()}
+    OWNER.update(owner)
     for k in list(led.get("who", {})):
         base, _, tag = k.rpartition("-")
         if not base or tag not in owner or not owner[tag]: continue
