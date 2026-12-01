@@ -1,5 +1,5 @@
 {
- "at": 1796147531757,
+ "at": 1796153522278,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -34,8 +34,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 36260,
-   "room7": 35987,
+   "rows7": 35812,
+   "room7": 35539,
    "late7": 0,
    "chat24": 0,
    "last": 1795808124,
@@ -74,8 +74,8 @@
    "rows24": 3754,
    "room24": 3754,
    "ch24": 3754,
-   "rows7": 11950,
-   "room7": 11920,
+   "rows7": 11670,
+   "room7": 11647,
    "late7": 25,
    "chat24": 0,
    "last": 1796091334,
@@ -94,7 +94,7 @@
    },
    "lag_median_min": 3.5,
    "room_rate24": 1.0,
-   "room_rate7": 0.997,
+   "room_rate7": 0.998,
    "late_share7": 0.002,
    "behind": null,
    "unread_rate24": 0.851
@@ -220,16 +220,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 33921,
-   "room24": 33921,
-   "ch24": 33921,
-   "rows7": 122285,
-   "room7": 121650,
+   "rows24": 33698,
+   "room24": 33698,
+   "ch24": 33698,
+   "rows7": 122287,
+   "room7": 121652,
    "late7": 0,
    "chat24": 0,
-   "last": 1796147402,
+   "last": 1796153404,
    "ver": "",
-   "eq24": 13529,
+   "eq24": 13465,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -240,9 +240,9 @@
    "unread_rate24": 0.0
   },
   "smurp": {
-   "rows24": 2020,
-   "room24": 2020,
-   "ch24": 2020,
+   "rows24": 2012,
+   "room24": 2012,
+   "ch24": 2012,
    "rows7": 7750,
    "room7": 7726,
    "late7": 499,
@@ -290,14 +290,14 @@
   }
  },
  "stream": {
-  "age_h": 0.9,
+  "age_h": 0.6,
   "service": "active",
   "watching": 10,
-  "live_classic": 48,
-  "shops_last_hour": 734
+  "live_classic": 43,
+  "shops_last_hour": 677
  },
  "unread": {
-  "eq24": 16206,
+  "eq24": 16142,
   "equnread24": 2167,
   "rate24": 0.134,
   "tools": {
@@ -307,7 +307,7 @@
     "unread_rate24": 0.809
    },
    "partner tool": {
-    "eq24": 13529,
+    "eq24": 13465,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -340,10 +340,10 @@
    "incomplete upload": 1021
   },
   "2026-12-01": {
-   "bad row: 7dae (p range)": 220744,
-   "bad row: f357 (s long)": 774,
-   "day cap: 7dae": 144584261,
-   "incomplete upload": 668
+   "bad row: 7dae (p range)": 242811,
+   "bad row: f357 (s long)": 849,
+   "day cap: 7dae": 160274104,
+   "incomplete upload": 728
   }
  },
  "rejects": {
