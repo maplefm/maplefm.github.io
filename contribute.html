@@ -573,7 +573,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     var people = levels.reduce(function (t, l) { return t + l.people; }, 0);
     // the numbers
     var nb = el("div", "mine crewnums");
-    var nums = [[on ? M(c.mesos) : "Soon", on ? "crew mesos so far this week" : "Crew Pay starts counting", on ? "mz" : ""], [num(c.legs || 0), "active recruits this week"]];
+    var nums = [[on ? M(c.mesos) : (c.startsLabel || "Soon"), on ? "crew mesos so far this week" : "Crew Pay starts counting", on ? "mz" : ""], [num(c.legs || 0), "active recruits this week"]];
     if (legsRule) nums.push([c.depth === "all" ? "All" : num(unlocked), "levels unlocked"]);
     nums.push([num(people), people === 1 ? "person in your crew" : "people in your crew"]);
     if (!legsRule) nb.className = "mine";

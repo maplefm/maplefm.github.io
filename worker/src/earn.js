@@ -22,7 +22,7 @@ export const MESO = {
 const DAY = 86400;
 export const CLAIM_TEXT = {
   // Every message the bot sends about pay. Nothing goes out until owner approves these (KV earn:dm_ok).
-  open: (c) => `Your Club FM pay for ${c.label} is ready: **${fmtM(c.mesos)} mesos** to **${c.ign}** on ${c.world}. Tap Claim by ${c.by}.` + (c.crew > 0 ? `\nYour scanning: ${fmtM(c.mesos - c.crew)} · Your crew: ${fmtM(c.crew)}` : ""),
+  open: (c) => `Your Club FM pay for ${c.label} is ready: **${fmtM(c.mesos)} mesos** to **${c.ign}** on ${c.world}. Tap Claim by ${c.by}.` + (c.crew > 0 ? `\nYour scanning: ${fmtM(c.mesos - c.crew)} mesos · Your crew: ${fmtM(c.crew)} mesos` : ""),
   setup: (c) => `You earned **${fmtM(c.mesos)} mesos** scanning for Club FM (${c.label}). Finish the 3 quick setup steps at maplefm.gg/earn by ${c.by} to claim it.`,
   remind: (c) => `Last day tomorrow: your ${fmtM(c.mesos)} mesos for ${c.label} expire if they're not claimed. Tap Claim to keep them.`,
   expired: (c) => `Your ${fmtM(c.mesos)} mesos for ${c.label} weren't claimed in 7 days, so they've expired. This week's scans are already counting toward next Friday.`,
@@ -190,9 +190,34 @@ function rowsFor(week, a) {
   return (week && week.rows || []).filter((r) => tags.has(String(r.tag || "")) || (r.watchers || []).some((w) => tags.has(String(w).slice(-4))));
 }
 
+// the meso icon in bot messages (owner, Nov 30): the server's :meso: emoji, the same icon as the site, after every
+// meso amount. Set up once with /admin/payouts/emoji; until then the text goes out as it is.
+const GUILD_ID = "1562552872606892132";
+let MZE = null, MZE_AT = 0;
+export async function withMeso(env, text) {
+  if (!MZE || Date.now() - MZE_AT > 600e3) { MZE = (await env.ACCOUNTS.get("earn:mesoemoji").catch(() => null)) || ""; MZE_AT = Date.now(); }
+  if (!MZE) return text;
+  return String(text).replace(/(\d[\d,.]*[KM]?)((?:\*\*)?) ((?:crew )?mesos)/g, (m, n, b, w) => `${n} <:meso:${MZE}>${b} ${w}`);
+}
+async function mesoEmoji(env) {
+  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
+  const list = await (await fetch("https://discord.com/api/v10/guilds/" + GUILD_ID + "/emojis", { headers: H })).json().catch(() => null);
+  let e = Array.isArray(list) && list.find((x) => x.name === "meso");
+  if (!e) {
+    const png = new Uint8Array(await (await fetch((env.SITE || "https://maplefm.gg") + "/assets/meso@2x.png")).arrayBuffer());
+    let bin = ""; for (const b of png) bin += String.fromCharCode(b);
+    const r = await fetch("https://discord.com/api/v10/guilds/" + GUILD_ID + "/emojis", { method: "POST", headers: H, body: JSON.stringify({ name: "meso", image: "data:image/png;base64," + btoa(bin) }) });
+    e = await r.json().catch(() => null);
+    if (!r.ok || !e || !e.id) return { error: "Discord said " + r.status + ": " + JSON.stringify(e).slice(0, 200) };
+  }
+  await env.ACCOUNTS.put("earn:mesoemoji", e.id); MZE = e.id; MZE_AT = Date.now();
+  return { ok: true, id: e.id };
+}
+
 // ---------------------------------------------------------------- payday: Friday 8:30 AM Eastern
 async function dm(env, userId, content, components) {
   if (!env.DISCORD_BOT_TOKEN || !(await env.ACCOUNTS.get("earn:dm_ok"))) return "held";
+  content = await withMeso(env, content);
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
   const ch = await (await fetch("https://discord.com/api/v10/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: userId }) })).json().catch(() => null);
   if (!ch || !ch.id) return "nodm";
@@ -362,7 +387,7 @@ export async function earnInteraction(env, it) {
     const r = await claim(env, uid, week, "discord");
     if (r.error) return { type: 4, data: { content: r.error, flags: 64 } };
     const c = r.c;
-    return { type: 7, data: { content: CLAIM_TEXT.claimed({ mesos: c.mesos, ign: c.ign, world: c.world }), components: [{ type: 1, components: [{ type: 3, custom_id: "fmusual:" + week, placeholder: "Pick any (optional)", min_values: 0, max_values: USUAL.length, options: USUAL.map(([v, l]) => ({ label: l, value: v })) }] }] } };
+    return { type: 7, data: { content: await withMeso(env, CLAIM_TEXT.claimed({ mesos: c.mesos, ign: c.ign, world: c.world })), components: [{ type: 1, components: [{ type: 3, custom_id: "fmusual:" + week, placeholder: "Pick any (optional)", min_values: 0, max_values: USUAL.length, options: USUAL.map(([v, l]) => ({ label: l, value: v })) }] }] } };
   }
   if (kind === "fmusual") {
     const v = (it.data.values || []).filter((x) => USUAL.some((u) => u[0] === x)).join(",");
@@ -572,7 +597,7 @@ export async function crewFor(env, me) {
   let bucket = 0; const hk = await env.ACCOUNTS.list({ prefix: "crewhold:" + me.id + "|" }); for (const k of hk.keys) bucket += Number(await env.ACCOUNTS.get(k.name)) || 0;
   const legs = v.cr.legs.get(me.id) || 0, depth = v.cr.depth.get(me.id) || 0;
   return {
-    on: !!v.s.on, from: v.s.from, code: await crewCode(env, me), week: v.week,
+    on: !!(v.s.on && v.week && v.week >= v.s.from), from: v.s.from, startsLabel: new Date(v.s.from + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }), code: await crewCode(env, me), week: v.week,
     settings: { first: v.s.first, activeCredits: v.s.activeCredits, holdDays: v.s.holdDays, countDays: v.s.countDays, levels: v.s.depth == null ? null : v.s.depth, legs: v.s.legs !== false },
     me: { active: !!(n && n.active), counted: !!(n && n.counted), credits: Math.round(v.info.get(me.id) ? v.info.get(me.id).credits : 0) },
     mesos: Math.floor((v.cr.crew.get(me.id) || 0) * rate), heldMesos: Math.floor((heldUsd + bucket) * rate),
@@ -585,15 +610,15 @@ export async function crewFor(env, me) {
 export const CREW_TEXT = {
   none: () => "Crew Pay is for people who scan for Club FM. Set up at <https://maplefm.gg/earn> and your crew link shows here.",
   mine: (c) => `**Your crew link:** <https://maplefm.gg/earn?r=${c.code}>\n` + (c.on
-    ? `Crew mesos this week so far: **${fmtM(c.mesos)}**${c.heldMesos > 0 ? ` (plus ${fmtM(c.heldMesos)} waiting on new links)` : ""}\nActive recruits this week: **${c.legs}** · Levels unlocked: **${c.depth}**`
-    : `Crew Pay hasn't started yet. Everyone who joins your crew now stays in it, and counts from the first Crew Pay week.`)
+    ? `Crew pay this week so far: **${fmtM(c.mesos)} mesos**${c.heldMesos > 0 ? ` (plus ${fmtM(c.heldMesos)} mesos waiting on new links)` : ""}\nActive recruits this week: **${c.legs}** · Levels unlocked: **${c.depth}**`
+    : `Crew Pay starts ${c.startsLabel || "soon"}. Everyone who joins your crew now stays in it, and counts from the first Crew Pay week.`)
     + `\nMore at <https://maplefm.gg/earn#crew>`,
 };
 export async function crewCommand(env, it) {
   const uid = String((it.member && it.member.user && it.member.user.id) || (it.user && it.user.id) || "");
   const a = uid && await env.ACCOUNTS.get("acct:" + uid, "json");
   const st = a && await status(env, a);
-  const content = a && st.scanned ? CREW_TEXT.mine(await crewFor(env, a)) : CREW_TEXT.none();
+  const content = await withMeso(env, a && st.scanned ? CREW_TEXT.mine(await crewFor(env, a)) : CREW_TEXT.none());
   return { type: 4, data: { content, flags: 64, allowed_mentions: { parse: [] } } };
 }
 
@@ -781,6 +806,7 @@ async function admin(req, env, url, me, H) {
     await plog(env, me.id, "crew-" + act, a.id, { note }); CV = null;
     return J({ ok: true });
   }
+  if (p === "/admin/payouts/emoji" && req.method === "POST") { const r = await mesoEmoji(env); await plog(env, me.id, "meso-emoji", "", r); return J(r, r.error ? 502 : 200); }
   if (p === "/admin/payouts/run" && req.method === "POST") return J(await payday(env, { dry: !!b.dry }));
   if (p === "/admin/payouts/dmok" && req.method === "POST") { if (b.on) await env.ACCOUNTS.put("earn:dm_ok", String(nowS())); else await env.ACCOUNTS.delete("earn:dm_ok"); await plog(env, me.id, "dm_ok", "", { on: !!b.on }); return J({ ok: true }); }
   if (p === "/admin/payouts/log") { const r = await env.INBOX_DB.prepare("SELECT * FROM paylog ORDER BY t DESC LIMIT 200").all(); return J(r.results || []); }
