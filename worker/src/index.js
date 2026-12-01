@@ -100,6 +100,8 @@ async function route(req, env, url) {
   if (p === "/admin/market/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketSync(env, mkCtx(env))); }
   // the buyer focus list (Nov 30 2026): items owner picks, read by the site and the Discord bot. Public, no key.
   if (p === "/buyer/focus" && req.method === "GET") return buyerFocus(env);
+  // the Mega Deals tab on the board (Dec 1 2026): the deals posted to #mega-deals in the last day, for holders only
+  if (p === "/deals/mega" && req.method === "GET") return megaFeed(req, env);
   if (p === "/scan/hunt" && req.method === "GET") return scanHunt(env, url.searchParams.get("world") === "zenith" ? "Zenith" : "Windia",
     { hours: Number(url.searchParams.get("hours")) || 0, min: url.searchParams.has("min") ? Math.max(0, Number(url.searchParams.get("min")) || 0) : undefined });
   if (p === "/admin/buyer-focus" && (req.method === "GET" || req.method === "POST")) { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return buyerFocusSet(req, env); }
@@ -1895,6 +1897,25 @@ async function summaryRows(env) {
 // them: [{"seller","channel","room","item","price","seen"}], dearest first, [] when there are none. No key. The pump
 // builds the list each pass (tools/hunt.py: equips with slots, still up, a channel and room read, not in the Mega
 // Deals hold); a listing read in the fast lane since then drops off at once. Cached 30 seconds.
+// GET /deals/mega[?world=zenith]: the Mega Deals posted in the last 24 hours, newest first, for a signed-in account
+// that holds Mega Deals (Club or Mega Deals role, Ko-fi Mega Deals, admins). The board's Mega Deals tab reads it.
+// Read from the notifier's own record (data/discord_dealfeed.json in the private archive), so the tab shows exactly
+// what the channel got. Nothing for anyone else: 401 signed out, 403 without Mega Deals.
+export async function megaFeed(req, env, opts) {
+  opts = opts || {};
+  const H = { "Cache-Control": "private, no-store" };
+  const id = opts.acct ? "x" : await sessionId(req, env);
+  const acct = opts.acct || (id ? await env.ACCOUNTS.get("acct:" + id, "json") : null);
+  if (!acct) return json({ error: "sign in" }, 401, H);
+  if (acct.locked || !(await hasMega(acct, env))) return json({ error: "mega deals only" }, 403, H);
+  const zen = String(new URL(req.url).searchParams.get("world") || "").toLowerCase() === "zenith";
+  const feed = opts.feed || await vaultJSON(env, "data/discord_dealfeed" + (zen ? "_zenith" : "") + ".json", 30).catch(() => null);
+  const t = opts.now || now();
+  const deals = (Array.isArray(feed) ? feed : []).filter((x) => x && x.item && x.t && t - x.t <= 86400)
+    .sort((a, b) => b.t - a.t).slice(0, 80)
+    .map((x) => ({ t: x.t, item: x.item, s: x.s, p: x.p, q: x.q || 1, where: x.where || "", flip: x.flip || 0, off: x.off || 0, typ: x.typ || 0, roll: x.roll || "" }));
+  return json({ world: zen ? "Zenith" : "Windia", deals }, 200, H);
+}
 const HUNT = {};
 // Defaults agreed with the partner (Nov 30 2026): seen in the last hour (an older one has likely closed; this list only,
 // nothing else on the site assumes it) and priced 100K or more. ?hours= and ?min= change them. Each listing adds
