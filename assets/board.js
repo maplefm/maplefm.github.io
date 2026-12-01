@@ -863,6 +863,12 @@
 
   // Equipment never comes in bundles; crates, coupons, scrolls, ores and potions can ("11 for 299,999").
   // Cash Shop items are both: NX clothes don't stack, crates and coupons do, so the item list decides.
+  var UB = {}, SUMUB = null;
+  function sumUB() {
+    if (SUMUB) return SUMUB; SUMUB = {};
+    try { var sm = loadLS("fm-summary", null); (sm && sm.rows || []).forEach(function (r) { if (r && r.ub) SUMUB[r.item] = { n: r.ub[0], each: r.ub[1] }; }); } catch (e) {}
+    return SUMUB;
+  }
   function canStack(name, cat) {
     var r = dbRow(name);
     if (r) return !/^Equip/.test(DBK[r[5]] || "");
@@ -886,13 +892,16 @@
     ordered.forEach(function (s) { s.rows.forEach(function (r) { var k = String(r.s).toLowerCase() + "|" + canon(r.i).n + "|" + r.p; if ((r.q || 1) === 1) oneSeen[k] = 1; else if (r.q >= 50) bundleSeen[k] = Math.max(bundleSeen[k] || 0, r.q); }); });
     // An item's usual bundle (Nov 30 2026, Black Friday Mystery Fashion Crate): crates sell in stacks of 11, and the
     // reader sometimes takes "11" for "1", so a stack at 1.2M became one crate at 1.2M. When an item is seen in the same
-    // small bundle size 4+ times, a "1 for" listing priced over 4 times that bundle's price each, and right for the
+    // small bundle size 8+ times (and in at least 1 of 10 of its listings), a "1 for" listing priced over 4 times that bundle's price each, and right for the
     // whole bundle (half to double its price each), is that bundle. Only for items worth 10K+ each: cheap Etc items
     // (screws, leather) have real singles priced all over the place.
-    var bq = {};
-    ordered.forEach(function (s) { if (/chat/.test(s.src || "")) return; s.rows.forEach(function (r) { var q = r.q || 1; if (q < 2 || q >= 50 || !(r.p > 0)) return; var n = snapScroll(canon(r.i).n), b = bq[n] || (bq[n] = {}); (b[q] || (b[q] = [])).push(r.p / q); }); });
-    var usualBundle = {};
-    Object.keys(bq).forEach(function (n) { var best = 0, bn = 0; Object.keys(bq[n]).forEach(function (q) { if (bq[n][q].length > bn) { bn = bq[n][q].length; best = +q; } }); if (bn >= 4 && median(bq[n][best]) >= 10000) usualBundle[n] = { n: best, each: median(bq[n][best]) }; });
+    var bq = {}, bt = {};
+    ordered.forEach(function (s) { if (/chat/.test(s.src || "")) return; s.rows.forEach(function (r) { var q = r.q || 1; if (!(r.p > 0)) return; var n = snapScroll(canon(r.i).n); bt[n] = (bt[n] || 0) + 1; if (q < 2 || q >= 50) return; var b = bq[n] || (bq[n] = {}); (b[q] || (b[q] = [])).push(r.p / q); }); });
+    // a phone or a first visit loads only the last day or so of scans, too few to see the usual bundle: the server's
+    // board (summary "ub", worked out from two weeks of scans) fills in what this build can't see for itself
+    var usualBundle = Object.assign({}, sumUB());
+    Object.keys(bq).forEach(function (n) { var best = 0, bn = 0; Object.keys(bq[n]).forEach(function (q) { if (bq[n][q].length > bn) { bn = bq[n][q].length; best = +q; } }); if (bn >= 8 && bn >= bt[n] * 0.1 && median(bq[n][best]) >= 10000) usualBundle[n] = { n: best, each: median(bq[n][best]) }; });
+    UB = usualBundle;
     var latest = ordered.length ? Date.parse(ordered[0].at) : now;
     // One player, one name: IGNs don't care about case, and the reader mixes up look-alike letters
     // (I l i, rn m, vv w, v w, t f). Every spelling of the same name goes under the one seen most.
@@ -5381,7 +5390,7 @@
     // fm-summary is Windia's quick start; another world's goes under its own key, which only the server's
     // snapshot (tools/snapshot.py, ZENITH mode) reads, so a page never shows one world's prices as another's
     var SUMKEY = ALTW ? "fm-summary-" + WORLD.toLowerCase() : "fm-summary";
-    var rows = D.list.map(function (i) { var o = {}; SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; }
+    var rows = D.list.map(function (i) { var o = {}; SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; }
       // rt: sold typical per "roll|slots used|stat|every stat that moved|scrolls passed" ("1|0|CRIT|CRIT+1|0": a clean pair with +1 crit rate), lines only (3 sales, 2 sellers);
       // the cheapest open listing for each roll, from the last 2 days, per "roll|stat|moves|slots used": what the chat bot quotes for "7 att wg"
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut)) return; var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
@@ -5406,7 +5415,7 @@
     return fetch(LIVE + "data/summary-public.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (sm) {
       if (sm && sm.rows) sm.rows.forEach(function (r) { if (r && r.item && r.typ && (r.n || 0) >= 5) ITEMPAGES[r.item] = 1; });
       mark("sumIn"); if (!sm || !sm.rows || sm.at <= lat) return;
-      saveLS("fm-summary", sm);
+      saveLS("fm-summary", sm); SUMUB = null;
       if (scans.length || (D && D.snap)) return;   // the real build (or the server's) already landed
       var pv = previewFrom(sm); if (!pv) return;
       D = pv; lastBuild = Date.now(); DIRTY = false; SIDX = null; render(); mark("pv");
