@@ -3362,15 +3362,16 @@
   function stackBox(i) {
     var S = stackModel(i); if (!S) return null;
     var sel = statSel(i), box = el("section", "cfold pbstat pbstack open"), hd = el("div", "pbh"), t = el("div", "pbt");
-    t.appendChild(el("b", null, "Price by stack")); t.appendChild(el("small", null, " Prices are each"));
+    t.appendChild(el("b", null, "Price by stack")); t.appendChild(el("small", null, " A stack sells whole"));
     hd.appendChild(t); box.appendChild(hd);
     var body = el("div", "pbbody"), row = el("div", "pbline"), st = el("div", "pbsteps");
     S.forEach(function (g) {
       var on = !!(sel && sel.id === g.id), b = el("button", "pbx" + (on ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", on);
       b.appendChild(el("span", "pbn", g.label));
       var au = g.asks.map(function (l) { return l.u; }), su = g.sold.map(function (l) { return l.u; });
-      if (au.length) { var lo = Math.min.apply(null, au); b.appendChild(money(lo, "pbp")); b.appendChild(el("small", null, (g.q > 1 ? fmt(g.q) + " for " + short(lo * g.q) + " · " : "") + au.length + " listed")); }
-      else if (su.length) { b.appendChild(money(med(su), "pbp")); b.appendChild(el("small", su.length < 3 ? "thin" : null, (su.length < 3 ? "only " : "") + su.length + " sold, none listed")); }
+      // a stack sells whole (Adam, Nov 30): its price is the stack's, with the price each underneath
+      if (au.length) { var lo = Math.min.apply(null, au); b.appendChild(money(lo * g.q, "pbp")); b.appendChild(el("small", null, (g.q > 1 ? short(lo) + " each · " : "") + au.length + " listed")); }
+      else if (su.length) { var md = med(su); b.appendChild(money(md * g.q, "pbp")); b.appendChild(el("small", su.length < 3 ? "thin" : null, (g.q > 1 ? short(md) + " each · " : "") + (su.length < 3 ? "only " : "") + su.length + " sold, none listed")); }
       b.addEventListener("click", function () {
         STATSEL[i.item] = on ? null : { id: g.id, label: g.label, set: new Set(g.all), at: ladStamp(i) };
         renderItem();
@@ -4672,8 +4673,10 @@
   function listRow(i, x, mode, LD) {
     var buy = mode === "buy";
     var li = el("div", "li" + (buy && (x.st === "gone" || x.st === "sold") ? " gone" : buy && x.st === "old" ? " stale" : ""));
-    var p = el("div", "p"); p.appendChild(money(x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : x.q + " for " + M(x.p))); li.appendChild(p);
-    li.appendChild(el("span", "lq", fmt(x.n > 1 ? 1 : x.q || 1)));
+    // a small stack (crates in 11s) sells whole: its price leads, with the price each under it (Adam, Nov 30 2026)
+    var whole = !(x.n > 1) && x.q > 1 && x.q < 50;
+    var p = el("div", "p"); p.appendChild(money(whole ? x.p : x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
+    li.appendChild(el("span", "lq", whole ? "1 stack" : fmt(x.n > 1 ? 1 : x.q || 1)));
     var shop = el("div", "lshop"), nb = sellerEl(x); shop.appendChild(nb);
     if (x.sh) shop.appendChild(el("small", "lsh", "“" + x.sh + "”"));
     li.appendChild(shop);
@@ -4936,7 +4939,8 @@
       else hstat("Cheapest now · Clean", el("span", "hnone", "None up"), null, "No clean copy is up right now. Scrolled and failed copies are in Where to buy.");
       hstat("Typical · Clean", i.typ, null, "What a clean copy sells for: read in game, no scroll used. " + full);
     } else {
-      if (cheap) hstat("Cheapest now", cheap.u, "good", sname(cheap) + (where(cheap) ? ", " + where(cheap) : ""));
+      // a stack sells whole: when the cheapest is a stack, Cheapest now is what that stack costs, and says so
+      if (cheap) { var cw = !(cheap.n > 1) && cheap.q > 1 && cheap.q < 50; hstat(cw ? "Cheapest now · stack of " + cheap.q : "Cheapest now", cw ? cheap.p : cheap.u, "good", (cw ? short(cheap.u) + " each. " : "") + sname(cheap) + (where(cheap) ? ", " + where(cheap) : "")); }
       if (i.typ) hstat("Typical", i.typ, null, full);
     }
     var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
