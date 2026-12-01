@@ -362,12 +362,27 @@ async function sweep(env) {
     }
   }
 }
+// a recruit's link clearing its hold: tell the recruiter once (only links that pay, never flagged ones)
+async function crewSweep(env) {
+  const s = await crewSettings(env);
+  if (!s.on || etDay(Date.now()) < s.from) return;
+  const all = await accts(env), byId = new Map(all.map((a) => [a.id, a])), pairs = await healthPairs(), t = nowS();
+  for (const a of all) {
+    if (!a.crew || !a.crew.by || a.crew.toldClear || !byId.has(a.crew.by)) continue;
+    if (linkState(a, byId.get(a.crew.by), s, pairs, t) !== "ok") continue;
+    const up = byId.get(a.crew.by), st = await status(env, up), rate = (await rateNow(env, st.payTo ? st.payTo.world : "Windia")).rate;
+    const held = Math.floor((Number(await env.ACCOUNTS.get("crewhold:" + up.id + "|" + a.id)) || 0) * rate);
+    a.crew.toldClear = t; await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
+    await dm(env, up.id, CREW_TEXT.cleared({ name: crewName(a), held }));
+    await plog(env, "cron", "crew-cleared", a.id, { up: up.id, held });
+  }
+}
 export async function earnCron(env, H) {
   if (!env.INBOX_DB) return;
   await snapRates(env, H).catch(() => {});
   const et = etNow();
   if (et.wd === "Fri" && (et.h > 8 || (et.h === 8 && et.m >= 30))) await payday(env);
-  if (et.m < 5 || et.m >= 30 && et.m < 35) await sweep(env);   // twice an hour is plenty
+  if (et.m < 5 || et.m >= 30 && et.m < 35) { await sweep(env); await crewSweep(env).catch(() => {}); }   // twice an hour is plenty
 }
 async function claim(env, acctId, week, via) {
   await tables(env);
@@ -477,6 +492,7 @@ export async function crewJoin(env, me, code, how, H) {
   me.crew = who ? { by: who.id, at: nowS(), how } : null;
   await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me));
   await tables(env); await plog(env, how === "admin" ? "admin" : me.id, "crew-" + (who ? "join" : "clear"), me.id, { by: who && who.id, before, how });
+  if (who && how !== "admin") await dm(env, who.id, CREW_TEXT.joined({ name: crewName(me) })).catch(() => {});
   return { ok: true, crew: who ? { name: who.name } : null };
 }
 
@@ -608,6 +624,9 @@ export async function crewFor(env, me) {
 
 // /crew in Discord: your link and this week's crew, shown only to you
 export const CREW_TEXT = {
+  // owner OK'd both, Nov 30
+  joined: (c) => `New recruit: ${c.name} joined your crew. Once they've scanned on 3 separate days, their scans count toward your crew pay.`,
+  cleared: (c) => `Link cleared: ${c.name} has been in your crew 14 days, so their scans now count toward your crew pay.` + (c.held > 0 ? ` The ${fmtM(c.held)} mesos held since they joined goes into Friday's claim.` : ""),
   none: () => "Crew Pay is for people who scan for Club FM. Set up at <https://maplefm.gg/earn> and your crew link shows here.",
   mine: (c) => `**Your crew link:** <https://maplefm.gg/earn?r=${c.code}>\n` + (c.on
     ? `Crew pay this week so far: **${fmtM(c.mesos)} mesos**${c.heldMesos > 0 ? ` (plus ${fmtM(c.heldMesos)} mesos waiting on new links)` : ""}\nActive recruits this week: **${c.legs}** · Levels unlocked: **${c.depth}**`
