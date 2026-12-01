@@ -6739,7 +6739,10 @@
         var sl = String(r.s).toLowerCase(); if (ownShop(sl)) return;
         var cn = canon(r.i), name = snapScroll(cn.n), i = D.byName[name];
         if (!i || !Array.isArray(i.asks)) return;
-        var set = i.cat === "Stars", qty = r.q || 1, u = set ? r.p : r.p / qty, t = (r.t || 0) * 1000 || now;
+        var set = i.cat === "Stars", qty = r.q || 1, t = (r.t || 0) * 1000 || now;
+        // a stack read as one, the same check the full build makes (crates come in 11s)
+        var ub0 = UB[name] || sumUB()[name]; if (!set && qty === 1 && ub0 && r.p > ub0.each * 4 && r.p / ub0.n >= ub0.each / 2 && r.p / ub0.n <= ub0.each * 2) qty = ub0.n;
+        var u = set ? r.p : r.p / qty;
         if (now - t > DAY || t > now + 120e3) return;
         if (!DEALS_ON && i.typ && u < i.typ * 0.8 && now - t < HOLD) return;           // the members' head start
         if (i.typ >= 2000 && u < i.typ * 0.03) return;                                  // "1 for 1 mesos": a misread
