@@ -61,6 +61,16 @@ GEAR = {"Warrior": (3.5, lambda L: 8 + 0.2 * L), "Magician": (1.2, lambda L: 10 
         "Thief": (2.2, lambda L: 25 + 1.3 * L), "Beginner": (1.0, lambda L: 6 + 0.2 * L)}
 
 
+# Monsters real players meet that spawn on no map in the game files, with where they come from in Nexon's own notes
+# (Dec 1 2026, site audit: Turkey and Moon Bunny had no page). Darkwood and Ultra Jr. Necki 1 are in the game files too,
+# but no source shows players meeting them, so they get no page.
+ONLY_WHERE = {
+    "Turkey": "The Escaped Thanksgiving Turkey event. Since the Nov 24 update Turkeys appear in towns every hour and leave after 3 minutes; "
+              "players level 10 and up can beat them. They drop Pumpkin Pie, Roasted Turkey, Gravy, Turkey Leg and Cranberry Sauce for the "
+              "event's reward exchange, which expire on January 6, 2027. Turkey Eggs no longer drop; eggs you have still work.",
+    "Moon Bunny": "The Moon Bunny's Rice Cake party quest, added in the Nov 18 update. It gives no EXP. The party quest's rice cakes expire on January 6, 2027.",
+}
+
 # what each field is called on a quest page, for the line that says where the sources disagree (Dec 1 2026: pages said
 # "Sources disagree on: need, exp, get", the data's own field names)
 FIELD_WORDS = {"need": "the items to bring", "kill": "the monsters to hunt", "exp": "the EXP reward", "meso": "the meso reward",
@@ -259,7 +269,7 @@ def build(world, guide, summary, notes, out):
         for k in q.get("kill") or []: qkill.setdefault(k[0], []).append((q, k[1]))
         for k in q.get("need") or []: qneed.setdefault(k[0], []).append((q, k[1]))
     # only monsters with a page get a link; a job test or party quest copy links to the monster it copies
-    _haspage = {n for n, mb in MOB.items() if not mb.get("variant") and (homes.get(n) or drops.get(n) or qkill.get(n))}
+    _haspage = {n for n, mb in MOB.items() if not mb.get("variant") and (homes.get(n) or drops.get(n) or qkill.get(n) or n in ONLY_WHERE)}
     for n, mb in MOB.items():
         if n in _haspage: continue
         if mb.get("base") in _haspage: BSLUG[n] = slug(mb["base"])
@@ -440,7 +450,7 @@ def build(world, guide, summary, notes, out):
     # ---------------------------------------------------------- monster pages
     for n, mb in MOB.items():
         if mb.get("variant"): continue
-        if not homes.get(n) and not drops.get(n) and not qkill.get(n): continue
+        if not homes.get(n) and not drops.get(n) and not qkill.get(n) and n not in ONLY_WHERE: continue
         sp = sprite_url(n)
         ev = sum(r / 100 * PRICE[i] for i, r, qo in drops.get(n, []) if not qo and i in PRICE and r)
         desc = (f"{n} in MapleStory Classic World: level {mb['lv']}, {fmt(mb['hp'])} HP, {fmt(mb['exp'])} EXP. " +
@@ -457,6 +467,8 @@ def build(world, guide, summary, notes, out):
         if homes.get(n):
             wh = "<h2>Where to find it</h2><table><tr><th>Map</th><th>Count</th><th>Levels</th><th></th></tr>" + "".join(
                 f'<tr><td>{mlink(p)}</td><td>{c}</td><td><small>{(str(M[p]["lv"][0]) + "–" + str(M[p]["lv"][1])) if M[p].get("lv") and M[p]["lv"][0] and M[p]["lv"][1] else ""}</small></td><td>{navbtn(p)}</td></tr>' for p, c in sorted(homes[n], key=lambda x: -x[1])) + "</table>"
+        if not homes.get(n) and n in ONLY_WHERE:
+            wh = f'<h2>Where to find it</h2><p>{ONLY_WHERE[n]}</p>'
         if not homes.get(n) and mb.get("region"):
             wh = f'<h2>Where to find it</h2><p>{E(mb["region"])}. The exact maps go up once the region is mapped.</p>'
         if drops.get(n):

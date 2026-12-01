@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [tools/world.py, .github/workflows/world.yml]
+    paths: [tools/world.py, tools/worldpatch.py, tools/gamepatch.json, .github/workflows/world.yml]
   schedule:
     - cron: "41 10 * * *"
 concurrency: world
@@ -28,7 +28,19 @@ jobs:
           git worktree add -q /tmp/live origin/live
           mkdir -p /tmp/live/data/minimap /tmp/live/data/sprite /tmp/w
           pip install -q pillow
-          python3 tools/world.py /tmp/w /tmp/live/data/world.json
+          # the full build needs the wiki. When it can't run (Dec 1 2026: the wiki answered 522 all night), patches Nexon has
+          # already shipped (tools/gamepatch.json) still reach the site on the current data; the job stays failed so the
+          # watchdog shows the full build didn't run
+          if ! python3 tools/world.py /tmp/w /tmp/live/data/world.json; then
+            python3 tools/worldpatch.py /tmp/live/data/world.json
+            cd /tmp/live; git add data/world.json
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Game patch on the current map data"
+              for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
+              cd "$GITHUB_WORKSPACE"; GH_TOKEN=${{ github.token }} gh api -X POST repos/${{ github.repository }}/actions/workflows/itempages.yml/dispatches -f ref=main || true
+            fi
+            exit 1
+          fi
           python3 - <<'PY'
           import json, sys
           new = json.load(open('/tmp/w/world.json'))
