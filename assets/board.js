@@ -1600,8 +1600,11 @@
     var live = {}, streamSet = {};
     ((RANKS && RANKS.stream) || []).forEach(function (n) { streamSet[n] = 1; });
     scans.forEach(function (s) {
-      if (!Array.isArray(s.rows) || offLadder(s)) return;
-      var by = String(s.by || s.who || "Maya").slice(0, 24), st = Date.parse(s.at), chat = /chat/.test(s.src || "");
+      if (!Array.isArray(s.rows)) return;
+      // a tag the ledger counts under another name (Dec 1 2026: the Partner's scans count for Maya, never paid)
+      var asN = RANKS && RANKS.as && RANKS.as[String(s.inbox || "").replace("fast-", "").slice(0, 4)];
+      if (!asN && offLadder(s)) return;
+      var by = asN || String(s.by || s.who || "Maya").slice(0, 24), st = Date.parse(s.at), chat = /chat/.test(s.src || "");
       if (s.by) streamSet[by] = 1;
       var w = live[by] || (live[by] = {});
       s.rows.forEach(function (r) {
@@ -1617,6 +1620,8 @@
     // off the screen, is one scanner shown under its newest name
     ALIAS.yinisera = "yint";   // same scanner, a fresh install that now reads its name off the screen
     var ALIASTO = { yinisera: "Yint" }, latest = {};
+    // one player's second PC, folded by the ledger (tools/ranks.py fold): meisvanni-551f is meisvanni
+    Object.keys((RANKS && RANKS.fold) || {}).forEach(function (n) { ALIAS[n.toLowerCase()] = String(RANKS.fold[n]).toLowerCase(); ALIASTO[n.toLowerCase()] = RANKS.fold[n]; });
     scans.forEach(function (s) { if (s.inbox && s.who) { var cur = latest[s.inbox]; if (!cur || Date.parse(s.at) > cur.t) latest[s.inbox] = { n: String(s.who).slice(0, 24), t: Date.parse(s.at) }; } });
     scans.forEach(function (s) { if (s.inbox && s.who && latest[s.inbox] && latest[s.inbox].n.toLowerCase() !== String(s.who).toLowerCase()) { ALIAS[String(s.who).toLowerCase()] = latest[s.inbox].n.toLowerCase(); ALIASTO[String(s.who).toLowerCase()] = latest[s.inbox].n; } });
     var fold = {}, canonN = function (n) { var k = ALIAS[n.toLowerCase()] || n.toLowerCase(); if (k !== n.toLowerCase()) n = ALIASTO[n.toLowerCase()] || n; if (!fold[k] || (/^[A-Z]/.test(n) && !/^[A-Z]/.test(fold[k]))) fold[k] = n; return k; };
@@ -5872,7 +5877,8 @@
     }).catch(function () {});
   }
   function paidOf(name) { return PAIDOUT && PAIDOUT[String(name || "").toLowerCase()] || 0; }
-  function paidTxt(name) { var v = paidOf(name); return v ? " · 💵 $" + (v % 1 ? v.toFixed(2) : v) + " paid out" : ""; }
+  // Dec 1 2026 (owner): the ranks no longer show what anyone was paid
+  function paidTxt(name) { return ""; }
   // ---------- the live leaderboard on the left: every scanner, first to last. Rows are kept between renders and
   // slide to their new place when the order changes, so a climb is seen rather than just read.
   var BROWS = {}, BLAST = {}, BSHOWN = 30;
@@ -5946,7 +5952,7 @@
       var d = el("div", "pod p" + (k + 1)); d.appendChild(el("span", "place", k === 0 ? "THE CROWN" : "#" + (k + 1)));
       d.appendChild(badgeFor(w.name, k + 1)); d.appendChild(el("b", null, w.name)); var tb = tierBadge(w); d.appendChild(tb);
       var n = el("div", "n", fmt(w.sales)); n.appendChild(el("small", null, " sales")); d.appendChild(n);
-      if (paidOf(w.name)) d.appendChild(el("small", "rk-paid", paidTxt(w.name).replace(/^ · /, ""))); pod.appendChild(d);
+      pod.appendChild(d);
     });
     var list = $("rk-list"); list.textContent = "";
     var rows = all.slice(3, 25); if (me && me.rank > 25) rows.push(me);

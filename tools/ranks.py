@@ -25,6 +25,8 @@ try: _PAY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__
 except Exception: _PAY = {}
 OFF_TAGS = {str(t)[:4] for t in _PAY.get("unpaid_tags") or []}
 OFF_NAMES = {str(n) for n in _PAY.get("off_ladder_names") or []}
+# scanner tag -> the ladder name its scans count under (Dec 1 2026, owner: the Partner's sales go on Maya; still never paid)
+RANK_AS = {str(k)[:4]: str(v) for k, v in (_PAY.get("rank_as") or {}).items()}
 OLDOWN = "2e55a9a5"   # the owner's old scanner name, as a fingerprint; its days fold into Maya
 
 def fp(name):
@@ -41,8 +43,10 @@ def fold(who):
     the ledger folded the old days but each run's tally added "Name-tag" back, so meisvanni showed twice on the ranks
     with the same Nov 21 to 29 days."""
     base, _, tag = who.rpartition("-")
-    if base and OWNER.get(tag, "").lower() == base.lower(): return base
+    if base and OWNER.get(tag, "").lower() == base.lower(): FOLDED[who] = base; return base
     return who
+
+FOLDED = {}   # "Name-tag" -> Name folded this run; written to the ledger so the board folds today's live scans the same way
 
 def tally(data_dir):
     out = {}
@@ -51,8 +55,10 @@ def tally(data_dir):
         except Exception: continue
         if not isinstance(docs, list): continue
         for d in docs:
-            if not name and (str(d.get("inbox") or "")[:4] in OFF_TAGS or str(d.get("who") or "") in OFF_NAMES): continue
-            who = name or d.get("by") or d.get("who") or "Guest"
+            tag = str(d.get("inbox") or "")[:4]
+            if not name and tag in RANK_AS: who = RANK_AS[tag]
+            elif not name and (tag in OFF_TAGS or str(d.get("who") or "") in OFF_NAMES): continue
+            else: who = name or d.get("by") or d.get("who") or "Guest"
             who = fold(str(who)[:24])
             if fp(who) == OLDOWN: who = "Maya"
             if f.startswith("streams"): STREAMS.add(who)
@@ -131,6 +137,8 @@ def main():
             w[day] = [max(a, b) for a, b in zip(old, new)]
     for k in [k for k in led["who"] if k in OFF_NAMES]: del led["who"][k]
     led["stream"] = sorted(set(led.get("stream", [])) | STREAMS)
+    # the board adds today's scans to the ledger itself: it folds the same names and counts the same tags under their ladder name
+    led["fold"] = dict(sorted(FOLDED.items())); led["as"] = dict(sorted(RANK_AS.items()))
     if json.dumps(led["who"], sort_keys=True) == before:
         print("no change"); return
     led["updated"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
