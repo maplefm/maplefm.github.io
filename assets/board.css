@@ -1931,6 +1931,8 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .pbx small.thin { color: var(--ask); }
 .pbx:hover { border-color: var(--line2); }
 .pbx.on { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.pbstack .pbh { padding: 10px 12px 6px; }
+.pbstack .pbt small { color: var(--muted); font-weight: 700; font-size: .74rem; }
 .pbfor { margin: 0; font-size: .8rem; font-weight: 700; }
 .pbfor .plink { all: unset; cursor: pointer; text-decoration: underline; font-weight: 800; color: var(--accent, var(--ink)); }
 .hstat .hsjump { justify-content: center; }
