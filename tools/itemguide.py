@@ -230,6 +230,10 @@ def main():
     for k, q in enumerate(qlist):
         d = get(f"{IO}/quest/{q['id']}")
         if not d or "id" not in d: continue
+        # a game-system quest no player sees (Midnight Rest Quest, 7707: starts itself, hidden from every quest tab and
+        # NPC, its only text is its own name) gets no guide page (Dec 1 2026)
+        if all(d.get(k) for k in ("autoStart", "disableAtStartTab", "disableAtNPC", "disableAtCompleteTab", "disableAtPerformTab")) \
+                and set(d.get("messages") or []) <= {d.get("name")}: continue
         try:
             st0, rc = d.get("requirementToStart") or {}, d.get("requirementToComplete") or {}
             rw, rs = d.get("rewardOnComplete") or {}, d.get("rewardOnStart") or {}
