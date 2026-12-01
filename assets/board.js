@@ -3361,7 +3361,7 @@
   }
   function stackBox(i) {
     var S = stackModel(i); if (!S) return null;
-    var sel = statSel(i), box = el("section", "cfold pbstat pbstack open"), hd = el("div", "pbh"), t = el("div", "pbt");
+    var sel = statSel(i), box = el("section", "cfold pbstack open"), hd = el("div", "pbh"), t = el("div", "pbt");
     t.appendChild(el("b", null, "Price by stack")); t.appendChild(el("small", null, " A stack sells whole"));
     hd.appendChild(t); box.appendChild(hd);
     var body = el("div", "pbbody"), row = el("div", "pbline"), st = el("div", "pbsteps");
@@ -4440,7 +4440,7 @@
   // the card, listings first (owner's pick, Nov 28 2026, option A): the item and a few numbers, Where to buy, then
   // Recent sales, Price history and More stats as folds underneath. Everything else the card makes (grades, rolls,
   // scroll math, buyers in chat, the buttons, other ways to get it) goes in More stats, in its usual order.
-  var V2TOP = ["ih", "pbstat", "wtb", "lhead", "lbuy", "salesw", "mkt"], V2HIST = ["big", "tline", "mvs"];
+  var V2TOP = ["ih", "pbstat", "pbstack", "wtb", "lhead", "lbuy", "salesw", "mkt"], V2HIST = ["big", "tline", "mvs"];
   function cardV2(ip) {
     var i = D && D.byName && D.byName[state.sel];
     var kids = [].slice.call(ip.children), has = function (k, list) { return list.some(function (c) { return k.classList.contains(c); }); };
