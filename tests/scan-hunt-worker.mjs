@@ -24,6 +24,14 @@ ok("slots alone isn't a read", j.some((e) => e.seller === "SomeName"), j);
 ok("no key, open to anyone", r.status === 200 && r.headers.get("Access-Control-Allow-Origin") === "*");
 file = { at: 2, items: [] }; j = await (await scanHunt(env, "Windia", { fresh: true })).json();
 ok("[] when nothing needs a read", Array.isArray(j) && j.length === 0, j);
-globalThis.fetch = async () => new Response("", { status: 404 }); j = await (await scanHunt(env, "Zenith", { fresh: true })).json();
-ok("[] when the list isn't there yet", Array.isArray(j) && j.length === 0, j);
+// Dec 1 2026: a fetch that fails is not an empty list
+file = { at: 3, items: [{ seller: "Keep", channel: 5, room: 1, item: "Work Gloves", price: 2500000, seen: NOW - 60 }] };
+globalThis.fetch = async (url) => /hunt\.json/.test(url) ? new Response(JSON.stringify(file)) : new Response("", { status: 404 });
+await scanHunt(env, "Windia", { fresh: true, now: NOW });
+globalThis.fetch = async () => new Response("", { status: 500 });
+r = await scanHunt(env, "Windia", { fresh: true, now: NOW }); j = await r.json();
+ok("GitHub failing: the last good list stays, not []", r.status === 200 && j.some((e) => e.seller === "Keep"), j);
+globalThis.fetch = async () => { throw new Error("network"); };
+r = await scanHunt(env, "Zenith", { fresh: true }); j = await r.json();
+ok("never read yet and failing: 503 with Retry-After, not an empty 200", r.status === 503 && r.headers.get("Retry-After") === "30" && j.error, [r.status, j]);
 process.exit(fails ? 1 : 0);
