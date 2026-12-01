@@ -236,5 +236,14 @@ const note = sent.map((x) => String(x[1] || "")).find((b) => /Payday for/.test(b
 if (process.env.SHOWNOTE) console.log(JSON.parse(note).content);
 ok("Adam's Friday note: pools, biggest crew, average pay, new recruits, same hours", /Scanning pay used/.test(note) && /of the crew pool/.test(note) && /Average pay/.test(note) && /New recruits in the last 4 weeks/.test(note) && /Same hours as their recruiter/.test(note) && !/Adam/.test(note), note);
 kv.delete("earn:dm_ok");
+// 15. the meso emoji: set up once, then after every meso amount in bot messages
+const { withMeso } = await import("../worker/src/earn.js");
+ME = { id: "admin1", name: "Maya" };
+const realFetch = globalThis.fetch; globalThis.fetch = async (u, o) => { u = String(u); if (u.endsWith("/emojis") && (!o || !o.method)) return new Response("[]"); if (u.endsWith("/emojis")) return new Response(JSON.stringify({ id: "777", name: "meso" })); if (u.endsWith("meso@2x.png")) return new Response(new Uint8Array([137, 80, 78, 71])); return realFetch(u, o); };
+const em = await J("/admin/payouts/emoji", {});
+globalThis.fetch = realFetch;
+ok("meso emoji: added to the server once and remembered", em.ok && em.id === "777" && kv.get("earn:mesoemoji") === "777", em);
+const wm = await withMeso(env, CLAIM_TEXT.open({ label: "x", mesos: 900000, crew: 100000, ign: "Maya", world: "Windia", by: "Fri" }));
+ok("meso emoji: after every meso amount in bot messages", (wm.match(/<:meso:777>/g) || []).length === 3, wm);
 Date.now = realNow;
 console.log(log.join("\n")); process.exit(log.some((l) => l.startsWith("FAIL")) ? 1 : 0);
