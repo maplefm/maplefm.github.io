@@ -34,3 +34,22 @@ a.lv{font-size:.72rem;font-weight:800;text-decoration:none;background:var(--pane
 .navh:hover{filter:brightness(1.1)}
 .navh.big{font-size:.9rem;padding:6px 15px 6px 13px;margin:0 6px 0 0}
 td .navh{font-size:.7rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:none}
+/* tiles for the quest and training hubs (Adam OK'd the mockup Dec 1 2026): bigger tap targets than a link list */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:8px 0 18px;padding:0;list-style:none}
+.tile{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1.5px solid #e3d6f7;border-radius:14px;background:#f8f4ff;text-decoration:none;color:#24104d;min-width:0}
+.tile:hover,.tile:focus-visible{border-color:#7b4fe0;background:#f2ebff}
+.tile b{font:800 15px/1.25 Inter,system-ui,sans-serif}
+.tile small{font:600 12.5px/1.35 Inter,system-ui,sans-serif;color:#6b5a8c}
+.tile .lvb{align-self:flex-start;font:800 11.5px Inter,system-ui,sans-serif;padding:2px 8px;border-radius:999px;background:#ffe9a8;color:#5a4000}
+.tile.ended{opacity:.7}.tile.ended .lvb{background:#eee;color:#555}
+.qf{margin:10px 0 6px}
+.qf input{width:100%;box-sizing:border-box;font:600 15px Inter,system-ui,sans-serif;padding:11px 14px;border-radius:12px;border:1.5px solid #d9d0f2;margin:0 0 10px;background:#fff;color:#24104d}
+.qf input:focus{outline:none;border-color:#7b4fe0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{font:700 13px Inter,system-ui,sans-serif;padding:7px 12px;border-radius:999px;border:1.5px solid #d9d0f2;background:#fff;color:#24104d;cursor:pointer;min-height:36px}
+.chips button[aria-pressed="true"]{background:#24104d;color:#fff;border-color:#24104d}
+.qnone{color:#6b5a8c;font-weight:600}
+@media (max-width:560px){.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px 11px}.tile b{font-size:14px}}
+@media (max-width:360px){.tiles{grid-template-columns:1fr}}
+.tile[hidden],.qarea[hidden]{display:none}
+

@@ -157,6 +157,8 @@ jobs:
         run: python3 tests/r2copy.py && node tests/r2copy-worker.mjs
       - name: New pricing shadow log
         run: python3 tests/pricev2log.py
+      - name: Quest and training tiles keep their styles (item/world.css comes from tools/worldpages.py)
+        run: python3 tests/world-css.py
       - name: Each Mega Deal is posted once (the pump's record of posted deals always reaches the archive)
         run: python3 tests/pump-saves.py
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
