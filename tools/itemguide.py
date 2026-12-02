@@ -543,6 +543,9 @@ def main():
     doc = {"v": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "n": len(items), "mobimg": mobimg,
            "src": "Quests from MapleStory Classic game data (maplestory.io). Givers, crafting, drops and shops from the MapleStory Classic Wiki (mapleclassic.wiki), CC BY-NC-SA 4.0.",
            "items": items, "ids": ids, "quests": allq}
+    # quest facts a player confirmed in game (tools/quests_seen.json) win over the game files
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import questseen
+    print("quests seen in game:", questseen.apply(doc))
     json.dump(doc, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("items", len(items), "with quests", sum(1 for v in items.values() if "q" in v), "bytes", os.path.getsize(out_path))
 
