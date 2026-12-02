@@ -996,7 +996,7 @@ def job_deals(data_dir, summary_path, state_path):
         roll = (f"\nSold {r['rolln']} in 14 days: **{plain(r['roll'], 60)}**, median {mz(int(it['typ']))}" if r.get("line")
                 else f" · **{plain(r['roll'], 40)}**, typical for this grade from {r['rolln']} sales" if r.get("roll") else "")
         line = (f'**{plain(shown(r.get("i")), 64)}**' + (f" ×{q}" if q > 1 else "") + f" listed at **{meso(int(r['p']))}** {coin()}" + (" each" if q > 1 else "")
-                + f"\n**+{meso(int(flip))}** {coin()} to flip · {int(round(off * 100))}% under " + ("its line" if r.get("line") else f"typical {mz(int(it['typ']))}") + roll)
+                + f"\n**+{meso(int(flip))}** {coin()} to flip · {int(round(off * 100))}% under " + ("its line" if r.get("line") else f"{'Sells for' if (it.get('v2') or {}).get('live') else 'typical'} {mz(int(it['typ']))}") + roll)
         mgw = MEGA_WORD.get(r.get("mg") or "") if r.get("chat") else None
         if r.get("chat"):
             where = (mgw.capitalize() if mgw else "Trade chat") + ((", CH " + str(int(r["c"]))) if str(r.get("c") or "").isdigit() else "")
