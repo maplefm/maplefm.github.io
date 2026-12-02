@@ -1,5 +1,5 @@
 {
- "at": 1796218924724,
+ "at": 1796225193324,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -34,8 +34,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 31396,
-   "room7": 31170,
+   "rows7": 27122,
+   "room7": 26898,
    "late7": 0,
    "chat24": 0,
    "last": 1795808124,
@@ -45,7 +45,7 @@
    "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
-   "room_rate7": 0.993,
+   "room_rate7": 0.992,
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": null
@@ -211,16 +211,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 41028,
-   "room24": 41028,
-   "ch24": 41028,
+   "rows24": 40839,
+   "room24": 40839,
+   "ch24": 40839,
    "rows7": 158088,
    "room7": 157453,
    "late7": 0,
    "chat24": 0,
-   "last": 1796212883,
+   "last": 1796223863,
    "ver": "",
-   "eq24": 17328,
+   "eq24": 17235,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -305,14 +305,14 @@
   }
  },
  "stream": {
-  "age_h": 0.6,
+  "age_h": 0.3,
   "service": "active",
   "watching": 10,
-  "live_classic": 32,
-  "shops_last_hour": 154
+  "live_classic": 36,
+  "shops_last_hour": 209
  },
  "unread": {
-  "eq24": 17895,
+  "eq24": 17802,
   "equnread24": 386,
   "rate24": 0.022,
   "tools": {
@@ -322,7 +322,7 @@
     "unread_rate24": 0.681
    },
    "partner tool": {
-    "eq24": 17328,
+    "eq24": 17235,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -358,15 +358,15 @@
    "incomplete upload": 864
   },
   "2026-12-02": {
-   "bad row: 7dae (p range)": 184396,
-   "bad row: f357 (s long)": 899,
-   "day cap: 7dae": 147511178,
-   "incomplete upload": 455
+   "bad row: 7dae (p range)": 209255,
+   "bad row: f357 (s long)": 1049,
+   "day cap: 7dae": 168619184,
+   "incomplete upload": 501
   }
  },
  "rejects": {
   "2026-12-02": {
-   "simple: slow down": 329
+   "simple: slow down": 337
   },
   "2026-12-01": {
    "simple: slow down": 256
@@ -510,6 +510,6 @@
  "flags": [
   "smurp-f357: 68% of equipment rows came in with no stats read in the last 24 hours (383 of 559). Most: Pansy Earrings 11, Star Earrings 8, Blue Sauna Robe 8, Dark Cleave 7",
   "smurp-f357: 5.5% of rows reached us over an hour late this week",
-  "Worker turned away 329 uploads on 2026-12-02: simple: slow down 329"
+  "Worker turned away 337 uploads on 2026-12-02: simple: slow down 337"
  ]
 }
