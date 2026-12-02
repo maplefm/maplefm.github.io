@@ -148,7 +148,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=11"><link rel="stylesheet" href="/item/world.css?v=6"><link rel="stylesheet" href="/assets/nav.css?v=10"><link rel="stylesheet" href="/assets/pages.css?v=2">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=11"><link rel="stylesheet" href="/item/world.css?v=7"><link rel="stylesheet" href="/assets/nav.css?v=10"><link rel="stylesheet" href="/assets/pages.css?v=2">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
 {NAV("qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
@@ -695,8 +695,8 @@ def build(world, guide, summary, notes, out):
     # ---------------------------------------------------------- hubs
     b = "<h1>MapleStory Classic training guide</h1><p class=\"sub\">Training spots and where to train at every level, for every class · updated " + built + "</p>"
     b += "<p>From the game files and the MapleStory Classic Wiki: monsters, spawns, respawn times and elements. Maps ranked by EXP an hour for each job's typical build, only where it hits and kills reliably.</p>"
-    b += "<h2>By level</h2><ul>" + "".join(f'<li><a href="/training/{s}/">Level {lo} to {hi}</a> <small>· {E(", ".join(p))}</small></li>' for lo, hi, s, p in tr_links) + "</ul>"
-    b += "<h2>By class</h2><ul>" + "".join(f'<li><a href="/training/{c.lower()}/">{c}</a></li>' for c in CLASSES) + "</ul>"
+    b += "<h2>By level</h2><div class=\"tiles\">" + "".join(f'<a class="tile" href="/training/{s}/"><b>Level {lo} to {hi}</b><small>Top spots: {E(", ".join(p))}</small></a>' for lo, hi, s, p in tr_links) + "</div>"
+    b += "<h2>By class</h2><div class=\"tiles\">" + "".join(f'<a class="tile" href="/training/{c.lower()}/"><b>{c}</b><small>Best maps, builds and skills at every level</small></a>' for c in CLASSES) + "</div>"
     if notes and notes.get("economy"): b += "<h2>Potions and money</h2><ul>" + "".join(f"<li>{E(t)}</li>" for t in notes["economy"]) + "</ul>"
     if notes and notes.get("party"): b += "<h2>Party play</h2><ul>" + "".join(f"<li>{E(t)}</li>" for t in notes["party"]) + "</ul>"
     b += '<p style="margin-top:16px"><a href="/map.html#train">Your level, your class: get a personal list</a></p>'
@@ -720,8 +720,24 @@ def build(world, guide, summary, notes, out):
     for q in QS: areas.setdefault(q.get("a") or "Other", []).append(q)
     b = f"<h1>MapleStory Classic quests</h1><p class=\"sub\">{len(QS)} quests with what to bring, what to hunt and the rewards · updated {built}</p>"
     b += '<p><a href="/quests.html">The Quest Log</a> shows what is open at your level and tracks what you have done.</p>'
+    # tiles with a level filter and a finder (Adam OK'd the mockup Dec 1 2026); every quest stays a plain link for search
+    def qtile(q):
+        bits = ([f"From {q['g']}"] if q.get("g") else []) + ([f"{q['exp']:,} EXP"] if q.get("exp") else []) + (["Event ended"] if q.get("ended") else [])
+        find = " ".join([q["n"], q.get("g") or "", a] + [x[0] for x in (q.get("need") or []) if x] + [x[0] for x in (q.get("get") or []) if x]).lower()
+        return (f'<a class="tile{" ended" if q.get("ended") else ""}" href="/quest/{QSLUG[q["id"]]}/" data-lv="{q["lv"] or 0}" data-f="{E(find)}">'
+                + (f'<span class="lvb">Lv {q["lv"]}</span>' if q["lv"] else '') + f'<b>{E(q["n"])}</b>' + (f'<small>{E(" · ".join(bits))}</small>' if bits else '') + '</a>')
+    QF_BANDS = [(1, 10), (10, 20), (20, 30), (30, 40), (40, 50), (50, 70), (70, 200)]
+    QF_BANDS = [(lo, hi) for lo, hi in QF_BANDS if any(lo <= max(q["lv"], 1) < hi for q in QS)]
+    b += ('<div class="qf"><input type="search" id="qfind" placeholder="Find a quest, NPC or item" aria-label="Find a quest, NPC or item" autocomplete="off" maxlength="60">'
+          '<div class="chips" role="group" aria-label="Level"><button type="button" aria-pressed="true" data-lo="0" data-hi="999">All levels</button>'
+          + "".join(f'<button type="button" aria-pressed="false" data-lo="{lo}" data-hi="{hi}">{lo} to {hi}</button>'.replace(f"{lo} to 200", f"{lo}+") for lo, hi in QF_BANDS) + '</div></div><p class="qnone" id="qnone" hidden>No quest matches. Try another word or level.</p>')
     for a in sorted(areas, key=lambda a: -len(areas[a])):
-        b += f"<h2>{E(a)} <small>{len(areas[a])}</small></h2><ul class=\"toc\">" + "".join(f"<li>{qlink(q)} {('<small>· Lv ' + str(q['lv']) + '</small>') if q['lv'] else ''}</li>" for q in sorted(areas[a], key=lambda q: (q["lv"], q["n"]))) + "</ul>"
+        b += f"<section class=\"qarea\"><h2>{E(a)} <small>{len(areas[a])}</small></h2><div class=\"tiles\">" + "".join(qtile(q) for q in sorted(areas[a], key=lambda q: (q["lv"], q["n"]))) + "</div></section>"
+    b += ("<script>(function(){var f=document.getElementById('qfind'),cs=document.querySelectorAll('.chips button'),lo=0,hi=999;"
+          "function run(){var w=(f.value||'').toLowerCase().trim().split(/\\s+/).filter(Boolean),any=0;"
+          "document.querySelectorAll('.qarea').forEach(function(sec){var n=0;sec.querySelectorAll('.tile').forEach(function(t){var l=Math.max(+t.dataset.lv||0,1),s=t.dataset.f,ok=l>=lo&&l<hi&&w.every(function(x){return s.indexOf(x)>-1});t.hidden=!ok;if(ok)n++});"
+          "sec.hidden=!n;var c=sec.querySelector('h2 small');if(c)c.textContent=n;any+=n});document.getElementById('qnone').hidden=!!any}"
+          "f.addEventListener('input',run);cs.forEach(function(c){c.addEventListener('click',function(){cs.forEach(function(x){x.setAttribute('aria-pressed',x===c)});lo=+c.dataset.lo;hi=+c.dataset.hi;run()})})})();</script>")
     QBANDS = [(1, 10), (10, 20), (20, 30), (30, 40), (40, 50), (50, 70), (70, 200)]
     # only bands that have quests get a page, so only those are linked (level 70 and up had none yet: a dead link)
     QBANDS = [(lo, hi) for lo, hi in QBANDS if any(lo <= max(q["lv"], 1) < hi and not q.get("ended") for q in QS)]
