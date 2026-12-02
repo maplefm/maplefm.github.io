@@ -1897,7 +1897,8 @@ async function summaryRows(env) {
 // them: [{"seller","channel","room","item","price","seen"}], dearest first, [] when there are none. No key. The pump
 // builds the list each pass (tools/hunt.py: equips with slots, still up, a channel and room read, not in the Mega
 // Deals hold); a listing read in the fast lane since then drops off at once. Cached 30 seconds.
-// GET /deals/mega[?world=zenith]: the Mega Deals posted in the last 24 hours, newest first, for a signed-in account
+// GET /deals/mega[?world=zenith]: every Mega Deal caught in the last 24 hours, the ones under the Discord ping bar
+// included (the channel only gets the big ones), newest first, for a signed-in account
 // that holds Mega Deals (Club or Mega Deals role, Ko-fi Mega Deals, admins). The board's Mega Deals tab reads it.
 // Read from the notifier's own record (data/discord_dealfeed.json in the private archive), so the tab shows exactly
 // what the channel got. Nothing for anyone else: 401 signed out, 403 without Mega Deals.
@@ -1912,7 +1913,7 @@ export async function megaFeed(req, env, opts) {
   const feed = opts.feed || await vaultJSON(env, "data/discord_dealfeed" + (zen ? "_zenith" : "") + ".json", 30).catch(() => null);
   const t = opts.now || now();
   const deals = (Array.isArray(feed) ? feed : []).filter((x) => x && x.item && x.t && t - x.t <= 86400)
-    .sort((a, b) => b.t - a.t).slice(0, 80)
+    .sort((a, b) => b.t - a.t).slice(0, 400)
     .map((x) => ({ t: x.t, item: x.item, s: x.s, p: x.p, q: x.q || 1, where: x.where || "", flip: x.flip || 0, off: x.off || 0, typ: x.typ || 0, roll: x.roll || "" }));
   return json({ world: zen ? "Zenith" : "Windia", deals }, 200, H);
 }

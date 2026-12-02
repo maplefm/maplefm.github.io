@@ -16,5 +16,10 @@ if o["exp"] != 5 or o["unconfirmed"] != ["exp"]: bad.append("a wrong name was ap
 if Q.apply(g, seen) != 0: bad.append("second run changed something")
 for qid, s in Q.load().items():
     if not s.get("n") or not s.get("fields") or any(f not in s for f in s["fields"]) or not s.get("seen"): bad.append("entry %s incomplete" % qid)
+# hidden game-system quests leave the guide; a different quest under the same id stays (Dec 2 2026)
+g2 = {"quests": [{"id": 7707, "n": "Midnight Rest Quest"}, {"id": 7707, "n": "Something Real"}, {"id": 8, "n": "Keep"}]}
+if Q.apply(g2, {}, {"7707": "Midnight Rest Quest"}) != 1 or [q["n"] for q in g2["quests"]] != ["Something Real", "Keep"]: bad.append("hidden quest %s" % g2)
+if Q.apply(g2, {}, {"7707": "Midnight Rest Quest"}) != 0: bad.append("hidden: second run changed something")
+if Q.hidden().get("7707") != "Midnight Rest Quest": bad.append("7707 not listed as hidden")
 if bad: print("\n".join(bad)); sys.exit(1)
 print("ok")
