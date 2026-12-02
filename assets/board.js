@@ -104,6 +104,10 @@
   // Each stack size that sells at its own price gets its own Sells for (crates: one at a time vs a stack of 11).
   // Backtest Dec 1 2026: within 10% of the next day's middle sale 80.7% (old typical 77.6%), worst 5% 22.5% (28.6%).
   var V2_LIVE = true;
+  // 4x-off prices someone has looked at and found the new one right (guard 2 below):
+  // Super Megaphone, Dec 2 2026: singles sold at 60K and 66.7K and a stack of 30 at 30K each; the 555K to 1.1M asks the
+  // old price followed are stacks read as one megaphone.
+  var V2_LOOKED = { "Super Megaphone": 1 };
   // the pump's own headless build (tools/snapshot.py serves the site as maplefm.test): the only place the summary's
   // extra work (stack prices, equips by grade) runs, so a visitor's browser never pays for it
   var PUMP_BUILD = false; try { PUMP_BUILD = location.hostname === "maplefm.test"; } catch (e) {}
@@ -1471,7 +1475,7 @@
         var sf2 = it.v2.sf, sk2 = it.v2.stacks || [], one2 = sk2.filter(function (q) { return q[0] === 1; })[0];
         var big2 = sk2.filter(function (q) { return q[0] >= 100 && q[1] > 0; }).sort(function (a, b) { return b[3] - a[3]; })[0];
         if (one2 && big2 && big2[1] < one2[1] / 20) { sf2 = big2[1]; it.v2.bundle = true; it.v2.sf = sf2; it.v2.la = big2[2] || sf2; it.v2.gb = Math.round(sf2 * 75) / 100; }
-        if (!it.v2.bundle && it.typ > 0 && (sf2 > it.typ * 4 || sf2 < it.typ / 4)) it.v2.odd = true;
+        if (!it.v2.bundle && !V2_LOOKED[it.item] && it.typ > 0 && (sf2 > it.typ * 4 || sf2 < it.typ / 4)) it.v2.odd = true;
         else {
           it.typOld = it.typ; if (it.v2.capped) { it.typSales = it.typSales || it.typ; it.cappedN = it.v2.shops; }
           it.typ = sf2; it.lo = it.v2.bundle ? sf2 : Math.min(it.v2.q1 || sf2, sf2); it.hi = it.v2.bundle ? sf2 : Math.max(it.v2.q3 || sf2, sf2);
@@ -1608,7 +1612,7 @@
       // a listing priced at a small slice of the typical is almost always a misread (a quantity read as the price, a
       // stream frame caught mid-change): it stays in Where to buy, but never becomes Cheapest now
       var floorU = it.typ > 0 ? it.typ * (it.equip ? 0.08 : 0.15) : 0;
-      var still = it.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && !(floorU && x.u < floorU); });
+      var still = it.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && !(floorU && x.u < floorU) && !staleCheap(it, x, now); });
       it.bestL = still[0] || null;
       it.best = it.bestL ? it.bestL.u : 0;
       // A deal needs a typical that rests on sales: 3+ in the last 3 days. Asking prices and a lone old sale don't count.
@@ -3670,12 +3674,22 @@
     return !(dbBase(i.item) || {}).SLOTS || slotsUsed(i.item, x) === 0;
   }
   function cleanTyp(i) { return !!(i && i.equip && i.basis === "clean" && i.typ > 0); }
+  // Cheapest now never rests on a bargain nobody has seen lately (Dec 2 2026): a listing under 90% of what the item
+  // sells for goes fast, so one last seen over 3 hours ago is almost surely sold. Armor Crafting Catalyst showed
+  // "Cheapest now 38.9K" from a stream read 11 hours old while it sold at 90K to 100K. The listing stays in Where to
+  // buy with its age; it just isn't called the cheapest, or a deal. Only for prices that rest on fresh sales.
+  function staleCheap(i, x, now) {
+    if (!i || !(i.typ > 0) || x.chat) return false;
+    if (!(i.basis === "24h" || i.basis === "3d" || i.basis === "clean")) return false;
+    return x.u < i.typ * 0.9 && (now || Date.now()) - x.t > 3 * 36e5;
+  }
   function cleanCheap(i) {
     if (!cleanTyp(i)) return null;
     if (i._cb !== undefined) return i._cb;
     if (!i.buy) return null;
     var floorU = i.typ * 0.08;
-    return (i._cb = i.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && x.u >= floorU && cleanCopy(i, x); })[0] || null);
+    var nowC = Date.now();
+    return (i._cb = i.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && x.u >= floorU && !staleCheap(i, x, nowC) && cleanCopy(i, x); })[0] || null);
   }
   // what Cheapest now shows for an item: the cheapest clean copy on an equip priced clean, else the cheapest listing
   function shownBest(i) { return cleanTyp(i) ? cleanCheap(i) : i.bestL || null; }
@@ -5142,7 +5156,7 @@
     // the header's few numbers: cheapest up now, typical (for an equip, its busiest grade), last sale, 24h move
     var hs = el("dl", "hstat");
     var hstat = function (lbl, val, cls, tip) { var d = el("div", "hsv" + (cls ? " " + cls : "")); d.appendChild(el("dt", null, lbl)); var dd = el("dd"); if (typeof val === "number") dd.appendChild(money(val)); else dd.appendChild(val); d.appendChild(dd); if (tip) d.title = tip; hs.appendChild(d); };
-    var cheap = buyRows.filter(function (x) { return !x.chat; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
+    var nowH = Date.now(), cheap = buyRows.filter(function (x) { return !x.chat && !staleCheap(i, x, nowH); }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
     // an equip priced clean (owner's call, Nov 30 2026): Cheapest now and Typical are both for a clean copy, and say so;
     // scrolled and failed copies are priced in Price by stat and listed in Where to buy with their tags
     if (cleanTyp(i)) {
@@ -7047,7 +7061,7 @@
     touched.forEach(function (i) {
       // Cheapest now, by the build's own rule: the cheapest shop listing still up, never a price at a small slice of typical
       var floorU = i.typ > 0 ? i.typ * (i.equip ? 0.08 : 0.15) : 0;
-      var still = i.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && !(floorU && x.u < floorU); });
+      var still = i.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && !(floorU && x.u < floorU) && !staleCheap(i, x, now); });
       if (still[0] && still[0] !== i.bestL) {
         i.bestL = still[0]; i.best = i.bestL.u;
         // equips: deals are judged per roll, which the next board works out; everything else against typical, as the build does
