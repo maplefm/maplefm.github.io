@@ -27,7 +27,7 @@ MEMBER = ["watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", 
 
 # the public price summary: prices only. Listings, sellers, the cheapest ask and deals stay for signed-in members.
 KEEP = ("last3", "rk", "item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "daily", "salesN",
-        "vol", "equip", "move", "basis", "typWho", "conf", "capped", "lad", "dailyC", "ub")   # ub: an item's usual stack size and its price each (Nov 30 2026)
+        "vol", "equip", "move", "basis", "typWho", "conf", "capped", "lad", "dailyC", "ub", "stk")   # ub: an item's usual stack size and its price each (Nov 30 2026); stk: sold price per stack size (Dec 2 2026)
 
 
 def top_roll(r):
@@ -45,8 +45,15 @@ def top_roll(r):
         if g > 0 and n >= 2 and (best is None or n > best[2] or (n == best[2] and g > best[0])): best = [g, round(p), n, st, su, mv]
     return best
 
+def v2_public(r):
+    """An item priced the new way (Dec 2 2026): its typ is Sells for; the public copy also gets List at and Good buy
+    under, as "v2p": [list at, good buy under]. Nothing else of the working numbers leaves."""
+    v = r.get("v2") or {}
+    return {"v2p": [v.get("la") or r.get("typ"), v.get("gb")]} if v.get("live") and v.get("gb") and r.get("typ") else {}
+
+
 def public_summary(j):
-    pub = dict(j); pub["rows"] = [dict({k: r[k] for k in KEEP if k in r}, **({"r1": top_roll(r)} if top_roll(r) else {})) for r in (j.get("rows") or []) if isinstance(r, dict)
+    pub = dict(j); pub["rows"] = [dict({k: r[k] for k in KEEP if k in r}, **({"r1": top_roll(r)} if top_roll(r) else {}), **v2_public(r)) for r in (j.get("rows") or []) if isinstance(r, dict)
                   # a name cut off on screen ("Blue Polka-Dot Pajam…") is a misread, never an item: the site hides it, so does the public copy
                   and not str(r.get("item") or "").rstrip().endswith(("…", "..."))]
     pub["public"] = True

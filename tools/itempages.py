@@ -121,6 +121,19 @@ def ladder_html(lad, card=""):
     return '<h2>Price by grade</h2><p class="note"><a href="/how-it-works.html#grades">How grades are priced</a></p>' + out
 
 
+def stack_html(stk):
+    """Price by stack (Dec 2 2026), the item card's box in words: crates, coupons and megaphones sell one at a time and
+    in stacks at different prices each. From the summary's 'stk': [size, middle sale price each, sales]."""
+    rows = [x for x in (stk or []) if isinstance(x, list) and len(x) >= 3 and x[1] and x[2]]
+    if len(rows) < 2 or not any(x[0] > 1 for x in rows): return ""
+    trs = ""
+    for q, each, n in rows:
+        q = int(q); whole = each * q
+        trs += (f'<tr><td><b>{"One at a time" if q == 1 else "Stack of " + full(q)}</b></td><td><span class="mz">{meso(whole)}</span></td>'
+                f'<td>{"" if q == 1 else "<span class=mz>" + meso(each) + "</span> each"}</td><td>{"only " if n < 3 else ""}{full(n)} sold</td></tr>')
+    return '<h2>Price by stack</h2><p class="note">A stack sells whole. Each size has its own price.</p><table class="stk"><tr><th>Size</th><th>Price</th><th>Each</th><th>Based on</th></tr>' + trs + "</table>"
+
+
 CONF = {"verified": ("Verified", "fresh sales caught by two or more trusted scanners"),
         "watched": ("Watched", "fresh sales caught by one trusted scanner"),
         "lead": ("Lead", "older sales or asking prices; treat as a guide")}
@@ -690,15 +703,19 @@ def main():
             desc = fit_desc([a1.replace(" on the Free Market", " in the MapleStory Classic Free Market"),
                              f"{full(sn)} sales seen, updated daily." if sn else "Updated daily.",
                              f"Also called {al[0]}." if al else "", "Prices by grade and a daily chart." if top else "Daily price chart." if firm(r) else ""])
+        # priced the new way (Dec 2 2026): Sells for, with List at and Good buy under beside it, like the card
+        v2p = r.get("v2p") if not top and firm(r) and isinstance(r.get("v2p"), list) and len(r["v2p"]) == 2 and all(r["v2p"]) else None
         lines = summary_lines(r, top, vp, daily, GUIDE.get(name))
         head = f"""<div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)} price</h1><p class="sub">MapleStory Classic · {html.escape(cat)}{(" · also called " + html.escape(", ".join(al))) if al else ""}</p></div></div>
 {ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
-<p class="note">{"Typical " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else "Typical" if firm(r) else "No sure typical yet, the range is what was seen"}{f' <span id="typ" class="mz">{full(top[4] if top else r["typ"])}</span>' if top or firm(r) else ''}{', from asking prices' if asked(r) and not top else ''}{f' · <span title="{html.escape(conf[1])}">{conf[0]}</span>' if conf else ''} · <a href="/how-it-works.html#grades">how prices work</a></p>
+<p class="note">{"Typical " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else ("Sells for" if v2p else "Typical") if firm(r) else "No sure typical yet, the range is what was seen"}{f' <span id="typ" class="mz">{full(top[4] if top else r["typ"])}</span>' if top or firm(r) else ''}{', from asking prices' if asked(r) and not top else ''}{f' · <span title="{html.escape(conf[1])}">{conf[0]}</span>' if conf else ''} · <a href="/how-it-works.html#grades">how prices work</a></p>
+{f'<p class="note v2p">List at <b id="la" class="mz">{meso(v2p[0])}</b> · Good buy under <b id="gb" class="mz">{meso(v2p[1])}</b></p>' if v2p else ''}
 <ul class="sum">{"".join(f"<li>{link_line(x, name, GUIDE.get(name))}</li>" for x in lines)}</ul>
 <p class="ctaw"><a class="cta" href="/#item={urllib.parse.quote(name)}">Open live card <span>→</span></a></p>
-<div class="grid"><div><span>{"Typical, " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else "Typical"}</span><b id="t2" class="mz">{meso(top[4] if top else r['typ']) if top or firm(r) else "not sure yet"}</b></div><div><span>Sales seen</span><b id="sn">{full(r.get('salesN') or 0)}</b></div><div><span>Listings seen</span><b id="ln">{full(r.get('n') or 0)}</b></div>
+<div class="grid"><div><span>{"Typical, " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else "Sells for" if v2p else "Typical"}</span><b id="t2" class="mz">{meso(top[4] if top else r['typ']) if top or firm(r) else "not sure yet"}</b></div><div><span>Sales seen</span><b id="sn">{full(r.get('salesN') or 0)}</b></div><div><span>Listings seen</span><b id="ln">{full(r.get('n') or 0)}</b></div>
 {f'<div><span>Cheapest ask now</span><b id="ba" class="mz">{meso(r["best"])}</b></div>' if r.get('best') else ''}{f'<div><span>NPC pays</span><b class="mz">{meso(vp)}</b></div>' if vp else ''}{f'<div><span>Cash Shop</span><b>{full(nx)} NX</b></div>' if nx else ''}</div>"""
         lad = ladder_html(r.get('lad'), "/#item=" + urllib.parse.quote(name))
+        stk = "" if r.get("equip") else stack_html(r.get("stk"))
         days = f'<h2>Typical price by day</h2><div class="days">{dtab}</div>' if dtab and (top or firm(r)) else ''
         eqh = equip_html(dbrow.get(name), KINDS)
         guide = guide_html(name, GUIDE.get(name), page_of)
@@ -707,9 +724,9 @@ def main():
         # Item A (Nov 19 2026): price and its days on the left, every grade's price in the middle, stats and how to get
         # it on the right. No grades: how to get it takes the middle.
         mid, right = (lad, eqh + guide) if lad else (guide, eqh)
-        cols = [_sec(head, "head", "Price") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
+        cols = [_sec(head, "head", "Price") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=7" defer></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=8" defer></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"},
             {"@type": "ListItem", "position": 2, "name": "Item prices", "item": SITE + "/items/"},
