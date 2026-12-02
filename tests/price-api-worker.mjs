@@ -40,4 +40,11 @@ r = await call("/prices.json", { "Origin": "https://script.google.com", "Access-
 ok("preflight lets X-API-Key through", r.status === 204 && /X-API-Key/.test(r.headers.get("Access-Control-Allow-Headers") || ""), [...r.headers]);
 r = await call("/prices.json", { "X-API-Key": "k".repeat(39) }, Object.assign({}, env, { PRICE_API_KEY: "k".repeat(10) }));
 ok("a short secret is never accepted", r.status === 401, r.status);
+// the public lookup and bulk file (Dec 1 2026): no key, vendor added, typical only from real sales
+r = await worker.fetch(new Request("https://api.maplefm.gg/prices/typical?id=1092002", { headers: { "CF-Connecting-IP": "1.2.3.5" } }), env); j = await r.json();
+ok("lookup: public, vendor added", r.status === 200 && j.vendor === 2000 && j.typical === 55000 && r.headers.get("Access-Control-Allow-Origin") === "*", j);
+r = await worker.fetch(new Request("https://api.maplefm.gg/prices/typical?id=2049999", { headers: { "CF-Connecting-IP": "1.2.3.5" } }), env); j = await r.json();
+ok("lookup: an asking price is never typical", j.typical === null && j.vendor === null && j.name === "Chaos Scroll Thing", j);
+r = await worker.fetch(new Request("https://api.maplefm.gg/prices/bulk.json", { headers: { "CF-Connecting-IP": "1.2.3.5" } }), env); j = await r.json();
+ok("bulk: public, every priced item by id", r.status === 200 && r.headers.get("Access-Control-Allow-Origin") === "*" && /public/.test(r.headers.get("Cache-Control")) && JSON.stringify(j.items["1092002"]) === JSON.stringify({ name: "Pan Lid", typical: 55000, vendor: 2000 }) && j.items["2049999"].typical === null && !j.items["4999999"] && j.updated, j);
 process.exit(fails ? 1 : 0);

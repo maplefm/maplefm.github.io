@@ -120,6 +120,7 @@ async function route(req, env, url) {
   if (p === "/inbox/simple" && req.method === "POST") return inboxSimple(req, env);
   if (p === "/prices/typical" && (req.method === "GET" || req.method === "POST")) return typicalPrices(req, env, url);
   if (PRICE_API.test(p) && req.method === "GET") return priceApi(req, env, url, p);
+  if (p === "/prices/bulk.json" && req.method === "GET") return bulkPrices(req, env, url);
   if (p === "/scanners/presence" && req.method === "POST") return presencePost(req, env);
   if (p === "/scanners/presence" && req.method === "GET") return presenceGet(env);
   if (p === "/tipimg" && req.method === "POST") return tipImgPut(req, env);
@@ -675,13 +676,17 @@ async function typicalPrices(req, env, url) {
   if (names.length + ids.length > 200) return json({ error: "at most 200 items in one call" }, 400);
   // prices are per world: a Zenith ask is answered from Zenith's board only, never with a Windia price
   const world = String(url.searchParams.get("world") || "Windia").trim().toLowerCase() === "zenith" ? "Zenith" : "Windia";
-  const [ix, idmap] = await Promise.all([typicalIndex(env, world), simpleIds()]);
+  const [ix, idmap, items] = await Promise.all([typicalIndex(env, world), simpleIds(), vendorRows()]);
+  const V = vendorIndex(items);
+  // Dec 1 2026 (Adam): typical is a real sale price or null, never an asking price; vendor is the NPC sell price
   const one = (q, isId) => {
-    const nm = isId ? (idmap && idmap.get(Number(q))) || "" : String(q || "").trim();
+    const nm = isId ? (idmap && idmap.get(Number(q))) || (V.byId.get(Number(q)) || {}).name || "" : String(q || "").trim();
     const hit = nm ? ix.by.get(nm.toLowerCase()) : null;
-    const base = isId ? { id: Number(q) || q, world } : { world };
-    return hit ? Object.assign(base, { name: hit.name, typical: hit.typical, updated: ix.updated, basis: hit.basis, equip: hit.equip })
-               : Object.assign(base, { name: nm || null, typical: null });
+    const v = isId ? V.byId.get(Number(q)) : V.byName.get(nm.toLowerCase());
+    const base = isId ? { id: Number(q) || q, world } : Object.assign(v ? { id: v.id } : {}, { world });
+    const vendor = v ? v.vendor : null;
+    return hit ? Object.assign(base, { name: hit.name, typical: hit.sure ? hit.typical : null, vendor, updated: ix.updated, basis: hit.basis, equip: hit.equip })
+               : Object.assign(base, { name: nm || null, typical: null, vendor });
   };
   const out = names.map((n) => one(n, false)).concat(ids.map((i) => one(i, true)));
   const H = { "Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*" };
@@ -717,6 +722,37 @@ async function vendorRows() {
     .filter((x) => x.id > 0).sort((a, b) => a.id - b.id);
   vendorAt = Date.now();
   return VENDOR;
+}
+function vendorIndex(items) {
+  if (VIDX && VIDX.src === items) return VIDX;
+  const byId = new Map(), byName = new Map();
+  (items || []).forEach((x) => { byId.set(x.id, x); const k = x.name.toLowerCase(); if (!byName.has(k)) byName.set(k, x); });
+  VIDX = { src: items, byId, byName }; return VIDX;
+}
+let VIDX = null;
+// GET /prices/bulk.json[?world=zenith] (Adam, Dec 1 2026): public, no key. Every item the board has a price row for,
+// keyed by game id: { name, typical, vendor }. typical is a real sale price (priceSure) or null; vendor is the NPC
+// sell price or null. Rebuilt from the board's latest prices at most once a minute, so it follows every pump pass.
+const BULK = {};
+async function bulkPrices(req, env, url) {
+  const ip = req.headers.get("CF-Connecting-IP") || "";
+  if (overLimit("bk:" + ip, 120, 600)) return json({ error: "slow down" }, 429, { "Retry-After": "60" });
+  const world = String(url.searchParams.get("world") || "Windia").trim().toLowerCase() === "zenith" ? "Zenith" : "Windia";
+  const H = { "Content-Type": "application/json", "Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*" };
+  const [ix, items] = await Promise.all([typicalIndex(env, world), vendorRows()]);
+  if (!items) return json({ error: "item list unavailable, try again in a minute" }, 503, { "Retry-After": "60" });
+  const c = BULK[world];
+  if (c && c.updated === ix.updated && c.n === items.length && Date.now() - c.at < 60e3) return new Response(c.body, { headers: H });
+  const out = {}; let priced = 0;
+  for (const it of items) {
+    const hit = ix.by.get(it.name.toLowerCase());
+    if (!hit) continue;
+    const typical = hit.sure ? hit.typical : null; if (typical != null) priced++;
+    out[it.id] = { name: it.name, typical, vendor: it.vendor };
+  }
+  const body = JSON.stringify({ world, updated: ix.updated, count: Object.keys(out).length, with_typical: priced, items: out });
+  BULK[world] = { body, updated: ix.updated, n: items.length, at: Date.now() };
+  return new Response(body, { headers: H });
 }
 function keyOk(req, env) {
   const got = req.headers.get("X-API-Key") || "";
