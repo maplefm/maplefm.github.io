@@ -1,5 +1,5 @@
 {
- "at": 1796205226611,
+ "at": 1796211509379,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -54,8 +54,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 35862,
-   "room7": 35854,
+   "rows7": 31735,
+   "room7": 31727,
    "late7": 0,
    "chat24": 0,
    "last": 1795850767,
@@ -211,16 +211,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 43287,
-   "room24": 43287,
-   "ch24": 43287,
-   "rows7": 158089,
-   "room7": 157454,
+   "rows24": 42205,
+   "room24": 42205,
+   "ch24": 42205,
+   "rows7": 158088,
+   "room7": 157453,
    "late7": 0,
    "chat24": 0,
-   "last": 1796205062,
+   "last": 1796211306,
    "ver": "",
-   "eq24": 18347,
+   "eq24": 17917,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -287,7 +287,7 @@
    "room7": 12,
    "late7": 0,
    "chat24": 0,
-   "last": 1796189209,
+   "last": 1796189213,
    "ver": "2026.11.21.1",
    "eq24": 8,
    "equnread24": 3,
@@ -296,7 +296,7 @@
     "Blue Axe": 1,
     "Iron Axe": 1
    },
-   "lag_median_min": 1.7,
+   "lag_median_min": 1.0,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
@@ -305,16 +305,16 @@
   }
  },
  "stream": {
-  "age_h": 0.8,
+  "age_h": 0.5,
   "service": "active",
   "watching": 10,
-  "live_classic": 42,
-  "shops_last_hour": 529
+  "live_classic": 41,
+  "shops_last_hour": 363
  },
  "unread": {
-  "eq24": 18914,
+  "eq24": 18484,
   "equnread24": 386,
-  "rate24": 0.02,
+  "rate24": 0.021,
   "tools": {
    "FM Watcher 2026.11.21.1": {
     "eq24": 567,
@@ -322,7 +322,7 @@
     "unread_rate24": 0.681
    },
    "partner tool": {
-    "eq24": 18347,
+    "eq24": 17917,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -358,10 +358,10 @@
    "incomplete upload": 864
   },
   "2026-12-02": {
-   "bad row: 7dae (p range)": 129765,
-   "bad row: f357 (s long)": 569,
-   "day cap: 7dae": 101839717,
-   "incomplete upload": 324
+   "bad row: 7dae (p range)": 154572,
+   "bad row: f357 (s long)": 719,
+   "day cap: 7dae": 122373534,
+   "incomplete upload": 384
   }
  },
  "rejects": {
