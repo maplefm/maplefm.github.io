@@ -10,19 +10,15 @@ SUB = {"quests": [("quests", "/quests.html", "Quest log"), ("qlevels", "/quests/
 # pages that belong under one of the top links: the item catalog and item pages live under Prices
 ALIAS = {"items": "prices", "shop": "market", "qlevels": "quests", "crafting": "quests", "guides": "training", "maps": "training", "monsters": "training"}
 
-SEARCH = ('<form class="sn-search" action="/" method="get" role="search"><label><span class="sn-sr">Search item prices</span>'
+# One search box on every page but the board (Adam OK'd the mockup Dec 1 2026): it finds items with their price,
+# quests, maps and monsters (assets/sitesearch.js, data/sitesearch.json). Before, a price box and a "Search the site"
+# box sat side by side. The board keeps its own big price search.
+SEARCH = ('<form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span>'
           '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/>'
           '<path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
-          '<input type="search" name="q" placeholder="Search any item price" data-ph="Search any item price|Search items|Search" autocomplete="off" enterkeyhint="search" maxlength="80"></label></form>')
-
-
-# search the site (assets/sitesearch.js): monsters, items and drops, quests and maps; the price search stays its own box
-SITE_BTN = ('<form class="sn-site ssf" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search the site</span>'
-            '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/>'
-            '<path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
-            '<input type="search" data-ssin placeholder="Search the site" aria-label="Search the site: quests, monsters, maps, drops" autocomplete="off" enterkeyhint="search" maxlength="60"></label>'
-            '<button type="submit" class="ssgo" aria-label="Search the site"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/>'
-            '<path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Search</span></button></form>')
+          '<input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" '
+          'aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form>')
+SITE_BTN = ''
 # the board's own header carries the site search box (index.html), so its menu row doesn't repeat it
 
 # phones: the pinned menu slides away while you scroll down a page and comes back as soon as you scroll up

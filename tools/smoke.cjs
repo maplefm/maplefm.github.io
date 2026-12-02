@@ -135,9 +135,12 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); };
         ok(await p.evaluate(() => document.getElementById("tab-prices").getAttribute("aria-selected") === "true"), `${tag} search from My positions switches to the board`);
       }
       if (pg === "/market.html") {
-        await p.fill(".sitenav .sn-search input", "work gloves"); await p.keyboard.press("Enter");
-        await p.waitForFunction(() => document.querySelector("#ip") && /Work Gloves/.test(document.querySelector("#ip").textContent), null, { timeout: 30000 }).catch(() => {});
-        ok(await p.evaluate(() => location.pathname === "/" && !!document.querySelector("#side") && /Work Gloves/.test(document.querySelector("#side").textContent)), `${tag} menu search opens the item on the board`);
+        // Dec 1 2026: the menu's one box searches items, quests, maps and monsters; Enter opens the first result's page
+        await p.fill(".sitenav .sn-search input", "work gloves"); await p.waitForTimeout(1500);
+        const ssOpen = await p.evaluate(() => { const d = document.querySelector("dialog.ss-dlg"); return !!(d && d.open) && (document.getElementById("ss-q") || {}).value === "work gloves"; });
+        ok(ssOpen, `${tag} menu search opens the search with the text`);
+        await p.keyboard.press("Enter"); await p.waitForURL(/\/item\/work-gloves\//, { timeout: 20000 }).catch(() => {});
+        ok(await p.evaluate(() => /^\/item\/work-gloves\/$/.test(location.pathname)), `${tag} menu search opens the item's page`);
         // "See X on the price board" from a listing opens that item's card
         await p.goto("http://localhost:" + PORT + "/#item=" + encodeURIComponent("Pan Lid"), { waitUntil: "domcontentloaded" });
         await p.waitForFunction(() => document.querySelector("#ip") && /Pan Lid/.test(document.querySelector("#ip").textContent), null, { timeout: 30000 }).catch(() => {});
