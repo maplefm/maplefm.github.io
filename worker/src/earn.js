@@ -377,12 +377,106 @@ async function crewSweep(env) {
     await plog(env, "cron", "crew-cleared", a.id, { up: up.id, held });
   }
 }
+// ---------------------------------------------------------------- the owner's daily scanner report (Dec 2 2026)
+// One DM a night to the admins: what the linked scanners produced today and this week, in credits and mesos, and the
+// few things worth a look. Linked means a scanner tied to a Discord account; the owner's own rows and the Partner
+// (never paid, never ranked) are left out. dailyReport is the whole message from plain data, so a test can read it.
+const fmtN = (n) => (Math.round(n * 10) / 10).toLocaleString("en-US");
+const dayName = (d, opt) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", Object.assign({ timeZone: "UTC" }, opt || { weekday: "long" }));
+export function dailyReport({ c, all, rate, claims, crewUsd, adminIds, now }) {
+  const today = etDay(now * 1000), weeks = (c && c.weeks) || [], week = weeks.find((w) => w.current) || null;
+  const prev = weeks.filter((w) => !w.current).sort((a, b) => String(b.start).localeCompare(String(a.start)))[0] || null;
+  const admins = new Set(adminIds || []), math = (week && week.math) || {}, unlockAt = math.unlock_verified || 500;
+  const per100 = Math.round(rate * MESO.usdPer100), hourNow = Math.floor(now / 3600);
+  const people = [], used = new Set();
+  for (const a of all || []) {
+    if (admins.has(String(a.id)) || !(a.watchers || []).length) continue;
+    const rows = rowsFor(week, a).filter((r) => !r.owner), old = rowsFor(prev, a).filter((r) => !r.owner);
+    if (!rows.length && !old.length) continue;
+    rows.forEach((r) => used.add(r));
+    const sum = (k) => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+    const wk = sum("credits"), td = rows.reduce((t, r) => t + (Number((r.days || {})[today]) || 0), 0);
+    const usd = Math.min(MESO.usdCap, sum("pays")), mesos = Math.floor(usd * rate);
+    const days = {}; rows.concat(old).forEach((r) => Object.keys(r.days || {}).forEach((d) => { if (r.days[d] > 0) days[d] = 1; }));
+    const last = Object.keys(days).sort().pop() || "";
+    const hours = new Set(); rows.forEach((r) => (r.hourset || []).forEach((h) => hours.add(h)));
+    const bar = Math.max(0, ...rows.concat(old).map((r) => Number(r.bar != null ? r.bar : r.lifetime_verified) || 0));
+    people.push({ id: a.id, name: (rows[0] || old[0]).name, td, wk, usd, mesos, tdMesos: wk > 0 ? Math.round(mesos * td / wk) : 0, sales: sum("verified"), hovers: sum("hovers"), hours: hours.size, hourset: hours,
+      last, bar, unlocked: rows.concat(old).some((r) => r.unlocked), flags: [...new Set(rows.flatMap((r) => r.flags || []))], ghost: Math.max(0, ...rows.map((r) => Number(r.ghost) || 0)),
+      linkedToday: (a.watchers || []).some((w) => w.at && etDay(w.at * 1000) === today), crew: Math.floor(((crewUsd && crewUsd.get(a.id)) || 0) * rate) });
+  }
+  people.sort((x, y) => y.td - x.td || y.wk - x.wk);
+  const unlinked = ((week && week.rows) || []).filter((r) => !used.has(r) && !r.owner && (r.credits || 0) > 0);
+  const T = (k) => people.reduce((t, x) => t + x[k], 0);
+  const active = people.filter((x) => x.td > 0).length, budget = (math.weekly_budget || 0) * rate;
+  const pad = (v, n, left) => { v = String(v); return left ? v.padEnd(n) : v.padStart(n); };
+  const line = (n, a, b, cc, d) => pad(String(n).slice(0, 12), 12, true) + pad(a, 8) + pad(b, 10) + pad(cc, 9) + pad(d, 11);
+  let table = line("Scanner", "Today", "Mesos", "Week", "Mesos") + "\n" + people.slice(0, 15).map((x) => line(x.name, fmtN(x.td), fmtN(x.tdMesos), fmtN(x.wk), fmtN(x.mesos))).join("\n");
+  if (people.length > 15) table += "\n" + line("and " + (people.length - 15) + " more", "", "", "", "");
+  table += "\n" + line("Total", fmtN(T("td")), fmtN(T("tdMesos")), fmtN(T("wk")), fmtN(T("mesos")));
+  const work = line("Scanner", "Sales", "Hovers", "Hours", "Per sale") + "\n" + people.filter((x) => x.wk > 0).slice(0, 15).map((x) => line(x.name, fmtN(x.sales), fmtN(x.hovers), fmtN(x.hours), x.sales ? fmtN(Math.round(x.mesos / x.sales)) : "0")).join("\n");
+  // worth a look: only lines that have something to say
+  const look = [];
+  const dAgo = (d) => Math.round((Date.parse(today + "T12:00:00Z") - Date.parse(d + "T12:00:00Z")) / 864e5);
+  people.filter((x) => x.last && dAgo(x.last) >= 3).forEach((x) => look.push(`**${x.name}** has not scanned since ${dayName(x.last)} (${dAgo(x.last)} days).`));
+  people.filter((x) => x.linkedToday).forEach((x) => look.push(`**${x.name}** linked a scanner today.`));
+  people.filter((x) => !x.unlocked && x.bar >= unlockAt - 100 && x.bar < unlockAt).forEach((x) => look.push(`**${x.name}** is ${fmtN(unlockAt - x.bar)} credits from unlocking pay (${fmtN(x.bar)} of ${unlockAt}).`));
+  people.filter((x) => x.flags.length || x.ghost >= 0.2).forEach((x) => look.push(`**${x.name}** is flagged: ${x.flags.join(", ") || Math.round(x.ghost * 100) + "% of sales nobody else confirmed"}.`));
+  if (unlinked.length) look.push(`${unlinked.length} scanner${unlinked.length === 1 ? "" : "s"} with no linked account earned ${fmtN(unlinked.reduce((t, r) => t + r.credits, 0))} credits this week (${unlinked.slice(0, 4).map((r) => r.name).join(", ")}${unlinked.length > 4 ? "…" : ""}). No pay until they link.`);
+  // the hours today no linked scanner was on (Eastern), as stretches
+  const dayStart = Math.floor(Date.parse(today + "T00:00:00Z") / 3600e3) + 5, on = new Set();   // Eastern standard time; an hour off in summer changes no decision
+  people.forEach((x) => x.hourset.forEach((h) => { if (h >= dayStart && h < dayStart + 24) on.add(h - dayStart); }));
+  const upTo = Math.min(24, Math.max(1, hourNow - dayStart + 1)), gaps = []; let g0 = -1;
+  for (let h = 0; h <= upTo; h++) { const off = h < upTo && !on.has(h); if (off && g0 < 0) g0 = h; if (!off && g0 >= 0) { gaps.push([g0, h]); g0 = -1; } }
+  const hr = (h) => (h % 12 || 12) + (h % 24 < 12 ? " AM" : " PM");
+  const cov = `Linked scanners were on ${on.size} of ${upTo} hours today.` + (gaps.length ? " Nobody linked: " + gaps.filter((g) => g[1] - g[0] >= 2).slice(0, 4).map((g) => hr(g[0]) + " to " + hr(g[1])).join(", ") + "." : "");
+  // payday: last week's claims, and what this week owes so far
+  const cl = claims || [], open = cl.filter((x) => x.status === "open"), claimed = cl.filter((x) => x.status === "claimed"), paid = cl.filter((x) => x.status === "paid");
+  const sumM = (v) => fmtN(v.reduce((t, x) => t + (x.mesos || 0), 0));
+  const pay = [];
+  if (cl.length) pay.push(`Last week (${prev ? label(prev) : cl[0].week}): ${claimed.length} claimed and waiting on you (${sumM(claimed)} mesos), ${paid.length} paid, ${open.length} not claimed yet${open.length ? " (" + sumM(open) + " mesos, " + open.map((x) => x.ign).slice(0, 5).join(", ") + ")" : ""}.`);
+  pay.push(`This week so far: ${fmtN(T("mesos"))} mesos owed to ${people.filter((x) => x.mesos > 0).length} scanner${people.filter((x) => x.mesos > 0).length === 1 ? "" : "s"}` + (T("crew") ? `, plus ${fmtN(T("crew"))} crew mesos` : ", no crew pay yet") + ".");
+  const sales = T("sales");
+  const fields = [
+    { name: "Credits today", value: fmtN(T("td")), inline: true }, { name: "Mesos earned today", value: fmtN(T("tdMesos")) + " mesos", inline: true }, { name: "Scanners active", value: active + " of " + people.length, inline: true },
+    { name: "Week so far", value: fmtN(T("wk")) + " credits", inline: true }, { name: "Mesos this week", value: fmtN(T("mesos")) + " mesos", inline: true }, { name: "Weekly pool used", value: budget ? (Math.round(T("mesos") / budget * 1000) / 10) + "%" : "n/a", inline: true },
+    { name: "Today and the week", value: "```\n" + table.slice(0, 990) + "\n```" },
+    { name: "The work behind it, this week", value: "```\n" + work.slice(0, 900) + "\n```" + (sales ? `Paid per sale caught: **${fmtN(Math.round(T("mesos") / sales))} mesos** (${fmtN(sales)} sales).` : "") },
+    { name: "Payday", value: pay.join("\n").slice(0, 1000) },
+    { name: "Coverage", value: cov.slice(0, 1000) },
+  ];
+  if (look.length) fields.splice(6, 0, { name: "Worth a look", value: look.slice(0, 8).map((x, k) => (k + 1) + ". " + x).join("\n").slice(0, 1000) });
+  return { title: "Scanners today · " + dayName(today, { weekday: "short", month: "short", day: "numeric" }), color: 0x9b6bff,
+    description: "Linked scanners only. The Partner and your own scans are left out.", fields,
+    footer: { text: `Rate: 1,000 NX : ${fmtN(rate)} mesos · 100 credits pay ${fmtN(per100)} mesos` + (week ? " · Week of " + label(week) : "") },
+    _people: people, _today: today };
+}
+// Sent once a day, in the last 10 minutes before midnight Eastern, the day's numbers being as full as they get.
+export async function scannerDaily(env, H, opts = {}) {
+  const now = Math.floor(Date.now() / 1000), today = etDay(now * 1000), key = "earn:daily:" + today;
+  if (!opts.dry && (await env.ACCOUNTS.get(key))) return null;
+  const c = await credits(env); if (!c) return null;
+  const all = await accts(env), rate = (await rateNow(env, "Windia")).rate;
+  const prev = (c.weeks || []).filter((w) => !w.current).sort((a, b) => String(b.start).localeCompare(String(a.start)))[0];
+  const cl = prev ? (await env.INBOX_DB.prepare("SELECT acct, ign, mesos, status FROM claims WHERE week = ?").bind(prev.start).all()).results || [] : [];
+  let crewUsd = new Map(); try { const cv = await crewWeek(env); crewUsd = (cv && cv.cr && cv.cr.crew) || new Map(); } catch (e) {}
+  const adminIds = String(env.ADMIN_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const emb = dailyReport({ c, all, rate, claims: cl, crewUsd, adminIds, now });
+  delete emb._people; delete emb._today;
+  for (const f of emb.fields) f.value = await withMeso(env, f.value);
+  if (opts.dry) return emb;
+  await env.ACCOUNTS.put(key, "sending", { expirationTtl: 3 * DAY });
+  const sent = H && H.dmAdmins ? await H.dmAdmins([emb]) : 0;
+  await env.ACCOUNTS.put(key, "sent " + sent + " at " + now, { expirationTtl: 3 * DAY });
+  return emb;
+}
 export async function earnCron(env, H) {
   if (!env.INBOX_DB) return;
   await snapRates(env, H).catch(() => {});
   const et = etNow();
   if (et.wd === "Fri" && (et.h > 8 || (et.h === 8 && et.m >= 30))) await payday(env);
   if (et.m < 5 || et.m >= 30 && et.m < 35) { await sweep(env); await crewSweep(env).catch(() => {}); }   // twice an hour is plenty
+  if (et.h === 23 && et.m >= 50) await scannerDaily(env, H).catch((e) => env.ACCOUNTS.put("earn:daily:err", String(e && e.stack || e).slice(0, 500)));
 }
 async function claim(env, acctId, week, via) {
   await tables(env);
