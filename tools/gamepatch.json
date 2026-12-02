@@ -849,5 +849,34 @@
    },
    "map_rate_fixed_note": "Nexon's v2.1.0 notes say these 12 maps' spawn rates were lower than intended since Nov 18 and are fixed, without a number. Each is one of the 27 maps v2.0.0 cut; the rate before the cut (MetaRoad's client database, matching the MCW/1 game files) is used as the fixed rate, and the map pages say Nexon gave no number. Confirm by counting monsters up in game; replace with the real rate once the game files or Nexon publish it."
   }
- ]
+ ],
+ "npcs": {
+  "about": "NPCs on a map that the wiki's NPC list gets wrong. add: in the game files' map (maplestory.io MCW 1.2, checked Dec 2 2026) but missing from the wiki list, so the build dropped them: [name, x, y, role]. gone: listed by the wiki with no spot, not placed by the game files, and only there for an event whose quests have ended.",
+  "add": {
+   "88001000": [
+    [
+     "Mailbox",
+     548,
+     156,
+     ""
+    ]
+   ],
+   "10003000": [
+    [
+     "Doorbell",
+     1044,
+     156,
+     "Housing doorbell"
+    ]
+   ]
+  },
+  "gone": {
+   "10001000": [
+    {
+     "name": "Malady",
+     "why": "Halloween event host; event quests 500010 and 500011 ended 2026-11-19 in the game files"
+    }
+   ]
+  }
+ }
 }

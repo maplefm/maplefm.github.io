@@ -280,6 +280,9 @@ for n in npcs:
         if nm and not any(x[0] == nm for x in M[pg]["npcs"]):
             M[pg]["npcs"].append([nm, None, None, n.get("role") or ""]); n_wnpc += 1
 print("NPCs placed from the wiki on maps the game files don't have yet:", n_wnpc)
+# NPCs the wiki's list gets wrong (Dec 2 2026: Mailbox and Doorbell missing, a Halloween host still listed)
+for page, m in M.items():
+    for c in gamepatch.npc_fix(m): print("NPC fix:", page, c)
 # maps the game-file source doesn't have yet (new content): shrink the wiki's full map render into a stand-in minimap
 OLD = os.path.dirname(os.path.abspath(PREV))
 need = [p for p, m in M.items() if not m.get("mm") and IMG.get(p) and IMG[p][3] and IMG[p][4]]

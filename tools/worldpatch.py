@@ -27,6 +27,7 @@ def apply(w):
             out.append(f"{p} spawn rate {m.get('rate')} to {fx[0]} (fixed {fx[1]})")
             m["rate"], m["rate_fixed"] = fx
             for k in ("rate_was", "rate_day", "spawnf"): m.pop(k, None)
+        for c in gamepatch.npc_fix(m): out.append(f"{p} NPC {c}")
     return out
 
 

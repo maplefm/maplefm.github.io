@@ -13,6 +13,20 @@ def patches():
     return _P
 
 
+def npc_fix(m):
+    """Put right one map's NPC list (gamepatch.json "npcs"): add the ones the game files place that the wiki's list
+    lacks, drop event hosts whose event is over. Returns what changed, in words."""
+    try: fx = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gamepatch.json"), encoding="utf-8")).get("npcs") or {}
+    except (OSError, ValueError): return []
+    out, mid, ns = [], str(m.get("id") or ""), m.setdefault("npcs", [])
+    for a in (fx.get("add") or {}).get(mid, []):
+        if not any(x[0] == a[0] for x in ns): ns.append(list(a)); out.append("added " + a[0])
+    for g in (fx.get("gone") or {}).get(mid, []):
+        keep = [x for x in ns if x[0] != g["name"] or x[1] is not None]      # one the game files place stays
+        if len(keep) != len(ns): m["npcs"] = ns = keep; out.append("removed " + g["name"])
+    return out
+
+
 def mob(mid, meta):
     """meta: a monster's game-file stats (maplestory.io meta). Returns it with newer patch values applied, in place."""
     if not isinstance(meta, dict): return meta
