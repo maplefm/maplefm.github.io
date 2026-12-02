@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [tools/itemguide.py, tools/drops_reported.json, tools/quests_extra.json, .github/workflows/itemguide.yml]
+    paths: [tools/itemguide.py, tools/drops_reported.json, tools/quests_extra.json, tools/quests_seen.json, tools/questseen.py, .github/workflows/itemguide.yml]
   schedule:
     - cron: "41 9 * * *"
 concurrency: itemguide
@@ -27,7 +27,10 @@ jobs:
           git fetch -q origin live
           git worktree add -q /tmp/live origin/live
           mkdir -p /tmp/live/data
-          python3 tools/itemguide.py /tmp/itemguide.json /tmp/live/data/itemdb.json
+          # the wiki down (Dec 1 2026, 522 all day) stops the full build; quest facts confirmed in game still reach the
+          # guide, applied to the last good one (tools/questseen.py)
+          if ! python3 tools/itemguide.py /tmp/itemguide.json /tmp/live/data/itemdb.json; then cp /tmp/live/data/itemguide.json /tmp/itemguide.json; fi
+          python3 tools/questseen.py /tmp/itemguide.json
           # never replace a good guide with an empty one when a source is down
           python3 tools/datacheck.py itemguide /tmp/itemguide.json /tmp/live/data/itemguide.json
           cp /tmp/itemguide.json /tmp/live/data/itemguide.json
