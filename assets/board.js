@@ -92,6 +92,69 @@
   function ssCrown() { var i = document.createElement("img"); i.src = "assets/superstar@4x.png"; i.alt = "Crown"; i.className = "ssi"; return i; }
   function coin() { return el("span", "coin"); }
   function money(n, cls) { return el("span", "num mz" + (cls ? " " + cls : ""), short(n)); }
+  // ---------- New pricing (v2): Sells for, List at, Good buy under
+  // 1. Sells for: sales of the last 7 days, newest counting most (half weight after 8 hours); sales 4x away from the
+  //    middle are misreads and left out; a sale counts only when its listing never came back (same seller, same price
+  //    seen 10+ minutes later means pulled or missed, not sold). Capped by the third-cheapest of 3+ sellers seen in the
+  //    last 3 hours when they ask under 90% of it (never under 75%); raised to the cheapest shop when every shop is 5%+
+  //    above it and the last 6 hours of sales are too.
+  // 2. List at: just under the cheapest other shop up now, between 95% and 100% of Sells for.
+  // 3. Good buy under: 75% of Sells for.
+  // Under 3 counted sales in 7 days: the range they sold at and "not sure yet", no single number.
+  // Each stack size that sells at its own price gets its own Sells for (crates: one at a time vs a stack of 11).
+  // Backtest Dec 1 2026: within 10% of the next day's middle sale 80.7% (old typical 77.6%), worst 5% 22.5% (28.6%).
+  function priceV2(it, now, sellerLast, itemLast) {
+    var H = 36e5, DAYms = 24 * H, back = {};
+    it.asks.forEach(function (x) { if (x.chat) return; var k = String(x.s).toLowerCase() + "|" + x.u; if (!(back[k] >= x.t)) back[k] = x.t; });
+    var counted = it.sales.filter(function (x) {
+      if (now - x.t > 7 * DAYms || x.chat || x.pricey || !(x.u > 0)) return false;
+      var k = String(x.s).toLowerCase() + "|" + x.u; return !(back[k] > x.t + 6e5);
+    });
+    var fresh = it.asks.filter(function (x) {
+      if (now - x.t > 3 * H || x.chat || x.pricey || x.spot || !(x.u > 0)) return false;
+      var sl = String(x.s).toLowerCase(), lastShop = sellerLast[sl] || 0, lastItem = itemLast[sl + "|" + x.i] || x.t;
+      return !(lastShop - lastItem > 5 * 6e4);
+    });
+    function one(S, A) {
+      var out = { n: S.length, scanners: 0 };
+      if (S.length < 3) {
+        var us = S.map(function (x) { return x.u; });
+        if (us.length) { out.lo = Math.min.apply(null, us); out.hi = Math.max.apply(null, us); }
+        out.thin = true; return out;
+      }
+      var m0 = median(S.map(function (x) { return x.u; }));
+      S = S.filter(function (x) { return x.u >= m0 / 4 && x.u <= m0 * 4; });
+      var w = S.map(function (x) { return [x.u, Math.pow(0.5, (now - x.t) / (8 * H))]; }).sort(function (a, b) { return a[0] - b[0]; });
+      var tot = 0, acc = 0, sf = w.length ? w[0][0] : m0; w.forEach(function (p) { tot += p[1]; });
+      for (var j = 0; j < w.length; j++) { acc += w[j][1]; if (acc >= tot / 2) { sf = w[j][0]; break; } }
+      var by = {}; A.forEach(function (x) { if (x.u < sf / 4 || x.u > sf * 4) return; var sl = String(x.s).toLowerCase(); if (!(sl in by) || x.u < by[sl]) by[sl] = x.u; });
+      var v = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a - b; });
+      var recent = S.filter(function (x) { return now - x.t <= 6 * H; }).map(function (x) { return x.u; });
+      out.capped = false; out.raised = false;
+      if (v.length >= 3 && v[2] < sf * 0.9) { sf = Math.max(v[2], sf * 0.75); out.capped = true; }
+      else if (v.length && v[0] > sf * 1.05 && recent.length >= 2 && median(recent) > sf) { sf = Math.min(v[0], median(recent)); out.raised = true; }
+      out.sf = sf;
+      out.la = v.length ? Math.max(sf * 0.95, Math.min(sf, v[0] - (v[0] >= 1000 ? 1 : 0))) : sf;
+      out.gb = sf * 0.75;
+      out.cheap = v.length ? v[0] : null; out.shops = v.length;
+      var day = S.filter(function (x) { return now - x.t <= DAYms; }).map(function (x) { return x.u; });
+      var before = S.filter(function (x) { return now - x.t > DAYms && now - x.t <= 3 * DAYms; }).map(function (x) { return x.u; });
+      out.dir = day.length >= 3 && before.length >= 3 ? (median(day) > median(before) * 1.05 ? "up" : median(day) < median(before) * 0.95 ? "down" : "steady") : null;
+      var who = {}; S.forEach(function (x) { if (x.who) who[String(x.who).toLowerCase()] = 1; }); out.scanners = Object.keys(who).length;
+      out.newest = S.length ? Math.max.apply(null, S.map(function (x) { return x.t; })) : null;
+      return out;
+    }
+    var r = one(counted, fresh);
+    // stack sizes at their own price: only when 2+ sizes each have 3+ counted sales
+    var byq = {}; counted.forEach(function (x) { var q = x.q || 1; (byq[q] || (byq[q] = [])).push(x); });
+    var qs = Object.keys(byq).map(Number).filter(function (q) { return byq[q].length >= 3; }).sort(function (a, b) { return a - b; });
+    if (qs.length >= 2) r.stacks = qs.slice(0, 6).map(function (q) { var o = one(byq[q], fresh.filter(function (x) { return (x.q || 1) === q; })); return [q, o.sf || 0, o.la || 0, o.n]; });
+    // whole mesos, except items under 10 each (arrows, some ores), where the board already shows cents of a meso
+    var rnd = function (x) { return x >= 10 ? Math.round(x) : Math.round(x * 100) / 100; };
+    ["sf", "la", "gb", "lo", "hi", "cheap"].forEach(function (k) { if (r[k] != null) r[k] = rnd(r[k]); });
+    if (r.stacks) r.stacks = r.stacks.map(function (q) { return [q[0], rnd(q[1]), rnd(q[2]), q[3]]; });
+    return r;
+  }
   function median(a) { if (!a.length) return 0; a = a.slice().sort(function (x, y) { return x - y; }); var m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
   // chat asks that agree with each other: with 3 or more, any 3x off their median goes; two that are 3x apart say nothing
   function chatAsks(a) {
@@ -1345,6 +1408,9 @@
           it.capped = true; it.cappedN = askLow.length; it.basis = "asks";
         }
       }
+      // New pricing, shadow week (owner OK'd Dec 1 2026; plan in project doc claude/typical-price-2026-12-01.md). Worked
+      // out beside the old typical and kept in the private summary only ("v2"); nothing shows it until the switch.
+      if (it.cat !== "Weapons" && it.cat !== "Equips") it.v2 = priceV2(it, now, sellerLast, itemLast);
       // Equips: one name, very different items. Prices split into low, average and high rolls; known rolls
       // (hovered in game or written in chat) decide the bands when there are enough of them.
       if (it.cat === "Weapons" || it.cat === "Equips") {
@@ -5421,7 +5487,7 @@
   var DIRTY = true, lastBuild = 0, PAGE = 80, keepRows = 0;
   // The table from the last visit is kept in this browser, so it shows the moment the page opens; the live
   // prices take over as soon as they arrive, and rows move to their new places.
-  var SUMK = ["item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "best", "deal", "daily", "salesN", "vol", "equip", "move", "basis", "typWho", "conf", "last3"];
+  var SUMK = ["item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "best", "deal", "daily", "salesN", "vol", "equip", "move", "basis", "typWho", "conf", "last3", "v2"];
   // Equips (every price) whose open listings mostly have no hover yet: the watcher tells scanners to rest the mouse on
   // these first. Item names only, never sellers or spots.
   function hoverWanted() {
