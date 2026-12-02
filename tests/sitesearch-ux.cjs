@@ -18,18 +18,19 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".json": "applicat
     if (!fs.existsSync(R + f)) return r.fulfill({ status: 404, body: "" });
     r.fulfill({ status: 200, contentType: TYPES[f.slice(f.lastIndexOf("."))] || "text/plain", body: fs.readFileSync(R + f) });
   });
-  const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => { if (!/Transition was aborted|ViewTransition/.test(e.message)) errs.push(e.message); });   // the page fade cut short by a fast click is not an error
   for (const page of ["/", "/quests.html", "/map.html"]) {
     await p.goto("https://maplefm.gg" + page, { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForTimeout(page === "/" ? 3500 : 1200);
     // Nov 28 2026: a real search box with its own Search button; in the board's header on the home page, at the end of the
     // menu row elsewhere (a round button on a phone there)
-    const g = await p.evaluate((home) => { const f = home ? document.querySelector("header.top .ssf") : document.querySelector(".sitenav .sn-site.ssf"); if (!f) return null;
+    const g = await p.evaluate((home) => { const f = home ? document.querySelector("header.top .ssf") : document.querySelector(".sitenav [data-ssform]"); if (!f) return null;
       const inp = f.querySelector("input[data-ssin]"), go = f.querySelector(".ssgo"), r = f.getBoundingClientRect(), ir = inp.getBoundingClientRect();
       return { w: Math.round(r.width), inputW: Math.round(ir.width), go: go ? go.innerText.trim() : "", goW: go ? Math.round(go.getBoundingClientRect().width) : 0, over: document.documentElement.scrollWidth - innerWidth, inNav: !!f.closest(".sitenav") }; }, page === "/");
     ok(page + " has the site search box", !!g, JSON.stringify(g));
     if (g) {
-      const iconOnly = PHONE && page !== "/";
-      ok(page + (iconOnly ? " search is a round button on a phone" : " search box is typeable with a Search button"), iconOnly ? g.goW >= 38 : g.inputW >= 120 && g.go === "Search", JSON.stringify(g));
+      // Dec 1 2026: one box in the menu on every other page, typeable on a phone too (owner OK'd the mockup)
+      ok(page + (page === "/" ? " search box is typeable with a Search button" : " the menu's one search box is typeable"), page === "/" ? g.inputW >= 120 && g.go === "Search" : g.inputW >= 120, JSON.stringify(g));
+      if (page !== "/") ok(page + " only one search box in the menu", await p.evaluate(() => document.querySelectorAll(".sitenav input[type=search]").length === 1));
       ok(page + " no sideways scroll", g.over <= 0, g.over + "px");
     }
   }
