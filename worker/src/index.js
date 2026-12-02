@@ -131,6 +131,8 @@ async function route(req, env, url) {
   if (p === "/inbox/wrong" && req.method === "GET") return wrongList(req, env, url);
   if (p === "/inbox/pull" && req.method === "GET") return inboxPull(req, env, url);
   if (p === "/inbox/fast" && req.method === "GET") return inboxFast(req, env);
+  if (p === "/store" && req.method === "GET") return storeList(req, env, url);
+  if (p.startsWith("/store/") && (req.method === "PUT" || req.method === "GET")) return storeOne(req, env, p.slice(7));
   if (p === "/inbox/zflush" && req.method === "POST") return zenithFlush(req, env);
   if (p === "/inbox/rejects" && req.method === "GET") return inboxRejects(req, env);
   if (p === "/chat/price" && req.method === "GET") return chatPrice(req, env, url);
@@ -1199,6 +1201,48 @@ async function wrongList(req, env, url) {
 async function pullOK(req, env) {
   const want = env.INBOX_PULL_KEY || "", got = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
   return !!want && got.length === want.length && (await same(got, want));
+}
+// ---------------------------------------------------------------- Cloudflare R2 copy of the pump's data (Dec 1 2026)
+// Week 1 of the move (project doc claude/cloudflare-move-plan-2026-12-01.md): the pump writes every archive data file
+// here as well as to GitHub, and nothing reads it yet. Only the pump's key (INBOX_PULL_KEY) can write, list or read.
+// Keys are archive paths ("archive/data/inbox.json"); each object carries the file's sha1 so the pump uploads only
+// what changed and the nightly check can compare both copies file by file.
+const STORE_KEY = /^(archive|public)\/[A-Za-z0-9_\-][A-Za-z0-9_.\-\/]{0,300}$/;
+async function storeList(req, env, url) {
+  if (!(await pullOK(req, env))) return json({ error: "no" }, 403);
+  if (!env.DATA) return json({ error: "no bucket bound" }, 503);
+  const prefix = String(url.searchParams.get("prefix") || "archive/"), out = {};
+  let cursor;
+  do {
+    const l = await env.DATA.list({ prefix, cursor, limit: 1000, include: ["customMetadata"] });
+    for (const o of l.objects) out[o.key] = { sha1: (o.customMetadata || {}).sha1 || "", size: o.size, at: o.uploaded };
+    cursor = l.truncated ? l.cursor : null;
+  } while (cursor);
+  return json({ n: Object.keys(out).length, files: out }, 200, { "Cache-Control": "no-store" });
+}
+async function storeOne(req, env, key) {
+  if (!(await pullOK(req, env))) return json({ error: "no" }, 403);
+  if (!env.DATA) return json({ error: "no bucket bound" }, 503);
+  key = decodeURIComponent(key);
+  if (!STORE_KEY.test(key) || key.includes("..") || key.includes("//")) return json({ error: "bad key" }, 400);
+  if (req.method === "GET") {
+    const o = await env.DATA.get(key);
+    if (!o) return json({ error: "not found" }, 404);
+    return new Response(o.body, { headers: { "Content-Type": "application/octet-stream", "X-Sha1": (o.customMetadata || {}).sha1 || "", "Cache-Control": "no-store" } });
+  }
+  const sha1 = String(req.headers.get("X-Sha1") || "").toLowerCase();
+  if (!/^[0-9a-f]{40}$/.test(sha1)) return json({ error: "send X-Sha1" }, 400);
+  const len = Number(req.headers.get("Content-Length") || -1);
+  if (!(len >= 0)) return json({ error: "send Content-Length" }, 411);
+  // the bytes are hashed as they stream in; a copy whose sha1 doesn't match what the pump sent is removed again
+  const [toStore, toHash] = (req.body || new Response(new Uint8Array(0)).body).tee();
+  const ds = new crypto.DigestStream("SHA-1");
+  const hashed = toHash.pipeTo(ds);
+  const o = await env.DATA.put(key, toStore.pipeThrough(new FixedLengthStream(len)), { customMetadata: { sha1 } });
+  await hashed;
+  const got = [...new Uint8Array(await ds.digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (got !== sha1) { await env.DATA.delete(key); return json({ error: "sha1 mismatch", got }, 422); }
+  return json({ ok: true, key, size: o ? o.size : len }, 200, { "Cache-Control": "no-store" });
 }
 async function missList(req, env, url) {
   if (!(await pullOK(req, env))) return json({ error: "no" }, 403);
