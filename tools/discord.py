@@ -828,6 +828,10 @@ def kofi_week(st):
 # The flip must still be positive after the 5% fast-sale cut; PING_CAP and ITEM_CAP keep the channel from flooding.
 DEAL_MIN, DEAL_OFF, DEAL_FAST, DEAL_WIN = 1, 0.25, 0.05, 12 * 60
 PING_CAP = 12   # Mega Deals pings one scanner's catches can trigger per day
+# Discord only pings a deal worth the trip (Adam, Dec 1 2026, a stopgap until the new pricing sets the bar): at least
+# 10,000 mesos of flip and 25% under typical. Smaller deals still go to the deal feed the board's Mega Deals tab
+# reads, marked ping false, and never count toward the item or scanner caps.
+PING_FLIP_MIN = 10000
 ITEM_CAP = 3    # Mega Deals posts one item can get per day, all sellers together
 def who_caught(docs, d):
     """The scanner whose watcher saw this exact listing, for the Caught by field."""
@@ -975,6 +979,11 @@ def job_deals(data_dir, summary_path, state_path):
     feed = load(feed_path, [])
     if not isinstance(feed, list): feed = []
     for flip, off, r, it, who, key in hot:
+        if flip < PING_FLIP_MIN:
+            if not repeat(r):
+                q0 = int(r.get("q") or 1)
+                feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q0, "where": spot(r).strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "ping": False})
+            seen[key] = now; continue
         if len(items_done) >= 6 or str(r.get("i")).lower() in items_done: continue   # one ping per item per run
         if repeat(r): seen[key] = now; continue
         items_done.add(str(r.get("i")).lower())
@@ -1003,7 +1012,7 @@ def job_deals(data_dir, summary_path, state_path):
         post("mega_deals", embeds=[emb], thread=f'{shown(r.get("i"))} · {meso(int(r["p"]))}' + (f" ×{q}" if q > 1 else ""))
         # the public deal feed: the Worker reads it to DM Mega Deals holders watching the item
         feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who})
-    save(feed_path, feed[-80:])
+    save(feed_path, feed[-400:])
     cutoff = now - 86400
     st["deals_seen"] = {k: v for k, v in seen.items() if v >= cutoff}
     st["deals_by"] = {k: v for k, v in pinged.items() if k.startswith(day)}
