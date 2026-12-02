@@ -115,35 +115,7 @@
       var sl = String(x.s).toLowerCase(), lastShop = sellerLast[sl] || 0, lastItem = itemLast[sl + "|" + x.i] || x.t;
       return !(lastShop - lastItem > 5 * 6e4);
     });
-    function one(S, A) {
-      var out = { n: S.length, scanners: 0 };
-      if (S.length < 3) {
-        var us = S.map(function (x) { return x.u; });
-        if (us.length) { out.lo = Math.min.apply(null, us); out.hi = Math.max.apply(null, us); }
-        out.thin = true; return out;
-      }
-      var m0 = median(S.map(function (x) { return x.u; }));
-      S = S.filter(function (x) { return x.u >= m0 / 4 && x.u <= m0 * 4; });
-      var w = S.map(function (x) { return [x.u, Math.pow(0.5, (now - x.t) / (8 * H))]; }).sort(function (a, b) { return a[0] - b[0]; });
-      var tot = 0, acc = 0, sf = w.length ? w[0][0] : m0; w.forEach(function (p) { tot += p[1]; });
-      for (var j = 0; j < w.length; j++) { acc += w[j][1]; if (acc >= tot / 2) { sf = w[j][0]; break; } }
-      var by = {}; A.forEach(function (x) { if (x.u < sf / 4 || x.u > sf * 4) return; var sl = String(x.s).toLowerCase(); if (!(sl in by) || x.u < by[sl]) by[sl] = x.u; });
-      var v = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a - b; });
-      var recent = S.filter(function (x) { return now - x.t <= 6 * H; }).map(function (x) { return x.u; });
-      out.capped = false; out.raised = false;
-      if (v.length >= 3 && v[2] < sf * 0.9) { sf = Math.max(v[2], sf * 0.75); out.capped = true; }
-      else if (v.length && v[0] > sf * 1.05 && recent.length >= 2 && median(recent) > sf) { sf = Math.min(v[0], median(recent)); out.raised = true; }
-      out.sf = sf;
-      out.la = v.length ? Math.max(sf * 0.95, Math.min(sf, v[0] - (v[0] >= 1000 ? 1 : 0))) : sf;
-      out.gb = sf * 0.75;
-      out.cheap = v.length ? v[0] : null; out.shops = v.length;
-      var day = S.filter(function (x) { return now - x.t <= DAYms; }).map(function (x) { return x.u; });
-      var before = S.filter(function (x) { return now - x.t > DAYms && now - x.t <= 3 * DAYms; }).map(function (x) { return x.u; });
-      out.dir = day.length >= 3 && before.length >= 3 ? (median(day) > median(before) * 1.05 ? "up" : median(day) < median(before) * 0.95 ? "down" : "steady") : null;
-      var who = {}; S.forEach(function (x) { if (x.who) who[String(x.who).toLowerCase()] = 1; }); out.scanners = Object.keys(who).length;
-      out.newest = S.length ? Math.max.apply(null, S.map(function (x) { return x.t; })) : null;
-      return out;
-    }
+    function one(S, A) { return v2one(S, A, now); }
     var r = one(counted, fresh);
     // stack sizes at their own price: only when 2+ sizes each have 3+ counted sales
     var byq = {}; counted.forEach(function (x) { var q = x.q || 1; (byq[q] || (byq[q] = [])).push(x); });
@@ -154,6 +126,73 @@
     ["sf", "la", "gb", "lo", "hi", "cheap"].forEach(function (k) { if (r[k] != null) r[k] = rnd(r[k]); });
     if (r.stacks) r.stacks = r.stacks.map(function (q) { return [q[0], rnd(q[1]), rnd(q[2]), q[3]]; });
     return r;
+  }
+  // Equips (Dec 2 2026, shadow): the same rules per grade. v2keys keeps what the two rules need from the build (which
+  // "seller|price" came back after a sale, which are up in a shop seen in the last 3 hours); equipV2 prices each grade
+  // of the item's ladder from its own sales and listings when the summary is made.
+  function v2keys(it, now, sellerLast, itemLast) {
+    var H = 36e5, back = {}, fresh = {};
+    it.asks.forEach(function (x) {
+      if (x.chat) return; var sl = String(x.s).toLowerCase(), k = sl + "|" + x.u; if (!(back[k] >= x.t)) back[k] = x.t;
+      if (now - x.t > 3 * H || x.pricey || x.spot || !(x.u > 0)) return;
+      var lastShop = sellerLast[sl] || 0, lastItem = itemLast[sl + "|" + x.i] || x.t;
+      if (!(lastShop - lastItem > 5 * 6e4)) fresh[k] = 1;
+    });
+    return { back: back, fresh: fresh, now: now };
+  }
+  function equipV2(i, L) {
+    var K = i.v2k; if (!K || !L) return null;
+    var now = K.now, DAYms = 864e5, seen = [], rnd = function (x) { return x == null ? x : x >= 10 ? Math.round(x) : Math.round(x * 100) / 100; };
+    Object.keys(L.views).forEach(function (k) { L.views[k].forEach(function (g) { if (seen.indexOf(g) < 0) seen.push(g); }); });
+    var out = { rolls: {} }, clean = null, cleanN = -1;
+    var baseV = null; try { baseV = L.wep ? fullBase(i.item).s[L.key] : null; } catch (e) { baseV = null; }
+    seen.forEach(function (g) {
+      var S = (g.uniq || []).filter(function (x) { if (now - x.t > 7 * DAYms || x.chat || x.pricey || !(x.u > 0)) return false; return !(K.back[String(x.s).toLowerCase() + "|" + x.u] > x.t + 6e5); });
+      var A = (g.asks || []).filter(function (x) { return !x.chat && x.u > 0 && K.fresh[String(x.s).toLowerCase() + "|" + x.u]; });
+      var o = v2one(S, A, now);
+      ["sf", "la", "gb", "lo", "hi", "cheap"].forEach(function (k) { if (o[k] != null) o[k] = rnd(o[k]); });
+      o.name = g.name; if (g.mid) o.old = rnd(g.mid);
+      // the grade's own middle sale per day, for scoring the shadow week
+      var by = {}; S.forEach(function (x) { var d = Math.floor(x.t / DAYms); (by[d] || (by[d] = [])).push(x.u); });
+      o.days = Object.keys(by).map(function (d) { return [+d * DAYms, rnd(median(by[d])), by[d].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-9);
+      if (!o.thin) out.rolls[g.id] = o;
+      // the clean copy: plain Clean for armor and accessories, the busiest clean attack roll for weapons
+      // the item's base attack roll when it has sales (the copy most players mean), else the busiest clean roll
+      var isClean = L.wep ? /^WC\|/.test(g.id) : g.id === "C|", rank = o.n + (L.wep && baseV != null && (g.sv === baseV || (g.parts || []).some(function (p) { return p.sv === baseV; })) && !o.thin ? 1e6 : 0);
+      if (isClean && rank > cleanN) { clean = o; cleanN = rank; }
+    });
+    if (clean) out.clean = clean;
+    return clean || Object.keys(out.rolls).length ? out : null;
+  }
+  function v2one(S, A, now) {
+    var H = 36e5, DAYms = 24 * H;
+    var out = { n: S.length, scanners: 0 };
+    if (S.length < 3) {
+      var us = S.map(function (x) { return x.u; });
+      if (us.length) { out.lo = Math.min.apply(null, us); out.hi = Math.max.apply(null, us); }
+      out.thin = true; return out;
+    }
+    var m0 = median(S.map(function (x) { return x.u; }));
+    S = S.filter(function (x) { return x.u >= m0 / 4 && x.u <= m0 * 4; });
+    var w = S.map(function (x) { return [x.u, Math.pow(0.5, (now - x.t) / (8 * H))]; }).sort(function (a, b) { return a[0] - b[0]; });
+    var tot = 0, acc = 0, sf = w.length ? w[0][0] : m0; w.forEach(function (p) { tot += p[1]; });
+    for (var j = 0; j < w.length; j++) { acc += w[j][1]; if (acc >= tot / 2) { sf = w[j][0]; break; } }
+    var by = {}; A.forEach(function (x) { if (x.u < sf / 4 || x.u > sf * 4) return; var sl = String(x.s).toLowerCase(); if (!(sl in by) || x.u < by[sl]) by[sl] = x.u; });
+    var v = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a - b; });
+    var recent = S.filter(function (x) { return now - x.t <= 6 * H; }).map(function (x) { return x.u; });
+    out.capped = false; out.raised = false;
+    if (v.length >= 3 && v[2] < sf * 0.9) { sf = Math.max(v[2], sf * 0.75); out.capped = true; }
+    else if (v.length && v[0] > sf * 1.05 && recent.length >= 2 && median(recent) > sf) { sf = Math.min(v[0], median(recent)); out.raised = true; }
+    out.sf = sf;
+    out.la = v.length ? Math.max(sf * 0.95, Math.min(sf, v[0] - (v[0] >= 1000 ? 1 : 0))) : sf;
+    out.gb = sf * 0.75;
+    out.cheap = v.length ? v[0] : null; out.shops = v.length;
+    var day = S.filter(function (x) { return now - x.t <= DAYms; }).map(function (x) { return x.u; });
+    var before = S.filter(function (x) { return now - x.t > DAYms && now - x.t <= 3 * DAYms; }).map(function (x) { return x.u; });
+    out.dir = day.length >= 3 && before.length >= 3 ? (median(day) > median(before) * 1.05 ? "up" : median(day) < median(before) * 0.95 ? "down" : "steady") : null;
+    var who = {}; S.forEach(function (x) { if (x.who) who[String(x.who).toLowerCase()] = 1; }); out.scanners = Object.keys(who).length;
+    out.newest = S.length ? Math.max.apply(null, S.map(function (x) { return x.t; })) : null;
+    return out;
   }
   function median(a) { if (!a.length) return 0; a = a.slice().sort(function (x, y) { return x - y; }); var m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
   // chat asks that agree with each other: with 3 or more, any 3x off their median goes; two that are 3x apart say nothing
@@ -327,7 +366,7 @@
           // a wrapper around a held listing ({l: listing, g: roll}) is left out whole, not sent with an empty listing
           return a.filter(function (x) { return !(x && typeof x === "object" && !Array.isArray(x) && x.l && isL.has(x.l) && held(x.l)); }).map(function (x) { return enc(x); });
         }
-        var o = {}; Object.keys(v).forEach(function (k) { o[k] = enc(v[k]); });
+        var o = {}; Object.keys(v).forEach(function (k) { if (k === "v2k") return; o[k] = enc(v[k]); });   // v2k: the build's own notes for pricing equips, never sent
         if (Array.isArray(v.asks) && typeof v.item === "string") o.asksN = v.asks.length;   // the card's count is of every listing
         return o;
       }
@@ -1411,6 +1450,7 @@
       // New pricing, shadow week (Adam OK'd Dec 1 2026; plan in project doc claude/typical-price-2026-12-01.md). Worked
       // out beside the old typical and kept in the private summary only ("v2"); nothing shows it until the switch.
       if (it.cat !== "Weapons" && it.cat !== "Equips") it.v2 = priceV2(it, now, sellerLast, itemLast);
+      else it.v2k = v2keys(it, now, sellerLast, itemLast);   // equips: priced per grade when the summary is made (equipV2)
       // Equips: one name, very different items. Prices split into low, average and high rolls; known rolls
       // (hovered in game or written in chat) decide the bands when there are enough of them.
       if (it.cat === "Weapons" || it.cat === "Equips") {
@@ -5581,7 +5621,7 @@
     // fm-summary is Windia's quick start; another world's goes under its own key, which only the server's
     // snapshot (tools/snapshot.py, ZENITH mode) reads, so a page never shows one world's prices as another's
     var SUMKEY = ALTW ? "fm-summary-" + WORLD.toLowerCase() : "fm-summary";
-    var rows = D.list.map(function (i) { var o = {}; SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; }
+    var rows = D.list.map(function (i) { var o = {}; SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); if (i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; }
       // rt: sold typical per "roll|slots used|stat|every stat that moved|scrolls passed" ("1|0|CRIT|CRIT+1|0": a clean pair with +1 crit rate), lines only (3 sales, 2 sellers);
       // the cheapest open listing for each roll, from the last 2 days, per "roll|stat|moves|slots used": what the chat bot quotes for "7 att wg"
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut)) return; var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
