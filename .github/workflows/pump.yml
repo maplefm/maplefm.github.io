@@ -93,6 +93,9 @@ jobs:
               git commit -q -m "Pump: inbox, ranks and board"
               for i in 1 2 3 4 5; do git pull --rebase --autostash -q origin live && git push -q origin HEAD:live && break; sleep 7; done
             fi
+            # Cloudflare R2 copy, week 1 of the move: every archive data file also goes to R2 (changed ones only), nothing
+            # reads it yet; every 15 passes data/r2-status.json records the file-by-file comparison (tools/r2copy.py)
+            timeout 300 python3 $T/r2copy.py . $( [ $(( n % 15 )) -eq 0 ] && echo data/r2-status.json ) || true
             # public copy: prices only, ranks, the earn board, icons, and a stamp that says the listings changed
             cd "$PUB"
             git reset -q --hard origin/live
