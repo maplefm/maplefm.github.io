@@ -275,7 +275,13 @@ def tally(kept, obs, start, end, life=None):
         shown = next((LINKS[TAGS[n]] for n in names if TAGS.get(n) and LINKS.get(TAGS[n])), names[0])
         if shown.startswith("stream:"): shown = shown[7:]
         tag = TAGS.get(names[0]) or names[0].lower()
-        rows.append({"name": shown, "person": who, "tag": tag, "watchers": names, "credits": round(c["credits"], 1), "hovers": c["hovers"], "witnessed": c["witnessed"], "cold": c["cold"], "gap": c.get("gap", 0), "days": {d: round(v, 1) for d, v in c["days"].items()}, "verified": c["verified"], "self": c["self"], "dropped": c["dropped"], "hours": hrs, "hourset": sorted(c["hours"]),
+        # every scanner of this person, also one with nothing credited yet this week (a fresh download), each ending in
+        # its tag: the Worker finds a signed-in scanner's row by those last four characters (Dec 2 2026: smurp's new
+        # scanner showed 0 on Earn because only the old one was listed)
+        have = {n.lower() for n in names}; tl = {k.lower(): v for k, v in TAGS.items()}
+        mine = names + sorted(n for n in TAGS if n.lower() not in have and not n.startswith("stream:") and person(n) == who)
+        mine = [n if not tl.get(n.lower()) or n.lower().endswith(tl[n.lower()].lower()) else n + "-" + tl[n.lower()] for n in mine]
+        rows.append({"name": shown, "person": who, "tag": tag, "watchers": mine, "credits": round(c["credits"], 1), "hovers": c["hovers"], "witnessed": c["witnessed"], "cold": c["cold"], "gap": c.get("gap", 0), "days": {d: round(v, 1) for d, v in c["days"].items()}, "verified": c["verified"], "self": c["self"], "dropped": c["dropped"], "hours": hrs, "hourset": sorted(c["hours"]),
                      "volume": c["volume"], "top_seller": c["sellers"].most_common(1)[0][0] if c["sellers"] else None,
                      "witnesses": len(c["witnesses"]), "ghost": round(c["ghost"], 2), "flags": flags, "owner": shown.lower() in OWNER or any(n.lower() in OWNER for n in names),
                      "lifetime_verified": int(life.get(who, 0)), "bar": round(float(life.get(who, 0)), 1)})

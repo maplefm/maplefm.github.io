@@ -166,7 +166,7 @@ jobs:
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
         run: python3 tests/bundle-misread.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
-        run: python3 tests/meso-credits.py && node tests/meso-worker.mjs && node tests/crew-pay.mjs
+        run: python3 tests/meso-credits.py && python3 tests/same-person-watchers.py && node tests/meso-worker.mjs && node tests/crew-pay.mjs
       - name: The 1.5x gap-hour pay ended Nov 30 2026, earlier weeks untouched
         run: python3 tests/gap-end.py
       - name: Payout audit fixes (hover pay for equipment only, one person on two scanners)
