@@ -12,7 +12,8 @@ if P.stack_html([[1, 195000, 14]]) or P.stack_html(None) or P.stack_html([[1, 10
 if P.stack_html([[1, 195000, 14], [11, 0, 0]]): bad.append("a size with no sales shown")
 if "stk" not in vault.KEEP: bad.append("stk not in the public summary")
 js = open(os.path.join(R, "assets", "board.js"), encoding="utf-8").read()
-i = js.index("function stackSummary"); body = js[i:i + 600]
+i = js.index("function stackSummary"); body = js[i:i + 1400]
+if "hi < lo * 20" not in body: bad.append("a bundle logged as one (arrows at 300 each beside 0.4) would get a stack table")
 if "g.asks" in body: bad.append("stackSummary reads asking prices; the public pages get sales only")
 if bad: print("\n".join(bad)); sys.exit(1)
 print("ok")

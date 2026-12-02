@@ -3569,7 +3569,7 @@
     out.forEach(function (x) { x[1] = x[1] >= 10 ? Math.round(x[1]) : Math.round(x[1] * 100) / 100; });
     // only when a size really has its own price (10%+ apart): potions sell at the same price each in any pile
     var lo = Math.min.apply(null, out.map(function (x) { return x[1]; })), hi = Math.max.apply(null, out.map(function (x) { return x[1]; }));
-    return out.length >= 2 && out.some(function (x) { return x[0] > 1; }) && lo > 0 && hi >= lo * 1.1 ? out : null;
+    return out.length >= 2 && out.some(function (x) { return x[0] > 1; }) && lo > 0 && hi >= lo * 1.1 && hi < lo * 20 ? out : null;   // 20x apart is a bundle logged as one (arrows), not a price
   }
   function stackBox(i) {
     var S = stackModel(i); if (!S) return null;
