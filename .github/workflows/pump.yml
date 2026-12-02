@@ -81,6 +81,8 @@ jobs:
             git add -A data
             # the finished price board, built by the page itself (the full copy stays private, a price-only copy goes public)
             if ! git diff --cached --quiet || [ $(( n % 15 )) -eq 0 ]; then timeout 300 python3 $T/snapshot.py /tmp/main . data/summary.json || true; git add -A data; git add -f data/hoverwanted.json 2>/dev/null || true; fi
+            # shadow week for the new pricing: both numbers logged and scored against the next day's sales (private)
+            if [ $(( n % 15 )) -eq 0 ]; then python3 $T/pricev2log.py data/summary.json data/pricev2-log.json data/pricev2-report.json || true; git add -A data; fi
             # Zenith's own prices: the same board run on Zenith's scans alone, when they change (tools/snapshot.py)
             zsig=$(sha1sum data/inbox-zenith.json 2>/dev/null | cut -c1-12)
             if [ -n "$zsig" ] && { [ "$zsig" != "$lastz" ] || [ $(( n % 15 )) -eq 0 ]; }; then SNAP_WORLD=zenith timeout 180 python3 $T/snapshot.py /tmp/main . data/summary-zenith.json && lastz="$zsig"; git add -A data; fi
