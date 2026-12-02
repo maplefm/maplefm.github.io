@@ -1,5 +1,5 @@
 {
- "at": 1796176228316,
+ "at": 1796178943294,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -71,33 +71,24 @@
    "unread_rate24": null
   },
   "meisvanni-551f": {
-   "rows24": 442,
-   "room24": 442,
-   "ch24": 442,
-   "rows7": 11670,
-   "room7": 11647,
+   "rows24": 0,
+   "room24": 0,
+   "ch24": 0,
+   "rows7": 11511,
+   "room7": 11505,
    "late7": 25,
    "chat24": 0,
    "last": 1796091334,
    "ver": "2026.11.21.1",
-   "eq24": 167,
-   "equnread24": 155,
-   "equnread_items": {
-    "Pansy Earrings": 5,
-    "Work Gloves": 4,
-    "Mithril Pole Arm": 4,
-    "Heckler": 4,
-    "Emerald Earrings": 4,
-    "Sapphire Earrings": 4,
-    "Emerald Staff": 4,
-    "Pan Lid": 4
-   },
-   "lag_median_min": 2.7,
-   "room_rate24": 1.0,
-   "room_rate7": 0.998,
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
+   "lag_median_min": null,
+   "room_rate24": null,
+   "room_rate7": 0.999,
    "late_share7": 0.002,
    "behind": null,
-   "unread_rate24": 0.928
+   "unread_rate24": null
   },
   "Guest-2224": {
    "rows24": 0,
@@ -220,16 +211,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 61651,
-   "room24": 61651,
-   "ch24": 61651,
-   "rows7": 155562,
-   "room7": 154927,
+   "rows24": 59999,
+   "room24": 59999,
+   "ch24": 59999,
+   "rows7": 158092,
+   "room7": 157457,
    "late7": 0,
    "chat24": 0,
-   "last": 1796176111,
+   "last": 1796178734,
    "ver": "",
-   "eq24": 25586,
+   "eq24": 24905,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -281,24 +272,24 @@
   }
  },
  "stream": {
-  "age_h": 0.8,
+  "age_h": 0.6,
   "service": "active",
   "watching": 10,
-  "live_classic": 77,
-  "shops_last_hour": 1558
+  "live_classic": 82,
+  "shops_last_hour": 1217
  },
  "unread": {
-  "eq24": 25759,
-  "equnread24": 155,
-  "rate24": 0.006,
+  "eq24": 24911,
+  "equnread24": 0,
+  "rate24": 0.0,
   "tools": {
    "FM Watcher 2026.11.21.1": {
-    "eq24": 173,
-    "equnread24": 155,
-    "unread_rate24": 0.896
+    "eq24": 6,
+    "equnread24": 0,
+    "unread_rate24": 0.0
    },
    "partner tool": {
-    "eq24": 25586,
+    "eq24": 24905,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -334,10 +325,10 @@
    "incomplete upload": 864
   },
   "2026-12-02": {
-   "bad row: 7dae (p range)": 23374,
-   "bad row: f357 (s long)": 75,
-   "day cap: 7dae": 17950125,
-   "incomplete upload": 60
+   "bad row: 7dae (p range)": 34322,
+   "bad row: f357 (s long)": 110,
+   "day cap: 7dae": 26341058,
+   "incomplete upload": 88
   }
  },
  "rejects": {
@@ -483,7 +474,5 @@
    "simple: bad post: body is not JSON (Bad control character in string literal in JSON at position 127 (line 1 column 1; 2057 characters, starts \"{\\\"source\\\":\\\"VioletScanner\")": 1
   }
  },
- "flags": [
-  "meisvanni-551f: 93% of equipment rows came in with no stats read in the last 24 hours (155 of 167). Most: Pansy Earrings 5, Work Gloves 4, Mithril Pole Arm 4, Heckler 4"
- ]
+ "flags": []
 }
