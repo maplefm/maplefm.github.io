@@ -1,188 +1,519 @@
 {
- "at": 1795578300,
+ "at": 1796212666,
  "checked": {
   "quests": 391,
   "monsters": 108,
   "maps_game": 337,
-  "maps": 337
+  "maps": 0
  },
- "diff": [],
- "new": [],
- "unconfirmed": [
-  {
-   "kind": "quest",
-   "id": 1002,
-   "field": "need",
-   "ours": [],
-   "source": {
-    "game": [
-     [
-      "Roger's Apple",
-      null
-     ]
-    ],
-    "wiki": {
-     "rogerapple": 1
-    }
-   },
-   "url": [
-    "https://maplestory.io/api/MCW/1.2/quest/1002",
-    "https://mapleclassic.wiki/index.php?title=Roger%27s_Apple_%28quest%29"
-   ]
-  },
+ "diff": [
   {
    "kind": "quest",
    "id": 1002,
    "field": "exp",
-   "ours": 0,
-   "source": {
-    "wiki": [
-     2
-    ]
-   },
-   "url": [
-    "https://maplestory.io/api/MCW/1.2/quest/1002",
-    "https://mapleclassic.wiki/index.php?title=Roger%27s_Apple_%28quest%29"
-   ]
+   "ours": 2,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/1002"
   },
   {
    "kind": "quest",
    "id": 1002,
    "field": "get",
    "ours": {
-    "get": [],
+    "get": [
+     [
+      "Apple",
+      3
+     ]
+    ],
     "get2": null
    },
-   "source": {
-    "wiki": {
-     "apple": 3
-    }
-   },
-   "url": [
-    "https://maplestory.io/api/MCW/1.2/quest/1002",
-    "https://mapleclassic.wiki/index.php?title=Roger%27s_Apple_%28quest%29"
-   ]
+   "source": [],
+   "url": "https://maplestory.io/api/MCW/1.2/quest/1002"
   },
   {
    "kind": "quest",
-   "id": 20002,
-   "field": "exp",
-   "ours": 0,
-   "source": {
-    "wiki": [
-     3150
-    ]
-   },
-   "url": [
-    "https://maplestory.io/api/MCW/1.2/quest/20002",
-    "https://mapleclassic.wiki/index.php?title=Test_of_Qualification_%28Warrior%29"
-   ]
+   "id": 10200,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/10200"
   },
   {
    "kind": "quest",
-   "id": 20003,
-   "field": "exp",
-   "ours": 0,
-   "source": {
-    "wiki": [
-     3150
-    ]
-   },
-   "url": [
-    "https://maplestory.io/api/MCW/1.2/quest/20003",
-    "https://mapleclassic.wiki/index.php?title=Proof_of_Qualification_%28Warrior%29"
-   ]
+   "id": 80010,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/80010"
   },
   {
    "kind": "quest",
-   "id": 20102,
-   "field": "exp",
-   "ours": 0,
-   "source": {
-    "wiki": [
-     3150
-    ]
-   },
-   "url": [
-    "https://maplestory.io/api/MCW/1.2/quest/20102",
-    "https://mapleclassic.wiki/index.php?title=Test_of_Qualification_%28Magician%29"
-   ]
+   "id": 80013,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/80013"
   },
   {
    "kind": "quest",
-   "id": 20103,
-   "field": "exp",
-   "ours": 0,
-   "source": {
-    "wiki": [
-     3150
-    ]
-   },
-   "url": [
-    "https://maplestory.io/api/MCW/1.2/quest/20103",
-    "https://mapleclassic.wiki/index.php?title=Proof_of_Qualification_%28Magician%29"
-   ]
+   "id": 80016,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/80016"
   },
   {
    "kind": "quest",
-   "id": 20202,
-   "field": "exp",
-   "ours": 0,
-   "source": {
-    "wiki": [
-     3150
-    ]
-   },
-   "url": [
-    "https://maplestory.io/api/MCW/1.2/quest/20202",
-    "https://mapleclassic.wiki/index.php?title=Test_of_Qualification_%28Bowman%29"
-   ]
+   "id": 80019,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/80019"
   },
   {
    "kind": "quest",
-   "id": 20203,
-   "field": "exp",
-   "ours": 0,
-   "source": {
-    "wiki": [
-     3150
-    ]
-   },
-   "url": [
-    "https://maplestory.io/api/MCW/1.2/quest/20203",
-    "https://mapleclassic.wiki/index.php?title=Proof_of_Qualification_%28Bowman%29"
-   ]
+   "id": 80022,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/80022"
   },
   {
    "kind": "quest",
-   "id": 20302,
-   "field": "exp",
-   "ours": 0,
-   "source": {
-    "wiki": [
-     3150
-    ]
-   },
-   "url": [
-    "https://maplestory.io/api/MCW/1.2/quest/20302",
-    "https://mapleclassic.wiki/index.php?title=Test_of_Qualification_%28Thief%29"
-   ]
+   "id": 80025,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/80025"
   },
   {
    "kind": "quest",
-   "id": 20303,
-   "field": "exp",
-   "ours": 0,
-   "source": {
-    "wiki": [
-     3150
-    ]
-   },
-   "url": [
-    "https://maplestory.io/api/MCW/1.2/quest/20303",
-    "https://mapleclassic.wiki/index.php?title=Proof_of_Qualification_%28Thief%29"
-   ]
+   "id": 500015,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/500015"
   },
+  {
+   "kind": "quest",
+   "id": 506002,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506002"
+  },
+  {
+   "kind": "quest",
+   "id": 506004,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506004"
+  },
+  {
+   "kind": "quest",
+   "id": 506006,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506006"
+  },
+  {
+   "kind": "quest",
+   "id": 506008,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506008"
+  },
+  {
+   "kind": "quest",
+   "id": 506010,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506010"
+  },
+  {
+   "kind": "quest",
+   "id": 506012,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506012"
+  },
+  {
+   "kind": "quest",
+   "id": 506014,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506014"
+  },
+  {
+   "kind": "quest",
+   "id": 506016,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506016"
+  },
+  {
+   "kind": "quest",
+   "id": 506019,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506019"
+  },
+  {
+   "kind": "quest",
+   "id": 506020,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506020"
+  },
+  {
+   "kind": "quest",
+   "id": 506021,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506021"
+  },
+  {
+   "kind": "quest",
+   "id": 506022,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506022"
+  },
+  {
+   "kind": "quest",
+   "id": 506023,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506023"
+  },
+  {
+   "kind": "quest",
+   "id": 506024,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506024"
+  },
+  {
+   "kind": "quest",
+   "id": 506025,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506025"
+  },
+  {
+   "kind": "quest",
+   "id": 506026,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506026"
+  },
+  {
+   "kind": "quest",
+   "id": 506027,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506027"
+  },
+  {
+   "kind": "quest",
+   "id": 506028,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506028"
+  },
+  {
+   "kind": "quest",
+   "id": 506029,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506029"
+  },
+  {
+   "kind": "quest",
+   "id": 506030,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506030"
+  },
+  {
+   "kind": "quest",
+   "id": 506031,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506031"
+  },
+  {
+   "kind": "quest",
+   "id": 506032,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506032"
+  },
+  {
+   "kind": "quest",
+   "id": 506033,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506033"
+  },
+  {
+   "kind": "quest",
+   "id": 506034,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506034"
+  },
+  {
+   "kind": "quest",
+   "id": 506035,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506035"
+  },
+  {
+   "kind": "quest",
+   "id": 506102,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506102"
+  },
+  {
+   "kind": "quest",
+   "id": 506104,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506104"
+  },
+  {
+   "kind": "quest",
+   "id": 506106,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506106"
+  },
+  {
+   "kind": "quest",
+   "id": 506108,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506108"
+  },
+  {
+   "kind": "quest",
+   "id": 506110,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506110"
+  },
+  {
+   "kind": "quest",
+   "id": 506112,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506112"
+  },
+  {
+   "kind": "quest",
+   "id": 506114,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506114"
+  },
+  {
+   "kind": "quest",
+   "id": 506116,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506116"
+  },
+  {
+   "kind": "quest",
+   "id": 506118,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506118"
+  },
+  {
+   "kind": "quest",
+   "id": 506119,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506119"
+  },
+  {
+   "kind": "quest",
+   "id": 506120,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506120"
+  },
+  {
+   "kind": "quest",
+   "id": 506121,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506121"
+  },
+  {
+   "kind": "quest",
+   "id": 506122,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506122"
+  },
+  {
+   "kind": "quest",
+   "id": 506123,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506123"
+  },
+  {
+   "kind": "quest",
+   "id": 506124,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506124"
+  },
+  {
+   "kind": "quest",
+   "id": 506125,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506125"
+  },
+  {
+   "kind": "quest",
+   "id": 506126,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506126"
+  },
+  {
+   "kind": "quest",
+   "id": 506127,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506127"
+  },
+  {
+   "kind": "quest",
+   "id": 506128,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506128"
+  },
+  {
+   "kind": "quest",
+   "id": 506129,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506129"
+  },
+  {
+   "kind": "quest",
+   "id": 506130,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506130"
+  },
+  {
+   "kind": "quest",
+   "id": 506131,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506131"
+  },
+  {
+   "kind": "quest",
+   "id": 506132,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506132"
+  },
+  {
+   "kind": "quest",
+   "id": 506133,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506133"
+  },
+  {
+   "kind": "quest",
+   "id": 506134,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506134"
+  },
+  {
+   "kind": "quest",
+   "id": 506135,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506135"
+  },
+  {
+   "kind": "quest",
+   "id": 506136,
+   "field": "rep",
+   "ours": 1,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/506136"
+  }
+ ],
+ "new": [],
+ "unconfirmed": [
   {
    "kind": "map",
    "id": 10006160,
@@ -226,9 +557,20 @@
    ]
   }
  ],
- "partial": false,
- "failed": [],
- "seconds": 269,
+ "partial": true,
+ "failed": [
+  "wiki login",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=quests&fields=_pageName%3Dpage%2Cid%2Cname_en%2Crequired_level%2Crepeatable%2Cexp_reward%2Cmeso_reward%2Cfame_reward%2Cavailable_until%2Cgame_version",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=quest_required_items&fields=quest_id%2Citem_id%2Cquantity",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=quest_rewards&fields=quest_id%2Citem_id%2Cquantity%2Creward_type%2Cchoice_group%2Cjob%2Cgender%2Cchance",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=quest_enemies&fields=quest_id%2Cmonster_id%2Cquantity",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=items&fields=id%2Cname_en",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=monsters&fields=_pageName%3Dpage%2Cid%2Cname_en%2Clevel%2Chp%2Cexp%2Caccuracy%2Cavoidability%2Cphysical_defense%2Cmagic_defense%2Celement_weak%2Celement_resist%2Cvariant%2Creleased",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=maps&fields=_pageName%3Dpage%2Cid%2Cname_en",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=monster_spawns&fields=monster_id%2Cmap_id%2Cspawn_count%2Cvariant",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=portals&fields=_pageName%3Dsrc%2Cto_map"
+ ],
+ "seconds": 534,
  "sources": [
   "maplestory.io MCW game data",
   "MapleStory Classic Wiki (mapleclassic.wiki, CC BY-NC-SA 4.0)"
