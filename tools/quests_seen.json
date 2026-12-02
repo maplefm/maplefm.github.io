@@ -1,5 +1,7 @@
 {
  "_about": "Quest facts a Club FM player confirmed in game, from a screenshot of the reward lines. Only the fields listed in 'fields' are confirmed; they replace the game-file value and drop out of 'unconfirmed'. tools/questseen.py applies them to the item guide (also when the wiki is down). The id and the name must both match.",
+ "hidden_about": "Game-system quests no player sees, by id and exact name. tools/itemguide.py already leaves them out of a full build; listing one here also takes it out of the last good guide while the wiki is down.",
+ "hidden": {"7707": "Midnight Rest Quest"},
  "quests": {
   "1002": {"n": "Roger's Apple", "fields": ["exp", "get"], "exp": 2, "get": [["Apple", 3]], "seen": "2026-12-01", "by": "Adam, in game"}
  }

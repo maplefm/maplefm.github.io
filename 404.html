@@ -9,7 +9,16 @@
   if (HUB[n]) { location.replace(HUB[n]); return; }
   if ((n.match(/\//g) || []).length === 2 && /\/$/.test(n)) n = n.replace(/\/+$/, "");
   n = n.replace(/(%20|[.,!?;:)\]'"])+$/, "").replace(/\.htm$/, ".html");
-  if (n === p) return;
+  // pages that moved or were taken down (Dec 2 2026): a renamed page goes to its new address, any other page that
+  // is gone from a section goes to that section's list, so an old link or bookmark never dead-ends here
+  var MOVED = { "/quest/the-new-journey-begins": "/quest/event-the-new-journey-begins/" };
+  var LIST = { quest: "/quests.html", item: "/items/", map: "/maps/", monster: "/monsters/", crafting: "/crafting/", builds: "/builds/", training: "/training/", guides: "/guides/", items: "/items/" };
+  var bare = n.replace(/\/+$/, ""), sec = (bare.match(/^\/([a-z]+)\/[^/]+/) || [])[1];
+  if (n === p) {
+    var to = MOVED[bare] || (sec && LIST[sec] && bare !== LIST[sec].replace(/\/+$/, "") ? LIST[sec] : "");
+    if (to) location.replace(to);
+    return;
+  }
   // never send the same address twice in a row: a second try means it bounces back here
   try { var k = "fm-404", was = JSON.parse(sessionStorage.getItem(k) || "null"); if (was && was.n === n && Date.now() - was.t < 10000) return; sessionStorage.setItem(k, JSON.stringify({ n: n, t: Date.now() })); } catch (e) { return; }
   location.replace(n + location.search + location.hash);

@@ -19,8 +19,19 @@ def load():
         print("quests_seen.json unreadable:", e); return {}
 
 
-def apply(guide, seen=None):
+def hidden():
+    try: return json.load(open(os.path.join(HERE, "quests_seen.json"), encoding="utf-8")).get("hidden") or {}
+    except Exception: return {}
+
+
+def apply(guide, seen=None, hide=None):
+    hide = (hidden() if seen is None else {}) if hide is None else hide
     seen = load() if seen is None else seen
+    # game-system quests no player sees leave the guide (id and name must both match)
+    qs = guide.get("quests") or []
+    keep = [q for q in qs if hide.get(str(q.get("id"))) != q.get("n")]
+    dropped = len(qs) - len(keep)
+    if dropped: guide["quests"] = keep
     by_id = {str(q.get("id")): q for q in guide.get("quests") or []}
     changed = 0
     for qid, s in seen.items():
@@ -35,7 +46,7 @@ def apply(guide, seen=None):
         else: q.pop("unconfirmed", None)
         q["seen"] = {"fields": flds, "date": s.get("seen")}
         if json.dumps(q, sort_keys=True) != before: changed += 1
-    return changed
+    return changed + dropped
 
 
 if __name__ == "__main__":
