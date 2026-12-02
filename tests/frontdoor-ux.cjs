@@ -33,10 +33,14 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   const row = await p.evaluate(() => { const box = document.getElementById("picks"), ks = [...box.querySelectorAll(".pk")], r = box.getBoundingClientRect();
     const tops = new Set(ks.map((k) => Math.round(k.getBoundingClientRect().top))), lefts = new Set(ks.map((k) => Math.round(k.getBoundingClientRect().left)));
     const shown = ks.filter((k) => k.getBoundingClientRect().bottom <= r.bottom + 1);
-    return { n: ks.length, shown: shown.length, rows: tops.size, cols: lefts.size, icons: ks.filter((k) => k.querySelector("img")).length, sideways: box.scrollWidth > box.clientWidth + 1, minW: Math.round(Math.min.apply(null, ks.map((k) => k.getBoundingClientRect().width))) }; });
+    return { n: ks.length, shown: shown.length, rows: tops.size, cols: lefts.size, icons: ks.filter((k) => k.querySelector("img")).length, sideways: box.scrollWidth > box.clientWidth + 1, minW: Math.round(Math.min.apply(null, ks.map((k) => k.getBoundingClientRect().width))),
+      // a label cut off ("Gloves Attack Sc…") is cramped; a short name ("Leaf") in a narrow chip is not
+      cut: ks.filter((k) => [...k.querySelectorAll("*")].concat([k]).some((e) => (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) && getComputedStyle(e).overflow !== "visible" && getComputedStyle(e).display !== "none")).map((k) => k.textContent.trim()) }; });
   ok(PHONE ? "10 popular items in two columns on a phone" : "popular items fill two rows on a desktop", PHONE ? row.n === 10 && row.cols === 2 && row.rows === 5 : row.n >= 8 && row.rows <= 2, JSON.stringify(row));
   ok("every popular item shows its icon and none is cut off", row.icons === row.n && row.shown === row.n, JSON.stringify(row));
-  ok("popular items never scroll sideways and aren't cramped", !row.sideways && row.minW >= (PHONE ? 140 : 100), JSON.stringify(row));
+  // Dec 2 2026: a fixed 100 px minimum failed whenever a short name was popular (92 px, nothing cut off); the test is
+  // now whether any name is cut off. Phones keep the 140 px: their chips sit in equal columns.
+  ok("popular items never scroll sideways and aren't cramped", !row.sideways && !row.cut.length && (PHONE ? row.minW >= 140 : row.minW >= 60), JSON.stringify(row));
   // 2. Popular: every pick is a sure price and opens itself
   const picks = await p.evaluate(() => [...document.querySelectorAll("#picks .pk")].map((b) => ({ item: b.dataset.item, label: b.getAttribute("aria-label") })));
   const unsure = await p.evaluate((ps) => ps.filter((x) => !window.fmFirm(x.item)).map((x) => x.item), picks);
