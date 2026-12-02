@@ -153,6 +153,8 @@ jobs:
         run: python3 tests/statefile.py
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
+      - name: Cloudflare R2 copy
+        run: python3 tests/r2copy.py && node tests/r2copy-worker.mjs
       - name: Each Mega Deal is posted once (the pump's record of posted deals always reaches the archive)
         run: python3 tests/pump-saves.py
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
