@@ -468,7 +468,7 @@ def main():
             g(iname)["d"].append([mob, mon_lv.get(mob, 0), None, 0, mon_where.get(mob, ""), 1, mob_id.get(mob.lower())])
     # ---- player-reported drops (tools/drops_reported.json): who drops what in Classic, confirmed by players' votes.
     # Fills in the many monsters the wiki hasn't measured yet; no rate, just "drops".
-    # tools/drops_seen.json: drops a Club FM player saw in game themselves (Dec 1 2026: owner, Ilbi from Mushmom). Read
+    # tools/drops_seen.json: drops a Club FM player saw in game themselves (monster and item both confirmed in game; empty Dec 1 2026). Read
     # first, so these stay on the pages even if the MeowDB-era reports above are ever taken out.
     here = os.path.dirname(os.path.abspath(__file__))
     rps = [os.path.join(here, f) for f in ("drops_seen.json", "drops_reported.json")]
