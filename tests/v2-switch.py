@@ -15,6 +15,7 @@ C = "Armor Crafting Catalyst"
 for k in range(30): sale(C, "Old%d" % k, 44000 + (k % 5) * 1000, 96 + k)
 for k in range(12): sale(C, "New%d" % k, 88000 + (k % 5) * 1000, 2 + k * 1.5)
 for k in range(4): ask(C, "Stale%d" % k, 40000 + k * 500, 20)
+ask(C, "Fresh", 95000, 1)
 A = "Arrows for Bows"
 for k in range(20): sale(A, "Arr%d" % k, 500, 3 + k)
 for k in range(6): sale(A, "Bun%d" % k, 450, 4 + k, q=1000)
@@ -35,6 +36,9 @@ c = R.get(C) or {}; v = c.get("v2") or {}
 ok("a rising item shows what it sells for now (85K to 95K), not stale asks or last week's sales", 85000 <= (c.get("typ") or 0) <= 95000, {k: c.get(k) for k in ("typ", "lo", "hi", "basis", "v2")})
 ok("its range is the recent sales' too", (c.get("lo") or 0) >= 80000 and (c.get("hi") or 0) <= 100000, {k: c.get(k) for k in ("lo", "hi")})
 ok("marked as the live new price, resting on fresh sales", v.get("live") is True and c.get("basis") in ("24h", "3d"), {"basis": c.get("basis"), "v2": v})
+# 4. Cheapest now: the 40K listings nobody has seen for 20 hours are surely sold; the 95K shop seen an hour ago is the cheapest
+ok("Cheapest now skips a bargain unseen for hours and shows the shop that is up (95K)", c.get("best") == 95000 and c.get("bestS") == "Fresh", {k: c.get(k) for k in ("best", "bestS", "deal")})
+ok("and no deal is claimed from the stale listing", (c.get("deal") or 0) < 0.25, c.get("deal"))
 a = R.get(A) or {}
 ok("arrows are never priced at a bundle's price each", A not in R or (a.get("typ") or 0) < 5, {k: a.get(k) for k in ("typ", "basis", "v2")})
 t = R.get(T) or {}
