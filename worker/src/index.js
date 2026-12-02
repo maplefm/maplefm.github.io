@@ -41,7 +41,7 @@ export default {
     ctx.waitUntil(dealFeedPublic(env).catch(() => {}));
     ctx.waitUntil(zenithOutbox(env).catch(() => {}));
     ctx.waitUntil(kofiRoleWatch(env).catch(() => {}));
-    ctx.waitUntil(earnCron(env, { summaryRows, etParts }).catch((e) => env.ACCOUNTS.put("earn:err", String(e && e.stack || e).slice(0, 500))));
+    ctx.waitUntil(earnCron(env, { summaryRows, etParts, dmAdmins: async (embeds) => wdDM(env, await wdAdmins(env), embeds) }).catch((e) => env.ACCOUNTS.put("earn:err", String(e && e.stack || e).slice(0, 500))));
     ctx.waitUntil(trafficPost(env).catch(() => {}));
     ctx.waitUntil(marketSync(env, mkCtx(env)).catch(() => {}));
     // the stat check no longer DMs on its own: its findings ride in the 8:30 AM morning summary (Adam, Nov 29 2026)
