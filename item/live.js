@@ -39,6 +39,7 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     var sure = !!top || (r.kind === "sale" && !r.check && r.conf !== "lead" && (r.salesN || 0) >= 3 && !(r.flags || []).some(function (f) { return /^Rough price/.test(f); }));
     set("rng", rng); if (sure) { set("typ", full(tv)); set("t2", meso(tv)); } set("sn", full(r.salesN)); set("ln", full(r.n));
     if (r.best) set("ba", meso(r.best));
+    if (r.v2p && sure && !top) { set("la", meso(r.v2p[0])); set("gb", meso(r.v2p[1])); }
     set("upd", (other ? FM_WORLD + " prices, live" : "Live") + " as of " + new Date(s.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "." + (other && /Price by grade|Typical price by day/.test(document.body.textContent) ? " The grade and daily tables are Windia's." : ""));
   }).catch(function () {});
 })();
