@@ -1,5 +1,5 @@
 {
- "at": 1796269718143,
+ "at": 1796274921567,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -14,8 +14,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 29775,
-   "room7": 29767,
+   "rows7": 25847,
+   "room7": 25845,
    "late7": 0,
    "chat24": 0,
    "last": 1795850767,
@@ -54,8 +54,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 11511,
-   "room7": 11505,
+   "rows7": 11214,
+   "room7": 11208,
    "late7": 25,
    "chat24": 0,
    "last": 1796091334,
@@ -191,16 +191,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 41402,
-   "room24": 41402,
-   "ch24": 41402,
-   "rows7": 191906,
-   "room7": 191271,
+   "rows24": 40933,
+   "room24": 40933,
+   "ch24": 40933,
+   "rows7": 191908,
+   "room7": 191273,
    "late7": 0,
    "chat24": 0,
-   "last": 1796269620,
+   "last": 1796274792,
    "ver": "",
-   "eq24": 16265,
+   "eq24": 16064,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -211,33 +211,26 @@
    "unread_rate24": 0.0
   },
   "smurp-f357": {
-   "rows24": 1180,
-   "room24": 1180,
-   "ch24": 1180,
+   "rows24": 8,
+   "room24": 8,
+   "ch24": 8,
    "rows7": 9094,
    "room7": 9070,
    "late7": 499,
    "chat24": 0,
    "last": 1796189074,
    "ver": "2026.11.21.1",
-   "eq24": 497,
-   "equnread24": 341,
+   "eq24": 3,
+   "equnread24": 2,
    "equnread_items": {
-    "Pansy Earrings": 11,
-    "Star Earrings": 7,
-    "Dark Cleave": 7,
-    "Blue Sauna Robe": 7,
-    "Dark Burgler": 5,
-    "Black Napoleon": 5,
-    "Blue Starlight": 5,
-    "Dark Avarice": 5
+    "Arc Staff": 2
    },
-   "lag_median_min": 5.2,
+   "lag_median_min": 3.9,
    "room_rate24": 1.0,
    "room_rate7": 0.997,
    "late_share7": 0.055,
    "behind": null,
-   "unread_rate24": 0.686
+   "unread_rate24": 0.667
   },
   "Guest-4766": {
    "rows24": 0,
@@ -285,24 +278,24 @@
   }
  },
  "stream": {
-  "age_h": 0.5,
+  "age_h": 1.0,
   "service": "active",
   "watching": 10,
-  "live_classic": 72,
-  "shops_last_hour": 1734
+  "live_classic": 75,
+  "shops_last_hour": 1587
  },
  "unread": {
-  "eq24": 16770,
-  "equnread24": 344,
-  "rate24": 0.021,
+  "eq24": 16075,
+  "equnread24": 5,
+  "rate24": 0.0,
   "tools": {
    "FM Watcher 2026.11.21.1": {
-    "eq24": 505,
-    "equnread24": 344,
-    "unread_rate24": 0.681
+    "eq24": 11,
+    "equnread24": 5,
+    "unread_rate24": 0.455
    },
    "partner tool": {
-    "eq24": 16265,
+    "eq24": 16064,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -341,10 +334,10 @@
    "incomplete upload": 681
   },
   "2026-12-03": {
-   "bad row: 7dae (p range)": 64080,
-   "bad row: f357 (s long)": 380,
-   "day cap: 7dae": 60150373,
-   "incomplete upload": 114
+   "bad row: 7dae (p range)": 89660,
+   "bad row: f357 (s long)": 530,
+   "day cap: 7dae": 84161363,
+   "incomplete upload": 159
   }
  },
  "rejects": {
@@ -491,8 +484,6 @@
   }
  },
  "flags": [
-  "smurp-f357: 69% of equipment rows came in with no stats read in the last 24 hours (341 of 497). Most: Pansy Earrings 11, Star Earrings 7, Dark Cleave 7, Blue Sauna Robe 7",
-  "smurp-f357: 5.5% of rows reached us over an hour late this week",
   "Worker turned away 380 uploads on 2026-12-02: simple: slow down 380"
  ]
 }
