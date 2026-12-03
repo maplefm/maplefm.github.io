@@ -53,6 +53,19 @@ ok("a title that names no world reads as nothing", scanglue.read_world(dialog("C
 ok("a title naming both worlds reads as nothing", scanglue.read_world(dialog("WINDIA ZENITH")) is None)
 ok("a picture with no window reads as nothing", scanglue.read_world(Image.new("RGB", (1150, 900), (38, 44, 52))) is None)
 
+# 1b. the real windows (Adam's pictures, Dec 2 2026), set in a dark game picture at three sizes. Windia has 40
+# channels; Zenith opened with 10, a window the watcher's own reader never read, so Zenith scans carried no channel.
+FX = os.path.join(ROOT, "tests", "fixtures")
+for name, world, ch in (("chw-windia.png", "Windia", 29), ("chw-zenith.png", "Zenith", 5)):
+    src = Image.open(os.path.join(FX, name)).convert("RGB")
+    for k in (1, 2, 3):
+        big = src.resize((src.width * k, src.height * k), Image.NEAREST)
+        game = Image.new("RGB", (max(1150, big.width + 200), max(900, big.height + 300)), (30, 34, 40)); game.paste(big, ((game.width - big.width) // 2, 200))
+        ok("real %s window x%d: world read off the title" % (world, k), scanglue.read_world(game) == world, scanglue.read_world(game))
+        ok("real %s window x%d: channel %d read" % (world, k, ch), fmparse.read_channel_dialog(game) == ch, fmparse.read_channel_dialog(game))
+        if world == "Windia": ok("real Windia window x%d: the short-window reader leaves the full 40 alone" % k, scanglue.short_dialog(game) is None)
+ok("a drawn window with no Cancel under it (a row may be hidden) gives no channel from the short reader", scanglue.short_dialog(dialog("ZENITH")) is None)
+
 # 2. a mismatch holds sending; switching retags this session's rows
 S, cfg = scanglue.ST["store"], scanglue.ST["cfg"]
 shop = lambda seller, item, p: {"seller": seller, "rows": [{"i": item, "p": p, "q": 1, "known": True, "so": False}]}
