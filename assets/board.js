@@ -3381,6 +3381,8 @@
     LADQ_MOVED = false;
   }
   var LADQ_MOVED = false;
+  var ONETIER = { ATT: 1, MATT: 1, STR: 2, DEX: 2, INT: 2, LUK: 2, ACC: 3, AVOID: 3, SPEED: 3, JUMP: 3, HP: 4, MP: 4, WDEF: 4, MDEF: 4, CRIT: 5, CRITDMG: 5 };
+  var ONEORD = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "ACC", "AVOID", "SPEED", "JUMP", "HP", "MP", "WDEF", "MDEF", "CRIT", "CRITDMG"];
   function ladderOf(i) {
     if (!i || !i.equip) return null;
     var stamp = ladStamp(i);
@@ -3431,6 +3433,15 @@
       // only stats a scroll for this slot can add get a ladder (the game's scroll table); a glove's natural +1 crit
       // isn't a scroll job, so it stays with the copy's attack grade
       var sk = up.filter(function (k) { return !scrollable || scrollable[k]; }); if (!sk.length) sk = up;
+      // one copy, one line (Adam, Dec 2 2026): a copy with +1 crit damage and 8 LUK is an 8 LUK copy and shows only
+      // there, never also under crit, where its price would sit beside copies that have the crit alone (Emerald
+      // Earrings' +1 Crit Damage line ran 100K to 990K). Crit gives way to any other stat the scrolls added. Between
+      // other stats: attack first, then STR, DEX, INT and LUK, then accuracy, avoid, speed and jump, then HP, MP and
+      // defense; inside one of those sets the bigger gain wins (gains in different sets don't compare: +30 HP, +3 STR).
+      if (sk.length > 1) {
+        var nc = sk.filter(function (k) { return !CRITK[k]; }); if (nc.length) sk = nc;
+        sk = [sk.slice().sort(function (x, y) { return (ONETIER[x] || 9) - (ONETIER[y] || 9) || mv[y] - mv[x] || ONEORD.indexOf(x) - ONEORD.indexOf(y); })[0]];
+      }
       // stats are offered in order of how much money trades on them (gloves: attack before crit)
       sk.forEach(function (k) { statN[k] = (statN[k] || 0) + l.u * (a[1] ? 1 : 0.3); put("S|" + k + "|" + mv[k], a, "+" + mv[k] + " " + ladName(k), 10 + mv[k]); });
     });
