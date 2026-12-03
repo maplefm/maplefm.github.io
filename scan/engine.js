@@ -139,7 +139,7 @@
     world: myWorld, setWorld: function (x) { if (running) send(); ls("fm-world", x === "Zenith" ? "Zenith" : "Windia"); who(); },
     // after the game named another world than the page: take the game's world for everything read this session
     useGameWorld: function () { if (!S.gw || !w || !ready) return; ls("fm-world", S.gw); S.hold = null; w.postMessage({ type: "retag", world: S.gw }); },
-    test: test, chromium: function () { return !!window.MediaStreamTrackProcessor; },
+    beep: beep, test: test, chromium: function () { return !!window.MediaStreamTrackProcessor; },
     sound: function (on) { if (on === undefined) return ls("fm-scan-sound") !== "0"; ls("fm-scan-sound", on ? "1" : "0"); },
     counts: function () { if (w && ready) w.postMessage({ type: "counts" }); }
   };

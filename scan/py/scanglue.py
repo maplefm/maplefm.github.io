@@ -309,6 +309,16 @@ def _last_rows():
     res = last[2]
     rows = [{"i": r.get("i"), "p": r.get("p"), "q": r.get("q") or 1, "so": bool(r.get("so")), "k": bool(r.get("known")),
              "e": bool(r.get("known") and watcher.needs_stats(r.get("i")))} for r in (res.get("rows") or [])[:40]]
+    # which equips already have their stats read (this listing, today): the page marks the rest "needs hover"
+    try:
+        S = ST["store"]; day = __import__("datetime").date.today().isoformat()
+        with S.lock:
+            seller = S._seller_peek(res.get("seller") or "")
+            for r in rows:
+                if not r["e"]: continue
+                o = S.d.get("shop", {}).get(json.dumps([day, seller, r["i"], r["p"], r["q"]]))
+                r["x"] = bool(o and o.get("x"))
+    except Exception: pass
     return {"seller": res.get("seller") or "", "rows": rows}
 
 

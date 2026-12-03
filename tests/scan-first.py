@@ -106,4 +106,10 @@ bw.worker.last_shop = ("h", time.time(), {"seller": "RowGuy", "rows": [{"i": eq,
 lr = scanglue._last_rows()
 ok("last shop rows: seller, price, bundle, sold, and which are equips", lr["seller"] == "RowGuy" and lr["rows"][0]["e"] and not lr["rows"][1]["e"] and lr["rows"][1]["so"] and lr["rows"][1]["q"] == 10 and not lr["rows"][2]["k"], lr)
 
+# which equips in the last shop already have their stats: the page marks the rest "needs hover"
+S.add_shop({"seller": "RowGuy", "rows": [{"i": eq, "p": 50000, "q": 1, "so": False, "known": True}]})
+lr = scanglue._last_rows(); ok("last shop rows: an equip not yet hovered is marked unread", lr["rows"][0].get("x") is False, lr["rows"][0])
+k2 = next(k for k in S.d["shop"] if json.loads(k)[1].lower().startswith("rowguy") and json.loads(k)[2] == eq); S.d["shop"][k2]["x"] = {"SLOTS": 5}
+lr = scanglue._last_rows(); ok("last shop rows: once its stats are read it is marked read", lr["rows"][0].get("x") is True and "x" not in lr["rows"][1], lr["rows"][:2])
+
 print("\n%d failed" % len(fails) if fails else "\nall ok"); sys.exit(1 if fails else 0)

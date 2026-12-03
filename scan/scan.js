@@ -3,7 +3,8 @@
 // (shared, channel, world, shop, stats, sent), a check and a screenshot try-out before starting, what each item in
 // the shop just read sells for, and an honest "this needs a computer" on phones.
 (function () {
-  var $ = function (id) { return document.getElementById(id); };
+  // the last shop's card can sit in the small pop-out window: look for its parts there too
+  var $ = function (id) { return document.getElementById(id) || (pip && pip.document ? pip.document.getElementById(id) : null); };
   var F = window.FMScan;
   function num(n) { return Math.round(n).toLocaleString("en-US"); }
   function say(t, cls) { var s = $("status"); s.textContent = t; s.className = "status" + (cls ? " " + cls : ""); }
@@ -47,6 +48,7 @@
   }
   function short(v) { return v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 1 : 2).replace(/\.?0+$/, "") + "M" : v >= 1e4 ? (v / 1e3).toFixed(v >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "K" : num(v); }
   function cell(tr, t, cls) { var td = document.createElement("td"); td.textContent = t; if (cls) td.className = cls; tr.appendChild(td); return td; }
+  var DEALT = {};
   function showShop(last) {
     if (!last || !last.rows || !last.rows.length) return;
     $("shopcard").hidden = false; $("shopname").textContent = last.seller || "a shop";
@@ -60,19 +62,71 @@
         cell(tr, (r.i || "?") + (r.q > 1 ? " ×" + r.q : ""));
         cell(tr, r.p ? short(r.p) + (r.q > 1 ? " (" + short(each) + " each)" : "") : "", "n");
         var row = !zen && P && r.k && r.i ? P[r.i.toLowerCase()] : null;
-        if (!row) { cell(tr, "", "n"); cell(tr, r.so ? "sold" : r.k ? "" : "not matched", "fair"); tb.appendChild(tr); return; }
-        priced++;
-        cell(tr, short(row.typ), "n");
-        // an equip's price depends on its stats, which the list doesn't show: the clean price is given, never a verdict
-        if (r.e) cell(tr, "clean copy", "fair");
-        else if (r.so) cell(tr, "sold", "fair");
-        else if (each <= row.typ * 0.9) cell(tr, Math.round((1 - each / row.typ) * 100) + "% under", "under");
+        cell(tr, row ? short(row.typ) : "", "n");
+        if (row) priced++;
+        // an equip's price depends on its stats, which the list doesn't show: the clean price is given, never a
+        // verdict. What the scanner needs to know is whether its stats are read yet.
+        if (r.so) cell(tr, "sold", "fair");
+        else if (!r.k) cell(tr, "not matched", "fair");
+        else if (r.e) cell(tr, r.x ? "stats read" : "needs hover", r.x ? "got" : "need");
+        else if (!row) cell(tr, "", "fair");
+        // under 15% of what it sells for is far more often a misread bundle than a bargain (the board's own rule)
+        else if (each < row.typ * 0.15) cell(tr, "far under, check it", "fair");
+        else if (each <= row.typ * 0.9) {
+          cell(tr, Math.round((1 - each / row.typ) * 100) + "% under", "under");
+          // 25% or more under is the board's Good buy line: called out, with one sound per listing
+          if (each <= row.typ * 0.75) {
+            tr.className = "deal";
+            var dk = (last.seller || "") + "|" + r.i + "|" + r.p + "|" + r.q;
+            if (!DEALT[dk]) { DEALT[dk] = 1; try { F.beep("want"); } catch (e) {} addLog("Deal in " + (last.seller || "this shop") + ": " + r.i + " at " + short(each) + ", sells for " + short(row.typ) + "."); }
+          }
+        }
         else if (each >= row.typ * 1.1) cell(tr, Math.round((each / row.typ - 1) * 100) + "% over", "over");
         else cell(tr, "about right", "fair");
         tb.appendChild(tr);
       });
-      $("shopnote").textContent = zen ? "Zenith's own prices are still filling in, so nothing is compared here yet."
-        : priced ? "Sells for is Club FM's price from real sales. Equips show the clean copy's price; hover one to read its stats." : "None of these have a price from sales yet.";
+      $("shopnote").textContent = zen ? "Zenith's own prices are still filling in, so nothing is compared here yet. Equips still say when they need a hover."
+        : priced ? "Sells for is Club FM's price from real sales. Equips show the clean copy's price; hover each one until it says stats read." : "None of these have a price from sales yet.";
+    });
+  }
+
+  // ---------------------------------------------------------------- this session: what Stop sums up
+  var BASE = null, NOW = null, T0 = 0, sellers = {};
+  function summary() {
+    if (!BASE || !NOW) return;
+    var d = function (k) { return Math.max(0, (NOW.today[k] || 0) - (BASE.today[k] || 0)); };
+    var mins = Math.max(1, Math.round((Date.now() - T0) / 60e3)), need = NOW.need || 0;
+    $("sumcard").hidden = false;
+    $("sumtxt").textContent = num(Object.keys(sellers).length) + (Object.keys(sellers).length === 1 ? " shop" : " shops") + " opened, " + num(d("listings")) + " new listings, " + num(d("sales")) + " sales caught and " + num(d("stats")) + " equip stats read, in " + mins + (mins === 1 ? " minute." : " minutes.");
+    $("sumnote").textContent = F.state.hold ? "Nothing was sent: the world didn't match. Pick the right world and scan again."
+      : (need ? need + (need === 1 ? " equip" : " equips") + " you passed still " + (need === 1 ? "needs" : "need") + " a hover. " : "") + "Listings show on the site in about 10 minutes. Credits are added up through the day.";
+  }
+  // signed in: this week so far, from the same place the Earn page reads
+  function payLine() {
+    fetch(API + "/earn/status", { credentials: "include" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
+      var el = $("payline"); if (!st || !st.signedIn) { el.hidden = true; return; }
+      el.hidden = false; el.textContent = "";
+      if (st.week) el.appendChild(document.createTextNode("This week so far: " + num(st.week.credits) + " credits, about " + num(st.week.mesos) + " mesos. Paid Friday. "));
+      else el.appendChild(document.createTextNode("No credits yet this week. They start with your first shop. "));
+      if (!st.ready) { var a = document.createElement("a"); a.href = "/contribute.html"; a.textContent = "Finish set-up to get paid"; el.appendChild(a); }
+    }).catch(function () {});
+  }
+  // the last shop in a small window that stays on top of the game (Chrome and Edge)
+  var pip = null;
+  if (window.documentPictureInPicture) {
+    $("popout").hidden = false;
+    $("popout").addEventListener("click", function () {
+      if (pip) { pip.close(); return; }
+      window.documentPictureInPicture.requestWindow({ width: 420, height: 520 }).then(function (w) {
+        pip = w;
+        [].forEach.call(document.querySelectorAll("style, link[rel=stylesheet]"), function (n) { w.document.head.appendChild(n.cloneNode(true)); });
+        w.document.documentElement.setAttribute("data-theme", document.documentElement.getAttribute("data-theme") || "");
+        w.document.body.style.cssText = "margin:0;padding:10px;background:var(--bg1)";
+        var card = $("shopcard"), slot = document.createElement("div"); slot.id = "pipslot"; slot.className = "card"; slot.textContent = "The last shop is in the small window beside your game. Close that window to bring it back here.";
+        card.parentNode.insertBefore(slot, card); card.style.margin = "0"; w.document.body.appendChild(card);
+        $("popout").textContent = "Bring it back";
+        w.addEventListener("pagehide", function () { card.style.margin = ""; slot.parentNode.insertBefore(card, slot); slot.remove(); pip = null; $("popout").textContent = "Pop out beside the game"; });
+      }).catch(function () {});
     });
   }
 
@@ -104,9 +158,10 @@
     if (k === "status" && d === "not-shared") say("Nothing shared. Press Start and pick the MapleStory window.", "");
     if (k === "ready") { step("ck-reader", true, "Loaded."); say(F.running() ? "Reading. Open shops in the Free Market as usual." : "Ready. Press Start and pick the MapleStory window.", "ok"); }
     if (k === "error") { step("ck-reader", "bad"); say(d === "unsupported" ? "This browser can't share a window. Use Chrome, Edge or Firefox on a computer." : "The reader didn't start: " + d + ". Try Chrome or Edge.", "no"); }
-    if (k === "started") { $("start").hidden = true; $("stop").hidden = false; step("st-win", true, "Shared."); say(d.ready ? "Reading. Open shops in the Free Market as usual." : "Loading the reader, then reading starts…", "ok"); }
-    if (k === "stopped") { $("start").hidden = false; $("stop").hidden = true; step("st-win", false, "Press Start and pick the MapleStory window, not the whole screen."); say(F.state.hold ? "Stopped. Nothing was sent: the world didn't match." : "Stopped. Sending what you read…"); }
-    if (k === "counts") { show(d); showNeed(d); }
+    if (k === "started") { BASE = null; NOW = null; T0 = Date.now(); sellers = {}; $("sumcard").hidden = true; F.counts();  $("start").hidden = true; $("stop").hidden = false; step("st-win", true, "Shared."); say(d.ready ? "Reading. Open shops in the Free Market as usual." : "Loading the reader, then reading starts…", "ok"); }
+    if (k === "stopped") { F.counts(); $("start").hidden = false; $("stop").hidden = true; step("st-win", false, "Press Start and pick the MapleStory window, not the whole screen."); say(F.state.hold ? "Stopped. Nothing was sent: the world didn't match." : "Stopped. Sending what you read…"); }
+    if (k === "counts") { show(d); showNeed(d); if (d && d.today) { if (!BASE && T0) BASE = d; NOW = d; if (!F.running() && T0) summary(); } }
+    if (k === "signed" && d) payLine();
     if (k === "sent") step("st-sent", true, "Last sent at " + hhmm(d) + ". On the site in about 10 minutes.");
     if (k === "tested") shotResult(d);
     if (k === "result") {
@@ -116,7 +171,17 @@
       holdBar();
       if (o.fw) step("st-win", true, "Shared, " + o.fw + " × " + o.fh + (o.found ? "." : ". Open a shop so the game can be found in it."));
       if (o.shop) { shops++; step("st-shop", true, shops + (shops === 1 ? " shop" : " shops") + " read since you started."); }
-      if (o.rows) showShop(o.rows);
+      if (o.rows) {
+        showShop(o.rows); if (o.rows.seller) sellers[o.rows.seller.toLowerCase()] = 1;
+        // the first shop this browser ever sent: say so, once
+        var seen = null; try { seen = localStorage.getItem("fm-scan-first"); } catch (e) {}
+        if (!seen && !F.state.hold && o.rows.rows.some(function (r) { return r.k; })) {
+          try { localStorage.setItem("fm-scan-first", String(Date.now())); } catch (e) {}
+          var n = o.rows.rows.filter(function (r) { return r.k; }).length;
+          $("firstcard").hidden = false;
+          $("firsttxt").textContent = (o.rows.seller ? o.rows.seller + "'s shop" : "That shop") + ", " + n + (n === 1 ? " listing" : " listings") + ". It goes up within a minute and shows on the site in about 10. Every shop after this one counts the same way.";
+        }
+      }
       (o.log || []).forEach(addLog);
       if (o.error) addLog("error: " + o.error);
       $("perf").textContent = "Average look " + Math.round(d.avg) + " ms";

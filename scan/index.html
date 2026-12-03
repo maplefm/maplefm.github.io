@@ -90,6 +90,12 @@ thead td { color: var(--muted); font-size: .82rem; border-top: 0; }
 tr.sold td { opacity: .5; }
 td.under { color: var(--ok); font-weight: 800; } td.over { color: var(--no); font-weight: 800; } td.fair { color: var(--muted); }
 #shoprows col.c2 { width: 170px; } #shoprows col.c4 { width: 120px; } @media (max-width: 520px) { #shoprows col.c2 { width: 96px; } #shoprows col.c4 { width: 86px; } }
+.shophead { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; } .shophead h2 { margin: 0; }
+.btn.sm { padding: 7px 12px; font-size: .88rem; }
+tr.deal td { background: color-mix(in srgb, var(--gold-hi) 34%, transparent); } tr.deal td.under::after { content: " deal"; }
+td.need { color: var(--no); font-weight: 800; } td.got { color: var(--ok); font-weight: 800; }
+.card.first { border-color: var(--gold); background: linear-gradient(0deg, color-mix(in srgb, var(--gold-hi) 22%, var(--panel)), var(--panel)); }
+#pipslot { color: var(--muted); font-size: .9rem; }
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
 </style>
@@ -118,6 +124,7 @@ td.under { color: var(--ok); font-weight: 800; } td.over { color: var(--no); fon
     <p class="status" id="status" role="status" aria-live="polite">Loading…</p>
     <p class="hold" id="hold" role="alert" hidden><span id="holdtxt"></span> <button class="btn" id="holdgo" type="button"></button></p>
     <p class="small" id="who">Checking sign-in…</p>
+    <p class="small" id="payline" hidden></p>
     <ul class="steps" id="steps" aria-label="Scanner progress">
       <li id="st-win"><i></i><span><b>Game window shared</b> <em>Press Start and pick the MapleStory window, not the whole screen.</em></span></li>
       <li id="st-ch"><i></i><span><b>Channel found</b> <em>Open Change Channel once (Esc, then Change Channel).</em></span></li>
@@ -142,8 +149,17 @@ td.under { color: var(--ok); font-weight: 800; } td.over { color: var(--no); fon
     <p><b>Try it on a screenshot.</b> Take a picture of the whole game with a shop open, then paste it here with Ctrl+V or pick the file. It is read once in this tab. Nothing is kept or sent.</p>
     <div class="go"><label class="btn alt" for="shot">Pick a screenshot</label><input type="file" id="shot" accept="image/*" hidden><span class="status" id="shotout" role="status" aria-live="polite"></span></div>
   </div>
+  <div class="card first" id="firstcard" hidden role="status">
+    <h2>Your first shop is in</h2>
+    <p id="firsttxt"></p>
+  </div>
+  <div class="card" id="sumcard" hidden>
+    <h2>This session</h2>
+    <p id="sumtxt"></p>
+    <p class="small" id="sumnote"></p>
+  </div>
   <div class="card" id="shopcard" hidden>
-    <h2>Last shop: <span id="shopname"></span></h2>
+    <div class="shophead"><h2>Last shop: <span id="shopname"></span></h2><button class="btn alt sm" id="popout" type="button" hidden>Pop out beside the game</button></div>
     <p class="small" id="shopnote"></p>
     <div class="tablewrap"><table id="shoprows"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
       <thead><tr><td>Item</td><td class="n">Shop price</td><td class="n">Sells for</td><td>Compared</td></tr></thead><tbody></tbody></table></div>
@@ -166,7 +182,7 @@ td.under { color: var(--ok); font-weight: 800; } td.over { color: var(--no); fon
     </ul>
   </div>
 </div>
-<script src="/scan/engine.js?v=5" defer></script>
-<script src="/scan/scan.js?v=5" defer></script>
+<script src="/scan/engine.js?v=6" defer></script>
+<script src="/scan/scan.js?v=6" defer></script>
 <!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body>
 </html>
