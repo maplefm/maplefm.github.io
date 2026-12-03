@@ -3,6 +3,7 @@
    asking 40K that nobody has seen for 20 hours. The old typical followed the stale asks (46K against real sales of 90K,
    Armor Crafting Catalyst on Dec 2); the price now follows the recent sales.
 2. Arrows: a bundle of 1,000 logged as one arrow at 500 mesos, beside bundles read right at 0.45 each. Never 500.
+5. One sale never sets the price: Blue Snail Shell read 149 from a single sale while the rest sold near 50.
 3. An item with 2 sales this week keeps its old number (no new price is made up for it).
 Run: python3 tests/v2-switch.py"""
 import json, os, subprocess, sys, tempfile, time
@@ -19,6 +20,9 @@ ask(C, "Fresh", 95000, 1)
 A = "Arrows for Bows"
 for k in range(20): sale(A, "Arr%d" % k, 500, 3 + k)
 for k in range(6): sale(A, "Bun%d" % k, 450, 4 + k, q=1000)
+B = "Blue Snail Shell"                                        # 5. one fresh sale at 149 among older sales near 50
+for k in range(9): sale(B, "Sn%d" % k, 46 + k, 17 + k * 5)
+sale(B, "Spike", 149, 3)
 T = "Leather"
 sale(T, "Th1", 90, 5); sale(T, "Th2", 92, 30)
 for k in range(4): ask(T, "Ta%d" % k, 95 + k, 1)
@@ -41,6 +45,8 @@ ok("Cheapest now skips a bargain unseen for hours and shows the shop that is up 
 ok("and no deal is claimed from the stale listing", (c.get("deal") or 0) < 0.25, c.get("deal"))
 a = R.get(A) or {}
 ok("arrows are never priced at a bundle's price each", A not in R or (a.get("typ") or 0) < 5, {k: a.get(k) for k in ("typ", "basis", "v2")})
+bs = R.get(B) or {}
+ok("one sale never sets the price: a lone 149 among sales near 50 leaves it near 50", 40 <= (bs.get("typ") or 0) <= 60, {k: bs.get(k) for k in ("typ", "lo", "hi", "basis")})
 t = R.get(T) or {}
 ok("under 3 sales this week: no new price made up", not (t.get("v2") or {}).get("live"), {k: t.get(k) for k in ("typ", "v2")})
 sys.exit(1 if fails else 0)

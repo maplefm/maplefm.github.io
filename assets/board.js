@@ -183,6 +183,10 @@
     var m0 = median(S.map(function (x) { return x.u; }));
     S = S.filter(function (x) { return x.u >= m0 / 4 && x.u <= m0 * 4; });
     var w = S.map(function (x) { return [x.u, Math.pow(0.5, (now - x.t) / (8 * H))]; }).sort(function (a, b) { return a[0] - b[0]; });
+    // one sale never sets the price (Dec 2 2026): with a few sales a day, the newest one alone outweighed all the others
+    // (Blue Snail Shell read 149 from a single sale while 25 others sold near 50; a Return Scroll read 3,000 against 999).
+    // No sale counts for more than 30% of the weight, so it takes agreement between sales to move the price.
+    for (var cap = 0; cap < 4; cap++) { var tw = 0; w.forEach(function (p) { tw += p[1]; }); var mx = tw * 0.3, cut = false; w.forEach(function (p) { if (p[1] > mx) { p[1] = mx; cut = true; } }); if (!cut) break; }
     var tot = 0, acc = 0, sf = w.length ? w[0][0] : m0; w.forEach(function (p) { tot += p[1]; });
     for (var j = 0; j < w.length; j++) { acc += w[j][1]; if (acc >= tot / 2) { sf = w[j][0]; break; } }
     // the same weights give the range most recent sales fell in (a quarter of the weight under, a quarter over)
