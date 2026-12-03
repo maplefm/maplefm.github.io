@@ -15,7 +15,7 @@ const U = (p) => `http://localhost:${PORT}${p}`;
 function first(dir, test) { for (const s of fs.readdirSync(path.join(BUILD, dir)).sort()) { if (!fs.existsSync(path.join(BUILD, dir, s, "index.html"))) continue; const h = fs.readFileSync(path.join(BUILD, dir, s, "index.html"), "utf8"); if (test(h)) return `/${dir}/${s}/`; } return null; }
 srv.listen(PORT, async () => {
   const pages = {
-    monster: first("monster", (h) => h.includes("<h2>Drops</h2>") && h.includes("<h2>Where to find it</h2>")),
+    monster: first("monster", (h) => h.includes("<h2>Drops") && h.includes("<h2>Where to find it</h2>")),
     item: first("item", (h) => h.includes("<h2>Price by grade</h2>")),
     quest: first("quest", (h) => h.includes("<h2>Hunt</h2>") && h.includes("<h2>Bring</h2>")),
     map: fs.existsSync(path.join(BUILD, "map/henesys/index.html")) ? "/map/henesys/" : first("map", (h) => h.includes("<h2>Exits</h2>")),
