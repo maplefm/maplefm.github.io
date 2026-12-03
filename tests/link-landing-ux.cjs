@@ -11,11 +11,14 @@ const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\
 const quiet = async (ctx) => { await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" })); await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' })); };
 const opts = () => PHONE ? Object.assign({}, pw.devices["iPhone 13"]) : { viewport: { width: 1440, height: 900 } };
 const ready = (p) => p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 20, null, { timeout: 180000 });
-// a listing to link to: an item with 4+ shops whose 3rd cheapest is a plain shop (so it isn't first by default)
+// a listing to link to: an item with 4+ shops whose 3rd cheapest is a plain shop (so it isn't first by default).
+// Only listings seen in the last 2 days: the server-built board the other world's lookup reads leaves out listings
+// over 3 days old, so an older one the full board still shows made the old-link check fail (Black Amoria Skirt,
+// 3 smoke runs on Dec 2 2026)
 const pickListing = (p, avoid) => p.evaluate((avoid) => {
-  const D = window.fmD(), skip = new Set(avoid || []);
+  const D = window.fmD(), skip = new Set(avoid || []), now = Date.now();
   for (const i of D.list) {
-    const b = (i.buy || []).filter((x) => !x.chat && x.st !== "gone" && x.st !== "sold" && x.u > 0 && x.s && !skip.has(i.item + "|" + x.s.toLowerCase() + "|" + Math.round(x.u)));
+    const b = (i.buy || []).filter((x) => !x.chat && x.st !== "gone" && x.st !== "sold" && x.u > 0 && x.s && x.t > 0 && now - x.t < 2 * 864e5 && !skip.has(i.item + "|" + x.s.toLowerCase() + "|" + Math.round(x.u)));
     const by = {}; b.forEach((x) => { by[x.s] = (by[x.s] || 0) + 1; });
     const one = b.filter((x) => by[x.s] === 1).sort((a, c) => a.u - c.u);
     if (one.length >= 4 && one[2].u > one[0].u) return { n: i.item, s: one[2].s, p: one[2].u };
