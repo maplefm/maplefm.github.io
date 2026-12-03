@@ -19,6 +19,10 @@ STAT_WORD = {"ATT": "ATT", "MATT": "MATT", "STR": "STR", "DEX": "DEX", "INT": "I
              "AVOID": "Avoidability", "SPEED": "Speed", "JUMP": "Jump", "CRIT": "Crit Rate", "CRITDMG": "Crit Damage", "WDEF": "Weapon Defense", "MDEF": "Magic Defense"}
 
 
+try: SOURCED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "drops_sourced.json"), encoding="utf-8")).get("drops") or {}
+except Exception: SOURCED = {}
+
+
 def roll_words(r1):
     """[gain, price, sales, stat, slots used, moves] as a visitor reads it: "Clean +1 crit rate", "Scrolled +6 ATT"."""
     mv = r1[5] if len(r1) > 5 else ""
@@ -357,6 +361,8 @@ def guide_html(name, g, page_of):
         get += f'<p class="rc">Found during the quest. In game: <i>{html.escape(g["t"])}</i></p>'
     if get: out += f"<h2>Where to get {html.escape(shown(name))}</h2>{get}"
     if g.get("u"): out += f'<p class="note">Used in {g["u"]} crafting recipe{"s" if g["u"] != 1 else ""}.</p>'
+    listed = sorted({x for mob, m in SOURCED.items() if any(d[0].lower() == mob.lower() for d in g.get("d") or []) and any(n == name for _i, n in m.get("d") or []) for x in m.get("src") or []})
+    if listed and out: out += '<p class="note">' + html.escape(" and ".join(sorted({d[0] for d in g["d"] if any(d[0].lower() == mob.lower() and any(n == name for _i, n in m.get("d") or []) for mob, m in SOURCED.items())}))) + ': this drop is as listed by ' + html.escape(" and ".join(listed)) + ". It isn't confirmed by a Club FM player yet.</p>"
     if out: out += '<p class="note src">Quests: game data. Givers, crafting and shops: <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a>, CC BY-NC-SA 4.0. Drops reported by players, with rates where enough kills were counted.</p>'
     return out
 
