@@ -9,7 +9,9 @@
    "n": "Roger's Apple",
    "fields": [
     "exp",
-    "get"
+    "get",
+    "need",
+    "start"
    ],
    "exp": 2,
    "get": [
@@ -18,8 +20,16 @@
      3
     ]
    ],
-   "seen": "2026-12-01",
-   "by": "owner, in game"
+   "seen": "2026-12-03",
+   "by": "owner, in game",
+   "need": [],
+   "start": [
+    [
+     "Apple",
+     1
+    ]
+   ],
+   "note": "Dec 1: 2 EXP and 3 Apples as the reward. Dec 3: Roger hands you one Apple and you eat it; nothing to bring."
   }
  },
  "reported_about": "Quest facts read by hand on named public sites, where the game files have nothing (a script gives the reward) and no Club FM player has confirmed it in game yet. The value is shown and the page says it is reported, by whom, and not yet confirmed. A fact confirmed in game ('quests') always wins. The id and the name must both match.",
