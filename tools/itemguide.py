@@ -551,6 +551,7 @@ def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import questseen
     print("quests seen in game:", questseen.apply(doc))
     print("quests reported by named sites:", questseen.apply_reported(doc))
+    print("start towns fixed:", questseen.apply_towns(doc))
     json.dump(doc, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("items", len(items), "with quests", sum(1 for v in items.values() if "q" in v), "bytes", os.path.getsize(out_path))
 

@@ -1,0 +1,6 @@
+{
+ "about": "Start towns the name match gets wrong because two NPCs share a name. Each entry gives the map from the game's own map data and why. The quest's id and name must both match or it is skipped.",
+ "fixes": {
+  "1006": {"n": "Sam's Suggestion", "town": "Snail Hunting Ground I", "why": "Two NPCs are called Sam. The quest giver is Sam on Maple Island, the tutorial quest giver on Snail Hunting Ground I in the game map data, not the shop owner in Henesys Weapon Store."}
+ }
+}

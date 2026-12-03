@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [tools/itemguide.py, tools/drops_reported.json, tools/drops_sourced.json, tools/quests_extra.json, tools/quests_seen.json, tools/questseen.py, .github/workflows/itemguide.yml]
+    paths: [tools/itemguide.py, tools/drops_reported.json, tools/drops_sourced.json, tools/quests_extra.json, tools/quests_seen.json, tools/quest_town_fix.json, tools/questseen.py, .github/workflows/itemguide.yml]
   schedule:
     - cron: "41 9 * * *"
 concurrency: itemguide
