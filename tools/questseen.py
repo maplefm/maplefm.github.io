@@ -10,7 +10,7 @@ wrong quest. Running it twice changes nothing the second time.
 import json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FIELDS = {"exp", "meso", "fame", "get", "need", "kill", "lv"}
+FIELDS = {"exp", "meso", "fame", "get", "need", "kill", "lv", "start"}
 
 
 def load():
