@@ -85,7 +85,12 @@ scanglue.ST["gw"] = "Windia"; scanglue._hold()
 ok("held again if the game later names the other world", scanglue.ST["hold"] == "world")
 scanglue.set_world("Windia")
 ok("and lifted by the matching choice", not scanglue.ST["hold"] and cfg["publish"] is True)
-scanglue.ST["gw"] = None
+# the title agreed once (Windia), then the game names Zenith: a world change mid-session; rows already read stay put
+scanglue.ST["ok_t"] = time.time(); S.add_shop(shop("WinGuy", "Elixir", 610)); S.add_shop(shop("WinGuy", "Elixir", 610))
+scanglue.ST["gw"] = "Zenith"; scanglue._hold(); n2 = scanglue.retag("Zenith"); scanglue.set_world("Zenith")
+rows = {r["s"]: r.get("w") for d in S.published_docs() for r in d["rows"]}
+ok("a world change after the title once agreed: rows already read keep their world", n2 == 0 and rows.get("WinGuy") is None, rows)
+scanglue.set_world("Windia"); scanglue.ST["gw"] = None
 
 # 3. hovers still wanted, and the rows of the last shop
 eq = next((n for n in ("Work Gloves", "Brown Work Gloves", "Steel Shield") if bw.needs_stats(n)), None)
