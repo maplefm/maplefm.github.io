@@ -7,6 +7,14 @@
   var $ = function (id) { return document.getElementById(id) || (pip && pip.document ? pip.document.getElementById(id) : null); };
   var F = window.FMScan;
   function num(n) { return Math.round(n).toLocaleString("en-US"); }
+  // the crown mascot in the page header follows what the scanner is doing
+  var masT = 0, masZ = 0;
+  function mas(m, backTo, ms) {
+    var e = $("mas"); if (!e) return; clearTimeout(masT); clearTimeout(masZ); e.setAttribute("data-m", m);
+    if (backTo) masT = setTimeout(function () { mas(backTo); }, ms || 2600);
+    else if (m === "idle") masZ = setTimeout(function () { if (!F.running()) mas("sleep"); }, 120000);
+  }
+  setTimeout(function () { var e = $("mas"); if (e && e.getAttribute("data-m") === "wave") mas("idle"); }, 3600);
   function say(t, cls) { var s = $("status"); s.textContent = t; s.className = "status" + (cls ? " " + cls : ""); }
   var API = window.FM_API || "https://api.maplefm.gg";
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/";
@@ -78,7 +86,7 @@
           if (each <= row.typ * 0.75) {
             tr.className = "deal";
             var dk = (last.seller || "") + "|" + r.i + "|" + r.p + "|" + r.q;
-            if (!DEALT[dk]) { DEALT[dk] = 1; try { F.beep("want"); } catch (e) {} addLog("Deal in " + (last.seller || "this shop") + ": " + r.i + " at " + short(each) + ", sells for " + short(row.typ) + "."); }
+            if (!DEALT[dk]) { DEALT[dk] = 1; try { F.beep("want"); } catch (e) {} mas("jump", "scan"); addLog("Deal in " + (last.seller || "this shop") + ": " + r.i + " at " + short(each) + ", sells for " + short(row.typ) + "."); }
           }
         }
         else if (each >= row.typ * 1.1) cell(tr, Math.round((each / row.typ - 1) * 100) + "% over", "over");
@@ -158,8 +166,8 @@
     if (k === "status" && d === "not-shared") say("Nothing shared. Press Start and pick the MapleStory window.", "");
     if (k === "ready") { step("ck-reader", true, "Loaded."); say(F.running() ? "Reading. Open shops in the Free Market as usual." : "Ready. Press Start and pick the MapleStory window.", "ok"); }
     if (k === "error") { step("ck-reader", "bad"); say(d === "unsupported" ? "This browser can't share a window. Use Chrome, Edge or Firefox on a computer." : "The reader didn't start: " + d + ". Try Chrome or Edge.", "no"); }
-    if (k === "started") { BASE = null; NOW = null; T0 = Date.now(); sellers = {}; $("sumcard").hidden = true; F.counts();  $("start").hidden = true; $("stop").hidden = false; step("st-win", true, "Shared."); say(d.ready ? "Reading. Open shops in the Free Market as usual." : "Loading the reader, then reading starts…", "ok"); }
-    if (k === "stopped") { F.counts(); $("start").hidden = false; $("stop").hidden = true; step("st-win", false, "Press Start and pick the MapleStory window, not the whole screen."); say(F.state.hold ? "Stopped. Nothing was sent: the world didn't match." : "Stopped. Sending what you read…"); }
+    if (k === "started") { mas("scan"); BASE = null; NOW = null; T0 = Date.now(); sellers = {}; $("sumcard").hidden = true; F.counts();  $("start").hidden = true; $("stop").hidden = false; step("st-win", true, "Shared."); say(d.ready ? "Reading. Open shops in the Free Market as usual." : "Loading the reader, then reading starts…", "ok"); }
+    if (k === "stopped") { mas("idle"); F.counts(); $("start").hidden = false; $("stop").hidden = true; step("st-win", false, "Press Start and pick the MapleStory window, not the whole screen."); say(F.state.hold ? "Stopped. Nothing was sent: the world didn't match." : "Stopped. Sending what you read…"); }
     if (k === "counts") { show(d); showNeed(d); if (d && d.today) { if (!BASE && T0) BASE = d; NOW = d; if (!F.running() && T0) summary(); } }
     if (k === "signed" && d) payLine();
     if (k === "sent") step("st-sent", true, "Last sent at " + hhmm(d) + ". On the site in about 10 minutes.");
