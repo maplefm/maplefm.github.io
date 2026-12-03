@@ -113,6 +113,11 @@ jobs:
       # after the step above installs Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
+      - name: The scanner's first minute (world read off the game, the hold, hovers still wanted, the scan page's ticks)
+        run: |
+          which tesseract || (sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr)
+          python3 tests/scan-first.py
+          node tests/scan-first-ux.cjs chromium
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
