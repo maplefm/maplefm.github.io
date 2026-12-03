@@ -5195,12 +5195,12 @@
     // scrolled and failed copies are priced in Price by stat and listed in Where to buy with their tags
     if (cleanTyp(i)) {
       var ccb = cleanCheap(i);
-      if (ccb) hstat("Cheapest now · Clean", ccb.u, "good", sname(ccb) + (where(ccb) ? ", " + where(ccb) : ""));
+      if (ccb) hstat("Cheapest now · Clean · " + ago(ccb.t), ccb.u, "good", sname(ccb) + (where(ccb) ? ", " + where(ccb) : ""));
       else hstat("Cheapest now · Clean", el("span", "hnone", "None up"), null, "No clean copy is up right now. Scrolled and failed copies are in Where to buy.");
       hstat("Typical · Clean", i.typ, null, "What a clean copy sells for: read in game, no scroll used. " + full);
     } else {
       // a stack sells whole: when the cheapest is a stack, Cheapest now is what that stack costs, and says so
-      if (cheap) { var cw = !(cheap.n > 1) && cheap.q > 1 && cheap.q < 50; hstat(cw ? "Cheapest now · stack of " + cheap.q : "Cheapest now", cw ? cheap.p : cheap.u, "good", (cw ? short(cheap.u) + " each. " : "") + sname(cheap) + (where(cheap) ? ", " + where(cheap) : "")); }
+      if (cheap) { var cw = !(cheap.n > 1) && cheap.q > 1 && cheap.q < 50; hstat((cw ? "Cheapest now · stack of " + cheap.q : "Cheapest now") + " · " + ago(cheap.t), cw ? cheap.p : cheap.u, "good", "Last seen " + ago(cheap.t) + ". " + (cw ? short(cheap.u) + " each. " : "") + sname(cheap) + (where(cheap) ? ", " + where(cheap) : "")); }
       // the three numbers (owner OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
       // price under which it is a good buy. Items still on the old typical keep that one number.
       if (i.v2 && i.v2.live && i.typ) {
