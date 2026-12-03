@@ -48,7 +48,10 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   ok("Popular shows only sure prices", unsure.length === 0, unsure.join(", "));
   for (const k of [0, picks.length - 1]) {
     if (!picks[k]) continue;
-    await tapIt("#picks .pk >> nth=" + k);
+    // tap the chip by its item, not its place: Popular can re-render between reading the picks and the tap (Dec 3 2026:
+    // pick 13 read Scimitar, the 14th chip was Iron Ore by the time it was tapped)
+    if (!(await p.locator("#picks .pk[data-item=" + JSON.stringify(picks[k].item) + "]").count())) continue;
+    await tapIt("#picks .pk[data-item=" + JSON.stringify(picks[k].item) + "] >> nth=0");
     const t = await title();
     ok("Popular pick " + k + " opens itself", t && picks[k].label.indexOf(t) === 0, picks[k].label + " -> " + t); await close();
   }
