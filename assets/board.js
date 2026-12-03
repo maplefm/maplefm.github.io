@@ -148,6 +148,24 @@
     });
     return { back: back, fresh: fresh, now: now };
   }
+  // An equip's headline never rests on sales its own Clean line sets aside (Dec 2 2026). The headline is the middle
+  // of the last 10 plain sales; Price by stat's Clean line drops any sale 4 times above or below its middle as a
+  // misread or a one-off. Stolen Fence's headline read 17.5K off five sales of 15K to 69K while its Clean line, 36
+  // sales, read 4K and shops asked 3,999. The same sales are dropped from the headline now; with under 3 left, the
+  // headline is the Clean line's own number. Worked out in the pump's build, so the board, cards and pages all get it.
+  function equipHeadFix(i) {
+    if (!cleanTyp(i) || !i.typSet || i.typHead) return;
+    var L = ladderOf(i); if (!L || L.wep) return;
+    var g = null; Object.keys(L.views).some(function (k) { return L.views[k].some(function (x) { if (x.id === "C|") { g = x; return true; } return false; }); });
+    if (!g || g.basis !== "sold" || !(g.mid > 0)) return;
+    var keep = i.typSet.filter(function (x) { return x.u <= g.mid * 4 && x.u >= g.mid / 4; });
+    if (keep.length === i.typSet.length) return;
+    var u = keep.map(function (x) { return x.u; });
+    i.typHead = i.typ;
+    if (u.length >= 3) { i.typ = median(u); i.lo = quant(u, .25); i.hi = quant(u, .75); i.typN = u.length; i.typSet = keep; }
+    else { i.typ = g.mid; i.lo = g.lo; i.hi = g.hi; i.typN = g.use.length; }
+    i._cb = undefined;
+  }
   function equipV2(i, L) {
     var K = i.v2k; if (!K || !L) return null;
     var now = K.now, DAYms = 864e5, seen = [], rnd = function (x) { return x == null ? x : x >= 10 ? Math.round(x) : Math.round(x * 100) / 100; };
@@ -182,7 +200,11 @@
     }
     var m0 = median(S.map(function (x) { return x.u; }));
     S = S.filter(function (x) { return x.u >= m0 / 4 && x.u <= m0 * 4; });
-    var w = S.map(function (x) { return [x.u, Math.pow(0.5, (now - x.t) / (8 * H))]; }).sort(function (a, b) { return a[0] - b[0]; });
+    // how fast a sale's weight fades follows how fast the item sells (Dec 2 2026): half weight after 8 hours on a busy
+    // item, but never faster than half the age of its 5th newest sale, so on a slow seller the last five sales speak
+    // together and the newest one or two don't decide alone (Yellow Pierre Shoes read 39.8K off two sales, the rest 20K)
+    var ts = S.map(function (x) { return x.t; }).sort(function (a, b) { return b - a; }), half = ts.length >= 5 && now - ts[4] <= DAYms ? 8 * H : Math.max(8 * H, (now - ts[Math.min(4, ts.length - 1)]) / 2);   // 5+ sales in the last day: busy, 8 hours
+    var w = S.map(function (x) { return [x.u, Math.pow(0.5, (now - x.t) / half)]; }).sort(function (a, b) { return a[0] - b[0]; });
     // one sale never sets the price (Dec 2 2026): with a few sales a day, the newest one alone outweighed all the others
     // (Blue Snail Shell read 149 from a single sale while 25 others sold near 50; a Return Scroll read 3,000 against 999).
     // No sale counts for more than 30% of the weight, so it takes agreement between sales to move the price.
@@ -5655,7 +5677,7 @@
   var DIRTY = true, lastBuild = 0, PAGE = 80, keepRows = 0;
   // The table from the last visit is kept in this browser, so it shows the moment the page opens; the live
   // prices take over as soon as they arrive, and rows move to their new places.
-  var SUMK = ["item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "best", "deal", "daily", "salesN", "vol", "equip", "move", "basis", "typWho", "conf", "last3", "v2", "typOld"];
+  var SUMK = ["item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "best", "deal", "daily", "salesN", "vol", "equip", "move", "basis", "typWho", "conf", "last3", "v2", "typOld", "typHead"];
   // Equips (every price) whose open listings mostly have no hover yet: the watcher tells scanners to rest the mouse on
   // these first. Item names only, never sellers or spots.
   function hoverWanted() {
@@ -5684,7 +5706,7 @@
     // fm-summary is Windia's quick start; another world's goes under its own key, which only the server's
     // snapshot (tools/snapshot.py, ZENITH mode) reads, so a page never shows one world's prices as another's
     var SUMKEY = ALTW ? "fm-summary-" + WORLD.toLowerCase() : "fm-summary";
-    var rows = D.list.map(function (i) { var o = {}; SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); var SKs = PUMP_BUILD ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; }
+    var rows = D.list.map(function (i) { var o = {}; if (PUMP_BUILD) { try { equipHeadFix(i); } catch (e) {} } SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); var SKs = PUMP_BUILD ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; }
       // rt: sold typical per "roll|slots used|stat|every stat that moved|scrolls passed" ("1|0|CRIT|CRIT+1|0": a clean pair with +1 crit rate), lines only (3 sales, 2 sellers);
       // the cheapest open listing for each roll, from the last 2 days, per "roll|stat|moves|slots used": what the chat bot quotes for "7 att wg"
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut)) return; var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
