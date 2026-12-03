@@ -1,5 +1,5 @@
 {
- "at": 1796279282078,
+ "at": 1796286151012,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -8,14 +8,14 @@
   "behind": 2,
   "min_rows": 300
  },
- "current": "2026.11.21.1",
+ "current": "2026.12.3.1",
  "scanners": {
   "Zik": {
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 25847,
-   "room7": 25845,
+   "rows7": 24247,
+   "room7": 24245,
    "late7": 0,
    "chat24": 0,
    "last": 1795850767,
@@ -27,7 +27,7 @@
    "room_rate24": null,
    "room_rate7": 1.0,
    "late_share7": 0.0,
-   "behind": null,
+   "behind": 0,
    "unread_rate24": null
   },
   "laclac": {
@@ -47,7 +47,7 @@
    "room_rate24": null,
    "room_rate7": 0.99,
    "late_share7": 0.0,
-   "behind": null,
+   "behind": 0,
    "unread_rate24": null
   },
   "meisvanni-551f": {
@@ -67,7 +67,7 @@
    "room_rate24": null,
    "room_rate7": 0.999,
    "late_share7": 0.002,
-   "behind": null,
+   "behind": 0,
    "unread_rate24": null
   },
   "Guest-2224": {
@@ -87,7 +87,7 @@
    "room_rate24": null,
    "room_rate7": null,
    "late_share7": null,
-   "behind": 1,
+   "behind": 2,
    "unread_rate24": null
   },
   "Shuppetesr": {
@@ -107,7 +107,7 @@
    "room_rate24": null,
    "room_rate7": null,
    "late_share7": null,
-   "behind": 1,
+   "behind": 2,
    "unread_rate24": null
   },
   "Guest-d628": {
@@ -127,7 +127,7 @@
    "room_rate24": null,
    "room_rate7": null,
    "late_share7": null,
-   "behind": 1,
+   "behind": 2,
    "unread_rate24": null
   },
   "PityPocket": {
@@ -147,7 +147,7 @@
    "room_rate24": null,
    "room_rate7": 1.0,
    "late_share7": 0.0,
-   "behind": 1,
+   "behind": 2,
    "unread_rate24": null
   },
   "Duskfalcan": {
@@ -167,7 +167,7 @@
    "room_rate24": null,
    "room_rate7": 1.0,
    "late_share7": 0.0,
-   "behind": 1,
+   "behind": 2,
    "unread_rate24": null
   },
   "meisvanni": {
@@ -187,20 +187,20 @@
    "room_rate24": null,
    "room_rate7": 0.992,
    "late_share7": 0.0,
-   "behind": null,
+   "behind": 0,
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 40416,
-   "room24": 40416,
-   "ch24": 40416,
+   "rows24": 39988,
+   "room24": 39988,
+   "ch24": 39988,
    "rows7": 191908,
    "room7": 191273,
    "late7": 0,
    "chat24": 0,
-   "last": 1796279133,
+   "last": 1796282097,
    "ver": "",
-   "eq24": 15839,
+   "eq24": 15632,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -227,7 +227,7 @@
    "room_rate24": null,
    "room_rate7": 0.997,
    "late_share7": 0.055,
-   "behind": null,
+   "behind": 0,
    "unread_rate24": null
   },
   "Guest-4766": {
@@ -247,7 +247,7 @@
    "room_rate24": null,
    "room_rate7": null,
    "late_share7": null,
-   "behind": 1,
+   "behind": 2,
    "unread_rate24": null
   },
   "smurp": {
@@ -267,24 +267,44 @@
    "room_rate24": null,
    "room_rate7": 1.0,
    "late_share7": 0.0,
+   "behind": 0,
+   "unread_rate24": null
+  },
+  "CamelToaster": {
+   "rows24": 20,
+   "room24": 20,
+   "ch24": 20,
+   "rows7": 20,
+   "room7": 20,
+   "late7": 0,
+   "chat24": 0,
+   "last": 1796285661,
+   "ver": "2026.12.3.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
+   "lag_median_min": 5.8,
+   "room_rate24": 1.0,
+   "room_rate7": 1.0,
+   "late_share7": 0.0,
    "behind": null,
    "unread_rate24": null
   }
  },
  "stream": {
-  "age_h": 0.2,
-  "service": "active",
+  "age_h": 1.0,
+  "service": "activating\nunknown",
   "watching": 10,
-  "live_classic": 76,
-  "shops_last_hour": 1449
+  "live_classic": 66,
+  "shops_last_hour": 1393
  },
  "unread": {
-  "eq24": 15839,
+  "eq24": 15632,
   "equnread24": 0,
   "rate24": 0.0,
   "tools": {
    "partner tool": {
-    "eq24": 15839,
+    "eq24": 15632,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -323,10 +343,10 @@
    "incomplete upload": 681
   },
   "2026-12-03": {
-   "bad row: 7dae (p range)": 110188,
-   "bad row: f357 (s long)": 650,
-   "day cap: 7dae": 103636655,
-   "incomplete upload": 195
+   "bad row: 7dae (p range)": 136055,
+   "bad row: f357 (s long)": 800,
+   "day cap: 7dae": 128330872,
+   "incomplete upload": 240
   }
  },
  "rejects": {
@@ -473,6 +493,7 @@
   }
  },
  "flags": [
-  "Worker turned away 380 uploads on 2026-12-02: simple: slow down 380"
+  "Worker turned away 380 uploads on 2026-12-02: simple: slow down 380",
+  "Stream server: reader is activating\nunknown"
  ]
 }
