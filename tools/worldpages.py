@@ -106,14 +106,19 @@ def disagree_txt(q):
     """Plain words for a quest whose game files and wiki disagree: what is left off until confirmed, what is shown
     from the game files."""
     off, shown = [], []
-    for f in q.get("unconfirmed") or []:
+    rep = q.get("reported") or {}
+    repf = [f for f in rep.get("fields") or [] if f in (q.get("unconfirmed") or [])]
+    for f in [f for f in q.get("unconfirmed") or [] if f not in repf]:
         w = FIELD_WORDS.get(f, "one detail")
         v = q.get(f)
         (shown if v not in (None, 0, [], "", {}) else off).append(w)
     off, shown = list(dict.fromkeys(off)), [w for w in dict.fromkeys(shown) if w not in off]
     out = []
     if off: out.append(f"The game files and the MapleStory Classic Wiki don't agree on {_and(off)} yet, so {'it is' if len(off) == 1 else 'they are'} left off until confirmed.")
-    if shown: out.append(f"{_and(shown).capitalize()} {'is' if len(shown) == 1 else 'are'} shown from the game files; the wiki has {'a different one' if len(shown) == 1 else 'different ones'}.")
+    if shown: out.append(f"{_and(shown)[:1].upper() + _and(shown)[1:]} {'is' if len(shown) == 1 else 'are'} shown from the game files; the wiki has {'a different one' if len(shown) == 1 else 'different ones'}.")
+    if repf:
+        words = _and(list(dict.fromkeys(FIELD_WORDS.get(f, "one detail") for f in repf)))
+        out.append(f"{words[:1].upper() + words[1:]} {'is' if len(repf) == 1 else 'are'} as listed by {_and(list(rep.get('src') or ['a public site']))}. The game files list none, and it isn't confirmed in game yet.")
     return " ".join(out)
 
 

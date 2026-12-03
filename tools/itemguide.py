@@ -471,11 +471,15 @@ def main():
     # tools/drops_seen.json: drops a Club FM player saw in game themselves (monster and item both confirmed in game; empty Dec 1 2026). Read
     # first, so these stay on the pages even if the MeowDB-era reports above are ever taken out.
     here = os.path.dirname(os.path.abspath(__file__))
-    rps = [os.path.join(here, f) for f in ("drops_seen.json", "drops_reported.json")]
+    # tools/drops_sourced.json: drops listed by named public sites, read there by hand (Dec 3 2026).
+    rps = [os.path.join(here, f) for f in ("drops_seen.json", "drops_sourced.json", "drops_reported.json")]
+    def _drops(rp):
+        dd = json.load(open(rp, encoding="utf-8"))
+        return (dd.get("drops") or {}) if rp.endswith("drops_sourced.json") else dd
     if any(os.path.exists(rp) for rp in rps):
         wiki_mob = {k.lower(): k for k in mon_lv}
         added = 0
-        for mob, m in [kv for rp in rps if os.path.exists(rp) for kv in json.load(open(rp, encoding="utf-8")).items()]:
+        for mob, m in [kv for rp in rps if os.path.exists(rp) for kv in _drops(rp).items()]:
             wm = wiki_mob.get(mob.lower(), mob)
             for gid, nm in m["d"]:
                 iname = names.get(int(gid)) or nm
@@ -546,6 +550,7 @@ def main():
     # quest facts a player confirmed in game (tools/quests_seen.json) win over the game files
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import questseen
     print("quests seen in game:", questseen.apply(doc))
+    print("quests reported by named sites:", questseen.apply_reported(doc))
     json.dump(doc, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("items", len(items), "with quests", sum(1 for v in items.values() if "q" in v), "bytes", os.path.getsize(out_path))
 
