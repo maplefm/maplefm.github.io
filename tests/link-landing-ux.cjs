@@ -15,10 +15,12 @@ const ready = (p) => p.waitForFunction(() => window.fmD && window.fmD() && !wind
 // Only listings seen in the last 2 days: the server-built board the other world's lookup reads leaves out listings
 // over 3 days old, so an older one the full board still shows made the old-link check fail (Black Amoria Skirt,
 // 3 smoke runs on Dec 2 2026)
+// never a listing whose seller the board shows as "name not read" (a stream read, or a shop read under two names):
+// the test looks for the seller's name in the row (Dec 2 2026: Tobi Throwing Stars picked one and failed every branch)
 const pickListing = (p, avoid) => p.evaluate((avoid) => {
   const D = window.fmD(), skip = new Set(avoid || []), now = Date.now();
   for (const i of D.list) {
-    const b = (i.buy || []).filter((x) => !x.chat && x.st !== "gone" && x.st !== "sold" && x.u > 0 && x.s && x.t > 0 && now - x.t < 2 * 864e5 && !skip.has(i.item + "|" + x.s.toLowerCase() + "|" + Math.round(x.u)));
+    const b = (i.buy || []).filter((x) => !x.chat && x.st !== "gone" && x.st !== "sold" && x.u > 0 && x.s && !((x.stream && x.ns) || x.nu) && x.t > 0 && now - x.t < 2 * 864e5 && !skip.has(i.item + "|" + x.s.toLowerCase() + "|" + Math.round(x.u)));
     const by = {}; b.forEach((x) => { by[x.s] = (by[x.s] || 0) + 1; });
     const one = b.filter((x) => by[x.s] === 1).sort((a, c) => a.u - c.u);
     if (one.length >= 4 && one[2].u > one[0].u) return { n: i.item, s: one[2].s, p: one[2].u };
