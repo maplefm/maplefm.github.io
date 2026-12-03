@@ -21,5 +21,23 @@ g2 = {"quests": [{"id": 7707, "n": "Midnight Rest Quest"}, {"id": 7707, "n": "So
 if Q.apply(g2, {}, {"7707": "Midnight Rest Quest"}) != 1 or [q["n"] for q in g2["quests"]] != ["Something Real", "Keep"]: bad.append("hidden quest %s" % g2)
 if Q.apply(g2, {}, {"7707": "Midnight Rest Quest"}) != 0: bad.append("hidden: second run changed something")
 if Q.hidden().get("7707") != "Midnight Rest Quest": bad.append("7707 not listed as hidden")
+# facts read on named public sites (Dec 3 2026): shown, still unconfirmed, marked reported; never over one seen in game
+g3 = {"quests": [{"id": 20002, "n": "Test of Qualification", "exp": 0, "unconfirmed": ["exp"]}, {"id": 1002, "n": "Roger's Apple", "exp": 2, "seen": {"fields": ["exp"], "date": "x"}}, {"id": 9, "n": "Other", "exp": 1}]}
+rep = {"20002": {"n": "Test of Qualification", "fields": ["exp"], "exp": 3150, "src": ["Site A", "Site B"]}, "1002": {"n": "Roger's Apple", "fields": ["exp"], "exp": 0, "src": ["Site A"]}, "9": {"n": "Wrong Name", "fields": ["exp"], "exp": 77, "src": ["Site A"]}}
+n3 = Q.apply_reported(g3, rep); q3 = g3["quests"]
+if n3 != 1 or q3[0]["exp"] != 3150 or q3[0]["unconfirmed"] != ["exp"] or q3[0]["reported"] != {"fields": ["exp"], "src": ["Site A", "Site B"]}: bad.append("reported not applied %s" % q3[0])
+if q3[1]["exp"] != 2 or "reported" in q3[1]: bad.append("a site's value went over one seen in game %s" % q3[1])
+if q3[2]["exp"] != 1: bad.append("reported: a wrong name was applied")
+if Q.apply_reported(g3, rep) != 0: bad.append("reported: second run changed something")
+for qid, s in Q.reported().items():
+    if not s.get("n") or not s.get("fields") or any(f not in s for f in s["fields"]) or not s.get("src") or not s.get("read"): bad.append("reported entry %s incomplete" % qid)
+    if any("meow" in x.lower() or "niadb" in x.lower() for x in s.get("src") or []): bad.append("reported entry %s names an off-limits source" % qid)
+# drops listed by named public sites: added once, with the monster's map and id from its other drops
+g4 = {"ids": {"Ilbi Throwing Stars": 2070006, "Blue Potion": 2000003}, "items": {"Ilbi Throwing Stars": {"d": [["Mushmom", 40, None, 0, "Someone Else's House", 0, 700000]]}, "Blue Potion": {"d": [["Zombie Mushmom", 55, None, 0, "The Grave of Mushmom", 0, 700002]]}}}
+dr = {"Mushmom": {"lv": 40, "d": [["2070006", "Ilbi Throwing Stars"]]}, "Zombie Mushmom": {"lv": 55, "d": [["2070006", "Ilbi Throwing Stars"], ["999", "Not An Item"]]}}
+if Q.apply_drops(g4, dr) != 1 or g4["items"]["Ilbi Throwing Stars"]["d"][1] != ["Zombie Mushmom", 55, None, 0, "The Grave of Mushmom", 0, 700002]: bad.append("sourced drop %s" % g4["items"]["Ilbi Throwing Stars"])
+if Q.apply_drops(g4, dr) != 0: bad.append("sourced drops: second run added again")
+for mob, m in Q.sourced_drops().items():
+    if not m.get("d") or not m.get("src") or not m.get("read") or any("meow" in x.lower() or "niadb" in x.lower() for x in m["src"]): bad.append("sourced drop entry %s incomplete or off limits" % mob)
 if bad: print("\n".join(bad)); sys.exit(1)
 print("ok")

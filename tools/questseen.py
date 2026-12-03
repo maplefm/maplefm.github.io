@@ -19,6 +19,56 @@ def load():
         print("quests_seen.json unreadable:", e); return {}
 
 
+def reported():
+    try: return json.load(open(os.path.join(HERE, "quests_seen.json"), encoding="utf-8")).get("reported") or {}
+    except Exception: return {}
+
+
+def sourced_drops():
+    try: return json.load(open(os.path.join(HERE, "drops_sourced.json"), encoding="utf-8")).get("drops") or {}
+    except Exception: return {}
+
+
+def apply_reported(guide, rep=None):
+    """Facts read on named public sites where the game files have nothing: the value is shown, the field stays in
+    'unconfirmed', and the quest gets 'reported': {fields, src}. Never over a field confirmed in game."""
+    rep = reported() if rep is None else rep
+    by_id = {str(q.get("id")): q for q in guide.get("quests") or []}
+    changed = 0
+    for qid, s in rep.items():
+        q = by_id.get(str(qid))
+        if not q or q.get("n") != s.get("n"):
+            print("quests reported: no quest %s named %r, skipped" % (qid, s.get("n"))); continue
+        seen = set((q.get("seen") or {}).get("fields") or [])
+        flds = [f for f in s.get("fields") or [] if f in FIELDS and f in s and f not in seen]
+        before = json.dumps(q, sort_keys=True)
+        for f in flds: q[f] = s[f]
+        if flds: q["reported"] = {"fields": flds, "src": list(s.get("src") or [])}
+        else: q.pop("reported", None)
+        if json.dumps(q, sort_keys=True) != before: changed += 1
+    return changed
+
+
+def apply_drops(guide, drops=None):
+    """Drops listed by named public sites (tools/drops_sourced.json), added to the last good guide when the full
+    build can't run. The item is found by its game id; the monster's map and id come from its other drops in the
+    guide. A drop already there is left alone."""
+    drops = sourced_drops() if drops is None else drops
+    items = guide.get("items") or {}; ids = guide.get("ids") or {}
+    by_id = {str(v): k for k, v in ids.items()} if isinstance(ids, dict) else {}
+    added = 0
+    for mob, m in drops.items():
+        row0 = next((r for v in items.values() for r in v.get("d", []) if r and r[0].lower() == mob.lower()), None)
+        for gid, nm in m.get("d") or []:
+            name = by_id.get(str(gid)) or (nm if nm in items else None)
+            if not name: print("drops sourced: item %s (%s) not in the guide, skipped" % (gid, nm)); continue
+            rows = items.setdefault(name, {}).setdefault("d", [])
+            if any(r and r[0].lower() == mob.lower() for r in rows): continue
+            rows.append([row0[0] if row0 else mob, (row0[1] if row0 else 0) or m.get("lv", 0), None, 0, row0[4] if row0 else "", 0, row0[6] if row0 and len(row0) > 6 else None])
+            added += 1
+    return added
+
+
 def hidden():
     try: return json.load(open(os.path.join(HERE, "quests_seen.json"), encoding="utf-8")).get("hidden") or {}
     except Exception: return {}
@@ -53,5 +103,7 @@ if __name__ == "__main__":
     p = sys.argv[1]
     g = json.load(open(p, encoding="utf-8"))
     n = apply(g)
+    print("quests reported: %d quests changed" % apply_reported(g))
+    print("drops sourced: %d added" % apply_drops(g))
     json.dump(g, open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("quests_seen: %d quests changed" % n)
