@@ -18,19 +18,25 @@
   else trail = [{ u: here, t: title, k: kind }];                                // a fresh start
   if (trail.length > 12) trail = [trail[0]].concat(trail.slice(-11));           // the start always stays
   try { sessionStorage.setItem("fm-trail", JSON.stringify(trail)); } catch (e) {}
-  if (trail.length < 2) return;
-  var bar = document.createElement("nav"); bar.className = "trail"; bar.setAttribute("aria-label", "Your path");
-  var first = trail[0];
-  var back = document.createElement("a"); back.className = "tr-start"; back.href = first.u;
-  back.textContent = "↩ Back to " + first.t; back.title = "Where you started: the " + (KIND[first.k] || "page").toLowerCase() + " " + first.t;
-  bar.appendChild(back);
-  var path = document.createElement("span"); path.className = "tr-path";
-  trail.slice(1).forEach(function (s, i, a) {
-    if (i) path.appendChild(Object.assign(document.createElement("i"), { textContent: "›" }));
-    if (i === a.length - 1) { var b = document.createElement("b"); b.textContent = s.t; path.appendChild(b); }
-    else { var l = document.createElement("a"); l.href = s.u; l.textContent = s.t; path.appendChild(l); }
-  });
-  bar.appendChild(path);
-  var after = document.querySelector("main .crumbs") || document.querySelector("main .sitenav");
-  if (after && after.parentNode) after.parentNode.insertBefore(bar, after.nextSibling);
+  if (trail.length < 2) {
+    // came from a list or a tool page: the chip goes back there, with its filters, instead of to the section list
+    var LIST = { "/map.html": "Where to train", "/quests.html": "Quest log", "/": "Prices", "/maps/": "Maps", "/monsters/": "Monsters",
+                 "/quests/": "All quests", "/training/": "Training guides", "/crafting/": "Crafting", "/items/": "All items", "/market.html": "Player market" };
+    var c0 = document.querySelector("main .backchip"), rf = null;
+    try { rf = new URL(document.referrer); } catch (e) {}
+    if (c0 && rf && rf.origin === location.origin && LIST[rf.pathname]) { c0.href = rf.pathname + rf.search; c0.textContent = "Back to " + LIST[rf.pathname]; }
+    return;
+  }
+  // one back chip (design D, Dec 3 2026): it goes to the page you came from. The full path bar is gone.
+  var prev = trail[trail.length - 2];
+  var chip = document.querySelector("main .backchip");
+  if (!chip) {
+    var row = document.createElement("nav"); row.className = "backrow"; row.setAttribute("aria-label", "Back");
+    chip = document.createElement("a"); chip.className = "backchip"; row.appendChild(chip);
+    var after = document.querySelector("main .crumbs") || document.querySelector("main .sitenav");
+    if (!after || !after.parentNode) return;
+    after.parentNode.insertBefore(row, after.nextSibling);
+  }
+  chip.href = prev.u; chip.textContent = "Back to " + prev.t;
+  chip.title = "The " + (KIND[prev.k] || "page").toLowerCase() + " you came from";
 })();

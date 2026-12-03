@@ -72,6 +72,26 @@ td .navh{font-size:.7rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:none
 @media (max-width:560px){.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px 11px}.tile b{font-size:14px}}
 @media (max-width:360px){.tiles{grid-template-columns:1fr}}
 .tile[hidden],.qarea[hidden]{display:none}
+
+/* rows as buttons (design D, Dec 3 2026): the whole row opens what it names, other buttons in the row still work */
+table.rows tr{position:relative}
+table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:none;font-weight:700}
+table.rows td:first-child a:not(.lv)::after{content:"";position:absolute;inset:0}
+table.rows tr:has(td:first-child a:not(.lv)){cursor:pointer}
+table.rows tr:has(td:first-child a:not(.lv)):hover td{background:var(--panel2,#f7f2ff)}
+table.rows tr:has(td:first-child a:not(.lv)) td:first-child{box-shadow:inset 3px 0 0 transparent}
+table.rows tr:has(td:first-child a:not(.lv)):hover td:first-child{box-shadow:inset 3px 0 0 var(--accent,#6d3fd1)}
+table.rows .lv,table.rows .navh,table.rows td:not(:first-child) a{position:relative;z-index:1}
+ul.rows{list-style:none;padding:0;margin:6px 0;display:flex;flex-direction:column;gap:6px}
+ul.rows li{position:relative;background:var(--panel2,#f7f2ff);border:1px solid var(--line2,#e3d6f7);border-radius:12px;padding:9px 12px}
+ul.rows li:hover{border-color:var(--accent,#6d3fd1)}
+ul.rows li>a:first-child{color:var(--ink,#22183d);text-decoration:none;font-weight:700}
+ul.rows li>a:first-child::after{content:"";position:absolute;inset:0;border-radius:12px}
+h2 small{font:600 .8rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);margin-left:6px}
+.backrow{margin:4px 0 10px}
+.backchip{display:inline-flex;align-items:center;gap:6px;padding:6px 14px 6px 11px;border-radius:999px;background:var(--panel2,#efe6ff);border:1px solid var(--line2,#e3d6f7);color:var(--accent,#4a23a3);font:800 .88rem Inter,system-ui,sans-serif;text-decoration:none}
+.backchip::before{content:"";width:7px;height:7px;border-left:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin-right:1px}
+.backchip:hover{border-color:var(--accent,#6d3fd1)}
 """
 
 JOBNAME = {0: "Beginner", 1: "Warrior", 2: "Magician", 3: "Bowman", 4: "Thief", 5: "Pirate"}
@@ -168,17 +188,21 @@ def page(title, desc, path, crumbs, body, og=None, robots=None):
     # the trail starts at the section in the menu: Training › Maps › Sleepywood, Quests › Quest guides › ...
     root = ("Quests", "/quests.html") if path.startswith(("/quest", "/quests", "/crafting")) else ("Training", "/map.html")
     trail = ([root] if crumbs and crumbs[0][0] != root[0] else []) + crumbs
-    nav = ' <i>›</i> '.join([f'<a href="{u}">{E(n)}</a>' for n, u in trail[:-1]] + ([f'<span aria-current="page">{E(trail[-1][0])}</span>'] if trail else []))
+    # one back chip, not a trail of links (Adam picked design D on Dec 3 2026): it goes to the list this page sits in,
+    # and assets/trail.js swaps it for the page you came from when you got here from another guide page
+    up = trail[-2] if len(trail) > 1 else None
+    detail = path.count("/") == 3
+    nav = f'<a class="backchip" href="{up[1]}">Back to {E(up[0])}</a>' if up and detail else ''
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=11"><link rel="stylesheet" href="/item/world.css?v=7"><link rel="stylesheet" href="/assets/nav.css?v=10"><link rel="stylesheet" href="/assets/pages.css?v=2">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=11"><link rel="stylesheet" href="/item/world.css?v=8"><link rel="stylesheet" href="/assets/nav.css?v=10"><link rel="stylesheet" href="/assets/pages.css?v=2">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
-{NAV("qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
+{NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
-{f'<nav class="crumbs" aria-label="You are here">{nav}</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>
+{f'<nav class="backrow" aria-label="Back">{nav}</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>
 <p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0), refreshed daily.</p>
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js" defer></script>{'<script src="/assets/fmprice.js?v=2" defer></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=2" defer></script>{'<script src="/assets/fmprice.js?v=2" defer></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
 
 def write(out, path, text):
@@ -489,16 +513,16 @@ def build(world, guide, summary, notes, out):
             (f" Drops {fmt(mz[0])} to {mzf(mz[1])}" + (f" {mz[2]}% of the time" if mz[2] else "") + (f" (measured over {mz[4]} kills on the wiki)." if mz[3] == "wiki" and mz[4] else " (wiki measurement)." if mz[3] == "wiki" else " (player reports).")) if mz else "") + (f" Drops worth about {mzs(ev)} a kill at today's Free Market prices." if ev >= 1 else "") + (" Undead: Heal damages it." if mb.get("undead") else "") + "</p>"
         wh = dr = qs = ""
         if homes.get(n):
-            wh = "<h2>Where to find it</h2><table><tr><th>Map</th><th>Count</th><th>Levels</th><th></th></tr>" + "".join(
+            wh = "<h2>Where to find it</h2><table class=\"rows\"><tr><th>Map</th><th>Count</th><th>Levels</th><th></th></tr>" + "".join(
                 f'<tr><td>{mlink(p)}</td><td>{c}</td><td><small>{(str(M[p]["lv"][0]) + "–" + str(M[p]["lv"][1])) if M[p].get("lv") and M[p]["lv"][0] and M[p]["lv"][1] else ""}</small></td><td>{navbtn(p)}</td></tr>' for p, c in sorted(homes[n], key=lambda x: -x[1])) + "</table>"
         if not homes.get(n) and n in ONLY_WHERE:
             wh = f'<h2>Where to find it</h2><p>{ONLY_WHERE[n]}</p>'
         if not homes.get(n) and mb.get("region"):
             wh = f'<h2>Where to find it</h2><p>{E(mb["region"])}. The exact maps go up once the region is mapped.</p>'
         if drops.get(n):
-            dr = "<h2>Drops</h2><table><tr><th>Item</th><th>Rate</th><th>Sells for</th></tr>" + "".join(
+            dr = f"<h2>Drops <small>{len(drops[n])}, highest price first</small></h2><table class=\"rows\"><tr><th>Item</th><th>Rate</th><th>Sells for</th></tr>" + "".join(
                 f'<tr><td>{ilink(i)}{live(i)}{" <small>(only while on the quest)</small>" if qo else ""}</td><td>{f"{r:g}%" if r is not None else ""}</td><td class="n">{mzs(PRICE[i]) if i in PRICE else ""}</td></tr>'
-                for i, r, qo in sorted(drops[n], key=lambda x: -(PRICE.get(x[0], 0) * (x[1] or 0)))) + "</table><p class=\"note\">" + (
+                for i, r, qo in sorted(drops[n], key=lambda x: (x[0] not in PRICE, -PRICE.get(x[0], 0), -(x[1] or 0)))) + "</table><p class=\"note\">" + (
                 "Drop rates measured by players on the wiki." if all(r is not None for _, r, _ in drops[n]) else
                 "Reported by players, no drop rates measured yet." if all(r is None for _, r, _ in drops[n]) else
                 "Drop rates measured by players on the wiki. Drops without a rate are player reports.") + "</p>"
@@ -508,7 +532,7 @@ def build(world, guide, summary, notes, out):
             for q, c, why in sorted(qq, key=lambda x: x[0]["lv"]):
                 if (q["id"], why) in seen: continue
                 seen.add((q["id"], why)); rows += f"<li>{qlink(q)} <small>· {('Lv ' + str(q['lv']) + '+ · ') if q['lv'] else ''}{E(why)} ×{c:,}</small></li>"
-            qs = f"<h2>Quests that need it</h2><ul>{rows}</ul>"
+            qs = f"<h2>Quests that need it</h2><ul class=\"rows\">{rows}</ul>"
         # Monster A: stats on the left, every drop with its price in the middle, where it lives and quests on the right
         b = lay("mob", [sec(head, "head", "Stats"), sec(dr, "", "Drops"), sec(wh, "", "Where") + sec(qs, "", "Quests")], tabs=True)
         b += f'<p class="note">Updated {built}.</p>' + BOARD_CTA
@@ -619,7 +643,7 @@ def build(world, guide, summary, notes, out):
         if rw and not rw.startswith("<h2>"): rw = "<h2>What's next</h2>" + rw
         b = sec(hd, "head band", "") + lay("quest", [sec(stt, "", "Start"), sec(hu, "", "Hunt"), sec(br_, "", "Bring"), sec(rw, "", "Rewards")], tabs=True) + nb
         b += f'<p class="note">Updated {built}.</p>' + BOARD_CTA
-        crumbs = [("Quest guides", "/quests/"), (q["n"], f"/quest/{s}/")]
+        crumbs = [("All quests", "/quests/"), (q["n"], f"/quest/{s}/")]
         # a quest that is only talking (nothing to bring, hunt or win) stays out of search unless people found it there
         thin = not (q.get("need") or q.get("kill") or q.get("get") or q.get("get2")) and s not in QKEEP
         write(out, f"quest/{s}", page(itempages.fit_title(qtitle(q), "MapleStory Classic quest guide", "Club FM"), desc, f"/quest/{s}/", crumbs, b, robots="noindex,follow" if thin else None))
@@ -697,7 +721,7 @@ def build(world, guide, summary, notes, out):
         hd += "<p><b>By class:</b> " + " · ".join(f'<a href="/training/{c.lower()}/">{c}</a>' for c in CLASSES) + "</p>"
         # wide: the players' picks on the left (two across on big screens), each job's best maps on the right
         b = sec(hd, "head band1", "") + lay("train", [sec(b, "picks", "Players recommend"), sec(rk, "", "Best by job")], tabs=True)
-        crumbs = [("Training guide", "/training/"), (f"Level {lo} to {hi}", f"/training/{s}/")]
+        crumbs = [("Training guides", "/training/"), (f"Level {lo} to {hi}", f"/training/{s}/")]
         desc = f"Where to train at level {lo} to {hi} in MapleStory Classic: " + ", ".join(list(picks)[:3]) + f" and the best training spots for every job at level {L}, with EXP an hour, monsters and potion costs."
         write(out, f"training/{s}", page(itempages.fit_title(f"MapleStory Classic training spots, level {lo} to {hi}", "Club FM"), desc, f"/training/{s}/", crumbs, b)); paths.append(f"/training/{s}/")
         tr_links.append((lo, hi, s, list(picks)[:3]))
@@ -711,7 +735,7 @@ def build(world, guide, summary, notes, out):
                       + f'<p class="note"><a href="/training/level-{lo}-{hi}/">All of level {lo} to {hi}</a></p>')
         # each level bracket a card, as many across as fit
         b = sec(b, "head band1", "") + f'<div class="lay lay-brk">{bs}</div>'
-        crumbs = [("Training guide", "/training/"), (cls, f"/training/{cls.lower()}/")]
+        crumbs = [("Training guides", "/training/"), (cls, f"/training/{cls.lower()}/")]
         write(out, f"training/{cls.lower()}", page(itempages.fit_title(f"{cls} training guide, every level", "MapleStory Classic", "Club FM"),
                                                     f"Where a {cls} should train in MapleStory Classic from level 1 to 100, by 2nd job: the best maps at each level with EXP an hour.", f"/training/{cls.lower()}/", crumbs, b))
         paths.append(f"/training/{cls.lower()}/")
