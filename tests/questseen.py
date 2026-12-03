@@ -41,3 +41,12 @@ for mob, m in Q.sourced_drops().items():
     if not m.get("d") or not m.get("src") or not m.get("read") or any("meow" in x.lower() or "niadb" in x.lower() for x in m["src"]): bad.append("sourced drop entry %s incomplete or off limits" % mob)
 if bad: print("\n".join(bad)); sys.exit(1)
 print("ok")
+
+# start towns: two NPCs called Sam, the quest giver is the one on Maple Island
+import questseen as _qs
+g = {"quests": [{"id": 1006, "n": "Sam's Suggestion", "town": "Henesys"}, {"id": 7, "n": "Other", "town": "Henesys"}]}
+assert _qs.apply_towns(g, {"1006": {"n": "Sam's Suggestion", "town": "Snail Hunting Ground I"}, "7": {"n": "Wrong name", "town": "X"}}) == 1
+assert g["quests"][0]["town"] == "Snail Hunting Ground I" and g["quests"][1]["town"] == "Henesys"
+assert _qs.apply_towns(g, {"1006": {"n": "Sam's Suggestion", "town": "Snail Hunting Ground I"}}) == 0
+assert _qs.town_fixes().get("1006", {}).get("town") == "Snail Hunting Ground I"
+print("start town fixes ok")

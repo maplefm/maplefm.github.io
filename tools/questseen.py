@@ -24,6 +24,22 @@ def reported():
     except Exception: return {}
 
 
+def town_fixes():
+    try: return json.load(open(os.path.join(HERE, "quest_town_fix.json"), encoding="utf-8")).get("fixes") or {}
+    except Exception: return {}
+
+
+def apply_towns(guide, fixes=None):
+    """Put the right start town on quests whose giver shares a name with another NPC (tools/quest_town_fix.json)."""
+    fixes = town_fixes() if fixes is None else fixes; n = 0
+    by = {str(q.get("id")): q for q in guide.get("quests") or []}
+    for qid, f in fixes.items():
+        q = by.get(qid)
+        if not q or q.get("n") != f.get("n"): print("quest_town_fix: skipped", qid, f.get("n")); continue
+        if q.get("town") != f["town"]: q["town"] = f["town"]; n += 1
+    return n
+
+
 def sourced_drops():
     try: return json.load(open(os.path.join(HERE, "drops_sourced.json"), encoding="utf-8")).get("drops") or {}
     except Exception: return {}
@@ -105,5 +121,6 @@ if __name__ == "__main__":
     n = apply(g)
     print("quests reported: %d quests changed" % apply_reported(g))
     print("drops sourced: %d added" % apply_drops(g))
+    print("start towns fixed: %d" % apply_towns(g))
     json.dump(g, open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("quests_seen: %d quests changed" % n)
