@@ -12,7 +12,7 @@ import fmparse, glyphs, watcher
 from js import grab_rect, frame_info
 
 CUR = json.load(open(watcher.HERE + "/cursor.json"))
-ST = {"game": None, "fw": 0, "fh": 0, "L": None, "cfg": None, "cursor": None, "cur_t": 0.0, "find_t": 0.0, "log": [],
+ST = {"t0": 0, "gw": None, "hold": None, "game": None, "fw": 0, "fh": 0, "L": None, "cfg": None, "cursor": None, "cur_t": 0.0, "find_t": 0.0, "log": [],
       "last_res": None, "sound": [], "started": False, "next_publish_ok": True}
 
 
@@ -80,6 +80,7 @@ def init(name="", ign=""):
     ST["L"] = watcher.LoopState()
     ST["jobs"] = Jobs()
     ST["started"] = True
+    ST["t0"] = time.time(); ST["gw"] = None; ST["hold"] = None; ST["chw_open"] = False
 
 
 def set_who(name="", ign=""):
@@ -95,6 +96,7 @@ def set_world(world="Windia"):
     cfg = ST["cfg"] or {}
     watcher.CFG_DEALS[0] = w == "Windia" and cfg.get("deal_alerts", True)
     watcher.CFG_COV[0] = w == "Windia" and cfg.get("coverage_tips", True)
+    if ST["cfg"] is not None: _hold()
     return w
 
 
@@ -276,25 +278,177 @@ def step():
         except Exception as e:
             _log("reader error: " + str(e)[:200])
         if kind == "shop": out["shop"] = True
+    if out.get("shop"):
+        try: out["rows"] = _last_rows()
+        except Exception: pass
+    try: _world_check(game, L, out)
+    except Exception as e: _log("world check error: " + str(e)[:160])
     try: watcher.chores(cfg, t, L, store)
     except Exception as e: out["error"] = "chores: " + str(e)[:200]
     out["busy"] = time.time() - L.shop_seen < 3          # a shop is open: look again soon
     out["ch"] = watcher.current_channel(cfg)
-    out["game"] = list(ST["game"])
+    out["game"] = list(ST["game"]); out["found"] = bool(ST.get("game_found")); out["fw"], out["fh"] = fw, fh
+    if ST.get("gw"): out["gw"] = ST["gw"]
+    if ST.get("hold"): out["hold"] = ST["hold"]
     if ST["log"]: out["log"] = ST["log"][:]; ST["log"].clear()
     if ST["sound"]: out["sound"] = ST["sound"][:]; ST["sound"].clear()
     return json.dumps(out)
 
 
+def _last_rows():
+    """The shop just read, as the page shows it: seller and each row's item, price, bundle size and sold mark.
+    Only rows the reader matched to a real item are shown with a price next to them."""
+    last = getattr(watcher.worker, "last_shop", None)
+    if not last: return None
+    res = last[2]
+    rows = [{"i": r.get("i"), "p": r.get("p"), "q": r.get("q") or 1, "so": bool(r.get("so")), "k": bool(r.get("known")),
+             "e": bool(r.get("known") and watcher.needs_stats(r.get("i")))} for r in (res.get("rows") or [])[:40]]
+    return {"seller": res.get("seller") or "", "rows": rows}
+
+
+# ---------------------------------------------------------------- the world, read off the Change Channel window
+
+WORLD_WORDS = {"WINDIA": "Windia", "ZENITH": "Zenith"}
+
+
+def title_strip(img):
+    """The Change Channel window's blue title bar, which carries the world's name: the strip just above the first row
+    of channel buttons. Found from the buttons themselves, like the channel reader, so it holds at any size.
+    Returns the strip as a picture, or None when no title bar is there."""
+    a = np.asarray(img.convert("RGB")).astype(np.int16)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    cells = ((abs(r - g) < 8) & (abs(g - b) < 8) & (r > 160) & (r < 205)) | ((b > 195) & (r < 175) & (b - r > 55) & (g > 130))
+    rows = cells.sum(axis=1); W = a.shape[1]
+    y0 = y1 = None
+    for y, n in enumerate(rows):
+        on = n > max(90, W * 0.06)
+        if on and y0 is None: y0 = y
+        if not on and y0 is not None:
+            if y - y0 >= 4: y1 = y; break
+            y0 = None
+    if y0 is None or y1 is None: return None
+    xs = np.nonzero(cells[y0:y1].mean(axis=0) > 0.3)[0]
+    if len(xs) < 40: return None
+    x0, x1 = int(xs[0]), int(xs[-1]) + 1
+    bh = y1 - y0
+    t0, t1 = max(0, int(y0 - 1.9 * bh)), max(0, int(y0 - 0.15 * bh))
+    if t1 - t0 < 6: return None
+    top = a[t0:t1, x0:x1]
+    blue = (top[..., 2] > 150) & (top[..., 0] < 130) & (top[..., 2] - top[..., 0] > 70)
+    if blue.any(axis=0).mean() < 0.6: return None
+    return img.crop((x0, t0, x1, t1))
+
+
+def read_world(img):
+    """The world named in the Change Channel window's title bar: "Windia", "Zenith", or None when the title can't be
+    read for sure. Only a whole, exact world name counts, and only inside the title bar, so chat lines or shop signs
+    that mention a world never do."""
+    strip = title_strip(img)
+    if strip is None: return None
+    k = max(2, min(6, int(round(160 / max(1, strip.height)))))
+    big = strip.resize((strip.width * k, strip.height * k), Image.LANCZOS).convert("L")
+    seen = set()
+    for pic in (big, Image.eval(big, lambda v: 255 - v)):
+        for psm in (7, 11):
+            try: lines = fmparse.ocr_lines(pic, k, psm)
+            except Exception: continue
+            for l in lines:
+                for w in re.findall(r"[A-Za-z]+", l.get("text") or ""):
+                    if w.upper() in WORLD_WORDS: seen.add(WORLD_WORDS[w.upper()])
+        if seen: break
+    return seen.pop() if len(seen) == 1 else None
+
+
+def _world_check(game, L, out):
+    """When the Change Channel window opens, read the world off its title. If the game says another world than the
+    page's World choice, nothing more is sent until the player switches: one world's prices never land on the other."""
+    chw = L.chw
+    was = ST.get("chw_open", False); ST["chw_open"] = bool(chw.open)
+    if chw.open and not was:
+        img = watcher.grab(None, game, chw.box(game))
+        if img.width < 900: img = img.resize((img.width * 2, img.height * 2), Image.NEAREST)
+        gw = read_world(img)
+        if gw:
+            ST["gw"] = gw
+            _log("world read off the Change Channel window: " + gw)
+    _hold()
+
+
+def _hold():
+    gw, cfg = ST.get("gw"), ST["cfg"]
+    bad = bool(gw) and gw != watcher.WORLD[0]
+    if bad and not ST.get("hold"):
+        ST["hold"] = "world"; cfg["publish"] = False
+        _log("The game says " + gw + " but this page is set to " + watcher.WORLD[0] + ". Nothing is sent until you switch.")
+    elif not bad and ST.get("hold"):
+        ST["hold"] = None; cfg["publish"] = True
+
+
+def retag(world):
+    """The player confirmed the game's world after a mismatch: everything read since this page started was read in
+    that world, so it is marked with it before anything is sent."""
+    w = watcher.norm_world(world); S = ST["store"]; t0 = ST.get("t0", 0); n = 0
+    if S is None: return 0
+    with S.lock:
+        for kind in ("shop", "chat"):
+            for k, o in S.d.get(kind, {}).items():
+                if max(o.get("last", 0), o.get("first", 0)) >= t0:
+                    if w != "Windia": o["w"] = w
+                    else: o.pop("w", None)
+                    n += 1
+        S.dirty = True
+    return n
+
+
+def test_shot():
+    """A try-out on one picture (a screenshot the player pasted): is there a game in it, and can a shop be read?
+    Nothing is kept or sent."""
+    fi = frame_info(0); fw, fh = int(fi[0]), int(fi[1])
+    out = {"fw": fw, "fh": fh, "shop": False}
+    if not fw or not fh: return json.dumps(out)
+    keep = (ST["game"], ST["fw"], ST["fh"], ST.get("game_found"))
+    try:
+        ST["fw"], ST["fh"] = fw, fh
+        g = locate_game(fw, fh)
+        out["found"] = bool(g)
+        vg = watcher.view(ST["cfg"], g or (0, 0, fw, fh))
+        shop_box, _ = watcher.place(ST["cfg"], vg)
+        res = fmparse.read_shop_checked(watcher.grab(None, vg, shop_box))
+        if res and res.get("rows"):
+            out["shop"] = True; out["seller"] = res.get("seller") or ""
+            out["rows"] = len(res["rows"]); out["known"] = sum(1 for r in res["rows"] if r.get("known"))
+    except Exception as e:
+        out["error"] = str(e)[:200]
+    finally:
+        ST["game"], ST["fw"], ST["fh"], ST["game_found"] = keep
+        watcher.view(ST["cfg"], ST["game"]) if ST["game"] else None
+    return json.dumps(out)
+
+
 def counts():
-    try: return json.dumps(watcher.scan_stats(ST["store"]))
+    try:
+        st = watcher.scan_stats(ST["store"])
+        st["need"] = need_hover()
+        return json.dumps(st)
     except Exception as e: return json.dumps({"error": str(e)})
+
+
+def need_hover(now=None):
+    """Equips seen in the last hour that are still for sale and still waiting for a hover: their stats haven't been read."""
+    now = now or time.time(); S = ST["store"]; n = 0
+    with S.lock:
+        for k, o in S.d.get("shop", {}).items():
+            if o.get("last", 0) < now - 3600 or o.get("x") or not o.get("known", True) or not o.get("nu", 1): continue
+            try: item = json.loads(k)[2]
+            except Exception: continue
+            if watcher.needs_stats(item): n += 1
+    return n
 
 
 def publish():
     """Send now (the page is closing or stopping)."""
     S = ST["store"]
-    if S is None: return False
+    if S is None or ST.get("hold"): return False
     S.fresh = False; ST["L"].last_pub = time.time()
     return bool(watcher.send_inbox(ST["cfg"], S.published_docs()))
 

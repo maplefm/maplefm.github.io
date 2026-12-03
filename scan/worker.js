@@ -151,6 +151,18 @@ onmessage = async (e) => {
     try { glue.run_deferred(); } catch (er) {}
     return;
   }
+  // a try-out on one pasted picture, only while nothing is being shared: read it once, keep nothing, send nothing
+  if (m.type === "test") {
+    await ready;
+    if (busy) { try { m.frame.close(); } catch (er) {} return; }
+    busy = true; draw(m.frame);
+    let out; try { out = JSON.parse(glue.test_shot()); } catch (err) { out = { error: String(err).slice(-300) }; }
+    busy = false; cv = null; cx = null;
+    postMessage({ type: "tested", out });
+    return;
+  }
+  // the player confirmed the game's world after a mismatch: this session's rows take that world, then sending resumes
+  if (m.type === "retag") { await ready; let n = 0; try { n = glue.retag(String(m.world)); glue.set_world(String(m.world)); } catch (er) {} postMessage({ type: "retagged", n, world: m.world }); return; }
   if (m.type === "publish") {
     await ready;
     let ok = false; try { ok = glue.publish(); } catch (er) {}
