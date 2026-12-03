@@ -18,7 +18,7 @@ for mob, m in seen.items():
         if names and gid not in names: bad.append(f"{mob}: item {gid} not in itemdb")
         if not any(s[0] == nm for s in m.get("seen") or []): bad.append(f"{mob}: {nm} has no who/when")
 src = open(os.path.join(R, "tools/itemguide.py"), encoding="utf-8").read()
-if '("drops_seen.json", "drops_reported.json")' not in src: bad.append("itemguide.py does not read drops_seen.json first")
+if '("drops_seen.json", "drops_sourced.json", "drops_reported.json")' not in src: bad.append("itemguide.py does not read drops_seen.json first")
 print("checked", sum(len(m["d"]) for m in seen.values()), "seen drops; item names", len(names), "monsters", len(mobs))
 if bad: print("\n".join(bad)); sys.exit(1)
 print("ok")
