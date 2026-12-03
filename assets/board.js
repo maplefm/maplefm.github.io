@@ -197,7 +197,8 @@
     var recent = S.filter(function (x) { return now - x.t <= 6 * H; }).map(function (x) { return x.u; });
     out.capped = false; out.raised = false;
     if (v.length >= 3 && v[2] < sf * 0.9) { sf = Math.max(v[2], sf * 0.75); out.capped = true; }
-    else if (v.length && v[0] > sf * 1.05 && recent.length >= 2 && median(recent) > sf) { sf = Math.min(v[0], median(recent)); out.raised = true; }
+    // (3 sales, not 2: Shield Accuracy 10% read 6,000 off one shop and two sales, one of them a 9,999 outlier, while it sold at 4,000; Dec 2 2026)
+    else if (v.length && v[0] > sf * 1.05 && recent.length >= 3 && median(recent) > sf) { sf = Math.min(v[0], median(recent)); out.raised = true; }
     out.sf = sf;
     out.la = v.length ? Math.max(sf * 0.95, Math.min(sf, v[0] - (v[0] >= 1000 ? 1 : 0))) : sf;
     out.gb = sf * 0.75;
