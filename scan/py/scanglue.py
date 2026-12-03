@@ -86,7 +86,7 @@ def init(name="", ign=""):
     ST["L"] = watcher.LoopState()
     ST["jobs"] = Jobs()
     ST["started"] = True
-    ST["t0"] = time.time(); ST["gw"] = None; ST["hold"] = None; ST["chw_open"] = False
+    ST["t0"] = time.time(); ST["ok_t"] = None; ST["gw"] = None; ST["hold"] = None; ST["chw_open"] = False
 
 
 def set_who(name="", ign=""):
@@ -440,6 +440,7 @@ def _world_check(game, L, out):
         if img.width < 900: img = img.resize((img.width * 2, img.height * 2), Image.NEAREST)
         gw = read_world(img)
         if gw:
+            if gw == watcher.WORLD[0]: ST["ok_t"] = time.time()      # the title agreed with the page once
             ST["gw"] = gw
             _log("world read off the Change Channel window: " + gw)
     _hold()
@@ -460,6 +461,9 @@ def retag(world):
     that world, so it is marked with it before anything is sent."""
     w = watcher.norm_world(world); S = ST["store"]; t0 = ST.get("t0", 0); n = 0
     if S is None: return 0
+    # the title already agreed with the page once this session, so the player changed worlds since; when is unknown.
+    # Rows already read keep the world they were read under; only what comes next takes the new one.
+    if ST.get("ok_t"): ST["ok_t"] = None; return 0
     with S.lock:
         for kind in ("shop", "chat"):
             for k, o in S.d.get(kind, {}).items():
