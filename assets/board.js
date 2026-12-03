@@ -148,23 +148,19 @@
     });
     return { back: back, fresh: fresh, now: now };
   }
-  // An equip's headline never rests on sales its own Clean line sets aside (Dec 2 2026). The headline is the middle
-  // of the last 10 plain sales; Price by stat's Clean line drops any sale 4 times above or below its middle as a
-  // misread or a one-off. Stolen Fence's headline read 17.5K off five sales of 15K to 69K while its Clean line, 36
-  // sales, read 4K and shops asked 3,999. The same sales are dropped from the headline now; with under 3 left, the
-  // headline is the Clean line's own number. Worked out in the pump's build, so the board, cards and pages all get it.
+  // One clean number in both places (the approved plan, Dec 1 2026; done Dec 2). An equip priced clean showed two
+  // clean prices on one card: the headline, the middle of its last 10 plain sales, and Price by stat's Clean line,
+  // the middle of every clean sale this week less the ones 4 times off. Stolen Fence read 17.5K against a 4K Clean
+  // line with shops at 3,999; Work Gloves 3,000 against 1,999 with clean pairs at 1,500. Measured on Dec 2's data the
+  // two are equally close to the last 5 clean sales (79% and 80% within 10%), so nothing is lost by showing one: the
+  // headline is the Clean line's number whenever that line rests on sales. Worked out in the pump's build, so the
+  // board, cards, pages and bots all get it. typHead keeps what the headline was.
   function equipHeadFix(i) {
-    if (!cleanTyp(i) || !i.typSet || i.typHead) return;
+    if (!cleanTyp(i) || i.typHead != null) return;
     var L = ladderOf(i); if (!L || L.wep) return;
     var g = null; Object.keys(L.views).some(function (k) { return L.views[k].some(function (x) { if (x.id === "C|") { g = x; return true; } return false; }); });
-    if (!g || g.basis !== "sold" || !(g.mid > 0)) return;
-    var keep = i.typSet.filter(function (x) { return x.u <= g.mid * 4 && x.u >= g.mid / 4; });
-    if (keep.length === i.typSet.length) return;
-    var u = keep.map(function (x) { return x.u; });
-    i.typHead = i.typ;
-    if (u.length >= 3) { i.typ = median(u); i.lo = quant(u, .25); i.hi = quant(u, .75); i.typN = u.length; i.typSet = keep; }
-    else { i.typ = g.mid; i.lo = g.lo; i.hi = g.hi; i.typN = g.use.length; }
-    i._cb = undefined;
+    if (!g || g.basis !== "sold" || !(g.mid > 0) || g.mid === i.typ) return;
+    i.typHead = i.typ; i.typ = g.mid; i.lo = g.lo; i.hi = g.hi; i.typN = g.use.length; i._cb = undefined;
   }
   function equipV2(i, L) {
     var K = i.v2k; if (!K || !L) return null;

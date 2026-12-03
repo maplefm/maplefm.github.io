@@ -29,4 +29,6 @@ ok("the crit line holds only the 6 copies with crit alone", crit and crit[5] == 
 ok("and prices them near 70K, not beside the 900K LUK copies", crit and 55000 <= (crit[4] or 0) <= 85000, crit)
 ok("the 8 LUK copies are in the LUK line, all 6", luk and luk[5] == 6 and (luk[4] or 0) >= 800000, luk)
 ok("clean copies still price the headline", 9000 <= (e.get("typ") or 0) <= 11000, {k: e.get(k) for k in ("typ", "basis")})
+clean = G.get("Clean")
+ok("one clean number: the headline is the Clean line's own price", clean and e.get("typ") == clean[4], {"typ": e.get("typ"), "clean": clean})
 sys.exit(1 if fails else 0)

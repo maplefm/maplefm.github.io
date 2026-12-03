@@ -45,6 +45,7 @@ jobs:
           while [ $(date +%s) -lt $end ]; do
             cd /tmp/arch
             git fetch -q origin live && git reset -q --hard origin/live
+            if [ -f /tmp/r2-status.json ]; then mv /tmp/r2-status.json data/r2-status.json; fi
             git -C "$PUB" fetch -q origin main live
             git -C /tmp/main reset -q --hard origin/main
             T=/tmp/main/tools
@@ -97,7 +98,9 @@ jobs:
             fi
             # Cloudflare R2 copy, week 1 of the move: every archive data file also goes to R2 (changed ones only), nothing
             # reads it yet; every 15 passes data/r2-status.json records the file-by-file comparison (tools/r2copy.py)
-            timeout 300 python3 $T/r2copy.py . $( [ $(( n % 15 )) -eq 0 ] && echo data/r2-status.json ) || true
+            # (the record is written outside the checkout and committed by the next pass: written into data/ here, after
+            # this pass's commit, the next pass's reset wiped it, so it never updated after the first run; Dec 2 2026)
+            timeout 300 python3 $T/r2copy.py . $( [ $(( n % 15 )) -eq 0 ] && echo /tmp/r2-status.json ) || true
             # public copy: prices only, ranks, the earn board, icons, and a stamp that says the listings changed
             cd "$PUB"
             git reset -q --hard origin/live
