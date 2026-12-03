@@ -73,6 +73,12 @@ def init(name="", ign=""):
     ST["hud"] = {"name": "", "browser": True}
     ST["cfg"] = cfg
     watcher.HOOKS.update({"grab": _grab, "cursor": _cursor, "log": _log, "sound": _sound, "defer": _defer})
+    # worlds with fewer than 40 channels (Zenith): the watcher's reader first, then the short window
+    if not getattr(fmparse.read_channel_dialog, "short", False):
+        full = fmparse.read_channel_dialog
+        def both(img): return full(img) or short_dialog(img)
+        both.short = True
+        fmparse.read_channel_dialog = both
     watcher.check_update.last = float("inf")       # the page is always the newest version: nothing to update
     watcher.check_update.restart = False
     ST["store"] = watcher.Store(watcher.HERE + "/watcher_data_v2.json", cfg.get("keep_days", 14))
@@ -313,48 +319,113 @@ WORLD_WORDS = {"WINDIA": "Windia", "ZENITH": "Zenith"}
 
 def title_strip(img):
     """The Change Channel window's blue title bar, which carries the world's name: the strip just above the first row
-    of channel buttons. Found from the buttons themselves, like the channel reader, so it holds at any size.
+    of channel buttons. Found from the buttons themselves, like the channel reader, so it holds at any size: the
+    first band of grey button cells that has a blue bar right above it, as wide as the row.
     Returns the strip as a picture, or None when no title bar is there."""
     a = np.asarray(img.convert("RGB")).astype(np.int16)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     cells = ((abs(r - g) < 8) & (abs(g - b) < 8) & (r > 160) & (r < 205)) | ((b > 195) & (r < 175) & (b - r > 55) & (g > 130))
     rows = cells.sum(axis=1); W = a.shape[1]
-    y0 = y1 = None
+    bands, y0 = [], None
     for y, n in enumerate(rows):
         on = n > max(90, W * 0.06)
         if on and y0 is None: y0 = y
         if not on and y0 is not None:
-            if y - y0 >= 4: y1 = y; break
+            if y - y0 >= 4: bands.append((y0, y))
             y0 = None
-    if y0 is None or y1 is None: return None
-    xs = np.nonzero(cells[y0:y1].mean(axis=0) > 0.3)[0]
-    if len(xs) < 40: return None
-    x0, x1 = int(xs[0]), int(xs[-1]) + 1
-    bh = y1 - y0
-    t0, t1 = max(0, int(y0 - 1.9 * bh)), max(0, int(y0 - 0.15 * bh))
-    if t1 - t0 < 6: return None
-    top = a[t0:t1, x0:x1]
-    blue = (top[..., 2] > 150) & (top[..., 0] < 130) & (top[..., 2] - top[..., 0] > 70)
-    if blue.any(axis=0).mean() < 0.6: return None
-    return img.crop((x0, t0, x1, t1))
+    for y0, y1 in bands[:12]:
+        xs = np.nonzero(cells[y0:y1].mean(axis=0) > 0.3)[0]
+        if len(xs) < 40: continue
+        x0, x1 = int(xs[0]), int(xs[-1]) + 1
+        bh = y1 - y0
+        t0, t1 = max(0, int(y0 - 1.9 * bh)), max(0, int(y0 - 0.15 * bh))
+        if t1 - t0 < 6: continue
+        top = a[t0:t1, x0:x1]
+        blue = (top[..., 2] > 150) & (top[..., 0] < 130) & (top[..., 2] - top[..., 0] > 70)
+        if blue.any(axis=0).mean() < 0.6: continue
+        return img.crop((x0, t0, x1, t1))
+    return None
+
+
+def short_dialog(img):
+    """The Change Channel window of a world with fewer than 40 channels (Zenith opened with 10: a row of eight and a
+    row of two). The watcher's reader expects five full rows, so it never read this one and Zenith scans carried no
+    channel. Same measures, taken from the buttons: a full first row of eight under the blue title, the rows right
+    under it (the last may be short, its buttons under the first row's), the orange Cancel below the last row so no
+    row is hidden, and exactly one lit button. Returns the lit channel, or None."""
+    a = np.asarray(img.convert("RGB")).astype(np.int16)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    grey = (abs(r - g) < 8) & (abs(g - b) < 8) & (r > 160) & (r < 205)
+    blue = (b > 195) & (r < 175) & (b - r > 55) & (g > 130)
+    cells = grey | blue
+    def runs_of(y0, y1):
+        col = cells[y0:y1].mean(axis=0) > 0.3
+        out, st = [], None
+        for x, on in enumerate(col):
+            if on and st is None: st = x
+            if not on and st is not None:
+                if x - st >= 12: out.append((st, x))
+                st = None
+        if st is not None and len(col) - st >= 12: out.append((st, len(col)))
+        return out
+    W = a.shape[1]; rows = cells.sum(axis=1)
+    # short rows count too here, so a band is any run of rows with at least one button's worth of cells
+    bands, y0 = [], None
+    for y, n in enumerate(rows):
+        on = n >= 24
+        if on and y0 is None: y0 = y
+        if not on and y0 is not None:
+            if y - y0 >= 4: bands.append((y0, y))
+            y0 = None
+    for i, (y0, y1) in enumerate(bands):
+        first = runs_of(y0, y1)
+        if len(first) != 8: continue
+        wd = [e - s0 for s0, e in first]; pitch = (first[-1][0] - first[0][0]) / 7.0
+        if max(wd) > min(wd) * 1.4 or pitch <= min(wd): continue
+        if any(abs((first[k + 1][0] - first[k][0]) - pitch) > max(3, pitch * 0.06) for k in range(7)): continue
+        bh = y1 - y0
+        top = a[max(0, int(y0 - 1.9 * bh)):max(0, int(y0 - 0.15 * bh)), first[0][0]:first[-1][1]]
+        if not top.size or ((top[..., 2] > 150) & (top[..., 0] < 130) & (top[..., 2] - top[..., 0] > 70)).any(axis=0).mean() < 0.6: continue
+        keep = [(y0, y1, first)]
+        for by0, by1 in bands[i + 1:]:
+            if by0 - keep[-1][1] > max(4, 0.7 * bh) or abs((by1 - by0) - bh) > max(3, 0.35 * bh): break
+            rr = runs_of(by0, by1)
+            # every button sits under one of the first row's, filling from the left
+            if not rr or len(rr) > 8 or any(abs(rr[k][0] - first[k][0]) > max(3, 0.1 * pitch) for k in range(len(rr))): break
+            if len(keep[-1][2]) < 8: return None              # a short row is always the last one
+            keep.append((by0, by1, rr))
+        if len(keep) >= 5 and len(keep[-1][2]) == 8: return None     # the full 40: the watcher's own reader has it
+        ly1 = keep[-1][1]
+        below = a[ly1:ly1 + int(3 * bh), first[0][0] + (first[-1][1] - first[0][0]) * 2 // 3:first[-1][1]]
+        if not below.size: return None
+        org = ((below[..., 0] > 200) & (below[..., 1] > 100) & (below[..., 1] < 175) & (below[..., 2] < 120)).sum()
+        if org < max(20, 2 * bh): return None
+        lit = [ri * 8 + ci + 1 for ri, (by0, by1, rr) in enumerate(keep) for ci, (x0, x1) in enumerate(rr) if blue[by0:by1, x0:x1].mean() > 0.35]
+        return lit[0] if len(lit) == 1 else None
+    return None
 
 
 def read_world(img):
     """The world named in the Change Channel window's title bar: "Windia", "Zenith", or None when the title can't be
     read for sure. Only a whole, exact world name counts, and only inside the title bar, so chat lines or shop signs
-    that mention a world never do."""
+    that mention a world never do. The name is white on the blue bar: it is read as it is, and again as just its
+    white pixels (the world's emblem beside it and the bar's shading drop out), at a text height the reader likes."""
     strip = title_strip(img)
     if strip is None: return None
-    k = max(2, min(6, int(round(160 / max(1, strip.height)))))
-    big = strip.resize((strip.width * k, strip.height * k), Image.LANCZOS).convert("L")
+    a = np.asarray(strip.convert("RGB")).astype(np.int16)
+    white = Image.fromarray(np.where(a.min(axis=2) > 185, 0, 255).astype(np.uint8))
     seen = set()
-    for pic in (big, Image.eval(big, lambda v: 255 - v)):
-        for psm in (7, 11):
-            try: lines = fmparse.ocr_lines(pic, k, psm)
-            except Exception: continue
-            for l in lines:
-                for w in re.findall(r"[A-Za-z]+", l.get("text") or ""):
-                    if w.upper() in WORLD_WORDS: seen.add(WORLD_WORDS[w.upper()])
+    for pic in (white, strip.convert("L")):
+        for tall in (96, 60, 140):
+            k = max(1.0, tall / max(1, pic.height))
+            big = pic.resize((int(pic.width * k), int(pic.height * k)), Image.LANCZOS)
+            for psm in (7, 11):
+                try: lines = fmparse.ocr_lines(big, k, psm)
+                except Exception: continue
+                for l in lines:
+                    for w in re.findall(r"[A-Za-z]+", l.get("text") or ""):
+                        if w.upper() in WORLD_WORDS: seen.add(WORLD_WORDS[w.upper()])
+            if seen: break
         if seen: break
     return seen.pop() if len(seen) == 1 else None
 
