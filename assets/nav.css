@@ -190,3 +190,28 @@ body.snf .hsearch{top:var(--snfh,52px)!important;transition:top .2s ease}
 /* pages fade into each other instead of flashing white between them (speed plan, Nov 28 2026; Chrome 126+, Safari 18.2+) */
 @view-transition { navigation: auto; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+/* Phones (Dec 2 2026): the menu is a bar along the bottom, in thumb's reach on every page, always there. The same five
+   links, moved by CSS alone, so nothing shifts when the page loads. The pinned top row keeps the logo and the search;
+   it slides away by its top edge here (a transform or a clip on it would trap the bar inside it). Everything else
+   that sits at the bottom of the screen moves up by the bar's height. */
+@media (max-width:700px){
+  :root{--bbh:calc(58px + env(safe-area-inset-bottom,0px))}
+  .sitenav .sn-links,.sitenav.sn-home .sn-links{position:fixed;left:0;right:0;bottom:0;z-index:50;flex:none;width:auto;margin:0;gap:2px;justify-content:space-around;overflow:visible;
+    border:0;border-top:1px solid var(--line,var(--line2,#e6ddf6));border-radius:0;background:var(--card,var(--panel,#fff));box-shadow:0 -4px 14px rgba(40,20,90,.14);
+    padding:6px max(6px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-right,0px));height:var(--bbh);box-sizing:border-box}
+  .sitenav .sn-links a{flex:1 1 0;min-width:0;min-height:46px;padding:6px 2px;font-size:.84rem;justify-content:center}
+  .sitenav .sn-links .hsb{display:none!important}
+  .sitenav.sn-pin{clip-path:none;box-shadow:-16px 0 0 var(--bg,#f4effc),16px 0 0 var(--bg,#f4effc),0 1px 0 var(--line,#e6ddf6);transition:top .2s ease}
+  .sitenav.sn-pin.sn-hide{transform:none;top:-70px}
+  .sitenav.sn-float{display:none!important}
+  body::after{content:"";display:block;height:var(--bbh)}
+  .sn-top{bottom:calc(84px + var(--bbh))}
+  .drawer{bottom:var(--bbh)!important}
+  .fbwrap{bottom:calc(18px + var(--bbh))!important}
+  .legendbox{bottom:calc(12px + var(--bbh))!important}
+  .nudge,.scanpill{bottom:calc(64px + var(--bbh))!important}
+  .rktoast{bottom:calc(26px + var(--bbh))!important}
+  body.sheet .sitenav .sn-links{display:none}
+}
+@media (max-width:700px) and (prefers-reduced-motion:reduce){.sitenav.sn-pin{transition:none}}
