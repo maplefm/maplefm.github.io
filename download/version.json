@@ -1,12 +1,17 @@
 {
- "version": "2026.11.21.1",
- "date": "2026-11-21T13:35:09+00:00",
- "notes": "Fixes \"reader error: dictionary changed size during iteration\": the daily item list download no longer changes the reader's name list while it is matching a shop. Reader errors now say where they happened.",
- "sha256": "c17bdf359f16c4ddaf20b61f769f6428c837c28f1c7332cde2ad4ed2e038a7c7",
- "size": 186595,
+ "version": "2026.12.3.1",
+ "date": "2026-12-03T06:33:28+00:00",
+ "notes": "Zenith: the Change Channel window (10 channels) is now read, so Zenith scans carry their channel. The watcher also reads the world's name off that window: if the game says another world than config.json, it switches to the game's world and says so, so one world's prices never land on the other.",
+ "sha256": "d3fad1d0282a562100568ce93d8d4fbc28617507953f4d4ca4f68962b1f9f0c6",
+ "size": 188954,
  "pip": [],
- "sig": "9df7e80027a3e803ce891bee19f8779fb479ea550c922245d94255386ce0701c2bc90514388942af4201407eabb2fc987e670c0cf755332767f5b9d121a6025c03482d8622d7c25630f3870197acc6ba735c933b53dfa4f6bbfa4e5f61763f1bc9818598ee0ea6909a78128d24b0851b6f31ba54f76b5bab66b09087d6f4241cf084dd0202106daaeaf0ce167b7d37c89a714b029671f3b514c164f72547eb746901c6a4f32176fd85a44b0ff1690690ebe6c583563fe4c7f836fb89d40a07cb6b0f6d071e1128c3529d26184e0eb4e0907a89114a2f89e666c3b92b244854e65d8c723a59e630ab6fea5167886013f283b43fb86ac103a91c90c57fabf18279",
+ "sig": "7112834e469b2a5f62c8889246bf65ce5cab2d70ce1b941455d464eb62e7c47b1c627d9347e581ec4c83b76e11606ceba85ec2540fb995c6355a4e0710d569f4e0bcd0b7b5db696c48326b603cd62ba6b88f1f1882bfe929ffa6854e66079e88fdc7fb6aab8a2fa6742f9d69976cf95a1e15f7f9343411749d34887e14dbc68b20cf94ca656ebbacc8052701d5447148a10d9d3d380fa4f3a14e5c869faf443a769d9cc3977ca72c69fa9ed041ce33e8200fae429d8fb9af310b309809c10c01e5406ab03b6bee9d254ef75209d88214e576f2e4f97ddd58ba790fffd8ddfd82ca85e7f74e76fc80b420b91f9d02c4d385a47020456fcc1b5717429f902ec47d",
  "history": [
+  {
+   "version": "2026.11.21.1",
+   "date": "2026-11-21T13:35:09+00:00",
+   "notes": "Fixes \"reader error: dictionary changed size during iteration\": the daily item list download no longer changes the reader's name list while it is matching a shop. Reader errors now say where they happened."
+  },
   {
    "version": "2026.11.20.1",
    "date": "2026-11-21T03:14:18+00:00",

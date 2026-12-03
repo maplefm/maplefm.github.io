@@ -17,7 +17,7 @@ try:
 except Exception:          # numpy missing: everything else still works
     boards = None
 
-VERSION = "2026.11.21.1"
+VERSION = "2026.12.3.1"
 
 # Which stats an equip can carry, and the check on an exact read: in fmparse, shared with the browser scanner
 from fmparse import _SCROLLABLE, _WEAPON, _STATS, _SMALL, _FIT, _FIT_LOW, exact_fits
@@ -93,6 +93,34 @@ DEFAULTS = {
 }
 WORLDS = ("Windia", "Zenith")
 WORLD = ["Windia"]                  # set from config.json at start; rows from any other world carry "w"
+WORLD_T = [None]                    # when the Change Channel title last named the world, this session
+def follow_world(seen, store, cfg):
+    """The Change Channel window names the world in its title. When the game says another world than config.json,
+    the game is right: everything read since the watcher started was read there, so those rows take that world
+    before anything more is sent, and the watcher carries on in it. One world's prices never land on the other."""
+    if seen not in WORLDS: return False
+    w = norm_world(seen)
+    confirmed = WORLD_T[0] is not None; WORLD_T[0] = time.time()
+    if w == WORLD[0]: return False
+    was = WORLD[0]; n = 0
+    # config.json was wrong from the start: the whole session was read in the game's world. But if the title already
+    # agreed once this session, the player changed worlds since; when is unknown, so rows already read keep the
+    # world they were read under and only what comes next takes the new one.
+    if not confirmed:
+        with store.lock:
+            for kind in ("shop", "chat"):
+                for k, o in store.d.get(kind, {}).items():
+                    if max(o.get("last", 0), o.get("first", 0)) >= START_T:
+                        if w != "Windia": o["w"] = w
+                        else: o.pop("w", None)
+                        n += 1
+            store.dirty = True
+    WORLD[0] = w
+    CFG_DEALS[0] = w == "Windia" and cfg.get("deal_alerts", True)
+    CFG_COV[0] = w == "Windia" and cfg.get("coverage_tips", True)
+    log("The game says " + w + " but config.json says " + was + ". Switched to " + w + ": " + str(n) + " listings read this session now go to " + w + "'s prices. Set \"world\": \"" + w + "\" in config.json to keep it.")
+    return True
+
 def norm_world(w):
     w = str(w or "Windia").strip().capitalize()
     return w if w in WORLDS else "Windia"
@@ -2031,7 +2059,15 @@ def look(cfg, sct, game, t, L, jobs, store):
     hud_name(sct, game, cfg)
     if L.chw.open or L.chw.closed or t - L.last_chw >= 1.0:
         L.last_chw = t
+        was_open = L.chw.open
         stay = L.chw.step(sct, game, t)
+        # the window just opened: its title names the world (the browser scanner asks its player instead)
+        if L.chw.open and not was_open and not cfg.get("browser"):
+            try:
+                wimg = grab(sct, game, L.chw.box(game))
+                if wimg.width < 900: wimg = wimg.resize((wimg.width * 2, wimg.height * 2), Image.NEAREST)
+                follow_world(fmparse.read_dialog_world(wimg), store, cfg)
+            except Exception as e: log("world check error:", e)
         if L.chw.pic: frame_save(cfg, "channel", L.chw.pic[0], L.chw.pic[1]); L.chw.pic = None
         if stay:
             return "channel"
