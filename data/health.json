@@ -1,5 +1,5 @@
 {
- "at": 1796309757413,
+ "at": 1796315587441,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -34,8 +34,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 18705,
-   "room7": 18703,
+   "rows7": 14711,
+   "room7": 14711,
    "late7": 0,
    "chat24": 0,
    "last": 1795808124,
@@ -191,16 +191,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 36217,
-   "room24": 36217,
-   "ch24": 36217,
-   "rows7": 191908,
-   "room7": 191273,
+   "rows24": 35404,
+   "room24": 35404,
+   "ch24": 35404,
+   "rows7": 191911,
+   "room7": 191276,
    "late7": 0,
    "chat24": 0,
-   "last": 1796282097,
+   "last": 1796315471,
    "ver": "",
-   "eq24": 13968,
+   "eq24": 13610,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -271,19 +271,19 @@
    "unread_rate24": null
   },
   "CamelToaster": {
-   "rows24": 36,
-   "room24": 36,
-   "ch24": 36,
-   "rows7": 36,
-   "room7": 36,
+   "rows24": 42,
+   "room24": 42,
+   "ch24": 42,
+   "rows7": 42,
+   "room7": 42,
    "late7": 0,
    "chat24": 0,
-   "last": 1796291550,
+   "last": 1796314161,
    "ver": "2026.12.3.1",
    "eq24": 1,
    "equnread24": 0,
    "equnread_items": {},
-   "lag_median_min": 4.5,
+   "lag_median_min": 4.6,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
@@ -292,19 +292,19 @@
   }
  },
  "stream": {
-  "age_h": 0.5,
+  "age_h": 1.1,
   "service": "active",
   "watching": 10,
-  "live_classic": 47,
-  "shops_last_hour": 902
+  "live_classic": 44,
+  "shops_last_hour": 845
  },
  "unread": {
-  "eq24": 13969,
+  "eq24": 13611,
   "equnread24": 0,
   "rate24": 0.0,
   "tools": {
    "partner tool": {
-    "eq24": 13968,
+    "eq24": 13610,
     "equnread24": 0,
     "unread_rate24": 0.0
    },
@@ -348,10 +348,10 @@
    "incomplete upload": 681
   },
   "2026-12-03": {
-   "bad row: 7dae (p range)": 241402,
-   "bad row: f357 (s long)": 1410,
-   "day cap: 7dae": 228976907,
-   "incomplete upload": 423
+   "bad row: 7dae (p range)": 267383,
+   "bad row: f357 (s long)": 1560,
+   "day cap: 7dae": 253893776,
+   "incomplete upload": 468
   }
  },
  "rejects": {
