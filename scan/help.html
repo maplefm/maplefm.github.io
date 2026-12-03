@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/assets/api.js?v=4"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scanner Fixes · Club FM</title>
+<link rel="canonical" href="https://maplefm.gg/scan/help.html">
+<meta name="description" content="Fixes for the Club FM browser scanner: starting, channel and world, shops that are not read, equip stats, and listings that are not showing.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Scanner Fixes · Club FM">
+<meta property="og:description" content="The common snags with the Club FM browser scanner, each with the one thing that fixes it.">
+<meta property="og:image" content="https://maplefm.gg/og.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+
+*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}
+:root {
+  --bg1: #2a1060; --bg2: #6d3fd1; --panel: #fffaf0; --panel2: #f4ecff; --line: #e3d6f7;
+  --ink: #24104d; --muted: #6b5a8c; --accent: #6d3fd1; --accent-ink: #4a23a3; --gold: #d9a520; --gold-hi: #ffe27a;
+  --ok: #1f7a46; --ok-soft: #e2f6ea; --no: #b32b2b; --no-soft: #fde6e6;
+  --display: "Fredoka", "Trebuchet MS", system-ui, sans-serif; --body: "Nunito", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg1: #0d0620; --bg2: #2a1060; --panel: #1b1230; --panel2: #251a40; --line: #3a2c5c;
+  --ink: #f3ecff; --muted: #b9a9dc; --accent: #a07cff; --accent-ink: #c9b2ff; --ok: #6fd28a; --ok-soft: #173826; --no: #ff8a7a; --no-soft: #4a1d16; } }
+:root[data-theme="dark"] {
+  --bg1: #0d0620; --bg2: #2a1060; --panel: #1b1230; --panel2: #251a40; --line: #3a2c5c;
+  --ink: #f3ecff; --muted: #b9a9dc; --accent: #a07cff; --accent-ink: #c9b2ff; --ok: #6fd28a; --ok-soft: #173826; --no: #ff8a7a; --no-soft: #4a1d16; }
+body { font-family: var(--body); font-weight: 600; color: var(--ink); line-height: 1.5; min-height: 100vh;
+  background: radial-gradient(1200px 600px at 50% -200px, var(--bg2), var(--bg1)); }
+a { color: var(--accent-ink); }
+.wrap { max-width: 980px; margin: 0 auto; padding: 22px 16px 60px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #fff3c4; }
+.top a.home { color: #fff3c4; text-decoration: none; font: 700 1.5rem var(--display); display: flex; align-items: center; gap: 8px; }
+.top a.home span { color: var(--gold-hi); }
+.top a.back { color: #fff3c4; font-weight: 800; font-size: .9rem; }
+.hero { margin: 26px 0 18px; color: #fff; }
+.hero h1 { font: 700 clamp(1.8rem, 5vw, 2.8rem)/1.1 var(--display); margin: 0 0 10px; }
+.hero h1 b { color: var(--gold-hi); font-weight: 700; }
+.hero p { margin: 0; max-width: 680px; color: #e8dcff; font-size: 1.05rem; }
+.card { background: var(--panel); border: 2.5px solid var(--line); border-radius: 18px; padding: 20px 22px; margin: 16px 0;
+  box-shadow: 0 5px 0 rgba(20,6,50,.45), 0 14px 30px rgba(0,0,0,.25); }
+.card h2 { font: 700 1.3rem var(--display); margin: 0 0 10px; }
+.card ul, .card ol { margin: 6px 0 0; padding-left: 20px; }
+.card li { margin: 4px 0; }
+.go { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 12px; }
+.btn { font: 700 1rem var(--display); border: 0; border-radius: 12px; padding: 12px 22px; cursor: pointer; background: var(--accent); color: #fff; }
+.btn.alt { background: var(--panel2); color: var(--ink); border: 2px solid var(--line); }
+.btn:disabled { opacity: .5; cursor: default; }
+.go label { font-size: .9rem; color: var(--muted); }
+.go input { font: 700 .95rem var(--body); padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel2); color: var(--ink); width: 150px; }
+.go select { font: 700 .95rem var(--body); padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel2); color: var(--ink); }
+.status { font-weight: 800; min-height: 1.5em; }
+.status.ok { color: var(--ok); } .status.no { color: var(--no); }
+.small { color: var(--muted); font-size: .9rem; margin: 6px 0 0; }
+.counts { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; font-size: .95rem; }
+.counts b { color: var(--muted); }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .92rem; margin-top: 8px; }
+td { padding: 5px 6px; border-top: 1px solid var(--line); height: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+col.c1 { width: auto; } col.c2, col.c3 { width: 110px; } col.c4 { width: 90px; } col.c5 { width: 52px; }
+@media (max-width: 520px) { col.c2, col.c3 { width: 84px; } col.c4 { width: 70px; } col.c5 { width: 40px; } table { font-size: .84rem; } }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+td.deal { color: var(--ok); font-weight: 800; }
+.tablewrap { overflow-x: auto; }
+#who, #chnote { min-height: 1.5em; } #perf { min-height: 1.4em; }
+.log { height: 300px; overflow-y: auto; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #120a24; color: #e9e2ff;
+  font: 500 .82rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.log .deal { color: #ffe27a; font-weight: 700; } .log .ok { color: #8ee6a8; } .log .dim { color: #a99bd0; }
+.chk { display: inline-flex; align-items: center; gap: 6px; }
+.go .chk input { width: auto; padding: 0; }
+.clubfoot { color: #cbb9f0; } .clubfoot b { color: #fff3c4; } .clubfoot a { color: #e8dcff; }
+.warn { color: var(--no); font-weight: 800; }
+.idle { background: var(--panel2); border-radius: 10px; padding: 6px 10px; display: inline-block; font-size: .9rem; }
+.steps { list-style: none; padding: 0 !important; margin: 12px 0 6px !important; display: grid; gap: 6px; }
+.steps li { display: flex; gap: 10px; align-items: flex-start; margin: 0; min-height: 30px; }
+.steps i { flex: 0 0 22px; height: 22px; margin-top: 2px; border-radius: 50%; border: 2.5px solid var(--line); background: var(--panel2); position: relative; }
+.steps li.done i { background: var(--ok); border-color: var(--ok); }
+.steps li.done i::after { content: ""; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.steps li.bad i { background: var(--no); border-color: var(--no); }
+.steps li.bad i::after { content: "!"; position: absolute; inset: 0; color: #fff; font: 800 13px/17px var(--body); text-align: center; }
+.steps em { font-style: normal; color: var(--muted); font-size: .9rem; display: block; }
+.steps li.done em { color: var(--ok); }
+.hold { background: var(--no-soft); color: var(--no); border-radius: 12px; padding: 10px 12px; font-weight: 800; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.more summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-top: 8px; }
+thead td { color: var(--muted); font-size: .82rem; border-top: 0; }
+tr.sold td { opacity: .5; }
+td.under { color: var(--ok); font-weight: 800; } td.over { color: var(--no); font-weight: 800; } td.fair { color: var(--muted); }
+#shoprows col.c2 { width: 170px; } #shoprows col.c4 { width: 120px; } @media (max-width: 520px) { #shoprows col.c2 { width: 96px; } #shoprows col.c4 { width: 86px; } }
+/* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
+@media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
+</style>
+<link rel="stylesheet" href="/assets/nav.css?v=12"><style>.sitenav .sn-brand{color:#fff3c4}.sitenav .sn-brand b{color:var(--gold-hi)}.sitenav.sn-pin{--bg:var(--bg1);--line:rgba(255,255,255,.12)}</style></head>
+<body>
+<div class="wrap">
+  <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn" aria-current="page"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=5" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
+  <div class="hero">
+    <h1>Scanner <b>fixes</b></h1>
+    <p>The common snags with <a href="/scan/" style="color:#fff3c4">Scan in your browser</a>, each with the one thing that fixes it.</p>
+  </div>
+  <div class="card">
+    <h2>Starting</h2>
+    <ul>
+      <li><b>Start does nothing, or says nothing shared.</b> The share list was closed. Press Start again and pick MapleStory under Window. Not Entire screen, not a browser tab.</li>
+      <li><b>"This browser can't share a window."</b> Use Chrome or Edge on a computer. Firefox works too. Safari, phones and tablets can't.</li>
+      <li><b>The reader won't load.</b> It is about 25 MB the first time. If it never finishes, a script blocker may be stopping it: allow this site, then reload.</li>
+      <li><b>Not sure your setup works?</b> On the scan page, paste a screenshot of the game with a shop open under "Try it on a screenshot". It tells you if the shop can be read. Nothing is kept or sent.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Channel and world</h2>
+    <ul>
+      <li><b>"Channel found" has no tick.</b> Press Esc in the game, then Change Channel. Opening that window once is enough; you can cancel it. Changing channels later is picked up by itself.</li>
+      <li><b>A red bar says the game and the page disagree on the world.</b> The Change Channel window named another world than the World box. Nothing is sent while it shows. Press the Switch button and everything you read this session goes to the right world.</li>
+      <li><b>"World checked" has no tick.</b> The world's name couldn't be read off the window yet. Your scans still go to the world picked in the World box, so make sure that box is right.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Shops</h2>
+    <ul>
+      <li><b>Shops aren't read.</b> Share the game window itself, at its real size. The default 1920 × 1080 window reads best. A whole-screen share with the game small in a corner won't read.</li>
+      <li><b>Only some rows show.</b> The list shows what was on screen. Scroll the shop to the bottom so every row is read.</li>
+      <li><b>A row says "not matched".</b> The reader couldn't match that name to an item for sure, so it isn't priced or sent as that item. A wrong item is worse than a missing one.</li>
+      <li><b>No "Sells for" next to an item.</b> There is no price from real sales for it yet, or you are scanning Zenith, whose prices are still filling in.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Equip stats</h2>
+    <ul>
+      <li><b>"Equips still need a hover."</b> Rest the pointer on the equip's icon for about a second, until you hear the high blip. That equip then counts, and pays the most.</li>
+      <li><b>A hover gives the low sound.</b> The popup wasn't read exactly, so it was dropped. Move off and hover again. Popups that run off the bottom of the game or sit under the chat box can't be read whole: scroll the shop so the item is higher up.</li>
+      <li><b>Potions, scrolls and cash items.</b> They have no stats to read, so they never need a hover.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>While it runs</h2>
+    <ul>
+      <li><b>It stops reading when the game is in front.</b> In Chrome and Edge the tab keeps reading behind the game. In Firefox keep the tab in its own window where it stays visible.</li>
+      <li><b>The game feels slower.</b> The reader waits between looks and never uses more than a third of the time. Closing other heavy tabs helps.</li>
+      <li><b>Scanning stopped by itself.</b> The game window was closed, or the share was ended from the browser's bar. Press Start again.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>After</h2>
+    <ul>
+      <li><b>My listings aren't on the site.</b> New listings are sent within a minute and the site picks them up about every 10 minutes. "Sent to Club FM" on the scan page shows the last time.</li>
+      <li><b>I'm not earning.</b> Guests don't earn. Sign in with Discord, then finish the three steps on <a href="/contribute.html">Earn by scanning</a>.</li>
+      <li><b>Still stuck?</b> <a href="https://discord.gg/cXnVBTUUPk">Tell us in Discord</a> with your browser, your game size and what the scan page says.</li>
+    </ul>
+  </div>
+</div>
+<!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body>
+</html>

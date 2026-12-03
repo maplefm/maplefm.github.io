@@ -75,6 +75,21 @@ td.deal { color: var(--ok); font-weight: 800; }
 .clubfoot { color: #cbb9f0; } .clubfoot b { color: #fff3c4; } .clubfoot a { color: #e8dcff; }
 .warn { color: var(--no); font-weight: 800; }
 .idle { background: var(--panel2); border-radius: 10px; padding: 6px 10px; display: inline-block; font-size: .9rem; }
+.steps { list-style: none; padding: 0 !important; margin: 12px 0 6px !important; display: grid; gap: 6px; }
+.steps li { display: flex; gap: 10px; align-items: flex-start; margin: 0; min-height: 30px; }
+.steps i { flex: 0 0 22px; height: 22px; margin-top: 2px; border-radius: 50%; border: 2.5px solid var(--line); background: var(--panel2); position: relative; }
+.steps li.done i { background: var(--ok); border-color: var(--ok); }
+.steps li.done i::after { content: ""; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.steps li.bad i { background: var(--no); border-color: var(--no); }
+.steps li.bad i::after { content: "!"; position: absolute; inset: 0; color: #fff; font: 800 13px/17px var(--body); text-align: center; }
+.steps em { font-style: normal; color: var(--muted); font-size: .9rem; display: block; }
+.steps li.done em { color: var(--ok); }
+.hold { background: var(--no-soft); color: var(--no); border-radius: 12px; padding: 10px 12px; font-weight: 800; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.more summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-top: 8px; }
+thead td { color: var(--muted); font-size: .82rem; border-top: 0; }
+tr.sold td { opacity: .5; }
+td.under { color: var(--ok); font-weight: 800; } td.over { color: var(--no); font-weight: 800; } td.fair { color: var(--muted); }
+#shoprows col.c2 { width: 170px; } #shoprows col.c4 { width: 120px; } @media (max-width: 520px) { #shoprows col.c2 { width: 96px; } #shoprows col.c4 { width: 86px; } }
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
 </style>
@@ -84,31 +99,58 @@ td.deal { color: var(--ok); font-weight: 800; }
   <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn" aria-current="page"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=5" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
   <div class="hero">
     <h1>Scan in your <b>browser</b></h1>
-    <p>No download. FM Watcher itself, running in this tab: same readers, same results, same Earn credit. The picture stays on your computer; only the prices go up.</p>
+    <p>Open a shop and see what every item in it really sells for, right here. No download. Sign in and the same scans earn mesos every Friday. The picture stays on your computer; only the prices go up.</p>
   </div>
-  <div class="card">
+  <div class="card" id="phonecard" hidden>
+    <h2>This needs a computer</h2>
+    <p>Phones and tablets can't share a game window, so the scanner is off here. Open this page in Chrome or Edge on the computer you play on.</p>
+    <div class="go"><button class="btn" id="copylink" type="button">Copy this page's link</button><span class="small" id="copied" role="status"></span></div>
+    <p class="small">Everything else works on a phone: <a href="/">prices</a>, <a href="/#market">the market</a> and <a href="/contribute.html">your Earn total</a>.</p>
+  </div>
+  <div class="card" id="startcard">
     <h2>Start</h2>
     <div class="go">
       <button class="btn" id="start" type="button">Start scanning</button>
       <button class="btn alt" id="stop" type="button" hidden>Stop</button>
-      <label>Scanner name <input id="name" maxlength="16" placeholder="Guest"></label>
       <label>World <select id="world"><option>Windia</option><option>Zenith</option></select></label>
       <label class="chk"><input type="checkbox" id="sound" checked> Sounds</label>
     </div>
     <p class="status" id="status" role="status" aria-live="polite">Loading…</p>
+    <p class="hold" id="hold" role="alert" hidden><span id="holdtxt"></span> <button class="btn" id="holdgo" type="button"></button></p>
     <p class="small" id="who">Checking sign-in…</p>
-    <p class="small" id="chnote">Channel: open the Change Channel window once after you start.</p>
-    <ol>
-      <li><b>Press Start</b> and pick the MapleStory window in the share list.</li>
-      <li><b>Open shops</b> in the Free Market and scroll to the bottom, like with FM Watcher.</li>
-      <li><b>Open Change Channel once</b> (Esc, then Change Channel) so your scans land on the right channel. Changing channels is picked up too.</li>
-      <li><b>Hover equips</b> to read their stats. Only popups read exactly are kept.</li>
-      <li><b>Leave this tab open.</b> It can sit behind the game.</li>
-    </ol>
+    <ul class="steps" id="steps" aria-label="Scanner progress">
+      <li id="st-win"><i></i><span><b>Game window shared</b> <em>Press Start and pick the MapleStory window, not the whole screen.</em></span></li>
+      <li id="st-ch"><i></i><span><b>Channel found</b> <em>Open Change Channel once (Esc, then Change Channel).</em></span></li>
+      <li id="st-world"><i></i><span><b>World checked</b> <em>Read off the same Change Channel window.</em></span></li>
+      <li id="st-shop"><i></i><span><b>First shop read</b> <em>Open a shop in the Free Market and scroll to the bottom.</em></span></li>
+      <li id="st-stats"><i></i><span><b>Equip stats read</b> <em>Hover an equip's icon for a second. Only popups read exactly are kept.</em></span></li>
+      <li id="st-sent"><i></i><span><b>Sent to Club FM</b> <em>New listings go up within a minute and show on the site in about 10.</em></span></li>
+    </ul>
+    <p class="small">Leave this tab open. It can sit behind the game.</p>
+    <details class="more"><summary>Your name on the site (optional)</summary>
+      <p class="small"><label>Display name <input id="name" maxlength="16" placeholder="Guest"></label></p>
+      <p class="small">Shown next to the sales you catch. Leave it empty to stay Guest. It is never your character's name.</p>
+    </details>
   </div>
-  <div class="card">
+  <div class="card" id="checkcard">
+    <h2>Check before you start</h2>
+    <ul class="steps" id="checks">
+      <li id="ck-share"><i></i><span><b>This browser can share a window</b></span></li>
+      <li id="ck-bg"><i></i><span><b>Reads while the game is in front</b> <em id="ck-bgnote"></em></span></li>
+      <li id="ck-reader"><i></i><span><b>Reader loaded</b> <em>About 25 MB the first time, then instant.</em></span></li>
+    </ul>
+    <p><b>Try it on a screenshot.</b> Take a picture of the whole game with a shop open, then paste it here with Ctrl+V or pick the file. It is read once in this tab. Nothing is kept or sent.</p>
+    <div class="go"><label class="btn alt" for="shot">Pick a screenshot</label><input type="file" id="shot" accept="image/*" hidden><span class="status" id="shotout" role="status" aria-live="polite"></span></div>
+  </div>
+  <div class="card" id="shopcard" hidden>
+    <h2>Last shop: <span id="shopname"></span></h2>
+    <p class="small" id="shopnote"></p>
+    <div class="tablewrap"><table id="shoprows"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
+      <thead><tr><td>Item</td><td class="n">Shop price</td><td class="n">Sells for</td><td>Compared</td></tr></thead><tbody></tbody></table></div>
+  </div>
+  <div class="card" id="readcard">
     <h2>What you've read</h2>
-    <div class="counts"><b>This hour</b><span id="hour">Nothing yet</span><b>Today</b><span id="today">Nothing yet</span></div>
+    <div class="counts"><b>This hour</b><span id="hour">Nothing yet</span><b>Today</b><span id="today">Nothing yet</span><b>Hovers</b><span id="need">Nothing waiting</span></div>
     <div class="log" id="log" aria-live="off"><div class="dim">The watcher's window: shops, popups read, deals and tips show here as they happen.</div></div>
     <p class="small" id="perf"></p>
   </div>
@@ -119,12 +161,12 @@ td.deal { color: var(--ok); font-weight: 800; }
       <li><b>Game size:</b> the default 1920 × 1080 window reads best. Share the game window, not the whole screen.</li>
       <li><b>Speed:</b> it reads only when the picture changes and waits between reads, so the game keeps its frame rate.</li>
       <li><b>Earn:</b> sign in with Discord and your scans join your account. FM Watcher and this page on one account count as one scanner.</li>
-      <li><b>Privacy:</b> frames are read inside this tab and thrown away. Nothing is recorded or uploaded except the listings.</li>
-      <li><b>Problem?</b> <a href="https://discord.gg/cXnVBTUUPk">Tell us in Discord</a> with your browser and game size.</li>
+      <li><b>Privacy:</b> frames are read inside this tab and thrown away. Nothing is recorded. Only the listings go up, plus a small picture of a popup or room name the reader couldn't read, so it can learn it.</li>
+      <li><b>Problem?</b> <a href="/scan/help.html">Scanner fixes</a>, or <a href="https://discord.gg/cXnVBTUUPk">tell us in Discord</a> with your browser and game size.</li>
     </ul>
   </div>
 </div>
-<script src="/scan/engine.js?v=4" defer></script>
-<script src="/scan/scan.js?v=4" defer></script>
+<script src="/scan/engine.js?v=5" defer></script>
+<script src="/scan/scan.js?v=5" defer></script>
 <!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body>
 </html>

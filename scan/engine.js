@@ -12,7 +12,7 @@
   var SEND_MS = 10 * 60e3, FAST = 120, SLOW = 1000;
   var w = null, stream = null, track = null, reader = null, video = null;
   var running = false, waiting = false, lastSend = 0, hid = "", acct = null, ready = false, fns = [];
-  var S = { looks: 0, ms: [], chan: null, shops: 0, shared: false, account: null, counts: null };
+  var S = { looks: 0, ms: [], chan: null, shops: 0, shared: false, account: null, counts: null, gw: null, hold: null, sent: 0, size: null, found: false, last: null };
   function emit(k, d) { fns.forEach(function (f) { try { f(k, d); } catch (e) {} }); }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   function onSite() { return /(^|\.)maplefm\.gg$/.test(location.hostname); }
@@ -35,7 +35,7 @@
 
   function boot() {
     if (w || !supported()) return;
-    w = new Worker("/scan/worker.js?v=5");
+    w = new Worker("/scan/worker.js?v=6");
     w.onmessage = function (e) {
       var m = e.data;
       if (m.type === "ready") { ready = true; hid = m.hid || ""; link(); who(); emit("ready", m); if (running) next(0); }
@@ -43,6 +43,9 @@
       if (m.type === "result") done(m);
       if (m.type === "tick") look();
       if (m.type === "published" || m.type === "counts") { S.counts = m.counts; emit("counts", m.counts); }
+      if (m.type === "published" && m.ok) { S.sent = Date.now(); emit("sent", S.sent); }
+      if (m.type === "tested") emit("tested", m.out);
+      if (m.type === "retagged") { emit("retagged", m); send(); }
     };
     w.postMessage({ type: "init", api: API, dry: !onSite(), name: myName(), ign: acct && acct.ign || "", world: myWorld() });
     emit("status", "loading");
@@ -73,7 +76,12 @@
     emit("stopped");
     send();
   }
-  function send() { if (w && ready) { lastSend = Date.now(); w.postMessage({ type: "publish" }); } }
+  function send() { if (w && ready && !S.hold) { lastSend = Date.now(); w.postMessage({ type: "publish" }); } }
+  // a try-out on a screenshot (a File or Blob), only while nothing is shared: read once, nothing kept or sent
+  function test(file) {
+    if (running || !w || !ready) return Promise.resolve(false);
+    return createImageBitmap(file).then(function (bm) { w.postMessage({ type: "test", frame: bm }, [bm]); return true; }).catch(function () { emit("tested", { error: "not a picture" }); return false; });
+  }
 
   // one look at a time, at FM Watcher's pace: ten a second while a shop is open, once a second otherwise.
   // The timer runs in the worker, so it keeps its pace while this tab sits behind the game.
@@ -97,6 +105,12 @@
     if (o.ch !== undefined && o.ch) S.chan = o.ch;
     if (o.channel) S.chan = o.channel;
     if (o.shop) S.shops++;
+    if (o.rows) S.last = o.rows;
+    if (o.fw) { S.size = [o.fw, o.fh]; S.found = !!o.found; }
+    if (o.gw) S.gw = o.gw;
+    S.hold = o.hold || null;
+    // the watcher's own line when it sends on its timer
+    if ((o.log || []).some(function (l) { return /sent \d+ new prices/.test(l); })) { S.sent = Date.now(); emit("sent", S.sent); }
     (o.sound || []).forEach(beep);
     emit("result", { out: o, ms: m.ms, avg: S.ms.reduce(function (a, b) { return a + b; }, 0) / S.ms.length });
     if (Date.now() - lastSend > SEND_MS) send();
@@ -123,6 +137,9 @@
     on: function (f) { fns.push(f); },
     name: myName, setName: function (n) { ls("fm-scan-name", String(n || "").trim().slice(0, 16)); who(); },
     world: myWorld, setWorld: function (x) { if (running) send(); ls("fm-world", x === "Zenith" ? "Zenith" : "Windia"); who(); },
+    // after the game named another world than the page: take the game's world for everything read this session
+    useGameWorld: function () { if (!S.gw || !w || !ready) return; ls("fm-world", S.gw); S.hold = null; w.postMessage({ type: "retag", world: S.gw }); },
+    test: test, chromium: function () { return !!window.MediaStreamTrackProcessor; },
     sound: function (on) { if (on === undefined) return ls("fm-scan-sound") !== "0"; ls("fm-scan-sound", on ? "1" : "0"); },
     counts: function () { if (w && ready) w.postMessage({ type: "counts" }); }
   };

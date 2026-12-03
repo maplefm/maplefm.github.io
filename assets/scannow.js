@@ -12,7 +12,7 @@
     if (engine) return engine;
     engine = new Promise(function (ok, no) {
       if (window.FMScan) return ok(window.FMScan);
-      var s = document.createElement("script"); s.src = "/scan/engine.js?v=4";
+      var s = document.createElement("script"); s.src = "/scan/engine.js?v=5";
       s.onload = function () { ok(window.FMScan); }; s.onerror = no; document.head.appendChild(s);
     }).then(function (F) { wire(F); F.boot(); return F; });
     return engine;
@@ -43,6 +43,12 @@
     $("sc-gotxt").textContent = on ? "Stop scanning" : "Start scanning";
     tick(1, on); pill();
   }
+  function holdMsg(F) {
+    var s = $("sc-status"); s.className = "sc-status no"; s.textContent = "The game says " + F.state.gw + " but the board is set to " + F.world() + ". Nothing is being sent. ";
+    var a = document.createElement("button"); a.type = "button"; a.className = "sc-dc"; a.textContent = "Switch to " + F.state.gw;
+    a.addEventListener("click", function () { var gw = F.state.gw; F.useGameWorld(); status("Switched to " + gw + ". What you read this session goes to " + gw + ". Pick " + gw + " at the top of the board to see its prices.", "ok"); });
+    s.appendChild(a);
+  }
   var wired = false;
   function wire(F) {
     if (wired) return; wired = true;
@@ -56,6 +62,8 @@
       if (k === "counts") pill();
       if (k === "result") {
         if (d.out.shop) shops++;
+        // the game named another world than the board's: nothing is sent until the player switches (Dec 2 2026)
+        if (F.state.hold && F.state.gw) { holdMsg(F); return; }
         tick(2, !!F.state.chan); tick(3, shops > 0);
         if (d.out.shop && shops === 1) status("First shop is in. Keep going; you can close this and use the board.", "ok");
         pill();
