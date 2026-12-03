@@ -53,3 +53,23 @@ td .navh{font-size:.7rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:none
 @media (max-width:360px){.tiles{grid-template-columns:1fr}}
 .tile[hidden],.qarea[hidden]{display:none}
 
+/* rows as buttons (design D, Dec 3 2026): the whole row opens what it names, other buttons in the row still work */
+table.rows tr{position:relative}
+table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:none;font-weight:700}
+table.rows td:first-child a:not(.lv)::after{content:"";position:absolute;inset:0}
+table.rows tr:has(td:first-child a:not(.lv)){cursor:pointer}
+table.rows tr:has(td:first-child a:not(.lv)):hover td{background:var(--panel2,#f7f2ff)}
+table.rows tr:has(td:first-child a:not(.lv)) td:first-child{box-shadow:inset 3px 0 0 transparent}
+table.rows tr:has(td:first-child a:not(.lv)):hover td:first-child{box-shadow:inset 3px 0 0 var(--accent,#6d3fd1)}
+table.rows .lv,table.rows .navh,table.rows td:not(:first-child) a{position:relative;z-index:1}
+ul.rows{list-style:none;padding:0;margin:6px 0;display:flex;flex-direction:column;gap:6px}
+ul.rows li{position:relative;background:var(--panel2,#f7f2ff);border:1px solid var(--line2,#e3d6f7);border-radius:12px;padding:9px 12px}
+ul.rows li:hover{border-color:var(--accent,#6d3fd1)}
+ul.rows li>a:first-child{color:var(--ink,#22183d);text-decoration:none;font-weight:700}
+ul.rows li>a:first-child::after{content:"";position:absolute;inset:0;border-radius:12px}
+h2 small{font:600 .8rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);margin-left:6px}
+.backrow{margin:4px 0 10px}
+.backchip{display:inline-flex;align-items:center;gap:6px;padding:6px 14px 6px 11px;border-radius:999px;background:var(--panel2,#efe6ff);border:1px solid var(--line2,#e3d6f7);color:var(--accent,#4a23a3);font:800 .88rem Inter,system-ui,sans-serif;text-decoration:none}
+.backchip::before{content:"";width:7px;height:7px;border-left:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin-right:1px}
+.backchip:hover{border-color:var(--accent,#6d3fd1)}
+
