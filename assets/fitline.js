@@ -4,7 +4,7 @@
 (function () {
   function over(t, W) { return t.scrollWidth > W + 1; }
   function fitTable(t) {
-    var W = t.parentElement.clientWidth, cells = [].slice.call(t.querySelectorAll("tr > td:first-child"));
+    var P = t.parentElement, ps = getComputedStyle(P), W = P.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight), cells = [].slice.call(t.querySelectorAll("tr > td:first-child"));
     if (!cells.length) return;
     cells.forEach(function (td) { td.style.fontSize = ""; td.style.whiteSpace = ""; });
     t.classList.remove("one"); var h0 = t.offsetHeight;
