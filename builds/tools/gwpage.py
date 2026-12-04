@@ -174,6 +174,7 @@ a.mp:hover{border-color:var(--gw-acc)}.mp small{display:block;color:var(--gw-mut
 .gw .gw-two.tabbed{grid-template-columns:1fr}
 @media(max-width:1100px){.gw .gw-grid{grid-template-columns:1fr 1fr;grid-template-areas:"st wp" "tr tr" "sk sk"}.gw .trw .mapc{flex-direction:row}}
 @media(max-width:640px){.gw .gw-grid{grid-template-columns:1fr;grid-template-areas:"st" "wp" "tr" "sk"}.gw .trw .mapc{flex-direction:column}.gw .gw-lv{justify-content:space-between}.ttabs button{flex:1;padding:8px 10px}}
+@media(prefers-color-scheme:dark){.gw .gvar a[aria-current],.gw .gbtn:not(.alt),.gw .ttabs button[aria-selected=true],.gw .tabsg button[aria-pressed=true],.gw .lvb:hover:not(:disabled){color:#1b1430}}
 """
 
 JS = r"""
