@@ -24,7 +24,7 @@
                  "/quests/": "All quests", "/training/": "Training guides", "/crafting/": "Crafting", "/items/": "All items", "/market.html": "Player market" };
     var c0 = document.querySelector("main .backchip"), rf = null;
     try { rf = new URL(document.referrer); } catch (e) {}
-    if (c0 && rf && rf.origin === location.origin && LIST[rf.pathname]) { c0.href = rf.pathname + rf.search; c0.textContent = "Back to " + LIST[rf.pathname]; }
+    if (c0 && rf && rf.origin === location.origin && LIST[rf.pathname]) { c0.href = rf.pathname + rf.search; c0.innerHTML = ""; c0.appendChild(Object.assign(document.createElement("span"), { className: "bk", textContent: "Back to " })); c0.appendChild(document.createTextNode(LIST[rf.pathname])); }
     return;
   }
   // one back chip (design D, Dec 3 2026): it goes to the page you came from. The full path bar is gone.
@@ -37,6 +37,6 @@
     if (!after || !after.parentNode) return;
     after.parentNode.insertBefore(row, after.nextSibling);
   }
-  chip.href = prev.u; chip.textContent = "Back to " + prev.t;
+  chip.href = prev.u; chip.innerHTML = ""; chip.appendChild(Object.assign(document.createElement("span"), { className: "bk", textContent: "Back to " })); chip.appendChild(document.createTextNode(prev.t));
   chip.title = "The " + (KIND[prev.k] || "page").toLowerCase() + " you came from";
 })();

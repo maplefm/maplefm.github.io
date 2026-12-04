@@ -194,7 +194,12 @@ h2{position:relative;padding-left:12px}h2::before{content:"";position:absolute;l
 .pbrand img{width:20px;height:20px;border-radius:5px}
 .pbrand b{color:var(--accent,#6a3df0);font-weight:800}
 @media (max-width:560px){.pbrand{float:none;display:flex;width:max-content;margin:0 0 10px}}
-@media (max-width:420px){td.n .chg{display:block;margin-top:2px}table td,table th{padding:6px 5px}}"""
+@media (max-width:420px){td.n .chg{display:block;margin-top:2px}table td,table th{padding:6px 5px}}
+/* links in text are buttons, not underlined web links (Adam, Dec 3 2026) */
+main .card a:not([class]){text-decoration:none;font-weight:700;color:var(--accent);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 9px 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+main .card a:not([class]):hover{border-color:var(--accent);background:#fff}
+main .card h1 a:not([class]),main .card h2 a:not([class]),main .card h3 a:not([class]){background:none;border:0;padding:0}
+"""
 
 
 OG = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/og/"
@@ -236,10 +241,10 @@ def page0(title, desc, canon, body, ld=None, og=None, active="items", crumbs=Non
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{t}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=11"><link rel="stylesheet" href="/assets/nav.css?v=10"><link rel="stylesheet" href="/assets/pages.css?v=2">{ld or ''}</head><body><main>
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=12"><link rel="stylesheet" href="/assets/nav.css?v=10"><link rel="stylesheet" href="/assets/pages.css?v=2">{ld or ''}</head><body><main>
 {NAV(active)}
 {crumbs_html(crumbs)}{body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=2" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
 
 
 NX = {}
