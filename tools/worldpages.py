@@ -96,12 +96,11 @@ h2 small{font:600 .8rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);ma
 .backrow{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .backrow::-webkit-scrollbar{display:none}
 .backchip,.relchip{flex:none}
-.rellab{flex:none;font:700 .78rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);margin-left:6px}
 .relchip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;border-radius:999px;background:#fff;border:1px solid var(--line2,#e3d6f7);color:var(--ink,#22183d);font:700 .85rem Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap}
 .relchip img{width:26px;height:26px;object-fit:contain;image-rendering:pixelated}
 .relchip small{font-weight:600;color:var(--muted,#6c6188)}
 .relchip:hover{border-color:var(--accent,#6d3fd1)}
-@media (max-width:640px){.backrow{flex-wrap:wrap;overflow:visible;gap:6px}.rellab{width:100%;margin:2px 0 0}.relchip{font-size:.8rem;padding:3px 10px 3px 4px}.relchip img{width:22px;height:22px}.relchip small{display:none}}
+@media (max-width:640px){.backrow{flex-wrap:wrap;overflow:visible;gap:6px}.relchip{font-size:.8rem;padding:3px 10px 3px 4px}.relchip img{width:22px;height:22px}.relchip small{display:none}}
 """
 
 JOBNAME = {0: "Beginner", 1: "Warrior", 2: "Magician", 3: "Bowman", 4: "Thief", 5: "Pirate"}
@@ -512,7 +511,6 @@ def build(world, guide, summary, notes, out):
             for o, c2 in M[p]["mobs"]:
                 if o != n and o in _haspage and not MOB.get(o, {}).get("variant") and not MOB.get(o, {}).get("boss"): score[o] = score.get(o, 0) + min(c, c2)
         pick = sorted(score, key=lambda o: (-score[o], abs(MOB[o]["lv"] - MOB[n]["lv"])))[:k]
-        lab = "Same areas" if pick else "Near its level"
         if len(pick) < k:   # few neighbours: monsters close in level from the same region
             reg = MOB[n].get("region") or (M[homes[n][0][0]].get("region") if homes.get(n) else None)
             near = sorted((o for o in _haspage if o != n and o not in pick and not MOB[o].get("variant") and not MOB[o].get("boss") and homes.get(o)
@@ -523,7 +521,7 @@ def build(world, guide, summary, notes, out):
             sp = sprite_url(o)
             return (f'<a class="relchip" href="/monster/{BSLUG[o]}/">' + (f'<img src="{sp}" alt="" loading="lazy">' if sp else "") +
                     f'{E(o)} <small>Lv {MOB[o]["lv"]}</small></a>')
-        return f'<span class="rellab">{lab}</span>' + "".join(chip(o) for o in pick if o in BSLUG)
+        return "".join(chip(o) for o in pick if o in BSLUG)
 
     # ---------------------------------------------------------- monster pages
     for n, mb in MOB.items():
