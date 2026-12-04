@@ -1,4 +1,4 @@
-"""Shadow week for the new pricing (Adam OK'd Dec 1 2026; plan: project doc claude/typical-price-2026-12-01.md).
+"""Shadow week for the new pricing (the owner OK'd Dec 1 2026; plan: project doc claude/typical-price-2026-12-01.md).
 
 Every 15 pump passes, after the board:
 

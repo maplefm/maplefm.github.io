@@ -98,7 +98,7 @@ async function ensure(env) {
   READY = true;
 }
 // Worlds (Nov 29 2026): every listing is Windia's or Zenith's. Listings from before the split have no world and are
-// Windia's (the market was Windia's market: priced and deal-checked against Windia's board), as Adam decided for members.
+// Windia's (the market was Windia's market: priced and deal-checked against Windia's board), as the owner decided for members.
 export const WORLDS = ["Windia", "Zenith"];
 export const worldOf = (l) => (l && l.world === "Zenith" ? "Zenith" : "Windia");
 const worldParam = (v) => { v = String(v || "").toLowerCase(); return v === "zenith" ? "Zenith" : v === "both" || v === "all" ? "both" : "Windia"; };

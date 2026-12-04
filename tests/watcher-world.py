@@ -1,5 +1,5 @@
 """FM Watcher 2026.12.3.1: the Change Channel window names the world and, in worlds with fewer than 40 channels,
-has fewer rows. On Adam's real pictures (tests/fixtures/chw-*.png) the watcher reads the channel in both worlds and
+has fewer rows. On the owner's real pictures (tests/fixtures/chw-*.png) the watcher reads the channel in both worlds and
 the world's name; when the game names another world than config.json, this session's rows follow the game."""
 import os, sys, json, time, shutil, tempfile, importlib.util
 from PIL import Image

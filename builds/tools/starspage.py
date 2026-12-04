@@ -29,7 +29,7 @@ CSS = G.CSS + r"""
 .stt{width:100%;border-collapse:collapse;font-size:14px}
 .gw .stt th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9fb0e8;padding:8px;border-bottom:1px solid rgba(255,255,255,.15);white-space:nowrap}
 .gw .stt td{padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:middle;color:#eef2ff;text-align:left}
-.stt .snm{display:flex;align-items:center;gap:10px;font-weight:700;white-space:nowrap}.gw .stt td.sit{min-width:280px}.stt .snm img{width:32px;height:32px;image-rendering:pixelated;flex:none}
+.stt .snm{display:flex;align-items:center;gap:10px;font-weight:700;white-space:nowrap;text-decoration:none;color:inherit}a.snm:hover{color:#c9b6ff}main .card table .npc a:not([class]){color:#c9b6ff;font-weight:700;text-decoration:none;background:none;border:0;padding:0}main .card table .npc a:not([class]):hover{color:#fff}.gw .stt td.sit{min-width:280px}.stt .snm img{width:32px;height:32px;image-rendering:pixelated;flex:none}
 .stt .snm small{display:block;font-weight:500;color:#9fb0e8}
 .stt .atk{font-weight:900;color:#fde047;font-size:16px}.stt small{color:#9fb0e8}
 .stt .npc{color:#eef2ff}.stt .none{color:#9fb0e8}

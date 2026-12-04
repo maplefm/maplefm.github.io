@@ -2,10 +2,11 @@
 // Status and the three steps, the name off the status bar (3 separate hours, misreads dropped), one character per
 // account, the made-for-you download, payday (rate, cap, rollover, setup, no account), only the owner claims,
 // the 7-day expiry, Paid once, admin only, earnings hidden from anyone without logged scans, no bot message before
-// Adam turns them on. Run: node tests/meso-worker.mjs
+// the owner turns them on. Run: node tests/meso-worker.mjs
 import { DatabaseSync } from "node:sqlite";
 import fs from "fs";
 import { MESO, hudSeen, earnRoute, earnInteraction, payday, rateNow, rateOf } from "../worker/src/earn.js";
+const OWNER = new RegExp(["A", "dam"].join(""));   // the owner's first name, never in bot or page text
 const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + String(JSON.stringify(x)).slice(0, 300)));
 
 const sq = new DatabaseSync(":memory:");
@@ -65,7 +66,7 @@ ok("a name the game's lookup doesn't know is refused", r.status === 400);
 ME = JSON.parse(kv.get("acct:111"));
 r = await J("/earn/character", { ign: "Maya", world: "Windia" });
 ok("Yes sets the character up and finishes setup", r.ok && r.status.ready && r.status.payTo.ign === "Maya", r);
-ok("the welcome message is held until Adam turns bot messages on", !sent.length, sent);
+ok("the welcome message is held until the owner turns bot messages on", !sent.length, sent);
 for (let h = 0; h < 3; h++) { clock += 3700e3; await hudSeen(env, { id: idB, ign: "Maya" }, false, null, sha); }
 ME = JSON.parse(kv.get("acct:222"));
 r = await call("/earn/character", { ign: "Maya", world: "Windia" });
@@ -106,11 +107,11 @@ const dry = await payday(env, { dry: true });
 const row = (n) => dry.rows.find((x) => x.name === n) || {};
 ok("payday: pay is capped at the weekly most, in mesos", row("Alpha").mesos === Math.round(MESO.usdCap * 30500) && row("Alpha").status === "open", row("Alpha"));
 ok("payday: under 50K rolls into next week", row("Beta").status === "rolled", row("Beta"));
-ok("payday: a scanner with no account is held for Adam to assign", row("smurp").status === "unowned" && row("smurp").mesos === 3 * 30500, row("smurp"));
+ok("payday: a scanner with no account is held for the owner to assign", row("smurp").status === "unowned" && row("smurp").mesos === 3 * 30500, row("smurp"));
 ok("a dry run saves nothing", !sq.prepare("SELECT 1 FROM claims").get());
 await payday(env);
 ok("payday: the claim is saved, the small week carried over", !!sq.prepare("SELECT 1 FROM claims WHERE acct = '111' AND status = 'open'").get() && kv.get("carry:222") === String(30500));
-ok("payday: no bot message before Adam turns them on", sq.prepare("SELECT dm FROM claims WHERE acct = '111'").get().dm === "held");
+ok("payday: no bot message before the owner turns them on", sq.prepare("SELECT dm FROM claims WHERE acct = '111'").get().dm === "held");
 const again = await payday(env);
 ok("payday runs once a week", again.done === true);
 
@@ -126,7 +127,7 @@ r = await call("/admin/payouts");
 ok("the pay list is admin only", r.status === 403);
 ME = { id: "admin1", name: "Maya" };
 const pl = await J("/admin/payouts");
-ok("no bot message or page text uses Adam's real name", !/Adam/.test(Object.values(pl.texts).join(" ")), pl.texts);
+ok("no bot message or page text uses the owner's real name", !OWNER.test(Object.values(pl.texts).join(" ")), pl.texts);
 ok("the pay list shows the claim to send first, with play times", pl.rows[0].acct === "111" && pl.rows[0].status === "claimed" && pl.rows[0].usual === "evening,weekend", pl.rows[0]);
 await J("/admin/payouts/paid", { week: wk, acct: "111" }); const p2 = await J("/admin/payouts/paid", { week: wk, acct: "111" });
 ok("Paid records once", p2.already === true && sq.prepare("SELECT COUNT(*) AS n FROM paylog WHERE what = 'paid'").get().n === 1);
@@ -169,7 +170,7 @@ const bd = await payday(env, { dry: true });
 const tot = bd.rows.reduce((t, r) => t + r.mesos, 0);
 ok("over budget: everyone scaled by one fraction, total within the budget", bd.scale === 0.8 && tot <= 40 * bd.rows[0].rate && bd.rows.every((r) => r.mesos === Math.floor(25 * 0.8 * r.rate)), bd);
 // 13. Crew Pay on (pay.json crew.on): shares on top of base pay, a held link waits, a flagged link pays nothing,
-// the claim shows two lines, the Crew tab, Adam's crew page, clearing a link pays its bucket
+// the claim shows two lines, the Crew tab, the owner's crew page, clearing a link pays its bucket
 const { crewCommand, CREW_TEXT } = await import("../worker/src/earn.js");
 PAYJSON = { crew: { on: true, from: wk } }; clock += 400e3; Date.now = () => clock;
 const nowSec = Math.floor(clock / 1000), mk = async (id, name, hid, extra) => { const a = Object.assign({ id, name, inGuild: true, watchers: [{ hid }], chars: [{ ign: name, world: "Windia" }], payTo: { ign: name, world: "Windia" } }, extra); await KV.put("acct:" + id, JSON.stringify(a)); return a; };
@@ -204,7 +205,7 @@ ok("/crew: the link and this week's crew, only for you", cmd.data.flags === 64 &
 ok("/crew: someone with no scans gets the setup line", /Set up at/.test((await crewCommand(env, { user: { id: "999" } })).data.content));
 ME = { id: "admin1", name: "Maya" };
 const tree = await J("/admin/payouts/crewtree");
-ok("Adam's crew page: the tree with link states and crew pay next to base pay", tree.rows.find((x) => x.id === "666").link === "flagged" && tree.rows.find((x) => x.id === "555").link === "held" && tree.share > 0 && tree.share < 0.2, tree);
+ok("the owner's crew page: the tree with link states and crew pay next to base pay", tree.rows.find((x) => x.id === "666").link === "flagged" && tree.rows.find((x) => x.id === "555").link === "held" && tree.share > 0 && tree.share < 0.2, tree);
 await J("/admin/payouts/crewlink", { acct: "555", act: "clear" });
 sq.prepare("DELETE FROM claims").run(); kv.delete("earn:payday:" + wk); clock += 120e3; Date.now = () => clock;
 cd = await payday(env, { dry: true });
@@ -212,9 +213,9 @@ ok("crew: clearing a held link pays it now, and both buckets", Math.abs(cd.crewU
 ok("crew: the scale watch is worked out each payday", cd.watch && Math.abs(cd.watch.share - 4 / 50) < 1e-9 && cd.watch.bigName === "Maya" && cd.watch.bigSize === 5, cd.watch);
 await J("/admin/payouts/crewlink", { acct: "444", act: "remove" });
 ok("removing someone moves their crew up to the person above", JSON.parse(kv.get("acct:555")).crew.by === "111" && !JSON.parse(kv.get("acct:444")).crew);
-ok("no crew text uses Adam's real name", !/Adam/.test(CREW_TEXT.mine({ code: "X", on: true, mesos: 1, heldMesos: 1, legs: 1, depth: 2 }) + CREW_TEXT.mine({ code: "X", on: false }) + CREW_TEXT.none()));
-// 14. Crew Pay's own pool (Adam, Nov 30: $50): over it only crew pay is scaled; what it doesn't use goes back to
-// scanning pay. The pool fill a scanner sees, the same-hours check, and Adam's Friday note.
+ok("no crew text uses the owner's real name", !OWNER.test(CREW_TEXT.mine({ code: "X", on: true, mesos: 1, heldMesos: 1, legs: 1, depth: 2 }) + CREW_TEXT.mine({ code: "X", on: false }) + CREW_TEXT.none()));
+// 14. Crew Pay's own pool (owner, Nov 30: $50): over it only crew pay is scaled; what it doesn't use goes back to
+// scanning pay. The pool fill a scanner sees, the same-hours check, and the owner's Friday note.
 const hrs = Array.from({ length: 12 }, (_, i) => 490000 + i);
 for (const r of CREDITS.weeks[1].rows) if (r.name === "Maya" || r.name === "Echo") r.hourset = hrs;
 CREDITS.weeks[1].math = { weekly_budget: 40 }; PAYJSON = { crew: { on: true, from: wk, slice: 1 } };
@@ -226,7 +227,7 @@ ok("crew pool: scanning pay gets the rest of the budget", Math.abs(cd.scale - 39
 PAYJSON = { crew: { on: true, from: wk, slice: 50 } }; clock += 400e3; Date.now = () => clock;
 cd = await payday(env, { dry: true });
 ok("crew pool: what crews don't use goes back to scanning pay", cd.crewScale === 1 && Math.abs(cd.scale - (40 - 1.5) / 50) < 1e-9, [cd.crewScale, cd.scale]);
-ok("same hours: a recruit scanning the same hours as their recruiter is shown to Adam", cd.watch.same.length === 1 && /Echo and Maya \(100%\)/.test(cd.watch.same[0]), cd.watch.same);
+ok("same hours: a recruit scanning the same hours as their recruiter is shown to the owner", cd.watch.same.length === 1 && /Echo and Maya \(100%\)/.test(cd.watch.same[0]), cd.watch.same);
 ME = JSON.parse(kv.get("acct:111")); s = await J("/earn/status");
 ok("a scanner sees how full this week's pool is, as a share only", s.pool && s.pool.used === 20 && s.pool.scale === 100 && !/\$|usd|dollar/i.test(JSON.stringify(s.pool)), s.pool);
 ok("Crew tab: 2 levels, no width rule", s.crew.settings.levels === 2 && s.crew.settings.legs === false && s.crew.depth === 2 && s.crew.levels.length <= 2, s.crew.settings);
@@ -234,7 +235,7 @@ env.ADMIN_IDS = "admin1"; await KV.put("earn:dm_ok", "1"); sent.length = 0;
 await payday(env);
 const note = sent.map((x) => String(x[1] || "")).find((b) => /Payday for/.test(b)) || "";
 if (process.env.SHOWNOTE) console.log(JSON.parse(note).content);
-ok("Adam's Friday note: pools, biggest crew, average pay, new recruits, same hours", /Scanning pay used/.test(note) && /of the crew pool/.test(note) && /Average pay/.test(note) && /New recruits in the last 4 weeks/.test(note) && /Same hours as their recruiter/.test(note) && !/Adam/.test(note), note);
+ok("the owner's Friday note: pools, biggest crew, average pay, new recruits, same hours", /Scanning pay used/.test(note) && /of the crew pool/.test(note) && /Average pay/.test(note) && /New recruits in the last 4 weeks/.test(note) && /Same hours as their recruiter/.test(note) && !OWNER.test(note), note);
 kv.delete("earn:dm_ok");
 // 15. the meso emoji: set up once, then after every meso amount in bot messages
 const { withMeso } = await import("../worker/src/earn.js");
@@ -245,7 +246,7 @@ globalThis.fetch = realFetch;
 ok("meso emoji: added to the server once and remembered", em.ok && em.id === "777" && kv.get("earn:mesoemoji") === "777", em);
 const wm = await withMeso(env, CLAIM_TEXT.open({ label: "x", mesos: 900000, crew: 100000, ign: "Maya", world: "Windia", by: "Fri" }));
 ok("meso emoji: after every meso amount in bot messages", (wm.match(/<:meso:777>/g) || []).length === 3, wm);
-// 16. the two crew messages (Adam OK'd Nov 30): a new recruit tells the recruiter; a cleared link tells them once
+// 16. the two crew messages (the owner OK'd Nov 30): a new recruit tells the recruiter; a cleared link tells them once
 await KV.put("earn:dm_ok", "1"); sent.length = 0;
 await KV.put("acct:888", JSON.stringify({ id: "888", name: "Newbie", inGuild: true, watchers: [], payTo: { ign: "Newb", world: "Windia" }, chars: [{ ign: "Newb", world: "Windia" }] }));
 const jr = await crewJoin(env, JSON.parse(kv.get("acct:888")), await crewCode(env, JSON.parse(kv.get("acct:111"))), "link");

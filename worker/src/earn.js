@@ -1,9 +1,9 @@
-// Earn by scanning, paid in mesos (Adam, Nov 30 2026; claude/meso-payouts-prompt-2026-11-30.md).
+// Earn by scanning, paid in mesos (owner, Nov 30 2026; claude/meso-payouts-prompt-2026-11-30.md).
 // Setup is three steps: sign in with Discord (which also joins the Club FM Discord), a scanner linked to the account
 // (FM Watcher's made-for-you download, or the browser scanner while signed in), and a character the linked scanner
 // has read off the status bar, confirmed once. A week's pay is worked out in mesos at that Friday's locked Cash Shop
 // rate for the character's world, claimed in one tap (Discord DM button or the Earn page) within 7 days, and handed
-// over in game by Adam, who marks it paid from /admin/payouts. No dollar figure leaves the server.
+// over in game by the owner, who marks it paid from /admin/payouts. No dollar figure leaves the server.
 
 import { CREW_DEFAULTS, crewShares, unlockDepth, levelsBelow, lineOf } from "./crew.js";
 
@@ -15,13 +15,13 @@ export const MESO = {
   minClaim: 50000,             // smaller weeks roll into the next one instead of a claim
   budget: 250,                 // all meso pay in a week is worth at most this (credits.py's Ko-fi-led budget when it reports one)
   claimDays: 7,                // claim before the next payday
-  sendDays: 3,                 // Adam's promise: sent within 3 days of claiming
+  sendDays: 3,                 // the owner's promise: sent within 3 days of claiming
   minItems: 15,                // Cash Shop items needed for a day's rate to count
   maxMove: 0.2,                // the locked rate moves at most 20% a week
 };
 const DAY = 86400;
 export const CLAIM_TEXT = {
-  // Every message the bot sends about pay. Nothing goes out until Adam approves these (KV earn:dm_ok).
+  // Every message the bot sends about pay. Nothing goes out until the owner approves these (KV earn:dm_ok).
   open: (c) => `Your Club FM pay for ${c.label} is ready: **${fmtM(c.mesos)} mesos** to **${c.ign}** on ${c.world}. Tap Claim by ${c.by}.` + (c.crew > 0 ? `\nYour scanning: ${fmtM(c.mesos - c.crew)} mesos · Your crew: ${fmtM(c.crew)} mesos` : ""),
   setup: (c) => `You earned **${fmtM(c.mesos)} mesos** scanning for Club FM (${c.label}). Finish the 3 quick setup steps at maplefm.gg/earn by ${c.by} to claim it.`,
   remind: (c) => `Last day tomorrow: your ${fmtM(c.mesos)} mesos for ${c.label} expire if they're not claimed. Tap Claim to keep them.`,
@@ -190,7 +190,7 @@ function rowsFor(week, a) {
   return (week && week.rows || []).filter((r) => tags.has(String(r.tag || "")) || (r.watchers || []).some((w) => tags.has(String(w).slice(-4))));
 }
 
-// the meso icon in bot messages (Adam, Nov 30): the server's :meso: emoji, the same icon as the site, after every
+// the meso icon in bot messages (owner, Nov 30): the server's :meso: emoji, the same icon as the site, after every
 // meso amount. Set up once with /admin/payouts/emoji; until then the text goes out as it is.
 const GUILD_ID = "1562552872606892132";
 let MZE = null, MZE_AT = 0;
@@ -248,7 +248,7 @@ export async function payday(env, opts = {}) {
     const world = st.payTo ? st.payTo.world : "Windia";
     pend.push({ a, usd, st, world, credits: rows.reduce((s, r) => s + (r.credits || 0), 0) });
   }
-  // scanners with pay this week and no account: held for Adam to assign on the payout page (for the first meso week,
+  // scanners with pay this week and no account: held for the owner to assign on the payout page (for the first meso week,
   // people who scanned before setup existed)
   for (const r of week.rows || []) {
     if (r.owner || used.has(r.person) || !(Number(r.pays) > 0)) continue;
@@ -282,7 +282,7 @@ export async function payday(env, opts = {}) {
     // crew pay wouldn't reach them)
     for (const id of crewUsd.keys()) if (!pend.some((y) => y.a && y.a.id === id)) { const a = all.find((z) => z.id === id), st = await status(env, a); pend.push({ a, usd: 0, st, world: st.payTo ? st.payTo.world : "Windia", credits: 0 }); }
   }
-  // the weekly budget (Adam, Nov 30 2026): all meso pay together is worth at most the week's budget (the $250 base,
+  // the weekly budget (owner, Nov 30 2026): all meso pay together is worth at most the week's budget (the $250 base,
   // higher only when Ko-fi support grows, as credits.py works it out). A bigger week scales everyone by one fraction.
   const budget = Number(week.math && week.math.weekly_budget) > 0 ? Number(week.math.weekly_budget) : MESO.budget;
   // crew pay has its own slice (pay.json crew.slice, $50): over it, only crew pay is scaled; what it doesn't use goes
@@ -319,7 +319,7 @@ export async function payday(env, opts = {}) {
   for (const w of WORLDS) await env.ACCOUNTS.put("nxlock:" + w, JSON.stringify({ rate: rates[w].rate, week: week.start, why: rates[w].why }));
   await env.ACCOUNTS.put(doneKey, String(t));
   await plog(env, "cron", "payday", "", { week: week.start, n: out.length, rates, budget, total, scale: f, watch });
-  // Adam's payday note (Part H of Crew Pay): only once Crew Pay is on, so nothing changes before then
+  // the owner's payday note (Part H of Crew Pay): only once Crew Pay is on, so nothing changes before then
   if (watch) {
     const wr = rates.Windia.rate, prev = new Date(Date.parse(week.start + "T12:00:00Z") - 7 * DAY * 1000).toISOString().slice(0, 10);
     const pc = await env.INBOX_DB.prepare("SELECT SUM(CASE WHEN status IN ('claimed', 'paid') THEN 1 ELSE 0 END) AS got, COUNT(*) AS n FROM claims WHERE week = ? AND status NOT IN ('rolled', 'unowned')").bind(prev).first();
@@ -649,13 +649,13 @@ async function crewNodes(env, all, week, s, usdOf, isAdminId) {
 }
 
 // a softer alt check (outside review, Nov 30): a recruit and recruiter scanning in mostly the same hours of the week.
-// Friends who play together do this too, so it's shown to Adam to look at, never a flag on its own.
+// Friends who play together do this too, so it's shown to the owner to look at, never a flag on its own.
 export function sameHours(A, B) {
   if (!A || !B || A.size < 10 || B.size < 10) return 0;
   let n = 0; for (const h of A) if (B.has(h)) n++;
   return n / Math.min(A.size, B.size);
 }
-// Part H scale watch: what Adam sees each payday instead of caps
+// Part H scale watch: what the owner sees each payday instead of caps
 export function crewWatch(nodes, info, cr, s) {
   const base = [...nodes.values()].reduce((t, n) => t + (n.usd || 0), 0), crewUsd = [...cr.crew.values()].reduce((t, v) => t + v, 0);
   const kids = new Map(); for (const [id, n] of nodes) if (n.up) { if (!kids.has(n.up)) kids.set(n.up, []); kids.get(n.up).push(id); }
@@ -680,7 +680,7 @@ export function crewWatch(nodes, info, cr, s) {
     newLinks: fresh.length, newActive: fresh.filter(([, n]) => n.active).length, top3: crewUsd ? top3 / crewUsd : 0, same: same.slice(0, 8) };
 }
 // the crew tree for the week now running, worked out the way payday will (before the weekly pool): for the Crew
-// tab, /crew and Adam's crew page. Cached a minute.
+// tab, /crew and the owner's crew page. Cached a minute.
 let CV = null, CV_AT = 0;
 export async function crewWeek(env) {
   if (CV && Date.now() - CV_AT < 60e3) return CV;
@@ -718,7 +718,7 @@ export async function crewFor(env, me) {
 
 // /crew in Discord: your link and this week's crew, shown only to you
 export const CREW_TEXT = {
-  // Adam OK'd both, Nov 30
+  // the owner OK'd both, Nov 30
   joined: (c) => `New recruit: ${c.name} joined your crew. Once they've scanned on 3 separate days, their scans count toward your crew pay.`,
   cleared: (c) => `Link cleared: ${c.name} has been in your crew 14 days, so their scans now count toward your crew pay.` + (c.held > 0 ? ` The ${fmtM(c.held)} mesos held since they joined goes into Friday's claim.` : ""),
   none: () => "Crew Pay is for people who scan for Club FM. Set up at <https://maplefm.gg/earn> and your crew link shows here.",
@@ -834,7 +834,7 @@ export async function earnRoute(req, env, url, H) {
   return null;
 }
 
-// ---------------------------------------------------------------- Adam's pay list
+// ---------------------------------------------------------------- the owner's pay list
 async function admin(req, env, url, me, H) {
   const J = H.json;
   if (!H.isAdmin(me, env)) return J({ error: "admin only" }, 403);
@@ -859,7 +859,7 @@ async function admin(req, env, url, me, H) {
     return J({ ok: true });
   }
   if (p === "/admin/payouts/assign" && req.method === "POST") {
-    // a held week from someone with no account: Adam gives it to the account it belongs to
+    // a held week from someone with no account: the owner gives it to the account it belongs to
     const c = await env.INBOX_DB.prepare("SELECT * FROM claims WHERE week = ? AND acct = ? AND status = 'unowned'").bind(String(b.week || ""), String(b.acct || "")).first();
     const a = await env.ACCOUNTS.get("acct:" + String(b.to || ""), "json");
     if (!c || !a) return J({ error: "claim or account not found" }, 404);
@@ -869,7 +869,7 @@ async function admin(req, env, url, me, H) {
     return J({ ok: true });
   }
   if (p === "/admin/payouts/confirm" && req.method === "POST") {
-    // Adam confirms a character by hand (he saw them in game), with a note
+    // the owner confirms a character by hand (he saw them in game), with a note
     const a = await env.ACCOUNTS.get("acct:" + String(b.to || ""), "json"), ign = String(b.ign || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 13), world = WORLDS.includes(b.world) ? b.world : "";
     if (!a || !ign || !world) return J({ error: "account, name and world needed" }, 400);
     const key = "char:" + world + ":" + ign.toLowerCase(), owner = await env.ACCOUNTS.get(key);

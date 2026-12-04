@@ -47,7 +47,7 @@ const path = (p) => decodeURIComponent(new URL(p.url()).pathname + new URL(p.url
       await click(p.locator("#rows tr[data-item]"), "first row"); check("card opens with #item=", /#item=/.test(p.url()), p.url());
       await click(p.locator("#side a[href^='/item/']"), "Full price history");
       check("item page opened", /\/item\//.test(p.url()), p.url());
-      const crumbs = await p.locator(".crumbs a").count(); check("item page has breadcrumbs", crumbs > 0);
+      const crumbs = await p.locator(".backchip").count(); check("item page has a back chip", crumbs > 0);
       await back(); await wait(p, 3000);
       check("Back lands on the board with the card open", /#item=Work/.test(p.url()) && await p.locator("#side .ih h3, #ip .ih h3").count() > 0, p.url());
       check("Back keeps the search typed", (await p.inputValue("#q").catch(() => "")) === "work gloves", JSON.stringify(await p.inputValue("#q").catch(() => "?")));
@@ -134,9 +134,9 @@ const path = (p) => decodeURIComponent(new URL(p.url()).pathname + new URL(p.url
     for (const [k, u] of Object.entries(types)) {
       await p.goto(S + u); await wait(p, k === "board" ? 6000 : 1800);
       const m = await p.evaluate((dn) => {
-        const brand = document.querySelector(".sitenav .sn-brand"), crumbs = document.querySelectorAll(".crumbs a").length;
+        const brand = document.querySelector(".sitenav .sn-brand"), crumbs = document.querySelectorAll(".crumbs a, .backchip").length;
         const lit = [...document.querySelectorAll(".sitenav .sn-links a")].filter((a) => a.getAttribute("aria-current") || a.classList.contains("on") || a.classList.contains("cur")).map((a) => a.textContent.trim());
-        const small = [...document.querySelectorAll(".sitenav a, .sitenav button, .crumbs a, .playbar a")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.height < 32 || r.width < 32); }).map((e) => e.textContent.trim().slice(0, 14) + " " + Math.round(e.getBoundingClientRect().width) + "x" + Math.round(e.getBoundingClientRect().height));
+        const small = [...document.querySelectorAll(".sitenav a, .sitenav button, .crumbs a, .backchip, .playbar a")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.height < 32 || r.width < 32); }).map((e) => e.textContent.trim().slice(0, 14) + " " + Math.round(e.getBoundingClientRect().width) + "x" + Math.round(e.getBoundingClientRect().height));
         const fb = document.querySelector(".fbk, #fbk, .feedback"); let under = [];
         const hid = (e) => { for (; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.opacity === "0" || cs.pointerEvents === "none" || cs.visibility === "hidden") return true; } return false; };
         if (fb && fb.getBoundingClientRect().width && !hid(fb)) { const f = fb.getBoundingClientRect(); under = [...document.querySelectorAll("a, button")].filter((e) => { if (fb.contains(e)) return false; const r = e.getBoundingClientRect(); return r.width && r.left < f.right && r.right > f.left && r.top < f.bottom && r.bottom > f.top; }).map((e) => e.textContent.trim().slice(0, 20)); }

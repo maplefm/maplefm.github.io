@@ -44,7 +44,7 @@ export default {
     ctx.waitUntil(earnCron(env, { summaryRows, etParts, dmAdmins: async (embeds) => wdDM(env, await wdAdmins(env), embeds) }).catch((e) => env.ACCOUNTS.put("earn:err", String(e && e.stack || e).slice(0, 500))));
     ctx.waitUntil(trafficPost(env).catch(() => {}));
     ctx.waitUntil(marketSync(env, mkCtx(env)).catch(() => {}));
-    // the stat check no longer DMs on its own: its findings ride in the 8:30 AM morning summary (Adam, Nov 29 2026)
+    // the stat check no longer DMs on its own: its findings ride in the 8:30 AM morning summary (owner, Nov 29 2026)
     ctx.waitUntil(statReport(env, { dm: (m) => env.ACCOUNTS.put("morning:stat:" + etParts(Date.now()).day, String(m), { expirationTtl: 3 * DAY }).then(() => 1), acc: () => accuracyReport(env) }).catch(() => {}));
     ctx.waitUntil((async () => { const et = etParts(Date.now()); if ((et.hour === 8 && et.minute >= 30) || (et.hour > 8 && et.hour < 12)) await morningScore(env); })().catch((e) => env.ACCOUNTS.put("score:err", String(e && e.stack || e).slice(0, 500))));
     if (!ev.cron || /^17 /.test(ev.cron)) { ctx.waitUntil(syncRoles(env)); ctx.waitUntil(syncWorldRoles(env, GUILD).then((r) => env.ACCOUNTS.put("worlds:sync", JSON.stringify(Object.assign({ at: now() }, r)))).catch((e) => env.ACCOUNTS.put("worlds:sync", JSON.stringify({ at: now(), error: String(e) })))); }
@@ -98,7 +98,7 @@ async function route(req, env, url) {
   if (p === "/admin/worlds" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await worldIds(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketCheck(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketSync(env, mkCtx(env))); }
-  // the buyer focus list (Nov 30 2026): items Adam picks, read by the site and the Discord bot. Public, no key.
+  // the buyer focus list (Nov 30 2026): items the owner picks, read by the site and the Discord bot. Public, no key.
   if (p === "/buyer/focus" && req.method === "GET") return buyerFocus(env);
   // the Mega Deals tab on the board (Dec 1 2026): the deals posted to #mega-deals in the last day, for holders only
   if (p === "/deals/mega" && req.method === "GET") return megaFeed(req, env);
@@ -680,7 +680,7 @@ async function typicalPrices(req, env, url) {
   const world = String(url.searchParams.get("world") || "Windia").trim().toLowerCase() === "zenith" ? "Zenith" : "Windia";
   const [ix, idmap, items] = await Promise.all([typicalIndex(env, world), simpleIds(), vendorRows()]);
   const V = vendorIndex(items);
-  // Dec 1 2026 (Adam): typical is a real sale price or null, never an asking price; vendor is the NPC sell price
+  // Dec 1 2026 (owner): typical is a real sale price or null, never an asking price; vendor is the NPC sell price
   const one = (q, isId) => {
     const nm = isId ? (idmap && idmap.get(Number(q))) || (V.byId.get(Number(q)) || {}).name || "" : String(q || "").trim();
     const hit = nm ? ix.by.get(nm.toLowerCase()) : null;
@@ -696,12 +696,12 @@ async function typicalPrices(req, env, url) {
   return json(bulk ? Object.assign({ world, updated: ix.updated, items: out }, note) : Object.assign(out[0], note), 200, H);
 }
 
-// ---------------------------------------------------------------- price API for Adam's own tools (Dec 1 2026)
+// ---------------------------------------------------------------- price API for the owner's own tools (Dec 1 2026)
 // GET /prices.json            every item: { updated, world, items: { "<game id>": { name, vendor, fm } } }
 // GET /item/<game id>.json    one item: { id, name, vendor, fm, updated, world }
 // vendor is the NPC sell price from the game files (null for Cash items), fm the board's typical price (null when
-// the board has none). ?world=zenith for Zenith. Only for Adam's tools: every call sends X-API-Key, checked against
-// the PRICE_API_KEY secret, which Adam sets himself in Cloudflare (Claude never sees it; several keys may be listed
+// the board has none). ?world=zenith for Zenith. Only for the owner's tools: every call sends X-API-Key, checked against
+// the PRICE_API_KEY secret, which the owner sets himself in Cloudflare (Claude never sees it; several keys may be listed
 // with commas, so one can be swapped without a gap). No secret set means the API is off. Answers are built once a
 // minute per Worker copy and marked private, so no shared cache keeps a copy.
 // the same test the item pages use (item/live.js): a clean copy's price, or one from 3+ real sales that isn't
@@ -732,7 +732,7 @@ function vendorIndex(items) {
   VIDX = { src: items, byId, byName }; return VIDX;
 }
 let VIDX = null;
-// GET /prices/bulk.json[?world=zenith] (Adam, Dec 1 2026): public, no key. Every item the board has a price row for,
+// GET /prices/bulk.json[?world=zenith] (owner, Dec 1 2026): public, no key. Every item the board has a price row for,
 // keyed by game id: { name, typical, vendor }. typical is a real sale price (priceSure) or null; vendor is the NPC
 // sell price or null. Rebuilt from the board's latest prices at most once a minute, so it follows every pump pass.
 const BULK = {};

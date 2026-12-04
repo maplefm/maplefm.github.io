@@ -28,7 +28,7 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".json": "applicat
       return { w: Math.round(r.width), inputW: Math.round(ir.width), go: go ? go.innerText.trim() : "", goW: go ? Math.round(go.getBoundingClientRect().width) : 0, over: document.documentElement.scrollWidth - innerWidth, inNav: !!f.closest(".sitenav") }; }, page === "/");
     ok(page + " has the site search box", !!g, JSON.stringify(g));
     if (g) {
-      // Dec 1 2026: one box in the menu on every other page, typeable on a phone too (Adam OK'd the mockup)
+      // Dec 1 2026: one box in the menu on every other page, typeable on a phone too (the owner OK'd the mockup)
       ok(page + (page === "/" ? " search box is typeable with a Search button" : " the menu's one search box is typeable"), page === "/" ? g.inputW >= 120 && g.go === "Search" : g.inputW >= 120, JSON.stringify(g));
       if (page !== "/") ok(page + " only one search box in the menu", await p.evaluate(() => document.querySelectorAll(".sitenav input[type=search]").length === 1));
       ok(page + " no sideways scroll", g.over <= 0, g.over + "px");

@@ -1,5 +1,5 @@
 {
- "about": "Real training runs Adam sends (Nov 30 2026 on). Numbers are for the whole session as read off his EXP tracker, town trips for potions included. The training page (map.html) uses them to tune walking time: (3600 / kills an hour - model kill_s) / model walk_s, the middle run of each kind (ranged true or false). model: what the page worked out for the same level, job and map before tuning, from the simulator's walk.",
+ "about": "Real training runs the owner sends (Nov 30 2026 on). Numbers are for the whole session as read off his EXP tracker, town trips for potions included. The training page (map.html) uses them to tune walking time: (3600 / kills an hour - model kill_s) / model walk_s, the middle run of each kind (ranged true or false). model: what the page worked out for the same level, job and map before tuning, from the simulator's walk.",
  "runs": [
   {
    "logged": "2026-11-30",

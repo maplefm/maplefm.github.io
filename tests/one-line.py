@@ -1,4 +1,4 @@
-"""One copy, one line (Adam, Dec 2 2026). Emerald Earrings with +1 crit damage alone sold near 70K; ones with +1 crit
+"""One copy, one line (owner, Dec 2 2026). Emerald Earrings with +1 crit damage alone sold near 70K; ones with +1 crit
 damage and 8 LUK sold near 900K, and both sat in the "+1 Crit Damage" line, which then read 233K off sales from 100K
 to 990K. A copy the scrolls gave another stat belongs to that stat's line only. Runs the real board on made-up scans.
 Run: python3 tests/one-line.py"""

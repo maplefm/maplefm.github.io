@@ -25,7 +25,7 @@ try: _PAY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__
 except Exception: _PAY = {}
 OFF_TAGS = {str(t)[:4] for t in _PAY.get("unpaid_tags") or []}
 OFF_NAMES = {str(n) for n in _PAY.get("off_ladder_names") or []}
-# scanner tag -> the ladder name its scans count under (Dec 1 2026, Adam: the Partner's sales go on Maya; still never paid)
+# scanner tag -> the ladder name its scans count under (Dec 1 2026, the owner: the Partner's sales go on Maya; still never paid)
 RANK_AS = {str(k)[:4]: str(v) for k, v in (_PAY.get("rank_as") or {}).items()}
 OLDOWN = "2e55a9a5"   # the owner's old scanner name, as a fingerprint; its days fold into Maya
 

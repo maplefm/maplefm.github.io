@@ -1,7 +1,7 @@
 """Nov 30 2026 payout audit fixes, run through tools/credits.py on made-up scans:
 1. Hover pay is for equipment only: from pay.json hover_equip_from on, only the first real read of an equip with
    slots (its slots and a stat) earns; a scroll's success rate or a potion earns nothing. Before that date, as before.
-2. pay.json same_person joins scanner tags Adam confirmed are one person: one name, and they never verify each other.
+2. pay.json same_person joins scanner tags the owner confirmed are one person: one name, and they never verify each other.
 Run: python3 tests/pay-fixes.py"""
 import datetime, json, os, subprocess, sys, tempfile
 from zoneinfo import ZoneInfo
