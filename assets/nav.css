@@ -215,3 +215,9 @@ body.snf .hsearch{top:var(--snfh,52px)!important;transition:top .2s ease}
   body.sheet .sitenav .sn-links{display:none}
 }
 @media (max-width:700px) and (prefers-reduced-motion:reduce){.sitenav.sn-pin{transition:none}}
+/* No plain underlined text links (owner, Dec 3 2026): a link in a sentence is a small rounded button */
+a.lk.lk,p.foot a:not([class]){display:inline-block;max-width:100%;text-decoration:none;font-weight:700;color:var(--accent,#6d3fd1);background:color-mix(in srgb,currentColor 10%,transparent);border:1px solid color-mix(in srgb,currentColor 28%,transparent);border-radius:999px;padding:0 8px 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+a.lk.lk:hover,p.foot a:not([class]):hover{border-color:var(--accent,#6d3fd1);text-decoration:none}
+/* dark mode: the accent turns light lavender, so the lit menu button gets dark text to stay readable */
+:root[data-theme="dark"] .sitenav .sn-links a[aria-current="page"]{color:#1b1430}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sitenav .sn-links a[aria-current="page"]{color:#1b1430}}

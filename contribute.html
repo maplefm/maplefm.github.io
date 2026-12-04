@@ -187,7 +187,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
 </style>
-<link rel="stylesheet" href="/assets/nav.css?v=12"><style>.sitenav .sn-brand{color:#fff3c4}.sitenav .sn-brand b{color:var(--gold-hi)}.sitenav.sn-pin{--bg:var(--bg1);--line:rgba(255,255,255,.12)}</style></head>
+<link rel="stylesheet" href="/assets/nav.css?v=13"><style>.sitenav .sn-brand{color:#fff3c4}.sitenav .sn-brand b{color:var(--gold-hi)}.sitenav.sn-pin{--bg:var(--bg1);--line:rgba(255,255,255,.12)}</style></head>
 <body>
 <div class="wrap">
   <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn" aria-current="page"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
@@ -353,7 +353,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       <div><b>Hover equips</b><p>Hover an equip's icon for a second so its stats are read. That pays the most: 2 credits each at 10K and up.</p></div>
       <div><b>Claim Friday</b><p>Every Friday the Club FM bot sends your mesos for the week before. One tap to claim, within 7 days.</p></div>
     </div>
-    <p class="note" style="margin:10px 0 0"><a href="/how-it-works.html">How Club FM works</a> · <a href="/guides/scan-and-earn/">Scanning guide</a></p>
+    <p class="note" style="margin:10px 0 0"><a class="lk" href="/how-it-works.html">How Club FM works</a> · <a class="lk" href="/guides/scan-and-earn/">Scanning guide</a></p>
   </section>
 
   <section class="card folds" aria-label="More">
@@ -403,7 +403,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 <template id="tpl-sec">
     
     <ol class="steps">
-      <li><b>Nothing hidden.</b> No .exe. Plain Python files you can read in Notepad, full source on <a href="https://github.com/maplefm/maplefm.github.io/tree/main/download/source" target="_blank" rel="noopener">GitHub</a>.</li>
+      <li><b>Nothing hidden.</b> No .exe. Plain Python files you can read in Notepad, full source on <a class="lk" href="https://github.com/maplefm/maplefm.github.io/tree/main/download/source" target="_blank" rel="noopener">GitHub</a>.</li>
       <li><b>Official installers only.</b> Python and Tesseract through Windows' own installer, or from python.org and Tesseract's official releases. Nothing else.</li>
       <li><b>Stays in its folder.</b> Never opens your other files, browsers, passwords or game files.</li>
       <li><b>No login needed to scan.</b> Prices go up under a random ID and your chosen name, or Guest. Discord sign in is only for pay.</li>
@@ -432,7 +432,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function M(n) { n = Math.round(n || 0); return n >= 1e6 ? (Math.round(n / 1e4) / 100) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n.toLocaleString("en-US"); }
   function num(n) { return Math.round(n || 0).toLocaleString("en-US"); }
-  // the meso icon after every meso amount (Adam, Nov 30): amounts in tiles get class mz directly; amounts inside
+  // the meso icon after every meso amount (owner, Nov 30): amounts in tiles get class mz directly; amounts inside
   // sentences ("600K mesos", "31,818 mesos") are found and wrapped here
   var MZRE = /(\d[\d,]*(?:\.\d+)?[KM]?)(?= (?:crew )?mesos\b)/g;
   function mzify(root) {

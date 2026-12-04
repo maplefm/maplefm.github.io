@@ -7,7 +7,7 @@
     a.className = "hsb hs" + side; a.setAttribute("role", "button"); a.setAttribute("aria-label", side === "l" ? "Scroll left" : "Scroll right");
     var i = document.createElement("i"); i.textContent = side === "l" ? "‹" : "›"; a.appendChild(i);
     a.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); el.scrollBy({ left: (side === "l" ? -1 : 1) * Math.max(140, el.clientWidth * 0.7), behavior: "smooth" }); });
-    // with a mouse, resting on an arrow slides the row that way until the pointer leaves (Adam, Dec 3 2026)
+    // with a mouse, resting on an arrow slides the row that way until the pointer leaves (owner, Dec 3 2026)
     if (window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches) {
       var raf = 0, last = 0;
       var step = function (t) { var dt = last ? Math.min(48, t - last) : 16; last = t; el.scrollLeft += (side === "l" ? -1 : 1) * dt * 0.45; raf = requestAnimationFrame(step); };

@@ -335,7 +335,7 @@
     // each one costs its kill time, or BLOCK seconds of stepping around it when killing it takes longer, and gives its
     // EXP only when it dies within that. The map's entry names it (h.slow) so players know what's in the way.
     var HIT_BAR = 0.8, KILL_BAR = 8, BLOCK = 12;
-    // walking, checked against Adam's real runs (data/trainruns.json, set by the training page): each run's real time
+    // walking, checked against the owner's real runs (data/trainruns.json, set by the training page): each run's real time
     // between kills over a whole session, town trips for potions included, over what the model said. Ranged and melee
     // are calibrated apart, since a ranged class reaches the next monster sooner. 1 (the simulator as is) until a run
     // of that kind exists.

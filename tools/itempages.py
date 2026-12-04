@@ -177,7 +177,8 @@ h2{position:relative;padding-left:12px}h2::before{content:"";position:absolute;l
 .sg{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:10px 12px}.sg b{display:block;font-size:1.35rem;font-weight:900;line-height:1.1}.sg span{color:var(--muted);font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
 .sg.key{border-color:var(--accent);background:linear-gradient(0deg,rgba(109,63,209,.10),rgba(109,63,209,.10)),var(--panel2)}.sg.key b{color:var(--accent)}
 .ctaw{margin:18px 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}.ctaw .watchnote{flex-basis:100%;font-size:.85rem;color:var(--muted)}.ctaw .watchnote:empty{display:none}
-.watchbtn{display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-weight:800;font-size:1rem;line-height:1.2;color:var(--accent);background:transparent;border:2px solid var(--accent);padding:8px 16px;border-radius:999px;cursor:pointer;white-space:nowrap}.watchbtn:hover{background:var(--soft,rgba(109,63,209,.12))}.watchbtn[aria-pressed="true"]{background:var(--accent);color:#fff}.cta{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;font-weight:800;text-decoration:none;padding:10px 18px;border-radius:999px}.cta span{font-size:1.1rem}
+.watchbtn{display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-weight:800;font-size:1rem;line-height:1.2;color:var(--accent);background:transparent;border:2px solid var(--accent);padding:8px 16px;border-radius:999px;cursor:pointer;white-space:nowrap}.watchbtn:hover{background:var(--soft,rgba(109,63,209,.12))}.watchbtn[aria-pressed="true"]{background:var(--accent);color:#fff}.cta{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;font-weight:800;text-decoration:none;padding:10px 18px;border-radius:999px}
+@media (prefers-color-scheme:dark){.cta{color:#1b1430}}.cta span{font-size:1.1rem}
 .mobrow{display:flex;align-items:center;gap:10px}.mobpic{width:40px;height:40px;object-fit:contain;flex:none}
 @media (max-width:520px){.dr{grid-template-columns:78px 1fr auto 54px;gap:8px;font-size:.85rem}}
 #q{width:100%;box-sizing:border-box;font:600 1.05rem Inter,system-ui,sans-serif;padding:12px 14px;margin:14px 0 8px;border:3px solid var(--accent);border-radius:14px;background:var(--bg);color:var(--ink)}
@@ -195,9 +196,23 @@ h2{position:relative;padding-left:12px}h2::before{content:"";position:absolute;l
 .pbrand b{color:var(--accent,#6a3df0);font-weight:800}
 @media (max-width:560px){.pbrand{float:none;display:flex;width:max-content;margin:0 0 10px}}
 @media (max-width:420px){td.n .chg{display:block;margin-top:2px}table td,table th{padding:6px 5px}}
-/* links in text are buttons, not underlined web links (Adam, Dec 3 2026) */
-main .card a:not([class]):not(:has(div,b,small,img,span)){text-decoration:none;font-weight:700;color:var(--accent);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 9px 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+/* links in text are buttons, not underlined web links (owner, Dec 3 2026) */
+main .card a:not([class]){text-decoration:none}
+main .card a:not([class]):not(:has(div,b,small,img,span)){display:inline-block;max-width:100%;text-decoration:none;font-weight:700;color:var(--accent);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 9px 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 main .card a:not([class]):not(:has(div,b,small,img,span)):hover{border-color:var(--accent);background:#fff}
+main .card table a:not([class]){background:none;border:0;border-radius:0;padding:0;color:var(--ink,#22183d)}
+main .card table a:not([class]):hover{color:var(--accent);background:none}
+main .card table small a:not([class]){color:var(--accent);font-weight:600}
+main .card table.rows tr{position:relative}
+main .card table.rows tr:hover td{background:var(--panel2,#f7f2ff)}
+main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{content:"";position:absolute;inset:0}
+main .card table.rows small a,main .card table.rows td:not(:first-child) a{position:relative;z-index:1}
+main .card table.rows td:first-child>a:first-child img{vertical-align:-6px;margin-right:4px}
+.backrow{display:flex;align-items:center;gap:8px;min-width:0;margin:4px 0 10px}
+.backchip{flex:none;display:inline-flex;align-items:center;gap:6px;padding:6px 14px 6px 11px;border-radius:999px;background:var(--panel2,#efe6ff);border:1px solid var(--line2,#e3d6f7);color:var(--accent,#4a23a3);font:800 .88rem Inter,system-ui,sans-serif;text-decoration:none}
+.backchip::before{content:"";width:7px;height:7px;border-left:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin-right:1px}
+.backchip:hover{border-color:var(--accent,#6d3fd1)}
+@media (max-width:640px){.backchip .bk{display:none}.backchip{font-size:.82rem;padding:5px 12px 5px 10px}}
 main .card h1 a:not([class]),main .card h2 a:not([class]),main .card h3 a:not([class]){background:none;border:0;padding:0}
 main .card .mchip>a:first-child{background:none;border:0;border-radius:0;color:var(--ink);padding:4px 10px}
 main .card .mchip>a:first-child:hover{text-decoration:none;background:var(--panel2,#f3ecff)}
@@ -220,10 +235,12 @@ def fit_title(*parts, cap=60):
     return parts[0]
 
 def crumbs_html(cr):
-    """Prices › All items › Work Gloves: where this page sits, each step a link back"""
+    """The back chip: Back to All items on an item page, the page you came from once trail.js runs"""
     if not cr: return ""
-    parts = [f'<a href="{u}">{html.escape(n)}</a>' for n, u in cr[:-1]] + [f'<span aria-current="page">{html.escape(cr[-1][0])}</span>']
-    return '<nav class="crumbs" aria-label="You are here">' + ' <i>›</i> '.join(parts) + '</nav>'
+    # one back chip, the same as map, monster and quest pages (design D, Dec 3 2026): it goes to the list this page sits
+    # in; assets/trail.js points it at the page you came from instead. The full trail stays in the JSON-LD for search.
+    n, u = cr[-2] if len(cr) > 1 else ("Prices", "/")
+    return f'<nav class="backrow" aria-label="Back"><a class="backchip" href="{u}"><span class="bk">Back to </span>{html.escape(n)}</a></nav>'
 
 
 # items with no icon anywhere (i/missing.json, kept by tools/iconmirror.py) get an empty icon box, not a broken image
@@ -245,7 +262,7 @@ def page0(title, desc, canon, body, ld=None, og=None, active="items", crumbs=Non
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{t}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=12"><link rel="stylesheet" href="/assets/nav.css?v=10"><link rel="stylesheet" href="/assets/pages.css?v=2">{ld or ''}</head><body><main>
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=13"><link rel="stylesheet" href="/assets/nav.css?v=13"><link rel="stylesheet" href="/assets/pages.css?v=3">{ld or ''}</head><body><main>
 {NAV(active)}
 {crumbs_html(crumbs)}{body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
 </main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
@@ -359,11 +376,11 @@ def guide_html(name, g, page_of):
         mob = lambda n: (f'<a href="/monster/{BSLUG[n]}/">{html.escape(n)}</a>' if n in BSLUG else html.escape(n))
         mp = lambda n: f'<a href="/map/{MSLUG[n]}/">{html.escape(n)}</a>' if n in MSLUG else html.escape(n)
         get += "<h3 class=\"dropby\">Dropped by</h3>"
-        get += "<table>" + "".join(f"<tr><td><div class=\"mobrow\">{pic(d[0])}<div><b>{mob(d[0])}</b>{f' <small>Lv {d[1]}</small>' if d[1] else ''}<br><small>{' · '.join(x for x in [mp(d[4]) if d[4] else '', 'only while on the quest' if d[5] else ''] if x)}</small></div></div></td><td class=n>{(str(d[2]) + '%') if d[2] is not None else ''}</td></tr>" for d in g["d"]) + "</table>"
+        get += "<table class=\"rows\">" + "".join(f"<tr><td><div class=\"mobrow\">{pic(d[0])}<div><b>{mob(d[0])}</b>{f' <small>Lv {d[1]}</small>' if d[1] else ''}<br><small>{' · '.join(x for x in [mp(d[4]) if d[4] else '', 'only while on the quest' if d[5] else ''] if x)}</small></div></div></td><td class=n>{(str(d[2]) + '%') if d[2] is not None else ''}</td></tr>" for d in g["d"]) + "</table>"
     for x in g.get("g") or []:
         get += f'<p class="rc">{"Given by the NPC during" if x[2] == "given" else "Reward from the quest"} {qlink(x[0], x[1])}</p>'
     if g.get("s"):
-        get += "<table>" + "".join(f"<tr><td><b>{npc_link(x[0])}</b><br><small>Sold by NPC{(' · ' + html.escape(x[1])) if x[1] else ''}</small></td><td class=n>{(full(x[2]) + ' ' + html.escape(x[3])) if x[3] else '<span class="mz">' + full(x[2]) + '</span>'}</td></tr>" for x in g["s"]) + "</table>"
+        get += "<table class=\"rows\">" + "".join(f"<tr><td><b>{npc_link(x[0])}</b><br><small>Sold by NPC{(' · ' + html.escape(x[1])) if x[1] else ''}</small></td><td class=n>{(full(x[2]) + ' ' + html.escape(x[3])) if x[3] else '<span class="mz">' + full(x[2]) + '</span>'}</td></tr>" for x in g["s"]) + "</table>"
     for x in g.get("r") or []:
         get += f'<p class="rc">From {html.escape(x[0])}{f" ({x[1]}%)" if x[1] is not None else ""}{(" · during " + html.escape(x[2])) if x[2] else ""}</p>'
     if not get and g.get("t"):
@@ -834,7 +851,7 @@ def main():
         others += "".join(f' · <a href="{to}">{html.escape(name)}</a>' for to, name in MOVED.values())
         body = (f'<div class="card"><h1>MapleStory Classic {html.escape(what)}</h1><p class="sub">{len(lst)} items · updated {when}</p><p>{html.escape(intro)} '
                 f'Typical prices from watched Free Market sales, most traded first.</p>'
-                f'<table><tr><th>Item</th><th>Typical, mesos</th><th>Sales seen</th></tr>{trs}</table>'
+                f'<table class="rows"><tr><th>Item</th><th>Typical, mesos</th><th>Sales seen</th></tr>{trs}</table>'
                 f'<p class="note" style="margin-top:14px">More prices: {others} · <a href="/items/">All items</a> · <a href="/">Live board</a></p></div>')
         d = os.path.join(out, "items", hs); os.makedirs(d, exist_ok=True)
         title = f"MapleStory Classic {what} · Club FM"

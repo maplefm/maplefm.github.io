@@ -1,4 +1,4 @@
-// GET /buyer/focus (Nov 30 2026): the item names Adam picks, exactly as the site shows them, [] when empty, no key.
+// GET /buyer/focus (Nov 30 2026): the item names the owner picks, exactly as the site shows them, [] when empty, no key.
 // Setting the list (admin) takes only real item names.
 import { buyerFocus, buyerFocusSet } from "../worker/src/index.js";
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };

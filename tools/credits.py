@@ -141,7 +141,7 @@ GAP_MIN = 5                             # goes unread (unread that hour on GAP_M
 GAPS = {}                               # "room|channel" -> 24 counts of days unread at that Eastern hour
 GAP_FROM = 0                            # pay.json gap_from (a date): never applied to anything earned before it
 GAP_UNTIL = 0                           # pay.json gap_until (a date): never applied to anything earned from it on (0: no end).
-                                        # Adam ended the 1.5x on Nov 30 2026; weeks before keep what they earned
+                                        # the owner ended the 1.5x on Nov 30 2026; weeks before keep what they earned
 ROOMNUM = re.compile(r"^FM(\d{1,2})$")
 
 def is_gap(key, t):
@@ -360,7 +360,7 @@ def payout(rows, pool, start=None):
     meso = start is not None and meso_week(start)
     if meso:
         # mesos: the meso rate and weekly most, worked out in dollar terms only to turn into mesos on the server.
-        # The weekly budget (Ko-fi led, Adam Nov 30 2026: at most $250 worth of mesos a week until support grows) is
+        # The weekly budget (Ko-fi led, the owner Nov 30 2026: at most $250 worth of mesos a week until support grows) is
         # reported here but applied by the Worker at payday, across scanning and crew pay together.
         rate, wcap, dcap = float(MESO.get("rate_per_100") or 0), float(MESO.get("weekly_cap") or 0), 0.0
         gate = MESO.get("earners_from") and str(start) >= str(MESO["earners_from"]) and EARNERS is not None
@@ -410,7 +410,7 @@ if __name__ == "__main__":
         for k, v in (load(sys.argv[5], {}) or {}).items():
             if str(k).startswith("stream:"): EARN_STREAMS.add(str(k).lower())
             if isinstance(v, str) and v: LINKS[str(k)] = v
-    # pay.json same_person: scanner tags Adam has confirmed are one person, for scanners not linked to one account
+    # pay.json same_person: scanner tags the owner has confirmed are one person, for scanners not linked to one account
     for k, v in (pool.get("same_person") or {}).items():
         if isinstance(v, str) and v: LINKS.setdefault(str(k)[:4], v)
     if len(sys.argv) > 4:

@@ -27,7 +27,7 @@ except Exception:
 SITE = "https://maplefm.gg"
 BIG = 250000          # an equip sale has to reach this (and 3x its typical) to count as well above usual
 MAX_SALES = 8         # per run, the biggest ones
-# Live sale posts are surprises only (Adam, Nov 29 2026: show people are scanning without flooding the Discord):
+# Live sale posts are surprises only (owner, Nov 29 2026: show people are scanning without flooding the Discord):
 SUR_ABOVE = 1.75      # sold at 1.75x its typical or more (equips: 3x and BIG or more, since rolls price far above clean)
 SUR_MIN = 50000       # and worth at least this
 REC_OVER = 1.10       # a record: 10% over the highest sale of the item we've seen, for an item with REC_SALES+ sales
@@ -828,7 +828,7 @@ def kofi_week(st):
 # The flip must still be positive after the 5% fast-sale cut; PING_CAP and ITEM_CAP keep the channel from flooding.
 DEAL_MIN, DEAL_OFF, DEAL_FAST, DEAL_WIN = 1, 0.25, 0.05, 12 * 60
 PING_CAP = 12   # Mega Deals pings one scanner's catches can trigger per day
-# Discord only pings a deal worth the trip (Adam, Dec 1 2026, a stopgap until the new pricing sets the bar): at least
+# Discord only pings a deal worth the trip (owner, Dec 1 2026, a stopgap until the new pricing sets the bar): at least
 # 10,000 mesos of flip and 25% under typical. Smaller deals still go to the deal feed the board's Mega Deals tab
 # reads, marked ping false, and never count toward the item or scanner caps.
 PING_FLIP_MIN = 10000
@@ -887,7 +887,7 @@ def job_deals(data_dir, summary_path, state_path):
     partner = partner_names(data_dir)
     def may_ping(who):
         k = f"{day}|{str(who).lower()}"
-        # the partner has no daily cap (Adam, Dec 1 2026): he is the main scanner and never paid, and his 12th deal at
+        # the partner has no daily cap (owner, Dec 1 2026): he is the main scanner and never paid, and his 12th deal at
         # 01:53 UTC left Mega Deals silent for the rest of the day
         if str(who).lower() in partner: return True
         return str(who).lower() in trust and pinged.get(k, 0) < PING_CAP

@@ -1482,7 +1482,7 @@
           it.capped = true; it.cappedN = askLow.length; it.basis = "asks";
         }
       }
-      // New pricing, shadow week (Adam OK'd Dec 1 2026; plan in project doc claude/typical-price-2026-12-01.md). Worked
+      // New pricing, shadow week (the owner OK'd Dec 1 2026; plan in project doc claude/typical-price-2026-12-01.md). Worked
       // out beside the old typical and kept in the private summary only ("v2"); nothing shows it until the switch.
       if (it.cat !== "Weapons" && it.cat !== "Equips") it.v2 = priceV2(it, now, sellerLast, itemLast);
       else if (PUMP_BUILD) it.v2k = v2keys(it, now, sellerLast, itemLast);   // equips: priced per grade when the summary is made (equipV2)
@@ -3429,7 +3429,7 @@
       // only stats a scroll for this slot can add get a ladder (the game's scroll table); a glove's natural +1 crit
       // isn't a scroll job, so it stays with the copy's attack grade
       var sk = up.filter(function (k) { return !scrollable || scrollable[k]; }); if (!sk.length) sk = up;
-      // one copy, one line (Adam, Dec 2 2026): a copy with +1 crit damage and 8 LUK is an 8 LUK copy and shows only
+      // one copy, one line (owner, Dec 2 2026): a copy with +1 crit damage and 8 LUK is an 8 LUK copy and shows only
       // there, never also under crit, where its price would sit beside copies that have the crit alone (Emerald
       // Earrings' +1 Crit Damage line ran 100K to 990K). Crit gives way to any other stat the scrolls added. Between
       // other stats: attack first, then STR, DEX, INT and LUK, then accuracy, avoid, speed and jump, then HP, MP and
@@ -3505,7 +3505,7 @@
   // /price, which price by the ladder's grades, never disagree with it. A box shows the cheapest listing up now (Listed
   // now) or the middle sale (Sold). Collapsed until opened; open or closed and Listed now or Sold remembered here.
   // Price by stat shows only once its button is tapped on this card (or a stat search lands here); the boxes follow the
-  // card's tab: Where to buy shows what's listed now, Recent sales what sold (Nov 30 2026, Adam)
+  // card's tab: Where to buy shows what's listed now, Recent sales what sold (Nov 30 2026, the owner)
   var STATSEL = {}, PBSHOW = "";
   function pbMode() { return state.list === "sales" ? "sold" : "list"; }
   function statSel(i) { var s0 = STATSEL[i.item]; return s0 && s0.at === ladStamp(i) ? s0 : null; }
@@ -3573,7 +3573,7 @@
   if (/[?&]pbsdebug=1/.test(location.search)) window.__pbs = function (n) { var i = D.byName[n], L = ladderOf(i); return { base: fullBase(n), m: statModel(i, L), raw: [].concat(i.sales, i.buy).filter(function (l) { return l.x; }).map(function (l) { return { u: l.u, x: l.x, s: l.s, sold: i.sales.indexOf(l) >= 0 }; }) }; };
   function missKey(i, L, xx) { var b = fullBase(i.item).s, k = L.wep ? L.key : b.CRITDMG > 0 ? "CRITDMG" : b.CRIT > 0 ? "CRIT" : null; return !!(k && typeof xx[k] !== "number"); }
   function med(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; }
-  // Price by stack (Adam, Nov 30 2026): crates, coupons and megaphones sell one at a time and in stacks (a crate's
+  // Price by stack (owner, Nov 30 2026): crates, coupons and megaphones sell one at a time and in stacks (a crate's
   // stack is 11), at different prices each. One box per size, the way Price by stat has one per stat: the cheapest
   // each listed now and how many, or the middle sale when none are up. A tap shows only that size in Where to buy
   // and Recent sales.
@@ -3619,7 +3619,7 @@
       var on = !!(sel && sel.id === g.id), b = el("button", "pbx" + (on ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", on);
       b.appendChild(el("span", "pbn", g.label));
       var au = g.asks.map(function (l) { return l.u; }), su = g.sold.map(function (l) { return l.u; });
-      // a stack sells whole (Adam, Nov 30): its price is the stack's, with the price each underneath
+      // a stack sells whole (owner, Nov 30): its price is the stack's, with the price each underneath
       if (au.length) { var lo = Math.min.apply(null, au); b.appendChild(money(lo * g.q, "pbp")); b.appendChild(el("small", null, (g.q > 1 ? short(lo) + " each · " : "") + au.length + " listed")); }
       else if (su.length) { var md = med(su); b.appendChild(money(md * g.q, "pbp")); b.appendChild(el("small", su.length < 3 ? "thin" : null, (g.q > 1 ? short(md) + " each · " : "") + (su.length < 3 ? "only " : "") + su.length + " sold, none listed")); }
       b.addEventListener("click", function () {
@@ -4933,7 +4933,7 @@
   function listRow(i, x, mode, LD) {
     var buy = mode === "buy";
     var li = el("div", "li" + (buy && (x.st === "gone" || x.st === "sold") ? " gone" : buy && x.st === "old" ? " stale" : ""));
-    // a small stack (crates in 11s) sells whole: its price leads, with the price each under it (Adam, Nov 30 2026)
+    // a small stack (crates in 11s) sells whole: its price leads, with the price each under it (owner, Nov 30 2026)
     var whole = !(x.n > 1) && x.q > 1 && x.q < 50;
     var p = el("div", "p"); p.appendChild(money(whole ? x.p : x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
     li.appendChild(el("span", "lq", whole ? "1 stack" : fmt(x.n > 1 ? 1 : x.q || 1)));
@@ -5153,7 +5153,7 @@
     var buyRows = buyList(i, SSEL);
     // the card leads with Where to buy (owner's pick, Nov 28 2026: option A). Sorting is by its column headings, the
     // way a spreadsheet sorts: Price first, cheapest first, with shops whose room was read ahead of the rest
-    // Two tabs, one list at a time (Adam, Nov 30 2026): Where to buy, every time a card opens, and Recent sales. A
+    // Two tabs, one list at a time (owner, Nov 30 2026): Where to buy, every time a card opens, and Recent sales. A
     // Discord sale link opens on Recent sales.
     // Recent sales shows one sale once: the same seller, item and price within 10 minutes is one sale, however many
     // scanners saw it (the Partner's Steel Slain at 320K came in four times on Nov 21)
@@ -5201,7 +5201,7 @@
     } else {
       // a stack sells whole: when the cheapest is a stack, Cheapest now is what that stack costs, and says so
       if (cheap) { var cw = !(cheap.n > 1) && cheap.q > 1 && cheap.q < 50; hstat((cw ? "Cheapest now · stack of " + cheap.q : "Cheapest now") + " · " + ago(cheap.t), cw ? cheap.p : cheap.u, "good", "Last seen " + ago(cheap.t) + ". " + (cw ? short(cheap.u) + " each. " : "") + sname(cheap) + (where(cheap) ? ", " + where(cheap) : "")); }
-      // the three numbers (Adam OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
+      // the three numbers (the owner OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
       // price under which it is a good buy. Items still on the old typical keep that one number.
       if (i.v2 && i.v2.live && i.typ) {
         hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
@@ -5988,7 +5988,7 @@
     $("alert-new").hidden = true; clearInterval(titleTimer); document.title = baseTitle;
     // the row clicked, or the best deal when the headline was clicked
     var row = e.target.closest && e.target.closest(".alert-row[data-k]");
-    // the headline opens the Mega Deals tab (Adam, Dec 1 2026); a row still opens that listing in Best deals
+    // the headline opens the Mega Deals tab (owner, Dec 1 2026); a row still opens that listing in Best deals
     if (!row) { openMega(); var mv = $("mega-view"); if (mv && mv.scrollIntoView) mv.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     var r = ALERTHOT[+row.dataset.k];
     state.tab = "deals"; state.dK = "gap"; state.dDir = -1;
@@ -6144,7 +6144,7 @@
     }).catch(function () {});
   }
   function paidOf(name) { return PAIDOUT && PAIDOUT[String(name || "").toLowerCase()] || 0; }
-  // Dec 1 2026 (Adam): the ranks no longer show what anyone was paid
+  // Dec 1 2026 (owner): the ranks no longer show what anyone was paid
   function paidTxt(name) { return ""; }
   // ---------- the live leaderboard on the left: every scanner, first to last. Rows are kept between renders and
   // slide to their new place when the order changes, so a climb is seen rather than just read.
@@ -6585,7 +6585,7 @@
       if (j && j.listings > 0) { LIFE = j; LIVE_ADD.life = 0; LIVE_ADD.lifeBase = j.listings; renderStats(); }
     });
   }
-  // Live counters (Adam, Nov 30 2026): listings scanned and for sale now roll up as fresh scans land, between the
+  // Live counters (owner, Nov 30 2026): listings scanned and for sale now roll up as fresh scans land, between the
   // 5-minute reloads of the real totals. A new listing from the fast lane adds one to each; the next real totals
   // replace the running count, never jumping below a number already shown.
   var LIVE_ADD = { life: 0, lifeBase: 0, active: 0, board: null }, STATSHOWN = {}, STATBASE = {}, STATPILL = {};

@@ -2,10 +2,10 @@
 // and the 10,000-scanner simulation all run the same code.
 //
 // Each crew member's base pay that week (dollar terms, before the weekly pool) pays shares up their line: the next
-// active person above earns 10%, the next 5% (depth 2, Adam's call after the outside review; deeper levels would keep
+// active person above earns 10%, the next 5% (depth 2, the owner's call after the outside review; deeper levels would keep
 // halving). Inactive people are skipped (compression) and don't use up a level. Width unlocking depth (1 active
 // recruit earns 2 levels, 2 earn 4, 3 earn 6, 4+ all) is kept as a switch, off.
-// The owner and the Partner use up their level but never earn (their share stays with Adam). A flagged link stops
+// The owner and the Partner use up their level but never earn (their share stays with the owner). A flagged link stops
 // shares crossing it; a held link (under 2 weeks old) puts them in a hold bucket that pays once the link clears
 // (worked out as if it had cleared, so held weeks are paid in full later, not lost).
 // All shares from one scanner add up to less than 20% of their pay, so crew pay is under 20% of base pay at any size.
@@ -16,16 +16,16 @@ export const CREW_DEFAULTS = {
   first: 0.10,            // the share the next active person earns; each level after earns half the one before
   activeCredits: 500,     // your own credits that week to count as active
   holdDays: 14,           // a new link pays into a hold bucket for this long
-  newDiscordDays: 7,      // a recruit whose Discord account was this new when they joined is flagged for Adam
+  newDiscordDays: 7,      // a recruit whose Discord account was this new when they joined is flagged for the owner
   countDays: 3,           // a recruit counts (pays shares, is a leg) after this many separate scanning days
-  slice: 50,              // crew pay's own weekly pool, in dollar terms (Adam, Nov 30): what it doesn't use goes back to
+  slice: 50,              // crew pay's own weekly pool, in dollar terms (owner, Nov 30): what it doesn't use goes back to
                           // scanning pay; if crews earn more, crew pay alone is scaled down. Solos are never cut for crews.
-  legs: false,            // width unlocks depth; off (Adam, Nov 30): with 2 levels everyone active earns both
+  legs: false,            // width unlocks depth; off (owner, Nov 30): with 2 levels everyone active earns both
   // switches, all off now (null): set a number in pay.json crew with its own start date to turn one on
   weeklyMost: null,       // most crew pay one person earns in a week (dollar terms)
   match: null,            // crew pay at most this many times your own base pay
   budgetShare: null,      // all crew pay together at most this share of the week's base pay
-  depth: 2,               // pay this many levels down: 10% and 5% (Adam, Nov 30, after the outside review)
+  depth: 2,               // pay this many levels down: 10% and 5% (owner, Nov 30, after the outside review)
 };
 export function unlockDepth(legs) { return legs <= 0 ? 0 : legs === 1 ? 2 : legs === 2 ? 4 : legs === 3 ? 6 : Infinity; }
 

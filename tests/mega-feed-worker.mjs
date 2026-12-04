@@ -11,7 +11,7 @@ ok("a holder gets the deals, newest first", r.status === 200 && j.deals.length =
 ok("older than a day left out", !j.deals.some((d) => d.item === "Old"), j);
 ok("who caught it stays private", !("by" in j.deals[0]) && !("key" in j.deals[0]), j.deals[0]);
 ok("never cached in a shared cache", r.headers.get("Cache-Control") === "private, no-store");
-// every deal of the day shows, the small ones Discord never pinged included (Adam, Dec 2 2026: 184 in a day, the tab cut off at 80)
+// every deal of the day shows, the small ones Discord never pinged included (owner, Dec 2 2026: 184 in a day, the tab cut off at 80)
 const many = Array.from({ length: 200 }, (_, k) => ({ t: NOW - 60 - k, key: "k" + k, item: "Item " + k, s: "S", p: 100, q: 1, where: "", flip: 500, off: 0.3, typ: 150, roll: "", by: "P", ping: false }));
 r = await megaFeed(req(), env, { acct: { kofiTotal: 1e9 }, feed: many, now: NOW }); j = await r.json();
 ok("all 200 of a day's deals show, unpinged ones too", j.deals.length === 200, j.deals.length);

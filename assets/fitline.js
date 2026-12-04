@@ -1,4 +1,4 @@
-// Names stay on one line (Adam, Dec 3 2026). In a list table the name column doesn't wrap. When the table would be
+// Names stay on one line (owner, Dec 3 2026). In a list table the name column doesn't wrap. When the table would be
 // wider than its box, all its names shrink together, a half pixel at a time, down to 80% of their size, so the rows
 // still match. Only a name that won't fit even then goes to a second line. Names are never cut short.
 (function () {
