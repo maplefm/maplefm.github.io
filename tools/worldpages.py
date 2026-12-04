@@ -203,6 +203,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     up = trail[-2] if len(trail) > 1 else None
     detail = path.count("/") == 3
     nav = f'<a class="backchip" href="{up[1]}"><span class="bk">Back to </span>{E(up[0])}</a>' if up and detail else ''
+    body = body.replace('.gif" alt="', '.gif" onerror="this.remove()" alt="')   # a monster with no picture on file: no broken frame
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
@@ -524,7 +525,7 @@ def build(world, guide, summary, notes, out):
                 for q, c in qneed.get(i, []):
                     if q["id"] not in seen_h: seen_h.add(q["id"]); hq.append(((1, DROPPERS.get(i, 99), q["lv"]), q, f"Bring {itempages.shown(i)} ×{c:,} · from {n}"))
         hq = [(q, why) for _, q, why in sorted(hq, key=lambda x: x[0])]
-        hunt_h = ("<h2>Quests that hunt here</h2><ul>" + "".join(f"<li>{qlink(q)} <small>· {('Lv ' + str(q['lv']) + '+ · ') if q['lv'] else ''}{E(why)}</small></li>" for q, why in hq[:10]) + "</ul>"
+        hunt_h = ("<h2>Quests that hunt here</h2><ul class=\"rows\">" + "".join(f"<li>{qlink(q)} <small>· {('Lv ' + str(q['lv']) + '+ · ') if q['lv'] else ''}{E(why)}</small></li>" for q, why in hq[:10]) + "</ul>"
                   + (f'<p class="note">{len(hq) - 10} more on the monster pages.</p>' if len(hq) > 10 else "")) if hq else ""
         if q_here: qh = "<h2>Quests that start here</h2><ul>" + "".join(f"<li>{qlink(q)} <small>· {('Lv ' + str(q['lv']) + '+ · ') if q['lv'] else ''}from {E(q['g'])}</small></li>" for q in sorted(q_here, key=lambda q: q["lv"])) + "</ul>"
         rec_br = [x for x in (notes or {}).get("brackets") or [] if any(y.get("map") == p for y in x.get("picks") or [])]
@@ -584,8 +585,9 @@ def build(world, guide, summary, notes, out):
         if not homes.get(n) and mb.get("region"):
             wh = f'<h2>Where to find it</h2><p>{E(mb["region"])}. The exact maps go up once the region is mapped.</p>'
         if drops.get(n):
-            dr = f"<h2>Drops <small>{len(drops[n])}, highest price first</small></h2><table class=\"rows\"><tr><th>Item</th><th>Rate</th><th>Sells for</th></tr>" + "".join(
-                f'<tr><td>{ilink(i)}{live(i)}{" <small>(only while on the quest)</small>" if qo else ""}</td><td>{f"{r:g}%" if r is not None else ""}</td><td class="n">{mzs(PRICE[i]) if i in PRICE else ""}</td></tr>'
+            hasrate = any(r is not None for _, r, _ in drops[n])
+            dr = f"<h2>Drops <small>{len(drops[n])}, highest price first</small></h2><table class=\"rows\"><tr><th>Item</th>" + ("<th>Rate</th>" if hasrate else "") + "<th>Sells for</th></tr>" + "".join(
+                f'<tr><td>{ilink(i)}{live(i)}{" <small>(only while on the quest)</small>" if qo else ""}</td>' + (f'<td>{f"{r:g}%" if r is not None else ""}</td>' if hasrate else '') + f'<td class="n">{mzs(PRICE[i]) if i in PRICE else ""}</td></tr>'
                 for i, r, qo in sorted(drops[n], key=lambda x: (x[0] not in PRICE, -PRICE.get(x[0], 0), -(x[1] or 0)))) + "</table><p class=\"note\">" + (
                 "Drop rates measured by players on the wiki." if all(r is not None for _, r, _ in drops[n]) else
                 "Reported by players, no drop rates measured yet." if all(r is None for _, r, _ in drops[n]) else
@@ -643,7 +645,7 @@ def build(world, guide, summary, notes, out):
         if q.get("unconfirmed"): extra.append(E(disagree_txt(q)))
         if extra: hd += '<div class="tip">' + "<br>".join(extra) + "</div>"
         hd += '<div class="grid">' + "".join(f"<div><span>{k}</span><b>{v}</b></div>" for k, v in [
-            ("Start from", (f'<a href="/map/{MSLUG[where_g[0]]}/" title="Where {E(q["g"])} stands">{E(q["g"])}</a>' if where_g and where_g[0] in MSLUG else E(q["g"]))), ("Level", f"{q['lv']}+"), ("Who can do it", jobs_text(q.get("jobs") or [])),
+            ("Start from", (f'<a href="/map/{MSLUG[where_g[0]]}/" title="Where {E(q["g"])} stands">{E(q["g"])}</a>' if where_g and where_g[0] in MSLUG else E(q["g"]))), ("Level", f"{q['lv']}+"), ("Class", jobs_text(q.get("jobs") or [])),
             ("EXP", fmt(q.get("exp"))), ("Mesos", fmt(q.get("meso"))), ("Fame", fmt(q.get("fame")))] if v not in ("0",)).replace(f"<span>Mesos</span><b>{fmt(q.get('meso'))}</b>", f'<span>Mesos</span><b class="mz">{fmt(q.get("meso"))}</b>') + "</div>"
         if where_g:
             npic = f'<img class="npcpic" src="{IO}/npc/{q["gid"]}/icon" alt="" loading="lazy">' if q.get("gid") is not None else ""
