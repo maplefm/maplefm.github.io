@@ -48,7 +48,8 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
   const wg = res.find((r) => r.n === "Work Gloves");
   if (wg && !wg.none) {
     const all = wg.lines.flatMap((l) => l.steps.flatMap((s) => s.sold.concat(s.asks)));
-    ok("Work Gloves: the 88,888 sale with no crit read prices no box", !all.some((c) => c.u === 88888));
+    // Dec 4 2026: LoGuzY listed a pair at 88,888 with 2 Crit Rate read; that one rightly prices the 2 Crit Rate box
+    ok("Work Gloves: the 88,888 sale with no crit read prices no box", !all.some((c) => c.u === 88888 && typeof (c.x || {}).CRIT !== "number"));
     ok("Work Gloves: a 12 MATT pair at 1,999 prices no box", !all.some((c) => c.x.MATT === 12 && c.u < 5000));
     const scr = wg.lines.filter((l) => l.key !== "c" && l.key !== "f").flatMap((l) => l.steps).filter((s) => !s.sold.length);
     ok("Work Gloves: a scrolled box with no sales never asks under the floor", scr.every((s) => s.asks.every((a) => a.u >= wg.floor)), "floor " + wg.floor);
