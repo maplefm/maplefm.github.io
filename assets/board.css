@@ -1986,3 +1986,9 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 #mega-view .mg-ic { width: 32px; height: 32px; object-fit: contain; flex: none; image-rendering: pixelated; }
 #mega-view .mg-where { white-space: nowrap; }
 #mega-view .mg-where b { margin-right: 8px; }
+
+/* No plain underlined text links (owner, Dec 3 2026): credits, the stream link and Full price history are small rounded buttons */
+.src a, .icred a, .unk a { text-decoration: none; color: inherit; font-weight: 700; background: var(--panel2); border: 1px solid var(--line2); border-radius: 999px; padding: 0 7px 1px; }
+.src a:hover, .icred a:hover, .unk a:hover { border-color: var(--accent, var(--orange)); }
+.fullh { text-decoration: none; color: var(--accent, var(--orange)); background: var(--panel2); border: 1px solid var(--line2); border-radius: 999px; padding: 4px 12px; }
+.fullh:hover { border-color: var(--accent, var(--orange)); }

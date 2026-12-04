@@ -1,4 +1,4 @@
-// owner's real training runs tune the training model (Nov 30 2026): walking time and EXP a kill, ranged and melee apart,
+// the owner's real training runs tune the training model (Nov 30 2026): walking time and EXP a kill, ranged and melee apart,
 // from data/trainruns.json. Each run's own map, worked out with the tuning, gives back that run's kills and EXP an hour.
 // Run: node tests/trainruns.cjs
 const fs = require("fs"), path = require("path");

@@ -169,3 +169,4 @@ html.mini .exits h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06e
 @media (max-width:760px){.picks,.lay-brk{grid-template-columns:minmax(0,1fr)}.picks .mobs{grid-template-columns:1fr 1fr}}
 /* small phones: the exits table drops its Kind column (hidden portals keep their own tag) and never pushes the page sideways */
 @media (max-width:480px){.exits th:nth-child(2),.exits td:nth-child(2){display:none}.exits{overflow-x:auto}}
+@media (prefers-color-scheme:dark){.pchip{color:#1b1430!important}}

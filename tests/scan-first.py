@@ -53,7 +53,7 @@ ok("a title that names no world reads as nothing", scanglue.read_world(dialog("C
 ok("a title naming both worlds reads as nothing", scanglue.read_world(dialog("WINDIA ZENITH")) is None)
 ok("a picture with no window reads as nothing", scanglue.read_world(Image.new("RGB", (1150, 900), (38, 44, 52))) is None)
 
-# 1b. the real windows (owner's pictures, Dec 2 2026), set in a dark game picture at three sizes. Windia has 40
+# 1b. the real windows (the owner's pictures, Dec 2 2026), set in a dark game picture at three sizes. Windia has 40
 # channels; Zenith opened with 10, a window the watcher's own reader never read, so Zenith scans carried no channel.
 FX = os.path.join(ROOT, "tests", "fixtures")
 for name, world, ch in (("chw-windia.png", "Windia", 29), ("chw-zenith.png", "Zenith", 5)):

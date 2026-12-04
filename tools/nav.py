@@ -10,7 +10,7 @@ SUB = {"quests": [("quests", "/quests.html", "Quest log"), ("qlevels", "/quests/
 # pages that belong under one of the top links: the item catalog and item pages live under Prices
 ALIAS = {"items": "prices", "shop": "market", "qlevels": "quests", "crafting": "quests", "guides": "training", "maps": "training", "monsters": "training"}
 
-# One search box on every page but the board (owner OK'd the mockup Dec 1 2026): it finds items with their price,
+# One search box on every page but the board (the owner OK'd the mockup Dec 1 2026): it finds items with their price,
 # quests, maps and monsters (assets/sitesearch.js, data/sitesearch.json). Before, a price box and a "Search the site"
 # box sat side by side. The board keeps its own big price search.
 SEARCH = ('<form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span>'
@@ -66,7 +66,7 @@ def foot_html():
             'Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot-->')
 
 
-NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=12">'
+NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=13">'
 PAGES = {"index.html": ("prices", True), "market.html": ("market", False), "shop.html": ("market", False), "map.html": ("training", False), "quests.html": ("quests", False), "contribute.html": ("earn", False),
          "report.html": ("prices", False), "streamers.html": ("earn", False), "how-it-works.html": ("prices", False), "shortcuts.html": ("prices", False),
          "terms.html": ("", False), "404.html": ("", False), "bot/index.html": ("prices", False), "scan/index.html": ("earn", False)}
@@ -93,5 +93,5 @@ if __name__ == "__main__":
         if "<!--foot-->" in s: s = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda m: foot_html(), s, flags=re.S)
         else: s = s.replace("</body>", foot_html() + "</body>", 1)
         if "/assets/nav.css" not in s: s = s.replace("</head>", NAV_CSS + "</head>", 1)
-        s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=12", s)
+        s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=13", s)
         open(p, "w", encoding="utf-8").write(s); print("nav", f)

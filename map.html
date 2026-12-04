@@ -202,7 +202,7 @@ table.tw{border-collapse:collapse;width:100%}
  .tw-bar{width:64px;margin-left:auto}
  .tw-x,.tw-more{display:block}.tw-x td,.tw-more td{display:block}.tw-x td{border-radius:0 0 10px 10px}
 }
-</style><link rel="stylesheet" href="/assets/nav.css?v=12"></head><body><main>
+</style><link rel="stylesheet" href="/assets/nav.css?v=13"></head><body><main>
 <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html" aria-current="page"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><nav class="playbar" aria-label="Training and maps"><a href="/map.html" aria-current="page">Where to train</a><a href="/training/">Training guides</a><a href="/maps/">Maps</a><a href="/monsters/">Monsters</a></nav><script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
 
 <section class="hero">
@@ -219,7 +219,7 @@ table.tw{border-collapse:collapse;width:100%}
   <button type="button" data-t="route" aria-pressed="false">Get somewhere</button>
   <button type="button" data-t="maps" aria-pressed="false">Map browser</button>
 </div>
-<p class="note" style="margin:-4px 0 12px">Guides: <a href="/training/">by level and class</a> · <a href="/maps/">every map</a> · <a href="/monsters/">every monster</a> · <a href="/quests.html">quests at your level</a></p>
+<p class="note" style="margin:-4px 0 12px">Guides: <a class="lk" href="/training/">by level and class</a> · <a class="lk" href="/maps/">every map</a> · <a class="lk" href="/monsters/">every monster</a> · <a class="lk" href="/quests.html">quests at your level</a></p>
 
 <section id="v-train"></section>
 <section id="v-route" hidden>
@@ -997,7 +997,7 @@ table.tw{border-collapse:collapse;width:100%}
   ]).then(function (res) {
     MOBX = res[3] || {};
     window.__CDATA = res[4]; ENG = CD.Engine(res[4]);
-    // owner's real runs (data/trainruns.json) tune walking time and EXP a kill (assets/classic-dmg.js calFromRuns)
+    // the owner's real runs (data/trainruns.json) tune walking time and EXP a kill (assets/classic-dmg.js calFromRuns)
     if (ENG.calFromRuns) ENG.calFromRuns((res[5] && res[5].runs) || []);
     W = res[0]; NOTES = res[1]; MAPS = W.maps; PAGES = Object.keys(MAPS).sort();
     // one row per monster: the game lists some spawn groups twice ("Iron Hog x12" and "Iron Hog x1")

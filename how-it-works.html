@@ -17,7 +17,7 @@ nav.toc{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}nav.toc a{font-size:.8
 section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px}
 h2{font:700 1.2rem Outfit,sans-serif;margin:0 0 6px}ol{padding-left:20px;margin:6px 0}li{margin:4px 0}p{margin:6px 0}
 .muted{color:var(--muted)}a{color:var(--accent)}
-</style><link rel="stylesheet" href="/assets/nav.css?v=12"></head><body><main>
+</style><link rel="stylesheet" href="/assets/nav.css?v=13"></head><body><main>
 <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/" aria-current="page"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><nav class="crumbs" aria-label="You are here" style="max-width:720px;margin:0 auto 10px;padding:0 16px;box-sizing:border-box"><a href="/">Prices</a> <i>›</i> <span aria-current="page">How prices work</span></nav><!--/nav-->
 <h1>About Club FM</h1>
 <p class="lead">Where the prices come from, how each one is set, what we collect, and who runs it.</p>
@@ -25,7 +25,7 @@ h2{font:700 1.2rem Outfit,sans-serif;margin:0 0 6px}ol{padding-left:20px;margin:
 
 <section id="sources"><h2>Where prices come from</h2>
 <ol>
-<li><b>Players in the Free Market.</b> Volunteers run FM Watcher, a free Windows program, while they shop. It reads item names, prices, quantities and sold slots off their screen, and equip stats on hover. The <a href="/scan/">browser scanner</a> runs the same readers in a browser tab.</li>
+<li><b>Players in the Free Market.</b> Volunteers run FM Watcher, a free Windows program, while they shop. It reads item names, prices, quantities and sold slots off their screen, and equip stats on hover. The <a class="lk" href="/scan/">browser scanner</a> runs the same readers in a browser tab.</li>
 <li><b>Trade chat and chalkboards.</b> Chat posts and Free Market Entrance chalkboards count as asking prices.</li>
 <li><b>Public Twitch streams.</b> Shops shown on MapleStory Classic streams are read the same way and credited to the channel.</li>
 </ol>
@@ -61,7 +61,7 @@ h2{font:700 1.2rem Outfit,sans-serif;margin:0 0 6px}ol{padding-left:20px;margin:
 <li><b>!price command:</b> only the item name typed. We never see who asked.</li>
 <li><b>Contributors:</b> Discord sign in, used for ranks and payouts only.</li>
 </ol>
-<p class="muted">Full legal wording is in the <a href="/terms.html">Terms of Use</a>.</p>
+<p class="muted">Full legal wording is in the <a class="lk" href="/terms.html">Terms of Use</a>.</p>
 </section>
 
 <section id="safe"><h2>Safety</h2>
@@ -76,9 +76,9 @@ h2{font:700 1.2rem Outfit,sans-serif;margin:0 0 6px}ol{padding-left:20px;margin:
 <section id="who"><h2>Who runs it</h2>
 <ol>
 <li>Built by one player, run for the community, not for profit. Costs paid out of pocket. No investors, ads or outside owners.</li>
-<li><a href="https://ko-fi.com/maplefm">Ko-fi</a> donations go to the players who scan, through <a href="/contribute.html">Earn by scanning</a>.</li>
+<li><a class="lk" href="https://ko-fi.com/maplefm">Ko-fi</a> donations go to the players who scan, through <a class="lk" href="/contribute.html">Earn by scanning</a>.</li>
 <li>Some streamers are sponsored, and sponsored streams say so.</li>
-<li>Run by Maya, a MapleStory Classic player. Questions, wrong prices or ideas: find me in the <a href="https://discord.gg/cXnVBTUUPk">Club FM Discord</a>.</li>
+<li>Run by Maya, a MapleStory Classic player. Questions, wrong prices or ideas: find me in the <a class="lk" href="https://discord.gg/cXnVBTUUPk">Club FM Discord</a>.</li>
 </ol>
 </section>
 </main><script src="/assets/hit.js" defer></script>

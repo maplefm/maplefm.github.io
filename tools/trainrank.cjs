@@ -6,7 +6,7 @@ const fs = require("fs"), path = require("path");
 const CD = require(path.join(__dirname, "..", "assets", "classic-dmg.js"));
 const [WF, SF, OUT, PRINT] = process.argv.slice(2);
 const W = JSON.parse(fs.readFileSync(WF, "utf8")), D = JSON.parse(fs.readFileSync(SF, "utf8")), E = CD.Engine(D);
-// owner's real runs tune walking time and EXP a kill, the same as the training page (data/trainruns.json)
+// the owner's real runs tune walking time and EXP a kill, the same as the training page (data/trainruns.json)
 try { E.calFromRuns(JSON.parse(fs.readFileSync(path.join(path.join(__dirname, ".."), "data", "trainruns.json"), "utf8")).runs); } catch (e) {}
 
 // the builds the site ranks: 1st jobs under 30, every 2nd job from 30, the three thief builds, then the hybrids

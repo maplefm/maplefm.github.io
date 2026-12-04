@@ -1482,7 +1482,7 @@
           it.capped = true; it.cappedN = askLow.length; it.basis = "asks";
         }
       }
-      // New pricing, shadow week (owner OK'd Dec 1 2026; plan in project doc claude/typical-price-2026-12-01.md). Worked
+      // New pricing, shadow week (the owner OK'd Dec 1 2026; plan in project doc claude/typical-price-2026-12-01.md). Worked
       // out beside the old typical and kept in the private summary only ("v2"); nothing shows it until the switch.
       if (it.cat !== "Weapons" && it.cat !== "Equips") it.v2 = priceV2(it, now, sellerLast, itemLast);
       else if (PUMP_BUILD) it.v2k = v2keys(it, now, sellerLast, itemLast);   // equips: priced per grade when the summary is made (equipV2)
@@ -3505,7 +3505,7 @@
   // /price, which price by the ladder's grades, never disagree with it. A box shows the cheapest listing up now (Listed
   // now) or the middle sale (Sold). Collapsed until opened; open or closed and Listed now or Sold remembered here.
   // Price by stat shows only once its button is tapped on this card (or a stat search lands here); the boxes follow the
-  // card's tab: Where to buy shows what's listed now, Recent sales what sold (Nov 30 2026, owner)
+  // card's tab: Where to buy shows what's listed now, Recent sales what sold (Nov 30 2026, the owner)
   var STATSEL = {}, PBSHOW = "";
   function pbMode() { return state.list === "sales" ? "sold" : "list"; }
   function statSel(i) { var s0 = STATSEL[i.item]; return s0 && s0.at === ladStamp(i) ? s0 : null; }
@@ -5201,7 +5201,7 @@
     } else {
       // a stack sells whole: when the cheapest is a stack, Cheapest now is what that stack costs, and says so
       if (cheap) { var cw = !(cheap.n > 1) && cheap.q > 1 && cheap.q < 50; hstat((cw ? "Cheapest now · stack of " + cheap.q : "Cheapest now") + " · " + ago(cheap.t), cw ? cheap.p : cheap.u, "good", "Last seen " + ago(cheap.t) + ". " + (cw ? short(cheap.u) + " each. " : "") + sname(cheap) + (where(cheap) ? ", " + where(cheap) : "")); }
-      // the three numbers (owner OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
+      // the three numbers (the owner OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
       // price under which it is a good buy. Items still on the old typical keep that one number.
       if (i.v2 && i.v2.live && i.typ) {
         hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);

@@ -1,5 +1,5 @@
-// The price API for owner's own tools (Dec 1 2026): GET /prices.json and /item/<id>.json on api.maplefm.gg, only with
-// the right X-API-Key (the PRICE_API_KEY secret owner sets himself), vendor from the game files, fm the board's
+// The price API for the owner's own tools (Dec 1 2026): GET /prices.json and /item/<id>.json on api.maplefm.gg, only with
+// the right X-API-Key (the PRICE_API_KEY secret the owner sets himself), vendor from the game files, fm the board's
 // typical or null, private caching, and a CORS preflight that lets the key header through.
 import worker from "../worker/src/index.js";
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };

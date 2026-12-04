@@ -52,9 +52,10 @@ a.lv{font-size:.72rem;font-weight:800;text-decoration:none;background:var(--pane
 .navh{display:inline-flex;align-items:center;gap:5px;margin-left:6px;padding:3px 11px 3px 9px;border-radius:999px;background:var(--accent,#6a3df0);color:#fff!important;font-size:.78rem;font-weight:800;line-height:1.3;text-decoration:none!important;white-space:nowrap;vertical-align:1px;box-shadow:0 1px 3px rgba(40,20,90,.25)}
 .navh::before{content:"";width:0;height:0;border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent}
 .navh:hover{filter:brightness(1.1)}
+@media (prefers-color-scheme:dark){.navh{color:#1b1430!important}.navh::before{border-left-color:#1b1430}}
 .navh.big{font-size:.9rem;padding:6px 15px 6px 13px;margin:0 6px 0 0}
 td .navh{font-size:.7rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:none}
-/* tiles for the quest and training hubs (owner OK'd the mockup Dec 1 2026): bigger tap targets than a link list */
+/* tiles for the quest and training hubs (the owner OK'd the mockup Dec 1 2026): bigger tap targets than a link list */
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:8px 0 18px;padding:0;list-style:none}
 .tile{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1.5px solid #e3d6f7;border-radius:14px;background:#f8f4ff;text-decoration:none;color:#24104d;min-width:0}
 .tile:hover,.tile:focus-visible{border-color:#7b4fe0;background:#f2ebff}
@@ -103,7 +104,7 @@ h2 small{font:600 .8rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);ma
 .relrow{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding:2px 0}
 .relrow::-webkit-scrollbar{display:none}
 .backchip,.relchip{flex:none}
-.relchip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;border-radius:999px;background:#fff;border:1px solid var(--line2,#e3d6f7);color:var(--ink,#22183d);font:700 .85rem Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap}
+.relchip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;border-radius:999px;background:var(--panel,#fff);border:1px solid var(--line2,#e3d6f7);color:var(--ink,#22183d);font:700 .85rem Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap}
 .relchip img{width:26px;height:26px;object-fit:contain;image-rendering:pixelated}
 .relchip small{font-weight:600;color:var(--muted,#6c6188)}
 .relchip:hover{border-color:var(--accent,#6d3fd1)}
@@ -204,7 +205,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     # the trail starts at the section in the menu: Training › Maps › Sleepywood, Quests › Quest guides › ...
     root = ("Quests", "/quests.html") if path.startswith(("/quest", "/quests", "/crafting")) else ("Training", "/map.html")
     trail = ([root] if crumbs and crumbs[0][0] != root[0] else []) + crumbs
-    # one back chip, not a trail of links (owner picked design D on Dec 3 2026): it goes to the list this page sits in,
+    # one back chip, not a trail of links (the owner picked design D on Dec 3 2026): it goes to the list this page sits in,
     # and assets/trail.js swaps it for the page you came from when you got here from another guide page
     up = trail[-2] if len(trail) > 1 else None
     detail = path.count("/") == 3
@@ -213,7 +214,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=12"><link rel="stylesheet" href="/item/world.css?v=11"><link rel="stylesheet" href="/assets/nav.css?v=10"><link rel="stylesheet" href="/assets/pages.css?v=2">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=13"><link rel="stylesheet" href="/item/world.css?v=11"><link rel="stylesheet" href="/assets/nav.css?v=13"><link rel="stylesheet" href="/assets/pages.css?v=3">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
 {NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
@@ -430,7 +431,7 @@ def build(world, guide, summary, notes, out):
         # v2.1.0 (Nov 24) fixed the low monster rate on 12 maps without a number (tools/gamepatch.json map_rate_fixed)
         return (f"Nexon fixed low monster spawns here on Nov 24 without giving the new rate. Counted at the rate from before "
                 f"Nov 18, {m['rate']:g}, until the game files show it.")
-    # owner, Dec 3 2026: the same row of quick hops on map and quest pages
+    # the owner, Dec 3 2026: the same row of quick hops on map and quest pages
     _adj = {}
     for _p, _m in M.items():
         for _x in _m.get("portals") or []:
@@ -840,7 +841,7 @@ def build(world, guide, summary, notes, out):
     for q in QS: areas.setdefault(q.get("a") or "Other", []).append(q)
     b = f"<h1>MapleStory Classic quests</h1><p class=\"sub\">{len(QS)} quests with what to bring, what to hunt and the rewards · updated {built}</p>"
     b += '<p><a href="/quests.html">The Quest Log</a> shows what is open at your level and tracks what you have done.</p>'
-    # tiles with a level filter and a finder (owner OK'd the mockup Dec 1 2026); every quest stays a plain link for search
+    # tiles with a level filter and a finder (the owner OK'd the mockup Dec 1 2026); every quest stays a plain link for search
     def qtile(q):
         bits = ([f"From {q['g']}"] if q.get("g") else []) + ([f"{q['exp']:,} EXP"] if q.get("exp") else []) + (["Event ended"] if q.get("ended") else [])
         find = " ".join([q["n"], q.get("g") or "", a] + [x[0] for x in (q.get("need") or []) if x] + [x[0] for x in (q.get("get") or []) if x]).lower()

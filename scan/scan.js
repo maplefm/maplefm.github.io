@@ -159,7 +159,7 @@
   }
   F.on(function (k, d) {
     if (k === "signed") {
-      $("who").innerHTML = d ? "Signed in as <b></b>. Your scans count toward your Earn total." : 'Scanning as a guest. <a href="' + API + '/login?back=scan">Sign in with Discord</a> to earn from them.';
+      $("who").innerHTML = d ? "Signed in as <b></b>. Your scans count toward your Earn total." : 'Scanning as a guest. <a class="lk" href="' + API + '/login?back=scan">Sign in with Discord</a> to earn from them.';
       if (d) $("who").querySelector("b").textContent = d.ign || d.name || "you";
     }
     if (k === "status" && d === "loading") say("Loading the reader, about 25 MB the first time…");
