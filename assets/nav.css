@@ -221,3 +221,4 @@ a.lk.lk:hover,p.foot a:not([class]):hover{border-color:var(--accent,#6d3fd1);tex
 /* dark mode: the accent turns light lavender, so the lit menu button gets dark text to stay readable */
 :root[data-theme="dark"] .sitenav .sn-links a[aria-current="page"]{color:#1b1430}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sitenav .sn-links a[aria-current="page"]{color:#1b1430}}
+.clubfoot p a{text-decoration:none;color:var(--accent,#6d3fd1)}.clubfoot p a:hover{text-decoration:none;opacity:.85}
