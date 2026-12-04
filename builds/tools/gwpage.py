@@ -157,6 +157,23 @@ a.mp:hover{border-color:var(--gw-acc)}.mp small{display:block;color:var(--gw-mut
 .cmp{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .cmp a,.cmp div.c{display:block;background:var(--gw-soft);border:1px solid transparent;border-radius:12px;padding:10px 12px;color:var(--gw-ink)!important;text-decoration:none}
 .cmp a:hover{border-color:var(--gw-acc)}.cmp b{display:block}.cmp small{display:block;color:var(--gw-mute);margin-top:3px}.cmp .go{font-size:12px;font-weight:800;color:var(--gw-acc);margin-top:6px}.cmp .soon{font-size:12px;color:var(--gw-mute);margin-top:6px}
+
+.gw .gw-lv{display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:999px}.gw .gw-lv input{width:auto}
+.lvb{width:40px;height:40px;border-radius:50%;border:0;background:var(--gw-soft);color:var(--gw-acc);font-family:inherit;font-size:26px;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 4px}
+.lvb:hover:not(:disabled){background:var(--gw-acc);color:#fff}.lvb:disabled{opacity:.35;cursor:default}
+.lvl{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--gw-mute);padding:0 8px;cursor:text}
+.gw #lv{width:2.4ch;font-family:inherit;font-size:24px;font-weight:800;line-height:1.2;color:var(--gw-ink);border:0;border-bottom:2px dashed var(--gw-line);background:transparent;text-align:center;padding:0 2px;-moz-appearance:textfield;appearance:textfield;cursor:text}
+.gw #lv:focus{outline:none;border-bottom-color:var(--gw-acc)}.gw #lv::-webkit-inner-spin-button,.gw #lv::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.gw .gw-grid{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-areas:"st st st wp wp wp wp tr tr tr tr tr" "sk sk sk sk sk sk sk sk sk sk sk sk";align-items:stretch;margin-bottom:14px}
+.gw .gw-grid>.win{margin:0;grid-column:auto}.gw .gw-grid>.wst{grid-area:st}.gw .gw-grid>.wpw{grid-area:wp}.gw .gw-grid>.trw{grid-area:tr}.gw .gw-grid>.skw{grid-area:sk}
+.gw .wst .in{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}.gw .wst .srow{margin:0}.gw .wst .wtip{grid-column:1/-1;margin:2px 0 0}
+.gw .skw .in{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}.gw .skw .sk{margin:0}
+.gw .trw .mapc{flex-direction:column}
+.ttabs{display:flex;gap:6px;margin:0 0 10px}.ttabs button{font-family:inherit;font-size:14px;font-weight:700;border:1px solid var(--gw-line);background:var(--gw-panel);color:var(--gw-ink);border-radius:999px;padding:8px 16px;cursor:pointer}
+.ttabs button[aria-selected=true]{background:var(--gw-acc);border-color:var(--gw-acc);color:#fff}
+.gw .gw-two.tabbed{grid-template-columns:1fr}
+@media(max-width:1100px){.gw .gw-grid{grid-template-columns:1fr 1fr;grid-template-areas:"st wp" "tr tr" "sk sk"}.gw .trw .mapc{flex-direction:row}}
+@media(max-width:640px){.gw .gw-grid{grid-template-columns:1fr;grid-template-areas:"st" "wp" "tr" "sk"}.gw .trw .mapc{flex-direction:column}.gw .gw-lv{justify-content:space-between}.ttabs button{flex:1;padding:8px 10px}}
 """
 
 JS = r"""
@@ -174,7 +191,7 @@ function waysHtml(w){const c=[],npcs=w.ways.filter(x=>x.k=="npc");
  for(const k of ["drop","craft","quest"])for(const x of w.ways.filter(x=>x.k==k))c.push([`way ${k}`,x.u,k[0].toUpperCase()+k.slice(1),`${E(x.t)}<small>${E(x.s)}</small>`,""]);
  if(!c.length)return'<div class="ways"><div class="way"><span class="tg"></span><span class="t">No NPC sells it and it hasn\'t shown up on the Free Market yet.</span><span></span></div></div>';
  return'<div class="ways">'+c.map(([cl,u,tg,t,p])=>`<${u?"a":"div"} class="${cl}"${u?` href="${u}"`:""}><span class="tg">${tg}</span><span class="t">${t}</span><span class="p">${p}</span></${u?"a":"div"}>`).join("")+"</div>"}
-function draw(){const L=+lv.value;lvn.textContent="Lv "+L;const s=S[L-1],pv=S[Math.max(0,L-2)],sk=D.sp[L];
+function draw(){const L=Math.min(D.cap,Math.max(1,Math.round(+lv.value)||1));lvdn.disabled=L<=1;lvup.disabled=L>=D.cap;lvn.textContent="Lv "+L;const s=S[L-1],pv=S[Math.max(0,L-2)],sk=D.sp[L];
  stw.innerHTML=["STR","DEX","INT","LUK"].map((k,i)=>`<div class="srow${L>1&&s.t[i]!=pv.t[i]?" hi":""}"><span>${k}</span><b>${s.t[i]}</b></div>`).join("")+`<div class="wtip">This level: ${E(s.ap)}</div>`;
  const books=["1st job"].concat(L>=30?["2nd job"]:[]);if(L<10){skt.innerHTML="";skw.innerHTML='<div class="wtip">Skills start at level 10, when you job advance.</div>'}else{
  if(!touched||!books.includes(book))book=books[books.length-1];
@@ -192,7 +209,10 @@ document.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>{if(chg.checke
 chg.onchange=()=>stb.classList.toggle("only",chg.checked);
 spb.innerHTML='<table><tr class="thd"><th>Lv</th><th>Where the points go</th></tr>'+D.spLevels.map(r=>`<tr class="spr${r.ch?" gch":""}"><td class="gn">${r.l}</td><td>${r.note?`<b class="jobnote">${E(r.note)}</b>`:""}${(r.gone||[]).map(([n,k])=>`<span class="si" style="color:#9fb0e8;text-decoration:line-through">${ski(n)}${E(n)} ${k}</span>`).join("")}${r.put.map(([n,k])=>`<span class="si">${ski(n)}${E(n)} +${k}</span>`).join("")}${r.spare?`<span class="si" style="color:#9fb0e8">${r.spare} spare${D.cap==70?", save for 3rd job":", your first 2nd job point"}</span>`:""}</td></tr>`).join("")+"</table>";
 const m=location.hash.match(/^#lv(\d+)$/);if(m)lv.value=Math.min(D.cap,Math.max(1,+m[1]));
-lv.oninput=draw;fin.onclick=()=>{lv.value=D.cap;draw()};
+lv.oninput=()=>{const v=+lv.value;if(v>=1&&v<=D.cap)draw()};lv.onchange=()=>{lv.value=Math.min(D.cap,Math.max(1,Math.round(+lv.value)||1));draw()};
+lv.onfocus=()=>lv.select();lvdn.onclick=()=>{lv.value=Math.max(1,(+lv.value||1)-1);draw()};lvup.onclick=()=>{lv.value=Math.min(D.cap,(+lv.value||1)+1);draw()};
+document.querySelectorAll(".ttabs button").forEach(b=>b.onclick=()=>{const t=+b.dataset.t;document.querySelectorAll(".ttabs button").forEach(x=>x.setAttribute("aria-selected",x===b));document.querySelectorAll(".gw-two.tabbed>.win").forEach((w,i)=>w.hidden=i!==t)});
+fin.onclick=()=>{lv.value=D.cap;draw()};
 allb.onclick=()=>{all.open=!all.open;if(all.open)all.scrollIntoView({behavior:"smooth"})};all.ontoggle=()=>allb.textContent=all.open?"Hide the whole guide":"See the whole guide";
 draw();
 """
@@ -349,14 +369,15 @@ def build(name):
     varh = ('<div class="gvar" role="group" aria-label="Weapon">' + "".join(
         f'<a class="gv" href="/builds/{v["slug"]}/"{" aria-current=" + chr(34) + "page" + chr(34) if v["slug"] == name else ""} onclick="this.href=this.href.split(\'#\')[0]+location.hash">{E(v["label"])}</a>' for v in var) + "</div>") if var else ""
     body = (f'<style>{CSS}</style><div class="gw"><div class="gw-top"><div><h1>{E(h["build"])}</h1>{varh}</div>'
-            f'<div class="gw-ctl"><label class="gw-lv">Level <b id="lvn">Lv {d.get("switch") or 30}</b><input id="lv" type="range" min="1" max="{CAP}" value="{d.get("switch") or 30}" aria-label="Character level"></label>'
+            f'<div class="gw-ctl"><div class="gw-lv"><button type="button" class="lvb" id="lvdn" aria-label="One level down">&#8249;</button><label class="lvl">Level <input id="lv" type="number" inputmode="numeric" min="1" max="{CAP}" value="{d.get("switch") or 30}" aria-label="Character level, type one or use the arrows"></label><button type="button" class="lvb" id="lvup" aria-label="One level up">&#8250;</button><b id="lvn" hidden></b></div>'
             '<button type="button" class="gbtn" id="fin">Finished build</button><button type="button" class="gbtn alt" id="allb">See the whole guide</button></div></div>'
-            '<div class="gw-grid"><div class="win"><h2>Stats</h2><div class="in" id="stw"></div></div><div class="win skw"><h2>Skills</h2><div class="tabsg" id="skt"></div><div class="in" id="skw"></div></div>'
+            '<div class="gw-grid"><div class="win wst"><h2>Stats</h2><div class="in" id="stw"></div></div><div class="win skw"><h2>Skills</h2><div class="tabsg" id="skt"></div><div class="in" id="skw"></div></div>'
             '<div class="win trw"><h2>Where to train</h2><div class="in"><div class="mapc" id="mpw"></div></div></div>'
-            '<div class="win"><h2>Weapon</h2><div class="in" id="eqw"></div></div></div>'
-            '<div class="gw-two"><div class="win"><h2>Stats by level</h2><div class="in"><div class="boxbar">' + "".join(f'<button type="button" data-jump="{x}">Lv {x}</button>' for x in sorted({1, 10, 30, d.get("switch") or 30, 50, CAP}) if x <= CAP) +
+            '<div class="win wpw"><h2>Weapon</h2><div class="in" id="eqw"></div></div></div>'
+            '<div class="ttabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-t="0">Stats by level</button><button type="button" role="tab" aria-selected="false" data-t="1">Skill points by level</button></div>'
+            '<div class="gw-two tabbed"><div class="win"><h2>Stats by level</h2><div class="in"><div class="boxbar">' + "".join(f'<button type="button" data-jump="{x}">Lv {x}</button>' for x in sorted({1, 10, 30, d.get("switch") or 30, 50, CAP}) if x <= CAP) +
             '<label title="Hides the levels where every point just goes into your main stat"><input type="checkbox" id="chg"> Key levels only</label></div><div class="gbox" id="stb"></div></div></div>'
-            '<div class="win"><h2>Skill points by level</h2><div class="in"><div class="gbox" id="spb"></div></div></div></div>'
+            '<div class="win" hidden><h2>Skill points by level</h2><div class="in"><div class="gbox" id="spb"></div></div></div></div>'
             + ('<div class="win"><h2>Other ways to build it</h2><div class="in"><div class="cmp">' + "".join(cmp) + "</div></div></div>" if cmp else "")
             + f'<div class="gw-low"><div class="win"><h2>Why this way</h2><div class="in"><ol>{"".join("<li>" + md(x) + "</li>" for x in d["why"])}</ol></div></div>'
             f'<div class="win"><h2>Common mistakes</h2><div class="in"><ol>{"".join("<li>" + md(x) + "</li>" for x in d["mistakes"])}</ol></div></div></div>'
