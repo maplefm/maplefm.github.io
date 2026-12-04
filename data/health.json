@@ -1,5 +1,5 @@
 {
- "at": 1796365360975,
+ "at": 1796370564813,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -34,8 +34,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 11046,
-   "room7": 11046,
+   "rows7": 7301,
+   "room7": 7301,
    "late7": 0,
    "chat24": 0,
    "last": 1795850767,
@@ -211,16 +211,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 36634,
-   "room24": 36634,
-   "ch24": 36634,
+   "rows24": 35938,
+   "room24": 35938,
+   "ch24": 35938,
    "rows7": 191808,
    "room7": 191808,
    "late7": 0,
    "chat24": 0,
-   "last": 1796364700,
+   "last": 1796370458,
    "ver": "",
-   "eq24": 13915,
+   "eq24": 13613,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -271,9 +271,9 @@
    "unread_rate24": null
   },
   "CamelToaster": {
-   "rows24": 42,
-   "room24": 42,
-   "ch24": 42,
+   "rows24": 32,
+   "room24": 32,
+   "ch24": 32,
    "rows7": 42,
    "room7": 42,
    "late7": 0,
@@ -283,7 +283,7 @@
    "eq24": 1,
    "equnread24": 0,
    "equnread_items": {},
-   "lag_median_min": 4.6,
+   "lag_median_min": 4.7,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
@@ -312,14 +312,14 @@
   }
  },
  "stream": {
-  "age_h": 0.9,
+  "age_h": 0.3,
   "service": "active",
   "watching": 10,
-  "live_classic": 72,
-  "shops_last_hour": 870
+  "live_classic": 68,
+  "shops_last_hour": 808
  },
  "unread": {
-  "eq24": 13916,
+  "eq24": 13614,
   "equnread24": 0,
   "rate24": 0.0,
   "tools": {
@@ -329,7 +329,7 @@
     "unread_rate24": 0.0
    },
    "partner tool": {
-    "eq24": 13915,
+    "eq24": 13613,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -371,10 +371,10 @@
    "incomplete upload": 651
   },
   "2026-12-04": {
-   "bad row: 7dae (p range)": 117268,
-   "bad row: f357 (s long)": 630,
-   "day cap: 7dae": 117294618,
-   "incomplete upload": 190
+   "bad row: 7dae (p range)": 145755,
+   "bad row: f357 (s long)": 780,
+   "day cap: 7dae": 146146184,
+   "incomplete upload": 235
   }
  },
  "rejects": {
