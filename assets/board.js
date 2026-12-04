@@ -771,6 +771,20 @@
   // bump when cleanName or the name resolver changes, so a published names.json from older rules is not reused
   var CLEANV = 6;   // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item
   window.fmClean = function () { return { cl: CNC.cl, out: CNC.out, v: CLEANV }; };
+  // the cheapest equip listed now, for build guides (owner's call, Dec 4 2026): Cheapest now by the board's own rules
+  // (shop listings only, nothing seen gone or sold, no misread slices of typical, the clean copy on an equip priced
+  // clean), seen in the last 2 hours. Older listings expire, so the next cheapest current one takes over.
+  // Each item: [price, last seen (ms), seller or "", where, 1 when a clean copy]. The server writes it to cheap-<world>.json.
+  window.fmCheap = function (maxAge) {
+    var out = {}, now = Date.now(), age = maxAge || 2 * 36e5;
+    if (D) D.list.forEach(function (i) {
+      if (!i.equip || !i.buy || !(i.typ > 0)) return;
+      var cl = cleanTyp(i), floorU = i.typ * 0.08;
+      var x = i.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && x.u >= floorU && now - x.t <= age && !staleCheap(i, x, now) && (!cl || cleanCopy(i, x)); })[0];
+      if (x) out[i.item] = [Math.round(x.u), Math.round(x.t), sname(x) === x.s ? String(x.s) : "", where(x), cl ? 1 : 0];
+    });
+    return { at: now, world: WORLD, age: age, items: out };
+  };
   window.fmQA = { statsFit: function (n, x) { return statsFit(n, x); }, statsFix: function (n, x) { return statsFix(n, x); }, canonAll: function (r) { return canonAll(r); }, pick: function (n) { pick(n); }, items: function () { return D ? D.list.map(function (i) { return i.item; }) : []; }, item: function (n) { return D && D.byName[n]; }, all: function () { return D ? D.list : []; }, D: function () { return D; } };
   // the server runs this same page and publishes the tidied spelling of every raw name it saw; seeded here, the
   // first build only has to tidy names that are new since
