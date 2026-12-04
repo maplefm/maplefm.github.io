@@ -93,8 +93,7 @@ h2 small{font:600 .8rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);ma
 .backchip::before{content:"";width:7px;height:7px;border-left:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin-right:1px}
 .backchip:hover{border-color:var(--accent,#6d3fd1)}
 
-.backrow{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.backrow::-webkit-scrollbar{display:none}
+.backrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .backchip,.relchip{flex:none}
 .relchip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;border-radius:999px;background:#fff;border:1px solid var(--line2,#e3d6f7);color:var(--ink,#22183d);font:700 .85rem Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap}
 .relchip img{width:26px;height:26px;object-fit:contain;image-rendering:pixelated}
@@ -422,6 +421,41 @@ def build(world, guide, summary, notes, out):
         # v2.1.0 (Nov 24) fixed the low monster rate on 12 maps without a number (tools/gamepatch.json map_rate_fixed)
         return (f"Nexon fixed low monster spawns here on Nov 24 without giving the new rate. Counted at the rate from before "
                 f"Nov 18, {m['rate']:g}, until the game files show it.")
+    # owner, Dec 3 2026: the same row of quick hops on map and quest pages
+    _adj = {}
+    for _p, _m in M.items():
+        for _x in _m.get("portals") or []:
+            if _x[0] in M and _x[0] != _p: _adj.setdefault(_p, set()).add(_x[0]); _adj.setdefault(_x[0], set()).add(_p)
+    def related_maps(p, k=5):
+        # training maps within a short walk: the closest first, then the nearest in level; towns and shops left out
+        lv = (M[p].get("lv") or [0, 0])[0] or 0
+        seen = {p: 0}; frontier = [p]; found = []
+        for dist in range(1, 4):
+            nxt = []
+            for u in frontier:
+                for v in sorted(_adj.get(u, ())):
+                    if v in seen: continue
+                    seen[v] = dist; nxt.append(v)
+                    if M[v].get("mobs") and M[v].get("type") != "Town" and v in MSLUG: found.append(v)
+            frontier = nxt
+            if len(found) >= k: break
+        found.sort(key=lambda v: (seen[v], abs(((M[v].get("lv") or [0, 0])[0] or 0) - lv)))
+        def chip(v):
+            l = M[v].get("lv") or [0, 0]
+            return f'<a class="relchip" href="/map/{MSLUG[v]}/">{E(v)}' + (f' <small>Lv {l[0]}' + (f"–{l[1]}" if l[1] and l[1] != l[0] else "") + '</small>' if l and l[0] else "") + '</a>'
+        return "".join(chip(v) for v in found[:k])
+    def related_quests(q, k=5):
+        # the rest of its chain first (what unlocks it, what it opens), then the same NPC, then the same town near its level
+        by = {x["id"]: x for x in QS}; pick = []
+        def add(x):
+            if x and x["id"] != q["id"] and x["id"] in QSLUG and x not in pick and not x.get("ended"): pick.append(x)
+        for i in q.get("pre") or []: add(by.get(i))
+        for x in nextq.get(q["id"], []): add(x)
+        near = lambda x: abs((x["lv"] or 0) - (q["lv"] or 0)) <= 10   # past the chain, only quests you can do around the same level
+        for x in sorted((x for x in QS if x.get("g") and x.get("g") == q.get("g") and near(x)), key=lambda x: abs((x["lv"] or 0) - (q["lv"] or 0))): add(x)
+        for x in sorted((x for x in QS if q.get("town") and x.get("town") == q.get("town") and not x.get("rep") and near(x)), key=lambda x: abs((x["lv"] or 0) - (q["lv"] or 0))): add(x)
+        return "".join(f'<a class="relchip" href="/quest/{QSLUG[x["id"]]}/">{E(x["n"])}' + (f' <small>Lv {x["lv"]}</small>' if x["lv"] else "") + '</a>' for x in pick[:k])
+
     # ---------------------------------------------------------- map pages
     for p, m in M.items():
         hid = [x for x in m["portals"] if x[1] == "hidden"]
@@ -502,7 +536,7 @@ def build(world, guide, summary, notes, out):
         b = lay("map", [sec(hd, "head", "Map") + sec(mo, "", "Monsters") + sec(vmh) + sec(npch, "npcs", "NPCs"), sec(ex, "exits", "Exits") + sec(dv, "", "Drops") + sec(qh + hunt_h, "qlist", "Quests")], tabs=True, first="Exits")
         b += f'<p class="note">Updated {built}.</p>' + BOARD_CTA
         crumbs = [("Maps", "/maps/"), (p, f"/map/{MSLUG[p]}/")]
-        write(out, f"map/{MSLUG[p]}", page(itempages.fit_title(f"{p} map, portals & monsters", "MapleStory Classic", "Club FM"), desc, f"/map/{MSLUG[p]}/", crumbs, b, f"{OG}map/{MSLUG[p]}.png")); paths.append(f"/map/{MSLUG[p]}/")
+        write(out, f"map/{MSLUG[p]}", page(itempages.fit_title(f"{p} map, portals & monsters", "MapleStory Classic", "Club FM"), desc, f"/map/{MSLUG[p]}/", crumbs, b, f"{OG}map/{MSLUG[p]}.png", related=related_maps(p))); paths.append(f"/map/{MSLUG[p]}/")
 
     # monsters that live on the same maps (owner, Dec 3 2026: quick hops to related monsters beside the back chip)
     def related_mobs(n, k=5):
@@ -674,7 +708,7 @@ def build(world, guide, summary, notes, out):
         crumbs = [("All quests", "/quests/"), (q["n"], f"/quest/{s}/")]
         # a quest that is only talking (nothing to bring, hunt or win) stays out of search unless people found it there
         thin = not (q.get("need") or q.get("kill") or q.get("get") or q.get("get2")) and s not in QKEEP
-        write(out, f"quest/{s}", page(itempages.fit_title(qtitle(q), "MapleStory Classic quest guide", "Club FM"), desc, f"/quest/{s}/", crumbs, b, robots="noindex,follow" if thin else None))
+        write(out, f"quest/{s}", page(itempages.fit_title(qtitle(q), "MapleStory Classic quest guide", "Club FM"), desc, f"/quest/{s}/", crumbs, b, robots="noindex,follow" if thin else None, related=related_quests(q)))
         if not thin: paths.append(f"/quest/{s}/")
         else: quiet.append(f"/quest/{s}/")
 
