@@ -1,3 +1,5 @@
+// the item card popup on every page (assets/quickcard.js): loaded once, by whichever of the site-wide scripts runs first
+(function () { if (window.FM_QCL || /[?&]card=1(&|$)/.test(location.search)) return; window.FM_QCL = 1; var s = document.createElement("script"); s.src = "/assets/quickcard.js?v=1"; s.async = true; document.head.appendChild(s); })();
 // Search the site: monsters, items and drops, quests and maps, from the button at the end of the menu on every page.
 // The big purple box on the board stays the price search; this one is green and opens over the page. It reads one
 // small index (data/sitesearch.json, built with the pages by tools/sitesearch.py) the first time it opens. Picking a
