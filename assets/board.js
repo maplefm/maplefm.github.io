@@ -3508,7 +3508,19 @@
   // card's tab: Where to buy shows what's listed now, Recent sales what sold (Nov 30 2026, the owner)
   var STATSEL = {}, PBSHOW = "";
   function pbMode() { return state.list === "sales" ? "sold" : "list"; }
-  function statSel(i) { var s0 = STATSEL[i.item]; return s0 && s0.at === ladStamp(i) ? s0 : null; }
+  // the picked box survives fresh prices (owner, Dec 4 2026: a refresh must never reset your view): when the data
+  // changes, the pick is found again by its id in the new numbers, and only dropped if that box is gone
+  function statSel(i) {
+    var s0 = STATSEL[i.item]; if (!s0) return null;
+    var st = ladStamp(i); if (s0.at === st) return s0;
+    var hit = null;
+    try {
+      if (/^q\|/.test(s0.id)) (stackModel(i) || []).some(function (g) { if (g.id === s0.id) { hit = { id: g.id, label: g.label, set: new Set(g.all) }; return true; } return false; });
+      else { var L = i.equip && ladderOf(i); if (L) statModel(i, L).groups.some(function (gr) { return gr.steps.some(function (s1) { if (s1.id === s0.id) { hit = { id: s1.id, label: s1.label, tag: s1.tag, low: new Set(s1.low || []), set: new Set(s1.sold.concat(s1.asks, s1.low || [])) }; return true; } return false; }); }); }
+    } catch (e) { hit = null; }
+    if (!hit) { STATSEL[i.item] = null; return null; }
+    hit.at = st; STATSEL[i.item] = hit; return hit;
+  }
   function statModel(i, L) {
     if (L._pbs) return L._pbs;
     var n = i.item, base = fullBase(n).s, groups = [];
@@ -3625,11 +3637,11 @@
       b.addEventListener("click", function () {
         STATSEL[i.item] = on ? null : { id: g.id, label: g.label, set: new Set(g.all), at: ladStamp(i) };
         renderItem();
-        setTimeout(function () { var w = document.querySelector("#ip > .wtb"); if (w) w.scrollIntoView({ block: "start", behavior: "smooth" }); }, 50);
       });
       st.appendChild(b);
     });
     row.appendChild(st); body.appendChild(row);
+    S.forEach(function (g) { if (sel && sel.id === g.id) { var rl = rollList(i, g.asks.concat(g.sold), g.label); rl.classList.add("pbopen"); body.appendChild(rl); } });
     if (sel && /^q\|/.test(sel.id)) { var nt = el("p", "pbfor"); nt.appendChild(document.createTextNode("Showing " + (sel.id === "q|1" ? "copies sold one at a time" : sel.label.replace(/^Stack/, "stacks")) + " in Where to buy and Recent sales. ")); var a = el("button", "plink", "Show every size"); a.type = "button"; a.addEventListener("click", function () { STATSEL[i.item] = null; renderItem(); }); nt.appendChild(a); body.appendChild(nt); }
     box.appendChild(body);
     return box;
@@ -3678,11 +3690,12 @@
         b.addEventListener("click", function () {
           STATSEL[i.item] = sel && sel.id === s0.id ? null : { id: s0.id, label: s0.label, tag: s0.tag, low: new Set(s0.low || []), set: new Set(s0.sold.concat(s0.asks, s0.low || [])), at: ladStamp(i) };
           renderItem();
-          setTimeout(function () { var t = document.querySelector("#ip > .wtb"); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 50);
         });
         st.appendChild(b);
       });
       row.appendChild(st); body.appendChild(row);
+      // a picked box opens right here, under its own line, with its copies for sale now and sold (owner, Dec 4 2026)
+      gr.steps.forEach(function (s0) { if (sel && sel.id === s0.id) { var rl = rollList(i, s0.asks.concat(s0.sold, s0.low || []), s0.label); rl.classList.add("pbopen"); body.appendChild(rl); } });
     });
     if (sel) { var nt = el("p", "pbfor"); nt.appendChild(document.createTextNode("Showing " + sel.label + " copies in Where to buy and Recent sales. ")); var a = el("button", "plink", "Show every copy"); a.type = "button"; a.addEventListener("click", function () { STATSEL[i.item] = null; renderItem(); }); nt.appendChild(a); body.appendChild(nt); }
     box.appendChild(body);
