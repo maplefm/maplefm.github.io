@@ -27,21 +27,21 @@ def mesos(v):
 CSS = G.CSS + r"""
 .st-hero{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:end;margin:4px 0 14px}.st-hero h1{margin:0;font-size:clamp(26px,4vw,36px)}.st-hero p{margin:4px 0 0;color:var(--muted);max-width:640px}
 .stt{width:100%;border-collapse:collapse;font-size:14px}
-.gw .stt th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9fb0e8;padding:8px;border-bottom:1px solid rgba(255,255,255,.15);white-space:nowrap}
-.gw .stt td{padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:middle;color:#eef2ff;text-align:left}
-.stt .snm{display:flex;align-items:center;gap:10px;font-weight:700;white-space:nowrap;text-decoration:none;color:inherit}a.snm:hover{color:#c9b6ff}main .card table .npc a:not([class]){color:#c9b6ff;font-weight:700;text-decoration:none;background:none;border:0;padding:0}main .card table .npc a:not([class]):hover{color:#fff}.gw .stt td.sit{min-width:280px}.stt .snm img{width:32px;height:32px;image-rendering:pixelated;flex:none}
-.stt .snm small{display:block;font-weight:500;color:#9fb0e8}
-.stt .atk{font-weight:900;color:#fde047;font-size:16px}.stt small{color:#9fb0e8}
-.stt .npc{color:#eef2ff}.stt .none{color:#9fb0e8}
-.stt tr.lux td{background:rgba(245,158,11,.06)}
-.pill{display:inline-block;font-size:10px;font-weight:900;letter-spacing:.06em;border-radius:5px;padding:2px 6px;margin-left:6px;vertical-align:middle}
+.gw .stt th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--gw-mute);padding:8px;border-bottom:1px solid var(--gw-line);white-space:nowrap}
+.gw .stt td{padding:10px 8px;border-bottom:1px solid var(--gw-line);vertical-align:middle;color:var(--gw-ink);text-align:left}
+.stt .snm{display:flex;align-items:center;gap:10px;font-weight:700;white-space:nowrap;text-decoration:none;color:inherit}a.snm:hover{color:var(--gw-acc)}main .card table .npc a:not([class]){color:var(--gw-acc);font-weight:700;text-decoration:none;background:none;border:0;padding:0}main .card table .npc a:not([class]):hover{opacity:.85}.gw .stt td.sit{min-width:280px}.stt .snm img{width:32px;height:32px;image-rendering:pixelated;flex:none}
+.stt .snm small{display:block;font-weight:500;color:var(--gw-mute)}
+.stt .atk{font-weight:900;color:var(--gw-acc);font-size:16px}.stt small{color:var(--gw-mute)}
+.stt .npc{color:var(--gw-ink)}.stt .none{color:var(--gw-mute)}
+.stt tr.lux td{background:color-mix(in srgb,#f8d977 14%,var(--gw-panel))}
+.pill{display:inline-block;font-size:10px;font-weight:900;letter-spacing:.06em;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
 .pill.buy{background:#34d399;color:#06281c}.pill.lux{background:#f8d977;color:#3b2a06}
-.note{display:flex;gap:12px;align-items:flex-start}.gw .note p{color:#dbe2ff;font-size:15px;line-height:1.55}.note b{color:#fde047}
+.note{display:flex;gap:12px;align-items:flex-start}.gw .note p{color:var(--gw-ink);font-size:15px;line-height:1.55}.note b{color:var(--gw-acc)}
 .stw{overflow-x:auto}
 @media(max-width:1000px){.gw .stt td.sit{min-width:0}.stt .snm{white-space:normal}.stt,.stt tbody,.stt tr,.stt td{display:block;width:auto}.stt tr:first-child{display:none}
-.stt tr{border-bottom:1px solid rgba(255,255,255,.12);padding:10px 0;display:grid;grid-template-columns:repeat(3,auto);gap:6px 14px;justify-content:start}
+.stt tr{border-bottom:1px solid var(--gw-line);padding:10px 0;display:grid;grid-template-columns:repeat(3,auto);gap:6px 14px;justify-content:start}
 .gw .stt td{border:0;padding:0}.stt td.sit{grid-column:1/-1}.stt td[data-l="NPC"],.stt td[data-l="Free Market"]{grid-column:1/-1}
-.stt tr.lux{background:rgba(245,158,11,.06)}.stt tr.lux td{background:none}.stt td[data-l]:before{content:attr(data-l);display:block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#9fb0e8}}
+.stt tr.lux{background:color-mix(in srgb,#f8d977 14%,var(--gw-panel))}.stt tr.lux td{background:none}.stt td[data-l]:before{content:attr(data-l);display:block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gw-mute)}}
 """
 
 

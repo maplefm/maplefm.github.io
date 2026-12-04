@@ -29,19 +29,36 @@ CLASS30 = [("Warrior", "warrior", "to the job advance at 30, then pick Fighter, 
            ("Bowman", "bowman", "to 30, then pick Hunter or Crossbowman"), ("Thief", "thief", "to 30, then pick Assassin or Bandit")]
 
 
+def info(slug):
+    """the tile's short line and weapon icon, read from the build's own data"""
+    import json
+    try: d = json.load(open(os.path.join(ROOT, "builds", slug + ".json"), encoding="utf-8"))
+    except Exception: return "", None
+    me = next((c for c in d.get("compare") or [] if "(this guide)" in c.get("build", "")), None)
+    line = (me or {}).get("best_at") or ((d.get("header") or {}).get("best_at") or [""])[0]
+    gear = [g for g in d.get("gear") or [] if g.get("level", 99) <= 30] or d.get("gear") or []
+    return line, (gear[-1]["id"] if gear and gear[-1].get("id") else None)
+
+
+def tile(href, name, line, icon):
+    pic = f'<img src="/i/{icon}.png" alt="" width="32" height="32" loading="lazy">' if icon else ""
+    return f'<a class="tile btile" href="{href}">{pic}<span><b>{E(name)}</b>{f"<small>{E(line[:1].upper() + line[1:])}</small>" if line else ""}</span></a>'
+
+
 def build():
-    wins = []
+    # one card in the site's hub look (Dec 3 2026), the same tiles as the training and quest hubs
+    secs = []
+    starts = "".join(tile(f"/builds/{s}/", f"{n}, 1 to 30", x, info(s)[1]) for n, s, x in CLASS30 if G.exists("builds", s))
+    if starts: secs.append(f'<h2>Just starting? Level 1 to 30</h2><div class="tiles">{starts}</div>')
     for cls, builds in CLASSES:
-        cards = "".join(
-            f'<a href="/builds/{s}/"><b>{E(n)}</b><div class="go">Open the guide →</div></a>' if s in DONE and G.exists("builds", s)
-            else f'<div class="c"><b>{E(n)}</b><div class="soon">Guide coming</div></div>' for n, s in builds)
-        wins.append(f'<div class="win"><h2>{E(cls)}</h2><div class="in"><div class="cmp">{cards}</div></div></div>')
-    starts = "".join(f'<a href="/builds/{s}/"><b>{E(n)}, 1 to 30</b><small>{E(x)}</small><div class="go">Open the guide →</div></a>'
-                     for n, s, x in CLASS30 if G.exists("builds", s))
-    start = (f'<div class="win"><h2>Just starting? 1 to 30</h2><div class="in"><div class="cmp">{starts}</div></div></div>') if starts else ""
-    body = (f'<style>{G.CSS}</style><div class="gw"><div class="gw-top"><div><h1>Build guides</h1>'
-            '<p>Stats and SP for every level from 1 to 70, the weapon to use at each level and where to get it, and where to train. Pick your build.</p></div></div>'
-            + start + "".join(wins) + '<div class="win"><h2>Stars and arrows</h2><div class="in"><div class="cmp"><a href="/items/stars/"><b>Every star and arrow</b><small>attack, set size, NPC and FM prices</small><div class="go">Open →</div></a></div></div></div></div>')
+        ts = "".join(tile(f"/builds/{s}/", n, *info(s)) if s in DONE and G.exists("builds", s)
+                     else f'<div class="tile btile soon"><span><b>{E(n)}</b><small>Guide coming</small></span></div>' for n, s in builds)
+        secs.append(f'<h2>{E(cls)}</h2><div class="tiles">{ts}</div>')
+    secs.append('<h2>Stars and arrows</h2><div class="tiles">' + tile("/items/stars/", "Every star and arrow", "Attack, set size, NPC and FM prices", 2070000) + '</div>')
+    css = ('<style>.btile{flex-direction:row!important;align-items:center;gap:12px!important}.btile img{width:32px;height:32px;flex:none;image-rendering:pixelated}'
+           '.btile span{display:flex;flex-direction:column;gap:3px;min-width:0}.btile.soon{opacity:.6}@media(max-width:560px){.tiles:has(.btile){grid-template-columns:1fr}}</style>')
+    body = (css + '<div class="card"><h1>Build guides</h1><p class="sub">AP and SP for every level from 1 to 70, the weapon for each level and where to get it, and where to train</p>'
+            + "".join(secs) + '</div>')
     title = "MapleStory Classic Build Guides | Club FM"
     desc = "MapleStory Classic build guides: AP and SP for every level from 1 to 70, weapons and where to get them, and where to train."
     assert len(title) < 60 and len(desc) < 155
