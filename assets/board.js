@@ -543,6 +543,16 @@
   function snapFetchPlain(url) { return fetch(url, { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   var SNAPW_URL = null, SNAPW_BROKEN = false;
   function snapFetch(url) {
+    // card mode: the page around the card started this download at the click (or while the pointer rested on the
+    // item), so the card doesn't wait for its own start-up before asking. An item with no listings or sales yet still
+    // gets its card (what it is, where it drops, which quests use it) from an empty board: the Worker answers 404
+    // for an item the board has never seen.
+    if (CARD) {
+      var pre = null; try { pre = window.parent !== window && window.parent.FM_QC_GET ? window.parent.FM_QC_GET(url) : null; } catch (e) {}
+      return (pre || Promise.resolve(null)).then(function (t) { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } })
+        .then(function (j) { return j || snapFetchPlain(url); })
+        .then(function (j) { if (j && j.D) return j; var now = Date.now(); return { v: 3, at: now, T: now, n: 0, cols: {}, words: {}, kinds: {}, D: { list: [], sales: [], active: [], latest: now, who: [], whoAll: [] }, card: CARD }; });
+    }
     if (SNAPW_BROKEN || !window.Worker || !window.Blob || !window.URL || !URL.createObjectURL) return snapFetchPlain(url);
     var w;
     try {

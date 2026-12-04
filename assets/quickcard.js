@@ -62,12 +62,22 @@
     grab.addEventListener("pointerup", up); grab.addEventListener("pointercancel", up);
   }
 
+  // the card's prices, asked for at the click (or the hover) while the card itself starts up; the card picks them up
+  // through FM_QC_GET instead of asking again. Kept 25 seconds.
+  var PRE = {};
+  function cardUrl(name) { return "https://api.maplefm.gg/data/card?item=" + encodeURIComponent(name) + (world() ? "&w=zenith" : ""); }
+  function prefetch(name) {
+    var u = cardUrl(name), c = PRE[u];
+    if (c && Date.now() - c.at < 25e3) return;
+    PRE[u] = { at: Date.now(), p: fetch(u).then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; }) };
+  }
+  window.FM_QC_GET = function (u) { var c = PRE[u]; return c && Date.now() - c.at < 25e3 ? c.p : null; };
   function src(name, page) {
     var w = world();
     return "/?card=1" + (w ? "&w=" + w : "") + (page ? "&page=" + page : "") + "#item=" + encodeURIComponent(name);
   }
   function load(name, page) {
-    cur = { name: name, page: page };
+    cur = { name: name, page: page }; prefetch(name);
     dlg.classList.remove("on", "fail");
     dlg.querySelector(".qcwait b").textContent = name;
     var f = dlg.querySelector(".qcfail"); f.textContent = "";
@@ -169,7 +179,7 @@
     if (e.pointerType !== "mouse" || (dlg && dlg.open)) return;
     var a = e.target && e.target.closest ? e.target.closest("a[href], [data-card]") : null; if (!a) return;
     var t = target(a); if (!t) return;
-    var go = function (n) { if (!n || (dlg && dlg.open)) return; build(); var u = src(n, t.slug || ""); if (frame.getAttribute("data-u") === u) return; pre = { name: n }; readyU = ""; frame.setAttribute("data-u", u); try { frame.contentWindow.location.replace(u); } catch (er) { frame.src = u; } clearTimeout(dropT); dropT = setTimeout(function () { if (!dlg.open) unload(); }, 30000); };
+    var go = function (n) { if (!n || (dlg && dlg.open)) return; build(); prefetch(n); var u = src(n, t.slug || ""); if (frame.getAttribute("data-u") === u) return; pre = { name: n }; readyU = ""; frame.setAttribute("data-u", u); try { frame.contentWindow.location.replace(u); } catch (er) { frame.src = u; } clearTimeout(dropT); dropT = setTimeout(function () { if (!dlg.open) unload(); }, 30000); };
     clearTimeout(a._qcT); a._qcT = setTimeout(function () { if (t.name) go(t.name); else nameOf(t.slug).then(go); }, 120);
   });
   document.addEventListener("pointerout", function (e) { var a = e.target && e.target.closest ? e.target.closest("a[href], [data-card]") : null; if (a) clearTimeout(a._qcT); });
