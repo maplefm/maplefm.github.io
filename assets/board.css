@@ -1429,7 +1429,8 @@ a.qcard:hover, a.qcard:focus-visible { border-color: var(--accent, var(--wood));
 }
 
 /* report a wrong price */
-.ifoot .wrongl { background: none; border: 0; padding: 0; font: inherit; color: var(--muted); font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.ifoot .wrongl { background: color-mix(in srgb, var(--muted) 10%, transparent); border: 0; padding: 4px 12px; border-radius: 999px; font: inherit; color: var(--muted); font-weight: 700; cursor: pointer; text-decoration: none; }
+.wrongl:hover { background: color-mix(in srgb, var(--muted) 18%, transparent); }
 .wrongf { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .wrongf textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: .85rem; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg, #fff); color: var(--ink); resize: vertical; }
 .wrongb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
