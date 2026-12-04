@@ -80,6 +80,9 @@ jobs:
       - name: Built pages show columns, phone tabs, numbered exits and Directions
         run: node tests/pages-ux.cjs /tmp/ip
       - run: node tools/smoke.cjs
+      # Dec 4 2026: an item click opens its live card over the page; Back, Escape and the phone handle close it in place
+      - name: Item card popup opens and closes in place
+        run: node tests/quickcard-ux.cjs
       # Search by stats used like a person on a phone: shipped once with a + button that piled "1 att" into the box
       - name: Search by stats works when tapped and typed
         run: node tests/advsearch-ux.cjs chromium
