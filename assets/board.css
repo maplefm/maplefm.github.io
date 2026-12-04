@@ -1997,3 +1997,18 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .pbopen { margin: 6px 0 14px; }
 .pbh .pbhide { text-decoration: none; font-weight: 800; color: var(--accent, var(--ink)); background: var(--panel2); border: 1px solid var(--line2); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
 .hcov { text-decoration: none !important; }
+
+/* ---------- card mode (Dec 4 2026): /?card=1#item=Name inside the item popup on every page (assets/quickcard.js).
+   Only the item card shows, filling the popup; the popup itself draws the frame, the shadow and the backdrop. */
+html.cardonly, html.cardonly body { background: var(--panel, #fff); overflow: hidden; }
+html.cardonly body > *:not(.wrap):not(script):not(dialog), html.cardonly .wrap > *:not(.main), html.cardonly .wrap > .main > *:not(#side) { display: none !important; }
+html.cardonly .top, html.cardonly .hsearch, html.cardonly .hsph, html.cardonly .scrim, html.cardonly .nudge, html.cardonly .sitenav, html.cardonly footer { display: none !important; }
+html.cardonly #side { position: fixed !important; inset: 0 !important; top: 0 !important; max-width: none !important; max-height: none !important; width: auto !important; height: auto !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important; overflow-y: auto; overscroll-behavior: contain; display: block !important; visibility: visible !important; opacity: 1 !important; }
+html.cardonly #sheetback { display: none !important; }
+html.cardonly .side .wtitle { position: sticky; top: 0; z-index: 3; background: var(--panel, #fff); }
+html.cardonly .wtitle .x.sheetx { display: grid !important; }
+html.cardonly .wtitle .meta { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+html.cardonly .wtitle .cgo { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 999px; font: 700 12.5px/1 Inter, system-ui, sans-serif; white-space: nowrap; text-decoration: none; color: var(--accent, #6d3fd1); background: color-mix(in srgb, var(--accent, #6d3fd1) 12%, transparent); }
+html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, #6d3fd1) 20%, transparent); }
+:root[data-theme="dark"] html.cardonly .wtitle .cgo, :root[data-theme="dark"].cardonly .wtitle .cgo { color: #d9c8ff; }
+@media (max-width: 520px) { html.cardonly .wtitle .cgo { padding: 0 10px; font-size: 12px; } html.cardonly .cbrand em, html.cardonly .cbrand span { display: none; } }

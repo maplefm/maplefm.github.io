@@ -102,6 +102,10 @@ with sync_playwright() as p:
                 r = urllib.request.urlopen(urllib.request.Request(WORKER + "snap?w=zenith", snap.encode("utf-8"), {"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "maplefm pump"}), timeout=60)
                 print("Zenith board snapshot: %d bytes, %s" % (len(snap), r.status))
             except Exception as e: print("Zenith board snapshot upload", e)
+            try:   # one slice per item for the item card popup on every page (tools/cardslice.py)
+                from cardslice import publish
+                publish(snap, "Zenith", key)
+            except Exception as e: print("Zenith card slices", e)
         sys.exit(0)
     # the public copy: prices only (tools/vault.py decides what stays for signed-in members)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -119,6 +123,10 @@ with sync_playwright() as p:
             r = urllib.request.urlopen(urllib.request.Request(WORKER + "snap", snap.encode("utf-8"), {"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "maplefm pump"}), timeout=60)
             print("board snapshot: %d bytes, %s" % (len(snap), r.status))
         except Exception as e: print("board snapshot upload", e)
+        try:   # one slice per item for the item card popup on every page (tools/cardslice.py)
+            from cardslice import publish
+            publish(snap, "Windia", key)
+        except Exception as e: print("card slices", e)
     elif snap: print("board snapshot built, %d bytes (no key to upload)" % len(snap))
     if snap and os.environ.get("SNAP_OUT"): open(os.environ["SNAP_OUT"], "w", encoding="utf-8").write(snap)   # tests read the whole board
     # the tidied spelling of every raw name, so visitors' first build skips that work
