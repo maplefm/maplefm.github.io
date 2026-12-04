@@ -12,7 +12,7 @@ const srv = http.createServer((q, r) => {
   r.writeHead(200, { "Content-Type": TYPES[p.split(".").pop()] || "application/octet-stream" }); fs.createReadStream(p).pipe(r);
 });
 const PAGES = [["/", ".sitenav"], ["/market.html", ".ctl"], ["/shop.html", "#q"], ["/map.html", ".sitenav"], ["/quests.html", ".sitenav"], ["/contribute.html", ".sitenav"],
-  ["/report.html", ".sitenav"], ["/streamers.html", ".sitenav"], ["/how-it-works.html", ".sitenav"], ["/shortcuts.html", ".sitenav"], ["/terms.html", ".sitenav"], ["/bot/", ".sitenav"], ["/items/", ".sitenav"], ["/item/work-gloves/", ".crumbs"], ["/map/sleepywood/", ".crumbs"], ["/training/", ".crumbs"], ["/quests/", ".crumbs"], ["/training/level-30-40/", ".crumbs"], ["/quest/pios-collecting-recycled-goods/", ".crumbs"], ["/guides/", ".crumbs"], ["/guides/make-mesos/", ".crumbs"], ["/items/class/thief/", ".crumbs"]];
+  ["/report.html", ".sitenav"], ["/streamers.html", ".sitenav"], ["/how-it-works.html", ".sitenav"], ["/shortcuts.html", ".sitenav"], ["/terms.html", ".sitenav"], ["/bot/", ".sitenav"], ["/items/", ".sitenav"], ["/item/work-gloves/", ".crumbs"], ["/map/sleepywood/", ".backchip"], ["/training/", ".sitenav"], ["/quests/", ".sitenav"], ["/training/level-30-40/", ".backchip"], ["/quest/pios-collecting-recycled-goods/", ".backchip"], ["/guides/", ".crumbs"], ["/guides/make-mesos/", ".crumbs"], ["/items/class/thief/", ".crumbs"]];
 const fails = []; let checks = 0;
 const ok = (c, name) => { checks++; if (!c) fails.push(name); };
 (async () => {
@@ -67,7 +67,7 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); };
         const lum = (c) => { const [r, g, b] = rgb(c).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
         const bgOf = (e) => { for (let a = e; a; a = a.parentElement) { const c = getComputedStyle(a).backgroundColor; const v = rgb(c); if (v.length && (v.length < 4 || v[3] > 0.5)) return c; } return "rgb(255,255,255)"; };
         const out = [];
-        document.querySelectorAll(".sitenav .sn-brand, .sitenav .sn-links a:not([aria-current]), .crumbs a").forEach((e) => {
+        document.querySelectorAll(".sitenav .sn-brand, .sitenav .sn-links a:not([aria-current]), .crumbs a, .backchip").forEach((e) => {
           const a = lum(getComputedStyle(e).color), b = lum(bgOf(e)), r = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
           if (r < 3) out.push((e.className || e.textContent.trim()).slice(0, 20) + " " + r.toFixed(1));
         });
