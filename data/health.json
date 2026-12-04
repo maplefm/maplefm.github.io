@@ -1,5 +1,5 @@
 {
- "at": 1796370564813,
+ "at": 1796375942720,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -34,8 +34,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 7301,
-   "room7": 7301,
+   "rows7": 4653,
+   "room7": 4653,
    "late7": 0,
    "chat24": 0,
    "last": 1795850767,
@@ -211,14 +211,14 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 35938,
-   "room24": 35938,
-   "ch24": 35938,
-   "rows7": 191808,
-   "room7": 191808,
+   "rows24": 35942,
+   "room24": 35942,
+   "ch24": 35942,
+   "rows7": 191812,
+   "room7": 191812,
    "late7": 0,
    "chat24": 0,
-   "last": 1796370458,
+   "last": 1796375830,
    "ver": "",
    "eq24": 13613,
    "equnread24": 0,
@@ -271,19 +271,19 @@
    "unread_rate24": null
   },
   "CamelToaster": {
-   "rows24": 32,
-   "room24": 32,
-   "ch24": 32,
-   "rows7": 42,
-   "room7": 42,
+   "rows24": 34,
+   "room24": 34,
+   "ch24": 34,
+   "rows7": 58,
+   "room7": 58,
    "late7": 0,
    "chat24": 0,
-   "last": 1796314161,
+   "last": 1796375089,
    "ver": "2026.12.3.1",
    "eq24": 1,
    "equnread24": 0,
    "equnread_items": {},
-   "lag_median_min": 4.7,
+   "lag_median_min": 2.5,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
@@ -312,11 +312,11 @@
   }
  },
  "stream": {
-  "age_h": 0.3,
+  "age_h": 0.7,
   "service": "active",
   "watching": 10,
-  "live_classic": 68,
-  "shops_last_hour": 808
+  "live_classic": 64,
+  "shops_last_hour": 938
  },
  "unread": {
   "eq24": 13614,
@@ -371,10 +371,10 @@
    "incomplete upload": 651
   },
   "2026-12-04": {
-   "bad row: 7dae (p range)": 145755,
-   "bad row: f357 (s long)": 780,
-   "day cap: 7dae": 146146184,
-   "incomplete upload": 235
+   "bad row: 7dae (p range)": 174447,
+   "bad row: f357 (s long)": 930,
+   "day cap: 7dae": 175372511,
+   "incomplete upload": 281
   }
  },
  "rejects": {
