@@ -66,7 +66,10 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   ok("deal link: the saved world is unchanged", st.saved === null, st.saved);
   ok("deal link: the address keeps no seller or price", !/[?&](q|s|p|ref)=/.test(st.url), st.url);
   ok("deal link: the search box shows the board's name", st.q.length > 0, st.q);
-  // a live redraw while it's highlighted keeps it first and highlighted, and the fade isn't restarted
+  // a live redraw while it's highlighted keeps it first and highlighted, and the fade isn't restarted.
+  // The row's delay is the highlight's age when it was drawn, so let it age a little first: on a fast landing
+  // the redraw came 0.18 s in and read as "restarted" against the 0.2 s bar (smoke on main, Dec 4 15:55).
+  await p.waitForTimeout(300);
   const d1 = await p.evaluate(() => { const r = document.querySelector("#side .lbuy .li.linkhit"); return r ? parseFloat(r.style.animationDelay || "0") : 0; });
   await p.evaluate((n) => window.fmQA.pick(n), L.n); await p.waitForTimeout(400);
   st = await state(p, "lbuy", L.s);
