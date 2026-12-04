@@ -92,6 +92,16 @@ h2 small{font:600 .8rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);ma
 .backchip{display:inline-flex;align-items:center;gap:6px;padding:6px 14px 6px 11px;border-radius:999px;background:var(--panel2,#efe6ff);border:1px solid var(--line2,#e3d6f7);color:var(--accent,#4a23a3);font:800 .88rem Inter,system-ui,sans-serif;text-decoration:none}
 .backchip::before{content:"";width:7px;height:7px;border-left:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin-right:1px}
 .backchip:hover{border-color:var(--accent,#6d3fd1)}
+
+.backrow{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.backrow::-webkit-scrollbar{display:none}
+.backchip,.relchip{flex:none}
+.rellab{flex:none;font:700 .78rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);margin-left:6px}
+.relchip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;border-radius:999px;background:#fff;border:1px solid var(--line2,#e3d6f7);color:var(--ink,#22183d);font:700 .85rem Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap}
+.relchip img{width:26px;height:26px;object-fit:contain;image-rendering:pixelated}
+.relchip small{font-weight:600;color:var(--muted,#6c6188)}
+.relchip:hover{border-color:var(--accent,#6d3fd1)}
+@media (max-width:640px){.backrow{flex-wrap:wrap;overflow:visible;gap:6px}.rellab{width:100%;margin:2px 0 0}.relchip{font-size:.8rem;padding:3px 10px 3px 4px}.relchip img{width:22px;height:22px}.relchip small{display:none}}
 """
 
 JOBNAME = {0: "Beginner", 1: "Warrior", 2: "Magician", 3: "Bowman", 4: "Thief", 5: "Pirate"}
@@ -181,7 +191,7 @@ def quest_slugs(quests):
 OG = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/og/"
 
 
-def page(title, desc, path, crumbs, body, og=None, robots=None):
+def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     canon = SITE + path
     ld = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": i + 1, "name": n, "item": SITE + u} for i, (n, u) in enumerate([("Club FM", "/")] + crumbs)]}
@@ -196,11 +206,11 @@ def page(title, desc, path, crumbs, body, og=None, robots=None):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=11"><link rel="stylesheet" href="/item/world.css?v=8"><link rel="stylesheet" href="/assets/nav.css?v=10"><link rel="stylesheet" href="/assets/pages.css?v=2">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=11"><link rel="stylesheet" href="/item/world.css?v=9"><link rel="stylesheet" href="/assets/nav.css?v=10"><link rel="stylesheet" href="/assets/pages.css?v=2">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
 {NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
-{f'<nav class="backrow" aria-label="Back">{nav}</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>
+{f'<nav class="backrow" aria-label="Back">{nav}{related}</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>
 <p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0), refreshed daily.</p>
 </main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=2" defer></script>{'<script src="/assets/fmprice.js?v=2" defer></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
@@ -495,6 +505,26 @@ def build(world, guide, summary, notes, out):
         crumbs = [("Maps", "/maps/"), (p, f"/map/{MSLUG[p]}/")]
         write(out, f"map/{MSLUG[p]}", page(itempages.fit_title(f"{p} map, portals & monsters", "MapleStory Classic", "Club FM"), desc, f"/map/{MSLUG[p]}/", crumbs, b, f"{OG}map/{MSLUG[p]}.png")); paths.append(f"/map/{MSLUG[p]}/")
 
+    # monsters that live on the same maps (owner, Dec 3 2026: quick hops to related monsters beside the back chip)
+    def related_mobs(n, k=5):
+        score = {}
+        for p, c in homes.get(n, []):
+            for o, c2 in M[p]["mobs"]:
+                if o != n and o in _haspage and not MOB.get(o, {}).get("variant") and not MOB.get(o, {}).get("boss"): score[o] = score.get(o, 0) + min(c, c2)
+        pick = sorted(score, key=lambda o: (-score[o], abs(MOB[o]["lv"] - MOB[n]["lv"])))[:k]
+        lab = "Same areas" if pick else "Near its level"
+        if len(pick) < k:   # few neighbours: monsters close in level from the same region
+            reg = MOB[n].get("region") or (M[homes[n][0][0]].get("region") if homes.get(n) else None)
+            near = sorted((o for o in _haspage if o != n and o not in pick and not MOB[o].get("variant") and not MOB[o].get("boss") and homes.get(o)
+                           and (not reg or M[homes[o][0][0]].get("region") == reg)), key=lambda o: abs(MOB[o]["lv"] - MOB[n]["lv"]))
+            pick += near[:k - len(pick)]
+        if not pick: return ""
+        def chip(o):
+            sp = sprite_url(o)
+            return (f'<a class="relchip" href="/monster/{BSLUG[o]}/">' + (f'<img src="{sp}" alt="" loading="lazy">' if sp else "") +
+                    f'{E(o)} <small>Lv {MOB[o]["lv"]}</small></a>')
+        return f'<span class="rellab">{lab}</span>' + "".join(chip(o) for o in pick if o in BSLUG)
+
     # ---------------------------------------------------------- monster pages
     for n, mb in MOB.items():
         if mb.get("variant"): continue
@@ -537,7 +567,7 @@ def build(world, guide, summary, notes, out):
         b = lay("mob", [sec(head, "head", "Stats"), sec(dr, "", "Drops"), sec(wh, "", "Where") + sec(qs, "", "Quests")], tabs=True)
         b += f'<p class="note">Updated {built}.</p>' + BOARD_CTA
         crumbs = [("Monsters", "/monsters/"), (n, f"/monster/{BSLUG[n]}/")]
-        write(out, f"monster/{BSLUG[n]}", page(itempages.fit_title(f"{n} drops, stats & location", "MapleStory Classic", "Club FM"), desc, f"/monster/{BSLUG[n]}/", crumbs, b, f"{OG}monster/{BSLUG[n]}.png" if mb.get("id") else None)); paths.append(f"/monster/{BSLUG[n]}/")
+        write(out, f"monster/{BSLUG[n]}", page(itempages.fit_title(f"{n} drops, stats & location", "MapleStory Classic", "Club FM"), desc, f"/monster/{BSLUG[n]}/", crumbs, b, f"{OG}monster/{BSLUG[n]}.png" if mb.get("id") else None, related=related_mobs(n))); paths.append(f"/monster/{BSLUG[n]}/")
 
     # ---------------------------------------------------------- quest pages
     def jobs_text(js):
