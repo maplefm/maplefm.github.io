@@ -5,6 +5,34 @@
   // phones and small-memory devices: never the full listing history (see bundlePoll)
   var LITE = (function () { try { return /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); } catch (e) { return false; } })();
   var MYSRC = !ENGINE && document.currentScript ? document.currentScript.src : "";
+  // ---------- card mode (Dec 4 2026): /?card=1#item=Name is one item's card on its own, shown in the popup that
+  // opens over every other page (assets/quickcard.js). It loads that item's slice of the finished board
+  // (/data/card, tools/cardslice.py) instead of the whole board, skips everything the card doesn't show, never adds
+  // a history step (the page around it owns Back), and asks the page around it to close or to open another item.
+  var CARD = (function () {
+    if (ENGINE || !/[?&]card=1(&|$)/.test(location.search)) return "";
+    var m = /item=([^&]+)/.exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ""; } catch (e) { return ""; }
+  })();
+  function cardSay(m) { try { if (window.parent !== window) window.parent.postMessage(Object.assign({ fmcard: 1 }, m), location.origin); } catch (e) {} }
+  if (CARD) (function () {
+    document.documentElement.classList.add("cardonly");
+    // the board's side lists (scanners, ranks, the market, supporters) aren't in a card: those requests never go out
+    var SKIP = /public\/(supporters|stats|scanners|popular|kofi-income|gone-board)|\/market\?|lifetime-public|classicrank\.com|ranks\.json|maintenance\.json|download\/version\.json|\/data\/snap(\?|$)|\/data\/live(\?|$)|\/hit(\?|$)/;
+    var f0 = window.fetch;
+    window.fetch = function (u) { var url = typeof u === "string" ? u : u && u.url || ""; if (SKIP.test(url)) return Promise.resolve(new Response("null", { status: 404 })); return f0.apply(this, arguments); };
+    try { history.pushState = function (st, t, u) { history.replaceState(st, t, u); }; } catch (e) {}
+    // links inside the card: another item opens in the same popup, any other page opens around it
+    document.addEventListener("click", function (e) {
+      var a = e.target && e.target.closest ? e.target.closest("a[href]") : null; if (!a || e.defaultPrevented) return;
+      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === "_blank") return;
+      var u; try { u = new URL(a.getAttribute("href"), location.href); } catch (er) { return; }
+      if (u.origin !== location.origin) return;
+      var m = /item=([^&]+)/.exec(u.hash), slug = /^\/(?:item|c)\/([^\/]+)\/?$/.exec(u.pathname);
+      e.preventDefault();
+      if (a.hasAttribute("data-go")) cardSay({ go: u.href }); else if (m) cardSay({ open: decodeURIComponent(m[1]) }); else if (slug) cardSay({ openSlug: slug[1] }); else cardSay({ go: u.href });
+    }, true);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") cardSay({ close: 1 }); });
+  })();
   // The world this board shows. Windia is the server's board, the bots and every post; Zenith (opened Nov 18 2026, its
   // own economy) is built here from Zenith scans only. Picked with the World button, kept in fm-world, or ?w=zenith.
   // Chromium (Chrome, Edge, Android) has navigator.userAgentData; styles tuned for its renderer hang off .ce
@@ -546,7 +574,7 @@
     });
   }
   // each world has its own finished board on the server (Zenith's since Nov 28 2026); a world without one builds here
-  function snapUrl(w) { return "https://api.maplefm.gg/data/snap" + (w === "Zenith" ? "?w=zenith" : ""); }
+  function snapUrl(w) { if (CARD) return (window.FM_CARD_API || "https://api.maplefm.gg") + "/data/card?item=" + encodeURIComponent(CARD) + (w === "Zenith" ? "&w=zenith" : ""); return "https://api.maplefm.gg/data/snap" + (w === "Zenith" ? "?w=zenith" : ""); }
   var SNAP_P = null;
   if (ENGINE) SNAP_P = Promise.resolve(null);
   else try {
@@ -4106,6 +4134,7 @@
   // ---------- item panel
   var PICK_COPY = false;
   function pick(name, nav) {
+    if (CARD && name !== CARD) { cardSay({ open: name }); return; }
     earnNudge(1);
     var was = cardOpen(), h = "#item=" + encodeURIComponent(name) + (state.tab === "deals" ? "&deals" : "");
     // the roll typed with the item ("wg 4 att") can be cleared by a board refresh between typing and opening: read it
@@ -4139,7 +4168,7 @@
   window.addEventListener("pagehide", function () { try { sessionStorage.setItem("fm-board-q", boardQ() || ""); } catch (e) {} });
   function cardOpen() { var b = document.body.classList; return b.contains("bigcard") || b.contains("sheet"); }
   function showCard() {
-    var b = document.body, hs = $("hsearch"), ph = $("hsph"), wide = window.innerWidth > 1180;
+    var b = document.body, hs = $("hsearch"), ph = $("hsph"), wide = window.innerWidth > (CARD ? 860 : 1180);
     // the search moves to the top while the card is open; a spacer of the same height keeps the page behind from moving
     if (!cardOpen()) { CARD_Y = window.scrollY; CARD_Q = $("q").value; if (hs && ph) ph.style.height = hs.offsetHeight + "px"; }
     b.classList.toggle("bigcard", wide); b.classList.toggle("sheet", !wide);
@@ -4148,13 +4177,14 @@
   }
   function placeCard() {
     var hs = $("hsearch"), rs = document.documentElement.style; if (!hs || !cardOpen()) return;
-    if (window.innerWidth > 1180) {
+    if (window.innerWidth > (CARD ? 860 : 1180)) {
       var tp = document.querySelector(".top"), tb = tp ? Math.max(0, tp.getBoundingClientRect().bottom) : 0;
       rs.setProperty("--srchtop", Math.round(tb + 4) + "px");
       rs.setProperty("--cardtop", Math.round(tb + 4 + hs.offsetHeight + 12) + "px");
     } else rs.setProperty("--cardtop", Math.round(hs.getBoundingClientRect().bottom) + "px");
   }
   function closeCard(nav) {
+    if (CARD) { if (!nav) cardSay({ close: 1 }); return; }
     if (!cardOpen()) return;
     document.body.classList.remove("bigcard", "sheet");
     if ($("q").value !== CARD_Q) { $("q").value = CARD_Q; render(); }
@@ -6363,9 +6393,9 @@
   }
   fitPh(); window.addEventListener("resize", fitPh); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPh);
   // turning a tablet or resizing across the wide-screen line: the card switches between its two shapes
-  var cardWide = window.innerWidth > 1180;
+  var cardWide = window.innerWidth > (CARD ? 860 : 1180);
   window.addEventListener("resize", function () {
-    var w = window.innerWidth > 1180; if (!cardOpen()) { cardWide = w; return; }
+    var w = window.innerWidth > (CARD ? 860 : 1180); if (!cardOpen()) { cardWide = w; return; }
     if (w !== cardWide) { cardWide = w; showCard(); renderItem(); } else placeCard();
   });
   // Recent sales drawer: open it from its bar; close it from the bar, its Close tag, a tap anywhere outside it, Escape,
@@ -6726,6 +6756,7 @@
   // one request at a time: the early start below and the first poll share it
   var BUNDLE_P = null;
   function getBundle() {
+    if (CARD) return Promise.resolve(null);   // a card never downloads the raw listings
     if (BUNDLE_P) return BUNDLE_P;
     BUNDLE_P = getBundle0().then(function (b) { BUNDLE_P = null; return b; }, function () { BUNDLE_P = null; return BUNDLE; });
     return BUNDLE_P;
@@ -6900,7 +6931,7 @@
   }
   function engineUI() { return { win: { value: $("win").value }, "f-spot": { checked: $("f-spot").checked } }; }
   function engineStart() {
-    if (ENGINE || ALTW || ENGW || ENG_BROKEN || !window.Worker || !MYSRC) return false;
+    if (ENGINE || CARD || ALTW || ENGW || ENG_BROKEN || !window.Worker || !MYSRC) return false;
     try { ENGW = new Worker("/fmengine.js?v=2"); } catch (e) { ENG_BROKEN = true; return false; }
     var ls = {}; try { for (var k = 0; k < localStorage.length; k++) { var key = localStorage.key(k); if (/^fm-/.test(key) && key !== "fm-summary") ls[key] = localStorage.getItem(key); } } catch (e) {}
     var ids = engineUI(); ["scan-data", "icon-ids"].forEach(function (id) { var n = $(id); if (n) ids[id] = { textContent: n.textContent }; });
@@ -7055,7 +7086,7 @@
   // Club and Mega Deals members stay on the server's board too (Nov 28 2026): the raw listings are 55 MB now and the
   // 15-second delta the club engine read (/data/live?after=) ran out of CPU on the server, so members got no updates
   // at all. They get new listings from the live lane like everyone else, without the 10-minute deal hold.
-  function rawWanted() { return (SNAP_DONE || Promise.resolve()).then(function () { return !SNAP_OK || hasRaw() || !D || !D.snap; }, function () { return true; }); }
+  function rawWanted() { if (CARD) return Promise.resolve(false); return (SNAP_DONE || Promise.resolve()).then(function () { return !SNAP_OK || hasRaw() || !D || !D.snap; }, function () { return true; }); }
   // a newer copy of the server's board replaces this one, unless this browser has moved on to the raw listings
   function snapRefresh() {
     if (!SNAP_OK || hasRaw() || document.hidden) return;
@@ -7165,14 +7196,26 @@
   (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
   SNAP_DONE = SNAP_P.then(function (j) { return snapDecodeAsync(j); }).then(function (d) {
     if (D && D.engine) return;   // the club engine's board already landed
+    if (CARD && !d) { cardSay({ failed: 1 }); return; }   // a card never builds the whole board itself
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
-    if (Date.now() - d.snapAt > 90 * 6e4) { getBundle(); return; }   // stale copy: build it here instead
+    if (!CARD && Date.now() - d.snapAt > 90 * 6e4) { getBundle(); return; }   // stale copy: build it here instead
     D = d; WBOARD[WORLD] = d; SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); render(); mark("live");
     setInterval(snapRefresh, 90000);
     freshPoll();
     // the other world's board, fetched once this one is up and the page is quiet, so the switch is instant. A phone
     // on Zenith skips fetching Windia's (24 MB unpacked) until asked.
     var other = WORLD === "Windia" ? "Zenith" : "Windia";
+    if (CARD) {
+      // the popup's own way out to the item's full page and to the price board, beside the close button
+      var meta = document.querySelector("#side .wtitle .meta");
+      if (meta && !meta.querySelector(".cgo")) {
+        var mk = function (t, href) { var a = el("a", "cgo", t); a.href = href; a.setAttribute("data-go", ""); return a; };
+        var pg = /[?&]page=([a-z0-9-]+)/.exec(location.search);   // the page around the card knows when the item has its own page
+        if (pg || ITEMPAGES[CARD]) meta.insertBefore(mk("Full page", "/item/" + (pg ? pg[1] : itemSlug(CARD)) + "/"), meta.firstChild);
+        meta.insertBefore(mk("Price board", "/" + (WORLD !== "Windia" ? "?w=" + WORLD.toLowerCase() : "") + "#item=" + encodeURIComponent(CARD)), meta.firstChild);
+      }
+      cardSay({ ready: 1, at: d.snapAt || 0 }); return;
+    }
     if (!(LITE && other === "Windia")) setTimeout(function () { var go = function () { if (!hasRaw()) worldBoard(other); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go(); }, 3000);
   });
   dbReady.then(function () { poll(); setInterval(poll, 60000); }); setInterval(renderMaint, 60000);

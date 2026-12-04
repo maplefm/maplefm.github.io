@@ -109,6 +109,7 @@ async function route(req, env, url) {
   if (p === "/data/live" && req.method === "GET") return dataLive(req, env);
   // ?w=zenith: Zenith's own finished board, built by the pump from Zenith scans only (speed plan, Nov 28 2026)
   if (p === "/data/snap" && req.method === "GET") return dataSnap(env, snapWorld(url));
+  if (p === "/data/card" && req.method === "GET") return dataCard(env, url);
   // Discord feed health for the watchdog: world channels set up, last world role sync, last feed post errors (no ids or secrets)
   if (p === "/data/feed-status" && req.method === "GET") {
     const [ids, sync, df, zo] = await Promise.all(["worlds:ids", "worlds:sync", "dealfeed:err", "zout:err"].map((k) => env.ACCOUNTS.get(k, "json").catch(() => null)));
@@ -1409,6 +1410,46 @@ async function dataSnap(env, w = "") {
     await caches.default.put(ck, hit.clone()).catch(() => {});
   }
   return new Response(hit.body, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=30", "Access-Control-Allow-Origin": "*" } });
+}
+
+// GET /data/card?item=Name[&w=zenith]: one item's slice of the finished board, for the item card popup on every page
+// (Dec 4 2026). The pump cuts the board into one slice per item (tools/cardslice.py) and keeps them in R2 as one file
+// per world plus an index of where each item sits, so this is a ranged read of a few KB. Same public view as /data/snap
+// (fresh deals already held back). Two file slots take turns; a slice read while its slot was being rewritten doesn't
+// end with its own item's name, and the index is fetched again.
+const CARD_IDX = {};
+async function cardIndex(env, w, fresh) {
+  const c = CARD_IDX[w];
+  if (!fresh && c && Date.now() - c.got < 20e3) return c;
+  const o = await env.DATA.get("public/cards/" + w + ".json");
+  if (!o) return null;
+  const j = await o.json().catch(() => null);
+  if (!j || !j.items) return null;
+  CARD_IDX[w] = { got: Date.now(), at: j.at, slot: j.slot, items: j.items };
+  return CARD_IDX[w];
+}
+async function dataCard(env, url) {
+  const H = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" };
+  if (!env.DATA) return json({ error: "not ready" }, 503, { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
+  const w = url.searchParams.get("w") === "zenith" ? "zenith" : "windia", name = String(url.searchParams.get("item") || "").slice(0, 120);
+  if (!name) return json({ error: "item" }, 400, { "Access-Control-Allow-Origin": "*" });
+  for (let tryN = 0; tryN < 2; tryN++) {
+    const ix = await cardIndex(env, w, tryN > 0);
+    if (!ix) return json({ error: "not ready" }, 404, { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
+    const at = ix.items[name];
+    if (!at) return json({ error: "no item" }, 404, { "Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*" });
+    const ck = new Request("https://archive.cache/card/" + w + "/" + ix.at + "/" + encodeURIComponent(name));
+    const hit = await caches.default.match(ck);
+    if (hit) return new Response(hit.body, { headers: { ...H, "Cache-Control": "public, max-age=30" } });
+    const o = await env.DATA.get("public/cards/" + w + "-" + ix.slot + ".txt", { range: { offset: at[0], length: at[1] } });
+    if (!o) continue;
+    const body = await o.text();
+    if (!body.endsWith('"card":' + JSON.stringify(name) + "}")) continue;
+    const res = new Response(body, { headers: { ...H, "Cache-Control": "public, max-age=30" } });
+    await caches.default.put(ck, res.clone()).catch(() => {});
+    return res;
+  }
+  return json({ error: "busy" }, 503, { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
 }
 
 // Mega Deals holders see a deal first; everyone else gets it 10 minutes later. The board hides those listings on

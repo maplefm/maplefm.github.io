@@ -6,6 +6,7 @@
   // actually opens it. Chrome signals that with "prerenderingchange", not always "visibilitychange"; waiting on the
   // second alone dropped most Google visits from Nov 1.
   if (navigator.webdriver) return;
+  if (/[?&]card=1(&|$)/.test(location.search)) return;   // an item card in the popup over another page: that page counted the visit
   var ready = function () { return document.visibilityState === "visible" && !document.prerendering; };
   var started = false, go = function () { if (started) return; started = true; setTimeout(send, 1000); };
   var on = function () { if (ready()) { document.removeEventListener("visibilitychange", on); document.removeEventListener("prerenderingchange", on); go(); } };
