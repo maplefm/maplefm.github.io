@@ -12,7 +12,7 @@ const srv = http.createServer((q, r) => {
   r.writeHead(200, { "Content-Type": TYPES[p.split(".").pop()] || "application/octet-stream" }); fs.createReadStream(p).pipe(r);
 });
 const PAGES = [["/", ".sitenav"], ["/market.html", ".ctl"], ["/shop.html", "#q"], ["/map.html", ".sitenav"], ["/quests.html", ".sitenav"], ["/contribute.html", ".sitenav"],
-  ["/report.html", ".sitenav"], ["/streamers.html", ".sitenav"], ["/how-it-works.html", ".sitenav"], ["/shortcuts.html", ".sitenav"], ["/terms.html", ".sitenav"], ["/bot/", ".sitenav"], ["/items/", ".sitenav"], ["/item/work-gloves/", ".backchip"], ["/map/sleepywood/", ".backchip"], ["/training/", ".sitenav"], ["/quests/", ".sitenav"], ["/training/level-30-40/", ".backchip"], ["/quest/pios-collecting-recycled-goods/", ".backchip"], ["/guides/", ".backchip"], ["/guides/make-mesos/", ".backchip"], ["/items/class/thief/", ".backchip"]];
+  ["/report.html", ".sitenav"], ["/streamers.html", ".sitenav"], ["/how-it-works.html", ".sitenav"], ["/shortcuts.html", ".sitenav"], ["/terms.html", ".sitenav"], ["/bot/", ".sitenav"], ["/items/", ".sitenav"], ["/item/work-gloves/", ".backchip, .crumbs"], ["/map/sleepywood/", ".backchip"], ["/training/", ".sitenav"], ["/quests/", ".sitenav"], ["/training/level-30-40/", ".backchip"], ["/quest/pios-collecting-recycled-goods/", ".backchip"], ["/guides/", ".backchip, .crumbs"], ["/guides/make-mesos/", ".backchip, .crumbs"], ["/items/class/thief/", ".backchip, .crumbs"]];
 const fails = []; let checks = 0;
 const ok = (c, name) => { checks++; if (!c) fails.push(name); };
 (async () => {

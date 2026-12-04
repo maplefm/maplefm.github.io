@@ -47,7 +47,7 @@ const path = (p) => decodeURIComponent(new URL(p.url()).pathname + new URL(p.url
       await click(p.locator("#rows tr[data-item]"), "first row"); check("card opens with #item=", /#item=/.test(p.url()), p.url());
       await click(p.locator("#side a[href^='/item/']"), "Full price history");
       check("item page opened", /\/item\//.test(p.url()), p.url());
-      const crumbs = await p.locator(".backchip").count(); check("item page has a back chip", crumbs > 0);
+      const crumbs = await p.locator(".backchip, .crumbs a").count(); check("item page has a back chip", crumbs > 0);
       await back(); await wait(p, 3000);
       check("Back lands on the board with the card open", /#item=Work/.test(p.url()) && await p.locator("#side .ih h3, #ip .ih h3").count() > 0, p.url());
       check("Back keeps the search typed", (await p.inputValue("#q").catch(() => "")) === "work gloves", JSON.stringify(await p.inputValue("#q").catch(() => "?")));
