@@ -196,8 +196,8 @@ h2{position:relative;padding-left:12px}h2::before{content:"";position:absolute;l
 @media (max-width:560px){.pbrand{float:none;display:flex;width:max-content;margin:0 0 10px}}
 @media (max-width:420px){td.n .chg{display:block;margin-top:2px}table td,table th{padding:6px 5px}}
 /* links in text are buttons, not underlined web links (Adam, Dec 3 2026) */
-main .card a:not([class]){text-decoration:none;font-weight:700;color:var(--accent);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 9px 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-main .card a:not([class]):hover{border-color:var(--accent);background:#fff}
+main .card a:not([class]):not(:has(div,b,small,img,span)){text-decoration:none;font-weight:700;color:var(--accent);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 9px 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+main .card a:not([class]):not(:has(div,b,small,img,span)):hover{border-color:var(--accent);background:#fff}
 main .card h1 a:not([class]),main .card h2 a:not([class]),main .card h3 a:not([class]){background:none;border:0;padding:0}
 main .card .mchip>a:first-child{background:none;border:0;border-radius:0;color:var(--ink);padding:4px 10px}
 main .card .mchip>a:first-child:hover{text-decoration:none;background:var(--panel2,#f3ecff)}
