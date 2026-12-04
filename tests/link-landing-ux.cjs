@@ -116,15 +116,25 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   ok("found a Zenith listing to link to", !!Z, JSON.stringify(Z));
   if (Z) for (const [extra, name] of [["&w=zenith&ref=dc-mega-zenith", "Zenith link"], ["", "old link, no world"]]) {
     // the listing is live data: one that closed since it was picked would read as a wrong landing (Dec 1 2026), so
-    // it is checked again just before each link and swapped for a fresh one when it's gone
-    { const zc = await b.newContext(); await quiet(zc); await local(zc); const zq = await zc.newPage(); await zq.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" }); await ready(zq); await zq.waitForTimeout(3000);
-      const still = await zq.evaluate((z) => { const i = window.fmD().list.find((x) => x.item === z.n); return !!(i && (i.buy || []).some((x) => x.s === z.s && x.st !== "gone" && x.st !== "sold" && Math.round(x.u) === Math.round(z.p))); }, Z);
-      if (!still) { const z2 = await pickListing(zq, WIN); if (z2) Object.assign(Z, z2); }
-      await zc.close(); }
-    ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx); p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
-    await p.goto(link(Z, extra), { waitUntil: "load" });
-    ok(name + ": lands on the Zenith listing", await landed(p, "lbuy"));
-    st = await state(p, "lbuy", Z.s);
+    // it is checked again just before each link and swapped for a fresh one when it's gone. Dec 4 2026: Minevv's
+    // listing passed the check and closed in the seconds before the old link opened, so a landing that reads as gone
+    // is checked once more and, when the listing really closed, tried again with a fresh one
+    const stillUp = async () => { const zc = await b.newContext(); await quiet(zc); await local(zc); const zq = await zc.newPage(); await zq.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" }); await ready(zq); await zq.waitForTimeout(3000);
+      const up = await zq.evaluate((z) => { const i = window.fmD().list.find((x) => x.item === z.n); return !!(i && (i.buy || []).some((x) => x.s === z.s && x.st !== "gone" && x.st !== "sold" && Math.round(x.u) === Math.round(z.p))); }, Z);
+      const fresh = up ? null : await pickListing(zq, WIN); await zc.close(); return { up, fresh }; };
+    let hit = false;
+    for (let tries = 0; tries < 2; tries++) {
+      const chk = await stillUp(); if (!chk.up && chk.fresh) Object.assign(Z, chk.fresh);
+      ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx); p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto(link(Z, extra), { waitUntil: "load" });
+      hit = await landed(p, "lbuy");
+      st = await state(p, "lbuy", Z.s);
+      if (tries || (hit && st.alt && st.first)) break;
+      const after = await stillUp(); if (after.up || !after.fresh) break;    // still up: a real wrong landing, report it
+      console.log(`note: ${name}: ${Z.s}'s listing closed while the link opened, trying a fresh one`);
+      await ctx.close(); Object.assign(Z, after.fresh);
+    }
+    ok(name + ": lands on the Zenith listing", hit);
     ok(name + ": Zenith shown, listing first", st.alt && st.first, JSON.stringify(st));
     ok(name + ": the saved world is unchanged", st.saved === null, st.saved);
     ok(name + ": the note says Showing Zenith with one tap back to Windia", /Showing Zenith/.test(st.note) && /Back to Windia/.test(st.note), st.note);
