@@ -75,7 +75,7 @@ td .navh{font-size:.7rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:none
 
 /* rows as buttons (design D, Dec 3 2026): the whole row opens what it names, other buttons in the row still work */
 table.rows tr{position:relative}
-table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:none;font-weight:700}
+table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:none;font-weight:700;background:none;border:0;padding:0}
 table.rows td:first-child a:not(.lv)::after{content:"";position:absolute;inset:0}
 table.rows tr:has(td:first-child a:not(.lv)){cursor:pointer}
 table.rows tr:has(td:first-child a:not(.lv)):hover td{background:var(--panel2,#f7f2ff)}
@@ -85,7 +85,7 @@ table.rows .lv,table.rows .navh,table.rows td:not(:first-child) a{position:relat
 ul.rows{list-style:none;padding:0;margin:6px 0;display:flex;flex-direction:column;gap:6px}
 ul.rows li{position:relative;background:var(--panel2,#f7f2ff);border:1px solid var(--line2,#e3d6f7);border-radius:12px;padding:9px 12px}
 ul.rows li:hover{border-color:var(--accent,#6d3fd1)}
-ul.rows li>a:first-child{color:var(--ink,#22183d);text-decoration:none;font-weight:700}
+ul.rows li>a:first-child{color:var(--ink,#22183d);text-decoration:none;font-weight:700;background:none;border:0;padding:0}
 ul.rows li>a:first-child::after{content:"";position:absolute;inset:0;border-radius:12px}
 h2 small{font:600 .8rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);margin-left:6px}
 .backrow{margin:4px 0 10px}
@@ -93,13 +93,15 @@ h2 small{font:600 .8rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);ma
 .backchip::before{content:"";width:7px;height:7px;border-left:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin-right:1px}
 .backchip:hover{border-color:var(--accent,#6d3fd1)}
 
-.backrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.backrow{display:flex;align-items:center;gap:8px;min-width:0}
+.relrow{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding:2px 0}
+.relrow::-webkit-scrollbar{display:none}
 .backchip,.relchip{flex:none}
 .relchip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;border-radius:999px;background:#fff;border:1px solid var(--line2,#e3d6f7);color:var(--ink,#22183d);font:700 .85rem Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap}
 .relchip img{width:26px;height:26px;object-fit:contain;image-rendering:pixelated}
 .relchip small{font-weight:600;color:var(--muted,#6c6188)}
 .relchip:hover{border-color:var(--accent,#6d3fd1)}
-@media (max-width:640px){.backrow{flex-wrap:wrap;overflow:visible;gap:6px}.relchip{font-size:.8rem;padding:3px 10px 3px 4px}.relchip img{width:22px;height:22px}.relchip small{display:none}}
+@media (max-width:640px){.relchip{font-size:.8rem;padding:3px 10px 3px 4px}.relchip img{width:22px;height:22px}.backchip .bk{display:none}.backchip{font-size:.82rem;padding:5px 12px 5px 10px}}
 """
 
 JOBNAME = {0: "Beginner", 1: "Warrior", 2: "Magician", 3: "Bowman", 4: "Thief", 5: "Pirate"}
@@ -200,17 +202,17 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     # and assets/trail.js swaps it for the page you came from when you got here from another guide page
     up = trail[-2] if len(trail) > 1 else None
     detail = path.count("/") == 3
-    nav = f'<a class="backchip" href="{up[1]}">Back to {E(up[0])}</a>' if up and detail else ''
+    nav = f'<a class="backchip" href="{up[1]}"><span class="bk">Back to </span>{E(up[0])}</a>' if up and detail else ''
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=11"><link rel="stylesheet" href="/item/world.css?v=9"><link rel="stylesheet" href="/assets/nav.css?v=10"><link rel="stylesheet" href="/assets/pages.css?v=2">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=12"><link rel="stylesheet" href="/item/world.css?v=10"><link rel="stylesheet" href="/assets/nav.css?v=10"><link rel="stylesheet" href="/assets/pages.css?v=2">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
 {NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
-{f'<nav class="backrow" aria-label="Back">{nav}{related}</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>
+{f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>
 <p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0), refreshed daily.</p>
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=2" defer></script>{'<script src="/assets/fmprice.js?v=2" defer></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script>{'<script src="/assets/fmprice.js?v=2" defer></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
 
 def write(out, path, text):
@@ -492,7 +494,7 @@ def build(world, guide, summary, notes, out):
             ex += "<h2>Hidden portals</h2>" + "".join(f'<div class="hid"><b>To {mlink(x[0])}</b>: stand on the purple spot ({w or "see the minimap"}) and press up.{f" There are {c} spots like this." if c > 1 else ""}{f" Needs level {x[5]}." if x[5] else ""} {navbtn(x[0])}</div>' for x, c, w in pgroup(hid))
         walk = [x for x in m["portals"] if x[1] != "hidden"]
         if walk:
-            ex += "<h2>Exits</h2><table><tr><th>Goes to</th><th>Kind</th><th>Where on the map</th><th></th></tr>" + "".join(
+            ex += "<h2>Exits</h2><table class=\"rows\"><tr><th>Goes to</th><th>Kind</th><th>Where on the map</th><th></th></tr>" + "".join(
                 f'<tr><td>{mlink(x[0])}{f" <small>×{c}</small>" if c > 1 else ""}</td><td>{"Door" if x[1] == "door" else "Portal"}{f" · Lv {x[5]}+" if x[5] else ""}</td><td><small>{w}</small></td><td>{navbtn(x[0])}</td></tr>' for x, c, w in pgroup(walk)) + "</table>"
         if mobs_sorted:
             mo = "<h2>Monsters</h2><p class=\"note\">×N is the number of spawn points.</p><div class=\"mobs\">" + "".join(mobcard(n, f" ×{c}") for n, c in mobs_sorted if n in MOB) + "</div>"
@@ -502,7 +504,7 @@ def build(world, guide, summary, notes, out):
                     if not qo and it in PRICE and rate: dr.append((rate / 100 * PRICE[it], it, n, rate))
             if dr:
                 dr.sort(key=lambda x: -x[0])
-                dv = "<h2>Most valuable drops here</h2><table><tr><th>Item</th><th>From</th><th>Rate</th><th>Sells for</th></tr>" + "".join(
+                dv = "<h2>Most valuable drops here</h2><table class=\"rows\"><tr><th>Item</th><th>From</th><th>Rate</th><th>Sells for</th></tr>" + "".join(
                     f'<tr><td>{ilink(it)}{live(it)}</td><td>{blink(n)}</td><td>{rate:g}%</td><td class="n">{mzs(PRICE[it])}</td></tr>' for _, it, n, rate in dr[:8]) + "</table>"
         vm = [(n, c) for n, c in m.get("vmobs") or [] if n in MOB]
         if vm:
@@ -864,7 +866,7 @@ def build(world, guide, summary, notes, out):
                        f'<td class="n">{"talk only" if not q.get("need") and not q.get("kill") else (mzs(qcost(q)) if qcost(q) else "gather")}</td></tr>' for q in band)
         b = (f"<h1>MapleStory Classic quests for {lab}</h1><p class=\"sub\">{len(band)} quests, most EXP first · updated {built}</p>"
              f'<p>Tap a quest for what to bring, crafted items broken down to base materials, and rewards. <a href="/quests.html">Track them in your Quest Log</a>.</p>'
-             f"<table><tr><th>Quest</th><th>EXP</th><th>Buy it all</th></tr>{rows}</table>"
+             f"<table class=\"rows\"><tr><th>Quest</th><th>EXP</th><th>Buy it all</th></tr>{rows}</table>"
              + '<p class="note">' + " · ".join(f'<a href="/quests/level-{a}-{z}/">Level {a} to {z if z < 200 else str(a) + "+"}</a>'.replace(f"{a} to {a}+", f"{a}+") for a, z in QBANDS if (a, z) != (lo, hi)) + "</p>")
         top = ", ".join(q["n"] for q in band[:3])
         write(out, f"quests/level-{lo}-{hi}", page(itempages.fit_title(f"MapleStory Classic quests for {lab}", "best EXP", "Club FM"),
@@ -882,7 +884,7 @@ def build(world, guide, summary, notes, out):
                            f'<td>{"<br>".join(ilink(i, c) for i, c in r[2])}</td><td class="n">{mzs(r[3]) if r[3] else "free"}</td></tr>' for n, r in recs)
             ps = slug(pf)
             b = (f"<h1>MapleStory Classic {E(pf)} recipes</h1><p class=\"sub\">{len(recs)} recipes by crafting level · updated {built}</p>"
-                 f"<table><tr><th>Makes</th><th>Needs</th><th>Fee</th></tr>{rows}</table>"
+                 f"<table class=\"rows\"><tr><th>Makes</th><th>Needs</th><th>Fee</th></tr>{rows}</table>"
                  + '<p class="note">' + " · ".join(f'<a href="/crafting/{slug(x)}/">{E(x)}</a>' for x in sorted(profs) if x != pf) + "</p>")
             write(out, f"crafting/{ps}", page(itempages.fit_title(f"{pf} recipes", "MapleStory Classic crafting", "Club FM"),
                   f"Every MapleStory Classic {pf} recipe: what it makes, the materials, crafting level and fee.", f"/crafting/{ps}/", [("Crafting", "/crafting/"), (pf, f"/crafting/{ps}/")], b))
