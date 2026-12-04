@@ -14,11 +14,15 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: One retry for a page that does not finish loading
-        # runner network blips timed out page.goto four times on Nov 29; set after checkout so the file exists
-        run: echo "NODE_OPTIONS=--require $GITHUB_WORKSPACE/tests/goto-retry.cjs" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: One retry for a page that does not finish loading
+        # runner network blips timed out page.goto four times on Nov 29. GitHub refuses NODE_OPTIONS through
+        # $GITHUB_ENV ("Can't store NODE_OPTIONS", Dec 4 2026: the retry never loaded), so a node on PATH adds it
+        run: |
+          d="$RUNNER_TEMP/node-retry"; mkdir -p "$d"
+          printf '#!/bin/sh\nexec "%s" --require "%s" "$@"\n' "$(command -v node)" "$GITHUB_WORKSPACE/tests/goto-retry.cjs" > "$d/node"
+          chmod +x "$d/node"; echo "$d" >> "$GITHUB_PATH"
       - name: Browser
         # Nov 11: the Azure apt mirror stalled and --with-deps hung the whole job on apt. The runner image
         # already carries Chromium's libraries, so download the browser alone and only reach for apt if it
