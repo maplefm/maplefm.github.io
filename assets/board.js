@@ -809,19 +809,18 @@
   // bump when cleanName or the name resolver changes, so a published names.json from older rules is not reused
   var CLEANV = 6;   // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item
   window.fmClean = function () { return { cl: CNC.cl, out: CNC.out, v: CLEANV }; };
-  // the cheapest equip listed now, for build guides (owner's call, Dec 4 2026): Cheapest now by the board's own rules
-  // (shop listings only, nothing seen gone or sold, no misread slices of typical, the clean copy on an equip priced
-  // clean), seen in the last 2 hours. Older listings expire, so the next cheapest current one takes over.
+  // the cheapest equip listed now, for build guides (owner's call, Dec 4 2026): exactly the card's Cheapest now
+  // (shownBest: shop listings only, nothing seen gone or sold, no misread slices of typical, the clean copy on an equip
+  // priced clean, fresh first), so the guide's pill and the card it opens always show the same number.
   // Each item: [price, last seen (ms), seller or "", where, 1 when a clean copy]. The server writes it to cheap-<world>.json.
-  window.fmCheap = function (maxAge) {
-    var out = {}, now = Date.now(), age = maxAge || 2 * 36e5;
+  window.fmCheap = function () {
+    var out = {}, now = Date.now();
     if (D) D.list.forEach(function (i) {
       if (!i.equip || !i.buy || !(i.typ > 0)) return;
-      var cl = cleanTyp(i), floorU = i.typ * 0.08;
-      var x = i.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && x.u >= floorU && now - x.t <= age && !staleCheap(i, x, now) && (!cl || cleanCopy(i, x)); })[0];
-      if (x) out[i.item] = [Math.round(x.u), Math.round(x.t), sname(x) === x.s ? String(x.s) : "", where(x), cl ? 1 : 0];
+      var x = shownBest(i);
+      if (x) out[i.item] = [Math.round(x.u), Math.round(x.t), sname(x) === x.s ? String(x.s) : "", where(x), cleanTyp(i) ? 1 : 0];
     });
-    return { at: now, world: WORLD, age: age, items: out };
+    return { at: now, world: WORLD, items: out };
   };
   window.fmQA = { statsFit: function (n, x) { return statsFit(n, x); }, statsFix: function (n, x) { return statsFix(n, x); }, canonAll: function (r) { return canonAll(r); }, pick: function (n) { pick(n); }, items: function () { return D ? D.list.map(function (i) { return i.item; }) : []; }, item: function (n) { return D && D.byName[n]; }, all: function () { return D ? D.list : []; }, D: function () { return D; } };
   // the server runs this same page and publishes the tidied spelling of every raw name it saw; seeded here, the
@@ -1688,7 +1687,7 @@
       // stream frame caught mid-change): it stays in Where to buy, but never becomes Cheapest now
       var floorU = it.typ > 0 ? it.typ * (it.equip ? 0.08 : 0.15) : 0;
       var still = it.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && !(floorU && x.u < floorU) && !staleCheap(it, x, now); });
-      it.bestL = still[0] || null;
+      it.bestL = freshFirst(still, now);
       it.best = it.bestL ? it.bestL.u : 0;
       // A deal needs a typical that rests on sales: 3+ in the last 3 days. Asking prices and a lone old sale don't count.
       var solid = it.basis === "24h" || it.basis === "3d";
@@ -3788,7 +3787,15 @@
     if (!i.buy) return null;
     var floorU = i.typ * 0.08;
     var nowC = Date.now();
-    return (i._cb = i.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && x.u >= floorU && !staleCheap(i, x, nowC) && cleanCopy(i, x); })[0] || null);
+    return (i._cb = freshFirst(i.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && x.u >= floorU && !staleCheap(i, x, nowC) && cleanCopy(i, x); }), nowC));
+  }
+  // Cheapest now, fresh first (owner's call, Dec 4 2026): the cheapest listing seen in the last 2 hours; only when
+  // nothing was seen that recently, the cheapest of the day, shown with its age. A copy last seen hours ago is
+  // usually gone, so a fresh one wins over an older, cheaper one. The list comes in cheapest first.
+  function freshFirst(list, now) {
+    now = now || Date.now();
+    for (var k = 0; k < list.length; k++) if (now - list[k].t <= 2 * 36e5) return list[k];
+    return list[0] || null;
   }
   // what Cheapest now shows for an item: the cheapest clean copy on an equip priced clean, else the cheapest listing
   function shownBest(i) { return cleanTyp(i) ? cleanCheap(i) : i.bestL || null; }

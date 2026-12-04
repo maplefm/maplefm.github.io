@@ -184,9 +184,10 @@ const ab=n=>n.split(" ").map(w=>w[0]).join("").slice(0,2);
 function skFail(img){const b=document.createElement("b");b.textContent=img.dataset.ab;img.replaceWith(b)}
 const ski=n=>{const id=D.sid[n];return`<span class="ski">${id?`<img src="${D.skimg(id)}" alt="" data-ab="${ab(n)}" onerror="skFail(this)">`:`<b>${ab(n)}</b>`}</span>`};
 const S=D.stats;let book="1st job",touched=0;
-// live FM prices (owner's call, Dec 4 2026): the cheapest listing up now, seen in the last 2 hours, and today's typical.
+// live FM prices (owner's call, Dec 4 2026): the board's Cheapest now (fresh first: seen in the last 2 hours, else the
+// cheapest of the day), else today's typical.
 // Both refresh on their own while the page is open; only the price rows change, so nobody's place on the page moves.
-const LP={typ:{},cheap:{},at:0},AGE=2*36e5,FMW=(()=>{try{const m=/[?&]w=([a-z]+)/i.exec(location.search);const w=((m?m[1]:localStorage.getItem("fm-world"))||"").toLowerCase();return w=="zenith"?"zenith":"windia"}catch(e){return"windia"}})();
+const LP={typ:{},cheap:{},at:0},AGE=24*36e5,FMW=(()=>{try{const m=/[?&]w=([a-z]+)/i.exec(location.search);const w=((m?m[1]:localStorage.getItem("fm-world"))||"").toLowerCase();return w=="zenith"?"zenith":"windia"}catch(e){return"windia"}})();
 function meso(n){const f=(x,d)=>x.toFixed(d).replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"");return n>=999.5e6?f(n/1e9,2)+"B":n>=999.5e3?f(n/1e6,n>=9.95e6?1:2)+"M":n>=1e4?f(n/1e3,n>=99.95e3?0:1)+"K":Math.round(n).toLocaleString("en-US")}
 function liveCheap(n){const c=LP.cheap[n];return c&&Date.now()-c[1]<=AGE?c:null}
 function fmRefresh(){const w=eqw.querySelector(".ways"),g=eqw.dataset.w&&D.gear.find(x=>x.item==eqw.dataset.w);if(w&&g)w.outerHTML=waysHtml(g);
