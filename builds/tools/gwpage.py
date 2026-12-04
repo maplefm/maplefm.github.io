@@ -132,7 +132,7 @@ CSS = r"""
 a.way:hover{border-color:var(--gw-acc)}.way .tg{font-size:10px;font-weight:900;letter-spacing:.05em;border-radius:999px;padding:3px 8px;min-width:44px;text-align:center}
 .way.npc .tg{background:#f8d977;color:#3b2a06}.way.fm .tg{background:#c4b5fd;color:#1e1240}.way.drop .tg{background:#86efac;color:#06281c}.way.craft .tg{background:#93c5fd;color:#0b2447}.way.quest .tg{background:#fca5a5;color:#450a0a}
 .way .t{font-weight:700;font-size:14px;min-width:0}.way .t small{display:block;font-weight:500;color:var(--gw-mute);font-size:12px}.way .p{font-weight:800;color:var(--gw-ink);white-space:nowrap;text-align:right}
-.way.best{border-color:var(--gw-acc)}.way .cheap{display:block;font-size:10px;color:var(--gw-acc);font-weight:800;letter-spacing:.05em}
+.way.best{border-color:var(--gw-acc)}.way .cheap{display:block;font-size:10px;color:var(--gw-acc);font-weight:800;letter-spacing:.05em}.way .p .typ{display:block;font-size:11px;font-weight:600;color:var(--gw-mute)}.way .p b.mz{font-size:15px}
 .next{margin-top:10px;font-size:13px;color:var(--gw-mute)}
 .mp{flex:1 1 200px;position:relative;background:var(--gw-soft);border:1px solid transparent;border-radius:12px;padding:10px 12px;color:var(--gw-ink)!important;text-decoration:none;font-weight:700}
 a.mp:hover{border-color:var(--gw-acc)}.mp small{display:block;color:var(--gw-mute);font-weight:500}.mp .gmm{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:30;background:var(--gw-panel);border:1px solid var(--gw-line);border-radius:12px;padding:8px;box-shadow:0 10px 30px rgba(40,20,90,.18);width:max-content;max-width:min(420px,86vw)}
@@ -184,11 +184,24 @@ const ab=n=>n.split(" ").map(w=>w[0]).join("").slice(0,2);
 function skFail(img){const b=document.createElement("b");b.textContent=img.dataset.ab;img.replaceWith(b)}
 const ski=n=>{const id=D.sid[n];return`<span class="ski">${id?`<img src="${D.skimg(id)}" alt="" data-ab="${ab(n)}" onerror="skFail(this)">`:`<b>${ab(n)}</b>`}</span>`};
 const S=D.stats;let book="1st job",touched=0;
+// live FM prices (owner's call, Dec 4 2026): the cheapest listing up now, seen in the last 2 hours, and today's typical.
+// Both refresh on their own while the page is open; only the price rows change, so nobody's place on the page moves.
+const LP={typ:{},cheap:{},at:0},AGE=2*36e5,FMW=(()=>{try{const m=/[?&]w=([a-z]+)/i.exec(location.search);const w=((m?m[1]:localStorage.getItem("fm-world"))||"").toLowerCase();return w=="zenith"?"zenith":"windia"}catch(e){return"windia"}})();
+function meso(n){const f=(x,d)=>x.toFixed(d).replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"");return n>=999.5e6?f(n/1e9,2)+"B":n>=999.5e3?f(n/1e6,n>=9.95e6?1:2)+"M":n>=1e4?f(n/1e3,n>=99.95e3?0:1)+"K":Math.round(n).toLocaleString("en-US")}
+function ago(t){const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<1?"just now":m<60?m+" min ago":Math.floor(m/60)+" hr "+(m%60?m%60+" min ":"")+"ago"}
+function liveCheap(n){const c=LP.cheap[n];return c&&Date.now()-c[1]<=AGE?c:null}
+function fmRefresh(){const w=eqw.querySelector(".ways"),g=eqw.dataset.w&&D.gear.find(x=>x.item==eqw.dataset.w);if(w&&g)w.outerHTML=waysHtml(g);
+ document.querySelectorAll("[data-fmw]").forEach(e=>{const n=e.dataset.fmw,c=liveCheap(n),t=LP.typ[n]||+e.dataset.typ||0;e.innerHTML=(c?`listed now <b class="mz">${meso(c[0])}</b>`:"none listed now")+(t?` · typical <span class="mz">${meso(t)}</span>`:"")})}
+function fmLoad(kind){const f=kind=="typ"?(FMW=="windia"?"summary-public.json":"summary-zenith-public.json"):"cheap-"+FMW+".json";
+ return fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"+f+"?m="+Math.floor(Date.now()/6e4)).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
+  if(kind=="typ"){const P={};(j.rows||[]).forEach(r=>{if(r&&r.item&&r.typ)P[r.item]=r.typ});LP.typ=P}else{LP.cheap=j.items||{};LP.at=j.at||0}
+  fmRefresh()}).catch(()=>{})}
 function needs(w){return`<div class="gneed">${w.needs.map(([k,v])=>`<span>${k?`<em>${E(k)}</em>`:""}${E(v)}</span>`).join("")}</div>`}
 function waysHtml(w){const c=[],npcs=w.ways.filter(x=>x.k=="npc");
- const cheapest=Math.min(...npcs.map(x=>x.p),w.fmv||Infinity),both=npcs.length&&w.fmv;
+ const cn=liveCheap(w.item),typ=LP.typ[w.item]||w.fmv,fmNow=cn?cn[0]:typ;
+ const cheapest=Math.min(...npcs.map(x=>x.p),fmNow||Infinity),both=npcs.length&&fmNow;
  for(const x of npcs)c.push([`way npc${both&&x.p==cheapest?" best":""}`,x.u,"NPC",`${E(x.t)}<small>${E(x.s)}</small>`,`${both&&x.p==cheapest?'<span class="cheap">Cheapest</span>':""}${fmt(x.p)}`]);
- if(w.fmv)c.push([`way fm${both&&w.fmv==cheapest?" best":""}`,w.link?"/item/"+w.slug+"/":"","FM",`Free Market<small>typical FM price</small>`,`${both&&w.fmv==cheapest?'<span class="cheap">Cheapest</span>':""}<span data-fmi="${E(w.item)}"><b class="mz">${E(w.fm)}</b></span>`]);
+ if(w.fmv||cn)c.push([`way fm${both&&fmNow==cheapest?" best":""}`,w.link?"/item/"+w.slug+"/":"","FM",cn?`Free Market<small>${cn[4]?"Cheapest clean copy listed now":"Cheapest listed now"}</small><small>Seen ${ago(cn[1])}${cn[3]?" · "+E(cn[3].replace(/Free Market /,"FM ")):""}${cn[2]?" · "+E(cn[2]):""}</small>`:`Free Market<small>None listed in the last 2 hours</small>`,`${both&&fmNow==cheapest?'<span class="cheap">Cheapest</span>':""}${cn?`<b class="mz">${meso(cn[0])}</b>`:""}${typ?`<small class="typ">${cn?"Typical ":"Typical "}<span class="mz">${meso(typ)}</span></small>`:""}`]);
  for(const k of ["drop","craft","quest"])for(const x of w.ways.filter(x=>x.k==k))c.push([`way ${k}`,x.u,k[0].toUpperCase()+k.slice(1),`${E(x.t)}<small>${E(x.s)}</small>`,""]);
  if(!c.length)return'<div class="ways"><div class="way"><span class="tg"></span><span class="t">No NPC sells it and it hasn\'t shown up on the Free Market yet.</span><span></span></div></div>';
  return'<div class="ways">'+c.map(([cl,u,tg,t,p])=>`<${u?"a":"div"} class="${cl}"${u?` href="${u}"`:""}><span class="tg">${tg}</span><span class="t">${t}</span><span class="p">${p}</span></${u?"a":"div"}>`).join("")+"</div>"}
@@ -200,7 +213,7 @@ function draw(){const L=Math.min(D.cap,Math.max(1,Math.round(+lv.value)||1));lvd
  skt.querySelectorAll("button").forEach(x=>x.onclick=()=>{book=x.dataset.b;touched=1;draw()});
  skw.innerHTML=D.book[book].map(n=>{const p=sk.have[n]||0,m=D.max[n]||20;return`<div class="sk${p?"":" off"}">${ski(n)}<div><div class="nm">${E(n)}</div><div class="bar"><i style="width:${p/m*100}%"></i></div><small>${p?(p>=m?"maxed":p+" of "+m):(D.reset&&L>=D.reset&&D.first[n]<D.reset?"reset at "+D.reset:"starts at level "+D.first[n])}</small></div><div class="pt">${p}/${m}</div></div>`}).join("")+(sk.spare?`<div class="wtip">${sk.spare} spare point${sk.spare>1?"s":""}${L==D.cap?(D.cap==70?", save for 3rd job":", your first 2nd job point: pick your build below"):""}</div>`:"")}
  let w=null;for(const g of D.gear)if(g.level<=L)w=g;const nx=D.gear.find(g=>g.level>L);
- eqw.innerHTML=w?`<div class="wpn"><div class="slot"><img src="${D.icon(w.id)}" alt="" width="38" height="38"></div><div><b>${w.link?`<a class="wl" href="/item/${w.slug}/">${E(w.item)}</a>`:E(w.item)}</b><small>${E(w.slot)} · ${E(w.akind||"attack")} ${E(w.attack)}${w.speed?" · "+E(w.spw)+" (speed "+E(w.speed)+")":""}</small>${needs(w)}</div></div>${waysHtml(w)}${nx?`<div class="next">Next: <b>${E(nx.item)}</b> at level ${nx.level}</div>`:D.gearNote?`<div class="wtip">${E(D.gearNote)}</div>`:""}${w.slot=="Claw"&&D.ammo?`<div class="wtip">${D.ammo}</div>`:""}${w.slot=="Bow"&&D.ammoBow?`<div class="wtip">${D.ammoBow}</div>`:""}${w.slot=="Crossbow"&&D.ammoXbow?`<div class="wtip">${D.ammoXbow}</div>`:""}`:`<div class="wtip">No weapon yet. ${D.gear[0]?`Your first is <b>${E(D.gear[0].item)}</b> at level ${D.gear[0].level}.`:""}</div>`;
+ eqw.dataset.w=w?w.item:"";eqw.innerHTML=w?`<div class="wpn"><div class="slot"><img src="${D.icon(w.id)}" alt="" width="38" height="38"></div><div><b>${w.link?`<a class="wl" href="/item/${w.slug}/">${E(w.item)}</a>`:E(w.item)}</b><small>${E(w.slot)} · ${E(w.akind||"attack")} ${E(w.attack)}${w.speed?" · "+E(w.spw)+" (speed "+E(w.speed)+")":""}</small>${needs(w)}</div></div>${waysHtml(w)}${nx?`<div class="next">Next: <b>${E(nx.item)}</b> at level ${nx.level}</div>`:D.gearNote?`<div class="wtip">${E(D.gearNote)}</div>`:""}${w.slot=="Claw"&&D.ammo?`<div class="wtip">${D.ammo}</div>`:""}${w.slot=="Bow"&&D.ammoBow?`<div class="wtip">${D.ammoBow}</div>`:""}${w.slot=="Crossbow"&&D.ammoXbow?`<div class="wtip">${D.ammoXbow}</div>`:""}`:`<div class="wtip">No weapon yet. ${D.gear[0]?`Your first is <b>${E(D.gear[0].item)}</b> at level ${D.gear[0].level}.`:""}</div>`;
  const t=D.train.find(t=>L>=t.a&&L<=t.b);mpw.innerHTML=t?t.maps.map(m=>`<a class="mp" href="/map/${m.slug}/">${E(m.map)}<small>${E(m.monsters.join(", "))}</small>${m.mm?`<span class="gmm"><img src="${D.mm(m.mm)}" alt="Minimap of ${E(m.map)}" loading="lazy"><span>${E(m.map)}</span></span>`:""}</a>`).join(""):'<div class="wtip">Train on Maple Island and around your starting town until 10.</div>';
  try{history.replaceState(null,"",L==D.start?location.pathname:"#lv"+L)}catch(e){}
 }
@@ -216,6 +229,8 @@ document.querySelectorAll(".ttabs button").forEach(b=>b.onclick=()=>{const t=+b.
 fin.onclick=()=>{lv.value=D.cap;draw()};
 allb.onclick=()=>{all.open=!all.open;if(all.open)all.scrollIntoView({behavior:"smooth"})};all.ontoggle=()=>allb.textContent=all.open?"Hide the whole guide":"See the whole guide";
 draw();
+// first load, then every 2 minutes for listings and 5 for typical; the "seen N min ago" ticks each minute
+fmLoad("typ");fmLoad("cheap");setInterval(()=>fmLoad("cheap"),12e4);setInterval(()=>fmLoad("typ"),3e5);setInterval(fmRefresh,6e4);
 """
 
 
@@ -348,7 +363,7 @@ def build(name):
             txt = f'{label}: {E(w["t"])}' + (f', {E(w["s"])}' if w.get("s") else "") + (f' · {w["p"]:,}' if w.get("p") else "")
             parts.append(f'<a href="{w["u"]}">{txt}</a>' if w.get("u") else txt)
         if g["fm"]:
-            fmx = f'Free Market · <span data-fmi="{E(g["item"])}"><b class="mz">{E(g["fm"])}</b></span>'
+            fmx = f'Free Market · <span data-fmw="{E(g["item"])}" data-typ="{g["fmv"]}">typical <b class="mz">{E(g["fm"])}</b></span>'
             parts.insert(len([w for w in g["ways"] if w["k"] == "npc"]), f'<a href="/item/{g["slug"]}/">{fmx}</a>' if g["link"] else fmx)
         return "<br>".join(parts) or "not sold by NPCs, not seen on the FM yet"
     cmp = []
@@ -388,7 +403,7 @@ def build(name):
             + (f'<div class="win"><h2>3rd job at 70</h2><div class="in third"><span class="badge">Not out yet</span><div><b>{E(third["job"])}</b><div class="wtip">This guide stops at 70. It gets extended when Nexon releases 3rd job in Classic World.</div></div></div></div>' if third else "")
             + f'<details class="all" id="all"><summary></summary>{allh}</details></div>'
             f'<script>const D={json.dumps(data).replace("</", "<\\/")};D.icon=id=>"/i/"+id+".png";D.skimg=id=>"/sk/"+id+".png";D.mm=id=>"{LIVE}minimap/"+id+".png";{JS}</script>'
-            '<script src="/assets/fmprice.js?v=2" defer></script>')
+            '')
     s = d["search"]
     text = W.page(s["title"], s["description"], d["slug"], [("Build guides", "/builds/"), (h["build"].split(":")[0], d["slug"])], body)
     text = text.replace('<a href="/training/">Training guides</a><a href="/maps/" aria-current="page">Maps</a>', '<a href="/training/" aria-current="page">Training guides</a><a href="/maps/">Maps</a>')

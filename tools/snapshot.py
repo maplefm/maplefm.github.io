@@ -77,6 +77,11 @@ with sync_playwright() as p:
     try: snap = pg.evaluate("window.fmSnap ? window.fmSnap() : null")
     except Exception as e: print("snap", e)
     if snap and os.environ.get("SNAP_OUT"): open(os.environ["SNAP_OUT"], "w", encoding="utf-8").write(snap)   # tests and local checks
+    # the cheapest equip listed in the last 2 hours, for the build guides' weapon cards: cheap-<world>.json (Dec 4 2026)
+    try:
+        ch = pg.evaluate("window.fmCheap ? JSON.stringify(window.fmCheap()) : null")
+        if ch: open(os.path.join(os.path.dirname(OUT) or ".", "cheap-" + ("zenith" if ALT else "windia") + ".json"), "w", encoding="utf-8").write(ch)
+    except Exception as e: print("cheap", e)
     names = pg.evaluate("(function(){var cn=window.fmNames?window.fmNames():{}, m=window.fmClean?window.fmClean():{cl:{},out:{}}, cl={}, out={}; Object.keys(cn).forEach(function(k){ if(m.cl[k]) cl[k]=m.cl[k]; if(m.out[k]) out[k]=m.out[k]; }); return JSON.stringify({at:Date.now(), v:m.v||0, cl:cl, out:out});})()")
     b.close()
     if not s:

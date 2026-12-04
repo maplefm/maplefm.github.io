@@ -109,12 +109,12 @@ jobs:
             [ -f $T/hunt.py ] && { python3 $T/hunt.py /tmp/arch/data /tmp/arch/data/summary.json /tmp/arch/data/hunt.json || true; python3 $T/hunt.py /tmp/arch/data /tmp/arch/data/summary-zenith.json /tmp/arch/data/hunt-zenith.json Zenith || true; }
             # credits.json stays private in the archive (Nov 30 2026): only signed-in scanners see earnings, through the Worker
             rm -f data/credits.json
-            for f in hunt hunt-zenith summary-public summary-zenith-public ranks report names covhours health lifetime-public; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
+            for f in hunt hunt-zenith summary-public summary-zenith-public ranks report names covhours health lifetime-public cheap-windia cheap-zenith; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
             for f in /tmp/arch/data/*-icons.json; do [ -f "$f" ] && cp "$f" data/; done
             sig=$(cat /tmp/arch/data/watcher*.json /tmp/arch/data/streams.json /tmp/arch/data/streams-vods.json /tmp/arch/data/inbox.json 2>/dev/null | sha1sum | cut -c1-12)
             if [ "$sig" != "$lastsig" ]; then echo "{\"at\":$(date +%s%3N),\"v\":\"$sig\"}" > data/live.sig; lastsig="$sig"; fi
             git add -A data
-            git add -f data/covhours.json data/health.json data/lifetime-public.json data/summary-zenith-public.json data/hunt.json data/hunt-zenith.json 2>/dev/null || true
+            git add -f data/covhours.json data/health.json data/lifetime-public.json data/summary-zenith-public.json data/hunt.json data/hunt-zenith.json data/cheap-windia.json data/cheap-zenith.json 2>/dev/null || true
             for f in /tmp/arch/data/records-*.json; do [ -f "$f" ] && cp "$f" data/ && git add -f "data/$(basename "$f")"; done; true   # ignored by the live branch's .gitignore otherwise
             if ! git diff --cached --quiet; then
               git commit -q -m "Live pump: prices and ranks"
