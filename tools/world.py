@@ -65,8 +65,68 @@ prev = {}
 try: prev = json.load(open(PREV, encoding="utf-8"))
 except Exception: pass
 
+# ------------------------------------------------------------------ when the wiki is down
+# (owner's call, Dec 4 2026: don't sit waiting on mapleclassic.wiki, 522 since Dec 1). The last good build stays the
+# base: everything only the wiki has (which maps are released, portals, spawn counts and timers, shops, fares, NPC names)
+# carries over as it was, and the game files (maplestory.io, the second source) refresh what they hold: map size,
+# minimap, the monster rate setting, where monsters stand, monster stats. Patches already known (tools/gamepatch.json)
+# apply on top, as tools/worldpatch.py does. The file says the wiki was down and since when, and the job stays green.
+def wiki_up():
+    j = get(WIKI + "?action=query&meta=siteinfo&format=json", tries=3)
+    return bool(j and j.get("query"))
+
+
+def from_game_files(prev):
+    import worldpatch
+    if not (prev.get("maps") and len(prev["maps"]) >= 100):
+        sys.exit("the wiki is down and there is no earlier map data to build on")
+    w = json.loads(json.dumps(prev))
+    os.makedirs(os.path.join(OUT, "minimap"), exist_ok=True)
+    ids = {m["id"] for m in (get(IO + "/map") or []) if isinstance(m, dict)}
+    fresh = 0
+    for page, m in w["maps"].items():
+        if not m.get("id") or m["id"] not in ids: continue
+        d = get(f"{IO}/map/{m['id']}"); time.sleep(0.12)
+        if not d: continue
+        vr = d.get("vrBounds") or {}
+        if vr.get("width"): m["w"], m["h"] = vr.get("width"), vr.get("height") or m.get("h")
+        mm = d.get("miniMap") or {}
+        if mm.get("canvas"):
+            png = base64.b64decode(mm["canvas"]); path = os.path.join(OUT, "minimap", f"{m['id']}.png")
+            if not os.path.exists(path) or open(path, "rb").read() != png: open(path, "wb").write(png)
+            m["mm"] = [mm.get("centerX", 0), mm.get("centerY", 0), mm.get("magnification", 4), mm.get("width", 0), mm.get("height", 0)]
+        if d.get("mobRate") is not None and not m.get("rate_was") and not m.get("rate_fixed"): m["rate"] = round(float(d["mobRate"]), 2)
+        pos, seen = [], set()
+        for x in d.get("mobs") or []:
+            if not isinstance(x, dict) or x.get("hidden"): continue
+            k = (x.get("id"), round((x.get("x") or 0) / 80), round((x.get("y") or 0) / 80))
+            if k in seen: continue
+            seen.add(k); pos.append([x.get("id"), x.get("x"), x.get("y")])
+        if pos: m["mobpos"] = pos[:80]
+        fresh += 1
+    # monster stats from the game files, where they have the monster (patched numbers from gamepatch win)
+    nstat = 0
+    for n, mo in (w.get("mobs") or {}).items():
+        if not mo.get("id") or mo.get("variant"): continue
+        d = get(f"{IO}/mob/{mo['id']}"); time.sleep(0.08)
+        meta = (d or {}).get("meta")
+        if not meta: continue
+        for k, g in worldpatch.KEYS.items():
+            if meta.get(g) is not None and mo.get(k) != meta[g]: mo[k] = meta[g]; nstat += 1
+    ch = worldpatch.apply(w)
+    w["at"] = int(time.time())
+    w["wiki_down_since"] = prev.get("wiki_down_since") or TODAY
+    w["wiki_built"] = prev.get("wiki_built") or prev.get("built")
+    json.dump(w, open(os.path.join(OUT, "world.json"), "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
+    json.dump({"new_maps": [], "new_mobs": [], "unreleased": len(w.get("unreleased") or []), "wiki_down": True}, open(os.path.join(OUT, "world_changes.json"), "w"))
+    print(f"wiki down: built from the {w['wiki_built']} wiki data and today's game files ({fresh} maps refreshed, {nstat} monster numbers, {len(ch)} patch changes)")
+    print("\n".join(ch))
+    sys.exit(0)
+
+
 # ------------------------------------------------------------------ the wiki
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if not wiki_up(): from_game_files(prev)
 import wikiapi; wikiapi.login(UA["User-Agent"])     # the wiki's Cargo tables need a signed-in account (Nov 5)
 maps = cargo("maps", ["_pageName=page", "id", "name_en", "region", "map_type", "recommended_level_min", "recommended_level_max", "nearest_town", "return_map", "game_version", "image", "origin_x", "origin_y", "render_width", "render_height"])
 portals = cargo("portals", ["_pageName=src", "to_map", "portal_name", "direction", "portal_type", "requires_level", "x", "y"])
@@ -403,7 +463,7 @@ for name, mb in mob.items():
 # a monster with no picture anywhere yet (Golden Stirge, Nov 18): pages show no sprite instead of a broken image
 for name, mb in mob.items():
     if mb.get("id") and not os.path.exists(os.path.join(OUT, "sprite", f"{mb['id']}.gif")): mb["nosprite"] = True
-out = {"at": int(time.time()), "built": TODAY, "maps": M, "mobs": mob, "cabs": cabs, "vip": vip, "boats": boats, "scrolls": scrolls, "pots": pots,
+out = {"at": int(time.time()), "built": TODAY, "wiki_built": TODAY, "maps": M, "mobs": mob, "cabs": cabs, "vip": vip, "boats": boats, "scrolls": scrolls, "pots": pots,
        "first": first, "unreleased": len(unreleased),
        "credit": "Maps, portals, spawns and shops: MapleStory Classic Wiki (CC BY-NC-SA 4.0). Minimaps, monster stats and sprites: Classic World game files via maplestory.io."}
 json.dump(out, open(os.path.join(OUT, "world.json"), "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
