@@ -206,6 +206,9 @@ jobs:
           node tests/links-worker.mjs
           node tests/link-landing-ux.cjs chromium desktop
           node tests/link-landing-ux.cjs chromium phone
+      # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working
+      - name: Partner links keep working
+        run: node tests/partner-links.cjs
       # Nov 29: Zenith Mega Deals post from the 15-second check, once across both paths, and each board takes only its
       # own world's fast rows
       - name: Zenith fast lane

@@ -6497,6 +6497,8 @@
     var q = "", sel = "", pr = 0, sold = false;
     var adv = "";
     var lw = "", lt = 0;
+    // the link's partner tag, kept for the visit counter (assets/hit.js): the address is tidied below before the visit counts
+    try { window.FM_REF = (location.search.match(/[?&]ref=([\w-]{1,24})/) || [])[1] || ""; } catch (e) {}
     try { var sp = new URLSearchParams(location.search); q = sp.get("q") || ""; sel = sp.get("s") || ""; pr = +sp.get("p") || 0; sold = sp.get("k") === "sold"; adv = sp.get("a") || ""; lw = sp.get("w") || ""; lt = +sp.get("t") || 0; } catch (e) {}
     q = q.trim().slice(0, 80);
     // a search link is never a page of its own for search engines
