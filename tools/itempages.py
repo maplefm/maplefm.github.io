@@ -639,7 +639,7 @@ def world_hub(out, wname, summ, ids, page_of, when, hubs):
 
     def link(r):
         nmx = shown(r["item"]); sl = page_of.get(r["item"])
-        href = (f"/item/{sl}/" + ("#zenith" if key == "zenith" else "")) if sl else f"{board}#item={urllib.parse.quote(r['item'])}"
+        href = f"/item/{sl}/" if sl else f"{board}#item={urllib.parse.quote(r['item'])}"
         return (f'<a href="{href}"><img src="https://maplefm.gg/i/{ids[r["item"]]}.png" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[r["item"]]}/icon&#39;" '
                 f'alt="" width="24" height="24" loading="lazy"> {html.escape(nmx)}</a>')
 
@@ -685,6 +685,8 @@ def world_hub(out, wname, summ, ids, page_of, when, hubs):
     ld += '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "WebPage", "name": f"{wname} Free Market prices", "url": f"{SITE}/{key}/",
         "description": desc, "isPartOf": {"@type": "WebSite", "name": "Club FM", "url": SITE + "/"},
         "about": {"@type": "VideoGame", "name": "MapleStory Classic World"}}) + "</script>"
+    # the item card popup on this page opens this world's card, whatever world the visitor last picked on the board
+    ld += f'<meta name="fm-world" content="{key}">'
     d = os.path.join(out, key); os.makedirs(d, exist_ok=True)
     open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(page(title, desc, f"{SITE}/{key}/", body, ld, crumbs=[("Prices", "/"), (f"{wname} market", "")]))
     return f"/{key}/"
