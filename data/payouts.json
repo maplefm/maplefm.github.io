@@ -1,40 +1,50 @@
 {
- "Zik": [
-  {
-   "date": "2026-10-30",
-   "amount": 50.0,
-   "via": "direct"
-  },
-  {
-   "date": "2026-11-18",
-   "amount": 150.0,
-   "via": "direct"
-  }
- ],
- "laclac": [
-  {
-   "date": "2026-10-30",
-   "amount": 50.0,
-   "via": "direct"
-  },
-  {
-   "date": "2026-11-18",
-   "amount": 150.0,
-   "via": "direct"
-  }
- ],
- "Yint": [
-  {
-   "date": "2026-10-30",
-   "amount": 24.3,
-   "via": "paypal"
-  }
- ],
- "4DDDD": [
-  {
-   "date": "2026-11-19",
-   "amount": 5.51,
-   "via": "paypal"
-  }
- ]
+  "Zik": [
+    {
+      "date": "2026-10-30",
+      "amount": 50.0,
+      "via": "direct"
+    },
+    {
+      "date": "2026-11-18",
+      "amount": 150.0,
+      "via": "direct"
+    },
+    {
+      "date": "2026-12-04",
+      "amount": 50.0,
+      "via": "direct"
+    }
+  ],
+  "laclac": [
+    {
+      "date": "2026-10-30",
+      "amount": 50.0,
+      "via": "direct"
+    },
+    {
+      "date": "2026-11-18",
+      "amount": 150.0,
+      "via": "direct"
+    },
+    {
+      "date": "2026-12-04",
+      "amount": 50.0,
+      "via": "direct"
+    }
+  ],
+  "Yint": [
+    {
+      "date": "2026-10-30",
+      "amount": 24.3,
+      "via": "paypal"
+    }
+  ],
+  "4DDDD": [
+    {
+      "date": "2026-11-19",
+      "amount": 5.51,
+      "via": "paypal"
+    }
+  ]
 }
