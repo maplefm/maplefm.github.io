@@ -17,16 +17,28 @@ const ready = (p) => p.waitForFunction(() => window.fmD && window.fmD() && !wind
 // 3 smoke runs on Dec 2 2026)
 // never a listing whose seller the board shows as "name not read" (a stream read, or a shop read under two names):
 // the test looks for the seller's name in the row (Dec 2 2026: Tobi Throwing Stars picked one and failed every branch)
+// Dec 5 2026: when snapKeys() has run on the page, only a listing the server-built board already holds: an old link
+// with no world looks in the other world's server-built board, and a listing the fast lane brought minutes ago isn't
+// in it until its next build, so the old-link check read it as gone (Blue Arten, 3 smoke runs Dec 3 to 5)
 const pickListing = (p, avoid) => p.evaluate((avoid) => {
-  const D = window.fmD(), skip = new Set(avoid || []), now = Date.now();
+  const D = window.fmD(), skip = new Set(avoid || []), now = Date.now(), inSnap = window.__snapKeys;
   for (const i of D.list) {
-    const b = (i.buy || []).filter((x) => !x.chat && x.st !== "gone" && x.st !== "sold" && x.u > 0 && x.s && !((x.stream && x.ns) || x.nu) && x.t > 0 && now - x.t < 2 * 864e5 && !skip.has(i.item + "|" + x.s.toLowerCase() + "|" + Math.round(x.u)));
+    const b = (i.buy || []).filter((x) => !x.chat && x.st !== "gone" && x.st !== "sold" && x.u > 0 && x.s && !((x.stream && x.ns) || x.nu) && x.t > 0 && now - x.t < 2 * 864e5 && !skip.has(i.item + "|" + x.s.toLowerCase() + "|" + Math.round(x.u)) && (!inSnap || inSnap.has(i.item + "|" + x.s.toLowerCase() + "|" + Math.round(x.u))));
     const by = {}; b.forEach((x) => { by[x.s] = (by[x.s] || 0) + 1; });
     const one = b.filter((x) => by[x.s] === 1).sort((a, c) => a.u - c.u);
     if (one.length >= 4 && one[2].u > one[0].u) return { n: i.item, s: one[2].s, p: one[2].u };
   }
   return null;
 }, avoid);
+// the other world's server-built board, as the old-link lookup reads it: its listings' keys go on the page for
+// pickListing and stillUp (a board that can't be read leaves them unset, and the checks run without it)
+const snapKeys = (p, w) => p.evaluate(async (w) => {
+  const j = await fetch("https://api.maplefm.gg/data/snap" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null);
+  let d = null; try { d = j && window.fmSnapDec(j); } catch (e) {}
+  if (!d || !d.list) { window.__snapKeys = null; return 0; }
+  const k = new Set(); d.list.forEach((i) => (i.buy || []).forEach((x) => { if (x.s && x.u > 0) k.add(i.item + "|" + String(x.s).toLowerCase() + "|" + Math.round(x.u)); }));
+  window.__snapKeys = k; return k.size;
+}, w);
 const pickSale = (p) => p.evaluate(() => {
   const D = window.fmD();
   for (const i of D.list) { const s = (i.sales || []).filter((x) => x.s && x.p > 0); if (s.length >= 4) return { n: i.item, s: s[3].s, p: s[3].p }; }
@@ -114,7 +126,7 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
 
   // 5. Zenith: a Zenith link opens Zenith for this visit; an old link with no world finds a Zenith listing in Zenith
   const z0 = await b.newContext(); await quiet(z0); await local(z0);
-  const zp = await z0.newPage(); await zp.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" }); await ready(zp); await zp.waitForTimeout(3000);
+  const zp = await z0.newPage(); await zp.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" }); await ready(zp); await zp.waitForTimeout(3000); await snapKeys(zp, "Zenith");
   const Z = await pickListing(zp, WIN); await z0.close();
   ok("found a Zenith listing to link to", !!Z, JSON.stringify(Z));
   if (Z) for (const [extra, name] of [["&w=zenith&ref=dc-mega-zenith", "Zenith link"], ["", "old link, no world"]]) {
@@ -122,8 +134,8 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
     // it is checked again just before each link and swapped for a fresh one when it's gone. Dec 4 2026: Minevv's
     // listing passed the check and closed in the seconds before the old link opened, so a landing that reads as gone
     // is checked once more and, when the listing really closed, tried again with a fresh one
-    const stillUp = async () => { const zc = await b.newContext(); await quiet(zc); await local(zc); const zq = await zc.newPage(); await zq.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" }); await ready(zq); await zq.waitForTimeout(3000);
-      const up = await zq.evaluate((z) => { const i = window.fmD().list.find((x) => x.item === z.n); return !!(i && (i.buy || []).some((x) => x.s === z.s && x.st !== "gone" && x.st !== "sold" && Math.round(x.u) === Math.round(z.p))); }, Z);
+    const stillUp = async () => { const zc = await b.newContext(); await quiet(zc); await local(zc); const zq = await zc.newPage(); await zq.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" }); await ready(zq); await zq.waitForTimeout(3000); await snapKeys(zq, "Zenith");
+      const up = await zq.evaluate((z) => { const i = window.fmD().list.find((x) => x.item === z.n), k = window.__snapKeys; return !!(i && (i.buy || []).some((x) => x.s === z.s && x.st !== "gone" && x.st !== "sold" && Math.round(x.u) === Math.round(z.p))) && (!k || k.has(z.n + "|" + z.s.toLowerCase() + "|" + Math.round(z.p))); }, Z);
       const fresh = up ? null : await pickListing(zq, WIN); await zc.close(); return { up, fresh }; };
     let hit = false;
     for (let tries = 0; tries < 2; tries++) {
