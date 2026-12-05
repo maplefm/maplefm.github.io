@@ -4152,6 +4152,7 @@
   var PICK_COPY = false;
   function pick(name, nav) {
     if (CARD && name !== CARD) { cardSay({ open: name }); return; }
+    if (LHL && LHL.n !== name) LHL = null;          // another item: the Discord link's highlight is done
     earnNudge(1);
     var was = cardOpen(), h = "#item=" + encodeURIComponent(name) + (state.tab === "deals" ? "&deals" : "");
     // the roll typed with the item ("wg 4 att") can be cleared by a board refresh between typing and opening: read it
@@ -6564,10 +6565,11 @@
   }
   function linkMark(i, x, li, sold) {
     if (!linkOn(i, sold) || !linkHit(x)) return;
+    // Dec 5 2026: the highlight stays on the linked listing or sale for as long as its card is open (it used to fade after
+    // 6.5 s, often before a phone had finished opening the link). It pulses twice, then holds, labelled "From Discord"
     var age = Date.now() - LHL.at;
-    if (age > LHL_MS) return;
     LHL.marked = true;
-    li.classList.add("linkhit"); li.style.animationDelay = (-age / 1000).toFixed(2) + "s";
+    li.classList.add("linkhit"); li.style.animationDelay = (-Math.min(age, 4000) / 1000).toFixed(2) + "s";
     if (!LHL.scrolled) { LHL.scrolled = true; setTimeout(function () { try { li.scrollIntoView({ block: "center", behavior: REDUCED ? "auto" : "smooth" }); } catch (e) {} }, 60); }
   }
   function linkNote(i, ls, rows, sold) {

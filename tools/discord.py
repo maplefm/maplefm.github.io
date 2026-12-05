@@ -558,7 +558,7 @@ def job_wrap(data_dir, state_path):
         it = board.get(r.get("i")) or {}
         kind, words = copy_kind(r, it) if it.get("equip") else ("", "")
         tag = f" ({plain(words, 32)})" if words else " (clean)" if kind == "plain" else ""
-        top.append(f"{len(top) + 1}. [{plain(shown(r.get('i')), 48)}]({item_link("wrap", r.get('i'))}){tag} " + (f"×{q} " if q > 1 else "") + f"**{meso(p)}**")
+        top.append(f"{len(top) + 1}. [{plain(shown(r.get('i')), 48)}]({board_link("wrap", r.get('i'), r.get('s'), p, sold=True)}){tag} " + (f"×{q} " if q > 1 else "") + f"**{meso(p)}**")
         if len(top) >= 5: break
     mv = []
     for it in board.values():
