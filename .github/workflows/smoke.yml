@@ -47,7 +47,7 @@ jobs:
         run: |
           for f in tools/*.py; do python3 -m py_compile "$f"; done
           L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
-          for f in world itemguide summary-public; do curl -fsSL "$L/$f.json" -o /tmp/$f.json; done
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL "$L/$f.json" -o /tmp/$f.json; done
           mkdir -p /tmp/wp/item && python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/wp
           test "$(ls /tmp/wp/quest | wc -l)" -gt 200 && test "$(ls /tmp/wp/map | wc -l)" -gt 200
           # meso drops read the same on both ends (Mushmom said "1800 to 2,200" until Dec 1 2026)
@@ -55,11 +55,14 @@ jobs:
           # the item pages too (they build the quest and map pages as well): a broken item page build left new quests,
           # like the Halloween event, off the site for hours on Oct 31
           mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
-          python3 tools/itempages.py /tmp/summary-public.json /tmp/ip /tmp/itemguide.json /tmp/world.json assets/training-notes.json
+          python3 tools/itempages.py /tmp/summary-public.json /tmp/ip /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith-public.json
           test "$(ls /tmp/ip/item | wc -l)" -gt 500
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
+      # Dec 4 2026: /windia/, /zenith/ and each item page's Zenith line carry the board's own number for that world
+      - name: World pages match the board
+        run: python3 tests/worldhub.py /tmp/summary-public.json /tmp/summary-zenith-public.json /tmp/ip
       - name: Quests, monsters and drops say the same thing on every page
         run: python3 tests/sitefacts.py /tmp/ip /tmp/itemguide.json /tmp/world.json
       # Nov 28 2026: the accuracy report counts rows by the board's own limits; fixed cases catch a limit that drifts

@@ -179,6 +179,7 @@ h2{position:relative;padding-left:12px}h2::before{content:"";position:absolute;l
 .ctaw{margin:18px 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}.ctaw .watchnote{flex-basis:100%;font-size:.85rem;color:var(--muted)}.ctaw .watchnote:empty{display:none}
 .watchbtn{display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-weight:800;font-size:1rem;line-height:1.2;color:var(--accent);background:transparent;border:2px solid var(--accent);padding:8px 16px;border-radius:999px;cursor:pointer;white-space:nowrap}.watchbtn:hover{background:var(--soft,rgba(109,63,209,.12))}.watchbtn[aria-pressed="true"]{background:var(--accent);color:#fff}.cta{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;font-weight:800;text-decoration:none;padding:10px 18px;border-radius:999px}
 @media (prefers-color-scheme:dark){.cta{color:#1b1430}}.cta span{font-size:1.1rem}
+.cta.alt{background:transparent;color:var(--accent);border:2px solid var(--accent);padding:8px 16px}.ctaw:has(.cta+.cta){display:flex;flex-wrap:wrap;gap:8px}.wh td:first-child{width:62%;max-width:0}.wh td:first-child a{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wh td.n{white-space:nowrap}@media (max-width:560px){table.wh td .chg,table.wh td small{display:none!important}}.grid small{display:block;color:var(--muted);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mobrow{display:flex;align-items:center;gap:10px}.mobpic{width:40px;height:40px;object-fit:contain;flex:none}
 @media (max-width:520px){.dr{grid-template-columns:78px 1fr auto 54px;gap:8px;font-size:.85rem}}
 #q{width:100%;box-sizing:border-box;font:600 1.05rem Inter,system-ui,sans-serif;padding:12px 14px;margin:14px 0 8px;border:3px solid var(--accent);border-radius:14px;background:var(--bg);color:var(--ink)}
@@ -586,6 +587,109 @@ def questions(nm, r, top, vp, g, rng):
     return '<details class="faq"><summary>Questions</summary>' + "".join(f"<h3>{html.escape(a)}</h3><p>{html.escape(b)}</p>" for a, b in qa) + "</details>"
 
 
+ZEN = {}   # Zenith rows by item name (data/summary-zenith-public.json), for the Zenith line on each item page
+
+
+def world_price(r):
+    """[label, price text, typical or 0] for a world's row, by the board's own rules: a typical only when the board
+    states one (firm, or a clean equip's typical); otherwise the range it was seen at, said as a range."""
+    if not r or not r.get("typ"): return None
+    top = card_top(r)
+    if top:
+        rng = meso(top[2]) if meso(top[2]) == meso(top[3]) else f"{meso(top[2])} to {meso(top[3])}"
+        return ["Clean copies sell for", rng, top[4]]
+    rng = meso(r["typ"]) if not (r.get("hi", 0) > r.get("lo", 0) and meso(r["lo"]) != meso(r["hi"])) else f"{meso(r['lo'])} to {meso(r['hi'])}"
+    if firm(r): return ["Sells for", rng, r["typ"]]
+    return ["Seen at", rng, 0]
+
+
+def zen_html(name, nm):
+    """The item's Zenith price under its Windia price: each world trades on its own, so a search for "<item> zenith
+    price" finds an answer that says which world it is (Dec 4 2026)."""
+    zr = ZEN.get(name)
+    wp = world_price(zr)
+    card = f'<p class="ctaw"><a class="cta" href="/?w=zenith#item={urllib.parse.quote(name)}">Open Zenith card <span>→</span></a></p>'
+    if not wp:
+        return (f'<h2 id="zenith">Zenith price</h2><p class="note">No Zenith sales of {html.escape(nm)} seen yet. Zenith is the newer server, '
+                'so its prices fill in as players scan it.</p>' + card)
+    sn = zr.get("salesN") or 0
+    tail = f"{full(sn)} Zenith sales seen." if sn else "From asking prices; no Zenith sales seen yet."
+    if wp[2]:
+        line = f'{wp[0]} <b class="mz">{wp[1]}</b> in Zenith. Typical <b class="mz">{full(wp[2])}</b>. {tail}'
+    else:
+        line = f'Seen at <b class="mz">{wp[1]}</b> in Zenith, too few sure sales for a typical yet. {tail}'
+    return f'<h2 id="zenith">Zenith price</h2><p>{line}</p>' + card
+
+
+def zen_sentence(name):
+    wp = world_price(ZEN.get(name))
+    return f"Zenith: about {meso(wp[2])}." if wp and wp[2] else ""
+
+
+def world_hub(out, wname, summ, ids, page_of, when, hubs):
+    """/windia/ and /zenith/: one page per world that is about exactly that world's Free Market, built from the same
+    summary as the board, so a search for "windia market" or "zenith fm prices" lands on a page that answers it."""
+    key = wname.lower()
+    rows = [r for r in (summ.get("rows") or []) if isinstance(r, dict) and r.get("item") in ids and (r.get("n") or 0) >= 5 and r.get("typ")]
+    sure = [r for r in rows if world_price(r) and world_price(r)[2]]
+    sure.sort(key=lambda r: -(r.get("vol") or 0))
+    kpi = summ.get("kpi") or {}
+    board = "/" if key == "windia" else "/?w=zenith"
+    other, ohref = ("Zenith", "/zenith/") if key == "windia" else ("Windia", "/windia/")
+
+    def link(r):
+        nmx = shown(r["item"]); sl = page_of.get(r["item"])
+        href = (f"/item/{sl}/" + ("#zenith" if key == "zenith" else "")) if sl else f"{board}#item={urllib.parse.quote(r['item'])}"
+        return (f'<a href="{href}"><img src="https://maplefm.gg/i/{ids[r["item"]]}.png" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[r["item"]]}/icon&#39;" '
+                f'alt="" width="24" height="24" loading="lazy"> {html.escape(nmx)}</a>')
+
+    def mvs(r):
+        mv = (r.get("mv") or [None])[0]
+        return (f'<span class="chg {"up" if mv > 0 else "down"}">{"▲" if mv > 0 else "▼"} {abs(round(mv * 100))}%</span>' if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else "")
+
+    def trow(r):
+        wp = world_price(r)
+        lab = ' <small>clean</small>' if wp[0].startswith("Clean") else ""
+        return (f'<tr><td>{link(r)}</td><td class="n"><span class="mz">{meso(wp[2])}</span>{lab} {mvs(r)}</td><td class="n">{full(r.get("salesN") or 0)}</td></tr>')
+
+    top = sure[:60]
+    busy = [r for r in sure if (r.get("salesN") or 0) >= 10 and isinstance((r.get("mv") or [None])[0], (int, float))]
+    up = sorted([r for r in busy if r["mv"][0] >= 0.05], key=lambda r: -r["mv"][0])[:8]
+    dn = sorted([r for r in busy if r["mv"][0] <= -0.05], key=lambda r: r["mv"][0])[:8]
+    head = '<tr><th>Item</th><th>Typical, mesos</th><th>Sales seen</th></tr>'
+    big = kpi.get("big") or {}
+    grid = (f'<div class="grid"><div><span>Items priced</span><b>{full(len(sure))}</b></div><div><span>Sales seen</span><b>{full(kpi.get("sales") or 0)}</b></div>'
+            + (f'<div><span>Biggest sale today</span><b><span class="mz">{meso(big["p"])}</span></b><small>{html.escape(shown(big["i"]))}</small></div>' if big.get("i") and big.get("p") else "") + '</div>')
+    movers = ""
+    if up: movers += f'<h2>Rising today in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in up)}</table>'
+    if dn: movers += f'<h2>Falling today in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in dn)}</table>'
+    cats = ""
+    t3 = ", ".join(shown(r["item"]) for r in sure[:3])
+    qa = [(f"What sells most in {wname} right now?", f"By mesos traded: {t3}." if t3 else "Not enough sales seen yet."),
+          (f"Are {wname} prices the same as {other}?", f"No. Each world has its own Free Market and its own prices. This page is {wname} only; the {other} page has the other world."),
+          (f"Where do {wname} prices come from?", f"From shops players read in {wname} with FM Watcher, and the sales they watched happen. Asking prices alone never set a typical.")]
+    if big.get("i") and big.get("p"): qa.insert(1, (f"What was the biggest {wname} sale today?", f"{shown(big['i'])} for {full(big['p'])} mesos."))
+    faq = '<details class="faq" open><summary>Questions</summary>' + "".join(f"<h3>{html.escape(a)}</h3><p>{html.escape(b)}</p>" for a, b in qa) + "</details>"
+    body = (f'<div class="card wide"><h1>{wname} Free Market prices</h1><p class="sub">MapleStory Classic World · {wname} server · updated {when}</p>'
+            f'<p>What items sell for in the {wname} Free Market right now, from sales players watched happen. Most traded first.</p>'
+            f'{grid}<p class="ctaw"><a class="cta" href="{board}">Open the live {wname} board <span>→</span></a> <a class="cta alt" href="{ohref}">{other} market</a></p>'
+            f'{cats}<h2>Most traded in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in top)}</table>{movers}{faq}'
+            f'<p class="note" style="margin-top:14px"><a href="/how-it-works.html">How prices work</a> · <a href="{ohref}">{other} prices</a> · <a href="/items/">All items</a></p></div>')
+    title = f"{wname} Market Prices · MapleStory Classic FM · Club FM"
+    desc = fit_desc([f"{wname} Free Market prices for MapleStory Classic World, updated {when}.",
+                     f"Typical prices for {full(len(sure))} items from real sales, most traded first." if sure else "",
+                     f"Top today: {t3}." if t3 else ""])
+    ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"},
+        {"@type": "ListItem", "position": 2, "name": f"{wname} market", "item": f"{SITE}/{key}/"}]}) + "</script>"
+    ld += '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "WebPage", "name": f"{wname} Free Market prices", "url": f"{SITE}/{key}/",
+        "description": desc, "isPartOf": {"@type": "WebSite", "name": "Club FM", "url": SITE + "/"},
+        "about": {"@type": "VideoGame", "name": "MapleStory Classic World"}}) + "</script>"
+    d = os.path.join(out, key); os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(page(title, desc, f"{SITE}/{key}/", body, ld, crumbs=[("Prices", "/"), (f"{wname} market", "")]))
+    return f"/{key}/"
+
+
 def main():
     global NX
     try: NX = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "nx_prices.json")))["prices"]
@@ -594,6 +698,11 @@ def main():
     try: GUIDE = json.load(open(sys.argv[3], encoding="utf-8"))["items"] if len(sys.argv) > 3 else {}
     except Exception: GUIDE = {}
     summ = json.load(open(summ_path, encoding="utf-8"))
+    zsumm = {}
+    if len(sys.argv) > 6 and os.path.exists(sys.argv[6]):
+        try: zsumm = json.load(open(sys.argv[6], encoding="utf-8"))
+        except Exception: zsumm = {}
+    ZEN.update({r["item"]: r for r in (zsumm.get("rows") or []) if isinstance(r, dict) and r.get("item")})
     world_paths = []
     wj, gfull = {}, {}
     if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
@@ -735,10 +844,18 @@ def main():
             desc = fit_desc([a1.replace(" on the Free Market", " in the MapleStory Classic Free Market"),
                              f"{full(sn)} sales seen, updated daily." if sn else "Updated daily.",
                              f"Also called {al[0]}." if al else "", "Prices by grade and a daily chart." if top else "Daily price chart." if firm(r) else ""])
+        # two worlds (Dec 4 2026): the price above is Windia's; say so, and give Zenith's typical when the board states one
+        zs = zen_sentence(name) if ZEN else ""
+        if ZEN:
+            desc = desc.replace(" in MapleStory Classic.", " in MapleStory Classic Windia.", 1).replace(". On the Free Market it ", ". On the Windia Free Market it ", 1).replace(" in the MapleStory Classic Free Market.", " in the MapleStory Classic Windia Free Market.", 1)
+            if zs:
+                cut = desc.find(". ") + 1
+                desc = (desc[:cut] + " " + zs + desc[cut:]) if cut > 0 else desc + " " + zs
+            if b1: desc = fit_desc(re.split(r"(?<=\.) ", desc))
         # priced the new way (Dec 2 2026): Sells for, with List at and Good buy under beside it, like the card
         v2p = r.get("v2p") if not top and firm(r) and isinstance(r.get("v2p"), list) and len(r["v2p"]) == 2 and all(r["v2p"]) else None
         lines = summary_lines(r, top, vp, daily, GUIDE.get(name))
-        head = f"""<div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)} price</h1><p class="sub">MapleStory Classic · {html.escape(cat)}{(" · also called " + html.escape(", ".join(al))) if al else ""}</p></div></div>
+        head = f"""<div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)} price</h1><p class="sub">MapleStory Classic · Windia · {html.escape(cat)}{(" · also called " + html.escape(", ".join(al))) if al else ""}</p></div></div>
 {ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
 <p class="note">{"Typical " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else ("Sells for" if v2p else "Typical") if firm(r) else "No sure typical yet, the range is what was seen"}{f' <span id="typ" class="mz">{full(top[4] if top else r["typ"])}</span>' if top or firm(r) else ''}{', from asking prices' if asked(r) and not top else ''}{f' · <span title="{html.escape(conf[1])}">{conf[0]}</span>' if conf else ''} · <a href="/how-it-works.html#grades">how prices work</a></p>
 {f'<p class="note v2p">List at <b id="la" class="mz">{meso(v2p[0])}</b> · Good buy under <b id="gb" class="mz">{meso(v2p[1])}</b></p>' if v2p else ''}
@@ -756,7 +873,7 @@ def main():
         # Item A (Nov 19 2026): price and its days on the left, every grade's price in the middle, stats and how to get
         # it on the right. No grades: how to get it takes the middle.
         mid, right = (lad, eqh + guide) if lad else (guide, eqh)
-        cols = [_sec(head, "head", "Price") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
+        cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
 <script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=8" defer></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
@@ -813,7 +930,7 @@ def main():
             li += (f'<a class="it" href="/item/{slug(x["item"])}/" data-n="{html.escape(shown(x["item"]).lower())}" data-p="{int(x["typ"])}" data-v="{int(x.get("vol") or 0)}" data-m="{round(mv or 0, 3) if isinstance(mv, (int, float)) else 0}" data-k="{html.escape(x["item"])}">'
                    f'<img src="https://maplefm.gg/i/{ids[x["item"]]}.png" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[x["item"]]}/icon&#39;" alt="{html.escape(shown(x["item"]))}" width="28" height="28" loading="lazy"><span class="nm">{html.escape(shown(x["item"]))}</span><b class="pr mz">{meso(x["typ"])}</b>{ch}</a>')
         secs += f'<section class="cat" data-c="{html.escape(cat)}"><h2>{html.escape(CATS.get(cat, cat))} <small>{len(bycat[cat])}</small></h2><div class="its">{li}</div><button type="button" class="more" hidden>Show all {len(bycat[cat])}</button></section>'
-    idx = (f'<div class="card"><h1>MapleStory Classic item prices</h1><p class="sub"><span id="cnt">{len(rows)}</span> items priced from Free Market sales players watched · <span id="upd">updated {when}</span></p>'
+    idx = (f'<div class="card"><h1>MapleStory Classic item prices</h1><p class="sub"><span id="cnt">{len(rows)}</span> items priced from Windia Free Market sales players watched · <span id="upd">updated {when}</span> · <a href="/zenith/">Zenith prices</a></p>'
            f'<input id="q" type="search" placeholder="Find an item: work gloves, GFA 60, white label ring" data-ph="Find an item: work gloves, GFA 60, white label ring|Find an item: work gloves, GFA 60|Find an item" autocomplete="off" aria-label="Find an item">'
            f'<div class="bar"><div class="chips">{chips}</div><label class="srt">Sort <select id="sort"><option value="v">Most traded</option><option value="m">Biggest movers</option><option value="p">Highest price</option><option value="a">A to Z</option></select></label></div>'
            f'<p class="note" id="none" hidden>No priced item matches that. <a id="board" href="/">Search the live board</a> for listings.</p>{secs}</div>'
@@ -849,7 +966,7 @@ def main():
                     f'<td class="n"><span class="mz">{meso(x["typ"])}</span> {ch}</td><td class="n">{full(x.get("salesN") or 0)}</td></tr>')
         others = " · ".join(f'<a href="/items/{v[0]}/">{html.escape(v[1][0].upper() + v[1][1:])}</a>' for k, v in HUB.items() if k != cat and k not in MOVED and len(bycat.get(k) or []) >= 5)
         others += "".join(f' · <a href="{to}">{html.escape(name)}</a>' for to, name in MOVED.values())
-        body = (f'<div class="card"><h1>MapleStory Classic {html.escape(what)}</h1><p class="sub">{len(lst)} items · updated {when}</p><p>{html.escape(intro)} '
+        body = (f'<div class="card"><h1>MapleStory Classic {html.escape(what)}</h1><p class="sub">{len(lst)} items · Windia · updated {when} · <a href="/zenith/">Zenith prices</a></p><p>{html.escape(intro)} '
                 f'Typical prices from watched Free Market sales, most traded first.</p>'
                 f'<table class="rows"><tr><th>Item</th><th>Typical, mesos</th><th>Sales seen</th></tr>{trs}</table>'
                 f'<p class="note" style="margin-top:14px">More prices: {others} · <a href="/items/">All items</a> · <a href="/">Live board</a></p></div>')
@@ -861,6 +978,9 @@ def main():
             {"@type": "ListItem", "position": 3, "name": what[0].upper() + what[1:], "item": f"{SITE}/items/{hs}/"}]}) + "</script>"
         open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(page(title, desc, f"{SITE}/items/{hs}/", body, ld, crumbs=[("Prices", "/"), ("All items", "/items/"), (what[0].upper() + what[1:], "")]))
         hubs.append((hs, what))
+    # one page per world (Dec 4 2026): /windia/ and /zenith/
+    zwhen = datetime.datetime.fromtimestamp((zsumm.get("at") or 0) / 1000, datetime.timezone.utc).strftime("%B %-d, %Y") if zsumm else when
+    world_hubs = [world_hub(out, "Windia", summ, ids, page_of, when, hubs)] + ([world_hub(out, "Zenith", zsumm, ids, page_of, zwhen, hubs)] if zsumm else [])
     # guides and items-by-class pages, from the same summary (tools/guidepages.py)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import guidepages
@@ -890,7 +1010,7 @@ def main():
             try: os.rmdir(os.path.join(croot, s))
             except OSError: pass
     open(os.path.join(out, "item", "item.css"), "w").write(CSS + "\n")
-    urls = [f"{SITE}/", f"{SITE}/items/", f"{SITE}/contribute.html", f"{SITE}/report.html", f"{SITE}/shortcuts.html", f"{SITE}/bot/", f"{SITE}/quests.html", f"{SITE}/map.html", f"{SITE}/market.html", f"{SITE}/shop.html", f"{SITE}/recap/", f"{SITE}/streamers.html", f"{SITE}/how-it-works.html", f"{SITE}/scan/", f"{SITE}/builds/", f"{SITE}/items/stars/"] + [f"{SITE}/builds/{g}/" for g in sorted(d for d in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds")) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d, "index.html")) and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d + ".json")))] + [f"{SITE}/items/{h}/" for h, _ in hubs] + [SITE + p for p in guide_paths] + [f"{SITE}/item/{s}/" for s, _, r in made if (r is not None and s not in thin) or (r is None and s in SEO_KEEP)] + [SITE + p for p in world_paths]
+    urls = [f"{SITE}/", f"{SITE}/items/", f"{SITE}/contribute.html", f"{SITE}/report.html", f"{SITE}/shortcuts.html", f"{SITE}/bot/", f"{SITE}/quests.html", f"{SITE}/map.html", f"{SITE}/market.html", f"{SITE}/shop.html", f"{SITE}/recap/", f"{SITE}/streamers.html", f"{SITE}/how-it-works.html", f"{SITE}/scan/", f"{SITE}/builds/", f"{SITE}/items/stars/"] + [f"{SITE}/builds/{g}/" for g in sorted(d for d in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds")) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d, "index.html")) and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d + ".json")))] + [SITE + p for p in world_hubs] + [f"{SITE}/items/{h}/" for h, _ in hubs] + [SITE + p for p in guide_paths] + [f"{SITE}/item/{s}/" for s, _, r in made if (r is not None and s not in thin) or (r is None and s in SEO_KEEP)] + [SITE + p for p in world_paths]
     # lastmod only moves when a page's content does: item prices daily, world pages when the game data changed
     wbuilt = (WBUILT[0] or today)[:10]
     world = {SITE + p for p in world_paths}

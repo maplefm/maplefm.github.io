@@ -33,7 +33,9 @@ jobs:
           # data branch, so items the game adds are known everywhere; a short or broken download keeps the current one
           cp /tmp/live/data/itemdb.json /tmp/itemdb.json && python3 -c "import json,sys; d=json.load(open('/tmp/itemdb.json')); sys.exit(0 if len(d.get('items') or []) > 5000 and d.get('kinds') else 1)" && cp /tmp/itemdb.json data/itemdb.json || echo 'item list kept'
           cp sitemap.xml /tmp/sitemap.old.xml || true
-          python3 tools/itempages.py /tmp/summary.json . /tmp/itemguide.json /tmp/world.json assets/training-notes.json
+          # Zenith's prices go on every item page and on /zenith/ (Dec 4 2026); a missing copy builds Windia only
+          cp /tmp/live/data/summary-zenith-public.json /tmp/summary-zenith.json || echo '{}' > /tmp/summary-zenith.json
+          python3 tools/itempages.py /tmp/summary.json . /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith.json
           python3 tools/recap.py /tmp/summary.json . /tmp/recap.json
           # the stars and arrows page: its luxury price line is baked in, so it is rebuilt with the rest
           python3 builds/tools/starspage.py || echo 'stars page kept'
@@ -50,7 +52,7 @@ jobs:
           python3 tools/iconmirror.py /tmp/live/data/itemdb.json i /tmp/itemguide.json || true
           (cd /tmp/live && git add og && (git diff --cached --quiet || (git commit -q -m "Share images" && for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done)))
           python3 tools/indexnow.py sitemap.xml /tmp/sitemap.old.xml || true
-          git add -A item c items guides map monster quest training maps monsters quests crafting recap sitemap.xml data/item_pages_ever.json data/lastmod.json data/lastmod_pages.json data/seo_batches.json data/mobs.json index.html i data/play.json data/itemdb.json data/sitesearch.json data/questroute.json
+          git add -A windia zenith item c items guides map monster quest training maps monsters quests crafting recap sitemap.xml data/item_pages_ever.json data/lastmod.json data/lastmod_pages.json data/seo_batches.json data/mobs.json index.html i data/play.json data/itemdb.json data/sitesearch.json data/questroute.json
           git diff --cached --quiet && exit 0
           b=item-pages-$(date -u +%Y%m%d-%H%M%S)
           git checkout -q -b "$b"
