@@ -1,0 +1,20 @@
+name: Partner check
+# Weekly (Dec 5 2026): Leafline, an open-source companion app, links to maplefm.gg with the owner's OK on these terms:
+# links that open in the player's browser, each tagged ref=leafline, and nothing that pulls data from the site.
+# This reads its public code and fails when that stops being true; the watchdog reports a failing job.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 13 * * 1"
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leafline links, and pulls nothing
+        run: |
+          git clone -q --depth 1 https://github.com/crazy3001/Leafline /tmp/leafline
+          python3 tools/partnercheck.py /tmp/leafline leafline

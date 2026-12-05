@@ -8,6 +8,9 @@
   // actually opens it. Chrome signals that with "prerenderingchange", not always "visibilitychange"; waiting on the
   // second alone dropped most Google visits from Nov 1.
   if (navigator.webdriver) return;
+  // the partner tag is read now, as the page opens: the board tidies the address once an item's card is open, and the
+  // visit is only counted a second later, so every link to an item (Discord posts, partner sites) lost its tag (Dec 5 2026)
+  var TAG0 = (location.search.match(/[?&]ref=([\w-]{1,24})/) || [])[1] || window.FM_REF || "";
   if (/[?&]card=1(&|$)/.test(location.search)) return;   // an item card in the popup over another page: that page counted the visit
   var ready = function () { return document.visibilityState === "visible" && !document.prerendering; };
   var started = false, go = function () { if (started) return; started = true; setTimeout(send, 1000); };
@@ -39,7 +42,7 @@
   try {
     var ref = "";
     try { ref = document.referrer ? new URL(document.referrer).hostname : ""; } catch (e) {}
-    var m = location.search.match(/[?&]ref=([\w-]{1,24})/);
+    var t0 = TAG0 || window.FM_REF || "", m = t0 ? [0, t0] : location.search.match(/[?&]ref=([\w-]{1,24})/);
     // returning or new: the day this browser first opened the site stays in its own storage; only 0 or 1 is sent
     var ret = null, today = new Date().toISOString().slice(0, 10);
     // (a browser without the mark is new: the board itself saves fm- settings in its first second, so looking for
