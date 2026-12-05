@@ -4,7 +4,6 @@
 // often, so this fetches once and paints whichever .kofiline is on the page, now and each time board.js asks.
 (function () {
   var GOAL = 250, TOTAL = null, OFF = false;
-  function money(n) { return "$" + (Math.round(n * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
   function paint() {
     var lines = document.querySelectorAll(".kofiline");
     for (var k = 0; k < lines.length; k++) {
@@ -12,10 +11,13 @@
       if (OFF) { box.classList.add("kl-off"); box.title = "Support Club FM on Ko-fi"; continue; }
       if (TOTAL == null) continue;
       var pct = Math.max(0, Math.min(100, TOTAL / GOAL * 100));
-      have.textContent = money(TOTAL); box.querySelector(".kl-of").textContent = "of " + money(GOAL);
+      // shown as a share of the goal, not dollars (owner, Dec 5 2026); any donation at all reads at least 1%
+      var shown = TOTAL > 0 ? Math.max(1, Math.round(TOTAL / GOAL * 100)) : 0;
+      have.textContent = shown + "%"; box.querySelector(".kl-of").textContent = "of goal";
       box.querySelector(".kl-fill").style.width = (TOTAL > 0 ? Math.max(pct, 3) : 0) + "%";
-      bar.setAttribute("aria-valuenow", String(Math.round(TOTAL))); bar.setAttribute("aria-valuetext", money(TOTAL) + " of " + money(GOAL));
-      box.title = money(TOTAL) + " of " + money(GOAL) + " in the last 28 days. Support Club FM on Ko-fi.";
+      bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100");
+      bar.setAttribute("aria-valuenow", String(Math.min(100, shown))); bar.setAttribute("aria-valuetext", shown + "% of the monthly goal");
+      box.title = shown + "% of this month's goal, from the last 28 days. Support Club FM on Ko-fi.";
       box.classList.add("kl-ready");
     }
   }
