@@ -118,27 +118,27 @@
 "2026-12-04"
 ],
 "https://maplefm.gg/guides/": [
-"7260fa12d3d1",
-"2026-12-04"
+"cb491825c660",
+"2026-12-05"
 ],
 "https://maplefm.gg/guides/make-mesos/": [
-"0a90723f9fc3",
+"a5f5fc5a4dbb",
 "2026-12-05"
 ],
 "https://maplefm.gg/guides/price-an-item/": [
-"cd929ec99044",
+"b833f28a3b82",
 "2026-12-05"
 ],
 "https://maplefm.gg/guides/read-the-board/": [
-"d88543e4b2ef",
-"2026-12-04"
+"eba698a9fd70",
+"2026-12-05"
 ],
 "https://maplefm.gg/guides/scan-and-earn/": [
-"10f6dfac727a",
-"2026-12-04"
+"a645c980b2d6",
+"2026-12-05"
 ],
 "https://maplefm.gg/guides/what-sells-by-level/": [
-"e5742a385fa6",
+"195b9e257c38",
 "2026-12-05"
 ],
 "https://maplefm.gg/how-it-works.html": [
@@ -146,55 +146,55 @@
 "2026-12-04"
 ],
 "https://maplefm.gg/items/": [
-"42d8394595eb",
+"dacd9477430d",
 "2026-12-05"
 ],
 "https://maplefm.gg/items/cash-shop/": [
-"f078b3390ad1",
+"630dc1a657af",
 "2026-12-05"
 ],
 "https://maplefm.gg/items/class/": [
-"2b1514fb127f",
+"6cd117c45747",
 "2026-12-05"
 ],
 "https://maplefm.gg/items/class/bowman/": [
-"95c82554503d",
+"a6b1f7306e20",
 "2026-12-05"
 ],
 "https://maplefm.gg/items/class/magician/": [
-"873f732c31bb",
+"bda0006441fd",
 "2026-12-05"
 ],
 "https://maplefm.gg/items/class/thief/": [
-"dac413f1a67d",
+"336c76696f6a",
 "2026-12-05"
 ],
 "https://maplefm.gg/items/class/warrior/": [
-"27c57cd843e3",
+"e61545ef614e",
 "2026-12-05"
 ],
 "https://maplefm.gg/items/equipment/": [
-"561dd75c9e27",
+"7ff706796733",
 "2026-12-05"
 ],
 "https://maplefm.gg/items/etc/": [
-"a1f00eb6cb9d",
+"78810290d630",
 "2026-12-05"
 ],
 "https://maplefm.gg/items/potions/": [
-"97a4da2a419f",
+"01b6bd05ada2",
 "2026-12-05"
 ],
 "https://maplefm.gg/items/scrolls/": [
-"f8de352505c8",
+"0a3fb783a397",
 "2026-12-05"
 ],
 "https://maplefm.gg/items/stars/": [
-"e35fe40e146e",
+"e70ca72ef98c",
 "2026-12-05"
 ],
 "https://maplefm.gg/items/weapons/": [
-"62138a47b5b6",
+"685554b142ac",
 "2026-12-05"
 ],
 "https://maplefm.gg/map.html": [
@@ -206,11 +206,11 @@
 "2026-12-04"
 ],
 "https://maplefm.gg/quests.html": [
-"a3cd1985d6fc",
+"d68984bfb41b",
 "2026-12-05"
 ],
 "https://maplefm.gg/recap/": [
-"35ac6154b72c",
+"32ebe5c5bfd5",
 "2026-12-05"
 ],
 "https://maplefm.gg/report.html": [
@@ -232,6 +232,14 @@
 "https://maplefm.gg/streamers.html": [
 "91a8873daaf0",
 "2026-12-04"
+],
+"https://maplefm.gg/windia/": [
+"a06fb3761011",
+"2026-12-05"
+],
+"https://maplefm.gg/zenith/": [
+"bb4e252d0785",
+"2026-12-05"
 ]
 }
 }
