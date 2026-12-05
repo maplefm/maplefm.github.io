@@ -25,7 +25,8 @@ dc.post = lambda kind, content=None, embeds=None, **k: sent.append((kind, json.d
 stp = os.path.join(tmp, "w.json"); json.dump({"wrap_day": "2000-01-01"}, open(stp, "w"))
 dc.job_wrap(data, stp)
 ok("one wrap for yesterday", len(sent) == 1 and y.strftime("%b %-d") in sent[0][1], sent)
-ok("top sales lead with the biggest, linked to the item page", "Cromi" in sent[0][1] and "/item/cromi/" in sent[0][1], sent[0][1][:400])
+# Dec 5 2026: every Discord link opens the board on the item's card with the sale lit up, not the item page
+ok("top sales lead with the biggest, linked to that sale on the board", "Cromi" in sent[0][1] and "/?q=Cromi&s=A&p=1200000&k=sold&w=windia" in sent[0][1], sent[0][1][:400])
 ok("a 60x misread stays out", "9,000,000" not in sent[0][1], sent[0][1])
 ok("a sale from another day stays out", "5,000,000" not in sent[0][1], sent[0][1])
 ok("sales caught and scanners counted", "sales caught by" in sent[0][1], sent[0][1][:200])
