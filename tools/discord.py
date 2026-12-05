@@ -607,6 +607,8 @@ def job_ranks(ranks_path, state_path):
     for w in board:
         o = old.get(w["name"].lower())
         if first or not o: continue
+        # a scanner with no linked account shows as Guest-1a2b: nobody to cheer, so no post until they link (Dec 5 2026)
+        if re.match(r"^Guest(-[0-9a-f]{4})?$", w["name"], re.I): continue
         t0, t1 = tier(o["sales"]), tier(w["sales"])
         if t1 != t0 and w["sales"] > o["sales"]:
             events.append((w, f'reached **{t1}** with {meso(w["sales"])} sales caught'))
