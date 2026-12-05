@@ -38,7 +38,7 @@ def main():
     def table(xs):
         return "<table><tr><th>Item</th><th>Week ago</th><th>Now</th><th>Change</th></tr>" + "".join(
             f'<tr><td>{link(x["item"])}</td><td>{itempages.meso(x["then"])}</td><td><b>{itempages.meso(x["now"])}</b></td><td><span class="chg {"up" if x["chg"] > 0 else "down"}">{"▲" if x["chg"] > 0 else "▼"} {abs(round(x["chg"] * 100))}%</span></td></tr>' for x in xs) + "</table>"
-    b = f'<div class="card"><h1>This week on the MapleStory Classic Free Market</h1><p class="sub">{rng} · from sales players watched in Free Market shops</p>'
+    b = f'<div class="card"><h1>This week on the MapleStory Classic Free Market</h1><p class="sub">Windia · {rng} · from sales players watched in Free Market shops · <a href="/zenith/">Zenith prices</a></p>'
     if up: b += f"<h2>Biggest risers</h2>{table(up)}"
     if down: b += f"<h2>Biggest drops</h2>{table(down)}"
     if hot: b += "<h2>Most traded</h2><table><tr><th>Item</th><th>Typical</th><th>Sales seen</th></tr>" + "".join(f'<tr><td>{link(r["item"])}</td><td><b>{itempages.meso(r["typ"])}</b></td><td>{r.get("salesN") or 0:,}</td></tr>' for r in hot) + "</table>"
@@ -63,7 +63,7 @@ def main():
     weeks = [d for d in weeks if d != et0.strftime("%Y-%m-%d")]
     if weeks: b += "<h2>Earlier weeks</h2><p>" + " · ".join(f'<a href="/recap/{d}/">Week ending {datetime.datetime.strptime(d, "%Y-%m-%d").strftime("%b %-d")}</a>' for d in weeks) + "</p>"
     b += f'<p class="note">Typical sale now against about a week ago. Items with 8 or more sales only. Updated {end.strftime("%B %-d, %Y")}.</p></div>'
-    desc = f"MapleStory Classic Free Market, {rng}: " + (", ".join(f"{itempages.shown(x['item'])} {'up' if x['chg'] > 0 else 'down'} {abs(round(x['chg'] * 100))}%" for x in (up[:2] + down[:2])) or "the week's prices") + "."
+    desc = f"MapleStory Classic Windia Free Market, {rng}: " + (", ".join(f"{itempages.shown(x['item'])} {'up' if x['chg'] > 0 else 'down'} {abs(round(x['chg'] * 100))}%" for x in (up[:2] + down[:2])) or "the week's prices") + "."
     pg = itempages.page("This week on the MapleStory Classic Free Market · Club FM", desc, itempages.SITE + "/recap/", b, None, itempages.OG + "recap.png", active="prices", crumbs=[("Prices", "/"), ("Weekly recap", "/recap/")])
     os.makedirs(os.path.join(out, "recap"), exist_ok=True)
     open(os.path.join(out, "recap", "index.html"), "w", encoding="utf-8").write(pg)
