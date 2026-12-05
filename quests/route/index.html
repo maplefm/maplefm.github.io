@@ -1,0 +1,249 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quest Route · Every Quest in the Fastest Order · MapleStory Classic · Club FM</title>
+<meta name="description" content="Every MapleStory Classic quest from level 1 to the last one, in the order that walks the fewest maps, with where to train between level stretches. One route for every class.">
+<link rel="canonical" href="https://maplefm.gg/quests/route/">
+<meta property="og:title" content="Quest Route · MapleStory Classic · Club FM"><meta property="og:description" content="Every quest, in the fastest order: level 1 to the last quest, with where to train in between."><meta property="og:image" content="https://maplefm.gg/assets/og.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4effc;--card:#fff;--ink:#22183d;--muted:#6c6188;--line:#e6ddf6;--accent:#6d3fd1;--accent2:#8b5cf6;--soft:#efe8ff;--gold:#e0a91c;--gold-soft:#fff3d1;--ok:#12895f;--ok-soft:#dcf5ea;--warn:#b0570a;--bad:#c0392b;--shadow:0 1px 0 rgba(60,30,120,.05),0 6px 18px rgba(60,30,120,.07)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--accent2:#c4b5fd;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#fbbf24;--bad:#f87171;--shadow:0 1px 0 rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.35);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--accent2:#c4b5fd;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#fbbf24;--bad:#f87171;--shadow:0 1px 0 rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.35);color-scheme:dark}
+[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+a{color:var(--accent);text-decoration:none}
+main{max-width:1100px;margin:0 auto;padding:0 16px 48px}
+img.px{image-rendering:pixelated;object-fit:contain}
+.hero{background:linear-gradient(135deg,#3b1a7a,#6d3fd1 60%,#8b5cf6);color:#fff;border-radius:18px;padding:16px 18px;box-shadow:var(--shadow);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 18px;align-items:center;margin-top:6px}
+.hero h1{font:800 1.6rem/1.1 Outfit,sans-serif;margin:0}
+.hero p{margin:5px 0 0;opacity:.92;font-size:.94rem}
+.hero .me{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.hero label{font-weight:800;font-family:Outfit,sans-serif}
+.hero input,.hero select{font:600 .95rem Inter,sans-serif;padding:8px 10px;border-radius:10px;border:0;background:rgba(255,255,255,.95);color:#22183d;min-width:0}
+.hero input{width:64px;text-align:center}
+.hero .bar{grid-column:1/-1;height:6px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden}
+.hero .bar i{display:block;height:100%;width:0;background:#ffd76a;border-radius:4px;transition:width .3s}
+.hero .bt{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:.86rem;opacity:.95}
+.hb{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font:700 .86rem Inter,sans-serif;white-space:nowrap}
+.hb:hover{background:rgba(255,255,255,.28)}.hb.main{background:#fff;color:#4a23a8}
+.hb:focus-visible{outline:2px solid #ffd76a;outline-offset:2px}
+.sum{display:flex;gap:10px;margin:14px 0 4px;overflow-x:auto;scrollbar-width:none}.sum::-webkit-scrollbar{display:none}
+.sum div{flex:0 0 auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 14px;box-shadow:var(--shadow)}
+.sum b{display:block;font:800 1.15rem Outfit,sans-serif}.sum span{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.band{display:flex;align-items:baseline;gap:10px;margin:26px 0 8px;flex-wrap:wrap}
+.band h2{font:800 1.25rem Outfit,sans-serif;margin:0}
+.band small{color:var(--muted);font-size:.84rem}
+.stop{display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px 10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;box-shadow:var(--shadow);scroll-margin-top:90px}
+.stop.done{opacity:.55}.stop.next{outline:2px solid var(--accent);outline-offset:1px}
+.stop .n{font:800 .8rem Outfit,sans-serif;color:var(--muted);text-align:center;padding-top:3px}
+.stop .ck{all:unset;cursor:pointer;width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;margin:2px auto 0;color:transparent;font-weight:900}
+.stop .ck:focus-visible{outline:2px solid var(--accent)}
+.stop.done .ck{background:var(--ok);border-color:var(--ok);color:#fff}
+.stop h3{margin:0;font:700 1rem/1.3 Outfit,sans-serif;display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.stop h3 a,.stop h3 .mp{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.stop h3 a:hover{color:var(--accent)}
+.away{font:600 .76rem Inter,sans-serif;color:var(--muted);background:var(--soft);padding:2px 8px;border-radius:999px;white-space:nowrap}
+.acts{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:5px}
+.acts li{display:flex;align-items:center;gap:7px;font-size:.9rem;min-width:0;flex-wrap:wrap}
+.acts .v{font:700 .72rem Inter,sans-serif;text-transform:none;padding:2px 7px;border-radius:6px;white-space:nowrap;flex:none}
+.v.pick{background:var(--soft);color:var(--accent)}.v.hand{background:var(--ok-soft);color:var(--ok)}.v.hunt{background:#fde2e2;color:#a5281b}.v.keep{background:var(--gold-soft);color:#8a5d00}
+:root[data-theme="dark"] .v.hunt{background:#3a1717;color:#fca5a5}:root[data-theme="dark"] .v.keep{color:var(--gold)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .v.hunt{background:#3a1717;color:#fca5a5}:root:not([data-theme="light"]) .v.keep{color:var(--gold)}}
+.acts a,.acts li>span:not(.v):not(.exp):not(.away){display:inline-flex;align-items:center;gap:5px;color:var(--ink);font-weight:600}.acts a:hover{color:var(--accent)}
+.acts img{width:24px;height:24px}
+.acts .exp{color:var(--ok);font-weight:700;font-size:.82rem;white-space:nowrap}
+.acts .bring{flex-basis:100%;padding-left:6px;font-size:.82rem;color:var(--muted)}
+.acts .bring b{color:var(--ink);font-weight:600}
+.acts .bring a{font-weight:600}
+.stop.train{background:linear-gradient(0deg,var(--gold-soft),var(--gold-soft)),var(--card);border-color:color-mix(in srgb,var(--gold) 45%,var(--line))}
+.stop.train h3{color:var(--ink)}
+.stop.train p,.stop.job p{margin:5px 0 0;font-size:.88rem;color:var(--muted)}
+.alts{display:flex;gap:6px;margin-top:7px;overflow-x:auto;scrollbar-width:none}.alts::-webkit-scrollbar{display:none}
+.alts a{flex:none;white-space:nowrap;font:600 .8rem Inter,sans-serif;padding:4px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--ink)}
+.stop.job{border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.job ol{margin:6px 0 0;padding-left:20px;font-size:.88rem}.job ol li{margin:3px 0}
+.off{margin-top:30px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.off h2{font:800 1.1rem Outfit,sans-serif;margin:0 0 6px}.off p{margin:6px 0;font-size:.88rem;color:var(--muted)}.off b{color:var(--ink)}
+.note{font-size:.82rem;color:var(--muted);margin:10px 0 0}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+/* follow mode: the next step, on its own (also what the always-on-top window shows) */
+body.follow .sitenav,body.follow .playbar,body.follow .hero,body.follow .sum,body.follow .band,body.follow .off,body.follow .note,body.follow footer,body.follow #list{display:none!important}
+#fol{display:none}body.follow #fol{display:block;padding:10px 0}
+.fol .stop{margin:0 0 8px}
+.fol .fb{display:flex;gap:8px;margin-top:8px}
+.fol .fb button{all:unset;cursor:pointer;flex:1;text-align:center;padding:10px;border-radius:12px;font:700 .95rem Inter,sans-serif;background:var(--accent);color:#fff}
+.fol .fb button.sec{background:var(--soft);color:var(--accent)}
+.fol .up{font:700 .78rem Inter,sans-serif;color:var(--muted);margin:8px 0 4px}
+@media (max-width:760px){.hero{grid-template-columns:1fr}.hero .me{justify-content:flex-start}.stop{grid-template-columns:28px minmax(0,1fr);padding:9px 10px}}
+@media (prefers-reduced-motion:reduce){.hero .bar i{transition:none}}
+</style>
+<link rel="stylesheet" href="/assets/nav.css?v=13">
+</head><body>
+<!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html" aria-current="page"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><nav class="playbar" aria-label="Quests"><a href="/quests.html">Quest log</a><a href="/quests/route/" aria-current="page">Quest route</a><a href="/quests/">All quests</a><a href="/crafting/">Crafting</a></nav><script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
+<main>
+<section class="hero">
+  <div><h1>Every quest, in the fastest order</h1><p>From level 1 to the last quest, with where to train in between. One route for every class; your job quests slot in at levels 10 and 30.</p></div>
+  <div class="me"><label for="lv">Lv</label><input id="lv" type="number" inputmode="numeric" min="1" max="200" placeholder="?" aria-label="Your level">
+    <select id="cls" aria-label="Your class"><option value="">Any class</option><option value="1">Warrior</option><option value="2">Magician</option><option value="3">Bowman</option><option value="4">Thief</option></select></div>
+  <div class="bar"><i id="pbar"></i></div>
+  <div class="bt"><button type="button" class="hb main" id="jump">Go to my next step</button><button type="button" class="hb" id="follow">Follow along</button><button type="button" class="hb" id="hide" aria-pressed="false">Hide done steps</button><span id="ptxt"></span></div>
+</section>
+<div class="sum" id="sum"></div>
+<div id="list"><p class="empty">Loading the route…</p></div>
+<div id="fol" class="fol" aria-live="polite"></div>
+<div class="off" id="off" hidden></div>
+<p class="note">Built from Club FM's quest and map data. Maps walked counts every map you pass through, cabs and boats as one. Your ticks stay on this device.</p>
+</main>
+<!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot-->
+<script>
+(function () {
+  var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/";
+  var $ = function (id) { return document.getElementById(id); };
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  function fmt(n) { return (+n || 0).toLocaleString("en-US"); }
+  function itemSlug(n) { return n.replace(/: (Lesser|Intermediate|Greater)$/, function (m, t) { return " " + ({ Lesser: "100%", Intermediate: "60%", Greater: "10%" }[t]); }).toLowerCase().replace(/%/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
+  var D = null, DONE = {}, HIDE = false, FOLLOW = /[?&]follow=1/.test(location.search), PIP = null;
+  try { DONE = JSON.parse(localStorage.getItem("fm-route") || "{}") || {}; } catch (e) {}
+  try { HIDE = localStorage.getItem("fm-route-hide") === "1"; } catch (e) {}
+  var ME = { lv: 0, fam: 0 }; try { var pl = JSON.parse(localStorage.getItem("fm-play") || "null"); if (pl) { ME.lv = pl.lv || 0; ME.fam = pl.fam || 0; } } catch (e) {}
+  function save() { try { localStorage.setItem("fm-route", JSON.stringify(DONE)); } catch (e) {} }
+  function saveMe() { try { var pl = JSON.parse(localStorage.getItem("fm-play") || "{}") || {}; pl.lv = ME.lv || 0; pl.fam = ME.fam || 0; localStorage.setItem("fm-play", JSON.stringify(pl)); } catch (e) {} }
+  // a step keeps its tick when the route is rebuilt: its key is the stretch, the map and its first quest
+  function key(s) { if (s.k !== "quest") return s.k + "|" + s.band; var q = s.do.filter(function (d) { return d[0] === "pick" || d[0] === "hand"; })[0]; return s.band + "|" + s.map + "|" + (q ? q[2] : s.do[0][1]); }
+  function bandOf(lv) { for (var i = 0; i < D.bands.length; i++) if (lv >= D.bands[i][0] && lv < D.bands[i][1]) return i; return D.bands.length - 1; }
+
+  function mapLink(n) { var s = D.map[n]; if (!s) return el("span", "mp", n); var a = el("a", null, n); a.href = "/map/" + s + "/"; return a; }
+  function questLink(n, id) { var a = el("a", null, n); a.href = "/quests.html#q-" + id; return a; }
+  function itemLink(n, c) {
+    var a = el("a"); a.href = "/item/" + itemSlug(n) + "/"; a.dataset.card = n;   // opens the live card over the page
+    var id = D.ids[n]; if (id) { var i = new Image(); i.className = "px"; i.alt = ""; i.loading = "lazy"; i.src = "/i/" + id + ".png"; i.onerror = function () { i.remove(); }; a.appendChild(i); }
+    a.appendChild(document.createTextNode((c ? fmt(c) + " " : "") + n.replace(/: (Lesser|Intermediate|Greater|Chaos)$/, " $1"))); return a;
+  }
+  function mobLink(n, c) {
+    var s = D.mob[n], a = el(s ? "a" : "span"); if (s) a.href = "/monster/" + s + "/";
+    var id = D.mobid[n]; if (id) { var i = new Image(); i.className = "px"; i.alt = ""; i.loading = "lazy"; i.src = LIVE + "data/sprite/" + id + ".gif"; i.onerror = function () { i.remove(); }; a.appendChild(i); }
+    a.appendChild(document.createTextNode((c ? fmt(c) + " " : "") + n)); return a;
+  }
+  function verb(k, t) { return el("span", "v " + k, t); }
+
+  function stopCard(s, i, num) {
+    var d = el("div", "stop " + s.k + (DONE[key(s)] ? " done" : "")); d.id = "s" + i;
+    var left = el("div"); left.appendChild(el("div", "n", num));
+    var ck = el("button", "ck", "✓"); ck.type = "button"; ck.setAttribute("aria-label", "Mark step " + num + " done"); ck.setAttribute("aria-pressed", DONE[key(s)] ? "true" : "false");
+    ck.addEventListener("click", function () { toggle(i); });
+    left.appendChild(ck); d.appendChild(left);
+    var b = el("div"); b.style.minWidth = "0";
+    if (s.k === "train") {
+      var h = el("h3"); h.appendChild(document.createTextNode("Train to level " + s.to + " at ")); h.appendChild(mapLink(s.map)); if (s.walk) h.appendChild(el("span", "away", s.walk + " map" + (s.walk === 1 ? "" : "s") + " away")); b.appendChild(h);
+      b.appendChild(el("p", null, s.share >= 0.995 ? "Every class trains here as fast as on its own best map." : "Every class gets at least " + Math.round(s.share * 100) + "% of the EXP an hour of its own best map here."));
+      if (s.alts && s.alts.length) { var al = el("div", "alts"); al.appendChild(el("span", "away", "If it's full")); s.alts.forEach(function (a) { var x = mapLink(a[0]); if (x.tagName === "A") { x.textContent = a[0] + " · " + Math.round(a[1] * 100) + "%"; al.appendChild(x); } }); b.appendChild(al); }
+    } else if (s.k === "job1") {
+      b.appendChild(el("h3", null, "Job stop: pick your class"));
+      var ol = el("ol"); s.jobs.forEach(function (j, k) { if (ME.fam && ME.fam !== k + 1) return; var li = el("li"); li.appendChild(el("b", null, j[0] + ": ")); li.appendChild(document.createTextNode("talk to " + j[2] + " in " + j[1] + ".")); ol.appendChild(li); }); b.appendChild(ol);
+    } else if (s.k === "job2") {
+      b.appendChild(el("h3", null, "Job stop: 2nd job"));
+      s.jobs.forEach(function (j, k) {
+        if (ME.fam && ME.fam !== k + 1) return;
+        if (!ME.fam) b.appendChild(el("p", null, j[0]));
+        var ol = el("ol"); j[1].forEach(function (q) { var li = el("li"); li.appendChild(questLink(q[0], q[1])); li.appendChild(document.createTextNode(" from " + q[2])); if (q[3].length) { li.appendChild(document.createTextNode(", bring ")); q[3].forEach(function (x, n) { if (n) li.appendChild(document.createTextNode(", ")); li.appendChild(itemLink(x[0], x[1])); }); } if (q[4]) li.appendChild(el("span", "exp", " " + fmt(q[4]) + " EXP")); ol.appendChild(li); }); b.appendChild(ol);
+      });
+    } else {
+      var h3 = el("h3"); h3.appendChild(mapLink(s.map)); if (s.walk) h3.appendChild(el("span", "away", s.walk + " map" + (s.walk === 1 ? "" : "s") + " away")); b.appendChild(h3);
+      var ul = el("ul", "acts");
+      s.do.forEach(function (x) {
+        var li = el("li");
+        if (x[0] === "pick") { li.appendChild(verb("pick", "Pick up")); li.appendChild(questLink(x[1], x[2]));
+          if (x[3].length) { var br = el("span", "bring"); br.appendChild(document.createTextNode("Also bring ")); x[3].forEach(function (it, n) { if (n) br.appendChild(document.createTextNode(", ")); br.appendChild(itemLink(it[0], it[1])); br.appendChild(document.createTextNode(" (" + it[2] + ")")); }); li.appendChild(br); } }
+        else if (x[0] === "hand") { li.appendChild(verb("hand", "Hand in")); li.appendChild(questLink(x[1], x[2])); if (x[3]) li.appendChild(el("span", "exp", fmt(x[3]) + " EXP")); }
+        else if (x[0] === "hunt") { li.appendChild(verb("hunt", "Hunt")); li.appendChild(mobLink(x[1], x[2])); if (x[3] > 1) li.appendChild(el("span", "away", "for " + x[3] + " quests")); }
+        else if (x[0] === "keep") { li.appendChild(verb("keep", "Keep")); li.appendChild(itemLink(x[1], x[2])); }
+        ul.appendChild(li);
+      });
+      b.appendChild(ul);
+    }
+    d.appendChild(b); return d;
+  }
+
+  function nextIndex() { for (var i = 0; i < D.stops.length; i++) if (!DONE[key(D.stops[i])]) return i; return -1; }
+  function progress() {
+    var n = D.stops.filter(function (s) { return DONE[key(s)]; }).length;
+    $("pbar").style.width = Math.round(n / D.stops.length * 100) + "%";
+    $("ptxt").textContent = n ? n + " of " + D.stops.length + " steps done" : D.stops.length + " steps";
+  }
+  function render() {
+    var L = $("list"); L.textContent = ""; var prev = null, nx = nextIndex(), num = 0;
+    D.stops.forEach(function (s, i) {
+      num++;
+      if (s.band !== prev) {
+        prev = s.band; var bd = D.bands[s.band], pb = D.numbers.per_band[s.band] || {};
+        var hd = el("div", "band"); hd.id = "b" + s.band;
+        hd.appendChild(el("h2", null, "Level " + bd[0] + " to " + (bd[1] >= 200 ? "the end" : bd[1])));
+        if (pb.route) hd.appendChild(el("small", null, fmt(pb.route) + " maps walked · " + fmt(pb.quest_exp) + " quest EXP"));
+        L.appendChild(hd);
+      }
+      if (HIDE && DONE[key(s)]) return;
+      var c = stopCard(s, i, num); if (i === nx) c.classList.add("next"); L.appendChild(c);
+    });
+    progress(); if (FOLLOW || PIP) drawFollow();
+  }
+  function toggle(i) {
+    var k = key(D.stops[i]); if (DONE[k]) delete DONE[k]; else DONE[k] = Date.now(); save();
+    var y = window.scrollY; render(); window.scrollTo(0, y);   // ticking a step never moves the page
+  }
+  function jump() {
+    var i = nextIndex();
+    if (ME.lv) { var b = bandOf(ME.lv); for (var j = 0; j < D.stops.length; j++) if (D.stops[j].band >= b && !DONE[key(D.stops[j])]) { if (j > i) i = j; break; } }
+    var e = i >= 0 && $("s" + i); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---- follow mode: the next step in a small window that stays on top (Chrome and Edge), or a small window elsewhere
+  function followBody(doc) {
+    var f = doc.getElementById("fol") || doc.body; f.textContent = "";
+    var i = nextIndex(); if (i < 0) { f.appendChild(el("p", "empty", "Every step is done.")); return; }
+    var num = i + 1; f.appendChild(el("div", "up", "Step " + num + " of " + D.stops.length + " · Level " + D.bands[D.stops[i].band][0] + " to " + (D.bands[D.stops[i].band][1] >= 200 ? "the end" : D.bands[D.stops[i].band][1])));
+    var c = stopCard(D.stops[i], i, num); c.classList.add("next"); c.querySelector(".ck").remove(); f.appendChild(c);
+    var fb = el("div", "fb"), done = el("button", null, "Done, next step"), back = el("button", "sec", "Back one");
+    done.addEventListener("click", function () { toggle(i); }); back.addEventListener("click", function () { var p = -1; for (var j = i - 1; j >= 0; j--) if (DONE[key(D.stops[j])]) { p = j; break; } if (p >= 0) toggle(p); });
+    fb.appendChild(back); fb.appendChild(done); f.appendChild(fb);
+    if (D.stops[i + 1]) { f.appendChild(el("div", "up", "Then")); var c2 = stopCard(D.stops[i + 1], i + 1, num + 1); c2.querySelector(".ck").remove(); f.appendChild(c2); }
+  }
+  function drawFollow() { if (FOLLOW) followBody(document); if (PIP && !PIP.closed) followBody(PIP.document); }
+  function openFollow() {
+    if (window.documentPictureInPicture && documentPictureInPicture.requestWindow) {
+      documentPictureInPicture.requestWindow({ width: 380, height: 520 }).then(function (w) {
+        PIP = w; [].forEach.call(document.querySelectorAll("style, link[rel=stylesheet]"), function (s) { w.document.head.appendChild(s.cloneNode(true)); });
+        w.document.body.className = "follow"; var f = w.document.createElement("div"); f.id = "fol"; f.className = "fol"; f.style.padding = "10px 12px"; w.document.body.appendChild(f);
+        if (document.documentElement.dataset.theme) w.document.documentElement.dataset.theme = document.documentElement.dataset.theme;
+        w.addEventListener("pagehide", function () { PIP = null; });
+        drawFollow();
+      }).catch(function () { pop(); });
+    } else pop();
+    function pop() { window.open("/quests/route/?follow=1", "fmfollow", "width=400,height=560"); }
+  }
+  // a tick in the small window shows in this one too, and the other way round
+  window.addEventListener("storage", function (e) { if (e.key === "fm-route") { try { DONE = JSON.parse(e.newValue || "{}") || {}; } catch (er) {} if (D) { var y = scrollY; render(); scrollTo(0, y); } } });
+
+  $("lv").value = ME.lv || ""; $("cls").value = ME.fam ? String(ME.fam) : "";
+  $("lv").addEventListener("change", function () { var v = Math.max(0, Math.min(200, Math.round(+this.value) || 0)); ME.lv = v; this.value = v || ""; saveMe(); });
+  $("cls").addEventListener("change", function () { ME.fam = +this.value || 0; saveMe(); var y = scrollY; render(); scrollTo(0, y); });
+  $("jump").addEventListener("click", jump);
+  $("follow").addEventListener("click", openFollow);
+  $("hide").addEventListener("click", function () { HIDE = !HIDE; this.setAttribute("aria-pressed", HIDE ? "true" : "false"); this.textContent = HIDE ? "Show done steps" : "Hide done steps"; try { localStorage.setItem("fm-route-hide", HIDE ? "1" : "0"); } catch (e) {} render(); });
+  if (HIDE) { $("hide").setAttribute("aria-pressed", "true"); $("hide").textContent = "Show done steps"; }
+  if (FOLLOW) document.body.classList.add("follow");
+
+  fetch("/data/questroute.json").then(function (r) { return r.json(); }).then(function (d) {
+    D = d; var n = d.numbers;
+    var S = $("sum"); [[fmt(n.quests_on), "quests on the route"], [Math.round(100 * (1 - n.route_maps / n.level_order_maps)) + "% less walking", fmt(n.route_maps) + " maps vs " + fmt(n.level_order_maps) + " one at a time"], [d.stops.filter(function (s) { return s.k === "train"; }).length, "training stops"], [fmt(n.quests_off), "listed apart, below"]].forEach(function (x) { var c = el("div"); c.appendChild(el("b", null, x[0])); c.appendChild(el("span", null, x[1])); S.appendChild(c); });
+    render();
+    var O = $("off"), why = {}; d.off.forEach(function (o) { var w = o[3].split(" (")[0]; (why[w] = why[w] || []).push(o); });
+    O.appendChild(el("h2", null, "Not on the route"));
+    Object.keys(why).sort(function (a, b) { return why[b].length - why[a].length; }).forEach(function (w) { var p = el("p"); p.appendChild(el("b", null, w.charAt(0).toUpperCase() + w.slice(1) + ": ")); p.appendChild(document.createTextNode(why[w].length + " · " + why[w].slice(0, 8).map(function (o) { return o[0]; }).join(", ") + (why[w].length > 8 ? " and more" : ""))); O.appendChild(p); });
+    O.hidden = false;
+  }).catch(function () { $("list").textContent = ""; $("list").appendChild(el("p", "empty", "Couldn't load the route. Try again in a minute.")); });
+})();
+</script>
+<script src="/assets/hit.js" defer></script>
+</body></html>

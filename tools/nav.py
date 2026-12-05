@@ -5,10 +5,10 @@ import os, re, sys
 LINKS = [("prices", "/", "Prices", "Prices"), ("market", "/market.html", "Player market", "Market"), ("quests", "/quests.html", "Quests", "Quests"),
          ("training", "/map.html", "Training and maps", "Training"), ("earn", "/contribute.html", "Earn by scanning", "Earn")]
 # each section's own row, on every page in it: quests with quests by level and crafting; training with maps and monsters
-SUB = {"quests": [("quests", "/quests.html", "Quest log"), ("qlevels", "/quests/", "All quests"), ("crafting", "/crafting/", "Crafting")],
+SUB = {"quests": [("quests", "/quests.html", "Quest log"), ("qroute", "/quests/route/", "Quest route"), ("qlevels", "/quests/", "All quests"), ("crafting", "/crafting/", "Crafting")],
        "training": [("training", "/map.html", "Where to train"), ("guides", "/training/", "Training guides"), ("maps", "/maps/", "Maps"), ("monsters", "/monsters/", "Monsters")]}
 # pages that belong under one of the top links: the item catalog and item pages live under Prices
-ALIAS = {"items": "prices", "shop": "market", "qlevels": "quests", "crafting": "quests", "guides": "training", "maps": "training", "monsters": "training"}
+ALIAS = {"items": "prices", "shop": "market", "qroute": "quests", "qlevels": "quests", "crafting": "quests", "guides": "training", "maps": "training", "monsters": "training"}
 
 # One search box on every page but the board (the owner OK'd the mockup Dec 1 2026): it finds items with their price,
 # quests, maps and monsters (assets/sitesearch.js, data/sitesearch.json). Before, a price box and a "Search the site"
@@ -69,7 +69,7 @@ def foot_html():
 NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=13">'
 PAGES = {"index.html": ("prices", True), "market.html": ("market", False), "shop.html": ("market", False), "map.html": ("training", False), "quests.html": ("quests", False), "contribute.html": ("earn", False),
          "report.html": ("prices", False), "streamers.html": ("earn", False), "how-it-works.html": ("prices", False), "shortcuts.html": ("prices", False),
-         "terms.html": ("", False), "404.html": ("", False), "bot/index.html": ("prices", False), "scan/index.html": ("earn", False)}
+         "terms.html": ("", False), "404.html": ("", False), "bot/index.html": ("prices", False), "scan/index.html": ("earn", False), "quests/route/index.html": ("qroute", False)}
 # the help pages say where they sit, like every built page: Prices › How prices work. Width matches each page's column.
 CRUMBS = {"how-it-works.html": ([("Prices", "/"), ("How prices work", "")], 720), "streamers.html": ([("Earn by scanning", "/contribute.html"), ("For streamers", "")], 720),
           "shortcuts.html": ([("Prices", "/"), ("Shortcuts", "")], 892), "terms.html": ([("Club FM", "/"), ("Terms of use", "")], 792),
