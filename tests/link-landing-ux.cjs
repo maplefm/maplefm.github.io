@@ -87,11 +87,15 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   st = await state(p, "lbuy", L.s);
   const d2 = await p.evaluate(() => { const r = document.querySelector("#side .lbuy .li.linkhit"); return r ? parseFloat(r.style.animationDelay || "0") : 1; });
   ok("deal link: a redraw keeps it first and highlighted", st.first, JSON.stringify(st));
-  ok("deal link: the fade carries on across the redraw", d2 < d1 && d2 < -0.2, d1 + " -> " + d2);
+  ok("deal link: the pulse isn't restarted by the redraw", d2 <= d1 && d2 < -0.2, d1 + " -> " + d2);
   await p.waitForTimeout(7000); await p.evaluate((n) => window.fmQA.pick(n), L.n); await p.waitForTimeout(400);
   const after = await p.evaluate(() => { const l = document.querySelector("#side .lbuy"); const f = l && l.querySelector(".li"); return { hl: !!(l && l.querySelector(".li.linkhit")), firstTxt: f ? f.textContent : "" }; });
-  ok("deal link: the highlight is gone after a few seconds", !after.hl, JSON.stringify(after));
+  // Dec 5 2026 (owner): the linked listing stays lit while its card is open, and clears once another item is opened
+  ok("deal link: the highlight is still on after 7 seconds", after.hl, JSON.stringify(after));
   ok("deal link: and it stays at the top", after.firstTxt.toLowerCase().includes(L.s.toLowerCase()), after.firstTxt.slice(0, 80));
+  await p.evaluate(() => window.fmQA.pick("Work Gloves")); await p.waitForTimeout(600);
+  await p.evaluate((n) => window.fmQA.pick(n), L.n); await p.waitForTimeout(600);
+  ok("deal link: opening another item ends the highlight", await p.evaluate(() => !document.querySelector("#side .li.linkhit")));
   await ctx.close();
 
   // 2. a sale link: Recent sales open with the sale first and highlighted
