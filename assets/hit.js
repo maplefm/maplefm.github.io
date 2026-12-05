@@ -1,5 +1,5 @@
 // the item card popup on every page (assets/quickcard.js): loaded once, by whichever of the site-wide scripts runs first
-(function () { if (window.FM_QCL || /[?&]card=1(&|$)/.test(location.search)) return; window.FM_QCL = 1; var s = document.createElement("script"); s.src = "/assets/quickcard.js?v=1"; s.async = true; document.head.appendChild(s); })();
+(function () { if (window.FM_QCL || /[?&]card=1(&|$)/.test(location.search)) return; window.FM_QCL = 1; var s = document.createElement("script"); s.src = "/assets/quickcard.js?v=2"; s.async = true; document.head.appendChild(s); })();
 // Visit counter: the page, the site you came from and the partner tag. No cookies, no IP stored (see How it works).
 (function () {
   // automated browsers (crawlers that run pages, test tools) say so in navigator.webdriver; pages nobody is looking at

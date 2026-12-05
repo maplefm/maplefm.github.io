@@ -38,7 +38,7 @@
     "@keyframes qcin{from{opacity:0;transform:scale(.985)}}@keyframes qcup{from{transform:translateY(40%)}}" +
     "html.qclock,html.qclock body{overflow:hidden!important}";
 
-  function world() { try { var m = /[?&]w=([a-z]+)/i.exec(location.search); var w = ((m ? m[1] : localStorage.getItem("fm-world")) || "").toLowerCase(); return w === "zenith" ? "zenith" : ""; } catch (e) { return ""; } }
+  function world() { try { var pw = document.querySelector('meta[name="fm-world"]'); if (pw) return pw.content === "zenith" ? "zenith" : ""; var m = /[?&]w=([a-z]+)/i.exec(location.search); var w = ((m ? m[1] : localStorage.getItem("fm-world")) || "").toLowerCase(); return w === "zenith" ? "zenith" : ""; } catch (e) { return ""; } }
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
 
   function build() {
