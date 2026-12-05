@@ -13,7 +13,8 @@ tmp = tempfile.mkdtemp(); data = os.path.join(tmp, "data"); os.makedirs(data)
 now = int(time.time())
 items = ["Item%d" % i for i in range(12)]
 rows = [{"item": n, "kind": "sale", "typ": 400000, "hi": 450000, "salesN": 12, "conf": "watched"} for n in items]
-rows.append({"item": "Gear", "kind": "sale", "typ": 50000, "hi": 60000, "salesN": 12, "conf": "watched", "equip": True})
+rows.append({"item": "Green Sonata", "kind": "sale", "typ": 50000, "hi": 60000, "salesN": 12, "conf": "watched", "equip": True,
+             "lad": [["DEX", [["Clean", "sold", 45000, 55000, 50000, 8, 0, 0], ["Clean, +1 DEX", "sold", 90000, 110000, 100000, 4, 0, 0]]]]})
 json.dump({"rows": rows}, open(os.path.join(data, "summary.json"), "w"))
 real = json.load(open(os.path.join(ROOT, "data", "itemdb.json")))["items"]
 rare = next(x[0] for x in real if x and x[0] not in items and "Scroll" not in x[0])
@@ -32,7 +33,7 @@ write([row("Above", "Item0", 900000, 1800), row("Plain", "Item1", 420000, 1800)]
 dc.job_sales(data, stp)
 ok("a sale at 2.25x its typical posts as well above usual", len(sent) == 1 and "Above" in sent[0][1] and "well above usual" in sent[0][1], sent)
 ok("an ordinary sale doesn't post", not any("Plain" in s[1] for s in sent), sent)
-ok("the post opens the sale on the board in its world, and the list form", "/?q=Item0&s=" in sent[0][1] and "&k=sold&w=windia&ref=dc-sale-windia" in sent[0][1] and "market.html?w=windia&ref=dc-list-windia#new=Item0" in sent[0][1], sent[0][1][:300])
+ok("the post opens the sale on the board in its world, and the list form", "/?q=Item0&s=" in sent[0][1] and "&k=sold&t=" in sent[0][1] and "&w=windia&ref=dc-sale-windia" in sent[0][1] and "market.html?w=windia&ref=dc-list-windia#new=Item0" in sent[0][1], sent[0][1][:300])
 dc.job_sales(data, stp)
 ok("and posts once", len(sent) == 1, len(sent))
 sent.clear()
@@ -55,10 +56,28 @@ ok("its second sale isn't a first", not sent, sent)
 write([row("Fake", "Not A Real Item Name", 900000, 300)])
 dc.job_sales(data, stp)
 ok("a name that isn't a real item never posts", not sent, sent)
-write([row("Eq2", "Gear", 120000, 300), row("Eq3", "Gear", 260000, 200)])
+PLAIN = {"DEX": 5, "WDEF": 39, "SLOTS": 7, "UP": 0}
+write([row("Eq2", "Green Sonata", 120000, 300, x=PLAIN), row("Eq3", "Green Sonata", 260000, 200, x=PLAIN)])
 dc.job_sales(data, stp)
 ok("an equip at 2.4x clean doesn't post (rolls sell high)", not any("Eq2" in s[1] for s in sent), sent)
-ok("an equip at 5x and 250K+ does", any("Eq3" in s[1] for s in sent), sent)
+ok("a plain equip at 5x and 250K+ does, against clean copies", any("Eq3" in s[1] and "what clean copies sell for" in s[1] for s in sent), sent)
+sent.clear()
+# Dec 5 2026: a +1 DEX Green Sonata at 1M posted as "5.1x its typical", the clean price. A rolled or scrolled copy is
+# compared with its own grade, and a copy whose stats weren't read never posts as above usual
+st7 = fresh("s7.json")
+write([row("Roll1", "Green Sonata", 260000, 300, x={"DEX": 6, "WDEF": 39, "SLOTS": 7, "UP": 0}),
+       row("Unread", "Green Sonata", 900000, 250),
+       row("Scrolled", "Green Sonata", 900000, 240, x={"DEX": 5, "ACC": 7, "WDEF": 39, "SLOTS": 0, "UP": 7})])
+dc.job_sales(data, st7)
+ok("a +1 DEX copy at 2.6x its own grade doesn't post", not any("Roll1" in s[1] for s in sent), sent)
+ok("a copy with unread stats doesn't post as above usual", not any("Unread" in s[1] for s in sent), sent)
+ok("a scrolled copy with no grade price of its own doesn't post", not any("Scrolled" in s[1] for s in sent), sent)
+sent.clear()
+st8 = fresh("s8.json")
+write([row("Roll2", "Green Sonata", 400000, 300, x={"DEX": 6, "WDEF": 39, "SLOTS": 7, "UP": 0})])
+dc.job_sales(data, st8)
+ok("a +1 DEX copy at 4x its own grade posts, named and measured against copies like it",
+   any("Roll2" in s[1] and "(+1 DEX)" in s[1] and "what copies like it sell for, 100,000" in s[1] for s in sent), sent)
 sent.clear()
 st4 = fresh("s4.json")
 write([row("S%d" % k, items[k + 1], 900000 + k * 1000, 600) for k in range(11)])

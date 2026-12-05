@@ -296,6 +296,48 @@ def partner_names(data_dir):
     except Exception: tags = set()
     return {str(w).lower() for w, d in scan_docs(data_dir) if str(d.get("inbox") or "").replace("fast-", "")[:4] in tags}
 
+_BASES = None
+GAIN_STATS = ("ATT", "MATT", "STR", "DEX", "INT", "LUK", "ACC", "AVOID", "SPEED", "JUMP", "CRIT", "CRITDMG", "HP", "MP")
+STAT_NAME = {"ACC": "Accuracy", "AVOID": "Avoid", "CRIT": "Crit Rate", "CRITDMG": "Crit Damage", "SPEED": "Speed", "JUMP": "Jump"}
+
+def base_stats(item):
+    """An equip's plain stats from the item list (data/itemdb.json, column 8), or None."""
+    global _BASES
+    if _BASES is None:
+        _BASES = {}
+        for path in (os.path.join(MAIN_DIR, "data", "itemdb.json"), os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "itemdb.json")):
+            try:
+                for r in json.load(open(path, encoding="utf-8")).get("items") or []:
+                    if r and len(r) > 7 and isinstance(r[7], dict): _BASES.setdefault(str(r[0]), r[7])
+                break
+            except Exception: continue
+    return _BASES.get(str(item or ""))
+
+def copy_kind(r, it):
+    """What an equip copy is, from its read stats against the item's plain stats: ("plain", ""), ("gain", "+1 DEX"),
+    ("scrolled", "+7 Accuracy"), or ("unread", "") when its stats weren't read or the item's plain stats aren't known.
+    Dec 5 2026: a +1 DEX Green Sonata sold for 1M was posted as "5.1x its typical 195,000", the clean copies' price."""
+    x = r.get("x") if isinstance(r.get("x"), dict) else None
+    b = base_stats(r.get("i"))
+    if not x or not b or not any(k in x for k in GAIN_STATS + ("WDEF", "MDEF")): return ("unread", "")
+    gains = [(k, int(x.get(k) or 0) - int(b.get(k) or 0)) for k in GAIN_STATS if int(x.get(k) or 0) > int(b.get(k) or 0)]
+    words = ", ".join(f"+{g} {STAT_NAME.get(k, k)}" for k, g in gains)
+    up = int(x.get("UP") or 0)
+    if up > 0 or (b.get("SLOTS") and x.get("SLOTS") is not None and int(x["SLOTS"]) < int(b["SLOTS"])): return ("scrolled", words)
+    return ("gain", words) if gains else ("plain", "")
+
+def grade_price(it, words):
+    """The board's own price for a grade named like the copy ("+1 DEX", "Clean, +1 DEX"), from 3+ sales, or 0."""
+    if not words: return 0
+    want = {_gnorm(words), _gnorm("clean, " + words)}
+    best = 0, 0
+    for row in (it.get("lad") or []):
+        if not isinstance(row, (list, tuple)) or len(row) < 2: continue
+        for e in row[1] or []:
+            if isinstance(e, (list, tuple)) and len(e) >= 6 and _gnorm(e[0]) in want and e[1] == "sold" and int(e[5] or 0) >= 3 and int(e[5] or 0) > best[1]:
+                best = float(e[4] or 0), int(e[5] or 0)
+    return best[0]
+
 def surprise(r, it, hi, known):
     """Why a sold row is worth a live post, or None. it: the board row; hi: the highest unit price this item has sold
     for that we know of (None if never seen sold); known: whether the item is a real item name."""
@@ -303,7 +345,15 @@ def surprise(r, it, hi, known):
     if it and firm(it):
         T = float(it["typ"])
         if it.get("equip"):
-            if p >= BIG and u >= 3 * T: return "above"
+            # an equip is compared with copies like it: a plain copy with the clean price, a rolled or scrolled one with
+            # its own grade's price when the board has one from 3+ sales. Stats not read: never posted as "above usual",
+            # since a 3x sale is far more often a good roll than an overpay
+            kind, words = copy_kind(r, it)
+            base = T if kind == "plain" else grade_price(it, words) if kind in ("gain", "scrolled") else 0
+            if base and p >= BIG and u >= 3 * base:
+                r["_ref"], r["_words"] = base, words
+                return "above"
+            return None
         elif p >= SUR_MIN and u >= SUR_ABOVE * T: return "above"
         if hi and p >= REC_MIN and (it.get("salesN") or 0) >= REC_SALES and u >= hi * REC_OVER: return "record"
         return None
@@ -332,7 +382,8 @@ def note_surprises(data_dir, found, hiw, now):
         if k in have: continue
         have.add(k)
         box.append({"key": k, "world": w, "why": why, "item": item, "p": p, "q": q, "s": str(r.get("s") or "")[:24],
-                    "where": spot(r).strip(), "by": str(who)[:24], "t": now, "was": int(hiw.get(item) or 0), "slug": item_slug(item)})
+                    "where": spot(r).strip(), "by": str(who)[:24], "t": now, "was": int(hiw.get(item) or 0), "slug": item_slug(item),
+                    "cw": str(r.get("_words") or "")[:40], "ref": int(r.get("_ref") or 0)})
     save(rp, recs); save(sp, box[-200:])
 
 
@@ -415,8 +466,11 @@ def job_sales(data_dir, state_path):
         q = int(r.get("q") or 1)
         where = spot(r)
         it = board.get(r.get("i"))
-        line = f'**{plain(shown(r.get("i")), 64)}**' + (f" ×{q}" if q > 1 else "") + f" sold for **{meso(p)}** {coin()}"
-        if why == "above" and it: line += f" · {round(p / q / float(it['typ']), 1)}x its typical {mz(int(it['typ']))}"
+        words = r.get("_words") or ""
+        line = f'**{plain(shown(r.get("i")), 64)}**' + (f" ({plain(words, 40)})" if words else "") + (f" ×{q}" if q > 1 else "") + f" sold for **{meso(p)}** {coin()}"
+        if why == "above" and it:
+            base = float(r.get("_ref") or it["typ"])
+            line += f" · {round(p / q / base, 1)}x what {'copies like it' if words else 'clean copies'} sell for, {mz(int(base))}"
         if why == "record" and hiw.get(str(r.get("i"))): line += f" · the highest we had seen was {mz(int(hiw[str(r.get('i'))]))}"
         if why == "first": line += " · the first sale of it our scanners have seen"
         line += f"\nGot one? [List it]({SITE}/market.html?w={wl()}&ref={ref('list')}#new={q_(r.get('i'))})"
@@ -424,7 +478,7 @@ def job_sales(data_dir, state_path):
                "fields": [{"name": "Seller", "value": plain(r.get("s"), 24), "inline": True},
                           {"name": "Spot", "value": where.strip() or "?", "inline": True},
                           {"name": "Caught by", "value": plain(who, 24), "inline": True}],
-               "url": board_link("sale", r.get("i"), r.get("s"), p, sold=True)}
+               "url": board_link("sale", r.get("i"), r.get("s"), p, sold=True, t=now)}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
         post("big_sales", embeds=[emb])
@@ -500,7 +554,11 @@ def job_wrap(data_dir, state_path):
     for p, r, who, when in sold:
         if str(r.get("i")) in names: continue
         names.add(str(r.get("i"))); q = int(r.get("q") or 1)
-        top.append(f"{len(top) + 1}. [{plain(shown(r.get('i')), 48)}]({item_link("wrap", r.get('i'))}) " + (f"×{q} " if q > 1 else "") + f"**{meso(p)}**")
+        # a scrolled or rolled equip says so, so a +12 ATT Steel Slain at 10.8M doesn't read as the item's price (Dec 5 2026)
+        it = board.get(r.get("i")) or {}
+        kind, words = copy_kind(r, it) if it.get("equip") else ("", "")
+        tag = f" ({plain(words, 32)})" if words else " (clean)" if kind == "plain" else ""
+        top.append(f"{len(top) + 1}. [{plain(shown(r.get('i')), 48)}]({item_link("wrap", r.get('i'))}){tag} " + (f"×{q} " if q > 1 else "") + f"**{meso(p)}**")
         if len(top) >= 5: break
     mv = []
     for it in board.values():

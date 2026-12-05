@@ -6577,6 +6577,10 @@
     if (held) {
       sm.appendChild(document.createTextNode(LHL.seller + "'s listing" + (LHL.p ? " at " + short(LHL.p) : "") + " is new: Mega Deals members see it for its first 10 minutes. "));
       var a = el("a", null, ME_ACCT ? "See how to get Mega Deals" : "Sign in with Mega Deals to see this one now"); a.href = ME_ACCT ? "/contribute.html#ladder" : ACCT + "/login?back=home"; sm.appendChild(a);
+    } else if (sold && LHL.t && Date.now() / 1000 - LHL.t < 30 * 60) {
+      // a sale posted minutes ago reaches the board with its next rebuild, a few minutes after the Discord post
+      // (Dec 5 2026: "isn't in the recent sales here any more" for a sale that simply hadn't arrived yet)
+      sm.appendChild(document.createTextNode(LHL.seller + "'s sale" + (LHL.p ? " at " + short(LHL.p) : "") + " was caught a few minutes ago and shows here with the next update, usually within 10 minutes. Here are the others."));
     } else sm.appendChild(document.createTextNode(LHL.seller + (sold ? "'s sale" : "'s listing") + (LHL.p ? " at " + short(LHL.p) : "") + (sold ? " isn't in the recent sales here any more. Here are the others." : " isn't up any more, or wasn't seen again. Here's everyone else selling it.")));
     note.appendChild(sm); ls.insertBefore(note, ls.firstChild);
   }
