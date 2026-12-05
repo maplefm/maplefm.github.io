@@ -46,5 +46,12 @@
       "amount": 5.51,
       "via": "paypal"
     }
+  ],
+  "meisvanni": [
+    {
+      "date": "2026-12-04",
+      "amount": 14.34,
+      "via": "paypal"
+    }
   ]
 }
