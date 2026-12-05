@@ -847,7 +847,9 @@ function simpleRoom(r) {
 async function inboxSimple(req, env) {
   if (!env.INBOX_DB) return json({ error: "inbox offline" }, 503);
   const ip = req.headers.get("CF-Connecting-IP") || "";
-  if (overLimit("p:" + ip, 200, 600) || await edgeOver(env, "p:" + ip)) { await inboxReject(env, "simple: slow down", { tool: "partner" }); return json({ error: "slow down" }, 429, { "Retry-After": "120" }); }
+  // the partner runs several scanners from one address: its own, much higher limit, apart from the watcher's (owner's
+  // call, Dec 4 2026, after 433 of his uploads were turned away in a day at the shared 200 per 10 minutes)
+  if (overLimit("ps:" + ip, 3000, 600)) { await inboxReject(env, "simple: slow down", { tool: "partner" }); return json({ error: "slow down" }, 429, { "Retry-After": "60" }); }
   const key = String(req.headers.get("X-Source-Key") || "").toLowerCase();
   const SID = /^[0-9a-f]{64}$/.test(key) ? (await sha256hex("fm-simple:" + key)).slice(0, 16) : "";
   if (!/^[0-9a-f]{64}$/.test(key)) { await inboxReject(env, "simple: no key", { tool: "partner" }); return json({ error: "X-Source-Key header must be 64 hex characters you made once and keep" }, 401); }
