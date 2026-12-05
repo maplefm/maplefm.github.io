@@ -149,12 +149,16 @@ for key in ["Market"] + CATS:
     cat = None if key == "Market" else key
     val = None; out = {}
     all_days = sorted(set(days) | {d for d, h in hist.items() if key in h})
+    # a day already published stays as published: only the last two days are worked out again (yesterday may have been
+    # partial when it ran), each chained from the stored day before. Dec 5 2026: the index was rebuilt from whatever raw
+    # data was still in the window, so the posts read 22.69, 14.52, 10.36 on Dec 1 to 3 while saying +8.9%, +3.3%, -1.6%
+    fresh = set(days[-2:])
     for d in all_days:
         m = move(d, cat) if d in days else None
-        if m and val is not None and prev_day(d) in out:      # chained from the previous day with data
-            val = val * m["f"]
-        elif d in hist and key in hist[d] and d not in days:
+        if d in hist and key in hist[d] and d not in fresh:
             val = hist[d][key]
+        elif m and val is not None and prev_day(d) in out:      # chained from the previous day with data
+            val = val * m["f"]
         elif val is None:
             val = 100.0
         out[d] = round(val, 2)
