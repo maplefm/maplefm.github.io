@@ -2037,7 +2037,7 @@ export function siteLink(kind, world, o) {
   return u + "w=" + w + "&ref=dc-" + kind + "-" + w;
 }
 // scrolls are shown by success rate, as on the board: Lesser 100%, Intermediate 60%, Greater 10%
-const shown = (name) => String(name || "").replace(/ Scroll: (Lesser|Intermediate|Greater)$/, (m, t) => " Scroll " + ({ Lesser: "100%", Intermediate: "60%", Greater: "10%" })[t]);
+const shown = (name) => String(name || "").replace(/ Scroll: (Lesser|Intermediate|Greater|Chaos|Superior)$/, (m, t) => " Scroll " + ({ Lesser: "100%", Intermediate: "60%", Greater: "10%", Chaos: "Chaos", Superior: "Superior" })[t]);
 // exact under 10K (1,888 not 2K), then 12.5K, 790K, 1.15M, 1.2B
 const meso = (n) => n > 0 && n < 10 && Math.round(n) !== n ? n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "") : n >= 999.5e6 ? (n / 1e9).toFixed(2).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "B" : n >= 999.5e3 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 2).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "M" : n >= 99.95e3 ? Math.round(n / 1e3) + "K" : n >= 9999.5 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : Math.round(n).toLocaleString("en-US");
 
@@ -3502,7 +3502,8 @@ export async function dealFeedPublic(env, opts) {
     if (n >= 6) break;
     const k = "dealfeed:" + d.key;
     if (await env.ACCOUNTS.get(k)) continue;
-    const emb = { title: String(d.item).slice(0, 80), color: 0xf5c542, url: siteLink("feed", "Windia", { item: d.item, s: d.s, p: d.p, t: d.t }),
+    // the item's name as the site shows it: "Hat HP Scroll 10%", not the game's "Hat HP Scroll: Greater" (Dec 5 2026)
+    const emb = { title: shown(d.item).slice(0, 80), color: 0xf5c542, url: siteLink("feed", "Windia", { item: d.item, s: d.s, p: d.p, t: d.t }),
       description: "Listed at **" + meso(d.p) + "** " + C + (d.q > 1 ? " each ×" + d.q : "") + " · " + Math.round((d.off || 0) * 100) + "% under typical " + meso(d.typ) + " " + C + (d.flip ? "\n**+" + meso(d.flip) + "** " + C + " to flip" : "") + (d.roll ? " · " + d.roll : ""),
       fields: [{ name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }, { name: "Spotted", value: "<t:" + d.t + ":R>", inline: true }],
       footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } };
@@ -3730,8 +3731,8 @@ export async function surpriseDMs(env, opts) {
         if (await env.ACCOUNTS.get(seenKey)) continue;
         if (!dm) { const c = await (await fetch(DISCORD + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null); dm = c && c.id; if (!dm) break; }
         const why = x.why === "above" ? "well above its usual price" : x.why === "record" ? "a new record" + (x.was ? " (the highest before was " + meso(x.was) + ")" : "") : "the first sale of it our scanners have seen";
-        const emb = { title: (SUR_DM[x.why] || "Surprise sale") + ": " + String(x.item).slice(0, 80), color: 0xf5c542, url: siteLink("sdm", x.world || "Windia", { item: x.item, s: x.s, p: x.p, sold: true }),
-          description: "**" + String(x.item).slice(0, 64) + "**" + (x.q > 1 ? " ×" + x.q : "") + " sold for **" + meso(x.p) + "** in " + (x.world || "Windia") + ", " + why + ".",
+        const emb = { title: (SUR_DM[x.why] || "Surprise sale") + ": " + shown(x.item).slice(0, 80), color: 0xf5c542, url: siteLink("sdm", x.world || "Windia", { item: x.item, s: x.s, p: x.p, sold: true }),
+          description: "**" + shown(x.item).slice(0, 64) + "**" + (x.cw ? " (" + String(x.cw).slice(0, 40) + ")" : "") + (x.q > 1 ? " ×" + x.q : "") + " sold for **" + meso(x.p) + "** in " + (x.world || "Windia") + ", " + why + ".",
           fields: [{ name: "Seller", value: String(x.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(x.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(x.by || "?").slice(0, 24), inline: true }],
           footer: { text: "You star this item on maplefm.gg. Unstar it on the board to stop these." } };
         const r = await fetch(DISCORD + "/channels/" + dm + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb], allowed_mentions: { parse: [] } }) });
@@ -3774,8 +3775,8 @@ async function notifyWatchers(env) {
         const seenKey = "dm:" + id + ":" + d.key;
         if (await env.ACCOUNTS.get(seenKey)) continue;
         if (!dm) { const c = await (await fetch(DISCORD + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null); dm = c && c.id; if (!dm) break; }
-        const emb = { title: "Watchlist deal: " + String(d.item).slice(0, 80), color: 0x2ecc71,
-          description: "**" + String(d.item).slice(0, 64) + "** listed at **" + meso(d.p) + "**" + (d.q > 1 ? " each ×" + d.q : "") + "\n**+" + meso(d.flip) + "** to flip · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) + (d.roll ? " · " + d.roll : ""),
+        const emb = { title: "Watchlist deal: " + shown(d.item).slice(0, 80), color: 0x2ecc71,
+          description: "**" + shown(d.item).slice(0, 64) + "** listed at **" + meso(d.p) + "**" + (d.q > 1 ? " each ×" + d.q : "") + "\n**+" + meso(d.flip) + "** to flip · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) + (d.roll ? " · " + d.roll : ""),
           fields: [{ name: "Seller", value: String(d.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }],
           url: siteLink("watch", d.world || "Windia", { item: d.item, s: d.s, p: d.p, t: d.t }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
         const r = await fetch(DISCORD + "/channels/" + dm + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) });
