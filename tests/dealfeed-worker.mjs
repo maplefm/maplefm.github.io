@@ -26,6 +26,11 @@ ok("each once", posts.length === 1, posts.length);
 ok("nothing older than 3 hours", !/Old Thing/.test(JSON.stringify(posts)), posts);
 await dealFeedPublic(env, { feed: [{ key: "a|b|1", item: "B", t: t - 5 * 60, p: 1, typ: 2 }], now: t });
 ok("under 30 minutes waits", posts.length === 1, posts.length);
+// Dec 5 2026: only deals that pinged #mega-deals (10,000+ profit) reach the public feed; small ones stay on the board
+await dealFeedPublic(env, { feed: [{ key: "small|snail shell|18", item: "Snail Shell", t: t - 40 * 60, p: 18, typ: 100, flip: 77, ping: false }], now: t + 900 });
+ok("a small deal that didn't ping stays out of the public feed", posts.length === 1 && !kv["dealfeed:small|snail shell|18"], posts.length);
+await dealFeedPublic(env, { feed: [{ key: "big|hat hp scroll: greater|1900", item: "Hat HP Scroll: Greater", t: t + 900 - 40 * 60, p: 1900, typ: 30000, flip: 26000, off: 0.9 }], now: t + 900 });
+ok("a feed post shows the scroll's site name", posts.length === 2 && posts[1].embeds[0].title === "Hat HP Scroll 10%", posts[1] && posts[1].embeds[0].title);
 ok("watchdog: same check reworded sends nothing", !wdWorth({ failing: ["Fact check: failed 2x"] }, { failing: ["Fact check: failed 1x"] }));
 ok("watchdog: a new check failing sends", wdWorth({ failing: ["A: x", "B: y"] }, { failing: ["A: x"] }));
 ok("watchdog: one of two clearing sends nothing", !wdWorth({ failing: ["A: x"] }, { failing: ["A: x", "B: y"] }));

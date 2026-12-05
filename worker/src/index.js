@@ -3491,7 +3491,9 @@ export async function dealFeedPublic(env, opts) {
   const feed = opts.feed || await vaultJSON(env, FEED, 60).catch(() => null);
   if (!Array.isArray(feed) || !feed.length) return;
   // a deal is due 30 minutes after it was caught and stays due for 3 hours, so a run that fails is made up by the next
-  const t = opts.now || now(), due = feed.filter((d) => d && d.item && d.key && d.t <= t - 30 * 60 && d.t > t - 3 * 3600).sort((a, b) => a.t - b.t);
+  // only deals that pinged #mega-deals (10,000+ profit, owner Dec 1 2026): the small ones stay on the board's Mega Deals
+  // tab and in watchlist DMs. Dec 5 2026: the public feed was posting +11 and +23 meso flips on snail shells
+  const t = opts.now || now(), due = feed.filter((d) => d && d.item && d.key && d.ping !== false && d.t <= t - 30 * 60 && d.t > t - 3 * 3600).sort((a, b) => a.t - b.t);
   if (!due.length) return;
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
   const C = await coinE(env);
