@@ -118,7 +118,7 @@ def from_game_files(prev):
     w["wiki_down_since"] = prev.get("wiki_down_since") or TODAY
     w["wiki_built"] = prev.get("wiki_built") or prev.get("built")
     json.dump(w, open(os.path.join(OUT, "world.json"), "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
-    json.dump({"new_maps": [], "new_mobs": [], "unreleased": len(w.get("unreleased") or []), "wiki_down": True}, open(os.path.join(OUT, "world_changes.json"), "w"))
+    json.dump({"new_maps": [], "new_mobs": [], "unreleased": w.get("unreleased") or 0, "wiki_down": True}, open(os.path.join(OUT, "world_changes.json"), "w"))
     print(f"wiki down: built from the {w['wiki_built']} wiki data and today's game files ({fresh} maps refreshed, {nstat} monster numbers, {len(ch)} patch changes)")
     print("\n".join(ch))
     sys.exit(0)
