@@ -18,7 +18,9 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   const title = () => p.evaluate(() => { const h = document.querySelector("#ip .ih h3, #side .ih h3"); return h ? h.innerText.trim() : ""; });
   // close the card the way a person does: Back on a phone, Esc on a desktop
   const close = async () => { if (PHONE) await p.tap("#sheetback"); else await p.keyboard.press("Escape"); await p.waitForTimeout(1200); };
-  const tapIt = async (sel) => { const l = p.locator(sel); await l.scrollIntoViewIfNeeded(); if (PHONE) await l.tap(); else await l.click(); await p.waitForTimeout(2500); };
+  // Dec 6 2026: Popular re-rendered between finding the chip and scrolling to it ("Element is not attached to the
+  // DOM"), so a tap that loses its element looks the selector up again, up to three times
+  const tapIt = async (sel) => { for (let i = 0; ; i++) { try { const l = p.locator(sel); await l.scrollIntoViewIfNeeded({ timeout: 15000 }); if (PHONE) await l.tap(); else await l.click(); break; } catch (e) { if (i >= 2 || !/not attached|detached/i.test(e.message)) throw e; await p.waitForTimeout(500); } } await p.waitForTimeout(2500); };
   // 1. The cleaned-up front door (Nov 18 2026): "Free market search", no tagline, no biggest mover, no Ko-fi strip on
   // top; Ko-fi is one line at the end of the stats and first in the menu
   const fd = await p.evaluate(() => { const h = document.getElementById("htitle"), k = document.querySelector("#cards .kofiline"), m = document.querySelector("#menu > *");
