@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [tools/itemguide.py, tools/drops_reported.json, tools/drops_sourced.json, tools/quests_extra.json, tools/quests_seen.json, tools/quest_town_fix.json, tools/questseen.py, .github/workflows/itemguide.yml]
+    paths: [tools/itemguide.py, tools/drops_reported.json, tools/drops_sourced.json, tools/quests_extra.json, tools/quests_seen.json, tools/streamquests.py, tools/quest_town_fix.json, tools/questseen.py, .github/workflows/itemguide.yml]
   schedule:
     - cron: "41 9 * * *"
 concurrency: itemguide
@@ -34,6 +34,9 @@ jobs:
           # live branch so one failed fetch never takes a confirmed fact back off the site
           if curl -sf --max-time 30 https://api.maplefm.gg/public/quest-reports -o /tmp/qreports.json && python3 -c "import json;json.load(open('/tmp/qreports.json'))['quests']"; then cp /tmp/qreports.json /tmp/live/data/quest-reports.json; else cp /tmp/live/data/quest-reports.json /tmp/qreports.json 2>/dev/null || echo '{"quests":{}}' > /tmp/qreports.json; fi
           python3 tools/questseen.py /tmp/itemguide.json /tmp/qreports.json
+          # quest needs read off public streams (download/stream/questread.py): agreeing reads confirm, two channels
+          # correct a count, everything else waits on a review list beside the guide
+          python3 tools/streamquests.py apply /tmp/itemguide.json /tmp/live/data/stream-quests.json /tmp/live/data/stream-quests-review.json || true
           # never replace a good guide with an empty one when a source is down
           python3 tools/datacheck.py itemguide /tmp/itemguide.json /tmp/live/data/itemguide.json
           cp /tmp/itemguide.json /tmp/live/data/itemguide.json
@@ -42,6 +45,7 @@ jobs:
           grep -q '^!data/quest-reports.json$' .gitignore || echo '!data/quest-reports.json' >> .gitignore
           git add .gitignore data/itemguide.json
           git add data/quest-reports.json 2>/dev/null || true
+          git add -f data/stream-quests-review.json 2>/dev/null || true
           git diff --cached --quiet && exit 0
           # new quests since the last guide: one plain line in #site-updates, then rebuild the quest and item pages now
           new=$(python3 - <<'PY'
