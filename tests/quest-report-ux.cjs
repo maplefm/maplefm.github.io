@@ -13,6 +13,7 @@ async function open(b, signed, answer, opts) {
   const ctx = await b.newContext(opts || { viewport: { width: 1200, height: 900 } }); const sent = [];
   await ctx.route("**/*", async (r) => {
     const u = new URL(r.request().url()), J = (o, s) => r.fulfill({ status: s || 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "http://maplefm.test", "Access-Control-Allow-Credentials": "true" }, body: JSON.stringify(o) });
+    if (u.pathname === "/data/play.json") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ q: {}, npc: { Roger: [["Mushroom Town", "mushroom-town"]] } }) });
     if (/itemguide\.json/.test(u.pathname)) return r.fulfill({ status: 200, contentType: "application/json", body: GUIDE });
     if (u.hostname === "api.maplefm.gg") {
       if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "http://maplefm.test", "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Headers": "authorization,content-type" } });
@@ -36,6 +37,7 @@ async function open(b, signed, answer, opts) {
   let p = await open(b, false, {});
   ok("signed out: a sign-in pill, no form", await p.locator(".qrep a.qrep-open").count() >= 1 && !(await p.locator(".qrep-box").count()));
   ok("the pill is a button-style link, not underlined", await p.locator(".qrep a.qrep-open").first().evaluate((e) => getComputedStyle(e).textDecorationLine === "none"));
+  ok("no underlined text link in a quest's notes (the Start place is a pill)", await p.locator("#q-1002 .qbody p.pre a").evaluateAll((a) => a.length >= 2 && a.every((e) => getComputedStyle(e).textDecorationLine === "none")));
   ok("the quest says who confirmed its rewards", await p.getByText("checked by the owner, in game").count() >= 1);
   await p.context().close();
   // signed in, an ordinary player
