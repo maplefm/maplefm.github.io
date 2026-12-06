@@ -167,7 +167,11 @@ def main():
                 flags.append(f"{who}: watcher {s['ver']}, {s['behind']} releases behind")
     drops = state.get("drops") or {}
     rej = rejects()
+    # Only today's (UTC) count: the Worker keeps 15 days, so the newest day with rejects can be days old and would
+    # keep the flag up after the cause is fixed (Dec 5's 20 all came before the partner limit went up).
+    today = time.strftime("%Y-%m-%d", time.gmtime())
     for d, o in sorted(rej.items())[-1:]:
+        if d != today: continue
         n = sum(o.values())
         if n >= 20: flags.append(f"Worker turned away {n} uploads on {d}: " + ", ".join(f"{k} {v}" for k, v in o.items()))
     # The cloud stream reader (download/stream on the Hetzner server) reports in hourly to stream-status.json.
