@@ -440,7 +440,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
     if (q.seen && q.seen.by) notes.push(["Confirmed", "the rewards were checked by " + q.seen.by + "."]);
     var unc = (q.unconfirmed || []).filter(function (f) { return repf.indexOf(f) < 0; });
     if (unc.length) notes.push(["Unconfirmed", "sources disagree on " + unc.join(", ")]);
-    notes.forEach(function (n) { var p = el("p", "pre"); p.appendChild(el("b", null, n[0] + ": ")); if (n[2]) { var a = el("a", null, n[1]); a.href = n[2]; p.appendChild(a); } else p.appendChild(el("span", null, n[1])); if (n[3]) { var nv = el("a", "navh", "Directions"); nv.href = "/map.html#route=|" + encodeURIComponent(n[3]); nv.title = "The fastest way there from where you are"; p.appendChild(nv); } b.appendChild(p); });
+    notes.forEach(function (n) { var p = el("p", "pre"); p.appendChild(el("b", null, n[0] + ": ")); if (n[2]) { var a = el("a", "lk", n[1]); a.href = n[2]; p.appendChild(a); } else p.appendChild(el("span", null, n[1])); if (n[3]) { var nv = el("a", "navh", "Directions"); nv.href = "/map.html#route=|" + encodeURIComponent(n[3]); nv.title = "The fastest way there from where you are"; p.appendChild(nv); } b.appendChild(p); });
     // the quest window's to-do list; the quest guide page has the map for each step with Directions
     if (q.steps && q.steps.length && !q.need.length && !q.kill.length) {
       var sx = el("div", "sec"); sx.appendChild(el("h4", null, "Steps")); var ol = el("ol", "qsteps");
