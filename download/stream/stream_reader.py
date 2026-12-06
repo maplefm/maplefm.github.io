@@ -56,7 +56,7 @@ STREAM_DEFAULTS = {
     "quests": True,                   # read what quests need off the Quest Helper window (questread.py)
     "quest_every_minutes": 5,         # how often one watched channel gets a short full-quality look for it
     "quest_seconds": 20,              # how long that look lasts
-    "quest_max_load": 1.6,            # skip the look while the server is this busy (1-minute load); shops come first
+    "quest_max_load": 8,              # skip the look while the server is this busy (1-minute load; it idles near 4 with 10 streams)
     "quest_publish_path": "data/stream-quests.json",
 }
 
@@ -452,7 +452,7 @@ def ffmpeg_exe():
 
 class Feed:
     """One channel's video, as RGB frames at a steady rate, decoded by ffmpeg from streamlink."""
-    def __init__(self, cfg, url, start=None, duration=None, quality=None, size=(FRAME_W, FRAME_H), fps=None):
+    def __init__(self, cfg, url, start=None, duration=None, quality=None, size=(FRAME_W, FRAME_H), fps=None, light=False):
         st = cfg["streams"]
         self.w, self.h = size
         sl = [sys.executable, "-m", "streamlink", "--stdout", "--loglevel", "error", "--twitch-disable-ads"]
@@ -461,7 +461,11 @@ class Feed:
         if duration:
             sl += ["--hls-duration", str(duration)]
         sl += [url, quality or st["quality"]]
-        ff = [ffmpeg_exe(), "-loglevel", "error", "-i", "pipe:0", "-an",
+        # light: a look that must cost next to nothing (the quest reader's). Only the video's key pictures are
+        # decoded, about one every two seconds, and both programs run at low priority.
+        low = ["nice", "-n", "15"] if light and sys.platform != "win32" and __import__("shutil").which("nice") else []
+        sl = low + sl
+        ff = low + [ffmpeg_exe(), "-loglevel", "error"] + (["-skip_frame", "nokey"] if light else []) + ["-i", "pipe:0", "-an",
               "-vf", f"fps={fps or st['frames_per_second']},scale={self.w}:{self.h}:flags=lanczos",
               "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]
         flags = 0x08000000 if sys.platform == "win32" else 0     # no extra console windows
@@ -894,11 +898,11 @@ def quest_sampler(cfg, chans):
             if QUEST[0] is None: continue
             try: load = os.getloadavg()[0]
             except Exception: load = 0
-            if load > st.get("quest_max_load", 1.6): continue
+            if load > st.get("quest_max_load", 8): continue
             live = [c for c in list(chans.values()) if c.is_alive() and not c.full and not c.wants_full]
             if not live: continue
             ch = live[turn % len(live)]; turn += 1
-            feed = Feed(cfg, "https://www.twitch.tv/" + ch.login, duration=st.get("quest_seconds", 20), fps=0.5)
+            feed = Feed(cfg, "https://www.twitch.tv/" + ch.login, duration=st.get("quest_seconds", 20), fps=0.5, light=True)
             try:
                 for frame in feed.frames():
                     quest_look(ch, frame)
