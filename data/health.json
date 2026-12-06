@@ -1,5 +1,5 @@
 {
- "at": 1796510635615,
+ "at": 1796515747037,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -30,7 +30,7 @@
    "behind": 0,
    "unread_rate24": null
   },
-  "Zik": {
+  "laclac": {
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
@@ -50,7 +50,7 @@
    "behind": 0,
    "unread_rate24": null
   },
-  "laclac": {
+  "Zik": {
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
@@ -231,16 +231,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 34503,
-   "room24": 34503,
-   "ch24": 34503,
-   "rows7": 196684,
-   "room7": 196684,
+   "rows24": 35735,
+   "room24": 35735,
+   "ch24": 35735,
+   "rows7": 199523,
+   "room7": 199523,
    "late7": 0,
    "chat24": 0,
-   "last": 1796510543,
+   "last": 1796515660,
    "ver": "",
-   "eq24": 13263,
+   "eq24": 13796,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -312,30 +312,25 @@
   }
  },
  "stream": {
-  "age_h": 0.7,
+  "age_h": 0.1,
   "service": "active",
   "watching": 10,
-  "live_classic": 54,
-  "shops_last_hour": 122
+  "live_classic": 72,
+  "shops_last_hour": 42
  },
  "unread": {
-  "eq24": 13263,
+  "eq24": 13796,
   "equnread24": 0,
   "rate24": 0.0,
   "tools": {
    "partner tool": {
-    "eq24": 13263,
+    "eq24": 13796,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
   }
  },
  "drops": {
-  "2026-11-29": {
-   "bad row: 7dae (p range)": 71684,
-   "day cap: 7dae": 46981807,
-   "incomplete upload": 1313
-  },
   "2026-11-30": {
    "bad row: 7dae (p range)": 154866,
    "bad row: f357 (s long)": 207,
@@ -367,10 +362,16 @@
    "incomplete upload": 650
   },
   "2026-12-05": {
-   "bad row: 7dae (p range)": 441598,
-   "bad row: f357 (s long)": 1990,
-   "day cap: 7dae": 484890046,
-   "incomplete upload": 597
+   "bad row: 7dae (p range)": 471335,
+   "bad row: f357 (s long)": 2120,
+   "day cap: 7dae": 518955278,
+   "incomplete upload": 636
+  },
+  "2026-12-06": {
+   "bad row: 7dae (p range)": 4591,
+   "bad row: f357 (s long)": 20,
+   "day cap: 7dae": 5280818,
+   "incomplete upload": 6
   }
  },
  "rejects": {
@@ -391,9 +392,6 @@
   },
   "2026-11-30": {
    "simple: slow down": 1277
-  },
-  "2026-11-29": {
-   "simple: bad post: body is not JSON (Bad control character in string literal in JSON at position 127 (line 1 column 1; 2057 characters, starts \"{\\\"source\\\":\\\"VioletScanner\")": 1
   }
  },
  "flags": [
