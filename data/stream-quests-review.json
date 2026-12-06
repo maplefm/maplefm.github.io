@@ -1,0 +1,37 @@
+{
+ "at": 1796541110,
+ "review": [
+  {
+   "id": 80004,
+   "n": "Make a Slime & Octopus Omok Set",
+   "guide": {
+    "need": [
+     [
+      "Omok Piece: Octopus",
+      1
+     ],
+     [
+      "Omok Piece: Slime",
+      1
+     ],
+     [
+      "Omok Table",
+      1
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Omok Table",
+      41
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "names differ"
+  }
+ ]
+}
