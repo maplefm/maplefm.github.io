@@ -11,3 +11,4 @@ data/*.json
 !data/*-icons.json
 !data/itemguide.json
 !data/world.json
+!data/quest-reports.json
