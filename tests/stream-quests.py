@@ -22,7 +22,8 @@ G = Q.Guide(GUIDE)
 # 1. reading the window's text
 p = Q.parse("Camila's Gem\n0 / 1 Sparkling Glass Marble\n\nStranger's Request\n20 / 20 Broken Mirror Glass\n40 #40 Stirge\n")
 ok("two quests, three need lines", len(p) == 2 and p[1]["needs"] == [[20, 20, "Broken Mirror Glass"], [40, 40, "Stirge"]], p)
-ok("a slash read as nothing still parses", Q.parse("Quest\n82 30 Cold Eye Tail\n")[0]["needs"] == [[82, 30, "Cold Eye Tail"]])
+ok("a slash that didn't read drops the quest (the server read 1 / 1 as 1 41, Dec 6)", Q.parse("Quest\n1 41 Omok Table\n") == [] and Q.parse("Quest\n82 30 Cold Eye Tail\n") == [])
+ok("a slash read as # still parses", Q.parse("Quest\n40 #40 Stirge\n")[0]["needs"] == [[40, 40, "Stirge"]])
 ok("a need line that didn't read cleanly drops its whole quest", Q.parse("Quest A\nOf1 Something\nQuest B\n1 / 1 Thing\n") == [{"name": "Quest B", "needs": [[1, 1, "Thing"]]}])
 ok("glued numbers are not guessed at", Q.parse("Quest A\n011 Something Else\n") == [])
 ok("a quest with no need line is left out", Q.parse("Just A Name\n") == [])
@@ -83,6 +84,9 @@ ok("one channel with another count: nothing changes, it goes to review", (c, fx)
 diff2 = copy.deepcopy(diff1); diff2["quests"]["10309"]["reads"][0]["channels"] = 2
 g = copy.deepcopy(GUIDE); c, fx, rv = S.apply(g, diff2)
 ok("two channels with another count: the count is corrected, the monster's extra data kept", (c, fx) == (0, 1) and g["quests"][0]["need"] == [["Broken Mirror Glass", 25]] and g["quests"][0]["kill"] == [["Stirge", 40, 17]] and not rv, g["quests"][0])
+glue = {"quests": {"10105": {"n": "Camila's Gem", "reads": [{"need": [["Sparkling Glass Marble", 41]], "kill": [], "channels": 6, "last": 1}]}}}
+g = copy.deepcopy(GUIDE); c, fx, rv = S.apply(g, glue)
+ok("41 where the guide says 1 is a misread slash: never applied, however many channels", (c, fx) == (0, 0) and g == GUIDE and rv[0]["why"] == "looks like a misread slash", rv)
 names = {"quests": {"10309": {"n": "Stranger's Request", "reads": [{"need": [["Tortie Shell", 20]], "kill": [["Stirge", 40]], "channels": 5, "last": 1}]}}}
 g = copy.deepcopy(GUIDE); c, fx, rv = S.apply(g, names)
 ok("other names never change the guide, however many channels", (c, fx) == (0, 0) and g == GUIDE and rv[0]["why"] == "names differ")

@@ -18,8 +18,9 @@ from PIL import Image
 DEBUG = False
 HEADER_RE = re.compile(r"[qg]ues[tl]\s*h|hel?per\s*\(?\d", re.I)
 NEED_RE = re.compile(r"^\s*([0-9OoIlS]{1,5})\s*[/|#!1]?\s*/?\s*([0-9OoIlS]{1,5})\s+(.{2,60}?)\s*$")
-# the slash is thin: it reads as /, # or nothing. Two numbers then a name is a need line either way.
-STRICT_NEED_RE = re.compile(r"^\s*(\d{1,5})\s*[/#|]?\s+(\d{1,5})\s+(\S.{1,60}?)\s*$|^\s*(\d{1,5})\s*[/#|]\s*(\d{1,5})\s+(\S.{1,60}?)\s*$")
+# the slash is thin and can read as # or |. A line where it didn't read at all is not trusted: on the server
+# "1 / 1 Omok Table" came out as "1 41 Omok Table" (Dec 6 2026), the slash taken for a 4.
+STRICT_NEED_RE = re.compile(r"^\s*(\d{1,5})\s*[/#|]\s*(\d{1,5})\s+(\S.{1,60}?)\s*$")
 
 
 def _runs(mask):
