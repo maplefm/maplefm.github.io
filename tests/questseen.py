@@ -39,6 +39,24 @@ if Q.apply_drops(g4, dr) != 1 or g4["items"]["Ilbi Throwing Stars"]["d"][1] != [
 if Q.apply_drops(g4, dr) != 0: bad.append("sourced drops: second run added again")
 for mob, m in Q.sourced_drops().items():
     if not m.get("d") or not m.get("src") or not m.get("read") or any("meow" in x.lower() or "niadb" in x.lower() for x in m["src"]): bad.append("sourced drop entry %s incomplete or off limits" % mob)
+# reward reports from players that passed the trust rules (Dec 5 2026): applied like a fact seen in game, never over
+# the owner's file, never under a wrong name, items only when the guide knows every one; a second run changes nothing
+g4 = {"items": {"Apple": {}, "Red Potion": {}}, "ids": {},
+      "quests": [{"id": 1002, "n": "Roger's Apple", "exp": 2, "meso": 0, "get": [["Apple", 3]], "seen": {"fields": ["exp", "get"], "date": "2026-12-03", "by": "the owner, in game"}},
+                 {"id": 50, "n": "Fifty", "exp": 0, "meso": 0, "fame": 0, "get": [], "unconfirmed": ["exp", "get"], "reported": {"fields": ["exp"], "src": ["Site A"]}},
+                 {"id": 51, "n": "Fifty One", "exp": 1, "get": []}, {"id": 52, "n": "Fifty Two", "exp": 1, "get": []}]}
+pr = {"1002": {"n": "Roger's Apple", "fields": ["exp", "meso"], "exp": 999, "meso": 40, "seen": "2026-12-05", "by": "a Club member, in game"},
+      "50": {"n": "Fifty", "fields": ["exp", "get"], "exp": 120, "get": [["red potion", 5]], "seen": "2026-12-05", "by": "two players, in game"},
+      "51": {"n": "Not Fifty One", "fields": ["exp"], "exp": 77, "seen": "2026-12-05"},
+      "52": {"n": "Fifty Two", "fields": ["get"], "get": [["Made Up Sword", 1]], "seen": "2026-12-05"}}
+n4 = Q.apply_players(g4, pr); a4, b4, c4, d4 = g4["quests"]
+if n4 != 2: bad.append("player reports changed %s quests" % n4)
+if a4["exp"] != 2 or a4["meso"] != 40 or a4["seen"]["fields"] != ["exp", "get", "meso"] or a4["seen"]["by"] != "the owner, in game" or a4["seen"]["date"] != "2026-12-03": bad.append("player report went over the owner's file %s" % a4)
+if b4["exp"] != 120 or b4["get"] != [["Red Potion", 5]] or "unconfirmed" in b4 or "reported" in b4 or b4["seen"]["by"] != "two players, in game": bad.append("player report not applied %s" % b4)
+if c4["exp"] != 1 or "seen" in c4: bad.append("player report applied under a wrong name")
+if d4["get"] != [] or "seen" in d4: bad.append("an unknown item was taken from a player report")
+if Q.apply_players(g4, pr) != 0: bad.append("player reports: second run changed something")
+
 if bad: print("\n".join(bad)); sys.exit(1)
 print("ok")
 

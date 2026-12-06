@@ -30,13 +30,18 @@ jobs:
           # the wiki down (Dec 1 2026, 522 all day) stops the full build; quest facts confirmed in game still reach the
           # guide, applied to the last good one (tools/questseen.py)
           if ! python3 tools/itemguide.py /tmp/itemguide.json /tmp/live/data/itemdb.json; then cp /tmp/live/data/itemguide.json /tmp/itemguide.json; fi
-          python3 tools/questseen.py /tmp/itemguide.json
+          # reward reports players sent on the site that passed the trust rules; the last good copy is kept on the
+          # live branch so one failed fetch never takes a confirmed fact back off the site
+          if curl -sf --max-time 30 https://api.maplefm.gg/public/quest-reports -o /tmp/qreports.json && python3 -c "import json;json.load(open('/tmp/qreports.json'))['quests']"; then cp /tmp/qreports.json /tmp/live/data/quest-reports.json; else cp /tmp/live/data/quest-reports.json /tmp/qreports.json 2>/dev/null || echo '{"quests":{}}' > /tmp/qreports.json; fi
+          python3 tools/questseen.py /tmp/itemguide.json /tmp/qreports.json
           # never replace a good guide with an empty one when a source is down
           python3 tools/datacheck.py itemguide /tmp/itemguide.json /tmp/live/data/itemguide.json
           cp /tmp/itemguide.json /tmp/live/data/itemguide.json
           cd /tmp/live
           grep -q '^!data/itemguide.json$' .gitignore || echo '!data/itemguide.json' >> .gitignore
+          grep -q '^!data/quest-reports.json$' .gitignore || echo '!data/quest-reports.json' >> .gitignore
           git add .gitignore data/itemguide.json
+          git add data/quest-reports.json 2>/dev/null || true
           git diff --cached --quiet && exit 0
           # new quests since the last guide: one plain line in #site-updates, then rebuild the quest and item pages now
           new=$(python3 - <<'PY'

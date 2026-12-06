@@ -111,14 +111,71 @@ def apply(guide, seen=None, hide=None):
         if unc: q["unconfirmed"] = unc
         else: q.pop("unconfirmed", None)
         q["seen"] = {"fields": flds, "date": s.get("seen")}
+        if s.get("by"): q["seen"]["by"] = s["by"]
         if json.dumps(q, sort_keys=True) != before: changed += 1
     return changed + dropped
+
+
+PLAYER_FIELDS = ("exp", "meso", "fame", "get")
+
+
+def apply_players(guide, reports):
+    """Reward reports players sent on the site that passed the trust rules (worker/src/rewards.js, served at
+    /public/quest-reports). Same effect as a fact in quests_seen.json, with three guards: a field already confirmed
+    in that file is left alone, the quest's id and name must both match, and an item reward is only taken when every
+    item is one the guide knows (spelled the guide's way). Run after apply() and before apply_reported()."""
+    items = guide.get("items") or {}
+    known = {k.lower(): k for k in items}
+    for k in (guide.get("ids") or {}): known.setdefault(str(k).lower(), k)
+    by_id = {str(q.get("id")): q for q in guide.get("quests") or []}
+    changed = 0
+    for qid, s in sorted((reports or {}).items()):
+        q = by_id.get(str(qid))
+        if not q or q.get("n") != s.get("n"):
+            print("player reports: no quest %s named %r, skipped" % (qid, s.get("n"))); continue
+        have = (q.get("seen") or {})
+        mine = set(have.get("players") or [])            # fields a player report confirmed on an earlier run
+        fixed = set(have.get("fields") or []) - mine     # fields the owner's file confirmed: never touched here
+        before = json.dumps(q, sort_keys=True)
+        took = []
+        for f in s.get("fields") or []:
+            if f not in PLAYER_FIELDS or f not in s or f in fixed: continue
+            v = s[f]
+            if f == "get":
+                rows = []
+                for r in v or []:
+                    nm = known.get(str(r[0]).lower())
+                    if not nm or not isinstance(r[1], int) or r[1] < 1: rows = None; break
+                    rows.append([nm, r[1]])
+                if rows is None:
+                    print("player reports: quest %s has an item the guide doesn't know, items skipped" % qid); continue
+                v = rows
+            elif not isinstance(v, int): continue
+            q[f] = v; took.append(f)
+        if not took: continue
+        unc = [f for f in q.get("unconfirmed") or [] if f not in took]
+        if unc: q["unconfirmed"] = unc
+        else: q.pop("unconfirmed", None)
+        rep = q.get("reported")
+        if rep:
+            left = [f for f in rep.get("fields") or [] if f not in took]
+            if left: rep["fields"] = left
+            else: q.pop("reported", None)
+        flds = [f for f in (have.get("fields") or []) if f in fixed] + [f for f in took]
+        seen = {"fields": flds, "date": have.get("date") if fixed else s.get("seen"), "players": took}
+        seen["by"] = have.get("by") if fixed and have.get("by") else s.get("by") or "a player, in game"
+        q["seen"] = seen
+        if json.dumps(q, sort_keys=True) != before: changed += 1
+    return changed
 
 
 if __name__ == "__main__":
     p = sys.argv[1]
     g = json.load(open(p, encoding="utf-8"))
     n = apply(g)
+    if len(sys.argv) > 2:
+        try: print("player reports: %d quests changed" % apply_players(g, (json.load(open(sys.argv[2], encoding="utf-8")) or {}).get("quests") or {}))
+        except Exception as e: print("player reports unreadable, left out:", e)
     print("quests reported: %d quests changed" % apply_reported(g))
     print("drops sourced: %d added" % apply_drops(g))
     print("start towns fixed: %d" % apply_towns(g))

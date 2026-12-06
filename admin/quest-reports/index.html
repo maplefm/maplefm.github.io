@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Quest reward reports · Club FM admin</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<style>
+:root{--bg:#f6f4fb;--card:#fff;--fg:#1d1830;--mut:#6b6684;--line:#e4dff2;--acc:#6d3fd1;--ok:#16794a;--bad:#b42318;--hi:#efe8ff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#120e1d;--card:#1c1730;--fg:#efe9ff;--mut:#a59fbf;--line:#2e2747;--acc:#a78bfa;--ok:#4ade80;--bad:#f87171;--hi:#2a2050;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0)) 48px max(16px,env(safe-area-inset-left,0))}
+.wrap{max-width:760px;margin:0 auto}
+header{padding:18px 0 10px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+h1{font-size:1.2rem;margin:0}
+h2{font-size:.8rem;margin:22px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.st{font-size:.85rem;color:var(--mut)}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:18px}
+input[type=search]{width:100%;font:inherit;font-size:1rem;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:8px 12px;border-top:1px solid var(--line);min-height:52px}
+.row:first-child{border-top:0}
+.ic{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:8px;background:var(--bg)}
+.ic img{max-width:32px;max-height:32px;image-rendering:pixelated}
+.nm{flex:1;min-width:0}
+.nm b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm small{color:var(--mut)}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:36px;flex:none}
+button.add{border-color:var(--acc);color:var(--acc)}
+button.rm{color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+.empty{padding:16px;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0));transform:translateX(-50%);background:var(--fg);color:var(--bg);border-radius:999px;padding:8px 16px;font-size:.9rem}
+.toast.bad{background:var(--bad);color:#fff}
+code{font-size:.85rem}
+.v{flex:1;min-width:0}.v b{display:block;font-weight:600}.v small{color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.ok{border-color:var(--ok);color:var(--ok)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Quest reward reports</h1><span class="st" id="count"></span></header>
+<div id="gate" class="msg" hidden>Admin only. <a href="https://api.maplefm.gg/login?back=questreports">Sign in with your Discord admin account</a>.</div>
+<div id="main" hidden>
+<h2>Waiting for a second report or your OK</h2>
+<div class="list" id="list"></div>
+</div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+(function () {
+  var API = "https://api.maplefm.gg";
+  function $(id) { return document.getElementById(id); }
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  var TOK = ""; try { TOK = localStorage.getItem("fm-tok") || ""; } catch (e) {}
+  var hm = /[#&]fmt=([^&]+)/.exec(location.hash);
+  if (hm) { TOK = decodeURIComponent(hm[1]); try { localStorage.setItem("fm-tok", TOK); } catch (e) {} try { history.replaceState(null, "", location.pathname); } catch (e) {} }
+  function call(method, body) {
+    var h = {}; if (TOK) h.Authorization = "Bearer " + TOK;
+    return fetch(API + "/admin/quest-reports", { method: method, credentials: "include", cache: "no-store", headers: h, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { if (r.status === 403 || r.status === 401) throw new Error("gate"); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  }
+  var tt = 0; function toast(m, bad) { var t = $("toast"); t.textContent = m; t.className = "toast" + (bad ? " bad" : ""); t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2600); }
+  function draw(d) {
+    var L = $("list"); L.textContent = "";
+    $("count").textContent = d.pending.length + " waiting · " + d.live + " quests confirmed by players";
+    if (!d.pending.length) { L.appendChild(el("div", "empty", "Nothing is waiting.")); return; }
+    d.pending.forEach(function (p) {
+      var r = el("div", "row"), v = el("div", "v");
+      v.appendChild(el("b", null, p.n + ": " + p.text));
+      v.appendChild(el("small", null, "From " + p.from.join(", ") + (p.live ? " · live now: " + p.live : " · nothing live for this yet")));
+      var ok = el("button", "ok", "Approve"), no = el("button", "rm", "Reject");
+      function act(yes) { ok.disabled = no.disabled = true; call("POST", { qid: p.qid, field: p.field, key: p.key, ok: yes }).then(function () { toast(yes ? "Approved. It goes on the site with the next guide build." : "Rejected and removed."); return load(); }).catch(function () { ok.disabled = no.disabled = false; toast("That didn't save. Try again.", true); }); }
+      ok.addEventListener("click", function () { act(true); }); no.addEventListener("click", function () { act(false); });
+      r.appendChild(v); r.appendChild(ok); r.appendChild(no); L.appendChild(r);
+    });
+  }
+  function load() { return call("GET").then(function (d) { $("gate").hidden = true; $("main").hidden = false; draw(d); }).catch(function (e) { if (e.message === "gate") { $("gate").hidden = false; $("main").hidden = true; } else toast("Couldn't load the reports.", true); }); }
+  load();
+})();
+</script>
+</body>
+</html>
