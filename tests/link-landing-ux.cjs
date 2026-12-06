@@ -52,7 +52,10 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   let saved = "x"; try { saved = localStorage.getItem("fm-world"); } catch (e) {}
   return { first: first ? first.classList.contains("linkhit") && first.textContent.toLowerCase().includes(seller.toLowerCase()) : false, hits: hits.length,
     alt: document.body.classList.contains("altworld"), saved, url: location.pathname + location.search, note: (document.getElementById("worldnote") || {}).hidden === false ? document.getElementById("worldnote").textContent : "",
-    q: (document.getElementById("q") || {}).value || "", gone: l && l.querySelector(".dealgone") ? l.querySelector(".dealgone").textContent : "" };
+    q: (document.getElementById("q") || {}).value || "", gone: l && l.querySelector(".dealgone") ? l.querySelector(".dealgone").textContent : "",
+    // Dec 6 2026: where the landing stopped (waiting for listings, looking in the other world, switching), so a failure
+    // says which stage ran out instead of only "not landed"
+    link: window.fmLink ? window.fmLink() : null };
 }, [list, seller]);
 (async () => {
   const b = await ENGINE.launch();
