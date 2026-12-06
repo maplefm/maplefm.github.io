@@ -111,9 +111,12 @@ jobs:
             rm -f data/credits.json
             for f in hunt hunt-zenith summary-public summary-zenith-public ranks report names covhours health lifetime-public cheap-windia cheap-zenith; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
             for f in /tmp/arch/data/*-icons.json; do [ -f "$f" ] && cp "$f" data/; done
+            # quest needs read off streams: the public copy carries how many channels agree, never which ones
+            [ -f $T/streamquests.py ] && [ -f /tmp/arch/data/stream-quests.json ] && { python3 $T/streamquests.py public /tmp/arch/data/stream-quests.json data/stream-quests.json || true; }
             sig=$(cat /tmp/arch/data/watcher*.json /tmp/arch/data/streams.json /tmp/arch/data/streams-vods.json /tmp/arch/data/inbox.json 2>/dev/null | sha1sum | cut -c1-12)
             if [ "$sig" != "$lastsig" ]; then echo "{\"at\":$(date +%s%3N),\"v\":\"$sig\"}" > data/live.sig; lastsig="$sig"; fi
             git add -A data
+            git add -f data/stream-quests.json 2>/dev/null || true
             git add -f data/covhours.json data/health.json data/lifetime-public.json data/summary-zenith-public.json data/hunt.json data/hunt-zenith.json data/cheap-windia.json data/cheap-zenith.json 2>/dev/null || true
             for f in /tmp/arch/data/records-*.json; do [ -f "$f" ] && cp "$f" data/ && git add -f "data/$(basename "$f")"; done; true   # ignored by the live branch's .gitignore otherwise
             if ! git diff --cached --quiet; then

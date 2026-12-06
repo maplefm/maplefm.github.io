@@ -176,7 +176,7 @@ jobs:
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
       - name: Quest facts confirmed in game
-        run: python3 tests/questseen.py
+        run: python3 tests/questseen.py && python3 tests/stream-quests.py
       - name: Cloudflare R2 copy
         run: python3 tests/r2copy.py && node tests/r2copy-worker.mjs
       - name: New pricing shadow log

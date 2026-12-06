@@ -53,6 +53,11 @@ STREAM_DEFAULTS = {
     "vod_channels": [],               # extra channels whose past broadcasts to read
     "megaphones": True,               # read megaphones and smegas in the chat box while a stream is at full quality
     "mega_every_seconds": 5,          # how often to look at a stream's chat box for megaphone lines
+    "quests": True,                   # read what quests need off the Quest Helper window (questread.py)
+    "quest_every_minutes": 5,         # how often one watched channel gets a short full-quality look for it
+    "quest_seconds": 20,              # how long that look lasts
+    "quest_max_load": 1.6,            # skip the look while the server is this busy (1-minute load); shops come first
+    "quest_publish_path": "data/stream-quests.json",
 }
 
 LOGNAME = "stream.log"
@@ -850,6 +855,59 @@ class MegaReader:
         self.stores.add_mega(ch.login, r["name"], r["sure"], r["rows"], mega_kind(kind, r["badge"]), r["ch"])
 
 MEGA = [None]     # the MegaReader, when megaphones are read
+QUEST = [None]    # the quest reader (questread.QuestFacts), when quests are read
+
+GUIDE_URL = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/itemguide.json"
+
+def quest_reader():
+    """The quest reader, built from the site's item guide. None when questread.py or the guide isn't here yet
+    (a new server gets questread.py on its next update), so the shop reader never waits on it."""
+    try:
+        import questread
+        req = urllib.request.Request(GUIDE_URL, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            guide = json.load(r)
+        return questread.QuestFacts(guide, os.path.join(HERE, "stream_quests.json"))
+    except Exception as e:
+        log("quest reading is off for now:", e); return None
+
+def quest_look(ch, frame):
+    """One full-quality frame from a channel, for the quest reader. Never raises into the shop reader."""
+    q = QUEST[0]
+    if q is None: return
+    try:
+        fs = q.look(frame, ch.login)
+        if fs: ch.quests = getattr(ch, "quests", 0) + len(fs)
+    except Exception:
+        log(f"{ch.name}: quest look error:", traceback.format_exc().splitlines()[-1])
+
+def quest_sampler(cfg, chans):
+    """Every few minutes, a short full-quality look at one watched channel that isn't in a shop, in turn, so
+    questing streams are read without holding a full-quality slot. Skipped while the server is busy."""
+    st = cfg["streams"]; turn = 0; last_guide = time.time()
+    while True:
+        time.sleep(max(60, st.get("quest_every_minutes", 5) * 60))
+        try:
+            if QUEST[0] is None or time.time() - last_guide > 86400:      # the guide changes daily; reads so far are kept in the file
+                if QUEST[0] is not None: QUEST[0].dirty = True; QUEST[0].save()
+                QUEST[0] = quest_reader() or QUEST[0]; last_guide = time.time()
+            if QUEST[0] is None: continue
+            try: load = os.getloadavg()[0]
+            except Exception: load = 0
+            if load > st.get("quest_max_load", 1.6): continue
+            live = [c for c in list(chans.values()) if c.is_alive() and not c.full and not c.wants_full]
+            if not live: continue
+            ch = live[turn % len(live)]; turn += 1
+            feed = Feed(cfg, "https://www.twitch.tv/" + ch.login, duration=st.get("quest_seconds", 20), fps=0.5)
+            try:
+                for frame in feed.frames():
+                    quest_look(ch, frame)
+                    if ch.full or ch.wants_full: break     # a shop opened: the shop reader takes it from here
+            finally:
+                feed.close()
+        except Exception:
+            log("quest sampler error:", traceback.format_exc().splitlines()[-1])
+
 
 # ------------------------------------------------------------------ watching
 
@@ -933,6 +991,8 @@ class Channel(threading.Thread):
                     self.last_mega = time.time()
                     try: MEGA[0].look(self, frame)
                     except Exception: log(f"{self.name}: megaphone look error:", traceback.format_exc().splitlines()[-1])
+                if QUEST[0] is not None and not self.test and self.frames % 5 == 3:
+                    quest_look(self, frame)
                 if self.frames % 600 == 5:      # one small full picture every 10 minutes, for checking the setup
                     try:
                         d = os.path.join(HERE, "review_stream"); os.makedirs(d, exist_ok=True)
@@ -1250,6 +1310,8 @@ def write_status(chans, live, names):
           "live_classic": [names.get(l, l) for l in live]}
     if MEGA[0] is not None:
         m = MEGA[0]; st["mega"] = {"read": m.read, "reused": m.reused, "posts": m.posts, "dropped": m.dropped, "look_cpu_s": round(m.look_cpu, 1), "read_cpu_s": round(m.read_cpu, 1)}
+    if QUEST[0] is not None:
+        q = QUEST[0]; st["quests"] = {"frames": q.frames, "reads": q.reads, "known": len(q.seen)}
     try: json.dump(st, open(os.path.join(HERE, "stream_status.json"), "w", encoding="utf-8"), indent=1)
     except OSError: pass
 
@@ -1548,7 +1610,7 @@ def run_vods(cfg):
 # When a newer stream_reader.py (or the reader it shares with FM Watcher) lands in this folder, finish what is in
 # hand, then exit with code 3: stream.bat and vods.bat start it again on the new code. A file that doesn't compile
 # is ignored, so a half-copied update never stops the reader.
-_CODE = [os.path.join(HERE, f) for f in ("stream_reader.py", "fmparse.py", "watcher.py")]
+_CODE = [os.path.join(HERE, f) for f in ("stream_reader.py", "fmparse.py", "watcher.py", "questread.py")]
 def _stamp(): return tuple(os.path.getmtime(f) if os.path.exists(f) else 0 for f in _CODE)
 _BOOT = _stamp()
 def code_changed():
@@ -1624,10 +1686,12 @@ def main():
     threading.Thread(target=verifier, daemon=True).start()
     FULL_MAX[0] = st["max_full"]
     if st.get("megaphones", True): MEGA[0] = MegaReader(stores)
+    chans = {}
+    if st.get("quests", True): threading.Thread(target=quest_sampler, args=(cfg, chans), daemon=True).start()
     threading.Thread(target=reddit_loop, daemon=True).start()
     log("Stream Reader started. Watching up to", st["max_streams"], "streams at 360p, switching up to", st["max_full"], "to full quality when a shop opens. Publishing is", "ON" if cfg["publish"] else "OFF")
-    chans, names, live = {}, {}, []
-    icon_state = {}
+    names, live = {}, []
+    icon_state = {}; quest_pub = 0
     last_check = 0; last_pub = time.time(); last_save = 0
     while True:
         try:
@@ -1673,6 +1737,13 @@ def main():
                 docs = stores.docs(names)
                 W.publish(cfg, docs, path=st["publish_path"], what=f"{sum(len(d['rows']) for d in docs)} stream rows")
                 stores.publish_icons(cfg, st["publish_path"].replace(".json", "-icons.json"), icon_state)
+                q = QUEST[0]
+                if q is not None and (q.dirty or t - quest_pub > 6 * 3600) and q.seen:
+                    try:
+                        q.save(); rep = q.report()
+                        if W.publish(cfg, rep, path=st.get("quest_publish_path", "data/stream-quests.json"), what=f"{len(rep['quests'])} quests read on streams"): quest_pub = t
+                    except Exception:
+                        log("quest publish error:", traceback.format_exc().splitlines()[-1])
                 write_status(chans, live, names)
                 restart_if_updated("after publishing")
             time.sleep(2)

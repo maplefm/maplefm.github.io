@@ -9,7 +9,7 @@ mkdir -p "$APP"; rm -rf "$NEW"; mkdir -p "$NEW"
 
 ok=1
 curl -fsSL "$SITE/FMWatcher.zip" -o "$NEW/w.zip" && unzip -qo "$NEW/w.zip" -d "$NEW" || ok=0
-for f in stream_reader.py plateverify.py plategaps.json shop_buttons.png platforms.py keys.sh update.sh; do
+for f in stream_reader.py plateverify.py plategaps.json shop_buttons.png platforms.py questread.py keys.sh update.sh; do
   curl -fsSL "$SITE/stream/$f" -o "$NEW/FMWatcher/$f" || ok=0
 done
 if [ "$ok" = 1 ] && [ -s "$NEW/FMWatcher/stream_reader.py" ] && [ -s "$NEW/FMWatcher/watcher.py" ]; then
