@@ -181,6 +181,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 </div>
 <p class="foot">Quests and rewards: MapleStory Classic game data, pictures via maplestory.io. Givers, drops, crafting and shops: <a class="lk" href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a>, CC BY-NC-SA 4.0. Drop rates measured by players. Prices: typical Club FM sales. Not affiliated with Nexon. <a class="lk" href="/terms.html">Terms</a></p>
 </main>
+<script src="/assets/questreport.js?v=1"></script>
 <script>
 (function () {
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/", ACCT = "https://api.maplefm.gg", IO = "https://maplestory.io/api/MCW/1/";
@@ -426,6 +427,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
     acts.appendChild(b1); acts.appendChild(b2);
     if (PLAY.q[q.id]) { var gp = el("a", null, "Quest guide"); gp.href = "/quest/" + PLAY.q[q.id] + "/"; acts.appendChild(gp); }
     b.appendChild(acts);
+    if (window.FMQuestReport && !q.custom) b.appendChild(window.FMQuestReport(q, { signed: SIGNED, acct: ACCT, back: "quests" }));
     var notes = [];
     var where = PLAY.npc[q.g]; if (where && where.length) notes.push(["Start", q.g + " in " + where[0][0], "/map/" + where[0][1] + "/", where[0][0]]);
     if (q.cost) notes.push(["Costs", M(q.cost) + " to accept"]);
@@ -435,6 +437,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
     // a fact read on named public sites where the game files have nothing: shown, and said to be reported (Dec 3 2026)
     var repf = (q.reported && q.reported.fields) || [];
     if (repf.length) notes.push(["Reported", ({ exp: "the EXP", meso: "the mesos", fame: "the fame", get: "the item reward" }[repf[0]] || "one detail") + " is as listed by " + (q.reported.src || []).join(" and ") + ". The game files list none, and it isn't confirmed in game yet."]);
+    if (q.seen && q.seen.by) notes.push(["Confirmed", "the rewards were checked by " + q.seen.by + "."]);
     var unc = (q.unconfirmed || []).filter(function (f) { return repf.indexOf(f) < 0; });
     if (unc.length) notes.push(["Unconfirmed", "sources disagree on " + unc.join(", ")]);
     notes.forEach(function (n) { var p = el("p", "pre"); p.appendChild(el("b", null, n[0] + ": ")); if (n[2]) { var a = el("a", null, n[1]); a.href = n[2]; p.appendChild(a); } else p.appendChild(el("span", null, n[1])); if (n[3]) { var nv = el("a", "navh", "Directions"); nv.href = "/map.html#route=|" + encodeURIComponent(n[3]); nv.title = "The fastest way there from where you are"; p.appendChild(nv); } b.appendChild(p); });

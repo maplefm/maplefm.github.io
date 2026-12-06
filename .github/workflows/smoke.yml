@@ -132,6 +132,7 @@ jobs:
           python3 tests/scan-first.py
           python3 tests/watcher-world.py
           node tests/scan-first-ux.cjs chromium
+          node tests/quest-report-ux.cjs chromium
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
@@ -187,7 +188,7 @@ jobs:
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
         run: python3 tests/bundle-misread.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
-        run: python3 tests/meso-credits.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/same-person-watchers.py && node tests/meso-worker.mjs && node tests/crew-pay.mjs && node tests/daily-report.mjs
+        run: python3 tests/meso-credits.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/same-person-watchers.py && node tests/meso-worker.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs
       - name: The 1.5x gap-hour pay ended Nov 30 2026, earlier weeks untouched
         run: python3 tests/gap-end.py
       - name: Payout audit fixes (hover pay for equipment only, one person on two scanners)

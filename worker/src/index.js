@@ -21,6 +21,7 @@ import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memb
 import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
+import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
 import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId, channelByName, chPost } from "./market.js";
 const DISCORD = "https://discord.com/api/v10";
@@ -171,6 +172,7 @@ async function route(req, env, url) {
   if (p === "/admin/gone-need" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); const n = Math.max(1, Math.min(20, Number(url.searchParams.get("n")) || 3)); await env.ACCOUNTS.put("gone:need", String(n)); return json({ need: n }); }
   if (p === "/public/kofi-income") return kofiIncome(env);
   if (p.startsWith("/earn/") || p === "/public/earners" || p.startsWith("/admin/payouts")) { const r = await earnRoute(req, env, url, { whoami, isAdmin, json, DISCORD, GUILD, newCode }); if (r) return r; }
+  if (p === "/quest/report" || p === "/quest/reports/mine" || p === "/public/quest-reports" || p === "/admin/quest-reports") { const r = await rewardRoute(req, env, url, { whoami, isAdmin, isClub, json, overLimit, dmAdmins: (m, t) => mkCtx(env).dmAdmins(m, t) }); if (r) return r; }
   if (p === "/interactions" && req.method === "POST") return interactions(req, env);
   if (p === "/admin" && req.method === "GET") return admin(req, env);
   if (p === "/admin/note" && req.method === "POST") return adminNote(req, env);
@@ -206,7 +208,7 @@ function login(req, env, url) {
   // a crew invite (maplefm.gg/earn?r=CODE) rides through the Discord sign-in, so signing in joins that crew
   const ref = String(url.searchParams.get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
   if (ref) h.append("Set-Cookie", `fm_ref=${ref}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
-  h.append("Set-Cookie", `fm_back=${["home", "quests", "market", "shop", "scan", "admin", "focus", "payouts"].includes(url.searchParams.get("back")) ? url.searchParams.get("back") : "earn"}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
+  h.append("Set-Cookie", `fm_back=${["home", "quests", "market", "shop", "scan", "admin", "focus", "payouts", "questreports"].includes(url.searchParams.get("back")) ? url.searchParams.get("back") : "earn"}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
   return new Response(null, { status: 302, headers: h });
 }
 
@@ -244,7 +246,7 @@ async function callback(req, env, url) {
   const ref = cookie(req, "fm_ref");
   if (ref && !(acct.crew && acct.crew.by)) await crewJoin(env, acct, ref, "link", { isAdmin, env }).catch(() => {});
   const session = await sign(env.SESSION_SECRET, u.id + "|" + (now() + 30 * DAY));
-  const h = new Headers({ Location: env.SITE + ({ home: "/#signed-in", quests: "/quests.html#signed-in", market: "/market.html#signed-in", shop: "/shop.html#signed-in", scan: "/scan/#signed-in", admin: "/admin/live/", focus: "/admin/focus/#signed-in", payouts: "/admin/payouts/" }[cookie(req, "fm_back")] || "/earn.html#signed-in") + "&fmt=" + encodeURIComponent(session) });
+  const h = new Headers({ Location: env.SITE + ({ home: "/#signed-in", quests: "/quests.html#signed-in", market: "/market.html#signed-in", shop: "/shop.html#signed-in", scan: "/scan/#signed-in", admin: "/admin/live/", focus: "/admin/focus/#signed-in", questreports: "/admin/quest-reports/#signed-in", payouts: "/admin/payouts/" }[cookie(req, "fm_back")] || "/earn.html#signed-in") + "&fmt=" + encodeURIComponent(session) });
   h.append("Set-Cookie", `${COOKIE}=${session}; Path=/; Max-Age=${30 * DAY}; Secure; HttpOnly; SameSite=None`);
   h.append("Set-Cookie", `fm_state=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`);
   return new Response(null, { status: 302, headers: h });
