@@ -448,7 +448,7 @@
     var o = { v: 3, at: now, T: T, n: n, cols: cols, words: words, kinds: kinds, D: out };
     return asObj ? o : JSON.stringify(o);
   }
-  window.fmSnap = function () { return snapEncode(false); }; window.fmD = function () { return D; }; window.fmSnapDec = function (j) { return snapDecode(j); };
+  window.fmSnap = function () { return snapEncode(false); }; window.fmD = function () { return D; }; window.fmLink = function () { return LHL && { stage: LHL.stage, ready: LHL.ready, at: LHL.at }; }; window.fmSnapDec = function (j) { return snapDecode(j); };
   // Decoding a board makes a hundred thousand listing objects. It runs in slices with a breath between them
   // (snapDecodeAsync), so the page keeps scrolling and clicking while a new board comes in; snapDecode runs it in one go.
   var BOOLK = /^(so|b|chat|stream|tl|scaled|pricey|unreadHi|spot|ci)$/;
@@ -6593,8 +6593,9 @@
   function showListing(name, seller, price, sold, opts) {
     opts = opts || {};
     LHL = { n: name, s: String(seller).toLowerCase(), seller: seller, p: price, sold: !!sold, at: Date.now(), t: opts.t || 0, found: false, ready: false };
+    var L = LHL; L.stage = "waiting";
     var n = 0, t = setInterval(function () {
-      if (++n > 240) return clearInterval(t);          // up to a minute: the listings arrive with the full board, after the quick preview
+      if (++n > 240) { L.stage = "gave up: " + (state.sel !== name ? "another item" : !document.querySelector("#side .list") ? "no card" : "no listings"); return clearInterval(t); }   // up to a minute: the listings arrive with the full board, after the quick preview
       if (state.sel !== name || !document.querySelector("#side .list")) return;
       var it = D && D.byName && D.byName[name];
       if (!it || (!sold && !(it.buy || []).length && n < 40)) return;   // the full listings, not the preview, when they're coming
@@ -6604,11 +6605,14 @@
       // an old link with no world, and the listing isn't in this one: look in the other world, and show it there for this visit
       if (!here && !opts.w && !ENGINE) {
         var other = WORLD === "Windia" ? "Zenith" : "Windia";
-        worldBoard(other).then(function (d) {
+        L.stage = "lookup";
+        // the other world's board that couldn't be read (a stalled or failed download) is asked for once more before
+        // the listing is called gone
+        worldBoard(other).then(function (d) { return d || (L.stage = "lookup again", worldBoard(other)); }).then(function (d) {
           var o = d && d.byName && d.byName[name], there = o && (sold ? o.sales : o.buy) || [];
-          if (there.some(linkHit)) { if (!LHL.marked) LHL.at = Date.now(); switchWorld(other, "q=" + encodeURIComponent(name) + "&s=" + encodeURIComponent(seller) + (price ? "&p=" + price : "") + (sold ? "&k=sold" : "")); }
-          else { LHL.ready = true; renderItem(); }
-        }, function () { LHL.ready = true; renderItem(); });
+          if (there.some(linkHit)) { L.stage = "switch"; if (!LHL.marked) LHL.at = Date.now(); switchWorld(other, "q=" + encodeURIComponent(name) + "&s=" + encodeURIComponent(seller) + (price ? "&p=" + price : "") + (sold ? "&k=sold" : "")); }
+          else { L.stage = d ? "not there" : "no board"; LHL.ready = true; renderItem(); }
+        }, function () { L.stage = "no board"; LHL.ready = true; renderItem(); });
         return;
       }
       // the fade starts when the listing first shows: the full listings arriving later never restart it
@@ -7077,7 +7081,13 @@
   function worldBoard(w) {
     if (WBOARD[w]) return Promise.resolve(WBOARD[w]);
     if (WBOARD["p" + w]) return WBOARD["p" + w];
-    var pr = snapFetch(snapUrl(w)).then(function (j) { return j && Date.now() - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(function (d) { delete WBOARD["p" + w]; if (d) WBOARD[w] = d; return d; }, function () { delete WBOARD["p" + w]; return null; });
+    // Dec 6 2026: a download that stalls (no answer, no error) gives up after 30 s and frees its slot, so the next ask
+    // starts a fresh one; before, the idle prefetch's stalled request held every later old-link lookup and world switch
+    var pr = new Promise(function (res) {
+      var done = false, fin = function (d) { if (done) return; done = true; clearTimeout(to); if (WBOARD["p" + w] === pr) delete WBOARD["p" + w]; if (d) WBOARD[w] = d; res(d || null); };
+      var to = setTimeout(function () { fin(null); }, 30000);
+      snapFetch(snapUrl(w)).then(function (j) { return j && Date.now() - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(fin, function () { fin(null); });
+    });
     WBOARD["p" + w] = pr; return pr;
   }
   function switchWorld(w, visit) {
