@@ -50,10 +50,12 @@ def apply(guide, report):
             if need == g_need and kill == g_kill:
                 took = ("same", need, kill); break
             same_names = [n[0] for n in need] == [n[0] for n in g_need] and [k[0] for k in kill] == [k[0] for k in g_kill]
-            if same_names and ch >= 2 and not ({"need", "kill"} & locked):
+            # a count that is the guide's count with a digit stuck on the front (41 for 1) is a misread slash, not a fact
+            glued = any(str(b[1]) != str(a_[1]) and str(b[1]).endswith(str(a_[1])) for a_, b in zip(g_need + g_kill, need + kill)) if same_names else False
+            if same_names and ch >= 2 and not glued and not ({"need", "kill"} & locked):
                 took = ("fix", need, kill); break
             review.append({"id": q["id"], "n": q["n"], "guide": {"need": g_need, "kill": g_kill}, "stream": {"need": need, "kill": kill}, "channels": ch,
-                           "why": "same things, another count, one channel so far" if same_names else "fewer lines than the guide" if all(n in g_need for n in need) and all(k in g_kill for k in kill) else "names differ"})
+                           "why": "looks like a misread slash" if same_names and glued else "same things, another count, one channel so far" if same_names else "fewer lines than the guide" if all(n in g_need for n in need) and all(k in g_kill for k in kill) else "names differ"})
         if not took:
             continue
         before = json.dumps(q, sort_keys=True)
