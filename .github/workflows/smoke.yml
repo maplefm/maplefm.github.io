@@ -172,7 +172,7 @@ jobs:
       - name: One player, one rank row
         run: python3 tests/ranks-fold.py
       - name: Inbox state kept one file per scanner
-        run: python3 tests/statefile.py
+        run: python3 tests/statefile.py && python3 tests/inbox-trim.py
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
       - name: Quest facts confirmed in game

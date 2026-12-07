@@ -17,6 +17,8 @@ CREW = {"maya", "jack", "matt", "jimmy", "streams", "guest"}
 KEEP_DAYS = 14
 HV_KEYS = {"rest", "brief", "panel", "nopanel", "busy", "shots", "read", "unread", "matched", "nomatch", "got", "nostats", "cut"}
 MAX_ROWS_DOC = 40000          # a full-time scanner reads over 20,000 shop rows a day (Zik, laclac); leave room
+HARD_ROWS_DOC = 600000        # while a day is being read, before trim_day picks what stays
+KEEP_EACH = 8                 # of every item, this many newest open and newest sold copies always stay
 MAX_ROWS_ID = 200000         # per scanner across the kept days; at 80,000 a full-time scanner lost its oldest days within 4 days
 # names for watchers whose config.json has none, keyed by the hashed id (hid), never the id itself
 NAMES = {"85eefd149a011f8f": "Yinisera"}
@@ -272,11 +274,26 @@ def payloads(rows, block, now):
     return out
 
 
+def trim_day(rows, cap=None, each=None):
+    """A scanner's day, cut to cap rows: the newest few of every item (open and sold apart, each world apart), then
+    whatever was seen last. Until Dec 7 2026 the first 40,000 rows of the UTC day stayed and the rest were dropped: the
+    partner sends 200,000 to 280,000 a day, so nothing he found between about 9 PM and 7 PM Eastern was ever stored."""
+    cap = MAX_ROWS_DOC if cap is None else cap; each = KEEP_EACH if each is None else each
+    if len(rows) <= cap: return rows
+    seen, order = {}, []
+    for k, r in sorted(rows.items(), key=lambda kv: (-int(kv[1].get("t") or 0), kv[0])):
+        g = (r.get("i"), r.get("w") or "", bool(r.get("so"))); n = seen[g] = seen.get(g, 0) + 1
+        order.append((n if n <= each else each + 1, len(order), k))
+    order.sort()
+    return {k: rows[k] for _, _, k in order[:cap]}
+
+
 def merge(state, rows, block=()):
     """Fold new uploads into the lasting copy. Uploads only add or refresh listings, so the same upload
     read twice changes nothing, and sheet rows can be cleared once they are in."""
     now = int(datetime.datetime.now(datetime.timezone.utc).timestamp())
     cutoff = (datetime.date.today() - datetime.timedelta(days=KEEP_DAYS)).isoformat()
+    closed = (datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=1)).isoformat()
     ids = state.setdefault("ids", {})
     # older states were keyed by the raw id; move them under the hashed id once
     for sid in [k for k in ids if not ids[k].get("h")]:
@@ -333,6 +350,9 @@ def merge(state, rows, block=()):
             if at[:10] < cutoff or t.timestamp() > now + 86400:
                 continue
             key = at[:10] + "|" + d["src"]
+            # a day already cut to size and over: its posts were all read while it was open (two days of slack for late ones)
+            tr = (me.get("trim") or {}).get(key)
+            if tr and at[:10] < closed and arr and arr <= tr["at"]: continue
             doc = me["docs"].setdefault(key, {"at": at, "rows": {}})
             if at > doc["at"]:
                 doc["at"] = at
@@ -353,7 +373,7 @@ def merge(state, rows, block=()):
                     c["_o"] = occ.get(k0, 0); occ[k0] = c["_o"] + 1
                 ik = ident(c)
                 old = doc["rows"].get(ik)
-                if old is None and len(doc["rows"]) >= MAX_ROWS_DOC:
+                if old is None and len(doc["rows"]) >= HARD_ROWS_DOC:
                     drop("day cap: " + h[:4]); continue
                 # when the pump first saw this listing, and first saw it sold: a claimed time earlier than that is
                 # a watcher's word, and credits trust the pump's clock over it
@@ -380,6 +400,15 @@ def merge(state, rows, block=()):
                 for k in [k for k, r in doc["rows"].items() if t0 <= int(r.get("t") or 0) <= t1]:
                     del doc["rows"][k]; n += 1
         if n: print("taken back:", n, "rows,", why)
+    # each scanner's day cut to MAX_ROWS_DOC; "trim" keeps how many were sent, for scanner health
+    for me in ids.values():
+        for key, doc in me["docs"].items():
+            n = len(doc["rows"])
+            if n <= MAX_ROWS_DOC: continue
+            doc["rows"] = trim_day(doc["rows"])
+            was = (me.setdefault("trim", {}).get(key) or {}).get("sent", 0)
+            me["trim"][key] = {"at": now, "sent": max(n, was)}
+        for key in [k for k in me.get("trim", {}) if k not in me["docs"] or k[:10] < cutoff]: del me["trim"][key]
     # drops by day, kept for the daily scanner health check
     if DROPS:
         dd = state.setdefault("drops", {}).setdefault(datetime.date.today().isoformat(), {})
