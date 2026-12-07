@@ -144,10 +144,12 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
     const stillUp = async () => { const zc = await b.newContext(); await quiet(zc); await local(zc); const zq = await zc.newPage(); await zq.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" }); await ready(zq); await zq.waitForTimeout(3000); await snapKeys(zq, "Zenith");
       const up = await zq.evaluate((z) => { const i = window.fmD().list.find((x) => x.item === z.n), k = window.__snapKeys; return !!(i && (i.buy || []).some((x) => x.s === z.s && x.st !== "gone" && x.st !== "sold" && Math.round(x.u) === Math.round(z.p))) && (!k || k.has(z.n + "|" + z.s.toLowerCase() + "|" + Math.round(z.p))); }, Z);
       const fresh = up ? null : await pickListing(zq, WIN); await zc.close(); return { up, fresh }; };
-    let hit = false;
+    let hit = false; const net = [];
     for (let tries = 0; tries < 2; tries++) {
       const chk = await stillUp(); if (!chk.up && chk.fresh) Object.assign(Z, chk.fresh);
       ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx); p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+      // Dec 7 2026: twice this ended "gave up: no card" on CI and never off it, so a miss now says which downloads failed
+      net.length = 0; p.on("requestfailed", (r) => net.push((r.failure() || {}).errorText + " " + r.url().slice(0, 80))); p.on("response", (r) => { if (r.status() >= 400) net.push(r.status() + " " + r.url().slice(0, 80)); });
       await p.goto(link(Z, extra), { waitUntil: "load" });
       hit = await landed(p, "lbuy");
       st = await state(p, "lbuy", Z.s);
@@ -156,7 +158,7 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
       console.log(`note: ${name}: ${Z.s}'s listing closed while the link opened, trying a fresh one`);
       await ctx.close(); Object.assign(Z, after.fresh);
     }
-    ok(name + ": lands on the Zenith listing", hit);
+    ok(name + ": lands on the Zenith listing", hit, hit ? "" : "failed downloads: " + JSON.stringify(net.slice(0, 8)) + ", board " + await p.evaluate(() => { const d = window.fmD && window.fmD(); return !d ? "never loaded" : d.preview ? "still the preview" : "loaded"; }));
     ok(name + ": Zenith shown, listing first", st.alt && st.first, JSON.stringify(st));
     ok(name + ": the saved world is unchanged", st.saved === null, st.saved);
     ok(name + ": the note says Showing Zenith with one tap back to Windia", /Showing Zenith/.test(st.note) && /Back to Windia/.test(st.note), st.note);
