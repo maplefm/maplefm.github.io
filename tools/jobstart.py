@@ -5,6 +5,9 @@ GH_DISPATCH token, so it never starts anything. The pump calls this every 10 min
 has passed today, inside its window, with no run of that workflow created since that time, gets started once.
 Runs started by GitHub's own cron count too, so nothing runs twice for the same slot.
 
+The frequent jobs in EVERY (GitHub drops most of their cron runs: 12 hours between maintenance checks on Dec 1, 2, 3
+and 7, 2026) are started whenever their last run, however it was started, is older than the hours given.
+
   python3 tools/jobstart.py OWNER/REPO [--dry]
 """
 import datetime, json, subprocess, sys
@@ -15,6 +18,12 @@ ET = ZoneInfo("America/New_York")
 JOBS = [
     ("report.yml", 0, 10, None),   # market close, right after midnight; report.py closes the day before until noon
     ("seo.yml", 7, 6, 0),          # Monday search check
+]
+
+# wf, hours since its last run
+EVERY = [
+    ("maintenance.yml", 2),        # Nexon maintenance notices and Maple News
+    ("icons.yml", 6),              # icon shards
 ]
 
 
@@ -37,6 +46,8 @@ def due(now):
         start = now.replace(hour=hour, minute=0, second=0, microsecond=0)
         if start <= now < start + datetime.timedelta(hours=span):
             yield wf, start
+    for wf, hrs in EVERY:
+        yield wf, now.astimezone(datetime.timezone.utc) - datetime.timedelta(hours=hrs)
 
 
 def main():
