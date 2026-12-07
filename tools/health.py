@@ -103,6 +103,16 @@ def double_scans(state, now, links_path="/tmp/links.json"):
     return out
 
 
+def big_files(data, bar=80e6):
+    """Files nearing GitHub's 100 MB limit, which would stop every price update (Dec 7 2026: one reached 93.8 MB unseen)."""
+    out = []
+    for d, _, files in os.walk(data):
+        for f in files:
+            p = os.path.join(d, f); n = os.path.getsize(p)
+            if n > bar: out.append(f"Data file {os.path.relpath(p, data)} is {n / 1e6:.0f} MB; GitHub refuses files over 100 MB, which would stop price updates")
+    return out
+
+
 def main():
     data, out = sys.argv[1], sys.argv[2]
     cur = (load(sys.argv[3], {}) if len(sys.argv) > 3 else {}) or {}
@@ -145,6 +155,9 @@ def main():
     # the pump's pull from the Worker stopped before the newest posts (Nov 29 2026: it did for 3 hours unnoticed)
     pull = state.get("pull") or {}
     if pull.get("capped"): flags.append(f"Scan inbox: the pull stopped at {pull.get('pages')} pages ({pull.get('posts')} posts); the newest scans are not being read")
+    # the pull reads at most 1,000,000 posts (tools/inbox.py PULL_PAGES x 2,000): say so well before it gets there
+    elif (pull.get("posts") or 0) > 900000: flags.append(f"Scan inbox: {pull['posts']:,} posts waiting in the Worker; the pump stops reading at 1,000,000")
+    flags += big_files(data)
     for who, s in S.items():
         lag = sorted(s.pop("lag"))
         s["lag_median_min"] = round(lag[len(lag) // 2] / 60, 1) if lag else None
