@@ -2111,14 +2111,16 @@ async function interactions(req, env) {
   if (it.type === 2 && it.data && (it.data.name === "market" || it.data.name === "sell"))
     return json(await marketCommand(env, it, Object.assign(mkCtx(env), { rows: await mkRows(env), abbr: await abbrMap() })));
   if (it.type === 2 && it.data && it.data.name === "build") {
-    logHit(env, "#dbuild", String(it.guild_id || "dm"), "", "dc:" + String((it.member && it.member.user && it.member.user.id) || (it.user && it.user.id) || "")).catch(() => {});
-    return json(await discordBuild(it));
+    const counted = logHit(env, "#dbuild", String(it.guild_id || "dm"), "", "dc:" + String((it.member && it.member.user && it.member.user.id) || (it.user && it.user.id) || "")).catch(() => {});
+    const [built] = await Promise.all([discordBuild(it), counted]);   // the count lands before the reply ends the request
+    return json(built);
   }
   if (it.type === 2 && it.data && it.data.name === "price") {
-    logHit(env, "#dprice", String(it.guild_id || "dm"), "", "dc:" + String((it.member && it.member.user && it.member.user.id) || (it.user && it.user.id) || "")).catch(() => {});
+    const counted = logHit(env, "#dprice", String(it.guild_id || "dm"), "", "dc:" + String((it.member && it.member.user && it.member.user.id) || (it.user && it.user.id) || "")).catch(() => {});
     const W = await worldIds(env).catch(() => null), roles = (it.member && it.member.roles) || [];
     const world = channelWorld(W, it.channel_id, it.channel && it.channel.parent_id) || (memberWorlds(W, roles).length === 1 ? memberWorlds(W, roles)[0] : "Windia");
-    return json(await discordPrice(env, q, world));
+    const [priced] = await Promise.all([discordPrice(env, q, world), counted]);
+    return json(priced);
   }
   return json({ type: 4, data: { content: "Unknown command", flags: 64 } });
 }
@@ -2261,9 +2263,14 @@ async function chatPrice(req, env, url) {
   const txt = (t) => new Response(t.slice(0, 390), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
   if (overLimit("cp:" + ip, 120, 60) || await edgeOver(env, "cp:" + ip)) return txt("Club FM: slow down a little, try again in a minute.");
   // Nightbot says which channel asked (Nightbot-Channel: name=...&provider=twitch...), StreamElements doesn't
-  let chan = ""; try { chan = (new URLSearchParams(req.headers.get("Nightbot-Channel") || "").get("name") || "").toLowerCase().slice(0, 40); } catch (e) {}
-  logHit(env, "!price", chan, "", ip).catch(() => {});
-  return txt(await priceLine(env, String(url.searchParams.get("q") || "")));
+  // Fossabot too (x-fossabot-channellogin). With neither, the caller's own program name, so a drop in use can be traced
+  // (8,794 answers to Dec 7 2026 all had a blank caller)
+  let chan = ""; try { chan = new URLSearchParams(req.headers.get("Nightbot-Channel") || "").get("name") || ""; } catch (e) {}
+  chan = chan || req.headers.get("x-fossabot-channellogin") || "";
+  if (!chan) { const ua = req.headers.get("User-Agent") || ""; chan = "via:" + (/mozilla/i.test(ua) ? "browser" : (/^[\w.-]+/.exec(ua) || ["unknown"])[0]); }
+  // counted together with the answer: a write left running after the reply can be cut off before it lands
+  const [line] = await Promise.all([priceLine(env, String(url.searchParams.get("q") || "")), logHit(env, "!price", chan.toLowerCase().slice(0, 40), "", ip).catch(() => {})]);
+  return txt(line);
 }
 // "5 att wg", "work gloves +3 att": the roll comes off before the name is matched, and the answer points at the
 // board's price-by-attack table for that item

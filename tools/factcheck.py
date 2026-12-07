@@ -245,7 +245,9 @@ def main():
                 if js and len(js) < len(JOBBITS) and norm(iname(x["id"])) in in_get:
                     D("quest", qid, "get2", o.get("get"), [iname(x["id"]), x["count"], " or ".join(js) + " only"], url, "class-bound reward listed as always given")
             rep = 1 if (st.get("dayByDay") or st.get("repeatInterval") or (w and str(w.get("repeatable")) == "1")) else 0
-            if o["rep"] != rep: D("quest", qid, "rep", o["rep"], rep, url if not w else [url, wiki_url(w["page"])])
+            # most repeat flags come from the wiki: with it down, "not repeatable" is a missing source, not a difference
+            # (60 false ones on Dec 2 2026)
+            if o["rep"] != rep and (wq or rep): D("quest", qid, "rep", o["rep"], rep, url if not w else [url, wiki_url(w["page"])])
             if not w: continue
             # the wiki as a second opinion
             wu = [url, wiki_url(w["page"])]
@@ -271,6 +273,8 @@ def main():
             if wr_items:
                 wg = bag((norm(wname(r.get("item_id"))), num(r.get("quantity"), 0)) for r in wr_items)
                 if wg != allget: disagree("quest", qid, "get", {"get": o.get("get"), "get2": o.get("get2")}, {"wiki": wg}, wu, "get" in carried)
+        # facts the owner confirmed in game (tools/questseen) are newer than the game files read here
+        diff[:] = [x for x in diff if not (x.get("kind") == "quest" and x.get("field") in (((Q.get(x.get("id")) or {}).get("seen") or {}).get("fields") or []))]
         for qid, o in Q.items():
             if qid not in gids and not o.get("wiki") and not o.get("src") and qid not in wq_by_id:   # src "client": tools/quests_extra.json
                 D("quest", qid, "exists", o["n"], None, None, "on our list but in neither source")
