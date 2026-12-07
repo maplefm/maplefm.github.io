@@ -279,7 +279,7 @@ if TOKEN:
     EVERY = {"covmap.yml": 12, "icons.yml": 12, "itemdb.yml": 34, "itemguide.yml": 34, "itempages.yml": 34, "world.yml": 34,
              "maintenance.yml": 12, "news.yml": 34, "report.yml": 34, "seo.yml": 8 * 24 + 4, "weekly.yml": 8 * 24 + 4,
              "weeklyrecap.yml": 8 * 24 + 4, "speedwatch.yml": 34, "factcheck.yml": 8 * 24 + 4, "sitecheck.yml": 34,
-             "partners.yml": 8 * 24 + 4}
+             "partners.yml": 8 * 24 + 4, "scanvault.yml": 34}
     late, failing_now, unread = [], [], []
     for wf, hrs in EVERY.items():
         s2, rr = gh(f"/actions/workflows/{wf}/runs?per_page=8&exclude_pull_requests=true")

@@ -1,0 +1,24 @@
+name: Scan vault
+# every listing the scanners send, kept for good: each finished day saved whole to Cloudflare R2 (tools/scanvault.py).
+# The Worker holds posts 15 days, so a missed night loses nothing; a failure shows on the watchdog.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 9 * * *"
+concurrency: scanvault
+permissions:
+  contents: read
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Save finished days
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: |
+          git clone -q --depth 1 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
+          python3 tools/scanvault.py /tmp/arch
