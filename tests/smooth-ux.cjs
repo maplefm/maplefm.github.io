@@ -47,11 +47,13 @@ const fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
   // Dec 2 2026: two passes both missed on 3 CI runs (14 to 15%) while the same code measured 10% then 1% off the
   // runner; up to two more passes now, the same bar
   for (let again = 0; again < 2 && jank > 0.1; again++) {
-    await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(1500);
+    // Dec 7 2026: on a desktop the table scrolls in its own box, so going to the top of the page left it at row 320 and
+    // each extra pass measured a longer table (13%, then 25%, then 27%); every pass now starts on a fresh board
+    await p.goto("about:blank"); await p.goto("https://maplefm.gg/"); await p.waitForSelector("#rows tr[data-item]", { timeout: 60000 }); await p.waitForTimeout(4000);
     await p.evaluate(() => { window.__f = []; let l = performance.now(); const f = (t) => { if (!window.__f) return; window.__f.push(t - l); l = t; requestAnimationFrame(f); }; requestAnimationFrame(f); });
     await swipe(PHONE ? 24 : 30);
     const a2 = await p.evaluate(() => { const a = window.__f.slice(1); window.__f = null; return a; });
-    const j2 = a2.filter((x) => x > 33.4).length / Math.max(1, a2.length);
+    const j2 = a2.filter((x) => x > 33.4).length / Math.max(1, a2.length); log.push("note pass " + (again + 1) + ": " + Math.round(jank * 100) + "% over 33 ms, pass " + (again + 2) + ": " + Math.round(j2 * 100) + "%");
     if (j2 < jank) { jank = j2; s = [...a2].sort((x, y) => x - y); fr.a = a2; }
   }
   ok(jank <= 0.1, "frames while scrolling (speed plan, Nov 28 2026: at most 10% over 33 ms, was 40%): " + fr.a.length + ", median " + Math.round(s[s.length >> 1]) + " ms, 95th " + Math.round(s[Math.floor(s.length * 0.95)]) + " ms, " + Math.round(jank * 100) + "% over 33 ms");
