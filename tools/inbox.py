@@ -21,7 +21,7 @@ HARD_ROWS_DOC = 600000        # while a day is being read, before trim_day picks
 KEEP_EACH = (8, 8)            # of every item, this many newest open and newest sold copies always stay
 # once a day that went over is past (older than yesterday), open listings in it are mostly gone from the game: it keeps
 # its sales and one open copy of each item. Dec 7 2026: without this the boards grew 18% (Windia) and 58% (Zenith)
-OLD_ROWS_DOC, OLD_EACH = 20000, (1, 4)
+OLD_ROWS_DOC, OLD_EACH = 16000, (1, 4)
 MAX_ROWS_ID = 200000         # per scanner across the kept days; at 80,000 a full-time scanner lost its oldest days within 4 days
 # names for watchers whose config.json has none, keyed by the hashed id (hid), never the id itself
 NAMES = {"85eefd149a011f8f": "Yinisera"}
@@ -277,16 +277,16 @@ def payloads(rows, block, now):
     return out
 
 
-def trim_day(rows, cap=None, each=None):
+def trim_day(rows, cap=None, each=None, sales_first=False):
     """A scanner's day, cut to cap rows: the newest few of every item (open and sold apart, each world apart), then
-    whatever was seen last. Until Dec 7 2026 the first 40,000 rows of the UTC day stayed and the rest were dropped: the
+    whatever was seen last (sales_first: every sale before any more open listings). Until Dec 7 2026 the first 40,000 rows of the UTC day stayed and the rest were dropped: the
     partner sends 200,000 to 280,000 a day, so nothing he found between about 9 PM and 7 PM Eastern was ever stored."""
     cap = MAX_ROWS_DOC if cap is None else cap; each = KEEP_EACH if each is None else each
     if len(rows) <= cap: return rows
     seen, order = {}, []
     for k, r in sorted(rows.items(), key=lambda kv: (-int(kv[1].get("t") or 0), kv[0])):
         so = bool(r.get("so")); g = (r.get("i"), r.get("w") or "", so); n = seen[g] = seen.get(g, 0) + 1
-        order.append((n if n <= each[so] else max(each) + 1, len(order), k))
+        order.append((n if n <= each[so] else max(each) + (1 if so or not sales_first else 2), len(order), k))
     order.sort()
     return {k: rows[k] for _, _, k in order[:cap]}
 
@@ -323,6 +323,11 @@ def merge(state, rows, block=()):
             print("rebuilding", h[:4], "from its posts:", sum(len(d.get("rows") or {}) for d in ids[h].get("docs", {}).values()), "stored rows dropped")
             ids[h]["docs"] = {}
             redo.append(h)
+    # once: past days cut on Dec 7 2026 before sales came first are read again from their posts, which the Worker still
+    # has; only when this pull brought everything
+    if not state.get("sales_first") and got and PULL.get("posts") and not PULL.get("capped"):
+        for me in ids.values(): me.pop("trim", None)
+        state["sales_first"] = int(now)
     for sid, nm, v, docs, reg, ver, arr in got:
         h = hid(sid)
         me = ids.setdefault(h, {"nm": "", "docs": {}, "h": 1})
@@ -410,7 +415,7 @@ def merge(state, rows, block=()):
             # only a day that went over is cut again once it's past; an ordinary scanner's days stay whole
             old = key[:10] < closed and (n > MAX_ROWS_DOC or key in (me.get("trim") or {}))
             if n <= (OLD_ROWS_DOC if old else MAX_ROWS_DOC): continue
-            doc["rows"] = trim_day(doc["rows"], OLD_ROWS_DOC, OLD_EACH) if old else trim_day(doc["rows"])
+            doc["rows"] = trim_day(doc["rows"], OLD_ROWS_DOC, OLD_EACH, True) if old else trim_day(doc["rows"])
             was = (me.setdefault("trim", {}).get(key) or {}).get("sent", 0)
             me["trim"][key] = {"at": now, "sent": max(n, was)}
         for key in [k for k in me.get("trim", {}) if k not in me["docs"] or k[:10] < cutoff]: del me["trim"][key]
