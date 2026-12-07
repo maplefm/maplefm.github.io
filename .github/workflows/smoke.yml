@@ -169,6 +169,8 @@ jobs:
         run: python3 tests/deals-partner-cap.py
       - name: Mega Deals tab feed is for holders only
         run: node tests/mega-feed-worker.mjs
+      - name: Every !price answer is counted, with who asked
+        run: node tests/counters-worker.mjs
       - name: One player, one rank row
         run: python3 tests/ranks-fold.py
       - name: Inbox state kept one file per scanner
