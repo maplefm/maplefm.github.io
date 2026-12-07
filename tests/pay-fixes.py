@@ -34,7 +34,15 @@ docs = [
 ]
 json.dump(docs, open(os.path.join(d, "inbox.json"), "w")); json.dump({}, open(os.path.join(d, "links.json"), "w")); json.dump({}, open(os.path.join(d, "ledger.json"), "w"))
 out = os.path.join(d, "credits.json")
-r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "credits.py"), d, out, os.path.join(d, "pay.json"), os.path.join(d, "itemdb.json"), os.path.join(d, "links.json"), os.path.join(d, "ledger.json"), os.path.join(d, "none.json"), os.path.join(d, "none2.json")], capture_output=True, text=True)
+# credits.json lists only this week and last, so credits.py runs as if it were Dec 2 2026: the weeks checked below stay in it
+clock = os.path.join(d, "at_dec2.py")
+open(clock, "w").write("""import datetime, runpy, sys
+class At(datetime.datetime):
+    @classmethod
+    def now(cls, tz=None): return cls.fromtimestamp(%d, tz)
+datetime.datetime = At; sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")
+""" % ts("2026-12-02T12:00:00"))
+r = subprocess.run([sys.executable, clock, os.path.join(ROOT, "tools", "credits.py"), d, out, os.path.join(d, "pay.json"), os.path.join(d, "itemdb.json"), os.path.join(d, "links.json"), os.path.join(d, "ledger.json"), os.path.join(d, "none.json"), os.path.join(d, "none2.json")], capture_output=True, text=True)
 ok("credits.py runs", r.returncode == 0, r.stderr[-400:])
 c = json.load(open(out)); rows = {x["name"]: x for w in c["weeks"] for x in w["rows"] if w["start"] == "2026-11-30"}
 old = {x["name"]: x for w in c["weeks"] for x in w["rows"] if w["start"] == "2026-11-23"}
