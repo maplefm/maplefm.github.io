@@ -31,4 +31,20 @@ ok("how many were sent is remembered", st["ids"]["busy"]["trim"][day(4)]["sent"]
 old = st["ids"]["busy"]["docs"][day(4)]["rows"].values()
 ok("a past day keeps sales before old listings", sum(bool(r["so"]) for r in old) == 99, sum(bool(r["so"]) for r in old))
 st = inbox.merge(st, []); ok("a second pass changes nothing", (n("busy", 0), n("busy", 4), n("calm", 4)) == (300, 100, 250))
+# u, when a day copy last changed: rereading the same posts must not move it, a real change must
+T = int(now.timestamp()) - 3 * 86400; at3 = datetime.datetime.fromtimestamp(T, datetime.timezone.utc).isoformat(); K = at3[:10] + "|watcher-shop"
+row = lambda ch, p=5000: {"t": T, "i": "Work Gloves", "s": "Seller", "p": p, "q": 1, "c": ch}
+post = lambda *rows: ("uTestWatcher0001", "U", 3, [{"src": "watcher-shop", "at": at3, "rows": list(rows)}], None, None, T)
+inbox.INBOX_KEY = ""
+def go(st, *posts):
+    inbox.payloads = lambda rows, block, now: list(posts)
+    return inbox.merge(st, [])
+A, B = post(row(3)), post(row(4))
+st = go({"slots0_cleaned": 1, "ids": {}}, A, B); d = next(iter(st["ids"].values()))["docs"][K]
+ok("two posts, one listing with a different detail: one row", len(d["rows"]) == 1, d["rows"])
+ok("a new day copy is marked changed", d.get("u", 0) > T, d.get("u"))
+d["u"] = 1; st = go(st, A, B)
+ok("the same posts read again don't count as a change", d["u"] == 1, d["u"])
+st = go(st, A, B, post(row(4, 7000)))
+ok("a late new listing does", d["u"] > 1 and len(d["rows"]) == 2, (d["u"], len(d["rows"])))
 sys.exit(1 if fails else 0)

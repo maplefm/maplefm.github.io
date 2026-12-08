@@ -1548,11 +1548,14 @@ async function pipeFile(resp, w, enc, hp, mk) {
   await w.write(enc.encode(out + "]"));
 }
 // the docs newer than ak (an upload's at, or an inbox day copy's u), as an array
-async function docsAfter(resp, ak) {
+// An inbox day copy's u sits after its rows, so it is read from the text there: parsing every day copy to look at it
+// (48 MB) ran the Worker out of resources, error 1102 on about half of all calls (Dec 8 2026).
+function docU(t) { const i = t.lastIndexOf('],"who"'), m = i < 0 ? null : /"u":(\d+)/.exec(t.slice(i)); return m ? Number(m[1]) * 1000 : 0; }
+export async function docsAfter(resp, ak) {
   const keep = [];
   await eachDoc(resp, async (t) => {
     const a = docAt(t);
-    if (a > ak || /"u":\d/.test(t)) { try { const d = JSON.parse(t); if (Date.parse(d.at) > ak || (d.u || 0) * 1000 > ak) keep.push(d); } catch (e) {} }
+    if (a > ak || docU(t) > ak) { try { const d = JSON.parse(t); if (Date.parse(d.at) > ak || (d.u || 0) * 1000 > ak) keep.push(d); } catch (e) {} }
   });
   return keep;
 }
@@ -1580,19 +1583,17 @@ async function dataLive(req, env) {
     // the cut is rounded down to 10 minutes and kept per archive version, so first visits share one filtered copy
     const ak = Math.floor(after / 6e5) * 6e5;
     const ck = new Request("https://archive.cache/live-after?ref=" + (ref || "x") + "&after=" + ak + (WORLD_FILES[world] ? "&world=" + world : ""));
-    let body = null; const hit = ref ? await caches.default.match(ck) : null;
-    if (hit) body = await hit.text();
+    let body = null, o = null; const hit = ref ? await caches.default.match(ck) : null;
+    if (hit) o = JSON.parse(await hit.text());
     else {
-      let out = "{", first = true;
+      o = {};
       for (let i = 0; i < FILES.length; i++) {
         if (!parts[i]) continue;
         let arr; try { arr = await docsAfter(parts[i], ak); } catch (e) { continue; }
-        out += (first ? "" : ",") + JSON.stringify("data/" + FILES[i]) + ":" + JSON.stringify(arr); first = false;
+        o["data/" + FILES[i]] = arr;
       }
-      body = out + "}";
-      if (ref) await caches.default.put(ck, new Response(body, { headers: { "Cache-Control": "public, max-age=900" } })).catch(() => {});
+      if (ref) await caches.default.put(ck, new Response(JSON.stringify(o), { headers: { "Cache-Control": "public, max-age=900" } })).catch(() => {});
     }
-    const o = JSON.parse(body);
     // the fast lane and the 10-minute deal hold are Windia's: worked out from its prices
     if (!WORLD_FILES[world]) o["data/fast.json"] = (await fastDocs(env)).docs;
     // the 10-minute deal hold for everyone but deal holders, each world against its own prices (Zenith's from Nov 29 2026)
