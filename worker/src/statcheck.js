@@ -7,6 +7,7 @@ function etDay(ms) { const d = ETF.format(new Date(ms)); return /^\d{4}-\d{2}-\d
 // Once a day, from the board the pump uploads: which items show a base stat our item list doesn't have (so the list
 // can be fixed), how many hovers were thrown out as another item's popup, and how many requirement lines were read
 // as bonuses. The owner gets a DM only when the report has something new in it.
+const SIXK = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "WDEF", "ACC"];
 const STATS = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "HP", "MP", "WDEF", "MDEF", "ACC", "AVOID", "SPEED", "JUMP"];
 
 let DB = null;
@@ -41,13 +42,26 @@ export function auditSnapshot(snap, db) {
   densify(snap);
   const c = snap.cols || {}, w = snap.words || {}, n = snap.n || 0;
   const word = (k, i) => (c[k] && c[k][i] && w[k] ? w[k][c[k][i] - 1] : "");
-  const missing = {}, foreign = {}, dropped = {}, byWho = {}, slotsOff = {}, copies = new Set();
+  const missing = {}, foreign = {}, dropped = {}, byWho = {}, slotsOff = {}, copies = new Set(), six = {};
   let withStats = 0;
   for (let i = 0; i < n; i++) {
     const item = word("i", i); if (!item) continue;
     const x = c.x ? c.x[i] : 0, bad = c.xbad ? c.xbad[i] : 0, who = word("who", i);
     const e = db[item.toLowerCase()];
     if (!e || !/^Equip/.test(e.kind)) continue;
+    // An unscrolled copy reading exactly 6 off base (owner, Dec 8 2026). The board trusts a drop's roll up to 5 off
+    // (on a base of 40 or more) and leaves anything further out of prices as a misread. The owner believes 6 may
+    // exist: each one is listed for him to check in game, and nothing changes until he confirms one.
+    [x, bad].forEach((y) => {
+      if (!y || typeof y !== "object" || y._why === "other item" || y.UP !== 0 || e.base.SLOTS == null || y.SLOTS !== e.base.SLOTS) return;
+      SIXK.forEach((k) => {
+        const b0 = y[k + "_b"] != null ? y[k + "_b"] : e.base[k];
+        if (!(b0 >= 40) || typeof y[k] !== "number" || Math.abs(y[k] - b0) !== 6) return;
+        const seller = word("s", i), key = item + "|" + k + "|" + y[k] + "|" + seller.toLowerCase();
+        if (!six[key]) six[key] = { item, stat: k, base: b0, read: y[k], seller, price: c.p ? c.p[i] : 0, by: who, reads: 0 };
+        six[key].reads++;
+      });
+    });
     if (x && typeof x === "object") {
       withStats++;
       // a stat kept on the board that our item list doesn't carry as a base: the list may be missing it
@@ -80,6 +94,7 @@ export function auditSnapshot(snap, db) {
     dropped: top(dropped, 15).map(([k, v]) => ({ what: k.replace("|", ": "), reads: v })),
     scanners: top(byWho, 5).map(([who, v]) => ({ who, foreign: v })),
     slotsOff: top(slotsOff, 15).map(([item, v]) => ({ item, reads: v })),
+    six: Object.values(six).sort((a, b) => b.reads - a.reads).slice(0, 40),
   };
 }
 
@@ -104,6 +119,10 @@ export async function statReport(env, opts) {
   const lines = [];
   if (fresh.length) lines.push("**Base stats our item list is missing** (kept on the board because several reads agree):\n" + fresh.slice(0, 12).map((m) => "1. " + m.item + ": " + m.stat + " " + m.base + " (" + m.reads + " reads)").join("\n"));
   if (foreignN >= 5) lines.push("**Hovers thrown out as another item's popup:** " + foreignN + " (" + rep.foreign.slice(0, 5).map((f) => f.item + " " + f.reads).join(", ") + ")" + (rep.scanners.length ? "\nMost from: " + rep.scanners.map((s) => s.who + " " + s.foreign).join(", ") : ""));
+  // one line per copy, once: the same listing seen again tomorrow isn't news
+  const sixKey = (m) => "six|" + m.item + "|" + m.stat + "|" + m.read + "|" + String(m.seller).toLowerCase();
+  const sixNew = (rep.six || []).filter((m) => !seen.has(sixKey(m)));
+  if (sixNew.length) lines.push("**Unscrolled copies reading 6 off base** (left out of prices as misreads; if one is real in game, say so and the limit goes to 6):\n" + sixNew.slice(0, 10).map((m) => "1. " + m.item + ": " + m.stat + " " + m.read + ", base " + m.base + " (" + (m.read > m.base ? "+6" : "-6") + "), seller " + (m.seller || "?") + (m.price ? ", " + Number(m.price).toLocaleString() + " mesos" : "") + (m.by ? ", scanned by " + m.by : "") + (m.reads > 1 ? ", read " + m.reads + " times" : "")).join("\n"));
   const slotsN = rep.slotsOff.reduce((a, f) => a + f.reads, 0);
   if (slotsN >= 3) lines.push("**Upgrades-left reads that can't be right, set aside:** " + slotsN + " (" + rep.slotsOff.slice(0, 6).map((f) => f.item + " " + f.reads).join(", ") + ")");
   // accuracy of every source, from the pump's hourly report: only a source under 99% (or a cross-check under half)
@@ -120,7 +139,7 @@ export async function statReport(env, opts) {
     if (cx.length) lines.push("**Cross-check under half:** " + cx.map((w) => { const x = (acc.cross || {})[w] || {}; return w + " " + x.matched + " of " + x.compared + " rows seen by another scanner"; }).join(", "));
   } else if (opts.acc) lines.push("**Accuracy report missing:** the pump's data/accuracy.json couldn't be read, so accuracy wasn't checked today.");
   if (!lines.length) return Object.assign({ dm: false }, rep);
-  fresh.forEach((m) => seen.add(m.item + "|" + m.stat));
+  fresh.forEach((m) => seen.add(m.item + "|" + m.stat)); sixNew.forEach((m) => seen.add(sixKey(m)));
   await env.ACCOUNTS.put("stataudit:seen", JSON.stringify([...seen].slice(-2000)));
   const sent = opts.dm ? await opts.dm("Stat accuracy report, " + day + "\n\n" + lines.join("\n\n") + "\n\nNothing here changes prices on its own: impossible stats and likely-wrong prices are already kept off the board.") : 0;
   return Object.assign({ dm: !!sent }, rep);
