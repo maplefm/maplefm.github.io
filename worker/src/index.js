@@ -1537,28 +1537,21 @@ async function eachDoc(resp, fn) {
 const AT_RE = /"at":"([^"]+)"/;
 function docAt(t) { const m = AT_RE.exec(t.length > 300 ? t.slice(0, 300) : t); return m ? Date.parse(m[1]) : NaN; }
 // a full file to the writer, doc by doc: the deal hold on docs from the last 20 minutes, then the marks
-async function pipeFile(resp, w, enc, hp, mk) {
+// ak > 0: only the docs newer than that (an upload's at, or an inbox day copy's u)
+export async function pipeFile(resp, w, enc, hp, mk, ak = 0) {
   const recent = Date.now() - 20 * 6e4;
   let out = "[", first = true;
   await eachDoc(resp, async (t) => {
+    if (ak && !(docAt(t) > ak || docU(t) > ak)) return;
     if (hp) { const a = docAt(t); if (!(a <= recent)) { try { const d = JSON.parse(t); holdDeals([d], hp); t = JSON.stringify(d); } catch (e) {} } }
     out += (first ? "" : ",") + (mk === null ? t : markTimes(t, mk)); first = false;
     if (out.length > 1 << 16) { await w.write(enc.encode(out)); out = ""; }
   });
   await w.write(enc.encode(out + "]"));
 }
-// the docs newer than ak (an upload's at, or an inbox day copy's u), as an array
 // An inbox day copy's u sits after its rows, so it is read from the text there: parsing every day copy to look at it
 // (48 MB) ran the Worker out of resources, error 1102 on about half of all calls (Dec 8 2026).
 function docU(t) { const i = t.lastIndexOf('],"who"'), m = i < 0 ? null : /"u":(\d+)/.exec(t.slice(i)); return m ? Number(m[1]) * 1000 : 0; }
-export async function docsAfter(resp, ak) {
-  const keep = [];
-  await eachDoc(resp, async (t) => {
-    const a = docAt(t);
-    if (a > ak || docU(t) > ak) { try { const d = JSON.parse(t); if (Date.parse(d.at) > ak || (d.u || 0) * 1000 > ak) keep.push(d); } catch (e) {} }
-  });
-  return keep;
-}
 
 async function dataLive(req, env) {
   // Open to everyone: the board shows every listing without signing in. Discord sign-in is for contributing and
@@ -1579,28 +1572,8 @@ async function dataLive(req, env) {
   const mk = await markKey(env, id || "ip:" + ip);
   // ?after=<ms>: only the uploads newer than that, so an open board refreshes with a few KB instead of the whole bundle
   const after = Number(new URL(req.url).searchParams.get("after")) || 0;
-  if (after > 0) {
-    // the cut is rounded down to 10 minutes and kept per archive version, so first visits share one filtered copy
-    const ak = Math.floor(after / 6e5) * 6e5;
-    const ck = new Request("https://archive.cache/live-after?ref=" + (ref || "x") + "&after=" + ak + (WORLD_FILES[world] ? "&world=" + world : ""));
-    let body = null, o = null; const hit = ref ? await caches.default.match(ck) : null;
-    if (hit) o = JSON.parse(await hit.text());
-    else {
-      o = {};
-      for (let i = 0; i < FILES.length; i++) {
-        if (!parts[i]) continue;
-        let arr; try { arr = await docsAfter(parts[i], ak); } catch (e) { continue; }
-        o["data/" + FILES[i]] = arr;
-      }
-      if (ref) await caches.default.put(ck, new Response(JSON.stringify(o), { headers: { "Cache-Control": "public, max-age=900" } })).catch(() => {});
-    }
-    // the fast lane and the 10-minute deal hold are Windia's: worked out from its prices
-    if (!WORLD_FILES[world]) o["data/fast.json"] = (await fastDocs(env)).docs;
-    // the 10-minute deal hold for everyone but deal holders, each world against its own prices (Zenith's from Nov 29 2026)
-    if (!club) { const hp = await holdPrices(env, WORLD_FILES[world] ? "Zenith" : "Windia"); Object.keys(o).forEach((k) => holdDeals(o[k], hp)); }
-    body = JSON.stringify(o);
-    return new Response(mk === null ? body : markTimes(body, mk), { headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store", "X-Delta": hit ? "cached" : "1" } });
-  }
+  // streamed a doc at a time like the full bundle: built whole in memory (parse, cache, parse, stringify, mark) it ran
+  // the Worker out, error 1102, on most calls while the full bundle kept working (Dec 8 2026)
   const hp = club ? null : await holdPrices(env, WORLD_FILES[world] ? "Zenith" : "Windia");
   const { readable, writable } = new TransformStream();
   (async () => {
@@ -1611,7 +1584,7 @@ async function dataLive(req, env) {
       if (!parts[i]) continue;
       await w.write(enc.encode((first ? "" : ",") + JSON.stringify("data/" + FILES[i]) + ":")); first = false;
       // everyone but deal holders: fresh deals stay out for their first 10 minutes (hp)
-      try { await pipeFile(parts[i], w, enc, hp, mk); } catch (e) { await w.write(enc.encode("]")); }
+      try { await pipeFile(parts[i], w, enc, hp, mk, after); } catch (e) { await w.write(enc.encode("]")); }
     }
     // the fast lane: new rows the pump hasn't folded in yet (Windia's board only)
     if (!WORLD_FILES[world]) {

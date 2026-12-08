@@ -177,6 +177,8 @@ jobs:
         run: node tests/mega-feed-worker.mjs
       - name: Every !price answer is counted, with who asked
         run: node tests/counters-worker.mjs
+      - name: New listings since a time are streamed, only what changed
+        run: node tests/live-delta-worker.mjs
       - name: One player, one rank row
         run: python3 tests/ranks-fold.py
       - name: Inbox state kept one file per scanner
