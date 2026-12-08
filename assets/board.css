@@ -2039,3 +2039,6 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
   .hero.v2 .life { padding-top: 8px; min-height: 59px; gap: 2px; }
 }
 @media (max-width: 700px) { .hero.v2 .plbl { flex-wrap: wrap; row-gap: 4px; } .hero.v2 .plbl .mbar { order: 4; } }
+/* The category chips fill in after the first paint (none, then ALL, then all nine) and pushed Watchlist and the class
+   picker sideways each time. Their room is held from the start on a desktop (9 chips, measured filled). */
+@media (min-width: 901px) { .tools #chips { min-width: 414px; min-height: 50px; box-sizing: border-box; } }
