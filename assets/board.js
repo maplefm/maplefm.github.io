@@ -3623,7 +3623,7 @@
         okSold(g).forEach(function (l) { var v = keep(l) ? tv(l) : null; if (v == null) { dropped++; return; } (at[v] || (at[v] = { sold: [], asks: [] })).sold.push(l); });
         okAsks(g).forEach(function (l) { var v = keep(l) ? tv(l) : null; if (v == null) return; (at[v] || (at[v] = { sold: [], asks: [] })).asks.push(l); });
       });
-      return Object.keys(at).map(Number).sort(function (a, b) { return a - b; }).map(function (v) { return { id: key + "|" + k + "|" + v, label: v + " " + ladName(k), k: k, v: v, below: key === "c" && v < (base[k] || 0), sold: at[v].sold, asks: at[v].asks }; });
+      return Object.keys(at).map(Number).sort(function (a, b) { return a - b; }).map(function (v) { return { id: key + "|" + k + "|" + v, label: v + " " + ladName(k), k: k, v: v, below: key === "c" && v < (base[k] || 0), roll: (key === "c" || key === "wc") && base[k] > 0 ? (v === base[k] ? "base" : (v > base[k] ? "+" : "-") + Math.abs(v - base[k])) : null, sold: at[v].sold, asks: at[v].asks }; });
     }
     function uniq(a) { var seen = new Set(); return a.filter(function (l) { if (seen.has(l)) return false; seen.add(l); return true; }); }
     function one(g, id, label) { var so = okSold(g).filter(function (l) { if (keep(l)) return true; dropped++; return false; }); return { id: id, label: label, sold: so, asks: okAsks(g).filter(keep) }; }
@@ -3773,7 +3773,9 @@
       var st = el("div", "pbsteps");
       gr.steps.forEach(function (s0) {
         var b = el("button", "pbx" + (sel && sel.id === s0.id ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", !!(sel && sel.id === s0.id));
-        b.appendChild(el("span", "pbn", s0.label));
+        var nm = el("span", "pbt"); nm.appendChild(el("span", "pbn", s0.label)); b.appendChild(nm);
+        // a clean box says how far its roll is from the item's base (owner, Dec 8 2026): 30 ATT -4, 34 ATT base, 35 ATT +1
+        if (s0.roll) { nm.appendChild(el("em", "pbr " + (s0.roll === "base" ? "eq" : s0.roll.charAt(0) === "+" ? "up" : "dn"), s0.roll)); b.setAttribute("aria-label", s0.label + ", " + (s0.roll === "base" ? "the base roll" : s0.roll.slice(1) + (s0.roll.charAt(0) === "+" ? " over base" : " under base"))); }
         var su = s0.sold.map(function (l) { return l.u; }), au = s0.asks.map(function (l) { return l.u; });
         if (PBSMODE === "list") { b.appendChild(au.length ? money(Math.min.apply(null, au), "pbp") : el("span", "pbp none", "–")); b.appendChild(el("small", s0.odd && !au.length ? "thin" : null, au.length ? au.length + " listed" + (s0.low && s0.low.length ? ", " + s0.low.length + " to check" : "") : s0.odd ? s0.odd + " listed, check it" : "none listed")); }
         else { b.appendChild(su.length ? money(med(su), "pbp") : el("span", "pbp none", "–")); b.appendChild(el("small", su.length && su.length < 3 ? "thin" : null, su.length >= 3 ? su.length + " sold" : su.length ? "only " + su.length + " sold" : "no sales yet")); }
