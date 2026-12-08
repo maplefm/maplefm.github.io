@@ -2913,6 +2913,14 @@
     return o;
   }
   // every stat that counts toward a roll on this item, MAIN spelled out
+  // A drop's own small wobble on HP, MP, avoid or defense (22 HP rolling 24) isn't what anyone pays for; a scroll's +10
+  // is. Not so for a shield's weapon defense or for accuracy (owner, Dec 7 2026: a clean Pan Lid is base 44 and sells
+  // from 80K at 41 to 300K at 48; clean copies one accuracy over base sold a third higher): those count at any size.
+  function wobble(name, k, bv, dv) {
+    if (!/^(HP|MP|ACC|AVOID|WDEF|MDEF)$/.test(k) || !(bv > 0)) return false;
+    if (k === "ACC" || (k === "WDEF" && subKind(name) === "Shield")) return false;
+    return Math.abs(dv) <= Math.max(1, Math.ceil(bv * 0.12));
+  }
   function valSet(name) { var M = memo(), c = M.vs[name]; if (c && c.api === BASE[name]) return c.v; var v = valSet0(name); M.vs[name] = { api: BASE[name], v: v }; return v; }
   function valSet0(name) { var o = {}; valueOrder(name).forEach(function (k) { if (k === "MAIN") MAINS.forEach(function (m) { o[m] = 1; }); else o[k] = 1; }); return o; }
   function mainStat(b, x, xj) {
@@ -2939,7 +2947,7 @@
       var ks = order[i] === "MAIN" ? ms.all : [order[i]];
       for (var j = 0; j < ks.length; j++) {
         var k = ks[j], bv = x[k + "_b"] != null ? x[k + "_b"] : b[k] || 0;
-        if (x[k] == null || x[k] === bv || (/^(HP|MP|ACC|AVOID|WDEF|MDEF)$/.test(k) && bv > 0 && Math.abs(x[k] - bv) <= Math.max(1, Math.ceil(bv * 0.12)))) continue;
+        if (x[k] == null || x[k] === bv || wobble(name, k, bv, x[k] - bv)) continue;
         return k;
       }
     }
@@ -3428,6 +3436,7 @@
     LADQ_MOVED = false;
   }
   var LADQ_MOVED = false;
+  var CLEANK = ["STR", "DEX", "INT", "LUK", "ACC"];
   var ONETIER = { ATT: 1, MATT: 1, STR: 2, DEX: 2, INT: 2, LUK: 2, ACC: 3, AVOID: 3, SPEED: 3, JUMP: 3, HP: 4, MP: 4, WDEF: 4, MDEF: 4, CRIT: 5, CRITDMG: 5 };
   var ONEORD = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "ACC", "AVOID", "SPEED", "JUMP", "HP", "MP", "WDEF", "MDEF", "CRIT", "CRITDMG"];
   function ladderOf(i) {
@@ -3470,9 +3479,25 @@
       // defense on a shield. A copy whose only gain is defense counts as slots used with no gain, and gets no stat tab
       var up = Object.keys(mv).filter(function (k) { return mv[k] > 0 && k !== "MDEF" && (k !== "WDEF" || subKind(n) === "Shield"); });
       if (su === 0) {
-        // clean: plain, or a natural roll above base on a stat buyers pay for (crit on gloves and earrings first)
-        if (!up.length) put("C|", a, "Clean", 0);
-        else { var key = up.sort().map(function (k) { return k + "+" + mv[k]; }).join("."); put("C|" + key, a, "Clean, " + up.map(function (k) { return "+" + mv[k] + " " + ladName(k); }).join(" "), up.some(function (k) { return CRITK[k]; }) ? 0.5 : 0.7); }
+        // clean: at base, or a natural roll off base on a stat buyers pay for (crit on gloves and earrings first).
+        // Below base is its own grade too (owner, Dec 7 2026): a 41 defense Pan Lid or a hat one LUK short is clean
+        // but sells for less, and never sits in the base grade, where it pulled the clean price down.
+        // STR, DEX, INT, LUK and accuracy the item comes with count on every slot, also where the slot's own list of
+        // paid-for stats leaves them out (a glove's DEX, a shoe's STR): clean copies one over sold at 1.5 to 3 times
+        // base, one under at 0.6 to 0.85. Read the way a listing's line reads them (lineCombo).
+        mv = Object.assign({}, mv);
+        CLEANK.forEach(function (k) {
+          if (mv[k] != null || !(base[k] > 0) || (l.x._dropped && l.x._dropped.indexOf(k) >= 0)) return;
+          var t = l.x._tip, m = 0;
+          if (t && t[k] != null) m = t[k] === 0 && l.x[k] != null && l.x[k + "_b"] != null ? l.x[k] - l.x[k + "_b"] : t[k];
+          else if (l.x[k] != null) { var b1 = baseOf(n, l.x, k); if (b1 != null) m = l.x[k] - b1; }
+          else if (k !== "ACC" && base[k] - natRange(base[k]) <= 0) m = -base[k];   // no line: it rolled to 0
+          if (m) mv[k] = m;
+        });
+        up = up.concat(Object.keys(mv).filter(function (k) { return mv[k] > 0 && CLEANK.indexOf(k) >= 0 && up.indexOf(k) < 0; }));
+        var off = Object.keys(mv).filter(function (k) { return mv[k] && k !== "MDEF" && (k !== "WDEF" || subKind(n) === "Shield"); }).sort();
+        if (!off.length) put("C|", a, "Clean", 0);
+        else { var sg = function (k) { return (mv[k] > 0 ? "+" : "-") + Math.abs(mv[k]); }; put("C|" + off.map(function (k) { return k + sg(k); }).join("."), a, "Clean, " + off.map(function (k) { return sg(k) + " " + ladName(k); }).join(" "), !up.length ? 0.9 : up.some(function (k) { return CRITK[k]; }) ? 0.5 : 0.7); }
         return;
       }
       if (!up.length) { put("S|0", a, "Slots used, no gain", 1); return; }
@@ -3527,9 +3552,10 @@
     var clean = order.filter(function (g) { return /^C\|/.test(g.id); }), nogain = G["S|0"] || null, views = {}, stats = [];
     var cleanShow = [];
     if (G["C|"]) cleanShow.push(G["C|"]);
-    // good natural rolls: every one with 2+ copies, crit first; gloves with +1 crit rate and earrings with crit damage
-    // are their own markets
-    clean.filter(function (g) { return g.id !== "C|" && g.sold.length + g.asks.length >= 2; }).sort(function (a, b) { return a.sv - b.sv || (b.sold.length * 3 + b.asks.length) - (a.sold.length * 3 + a.asks.length); }).slice(0, 3).forEach(function (g) { cleanShow.push(g); });
+    // natural rolls off base: every one, crit first, then other rolls over base, then rolls under it; gloves with +1
+    // crit rate and earrings with crit damage are their own markets. Every one is kept (it was the 3 busiest with 2+
+    // copies) so each clean copy has a grade of its own: Price by stat, deals and the copy's tag all read these.
+    clean.filter(function (g) { return g.id !== "C|"; }).sort(function (a, b) { return a.sv - b.sv || (b.sold.length * 3 + b.asks.length) - (a.sold.length * 3 + a.asks.length); }).forEach(function (g) { cleanShow.push(g); });
     if (wep) {
       var wc = squeeze(order.filter(function (g) { return /^WC\|/.test(g.id); }), 4, true), ws = squeeze(order.filter(function (g) { return /^WS\|/.test(g.id); }), 3, false);
       views[wk] = wc.concat(ws); stats = [wk];
@@ -3543,8 +3569,11 @@
     }
     var seen = [];
     Object.keys(views).forEach(function (k) { views[k].forEach(function (g) { if (seen.indexOf(g) < 0) { finish(g); seen.push(g); } }); });
-    var top = seen.filter(function (g) { return g.basis === "sold"; }).sort(function (a, b) { return b.use.length - a.use.length; })[0] ||
-      seen.filter(function (g) { return g.basis !== "none" && g.basis !== "few"; }).sort(function (a, b) { return b.asks.length - a.asks.length; })[0] || null;
+    // the item's own price is its busiest grade, never a clean copy that rolled off base (a Battle Shield has more
+    // 3-over-base copies than base ones): the base grade stands for those whenever it has a price
+    var offBase = function (g) { return /^C\|[A-Z]/.test(g.id) && G["C|"] && (G["C|"].basis === "sold" || G["C|"].basis === "asking"); }, mine = seen.filter(function (g) { return !offBase(g); });
+    var top = mine.filter(function (g) { return g.basis === "sold"; }).sort(function (a, b) { return b.use.length - a.use.length; })[0] ||
+      mine.filter(function (g) { return g.basis !== "none" && g.basis !== "few"; }).sort(function (a, b) { return b.asks.length - a.asks.length; })[0] || null;
     var pick = stats[0];
     if (top) stats.some(function (k) { if (views[k].indexOf(top) >= 0) { pick = k; return true; } return false; });
     return (i._lad = { at: stamp, wep: wep, key: wk || stats[0], stats: stats, views: views, pick: pick, top: top, grades: views[pick] || [] });
@@ -3589,10 +3618,12 @@
     function byTotal(gs, k, key) {
       var at = {};
       gs.forEach(function (g) {
-        okSold(g).forEach(function (l) { if (!keep(l) || !has(l, k)) { dropped++; return; } (at[l.x[k]] || (at[l.x[k]] = { sold: [], asks: [] })).sold.push(l); });
-        okAsks(g).forEach(function (l) { if (!keep(l) || !has(l, k)) return; (at[l.x[k]] || (at[l.x[k]] = { sold: [], asks: [] })).asks.push(l); });
+        // a clean copy filed under a stat with no line for it rolled that stat to 0 (the game shows no line at 0)
+        var tv = function (l) { return has(l, k) ? l.x[k] : key === "c" && l.x ? 0 : null; };
+        okSold(g).forEach(function (l) { var v = keep(l) ? tv(l) : null; if (v == null) { dropped++; return; } (at[v] || (at[v] = { sold: [], asks: [] })).sold.push(l); });
+        okAsks(g).forEach(function (l) { var v = keep(l) ? tv(l) : null; if (v == null) return; (at[v] || (at[v] = { sold: [], asks: [] })).asks.push(l); });
       });
-      return Object.keys(at).map(Number).sort(function (a, b) { return a - b; }).map(function (v) { return { id: key + "|" + k + "|" + v, label: v + " " + ladName(k), k: k, v: v, sold: at[v].sold, asks: at[v].asks }; });
+      return Object.keys(at).map(Number).sort(function (a, b) { return a - b; }).map(function (v) { return { id: key + "|" + k + "|" + v, label: v + " " + ladName(k), k: k, v: v, below: key === "c" && v < (base[k] || 0), sold: at[v].sold, asks: at[v].asks }; });
     }
     function uniq(a) { var seen = new Set(); return a.filter(function (l) { if (seen.has(l)) return false; seen.add(l); return true; }); }
     function one(g, id, label) { var so = okSold(g).filter(function (l) { if (keep(l)) return true; dropped++; return false; }); return { id: id, label: label, sold: so, asks: okAsks(g).filter(keep) }; }
@@ -3606,9 +3637,11 @@
       if (wc.length) groups.push({ key: "wc", title: "Clean", note: "no scrolls used", steps: byTotal(wc, L.key, "wc") });
       if (ws.length) groups.push({ key: "ws", title: "Scrolled", note: "slots used", steps: byTotal(ws, L.key, "ws") });
     } else {
+      // Clean: the base box, then one box per natural roll off base, by the number the item shows. A copy off base on
+      // two stats goes by the one it rolled under, so a short roll never sits beside copies that only rolled over.
       var steps = [], plain = all.filter(function (g) { return g.id === "C|"; })[0];
       if (plain) steps.push(one(plain, "c|base", "Base stats"));
-      var ck = {}; all.forEach(function (g) { var m0 = /^C\|([A-Z]+)\+/.exec(g.id); if (m0) (ck[m0[1]] || (ck[m0[1]] = [])).push(g); });
+      var ck = {}; all.forEach(function (g) { if (!/^C\|[A-Z]/.test(g.id)) return; var ps = g.id.slice(2).split("."), dn = ps.filter(function (q0) { return q0.indexOf("-") > 0; }), k0 = /^[A-Z]+/.exec(dn[0] || ps[0])[0]; (ck[k0] || (ck[k0] = [])).push(g); });
       Object.keys(ck).forEach(function (k) { steps = steps.concat(byTotal(ck[k], k, "c")); });
       if (steps.length) groups.push({ key: "c", title: "Clean", note: "no scrolls used", steps: steps });
       L.stats.filter(function (k) { return k !== "MDEF" && (k !== "WDEF" || subKind(n) === "Shield"); }).forEach(function (k) { var gs = all.filter(function (g) { return g.id.indexOf("S|" + k + "|") === 0; }); var st = byTotal(gs, k, "s"); if (st.length) groups.push({ key: "s" + k, title: ladName(k), note: "scrolled", steps: st }); });
@@ -3624,7 +3657,12 @@
     var lowClean = cleanSold.length ? cleanSold[0] : 0, npc = vendor(n) || 0;
     groups.forEach(function (gr) { gr.steps.forEach(function (st) {
       if (st.id === "c|base" || gr.key === "wc") return;
-      var f0 = gr.key === "f" ? npc : L.wep ? lowClean || npc : gr.key === "c" ? floor : floor * 2, n0 = st.asks.length;
+      // a clean copy that rolled under base fairly asks under a base one: its only floor is what an NPC pays
+      // One that rolled over base on attack or crit sells for far more than a base one, so it never asks under the
+      // base copy's typical; on any other stat (one more DEX or accuracy, a shield's defense) the step up is small and
+      // half the base copies sell under their own typical, so its floor is the lowest base sale.
+      var big = gr.key === "c" && /^(ATT|MATT|CRIT|CRITDMG)$/.test(st.k || "");
+      var f0 = gr.key === "f" || st.below ? npc : L.wep ? lowClean || npc : gr.key === "c" ? (big ? floor : lowClean || npc) : floor * 2, n0 = st.asks.length;
       if (!f0) return;
       st.low = st.asks.filter(function (l) { return l.u < f0; }); st.asks = st.asks.filter(function (l) { return l.u >= f0; }); st.odd = n0 - st.asks.length;
     }); });
@@ -3633,7 +3671,8 @@
     // copies a floor dropped still get their box named, with the check flag
     return (L._pbs = { groups: groups, floor: floor, dropped: dropped, of: of });
   }
-  if (/[?&]pbsdebug=1/.test(location.search)) window.__pbs = function (n) { var i = D.byName[n], L = ladderOf(i); return { base: fullBase(n), m: statModel(i, L), raw: [].concat(i.sales, i.buy).filter(function (l) { return l.x; }).map(function (l) { return { u: l.u, x: l.x, s: l.s, sold: i.sales.indexOf(l) >= 0 }; }) }; };
+  if (/[?&]pbsdebug=1/.test(location.search)) window.__pbsNames = function () { return D.list.filter(function (i) { return i.equip; }).map(function (i) { return i.item; }); };
+  if (/[?&]pbsdebug=1/.test(location.search)) window.__pbs = function (n) { var i = D.byName[n]; if (/[?&]pbsfresh=1/.test(location.search)) i._lad = null; var L = ladderOf(i); return { base: fullBase(n), m: statModel(i, L), raw: [].concat(i.sales, i.buy).filter(function (l) { return l.x; }).map(function (l) { return { u: l.u, x: l.x, s: l.s, sold: i.sales.indexOf(l) >= 0 }; }) }; };
   function missKey(i, L, xx) { var b = fullBase(i.item).s, k = L.wep ? L.key : b.CRITDMG > 0 ? "CRITDMG" : b.CRIT > 0 ? "CRIT" : null; return !!(k && typeof xx[k] !== "number"); }
   function med(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; }
   // Price by stack (owner, Nov 30 2026): crates, coupons and megaphones sell one at a time and in stacks (a crate's
@@ -3717,7 +3756,7 @@
     var open = box.classList.contains("open");
     var hd = el("div", "pbh"), tb = el("button", "cfb pbt"); tb.type = "button"; tb.setAttribute("aria-expanded", open);
     tb.appendChild(el("b", null, "Price by stat"));
-    var base0 = M0.groups[0] && M0.groups[0].steps[0], sm = [];
+    var base0 = M0.groups[0] && (M0.groups[0].steps.filter(function (st) { return st.id === "c|base"; })[0] || M0.groups[0].steps[0]), sm = [];
     if (base0 && base0.sold.length) sm.push((M0.groups[0].title === "Clean" && base0.id === "c|base" ? "Clean " : base0.label + " ") + short(med(base0.sold.map(function (l) { return l.u; }))));
     var nl = M0.groups.filter(function (g) { return g.key !== "c" && g.key !== "f" && g.key !== "wc"; }).length; if (nl) sm.push(nl + (nl === 1 ? " stat line" : " stat lines"));
     if (sm.length) tb.appendChild(el("small", null, sm.join(" · ")));
@@ -3934,6 +3973,7 @@
       if (wep && w0.k === wk) gid = (f.clean ? "WC|" : "WS|") + w0.v;
       else if (w0.v === bv) gid = f.clean ? "C|" : null;
       else if (w0.v > bv) gid = f.clean ? "C|" + w0.k + "+" + (w0.v - bv) : "S|" + w0.k + "|" + (w0.v - bv);
+      else if (f.clean) gid = "C|" + w0.k + "-" + (bv - w0.v);
       if (gid) L.stats.some(function (s0) { return L.views[s0].some(function (g) { if (g.id === gid && (g.basis === "sold" || g.basis === "asking")) { out.est = g; return true; } return false; }); });
     } else if (L && !want.length && f.clean) {
       L.stats.some(function (s0) { return L.views[s0].some(function (g) { if (g.id === "C|" && (g.basis === "sold" || g.basis === "asking")) { out.est = g; return true; } return false; }); });
@@ -3994,8 +4034,7 @@
       else if (x[k] != null) { var b0 = baseOf(name, x, k); if (b0 != null) { mv[k] = x[k] - b0; nread++; } }
       // a stat can't read below nothing: that's a misread line, left out
       if (mv[k] != null) { var fbk = fullBase(name).s[k], cb = fbk != null ? fbk : baseOf(name, x, k) || 0; if (cb + mv[k] < 0) { delete mv[k]; nread--; } }
-      // a drop's own small wobble on HP, MP, accuracy or a shield's defense (22 HP rolling 24) isn't what anyone pays for; a scroll's +10 is
-      if (mv[k] && /^(HP|MP|ACC|AVOID|WDEF|MDEF)$/.test(k)) { var bb = baseOf(name, x, k) || 0; if (bb > 0 && Math.abs(mv[k]) <= Math.max(1, Math.ceil(bb * 0.12))) mv[k] = 0; }
+      if (mv[k] && wobble(name, k, baseOf(name, x, k) || 0, mv[k])) mv[k] = 0;
     });
     var p = null, att = wep ? [kk, kk === "MATT" ? "ATT" : "MATT"] : ["ATT", "MATT"];
     // attack first (scrolled attack on armour, or a weapon's own attack roll), then the main stats (several moved: their
