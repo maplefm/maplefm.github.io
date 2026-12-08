@@ -2030,13 +2030,12 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
 .hero.v2 .plbl { align-items: center; min-height: 20px; }
 .hero.v2 .plbl .plt, .hero.v2 .plbl .allitems { flex: 0 0 auto; white-space: nowrap; margin-top: 0; }
 .hero.v2 .plbl .mbar { order: 2; flex: 0 1 auto; width: auto; min-width: 0; max-width: 100%; margin-top: 0; }
-/* The same day: the search box sits tighter so the Price Board starts higher. Popular chips are one row that scrolls
-   sideways (chip rows never wrap), and the space around the title, stats and buttons is trimmed. */
+/* The same day: the search box sits tighter so the Price Board starts higher. Popular chips are one row (the ones that fit,
+   never cut and never scrolling sideways), and the space around the title, stats and buttons is trimmed. */
 @media (min-width: 701px) {
   .hero.v2 { padding-top: 16px; padding-bottom: 14px; gap: 10px; }
   .hero.v2 .htitle { font-size: 1.6rem; }
-  .hero.v2 .picks { flex-wrap: nowrap; justify-content: flex-start; height: 54px; max-height: 54px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-  .hero.v2 .picks::-webkit-scrollbar { display: none; }
-  .hero.v2 .picks .pk { flex: 0 0 auto; }
+  .hero.v2 .picks { height: 54px; max-height: 54px; }   /* one row: the chips that fit, whole; the rest wrap out of sight */
   .hero.v2 .life { padding-top: 8px; min-height: 59px; gap: 2px; }
 }
+@media (max-width: 700px) { .hero.v2 .plbl { flex-wrap: wrap; row-gap: 4px; } .hero.v2 .plbl .mbar { order: 4; } }
