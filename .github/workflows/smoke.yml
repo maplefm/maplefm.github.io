@@ -159,6 +159,8 @@ jobs:
         run: python3 tests/unread-audit.py && node tests/unread-audit-worker.mjs
       - name: Unscrolled copies reading 6 off base go in the owner's morning report, once
         run: node tests/six-roll.mjs
+      - name: Fast lane read gives the same documents as before, reading a small part of the hour
+        run: node --experimental-sqlite tests/fast-lane-reads.mjs
       - name: Price by stat on the card (once per line, game names, floors, Listed now and Sold, box filter)
         run: |
           node tests/price-by-stat-ux.cjs chromium desktop
