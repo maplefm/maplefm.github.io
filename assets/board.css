@@ -2035,7 +2035,7 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
 @media (min-width: 701px) {
   .hero.v2 { padding-top: 16px; padding-bottom: 14px; gap: 10px; }
   .hero.v2 .htitle { font-size: 1.6rem; }
-  .hero.v2 .picks { height: 54px; max-height: 54px; }   /* one row: the chips that fit, whole; the rest wrap out of sight */
+  .hero.v2 .picks, .hero.v2 .picks:empty { height: 54px; min-height: 54px; max-height: 54px; }   /* one row: the chips that fit, whole; the rest wrap out of sight */
   .hero.v2 .life { padding-top: 8px; min-height: 59px; gap: 2px; }
 }
 @media (max-width: 700px) { .hero.v2 .plbl { flex-wrap: wrap; row-gap: 4px; } .hero.v2 .plbl .mbar { order: 4; } }
