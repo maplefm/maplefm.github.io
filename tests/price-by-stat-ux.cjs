@@ -16,7 +16,7 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" })); await local(ctx);
 
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  await p.goto("https://maplefm.gg/?pbsdebug=1#item=Work%20Gloves", { waitUntil: "domcontentloaded", timeout: 90000 });
+  await p.goto("https://maplefm.gg/?pbsdebug=1&pbsfresh=1#item=Work%20Gloves", { waitUntil: "domcontentloaded", timeout: 90000 });
   await p.waitForFunction(() => document.querySelector("#ip .wtb"), null, { timeout: 180000 });
   // hidden until its button is tapped (Nov 30 2026); every card opens on Where to buy
   ok("Price by stat hidden when the card opens", !(await p.evaluate(() => document.querySelector("#ip .pbstat"))));
@@ -44,6 +44,32 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
     const pk = it.wep ? null : it.base.CRITDMG > 0 ? "CRITDMG" : it.base.CRIT > 0 ? "CRIT" : null;
     if (pk) ok(it.n + ": every copy pricing a box has " + pk + " read", it.lines.every((l) => l.steps.every((s) => s.sold.concat(s.asks).every((c) => typeof c.x[pk] === "number"))));
     console.log(it.n + ": " + it.dropped + " sales left out for a missing pricing stat");
+  }
+  // Dec 7 2026: clean copies go by their natural roll, under base as well as over. The Base stats box holds only copies
+  // at base on STR, DEX, INT, LUK, accuracy and crit (and weapon defense on a shield): a 41 defense Pan Lid (base 44)
+  // is clean but sells for half a base one, and sat in the base box pulling the clean price down.
+  for (const it of res) {
+    if (it.none || it.wep) continue;
+    const cl = it.lines.find((l) => l.key === "c"); if (!cl) continue;
+    const shield = /Shield|Pan Lid|Buckler|Stolen Fence/.test(it.n), ks = ["STR", "DEX", "INT", "LUK", "ACC", "CRIT", "CRITDMG"].concat(shield ? ["WDEF"] : []);
+    const bx = cl.steps.find((s) => s.label === "Base stats"), offs = [];
+    if (bx) bx.sold.concat(bx.asks).forEach((c) => ks.forEach((k) => { const b = c.x[k + "_b"] != null ? c.x[k + "_b"] : it.base[k]; if (b > 0 && typeof c.x[k] === "number" && c.x[k] !== b) offs.push(k + " " + c.x[k] + " (base " + b + ") at " + c.u); }));
+    ok(it.n + ": the Base stats box holds only base rolls", !offs.length, offs.slice(0, 4).join("; "));
+    const seen = new Map(); cl.steps.forEach((s) => s.sold.concat(s.asks).forEach((c) => seen.set(c, (seen.get(c) || 0) + 1)));
+    ok(it.n + ": each clean copy sits in one clean box", [...seen.values()].every((v) => v === 1));
+  }
+  const pl = res.find((r) => r.n === "Pan Lid");
+  if (pl && !pl.none) {
+    const cl = pl.lines.find((l) => l.key === "c"), b = pl.base.WDEF, num = (s) => parseInt(s.label, 10);
+    const under = cl ? cl.steps.filter((s) => /Weapon Defense$/.test(s.label) && num(s) < b) : [], over = cl ? cl.steps.filter((s) => /Weapon Defense$/.test(s.label) && num(s) > b) : [];
+    ok("Pan Lid: clean boxes under its base " + b + " Weapon Defense", under.length >= 2, under.map((s) => s.label).join(", "));
+    ok("Pan Lid: clean boxes over its base", over.length >= 2, over.map((s) => s.label).join(", "));
+    ok("Pan Lid: no clean box is labelled with the base number (that is Base stats)", !cl.steps.some((s) => num(s) === b));
+    const md = (s) => { const v = s.sold.map((c) => c.u).sort((x, y) => x - y); return v.length >= 4 ? v[Math.floor((v.length - 1) / 2)] : null; };
+    const bm = md(cl.steps.find((s) => s.label === "Base stats") || { sold: [] }), um = under.map(md).filter(Boolean), om = over.map(md).filter(Boolean);
+    if (bm && um.length) ok("Pan Lid: rolls under base sell under a base one", Math.max(...um) < bm, um.join(",") + " vs " + bm);
+    if (bm && om.length) ok("Pan Lid: rolls over base sell over a base one", Math.min(...om) > bm, om.join(",") + " vs " + bm);
+    ok("Pan Lid: a copy under base still shows its asking price", under.some((s) => s.asks.length > 0));
   }
   const wg = res.find((r) => r.n === "Work Gloves");
   if (wg && !wg.none) {
