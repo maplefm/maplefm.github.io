@@ -2016,3 +2016,12 @@ html.cardonly .wtitle .cgo { display: inline-flex; align-items: center; height: 
 html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, #6d3fd1) 20%, transparent); }
 :root[data-theme="dark"] html.cardonly .wtitle .cgo, :root[data-theme="dark"].cardonly .wtitle .cgo { color: #d9c8ff; }
 @media (max-width: 520px) { html.cardonly .wtitle .cgo { padding: 0 10px; font-size: 12px; } html.cardonly .cbrand em, html.cardonly .cbrand span { display: none; } }
+/* The deals box keeps one size (owner, Dec 7 2026): a deal coming or going used to add or drop a line and push the
+   whole board under it. Room for 3 deals and the "more" line (2 deals on a phone, 3 lines each), always. */
+#alert .alert-head { flex-wrap: nowrap; height: 1.6rem; overflow: hidden; }
+#alert #alert-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#alert .alert-new { flex: 0 0 auto; }
+#alert .alert-list { grid-auto-rows: 24px; height: 105px; overflow: hidden; align-content: start; align-items: center; }
+#alert .alert-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#alert .alert-row.more { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { #alert .alert-list { height: 186px; } }

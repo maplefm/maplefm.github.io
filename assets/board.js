@@ -5729,8 +5729,10 @@
     fresh.forEach(function (k) { DSEEN[k] = nowMs; }); if (fresh.length) saveLS("fm-deal-seen", DSEEN);
     if (!armed || !seenDeals) fresh = [];
     seenDeals = keys;
-    $("alert").hidden = !hot.length;
-    if (!hot.length) return;
+    // The box never changes size (owner, Dec 7 2026: a new listing filling a line shook the whole page under it). It
+    // stays up for members with room for ALERTN deals and the "more" line, and says so when there are none.
+    $("alert").hidden = false; $("alert").classList.toggle("none", !hot.length);
+    if (!hot.length) { ALERTHOT = []; $("alert-new").hidden = true; $("alert-count").textContent = "No flips right now"; $("alert-count").title = ""; var u0 = $("alert-list"); u0.textContent = ""; u0.appendChild(el("span", "alert-row more", "New ones show here the moment they're listed.")); return; }
     var good = hot.filter(function (r) { return !r.check; }).length; ALERTHOT = hot;
     // the title says what's actually in the list (Nov 29 2026): it used to promise "50K+ profit" while an NPC flip of
     // 2,160 sat under it, since NPC flips count from 1K whatever the minimum. Now the count, what kind, and the best one.
@@ -5738,7 +5740,8 @@
     rich($("alert-count"), good ? "💰 " + good + (npcOnly ? (good === 1 ? " NPC flip" : " NPC flips") : (good === 1 ? " flip" : " flips")) + " ready · " + (good === 1 ? "+" : "best +") + M(best) + " profit" : "👀 Too good to be true? Double check these");
     $("alert-count").title = "Listed in the last 10 minutes, biggest profit first. Profit assumes you relist " + FASTPCT + "% under typical.";
     var ul = $("alert-list"); ul.textContent = "";
-    hot.slice(0, 8).forEach(function (r) {
+    var ALERTN = window.matchMedia && matchMedia("(max-width: 640px)").matches ? 2 : 3;
+    hot.slice(0, ALERTN).forEach(function (r) {
       var l = r.l, li = el("span", "alert-row" + (r.check ? " chk" : "")); li.dataset.k = hot.indexOf(r);
       var pc = el("span", "pc"); pc.appendChild(el("b", "mz", "+" + short(r.profit))); pc.appendChild(el("span", null, " " + r.why));
       if (r.check) pc.appendChild(el("em", "chkt", r.note || "check: may be a misread"));
@@ -5753,7 +5756,7 @@
       li.appendChild(whs);
       ul.appendChild(li);
     });
-    if (hot.length > 8) ul.appendChild(el("span", "alert-row more", "+" + (hot.length - 8) + " more on the Best deals tab"));
+    if (hot.length > ALERTN) ul.appendChild(el("span", "alert-row more", "+" + (hot.length - ALERTN) + " more on the Best deals tab"));
     if (fresh.length) ping(fresh.length);
   }
   function ping(n) {
