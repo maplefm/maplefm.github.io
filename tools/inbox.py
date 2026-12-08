@@ -328,6 +328,7 @@ def merge(state, rows, block=()):
     if not state.get("sales_first") and got and PULL.get("posts") and not PULL.get("capped"):
         for me in ids.values(): me.pop("trim", None)
         state["sales_first"] = int(now)
+    before = {}   # (scanner, day copy) -> {row key: the row as it stood before this pass}, for rows this pass rewrote
     for sid, nm, v, docs, reg, ver, arr in got:
         h = hid(sid)
         me = ids.setdefault(h, {"nm": "", "docs": {}, "h": 1})
@@ -396,7 +397,7 @@ def merge(state, rows, block=()):
                 elif old and old.get("ss"):
                     c["ss"] = old["ss"]
                 if old is None or c.get("t", 0) >= old.get("t", 0):
-                    if old != c: doc["u"] = now            # when this day's copy last changed: late rows count too
+                    if old != c: before.setdefault((h, key), {}).setdefault(ik, old)
                     doc["rows"][ik] = c
     # rows taken back on the owner's word (scanner tag, from, to: unix seconds of the scan). The posts stay in the
     # Worker's inbox for 15 days, so this is a hold, not a loss.
@@ -419,6 +420,13 @@ def merge(state, rows, block=()):
             was = (me.setdefault("trim", {}).get(key) or {}).get("sent", 0)
             me["trim"][key] = {"at": now, "sent": max(n, was)}
         for key in [k for k in me.get("trim", {}) if k not in me["docs"] or k[:10] < cutoff]: del me["trim"][key]
+    # u: when this day's copy last changed, late rows included. Judged on how the pass ends, not on each write: every
+    # pass rereads 15 days of posts, and two posts with the same listing at the same second but a different detail
+    # rewrote it back and forth, so days from two weeks ago counted as new on every pass and "only what's new"
+    # (/data/live?after=) sent nearly the whole history and ran the Worker out (Dec 8 2026).
+    for (h, key), rows0 in before.items():
+        doc = ids[h]["docs"].get(key)
+        if doc and any(doc["rows"].get(k) != r for k, r in rows0.items()): doc["u"] = now
     # drops by day, kept for the daily scanner health check
     if DROPS:
         dd = state.setdefault("drops", {}).setdefault(datetime.date.today().isoformat(), {})

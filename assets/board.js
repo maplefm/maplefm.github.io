@@ -588,7 +588,13 @@
   var SNAP_P = null;
   if (ENGINE) SNAP_P = Promise.resolve(null);
   else try {
-    SNAP_P = snapFetch(snapUrl(WORLD));
+    // a dropped connection used to end it: one failed download left the visitor on the preview for the whole visit
+    // whenever the raw listings failed too (Dec 8 2026), so it tries twice more, a second or two apart
+    SNAP_P = (function ask(n) {
+      return snapFetch(snapUrl(WORLD)).then(function (j) {
+        return j || n >= 2 ? j : new Promise(function (ok) { setTimeout(ok, 800 * (n + 1)); }).then(function () { return ask(n + 1); });
+      });
+    })(0);
   } catch (e) { SNAP_P = Promise.resolve(null); }
   function mark(k) { if (!T0[k]) T0[k] = Math.round(performance.now()); }
   // items the game data names alike but the shop window tells apart by colour: name -> {item id: colour}
