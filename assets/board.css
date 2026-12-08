@@ -2042,3 +2042,8 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
 /* The category chips fill in after the first paint (none, then ALL, then all nine) and pushed Watchlist and the class
    picker sideways each time. Their room is held from the start on a desktop (9 chips, measured filled). */
 @media (min-width: 901px) { .tools #chips { min-width: 414px; min-height: 50px; box-sizing: border-box; } }
+/* a clean box's roll against the item's base: -4, base, +1 */
+.pbx .pbt { display: flex; align-items: center; white-space: nowrap; }
+.pbx .pbt .pbr { font-style: normal; font-weight: 800; font-size: .68rem; margin-left: 5px; padding: 0 5px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+.pbx .pbt .pbr.up { color: var(--up); border-color: var(--up); }
+.pbx .pbt .pbr.dn { color: var(--down); border-color: var(--down); }

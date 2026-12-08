@@ -58,6 +58,7 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
     const seen = new Map(); cl.steps.forEach((s) => s.sold.concat(s.asks).forEach((c) => seen.set(c, (seen.get(c) || 0) + 1)));
     ok(it.n + ": each clean copy sits in one clean box", [...seen.values()].every((v) => v === 1));
   }
+  let plMarks = null;
   const pl = res.find((r) => r.n === "Pan Lid");
   if (pl && !pl.none) {
     const cl = pl.lines.find((l) => l.key === "c"), b = pl.base.WDEF, num = (s) => parseInt(s.label, 10);
@@ -70,6 +71,7 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
     if (bm && um.length) ok("Pan Lid: rolls under base sell under a base one", Math.max(...um) < bm, um.join(",") + " vs " + bm);
     if (bm && om.length) ok("Pan Lid: rolls over base sell over a base one", Math.min(...om) > bm, om.join(",") + " vs " + bm);
     ok("Pan Lid: a copy under base still shows its asking price", under.some((s) => s.asks.length > 0));
+    plMarks = { b, n: under.length + over.length };
   }
   const wg = res.find((r) => r.n === "Work Gloves");
   if (wg && !wg.none) {
@@ -113,6 +115,14 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
   await p.evaluate(() => { location.hash = "item=Elixir"; }); await p.waitForFunction(() => /Elixir/.test((document.querySelector("#ip .ih") || {}).textContent || ""), null, { timeout: 30000 }).catch(() => {});
   ok("no Price by stat button on non-equipment", await p.evaluate(() => !document.querySelector(".pbjump") && !document.querySelector("#ip .pbstat")));
   ok("no page errors", !errs.length, errs.slice(0, 2).join(" | "));
+  if (plMarks) {
+    // Dec 8 2026: each clean box says its roll against base, so the roll you want is easy to spot
+    const marks = await p.evaluate(() => { location.hash = "item=Pan%20Lid"; return new Promise((res) => setTimeout(() => { const j = document.querySelector("#ip .pbjump"); if (j) j.click(); setTimeout(() => res([...document.querySelectorAll("#ip .pbstat .pbx")].map((x) => [x.querySelector(".pbn").textContent, (x.querySelector(".pbr") || {}).textContent || ""])), 900); }, 1500)); });
+    const mk = Object.fromEntries(marks.filter((m) => /Weapon Defense$/.test(m[0])).slice(0, plMarks.n));
+    ok("Pan Lid: clean boxes show their roll against base (-3, +1)", mk[(plMarks.b - 3) + " Weapon Defense"] === "-3" && mk[(plMarks.b + 1) + " Weapon Defense"] === "+1", JSON.stringify(marks.slice(0, 8)));
+    ok("Pan Lid: a scrolled box shows no roll mark", marks.filter((m) => m[1]).length === plMarks.n, marks.filter((m) => m[1]).length + " marks");
+
+  }
   await b.close();
   console.log(log.join("\n")); process.exit(log.some((l) => l.startsWith("FAIL")) ? 1 : 0);
 })();
