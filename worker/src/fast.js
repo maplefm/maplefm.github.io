@@ -18,6 +18,9 @@ async function ensure(env) {
   await env.INBOX_DB.batch([
     env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS fast (h TEXT NOT NULL, k TEXT NOT NULL, posted INTEGER NOT NULL, row TEXT NOT NULL, nm TEXT, PRIMARY KEY (h, k))"),
     env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS fastmeta (k TEXT PRIMARY KEY, v INTEGER NOT NULL)"),
+    // Dec 8 2026: every read and every clean-up below goes by posted, and with no index each one walked the whole
+    // table (36,000 rows): 7 billion rows read in two days, most of the Cloudflare bill.
+    env.INBOX_DB.prepare("CREATE INDEX IF NOT EXISTS fast_posted ON fast (posted)"),
   ]);
   made = true;
 }
@@ -106,20 +109,43 @@ export async function fastPulled(env) {
 // data/fast.json: one document per scanner seen in the last hour, holding its rows not yet surely in the board.
 // Each keeps the same key (inbox and day) from poll to poll, so a browser's copy is replaced, and empties out.
 // world: "Windia" (the default, every older caller) gets only rows with no world label; "Zenith" only Zenith's.
+let SEEN = null;
+export function fastForget() { SEEN = null; }   // tests
 export async function fastDocs(env, world) {
   const zen = world === "Zenith";
   try {
     await ensure(env);
     const p2 = await env.INBOX_DB.prepare("SELECT v FROM fastmeta WHERE k = 'pull2'").first();
     const cut = p2 ? p2.v : 0, nowMs = Date.now();
-    const r = await env.INBOX_DB.prepare("SELECT h, posted, row, nm FROM fast WHERE posted > ? ORDER BY posted").bind(nowMs - SHOW_S * 1000).all();
+    // Who was seen in the last hour (each gets a document, maybe empty, so browsers drop its old rows) changes slowly:
+    // it is read once a minute and kept. The rows themselves are read every call, but only those that can still be
+    // served: posted since the pump's second-last pull and within KEEP_S (a row is at most 2 minutes older than its
+    // post), or since the kept list was made. That is a few hundred rows where it was the whole hour (18,000) each call.
+    if (!SEEN || nowMs - SEEN.at > 60000 || SEEN.at > nowMs) {
+      const all = await env.INBOX_DB.prepare("SELECT h, posted, row, nm FROM fast WHERE posted > ? ORDER BY posted").bind(nowMs - SHOW_S * 1000).all();
+      const keys = {};
+      for (const x of all.results || []) {
+        let row; try { row = JSON.parse(x.row); } catch (e) { continue; }
+        const z = row.w === "Zenith", chat = !!row.chat, id = (z ? "Z" : "W") + x.h + (chat ? "c" : "");
+        const k = keys[id] || (keys[id] = { zen: z, chat, h: x.h, nm: x.nm, m: 0 });
+        k.m = Math.max(k.m, x.posted);
+      }
+      SEEN = { at: nowMs, keys: Object.values(keys) };
+    }
+    const from = Math.min(SEEN.at - 1, Math.max(cut, nowMs - (KEEP_S + 180) * 1000));
+    const r = await env.INBOX_DB.prepare("SELECT h, posted, row, nm FROM fast WHERE posted > ? ORDER BY posted").bind(from).all();
     const by = {}, day = etDay(nowMs);
     let ver = 0;
+    const doc = (h, chat, nm) => { const key = h + (chat ? "c" : ""); return by[key] || (by[key] = Object.assign({ at: "", src: chat ? "watcher-chat" : "watcher-shop", who: nm || "Guest-" + h.slice(0, 4), inbox: "fast-" + h.slice(0, 4) + (chat ? "c" : ""), day, fast: 1, rows: [], _m: 0 }, zen ? { world: "Zenith" } : {})); };
+    for (const k of SEEN.keys) {
+      if (k.zen !== zen || k.m <= nowMs - SHOW_S * 1000) continue;
+      const d = doc(k.h, k.chat, k.nm); d._m = Math.max(d._m, k.m); ver = Math.max(ver, k.m);
+    }
     for (const x of r.results || []) {
+      if (!(x.posted > nowMs - SHOW_S * 1000)) continue;
       let row; try { row = JSON.parse(x.row); } catch (e) { continue; }
       if (zen !== (row.w === "Zenith")) continue;
-      const chat = !!row.chat, key = x.h + (chat ? "c" : "");
-      const d = by[key] || (by[key] = Object.assign({ at: "", src: chat ? "watcher-chat" : "watcher-shop", who: x.nm || "Guest-" + x.h.slice(0, 4), inbox: "fast-" + x.h.slice(0, 4) + (chat ? "c" : ""), day, fast: 1, rows: [], _m: 0 }, zen ? { world: "Zenith" } : {}));
+      const d = doc(x.h, !!row.chat, x.nm);
       d._m = Math.max(d._m, x.posted); ver = Math.max(ver, x.posted);
       if (x.posted <= cut) continue;
       if (nowMs / 1000 - row.t > KEEP_S) continue;
