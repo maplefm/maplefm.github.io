@@ -1,5 +1,5 @@
 {
- "at": 1796801931277,
+ "at": 1796806809186,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -171,16 +171,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 63559,
-   "room24": 63559,
-   "ch24": 63559,
-   "rows7": 136804,
-   "room7": 136804,
+   "rows24": 63100,
+   "room24": 63100,
+   "ch24": 63100,
+   "rows7": 136317,
+   "room7": 136317,
    "late7": 0,
    "chat24": 0,
-   "last": 1796801863,
+   "last": 1796806735,
    "ver": "",
-   "eq24": 26368,
+   "eq24": 26043,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -251,30 +251,26 @@
    "unread_rate24": null
   },
   "CamelToaster": {
-   "rows24": 24,
-   "room24": 24,
-   "ch24": 24,
+   "rows24": 12,
+   "room24": 12,
+   "ch24": 12,
    "rows7": 82,
    "room7": 82,
    "late7": 0,
    "chat24": 0,
    "last": 1796801491,
    "ver": "2026.12.3.1",
-   "eq24": 8,
-   "equnread24": 5,
+   "eq24": 4,
+   "equnread24": 1,
    "equnread_items": {
-    "Dankke": 1,
-    "Dark Burgler": 1,
-    "Gold Arbion": 1,
-    "Silver Guardian": 1,
     "Brown Jangoon Pants": 1
    },
-   "lag_median_min": 0.3,
+   "lag_median_min": 0.4,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 0.625
+   "unread_rate24": 0.25
   },
   "anniexbao": {
    "rows24": 0,
@@ -298,26 +294,26 @@
   }
  },
  "stream": {
-  "age_h": 0.5,
+  "age_h": 0.8,
   "service": "active",
   "watching": 10,
-  "live_classic": 67,
-  "shops_last_hour": 1392
+  "live_classic": 63,
+  "shops_last_hour": 1307
  },
  "unread": {
-  "eq24": 26376,
-  "equnread24": 5,
+  "eq24": 26047,
+  "equnread24": 1,
   "rate24": 0.0,
   "tools": {
-   "FM Watcher 2026.12.3.1": {
-    "eq24": 8,
-    "equnread24": 5,
-    "unread_rate24": 0.625
-   },
    "partner tool": {
-    "eq24": 26368,
+    "eq24": 26043,
     "equnread24": 0,
     "unread_rate24": 0.0
+   },
+   "FM Watcher 2026.12.3.1": {
+    "eq24": 4,
+    "equnread24": 1,
+    "unread_rate24": 0.25
    }
   }
  },
@@ -358,9 +354,9 @@
    "incomplete upload": 422
   },
   "2026-12-09": {
-   "bad row: 7dae (p range)": 21883,
-   "bad row: f357 (s long)": 670,
-   "incomplete upload": 135
+   "bad row: 7dae (p range)": 27521,
+   "bad row: f357 (s long)": 820,
+   "incomplete upload": 165
   }
  },
  "rejects": {
