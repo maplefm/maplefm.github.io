@@ -194,6 +194,35 @@ def meow_new(rows, kinds):
 
 
 MEOW_ADDED = meow_new(rows, kinds)
+
+
+# Items a game update added that no game-data source has yet (tools/gamepatch.json "equipment" and "items"), from
+# Nexon's patch notes. Scanners learn item names from this list once a day, so a name here is what lets a new item be
+# read in a shop the day it is out. No game id is known, so the id is 0 (never an icon); a row is only added while
+# no item of that name is in the list, so the real one replaces it the day a source has it.
+PKIND = {"Shield": "Equip:Shield", "One-Handed Axe": "Equip:One-Handed Axe", "One-Handed Blunt Weapon": "Equip:One-Handed Blunt Weapon", "Two-Handed Axe": "Equip:Two-Handed Axe",
+         "Two-Handed Blunt Weapon": "Equip:Two-Handed Blunt", "Spear": "Equip:Spear", "Polearm": "Equip:Pole Arm"}
+def patch_items(rows, kinds):
+    try: patches = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gamepatch.json"), encoding="utf-8")).get("patches") or []
+    except (OSError, ValueError): return []
+    names, added = {r[0].lower() for r in rows}, []
+    def kid(k):
+        if k not in kinds: kinds.append(k)
+        return kinds.index(k)
+    for p in patches:
+        for name, e in (p.get("equipment") or {}).items():
+            if name.lower() in names or e.get("kind") not in PKIND: continue
+            st = {k: int(e[k]) for k in ("ATT", "MATT", "WDEF") if e.get(k)}
+            rows.append([name, 0, int(e.get("lv") or 0), 0, 0, kid(PKIND[e["kind"]]), 0] + ([st] if st else [])); names.add(name.lower()); added.append(name)
+        for kind, lst in (p.get("items") or {}).items():
+            for name in lst:
+                if name.lower() in names: continue
+                rows.append([name, 0, 0, 0, 0, kid(kind), 0]); names.add(name.lower()); added.append(name)
+    print(len(added), "items from patch notes that no game-data source has yet:", added)
+    return added
+
+
+PATCH_ADDED = patch_items(rows, kinds)
 out = sys.argv[1] if len(sys.argv) > 1 else "data/itemdb.json"
 with open(out, "w", encoding="utf-8") as f:
     json.dump({"source": "maplestory.io MCW 1, MapleStory Classic World", "kinds": kinds, "items": rows}, f, separators=(",", ":"), ensure_ascii=False)
