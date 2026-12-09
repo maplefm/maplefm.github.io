@@ -752,7 +752,7 @@
   "Magic Guard 1 goes in at 17: it's a toggle, and even 1 point sends 30% of the damage you take to MP instead of HP. Mage HP is small, so it pays off early.",
   "Improved MP Recovery 15 makes MP potions heal 25% more, so every potion goes 25% further. Max MP Increase 15 is +25% max MP.",
   "Teleport 1 and Heal 1 go in at 30 and 31: getting around, and a heal for you and your party.",
-  "Holy Arrow 30 first: damage 160 on one mob against Energy Bolt's 130, more on undead. In our damage engine it takes over from Energy Bolt by 40.",
+  "Holy Arrow 30 first: damage 170 on one mob against Energy Bolt's 130, more on undead. In our damage engine it takes over from Energy Bolt by 40.",
   "Heal 30 next: it hits up to 6 undead mobs around you and heals your party. On Jr. Wraith maps it hits up to 6 Wraiths at once.",
   "MP Eater 20 after that: a 50% chance to drain MP from a mob, once every 5 seconds, so fewer MP potions.",
   "Invincible 5 opens Bless, and Bless 20 cuts the damage your whole party takes for 300 seconds. The last 15 points take Invincible to 20, 20% less physical damage for you.",

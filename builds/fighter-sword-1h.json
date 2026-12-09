@@ -801,7 +801,7 @@
   "Final Attack: Sword 1 goes in early: when you use an attack skill there's a 25% chance it unlocks Final Attack for 60 seconds, and while it's lit you can use it on up to 3 mobs for 140%. Points 2 to 30 raise that to 200%.",
   "Rush 1 at 33 is for getting around: it carries you forward and hits up to 6 mobs for 60%. Points 2 to 20 only raise that to 80%, so they come last.",
   "DEX only goes in when your gear needs it: 15 for Viking Sword at 20, 20 for Eloon at 25, 30 for Gladius at 30, 35 for Traus at 40, 40 for Hero's Gladius at 45 and 45 for Jeweled Katar at 50. Everything else goes into STR.",
-  "A one-handed sword leaves room for a shield and its weapon defense, but at the same attack, with your stats at 40, it hits about 21% softer than a two-handed one. Some one-handed swords swing a speed step faster, which wins a little of that back. Pick it if you'd rather take less damage than kill faster."
+  "A one-handed sword leaves room for a shield and its weapon defense, but at the same attack, with your stats at 40, it hit about 21% softer than a two-handed one before the Dec 9 update. That update raised one-handed damage without saying by how much, so the gap is smaller now. Some one-handed swords swing a speed step faster, which wins a little of that back. Pick it if you'd rather take less damage than kill faster."
  ],
  "mistakes": [
   "Putting points into Iron Body. It needs Max HP Increase 3, so the 3 points come out of Precise Strikes: 3 less accuracy and 1% less critical rate, for +20% weapon defense you recast every 300 seconds.",
@@ -822,7 +822,7 @@
   },
   {
    "build": "Page, sword",
-   "best_at": "360% Final Attack",
+   "best_at": "370% Final Attack",
    "weak": "no Rage"
   }
  ],

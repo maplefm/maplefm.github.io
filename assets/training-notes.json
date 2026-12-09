@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07",
+ "updated": "2026-12-09",
  "note": "Picks by level, in our own words. Every fact here is from the game files (via maplestory.io), the MapleStory Classic Wiki or Nexon's patch notes. Map stats on the page come from the same data and update daily.",
  "brackets": [
   {
@@ -69,7 +69,7 @@
    "lo": 21,
    "hi": 30,
    "tips": [
-    "Kerning PQ (First Time Together): level 21+, 30 minutes. A full run gives 1,234 EXP at level 21 and 3,000 from level 30.",
+    "Kerning PQ (First Time Together): level 21+, 30 minutes, Windia channels 3 to 9 and Zenith channels 3 and 4 since December 9. A full run gives 1,234 EXP at level 21 and 3,000 from level 30.",
     "Iron Hogs have 500 weapon defense but 100 magic defense, and are weak to lightning."
    ],
    "picks": [
@@ -230,39 +230,58 @@
  ],
  "upcoming": [
   {
-   "name": "The Road Home (Forgotten Hollow party quest)",
-   "date": "2026-12-09",
-   "note": "Level 41 and up, after the quest Light for the Road. EXP for each stage. Arrives December 9."
+   "name": "New Year's Celebration",
+   "date": "2026-12-31",
+   "note": "Level 10 and up, at New Year Hill. December 31 to January 1, 11:59 PM UTC."
   },
   {
-   "name": "King Clang",
-   "date": "2026-12-09",
-   "note": "New field boss at Florina Beach. Arrives December 9."
-  },
-  {
-   "name": "Guilds",
-   "date": "2026-12-09",
-   "note": "Level 25 and up to create one, at the Guild Headquarters in Lith Harbor. Arrives December 9."
+   "name": "Winter Box",
+   "date": "2027-01-06",
+   "note": "Monsters level 10 and up drop Winter Boxes. January 6 to January 19, 11:59 PM UTC."
   }
  ],
  "now": [
   {
+   "name": "December 9 update: Hearth and Hollow",
+   "since": "2026-12-09",
+   "note": "Lucky Seven 50% to 130% (was 60% to 140%), Cold Beam 120 to 180, Holy Arrow 110 to 170 and Page Final Attack 280% to 370% are in the training numbers. One-handed swords, axes and blunt weapons and crossbows also do more damage, but Nexon gave no number, so those ranks still use the old one. Monsters respawn faster for Tauromacis, Taurospear and Cold Eye at Sanctuary Entrance, Wild Kargo, Stone Golem at The Breathing Rock and Red Drake at Dangerous Valley II, and 22 maps hunt better; no numbers for those yet either.",
+   "until": "2027-01-09"
+  },
+  {
+   "name": "The Road Home (Forgotten Hollow party quest)",
+   "since": "2026-12-09",
+   "note": "Level 41 and up, parties of 3 or 4, after the quest Light for the Road. Talk to Moss Firefly in The Faded Threshold: Windia channels 10 to 14, Zenith channels 5 and 6. 5 stages in 45 minutes, EXP for each stage, and a chance at Firefly Earrings.",
+   "until": "2027-01-09"
+  },
+  {
+   "name": "King Clang",
+   "since": "2026-12-09",
+   "note": "Level 50 field boss at Florina Beach, on the new map The King's Sandbar.",
+   "until": "2027-01-09"
+  },
+  {
+   "name": "Guilds",
+   "since": "2026-12-09",
+   "note": "Level 25 and up and 500,000 mesos to create one, with Mariel at the Guild Headquarters in Lith Harbor. Level 10 and up to join. A guild starts at 20 members and can grow to 200.",
+   "until": "2027-01-09"
+  },
+  {
+   "name": "Star recharge costs went up",
+   "since": "2026-12-09",
+   "note": "Subi 500 (was 300), Wolbi 700, Mokbi 1,000, Wooden Top 1,000, Kumbi 1,200, Icicle 1,200, Tobi 1,500, Steely 1,800, Ilbi 2,200 (was 900) mesos. Mokbi, Tobi and Steely now drop from more monsters.",
+   "until": "2027-01-09"
+  },
+  {
+   "name": "Happyville",
+   "since": "2026-12-09",
+   "until": "2027-01-05",
+   "note": "Christmas events for level 10 and up: talk to Rooney in Ellinia to enter. Ends January 5, 11:59 PM UTC."
+  },
+  {
    "name": "Forgotten Hollow",
    "since": "2026-11-18",
-   "until": "2026-12-09",
-   "note": "Open since the November 18 update: a cave region for level 39 and up with 34 quests, 10 monsters from Glowshroom (39) to Sporewood (59) and the level 60 boss Rotten Mushmom, entered through Someone Else's Grave. Its maps and quests are on the Maps and Quests pages."
-  },
-  {
-   "name": "Moon Bunny's Rice Cake party quest",
-   "since": "2026-11-18",
-   "until": "2026-12-09",
-   "note": "Level 11 and up, parties of 3. Talk to Tory in Henesys Park: Windia channels 20 to 30, Zenith channels 7 to 10. Rewards are Primrose Seeds. Ends December 9, 11:59 PM UTC."
-  },
-  {
-   "name": "Thanksgiving Pumpkin Pie and Escaped Thanksgiving Turkey",
-   "since": "2026-11-18",
-   "until": "2026-12-08",
-   "note": "Thanksgiving events with Grandma Benson in Henesys. End December 8, 11:59 PM UTC."
+   "note": "Open since the November 18 update: a cave region for level 39 and up with 34 quests, 10 monsters from Glowshroom (39) to Sporewood (59) and the level 60 boss Rotten Mushmom, entered through Someone Else's Grave. Its maps and quests are on the Maps and Quests pages.",
+   "until": "2026-12-09"
   },
   {
    "name": "The New Journey Begins",
