@@ -205,6 +205,8 @@ PKIND = {"Shield": "Equip:Shield", "One-Handed Axe": "Equip:One-Handed Axe", "On
 def patch_items(rows, kinds):
     try: patches = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gamepatch.json"), encoding="utf-8")).get("patches") or []
     except (OSError, ValueError): return []
+    # a stand-in carried over from the last list is rebuilt here, so it always carries the patch file's current stats
+    rows[:] = [r for r in rows if r[1] != 0]
     names, added = {r[0].lower() for r in rows}, []
     def kid(k):
         if k not in kinds: kinds.append(k)
