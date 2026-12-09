@@ -1,562 +1,13 @@
 {
- "at": 1796212666,
+ "at": 1796775748,
  "checked": {
-  "quests": 391,
-  "monsters": 108,
-  "maps_game": 337,
+  "quests": 8,
+  "monsters": 0,
   "maps": 0
  },
- "diff": [
-  {
-   "kind": "quest",
-   "id": 1002,
-   "field": "exp",
-   "ours": 2,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/1002"
-  },
-  {
-   "kind": "quest",
-   "id": 1002,
-   "field": "get",
-   "ours": {
-    "get": [
-     [
-      "Apple",
-      3
-     ]
-    ],
-    "get2": null
-   },
-   "source": [],
-   "url": "https://maplestory.io/api/MCW/1.2/quest/1002"
-  },
-  {
-   "kind": "quest",
-   "id": 10200,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/10200"
-  },
-  {
-   "kind": "quest",
-   "id": 80010,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/80010"
-  },
-  {
-   "kind": "quest",
-   "id": 80013,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/80013"
-  },
-  {
-   "kind": "quest",
-   "id": 80016,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/80016"
-  },
-  {
-   "kind": "quest",
-   "id": 80019,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/80019"
-  },
-  {
-   "kind": "quest",
-   "id": 80022,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/80022"
-  },
-  {
-   "kind": "quest",
-   "id": 80025,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/80025"
-  },
-  {
-   "kind": "quest",
-   "id": 500015,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/500015"
-  },
-  {
-   "kind": "quest",
-   "id": 506002,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506002"
-  },
-  {
-   "kind": "quest",
-   "id": 506004,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506004"
-  },
-  {
-   "kind": "quest",
-   "id": 506006,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506006"
-  },
-  {
-   "kind": "quest",
-   "id": 506008,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506008"
-  },
-  {
-   "kind": "quest",
-   "id": 506010,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506010"
-  },
-  {
-   "kind": "quest",
-   "id": 506012,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506012"
-  },
-  {
-   "kind": "quest",
-   "id": 506014,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506014"
-  },
-  {
-   "kind": "quest",
-   "id": 506016,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506016"
-  },
-  {
-   "kind": "quest",
-   "id": 506019,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506019"
-  },
-  {
-   "kind": "quest",
-   "id": 506020,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506020"
-  },
-  {
-   "kind": "quest",
-   "id": 506021,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506021"
-  },
-  {
-   "kind": "quest",
-   "id": 506022,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506022"
-  },
-  {
-   "kind": "quest",
-   "id": 506023,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506023"
-  },
-  {
-   "kind": "quest",
-   "id": 506024,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506024"
-  },
-  {
-   "kind": "quest",
-   "id": 506025,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506025"
-  },
-  {
-   "kind": "quest",
-   "id": 506026,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506026"
-  },
-  {
-   "kind": "quest",
-   "id": 506027,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506027"
-  },
-  {
-   "kind": "quest",
-   "id": 506028,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506028"
-  },
-  {
-   "kind": "quest",
-   "id": 506029,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506029"
-  },
-  {
-   "kind": "quest",
-   "id": 506030,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506030"
-  },
-  {
-   "kind": "quest",
-   "id": 506031,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506031"
-  },
-  {
-   "kind": "quest",
-   "id": 506032,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506032"
-  },
-  {
-   "kind": "quest",
-   "id": 506033,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506033"
-  },
-  {
-   "kind": "quest",
-   "id": 506034,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506034"
-  },
-  {
-   "kind": "quest",
-   "id": 506035,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506035"
-  },
-  {
-   "kind": "quest",
-   "id": 506102,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506102"
-  },
-  {
-   "kind": "quest",
-   "id": 506104,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506104"
-  },
-  {
-   "kind": "quest",
-   "id": 506106,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506106"
-  },
-  {
-   "kind": "quest",
-   "id": 506108,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506108"
-  },
-  {
-   "kind": "quest",
-   "id": 506110,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506110"
-  },
-  {
-   "kind": "quest",
-   "id": 506112,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506112"
-  },
-  {
-   "kind": "quest",
-   "id": 506114,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506114"
-  },
-  {
-   "kind": "quest",
-   "id": 506116,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506116"
-  },
-  {
-   "kind": "quest",
-   "id": 506118,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506118"
-  },
-  {
-   "kind": "quest",
-   "id": 506119,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506119"
-  },
-  {
-   "kind": "quest",
-   "id": 506120,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506120"
-  },
-  {
-   "kind": "quest",
-   "id": 506121,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506121"
-  },
-  {
-   "kind": "quest",
-   "id": 506122,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506122"
-  },
-  {
-   "kind": "quest",
-   "id": 506123,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506123"
-  },
-  {
-   "kind": "quest",
-   "id": 506124,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506124"
-  },
-  {
-   "kind": "quest",
-   "id": 506125,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506125"
-  },
-  {
-   "kind": "quest",
-   "id": 506126,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506126"
-  },
-  {
-   "kind": "quest",
-   "id": 506127,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506127"
-  },
-  {
-   "kind": "quest",
-   "id": 506128,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506128"
-  },
-  {
-   "kind": "quest",
-   "id": 506129,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506129"
-  },
-  {
-   "kind": "quest",
-   "id": 506130,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506130"
-  },
-  {
-   "kind": "quest",
-   "id": 506131,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506131"
-  },
-  {
-   "kind": "quest",
-   "id": 506132,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506132"
-  },
-  {
-   "kind": "quest",
-   "id": 506133,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506133"
-  },
-  {
-   "kind": "quest",
-   "id": 506134,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506134"
-  },
-  {
-   "kind": "quest",
-   "id": 506135,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506135"
-  },
-  {
-   "kind": "quest",
-   "id": 506136,
-   "field": "rep",
-   "ours": 1,
-   "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/506136"
-  }
- ],
+ "diff": [],
  "new": [],
- "unconfirmed": [
-  {
-   "kind": "map",
-   "id": 10006160,
-   "field": "spawns",
-   "ours": {
-    "Rotten Mushroom": 15,
-    "Duskmander": 9,
-    "Zombie Lupin": 7,
-    "Zombie Mushroom": 6
-   },
-   "source": {
-    "game_spawn_points": {
-     "Duskmander": 9,
-     "Zombie Lupin": 7,
-     "Rotten Mushroom": 15
-    }
-   },
-   "url": [
-    "https://mapleclassic.wiki/index.php?title=Precipice_of_Darkness",
-    "https://maplestory.io/api/MCW/1.2/map/10006160"
-   ]
-  },
-  {
-   "kind": "map",
-   "id": 80003000,
-   "field": "spawns",
-   "ours": {
-    "Stirge": 4,
-    "Flyeye": 2,
-    "Goblin Fire": 2
-   },
-   "source": {
-    "game_spawn_points": {
-     "Goblin Fire": 1,
-     "Flyeye": 1
-    }
-   },
-   "url": [
-    "https://mapleclassic.wiki/index.php?title=Primrose_Hill",
-    "https://maplestory.io/api/MCW/1.2/map/80003000"
-   ]
-  }
- ],
+ "unconfirmed": [],
  "partial": true,
  "failed": [
   "wiki login",
@@ -568,9 +19,49 @@
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=monsters&fields=_pageName%3Dpage%2Cid%2Cname_en%2Clevel%2Chp%2Cexp%2Caccuracy%2Cavoidability%2Cphysical_defense%2Cmagic_defense%2Celement_weak%2Celement_resist%2Cvariant%2Creleased",
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=maps&fields=_pageName%3Dpage%2Cid%2Cname_en",
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=monster_spawns&fields=monster_id%2Cmap_id%2Cspawn_count%2Cvariant",
-  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=portals&fields=_pageName%3Dsrc%2Cto_map"
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=portals&fields=_pageName%3Dsrc%2Cto_map",
+  "https://maplestory.io/api/MCW/1.2/quest/1008",
+  "https://maplestory.io/api/MCW/1.2/quest/1009",
+  "https://maplestory.io/api/MCW/1.2/quest/1010",
+  "https://maplestory.io/api/MCW/1.2/quest/1011",
+  "https://maplestory.io/api/MCW/1.2/quest/1012",
+  "https://maplestory.io/api/MCW/1.2/quest/1013",
+  "https://maplestory.io/api/MCW/1.2/quest/1014",
+  "https://maplestory.io/api/MCW/1.2/quest/1015",
+  "https://maplestory.io/api/MCW/1.2/quest/1016",
+  "https://maplestory.io/api/MCW/1.2/quest/1017",
+  "https://maplestory.io/api/MCW/1.2/quest/1018",
+  "https://maplestory.io/api/MCW/1.2/quest/1019",
+  "https://maplestory.io/api/MCW/1.2/quest/7707",
+  "https://maplestory.io/api/MCW/1.2/quest/10000",
+  "https://maplestory.io/api/MCW/1.2/quest/10001",
+  "https://maplestory.io/api/MCW/1.2/quest/10002",
+  "https://maplestory.io/api/MCW/1.2/quest/10003",
+  "https://maplestory.io/api/MCW/1.2/quest/10004",
+  "https://maplestory.io/api/MCW/1.2/quest/10005",
+  "https://maplestory.io/api/MCW/1.2/quest/10006",
+  "https://maplestory.io/api/MCW/1.2/quest/10007",
+  "https://maplestory.io/api/MCW/1.2/quest/10008",
+  "https://maplestory.io/api/MCW/1.2/quest/10009",
+  "https://maplestory.io/api/MCW/1.2/quest/10010",
+  "https://maplestory.io/api/MCW/1.2/quest/10011",
+  "https://maplestory.io/api/MCW/1.2/quest/10100",
+  "https://maplestory.io/api/MCW/1.2/quest/10101",
+  "https://maplestory.io/api/MCW/1.2/quest/10102",
+  "https://maplestory.io/api/MCW/1.2/quest/10103",
+  "https://maplestory.io/api/MCW/1.2/quest/10104",
+  "https://maplestory.io/api/MCW/1.2/quest/10105",
+  "https://maplestory.io/api/MCW/1.2/quest/10106",
+  "https://maplestory.io/api/MCW/1.2/quest/10107",
+  "https://maplestory.io/api/MCW/1.2/quest/10108",
+  "https://maplestory.io/api/MCW/1.2/quest/10109",
+  "https://maplestory.io/api/MCW/1.2/quest/10110",
+  "https://maplestory.io/api/MCW/1.2/quest/10111",
+  "https://maplestory.io/api/MCW/1.2/quest/10112",
+  "https://maplestory.io/api/MCW/1.2/quest/10113",
+  "https://maplestory.io/api/MCW/1.2/quest/10114"
  ],
- "seconds": 534,
+ "seconds": 996,
  "sources": [
   "maplestory.io MCW game data",
   "MapleStory Classic Wiki (mapleclassic.wiki, CC BY-NC-SA 4.0)"
