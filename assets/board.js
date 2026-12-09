@@ -357,6 +357,9 @@
   function avatar(name, cls) { var a = el("span", "av" + (cls ? " " + cls : ""), (name || "?").replace(/[^A-Za-z0-9]/g, "").charAt(0).toUpperCase() || "?"); a.style.background = "hsl(" + hue(name || "") + " 55% 48%)"; a.setAttribute("aria-hidden", "true"); return a; }
 
   // ---------- the public item list: icons, classes, levels, and a dictionary for tidying names
+  // Dec 9 2026 update (v3.0.0), Nexon news 49578: name, level, kind, stats
+  var PATCH_ITEMS = [["Manhole Cover", 30, "Equip:Shield", { WDEF: 56 }], ["Kaiser", 45, "Equip:One-Handed Axe", { ATT: 65 }], ["Iron Truncheon", 45, "Equip:One-Handed Blunt Weapon", { ATT: 64 }],
+    ["Bardiche", 45, "Equip:Two-Handed Axe", { ATT: 65 }], ["Spiked Mace", 45, "Equip:Two-Handed Blunt", { ATT: 67 }], ["Heavenpiercer", 45, "Equip:Spear", { ATT: 67 }], ["Ascetic Path", 45, "Equip:Pole Arm", { ATT: 70 }]];
   var DB = {}, DBB = {}, DBK = [], DBN = 0, tieredCache = {};   // DBN: how many names the list holds, so hot paths never count the keys
   // what an NPC shop pays for the item (from the game data); a listing below this is money left on the table
   var VEND = {};
@@ -622,6 +625,16 @@
         // one name in the game data, two items in the shop window: each colour is its own item with its own price
         var cv = COLOURS[r[0]] && COLOURS[r[0]][r[1]];
         if (cv) { var vn = r[0] + " (" + cv + ")", vk = vn.toLowerCase(), vr = r.slice(); vr[0] = vn; if (!DB[vk]) { DB[vk] = vr; (DBB[vk.slice(0, 2)] || (DBB[vk.slice(0, 2)] = [])).push(vk); } }
+      });
+      // Equipment a game update added that the item list doesn't have yet, with the stats Nexon's patch notes give
+      // (tools/gamepatch.json "equipment"). A row here only stands in while the list has no item of that name, so
+      // Price by stat files each copy by its roll from the first listing instead of guessing the base from hovers.
+      // No game id (0, never asked for as an icon), no slot count (learned from hovers, as for any unlisted item).
+      NOICON[0] = 1;
+      PATCH_ITEMS.forEach(function (p) {
+        var k = p[0].toLowerCase(); if (DB[k]) return;
+        var ki = DBK.indexOf(p[2]); if (ki < 0) { DBK.push(p[2]); ki = DBK.length - 1; }
+        DB[k] = [p[0], 0, p[1], 0, 0, ki, 0, p[3]]; (DBB[k.slice(0, 2)] || (DBB[k.slice(0, 2)] = [])).push(k);
       });
       DBN = Object.keys(DB).length;
       ICONWAIT.splice(0).forEach(function (w) { loadIcon(w[0], w[1]); });
@@ -3677,6 +3690,7 @@
     // copies a floor dropped still get their box named, with the check flag
     return (L._pbs = { groups: groups, floor: floor, dropped: dropped, of: of });
   }
+  if (/[?&]pbsdebug=1/.test(location.search)) window.__base = function (n) { return { base: fullBase(n), weapon: isWeapon(n), kind: subKind(n), icon: iconSrcs(n) }; };
   if (/[?&]pbsdebug=1/.test(location.search)) window.__pbsNames = function () { return D.list.filter(function (i) { return i.equip; }).map(function (i) { return i.item; }); };
   if (/[?&]pbsdebug=1/.test(location.search)) window.__pbs = function (n) { var i = D.byName[n]; if (/[?&]pbsfresh=1/.test(location.search)) i._lad = null; var L = ladderOf(i); return { base: fullBase(n), m: statModel(i, L), raw: [].concat(i.sales, i.buy).filter(function (l) { return l.x; }).map(function (l) { return { u: l.u, x: l.x, s: l.s, sold: i.sales.indexOf(l) >= 0 }; }) }; };
   function missKey(i, L, xx) { var b = fullBase(i.item).s, k = L.wep ? L.key : b.CRITDMG > 0 ? "CRITDMG" : b.CRIT > 0 ? "CRIT" : null; return !!(k && typeof xx[k] !== "number"); }

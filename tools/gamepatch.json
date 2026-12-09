@@ -1428,7 +1428,60 @@
     "Mokbi, Tobi and Steely drop from more monsters; some drop rates lowered on monsters with faster respawns",
     "Weaponcrafting: Fireman's Axe and War Hammer at level 6, Blue Counter and Jacker at level 8",
     "House furniture limit 30 to 50; Omok and Match Cards at home; chest and safe fees 100 to 80 or 60"
-   ]
+   ],
+   "items": {
+    "Equip:Pole Arm": [
+     "Sky Snowboard",
+     "Aqua Snowboard",
+     "Silver Snowboard"
+    ],
+    "Use:Food and Drink": [
+     "Hot Chocolate",
+     "Christmas Candy",
+     "Gingerbread Man Cookie",
+     "Gingerbread Woman Cookie",
+     "Snow Cake Piece",
+     "Maplemas Ham",
+     "Hot Coffee",
+     "Amazing Hot Chocolate",
+     "Roasted Chestnut",
+     "Roasted Sweet Potato",
+     "Alaskan Ice Candy"
+    ],
+    "Use:Consumable": [
+     "Small Firework",
+     "Big Firework"
+    ],
+    "Use:Transformation": [
+     "Snowman Transformation"
+    ],
+    "Use:Other": [
+     "Magic Christmas Socks",
+     "Maplemas Furniture Box",
+     "Maple Claws' Gift Box",
+     "Winter Box"
+    ],
+    "Setup:Furniture": [
+     "Checkered Rocker",
+     "Maplemas Chandelier",
+     "Maplemas Lightbulb Tree",
+     "Maplemas Tree Garland",
+     "Maplemas Wooden Doll (Santa)",
+     "Maplemas Wooden Doll (Reindeer)",
+     "Maplemas Wooden Doll (Snowman)",
+     "Potted Poinsettia",
+     "Winter Snow Globe",
+     "Zelya's Bronze Statue",
+     "Zelya's Golden Statue",
+     "Zelya's Platinum Statue"
+    ],
+    "Setup:Decoration": [
+     "Red-Ribboned Gift Box",
+     "Blue-Ribboned Gift Box",
+     "Yellow-Ribboned Gift Box"
+    ]
+   },
+   "items_note": "Names of tradable items in Nexon's v3.0.0 notes that the item list lacked on Dec 9, so scanners (which learn names from the item list once a day) can read them in shops. Kind is the nearest one the list already uses for that sort of item; no game id (0) until the game files have them. Left out because the notes spell the name two ways or don't show it as an item: Red-Nose Gift Box, Rudolph's Horn (kind unknown), the three Gift Box Ornaments, Mysterious Loveletter."
   }
  ],
  "npcs": {
