@@ -357,9 +357,12 @@
   function avatar(name, cls) { var a = el("span", "av" + (cls ? " " + cls : ""), (name || "?").replace(/[^A-Za-z0-9]/g, "").charAt(0).toUpperCase() || "?"); a.style.background = "hsl(" + hue(name || "") + " 55% 48%)"; a.setAttribute("aria-hidden", "true"); return a; }
 
   // ---------- the public item list: icons, classes, levels, and a dictionary for tidying names
-  // Dec 9 2026 update (v3.0.0), Nexon news 49578: name, level, kind, stats
-  var PATCH_ITEMS = [["Manhole Cover", 30, "Equip:Shield", { WDEF: 56 }], ["Kaiser", 45, "Equip:One-Handed Axe", { ATT: 65 }], ["Iron Truncheon", 45, "Equip:One-Handed Blunt Weapon", { ATT: 64 }],
-    ["Bardiche", 45, "Equip:Two-Handed Axe", { ATT: 65 }], ["Spiked Mace", 45, "Equip:Two-Handed Blunt", { ATT: 67 }], ["Heavenpiercer", 45, "Equip:Spear", { ATT: 67 }], ["Ascetic Path", 45, "Equip:Pole Arm", { ATT: 70 }]];
+  // Dec 9 2026 update (v3.0.0): name, level, kind, stats. Attack and defense from Nexon's notes (news 49578); slots,
+  // speed and the snowboards from the v3.0.0 client. Same rows as tools/gamepatch.json "equipment".
+  var PATCH_ITEMS = [["Manhole Cover", 30, "Equip:Shield", { WDEF: 56, SLOTS: 7 }], ["Kaiser", 45, "Equip:One-Handed Axe", { ATT: 65, SLOTS: 7, ASPD: 5 }],
+    ["Iron Truncheon", 45, "Equip:One-Handed Blunt Weapon", { ATT: 64, SLOTS: 7, ASPD: 5 }], ["Bardiche", 45, "Equip:Two-Handed Axe", { ATT: 65, SLOTS: 7, ASPD: 5 }],
+    ["Spiked Mace", 45, "Equip:Two-Handed Blunt", { ATT: 67, SLOTS: 7, ASPD: 6 }], ["Heavenpiercer", 45, "Equip:Spear", { ATT: 67, SLOTS: 7, ASPD: 7 }], ["Ascetic Path", 45, "Equip:Pole Arm", { ATT: 70, SLOTS: 7, ASPD: 8 }],
+    ["Sky Snowboard", 0, "Equip:Pole Arm", { ATT: 18 }], ["Aqua Snowboard", 12, "Equip:Pole Arm", { ATT: 30 }], ["Silver Snowboard", 24, "Equip:Pole Arm", { ATT: 42 }]];
   var DB = {}, DBB = {}, DBK = [], DBN = 0, tieredCache = {};   // DBN: how many names the list holds, so hot paths never count the keys
   // what an NPC shop pays for the item (from the game data); a listing below this is money left on the table
   var VEND = {};
@@ -632,7 +635,8 @@
       // No game id (0, never asked for as an icon), no slot count (learned from hovers, as for any unlisted item).
       NOICON[0] = 1;
       PATCH_ITEMS.forEach(function (p) {
-        var k = p[0].toLowerCase(); if (DB[k]) return;
+        var k = p[0].toLowerCase(); if (DB[k] && DB[k][1]) return;   // the real item is in the list
+        if (DB[k]) { DB[k] = DB[k].slice(0, 7).concat([Object.assign({}, DB[k][7] || {}, p[3])]); return; }   // the list's own stand-in row: same stats, whichever is newer
         var ki = DBK.indexOf(p[2]); if (ki < 0) { DBK.push(p[2]); ki = DBK.length - 1; }
         DB[k] = [p[0], 0, p[1], 0, 0, ki, 0, p[3]]; (DBB[k.slice(0, 2)] || (DBB[k.slice(0, 2)] = [])).push(k);
       });

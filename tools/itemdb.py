@@ -212,7 +212,7 @@ def patch_items(rows, kinds):
     for p in patches:
         for name, e in (p.get("equipment") or {}).items():
             if name.lower() in names or e.get("kind") not in PKIND: continue
-            st = {k: int(e[k]) for k in ("ATT", "MATT", "WDEF") if e.get(k)}
+            st = {k: int(e[k]) for k in ("ATT", "MATT", "WDEF", "SLOTS", "ASPD") if e.get(k)}
             rows.append([name, 0, int(e.get("lv") or 0), 0, 0, kid(PKIND[e["kind"]]), 0] + ([st] if st else [])); names.add(name.lower()); added.append(name)
         for kind, lst in (p.get("items") or {}).items():
             for name in lst:

@@ -15,6 +15,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   for (const [n, e] of Object.entries(patch)) {
     const g = got[n], k = e.ATT ? "ATT" : "WDEF";
     ok(n + ": base " + k + " " + e[k] + " as Nexon's notes give it", g.base.s[k] === e[k] && g.base.src[k] === "data", JSON.stringify(g.base.s));
+    if (e.SLOTS) ok(n + ": " + e.SLOTS + " slots", g.base.s.SLOTS === e.SLOTS, JSON.stringify(g.base.s));
     ok(n + ": " + (e.ATT ? "prices as a weapon" : "prices as a shield"), e.ATT ? g.weapon : !g.weapon && g.kind === "Shield", g.kind);
     ok(n + ": no icon is asked for under a made-up id", !g.icon.some((u) => /\/0(\.png|\/icon)/.test(u)), g.icon.join(" "));
   }

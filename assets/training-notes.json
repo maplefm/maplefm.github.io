@@ -244,7 +244,7 @@
   {
    "name": "December 9 update: Hearth and Hollow",
    "since": "2026-12-09",
-   "note": "Lucky Seven 50% to 130% (was 60% to 140%), Cold Beam 120 to 180, Holy Arrow 110 to 170 and Page Final Attack 280% to 370% are in the training numbers. One-handed swords, axes and blunt weapons and crossbows also do more damage, but Nexon gave no number, so those ranks still use the old one. Monsters respawn faster for Tauromacis, Taurospear and Cold Eye at Sanctuary Entrance, Wild Kargo, Stone Golem at The Breathing Rock and Red Drake at Dangerous Valley II, and 22 maps hunt better; no numbers for those yet either.",
+   "note": "Lucky Seven 50% to 130% (was 60% to 140%), Cold Beam 120 to 180, Holy Arrow 110 to 170 and Page Final Attack 280% to 370% are in the training numbers. So are the weapon changes: one-handed swords hit about 11% harder on the multiplier (1.8 to 2.0), one-handed axes and blunt weapons 2.4 to 2.6 a swing and 1.2 to 1.4 a stab, crossbows 2.5 to 2.7. Monsters respawn faster for Tauromacis, Taurospear and Cold Eye at Sanctuary Entrance, Wild Kargo, Stone Golem at The Breathing Rock and Red Drake at Dangerous Valley II, and 22 maps hunt better; the ranks for those maps wait on the new spawn numbers.",
    "until": "2027-01-09"
   },
   {
@@ -256,7 +256,7 @@
   {
    "name": "King Clang",
    "since": "2026-12-09",
-   "note": "Level 50 field boss at Florina Beach, on the new map The King's Sandbar.",
+   "note": "Level 50 field boss at Florina Beach, on the new map The King's Sandbar (through Hot Sand and Scorching Sand). One spawn, about every hour. Two forms: the first has 13,410 HP and gives no EXP, the second has 53,640 HP and gives 532 EXP. Weak to lightning.",
    "until": "2027-01-09"
   },
   {
@@ -268,7 +268,7 @@
   {
    "name": "Star recharge costs went up",
    "since": "2026-12-09",
-   "note": "Subi 500 (was 300), Wolbi 700, Mokbi 1,000, Wooden Top 1,000, Kumbi 1,200, Icicle 1,200, Tobi 1,500, Steely 1,800, Ilbi 2,200 (was 900) mesos. Mokbi, Tobi and Steely now drop from more monsters.",
+   "note": "Subi 500 (was 300), Wolbi 700, Mokbi 1,000, Wooden Top 1,000, Kumbi 1,200, Icicle 1,200, Tobi 1,500, Steely 1,800, Ilbi 2,200 (was 900) and Hwabi 2,500 (was 1,000) mesos. Snowball went down to 700. Mokbi, Tobi and Steely now drop from more monsters.",
    "until": "2027-01-09"
   },
   {

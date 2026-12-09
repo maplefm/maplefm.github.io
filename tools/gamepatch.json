@@ -1236,8 +1236,7 @@
     "Steal (4201002)": "attack power 5 to 35 becomes 5 to 20: no per-level table",
     "Rush (1101005, 1201005, 1301005)": "distance 130 to 150 becomes 140 to 160, usable with a dagger for Fighter and Page: distance is not in the skill tables the site uses",
     "Final Attack: Spear and Polearm": "HP recovery 15% to 10% of max HP with a 30 second cooldown on the heal",
-    "Critical Recovery, Nimble Recovery": "MP recovery removed",
-    "Weapon multipliers": "one-handed swords, axes and blunt weapons and crossbows do more damage; Nexon gives no number, so the damage model (assets/classic-dmg.js WMULT, RANGED 2.5) still uses the old ones"
+    "Critical Recovery, Nimble Recovery": "MP recovery removed"
    },
    "recharge": {
     "Subi Throwing Stars": [
@@ -1275,6 +1274,14 @@
     "Ilbi Throwing Stars": [
      900,
      2200
+    ],
+    "Hwabi Throwing Stars": [
+     1000,
+     2500
+    ],
+    "Snowball": [
+     1000,
+     700
     ]
    },
    "equipment": {
@@ -1282,7 +1289,8 @@
      "kind": "Shield",
      "lv": 30,
      "job": "Warrior, Thief",
-     "WDEF": 56
+     "WDEF": 56,
+     "SLOTS": 7
     },
     "Kaiser": {
      "kind": "One-Handed Axe",
@@ -1290,7 +1298,9 @@
      "str": 90,
      "dex": 40,
      "speed": "Fast",
-     "ATT": 65
+     "ATT": 65,
+     "SLOTS": 7,
+     "ASPD": 5
     },
     "Iron Truncheon": {
      "kind": "One-Handed Blunt Weapon",
@@ -1298,7 +1308,9 @@
      "str": 90,
      "dex": 40,
      "speed": "Fast",
-     "ATT": 64
+     "ATT": 64,
+     "SLOTS": 7,
+     "ASPD": 5
     },
     "Bardiche": {
      "kind": "Two-Handed Axe",
@@ -1306,7 +1318,9 @@
      "str": 95,
      "dex": 45,
      "speed": "Fast",
-     "ATT": 65
+     "ATT": 65,
+     "SLOTS": 7,
+     "ASPD": 5
     },
     "Spiked Mace": {
      "kind": "Two-Handed Blunt Weapon",
@@ -1314,7 +1328,9 @@
      "str": 95,
      "dex": 45,
      "speed": "Average",
-     "ATT": 67
+     "ATT": 67,
+     "SLOTS": 7,
+     "ASPD": 6
     },
     "Heavenpiercer": {
      "kind": "Spear",
@@ -1322,7 +1338,9 @@
      "str": 95,
      "dex": 45,
      "speed": "Slow",
-     "ATT": 67
+     "ATT": 67,
+     "SLOTS": 7,
+     "ASPD": 7
     },
     "Ascetic Path": {
      "kind": "Polearm",
@@ -1330,10 +1348,27 @@
      "str": 95,
      "dex": 45,
      "speed": "Slow",
-     "ATT": 70
+     "ATT": 70,
+     "SLOTS": 7,
+     "ASPD": 8
+    },
+    "Sky Snowboard": {
+     "kind": "Polearm",
+     "lv": 0,
+     "ATT": 18
+    },
+    "Aqua Snowboard": {
+     "kind": "Polearm",
+     "lv": 12,
+     "ATT": 30
+    },
+    "Silver Snowboard": {
+     "kind": "Polearm",
+     "lv": 24,
+     "ATT": 42
     }
    },
-   "equipment_note": "Stats as Nexon's notes give them. No game id, slot count or NPC price is given; Firefly Earrings (party quest reward) was already in the item list.",
+   "equipment_note": "Attack, defense, level and speed word as Nexon's notes give them. Slot counts, speed numbers and the three snowboards' level and attack are from the v3.0.0 client. No game id or NPC price yet; Firefly Earrings (party quest reward) was already in the item list.",
    "maps_better": [
     "Remains <Cliff>",
     "Remains <Tomb> II",
@@ -1430,11 +1465,6 @@
     "House furniture limit 30 to 50; Omok and Match Cards at home; chest and safe fees 100 to 80 or 60"
    ],
    "items": {
-    "Equip:Pole Arm": [
-     "Sky Snowboard",
-     "Aqua Snowboard",
-     "Silver Snowboard"
-    ],
     "Use:Food and Drink": [
      "Hot Chocolate",
      "Christmas Candy",
@@ -1473,15 +1503,153 @@
      "Winter Snow Globe",
      "Zelya's Bronze Statue",
      "Zelya's Golden Statue",
-     "Zelya's Platinum Statue"
+     "Zelya's Platinum Statue",
+     "Conch Shell Ceiling Lamp"
     ],
     "Setup:Decoration": [
      "Red-Ribboned Gift Box",
      "Blue-Ribboned Gift Box",
      "Yellow-Ribboned Gift Box"
+    ],
+    "Use:Potion": [
+     "Blessing of the Shining Flower"
     ]
    },
-   "items_note": "Names of tradable items in Nexon's v3.0.0 notes that the item list lacked on Dec 9, so scanners (which learn names from the item list once a day) can read them in shops. Kind is the nearest one the list already uses for that sort of item; no game id (0) until the game files have them. Left out because the notes spell the name two ways or don't show it as an item: Red-Nose Gift Box, Rudolph's Horn (kind unknown), the three Gift Box Ornaments, Mysterious Loveletter."
+   "items_note": "Names of tradable items in Nexon's v3.0.0 notes that the item list lacked on Dec 9, so scanners (which learn names from the item list once a day) can read them in shops. Kind is the nearest one the list already uses for that sort of item; no game id (0) until the game files have them. Left out because the notes spell the name two ways or don't show it as an item: Red-Nose Gift Box, Rudolph's Horn (kind unknown), the three Gift Box Ornaments, Mysterious Loveletter.",
+   "client": {
+    "about": "Read from the v3.0.0 client on Dec 9 2026, for what Nexon's notes leave out. Replaced by the game files once maplestory.io serves this version.",
+    "weapon_multipliers": {
+     "1H Sword": [
+      [
+       1.8,
+       1.8
+      ],
+      [
+       2.0,
+       2.0
+      ]
+     ],
+     "1H Axe": [
+      [
+       2.4,
+       1.2
+      ],
+      [
+       2.6,
+       1.4
+      ]
+     ],
+     "1H Blunt": [
+      [
+       2.4,
+       1.2
+      ],
+      [
+       2.6,
+       1.4
+      ]
+     ],
+     "Wand": [
+      [
+       1.8,
+       1.8
+      ],
+      [
+       2.0,
+       2.0
+      ]
+     ],
+     "Staff": [
+      [
+       1.8,
+       1.8
+      ],
+      [
+       2.0,
+       2.0
+      ]
+     ],
+     "Crossbow": [
+      2.5,
+      2.7
+     ],
+     "unchanged": "2H Sword, 2H Axe, 2H Blunt, Spear, Polearm, Dagger, Bow, Claw",
+     "applied": "assets/classic-dmg.js WMULT and RANGED"
+    },
+    "boss": {
+     "King Clang": {
+      "forms": 2,
+      "first": {
+       "lv": 50,
+       "hp": 13410,
+       "exp": 0,
+       "wdef": 100,
+       "mdef": 100,
+       "avoid": 13
+      },
+      "second": {
+       "lv": 50,
+       "hp": 53640,
+       "exp": 532,
+       "wdef": 20,
+       "mdef": 10,
+       "avoid": 35
+      },
+      "weak": "lightning",
+      "spawn": "one at The King's Sandbar, every hour",
+      "note": "only the second form gives EXP and counts for quests; under 80% HP it heals monsters 700 every 30 seconds and summons 2 Lorang and 3 Clang every 15 seconds, up to 30"
+     },
+     "Darkwood (The Road Home)": {
+      "lv": 50,
+      "hp": 120690,
+      "exp": 5320,
+      "weak": "fire",
+      "resists": "lightning"
+     },
+     "Black Sack bosses": "+20,000 HP each (Mano 27,420, King Slime 36,820, Mushmom 54,440, Zombie Mushmom 86,640, Rotten Mushmom 106,400, Jr. Balrog 345,400); field bosses unchanged"
+    },
+    "skills": {
+     "Steal": "attack bonus 10 at level 10, 15 at 20, 20 at 30",
+     "Amazon's Judgement": "level 19 96% to 98%, level 20 stays 100%; the gain is at low levels",
+     "Threaten": "hits up to 6 monsters (was 4)",
+     "Power Knockback": "level 8 damage 170% to 140%; range is a fixed box, 130 wide at levels 1 to 7 and 150 at 8 to 15"
+    },
+    "respawn": "Tauromacis, Taurospear, Cold Eye, Wild Kargo, Stone Golem and Red Drake lost their special timers and respawn like normal monsters. Sleepy Dungeon III's Jr. Boogie 3 hours to 3 minutes; Fairies 3 minutes, Jr. Boogies 5 minutes.",
+    "map_rates_seen": {
+     "Dangerous Croko I": [
+      1.0,
+      0.7
+     ],
+     "Dangerous Croko II": [
+      1.0,
+      0.8
+     ],
+     "Sleepy Dungeon III": [
+      0.5,
+      0.6
+     ],
+     "East Rocky Mountain VII": [
+      0.8,
+      0.9
+     ],
+     "The Cave of Evil Eye IV": [
+      1.1,
+      1.2
+     ],
+     "note": "spawn points also changed on these maps and the new counts per monster are not known, so no map's training math changed"
+    },
+    "items": {
+     "Zelya's antenna hats": "Blossom, Moonlight, Sprout and Moss Antennae need level 48 (was 45)",
+     "tradable now": "Christmas Recharger Chairs (30 HP every 10 seconds, no MP), Red Snail, Orange Mushroom and Ribbon Pig Daydreams"
+    },
+    "quests": {
+     "Defeat King Clang!": "level 49, from Riel at Florina Beach: 61,500 EXP, 7,675 mesos, Fame +3 and an Earring Crit. Damage Scroll: Chaos in total",
+     "The Road Home": "Zelya, level 41: 8,670 EXP and an Earring Crit. Damage Scroll: Greater or Earring Evasion Scroll: Greater",
+     "Light for the Road": "Moss Firefly, level 41: 3 Glowing Pollen for 8,670 EXP and 3 Speed Potions",
+     "A Summons from Guild Headquarters": "level 25, Phil to Mariel: 2,142 EXP and 5 Return Scrolls"
+    },
+    "pq": "The Road Home has 9 maps: Down and Down, Deep Burrow, Crossroads of Corruption, The Tricolor Halls, The Dimlit Path, The Abandoned House (Darkwood), Zelya's Home, The Hidden Hollow (bonus), Road's End"
+   }
   }
  ],
  "npcs": {
