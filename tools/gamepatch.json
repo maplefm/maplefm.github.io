@@ -848,6 +848,587 @@
     }
    },
    "map_rate_fixed_note": "Nexon's v2.1.0 notes say these 12 maps' spawn rates were lower than intended since Nov 18 and are fixed, without a number. Each is one of the 27 maps v2.0.0 cut; the rate before the cut (MetaRoad's client database, matching the MCW/1 game files) is used as the fixed rate, and the map pages say Nexon gave no number. Confirm by counting monsters up in game; replace with the real rate once the game files or Nexon publish it."
+  },
+  {
+   "version": "3.0.0",
+   "date": "2026-12-09",
+   "source": "https://www.nexon.com/maplestory/news/update/49578/december-update-hearth-and-hollow-patch-notes",
+   "about": "Hearth and Hollow. Read from Nexon's notes (news 49578, posted Dec 8) on Dec 9 2026 while maplestory.io still served MCW 1.2. Skills below are the changes Nexon states as a range whose two ends moved by the same amount, so every level moves by that amount (as Poison Breath did in 1.1.0); each applies only while the game files hold the old table.",
+   "skills": {
+    "4001003": {
+     "name": "Lucky Seven",
+     "d": [
+      [
+       60,
+       64,
+       68,
+       72,
+       76,
+       80,
+       84,
+       88,
+       92,
+       96,
+       100,
+       104,
+       108,
+       112,
+       116,
+       120,
+       124,
+       128,
+       132,
+       140
+      ],
+      [
+       50,
+       54,
+       58,
+       62,
+       66,
+       70,
+       74,
+       78,
+       82,
+       86,
+       90,
+       94,
+       98,
+       102,
+       106,
+       110,
+       114,
+       118,
+       122,
+       130
+      ]
+     ]
+    },
+    "2201003": {
+     "name": "Cold Beam",
+     "m": [
+      [
+       110,
+       112,
+       114,
+       116,
+       118,
+       120,
+       122,
+       124,
+       126,
+       128,
+       130,
+       132,
+       134,
+       136,
+       138,
+       140,
+       142,
+       144,
+       146,
+       148,
+       150,
+       152,
+       154,
+       156,
+       158,
+       160,
+       162,
+       164,
+       166,
+       170
+      ],
+      [
+       120,
+       122,
+       124,
+       126,
+       128,
+       130,
+       132,
+       134,
+       136,
+       138,
+       140,
+       142,
+       144,
+       146,
+       148,
+       150,
+       152,
+       154,
+       156,
+       158,
+       160,
+       162,
+       164,
+       166,
+       168,
+       170,
+       172,
+       174,
+       176,
+       180
+      ]
+     ]
+    },
+    "2301004": {
+     "name": "Holy Arrow",
+     "m": [
+      [
+       100,
+       102,
+       104,
+       106,
+       108,
+       110,
+       112,
+       114,
+       116,
+       118,
+       120,
+       122,
+       124,
+       126,
+       128,
+       130,
+       132,
+       134,
+       136,
+       138,
+       140,
+       142,
+       144,
+       146,
+       148,
+       150,
+       152,
+       154,
+       156,
+       160
+      ],
+      [
+       110,
+       112,
+       114,
+       116,
+       118,
+       120,
+       122,
+       124,
+       126,
+       128,
+       130,
+       132,
+       134,
+       136,
+       138,
+       140,
+       142,
+       144,
+       146,
+       148,
+       150,
+       152,
+       154,
+       156,
+       158,
+       160,
+       162,
+       164,
+       166,
+       170
+      ]
+     ]
+    },
+    "1201000": {
+     "name": "Final Attack: Sword",
+     "d": [
+      [
+       270,
+       273,
+       276,
+       279,
+       282,
+       285,
+       288,
+       291,
+       294,
+       297,
+       300,
+       303,
+       306,
+       309,
+       312,
+       315,
+       318,
+       321,
+       324,
+       327,
+       330,
+       333,
+       336,
+       339,
+       342,
+       345,
+       348,
+       351,
+       354,
+       360
+      ],
+      [
+       280,
+       283,
+       286,
+       289,
+       292,
+       295,
+       298,
+       301,
+       304,
+       307,
+       310,
+       313,
+       316,
+       319,
+       322,
+       325,
+       328,
+       331,
+       334,
+       337,
+       340,
+       343,
+       346,
+       349,
+       352,
+       355,
+       358,
+       361,
+       364,
+       370
+      ]
+     ]
+    },
+    "1201001": {
+     "name": "Final Attack: Blunt Weapon",
+     "d": [
+      [
+       270,
+       273,
+       276,
+       279,
+       282,
+       285,
+       288,
+       291,
+       294,
+       297,
+       300,
+       303,
+       306,
+       309,
+       312,
+       315,
+       318,
+       321,
+       324,
+       327,
+       330,
+       333,
+       336,
+       339,
+       342,
+       345,
+       348,
+       351,
+       354,
+       360
+      ],
+      [
+       280,
+       283,
+       286,
+       289,
+       292,
+       295,
+       298,
+       301,
+       304,
+       307,
+       310,
+       313,
+       316,
+       319,
+       322,
+       325,
+       328,
+       331,
+       334,
+       337,
+       340,
+       343,
+       346,
+       349,
+       352,
+       355,
+       358,
+       361,
+       364,
+       370
+      ]
+     ]
+    },
+    "1100001": {
+     "name": "Axe Mastery",
+     "p": [
+      [
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11,
+       12,
+       13,
+       14,
+       15,
+       16,
+       17,
+       18,
+       19,
+       20,
+       21,
+       22,
+       23,
+       25
+      ],
+      [
+       20,
+       21,
+       22,
+       23,
+       24,
+       25,
+       26,
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34,
+       35,
+       36,
+       37,
+       38,
+       40
+      ]
+     ]
+    }
+   },
+   "skills_not_applied": {
+    "Amazon's Judgement (3100001, 3200001)": "crit chance 60% to 100% becomes 80% to 100% over 20 levels: the ends moved by different amounts and Nexon gives no per-level table",
+    "Power Knockback (3001003)": "enemies hit 2 to 4 becomes 3 to 6, knockback 140 to 170 becomes 160 to 180, more range: no per-level table (the game files hold 140 to 200 for the distance, which is not Nexon's old range)",
+    "Steal (4201002)": "attack power 5 to 35 becomes 5 to 20: no per-level table",
+    "Rush (1101005, 1201005, 1301005)": "distance 130 to 150 becomes 140 to 160, usable with a dagger for Fighter and Page: distance is not in the skill tables the site uses",
+    "Final Attack: Spear and Polearm": "HP recovery 15% to 10% of max HP with a 30 second cooldown on the heal",
+    "Critical Recovery, Nimble Recovery": "MP recovery removed",
+    "Weapon multipliers": "one-handed swords, axes and blunt weapons and crossbows do more damage; Nexon gives no number, so the damage model (assets/classic-dmg.js WMULT, RANGED 2.5) still uses the old ones"
+   },
+   "recharge": {
+    "Subi Throwing Stars": [
+     300,
+     500
+    ],
+    "Wolbi Throwing Stars": [
+     400,
+     700
+    ],
+    "Mokbi Throwing Stars": [
+     500,
+     1000
+    ],
+    "Wooden Top": [
+     500,
+     1000
+    ],
+    "Kumbi Throwing Stars": [
+     600,
+     1200
+    ],
+    "Icicle": [
+     600,
+     1200
+    ],
+    "Tobi Throwing Stars": [
+     700,
+     1500
+    ],
+    "Steely Throwing Knives": [
+     800,
+     1800
+    ],
+    "Ilbi Throwing Stars": [
+     900,
+     2200
+    ]
+   },
+   "equipment": {
+    "Manhole Cover": {
+     "kind": "Shield",
+     "lv": 30,
+     "job": "Warrior, Thief",
+     "WDEF": 56
+    },
+    "Kaiser": {
+     "kind": "One-Handed Axe",
+     "lv": 45,
+     "str": 90,
+     "dex": 40,
+     "speed": "Fast",
+     "ATT": 65
+    },
+    "Iron Truncheon": {
+     "kind": "One-Handed Blunt Weapon",
+     "lv": 45,
+     "str": 90,
+     "dex": 40,
+     "speed": "Fast",
+     "ATT": 64
+    },
+    "Bardiche": {
+     "kind": "Two-Handed Axe",
+     "lv": 45,
+     "str": 95,
+     "dex": 45,
+     "speed": "Fast",
+     "ATT": 65
+    },
+    "Spiked Mace": {
+     "kind": "Two-Handed Blunt Weapon",
+     "lv": 45,
+     "str": 95,
+     "dex": 45,
+     "speed": "Average",
+     "ATT": 67
+    },
+    "Heavenpiercer": {
+     "kind": "Spear",
+     "lv": 45,
+     "str": 95,
+     "dex": 45,
+     "speed": "Slow",
+     "ATT": 67
+    },
+    "Ascetic Path": {
+     "kind": "Polearm",
+     "lv": 45,
+     "str": 95,
+     "dex": 45,
+     "speed": "Slow",
+     "ATT": 70
+    }
+   },
+   "equipment_note": "Stats as Nexon's notes give them. No game id, slot count or NPC price is given; Firefly Earrings (party quest reward) was already in the item list.",
+   "maps_better": [
+    "Remains <Cliff>",
+    "Remains <Tomb> II",
+    "Remains <Tomb> IV",
+    "Golem's Temple I",
+    "The Entrance of Golem's Temple",
+    "Decayed Tunnel II",
+    "Lorang and Clang",
+    "Perilous Descent II",
+    "Wild Kargo's Area",
+    "Drake's Meal Table",
+    "Sleepy Dungeon V",
+    "The Breathing Rock",
+    "Dangerous Croko I",
+    "Dangerous Croko II",
+    "Lorang Lorang Lorang",
+    "Dangerous Valley II",
+    "Sleepy Dungeon III",
+    "Precipice of Darkness",
+    "Primeval Forest I",
+    "The Faded Canopy",
+    "East Rocky Mountain VII",
+    "Monkey Swamp III"
+   ],
+   "maps_worse": [
+    "Primeval Forest II",
+    "Perilous Descent III",
+    "Dilapidated Tomb"
+   ],
+   "maps_new": [
+    "Rotting Shaft I",
+    "Rotting Shaft II",
+    "Scorching Sand",
+    "The King's Sandbar"
+   ],
+   "respawn_faster": {
+    "Tauromacis": [
+     "Sanctuary Entrance I",
+     "Sanctuary Entrance II",
+     "Sanctuary Entrance III",
+     "Sanctuary Entrance IV"
+    ],
+    "Taurospear": [
+     "Sanctuary Entrance III",
+     "Sanctuary Entrance IV"
+    ],
+    "Cold Eye": [
+     "Sanctuary Entrance III",
+     "Sanctuary Entrance IV"
+    ],
+    "Wild Kargo": [
+     "Wild Kargo's Area",
+     "Drake's Meal Table"
+    ],
+    "Stone Golem": [
+     "The Breathing Rock"
+    ],
+    "Red Drake": [
+     "Dangerous Valley II"
+    ]
+   },
+   "maps_note": "Nexon names the maps and monsters and gives no numbers. Nothing in the training math changes until the game files or another allowed source has them; the map pages say the map changed.",
+   "pq": {
+    "The Road Home": {
+     "lv": 41,
+     "party": "3 to 4",
+     "minutes": 45,
+     "stages": 5,
+     "start": "Moss Firefly, The Faded Threshold",
+     "needs": "Light for the Road",
+     "channels": {
+      "Windia": "10 to 14",
+      "Zenith": "5 to 6"
+     }
+    },
+    "Kerning City Party Quest": {
+     "channels": {
+      "Windia": "3 to 9",
+      "Zenith": "3 to 4"
+     }
+    }
+   },
+   "boss": {
+    "King Clang": {
+     "lv": 50,
+     "map": "The King's Sandbar",
+     "region": "Florina Beach"
+    }
+   },
+   "other": [
+    "Black Sack monsters stay 15 minutes (was 5)",
+    "Mokbi, Tobi and Steely drop from more monsters; some drop rates lowered on monsters with faster respawns",
+    "Weaponcrafting: Fireman's Axe and War Hammer at level 6, Blue Counter and Jacker at level 8",
+    "House furniture limit 30 to 50; Omok and Match Cards at home; chest and safe fees 100 to 80 or 60"
+   ]
   }
  ],
  "npcs": {
