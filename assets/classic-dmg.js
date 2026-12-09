@@ -55,9 +55,12 @@
   function jobName(s) { if (!s) return ""; s = String(s).trim(); if (JOBS[s]) return s; if (JOB_ALIAS[s]) return JOB_ALIAS[s]; var k = Object.keys(JOBS).filter(function (j) { return j.toLowerCase() === s.toLowerCase(); })[0]; return k || ""; }
 
   // weapon multiplier on the primary stat. Ordinary attacks roll 60% swing, 40% stab.
-  var WMULT = { "1H Sword": [1.8, 1.8], "2H Sword": [2.5, 2.5], "1H Axe": [2.4, 1.2], "1H Blunt": [2.4, 1.2], "2H Axe": [3.0, 2.0], "2H Blunt": [3.0, 2.0],
-    Spear: [1.5, 3.5], Polearm: [3.5, 1.5], Dagger: [1.0, 2.0], Wand: [1.8, 1.8], Staff: [1.8, 1.8] };
-  var RANGED = { Bow: 1, Crossbow: 1, Claw: 1 };
+  // v3.0.0 (Dec 9 2026) raised four of them; Nexon's notes only say "increased". From the v3.0.0 client: one-handed
+  // sword and wand and staff 1.8 to 2.0 (+11%), one-handed axe and blunt swing 2.4 to 2.6 (+8%) and stab 1.2 to 1.4
+  // (+17%), crossbow shots 2.5 to 2.7 (+8%). Two-handed weapons, spear, polearm, dagger, bow and claw did not move.
+  var WMULT = { "1H Sword": [2.0, 2.0], "2H Sword": [2.5, 2.5], "1H Axe": [2.6, 1.4], "1H Blunt": [2.6, 1.4], "2H Axe": [3.0, 2.0], "2H Blunt": [3.0, 2.0],
+    Spear: [1.5, 3.5], Polearm: [3.5, 1.5], Dagger: [1.0, 2.0], Wand: [2.0, 2.0], Staff: [2.0, 2.0] };
+  var RANGED = { Bow: 2.5, Crossbow: 2.7, Claw: 2.5 };
   // the stat-window weapon class for each skill's weapon codes in the game files
   var WCODE = { 30: "1H Sword", 31: "1H Axe", 32: "1H Blunt", 33: "Dagger", 40: "2H Sword", 41: "2H Axe", 42: "2H Blunt", 43: "Spear", 44: "Polearm", 45: "Bow", 46: "Crossbow", 47: "Claw" };
   // mastery skill and booster for each weapon class (skill ids)
@@ -238,7 +241,7 @@
         if (w === "Claw" || w === "Dagger") { P = b.luk; Sec = b.str + b.dex; }
         else if (w === "Bow" || w === "Crossbow") { P = b.dex; Sec = b.str; }
         else { P = b.str; Sec = b.dex; }
-        var M = A.mult || (RANGED[w] ? 2.5 : WMULT[w] ? (A.stab ? WMULT[w][1] : 0.6 * WMULT[w][0] + 0.4 * WMULT[w][1]) : 1.0);
+        var M = A.mult || (RANGED[w] ? RANGED[w] : WMULT[w] ? (A.stab ? WMULT[w][1] : 0.6 * WMULT[w][0] + 0.4 * WMULT[w][1]) : 1.0);
         var mf = A.mf != null ? A.mf : (masteryLv(b, w) / 10 + 0.1) * 0.7;
         var ap = w === "Claw" && b.skills[4100000] ? lvOf(sk(4100000), "x", b.skills[4100000]) : 0;
         var watk = (g.watk || 0) + (g.scroll || 0) + (RANGED[w] ? g.ammoAtk || 0 : 0);

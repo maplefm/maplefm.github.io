@@ -778,7 +778,7 @@
   "Rush 1 at 33 is for getting around: it carries you forward and hits up to 6 mobs for 60%. Points 2 to 20 only raise that to 80%, so they come after Booster.",
   "Threaten goes last, with the 30 points nothing else needs by then: at 30 it lowers up to 4 mobs' weapon defense by 10 and slows them for 30 seconds.",
   "DEX only goes in when your gear needs it: 10 for level 20 warrior armor, 15 for level 25 warrior armor, 25 for War Hammer at 30, 30 for Heavy Hammer at 35, 35 for Jacker at 40 and 45 for Knuckle Mace at 50. Everything else goes into STR.",
-  "A one-handed blunt weapon leaves room for a shield and its weapon defense, but at the same attack, with your stats at 40, it hit about 20% softer than a two-handed one before the Dec 9 update. That update raised one-handed damage without saying by how much, so the gap is smaller now. Some one-handed blunt weapons swing a speed step faster, which wins a little of that back. Pick it if you'd rather take less damage than kill faster."
+  "A one-handed blunt weapon leaves room for a shield and its weapon defense, but at the same attack, with your stats at 40, it hit about 20% softer than a two-handed one before the Dec 9 update. That update raised one-handed damage (one-handed axe and blunt swings went from 2.4 to 2.6 and stabs from 1.2 to 1.4), so the gap is smaller now. Some one-handed blunt weapons swing a speed step faster, which wins a little of that back. Pick it if you'd rather take less damage than kill faster."
  ],
  "mistakes": [
   "Putting points into Iron Body. It needs Max HP Increase 3, so the 3 points come out of Precise Strikes: 3 less accuracy and 1% less critical rate, for +20% weapon defense you recast every 300 seconds.",
