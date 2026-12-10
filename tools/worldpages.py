@@ -120,6 +120,8 @@ GEAR = {"Warrior": (3.5, lambda L: 8 + 0.2 * L), "Magician": (1.2, lambda L: 10 
 # Monsters real players meet that spawn on no map in the game files, with where they come from in Nexon's own notes
 # (Dec 1 2026, site audit: Turkey and Moon Bunny had no page). Ultra Jr. Necki 1 is in the game files too,
 # but no source shows players meeting it, so it gets no page.
+# the day a page in ONLY_WHERE last changed because of a game update, for its "Updated" line
+WHERE_SINCE = {"Darkwood": "2026-12-09"}
 ONLY_WHERE = {
     "Turkey": "The Escaped Thanksgiving Turkey event. Since the Nov 24 update Turkeys appear in towns every hour and leave after 3 minutes; "
               "players level 10 and up can beat them. They drop Pumpkin Pie, Roasted Turkey, Gravy, Turkey Leg and Cranberry Sauce for the "
@@ -566,7 +568,7 @@ def build(world, guide, summary, notes, out):
         hd += f'<p class="note"><a href="/map.html#map={E(p)}">Open {E(p)} in the interactive map</a> · <a href="/map.html#route=|{E(p)}">Find the fastest route here</a></p>'
         # Map B: minimap, monsters and NPCs on the left, the way out (exits) and quests on the right
         b = lay("map", [sec(hd, "head", "Map") + sec(mo, "", "Monsters") + sec(vmh) + sec(npch, "npcs", "NPCs"), sec(ex, "exits", "Exits") + sec(dv, "", "Drops") + sec(qh + hunt_h, "qlist", "Quests")], tabs=True, first="Exits")
-        b += f'<p class="note">Updated {built}.</p>' + BOARD_CTA
+        b += f'<p class="note">Updated {max([built] + [x for x in (m.get("mobs_day"), m.get("rate_day")) if x])}.</p>' + BOARD_CTA
         crumbs = [("Maps", "/maps/"), (p, f"/map/{MSLUG[p]}/")]
         write(out, f"map/{MSLUG[p]}", page(itempages.fit_title(f"{p} map, portals & monsters", "MapleStory Classic", "Club FM"), desc, f"/map/{MSLUG[p]}/", crumbs, b, f"{OG}map/{MSLUG[p]}.png", related=related_maps(p))); paths.append(f"/map/{MSLUG[p]}/")
 
@@ -630,7 +632,7 @@ def build(world, guide, summary, notes, out):
             qs = f"<h2>Quests that need it</h2><ul class=\"rows\">{rows}</ul>"
         # Monster A: stats on the left, every drop with its price in the middle, where it lives and quests on the right
         b = lay("mob", [sec(head, "head", "Stats"), sec(dr, "", "Drops"), sec(wh, "", "Where") + sec(qs, "", "Quests")], tabs=True)
-        b += f'<p class="note">Updated {built}.</p>' + BOARD_CTA
+        b += f'<p class="note">Updated {max(built, mb.get("since") or "", WHERE_SINCE.get(n, ""))}.</p>' + BOARD_CTA
         crumbs = [("Monsters", "/monsters/"), (n, f"/monster/{BSLUG[n]}/")]
         write(out, f"monster/{BSLUG[n]}", page(itempages.fit_title(f"{n} drops, stats & location", "MapleStory Classic", "Club FM"), desc, f"/monster/{BSLUG[n]}/", crumbs, b, f"{OG}monster/{BSLUG[n]}.png" if mb.get("id") else None, related=related_mobs(n))); paths.append(f"/monster/{BSLUG[n]}/")
 
