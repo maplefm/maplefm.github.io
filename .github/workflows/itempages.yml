@@ -58,6 +58,21 @@ jobs:
           git checkout -q -b "$b"
           git commit -q -m "item pages: daily refresh"
           git push -q -f origin "$b"
-          n=$(gh pr create --base main --head "$b" --title "item pages: daily refresh" --body "Daily rebuild of the item price pages." | grep -o '[0-9]*$')
-          gh pr merge "$n" --rebase --delete-branch || { gh pr close "$n" --delete-branch; exit 1; }
+          # REST, not gh pr: GitHub's GraphQL API failed twice on Dec 10 and failed the whole build
+          R=repos/${{ github.repository }}
+          n=
+          for i in 1 2 3 4 5; do
+            n=$(gh api -X POST $R/pulls -f base=main -f head="$b" -f title="item pages: daily refresh" -f body="Daily rebuild of the item price pages." --jq .number) && [ -n "$n" ] && break
+            n=$(gh api "$R/pulls?head=${{ github.repository_owner }}:$b&state=open" --jq '.[0].number // empty' || true)
+            [ -n "$n" ] && break
+            sleep 10
+          done
+          [ -n "$n" ] || { echo "could not open the pull request"; exit 1; }
+          ok=
+          for i in 1 2 3 4 5; do
+            gh api -X PUT $R/pulls/$n/merge -f merge_method=rebase >/dev/null && { ok=1; break; }
+            sleep 10
+          done
+          if [ -z "$ok" ]; then gh api -X PATCH $R/pulls/$n -f state=closed >/dev/null || true; gh api -X DELETE "$R/git/refs/heads/$b" || true; exit 1; fi
+          gh api -X DELETE "$R/git/refs/heads/$b" || true
           gh api -X POST repos/${{ github.repository }}/pages/builds || true
