@@ -1779,7 +1779,7 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
   .hero.v2 .picks .pk { min-width: 0; }
   /* Dec 2 2026: a long name wraps to two lines instead of "Gloves ATT …", which hid whether it was the 10% or the 60% */
   .hero.v2 .picks .pk { height: auto; min-height: 44px; padding-top: 4px; padding-bottom: 4px; }
-  .hero.v2 .picks .pk .pn { overflow: hidden; min-width: 0; flex: 1; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .8rem; line-height: 1.12; word-break: normal; overflow-wrap: anywhere; }
+  .hero.v2 .picks .pk .pn { overflow: hidden; min-width: 0; flex: 1; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: .8rem; line-height: 1.12; word-break: normal; overflow-wrap: anywhere; }
   .hero.v2 .life { padding-top: 10px; }
   .hero.v2 .life .hsm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
   .hero.v2 .life .hb { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 12px; background: var(--panel2); text-align: left; }
