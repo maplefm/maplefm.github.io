@@ -53,5 +53,14 @@
       "amount": 14.34,
       "via": "paypal"
     }
+  ],
+  "smurp": [
+    {
+      "date": "2026-12-10",
+      "amount": 4.96,
+      "via": "mesos",
+      "mesos": 181000,
+      "note": "the dollar balance from before the meso switch, paid in game by the owner at the scanner's choice"
+    }
   ]
 }
