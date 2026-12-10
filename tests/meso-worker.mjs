@@ -122,6 +122,23 @@ ok("payday: the claim is saved, the small week carried over", !!sq.prepare("SELE
 ok("payday: no bot message before the owner turns them on", sq.prepare("SELECT dm FROM claims WHERE acct = '111'").get().dm === "held");
 const again = await payday(env);
 ok("payday runs once a week", again.done === true);
+// 7a. one scanner's row pays one account (Dec 10): a second Discord account linked to the same person's other install
+// gets nothing from it, the row is never paid twice, and the daily report names the overlap
+{
+  const C0 = CREDITS, tagA = hidA.slice(0, 4);
+  const hidC = (await sha("fm-inbox:" + "d".repeat(16))).slice(0, 16), tagC = hidC.slice(0, 4);
+  const A2 = JSON.parse(kv.get("acct:111")); A2.watchers = [{ hid: hidA, at: 1000 }]; await KV.put("acct:111", JSON.stringify(A2));
+  await KV.put("acct:333", JSON.stringify({ id: "333", name: "AlphaTwo", inGuild: true, watchers: [{ hid: hidC, at: 2000 }] })); await KV.put("watcher:" + hidC, "333");
+  CREDITS = { weeks: [C0.weeks[0], Object.assign({}, C0.weeks[1], { rows: C0.weeks[1].rows.map((r) => r.person === "maya" ? Object.assign({}, r, { watchers: ["Maya-" + tagA, "Maya-" + tagC] }) : r) })] };
+  sq.prepare("DELETE FROM claims").run(); kv.delete("earn:payday:" + wk); kv.delete("carry:222"); clock += 120e3; Date.now = () => clock;
+  const d = await payday(env, { dry: true });
+  ok("two accounts on one scanner row: one claim, to the account that linked first", d.rows.filter((x) => x.acct === "111").length === 1 && !d.rows.some((x) => x.acct === "333"), d.rows.map((x) => [x.acct, x.mesos]));
+  ok("the week's total is not doubled", d.total === 25 + 1 + 3, d.total);
+  const { sharedRows } = await import("../worker/src/earn.js");
+  const sh = sharedRows(CREDITS.weeks[1], [JSON.parse(kv.get("acct:111")), JSON.parse(kv.get("acct:333")), JSON.parse(kv.get("acct:222"))]);
+  ok("the overlap is named for the owner", sh.length === 1 && sh[0].holder === "Alpha" && String(sh[0].others) === "AlphaTwo", sh);
+  kv.delete("acct:333"); kv.delete("watcher:" + hidC); CREDITS = C0; clock += 120e3; Date.now = () => clock;
+}
 // 7b. leftover dollar balances (Dec 10): paid once in mesos at full dollar value, only to the linked scanner's account,
 // never matched by name, and not for anyone on hold
 {
