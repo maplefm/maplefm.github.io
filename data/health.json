@@ -1,5 +1,5 @@
 {
- "at": 1796928332581,
+ "at": 1796940881332,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -114,8 +114,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 106412,
-   "room7": 106412,
+   "rows7": 104314,
+   "room7": 104314,
    "late7": 0,
    "chat24": 0,
    "last": 1796826685,
@@ -131,33 +131,33 @@
    "unread_rate24": null
   },
   "smurp": {
-   "rows24": 723,
-   "room24": 711,
-   "ch24": 711,
-   "rows7": 723,
-   "room7": 711,
-   "late7": 0,
+   "rows24": 787,
+   "room24": 775,
+   "ch24": 775,
+   "rows7": 787,
+   "room7": 775,
+   "late7": 15,
    "chat24": 0,
-   "last": 1796914159,
+   "last": 1796940074,
    "ver": "2026.12.3.1",
-   "eq24": 274,
-   "equnread24": 235,
+   "eq24": 284,
+   "equnread24": 240,
    "equnread_items": {
     "Blue Sauna Robe": 13,
     "Olympus": 6,
     "Blue Starlight": 6,
+    "Pansy Earrings": 6,
     "Red Viper": 5,
-    "Pansy Earrings": 5,
     "Black Napoleon": 5,
     "Black Wind Shoes": 4,
     "Dark Shadow": 4
    },
    "lag_median_min": 3.2,
-   "room_rate24": 0.983,
-   "room_rate7": 0.983,
-   "late_share7": 0.0,
+   "room_rate24": 0.985,
+   "room_rate7": 0.985,
+   "late_share7": 0.019,
    "behind": null,
-   "unread_rate24": 0.858
+   "unread_rate24": 0.845
   },
   "Guest-4766": {
    "rows24": 0,
@@ -207,7 +207,7 @@
    "room7": 0,
    "late7": 0,
    "chat24": 0,
-   "last": 1796333979,
+   "last": 0,
    "ver": "2026.12.3.1",
    "eq24": 0,
    "equnread24": 0,
@@ -221,21 +221,21 @@
   }
  },
  "stream": {
-  "age_h": 1.1,
+  "age_h": 0.5,
   "service": "active",
   "watching": 10,
-  "live_classic": 35,
-  "shops_last_hour": 119
+  "live_classic": 55,
+  "shops_last_hour": 179
  },
  "unread": {
-  "eq24": 274,
-  "equnread24": 235,
-  "rate24": 0.858,
+  "eq24": 284,
+  "equnread24": 240,
+  "rate24": 0.845,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 274,
-    "equnread24": 235,
-    "unread_rate24": 0.858
+    "eq24": 284,
+    "equnread24": 240,
+    "unread_rate24": 0.845
    }
   }
  },
@@ -275,9 +275,9 @@
    "incomplete upload": 466
   },
   "2026-12-10": {
-   "bad row: 7dae (p range)": 31828,
-   "bad row: f357 (s long)": 2180,
-   "incomplete upload": 438
+   "bad row: 7dae (p range)": 32704,
+   "bad row: f357 (s long)": 2240,
+   "incomplete upload": 450
   }
  },
  "rejects": {
@@ -289,6 +289,6 @@
   }
  },
  "flags": [
-  "smurp: 86% of equipment rows came in with no stats read in the last 24 hours (235 of 274). Most: Blue Sauna Robe 13, Olympus 6, Blue Starlight 6, Red Viper 5"
+  "smurp: 84% of equipment rows came in with no stats read in the last 24 hours (240 of 284). Most: Blue Sauna Robe 13, Olympus 6, Blue Starlight 6, Pansy Earrings 6"
  ]
 }
