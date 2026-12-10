@@ -200,6 +200,10 @@ jobs:
         run: python3 tests/bundle-misread.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
         run: python3 tests/meso-credits.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/same-person-watchers.py && node tests/meso-worker.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs
+      # Dec 10: the owner's admin page. Every admin route is tried signed out, as another account, as a username squatter
+      # and with forged and expired sign-ins; none may answer
+      - name: Admin routes are owner only
+        run: node --experimental-sqlite tests/admin-gate.mjs
       - name: The 1.5x gap-hour pay ended Nov 30 2026, earlier weeks untouched
         run: python3 tests/gap-end.py
       - name: Payout audit fixes (hover pay for equipment only, one person on two scanners)

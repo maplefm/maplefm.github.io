@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin · Club FM</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<style>
+:root{--bg:#f6f4fb;--card:#fff;--fg:#1d1830;--mut:#6b6684;--line:#e4dff2;--acc:#6d3fd1;--bad:#b42318;--hi:#efe8ff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#120e1d;--card:#1c1730;--fg:#efe9ff;--mut:#a59fbf;--line:#2e2747;--acc:#a78bfa;--bad:#f87171;--hi:#2a2050;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0)) 48px max(16px,env(safe-area-inset-left,0))}
+.wrap{max-width:980px;margin:0 auto}
+header{padding:18px 0 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+h1{font-size:1.25rem;margin:0;flex:1}
+h2{font-size:1rem;margin:26px 0 10px}
+.st{font-size:.85rem;color:var(--mut)}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:18px}
+.btn{display:inline-block;font:inherit;font-weight:600;border:1px solid var(--acc);background:var(--card);color:var(--acc);border-radius:999px;padding:8px 16px;cursor:pointer;text-decoration:none}
+.btn:focus-visible,.it:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=search]{width:100%;font:inherit;font-size:1rem;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);margin-top:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.it{display:block;width:100%;text-align:left;font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;text-decoration:none;min-height:84px}
+.it:hover{border-color:var(--acc);background:var(--hi)}
+.it b{display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:650}
+.it small{display:block;color:var(--mut);margin-top:4px}
+.tag{font-size:.72rem;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.out{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:22px;overflow:hidden}
+.out header{padding:10px 14px;border-bottom:1px solid var(--line)}
+.out h2{margin:0;flex:1;font-size:1rem}
+pre{margin:0;padding:14px;overflow:auto;max-height:70vh;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.bad{color:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Club FM admin</h1><span class="st" id="who"></span><a class="btn" href="/">Back to the site</a></header>
+<div id="gate" class="msg" hidden><p style="margin:0 0 12px">This page is for the site owner. Sign in with the owner's Discord account to open it.</p><a class="btn" href="https://api.maplefm.gg/login?back=hub">Sign in with Discord</a></div>
+<div id="main" hidden>
+<input type="search" id="q" placeholder="Find a tool: pay, traffic, Discord, Cloudflare" autocomplete="off" aria-label="Find an admin tool">
+<div id="groups"></div>
+<section class="out" id="out" hidden aria-live="polite"><header><h2 id="outname"></h2><button class="btn" id="outclose" type="button">Close</button></header><pre id="outbody"></pre></section>
+</div>
+</div>
+<script>
+(function () {
+  var API = "https://api.maplefm.gg";
+  function $(id) { return document.getElementById(id); }
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  var TOK = ""; try { TOK = localStorage.getItem("fm-tok") || ""; } catch (e) {}
+  var hm = /[#&]fmt=([^&]+)/.exec(location.hash);
+  if (hm) { TOK = decodeURIComponent(hm[1]); try { localStorage.setItem("fm-tok", TOK); } catch (e) {} }
+  if (location.hash) { try { history.replaceState(null, "", location.pathname); } catch (e) {} }
+  // every call carries the sign-in; the server decides who the owner is, this page never does
+  function call(path, body) {
+    var h = {}; if (TOK) h.Authorization = "Bearer " + TOK; if (body) h["Content-Type"] = "application/json";
+    return fetch(API + path, { method: body ? "POST" : "GET", credentials: "include", cache: "no-store", headers: h, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { if (r.status === 403 || r.status === 401) throw new Error("gate"); return r.text().then(function (t) { if (!r.ok) throw new Error("HTTP " + r.status + " " + t.slice(0, 200)); return t; }); });
+  }
+  function show(it) {
+    $("out").hidden = false; $("outname").textContent = it.name; var b = $("outbody"); b.className = ""; b.textContent = "Loading";
+    $("out").scrollIntoView({ behavior: "smooth", block: "start" });
+    call(it.report, it.body).then(function (t) { try { t = JSON.stringify(JSON.parse(t), null, 2); } catch (e) {} b.textContent = t; })
+      .catch(function (e) { b.className = "bad"; b.textContent = e.message === "gate" ? "Your sign-in ran out. Reload the page and sign in again." : "Could not load this: " + e.message; });
+  }
+  function draw(d) {
+    var G = $("groups"); G.textContent = "";
+    (d.groups || []).forEach(function (g) {
+      var sec = el("section"); sec.appendChild(el("h2", null, g.title)); var grid = el("div", "grid");
+      g.items.forEach(function (it) {
+        var a = it.report ? el("button", "it") : el("a", "it");
+        if (it.report) { a.type = "button"; a.addEventListener("click", function () { show(it); }); }
+        else { a.href = it.page || it.link; if (it.link) { a.target = "_blank"; a.rel = "noopener"; } }
+        var top = el("b"); top.appendChild(el("span", null, it.name)); top.appendChild(el("span", "tag", it.report ? "Report" : it.link ? "Opens in a new tab" : "Page"));
+        a.appendChild(top); a.appendChild(el("small", null, it.what)); a.setAttribute("data-find", (it.name + " " + it.what + " " + g.title).toLowerCase());
+        grid.appendChild(a);
+      });
+      sec.appendChild(grid); G.appendChild(sec);
+    });
+  }
+  $("q").addEventListener("input", function () {
+    var q = this.value.trim().toLowerCase();
+    Array.prototype.forEach.call(document.querySelectorAll("#groups section"), function (sec) {
+      var any = false;
+      Array.prototype.forEach.call(sec.querySelectorAll(".it"), function (a) { var hit = !q || a.getAttribute("data-find").indexOf(q) >= 0; a.hidden = !hit; if (hit) any = true; });
+      sec.hidden = !any;
+    });
+  });
+  $("outclose").addEventListener("click", function () { $("out").hidden = true; });
+  call("/admin/hub").then(function (t) { $("gate").hidden = true; $("main").hidden = false; draw(JSON.parse(t)); })
+    .catch(function () { $("gate").hidden = false; $("main").hidden = true; });
+})();
+</script>
+</body>
+</html>

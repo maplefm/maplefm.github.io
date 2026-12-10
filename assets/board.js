@@ -5638,6 +5638,11 @@
     var b = $("m-acct"); if (!b) return;
     b.textContent = ME_ACCT ? "Signed in as " + ME_ACCT.name + (ME_ACCT.club ? " · club member" : "") + " · settings saved" : "Sign in with Discord to keep your settings";
     var sp = $("signpill"); if (!sp) return;
+    // the owner's Admin button: only when the server's /me says admin (it never does for anyone else), and the admin
+    // page it opens loads its list from an owner-only route, so the button alone gives nothing away
+    var ap = $("adminpill");
+    if (ME_ACCT && ME_ACCT.admin === true) { if (!ap) { ap = el("a", "pill adminpill", "Admin"); ap.id = "adminpill"; ap.href = "/admin/"; ap.title = "Every admin page, report and dashboard in one place"; sp.parentNode.insertBefore(ap, sp); } }
+    else if (ap) ap.parentNode.removeChild(ap);
     if (ME_ACCT) {
       sp.classList.add("in"); sp.href = "contribute.html#earn"; sp.title = "Signed in as " + ME_ACCT.name + ". Your settings are saved to this account. Opens your account page.";
       sp.textContent = ""; if (ME_ACCT.avatar) { var im = new Image(); im.src = ME_ACCT.avatar; im.alt = ""; sp.appendChild(im); }
