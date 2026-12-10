@@ -70,7 +70,10 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
     const bm = md(cl.steps.find((s) => s.label === "Base stats") || { sold: [] }), um = under.map(md).filter(Boolean), om = over.map(md).filter(Boolean);
     if (bm && um.length) ok("Pan Lid: rolls under base sell under a base one", Math.max(...um) < bm, um.join(",") + " vs " + bm);
     if (bm && om.length) ok("Pan Lid: rolls over base sell over a base one", Math.min(...om) > bm, om.join(",") + " vs " + bm);
-    ok("Pan Lid: a copy under base still shows its asking price", under.some((s) => s.asks.length > 0));
+    // Dec 10 2026: with few scanners on after the Dec 9 update, hours pass with no under-base Pan Lid listed at all. The
+    // rule is that one is never hidden by the price floor; when the whole item has under 5 listings there may be none.
+    const listedAll = cl.steps.reduce((t, s) => t + s.asks.length, 0);
+    ok("Pan Lid: a copy under base still shows its asking price" + (listedAll < 5 ? " (only " + listedAll + " Pan Lid listed right now)" : ""), under.some((s) => s.asks.length > 0) || listedAll < 5, listedAll + " listed");
     plMarks = { b, n: under.length + over.length };
   }
   const wg = res.find((r) => r.n === "Work Gloves");
