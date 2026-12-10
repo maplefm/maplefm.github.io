@@ -919,6 +919,7 @@ button, .card, .cchip, .li, .pill, .tabs button, input, select { transition: bac
 .top-right .pill.signpill:hover { background: #4752c4; }
 .top-right .pill.signpill.in { background: var(--panel); color: var(--ink); border-color: var(--line); }
 .signpill img { width: 18px; height: 18px; border-radius: 50%; }
+.top-right .pill.adminpill { text-decoration: none; font-weight: 700; color: var(--accent, #6d3fd1); border-color: var(--accent, #6d3fd1); }
 .signpill .clubtag { margin-left: 2px; }
 @media (max-width: 640px) { .signpill #signtxt { display: none; } .signpill.in #signtxt { display: inline; } }
 .roundbtn { border: 1px solid var(--line); background: var(--panel); color: var(--ink); box-shadow: var(--shadow-sm); }
