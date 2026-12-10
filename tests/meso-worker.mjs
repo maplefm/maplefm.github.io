@@ -139,6 +139,32 @@ ok("payday runs once a week", again.done === true);
   ok("the overlap is named for the owner", sh.length === 1 && sh[0].holder === "Alpha" && String(sh[0].others) === "AlphaTwo", sh);
   kv.delete("acct:333"); kv.delete("watcher:" + hidC); CREDITS = C0; clock += 120e3; Date.now = () => clock;
 }
+// 7a2. a week scanned only on a person's unlinked installs still pays their account (Dec 10): the row carries the
+// account's name. An account that linked one of the row's scanners always comes before one that only shares the name.
+{
+  const C0 = CREDITS, tagA = hidA.slice(0, 4);
+  const hidD = (await sha("fm-inbox:" + "e".repeat(16))).slice(0, 16);
+  await KV.put("acct:444", JSON.stringify({ id: "444", name: "Vanni.", ign: "meisvanni", inGuild: true, watchers: [{ hid: hidD, at: 500 }] })); await KV.put("watcher:" + hidD, "444");
+  await KV.put("acct:555", JSON.stringify({ id: "555", name: "NoScanner", ign: "meisvanni", inGuild: true, watchers: [] }));
+  CREDITS = { balances: [{ name: "meisvanni", person: "meisvanni", tag: "meisvanni", owed: 2, owner: false, direct: false }], weeks: [C0.weeks[0], Object.assign({}, C0.weeks[1], { rows: C0.weeks[1].rows.concat([
+    { name: "meisvanni", person: "meisvanni", tag: "551f", watchers: ["meisvanni-551f", "meisvanni-38f0"], credits: 1022, pays: 2.56, verified: 8, self: 0, hovers: 505 }]) })] };
+  const P0 = PAYJSON; PAYJSON = { rollover: { on: true, hold: [] } };
+  sq.prepare("DELETE FROM claims").run(); kv.delete("earn:payday:" + wk); kv.delete("carry:222"); clock += 120e3; Date.now = () => clock;
+  let d = await payday(env, { dry: true }); const v = d.rows.find((x) => x.acct === "444") || {};
+  ok("a week on unlinked installs goes to the account with that name", v.credits === 1022 && !d.rows.some((x) => x.acct === "p:meisvanni") && !d.rows.some((x) => x.acct === "555"), d.rows.map((x) => [x.acct, x.credits, x.mesos]));
+  ok("the leftover dollar balance under that name rolls to the same account", v.roll === 2 * 30500 && v.mesos === Math.floor(2.56 * 30500) + 2 * 30500, v);
+  // someone else types the same name and links a scanner later: the first account keeps the row, and the overlap is named
+  const hidE = (await sha("fm-inbox:" + "f".repeat(16))).slice(0, 16);
+  await KV.put("acct:666", JSON.stringify({ id: "666", name: "Copycat", ign: "MeisVanni", inGuild: true, watchers: [{ hid: hidE, at: 9000 }] }));
+  clock += 120e3; Date.now = () => clock; d = await payday(env, { dry: true });
+  ok("a later account typing the same name gets nothing", (d.rows.find((x) => x.acct === "444") || {}).credits === 1022 && !d.rows.some((x) => x.acct === "666"), d.rows.map((x) => [x.acct, x.credits]));
+  // and one that typed the name first but never linked the row's scanners loses to the account that did link one
+  const a1 = JSON.parse(kv.get("acct:111")); await KV.put("acct:666", JSON.stringify({ id: "666", name: "Copycat", ign: "Maya", inGuild: true, watchers: [{ hid: hidE, at: 1 }] }));
+  clock += 120e3; Date.now = () => clock; d = await payday(env, { dry: true });
+  ok("a linked scanner beats a typed name, however early", d.rows.some((x) => x.acct === "111" && x.credits === 20000) && !d.rows.some((x) => x.acct === "666"), [a1.ign, d.rows.map((x) => [x.acct, x.credits])]);
+  for (const k of ["acct:444", "acct:555", "acct:666", "watcher:" + hidD]) kv.delete(k);
+  CREDITS = C0; PAYJSON = P0; clock += 120e3; Date.now = () => clock;
+}
 // 7b. leftover dollar balances (Dec 10): paid once in mesos at full dollar value, only to the linked scanner's account,
 // never matched by name, and not for anyone on hold
 {

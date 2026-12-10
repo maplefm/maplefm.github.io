@@ -194,17 +194,25 @@ async function credits(env) {
 // install can be linked to a different Discord account; without this both accounts matched the row, so the person
 // showed twice in the daily report and payday would have made two claims for the same pay. With `all` (every account),
 // the row goes to the account that linked one of its scanners first; the other account gets nothing from it.
-function rowMatch(r, a) {
+// An account also holds a row that carries its own name (owner, Dec 10 2026: everything one person scans counts as that
+// person, looking at meisvanni). credits.json already files every scanner linked to an account under the account's
+// name, and pay.json same_person files a person's unlinked installs under it too, so a week scanned only on the
+// unlinked installs has the account's name and none of its linked scanners. Before this that week matched no account
+// and was held for the owner to assign by hand. The account still needs a linked scanner of its own.
+function byTag(r, a) {
   const tags = new Set((a.watchers || []).map((w) => String(w.hid).slice(0, 4)));
   return tags.has(String(r.tag || "")) || (r.watchers || []).some((w) => tags.has(String(w).slice(-4)));
 }
+function byName(r, a) { return !!a.ign && (a.watchers || []).length > 0 && String(r.person || "").toLowerCase() === String(a.ign).toLowerCase(); }
+function rowMatch(r, a) { return byTag(r, a) || byName(r, a); }
 function firstLink(r, a) {
   const mine = (a.watchers || []).filter((w) => String(r.tag || "") === String(w.hid).slice(0, 4) || (r.watchers || []).some((x) => String(x).slice(-4) === String(w.hid).slice(0, 4)));
-  return Math.min(...mine.map((w) => Number(w.at) || 0));
+  return Math.min(...(mine.length ? mine : a.watchers || []).map((w) => Number(w.at) || 0));
 }
 export function rowHolder(r, all) {
   const c = (all || []).filter((a) => rowMatch(r, a));
-  c.sort((x, y) => firstLink(r, x) - firstLink(r, y) || String(x.id).localeCompare(String(y.id)));
+  // an account that linked one of the row's own scanners comes before one that only shares the name
+  c.sort((x, y) => (byTag(r, y) - byTag(r, x)) || firstLink(r, x) - firstLink(r, y) || String(x.id).localeCompare(String(y.id)));
   return c.length ? c[0] : null;
 }
 // every row more than one account is linked to: [{ name, holder, others: [account names] }], for the owner's report
