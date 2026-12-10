@@ -42,7 +42,7 @@ export default {
     ctx.waitUntil(dealFeedPublic(env).catch(() => {}));
     ctx.waitUntil(zenithOutbox(env).catch(() => {}));
     ctx.waitUntil(kofiRoleWatch(env).catch(() => {}));
-    ctx.waitUntil(earnCron(env, { summaryRows, etParts, dmAdmins: async (embeds) => wdDM(env, await wdAdmins(env), embeds) }).catch((e) => env.ACCOUNTS.put("earn:err", String(e && e.stack || e).slice(0, 500))));
+    ctx.waitUntil(earnCron(env, { summaryRows, etParts, dmAdmins: async (embeds) => ownerNote(env, "scanners", embeds) }).catch((e) => env.ACCOUNTS.put("earn:err", String(e && e.stack || e).slice(0, 500))));
     ctx.waitUntil(trafficPost(env).catch(() => {}));
     ctx.waitUntil(marketSync(env, mkCtx(env)).catch(() => {}));
     // the stat check no longer DMs on its own: its findings ride in the 8:30 AM morning summary (owner, Nov 29 2026)
@@ -174,6 +174,7 @@ async function route(req, env, url) {
   if (p.startsWith("/earn/") || p === "/public/earners" || p.startsWith("/admin/payouts") || p === "/admin/overview") { const r = await earnRoute(req, env, url, { whoami, isAdmin, json, DISCORD, GUILD, newCode }); if (r) return r; }
   if (p === "/quest/report" || p === "/quest/reports/mine" || p === "/public/quest-reports" || p === "/admin/quest-reports") { const r = await rewardRoute(req, env, url, { whoami, isAdmin, isClub, json, overLimit, dmAdmins: (m, t) => mkCtx(env).dmAdmins(m, t) }); if (r) return r; }
   if (p === "/interactions" && req.method === "POST") return interactions(req, env);
+  if (p === "/admin/feed" || p === "/admin/feed/quiet") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return adminFeed(req, env, url); }
   if (p === "/admin/hub" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(ADMIN_HUB, 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin" && req.method === "GET") return admin(req, env);
   if (p === "/admin/note" && req.method === "POST") return adminNote(req, env);
@@ -1864,7 +1865,7 @@ function expandQuery(q, abbr) {
 function mkCtx(env) { return { whoami, isAdmin, overLimit, findRows, splitRoll, expandQuery, rows: () => mkRows(env), abbr: abbrMap,
   // a world's own board rows: Zenith's from its own summary, never Windia's
   rowsFor: async (w) => w === "Zenith" ? (await zenithRows()).rows.map((x) => ({ item: x.item, typ: x.typ, n: x.n, equip: x.equip, vol: x.vol, lad: x.lad })) : mkRows(env),
-  dmAdmins: async (m, title) => wdDM(env, await wdAdmins(env), [{ description: String(m).slice(0, 3900), color: 0xe74c3c, title: title || "Club FM market" }]) }; }
+  dmAdmins: async (m, title) => ownerNote(env, "report", [{ description: String(m).slice(0, 3900), color: 0xe74c3c, title: title || "Club FM market" }]) }; }
 setRows((env) => mkRows(env));
 let MKROWS = null, MKAT = 0;
 async function mkRows(env) {
@@ -2711,10 +2712,9 @@ async function redditPush(req, env) {
   for (const h of hits) h.reply = await redditReply(env, h.p).catch(() => "");
   if (hits.length) {
     // the post as a card, then the reply as a plain message under it: Discord on a phone can copy a message, not a card
-    const ids = await wdAdmins(env), embs = redditEmbeds(hits);
+    const embs = redditEmbeds(hits);
     for (let i = 0; i < Math.min(hits.length, 10); i++) {
-      await wdDM(env, ids, [embs[i]]);
-      if (hits[i].reply) await wdText(env, ids, hits[i].reply);
+      await ownerNote(env, "reddit", [embs[i]], hits[i].reply || "");
     }
   }
   return json({ ok: true, new: hits.length });
@@ -2821,11 +2821,11 @@ async function redditWatch(env) {
   st.seen = [...seen].slice(-400); st.at = Date.now(); st.lastOk = ok ? Date.now() : st.lastOk; st.status = ok ? 200 : status;
   st.fails = ok ? 0 : (st.fails || 0) + 1;
   // tell the admins once if Reddit keeps refusing, then stay quiet
-  if (st.fails === 12) await wdDM(env, await wdAdmins(env), [{ title: "Reddit watch can't reach Reddit", description: "Reddit has refused the last hour of checks (status " + status + "). New posts won't be flagged until it answers again.", color: 0xe74c3c }]);
+  if (st.fails === 12) await ownerNote(env, "reddit", [{ title: "Reddit watch can't reach Reddit", description: "Reddit has refused the last hour of checks (status " + status + "). New posts won't be flagged until it answers again.", color: 0xe74c3c }]);
   await env.ACCOUNTS.put("reddit:state", JSON.stringify(st));
   if (!hits.length) return { ok, hits: 0 };
   const embeds = redditEmbeds(hits);
-  await wdDM(env, await wdAdmins(env), embeds);
+  await ownerNote(env, "reddit", embeds);
   return { ok, hits: hits.length };
 }
 // ---------------------------------------------------------------- traffic
@@ -3129,7 +3129,7 @@ async function partnerMarket(env) {
       await env.ACCOUNTS.put("partnermkt:err", p.channel + " " + why, { expirationTtl: 7 * DAY });
       if (!(await env.ACCOUNTS.get("partnermkt:told:" + p.channel))) {
         await env.ACCOUNTS.put("partnermkt:told:" + p.channel, "1", { expirationTtl: DAY });
-        await wdDM(env, await wdAdmins(env), [{ title: "Couldn't post the market close in The Club", color: 0xe74c3c, description: "Discord said " + why + ". The Club FM bot needs View Channel, Send Messages and Embed Links in #classic-market." }]);
+        await ownerNote(env, "alert", [{ title: "Couldn't post the market close in The Club", color: 0xe74c3c, description: "Discord said " + why + ". The Club FM bot needs View Channel, Send Messages and Embed Links in #classic-market." }]);
       }
     }
   }
@@ -3249,7 +3249,7 @@ async function weeklyTraffic(env, top) {
     const iss = Object.entries(seo.issues || {}).filter(([, n]) => n).map(([k, n]) => k + " " + n);
     f.push({ name: "Search check (" + (seo.day || "") + ")", value: (seo.pages + " pages in the sitemap · median load " + seo.ms + " ms\n" + (iss.length ? "Needs a look: " + iss.join(", ") : "All pages pass: titles, descriptions, canonicals, no errors")).slice(0, 1000) });
   }
-  await wdDM(env, await wdAdmins(env), [{ title: "Club FM, the week to Monday 9 AM", color: 0x6d3fd1, fields: f, footer: { text: "Compared with the week before. Visitors counted once a day each." } }]);
+  await ownerNote(env, "weekly", [{ title: "Club FM, the week to Monday 9 AM", color: 0x6d3fd1, fields: f, footer: { text: "Compared with the week before. Visitors counted once a day each." } }]);
 }
 
 // ---------------------------------------------------------------- daily watchlist DM
@@ -3429,7 +3429,9 @@ async function morningScore(env, force) {
   if (ur) f.push({ name: "Equipment stats read, last 24 hours", value: ur.slice(0, 1024) });
   const fixed = ((wd && wd.repairs) || []).filter((x) => x && x.ok && (!x.t || x.t > now() - DAY));
   if (fixed.length) f.push({ name: "The watchdog fixed on its own", value: fixed.map((x, i) => (i + 1) + ". " + x.what).join("\n").slice(0, 1024) });
-  const sent = await wdDM(env, await wdAdmins(env), [{ title: "Club FM morning summary", color: flags.length ? 0xe67e22 : 0x2ecc71, fields: f, footer: { text: "Visitors once a day each. Coverage from the pulse file; hours Eastern." } }]);
+  // pings only on a day with something to act on: a drop, a scanner or job problem, or a clean copy reading 6 off base
+  const loud = flags.length > 0 || scanTx.length > 0 || other.length > 0 || /6 off base/i.test(stat || "");
+  const sent = await ownerNote(env, loud ? "morning-flag" : "morning", [{ title: "Club FM morning summary", color: flags.length ? 0xe67e22 : 0x2ecc71, fields: f, footer: { text: "Visitors once a day each. Coverage from the pulse file; hours Eastern." } }]);
   await env.ACCOUNTS.put("score:last", JSON.stringify({ day: Y, y, sy: sy && Object.assign({}, sy, { hrs: undefined }), flags, sent }), { expirationTtl: 40 * DAY });
   return { day: Y, sent, flags, y, sy: sy && Object.assign({}, sy, { hrs: undefined }) };
 }
@@ -3607,6 +3609,102 @@ async function wdAdmins(env) {
   const saved = (await env.ACCOUNTS.get("wd:admins", "json")) || [];
   return [...new Set(ids.concat(saved))];
 }
+// Every message the server would DM the owner is kept in the admin inbox (owner, Dec 10 2026: "so I don't need to get
+// pings so much on Discord... everything could just be viewed from the admin page"). A kind the owner set to quiet is
+// kept and not sent. Site problems, player reports and supporters ping unless the owner turns them off.
+export const NOTE_KINDS = [
+  { id: "alert", name: "Site problems", what: "A check started failing, a job could not post, or everything is green again.", quiet: false },
+  { id: "morning-flag", name: "Morning summary, something flagged", what: "The 8:30 AM summary on a day it has a flag, such as a clean copy reading 6 off base.", quiet: false },
+  { id: "report", name: "Player reports", what: "A wrong price, a market trade that did not happen, a quest reward waiting for your OK.", quiet: false },
+  { id: "kofi", name: "Ko-fi supporters", what: "A new supporter, or a supporter who connected Discord.", quiet: false },
+  { id: "reddit", name: "Reddit watch", what: "Posts worth a reply, with a draft. The watch is switched off right now.", quiet: false },
+  { id: "morning", name: "Morning summary, all clear", what: "The 8:30 AM summary on a day with nothing flagged.", quiet: true },
+  { id: "scanners", name: "Scanners today", what: "The nightly scanner and credits report.", quiet: true },
+  { id: "weekly", name: "Weekly summary", what: "Monday's traffic and coverage numbers against the week before.", quiet: true },
+];
+let FEED_READY = false;
+async function feedReady(env) {
+  if (FEED_READY) return;
+  await env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS ownerfeed (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT, body TEXT, pinged INTEGER NOT NULL DEFAULT 0)").run();
+  await env.INBOX_DB.prepare("CREATE INDEX IF NOT EXISTS ownerfeed_t ON ownerfeed (t)").run();
+  FEED_READY = true;
+}
+export async function noteQuiet(env) {
+  const saved = (await env.ACCOUNTS.get("feed:quiet", "json")) || {}, out = {};
+  for (const k of NOTE_KINDS) out[k.id] = typeof saved[k.id] === "boolean" ? saved[k.id] : k.quiet;
+  return out;
+}
+// returns how many DMs went out; a quiet kind returns 0 and is still kept
+export async function ownerNote(env, kind, embeds, text) {
+  const quiet = (await noteQuiet(env).catch(() => ({})))[kind] === true;
+  let sent = 0;
+  if (!quiet) { const ids = await wdAdmins(env); if (embeds && embeds.length) sent = await wdDM(env, ids, embeds); if (text) await wdText(env, ids, text); }
+  try {
+    await feedReady(env);
+    const t = Math.floor(Date.now() / 1000);
+    for (const e of (embeds && embeds.length ? embeds : [{ description: String(text || "") }])) {
+      const body = { description: e.description || "", fields: (e.fields || []).map((f) => ({ name: f.name, value: f.value })), url: e.url || "", footer: (e.footer && e.footer.text) || "", text: embeds && embeds.length ? "" : "" };
+      await env.INBOX_DB.prepare("INSERT INTO ownerfeed (t, kind, title, body, pinged) VALUES (?, ?, ?, ?, ?)").bind(t, kind, String(e.title || "").slice(0, 200), JSON.stringify(body).slice(0, 12000), sent ? 1 : 0).run();
+    }
+    if (text && embeds && embeds.length) await env.INBOX_DB.prepare("INSERT INTO ownerfeed (t, kind, title, body, pinged) VALUES (?, ?, ?, ?, ?)").bind(t, kind, "Draft reply", JSON.stringify({ description: String(text).slice(0, 4000), fields: [] }), sent ? 1 : 0).run();
+    await env.INBOX_DB.prepare("DELETE FROM ownerfeed WHERE t < ?").bind(t - 90 * 86400).run();
+  } catch (e) { await env.ACCOUNTS.put("feed:err", String(e && e.stack || e).slice(0, 300)).catch(() => {}); }
+  return sent;
+}
+async function adminFeed(req, env, url) {
+  if (req.method === "POST") {
+    const b = await req.json().catch(() => ({})), k = NOTE_KINDS.find((x) => x.id === b.kind);
+    if (!k || typeof b.quiet !== "boolean") return json({ error: "bad kind" }, 400);
+    const saved = (await env.ACCOUNTS.get("feed:quiet", "json")) || {}; saved[k.id] = b.quiet;
+    await env.ACCOUNTS.put("feed:quiet", JSON.stringify(saved));
+    return json({ ok: true, kind: k.id, quiet: b.quiet });
+  }
+  await feedReady(env);
+  const kind = url.searchParams.get("kind") || "", before = Number(url.searchParams.get("before")) || 0;
+  let q = "SELECT id, t, kind, title, body, pinged FROM ownerfeed WHERE 1=1", a = [];
+  if (kind && NOTE_KINDS.some((x) => x.id === kind)) { q += " AND kind = ?"; a.push(kind); }
+  if (before) { q += " AND id < ?"; a.push(before); }
+  const rows = (await env.INBOX_DB.prepare(q + " ORDER BY id DESC LIMIT 40").bind(...a).all()).results || [];
+  const quiet = await noteQuiet(env);
+  return json({ items: rows.map((r) => { let b = {}; try { b = JSON.parse(r.body || "{}"); } catch (e) {} return { id: r.id, t: r.t, kind: r.kind, title: r.title, pinged: !!r.pinged, description: b.description || "", fields: b.fields || [], url: b.url || "", footer: b.footer || "" }; }),
+    more: rows.length === 40, kinds: NOTE_KINDS.map((k) => ({ id: k.id, name: k.name, what: k.what, quiet: quiet[k.id] })), jobs: ADMIN_JOBS }, 200, { "Cache-Control": "no-store" });
+}
+// what runs on its own, in plain words, for the admin page's Schedule list. `file` is the workflow the page looks up for its last run.
+const ADMIN_JOBS = [
+  { group: "Every few minutes", items: [
+    { name: "Live pump", when: "Around the clock", what: "Turns scans into the board's prices and listings.", file: "pump.yml" },
+    { name: "Watchdog", when: "Every 15 minutes", what: "Checks the site and data, and repairs what it can.", file: "watchdog.yml" },
+    { name: "Maintenance check", when: "Twice an hour", what: "Looks for a Nexon maintenance notice.", file: "maintenance.yml" },
+    { name: "Icon shards", when: "Hourly", what: "Keeps item pictures current.", file: "icons.yml" },
+    { name: "Coverage map", when: "Every 2 hours", what: "Which Free Market rooms scanners covered.", file: "covmap.yml" },
+    { name: "Server jobs", when: "Every 5 minutes", what: "Watchlist DMs, deal feed, Earn name reads, role sync on the hour." } ] },
+  { group: "Every day", items: [
+    { name: "Morning summary", when: "8:30 AM Eastern", what: "Yesterday's visitors, coverage, flags and the stat check. Lands in this inbox." },
+    { name: "Scanners today", when: "Just before midnight Eastern", what: "Each scanner's day and credits. Lands in this inbox." },
+    { name: "Market report", when: "Nightly, about 11:55 PM Eastern", what: "The market close and coverage posts in Discord.", file: "report.yml" },
+    { name: "Nightly site check", when: "Overnight", what: "Opens every kind of page and checks it.", file: "sitecheck.yml" },
+    { name: "Item list", when: "Early morning", what: "Rebuilds the item list scanners read names from.", file: "itemdb.yml" },
+    { name: "Scan vault", when: "Early morning", what: "Files the day's scan screenshots.", file: "scanvault.yml" },
+    { name: "Item guide", when: "Early morning", what: "Quests, drops, crafting and shops on item cards.", file: "itemguide.yml" },
+    { name: "Item pages", when: "Morning", what: "Rebuilds item, monster and map pages.", file: "itempages.yml" },
+    { name: "Maps and training data", when: "Morning", what: "Rebuilds maps, monsters and training ranks.", file: "world.yml" },
+    { name: "Speed watch", when: "Morning", what: "Times the pages and flags a slowdown.", file: "speedwatch.yml" },
+    { name: "Site updates", when: "Evening", what: "The day's plain-English update post in Discord.", file: "news.yml" } ] },
+  { group: "Every week", items: [
+    { name: "Payday", when: "Friday 8:30 AM Eastern", what: "Builds the week's meso claims. Results are on the Pay tab." },
+    { name: "Weekly summary", when: "Monday 9 AM Eastern", what: "The week's numbers against the week before. Lands in this inbox." },
+    { name: "Weekly digest", when: "Sunday evening", what: "The week's digest post.", file: "weekly.yml" },
+    { name: "Weekly recap files", when: "Sunday night", what: "Builds the recap data.", file: "weeklyrecap.yml" },
+    { name: "Search check", when: "Monday morning", what: "Checks how search engines see the site.", file: "seo.yml" },
+    { name: "Partner check", when: "Monday morning", what: "Checks the partner listings.", file: "partners.yml" },
+    { name: "Fact check", when: "Tuesday morning", what: "Checks skills, maps and monsters against the sources.", file: "factcheck.yml" } ] },
+  { group: "Claude tasks", items: [
+    { name: "Daily check-up", when: "Daily", what: "Reads the site's health and fixes what it can. Its report is saved in the Claude project." },
+    { name: "Watchdog responder", when: "When the watchdog flags something", what: "Looks into a failing check. Its report is saved in the Claude project." },
+    { name: "Discord check", when: "Weekly", what: "Tidies the Discord channels. Its report is saved in the Claude project." },
+    { name: "Weekly growth", when: "Weekly", what: "Traffic and growth review. Its report is saved in the Claude project." },
+    { name: "Patch follow-up", when: "4:23 PM Eastern, through Dec 14", what: "Checks whether the game files have the v3.0.0 numbers still missing." } ] },
+];
 async function wdText(env, ids, content) {
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
   for (const id of ids) {
@@ -3653,7 +3751,7 @@ async function watchdogAlert(env) {
   await env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [] }));
   if (prevSig === null || sig === prevSig) return;
   if (!wdWorth(wd, prev)) return;
-  await wdDM(env, await wdAdmins(env), wdEmbeds(wd, prev));
+  await ownerNote(env, "alert", wdEmbeds(wd, prev));
 }
 async function watchdogTest(me, env) {
   const saved = (await env.ACCOUNTS.get("wd:admins", "json")) || [];
@@ -4098,7 +4196,7 @@ async function kofiRoleWatch(env) {
       const mega = ti >= 2;
       if (mega && megaId && !(m.roles || []).includes(megaId)) await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + m.user.id + "/roles/" + megaId, { method: "PUT", headers: H });
       await kofiThanks(env, m.user.id, ti, mega);
-      await wdDM(env, await wdAdmins(env), [{ title: "💛 Ko-fi supporter connected Discord", color: 0xf6c94a, description: "<@" + m.user.id + "> now holds the " + KOFI_PERKS[ti][0] + " role. The Club FM bot sent them the thank-you and perks" + (mega ? " and Mega Deals." : ".") }]);
+      await ownerNote(env, "kofi", [{ title: "💛 Ko-fi supporter connected Discord", color: 0xf6c94a, description: "<@" + m.user.id + "> now holds the " + KOFI_PERKS[ti][0] + " role. The Club FM bot sent them the thank-you and perks" + (mega ? " and Mega Deals." : ".") }]);
       sent++;
     }
     after = ms[ms.length - 1].user.id;
@@ -4116,7 +4214,7 @@ async function kofiAlert(env, d, amount, id) {
     id ? "Discord linked: <@" + id + ">. The Club FM bot sent the thank-you and perks, and gave the roles." : "Discord not linked on Ko-fi, so the bot can't reach them. Ko-fi showed them the tier's welcome message; a personal note goes through ko-fi.com, Messages.",
   ];
   if (d.message) lines.push("Their message: " + String(d.message).slice(0, 300));
-  await wdDM(env, await wdAdmins(env), [{ title: "💛 " + kind + " on Ko-fi", color: 0xf6c94a, description: lines.join("\n"), url: "https://ko-fi.com/manage/supportreceived" }]);
+  await ownerNote(env, "kofi", [{ title: "💛 " + kind + " on Ko-fi", color: 0xf6c94a, description: lines.join("\n"), url: "https://ko-fi.com/manage/supportreceived" }]);
 }
 // A supporter who linked Discord on Ko-fi gets a thank-you DM from the bot with every perk of their tier, and their
 // roles straight away (Ko-fi's own bot hands out the tier roles too; this covers a slow or missed hand-off). Once per
