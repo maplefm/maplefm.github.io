@@ -1,5 +1,5 @@
 {
- "at": 1796912166012,
+ "at": 1796917202782,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -131,53 +131,53 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 4833,
-   "room24": 4833,
-   "ch24": 4833,
-   "rows7": 107028,
-   "room7": 107028,
+   "rows24": 0,
+   "room24": 0,
+   "ch24": 0,
+   "rows7": 106921,
+   "room7": 106921,
    "late7": 0,
    "chat24": 0,
    "last": 1796826685,
    "ver": "",
-   "eq24": 1882,
+   "eq24": 0,
    "equnread24": 0,
    "equnread_items": {},
-   "lag_median_min": 0.0,
-   "room_rate24": 1.0,
+   "lag_median_min": null,
+   "room_rate24": null,
    "room_rate7": 1.0,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 0.0
+   "unread_rate24": null
   },
   "smurp-f357": {
-   "rows24": 485,
-   "room24": 473,
-   "ch24": 473,
-   "rows7": 485,
-   "room7": 473,
+   "rows24": 660,
+   "room24": 648,
+   "ch24": 648,
+   "rows7": 660,
+   "room7": 648,
    "late7": 0,
    "chat24": 0,
-   "last": 1796912079,
+   "last": 1796914159,
    "ver": "2026.12.3.1",
-   "eq24": 200,
-   "equnread24": 176,
+   "eq24": 252,
+   "equnread24": 216,
    "equnread_items": {
-    "Blue Sauna Robe": 10,
+    "Blue Sauna Robe": 12,
+    "Blue Starlight": 6,
     "Red Viper": 5,
-    "Blue Starlight": 5,
+    "Olympus": 5,
+    "Pansy Earrings": 5,
+    "Black Napoleon": 5,
     "Work Gloves": 4,
-    "Olympus": 4,
-    "Pansy Earrings": 4,
-    "Red Cross Earrings": 4,
-    "Golden Pride": 3
+    "Titan": 4
    },
-   "lag_median_min": 2.8,
-   "room_rate24": 0.975,
-   "room_rate7": 0.975,
+   "lag_median_min": 3.2,
+   "room_rate24": 0.982,
+   "room_rate7": 0.982,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 0.88
+   "unread_rate24": 0.857
   },
   "Guest-4766": {
    "rows24": 0,
@@ -270,26 +270,21 @@
   }
  },
  "stream": {
-  "age_h": 0.6,
+  "age_h": 1.0,
   "service": "active",
   "watching": 10,
-  "live_classic": 43,
-  "shops_last_hour": 175
+  "live_classic": 44,
+  "shops_last_hour": 255
  },
  "unread": {
-  "eq24": 2104,
-  "equnread24": 195,
-  "rate24": 0.093,
+  "eq24": 274,
+  "equnread24": 235,
+  "rate24": 0.858,
   "tools": {
-   "partner tool": {
-    "eq24": 1882,
-    "equnread24": 0,
-    "unread_rate24": 0.0
-   },
    "FM Watcher 2026.12.3.1": {
-    "eq24": 222,
-    "equnread24": 195,
-    "unread_rate24": 0.878
+    "eq24": 274,
+    "equnread24": 235,
+    "unread_rate24": 0.858
    }
   }
  },
@@ -329,9 +324,9 @@
    "incomplete upload": 466
   },
   "2026-12-10": {
-   "bad row: 7dae (p range)": 25258,
-   "bad row: f357 (s long)": 1730,
-   "incomplete upload": 348
+   "bad row: 7dae (p range)": 27448,
+   "bad row: f357 (s long)": 1880,
+   "incomplete upload": 378
   }
  },
  "rejects": {
@@ -343,7 +338,7 @@
   }
  },
  "flags": [
-  "smurp-f357: 88% of equipment rows came in with no stats read in the last 24 hours (176 of 200). Most: Blue Sauna Robe 10, Red Viper 5, Blue Starlight 5, Work Gloves 4",
+  "smurp-f357: 86% of equipment rows came in with no stats read in the last 24 hours (216 of 252). Most: Blue Sauna Robe 12, Blue Starlight 6, Red Viper 5, Olympus 5",
   "smurp: 86% of equipment rows came in with no stats read in the last 24 hours (19 of 22). Most: Black Wind Shoes 4, Brown Sonata 3, Black Jangoon Skirt 2, Pan Lid 2"
  ]
 }
