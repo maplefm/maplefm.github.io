@@ -190,9 +190,34 @@ async function credits(env) {
   if (j && j.weeks) { CR = j; CR_AT = Date.now(); }
   return CR;
 }
-function rowsFor(week, a) {
+// One scanner's row pays one account (Dec 10 2026). A person with two installs is one row in credits.json, and each
+// install can be linked to a different Discord account; without this both accounts matched the row, so the person
+// showed twice in the daily report and payday would have made two claims for the same pay. With `all` (every account),
+// the row goes to the account that linked one of its scanners first; the other account gets nothing from it.
+function rowMatch(r, a) {
   const tags = new Set((a.watchers || []).map((w) => String(w.hid).slice(0, 4)));
-  return (week && week.rows || []).filter((r) => tags.has(String(r.tag || "")) || (r.watchers || []).some((w) => tags.has(String(w).slice(-4))));
+  return tags.has(String(r.tag || "")) || (r.watchers || []).some((w) => tags.has(String(w).slice(-4)));
+}
+function firstLink(r, a) {
+  const mine = (a.watchers || []).filter((w) => String(r.tag || "") === String(w.hid).slice(0, 4) || (r.watchers || []).some((x) => String(x).slice(-4) === String(w.hid).slice(0, 4)));
+  return Math.min(...mine.map((w) => Number(w.at) || 0));
+}
+export function rowHolder(r, all) {
+  const c = (all || []).filter((a) => rowMatch(r, a));
+  c.sort((x, y) => firstLink(r, x) - firstLink(r, y) || String(x.id).localeCompare(String(y.id)));
+  return c.length ? c[0] : null;
+}
+// every row more than one account is linked to: [{ name, holder, others: [account names] }], for the owner's report
+export function sharedRows(week, all) {
+  const out = [];
+  for (const r of (week && week.rows) || []) {
+    const c = (all || []).filter((a) => rowMatch(r, a));
+    if (c.length > 1) { const h = rowHolder(r, all); out.push({ name: r.name, holder: h.name, others: c.filter((a) => a.id !== h.id).map((a) => a.name) }); }
+  }
+  return out;
+}
+function rowsFor(week, a, all) {
+  return (week && week.rows || []).filter((r) => rowMatch(r, a) && (!all || rowHolder(r, all).id === a.id));
 }
 
 // the meso icon in bot messages (owner, Nov 30): the server's :meso: emoji, the same icon as the site, after every
@@ -245,7 +270,7 @@ export async function payday(env, opts = {}) {
   for (const w of WORLDS) rates[w] = await rateNow(env, w);
   const used = new Set(), pend = [];
   for (const a of all) {
-    const rows = rowsFor(week, a).filter((r) => !r.owner);
+    const rows = rowsFor(week, a, all).filter((r) => !r.owner);
     if (!rows.length) continue;
     rows.forEach((r) => used.add(r.person));
     const usd = Math.min(MESO.usdCap, rows.reduce((s, r) => s + (Number(r.pays) || 0), 0));
@@ -293,9 +318,10 @@ export async function payday(env, opts = {}) {
   // per scanner (KV rollusd:<person>), and not for anyone in pay.json rollover.hold (waiting on the owner).
   const ro = await rolloverSettings(env), rollOf = new Map();
   if (ro.on) for (const a of all) {
-    const tags = new Set((a.watchers || []).map((w) => String(w.hid).slice(0, 4)));
     for (const bal of c.balances || []) {
-      if (bal.owner || bal.direct || !(Number(bal.owed) > 0) || !tags.has(String(bal.tag || "")) || ro.hold.has(String(bal.person).toLowerCase())) continue;
+      // the balance goes to the one account that holds its scanner (rowHolder), never to two
+      const h = rowHolder(bal, all);
+      if (bal.owner || bal.direct || !(Number(bal.owed) > 0) || !h || h.id !== a.id || ro.hold.has(String(bal.person).toLowerCase())) continue;
       if (await env.ACCOUNTS.get("rollusd:" + bal.person)) continue;
       const cur = rollOf.get(a.id) || { usd: 0, people: [] }; cur.usd += Number(bal.owed); cur.people.push(bal.person); rollOf.set(a.id, cur);
     }
@@ -414,7 +440,7 @@ export function dailyReport({ c, all, rate, claims, crewUsd, adminIds, now }) {
   const people = [], used = new Set();
   for (const a of all || []) {
     if (admins.has(String(a.id)) || !(a.watchers || []).length) continue;
-    const rows = rowsFor(week, a).filter((r) => !r.owner), old = rowsFor(prev, a).filter((r) => !r.owner);
+    const rows = rowsFor(week, a, all).filter((r) => !r.owner), old = rowsFor(prev, a, all).filter((r) => !r.owner);
     if (!rows.length && !old.length) continue;
     rows.forEach((r) => used.add(r));
     const sum = (k) => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
@@ -445,6 +471,7 @@ export function dailyReport({ c, all, rate, claims, crewUsd, adminIds, now }) {
   people.filter((x) => x.linkedToday).forEach((x) => look.push(`**${x.name}** linked a scanner today.`));
   people.filter((x) => !x.unlocked && x.bar >= unlockAt - 100 && x.bar < unlockAt).forEach((x) => look.push(`**${x.name}** is ${fmtN(unlockAt - x.bar)} credits from unlocking pay (${fmtN(x.bar)} of ${unlockAt}).`));
   people.filter((x) => x.flags.length || x.ghost >= 0.2).forEach((x) => look.push(`**${x.name}** is flagged: ${x.flags.join(", ") || Math.round(x.ghost * 100) + "% of sales nobody else confirmed"}.`));
+  for (const d of sharedRows(week, all)) look.push(`${d.name}'s scanners are linked to ${d.others.length + 1} Discord accounts (${[d.holder].concat(d.others).join(", ")}). Pay and rank go to ${d.holder}, who linked first. Merge or unlink the other on the payout page.`);
   if (unlinked.length) look.push(`${unlinked.length} scanner${unlinked.length === 1 ? "" : "s"} with no linked account earned ${fmtN(unlinked.reduce((t, r) => t + r.credits, 0))} credits this week (${unlinked.slice(0, 4).map((r) => r.name).join(", ")}${unlinked.length > 4 ? "…" : ""}). No pay until they link.`);
   // the hours today no linked scanner was on (Eastern), as stretches
   const dayStart = Math.floor(Date.parse(today + "T00:00:00Z") / 3600e3) + 5, on = new Set();   // Eastern standard time; an hour off in summer changes no decision
@@ -667,7 +694,7 @@ async function scanDays(env, a, weekRows) {
 async function crewNodes(env, all, week, s, usdOf, isAdminId) {
   const nodes = new Map(), byId = new Map(all.map((a) => [a.id, a])), pairs = await healthPairs(), t = nowS(), info = new Map();
   for (const a of all) {
-    const mine = rowsFor(week, a), rows = mine.filter((r) => !r.owner), st = await status(env, a);
+    const mine = rowsFor(week, a, all), rows = mine.filter((r) => !r.owner), st = await status(env, a);
     const credits = rows.reduce((x, r) => x + (r.credits || 0), 0), days = await scanDays(env, a, rows);
     const hours = new Set(); for (const r of rows) for (const h of r.hourset || []) hours.add(h);
     const up = a.crew && a.crew.by && byId.has(a.crew.by) ? a.crew.by : null;
@@ -717,7 +744,7 @@ export async function crewWeek(env) {
   const week = c && (c.weeks || []).find((w) => w.current) || null;
   const admins = new Set(String(env.ADMIN_IDS || "").split(",").map((x) => x.trim()).filter(Boolean));
   const usd = new Map();
-  for (const a of all) { const rows = rowsFor(week, a).filter((r) => !r.owner); usd.set(a.id, Math.min(MESO.usdCap, rows.reduce((t, r) => t + (Number(r.pays) || 0), 0))); }
+  for (const a of all) { const rows = rowsFor(week, a, all).filter((r) => !r.owner); usd.set(a.id, Math.min(MESO.usdCap, rows.reduce((t, r) => t + (Number(r.pays) || 0), 0))); }
   const { nodes, info } = await crewNodes(env, all, week, s, (id) => usd.get(id) || 0, (id) => admins.has(id));
   const cr = crewShares(nodes, s);
   CV = { s, week: week && week.start, nodes, info, cr, byId: new Map(all.map((a) => [a.id, a])) }; CV_AT = Date.now();
