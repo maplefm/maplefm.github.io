@@ -7,90 +7,335 @@
 <title>Admin · Club FM</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <style>
-:root{--bg:#f6f4fb;--card:#fff;--fg:#1d1830;--mut:#6b6684;--line:#e4dff2;--acc:#6d3fd1;--bad:#b42318;--hi:#efe8ff;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#120e1d;--card:#1c1730;--fg:#efe9ff;--mut:#a59fbf;--line:#2e2747;--acc:#a78bfa;--bad:#f87171;--hi:#2a2050;color-scheme:dark}}
+:root{--bg:#f6f4fb;--card:#fff;--fg:#1d1830;--mut:#6b6684;--line:#e4dff2;--acc:#6d3fd1;--acc2:#5a2fc0;--on:#fff;--ok:#16794a;--okbg:#e6f6ee;--warn:#9a5b00;--warnbg:#fff3d9;--bad:#b42318;--badbg:#fde8e6;--hi:#efe8ff;--gold:#b7791f;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#120e1d;--card:#1c1730;--fg:#efe9ff;--mut:#a59fbf;--line:#2e2747;--acc:#a78bfa;--acc2:#c4b0ff;--on:#17112b;--ok:#4ade80;--okbg:#12301f;--warn:#fbbf24;--warnbg:#3a2a08;--bad:#f87171;--badbg:#3b1513;--hi:#2a2050;--gold:#f5c451;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#120e1d;--card:#1c1730;--fg:#efe9ff;--mut:#a59fbf;--line:#2e2747;--acc:#a78bfa;--acc2:#c4b0ff;--on:#17112b;--ok:#4ade80;--okbg:#12301f;--warn:#fbbf24;--warnbg:#3a2a08;--bad:#f87171;--badbg:#3b1513;--hi:#2a2050;--gold:#f5c451;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0)) 48px max(16px,env(safe-area-inset-left,0))}
-.wrap{max-width:980px;margin:0 auto}
-header{padding:18px 0 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
-h1{font-size:1.25rem;margin:0;flex:1}
-h2{font-size:1rem;margin:26px 0 10px}
-.st{font-size:.85rem;color:var(--mut)}
-.msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:18px}
-.btn{display:inline-block;font:inherit;font-weight:600;border:1px solid var(--acc);background:var(--card);color:var(--acc);border-radius:999px;padding:8px 16px;cursor:pointer;text-decoration:none}
-.btn:focus-visible,.it:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-input[type=search]{width:100%;font:inherit;font-size:1rem;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);margin-top:16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
-.it{display:block;width:100%;text-align:left;font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;text-decoration:none;min-height:84px}
-.it:hover{border-color:var(--acc);background:var(--hi)}
-.it b{display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:650}
-.it small{display:block;color:var(--mut);margin-top:4px}
-.tag{font-size:.72rem;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap}
-.out{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:22px;overflow:hidden}
-.out header{padding:10px 14px;border-bottom:1px solid var(--line)}
-.out h2{margin:0;flex:1;font-size:1rem}
-pre{margin:0;padding:14px;overflow:auto;max-height:70vh;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
-.bad{color:var(--bad)}
 [hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.shell{display:grid;grid-template-columns:212px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;align-self:start;height:100vh;padding:18px 12px;border-right:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;gap:4px}
+.brand{font-weight:750;font-size:1.05rem;padding:4px 10px 14px}
+.brand small{display:block;font-weight:500;color:var(--mut);font-size:.8rem}
+.tab{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;font:inherit;font-weight:600;color:var(--fg);background:none;border:0;border-radius:10px;padding:10px 12px;cursor:pointer}
+.tab:hover{background:var(--hi)}
+.tab[aria-current="page"]{background:var(--acc);color:var(--on)}
+.badge{font-size:.72rem;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--badbg);color:var(--bad)}
+.tab[aria-current="page"] .badge{background:var(--on);color:var(--acc)}
+.side .sp{flex:1}
+.main{min-width:0;padding:22px max(18px,env(safe-area-inset-right,0px)) 60px max(22px,env(safe-area-inset-left,0px))}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:1.5rem;margin:0;flex:1;text-wrap:balance}
+h2{font-size:1.05rem;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 12px;font-size:.9rem}
+.btn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:650;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:8px 15px;cursor:pointer;text-decoration:none;min-height:38px}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.btn.pri:hover{background:var(--acc2)}
+.btn.sm{padding:5px 12px;min-height:32px;font-size:.88rem}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible,.go:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font:inherit;color:var(--fg);text-align:left;cursor:pointer}
+.tile:hover{border-color:var(--acc)}
+.tile small{display:block;color:var(--mut);font-weight:600}
+.tile b{display:block;font-size:1.7rem;line-height:1.15;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.tile span{color:var(--mut);font-size:.88rem}
+.needs{list-style:none;margin:0;padding:0}
+.needs li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.needs li:first-child{border-top:0}
+.needs .tx{flex:1;min-width:0}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warn);flex:none}
+.calm{display:flex;gap:10px;align-items:center;color:var(--ok);font-weight:650}
+.scroll{overflow-x:auto;margin:0 -4px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:9px 10px;border-top:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+td.wrap{white-space:normal;min-width:180px}
+thead th{border-top:0;color:var(--mut);font-weight:650;font-size:.8rem}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:.78rem;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--hi);color:var(--acc)}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.mut{background:var(--bg);color:var(--mut)}
+.mes{color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+.send{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center}
+.send .nm{font-size:1.6rem;font-weight:750;cursor:pointer;border:0;background:none;color:var(--fg);padding:0;font-family:inherit;text-align:left}
+.send .amt{font-size:1.6rem}
+.row3{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.steps{display:inline-flex;gap:4px}
+.steps i{font-style:normal;font-size:.75rem;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--badbg);color:var(--bad)}
+.steps i.y{background:var(--okbg);color:var(--ok)}
+input[type=search],input[type=text],select{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);min-height:38px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chip{font:inherit;font-weight:600;font-size:.88rem;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:6px 13px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:flex;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+.log li:first-child{border-top:0}
+.log time{color:var(--mut);flex:none;width:150px;font-size:.85rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.go{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;color:var(--fg);text-decoration:none;font:inherit;text-align:left;cursor:pointer;width:100%}
+.go:hover{border-color:var(--acc);background:var(--hi)}
+.go b{display:block}
+.go small{display:block;color:var(--mut);margin-top:3px}
+.go em{font-style:normal;font-size:.75rem;font-weight:700;color:var(--acc)}
+.rep{margin-top:16px}
+.rep h3{font-size:.95rem;margin:18px 0 6px}
+dl.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 18px;margin:0}
+dl.kv dt{color:var(--mut)}
+dl.kv dd{margin:0;overflow-wrap:anywhere}
+details.more>summary{cursor:pointer;color:var(--acc);font-weight:650;list-style:none;padding:4px 0}
+details.more>summary::-webkit-details-marker{display:none}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:460px;margin:60px auto}
+.err{color:var(--bad)}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);border-radius:999px;padding:9px 18px;font-size:.9rem;z-index:20}
+.confirm{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:4px 0;white-space:normal}
+.confirm .sub{margin:0}
+@media (max-width:820px){
+  .shell{display:block}
+  .side{position:sticky;top:0;z-index:10;height:auto;flex-direction:row;overflow-x:auto;padding:8px max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));border-right:0;border-bottom:1px solid var(--line);gap:6px;scrollbar-width:none}
+  .side::-webkit-scrollbar{display:none}
+  .brand,.side .sp,.side .foot{display:none}
+  .tab{width:auto;white-space:nowrap;padding:8px 13px}
+  .main{padding:16px max(16px,env(safe-area-inset-right,0px)) 60px max(16px,env(safe-area-inset-left,0px))}
+  h1{font-size:1.25rem}
+  .send{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-<header><h1>Club FM admin</h1><span class="st" id="who"></span><a class="btn" href="/">Back to the site</a></header>
-<div id="gate" class="msg" hidden><p style="margin:0 0 12px">This page is for the site owner. Sign in with the owner's Discord account to open it.</p><a class="btn" href="https://api.maplefm.gg/login?back=hub">Sign in with Discord</a></div>
-<div id="main" hidden>
-<input type="search" id="q" placeholder="Find a tool: pay, traffic, Discord, Cloudflare" autocomplete="off" aria-label="Find an admin tool">
-<div id="groups"></div>
-<section class="out" id="out" hidden aria-live="polite"><header><h2 id="outname"></h2><button class="btn" id="outclose" type="button">Close</button></header><pre id="outbody"></pre></section>
+<div id="gate" class="msg" hidden><h2>Club FM admin</h2><p class="sub">This page is for the site owner. Sign in with the owner's Discord account to open it.</p><a class="btn pri" href="https://api.maplefm.gg/login?back=hub">Sign in with Discord</a></div>
+<div class="shell" id="app" hidden>
+  <nav class="side" id="side" aria-label="Admin sections"></nav>
+  <main class="main">
+    <div class="top"><h1 id="title"></h1><span class="sub" id="fresh" style="margin:0"></span><button class="btn" id="reload" type="button">Refresh</button><a class="btn" href="/">Back to the site</a></div>
+    <div id="view"></div>
+  </main>
 </div>
-</div>
+<div class="toast" id="toast" role="status" hidden></div>
 <script>
 (function () {
-  var API = "https://api.maplefm.gg";
+  var API = "https://api.maplefm.gg", O = null, HUB = null, CUR = "home", SKIP = [], FILTER = "all", QUERY = "";
   function $(id) { return document.getElementById(id); }
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  function add(p) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) p.appendChild(arguments[i]); return p; }
   var TOK = ""; try { TOK = localStorage.getItem("fm-tok") || ""; } catch (e) {}
   var hm = /[#&]fmt=([^&]+)/.exec(location.hash);
-  if (hm) { TOK = decodeURIComponent(hm[1]); try { localStorage.setItem("fm-tok", TOK); } catch (e) {} }
-  if (location.hash) { try { history.replaceState(null, "", location.pathname); } catch (e) {} }
+  if (hm) { TOK = decodeURIComponent(hm[1]); try { localStorage.setItem("fm-tok", TOK); } catch (e) {} try { history.replaceState(null, "", location.pathname); } catch (e) {} }
   // every call carries the sign-in; the server decides who the owner is, this page never does
   function call(path, body) {
     var h = {}; if (TOK) h.Authorization = "Bearer " + TOK; if (body) h["Content-Type"] = "application/json";
     return fetch(API + path, { method: body ? "POST" : "GET", credentials: "include", cache: "no-store", headers: h, body: body ? JSON.stringify(body) : undefined })
-      .then(function (r) { if (r.status === 403 || r.status === 401) throw new Error("gate"); return r.text().then(function (t) { if (!r.ok) throw new Error("HTTP " + r.status + " " + t.slice(0, 200)); return t; }); });
+      .then(function (r) { if (r.status === 403 || r.status === 401) throw new Error("gate"); return r.text().then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { j = t; } if (!r.ok) throw new Error((j && j.error) || "HTTP " + r.status); return j; }); });
   }
-  function show(it) {
-    $("out").hidden = false; $("outname").textContent = it.name; var b = $("outbody"); b.className = ""; b.textContent = "Loading";
-    $("out").scrollIntoView({ behavior: "smooth", block: "start" });
-    call(it.report, it.body).then(function (t) { try { t = JSON.stringify(JSON.parse(t), null, 2); } catch (e) {} b.textContent = t; })
-      .catch(function (e) { b.className = "bad"; b.textContent = e.message === "gate" ? "Your sign-in ran out. Reload the page and sign in again." : "Could not load this: " + e.message; });
+  var tt = 0; function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2800); }
+  function N(n) { return Math.round(n || 0).toLocaleString("en-US"); }
+  function M(n) { n = Math.round(n || 0); return n >= 1e6 ? (Math.round(n / 1e4) / 100) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n.toLocaleString("en-US"); }
+  function mes(n) { var s = el("span", "mes", M(n)); s.title = N(n) + " mesos"; return s; }
+  function when(s, short) { if (!s) return ""; var d = new Date(s * 1000); return d.toLocaleString("en-US", short ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
+  function wk(d) { var x = new Date(d + "T12:00:00Z"); return isNaN(x) ? d : x.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); }
+  function ago(s) { var m = Math.round((Date.now() / 1000 - s) / 60); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; }
+  function pill(text, kind) { return el("span", "pill" + (kind ? " " + kind : ""), text); }
+  var ST = { claimed: ["Claimed, send it", "warn"], open: ["Not claimed yet", ""], setup: ["Needs setup", "bad"], unowned: ["No account", "bad"], paid: ["Sent", "ok"], rolled: ["Carries to next week", "mut"] };
+  function stPill(s) { var x = ST[s] || [s, "mut"]; return pill(x[0], x[1]); }
+  function table(cols, rows, empty) {
+    if (!rows.length) return el("p", "sub", empty || "Nothing here.");
+    var w = el("div", "scroll"), t = el("table"), h = el("tr");
+    cols.forEach(function (c) { var th = el("th", c.num ? "num" : "", c.name); th.scope = "col"; h.appendChild(th); });
+    add(t, add(el("thead"), h)); var b = el("tbody");
+    rows.forEach(function (r) { var tr = el("tr"); cols.forEach(function (c) { var td = el("td", (c.num ? "num" : "") + (c.wrap ? " wrap" : "")), v = c.get(r); if (v instanceof Node) td.appendChild(v); else td.textContent = v == null ? "" : v; tr.appendChild(td); }); b.appendChild(tr); });
+    add(t, b); add(w, t); return w;
   }
-  function draw(d) {
-    var G = $("groups"); G.textContent = "";
-    (d.groups || []).forEach(function (g) {
-      var sec = el("section"); sec.appendChild(el("h2", null, g.title)); var grid = el("div", "grid");
-      g.items.forEach(function (it) {
-        var a = it.report ? el("button", "it") : el("a", "it");
-        if (it.report) { a.type = "button"; a.addEventListener("click", function () { show(it); }); }
-        else { a.href = it.page || it.link; if (it.link) { a.target = "_blank"; a.rel = "noopener"; } }
-        var top = el("b"); top.appendChild(el("span", null, it.name)); top.appendChild(el("span", "tag", it.report ? "Report" : it.link ? "Opens in a new tab" : "Page"));
-        a.appendChild(top); a.appendChild(el("small", null, it.what)); a.setAttribute("data-find", (it.name + " " + it.what + " " + g.title).toLowerCase());
-        grid.appendChild(a);
-      });
-      sec.appendChild(grid); G.appendChild(sec);
+  function card(title, sub) { var c = el("section", "card"); if (title) c.appendChild(el("h2", null, title)); if (sub) c.appendChild(el("p", "sub", sub)); return c; }
+
+  // ---------------------------------------------------------------- Home
+  function vHome(v) {
+    var c = O.counts, pv = O.preview, tiles = el("div", "tiles");
+    function tile(label, big, small, tab) { var t = el("button", "tile"); t.type = "button"; add(t, el("small", null, label), el("b", null, big), el("span", null, small)); t.onclick = function () { go(tab); }; tiles.appendChild(t); }
+    tile("To send in game now", String(c.toSend), c.toSend ? M(c.toSendMesos) + " mesos claimed" : "No claimed pay waiting", "pay");
+    var pvN = pv.rows.filter(function (r) { return r.status !== "rolled"; });
+    tile("Next payday", O.nextPayday ? new Date(O.nextPayday * 1000).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "Friday", pv.rows.length ? pvN.length + " claims, " + M(pvN.reduce(function (t, r) { return t + r.mesos; }, 0)) + " mesos" : (pv.note || "Nothing to pay yet"), "pay");
+    tile("Scanners set up", c.ready + " of " + c.linked, "finished all 3 setup steps", "scanners");
+    tile("This week's credits", N(O.week ? O.week.credits : 0), O.week ? "week of " + wk(O.week.start) : "", "scanners");
+    v.appendChild(tiles);
+    var n = card("Needs you", O.needs.length ? null : null);
+    if (!O.needs.length) n.appendChild(add(el("div", "calm"), el("span", null, "Nothing is waiting on you.")));
+    else { var ul = el("ul", "needs"); O.needs.forEach(function (x) { var li = el("li"), b = el("button", "btn sm", "Open"); b.type = "button"; b.onclick = function () { go(x.tab); }; add(li, el("span", "dot"), el("span", "tx", x.text), b); ul.appendChild(li); }); n.appendChild(ul); }
+    v.appendChild(n);
+    var q = card("Go to", null), g = el("div", "tools");
+    [["pay", "Pay", "Send claimed mesos, see Friday's payday and the pay log."], ["scanners", "Scanners", "Who is set up, who is stuck, and this week's credits."]].concat((HUB.tabs || []).map(function (t) { return [t.id, t.title, t.blurb]; })).forEach(function (x) {
+      var b = el("button", "go"); b.type = "button"; add(b, el("b", null, x[1]), el("small", null, x[2])); b.onclick = function () { go(x[0]); }; g.appendChild(b); });
+    q.appendChild(g); v.appendChild(q);
+  }
+
+  // ---------------------------------------------------------------- Pay
+  function vPay(v) {
+    var send = O.claims.filter(function (r) { return r.status === "claimed"; });
+    send.sort(function (a, b) { return SKIP.indexOf(a.week + a.acct) - SKIP.indexOf(b.week + b.acct); });
+    var s = card("Send now", send.length ? send.length + " claimed and waiting. Trade the mesos in game, then mark it sent." : null);
+    if (!send.length) s.appendChild(add(el("div", "calm"), el("span", null, "All claimed pay is sent.")));
+    else {
+      var c = send[0], box = el("div", "send"), left = el("div"), nm = el("button", "nm", c.ign || c.who); nm.type = "button"; nm.title = "Copy the character name";
+      nm.onclick = function () { try { navigator.clipboard.writeText(c.ign || c.who).then(function () { toast("Copied " + (c.ign || c.who)); }, function () {}); } catch (e) {} };
+      add(left, nm, add(el("div", "sub"), document.createTextNode(c.world + " · Discord " + c.who + " · week of " + wk(c.week) + (c.usual ? " · usually on " + c.usual.replace(/,/g, ", ") : ""))));
+      var right = el("div", "row3"), amt = el("span", "amt mes", N(c.mesos)), paid = el("button", "btn pri", "Mark as sent"), skip = el("button", "btn", "Skip for now"); paid.type = skip.type = "button";
+      paid.onclick = function () { paid.disabled = true; call("/admin/payouts/paid", { week: c.week, acct: c.acct }).then(function () { toast("Marked as sent"); load(); }).catch(function (e) { paid.disabled = false; toast("Could not save: " + e.message); }); };
+      skip.onclick = function () { SKIP.push(c.week + c.acct); render(); };
+      add(right, amt, document.createTextNode(" mesos"), paid, skip); add(box, left, right); s.appendChild(box);
+    }
+    v.appendChild(s);
+    var pv = O.preview, p = card("Next payday" + (pv.label ? ": week of " + pv.label : ""), O.nextPayday ? "Runs " + when(O.nextPayday) + "." + (pv.rows.length ? " This is what it would pay right now, at today's rate." : "") + (pv.scaled ? " The week is over budget, so everyone is scaled down together." : "") : null);
+    if (pv.note) p.appendChild(el("p", "sub", pv.note));
+    if (pv.rows.length) p.appendChild(table([
+      { name: "Who", get: function (r) { return r.who; } }, { name: "Mesos", num: 1, get: function (r) { return mes(r.mesos); } },
+      { name: "What happens", get: function (r) { return r.noAccount ? pill("No account, held for you", "bad") : r.status === "open" ? pill("Gets a claim button", "ok") : stPill(r.status); } },
+      { name: "Character", get: function (r) { return r.ign || "Not confirmed"; } }, { name: "World", get: function (r) { return r.world; } },
+      { name: "Credits", num: 1, get: function (r) { return r.credits ? N(r.credits) : ""; } },
+      { name: "From an old dollar balance", num: 1, get: function (r) { return r.leftoverUsd ? "$" + r.leftoverUsd.toFixed(2) + " as " + M(r.leftoverMesos) : ""; } }], pv.rows));
+    v.appendChild(p);
+    var cl = card("Claims", "Every claim from the last two weeks.");
+    cl.appendChild(table([
+      { name: "Who", get: function (r) { return r.who; } }, { name: "Mesos", num: 1, get: function (r) { return mes(r.mesos); } }, { name: "Status", get: function (r) { return stPill(r.status); } },
+      { name: "Character", get: function (r) { return r.ign || "Not confirmed"; } }, { name: "World", get: function (r) { return r.world; } }, { name: "Week of", get: function (r) { return wk(r.week); } },
+      { name: "", get: function (r) { return r.claimBy ? "Claim by " + r.claimBy : r.paidAt ? "Sent " + when(r.paidAt, 1) : r.claimedAt ? "Claimed " + when(r.claimedAt, 1) : ""; } }], O.claims, "No claims yet. The first meso payday makes them."));
+    v.appendChild(cl);
+    var r = card("Meso rate", "What 1,000 NX is worth in mesos today. Payday locks it for the week."), rl = el("dl", "kv");
+    Object.keys(O.rates).forEach(function (w) { var x = O.rates[w]; add(rl, el("dt", null, w), el("dd", null, "1,000 NX : " + N(x.rate) + " mesos · 100 credits pay " + N(x.per100) + (x.why ? " · " + x.why : ""))); });
+    add(rl, el("dt", null, "Bot messages"), el("dd", null, O.dmOk ? "On: scanners get their pay messages on Discord." : "Off until you approve their wording."));
+    r.appendChild(rl); v.appendChild(r);
+    var lg = card("Pay log", "The last 40 things that happened with pay."), ul = el("ul", "log");
+    O.log.forEach(function (x) { var li = el("li"), t = el("time", null, when(x.t, 1)); add(li, t, el("span", null, x.text)); ul.appendChild(li); });
+    lg.appendChild(O.log.length ? ul : el("p", "sub", "Nothing logged yet.")); v.appendChild(lg);
+    var cw = card("Crews", null), holder = el("div"), b = el("button", "btn", "Show crews"); b.type = "button";
+    b.onclick = function () { b.disabled = true; crews(holder); }; add(cw, b, holder); v.appendChild(cw);
+  }
+  function crews(C) {
+    C.textContent = "Loading";
+    call("/admin/payouts/crewtree").then(function (c) {
+      C.textContent = "";
+      C.appendChild(el("p", "sub", (c.on ? "Crew Pay is on." : "Crew Pay is off: links are recorded, nothing is paid.") + " This week so far: crew " + M(c.crewMesos) + " mesos, " + (Math.round((c.share || 0) * 1000) / 10) + "% of scanning pay."));
+      var rows = (c.rows || []).filter(function (r) { return r.up; });
+      C.appendChild(table([
+        { name: "Scanner", get: function (r) { return r.ign; } }, { name: "In the crew of", get: function (r) { return r.upName; } },
+        { name: "Link", get: function (r) { return r.link === "ok" ? pill(r.active ? "Active" : "Quiet", r.active ? "ok" : "mut") : pill(r.why || r.link, r.link === "flagged" ? "bad" : "warn"); } },
+        { name: "Credits", num: 1, get: function (r) { return N(r.credits); } },
+        { name: "", get: function (r) { var s = el("span", "row3");
+            function act(label, a) { var x = el("button", "btn sm", label), armed = false; x.type = "button"; x.onclick = function () { if (a === "remove" && !armed) { armed = true; x.textContent = "Tap again to remove"; return; } x.disabled = true; call("/admin/payouts/crewlink", { acct: r.id, act: a }).then(function () { crews(C); }); }; s.appendChild(x); }
+            if (r.link !== "ok") act("Clear", "clear"); if (r.link !== "flagged") act("Flag", "flag"); act("Remove", "remove"); return s; } }], rows, "Nobody has joined a crew yet."));
+    }).catch(function (e) { C.textContent = "Could not load crews: " + e.message; });
+  }
+
+  // ---------------------------------------------------------------- Scanners
+  function vScanners(v) {
+    var c = card("Scanners", O.counts.linked + " Discord accounts have a scanner linked. " + O.counts.ready + " finished setup and can earn. " + O.counts.accounts + " accounts have signed in to the site in all.");
+    var f = el("div", "filters"), q = el("input"); q.type = "search"; q.placeholder = "Find a name or character"; q.value = QUERY; q.setAttribute("aria-label", "Find a scanner");
+    q.oninput = function () { QUERY = q.value; draw(); };
+    f.appendChild(q);
+    [["all", "All"], ["ready", "Set up"], ["stuck", "Not finished"], ["week", "Scanned this week"]].forEach(function (x) { var b = el("button", "chip", x[1]); b.type = "button"; b.setAttribute("aria-pressed", String(FILTER === x[0])); b.onclick = function () { FILTER = x[0]; render(); }; f.appendChild(b); });
+    c.appendChild(f); c.appendChild(el("p", "sub", "Setup: green is done, red is still missing. A scanner earns once all three are green.")); var body = el("div"); c.appendChild(body);
+    function draw() {
+      var ql = QUERY.trim().toLowerCase(), rows = O.scanners.filter(function (r) {
+        if (FILTER === "ready" && !r.ready) return false; if (FILTER === "stuck" && (r.ready || r.owner)) return false; if (FILTER === "week" && !(r.credits > 0)) return false;
+        return !ql || (r.who + " " + r.username + " " + r.ign + " " + r.typed).toLowerCase().indexOf(ql) >= 0; });
+      body.textContent = "";
+      body.appendChild(table([
+        { name: "Discord", get: function (r) { var s = el("span"); s.appendChild(el("b", null, r.who)); if (r.owner) s.appendChild(document.createTextNode(" (you)")); if (r.username && r.username !== r.who) s.appendChild(el("small", "sub", " " + r.username)); return s; } },
+        { name: "Character", get: function (r) { return r.ign ? r.ign + " · " + r.world : r.offered.length ? pill("Offered: " + r.offered.join(", "), "warn") : r.typed ? r.typed + " (typed, not confirmed)" : "None"; } },
+        { name: "Setup", get: function (r) { var s = el("span", "steps"); [["Discord", r.inDiscord], ["Scanner", r.scanner], ["Character", r.character]].forEach(function (x) { var i = el("i", x[1] ? "y" : "", x[0]); i.title = x[0] + (x[1] ? ": done" : ": not done"); s.appendChild(i); }); return s; } },
+        { name: "Installs", num: 1, get: function (r) { return r.installs; } },
+        { name: "Credits this week", num: 1, get: function (r) { return r.credits ? N(r.credits) : ""; } },
+        { name: "Last scan", get: function (r) { return r.lastDay ? wk(r.lastDay) : ""; } },
+        { name: "", get: function (r) { if (r.character || r.owner) return ""; var b = el("button", "btn sm", "Confirm character"); b.type = "button"; b.onclick = function () { confirmForm(b, r); }; return b; } }], rows, "No scanner matches that."));
+    }
+    draw(); v.appendChild(c);
+    if (O.unlinked.length) { var u = card("Scanning with no Discord account", "These scanned this week but aren't linked to anyone, so the credits can't be paid until they sign in and link."); u.appendChild(table([{ name: "Scanner", get: function (r) { return r.who; } }, { name: "Credits this week", num: 1, get: function (r) { return N(r.credits); } }], O.unlinked)); v.appendChild(u); }
+    var a = card("Every account", "Everyone who has signed in with Discord, scanner or not."), holder = el("div"), b = el("button", "btn", "Show every account"); b.type = "button";
+    b.onclick = function () { b.disabled = true; report(holder, HUB.accounts); }; add(a, b, holder); v.appendChild(a);
+  }
+  function confirmForm(btn, r) {
+    var tr0 = btn.closest("tr"), tr = el("tr"), td = el("td"), f = el("span", "confirm"), n = el("input"), w = el("select"), ok = el("button", "btn sm pri", "Confirm"), no = el("button", "btn sm", "Cancel");
+    n.type = "text"; n.placeholder = "Character name"; n.value = r.offered[0] || r.typed || ""; n.maxLength = 13; n.setAttribute("aria-label", "Character name"); w.setAttribute("aria-label", "World");
+    ["Windia", "Zenith"].forEach(function (x) { var o = el("option", null, x); o.value = x; w.appendChild(o); }); ok.type = no.type = "button";
+    no.onclick = function () { render(); };
+    ok.onclick = function () { if (!n.value.trim()) { n.focus(); return; } ok.disabled = true;
+      call("/admin/payouts/confirm", { to: r.acct, ign: n.value.trim(), world: w.value, note: "confirmed by the owner on the admin page" }).then(function () { toast(n.value.trim() + " confirmed for " + r.who); load(); }).catch(function (e) { ok.disabled = false; toast(e.message === "that character is on another account" ? "That character is already on another account" : "Could not save: " + e.message); }); };
+    td.colSpan = tr0.children.length; btn.disabled = true;
+    add(f, el("b", null, "Confirm " + r.who + "'s character:"), n, w, ok, no, el("span", "sub", "Only do this when you've seen them on that character in game.")); td.appendChild(f); tr.appendChild(td);
+    tr0.parentNode.insertBefore(tr, tr0.nextSibling); n.focus();
+  }
+
+  // ---------------------------------------------------------------- the other tabs: pages, dashboards and reports
+  function vTools(v, tab) {
+    var links = tab.items.filter(function (i) { return !i.report; }), reps = tab.items.filter(function (i) { return i.report; });
+    if (links.length) { var g = el("div", "tools"); links.forEach(function (it) { var a = el("a", "go"); a.href = it.page || it.link; if (it.link) { a.target = "_blank"; a.rel = "noopener"; } add(a, el("b", null, it.name), el("small", null, it.what), el("em", null, it.link ? "Opens in a new tab" : "Opens the page")); g.appendChild(a); }); v.appendChild(g); if (reps.length) v.appendChild(el("div", "rep")); }
+    reps.forEach(function (it) { var c = card(it.name, it.what), holder = el("div"), b = el("button", "btn sm", "Refresh"); b.type = "button"; b.onclick = function () { report(holder, it.report); }; add(c, b, holder); v.appendChild(c); report(holder, it.report); });
+  }
+  // any report, as tables and lists a person can read: never raw data
+  function label(k) { var s = String(k).replace(/[_-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function isTime(k, v) { return typeof v === "number" && ((v > 1.5e9 && v < 2.5e9) || (v > 1.5e12 && v < 2.5e12)) && !/id$/i.test(k); }
+  function show(k, v) {
+    if (v == null || v === "") return "";
+    if (typeof v === "boolean") return v ? "Yes" : "No";
+    if (isTime(k, v)) return when(v > 1e11 ? v / 1000 : v, 1);
+    if (typeof v === "number") return Math.abs(v) >= 1000 ? N(v) : String(Math.round(v * 100) / 100);
+    if (Array.isArray(v)) return v.every(function (x) { return x == null || typeof x !== "object"; }) ? v.slice(0, 12).join(", ") + (v.length > 12 ? " and " + (v.length - 12) + " more" : "") : v.length + " entries";
+    if (typeof v === "object") { var ks = Object.keys(v); return ks.slice(0, 4).map(function (x) { return label(x) + " " + show(x, v[x]); }).join(" · ") + (ks.length > 4 ? " · more" : ""); }
+    return String(v);
+  }
+  function flat(v) { return v == null || typeof v !== "object"; }
+  function draw(v, depth) {
+    if (flat(v)) return el("p", null, show("", v) || "Nothing to show.");
+    if (Array.isArray(v)) {
+      if (!v.length) return el("p", "sub", "None.");
+      if (v.every(flat)) return el("p", null, show("", v));
+      var keys = []; v.slice(0, 60).forEach(function (r) { if (r && typeof r === "object") Object.keys(r).forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); }); });
+      keys = keys.slice(0, 9);
+      var shown = v.slice(0, 100), w = el("div");
+      w.appendChild(table(keys.map(function (k) { return { name: label(k), num: shown.every(function (r) { return r == null || r[k] == null || (typeof r[k] === "number" && !isTime(k, r[k])); }), wrap: true, get: function (r) { return r && typeof r === "object" ? show(k, r[k]) : show("", r); } }; }), shown));
+      if (v.length > 100) w.appendChild(el("p", "sub", "Showing the first 100 of " + N(v.length) + "."));
+      return w;
+    }
+    var w2 = el("div"), simple = Object.keys(v).filter(function (k) { return flat(v[k]); }), deep = Object.keys(v).filter(function (k) { return !flat(v[k]); });
+    if (simple.length) { var dl = el("dl", "kv"); simple.forEach(function (k) { add(dl, el("dt", null, label(k)), el("dd", null, show(k, v[k]) || "None")); }); w2.appendChild(dl); }
+    deep.forEach(function (k) {
+      // a map of name -> row reads best as a table with the name first
+      var val = v[k], ks = val && !Array.isArray(val) ? Object.keys(val) : [];
+      if (ks.length > 2 && ks.every(function (x) { return val[x] && typeof val[x] === "object" && !Array.isArray(val[x]); })) val = ks.map(function (x) { var o = { name: x }; Object.keys(val[x]).forEach(function (y) { o[y] = val[x][y]; }); return o; });
+      else if (ks.length > 6 && ks.every(function (x) { return flat(val[x]); })) val = ks.map(function (x) { return { name: x, value: val[x] }; });
+      w2.appendChild(el("h3", null, label(k) + (Array.isArray(val) ? " (" + N(val.length) + ")" : "")));
+      w2.appendChild(depth > 2 ? el("p", null, show(k, val)) : draw(val, (depth || 0) + 1));
     });
+    return w2;
   }
-  $("q").addEventListener("input", function () {
-    var q = this.value.trim().toLowerCase();
-    Array.prototype.forEach.call(document.querySelectorAll("#groups section"), function (sec) {
-      var any = false;
-      Array.prototype.forEach.call(sec.querySelectorAll(".it"), function (a) { var hit = !q || a.getAttribute("data-find").indexOf(q) >= 0; a.hidden = !hit; if (hit) any = true; });
-      sec.hidden = !any;
-    });
-  });
-  $("outclose").addEventListener("click", function () { $("out").hidden = true; });
-  call("/admin/hub").then(function (t) { $("gate").hidden = true; $("main").hidden = false; draw(JSON.parse(t)); })
-    .catch(function () { $("gate").hidden = false; $("main").hidden = true; });
+  function report(holder, path) {
+    holder.textContent = ""; holder.className = "rep"; holder.appendChild(el("p", "sub", "Loading"));
+    call(path).then(function (j) { holder.textContent = ""; if (j && j.accounts) j = j.accounts; holder.appendChild(typeof j === "string" ? el("p", null, j.slice(0, 4000)) : draw(j, 0)); })
+      .catch(function (e) { holder.textContent = ""; holder.appendChild(el("p", "err", e.message === "gate" ? "Your sign-in ran out. Reload the page and sign in again." : "Could not load this: " + e.message)); });
+  }
+
+  // ---------------------------------------------------------------- shell
+  function tabs() { return [{ id: "home", title: "Home" }, { id: "pay", title: "Pay" }, { id: "scanners", title: "Scanners" }].concat(HUB.tabs || []); }
+  function side() {
+    var S = $("side"); S.textContent = ""; add(S, add(el("div", "brand", "Club FM"), el("small", null, "Admin")));
+    var nb = { pay: O.needs.filter(function (x) { return x.tab === "pay"; }).length, scanners: O.needs.filter(function (x) { return x.tab === "scanners"; }).length, home: 0 };
+    tabs().forEach(function (t) { var b = el("button", "tab"); b.type = "button"; b.appendChild(el("span", null, t.title)); if (nb[t.id]) b.appendChild(el("span", "badge", String(nb[t.id]))); if (t.id === CUR) b.setAttribute("aria-current", "page"); b.onclick = function () { go(t.id); }; S.appendChild(b); });
+  }
+  function render() {
+    var t = tabs().filter(function (x) { return x.id === CUR; })[0] || tabs()[0]; CUR = t.id;
+    side(); $("title").textContent = t.id === "home" ? "Today at Club FM" : t.title; $("fresh").textContent = "Updated " + ago(O.at);
+    var v = $("view"); v.textContent = "";
+    if (t.id === "home") vHome(v); else if (t.id === "pay") vPay(v); else if (t.id === "scanners") vScanners(v); else { if (t.blurb) v.appendChild(el("p", "sub", t.blurb)); vTools(v, t); }
+  }
+  function go(id) { CUR = id; try { history.replaceState(null, "", "#" + id); } catch (e) {} render(); window.scrollTo(0, 0); }
+  function load() {
+    return Promise.all([call("/admin/overview"), HUB ? Promise.resolve(HUB) : call("/admin/hub")]).then(function (r) {
+      O = r[0]; HUB = r[1]; $("gate").hidden = true; $("app").hidden = false;
+      var h = (location.hash || "").replace("#", ""); if (/^[a-z]+$/.test(h) && tabs().some(function (x) { return x.id === h; })) CUR = h;
+      render();
+    }).catch(function (e) { if (!O) { $("gate").hidden = false; $("app").hidden = true; } else toast(e.message === "gate" ? "Your sign-in ran out. Reload and sign in again." : "Could not refresh: " + e.message); });
+  }
+  $("reload").onclick = function () { $("fresh").textContent = "Refreshing"; load(); };
+  window.addEventListener("hashchange", function () { var h = (location.hash || "").replace("#", ""); if (O && h && h !== CUR && tabs().some(function (x) { return x.id === h; })) { CUR = h; render(); } });
+  load();
 })();
 </script>
 </body>

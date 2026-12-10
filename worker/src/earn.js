@@ -815,7 +815,7 @@ export async function earnRoute(req, env, url, H) {
     return J({ from: MESO.earnersFrom, tags }, 200, { "Cache-Control": "public, max-age=300" });
   }
   if (p === "/earn/crew/who") { const w = await crewWho(env, url.searchParams.get("code")); return J(w ? { name: w.name, code: w.code } : { error: "not found" }, w ? 200 : 404); }
-  if (p.startsWith("/admin/payouts")) return admin(req, env, url, me, H);
+  if (p.startsWith("/admin/payouts") || p === "/admin/overview") return admin(req, env, url, me, H);
   if (!me) return J({ signedIn: false }, 200);
   if (p === "/earn/status") {
     const st = await status(env, me);
@@ -899,6 +899,86 @@ export async function earnRoute(req, env, url, H) {
 }
 
 // ---------------------------------------------------------------- the owner's pay list
+// what a pay log row says, as a sentence
+function logLine(r, names) {
+  let d = {}; try { d = JSON.parse(r.detail || "{}"); } catch (e) {}
+  const who = names[r.acct] || (r.acct || "").replace(/^p:/, "") || "someone", m = (n) => fmtM(n || 0) + " mesos";
+  const T = {
+    payday: () => `Payday ran for the week of ${d.week}: ${d.n || 0} ${d.n === 1 ? "person" : "people"} with pay`,
+    rollover: () => `${who}: leftover $${d.usd} from before the meso switch added as ${m(d.mesos)}`,
+    claimed: () => `${who} claimed ${m(d.mesos)}${d.ign ? " for " + d.ign : ""}`,
+    paid: () => `You marked ${m(d.mesos)} to ${d.ign || who} as sent`,
+    expired: () => `${who}'s claim for the week of ${d.week || ""} ran out unclaimed`,
+    assigned: () => `You gave a held week (${d.week}) to ${who}`,
+    "char-admin": () => `You confirmed ${d.ign} on ${d.world} for ${who} by hand`,
+    "char-confirmed": () => `${who} confirmed the character ${d.ign || ""}${d.world ? " on " + d.world : ""}`,
+    "char-taken": () => `${who} tried to confirm ${d.ign || "a character"}, which is on another account`,
+    payto: () => `${who} set pay to go to ${d.ign || ""}${d.world ? " on " + d.world : ""}`,
+    download: () => `${who} downloaded the scanner`,
+    "crew-cleared": () => `${who}'s crew link was cleared`, "crew-move": () => `You moved ${who} to another crew`, "crew-remove": () => `You removed ${who} from a crew`,
+    "meso-emoji": () => "The meso icon for bot messages was set",
+  };
+  const f = T[r.what] || (String(r.what).startsWith("crew-") ? () => `${who}: crew ${String(r.what).slice(5) || "change"}` : () => `${who}: ${r.what}`);
+  let text; try { text = f(); } catch (e) { text = `${who}: ${r.what}`; }
+  return { t: r.t, text, by: r.who === "cron" ? "the server" : "" };
+}
+function nextPaydayS() {
+  // the next Friday 8:30 AM Eastern, as seconds
+  for (let k = 0; k < 8; k++) {
+    const day = etDay(Date.now() + k * 864e5), d = new Date(day + "T12:00:00Z");
+    if (d.getUTCDay() !== 5) continue;
+    for (const off of [5, 4]) { const t = Date.parse(day + "T" + String(8 + off).padStart(2, "0") + ":30:00Z"); if (new Date(t).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false }) === "08:30" && t > Date.now()) return Math.floor(t / 1000); }
+  }
+  return 0;
+}
+export async function adminOverview(env) {
+  await tables(env);
+  const all = await accts(env), c = await credits(env), weeks = (c && c.weeks) || [];
+  const week = weeks.find((w) => w.current) || null, closed = weeks.find((w) => !w.current && w.start >= MESO.from) || null;
+  const names = {}; for (const a of all) names[a.id] = a.name || "";
+  const admins = new Set(String(env.ADMIN_IDS || "").split(",").map((x) => x.trim()).filter(Boolean));
+  // claims: to send, waiting, held, and the last two weeks of sent ones
+  const cr = await env.INBOX_DB.prepare("SELECT * FROM claims WHERE status IN ('claimed', 'open', 'setup', 'unowned') OR (status = 'paid' AND t_paid > ?) ORDER BY CASE status WHEN 'claimed' THEN 0 WHEN 'open' THEN 1 WHEN 'setup' THEN 2 WHEN 'unowned' THEN 3 ELSE 4 END, t_open DESC").bind(nowS() - 14 * DAY).all();
+  const claims = (cr.results || []).map((x) => ({ week: x.week, acct: x.acct, who: names[x.acct] || x.acct.replace(/^p:/, ""), ign: x.ign || "", world: x.world, mesos: x.mesos, crew: x.crew || 0, status: x.status, usual: x.usual || "", claimBy: x.status === "open" || x.status === "setup" ? byDate(x.t_open) : "", paidAt: x.t_paid || 0, claimedAt: x.t_claim || 0 }));
+  // what the next payday would pay right now
+  let preview = { rows: [], note: "" };
+  try {
+    const d = await payday(env, { dry: true });
+    if (d.error) preview.note = d.error === "no closed meso week yet" ? "No finished week to pay yet." : d.error;
+    else if (d.done) preview.note = "Payday already ran for the week of " + d.week + ".";
+    else preview = { week: d.week, label: d.label, total: d.total, scaled: d.scale < 1, note: "", rows: d.rows.map((r) => ({ who: r.name, ign: r.ign || "", world: r.world, mesos: r.mesos, credits: r.credits, leftoverUsd: r.rollUsd || 0, leftoverMesos: r.roll || 0, crew: r.crew || 0, status: r.status, noAccount: r.acct.startsWith("p:") })) };
+  } catch (e) { preview.note = "Could not work out the preview: " + String(e && e.message || e).slice(0, 120); }
+  if (closed && await env.ACCOUNTS.get("earn:payday:" + closed.start)) preview = { rows: [], note: "The week of " + label(closed) + " is already paid out. The next payday pays the week in progress." };
+  // scanners: every account with a scanner linked, how far setup got, and this week's credits
+  const scanners = [];
+  for (const a of all) {
+    if (!(a.watchers || []).length) continue;
+    const st = await status(env, a), rows = rowsFor(week, a, all).filter((r) => !r.owner), days = {};
+    rows.forEach((r) => Object.keys(r.days || {}).forEach((d) => { if (r.days[d] > 0) days[d] = 1; }));
+    scanners.push({ acct: a.id, who: a.name || "", username: a.username || "", owner: admins.has(String(a.id)), ign: st.payTo ? st.payTo.ign : "", world: st.payTo ? st.payTo.world : "", typed: !st.payTo && a.ign ? a.ign : "",
+      inDiscord: st.steps.discord, scanner: st.steps.scanner, character: st.steps.character, ready: st.ready, offered: (st.pending || []).map((x) => x.ign), installs: a.watchers.length, linkedAt: Math.max(...a.watchers.map((w) => Number(w.at) || 0)),
+      credits: Math.round(rows.reduce((t, r) => t + (r.credits || 0), 0) * 10) / 10, lastDay: Object.keys(days).sort().pop() || "" });
+  }
+  scanners.sort((x, y) => (y.ready - x.ready) || (y.credits - x.credits) || (y.linkedAt - x.linkedAt));
+  const unlinked = ((week && week.rows) || []).filter((r) => !r.owner && (r.credits || 0) > 0 && !all.some((a) => rowsFor(week, a, all).includes(r))).map((r) => ({ who: r.name, credits: r.credits }));
+  const rates = {}; for (const w of WORLDS) { const r = await rateNow(env, w); rates[w] = { rate: r.rate, why: r.why || "", per100: perRate(r.rate).per100 }; }
+  const lg = await env.INBOX_DB.prepare("SELECT * FROM paylog WHERE what != 'download' ORDER BY t DESC LIMIT 40").all();
+  const log = (lg.results || []).map((r) => logLine(r, names));
+  const dmOk = !!(await env.ACCOUNTS.get("earn:dm_ok"));
+  // what needs the owner, most pressing first
+  const needs = [], send = claims.filter((x) => x.status === "claimed"), held = claims.filter((x) => x.status === "unowned");
+  if (send.length) needs.push({ tab: "pay", text: `${send.length} claim${send.length === 1 ? "" : "s"} to send in game, ${fmtM(send.reduce((t, x) => t + x.mesos, 0))} mesos` });
+  if (held.length) needs.push({ tab: "pay", text: `${held.length} week${held.length === 1 ? "" : "s"} of pay with no account to send to` });
+  for (const d of sharedRows(week, all)) needs.push({ tab: "scanners", text: `${d.name}'s scanners are linked to ${d.others.length + 1} Discord accounts (${[d.holder].concat(d.others).join(", ")}). Pay goes to ${d.holder}.` });
+  const stuck = scanners.filter((x) => !x.owner && !x.ready && (x.credits > 0 || preview.rows.some((r) => r.who === x.who && r.status !== "rolled")));
+  if (stuck.length) needs.push({ tab: "scanners", text: `${stuck.length} active scanner${stuck.length === 1 ? " hasn't" : "s haven't"} finished setup, so their scans earn nothing yet: ${stuck.slice(0, 5).map((x) => x.who).join(", ")}` });
+  if (unlinked.length) needs.push({ tab: "scanners", text: `${unlinked.length} scanner${unlinked.length === 1 ? "" : "s"} with no Discord account scanned this week: ${unlinked.slice(0, 5).map((x) => x.who).join(", ")}` });
+  if (!dmOk) needs.push({ tab: "pay", text: "Bot messages about pay are off until you approve their wording" });
+  return { at: nowS(), nextPayday: nextPaydayS(), week: week ? { start: week.start, end: week.end, credits: Math.round(((week.math && week.math.total_credits) || 0) * 10) / 10 } : null,
+    claims, preview, scanners, unlinked, rates, log, dmOk, needs,
+    counts: { accounts: all.length, linked: scanners.length, ready: scanners.filter((x) => x.ready && !x.owner).length, toSend: send.length, toSendMesos: send.reduce((t, x) => t + x.mesos, 0) } };
+}
+
 async function admin(req, env, url, me, H) {
   const J = H.json;
   if (!H.isAdmin(me, env)) return J({ error: "admin only" }, 403);
@@ -986,6 +1066,9 @@ async function admin(req, env, url, me, H) {
   if (p === "/admin/payouts/emoji" && req.method === "POST") { const r = await mesoEmoji(env); await plog(env, me.id, "meso-emoji", "", r); return J(r, r.error ? 502 : 200); }
   if (p === "/admin/payouts/run" && req.method === "POST") return J(await payday(env, { dry: !!b.dry }));
   if (p === "/admin/payouts/dmok" && req.method === "POST") { if (b.on) await env.ACCOUNTS.put("earn:dm_ok", String(nowS())); else await env.ACCOUNTS.delete("earn:dm_ok"); await plog(env, me.id, "dm_ok", "", { on: !!b.on }); return J({ ok: true }); }
+  // The admin page's own data (Dec 10 2026): pay, Friday's preview, scanners and what needs the owner, already worked
+  // out and named for display, so the page shows tables and sentences and never raw data.
+  if (p === "/admin/overview" && req.method === "GET") return J(await adminOverview(env), 200, { "Cache-Control": "no-store" });
   if (p === "/admin/payouts/log") { const r = await env.INBOX_DB.prepare("SELECT * FROM paylog ORDER BY t DESC LIMIT 200").all(); return J(r.results || []); }
   return J({ error: "unknown" }, 404);
 }
