@@ -56,6 +56,14 @@ await hudSeen(env, { id: idA, ign: "Maye" }, false, null, sha); clock += 3700e3;
 await hudSeen(env, { id: "c".repeat(16), ign: "Stranger" }, false, null, sha);   // not linked: never counted
 s = await J("/earn/status");
 ok("the name read in 3 separate hours is offered, its misread is not", s.scanned && s.pending.length === 1 && s.pending[0].ign === "Maya", s.pending);
+// Dec 10: one count per 5 minutes, so a name is offered after about 10 minutes of play, never from reads seconds apart
+{ const t0 = clock; for (let k = 0; k < 6; k++) { await hudSeen(env, { id: idB, ign: "Quickname" }, false, null, sha); clock += 20e3; }
+  ME = JSON.parse(kv.get("acct:222")); let q = await J("/earn/status");
+  ok("reads seconds apart count once: no name offered yet", !(q.pending || []).some((x) => x.ign === "Quickname"), q.pending);
+  clock += 301e3; await hudSeen(env, { id: idB, ign: "Quickname" }, false, null, sha); clock += 301e3; await hudSeen(env, { id: idB, ign: "Quickname" }, false, null, sha);
+  q = await J("/earn/status");
+  ok("three reads 5 minutes apart: the name is offered after about 10 minutes", (q.pending || []).some((x) => x.ign === "Quickname") && clock - t0 < 15 * 60e3, q.pending);
+  sq.prepare("DELETE FROM hud WHERE ign = 'Quickname'").run(); ME = JSON.parse(kv.get("acct:111")); }
 ok("an unlinked scanner's name is never stored", !sq.prepare("SELECT 1 FROM hud WHERE ign = 'Stranger'").get());
 
 // 3. confirming: not in the game refused; yes sets it up; the same character on another account is refused

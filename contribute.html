@@ -495,7 +495,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
         no.onclick = function () { post("/earn/character", { ign: c.ign, mine: false }).then(load); };
         d.appendChild(yes); d.appendChild(document.createTextNode(" ")); d.appendChild(no); d.appendChild(er); a3.appendChild(d);
       });
-    } else if (!k.character && k.scanner) a3.appendChild(el("p", "note", s.scanned ? "Your scanner is reading. Your name shows here after it's been read in 3 separate hours of play." : "Waiting for your first scan. Open a few shops with your scanner running."));
+    } else if (!k.character && k.scanner) a3.appendChild(el("p", "note", s.scanned ? "Your scanner is reading. Your name shows here after about 10 minutes of play with it running." : "Waiting for your first scan. Open a few shops with your scanner running."));
     step(3, k.character ? "done" : k.scanner ? "now" : "");
     $("party").hidden = !s.ready; $("setupnote").textContent = s.ready ? "All set. Paid to " + s.payTo.ign + " on " + s.payTo.world + "." : "Three steps. Nothing to type or copy.";
     $("hstart").textContent = s.ready ? "Your earnings" : "Finish setup"; $("hstart").href = s.ready ? "#mine" : "#setup";
