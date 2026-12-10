@@ -68,6 +68,18 @@ input[type=search],input[type=text],select{font:inherit;padding:8px 12px;border-
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .chip{font:inherit;font-weight:600;font-size:.88rem;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:6px 13px;cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.filters.nowrap{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.filters.nowrap .chip{flex:none;white-space:nowrap}
+.note{border-top:1px solid var(--line);padding:14px 0;min-width:0}.note:first-child{border-top:0;padding-top:2px}
+.note header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.note h3{margin:0;font-size:1rem;flex:1 1 220px;min-width:0}
+.note time{color:var(--mut);font-size:.85rem;white-space:nowrap}
+.note p{margin:4px 0;overflow-wrap:anywhere}
+.note .f{margin-top:10px}.note .f>b{display:block;font-size:.84rem;color:var(--mut);margin-bottom:2px}
+.note details{margin-top:8px}.note summary{cursor:pointer;color:var(--acc);font-weight:650;font-size:.9rem}
+.prow{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.prow:first-of-type{border-top:0}
+.prow>div{flex:1;min-width:0}.prow small{display:block;color:var(--mut);font-size:.86rem}
+.prow .btn{flex:none;min-width:112px;justify-content:center}
+.jobs h3{font-size:.92rem;margin:16px 0 4px;color:var(--mut)}.jobs h3:first-child{margin-top:0}
 .log{list-style:none;margin:0;padding:0}
 .log li{display:flex;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
 .log li:first-child{border-top:0}
@@ -269,6 +281,87 @@ details.more>summary::-webkit-details-marker{display:none}
     if (links.length) { var g = el("div", "tools"); links.forEach(function (it) { var a = el("a", "go"); a.href = it.page || it.link; if (it.link) { a.target = "_blank"; a.rel = "noopener"; } add(a, el("b", null, it.name), el("small", null, it.what), el("em", null, it.link ? "Opens in a new tab" : "Opens the page")); g.appendChild(a); }); v.appendChild(g); if (reps.length) v.appendChild(el("div", "rep")); }
     reps.forEach(function (it) { var c = card(it.name, it.what), holder = el("div"), b = el("button", "btn sm", "Refresh"); b.type = "button"; b.onclick = function () { report(holder, it.report); }; add(c, b, holder); v.appendChild(c); report(holder, it.report); });
   }
+  // ---------------------------------------------------------------- Inbox: every message the server has for the owner
+  var FEED = null, FEEDERR = "", FKIND = "", RUNS = null;
+  function seenId() { try { return Number(localStorage.getItem("adm-feed-seen")) || 0; } catch (e) { return 0; } }
+  function newCount() { if (!FEED || FKIND) return 0; var s = seenId(); return FEED.items.filter(function (x) { return x.id > s; }).length; }
+  function whoIs(id) { var r = (O.scanners || []).filter(function (x) { return String(x.acct) === String(id); })[0]; return r ? "@" + r.who : "a Discord user"; }
+  // Discord's markup as page text: bold, times, mentions and links; anything else stays as written
+  function md(holder, text) {
+    String(text || "").split("\n").forEach(function (line, i) {
+      if (i) holder.appendChild(document.createElement("br"));
+      var re = /\*\*([^*]+)\*\*|<t:(\d+)(?::[a-zA-Z])?>|<@!?(\d+)>|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s)>]+)/g, last = 0, m;
+      while ((m = re.exec(line))) {
+        if (m.index > last) holder.appendChild(document.createTextNode(line.slice(last, m.index)));
+        if (m[1]) holder.appendChild(el("b", null, m[1]));
+        else if (m[2]) holder.appendChild(document.createTextNode(when(Number(m[2]))));
+        else if (m[3]) holder.appendChild(document.createTextNode(whoIs(m[3])));
+        else { var a = el("a", "btn sm", m[4] || "Open link"); a.href = m[5] || m[6]; a.target = "_blank"; a.rel = "noopener"; holder.appendChild(a); }
+        last = m.index + m[0].length;
+      }
+      if (last < line.length) holder.appendChild(document.createTextNode(line.slice(last)));
+    });
+    return holder;
+  }
+  function kindName(id) { var k = ((FEED && FEED.kinds) || []).filter(function (x) { return x.id === id; })[0]; return k ? k.name : id; }
+  function note(x) {
+    var n = el("article", "note"), h = el("header");
+    add(h, el("h3", null, x.title || kindName(x.kind)), pill(kindName(x.kind)), pill(x.pinged ? "Sent to Discord" : "Admin only", x.pinged ? "ok" : "mut"), el("time", null, when(x.t)));
+    n.appendChild(h);
+    if (x.description) n.appendChild(md(el("p"), x.description));
+    var box = n;
+    if (x.fields.length > 2) { box = el("details"); box.appendChild(el("summary", null, "Show all " + x.fields.length + " sections")); n.appendChild(box); }
+    x.fields.forEach(function (f) { var d = el("div", "f"); add(d, el("b", null, f.name), md(el("p"), f.value)); box.appendChild(d); });
+    if (x.url) { var a = el("a", "btn sm", "Open"); a.href = x.url; a.target = "_blank"; a.rel = "noopener"; n.appendChild(a); }
+    return n;
+  }
+  function feedPath(before) { var q = []; if (FKIND) q.push("kind=" + encodeURIComponent(FKIND)); if (before) q.push("before=" + before); return "/admin/feed" + (q.length ? "?" + q.join("&") : ""); }
+  function runsFor(jobs, done) {
+    var files = []; jobs.forEach(function (g) { g.items.forEach(function (i) { if (i.file) files.push(i.file); }); });
+    try { var c = JSON.parse(sessionStorage.getItem("adm-runs") || "null"); if (c && Date.now() - c.at < 9e5) { RUNS = c.runs; return done(); } } catch (e) {}
+    RUNS = {};
+    Promise.all(files.map(function (f) {
+      return fetch("https://api.github.com/repos/maplefm/maplefm.github.io/actions/workflows/" + f + "/runs?per_page=1&exclude_pull_requests=true", { headers: { Accept: "application/vnd.github+json" } })
+        .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { var w = j && j.workflow_runs && j.workflow_runs[0]; if (w) RUNS[f] = { at: Math.floor(Date.parse(w.created_at) / 1000), state: w.status === "completed" ? w.conclusion : "running" }; }).catch(function () {});
+    })).then(function () { if (Object.keys(RUNS).length) { try { sessionStorage.setItem("adm-runs", JSON.stringify({ at: Date.now(), runs: RUNS })); } catch (e) {} } done(); });
+  }
+  function vInbox(v) {
+    if (!FEED) { var c0 = card("Inbox"); c0.appendChild(el("p", "sub", FEEDERR ? "The inbox could not load: " + FEEDERR + ". It needs the latest server update." : "Loading.")); v.appendChild(c0); if (!FEEDERR) call(feedPath()).then(function (j) { FEED = j; render(); }).catch(function (e) { FEEDERR = e.message; render(); }); return; }
+    var top = FEED.items[0]; if (top && !FKIND && top.id > seenId()) { var was = seenId(); try { localStorage.setItem("adm-feed-seen", String(top.id)); } catch (e) {} }
+    var c = card("Messages", "Everything the site would tell you, newest first. Each one says whether it also went to your Discord."), fl = el("div", "filters nowrap"), list = el("div");
+    function chip(id, name) { var b = el("button", "chip", name); b.type = "button"; b.setAttribute("aria-pressed", String(FKIND === id)); b.onclick = function () { FKIND = id; call(feedPath()).then(function (j) { FEED = j; render(); }).catch(function (e) { toast("Could not load: " + e.message); }); }; return b; }
+    fl.appendChild(chip("", "All")); FEED.kinds.forEach(function (k) { fl.appendChild(chip(k.id, k.name)); });
+    if (!FEED.items.length) list.appendChild(el("p", "sub", FKIND ? "No messages of this kind yet." : "No messages yet. They start collecting from the first one the site sends."));
+    FEED.items.forEach(function (x) { if (was != null && x.id > was && was > 0) { var n = note(x); n.querySelector("header").insertBefore(pill("New", "warn"), n.querySelector("header").children[1]); list.appendChild(n); } else list.appendChild(note(x)); });
+    add(c, fl, list);
+    if (FEED.more) { var mb = el("button", "btn sm", "Show older"); mb.type = "button"; mb.onclick = function () { mb.disabled = true; var last = FEED.items[FEED.items.length - 1]; call(feedPath(last.id)).then(function (j) { FEED.items = FEED.items.concat(j.items); FEED.more = j.more; render(); }).catch(function (e) { mb.disabled = false; toast("Could not load: " + e.message); }); }; c.appendChild(mb); }
+    v.appendChild(c);
+
+    var p = card("Discord pings", "Pick what still DMs you. Anything set to Admin only is kept here and stays out of Discord.");
+    FEED.kinds.forEach(function (k) {
+      var row = el("div", "prow"), d = el("div"), b = el("button", "btn sm" + (k.quiet ? "" : " pri"), k.quiet ? "Admin only" : "Pings you");
+      add(d, el("b", null, k.name), el("small", null, k.what)); b.type = "button"; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", String(!k.quiet)); b.setAttribute("aria-label", k.name + ": ping me on Discord");
+      b.onclick = function () { b.disabled = true; call("/admin/feed/quiet", { kind: k.id, quiet: !k.quiet }).then(function (j) { k.quiet = j.quiet; toast(k.name + (k.quiet ? " now stays in the admin page" : " now pings you on Discord")); render(); }).catch(function (e) { b.disabled = false; toast("Could not save: " + e.message); }); };
+      add(row, d, b); p.appendChild(row);
+    });
+    v.appendChild(p);
+
+    var j = card("What runs on its own", "Every scheduled job, and when each last ran."), holder = el("div", "jobs"); j.appendChild(holder); v.appendChild(j);
+    function drawJobs() {
+      holder.textContent = "";
+      FEED.jobs.forEach(function (g) {
+        holder.appendChild(el("h3", null, g.group));
+        holder.appendChild(table([
+          { name: "Job", get: function (i) { return el("b", null, i.name); } }, { name: "When", get: function (i) { return i.when; } }, { name: "What it does", wrap: true, get: function (i) { return i.what; } },
+          { name: "Last run", get: function (i) {
+            var r = i.file && RUNS && RUNS[i.file], last = el("span");
+            if (r) add(last, pill(r.state === "success" ? "Ran fine" : r.state === "running" ? "Running" : r.state === "failure" ? "Failed" : r.state === "cancelled" ? "Stopped" : r.state, r.state === "success" ? "ok" : r.state === "failure" ? "bad" : "mut"), document.createTextNode(" " + ago(r.at)));
+            else last.textContent = i.file ? (RUNS ? "Could not check" : "Checking") : "";
+            return last; } }], g.items));
+      });
+    }
+    drawJobs(); if (!RUNS) runsFor(FEED.jobs, function () { if (CUR === "inbox") drawJobs(); });
+  }
   // any report, as tables and lists a person can read: never raw data
   function label(k) { var s = String(k).replace(/[_-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
   function isTime(k, v) { return typeof v === "number" && ((v > 1.5e9 && v < 2.5e9) || (v > 1.5e12 && v < 2.5e12)) && !/id$/i.test(k); }
@@ -313,22 +406,22 @@ details.more>summary::-webkit-details-marker{display:none}
   }
 
   // ---------------------------------------------------------------- shell
-  function tabs() { return [{ id: "home", title: "Home" }, { id: "pay", title: "Pay" }, { id: "scanners", title: "Scanners" }].concat(HUB.tabs || []); }
+  function tabs() { return [{ id: "home", title: "Home" }, { id: "inbox", title: "Inbox" }, { id: "pay", title: "Pay" }, { id: "scanners", title: "Scanners" }].concat(HUB.tabs || []); }
   function side() {
     var S = $("side"); S.textContent = ""; add(S, add(el("div", "brand", "Club FM"), el("small", null, "Admin")));
-    var nb = { pay: O.needs.filter(function (x) { return x.tab === "pay"; }).length, scanners: O.needs.filter(function (x) { return x.tab === "scanners"; }).length, home: 0 };
+    var nb = { pay: O.needs.filter(function (x) { return x.tab === "pay"; }).length, scanners: O.needs.filter(function (x) { return x.tab === "scanners"; }).length, home: 0, inbox: newCount() };
     tabs().forEach(function (t) { var b = el("button", "tab"); b.type = "button"; b.appendChild(el("span", null, t.title)); if (nb[t.id]) b.appendChild(el("span", "badge", String(nb[t.id]))); if (t.id === CUR) b.setAttribute("aria-current", "page"); b.onclick = function () { go(t.id); }; S.appendChild(b); });
   }
   function render() {
     var t = tabs().filter(function (x) { return x.id === CUR; })[0] || tabs()[0]; CUR = t.id;
     side(); $("title").textContent = t.id === "home" ? "Today at Club FM" : t.title; $("fresh").textContent = "Updated " + ago(O.at);
     var v = $("view"); v.textContent = "";
-    if (t.id === "home") vHome(v); else if (t.id === "pay") vPay(v); else if (t.id === "scanners") vScanners(v); else { if (t.blurb) v.appendChild(el("p", "sub", t.blurb)); vTools(v, t); }
+    if (t.id === "home") vHome(v); else if (t.id === "inbox") vInbox(v); else if (t.id === "pay") vPay(v); else if (t.id === "scanners") vScanners(v); else { if (t.blurb) v.appendChild(el("p", "sub", t.blurb)); vTools(v, t); }
   }
   function go(id) { CUR = id; try { history.replaceState(null, "", "#" + id); } catch (e) {} render(); window.scrollTo(0, 0); }
   function load() {
-    return Promise.all([call("/admin/overview"), HUB ? Promise.resolve(HUB) : call("/admin/hub")]).then(function (r) {
-      O = r[0]; HUB = r[1]; $("gate").hidden = true; $("app").hidden = false;
+    return Promise.all([call("/admin/overview"), HUB ? Promise.resolve(HUB) : call("/admin/hub"), call(feedPath()).then(function (j) { FEEDERR = ""; return j; }).catch(function (e) { if (e.message === "gate") throw e; FEEDERR = e.message; return null; })]).then(function (r) {
+      O = r[0]; HUB = r[1]; FEED = r[2]; $("gate").hidden = true; $("app").hidden = false;
       var h = (location.hash || "").replace("#", ""); if (/^[a-z]+$/.test(h) && tabs().some(function (x) { return x.id === h; })) CUR = h;
       render();
     }).catch(function (e) { if (!O) { $("gate").hidden = false; $("app").hidden = true; } else toast(e.message === "gate" ? "Your sign-in ran out. Reload and sign in again." : "Could not refresh: " + e.message); });
