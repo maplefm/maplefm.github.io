@@ -1,10 +1,14 @@
 name: Live pump
 # GitHub runs scheduled jobs hours late when it is busy, so this one job stays up for about 5.5 hours,
 # pulls the price inbox every few minutes and the ranks about every 30, then starts its own next run.
+# The hourly cron is the backup: while a pump runs, the scheduled run just waits in the queue (the concurrency
+# group keeps one), and if the runner dies its "Start the next run" never happens, so the waiting run takes over.
+# On Dec 10 2026 a runner lost contact at 20:05 UTC and the 6-hourly cron never came, so the board, the watchdog
+# and every pump-started job stood still for 2 hours.
 on:
   workflow_dispatch:
   schedule:
-    - cron: "11 */6 * * *"
+    - cron: "11 * * * *"
 permissions:
   contents: write
   actions: write
