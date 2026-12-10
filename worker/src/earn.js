@@ -55,6 +55,11 @@ async function plog(env, who, what, acct, detail) {
 // ---------------------------------------------------------------- the name on the status bar
 // FM Watcher reads its player's name off the status bar (5 matching reads) and sends it as "ign" with every upload.
 // The browser scanner sends the name it read as "hn". Only scanners linked to an account are counted.
+// One count per 5 minutes of play, and a name is offered at 3 counts: about 10 minutes (owner, Dec 10 2026; it was one
+// count an hour, so 3 separate hours, which made setup take most of a day). The name still has to be read off the
+// player's own status bar, a misread of a stronger name is still dropped, and confirming still checks the game's
+// character lookup and that no other account holds the character.
+const HUD_GAP = 300000;
 export async function hudSeen(env, m, viaB, LASTW, sha256hex) {
   const raw = m.ign;   // FM Watcher and the browser scanner both send only the name read off the status bar here
   const ign = String(raw || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 13);
@@ -63,7 +68,7 @@ export async function hudSeen(env, m, viaB, LASTW, sha256hex) {
   await tables(env);
   const t = Date.now(), w = (LASTW && LASTW.get(hid)) || null, key = ign.length >= 4 ? ign : "-";
   // "-": a scan with no name read, so the account still counts as having logged scans
-  await env.INBOX_DB.prepare("INSERT INTO hud (hid, ign, n, t, w) VALUES (?, ?, 1, ?, ?) ON CONFLICT(hid, ign) DO UPDATE SET n = n + (CASE WHEN ? - t > 3600000 THEN 1 ELSE 0 END), t = CASE WHEN ? - t > 3600000 THEN ? ELSE t END, w = COALESCE(?, w)")
+  await env.INBOX_DB.prepare(`INSERT INTO hud (hid, ign, n, t, w) VALUES (?, ?, 1, ?, ?) ON CONFLICT(hid, ign) DO UPDATE SET n = n + (CASE WHEN ? - t > ${HUD_GAP} THEN 1 ELSE 0 END), t = CASE WHEN ? - t > ${HUD_GAP} THEN ? ELSE t END, w = COALESCE(?, w)`)
     .bind(hid, key, t, w, t, t, t, w).run();
 }
 function lev(a, b) { a = a.toLowerCase(); b = b.toLowerCase(); const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
@@ -73,7 +78,7 @@ async function hudOf(env, a) {
   await tables(env);
   const r = await env.INBOX_DB.prepare(`SELECT ign, SUM(n) AS n, MAX(t) AS t, MAX(w) AS w FROM hud WHERE hid IN (${hids.map(() => "?").join(",")}) GROUP BY ign ORDER BY n DESC`).bind(...hids).all();
   const rows = (r.results || []);
-  // a name read in 3 separate hours, and not a misread of a stronger name (within 2 letters of it)
+  // a name read 3 times at least 5 minutes apart, and not a misread of a stronger name (within 2 letters of it)
   const names = [];
   for (const x of rows.filter((x) => x.ign !== "-")) {
     if (x.n < 3) continue;
