@@ -114,6 +114,38 @@ ok("payday: the claim is saved, the small week carried over", !!sq.prepare("SELE
 ok("payday: no bot message before the owner turns them on", sq.prepare("SELECT dm FROM claims WHERE acct = '111'").get().dm === "held");
 const again = await payday(env);
 ok("payday runs once a week", again.done === true);
+// 7b. leftover dollar balances (Dec 10): paid once in mesos at full dollar value, only to the linked scanner's account,
+// never matched by name, and not for anyone on hold
+{
+  const C0 = CREDITS, P0 = PAYJSON, tagA = hidA.slice(0, 4), tagB = hidB.slice(0, 4);
+  sq.prepare("DELETE FROM claims").run(); kv.delete("earn:payday:" + wk); kv.delete("carry:222");
+  CREDITS = Object.assign({}, C0, { balances: [
+    { name: "Maya", person: "maya", tag: tagA, owed: 4, owner: false, direct: false },
+    { name: "Beta", person: "beta", tag: tagB, owed: 2, owner: false, direct: false },
+    { name: "Alpha", person: "alpha", tag: "alpha", owed: 9, owner: false, direct: false },      // same name as an account, no linked scanner
+    { name: "Zik", person: "zik", tag: tagA, owed: 50, owner: false, direct: true },
+    { name: "Boss", person: "boss", tag: tagA, owed: 30, owner: true, direct: false } ] });
+  clock += 120e3; Date.now = () => clock;   // past the Worker's one-minute copy of the credits file
+  PAYJSON = { rollover: { on: false } };
+  let d = await payday(env, { dry: true }); const rw = (n) => d.rows.find((x) => x.name === n) || {};
+  ok("rollover off: pay is as before", rw("Alpha").mesos === Math.round(MESO.usdCap * 30500) && !rw("Alpha").roll, rw("Alpha"));
+  PAYJSON = { rollover: { on: true, hold: ["Beta"] } };
+  d = await payday(env, { dry: true });
+  ok("rollover: $4 is added at full dollar value, over the weekly most", rw("Alpha").roll === 4 * 30500 && rw("Alpha").mesos === Math.round(MESO.usdCap * 30500) + 4 * 30500, rw("Alpha"));
+  ok("rollover: a name match, a hand-paid helper and the owner are never rolled", rw("Alpha").rollUsd === 4 && String(rw("Alpha").rollPeople) === "maya", rw("Alpha"));
+  ok("rollover: a scanner on hold gets none", !rw("Beta").roll && rw("Beta").mesos === 30500, rw("Beta"));
+  ok("rollover: a dry run spends nothing", !kv.get("rollusd:maya"));
+  await payday(env);
+  ok("rollover: the claim holds it and the balance is marked spent", sq.prepare("SELECT mesos FROM claims WHERE acct = '111'").get().mesos === Math.round(MESO.usdCap * 30500) + 4 * 30500 && JSON.parse(kv.get("rollusd:maya")).usd === 4 && !!sq.prepare("SELECT 1 FROM paylog WHERE what = 'rollover'").get());
+  kv.delete("earn:payday:" + wk); sq.prepare("DELETE FROM claims").run();
+  d = await payday(env, { dry: true });
+  ok("rollover: never paid twice", !rw("Alpha").roll && rw("Alpha").mesos === Math.round(MESO.usdCap * 30500), rw("Alpha"));
+  PAYJSON = { rollover: { on: true, hold: [] } };
+  d = await payday(env, { dry: true });
+  ok("rollover: off hold, it joins the week and the carry", rw("Beta").roll === 2 * 30500 && rw("Beta").mesos === 30500 + 30500 + 2 * 30500, rw("Beta"));   // week + last week's carry + the $2
+  CREDITS = C0; PAYJSON = P0; kv.delete("rollusd:maya"); kv.delete("carry:222"); clock += 120e3; Date.now = () => clock;
+  await payday(env);
+}
 
 // 8. claiming: only the owner, by the Discord button or the page; Paid once; admin only
 let it = await earnInteraction(env, { data: { custom_id: "fmclaim:" + wk }, user: { id: "222" } });
