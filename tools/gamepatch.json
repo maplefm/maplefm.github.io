@@ -1240,28 +1240,28 @@
    },
    "recharge": {
     "Subi Throwing Stars": [
-     300,
-     500
+     150,
+     250
     ],
     "Wolbi Throwing Stars": [
-     400,
-     700
+     200,
+     350
     ],
     "Mokbi Throwing Stars": [
-     500,
-     1000
+     350,
+     700
     ],
     "Wooden Top": [
-     500,
-     1000
+     400,
+     800
     ],
     "Kumbi Throwing Stars": [
-     600,
-     1200
+     420,
+     840
     ],
     "Icicle": [
-     600,
-     1200
+     480,
+     960
     ],
     "Tobi Throwing Stars": [
      700,
@@ -1272,9 +1272,13 @@
      1800
     ],
     "Ilbi Throwing Stars": [
-     900,
-     2200
-    ],
+     720,
+     1761
+    ]
+   },
+   "recharge_note": "Nexon's notes as corrected on Dec 9 2026 (the first version listed other numbers for seven of the nine).",
+   "recharge_unconfirmed": {
+    "about": "from the v3.0.0 client, read beside the first version of Nexon's table; not shown on the site until a source confirms them",
     "Hwabi Throwing Stars": [
      1000,
      2500

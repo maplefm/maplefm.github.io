@@ -268,7 +268,7 @@
   {
    "name": "Star recharge costs went up",
    "since": "2026-12-09",
-   "note": "Subi 500 (was 300), Wolbi 700, Mokbi 1,000, Wooden Top 1,000, Kumbi 1,200, Icicle 1,200, Tobi 1,500, Steely 1,800, Ilbi 2,200 (was 900) and Hwabi 2,500 (was 1,000) mesos. Snowball went down to 700. Mokbi, Tobi and Steely now drop from more monsters.",
+   "note": "Subi 250 (was 150), Wolbi 350, Mokbi 700, Wooden Top 800, Kumbi 840, Icicle 960, Tobi 1,500, Steely 1,800 and Ilbi 1,761 (was 720) mesos. Nexon corrected this list on Dec 9. Mokbi, Tobi and Steely now drop from more monsters.",
    "until": "2027-01-09"
   },
   {

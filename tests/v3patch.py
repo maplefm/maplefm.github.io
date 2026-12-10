@@ -56,7 +56,7 @@ ok("ingredients count the new recipes once", g["items"]["Screw"]["u"] == 8 and g
 ok("Zelya's four antenna hats 45 to 48", sorted(P.get("item_level") or {}) == ["Blossom Antennae", "Moonlight Antennae", "Moss Antennae", "Sprout Antennae"] and all(v == [45, 48] for v in P["item_level"].values()))
 # ---- hand-written training notes don't quote the old numbers
 notes = open(os.path.join(ROOT, "assets", "training-notes.json"), encoding="utf-8").read()
-stale = [s for s in ("every 120 s", "14 Wild Kargo spawn points", "Crocos are 24 of 54", "wait on the new spawn numbers") if s in notes]
+stale = [s for s in ("every 120 s", "14 Wild Kargo spawn points", "Crocos are 24 of 54", "wait on the new spawn numbers", "Ilbi 2,200", "Subi 500 (was 300)") if s in notes]
 ok("training notes hold no pre-update numbers", not stale, stale)
 guides = "".join(open(os.path.join(ROOT, "builds", f), encoding="utf-8").read() for f in os.listdir(os.path.join(ROOT, "builds")) if f.endswith(".json") and f != "discord.json")
 stale = [s for s in ("up to 4 mobs' weapon defense", "140% each", "+35 attack", "from 270% to 360%") if s in guides]
