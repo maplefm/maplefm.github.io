@@ -110,3 +110,22 @@ def map_rate(mid, rate):
         # game files caught up (maplestory.io MCW 1.2 has the cut): spawn points are unchanged, so keep counting the cut
         if abs(float(rate) - ch["mobRate"][1]) < 0.01: return ch["mobRate"][1], ch["mobRate"][0], p.get("date") or ""
     return rate, None, ""
+
+
+def map_mobs(mid, mobs):
+    """(new [[name, count]], date) for a map whose monster counts a patch changed, while the game files hold the old counts"""
+    cur = {n: c for n, c in mobs or []}
+    for p in patches():
+        ch = (p.get("map_mobs") or {}).get(str(mid))
+        if ch and _live(p) and cur == ch["mobs"][0]:
+            return sorted([[n, c] for n, c in ch["mobs"][1].items()], key=lambda x: -x[1]), p.get("date") or ""
+    return None
+
+
+def respawn_normal(name, respawn):
+    """a map's {monster: seconds} with the monsters a patch put back on the normal respawn taken out, while the files hold the old timers"""
+    out = dict(respawn or {})
+    for p in patches():
+        if not _live(p): continue
+        for n in (p.get("respawn_normal") or {}).get(name) or []: out.pop(n, None)
+    return out

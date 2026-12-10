@@ -27,6 +27,19 @@ def apply(w):
             out.append(f"{p} spawn rate {m.get('rate')} to {fx[0]} (fixed {fx[1]})")
             m["rate"], m["rate_fixed"] = fx
             for k in ("rate_was", "rate_day", "spawnf"): m.pop(k, None)
+        # v3.0.0: rate, monster counts and respawn timers (the same steps world.py takes on a full build)
+        if m.get("id") and m.get("rate") is not None and not m.get("rate_was") and not m.get("rate_fixed"):
+            now, was, day = gamepatch.map_rate(m["id"], m["rate"])
+            if was is not None:
+                out.append(f"{p} monster rate {was} to {now}")
+                m["rate"], m["rate_was"], m["rate_day"], m["spawnf"] = now, was, day, round(now / was, 3)
+        mm_ = gamepatch.map_mobs(m.get("id"), m.get("mobs")) if m.get("id") and not m.get("mobs_was") else None
+        if mm_:
+            out.append(f"{p} monsters {m['mobs']} to {mm_[0]}")
+            m["mobs_was"], m["mobs"], m["mobs_day"] = m["mobs"], mm_[0], mm_[1]
+        if isinstance(m.get("respawn"), dict):
+            r2 = gamepatch.respawn_normal(m.get("name") or "", m["respawn"])
+            if r2 != m["respawn"]: out.append(f"{p} own respawn timers dropped for {sorted(set(m['respawn']) - set(r2))}"); m["respawn"] = r2
         for c in gamepatch.npc_fix(m): out.append(f"{p} NPC {c}")
     return out
 
