@@ -199,7 +199,7 @@ jobs:
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
         run: python3 tests/bundle-misread.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
-        run: python3 tests/meso-credits.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/same-person-watchers.py && node tests/meso-worker.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs
+        run: python3 tests/meso-credits.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/same-person-watchers.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs
       # Dec 10: the owner's admin page. Every admin route is tried signed out, as another account, as a username squatter
       # and with forged and expired sign-ins; none may answer
       - name: Admin routes are owner only

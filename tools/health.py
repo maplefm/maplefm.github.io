@@ -113,6 +113,20 @@ def big_files(data, bar=80e6):
     return out
 
 
+def one_name(root, links_path="/tmp/links.json"):
+    """who -> the one name a person is listed under (Dec 10 2026). A person with two installs came through as two
+    scanners here ("smurp-f357" and "smurp"), so the check-up listed them twice while the ranks and pay showed one.
+    The same two sources the ranks and pay use: a scanner linked to a Discord account takes that account's name, and
+    pay.json same_person covers installs that aren't linked. Anything else keeps its own name."""
+    links = load(links_path, {}) if os.path.exists(links_path) else {}
+    same = {str(k)[:4]: str(v) for k, v in ((load(os.path.join(root, "data", "pay.json"), {}) or {}).get("same_person") or {}).items() if isinstance(v, str) and v}
+    same.update({str(k)[:4]: str(v) for k, v in (links or {}).items() if isinstance(v, str) and v and not str(k).startswith("stream:")})
+    def name(who):
+        base, _, tag = str(who).rpartition("-")
+        return same[tag] if base and re.fullmatch(r"[0-9a-f]{4}", tag) and same.get(tag) else who
+    return name
+
+
 def main():
     data, out = sys.argv[1], sys.argv[2]
     cur = (load(sys.argv[3], {}) if len(sys.argv) > 3 else {}) or {}
@@ -125,8 +139,9 @@ def main():
     now = time.time(); day, week = now - 86400, now - 7 * 86400
     EQ = equips(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     S, TOOLS = {}, {}
+    name = one_name(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     for d in docs:
-        who = d.get("who") or "?"
+        who = name(d.get("who") or "?")
         s = S.setdefault(who, {"rows24": 0, "room24": 0, "ch24": 0, "rows7": 0, "room7": 0, "late7": 0, "lag": [], "chat24": 0, "last": 0, "ver": d.get("ver") or "",
                                "eq24": 0, "equnread24": 0, "equnread_items": {}})
         if d.get("ver"): s["ver"] = d["ver"]
