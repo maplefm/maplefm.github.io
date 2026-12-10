@@ -18,7 +18,7 @@ ok("Mailbox added with its spot", ["Mailbox", 548, 156, ""] in M["Backalley Semi
 ok("Doorbell added, the others kept", [x[0] for x in M["Kerning City"]["npcs"]] == ["Nella", "Doorbell"], M["Kerning City"])
 ok("Malady off Henesys, Rina kept", [x[0] for x in M["Henesys"]["npcs"]] == ["Rina"], M["Henesys"])
 ok("other maps untouched", M["Elsewhere"]["npcs"] == [["Malady", None, None, ""]])
-ok("three changes reported", len(ch) == 3, ch)
+ok("three NPC changes reported", len([c for c in ch if " NPC " in c]) == 3, ch)   # Dec 9: the quick patch also adds patch monsters
 ok("a second pass changes nothing", worldpatch.apply(w) == [])
 m = {"id": 10001000, "npcs": [["Malady", 10, 20, ""]]}; gamepatch.npc_fix(m)
 ok("one the game files place stays", m["npcs"] == [["Malady", 10, 20, ""]], m)
