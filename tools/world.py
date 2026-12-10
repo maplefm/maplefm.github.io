@@ -279,6 +279,10 @@ for m in M.values():
     # (count / sum of count/seconds), so kills an hour from it can be at most count * 3600 / respawn. When only some of
     # a monster's points have a timer, "groups" has the detail and "respawn" leaves the monster out.
     m["respawn"] = {n: round(sum(c for c, _ in g) / sum(c / r for c, r in g)) for n, g in timed.items() if sum(c for c, _ in g) == tot[n]}
+    # v3.0.0 (Dec 9 2026): monster counts changed on some maps and six monsters lost their own respawn timers
+    mm_ = gamepatch.map_mobs(m.get("id"), m["mobs"]) if m.get("id") else None
+    if mm_: m["mobs_was"], m["mobs"], m["mobs_day"] = m["mobs"], mm_[0], mm_[1]
+    m["respawn"] = gamepatch.respawn_normal(m.get("name") or "", m["respawn"])
     if "vmobs" in m:
         vt = {}
         for n, c in m["vmobs"]: vt[n] = vt.get(n, 0) + c

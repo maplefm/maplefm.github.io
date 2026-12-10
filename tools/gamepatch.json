@@ -1430,7 +1430,7 @@
      "Dangerous Valley II"
     ]
    },
-   "maps_note": "Nexon names the maps and monsters and gives no numbers. Nothing in the training math changes until the game files or another allowed source has them; the map pages say the map changed.",
+   "maps_note": "Nexon names the maps and monsters and gives no numbers. From the v3.0.0 client: monster rate and monster counts for the three maps in map_mobs and the rate for The Cave of Evil Eye IV (applied), and that the six monsters in respawn_normal lost their own respawn timers on the maps Nexon lists (applied). The other maps wait for the game files.",
    "pq": {
     "The Road Home": {
      "lv": 41,
@@ -1574,7 +1574,8 @@
       2.7
      ],
      "unchanged": "2H Sword, 2H Axe, 2H Blunt, Spear, Polearm, Dagger, Bow, Claw",
-     "applied": "assets/classic-dmg.js WMULT and RANGED"
+     "applied": "assets/classic-dmg.js WMULT and RANGED",
+     "confirmed": "the table's After column read directly on Dec 9 evening: 2.0/2.0/2.0, 2.6/1.4/2.0, 2.0/2.0/2.0, 2.7"
     },
     "boss": {
      "King Clang": {
@@ -1616,27 +1617,51 @@
     },
     "respawn": "Tauromacis, Taurospear, Cold Eye, Wild Kargo, Stone Golem and Red Drake lost their special timers and respawn like normal monsters. Sleepy Dungeon III's Jr. Boogie 3 hours to 3 minutes; Fairies 3 minutes, Jr. Boogies 5 minutes.",
     "map_rates_seen": {
-     "Dangerous Croko I": [
-      1.0,
-      0.7
-     ],
-     "Dangerous Croko II": [
-      1.0,
-      0.8
-     ],
-     "Sleepy Dungeon III": [
-      0.5,
-      0.6
-     ],
-     "East Rocky Mountain VII": [
-      0.8,
-      0.9
-     ],
-     "The Cave of Evil Eye IV": [
-      1.1,
-      1.2
-     ],
-     "note": "spawn points also changed on these maps and the new counts per monster are not known, so no map's training math changed"
+     "Sleepy Dungeon V": {
+      "rate": [
+       0.4,
+       0.4
+      ],
+      "points": [
+       88,
+       42
+      ],
+      "mobs": "Curse Eye 23 to 5, Lupin 23 to 8"
+     },
+     "Sleepy Dungeon III": {
+      "rate": [
+       0.5,
+       0.6
+      ],
+      "points": [
+       45,
+       28
+      ],
+      "mobs": "Dark Stone Golem 9 to 13, Curse Eye 19 to 6"
+     },
+     "East Rocky Mountain VII": {
+      "rate": [
+       0.8,
+       0.9
+      ],
+      "points": [
+       57,
+       39
+      ],
+      "mobs": "Dark Axe Stump 15 to 5"
+     },
+     "Drake's Meal Table": {
+      "rate": [
+       0.6,
+       0.6
+      ],
+      "points": [
+       56,
+       39
+      ],
+      "mobs": "Cold Eye 22 to 9"
+     },
+     "note": "not applied: the counts given don't add up to the new spawn points, so the other monsters on these maps changed by amounts not given"
     },
     "items": {
      "Zelya's antenna hats": "Blossom, Moonlight, Sprout and Moss Antennae need level 48 (was 45)",
@@ -1648,7 +1673,150 @@
      "Light for the Road": "Moss Firefly, level 41: 3 Glowing Pollen for 8,670 EXP and 3 Speed Potions",
      "A Summons from Guild Headquarters": "level 25, Phil to Mariel: 2,142 EXP and 5 Return Scrolls"
     },
-    "pq": "The Road Home has 9 maps: Down and Down, Deep Burrow, Crossroads of Corruption, The Tricolor Halls, The Dimlit Path, The Abandoned House (Darkwood), Zelya's Home, The Hidden Hollow (bonus), Road's End"
+    "pq": "The Road Home has 9 maps: Down and Down, Deep Burrow, Crossroads of Corruption, The Tricolor Halls, The Dimlit Path, The Abandoned House (Darkwood), Zelya's Home, The Hidden Hollow (bonus), Road's End",
+    "crafting": {
+     "Fireman's Axe": {
+      "skill": "Weaponcrafting 6",
+      "needs": {
+       "Iron Ingot": 3,
+       "Garnet": 3,
+       "Screw": 18
+      },
+      "mesos": 5500
+     },
+     "War Hammer": {
+      "skill": "Weaponcrafting 6",
+      "needs": {
+       "Iron Ingot": 3,
+       "Bronze Ingot": 3,
+       "Screw": 18
+      },
+      "mesos": 5500
+     },
+     "Blue Counter": {
+      "skill": "Weaponcrafting 8",
+      "needs": {
+       "Iron Ingot": 6,
+       "Mithril Ingot": 3,
+       "Screw": 24
+      },
+      "mesos": 7500
+     },
+     "Jacker": {
+      "skill": "Weaponcrafting 8",
+      "needs": {
+       "Iron Ingot": 6,
+       "Bronze Ingot": 3,
+       "Screw": 24
+      },
+      "mesos": 7500
+     },
+     "note": "each also needs the One-Handed Weapon Crafting Catalyst"
+    },
+    "pq_mobs": "The Road Home copies: Glowshroom 41 HP 1,774, Golden Stirge 42 HP 1,827, Raffle 43 HP 4,702 EXP 171, Aqumander 44 HP 5,335 EXP 178, Rafflesia 45 HP 5,407 EXP 187, Duskmander 46 HP 5,565 EXP 194, Myewood 47 HP 6,682 EXP 204, Rotten Mushroom 48 HP 5,287 EXP 213"
+   },
+   "map_rate": {
+    "10003093": {
+     "name": "Dangerous Croko I",
+     "mobRate": [
+      1.0,
+      0.7
+     ]
+    },
+    "10003094": {
+     "name": "Dangerous Croko II",
+     "mobRate": [
+      1.0,
+      0.8
+     ]
+    },
+    "10005074": {
+     "name": "The Cave of Evil Eye IV",
+     "mobRate": [
+      1.1,
+      1.2
+     ]
+    }
+   },
+   "map_mobs": {
+    "10003093": {
+     "name": "Dangerous Croko I",
+     "mobs": [
+      {
+       "Jr. Necki": 27,
+       "Ligator": 14,
+       "Slime": 7,
+       "Croco": 6
+      },
+      {
+       "Croco": 15,
+       "Ligator": 13,
+       "Jr. Necki": 6,
+       "Slime": 1
+      }
+     ],
+     "note": "54 spawn points to 35; Ligator is what is left of the 35 after the three counts given"
+    },
+    "10003094": {
+     "name": "Dangerous Croko II",
+     "mobs": [
+      {
+       "Croco": 24,
+       "Jr. Necki": 21,
+       "Slime": 9
+      },
+      {
+       "Croco": 34,
+       "Jr. Necki": 6,
+       "Slime": 1
+      }
+     ],
+     "note": "54 spawn points to 41"
+    },
+    "10005091": {
+     "name": "Wild Kargo's Area",
+     "mobs": [
+      {
+       "Cold Eye": 17,
+       "Wild Kargo": 14
+      },
+      {
+       "Wild Kargo": 17,
+       "Cold Eye": 9
+      }
+     ],
+     "note": "31 spawn points to 26"
+    }
+   },
+   "respawn_normal": {
+    "Sanctuary Entrance I": [
+     "Tauromacis"
+    ],
+    "Sanctuary Entrance II": [
+     "Tauromacis"
+    ],
+    "Sanctuary Entrance III": [
+     "Tauromacis",
+     "Taurospear",
+     "Cold Eye"
+    ],
+    "Sanctuary Entrance IV": [
+     "Tauromacis",
+     "Taurospear",
+     "Cold Eye"
+    ],
+    "Wild Kargo's Area": [
+     "Wild Kargo"
+    ],
+    "Drake's Meal Table": [
+     "Wild Kargo"
+    ],
+    "The Breathing Rock": [
+     "Stone Golem"
+    ],
+    "Dangerous Valley II": [
+     "Red Drake"
+    ]
    }
   }
  ],

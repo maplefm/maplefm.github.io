@@ -426,6 +426,7 @@ def build(world, guide, summary, notes, out):
     def cut_txt(m):
         # v2.0.0 cut the monster rate on 27 maps (tools/gamepatch.json map_rate): fewer monsters up at once for one player
         d = datetime.date.fromisoformat(m["rate_day"]).strftime("%b %-d") if m.get("rate_day") else "a recent"
+        if m["spawnf"] > 1: return f"More monsters up at once since the {d} update: monster rate {m['rate_was']:g} to {m['rate']:g}, about {round((m['spawnf'] - 1) * 100)}% more for one player."
         return f"Fewer monsters up at once since the {d} update: monster rate {m['rate_was']:g} to {m['rate']:g}, about {round((1 - m['spawnf']) * 100)}% fewer for one player."
     def fix_txt(m):
         # v2.1.0 (Nov 24) fixed the low monster rate on 12 maps without a number (tools/gamepatch.json map_rate_fixed)
