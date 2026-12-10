@@ -461,9 +461,11 @@
      ]
     },
     {
-     "map": "Line 1 (Area 1)",
+     "map": "Caution Falling Down",
      "monsters": [
-      "Bubbling"
+      "Octopus",
+      "Orange Mushroom",
+      "Blue Mushroom"
      ]
     }
    ],
@@ -501,18 +503,18 @@
    "levels": "25 to 29",
    "maps": [
     {
+     "map": "Excavation Site III",
+     "monsters": [
+      "Rocky Mask",
+      "Wooden Mask"
+     ]
+    },
+    {
      "map": "The Land of Wild Boar II",
      "monsters": [
       "Wild Boar",
       "Axe Stump",
       "Dark Axe Stump"
-     ]
-    },
-    {
-     "map": "Excavation Site III",
-     "monsters": [
-      "Rocky Mask",
-      "Wooden Mask"
      ]
     },
     {
@@ -572,10 +574,11 @@
      ]
     },
     {
-     "map": "Excavation Site III",
+     "map": "Dark Cave",
      "monsters": [
-      "Rocky Mask",
-      "Wooden Mask"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -620,18 +623,18 @@
      ]
     },
     {
-     "map": "Lorang Lorang Lorang",
-     "monsters": [
-      "Lorang",
-      "Tortie"
-     ]
-    },
-    {
      "map": "Forgotten Entrance III",
      "monsters": [
       "Glowshroom",
       "Raffle",
       "Curse Eye"
+     ]
+    },
+    {
+     "map": "Lorang Lorang Lorang",
+     "monsters": [
+      "Lorang",
+      "Tortie"
      ]
     }
    ],
@@ -676,19 +679,17 @@
      ]
     },
     {
-     "map": "Clang and Lorang",
+     "map": "Dangerous Croko II",
      "monsters": [
-      "Clang",
-      "Lorang",
-      "Tortie"
+      "Croco",
+      "Jr. Necki",
+      "Slime"
      ]
     },
     {
-     "map": "Remains (Tomb) III",
+     "map": "Line 1 (Area 4)",
      "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
+      "Wraith"
      ]
     }
    ],

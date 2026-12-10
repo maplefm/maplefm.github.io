@@ -519,18 +519,18 @@
    "levels": "25 to 29",
    "maps": [
     {
+     "map": "Ant Tunnel II",
+     "monsters": [
+      "Zombie Mushroom",
+      "Horny Mushroom"
+     ]
+    },
+    {
      "map": "The Land of Wild Boar II",
      "monsters": [
       "Wild Boar",
       "Axe Stump",
       "Dark Axe Stump"
-     ]
-    },
-    {
-     "map": "Ant Tunnel II",
-     "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
      ]
     },
     {

@@ -358,7 +358,8 @@ def main():
         n_p += wspawn is not None or wport is not None
         if wspawn is not None:
             ws = bag((s.get("monster_id"), num(s.get("spawn_count"), 0)) for s in wspawn if s.get("map_id") == page and not s.get("variant") and s.get("monster_id") in M)
-            if bag((n, c) for n, c in m.get("mobs") or []) != ws:
+            # a patch newer than the source (gamepatch map_mobs): the source still holding the old counts is not a difference
+            if bag((n, c) for n, c in m.get("mobs") or []) != ws and not (m.get("mobs_was") and bag((n, c) for n, c in m["mobs_was"]) == ws):
                 D("map", m.get("id"), "spawns", m.get("mobs"), ws, url, page); primary.add(("map", m.get("id"), "spawns"))
         if wport is not None:
             wp = sorted({p.get("to_map") for p in wport if p.get("src") == page and p.get("to_map")})
@@ -377,7 +378,7 @@ def main():
         # monsters and how many spawn points each, against the game files' own placements (training counts on these)
         gm = bag((mobname[x["id"]], 1) for x in g.get("mobs") or [] if isinstance(x, dict) and x.get("id") in mobname and not x.get("hidden"))
         om = bag((n, c) for n, c in m.get("mobs") or [])
-        if gm and gm != om and ("map", m["id"], "spawns") not in primary:
+        if gm and gm != om and ("map", m["id"], "spawns") not in primary and not (m.get("mobs_was") and bag((n, c) for n, c in m["mobs_was"]) == gm):
             disagree("map", m["id"], "spawns", om, {"game_spawn_points": gm}, [url, f"{IO}/map/{m['id']}"])
     checked["maps"] = int(n_p)
 

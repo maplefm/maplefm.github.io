@@ -232,6 +232,10 @@ jobs:
       # defense is never shown as fact, closed-test drop reports stay out
       - name: Patch data newer than the game files
         run: python3 tests/v2patch.py
+      # Dec 9: v3.0.0 (Hearth and Hollow): monster counts on changed maps, the four maps with only some counts known,
+      # respawn timers, King Clang and Darkwood, the new recipes, and no pre-update numbers left in hand-written text
+      - name: Dec 9 update data
+        run: python3 tests/v3patch.py
       - name: Wiki quest prerequisites
         run: python3 tests/wikiquestpre.py
       - name: Training map simulator checks (hand-made maps with known answers)

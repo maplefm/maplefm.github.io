@@ -473,6 +473,13 @@
    "levels": "25 to 29",
    "maps": [
     {
+     "map": "Excavation Site III",
+     "monsters": [
+      "Rocky Mask",
+      "Wooden Mask"
+     ]
+    },
+    {
      "map": "The Land of Wild Boar II",
      "monsters": [
       "Wild Boar",
@@ -481,17 +488,11 @@
      ]
     },
     {
-     "map": "Excavation Site III",
+     "map": "Dark Cave",
      "monsters": [
-      "Rocky Mask",
-      "Wooden Mask"
-     ]
-    },
-    {
-     "map": "The Cave of Evil Eye II",
-     "monsters": [
-      "Evil Eye",
-      "Jr. Boogie 2"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -544,10 +545,11 @@
      ]
     },
     {
-     "map": "The Burnt Land III",
+     "map": "Dark Cave",
      "monsters": [
-      "Fire Boar",
-      "Dark Axe Stump"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -564,18 +566,18 @@
      ]
     },
     {
+     "map": "Line 1 (Area 2)",
+     "monsters": [
+      "Jr. Wraith",
+      "Stirge"
+     ]
+    },
+    {
      "map": "The Burnt Land V",
      "monsters": [
       "Fire Boar",
       "Lupin",
       "Dark Axe Stump"
-     ]
-    },
-    {
-     "map": "Line 1 (Area 2)",
-     "monsters": [
-      "Jr. Wraith",
-      "Stirge"
      ]
     }
    ],
@@ -643,9 +645,11 @@
    "levels": "55 to 59",
    "maps": [
     {
-     "map": "Line 2 (Area 3)",
+     "map": "Clang and Lorang",
      "monsters": [
-      "Wraith"
+      "Clang",
+      "Lorang",
+      "Tortie"
      ]
     },
     {
@@ -686,10 +690,11 @@
      ]
     },
     {
-     "map": "Hot Sand",
+     "map": "Another Sanctuary",
      "monsters": [
-      "Tortie",
-      "Clang"
+      "Rotten Mushroom",
+      "Sporewood",
+      "Jr. Boogie 1"
      ]
     }
    ],

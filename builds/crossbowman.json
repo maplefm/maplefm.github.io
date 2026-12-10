@@ -484,6 +484,12 @@
    "levels": "15 to 19",
    "maps": [
     {
+     "map": "Transfer Area",
+     "monsters": [
+      "Stirge"
+     ]
+    },
+    {
      "map": "Line 1 (Area 1)",
      "monsters": [
       "Bubbling"
@@ -491,14 +497,6 @@
     },
     {
      "map": "Northern Top of Construction Site",
-     "monsters": [
-      "Octopus",
-      "Orange Mushroom",
-      "Blue Mushroom"
-     ]
-    },
-    {
-     "map": "Caution Falling Down",
      "monsters": [
       "Octopus",
       "Orange Mushroom",
@@ -519,19 +517,19 @@
      ]
     },
     {
-     "map": "The Land of Wild Boar II",
-     "monsters": [
-      "Wild Boar",
-      "Axe Stump",
-      "Dark Axe Stump"
-     ]
-    },
-    {
      "map": "Dark Cave",
      "monsters": [
       "Stirge",
       "Horny Mushroom",
       "Zombie Mushroom"
+     ]
+    },
+    {
+     "map": "The Land of Wild Boar II",
+     "monsters": [
+      "Wild Boar",
+      "Axe Stump",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -570,25 +568,27 @@
    "levels": "30 to 34",
    "maps": [
     {
+     "map": "Sleepy Dungeon I",
+     "monsters": [
+      "Horny Mushroom",
+      "Green Mushroom",
+      "Slime"
+     ]
+    },
+    {
+     "map": "Downstairs at the Forest",
+     "monsters": [
+      "Horny Mushroom",
+      "Green Mushroom",
+      "Slime"
+     ]
+    },
+    {
      "map": "The Land of Wild Boar II",
      "monsters": [
       "Wild Boar",
       "Axe Stump",
       "Dark Axe Stump"
-     ]
-    },
-    {
-     "map": "The Cave of Evil Eye II",
-     "monsters": [
-      "Evil Eye",
-      "Jr. Boogie 2"
-     ]
-    },
-    {
-     "map": "Line 2 (Area 1)",
-     "monsters": [
-      "Jr. Wraith",
-      "Jr. Necki"
      ]
     }
    ],
@@ -598,10 +598,11 @@
    "levels": "35 to 39",
    "maps": [
     {
-     "map": "Line 2 (Area 1)",
+     "map": "The Land of Wild Boar II",
      "monsters": [
-      "Jr. Wraith",
-      "Jr. Necki"
+      "Wild Boar",
+      "Axe Stump",
+      "Dark Axe Stump"
      ]
     },
     {
@@ -613,11 +614,10 @@
      ]
     },
     {
-     "map": "The Burnt Land IV",
+     "map": "Line 2 (Area 1)",
      "monsters": [
-      "Fire Boar",
-      "Lupin",
-      "Dark Axe Stump"
+      "Jr. Wraith",
+      "Jr. Necki"
      ]
     }
    ],
@@ -670,10 +670,11 @@
      ]
     },
     {
-     "map": "Remains (Tomb) I",
+     "map": "Line 2 (Area 2)",
      "monsters": [
-      "Skeledog",
-      "Mummydog"
+      "Wraith",
+      "Jr. Wraith",
+      "Jr. Necki"
      ]
     }
    ],
@@ -697,11 +698,11 @@
      ]
     },
     {
-     "map": "Remains (Tomb) III",
+     "map": "Line 2 (Area 2)",
      "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
+      "Wraith",
+      "Jr. Wraith",
+      "Jr. Necki"
      ]
     }
    ],
@@ -753,10 +754,11 @@
      ]
     },
     {
-     "map": "Camp 1",
+     "map": "Remains (Tomb) III",
      "monsters": [
-      "Skeleton Soldier",
-      "Officer Skeleton"
+      "Mummydog",
+      "Skeledog",
+      "Skeleton Soldier"
      ]
     }
    ],

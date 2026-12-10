@@ -450,19 +450,19 @@
    "levels": "10 to 14",
    "maps": [
     {
-     "map": "The Tree That Grew II",
-     "monsters": [
-      "Slime",
-      "Stump",
-      "Dark Stump"
-     ]
-    },
-    {
      "map": "Mushroom Garden (Victoria Island)",
      "monsters": [
       "Orange Mushroom",
       "Shroom",
       "Red Snail"
+     ]
+    },
+    {
+     "map": "The Tree That Grew II",
+     "monsters": [
+      "Slime",
+      "Stump",
+      "Dark Stump"
      ]
     },
     {
@@ -662,11 +662,11 @@
      ]
     },
     {
-     "map": "The Burnt Land V",
+     "map": "The Faded Canopy",
      "monsters": [
-      "Fire Boar",
-      "Lupin",
-      "Dark Axe Stump"
+      "Echopus",
+      "Raffle",
+      "Glowshroom"
      ]
     }
    ],
@@ -683,18 +683,18 @@
      ]
     },
     {
+     "map": "Clang and Lorang",
+     "monsters": [
+      "Clang",
+      "Lorang",
+      "Tortie"
+     ]
+    },
+    {
      "map": "Remains (Tomb) I",
      "monsters": [
       "Skeledog",
       "Mummydog"
-     ]
-    },
-    {
-     "map": "Hanging Gardens of Rot",
-     "monsters": [
-      "Aqumander",
-      "Glowshroom",
-      "Rafflesia"
      ]
     }
    ],
@@ -711,18 +711,18 @@
      ]
     },
     {
+     "map": "Clang and Lorang",
+     "monsters": [
+      "Clang",
+      "Lorang",
+      "Tortie"
+     ]
+    },
+    {
      "map": "Remains (Tomb) I",
      "monsters": [
       "Skeledog",
       "Mummydog"
-     ]
-    },
-    {
-     "map": "Remains (Tomb) III",
-     "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
      ]
     }
    ],

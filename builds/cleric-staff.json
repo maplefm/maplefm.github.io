@@ -465,6 +465,13 @@
    "levels": "25 to 29",
    "maps": [
     {
+     "map": "Excavation Site III",
+     "monsters": [
+      "Rocky Mask",
+      "Wooden Mask"
+     ]
+    },
+    {
      "map": "The Land of Wild Boar II",
      "monsters": [
       "Wild Boar",
@@ -473,17 +480,11 @@
      ]
     },
     {
-     "map": "Excavation Site III",
+     "map": "Dark Cave",
      "monsters": [
-      "Rocky Mask",
-      "Wooden Mask"
-     ]
-    },
-    {
-     "map": "The Cave of Evil Eye II",
-     "monsters": [
-      "Evil Eye",
-      "Jr. Boogie 2"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -536,10 +537,11 @@
      ]
     },
     {
-     "map": "The Burnt Land III",
+     "map": "Dark Cave",
      "monsters": [
-      "Fire Boar",
-      "Dark Axe Stump"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -619,11 +621,11 @@
      ]
     },
     {
-     "map": "Clang and Lorang",
+     "map": "Line 1 (Area 3)",
      "monsters": [
-      "Clang",
-      "Lorang",
-      "Tortie"
+      "Wraith",
+      "Jr. Wraith",
+      "Stirge"
      ]
     }
    ],
@@ -668,15 +670,13 @@
      ]
     },
     {
-     "map": "Remains (Tomb) III",
+     "map": "Line 2 (Area 3)",
      "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
+      "Wraith"
      ]
     },
     {
-     "map": "Line 2 (Area 3)",
+     "map": "Line 1 (Area 4)",
      "monsters": [
       "Wraith"
      ]

@@ -461,19 +461,19 @@
    "levels": "10 to 14",
    "maps": [
     {
-     "map": "The Tree That Grew II",
-     "monsters": [
-      "Slime",
-      "Stump",
-      "Dark Stump"
-     ]
-    },
-    {
      "map": "Mushroom Garden (Victoria Island)",
      "monsters": [
       "Orange Mushroom",
       "Shroom",
       "Red Snail"
+     ]
+    },
+    {
+     "map": "The Tree That Grew II",
+     "monsters": [
+      "Slime",
+      "Stump",
+      "Dark Stump"
      ]
     },
     {
@@ -618,10 +618,9 @@
      ]
     },
     {
-     "map": "The Land of Wild Boar II",
+     "map": "The Burnt Land III",
      "monsters": [
-      "Wild Boar",
-      "Axe Stump",
+      "Fire Boar",
       "Dark Axe Stump"
      ]
     }
@@ -666,16 +665,16 @@
      ]
     },
     {
-     "map": "Line 2 (Area 2)",
+     "map": "Remains (Tomb) I",
      "monsters": [
-      "Wraith",
-      "Jr. Wraith",
-      "Jr. Necki"
+      "Skeledog",
+      "Mummydog"
      ]
     },
     {
-     "map": "Line 2 (Area 1)",
+     "map": "Line 2 (Area 2)",
      "monsters": [
+      "Wraith",
       "Jr. Wraith",
       "Jr. Necki"
      ]
@@ -695,17 +694,17 @@
      ]
     },
     {
-     "map": "Hot Sand",
-     "monsters": [
-      "Tortie",
-      "Clang"
-     ]
-    },
-    {
      "map": "Remains (Tomb) I",
      "monsters": [
       "Skeledog",
       "Mummydog"
+     ]
+    },
+    {
+     "map": "Hot Sand",
+     "monsters": [
+      "Tortie",
+      "Clang"
      ]
     }
    ],
@@ -756,9 +755,10 @@
      ]
     },
     {
-     "map": "Line 2 (Area 3)",
+     "map": "Hot Sand",
      "monsters": [
-      "Wraith"
+      "Tortie",
+      "Clang"
      ]
     }
    ],
@@ -768,13 +768,6 @@
    "levels": "65 to 70",
    "maps": [
     {
-     "map": "Camp 1",
-     "monsters": [
-      "Skeleton Soldier",
-      "Officer Skeleton"
-     ]
-    },
-    {
      "map": "Camp 3",
      "monsters": [
       "Officer Skeleton",
@@ -783,6 +776,13 @@
     },
     {
      "map": "Camp 2",
+     "monsters": [
+      "Skeleton Soldier",
+      "Officer Skeleton"
+     ]
+    },
+    {
+     "map": "Camp 1",
      "monsters": [
       "Skeleton Soldier",
       "Officer Skeleton"

@@ -469,9 +469,11 @@
      ]
     },
     {
-     "map": "Line 1 (Area 1)",
+     "map": "Caution Falling Down",
      "monsters": [
-      "Bubbling"
+      "Octopus",
+      "Orange Mushroom",
+      "Blue Mushroom"
      ]
     }
    ],
@@ -509,18 +511,18 @@
    "levels": "25 to 29",
    "maps": [
     {
+     "map": "Excavation Site III",
+     "monsters": [
+      "Rocky Mask",
+      "Wooden Mask"
+     ]
+    },
+    {
      "map": "The Land of Wild Boar II",
      "monsters": [
       "Wild Boar",
       "Axe Stump",
       "Dark Axe Stump"
-     ]
-    },
-    {
-     "map": "Excavation Site III",
-     "monsters": [
-      "Rocky Mask",
-      "Wooden Mask"
      ]
     },
     {
@@ -580,10 +582,10 @@
      ]
     },
     {
-     "map": "The Cave of Evil Eye II",
+     "map": "The Burnt Land II",
      "monsters": [
-      "Evil Eye",
-      "Jr. Boogie 2"
+      "Fire Boar",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -685,16 +687,17 @@
      ]
     },
     {
-     "map": "Hot Sand",
-     "monsters": [
-      "Tortie",
-      "Clang"
-     ]
-    },
-    {
      "map": "Line 1 (Area 4)",
      "monsters": [
       "Wraith"
+     ]
+    },
+    {
+     "map": "Clang and Lorang",
+     "monsters": [
+      "Clang",
+      "Lorang",
+      "Tortie"
      ]
     }
    ],
@@ -720,10 +723,11 @@
      ]
     },
     {
-     "map": "Hot Sand",
+     "map": "Another Sanctuary",
      "monsters": [
-      "Tortie",
-      "Clang"
+      "Rotten Mushroom",
+      "Sporewood",
+      "Jr. Boogie 1"
      ]
     }
    ],

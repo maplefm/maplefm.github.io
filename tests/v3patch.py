@@ -1,0 +1,67 @@
+"""The Dec 9 2026 update (v3.0.0, Hearth and Hollow) in tools/gamepatch.json, checked offline.
+Monster counts on changed maps, the four maps where only some counts are known (the owner, Dec 9: use the known numbers,
+leave the rest, come back later), respawn timers, King Clang and Darkwood, the four new recipes, the antenna hats.
+  python3 tests/v3patch.py"""
+import json, os, subprocess, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import gamepatch, worldpatch, guidepatch
+gamepatch._live = lambda p: True   # as if maplestory.io still served the old files (no network)
+fails = []
+def ok(name, cond, extra=""):
+    print(("ok   " if cond else "FAIL ") + name + (" | " + str(extra) if extra else ""))
+    if not cond: fails.append(name)
+
+# ---- maps with every new count known
+old = [["Croco", 24], ["Jr. Necki", 21], ["Slime", 9]]
+mm = gamepatch.map_mobs(10003094, old)
+ok("Dangerous Croko II: Croco 34, Jr. Necki 6, Slime 1, nothing partial", mm and dict(mm[0]) == {"Croco": 34, "Jr. Necki": 6, "Slime": 1} and not mm[2], mm)
+ok("counts the game files already changed are left alone", gamepatch.map_mobs(10003094, [["Croco", 30]]) is None)
+# ---- maps where only some counts are known
+old5 = [["Curse Eye", 23], ["Lupin", 23], ["Dark Stone Golem", 19], ["Jr. Necki", 9], ["Jr. Boogie 1", 5], ["Jr. Boogie 2", 5], ["Slime", 4]]
+mm = gamepatch.map_mobs(10005054, old5)
+ok("Sleepy Dungeon V: Curse Eye 5 and Lupin 8, the rest as before", mm and dict(mm[0]) == dict(dict(old5), **{"Curse Eye": 5, "Lupin": 8}), mm and mm[0])
+ok("Sleepy Dungeon V is marked partial with its real spawn point total", mm and mm[2] == ["Curse Eye", "Lupin"] and mm[3] == [88, 42], mm and mm[2:])
+P = [p for p in gamepatch.patches() if p.get("version") == "3.0.0"][0]
+part = {k: v for k, v in P["map_mobs"].items() if v.get("partial")}
+ok("four partial maps, each with fewer real spawn points than its list", len(part) == 4 and all(sum(v["mobs"][1].values()) > v["points"][1] for v in part.values()), sorted(v["name"] for v in part.values()))
+ok("a partial map changes only the monsters it names", all({n for n in v["mobs"][0] if v["mobs"][0][n] != v["mobs"][1][n]} == set(v["partial"]) for v in part.values()))
+ok("Sleepy Dungeon III rate 0.5 to 0.6, East Rocky Mountain VII 0.8 to 0.9", gamepatch.map_rate(10005052, 0.5)[:2] == (0.6, 0.5) and gamepatch.map_rate(10004056, 0.8)[:2] == (0.9, 0.8))
+# ---- respawn timers
+ok("Wild Kargo loses its own timer at Wild Kargo's Area", gamepatch.respawn_normal("Wild Kargo's Area", {"Wild Kargo": 120}) == {})
+ok("Sleepy Dungeon III's Jr. Boogie 3 hours to 3 minutes", gamepatch.respawn_normal("Sleepy Dungeon III", {"Jr. Boogie 1": 10800}) == {"Jr. Boogie 1": 180})
+ok("a timer the files already changed is left alone", gamepatch.respawn_normal("Sleepy Dungeon III", {"Jr. Boogie 1": 300}) == {"Jr. Boogie 1": 300})
+ok("other maps keep their timers", gamepatch.respawn_normal("Sleepy Dungeon V", {"Jr. Boogie 1": 300}) == {"Jr. Boogie 1": 300})
+# ---- monsters
+nm = gamepatch.new_mobs()
+kc = nm.get("King Clang") or {}
+ok("King Clang: level 50 boss, 53,640 HP, 532 EXP, weak to lightning", (kc.get("lv"), kc.get("hp"), kc.get("exp"), kc.get("boss"), kc.get("weak")) == (50, 53640, 532, True, "Lightning"), kc)
+ok("King Clang's attack and accuracy are marked unknown, never shown as 0", {"atk", "acc"} <= set(kc.get("unknown") or []))
+wp = open(os.path.join(ROOT, "tools", "worldpages.py"), encoding="utf-8").read()
+ok("monster pages say Not known yet for an unknown stat", wp.count('"Not known yet" if') >= 2 and '"King Clang":' in wp and '"Darkwood":' in wp)
+ok("Darkwood HP 50,570 to 120,690", gamepatch.mob(800035, {"maxHP": 50570})["maxHP"] == 120690 and gamepatch.mob(800035, {"maxHP": 99})["maxHP"] == 99)
+# ---- the same steps on a small world file, twice
+w = {"mobs": {"Darkwood": {"id": 800035, "lv": 50, "hp": 50570, "exp": 5320}},
+     "maps": {"Sleepy Dungeon III": {"id": 10005052, "name": "Sleepy Dungeon III", "rate": 0.5, "respawn": {"Jr. Boogie 1": 10800},
+                                     "mobs": [["Curse Eye", 19], ["Lupin", 12], ["Dark Stone Golem", 9], ["Jr. Necki", 4], ["Jr. Boogie 1", 1]]}}}
+ch = worldpatch.apply(w); m = w["maps"]["Sleepy Dungeon III"]
+ok("the quick patch applies rate, counts, timer, King Clang and Darkwood", m["rate"] == 0.6 and dict(m["mobs"])["Dark Stone Golem"] == 13 and dict(m["mobs"])["Lupin"] == 12 and m["respawn"] == {"Jr. Boogie 1": 180}
+   and m.get("mobs_partial") == ["Curse Eye", "Dark Stone Golem"] and m.get("points") == [45, 28] and "King Clang" in w["mobs"] and w["mobs"]["Darkwood"]["hp"] == 120690, ch)
+ok("running it again changes nothing", worldpatch.apply(w) == [])
+# ---- recipes and item levels
+g = {"items": {"Screw": {"u": 5}, "Jacker": {"c": [["Weaponcrafting", 8, [["Iron Ingot", 6]], 7500, 1, None]]}}}
+added = guidepatch.apply(g)
+ok("three recipes added, the one the guide already has is left to its source", len(added) == 3 and len(g["items"]["Jacker"]["c"]) == 1 and g["items"]["War Hammer"]["c"][0][:2] == ["Weaponcrafting", 6], added)
+ok("ingredients count the new recipes once", g["items"]["Screw"]["u"] == 8 and guidepatch.apply(g) == [] and g["items"]["Screw"]["u"] == 8, g["items"]["Screw"])
+ok("Zelya's four antenna hats 45 to 48", sorted(P.get("item_level") or {}) == ["Blossom Antennae", "Moonlight Antennae", "Moss Antennae", "Sprout Antennae"] and all(v == [45, 48] for v in P["item_level"].values()))
+# ---- hand-written training notes don't quote the old numbers
+notes = open(os.path.join(ROOT, "assets", "training-notes.json"), encoding="utf-8").read()
+stale = [s for s in ("every 120 s", "14 Wild Kargo spawn points", "Crocos are 24 of 54", "wait on the new spawn numbers") if s in notes]
+ok("training notes hold no pre-update numbers", not stale, stale)
+guides = "".join(open(os.path.join(ROOT, "builds", f), encoding="utf-8").read() for f in os.listdir(os.path.join(ROOT, "builds")) if f.endswith(".json") and f != "discord.json")
+stale = [s for s in ("up to 4 mobs' weapon defense", "140% each", "+35 attack", "from 270% to 360%") if s in guides]
+ok("build guides hold no pre-update skill numbers", not stale, stale)
+r = subprocess.run(["node", os.path.join(ROOT, "tools", "dmgtest.cjs")], capture_output=True, text=True)
+ok("the damage engine's checks match after the update", r.returncode == 0 and "0 differ" in r.stdout, r.stdout.strip().splitlines()[-1] if r.stdout else r.stderr[:200])
+print(f"\n{'all passed' if not fails else str(len(fails)) + ' failed'}")
+sys.exit(1 if fails else 0)

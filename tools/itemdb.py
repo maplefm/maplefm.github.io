@@ -220,6 +220,11 @@ def patch_items(rows, kinds):
             for name in lst:
                 if name.lower() in names: continue
                 rows.append([name, 0, 0, 0, 0, kid(kind), 0]); names.add(name.lower()); added.append(name)
+    # a level requirement a patch changed while the game files hold the old one ("item_level": {name: [old, new]})
+    for p in patches:
+        for name, ch in (p.get("item_level") or {}).items():
+            for r in rows:
+                if r[0] == name and r[2] == ch[0]: r[2] = ch[1]; print("level", name, ch[0], "to", ch[1])
     print(len(added), "items from patch notes that no game-data source has yet:", added)
     return added
 

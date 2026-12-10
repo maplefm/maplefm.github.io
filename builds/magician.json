@@ -299,9 +299,11 @@
      ]
     },
     {
-     "map": "Line 1 (Area 1)",
+     "map": "Caution Falling Down",
      "monsters": [
-      "Bubbling"
+      "Octopus",
+      "Orange Mushroom",
+      "Blue Mushroom"
      ]
     }
    ],
@@ -339,18 +341,18 @@
    "levels": "25 to 29",
    "maps": [
     {
+     "map": "Excavation Site III",
+     "monsters": [
+      "Rocky Mask",
+      "Wooden Mask"
+     ]
+    },
+    {
      "map": "The Land of Wild Boar II",
      "monsters": [
       "Wild Boar",
       "Axe Stump",
       "Dark Axe Stump"
-     ]
-    },
-    {
-     "map": "Excavation Site III",
-     "monsters": [
-      "Rocky Mask",
-      "Wooden Mask"
      ]
     },
     {

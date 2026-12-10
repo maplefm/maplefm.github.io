@@ -65,6 +65,16 @@ def released_mobs():
     return out
 
 
+def new_mobs():
+    """{name: stats} for monsters a patch added that the game files on maplestory.io don't list yet (stats read from
+    the client; "unknown" names the fields nobody has yet). The game files win once they have the monster."""
+    out = {}
+    for p in patches():
+        if not _live(p): continue
+        for n, m in (p.get("mobs_new") or {}).items(): out[n] = dict(m)
+    return out
+
+
 def defense_changed():
     """{monster name: patch date} whose defense a patch changed without published numbers"""
     out = {}
@@ -113,12 +123,12 @@ def map_rate(mid, rate):
 
 
 def map_mobs(mid, mobs):
-    """(new [[name, count]], date) for a map whose monster counts a patch changed, while the game files hold the old counts"""
+    """(new [[name, count]], date, [monsters with a known new count, when only some are known], [spawn points before, now] when known) for a map whose monster counts a patch changed, while the game files hold the old counts"""
     cur = {n: c for n, c in mobs or []}
     for p in patches():
         ch = (p.get("map_mobs") or {}).get(str(mid))
         if ch and _live(p) and cur == ch["mobs"][0]:
-            return sorted([[n, c] for n, c in ch["mobs"][1].items()], key=lambda x: -x[1]), p.get("date") or ""
+            return sorted([[n, c] for n, c in ch["mobs"][1].items()], key=lambda x: -x[1]), p.get("date") or "", ch.get("partial") or [], ch.get("points")
     return None
 
 
@@ -128,4 +138,7 @@ def respawn_normal(name, respawn):
     for p in patches():
         if not _live(p): continue
         for n in (p.get("respawn_normal") or {}).get(name) or []: out.pop(n, None)
+        # a timer a patch changed ("respawn_set": {map: {monster: [old seconds, new seconds]}})
+        for n, ch in ((p.get("respawn_set") or {}).get(name) or {}).items():
+            if out.get(n) == ch[0]: out[n] = ch[1]
     return out

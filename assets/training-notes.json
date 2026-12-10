@@ -44,7 +44,7 @@
    "lo": 15,
    "hi": 21,
    "tips": [
-    "Stay off Dangerous Croko I and II: level 52 Crocos walk through them."
+    "Stay off Dangerous Croko I and II: level 52 Crocos walk through them, and the Dec 9 update added more (15 and 34 spawn points)."
    ],
    "picks": [
     {
@@ -169,7 +169,7 @@
    "lo": 50,
    "hi": 60,
    "tips": [
-    "Sleepy Dungeon V: the Grand Launch lowered its monster rate setting from 0.6 to 0.4."
+    "Sleepy Dungeon V: the Grand Launch lowered its monster rate setting from 0.6 to 0.4, and the Dec 9 update cut its spawn points from 88 to 42 (Curse Eyes 23 to 5, Lupins 23 to 8)."
    ],
    "picks": [
     {
@@ -186,7 +186,7 @@
     },
     {
      "map": "Dangerous Croko II",
-     "why": "Crocos (level 52), weak to fire, resist ice: about 101 accuracy hits every time at level 52, 109 at 50. Crocos are 24 of 54 spawn points; the rest are Jr. Neckis and Slimes."
+     "why": "Crocos (level 52), weak to fire, resist ice: about 101 accuracy hits every time at level 52, 109 at 50. Crocos are most of the map now; the rest are Jr. Neckis and a Slime."
     },
     {
      "map": "Golem's Temple III",
@@ -198,12 +198,12 @@
    "lo": 60,
    "hi": 100,
    "tips": [
-    "Several maps here respawn slowly (wiki): Wild Kargos and Tauromacis every 120 s, Red Drakes every 20 to 60 s."
+    "Since the Dec 9 update Wild Kargos, Tauromacis, Taurospears, Red Drakes, Stone Golems and Cold Eyes respawn like normal monsters. Before it they had their own slow timers, such as 120 s for Wild Kargos and Tauromacis."
    ],
    "picks": [
     {
      "map": "Wild Kargo's Area",
-     "why": "14 Wild Kargo spawn points (level 62) among 17 Cold Eyes. About 117 accuracy hits every time at level 62, 135 at 58."
+     "why": "Wild Kargos (level 62) are most of the map now, with a few Cold Eyes. About 117 accuracy hits every time at level 62, 135 at 58."
     },
     {
      "map": "Dangerous Valley II",
@@ -244,25 +244,25 @@
   {
    "name": "December 9 update: Hearth and Hollow",
    "since": "2026-12-09",
-   "note": "Lucky Seven 50% to 130% (was 60% to 140%), Cold Beam 120 to 180, Holy Arrow 110 to 170 and Page Final Attack 280% to 370% are in the training numbers. So are the weapon changes: one-handed swords hit about 11% harder on the multiplier (1.8 to 2.0), one-handed axes and blunt weapons 2.4 to 2.6 a swing and 1.2 to 1.4 a stab, crossbows 2.5 to 2.7. Monsters respawn faster for Tauromacis, Taurospear and Cold Eye at Sanctuary Entrance, Wild Kargo, Stone Golem at The Breathing Rock and Red Drake at Dangerous Valley II, and 22 maps hunt better; the ranks for those maps wait on the new spawn numbers.",
+   "note": "Lucky Seven 50% to 130% (was 60% to 140%), Cold Beam 120 to 180, Holy Arrow 110 to 170 and Page Final Attack 280% to 370% are in the training numbers. So are the weapon changes: one-handed swords hit about 11% harder on the multiplier (1.8 to 2.0), one-handed axes and blunt weapons 2.4 to 2.6 a swing and 1.2 to 1.4 a stab, crossbows 2.5 to 2.7. Tauromacis, Taurospear and Cold Eye at Sanctuary Entrance, Wild Kargo, Stone Golem at The Breathing Rock and Red Drake at Dangerous Valley II now respawn like normal monsters. The new monster counts on Dangerous Croko I and II and Wild Kargo's Area are in the numbers, and so are the changes known so far on Sleepy Dungeon III and V, East Rocky Mountain VII and Drake's Meal Table. The other maps Nexon named as better or worse wait on their numbers.",
    "until": "2027-01-09"
   },
   {
    "name": "The Road Home (Forgotten Hollow party quest)",
    "since": "2026-12-09",
-   "note": "Level 41 and up, parties of 3 or 4, after the quest Light for the Road. Talk to Moss Firefly in The Faded Threshold: Windia channels 10 to 14, Zenith channels 5 and 6. 5 stages in 45 minutes, EXP for each stage, and a chance at Firefly Earrings.",
+   "note": "Level 41 and up, parties of 3 or 4, after the quest Light for the Road. Talk to Moss Firefly in The Faded Threshold: Windia channels 10 to 14, Zenith channels 5 and 6. 5 stages in 45 minutes, EXP for each stage, and a chance at Firefly Earrings. Light for the Road comes from Moss Firefly at level 41: 3 Glowing Pollen for 8,670 EXP and 3 Speed Potions. The boss, Darkwood, has 120,690 HP, is weak to fire and resists lightning.",
    "until": "2027-01-09"
   },
   {
    "name": "King Clang",
    "since": "2026-12-09",
-   "note": "Level 50 field boss at Florina Beach, on the new map The King's Sandbar (through Hot Sand and Scorching Sand). One spawn, about every hour. Two forms: the first has 13,410 HP and gives no EXP, the second has 53,640 HP and gives 532 EXP. Weak to lightning.",
+   "note": "Level 50 field boss at Florina Beach, on the new map The King's Sandbar (through Hot Sand and Scorching Sand). One spawn, about every hour. Two forms: the first has 13,410 HP and gives no EXP, the second has 53,640 HP and gives 532 EXP. Weak to lightning. The quest Defeat King Clang! comes from Riel at Florina Beach at level 49: 61,500 EXP, 7,675 mesos, 3 Fame and an Earring Crit. Damage Scroll: Chaos in total.",
    "until": "2027-01-09"
   },
   {
    "name": "Guilds",
    "since": "2026-12-09",
-   "note": "Level 25 and up and 500,000 mesos to create one, with Mariel at the Guild Headquarters in Lith Harbor. Level 10 and up to join. A guild starts at 20 members and can grow to 200.",
+   "note": "Level 25 and up and 500,000 mesos to create one, with Mariel at the Guild Headquarters in Lith Harbor. Level 10 and up to join. A guild starts at 20 members and can grow to 200. The quest A Summons from Guild Headquarters (level 25, Phil to Mariel) gives 2,142 EXP and 5 Return Scrolls.",
    "until": "2027-01-09"
   },
   {
@@ -270,6 +270,12 @@
    "since": "2026-12-09",
    "note": "Subi 500 (was 300), Wolbi 700, Mokbi 1,000, Wooden Top 1,000, Kumbi 1,200, Icicle 1,200, Tobi 1,500, Steely 1,800, Ilbi 2,200 (was 900) and Hwabi 2,500 (was 1,000) mesos. Snowball went down to 700. Mokbi, Tobi and Steely now drop from more monsters.",
    "until": "2027-01-09"
+  },
+  {
+   "name": "New weapon recipes",
+   "since": "2026-12-09",
+   "until": "2027-01-09",
+   "note": "Weaponcrafting 6 makes Fireman's Axe (3 Iron Ingot, 3 Garnet, 18 Screws) and War Hammer (3 Iron Ingot, 3 Bronze Ingot, 18 Screws) for 5,500 mesos. Weaponcrafting 8 makes Blue Counter (6 Iron Ingot, 3 Mithril Ingot, 24 Screws) and Jacker (6 Iron Ingot, 3 Bronze Ingot, 24 Screws) for 7,500 mesos. Each also needs a One-Handed Weapon Crafting Catalyst. Zelya's four Antennae hats need level 48 now (was 45)."
   },
   {
    "name": "Happyville",

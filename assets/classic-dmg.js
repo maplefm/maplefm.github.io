@@ -418,6 +418,6 @@
       hitChance: hitChance, accNeeded: accNeeded, elemMult: elemMult, gapMult: gapMult, actionMs: actionMs, FRAMES: FRAMES, weaponAt: weaponAt, swapLevel: swapLevel, skill: sk };
   }
 
-  var API = { Engine: Engine, JOBS: JOBS, BUILDS: BUILDS, buildTypes: buildTypes, isSwap: isSwap, baseType: baseType, jobName: jobName, actionMs: actionMs, FRAMES: FRAMES };
+  var API = { Engine: Engine, WMULT: WMULT, JOBS: JOBS, BUILDS: BUILDS, buildTypes: buildTypes, isSwap: isSwap, baseType: baseType, jobName: jobName, actionMs: actionMs, FRAMES: FRAMES };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.ClassicDmg = API;
 })(typeof window !== "undefined" ? window : this);
