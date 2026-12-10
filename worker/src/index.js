@@ -171,7 +171,7 @@ async function route(req, env, url) {
   if (p === "/public/gone") return goneList(env);
   if (p === "/admin/gone-need" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); const n = Math.max(1, Math.min(20, Number(url.searchParams.get("n")) || 3)); await env.ACCOUNTS.put("gone:need", String(n)); return json({ need: n }); }
   if (p === "/public/kofi-income") return kofiIncome(env);
-  if (p.startsWith("/earn/") || p === "/public/earners" || p.startsWith("/admin/payouts")) { const r = await earnRoute(req, env, url, { whoami, isAdmin, json, DISCORD, GUILD, newCode }); if (r) return r; }
+  if (p.startsWith("/earn/") || p === "/public/earners" || p.startsWith("/admin/payouts") || p === "/admin/overview") { const r = await earnRoute(req, env, url, { whoami, isAdmin, json, DISCORD, GUILD, newCode }); if (r) return r; }
   if (p === "/quest/report" || p === "/quest/reports/mine" || p === "/public/quest-reports" || p === "/admin/quest-reports") { const r = await rewardRoute(req, env, url, { whoami, isAdmin, isClub, json, overLimit, dmAdmins: (m, t) => mkCtx(env).dmAdmins(m, t) }); if (r) return r; }
   if (p === "/interactions" && req.method === "POST") return interactions(req, env);
   if (p === "/admin/hub" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(ADMIN_HUB, 200, { "Cache-Control": "no-store" }); }
@@ -3812,33 +3812,27 @@ function alertCtx(env) {
 // ---------------------------------------------------------------- admin
 // The owner's admin page (maplefm.gg/admin/, Dec 10 2026): every admin page, report and outside dashboard in one place.
 // The list lives here, behind the admin check, so the page itself holds nothing for anyone else to read.
-// page: a page on the site. report: a read on this Worker (a POST when it has a body), shown inside the admin page.
-// link: an outside dashboard. Nothing listed here changes anything when opened.
-const ADMIN_HUB = { groups: [
-  { title: "Pay and scanners", items: [
-    { name: "Pay list", what: "Who is owed mesos this week. Mark paid, skip, assign a held week, confirm a character by hand.", page: "/admin/payouts/" },
-    { name: "Accounts", what: "Every Discord account signed in to the site, with scanners linked and roles.", report: "/admin" },
-    { name: "Payday dry run", what: "What Friday's payday would pay right now. Changes nothing.", report: "/admin/payouts/run", body: { dry: true } },
-    { name: "Pay log", what: "Every pay step the server took: paydays, claims, rollovers, crew changes.", report: "/admin/payouts/log" },
-    { name: "Crew tree", what: "Who is in whose crew and how each link stands.", report: "/admin/payouts/crewtree" } ] },
-  { title: "Market and prices", items: [
+// The Home, Pay and Scanners tabs are built by /admin/overview (earn.js). These are the other tabs.
+// page: a page on the site. report: a read on this Worker, shown as a table inside the admin page. link: an outside
+// dashboard. Nothing listed here changes anything when opened.
+const ADMIN_HUB = { tabs: [
+  { id: "market", title: "Market", blurb: "Listings, deals and stat reads.", items: [
     { name: "Live feed", what: "Listings and sales as scanners send them, with who sent each.", page: "/admin/live/" },
     { name: "Buyer focus", what: "The items you want watched closely for deals.", page: "/admin/focus/" },
-    { name: "Player market check", what: "The player market's listings against the Discord posts.", report: "/admin/market" },
-    { name: "Stat read report", what: "Impossible stat reads set aside, and any unscrolled copy reading 6 off base.", report: "/admin/stats-report" } ] },
-  { title: "Quests", items: [
-    { name: "Quest reward reports", what: "Rewards players reported, waiting for a second report or your OK.", page: "/admin/quest-reports/" } ] },
-  { title: "Traffic and speed", items: [
+    { name: "Quest reward reports", what: "Rewards players reported, waiting for a second report or your OK.", page: "/admin/quest-reports/" },
+    { name: "Stat read report", what: "Impossible stat reads set aside, and any unscrolled copy reading 6 off base.", report: "/admin/stats-report" },
+    { name: "Player market check", what: "The player market's listings against the Discord posts.", report: "/admin/market" } ] },
+  { id: "site", title: "Site", blurb: "Who is visiting and how fast it loads.", items: [
     { name: "Traffic", what: "Visitors and what they opened, last 24 hours.", report: "/admin/traffic" },
     { name: "Speed", what: "How fast the site loaded for real visitors, last 7 days.", report: "/admin/speed?d=7" },
     { name: "Referrals", what: "Visits that came from partner links such as Leafline.", report: "/admin/refs" } ] },
-  { title: "Discord and Twitch", items: [
+  { id: "discord", title: "Discord", blurb: "The server, its roles and the bots.", items: [
+    { name: "Open the Discord server", what: "The Club FM server.", link: "https://discord.com/channels/1562552872606892132" },
     { name: "Channel access", what: "Which roles can see and post in each channel.", report: "/admin/channels" },
     { name: "World roles", what: "The Windia and Zenith roles and channels.", report: "/admin/worlds" },
     { name: "Brand check", what: "Server icon, bot names and avatars against the Club FM look.", report: "/admin/brand" },
-    { name: "Price bot on Twitch", what: "Where the !price bot is running and its last replies.", report: "/admin/twitchbot" },
-    { name: "Discord server", what: "The Club FM server.", link: "https://discord.com/channels/1562552872606892132" } ] },
-  { title: "Outside dashboards", items: [
+    { name: "Price bot on Twitch", what: "Where the !price bot is running and its last replies.", report: "/admin/twitchbot" } ] },
+  { id: "links", title: "Dashboards", blurb: "Everything that lives outside the site.", items: [
     { name: "Cloudflare", what: "The server, its database and storage, and the bill.", link: "https://dash.cloudflare.com/" },
     { name: "GitHub checks and builds", what: "Every scheduled job and site check, with pass or fail.", link: "https://github.com/maplefm/maplefm.github.io/actions" },
     { name: "Ko-fi", what: "Donations and memberships.", link: "https://ko-fi.com/manage" },
@@ -3847,7 +3841,9 @@ const ADMIN_HUB = { groups: [
     { name: "Bing Webmaster", what: "How the site shows on Bing.", link: "https://www.bing.com/webmasters" },
     { name: "Hetzner", what: "The stream reader's server.", link: "https://console.hetzner.cloud/" },
     { name: "Porkbun", what: "The maplefm.gg domain.", link: "https://porkbun.com/account/domainsSpeedy" },
-    { name: "Google Workspace", what: "The hello@maplefm.gg mailbox.", link: "https://admin.google.com/" } ] } ] };
+    { name: "Google Workspace", what: "The hello@maplefm.gg mailbox.", link: "https://admin.google.com/" } ] } ],
+  // every signed-in account, for the Scanners tab's "All accounts" view
+  accounts: "/admin" };
 
 function isAdmin(a, env) {
   // By Discord account id only (Dec 10 2026). It used to accept a username too, and a Discord username can be changed

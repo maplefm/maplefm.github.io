@@ -32,24 +32,28 @@ let r = await call("/me", await tok(OWNER)), j = await r.json();
 ok("the owner's sign-in is read", j.signedIn === true && j.account.id === OWNER, j);
 ok("the owner's /me carries admin", j.account.admin === true, j.account);
 r = await call("/admin/hub", await tok(OWNER)); j = await r.json();
-ok("the owner gets the admin list", r.status === 200 && j.groups.length >= 5 && j.groups.some((g) => g.items.some((i) => i.page === "/admin/payouts/")), r.status);
-const items = j.groups.flatMap((g) => g.items);
+ok("the owner gets the admin tabs", r.status === 200 && j.tabs.length >= 4 && j.tabs.some((g) => g.items.some((i) => i.page === "/admin/live/")), r.status);
+const items = j.tabs.flatMap((g) => g.items);
 ok("every entry has a name, a plain description and exactly one place to go", items.every((i) => i.name && i.what && [i.page, i.report, i.link].filter(Boolean).length === 1), items.filter((i) => [i.page, i.report, i.link].filter(Boolean).length !== 1));
 ok("every site page listed exists", items.filter((i) => i.page).every((i) => fs.existsSync(new URL(".." + i.page + "index.html", import.meta.url))), items.filter((i) => i.page).map((i) => i.page));
 ok("nothing listed hands out webhooks or tokens", !items.some((i) => /hook|token|secret/i.test(i.report || "")));
+r = await call("/admin/overview", await tok(OWNER)); j = await r.json();
+ok("the owner gets the overview: pay, preview, scanners, what needs him", r.status === 200 && Array.isArray(j.claims) && Array.isArray(j.scanners) && Array.isArray(j.needs) && j.preview && j.counts && Array.isArray(j.log), [r.status, Object.keys(j)]);
 
 // 2. nobody else: no admin flag on /me, no list
 for (const [who, t] of Object.entries(WHO)) {
   const m = await (await call("/me", t)).json();
   ok(who + ": /me never says admin", !(m.account && "admin" in m.account), m);
   const h = await call("/admin/hub", t); const body = await h.text();
-  ok(who + ": no admin list", (h.status === 403 || h.status === 401) && !/payouts|groups/.test(body), [h.status, body.slice(0, 80)]);
+  ok(who + ": no admin list", (h.status === 403 || h.status === 401) && !/tabs|items/.test(body), [h.status, body.slice(0, 80)]);
+  const o = await call("/admin/overview", t); const ob = await o.text();
+  ok(who + ": no overview", (o.status === 403 || o.status === 401) && !/claims|scanners/.test(ob), [o.status, ob.slice(0, 80)]);
 }
 
 // 3. every admin path in the Worker's source, GET and POST, as each of them
 const src = ["index.js", "earn.js", "rewards.js", "market.js", "alerts.js", "crew.js", "worlds.js", "fast.js", "statcheck.js"].map((f) => { try { return fs.readFileSync(new URL("../worker/src/" + f, import.meta.url), "utf8"); } catch (e) { return ""; } }).join("\n");
 const paths = [...new Set([...src.matchAll(/p === "(\/admin[^"]*)"/g)].map((m) => m[1]))].sort();
-ok("found the admin routes to try", paths.length >= 45 && paths.includes("/admin/hub") && paths.includes("/admin/payouts/run"), paths.length);
+ok("found the admin routes to try", paths.length >= 46 && paths.includes("/admin/hub") && paths.includes("/admin/overview") && paths.includes("/admin/payouts/run"), paths.length);
 let tried = 0; const open = [];
 for (const [who, t] of Object.entries(WHO)) for (const p of paths) for (const m of ["GET", "POST"]) {
   tried++; let res; try { res = await call(p, t, m); } catch (e) { open.push([who, m, p, "threw " + e.message]); continue; }
@@ -60,7 +64,7 @@ ok(`all ${tried} tries on ${paths.length} admin routes were refused`, open.lengt
 // 4. the admin page holds no list of its own, and the board only shows the button when the server says admin
 const page = fs.readFileSync(new URL("../admin/index.html", import.meta.url), "utf8");
 ok("the admin page is kept out of search engines", /<meta name="robots" content="noindex,nofollow">/.test(page));
-ok("the admin page has no tool names or links baked in", !/payouts|Cloudflare|ko-fi|hetzner|traffic/i.test(page.replace(/placeholder="[^"]*"/, "")), (page.match(/payouts|Cloudflare|ko-fi|hetzner/i) || [])[0]);
+ok("the admin page holds no data of its own: no dashboard links, no names, nothing until the server answers", !/dash\.cloudflare|ko-fi\.com|hetzner|porkbun|discord\.com\/channels/i.test(page) && /call\("\/admin\/overview"\)/.test(page) && /id="app" hidden/.test(page));
 const board = fs.readFileSync(new URL("../assets/board.js", import.meta.url), "utf8");
 ok("the board's Admin button needs admin === true from the server", /ME_ACCT && ME_ACCT\.admin === true/.test(board) && (board.match(/adminpill/g) || []).length >= 2);
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
