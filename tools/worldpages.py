@@ -118,13 +118,22 @@ GEAR = {"Warrior": (3.5, lambda L: 8 + 0.2 * L), "Magician": (1.2, lambda L: 10 
 
 
 # Monsters real players meet that spawn on no map in the game files, with where they come from in Nexon's own notes
-# (Dec 1 2026, site audit: Turkey and Moon Bunny had no page). Darkwood and Ultra Jr. Necki 1 are in the game files too,
-# but no source shows players meeting them, so they get no page.
+# (Dec 1 2026, site audit: Turkey and Moon Bunny had no page). Ultra Jr. Necki 1 is in the game files too,
+# but no source shows players meeting it, so it gets no page.
 ONLY_WHERE = {
     "Turkey": "The Escaped Thanksgiving Turkey event. Since the Nov 24 update Turkeys appear in towns every hour and leave after 3 minutes; "
               "players level 10 and up can beat them. They drop Pumpkin Pie, Roasted Turkey, Gravy, Turkey Leg and Cranberry Sauce for the "
               "event's reward exchange, which expire on January 6, 2027. Turkey Eggs no longer drop; eggs you have still work.",
     "Moon Bunny": "The Moon Bunny's Rice Cake party quest, added in the Nov 18 update. It gives no EXP. The party quest's rice cakes expire on January 6, 2027.",
+    # Dec 9 2026 update (v3.0.0), Nexon's notes and the client
+    "King Clang": "The King's Sandbar at Florina Beach, a map added in the Dec 9 update: go through Hot Sand and Scorching Sand. One King Clang "
+                  "spawns there about every hour. It has two forms. The first has 13,410 HP, 100 weapon and magic defense and gives no EXP. The "
+                  "second, the one on this page, has 53,640 HP and is the one that gives EXP and counts for the quest Defeat King Clang!. Under "
+                  "80% HP it heals monsters for 700 every 30 seconds and calls 2 Lorangs and 3 Clangs every 15 seconds, up to 30. Its attack and "
+                  "accuracy aren't known yet.",
+    "Darkwood": "The boss of The Road Home, the Forgotten Hollow party quest added in the Dec 9 update, in The Abandoned House. The party "
+                "quest is for level 41 and up in a party of 3 or 4, after the quest Light for the Road: talk to Moss Firefly in The Faded "
+                "Threshold. The update raised its HP from 50,570 to 120,690.",
 }
 
 # what each field is called on a quest page, for the line that says where the sources disagree (Dec 1 2026: pages said
@@ -426,8 +435,19 @@ def build(world, guide, summary, notes, out):
     def cut_txt(m):
         # v2.0.0 cut the monster rate on 27 maps (tools/gamepatch.json map_rate): fewer monsters up at once for one player
         d = datetime.date.fromisoformat(m["rate_day"]).strftime("%b %-d") if m.get("rate_day") else "a recent"
+        # the same update also changed how many spawn points the map has: "more" or "fewer" from the rate alone would mislead
+        if m.get("mobs_was"): return f"Monster rate {m['rate_was']:g} to {m['rate']:g} since the {d} update."
         if m["spawnf"] > 1: return f"More monsters up at once since the {d} update: monster rate {m['rate_was']:g} to {m['rate']:g}, about {round((m['spawnf'] - 1) * 100)}% more for one player."
         return f"Fewer monsters up at once since the {d} update: monster rate {m['rate_was']:g} to {m['rate']:g}, about {round((1 - m['spawnf']) * 100)}% fewer for one player."
+    def mobs_txt(m):
+        # v3.0.0 (Dec 9) changed monster counts on some maps (tools/gamepatch.json map_mobs); "partial" = only some are known
+        was = dict(m["mobs_was"]); d = datetime.date.fromisoformat(m["mobs_day"]).strftime("%b %-d") if m.get("mobs_day") else "latest"
+        ch = [f"{n} {was[n]} to {c}" for n, c in m["mobs"] if n in was and was[n] != c]
+        t = f"The {d} update changed the monsters here: " + ", ".join(ch) + "."
+        if m.get("mobs_partial"):
+            t += " Those are the counts known so far. The other monsters here may have changed too and still show their old counts"
+            t += f", so the list adds up to more than the map's {m['points'][1]} spawn points (were {m['points'][0]})." if m.get("points") else "."
+        return t
     def fix_txt(m):
         # v2.1.0 (Nov 24) fixed the low monster rate on 12 maps without a number (tools/gamepatch.json map_rate_fixed)
         return (f"Nexon fixed low monster spawns here on Nov 24 without giving the new rate. Counted at the rate from before "
@@ -482,10 +502,11 @@ def build(world, guide, summary, notes, out):
         intro = []
         if m.get("near") and m["near"] != p: intro.append(f"Nearest town: {mlink(m['near'])}.")
         if m.get("ret") and m["ret"] != p and m["ret"] != m.get("near"): intro.append(f"Return Scroll goes to {mlink(m['ret'])}.")
-        if st: intro.append(f"{st['n']} monster spawn points, average level {st['lv']:.0f}, {st['eph']:.1f} EXP per 100 HP." +
+        if st: intro.append(f"{m['points'][1] if m.get('points') else st['n']} monster spawn points, average level {st['lv']:.0f}, {st['eph']:.1f} EXP per 100 HP." +
                             (f" Monster rate setting in the game files: {m['rate']:g}." if m.get("rate") is not None and not m.get("rate_was") and not m.get("rate_fixed") else ""))
         if timers(m): intro.append(f"Slow respawns: {timers(m)}.")
         if m.get("rate_was"): intro.append(cut_txt(m))
+        if m.get("mobs_was"): intro.append(mobs_txt(m))
         if m.get("rate_fixed"): intro.append(fix_txt(m))
         if intro: hd += f'<p>{" ".join(intro)}</p>'
         hd += minimap(m)
@@ -579,7 +600,7 @@ def build(world, guide, summary, notes, out):
                 ("Drops, drop rates and what they sell for." if drops.get(n) else ""))
         head = f'<div class="hd">' + (f'<img class="sprite" src="{sp}" alt="{E(n)}">' if sp else "") + f'<div><h1>{E(n)}</h1><p class="sub">MapleStory Classic monster · Level {mb["lv"]}{" · Boss" if mb.get("boss") else ""}{" · Undead" if mb.get("undead") else ""}</p></div></div>'
         head += ('<div class="grid">' + "".join(f"<div><span>{k}</span><b>{v}</b></div>" for k, v in [
-            ("HP", fmt(mb["hp"])), ("EXP", fmt(mb["exp"])), ("Attack", fmt(mb["atk"])), ("Accuracy", fmt(mb.get("acc"))), ("Avoid", fmt(mb.get("eva"))),
+            ("HP", fmt(mb["hp"])), ("EXP", fmt(mb["exp"])), ("Attack", "Not known yet" if "atk" in (mb.get("unknown") or []) else fmt(mb["atk"])), ("Accuracy", "Not known yet" if "acc" in (mb.get("unknown") or []) else fmt(mb.get("acc"))), ("Avoid", fmt(mb.get("eva"))),
             ("Defense", "Changed in the " + datetime.date.fromisoformat(mb["defnew"]).strftime("%b %-d") + " update · new numbers not out yet" if mb.get("defnew") else f'{fmt(mb.get("wdef"))} / {fmt(mb.get("mdef"))} magic'), ("Weak to", E(mb.get("weak") or "Nothing")), ("Resists", E(mb.get("resist") or "Nothing"))]) + "</div>")
         mz = mb.get("meso")
         head += f'<p>{E(n)} gives {mb["exp"] / max(1, mb["hp"]) * 100:.1f} EXP per 100 HP.' + (
@@ -765,6 +786,7 @@ def build(world, guide, summary, notes, out):
     def pick_html(p, st, dmg, hit, cost, L, why=""):
         m = M[p]
         if m.get("rate_was"): why = (why + " " if why else "") + cut_txt(m)
+        if m.get("mobs_was"): why = (why + " " if why else "") + mobs_txt(m)
         if m.get("rate_fixed"): why = (why + " " if why else "") + fix_txt(m)
         mobs = "".join(mobcard(n, f" ×{c}") for n, c in sorted(m["mobs"], key=lambda x: -x[1]) if n in MOB and not MOB[n].get("boss"))
         return (f'<div class="pick"><h3>{mlink(p)}{navbtn(p)}</h3><p class="note">{E(m.get("region") or "")}{" · nearest town " + mlink(m["near"]) if m.get("near") else ""} · {st["n"]} spawn points{(" · slow respawns: " + timers(m)) if timers(m) else ""}</p>'

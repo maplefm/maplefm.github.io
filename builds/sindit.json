@@ -456,9 +456,10 @@
      ]
     },
     {
-     "map": "Line 1 (Area 1)",
+     "map": "Dungeon, Southern Forest III",
      "monsters": [
-      "Bubbling"
+      "Green Mushroom",
+      "Slime"
      ]
     }
    ],
@@ -496,14 +497,6 @@
    "levels": "20 to 29",
    "maps": [
     {
-     "map": "The Land of Wild Boar II",
-     "monsters": [
-      "Wild Boar",
-      "Axe Stump",
-      "Dark Axe Stump"
-     ]
-    },
-    {
      "map": "Excavation Site III",
      "monsters": [
       "Rocky Mask",
@@ -515,6 +508,14 @@
      "monsters": [
       "Zombie Mushroom",
       "Horny Mushroom"
+     ]
+    },
+    {
+     "map": "The Land of Wild Boar II",
+     "monsters": [
+      "Wild Boar",
+      "Axe Stump",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -532,17 +533,18 @@
      ]
     },
     {
-     "map": "The Burnt Land III",
-     "monsters": [
-      "Fire Boar",
-      "Dark Axe Stump"
-     ]
-    },
-    {
      "map": "Excavation Site III",
      "monsters": [
       "Rocky Mask",
       "Wooden Mask"
+     ]
+    },
+    {
+     "map": "Dark Cave",
+     "monsters": [
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],

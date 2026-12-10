@@ -477,16 +477,16 @@
      ]
     },
     {
-     "map": "Excavation Site III",
+     "map": "Ant Tunnel II",
      "monsters": [
-      "Rocky Mask",
-      "Wooden Mask"
+      "Zombie Mushroom",
+      "Horny Mushroom"
      ]
     },
     {
-     "map": "Excavation Site I",
+     "map": "Excavation Site III",
      "monsters": [
-      "Ghost Stump",
+      "Rocky Mask",
       "Wooden Mask"
      ]
     }
@@ -505,18 +505,18 @@
      ]
     },
     {
+     "map": "Ant Tunnel II",
+     "monsters": [
+      "Zombie Mushroom",
+      "Horny Mushroom"
+     ]
+    },
+    {
      "map": "Dark Cave",
      "monsters": [
       "Stirge",
       "Horny Mushroom",
       "Zombie Mushroom"
-     ]
-    },
-    {
-     "map": "Ant Tunnel II",
-     "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
      ]
     }
    ],
@@ -739,11 +739,10 @@
      ]
     },
     {
-     "map": "Dangerous Valley II",
+     "map": "Wild Kargo's Area",
      "monsters": [
-      "Red Drake",
-      "Fire Boar",
-      "Copper Drake"
+      "Wild Kargo",
+      "Cold Eye"
      ]
     }
    ],

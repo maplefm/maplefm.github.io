@@ -756,7 +756,7 @@
   "Blunt Weapon Mastery 20 comes next. At 40 those 15 points raise your average hit about 31%, because mastery lifts your lowest hits, and they're +20% critical damage.",
   "Final Attack points 2 to 30 take it from 280% to 370%, so they come right after Mastery.",
   "Rush 1 at 33 is for getting around: it carries you forward and hits up to 6 mobs for 60%. Points 2 to 20 only raise that to 80%, so they come after Booster.",
-  "Threaten goes last, with the 30 points nothing else needs by then: at 30 it lowers up to 4 mobs' weapon defense by 10 and slows them for 30 seconds.",
+  "Threaten goes last, with the 30 points nothing else needs by then: at 30 it lowers up to 6 mobs' weapon defense by 10 (6 since the Dec 9 update, 4 before) and slows them for 30 seconds.",
   "DEX only goes in when your gear needs it: 15 for Heavy Mace at 15, 30 for Mithril Maul at 30, 35 for Sledgehammer at 35, 40 for Titan at 40 and 50 for Golden Mole at 50. Everything else goes into STR."
  ],
  "mistakes": [

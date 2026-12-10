@@ -488,14 +488,6 @@
    "levels": "20 to 24",
    "maps": [
     {
-     "map": "The Land of Wild Boar II",
-     "monsters": [
-      "Wild Boar",
-      "Axe Stump",
-      "Dark Axe Stump"
-     ]
-    },
-    {
      "map": "Excavation Site III",
      "monsters": [
       "Rocky Mask",
@@ -507,6 +499,14 @@
      "monsters": [
       "Zombie Mushroom",
       "Horny Mushroom"
+     ]
+    },
+    {
+     "map": "The Land of Wild Boar II",
+     "monsters": [
+      "Wild Boar",
+      "Axe Stump",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -531,10 +531,11 @@
      ]
     },
     {
-     "map": "The Cave of Evil Eye II",
+     "map": "Dark Cave",
      "monsters": [
-      "Evil Eye",
-      "Jr. Boogie 2"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -552,10 +553,11 @@
      ]
     },
     {
-     "map": "The Burnt Land III",
+     "map": "Dark Cave",
      "monsters": [
-      "Fire Boar",
-      "Dark Axe Stump"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     },
     {
@@ -614,11 +616,10 @@
      ]
     },
     {
-     "map": "The Burnt Land IV",
+     "map": "Line 1 (Area 2)",
      "monsters": [
-      "Fire Boar",
-      "Lupin",
-      "Dark Axe Stump"
+      "Jr. Wraith",
+      "Stirge"
      ]
     }
    ],
@@ -627,6 +628,13 @@
   {
    "levels": "45 to 49",
    "maps": [
+    {
+     "map": "Line 2 (Area 1)",
+     "monsters": [
+      "Jr. Wraith",
+      "Jr. Necki"
+     ]
+    },
     {
      "map": "Remains (Tomb) I",
      "monsters": [
@@ -641,13 +649,6 @@
       "Glowshroom",
       "Rafflesia"
      ]
-    },
-    {
-     "map": "Line 2 (Area 1)",
-     "monsters": [
-      "Jr. Wraith",
-      "Jr. Necki"
-     ]
     }
    ],
    "tip": ""
@@ -655,14 +656,6 @@
   {
    "levels": "50 to 54",
    "maps": [
-    {
-     "map": "Line 2 (Area 2)",
-     "monsters": [
-      "Wraith",
-      "Jr. Wraith",
-      "Jr. Necki"
-     ]
-    },
     {
      "map": "Clang and Lorang",
      "monsters": [
@@ -676,6 +669,13 @@
      "monsters": [
       "Tortie",
       "Clang"
+     ]
+    },
+    {
+     "map": "Remains (Tomb) I",
+     "monsters": [
+      "Skeledog",
+      "Mummydog"
      ]
     }
    ],
@@ -692,18 +692,18 @@
      ]
     },
     {
+     "map": "The Forest of Evil I",
+     "monsters": [
+      "Malady",
+      "Zombie Lupin"
+     ]
+    },
+    {
      "map": "Remains (Tomb) III",
      "monsters": [
       "Mummydog",
       "Skeledog",
       "Skeleton Soldier"
-     ]
-    },
-    {
-     "map": "The Forest of Evil I",
-     "monsters": [
-      "Malady",
-      "Zombie Lupin"
      ]
     }
    ],

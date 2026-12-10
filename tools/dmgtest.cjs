@@ -16,13 +16,18 @@ const pick = (b, id) => E.attacks(b).find((o) => String(o.id) === String(id));
 const tr = (o) => [Math.trunc(o.min), Math.trunc(o.max)];
 
 check("Power Strike level 20 damage %", sk("1001001", "d", 20), 260, "game files vs wiki level table");
-check("Lucky Seven level 20: damage %, stars", [sk("4001003", "d", 20), sk("4001003", "b", 20)], [140, 2], "game files vs wiki level table");
+check("Lucky Seven level 20: damage %, stars", [sk("4001003", "d", 20), sk("4001003", "b", 20)], [130, 2], "Nexon's Dec 9 2026 notes (140 before; tools/gamepatch.json)");
 check("Savage Blow hits at levels 1, 11, 21", [sk("4201003", "h", 1), sk("4201003", "h", 11), sk("4201003", "h", 21)], [4, 5, 6], "game files vs wiki level table");
 check("Double Stab level 20: damage %, hits", [sk("4001002", "d", 20), sk("4001002", "h", 20)], [160, 2], "game files vs wiki Damage page");
 check("Iron Arrow level 30: damage %, targets", [sk("3201004", "d", 30), sk("3201004", "t", 30)], [180, 6], "game files (wiki infobox says 190 x 4, its level table agrees with the files)");
+// The worked examples were published for the launch client, where a one-handed sword multiplied by 1.8. The Dec 9 2026
+// update raised it to 2.0, so the formula is checked at the examples' own multiplier and the new one is checked after.
+const NOW1H = CD.WMULT["1H Sword"].slice(); CD.WMULT["1H Sword"] = [1.8, 1.8];
 check("Regular attack, level 30 warrior, Gladius, no mastery", tr(pick(warrior({}), "basic")), [59, 172], "Classic formula source, worked example B");
 check("Power Strike 20, same warrior, no mastery", tr(pick(warrior({ 1001001: 20 }), "1001001")), [154, 449], "Classic formula source, worked example C");
 check("Power Strike 20 with Sword Mastery 20", tr(pick(warrior({ 1001001: 20, 1100000: 20 }), "1001001")), [357, 449], "Classic formula source, worked example D");
+CD.WMULT["1H Sword"] = NOW1H;
+check("Weapon multipliers since Dec 9: one-handed sword, axe swing and stab, crossbow", [CD.WMULT["1H Sword"], CD.WMULT["1H Axe"], tr(pick(warrior({}), "basic"))], [[2, 2], [2.6, 1.4], [60, 185]], "v3.0.0 client (tools/gamepatch.json client.weapon_multipliers); the same warrior at 2.0");
 check("Warrior accuracy, level 30, 30 DEX, 4 LUK", E.acc({ lv: 30, job: "Warrior", str: 132, dex: 30, int: 4, luk: 4, w: "1H Sword", skills: {} }), 49, "Classic formula source, worked example A");
 check("Swing time by speed tier 1 to 8 (ms)", [1, 2, 3, 4, 5, 6, 7, 8].map((t) => CD.actionMs(CD.FRAMES.swing, t)), [570, 600, 660, 720, 750, 810, 870, 900], "game-file frames vs wiki and formula source tables");
 check("Savage Blow time at speed 3, 4 and boosted 1 (ms)", [3, 4, 1].map((t) => CD.actionMs(CD.FRAMES.savage, t)), [780, 840, 660], "game-file frames vs formula source table");

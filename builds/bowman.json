@@ -261,17 +261,17 @@
    "levels": "10 to 14",
    "maps": [
     {
-     "map": "Line 1 (Area 1)",
-     "monsters": [
-      "Bubbling"
-     ]
-    },
-    {
      "map": "The Forest of Wisdom",
      "monsters": [
       "Green Mushroom",
       "Slime",
       "Snail"
+     ]
+    },
+    {
+     "map": "Line 1 (Area 1)",
+     "monsters": [
+      "Bubbling"
      ]
     },
     {

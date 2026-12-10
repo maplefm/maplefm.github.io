@@ -449,17 +449,17 @@
    "levels": "10 to 14",
    "maps": [
     {
-     "map": "Line 1 (Area 1)",
-     "monsters": [
-      "Bubbling"
-     ]
-    },
-    {
      "map": "The Forest of Wisdom",
      "monsters": [
       "Green Mushroom",
       "Slime",
       "Snail"
+     ]
+    },
+    {
+     "map": "Line 1 (Area 1)",
+     "monsters": [
+      "Bubbling"
      ]
     },
     {
@@ -674,19 +674,19 @@
    "levels": "50 to 54",
    "maps": [
     {
-     "map": "Remains (Tomb) III",
-     "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
-     ]
-    },
-    {
      "map": "Clang and Lorang",
      "monsters": [
       "Clang",
       "Lorang",
       "Tortie"
+     ]
+    },
+    {
+     "map": "Remains (Tomb) III",
+     "monsters": [
+      "Mummydog",
+      "Skeledog",
+      "Skeleton Soldier"
      ]
     },
     {
@@ -704,18 +704,18 @@
    "levels": "55 to 59",
    "maps": [
     {
+     "map": "The Forest of Evil II",
+     "monsters": [
+      "Malady",
+      "Zombie Lupin"
+     ]
+    },
+    {
      "map": "Remains (Tomb) III",
      "monsters": [
       "Mummydog",
       "Skeledog",
       "Skeleton Soldier"
-     ]
-    },
-    {
-     "map": "The Forest of Evil II",
-     "monsters": [
-      "Malady",
-      "Zombie Lupin"
      ]
     },
     {
@@ -746,10 +746,10 @@
      ]
     },
     {
-     "map": "Camp 1",
+     "map": "The Forest of Evil II",
      "monsters": [
-      "Skeleton Soldier",
-      "Officer Skeleton"
+      "Malady",
+      "Zombie Lupin"
      ]
     }
    ],

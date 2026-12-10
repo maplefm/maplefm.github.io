@@ -1661,7 +1661,7 @@
       ],
       "mobs": "Cold Eye 22 to 9"
      },
-     "note": "not applied: the counts given don't add up to the new spawn points, so the other monsters on these maps changed by amounts not given"
+     "note": "applied Dec 9 as partial changes (map_mobs 'partial'): the counts given are in, the other monsters keep their old counts until the game files show them"
     },
     "items": {
      "Zelya's antenna hats": "Blossom, Moonlight, Sprout and Moss Antennae need level 48 (was 45)",
@@ -1736,6 +1736,20 @@
       1.1,
       1.2
      ]
+    },
+    "10005052": {
+     "name": "Sleepy Dungeon III",
+     "mobRate": [
+      0.5,
+      0.6
+     ]
+    },
+    "10004056": {
+     "name": "East Rocky Mountain VII",
+     "mobRate": [
+      0.8,
+      0.9
+     ]
     }
    },
    "map_mobs": {
@@ -1786,6 +1800,114 @@
       }
      ],
      "note": "31 spawn points to 26"
+    },
+    "10005054": {
+     "name": "Sleepy Dungeon V",
+     "mobs": [
+      {
+       "Curse Eye": 23,
+       "Lupin": 23,
+       "Dark Stone Golem": 19,
+       "Jr. Necki": 9,
+       "Jr. Boogie 1": 5,
+       "Jr. Boogie 2": 5,
+       "Slime": 4
+      },
+      {
+       "Curse Eye": 5,
+       "Lupin": 8,
+       "Dark Stone Golem": 19,
+       "Jr. Necki": 9,
+       "Jr. Boogie 1": 5,
+       "Jr. Boogie 2": 5,
+       "Slime": 4
+      }
+     ],
+     "partial": [
+      "Curse Eye",
+      "Lupin"
+     ],
+     "note": "88 spawn points to 42. Only Curse Eye, Lupin had new counts in what we could read; the other monsters are left at their old counts, so the list holds 13 more than the map's 42 spawn points. Owner's call, Dec 9: use the known numbers and come back for the rest.",
+     "points": [
+      88,
+      42
+     ]
+    },
+    "10005052": {
+     "name": "Sleepy Dungeon III",
+     "mobs": [
+      {
+       "Curse Eye": 19,
+       "Lupin": 12,
+       "Dark Stone Golem": 9,
+       "Jr. Necki": 4,
+       "Jr. Boogie 1": 1
+      },
+      {
+       "Curse Eye": 6,
+       "Lupin": 12,
+       "Dark Stone Golem": 13,
+       "Jr. Necki": 4,
+       "Jr. Boogie 1": 1
+      }
+     ],
+     "partial": [
+      "Curse Eye",
+      "Dark Stone Golem"
+     ],
+     "note": "45 spawn points to 28. Only Curse Eye, Dark Stone Golem had new counts in what we could read; the other monsters are left at their old counts, so the list holds 8 more than the map's 28 spawn points. Owner's call, Dec 9: use the known numbers and come back for the rest.",
+     "points": [
+      45,
+      28
+     ]
+    },
+    "10004056": {
+     "name": "East Rocky Mountain VII",
+     "mobs": [
+      {
+       "Copper Drake": 22,
+       "Fire Boar": 20,
+       "Dark Axe Stump": 15
+      },
+      {
+       "Copper Drake": 22,
+       "Fire Boar": 20,
+       "Dark Axe Stump": 5
+      }
+     ],
+     "partial": [
+      "Dark Axe Stump"
+     ],
+     "note": "57 spawn points to 39. Only Dark Axe Stump had new counts in what we could read; the other monsters are left at their old counts, so the list holds 8 more than the map's 39 spawn points. Owner's call, Dec 9: use the known numbers and come back for the rest.",
+     "points": [
+      57,
+      39
+     ]
+    },
+    "10005090": {
+     "name": "Drake's Meal Table",
+     "mobs": [
+      {
+       "Drake": 23,
+       "Cold Eye": 22,
+       "Wild Kargo": 10,
+       "Snail": 1
+      },
+      {
+       "Drake": 23,
+       "Cold Eye": 9,
+       "Wild Kargo": 10,
+       "Snail": 1
+      }
+     ],
+     "partial": [
+      "Cold Eye"
+     ],
+     "note": "56 spawn points to 39. Only Cold Eye had new counts in what we could read; the other monsters are left at their old counts, so the list holds 4 more than the map's 39 spawn points. Owner's call, Dec 9: use the known numbers and come back for the rest.",
+     "points": [
+      56,
+      39
+     ]
     }
    },
    "respawn_normal": {
@@ -1817,7 +1939,168 @@
     "Dangerous Valley II": [
      "Red Drake"
     ]
-   }
+   },
+   "respawn_set": {
+    "Sleepy Dungeon III": {
+     "Jr. Boogie 1": [
+      10800,
+      180
+     ]
+    }
+   },
+   "mobs": {
+    "800035": {
+     "name": "Darkwood",
+     "maxHP": [
+      50570,
+      120690
+     ]
+    }
+   },
+   "mobs_new": {
+    "King Clang": {
+     "lv": 50,
+     "hp": 53640,
+     "exp": 532,
+     "atk": 0,
+     "matk": 0,
+     "acc": 0,
+     "eva": 35,
+     "wdef": 20,
+     "mdef": 10,
+     "kb": 0,
+     "weak": "Lightning",
+     "resist": "",
+     "elem": "L3",
+     "undead": false,
+     "boss": true,
+     "unknown": [
+      "atk",
+      "matk",
+      "acc",
+      "kb"
+     ],
+     "since": "2026-12-09"
+    }
+   },
+   "mobs_new_note": "King Clang's second form, the one that gives EXP and counts for quests. Attack, accuracy and knockback were not in what we could read, so pages say so. Dropped once the game files list the monster.",
+   "item_level": {
+    "Blossom Antennae": [
+     45,
+     48
+    ],
+    "Moonlight Antennae": [
+     45,
+     48
+    ],
+    "Sprout Antennae": [
+     45,
+     48
+    ],
+    "Moss Antennae": [
+     45,
+     48
+    ]
+   },
+   "recipes_new": {
+    "Fireman's Axe": [
+     "Weaponcrafting",
+     6,
+     [
+      [
+       "Iron Ingot",
+       3
+      ],
+      [
+       "Garnet",
+       3
+      ],
+      [
+       "Screw",
+       18
+      ]
+     ],
+     5500,
+     1,
+     [
+      "One-Handed Weapon Crafting Catalyst",
+      1
+     ]
+    ],
+    "War Hammer": [
+     "Weaponcrafting",
+     6,
+     [
+      [
+       "Iron Ingot",
+       3
+      ],
+      [
+       "Bronze Ingot",
+       3
+      ],
+      [
+       "Screw",
+       18
+      ]
+     ],
+     5500,
+     1,
+     [
+      "One-Handed Weapon Crafting Catalyst",
+      1
+     ]
+    ],
+    "Blue Counter": [
+     "Weaponcrafting",
+     8,
+     [
+      [
+       "Iron Ingot",
+       6
+      ],
+      [
+       "Mithril Ingot",
+       3
+      ],
+      [
+       "Screw",
+       24
+      ]
+     ],
+     7500,
+     1,
+     [
+      "One-Handed Weapon Crafting Catalyst",
+      1
+     ]
+    ],
+    "Jacker": [
+     "Weaponcrafting",
+     8,
+     [
+      [
+       "Iron Ingot",
+       6
+      ],
+      [
+       "Bronze Ingot",
+       3
+      ],
+      [
+       "Screw",
+       24
+      ]
+     ],
+     7500,
+     1,
+     [
+      "One-Handed Weapon Crafting Catalyst",
+      1
+     ]
+    ]
+   },
+   "recipes_new_note": "Nexon's notes name the four recipes and their levels; materials and fees are from the v3.0.0 client. tools/guidepatch.py adds one to the item guide only while the guide has no recipe for that item at that level, so the wiki's row wins once it has it."
   }
  ],
  "npcs": {

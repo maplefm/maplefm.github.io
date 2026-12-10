@@ -34,6 +34,8 @@ jobs:
           # live branch so one failed fetch never takes a confirmed fact back off the site
           if curl -sf --max-time 30 https://api.maplefm.gg/public/quest-reports -o /tmp/qreports.json && python3 -c "import json;json.load(open('/tmp/qreports.json'))['quests']"; then cp /tmp/qreports.json /tmp/live/data/quest-reports.json; else cp /tmp/live/data/quest-reports.json /tmp/qreports.json 2>/dev/null || echo '{"quests":{}}' > /tmp/qreports.json; fi
           python3 tools/questseen.py /tmp/itemguide.json /tmp/qreports.json
+          # crafting recipes a game update added that neither source lists yet (tools/gamepatch.json recipes_new)
+          python3 tools/guidepatch.py /tmp/itemguide.json
           # quest needs read off public streams (download/stream/questread.py): agreeing reads confirm, two channels
           # correct a count, everything else waits on a review list beside the guide
           python3 tools/streamquests.py apply /tmp/itemguide.json /tmp/live/data/stream-quests.json /tmp/live/data/stream-quests-review.json || true

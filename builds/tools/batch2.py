@@ -293,7 +293,7 @@ TEXT = {
         "best": ["Ranged from level 10", "Lucky Seven carries you all the way to 70", "Claw Mastery gives stars back 25% of the time"],
         "weak": ["Stars cost mesos to recharge", "DEX has to match your level for claws from 15"],
         "why": [
-            "Lucky Seven throws 2 stars for 140% each at 20. Max it first and it's your main attack all the way to 70.",
+            "Lucky Seven throws 2 stars for 130% each at 20. Max it first and it's your main attack all the way to 70.",
             "Keen Eyes 15 adds range to Lucky Seven, 200 at 15, and needs Nimble Body 3. Nimble Body 15 is +15 accuracy and +15 avoid.",
             "Claw Mastery 5 opens Claw Booster, and Booster 1 already gives the full attack speed boost. Then Claw Mastery 20: +20 attack and a 25% chance to get each star back, so you recharge less.",
             "Critical Throw 30 is 15% critical rate for +35% damage on those hits. 2nd job gives a claw no new attack except Drain, so your damage gains come from this and Claw Mastery.",
@@ -318,7 +318,7 @@ TEXT = {
             "Dagger Mastery 5 and Booster 1 first, then straight into Savage Blow. At 21 it hits 6 times for 65%, 390% a cast.",
             "Savage Blow 22 to 30 only takes it from 390% to 450% a cast, so Dagger Mastery 20 comes first.",
             "Korean Fan at 40 is a fast dagger that needs no DEX. The only DEX from 31 to 46 is 5 at 40, for level 40 thief armor.",
-            "Steal needs Haste 5. At 30 a successful steal is +35 attack for 60 seconds, and it works 90% of the time, so it comes before the rest of Dagger Booster.",
+            "Steal needs Haste 5. At 30 a successful steal is +20 attack for 60 seconds, and it works 90% of the time, so it comes before the rest of Dagger Booster.",
         ],
         "mistakes": [
             "Putting SP in Keen Eyes. It only adds range to thrown stars, and a bandit never throws. Up to 15 SP that should be in Nimble Body and Dark Sight.",

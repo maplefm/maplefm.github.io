@@ -21,6 +21,8 @@ def apply(w):
         for k, g in KEYS.items():
             if g in new and new[g] != meta.get(g):
                 out.append(f"{n} {k} {m.get(k)} to {new[g]}"); m[k] = new[g]
+    for n, st in gamepatch.new_mobs().items():
+        if n not in (w.get("mobs") or {}): w.setdefault("mobs", {})[n] = st; out.append(f"{n} added (patch monster, not in the game files yet)")
     for p, m in (w.get("maps") or {}).items():
         fx = gamepatch.map_fixed(m.get("id")) if m.get("id") else None
         if fx and not m.get("rate_fixed"):
@@ -37,9 +39,11 @@ def apply(w):
         if mm_:
             out.append(f"{p} monsters {m['mobs']} to {mm_[0]}")
             m["mobs_was"], m["mobs"], m["mobs_day"] = m["mobs"], mm_[0], mm_[1]
+            if mm_[2]: m["mobs_partial"] = mm_[2]
+            if mm_[3]: m["points"] = mm_[3]             # the map's real spawn point total, when the list is partial
         if isinstance(m.get("respawn"), dict):
             r2 = gamepatch.respawn_normal(m.get("name") or "", m["respawn"])
-            if r2 != m["respawn"]: out.append(f"{p} own respawn timers dropped for {sorted(set(m['respawn']) - set(r2))}"); m["respawn"] = r2
+            if r2 != m["respawn"]: out.append(f"{p} own respawn timers {m['respawn']} to {r2}"); m["respawn"] = r2
         for c in gamepatch.npc_fix(m): out.append(f"{p} NPC {c}")
     return out
 

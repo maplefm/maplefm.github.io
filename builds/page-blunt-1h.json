@@ -617,10 +617,11 @@
      ]
     },
     {
-     "map": "The Cave of Evil Eye II",
+     "map": "Forgotten Entrance III",
      "monsters": [
-      "Evil Eye",
-      "Jr. Boogie 2"
+      "Glowshroom",
+      "Raffle",
+      "Curse Eye"
      ]
     }
    ],
@@ -645,10 +646,11 @@
      ]
     },
     {
-     "map": "Line 1 (Area 2)",
+     "map": "The Faded Canopy",
      "monsters": [
-      "Jr. Wraith",
-      "Stirge"
+      "Echopus",
+      "Raffle",
+      "Glowshroom"
      ]
     }
    ],
@@ -665,18 +667,18 @@
      ]
     },
     {
+     "map": "Clang and Lorang",
+     "monsters": [
+      "Clang",
+      "Lorang",
+      "Tortie"
+     ]
+    },
+    {
      "map": "Remains (Tomb) I",
      "monsters": [
       "Skeledog",
       "Mummydog"
-     ]
-    },
-    {
-     "map": "Hanging Gardens of Rot",
-     "monsters": [
-      "Aqumander",
-      "Glowshroom",
-      "Rafflesia"
      ]
     }
    ],
@@ -693,18 +695,18 @@
      ]
     },
     {
+     "map": "Clang and Lorang",
+     "monsters": [
+      "Clang",
+      "Lorang",
+      "Tortie"
+     ]
+    },
+    {
      "map": "Remains (Tomb) I",
      "monsters": [
       "Skeledog",
       "Mummydog"
-     ]
-    },
-    {
-     "map": "Remains (Tomb) III",
-     "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
      ]
     }
    ],
@@ -776,7 +778,7 @@
   "Blunt Weapon Mastery 20 comes next. At 40 those 15 points raise your average hit about 29%, because mastery lifts your lowest hits, and they're +20% critical damage.",
   "Final Attack points 2 to 30 take it from 280% to 370%, so they come right after Mastery.",
   "Rush 1 at 33 is for getting around: it carries you forward and hits up to 6 mobs for 60%. Points 2 to 20 only raise that to 80%, so they come after Booster.",
-  "Threaten goes last, with the 30 points nothing else needs by then: at 30 it lowers up to 4 mobs' weapon defense by 10 and slows them for 30 seconds.",
+  "Threaten goes last, with the 30 points nothing else needs by then: at 30 it lowers up to 6 mobs' weapon defense by 10 (6 since the Dec 9 update, 4 before) and slows them for 30 seconds.",
   "DEX only goes in when your gear needs it: 10 for level 20 warrior armor, 15 for level 25 warrior armor, 25 for War Hammer at 30, 30 for Heavy Hammer at 35, 35 for Jacker at 40 and 45 for Knuckle Mace at 50. Everything else goes into STR.",
   "A one-handed blunt weapon leaves room for a shield and its weapon defense, but at the same attack, with your stats at 40, it hit about 20% softer than a two-handed one before the Dec 9 update. That update raised one-handed damage (one-handed axe and blunt swings went from 2.4 to 2.6 and stabs from 1.2 to 1.4), so the gap is smaller now. Some one-handed blunt weapons swing a speed step faster, which wins a little of that back. Pick it if you'd rather take less damage than kill faster."
  ],

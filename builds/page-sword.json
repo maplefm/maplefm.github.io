@@ -773,7 +773,7 @@
   "Sword Mastery 20 comes next. At 40 those 15 points raise your average hit about 31%, because mastery lifts your lowest hits, and they're +20 accuracy.",
   "Final Attack points 2 to 30 take it from 280% to 370%, so they come right after Mastery.",
   "Rush 1 at 33 is for getting around: it carries you forward and hits up to 6 mobs for 60%. Points 2 to 20 only raise that to 80%, so they come after Booster.",
-  "Threaten goes last, with the 30 points nothing else needs by then: at 30 it lowers up to 4 mobs' weapon defense by 10 and slows them for 30 seconds.",
+  "Threaten goes last, with the 30 points nothing else needs by then: at 30 it lowers up to 6 mobs' weapon defense by 10 (6 since the Dec 9 update, 4 before) and slows them for 30 seconds.",
   "DEX only goes in when your gear needs it: 20 for Two-Handed Sword at 20, 25 for Broadsword at 25, 35 for Lionheart at 35, 40 for Zard at 40 and 45 for Blade of Harmony at 45. Everything else goes into STR.",
   "Lion's Fang at 50 is 73 attack, 5 more than Blade of Harmony, about 7% more damage, but it sells for many times the price on the FM, so this guide keeps Blade of Harmony."
  ],
@@ -781,7 +781,7 @@
   "Putting points into Iron Body. It needs Max HP Increase 3, so the 3 points come out of Precise Strikes: 3 less accuracy and 1% less critical rate, for +20% weapon defense you recast every 300 seconds.",
   "Maxing Sword Booster early. Points 2 to 20 only stretch it from 100 to 300 seconds. That's 19 SP, over 6 levels, that should be in Mastery and Final Attack.",
   "Forgetting DEX before 20. Two-Handed Sword needs 20 DEX at 20, so put your AP from 18 to 20 into DEX, or you stay on the Wooden Baseball Bat's 35 attack instead of 40.",
-  "Putting Threaten ahead of Final Attack. -10 weapon defense on 4 mobs is about +8% damage on a Jr. Wraith, whose weapon defense drops from 30 to 20; Final Attack 2 to 30 takes it from 280% to 370%."
+  "Putting Threaten ahead of Final Attack. -10 weapon defense on up to 6 mobs is about +8% damage on a Jr. Wraith, whose weapon defense drops from 30 to 20; Final Attack 2 to 30 takes it from 280% to 370%."
  ],
  "compare": [
   {

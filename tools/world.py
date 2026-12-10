@@ -220,6 +220,9 @@ for gid, (nm, region) in gamepatch.released_mobs().items():
                "weak": ", ".join(ELEM[e] for e, s in pairs if s == "3"), "resist": ", ".join(ELEM[e] for e, s in pairs if s in "12"),
                "elem": code, "undead": bool(g.get("isUndead")), "boss": bool(g.get("isBoss")), "region": region}
     print("released, not on the wiki yet:", nm, region)
+# monsters a patch added that the game files don't list yet (v3.0.0: King Clang). No spawn points, so never in training math.
+for nm, st in gamepatch.new_mobs().items():
+    if nm not in mob: mob[nm] = st; print("patch monster, not in the game files yet:", nm)
 # defense a patch changed without publishing the numbers: the old value stays for the math, pages say it changed
 for nm, day in gamepatch.defense_changed().items():
     if nm in mob: mob[nm]["defnew"] = day
@@ -281,7 +284,10 @@ for m in M.values():
     m["respawn"] = {n: round(sum(c for c, _ in g) / sum(c / r for c, r in g)) for n, g in timed.items() if sum(c for c, _ in g) == tot[n]}
     # v3.0.0 (Dec 9 2026): monster counts changed on some maps and six monsters lost their own respawn timers
     mm_ = gamepatch.map_mobs(m.get("id"), m["mobs"]) if m.get("id") else None
-    if mm_: m["mobs_was"], m["mobs"], m["mobs_day"] = m["mobs"], mm_[0], mm_[1]
+    if mm_:
+        m["mobs_was"], m["mobs"], m["mobs_day"] = m["mobs"], mm_[0], mm_[1]
+        if mm_[2]: m["mobs_partial"] = mm_[2]
+        if mm_[3]: m["points"] = mm_[3]             # the map's real spawn point total, when the list is partial      # only these monsters' new counts are known; the rest keep the old ones
     m["respawn"] = gamepatch.respawn_normal(m.get("name") or "", m["respawn"])
     if "vmobs" in m:
         vt = {}
