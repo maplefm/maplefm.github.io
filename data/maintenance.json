@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-09T20:56:21.033044Z",
+ "checked": "2026-12-10T07:25:07.750263Z",
  "source": "Nexon news, Classic World maintenance",
  "notices": [
   {
@@ -21,16 +21,6 @@
    "down": "All MapleStory Classic World game servers.",
    "posted": "2026-11-24T09:00:04Z",
    "url": "https://www.nexon.com/maplestory/news/maintenance/49052"
-  },
-  {
-   "id": 48938,
-   "title": "Scheduled Cash Shop Maintenance - November 19, 2026",
-   "status": "completed",
-   "start": "2026-11-19T13:00:00Z",
-   "end": "2026-11-19T16:00:00Z",
-   "down": "MapleStory Classic World Cash Shop and Billing/Payments",
-   "posted": "2026-11-19T05:30:17Z",
-   "url": "https://www.nexon.com/maplestory/news/maintenance/48938"
   }
  ]
 }
