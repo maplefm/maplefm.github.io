@@ -282,6 +282,20 @@ export async function payday(env, opts = {}) {
     // crew pay wouldn't reach them)
     for (const id of crewUsd.keys()) if (!pend.some((y) => y.a && y.a.id === id)) { const a = all.find((z) => z.id === id), st = await status(env, a); pend.push({ a, usd: 0, st, world: st.payTo ? st.payTo.world : "Windia", credits: 0 }); }
   }
+  // Leftover dollar balances (owner, Dec 10 2026): what a scanner earned in the dollar weeks and never reached the old
+  // $5 minimum with is paid once, in mesos at full dollar value at this payday's rate, on top of the week and outside
+  // the weekly most and budget. Only for a balance whose scanner is linked to the account (never matched by name), once
+  // per scanner (KV rollusd:<person>), and not for anyone in pay.json rollover.hold (waiting on the owner).
+  const ro = await rolloverSettings(env), rollOf = new Map();
+  if (ro.on) for (const a of all) {
+    const tags = new Set((a.watchers || []).map((w) => String(w.hid).slice(0, 4)));
+    for (const bal of c.balances || []) {
+      if (bal.owner || bal.direct || !(Number(bal.owed) > 0) || !tags.has(String(bal.tag || "")) || ro.hold.has(String(bal.person).toLowerCase())) continue;
+      if (await env.ACCOUNTS.get("rollusd:" + bal.person)) continue;
+      const cur = rollOf.get(a.id) || { usd: 0, people: [] }; cur.usd += Number(bal.owed); cur.people.push(bal.person); rollOf.set(a.id, cur);
+    }
+  }
+  for (const id of rollOf.keys()) if (!pend.some((y) => y.a && y.a.id === id)) { const a2 = all.find((z) => z.id === id), st = await status(env, a2); pend.push({ a: a2, usd: 0, st, world: st.payTo ? st.payTo.world : "Windia", credits: 0 }); }
   // the weekly budget (owner, Nov 30 2026): all meso pay together is worth at most the week's budget (the $250 base,
   // higher only when Ko-fi support grows, as credits.py works it out). A bigger week scales everyone by one fraction.
   const budget = Number(week.math && week.math.weekly_budget) > 0 ? Number(week.math.weekly_budget) : MESO.budget;
@@ -300,14 +314,18 @@ export async function payday(env, opts = {}) {
       continue;
     }
     const carry = Number(await env.ACCOUNTS.get("carry:" + x.a.id)) || 0;
-    const crew = Math.floor(crewOf(x) * rate), mesos = Math.floor(x.usd * f * rate) + crew + carry;
+    const ru = rollOf.get(x.a.id), roll = ru ? Math.floor(ru.usd * rate) : 0;
+    const crew = Math.floor(crewOf(x) * rate), mesos = Math.floor(x.usd * f * rate) + crew + carry + roll;
     if (mesos <= 0) continue;
-    out.push({ week: week.start, acct: x.a.id, name: x.a.name, world: x.world, ign: x.st.payTo ? x.st.payTo.ign : "", credits: x.credits, mesos, crew, rate, why: rates[x.world].why, scaled: f < 1,
+    out.push({ week: week.start, acct: x.a.id, name: x.a.name, world: x.world, ign: x.st.payTo ? x.st.payTo.ign : "", credits: x.credits, mesos, crew, rate, roll, rollUsd: ru ? Math.round(ru.usd * 100) / 100 : 0, rollPeople: ru ? ru.people : [], why: rates[x.world].why, scaled: f < 1,
       status: mesos < MESO.minClaim ? "rolled" : x.st.ready ? "open" : "setup" });
   }
   if (opts.dry) return { week: week.start, label: label(week), rates, budget, total: Math.round(total * 100) / 100, scale: f, crewScale: fc, crewOn: !!(cs.on && week.start >= cs.from), crewUsd: Math.round(crewRaw * 100) / 100, crewPaid: Math.round(crewPaid * 100) / 100, watch, rows: out };
   const t = nowS();
   for (const r of out) {
+    // the dollar balance is spent whether the mesos land in a claim or carry to next week
+    for (const p of r.rollPeople || []) await env.ACCOUNTS.put("rollusd:" + p, JSON.stringify({ usd: r.rollUsd, mesos: r.roll, rate: r.rate, week: r.week, acct: r.acct, t }));
+    if (r.roll) await plog(env, "cron", "rollover", r.acct, { week: r.week, usd: r.rollUsd, mesos: r.roll, rate: r.rate, people: r.rollPeople });
     if (r.status === "rolled") { if (!r.acct.startsWith("p:")) await env.ACCOUNTS.put("carry:" + r.acct, String(r.mesos)); continue; }
     if (!r.acct.startsWith("p:")) await env.ACCOUNTS.delete("carry:" + r.acct);
     await env.INBOX_DB.prepare("INSERT OR IGNORE INTO claims (week, acct, world, ign, credits, mesos, rate, status, t_open, crew) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(r.week, r.acct, r.world, r.ign, r.credits, r.mesos, r.rate, r.status, t, r.crew || 0).run();
@@ -592,6 +610,12 @@ export async function crewJoin(env, me, code, how, H) {
 
 // ---------------------------------------------------------------- Crew Pay: settings, the tree, payday shares
 let CS = null, CS_AT = 0;
+// pay.json "rollover": {"on": true, "hold": ["person", ...]}
+export async function rolloverSettings(env) {
+  const r = await fetch((env.SITE || "https://maplefm.gg") + "/data/pay.json", { cf: { cacheTtl: 300 } }).catch(() => null);
+  const j = r && r.ok ? await r.json().catch(() => null) : null, o = (j && j.rollover) || {};
+  return { on: !!o.on, hold: new Set((o.hold || []).map((x) => String(x).toLowerCase())) };
+}
 export async function crewSettings(env) {
   if (CS && Date.now() - CS_AT < 300e3) return CS;
   const r = await fetch((env.SITE || "https://maplefm.gg") + "/data/pay.json", { cf: { cacheTtl: 300 } }).catch(() => null);
