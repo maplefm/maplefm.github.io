@@ -63,5 +63,17 @@ stale = [s for s in ("up to 4 mobs' weapon defense", "140% each", "+35 attack", 
 ok("build guides hold no pre-update skill numbers", not stale, stale)
 r = subprocess.run(["node", os.path.join(ROOT, "tools", "dmgtest.cjs")], capture_output=True, text=True)
 ok("the damage engine's checks match after the update", r.returncode == 0 and "0 differ" in r.stdout, r.stdout.strip().splitlines()[-1] if r.stdout else r.stderr[:200])
+# ---- a stand-in never sits beside the real item (Dec 11 2026: the game files spell Zelya\u2019s statues with a curly apostrophe)
+import re
+src = open(os.path.join(ROOT, "tools", "itemdb.py"), encoding="utf-8").read()
+ns = {"json": json, "os": os, "__file__": os.path.join(ROOT, "tools", "itemdb.py"), "PKIND": {"Shield": "Equip:Shield"}, "print": lambda *a, **k: None}
+exec(re.search(r"^def patch_items\(.*?(?=^\S)", src, re.S | re.M).group(0), ns)
+rows, kinds = [["Zelya\u2019s Bronze Statue", 3000069, 0, 0, 0, 0, 300], ["Manhole Cover", 0, 30, 0, 0, 0, 0]], ["Setup:Furniture"]
+P["items"].setdefault("Setup:Furniture", [])
+import unittest.mock as _m
+with _m.patch("json.load", lambda *a, **k: {"patches": [dict(P, items={"Setup:Furniture": ["Zelya's Bronze Statue", "Winter Snow Globe"]})]}):
+    added = ns["patch_items"](rows, kinds)
+ok("a name the game files hold with a curly apostrophe gets no stand-in", "Zelya's Bronze Statue" not in added and "Winter Snow Globe" in added and "Manhole Cover" in added and sum(1 for r in rows if "Bronze Statue" in r[0]) == 1, added)
+ok("the patch record no longer lists Zelya's statues as missing items", not [n for v in P["items"].values() for n in v if "Statue" in n])
 print(f"\n{'all passed' if not fails else str(len(fails)) + ' failed'}")
 sys.exit(1 if fails else 0)

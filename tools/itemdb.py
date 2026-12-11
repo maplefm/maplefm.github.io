@@ -207,19 +207,22 @@ def patch_items(rows, kinds):
     except (OSError, ValueError): return []
     # a stand-in carried over from the last list is rebuilt here, so it always carries the patch file's current stats
     rows[:] = [r for r in rows if r[1] != 0]
-    names, added = {r[0].lower() for r in rows}, []
+    # the game files spell some names with a curly apostrophe ("Zelya’s Bronze Statue", id 3000069) where the notes
+    # use a straight one; compared folded, so a stand-in never sits beside the real item and takes its prices (Dec 11 2026)
+    fold = lambda n: n.lower().replace("\u2018", "'").replace("\u2019", "'")
+    names, added = {fold(r[0]) for r in rows}, []
     def kid(k):
         if k not in kinds: kinds.append(k)
         return kinds.index(k)
     for p in patches:
         for name, e in (p.get("equipment") or {}).items():
-            if name.lower() in names or e.get("kind") not in PKIND: continue
+            if fold(name) in names or e.get("kind") not in PKIND: continue
             st = {k: int(e[k]) for k in ("ATT", "MATT", "WDEF", "SLOTS", "ASPD") if e.get(k)}
-            rows.append([name, 0, int(e.get("lv") or 0), 0, 0, kid(PKIND[e["kind"]]), 0] + ([st] if st else [])); names.add(name.lower()); added.append(name)
+            rows.append([name, 0, int(e.get("lv") or 0), 0, 0, kid(PKIND[e["kind"]]), 0] + ([st] if st else [])); names.add(fold(name)); added.append(name)
         for kind, lst in (p.get("items") or {}).items():
             for name in lst:
-                if name.lower() in names: continue
-                rows.append([name, 0, 0, 0, 0, kid(kind), 0]); names.add(name.lower()); added.append(name)
+                if fold(name) in names: continue
+                rows.append([name, 0, 0, 0, 0, kid(kind), 0]); names.add(fold(name)); added.append(name)
     # a level requirement a patch changed while the game files hold the old one ("item_level": {name: [old, new]})
     for p in patches:
         for name, ch in (p.get("item_level") or {}).items():
