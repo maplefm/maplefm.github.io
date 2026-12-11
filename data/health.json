@@ -1,5 +1,5 @@
 {
- "at": 1796980875562,
+ "at": 1796984887466,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -94,8 +94,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 73548,
-   "room7": 73548,
+   "rows7": 73455,
+   "room7": 73455,
    "late7": 0,
    "chat24": 0,
    "last": 1796826685,
@@ -201,11 +201,11 @@
   }
  },
  "stream": {
-  "age_h": 0.6,
+  "age_h": 0.7,
   "service": "active",
   "watching": 10,
-  "live_classic": 53,
-  "shops_last_hour": 1405
+  "live_classic": 43,
+  "shops_last_hour": 1119
  },
  "unread": {
   "eq24": 284,
@@ -254,8 +254,8 @@
    "incomplete upload": 480
   },
   "2026-12-11": {
-   "bad row: f357 (s long)": 1190,
-   "incomplete upload": 239
+   "bad row: f357 (s long)": 1340,
+   "incomplete upload": 269
   }
  },
  "rejects": {
