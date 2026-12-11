@@ -1,6 +1,38 @@
 {
- "at": 1796872422,
+ "at": 1796941162,
  "review": [
+  {
+   "id": 10103,
+   "n": "Estelle's Special Sauce",
+   "guide": {
+    "need": [
+     [
+      "Estelle's Special Sauce",
+      1
+     ],
+     [
+      "Octopus Leg",
+      30
+     ],
+     [
+      "Pig's Head",
+      10
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Pig's Head",
+      10
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
   {
    "id": 10206,
    "n": "First Material Delivery for Building a New House",
@@ -80,6 +112,35 @@
    "why": "fewer lines than the guide"
   },
   {
+   "id": 10309,
+   "n": "Stranger's Request",
+   "guide": {
+    "need": [
+     [
+      "Broken Mirror Glass",
+      20
+     ]
+    ],
+    "kill": [
+     [
+      "Stirge",
+      40
+     ]
+    ]
+   },
+   "stream": {
+    "need": [
+     [
+      "Broken Mirror Glass",
+      20
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
+  {
    "id": 10514,
    "n": "Faces in the Dark",
    "guide": {
@@ -139,6 +200,62 @@
    },
    "channels": 1,
    "why": "names differ"
+  },
+  {
+   "id": 80011,
+   "n": "Mr. Thunder in Need of an Apprentice",
+   "guide": {
+    "need": [
+     [
+      "Bronze Ingot",
+      1
+     ],
+     [
+      "Iron Ingot",
+      1
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Bronze Ingot",
+      41
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "names differ"
+  },
+  {
+   "id": 80011,
+   "n": "Mr. Thunder in Need of an Apprentice",
+   "guide": {
+    "need": [
+     [
+      "Bronze Ingot",
+      1
+     ],
+     [
+      "Iron Ingot",
+      1
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Bronze Ingot",
+      1
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
   }
  ]
 }
