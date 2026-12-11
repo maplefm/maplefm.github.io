@@ -1,5 +1,5 @@
 {
- "at": 1796930398,
+ "at": 1796952245,
  "ok": false,
  "failing": [
   "Scanner health"
@@ -9,196 +9,196 @@
    "name": "Price board",
    "ok": true,
    "detail": "loads",
-   "ms": 180,
+   "ms": 167,
    "fix": null
   },
   {
    "name": "For streamers",
    "ok": true,
    "detail": "loads",
-   "ms": 164,
+   "ms": 142,
    "fix": null
   },
   {
    "name": "How it works",
    "ok": true,
    "detail": "loads",
-   "ms": 74,
+   "ms": 204,
    "fix": null
   },
   {
    "name": "Quest log",
    "ok": true,
    "detail": "loads",
-   "ms": 176,
+   "ms": 182,
    "fix": null
   },
   {
    "name": "Earn by scanning",
    "ok": true,
    "detail": "loads",
-   "ms": 89,
+   "ms": 156,
    "fix": null
   },
   {
    "name": "Maps and training",
    "ok": true,
    "detail": "loads",
-   "ms": 73,
+   "ms": 195,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "loads",
-   "ms": 91,
+   "ms": 195,
    "fix": null
   },
   {
    "name": "Shops",
    "ok": true,
    "detail": "loads",
-   "ms": 142,
+   "ms": 132,
    "fix": null
   },
   {
    "name": "Training guide",
    "ok": true,
    "detail": "loads",
-   "ms": 70,
+   "ms": 161,
    "fix": null
   },
   {
    "name": "Quest page",
    "ok": true,
    "detail": "loads",
-   "ms": 70,
+   "ms": 168,
    "fix": null
   },
   {
    "name": "Training level page",
    "ok": true,
    "detail": "loads",
-   "ms": 206,
+   "ms": 344,
    "fix": null
   },
   {
    "name": "Map page",
    "ok": true,
    "detail": "loads",
-   "ms": 74,
+   "ms": 159,
    "fix": null
   },
   {
    "name": "Weekly recap",
    "ok": true,
    "detail": "loads",
-   "ms": 133,
+   "ms": 125,
    "fix": null
   },
   {
    "name": "Item list",
    "ok": true,
    "detail": "loads",
-   "ms": 94,
+   "ms": 360,
    "fix": null
   },
   {
    "name": "Item page",
    "ok": true,
    "detail": "loads",
-   "ms": 158,
+   "ms": 122,
    "fix": null
   },
   {
    "name": "Sitemap",
    "ok": true,
    "detail": "loads",
-   "ms": 288,
+   "ms": 186,
    "fix": null
   },
   {
    "name": "Partner link",
    "ok": true,
    "detail": "loads",
-   "ms": 61,
+   "ms": 119,
    "fix": null
   },
   {
    "name": "Search basics",
    "ok": true,
-   "detail": "robots.txt, sitemap (2483 pages) and 7 sample pages ok",
+   "detail": "robots.txt, sitemap (2481 pages) and 7 sample pages ok",
    "ms": null,
    "fix": null
   },
   {
    "name": "!price (api.maplefm.gg)",
    "ok": true,
-   "detail": "Work Gloves: clean 1,500 to 2,000 (74 sold) · clean +1 Crit Rate 731K to 1M (32 sold) · +2",
-   "ms": 714,
+   "detail": "Work Gloves: clean 1,500 to 2,000 (61 sold) · clean +1 Crit Rate 745K to 1M (23 sold) · +2",
+   "ms": 890,
    "fix": null
   },
   {
    "name": "Server-built board",
    "ok": true,
    "detail": "uploaded 2 min ago",
-   "ms": 149,
+   "ms": 91,
    "fix": null
   },
   {
    "name": "Discord feeds",
    "ok": true,
-   "detail": "both worlds set up, role sync 3 min ago, no feed errors",
-   "ms": 224,
+   "detail": "both worlds set up, role sync 7 min ago, no feed errors",
+   "ms": 190,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
-   "detail": "16 open listings, #selling synced 3 min ago",
-   "ms": 1075,
+   "detail": "16 open listings, #selling synced 4 min ago",
+   "ms": 609,
    "fix": null
   },
   {
    "name": "Visitors' browsers",
    "ok": true,
-   "detail": "5 visits, 0 crashed",
-   "ms": 369,
+   "detail": "3 visits, 0 crashed",
+   "ms": 117,
    "fix": null
   },
   {
    "name": "Board on a phone",
    "ok": true,
-   "detail": "loads, card and search work (34s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (33s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
   {
    "name": "Board on a desktop",
    "ok": true,
-   "detail": "loads, card and search work (34s, 67 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (33s, 56 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
   {
    "name": "Fresh prices",
    "ok": true,
-   "detail": "updated 1 min ago",
-   "ms": 77,
+   "detail": "updated 32 min ago",
+   "ms": 141,
    "fix": null
   },
   {
    "name": "Price data",
    "ok": true,
-   "detail": "1795 items",
-   "ms": 80,
+   "detail": "1796 items",
+   "ms": 272,
    "fix": null
   },
   {
    "name": "Scanner health",
    "ok": false,
-   "detail": "smurp: 86% of equipment rows came in with no stats read in the last 24 hours (235 of 274). Most: Blue Sauna Robe 13, Olympus 6, Blue Starlight 6, Red Viper 5",
-   "ms": 77,
+   "detail": "smurp: 84% of equipment rows came in with no stats read in the last 24 hours (239 of 284). Most: Blue Sauna Robe 13, Olympus 6, Blue Starlight 6, Pansy Earrings 6",
+   "ms": 147,
    "fix": null
   },
   {
@@ -816,5 +816,5 @@
    "repairs": []
   }
  ],
- "beat": 1796930398
+ "beat": 1796952245
 }
