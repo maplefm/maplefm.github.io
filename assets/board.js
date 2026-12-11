@@ -830,7 +830,8 @@
   // hour, so a name's place can still change as more spellings of it come in.
   var CNC = { cl: {}, out: {}, db: -1, at: 0 }, NAMES_IN = null;
   // bump when cleanName or the name resolver changes, so a published names.json from older rules is not reused
-  var CLEANV = 6;   // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item
+  var CLEANV = 7;   // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item;
+                    // 7: names settled while the list held id 0 stand-ins for Zelya’s statues are worked out again (Dec 11 2026)
   window.fmClean = function () { return { cl: CNC.cl, out: CNC.out, v: CLEANV }; };
   // the cheapest equip listed now, for build guides (owner's call, Dec 4 2026): exactly the card's Cheapest now
   // (shownBest: shop listings only, nothing seen gone or sold, no misread slices of typical, the clean copy on an equip
