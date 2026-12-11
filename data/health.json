@@ -1,5 +1,5 @@
 {
- "at": 1796997231995,
+ "at": 1797000900395,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -94,8 +94,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 73170,
-   "room7": 73170,
+   "rows7": 73075,
+   "room7": 73075,
    "late7": 0,
    "chat24": 0,
    "last": 1796826685,
@@ -111,33 +111,31 @@
    "unread_rate24": null
   },
   "smurp": {
-   "rows24": 242,
-   "room24": 242,
-   "ch24": 242,
-   "rows7": 788,
+   "rows24": 76,
+   "room24": 66,
+   "ch24": 66,
+   "rows7": 798,
    "room7": 776,
    "late7": 15,
    "chat24": 0,
-   "last": 1796954772,
+   "last": 1796999001,
    "ver": "2026.12.3.1",
-   "eq24": 62,
-   "equnread24": 44,
+   "eq24": 19,
+   "equnread24": 7,
    "equnread_items": {
-    "Black Napoleon": 4,
-    "Mithril Wand": 4,
-    "Green Napoleon": 3,
-    "Blue Sauna Robe": 2,
-    "Brown Jester": 2,
-    "Pansy Earrings": 2,
-    "Wizard Wand": 2,
-    "Steel Pipe": 2
+    "Steel Pipe": 2,
+    "Blossom Antennae": 1,
+    "Blue Calas": 1,
+    "Pansy Earrings": 1,
+    "Arc Staff": 1,
+    "Yellow Square": 1
    },
-   "lag_median_min": 5.1,
-   "room_rate24": 1.0,
-   "room_rate7": 0.985,
+   "lag_median_min": 22.4,
+   "room_rate24": 0.868,
+   "room_rate7": 0.972,
    "late_share7": 0.019,
    "behind": null,
-   "unread_rate24": 0.71
+   "unread_rate24": 0.368
   },
   "Guest-4766": {
    "rows24": 0,
@@ -201,21 +199,21 @@
   }
  },
  "stream": {
-  "age_h": 0.0,
+  "age_h": 1.1,
   "service": "active",
   "watching": 10,
   "live_classic": 36,
   "shops_last_hour": 1075
  },
  "unread": {
-  "eq24": 62,
-  "equnread24": 44,
-  "rate24": 0.71,
+  "eq24": 19,
+  "equnread24": 7,
+  "rate24": 0.368,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 62,
-    "equnread24": 44,
-    "unread_rate24": 0.71
+    "eq24": 19,
+    "equnread24": 7,
+    "unread_rate24": 0.368
    }
   }
  },
@@ -254,8 +252,8 @@
    "incomplete upload": 480
   },
   "2026-12-11": {
-   "bad row: f357 (s long)": 1790,
-   "incomplete upload": 360
+   "bad row: f357 (s long)": 1900,
+   "incomplete upload": 382
   }
  },
  "rejects": {
@@ -263,7 +261,5 @@
    "simple: slow down": 20
   }
  },
- "flags": [
-  "smurp: 71% of equipment rows came in with no stats read in the last 24 hours (44 of 62). Most: Black Napoleon 4, Mithril Wand 4, Green Napoleon 3, Blue Sauna Robe 2"
- ]
+ "flags": []
 }
