@@ -1,5 +1,5 @@
 {
- "at": 1797036725869,
+ "at": 1797040577070,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -94,8 +94,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 61891,
-   "room7": 61891,
+   "rows7": 61872,
+   "room7": 61872,
    "late7": 0,
    "chat24": 0,
    "last": 1796826685,
@@ -111,33 +111,33 @@
    "unread_rate24": null
   },
   "smurp": {
-   "rows24": 77,
-   "room24": 13,
-   "ch24": 13,
+   "rows24": 70,
+   "room24": 6,
+   "ch24": 6,
    "rows7": 852,
    "room7": 776,
    "late7": 15,
    "chat24": 0,
    "last": 1797025375,
    "ver": "2026.12.3.1",
-   "eq24": 24,
-   "equnread24": 9,
+   "eq24": 18,
+   "equnread24": 8,
    "equnread_items": {
-    "Steel Pipe": 2,
     "Cass": 1,
     "Black Jangoon Skirt": 1,
     "Lion's Fang": 1,
     "Steel Tower Shield": 1,
     "Red Cross Earrings": 1,
     "Arc Staff": 1,
+    "Steel Pipe": 1,
     "Yellow Square": 1
    },
    "lag_median_min": 3.7,
-   "room_rate24": 0.169,
+   "room_rate24": 0.086,
    "room_rate7": 0.911,
    "late_share7": 0.018,
    "behind": null,
-   "unread_rate24": 0.375
+   "unread_rate24": 0.444
   },
   "Guest-4766": {
    "rows24": 0,
@@ -160,24 +160,24 @@
    "unread_rate24": null
   },
   "CamelToaster": {
-   "rows24": 12,
-   "room24": 12,
-   "ch24": 12,
-   "rows7": 36,
-   "room7": 36,
+   "rows24": 18,
+   "room24": 18,
+   "ch24": 18,
+   "rows7": 42,
+   "room7": 42,
    "late7": 0,
    "chat24": 0,
-   "last": 1796972987,
+   "last": 1797037748,
    "ver": "2026.12.3.1",
-   "eq24": 0,
+   "eq24": 1,
    "equnread24": 0,
    "equnread_items": {},
-   "lag_median_min": 1.9,
+   "lag_median_min": 3.0,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": null
+   "unread_rate24": 0.0
   },
   "anniexbao": {
    "rows24": 0,
@@ -201,21 +201,21 @@
   }
  },
  "stream": {
-  "age_h": 0.7,
+  "age_h": 0.8,
   "service": "active",
   "watching": 10,
-  "live_classic": 52,
-  "shops_last_hour": 34
+  "live_classic": 54,
+  "shops_last_hour": 1820
  },
  "unread": {
-  "eq24": 24,
-  "equnread24": 9,
-  "rate24": 0.375,
+  "eq24": 19,
+  "equnread24": 8,
+  "rate24": 0.421,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 24,
-    "equnread24": 9,
-    "unread_rate24": 0.375
+    "eq24": 19,
+    "equnread24": 8,
+    "unread_rate24": 0.421
    }
   }
  },
@@ -252,8 +252,8 @@
    "incomplete upload": 594
   },
   "2026-12-12": {
-   "bad row: f357 (s long)": 130,
-   "incomplete upload": 26
+   "bad row: f357 (s long)": 280,
+   "incomplete upload": 56
   }
  },
  "rejects": {},
