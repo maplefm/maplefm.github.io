@@ -1,5 +1,5 @@
 {
- "at": 1797107126502,
+ "at": 1797113177844,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -91,16 +91,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 30942,
-   "room24": 30942,
-   "ch24": 30942,
-   "rows7": 91495,
-   "room7": 91495,
+   "rows24": 30609,
+   "room24": 30609,
+   "ch24": 30609,
+   "rows7": 90434,
+   "room7": 90434,
    "late7": 0,
    "chat24": 0,
-   "last": 1797107049,
+   "last": 1797113104,
    "ver": "",
-   "eq24": 12063,
+   "eq24": 11794,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -111,7 +111,7 @@
    "unread_rate24": 0.0
   },
   "smurp": {
-   "rows24": 148,
+   "rows24": 94,
    "room24": 94,
    "ch24": 94,
    "rows7": 946,
@@ -120,8 +120,8 @@
    "chat24": 0,
    "last": 1797104207,
    "ver": "2026.12.3.1",
-   "eq24": 77,
-   "equnread24": 61,
+   "eq24": 69,
+   "equnread24": 56,
    "equnread_items": {
     "Orihalcon Burgonet Helm": 8,
     "Battle Shield": 4,
@@ -132,12 +132,12 @@
     "Blue Calaf": 2,
     "Brown Sneak Pants": 2
    },
-   "lag_median_min": 3.6,
-   "room_rate24": 0.635,
+   "lag_median_min": 2.7,
+   "room_rate24": 1.0,
    "room_rate7": 0.92,
    "late_share7": 0.016,
    "behind": null,
-   "unread_rate24": 0.792
+   "unread_rate24": 0.812
   },
   "Guest-4766": {
    "rows24": 0,
@@ -201,24 +201,24 @@
   }
  },
  "stream": {
-  "age_h": 0.1,
+  "age_h": 0.8,
   "service": "active",
   "watching": 10,
-  "live_classic": 47,
-  "shops_last_hour": 221
+  "live_classic": 45,
+  "shops_last_hour": 110
  },
  "unread": {
-  "eq24": 12144,
-  "equnread24": 61,
+  "eq24": 11867,
+  "equnread24": 56,
   "rate24": 0.005,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 81,
-    "equnread24": 61,
-    "unread_rate24": 0.753
+    "eq24": 73,
+    "equnread24": 56,
+    "unread_rate24": 0.767
    },
    "partner tool": {
-    "eq24": 12063,
+    "eq24": 11794,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -257,8 +257,8 @@
    "incomplete upload": 594
   },
   "2026-12-12": {
-   "bad row: 7dae (p range)": 31847,
-   "bad row: f357 (s long)": 2340,
+   "bad row: 7dae (p range)": 38548,
+   "bad row: f357 (s long)": 2490,
    "incomplete upload": 373
   }
  },
@@ -272,6 +272,6 @@
   }
  },
  "flags": [
-  "smurp: 79% of equipment rows came in with no stats read in the last 24 hours (61 of 77). Most: Orihalcon Burgonet Helm 8, Battle Shield 4, Black Knucklevest 3, Scimitar 3"
+  "smurp: 81% of equipment rows came in with no stats read in the last 24 hours (56 of 69). Most: Orihalcon Burgonet Helm 8, Battle Shield 4, Black Knucklevest 3, Scimitar 3"
  ]
 }
