@@ -134,8 +134,14 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   // 5. Zenith: a Zenith link opens Zenith for this visit; an old link with no world finds a Zenith listing in Zenith
   const z0 = await b.newContext(); await quiet(z0); await local(z0);
   const zp = await z0.newPage(); await zp.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" }); await ready(zp); await zp.waitForTimeout(3000); await snapKeys(zp, "Zenith");
-  const Z = await pickListing(zp, WIN); await z0.close();
-  ok("found a Zenith listing to link to", !!Z, JSON.stringify(Z));
+  const Z = await pickListing(zp, WIN);
+  // Dec 12 2026: when no one has scanned Zenith for 2 days there is nothing live to link to, so the Zenith landing
+  // checks are skipped with a note instead of failing every run (Zenith's last listing was Dec 9, 5 smoke runs
+  // failed Dec 11). A Zenith board with fresh listings and still nothing to pick fails as before.
+  const zFresh = await zp.evaluate(() => { const now = Date.now(); let n = 0; window.fmD().list.forEach((i) => (i.buy || []).forEach((x) => { if (x.t > 0 && now - x.t < 2 * 864e5 && x.st !== "gone" && x.st !== "sold") n++; })); return n; });
+  await z0.close();
+  if (!Z && !zFresh) ok("found a Zenith listing to link to", true, "skipped: no Zenith listing seen in the last 2 days");
+  else ok("found a Zenith listing to link to", !!Z, JSON.stringify(Z) + " (" + zFresh + " Zenith listings in 2 days)");
   if (Z) for (const [extra, name] of [["&w=zenith&ref=dc-mega-zenith", "Zenith link"], ["", "old link, no world"]]) {
     // the listing is live data: one that closed since it was picked would read as a wrong landing (Dec 1 2026), so
     // it is checked again just before each link and swapped for a fresh one when it's gone. Dec 4 2026: Minevv's
