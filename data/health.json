@@ -1,5 +1,5 @@
 {
- "at": 1797048225417,
+ "at": 1797052100021,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -91,24 +91,24 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 61775,
-   "room7": 61775,
+   "rows24": 13880,
+   "room24": 13880,
+   "ch24": 13880,
+   "rows7": 75637,
+   "room7": 75637,
    "late7": 0,
    "chat24": 0,
-   "last": 1796826685,
+   "last": 1797052034,
    "ver": "",
-   "eq24": 0,
+   "eq24": 4560,
    "equnread24": 0,
    "equnread_items": {},
-   "lag_median_min": null,
-   "room_rate24": null,
+   "lag_median_min": 0.0,
+   "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": null
+   "unread_rate24": 0.0
   },
   "smurp": {
    "rows24": 64,
@@ -160,19 +160,19 @@
    "unread_rate24": null
   },
   "CamelToaster": {
-   "rows24": 23,
-   "room24": 23,
-   "ch24": 23,
-   "rows7": 47,
-   "room7": 47,
+   "rows24": 29,
+   "room24": 29,
+   "ch24": 29,
+   "rows7": 53,
+   "room7": 53,
    "late7": 0,
    "chat24": 0,
-   "last": 1797044804,
+   "last": 1797051255,
    "ver": "2026.12.3.1",
-   "eq24": 2,
+   "eq24": 3,
    "equnread24": 0,
    "equnread_items": {},
-   "lag_median_min": 3.0,
+   "lag_median_min": 2.7,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
@@ -204,18 +204,23 @@
   "age_h": 0.9,
   "service": "active",
   "watching": 10,
-  "live_classic": 73,
-  "shops_last_hour": 1827
+  "live_classic": 71,
+  "shops_last_hour": 1759
  },
  "unread": {
-  "eq24": 18,
+  "eq24": 4579,
   "equnread24": 8,
-  "rate24": 0.444,
+  "rate24": 0.002,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 18,
+    "eq24": 19,
     "equnread24": 8,
-    "unread_rate24": 0.444
+    "unread_rate24": 0.421
+   },
+   "partner tool": {
+    "eq24": 4560,
+    "equnread24": 0,
+    "unread_rate24": 0.0
    }
   }
  },
@@ -252,8 +257,9 @@
    "incomplete upload": 594
   },
   "2026-12-12": {
-   "bad row: f357 (s long)": 590,
-   "incomplete upload": 118
+   "bad row: 7dae (p range)": 148,
+   "bad row: f357 (s long)": 740,
+   "incomplete upload": 149
   }
  },
  "rejects": {},
