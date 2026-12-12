@@ -1,5 +1,5 @@
 {
- "at": 1796941162,
+ "at": 1797035120,
  "review": [
   {
    "id": 10103,
@@ -200,6 +200,35 @@
    },
    "channels": 1,
    "why": "names differ"
+  },
+  {
+   "id": 80010,
+   "n": "Silas Irons in Need of Help",
+   "guide": {
+    "need": [
+     [
+      "Mithril Ingot",
+      1
+     ]
+    ],
+    "kill": [
+     [
+      "Bubbling",
+      25
+     ]
+    ]
+   },
+   "stream": {
+    "need": [
+     [
+      "Mithril Ingot",
+      1
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
   },
   {
    "id": 80011,
