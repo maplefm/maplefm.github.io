@@ -1,5 +1,5 @@
 {
- "at": 1797080950388,
+ "at": 1797086556447,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -91,16 +91,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 32691,
-   "room24": 32691,
-   "ch24": 32691,
-   "rows7": 93967,
-   "room7": 93967,
+   "rows24": 32182,
+   "room24": 32182,
+   "ch24": 32182,
+   "rows7": 93181,
+   "room7": 93181,
    "late7": 0,
    "chat24": 0,
-   "last": 1797080874,
+   "last": 1797086478,
    "ver": "",
-   "eq24": 12010,
+   "eq24": 11884,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -111,7 +111,7 @@
    "unread_rate24": 0.0
   },
   "smurp": {
-   "rows24": 64,
+   "rows24": 54,
    "room24": 0,
    "ch24": 0,
    "rows7": 852,
@@ -120,24 +120,21 @@
    "chat24": 0,
    "last": 1797025375,
    "ver": "2026.12.3.1",
-   "eq24": 16,
-   "equnread24": 8,
+   "eq24": 8,
+   "equnread24": 5,
    "equnread_items": {
     "Cass": 1,
     "Black Jangoon Skirt": 1,
     "Lion's Fang": 1,
     "Steel Tower Shield": 1,
-    "Red Cross Earrings": 1,
-    "Arc Staff": 1,
-    "Steel Pipe": 1,
-    "Yellow Square": 1
+    "Red Cross Earrings": 1
    },
    "lag_median_min": 3.7,
    "room_rate24": 0.0,
    "room_rate7": 0.911,
    "late_share7": 0.018,
    "behind": null,
-   "unread_rate24": 0.5
+   "unread_rate24": 0.625
   },
   "Guest-4766": {
    "rows24": 0,
@@ -201,24 +198,24 @@
   }
  },
  "stream": {
-  "age_h": 0.9,
+  "age_h": 0.4,
   "service": "active",
   "watching": 10,
-  "live_classic": 33,
-  "shops_last_hour": 1096
+  "live_classic": 35,
+  "shops_last_hour": 1085
  },
  "unread": {
-  "eq24": 12029,
-  "equnread24": 8,
-  "rate24": 0.001,
+  "eq24": 11895,
+  "equnread24": 5,
+  "rate24": 0.0,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 19,
-    "equnread24": 8,
-    "unread_rate24": 0.421
+    "eq24": 11,
+    "equnread24": 5,
+    "unread_rate24": 0.455
    },
    "partner tool": {
-    "eq24": 12010,
+    "eq24": 11884,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -257,9 +254,9 @@
    "incomplete upload": 594
   },
   "2026-12-12": {
-   "bad row: 7dae (p range)": 9798,
-   "bad row: f357 (s long)": 1660,
-   "incomplete upload": 333
+   "bad row: 7dae (p range)": 13504,
+   "bad row: f357 (s long)": 1810,
+   "incomplete upload": 363
   }
  },
  "rejects": {
