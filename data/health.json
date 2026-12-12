@@ -1,5 +1,5 @@
 {
- "at": 1797086556447,
+ "at": 1797092185312,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -91,16 +91,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 32182,
-   "room24": 32182,
-   "ch24": 32182,
-   "rows7": 93181,
-   "room7": 93181,
+   "rows24": 31818,
+   "room24": 31818,
+   "ch24": 31818,
+   "rows7": 92401,
+   "room7": 92401,
    "late7": 0,
    "chat24": 0,
-   "last": 1797086478,
+   "last": 1797092102,
    "ver": "",
-   "eq24": 11884,
+   "eq24": 12264,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -198,14 +198,14 @@
   }
  },
  "stream": {
-  "age_h": 0.4,
+  "age_h": 1.0,
   "service": "active",
   "watching": 10,
-  "live_classic": 35,
-  "shops_last_hour": 1085
+  "live_classic": 36,
+  "shops_last_hour": 921
  },
  "unread": {
-  "eq24": 11895,
+  "eq24": 12275,
   "equnread24": 5,
   "rate24": 0.0,
   "tools": {
@@ -215,7 +215,7 @@
     "unread_rate24": 0.455
    },
    "partner tool": {
-    "eq24": 11884,
+    "eq24": 12264,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -254,9 +254,9 @@
    "incomplete upload": 594
   },
   "2026-12-12": {
-   "bad row: 7dae (p range)": 13504,
-   "bad row: f357 (s long)": 1810,
-   "incomplete upload": 363
+   "bad row: 7dae (p range)": 17765,
+   "bad row: f357 (s long)": 1960,
+   "incomplete upload": 373
   }
  },
  "rejects": {
@@ -264,7 +264,8 @@
    "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list)": 2,
    "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 2,
    "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list)": 2,
-   "simple: nothing kept: Conch Shell Ceiling Lamp (item_id 3000091 is not in the game's item list)": 1
+   "simple: nothing kept: Conch Shell Ceiling Lamp (item_id 3000091 is not in the game's item list)": 1,
+   "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list); Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
   }
  },
  "flags": []
