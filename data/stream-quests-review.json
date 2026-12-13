@@ -1,5 +1,5 @@
 {
- "at": 1797035120,
+ "at": 1797125015,
  "review": [
   {
    "id": 10103,
@@ -112,27 +112,31 @@
    "why": "fewer lines than the guide"
   },
   {
-   "id": 10309,
-   "n": "Stranger's Request",
+   "id": 10212,
+   "n": "How to Enjoy Mushrooms Even More",
    "guide": {
     "need": [
      [
-      "Broken Mirror Glass",
-      20
+      "Green Mushroom Cap",
+      15
+     ],
+     [
+      "Lemon",
+      1
      ]
     ],
     "kill": [
      [
-      "Stirge",
-      40
+      "Green Mushroom",
+      30
      ]
     ]
    },
    "stream": {
     "need": [
      [
-      "Broken Mirror Glass",
-      20
+      "Green Mushroom Cap",
+      15
      ]
     ],
     "kill": []
