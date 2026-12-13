@@ -1,5 +1,5 @@
 {
- "at": 1797180896227,
+ "at": 1797187643156,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -11,33 +11,27 @@
  "current": "2026.12.3.1",
  "scanners": {
   "smurp": {
-   "rows24": 94,
-   "room24": 94,
-   "ch24": 94,
+   "rows24": 12,
+   "room24": 12,
+   "ch24": 12,
    "rows7": 946,
    "room7": 870,
    "late7": 15,
    "chat24": 0,
    "last": 1797104207,
    "ver": "2026.12.3.1",
-   "eq24": 69,
-   "equnread24": 56,
+   "eq24": 9,
+   "equnread24": 2,
    "equnread_items": {
-    "Orihalcon Burgonet Helm": 8,
-    "Battle Shield": 4,
-    "Black Knucklevest": 3,
-    "Scimitar": 3,
-    "Black Magic Shoes": 2,
-    "Star Earrings": 2,
-    "Blue Calaf": 2,
-    "Brown Sneak Pants": 2
+    "Arc Staff": 1,
+    "Red Sauna Robe": 1
    },
-   "lag_median_min": 2.7,
+   "lag_median_min": 1.1,
    "room_rate24": 1.0,
    "room_rate7": 0.92,
    "late_share7": 0.016,
    "behind": null,
-   "unread_rate24": 0.812
+   "unread_rate24": 0.222
   },
   "meisvanni": {
    "rows24": 0,
@@ -60,16 +54,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 57308,
-   "room24": 57308,
-   "ch24": 57308,
-   "rows7": 108903,
-   "room7": 108903,
+   "rows24": 55609,
+   "room24": 55609,
+   "ch24": 55609,
+   "rows7": 107342,
+   "room7": 107342,
    "late7": 0,
    "chat24": 0,
-   "last": 1797180801,
+   "last": 1797187544,
    "ver": "",
-   "eq24": 22354,
+   "eq24": 21916,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -100,24 +94,24 @@
    "unread_rate24": null
   },
   "CamelToaster": {
-   "rows24": 40,
-   "room24": 40,
-   "ch24": 40,
+   "rows24": 33,
+   "room24": 33,
+   "ch24": 33,
    "rows7": 94,
    "room7": 94,
    "late7": 0,
    "chat24": 0,
    "last": 1797162268,
    "ver": "2026.12.3.1",
-   "eq24": 1,
+   "eq24": 0,
    "equnread24": 0,
    "equnread_items": {},
-   "lag_median_min": 1.4,
+   "lag_median_min": 1.2,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 0.0
+   "unread_rate24": null
   },
   "anniexbao": {
    "rows24": 0,
@@ -141,24 +135,24 @@
   }
  },
  "stream": {
-  "age_h": 0.4,
+  "age_h": 0.3,
   "service": "active",
   "watching": 10,
-  "live_classic": 30,
-  "shops_last_hour": 376
+  "live_classic": 37,
+  "shops_last_hour": 259
  },
  "unread": {
-  "eq24": 22424,
-  "equnread24": 56,
-  "rate24": 0.002,
+  "eq24": 21925,
+  "equnread24": 2,
+  "rate24": 0.0,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 70,
-    "equnread24": 56,
-    "unread_rate24": 0.8
+    "eq24": 9,
+    "equnread24": 2,
+    "unread_rate24": 0.222
    },
    "partner tool": {
-    "eq24": 22354,
+    "eq24": 21916,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -196,8 +190,8 @@
    "incomplete upload": 373
   },
   "2026-12-13": {
-   "bad row: 7dae (p range)": 102502,
-   "bad row: f357 (s long)": 1660
+   "bad row: 7dae (p range)": 113989,
+   "bad row: f357 (s long)": 1810
   }
  },
  "rejects": {
@@ -215,7 +209,5 @@
    "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list); Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
   }
  },
- "flags": [
-  "smurp: 81% of equipment rows came in with no stats read in the last 24 hours (56 of 69). Most: Orihalcon Burgonet Helm 8, Battle Shield 4, Black Knucklevest 3, Scimitar 3"
- ]
+ "flags": []
 }
