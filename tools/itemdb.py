@@ -198,27 +198,33 @@ MEOW_ADDED = meow_new(rows, kinds)
 
 # Items a game update added that no game-data source has yet (tools/gamepatch.json "equipment" and "items"), from
 # Nexon's patch notes. Scanners learn item names from this list once a day, so a name here is what lets a new item be
-# read in a shop the day it is out. No game id is known, so the id is 0 (never an icon); a row is only added while
-# no item of that name is in the list, so the real one replaces it the day a source has it.
+# read in a shop the day it is out. Until a game id is known the id is 0 (never an icon); a row is only added while
+# no item of that name is in the list, so the real one replaces it the day a source has it. An entry's "id" is the one
+# the scanners read in the client (Dec 13 2026: the Worker turned away Manhole Cover 1092023 and four more because the
+# stand-in held 0), so their uploads are kept.
 PKIND = {"Shield": "Equip:Shield", "One-Handed Axe": "Equip:One-Handed Axe", "One-Handed Blunt Weapon": "Equip:One-Handed Blunt Weapon", "Two-Handed Axe": "Equip:Two-Handed Axe",
          "Two-Handed Blunt Weapon": "Equip:Two-Handed Blunt", "Spear": "Equip:Spear", "Polearm": "Equip:Pole Arm"}
 def patch_items(rows, kinds):
     try: patches = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gamepatch.json"), encoding="utf-8")).get("patches") or []
     except (OSError, ValueError): return []
     # a stand-in carried over from the last list is rebuilt here, so it always carries the patch file's current stats
-    rows[:] = [r for r in rows if r[1] != 0]
+    # (one with a patch id too: the carry-over keeps it under that id)
+    fold = lambda n: n.lower().replace("\u2018", "'").replace("\u2019", "'")
+    pids = {(fold(n), int(e["id"])) for p in patches for n, e in (p.get("equipment") or {}).items() if e.get("id")}
+    rows[:] = [r for r in rows if r[1] != 0 and (fold(r[0]), int(r[1])) not in pids]
+    have = {int(r[1]) for r in rows}
     # the game files spell some names with a curly apostrophe ("Zelya’s Bronze Statue", id 3000069) where the notes
     # use a straight one; compared folded, so a stand-in never sits beside the real item and takes its prices (Dec 11 2026)
-    fold = lambda n: n.lower().replace("\u2018", "'").replace("\u2019", "'")
     names, added = {fold(r[0]) for r in rows}, []
     def kid(k):
         if k not in kinds: kinds.append(k)
         return kinds.index(k)
     for p in patches:
         for name, e in (p.get("equipment") or {}).items():
-            if fold(name) in names or e.get("kind") not in PKIND: continue
+            gid = int(e.get("id") or 0)
+            if fold(name) in names or e.get("kind") not in PKIND or gid in have: continue
             st = {k: int(e[k]) for k in ("ATT", "MATT", "WDEF", "SLOTS", "ASPD") if e.get(k)}
-            rows.append([name, 0, int(e.get("lv") or 0), 0, 0, kid(PKIND[e["kind"]]), 0] + ([st] if st else [])); names.add(fold(name)); added.append(name)
+            rows.append([name, gid, int(e.get("lv") or 0), 0, 0, kid(PKIND[e["kind"]]), 0] + ([st] if st else [])); names.add(fold(name)); added.append(name)
         for kind, lst in (p.get("items") or {}).items():
             for name in lst:
                 if fold(name) in names: continue
