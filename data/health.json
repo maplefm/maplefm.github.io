@@ -1,5 +1,5 @@
 {
- "at": 1797151602098,
+ "at": 1797156896288,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -60,16 +60,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 63512,
-   "room24": 63512,
-   "ch24": 63512,
-   "rows7": 113385,
-   "room7": 113385,
+   "rows24": 63179,
+   "room24": 63179,
+   "ch24": 63179,
+   "rows7": 113215,
+   "room7": 113215,
    "late7": 0,
    "chat24": 0,
-   "last": 1797151534,
+   "last": 1797156816,
    "ver": "",
-   "eq24": 24399,
+   "eq24": 24477,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -100,19 +100,19 @@
    "unread_rate24": null
   },
   "CamelToaster": {
-   "rows24": 7,
-   "room24": 7,
-   "ch24": 7,
-   "rows7": 61,
-   "room7": 61,
+   "rows24": 19,
+   "room24": 19,
+   "ch24": 19,
+   "rows7": 73,
+   "room7": 73,
    "late7": 0,
    "chat24": 0,
-   "last": 1797097890,
+   "last": 1797156422,
    "ver": "2026.12.3.1",
    "eq24": 1,
    "equnread24": 0,
    "equnread_items": {},
-   "lag_median_min": 5.9,
+   "lag_median_min": 1.8,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
@@ -141,14 +141,14 @@
   }
  },
  "stream": {
-  "age_h": 0.4,
+  "age_h": 0.8,
   "service": "active",
   "watching": 10,
   "live_classic": 46,
-  "shops_last_hour": 1430
+  "shops_last_hour": 1198
  },
  "unread": {
-  "eq24": 24469,
+  "eq24": 24547,
   "equnread24": 56,
   "rate24": 0.002,
   "tools": {
@@ -158,7 +158,7 @@
     "unread_rate24": 0.8
    },
    "partner tool": {
-    "eq24": 24399,
+    "eq24": 24477,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -196,15 +196,15 @@
    "incomplete upload": 373
   },
   "2026-12-13": {
-   "bad row: 7dae (p range)": 49009,
-   "bad row: f357 (s long)": 870
+   "bad row: 7dae (p range)": 58288,
+   "bad row: f357 (s long)": 1020
   }
  },
  "rejects": {
   "2026-12-13": {
    "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 2,
    "simple: nothing kept: Spiked Mace (item_id 1422010 is not in the game's item list)": 2,
-   "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list); Ascetic Path (item_id 1442013 is not in the game's item list)": 1
+   "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list); Ascetic Path (item_id 1442013 is not in the game's item list)": 2
   },
   "2026-12-12": {
    "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list)": 5,
