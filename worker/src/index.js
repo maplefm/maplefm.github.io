@@ -828,6 +828,15 @@ async function presenceGet(env) {
   return json((r.results || []).map((x) => ({ id: x.id, channel: x.ch, room: x.room })), 200, { "Cache-Control": "public, max-age=5", "Access-Control-Allow-Origin": "*" });
 }
 
+// Why a sent game id is refused, or "" when it is fine. An item a game update added sits in the item list by name with
+// id 0 until the game files carry it (tools/itemdb.py patch_items). A partner tool reads the real id from the game, so
+// its id is not in the list yet: the row is kept by its name, as a watcher's read is, and the id is not stored. Until
+// Dec 13 2026 every such row was turned away (Manhole Cover, Kaiser, Bardiche and the rest of the Dec 9 update).
+export function simpleIdWhy(id, name, ids) {
+  if (ids.has(id)) return name && ids.get(id).toLowerCase() !== name.toLowerCase() ? "item_id " + id + " is " + ids.get(id) + ", not " + name : "";
+  if (name && ids.byName && ids.byName.get(name.toLowerCase()) === 0) return "";
+  return "item_id " + id + " is not in the game's item list";
+}
 async function simpleIds() {
   if (SIMPLE_IDS && Date.now() - simpleIdsAt < 3600e3) return SIMPLE_IDS;
   const r = await fetch("https://maplefm.gg/data/itemdb.json", { cf: { cacheTtl: 3600, cacheEverything: true } }).catch(() => null);
@@ -924,8 +933,7 @@ async function inboxSimple(req, env) {
     if (it.item_id != null) {
       if (!int(it.item_id, 1, 99999999)) why.push("item_id: a game item id");
       else if (!ids) why.push("item_id can't be checked right now, try again");
-      else if (!ids.has(it.item_id)) why.push("item_id " + it.item_id + " is not in the game's item list");
-      else if (str(it.name, 64) && ids.get(it.item_id).toLowerCase() !== it.name.toLowerCase()) why.push("item_id " + it.item_id + " is " + ids.get(it.item_id) + ", not " + it.name);
+      else { const w = simpleIdWhy(it.item_id, str(it.name, 64) ? it.name : "", ids); if (w) why.push(w); }
     }
     const x = {}, ignored = [];
     if (it.stats != null) {
