@@ -1,5 +1,5 @@
 {
- "at": 1797101169,
+ "at": 1797124952,
  "ok": false,
  "failing": [
   "Scanner health"
@@ -9,119 +9,119 @@
    "name": "Price board",
    "ok": true,
    "detail": "loads",
-   "ms": 198,
+   "ms": 322,
    "fix": null
   },
   {
    "name": "For streamers",
    "ok": true,
    "detail": "loads",
-   "ms": 137,
+   "ms": 138,
    "fix": null
   },
   {
    "name": "How it works",
    "ok": true,
    "detail": "loads",
-   "ms": 267,
+   "ms": 121,
    "fix": null
   },
   {
    "name": "Quest log",
    "ok": true,
    "detail": "loads",
-   "ms": 170,
+   "ms": 125,
    "fix": null
   },
   {
    "name": "Earn by scanning",
    "ok": true,
    "detail": "loads",
-   "ms": 146,
+   "ms": 139,
    "fix": null
   },
   {
    "name": "Maps and training",
    "ok": true,
    "detail": "loads",
-   "ms": 159,
+   "ms": 141,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "loads",
-   "ms": 94,
+   "ms": 172,
    "fix": null
   },
   {
    "name": "Shops",
    "ok": true,
    "detail": "loads",
-   "ms": 118,
+   "ms": 151,
    "fix": null
   },
   {
    "name": "Training guide",
    "ok": true,
    "detail": "loads",
-   "ms": 125,
+   "ms": 118,
    "fix": null
   },
   {
    "name": "Quest page",
    "ok": true,
    "detail": "loads",
-   "ms": 156,
+   "ms": 130,
    "fix": null
   },
   {
    "name": "Training level page",
    "ok": true,
    "detail": "loads",
-   "ms": 128,
+   "ms": 125,
    "fix": null
   },
   {
    "name": "Map page",
    "ok": true,
    "detail": "loads",
-   "ms": 130,
+   "ms": 123,
    "fix": null
   },
   {
    "name": "Weekly recap",
    "ok": true,
    "detail": "loads",
-   "ms": 106,
+   "ms": 110,
    "fix": null
   },
   {
    "name": "Item list",
    "ok": true,
    "detail": "loads",
-   "ms": 251,
+   "ms": 165,
    "fix": null
   },
   {
    "name": "Item page",
    "ok": true,
    "detail": "loads",
-   "ms": 127,
+   "ms": 108,
    "fix": null
   },
   {
    "name": "Sitemap",
    "ok": true,
    "detail": "loads",
-   "ms": 243,
+   "ms": 196,
    "fix": null
   },
   {
    "name": "Partner link",
    "ok": true,
    "detail": "loads",
-   "ms": 116,
+   "ms": 126,
    "fix": null
   },
   {
@@ -134,71 +134,71 @@
   {
    "name": "!price (api.maplefm.gg)",
    "ok": true,
-   "detail": "Work Gloves: clean 1,600 to 2,000 (67 sold) · clean +1 Crit Rate 879K to 1.19M (24 sold) ·",
-   "ms": 665,
+   "detail": "Work Gloves: clean 1,599 to 2,000 (44 sold) · clean +1 Crit Rate 1M to 1.21M (11 sold) · n",
+   "ms": 964,
    "fix": null
   },
   {
    "name": "Server-built board",
    "ok": true,
    "detail": "uploaded 2 min ago",
-   "ms": 88,
+   "ms": 106,
    "fix": null
   },
   {
    "name": "Discord feeds",
    "ok": true,
-   "detail": "both worlds set up, role sync 29 min ago, no feed errors",
-   "ms": 223,
+   "detail": "both worlds set up, role sync 5 min ago, no feed errors",
+   "ms": 163,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
-   "detail": "17 open listings, #selling synced 1 min ago",
-   "ms": 708,
+   "detail": "16 open listings, #selling synced 2 min ago",
+   "ms": 934,
    "fix": null
   },
   {
    "name": "Visitors' browsers",
    "ok": true,
-   "detail": "2 visits, 0 crashed",
-   "ms": 206,
+   "detail": "7 visits, 0 crashed",
+   "ms": 170,
    "fix": null
   },
   {
    "name": "Board on a phone",
    "ok": true,
-   "detail": "loads, card and search work (36s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (34s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
   {
    "name": "Board on a desktop",
    "ok": true,
-   "detail": "loads, card and search work (33s, 77 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (32s, 66 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
   {
    "name": "Fresh prices",
    "ok": true,
-   "detail": "updated 1 min ago",
-   "ms": 266,
+   "detail": "updated 2 min ago",
+   "ms": 120,
    "fix": null
   },
   {
    "name": "Price data",
    "ok": true,
    "detail": "1827 items",
-   "ms": 231,
+   "ms": 137,
    "fix": null
   },
   {
    "name": "Scanner health",
    "ok": false,
-   "detail": "smurp: 87% of equipment rows came in with no stats read in the last 24 hours (59 of 68). Most: Orihalcon Burgonet Helm 8, Battle Shield 4, Black Knucklevest 3, Scimitar 3",
-   "ms": 235,
+   "detail": "smurp: 81% of equipment rows came in with no stats read in the last 24 hours (56 of 69). Most: Orihalcon Burgonet Helm 8, Battle Shield 4, Black Knucklevest 3, Scimitar 3",
+   "ms": 129,
    "fix": null
   },
   {
@@ -800,5 +800,5 @@
    "repairs": []
   }
  ],
- "beat": 1797101169
+ "beat": 1797124952
 }
