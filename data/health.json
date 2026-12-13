@@ -1,5 +1,5 @@
 {
- "at": 1797187643156,
+ "at": 1797194439875,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -11,27 +11,24 @@
  "current": "2026.12.3.1",
  "scanners": {
   "smurp": {
-   "rows24": 12,
-   "room24": 12,
-   "ch24": 12,
+   "rows24": 0,
+   "room24": 0,
+   "ch24": 0,
    "rows7": 946,
    "room7": 870,
    "late7": 15,
    "chat24": 0,
    "last": 1797104207,
    "ver": "2026.12.3.1",
-   "eq24": 9,
-   "equnread24": 2,
-   "equnread_items": {
-    "Arc Staff": 1,
-    "Red Sauna Robe": 1
-   },
-   "lag_median_min": 1.1,
-   "room_rate24": 1.0,
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
+   "lag_median_min": null,
+   "room_rate24": null,
    "room_rate7": 0.92,
    "late_share7": 0.016,
    "behind": null,
-   "unread_rate24": 0.222
+   "unread_rate24": null
   },
   "meisvanni": {
    "rows24": 0,
@@ -54,16 +51,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 55609,
-   "room24": 55609,
-   "ch24": 55609,
-   "rows7": 107342,
-   "room7": 107342,
+   "rows24": 53043,
+   "room24": 53043,
+   "ch24": 53043,
+   "rows7": 106614,
+   "room7": 106614,
    "late7": 0,
    "chat24": 0,
-   "last": 1797187544,
+   "last": 1797194344,
    "ver": "",
-   "eq24": 21916,
+   "eq24": 20663,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -135,24 +132,19 @@
   }
  },
  "stream": {
-  "age_h": 0.3,
+  "age_h": 0.1,
   "service": "active",
   "watching": 10,
-  "live_classic": 37,
-  "shops_last_hour": 259
+  "live_classic": 54,
+  "shops_last_hour": 211
  },
  "unread": {
-  "eq24": 21925,
-  "equnread24": 2,
+  "eq24": 20663,
+  "equnread24": 0,
   "rate24": 0.0,
   "tools": {
-   "FM Watcher 2026.12.3.1": {
-    "eq24": 9,
-    "equnread24": 2,
-    "unread_rate24": 0.222
-   },
    "partner tool": {
-    "eq24": 21916,
+    "eq24": 20663,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -190,16 +182,18 @@
    "incomplete upload": 373
   },
   "2026-12-13": {
-   "bad row: 7dae (p range)": 113989,
-   "bad row: f357 (s long)": 1810
+   "bad row: 7dae (p range)": 125757,
+   "bad row: f357 (s long)": 1960
   }
  },
  "rejects": {
   "2026-12-13": {
-   "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 9,
+   "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 10,
    "simple: nothing kept: Spiked Mace (item_id 1422010 is not in the game's item list)": 2,
-   "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list); Ascetic Path (item_id 1442013 is not in the game's item list)": 5,
-   "simple: nothing kept: Maplemas Wreath (item_id 3992026 is Christmas wreath, not Maplemas Wreath)": 1
+   "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list); Ascetic Path (item_id 1442013 is not in the game's item list)": 6,
+   "simple: nothing kept: Maplemas Wreath (item_id 3992026 is Christmas wreath, not Maplemas Wreath)": 1,
+   "simple: nothing kept: Iron Truncheon (item_id 1322027 is not in the game's item list)": 1,
+   "simple: nothing kept: Kaiser (item_id 1312013 is not in the game's item list)": 1
   },
   "2026-12-12": {
    "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list)": 5,
@@ -209,5 +203,7 @@
    "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list); Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
   }
  },
- "flags": []
+ "flags": [
+  "Worker turned away 21 uploads on 2026-12-13: simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list) 10, simple: nothing kept: Spiked Mace (item_id 1422010 is not in the game's item list) 2, simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list); Ascetic Path (item_id 1442013 is not in the game's item list) 6, simple: nothing kept: Maplemas Wreath (item_id 3992026 is Christmas wreath, not Maplemas Wreath) 1, simple: nothing kept: Iron Truncheon (item_id 1322027 is not in the game's item list) 1, simple: nothing kept: Kaiser (item_id 1312013 is not in the game's item list) 1"
+ ]
 }
