@@ -1,5 +1,5 @@
 {
- "at": 1797119252505,
+ "at": 1797120841060,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -10,106 +10,6 @@
  },
  "current": "2026.12.3.1",
  "scanners": {
-  "laclac": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 0,
-   "room7": 0,
-   "late7": 0,
-   "chat24": 0,
-   "last": 0,
-   "ver": "2026.11.21.1",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "lag_median_min": null,
-   "room_rate24": null,
-   "room_rate7": null,
-   "late_share7": null,
-   "behind": 0,
-   "unread_rate24": null
-  },
-  "Zik": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 0,
-   "room7": 0,
-   "late7": 0,
-   "chat24": 0,
-   "last": 0,
-   "ver": "2026.11.21.1",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "lag_median_min": null,
-   "room_rate24": null,
-   "room_rate7": null,
-   "late_share7": null,
-   "behind": 0,
-   "unread_rate24": null
-  },
-  "Duskfalcan": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 0,
-   "room7": 0,
-   "late7": 0,
-   "chat24": 0,
-   "last": 0,
-   "ver": "2026.11.18.1",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "lag_median_min": null,
-   "room_rate24": null,
-   "room_rate7": null,
-   "late_share7": null,
-   "behind": 2,
-   "unread_rate24": null
-  },
-  "meisvanni": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 0,
-   "room7": 0,
-   "late7": 0,
-   "chat24": 0,
-   "last": 0,
-   "ver": "2026.11.21.1",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "lag_median_min": null,
-   "room_rate24": null,
-   "room_rate7": null,
-   "late_share7": null,
-   "behind": 0,
-   "unread_rate24": null
-  },
-  "Partner": {
-   "rows24": 30210,
-   "room24": 30210,
-   "ch24": 30210,
-   "rows7": 81804,
-   "room7": 81804,
-   "late7": 0,
-   "chat24": 0,
-   "last": 1797117901,
-   "ver": "",
-   "eq24": 12022,
-   "equnread24": 0,
-   "equnread_items": {},
-   "lag_median_min": 0.0,
-   "room_rate24": 1.0,
-   "room_rate7": 1.0,
-   "late_share7": 0.0,
-   "behind": null,
-   "unread_rate24": 0.0
-  },
   "smurp": {
    "rows24": 94,
    "room24": 94,
@@ -138,6 +38,46 @@
    "late_share7": 0.016,
    "behind": null,
    "unread_rate24": 0.812
+  },
+  "meisvanni": {
+   "rows24": 0,
+   "room24": 0,
+   "ch24": 0,
+   "rows7": 0,
+   "room7": 0,
+   "late7": 0,
+   "chat24": 0,
+   "last": 0,
+   "ver": "2026.11.21.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
+   "lag_median_min": null,
+   "room_rate24": null,
+   "room_rate7": null,
+   "late_share7": null,
+   "behind": 0,
+   "unread_rate24": null
+  },
+  "Partner": {
+   "rows24": 30139,
+   "room24": 30139,
+   "ch24": 30139,
+   "rows7": 79699,
+   "room7": 79699,
+   "late7": 0,
+   "chat24": 0,
+   "last": 1797117901,
+   "ver": "",
+   "eq24": 12008,
+   "equnread24": 0,
+   "equnread_items": {},
+   "lag_median_min": 0.0,
+   "room_rate24": 1.0,
+   "room_rate7": 1.0,
+   "late_share7": 0.0,
+   "behind": null,
+   "unread_rate24": 0.0
   },
   "Guest-4766": {
    "rows24": 0,
@@ -201,14 +141,14 @@
   }
  },
  "stream": {
-  "age_h": 0.4,
+  "age_h": 0.9,
   "service": "active",
   "watching": 10,
   "live_classic": 45,
   "shops_last_hour": 17
  },
  "unread": {
-  "eq24": 12095,
+  "eq24": 12081,
   "equnread24": 56,
   "rate24": 0.005,
   "tools": {
@@ -218,19 +158,13 @@
     "unread_rate24": 0.767
    },
    "partner tool": {
-    "eq24": 12022,
+    "eq24": 12008,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
   }
  },
  "drops": {
-  "2026-12-06": {
-   "bad row: 7dae (p range)": 539356,
-   "bad row: f357 (s long)": 2240,
-   "day cap: 7dae": 639222350,
-   "incomplete upload": 672
-  },
   "2026-12-07": {
    "bad row: 7dae (p range)": 401708,
    "bad row: f357 (s long)": 2050,
@@ -257,9 +191,13 @@
    "incomplete upload": 594
   },
   "2026-12-12": {
-   "bad row: 7dae (p range)": 45697,
-   "bad row: f357 (s long)": 2640,
+   "bad row: 7dae (p range)": 46190,
+   "bad row: f357 (s long)": 2650,
    "incomplete upload": 373
+  },
+  "2026-12-13": {
+   "bad row: 7dae (p range)": 1479,
+   "bad row: f357 (s long)": 30
   }
  },
  "rejects": {
