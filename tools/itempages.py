@@ -560,9 +560,18 @@ def fit_desc(parts, cap=155):
     return out
 
 
+BATCHES = 2   # how many sevenths of the item pages carry the answer sentence and the fitted description so far
+
+
+def batch_of(s):
+    """Item page changes roll out in batches so each can be measured against the rest: each batch is about one page
+    in 7, numbered 1 to 7, and a page never changes batch."""
+    return int(hashlib.md5(s.encode()).hexdigest(), 16) % 7 + 1
+
+
 def in_batch(s, n):
-    """Item page changes roll out in batches so each can be measured against the rest: batch 1 is about one page in 7."""
-    return n >= 1 and int(hashlib.md5(s.encode()).hexdigest(), 16) % 7 == 0
+    """True when the page is in batch n or an earlier one."""
+    return n >= 1 and batch_of(s) <= n
 
 
 def questions(nm, r, top, vp, g, rng):
@@ -833,8 +842,10 @@ def main():
             if "MapleStory Classic" not in title: title = fit_title(pt, "MapleStory Classic", "Club FM")
             if "MapleStory Classic" not in title: title = fit_title(f"{nm} price", "MapleStory Classic", "Club FM")
         # batch 1 (Nov 29 2026): one quotable sentence with the price, how many sales back it and the date under the
-        # name, and a description that fits whole in a search result; measured against the other pages before batch 2
-        b1 = in_batch(s, 1)
+        # name, and a description that fits whole in a search result; measured against the other pages before batch 2.
+        # batch 2 (Dec 13 2026): batch 1 held its search impressions (6 before, 6 after) while the other pages fell
+        # (53 to 20), so the next seventh gets the same change
+        b1 = in_batch(s, BATCHES)
         ansl = ""
         if b1:
             sn = r.get("salesN") or 0
@@ -1028,9 +1039,11 @@ def main():
     for s, _, _ in made:
         o = LM.get(s)
         LM[s] = o if o and same_page(sig.get(s), o[0]) else [sig.get(s), pdate.get(s, today) if not o else today]
-    json.dump({"note": "item page change batches, for measuring each against the pages outside it", "b1": {"from": "2026-11-29",
-               "what": "answer sentence with sales count and date under the name; description cut to 155 characters on sentence ends",
-               "slugs": sorted(x for x, _, r in made if r is not None and in_batch(x, 1))}}, open(LM_P.replace("lastmod.json", "seo_batches.json"), "w"), indent=0)
+    WHAT = "answer sentence with sales count and date under the name; description cut to 155 characters on sentence ends"
+    json.dump({"note": "item page change batches, for measuring each against the pages outside it",
+               "b1": {"from": "2026-11-29", "what": WHAT, "slugs": sorted(x for x, _, r in made if r is not None and batch_of(x) == 1)},
+               "b2": {"from": "2026-12-13", "what": WHAT, "slugs": sorted(x for x, _, r in made if r is not None and batch_of(x) == 2)}},
+              open(LM_P.replace("lastmod.json", "seo_batches.json"), "w"), indent=0)
     json.dump({"note": "per item page: [what the page says, in short; the day that last changed]. Sitemap lastmod comes from here.",
                "pages": {s: LM[s] for s in sorted(LM) if s in keep}}, open(LM_P, "w"), indent=0)
     imod = {f"{SITE}/item/{s}/": LM[s][1] for s, _, _ in made}
