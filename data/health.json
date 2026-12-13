@@ -1,5 +1,5 @@
 {
- "at": 1797146252986,
+ "at": 1797151602098,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -60,16 +60,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 63710,
-   "room24": 63710,
-   "ch24": 63710,
-   "rows7": 113392,
-   "room7": 113392,
+   "rows24": 63512,
+   "room24": 63512,
+   "ch24": 63512,
+   "rows7": 113385,
+   "room7": 113385,
    "late7": 0,
    "chat24": 0,
-   "last": 1797146183,
+   "last": 1797151534,
    "ver": "",
-   "eq24": 24327,
+   "eq24": 24399,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -141,14 +141,14 @@
   }
  },
  "stream": {
-  "age_h": 0.9,
+  "age_h": 0.4,
   "service": "active",
   "watching": 10,
-  "live_classic": 63,
-  "shops_last_hour": 1817
+  "live_classic": 46,
+  "shops_last_hour": 1430
  },
  "unread": {
-  "eq24": 24397,
+  "eq24": 24469,
   "equnread24": 56,
   "rate24": 0.002,
   "tools": {
@@ -158,7 +158,7 @@
     "unread_rate24": 0.8
    },
    "partner tool": {
-    "eq24": 24327,
+    "eq24": 24399,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -196,14 +196,15 @@
    "incomplete upload": 373
   },
   "2026-12-13": {
-   "bad row: 7dae (p range)": 39792,
-   "bad row: f357 (s long)": 720
+   "bad row: 7dae (p range)": 49009,
+   "bad row: f357 (s long)": 870
   }
  },
  "rejects": {
   "2026-12-13": {
    "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 2,
-   "simple: nothing kept: Spiked Mace (item_id 1422010 is not in the game's item list)": 2
+   "simple: nothing kept: Spiked Mace (item_id 1422010 is not in the game's item list)": 2,
+   "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list); Ascetic Path (item_id 1442013 is not in the game's item list)": 1
   },
   "2026-12-12": {
    "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list)": 5,
