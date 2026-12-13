@@ -1,5 +1,5 @@
 {
- "at": 1797200740677,
+ "at": 1797206201574,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -51,16 +51,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 47405,
-   "room24": 47405,
-   "ch24": 47405,
-   "rows7": 105592,
-   "room7": 105592,
+   "rows24": 29798,
+   "room24": 29798,
+   "ch24": 29798,
+   "rows7": 98399,
+   "room7": 98399,
    "late7": 0,
    "chat24": 0,
-   "last": 1797200659,
+   "last": 1797206122,
    "ver": "",
-   "eq24": 18551,
+   "eq24": 12094,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -132,19 +132,19 @@
   }
  },
  "stream": {
-  "age_h": 0.9,
+  "age_h": 0.4,
   "service": "active",
   "watching": 10,
-  "live_classic": 54,
-  "shops_last_hour": 11
+  "live_classic": 46,
+  "shops_last_hour": 60
  },
  "unread": {
-  "eq24": 18551,
+  "eq24": 12094,
   "equnread24": 0,
   "rate24": 0.0,
   "tools": {
    "partner tool": {
-    "eq24": 18551,
+    "eq24": 12094,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -182,8 +182,8 @@
    "incomplete upload": 373
   },
   "2026-12-13": {
-   "bad row: 7dae (p range)": 137080,
-   "bad row: f357 (s long)": 2100
+   "bad row: 7dae (p range)": 149448,
+   "bad row: f357 (s long)": 2250
   }
  },
  "rejects": {
@@ -193,7 +193,8 @@
    "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list); Ascetic Path (item_id 1442013 is not in the game's item list)": 6,
    "simple: nothing kept: Maplemas Wreath (item_id 3992026 is Christmas wreath, not Maplemas Wreath)": 1,
    "simple: nothing kept: Iron Truncheon (item_id 1322027 is not in the game's item list)": 1,
-   "simple: nothing kept: Kaiser (item_id 1312013 is not in the game's item list)": 2
+   "simple: nothing kept: Kaiser (item_id 1312013 is not in the game's item list)": 2,
+   "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
   },
   "2026-12-12": {
    "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list)": 5,
@@ -204,6 +205,6 @@
   }
  },
  "flags": [
-  "Worker turned away 22 uploads on 2026-12-13: simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list) 10, simple: nothing kept: Spiked Mace (item_id 1422010 is not in the game's item list) 2, simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list); Ascetic Path (item_id 1442013 is not in the game's item list) 6, simple: nothing kept: Maplemas Wreath (item_id 3992026 is Christmas wreath, not Maplemas Wreath) 1, simple: nothing kept: Iron Truncheon (item_id 1322027 is not in the game's item list) 1, simple: nothing kept: Kaiser (item_id 1312013 is not in the game's item list) 2"
+  "Worker turned away 23 uploads on 2026-12-13: simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list) 10, simple: nothing kept: Spiked Mace (item_id 1422010 is not in the game's item list) 2, simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list); Ascetic Path (item_id 1442013 is not in the game's item list) 6, simple: nothing kept: Maplemas Wreath (item_id 3992026 is Christmas wreath, not Maplemas Wreath) 1, simple: nothing kept: Iron Truncheon (item_id 1322027 is not in the game's item list) 1, simple: nothing kept: Kaiser (item_id 1312013 is not in the game's item list) 2, simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list) 1"
  ]
 }
