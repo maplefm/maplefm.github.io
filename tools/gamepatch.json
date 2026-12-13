@@ -1290,6 +1290,7 @@
    },
    "equipment": {
     "Manhole Cover": {
+     "id": 1092023,
      "kind": "Shield",
      "lv": 30,
      "job": "Warrior, Thief",
@@ -1297,6 +1298,7 @@
      "SLOTS": 7
     },
     "Kaiser": {
+     "id": 1312013,
      "kind": "One-Handed Axe",
      "lv": 45,
      "str": 90,
@@ -1307,6 +1309,7 @@
      "ASPD": 5
     },
     "Iron Truncheon": {
+     "id": 1322027,
      "kind": "One-Handed Blunt Weapon",
      "lv": 45,
      "str": 90,
@@ -1327,6 +1330,7 @@
      "ASPD": 5
     },
     "Spiked Mace": {
+     "id": 1422010,
      "kind": "Two-Handed Blunt Weapon",
      "lv": 45,
      "str": 95,
@@ -1347,6 +1351,7 @@
      "ASPD": 7
     },
     "Ascetic Path": {
+     "id": 1442013,
      "kind": "Polearm",
      "lv": 45,
      "str": 95,
