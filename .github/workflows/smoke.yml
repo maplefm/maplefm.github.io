@@ -240,6 +240,9 @@ jobs:
       # respawn timers, King Clang and Darkwood, the new recipes, and no pre-update numbers left in hand-written text
       - name: Dec 9 update data
         run: python3 tests/v3patch.py
+      # Dec 14: the pump's job starter gives each delayed job one slot, filled once by whatever starts it first
+      - name: Job starter slots (no network)
+        run: python3 tests/jobstart.py
       - name: Wiki quest prerequisites
         run: python3 tests/wikiquestpre.py
       - name: Training map simulator checks (hand-made maps with known answers)
