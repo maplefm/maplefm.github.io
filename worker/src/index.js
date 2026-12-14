@@ -828,6 +828,37 @@ async function presenceGet(env) {
   return json((r.results || []).map((x) => ({ id: x.id, channel: x.ch, room: x.room })), 200, { "Cache-Control": "public, max-age=5", "Access-Control-Allow-Origin": "*" });
 }
 
+// Why a sent game id is refused, or "" when it is fine. An item a game update added sits in the item list by name with
+// id 0 until the game files carry it (tools/itemdb.py patch_items). A partner tool reads the real id from the game, so
+// its id is not in the list yet: the row is kept by its name, as a watcher's read is, and the id is not stored. Until
+// Dec 13 2026 every such row was turned away (Manhole Cover, Kaiser, Bardiche and the rest of the Dec 9 update).
+export function simpleIdWhy(id, name, ids) {
+  if (ids.has(id)) return name && ids.get(id).toLowerCase() !== name.toLowerCase() ? "item_id " + id + " is " + ids.get(id) + ", not " + name : "";
+  if (name && ids.byName && ids.byName.get(name.toLowerCase()) === 0) return "";
+  return "item_id " + id + " is not in the game's item list";
+}
+// Rows refused inside a post whose other rows were kept were never counted anywhere: only a post with nothing kept
+// reached the reject log, so "rows turned away" was a floor (Dec 14 2026). This sorts each refused row's first reason
+// into a fixed class, and the classes are counted per UTC day beside the reject counts (KV inbox:held:<day>, 15 days).
+// Classes only: no item, seller or price is stored.
+export function heldClasses(held) {
+  const out = {};
+  for (const h of Array.isArray(held) ? held : []) {
+    const w = String((h && Array.isArray(h.why) && h.why[0]) || "");
+    const c = /not in the game's item list/.test(w) ? "id not in the item list" : /^item_id \d+ is .+, not /.test(w) ? "id belongs to another item" : /can't be checked/.test(w) ? "item list unavailable"
+      : /^item_id/.test(w) ? "bad id" : /^name/.test(w) ? "bad name" : /^price/.test(w) ? "bad price" : /^quantity/.test(w) ? "bad quantity" : /^stats/.test(w) ? "bad stats" : /^sold/.test(w) ? "bad sold flag" : "other";
+    out[c] = (out[c] || 0) + 1;
+  }
+  return out;
+}
+async function inboxHeld(env, held) {
+  try {
+    const c = heldClasses(held); if (!Object.keys(c).length || !env.ACCOUNTS) return;
+    const k = "inbox:held:" + new Date().toISOString().slice(0, 10), o = (await env.ACCOUNTS.get(k, "json")) || {};
+    for (const n in c) o[n] = (o[n] || 0) + c[n];
+    await env.ACCOUNTS.put(k, JSON.stringify(o), { expirationTtl: 15 * 86400 });
+  } catch (e) {}
+}
 async function simpleIds() {
   if (SIMPLE_IDS && Date.now() - simpleIdsAt < 3600e3) return SIMPLE_IDS;
   const r = await fetch("https://maplefm.gg/data/itemdb.json", { cf: { cacheTtl: 3600, cacheEverything: true } }).catch(() => null);
@@ -924,8 +955,7 @@ async function inboxSimple(req, env) {
     if (it.item_id != null) {
       if (!int(it.item_id, 1, 99999999)) why.push("item_id: a game item id");
       else if (!ids) why.push("item_id can't be checked right now, try again");
-      else if (!ids.has(it.item_id)) why.push("item_id " + it.item_id + " is not in the game's item list");
-      else if (str(it.name, 64) && ids.get(it.item_id).toLowerCase() !== it.name.toLowerCase()) why.push("item_id " + it.item_id + " is " + ids.get(it.item_id) + ", not " + it.name);
+      else { const w = simpleIdWhy(it.item_id, str(it.name, 64) ? it.name : "", ids); if (w) why.push(w); }
     }
     const x = {}, ignored = [];
     if (it.stats != null) {
@@ -964,6 +994,7 @@ async function inboxSimple(req, env) {
   const notes = rows.filter((r) => r._ign).map((r) => ({ name: r.i, stats_ignored: r._ign }));
   rows.forEach((r) => delete r._ign);
   if (!rows.length) { await inboxReject(env, "simple: nothing kept: " + held.slice(0, 3).map((h) => (h.name || "#" + h.index) + " (" + h.why.join(", ") + ")").join("; "), { tool: "partner", id: SID, nm: b.source, n: held.length }); return json({ error: "no item could be kept", held }, 400); }
+  if (held.length) await inboxHeld(env, held);   // rows refused beside kept ones: counted by reason class, so the total is known
   const batch = [{ at: new Date(t * 1000).toISOString().replace(".000Z", "+00:00"), src: "watcher-shop", rows }];
   const raw = new TextEncoder().encode(JSON.stringify(batch));
   const zb = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
