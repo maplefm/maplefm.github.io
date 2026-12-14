@@ -1,0 +1,125 @@
+"""Outside heartbeat (Dec 14 2026). Inactive until a secret is set: it then pings a dead man's switch.
+
+A ping says "this work was done and checked", never "this work started". Each check has its own secret, named
+HC_<CHECK>, holding that check's ping address. With no secret the check is INACTIVE: it sends nothing, says so, and
+is never reported as healthy. A failed or slow ping never fails the job it belongs to.
+
+  python3 tools/heartbeat.py CHECK --verify watchdog|platform|prices|vault [--dir DATA_DIR] [--require-saved]
+  python3 tools/heartbeat.py CHECK --start            (optional start signal for a long job)
+
+Checks and what must be true before a success is sent
+  watchdog   the status file was written within the last 20 minutes
+  platform   the status file is that fresh AND says everything critical is fine (otherwise the failure signal goes)
+  prices     the price file is under 30 minutes old and has rows
+  vault      the backup's status file names yesterday or today, with rows and a checksum
+
+Exit code is always 0 unless the arguments are wrong: monitoring must not break what it watches.
+The ping address is never printed, logged or written anywhere.
+"""
+import os, re, sys, json, time, uuid, urllib.request, urllib.error
+
+TIMEOUT, TRIES = 5, 2
+HOSTS = ("hc-ping.com",)            # the only host a ping may go to, unless a test names another
+STATES = ("sent", "inactive", "misconfigured", "undelivered", "withheld")
+
+
+def _address(check, env, hosts):
+    """(url or None, state). Never returns or raises the address itself in an error."""
+    name = "HC_" + re.sub(r"[^A-Z0-9]", "_", check.upper())
+    url = (env.get(name) or "").strip()
+    if not url: return None, "inactive"
+    m = re.fullmatch(r"https://([a-z0-9.-]+)(/[A-Za-z0-9/_-]{8,200})", url)
+    test = re.fullmatch(r"http://127\.0\.0\.1:\d+(/[A-Za-z0-9/_-]{8,200})", url) if "127.0.0.1" in hosts else None
+    if not (test or (m and m.group(1) in hosts)): return None, "misconfigured"
+    return url.rstrip("/"), "ok"
+
+
+def ping(check, signal="success", note="", env=None, hosts=HOSTS, rid=None, out=print, opener=urllib.request.urlopen, sleep=time.sleep):
+    """Sends one signal for one check. Returns a state from STATES. Never raises."""
+    env = os.environ if env is None else env
+    try:
+        url, st = _address(check, env, hosts)
+        if st != "ok":
+            out(f"heartbeat {check}: {st.upper()}" + (" (no secret set: nothing is being watched from outside)" if st == "inactive" else " (the secret is not a valid ping address)"))
+            return st
+        full = url + {"success": "", "start": "/start", "fail": "/fail"}[signal] + ("?rid=" + rid if rid else "")
+        body = str(note or "")[:900].encode("utf-8", "replace")
+        for i in range(TRIES):
+            try:
+                with opener(urllib.request.Request(full, data=body, method="POST", headers={"User-Agent": "maplefm.gg heartbeat"}), timeout=TIMEOUT) as r:
+                    if 200 <= getattr(r, "status", 200) < 300:
+                        out(f"heartbeat {check}: sent {signal}"); return "sent"
+            except urllib.error.HTTPError as e:
+                if e.code in (400, 404, 409):
+                    out(f"heartbeat {check}: MISCONFIGURED (the monitor answered {e.code}: wrong or deleted check)"); return "misconfigured"
+            except Exception:
+                pass
+            if i < TRIES - 1: sleep(1)
+        out(f"heartbeat {check}: UNDELIVERED ({signal} could not be sent; the job carries on)"); return "undelivered"
+    except Exception as e:                                  # belt and braces: nothing here may break the caller
+        out(f"heartbeat {check}: UNDELIVERED ({type(e).__name__})"); return "undelivered"
+
+
+def _load(d, name):
+    return json.load(open(os.path.join(d, name), encoding="utf-8"))
+
+
+def _ts(v):
+    if isinstance(v, (int, float)): return v / 1000 if v > 1e11 else float(v)
+    return None
+
+
+def verify(kind, d, now=None):
+    """(verdict, note). verdict is 'ok', 'bad' (checked, and it is not fine) or 'unknown' (could not check).
+    Only 'ok' may send a success. 'bad' sends the failure signal. 'unknown' sends nothing: silence is the alarm."""
+    now = time.time() if now is None else now
+    try:
+        if kind in ("watchdog", "platform"):
+            w = _load(d, "watchdog.json"); at = _ts(w.get("at"))
+            if at is None: return "unknown", "no time in the status file"
+            age = (now - at) / 60
+            if age > 20 or age < -5: return ("unknown" if kind == "platform" else "bad"), f"status file is {age:.0f} minutes old"
+            if kind == "watchdog": return "ok", f"status file written {age:.0f} minutes ago, {len(w.get('checks') or [])} checks"
+            bad = [c.get("name") for c in (w.get("checks") or []) if not c.get("ok")]
+            if w.get("ok") is True and not bad: return "ok", "all checks green"
+            return "bad", "failing: " + ", ".join(str(x) for x in bad[:6]) if bad else "the status file says not ok"
+        if kind == "prices":
+            s = _load(d, "summary-public.json"); at = _ts(s.get("at")); rows = len(s.get("rows") or [])
+            if at is None: return "unknown", "no time in the price file"
+            age = (now - at) / 60
+            if rows < 1: return "bad", "the price file has no rows"
+            return ("ok", f"{rows} rows, {age:.0f} minutes old") if -5 <= age <= 30 else ("bad", f"prices are {age:.0f} minutes old")
+        if kind == "vault":
+            v = _load(d, "vault.json"); day = str(v.get("day") or "")
+            okdays = {time.strftime("%Y-%m-%d", time.gmtime(now - 86400 * i)) for i in (0, 1, 2)}
+            if day not in okdays: return "bad", f"newest saved day is {day or 'missing'}"
+            if not (isinstance(v.get("rows"), int) and v["rows"] > 0 and re.fullmatch(r"[0-9a-f]{40,64}", str(v.get("sha") or ""))): return "bad", "saved day has no rows or no checksum"
+            return "ok", f"{day}: {v['rows']} rows"
+    except FileNotFoundError: return "unknown", "the file to check does not exist"
+    except Exception as e: return "unknown", type(e).__name__
+    return "unknown", "no such check"
+
+
+def report(check, kind, d, saved=True, now=None, **kw):
+    """Verify, then signal. Returns (verdict, ping state). A result that was not saved is never a success."""
+    verdict, note = verify(kind, d, now)
+    out = kw.get("out", print)
+    if verdict == "ok" and not saved: verdict, note = "bad", "the work was done but its result could not be saved"
+    if verdict == "ok": return verdict, ping(check, "success", note, **kw)
+    if verdict == "bad": return verdict, ping(check, "fail", note, **kw)
+    out(f"heartbeat {check}: WITHHELD (could not verify: {note}). No signal sent, so the outside monitor will notice the silence")
+    _, st = _address(check, os.environ if kw.get("env") is None else kw["env"], kw.get("hosts", HOSTS))
+    return verdict, ("inactive" if st == "inactive" else "withheld")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if not a or a[0].startswith("--"): print(__doc__); sys.exit(4)
+    d = a[a.index("--dir") + 1] if "--dir" in a else "data"
+    if "--start" in a: ping(a[0], "start"); sys.exit(0)
+    if "--verify" not in a: print(__doc__); sys.exit(4)
+    kind = a[a.index("--verify") + 1]
+    if kind not in ("watchdog", "platform", "prices", "vault"): print(__doc__); sys.exit(4)
+    saved = os.environ.get("RESULT_SAVED", "1") == "1" if "--require-saved" in a else True
+    report(a[0], kind, d, saved=saved)
+    sys.exit(0)
