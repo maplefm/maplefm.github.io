@@ -90,5 +90,12 @@ ok("a simulated week: each daily slot once a day, each weekly slot once", count 
 ok("dry run starts nothing", J.main(["x", "o/r", "--dry"], now=at(2026, 12, 16, 6, 0), lister=World(BASE).lister, starter=lambda c: 1 / 0) != [])
 ok("the pump is never in the list", not any(wf == "pump.yml" for wf, *_ in J.JOBS) and not any(wf == "pump.yml" for wf, _ in J.EVERY))
 
+# the weekly card's own slot: a Sunday evening start and a Monday morning start are the same week
+os.environ.setdefault("DISCORD_HOOKS", "{}")
+import discord as D
+d = datetime.date
+ok("weekly card: Sunday and the Monday after share one slot", D.weekly_slot(d(2026, 12, 13)) == D.weekly_slot(d(2026, 12, 14)) == "2026-12-13")
+ok("weekly card: Saturday belongs to the Sunday before, next Sunday is new", D.weekly_slot(d(2026, 12, 19)) == "2026-12-13" and D.weekly_slot(d(2026, 12, 20)) == "2026-12-20")
+
 print("\n".join(log)); print(f"{len(log) - len(fails)} of {len(log)} passed")
 sys.exit(1 if fails else 0)
