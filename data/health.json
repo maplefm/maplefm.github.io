@@ -1,5 +1,5 @@
 {
- "at": 1797240931040,
+ "at": 1797246317556,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -71,16 +71,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 59511,
-   "room24": 59511,
-   "ch24": 59511,
-   "rows7": 110774,
-   "room7": 110774,
+   "rows24": 59268,
+   "room24": 59268,
+   "ch24": 59268,
+   "rows7": 110815,
+   "room7": 110815,
    "late7": 0,
    "chat24": 0,
-   "last": 1797240866,
+   "last": 1797246254,
    "ver": "",
-   "eq24": 23158,
+   "eq24": 22949,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -91,9 +91,9 @@
    "unread_rate24": 0.0
   },
   "CamelToaster": {
-   "rows24": 33,
-   "room24": 33,
-   "ch24": 33,
+   "rows24": 9,
+   "room24": 9,
+   "ch24": 9,
    "rows7": 94,
    "room7": 94,
    "late7": 0,
@@ -103,7 +103,7 @@
    "eq24": 0,
    "equnread24": 0,
    "equnread_items": {},
-   "lag_median_min": 1.2,
+   "lag_median_min": 6.3,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
@@ -132,19 +132,19 @@
   }
  },
  "stream": {
-  "age_h": 0.9,
+  "age_h": 0.4,
   "service": "active",
   "watching": 10,
   "live_classic": 35,
-  "shops_last_hour": 1179
+  "shops_last_hour": 828
  },
  "unread": {
-  "eq24": 23158,
+  "eq24": 22949,
   "equnread24": 0,
   "rate24": 0.0,
   "tools": {
    "partner tool": {
-    "eq24": 23158,
+    "eq24": 22949,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -180,13 +180,14 @@
    "bad row: f357 (s long)": 2250
   },
   "2026-12-14": {
-   "bad row: 7dae (p range)": 37059,
-   "bad row: f357 (s long)": 980
+   "bad row: 7dae (p range)": 43408,
+   "bad row: f357 (s long)": 1130
   }
  },
  "rejects": {
   "2026-12-14": {
-   "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list)": 3
+   "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list)": 5,
+   "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
   },
   "2026-12-13": {
    "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 10,
