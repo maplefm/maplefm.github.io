@@ -131,7 +131,7 @@ for k, v in healthy().items():
     if k != "sitemap.xml": json.dump(v, open(os.path.join(d, k), "w"))
 out = os.path.join(d, "outcomes.json")
 real_now = __import__("time").time()
-f = healthy(); f["summary-public.json"]["at"] = real_now * 1000; json.dump(f["summary-public.json"], open(os.path.join(d, "summary-public.json"), "w"))
+f = healthy(); f["summary-public.json"]["at"] = real_now * 1000; f["summary-public.json"]["kpi"]["last"] = (real_now - 100) * 1000; json.dump(f["summary-public.json"], open(os.path.join(d, "summary-public.json"), "w"))
 code = "import sys,runpy;sys.argv=['outcomes.py',%r,'--dir',%r,'--slot'];import outcomes as O;O.SITE='http://127.0.0.1:9';runpy.run_module('outcomes',run_name='__main__')" % (out, d)
 p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=os.path.join(ROOT, "tools"))
 j = json.load(open(out)) if os.path.exists(out) else {}
