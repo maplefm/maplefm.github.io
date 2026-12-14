@@ -17,7 +17,7 @@ on:
         description: "Post a note to #site-updates: picture path in the repository (optional)"
         required: false
       mode:
-        description: "digest = the daily post with pictures (the Worker starts it at 6 PM Eastern)"
+        description: "digest = the daily post with pictures. catchup = post the held backlog once (by hand only)"
         required: false
 permissions:
   contents: write
@@ -34,12 +34,13 @@ jobs:
         with:
           fetch-depth: 0
       - name: Browser for the page pictures (daily digest only)
-        if: github.event_name == 'schedule' || github.event.inputs.mode == 'digest'
+        if: github.event_name == 'schedule' || github.event.inputs.mode == 'digest' || github.event.inputs.mode == 'catchup'
         run: pip install -q playwright pillow && python3 -m playwright install --with-deps chromium >/dev/null
       - env:
           NOTE_TITLE: ${{ github.event.inputs.title }}
           NOTE_TEXT: ${{ github.event.inputs.text }}
           NOTE_IMAGE: ${{ github.event.inputs.image }}
+          NOTE_MODE: ${{ github.event.inputs.mode }}
         run: |
           git config --global user.name maplefm
           git config --global user.email maplefm@users.noreply.github.com
@@ -47,11 +48,31 @@ jobs:
           git clone -q --depth 1 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
           mkdir -p /tmp/arch/data
           [ -f /tmp/arch/data/discord_news.json ] && cp /tmp/arch/data/discord_news.json /tmp/news.json || echo '{}' > /tmp/news.json
-          if [ -n "$NOTE_TEXT" ]; then python3 tools/discord.py note "$NOTE_TITLE" "$NOTE_TEXT"
-          elif [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.mode }}" = "digest" ]; then python3 tools/discord.py news /tmp/news.json; mkdir -p /tmp/arch/data/shots; SHOTS_DIR=/tmp/arch/data/shots python3 tools/discord.py digest /tmp/news.json
-          else python3 tools/discord.py news /tmp/news.json; fi
-          cp /tmp/news.json /tmp/arch/data/discord_news.json
-          cd /tmp/arch && git add data/discord_news.json && git add -A data/shots 2>/dev/null || true
+          # Dec 14 2026: saving the state is its own script, so the daily note can save its intent before it sends
+          # and its result after. A save that cannot be pushed is a failure, never a quiet success.
+          cat > /tmp/persist.sh <<'SH'
+          #!/bin/bash
+          cp /tmp/news.json /tmp/arch/data/discord_news.json || exit 1
+          [ -f /tmp/news.json.corrupt ] && cp /tmp/news.json.corrupt /tmp/arch/data/discord_news.corrupt.json
+          cd /tmp/arch || exit 1
+          git add data/discord_news.json; git add data/discord_news.corrupt.json 2>/dev/null; git add -A data/shots 2>/dev/null
           git diff --cached --quiet && exit 0
-          git commit -q -m "Site updates state"
-          for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
+          git commit -q -m "Site updates state" || exit 1
+          for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && exit 0; sleep 7; done
+          exit 1
+          SH
+          chmod +x /tmp/persist.sh
+          export NEWS_PERSIST=/tmp/persist.sh
+          code=0
+          if [ -n "$NOTE_TEXT" ]; then python3 tools/discord.py note "$NOTE_TITLE" "$NOTE_TEXT"
+          elif [ "$NOTE_MODE" = "catchup" ] && [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # the held backlog goes out only when a person starts this job by hand with mode = catchup
+            python3 tools/discord.py catchup /tmp/news.json || code=$?
+          elif [ "${{ github.event_name }}" = "schedule" ] || [ "$NOTE_MODE" = "digest" ]; then
+            python3 tools/discord.py news /tmp/news.json || code=$?
+            mkdir -p /tmp/arch/data/shots
+            if [ $code -eq 0 ]; then SHOTS_DIR=/tmp/arch/data/shots python3 tools/discord.py digest /tmp/news.json || code=$?; fi
+          else python3 tools/discord.py news /tmp/news.json || code=$?; fi
+          /tmp/persist.sh || { echo "the state could not be saved"; [ $code -eq 0 ] && code=5; }
+          # 0 delivered, skipped or collected. 2 could not tell what changed. 3 delivery failed. 4 delivery uncertain. 5 not saved.
+          exit $code

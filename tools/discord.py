@@ -12,6 +12,8 @@ With the secret missing every job exits quietly, so the data workflows never fai
   python3 tools/discord.py coverage DATA_DIR STATE.json     how much of the FM got scanned today, once per day
   python3 tools/discord.py news    STATE.json [RANGE]       collect site changes, post watcher releases at once (to "site")
   python3 tools/discord.py digest  STATE.json               post the collected changes as one plain daily note
+  python3 tools/discord.py catchup STATE.json               post the held backlog once (started by hand only)
+  python3 tools/discord.py preview STATE.json               print what digest and catchup would say; sends nothing
   python3 tools/discord.py note    TITLE TEXT               a hand-written note (to "site")
   python3 tools/discord.py potd    SUMMARY.json STATE.json  price of the day (to "market_close"), once a day
 
@@ -94,13 +96,27 @@ def outbox(kind, embeds, thread):
     save(p, box[-60:])
     return True
 
-def post(kind, content=None, embeds=None, thread=None):
-    """A webhook post. thread names the post when the webhook's channel is a forum (#mega-deals is one from Nov 29
+# What the last webhook post came to (Dec 14 2026). status is "delivered" (Discord answered with the message),
+# "failed" (Discord refused it, or there is nowhere to send it) or "uncertain" (no clear answer: it may or may not
+# have arrived). It never holds the webhook address.
+LAST = {}
+
+def _delivered(raw):
+    global LAST
+    try: m = json.loads(raw.decode("utf-8")) if raw else {}
+    except Exception: m = {}
+    LAST = {"status": "delivered", "id": str(m.get("id") or ""), "channel": str(m.get("channel_id") or ""), "at": str(m.get("timestamp") or "")}
+
+def post(kind, content=None, embeds=None, thread=None, once=False):
+    """A webhook post. once=True sends a single time and never retries after an unclear answer, for posts where a
+    repeat would be worse than a miss. thread names the post when the webhook's channel is a forum (#mega-deals is one from Nov 29
     2026: each deal its own post, members reply inside it); a text channel refuses a thread name, so the post is sent
     again without one."""
+    global LAST
     if WORLD: return outbox(kind, embeds, thread)
     url = hooks().get(kind)
     if not url:
+        LAST = {"status": "failed", "code": "no_destination"}
         return False
     body = {"allowed_mentions": {"parse": []}}
     if content: body["content"] = content[:1900]
@@ -109,17 +125,23 @@ def post(kind, content=None, embeds=None, thread=None):
     for i in range(4):
         req = urllib.request.Request(url + "?wait=true", json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "maplefm.gg"})
         try:
-            urllib.request.urlopen(req, timeout=20).read()
+            _delivered(urllib.request.urlopen(req, timeout=20).read())
             return True
         except urllib.error.HTTPError as e:
             if e.code == 429:
+                LAST = {"status": "failed", "code": 429}
                 time.sleep(2 + i * 3); continue
             msg = e.read()[:300]
             if e.code == 400 and "thread_name" in body:
                 body.pop("thread_name"); continue
+            # a 5xx is Discord failing part way: the post may still have landed
+            LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}
             print("discord", kind, e.code, msg); return False
         except Exception as e:
-            print("discord", kind, e); time.sleep(2)
+            LAST = {"status": "uncertain", "code": type(e).__name__}
+            print("discord", kind, type(e).__name__)
+            if once: return False
+            time.sleep(2)
     return False
 
 import re as _re
@@ -749,64 +771,283 @@ def plain_change(subj):
         t = t.rstrip(" ,:;")
     return t[:1].upper() + t[1:] if t else ""
 
-def job_news(state_path, rng=None, digest=False):
-    """Watcher releases post at once. Site changes are collected and go out as one plain daily note, so the
-    channel says 'the site is being worked on' without reading like a commit log."""
-    st = load(state_path, {})
-    rng = rng or (st.get("news_sha") + "..HEAD" if st.get("news_sha") else "HEAD~1..HEAD")
+# --- the daily site note (repaired Dec 14 2026) ---------------------------------------------------------------
+# What went wrong: the note found "what changed" from one saved commit id. The Dec 3 history rewrite gave every commit
+# a new id, so the saved one stopped existing, git refused the range, and the job printed the error and ended as a
+# success. For ten days it posted nothing and nothing noticed.
+# What is different now:
+#   1. The bookmark is a commit id, its time, and the record of the last note Discord accepted. When the id is gone
+#      the time of the last accepted note decides where to start, so a history rewrite cannot blind it again.
+#   2. Changes found that way are a backlog, not today's news. They are held for a person and never posted by a
+#      scheduled run. The catchup job posts them, once, and only when started by hand.
+#   3. Before sending, the intent to send is saved. A run that finds an unfinished intent does not send again: it
+#      cannot know whether the last one arrived, so it holds that batch and says so.
+#   4. Every run ends in exactly one named outcome, and only "delivered" and "skipped" are successes.
+NEWS_OUTCOMES = {"delivered": 0, "skipped": 0, "collected": 0, "held": 0, "undetermined": 2, "failed": 3, "uncertain": 4, "unsaved": 5}
+NEWS_MAX_AGE_DAYS = 21      # the furthest back a recovery ever looks
+NEWS_BOT_PREFIXES = ("merge", "live pump", "price inbox", "scanner ranks", "icon shards", "startup timing", "maple news state", "site updates state")
+
+def _utcnow(): return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+def _git(*a):
+    return subprocess.run(["git", *a], capture_output=True, text=True)
+
+def news_load(state_path):
+    """(state, note): note is "ok", "missing" or "corrupt". A file that cannot be read is kept beside the new one."""
+    if not os.path.exists(state_path): return {}, "missing"
     try:
-        log = subprocess.run(["git", "log", "--reverse", "--format=%H%x1f%s%x1f%b%x1e", "--no-merges", rng],
-                             capture_output=True, text=True, check=True).stdout
-    except Exception as e:
-        print("git log", e); return
-    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        st = json.load(open(state_path, encoding="utf-8"))
+        if not isinstance(st, dict): raise ValueError("shape")
+        for k in ("pending", "pending_pages", "week", "runs"):
+            if k in st and not isinstance(st[k], list): raise ValueError(k)
+        if not st: return {}, "missing"            # the workflow starts a first run from an empty object
+        return st, "ok"
+    except Exception:
+        try: os.replace(state_path, state_path + ".corrupt")
+        except Exception: pass
+        return {}, "corrupt"
+
+def news_clean(lines):
+    """Held text is filtered again every time it is used, so a rule added later also covers what was saved earlier."""
+    out, seen = [], set()
+    for x in lines or []:
+        x = str(x or "").strip()
+        if not x or QUIET.search(x) or PRIVATE.search(x) or x.lower() in seen: continue
+        seen.add(x.lower()); out.append(x)
+    return out
+
+def news_range(st, now=None):
+    """Where to read changes from: (mode, git arguments, anchor).
+    bookmark   the saved commit still exists and leads to HEAD: read from it, as always.
+    recovered  it does not: read by time, from the last note Discord accepted (or the bookmark's own saved time, or the
+               last day a note was recorded as posted). Never more than NEWS_MAX_AGE_DAYS back.
+    baseline   nothing trustworthy to start from: start at HEAD and collect nothing."""
+    sha = str(st.get("news_sha") or "")
+    if re.fullmatch(r"[0-9a-f]{7,40}", sha) and _git("cat-file", "-e", sha + "^{commit}").returncode == 0 \
+       and _git("merge-base", "--is-ancestor", sha, "HEAD").returncode == 0:
+        return "bookmark", [sha + "..HEAD"], None
+    anchor = None
+    for cand in ((st.get("last_delivery") or {}).get("at"), st.get("news_at")):
+        if isinstance(cand, str) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", cand): anchor = cand; break
+    if not anchor:
+        days = [w.get("day") for w in (st.get("week") or []) if isinstance(w, dict) and re.fullmatch(r"\d{4}-\d\d-\d\d", str(w.get("day") or ""))]
+        if days:      # a day is only recorded after its note was accepted; start from the end of that Eastern day
+            d = datetime.datetime.strptime(max(days), "%Y-%m-%d").replace(tzinfo=ET) + datetime.timedelta(days=1)
+            anchor = d.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if not anchor: return "baseline", None, None
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    floor = (now - datetime.timedelta(days=NEWS_MAX_AGE_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if anchor < floor: anchor = floor
+    return "recovered", ["--since=" + anchor, "HEAD"], anchor
+
+def news_collect(st, rng=None):
+    """(mode, anchor, releases, changes, pages) from git, or raises when the changes cannot be determined."""
+    if rng: mode, args, anchor = "bookmark", [rng], None
+    else: mode, args, anchor = news_range(st)
+    if mode == "baseline": return mode, None, [], [], []
+    r = _git("log", "--reverse", "--format=%H%x1f%s%x1f%b%x1e", "--no-merges", *args)
+    if r.returncode != 0: raise RuntimeError("git log exit %d" % r.returncode)
     commits = []
-    for rec in log.split("\x1e"):
+    for rec in r.stdout.split("\x1e"):
         parts = rec.strip("\n").split("\x1f")
         if len(parts) < 2 or not parts[0].strip(): continue
         sha, subj = parts[0].strip(), parts[1].strip()
-        if subj.lower().startswith(("merge", "live pump", "price inbox", "scanner ranks", "icon shards", "startup timing", "maple news state", "site updates state", "item pages")): continue
-        files = subprocess.run(["git", "show", "--name-only", "--format=", sha], capture_output=True, text=True).stdout.split()
+        # the daily rebuild is "item pages: daily refresh"; a real change titled "Item pages: ..." is news
+        if subj.lower().startswith(NEWS_BOT_PREFIXES) or subj.startswith("item pages"): continue
+        files = _git("show", "--name-only", "--format=", sha).stdout.split()
         # a watcher release always gets its post; its text comes from the release notes, not the commit line
         if "download/version.json" in files: commits.append((sha, "", files)); continue
         if QUIET.search(subj): continue        # contributor pay never goes out automatically
         if PRIVATE.search(subj): continue      # the Reddit watch and other private tooling never go out
         commits.append((sha, subj, files))
     rel = [c for c in commits if "download/version.json" in c[2]]
-    if rel:
-        try: vj = json.load(open("download/version.json")); ver, notes = vj.get("version"), str(vj.get("notes") or "")
-        except Exception: ver, notes = None, ""
-        if QUIET.search(notes) or PRIVATE.search(notes): notes = ""
-        post("site", embeds=[{"title": f"FM Watcher {ver or ''} is out".strip(), "color": GOLD,
-                              "description": ("Running watchers update themselves within 15 minutes, nothing to do.\n" + notes)[:1500],
-                              "url": f"{SITE}/contribute.html"}])
     # only what visitors can see: pages, styles and the board's own script, never the Worker, bots or tools
     sitec = [c for c in commits if c not in rel and any((f.endswith((".html", ".css", ".js")) and not f.startswith(("worker/", "bot/", "tools/", ".github/"))) for f in c[2])]
-    site = [plain_change(c[1]) for c in sitec]
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import siteshots
-    pages = list(st.get("pending_pages") or [])
+    pages = []
     for c in sitec:
         for pg in siteshots.pages_for(c[2]):
             if pg not in pages: pages.append(pg)
-    pending = [x for x in (st.get("pending") or []) + [x for x in site if x] if x]
-    seen = set(); pending = [x for x in pending if not (x.lower() in seen or seen.add(x.lower()))]
-    if digest and pending:
-        if digest_post(st, pending, pages):
-            st["week"] = (st.get("week") or []) + [{"day": datetime.datetime.now(ET).date().isoformat(), "changes": pending[:12], "pages": pages[:3]}]
-            pending, pages = [], []
-    if digest: kofi_week(st)
-    st["pending"] = pending[-30:]
-    st["pending_pages"] = pages[:10]
-    st["news_sha"] = head
+    return mode, anchor, rel, [x for x in (plain_change(c[1]) for c in sitec) if x], pages
+
+def news_persist(state_path, st):
+    """Saves the state and, in the workflow, pushes it to the private data repository (NEWS_PERSIST names the script
+    that does). False when it could not be made durable."""
     save(state_path, st)
+    cmd = os.environ.get("NEWS_PERSIST")
+    if not cmd: return True
+    try: return subprocess.run([cmd], timeout=300).returncode == 0
+    except Exception: return False
+
+def news_record(st, job, slot, t0, status, intended, verified, evidence=None, error=None, retries=0):
+    """One run record, kept with the state (the last 40). Nothing in it is private: no addresses, no names."""
+    now = _utcnow()
+    try: dur = int((datetime.datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ") - datetime.datetime.strptime(t0, "%Y-%m-%dT%H:%M:%SZ")).total_seconds() * 1000)
+    except Exception: dur = 0
+    n = 1 + sum(1 for r in (st.get("runs") or []) if isinstance(r, dict) and r.get("job") == job and r.get("slot") == slot)
+    rec = {"job": job, "slot": slot, "run_id": f"{job}:{slot}:{n}", "attempt": n, "started": t0, "finished": now, "duration_ms": dur,
+           "status": status, "intended": intended, "verified": verified, "evidence": evidence or {}, "error": error, "retries": retries,
+           "commit": (os.environ.get("GITHUB_SHA") or "")[:12], "intervention": status in ("undetermined", "failed", "uncertain", "unsaved", "held")}
+    st["runs"] = ([r for r in (st.get("runs") or []) if isinstance(r, dict)] + [rec])[-40:]
+    print(f"RESULT {job} {status}: {verified}")
+    return rec
+
+def news_hold(st, changes, pages, reason, since=None):
+    """Moves changes into the held backlog. Held changes are never posted by a scheduled run."""
+    h = st.get("held") if isinstance(st.get("held"), dict) else {}
+    allc = news_clean(list(h.get("changes") or []) + list(changes or []))
+    pg = list(h.get("pages") or [])
+    for x in pages or []:
+        if x not in pg: pg.append(x)
+    st["held"] = {"changes": allc[-40:], "total": int(h.get("total") or 0) + len(news_clean(changes)), "pages": pg[:10],
+                  "since": h.get("since") or since, "found": h.get("found") or _utcnow(),
+                  "reasons": sorted(set(list(h.get("reasons") or []) + [reason]))}
+
+def deliver(st, state_path, job, slot, t0, changes, pages, title=None, more=0):
+    """Sends one note, once. Returns the outcome name."""
+    intended = f"post {min(len(changes), 12)} of {len(changes) + more} site changes to the site updates channel"
+    batch = hashlib.sha256(json.dumps([title, changes[:12], more]).encode()).hexdigest()[:16]
+    tries = dict(st.get("attempts") or {}) if isinstance(st.get("attempts"), dict) else {}
+    tries = {k: v for k, v in tries.items() if k == slot}
+    if tries.get(slot, 0) >= 3:
+        news_record(st, job, slot, t0, "failed", intended, "gave up: three failed sends for this slot already", {"batch": batch}, "retries_exhausted", tries.get(slot, 0))
+        news_persist(state_path, st); return "failed"
+    st["attempts"] = {slot: tries.get(slot, 0) + 1}
+    st["sending"] = {"job": job, "slot": slot, "batch": batch, "at": _utcnow(), "changes": changes[:40], "pages": pages[:10]}
+    if not news_persist(state_path, st):
+        st.pop("sending", None)
+        news_record(st, job, slot, t0, "failed", intended, "nothing sent: the intent to send could not be saved first", {"batch": batch}, "state_not_saved")
+        save(state_path, st); return "failed"
+    global LAST
+    LAST = {}
+    sent = digest_post(st, changes, pages, title, more)
+    ev = {"batch": batch, "count": min(len(changes), 12), "more": more, "discord": {k: v for k, v in LAST.items() if k in ("status", "id", "channel", "at", "code")}}
+    if sent and LAST.get("status") == "delivered" and LAST.get("id"):
+        st["last_delivery"] = {"slot": slot, "job": job, "at": _utcnow(), "id": LAST["id"], "count": ev["count"], "batch": batch}
+        st.pop("sending", None); st.pop("attempts", None)
+        # what was sent leaves its queue in the same save as the proof of delivery, so the two can never disagree
+        if job == "site-updates-catchup": st.pop("held", None)
+        else:
+            day = datetime.datetime.now(ET).date().isoformat()
+            st["week"] = ([w for w in (st.get("week") or []) if isinstance(w, dict)] + [{"day": day, "changes": changes[:12], "pages": pages[:3]}])[-14:]
+            st["pending"], st["pending_pages"] = [], []
+        news_record(st, job, slot, t0, "delivered", intended, "Discord accepted the note and returned its message id", ev, None, tries.get(slot, 0))
+        if not news_persist(state_path, st):
+            # the unfinished intent is still in the saved copy, so the next run holds this batch and cannot repeat it
+            print(f"RESULT {job} unsaved: delivered, but the record of it could not be saved")
+            return "unsaved"
+        return "delivered"
+    if LAST.get("status") == "uncertain" or (sent and not LAST.get("id")):
+        # no clear answer: leave the intent in place. The next run will hold this batch and not send it again.
+        news_record(st, job, slot, t0, "uncertain", intended, "no clear answer from Discord: it may or may not have arrived", ev, "delivery_uncertain", tries.get(slot, 0))
+        news_persist(state_path, st); return "uncertain"
+    st.pop("sending", None)
+    news_record(st, job, slot, t0, "failed", intended, "Discord refused the note, or there is nowhere to send it: nothing was posted", ev, "delivery_failed", tries.get(slot, 0))
+    news_persist(state_path, st); return "failed"
+
+def job_news(state_path, rng=None, digest=False, catchup=False):
+    """Watcher releases post at once. Site changes are collected and go out as one plain daily note, so the
+    channel says 'the site is being worked on' without reading like a commit log. Returns the outcome name."""
+    t0 = _utcnow()
+    job = "site-updates-catchup" if catchup else "site-updates" if digest else "site-updates-collect"
+    day = datetime.datetime.now(ET).date().isoformat()
+    slot = day if (digest or catchup) else t0[:13]
+    st, note = news_load(state_path)
+    st["pending"] = news_clean(st.get("pending")); st["pending_pages"] = [x for x in (st.get("pending_pages") or []) if isinstance(x, str)]
+    if isinstance(st.get("held"), dict): st["held"]["changes"] = news_clean(st["held"].get("changes"))
+    # an intent with no outcome: the last run stopped between sending and saving. Never send that batch again.
+    unfinished = st.pop("sending", None) if isinstance(st.get("sending"), dict) else None
+    if unfinished:
+        gone = {str(x).lower() for x in unfinished.get("changes") or []}
+        st["pending"] = [x for x in st["pending"] if x.lower() not in gone]
+        news_hold(st, unfinished.get("changes"), unfinished.get("pages"), "delivery_uncertain")
+    try:
+        mode, anchor, rel, site, pages_new = news_collect(st, rng)
+    except Exception as e:
+        news_record(st, job, slot, t0, "undetermined", "read what changed on the site since the last note", "could not read the changes: nothing collected, nothing posted, bookmark left where it was", {"state": note}, "changes_undetermined")
+        print("git log", type(e).__name__, str(e)[:80])
+        news_persist(state_path, st); return "undetermined"
+    head = _git("rev-parse", "HEAD").stdout.strip()
+    try: ver = json.load(open("download/version.json")).get("version")
+    except Exception: ver = None
+    if mode != "bookmark":
+        # a recovery or a first run: what turned up is backlog, and a watcher release in it is old news
+        if st["pending"] or site: news_hold(st, st["pending"] + site, st["pending_pages"] + pages_new, "state_" + note if mode == "baseline" and note != "ok" else "bookmark_missing", anchor)
+        st["pending"], st["pending_pages"] = [], []
+        if ver: st["rel_ver"] = ver
+    else:
+        if rel and ver and st.get("rel_ver") != ver:
+            try: notes = str(json.load(open("download/version.json")).get("notes") or "")
+            except Exception: notes = ""
+            if QUIET.search(notes) or PRIVATE.search(notes): notes = ""
+            if post("site", embeds=[{"title": f"FM Watcher {ver or ''} is out".strip(), "color": GOLD,
+                                     "description": ("Running watchers update themselves within 15 minutes, nothing to do.\n" + notes)[:1500],
+                                     "url": f"{SITE}/contribute.html"}]) or LAST.get("status") == "uncertain":
+                st["rel_ver"] = ver
+        pages = list(st["pending_pages"])
+        for pg in pages_new:
+            if pg not in pages: pages.append(pg)
+        heldnow = {x.lower() for x in ((st.get("held") or {}).get("changes") or [])} if isinstance(st.get("held"), dict) else set()
+        st["pending"] = [x for x in news_clean(st["pending"] + site) if x.lower() not in heldnow][-30:]   # what is held is never queued again
+        st["pending_pages"] = pages[:10]
+    if head:
+        st["news_sha"] = head
+        t = _git("log", "-1", "--format=%cI", head).stdout.strip()
+        try: st["news_at"] = datetime.datetime.fromisoformat(t).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except Exception: pass
+    held = st.get("held") if isinstance(st.get("held"), dict) else None
+    ev = {"mode": mode, "state": note, "pending": len(st["pending"]), "held": len((held or {}).get("changes") or []), "anchor": anchor}
+
+    if catchup:
+        if not held or not held.get("changes"):
+            news_record(st, job, slot, t0, "skipped", "post the held backlog", "nothing is held", ev)
+            news_persist(state_path, st); return "skipped"
+        if (st.get("last_delivery") or {}).get("slot") == "catchup:" + str(held.get("found")):
+            news_record(st, job, slot, t0, "skipped", "post the held backlog", "this backlog was already posted", ev)
+            news_persist(state_path, st); return "skipped"
+        ch = held["changes"]; more = max(0, int(held.get("total") or len(ch)) - 12)
+        since = str(held.get("since") or "")[:10]
+        title = "What changed on the site lately" if not since else "What changed on the site since " + datetime.datetime.strptime(since, "%Y-%m-%d").strftime("%b %-d")
+        return deliver(st, state_path, job, "catchup:" + str(held.get("found")), t0, ch, list(held.get("pages") or []), title, more)
+
+    if not digest:
+        news_record(st, job, slot, t0, "held" if unfinished else "collected", "read what changed on the site since the last note",
+                    "an unfinished send was found and its batch is held, not resent" if unfinished else f"{len(st['pending'])} waiting for the daily note, {ev['held']} held", ev)
+        return "collected" if news_persist(state_path, st) else "unsaved"
+
+    kofi_week(st)
+    if unfinished:
+        news_record(st, job, slot, t0, "uncertain", "post the day's site changes", "the last send has no recorded outcome: its batch is held for a person and was not sent again", ev, "delivery_uncertain")
+        news_persist(state_path, st); return "uncertain"
+    if (st.get("last_delivery") or {}).get("slot") == slot:
+        news_record(st, job, slot, t0, "skipped", "post the day's site changes", "today's note already went out; anything newer waits for tomorrow", ev)
+        news_persist(state_path, st); return "skipped"
+    if not st["pending"]:
+        news_record(st, job, slot, t0, "held" if (mode != "bookmark" and ev["held"]) else "skipped", "post the day's site changes",
+                    f"nothing new to post; {ev['held']} older changes are held for review" if ev["held"] else "nothing changed that visitors can see", ev)
+        news_persist(state_path, st); return "skipped"
+    return deliver(st, state_path, job, slot, t0, list(st["pending"]), list(st["pending_pages"]))
+
+def news_preview(state_path):
+    """Prints what the daily note and the held backlog would say. Sends nothing and saves nothing."""
+    st, note = news_load(state_path) if os.path.exists(state_path) else ({}, "missing")
+    held = st.get("held") if isinstance(st.get("held"), dict) else {}
+    ch = news_clean(held.get("changes")); more = max(0, int(held.get("total") or len(ch)) - 12)
+    since = str(held.get("since") or "")[:10]
+    title = "What changed on the site lately" if not since else "What changed on the site since " + datetime.datetime.strptime(since, "%Y-%m-%d").strftime("%b %-d")
+    print(json.dumps({"state": note, "daily_note": digest_embed(news_clean(st.get("pending"))) if news_clean(st.get("pending")) else None,
+                      "held_backlog": digest_embed(ch, title, more) if ch else None, "held_total": int(held.get("total") or len(ch)),
+                      "held_reasons": held.get("reasons") or []}, indent=1, ensure_ascii=False))
 
 SHOTS = os.environ.get("SHOTS_DIR", "")
 
-def post_files(kind, files, embeds):
+def post_files(kind, files, embeds, once=False):
     """a webhook post with several pictures; each embed shows its own with attachment://name"""
+    global LAST
     url = hooks().get(kind)
-    if not url: return False
+    if not url:
+        LAST = {"status": "failed", "code": "no_destination"}; return False
     b = "----clubfm" + str(int(time.time() * 1000))
     body = (f"--{b}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n"
             + json.dumps({"allowed_mentions": {"parse": []}, "embeds": embeds[:10]}) + "\r\n").encode()
@@ -817,21 +1058,30 @@ def post_files(kind, files, embeds):
     req = urllib.request.Request(url + "?wait=true", body, {"Content-Type": "multipart/form-data; boundary=" + b, "User-Agent": "maplefm.gg"})
     for i in range(3):
         try:
-            urllib.request.urlopen(req, timeout=60).read(); return True
+            _delivered(urllib.request.urlopen(req, timeout=60).read()); return True
         except urllib.error.HTTPError as e:
-            if e.code == 429: time.sleep(2 + i * 3); continue
+            if e.code == 429:
+                LAST = {"status": "failed", "code": 429}; time.sleep(2 + i * 3); continue
+            LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}
             print("discord", kind, e.code, e.read()[:200]); return False
         except Exception as e:
-            print("discord", kind, e); time.sleep(2)
+            LAST = {"status": "uncertain", "code": type(e).__name__}
+            print("discord", kind, type(e).__name__)
+            if once: return False
+            time.sleep(2)
     return False
 
-def digest_post(st, pending, pages):
+def digest_embed(pending, title=None, more=0):
+    lines = ["• " + x for x in pending[:12]]
+    if more > 0: lines.append(f"and {more} smaller change{'s' if more != 1 else ''}")
+    return {"title": title or "What changed on the site today", "color": PURPLE, "url": SITE, "description": "\n".join(lines)[:1500]}
+
+def digest_post(st, pending, pages, title=None, more=0):
     """The day's site changes as one post: the list, then a before and now picture of up to three pages that
-    changed. Without a browser (or the shots folder) it is the list alone."""
+    changed. Without a browser (or the shots folder) it is the list alone. Sent once: see deliver()."""
     import siteshots
     day = datetime.datetime.now(ET).date().isoformat()
-    emb = {"title": "What changed on the site today", "color": PURPLE, "url": SITE,
-           "description": "\n".join("• " + x for x in pending[:12])[:1500]}
+    emb = digest_embed(pending, title, more)
     files, embeds = [], [emb]
     if SHOTS and pages:
         try:
@@ -847,7 +1097,7 @@ def digest_post(st, pending, pages):
                 else: embeds.append(e)
         except Exception as e:
             print("shots", e)
-    return post_files("site", files, embeds) if files else post("site", embeds=embeds)
+    return post_files("site", files, embeds, once=True) if files else post("site", embeds=embeds, once=True)
 
 def kofi_week(st):
     """Sunday's digest also leaves the week's update for Ko-fi in the shots folder: one picture of the pages that
@@ -1333,7 +1583,10 @@ def job_potd(summary_path, state_path):
 
 if __name__ == "__main__":
     job, a = sys.argv[1], sys.argv[2:]
+    if job == "preview": news_preview(a[0]); sys.exit(0)
     if not hooks() and not (WORLD and os.environ.get("DISCORD_OUTBOX")):
         print("DISCORD_HOOKS not set, skipping"); sys.exit(0)
-    if job == "digest": job_news(a[0], None, True)
+    if job in ("news", "digest", "catchup"):
+        out = job_news(a[0], a[1] if job == "news" and len(a) > 1 else None, job == "digest", job == "catchup")
+        sys.exit(NEWS_OUTCOMES.get(out, 3))
     else: {"sales": job_sales, "wrap": job_wrap, "deals": job_deals, "ranks": job_ranks, "report": job_report, "coverage": job_coverage, "news": job_news, "note": job_note, "weekly": job_weekly, "members": job_members, "covmap": job_covmap, "potd": job_potd}[job](*a)
