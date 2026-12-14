@@ -7,9 +7,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency: seo   # Dec 14 2026: one run at a time; a run already going is never cancelled
 jobs:
   seo:
     runs-on: ubuntu-latest
+    timeout-minutes: 10   # Dec 14 2026: about a minute; GitHub's default is six hours
     steps:
       - uses: actions/checkout@v4
         with:

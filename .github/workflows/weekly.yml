@@ -10,9 +10,11 @@ env:
   DISCORD_HOOKS: ${{ secrets.DISCORD_HOOKS }}
   DISCORD_HOOK_DIGEST: ${{ secrets.DISCORD_HOOK_DIGEST }}
   DISCORD_HOOK_DEALS: ${{ secrets.DISCORD_HOOK_DEALS }}
+concurrency: weekly   # Dec 14 2026: one run at a time; a run already going is never cancelled
 jobs:
   weekly:
     runs-on: ubuntu-latest
+    timeout-minutes: 15   # Dec 14 2026: 2 to 3 minutes; GitHub's default is six hours
     env:
       ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
     steps:

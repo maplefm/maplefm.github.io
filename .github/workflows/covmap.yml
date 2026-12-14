@@ -9,6 +9,7 @@ permissions:
 jobs:
   covmap:
     runs-on: ubuntu-latest
+    timeout-minutes: 10   # Dec 14 2026: takes about half a minute; GitHub's default is six hours
     env:
       DISCORD_HOOKS: ${{ secrets.DISCORD_HOOKS }}
       DISCORD_HOOK_SCANNERS: ${{ secrets.DISCORD_HOOK_SCANNERS }}

@@ -11,6 +11,7 @@ permissions:
 jobs:
   report:
     runs-on: ubuntu-latest
+    timeout-minutes: 150   # Dec 14 2026: 50 to 68 minutes: a long job by design, so the limit is generous; GitHub's default is six hours
     env:
       DISCORD_HOOKS: ${{ secrets.DISCORD_HOOKS }}
       ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}

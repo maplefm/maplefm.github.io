@@ -19,6 +19,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20   # Dec 14 2026: 3 to 6 minutes; GitHub's default is six hours
     steps:
       - uses: actions/checkout@v4
       - run: |
