@@ -29,7 +29,10 @@ jobs:
           mkdir -p /tmp/live/data
           # the wiki down (Dec 1 2026, 522 all day) stops the full build; quest facts confirmed in game still reach the
           # guide, applied to the last good one (tools/questseen.py)
-          if ! python3 tools/itemguide.py /tmp/itemguide.json /tmp/live/data/itemdb.json; then cp /tmp/live/data/itemguide.json /tmp/itemguide.json; fi
+          # Dec 14 2026: whether today was a full build or the last good guide was kept is written beside the guide
+          # (tools/guidestatus.py), so a wiki outage is on record and a green run can't hide a frozen guide
+          if python3 tools/itemguide.py /tmp/itemguide.json /tmp/live/data/itemdb.json 2>/tmp/ig.err; then built=full; else built=fallback; cp /tmp/live/data/itemguide.json /tmp/itemguide.json; fi
+          cat /tmp/ig.err >&2 || true
           # reward reports players sent on the site that passed the trust rules; the last good copy is kept on the
           # live branch so one failed fetch never takes a confirmed fact back off the site
           if curl -sf --max-time 30 https://api.maplefm.gg/public/quest-reports -o /tmp/qreports.json && python3 -c "import json;json.load(open('/tmp/qreports.json'))['quests']"; then cp /tmp/qreports.json /tmp/live/data/quest-reports.json; else cp /tmp/live/data/quest-reports.json /tmp/qreports.json 2>/dev/null || echo '{"quests":{}}' > /tmp/qreports.json; fi
@@ -42,14 +45,19 @@ jobs:
           # never replace a good guide with an empty one when a source is down
           python3 tools/datacheck.py itemguide /tmp/itemguide.json /tmp/live/data/itemguide.json
           cp /tmp/itemguide.json /tmp/live/data/itemguide.json
+          python3 tools/guidestatus.py /tmp/live/data/itemguide-status.json /tmp/live/data/itemguide.json $built /tmp/ig.err || true
           cd /tmp/live
           grep -q '^!data/itemguide.json$' .gitignore || echo '!data/itemguide.json' >> .gitignore
           grep -q '^!data/quest-reports.json$' .gitignore || echo '!data/quest-reports.json' >> .gitignore
           git add .gitignore data/itemguide.json
           git add data/quest-reports.json 2>/dev/null || true
           git add -f data/stream-quests-review.json 2>/dev/null || true
+          guide=1; git diff --cached --quiet && guide=0
+          git add -f data/itemguide-status.json 2>/dev/null || true   # -f: the live branch ignores data/*.json unless listed
           git diff --cached --quiet && exit 0
           # new quests since the last guide: one plain line in #site-updates, then rebuild the quest and item pages now
+          new=""
+          if [ "$guide" = 1 ]; then
           new=$(python3 - <<'PY'
           import json, subprocess
           try: old = json.loads(subprocess.run(["git", "show", "HEAD:data/itemguide.json"], capture_output=True, text=True).stdout or "{}")
@@ -59,9 +67,11 @@ jobs:
           if have and new: print("New quests on the Quest Log: " + ", ".join(f'{q["n"]} (Lv {q["lv"]})' for q in new[:12]) + (f" and {len(new) - 12} more" if len(new) > 12 else ""))
           PY
           )
-          git commit -q -m "Refresh the item guide (quests, drops, crafting, shops)"
+          fi
+          if [ "$guide" = 1 ]; then git commit -q -m "Refresh the item guide (quests, drops, crafting, shops)"; else git commit -q -m "Item guide checked ($built)"; fi
           for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
           cd "$GITHUB_WORKSPACE"
+          [ "$guide" = 1 ] || exit 0
           if [ -n "$new" ]; then python3 tools/discord.py note "New quests" "$new\nSee them on https://maplefm.gg/quests.html" || true; fi
           gh api -X POST repos/${{ github.repository }}/actions/workflows/itempages.yml/dispatches -f ref=main || true
         env:
