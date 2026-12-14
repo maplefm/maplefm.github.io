@@ -1,131 +1,133 @@
 {
- "at": 1797212298,
- "ok": true,
- "failing": [],
+ "at": 1797215926,
+ "ok": false,
+ "failing": [
+  "Scheduled jobs"
+ ],
  "checks": [
   {
    "name": "Price board",
    "ok": true,
    "detail": "loads",
-   "ms": 105,
+   "ms": 202,
    "fix": null
   },
   {
    "name": "For streamers",
    "ok": true,
    "detail": "loads",
-   "ms": 111,
+   "ms": 87,
    "fix": null
   },
   {
    "name": "How it works",
    "ok": true,
    "detail": "loads",
-   "ms": 75,
+   "ms": 74,
    "fix": null
   },
   {
    "name": "Quest log",
    "ok": true,
    "detail": "loads",
-   "ms": 85,
+   "ms": 168,
    "fix": null
   },
   {
    "name": "Earn by scanning",
    "ok": true,
    "detail": "loads",
-   "ms": 78,
+   "ms": 93,
    "fix": null
   },
   {
    "name": "Maps and training",
    "ok": true,
    "detail": "loads",
-   "ms": 78,
+   "ms": 116,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "loads",
-   "ms": 86,
+   "ms": 60,
    "fix": null
   },
   {
    "name": "Shops",
    "ok": true,
    "detail": "loads",
-   "ms": 95,
+   "ms": 57,
    "fix": null
   },
   {
    "name": "Training guide",
    "ok": true,
    "detail": "loads",
-   "ms": 60,
+   "ms": 62,
    "fix": null
   },
   {
    "name": "Quest page",
    "ok": true,
    "detail": "loads",
-   "ms": 74,
+   "ms": 87,
    "fix": null
   },
   {
    "name": "Training level page",
    "ok": true,
    "detail": "loads",
-   "ms": 50,
+   "ms": 87,
    "fix": null
   },
   {
    "name": "Map page",
    "ok": true,
    "detail": "loads",
-   "ms": 70,
+   "ms": 87,
    "fix": null
   },
   {
    "name": "Weekly recap",
    "ok": true,
    "detail": "loads",
-   "ms": 77,
+   "ms": 102,
    "fix": null
   },
   {
    "name": "Item list",
    "ok": true,
    "detail": "loads",
-   "ms": 101,
+   "ms": 134,
    "fix": null
   },
   {
    "name": "Item page",
    "ok": true,
    "detail": "loads",
-   "ms": 51,
+   "ms": 59,
    "fix": null
   },
   {
    "name": "Sitemap",
    "ok": true,
    "detail": "loads",
-   "ms": 89,
+   "ms": 68,
    "fix": null
   },
   {
    "name": "Partner link",
    "ok": true,
    "detail": "loads",
-   "ms": 73,
+   "ms": 107,
    "fix": null
   },
   {
    "name": "Search basics",
    "ok": true,
-   "detail": "robots.txt, sitemap (2474 pages) and 7 sample pages ok",
+   "detail": "robots.txt, sitemap (2473 pages) and 7 sample pages ok",
    "ms": null,
    "fix": null
   },
@@ -133,48 +135,48 @@
    "name": "!price (api.maplefm.gg)",
    "ok": true,
    "detail": "Work Gloves: clean 1,616 to 2,192 (46 sold) · clean +1 Crit Rate 1.08M to 1.2M (17 sold) ·",
-   "ms": 348,
+   "ms": 380,
    "fix": null
   },
   {
    "name": "Server-built board",
    "ok": true,
    "detail": "uploaded 2 min ago",
-   "ms": 53,
+   "ms": 241,
    "fix": null
   },
   {
    "name": "Discord feeds",
    "ok": true,
    "detail": "both worlds set up, role sync 21 min ago, no feed errors",
-   "ms": 162,
+   "ms": 179,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "21 open listings, #selling synced 3 min ago",
-   "ms": 596,
+   "ms": 775,
    "fix": null
   },
   {
    "name": "Visitors' browsers",
    "ok": true,
-   "detail": "5 visits, 0 crashed",
-   "ms": 301,
+   "detail": "8 visits, 0 crashed",
+   "ms": 336,
    "fix": null
   },
   {
    "name": "Board on a phone",
    "ok": true,
-   "detail": "loads, card and search work (35s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (36s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
   {
    "name": "Board on a desktop",
    "ok": true,
-   "detail": "loads, card and search work (33s, 77 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (33s, 88 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
@@ -182,27 +184,27 @@
    "name": "Fresh prices",
    "ok": true,
    "detail": "updated 1 min ago",
-   "ms": 76,
+   "ms": 95,
    "fix": null
   },
   {
    "name": "Price data",
    "ok": true,
-   "detail": "1841 items",
-   "ms": 58,
+   "detail": "1840 items",
+   "ms": 86,
    "fix": null
   },
   {
    "name": "Scanner health",
    "ok": true,
    "detail": "all scanners within the bars",
-   "ms": 75,
+   "ms": 95,
    "fix": null
   },
   {
    "name": "Scheduled jobs",
-   "ok": true,
-   "detail": "all passing",
+   "ok": false,
+   "detail": "failed: Smoke test",
    "ms": null,
    "fix": null
   },
@@ -221,23 +223,13 @@
    "fix": null
   }
  ],
- "repairs": [],
- "history": [
+ "repairs": [
   {
-   "at": 1796254085,
-   "failing": [
-    "Jobs on schedule",
-    "Jobs still failing",
-    "Scanner health",
-    "Scheduled jobs"
-   ],
-   "repairs": [
-    {
-     "what": "re-ran failed job: Smoke test",
-     "ok": true
-    }
-   ]
-  },
+   "what": "re-ran failed job: Smoke test",
+   "ok": true
+  }
+ ],
+ "history": [
   {
    "at": 1796258083,
    "failing": [
@@ -777,7 +769,19 @@
    "at": 1797212298,
    "failing": [],
    "repairs": []
+  },
+  {
+   "at": 1797215926,
+   "failing": [
+    "Scheduled jobs"
+   ],
+   "repairs": [
+    {
+     "what": "re-ran failed job: Smoke test",
+     "ok": true
+    }
+   ]
   }
  ],
- "beat": 1797212298
+ "beat": 1797215926
 }
