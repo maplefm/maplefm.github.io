@@ -27,6 +27,7 @@ env:
 jobs:
   news:
     runs-on: ubuntu-latest
+    timeout-minutes: 20   # Dec 14 2026: 2 to 4 minutes with the browser install; GitHub's default is six hours
     env:
       ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
     steps:

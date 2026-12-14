@@ -12,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20   # Dec 14 2026: 3 to 4 minutes; GitHub's default is six hours
     steps:
       - uses: actions/checkout@v4
       # the site's code branch only takes reviewed changes, so the refreshed list goes to the data branch

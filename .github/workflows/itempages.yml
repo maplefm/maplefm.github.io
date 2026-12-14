@@ -11,6 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25   # Dec 14 2026: 4 to 6 minutes, plus its own merge retries; GitHub's default is six hours
     steps:
       # check out main as it is now, not the commit that queued this run: a queued run would build on an old main and its PR would conflict
       - uses: actions/checkout@v4

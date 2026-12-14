@@ -17,7 +17,7 @@ concurrency: speedwatch
 jobs:
   speed:
     runs-on: ubuntu-24.04   # Playwright's WebKit and Firefox builds support 24.04; ubuntu-latest moved to 26.04
-    timeout-minutes: 40
+    timeout-minutes: 60   # Dec 14 2026: was 40; one run in the last 30 took 38.4 minutes
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -12,6 +12,7 @@ concurrency: icons
 jobs:
   icons:
     runs-on: ubuntu-latest
+    timeout-minutes: 10   # Dec 14 2026: under a minute; GitHub's default is six hours
     steps:
       - uses: actions/checkout@v4
         with:
