@@ -109,6 +109,26 @@ src = open(os.path.join(ROOT, "tools", "heartbeat.py")).read()
 ok("no address is written in the code", "hc-ping.com/" not in src and "uuid" in src)
 ok("the note sent with a ping is capped", len(("x" * 5000)[:900]) == 900 and "[:900]" in src)
 
+# the scan backup's status, and the wiring (prepared; every signal is inactive until its secret exists)
+import scanvault as SV
+d2 = tempfile.mkdtemp(prefix="hbv"); vp = os.path.join(d2, "v", "vault.json")
+st = SV.status({"2026-12-12": {"rows": 5, "sold": 1, "bytes": 9, "sha1": "b" * 40, "at": 1}, "2026-12-13": {"rows": 41234, "sold": 7, "bytes": 99, "sha1": "a" * 40, "at": NOW - 3600}}, vp)
+ok("scan backup status: the newest saved day with its rows and checksum, nothing else", st == {"day": "2026-12-13", "rows": 41234, "sha": "a" * 40, "at": NOW - 3600, "days": 2} and json.load(open(vp)) == st, st)
+ok("scan backup status: what it writes is what the heartbeat verifies", H.verify("vault", os.path.dirname(vp), NOW)[0] == "ok")
+ok("scan backup status: no path or nothing saved writes nothing", SV.status({}, vp + "x") is None and SV.status({"2026-12-13": {}}, None) is None and not os.path.exists(vp + "x"))
+W = {n: open(os.path.join(ROOT, ".github", "workflows", n + ".yml")).read() for n in ("watchdog", "scanvault", "pump")}
+def stepof(text, name):
+    i = text.index(name); j = text.find("\n      - ", i); return text[i:len(text) if j < 0 else j]
+for n, name in (("watchdog", "- name: Outside heartbeat"), ("scanvault", "- name: Outside heartbeat")):
+    stp = stepof(W[n], name)
+    ok(f"wiring {n}: runs whatever happened before it, and can never fail the job", "if: always()" in stp and "continue-on-error: true" in stp, stp)
+    ok(f"wiring {n}: the address comes only from a secret", "secrets.HC_" in stp and "hc-ping.com" not in W[n] and "http" not in stp)
+ok("wiring watchdog: completed and platform health are two separate signals", "heartbeat.py watchdog --verify watchdog" in W["watchdog"] and "heartbeat.py platform --verify platform" in W["watchdog"])
+ok("wiring scanvault: the signal follows the status the backup itself wrote after its read-back", "VAULT_STATUS=/tmp/vault/vault.json python3 tools/scanvault.py" in W["scanvault"] and "--verify vault --dir /tmp/vault" in W["scanvault"])
+ok("wiring pump: at most one price signal per five minutes, only for a copy that was published, never able to stop the pump",
+   "lasthb" in W["pump"] and "-ge 300" in W["pump"] and "--require-saved || true" in W["pump"] and "RESULT_SAVED=$saved" in W["pump"])
+ok("wiring: four first checks, each with its own secret name", all(k in "".join(W.values()) for k in ("HC_WATCHDOG", "HC_PLATFORM", "HC_PRICES", "HC_VAULT")))
+
 srv.shutdown()
 print("\n".join(log)); print(f"{len(log) - len(fails)} of {len(log)} passed")
 sys.exit(1 if fails else 0)

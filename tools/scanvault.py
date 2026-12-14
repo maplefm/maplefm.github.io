@@ -90,6 +90,17 @@ def main():
     block = set(json.load(open(os.path.join(arch, "inbox_block.json"))))
     idx = save(days_of(rows, statefile.load(os.path.join(arch, "inbox_state.json")), block))
     print("scan vault: %d days, %d listings, %.1f MB in all" % (len(idx), sum(d["rows"] for d in idx.values()), sum(d["bytes"] for d in idx.values()) / 1e6))
+    status(idx, os.environ.get("VAULT_STATUS"))
+
+
+def status(idx, path):
+    """Dec 14 2026: the newest saved day, its rows and checksum, for the outside heartbeat to verify (tools/heartbeat.py).
+    Written only after every day was saved and read back. Counts and a checksum only: no listing leaves the vault."""
+    if not path or not idx: return None
+    day = max(idx); d = idx[day]
+    st = {"day": day, "rows": d["rows"], "sha": d["sha1"], "at": d["at"], "days": len(idx)}
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    json.dump(st, open(path, "w")); return st
 
 
 if __name__ == "__main__":

@@ -119,3 +119,16 @@ jobs:
               for i in 1 2 3; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 5; done
             fi
           fi
+      # Dec 14 2026: tells an outside monitor that this check ran to the end, and separately whether the site is healthy.
+      # Inactive until the HC_WATCHDOG and HC_PLATFORM secrets exist. It never fails this job. If this job never runs,
+      # nothing is sent, and that silence is what raises the alarm outside GitHub.
+      - name: Outside heartbeat (inactive until its secrets are set)
+        if: always()
+        continue-on-error: true
+        env:
+          HC_WATCHDOG: ${{ secrets.HC_WATCHDOG }}
+          HC_PLATFORM: ${{ secrets.HC_PLATFORM }}
+        run: |
+          git show FETCH_HEAD:tools/heartbeat.py > /tmp/heartbeat.py 2>/dev/null || { echo "heartbeat: tool not on main yet"; exit 0; }
+          python3 /tmp/heartbeat.py watchdog --verify watchdog --dir data
+          python3 /tmp/heartbeat.py platform --verify platform --dir data
