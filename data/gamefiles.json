@@ -1,0 +1,72 @@
+{
+ "baseline_at": "2026-12-14T11:07:53Z",
+ "event_keys": [],
+ "events": [],
+ "fail_since": null,
+ "fails": 0,
+ "last_good": {
+  "at": "2026-12-14T11:07:53Z",
+  "obs": {
+   "newest": "1.2",
+   "patch": "3.0.0",
+   "probes": {
+    "item:Aqua Snowboard": false,
+    "item:Ascetic Path": false,
+    "item:Bardiche": false,
+    "item:Heavenpiercer": false,
+    "item:Iron Truncheon": false,
+    "item:Kaiser": false,
+    "item:Manhole Cover": false,
+    "item:Silver Snowboard": false,
+    "item:Sky Snowboard": false,
+    "item:Spiked Mace": false,
+    "map:Rotting Shaft I": false,
+    "map:Rotting Shaft II": false,
+    "map:Scorching Sand": false,
+    "map:The King's Sandbar": false,
+    "mob:King Clang": false
+   },
+   "versions": [
+    "1",
+    "1.2"
+   ]
+  }
+ },
+ "rev": 1,
+ "runs": [
+  {
+   "attempt": 1,
+   "commit": "aefb89691630",
+   "duration_ms": 4415,
+   "error": null,
+   "events": [],
+   "evidence": {
+    "changes": [],
+    "found": [],
+    "newest": "1.2",
+    "patch": "3.0.0",
+    "probes": 15,
+    "requests": 17,
+    "unknown": [],
+    "versions": [
+     "1",
+     "1.2"
+    ]
+   },
+   "finished": "2026-12-14T11:07:57Z",
+   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
+   "intervention": false,
+   "job": "gamefiles",
+   "partial": false,
+   "retries": 0,
+   "run_id": "gamefiles:2026-12-14T10:1",
+   "shadow": true,
+   "slot": "2026-12-14T10",
+   "started": "2026-12-14T11:07:53Z",
+   "status": "succeeded",
+   "verified": "version list and every probe read"
+  }
+ ],
+ "schema": 1,
+ "updated": "2026-12-14T11:07:57Z"
+}
