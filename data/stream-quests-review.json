@@ -1,5 +1,5 @@
 {
- "at": 1797207771,
+ "at": 1797238162,
  "review": [
   {
    "id": 10103,
@@ -26,6 +26,42 @@
      [
       "Pig's Head",
       10
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
+  {
+   "id": 10117,
+   "n": "Maya's Third Collection",
+   "guide": {
+    "need": [
+     [
+      "Cold Eye Tail",
+      30
+     ],
+     [
+      "Iron Hog's Metal Hoof",
+      30
+     ],
+     [
+      "Lupin Doll",
+      30
+     ],
+     [
+      "Tortie Shell",
+      30
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Iron Hog's Metal Hoof",
+      30
      ]
     ],
     "kill": []
