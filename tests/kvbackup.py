@@ -152,6 +152,7 @@ def main():
     case("missing manifest", lambda bk, m: bk.d.pop("backups/b1/manifest.json"), "manifest_missing")
     case("manifest that is not JSON", lambda bk, m: bk.d.__setitem__("backups/b1/manifest.json", b"{oops"), "manifest_invalid")
     case("manifest of the wrong kind", lambda bk, m: setman(bk, lambda x: x.__setitem__("format", "something-else")), "manifest_invalid")
+    case("manifest with a field this version does not write", lambda bk, m: setman(bk, lambda x: x.__setitem__("sha256", "0" * 64)), "manifest_invalid")
     case("incorrect total record count", lambda bk, m: setman(bk, lambda x: x.__setitem__("records", x["records"] + 1)), "count")
     case("incorrect part record count", lambda bk, m: setman(bk, lambda x: x["parts"][1].__setitem__("records", 5)), "count")
     def alter(bk, m):

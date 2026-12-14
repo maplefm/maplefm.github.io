@@ -81,6 +81,10 @@ def exported(cls): return cls in (DURABLE, UNKNOWN)      # unknown is copied so 
 def restorable(cls): return cls == DURABLE               # ...but only known durable families are written back by default
 
 
+MANIFEST_FIELDS = {"format", "version", "id", "status", "started", "finished", "records", "parts", "content_sha256", "families", "excluded",
+                   "unknown_keys", "window", "consistency", "previous", "suspicious"}
+
+
 class BackupInvalid(Exception):
     """The backup cannot be trusted. reason is one short word; nothing has been written when this is raised."""
     def __init__(self, reason, detail=""):
@@ -227,6 +231,9 @@ def load_verified(dest, backup_id, now=None):
     if not isinstance(man, dict) or man.get("format") != FORMAT: raise BackupInvalid("manifest_invalid", "format")
     if man.get("version") != VERSION: raise BackupInvalid("version_unsupported", str(man.get("version")))
     if man.get("status") != "complete": raise BackupInvalid("incomplete", str(man.get("status")))
+    # the manifest is exactly the fields this version writes: a field it does not know is a reason to stop, not to guess
+    extra = sorted(set(man) - MANIFEST_FIELDS)
+    if extra: raise BackupInvalid("manifest_invalid", "unknown field")
     parts = man.get("parts")
     if not isinstance(parts, list) or not parts or not isinstance(man.get("records"), int) or not isinstance(man.get("content_sha256"), str) \
        or man.get("id") != backup_id or not isinstance(man.get("started"), str):
