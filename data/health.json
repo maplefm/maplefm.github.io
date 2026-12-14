@@ -1,5 +1,5 @@
 {
- "at": 1797276326710,
+ "at": 1797281486414,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -80,16 +80,16 @@
    "unread_rate24": 0.833
   },
   "Partner": {
-   "rows24": 55246,
-   "room24": 55246,
-   "ch24": 55246,
-   "rows7": 108822,
-   "room7": 108822,
+   "rows24": 53857,
+   "room24": 53857,
+   "ch24": 53857,
+   "rows7": 107909,
+   "room7": 107909,
    "late7": 0,
    "chat24": 0,
-   "last": 1797276235,
+   "last": 1797281413,
    "ver": "",
-   "eq24": 21748,
+   "eq24": 21360,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -141,19 +141,19 @@
   }
  },
  "stream": {
-  "age_h": 0.7,
+  "age_h": 0.1,
   "service": "active",
   "watching": 10,
-  "live_classic": 30,
-  "shops_last_hour": 139
+  "live_classic": 41,
+  "shops_last_hour": 63
  },
  "unread": {
-  "eq24": 21790,
+  "eq24": 21402,
   "equnread24": 35,
   "rate24": 0.002,
   "tools": {
    "partner tool": {
-    "eq24": 21748,
+    "eq24": 21360,
     "equnread24": 0,
     "unread_rate24": 0.0
    },
@@ -194,8 +194,8 @@
    "bad row: f357 (s long)": 2250
   },
   "2026-12-14": {
-   "bad row: 7dae (p range)": 77014,
-   "bad row: f357 (s long)": 1820
+   "bad row: 7dae (p range)": 82435,
+   "bad row: f357 (s long)": 1920
   }
  },
  "rejects": {
@@ -203,7 +203,7 @@
    "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list)": 5,
    "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list)": 2,
    "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 5,
-   "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list); Bardiche (item_id 1412010 is not in the game's item list)": 1
+   "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list); Bardiche (item_id 1412010 is not in the game's item list)": 2
   },
   "2026-12-13": {
    "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 10,
