@@ -1081,13 +1081,19 @@ def job_deals(data_dir, summary_path, state_path):
     save(state_path, st)
 
 # ---------------------------------------------------------------- weekly digest
+def weekly_slot(day):
+    """The Sunday that a weekly card belongs to: that day if it is a Sunday, else the Sunday before it."""
+    return (day - datetime.timedelta(days=(day.weekday() + 1) % 7)).isoformat()
+
 def job_weekly(report_path, ranks_path, state_path):
     """Sunday evening: the week on one card. Index and category moves over 7 days, the busiest items, the biggest
     sale, the scanners who caught the most this week, new supporters. Posts to the digest hook, else site-updates."""
     st = load(state_path, {})
     rep, ranks = load(report_path, {}), load(ranks_path, {})
     today = datetime.datetime.now(ET).date()
-    wk = today.isoformat()
+    # one card per week, keyed by that week's Sunday (Dec 14 2026). It used to be keyed by the day it ran, so a
+    # start on Sunday evening and GitHub's own late start on Monday morning would each have posted a card.
+    wk = weekly_slot(today)
     if st.get("weekly") == wk or not rep.get("market"): return
     def week_chg(series):
         pts = [p for p in (series or []) if p and p[1]]
