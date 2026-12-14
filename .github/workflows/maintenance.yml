@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [tools/maintenance.py, .github/workflows/maintenance.yml]
+    paths: [tools/maintenance.py, tools/gamefiles.py, .github/workflows/maintenance.yml]
   schedule:
     - cron: "7,37 * * * *"
 permissions:
@@ -37,11 +37,25 @@ jobs:
           git show origin/main:tools/discord.py > /tmp/discord.py 2>/dev/null || git show FETCH_HEAD:tools/discord.py > /tmp/discord.py
           git show origin/main:tools/nexon_news.py > /tmp/nexon_news.py 2>/dev/null || git show FETCH_HEAD:tools/nexon_news.py > /tmp/nexon_news.py
           python3 /tmp/nexon_news.py data/nexon_news.json && touch /tmp/changed || true
+      - name: Game files (shadow, read only)
+        # Dec 14 2026: asks maplestory.io which Classic World data versions exist and whether the newest patch's
+        # new things can be found yet (tools/gamefiles.py). It records each check and writes an internal event on
+        # a change. It posts nothing and applies nothing. One check per two hour slot, whatever started this job.
+        continue-on-error: true
+        env:
+          GAMEFILES_SHADOW: "1"
+        run: |
+          git show origin/main:tools/gamefiles.py > /tmp/gamefiles.py 2>/dev/null || git show FETCH_HEAD:tools/gamefiles.py > /tmp/gamefiles.py
+          git show origin/main:tools/gamepatch.json > /tmp/gamepatch.json 2>/dev/null || git show FETCH_HEAD:tools/gamepatch.json > /tmp/gamepatch.json
+          before=$(sha1sum data/gamefiles.json 2>/dev/null || true)
+          code=0; python3 /tmp/gamefiles.py data/gamefiles.json --patch /tmp/gamepatch.json || code=$?
+          [ "$before" = "$(sha1sum data/gamefiles.json 2>/dev/null || true)" ] || touch /tmp/changed
+          exit $code
       - run: |
           if [ -f /tmp/changed ]; then
             git config user.name maplefm
             git config user.email maplefm@users.noreply.github.com
-            git add data/maintenance.json; git add data/nexon_news.json 2>/dev/null || true
+            git add data/maintenance.json; git add data/nexon_news.json 2>/dev/null || true; git add -f data/gamefiles.json 2>/dev/null || true   # -f: the live branch ignores data/*.json unless listed
             if git diff --cached --quiet; then echo "nothing new"; else
               git commit -m "Nexon notices and news"
               for i in 1 2 3; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 5; done
