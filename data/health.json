@@ -1,5 +1,5 @@
 {
- "at": 1797268747801,
+ "at": 1797276326710,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -51,43 +51,45 @@
    "unread_rate24": null
   },
   "smurp": {
-   "rows24": 29,
-   "room24": 29,
-   "ch24": 29,
-   "rows7": 975,
-   "room7": 899,
+   "rows24": 82,
+   "room24": 82,
+   "ch24": 82,
+   "rows7": 1028,
+   "room7": 952,
    "late7": 15,
    "chat24": 0,
-   "last": 1797267985,
+   "last": 1797273859,
    "ver": "2026.12.3.1",
-   "eq24": 8,
-   "equnread24": 8,
+   "eq24": 42,
+   "equnread24": 35,
    "equnread_items": {
+    "Pan Lid": 6,
+    "Yellow Square": 5,
+    "Emerald Staff": 4,
     "Pink-Flowered Earrings": 2,
-    "Brown Moon": 2,
-    "Dark Shadow": 1,
-    "Red Salt Shoes": 1,
-    "Blue Avenger": 1,
-    "Brown China Pants": 1
+    "Arc Staff": 2,
+    "Forked Dagger": 2,
+    "Forked Spear": 2,
+    "Yellow Jangoon Armor": 2
    },
-   "lag_median_min": 3.5,
+   "lag_median_min": 3.7,
    "room_rate24": 1.0,
-   "room_rate7": 0.922,
+   "room_rate7": 0.926,
    "late_share7": 0.015,
    "behind": null,
-   "unread_rate24": 1.0
+   "unread_rate24": 0.833
   },
   "Partner": {
-   "rows24": 56453,
-   "room24": 56453,
-   "ch24": 56453,
-   "rows7": 109447,
-   "room7": 109447,
+   "rows24": 55246,
+   "room24": 55246,
+   "ch24": 55246,
+   "rows7": 108822,
+   "room7": 108822,
    "late7": 0,
    "chat24": 0,
-   "last": 1797268654,
+   "last": 1797276235,
    "ver": "",
-   "eq24": 22362,
+   "eq24": 21748,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -139,26 +141,26 @@
   }
  },
  "stream": {
-  "age_h": 0.6,
+  "age_h": 0.7,
   "service": "active",
   "watching": 10,
-  "live_classic": 28,
-  "shops_last_hour": 463
+  "live_classic": 30,
+  "shops_last_hour": 139
  },
  "unread": {
-  "eq24": 22370,
-  "equnread24": 8,
-  "rate24": 0.0,
+  "eq24": 21790,
+  "equnread24": 35,
+  "rate24": 0.002,
   "tools": {
    "partner tool": {
-    "eq24": 22362,
+    "eq24": 21748,
     "equnread24": 0,
     "unread_rate24": 0.0
    },
    "FM Watcher 2026.12.3.1": {
-    "eq24": 8,
-    "equnread24": 8,
-    "unread_rate24": 1.0
+    "eq24": 42,
+    "equnread24": 35,
+    "unread_rate24": 0.833
    }
   }
  },
@@ -192,15 +194,16 @@
    "bad row: f357 (s long)": 2250
   },
   "2026-12-14": {
-   "bad row: 7dae (p range)": 69096,
-   "bad row: f357 (s long)": 1670
+   "bad row: 7dae (p range)": 77014,
+   "bad row: f357 (s long)": 1820
   }
  },
  "rejects": {
   "2026-12-14": {
    "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list)": 5,
    "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list)": 2,
-   "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 4
+   "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 5,
+   "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list); Bardiche (item_id 1412010 is not in the game's item list)": 1
   },
   "2026-12-13": {
    "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 10,
@@ -219,5 +222,7 @@
    "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list); Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
   }
  },
- "flags": []
+ "flags": [
+  "smurp: 83% of equipment rows came in with no stats read in the last 24 hours (35 of 42). Most: Pan Lid 6, Yellow Square 5, Emerald Staff 4, Pink-Flowered Earrings 2"
+ ]
 }
