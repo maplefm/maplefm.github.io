@@ -1,0 +1,197 @@
+{
+ "checked": "2026-12-14T15:32:57Z",
+ "shadow": true,
+ "counts": {
+  "ok": 6,
+  "degraded": 2,
+  "unverifiable": 5
+ },
+ "outcomes": [
+  {
+   "job": "pump",
+   "intended": "fresh prices on the board",
+   "evidence_from": "summary-public.json",
+   "fresh_within_h": 0.5,
+   "stale_after_h": 1.5,
+   "verdict": "ok",
+   "result_at": "2026-12-14T15:28:02Z",
+   "age_h": 0.08,
+   "evidence": {
+    "rows": 1838,
+    "newest_scan_h": 0.1
+   },
+   "intervention": false
+  },
+  {
+   "job": "pump",
+   "intended": "scanner ranks rebuilt",
+   "evidence_from": "ranks.json",
+   "fresh_within_h": 1,
+   "stale_after_h": 3,
+   "verdict": "ok",
+   "result_at": "2026-12-14T15:12:35Z",
+   "age_h": 0.34,
+   "evidence": {
+    "scanners": 1049
+   },
+   "intervention": false
+  },
+  {
+   "job": "watchdog",
+   "intended": "the watchdog's status is being published",
+   "evidence_from": "watchdog.json",
+   "fresh_within_h": 6.5,
+   "stale_after_h": 9,
+   "verdict": "ok",
+   "result_at": "2026-12-14T11:43:42Z",
+   "age_h": 3.82,
+   "evidence": {
+    "checks": 31,
+    "failing": []
+   },
+   "intervention": false
+  },
+  {
+   "job": "report",
+   "intended": "last night's market close",
+   "evidence_from": "report.json",
+   "fresh_within_h": 30,
+   "stale_after_h": 54,
+   "verdict": "ok",
+   "result_at": "2026-12-14T05:43:49Z",
+   "age_h": 9.82,
+   "evidence": {
+    "day": "2026-12-13",
+    "sales": 17239,
+    "items": 1509
+   },
+   "intervention": false
+  },
+  {
+   "job": "world",
+   "intended": "maps and training data rebuilt",
+   "evidence_from": "world.json",
+   "fresh_within_h": 30,
+   "stale_after_h": 54,
+   "verdict": "degraded",
+   "result_at": "2026-12-14T02:15:15Z",
+   "age_h": 13.3,
+   "evidence": {
+    "built": "2026-11-29",
+    "maps": 337,
+    "monsters": 109,
+    "wiki_built": "2026-11-29"
+   },
+   "degraded": "wiki down: built from the 2026-11-29 wiki data and today's game data",
+   "degraded_since": "2026-12-05",
+   "degraded_days": 9,
+   "intervention": false
+  },
+  {
+   "job": "itemguide",
+   "intended": "quests, drops and crafting rebuilt",
+   "evidence_from": "itemguide.json",
+   "fresh_within_h": 30,
+   "stale_after_h": 54,
+   "verdict": "degraded",
+   "result_at": "2026-12-14T14:46:20Z",
+   "age_h": 0.78,
+   "evidence": {
+    "result": "fallback",
+    "guide_built": "2026-11-29T18:16:41Z",
+    "items": 1424,
+    "quests": 390,
+    "reason": "HTTP 522",
+    "builds_missed": 1
+   },
+   "degraded": "a source is down (HTTP 522): the 2026-11-29 guide is kept",
+   "degraded_since": "2026-11-30",
+   "degraded_days": 14,
+   "intervention": false
+  },
+  {
+   "job": "itempages",
+   "intended": "item pages rebuilt, sitemap dated",
+   "evidence_from": "sitemap.xml",
+   "fresh_within_h": 30,
+   "stale_after_h": 54,
+   "verdict": "ok",
+   "result_at": "2026-12-14T15:32:57Z",
+   "age_h": 0.0,
+   "evidence": {
+    "urls": 2490,
+    "newest": "2026-12-14"
+   },
+   "intervention": false
+  },
+  {
+   "job": "gamefiles",
+   "intended": "game file check recorded",
+   "evidence_from": "gamefiles.json",
+   "fresh_within_h": 4.5,
+   "stale_after_h": 9,
+   "verdict": "ok",
+   "result_at": "2026-12-14T15:29:58Z",
+   "age_h": 0.05,
+   "evidence": {
+    "fails_in_a_row": 0,
+    "last_status": "succeeded",
+    "checks_on_record": 3
+   },
+   "intervention": false
+  },
+  {
+   "job": "itemdb",
+   "verdict": "unverifiable",
+   "why": "the item list carries no build time",
+   "to_make_it_checkable": "write a 'built' time into data/itemdb.json",
+   "intervention": false
+  },
+  {
+   "job": "scanvault",
+   "verdict": "unverifiable",
+   "why": "the backup is private and leaves no public trace",
+   "to_make_it_checkable": "write the saved day, row count and size to a small status file",
+   "intervention": false
+  },
+  {
+   "job": "weekly",
+   "verdict": "unverifiable",
+   "why": "the weekly card leaves no record of Discord accepting it",
+   "to_make_it_checkable": "keep the message id, as the daily note now does",
+   "intervention": false
+  },
+  {
+   "job": "weeklyrecap",
+   "verdict": "unverifiable",
+   "why": "the recap files carry no build time that is checked",
+   "to_make_it_checkable": "write a 'built' time and check it",
+   "intervention": false
+  },
+  {
+   "job": "site-updates",
+   "verdict": "unverifiable",
+   "why": "its run records are in the private data repository",
+   "to_make_it_checkable": "read them where a token is available",
+   "intervention": false
+  }
+ ],
+ "schema": 2,
+ "first_observation": "2026-12-14T15:32:57Z",
+ "observations": [
+  {
+   "at": "2026-12-14T15:32:57Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "ok",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok"
+   }
+  }
+ ],
+ "changes": []
+}
