@@ -1,5 +1,5 @@
 {
- "at": 1797261169209,
+ "at": 1797268747801,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -51,36 +51,43 @@
    "unread_rate24": null
   },
   "smurp": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 946,
-   "room7": 870,
+   "rows24": 29,
+   "room24": 29,
+   "ch24": 29,
+   "rows7": 975,
+   "room7": 899,
    "late7": 15,
    "chat24": 0,
-   "last": 1797104207,
+   "last": 1797267985,
    "ver": "2026.12.3.1",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "lag_median_min": null,
-   "room_rate24": null,
-   "room_rate7": 0.92,
-   "late_share7": 0.016,
+   "eq24": 8,
+   "equnread24": 8,
+   "equnread_items": {
+    "Pink-Flowered Earrings": 2,
+    "Brown Moon": 2,
+    "Dark Shadow": 1,
+    "Red Salt Shoes": 1,
+    "Blue Avenger": 1,
+    "Brown China Pants": 1
+   },
+   "lag_median_min": 3.5,
+   "room_rate24": 1.0,
+   "room_rate7": 0.922,
+   "late_share7": 0.015,
    "behind": null,
-   "unread_rate24": null
+   "unread_rate24": 1.0
   },
   "Partner": {
-   "rows24": 58051,
-   "room24": 58051,
-   "ch24": 58051,
-   "rows7": 110322,
-   "room7": 110322,
+   "rows24": 56453,
+   "room24": 56453,
+   "ch24": 56453,
+   "rows7": 109447,
+   "room7": 109447,
    "late7": 0,
    "chat24": 0,
-   "last": 1797261076,
+   "last": 1797268654,
    "ver": "",
-   "eq24": 22752,
+   "eq24": 22362,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -132,21 +139,26 @@
   }
  },
  "stream": {
-  "age_h": 0.5,
+  "age_h": 0.6,
   "service": "active",
   "watching": 10,
-  "live_classic": 32,
-  "shops_last_hour": 663
+  "live_classic": 28,
+  "shops_last_hour": 463
  },
  "unread": {
-  "eq24": 22752,
-  "equnread24": 0,
+  "eq24": 22370,
+  "equnread24": 8,
   "rate24": 0.0,
   "tools": {
    "partner tool": {
-    "eq24": 22752,
+    "eq24": 22362,
     "equnread24": 0,
     "unread_rate24": 0.0
+   },
+   "FM Watcher 2026.12.3.1": {
+    "eq24": 8,
+    "equnread24": 8,
+    "unread_rate24": 1.0
    }
   }
  },
@@ -180,14 +192,15 @@
    "bad row: f357 (s long)": 2250
   },
   "2026-12-14": {
-   "bad row: 7dae (p range)": 61624,
-   "bad row: f357 (s long)": 1520
+   "bad row: 7dae (p range)": 69096,
+   "bad row: f357 (s long)": 1670
   }
  },
  "rejects": {
   "2026-12-14": {
    "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list)": 5,
-   "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
+   "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list)": 2,
+   "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 4
   },
   "2026-12-13": {
    "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 10,
