@@ -1,5 +1,5 @@
 {
- "at": 1797206201574,
+ "at": 1797211435154,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -10,24 +10,24 @@
  },
  "current": "2026.12.3.1",
  "scanners": {
-  "smurp": {
+  "Guest-4766": {
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 946,
-   "room7": 870,
-   "late7": 15,
+   "rows7": 0,
+   "room7": 0,
+   "late7": 0,
    "chat24": 0,
-   "last": 1797104207,
-   "ver": "2026.12.3.1",
+   "last": 0,
+   "ver": "2026.11.18.1",
    "eq24": 0,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": null,
    "room_rate24": null,
-   "room_rate7": 0.92,
-   "late_share7": 0.016,
-   "behind": null,
+   "room_rate7": null,
+   "late_share7": null,
+   "behind": 2,
    "unread_rate24": null
   },
   "meisvanni": {
@@ -50,17 +50,37 @@
    "behind": 0,
    "unread_rate24": null
   },
+  "smurp": {
+   "rows24": 0,
+   "room24": 0,
+   "ch24": 0,
+   "rows7": 946,
+   "room7": 870,
+   "late7": 15,
+   "chat24": 0,
+   "last": 1797104207,
+   "ver": "2026.12.3.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
+   "lag_median_min": null,
+   "room_rate24": null,
+   "room_rate7": 0.92,
+   "late_share7": 0.016,
+   "behind": null,
+   "unread_rate24": null
+  },
   "Partner": {
-   "rows24": 29798,
-   "room24": 29798,
-   "ch24": 29798,
-   "rows7": 98399,
-   "room7": 98399,
+   "rows24": 49498,
+   "room24": 49498,
+   "ch24": 49498,
+   "rows7": 99626,
+   "room7": 99626,
    "late7": 0,
    "chat24": 0,
-   "last": 1797206122,
+   "last": 1797211359,
    "ver": "",
-   "eq24": 12094,
+   "eq24": 19234,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -69,26 +89,6 @@
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": 0.0
-  },
-  "Guest-4766": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 0,
-   "room7": 0,
-   "late7": 0,
-   "chat24": 0,
-   "last": 0,
-   "ver": "2026.11.18.1",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "lag_median_min": null,
-   "room_rate24": null,
-   "room_rate7": null,
-   "late_share7": null,
-   "behind": 2,
-   "unread_rate24": null
   },
   "CamelToaster": {
    "rows24": 33,
@@ -132,31 +132,25 @@
   }
  },
  "stream": {
-  "age_h": 0.4,
+  "age_h": 0.8,
   "service": "active",
   "watching": 10,
-  "live_classic": 46,
-  "shops_last_hour": 60
+  "live_classic": 55,
+  "shops_last_hour": 0
  },
  "unread": {
-  "eq24": 12094,
+  "eq24": 19234,
   "equnread24": 0,
   "rate24": 0.0,
   "tools": {
    "partner tool": {
-    "eq24": 12094,
+    "eq24": 19234,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
   }
  },
  "drops": {
-  "2026-12-07": {
-   "bad row: 7dae (p range)": 401708,
-   "bad row: f357 (s long)": 2050,
-   "day cap: 7dae": 470772032,
-   "incomplete upload": 549
-  },
   "2026-12-08": {
    "bad row: 7dae (p range)": 52781,
    "bad row: f357 (s long)": 2110,
@@ -184,9 +178,16 @@
   "2026-12-13": {
    "bad row: 7dae (p range)": 149448,
    "bad row: f357 (s long)": 2250
+  },
+  "2026-12-14": {
+   "bad row: 7dae (p range)": 5123,
+   "bad row: f357 (s long)": 150
   }
  },
  "rejects": {
+  "2026-12-14": {
+   "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list)": 1
+  },
   "2026-12-13": {
    "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 10,
    "simple: nothing kept: Spiked Mace (item_id 1422010 is not in the game's item list)": 2,
@@ -204,7 +205,5 @@
    "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list); Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
   }
  },
- "flags": [
-  "Worker turned away 23 uploads on 2026-12-13: simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list) 10, simple: nothing kept: Spiked Mace (item_id 1422010 is not in the game's item list) 2, simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list); Ascetic Path (item_id 1442013 is not in the game's item list) 6, simple: nothing kept: Maplemas Wreath (item_id 3992026 is Christmas wreath, not Maplemas Wreath) 1, simple: nothing kept: Iron Truncheon (item_id 1322027 is not in the game's item list) 1, simple: nothing kept: Kaiser (item_id 1312013 is not in the game's item list) 2, simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list) 1"
- ]
+ "flags": []
 }
