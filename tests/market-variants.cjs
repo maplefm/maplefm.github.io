@@ -69,9 +69,7 @@ const card = async (p, name) => {
   ok("multiple: the board's cheapest now is the lowest listing seen in the last 2 hours, not the lower one seen 3 hours ago", M.bestL === "FxG 270000", M.bestL);
   // Found by this test, Dec 15 2026: the card's headline takes the plain lowest listing, so here it shows the 3 hour
   // old 260K while the board, the guides and the rule say the fresh 270K. Reported, not yet fixed on main: set
-  // CARD_FRESH_FIRST=1 to make this a failing check once the card uses the same pick as the board.
-  if (process.env.CARD_FRESH_FIRST) ok("multiple: the card's headline shows the same cheapest now as the board", M.cheap === "270K", M.cheap);
-  else log.push((M.cheap === "270K" ? "ok   " : "KNOWN ") + "multiple: the card's headline shows the same cheapest now as the board | card " + M.cheap + ", board " + M.bestL);
+  ok("multiple: the card's headline shows the same cheapest now as the board", M.cheap === "270K", "card " + M.cheap + ", board " + M.bestL);
   ok("multiple: where to buy lists lowest price first among what is still up", M.prices.length >= 5 && M.prices.every((u, i) => i === 0 || u >= M.prices[i - 1]) || /Last seen/.test(M.txt), M.prices.join());
   ok("multiple: a roll over base and a roll under base are marked against base 28", /WDEF 30\s*\|?\s*\+2|30 Weapon Defense/.test(M.txt.replace(/\n+/g, " | ")) && /26 Weapon Defense/.test(M.txt));
   ok("multiple: the scrolled copy is not called clean", /FxD[\s\S]{0,80}2\/7 used, 2 passed/.test(M.txt) && !/FxD[\s\S]{0,80}clean, 7 slots[\s\S]{0,40}FxD/.test(M.txt), (M.txt.match(/FxD[\s\S]{0,90}/) || [""])[0].replace(/\n+/g, " | "));
