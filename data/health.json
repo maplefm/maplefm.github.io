@@ -1,5 +1,5 @@
 {
- "at": 1797301305975,
+ "at": 1797306933426,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -11,45 +11,45 @@
  "current": "2026.12.3.1",
  "scanners": {
   "smurp": {
-   "rows24": 82,
-   "room24": 82,
-   "ch24": 82,
-   "rows7": 1028,
-   "room7": 952,
+   "rows24": 92,
+   "room24": 92,
+   "ch24": 92,
+   "rows7": 1038,
+   "room7": 962,
    "late7": 15,
    "chat24": 0,
-   "last": 1797273859,
+   "last": 1797305204,
    "ver": "2026.12.3.1",
-   "eq24": 42,
-   "equnread24": 35,
+   "eq24": 50,
+   "equnread24": 37,
    "equnread_items": {
-    "Pan Lid": 6,
+    "Pan Lid": 7,
+    "Emerald Staff": 5,
     "Yellow Square": 5,
-    "Emerald Staff": 4,
     "Pink-Flowered Earrings": 2,
     "Arc Staff": 2,
     "Forked Dagger": 2,
     "Forked Spear": 2,
-    "Yellow Jangoon Armor": 2
+    "Brown Moon": 2
    },
-   "lag_median_min": 3.7,
+   "lag_median_min": 5.0,
    "room_rate24": 1.0,
-   "room_rate7": 0.926,
-   "late_share7": 0.015,
+   "room_rate7": 0.927,
+   "late_share7": 0.014,
    "behind": null,
-   "unread_rate24": 0.833
+   "unread_rate24": 0.74
   },
   "Partner": {
-   "rows24": 63410,
-   "room24": 63410,
-   "ch24": 63410,
-   "rows7": 113541,
-   "room7": 113541,
+   "rows24": 62401,
+   "room24": 62401,
+   "ch24": 62401,
+   "rows7": 112650,
+   "room7": 112650,
    "late7": 0,
    "chat24": 0,
-   "last": 1797301233,
+   "last": 1797306860,
    "ver": "",
-   "eq24": 25239,
+   "eq24": 25049,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -101,24 +101,24 @@
   }
  },
  "stream": {
-  "age_h": 0.6,
+  "age_h": 0.1,
   "service": "active",
   "watching": 10,
-  "live_classic": 55,
-  "shops_last_hour": 1761
+  "live_classic": 71,
+  "shops_last_hour": 1499
  },
  "unread": {
-  "eq24": 25281,
-  "equnread24": 35,
+  "eq24": 25099,
+  "equnread24": 37,
   "rate24": 0.001,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 42,
-    "equnread24": 35,
-    "unread_rate24": 0.833
+    "eq24": 50,
+    "equnread24": 37,
+    "unread_rate24": 0.74
    },
    "partner tool": {
-    "eq24": 25239,
+    "eq24": 25049,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -153,7 +153,7 @@
    "bad row: f357 (s long)": 2220
   },
   "2026-12-15": {
-   "bad row: 7dae (p range)": 7013
+   "bad row: 7dae (p range)": 11470
   }
  },
  "rejects": {
@@ -181,6 +181,6 @@
   }
  },
  "flags": [
-  "smurp: 83% of equipment rows came in with no stats read in the last 24 hours (35 of 42). Most: Pan Lid 6, Yellow Square 5, Emerald Staff 4, Pink-Flowered Earrings 2"
+  "smurp: 74% of equipment rows came in with no stats read in the last 24 hours (37 of 50). Most: Pan Lid 7, Emerald Staff 5, Yellow Square 5, Pink-Flowered Earrings 2"
  ]
 }
