@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-10T07:25:07.750263Z",
+ "checked": "2026-12-15T10:01:55.251332Z",
  "source": "Nexon news, Classic World maintenance",
  "notices": [
   {
@@ -11,16 +11,6 @@
    "down": "All MapleStory Classic World game servers.",
    "posted": "2026-12-09T11:00:06Z",
    "url": "https://www.nexon.com/maplestory/news/maintenance/49783"
-  },
-  {
-   "id": 49052,
-   "title": "Scheduled Maintenance - November 24, 2026",
-   "status": "completed",
-   "start": "2026-11-24T15:00:00Z",
-   "end": "2026-11-24T18:00:00Z",
-   "down": "All MapleStory Classic World game servers.",
-   "posted": "2026-11-24T09:00:04Z",
-   "url": "https://www.nexon.com/maplestory/news/maintenance/49052"
   }
  ]
 }
