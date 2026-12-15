@@ -1,5 +1,5 @@
 {
- "at": 1797321302522,
+ "at": 1797326938120,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -40,16 +40,16 @@
    "unread_rate24": 0.74
   },
   "Partner": {
-   "rows24": 60541,
-   "room24": 60541,
-   "ch24": 60541,
-   "rows7": 111272,
-   "room7": 111272,
+   "rows24": 60481,
+   "room24": 60481,
+   "ch24": 60481,
+   "rows7": 111318,
+   "room7": 111318,
    "late7": 0,
    "chat24": 0,
-   "last": 1797321214,
+   "last": 1797326836,
    "ver": "",
-   "eq24": 24136,
+   "eq24": 24088,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -63,8 +63,8 @@
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 94,
-   "room7": 94,
+   "rows7": 82,
+   "room7": 82,
    "late7": 0,
    "chat24": 0,
    "last": 1797162268,
@@ -98,27 +98,51 @@
    "late_share7": null,
    "behind": null,
    "unread_rate24": null
+  },
+  "Pravda": {
+   "rows24": 7,
+   "room24": 7,
+   "ch24": 7,
+   "rows7": 7,
+   "room7": 7,
+   "late7": 0,
+   "chat24": 0,
+   "last": 1797325010,
+   "ver": "2026.12.3.1",
+   "eq24": 6,
+   "equnread24": 4,
+   "equnread_items": {
+    "Fairy Wand": 2,
+    "Adamantium Knuckle": 1,
+    "Wizard Staff": 1
+   },
+   "lag_median_min": 2.5,
+   "room_rate24": 1.0,
+   "room_rate7": 1.0,
+   "late_share7": 0.0,
+   "behind": null,
+   "unread_rate24": 0.667
   }
  },
  "stream": {
-  "age_h": 0.1,
+  "age_h": 0.6,
   "service": "active",
   "watching": 10,
-  "live_classic": 43,
-  "shops_last_hour": 1092
+  "live_classic": 40,
+  "shops_last_hour": 1050
  },
  "unread": {
-  "eq24": 24186,
-  "equnread24": 37,
+  "eq24": 24144,
+  "equnread24": 41,
   "rate24": 0.002,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 50,
-    "equnread24": 37,
-    "unread_rate24": 0.74
+    "eq24": 56,
+    "equnread24": 41,
+    "unread_rate24": 0.732
    },
    "partner tool": {
-    "eq24": 24136,
+    "eq24": 24088,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -153,7 +177,7 @@
    "bad row: f357 (s long)": 2220
   },
   "2026-12-15": {
-   "bad row: 7dae (p range)": 24458
+   "bad row: 7dae (p range)": 29929
   }
  },
  "rejects": {
