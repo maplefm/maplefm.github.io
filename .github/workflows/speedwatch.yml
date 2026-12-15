@@ -17,7 +17,7 @@ concurrency: speedwatch
 jobs:
   speed:
     runs-on: ubuntu-24.04   # Playwright's WebKit and Firefox builds support 24.04; ubuntu-latest moved to 26.04
-    timeout-minutes: 40
+    timeout-minutes: 100   # Dec 15 2026: longest good run 38.4 against the old 40, which left no room
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

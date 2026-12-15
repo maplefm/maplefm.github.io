@@ -12,6 +12,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Dec 15 2026: a hung run is stopped here, not after GitHub's 6 hours. Of the last 100 runs the longest 10.8 minutes.
+    # It publishes in its last step, so a stopped run leaves nothing half done and the next run starts clean.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       # the site's code branch only takes reviewed changes, so the refreshed list goes to the data branch
