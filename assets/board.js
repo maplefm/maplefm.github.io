@@ -1057,10 +1057,14 @@
     // moment on the network) tries its icon once more instead of showing a crop from someone's screen
     function cap() {
       if (list.length) { if (!again) { again = true; k = 0; setTimeout(function () { im.src = list[0] + (list[0].indexOf("?") < 0 ? "?r=1" : ""); }, 2500); } else im.remove(); return; }
-      if (triedCap) { im.remove(); return; } triedCap = true; capturedAsync(name).then(function (src) { if (src) im.src = src; else im.remove(); });
+      if (triedCap) { im.remove(); return; } triedCap = true; capturedAsync(name).then(function (src) { if (src) { im.className = "cap"; im.src = src; } else im.remove(); });
     }
-    im.onerror = function () { k++; if (k < list.length) this.src = list[k]; else cap(); };
-    if (list.length) im.src = list[0]; else cap();
+    // Stage 5 (Dec 15 2026): a crop cut from a shop window is marked, so it can be drawn as a full tile. It is a
+    // screenshot of the game's item slot (slot background, sometimes a sliver of the window's edge), not a clean
+    // sprite, and it looked clipped sitting small inside the icon box. Seven new patch items had only a crop.
+    function put(src) { if (src === ICONS[name] && typeof src === "string") im.className = "cap"; im.src = src; }
+    im.onerror = function () { k++; if (k < list.length) put(list[k]); else cap(); };
+    if (list.length) put(list[0]); else cap();
     return true;
   }
   // eager: board rows. Rows are added 600px before they scroll into view; lazy icons there each finished loading on
