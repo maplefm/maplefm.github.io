@@ -3874,10 +3874,17 @@
   //   rest: almost always a quantity read as the price); a stale bargain (staleCheap above).
   // S is the visitor's own pick of a stat or stack box on the card; the board passes none.
   function floorOf(i) { return i && i.typ > 0 ? i.typ * (i.equip ? 0.08 : 0.15) : 0; }
+  // The list is kept cheapest first by the build and by live updates, so it is only sorted here when it is found out
+  // of order. Sorting it every time cost the first world switch about a fifth more on a slow machine: a switch makes
+  // the page read the whole live lane again, and that touched several hundred items at once.
   function nowEligible(i, now, S) {
-    var floorU = floorOf(i);
-    return (i.buy || []).filter(function (x) { return (!S || S.set.has(x)) && x.st !== "gone" && x.st !== "sold" && !x.chat && !(floorU && x.u < floorU) && !staleCheap(i, x, now); })
-      .slice().sort(function (a, b) { return a.u - b.u || b.t - a.t; });
+    var floorU = floorOf(i), b = i.buy || [], out = [], inOrder = true, prev = -Infinity;
+    for (var k = 0; k < b.length; k++) {
+      var x = b[k];
+      if ((S && !S.set.has(x)) || x.st === "gone" || x.st === "sold" || x.chat || (floorU && x.u < floorU) || staleCheap(i, x, now)) continue;
+      if (x.u < prev) inOrder = false; prev = x.u; out.push(x);
+    }
+    return inOrder ? out : out.sort(function (a, b) { return a.u - b.u || b.t - a.t; });
   }
   // The public board leaves a fresh deal out for its first 10 minutes (the members' head start). When that deal was the
   // item's pick, the item arrived with no pick at all, so the board's row showed no Cheapest now while the card showed
