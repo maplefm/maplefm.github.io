@@ -1,0 +1,37 @@
+{
+ "about": "What the website publishes. Every tracked file must match exactly one rule, first match wins. A file that matches no rule fails the build: nothing is published by default and nothing is skipped by default. To add a new kind of public file, add a rule here in a reviewed change.",
+ "rules": [
+  ["^tests/", "internal", "test code and recorded test data"],
+  ["^tools/", "internal", "build, maintenance and job scripts"],
+  ["^worker/", "internal", "server code"],
+  ["^\\.github/", "internal", "workflow configuration"],
+  ["^(README\\.md|\\.gitignore|site-publish\\.json)$", "internal", "repository housekeeping"],
+  ["^builds/(tools|data)/", "internal", "the build guides' generator and its inputs"],
+  ["^builds/discord\\.json$", "public", "the Discord build command reads this from the site"],
+  ["^builds/[a-z0-9-]+\\.json$", "internal", "per-guide build inputs; the pages do not load them"],
+  ["^data/(chatglyphs|item_pages_ever|lastmod|lastmod_pages|lifetime-seed|scroll_rates|seo_batches|seo_keep)\\.json$", "internal", "inputs to jobs; no page loads them"],
+
+  ["^(CNAME|\\.nojekyll|robots\\.txt|sitemap\\.xml|favicon\\.ico|fmengine\\.js)$", "public", "site root essentials"],
+  ["^[a-z0-9-]+\\.html$", "public", "root pages"],
+  ["^(og|og-icon|clubfm-icon-512|apple-touch-icon|favicon-\\d+)\\.png$", "public", "site icons and share image"],
+  ["^[0-9a-f]{32}\\.txt$", "public", "search engine key file"],
+  ["^google[0-9a-f]+\\.html$", "public", "search console verification"],
+  ["^(admin|bot|builds|c|crafting|guides|item|items|map|maps|market|monster|monsters|niru|quest|quests|recap|training|windia|zenith)/([A-Za-z0-9_.%+()' -]+/)*[A-Za-z0-9_.%+()' -]+\\.html$", "public", "pages"],
+  ["^(item|items)/[a-z0-9-]+\\.(css|js)$", "public", "item page styles and script"],
+  ["^assets/[A-Za-z0-9_./@-]+\\.(js|css|json|png|gif|webp|html)$", "public", "scripts, styles and images"],
+  ["^i/(\\d+\\.png|missing\\.json)$", "public", "item icons"],
+  ["^icons/[a-z0-9-]+\\.png$", "public", "icons"],
+  ["^sk/[A-Za-z0-9_.-]+\\.(png|json)$", "public", "skill icons"],
+  ["^data/fmmini/\\d+\\.png$", "public", "Free Market room maps"],
+  ["^data/(abbr|fmrooms|itemdb|mapnames|mobs|nick|nx_prices|pay|payouts|play|questroute|sitesearch|trainruns)\\.json$", "public", "data the pages load"],
+  ["^download/(FMWatcher\\.zip|version\\.json)$", "public", "the scanner download"],
+  ["^download/(source|stream)/[A-Za-z0-9_.-]+\\.(py|bat|sh|json|txt|png)$", "public", "the scanner's published source, as its page promises"],
+  ["^scan/[A-Za-z0-9_./-]+\\.(js|html|py|json|png|traineddata)$", "public", "the browser scanner"]
+ ],
+ "never_public": [
+  ["(^|/)fixtures/", "recorded test data"],
+  ["\\.(gz|md|toml|yml|yaml|cjs|mjs|env|pem|key|sqlite|bak|log|tmp|zip\\.part)$", "a file type the site never serves"],
+  ["(^|/)(tests|tools|worker|\\.github|node_modules|review|backup|backups)/", "a development or operations folder"],
+  ["(^|/)\\.(?!nojekyll$)[^/]+$", "a hidden file"]
+ ]
+}

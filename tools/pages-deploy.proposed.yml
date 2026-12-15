@@ -1,0 +1,31 @@
+# PROPOSED, NOT ACTIVE. This file sits in tools/ on purpose: GitHub only runs workflows found in .github/workflows.
+# To use it, the owner would (1) move it to .github/workflows/pages.yml in a reviewed change, and (2) in the repository's
+# Settings, Pages, change "Source" from "Deploy from a branch" to "GitHub Actions". Until both are done the site keeps
+# publishing the root of main exactly as today. To go back: set Source to "Deploy from a branch", main, / (root).
+name: Publish the site (isolated build)
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build only what the rules call public
+        run: python3 tools/sitebuild.py build "$RUNNER_TEMP/site/_site"
+      - name: Publication regression tests (planted files, every link, sitemap, canonical addresses)
+        run: SITE="$RUNNER_TEMP/site/_site" python3 tests/sitebuild.py
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: "${{ runner.temp }}/site/_site" }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
