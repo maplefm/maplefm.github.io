@@ -140,6 +140,29 @@ class SealedBucket:
     def delete(self, name): return self.inner.delete(name)
 
 
+BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "accounts-backup-baseline.json")
+
+def fingerprint(kind, value):
+    """A short one-way mark for an account or namespace id, so a manifest can say where it came from without holding
+    the id. The same store always gives the same mark; the id cannot be read back out of it."""
+    return hashlib.sha256(("clubfm-accounts-backup|" + kind + "|" + str(value)).encode("utf-8")).hexdigest()[:16]
+
+def source_of(env): return {"account": fingerprint("account", env["ACCOUNTS_BACKUP_CF_ACCOUNT"]), "namespace": fingerprint("namespace", env["ACCOUNTS_BACKUP_NAMESPACE"])}
+
+def load_baseline(path=None):
+    """The approved baseline, or None. It is a reviewed file in the repository: which store, the fewest records it may
+    hold, and the fewest per family. Nobody's guess goes in it: `propose` prints one from a real verified backup for the
+    owner to check against what they know, and it counts for nothing until its "approved" line is filled in."""
+    try: b = json.load(open(path or BASELINE))
+    except Exception: return None
+    return b if isinstance(b, dict) else None
+
+def propose(man):
+    """A baseline for the owner to review, made from one verified manifest. Counts and marks only."""
+    floor = lambda n: max(1, (n * 8) // 10)
+    return {"source": man.get("source"), "min_records": floor(man["records"]), "families": {k: floor(v) for k, v in sorted(man["families"].items())}, "approved": ""}
+
+
 def configured(env):
     """(ok, what is missing). Names of settings only: never a value."""
     need = ["ACCOUNTS_BACKUP_CF_ACCOUNT", "ACCOUNTS_BACKUP_NAMESPACE", "ACCOUNTS_BACKUP_KV_TOKEN", "INBOX_PULL_KEY", "ACCOUNTS_BACKUP_PASSPHRASE"]
@@ -148,8 +171,15 @@ def configured(env):
     return not missing, missing
 
 
-def run(env=None, allow=None, store=None, bucket=None, now=None, out=print, sleep=time.sleep):
-    """One backup. Returns a small report. state is one of: inactive, published, held, failed."""
+def run(env=None, allow=None, store=None, bucket=None, now=None, out=print, sleep=time.sleep, baseline="file"):
+    """One backup. Returns a small report. state is one of:
+         inactive    not switched on or not configured; nothing read, nothing written
+         published   verified by reading back, from the approved store, and at or above the approved baseline
+         unverified  verified by reading back and published, but no baseline has been approved, so nobody has yet
+                     confirmed this is the right store with the expected contents. Not healthy.
+         held        saved and verified, NOT published: empty, shrunk, from another store, or under the baseline.
+                     The last published backup stays the one in use.
+         failed      nothing new is in use"""
     env = os.environ if env is None else env
     allow = ALLOW_PRODUCTION if allow is None else allow
     ok, missing = configured(env)
@@ -169,18 +199,32 @@ def run(env=None, allow=None, store=None, bucket=None, now=None, out=print, slee
     if there and B.latest(dest) is None:
         out("accounts backup: FAILED (a published backup exists but cannot be read with this passphrase, or its pointer is damaged). Nothing was read from the accounts store and nothing was written.")
         return {"state": "failed", "why": "latest_unreadable"}
+    base = load_baseline() if baseline == "file" else baseline
+    src = source_of(env)
+    def checks(man):
+        why = []
+        if man["records"] == 0: why.append("the store read back with no durable records")
+        if base is not None:
+            state, reasons = B.coverage(man, base)
+            if state != "verified": why += reasons
+        return why
     try:
-        res = B.export(store, dest, now=now, sleep=sleep)
+        res = B.export(store, dest, now=now, sleep=sleep, source=src, checks=checks)
     except Exception as e:
         out("accounts backup: FAILED (" + (getattr(e, "reason", None) or type(e).__name__) + "). The last published backup is untouched.")
         return {"state": "failed", "why": getattr(e, "reason", None) or type(e).__name__}
-    f = B.freshness(dest, now)
-    state = "held" if res.get("suspicious") else "published"
-    if state == "published" and not (f.get("ok") and f.get("id") == res["id"]):
+    f = B.freshness(dest, now, baseline=base, production=True)
+    state = "held" if res.get("suspicious") else ("published" if base is not None else "unverified")
+    if state != "held" and not (f.get("integrity") and f.get("fresh") and f.get("id") == res["id"]):
         out("accounts backup: FAILED (the new backup is saved but is not the one LATEST names and verifies)."); return {"state": "failed", "why": "not_latest"}
+    if state == "published" and not f.get("ok"):
+        out("accounts backup: FAILED (published, but it does not meet the approved baseline: " + str(f.get("why"))[:200] + ")."); return {"state": "failed", "why": "not_verified"}
     out(f"accounts backup: {state.upper()} {res['id']}: {res['records']} records in {len(res['parts'])} part(s), verified by reading back."
-        + (" Held for a person to look at: " + "; ".join(map(str, res["suspicious"]))[:300] if state == "held" else "") + " Counts only; no key or value is printed.")
-    return {"state": state, "id": res["id"], "records": res["records"], "families": res.get("families"), "excluded": res.get("excluded"), "suspicious": res.get("suspicious"), "window": res.get("window")}
+        + (" Held for a person to look at, and the last published backup is still the one in use: " + "; ".join(map(str, res["suspicious"]))[:300] if state == "held" else "")
+        + (" No baseline has been approved, so this is NOT yet a confirmed backup of the right store: run `propose`, check the counts, and commit the baseline." if state == "unverified" else "")
+        + (f" {res['unknown_keys']} keys in families nobody has classified were not copied." if res.get("unknown_keys") else "") + " Counts only; no key or value is printed.")
+    return {"state": state, "id": res["id"], "records": res["records"], "families": res.get("families"), "excluded": res.get("excluded"), "suspicious": res.get("suspicious"), "window": res.get("window"),
+            "unknown_keys": res.get("unknown_keys"), "coverage": f.get("coverage"), "source": f.get("source")}
 
 
 if __name__ == "__main__":
@@ -188,11 +232,21 @@ if __name__ == "__main__":
     if cmd == "backup":
         r = run()
         if os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write("state=" + r["state"] + "\n")
-        sys.exit(0 if r["state"] in ("inactive", "published") else 3)
+        sys.exit(0 if r["state"] in ("inactive", "published", "unverified") else 3)
     elif cmd == "freshness":
         ok, missing = configured(os.environ)
         if not ALLOW_PRODUCTION or not ok: print("accounts backup: INACTIVE. There is no backup to be fresh."); sys.exit(0)
         dest = SealedBucket(WorkerBucket(os.environ.get("ACCOUNTS_BACKUP_STORE") or "https://api.maplefm.gg", os.environ["INBOX_PULL_KEY"]), os.environ["ACCOUNTS_BACKUP_PASSPHRASE"])
-        f = B.freshness(dest); print("accounts backup freshness:", json.dumps({k: f.get(k) for k in ("ok", "why", "age_h", "id")})); sys.exit(0 if f.get("ok") else 3)
+        f = B.freshness(dest, baseline=load_baseline(), production=True)
+        print("accounts backup freshness:", json.dumps({k: f.get(k) for k in ("ok", "why", "age_h", "id", "integrity", "fresh", "source", "coverage", "restore", "unclassified_keys")})); sys.exit(0 if f.get("ok") else 3)
+    elif cmd == "propose":
+        ok, missing = configured(os.environ)
+        if not ALLOW_PRODUCTION or not ok: print("accounts backup: INACTIVE. There is no backup to propose a baseline from."); sys.exit(0)
+        dest = SealedBucket(WorkerBucket(os.environ.get("ACCOUNTS_BACKUP_STORE") or "https://api.maplefm.gg", os.environ["INBOX_PULL_KEY"]), os.environ["ACCOUNTS_BACKUP_PASSPHRASE"])
+        man = B.latest(dest)
+        if not man: print("accounts backup: no published backup to propose a baseline from."); sys.exit(3)
+        man, _ = B.load_verified(dest, man["id"])
+        print("Proposed baseline (counts and one-way marks only). Check each count against what you expect, fill in \"approved\" with the date and who, and commit it as tools/accounts-backup-baseline.json:")
+        print(json.dumps(propose(man), indent=1)); sys.exit(0)
     else:
         print(__doc__); sys.exit(4)

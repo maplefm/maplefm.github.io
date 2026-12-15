@@ -25,7 +25,7 @@ Rules that cannot be switched off
 """
 import io, os, re, json, gzip, time, base64, hashlib, calendar
 
-FORMAT, VERSION = "clubfm-kv-backup", 1
+FORMAT, VERSION = "clubfm-kv-backup", 2          # 2 (Stage 4): every field required, a "source" field, strict types
 PART = 1000                  # records per part file
 PAGE = 1000                  # the store's own maximum page size
 EXPIRY_MARGIN = 300          # seconds: a record expiring this soon is treated as already gone
@@ -77,21 +77,26 @@ def family(key):
     return "?", "unknown", UNKNOWN
 
 
-# Stage 3 (Dec 15 2026): an unknown family is copied so nothing irreplaceable is lost, with one exception. A key whose
-# name says it is sign-in or secret material (a session, token, code, nonce, password and the like) is never copied,
-# even when its family is not in the table: short-lived security state does not belong in a backup, and it is better
-# to lose such a record than to keep a copy of it. It is counted in the manifest, by count only.
+# Stage 4 (Dec 15 2026): a key in a family this table does not name is NOT copied. Its value is never read. Stage 3
+# copied such keys "so nothing is lost"; that collected member data nobody had looked at, and being sealed does not
+# make collecting it right. Now an unknown key is counted (a count only, no name and no value), the run says so, and
+# the monitor reports coverage as incomplete until a person adds the family to the table above as durable or not.
+# A key whose name says sign-in or secret material is counted separately, so a leak of that kind stands out.
 _STRONG = re.compile(r"sess(ion)?s?(?![a-z])|token|secret|\botp\b|nonce|csrf|passw(or)?d|cookie|auth|login|signin|credential", re.I)
 _WHOLE = re.compile(r"(^|[:_\-.])(tok|code|codes|pw|key|keys|apikey|otp|pin)([:_\-.]|$)", re.I)
 def looks_sensitive(key):
     fam = key.split(":", 1)[0] if ":" in key else key
     return bool(_STRONG.search(fam) or _WHOLE.search(fam))
-def exported(cls): return cls in (DURABLE, UNKNOWN)      # unknown is copied so nothing irreplaceable is lost...
-def restorable(cls): return cls == DURABLE               # ...but only known durable families are written back by default
+def exported(cls): return cls == DURABLE                 # only families a person has classified as durable are ever read
+def restorable(cls): return cls == DURABLE
 
 
 MANIFEST_FIELDS = {"format", "version", "id", "status", "started", "finished", "records", "parts", "content_sha256", "families", "excluded",
-                   "unknown_keys", "window", "consistency", "previous", "suspicious"}
+                   "unknown_keys", "window", "consistency", "previous", "suspicious", "source"}
+WINDOW_FIELDS = {"added", "removed", "changed", "vanished", "lapsed", "list_pages"}
+PART_FIELDS = {"name", "records", "bytes", "sha256"}
+CONSISTENCY = "not a point-in-time snapshot: see window"
+EXCLUDED_KEYS = {SECRET, EPHEMERAL, DERIVED, UNKNOWN, "unknown_sensitive_name"}
 
 
 class BackupInvalid(Exception):
@@ -138,7 +143,7 @@ def _list_all(store, sleep):
         if pages > 100000: raise ExportFailed("list", "the listing never completed")
 
 
-def export(store, dest, now=None, backup_id=None, sleep=time.sleep, dry=False):
+def export(store, dest, now=None, backup_id=None, sleep=time.sleep, dry=False, source=None, checks=None):
     """One export. Returns the manifest (and writes nothing when dry). Raises ExportFailed and leaves LATEST alone
     when anything goes wrong; a half-written backup has no manifest and is never used."""
     t0 = time.time() if now is None else now
@@ -150,15 +155,14 @@ def export(store, dest, now=None, backup_id=None, sleep=time.sleep, dry=False):
     for key in sorted(first):
         pre, purpose, cls = family(key)
         if not exported(cls):
-            excluded[cls] = excluded.get(cls, 0) + 1; continue
-        if cls == UNKNOWN and looks_sensitive(key):
-            excluded["unknown_sensitive_name"] = excluded.get("unknown_sensitive_name", 0) + 1; continue
+            c = "unknown_sensitive_name" if cls == UNKNOWN and looks_sensitive(key) else cls
+            excluded[c] = excluded.get(c, 0) + 1; continue          # counted; the value is never read
         val = _retry(lambda k=key: store.get(k), "get", sleep)
         if val is None: vanished += 1; continue          # expired or deleted between the listing and the read
         recs[key] = _record(key, val, first[key][0], first[key][1])
     # a second listing: what came, went or changed while the first pass was running
     second, _ = _list_all(store, sleep)
-    added = [k for k in second if k not in first and exported(family(k)[2]) and not (family(k)[2] == UNKNOWN and looks_sensitive(k))]
+    added = [k for k in second if k not in first and exported(family(k)[2])]
     removed = [k for k in recs if k not in second]
     changed = [k for k in recs if k in second and (second[k][0], second[k][1]) != (first[k][0], first[k][1])]
     for key in sorted(added):
@@ -189,10 +193,10 @@ def export(store, dest, now=None, backup_id=None, sleep=time.sleep, dry=False):
     prev = latest(dest)
     man = {"format": FORMAT, "version": VERSION, "id": bid, "status": "complete", "started": _now_iso(t0), "finished": _now_iso(t1),
            "records": len(keys), "parts": parts, "content_sha256": whole.hexdigest(), "families": counts, "excluded": excluded,
-           "unknown_keys": sum(1 for k in keys if family(k)[2] == UNKNOWN),
+           "unknown_keys": excluded.get(UNKNOWN, 0) + excluded.get("unknown_sensitive_name", 0),
            "window": {"added": len(added), "removed": len(removed), "changed": len(changed), "vanished": vanished, "lapsed": len(lapsed), "list_pages": pages},
-           "consistency": "not a point-in-time snapshot: see window", "previous": (prev or {}).get("id")}
-    man["suspicious"] = suspicious(prev, man)
+           "consistency": CONSISTENCY, "previous": (prev or {}).get("id"), "source": source}
+    man["suspicious"] = suspicious(prev, man) + [str(x)[:300] for x in (checks(man) if checks else [])]
     if dry: return man
     for name, blob in blobs:
         _retry(lambda n=name, b=blob: dest.put(base + n, b), "save_part", sleep)
@@ -215,10 +219,16 @@ def suspicious(prev, man):
     out = []
     pf, nf = prev.get("families") or {}, man.get("families") or {}
     for pre, n in pf.items():
-        if family(pre)[2] != DURABLE or n < 5: continue
-        if nf.get(pre, 0) < n * (1 - SUSPICIOUS_DROP): out.append(f"{pre} fell from {n} to {nf.get(pre, 0)}")
-    if prev.get("records", 0) >= 20 and man["records"] < prev["records"] * (1 - SUSPICIOUS_DROP):
+        if pre == "?" or family(pre)[2] != DURABLE: continue
+        now_n = nf.get(pre, 0)
+        # Stage 4: a family that existed and is gone is always a reason, however small it was. Below 5 a percentage means
+        # nothing, so small families are judged on disappearing, not on shrinking.
+        if now_n == 0: out.append(f"{pre} had {n} and now has none")
+        elif n >= 5 and now_n < n * (1 - SUSPICIOUS_DROP): out.append(f"{pre} fell from {n} to {now_n}")
+    if prev.get("records", 0) > 0 and man["records"] == 0: out.append(f"records fell from {prev['records']} to none")
+    elif prev.get("records", 0) >= 20 and man["records"] < prev["records"] * (1 - SUSPICIOUS_DROP):
         out.append(f"records fell from {prev['records']} to {man['records']}")
+    if prev.get("source") != man.get("source"): out.append("the source is not the one the last backup came from")
     return out
 
 
@@ -233,6 +243,64 @@ def latest(dest):
 
 
 _ID = re.compile(r"^[0-9A-Za-z_.-]{1,64}$")
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+
+def _count(x): return type(x) is int and x >= 0            # an int and nothing that merely equals one: True is not 1 here
+
+def _when(x):
+    if type(x) is not str or not _TIME.match(x): return None
+    try: return calendar.timegm(time.strptime(x, "%Y-%m-%dT%H:%M:%SZ"))
+    except Exception: return None
+
+def check_manifest(man, backup_id, now=None):
+    """Every field this version writes must be there, of exactly the right type, and agree with the others.
+    Returns (started, finished) as times. Raises BackupInvalid. Reads nothing and writes nothing."""
+    bad = lambda why: BackupInvalid("manifest_invalid", why)
+    if type(man) is not dict: raise bad("not an object")
+    if type(man.get("format")) is not str or man["format"] != FORMAT: raise bad("format")
+    v = man.get("version")
+    if type(v) is not int: raise bad("version is not a whole number")
+    if v != VERSION: raise BackupInvalid("version_unsupported", str(v))
+    if type(man.get("status")) is not str or man["status"] != "complete": raise BackupInvalid("incomplete", str(man.get("status"))[:20])
+    missing = sorted(MANIFEST_FIELDS - set(man)); extra = sorted(set(man) - MANIFEST_FIELDS)
+    if missing: raise bad("missing field: " + missing[0])
+    if extra: raise bad("unknown field")
+    if type(man["id"]) is not str or not _ID.match(man["id"]) or man["id"] != backup_id: raise bad("id")
+    started, finished = _when(man["started"]), _when(man["finished"])
+    if started is None: raise bad("started")
+    if finished is None: raise bad("finished")
+    if finished < started: raise bad("finished before started")
+    if finished - started > 6 * 3600: raise bad("took longer than a backup can")
+    if now is not None and started > now + 600: raise bad("started in the future")
+    if not _count(man["records"]): raise bad("records")
+    if type(man["content_sha256"]) is not str or not _HEX64.match(man["content_sha256"]): raise bad("content_sha256")
+    parts = man["parts"]
+    if type(parts) is not list or not parts or len(parts) > 100000: raise bad("parts")
+    total = 0
+    for i, p in enumerate(parts):
+        if type(p) is not dict or set(p) != PART_FIELDS or p["name"] != "part-%05d.jsonl.gz" % (i + 1) or not _count(p["records"]) or not _count(p["bytes"]) \
+           or type(p["sha256"]) is not str or not _HEX64.match(p["sha256"]) or p["records"] > PART:
+            raise bad("part entry")
+        total += p["records"]
+    if total != man["records"]: raise bad("parts do not add up to records")
+    if len(parts) != max(1, -(-man["records"] // PART)): raise bad("wrong number of parts for the record count")
+    fam = man["families"]
+    if type(fam) is not dict or any(type(k) is not str or not _count(n) or n == 0 for k, n in fam.items()): raise bad("families")
+    if any(k not in FAMILIES for k in fam): raise bad("families names a family this version does not know")
+    if any(FAMILIES[k][1] != DURABLE for k in fam): raise bad("families counts records that are never exported")
+    if sum(fam.values()) != man["records"]: raise bad("families do not add up to records")
+    ex = man["excluded"]
+    if type(ex) is not dict or any(k not in EXCLUDED_KEYS or not _count(n) for k, n in ex.items()): raise bad("excluded")
+    if not _count(man["unknown_keys"]) or man["unknown_keys"] != ex.get(UNKNOWN, 0) + ex.get("unknown_sensitive_name", 0): raise bad("unknown_keys")
+    w = man["window"]
+    if type(w) is not dict or set(w) != WINDOW_FIELDS or any(not _count(x) for x in w.values()): raise bad("window")
+    if man["consistency"] != CONSISTENCY: raise bad("consistency")
+    if man["previous"] is not None and (type(man["previous"]) is not str or not _ID.match(man["previous"]) or man["previous"] == man["id"]): raise bad("previous")
+    if type(man["suspicious"]) is not list or any(type(x) is not str or len(x) > 300 for x in man["suspicious"]) or len(man["suspicious"]) > 100: raise bad("suspicious")
+    src = man["source"]
+    if src is not None and (type(src) is not dict or set(src) != {"account", "namespace"} or any(type(x) is not str or not re.match(r"^[0-9a-f]{16}$", x) for x in src.values())): raise bad("source")
+    return started, finished
 
 def load_verified(dest, backup_id, now=None):
     """Reads a whole backup into memory and checks every part of it. Returns (manifest, records). Raises
@@ -243,24 +311,13 @@ def load_verified(dest, backup_id, now=None):
     if raw is None: raise BackupInvalid("manifest_missing")
     try: man = json.loads(raw.decode("utf-8"))
     except Exception: raise BackupInvalid("manifest_invalid", "not JSON")
-    if not isinstance(man, dict) or man.get("format") != FORMAT: raise BackupInvalid("manifest_invalid", "format")
-    if man.get("version") != VERSION: raise BackupInvalid("version_unsupported", str(man.get("version")))
-    if man.get("status") != "complete": raise BackupInvalid("incomplete", str(man.get("status")))
-    # the manifest is exactly the fields this version writes: a field it does not know is a reason to stop, not to guess
-    extra = sorted(set(man) - MANIFEST_FIELDS)
-    if extra: raise BackupInvalid("manifest_invalid", "unknown field")
-    parts = man.get("parts")
-    if not isinstance(parts, list) or not parts or not isinstance(man.get("records"), int) or not isinstance(man.get("content_sha256"), str) \
-       or man.get("id") != backup_id or not isinstance(man.get("started"), str):
-        raise BackupInvalid("manifest_invalid", "fields")
-    try: started = calendar.timegm(time.strptime(man["started"], "%Y-%m-%dT%H:%M:%SZ"))
-    except Exception: raise BackupInvalid("manifest_invalid", "started")
+    started, finished = check_manifest(man, backup_id, now)
+    parts = man["parts"]
     whole, recs, seen, last = hashlib.sha256(), [], set(), None
     for i, p in enumerate(parts):
-        if not isinstance(p, dict) or p.get("name") != "part-%05d.jsonl.gz" % (i + 1) or not isinstance(p.get("records"), int) or not isinstance(p.get("sha256"), str):
-            raise BackupInvalid("manifest_invalid", "part entry")
         blob = dest.get(base + p["name"])
         if blob is None: raise BackupInvalid("part_missing", p["name"])
+        if len(blob) != p["bytes"]: raise BackupInvalid("size", p["name"])
         if _sha(blob) != p["sha256"]: raise BackupInvalid("checksum", p["name"])
         try: text = gzip.decompress(blob).decode("utf-8")
         except Exception: raise BackupInvalid("truncated", p["name"])
@@ -287,6 +344,13 @@ def load_verified(dest, backup_id, now=None):
             seen.add(r["k"]); last = r["k"]; whole.update((ln + "\n").encode()); recs.append(r)
     if len(recs) != man["records"]: raise BackupInvalid("count", "total")
     if whole.hexdigest() != man["content_sha256"]: raise BackupInvalid("checksum", "content")
+    # what the manifest says about the content must be what the content is, not just add up on its own
+    actual = {}
+    for r in recs:
+        pre, _, cls = family(r["k"])
+        if not exported(cls): raise BackupInvalid("record_invalid", "a record of a kind that is never exported")
+        actual[pre] = actual.get(pre, 0) + 1
+    if actual != man["families"]: raise BackupInvalid("manifest_invalid", "families do not match the records")
     return man, recs
 
 
@@ -301,17 +365,13 @@ def _same(cur, r):
     return True, "same"
 
 
-def restore(dest, backup_id, target, now=None, apply=False, families=None, include_unknown=False, limit=None, sleep=time.sleep):
+def restore(dest, backup_id, target, now=None, apply=False, families=None, limit=None, sleep=time.sleep):
     """Compares a verified backup with a target store and, only if apply=True, writes what differs.
 
     Returns a report. Always verifies first: an invalid backup raises BackupInvalid before the target is read for
     writing, and the report of a refused restore is never produced. `limit` stops after that many writes (used to
     rehearse an interrupted restore); run it again and it finishes."""
     now = time.time() if now is None else now
-    # Stage 3: unknown families are never restored wholesale. A person names each family to bring back, by its prefix.
-    if include_unknown is True or isinstance(include_unknown, str): raise ValueError("include_unknown must name the key families to restore, as a list of prefixes; a blanket yes is not accepted")
-    unknown_ok = tuple(sorted(str(x) for x in (include_unknown or []) if isinstance(x, str) and x.endswith(":") and len(x) > 1))
-    if include_unknown and len(unknown_ok) != len(list(include_unknown)): raise ValueError("each unknown family is named by its prefix ending in a colon")
     man, recs = load_verified(dest, backup_id, now)          # raises: zero writes on any invalid backup
     rep = {"backup": backup_id, "applied": bool(apply), "inspected": 0, "written": 0, "same": 0, "would_write": 0,
            "skipped_expired": 0, "skipped_expiring": 0, "skipped_family": 0, "manual": [], "why": {"missing": 0, "value": 0, "expiration": 0, "metadata": 0},
@@ -321,12 +381,7 @@ def restore(dest, backup_id, target, now=None, apply=False, families=None, inclu
         rep["inspected"] += 1; in_backup.add(r["k"])
         pre, purpose, cls = family(r["k"])
         if families is not None and pre not in families: rep["skipped_family"] += 1; continue
-        if not restorable(cls):
-            if cls == UNKNOWN and unknown_ok and r["k"].startswith(unknown_ok) and not looks_sensitive(r["k"]): pass
-            else:
-                rep["skipped_family"] += 1
-                if cls == UNKNOWN: rep["manual"].append({"key_family": "?", "why": "unknown key family: a person decides"})
-                continue
+        if not restorable(cls): rep["skipped_family"] += 1; continue          # cannot happen in a verified backup; kept as a second lock
         if r["exp"] is not None:
             if r["exp"] <= now: rep["skipped_expired"] += 1; continue            # it was meant to lapse; it stays gone
             if r["exp"] <= now + EXPIRY_MARGIN: rep["skipped_expiring"] += 1; continue
@@ -391,15 +446,54 @@ def prune(dest, keep_daily=30, keep_monthly=12):
     return removed
 
 
-def freshness(dest, now=None, max_age_h=30):
-    """For monitoring: is there a verified, published backup, and how old is it. Never says healthy without proof."""
+def coverage(man, baseline):
+    """Does this backup hold what an approved baseline says the store must hold. Returns (state, reasons).
+    state is "verified", "incomplete" or "unverified" (no baseline has been approved). Never guesses a number."""
+    if baseline is None: return "unverified", ["no baseline has been approved"]
+    why = []
+    if type(baseline) is not dict or set(baseline) != {"source", "min_records", "families", "approved"}: return "incomplete", ["the baseline is not in the approved form"]
+    if type(baseline["approved"]) is not str or not baseline["approved"].strip(): why.append("the baseline has not been approved by a person")
+    if baseline["source"] != man.get("source") or man.get("source") is None: why.append("the source is not the approved one")
+    if not _count(baseline["min_records"]) or baseline["min_records"] < 1: why.append("the baseline has no minimum record count")
+    elif man["records"] < baseline["min_records"]: why.append("fewer records than the approved minimum")
+    fam = baseline["families"] if type(baseline["families"]) is dict else {}
+    if not fam: why.append("the baseline names no family")
+    for pre, least in fam.items():
+        if pre not in FAMILIES or FAMILIES[pre][1] != DURABLE or not _count(least) or least < 1: why.append("the baseline names a family or a minimum that is not valid")
+        elif man["families"].get(pre, 0) < least: why.append(f"{pre} is below its approved minimum")
+    if man["unknown_keys"]: why.append(f"{man['unknown_keys']} keys in families nobody has classified were not copied")
+    return ("incomplete" if why else "verified"), why
+
+
+def freshness(dest, now=None, max_age_h=30, baseline=None, production=False, allow_empty=False):
+    """For monitoring. Five separate answers, and "ok" only when every one that applies is good:
+         integrity   the published backup verifies end to end
+         fresh       it is under max_age_h old
+         source      it came from the approved store ("match", "mismatch", or "unknown" with no baseline)
+         coverage    "verified", "incomplete", or "unverified" when no baseline has been approved
+         restore     "not rehearsed": this function cannot know, and never says ready
+       A production backup is never ok without an approved baseline. An empty backup is never ok unless the caller
+       says an empty store is expected."""
     now = time.time() if now is None else now
+    out = {"ok": False, "integrity": False, "fresh": False, "source": "unknown", "coverage": "unverified", "restore": "not rehearsed"}
     man = latest(dest)
-    if not man: return {"ok": False, "why": "no published backup"}
-    try: load_verified(dest, man["id"])
-    except BackupInvalid as e: return {"ok": False, "why": "the published backup does not verify: " + e.reason}
-    age = (now - calendar.timegm(time.strptime(man["finished"], "%Y-%m-%dT%H:%M:%SZ"))) / 3600
-    return {"ok": age <= max_age_h, "why": "fresh" if age <= max_age_h else "stale", "age_h": round(age, 1), "id": man["id"], "records": man["records"]}
+    if not man: out["why"] = "no published backup"; return out
+    try: man, recs = load_verified(dest, man.get("id") if isinstance(man, dict) else None)
+    except BackupInvalid as e: out["why"] = "the published backup does not verify: " + e.reason; return out
+    out["integrity"] = True
+    age = (now - _when(man["finished"])) / 3600
+    out.update({"fresh": 0 <= age <= max_age_h or (-0.2 < age < 0), "age_h": round(age, 1), "id": man["id"], "records": man["records"]})
+    state, reasons = coverage(man, baseline)
+    out["coverage"] = state; out["unclassified_keys"] = man["unknown_keys"]
+    if baseline is not None: out["source"] = "match" if isinstance(baseline, dict) and baseline.get("source") == man.get("source") and man.get("source") is not None else "mismatch"
+    why = []
+    if not out["fresh"]: why.append("stale")
+    if man["records"] == 0 and not allow_empty: why.append("the backup is empty")
+    if production and state != "verified": why.append("coverage " + state + ": " + reasons[0])
+    if not production and baseline is not None and state != "verified": why.append("coverage " + state + ": " + reasons[0])
+    out["ok"] = not why
+    out["why"] = "fresh" + (" and verified" if state == "verified" else ", coverage unverified") if not why else "; ".join(why)
+    return out
 
 
 def activate():

@@ -3,7 +3,7 @@ No network, no Cloudflare, no real record. Any failed check, or any crash, exits
 
   python3 tests/kvbackup.py            # everything, including the 10,000 record run
 """
-import os, sys, json, gzip, time, base64, hashlib, copy, traceback
+import os, sys, io, json, gzip, time, base64, hashlib, copy, traceback
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import kvbackup as B
@@ -147,43 +147,50 @@ def main():
         ok(f"B: {name}: refused ({want}) with zero writes", reason == want and writes == 0 and len(t.d) == 0, (reason, writes))
     def setman(bk, fn):
         man = json.loads(bk.d["backups/b1/manifest.json"]); fn(man); bk.d["backups/b1/manifest.json"] = json.dumps(man).encode()
+    def fixsize(bk, i):               # the tamperer also corrects the recorded size, so the check under test is the one that has to object
+        setman(bk, lambda x: x["parts"][i].__setitem__("bytes", len(bk.d["backups/b1/" + x["parts"][i]["name"]])))
     case("invalid checksum in the manifest (the reviewer's case)", lambda bk, m: setman(bk, lambda x: x.__setitem__("content_sha256", "0" * 64)), "checksum")
     case("invalid part checksum", lambda bk, m: setman(bk, lambda x: x["parts"][0].__setitem__("sha256", "f" * 64)), "checksum")
     case("missing manifest", lambda bk, m: bk.d.pop("backups/b1/manifest.json"), "manifest_missing")
     case("manifest that is not JSON", lambda bk, m: bk.d.__setitem__("backups/b1/manifest.json", b"{oops"), "manifest_invalid")
     case("manifest of the wrong kind", lambda bk, m: setman(bk, lambda x: x.__setitem__("format", "something-else")), "manifest_invalid")
     case("manifest with a field this version does not write", lambda bk, m: setman(bk, lambda x: x.__setitem__("sha256", "0" * 64)), "manifest_invalid")
-    case("incorrect total record count", lambda bk, m: setman(bk, lambda x: x.__setitem__("records", x["records"] + 1)), "count")
-    case("incorrect part record count", lambda bk, m: setman(bk, lambda x: x["parts"][1].__setitem__("records", 5)), "count")
+    case("incorrect total record count", lambda bk, m: setman(bk, lambda x: x.__setitem__("records", x["records"] + 1)), "manifest_invalid")
+    case("incorrect part record count", lambda bk, m: setman(bk, lambda x: x["parts"][1].__setitem__("records", 5)), "manifest_invalid")
+    def fewer(bk, m):                 # a part file with one line fewer than its entry says, size and checksum corrected
+        n = "backups/b1/part-00002.jsonl.gz"; tamper(bk, n, lambda b: regz(b, lambda t: b"\n".join(t.split(b"\n")[1:])))
+        setman(bk, lambda x: x["parts"][1].__setitem__("sha256", hashlib.sha256(bk.d[n]).hexdigest())); fixsize(bk, 1)
+    case("a part file holding fewer records than its entry says", fewer, "count")
+    case("a part file of a different size than its entry says", lambda bk, m: setman(bk, lambda x: x["parts"][0].__setitem__("bytes", x["parts"][0]["bytes"] + 1)), "size")
     def alter(bk, m):
         def swap(t):
             lines = t.decode().split("\n"); r = json.loads(lines[0]); r["v"] = base64.b64encode(b'{"name": "Hacker"}').decode(); lines[0] = B._line(r)
             return "\n".join(lines).encode()
-        tamper(bk, "backups/b1/part-00001.jsonl.gz", lambda b: regz(b, swap))
+        tamper(bk, "backups/b1/part-00001.jsonl.gz", lambda b: regz(b, swap)); fixsize(bk, 0)
     case("altered backup contents", alter, "checksum")
     def alter_resigned(bk, m):          # contents altered AND the part checksum fixed up to match: the content hash still catches it
         alter(bk, m); setman(bk, lambda x: x["parts"][0].__setitem__("sha256", hashlib.sha256(bk.d["backups/b1/part-00001.jsonl.gz"]).hexdigest()))
     case("altered contents with the part checksum re-made to match", alter_resigned, "checksum")
     def trunc(bk, m):
         n = "backups/b1/part-00002.jsonl.gz"; bk.d[n] = bk.d[n][:-40]
-        setman(bk, lambda x: x["parts"][1].__setitem__("sha256", hashlib.sha256(bk.d[n]).hexdigest()))
+        setman(bk, lambda x: x["parts"][1].__setitem__("sha256", hashlib.sha256(bk.d[n]).hexdigest())); fixsize(bk, 1)
     case("truncated compressed data", trunc, "truncated")
     def badlast(bk, m):
         n = "backups/b1/part-%05d.jsonl.gz" % len(m["parts"])
         tamper(bk, n, lambda b: regz(b, lambda t: t[:-30] + b"\n"))
-        setman(bk, lambda x: x["parts"][-1].__setitem__("sha256", hashlib.sha256(bk.d[n]).hexdigest()))
+        setman(bk, lambda x: x["parts"][-1].__setitem__("sha256", hashlib.sha256(bk.d[n]).hexdigest())); fixsize(bk, len(m["parts"]) - 1)
     case("corrupted final record", badlast, "record_invalid")
     def resign(bk, fn):
         """rewrites part 1's lines with fn, then re-makes every checksum, so only the deeper checks can object"""
         n = "backups/b1/part-00001.jsonl.gz"
         lines = gzip.decompress(bk.d[n]).decode().split("\n")[:-1]; lines = fn(lines)
         bk.d[n] = gzip.compress(("\n".join(lines) + "\n").encode(), mtime=0)
-        man = json.loads(bk.d["backups/b1/manifest.json"]); man["parts"][0]["sha256"] = hashlib.sha256(bk.d[n]).hexdigest(); man["parts"][0]["records"] = len(lines)
+        man = json.loads(bk.d["backups/b1/manifest.json"]); man["parts"][0]["sha256"] = hashlib.sha256(bk.d[n]).hexdigest(); man["parts"][0]["records"] = len(lines); man["parts"][0]["bytes"] = len(bk.d[n])
         h = hashlib.sha256(); total = 0
         for p in man["parts"]:
             for ln in gzip.decompress(bk.d["backups/b1/" + p["name"]]).decode().split("\n")[:-1]: h.update((ln + "\n").encode()); total += 1
         man["content_sha256"] = h.hexdigest(); man["records"] = total; bk.d["backups/b1/manifest.json"] = json.dumps(man).encode()
-    case("duplicate keys, checksums all consistent", lambda bk, m: resign(bk, lambda L: L[:1] + L[:1] + L[1:]), "duplicate_key")
+    case("duplicate keys, checksums all consistent", lambda bk, m: resign(bk, lambda L: L[:1] + L[:1] + L[2:]), "duplicate_key")
     def badschema(L):
         r = json.loads(L[0]); r["extra"] = 1; return [B._line(r)] + L[1:]
     case("invalid record schema, checksums all consistent", lambda bk, m: resign(bk, badschema), "record_invalid")
@@ -194,9 +201,119 @@ def main():
         def badexp(L, val=val):
             r = json.loads(L[0]); r["exp"] = val; return [B._line(r)] + L[1:]
         case(f"invalid expiration ({label})", lambda bk, m, f=badexp: resign(bk, f), "expiration_invalid")
-    case("unsupported backup format version", lambda bk, m: setman(bk, lambda x: x.__setitem__("version", 2)), "version_unsupported")
+    case("unsupported backup format version (a later one)", lambda bk, m: setman(bk, lambda x: x.__setitem__("version", B.VERSION + 1)), "version_unsupported")
+    case("unsupported backup format version (the one before)", lambda bk, m: setman(bk, lambda x: x.__setitem__("version", B.VERSION - 1)), "version_unsupported")
     case("incomplete multipart backup: a part is missing", lambda bk, m: bk.d.pop("backups/b1/part-00002.jsonl.gz"), "part_missing")
     case("manifest marked as not complete", lambda bk, m: setman(bk, lambda x: x.__setitem__("status", "writing")), "incomplete")
+    # ============================================================== Stage 4: the manifest, field by field (the reviewer's findings first)
+    def mcase(name, change, want="manifest_invalid", n=20):
+        src = synth(n); m, bk = backup(src); t = KV()
+        setman(bk, change); reason, writes = refused(bk, "b1", t)
+        ok(f"M: {name}: refused with zero writes", reason in ((want,) if isinstance(want, str) else want) and writes == 0 and len(t.d) == 0, (reason, writes))
+    s20 = synth(20); m20, b20 = backup(s20); t20 = KV(); B.restore(b20, "b1", t20, now=NOW, apply=True, sleep=nosleep)
+    ok("M: the reviewer's setup: 20 generated records give 14 durable ones, and a valid backup restores all 14", m20["records"] == 14 and t20.writes == 14)
+    mcase("REVIEWER 1: finished removed", lambda x: x.pop("finished"))
+    mcase("REVIEWER 2: families removed", lambda x: x.pop("families"))
+    mcase("REVIEWER 3: version is the Boolean true", lambda x: x.__setitem__("version", True))
+    for f in sorted(B.MANIFEST_FIELDS):
+        mcase(f"field '{f}' omitted", lambda x, f=f: x.pop(f), ("manifest_invalid", "incomplete", "version_unsupported"))
+    WRONG = {"null": None, "true": True, "false": False, "a number": 7, "a decimal": 2.0, "a string": "x", "an empty string": "", "a list": [], "an object": {}}
+    valid_as = {"previous": {"null", "a string"}, "source": {"null"}, "suspicious": {"a list"}, "excluded": {"an object"}}       # the values each field may legitimately take
+    n_types = 0
+    for f in sorted(B.MANIFEST_FIELDS):
+        for label, val in WRONG.items():
+            if label in valid_as.get(f, ()): continue
+            src = synth(20); m, bk = backup(src)
+            if json.loads(bk.d["backups/b1/manifest.json"])[f] == val and type(json.loads(bk.d["backups/b1/manifest.json"])[f]) is type(val): continue
+            t = KV(); setman(bk, lambda x, f=f, val=val: x.__setitem__(f, val)); reason, writes = refused(bk, "b1", t); n_types += 1
+            if not (reason in ("manifest_invalid", "incomplete", "version_unsupported") and writes == 0): ok(f"M: field '{f}' set to {label}: refused with zero writes", False, (reason, writes))
+    ok(f"M: every field set to each wrong type in turn ({n_types} cases): all refused with zero writes", n_types > 130 and not any(n.startswith("M: field '") and "set to" in n for n in fails), n_types)
+    mcase("version as the decimal 2.0, which equals 2", lambda x: x.__setitem__("version", float(B.VERSION)))
+    mcase("version as the text \"2\"", lambda x: x.__setitem__("version", str(B.VERSION)))
+    mcase("records as the Boolean true", lambda x: x.__setitem__("records", True))
+    mcase("finished earlier than started", lambda x: x.__setitem__("finished", "2026-12-14T09:00:00Z"))
+    mcase("started as a date with no time", lambda x: x.__setitem__("started", "2026-12-14"))
+    mcase("finished as a time that does not exist", lambda x: x.__setitem__("finished", "2026-13-45T25:61:00Z"))
+    mcase("finished as a number of seconds", lambda x: x.__setitem__("finished", NOW))
+    mcase("a backup that claims to have taken a week", lambda x: x.__setitem__("finished", "2026-12-21T10:00:00Z"))
+    mcase("started far in the future", lambda x: (x.__setitem__("started", "2031-01-01T00:00:00Z"), x.__setitem__("finished", "2031-01-01T00:00:01Z")))
+    mcase("families that add up but name the wrong families", lambda x: x.__setitem__("families", {"acct:": x["records"]}))
+    mcase("families that do not add up to records", lambda x: x["families"].__setitem__("acct:", x["families"]["acct:"] + 1))
+    mcase("families naming a kind of record that is never exported", lambda x: (x["families"].__setitem__("code:", 1), x["families"].__setitem__("acct:", x["families"]["acct:"] - 1)))
+    mcase("families naming a family this version does not know", lambda x: (x["families"].__setitem__("zzz:", 1), x["families"].__setitem__("acct:", x["families"]["acct:"] - 1)))
+    mcase("a family count that is negative", lambda x: x["families"].__setitem__("acct:", -1))
+    mcase("a family count that is a Boolean", lambda x: x["families"].__setitem__("acct:", True))
+    mcase("unknown_keys that disagrees with what was left out", lambda x: x.__setitem__("unknown_keys", 3))
+    mcase("families carrying the Stage 3 unknown bucket", lambda x: (x["families"].__setitem__("?", 1), x["families"].__setitem__("acct:", x["families"]["acct:"] - 1)))
+    mcase("excluded naming a class that does not exist", lambda x: x["excluded"].__setitem__("mystery", 1))
+    mcase("window missing a count", lambda x: x["window"].pop("lapsed"))
+    mcase("window with an extra entry", lambda x: x["window"].__setitem__("note", 1))
+    mcase("consistency statement changed", lambda x: x.__setitem__("consistency", "a perfect snapshot"))
+    mcase("previous pointing at itself", lambda x: x.__setitem__("previous", "b1"))
+    mcase("a part entry with an extra field", lambda x: x["parts"][0].__setitem__("note", 1))
+    mcase("a part entry with a checksum that is not a checksum", lambda x: x["parts"][0].__setitem__("sha256", "abc"))
+    mcase("more parts than the record count needs", lambda x: x["parts"].append({"name": "part-00002.jsonl.gz", "records": 0, "bytes": 20, "sha256": "0" * 64}))
+    mcase("a source that is not two fingerprints", lambda x: x.__setitem__("source", {"account": "my real account", "namespace": "x"}))
+    mcase("suspicious as text instead of a list", lambda x: x.__setitem__("suspicious", "none"))
+    # a manifest and LATEST pointer that verify, then compare-only: nothing is read from the target before the backup is proven
+    class Trip(KV):
+        def get_full(self, k): raise AssertionError("the target was read before the backup was verified")
+    src = synth(20); m, bk = backup(src); setman(bk, lambda x: x.pop("finished"))
+    try: B.restore(bk, "b1", Trip(), now=NOW, apply=True, sleep=nosleep); r = "ACCEPTED"
+    except B.BackupInvalid: r = "refused first"
+    except AssertionError: r = "target touched"
+    ok("M: an invalid backup is refused before the target is even read", r == "refused first", r)
+
+    # ============================================================== Stage 4: empty, wrong-source and incomplete backups
+    FP = {"account": "a" * 16, "namespace": "b" * 16}
+    def base_for(man, **kw): return dict({"source": man["source"], "min_records": max(1, int(man["records"] * 0.9)), "families": {k: max(1, int(v * 0.9)) for k, v in man["families"].items() if k != "?"}, "approved": "2026-12-15 by the owner (synthetic)"}, **kw)
+    e = KV(); me_, be = backup(e); f = B.freshness(be, NOW + 60)
+    ok("E: REVIEWER 4: a first backup of an empty store is not healthy", f["ok"] is False and f["integrity"] is True and f["records"] == 0 and "empty" in f["why"], f)
+    ok("E: an intentionally empty test store can be declared, and only then is it healthy", B.freshness(be, NOW + 60, allow_empty=True)["ok"] is True)
+    ok("E: an empty backup is never healthy for production, declared or not", B.freshness(be, NOW + 60, allow_empty=True, production=True)["ok"] is False)
+    s = synth(400); m1 = B.export(s, (bk := Bucket()), now=NOW, backup_id="d1", sleep=nosleep, source=FP)
+    f = B.freshness(bk, NOW + 60, production=True)
+    ok("E: initial activation with no approved baseline: fresh and intact, but coverage unverified, so not healthy", f["ok"] is False and f["integrity"] and f["fresh"] and f["coverage"] == "unverified" and f["source"] == "unknown" and f["restore"] == "not rehearsed", f)
+    bl = base_for(m1); f = B.freshness(bk, NOW + 60, production=True, baseline=bl)
+    ok("E: with an approved baseline from the same source: fresh and verified", f["ok"] is True and f["coverage"] == "verified" and f["source"] == "match" and "verified" in f["why"], f)
+    ok("E: monitoring can tell fresh-but-unverified from fresh-and-verified", B.freshness(bk, NOW + 60)["why"] == "fresh, coverage unverified" and f["why"] == "fresh and verified")
+    other = B.export(s, (bo := Bucket()), now=NOW, backup_id="d1", sleep=nosleep, source={"account": "a" * 16, "namespace": "c" * 16})
+    f = B.freshness(bo, NOW + 60, production=True, baseline=bl)
+    ok("E: a perfect backup of the wrong namespace is not healthy", f["ok"] is False and f["integrity"] and f["source"] == "mismatch" and f["coverage"] == "incomplete", f)
+    nosrc = B.export(s, (bn := Bucket()), now=NOW, backup_id="d1", sleep=nosleep)
+    ok("E: a backup that does not say where it came from cannot satisfy a baseline", B.freshness(bn, NOW + 60, production=True, baseline=dict(bl, source=None))["ok"] is False)
+    def after(change, src_fp=FP):
+        s2 = synth(400); bk2 = Bucket(); B.export(s2, bk2, now=NOW, backup_id="d1", sleep=nosleep, source=FP); change(s2)
+        return B.export(s2, bk2, now=NOW + 86400, backup_id="d2", sleep=nosleep, source=src_fp), bk2
+    m2, bk2 = after(lambda kv: kv.d.clear())
+    ok("E: an established store that is suddenly empty: held, and the last good backup stays published", m2["suspicious"] and m2["records"] == 0 and B.latest(bk2)["id"] == "d1", m2["suspicious"])
+    f = B.freshness(bk2, NOW + 86400 + 60, production=True, baseline=bl)
+    ok("E: and monitoring still reports the last verified one, now 24 hours old", f["id"] == "d1" and f["age_h"] == 24.0, f)
+    m2, bk2 = after(lambda kv: [kv.d.pop(k) for k in list(kv.d) if k.startswith("watcher:")])
+    ok("E: a whole major family missing: held", any("watcher:" in x and "none" in x for x in m2["suspicious"]) and B.latest(bk2)["id"] == "d1", m2["suspicious"])
+    sm = KV(); [sm.seed(k, "v") for k in ("acct:1", "acct:2", "earn:1", "settings:1", "alerts:1")]; bks = Bucket(); B.export(sm, bks, now=NOW, backup_id="s1", sleep=nosleep)
+    del sm.d["earn:1"]; ms = B.export(sm, bks, now=NOW + 86400, backup_id="s2", sleep=nosleep)
+    ok("E: a small store (5 records) losing one whole family: held. Stage 3 ignored families under 5 and stores under 20", any("earn:" in x for x in ms["suspicious"]) and B.latest(bks)["id"] == "s1", ms["suspicious"])
+    m2, bk2 = after(lambda kv: [kv.d.pop(k) for k in list(kv.d) if B.family(k)[2] == B.DURABLE])
+    ok("E: a store left with only temporary records: held, nothing durable to publish", m2["records"] == 0 and m2["suspicious"] and B.latest(bk2)["id"] == "d1")
+    def only_unknown(kv):
+        for k in list(kv.d): kv.d.pop(k)
+        for i in range(50): kv.seed("zzznew:%d" % i, "x")
+    m2, bk2 = after(only_unknown)
+    ok("E: a store left with only unclassified records: nothing copied, held", m2["families"] == {} and m2["records"] == 0 and m2["unknown_keys"] == 50 and m2["suspicious"] and B.latest(bk2)["id"] == "d1", m2["suspicious"])
+    ok("E: and such a backup can never meet a baseline", B.coverage(m2, bl)[0] == "incomplete")
+    m2, bk2 = after(lambda kv: [kv.d.pop(k) for k in sorted(k for k in kv.d if k.startswith("acct:"))[:60]])
+    ok("E: a large unexplained reduction (half the accounts): held", any("acct:" in x for x in m2["suspicious"]) and B.latest(bk2)["id"] == "d1", m2["suspicious"])
+    m2, bk2 = after(lambda kv: None, src_fp={"account": "a" * 16, "namespace": "c" * 16})
+    ok("E: the same data arriving from a different namespace than yesterday: held", any("source" in x for x in m2["suspicious"]) and B.latest(bk2)["id"] == "d1", m2["suspicious"])
+    held = B.export(synth(400), (bh := Bucket()), now=NOW, backup_id="h1", sleep=nosleep, source=FP, checks=lambda man: ["no approved baseline"])
+    ok("E: a caller's own check can hold a first backup: saved and verified, not published", held["suspicious"] == ["no approved baseline"] and B.latest(bh) is None and B.load_verified(bh, "h1")[0]["records"] == held["records"])
+    for label, b in (("a baseline with no minimum", dict(bl, min_records=0)), ("a baseline naming no family", dict(bl, families={})), ("a baseline with an invented family", dict(bl, families={"zzz:": 5})), ("a baseline missing its approval line", {k: v for k, v in bl.items() if k != "approved"})):
+        ok(f"E: {label} verifies nothing", B.coverage(m1, b)[0] == "incomplete")
+    # restoring a backup whose links no longer hold together is reported, never called ready
+    s = synth(100); [s.d.pop(k) for k in list(s.d) if k.startswith("watcher:")][:0]; m, bk = backup(s); t = KV(); rep = B.restore(bk, "b1", t, now=NOW, apply=True, sleep=nosleep)
+    ok("E: a restore whose accounts name scanners that have no link record says so in numbers", rep["relationships"]["account_scanners_without_link"] > 0, rep["relationships"])
+
     s, m, bk, t = fresh(); reason, writes = refused(bk, "../b1", t)
     ok("B: a backup id that is not a plain name is refused with zero writes", reason == "bad_id" and writes == 0, reason)
     # the backup changes between verification and restoration
@@ -243,29 +360,38 @@ def main():
     t.seed("acct:newer", json.dumps({"id": "newer", "watchers": []})); t.seed("code:999", "1", expiration=NOW + 60)
     rep = B.restore(bk, "b1", t, now=NOW, apply=True, sleep=nosleep)
     ok("extra: a durable key the backup lacks is reported for a person and never deleted", rep["target_only"] == 1 and "acct:newer" in t.d and t.deletes == 0 and rep["manual_count"] == 1, rep["manual"])
-    kv = synth(30); kv.seed("mystery:1", "what is this"); kv.seed("zz-new-feature:7", "?")
-    m, bk = backup(kv); t = KV(); rep = B.restore(bk, "b1", t, now=NOW, apply=True, sleep=nosleep)
-    ok("unknown family: copied into the backup so nothing is lost, counted, not restored by default", m["unknown_keys"] == 2 and "mystery:1" not in t.d and rep["skipped_family"] == 2 and rep["manual_count"] == 2, (m["unknown_keys"], rep["manual"]))
-    # Stage 3: no blanket yes. A person names the family; an unnamed unknown family stays out.
-    for bad in (True, "mystery:", ["mystery"], [":"], [5]):
-        t2 = KV(); err = ""
-        try: B.restore(bk, "b1", t2, now=NOW, apply=True, include_unknown=bad, sleep=nosleep)
-        except ValueError as e: err = str(e)
-        ok(f"unknown family: a blanket or malformed request ({bad!r}) is refused with zero writes", err != "" and t2.writes == 0, err)
-    rep = B.restore(bk, "b1", t, now=NOW, apply=True, include_unknown=["mystery:"], sleep=nosleep)
-    ok("unknown family: restored only for the family a person names", t.d["mystery:1"][0] == b"what is this" and "zz-new-feature:7" not in t.d and rep["written"] == 1 and rep["skipped_family"] == 1, (rep["written"], sorted(k for k in t.d if not k.split(":")[0] in ("acct",))[:3]))
-    # Stage 3: an unknown family whose name says sign-in or secret material is never copied at all
-    kv = synth(30)
+    # Stage 4: a key family nobody has classified is counted and never copied. Its value is never even read.
+    class Watch(KV):
+        def __init__(self): super().__init__(); self.read = []
+        def get(self, k): self.read.append(k); return super().get(k)
+    kv = synth(30, Watch()); kv.seed("mystery:1", "what is this"); kv.seed("zz-new-feature:7", "member free text")
     for k in ("session:abc", "authcode:9", "login_nonce:z", "api-key:3", "tok:1", "pw:u1", "refresh_token:x", "csrf:9"): kv.seed(k, "s3cr3t-" + k)
-    kv.seed("monkey:1", "fine"); kv.seed("keyring:2", "fine"); kv.seed("codex:1", "fine")
     m, bk = backup(kv)
-    blob = b"".join(gzip.decompress(v) for n, v in bk.d.items() if n.endswith(".gz"))
-    ok("unknown and sign-in-like: none of eight such keys is copied, and no value of theirs is anywhere in the backup", m["excluded"].get("unknown_sensitive_name") == 8 and b"s3cr3t" not in blob and b"session:abc" not in blob, m["excluded"])
-    ok("unknown and harmless: still copied so nothing irreplaceable is lost", m["unknown_keys"] == 3 and b"monkey:1" in blob and b"keyring:2" in blob and b"codex:1" in blob, m["unknown_keys"])
-    t = KV(); err = ""
-    try: rep = B.restore(bk, "b1", t, now=NOW, apply=True, include_unknown=["session:", "monkey:"], sleep=nosleep)
-    except ValueError as e: err = str(e)
-    ok("unknown and sign-in-like: naming such a family at restore brings nothing back, since nothing of it was kept", err == "" and "monkey:1" in t.d and not any(k.startswith("session:") for k in t.d))
+    blob = b"".join(gzip.decompress(v) for n, v in bk.d.items() if n.endswith(".gz")) + bk.d["backups/b1/manifest.json"]
+    ok("unclassified family: counted, by count only", m["excluded"].get("unknown") == 2 and m["excluded"].get("unknown_sensitive_name") == 8 and m["unknown_keys"] == 10 and "?" not in m["families"], m["excluded"])
+    ok("unclassified family: no value was read from the store", not any(B.family(k)[2] != B.DURABLE for k in kv.read) and len(kv.read) > 0, [k for k in kv.read if B.family(k)[2] != B.DURABLE][:3])
+    ok("unclassified family: no name and no value of it is anywhere in the backup or its manifest", not any(x in blob for x in (b"mystery", b"zz-new-feature", b"what is this", b"member free text", b"s3cr3t", b"session:abc")))
+    t = KV(); rep = B.restore(bk, "b1", t, now=NOW, apply=True, sleep=nosleep)
+    ok("unclassified family: nothing of it is restored, and the known families all are", not any(B.family(k)[2] != B.DURABLE for k in t.d) and rep["written"] == m["records"])
+    FPu = {"account": "a" * 16, "namespace": "b" * 16}; mu = B.export(kv, (bu := Bucket()), now=NOW, backup_id="u1", sleep=nosleep, source=FPu)
+    blu = {"source": FPu, "min_records": 1, "families": {"acct:": 1}, "approved": "synthetic"}
+    fu = B.freshness(bu, NOW + 60, production=True, baseline=blu)
+    ok("unclassified family: monitoring says coverage is incomplete and how many keys, until a person classifies it", fu["ok"] is False and fu["coverage"] == "incomplete" and fu["unclassified_keys"] == 10 and "nobody has classified" in fu["why"], fu)
+    try: B.restore(bk, "b1", KV(), now=NOW, apply=True, include_unknown=["mystery:"], sleep=nosleep); err = ""
+    except TypeError as e: err = "refused"
+    ok("unclassified family: the Stage 3 option to restore one by name no longer exists", err == "refused")
+    # a hand-made backup that holds a record of an unclassified family is refused whole
+    def smuggle(bk_, m_):
+        n = "backups/b1/part-00001.jsonl.gz"; lines = gzip.decompress(bk_.d[n]).decode().splitlines()
+        lines.append(B._line(B._record("zzz:1", b"x", None, None))); lines.sort(key=lambda l: json.loads(l)["k"])
+        buf = io.BytesIO()
+        with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as g: g.write(("\n".join(lines) + "\n").encode())
+        bk_.d[n] = buf.getvalue(); man = json.loads(bk_.d["backups/b1/manifest.json"])
+        man["parts"][0].update({"sha256": hashlib.sha256(bk_.d[n]).hexdigest(), "records": len(lines), "bytes": len(bk_.d[n])}); man["records"] = len(lines)
+        man["families"]["acct:"] += 1; man["content_sha256"] = hashlib.sha256(("\n".join(lines) + "\n").encode()).hexdigest()
+        bk_.d["backups/b1/manifest.json"] = json.dumps(man).encode()
+    sm_, (ms_, bs_) = synth(20), (None, None); ms_, bs_ = backup(sm_); smuggle(bs_, ms_); ts_ = KV(); reason, writes = refused(bs_, "b1", ts_)
+    ok("unclassified family: a backup made by hand to carry one is refused with zero writes", reason in ("record_invalid", "manifest_invalid") and writes == 0, (reason, writes))
     # a hand-made backup that does contain a sign-in-like unknown key: still never written back
     kv2 = KV(); kv2.seed("acct:a", json.dumps({"id": "a", "watchers": []})); m2, bk2 = backup(kv2)
     ok("known security families are never copied: one-time codes stay out whatever is asked", "code:" not in "".join(sorted(m.get("families", {}))) and m["excluded"].get("security", 0) >= 0)

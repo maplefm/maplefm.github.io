@@ -48,8 +48,11 @@ jobs:
           try: prev = json.load(open(p))
           except Exception: prev = {}
           now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+          # "published" means verified against the approved baseline. "unverified" means a backup exists that nobody has
+          # yet confirmed is the right store with the expected contents: it is never reported as published or ok.
           rec = {"checked": now, "state": st, "last_published": now if st == "published" else prev.get("last_published"),
-                 "failed_in_a_row": 0 if st in ("published", "inactive") else int(prev.get("failed_in_a_row") or 0) + 1}
+                 "last_unverified": now if st == "unverified" else prev.get("last_unverified"),
+                 "failed_in_a_row": 0 if st in ("published", "inactive", "unverified") else int(prev.get("failed_in_a_row") or 0) + 1}
           json.dump(rec, open(p, "w"), indent=1)
           PY
           cd pub && git config user.name maplefm && git config user.email maplefm@users.noreply.github.com
