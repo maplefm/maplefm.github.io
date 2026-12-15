@@ -7214,7 +7214,17 @@
     var pr = new Promise(function (res) {
       var done = false, fin = function (d) { if (done) return; done = true; clearTimeout(to); if (WBOARD["p" + w] === pr) delete WBOARD["p" + w]; if (d) WBOARD[w] = d; res(d || null); };
       var to = setTimeout(function () { fin(null); }, 30000);
-      snapFetch(snapUrl(w)).then(function (j) { return j && Date.now() - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(fin, function () { fin(null); });
+      // Stage 5: note which of the server's boards this is. Without it the first switch to the other world asked the
+      // server "anything newer?", had no record of what it already held, and downloaded the same board a second time
+      // (about 1 MB sent, 6 MB to unpack for Zenith) right behind the switch, where it held up the next tap. The status
+      // is the same 1 KB check snapRefresh makes. It only counts when it describes the board just downloaded: stamped
+      // no earlier than the board and at most a minute after it (the server stamps it when the upload lands). Anything
+      // else leaves things as they were, and the first refresh downloads again.
+      var stp = CARD ? Promise.resolve(null) : fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+      snapFetch(snapUrl(w)).then(function (j) { return j && Date.now() - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(function (d) {
+        if (d && d.snapAt) stp.then(function (st) { if (st && st.at && !SNAP_SEEN[w] && st.at >= d.snapAt && st.at - d.snapAt <= 60e3) SNAP_SEEN[w] = st.at; });
+        fin(d);
+      }, function () { fin(null); });
     });
     WBOARD["p" + w] = pr; return pr;
   }
