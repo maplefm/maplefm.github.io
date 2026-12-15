@@ -1,5 +1,5 @@
 {
- "at": 1797238162,
+ "at": 1797312856,
  "review": [
   {
    "id": 10103,
@@ -173,35 +173,6 @@
      [
       "Green Mushroom Cap",
       15
-     ]
-    ],
-    "kill": []
-   },
-   "channels": 1,
-   "why": "fewer lines than the guide"
-  },
-  {
-   "id": 10514,
-   "n": "Faces in the Dark",
-   "guide": {
-    "need": [
-     [
-      "Cold Eye Tail",
-      30
-     ]
-    ],
-    "kill": [
-     [
-      "Cold Eye",
-      50
-     ]
-    ]
-   },
-   "stream": {
-    "need": [
-     [
-      "Cold Eye Tail",
-      30
      ]
     ],
     "kill": []
