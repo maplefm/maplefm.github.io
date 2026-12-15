@@ -12,7 +12,7 @@ const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\
 const opts = () => PHONE ? Object.assign({}, pw.devices["iPhone 13"]) : { viewport: { width: 1440, height: 900 } };
 const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan Lid", "Dark Cleave"];
 (async () => {
-  const b = await ENGINE.launch(), ctx = await b.newContext(opts());
+  const b = require("./fixture.cjs").attach(await ENGINE.launch()), ctx = await b.newContext(opts());
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" })); await local(ctx);
 
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
@@ -74,6 +74,8 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
     // rule is that one is never hidden by the price floor; when the whole item has under 5 listings there may be none.
     const listedAll = cl.steps.reduce((t, s) => t + s.asks.length, 0);
     ok("Pan Lid: a copy under base still shows its asking price" + (listedAll < 5 ? " (only " + listedAll + " Pan Lid listed right now)" : ""), under.some((s) => s.asks.length > 0) || listedAll < 5, listedAll + " listed");
+    // on controlled data the pack holds under-base copies, so the rule is really exercised there (Dec 15 2026)
+    if (require("./fixture.cjs").mode === "replay") ok("Pan Lid, controlled data: an under-base copy is listed and shows its price", under.some((s) => s.asks.length > 0), listedAll + " listed");
     plMarks = { b, n: under.length + over.length };
   }
   const wg = res.find((r) => r.n === "Work Gloves");

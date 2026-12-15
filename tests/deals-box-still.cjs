@@ -7,7 +7,7 @@ const pw = require("playwright"), fs = require("fs"), crypto = require("crypto")
 const PHONE = process.argv[2] === "phone", SHOT = process.argv[3];
 const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n + (note ? " | " + note : ""));
 (async () => {
-  const b = await pw.chromium.launch(), ctx = await b.newContext(PHONE ? Object.assign({}, pw.devices["iPhone 13"]) : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOT ? 2 : 1 });
+  const b = require("./fixture.cjs").attach(await pw.chromium.launch()), ctx = await b.newContext(PHONE ? Object.assign({}, pw.devices["iPhone 13"]) : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOT ? 2 : 1 });
   const KEY = "test-key", HASH = crypto.createHash("sha256").update("maplefm-club:" + KEY).digest("hex");
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
   await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css)/, (r) => {
