@@ -130,5 +130,7 @@ jobs:
           HC_PLATFORM: ${{ secrets.HC_PLATFORM }}
         run: |
           git show FETCH_HEAD:tools/heartbeat.py > /tmp/heartbeat.py 2>/dev/null || { echo "heartbeat: tool not on main yet"; exit 0; }
+          # the site's own published copy, read fresh: if a later run has reported since, this run sends nothing (Dec 15 2026)
+          mkdir -p /tmp/pub; git fetch -q origin live 2>/dev/null && git show FETCH_HEAD:data/watchdog.json > /tmp/pub/watchdog.json 2>/dev/null || rm -f /tmp/pub/watchdog.json
           python3 /tmp/heartbeat.py watchdog --verify watchdog --dir data
-          python3 /tmp/heartbeat.py platform --verify platform --dir data
+          python3 /tmp/heartbeat.py platform --verify platform --dir data --published /tmp/pub

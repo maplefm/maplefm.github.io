@@ -4,7 +4,7 @@ A ping says "this work was done and checked", never "this work started". Each ch
 HC_<CHECK>, holding that check's ping address. With no secret the check is INACTIVE: it sends nothing, says so, and
 is never reported as healthy. A failed or slow ping never fails the job it belongs to.
 
-  python3 tools/heartbeat.py CHECK --verify watchdog|platform|prices|vault [--dir DATA_DIR] [--require-saved]
+  python3 tools/heartbeat.py CHECK --verify watchdog|platform|prices|vault [--dir DATA_DIR] [--require-saved] [--published DIR]
   python3 tools/heartbeat.py CHECK --start            (optional start signal for a long job)
 
 Checks and what must be true before a success is sent
@@ -12,6 +12,14 @@ Checks and what must be true before a success is sent
   platform   the status file is that fresh AND says everything critical is fine (otherwise the failure signal goes)
   prices     the price file is under 30 minutes old and has rows
   vault      the backup's status file names yesterday or today, with rows and a checksum
+
+Three more rules, added Dec 15 2026:
+  no replay     the backup's status file must have been written by this run (under 30 minutes ago), so a file left
+                over from an earlier day can never be signalled again as today's success
+  no overtaking with --published DIR (a copy of the same file as the site now publishes it), a success is sent only
+                when that copy is no newer than what this job holds. A job that was delayed and finishes after a later
+                run has reported sends nothing: it cannot clear a problem the later run raised
+  fail closed   if the published copy cannot be read, a success is withheld; a failure signal is still sent
 
 Exit code is always 0 unless the arguments are wrong: monitoring must not break what it watches.
 The ping address is never printed, logged or written anywhere.
@@ -69,7 +77,24 @@ def _ts(v):
     return None
 
 
-def verify(kind, d, now=None):
+EVIDENCE = {"watchdog": "watchdog.json", "platform": "watchdog.json", "prices": "summary-public.json", "vault": "vault.json"}
+
+def _stamp(kind, d):
+    """When this copy of the evidence was made, as something two copies can be compared by. None if unreadable."""
+    try:
+        j = _load(d, EVIDENCE[kind])
+        if kind == "vault": return (str(j.get("day") or ""), str(j.get("sha") or "")) if j.get("day") else None
+        t = _ts(j.get("at")); return None if t is None else (t,)
+    except Exception: return None
+
+def overtaken(kind, d, published):
+    """'no', 'yes' (the published copy is newer than this job's) or 'unknown' (one of them cannot be read)."""
+    mine, pub = _stamp(kind, d), _stamp(kind, published)
+    if mine is None or pub is None: return "unknown"
+    return "yes" if pub[0] > mine[0] else "no"
+
+
+def verify(kind, d, now=None, wall=None):
     """(verdict, note). verdict is 'ok', 'bad' (checked, and it is not fine) or 'unknown' (could not check).
     Only 'ok' may send a success. 'bad' sends the failure signal. 'unknown' sends nothing: silence is the alarm."""
     now = time.time() if now is None else now
@@ -91,6 +116,8 @@ def verify(kind, d, now=None):
             return ("ok", f"{rows} rows, {age:.0f} minutes old") if -5 <= age <= 30 else ("bad", f"prices are {age:.0f} minutes old")
         if kind == "vault":
             v = _load(d, "vault.json"); day = str(v.get("day") or "")
+            written = (wall if wall is not None else time.time()) - os.path.getmtime(os.path.join(d, "vault.json"))
+            if written > 1800 or written < -300: return "unknown", "the status file was not written by this run"
             okdays = {time.strftime("%Y-%m-%d", time.gmtime(now - 86400 * i)) for i in (0, 1, 2)}
             if day not in okdays: return "bad", f"newest saved day is {day or 'missing'}"
             if not (isinstance(v.get("rows"), int) and v["rows"] > 0 and re.fullmatch(r"[0-9a-f]{40,64}", str(v.get("sha") or ""))): return "bad", "saved day has no rows or no checksum"
@@ -100,10 +127,16 @@ def verify(kind, d, now=None):
     return "unknown", "no such check"
 
 
-def report(check, kind, d, saved=True, now=None, **kw):
+def report(check, kind, d, saved=True, now=None, published=None, wall=None, **kw):
     """Verify, then signal. Returns (verdict, ping state). A result that was not saved is never a success."""
-    verdict, note = verify(kind, d, now)
+    verdict, note = verify(kind, d, now, wall)
     out = kw.get("out", print)
+    if verdict == "ok" and published is not None:
+        o = overtaken(kind, d, published)
+        if o != "no":
+            out(f"heartbeat {check}: WITHHELD (" + ("a later run has already reported; this older result says nothing about now" if o == "yes" else "could not confirm that no later run has reported") + "). No signal sent")
+            _, st = _address(check, os.environ if kw.get("env") is None else kw["env"], kw.get("hosts", HOSTS))
+            return "overtaken" if o == "yes" else "unknown", ("inactive" if st == "inactive" else "withheld")
     if verdict == "ok" and not saved: verdict, note = "bad", "the work was done but its result could not be saved"
     if verdict == "ok": return verdict, ping(check, "success", note, **kw)
     if verdict == "bad": return verdict, ping(check, "fail", note, **kw)
@@ -121,5 +154,5 @@ if __name__ == "__main__":
     kind = a[a.index("--verify") + 1]
     if kind not in ("watchdog", "platform", "prices", "vault"): print(__doc__); sys.exit(4)
     saved = os.environ.get("RESULT_SAVED", "1") == "1" if "--require-saved" in a else True
-    report(a[0], kind, d, saved=saved)
+    report(a[0], kind, d, saved=saved, published=(a[a.index("--published") + 1] if "--published" in a else None))
     sys.exit(0)
