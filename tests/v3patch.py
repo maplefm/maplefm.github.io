@@ -75,5 +75,15 @@ with _m.patch("json.load", lambda *a, **k: {"patches": [dict(P, items={"Setup:Fu
     added = ns["patch_items"](rows, kinds)
 ok("a name the game files hold with a curly apostrophe gets no stand-in", "Zelya's Bronze Statue" not in added and "Winter Snow Globe" in added and "Manhole Cover" in added and sum(1 for r in rows if "Bronze Statue" in r[0]) == 1, added)
 ok("the patch record no longer lists Zelya's statues as missing items", not [n for v in P["items"].values() for n in v if "Statue" in n])
+# Dec 15 2026: every game id in the patch record says where it stands. None is confirmed by the game files yet, so each
+# is either accepted by the owner or marked provisional, never both and never neither.
+ids = P.get("equipment_ids") or {}
+with_id = sorted(n for n, e in P["equipment"].items() if e.get("id"))
+ok("every new item that carries a game id is listed as accepted or provisional, once", sorted(ids.get("accepted", []) + ids.get("provisional", [])) == with_id and not set(ids.get("accepted", [])) & set(ids.get("provisional", [])), with_id)
+ok("a provisional id is marked on its own entry too, and only there", sorted(n for n, e in P["equipment"].items() if e.get("id_provisional")) == sorted(ids.get("provisional", [])))
+ok("Bardiche's id is provisional, not confirmed", "Bardiche" in ids.get("provisional", []) and "Bardiche" not in ids.get("accepted", []))
+ok("the record says no independent source confirms these ids", "no independent source" in ids.get("source", ""))
+wf = open(os.path.join(ROOT, ".github", "workflows", "itemdb.yml")).read() if "ROOT" in globals() else open(".github/workflows/itemdb.yml").read()
+ok("the item list rebuilds when the patch record changes", "tools/gamepatch.json" in wf.split("workflow_dispatch")[0] or "tools/gamepatch.json" in wf)
 print(f"\n{'all passed' if not fails else str(len(fails)) + ' failed'}")
 sys.exit(1 if fails else 0)
