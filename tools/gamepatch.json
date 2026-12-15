@@ -1321,6 +1321,7 @@
     },
     "Bardiche": {
      "id": 1412010,
+     "id_provisional": true,
      "kind": "Two-Handed Axe",
      "lv": 45,
      "str": 95,
@@ -1378,6 +1379,12 @@
      "lv": 24,
      "ATT": 42
     }
+   },
+   "equipment_ids": {
+    "source": "The ids are the ones the Partner's tool reads in the game and sends with each listing. The published game files (maplestory.io, Classic World 1 and 1.2) do not carry any of the seven yet, and the old Global ids at these numbers belong to other items, so no independent source confirms them.",
+    "accepted": ["Manhole Cover", "Kaiser", "Iron Truncheon", "Spiked Mace", "Ascetic Path", "Heavenpiercer"],
+    "provisional": ["Bardiche"],
+    "provisional_note": "Bardiche 1412010: not approved by the owner as confirmed (Dec 14 2026). It is kept so the Partner's Bardiche listings are not refused, and marked id_provisional. Do not describe it as confirmed, and compare it first when the game files publish. To withdraw it, delete its id line: the item goes back to a name-only entry."
    },
    "equipment_note": "Attack, defense, level and speed word as Nexon's notes give them. Slot counts, speed numbers and the three snowboards' level and attack are from the v3.0.0 client. No game id or NPC price yet; Firefly Earrings (party quest reward) was already in the item list.",
    "maps_better": [
