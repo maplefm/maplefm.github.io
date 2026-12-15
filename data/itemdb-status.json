@@ -1,6 +1,6 @@
 {
  "job": "itemdb",
- "updated": "2026-12-15T06:47:13Z",
+ "updated": "2026-12-15T09:26:27Z",
  "runs": [
   {
    "run": "49472355676.1",
@@ -21,6 +21,16 @@
    "commit": "a33b0f2113",
    "items": 7623,
    "changed": false
+  },
+  {
+   "run": "49507252339.1",
+   "slot": "itemdb:2026-12-15",
+   "trigger": "pump",
+   "finished": "2026-12-15T09:26:27Z",
+   "result": "unchanged",
+   "commit": "0aecfc4ce2",
+   "items": 7623,
+   "changed": false
   }
  ],
  "slots": {
@@ -29,16 +39,22 @@
    "finished": "2026-12-15T06:47:13Z",
    "trigger": "github-schedule",
    "run": "49481834466.1"
+  },
+  "itemdb:2026-12-15": {
+   "result": "unchanged",
+   "finished": "2026-12-15T09:26:27Z",
+   "trigger": "pump",
+   "run": "49507252339.1"
   }
  },
  "duplicates_stopped": 0,
  "last_good": {
-  "run": "49481834466.1",
-  "slot": "itemdb:2026-12-14",
-  "trigger": "github-schedule",
-  "finished": "2026-12-15T06:47:13Z",
+  "run": "49507252339.1",
+  "slot": "itemdb:2026-12-15",
+  "trigger": "pump",
+  "finished": "2026-12-15T09:26:27Z",
   "result": "unchanged",
-  "commit": "a33b0f2113",
+  "commit": "0aecfc4ce2",
   "items": 7623,
   "changed": false
  }
