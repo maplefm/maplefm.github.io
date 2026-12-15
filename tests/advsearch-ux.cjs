@@ -3,7 +3,7 @@
 const pw = require("playwright"), devices = pw.devices, ENGINE = pw[process.argv[2] || "chromium"]; const fs = require("fs"); const R = require("path").join(__dirname, "..") + "/";
 const OUT = (process.env.OUT || require("os").tmpdir()) + "/"; const log = []; const ok = (n, c, note) => { log.push((c ? "ok   " : "FAIL ") + n + (note ? " | " + note : "")); };
 process.on("exit", () => { if (!log.printed) console.log(log.join("\n")); });
-(async () => { const b = await ENGINE.launch();
+(async () => { const b = require("./fixture.cjs").attach(await ENGINE.launch());
 const ctx = await b.newContext(Object.assign({}, devices["iPhone 13"]));
 await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));   // automated checks stay off classicrank.com's keyless API (Nov 19 2026)
 await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
@@ -53,6 +53,8 @@ const ts = await p.evaluate(() => [...document.querySelectorAll("#sres li .ax-li
 // Dec 10 2026: with few scanners on after the Dec 9 update no Work Gloves with crit were listed, and this failed every
 // check on every change. None listed is not a fault; each line is still checked on the Both view below, which has sales.
 ok("F every copy shows its line" + (ts.length ? "" : " (none listed right now)"), ts.every(t => /clean|slots used|Line unknown/.test(t)), ts.length + " rows; " + ts[0]);
+// on controlled data the pack holds such copies, so none listed is a fault there, never a reason to skip (Dec 15 2026)
+if (require("./fixture.cjs").mode === "replay") ok("F controlled data: Work Gloves with crit are listed, so the check above really ran", ts.length > 0, ts.length + " rows");
 await p.locator("#advbox .ax-seg button", { hasText: "Sales" }).tap(); await p.waitForTimeout(1200);
 const rS = await rows(); ok("F Sales shows sold copies only", rS.length === 0 || rS.every(t => /\bSold\b/i.test(t)), rS.length + " rows; " + (rS[0] || ""));
 await p.locator("#advbox .ax-seg button", { hasText: "Both" }).tap(); await p.waitForTimeout(1200);

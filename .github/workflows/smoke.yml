@@ -9,6 +9,13 @@ on:
 permissions:
   contents: read
 jobs:
+  # Dec 15 2026: the checks run as four jobs.
+  #   smoke        every page and every rule that does not depend on what the market holds right now
+  #   market       the four checks that used to need a lucky market, now on a recorded pack of the site's data
+  #                (tests/fixtures, tests/fixture.cjs): same commit, same answer. Plus controlled variations.
+  #   stability    speed and smoothness, apart, so a slow runner is told from a broken rule. Limits unchanged.
+  #   live-market  the same four market checks against the live market. It reports and never blocks: a thin market
+  #                is not a fault in the code.
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -87,15 +94,8 @@ jobs:
       - name: Item card popup opens and closes in place
         run: node tests/quickcard-ux.cjs
       # Search by stats used like a person on a phone: shipped once with a + button that piled "1 att" into the box
-      - name: Search by stats works when tapped and typed
-        run: node tests/advsearch-ux.cjs chromium
       # Nov 16: the Biggest mover showed Two-Handed Sword at 149K, built from scroll listings whose cut-off name was read as
       # the sword. What a strip, pick or badge shows must be what it opens, and only sure prices headline.
-      - name: Front page shows what it opens, sure prices only
-        run: |
-          node tests/frontdoor-ux.cjs chromium phone
-          node tests/frontdoor-ux.cjs chromium desktop
-          node tests/header-cls.cjs
       - name: Searches players type find the item meant
         run: |
           node tests/search-ux.cjs chromium phone
@@ -106,10 +106,6 @@ jobs:
           node tests/sitesearch-ux.cjs chromium desktop
       # Nov 25: scrolling the board felt choppy. Rows keep arriving while scrolling, icons load with their row, the Big
       # sales strip holds still during a scroll, and a card opens and closes back to the same place.
-      - name: Board scrolls smoothly, phone and desktop
-        run: |
-          node tests/smooth-ux.cjs chromium phone
-          node tests/smooth-ux.cjs chromium desktop
       # Nov 18: the Zenith world opened with its own economy. One button switches the board; Zenith scans never
       # reach Windia's prices, reports or Discord posts.
       - name: World button shows one world's prices
@@ -161,13 +157,6 @@ jobs:
         run: node tests/six-roll.mjs
       - name: Fast lane read gives the same documents as before, reading a small part of the hour
         run: node --experimental-sqlite tests/fast-lane-reads.mjs
-      - name: Price by stat on the card (once per line, game names, floors, Listed now and Sold, box filter)
-        run: |
-          node tests/price-by-stat-ux.cjs chromium desktop
-          node tests/price-by-stat-ux.cjs chromium phone
-          node tests/deals-box-still.cjs desktop
-          node tests/deals-box-still.cjs phone
-          node tests/patch-items.cjs
       - name: Every Price by stat box, picked, lists its own copies tagged with it (never empty, never more than it counts)
         run: LOCAL=1 STRICT=1 ITEMS="Emerald Earrings,Blue Sauna Robe,Red Viper,Pan Lid,Black Napoleon" node tests/pbs-box-sweep.cjs
       - name: Mega Deals on failed or base copies are checked against the board's grade table
@@ -208,8 +197,6 @@ jobs:
         run: python3 tests/gap-end.py
       - name: Payout audit fixes (hover pay for equipment only, one person on two scanners)
         run: python3 tests/pay-fixes.py
-      - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
-        run: node tests/speed-budget.cjs
       - name: Windia and Zenith switch in the page, no reload
         run: |
           node tests/worlds-switch.cjs chromium desktop
@@ -217,11 +204,6 @@ jobs:
           node tests/market-worlds-ux.cjs chromium
           node tests/item-world-ux.cjs chromium
       # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
-      - name: Discord links land on their listing, in their world
-        run: |
-          node tests/links-worker.mjs
-          node tests/link-landing-ux.cjs chromium desktop
-          node tests/link-landing-ux.cjs chromium phone
       # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working
       - name: Partner links keep working
         run: node tests/partner-links.cjs
@@ -271,3 +253,140 @@ jobs:
           print("pages missing a canonical link:", bad or "none")
           sys.exit(1 if bad else 0)
           PY
+  market:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: One retry for a page that does not finish loading
+        # runner network blips timed out page.goto four times on Nov 29. GitHub refuses NODE_OPTIONS through
+        # $GITHUB_ENV ("Can't store NODE_OPTIONS", Dec 4 2026: the retry never loaded), so a node on PATH adds it
+        run: |
+          d="$RUNNER_TEMP/node-retry"; mkdir -p "$d"
+          printf '#!/bin/sh\nexec "%s" --require "%s" "$@"\n' "$(command -v node)" "$GITHUB_WORKSPACE/tests/goto-retry.cjs" > "$d/node"
+          chmod +x "$d/node"; echo "$d" >> "$GITHUB_PATH"
+      - name: Browser
+        # Nov 11: the Azure apt mirror stalled and --with-deps hung the whole job on apt. The runner image
+        # already carries Chromium's libraries, so download the browser alone and only reach for apt if it
+        # cannot launch.
+        run: |
+          npm i --no-save playwright@1.48.2
+          npx playwright install chromium
+          if node -e "require('playwright').chromium.launch().then(b=>b.close()).catch(e=>{console.error(e.message);process.exit(1)})"; then
+            echo "chromium launches without apt"
+          else
+            timeout -k 10 600 sudo -E env "PATH=$PATH" npx playwright install-deps chromium
+          fi
+      - name: Search by stats works when tapped and typed
+        env:
+          FIXTURE: market-a
+        run: node tests/advsearch-ux.cjs chromium
+      - name: Price by stat on the card (once per line, game names, floors, Listed now and Sold, box filter)
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/price-by-stat-ux.cjs chromium desktop
+          node tests/price-by-stat-ux.cjs chromium phone
+          node tests/deals-box-still.cjs desktop
+          node tests/deals-box-still.cjs phone
+          node tests/patch-items.cjs
+      - name: Discord links land on their listing, in their world
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/links-worker.mjs
+          node tests/link-landing-ux.cjs chromium desktop
+          node tests/link-landing-ux.cjs chromium phone
+      - name: Front page shows what it opens, sure prices only
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/frontdoor-ux.cjs chromium phone
+          node tests/frontdoor-ux.cjs chromium desktop
+          node tests/header-cls.cjs
+      - name: Controlled market variations (empty, one, several, 300, missing fields, expired, other world)
+        env:
+          FIXTURE: market-a
+        run: node tests/market-variants.cjs
+      - name: The pack replays the same every time, and a page read it cannot answer fails
+        run: node tests/fixture-selftest.cjs
+  stability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: One retry for a page that does not finish loading
+        # runner network blips timed out page.goto four times on Nov 29. GitHub refuses NODE_OPTIONS through
+        # $GITHUB_ENV ("Can't store NODE_OPTIONS", Dec 4 2026: the retry never loaded), so a node on PATH adds it
+        run: |
+          d="$RUNNER_TEMP/node-retry"; mkdir -p "$d"
+          printf '#!/bin/sh\nexec "%s" --require "%s" "$@"\n' "$(command -v node)" "$GITHUB_WORKSPACE/tests/goto-retry.cjs" > "$d/node"
+          chmod +x "$d/node"; echo "$d" >> "$GITHUB_PATH"
+      - name: Browser
+        # Nov 11: the Azure apt mirror stalled and --with-deps hung the whole job on apt. The runner image
+        # already carries Chromium's libraries, so download the browser alone and only reach for apt if it
+        # cannot launch.
+        run: |
+          npm i --no-save playwright@1.48.2
+          npx playwright install chromium
+          if node -e "require('playwright').chromium.launch().then(b=>b.close()).catch(e=>{console.error(e.message);process.exit(1)})"; then
+            echo "chromium launches without apt"
+          else
+            timeout -k 10 600 sudo -E env "PATH=$PATH" npx playwright install-deps chromium
+          fi
+      - name: Board scrolls smoothly, phone and desktop
+        run: |
+          node tests/smooth-ux.cjs chromium phone
+          node tests/smooth-ux.cjs chromium desktop
+      - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
+        run: node tests/speed-budget.cjs
+  live-market:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: One retry for a page that does not finish loading
+        # runner network blips timed out page.goto four times on Nov 29. GitHub refuses NODE_OPTIONS through
+        # $GITHUB_ENV ("Can't store NODE_OPTIONS", Dec 4 2026: the retry never loaded), so a node on PATH adds it
+        run: |
+          d="$RUNNER_TEMP/node-retry"; mkdir -p "$d"
+          printf '#!/bin/sh\nexec "%s" --require "%s" "$@"\n' "$(command -v node)" "$GITHUB_WORKSPACE/tests/goto-retry.cjs" > "$d/node"
+          chmod +x "$d/node"; echo "$d" >> "$GITHUB_PATH"
+      - name: Browser
+        # Nov 11: the Azure apt mirror stalled and --with-deps hung the whole job on apt. The runner image
+        # already carries Chromium's libraries, so download the browser alone and only reach for apt if it
+        # cannot launch.
+        run: |
+          npm i --no-save playwright@1.48.2
+          npx playwright install chromium
+          if node -e "require('playwright').chromium.launch().then(b=>b.close()).catch(e=>{console.error(e.message);process.exit(1)})"; then
+            echo "chromium launches without apt"
+          else
+            timeout -k 10 600 sudo -E env "PATH=$PATH" npx playwright install-deps chromium
+          fi
+      - name: Live market · Search by stats works when tapped and typed
+        run: node tests/advsearch-ux.cjs chromium
+      - name: Live market · Price by stat on the card (once per line, game names, floors, Listed now and Sold, box filter)
+        run: |
+          node tests/price-by-stat-ux.cjs chromium desktop
+          node tests/price-by-stat-ux.cjs chromium phone
+          node tests/deals-box-still.cjs desktop
+          node tests/deals-box-still.cjs phone
+          node tests/patch-items.cjs
+      - name: Live market · Discord links land on their listing, in their world
+        run: |
+          node tests/links-worker.mjs
+          node tests/link-landing-ux.cjs chromium desktop
+          node tests/link-landing-ux.cjs chromium phone
+      - name: Live market · Front page shows what it opens, sure prices only
+        run: |
+          node tests/frontdoor-ux.cjs chromium phone
+          node tests/frontdoor-ux.cjs chromium desktop
+          node tests/header-cls.cjs

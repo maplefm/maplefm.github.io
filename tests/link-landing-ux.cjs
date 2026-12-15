@@ -58,7 +58,7 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
     link: window.fmLink ? window.fmLink() : null };
 }, [list, seller]);
 (async () => {
-  const b = await ENGINE.launch();
+  const b = require("./fixture.cjs").attach(await ENGINE.launch());
   // Windia's live board: a listing and a sale to link to
   const c0 = await b.newContext(); await quiet(c0); await local(c0);
   const p0 = await c0.newPage(); await p0.goto("https://maplefm.gg/", { waitUntil: "load" }); await ready(p0); await p0.waitForTimeout(3000);
@@ -140,7 +140,8 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   // failed Dec 11). A Zenith board with fresh listings and still nothing to pick fails as before.
   const zFresh = await zp.evaluate(() => { const now = Date.now(); let n = 0; window.fmD().list.forEach((i) => (i.buy || []).forEach((x) => { if (x.t > 0 && now - x.t < 2 * 864e5 && x.st !== "gone" && x.st !== "sold") n++; })); return n; });
   await z0.close();
-  if (!Z && !zFresh) ok("found a Zenith listing to link to", true, "skipped: no Zenith listing seen in the last 2 days");
+  if (!Z && !zFresh && require("./fixture.cjs").mode === "replay") ok("controlled data: a Zenith listing to link to", false, "the pack holds no Zenith listing, so the Zenith checks could not run");
+  else if (!Z && !zFresh) ok("found a Zenith listing to link to", true, "skipped: no Zenith listing seen in the last 2 days");
   else ok("found a Zenith listing to link to", !!Z, JSON.stringify(Z) + " (" + zFresh + " Zenith listings in 2 days)");
   if (Z) for (const [extra, name] of [["&w=zenith&ref=dc-mega-zenith", "Zenith link"], ["", "old link, no world"]]) {
     // the listing is live data: one that closed since it was picked would read as a wrong landing (Dec 1 2026), so

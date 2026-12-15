@@ -1,0 +1,192 @@
+{
+ "at": 1797308897140,
+ "note": "",
+ "entries": {
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/lifetime-public.json": {
+   "status": 200,
+   "type": "text/plain",
+   "file": "64b2faad9aba5ab5.gz",
+   "bytes": 345
+  },
+  "https://maplefm.gg/data/nx_prices.json": {
+   "status": 200,
+   "type": "application/json",
+   "file": "360860adac604f5d.gz",
+   "bytes": 2316
+  },
+  "https://maplefm.gg/data/mapnames.json": {
+   "status": 200,
+   "type": "application/json",
+   "file": "79eaf5af5183ba67.gz",
+   "bytes": 6670
+  },
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/names.json": {
+   "status": 200,
+   "type": "text/plain",
+   "file": "0c7d318ce4364a7f.gz",
+   "bytes": 252431
+  },
+  "https://maplefm.gg/download/version.json": {
+   "status": 200,
+   "type": "application/json",
+   "file": "edae10d54e36da39.gz",
+   "bytes": 6839
+  },
+  "https://api.maplefm.gg/me": {
+   "status": 200,
+   "type": "application/json",
+   "file": "cf00cda89946d373.gz",
+   "bytes": 18
+  },
+  "https://maplefm.gg/i/missing.json": {
+   "status": 200,
+   "type": "application/json",
+   "file": "1d298342ba498935.gz",
+   "bytes": 4579
+  },
+  "https://maplefm.gg/data/abbr.json": {
+   "status": 200,
+   "type": "application/json",
+   "file": "fc4dd92be109b26f.gz",
+   "bytes": 128581
+  },
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/itemguide.json": {
+   "status": 200,
+   "type": "text/plain",
+   "file": "f8100523d8b07b8e.gz",
+   "bytes": 390215
+  },
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json": {
+   "status": 200,
+   "type": "text/plain",
+   "file": "67ba94c5cd312801.gz",
+   "bytes": 1264962
+  },
+  "https://api.maplefm.gg/public/stats": {
+   "status": 200,
+   "type": "application/json",
+   "file": "0778ca4eed00b802.gz",
+   "bytes": 57
+  },
+  "https://api.maplefm.gg/public/scanners": {
+   "status": 200,
+   "type": "application/json",
+   "file": "d9f564172786c6ed.gz",
+   "bytes": 22
+  },
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/itemdb.json": {
+   "status": 200,
+   "type": "text/plain",
+   "file": "a3f9e69e7f66d8ac.gz",
+   "bytes": 344998
+  },
+  "https://api.maplefm.gg/public/popular": {
+   "status": 200,
+   "type": "application/json",
+   "file": "650f683d234fb45b.gz",
+   "bytes": 543
+  },
+  "https://api.maplefm.gg/data/snap-status": {
+   "status": 200,
+   "type": "application/json",
+   "file": "b60a3dc02d5ba714.gz",
+   "bytes": 56
+  },
+  "https://api.maplefm.gg/public/kofi-income": {
+   "status": 200,
+   "type": "application/json",
+   "file": "677d0b48b1649046.gz",
+   "bytes": 54
+  },
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/maintenance.json": {
+   "status": 200,
+   "type": "text/plain",
+   "file": "b2635c60ba7d54a0.gz",
+   "bytes": 793
+  },
+  "https://api.maplefm.gg/public/gone": {
+   "status": 200,
+   "type": "application/json",
+   "file": "9d16abd2c726e28b.gz",
+   "bytes": 2983
+  },
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/ranks.json": {
+   "status": 200,
+   "type": "text/plain",
+   "file": "ffe80987ce5396c9.gz",
+   "bytes": 108601
+  },
+  "https://api.maplefm.gg/data/snap": {
+   "status": 200,
+   "type": "application/json",
+   "file": "11c11f6b8f39d760.gz",
+   "bytes": 24280525
+  },
+  "https://api.maplefm.gg/data/fast": {
+   "status": 200,
+   "type": "application/json",
+   "file": "3829951bb926ac64.gz",
+   "bytes": 473012
+  },
+  "https://api.maplefm.gg/data/snap?w=zenith": {
+   "status": 200,
+   "type": "application/json",
+   "file": "e20e4d6765253990.gz",
+   "bytes": 5972268
+  },
+  "https://api.maplefm.gg/public/supporters": {
+   "status": 200,
+   "type": "application/json",
+   "file": "fe47ea7740c91635.gz",
+   "bytes": 62
+  },
+  "https://api.maplefm.gg/data/snap-status?w=zenith": {
+   "status": 200,
+   "type": "application/json",
+   "file": "1c1e0178fd62d6e5.gz",
+   "bytes": 46
+  },
+  "https://api.maplefm.gg/data/fast?world=zenith": {
+   "status": 200,
+   "type": "application/json",
+   "file": "b780286846d48157.gz",
+   "bytes": 2735
+  },
+  "https://api.maplefm.gg/market?world=Windia": {
+   "status": 200,
+   "type": "application/json",
+   "file": "9e741080c46039c0.gz",
+   "bytes": 8515
+  },
+  "https://maplefm.gg/data/mobs.json": {
+   "status": 200,
+   "type": "application/json",
+   "file": "cff4198baae71a07.gz",
+   "bytes": 10011
+  },
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/sprite/17.gif": {
+   "status": 200,
+   "type": "image/gif",
+   "file": "853ec8aef302e5ac.gz",
+   "bytes": 790
+  },
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/sprite/13.gif": {
+   "status": 200,
+   "type": "image/gif",
+   "file": "70242bddb8d3505b.gz",
+   "bytes": 4412
+  },
+  "https://api.maplefm.gg/market?world=Zenith": {
+   "status": 200,
+   "type": "application/json",
+   "file": "0ac8cebdea3f00dd.gz",
+   "bytes": 1096
+  },
+  "https://api.maplefm.gg/data/fast?club=1": {
+   "status": 200,
+   "type": "application/json",
+   "file": "27714a38e1604343.gz",
+   "bytes": 421787
+  }
+ }
+}
