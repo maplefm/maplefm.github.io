@@ -1,0 +1,15 @@
+{
+ "checked": "2026-12-15T05:38:42Z",
+ "runs_on_record": 7,
+ "collect": {
+  "finished": "2026-12-15T05:38:40Z",
+  "status": "collected",
+  "day": "2026-12-15",
+  "attempt": 1,
+  "needs_a_person": false
+ },
+ "note": null,
+ "last_delivered": null,
+ "waiting": 1,
+ "held": 40
+}
