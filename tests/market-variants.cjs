@@ -90,6 +90,7 @@ const card = async (p, name) => {
   for (const [label, c] of [["single", out[SINGLE]], ["multiple", M], ["large", out[LARGE]], ["missing fields", out[BARE]], ["a stack", Q], ["nothing fresh", O], ["fresh and older", F]])
     ok("one rule: " + label + ": the card's Cheapest now is the board's pick", agree(c), "card " + c.cheap + ", board " + c.bestL);
   ok("quantities: a stack of 10 for 40K is 4,000 each and beats a single at 5,000 on the board; the card shows the same listing as a stack of 10 for 40K", Q.bestS === "FxStack" && Q.bestU === 4000 && stackN(Q) === 10 && num(Q.cheap) === 40000, Q.bestL + " / " + Q.cheap + " / stack of " + stackN(Q));
+  ok("quantities: the price each is shown beside the stack's total (Stage 5)", /4,000 each/.test(Q.txt), (Q.txt.match(/Cheapest now[^\n]*\n+[^\n]+/) || [""])[0].replace(/\n+/g, " | "));
   ok("nothing seen in 2 hours: both show the lowest of the day, the 6 hour old 180K", O.bestS === "FxSix" && num(O.cheap) === 180000, O.bestL + " / " + O.cheap);
   ok("fresh and older: the 5 minute old 410K is shown, not the 4 hour old 400K, on both", F.bestS === "FxNow" && num(F.cheap) === 410000, F.bestL + " / " + F.cheap);
   ok("expired: the card and the board both show no cheapest now", out[EXPIRED].bestU == null && !/Cheapest now/.test(out[EXPIRED].txt) || out[EXPIRED].cheap == null, out[EXPIRED].bestL + " / " + out[EXPIRED].cheap);

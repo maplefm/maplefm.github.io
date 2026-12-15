@@ -499,7 +499,7 @@
       if (tk === "list" && Array.isArray(D0.list)) { for (var li = 0; li < D0.list.length; li++) { D0.list[li] = dec(D0.list[li]); if (li % 150 === 149) yield; } }
       else { D0[tk] = dec(D0[tk]); yield; }
     }
-    var d = D0; d.L = L; d.byName = {}; d.list.forEach(function (i) { d.byName[i.item] = i; if (Array.isArray(i.rolls)) i.rolls = i.rolls.filter(function (r) { return r && r.l; }); if (i._lad && typeof i._lad === "object" && Array.isArray(i.sales)) i._lad.at = (i.buy || []).length + "|" + i.sales.length + "|snap"; }); d.snap = true; d.snapAt = j.at;
+    var d = D0; d.L = L; d.byName = {}; d.list.forEach(function (i) { d.byName[i.item] = i; if (i.bestL && !i.bestAt) i.bestAt = j.at;   /* a board built before Dec 15 2026 carries no pick clock: its own build time stands in */ if (Array.isArray(i.rolls)) i.rolls = i.rolls.filter(function (r) { return r && r.l; }); if (i._lad && typeof i._lad === "object" && Array.isArray(i.sales)) i._lad.at = (i.buy || []).length + "|" + i.sales.length + "|snap"; }); d.snap = true; d.snapAt = j.at;
     return d;
   }
   function snapDecode(j) { var g = snapDecodeGen(j), r; do { r = g.next(); } while (!r.done); return r.value; }
@@ -1713,9 +1713,10 @@
       });
       // a listing priced at a small slice of the typical is almost always a misread (a quantity read as the price, a
       // stream frame caught mid-change): it stays in Where to buy, but never becomes Cheapest now
-      var floorU = it.typ > 0 ? it.typ * (it.equip ? 0.08 : 0.15) : 0;
-      var still = it.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && !(floorU && x.u < floorU) && !staleCheap(it, x, now); });
-      it.bestL = freshFirst(still, now);
+      // one rule, shared with the item card (Stage 5, Dec 15 2026). bestAt is the clock the pick was made on: the card
+      // uses the same clock, so a listing crossing the 2 hour line between two refreshes cannot split the two.
+      var still = nowEligible(it, now);
+      it.bestAt = now; it.bestL = freshFirst(still, now);
       it.best = it.bestL ? it.bestL.u : 0;
       // A deal needs a typical that rests on sales: 3+ in the last 3 days. Asking prices and a lone old sale don't count.
       var solid = it.basis === "24h" || it.basis === "3d";
@@ -1809,6 +1810,7 @@
   // A price the site states as a fact: 3+ sales, nothing flagged, not rough, not a lead. Anything else shows a range
   // or nothing in the places that headline a number (mover, Popular, NPC badge, Big sales, deals, bots).
   function firm(i) { return !!i && i.kind === "sale" && !i.check && !i.unreadTyp && i.conf !== "lead" && (i.salesN || 0) >= 3; }
+  window.fmCheapNow = function (n, at) { var i = D && D.byName[n]; if (!i) return null; var c = cheapestNow(i, at || i.bestAt || Date.now()); return c ? { u: c.u, q: c.q || 1, t: c.t, s: c.s } : null; };
   window.fmFirm = function (n) { return D ? firm(D.byName[n]) : null; };
 
   // ---------- top cards
@@ -3712,7 +3714,8 @@
   // price within 10 minutes, however many scanners saw it). Price by stack counts with these, so its numbers match.
   function buyList(i, S) {
     var seenS = {};
-    return (i.buy || []).filter(function (x) { if (S && !S.set.has(x)) return false; if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold" && !((MYSOLD[soldKey(x)] || 0) > x.t)) return false; if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
+    // one listing per shop, and it is that shop's cheapest: sorted here so that holds whatever order the list is in
+    return (i.buy || []).slice().sort(function (a, b) { return a.u - b.u || b.t - a.t; }).filter(function (x) { if (S && !S.set.has(x)) return false; if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold" && !((MYSOLD[soldKey(x)] || 0) > x.t)) return false; if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
   }
   function saleList(i, S) {
     var sOnce = {};
@@ -3862,6 +3865,30 @@
   // Cheapest now, fresh first (owner's call, Dec 4 2026): the cheapest listing seen in the last 2 hours; only when
   // nothing was seen that recently, the cheapest of the day, shown with its age. A copy last seen hours ago is
   // usually gone, so a fresh one wins over an older, cheaper one. The list comes in cheapest first.
+  // ONE rule for which listings can be "Cheapest now", used by the board and by the item card (Stage 5, Dec 15 2026).
+  // Before this there were three versions. The card built its own list with no floor, so a misread could be its
+  // headline while the board showed the real cheapest. A live update took the plain cheapest, so an older, cheaper
+  // listing could go back on the board's row while the card kept the fresh one. The build had the rule below.
+  // tests/cheapest-now-shared.cjs holds one case of each.
+  //   not counted: gone or sold; a chat listing; a price under a small slice of the typical (8% for equips, 15% for the
+  //   rest: almost always a quantity read as the price); a stale bargain (staleCheap above).
+  // S is the visitor's own pick of a stat or stack box on the card; the board passes none.
+  function floorOf(i) { return i && i.typ > 0 ? i.typ * (i.equip ? 0.08 : 0.15) : 0; }
+  function nowEligible(i, now, S) {
+    var floorU = floorOf(i);
+    return (i.buy || []).filter(function (x) { return (!S || S.set.has(x)) && x.st !== "gone" && x.st !== "sold" && !x.chat && !(floorU && x.u < floorU) && !staleCheap(i, x, now); })
+      .slice().sort(function (a, b) { return a.u - b.u || b.t - a.t; });
+  }
+  function cheapestNow(i, now, S) { now = now || Date.now(); return freshFirst(nowEligible(i, now, S), now); }
+  // why a listing that is up and priced under the pick is not the pick, in counts: for the note under the card's headline
+  function notCounted(i, now, S, pick) {
+    var floorU = floorOf(i), out = { floor: 0, stale: 0, older: 0 };
+    (i.buy || []).forEach(function (x) {
+      if ((S && !S.set.has(x)) || x.st === "gone" || x.st === "sold" || x.chat || x === pick || !pick || !(x.u < pick.u)) return;
+      if (floorU && x.u < floorU) out.floor++; else if (staleCheap(i, x, now)) out.stale++; else out.older++;
+    });
+    return out;
+  }
   function freshFirst(list, now) {
     now = now || Date.now();
     for (var k = 0; k < list.length; k++) if (now - list[k].t <= 2 * 36e5) return list[k];
@@ -5297,6 +5324,9 @@
     // stays, struck through, until enough players agree)
     var SSEL = statSel(i);
     var buyRows = buyList(i, SSEL);
+    // Stage 5: the card asks the same function the board does, on the clock the board's pick was made on, so the two
+    // cannot drift apart
+    var nowH = i.bestAt || Date.now(), cheap = cheapestNow(i, nowH, SSEL);
     // the card leads with Where to buy (owner's pick, Nov 28 2026: option A). Sorting is by its column headings, the
     // way a spreadsheet sorts: Price first, cheapest first, with shops whose room was read ahead of the rest
     // Two tabs, one list at a time (owner, Nov 30 2026): Where to buy, every time a card opens, and Recent sales. A
@@ -5320,10 +5350,18 @@
     var ls = el("div", "list lbuy");
     if (soldView) { ip.lastChild.hidden = true; ls.hidden = true; }
     var cheapest = buyRows.filter(function (x) { return !x.chat; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
+    // the highlighted row is the one the headline shows, when it is in the list (Stage 5); an equip priced clean keeps its own
+    if (!cleanTyp(i) && cheap && buyRows.indexOf(cheap) >= 0) cheapest = cheap;
     buyRows.slice(0, 40).forEach(function (x) { var r0 = listRow(i, x, "buy", LD); if (x === cheapest) r0.classList.add("cheap"); linkMark(i, x, r0, false); ls.appendChild(r0); });
     linkNote(i, ls, buyRows, false);
     if (!buyRows.length) { var e0 = el("div", "li"); e0.appendChild(el("small", null, "None up right now. Its price still counts trade chat and streams.")); ls.appendChild(e0); }
     else if (buyRows.length > 40) ls.appendChild(el("div", "li lmore", "Showing the first 40 of " + fmt(buyRows.length) + ". Sort by another column to see others."));
+    // Stage 5: a fresh listing far under what the item sells for is in this list but is never Cheapest now; say so, or
+    // the list and the headline look like they disagree. Older listings need no note: their rows are dimmed and dated.
+    if (!soldView && !cleanTyp(i) && cheap) {
+      var ncw = notCounted(i, nowH, SSEL, cheap);
+      if (ncw.floor) ls.insertBefore(el("div", "li ncnote", ncw.floor + (ncw.floor > 1 ? " listings here are" : " listing here is") + " priced far under what this sells for, which is almost always a misread, so " + (ncw.floor > 1 ? "they are" : "it is") + " not counted as Cheapest now."), ls.firstChild);
+    }
     ip.appendChild(ls);
     // Recent sales: closed below the listings, its newest sale on the button
     // Recent sales, in the same place as Where to buy when its tab is picked
@@ -5339,7 +5377,6 @@
     // Dec 15 2026: the same pick as the board and the guides (freshFirst): the lowest price seen in the last 2 hours, and
     // only when nothing is that fresh, the lowest of the day. A plain minimum showed a 3 hour old listing here while the
     // board showed a fresher, slightly dearer one for the same item.
-    var nowH = Date.now(), cheap = freshFirst(buyRows.filter(function (x) { return !x.chat && !staleCheap(i, x, nowH); }).slice().sort(function (a, b) { return a.u - b.u; }), nowH);
     // an equip priced clean (owner's call, Nov 30 2026): Cheapest now and Typical are both for a clean copy, and say so;
     // scrolled and failed copies are priced in Price by stat and listed in Where to buy with their tags
     if (cleanTyp(i)) {
@@ -5349,7 +5386,8 @@
       hstat("Typical · Clean", i.typ, null, "What a clean copy sells for: read in game, no scroll used. " + full);
     } else {
       // a stack sells whole: when the cheapest is a stack, Cheapest now is what that stack costs, and says so
-      if (cheap) { var cw = !(cheap.n > 1) && cheap.q > 1 && cheap.q < 50; hstat((cw ? "Cheapest now · stack of " + cheap.q : "Cheapest now") + " · " + ago(cheap.t), cw ? cheap.p : cheap.u, "good", "Last seen " + ago(cheap.t) + ". " + (cw ? short(cheap.u) + " each. " : "") + sname(cheap) + (where(cheap) ? ", " + where(cheap) : "")); }
+      if (cheap) { var cw = !(cheap.n > 1) && cheap.q > 1 && cheap.q < 50; var cv = cheap.u; if (cw) { cv = el("span"); cv.appendChild(money(cheap.p)); cv.appendChild(el("small", "each", " " + short(cheap.u) + " each")); }
+        hstat((cw ? "Cheapest now · stack of " + cheap.q : "Cheapest now") + " · " + ago(cheap.t), cv, "good", "Last seen " + ago(cheap.t) + ". " + (cw ? short(cheap.u) + " each. " : "") + sname(cheap) + (where(cheap) ? ", " + where(cheap) : "")); }
       // the three numbers (the owner OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
       // price under which it is a good buy. Items still on the old typical keep that one number.
       if (i.v2 && i.v2.live && i.typ) {
@@ -7269,10 +7307,11 @@
     });
     touched.forEach(function (i) {
       // Cheapest now, by the build's own rule: the cheapest shop listing still up, never a price at a small slice of typical
-      var floorU = i.typ > 0 ? i.typ * (i.equip ? 0.08 : 0.15) : 0;
-      var still = i.buy.filter(function (x) { return x.st !== "gone" && x.st !== "sold" && !x.chat && !(floorU && x.u < floorU) && !staleCheap(i, x, now); });
-      if (still[0] && still[0] !== i.bestL) {
-        i.bestL = still[0]; i.best = i.bestL.u;
+      // the same rule and the same fresh-first pick as the build (Stage 5): this used to take the plain cheapest, so a
+      // new listing arriving could put an older, cheaper one back as Cheapest now until the next full refresh
+      var pickF = cheapestNow(i, now); i.bestAt = now;
+      if (pickF && pickF !== i.bestL) {
+        i.bestL = pickF; i.best = i.bestL.u;
         // equips: deals are judged per roll, which the next board works out; everything else against typical, as the build does
         if (!i.equip) { var solid = i.basis === "24h" || i.basis === "3d"; i.deal = solid && i.typ ? 1 - i.bestL.u / i.typ : -1; }
       }

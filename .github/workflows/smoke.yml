@@ -314,6 +314,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/market-variants.cjs
+      - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
+        env:
+          FIXTURE: market-a
+        run: node tests/cheapest-now-shared.cjs
       - name: The pack replays the same every time, and a page read it cannot answer fails
         run: node tests/fixture-selftest.cjs
       - name: Test data privacy (the committed pack as committed, and the standard's own tests)
