@@ -286,6 +286,10 @@ def main():
         return True
     s.hooks.append(mutate); m, bk = backup(s)
     _, recs = B.load_verified(bk, "b1"); keys = {r["k"] for r in recs}
+    # Stage 3: the store lists a record whose expiry has already passed
+    kvL, bkL = KV(), Bucket(); kvL.seed("acct:1", b"a"); kvL.seed("earn:old", b"x", expiration=int(NOW) - 5); kvL.seed("earn:edge", b"x", expiration=int(NOW)); kvL.seed("earn:live", b"x", expiration=int(NOW) + 90000)
+    mL = B.export(kvL, bkL, now=NOW, backup_id="lapsed1", sleep=nosleep)
+    ok("a listed record whose expiry has passed is left out and counted; the export still verifies and publishes", mL["records"] == 2 and mL["window"]["lapsed"] == 2 and B.latest(bkL)["id"] == "lapsed1", mL["window"])
     ok("concurrent changes: the export completes and reports what moved", m["window"]["added"] == 1 and m["window"]["removed"] == 1 and m["window"]["changed"] == 1, m["window"])
     ok("concurrent changes: the late key is in, the removed key is out, the changed key has its newer expiry", "acct:added-late" in keys and "acct:syn000000" not in keys and [r for r in recs if r["k"] == "earn:syn002994"][0]["exp"] == NOW + 86400 * 90)
     ok("concurrent changes: the manifest says plainly it is not a snapshot", "not a point-in-time snapshot" in m["consistency"])

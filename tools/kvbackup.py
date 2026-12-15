@@ -169,6 +169,10 @@ def export(store, dest, now=None, backup_id=None, sleep=time.sleep, dry=False):
         if val is not None: recs[key] = _record(key, val, second[key][0], second[key][1])
     for key in removed: recs.pop(key, None)               # gone by the end of the window: not part of this backup
     t1 = time.time() if now is None else now
+    # Stage 3: a record the store still lists although its expiry has already passed (the store's listing can trail by a
+    # moment) is treated as gone. Before this, one such record made the whole export fail its own verification.
+    lapsed = [k for k, r in recs.items() if isinstance(r["exp"], int) and r["exp"] <= t1]
+    for key in lapsed: recs.pop(key, None)
     keys = sorted(recs)
     for k in keys:
         pre, purpose, cls = family(k); counts[pre] = counts.get(pre, 0) + 1
@@ -186,7 +190,7 @@ def export(store, dest, now=None, backup_id=None, sleep=time.sleep, dry=False):
     man = {"format": FORMAT, "version": VERSION, "id": bid, "status": "complete", "started": _now_iso(t0), "finished": _now_iso(t1),
            "records": len(keys), "parts": parts, "content_sha256": whole.hexdigest(), "families": counts, "excluded": excluded,
            "unknown_keys": sum(1 for k in keys if family(k)[2] == UNKNOWN),
-           "window": {"added": len(added), "removed": len(removed), "changed": len(changed), "vanished": vanished, "list_pages": pages},
+           "window": {"added": len(added), "removed": len(removed), "changed": len(changed), "vanished": vanished, "lapsed": len(lapsed), "list_pages": pages},
            "consistency": "not a point-in-time snapshot: see window", "previous": (prev or {}).get("id")}
     man["suspicious"] = suspicious(prev, man)
     if dry: return man
