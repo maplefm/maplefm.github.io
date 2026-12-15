@@ -1,9 +1,8 @@
 {
- "checked": "2026-12-15T03:27:43Z",
+ "checked": "2026-12-15T05:39:09Z",
  "shadow": true,
  "counts": {
-  "ok": 4,
-  "late": 1,
+  "ok": 5,
   "degraded": 3,
   "unverifiable": 5
  },
@@ -15,10 +14,10 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-15T03:26:09Z",
+   "result_at": "2026-12-15T05:37:32Z",
    "age_h": 0.03,
    "evidence": {
-    "rows": 1837,
+    "rows": 1838,
     "newest_scan_h": 0.1
    },
    "intervention": false
@@ -29,9 +28,9 @@
    "evidence_from": "ranks.json",
    "fresh_within_h": 1,
    "stale_after_h": 3,
-   "verdict": "late",
-   "result_at": "2026-12-15T02:21:35Z",
-   "age_h": 1.1,
+   "verdict": "ok",
+   "result_at": "2026-12-15T05:25:10Z",
+   "age_h": 0.23,
    "evidence": {
     "scanners": 1049
    },
@@ -45,7 +44,7 @@
    "stale_after_h": 9,
    "verdict": "degraded",
    "result_at": "2026-12-15T02:06:30Z",
-   "age_h": 1.35,
+   "age_h": 3.54,
    "evidence": {
     "checks": 31,
     "failing": [
@@ -65,7 +64,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-14T22:28:50Z",
-   "age_h": 4.98,
+   "age_h": 7.17,
    "evidence": {
     "day": "2026-12-14",
     "sales": 9480,
@@ -81,7 +80,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-14T22:25:36Z",
-   "age_h": 5.04,
+   "age_h": 7.23,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -101,7 +100,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-14T14:46:20Z",
-   "age_h": 12.69,
+   "age_h": 14.88,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
@@ -123,7 +122,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-14T23:59:59Z",
-   "age_h": 3.46,
+   "age_h": 5.65,
    "evidence": {
     "urls": 2487,
     "newest": "2026-12-14"
@@ -137,20 +136,55 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-15T03:27:43Z",
+   "result_at": "2026-12-15T05:39:09Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
     "last_status": "succeeded",
-    "checks_on_record": 8
+    "checks_on_record": 9
    },
    "intervention": false
   },
   {
    "job": "itemdb",
+   "intended": "item list built or checked",
+   "evidence_from": "itemdb-status.json",
+   "fresh_within_h": 30,
+   "stale_after_h": 54,
    "verdict": "unverifiable",
-   "why": "the item list carries no build time",
-   "to_make_it_checkable": "write a 'built' time into data/itemdb.json",
+   "why": "its status record has not been written yet (first run after Dec 15 2026)",
+   "to_make_it_checkable": "nothing to do: wait for its next run",
+   "result_at": null,
+   "age_h": null,
+   "evidence": {},
+   "intervention": false
+  },
+  {
+   "job": "site-updates",
+   "intended": "the daily site note ran and says how it ended",
+   "evidence_from": "note-status.json",
+   "fresh_within_h": 30,
+   "stale_after_h": 54,
+   "verdict": "unverifiable",
+   "why": "its status record has not been written yet (first run after Dec 15 2026)",
+   "to_make_it_checkable": "nothing to do: wait for its next run",
+   "result_at": null,
+   "age_h": null,
+   "evidence": {},
+   "intervention": false
+  },
+  {
+   "job": "weeklyrecap",
+   "intended": "weekly recap files built",
+   "evidence_from": "weeklyrecap-status.json",
+   "fresh_within_h": 192,
+   "stale_after_h": 240,
+   "verdict": "unverifiable",
+   "why": "its status record has not been written yet (it runs on Mondays)",
+   "to_make_it_checkable": "nothing to do: wait for its next run",
+   "result_at": null,
+   "age_h": null,
+   "evidence": {},
    "intervention": false
   },
   {
@@ -165,20 +199,6 @@
    "verdict": "unverifiable",
    "why": "the weekly card leaves no record of Discord accepting it",
    "to_make_it_checkable": "keep the message id, as the daily note now does",
-   "intervention": false
-  },
-  {
-   "job": "weeklyrecap",
-   "verdict": "unverifiable",
-   "why": "the recap files carry no build time that is checked",
-   "to_make_it_checkable": "write a 'built' time and check it",
-   "intervention": false
-  },
-  {
-   "job": "site-updates",
-   "verdict": "unverifiable",
-   "why": "its run records are in the private data repository",
-   "to_make_it_checkable": "read them where a token is available",
    "intervention": false
   }
  ],
@@ -262,6 +282,22 @@
     "itempages:sitemap.xml": "ok",
     "gamefiles:gamefiles.json": "ok"
    }
+  },
+  {
+   "at": "2026-12-15T05:39:09Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "unverifiable",
+    "site-updates:note-status.json": "unverifiable",
+    "weeklyrecap:weeklyrecap-status.json": "unverifiable"
+   }
   }
  ],
  "changes": [
@@ -288,6 +324,30 @@
    "check": "pump:ranks.json",
    "from": "ok",
    "to": "late"
+  },
+  {
+   "at": "2026-12-15T05:39:09Z",
+   "check": "pump:ranks.json",
+   "from": "late",
+   "to": "ok"
+  },
+  {
+   "at": "2026-12-15T05:39:09Z",
+   "check": "itemdb:itemdb-status.json",
+   "from": null,
+   "to": "unverifiable"
+  },
+  {
+   "at": "2026-12-15T05:39:09Z",
+   "check": "site-updates:note-status.json",
+   "from": null,
+   "to": "unverifiable"
+  },
+  {
+   "at": "2026-12-15T05:39:09Z",
+   "check": "weeklyrecap:weeklyrecap-status.json",
+   "from": null,
+   "to": "unverifiable"
   }
  ]
 }
