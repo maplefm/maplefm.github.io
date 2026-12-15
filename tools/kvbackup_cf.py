@@ -157,10 +157,10 @@ def load_baseline(path=None):
     except Exception: return None
     return b if isinstance(b, dict) else None
 
-def propose(man):
+def propose(man, version=1):
     """A baseline for the owner to review, made from one verified manifest. Counts and marks only."""
     floor = lambda n: max(1, (n * 8) // 10)
-    return {"source": man.get("source"), "min_records": floor(man["records"]), "families": {k: floor(v) for k, v in sorted(man["families"].items())}, "approved": ""}
+    return {"source": man.get("source"), "min_records": floor(man["records"]), "families": {k: floor(v) for k, v in sorted(man["families"].items())}, "approved": "", "version": version}
 
 
 def configured(env):
@@ -171,15 +171,147 @@ def configured(env):
     return not missing, missing
 
 
+# ---- Stage 5 (Dec 15 2026): the destination knows what it is --------------------------------------------------------
+# Two findings from independent review are closed here.
+#   1. An export that could not be verified (the approved baseline had gone missing) still became the backup LATEST
+#      names. Now LATEST is the last VERIFIED recovery point and nothing else ever moves it.
+#   2. With LATEST removed and the passphrase changed, a run started a second chain and reported success. Now a missing
+#      pointer proves nothing: the destination carries a sealed marker written once, by an explicit command, and a run
+#      that cannot open that marker, or finds objects without one, stops before it reads the accounts store.
+# What is kept, and how many things can move:
+#   DESTINATION.json            sealed, written once by `provision`. Which store this destination is for.
+#   baselines/vNNNNNN-<digest>  sealed, one per accepted baseline, written once. Their presence means "established".
+#   backups/<id>/...            every attempt, verified or not. The newest attempt and the newest complete one are
+#                               found by listing; there is no pointer to them to go stale.
+#   LATEST.json                 the ONE thing that moves: the last verified recovery point.
+MARKER, MARKER_FORMAT = "DESTINATION.json", "clubfm-backup-destination"
+BASELINE_VERSIONED = True
+_ID = re.compile(r"^[0-9a-f]{32}$")
+
+def baseline_shape(b):
+    """Why this is not a usable baseline, or None. A baseline carries a whole-number version that only goes up."""
+    if not isinstance(b, dict): return "it is not an object"
+    if set(b) != {"source", "min_records", "families", "approved", "version"}: return "its fields are not exactly source, min_records, families, approved, version"
+    if type(b["version"]) is not int or b["version"] < 1: return "its version is not a whole number of 1 or more"
+    if not isinstance(b["approved"], str) or not b["approved"].strip(): return "it has not been approved by a person"
+    if not isinstance(b["source"], dict) or set(b["source"]) != {"account", "namespace"}: return "it does not say which store"
+    if type(b["min_records"]) is not int or b["min_records"] < 1: return "it has no minimum"
+    if not isinstance(b["families"], dict) or not b["families"]: return "it names no family"
+    return None
+
+def baseline_digest(b): return hashlib.sha256(json.dumps(b, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
+def _core(b): return {k: v for k, v in b.items() if k != "version"}
+
+def load_baseline_file(path=None):
+    """(baseline or None, how it went). "absent" is a different answer from "unreadable": neither is ever a pass."""
+    path = path or BASELINE
+    if not os.path.exists(path): return None, "absent"
+    try: b = json.load(open(path))
+    except Exception: return None, "unreadable"
+    return (b, "read") if isinstance(b, dict) else (None, "unreadable")
+
+def accepted_baselines(names):
+    """[(version, digest)] recorded in the destination, oldest first. Names that do not fit the pattern count as damage."""
+    out = []
+    for n in names:
+        if not n.startswith("baselines/"): continue
+        m = re.match(r"^baselines/v(\d{6})-([0-9a-f]{16})\.json$", n)
+        if not m: raise ValueError("an object under baselines/ is not a baseline record")
+        out.append((int(m.group(1)), m.group(2)))
+    return sorted(out)
+
+def destination(bucket, dest, src):
+    """What this destination is, decided from what is durably in it. Returns a dict with "state", one of:
+         uninitialized      nothing is stored at all. Only `provision` may write here.
+         recovery_required  something is wrong that a run must never paper over; "why" says what
+         discovery          provisioned, never yet accepted a baseline
+         established        at least one baseline has been accepted and a verified recovery point is named
+       Anything that cannot be read is recovery_required, never uninitialized: a listing that fails, an object that is
+       refused, a marker that does not open."""
+    try: names = bucket.list("")
+    except Exception: return {"state": "recovery_required", "why": "listing_unavailable"}
+    try: raw = bucket.get(MARKER)
+    except Exception: return {"state": "recovery_required", "why": "marker_unreadable"}
+    if raw is None:
+        return {"state": "uninitialized", "why": "not_provisioned"} if not names else {"state": "recovery_required", "why": "marker_missing"}
+    try: mk = json.loads(dest.get(MARKER).decode())
+    except Exception: return {"state": "recovery_required", "why": "marker_does_not_open"}        # wrong passphrase, or damage
+    if not (isinstance(mk, dict) and set(mk) == {"format", "version", "id", "created", "source"} and mk["format"] == MARKER_FORMAT and mk["version"] == 1 and type(mk["version"]) is int
+            and isinstance(mk["id"], str) and _ID.match(mk["id"]) and isinstance(mk["source"], dict) and set(mk["source"]) == {"account", "namespace"}):
+        return {"state": "recovery_required", "why": "marker_invalid"}
+    if mk["source"] != src: return {"state": "recovery_required", "why": "destination_is_for_another_store"}
+    try: acc = accepted_baselines(names)
+    except ValueError: return {"state": "recovery_required", "why": "baseline_records_damaged"}
+    try: ptr_raw = bucket.get("LATEST.json")
+    except Exception: return {"state": "recovery_required", "why": "pointer_unreadable"}
+    ptr = B.latest(dest) if ptr_raw is not None else None
+    if ptr_raw is not None and ptr is None: return {"state": "recovery_required", "why": "pointer_does_not_verify"}
+    out = {"id": mk["id"], "accepted": acc, "pointer": (ptr or {}).get("id"), "names": names}
+    if acc and ptr is None: return dict(out, state="recovery_required", why="pointer_missing")
+    if not acc and ptr is not None: return dict(out, state="recovery_required", why="pointer_without_accepted_baseline")
+    return dict(out, state="established" if acc else "discovery")
+
+def provision(env=None, bucket=None, now=None, confirm_new=False, out=print, allow=None):
+    """Writes the destination marker. The only code that may write to an empty destination, and it refuses unless it can
+    list the destination, the listing is empty, and the caller says in so many words that this destination is new."""
+    env = os.environ if env is None else env
+    allow = ALLOW_PRODUCTION if allow is None else allow
+    if bucket is None and not allow: out("accounts backup: INACTIVE. Nothing was written."); return {"state": "inactive"}
+    bucket = bucket or WorkerBucket(env.get("ACCOUNTS_BACKUP_STORE") or "https://api.maplefm.gg", env["INBOX_PULL_KEY"])
+    dest = SealedBucket(bucket, env["ACCOUNTS_BACKUP_PASSPHRASE"]); d = destination(bucket, dest, source_of(env))
+    if d["state"] in ("discovery", "established"): out("accounts backup: this destination is already provisioned. Nothing was written."); return {"state": "already", "id": d["id"]}
+    if d["state"] != "uninitialized": out("accounts backup: NOT provisioned (" + d["why"] + "). Nothing was written."); return {"state": "refused", "why": d["why"]}
+    if confirm_new is not True: out("accounts backup: NOT provisioned. The destination is empty; say explicitly that it is new to provision it. Nothing was written."); return {"state": "refused", "why": "not_confirmed"}
+    mk = {"format": MARKER_FORMAT, "version": 1, "id": hashlib.sha256(os.urandom(32)).hexdigest()[:32], "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now or time.time())), "source": source_of(env)}
+    dest.put(MARKER, json.dumps(mk, sort_keys=True).encode())
+    if destination(bucket, dest, source_of(env))["state"] != "discovery": out("accounts backup: FAILED (the marker did not read back)."); return {"state": "failed", "why": "marker_readback"}
+    out("accounts backup: destination provisioned. It holds no backup yet; the next run is a discovery export."); return {"state": "provisioned", "id": mk["id"]}
+
+def attempts(dest):
+    """Backup ids in the destination, newest first, from the listing."""
+    return sorted({n.split("/")[1] for n in dest.list("backups/") if n.endswith("/manifest.json")}, reverse=True)
+
+def points(dest, now=None):
+    """The three things worth telling apart, with only one of them stored as a pointer:
+         attempted  the newest export that was started and got as far as a manifest
+         complete   the newest export that verifies when read back, accepted or not
+         verified   the recovery point: what LATEST names"""
+    ids = attempts(dest); complete = None
+    for i in ids:
+        try: B.load_verified(dest, i, now); complete = i; break
+        except Exception: continue
+    return {"attempted": ids[0] if ids else None, "complete": complete, "verified": (B.latest(dest) or {}).get("id")}
+
+def repair_pointer(env=None, bucket=None, baseline=None, now=None, confirm=False, out=print):
+    """Puts LATEST back on the newest backup that verifies, was not held, and meets the approved baseline. Explicit and
+    by hand: a run never does this for itself. Refuses unless the marker opens and a baseline has been accepted before."""
+    env = os.environ if env is None else env
+    dest = SealedBucket(bucket, env["ACCOUNTS_BACKUP_PASSPHRASE"]); d = destination(bucket, dest, source_of(env))
+    if not (d["state"] == "recovery_required" and d["why"] == "pointer_missing"): out("accounts backup: nothing to repair here (" + (d.get("why") or d["state"]) + ")."); return {"state": "refused", "why": d.get("why") or d["state"]}
+    why = baseline_shape(baseline)
+    if why or (baseline["version"], baseline_digest(baseline)) not in d["accepted"]: out("accounts backup: NOT repaired: the baseline given is not one this destination has accepted."); return {"state": "refused", "why": "baseline_not_accepted"}
+    if confirm is not True: return {"state": "refused", "why": "not_confirmed"}
+    for i in attempts(dest):
+        try: man, _ = B.load_verified(dest, i, now)
+        except Exception: continue
+        if man["suspicious"] or B.coverage(man, _core(baseline))[0] != "verified": continue
+        body = dest.get("backups/" + i + "/manifest.json")
+        dest.put("LATEST.json", json.dumps({"id": i, "manifest_sha256": hashlib.sha256(body).hexdigest(), "records": man["records"], "finished": man["finished"]}, sort_keys=True).encode())
+        out("accounts backup: the recovery point is " + i + " again."); return {"state": "repaired", "id": i}
+    out("accounts backup: NOT repaired: no stored backup verifies against the approved baseline."); return {"state": "refused", "why": "nothing_verifies"}
+
+
 def run(env=None, allow=None, store=None, bucket=None, now=None, out=print, sleep=time.sleep, baseline="file"):
     """One backup. Returns a small report. state is one of:
          inactive    not switched on or not configured; nothing read, nothing written
-         published   verified by reading back, from the approved store, and at or above the approved baseline
-         unverified  verified by reading back and published, but no baseline has been approved, so nobody has yet
-                     confirmed this is the right store with the expected contents. Not healthy.
-         held        saved and verified, NOT published: empty, shrunk, from another store, or under the baseline.
-                     The last published backup stays the one in use.
-         failed      nothing new is in use"""
+         published   verified by reading back, from the approved store, at or above the approved baseline: this is now
+                     the recovery point
+         discovery   the destination has never accepted a baseline. The export is saved and verified and is NOT a
+                     recovery point: nothing points at it and its own manifest says what it is. Not healthy.
+         held        saved and verified, not the recovery point: empty, shrunk, from another store, under the baseline,
+                     or the baseline this destination was accepted under is missing, invalid or older than the last one.
+                     The recovery point stays where it was.
+         failed      nothing new is in use. The accounts store was not read if the destination could not be trusted."""
     env = os.environ if env is None else env
     allow = ALLOW_PRODUCTION if allow is None else allow
     ok, missing = configured(env)
@@ -189,42 +321,55 @@ def run(env=None, allow=None, store=None, bucket=None, now=None, out=print, slee
         return {"state": "inactive", "why": why}
     store = store or CloudflareKV(env["ACCOUNTS_BACKUP_CF_ACCOUNT"], env["ACCOUNTS_BACKUP_NAMESPACE"], env["ACCOUNTS_BACKUP_KV_TOKEN"], api=env.get("ACCOUNTS_BACKUP_API") or API)
     bucket = bucket or WorkerBucket(env.get("ACCOUNTS_BACKUP_STORE") or "https://api.maplefm.gg", env["INBOX_PULL_KEY"])
-    dest = SealedBucket(bucket, env["ACCOUNTS_BACKUP_PASSPHRASE"])
-    # A pointer that exists but cannot be read (a changed or mistyped passphrase, or a damaged object) is not "no backup
-    # yet". The library would start again from nothing and publish over it, losing the comparison with the last good
-    # backup and leaving two chains under two passphrases. Here that stops the run for a person to look at.
-    try: there = bucket.get("LATEST.json") is not None
-    except Exception as e:
-        out("accounts backup: FAILED (the bucket could not be read). Nothing was written."); return {"state": "failed", "why": "bucket_unreadable"}
-    if there and B.latest(dest) is None:
-        out("accounts backup: FAILED (a published backup exists but cannot be read with this passphrase, or its pointer is damaged). Nothing was read from the accounts store and nothing was written.")
-        return {"state": "failed", "why": "latest_unreadable"}
-    base = load_baseline() if baseline == "file" else baseline
-    src = source_of(env)
+    dest = SealedBucket(bucket, env["ACCOUNTS_BACKUP_PASSPHRASE"]); src = source_of(env)
+    d = destination(bucket, dest, src)
+    if d["state"] in ("uninitialized", "recovery_required"):
+        out("accounts backup: FAILED (" + d["why"] + "). " + ("The destination has never been provisioned; a run does not do that by itself." if d["state"] == "uninitialized" else "RECOVERY REQUIRED: a person has to look.")
+            + " Nothing was read from the accounts store and nothing was written.")
+        return {"state": "failed", "why": d["why"], "destination": d["state"]}
+    if baseline == "file": base, how = load_baseline_file()
+    else: base, how = baseline, ("absent" if baseline is None else "read")
+    # what the baseline in hand is worth, for THIS destination
+    if base is None: bstate = "awaiting approval: no baseline has been approved" if d["state"] == "discovery" and how == "absent" else ("the approved baseline is missing" if how == "absent" else "the approved baseline cannot be read")
+    elif baseline_shape(base): bstate = "the baseline is not valid: " + baseline_shape(base)
+    else:
+        v, dg = base["version"], baseline_digest(base); top = d["accepted"][-1] if d["accepted"] else None
+        if top and v < top[0]: bstate = f"the baseline is version {v}, older than version {top[0]} this destination last accepted"
+        elif top and v == top[0] and dg != top[1]: bstate = f"the baseline was changed without a new version number (still {v})"
+        else: bstate = None
+    start_ptr = d["pointer"]; prev_man = B.latest(dest)
     def checks(man):
         why = []
         if man["records"] == 0: why.append("the store read back with no durable records")
-        if base is not None:
-            state, reasons = B.coverage(man, base)
+        if bstate: why.append(("discovery export, not a recovery point: " if d["state"] == "discovery" else "") + bstate)
+        else:
+            state, reasons = B.coverage(man, _core(base))
             if state != "verified": why += reasons
+        now_ptr = (B.latest(dest) or {}).get("id")
+        if now_ptr != start_ptr: why.append("another run moved the recovery point while this one was working")
+        if not why and not B.suspicious(prev_man, man) and (base["version"], baseline_digest(base)) not in d["accepted"]:
+            try: dest.put("baselines/v%06d-%s.json" % (base["version"], baseline_digest(base)), json.dumps({"version": base["version"], "digest": baseline_digest(base), "first_backup": man["id"]}, sort_keys=True).encode())
+            except Exception: why.append("the accepted baseline could not be recorded in the destination")
         return why
     try:
         res = B.export(store, dest, now=now, sleep=sleep, source=src, checks=checks)
     except Exception as e:
-        out("accounts backup: FAILED (" + (getattr(e, "reason", None) or type(e).__name__) + "). The last published backup is untouched.")
+        out("accounts backup: FAILED (" + (getattr(e, "reason", None) or type(e).__name__) + "). The recovery point is untouched.")
         return {"state": "failed", "why": getattr(e, "reason", None) or type(e).__name__}
-    f = B.freshness(dest, now, baseline=base, production=True)
-    state = "held" if res.get("suspicious") else ("published" if base is not None else "unverified")
-    if state != "held" and not (f.get("integrity") and f.get("fresh") and f.get("id") == res["id"]):
-        out("accounts backup: FAILED (the new backup is saved but is not the one LATEST names and verifies)."); return {"state": "failed", "why": "not_latest"}
-    if state == "published" and not f.get("ok"):
-        out("accounts backup: FAILED (published, but it does not meet the approved baseline: " + str(f.get("why"))[:200] + ")."); return {"state": "failed", "why": "not_verified"}
+    state = ("discovery" if d["state"] == "discovery" and bstate else "held") if res.get("suspicious") else "published"
+    after = (B.latest(dest) or {}).get("id")
+    if state == "published":
+        f = B.freshness(dest, now, baseline=_core(base), production=True)
+        if not (after == res["id"] and f.get("ok")):
+            out("accounts backup: FAILED (the new backup is saved but is not the verified recovery point: " + str(f.get("why"))[:200] + ")."); return {"state": "failed", "why": "not_verified"}
+    elif after == res["id"]:
+        out("accounts backup: FAILED (an export that was not accepted is named as the recovery point). RECOVERY REQUIRED."); return {"state": "failed", "why": "unaccepted_export_is_pointer"}
     out(f"accounts backup: {state.upper()} {res['id']}: {res['records']} records in {len(res['parts'])} part(s), verified by reading back."
-        + (" Held for a person to look at, and the last published backup is still the one in use: " + "; ".join(map(str, res["suspicious"]))[:300] if state == "held" else "")
-        + (" No baseline has been approved, so this is NOT yet a confirmed backup of the right store: run `propose`, check the counts, and commit the baseline." if state == "unverified" else "")
+        + (" Not accepted, and the recovery point is still " + (after or "none") + ": " + "; ".join(map(str, res["suspicious"]))[:300] if state == "held" else "")
+        + (" This is a discovery export, NOT a recovery point: run `propose`, check the counts, and commit the baseline." if state == "discovery" else "")
         + (f" {res['unknown_keys']} keys in families nobody has classified were not copied." if res.get("unknown_keys") else "") + " Counts only; no key or value is printed.")
     return {"state": state, "id": res["id"], "records": res["records"], "families": res.get("families"), "excluded": res.get("excluded"), "suspicious": res.get("suspicious"), "window": res.get("window"),
-            "unknown_keys": res.get("unknown_keys"), "coverage": f.get("coverage"), "source": f.get("source")}
+            "unknown_keys": res.get("unknown_keys"), "recovery_point": after, "destination": d["state"], "baseline": bstate or "accepted"}
 
 
 if __name__ == "__main__":
@@ -232,21 +377,24 @@ if __name__ == "__main__":
     if cmd == "backup":
         r = run()
         if os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write("state=" + r["state"] + "\n")
-        sys.exit(0 if r["state"] in ("inactive", "published", "unverified") else 3)
-    elif cmd == "freshness":
+        sys.exit(0 if r["state"] in ("inactive", "published", "discovery") else 3)
+    elif cmd in ("freshness", "propose", "points", "provision"):
         ok, missing = configured(os.environ)
-        if not ALLOW_PRODUCTION or not ok: print("accounts backup: INACTIVE. There is no backup to be fresh."); sys.exit(0)
-        dest = SealedBucket(WorkerBucket(os.environ.get("ACCOUNTS_BACKUP_STORE") or "https://api.maplefm.gg", os.environ["INBOX_PULL_KEY"]), os.environ["ACCOUNTS_BACKUP_PASSPHRASE"])
-        f = B.freshness(dest, baseline=load_baseline(), production=True)
-        print("accounts backup freshness:", json.dumps({k: f.get(k) for k in ("ok", "why", "age_h", "id", "integrity", "fresh", "source", "coverage", "restore", "unclassified_keys")})); sys.exit(0 if f.get("ok") else 3)
-    elif cmd == "propose":
-        ok, missing = configured(os.environ)
-        if not ALLOW_PRODUCTION or not ok: print("accounts backup: INACTIVE. There is no backup to propose a baseline from."); sys.exit(0)
-        dest = SealedBucket(WorkerBucket(os.environ.get("ACCOUNTS_BACKUP_STORE") or "https://api.maplefm.gg", os.environ["INBOX_PULL_KEY"]), os.environ["ACCOUNTS_BACKUP_PASSPHRASE"])
-        man = B.latest(dest)
-        if not man: print("accounts backup: no published backup to propose a baseline from."); sys.exit(3)
-        man, _ = B.load_verified(dest, man["id"])
+        if not ALLOW_PRODUCTION or not ok: print("accounts backup: INACTIVE. Nothing was read and nothing was written."); sys.exit(0)
+        bucket = WorkerBucket(os.environ.get("ACCOUNTS_BACKUP_STORE") or "https://api.maplefm.gg", os.environ["INBOX_PULL_KEY"])
+        dest = SealedBucket(bucket, os.environ["ACCOUNTS_BACKUP_PASSPHRASE"])
+        if cmd == "provision":
+            r = provision(bucket=bucket, confirm_new="--this-destination-is-new" in sys.argv); sys.exit(0 if r["state"] in ("provisioned", "already") else 3)
+        d = destination(bucket, dest, source_of(os.environ))
+        if d["state"] in ("uninitialized", "recovery_required"): print("accounts backup:", d["state"], "(" + d["why"] + ")"); sys.exit(3)
+        if cmd == "points": print("accounts backup:", json.dumps(dict(points(dest), destination=d["state"]))); sys.exit(0)
+        if cmd == "freshness":
+            base, how = load_baseline_file(); f = B.freshness(dest, baseline=_core(base) if base and not baseline_shape(base) else None, production=True)
+            print("accounts backup freshness:", json.dumps({k: f.get(k) for k in ("ok", "why", "age_h", "id", "integrity", "fresh", "source", "coverage", "restore", "unclassified_keys")})); sys.exit(0 if f.get("ok") else 3)
+        p = points(dest)
+        if not p["complete"]: print("accounts backup: no complete export to propose a baseline from."); sys.exit(3)
+        man, _ = B.load_verified(dest, p["complete"])
         print("Proposed baseline (counts and one-way marks only). Check each count against what you expect, fill in \"approved\" with the date and who, and commit it as tools/accounts-backup-baseline.json:")
-        print(json.dumps(propose(man), indent=1)); sys.exit(0)
+        print(json.dumps(propose(man, version=(d["accepted"][-1][0] + 1) if d["accepted"] else 1), indent=1)); sys.exit(0)
     else:
-        print(__doc__); sys.exit(4)
+        print("usage: kvbackup_cf.py backup | freshness | propose | points | provision --this-destination-is-new"); sys.exit(2)

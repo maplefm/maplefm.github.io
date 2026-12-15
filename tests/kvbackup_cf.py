@@ -41,7 +41,7 @@ class H(BaseHTTPRequestHandler):
         u = urllib.parse.urlsplit(self.path); q = urllib.parse.parse_qs(u.query); auth = self.headers.get("Authorization", "")
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0)) if self.command == "PUT" else b""
         W.hits.append((self.command, u.path))
-        m = re.match(r"^/client/v4/accounts/acct1/storage/kv/namespaces/(src|dst|other|dr|dr2)/(keys|values/(.+))$", u.path)
+        m = re.match(r"^/client/v4/accounts/acct1/storage/kv/namespaces/(src|dst|other|dr|dr2|k1|k2)/(keys|values/(.+))$", u.path)
         if m:
             if auth != "Bearer " + TOKEN: return self._send(403, {"success": False, "errors": [{"code": 10000, "message": "Authentication error"}]})
             ns = W.kv[m.group(1)]
@@ -70,13 +70,15 @@ class H(BaseHTTPRequestHandler):
             if auth != "Bearer " + STOREKEY: return self._send(403, {"error": "no"})
             if u.path == "/store":
                 if W.boom("store_list_garbage"): return self._send(200, {"n": 0})
+                if W.boom("store_list_down"): return self._send(503, {"error": "unavailable"})
                 pre = (q.get("prefix") or ["archive/"])[0]
                 return self._send(200, {"n": 0, "files": {k: {"sha1": v[1], "size": len(v[0])} for k, v in W.store.items() if k.startswith(pre)}})
             key = urllib.parse.unquote(u.path[7:])
             if not STORE_KEY.match(key) or ".." in key or "//" in key: return self._send(400, {"error": "bad key"})
+            if self.command == "GET" and (W.boom("store_get_denied") or (key.endswith("manifest.json") and W.boom("store_get_manifest_denied"))): return self._send(403, {"error": "denied"})
             if self.command == "GET": return self._send(200, W.store[key][0], "application/octet-stream") if key in W.store else self._send(404, {"error": "not found"})
             if self.command == "PUT":
-                if W.boom("store_put") or (key.endswith("manifest.json") and W.boom("store_put_manifest")): return self._send(500, {"error": "boom"})
+                if W.boom("store_put") or (key.endswith("manifest.json") and W.boom("store_put_manifest")) or (key.endswith("LATEST.json") and W.boom("store_put_latest")): return self._send(500, {"error": "boom"})
                 sha = self.headers.get("X-Sha1", "")
                 if hashlib.sha1(body).hexdigest() != sha: return self._send(400, {"error": "sha1 mismatch"})
                 W.store[key] = (body, sha); return self._send(200, {"ok": True})
@@ -178,19 +180,29 @@ def main():
 
     # ---- E. the rehearsal: export, verify, publish, then restore into a second, empty namespace
     W.hits.clear(); said.clear()
+    wb = C.WorkerBucket(base, STOREKEY)
+    r = C.run(env=env, allow=True, out=out, now=NOW - 120, sleep=nosleep, baseline=None)
+    ok("E0 a destination nobody provisioned: the run fails, reads nothing from the accounts store and writes nothing", r["state"] == "failed" and r["why"] == "not_provisioned" and not any("/namespaces/src/" in p for m, p in W.hits) and not any("accounts-backup" in k for k in W.store), r)
+    ok("E0b provisioning refuses unless told in so many words that the destination is new", C.provision(env=env, bucket=wb, now=NOW - 90, out=out)["state"] == "refused" and not any("accounts-backup" in k for k in W.store))
+    pv = C.provision(env=env, bucket=wb, now=NOW - 60, confirm_new=True, out=out)
+    ok("E0c provisioned: one sealed marker, and doing it again changes nothing", pv["state"] == "provisioned" and C.provision(env=env, bucket=wb, now=NOW - 50, confirm_new=True, out=out)["state"] == "already" and sum(1 for k in W.store if "accounts-backup" in k) == 1)
+    W.hits.clear()
     r = C.run(env=env, allow=True, out=out, now=NOW, sleep=nosleep, baseline=None)
-    ok("E1 the first backup, with no approved baseline, is UNVERIFIED: saved, read back, but never called published or healthy", r["state"] == "unverified" and r["coverage"] == "unverified" and "NOT yet a confirmed backup" in said[-1], r)
-    dest0 = C.SealedBucket(C.WorkerBucket(base, STOREKEY), PASS)
+    ok("E1 the first export, with no approved baseline, is a DISCOVERY export: saved, read back, and not a recovery point", r["state"] == "discovery" and r["recovery_point"] is None and "NOT a recovery point" in said[-1] and "archive/accounts-backup/LATEST.json" not in W.store, r)
+    dest0 = C.SealedBucket(wb, PASS)
     f0 = B.freshness(dest0, NOW + 60, production=True)
-    ok("E1b monitoring agrees: intact and fresh, coverage unverified, not ok", f0["ok"] is False and f0["integrity"] and f0["fresh"] and f0["coverage"] == "unverified", f0)
+    ok("E1b monitoring agrees: there is no recovery point, so nothing is healthy", f0["ok"] is False, f0)
+    ok("E1b2 its own manifest says what it is, so it cannot be mistaken for an accepted backup later", any("discovery export, not a recovery point" in x for x in B.load_verified(dest0, r["id"])[0]["suspicious"]))
+    pts = C.points(dest0, NOW + 60)
+    ok("E1b3 attempted and complete name the discovery export; verified names nothing", pts == {"attempted": r["id"], "complete": r["id"], "verified": None}, pts)
     prop = C.propose(B.load_verified(dest0, r["id"])[0])
-    ok("E1c the proposed baseline holds counts and one-way marks only, and counts for nothing until approved", prop["approved"] == "" and B.coverage(B.load_verified(dest0, r["id"])[0], prop)[0] == "incomplete"
+    ok("E1c the proposed baseline holds counts and one-way marks only, and counts for nothing until approved", prop["approved"] == "" and prop["version"] == 1 and C.baseline_shape(prop) is not None and B.coverage(B.load_verified(dest0, r["id"])[0], C._core(prop))[0] == "incomplete"
        and "src" not in json.dumps(prop) and env["ACCOUNTS_BACKUP_CF_ACCOUNT"] not in json.dumps(prop) and re.fullmatch(r"[0-9a-f]{16}", prop["source"]["namespace"]), prop)
     BL = dict(prop, approved="2026-12-15, the owner (synthetic rehearsal)")
-    cv = B.coverage(B.load_verified(dest0, r["id"])[0], BL)
+    cv = B.coverage(B.load_verified(dest0, r["id"])[0], C._core(BL))
     ok("E1d once a person approves it, the only thing left between this backup and verified is the two unclassified keys", cv[0] == "incomplete" and len(cv[1]) == 1 and "nobody has classified" in cv[1][0], cv)
     objs = {k: v[0] for k, v in W.store.items() if k.startswith("archive/accounts-backup/")}
-    ok("E2 parts, a manifest and LATEST are in the bucket", any(k.endswith("manifest.json") for k in objs) and "archive/accounts-backup/LATEST.json" in objs and sum(1 for k in objs if "/part-" in k) == 3, sorted(objs)[:6])
+    ok("E2 parts, a manifest and the marker are in the bucket, and no pointer", any(k.endswith("manifest.json") for k in objs) and "archive/accounts-backup/DESTINATION.json" in objs and "archive/accounts-backup/LATEST.json" not in objs and sum(1 for k in objs if "/part-" in k) == 3, sorted(objs)[:6])
     ok("E3 every stored object is sealed; none holds account content or a key name", all(v.startswith(C.MAGIC) and MARK.encode() not in v and b"acct:" not in v for v in objs.values()))
     ok("E4 only GET requests reached the source namespace", all(m == "GET" for m, p in W.hits if "/namespaces/src/" in p) and not any("/namespaces/dst/" in p for m, p in W.hits))
     want = sum(1 for k in W.kv["src"] if B.family(k)[2] == B.DURABLE)
@@ -200,11 +212,16 @@ def main():
     ok("E6b no unclassified key's value was ever requested from the store", len(unk) == 2 and not any(urllib.parse.quote(k, safe="") in p and "/values/" in p for k in unk for m, p in W.hits), unk and [p for m, p in W.hits if "/values/" in p][:1])
     ok("E6c the run says how many keys it did not copy", "2 keys in families nobody has classified were not copied" in said[-1], said[-1])
     ok("E7 the run's output holds counts only: no key name, value, token, store key or passphrase", not any(x in " ".join(said) for x in ("acct:", MARK, TOKEN, STOREKEY, PASS, "user1")), said)
-    dest = C.SealedBucket(C.WorkerBucket(base, STOREKEY), PASS)
-    BLu = dict(BL); f = B.freshness(dest, NOW + 3600, production=True, baseline=BLu)
-    ok("E8 freshness: intact, one hour old, from the approved store; coverage incomplete because two keys are unclassified", f["integrity"] and f["fresh"] and f["source"] == "match" and f["id"] == r["id"] and f["age_h"] == 1.0 and f["coverage"] == "incomplete" and f["unclassified_keys"] == 2 and f["ok"] is False, f)
+    dest = C.SealedBucket(wb, PASS)
+    rh = C.run(env=env, allow=True, out=out, now=NOW + 20, sleep=nosleep, baseline=BL)
+    ok("E8 with the baseline approved but two keys still unclassified: held, and still no recovery point", rh["state"] == "held" and rh["recovery_point"] is None and any("nobody has classified" in x for x in rh["suspicious"]), rh)
     for k in unk: W.kv["src"].pop(k)            # a person has dealt with them: the store now holds classified families only
-    ok("E9 freshness turns false after 30 hours; it never stays green on age alone", B.freshness(dest, NOW + 31 * 3600, production=True, baseline=BL)["fresh"] is False)
+    r = C.run(env=env, allow=True, out=out, now=NOW + 40, sleep=nosleep, baseline=BL)
+    f = B.freshness(dest, NOW + 40 + 3600, production=True, baseline=C._core(BL))
+    ok("E8b classified and approved: PUBLISHED, the first recovery point, and the accepted baseline is recorded in the destination", r["state"] == "published" and r["recovery_point"] == r["id"] and f["ok"] and f["id"] == r["id"] and f["age_h"] == 1.0
+       and sum(1 for k in W.store if "/baselines/v000001-" in k) == 1 and C.destination(wb, dest, C.source_of(env))["state"] == "established", (r, f))
+    ok("E8c the three points now differ on purpose", C.points(dest, NOW + 100) == {"attempted": r["id"], "complete": r["id"], "verified": r["id"]})
+    ok("E9 freshness turns false after 30 hours; it never stays green on age alone", B.freshness(dest, NOW + 40 + 31 * 3600, production=True, baseline=C._core(BL))["fresh"] is False)
     # restore into the empty second namespace
     rep0 = B.restore(dest, r["id"], dst, now=NOW, apply=False, sleep=nosleep)
     ok("E10 a compare-only restore writes nothing", rep0["would_write"] > 0 and rep0["written"] == 0 and not W.kv["dst"], rep0["would_write"])
@@ -222,7 +239,7 @@ def main():
 
     # ---- F. when things go wrong, the last good backup stays the published one
     latest0 = W.store["archive/accounts-backup/LATEST.json"]; first_id = r["id"]
-    r = C.run(env=env, allow=True, out=out, now=NOW, sleep=nosleep, baseline=BL)
+    r = C.run(env=env, allow=True, out=out, now=NOW + 40, sleep=nosleep, baseline=BL)
     ok("F1 a second run in the same second does not overwrite the first", r["state"] == "failed" and r["why"] == "exists" and W.store["archive/accounts-backup/LATEST.json"] == latest0, r)
     W.fail["store_put_manifest"] = 9
     r = C.run(env=env, allow=True, out=out, now=NOW + 86400, sleep=nosleep, baseline=BL); W.fail.clear()
@@ -230,7 +247,7 @@ def main():
     ok("F3 freshness still names the first backup", B.freshness(dest, NOW + 86400 + 60)["id"] == first_id)
     W.fail["kv_get"] = 2
     r = C.run(env=env, allow=True, out=out, now=NOW + 86400 + 1, sleep=nosleep, baseline=BL)
-    ok("F4 two rate-limited reads are retried and the backup is published, verified against the approved baseline", r["state"] == "published" and r["coverage"] == "verified" and r["source"] == "match" and W.fail["kv_get"] == 0, r)
+    ok("F4 two rate-limited reads are retried and the backup is published, verified against the approved baseline", r["state"] == "published" and r["baseline"] == "accepted" and r["recovery_point"] == r["id"] and W.fail["kv_get"] == 0, r)
     latest1 = W.store["archive/accounts-backup/LATEST.json"]
     W.fail["kv_list"] = 99
     r = C.run(env=env, allow=True, out=out, now=NOW + 2 * 86400, sleep=nosleep, baseline=BL); W.fail.clear()
@@ -241,15 +258,15 @@ def main():
     for k in [k for k in W.kv["src"] if k.startswith("acct:")][200:]: del W.kv["src"][k]
     r = C.run(env=env, allow=True, out=out, now=NOW + 3 * 86400, sleep=nosleep, baseline=BL)
     ok("F7 nine in ten accounts gone since yesterday: the export is kept but held, and LATEST stays on the last normal one", r["state"] == "held" and r["suspicious"] and W.store["archive/accounts-backup/LATEST.json"] == latest1, r)
-    ok("F8 the held run says so in words", "HELD" in said[-1] and "Held for a person" in said[-1], said[-1])
+    ok("F8 the held run says so in words", "HELD" in said[-1] and "Not accepted, and the recovery point is still" in said[-1], said[-1])
     W.kv["src"].clear(); W.kv["src"].update(keep)
     n_objs = len(W.store); W.hits.clear()
     r = C.run(env=dict(env, ACCOUNTS_BACKUP_PASSPHRASE=PASS + " changed"), allow=True, out=out, now=NOW + 4 * 86400, sleep=nosleep, baseline=BL)
     ok("F9 a changed passphrase stops the run: no second chain, LATEST unchanged, nothing written, the accounts store not even read",
-       r["state"] == "failed" and r["why"] == "latest_unreadable" and W.store["archive/accounts-backup/LATEST.json"] == latest1 and len(W.store) == n_objs and not any("/namespaces/" in p for m, p in W.hits), r)
+       r["state"] == "failed" and r["why"] == "marker_does_not_open" and W.store["archive/accounts-backup/LATEST.json"] == latest1 and len(W.store) == n_objs and not any("/namespaces/" in p for m, p in W.hits), r)
     good = W.store["archive/accounts-backup/LATEST.json"]; W.store["archive/accounts-backup/LATEST.json"] = (good[0][:-3] + b"abc", good[1])
     r = C.run(env=env, allow=True, out=out, now=NOW + 5 * 86400, sleep=nosleep, baseline=BL)
-    ok("F10 a damaged pointer stops the run the same way; it is not treated as a first backup", r["state"] == "failed" and r["why"] == "latest_unreadable" and len(W.store) == n_objs, r)
+    ok("F10 a damaged pointer stops the run the same way; it is not treated as a first backup", r["state"] == "failed" and r["why"] == "pointer_does_not_verify" and len(W.store) == n_objs, r)
     W.store["archive/accounts-backup/LATEST.json"] = good
 
     # ---- G. recovery with the primary account gone: only the objects and the passphrase
@@ -284,23 +301,24 @@ def main():
         for k in [k for k in W.store if "accounts-backup" in k]: del W.store[k]
     saved_store = {k: v for k, v in W.store.items() if "accounts-backup" in k}
     fresh_world(); keep = dict(W.kv["src"]); W.kv["src"].clear()
+    C.provision(env=env, bucket=wb, now=NOW + 10 * 86400 - 60, confirm_new=True, out=out)
     r = C.run(env=env, allow=True, out=out, now=NOW + 10 * 86400, sleep=nosleep, baseline=None)
-    ok("I1 the very first run finds the store empty: HELD, nothing published, and it says the store read back empty", r["state"] == "held" and "archive/accounts-backup/LATEST.json" not in W.store and any("no durable records" in x for x in r["suspicious"]), r)
+    ok("I1 the very first run finds the store empty: not a recovery point, and it says the store read back empty", r["state"] == "discovery" and r["recovery_point"] is None and "archive/accounts-backup/LATEST.json" not in W.store and any("no durable records" in x for x in r["suspicious"]), r)
     ok("I2 so monitoring has no published backup to call healthy", B.freshness(C.SealedBucket(C.WorkerBucket(base, STOREKEY), PASS), NOW + 10 * 86400 + 60, production=True)["ok"] is False)
     for k in ("wrongcnt:2026-12-14:1", "code:1"): W.kv["src"][k] = (b"1", NOW + 99 * 86400, None)
     r = C.run(env=env, allow=True, out=out, now=NOW + 10 * 86400 + 5, sleep=nosleep, baseline=None)
-    ok("I3 a store holding only temporary records: HELD the same way", r["state"] == "held" and r["records"] == 0 and "archive/accounts-backup/LATEST.json" not in W.store, r)
+    ok("I3 a store holding only temporary records: the same, nothing accepted", r["state"] == "discovery" and r["records"] == 0 and "archive/accounts-backup/LATEST.json" not in W.store, r)
     W.kv["src"].clear(); W.kv["src"].update(keep); fresh_world(); W.store.update(saved_store)
     latestI = W.store["archive/accounts-backup/LATEST.json"]
     W.kv["other"] = dict(keep)                                  # another namespace with the very same contents
     r = C.run(env=dict(env, ACCOUNTS_BACKUP_NAMESPACE="other"), allow=True, out=out, now=NOW + 11 * 86400, sleep=nosleep, baseline=BL)
-    ok("I4 the token is pointed at another namespace with identical contents: HELD, LATEST unchanged", r["state"] == "held" and any("source" in x for x in r["suspicious"]) and W.store["archive/accounts-backup/LATEST.json"] == latestI, r)
+    ok("I4 the settings point at another namespace with identical contents: the run stops before reading it, and the recovery point is unchanged", r["state"] == "failed" and r["why"] == "destination_is_for_another_store" and W.store["archive/accounts-backup/LATEST.json"] == latestI, r)
     for k in [k for k in W.kv["src"] if k.startswith("watcher:")]: del W.kv["src"][k]
     r = C.run(env=env, allow=True, out=out, now=NOW + 12 * 86400, sleep=nosleep, baseline=BL)
     ok("I5 every scanner link gone: HELD, and LATEST stays on the last verified backup", r["state"] == "held" and any("watcher:" in x for x in r["suspicious"]) and W.store["archive/accounts-backup/LATEST.json"] == latestI, r)
     W.kv["src"].clear(); W.kv["src"].update(keep)
-    r = C.run(env=env, allow=True, out=out, now=NOW + 13 * 86400, sleep=nosleep, baseline=dict(BL, min_records=999999))
-    ok("I6 a store under its approved minimum: HELD", r["state"] == "held" and any("approved minimum" in x for x in r["suspicious"]) and W.store["archive/accounts-backup/LATEST.json"] == latestI, r)
+    r = C.run(env=env, allow=True, out=out, now=NOW + 13 * 86400, sleep=nosleep, baseline=dict(BL, min_records=999999, version=2))
+    ok("I6 a store under a newly approved minimum: HELD, and that baseline is not recorded as accepted", r["state"] == "held" and any("approved minimum" in x for x in r["suspicious"]) and W.store["archive/accounts-backup/LATEST.json"] == latestI and not any("/baselines/v000002" in k for k in W.store), r)
     ok("I7 the mark for a store is stable, differs between stores, and does not contain the id", C.fingerprint("namespace", "src") == C.fingerprint("namespace", "src") != C.fingerprint("namespace", "other") and "src" not in C.fingerprint("namespace", "src") and C.fingerprint("account", "src") != C.fingerprint("namespace", "src"))
     ok("I8 the shipped repository has no baseline file, so a real first run could only ever be unverified", C.load_baseline() is None and not os.path.exists(C.BASELINE))
 
@@ -351,8 +369,138 @@ def main():
     # (e) the next scheduled run after all this must not quietly start over
     W.store[pk] = orig
     del W.store["archive/accounts-backup/LATEST.json"]
+    W.hits.clear(); nJ = len(W.store)
     r = C.run(env=env, allow=True, out=out, now=NOW + 17 * 86400, sleep=nosleep, baseline=BL)
-    ok("J12 with the pointer missing the next run publishes a new verified backup, and it is checked against the approved baseline, not against nothing", r["state"] == "published" and r["coverage"] == "verified", r)
+    ok("J12 with the pointer missing the next run does NOT start over: it stops, reads nothing from the accounts store, writes nothing", r["state"] == "failed" and r["why"] == "pointer_missing" and len(W.store) == nJ and not any("/namespaces/src/" in p for m, p in W.hits), r)
+    ok("J13 repairing the pointer is refused without an explicit yes, and refused with a baseline this destination never accepted", C.repair_pointer(env=env, bucket=wb, baseline=BL, now=NOW + 17 * 86400 + 5, out=out)["why"] == "not_confirmed"
+       and C.repair_pointer(env=env, bucket=wb, baseline=dict(BL, version=9), now=NOW + 17 * 86400 + 5, confirm=True, out=out).get("why") == "baseline_not_accepted" and "archive/accounts-backup/LATEST.json" not in W.store)
+    rr = C.repair_pointer(env=env, bucket=wb, baseline=BL, now=NOW + 17 * 86400 + 10, confirm=True, out=out)
+    ok("J14 a person repairs it: the pointer returns to the newest backup that verifies against the approved baseline", rr["state"] == "repaired" and rr["id"] == last_id and C.points(destJ, NOW + 17 * 86400 + 20)["verified"] == last_id, rr)
+    r = C.run(env=env, allow=True, out=out, now=NOW + 18 * 86400, sleep=nosleep, baseline=BL)
+    ok("J15 and the next scheduled run publishes on top of it, naming it as the one before", r["state"] == "published" and B.load_verified(destJ, r["id"])[0]["previous"] == last_id, r)
+
+    # ---- K. Stage 5, reviewer finding 1: an export that is not verified never becomes the recovery point
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("libtests", os.path.join(os.path.dirname(os.path.abspath(__file__)), "kvbackup.py")); T = importlib.util.module_from_spec(spec); spec.loader.exec_module(T)
+    PRE = "archive/accounts-backup/"
+    def small():
+        W.kv["k1"] = {k: (v[0], v[1], v[2]) for k, v in T.synth(20).d.items()}
+        for k in [k for k in W.store if k.startswith(PRE)]: del W.store[k]
+    envk = dict(env, ACCOUNTS_BACKUP_NAMESPACE="k1")
+    def go(t, baseline, e=None): return C.run(env=e or envk, allow=True, out=out, now=t, sleep=nosleep, baseline=baseline)
+    def established(t0):
+        """A provisioned destination with one verified recovery point under an approved baseline (the reviewer's start)."""
+        small(); C.provision(env=envk, bucket=wb, now=t0 - 60, confirm_new=True, out=out)
+        bl = {"source": C.source_of(envk), "min_records": 14, "families": {"acct:": 6}, "approved": "2026-12-15, synthetic", "version": 1}
+        r = go(t0, bl); return bl, r
+    destk = C.SealedBucket(wb, PASS)
+    ptr = lambda: W.store.get(PRE + "LATEST.json")
+    T0 = NOW + 40 * 86400
+    bl, r = established(T0)
+    ok("K1 the reviewer's start: 20 records, 14 durable, baseline minimum 14 and 6 accounts: published and verified", r["state"] == "published" and r["records"] == 14 and r["recovery_point"] == r["id"], r)
+    good_id, good_ptr = r["id"], ptr()
+    W.kv["k1"]["zzznew:1"] = (b"an unclassified family", None, None)
+    r = go(T0 + 86400, None)
+    ok("K2 REVIEWER 1: an unclassified family appears and the baseline is missing: HELD, and the recovery point is byte for byte the verified one", r["state"] == "held" and r["recovery_point"] == good_id and ptr() == good_ptr and any("approved baseline is missing" in x for x in r["suspicious"]), r)
+    ok("K3 it is not reported as discovery: an established destination never goes back to its first-run behaviour", r["state"] != "discovery" and r.get("destination") == "established", r)
+    pk_ = C.points(destk, T0 + 86400 + 5)
+    ok("K4 the newest attempt and the recovery point are told apart", pk_["attempted"] == r["id"] and pk_["complete"] == r["id"] and pk_["verified"] == good_id, pk_)
+    f = B.freshness(destk, T0 + 86400 + 60, production=True, baseline=C._core(bl))
+    ok("K5 monitoring reports the age of the recovery point, 24 hours, not of the newest attempt", f["id"] == good_id and f["age_h"] == 24.0, f)
+    del W.kv["k1"]["zzznew:1"]
+    step = [T0 + 2 * 86400]
+    def failing(name, baseline, want, e=None):
+        step[0] += 600; r = go(step[0], baseline, e)
+        ok(f"K: {name}: not accepted, recovery point unchanged", r["state"] in ("held", "failed") and ptr() == good_ptr and (want in json.dumps(r)), r)
+    failing("baseline missing after prior approval", None, "approved baseline is missing")
+    failing("corrupted baseline (not an object)", ["not", "a", "baseline"], "not valid")
+    failing("corrupted baseline (text)", "{broken", "not valid")
+    failing("empty baseline", {}, "not valid")
+    failing("baseline with no approval line", dict(bl, approved=""), "not been approved")
+    failing("incorrect baseline source", dict(bl, source={"account": "0" * 16, "namespace": "1" * 16}, version=2), "source")
+    failing("incorrect family inventory (a family that does not exist)", dict(bl, families={"acct:": 6, "zzz:": 1}, version=2), "")
+    failing("incorrect family inventory (more accounts than there are)", dict(bl, families={"acct:": 999}, version=2), "approved minim")
+    failing("baseline changed without a new version", dict(bl, min_records=1), "without a new version")
+    W.kv["k1"]["zzznew:2"] = (b"x", None, None)
+    failing("previously unseen unknown family, baseline present", bl, "nobody has classified")
+    del W.kv["k1"]["zzznew:2"]
+    ok("K: none of those recorded a baseline as accepted", sum(1 for k in W.store if k.startswith(PRE + "baselines/")) == 1)
+    # the baseline file itself: absent, unreadable, at a path that is not there
+    import tempfile
+    td = tempfile.mkdtemp(); bad = os.path.join(td, "bad.json"); open(bad, "w").write("{not json")
+    ok("K: a baseline file that is absent, unreadable or at an unavailable path is told apart and none is a baseline", C.load_baseline_file(os.path.join(td, "nope.json")) == (None, "absent") and C.load_baseline_file(bad) == (None, "unreadable") and C.load_baseline_file(os.path.join(td, "no-such-dir", "x.json")) == (None, "absent"))
+    # a newer baseline is accepted, then reverting to the older one is refused
+    bl2 = dict(bl, min_records=13, version=2); step[0] += 600; r = go(step[0], bl2)
+    ok("K: a newer approved baseline that the store meets: published, and recorded as version 2", r["state"] == "published" and sum(1 for k in W.store if "/baselines/v000002-" in k) == 1, r)
+    good_ptr = ptr(); good_id = r["id"]
+    failing("baseline reverting to an older version", bl, "older than version 2")
+    step[0] += 600; r = go(step[0], bl2)
+    ok("K: recovery once the approved baseline is restored: published again, on top of the last recovery point", r["state"] == "published" and B.load_verified(destk, r["id"])[0]["previous"] == good_id, r)
+
+    # ---- L. Stage 5, reviewer finding 2: a missing pointer is never evidence that a destination is new
+    T1 = NOW + 60 * 86400
+    bl, r = established(T1); first_id = r["id"]; n0 = len([k for k in W.store if k.startswith(PRE)])
+    ok("L1 an existing healthy destination: the next run publishes and names the one before", go(T1 + 86400, bl)["state"] == "published" and B.load_verified(destk, C.points(destk, T1 + 86400 + 5)["verified"])[0]["previous"] == first_id)
+    def stopped(name, t, e=None, want=None, baseline="bl"):
+        before = {k: v for k, v in W.store.items() if k.startswith(PRE)}; W.hits.clear()
+        r = go(t, bl if baseline == "bl" else baseline, e)
+        after = {k: v for k, v in W.store.items() if k.startswith(PRE)}
+        ok(f"L: {name}: the run stops, the accounts store is not read, and not one object is written or changed", r["state"] == "failed" and (want is None or r["why"] == want) and after == before and not any("/namespaces/k1/" in p for m, p in W.hits), r)
+        return r
+    keepL = W.store[PRE + "LATEST.json"]; del W.store[PRE + "LATEST.json"]
+    stopped("deleted pointer, same passphrase", T1 + 2 * 86400, want="pointer_missing")
+    stopped("REVIEWER 2: deleted pointer and a changed passphrase", T1 + 2 * 86400 + 60, e=dict(envk, ACCOUNTS_BACKUP_PASSPHRASE="a different passphrase altogether"), want="marker_does_not_open")
+    ok("L: after both, no object exists under the other passphrase and there is still one chain", not any(k.endswith("LATEST.json") for k in W.store if k.startswith(PRE)) and len(C.attempts(destk)) == 2)
+    W.store[PRE + "LATEST.json"] = keepL
+    stopped("incorrect passphrase, pointer present", T1 + 2 * 86400 + 120, e=dict(envk, ACCOUNTS_BACKUP_PASSPHRASE="a different passphrase altogether"), want="marker_does_not_open")
+    W.store[PRE + "LATEST.json"] = (keepL[0][:-3] + b"abc", keepL[1]); stopped("damaged pointer", T1 + 2 * 86400 + 180, want="pointer_does_not_verify"); W.store[PRE + "LATEST.json"] = keepL
+    mk = W.store.pop(PRE + "DESTINATION.json"); stopped("missing initialization marker, existing objects", T1 + 2 * 86400 + 240, want="marker_missing")
+    ok("L: provisioning is refused too when objects exist with no marker", C.provision(env=envk, bucket=wb, now=T1 + 2 * 86400 + 250, confirm_new=True, out=out)["why"] == "marker_missing" and PRE + "DESTINATION.json" not in W.store)
+    W.store[PRE + "DESTINATION.json"] = (mk[0][:40] + bytes([mk[0][40] ^ 1]) + mk[0][41:], mk[1]); stopped("damaged marker", T1 + 2 * 86400 + 300, want="marker_does_not_open"); W.store[PRE + "DESTINATION.json"] = mk
+    W.fail["store_list_down"] = 5; stopped("storage listing unavailable", T1 + 2 * 86400 + 360, want="listing_unavailable"); W.fail.clear()
+    W.fail["store_list_garbage"] = 5; stopped("storage listing not understood", T1 + 2 * 86400 + 420, want="listing_unavailable"); W.fail.clear()
+    W.fail["store_get_denied"] = 50; stopped("object access denied", T1 + 2 * 86400 + 480); W.fail.clear()
+    W.fail["store_get_manifest_denied"] = 50; stopped("previous manifest unavailable", T1 + 2 * 86400 + 540, want="pointer_does_not_verify"); W.fail.clear()
+    lid = C.points(destk, T1 + 3 * 86400)["verified"]; mkey = PRE + "backups/" + lid + "/manifest.json"; mgood = W.store[mkey]
+    W.store[mkey] = (mgood[0][:60] + bytes([mgood[0][60] ^ 1]) + mgood[0][61:], mgood[1]); stopped("latest manifest corrupted", T1 + 3 * 86400 + 60, want="pointer_does_not_verify"); W.store[mkey] = mgood
+    stopped("a destination provisioned for another store", T1 + 3 * 86400 + 120, e=dict(envk, ACCOUNTS_BACKUP_NAMESPACE="k2"), want="destination_is_for_another_store")
+    # interrupted publication: everything saved, the pointer write fails
+    W.fail["store_put_latest"] = 9; ptr0 = ptr(); r = go(T1 + 4 * 86400, bl); W.fail.clear()
+    ok("L: interrupted publication: the export is saved, the run says failed, the recovery point is the one before", r["state"] == "failed" and ptr() == ptr0, r)
+    r = go(T1 + 4 * 86400 + 600, bl)
+    ok("L: and the next run publishes normally", r["state"] == "published" and r["recovery_point"] == r["id"], r)
+    # two runs at once, and an older one finishing after a newer one
+    class Race:
+        """The accounts store as run A sees it; while A is still reading, run B completes and publishes."""
+        def __init__(s, inner, fire): s.inner, s.fire, s.done = inner, fire, False
+        def list(s, cursor, limit):
+            if not s.done: s.done = True; s.fire()
+            return s.inner.list(cursor, limit)
+        def __getattr__(s, n): return getattr(s.inner, n)
+    kvA = C.CloudflareKV("acct1", "k1", TOKEN, api=api); seen = {}
+    def other(): seen["b"] = go(T1 + 5 * 86400 + 30, bl)
+    rA = C.run(env=envk, allow=True, store=Race(kvA, other), out=out, now=T1 + 5 * 86400, sleep=nosleep, baseline=bl)
+    ok("L: two runs at once: the one that finishes second does not move the recovery point off the other's", seen["b"]["state"] == "published" and rA["state"] == "held" and any("another run moved the recovery point" in x for x in rA["suspicious"]) and C.points(destk, T1 + 5 * 86400 + 60)["verified"] == seen["b"]["id"], (rA["state"], seen["b"]["state"]))
+    ok("L: an older backup completing after a newer one: the recovery point stays on the newer", rA["id"] < seen["b"]["id"] and json.loads(destk.get("LATEST.json").decode())["id"] == seen["b"]["id"])
+    # key rotation is a new destination, never a change in place; interrupted half way, the old one is whole
+    envR = dict(envk, ACCOUNTS_BACKUP_PASSPHRASE="the rotated recovery passphrase 2027"); wbR = C.WorkerBucket(base, STOREKEY, prefix="archive/accounts-backup-2/")
+    pr = C.provision(env=envR, bucket=wbR, now=T1 + 6 * 86400, confirm_new=True, out=out)
+    rR = C.run(env=envR, allow=True, bucket=wbR, out=out, now=T1 + 6 * 86400 + 60, sleep=nosleep, baseline=None)
+    ok("L: interrupted key rotation: the new destination holds only a discovery export, and the old destination is untouched and still verifies", pr["state"] == "provisioned" and rR["state"] == "discovery" and C.points(destk, T1 + 6 * 86400 + 90)["verified"] == seen["b"]["id"] and B.freshness(destk, T1 + 6 * 86400 + 90, production=True, baseline=C._core(bl))["ok"], (pr, rR["state"]))
+    # an independently kept copy of the sealed objects restores with no Cloudflare account at all
+    copyL = {k[len(PRE):]: v[0] for k, v in W.store.items() if k.startswith(PRE)}
+    class DictL:
+        def __init__(s, d): s.d = d
+        def get(s, n): return s.d.get(n)
+        def put(s, n, b): s.d[n] = b
+        def list(s, p=""): return sorted(k for k in s.d if k.startswith(p))
+    offL = C.SealedBucket(DictL(copyL), PASS); tgt = T.KV()
+    repL = B.restore(offL, B.latest(offL)["id"], tgt, now=T1 + 6 * 86400 + 120, apply=True, sleep=nosleep)
+    ok("L: restoring from an independently kept sealed copy: 14 records back, with nothing but the copy and the passphrase", repL["written"] == 14 and len(tgt.d) == 14 and C.destination(DictL(copyL), offL, C.source_of(envk))["state"] == "established", repL["written"])
+    # a genuinely new destination, start to finish
+    small(); W.hits.clear()
+    r = go(T1 + 7 * 86400, bl)
+    ok("L: a genuinely new, empty destination is not written to by a run, even with a valid baseline in hand", r["state"] == "failed" and r["why"] == "not_provisioned" and not any(k.startswith(PRE) for k in W.store) and not any("/namespaces/k1/" in p for m, p in W.hits), r)
 
     # ---- H. the job file
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -360,7 +508,7 @@ def main():
     ok("H1 the job takes every setting from secrets or a variable, and names no address or id", "secrets.ACCOUNTS_BACKUP_KV_TOKEN" in wf and "secrets.ACCOUNTS_BACKUP_PASSPHRASE" in wf and "vars.ACCOUNTS_BACKUP" in wf and not re.search(r"[0-9a-f]{32}", wf))
     ok("H2 one run at a time, never cancelled half way, with a time limit", "group: accounts-backup" in wf and "cancel-in-progress: false" in wf and "timeout-minutes: 30" in wf)
     ok("H3 the public status holds a state and times only", "accounts-backup-status.json" in wf and "records" not in wf.split("Public status record")[1] and '"inactive"' in wf)
-    ok("H3b an unverified backup is never recorded as published", '"last_published": now if st == "published"' in wf and '"last_unverified"' in wf)
+    ok("H3b an unverified backup is never recorded as published", '"last_published": now if st == "published"' in wf and '"last_discovery"' in wf and "unverified" not in wf)
     import subprocess
     r = subprocess.run([sys.executable, os.path.join(root, "tools", "kvbackup_cf.py"), "backup"], capture_output=True, text=True,
                        env={"PATH": os.environ.get("PATH", ""), "ACCOUNTS_BACKUP": "on", "ACCOUNTS_BACKUP_CF_ACCOUNT": "a", "ACCOUNTS_BACKUP_NAMESPACE": "n", "ACCOUNTS_BACKUP_KV_TOKEN": "t" * 40,
@@ -372,4 +520,11 @@ def main():
     print(f"\n{len(LOG) - len(fails)} passed, {len(fails)} failed"); sys.exit(1 if fails else 0)
 
 if __name__ == "__main__":
-    main()
+    # a check that cannot even be evaluated is a failed check, reported with the ones that ran (Stage 5)
+    try: main()
+    except SystemExit: raise
+    except BaseException as e:
+        import traceback
+        LOG.append("FAIL the rehearsal stopped before finishing | " + type(e).__name__ + ": " + str(e)[:200] + " | at " + traceback.format_exc().strip().splitlines()[-3].strip()[:160])
+        print("\n".join(LOG)); fails = [l for l in LOG if l.startswith("FAIL")]
+        print(f"\n{len(LOG) - len(fails)} passed, {len(fails)} failed (stopped early)"); os._exit(1)
