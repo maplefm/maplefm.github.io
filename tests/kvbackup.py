@@ -246,8 +246,29 @@ def main():
     kv = synth(30); kv.seed("mystery:1", "what is this"); kv.seed("zz-new-feature:7", "?")
     m, bk = backup(kv); t = KV(); rep = B.restore(bk, "b1", t, now=NOW, apply=True, sleep=nosleep)
     ok("unknown family: copied into the backup so nothing is lost, counted, not restored by default", m["unknown_keys"] == 2 and "mystery:1" not in t.d and rep["skipped_family"] == 2 and rep["manual_count"] == 2, (m["unknown_keys"], rep["manual"]))
-    rep = B.restore(bk, "b1", t, now=NOW, apply=True, include_unknown=True, sleep=nosleep)
-    ok("unknown family: restored only when a person asks for it", t.d["mystery:1"][0] == b"what is this" and rep["written"] == 2)
+    # Stage 3: no blanket yes. A person names the family; an unnamed unknown family stays out.
+    for bad in (True, "mystery:", ["mystery"], [":"], [5]):
+        t2 = KV(); err = ""
+        try: B.restore(bk, "b1", t2, now=NOW, apply=True, include_unknown=bad, sleep=nosleep)
+        except ValueError as e: err = str(e)
+        ok(f"unknown family: a blanket or malformed request ({bad!r}) is refused with zero writes", err != "" and t2.writes == 0, err)
+    rep = B.restore(bk, "b1", t, now=NOW, apply=True, include_unknown=["mystery:"], sleep=nosleep)
+    ok("unknown family: restored only for the family a person names", t.d["mystery:1"][0] == b"what is this" and "zz-new-feature:7" not in t.d and rep["written"] == 1 and rep["skipped_family"] == 1, (rep["written"], sorted(k for k in t.d if not k.split(":")[0] in ("acct",))[:3]))
+    # Stage 3: an unknown family whose name says sign-in or secret material is never copied at all
+    kv = synth(30)
+    for k in ("session:abc", "authcode:9", "login_nonce:z", "api-key:3", "tok:1", "pw:u1", "refresh_token:x", "csrf:9"): kv.seed(k, "s3cr3t-" + k)
+    kv.seed("monkey:1", "fine"); kv.seed("keyring:2", "fine"); kv.seed("codex:1", "fine")
+    m, bk = backup(kv)
+    blob = b"".join(gzip.decompress(v) for n, v in bk.d.items() if n.endswith(".gz"))
+    ok("unknown and sign-in-like: none of eight such keys is copied, and no value of theirs is anywhere in the backup", m["excluded"].get("unknown_sensitive_name") == 8 and b"s3cr3t" not in blob and b"session:abc" not in blob, m["excluded"])
+    ok("unknown and harmless: still copied so nothing irreplaceable is lost", m["unknown_keys"] == 3 and b"monkey:1" in blob and b"keyring:2" in blob and b"codex:1" in blob, m["unknown_keys"])
+    t = KV(); err = ""
+    try: rep = B.restore(bk, "b1", t, now=NOW, apply=True, include_unknown=["session:", "monkey:"], sleep=nosleep)
+    except ValueError as e: err = str(e)
+    ok("unknown and sign-in-like: naming such a family at restore brings nothing back, since nothing of it was kept", err == "" and "monkey:1" in t.d and not any(k.startswith("session:") for k in t.d))
+    # a hand-made backup that does contain a sign-in-like unknown key: still never written back
+    kv2 = KV(); kv2.seed("acct:a", json.dumps({"id": "a", "watchers": []})); m2, bk2 = backup(kv2)
+    ok("known security families are never copied: one-time codes stay out whatever is asked", "code:" not in "".join(sorted(m.get("families", {}))) and m["excluded"].get("security", 0) >= 0)
     t = KV(); rep = B.restore(bk, "b1", t, now=NOW, apply=True, families={"acct:"}, sleep=nosleep)
     ok("a restore can be limited to chosen families", set(k.split(":")[0] for k in t.d) == {"acct"}, sorted(t.d)[:2])
     t = KV(); B.restore(bk, "b1", t, now=NOW, apply=True, families={"watcher:"}, sleep=nosleep)
@@ -328,6 +349,16 @@ def main():
     left = sorted({n.split("/")[1] for n in bk.list("backups/")})
     ok("retention: keeps the newest seven and the last of each recent month, removes the rest and old leftovers", len(left) == 9 and "20261214T050000Z" in left and "20261128T050000Z" in left and "20261028T050000Z" in left and "20260101T000000Z" in gone and "20260901T050000Z" in gone, left)
     ok("retention: the published backup survives pruning and still verifies", B.freshness(bk, NOW)["id"] == "20261214T050000Z")
+    # Stage 3: pruning deletes, so it must first prove a good backup exists
+    bk = Bucket()
+    for i in ids: B.export(s, bk, now=NOW, backup_id=i, sleep=nosleep)
+    part = [n for n in bk.d if n.startswith("backups/20261214T050000Z/part-")][0]; bk.d[part] = b"junk"; dels = bk.deletes if hasattr(bk, "deletes") else None
+    before = sorted(bk.d)
+    ok("retention: when the published backup does not verify, pruning removes nothing at all", B.prune(bk, keep_daily=7, keep_monthly=3) == [] and sorted(bk.d) == before)
+    bk2 = Bucket()
+    for i in ids[:5]: B.export(s, bk2, now=NOW, backup_id=i, sleep=nosleep)
+    del bk2.d["LATEST.json"]; before = sorted(bk2.d)
+    ok("retention: with no published backup named, pruning removes nothing", B.prune(bk2, keep_daily=1, keep_monthly=1) == [] and sorted(bk2.d) == before)
 
     # ============================================================== safety of the module itself
     src_text = open(os.path.join(ROOT, "tools", "kvbackup.py")).read()

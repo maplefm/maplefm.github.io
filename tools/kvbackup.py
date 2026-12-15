@@ -77,6 +77,15 @@ def family(key):
     return "?", "unknown", UNKNOWN
 
 
+# Stage 3 (Dec 15 2026): an unknown family is copied so nothing irreplaceable is lost, with one exception. A key whose
+# name says it is sign-in or secret material (a session, token, code, nonce, password and the like) is never copied,
+# even when its family is not in the table: short-lived security state does not belong in a backup, and it is better
+# to lose such a record than to keep a copy of it. It is counted in the manifest, by count only.
+_STRONG = re.compile(r"sess(ion)?s?(?![a-z])|token|secret|\botp\b|nonce|csrf|passw(or)?d|cookie|auth|login|signin|credential", re.I)
+_WHOLE = re.compile(r"(^|[:_\-.])(tok|code|codes|pw|key|keys|apikey|otp|pin)([:_\-.]|$)", re.I)
+def looks_sensitive(key):
+    fam = key.split(":", 1)[0] if ":" in key else key
+    return bool(_STRONG.search(fam) or _WHOLE.search(fam))
 def exported(cls): return cls in (DURABLE, UNKNOWN)      # unknown is copied so nothing irreplaceable is lost...
 def restorable(cls): return cls == DURABLE               # ...but only known durable families are written back by default
 
@@ -142,12 +151,14 @@ def export(store, dest, now=None, backup_id=None, sleep=time.sleep, dry=False):
         pre, purpose, cls = family(key)
         if not exported(cls):
             excluded[cls] = excluded.get(cls, 0) + 1; continue
+        if cls == UNKNOWN and looks_sensitive(key):
+            excluded["unknown_sensitive_name"] = excluded.get("unknown_sensitive_name", 0) + 1; continue
         val = _retry(lambda k=key: store.get(k), "get", sleep)
         if val is None: vanished += 1; continue          # expired or deleted between the listing and the read
         recs[key] = _record(key, val, first[key][0], first[key][1])
     # a second listing: what came, went or changed while the first pass was running
     second, _ = _list_all(store, sleep)
-    added = [k for k in second if k not in first and exported(family(k)[2])]
+    added = [k for k in second if k not in first and exported(family(k)[2]) and not (family(k)[2] == UNKNOWN and looks_sensitive(k))]
     removed = [k for k in recs if k not in second]
     changed = [k for k in recs if k in second and (second[k][0], second[k][1]) != (first[k][0], first[k][1])]
     for key in sorted(added):
@@ -293,6 +304,10 @@ def restore(dest, backup_id, target, now=None, apply=False, families=None, inclu
     writing, and the report of a refused restore is never produced. `limit` stops after that many writes (used to
     rehearse an interrupted restore); run it again and it finishes."""
     now = time.time() if now is None else now
+    # Stage 3: unknown families are never restored wholesale. A person names each family to bring back, by its prefix.
+    if include_unknown is True or isinstance(include_unknown, str): raise ValueError("include_unknown must name the key families to restore, as a list of prefixes; a blanket yes is not accepted")
+    unknown_ok = tuple(sorted(str(x) for x in (include_unknown or []) if isinstance(x, str) and x.endswith(":") and len(x) > 1))
+    if include_unknown and len(unknown_ok) != len(list(include_unknown)): raise ValueError("each unknown family is named by its prefix ending in a colon")
     man, recs = load_verified(dest, backup_id, now)          # raises: zero writes on any invalid backup
     rep = {"backup": backup_id, "applied": bool(apply), "inspected": 0, "written": 0, "same": 0, "would_write": 0,
            "skipped_expired": 0, "skipped_expiring": 0, "skipped_family": 0, "manual": [], "why": {"missing": 0, "value": 0, "expiration": 0, "metadata": 0},
@@ -303,7 +318,7 @@ def restore(dest, backup_id, target, now=None, apply=False, families=None, inclu
         pre, purpose, cls = family(r["k"])
         if families is not None and pre not in families: rep["skipped_family"] += 1; continue
         if not restorable(cls):
-            if cls == UNKNOWN and include_unknown: pass
+            if cls == UNKNOWN and unknown_ok and r["k"].startswith(unknown_ok) and not looks_sensitive(r["k"]): pass
             else:
                 rep["skipped_family"] += 1
                 if cls == UNKNOWN: rep["manual"].append({"key_family": "?", "why": "unknown key family: a person decides"})
@@ -352,6 +367,11 @@ def prune(dest, keep_daily=30, keep_monthly=12):
     ptr = None
     try: ptr = json.loads(dest.get("LATEST.json").decode())["id"]
     except Exception: pass
+    # Stage 3: pruning deletes, so it first proves there is a good backup to fall back on. If the published backup
+    # cannot be verified right now, nothing at all is removed.
+    if not ptr: return []
+    try: load_verified(dest, ptr)
+    except BackupInvalid: return []
     ids = sorted({n.split("/")[1] for n in dest.list("backups/") if n.count("/") >= 2})
     complete = [i for i in ids if dest.get(f"backups/{i}/manifest.json") is not None]
     keep = set(complete[-keep_daily:]) | ({ptr} if ptr else set())
