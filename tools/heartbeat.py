@@ -118,7 +118,9 @@ def verify(kind, d, now=None, wall=None):
             v = _load(d, "vault.json"); day = str(v.get("day") or "")
             written = (wall if wall is not None else time.time()) - os.path.getmtime(os.path.join(d, "vault.json"))
             if written > 1800 or written < -300: return "unknown", "the status file was not written by this run"
-            okdays = {time.strftime("%Y-%m-%d", time.gmtime(now - 86400 * i)) for i in (0, 1, 2)}
+            # Stage 4: yesterday or today, as the description above has always said. Two days ago was accepted too, so a
+            # night on which nothing was saved could still report success the next morning.
+            okdays = {time.strftime("%Y-%m-%d", time.gmtime(now - 86400 * i)) for i in (0, 1)}
             if day not in okdays: return "bad", f"newest saved day is {day or 'missing'}"
             if not (isinstance(v.get("rows"), int) and v["rows"] > 0 and re.fullmatch(r"[0-9a-f]{40,64}", str(v.get("sha") or ""))): return "bad", "saved day has no rows or no checksum"
             return "ok", f"{day}: {v['rows']} rows"
