@@ -8,10 +8,17 @@ Runs started by GitHub's own cron count too, so nothing runs twice for the same 
 The frequent jobs in EVERY (GitHub drops most of their cron runs: 12 hours between maintenance checks on Dec 1, 2, 3
 and 7, 2026) are started whenever their last run, however it was started, is older than the hours given.
 
+Pilot, Dec 15 2026: the item list (SLOTTED) is started on time for its daily 4:17 AM Eastern slot, with the slot's
+name passed in. The job writes the slot into its status file when the work is done (tools/slot.py), so a second start
+for the same slot, from here or from GitHub's own late schedule, stops without doing the work twice. Only this one job
+is run this way. Nothing here can start it when its status file cannot be read.
+
   python3 tools/jobstart.py OWNER/REPO [--dry]
 """
-import datetime, json, subprocess, sys
+import datetime, json, os, subprocess, sys, time, urllib.request
 from zoneinfo import ZoneInfo
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import slot as SLOT
 
 ET = ZoneInfo("America/New_York")
 # wf, Eastern start hour, hours the window stays open, weekday (Mon=0) or None for every day
@@ -19,6 +26,9 @@ JOBS = [
     ("report.yml", 0, 10, None),   # market close, right after midnight; report.py closes the day before until noon
     ("seo.yml", 7, 6, 0),          # Monday search check
 ]
+
+# job name in tools/slot.py, workflow, status file on the data branch
+SLOTTED = [("itemdb", "itemdb.yml", "data/itemdb-status.json")]
 
 # wf, hours since its last run
 EVERY = [
@@ -50,9 +60,41 @@ def due(now):
         yield wf, now.astimezone(datetime.timezone.utc) - datetime.timedelta(hours=hrs)
 
 
+def slot_status(repo, path):
+    """(status, readable). A file that is not there yet is readable and empty; anything else unreadable is not."""
+    try:
+        raw = urllib.request.urlopen(urllib.request.Request(f"https://raw.githubusercontent.com/{repo}/live/{path}?t={int(time.time())}", headers={"User-Agent": "maplefm.gg job starter"}), timeout=20).read()
+        d = json.loads(raw.decode("utf-8")); return (d if isinstance(d, dict) else {}), isinstance(d, dict)
+    except urllib.error.HTTPError as e:
+        return {}, e.code == 404
+    except Exception:
+        return {}, False
+
+
+def slot_runs(repo, wf):
+    out = subprocess.run(["gh", "run", "list", "-R", repo, "--workflow", wf, "--json", "createdAt,status,conclusion,event", "--limit", "20"], capture_output=True, text=True, timeout=60)
+    if out.returncode != 0: raise RuntimeError(out.stderr.strip()[:200])
+    return json.loads(out.stdout or "[]")
+
+
+def start_slotted(repo, dry):
+    for job, wf, path in SLOTTED:
+        try:
+            status, readable = slot_status(repo, path)
+            act, what = SLOT.plan(job, time.time(), status, slot_runs(repo, wf) if readable else [], readable)
+            if act != "start":
+                if what != "done": print("jobstart:", wf, "not started:", what)
+                continue
+            print("jobstart: starting", wf, "for slot", what)
+            if not dry: subprocess.run(["gh", "workflow", "run", wf, "--ref", "main", "-R", repo, "-f", "slot=" + what], timeout=60, check=False)
+        except Exception as e:
+            print("jobstart:", wf, e)
+
+
 def main():
     repo, dry = sys.argv[1], "--dry" in sys.argv
     now = datetime.datetime.now(ET)
+    start_slotted(repo, dry)
     for wf, start in due(now):
         try:
             if runs_since(repo, wf, start.astimezone(datetime.timezone.utc)):

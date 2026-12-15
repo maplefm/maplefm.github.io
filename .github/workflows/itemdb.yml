@@ -1,6 +1,13 @@
 name: Item list
 on:
   workflow_dispatch:
+    inputs:
+      slot:
+        # Dec 15 2026: set by the pump's job starter (tools/jobstart.py) when it starts the daily build on time.
+        # Leave it empty for a build by hand.
+        description: "Leave empty. The job starter fills this in."
+        required: false
+        type: string
   push:
     branches: [main]
     # Dec 15 2026: the patch record too. The item list reads it (new items and their game ids), and a change to it alone
@@ -20,16 +27,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # the site's code branch only takes reviewed changes, so the refreshed list goes to the data branch
-      - run: |
+      - env:
+          EVENT: ${{ github.event_name }}
+          SLOT_INPUT: ${{ inputs.slot }}
+        run: |
           git config user.name maplefm
           git config user.email maplefm@users.noreply.github.com
           git fetch -q origin live
           git worktree add -q /tmp/live origin/live
           mkdir -p data /tmp/live/data
+          # Dec 15 2026, pilot: one build per daily slot. The pump starts this on time and names the slot; GitHub's own
+          # schedule arrives hours later for the same slot. Whoever comes second finds the slot done in the status file
+          # and stops here without building. A build by hand or after a change to the builder always runs.
+          ST=/tmp/live/data/itemdb-status.json
+          set -- $(python3 tools/slot.py decide itemdb "$EVENT" "$SLOT_INPUT" "$ST"); act=$1; slot=$2; trig=$3
+          echo "item list: $*"
+          [ -n "$act" ] && [ -n "$trig" ] || { act=build; slot=-; trig=manual; }   # the slot tool itself failed: build as by hand
+          publish() { cd /tmp/live; git add data/itemdb.json; git add -f data/itemdb-status.json; git diff --cached --quiet && return 0; git commit -q -m "$1"; for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && return 0; sleep 7; done; return 1; }
+          if [ "$act" = skip ]; then
+            python3 tools/slot.py record itemdb "$ST" skipped-duplicate "$slot" "$trig"
+            publish "Item list: a second start for $slot stopped, the work was already done"; exit 0
+          fi
           python3 tools/itemdb.py data/itemdb.json
+          n=$(python3 -c "import json;print(len(json.load(open('data/itemdb.json'))['items']))")
+          if cmp -s data/itemdb.json /tmp/live/data/itemdb.json; then res=unchanged; ch=0; else res=built; ch=1; fi
           cp data/itemdb.json /tmp/live/data/itemdb.json
-          cd /tmp/live
-          git add data/itemdb.json
-          git diff --cached --quiet && exit 0
-          git commit -q -m "Refresh item list from maplestory.io"
-          for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
+          python3 "$GITHUB_WORKSPACE/tools/slot.py" record itemdb "$ST" $res "$slot" "$trig" "$n" $ch
+          if [ $ch = 1 ]; then publish "Refresh item list from maplestory.io"; else publish "Item list checked, no change ($trig)"; fi
