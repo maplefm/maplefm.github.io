@@ -3,7 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [tools/itemdb.py, .github/workflows/itemdb.yml]
+    # Dec 15 2026: the patch record too. The item list reads it (new items and their game ids), and a change to it alone
+    # waited for the next daily run: Heavenpiercer's id sat unused for a day while its listings were refused
+    paths: [tools/itemdb.py, tools/gamepatch.json, .github/workflows/itemdb.yml]
   schedule:
     - cron: "17 9 * * *"
 concurrency: itemdb
