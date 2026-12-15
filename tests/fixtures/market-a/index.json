@@ -138,7 +138,7 @@
    "status": 200,
    "type": "application/json",
    "file": "fe47ea7740c91635.gz",
-   "bytes": 62
+   "bytes": 75
   },
   "https://api.maplefm.gg/data/snap-status?w=zenith": {
    "status": 200,
@@ -156,7 +156,7 @@
    "status": 200,
    "type": "application/json",
    "file": "9e741080c46039c0.gz",
-   "bytes": 8515
+   "bytes": 5679
   },
   "https://maplefm.gg/data/mobs.json": {
    "status": 200,
@@ -180,7 +180,7 @@
    "status": 200,
    "type": "application/json",
    "file": "0ac8cebdea3f00dd.gz",
-   "bytes": 1096
+   "bytes": 824
   },
   "https://api.maplefm.gg/data/fast?club=1": {
    "status": 200,
