@@ -6,17 +6,20 @@
 //   3. a stack: the card shows what the stack costs and the price each beside it;
 //   4. a live update arriving on a server-built board: it used to put an older, cheaper listing back as Cheapest now
 //      on the board while the card kept the fresh one. Both keep the fresh one.
+//   5. a fresh deal is held back from the public board for 10 minutes. When it was the item's pick, the board's row
+//      showed nothing while the card showed the next listing. Both now show the next listing.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/cheapest-now-shared.cjs      ASSETS=<dir> tests another build
 const pw = require("playwright"), fs = require("fs"), R = require("path").join(__dirname, "..") + "/", A = (process.env.ASSETS || R).replace(/\/?$/, "/"), fx = require("./fixture.cjs");
 const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n + (note !== undefined && note !== "" ? " | " + note : ""));
 if (fx.mode !== "replay") { console.log("FAIL cheapest-now-shared needs FIXTURE=<pack>"); process.exit(1); }
 const ix = fx.load(fx.pack), T = Math.floor(ix.at / 1000);
-const ORE = "Mithril Ore", FLOOR = "Esther Shield", TWO = "Nimble Wristguard", LATE = "Silver Ancient Shield";
+const ORE = "Mithril Ore", FLOOR = "Esther Shield", HELD = "Seclusion Wristguard", TWO = "Nimble Wristguard", LATE = "Silver Ancient Shield";
 const row = (i, s, p, o) => Object.assign({ s, i, p, q: 1, t: T - 120, _o: 0, r: "FM3", c: 7 }, o || {});
 const rows = [
   row(ORE, "FxStack", 40000, { q: 10, t: T - 20 * 60 }), row(ORE, "FxOne", 5000, { t: T - 20 * 60 }), 
   row(FLOOR, "FxA", 300000, { x: { WDEF: 28, SLOTS: 7, UP: 0 } }), row(FLOOR, "FxB", 310000, { x: { WDEF: 28, SLOTS: 7, UP: 0 } }), row(FLOOR, "FxC", 450000, { x: { WDEF: 28, SLOTS: 7, UP: 0 } }),
   row(TWO, "FxTwo", 88888), row(TWO, "FxOther", 77777), row(TWO, "FxTwo", 60000),
+  row(HELD, "FxS1", 500000, { x: { WDEF: 54, SLOTS: 7, UP: 0 } }), row(HELD, "FxS2", 520000, { x: { WDEF: 54, SLOTS: 7, UP: 0 } }), row(HELD, "FxS3", 510000, { x: { WDEF: 54, SLOTS: 7, UP: 0 } }), row(HELD, "FxDeal", 300000, { t: T - 60, x: { WDEF: 54, SLOTS: 7, UP: 0 } }),
   row(LATE, "FxNow", 410000, { t: T - 5 * 60, x: { WDEF: 130, SLOTS: 7, UP: 0 } }), row(LATE, "FxThen", 400000, { t: T - 4 * 3600, x: { WDEF: 130, SLOTS: 7, UP: 0 } }),
 ];
 const doc = (r) => ({ at: new Date(ix.at).toISOString(), src: "watcher-shop", who: "Partner", inbox: "fast-fixture", day: new Date(ix.at).toISOString().slice(0, 10), fast: 1, rows: r });
@@ -45,7 +48,11 @@ const card = async (p, n) => { await p.evaluate((n) => { location.hash = "#item=
   ok("2. no note here: nothing is under a floor", two.note === null, two.note);
   ok("4. before the update: fresh first, the 5 minute old 410K, on both", late0.bestS === "FxNow" && late0.num === "410K", late0.bestS + " / " + late0.num);
   // 4. the same board as a server-built one, then a live update
-  const snap = await p.evaluate(() => window.fmSnap()); await p.close();
+  let snap = await p.evaluate(() => window.fmSnap()); await p.close();
+  // 5. the server builds its board seeing every listing, then leaves a held deal out of the public copy: the item goes
+  // out with its listings minus the deal and with no pick. This page is not the server, so the same is done by hand here.
+  let shaped = false; try { const sj = JSON.parse(snap), hi = sj.D.list.find((i) => i.item === HELD); if (hi && hi.bestL) { hi.bestL = null; hi.best = 300000; hi.deal = 0.41; delete hi.bestAt; shaped = true; snap = JSON.stringify(sj); } } catch (e) {}
+  ok("5. the saved board was shaped like the server's public copy for an item whose pick is a held deal", shaped);
   ok("4. the controlled board can be saved as a server-built one", typeof snap === "string" && snap.length > 1000, String(snap).slice(0, 60));
   O["https://api.maplefm.gg/data/snap"] = () => snap; O["https://api.maplefm.gg/data/live"] = () => ({});
   O["https://api.maplefm.gg/data/fast"] = () => ({ at: ix.at + 60000, docs: [doc([row(LATE, "FxLate", 430000, { t: Math.floor(fx.now() / 1000) - 5, x: { WDEF: 130, SLOTS: 7, UP: 0 } }),
@@ -66,6 +73,10 @@ const card = async (p, n) => { await p.evaluate((n) => { location.hash = "#item=
   ok("1. the card does not show the misread: it shows the board's pick", fl.num === "300K", fl.label + " = " + fl.num);
   ok("1. the card's list says the lower price is not counted, and why", /1 listing here is priced far under what this sells for/.test(fl.note || "") && /not counted as Cheapest now/.test(fl.note || ""), fl.note);
   ok("1. the row marked cheapest in the list is the one the headline shows", /FxA/.test(fl.marked) && !/FxMisread/.test(fl.marked), fl.marked.replace(/\s+/g, " "));
+  const held = await card(q, HELD);
+  ok("5. the fresh deal is not in the public board at all", !held.buy.some((x) => /^FxDeal/.test(x)) && held.buy.length === 3, held.buy.join(", "));
+  ok("5. the board's row shows the next listing, not nothing", held.bestS === "FxS1" && held.bestU === 500000, held.bestS + " " + held.bestU);
+  ok("5. the card shows the same", held.num === "500K", held.label + " = " + held.num);
   const hook = await q.evaluate((n) => window.fmCheapNow ? window.fmCheapNow(n) : "no hook", LATE);
   ok("4. the shared function, asked directly, gives the same listing", hook && hook.s === "FxNow" && hook.u === 410000, JSON.stringify(hook));
   ok("no page error", errs.length === 0, errs.join(" / "));

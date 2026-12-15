@@ -499,7 +499,7 @@
       if (tk === "list" && Array.isArray(D0.list)) { for (var li = 0; li < D0.list.length; li++) { D0.list[li] = dec(D0.list[li]); if (li % 150 === 149) yield; } }
       else { D0[tk] = dec(D0[tk]); yield; }
     }
-    var d = D0; d.L = L; d.byName = {}; d.list.forEach(function (i) { d.byName[i.item] = i; if (i.bestL && !i.bestAt) i.bestAt = j.at;   /* a board built before Dec 15 2026 carries no pick clock: its own build time stands in */ if (Array.isArray(i.rolls)) i.rolls = i.rolls.filter(function (r) { return r && r.l; }); if (i._lad && typeof i._lad === "object" && Array.isArray(i.sales)) i._lad.at = (i.buy || []).length + "|" + i.sales.length + "|snap"; }); d.snap = true; d.snapAt = j.at;
+    var d = D0; d.L = L; d.byName = {}; d.list.forEach(function (i) { d.byName[i.item] = i; if (i.bestL && !i.bestAt) i.bestAt = j.at;   /* a board built before Dec 15 2026 carries no pick clock: its own build time stands in */ if (!i.bestL && Array.isArray(i.buy) && i.buy.length) heldPick(i, j.at); if (Array.isArray(i.rolls)) i.rolls = i.rolls.filter(function (r) { return r && r.l; }); if (i._lad && typeof i._lad === "object" && Array.isArray(i.sales)) i._lad.at = (i.buy || []).length + "|" + i.sales.length + "|snap"; }); d.snap = true; d.snapAt = j.at;
     return d;
   }
   function snapDecode(j) { var g = snapDecodeGen(j), r; do { r = g.next(); } while (!r.done); return r.value; }
@@ -3878,6 +3878,15 @@
     var floorU = floorOf(i);
     return (i.buy || []).filter(function (x) { return (!S || S.set.has(x)) && x.st !== "gone" && x.st !== "sold" && !x.chat && !(floorU && x.u < floorU) && !staleCheap(i, x, now); })
       .slice().sort(function (a, b) { return a.u - b.u || b.t - a.t; });
+  }
+  // The public board leaves a fresh deal out for its first 10 minutes (the members' head start). When that deal was the
+  // item's pick, the item arrived with no pick at all, so the board's row showed no Cheapest now while the card showed
+  // the next listing (Stage 5: 4 of 792 Zenith items when measured). The same rule now picks from the listings this
+  // visitor does have. No deal tag is worked out for an equip here: the next board does that, as after a live update.
+  function heldPick(i, at) {
+    var p = cheapestNow(i, at); if (!p) return;
+    i.bestAt = at; i.bestL = p; i.best = p.u;
+    if (i.equip) i.deal = -1; else { var solid = i.basis === "24h" || i.basis === "3d"; i.deal = solid && i.typ ? 1 - p.u / i.typ : -1; }
   }
   function cheapestNow(i, now, S) { now = now || Date.now(); return freshFirst(nowEligible(i, now, S), now); }
   // why a listing that is up and priced under the pick is not the pick, in counts: for the note under the card's headline
