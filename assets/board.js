@@ -5332,7 +5332,10 @@
     // the header's few numbers: cheapest up now, typical (for an equip, its busiest grade), last sale, 24h move
     var hs = el("dl", "hstat");
     var hstat = function (lbl, val, cls, tip) { var d = el("div", "hsv" + (cls ? " " + cls : "")); d.appendChild(el("dt", null, lbl)); var dd = el("dd"); if (typeof val === "number") dd.appendChild(money(val)); else dd.appendChild(val); d.appendChild(dd); if (tip) d.title = tip; hs.appendChild(d); };
-    var nowH = Date.now(), cheap = buyRows.filter(function (x) { return !x.chat && !staleCheap(i, x, nowH); }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
+    // Dec 15 2026: the same pick as the board and the guides (freshFirst): the lowest price seen in the last 2 hours, and
+    // only when nothing is that fresh, the lowest of the day. A plain minimum showed a 3 hour old listing here while the
+    // board showed a fresher, slightly dearer one for the same item.
+    var nowH = Date.now(), cheap = freshFirst(buyRows.filter(function (x) { return !x.chat && !staleCheap(i, x, nowH); }).slice().sort(function (a, b) { return a.u - b.u; }), nowH);
     // an equip priced clean (owner's call, Nov 30 2026): Cheapest now and Typical are both for a clean copy, and say so;
     // scrolled and failed copies are priced in Price by stat and listed in Where to buy with their tags
     if (cleanTyp(i)) {
