@@ -266,6 +266,18 @@ def main():
     except B.BackupInvalid: swapped_ok = True
     ok("G4 a part swapped in from another day's backup is refused", bool(a) and swapped_ok)
 
+    # ---- H. the job file
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    wf = open(os.path.join(root, ".github", "workflows", "accounts-backup.yml"), encoding="utf-8").read()
+    ok("H1 the job takes every setting from secrets or a variable, and names no address or id", "secrets.ACCOUNTS_BACKUP_KV_TOKEN" in wf and "secrets.ACCOUNTS_BACKUP_PASSPHRASE" in wf and "vars.ACCOUNTS_BACKUP" in wf and not re.search(r"[0-9a-f]{32}", wf))
+    ok("H2 one run at a time, never cancelled half way, with a time limit", "group: accounts-backup" in wf and "cancel-in-progress: false" in wf and "timeout-minutes: 30" in wf)
+    ok("H3 the public status holds a state and times only", "accounts-backup-status.json" in wf and "records" not in wf.split("Public status record")[1] and '"inactive"' in wf)
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(root, "tools", "kvbackup_cf.py"), "backup"], capture_output=True, text=True,
+                       env={"PATH": os.environ.get("PATH", ""), "ACCOUNTS_BACKUP": "on", "ACCOUNTS_BACKUP_CF_ACCOUNT": "a", "ACCOUNTS_BACKUP_NAMESPACE": "n", "ACCOUNTS_BACKUP_KV_TOKEN": "t" * 40,
+                            "INBOX_PULL_KEY": "k" * 30, "ACCOUNTS_BACKUP_PASSPHRASE": "p" * 30, "ACCOUNTS_BACKUP_API": api, "ACCOUNTS_BACKUP_STORE": base})
+    ok("H4 from the command line, fully configured, the shipped file still does nothing and exits 0", r.returncode == 0 and "INACTIVE" in r.stdout and "t" * 40 not in r.stdout + r.stderr, r.stdout + r.stderr)
+
     srv.shutdown()
     print("\n".join(LOG)); fails = [l for l in LOG if l.startswith("FAIL")]
     print(f"\n{len(LOG) - len(fails)} passed, {len(fails)} failed"); sys.exit(1 if fails else 0)

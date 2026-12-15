@@ -1,0 +1,56 @@
+name: Accounts backup
+# Prepared Dec 15 2026 and INACTIVE. It does nothing until all of these are true:
+#   1. tools/kvbackup_cf.py has ALLOW_PRODUCTION = True (a reviewed change to that file)
+#   2. the repository variable ACCOUNTS_BACKUP is "on"
+#   3. the secrets below exist (a read-only key-value token for the one accounts namespace, and the recovery passphrase)
+# With any of them missing the job prints INACTIVE and ends green without reading or writing anything, and its public
+# status says "inactive", never "ok". It cannot delete: the bucket route it writes through has no delete.
+on:
+  schedule:
+    - cron: "23 8 * * *"      # 3:23 or 4:23 AM Eastern, once a day
+  workflow_dispatch: {}
+concurrency:
+  group: accounts-backup
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: live, path: pub, fetch-depth: 1 }
+      - run: pip install --quiet "cryptography==44.0.0"
+      - name: One backup (export, verify by reading back, publish)
+        id: run
+        env:
+          ACCOUNTS_BACKUP: ${{ vars.ACCOUNTS_BACKUP }}
+          ACCOUNTS_BACKUP_CF_ACCOUNT: ${{ secrets.ACCOUNTS_BACKUP_CF_ACCOUNT }}
+          ACCOUNTS_BACKUP_NAMESPACE: ${{ secrets.ACCOUNTS_BACKUP_NAMESPACE }}
+          ACCOUNTS_BACKUP_KV_TOKEN: ${{ secrets.ACCOUNTS_BACKUP_KV_TOKEN }}
+          ACCOUNTS_BACKUP_PASSPHRASE: ${{ secrets.ACCOUNTS_BACKUP_PASSPHRASE }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+        run: python3 tools/kvbackup_cf.py backup
+      - name: Public status record (state and time only)
+        if: always()
+        continue-on-error: true
+        env:
+          STATE: ${{ steps.run.outputs.state }}
+          OUTCOME: ${{ steps.run.outcome }}
+        run: |
+          # no counts, no ids, no names: only whether a verified backup was published and when this was checked
+          python3 - <<'PY'
+          import json, os, time
+          st = os.environ.get("STATE") or ("failed" if os.environ.get("OUTCOME") != "success" else "unknown")
+          p = "pub/data/accounts-backup-status.json"
+          try: prev = json.load(open(p))
+          except Exception: prev = {}
+          now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+          rec = {"checked": now, "state": st, "last_published": now if st == "published" else prev.get("last_published"),
+                 "failed_in_a_row": 0 if st in ("published", "inactive") else int(prev.get("failed_in_a_row") or 0) + 1}
+          json.dump(rec, open(p, "w"), indent=1)
+          PY
+          cd pub && git config user.name maplefm && git config user.email maplefm@users.noreply.github.com
+          git add -f data/accounts-backup-status.json && git commit -q -m "Accounts backup status" && git push -q origin HEAD:live || true
