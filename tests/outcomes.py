@@ -16,7 +16,7 @@ def healthy():
     return {
         "summary-public.json": {"at": (NOW - 600) * 1000, "public": True, "rows": [dict(ROW) for _ in range(1800)], "kpi": {"last": (NOW - 700) * 1000}},
         "ranks.json": {"updated": "2026-12-14T09:35:21+00:00", "who": {str(i): 1 for i in range(1000)}},
-        "watchdog.json": {"at": NOW - 2 * H, "ok": True, "checks": [{"name": "c%d" % i, "ok": True} for i in range(31)]},
+        "watchdog.json": {"at": NOW - 1 * H, "ok": True, "checks": [{"name": "c%d" % i, "ok": True} for i in range(31)]},
         "report.json": {"day": "2026-12-13", "generated": "2026-12-14T00:43:49-05:00", "market": {"value": 9.8}, "days": {"2026-12-12": {}, "2026-12-13": {}}, "stats": {"sales": 17239, "items": 1509}},
         "world.json": {"at": NOW - 5 * H, "built": "2026-12-14", "wiki_built": "2026-12-14", "maps": {str(i): {} for i in range(337)}, "mobs": {str(i): {} for i in range(109)}},
         "itemguide.json": {"v": "2026-12-14T09:00:00Z", "items": {str(i): {} for i in range(1424)}, "quests": [{"id": i} for i in range(390)]},
@@ -104,6 +104,13 @@ r = one("watchdog", **{"watchdog.json": dict(healthy()["watchdog.json"], ok=Fals
 ok("the watchdog ran and found a fault: the job's own outcome is degraded and names it, it is not the job failing", r["verdict"] == "degraded" and "Fresh prices" in r["degraded"], r)
 r = one("watchdog", **{"watchdog.json": dict(healthy()["watchdog.json"], at=NOW - 12 * H)})
 ok("a watchdog file twelve hours old is stale", r["verdict"] == "stale")
+# Dec 15 2026: the watchdog publishes hourly, so its absence shows within hours, not half a day
+r = one("watchdog", **{"watchdog.json": dict(healthy()["watchdog.json"], at=NOW - 3 * H)})
+ok("a watchdog file three hours old is late", r["verdict"] == "late", r["verdict"])
+r = one("watchdog", **{"watchdog.json": dict(healthy()["watchdog.json"], at=NOW - 5 * H)})
+ok("a watchdog file five hours old is stale", r["verdict"] == "stale", r["verdict"])
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "watchdog.py"), encoding="utf-8").read()
+ok("the watchdog publishes its status about hourly even when nothing changed", "NOW - beat > 55 * 60" in src and "6 * 3600" not in src)
 r = one("watchdog", **{"watchdog.json": dict(healthy()["watchdog.json"], checks=[{"name": "a", "ok": True}])})
 ok("a watchdog that ran one check is implausible", r["verdict"] == "implausible")
 

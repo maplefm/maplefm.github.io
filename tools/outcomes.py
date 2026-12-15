@@ -163,8 +163,8 @@ def recap(get, now):
 CHECKS = [
     ("pump", "fresh prices on the board", "summary-public.json", prices, 0.5, 1.5),
     ("pump", "scanner ranks rebuilt", "ranks.json", ranks, 1, 3),
-    # the watchdog runs hourly but publishes its file only on a change or every 6 hours, so 6 hours is all this can prove
-    ("watchdog", "the watchdog's status is being published", "watchdog.json", watchdog, 6.5, 9),
+    # the watchdog runs hourly and, from Dec 15 2026, publishes its file about hourly whether or not anything changed
+    ("watchdog", "the watchdog ran and published its status", "watchdog.json", watchdog, 2, 4),
     ("report", "last night's market close", "report.json", report, 30, 54),
     ("world", "maps and training data rebuilt", "world.json", world, 30, 54),
     ("itemguide", "quests, drops and crafting rebuilt", "itemguide.json", itemguide, 30, 54),
