@@ -76,3 +76,22 @@ jobs:
           /tmp/persist.sh || { echo "the state could not be saved"; [ $code -eq 0 ] && code=5; }
           # 0 delivered, skipped or collected. 2 could not tell what changed. 3 delivery failed. 4 delivery uncertain. 5 not saved.
           exit $code
+      # Dec 15 2026: a small public record of how the note's last runs went, so something outside this job can tell a
+      # note that went out from one that silently did not (tools/jobstatus.py). Times, outcomes and counts only: no
+      # message text, no message id, nothing else from the private state. It runs whatever happened above, changes
+      # nothing the note uses, and can never fail the job.
+      - name: Public status record (counts and outcomes only)
+        if: always()
+        continue-on-error: true
+        env:
+          DISCORD_HOOKS: ""
+          ARCHIVE_TOKEN: ""
+        run: |
+          [ -f /tmp/news.json ] || exit 0
+          python3 tools/jobstatus.py note /tmp/news.json /tmp/note-status.json
+          git config user.name maplefm; git config user.email maplefm@users.noreply.github.com
+          git fetch -q origin live && git worktree add -q /tmp/pub origin/live
+          mkdir -p /tmp/pub/data && cp /tmp/note-status.json /tmp/pub/data/note-status.json && cd /tmp/pub
+          git add -f data/note-status.json; git diff --cached --quiet && exit 0
+          git commit -q -m "Site note status"
+          for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
