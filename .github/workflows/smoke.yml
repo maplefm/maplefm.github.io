@@ -316,6 +316,8 @@ jobs:
         run: node tests/market-variants.cjs
       - name: The pack replays the same every time, and a page read it cannot answer fails
         run: node tests/fixture-selftest.cjs
+      - name: Test data privacy (the committed pack as committed, and the standard's own tests)
+        run: node tests/privacy.cjs verify && node tests/privacy-selftest.cjs
   stability:
     runs-on: ubuntu-latest
     timeout-minutes: 25

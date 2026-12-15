@@ -6,7 +6,7 @@ const fx = require("./fixture.cjs"), ix = fx.load("market-a");
 const E = ix.entries, keys = Object.keys(E);
 ok("the pack exists and says when it was recorded", ix.at > 1.79e12 && keys.length >= 25, keys.length + " answers, recorded " + new Date(ix.at).toISOString());
 ok("every answer's file is present and unpacks to the size recorded", keys.every((k) => { try { return !E[k].bytes || zlib.gunzipSync(fs.readFileSync(path.join(ix.dir, E[k].file))).length === E[k].bytes; } catch (e) { return false; } }));
-ok("no file in the pack is unlisted", fs.readdirSync(ix.dir).filter((f) => f.endsWith(".gz")).every((f) => keys.some((k) => E[k].file === f)));
+ok("no file in the pack is unlisted", fs.readdirSync(ix.dir).filter((f) => f.endsWith(".gz") && f !== "vocab.txt.gz").every((f) => keys.some((k) => E[k].file === f)));
 const need = ["https://api.maplefm.gg/data/snap", "https://api.maplefm.gg/data/snap?w=zenith", "https://api.maplefm.gg/data/fast", "https://api.maplefm.gg/data/fast?world=zenith", "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json", "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/itemdb.json"];
 ok("both worlds' boards, both fast lanes, the summary and the item list are in it", need.every((k) => E[k] && E[k].bytes > 100), need.filter((k) => !E[k]).join());
 // what the three market checks need the market to hold, read from the pack itself
@@ -28,18 +28,9 @@ ok("it behaves like the real one: new Date(), Date(), a given date, parse and UT
 const t1 = D2.now(); const until = Date.now() + 60; while (Date.now() < until) {}
 ok("and it runs on from there at normal speed", D2.now() - t1 >= 50 && D2.now() - t1 < 500, String(D2.now() - t1));
 ok("with no pack named, tests run live as before", fx.mode === "live" && fx.attach({ newContext: 1 }).newContext === 1);
-// Dec 15 2026: nothing that names a person outside the game is kept in a pack
-{
-  const m = fx.scrub("https://api.maplefm.gg/market?world=Windia", Buffer.from(JSON.stringify({ at: 5, listings: [{ id: "abc123", item: "Pan Lid", qty: 1, price: 67, ign: "RealName", note: "dm me", thread: "https://discord.com/channels/1/2", url: "https://maplefm.gg/market.html#l=abc123", shot: "x.png", detail: "d", seller: { id: "100000000000000001", name: "realuser", avatar: "https://cdn.discordapp.com/avatars/1/a.png", trades: 3 } }] }))).toString();
-  ok("scrub: a market listing keeps its item, price and count and loses the seller's id, name, picture, note and thread", /"item":"Pan Lid"/.test(m) && /"price":67/.test(m) && /"trades":3/.test(m) && !/RealName|realuser|100000000000000001|discordapp|discord\.com|dm me|abc123|x\.png/.test(m), m);
-  const sp = fx.scrub("https://api.maplefm.gg/public/supporters", Buffer.from(JSON.stringify([{ ign: "RealIgn", name: "Real Name", tier: "Tiger", lifetime: true }]))).toString();
-  ok("scrub: a supporter keeps the tier and loses the name", sp === '[{"ign":"Supporter1","name":"Supporter 1","tier":"Tiger","lifetime":true}]', sp);
-  ok("scrub: an answer it cannot read is saved empty, never as it came", fx.scrub("https://api.maplefm.gg/market?world=Windia", Buffer.from("not json realuser")).toString() === '{"at":0,"listings":[]}' && fx.scrub("https://api.maplefm.gg/public/supporters", Buffer.from("<html>Real Name")).toString() === "[]");
-  ok("scrub: board data is left exactly as it was", fx.scrub("https://api.maplefm.gg/data/fast", Buffer.from('{"docs":[1]}')).toString() === '{"docs":[1]}');
-  const pk = fx.load("market-a"); const left = [];
-  for (const [k, e] of Object.entries(pk.entries)) { if (!e.file) continue; const t = fx.body(pk, e).toString("latin1"); if (/cdn\.discordapp\.com|discord\.com\/channels|"seller":\{"id":"\d/.test(t)) left.push(k); }
-  ok("the committed pack holds no Discord id, picture address or thread address", !left.length, left.join(", "));
-  const sup = JSON.parse(fx.body(pk, pk.entries["https://api.maplefm.gg/public/supporters"]).toString());
-  ok("the committed pack's supporters are placeholders", sup.every((x, i) => x.name === "Supporter " + (i + 1)), JSON.stringify(sup).slice(0, 120));
-}
+// what a pack may hold is tested in tests/privacy-selftest.cjs. Here: a test cannot record, and node-side time follows the pack
+ok("a test can no longer record: recording is one separate step", !("scrub" in fx) && typeof fx.writePack === "function" && /retired/.test(fs.readFileSync(path.join(__dirname, "fixture.cjs"), "utf8")));
+ok("with no pack named, node-side time is the real clock", Math.abs(fx.now() - Date.now()) < 50);
+const sub = require("child_process").spawnSync(process.execPath, ["-e", "const f=require('./tests/fixture.cjs');console.log(f.now()-f.load('market-a').at)"], { cwd: path.join(__dirname, ".."), env: Object.assign({}, process.env, { FIXTURE: "market-a" }), encoding: "utf8" });
+ok("in replay, node-side time starts at the pack's moment, however old the pack is", Math.abs(Number(sub.stdout)) < 3000, sub.stdout + sub.stderr);
 console.log(log.join("\n")); process.exit(log.some((l) => l.startsWith("FAIL")) ? 1 : 0);

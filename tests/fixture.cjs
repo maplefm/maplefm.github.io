@@ -7,7 +7,8 @@
 //
 //   FIXTURE=<pack>          replay: every data request is answered from tests/fixtures/<pack>, the page's clock starts
 //                           at the moment the pack was recorded and runs on from there, nothing reaches the live data
-//   FIXTURE_RECORD=<pack>   record: requests go to the live site and each first answer is saved into the pack
+//   recording               node tests/record-pack.cjs <pack>: every answer is rebuilt under tests/privacy.cjs in memory,
+//                           and only then written. A test never records.
 //   neither                 live: the test runs against the live market, as before (the live integration check)
 //
 // Only data is replayed. The page, its scripts and styles still come from this checkout, through each test's own
@@ -24,39 +25,37 @@ function load(pack) {
   const dir = path.join(ROOT, pack), f = path.join(dir, "index.json");
   return fs.existsSync(f) ? Object.assign(JSON.parse(fs.readFileSync(f, "utf8")), { dir }) : { dir, at: 0, entries: {} };
 }
-function save(ix) { fs.mkdirSync(ix.dir, { recursive: true }); fs.writeFileSync(path.join(ix.dir, "index.json"), JSON.stringify({ at: ix.at, note: ix.note || "", entries: ix.entries }, null, 1)); }
 function body(ix, e) { return zlib.gunzipSync(fs.readFileSync(path.join(ix.dir, e.file))); }
-// Dec 15 2026: a pack lives in a public repository for good, while the site only shows a listing until its seller takes
-// it down. So the two answers that name people outside the game are scrubbed before they are saved: the player market's
-// sellers (Discord id, name, picture, their own note and thread) and the supporters list. Items, prices, counts and
-// times stay, so the page still has the same amount to draw. Board data (shop names, in-game seller names) is what the
-// data branch of this same repository already publishes, and is kept.
-function scrub(url, buf) {
-  try {
-    const u = new URL(url);
-    if (u.hostname === "api.maplefm.gg" && u.pathname === "/market") {
-      const j = JSON.parse(buf.toString("utf8"));
-      (j.listings || []).forEach((l, i) => { const n = i + 1; l.id = ("000000000" + n).slice(-10); l.url = "https://maplefm.gg/market.html#l=" + l.id; l.ign = "Seller" + n; l.note = ""; l.detail = ""; l.shot = ""; l.thread = ""; l.seller = { id: "seller-" + n, name: "Seller " + n, avatar: "", trades: (l.seller && l.seller.trades) || 0 }; });
-      return Buffer.from(JSON.stringify(j));
-    }
-    if (u.hostname === "api.maplefm.gg" && u.pathname === "/public/supporters") {
-      const j = JSON.parse(buf.toString("utf8"));
-      return Buffer.from(JSON.stringify((Array.isArray(j) ? j : []).map((x, i) => ({ ign: "Supporter" + (i + 1), name: "Supporter " + (i + 1), tier: x.tier, lifetime: !!x.lifetime }))));
-    }
-  } catch (e) { return Buffer.from(u_empty(url)); }
-  return buf;
-}
-// an answer that should have been scrubbed and could not be read is saved empty, never as it came
-function u_empty(url) { return /\/market/.test(url) ? '{"at":0,"listings":[]}' : "[]"; }
-function scrubPack(pack) {
-  const ix = load(pack); let n = 0;
-  for (const [k, e] of Object.entries(ix.entries)) {
-    if (!e.file) continue;
-    const was = body(ix, e), now = scrub(k, was);
-    if (!now.equals(was)) { fs.writeFileSync(path.join(ix.dir, e.file), zlib.gzipSync(now, { level: 9 })); e.bytes = now.length; n++; }
+// What a pack may hold is decided in one place, tests/privacy.cjs. A pack is written only by writePack() below, and only
+// from answers that module has rebuilt or checked. Nothing a site answered is ever written to disk as it came.
+const privacy = require("./privacy.cjs");
+function writePack(pack, at, rawEntries, note) {
+  const res = privacy.sanitize(rawEntries, { root: path.join(__dirname, "..") });      // throws, and then nothing is written
+  const dir = path.join(ROOT, pack), tmp = dir + ".new-" + process.pid;
+  fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
+  const entries = {};
+  for (const e of res.entries) {
+    const file = crypto.createHash("sha1").update(e.url).digest("hex") + ".gz";
+    fs.writeFileSync(path.join(tmp, file), zlib.gzipSync(e.buf, { level: 9 }));
+    entries[e.url] = { status: 200, type: e.type, file, bytes: e.buf.length };
   }
-  save(ix); return n;
+  fs.writeFileSync(path.join(tmp, "vocab.txt.gz"), zlib.gzipSync(Buffer.from(res.vocab.join("\n")), { level: 9 }));
+  fs.writeFileSync(path.join(tmp, "index.json"), JSON.stringify({ at, standard: 2, note: note || "", entries }, null, 1));
+  const bad = privacy.verify(tmp);                                                      // the written pack is checked as a reader would see it
+  if (bad.length) { fs.rmSync(tmp, { recursive: true, force: true }); throw new privacy.PrivacyError("written_pack_failed_its_own_check: " + bad[0]); }
+  fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir);
+  return res.report;
 }
+// rebuild an existing pack under the current standard, from its own contents (used once, Dec 15 2026, and by tests)
+function rebuildPack(pack) {
+  const ix = load(pack), raw = [];
+  for (const [url, e] of Object.entries(ix.entries)) raw.push({ url, status: e.status, type: e.type, buf: e.bytes ? body(ix, e) : Buffer.alloc(0) });
+  return writePack(pack, ix.at, raw, ix.note);
+}
+// node-side time for a test: the pack's clock in replay, the real one otherwise. A test that builds a link or a time on
+// the node side must use this, or the page (on the pack's clock) and the test drift apart as the pack ages.
+const T0 = Date.now();
+function now() { if (!REPLAY) return Date.now(); const ix = load(PACK); return ix.at + (Date.now() - T0); }
 // the page's clock: starts at the pack's moment and runs on at normal speed, the same in every page of the test
 function clock(at) {
   const off = at - Date.now();
@@ -84,19 +83,9 @@ async function use(ctx, opts) {
       return r.fulfill({ status: e.status, contentType: e.type, body: e.bytes ? body(ix, e) : "", headers: cors });
     });
   } else {
-    if (!ix.at) ix.at = Date.now();
-    ctx.on("response", async (res) => {
-      try {
-        const req = res.request(); if (req.method() !== "GET" || !DATA.test(res.url()) || /\.(gif|png|jpe?g|webp)$/.test(new URL(res.url()).pathname)) return;
-        const k = norm(res.url()); if (ix.entries[k] || res.status() >= 500 || (res.status() >= 300 && res.status() < 400)) return;
-        let buf = Buffer.alloc(0); try { buf = await res.body(); } catch (e) {}
-        // the browser drops the body of a very large answer (the Windia snapshot is 24 MB): fetch that one again directly
-        if (!buf.length && Number(res.headers()["content-length"] || 1) > 0) { ix.entries[k] = { pending: true }; try { buf = require("child_process").execFileSync("curl", ["-s", "-m", "240", "-H", "Origin: https://maplefm.gg", res.url()], { maxBuffer: 1 << 28 }); } catch (e) { delete ix.entries[k]; return; } } const file = crypto.createHash("sha1").update(k).digest("hex").slice(0, 16) + ".gz";
-        buf = scrub(k, buf);
-        ix.entries[k] = { status: res.status(), type: (res.headers()["content-type"] || "application/json").split(";")[0], file, bytes: buf.length };
-        fs.mkdirSync(ix.dir, { recursive: true }); fs.writeFileSync(path.join(ix.dir, file), zlib.gzipSync(buf, { level: 9 })); save(ix);
-      } catch (e) {}
-    });
+    // Recording is not done from inside a test any more. A test writes one answer at a time, and a pack has to be
+    // rebuilt as a whole so that one person gets one made-up name everywhere. Use: node tests/record-pack.cjs <pack>
+    throw new Error("FIXTURE_RECORD is retired: record with  node tests/record-pack.cjs " + PACK);
   }
   return ix;
 }
@@ -109,5 +98,5 @@ function attach(browser) {
 }
 // on controlled data a request the pack cannot answer is a fault in the pack or a new read in the page: fail loudly
 process.on("exit", () => { if (REPLAY && missed.length) { console.log("FAIL the fixture pack " + PACK + " could not answer: " + [...new Set(missed)].join(", ")); process.exitCode = 1; } });
-module.exports = { use, attach, load, save, body, norm, clock, scrub, scrubPack, misses: () => missed.slice(), mode: REPLAY ? "replay" : RECORD ? "record" : "live", pack: PACK, DATA, ROOT };
-if (require.main === module && process.argv[2] === "scrub") console.log("scrubbed " + scrubPack(process.argv[3]) + " answer(s) in " + process.argv[3]);
+module.exports = { use, attach, load, body, norm, clock, now, writePack, rebuildPack, misses: () => missed.slice(), mode: REPLAY ? "replay" : RECORD ? "record" : "live", pack: PACK, DATA, ROOT };
+if (require.main === module && process.argv[2] === "rebuild") { try { console.log("rebuilt " + process.argv[3] + ": " + JSON.stringify(rebuildPack(process.argv[3]))); } catch (e) { console.log("FAIL " + e.message + ". Nothing was written."); process.exit(1); } }
