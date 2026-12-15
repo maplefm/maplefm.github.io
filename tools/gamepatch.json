@@ -1295,7 +1295,8 @@
      "lv": 30,
      "job": "Warrior, Thief",
      "WDEF": 56,
-     "SLOTS": 7
+     "SLOTS": 7,
+     "id_provisional": true
     },
     "Kaiser": {
      "id": 1312013,
@@ -1306,7 +1307,8 @@
      "speed": "Fast",
      "ATT": 65,
      "SLOTS": 7,
-     "ASPD": 5
+     "ASPD": 5,
+     "id_provisional": true
     },
     "Iron Truncheon": {
      "id": 1322027,
@@ -1317,7 +1319,8 @@
      "speed": "Fast",
      "ATT": 64,
      "SLOTS": 7,
-     "ASPD": 5
+     "ASPD": 5,
+     "id_provisional": true
     },
     "Bardiche": {
      "id": 1412010,
@@ -1340,7 +1343,8 @@
      "speed": "Average",
      "ATT": 67,
      "SLOTS": 7,
-     "ASPD": 6
+     "ASPD": 6,
+     "id_provisional": true
     },
     "Heavenpiercer": {
      "id": 1432010,
@@ -1351,7 +1355,8 @@
      "speed": "Slow",
      "ATT": 67,
      "SLOTS": 7,
-     "ASPD": 7
+     "ASPD": 7,
+     "id_provisional": true
     },
     "Ascetic Path": {
      "id": 1442013,
@@ -1362,7 +1367,8 @@
      "speed": "Slow",
      "ATT": 70,
      "SLOTS": 7,
-     "ASPD": 8
+     "ASPD": 8,
+     "id_provisional": true
     },
     "Sky Snowboard": {
      "kind": "Polearm",
@@ -1382,9 +1388,17 @@
    },
    "equipment_ids": {
     "source": "The ids are the ones the Partner's tool reads in the game and sends with each listing. The published game files (maplestory.io, Classic World 1 and 1.2) do not carry any of the seven yet, and the old Global ids at these numbers belong to other items, so no independent source confirms them.",
-    "accepted": ["Manhole Cover", "Kaiser", "Iron Truncheon", "Spiked Mace", "Ascetic Path", "Heavenpiercer"],
-    "provisional": ["Bardiche"],
-    "provisional_note": "Bardiche 1412010: not approved by the owner as confirmed (Dec 14 2026). It is kept so the Partner's Bardiche listings are not refused, and marked id_provisional. Do not describe it as confirmed, and compare it first when the game files publish. To withdraw it, delete its id line: the item goes back to a name-only entry."
+    "accepted": [],
+    "provisional": [
+     "Manhole Cover",
+     "Kaiser",
+     "Iron Truncheon",
+     "Bardiche",
+     "Spiked Mace",
+     "Heavenpiercer",
+     "Ascetic Path"
+    ],
+    "provisional_note": "Dec 15 2026, the owner's decision: all seven ids are provisional. None is confirmed, Heavenpiercer included; an earlier note that treated six as accepted is withdrawn. Each is kept so the Partner's listings of that item are not refused, and marked id_provisional. Do not describe any of them as confirmed. A Partner listing is kept only when its id and its name both match this list, and prices are stored under the name, so a wrong id here cannot put a price on another item: it can only cause refusals or a wrong icon. When the game files publish, compare all seven first. To withdraw one, delete its id line: the item goes back to a name-only entry."
    },
    "equipment_note": "Attack, defense, level and speed word as Nexon's notes give them. Slot counts, speed numbers and the three snowboards' level and attack are from the v3.0.0 client. No game id or NPC price yet; Firefly Earrings (party quest reward) was already in the item list.",
    "maps_better": [
