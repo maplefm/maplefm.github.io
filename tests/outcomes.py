@@ -23,6 +23,9 @@ def healthy():
         "itemguide-status.json": {"checked": "2026-12-14T09:01:00Z", "result": "full", "guide_built": "2026-12-14T09:00:00Z", "source_down_since": None, "failed_in_a_row": 0, "reason": None},
         "sitemap.xml": "".join("<url><loc>%d</loc><lastmod>2026-12-%02d</lastmod></url>" % (i, 14 if i < 5 else 1) for i in range(1500)),
         "gamefiles.json": {"fails": 0, "runs": [{"status": "succeeded", "finished": "2026-12-14T08:01:00Z"}]},
+        "itemdb-status.json": {"job": "itemdb", "duplicates_stopped": 1, "last_good": {"finished": "2026-12-14T09:21:00Z", "items": 7623, "trigger": "pump", "slot": "itemdb:2026-12-14", "result": "unchanged"}},
+        "note-status.json": {"checked": "2026-12-14T09:36:00Z", "note": {"finished": "2026-12-13T22:07:00Z", "status": "delivered", "day": "2026-12-13"}, "last_delivered": {"day": "2026-12-13"}, "waiting": 2, "held": 0},
+        "weeklyrecap-status.json": {"built": "2026-12-14T06:10:00Z", "files": 12, "newest_week": "2026-12-07"},
     }
 def world(drop=(), **over):
     f = healthy(); f.update(over)
@@ -42,7 +45,7 @@ res = O.run(now=NOW, get=world())
 ok("healthy day: every checkable job is ok", set(V(res).values()) == {"ok"}, V(res))
 ok("healthy day: nothing asks for a person", not any(r["intervention"] for r in res["outcomes"]))
 ok("each record names what was intended and where the evidence came from", all(r.get("intended") and r.get("evidence_from") for r in res["outcomes"] if r["verdict"] != "unverifiable"))
-ok("jobs with nothing public to check are unverifiable, with what to add, and are never counted as ok", sum(1 for r in res["outcomes"] if r["verdict"] == "unverifiable" and r["to_make_it_checkable"]) == len(O.UNVERIFIABLE) and res["counts"]["ok"] == len(O.CHECKS))
+ok("jobs with nothing public to check are unverifiable, with what to add, and are never counted as ok", sum(1 for r in res["outcomes"] if r["verdict"] == "unverifiable" and r["to_make_it_checkable"]) == len(O.UNVERIFIABLE) == 2 and res["counts"]["ok"] == len(O.CHECKS) == 11)
 
 # ---- known failure 1: the item guide, green every day while keeping a Nov 29 guide (Nov 30 to Dec 14 2026)
 OLD = {"v": "2026-11-29T18:16:41Z", "items": {str(i): {} for i in range(1424)}, "quests": [{"id": i} for i in range(390)]}
@@ -104,16 +107,45 @@ ok("a watchdog file twelve hours old is stale", r["verdict"] == "stale")
 r = one("watchdog", **{"watchdog.json": dict(healthy()["watchdog.json"], checks=[{"name": "a", "ok": True}])})
 ok("a watchdog that ran one check is implausible", r["verdict"] == "implausible")
 
+# ---- Dec 15 2026: the item list, the daily note and the weekly recap, from their new status records
+r = one("itemdb", **{"itemdb-status.json": {"last_good": {"finished": "2026-12-11T09:21:00Z", "items": 7623}}})
+ok("item list not built for three days is stale", r["verdict"] == "stale" and r["intervention"])
+r = one("itemdb", **{"itemdb-status.json": {"last_good": {"finished": "2026-12-14T09:21:00Z", "items": 40}}})
+ok("an item list of 40 items is implausible", r["verdict"] == "implausible")
+r = one("itemdb", **{"itemdb-status.json": {"runs": [{"result": "failed"}]}})
+ok("an item list with only failed runs on record is unknown, never ok", r["verdict"] == "unknown")
+r = one("itemdb", drop=("itemdb-status.json",))
+ok("before its first run writes the record, the item list is unverifiable, not unknown and not ok", r["verdict"] == "unverifiable" and r["intervention"] is False and "not been written yet" in r["why"], r)
+NS = healthy()["note-status.json"]
+r = one("site-updates", **{"note-status.json": dict(NS, note={"status": "skipped", "day": "2026-12-13", "finished": "2026-12-13T22:07:00Z"})})
+ok("daily note: a day with nothing to say is ok, an explicit no-change", r["verdict"] == "ok" and r["evidence"]["last_note"] == "skipped", r)
+for bad in ("failed", "uncertain", "unsaved", "undetermined"):
+    r = one("site-updates", **{"note-status.json": dict(NS, note={"status": bad, "day": "2026-12-13"})})
+    ok(f"daily note: a last run that ended {bad} is implausible and asks for a person", r["verdict"] == "implausible" and r["intervention"] and bad in r["problems"][0], r)
+r = one("site-updates", **{"note-status.json": dict(NS, note={"status": "delivered", "day": "2026-12-04"})})
+ok("daily note, the real Dec 4 to 14 silence: the job keeps running green but its last note is ten days old: caught", r["verdict"] == "implausible" and "2026-12-04" in r["problems"][0], r)
+r = one("site-updates", **{"note-status.json": dict(NS, held=40)})
+ok("daily note: changes held for the owner are degraded and counted, not a failure", r["verdict"] == "degraded" and "40 changes are held" in r["degraded"] and r["intervention"] is False)
+r = one("site-updates", **{"note-status.json": dict(NS, note=None)})
+ok("daily note: no scheduled run on record yet is degraded, said plainly", r["verdict"] == "degraded" and "no scheduled daily note run" in r["degraded"])
+r = one("site-updates", **{"note-status.json": dict(NS, checked="2026-12-10T09:00:00Z")})
+ok("daily note: a status record that stopped being written is stale", r["verdict"] == "stale")
+r = one("weeklyrecap", **{"weeklyrecap-status.json": {"built": "2026-12-01T06:10:00Z", "files": 12}})
+ok("weekly recap not built for 13 days is stale", r["verdict"] == "stale")
+r = one("weeklyrecap", **{"weeklyrecap-status.json": {"built": "2026-12-14T06:10:00Z", "files": 0}})
+ok("a weekly recap with no files is implausible", r["verdict"] == "implausible")
+ok("the note's status carries no message text, id or name", set(NS) <= {"checked", "runs_on_record", "collect", "note", "last_delivered", "waiting", "held"})
+
 # ---- cannot read
 res = O.run(now=NOW, get=world(**{"report.json": TimeoutError("x"), "world.json": {"built": "x"}}))
 v = V(res)
 ok("an output that cannot be read is unknown, never ok", v["report:report.json"] == "unknown" and v["world:world.json"] == "unknown", v)
 ok("unknown asks for a person and names the error class only", all(r["intervention"] and r["error"] in ("TimeoutError", "ValueError") for r in res["outcomes"] if r["verdict"] == "unknown"))
-ok("one unreadable output does not disturb the others", sum(1 for x in v.values() if x == "ok") == len(v) - 2)
+ok("one unreadable output does not disturb the others", sum(1 for x in v.values() if x == "ok") == len(v) - 2, v)
 res = O.run(now=NOW, get=world(drop=("ranks.json",)))
 ok("a missing output is unknown", V(res)["pump:ranks.json"] == "unknown")
 junk = {k: [1, 2, 3] if k != "sitemap.xml" else "" for k in healthy()}
-ok("every output replaced by junk: all unknown, no exception", set(V(O.run(now=NOW, get=world(**junk))).values()) == {"unknown"})
+ok("every output replaced by junk: all unknown, no exception", set(V(O.run(now=NOW, get=world(**junk))).values()) == {"unknown"}, V(O.run(now=NOW, get=world(**junk))))
 
 # ---- the record kept for the shadow period
 r1 = O.record(O.run(now=NOW, get=world()), {})

@@ -233,6 +233,8 @@ jobs:
         run: python3 tests/gamefiles.py
       - name: Item list pilot (one build per daily slot, a late second start stops, clock changes)
         run: python3 tests/slot.py
+      - name: Public status records (outcomes and counts only, nothing private)
+        run: python3 tests/jobstatus.py
       - name: Outcome checks (a fresh time on stale or empty content is caught; shadow only)
         run: python3 tests/outcomes.py
       - name: Training map simulator checks (hand-made maps with known answers)
