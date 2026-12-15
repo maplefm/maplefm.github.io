@@ -26,6 +26,37 @@ function load(pack) {
 }
 function save(ix) { fs.mkdirSync(ix.dir, { recursive: true }); fs.writeFileSync(path.join(ix.dir, "index.json"), JSON.stringify({ at: ix.at, note: ix.note || "", entries: ix.entries }, null, 1)); }
 function body(ix, e) { return zlib.gunzipSync(fs.readFileSync(path.join(ix.dir, e.file))); }
+// Dec 15 2026: a pack lives in a public repository for good, while the site only shows a listing until its seller takes
+// it down. So the two answers that name people outside the game are scrubbed before they are saved: the player market's
+// sellers (Discord id, name, picture, their own note and thread) and the supporters list. Items, prices, counts and
+// times stay, so the page still has the same amount to draw. Board data (shop names, in-game seller names) is what the
+// data branch of this same repository already publishes, and is kept.
+function scrub(url, buf) {
+  try {
+    const u = new URL(url);
+    if (u.hostname === "api.maplefm.gg" && u.pathname === "/market") {
+      const j = JSON.parse(buf.toString("utf8"));
+      (j.listings || []).forEach((l, i) => { const n = i + 1; l.id = ("000000000" + n).slice(-10); l.url = "https://maplefm.gg/market.html#l=" + l.id; l.ign = "Seller" + n; l.note = ""; l.detail = ""; l.shot = ""; l.thread = ""; l.seller = { id: "seller-" + n, name: "Seller " + n, avatar: "", trades: (l.seller && l.seller.trades) || 0 }; });
+      return Buffer.from(JSON.stringify(j));
+    }
+    if (u.hostname === "api.maplefm.gg" && u.pathname === "/public/supporters") {
+      const j = JSON.parse(buf.toString("utf8"));
+      return Buffer.from(JSON.stringify((Array.isArray(j) ? j : []).map((x, i) => ({ ign: "Supporter" + (i + 1), name: "Supporter " + (i + 1), tier: x.tier, lifetime: !!x.lifetime }))));
+    }
+  } catch (e) { return Buffer.from(u_empty(url)); }
+  return buf;
+}
+// an answer that should have been scrubbed and could not be read is saved empty, never as it came
+function u_empty(url) { return /\/market/.test(url) ? '{"at":0,"listings":[]}' : "[]"; }
+function scrubPack(pack) {
+  const ix = load(pack); let n = 0;
+  for (const [k, e] of Object.entries(ix.entries)) {
+    if (!e.file) continue;
+    const was = body(ix, e), now = scrub(k, was);
+    if (!now.equals(was)) { fs.writeFileSync(path.join(ix.dir, e.file), zlib.gzipSync(now, { level: 9 })); e.bytes = now.length; n++; }
+  }
+  save(ix); return n;
+}
 // the page's clock: starts at the pack's moment and runs on at normal speed, the same in every page of the test
 function clock(at) {
   const off = at - Date.now();
@@ -61,6 +92,7 @@ async function use(ctx, opts) {
         let buf = Buffer.alloc(0); try { buf = await res.body(); } catch (e) {}
         // the browser drops the body of a very large answer (the Windia snapshot is 24 MB): fetch that one again directly
         if (!buf.length && Number(res.headers()["content-length"] || 1) > 0) { ix.entries[k] = { pending: true }; try { buf = require("child_process").execFileSync("curl", ["-s", "-m", "240", "-H", "Origin: https://maplefm.gg", res.url()], { maxBuffer: 1 << 28 }); } catch (e) { delete ix.entries[k]; return; } } const file = crypto.createHash("sha1").update(k).digest("hex").slice(0, 16) + ".gz";
+        buf = scrub(k, buf);
         ix.entries[k] = { status: res.status(), type: (res.headers()["content-type"] || "application/json").split(";")[0], file, bytes: buf.length };
         fs.mkdirSync(ix.dir, { recursive: true }); fs.writeFileSync(path.join(ix.dir, file), zlib.gzipSync(buf, { level: 9 })); save(ix);
       } catch (e) {}
@@ -77,4 +109,5 @@ function attach(browser) {
 }
 // on controlled data a request the pack cannot answer is a fault in the pack or a new read in the page: fail loudly
 process.on("exit", () => { if (REPLAY && missed.length) { console.log("FAIL the fixture pack " + PACK + " could not answer: " + [...new Set(missed)].join(", ")); process.exitCode = 1; } });
-module.exports = { use, attach, load, save, body, norm, clock, misses: () => missed.slice(), mode: REPLAY ? "replay" : RECORD ? "record" : "live", pack: PACK, DATA, ROOT };
+module.exports = { use, attach, load, save, body, norm, clock, scrub, scrubPack, misses: () => missed.slice(), mode: REPLAY ? "replay" : RECORD ? "record" : "live", pack: PACK, DATA, ROOT };
+if (require.main === module && process.argv[2] === "scrub") console.log("scrubbed " + scrubPack(process.argv[3]) + " answer(s) in " + process.argv[3]);
