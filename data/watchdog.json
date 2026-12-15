@@ -1,5 +1,5 @@
 {
- "at": 1797321023,
+ "at": 1797325201,
  "ok": false,
  "failing": [
   "Scanner health"
@@ -9,174 +9,174 @@
    "name": "Price board",
    "ok": true,
    "detail": "loads",
-   "ms": 229,
+   "ms": 546,
    "fix": null
   },
   {
    "name": "For streamers",
    "ok": true,
    "detail": "loads",
-   "ms": 189,
+   "ms": 193,
    "fix": null
   },
   {
    "name": "How it works",
    "ok": true,
    "detail": "loads",
-   "ms": 96,
+   "ms": 153,
    "fix": null
   },
   {
    "name": "Quest log",
    "ok": true,
    "detail": "loads",
-   "ms": 78,
+   "ms": 510,
    "fix": null
   },
   {
    "name": "Earn by scanning",
    "ok": true,
    "detail": "loads",
-   "ms": 301,
+   "ms": 216,
    "fix": null
   },
   {
    "name": "Maps and training",
    "ok": true,
    "detail": "loads",
-   "ms": 75,
+   "ms": 165,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "loads",
-   "ms": 46,
+   "ms": 151,
    "fix": null
   },
   {
    "name": "Shops",
    "ok": true,
    "detail": "loads",
-   "ms": 117,
+   "ms": 227,
    "fix": null
   },
   {
    "name": "Training guide",
    "ok": true,
    "detail": "loads",
-   "ms": 81,
+   "ms": 183,
    "fix": null
   },
   {
    "name": "Quest page",
    "ok": true,
    "detail": "loads",
-   "ms": 141,
+   "ms": 154,
    "fix": null
   },
   {
    "name": "Training level page",
    "ok": true,
    "detail": "loads",
-   "ms": 278,
+   "ms": 142,
    "fix": null
   },
   {
    "name": "Map page",
    "ok": true,
    "detail": "loads",
-   "ms": 90,
+   "ms": 118,
    "fix": null
   },
   {
    "name": "Weekly recap",
    "ok": true,
    "detail": "loads",
-   "ms": 62,
+   "ms": 196,
    "fix": null
   },
   {
    "name": "Item list",
    "ok": true,
    "detail": "loads",
-   "ms": 122,
+   "ms": 400,
    "fix": null
   },
   {
    "name": "Item page",
    "ok": true,
    "detail": "loads",
-   "ms": 66,
+   "ms": 218,
    "fix": null
   },
   {
    "name": "Sitemap",
    "ok": true,
    "detail": "loads",
-   "ms": 97,
+   "ms": 411,
    "fix": null
   },
   {
    "name": "Partner link",
    "ok": true,
    "detail": "loads",
-   "ms": 91,
+   "ms": 187,
    "fix": null
   },
   {
    "name": "Search basics",
    "ok": true,
-   "detail": "robots.txt, sitemap (2487 pages) and 7 sample pages ok",
+   "detail": "robots.txt, sitemap (2489 pages) and 7 sample pages ok",
    "ms": null,
    "fix": null
   },
   {
    "name": "!price (api.maplefm.gg)",
    "ok": true,
-   "detail": "Work Gloves: clean 1,600 to 2,100 (53 sold) · clean +1 Crit Rate 1.13M to 1.27M (27 sold) ",
-   "ms": 452,
+   "detail": "Work Gloves: clean 1,617 to 2,222 (54 sold) · clean +1 Crit Rate 1.1M to 1.24M (21 sold) ·",
+   "ms": 353,
    "fix": null
   },
   {
    "name": "Server-built board",
    "ok": true,
    "detail": "uploaded 2 min ago",
-   "ms": 80,
+   "ms": 74,
    "fix": null
   },
   {
    "name": "Discord feeds",
    "ok": true,
-   "detail": "both worlds set up, role sync 33 min ago, no feed errors",
-   "ms": 147,
+   "detail": "both worlds set up, role sync 43 min ago, no feed errors",
+   "ms": 238,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
-   "detail": "17 open listings, #selling synced 5 min ago",
-   "ms": 581,
+   "detail": "17 open listings, #selling synced 4 min ago",
+   "ms": 976,
    "fix": null
   },
   {
    "name": "Visitors' browsers",
    "ok": true,
-   "detail": "3 visits, 0 crashed",
-   "ms": 245,
+   "detail": "4 visits, 0 crashed",
+   "ms": 454,
    "fix": null
   },
   {
    "name": "Board on a phone",
    "ok": true,
-   "detail": "loads, card and search work (33s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (36s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
   {
    "name": "Board on a desktop",
    "ok": true,
-   "detail": "loads, card and search work (32s, 93 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (33s, 92 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
@@ -184,21 +184,21 @@
    "name": "Fresh prices",
    "ok": true,
    "detail": "updated 1 min ago",
-   "ms": 82,
+   "ms": 138,
    "fix": null
   },
   {
    "name": "Price data",
    "ok": true,
-   "detail": "1843 items",
-   "ms": 90,
+   "detail": "1844 items",
+   "ms": 106,
    "fix": null
   },
   {
    "name": "Scanner health",
    "ok": false,
    "detail": "smurp: 74% of equipment rows came in with no stats read in the last 24 hours (37 of 50). Most: Pan Lid 7, Emerald Staff 5, Yellow Square 5, Pink-Flowered Earrings 2",
-   "ms": 78,
+   "ms": 165,
    "fix": null
   },
   {
@@ -757,5 +757,5 @@
    "repairs": []
   }
  ],
- "beat": 1797321023
+ "beat": 1797325201
 }
