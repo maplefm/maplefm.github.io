@@ -1,5 +1,5 @@
 {
- "at": 1797297589079,
+ "at": 1797301305975,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -40,16 +40,16 @@
    "unread_rate24": 0.833
   },
   "Partner": {
-   "rows24": 54213,
-   "room24": 54213,
-   "ch24": 54213,
-   "rows7": 104306,
-   "room7": 104306,
+   "rows24": 63410,
+   "room24": 63410,
+   "ch24": 63410,
+   "rows7": 113541,
+   "room7": 113541,
    "late7": 0,
    "chat24": 0,
-   "last": 1797297529,
+   "last": 1797301233,
    "ver": "",
-   "eq24": 21550,
+   "eq24": 25239,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -101,16 +101,16 @@
   }
  },
  "stream": {
-  "age_h": 0.5,
+  "age_h": 0.6,
   "service": "active",
   "watching": 10,
-  "live_classic": 54,
-  "shops_last_hour": 6
+  "live_classic": 55,
+  "shops_last_hour": 1761
  },
  "unread": {
-  "eq24": 21592,
+  "eq24": 25281,
   "equnread24": 35,
-  "rate24": 0.002,
+  "rate24": 0.001,
   "tools": {
    "FM Watcher 2026.12.3.1": {
     "eq24": 42,
@@ -118,7 +118,7 @@
     "unread_rate24": 0.833
    },
    "partner tool": {
-    "eq24": 21550,
+    "eq24": 25239,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -153,7 +153,7 @@
    "bad row: f357 (s long)": 2220
   },
   "2026-12-15": {
-   "bad row: 7dae (p range)": 3952
+   "bad row: 7dae (p range)": 7013
   }
  },
  "rejects": {
