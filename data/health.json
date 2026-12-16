@@ -1,5 +1,5 @@
 {
- "at": 1797398155205,
+ "at": 1797401958610,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -31,16 +31,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 46401,
-   "room24": 46401,
-   "ch24": 46401,
-   "rows7": 96933,
-   "room7": 96933,
+   "rows24": 63391,
+   "room24": 63391,
+   "ch24": 63391,
+   "rows7": 113924,
+   "room7": 113924,
    "late7": 0,
    "chat24": 0,
-   "last": 1797398074,
+   "last": 1797401900,
    "ver": "",
-   "eq24": 18345,
+   "eq24": 24798,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -51,24 +51,26 @@
    "unread_rate24": 0.0
   },
   "CamelToaster": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 82,
-   "room7": 82,
+   "rows24": 10,
+   "room24": 10,
+   "ch24": 10,
+   "rows7": 92,
+   "room7": 92,
    "late7": 0,
    "chat24": 0,
-   "last": 1797162268,
+   "last": 1797400373,
    "ver": "2026.12.3.1",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "lag_median_min": null,
-   "room_rate24": null,
+   "eq24": 2,
+   "equnread24": 1,
+   "equnread_items": {
+    "Mithril Maul": 1
+   },
+   "lag_median_min": 6.9,
+   "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": null
+   "unread_rate24": 0.5
   },
   "anniexbao": {
    "rows24": 0,
@@ -123,21 +125,21 @@
   "age_h": 1.0,
   "service": "active",
   "watching": 10,
-  "live_classic": 75,
-  "shops_last_hour": 965
+  "live_classic": 62,
+  "shops_last_hour": 864
  },
  "unread": {
-  "eq24": 18362,
-  "equnread24": 11,
-  "rate24": 0.001,
+  "eq24": 24817,
+  "equnread24": 12,
+  "rate24": 0.0,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 17,
-    "equnread24": 11,
-    "unread_rate24": 0.647
+    "eq24": 19,
+    "equnread24": 12,
+    "unread_rate24": 0.632
    },
    "partner tool": {
-    "eq24": 18345,
+    "eq24": 24798,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -170,7 +172,7 @@
    "bad row: 7dae (p range)": 86523
   },
   "2026-12-16": {
-   "bad row: 7dae (p range)": 16636
+   "bad row: 7dae (p range)": 19546
   }
  },
  "rejects": {
