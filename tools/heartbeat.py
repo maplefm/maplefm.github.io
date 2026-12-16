@@ -21,6 +21,12 @@ Three more rules, added Dec 15 2026:
                 run has reported sends nothing: it cannot clear a problem the later run raised
   fail closed   if the published copy cannot be read, a success is withheld; a failure signal is still sent
 
+Which secret each job hands this script (corrected Dec 16 2026: the job files passed only the four old names, so a
+repository holding just the shared key monitored nothing). Every step that runs this script now receives HC_PING_KEY
+and its own HC_<CHECK>. A check's own secret, when set, wins over the shared key; that is the intended override, for
+moving one check to its own address. The pump takes both out of its long step's environment at once and hands them
+back only on the line that runs this script.
+
 One secret instead of four (Stage 6, Dec 16 2026). If a check's own HC_<CHECK> secret is not set but HC_PING_KEY is (the
 monitoring project's ping key), the check is pinged by name on the same host: /<key>/clubfm-<check>?create=1. The
 provider creates a check the first time it is pinged by a name it has not seen, so the owner pastes one value, once.
@@ -179,15 +185,20 @@ def selftest(which, **kw):
     return ping(check, signal, "alarm test: " + which, **kw)
 
 
-if __name__ == "__main__":
-    a = sys.argv[1:]
-    if a[:1] == ["--selftest"] and len(a) == 2 and a[1] in TEST_CHECKS: selftest(a[1]); sys.exit(0)
-    if not a or a[0].startswith("--"): print(__doc__); sys.exit(4)
+def main(a, **kw):
+    """The command line. Returns the exit code: 0 always, 4 only when the arguments are wrong. kw is for tests (a test
+    host, a no-wait sleep); the job files never pass any."""
+    if a[:1] == ["--selftest"] and len(a) == 2 and a[1] in TEST_CHECKS: selftest(a[1], **kw); return 0
+    if not a or a[0].startswith("--"): print(__doc__); return 4
     d = a[a.index("--dir") + 1] if "--dir" in a else "data"
-    if "--start" in a: ping(a[0], "start"); sys.exit(0)
-    if "--verify" not in a: print(__doc__); sys.exit(4)
+    if "--start" in a: ping(a[0], "start", **kw); return 0
+    if "--verify" not in a: print(__doc__); return 4
     kind = a[a.index("--verify") + 1]
-    if kind not in ("watchdog", "platform", "prices", "vault"): print(__doc__); sys.exit(4)
+    if kind not in ("watchdog", "platform", "prices", "vault"): print(__doc__); return 4
     saved = os.environ.get("RESULT_SAVED", "1") == "1" if "--require-saved" in a else True
-    report(a[0], kind, d, saved=saved, published=(a[a.index("--published") + 1] if "--published" in a else None))
-    sys.exit(0)
+    report(a[0], kind, d, saved=saved, published=(a[a.index("--published") + 1] if "--published" in a else None), **kw)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

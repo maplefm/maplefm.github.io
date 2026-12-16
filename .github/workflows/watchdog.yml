@@ -120,12 +120,13 @@ jobs:
             fi
           fi
       # Dec 14 2026: tells an outside monitor that this check ran to the end, and separately whether the site is healthy.
-      # Inactive until the HC_WATCHDOG and HC_PLATFORM secrets exist. It never fails this job. If this job never runs,
+      # Inactive until HC_PING_KEY (the one shared key) or the check's own HC_WATCHDOG / HC_PLATFORM secret exists. It never fails this job. If this job never runs,
       # nothing is sent, and that silence is what raises the alarm outside GitHub.
       - name: Outside heartbeat (inactive until its secrets are set)
         if: always()
         continue-on-error: true
         env:
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
           HC_WATCHDOG: ${{ secrets.HC_WATCHDOG }}
           HC_PLATFORM: ${{ secrets.HC_PLATFORM }}
         run: |

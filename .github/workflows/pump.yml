@@ -18,7 +18,6 @@ env:
   INBOX_KEY: ${{ secrets.INBOX_KEY }}
   INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
   ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
-  HC_PRICES: ${{ secrets.HC_PRICES }}
 concurrency:
   group: pump
   cancel-in-progress: false
@@ -35,7 +34,16 @@ jobs:
       - name: Loop
         env:
           GH_TOKEN: ${{ github.token }}
+          # Outside monitoring. HC_PING_KEY is the one shared key; HC_PRICES, if set, overrides it for this check only.
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
+          HC_PRICES: ${{ secrets.HC_PRICES }}
         run: |
+          # heartbeat-key:begin  This step runs for hours and starts many programs. The monitoring secrets are moved into
+          # shell variables that are not exported, and removed from the environment, before anything else runs. Only the
+          # one line that runs tools/heartbeat.py gets them back. Nothing else this step starts can read them.
+          hb_key="${HC_PING_KEY:-}"; hb_prices="${HC_PRICES:-}"
+          unset HC_PING_KEY HC_PRICES
+          # heartbeat-key:end
           git config --global user.name maplefm
           git config --global user.email maplefm@users.noreply.github.com
           PUB="$GITHUB_WORKSPACE"
@@ -137,10 +145,10 @@ jobs:
             # the market close just after midnight Eastern and the Monday search check, on time (tools/jobstart.py)
             if [ $(( now - lastjob )) -ge 600 ]; then python3 /tmp/main/tools/jobstart.py "$GITHUB_REPOSITORY" || true; lastjob=$now; fi
             # outside heartbeat, at most every 5 minutes: the prices on the live branch are fresh and have rows, and this
-            # pass's copy really was published (inactive until HC_PRICES is set; it can never stop the pump)
+            # pass's copy really was published (inactive until HC_PING_KEY or HC_PRICES is set; it can never stop the pump)
             if [ $(( now - lasthb )) -ge 300 ] && [ -f /tmp/main/tools/heartbeat.py ]; then
               saved=0; [ "$(git -C "$PUB" rev-parse HEAD 2>/dev/null)" = "$(git -C "$PUB" rev-parse origin/live 2>/dev/null)" ] && saved=1
-              RESULT_SAVED=$saved python3 /tmp/main/tools/heartbeat.py prices --verify prices --dir "$PUB/data" --require-saved || true; lasthb=$now
+              HC_PING_KEY="$hb_key" HC_PRICES="$hb_prices" RESULT_SAVED=$saved python3 /tmp/main/tools/heartbeat.py prices --verify prices --dir "$PUB/data" --require-saved || true; lasthb=$now
             fi
             # between passes: every 15 seconds, deals from the Worker's fast lane go to #mega-deals right away
             for q in 1 2 3 4 5 6; do

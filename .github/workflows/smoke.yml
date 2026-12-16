@@ -68,6 +68,11 @@ jobs:
       # Nov 28 2026: the accuracy report counts rows by the board's own limits; fixed cases catch a limit that drifts
       - name: Accuracy checks
         run: python3 tests/accuracy.py
+      - name: Outside monitoring, the script and the job files (a mock provider on this machine, nothing leaves it)
+        run: |
+          python3 -c "import yaml" 2>/dev/null || python3 -m pip install -q --break-system-packages pyyaml
+          python3 tests/heartbeat.py | tail -1
+          python3 tests/heartbeat_workflows.py | tail -1
       # Nov 19 2026: the pages use the width of the screen; every link on them must land, and the map tools must work
       # Nov 29 2026: sitemap dates move only on real change, IndexNow sends only those, thin pages are noindex and out of the sitemap
       - name: Honest sitemap dates and no noindex page in the sitemap

@@ -23,11 +23,12 @@ jobs:
           git clone -q --depth 1 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
           VAULT_STATUS=/tmp/vault/vault.json python3 tools/scanvault.py /tmp/arch
       # Dec 14 2026: tells an outside monitor the backup really finished: the newest saved day is yesterday's or today's,
-      # with rows and a checksum. Inactive until the HC_VAULT secret exists; it then sends one signal. It never fails this
+      # with rows and a checksum. Inactive until HC_PING_KEY (the one shared key) or HC_VAULT exists; it then sends one signal. It never fails this
       # job, and a backup that did not finish sends nothing, so the silence is what raises the alarm.
       - name: Outside heartbeat (inactive until its secret is set)
         if: always()
         continue-on-error: true
         env:
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
           HC_VAULT: ${{ secrets.HC_VAULT }}
         run: python3 tools/heartbeat.py vault --verify vault --dir /tmp/vault
