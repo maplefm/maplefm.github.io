@@ -225,6 +225,12 @@ def patch_items(rows, kinds):
             if fold(name) in names or e.get("kind") not in PKIND or gid in have: continue
             st = {k: int(e[k]) for k in ("ATT", "MATT", "WDEF", "SLOTS", "ASPD") if e.get(k)}
             rows.append([name, gid, int(e.get("lv") or 0), 0, 0, kid(PKIND[e["kind"]]), 0] + ([st] if st else [])); names.add(fold(name)); added.append(name)
+        # an item the scanners read with its client id before any game-data source has it ("item_ids": {name: {"id", "kind"}}).
+        # Dec 16 2026: the Worker turned away 21 uploads of Holiday Mystery Fashion Crate (5222004), absent from the list
+        for name, e in (p.get("item_ids") or {}).items():
+            gid = int(e.get("id") or 0)
+            if not gid or gid in have or fold(name) in names or not e.get("kind"): continue
+            rows.append([name, gid, 0, 0, 0, kid(e["kind"]), 0]); have.add(gid); names.add(fold(name)); added.append(name)
         for kind, lst in (p.get("items") or {}).items():
             for name in lst:
                 if fold(name) in names: continue
