@@ -230,7 +230,8 @@ def patch_items(rows, kinds):
         for name, e in (p.get("item_ids") or {}).items():
             gid = int(e.get("id") or 0)
             if not gid or gid in have or fold(name) in names or not e.get("kind"): continue
-            rows.append([name, gid, 0, 0, 0, kid(e["kind"]), 0]); have.add(gid); names.add(fold(name)); added.append(name)
+            # "cash": true for a Cash Shop equip (Dec 16 2026: Snowman Cape, 1107079, turned away twice)
+            rows.append([name, gid, 0, 0, 1 if e.get("cash") else 0, kid(e["kind"]), 0]); have.add(gid); names.add(fold(name)); added.append(name)
         for kind, lst in (p.get("items") or {}).items():
             for name in lst:
                 if fold(name) in names: continue
