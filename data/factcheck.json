@@ -1,13 +1,166 @@
 {
- "at": 1796775748,
+ "at": 1797403522,
  "checked": {
-  "quests": 8,
-  "monsters": 0,
+  "quests": 390,
+  "monsters": 108,
+  "maps_game": 337,
   "maps": 0
  },
- "diff": [],
- "new": [],
- "unconfirmed": [],
+ "diff": [
+  {
+   "kind": "quest",
+   "id": 20002,
+   "field": "exp",
+   "ours": 3150,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/20002"
+  },
+  {
+   "kind": "quest",
+   "id": 20003,
+   "field": "exp",
+   "ours": 3150,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/20003"
+  },
+  {
+   "kind": "quest",
+   "id": 20102,
+   "field": "exp",
+   "ours": 3150,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/20102"
+  },
+  {
+   "kind": "quest",
+   "id": 20103,
+   "field": "exp",
+   "ours": 3150,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/20103"
+  },
+  {
+   "kind": "quest",
+   "id": 20202,
+   "field": "exp",
+   "ours": 3150,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/20202"
+  },
+  {
+   "kind": "quest",
+   "id": 20203,
+   "field": "exp",
+   "ours": 3150,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/20203"
+  },
+  {
+   "kind": "quest",
+   "id": 20302,
+   "field": "exp",
+   "ours": 3150,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/20302"
+  },
+  {
+   "kind": "quest",
+   "id": 20303,
+   "field": "exp",
+   "ours": 3150,
+   "source": 0,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/20303"
+  },
+  {
+   "kind": "quest",
+   "id": 500012,
+   "field": "ended",
+   "ours": false,
+   "source": true,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/500012",
+   "note": "event window per the game's endTime 2026-12-09T00:00:00"
+  },
+  {
+   "kind": "quest",
+   "id": 500013,
+   "field": "ended",
+   "ours": false,
+   "source": true,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/500013",
+   "note": "event window per the game's endTime 2026-12-09T00:00:00"
+  },
+  {
+   "kind": "quest",
+   "id": 500014,
+   "field": "ended",
+   "ours": false,
+   "source": true,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/500014",
+   "note": "event window per the game's endTime 2026-12-09T00:00:00"
+  },
+  {
+   "kind": "quest",
+   "id": 500015,
+   "field": "ended",
+   "ours": false,
+   "source": true,
+   "url": "https://maplestory.io/api/MCW/1.2/quest/500015",
+   "note": "event window per the game's endTime 2026-12-10T00:00:00"
+  }
+ ],
+ "new": [
+  {
+   "kind": "quest",
+   "id": 7707,
+   "name": "Midnight Rest Quest",
+   "url": "https://maplestory.io/api/MCW/1.2/quest/7707",
+   "lv": null
+  }
+ ],
+ "unconfirmed": [
+  {
+   "kind": "map",
+   "id": 10006160,
+   "field": "spawns",
+   "ours": {
+    "Rotten Mushroom": 15,
+    "Duskmander": 9,
+    "Zombie Lupin": 7,
+    "Zombie Mushroom": 6
+   },
+   "source": {
+    "game_spawn_points": {
+     "Duskmander": 9,
+     "Zombie Lupin": 7,
+     "Rotten Mushroom": 15
+    }
+   },
+   "url": [
+    "https://mapleclassic.wiki/index.php?title=Precipice_of_Darkness",
+    "https://maplestory.io/api/MCW/1.2/map/10006160"
+   ]
+  },
+  {
+   "kind": "map",
+   "id": 80003000,
+   "field": "spawns",
+   "ours": {
+    "Stirge": 4,
+    "Flyeye": 2,
+    "Goblin Fire": 2
+   },
+   "source": {
+    "game_spawn_points": {
+     "Goblin Fire": 1,
+     "Flyeye": 1
+    }
+   },
+   "url": [
+    "https://mapleclassic.wiki/index.php?title=Primrose_Hill",
+    "https://maplestory.io/api/MCW/1.2/map/80003000"
+   ]
+  }
+ ],
  "partial": true,
  "failed": [
   "wiki login",
@@ -19,49 +172,9 @@
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=monsters&fields=_pageName%3Dpage%2Cid%2Cname_en%2Clevel%2Chp%2Cexp%2Caccuracy%2Cavoidability%2Cphysical_defense%2Cmagic_defense%2Celement_weak%2Celement_resist%2Cvariant%2Creleased",
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=maps&fields=_pageName%3Dpage%2Cid%2Cname_en",
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=monster_spawns&fields=monster_id%2Cmap_id%2Cspawn_count%2Cvariant",
-  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=portals&fields=_pageName%3Dsrc%2Cto_map",
-  "https://maplestory.io/api/MCW/1.2/quest/1008",
-  "https://maplestory.io/api/MCW/1.2/quest/1009",
-  "https://maplestory.io/api/MCW/1.2/quest/1010",
-  "https://maplestory.io/api/MCW/1.2/quest/1011",
-  "https://maplestory.io/api/MCW/1.2/quest/1012",
-  "https://maplestory.io/api/MCW/1.2/quest/1013",
-  "https://maplestory.io/api/MCW/1.2/quest/1014",
-  "https://maplestory.io/api/MCW/1.2/quest/1015",
-  "https://maplestory.io/api/MCW/1.2/quest/1016",
-  "https://maplestory.io/api/MCW/1.2/quest/1017",
-  "https://maplestory.io/api/MCW/1.2/quest/1018",
-  "https://maplestory.io/api/MCW/1.2/quest/1019",
-  "https://maplestory.io/api/MCW/1.2/quest/7707",
-  "https://maplestory.io/api/MCW/1.2/quest/10000",
-  "https://maplestory.io/api/MCW/1.2/quest/10001",
-  "https://maplestory.io/api/MCW/1.2/quest/10002",
-  "https://maplestory.io/api/MCW/1.2/quest/10003",
-  "https://maplestory.io/api/MCW/1.2/quest/10004",
-  "https://maplestory.io/api/MCW/1.2/quest/10005",
-  "https://maplestory.io/api/MCW/1.2/quest/10006",
-  "https://maplestory.io/api/MCW/1.2/quest/10007",
-  "https://maplestory.io/api/MCW/1.2/quest/10008",
-  "https://maplestory.io/api/MCW/1.2/quest/10009",
-  "https://maplestory.io/api/MCW/1.2/quest/10010",
-  "https://maplestory.io/api/MCW/1.2/quest/10011",
-  "https://maplestory.io/api/MCW/1.2/quest/10100",
-  "https://maplestory.io/api/MCW/1.2/quest/10101",
-  "https://maplestory.io/api/MCW/1.2/quest/10102",
-  "https://maplestory.io/api/MCW/1.2/quest/10103",
-  "https://maplestory.io/api/MCW/1.2/quest/10104",
-  "https://maplestory.io/api/MCW/1.2/quest/10105",
-  "https://maplestory.io/api/MCW/1.2/quest/10106",
-  "https://maplestory.io/api/MCW/1.2/quest/10107",
-  "https://maplestory.io/api/MCW/1.2/quest/10108",
-  "https://maplestory.io/api/MCW/1.2/quest/10109",
-  "https://maplestory.io/api/MCW/1.2/quest/10110",
-  "https://maplestory.io/api/MCW/1.2/quest/10111",
-  "https://maplestory.io/api/MCW/1.2/quest/10112",
-  "https://maplestory.io/api/MCW/1.2/quest/10113",
-  "https://maplestory.io/api/MCW/1.2/quest/10114"
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=portals&fields=_pageName%3Dsrc%2Cto_map"
  ],
- "seconds": 996,
+ "seconds": 640,
  "sources": [
   "maplestory.io MCW game data",
   "MapleStory Classic Wiki (mapleclassic.wiki, CC BY-NC-SA 4.0)"
