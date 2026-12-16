@@ -87,7 +87,15 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   await p2.waitForFunction(() => document.querySelectorAll("#picks .pk").length > 0, null, { timeout: 60000 }).catch(() => {});
   await p2.waitForTimeout(9000);
   const crops = await p2.evaluate(() => [...document.querySelectorAll("#picks img, #rows img")].filter((im) => /^data:|\/shard|crop/.test(im.getAttribute("src") || "")).map((im) => (im.closest("[data-item]") || {}).dataset ? im.closest("[data-item]").dataset.item : "?"));
-  ok("slow item list: no crops on known items", crops.length === 0, crops.slice(0, 5).join(", "));
+  // Stage 5: "known" means the game data has an icon for it. An item listed in /i/missing.json has no icon anywhere (the
+  // seven Dec 9 patch items, for now), and a crop is the picture it is meant to show; it is drawn as a marked full tile.
+  const noicon = await p2.evaluate(async () => { try { const u = performance.getEntriesByType("resource").map((e) => e.name).find((n) => /data\/itemdb\.json/.test(n)); const [db, miss] = await Promise.all([fetch(u).then((r) => r.json()), fetch("/i/missing.json").then((r) => r.json())]);
+    const m = new Set((Array.isArray(miss) ? miss : Object.keys(miss)).map(String)), out = {}; db.items.forEach((r) => { if (m.has(String(r[1]))) out[r[0]] = 1; }); return out; } catch (e) { return null; } });
+  ok("slow item list: the list of items with no icon anywhere could be read", !!noicon, "");
+  const wrong = crops.filter((n) => !(noicon || {})[n]);
+  ok("slow item list: no crops on known items", wrong.length === 0, wrong.slice(0, 5).join(", ") + (crops.length ? " (" + crops.length + " crops on items with no icon anywhere, as intended)" : ""));
+  const unmarked = await p2.evaluate(() => [...document.querySelectorAll("#picks img, #rows img")].filter((im) => /^data:/.test(im.getAttribute("src") || "") && !im.classList.contains("cap")).length);
+  ok("every shop-window crop shown is marked as one, so it is drawn as a full tile", unmarked === 0, unmarked + " unmarked");
   await p2.close();
   console.log(log.join("\n")); await b.close(); process.exit(log.some((x) => x.startsWith("FAIL")) ? 1 : 0);
 })();
