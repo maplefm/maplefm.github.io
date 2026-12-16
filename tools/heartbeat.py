@@ -21,6 +21,20 @@ Three more rules, added Dec 15 2026:
                 run has reported sends nothing: it cannot clear a problem the later run raised
   fail closed   if the published copy cannot be read, a success is withheld; a failure signal is still sent
 
+One secret instead of four (Stage 6, Dec 16 2026). If a check's own HC_<CHECK> secret is not set but HC_PING_KEY is (the
+monitoring project's ping key), the check is pinged by name: https://hc-ping.com/<key>/clubfm-<check>?create=1. The
+provider creates a check the first time it is pinged by a name it has not seen, so the owner pastes one value, once.
+A check created that way starts with the provider's default schedule (one day, one hour's grace); the owner sets the
+real one in the provider's dashboard (see the commissioning plan).
+
+Trying the alarm without touching the real checks:
+  python3 tools/heartbeat.py --selftest ok|fail|silent
+    ok      one success to the test check clubfm-test-ok
+    fail    one failure signal to clubfm-test-fail          (the owner should receive an alert, then run ok-fail to clear)
+    silent  ONE success to clubfm-test-silent, then nothing (set its schedule to 1 minute: the alert arrives by itself)
+  The test checks have their own names. This command cannot send to, pause, or remove a production check, and no
+  production secret is ever unset to test silence.
+
 Exit code is always 0 unless the arguments are wrong: monitoring must not break what it watches.
 The ping address is never printed, logged or written anywhere.
 """
@@ -35,7 +49,13 @@ def _address(check, env, hosts):
     """(url or None, state). Never returns or raises the address itself in an error."""
     name = "HC_" + re.sub(r"[^A-Z0-9]", "_", check.upper())
     url = (env.get(name) or "").strip()
-    if not url: return None, "inactive"
+    if not url:
+        key = (env.get("HC_PING_KEY") or "").strip()
+        if not key: return None, "inactive"
+        if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", key): return None, "misconfigured"
+        slug = "clubfm-" + re.sub(r"[^a-z0-9]+", "-", check.lower()).strip("-")
+        base = next((h for h in hosts if h.startswith("127.0.0.1:")), None)            # tests only
+        return ("http://" + base + "/" if base else "https://hc-ping.com/") + key + "/" + slug, "ok-by-name"
     m = re.fullmatch(r"https://([a-z0-9.-]+)(/[A-Za-z0-9/_-]{8,200})", url)
     test = re.fullmatch(r"http://127\.0\.0\.1:\d+(/[A-Za-z0-9/_-]{8,200})", url) if "127.0.0.1" in hosts else None
     if not (test or (m and m.group(1) in hosts)): return None, "misconfigured"
@@ -47,10 +67,13 @@ def ping(check, signal="success", note="", env=None, hosts=HOSTS, rid=None, out=
     env = os.environ if env is None else env
     try:
         url, st = _address(check, env, hosts)
+        by_name = st == "ok-by-name"
+        if by_name: st = "ok"
         if st != "ok":
             out(f"heartbeat {check}: {st.upper()}" + (" (no secret set: nothing is being watched from outside)" if st == "inactive" else " (the secret is not a valid ping address)"))
             return st
-        full = url + {"success": "", "start": "/start", "fail": "/fail"}[signal] + ("?rid=" + rid if rid else "")
+        q = (["create=1"] if by_name else []) + (["rid=" + rid] if rid else [])
+        full = url + {"success": "", "start": "/start", "fail": "/fail"}[signal] + ("?" + "&".join(q) if q else "")
         body = str(note or "")[:900].encode("utf-8", "replace")
         for i in range(TRIES):
             try:
@@ -147,8 +170,18 @@ def report(check, kind, d, saved=True, now=None, published=None, wall=None, **kw
     return verdict, ("inactive" if st == "inactive" else "withheld")
 
 
+TEST_CHECKS = {"ok": ("test-ok", "success"), "fail": ("test-fail", "fail"), "ok-fail": ("test-fail", "success"), "silent": ("test-silent", "success")}
+def selftest(which, **kw):
+    """One signal to a TEST check. The name always starts with test-, so a production check cannot be reached from here."""
+    if which not in TEST_CHECKS: return "misconfigured"
+    check, signal = TEST_CHECKS[which]
+    assert check.startswith("test-")
+    return ping(check, signal, "alarm test: " + which, **kw)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
+    if a[:1] == ["--selftest"] and len(a) == 2 and a[1] in TEST_CHECKS: selftest(a[1]); sys.exit(0)
     if not a or a[0].startswith("--"): print(__doc__); sys.exit(4)
     d = a[a.index("--dir") + 1] if "--dir" in a else "data"
     if "--start" in a: ping(a[0], "start"); sys.exit(0)

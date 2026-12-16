@@ -1,0 +1,25 @@
+# PROPOSED, NOT ACTIVE. This file sits in tools/ on purpose: GitHub only runs workflows found in .github/workflows.
+# It is the alarm test for outside monitoring. It can only be started by hand, and it only ever signals the three TEST
+# checks (clubfm-test-ok, clubfm-test-fail, clubfm-test-silent). It cannot reach, pause or remove a production check,
+# and it needs no production secret to be unset.
+name: Outside monitoring alarm test (by hand)
+on:
+  workflow_dispatch:
+    inputs:
+      which:
+        description: "ok = one success · fail = one failure (expect an alert) · ok-fail = clear that alert · silent = one success, then nothing (expect an alert by itself)"
+        required: true
+        type: choice
+        options: [ok, fail, ok-fail, silent]
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4, as read on Dec 15 2026; re-check before use
+        with: { persist-credentials: false }
+      - name: One signal to a test check
+        env:
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
+        run: python3 tools/heartbeat.py --selftest "${{ inputs.which }}"

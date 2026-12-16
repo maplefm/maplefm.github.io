@@ -173,5 +173,33 @@ out = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "heartbeat.py"
 ok("S13 from the command line an overtaken job exits 0, sends nothing and prints no address", out.returncode == 0 and "WITHHELD" in out.stdout and "hc-ping" not in out.stdout + out.stderr, out.stdout + out.stderr)
 
 srv.shutdown()
+# ---- Stage 6: one secret for every check (the project's ping key), checks pinged by name and created on first use
+KEYB = {"HC_PING_KEY": "synthetic_ping_key_0123456789"}
+TK = ("hc-ping.com", "127.0.0.1", "127.0.0.1:%d" % srv.server_address[1])
+kwk = dict(hosts=TK, out=said.append, sleep=lambda s: None)
+reset(); d = data(**{"watchdog.json": WD_OK})
+ok("ping key: a check with no secret of its own is pinged by its name, asking the provider to create it if it is new",
+   H.report("watchdog", "watchdog", d, now=NOW, env=KEYB, **kwk) == ("ok", "sent") and Mock.hits[-1][0] == "/synthetic_ping_key_0123456789/clubfm-watchdog?create=1", Mock.hits[-1:])
+reset(); d = data(**{"watchdog.json": WD_RED})
+ok("ping key: a failure goes to the same check's failure address", H.report("platform", "platform", d, now=NOW, env=KEYB, **kwk)[1] == "sent" and Mock.hits[-1][0] == "/synthetic_ping_key_0123456789/clubfm-platform/fail?create=1", Mock.hits[-1:])
+reset(); e2 = dict(KEYB, **env(watchdog="aaaaaaaa-1111")); d = data(**{"watchdog.json": WD_OK})
+ok("ping key: a check that has its own secret still uses it", H.report("watchdog", "watchdog", d, now=NOW, env=e2, **kwk)[1] == "sent" and Mock.hits[-1][0] == "/ping/aaaaaaaa-1111", Mock.hits[-1:])
+reset(); said.clear()
+ok("ping key: a value that is not a key is MISCONFIGURED, nothing is sent, and the value is not printed", H.ping("watchdog", env={"HC_PING_KEY": "https://example.com/oops key"}, **kwk) == "misconfigured" and not Mock.hits and not any("oops" in x for x in said), said)
+reset(); said.clear(); H.ping("watchdog", env=KEYB, **kwk)
+ok("ping key: the key is never printed", not any("synthetic_ping_key" in x for x in said), said)
+ok("ping key: with neither secret the check is INACTIVE, as before", H.ping("watchdog", env={}, **kwk) == "inactive")
+# the alarm test reaches test checks only
+for which, path in (("ok", "/clubfm-test-ok?create=1"), ("fail", "/clubfm-test-fail/fail?create=1"), ("ok-fail", "/clubfm-test-fail?create=1"), ("silent", "/clubfm-test-silent?create=1")):
+    reset(); st = H.selftest(which, env=KEYB, **kwk)
+    ok(f"alarm test {which}: one signal, to a test check only", st == "sent" and len(Mock.hits) == 1 and Mock.hits[0][0] == "/synthetic_ping_key_0123456789" + path, Mock.hits)
+reset()
+ok("alarm test: an unknown name sends nothing", H.selftest("watchdog", env=KEYB, **kwk) == "misconfigured" and not Mock.hits)
+ok("alarm test: no production check name can be reached from it", all(c.startswith("test-") for c, _ in H.TEST_CHECKS.values()) and not ({"watchdog", "platform", "prices", "vault"} & {c for c, _ in H.TEST_CHECKS.values()}))
+reset(); H.selftest("silent", env=dict(env(test_silent="cccccccc-3333")), hosts=T, out=said.append, sleep=lambda s: None)
+ok("alarm test: works with a test check's own secret too", Mock.hits and Mock.hits[0][0] == "/ping/cccccccc-3333", Mock.hits)
+r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "heartbeat.py"), "--selftest", "silent"], capture_output=True, text=True, env={k: v for k, v in os.environ.items() if not k.startswith("HC_")})
+ok("alarm test from the command line with no secret: INACTIVE, exit 0, nothing sent", r.returncode == 0 and "INACTIVE" in r.stdout, r.stdout[-200:])
+
 print("\n".join(log)); print(f"{len(log) - len(fails)} of {len(log)} passed")
 sys.exit(1 if fails else 0)
