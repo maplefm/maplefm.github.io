@@ -404,6 +404,44 @@
   // (the counts and prices on each item were worked out from everything); the board-wide lists stay whole.
   // full: the club engine's copy (see fmengine.js) keeps every field, every listing and fresh deals; it is handed
   // over as an object, never as text, so nothing is parsed twice
+  function heldL(l, now) { var it = D.byName[l.i]; return !!(l && !l.so && it && it.typ && l.u < it.typ * 0.8 && now - l.t < HOLD); }
+  // The public board is built without the listings still inside the members' 10-minute head start (Dec 15 2026).
+  // Leaving them out of the lists was not enough: the cheapest-shop figure, List at, today's price and the counts on
+  // each item were worked out from every listing, so a held deal's price sat in the public board file. The pump
+  // calls this once, after it has saved the members' own summary. It rebuilds the board from the scans without
+  // those rows, and everything the pump reads afterwards (the board file, card slices, cheapest equips, the public
+  // prices, hover nudges, spellings) comes from a board that never saw them. Returns how many listings were left
+  // out; 0 means nothing was held and nothing was rebuilt. Only the pump's own page can run it.
+  window.fmGoPublic = function () {
+    if (!PUMP_BUILD || !D || D.preview || D.snap) return -1;
+    var total = 0;
+    // a second pass catches a listing whose name the build tidied differently from its scan row; three is a hard stop
+    for (var pass = 0; pass < 3; pass++) {
+      var now = Date.now(), keys = {}, n = 0;
+      D.L.forEach(function (l) { if (heldL(l, now)) { var sl = String(l.s).toLowerCase(); keys[sl + "|" + l.i + "|" + l.p] = 1; keys[sl + "|raw:" + l.raw + "|" + l.p] = 1; n++; } });
+      if (!n) break;
+      total += n;
+      var after = now - HOLD, gone = {}, kept = {};
+      scans = scans.map(function (s) {
+        if (!Array.isArray(s.rows)) return s;
+        var st = Date.parse(s.at), chat = /chat/.test(s.src || "");
+        var rows = s.rows.filter(function (r) {
+          if (!r || r.so) { if (r) kept[r.i] = 1; return true; }
+          var sl = String(r.s).toLowerCase(), name = snapScroll(canon(r.i).n), t = r.t ? r.t * 1000 : st;
+          if (chat && CHATFIX[sl + "|" + name + "|" + r.p]) name = CHATFIX[sl + "|" + name + "|" + r.p];
+          if (t > after && (keys[sl + "|" + name + "|" + r.p] || keys[sl + "|raw:" + r.i + "|" + r.p])) { gone[r.i] = 1; return false; }
+          kept[r.i] = 1; return true;
+        });
+        return rows.length === s.rows.length ? s : Object.assign({}, s, { rows: rows });
+      });
+      // a spelling only a held row carried is not public yet either
+      Object.keys(gone).forEach(function (k) { if (!kept[k]) { delete CN[k]; if (CNC.cl) delete CNC.cl[k]; if (CNC.out) delete CNC.out[k]; } });
+      D = build(); SIDX = null; DIRTY = false;
+    }
+    return total;
+  };
+  // the summary the pump saves (saveSummary) as an object, for the public copy made after fmGoPublic
+  window.fmSummaryNow = function () { return PUMP_BUILD && D && !D.preview && D.list.length ? summaryOf() : null; };
   function snapEncode(full, asObj) {
     if (!D || D.preview || D.snap) return null;
     // every equip's grades go out with the board, so browsers never have to work them out (see ladLater)
@@ -426,7 +464,7 @@
     }
     var keep = function (l) { return full || l.x || T - l.t <= 3 * DAY; };
     // a fresh deal stays out of the public copy for its first 10 minutes, the same hold the page applies
-    var held = function (l) { if (full) return false; var it = D.byName[l.i]; return !l.so && it && it.typ && l.u < it.typ * 0.8 && now - l.t < HOLD; };
+    var held = function (l) { return !full && heldL(l, now); };
     function enc(v, top) {
       if (v && typeof v === "object") {
         if (isL.has(v)) return held(v) ? null : { "@": lref(v) };
@@ -5376,7 +5414,7 @@
     // the list and the headline look like they disagree. Older listings need no note: their rows are dimmed and dated.
     if (!soldView && !cleanTyp(i) && cheap) {
       var ncw = notCounted(i, nowH, SSEL, cheap);
-      if (ncw.floor) ls.insertBefore(el("div", "li ncnote", ncw.floor + (ncw.floor > 1 ? " listings here are" : " listing here is") + " priced far under what this sells for, which is almost always a misread, so " + (ncw.floor > 1 ? "they are" : "it is") + " not counted as Cheapest now."), ls.firstChild);
+      if (ncw.floor) ls.insertBefore(el("div", "li ncnote", ncw.floor + (ncw.floor > 1 ? " listings here are" : " listing here is") + " priced far under what this usually sells for, so " + (ncw.floor > 1 ? "they are" : "it is") + " not counted as Cheapest now. " + (ncw.floor > 1 ? "They" : "It") + " may be real or a misread: check the price in the shop."), ls.firstChild);
     }
     ip.appendChild(ls);
     // Recent sales: closed below the listings, its newest sale on the button
@@ -5919,19 +5957,22 @@
     best = best || keyStat(i.item, null, "");
     return best && best !== "SUCCESS" ? best : "";
   }
-  function saveSummary() {
-    if (!D || D.preview || !D.list.length) return;
+  function summaryOf() {
     // fm-summary is Windia's quick start; another world's goes under its own key, which only the server's
     // snapshot (tools/snapshot.py, ZENITH mode) reads, so a page never shows one world's prices as another's
-    var SUMKEY = ALTW ? "fm-summary-" + WORLD.toLowerCase() : "fm-summary";
     var rows = D.list.map(function (i) { var o = {}; if (PUMP_BUILD) { try { equipHeadFix(i); } catch (e) {} } SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); var SKs = PUMP_BUILD ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; }
       // rt: sold typical per "roll|slots used|stat|every stat that moved|scrolls passed" ("1|0|CRIT|CRIT+1|0": a clean pair with +1 crit rate), lines only (3 sales, 2 sellers);
       // the cheapest open listing for each roll, from the last 2 days, per "roll|stat|moves|slots used": what the chat bot quotes for "7 att wg"
-      if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut)) return; var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
+      if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut) || heldL(l, Date.now())) return;   /* a deal inside the members' head start is not quoted by /price either */ var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
       if (i.rd && i.rd.length) o.rd = i.rd.slice(0, 5).map(function (d) { var c = {}; Object.keys(d).forEach(function (k) { if (k !== "l") c[k] = d[k]; }); return c; }); return o; });
     var who = (D.whoAll || []).map(function (w) { return { name: w.name, rank: w.rank, sales: w.sales, week: w.week, rows: w.rows, shopsN: w.shopsN, daysN: w.daysN, stream: w.stream, club: w.club }; });
     var big = D.sales.slice().sort(function (a, b) { return b.p - a.p; })[0];
-    saveLS(SUMKEY, { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0 }, hw: hoverWanted() });
+    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0 }, hw: hoverWanted() };
+  }
+  function saveSummary() {
+    if (!D || D.preview || !D.list.length) return;
+    var SUMKEY = ALTW ? "fm-summary-" + WORLD.toLowerCase() : "fm-summary";
+    saveLS(SUMKEY, summaryOf());
   }
   // a saved board, from this browser's last visit or from the copy the server rebuilds every few minutes,
   // becomes the page at once; the raw scans then load behind it and take over
@@ -7229,7 +7270,16 @@
       // else leaves things as they were, and the first refresh downloads again.
       var stp = CARD ? Promise.resolve(null) : fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
       snapFetch(snapUrl(w)).then(function (j) { return j && Date.now() - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(function (d) {
-        if (d && d.snapAt) stp.then(function (st) { if (st && st.at && !SNAP_SEEN[w] && st.at >= d.snapAt && st.at - d.snapAt <= 60e3) SNAP_SEEN[w] = st.at; });
+        // Stage 6: the time rule is a guess. It is wrong if two boards for one world are built within a minute (a pump
+        // restart) and the status read here is the second one's: the page would then hold the older board and believe it
+        // had the newest. So: when the server says which board its status is for (st.board, the board's own stamp),
+        // only an exact match counts. When it does not say, the guess is used and checked once by a real download two
+        // minutes later (snapRefresh), far behind the switch, so a newer board is never passed over for long.
+        if (d && d.snapAt) stp.then(function (st) {
+          if (!st || !st.at || SNAP_SEEN[w]) return;
+          if (st.board) { if (st.board === d.snapAt) SNAP_SEEN[w] = st.at; }
+          else if (st.at >= d.snapAt && st.at - d.snapAt <= 60e3) { SNAP_SEEN[w] = st.at; SNAP_GUESS[w] = Date.now(); }
+        });
         fin(d);
       }, function () { fin(null); });
     });
@@ -7263,7 +7313,7 @@
   })();
   mark("start"); render(); try { if (MAINT) renderMaint(); } catch (e) {} mark("render0"); rotateFinder(); remotePreview(); window.FM_T0 = T0;
   // the server's finished board first; the raw listings follow when the page is idle (straight away for deal holders)
-  var SNAP_OK = false, SNAP_SEEN = {}, SNAP_DONE = null;
+  var SNAP_OK = false, SNAP_SEEN = {}, SNAP_GUESS = {}, SNAP_DONE = null;   // SNAP_GUESS: when a world's status was taken on the time rule alone
   // Club and Mega Deals members stay on the server's board too (Nov 28 2026): the raw listings are 55 MB now and the
   // 15-second delta the club engine read (/data/live?after=) ran out of CPU on the server, so members got no updates
   // at all. They get new listings from the live lane like everyone else, without the 10-minute deal hold.
@@ -7274,7 +7324,12 @@
     var w = WORLD, q = w === "Zenith" ? "?w=zenith" : "";
     // a 1 KB check first: the board itself (about 3 MB sent, 24 MB unpacked) only downloads when the server has a newer one
     fetch("https://api.maplefm.gg/data/snap-status" + q, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
-      if (st && st.at && st.at === SNAP_SEEN[w]) return null;
+      // a status adopted on the time rule alone is checked by one real download once it is two minutes old
+      var check = SNAP_GUESS[w] && Date.now() - SNAP_GUESS[w] > 120e3 && !(st && st.board);
+      if (st && st.board && D && D.snap && st.board === D.snapAt && w === WORLD) { SNAP_SEEN[w] = st.at; SNAP_GUESS[w] = 0; return null; }   // exact: this is the board on screen
+      var differs = st && st.board && D && D.snap && w === WORLD && st.board !== D.snapAt;   // exact: the server's board is not the one on screen
+      if (st && st.at && st.at === SNAP_SEEN[w] && !check && !differs) return null;
+      if (check || (st && st.board)) SNAP_GUESS[w] = 0;
       if (st && st.at) SNAP_SEEN[w] = st.at;
       return snapFetch(snapUrl(w));
     }).then(function (j) {

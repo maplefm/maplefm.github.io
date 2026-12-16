@@ -71,7 +71,10 @@ const card = async (p, n) => { await p.evaluate((n) => { location.hash = "#item=
   ok("1. the misread is up and in the card's list", fl.buy.some((x) => x.indexOf("FxMisread " + mis + " up") === 0) && fl.rows.some((r) => /FxMisread/.test(r)), fl.buy.join(", "));
   ok("1. the board does not pick the misread", fl.bestS === "FxA" && fl.bestU === 300000, fl.bestS + " " + fl.bestU);
   ok("1. the card does not show the misread: it shows the board's pick", fl.num === "300K", fl.label + " = " + fl.num);
-  ok("1. the card's list says the lower price is not counted, and why", /1 listing here is priced far under what this sells for/.test(fl.note || "") && /not counted as Cheapest now/.test(fl.note || ""), fl.note);
+  ok("1. the card's list says the lower price is not counted, and why", /1 listing here is priced far under what this usually sells for/.test(fl.note || "") && /not counted as Cheapest now/.test(fl.note || ""), fl.note);
+  // Stage 6: the note does not claim to know why the price is low. Of 27 such listings measured on Dec 16 2026, none
+  // could be shown to be a misread and 8 looked real, so it says what is done and tells the visitor to check.
+  ok("1. the note does not call the listing a misread it cannot prove; it says it may be real and to check in the shop", !/almost always/.test(fl.note || "") && /may be real or a misread: check the price in the shop/.test(fl.note || ""), fl.note);
   ok("1. the row marked cheapest in the list is the one the headline shows", /FxA/.test(fl.marked) && !/FxMisread/.test(fl.marked), fl.marked.replace(/\s+/g, " "));
   const held = await card(q, HELD);
   ok("5. the fresh deal is not in the public board at all", !held.buy.some((x) => /^FxDeal/.test(x)) && held.buy.length === 3, held.buy.join(", "));

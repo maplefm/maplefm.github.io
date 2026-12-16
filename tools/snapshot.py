@@ -73,13 +73,28 @@ with sync_playwright() as p:
         if s: break
         time.sleep(0.5)
     snap = None
+    # From here on, everything read from the page is public. The members' summary above was saved from the full board;
+    # fmGoPublic rebuilds the board without the listings still inside the members' 10-minute head start, so the board
+    # file, the card slices, the cheapest equips, the public prices, the hover nudges and the spellings never carry a
+    # held deal's price or count (Dec 15 2026). 0: nothing was held, nothing was rebuilt. If the rebuild cannot be
+    # made, no public file is written this pass (the previous ones stay), because a late board is better than a leak.
+    pub = None
+    try:
+        held = pg.evaluate("window.fmGoPublic ? window.fmGoPublic() : -2")
+        if held and held > 0:
+            pub = pg.evaluate("window.fmSummaryNow ? JSON.stringify(window.fmSummaryNow()) : null")
+            if not pub: held = -3
+    except Exception as e:
+        print("public rebuild", e); held = -4
+    print("held back from the public board: %s" % held)
+    PUBLIC_OK = held is not None and held >= 0
     # Zenith gets its own finished board too, so switching worlds on the site is as quick as Windia (speed plan, Nov 28 2026)
-    try: snap = pg.evaluate("window.fmSnap ? window.fmSnap() : null")
+    try: snap = pg.evaluate("window.fmSnap ? window.fmSnap() : null") if PUBLIC_OK else None
     except Exception as e: print("snap", e)
     if snap and os.environ.get("SNAP_OUT"): open(os.environ["SNAP_OUT"], "w", encoding="utf-8").write(snap)   # tests and local checks
     # the cheapest equip listed in the last 2 hours, for the build guides' weapon cards: cheap-<world>.json (Dec 4 2026)
     try:
-        ch = pg.evaluate("window.fmCheap ? JSON.stringify(window.fmCheap()) : null")
+        ch = pg.evaluate("window.fmCheap ? JSON.stringify(window.fmCheap()) : null") if PUBLIC_OK else None
         if ch: open(os.path.join(os.path.dirname(OUT) or ".", "cheap-" + ("zenith" if ALT else "windia") + ".json"), "w", encoding="utf-8").write(ch)
     except Exception as e: print("cheap", e)
     names = pg.evaluate("(function(){var cn=window.fmNames?window.fmNames():{}, m=window.fmClean?window.fmClean():{cl:{},out:{}}, cl={}, out={}; Object.keys(cn).forEach(function(k){ if(m.cl[k]) cl[k]=m.cl[k]; if(m.out[k]) out[k]=m.out[k]; }); return JSON.stringify({at:Date.now(), v:m.v||0, cl:cl, out:out});})()")
@@ -87,6 +102,7 @@ with sync_playwright() as p:
     if not s:
         print("no summary built"); sys.exit(1)
     j = json.loads(s)
+    jp = json.loads(pub) if pub else j          # what the public files are cut from: the board without held deals
     print("summary%s: %d items, %d scanners, %d bytes" % (" (" + WORLD + ")" if ALT else "", len(j.get("rows") or []), len(j.get("who") or []), len(s)))
     if ALT and j.get("world") != "Zenith":
         print("not a Zenith board, not saved"); sys.exit(1)
@@ -94,7 +110,7 @@ with sync_playwright() as p:
     if ALT:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from vault import public_summary
-        json.dump(public_summary(j), open(os.path.join(os.path.dirname(OUT) or ".", "summary-zenith-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
+        if PUBLIC_OK: json.dump(public_summary(jp), open(os.path.join(os.path.dirname(OUT) or ".", "summary-zenith-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
         key = os.environ.get("INBOX_PULL_KEY") or ""
         if snap and key:
             import urllib.request
@@ -110,10 +126,10 @@ with sync_playwright() as p:
     # the public copy: prices only (tools/vault.py decides what stays for signed-in members)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from vault import public_summary
-    json.dump(public_summary(j), open(os.path.join(os.path.dirname(OUT) or ".", "summary-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
+    if PUBLIC_OK: json.dump(public_summary(jp), open(os.path.join(os.path.dirname(OUT) or ".", "summary-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
     # equips that need a hover, for FM Watcher's "hover these" nudge: item names and typical prices only
-    hw = j.get("hw") or []
-    json.dump({"at": int(time.time()), "items": hw}, open(os.path.join(os.path.dirname(OUT) or ".", "hoverwanted.json"), "w", encoding="utf-8"), separators=(",", ":"))
+    hw = jp.get("hw") or []
+    if PUBLIC_OK: json.dump({"at": int(time.time()), "items": hw}, open(os.path.join(os.path.dirname(OUT) or ".", "hoverwanted.json"), "w", encoding="utf-8"), separators=(",", ":"))
     print("hover wanted: %d items" % len(hw))
     # the finished board for first visits: the Worker keeps it and serves it at /data/snap
     key = os.environ.get("INBOX_PULL_KEY") or ""
@@ -132,4 +148,4 @@ with sync_playwright() as p:
     # the tidied spelling of every raw name, so visitors' first build skips that work
     nj = json.loads(names)
     print("names: %d, %d bytes" % (len(nj.get("cl") or {}), len(names)))
-    open(os.path.join(os.path.dirname(OUT) or ".", "names.json"), "w", encoding="utf-8").write(names)
+    if PUBLIC_OK: open(os.path.join(os.path.dirname(OUT) or ".", "names.json"), "w", encoding="utf-8").write(names)
