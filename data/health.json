@@ -1,5 +1,5 @@
 {
- "at": 1797448254608,
+ "at": 1797454129358,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -31,16 +31,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 54358,
-   "room24": 54358,
-   "ch24": 54358,
-   "rows7": 96572,
-   "room7": 96572,
+   "rows24": 51524,
+   "room24": 51524,
+   "ch24": 51524,
+   "rows7": 96444,
+   "room7": 96444,
    "late7": 0,
    "chat24": 0,
-   "last": 1797448195,
+   "last": 1797451268,
    "ver": "",
-   "eq24": 20518,
+   "eq24": 19670,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -93,31 +93,24 @@
    "unread_rate24": null
   },
   "Pravda": {
-   "rows24": 17,
-   "room24": 7,
-   "ch24": 17,
+   "rows24": 0,
+   "room24": 0,
+   "ch24": 0,
    "rows7": 24,
    "room7": 14,
    "late7": 0,
    "chat24": 0,
    "last": 1797363968,
    "ver": "2026.12.3.1",
-   "eq24": 11,
-   "equnread24": 7,
-   "equnread_items": {
-    "Blue Sauna Robe": 2,
-    "Green Able Armor Skirt": 1,
-    "Red Moon": 1,
-    "Yellow Square": 1,
-    "Fairy Wand": 1,
-    "Wizard Staff": 1
-   },
-   "lag_median_min": 4.2,
-   "room_rate24": 0.412,
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
+   "lag_median_min": null,
+   "room_rate24": null,
    "room_rate7": 0.583,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 0.636
+   "unread_rate24": null
   },
   "Sotaking": {
    "rows24": 0,
@@ -126,8 +119,8 @@
    "rows7": 0,
    "room7": 0,
    "late7": 0,
-   "chat24": 2,
-   "last": 1797447852,
+   "chat24": 6,
+   "last": 1797448979,
    "ver": "2026.12.3.1",
    "eq24": 0,
    "equnread24": 0,
@@ -141,26 +134,26 @@
   }
  },
  "stream": {
-  "age_h": 0.7,
+  "age_h": 0.3,
   "service": "active",
   "watching": 10,
-  "live_classic": 36,
-  "shops_last_hour": 341
+  "live_classic": 45,
+  "shops_last_hour": 147
  },
  "unread": {
-  "eq24": 20531,
-  "equnread24": 8,
+  "eq24": 19672,
+  "equnread24": 1,
   "rate24": 0.0,
   "tools": {
-   "FM Watcher 2026.12.3.1": {
-    "eq24": 13,
-    "equnread24": 8,
-    "unread_rate24": 0.615
-   },
    "partner tool": {
-    "eq24": 20518,
+    "eq24": 19670,
     "equnread24": 0,
     "unread_rate24": 0.0
+   },
+   "FM Watcher 2026.12.3.1": {
+    "eq24": 2,
+    "equnread24": 1,
+    "unread_rate24": 0.5
    }
   }
  },
@@ -191,7 +184,7 @@
    "bad row: 7dae (p range)": 86523
   },
   "2026-12-16": {
-   "bad row: 7dae (p range)": 66737
+   "bad row: 7dae (p range)": 74431
   }
  },
  "rejects": {
