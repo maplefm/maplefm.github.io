@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-16T18:23:44Z",
+ "checked": "2026-12-16T20:56:44Z",
  "shadow": true,
  "counts": {
   "ok": 6,
@@ -14,11 +14,11 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-16T18:22:09Z",
-   "age_h": 0.03,
+   "result_at": "2026-12-16T20:55:20Z",
+   "age_h": 0.02,
    "evidence": {
-    "rows": 1879,
-    "newest_scan_h": 0.1
+    "rows": 1880,
+    "newest_scan_h": 0.9
    },
    "intervention": false
   },
@@ -29,10 +29,10 @@
    "fresh_within_h": 1,
    "stale_after_h": 3,
    "verdict": "ok",
-   "result_at": "2026-12-16T17:25:52Z",
-   "age_h": 0.96,
+   "result_at": "2026-12-16T20:48:40Z",
+   "age_h": 0.13,
    "evidence": {
-    "scanners": 1060
+    "scanners": 1061
    },
    "intervention": false
   },
@@ -43,8 +43,8 @@
    "fresh_within_h": 2,
    "stale_after_h": 4,
    "verdict": "degraded",
-   "result_at": "2026-12-16T17:13:47Z",
-   "age_h": 1.17,
+   "result_at": "2026-12-16T20:39:03Z",
+   "age_h": 0.29,
    "evidence": {
     "checks": 31,
     "failing": [
@@ -64,7 +64,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-16T16:18:58Z",
-   "age_h": 2.08,
+   "age_h": 4.63,
    "evidence": {
     "day": "2026-12-15",
     "sales": 8888,
@@ -79,8 +79,8 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-16T17:36:29Z",
-   "age_h": 0.79,
+   "result_at": "2026-12-16T20:34:43Z",
+   "age_h": 0.37,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -99,15 +99,15 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-16T04:33:18Z",
-   "age_h": 13.84,
+   "result_at": "2026-12-16T19:40:15Z",
+   "age_h": 1.27,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
     "items": 1424,
     "quests": 390,
     "reason": "HTTP 522",
-    "builds_missed": 3
+    "builds_missed": 4
    },
    "degraded": "a source is down (HTTP 522): the 2026-11-29 guide is kept",
    "degraded_since": "2026-11-30",
@@ -121,10 +121,10 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-16T18:23:44Z",
+   "result_at": "2026-12-16T20:56:44Z",
    "age_h": 0.0,
    "evidence": {
-    "urls": 2515,
+    "urls": 2522,
     "newest": "2026-12-16"
    },
    "intervention": false
@@ -136,12 +136,12 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-16T18:23:44Z",
+   "result_at": "2026-12-16T20:56:44Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
     "last_status": "succeeded",
-    "checks_on_record": 26
+    "checks_on_record": 27
    },
    "intervention": false
   },
@@ -152,12 +152,12 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-16T17:34:32Z",
-   "age_h": 0.82,
+   "result_at": "2026-12-16T20:33:46Z",
+   "age_h": 0.38,
    "evidence": {
-    "items": 7624,
+    "items": 7625,
     "started_by": "push",
-    "second_starts_stopped": 1
+    "second_starts_stopped": 2
    },
    "intervention": false
   },
@@ -168,8 +168,8 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-16T17:34:07Z",
-   "age_h": 0.83,
+   "result_at": "2026-12-16T20:31:32Z",
+   "age_h": 0.42,
    "evidence": {
     "last_note": "delivered",
     "last_note_day": "2026-12-16",
@@ -566,6 +566,22 @@
   },
   {
    "at": "2026-12-16T18:23:44Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "unverifiable"
+   }
+  },
+  {
+   "at": "2026-12-16T20:56:44Z",
    "verdicts": {
     "pump:summary-public.json": "ok",
     "pump:ranks.json": "ok",
