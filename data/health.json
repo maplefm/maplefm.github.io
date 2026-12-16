@@ -1,5 +1,5 @@
 {
- "at": 1797387100169,
+ "at": 1797392408707,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -11,40 +11,36 @@
  "current": "2026.12.3.1",
  "scanners": {
   "smurp": {
-   "rows24": 12,
-   "room24": 12,
-   "ch24": 12,
+   "rows24": 0,
+   "room24": 0,
+   "ch24": 0,
    "rows7": 1038,
    "room7": 962,
    "late7": 15,
    "chat24": 0,
    "last": 1797305204,
    "ver": "2026.12.3.1",
-   "eq24": 10,
-   "equnread24": 3,
-   "equnread_items": {
-    "Emerald Staff": 1,
-    "Pan Lid": 1,
-    "Star Earrings": 1
-   },
-   "lag_median_min": 5.1,
-   "room_rate24": 1.0,
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
+   "lag_median_min": null,
+   "room_rate24": null,
    "room_rate7": 0.927,
    "late_share7": 0.014,
    "behind": null,
-   "unread_rate24": 0.3
+   "unread_rate24": null
   },
   "Partner": {
-   "rows24": 29641,
-   "room24": 29641,
-   "ch24": 29641,
-   "rows7": 79942,
-   "room7": 79942,
+   "rows24": 29550,
+   "room24": 29550,
+   "ch24": 29550,
+   "rows7": 79877,
+   "room7": 79877,
    "late7": 0,
    "chat24": 0,
    "last": 1797374061,
    "ver": "",
-   "eq24": 12198,
+   "eq24": 12133,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -124,24 +120,24 @@
   }
  },
  "stream": {
-  "age_h": 0.9,
+  "age_h": 0.4,
   "service": "active",
   "watching": 10,
-  "live_classic": 56,
-  "shops_last_hour": 1221
+  "live_classic": 74,
+  "shops_last_hour": 946
  },
  "unread": {
-  "eq24": 12225,
-  "equnread24": 14,
+  "eq24": 12150,
+  "equnread24": 11,
   "rate24": 0.001,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 27,
-    "equnread24": 14,
-    "unread_rate24": 0.519
+    "eq24": 17,
+    "equnread24": 11,
+    "unread_rate24": 0.647
    },
    "partner tool": {
-    "eq24": 12198,
+    "eq24": 12133,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -174,7 +170,7 @@
    "bad row: 7dae (p range)": 86523
   },
   "2026-12-16": {
-   "bad row: 7dae (p range)": 7368
+   "bad row: 7dae (p range)": 11973
   }
  },
  "rejects": {
