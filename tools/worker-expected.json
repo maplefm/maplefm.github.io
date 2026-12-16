@@ -1,0 +1,30 @@
+{
+  "about": "What production is expected to hold for the Club FM server, by NAME and KIND only. No value, id or secret belongs in this file. tools/workerdeploy.py refuses to publish while 'verified' is false, and whenever production differs from this list.",
+  "verified": false,
+  "verified_note": "Not yet confirmed against production. The names below are every setting the code on main refers to (Dec 16 2026). The kinds marked 'unknown' were not confirmed by anyone. The owner's names-only check of the Cloudflare settings page fills them in; then 'verified' is set to true with the date, in a reviewed change.",
+  "worker": "clubfm-accounts",
+  "main_module": "index.js",
+  "module_dir": "worker/src",
+  "compatibility_date": "2026-10-22",
+  "compatibility_flags": [],
+  "keep_kinds": ["kv_namespace", "secret_text", "plain_text", "d1", "r2_bucket", "ratelimit"],
+  "required_checks": ["smoke", "market", "stability", "live-market"],
+  "approval_environment": "production-worker",
+  "health": [
+    {"url": "https://api.maplefm.gg/me", "expect": 200},
+    {"url": "https://api.maplefm.gg/admin/overview", "expect": 403},
+    {"url": "https://api.maplefm.gg/data/snap-status", "expect": 200}
+  ],
+  "bindings": [
+    {"name": "ACCOUNTS", "kind": "kv_namespace"}, {"name": "DATA", "kind": "r2_bucket"}, {"name": "INBOX_DB", "kind": "d1"},
+    {"name": "RL", "kind": "ratelimit"}, {"name": "RL_PUB", "kind": "ratelimit"},
+    {"name": "SITE", "kind": "plain_text"}, {"name": "ADMIN_IDS", "kind": "unknown"}, {"name": "DISCORD_API", "kind": "unknown", "optional": true},
+    {"name": "DISCORD_CLIENT_ID", "kind": "unknown"}, {"name": "ITEMDB_URL", "kind": "unknown", "optional": true}, {"name": "MARKET_ROWS_URL", "kind": "unknown", "optional": true},
+    {"name": "MARKET_RATE", "kind": "unknown", "optional": true}, {"name": "MEGA_CHANNEL", "kind": "unknown", "optional": true},
+    {"name": "ARCHIVE_READ", "kind": "secret_text"}, {"name": "DISCORD_BOT_TOKEN", "kind": "secret_text"}, {"name": "DISCORD_CLIENT_SECRET", "kind": "secret_text"},
+    {"name": "DISCORD_PUBLIC_KEY", "kind": "unknown"}, {"name": "GH_DISPATCH", "kind": "secret_text", "optional": true}, {"name": "INBOX_PULL_KEY", "kind": "secret_text"},
+    {"name": "KOFI_TOKEN", "kind": "secret_text", "optional": true}, {"name": "MARK_KEY", "kind": "secret_text", "optional": true}, {"name": "PRICE_API_KEY", "kind": "secret_text", "optional": true},
+    {"name": "REDDIT_PUSH_KEY", "kind": "secret_text", "optional": true}, {"name": "SESSION_SECRET", "kind": "secret_text"},
+    {"name": "TWITCH_CLIENT_ID", "kind": "unknown", "optional": true}, {"name": "TWITCH_CLIENT_SECRET", "kind": "secret_text", "optional": true}
+  ]
+}

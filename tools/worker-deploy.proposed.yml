@@ -1,0 +1,79 @@
+# PROPOSED, NOT ACTIVE. This file sits in tools/ on purpose: GitHub only runs job files found in .github/workflows.
+# Moving it there is one of the owner's activation steps, after review, and after:
+#   1. tools/worker-expected.json is confirmed against production and marked verified
+#   2. a GitHub environment named production-worker exists with the owner as required reviewer
+#   3. two secrets exist IN THAT ENVIRONMENT, not in the repository: CLOUDFLARE_API_TOKEN, an account-owned Cloudflare
+#      token scoped to the one Worker clubfm-accounts with the Editor role and nothing else, and CLOUDFLARE_ACCOUNT_ID
+# It can only be started by hand. The first job needs no secret and changes nothing. The second waits for the owner's
+# approval in GitHub before it receives the credential.
+name: Server deploy (by hand, with approval)
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "plan = check only, nothing changes · deploy · rollback"
+        required: true
+        type: choice
+        options: [plan, deploy, rollback]
+        default: plan
+      commit:
+        description: "Full commit id on main (for plan and deploy)"
+        required: false
+        type: string
+      version:
+        description: "For rollback: the version id to return to"
+        required: false
+        type: string
+      first_run:
+        description: "Only for the very first deploy, when production carries no commit record yet"
+        required: false
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: worker-deploy
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4, as read on Dec 15 2026; re-check before use
+        with: { ref: main, fetch-depth: 0, persist-credentials: false }
+      - name: The rehearsal still passes on this copy of the tool
+        run: python3 tests/workerdeploy.py | tail -1
+      - name: Plan (no credential, nothing changes)
+        if: inputs.action != 'rollback'
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: python3 tools/workerdeploy.py plan --commit "$COMMIT" | tee -a "$GITHUB_STEP_SUMMARY"
+  publish:
+    if: inputs.action != 'plan'
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production-worker
+    permissions: { contents: read, checks: read, actions: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4, as read on Dec 15 2026; re-check before use
+        with: { ref: main, fetch-depth: 0, persist-credentials: false }
+      - name: Deploy or roll back
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOY_APPROVED: "environment:production-worker"
+          ACTION: ${{ inputs.action }}
+          COMMIT: ${{ inputs.commit }}
+          VERSION: ${{ inputs.version }}
+          FIRST: ${{ inputs.first_run }}
+        run: |
+          if [ "$ACTION" = rollback ]; then
+            python3 tools/workerdeploy.py rollback --to "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$FIRST" = true ]; then
+            python3 tools/workerdeploy.py deploy --commit "$COMMIT" --first-run | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            python3 tools/workerdeploy.py deploy --commit "$COMMIT" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "${PIPESTATUS[0]}"
