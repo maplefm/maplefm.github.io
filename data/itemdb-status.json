@@ -1,6 +1,6 @@
 {
  "job": "itemdb",
- "updated": "2026-12-16T09:28:15Z",
+ "updated": "2026-12-16T17:34:32Z",
  "runs": [
   {
    "run": "49472355676.1",
@@ -79,6 +79,16 @@
    "commit": "6cf834a044",
    "items": 7623,
    "changed": false
+  },
+  {
+   "run": "49859978345.1",
+   "slot": null,
+   "trigger": "push",
+   "finished": "2026-12-16T17:34:32Z",
+   "result": "built",
+   "commit": "e1ccfe3c25",
+   "items": 7624,
+   "changed": true
   }
  ],
  "slots": {
@@ -103,13 +113,13 @@
  },
  "duplicates_stopped": 1,
  "last_good": {
-  "run": "49763598693.1",
-  "slot": "itemdb:2026-12-16",
-  "trigger": "pump",
-  "finished": "2026-12-16T09:28:15Z",
-  "result": "unchanged",
-  "commit": "6cf834a044",
-  "items": 7623,
-  "changed": false
+  "run": "49859978345.1",
+  "slot": null,
+  "trigger": "push",
+  "finished": "2026-12-16T17:34:32Z",
+  "result": "built",
+  "commit": "e1ccfe3c25",
+  "items": 7624,
+  "changed": true
  }
 }
