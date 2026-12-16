@@ -39,6 +39,7 @@ export default {
     ctx.waitUntil(notifyWatchers(env));
     ctx.waitUntil(surpriseDMs(env).catch((e) => env.ACCOUNTS.put("sdm:err", String(e && e.stack || e).slice(0, 300))));
     ctx.waitUntil(watchdogAlert(env).catch(() => {}));
+    ctx.waitUntil(watchdogSecondStart(env).catch(() => {}));
     ctx.waitUntil(dealFeedPublic(env).catch(() => {}));
     ctx.waitUntil(zenithOutbox(env).catch(() => {}));
     ctx.waitUntil(kofiRoleWatch(env).catch(() => {}));
@@ -3151,6 +3152,30 @@ const GH_JOBS = [
   { wf: "watchdog.yml", every: 1 },     // GitHub runs its 15-minute cron only every 4 to 6 hours; this makes it hourly
   { wf: "covmap.yml", every: 2 },       // the coverage map picture for #scanners
 ];
+// A second starter for the watchdog that does not depend on the pump (prepared Dec 16 2026, not deployed).
+// Today two things start the watchdog: the pump, hourly, and GitHub's own schedule, which arrives hours late. When
+// the pump stops, the checker that would notice stops with it. This runs on the Worker's own 5-minute timer, which
+// lives on Cloudflare and needs neither the pump nor GitHub's schedule. It acts on evidence, not on the clock: only
+// when the watchdog's published record is more than 75 minutes old, and at most once in 30 minutes. It starts the
+// watchdog and nothing else. It repairs nothing itself and changes no code: the watchdog's own bounded repairs and
+// its alert do the rest. With no GH_DISPATCH secret it does nothing and says so in its record.
+const WD_STALE_S = 75 * 60, WD_RESTART_S = 30 * 60;
+export async function watchdogSecondStart(env, nowS = Math.floor(Date.now() / 1000), fetcher = fetch) {
+  const rec = async (o) => { await env.ACCOUNTS.put("wdstart:last", JSON.stringify(Object.assign({ at: nowS }, o)), { expirationTtl: 14 * DAY }); return o; };
+  if (!env.GH_DISPATCH) return { did: "nothing", why: "no token: this starter is not set up" };      // not recorded every 5 minutes
+  let wd = null;
+  try { const r = await fetcher(WD_URL + "?b=" + Math.floor(nowS / 60), { headers: { "User-Agent": "clubfm-worker" } }); wd = r.ok ? await r.json().catch(() => null) : null; } catch (e) {}
+  // a record that cannot be read is not evidence that the watchdog stopped: say so and start nothing
+  if (!wd || !(wd.at > 0)) return { did: "nothing", why: "the watchdog's record could not be read" };
+  const age = nowS - wd.at;
+  if (age <= WD_STALE_S) return { did: "nothing", why: "the watchdog ran " + Math.round(age / 60) + " minutes ago" };
+  const last = (await env.ACCOUNTS.get("wdstart:last", "json")) || null;
+  if (last && last.did === "started" && nowS - last.at < WD_RESTART_S) return { did: "nothing", why: "already started it " + Math.round((nowS - last.at) / 60) + " minutes ago" };
+  let status = 0;
+  try { const r = await fetcher("https://api.github.com/repos/maplefm/maplefm.github.io/actions/workflows/watchdog.yml/dispatches", { method: "POST", headers: { Authorization: "Bearer " + env.GH_DISPATCH, Accept: "application/vnd.github+json", "User-Agent": "clubfm-worker", "Content-Type": "application/json" }, body: JSON.stringify({ ref: "main" }) }); status = r.status; } catch (e) { status = -1; }
+  if (status >= 200 && status < 300) return rec({ did: "started", stale_min: Math.round(age / 60) });
+  return rec({ did: "failed", status, stale_min: Math.round(age / 60) });       // the token never appears in the record
+}
 async function ghSchedule(env, et, dow) {
   if (!env.GH_DISPATCH) return;
   for (const j of GH_JOBS) {
