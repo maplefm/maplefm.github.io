@@ -46,4 +46,24 @@ r = subprocess.run([sys.executable, here, "push", "", "work"], capture_output=Tr
 ok("from the command line: an empty commit id exits 3 and prints no refspec", r.returncode == 3 and r.stdout.strip() == "" and "REFUSED" in r.stderr, (r.returncode, r.stdout))
 r = subprocess.run([sys.executable, here, "delete", "work"], capture_output=True, text=True)
 ok("from the command line: a bare delete exits 3", r.returncode == 3 and r.stdout.strip() == "")
+# ---- Stage 6: tools/safepush.sh, the one way to push by hand: the guard first, then git. A throwaway repository.
+import tempfile, subprocess as SP
+_d = tempfile.mkdtemp(prefix="sp"); _git = lambda *a, cwd=None: SP.run(["git", "-c", "user.name=t", "-c", "user.email=t@t"] + list(a), cwd=cwd, capture_output=True, text=True)
+_git("init", "-q", "--bare", _d + "/remote.git"); _git("clone", "-q", _d + "/remote.git", _d + "/work"); _w = _d + "/work"
+_git("commit", "-q", "--allow-empty", "-m", "one", cwd=_w); _git("push", "-q", "origin", "HEAD:refs/heads/feature", cwd=_w); _c1 = _git("rev-parse", "HEAD", cwd=_w).stdout.strip()
+_git("commit", "-q", "--allow-empty", "-m", "two", cwd=_w); _c2 = _git("rev-parse", "HEAD", cwd=_w).stdout.strip()
+_sp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "safepush.sh")
+def _push(*a): return SP.run(["bash", _sp] + list(a), cwd=_w, capture_output=True, text=True).returncode
+def _remote(b="feature"): return _git("ls-remote", "origin", "refs/heads/" + b, cwd=_w).stdout.split("\t")[0]
+def _count(): return len(_git("ls-remote", "origin", "refs/heads/*", cwd=_w).stdout.strip().splitlines())
+for label, args in (("an empty commit id", ("", "feature", "--expect", _c1)), ("an empty branch name", (_c2, "", "--expect", _c1)), ("a branch name with a leading colon", (_c2, ":feature", "--expect", _c1)),
+                    ("an expectation the remote does not meet", (_c2, "feature", "--expect", _c2)), ("main", (_c2, "main", "--new")), ("live", (_c2, "live", "--new")),
+                    ("--new for a branch that exists", (_c2, "feature", "--new")), ("no expectation at all", (_c2, "feature")), ("a commit that does not exist", ("0" * 40, "feature", "--expect", _c1))):
+    rc = _push(*args)
+    ok(f"safepush refuses {label}, and the remote is untouched", rc != 0 and _remote() == _c1 and _count() == 1, (rc, _remote()[:10], _count()))
+ok("safepush sends a good push, and only that", _push(_c2, "feature", "--expect", _c1) == 0 and _remote() == _c2 and _count() == 1, (_remote()[:10], _count()))
+ok("safepush creates a new branch when told it must be new", _push(_c2, "second", "--new") == 0 and _remote("second") == _c2 and _count() == 2)
+_src = open(_sp).read()
+ok("safepush has no force and no delete in it", "--force" not in _src and " -f " not in _src and "--delete" not in _src and "push -q origin \"$spec\"" in _src)
+
 print(f"{P} passed, {F} failed"); sys.exit(1 if F else 0)
