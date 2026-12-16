@@ -565,6 +565,8 @@ tbody tr.thin { opacity: .72; }   /* one layer of fade per row, not one per cell
 .nm { display: flex; gap: 10px; align-items: center; min-width: 200px; }
 .itc { position: relative; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 7px; background: var(--panel); border: 2px solid var(--line2); display: grid; place-items: center; overflow: hidden; }
 .itc img { max-width: 26px; max-height: 26px; image-rendering: auto; }
+/* a shop-window crop fills the tile and is trimmed 7% along the top and right, where the window's edge sometimes shows; the stack count at bottom left stays whole */
+.itc img.cap, .ih .itc img.cap { max-width: none; max-height: none; width: 100%; height: 100%; object-fit: cover; transform: scale(1.08); transform-origin: 0 100%; }
 .itc .stag { position: absolute; left: 0; right: 0; bottom: 0; font-size: 7px; line-height: 1.15; font-weight: 900; text-align: center; color: #fff; background: rgba(74,35,6,.85); letter-spacing: .02em; }
 .nm .t { min-width: 0; }
 .nm b { display: block; font-weight: 800; font-size: .92rem; line-height: 1.2; max-width: 25ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1787,6 +1789,7 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
   .hero.v2 .life { padding-top: 10px; }
   .hero.v2 .life .hsm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
   .hero.v2 .life .hb { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 12px; background: var(--panel2); text-align: left; }
+  .hero.v2 .life .hb .hbup { right: 10px; top: 8px; bottom: auto; }
   .hero.v2 .cards.strip { display: grid; grid-template-columns: minmax(0, 1fr); }
 }
 /* room held for what fills in after the first paint, so nothing below it jumps (heights measured filled) */
@@ -1971,7 +1974,9 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 @media (max-width: 640px) { .wtb .ltab { padding: 7px 10px; } .wtb .ltab b { font-size: .88rem; } }
 /* live counters: a small +N that rises and fades beside a number as scans land */
 .hb { position: relative; }
-.hb .hbup { display: inline-block; margin-left: 6px; font-size: .78em; font-weight: 800; color: var(--good, #17a34a); animation: hbup 3s ease-out forwards; pointer-events: none; }
+/* Dec 14 2026: the "+N" floats beside the number instead of taking room, so a phone tile never grows a line for
+   3 seconds and moves the whole board under it (deals-box-still caught it: board top 1200.5 then 1215.9) */
+.hb .hbup { position: absolute; right: 0; bottom: 78%; white-space: nowrap; display: inline-block; margin-left: 0; font-size: .78em; font-weight: 800; color: var(--good, #17a34a); animation: hbup 3s ease-out forwards; pointer-events: none; }
 @keyframes hbup { 0% { opacity: 1; transform: translateY(3px); } 10% { transform: none; } 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hb .hbup { animation: none; opacity: 0; } }
 /* Equipment prices are for clean copies (Nov 30 2026): one closable line over the price table */
@@ -2051,3 +2056,7 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
 .pbx .pbt .pbr { font-style: normal; font-weight: 800; font-size: .68rem; margin-left: 5px; padding: 0 5px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
 .pbx .pbt .pbr.up { color: var(--up); border-color: var(--up); }
 .pbx .pbt .pbr.dn { color: var(--down); border-color: var(--down); }
+
+/* Stage 5: the per-item price beside a stack's total on the card, and the note on lower prices that are not counted */
+.hsv dd small.each { font-size: .72em; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.list .li.ncnote, .ip .lbuy .li.ncnote { display: block; min-height: 0; font-size: .8rem; color: var(--muted); padding: 6px 10px; white-space: normal; }

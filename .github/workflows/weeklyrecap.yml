@@ -10,6 +10,9 @@ permissions:
 jobs:
   recap:
     runs-on: ubuntu-latest
+    # Dec 15 2026: a hung run is stopped here, not after GitHub's 6 hours. Of the last 100 runs the longest 1.3 minutes.
+    # It publishes in its last step, so a stopped run leaves nothing half done and the next run starts clean.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,7 +23,9 @@ jobs:
           git fetch -q origin main && git worktree add -q /tmp/main origin/main
           cd /tmp/main && npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium && cd "$GITHUB_WORKSPACE"
           NODE_PATH=/tmp/main/node_modules node /tmp/main/tools/weeklypdf.cjs data/weekly
-          git add -f data/weekly
+          # Dec 15 2026: when it was built and how many files, so the build can be checked from outside (tools/jobstatus.py)
+          python3 /tmp/main/tools/jobstatus.py recap data/weekly data/weeklyrecap-status.json || true
+          git add -f data/weekly data/weeklyrecap-status.json
           git diff --cached --quiet && exit 0
           git commit -q -m "Weekly recap files"
           for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done

@@ -1,0 +1,102 @@
+// Controlled market data for the site checks (Dec 15 2026).
+//
+// Why: 14 of 17 failed runs of the site checks in Dec 10 to 14 were tests that read the live market and failed when
+// the market did not hold what they look for at that moment (no Work Gloves with crit listed, no Zenith listing, no
+// Pan Lid under base). That is the market, not the code. With a pack, the same production board code runs against a
+// recorded copy of the site's data, at the recorded moment, so the same commit gives the same answer every time.
+//
+//   FIXTURE=<pack>          replay: every data request is answered from tests/fixtures/<pack>, the page's clock starts
+//                           at the moment the pack was recorded and runs on from there, nothing reaches the live data
+//   recording               node tests/record-pack.cjs <pack>: every answer is rebuilt under tests/privacy.cjs in memory,
+//                           and only then written. A test never records.
+//   neither                 live: the test runs against the live market, as before (the live integration check)
+//
+// Only data is replayed. The page, its scripts and styles still come from this checkout, through each test's own
+// routes, so what is tested is the real rendering and calculation code. A data request the pack does not hold is
+// answered 404 and counted: misses() lists them, and a test can refuse to pass with any.
+const fs = require("fs"), path = require("path"), zlib = require("zlib"), crypto = require("crypto");
+const ROOT = path.join(__dirname, "fixtures");
+const DATA = /^https:\/\/(raw\.githubusercontent\.com\/maplefm\/maplefm\.github\.io\/live\/data\/|maplefm\.gg\/(data\/|i\/missing\.json|download\/version\.json)|api\.maplefm\.gg\/)/;
+const BUSTERS = ["t", "x", "v", "_", "d", "h", "cb", "since", "after"];   // cache-busting and clock-derived parameters: not part of what was asked for
+const REPLAY = process.env.FIXTURE || "", RECORD = process.env.FIXTURE_RECORD || "", PACK = REPLAY || RECORD;
+const missed = [];
+function norm(u) { const x = new URL(u); BUSTERS.forEach((k) => x.searchParams.delete(k)); x.searchParams.sort(); const q = x.searchParams.toString(); return x.origin + x.pathname + (q ? "?" + q : ""); }
+function load(pack) {
+  const dir = path.join(ROOT, pack), f = path.join(dir, "index.json");
+  return fs.existsSync(f) ? Object.assign(JSON.parse(fs.readFileSync(f, "utf8")), { dir }) : { dir, at: 0, entries: {} };
+}
+function body(ix, e) { return zlib.gunzipSync(fs.readFileSync(path.join(ix.dir, e.file))); }
+// What a pack may hold is decided in one place, tests/privacy.cjs. A pack is written only by writePack() below, and only
+// from answers that module has rebuilt or checked. Nothing a site answered is ever written to disk as it came.
+const privacy = require("./privacy.cjs");
+function writePack(pack, at, rawEntries, note) {
+  const res = privacy.sanitize(rawEntries, { root: path.join(__dirname, "..") });      // throws, and then nothing is written
+  const dir = path.join(ROOT, pack), tmp = dir + ".new-" + process.pid;
+  fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
+  const entries = {};
+  for (const e of res.entries) {
+    const file = crypto.createHash("sha1").update(e.url).digest("hex") + ".gz";
+    fs.writeFileSync(path.join(tmp, file), zlib.gzipSync(e.buf, { level: 9 }));
+    entries[e.url] = { status: 200, type: e.type, file, bytes: e.buf.length };
+  }
+  fs.writeFileSync(path.join(tmp, "vocab.txt.gz"), zlib.gzipSync(Buffer.from(res.vocab.join("\n")), { level: 9 }));
+  fs.writeFileSync(path.join(tmp, "index.json"), JSON.stringify({ at, standard: 2, note: note || "", entries }, null, 1));
+  const bad = privacy.verify(tmp);                                                      // the written pack is checked as a reader would see it
+  if (bad.length) { fs.rmSync(tmp, { recursive: true, force: true }); throw new privacy.PrivacyError("written_pack_failed_its_own_check: " + bad[0]); }
+  fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir);
+  return res.report;
+}
+// rebuild an existing pack under the current standard, from its own contents (used once, Dec 15 2026, and by tests)
+function rebuildPack(pack) {
+  const ix = load(pack), raw = [];
+  for (const [url, e] of Object.entries(ix.entries)) raw.push({ url, status: e.status, type: e.type, buf: e.bytes ? body(ix, e) : Buffer.alloc(0) });
+  return writePack(pack, ix.at, raw, ix.note);
+}
+// node-side time for a test: the pack's clock in replay, the real one otherwise. A test that builds a link or a time on
+// the node side must use this, or the page (on the pack's clock) and the test drift apart as the pack ages.
+const T0 = Date.now();
+function now() { if (!REPLAY) return Date.now(); const ix = load(PACK); return ix.at + (Date.now() - T0); }
+// the page's clock: starts at the pack's moment and runs on at normal speed, the same in every page of the test
+function clock(at) {
+  const off = at - Date.now();
+  return "(() => { const D = Date, off = " + off + "; function F(...a) { if (!new.target) return new D(D.now() + off).toString(); return a.length ? new D(...a) : new D(D.now() + off); }"
+    + " F.now = () => D.now() + off; F.parse = D.parse; F.UTC = D.UTC; F.prototype = D.prototype; self.Date = F; })();";
+}
+
+async function use(ctx, opts) {
+  opts = opts || {};
+  if (!PACK) return null;
+  const ix = opts.index || load(PACK);
+  if (REPLAY) {
+    if (!ix.at) throw new Error("fixture pack " + PACK + " is missing or empty");
+    await ctx.addInitScript(clock(ix.at));
+    await ctx.route(DATA, async (r) => {
+      const req = r.request(), k = norm(req.url());
+      if (req.method() !== "GET") return r.fulfill({ status: 204, body: "" });
+      // pictures are not market data: a blank one stands in, so a sprite that happens to be asked for never matters
+      if (/\.(gif|png|jpe?g|webp)$/.test(new URL(req.url()).pathname) && !ix.entries[k]) return r.fulfill({ status: 200, contentType: "image/gif", body: Buffer.from("R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==", "base64") });
+      // a test may stand in its own answer for one address (for example the fast lane, to add controlled listings)
+      if (opts.override && opts.override[k]) { const had = ix.entries[k], o = opts.override[k](had && had.bytes ? body(ix, had).toString() : null, ix); return r.fulfill({ status: 200, contentType: "application/json", body: typeof o === "string" ? o : JSON.stringify(o), headers: { "access-control-allow-origin": req.headers().origin || "https://maplefm.gg", "access-control-allow-credentials": "true", "cache-control": "no-store" } }); }
+      const e = ix.entries[k];
+      const cors = { "access-control-allow-origin": req.headers().origin || "https://maplefm.gg", "access-control-allow-credentials": "true", "cache-control": "no-store" };
+      if (!e) { missed.push(k); return r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"not in the fixture pack"}', headers: cors }); }
+      return r.fulfill({ status: e.status, contentType: e.type, body: e.bytes ? body(ix, e) : "", headers: cors });
+    });
+  } else {
+    // Recording is not done from inside a test any more. A test writes one answer at a time, and a pack has to be
+    // rebuilt as a whole so that one person gets one made-up name everywhere. Use: node tests/record-pack.cjs <pack>
+    throw new Error("FIXTURE_RECORD is retired: record with  node tests/record-pack.cjs " + PACK);
+  }
+  return ix;
+}
+// every context a test opens on this browser gets the pack
+function attach(browser) {
+  if (!PACK) return browser;
+  const ix = load(PACK), make = browser.newContext.bind(browser);
+  browser.newContext = async (o) => { const c = await make(o); await use(c, { index: ix, override: attach.override }); return c; };
+  return browser;
+}
+// on controlled data a request the pack cannot answer is a fault in the pack or a new read in the page: fail loudly
+process.on("exit", () => { if (REPLAY && missed.length) { console.log("FAIL the fixture pack " + PACK + " could not answer: " + [...new Set(missed)].join(", ")); process.exitCode = 1; } });
+module.exports = { use, attach, load, body, norm, clock, now, writePack, rebuildPack, misses: () => missed.slice(), mode: REPLAY ? "replay" : RECORD ? "record" : "live", pack: PACK, DATA, ROOT };
+if (require.main === module && process.argv[2] === "rebuild") { try { console.log("rebuilt " + process.argv[3] + ": " + JSON.stringify(rebuildPack(process.argv[3]))); } catch (e) { console.log("FAIL " + e.message + ". Nothing was written."); process.exit(1); } }

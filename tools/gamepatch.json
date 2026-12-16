@@ -1295,7 +1295,8 @@
      "lv": 30,
      "job": "Warrior, Thief",
      "WDEF": 56,
-     "SLOTS": 7
+     "SLOTS": 7,
+     "id_provisional": true
     },
     "Kaiser": {
      "id": 1312013,
@@ -1306,7 +1307,8 @@
      "speed": "Fast",
      "ATT": 65,
      "SLOTS": 7,
-     "ASPD": 5
+     "ASPD": 5,
+     "id_provisional": true
     },
     "Iron Truncheon": {
      "id": 1322027,
@@ -1317,9 +1319,12 @@
      "speed": "Fast",
      "ATT": 64,
      "SLOTS": 7,
-     "ASPD": 5
+     "ASPD": 5,
+     "id_provisional": true
     },
     "Bardiche": {
+     "id": 1412010,
+     "id_provisional": true,
      "kind": "Two-Handed Axe",
      "lv": 45,
      "str": 95,
@@ -1338,7 +1343,8 @@
      "speed": "Average",
      "ATT": 67,
      "SLOTS": 7,
-     "ASPD": 6
+     "ASPD": 6,
+     "id_provisional": true
     },
     "Heavenpiercer": {
      "id": 1432010,
@@ -1349,7 +1355,8 @@
      "speed": "Slow",
      "ATT": 67,
      "SLOTS": 7,
-     "ASPD": 7
+     "ASPD": 7,
+     "id_provisional": true
     },
     "Ascetic Path": {
      "id": 1442013,
@@ -1360,7 +1367,8 @@
      "speed": "Slow",
      "ATT": 70,
      "SLOTS": 7,
-     "ASPD": 8
+     "ASPD": 8,
+     "id_provisional": true
     },
     "Sky Snowboard": {
      "kind": "Polearm",
@@ -1377,6 +1385,20 @@
      "lv": 24,
      "ATT": 42
     }
+   },
+   "equipment_ids": {
+    "source": "The ids are the ones the Partner's tool reads in the game and sends with each listing. The published game files (maplestory.io, Classic World 1 and 1.2) do not carry any of the seven yet, and the old Global ids at these numbers belong to other items, so no independent source confirms them.",
+    "accepted": [],
+    "provisional": [
+     "Manhole Cover",
+     "Kaiser",
+     "Iron Truncheon",
+     "Bardiche",
+     "Spiked Mace",
+     "Heavenpiercer",
+     "Ascetic Path"
+    ],
+    "provisional_note": "Dec 15 2026, the owner's decision: all seven ids are provisional. None is confirmed, Heavenpiercer included; an earlier note that treated six as accepted is withdrawn. Each is kept so the Partner's listings of that item are not refused, and marked id_provisional. Do not describe any of them as confirmed. A Partner listing is kept only when its id and its name both match this list, and prices are stored under the name, so a wrong id here cannot put a price on another item: it can only cause refusals or a wrong icon. When the game files publish, compare all seven first. To withdraw one, delete its id line: the item goes back to a name-only entry."
    },
    "equipment_note": "Attack, defense, level and speed word as Nexon's notes give them. Slot counts, speed numbers and the three snowboards' level and attack are from the v3.0.0 client. No game id or NPC price yet; Firefly Earrings (party quest reward) was already in the item list.",
    "maps_better": [
@@ -1523,6 +1545,9 @@
     ]
    },
    "items_note": "Names of tradable items in Nexon's v3.0.0 notes that the item list lacked on Dec 9, so scanners (which learn names from the item list once a day) can read them in shops. Kind is the nearest one the list already uses for that sort of item; no game id (0) until the game files have them. Left out because the notes spell the name two ways or don't show it as an item: Red-Nose Gift Box, Rudolph's Horn (kind unknown), the three Gift Box Ornaments, Mysterious Loveletter. Zelya's Bronze, Golden and Platinum Statue were taken out on Dec 11 2026: the game files (MCW 1.2) already hold them as ids 3000069 to 3000071, spelled with a curly apostrophe.",
+   "item_ids": {
+    "Holiday Mystery Fashion Crate": {"id": 5222004, "kind": "Cash:Surprise Box", "note": "Read by scanners in shops from Dec 16 2026 with client id 5222004, next to the other Mystery Fashion Crates (5222000 to 5222003); not in maplestory.io MCW 1.2 yet."}, "Snowman Cape": {"id": 1107079, "kind": "Equip:Cape", "cash": true, "note": "Cash cape read by scanners in shops from Dec 16 2026 with client id 1107079, after the last cash cape in MCW 1.2 (1107077); not in maplestory.io MCW 1.2 yet."}
+   },
    "client": {
     "about": "Read from the v3.0.0 client on Dec 9 2026, for what Nexon's notes leave out. Replaced by the game files once maplestory.io serves this version.",
     "weapon_multipliers": {

@@ -58,7 +58,8 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
     link: window.fmLink ? window.fmLink() : null };
 }, [list, seller]);
 (async () => {
-  const b = await ENGINE.launch();
+  const NOW = require("./fixture.cjs").now;   // the pack's clock in replay, so links built here age with the page and not with the calendar
+  const b = require("./fixture.cjs").attach(await ENGINE.launch());
   // Windia's live board: a listing and a sale to link to
   const c0 = await b.newContext(); await quiet(c0); await local(c0);
   const p0 = await c0.newPage(); await p0.goto("https://maplefm.gg/", { waitUntil: "load" }); await ready(p0); await p0.waitForTimeout(3000);
@@ -73,7 +74,7 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   // 1. a deal link: card open, the listing first and highlighted, the saved world untouched
   let ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx);
   let p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  await p.goto(link(L, "&w=windia&t=" + Math.floor(Date.now() / 1000 - 3600) + "&ref=dc-mega-windia"), { waitUntil: "load" });
+  await p.goto(link(L, "&w=windia&t=" + Math.floor(NOW() / 1000 - 3600) + "&ref=dc-mega-windia"), { waitUntil: "load" });
   ok("deal link: the listing is highlighted", await landed(p, "lbuy"));
   let st = await state(p, "lbuy", L.s);
   ok("deal link: it's first in Where to buy", st.first, JSON.stringify(st));
@@ -109,7 +110,7 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   await ctx.close();
 
   // 3. a held listing (posted a minute ago, not on the public board yet) and a gone one (posted hours ago)
-  for (const [t, want, name] of [[Math.floor(Date.now() / 1000) - 60, /Sign in with Mega Deals to see this one now/, "held"], [Math.floor(Date.now() / 1000) - 3 * 3600, /isn't up any more/, "gone"]]) {
+  for (const [t, want, name] of [[Math.floor(NOW() / 1000) - 60, /Sign in with Mega Deals to see this one now/, "held"], [Math.floor(NOW() / 1000) - 3 * 3600, /isn't up any more/, "gone"]]) {
     ctx = await b.newContext(opts()); await quiet(ctx); await local(ctx); p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(link({ n: L.n, s: "NoSuchShopZz", p: 12345 }, "&w=windia&t=" + t), { waitUntil: "load" });
     const txt = await p.waitForFunction(() => { const g = document.querySelector("#side .lbuy .dealgone"); return g && g.textContent; }, null, { timeout: 90000 }).then((h) => h.jsonValue(), () => "");
@@ -140,7 +141,8 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   // failed Dec 11). A Zenith board with fresh listings and still nothing to pick fails as before.
   const zFresh = await zp.evaluate(() => { const now = Date.now(); let n = 0; window.fmD().list.forEach((i) => (i.buy || []).forEach((x) => { if (x.t > 0 && now - x.t < 2 * 864e5 && x.st !== "gone" && x.st !== "sold") n++; })); return n; });
   await z0.close();
-  if (!Z && !zFresh) ok("found a Zenith listing to link to", true, "skipped: no Zenith listing seen in the last 2 days");
+  if (!Z && !zFresh && require("./fixture.cjs").mode === "replay") ok("controlled data: a Zenith listing to link to", false, "the pack holds no Zenith listing, so the Zenith checks could not run");
+  else if (!Z && !zFresh) ok("found a Zenith listing to link to", true, "skipped: no Zenith listing seen in the last 2 days");
   else ok("found a Zenith listing to link to", !!Z, JSON.stringify(Z) + " (" + zFresh + " Zenith listings in 2 days)");
   if (Z) for (const [extra, name] of [["&w=zenith&ref=dc-mega-zenith", "Zenith link"], ["", "old link, no world"]]) {
     // the listing is live data: one that closed since it was picked would read as a wrong landing (Dec 1 2026), so

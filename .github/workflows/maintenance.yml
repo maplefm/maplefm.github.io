@@ -51,11 +51,25 @@ jobs:
           code=0; python3 /tmp/gamefiles.py data/gamefiles.json --patch /tmp/gamepatch.json || code=$?
           [ "$before" = "$(sha1sum data/gamefiles.json 2>/dev/null || true)" ] || touch /tmp/changed
           exit $code
+      - name: Outcome checks (shadow, read only)
+        # Dec 14 2026: looks at what each job is supposed to leave behind (prices, ranks, the nightly close, maps, the
+        # item guide, pages, the monitors) and records whether it is really there, fresh and credible
+        # (tools/outcomes.py). One observation per two hour slot. It reads the files in this checkout and the site's
+        # sitemap, writes only its own record, and has no way to post: the Discord setting is blanked for this step.
+        # Nothing reads the record yet. A fault here never fails the job.
+        continue-on-error: true
+        env:
+          DISCORD_HOOKS: ""
+        run: |
+          git show origin/main:tools/outcomes.py > /tmp/outcomes.py 2>/dev/null || git show FETCH_HEAD:tools/outcomes.py > /tmp/outcomes.py
+          before=$(sha1sum data/outcomes.json 2>/dev/null || true)
+          python3 /tmp/outcomes.py data/outcomes.json --dir data --slot --print
+          [ "$before" = "$(sha1sum data/outcomes.json 2>/dev/null || true)" ] || touch /tmp/changed
       - run: |
           if [ -f /tmp/changed ]; then
             git config user.name maplefm
             git config user.email maplefm@users.noreply.github.com
-            git add data/maintenance.json; git add data/nexon_news.json 2>/dev/null || true; git add -f data/gamefiles.json 2>/dev/null || true   # -f: the live branch ignores data/*.json unless listed
+            git add data/maintenance.json; git add data/nexon_news.json 2>/dev/null || true; git add -f data/gamefiles.json data/outcomes.json 2>/dev/null || true   # -f: the live branch ignores data/*.json unless listed
             if git diff --cached --quiet; then echo "nothing new"; else
               git commit -m "Nexon notices and news"
               for i in 1 2 3; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 5; done

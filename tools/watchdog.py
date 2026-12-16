@@ -327,7 +327,9 @@ hist = old.get("history", [])
 if failing != old.get("failing", []) or repairs:
     hist.append({"at": int(NOW), "failing": failing, "repairs": repairs})
 beat = old.get("beat", 0)
-changed = failing != old.get("failing", []) or bool(repairs) or NOW - beat > 6 * 3600
+# Dec 15 2026: the status is published about once an hour even when nothing changed (it was every 6 hours). Without it
+# nobody outside this job could tell "ran and found nothing new" from "did not run" for up to 6 hours.
+changed = failing != old.get("failing", []) or bool(repairs) or NOW - beat > 55 * 60
 out = {"at": int(NOW), "ok": not failing, "failing": failing, "checks": checks, "repairs": repairs, "history": hist[-60:],
        "beat": int(NOW) if changed else beat}
 json.dump(out, open(OUT, "w"), indent=1, ensure_ascii=False)
