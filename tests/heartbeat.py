@@ -172,7 +172,6 @@ out = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "heartbeat.py"
                      capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith("HC_")}, "HC_PLATFORM": "https://hc-ping.com/00000000-0000-0000-0000-000000000000"})
 ok("S13 from the command line an overtaken job exits 0, sends nothing and prints no address", out.returncode == 0 and "WITHHELD" in out.stdout and "hc-ping" not in out.stdout + out.stderr, out.stdout + out.stderr)
 
-srv.shutdown()
 # ---- Stage 6: one secret for every check (the project's ping key), checks pinged by name and created on first use
 KEYB = {"HC_PING_KEY": "synthetic_ping_key_0123456789"}
 TK = ("hc-ping.com", "127.0.0.1", "127.0.0.1:%d" % srv.server_address[1])
@@ -201,5 +200,6 @@ ok("alarm test: works with a test check's own secret too", Mock.hits and Mock.hi
 r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "heartbeat.py"), "--selftest", "silent"], capture_output=True, text=True, env={k: v for k, v in os.environ.items() if not k.startswith("HC_")})
 ok("alarm test from the command line with no secret: INACTIVE, exit 0, nothing sent", r.returncode == 0 and "INACTIVE" in r.stdout, r.stdout[-200:])
 
+srv.shutdown()
 print("\n".join(log)); print(f"{len(log) - len(fails)} of {len(log)} passed")
 sys.exit(1 if fails else 0)

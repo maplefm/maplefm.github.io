@@ -22,7 +22,7 @@ Three more rules, added Dec 15 2026:
   fail closed   if the published copy cannot be read, a success is withheld; a failure signal is still sent
 
 One secret instead of four (Stage 6, Dec 16 2026). If a check's own HC_<CHECK> secret is not set but HC_PING_KEY is (the
-monitoring project's ping key), the check is pinged by name: https://hc-ping.com/<key>/clubfm-<check>?create=1. The
+monitoring project's ping key), the check is pinged by name on the same host: /<key>/clubfm-<check>?create=1. The
 provider creates a check the first time it is pinged by a name it has not seen, so the owner pastes one value, once.
 A check created that way starts with the provider's default schedule (one day, one hour's grace); the owner sets the
 real one in the provider's dashboard (see the commissioning plan).
@@ -55,7 +55,7 @@ def _address(check, env, hosts):
         if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", key): return None, "misconfigured"
         slug = "clubfm-" + re.sub(r"[^a-z0-9]+", "-", check.lower()).strip("-")
         base = next((h for h in hosts if h.startswith("127.0.0.1:")), None)            # tests only
-        return ("http://" + base + "/" if base else "https://hc-ping.com/") + key + "/" + slug, "ok-by-name"
+        return ("http://" + base if base else "https://" + HOSTS[0]) + "/" + key + "/" + slug, "ok-by-name"
     m = re.fullmatch(r"https://([a-z0-9.-]+)(/[A-Za-z0-9/_-]{8,200})", url)
     test = re.fullmatch(r"http://127\.0\.0\.1:\d+(/[A-Za-z0-9/_-]{8,200})", url) if "127.0.0.1" in hosts else None
     if not (test or (m and m.group(1) in hosts)): return None, "misconfigured"
