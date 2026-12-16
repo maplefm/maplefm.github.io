@@ -5414,7 +5414,7 @@
     // the list and the headline look like they disagree. Older listings need no note: their rows are dimmed and dated.
     if (!soldView && !cleanTyp(i) && cheap) {
       var ncw = notCounted(i, nowH, SSEL, cheap);
-      if (ncw.floor) ls.insertBefore(el("div", "li ncnote", ncw.floor + (ncw.floor > 1 ? " listings here are" : " listing here is") + " priced far under what this sells for, which is almost always a misread, so " + (ncw.floor > 1 ? "they are" : "it is") + " not counted as Cheapest now."), ls.firstChild);
+      if (ncw.floor) ls.insertBefore(el("div", "li ncnote", ncw.floor + (ncw.floor > 1 ? " listings here are" : " listing here is") + " priced far under what this usually sells for, so " + (ncw.floor > 1 ? "they are" : "it is") + " not counted as Cheapest now. " + (ncw.floor > 1 ? "They" : "It") + " may be real or a misread: check the price in the shop."), ls.firstChild);
     }
     ip.appendChild(ls);
     // Recent sales: closed below the listings, its newest sale on the button
@@ -7270,7 +7270,16 @@
       // else leaves things as they were, and the first refresh downloads again.
       var stp = CARD ? Promise.resolve(null) : fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
       snapFetch(snapUrl(w)).then(function (j) { return j && Date.now() - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(function (d) {
-        if (d && d.snapAt) stp.then(function (st) { if (st && st.at && !SNAP_SEEN[w] && st.at >= d.snapAt && st.at - d.snapAt <= 60e3) SNAP_SEEN[w] = st.at; });
+        // Stage 6: the time rule is a guess. It is wrong if two boards for one world are built within a minute (a pump
+        // restart) and the status read here is the second one's: the page would then hold the older board and believe it
+        // had the newest. So: when the server says which board its status is for (st.board, the board's own stamp),
+        // only an exact match counts. When it does not say, the guess is used and checked once by a real download two
+        // minutes later (snapRefresh), far behind the switch, so a newer board is never passed over for long.
+        if (d && d.snapAt) stp.then(function (st) {
+          if (!st || !st.at || SNAP_SEEN[w]) return;
+          if (st.board) { if (st.board === d.snapAt) SNAP_SEEN[w] = st.at; }
+          else if (st.at >= d.snapAt && st.at - d.snapAt <= 60e3) { SNAP_SEEN[w] = st.at; SNAP_GUESS[w] = Date.now(); }
+        });
         fin(d);
       }, function () { fin(null); });
     });
@@ -7304,7 +7313,7 @@
   })();
   mark("start"); render(); try { if (MAINT) renderMaint(); } catch (e) {} mark("render0"); rotateFinder(); remotePreview(); window.FM_T0 = T0;
   // the server's finished board first; the raw listings follow when the page is idle (straight away for deal holders)
-  var SNAP_OK = false, SNAP_SEEN = {}, SNAP_DONE = null;
+  var SNAP_OK = false, SNAP_SEEN = {}, SNAP_GUESS = {}, SNAP_DONE = null;   // SNAP_GUESS: when a world's status was taken on the time rule alone
   // Club and Mega Deals members stay on the server's board too (Nov 28 2026): the raw listings are 55 MB now and the
   // 15-second delta the club engine read (/data/live?after=) ran out of CPU on the server, so members got no updates
   // at all. They get new listings from the live lane like everyone else, without the 10-minute deal hold.
@@ -7315,7 +7324,12 @@
     var w = WORLD, q = w === "Zenith" ? "?w=zenith" : "";
     // a 1 KB check first: the board itself (about 3 MB sent, 24 MB unpacked) only downloads when the server has a newer one
     fetch("https://api.maplefm.gg/data/snap-status" + q, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
-      if (st && st.at && st.at === SNAP_SEEN[w]) return null;
+      // a status adopted on the time rule alone is checked by one real download once it is two minutes old
+      var check = SNAP_GUESS[w] && Date.now() - SNAP_GUESS[w] > 120e3 && !(st && st.board);
+      if (st && st.board && D && D.snap && st.board === D.snapAt && w === WORLD) { SNAP_SEEN[w] = st.at; SNAP_GUESS[w] = 0; return null; }   // exact: this is the board on screen
+      var differs = st && st.board && D && D.snap && w === WORLD && st.board !== D.snapAt;   // exact: the server's board is not the one on screen
+      if (st && st.at && st.at === SNAP_SEEN[w] && !check && !differs) return null;
+      if (check || (st && st.board)) SNAP_GUESS[w] = 0;
       if (st && st.at) SNAP_SEEN[w] = st.at;
       return snapFetch(snapUrl(w));
     }).then(function (j) {
