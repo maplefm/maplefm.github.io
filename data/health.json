@@ -1,5 +1,5 @@
 {
- "at": 1797417644599,
+ "at": 1797421992405,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -31,16 +31,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 60932,
-   "room24": 60932,
-   "ch24": 60932,
-   "rows7": 109902,
-   "room7": 109902,
+   "rows24": 60027,
+   "room24": 60027,
+   "ch24": 60027,
+   "rows7": 108501,
+   "room7": 108501,
    "late7": 0,
    "chat24": 0,
-   "last": 1797417587,
+   "last": 1797421909,
    "ver": "",
-   "eq24": 23635,
+   "eq24": 22774,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -121,14 +121,14 @@
   }
  },
  "stream": {
-  "age_h": 0.3,
+  "age_h": 0.5,
   "service": "active",
   "watching": 10,
-  "live_classic": 34,
-  "shops_last_hour": 750
+  "live_classic": 28,
+  "shops_last_hour": 799
  },
  "unread": {
-  "eq24": 23648,
+  "eq24": 22787,
   "equnread24": 8,
   "rate24": 0.0,
   "tools": {
@@ -138,7 +138,7 @@
     "unread_rate24": 0.615
    },
    "partner tool": {
-    "eq24": 23635,
+    "eq24": 22774,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -171,13 +171,13 @@
    "bad row: 7dae (p range)": 86523
   },
   "2026-12-16": {
-   "bad row: 7dae (p range)": 35102
+   "bad row: 7dae (p range)": 39526
   }
  },
  "rejects": {
   "2026-12-16": {
    "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 1,
-   "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 3,
+   "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 5,
    "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 7
   },
   "2026-12-14": {
