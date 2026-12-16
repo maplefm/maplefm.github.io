@@ -1,10 +1,10 @@
 {
- "checked": "2026-12-16T04:33:18Z",
+ "checked": "2026-12-16T19:40:15Z",
  "result": "fallback",
  "guide_built": "2026-11-29T18:16:41Z",
  "items": 1424,
  "quests": 390,
  "source_down_since": "2026-11-30",
- "failed_in_a_row": 3,
+ "failed_in_a_row": 4,
  "reason": "HTTP 522"
 }
