@@ -1390,13 +1390,16 @@ async function snapPut(req, env) {
   if (gz.byteLength > 24e6) { await note({ error: "size", bytes: body.length, gz: gz.byteLength }); return json({ error: "size" }, 400); }
   await env.ACCOUNTS.put("snap:board" + w + ".gz", gz);
   // Zenith's board is only for showing: shops, Seen in game and stat alerts stay Windia's
-  if (w) { await note({ ok: true, bytes: body.length }); return json({ ok: true, bytes: body.length, world: "Zenith" }); }
+  // board: the board's own build stamp, so a page can tell exactly which board this status is for (Stage 6). Without it
+  // the page could only guess from the two times, and the guess is wrong if two boards are built within a minute.
+  const board = Number(sj.at) > 0 ? Number(sj.at) : undefined;
+  if (w) { await note({ ok: true, bytes: body.length, board }); return json({ ok: true, bytes: body.length, world: "Zenith" }); }
   await env.ACCOUNTS.delete("snap:board").catch(() => {});
   // shops by owner for the shop pages, and "Seen in game" on market listings
   const shopsN = await snapShops(env, sj).catch((e) => "error " + (e && e.message || e));
   // stat alerts: new listings with read stats against members' alerts
   await runAlerts(env, sj, alertCtx(env)).catch((e) => env.ACCOUNTS.put("alerts:err", String(e && e.stack || e).slice(0, 500)));
-  await note({ ok: true, bytes: body.length, seen: shopsN });
+  await note({ ok: true, bytes: body.length, seen: shopsN, board });
   return json({ ok: true, bytes: body.length });
 }
 // the stored board as text: the gzipped copy, or a plain one from before it was kept gzipped
