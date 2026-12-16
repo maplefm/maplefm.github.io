@@ -143,9 +143,15 @@ def _list_all(store, sleep):
         if pages > 100000: raise ExportFailed("list", "the listing never completed")
 
 
-def export(store, dest, now=None, backup_id=None, sleep=time.sleep, dry=False, source=None, checks=None):
+def export(store, dest, now=None, backup_id=None, sleep=time.sleep, dry=False, source=None, checks=None, publish=None):
     """One export. Returns the manifest (and writes nothing when dry). Raises ExportFailed and leaves LATEST alone
-    when anything goes wrong; a half-written backup has no manifest and is never used."""
+    when anything goes wrong; a half-written backup has no manifest and is never used.
+
+    Stage 6: `publish`, when given, is the only thing that moves LATEST. It is handed the pointer's bytes and must either
+    store them or raise ExportFailed. The production side passes one that writes only if the pointer is still the one it
+    read at the start (tools/kvbackup_cf.py); without it this function writes the pointer unconditionally, which is right
+    for one process on its own bucket and not for two runs that can overlap. A destination that has `put_new` is asked
+    to create every backup object with it, so an object that already exists is never written over."""
     t0 = time.time() if now is None else now
     bid = backup_id or time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(t0))
     base = f"backups/{bid}/"
@@ -198,16 +204,20 @@ def export(store, dest, now=None, backup_id=None, sleep=time.sleep, dry=False, s
            "consistency": CONSISTENCY, "previous": (prev or {}).get("id"), "source": source}
     man["suspicious"] = suspicious(prev, man) + [str(x)[:300] for x in (checks(man) if checks else [])]
     if dry: return man
+    put = getattr(dest, "put_new", None) or dest.put
     for name, blob in blobs:
-        _retry(lambda n=name, b=blob: dest.put(base + n, b), "save_part", sleep)
+        _retry(lambda n=name, b=blob: put(base + n, b), "save_part", sleep)
     body = json.dumps(man, sort_keys=True, indent=1).encode()
-    _retry(lambda: dest.put(base + "manifest.json", body), "save_manifest", sleep)
+    _retry(lambda: put(base + "manifest.json", body), "save_manifest", sleep)
     # verify what was actually stored, by reading it back, before anything points at it
     try: load_verified(dest, bid)
     except BackupInvalid as e: raise ExportFailed("verify_after_write", e.reason)
     if man["suspicious"]:
         return man                                         # kept, but LATEST stays on the last normal one until a person looks
     ptr = json.dumps({"id": bid, "manifest_sha256": _sha(body), "records": len(keys), "finished": man["finished"]}, sort_keys=True).encode()
+    if publish is not None:
+        publish(ptr)                                       # raises ExportFailed("superseded" | "publish", ...) when it does not store it
+        return man
     try: _retry(lambda: dest.put("LATEST.json", ptr), "publish", sleep)
     except ExportFailed: raise ExportFailed("publish", "the backup is saved and verified but LATEST still names the one before")
     return man

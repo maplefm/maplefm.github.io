@@ -24,6 +24,12 @@ class World:
         self.kv = {"src": {}, "dst": {}}          # namespace -> {key: (bytes, exp, meta)}
         self.store = {}                           # R2 stand-in: key -> (bytes, sha1)
         self.hits, self.fail, self.page_cap = [], {}, 1000
+        # Stage 6: the stand-in follows the PROPOSED /store route (worker change prepared, not deployed): every object
+        # has a tag that changes on each write, a write may carry If-Match or If-None-Match: *, and the answer says so
+        # with X-Store-Conditional: 1. conditional=False plays TODAY's deployed route, which knows none of that.
+        self.conditional, self.tags, self.at, self.seq = True, {}, {}, 0
+    def put_obj(self, key, body, sha):
+        self.seq += 1; self.store[key] = (body, sha); self.tags[key] = '"e%d"' % self.seq; self.at[key] = "2026-12-14T10:%02d:%02d.%03dZ" % (self.seq // 60000 % 60, self.seq // 1000 % 60, self.seq % 1000)
     def boom(self, what):
         n = self.fail.get(what, 0)
         if n: self.fail[what] = n - 1; return True
@@ -67,21 +73,30 @@ class H(BaseHTTPRequestHandler):
                 ns[key] = (parts["value"], int(exp) if exp else None, meta if meta != {} else None)
                 return self._send(200, {"success": True, "result": {}})
         if u.path == "/store" or u.path.startswith("/store/"):
-            if auth != "Bearer " + STOREKEY: return self._send(403, {"error": "no"})
+            CH = {"X-Store-Conditional": "1"} if W.conditional else {}
+            if auth != "Bearer " + STOREKEY: return self._send(403, {"error": "no"}, extra=CH)
             if u.path == "/store":
                 if W.boom("store_list_garbage"): return self._send(200, {"n": 0})
                 if W.boom("store_list_down"): return self._send(503, {"error": "unavailable"})
                 pre = (q.get("prefix") or ["archive/"])[0]
-                return self._send(200, {"n": 0, "files": {k: {"sha1": v[1], "size": len(v[0])} for k, v in W.store.items() if k.startswith(pre)}})
+                return self._send(200, {"n": 0, "files": {k: {"sha1": v[1], "size": len(v[0]), "at": W.at.get(k)} for k, v in W.store.items() if k.startswith(pre)}}, extra=CH)
             key = urllib.parse.unquote(u.path[7:])
             if not STORE_KEY.match(key) or ".." in key or "//" in key: return self._send(400, {"error": "bad key"})
             if self.command == "GET" and (W.boom("store_get_denied") or (key.endswith("manifest.json") and W.boom("store_get_manifest_denied"))): return self._send(403, {"error": "denied"})
-            if self.command == "GET": return self._send(200, W.store[key][0], "application/octet-stream") if key in W.store else self._send(404, {"error": "not found"})
+            if self.command == "GET":
+                if key not in W.store: return self._send(404, {"error": "not found"}, extra=CH)
+                return self._send(200, W.store[key][0], "application/octet-stream", extra=dict(CH, **({"ETag": W.tags[key]} if W.conditional else {})))
             if self.command == "PUT":
-                if W.boom("store_put") or (key.endswith("manifest.json") and W.boom("store_put_manifest")) or (key.endswith("LATEST.json") and W.boom("store_put_latest")): return self._send(500, {"error": "boom"})
+                if W.boom("store_put") or (key.endswith("manifest.json") and W.boom("store_put_manifest")) or (key.endswith("LATEST.json") and W.boom("store_put_latest")): return self._send(500, {"error": "boom"}, extra=CH)
                 sha = self.headers.get("X-Sha1", "")
-                if hashlib.sha1(body).hexdigest() != sha: return self._send(400, {"error": "sha1 mismatch"})
-                W.store[key] = (body, sha); return self._send(200, {"ok": True})
+                if hashlib.sha1(body).hexdigest() != sha: return self._send(400, {"error": "sha1 mismatch"}, extra=CH)
+                if W.conditional:
+                    im, inm = self.headers.get("If-Match"), self.headers.get("If-None-Match")
+                    if inm is not None and inm != "*": return self._send(400, {"error": "only If-None-Match: * is supported"}, extra=CH)
+                    if (inm == "*" and key in W.store) or (im is not None and W.tags.get(key) != im): return self._send(412, {"error": "precondition"}, extra=CH)
+                W.put_obj(key, body, sha)
+                if key.endswith("LATEST.json") and W.boom("store_put_latest_lost"): return self._send(504, {"error": "the write happened and the answer was lost"}, extra=CH)
+                return self._send(200, {"ok": True}, extra=CH)
         return self._send(404, {"error": "no route"})
     do_GET = do_PUT = do_DELETE = do_POST = _go
 
@@ -185,7 +200,8 @@ def main():
     ok("E0 a destination nobody provisioned: the run fails, reads nothing from the accounts store and writes nothing", r["state"] == "failed" and r["why"] == "not_provisioned" and not any("/namespaces/src/" in p for m, p in W.hits) and not any("accounts-backup" in k for k in W.store), r)
     ok("E0b provisioning refuses unless told in so many words that the destination is new", C.provision(env=env, bucket=wb, now=NOW - 90, out=out)["state"] == "refused" and not any("accounts-backup" in k for k in W.store))
     pv = C.provision(env=env, bucket=wb, now=NOW - 60, confirm_new=True, out=out)
-    ok("E0c provisioned: one sealed marker, and doing it again changes nothing", pv["state"] == "provisioned" and C.provision(env=env, bucket=wb, now=NOW - 50, confirm_new=True, out=out)["state"] == "already" and sum(1 for k in W.store if "accounts-backup" in k) == 1)
+    ok("E0c provisioned: one sealed marker, and doing it again changes nothing", pv["state"] == "provisioned" and C.provision(env=env, bucket=wb, now=NOW - 50, confirm_new=True, out=out)["state"] == "already" and sum(1 for k in W.store if "accounts-backup" in k and "/selftest/" not in k) == 1)
+    ok("E0d the store self-test left one scratch object, holding a fixed word and nothing else", [W.store[k][0] for k in W.store if "accounts-backup/selftest/" in k] == [b"probe"], [k for k in W.store if "selftest" in k])
     W.hits.clear()
     r = C.run(env=env, allow=True, out=out, now=NOW, sleep=nosleep, baseline=None)
     ok("E1 the first export, with no approved baseline, is a DISCOVERY export: saved, read back, and not a recovery point", r["state"] == "discovery" and r["recovery_point"] is None and "NOT a recovery point" in said[-1] and "archive/accounts-backup/LATEST.json" not in W.store, r)
@@ -201,7 +217,7 @@ def main():
     BL = dict(prop, approved="2026-12-15, the owner (synthetic rehearsal)")
     cv = B.coverage(B.load_verified(dest0, r["id"])[0], C._core(BL))
     ok("E1d once a person approves it, the only thing left between this backup and verified is the two unclassified keys", cv[0] == "incomplete" and len(cv[1]) == 1 and "nobody has classified" in cv[1][0], cv)
-    objs = {k: v[0] for k, v in W.store.items() if k.startswith("archive/accounts-backup/")}
+    objs = {k: v[0] for k, v in W.store.items() if k.startswith("archive/accounts-backup/") and "/selftest/" not in k}
     ok("E2 parts, a manifest and the marker are in the bucket, and no pointer", any(k.endswith("manifest.json") for k in objs) and "archive/accounts-backup/DESTINATION.json" in objs and "archive/accounts-backup/LATEST.json" not in objs and sum(1 for k in objs if "/part-" in k) == 3, sorted(objs)[:6])
     ok("E3 every stored object is sealed; none holds account content or a key name", all(v.startswith(C.MAGIC) and MARK.encode() not in v and b"acct:" not in v for v in objs.values()))
     ok("E4 only GET requests reached the source namespace", all(m == "GET" for m, p in W.hits if "/namespaces/src/" in p) and not any("/namespaces/dst/" in p for m, p in W.hits))
@@ -240,7 +256,12 @@ def main():
     # ---- F. when things go wrong, the last good backup stays the published one
     latest0 = W.store["archive/accounts-backup/LATEST.json"]; first_id = r["id"]
     r = C.run(env=env, allow=True, out=out, now=NOW + 40, sleep=nosleep, baseline=BL)
-    ok("F1 a second run in the same second does not overwrite the first", r["state"] == "failed" and r["why"] == "exists" and W.store["archive/accounts-backup/LATEST.json"] == latest0, r)
+    # Stage 6: every run has its own folder, so two in one second cannot write into each other. Run one after the
+    # other, as here, the second simply publishes on top of the first; run at once, the store lets one of them publish
+    # (tests/kvbackup_race.py).
+    ok("F1 a second run in the same second gets its own folder: the first backup's objects are untouched and still verify",
+       r["state"] == "published" and r["id"] != first_id and r["id"][:16] == first_id[:16] and B.load_verified(dest, first_id, NOW + 50)[0]["id"] == first_id and W.store["archive/accounts-backup/LATEST.json"] != latest0, r)
+    latest0 = W.store["archive/accounts-backup/LATEST.json"]; first_id = r["id"]
     W.fail["store_put_manifest"] = 9
     r = C.run(env=env, allow=True, out=out, now=NOW + 86400, sleep=nosleep, baseline=BL); W.fail.clear()
     ok("F2 the bucket fails while saving: failed, LATEST unchanged, and the half-saved one has no manifest", r["state"] == "failed" and W.store["archive/accounts-backup/LATEST.json"] == latest0 and not any("manifest" in k and time.strftime("%Y%m%d", time.gmtime(NOW + 86400)) in k for k in W.store), r)
@@ -501,6 +522,36 @@ def main():
     small(); W.hits.clear()
     r = go(T1 + 7 * 86400, bl)
     ok("L: a genuinely new, empty destination is not written to by a run, even with a valid baseline in hand", r["state"] == "failed" and r["why"] == "not_provisioned" and not any(k.startswith(PRE) for k in W.store) and not any("/namespaces/k1/" in p for m, p in W.hits), r)
+
+    # ---- M. Stage 6, the reviewer's race, over the wire: the recovery pointer is moved by the store, not by a comparison
+    TM = NOW + 80 * 86400
+    bl, r0 = established(TM); first = r0["id"]; nb = {}
+    real_put_if = C.WorkerBucket.put_if              # each run makes its own bucket object, so the stopping point goes on the class
+    def racing(self, name, body, etag=None, absent=False):
+        if name == "LATEST.json" and not nb:
+            nb["r"] = {"state": "running"}; nb["r"] = go(TM + 200, bl); nb["after"] = B.latest(destk)["id"]
+        return real_put_if(self, name, body, etag=etag, absent=absent)
+    C.WorkerBucket.put_if = racing
+    try: older = go(TM + 100, bl)
+    finally: C.WorkerBucket.put_if = real_put_if
+    ok("M1 the reviewer's sequence over HTTP: the newer run publishes, the older run is refused by the store and says superseded",
+       nb["r"]["state"] == "published" and older["state"] == "superseded" and B.latest(destk)["id"] == nb["r"]["id"] == nb["after"], (older, nb))
+    ok("M2 the store answered the older run's pointer write with 412, and that write stored nothing", B.latest(destk)["id"] != older["id"] and B.load_verified(destk, older["id"], TM + 300)[0]["id"] == older["id"] and B.load_verified(destk, first, TM + 300)[0]["id"] == first)
+    W.fail["store_put_latest_lost"] = 1; seq0 = W.seq
+    r = go(TM + 400, bl); W.fail.clear()
+    ok("M3 the pointer is written and the answer is lost: the run reads it back, reports published, and wrote the pointer once", r["state"] == "published" and B.latest(destk)["id"] == r["id"] and sum(1 for k, t in W.tags.items() if k.endswith("LATEST.json") and int(t.strip('"e')) > seq0) == 1, r)
+    # today's deployed /store route: no tags, no conditions, no header saying otherwise
+    good = ptr(); n_objs = len(W.store); hits0 = len(W.hits); W.conditional = False
+    r = go(TM + 500, bl)
+    ok("M4 against TODAY's route, which cannot refuse a stale write, the run fails closed: nothing read from the accounts store, nothing written, pointer untouched",
+       r["state"] == "failed" and r["why"] in ("pointer_unreadable", "store_not_conditional") and ptr() == good and len(W.store) == n_objs and not any("/namespaces/k1/" in p for m, p in W.hits[hits0:]), r)
+    small(); pv = C.provision(env=envk, bucket=wb, now=TM + 600, confirm_new=True, out=out)
+    ok("M5 against TODAY's route, provisioning refuses and writes nothing at all, not even the self-test's scratch object", pv["state"] == "refused" and pv["why"] == "store_not_conditional" and not any(k.startswith(PRE) for k in W.store), pv)
+    W.conditional = True
+    try: wb.put_if("x", b"y"); bad_call = False
+    except ValueError: bad_call = True
+    ok("M6 a conditional write must name exactly one condition", bad_call)
+    W.store.pop(PRE + "selftest/conditional-probe", None)
 
     # ---- H. the job file
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
