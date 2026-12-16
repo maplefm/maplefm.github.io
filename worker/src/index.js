@@ -1255,8 +1255,8 @@ async function pullOK(req, env) {
 // what changed and the nightly check can compare both copies file by file.
 const STORE_KEY = /^(archive|public)\/[A-Za-z0-9_\-][A-Za-z0-9_.\-\/]{0,300}$/;
 async function storeList(req, env, url) {
-  if (!(await pullOK(req, env))) return json({ error: "no" }, 403);
-  if (!env.DATA) return json({ error: "no bucket bound" }, 503);
+  if (!(await pullOK(req, env))) return json({ error: "no" }, 403, STORE_COND);
+  if (!env.DATA) return json({ error: "no bucket bound" }, 503, STORE_COND);
   const prefix = String(url.searchParams.get("prefix") || "archive/"), out = {};
   let cursor;
   do {
@@ -1264,22 +1264,43 @@ async function storeList(req, env, url) {
     for (const o of l.objects) out[o.key] = { sha1: (o.customMetadata || {}).sha1 || "", size: o.size, at: o.uploaded };
     cursor = l.truncated ? l.cursor : null;
   } while (cursor);
-  return json({ n: Object.keys(out).length, files: out }, 200, { "Cache-Control": "no-store" });
+  return json({ n: Object.keys(out).length, files: out }, 200, { "Cache-Control": "no-store", ...STORE_COND });
 }
+// Conditional writes (prepared Dec 15 2026, for the accounts backup's recovery pointer). A PUT may carry If-Match: <tag>
+// (replace only that exact version) or If-None-Match: * (create only). The bucket decides at the moment of the write, so
+// two writers cannot both win. Every answer from these routes says so with X-Store-Conditional: 1; a client that needs a
+// condition honoured must see that header before it relies on one, because the route before this change ignored both
+// headers and wrote regardless. A plain PUT with neither header behaves exactly as before.
+const STORE_COND = { "X-Store-Conditional": "1" };
+const STORE_COND_MAX = 1024 * 1024;   // a conditional write is checked against its sha1 BEFORE it is stored, so it is read into memory; pointers and markers are a few hundred bytes
 async function storeOne(req, env, key) {
-  if (!(await pullOK(req, env))) return json({ error: "no" }, 403);
-  if (!env.DATA) return json({ error: "no bucket bound" }, 503);
+  if (!(await pullOK(req, env))) return json({ error: "no" }, 403, STORE_COND);
+  if (!env.DATA) return json({ error: "no bucket bound" }, 503, STORE_COND);
   key = decodeURIComponent(key);
-  if (!STORE_KEY.test(key) || key.includes("..") || key.includes("//")) return json({ error: "bad key" }, 400);
+  if (!STORE_KEY.test(key) || key.includes("..") || key.includes("//")) return json({ error: "bad key" }, 400, STORE_COND);
   if (req.method === "GET") {
     const o = await env.DATA.get(key);
-    if (!o) return json({ error: "not found" }, 404);
-    return new Response(o.body, { headers: { "Content-Type": "application/octet-stream", "X-Sha1": (o.customMetadata || {}).sha1 || "", "Cache-Control": "no-store" } });
+    if (!o) return json({ error: "not found" }, 404, STORE_COND);
+    return new Response(o.body, { headers: { "Content-Type": "application/octet-stream", "X-Sha1": (o.customMetadata || {}).sha1 || "", "ETag": o.httpEtag, "Cache-Control": "no-store", ...STORE_COND } });
   }
   const sha1 = String(req.headers.get("X-Sha1") || "").toLowerCase();
-  if (!/^[0-9a-f]{40}$/.test(sha1)) return json({ error: "send X-Sha1" }, 400);
+  if (!/^[0-9a-f]{40}$/.test(sha1)) return json({ error: "send X-Sha1" }, 400, STORE_COND);
   const len = Number(req.headers.get("Content-Length") || -1);
-  if (!(len >= 0)) return json({ error: "send Content-Length" }, 411);
+  if (!(len >= 0)) return json({ error: "send Content-Length" }, 411, STORE_COND);
+  const ifMatch = req.headers.get("If-Match"), ifNone = req.headers.get("If-None-Match");
+  if (ifMatch !== null || ifNone !== null) {
+    if (ifMatch !== null && ifNone !== null) return json({ error: "one condition only" }, 400, STORE_COND);
+    if (ifNone !== null && ifNone.trim() !== "*") return json({ error: "only If-None-Match: * is supported" }, 400, STORE_COND);
+    if (len > STORE_COND_MAX) return json({ error: "too large for a conditional write" }, 413, STORE_COND);
+    const buf = await req.arrayBuffer();
+    if (buf.byteLength !== len) return json({ error: "length mismatch" }, 400, STORE_COND);
+    const got1 = [...new Uint8Array(await crypto.subtle.digest("SHA-1", buf))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (got1 !== sha1) return json({ error: "sha1 mismatch", got: got1 }, 422, STORE_COND);     // nothing was stored, and nothing is deleted
+    const cond = new Headers(); if (ifMatch !== null) cond.set("If-Match", ifMatch); else cond.set("If-None-Match", "*");
+    const o = await env.DATA.put(key, buf, { customMetadata: { sha1 }, onlyIf: cond });
+    if (o === null) return json({ error: "precondition failed" }, 412, STORE_COND);             // the bucket refused: the object is not the one named, or already exists
+    return json({ ok: true, key, size: o.size, etag: o.httpEtag }, 200, { "Cache-Control": "no-store", "ETag": o.httpEtag, ...STORE_COND });
+  }
   // the bytes are hashed as they stream in; a copy whose sha1 doesn't match what the pump sent is removed again
   const [toStore, toHash] = (req.body || new Response(new Uint8Array(0)).body).tee();
   const ds = new crypto.DigestStream("SHA-1");
@@ -1287,8 +1308,8 @@ async function storeOne(req, env, key) {
   const o = await env.DATA.put(key, toStore.pipeThrough(new FixedLengthStream(len)), { customMetadata: { sha1 } });
   await hashed;
   const got = [...new Uint8Array(await ds.digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  if (got !== sha1) { await env.DATA.delete(key); return json({ error: "sha1 mismatch", got }, 422); }
-  return json({ ok: true, key, size: o ? o.size : len }, 200, { "Cache-Control": "no-store" });
+  if (got !== sha1) { await env.DATA.delete(key); return json({ error: "sha1 mismatch", got }, 422, STORE_COND); }
+  return json({ ok: true, key, size: o ? o.size : len }, 200, { "Cache-Control": "no-store", ...STORE_COND });
 }
 async function missList(req, env, url) {
   if (!(await pullOK(req, env))) return json({ error: "no" }, 403);
