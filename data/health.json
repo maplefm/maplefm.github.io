@@ -1,5 +1,5 @@
 {
- "at": 1797407135444,
+ "at": 1797412325986,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -31,16 +31,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 62499,
-   "room24": 62499,
-   "ch24": 62499,
-   "rows7": 112814,
-   "room7": 112814,
+   "rows24": 61498,
+   "room24": 61498,
+   "ch24": 61498,
+   "rows7": 111338,
+   "room7": 111338,
    "late7": 0,
    "chat24": 0,
-   "last": 1797407082,
+   "last": 1797412264,
    "ver": "",
-   "eq24": 25003,
+   "eq24": 24468,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -93,53 +93,52 @@
    "unread_rate24": null
   },
   "Pravda": {
-   "rows24": 24,
-   "room24": 14,
-   "ch24": 24,
+   "rows24": 17,
+   "room24": 7,
+   "ch24": 17,
    "rows7": 24,
    "room7": 14,
    "late7": 0,
    "chat24": 0,
    "last": 1797363968,
    "ver": "2026.12.3.1",
-   "eq24": 17,
-   "equnread24": 11,
+   "eq24": 11,
+   "equnread24": 7,
    "equnread_items": {
-    "Fairy Wand": 3,
     "Blue Sauna Robe": 2,
-    "Wizard Staff": 2,
     "Green Able Armor Skirt": 1,
     "Red Moon": 1,
     "Yellow Square": 1,
-    "Adamantium Knuckle": 1
+    "Fairy Wand": 1,
+    "Wizard Staff": 1
    },
-   "lag_median_min": 4.1,
-   "room_rate24": 0.583,
+   "lag_median_min": 4.2,
+   "room_rate24": 0.412,
    "room_rate7": 0.583,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 0.647
+   "unread_rate24": 0.636
   }
  },
  "stream": {
-  "age_h": 0.5,
+  "age_h": 0.9,
   "service": "active",
   "watching": 10,
   "live_classic": 63,
-  "shops_last_hour": 790
+  "shops_last_hour": 743
  },
  "unread": {
-  "eq24": 25022,
-  "equnread24": 12,
+  "eq24": 24481,
+  "equnread24": 8,
   "rate24": 0.0,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 19,
-    "equnread24": 12,
-    "unread_rate24": 0.632
+    "eq24": 13,
+    "equnread24": 8,
+    "unread_rate24": 0.615
    },
    "partner tool": {
-    "eq24": 25003,
+    "eq24": 24468,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -172,10 +171,15 @@
    "bad row: 7dae (p range)": 86523
   },
   "2026-12-16": {
-   "bad row: 7dae (p range)": 24554
+   "bad row: 7dae (p range)": 29721
   }
  },
  "rejects": {
+  "2026-12-16": {
+   "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 1,
+   "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 2,
+   "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 6
+  },
   "2026-12-14": {
    "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list)": 5,
    "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list)": 2,
