@@ -1,31 +1,43 @@
 # PROPOSED, NOT ACTIVE. This file sits in tools/ on purpose: GitHub only runs workflows found in .github/workflows.
-# To use it, the owner would (1) move it to .github/workflows/pages.yml in a reviewed change, and (2) in the repository's
-# Settings, Pages, change "Source" from "Deploy from a branch" to "GitHub Actions". Until both are done the site keeps
-# publishing the root of main exactly as today. To go back: set Source to "Deploy from a branch", main, / (root).
+# Turning it on is SIX separate steps, each with its own check and its own way back (see the activation checklist):
+#   1. merge the builder, inventory and tests (changes nothing on the live site)
+#   2. move this file to .github/workflows/pages.yml in a reviewed change (it then builds and uploads on every push,
+#      but GitHub ignores the upload while the Pages source is still "Deploy from a branch")
+#   3. in Settings, Pages, change Source from "Deploy from a branch" to "GitHub Actions" (the owner's step)
+#   4. the first deployment: run this workflow by hand and watch both jobs pass
+#   5. check the live site
+#   6. to go back at any point: Settings, Pages, Source "Deploy from a branch", main, / (root)
+# What a failed build does here: the deploy job needs the build job, so if the inventory, the build or any test fails,
+# nothing is deployed and the live site stays on the last good deployment. (The builder's own "keep the previous
+# output" protection is for a machine that keeps its output folder; a GitHub runner starts empty every time.)
 name: Publish the site (isolated build)
 on:
   push: { branches: [main] }
   workflow_dispatch:
-permissions: { contents: read }
-concurrency: { group: pages, cancel-in-progress: false }
+permissions: {}                       # nothing by default; each job states the least it needs
+concurrency: { group: pages, cancel-in-progress: false }      # one deployment at a time; a newer push waits, it does not cancel a deployment half way
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions: { contents: read }   # read the repository; cannot push, cannot deploy
     steps:
-      - uses: actions/checkout@v4
-      - name: Build only what the rules call public
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4, as read on Dec 15 2026; re-check before use
+        with: { persist-credentials: false }
+      - name: Every tracked file is classified (an unapproved new file stops here)
+        run: python3 tools/sitebuild.py check
+      - name: Build only what the inventory approves
         run: python3 tools/sitebuild.py build "$RUNNER_TEMP/site/_site"
-      - name: Publication regression tests (planted files, every link, sitemap, canonical addresses)
+      - name: Publication regression tests (planted files, failed replacements, every link, sitemap, canonical addresses)
         run: SITE="$RUNNER_TEMP/site/_site" python3 tests/sitebuild.py
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa      # v3
         with: { path: "${{ runner.temp }}/site/_site" }
   deploy:
-    needs: build
+    needs: build                      # no build, no deployment
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions: { pages: write, id-token: write }
+    permissions: { pages: write, id-token: write }      # deploy to Pages and prove which workflow is deploying; no access to the code
     environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e      # v4
