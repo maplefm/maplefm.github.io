@@ -1,5 +1,5 @@
 {
- "at": 1797441961827,
+ "at": 1797448254608,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -31,16 +31,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 55707,
-   "room24": 55707,
-   "ch24": 55707,
-   "rows7": 96697,
-   "room7": 96697,
+   "rows24": 54358,
+   "room24": 54358,
+   "ch24": 54358,
+   "rows7": 96572,
+   "room7": 96572,
    "late7": 0,
    "chat24": 0,
-   "last": 1797441896,
+   "last": 1797448195,
    "ver": "",
-   "eq24": 21145,
+   "eq24": 20518,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -118,17 +118,37 @@
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": 0.636
+  },
+  "Sotaking": {
+   "rows24": 0,
+   "room24": 0,
+   "ch24": 0,
+   "rows7": 0,
+   "room7": 0,
+   "late7": 0,
+   "chat24": 2,
+   "last": 1797447852,
+   "ver": "2026.12.3.1",
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
+   "lag_median_min": null,
+   "room_rate24": null,
+   "room_rate7": null,
+   "late_share7": null,
+   "behind": null,
+   "unread_rate24": null
   }
  },
  "stream": {
-  "age_h": 1.0,
+  "age_h": 0.7,
   "service": "active",
   "watching": 10,
-  "live_classic": 35,
-  "shops_last_hour": 375
+  "live_classic": 36,
+  "shops_last_hour": 341
  },
  "unread": {
-  "eq24": 21158,
+  "eq24": 20531,
   "equnread24": 8,
   "rate24": 0.0,
   "tools": {
@@ -138,7 +158,7 @@
     "unread_rate24": 0.615
    },
    "partner tool": {
-    "eq24": 21145,
+    "eq24": 20518,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -171,14 +191,14 @@
    "bad row: 7dae (p range)": 86523
   },
   "2026-12-16": {
-   "bad row: 7dae (p range)": 59944
+   "bad row: 7dae (p range)": 66737
   }
  },
  "rejects": {
   "2026-12-16": {
    "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 3,
-   "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 10,
-   "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 10,
+   "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 12,
+   "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 11,
    "simple: nothing kept: Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list)": 1,
    "simple: nothing kept: Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list)": 1
   },
@@ -206,6 +226,6 @@
   }
  },
  "flags": [
-  "Worker turned away 25 uploads on 2026-12-16: simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list) 3, simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list) 10, simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list) 10, simple: nothing kept: Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list) 1, simple: nothing kept: Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list) 1"
+  "Worker turned away 28 uploads on 2026-12-16: simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list) 3, simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list) 12, simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list) 11, simple: nothing kept: Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list) 1, simple: nothing kept: Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list) 1"
  ]
 }
