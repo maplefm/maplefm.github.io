@@ -1,9 +1,8 @@
 {
- "checked": "2026-12-17T11:28:36Z",
+ "checked": "2026-12-17T13:36:17Z",
  "shadow": true,
  "counts": {
-  "ok": 5,
-  "late": 1,
+  "ok": 6,
   "degraded": 4,
   "unverifiable": 3
  },
@@ -15,11 +14,11 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-17T11:27:01Z",
-   "age_h": 0.03,
+   "result_at": "2026-12-17T13:34:58Z",
+   "age_h": 0.02,
    "evidence": {
     "rows": 1887,
-    "newest_scan_h": 1.7
+    "newest_scan_h": 0.9
    },
    "intervention": false
   },
@@ -29,9 +28,9 @@
    "evidence_from": "ranks.json",
    "fresh_within_h": 1,
    "stale_after_h": 3,
-   "verdict": "late",
-   "result_at": "2026-12-17T10:11:03Z",
-   "age_h": 1.29,
+   "verdict": "ok",
+   "result_at": "2026-12-17T12:43:08Z",
+   "age_h": 0.89,
    "evidence": {
     "scanners": 1065
    },
@@ -44,16 +43,15 @@
    "fresh_within_h": 2,
    "stale_after_h": 4,
    "verdict": "degraded",
-   "result_at": "2026-12-17T11:18:29Z",
-   "age_h": 0.17,
+   "result_at": "2026-12-17T13:22:22Z",
+   "age_h": 0.23,
    "evidence": {
     "checks": 31,
     "failing": [
-     "Fresh prices",
      "Scanner health"
     ]
    },
-   "degraded": "the watchdog ran and reports: Fresh prices, Scanner health",
+   "degraded": "the watchdog ran and reports: Scanner health",
    "degraded_since": null,
    "degraded_days": null,
    "intervention": false
@@ -65,11 +63,11 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-17T06:03:33Z",
-   "age_h": 5.42,
+   "result_at": "2026-12-17T12:30:23Z",
+   "age_h": 1.1,
    "evidence": {
     "day": "2026-12-16",
-    "sales": 16957,
+    "sales": 16954,
     "items": 1559
    },
    "intervention": false
@@ -82,7 +80,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-16T20:34:43Z",
-   "age_h": 14.9,
+   "age_h": 17.03,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -102,7 +100,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-16T19:40:15Z",
-   "age_h": 15.81,
+   "age_h": 17.93,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
@@ -124,7 +122,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-16T23:59:59Z",
-   "age_h": 11.48,
+   "age_h": 13.61,
    "evidence": {
     "urls": 2522,
     "newest": "2026-12-16"
@@ -138,12 +136,12 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-17T11:28:36Z",
+   "result_at": "2026-12-17T13:36:16Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
     "last_status": "succeeded",
-    "checks_on_record": 34
+    "checks_on_record": 35
    },
    "intervention": false
   },
@@ -155,7 +153,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-17T09:25:12Z",
-   "age_h": 2.06,
+   "age_h": 4.18,
    "evidence": {
     "items": 7625,
     "started_by": "pump",
@@ -172,7 +170,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-17T02:17:28Z",
-   "age_h": 9.19,
+   "age_h": 11.31,
    "evidence": {
     "last_note": "skipped",
     "last_note_day": "2026-12-16",
@@ -710,6 +708,22 @@
     "site-updates:note-status.json": "degraded",
     "weeklyrecap:weeklyrecap-status.json": "unverifiable"
    }
+  },
+  {
+   "at": "2026-12-17T13:36:17Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "unverifiable"
+   }
   }
  ],
  "changes": [
@@ -838,6 +852,12 @@
    "check": "pump:ranks.json",
    "from": "ok",
    "to": "late"
+  },
+  {
+   "at": "2026-12-17T13:36:17Z",
+   "check": "pump:ranks.json",
+   "from": "late",
+   "to": "ok"
   }
  ]
 }
