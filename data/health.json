@@ -1,5 +1,5 @@
 {
- "at": 1797468158554,
+ "at": 1797474083014,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -33,16 +33,16 @@
    "unread_rate24": 0.5
   },
   "Partner": {
-   "rows24": 43364,
-   "room24": 43364,
-   "ch24": 43364,
-   "rows7": 91664,
-   "room7": 91664,
+   "rows24": 64225,
+   "room24": 64225,
+   "ch24": 64225,
+   "rows7": 112525,
+   "room7": 112525,
    "late7": 0,
    "chat24": 0,
-   "last": 1797468077,
+   "last": 1797474003,
    "ver": "",
-   "eq24": 15265,
+   "eq24": 22604,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -73,24 +73,33 @@
    "unread_rate24": null
   },
   "smurp": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 1038,
-   "room7": 962,
+   "rows24": 468,
+   "room24": 468,
+   "ch24": 468,
+   "rows7": 1506,
+   "room7": 1430,
    "late7": 15,
    "chat24": 0,
-   "last": 1797305204,
+   "last": 1797469334,
    "ver": "2026.12.3.1",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "lag_median_min": null,
-   "room_rate24": null,
-   "room_rate7": 0.927,
-   "late_share7": 0.014,
+   "eq24": 197,
+   "equnread24": 168,
+   "equnread_items": {
+    "Yellow Square": 13,
+    "Forked Dagger": 10,
+    "Bronze Pride": 10,
+    "Forked Spear": 9,
+    "Gold Earrings": 6,
+    "Arc Staff": 6,
+    "Yellow Jangoon Armor": 6,
+    "Star Earrings": 5
+   },
+   "lag_median_min": 3.4,
+   "room_rate24": 1.0,
+   "room_rate7": 0.95,
+   "late_share7": 0.01,
    "behind": null,
-   "unread_rate24": null
+   "unread_rate24": 0.853
   },
   "Pravda": {
    "rows24": 0,
@@ -134,24 +143,24 @@
   }
  },
  "stream": {
-  "age_h": 0.2,
+  "age_h": 0.8,
   "service": "active",
   "watching": 10,
-  "live_classic": 65,
-  "shops_last_hour": 10
+  "live_classic": 76,
+  "shops_last_hour": 1560
  },
  "unread": {
-  "eq24": 15267,
-  "equnread24": 1,
-  "rate24": 0.0,
+  "eq24": 22803,
+  "equnread24": 169,
+  "rate24": 0.007,
   "tools": {
    "FM Watcher 2026.12.3.1": {
-    "eq24": 2,
-    "equnread24": 1,
-    "unread_rate24": 0.5
+    "eq24": 199,
+    "equnread24": 169,
+    "unread_rate24": 0.849
    },
    "partner tool": {
-    "eq24": 15265,
+    "eq24": 22604,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -182,7 +191,7 @@
    "bad row: 7dae (p range)": 90250
   },
   "2026-12-17": {
-   "bad row: 7dae (p range)": 1648
+   "bad row: 7dae (p range)": 5268
   }
  },
  "rejects": {
@@ -216,5 +225,8 @@
    "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list); Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
   }
  },
- "flags": []
+ "flags": [
+  "Partner (7dae) and smurp (f357) read the same 16 shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.",
+  "smurp: 85% of equipment rows came in with no stats read in the last 24 hours (168 of 197). Most: Yellow Square 13, Forked Dagger 10, Bronze Pride 10, Forked Spear 9"
+ ]
 }
