@@ -1,11 +1,11 @@
 {
- "checked": "2026-12-16T20:56:41.177344Z",
+ "checked": "2026-12-17T18:27:48.087033Z",
  "source": "Nexon news, Classic World maintenance",
  "notices": [
   {
    "id": 50498,
    "title": "Scheduled Minor Patch - December 17, 2026",
-   "status": "scheduled",
+   "status": "completed",
    "start": "2026-12-17T13:00:00Z",
    "end": "2026-12-17T18:00:00Z",
    "down": "All MapleStory Classic World game servers.",
