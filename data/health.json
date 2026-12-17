@@ -1,5 +1,5 @@
 {
- "at": 1797474083014,
+ "at": 1797479962134,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -33,16 +33,16 @@
    "unread_rate24": 0.5
   },
   "Partner": {
-   "rows24": 64225,
-   "room24": 64225,
-   "ch24": 64225,
-   "rows7": 112525,
-   "room7": 112525,
+   "rows24": 63563,
+   "room24": 63563,
+   "ch24": 63563,
+   "rows7": 111863,
+   "room7": 111863,
    "late7": 0,
    "chat24": 0,
-   "last": 1797474003,
+   "last": 1797477969,
    "ver": "",
-   "eq24": 22604,
+   "eq24": 21879,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -143,16 +143,16 @@
   }
  },
  "stream": {
-  "age_h": 0.8,
+  "age_h": 0.4,
   "service": "active",
   "watching": 10,
-  "live_classic": 76,
-  "shops_last_hour": 1560
+  "live_classic": 75,
+  "shops_last_hour": 1443
  },
  "unread": {
-  "eq24": 22803,
+  "eq24": 22078,
   "equnread24": 169,
-  "rate24": 0.007,
+  "rate24": 0.008,
   "tools": {
    "FM Watcher 2026.12.3.1": {
     "eq24": 199,
@@ -160,7 +160,7 @@
     "unread_rate24": 0.849
    },
    "partner tool": {
-    "eq24": 22604,
+    "eq24": 21879,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -191,7 +191,7 @@
    "bad row: 7dae (p range)": 90250
   },
   "2026-12-17": {
-   "bad row: 7dae (p range)": 5268
+   "bad row: 7dae (p range)": 9089
   }
  },
  "rejects": {
@@ -226,7 +226,7 @@
   }
  },
  "flags": [
-  "Partner (7dae) and smurp (f357) read the same 16 shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.",
+  "Partner (7dae) and smurp (f357) read the same 10 shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.",
   "smurp: 85% of equipment rows came in with no stats read in the last 24 hours (168 of 197). Most: Yellow Square 13, Forked Dagger 10, Bronze Pride 10, Forked Spear 9"
  ]
 }
