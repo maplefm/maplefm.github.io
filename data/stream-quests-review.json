@@ -1,5 +1,5 @@
 {
- "at": 1797442224,
+ "at": 1797511074,
  "review": [
   {
    "id": 10103,
@@ -26,6 +26,42 @@
      [
       "Pig's Head",
       10
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
+  {
+   "id": 10110,
+   "n": "Getting Arcon's Blood",
+   "guide": {
+    "need": [
+     [
+      "Arcon's Blood",
+      1
+     ],
+     [
+      "Leaf",
+      30
+     ],
+     [
+      "Octopus Leg",
+      30
+     ],
+     [
+      "Squishy Liquid",
+      30
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Squishy Liquid",
+      30
      ]
     ],
     "kill": []
@@ -179,6 +215,59 @@
    },
    "channels": 1,
    "why": "fewer lines than the guide"
+  },
+  {
+   "id": 10310,
+   "n": "Stranger's Identity",
+   "guide": {
+    "need": [
+     [
+      "Charm of the Undead",
+      25
+     ]
+    ],
+    "kill": [
+     [
+      "Zombie Mushroom",
+      50
+     ]
+    ]
+   },
+   "stream": {
+    "need": [
+     [
+      "Charm of the Undead",
+      25
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
+  {
+   "id": 506140,
+   "n": "Grandfather's Vitamin Gummy",
+   "guide": {
+    "need": [
+     [
+      "Vitamin Gummy",
+      1
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Vitamin Gummy",
+      4
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "same things, another count, one channel so far"
   },
   {
    "id": 80004,
