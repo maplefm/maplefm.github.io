@@ -49,7 +49,7 @@ class FCF:
         return v
     def promote(self, version, message):
         self.calls.append("promote " + version)
-        if self.hook.get("promote") == "refuse" or (self.hook.get("promote_back") == "refuse" and message.startswith(W.PUT_BACK)): raise PermissionError("provider refused")
+        if self.hook.get("promote") == "refuse": raise getattr(W, "Rejected", PermissionError)("provider refused (HTTP 400)")   # Dec 18 cycle 2: a definite 4xx
         if version not in self.versions: raise KeyError(version)
         self.deps.append(("d%d" % len(self.deps), [version])); self.notes[self.deps[-1][0]] = message
         if self.hook.get("promote") == "lost-answer": self.hook["promote"] = None; raise ConnectionError("answer lost")
@@ -135,16 +135,18 @@ ok("8 unverified expectation: one unconfirmed kind is enough to refuse", code ==
 code, rec, cf = run(git=FGit(mods={C["c2"]: dict(MODS, **{"market.js": "export function a(k) { return globalThis.x; }\nexport const z = (env) => env.NOT_LISTED;\n"})}))
 ok("8 code needs a setting the expectation does not list: refused", code == 2 and "code-needs-unlisted" in reasons(rec) and untouched(cf), rec)
 # 9. verification fails after promotion
-def broken_v1(cfx):                                     # Dec 18: health fails only while the new version is live, as a broken release would
+# Dec 18 cycle 2 (changed expectation): a failed check is NOT put back automatically any more. Cloudflare cannot make a
+# write conditional, so a put-back could overwrite a release that landed a moment earlier. The new version stays live,
+# the run asks for a person (exit 4) and hands over the live deployment and the earlier verified version.
+def broken_v1(cfx):                                     # health fails only while the new version is live, as a broken release would
     return lambda u: 500 if cfx.active()["version"] == "v1" else (200 if u.endswith("/me") else 403)
 cf9 = FCF(); code, rec, cf = run(cf=cf9, status=broken_v1(cf9))
-ok("9 failed verification: the earlier version is put back, exit 3", code == 3 and rec["result"] == "put-back" and cf.active()["version"] == "v0", rec)
-ok("9 failed verification: the put-back is read back and confirmed before it is reported", any(s.startswith("confirmed v0 live") for s in rec["steps"]), rec["steps"])
+ok("9 failed verification: needs a person, exit 4, and nothing is written after the one promotion (cycle 2)", code == 4 and rec["result"] == "needs-a-person" and [c for c in cf.calls if c.startswith("promote")] == ["promote v1"], (rec, cf.calls))
+ok("9 failed verification: the run names the live deployment and the earlier verified version, and the rollback that would return to it", (rec.get("live") or {}).get("version") == "v1" and (rec.get("earlier_verified") or {}).get("version") == "v0" and "rollback --to v0" in rec.get("next_step", ""), rec)
 code, rec, cf = run(status=lambda u: 500)
-ok("9 failed verification: if the earlier version is back but still unhealthy, it says so and asks for a person, exit 4", code == 4 and rec["result"] == "needs-a-person" and cf.active()["version"] == "v0" and "not healthy" in rec["why"], rec)
+ok("9 failed verification: the failed version stays live until a person decides", code == 4 and cf.active()["version"] == "v1", rec)
 ok("9 failed verification: the failed version is kept, not deleted", "v1" in cf.versions)
 ch = FCF()
-def drift(u): ch.b.append({"name": "APPEARED", "kind": "secret_text"}) if not any(b["name"] == "APPEARED" for b in ch.b) else None; return 200 if u.endswith("/me") else 403
 orig = ch.settings; state = {"n": 0}
 def settings():
     state["n"] += 1
@@ -152,42 +154,41 @@ def settings():
     return orig()
 ch.settings = settings
 code, rec, cf = run(cf=ch)
-ok("9 failed verification: settings that changed during the deploy count as a failure and it is put back", cf.active()["version"] == "v0" and any(s.startswith("asked to return to v0") for s in rec["steps"]), rec)
-ok("9 failed verification: and because the settings still differ afterwards, it asks for a person, exit 4", code == 4 and rec["result"] == "needs-a-person" and "settings" in rec["why"], rec)
-nb = FCF(); nb.hook["promote_back"] = "refuse"
-code, rec, cf = run(cf=nb, status=lambda u: 500)
-ok("9 failed verification: if putting it back is refused, it stops and asks for a person, exit 4", code == 4 and rec["result"] == "needs-a-person", rec)
+ok("9 failed verification: settings that changed during the deploy count as a failure", code == 4 and rec["result"] == "needs-a-person" and "settings" in rec["why"], rec)
+ok("9 failed verification: and nothing is promoted after it", [c for c in cf.calls if c.startswith("promote")] == ["promote v1"], cf.calls)
 # 10. an interrupted deployment
 i1 = FCF(); i1.hook["upload"] = "error"
 code, rec, cf = run(cf=i1)
 ok("10 interrupted: a dropped upload leaves production untouched", code == 2 and rec["result"] == "interrupted" and cf.active()["version"] == "v0", rec)
 i2 = FCF(); i2.hook["promote"] = "refuse"
 code, rec, cf = run(cf=i2)
-ok("10 interrupted: a promotion that did not happen is reported as not happened", code == 2 and rec["result"] == "interrupted" and cf.active()["version"] == "v0", rec)
+ok("10 interrupted: a promotion the provider definitely refused is read back and reported as not happened, exit 2", code == 2 and rec["result"] == "refused" and "unchanged" in rec["why"] and cf.active()["version"] == "v0", rec)
 i3 = FCF(); i3.hook["promote"] = "lost-answer"
 code, rec, cf = run(cf=i3)
 ok("10 interrupted: a promotion whose answer was lost is found by asking production, then verified", code == 0 and rec["result"] == "deployed" and cf.active()["version"] == "v1", rec)
-# 11 and 12. rollback
+# 11 and 12. rollback. Cycle 2: the operator names the live DEPLOYMENT id (--expect-active), not a version
 good = lambda u: 200 if u.endswith("/me") else 403
-code, rec, cf = run(); out = []
-code = W.rollback(EXP, "v0", cf, out.append, approved=True, status=good, expect_active="v1")
+code, rec, cf = run(); out = []; live1 = cf.active()["deployment"]
+code = W.rollback(EXP, "v0", cf, out.append, approved=True, status=good, expect_active=live1)
 ok("11 rollback: back to the earlier version this tool had made live, verified, exit 0", code == 0 and out[-1]["result"] == "rolled-back" and cf.active()["version"] == "v0", out)
-code = W.rollback(EXP, "v1", cf, out.append, approved=True, status=good, expect_active="v0")
-ok("11 rollback: and forward again to the newer verified one", code == 0 and cf.active()["version"] == "v1", out)
-code = W.rollback(EXP, "v7", cf, out.append, approved=True, expect_active="v1")
+code = W.rollback(EXP, "v1", cf, out.append, approved=True, status=good, expect_active=cf.active()["deployment"])
+ok("11 rollback: forward again to a version that was rolled back from is refused; a normal deploy re-verifies it (cycle 2)", code == 2 and cf.active()["version"] == "v0", out[-1])
+code, rec, cf = run(); out = []
+code = W.rollback(EXP, "v7", cf, out.append, approved=True, expect_active=cf.active()["deployment"])
 ok("12 unsupported rollback: a version this tool never made live is refused", code == 2 and out[-1]["result"] == "refused" and cf.active()["version"] == "v1", out)
 code, rec, cfx = run(status=lambda u: 500); out = []
-code = W.rollback(EXP, "v1", cfx, out.append, approved=True, status=good, expect_active="v0")
+W.rollback(EXP, "v0", cfx, out.append, approved=True, status=good, expect_active=cfx.active()["deployment"])
+code = W.rollback(EXP, "v1", cfx, out.append, approved=True, status=good, expect_active=cfx.active()["deployment"])
 ok("12 unsupported rollback: a version that failed its checks and was taken back can never be returned to", code == 2 and cfx.active()["version"] == "v0", (out, cfx.history()))
 code, rec, cf = run(); cf.hook["promote"] = "refuse"; out = []
-code = W.rollback(EXP, "v0", cf, out.append, approved=True, expect_active="v1")
+code = W.rollback(EXP, "v0", cf, out.append, approved=True, expect_active=cf.active()["deployment"])
 ok("12 unsupported rollback: when the provider refuses, production is unchanged and it says so", code == 2 and "unchanged" in out[-1]["why"] and cf.active()["version"] == "v1", out)
-code = W.rollback(EXP, "v0", cf, out.append, approved=False, expect_active="v1")
+code = W.rollback(EXP, "v0", cf, out.append, approved=False, expect_active=cf.active()["deployment"])
 ok("12 rollback: refused without approval", code == 2 and cf.active()["version"] == "v1")
 code = W.rollback(EXP, "v0", cf, out.append, approved=True)
 ok("12 rollback: refused when the operator does not state which version is live (Dec 18)", code == 2 and "expect-active" in out[-1]["why"] and cf.active()["version"] == "v1", out[-1])
 cf.hook = {}; cf.sees = ["clubfm-accounts", "fieldbook-tracker"]
-code = W.rollback(EXP, "v0", cf, out.append, approved=True, expect_active="v1")
+code = W.rollback(EXP, "v0", cf, out.append, approved=True, expect_active=cf.active()["deployment"])
 ok("12 rollback: refused when the credential reaches another server", code == 2 and cf.active()["version"] == "v1")
 # 13. the wrong target
 code, rec, cf = run(cf=FCF(worker="fieldbook-tracker", sees=("fieldbook-tracker",)))

@@ -121,13 +121,11 @@ a = Acct()
 code, rec = deploy(a, status_that(lambda n: a.land() if n == 6 else None, BROKEN_V1))       # the last probe of the third failing round
 ok("R3 newer release lands after the last failed check, before any put-back: the earlier version is not put back over it", live(a) == "vX" and not promotes_after(a, "promote v1"), (a.calls, [d["version"] for d in a.deps]))
 ok("R3 newer release lands after the last failed check: superseded, exit 4", code == 4 and rec.get("result") == "superseded", (code, rec.get("result"), rec.get("why")))
+# Dec 18 cycle 2 (changed): there is no automatic put-back any more, so there is no put-back window to land in.
 a = Acct()
-def inside_window(acct, version, message):
-    if message.startswith(W.PUT_BACK) and not any(d["id"].startswith("dX") for d in acct.deps): acct.land()
-a.before_promote = inside_window
 code, rec = deploy(a, BROKEN_V1)
-ok("R3 newer release lands inside the window between the last read and the put-back: the overwrite is detected and reported, exit 4", code == 4 and rec.get("result") == "needs-a-person" and "overwr" in (rec.get("why") or ""), (code, rec.get("result"), rec.get("why")))
-ok("R3 inside the window: no further automatic promotion after the overwrite was found", len([c for c in a.calls if c.startswith("promote")]) == 2, a.calls)
+ok("R3 (cycle 2) failed checks: no put-back is attempted, so no window exists in which a newer release could be overwritten", len([c for c in a.calls if c.startswith("promote")]) == 1 and code == 4, (code, a.calls))
+ok("R3 (cycle 2) failed checks: needs a person, the failed version is named as live", rec.get("result") == "needs-a-person" and live(a) == "v1", (code, rec.get("result"), rec.get("why")))
 
 # the same window on the way forward: a newer release lands between the second look and this run's promotion
 a = Acct()
@@ -137,16 +135,18 @@ ok("R3 forward window: a newer release landing between the second look and promo
 ok("R3 forward window: no put-back or other promotion follows", len([c for c in a.calls if c.startswith("promote")]) == 1, a.calls)
 
 # ---- R4: provider accepts a put-back or rollback and does not do it -------------------------------------------------
+def lid(acct): return acct.deps[-1]["id"]                # cycle 2: a hand rollback names the live DEPLOYMENT
+WAITLESS = {"wait": lambda s: None} if "wait" in inspect.signature(W.rollback).parameters else {}
 a = Acct(); a.promote_mode = "ignore"; a.mode_for = "put-back"
 code, rec = deploy(a, BROKEN_V1)
-ok("R4 put-back accepted but not done: never reported as put back", rec.get("result") != "put-back" and code != 3, (code, rec.get("result")))
-ok("R4 put-back accepted but not done: needs a person, exit 4, says the earlier version is not live", code == 4 and rec.get("result") == "needs-a-person" and "not" in (rec.get("why") or ""), (code, rec.get("result"), rec.get("why")))
+ok("R4 failed checks: never reported as put back", rec.get("result") != "put-back" and code != 3, (code, rec.get("result")))
+ok("R4 failed checks: needs a person, exit 4, says the new version is still live and was not put back", code == 4 and rec.get("result") == "needs-a-person" and "not" in (rec.get("why") or ""), (code, rec.get("result"), rec.get("why")))
 a = Acct(); code, rec = deploy(a, GOOD); a.promote_mode = "ignore"; a.mode_for = "rollback"; out = []
-rb = W.rollback(EXP, "v0", a, out.append, approved=True, status=GOOD, **({"expect_active": "v1"} if "expect_active" in inspect.signature(W.rollback).parameters else {}))
+rb = W.rollback(EXP, "v0", a, out.append, approved=True, status=GOOD, expect_active=lid(a), **WAITLESS)
 ok("R4 hand rollback accepted but not done: not reported as rolled back, exit 4", rb == 4 and out[-1]["result"] != "rolled-back" and live(a) == "v1", (rb, out[-1]))
-a = Acct(); a.promote_mode = "none"; a.mode_for = "put-back"
-code, rec = deploy(a, BROKEN_V1)
-ok("R4 put-back answered with no id and not done: needs a person, exit 4", code == 4 and rec.get("result") == "needs-a-person" and live(a) == "v1", (code, rec.get("result"), rec.get("why")))
+a = Acct(); a.promote_mode = "none"; a.mode_for = "rollback"; deploy(a, GOOD); out = []
+rb = W.rollback(EXP, "v0", a, out.append, approved=True, status=GOOD, expect_active=lid(a), **WAITLESS)
+ok("R4 hand rollback answered with no id and not done: needs a person, exit 4", rb == 4 and out[-1].get("result") == "needs-a-person" and live(a) == "v1", (rb, out[-1].get("result"), out[-1].get("why")))
 
 # ---- R5: interrupted or ambiguous answers ---------------------------------------------------------------------------
 a = Acct(); a.promote_mode = "lost"; a.mode_for = "deploy"
@@ -154,7 +154,7 @@ code, rec = deploy(a, GOOD)
 ok("R5 promotion happened, answer lost: found by its own mark and verified, exit 0", code == 0 and rec.get("result") == "deployed" and live(a) == "v1", (code, rec.get("result"), rec.get("why")))
 a = Acct(); a.promote_mode = "none"; a.mode_for = "deploy"
 code, rec = deploy(a, GOOD)
-ok("R5 promotion answered with no id and nothing changed: reported as not happened, production unchanged, exit 2", code == 2 and rec.get("result") == "interrupted" and live(a) == "v0", (code, rec.get("result"), rec.get("why")))
+ok("R5 (cycle 2) promotion answered with no id and nothing changed: not visible after re-reading, but it may still land, so never 'unchanged': needs a person, exit 4", code == 4 and "unchanged" not in (rec.get("why") or "") and live(a) == "v0", (code, rec.get("result"), rec.get("why")))
 a = Acct(); a.promote_mode = "lost"; a.mode_for = "deploy"
 a.before_promote = lambda acct, v, m: None
 orig = a.promote
@@ -165,12 +165,12 @@ def lost_then_newer(version, message):
 a.promote = lost_then_newer
 code, rec = deploy(a, GOOD)
 ok("R5 promotion happened, answer lost, and a newer release landed right after: not reported as 'production unchanged'", "unchanged" not in (rec.get("why") or "") and code == 4 and rec.get("result") == "superseded", (code, rec.get("result"), rec.get("why")))
-a = Acct(); a.promote_mode = "lost"; a.mode_for = "put-back"
-code, rec = deploy(a, BROKEN_V1)
-ok("R5 put-back happened, answer lost: confirmed by reading production, reported as put back, exit 3", code == 3 and rec.get("result") == "put-back" and live(a) == "v0", (code, rec.get("result"), rec.get("why")))
-a = Acct(); a.promote_mode = "lost-ignore"; a.mode_for = "put-back"
-code, rec = deploy(a, BROKEN_V1)
-ok("R5 put-back answer lost and nothing happened: needs a person, exit 4, failed version named as still live", code == 4 and rec.get("result") == "needs-a-person" and live(a) == "v1", (code, rec.get("result"), rec.get("why")))
+a = Acct(); deploy(a, GOOD); a.promote_mode = "lost"; a.mode_for = "rollback"; out = []
+rb = W.rollback(EXP, "v0", a, out.append, approved=True, status=GOOD, expect_active=lid(a), **WAITLESS)
+ok("R5 hand rollback happened, answer lost: confirmed by reading production, exit 0", rb == 0 and out[-1].get("result") == "rolled-back" and live(a) == "v0", (rb, out[-1].get("result"), out[-1].get("why")))
+a = Acct(); deploy(a, GOOD); a.promote_mode = "lost-ignore"; a.mode_for = "rollback"; out = []
+rb = W.rollback(EXP, "v0", a, out.append, approved=True, status=GOOD, expect_active=lid(a), **WAITLESS)
+ok("R5 hand rollback answer lost and nothing happened: needs a person, exit 4, the version still live is named", rb == 4 and out[-1].get("result") == "needs-a-person" and live(a) == "v1", (rb, out[-1].get("result"), out[-1].get("why")))
 a = Acct(); a.active_error_after = 3
 code, rec = deploy(a, BROKEN_V1)
 ok("R5 production cannot be read after promotion: no blind put-back, needs a person, exit 4", code == 4 and rec.get("result") == "needs-a-person" and not promotes_after(a, "promote v1"), (code, rec.get("result"), a.calls))
@@ -180,16 +180,16 @@ has_expect = "expect_active" in inspect.signature(W.rollback).parameters
 a = Acct(); deploy(a, GOOD)                                                              # v1 live and verified by this tool
 a.land("v2", W.MARK + C["c3"])                                                           # a newer verified release goes live after the operator looked
 out = []
-if has_expect: rb = W.rollback(EXP, "v0", a, out.append, approved=True, status=GOOD, expect_active="v1")
+if has_expect: rb = W.rollback(EXP, "v0", a, out.append, approved=True, status=GOOD, expect_active="d1", **WAITLESS)
 else: rb = W.rollback(EXP, "v0", a, out.append, approved=True, status=GOOD)
 ok("R6 hand rollback: the tool lets the operator state which version they believe is live", has_expect, "rollback() takes no expected-live argument")
 ok("R6 hand rollback: refused when production has moved since the operator looked, and the newer release stays", rb == 2 and live(a) == "v2", (rb, out[-1] if out else None, [d["version"] for d in a.deps]))
 a = Acct(); deploy(a, GOOD); out = []
 a.before_promote = lambda acct, v, m: acct.land("v2", W.MARK + C["c3"]) if m.startswith(W.ROLLED) else None
-rb = W.rollback(EXP, "v0", a, out.append, approved=True, status=GOOD, **({"expect_active": "v1"} if has_expect else {}))
+rb = W.rollback(EXP, "v0", a, out.append, approved=True, status=GOOD, expect_active=lid(a), **WAITLESS)
 ok("R6 hand rollback: a newer release landing inside the window is detected afterwards and reported, exit 4", rb == 4 and "overwr" in (out[-1].get("why") or ""), (rb, out[-1]))
 a = Acct(); deploy(a, GOOD); out = []
-rb = W.rollback(EXP, "v0", a, out.append, approved=True, status=GOOD, **({"expect_active": "v1"} if has_expect else {}))
+rb = W.rollback(EXP, "v0", a, out.append, approved=True, status=GOOD, expect_active=lid(a), **WAITLESS)
 ok("R6 hand rollback: with correct information it still works and is verified, exit 0", rb == 0 and live(a) == "v0" and out[-1]["result"] == "rolled-back", (rb, out[-1]))
 
 # ---- the real adapter's reading of the deployment list (no network: its request function is replaced) ----------------
@@ -204,8 +204,8 @@ ok("adapter: history carries deployment ids, so a run can tell its own deploymen
 a = Acct(); code, rec = deploy(a, GOOD)
 ok("plain deploy with nobody else around: deployed, exit 0", code == 0 and rec["result"] == "deployed" and live(a) == "v1", (code, rec))
 a = Acct(); code, rec = deploy(a, BROKEN_V1)
-ok("plain failed deploy with nobody else around: put back and verified, exit 3", code == 3 and rec["result"] == "put-back" and live(a) == "v0", (code, rec))
-ok("audit records never carry anything but ids, versions and reasons", all(k in ("action", "at", "commit", "result", "why", "steps", "facts", "version", "previous_version", "run", "refusals", "deployment", "to", "expect_active", "superseded_by", "overwrote") for k in rec), sorted(rec))
+ok("plain failed deploy with nobody else around (cycle 2): not put back, needs a person, exit 4, the earlier verified version is named", code == 4 and rec["result"] == "needs-a-person" and live(a) == "v1" and (rec.get("earlier_verified") or {}).get("version") == "v0", (code, rec))
+ok("audit records never carry anything but ids, versions, times and reasons", all(k in ("action", "at", "commit", "result", "why", "steps", "facts", "version", "previous_version", "run", "refusals", "deployment", "to", "expect_active", "superseded_by", "overwrote", "live", "earlier_verified", "next_step", "answer") for k in rec), sorted(rec))
 
 print("\n".join(log)); print("\n%d checks, %d failed" % (len(log), len(fails)))
 sys.exit(1 if fails else 0)

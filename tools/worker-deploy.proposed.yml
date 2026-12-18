@@ -25,7 +25,7 @@ on:
         required: false
         type: string
       expect_active:
-        description: "For rollback: the version id you believe is live right now. Refused if production has moved since"
+        description: "For rollback: the DEPLOYMENT id you believe is live right now (from the last run or plan). Refused if production has moved since"
         required: false
         type: string
       first_run:
@@ -49,6 +49,7 @@ jobs:
         run: |
           python3 tests/workerdeploy.py | tail -1
           python3 tests/workerdeploy_races.py | tail -1
+          python3 tests/workerdeploy_safety.py | tail -5
       - name: Plan (no credential, nothing changes)
         if: inputs.action != 'rollback'
         env:
