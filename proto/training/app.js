@@ -381,6 +381,8 @@
     var lead = { fastest: "Most EXP an hour", profit: "Highest profit an hour", balanced: "Best mix of EXP and profit", self_sustaining: "Fastest map that pays for its own potions", low_capital: "Cheapest to start", low_consumable: "Lowest potion spend", valuable_drops: "Best rare drops" }[S.obj];
     var li1 = el("li"); li1.appendChild(el("b", null, lead)); li1.appendChild(document.createTextNode(" of the " + sp.ok.length + " maps we can compare" + (second ? ", ahead of " + second.name + (S.obj === "fastest" ? " (≈" + short(second.exp_hr.sustainable) + ")" : S.obj === "profit" || S.obj === "self_sustaining" ? " (≈" + short(second.mesos_hr.net) + ")" : "") : "") + ".")); why.appendChild(li1);
     if (top.kill && top.kill.attack) why.appendChild(el("li", null, top.kill.attack + " takes " + top.kill.hits_to_kill + (top.kill.hits_to_kill === 1 ? " hit" : " hits") + " per " + mobName(top.kill.main_mob) + (top.kill.hit_chance != null && top.kill.hit_chance < 0.995 ? ", landing " + pct(top.kill.hit_chance) + " of the time" : "") + "."));
+    var bas = R.objective_status && R.objective_status.basis;
+    if (bas && bas !== "all supplies") why.appendChild(el("li", "basis", "Ranked on potions and travel only: we don't have a price for your " + (/ammunition/.test(bas) ? "ammunition" : "supplies") + "."));
     var alt = whyRank(sp.ok, top, S.obj); if (alt) why.appendChild(el("li", "alt", alt.replace(/^What would change it: /, "Trade-off: ")));
     hero.appendChild(why);
 
@@ -402,7 +404,10 @@
     }
     money.appendChild(r1);
     var hpl = top.hp_lost_hr != null ? top.hp_lost_hr : (top.pots_hr != null ? top.pots_hr * (((MODEL.world.pots || {})[top.pot_name] || {}).hp || 0) : null);
-    if (hpl && top.kills_hr) { var spend = (top.supplies && top.supplies.hp ? (top.supplies.hp.mesos_hr || 0) + ((top.supplies.mp || {}).mesos_hr || 0) : mh.hp_cost), inc2 = mh.liquid != null ? mh.liquid : mh.counted_income;
+    var tch = top.supplies && top.supplies.hp && top.supplies.hp.touch;
+    if (tch && tch.touch_rate != null) {
+      money.appendChild(el("p", "note", "Potion use is a rough estimate, not yet measured in play: it assumes " + (tch.monster ? mobName(tch.monster) : "a monster") + " touches you on " + pct(tch.touch_rate) + " of kills" + (tch.hit_chance != null ? ", landing " + pct(tch.hit_chance) + " of the time" : "") + (tch.damage_per_touch != null ? " for about " + fmt(tch.damage_per_touch) + " damage" : "") + (hpl && top.kills_hr ? " (about " + fmt(hpl / top.kills_hr) + " HP per kill)" : "") + ". Every " + (tch.class_family || "job in this family") + " gets the same rate, ranged or melee, until someone records a real session." + (top.mp_upper_bound ? " MP is an upper limit because natural MP recovery isn't counted." : "")));
+    } else if (hpl && top.kills_hr) { var spend = (top.supplies && top.supplies.hp ? (top.supplies.hp.mesos_hr || 0) + ((top.supplies.mp || {}).mesos_hr || 0) : mh.hp_cost), inc2 = mh.liquid != null ? mh.liquid : mh.counted_income;
       money.appendChild(el("p", "note", "Potion use is a rough estimate, not yet measured in play: it assumes you lose about " + fmt(hpl / top.kills_hr) + " HP per kill (≈" + short(hpl) + " HP an hour)" + (top.mp_upper_bound ? ", and MP is an upper limit because natural MP recovery isn't counted" : "") + "." + (spend != null && inc2 != null && spend > inc2 ? " At that rate potions cost more than the income we can count here." : ""))); }
     if (mh.rare_expected) money.appendChild(el("p", "note", "Lucky drops could add ≈" + short(mh.rare_expected) + " an hour on average, but most hours drop none, so they're not in the profit."));
     if (top.start_capital == null && top.supplies) {

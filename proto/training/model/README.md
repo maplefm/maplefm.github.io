@@ -1,6 +1,6 @@
 # Copies of thread 04's training model
 
-These three files are unchanged copies from branch `training-model` at `53165a9fe`, owned by thread 04
+These three files are unchanged copies from branch `training-model` at `49f6b6e26`, owned by thread 04
 (Game Data and Accuracy). They are here only so the prototype opens on its own. Don't edit them here: changes
 go to `training-model`, then get copied again.
 

@@ -13,7 +13,7 @@ Both show the level plan.
 
 ## Where the numbers come from
 
-**Thread 04's training model, by default.** `model/` holds unchanged copies of its files from branch `training-model` at `53165a9fe` (train-model/0.2.0, result/2 and plan/2; `classic-dmg.js`, `train-access.js`, `train-model.js`; see `model/README.md`). `real.js` connects it to the page. It only renames and regroups the model's fields; it computes no number of its own. The level plan is the model's own planner (`plan()`), following the job path (1st job at 10, 2nd at 30).
+**Thread 04's training model, by default.** `model/` holds unchanged copies of its files from branch `training-model` at `49f6b6e26` (train-model/0.2.0, result/2 and plan/2; `classic-dmg.js`, `train-access.js`, `train-model.js`; see `model/README.md`). `real.js` connects it to the page. It only renames and regroups the model's fields; it computes no number of its own. The level plan is the model's own planner (`plan()`), following the job path (1st job at 10, 2nd at 30).
 
 Maps whose way in isn't in our map data are never ranked. The page lists them separately under "Way in not confirmed". Anything the model can't state, such as time to level (there is no approved EXP table yet) or net mesos where too few kills have measured meso drops, is shown as not available. It is never estimated.
 

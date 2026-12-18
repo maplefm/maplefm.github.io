@@ -73,7 +73,7 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       for (const obj of ["fastest", "profit", "balanced", "self_sustaining", "low_capital", "low_consumable", "valuable_drops"]) {
         await p.click(`[data-obj="${obj}"]`);
         const r = await p.evaluate((obj) => { const R = window.__proto.result(); // the test's own idea of which maps have the number, independent of the page's code
-          const need = { fastest: m => m.exp_hr.sustainable != null, profit: m => m.mesos_hr.net != null, balanced: m => m.mesos_hr.net != null, self_sustaining: m => m.mesos_hr.net != null, low_capital: m => m.start_capital != null, low_consumable: m => m.mesos_hr.total_cost != null, valuable_drops: m => m.jackpot_hr != null && m.jackpot_hr > 0 }[obj];
+          const need = { fastest: m => m.exp_hr.sustainable != null, profit: m => m.mesos_hr.net != null, balanced: m => m.mesos_hr.net != null, self_sustaining: m => m.mesos_hr.net != null, low_capital: m => m.start_capital != null, low_consumable: m => m.mesos_hr.total_cost != null || (!!(R.objective_status && R.objective_status.basis && R.objective_status.basis !== 'all supplies') && m.mesos_hr.known_costs != null), valuable_drops: m => m.jackpot_hr != null && m.jackpot_hr > 0 }[obj];
           const sp = { ok: R.maps.filter(need) }, okl = window.__proto.sorted(sp.ok, obj), top = okl[0]; const key = { fastest: m => m.exp_hr.sustainable, profit: m => m.mesos_hr.net }[obj]; const best = key && sp.ok.length ? sp.ok.reduce((a, m) => key(m) > key(a) ? m : a, sp.ok[0]) : top; const k = document.querySelector(".hero .kick"); const os = R.objective_status; return { model_says: os ? os.evaluable : null, n: R.maps.length, ok: sp.ok.length, hero: document.querySelector("#best-h").textContent, top: top && top.name, best: best && best.name, bad: R.maps.filter(m => !/^accessible/.test(m.eligibility.status)).length, kick: k && k.textContent, rows: [...document.querySelectorAll(".list .row .rk")].slice(0, 3).map(e => e.textContent) }; }, obj);
         if (r.model_says != null) ok(`objective ${obj} (${who}): the page agrees with the model on whether there is a winner`, r.model_says === (r.ok > 0) && r.model_says === !/can't rank/.test(r.hero), r);
         if (r.ok) ok(`objective ${obj} (${who}): hero is the top map by that objective among maps that have the number`, r.hero === r.top && r.hero === r.best && /^Best for you/.test(r.kick), r);
@@ -118,10 +118,17 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       ok("hero: says why it won, against the runner-up", /of the \d+ maps we can compare/.test(h.why) && /ahead of/.test(h.why), h.why);
       ok("hero: shows how to get in", /^Getting in:/.test(h.access), h.access);
       ok("hero: potions as counts and as mesos", /≈[\d,.]+K? \w+.*\(≈[\d,.]+K?\)/.test(h.money), h.money.slice(0, 200));
-      ok("hero: the potion guess is explained (HP lost per kill)", /HP per kill/.test(h.money), h.money);
+      ok("hero: the potion guess is explained (touch rate and HP lost per kill)", /HP per kill/.test(h.money) && /touches you on \d+% of kills/.test(h.money), h.money);
       ok("hero: confidence in plain words", /confidence/.test(h.conf), h.conf);
       ok("hero: the next move is named", /^Next:/.test(h.next), h.next);
       ok("hero: a to-scale spawn picture of the map", h.thumb);
+      await p.ctx.close();
+    }
+    // 8e2. a partial ranking says what it leaves out: Fewest potions for a claw user ranks on potions and travel only
+    {
+      const p = await open("cls=Assassin&lv=30&obj=low_consumable&concept=a");
+      const t = await p.evaluate(() => ({ basis: (window.__proto.result().objective_status || {}).basis, why: (document.querySelector(".hero .whylist") || {}).textContent || "" }));
+      ok("partial ranking: Fewest potions for an Assassin says it leaves out the ammunition price", !t.basis || t.basis === "all supplies" || /potions and travel only/.test(t.why), t);
       await p.ctx.close();
     }
     // 8f. numbered monster variants with the same stats (Jr. Boogie 1 and 2 on Land of Wild Boar) show once, counts added
