@@ -6,6 +6,7 @@ Dec 18 2026 (payout privacy): the payout record lives only in the private archiv
 write it into this public repository, and prints counts, never a name or an amount.
 This is a record of the owner's own step; it is run only by the owner or on his say for that payday."""
 import json, sys, os, datetime
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog; quietlog.install()   # public job logs: no exception messages
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); import payconfig
 

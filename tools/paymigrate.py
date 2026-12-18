@@ -13,6 +13,7 @@ Running it on the real files is a production data change: the owner's approval f
 the migration plan (server reads the private files before the public ones go). Git history keeps the old public copies.
 """
 import json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog; quietlog.install()   # public job logs: no exception messages
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import payconfig
 
 
