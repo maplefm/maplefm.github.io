@@ -68,6 +68,9 @@ def payouts_path(data_dir=None):
         rp = os.path.realpath(p)
         if os.path.dirname(rp) == PUBLIC_DATA: continue
         if os.path.isfile(rp): return rp
+    # once the archive holds the private pay settings the migration has run: the old public copy is stale from then on
+    # and is never read again, even while it is still in the repository (a missing private record stops credits.py)
+    if data_dir and private_path(data_dir): return None
     legacy = os.path.join(PUBLIC_DATA, "payouts.json")
     return legacy if os.path.isfile(legacy) else None
 

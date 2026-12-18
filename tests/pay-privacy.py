@@ -31,6 +31,7 @@ def jload(p, d=None):
 def leaks(text): return [n for n in NAMES + TAGS if re.search(re.escape(n), text, re.I)]
 
 # 1-4. the repository and the pump
+pay = json.load(open(os.path.join(ROOT, "data", "pay.json"), encoding="utf-8"))   # rules for the made-up runs below
 # The public pay.json person keys and data/payouts.json leave this repository in a separate change (the data step,
 # tests/pay-public-data.py), so this code change can be undone on its own without touching data
 tracked = subprocess.run(["git", "ls-files", "data/pay-people.json", "data/health-detail.json"], cwd=ROOT, capture_output=True, text=True).stdout.split()
@@ -127,6 +128,14 @@ try:
     ok("7. a pay-people.json in the public data folder is never read", m2.get("_people_source") != "private" and m2.get("unpaid_tags") != ["zzzz"], m2.get("_people_source"))
 finally:
     if made: os.remove(pubdata_pp)
+
+fake_legacy = os.path.join(payconfig.PUBLIC_DATA, "payouts.json"); made = not os.path.exists(fake_legacy)
+if made: json.dump({}, open(fake_legacy, "w"))
+try:
+    ok("7. before the migration the old public payout record is still found", payconfig.payouts_path(tempfile.mkdtemp()) == fake_legacy)
+    ok("7. once the private settings exist the old public payout record is never read", payconfig.payouts_path(pp) is None)
+finally:
+    if made: os.remove(fake_legacy)
 
 # 8. paymigrate on a made-up public repository
 pr = tempfile.mkdtemp(); os.makedirs(os.path.join(pr, "data")); arch = tempfile.mkdtemp()
