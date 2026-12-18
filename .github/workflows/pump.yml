@@ -32,25 +32,41 @@ jobs:
       - name: Browser for the board snapshot
         run: pip install -q playwright==1.56.0
       - name: Loop
+        id: loop
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config --global user.name maplefm
           git config --global user.email maplefm@users.noreply.github.com
           PUB="$GITHUB_WORKSPACE"
-          git fetch -q origin main && git worktree add -q /tmp/main origin/main
+          # Dec 18 2026: set-up retries a GitHub blip (one at 2:58 PM Eastern failed six runs in four minutes)
+          for i in 1 2 3 4 5; do git fetch -q origin main && break; [ $i -eq 5 ] && exit 1; sleep $(( i * 15 )); done
+          git worktree add -q /tmp/main origin/main
           # Working data (listings, sellers, pay, bot state) lives in the private repository, in plain JSON so git
           # stores each 5-minute change as a small difference. The public branch only gets the price-only files.
           # shallow: the full history (every 4-minute pass of a 70 MB state file) took 35 minutes to clone, so each new
           # run left the board without new scans for that long; the pump only needs the latest copy (Nov 28 2026)
-          git clone -q --depth 5 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
+          for i in 1 2 3 4 5; do
+            rm -rf /tmp/arch
+            git clone -q --depth 5 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch && break
+            [ $i -eq 5 ] && exit 1; sleep $(( i * 15 ))
+          done
           end=$(( $(date +%s) + 330*60 ))
-          n=0; lastsig=""; lastwd=0; lastjob=0; lastcov=$(date +%s)
+          n=0; lastsig=""; lastwd=0; lastjob=0; lastcov=$(date +%s); skipped=0
           while [ $(date +%s) -lt $end ]; do
             cd /tmp/arch
-            git fetch -q origin live && git reset -q --hard origin/live
+            # Dec 18 2026: a fetch that fails skips this pass instead of ending the 5.5-hour run (bash -e stopped the
+            # whole run at 20:00 UTC on one failed fetch). Ten failed passes in a row end the run so the failure shows
+            # and the next run starts fresh; the watchdog names a pump that runs but has not published.
+            if ! { git fetch -q origin live && git -C "$PUB" fetch -q origin main live; }; then
+              skipped=$(( skipped + 1 ))
+              echo "fetch failed, pass skipped ($skipped in a row)"
+              [ $skipped -ge 10 ] && { echo "fetch failed 10 passes in a row; ending this run"; exit 1; }
+              sleep 30; continue
+            fi
+            skipped=0
+            git reset -q --hard origin/live
             if [ -f /tmp/r2-status.json ]; then mv /tmp/r2-status.json data/r2-status.json; fi
-            git -C "$PUB" fetch -q origin main live
             git -C /tmp/main reset -q --hard origin/main
             T=/tmp/main/tools
             mkdir -p data
@@ -161,4 +177,18 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pump.yml --ref main -R ${{ github.repository }}
+        # Dec 18 2026: a run that ended early waits before starting the next, longer after each failed run in a row
+        # (30 s, 1, 2, 4, 8, at most 10 minutes); a run that finished its 5.5 hours starts the next at once. The start
+        # itself gets five tries: if all fail, the hourly schedule is the backup.
+        run: |
+          if [ "${{ steps.loop.outcome }}" != "success" ]; then
+            k=$(gh api "repos/${{ github.repository }}/actions/workflows/pump.yml/runs?per_page=6&status=completed" --jq '[.workflow_runs[] | select(.conclusion == "failure")] | length' 2>/dev/null) || k=3
+            case "$k" in ''|*[!0-9]*) k=3;; esac
+            w=$(( 30 * (1 << k) )); [ $w -gt 600 ] && w=600
+            echo "this run ended early; waiting $w s before the next"; sleep $w
+          fi
+          for i in 1 2 3 4 5; do
+            gh workflow run pump.yml --ref main -R ${{ github.repository }} && exit 0
+            sleep $(( i * 20 ))
+          done
+          echo "could not start the next run; the hourly schedule will"; exit 1

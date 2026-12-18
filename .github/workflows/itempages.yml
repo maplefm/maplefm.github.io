@@ -48,6 +48,17 @@ jobs:
             && python3 -c "import json,sys; sys.exit(1 if json.load(open('/tmp/route.json')).get('checks') else 0)" \
             && node tools/questroute_train.cjs /tmp/world.json '[9,14,20,29,39,49,59]' /tmp/routetrain.json \
             && python3 tools/questroute_data.py /tmp/route.json /tmp/routetrain.json /tmp/itemguide.json /tmp/world.json data/play.json data/questroute.json) || echo 'quest route kept'
+          # Dec 18 2026: the Smoke test's page checks, on these pages, before anything is pushed or merged. GitHub does not
+          # run the Smoke test on this job's pull request ("action_required": a PR opened with the job's own token) nor on
+          # its push to main (paths-ignore, and that token starts no workflows), so 0 of the 7 daily merges from Dec 16 to
+          # Dec 18 were checked. A failed check stops the run here: nothing is pushed, the site keeps the last good pages,
+          # and the watchdog re-runs the job once and reports it. On Dec 18's data the checks take about a second.
+          test "$(ls item | wc -l)" -gt 500 || { echo "check failed: 500 or fewer item pages"; exit 1; }
+          ! grep -rqE 'Drops [0-9]{4,} to' monster || { echo "check failed: a meso drop reads two ways"; exit 1; }
+          python3 tests/static-price.py /tmp/summary.json .
+          # a missing Zenith copy builds Windia only (above), so its check runs only when there is one
+          if grep -q '"rows"' /tmp/summary-zenith.json; then python3 tests/worldhub.py /tmp/summary.json /tmp/summary-zenith.json .; fi
+          if [ -f /tmp/world.json ]; then python3 tests/sitefacts.py . /tmp/itemguide.json /tmp/world.json; fi
           # share images live on the data branch, redrawn only when an item's price line changes
           pip install -q pillow
           python3 tools/ogimages.py /tmp/summary.json /tmp/live /tmp/recap.json /tmp/world.json

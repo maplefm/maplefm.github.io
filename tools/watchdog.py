@@ -228,7 +228,49 @@ if PW:
     except Exception as e:
         check("Board in a browser", False, "browser check didn't run: " + str(e)[:100])
 
-# 3. Fresh prices: the live pump signs the data every few minutes
+def fresh_verdict(sig_age, pump_age=None, pump_running=None, sig_status=None, limit=45, pump_limit=20):
+    """Dec 18 2026: says why prices are stale, not just that they are. live.sig only changes when new scans arrive
+    (the pump hashes the scanners' uploads), so a stale signature with a pump still publishing every few minutes means
+    the scanners went quiet, not that the pump stopped. On Dec 17 the check went red four times for 80 to 184 minutes
+    while the pump committed 11 to 12 times an hour: no scans came in. The check stays red either way (stale prices are
+    still stale); only the wording and the fix label change. sig_age and pump_age are minutes or None (unknown);
+    pump_running is True, False or None (unknown). Returns (ok, detail, fix)."""
+    if sig_age is None:
+        return False, f"no signature (status {sig_status})", "pump"
+    if sig_age < limit:
+        return True, f"updated {sig_age:.0f} min ago", None
+    base = f"no new scans for {sig_age:.0f} min"
+    if pump_age is not None and pump_age < pump_limit:
+        return False, base + f"; the pump is running (last publish {pump_age:.0f} min ago), so the scanners are quiet", "scanners"
+    if pump_running is True:
+        return False, base + "; a pump run is in progress but has not published" + (f" for {pump_age:.0f} min" if pump_age is not None else "") + ", it may be stuck", "pump"
+    if pump_running is False:
+        return False, base + "; no pump is running" + (f" (last publish {pump_age:.0f} min ago)" if pump_age is not None else ""), "pump"
+    return False, f"updated {sig_age:.0f} min ago", "pump"
+
+
+def pump_activity():
+    """Minutes since the pump last published to the live branch, and whether a pump run is in progress. Either is None
+    when GitHub doesn't answer or there is no token: unknown, never a guess."""
+    if not TOKEN:
+        return None, None
+    age = None
+    s, cs = gh("/commits?sha=live&per_page=30")
+    if s == 200 and isinstance(cs, list):
+        for c in cs:
+            m = ((c.get("commit") or {}).get("message") or "")
+            if m.startswith("Live pump") or m.startswith("Pump:"):
+                at = calendar.timegm(time.strptime(c["commit"]["committer"]["date"], "%Y-%m-%dT%H:%M:%SZ"))
+                age = (NOW - at) / 60
+                break
+    s, rr = gh("/actions/workflows/pump.yml/runs?per_page=5")
+    run = None
+    if s == 200 and isinstance(rr, dict):
+        run = any(r.get("status") in ("queued", "in_progress", "waiting", "pending") for r in rr.get("workflow_runs") or [])
+    return age, run
+
+
+# 3. Fresh prices: the live pump signs the data whenever new scans arrive
 st, body, ms = get("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/live.sig?t=" + str(int(NOW)))
 age = None
 try:
@@ -236,7 +278,9 @@ try:
 except Exception:
     pass
 fresh = age is not None and age < 45
-check("Fresh prices", fresh, f"updated {age:.0f} min ago" if age is not None else f"no signature (status {st})", ms, None if fresh else "pump")
+pump_age, pump_run = pump_activity() if not fresh else (None, None)
+ok_, detail_, fix_ = fresh_verdict(age, pump_age, pump_run, st)
+check("Fresh prices", ok_, detail_, ms, fix_)
 
 st, body, ms = get("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json?t=" + str(int(NOW)))
 try:
