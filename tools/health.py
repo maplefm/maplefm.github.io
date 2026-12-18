@@ -15,6 +15,7 @@ Two files (Dec 18 2026, payout privacy):
 The watchdog turns the public flags into an admin alert; the named detail reaches the owner through the Worker.
 """
 import collections, json, os, re, sys, time, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog; quietlog.install()   # public job logs: no exception messages
 
 BARS = {"unread": 0.50,      # equipment rows with no stats read; over half means the scanner isn't hovering (Nov 30 2026)
         "min_eq": 20,        # only judge a scanner's equipment reads with this many equipment rows in 24 hours

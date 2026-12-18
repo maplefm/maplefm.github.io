@@ -26,6 +26,7 @@ if the week's total would still pass the budget, the rate scales down for that w
 holds, and the page says so.
 """
 import sys, os, re, json, glob, datetime, collections
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog; quietlog.install()   # public job logs: no exception messages
 from zoneinfo import ZoneInfo
 try:
     from zoneinfo import ZoneInfo
