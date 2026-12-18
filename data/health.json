@@ -1,5 +1,5 @@
 {
- "at": 1797591733196,
+ "at": 1797596541215,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -161,11 +161,11 @@
   }
  },
  "stream": {
-  "age_h": 0.5,
+  "age_h": 0.8,
   "service": "active",
   "watching": 10,
-  "live_classic": 37,
-  "shops_last_hour": 621
+  "live_classic": 30,
+  "shops_last_hour": 362
  },
  "unread": {
   "eq24": 11880,
@@ -208,7 +208,7 @@
    "bad row: 7dae (p range)": 67685
   },
   "2026-12-18": {
-   "bad row: 7dae (p range)": 6023
+   "bad row: 7dae (p range)": 6803
   }
  },
  "rejects": {
