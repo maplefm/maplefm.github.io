@@ -31,7 +31,12 @@ const srv = http.createServer((q, r) => {
       note: /Maple Island maps only/.test(document.body.innerText)
     }));
     // show every row the table can hold, so the check covers the whole list and not only the first ten
-    for (let i = 0; i < 12; i++) { const more = await pg.$(".tw-more button"); if (!more) break; await more.click(); }
+    // (clicked inside the page: the table re-renders, so a handle taken from outside can be gone by the time it is clicked)
+    for (let i = 0; i < 12; i++) {
+      const n = await pg.evaluate(() => { const b = document.querySelector(".tw-more button"); if (!b) return -1; const c = document.querySelectorAll("table.tw tbody tr.tw-r").length; b.click(); return c; });
+      if (n < 0) break;
+      await pg.waitForFunction((c) => document.querySelectorAll("table.tw tbody tr.tw-r").length > c || !document.querySelector(".tw-more button"), n, { timeout: 15000 });
+    }
     r.rows = await pg.evaluate(() => [...document.querySelectorAll("table.tw tbody tr.tw-r")].map((t) => t.dataset.map));
     r.errs = errs; await ctx.close(); return r;
   }
