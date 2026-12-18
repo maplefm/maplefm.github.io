@@ -90,9 +90,10 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   }
   // the pump's hourly report: one row per source. Accuracy = rows not held back as likely wrong (under 15% of
   // typical, or equipment in a stack). "Spot holders" and "unknown names" are counted, not wrong.
-  // equipment rows with no stats read, per tool and per scanner (tools/health.py, hourly from the pump; public file)
+  // equipment rows with no stats read, per tool and per scanner (tools/health.py, hourly from the pump). The per-scanner
+  // detail is private since Dec 18 2026: read through the owner-only server route, never the public file
   function unread() {
-    fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/health.json?t=" + Math.floor(Date.now() / 3e5), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (h) {
+    fetch("https://api.maplefm.gg/admin/health", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (h) {
       var box = $("unread"); box.textContent = "";
       var u = h && h.unread;
       if (!u) { box.appendChild(el("div", "empty f-away", "The health file has no equipment counts yet. Counts as not checked.")); return; }

@@ -402,7 +402,9 @@ def payout(rows, pool, start=None):
 
 if __name__ == "__main__":
     data_dir, out = sys.argv[1], sys.argv[2]
-    pool = load(sys.argv[3], {}) if len(sys.argv) > 3 else {}
+    # pay rules from the public pay.json, the people in them from the private archive (tools/payconfig.py, Dec 18 2026)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import payconfig
+    pool = payconfig.load(data_dir, sys.argv[3]) if len(sys.argv) > 3 else {}
     if len(sys.argv) > 4:
         for r in (load(sys.argv[4], {}).get("items") or []):
             if r[6]: VEND[str(r[0]).lower()] = max(VEND.get(str(r[0]).lower(), 0), int(r[6]))
@@ -448,8 +450,10 @@ if __name__ == "__main__":
     end_all = int((this_wk + datetime.timedelta(days=7)).timestamp())
     kept_all = credits(obs, 0, end_all)
     life = lifetime_verified(kept_all, ledger, window_start)
-    # what has been paid out, per person: data/payouts.json next to pay.json, {"Name": [{"date": "2026-11-02", "amount": 12.5}]}
-    payouts = load(sys.argv[8] if len(sys.argv) > 8 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "payouts.json"), {})
+    # what has been paid out, per person, {"Name": [{"date": "2026-11-02", "amount": 12.5}]}: the private archive's
+    # data/payouts.json (Dec 18 2026); this repository's public copy only until the migration moves it
+    _po = sys.argv[8] if len(sys.argv) > 8 else payconfig.payouts_path(data_dir)
+    payouts = load(_po, {}) if _po else {}
     bal = balances(tally(kept_all, obs, 0, end_all, life), ledger, window_start, pool, life, payouts)
     life = collections.Counter({b["person"]: b["bar"] for b in bal})   # weekly rows show the same all-time credit bar
     if ledger_path:
@@ -466,4 +470,5 @@ if __name__ == "__main__":
                "weeks": weeks, "balances": bal}, open(out, "w", encoding="utf-8"), separators=(",", ":"))
     w = weeks[0]
     print("week of %s: %d contributors, %d credits" % (w["start"], len(w["rows"]), w["math"]["total_credits"]))
-    for r in w["rows"][:8]: print("  %-18s %7.1f credits  %4d verified %4d self %4d dropped %3d h  $%.2f %s" % (r["name"], r["credits"], r["verified"], r["self"], r["dropped"], r["hours"], r["pays"], ", ".join(r["flags"])))
+    # job logs of this public repository are public (Dec 18 2026): totals only, never a person's credits, pay or flags
+    print("  %d contributors flagged for a look" % sum(1 for r in w["rows"] if r.get("flags")))

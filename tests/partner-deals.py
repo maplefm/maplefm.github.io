@@ -10,7 +10,8 @@ def ok(name, cond, extra=""):
     if not cond: fails.append(name)
 tmp = tempfile.mkdtemp(); data = os.path.join(tmp, "data"); os.makedirs(data)
 now = int(time.time())
-tag = json.load(open(os.path.join(ROOT, "data", "pay.json")))["unpaid_tags"][0]
+tag = "e5e5"   # a made-up partner tag; the real one is in the private pay settings (Dec 18 2026)
+json.dump({"unpaid_tags": [tag]}, open(os.path.join(data, "pay-people.json"), "w"))
 at = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 60))
 json.dump([{"at": at, "src": "watcher-shop", "who": "Partner", "inbox": tag + "aaaa", "rows": [{"s": "x", "i": "Item0", "p": 1, "q": 1, "t": now - 60}]}], open(os.path.join(data, "inbox.json"), "w"))
 def rd(s, by): return {"s": s, "p": 100000, "q": 1, "typ": 400000, "n": 3, "who": [by], "by": by, "t": now - 120, "r": "FM1", "c": 1, "grade": "Clean"}

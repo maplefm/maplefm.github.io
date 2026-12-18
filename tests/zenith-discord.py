@@ -11,7 +11,8 @@ tmp = tempfile.mkdtemp(); data = os.path.join(tmp, "data"); os.makedirs(data)
 now = int(time.time())
 at = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 3600))
 def row(s, i, p, w=None): return dict({"s": s, "i": i, "p": p, "q": 1, "t": now - 700, "ss": now - 600, "so": True, "r": "FM2", "c": 3}, **({"w": w} if w else {}))
-tag = json.load(open(os.path.join(ROOT, "data", "pay.json")))["unpaid_tags"][0]
+tag = "e5e5"   # a made-up partner tag; the real one is in the private pay settings (Dec 18 2026)
+json.dump({"unpaid_tags": [tag]}, open(os.path.join(data, "pay-people.json"), "w"))
 json.dump([{"at": at, "src": "watcher-shop", "who": "Partner", "inbox": tag, "rows": [row("ZenSeller", "Cromi", 3000000, "Zenith")]}], open(os.path.join(data, "inbox-zenith.json"), "w"))
 json.dump([{"at": at, "src": "watcher-shop", "who": "Partner", "inbox": tag, "rows": [row("WinSeller", "Cromi", 2900000)]}], open(os.path.join(data, "inbox.json"), "w"))
 srow = {"item": "Cromi", "kind": "sale", "typ": 1300000, "salesN": 9, "conf": "watched"}

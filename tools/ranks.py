@@ -20,8 +20,11 @@ def own(name):
     return format(x, "08x") in OWNH
 
 STREAMS = set()
-# scanners the owner pays outside Club FM (data/pay.json): never on the ladder, in tiers or rank-up posts
-try: _PAY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "pay.json"), encoding="utf-8"))
+# scanners kept off the ladder, tiers and rank-up posts (the partner and the owner): from the private pay settings when
+# the pump runs in the archive (tools/payconfig.py, Dec 18 2026), the public pay.json only until the migration
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import payconfig
+    _PAY = payconfig.load(sys.argv[1] if len(sys.argv) > 1 else None)
 except Exception: _PAY = {}
 OFF_TAGS = {str(t)[:4] for t in _PAY.get("unpaid_tags") or []}
 OFF_NAMES = {str(n) for n in _PAY.get("off_ladder_names") or []}
@@ -107,7 +110,7 @@ def main():
                 m[day] = [max(a, b) for a, b in zip(m.get(day, [0, 0, 0]), v)]
     # "Name-tag" rows: a scanner id that published under a name another scanner had first. Its days belong to whoever
     # that scanner id is now (its current name in the inbox), and the same days logged under the bare name during the
-    # clash are the same scans, so they come off the bare name (Yint showed Zik's PC's first day twice, as Yint and as
+    # clash are the same scans, so they come off the bare name (a scanner showed a scanner's PC's first day twice, as a scanner and as
     # Yint-3a3a, plus Yint-85ee for Yint's own days)
     try:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import statefile

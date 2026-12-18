@@ -22,7 +22,7 @@ import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
 import { rewardRoute } from "./rewards.js";
-import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
+import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings, healthDetail } from "./earn.js";
 import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId, channelByName, chPost } from "./market.js";
 const DISCORD = "https://discord.com/api/v10";
 const COOKIE = "fm_session";
@@ -175,6 +175,8 @@ async function route(req, env, url) {
   if (p === "/quest/report" || p === "/quest/reports/mine" || p === "/public/quest-reports" || p === "/admin/quest-reports") { const r = await rewardRoute(req, env, url, { whoami, isAdmin, isClub, json, overLimit, dmAdmins: (m, t) => mkCtx(env).dmAdmins(m, t) }); if (r) return r; }
   if (p === "/interactions" && req.method === "POST") return interactions(req, env);
   if (p === "/admin/feed" || p === "/admin/feed/quiet") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return adminFeed(req, env, url); }
+  // the scanner health detail (per scanner, named flags) for the admin Live page: private since Dec 18 2026
+  if (p === "/admin/health" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json((await healthDetail(env)) || { error: "health detail unreadable" }, 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/hub" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(ADMIN_HUB, 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin" && req.method === "GET") return admin(req, env);
   if (p === "/admin/note" && req.method === "POST") return adminNote(req, env);
@@ -3416,15 +3418,18 @@ async function morningScore(env, force) {
   if (stat) f.push({ name: "Stat check", value: stat.replace(/^Stat accuracy report, [0-9-]+\n\n/, "").slice(0, 1024) });
   const wd = await env.ACCOUNTS.get("wd:last", "json").catch(() => null);
   const scan = ((wd && wd.failing) || []).filter((x) => /^scanner health/i.test(String(x)));
+  // the named detail is private since Dec 18 2026 (the public watchdog record only counts): the owner's summary takes
+  // the flags from the private health detail, and the watchdog's own words only when that can't be read
+  const hj = await healthDetail(env).catch(() => null);
   // the unread-stats flags have their own field below, so they're cut from this one
-  const scanTx = scan.map((x) => String(x).replace(/^scanner health:\s*/i, "").split("; ").filter((y) => !/no stats read/.test(y)).join("; ")).filter(Boolean);
+  const scanTx = (scan.length && hj && Array.isArray(hj.flags) ? [hj.flags.filter((y) => !/no stats read/.test(y)).join("; ")] :
+    scan.map((x) => String(x).replace(/^scanner health:\s*/i, "").split("; ").filter((y) => !/no stats read/.test(y)).join("; "))).filter(Boolean);
   if (scanTx.length) f.push({ name: "Scanner quality", value: scanTx.map((x, i) => (i + 1) + ". " + x).join("\n").slice(0, 1024) });
   // the other checks that wait for this summary instead of a DM (wdWorth): still failing as of the last watchdog run
   const other = ((wd && wd.failing) || []).filter((x) => /^(search basics|visitors' browsers|scheduled jobs|jobs on schedule|discord feeds)/i.test(String(x)));
   if (other.length) f.push({ name: "Also needs a look", value: other.map((x, i) => (i + 1) + ". " + String(x)).join("\n").slice(0, 1024) });
   // equipment rows that came in with no stats read, per tool and per scanner, last 24 hours (Nov 30 2026: 34% of equip
   // listings on the board had none). A scanner over half unread is named with its items.
-  const hj = await fetch(LIVE_RAW + "data/health.json", { cf: { cacheTtl: 300, cacheEverything: true } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const ur = unreadLines(hj);
   if (ur) f.push({ name: "Equipment stats read, last 24 hours", value: ur.slice(0, 1024) });
   const fixed = ((wd && wd.repairs) || []).filter((x) => x && x.ok && (!x.t || x.t > now() - DAY));

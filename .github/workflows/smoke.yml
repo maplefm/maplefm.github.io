@@ -197,6 +197,8 @@ jobs:
         run: python3 tests/gap-end.py
       - name: Payout audit fixes (hover pay for equipment only, one person on two scanners)
         run: python3 tests/pay-fixes.py
+      - name: Payout privacy (nothing public ties a scanner to pay; private pay settings and health detail)
+        run: python3 tests/pay-privacy.py && node --experimental-sqlite tests/pay-privacy-worker.mjs
       - name: Windia and Zenith switch in the page, no reload
         run: |
           node tests/worlds-switch.cjs chromium desktop

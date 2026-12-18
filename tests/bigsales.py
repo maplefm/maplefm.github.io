@@ -21,7 +21,7 @@ rare = next(x[0] for x in real if x and x[0] not in items and "Scroll" not in x[
 def row(s, i, p, ago, **k): return dict({"s": s, "i": i, "p": p, "q": 1, "t": now - ago - 60, "ss": now - ago, "so": True, "r": "FM1", "c": 1}, **k)
 def write(rs):
     # the file's own time is an hour old: rows were added to it after
-    docs = [{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 3600)), "src": "watcher-shop", "who": w, "rows": rs} for w in ("Zik", "laclac")]
+    docs = [{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 3600)), "src": "watcher-shop", "who": w, "rows": rs} for w in ("Gilden", "Brindle")]
     json.dump(docs, open(os.path.join(data, "inbox.json"), "w"))
 sent = []
 dc.post = lambda kind, content=None, embeds=None, **k: sent.append((kind, json.dumps(embeds))) or True
@@ -108,10 +108,11 @@ ok("and learned the highs", json.load(open(st2)).get("sales_hi", {}).get("Item0"
 # the owner's partner counts as several viewers: his sale posts with nobody else seeing the listing; anyone else's waits
 sent.clear()
 st3 = fresh("s3.json")
-tag = json.load(open(os.path.join(ROOT, "data", "pay.json")))["unpaid_tags"][0]
+tag = "e5e5"   # a made-up partner tag; the real one is in the private pay settings (Dec 18 2026)
+json.dump({"unpaid_tags": [tag]}, open(os.path.join(data, "pay-people.json"), "w"))
 at = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 3600))
 json.dump([{"at": at, "src": "watcher-shop", "who": "Partner", "inbox": tag + "aaaa", "rows": [row("PSolo", "Item3", 900000, 600)]},
-           {"at": at, "src": "watcher-shop", "who": "Zik", "rows": [row("ZSolo", "Item4", 950000, 600)]}], open(os.path.join(data, "inbox.json"), "w"))
+           {"at": at, "src": "watcher-shop", "who": "Gilden", "rows": [row("ZSolo", "Item4", 950000, 600)]}], open(os.path.join(data, "inbox.json"), "w"))
 dc.job_sales(data, st3)
 ok("the partner's sale posts on his read alone", any("PSolo" in x[1] for x in sent), sent)
 ok("another scanner's lone read still waits for a second viewer", not any("ZSolo" in x[1] for x in sent), sent)
