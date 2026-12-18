@@ -5,13 +5,18 @@
 const fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, "..", "..", "..");
 const rd = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), "utf8"));
-global.ClassicDmg = require(path.join(ROOT, "assets/classic-dmg.js"));
+// thread 04's copy of the engine (it adds the island option); the stand-in runs on it too
+global.ClassicDmg = require(path.join(ROOT, "proto/training/model/classic-dmg.js"));
 const impl = process.env.TRAIN_MODEL ? require(path.resolve(process.env.TRAIN_MODEL)) : require(path.join(__dirname, "..", "adapter.js"));
 let pass = 0, fail = 0; const failed = [];
 function ok(name, cond, info) { if (cond) pass++; else { fail++; failed.push(name); console.log("FAIL " + name + (info !== undefined ? "  -> " + JSON.stringify(info).slice(0, 300) : "")); } }
 let M;
 try {
-  M = impl.create({ world: rd("proto/training/data/world.json"), skills: rd("assets/classic-skills.json"), mobs: rd("proto/training/data/mobs.json"), prices: { windia: rd("proto/training/data/prices-windia.json"), zenith: rd("proto/training/data/prices-zenith.json") }, runs: rd("proto/training/data/trainruns.json") });
+  // the stand-in reads the cut-down price files; thread 04's model reads the public summary rows and NPC prices
+  const real = !!process.env.TRAIN_MODEL;
+  M = impl.create({ world: rd("proto/training/data/world.json"), skills: rd("assets/classic-skills.json"), mobs: rd("proto/training/data/mobs.json"), runs: rd("proto/training/data/trainruns.json"),
+    prices: real ? { windia: rd("proto/training/data/summary-windia.json"), zenith: rd("proto/training/data/summary-zenith.json") } : { windia: rd("proto/training/data/prices-windia.json"), zenith: rd("proto/training/data/prices-zenith.json") },
+    itemdb: real ? rd("proto/training/data/itemdb.json") : undefined });
 } catch (e) { console.error("harness: model did not build: " + e.message); process.exit(2); }
 const W = rd("proto/training/data/world.json"), ISL = new Set(Object.keys(W.maps).filter(k => W.maps[k].region === "Maple Island"));
 const JOBS = Object.keys(global.ClassicDmg.JOBS);
@@ -35,8 +40,17 @@ const checks = (name, ch, r) => {
     const ranks = r.maps.map(m => m.rank && m.rank[k]).sort((a, b) => a - b);
     ok(`contract: ranking ${k} is 1..n with no gaps (${name})`, ranks.every((v, i) => v === i + 1), ranks.slice(0, 5));
   }
-  const nullMp = r.maps.some(m => m.mesos_hr.mp_cost === null);
-  ok(`contract: a field returned as null is listed in unavailable (${name})`, !nullMp || r.unavailable.some(u => u.field === "mesos_hr.mp_cost"), r.unavailable.map(u => u.field));
+  // a missing number is explained: listed in the result's or the map's "unavailable", or (net) by too little measured income
+  const top = new Set(r.unavailable.map(u => u.field)), unexplained = [];
+  r.maps.forEach(m => {
+    const own = new Set((m.unavailable || []).map(u => u.field));
+    for (const f of ["mesos_hr.mp_cost", "mesos_hr.other_cost", "mesos_hr.net", "exp_hr.conservative"]) {
+      const [g, k] = f.split("."); if (m[g][k] !== null) continue;
+      if (top.has(f) || own.has(f) || top.has(g) || (k === "net" && m.mesos_hr.income_coverage != null && m.mesos_hr.income_coverage < 0.5)) continue;
+      unexplained.push((m.map_key || m.name) + " " + f);
+    }
+  });
+  ok(`contract: every missing number says why (${name})`, unexplained.length === 0, unexplained.slice(0, 4));
 };
 const t0 = Date.now(); let n = 0;
 for (const job of JOBS) for (let lv = 1; lv <= 200; lv++) {

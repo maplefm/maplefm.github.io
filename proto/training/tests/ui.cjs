@@ -85,16 +85,19 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       const txt = await p.textContent("main");
       ok("unavailable: no NaN, undefined, null or Infinity on the page", !/\bNaN\b|undefined|\bnull\b|Infinity/.test(txt), (txt.match(/.{20}(NaN|undefined|null|Infinity).{20}/) || [])[0]);
       ok("unavailable: time to next level says it needs an EXP table", /needs EXP table/.test(txt));
-      const mp = await p.evaluate(() => { const rows = [...document.querySelectorAll(".math tr")].filter(r => /MP cost/.test(r.textContent)); return rows.length ? rows[0].children[1].textContent : null; });
-      ok("unavailable: MP cost shows 'not available', not a number", mp === "not available", mp);
+      // the model has no net for a map whose meso drops are mostly unmeasured: its row must say so, never show 0
+      const nn = await p.evaluate(() => { const R = window.__proto.result(), x = R.maps.filter(m => m.mesos_hr.net === null)[0]; if (!x) return { none: true }; const row = document.querySelector('.row[data-map="' + CSS.escape(x.name) + '"] .v.m b'); return { name: x.name, shown: row ? row.textContent : "(row not in the top 10)" }; });
+      ok("unavailable: a map with no net mesos says 'not available' in its row, not 0", nn.none || nn.shown === "not available" || nn.shown === "(row not in the top 10)", nn);
+      const mp = await p.evaluate(() => { const R = window.__proto.result(), top = window.__proto.sorted(R.maps, "fastest")[0], rows = [...document.querySelectorAll(".math tr")].filter(r => /^MP/.test(r.textContent)); return { model: top.mesos_hr.mp_cost, shown: rows.length ? rows[0].children[1].textContent : null }; });
+      ok("unavailable: the MP line matches the model (a cost when it has one, 'not available' when not)", mp.model == null ? mp.shown === "not available" : /^−/.test(mp.shown || ""), mp);
       await p.ctx.close();
     }
     // 10. worlds: Zenith uses Zenith prices
     {
       const p = await open("cls=Cleric&lv=45&world=Windia&concept=a");
-      const w = await p.evaluate(() => { const R = window.__proto.result(); return { world: R.data_as_of.prices_world, net: R.maps.map(m => m.mesos_hr.net) }; });
+      const w = await p.evaluate(() => { const R = window.__proto.result(); return { world: R.data_as_of.prices_world, net: R.maps.map(m => Object.assign({}, m.mesos_hr, { world: null })) }; });
       await p.selectOption("#world", "Zenith");
-      const z = await p.evaluate(() => { const R = window.__proto.result(); return { world: R.data_as_of.prices_world, net: R.maps.map(m => m.mesos_hr.net) }; });
+      const z = await p.evaluate(() => { const R = window.__proto.result(); return { world: R.data_as_of.prices_world, net: R.maps.map(m => Object.assign({}, m.mesos_hr, { world: null })) }; });
       ok("worlds: switching to Zenith reprices with Zenith data", w.world === "Windia" && z.world === "Zenith" && JSON.stringify(w.net) !== JSON.stringify(z.net), [w.world, z.world]);
       ok("worlds: the footer names the world whose prices are used", /Zenith prices/.test(await p.textContent("#fresh")));
       await p.ctx.close();
@@ -107,6 +110,23 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       ok("compare: two picked maps appear side by side", heads.length === 2, heads);
       await p.ctx.close();
     }
+    // 11b. maps whose way in isn't confirmed are never ranked or the hero, only listed under their own label
+    {
+      const p = await open("cls=Fighter&lv=35&concept=a");
+      const u = await p.evaluate(() => { const R = window.__proto.result(); return { unconf: (R.access_unconfirmed || []).map(x => x.name), ranked: R.maps.filter(x => x.eligibility.status === "unknown").map(x => x.name), hero: document.querySelector("#best-h").textContent, label: [...document.querySelectorAll("details.sec summary")].map(s => s.textContent).filter(t => /Way in not confirmed/.test(t)) }; });
+      ok("access: a map with an unconfirmed way in is never ranked", u.ranked.length === 0, u.ranked);
+      ok("access: a map with an unconfirmed way in is never the best pick", !u.unconf.includes(u.hero), u);
+      ok("access: unconfirmed maps are listed under their own label", u.unconf.length === 0 || u.label.length === 1, u);
+      await p.ctx.close();
+    }
+    // 11c. the stand-in (today's production formulas) still opens for comparison
+    {
+      const p = await open("cls=Assassin&lv=30&concept=a&model=standin");
+      const m = await p.evaluate(() => ({ model: window.__proto.result().model, hero: document.querySelector("#best-h").textContent, foot: document.querySelector("#fresh").textContent }));
+      ok("models: #model=standin shows the stand-in, labelled in the footer", m.model === "stand-in" && /stand-in/.test(m.foot) && !!m.hero, m);
+      ok("models: the stand-in page has no script errors", p.errs.length === 0, p.errs);
+      await p.ctx.close();
+    }
     // 12. the level plan: island rules hold across levels, and the stops cover every level once
     {
       const p = await open("cls=Beginner&lv=8&island=unknown&concept=a&tab=plan&target=20");
@@ -115,6 +135,13 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       const lvls = plan.map(r => r[0].split(/[–-]/).map(Number));
       ok("plan: the stops run from 8 to 20 with no gap", lvls.length && lvls[0][0] === 8 && lvls[lvls.length - 1][1] === 20 && lvls.every((x, i) => i === 0 || x[0] === lvls[i - 1][1]), lvls);
       ok("plan: time per stop is marked as needing an EXP table", /needs EXP table/.test(await p.textContent("#v-plan")));
+      await p.ctx.close();
+    }
+    {
+      const p = await open("cls=Assassin&lv=25&concept=a&tab=plan&target=40");
+      const rows = await p.$$eval(".seg-t tr", rs => rs.slice(1).filter(r => r.children.length > 2).map(r => [r.children[0].textContent, r.children[2].textContent]));
+      const at = L => (rows.find(r => { const [a, b] = r[0].split(/[–-]/).map(Number); return L >= a && L < b; }) || [])[1];
+      ok("plan: an Assassin planned from 25 is a Thief until 30, an Assassin from 30", at(25) === "Thief" && at(29) === "Thief" && at(30) === "Assassin" && at(39) === "Assassin", rows);
       await p.ctx.close();
     }
     // 13. phone: no sideways scroll, and the first recommendation starts inside the first screen

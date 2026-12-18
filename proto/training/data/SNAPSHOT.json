@@ -2,10 +2,14 @@
  "taken": "2026-12-18T21:18:30.760Z",
  "world_built": "2026-11-29",
  "files": [
+  "itemdb.json",
   "mobs.json",
   "prices-windia.json",
   "prices-zenith.json",
+  "summary-windia.json",
+  "summary-zenith.json",
   "trainruns.json",
   "world.json"
- ]
+ ],
+ "note": "live files downloaded at the taken time; summary-*.json and itemdb.json were cut from the same downloads for thread 04s model"
 }

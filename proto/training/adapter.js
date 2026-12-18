@@ -15,7 +15,8 @@
 (function (root) {
   "use strict";
   var SCHEMA = "clubfm.training.result/1", CALC = "standin-2026-12-18.1";
-  var CD = root.ClassicDmg || (typeof require === "function" ? require("../../assets/classic-dmg.js") : null);
+  // thread 04's copy of the engine (model/): the same numbers as production's, plus its island option
+  var CD = root.ClassicDmg || (typeof global !== "undefined" && global.ClassicDmg) || (typeof require === "function" ? require("./model/classic-dmg.js") : null);
 
   // map.html constants, copied unchanged so the stand-in matches production's numbers
   var GEAR = { Warrior: [3.5, function (L) { return 8 + 0.2 * L; }], Magician: [1.2, function (L) { return 10 + 0.4 * L; }], Bowman: [2.2, function (L) { return 15 + 0.6 * L; }], Thief: [2.2, function (L) { return 25 + 1.3 * L; }], Beginner: [1.0, function (L) { return 6 + 0.2 * L; }] };
@@ -120,7 +121,8 @@
       var pm = priceMap(ch.world), items = pm ? pm.items : null;
       if (!pm) unavailable.push({ field: "mesos_hr", reason: "No price snapshot for " + ch.world + "." });
       var hp = bestPot("hp", items), mp = bestPot("mp", items);
-      var rk = ENG.rankMaps(b, W, opt.window || {});
+      // thread 04's copy of the engine leaves island maps out unless told the character is on the island
+      var rk = ENG.rankMaps(b, W, Object.assign({ island: el.island === "on_island" }, opt.window || {}));
       var maps = [], notRanked = [];
       function money(h, m) {
         if (!items) return { gross: null, liquid: null, market_dependent: null, hp_cost: null, mp_cost: null, other_cost: null, net: null, pots_hr: null };
