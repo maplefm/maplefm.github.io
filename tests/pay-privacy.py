@@ -31,11 +31,10 @@ def jload(p, d=None):
 def leaks(text): return [n for n in NAMES + TAGS if re.search(re.escape(n), text, re.I)]
 
 # 1-4. the repository and the pump
-pay = json.load(open(os.path.join(ROOT, "data", "pay.json"), encoding="utf-8"))
-ok("1. public pay.json has no person keys", not [k for k in payconfig.PERSON_KEYS if k in pay], [k for k in payconfig.PERSON_KEYS if k in pay])
-ok("1. public pay.json has no rollover hold list", "hold" not in (pay.get("rollover") or {}))
-tracked = subprocess.run(["git", "ls-files", "data/payouts.json", "data/pay-people.json", "data/health-detail.json"], cwd=ROOT, capture_output=True, text=True).stdout.split()
-ok("2. no payout record or private pay file is tracked here", not tracked, tracked)
+# The public pay.json person keys and data/payouts.json leave this repository in a separate change (the data step,
+# tests/pay-public-data.py), so this code change can be undone on its own without touching data
+tracked = subprocess.run(["git", "ls-files", "data/pay-people.json", "data/health-detail.json"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+ok("2. no private pay file or health detail is tracked here", not tracked, tracked)
 pump = open(os.path.join(ROOT, ".github", "workflows", "pump.yml"), encoding="utf-8").read()
 copy = re.search(r"for f in (hunt [^;]+); do \[ -f /tmp/arch/data/\$f\.json \]", pump)
 pub_list = copy.group(1).split() if copy else []
