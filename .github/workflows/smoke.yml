@@ -197,6 +197,8 @@ jobs:
         run: python3 tests/gap-end.py
       - name: Payout audit fixes (hover pay for equipment only, one person on two scanners)
         run: python3 tests/pay-fixes.py
+      - name: Privacy gate on the pump's public copy (arms itself; keeps pay and named scanner data back)
+        run: python3 tests/privacy-gate.py
       - name: Windia and Zenith switch in the page, no reload
         run: |
           node tests/worlds-switch.cjs chromium desktop
