@@ -88,7 +88,7 @@ Top level: `schema`, `status`, `calc_version` ("train-model/0.2.0"), `access_ver
 | `exp_hr.observed` | A logged real run on this map within 3 levels and the same job family, else null. Never simulated. |
 | `exp_hr.if_respawn_half_speed` | Sensitivity: sustainable EXP if monsters refilled half as fast. Not an estimate. |
 | `kill` | hits_to_kill, hit_chance (0-1), sec_per_kill, kills_hr, respawn_limited, supply_hr (monsters the map refills an hour, from the unsourced 7.56 s refill), supply_share (kills_hr / supply_hr), attack. |
-| `mesos_hr.meso_drops` | Measured (wiki) meso drops only. |
+| `mesos_hr.meso_drops` | Measured (wiki) meso drops only. Null when no monster on the map has a measured meso drop (never a bare 0). `npc_sales` and `market_firm` are null the same way when no monster has measured drop rates. |
 | `mesos_hr.npc_sales` | Drops valued at the NPC price (no firm, fresh board price above it). |
 | `mesos_hr.market_firm` | Drops the board calls firm (sold, not flagged, not a lead, 3+ sales) and fresh (24h, 3d or clean basis), at the quarter-low sale price, capped by what the board sells (sales a day / 4 play hours a day; the rest at NPC). Equipment at its Clean grade. Null with no or stale prices. |
 | `mesos_hr.liquid` | meso_drops + npc_sales + market_firm: money you can count on. |

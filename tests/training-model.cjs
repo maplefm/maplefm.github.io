@@ -171,7 +171,7 @@ function money(W, M) {
   ok("money: an item with asking prices only is valued at NPC price, not its listing price", pig && pig.mesos_hr.market_dependent === 0 && pig.mesos_hr.market_firm === 0 && pig.mesos_hr.npc_sales > 0, pig && pig.mesos_hr);
   // reported (legacy) mesos never count
   const lup = ev({ job: "Fighter", level: 33 }).maps.find((m) => m.map_key === "Lupin Wood");
-  ok("money: a legacy 'reported' meso number is not counted", lup && lup.mesos_hr.meso_drops === 0 && lup.mesos_hr.legacy_meso_not_counted > 0, lup && lup.mesos_hr);
+  ok("money: a legacy 'reported' meso number is not counted (meso drops unmeasured: null, not 0)", lup && lup.mesos_hr.meso_drops === null && lup.mesos_hr.legacy_meso_not_counted > 0, lup && lup.mesos_hr);
   ok("money: with most meso drops unmeasured, net is not stated (only a floor)", lup && lup.mesos_hr.net === null && typeof lup.mesos_hr.net_counted_part === "number" && lup.unavailable.some((u) => u.field === "mesos_hr.net"), lup && lup.mesos_hr);
   // worlds
   const zen = ev({ job: "Warrior", level: 22, world: "zenith" }).maps.find((m) => m.map_key === "Boar Hill");

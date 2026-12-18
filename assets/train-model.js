@@ -234,7 +234,7 @@
         map_id: m.id || null, map_key: h.pg, name: m.name || h.pg, region_id: TA.slug(m.region), near_town: m.near || null,
         access: acc0 ? { status: acc0.status, requirements: acc0.requirements, reasons: acc0.reasons } : null,
         exp_hr: { theoretical: r0(theo), sustainable: r0(sust), conservative: r0(cons), observed: observed ? observed.exp_hr : null, if_respawn_half_speed: r0(slow) },
-        mesos_hr: { world: world, meso_drops: r0(mesoHr), npc_sales: r0(npcHr), market_firm: r0(firmHr), liquid: r0(liquid), market_dependent: r0(mkHr), rare_expected: r0(rareHr), gross: r0(gross),
+        mesos_hr: { world: world, meso_drops: mesoKnown ? r0(mesoHr) : null, npc_sales: dropShare > 0 ? r0(npcHr) : null, market_firm: dropShare > 0 ? r0(firmHr) : null, liquid: r0(liquid), market_dependent: r0(mkHr), rare_expected: r0(rareHr), gross: r0(gross),
           rare_share: gross > 0 && rareHr != null ? Math.round(rareHr / gross * 1000) / 1000 : null,
           hp_cost: r0(hpCost), mp_cost: r0(mpCost), ammo_cost: r0(ammoCost), travel_cost: r0(travelCost), other_cost: ammoCost == null ? null : r0(ammoCost + travelCost), total_cost: r0(costHr),
           net: r0(net), net_expected: r0(netExp), net_status: netStatus,
