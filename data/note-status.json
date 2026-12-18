@@ -1,18 +1,18 @@
 {
- "checked": "2026-12-17T02:17:28Z",
- "runs_on_record": 21,
+ "checked": "2026-12-18T01:28:03Z",
+ "runs_on_record": 23,
  "collect": {
-  "finished": "2026-12-17T02:17:24Z",
+  "finished": "2026-12-18T01:28:00Z",
   "status": "collected",
-  "day": "2026-12-17",
+  "day": "2026-12-18",
   "attempt": 1,
   "needs_a_person": false
  },
  "note": {
-  "finished": "2026-12-17T02:17:26Z",
+  "finished": "2026-12-18T01:28:01Z",
   "status": "skipped",
-  "day": "2026-12-16",
-  "attempt": 2,
+  "day": "2026-12-17",
+  "attempt": 1,
   "needs_a_person": false
  },
  "last_delivered": {
