@@ -1,4 +1,4 @@
-// Training prototype: connects thread 04's model (model/train-model.js, window.TrainModel) to the page.
+// Training prototype: connects the training model (model/train-model.js, window.TrainModel) to the page.
 // It only renames and regroups what the model returns; it computes no game number of its own. The one exception is
 // display lookups from world.json the model already used (monster level, region name, the Southperry boat).
 (function (root) {
@@ -13,7 +13,7 @@
     var boat = (W.boats || []).filter(function (x) { return x[0] === "Southperry"; }).map(function (x) { return { from: x[0], to: x[1], fare: x[2], npc: x[3], source: "world.json boats (wiki)" }; })[0] || null;
 
     function mapOut(x) {
-      var wm = W.maps[x.map_key] || {}, mh = x.mesos_hr || {}, k = x.kill || {}, pots = mh.potions || {};
+      var wm = W.maps[x.map_key] || {}, mh = x.mesos_hr || {}, k = x.kill || {}, sup = x.supplies || {}, hp = sup.hp || {}, mp = sup.mp || {};
       var main = null; (x.mobs || []).forEach(function (m) { if (m.ok && m.counted && (!main || m.count > main.count)) main = m; });
       return {
         map_id: x.map_id, name: x.map_key, label: x.name, region: wm.region || x.region_id, near_town: x.near_town || wm.near || "",
@@ -21,8 +21,9 @@
         exp_hr: x.exp_hr,
         kills_hr: k.kills_hr, respawn_limited: !!k.respawn_limited, supply_share: k.supply_share,
         mesos_hr: mh,
-        pots_hr: pots.hp_per_hr != null ? pots.hp_per_hr : null, pot_name: pots.hp || null,
-        mp_pots_hr: pots.mp_per_hr != null ? pots.mp_per_hr : null, mp_pot_name: pots.mp || null,
+        pots_hr: hp.per_hr != null ? hp.per_hr : null, pot_name: hp.item || null, hp_lost_hr: hp.hp_lost_hr != null ? hp.hp_lost_hr : null,
+        mp_pots_hr: mp.per_hr != null ? mp.per_hr : null, mp_pot_name: mp.item || null, mp_upper_bound: !!mp.upper_bound,
+        supplies: sup,
         kill: { attack: k.attack, hits_to_kill: k.hits_to_kill, hit_chance: k.hit_chance, sec_per_kill: k.sec_per_kill, main_mob: main ? main.name : "" },
         mobs: (x.mobs || []).map(function (m) { var wb = (W.mobs || {})[m.name] || {}; return { mob_id: m.mob_id, name: m.name, count: m.count, counted: m.counted, ok: m.ok, lv: wb.lv != null ? wb.lv : "?", hits: null, hit_chance: null }; }),
         drops: (x.drops || []).map(function (dr) { return { item: dr.item, p: dr.p, value_market: dr.value_market, value_liquid: dr.value_liquid, value_npc: dr.value_npc, via: dr.via, note: dr.note, rare: dr.p != null && dr.p < (M.ASSUME.rare_pct / 100) }; }),
@@ -37,9 +38,11 @@
     function evaluate(ch, o) {
       ch = Object.assign({}, ch); if (ch.build) ch.type = ch.build;
       var r = M.evaluate(ch, Object.assign({ objective: (o && o.objective) || "fastest" }, o || {}));
+      if (r.status === "invalid_input") return { status: "invalid_input", invalid: r.invalid, schema: r.schema, calc_version: r.calc_version, model: "thread-04", raw: r, maps: [], access_unconfirmed: [], not_ranked: [], unavailable: [], data_as_of: {}, character: {}, eligibility: [] };
       var p = r.data_as_of || {};
       return {
-        schema: r.schema, calc_version: r.calc_version, model: "thread-04", raw: r,
+        status: r.status || "ok", schema: r.schema, calc_version: r.calc_version, model: "thread-04", raw: r,
+        objective: r.objective, objective_status: r.objective_status || null, best: r.best != null ? r.best : undefined,
         data_as_of: { world: p.world, wiki_down_since: W.wiki_down_since || null, prices: iso(p.prices), prices_world: ch.world },
         character: r.character, island: r.character.ranked_as, assumptions: r.assumptions, advancement: r.advancement,
         potion: { hp: null, mp: null }, boat: boat,

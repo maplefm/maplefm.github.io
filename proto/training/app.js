@@ -36,11 +36,11 @@
     var q = new URLSearchParams(location.hash.slice(1));
     if (q.get("cls")) S.cls = q.get("cls"); if (q.get("lv")) S.lv = Math.max(1, Math.min(200, +q.get("lv") || 1));
     ["world", "preset", "island", "obj", "concept", "tab", "build", "model"].forEach(function (k) { if (q.get(k)) S[k] = q.get(k); });
-    if (q.get("target")) S.target = +q.get("target"); if (q.get("open")) S.open = q.get("open");
+    if (q.get("target")) S.target = +q.get("target"); if (q.get("open")) S.open = q.get("open"); if (q.get("mesos") != null && q.get("mesos") !== "") S.mesos = Math.max(0, +q.get("mesos") || 0);
   }
   function writeHash() {
     var q = new URLSearchParams({ cls: S.cls, lv: S.lv, world: S.world, obj: S.obj, concept: S.concept, tab: S.tab });
-    if (S.cls === "Beginner") q.set("island", S.island); if (S.preset !== "typical") q.set("preset", S.preset); if (S.build) q.set("build", S.build); if (S.model) q.set("model", S.model);
+    if (S.cls === "Beginner") q.set("island", S.island); if (S.preset !== "typical") q.set("preset", S.preset); if (S.build) q.set("build", S.build); if (S.model) q.set("model", S.model); if (S.mesos != null) q.set("mesos", S.mesos);
     if (S.tab === "plan") q.set("target", S.target);
     history.replaceState(null, "", "#" + q.toString());
   }
@@ -57,7 +57,12 @@
     return { class: S.cls, level: S.lv, exp_pct: S.exppct, world: S.world, mesos: S.mesos, preset: S.preset, build: S.build || null, island_status: S.cls === "Beginner" ? S.island : "left" };
   }
   function sorted(maps, obj) {
-    if (maps.length && maps.every(function (m) { return m.rank && m.rank[obj] != null; })) return maps.slice().sort(function (a, b) { return a.rank[obj] - b.rank[obj]; });
+    // the training model ranks each objective itself; maps it couldn't compare (rank null) follow, fastest first
+    if (maps.length && maps[0].rank && obj in maps[0].rank) {
+      var rk = maps.filter(function (m) { return m.rank[obj] != null; }).sort(function (a, b) { return a.rank[obj] - b.rank[obj]; });
+      var rest = maps.filter(function (m) { return m.rank[obj] == null; }).sort(function (a, b) { return (a.rank.fastest || 1e9) - (b.rank.fastest || 1e9); });
+      return rk.concat(rest);
+    }
     var k = OBJ[obj].key;
     return maps.slice().sort(function (a, b) { var x = k(a), y = k(b); x = x == null ? -Infinity : x; y = y == null ? -Infinity : y; return y - x || b.exp_hr.sustainable - a.exp_hr.sustainable; });
   }
@@ -75,7 +80,7 @@
     if (types.indexOf(S.build) < 0) S.build = types[0] || ""; s.value = S.build; s.disabled = types.length < 2;
   }
   function syncControls() {
-    $("lv").value = S.lv; $("cls").value = S.cls; $("world").value = S.world; $("preset").value = S.preset; $("target").value = S.target;
+    $("lv").value = S.lv; $("cls").value = S.cls; $("mesos").value = S.mesos == null ? "" : S.mesos; $("world").value = S.world; $("preset").value = S.preset; $("target").value = S.target;
     $("island").hidden = S.cls !== "Beginner";
     document.querySelectorAll("[data-island]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.island === S.island)); });
     document.querySelectorAll("[data-obj]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.obj === S.obj)); });
@@ -95,7 +100,7 @@
     $("mesos").addEventListener("change", function () { S.mesos = this.value === "" ? null : Math.max(0, +this.value); go(); });
     $("more").addEventListener("click", function () { var a = $("adv"); a.hidden = !a.hidden; this.setAttribute("aria-expanded", String(!a.hidden)); });
     document.querySelectorAll("[data-island]").forEach(function (b) { b.addEventListener("click", function () { S.island = b.dataset.island; S.open = ""; S.cmp = []; go(); }); });
-    document.querySelectorAll("[data-obj]").forEach(function (b) { b.addEventListener("click", function () { S.obj = b.dataset.obj; S.open = ""; go(); }); });
+    document.querySelectorAll("[data-obj]").forEach(function (b) { b.addEventListener("click", function () { S.obj = b.dataset.obj; S.open = ""; S.partial = false; go(); }); });
     document.querySelectorAll("[data-concept]").forEach(function (b) { b.addEventListener("click", function () { S.concept = b.dataset.concept; go(); }); });
     document.querySelectorAll("[data-tab]").forEach(function (b) { b.addEventListener("click", function () { S.tab = b.dataset.tab; go(); }); });
   }
@@ -108,10 +113,10 @@
   }
   function mobChips(x) {
     var w = el("div", "mobsrow");
-    x.mobs.forEach(function (m) {
+    (typeof mergedMobs === "function" && MODEL && MODEL.world ? mergedMobs(x) : x.mobs).forEach(function (m) {
       var c = el("span", "mob"); c.appendChild(sprite(m));
       var t = el("span"); t.appendChild(el("b", null, m.name + " ×" + m.count));
-      t.appendChild(el("small", null, ("Lv " + m.lv + " · " + (m.hits ? m.hits + (m.hits === 1 ? " hit" : " hits") : m.hits === null && m.ok !== false ? "" : "can't kill") + (m.hit_chance != null && m.hit_chance < 0.995 ? " · " + pct(m.hit_chance) + " land" : "") + (m.counted ? "" : " · in the way")).replace(/ · $/, "").replace(/ ·  · /, " · ")));
+      t.appendChild(el("small", null, ("Lv " + m.lv + " · " + (m.hits ? m.hits + (m.hits === 1 ? " hit" : " hits") : m.hits === null && m.ok !== false ? "" : "can't kill") + (m.hit_chance != null && m.hit_chance < 0.995 ? " · " + pct(m.hit_chance) + " land" : "") + (m.counted ? "" : " · in the way, not counted")).replace(/ · $/, "").replace(/ ·  · /, " · ")));
       c.appendChild(t); w.appendChild(c);
     });
     return w;
@@ -129,15 +134,15 @@
     if (!parts.length) return null;
     return "What would change it: " + (other.label || other.name) + " gives " + parts.join(" and ") + ".";
   }
-  function spawnPlot(x) {
+  function spawnPlot(x, big) {
     var m = MODEL.world.maps[x.name]; if (!m || !m.mobpos || !m.mobpos.length || !m.w || !m.h || !m.mm) return null;
     // mobpos holds spawn points in the map's own coordinates; mm = [centerX, centerY, mag, w, h] from the game files
     var cx = m.mm[0], cy = m.mm[1], ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 " + m.w + " " + m.h); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", m.mobpos.length + " spawn points on " + x.name + ", drawn to scale from the game files");
+    svg.setAttribute("viewBox", "0 0 " + m.w + " " + m.h); svg.setAttribute("role", "img"); if (big) svg.dataset.thumb = "1"; svg.setAttribute("aria-label", m.mobpos.length + " spawn points on " + x.name + ", drawn to scale from the game files");
     var ids = {}; x.mobs.forEach(function (mb, i) { ids[mb.mob_id] = i; });
     var cols = ["#6d3fd1", "#e0a91c", "#1d7a5a", "#c2410c", "#2563eb"];
-    m.mobpos.forEach(function (p) { var c = document.createElementNS(ns, "circle"); c.setAttribute("cx", p[1] + cx); c.setAttribute("cy", p[2] + cy); c.setAttribute("r", Math.max(m.w, m.h) / 90); c.setAttribute("fill", cols[(ids[p[0]] || 0) % cols.length]); c.setAttribute("opacity", ".8"); svg.appendChild(c); });
-    var w = el("div", "spawn"); w.appendChild(svg); w.appendChild(el("p", "note", "Spawn points from the game files, to scale. This is not the map art: minimaps need maplestory.io, which this prototype can't reach."));
+    m.mobpos.forEach(function (p) { var c = document.createElementNS(ns, "circle"); c.setAttribute("cx", p[1] + cx); c.setAttribute("cy", p[2] + cy); c.setAttribute("r", Math.max(m.w, m.h) / (svg.dataset.thumb ? 45 : 90)); c.setAttribute("fill", cols[(ids[p[0]] || 0) % cols.length]); c.setAttribute("opacity", ".8"); svg.appendChild(c); });
+    var w = el("div", "spawn"); w.appendChild(svg); w.appendChild(el("p", "note", "Where monsters appear on this map, to scale. Colours match the monster list."));
     return w;
   }
   function potName(x, n) { var nm = x.pot_name || (R.potion.hp && R.potion.hp.name) || ""; return nm ? nm + (n === 1 ? "" : "s") : ""; }
@@ -163,7 +168,7 @@
     add("Ammo, travel, other", val(x.mesos_hr.other_cost), "not counted today");
     add("Net mesos an hour", val(x.mesos_hr.net), "gross + common drops − HP potions");
     w.appendChild(t);
-    var src = el("p", "note", "Sources: " + x.provenance.join(" · ") + ". Model " + R.calc_version + " (stand-in for thread 04's model).");
+    var src = el("p", "note", "Sources: " + x.provenance.join(" · ") + ". Formulas: today's site (" + R.calc_version + ").");
     w.appendChild(src);
     return w;
   }
@@ -198,7 +203,7 @@
     add("Mesos to start", val(x.start_capital), "the potions you carry out");
     w.appendChild(t);
     if (x.confidence_notes.length) w.appendChild(el("p", "note", "Confidence " + x.confidence + ": " + x.confidence_notes.join("; ") + "."));
-    w.appendChild(el("p", "note", "Sources: " + x.provenance.join(" · ") + " (ids in tools/training/provenance.json). Model " + R.calc_version + ", thread 04."));
+    w.appendChild(el("p", "note", "Sources: " + x.provenance.join(" · ") + ". Model version " + R.calc_version + "."));
     return w;
   }
   function dropsTable(x) {
@@ -280,51 +285,191 @@
   }
 
   // ---------------------------------------------------------------- concept A
+  // Three kinds of figure, never mixed up: unknown (we don't have it), zero (it is 0) and estimate (≈, the model's).
+  function unk(why) { var s = el("span", "na", "not available"); if (why) s.title = why; return s; }
+  function estN(n, unit, cls) { if (n == null || !isFinite(n)) return unk(); var s = el("span", "est" + (cls ? " " + cls : ""), (n === 0 ? "" : "≈") + short(n) + (unit || "")); if (n < 0) s.classList.add("neg"); s.title = n === 0 ? "Exactly zero" : "Estimate from the training model"; return s; }
+  // the same monster can exist under two game ids with identical stats ("Jr. Boogie 1" and "Jr. Boogie 2"): one name
+  function mobName(n) { var b = String(n).replace(/ \d+$/, ""); return b !== n && MODEL.world.mobs && MODEL.world.mobs[b + " 1"] ? b : n; }
+  function mergedMobs(x) { var by = {}, out = []; x.mobs.forEach(function (m) { var k = mobName(m.name); if (by[k]) { by[k].count += m.count; return; } by[k] = Object.assign({}, m, { name: k }); out.push(by[k]); }); return out; }
+  // what each objective needs, so a mode with nothing to compare never names a winner
+  var NEEDS = {
+    fastest: function (m) { return m.exp_hr.sustainable != null; },
+    profit: function (m) { return m.mesos_hr.net != null; }, balanced: function (m) { return m.mesos_hr.net != null; }, self_sustaining: function (m) { return m.mesos_hr.net != null; },
+    low_capital: function (m) { return m.start_capital != null; }, low_consumable: function (m) { return m.mesos_hr.total_cost != null || m.mesos_hr.hp_cost != null; },
+    valuable_drops: function (m) { return m.jackpot_hr != null && m.jackpot_hr > 0; }
+  };
+  function splitByEvidence(list, obj) { var ok = [], no = [];
+    if (list.length && list[0].rank && obj in list[0].rank) { list.forEach(function (m) { (m.rank[obj] != null ? ok : no).push(m); }); return { ok: ok, no: no }; } list.forEach(function (m) { (NEEDS[obj](m) ? ok : no).push(m); }); return { ok: ok, no: no }; }
+  var MISSING_WHY = {
+    profit: "We can't state profit for these maps: too few of their monsters have a known meso drop.",
+    balanced: "Balanced needs profit, and we can't state profit for these maps yet.",
+    self_sustaining: "We can't tell whether these maps pay for their potions: too few of their monsters have a known meso drop.",
+    valuable_drops: "No rare drop with a known chance and price here.",
+    low_capital: "We don't know what these maps cost to start.", low_consumable: "We don't know their potion use.", fastest: "No EXP figure."
+  };
+  function potLine(x) {
+    var mh = x.mesos_hr, parts = [], su = x.supplies;
+    if (su && su.hp) {
+      if (su.hp.per_hr != null) parts.push("≈" + fmt(su.hp.per_hr) + " " + (su.hp.item || "HP potion") + (Math.round(su.hp.per_hr) === 1 ? "" : "s") + (su.hp.mesos_hr != null ? " (≈" + short(su.hp.mesos_hr) + ")" : " (price not available)"));
+      if (su.mp && su.mp.per_hr) parts.push((su.mp.upper_bound ? "up to " : "") + "≈" + fmt(su.mp.per_hr) + " " + (su.mp.item || "MP potion") + (Math.round(su.mp.per_hr) === 1 ? "" : "s") + (su.mp.mesos_hr != null ? " (≈" + short(su.mp.mesos_hr) + ")" : " (price not available)"));
+      if (su.ammo && su.ammo.per_hr) parts.push("≈" + fmt(su.ammo.per_hr) + " " + (su.ammo.item || "ammunition") + (su.ammo.mesos_hr != null ? " (≈" + short(su.ammo.mesos_hr) + ")" : " (price not available)"));
+      if (su.restock && su.restock.mesos_hr) parts.push("return scrolls ≈" + short(su.restock.mesos_hr));
+      return parts.join(" + ");
+    }
+    if (x.pots_hr != null) parts.push("≈" + fmt(x.pots_hr) + " " + potName(x, Math.round(x.pots_hr)) + (mh.hp_cost != null ? " (≈" + short(mh.hp_cost) + ")" : ""));
+    if (x.mp_pots_hr) parts.push("≈" + fmt(x.mp_pots_hr) + " " + (x.mp_pot_name || "MP potion") + (Math.round(x.mp_pots_hr) === 1 ? "" : "s") + (mh.mp_cost != null ? " (≈" + short(mh.mp_cost) + ")" : ""));
+    return parts.join(" + ");
+  }
+  function confText(x) {
+    var bits = [];
+    (x.confidence_notes || []).forEach(function (n) { if (/legacy/.test(n)) bits.push("damage numbers use older formulas we haven't checked against the game yet"); else if (/stale/.test(n)) bits.push("prices are more than half a day old"); else bits.push(n); });
+    if (!x.observed) bits.push("nobody has recorded a real session here yet");
+    return (x.confidence === "high" ? "High confidence" : x.confidence === "medium" ? "Medium confidence" : "Low confidence") + (bits.length ? ": " + bits.join(", and ") + "." : ".");
+  }
+  // the next stop: walk up the levels with the same character until another map comes first for this objective
+  function nextStop(top) {
+    for (var L = S.lv + 1; L <= Math.min(S.lv + 20, 200); L++) {
+      var c = Object.assign(character(), { level: L });
+      var path = jobPath(S.cls); if (path.length && MODEL.plan) { var j = S.cls; if (path.length === 2 && L < 30) j = path[0]; if (L < 10) j = "Beginner"; c.class = j; }
+      var r = MODEL.evaluate(c), sp = splitByEvidence(sorted(r.maps, S.obj), S.obj), b = sp.ok[0];
+      if (b && b.name !== top.name) return { level: L, map: b };
+      if (!b && L > S.lv + 1) return null;
+    }
+    return null;
+  }
+  function advanceNote() { var fam = (window.ClassicDmg.JOBS[S.cls] || {}).fam; if (S.cls === "Beginner" && S.lv < 10) return "1st job advancement opens at level 10."; if (fam === S.cls && S.cls !== "Beginner" && S.lv < 30) return "2nd job advancement opens at level 30."; return null; }
+  function spawnThumb(x) { var p = spawnPlot(x, true); if (!p) return null; var s = p.querySelector("svg"); var w = el("div", "thumb"); w.appendChild(s); w.appendChild(el("small", null, "Where monsters spawn, to scale")); w.title = "Where monsters spawn on this map, to scale from the game files"; return w; }
+
+  function cantRank(box, list, sp) {
+    var c = el("section", "card hero nohero"); c.setAttribute("aria-labelledby", "best-h");
+    c.appendChild(el("div", "kick", OBJ[S.obj].name));
+    var h = el("h2", null, "We can't rank these maps by " + OBJ[S.obj].name.toLowerCase() + " yet"); h.id = "best-h"; c.appendChild(h);
+    c.appendChild(el("p", null, (MISSING_WHY[S.obj] || "") + " That's true for all " + list.length + " maps that fit you, so there is no fair winner to show. They're listed below by EXP, unnumbered."));
+    var acts = el("div", "acts");
+    var alt = (R.objective_status && R.objective_status.alternative) || "fastest", a1 = el("button", "act", "Rank by " + OBJ[alt].name.toLowerCase() + " instead"); a1.type = "button"; a1.addEventListener("click", function () { S.obj = alt; go(); }); acts.appendChild(a1);
+    var a2 = el("button", "act ghost", "Show what we can count for each map"); a2.type = "button"; a2.addEventListener("click", function () { S.partial = true; S.obj = "fastest"; go(); }); acts.appendChild(a2);
+    c.appendChild(acts); box.appendChild(c);
+  }
+
   function renderA(box, list) {
-    if (!list.length) { box.appendChild(el("div", "card note", "No map near level " + S.lv + " passes the hit and kill bar for this build.")); return; }
-    var top = list[0];
+    if (!list.length) {
+      var n0 = el("section", "card hero nohero"); n0.appendChild(el("h2", null, "No map near level " + S.lv + " suits this character yet"));
+      n0.appendChild(el("p", null, "Every map that fits your level has a common monster you'd miss too often or take too long to kill."));
+      var a0 = el("div", "acts"), g0 = el("button", "act", "Try well-equipped gear"); g0.type = "button"; g0.addEventListener("click", function () { S.preset = "well"; go(); }); a0.appendChild(g0); n0.appendChild(a0); box.appendChild(n0); return;
+    }
+    var sp = splitByEvidence(list, S.obj);
+    if (!sp.ok.length) { cantRank(box, list, sp); renderList(box, [], list, ""); return; }
+    var top = sp.ok[0], mh = top.mesos_hr;
     var hero = el("section", "card hero"); hero.setAttribute("aria-labelledby", "best-h");
-    var l = hero;
-    l.appendChild(el("div", "kick", "Best for you · " + OBJ[S.obj].name));
-    var h2 = el("h2", null, top.name); h2.id = "best-h"; l.appendChild(h2);
-    var sub = el("div", "note"); sub.appendChild(document.createTextNode(top.region + (top.near_town ? " · near " + top.near_town : "") + " ")); sub.appendChild(confChip(top)); var ac = accessChip(top); if (ac) { sub.appendChild(document.createTextNode(" ")); sub.appendChild(ac); } l.appendChild(sub);
+    hero.appendChild(el("div", "kick", "Best for you · " + OBJ[S.obj].name));
+    var h2 = el("h2", null, top.name); h2.id = "best-h"; hero.appendChild(h2);
+    var sub = el("div", "where"); sub.appendChild(document.createTextNode(top.region + (top.near_town ? " · nearest town " + top.near_town : ""))); hero.appendChild(sub);
+
     var k = el("div", "kpis");
     var need = MODEL.expToNext ? MODEL.expToNext(S.lv) : null, hrs = need != null && top.exp_hr.sustainable ? need * (1 - S.exppct / 100) / top.exp_hr.sustainable : null;
-    [["EXP an hour", top.exp_hr.sustainable, ""], ["Net mesos an hour", top.mesos_hr.net, " meso"], ["HP potions an hour", top.pots_hr, ""], ["Time to next level", hrs, ""]].forEach(function (x, i) {
-      var c = el("div", "kpi"); c.appendChild(el("small", null, x[0])); var n = el("div", "num" + (i === 1 ? " meso" : "")); if (x[1] == null) { n.className = "na"; n.textContent = i === 3 ? "needs EXP table" : i === 1 && top.mesos_hr.income_coverage != null ? "not enough data" : "not available"; if (i === 1 && top.mesos_hr.income_coverage != null) n.title = "Measured meso drops cover " + pct(top.mesos_hr.income_coverage) + " of kills here, under the half needed to state a net"; } else n.textContent = i === 2 ? x[1].toFixed(0) + " " + potName(top, Math.round(x[1])) : i === 3 ? (x[1] < 1 ? Math.round(x[1] * 60) + " min" : x[1].toFixed(1) + " h") : short(x[1]); if (x[1] < 0) n.classList.add("neg"); c.appendChild(n); k.appendChild(c);
-    });
+    function kpi(label, node, note) { var c = el("div", "kpi"); c.appendChild(el("small", null, label)); var n = el("div", "num"); n.appendChild(node); c.appendChild(n); if (note) c.appendChild(el("span", "kn", note)); k.appendChild(c); }
+    kpi("EXP an hour", estN(top.exp_hr.sustainable), top.exp_hr.conservative != null ? "≈" + short(top.exp_hr.conservative) + " if others share the map" : null);
+    kpi("Profit an hour", mh.net != null ? estN(mh.net, null, "meso") : unk("Too few of these monsters have a known meso drop"), mh.net != null ? "after potions; rare drops not counted" : mh.net_status === "costs_incomplete" ? "a supply here has no price yet" : mh.net_status === "income_and_costs_incomplete" ? "income and a supply price aren't known" : "too few known meso drops here");
+    var su0 = top.supplies || {}, potM = su0.hp ? (su0.hp.mesos_hr != null ? su0.hp.mesos_hr : 0) + ((su0.mp || {}).mesos_hr || 0) : (mh.total_cost != null ? mh.total_cost : mh.hp_cost);
+    kpi("Potions an hour", top.pots_hr != null ? estN(top.pots_hr, " " + potName(top, Math.round(top.pots_hr))) : unk(), (potM != null ? "≈" + short(potM) + " mesos" + (top.mp_pots_hr ? " with " + (top.mp_upper_bound ? "up to " : "") + "≈" + fmt(top.mp_pots_hr) + " " + (top.mp_pot_name || "MP potion") + (Math.round(top.mp_pots_hr) === 1 ? "" : "s") : "") : null));
+    kpi("Time to next level", hrs != null ? estN(hrs) : unk("We don't have the official EXP table yet"), hrs != null ? null : "needs the official EXP table");
+    var th = spawnThumb(top); if (th) k.appendChild(th);
     hero.appendChild(k);
-    l.appendChild(el("p", "why", objLine(S.obj) + (top.why ? " " + top.why + "." : "")));
-    var alt = whyRank(list, top, S.obj); if (alt) l.appendChild(el("p", "alt", alt));
-    l.appendChild(mobChips(top));
-    var hw = el("button", "showmore", S.open === top.name ? "Hide the details" : "How this is worked out"); hw.type = "button"; hw.style.margin = "10px 0 0"; hw.setAttribute("aria-expanded", String(S.open === top.name));
-    hw.addEventListener("click", function () { S.open = S.open === top.name ? "" : top.name; render(); var r = document.querySelector('.row[data-map="' + CSS.escape(top.name) + '"]'); if (r && S.open) r.scrollIntoView({ block: "start" }); });
-    l.appendChild(hw);
-    box.appendChild(hero);
 
+    // why it won, in plain words, against the runner-up for this objective
+    var why = el("ul", "whylist"), second = sp.ok[1], key = (R.model !== "stand-in" && OBJ_REAL[S.obj] ? OBJ_REAL[S.obj] : OBJ[S.obj]).key;
+    var lead = { fastest: "Most EXP an hour", profit: "Highest profit an hour", balanced: "Best mix of EXP and profit", self_sustaining: "Fastest map that pays for its own potions", low_capital: "Cheapest to start", low_consumable: "Lowest potion spend", valuable_drops: "Best rare drops" }[S.obj];
+    var li1 = el("li"); li1.appendChild(el("b", null, lead)); li1.appendChild(document.createTextNode(" of the " + sp.ok.length + " maps we can compare" + (second ? ", ahead of " + second.name + (S.obj === "fastest" ? " (≈" + short(second.exp_hr.sustainable) + ")" : S.obj === "profit" || S.obj === "self_sustaining" ? " (≈" + short(second.mesos_hr.net) + ")" : "") : "") + ".")); why.appendChild(li1);
+    if (top.kill && top.kill.attack) why.appendChild(el("li", null, top.kill.attack + " takes " + top.kill.hits_to_kill + (top.kill.hits_to_kill === 1 ? " hit" : " hits") + " per " + mobName(top.kill.main_mob) + (top.kill.hit_chance != null && top.kill.hit_chance < 0.995 ? ", landing " + pct(top.kill.hit_chance) + " of the time" : "") + "."));
+    var alt = whyRank(sp.ok, top, S.obj); if (alt) why.appendChild(el("li", "alt", alt.replace(/^What would change it: /, "Trade-off: ")));
+    hero.appendChild(why);
+
+    // getting in: the actual requirements, beside the answer
+    var req = (top.eligibility && (top.eligibility.requirements || []).length ? top.eligibility.requirements : (top.eligibility && top.eligibility.reasons) || []).map(function (r) { return r.text + (r.cost ? " (" + fmt(r.cost) + " mesos)" : ""); });
+    var acc = el("p", "access"); acc.appendChild(el("b", null, "Getting in: ")); acc.appendChild(document.createTextNode(req.length ? req.join("; ") + "." : "walk in, no requirements.")); hero.appendChild(acc);
+
+    // money: reliable and lucky kept apart; supplies in quantity and mesos; can you afford it
+    var money = el("div", "money");
+    var r1 = el("p"); r1.appendChild(el("b", null, "Money: "));
+    if (mh.net != null) {
+      r1.appendChild(document.createTextNode("steady income ≈" + short(mh.liquid != null ? mh.liquid : mh.gross) + " an hour"));
+      if (potLine(top)) r1.appendChild(document.createTextNode(", minus " + potLine(top)));
+      r1.appendChild(document.createTextNode(" = ≈" + short(mh.net) + "."));
+    } else {
+      var inc = mh.counted_income != null ? mh.counted_income : mh.liquid;
+      r1.appendChild(document.createTextNode("we can't give a profit here. " + (inc != null ? "Income we can count: ≈" + short(inc) + " an hour" + (mh.income_coverage != null && mh.income_coverage < 0.995 ? ", from the " + pct(mh.income_coverage) + " of kills whose drops we know" : "") + ". " : "") + (potLine(top) ? "Spending: " + potLine(top) + "." : "")));
+      if (mh.net_status && /costs/.test(mh.net_status)) r1.appendChild(document.createTextNode(" Some costs are missing too, so these two can't be subtracted."));
+    }
+    money.appendChild(r1);
+    var hpl = top.hp_lost_hr != null ? top.hp_lost_hr : (top.pots_hr != null ? top.pots_hr * (((MODEL.world.pots || {})[top.pot_name] || {}).hp || 0) : null);
+    if (hpl && top.kills_hr) { var spend = (top.supplies && top.supplies.hp ? (top.supplies.hp.mesos_hr || 0) + ((top.supplies.mp || {}).mesos_hr || 0) : mh.hp_cost), inc2 = mh.liquid != null ? mh.liquid : mh.counted_income;
+      money.appendChild(el("p", "note", "Potion use is a rough estimate, not yet measured in play: it assumes you lose about " + fmt(hpl / top.kills_hr) + " HP per kill (≈" + short(hpl) + " HP an hour)" + (top.mp_upper_bound ? ", and MP is an upper limit because natural MP recovery isn't counted" : "") + "." + (spend != null && inc2 != null && spend > inc2 ? " At that rate potions cost more than the income we can count here." : ""))); }
+    if (mh.rare_expected) money.appendChild(el("p", "note", "Lucky drops could add ≈" + short(mh.rare_expected) + " an hour on average, but most hours drop none, so they're not in the profit."));
+    if (top.start_capital == null && top.supplies) {
+      var miss = ["hp", "mp", "ammo"].map(function (k) { return top.supplies[k]; }).filter(function (x) { return x && x.per_hr && x.mesos_hr == null; }).map(function (x) { return x.item; });
+      money.appendChild(el("p", "note", "To start: not available" + (miss.length ? ", because we don't have a price for " + miss.join(" or ") : "") + ". So we can't check whether you can afford it."));
+    }
+    if (top.start_capital != null) {
+      var have = S.mesos, af = el("p", have == null ? "note" : have >= top.start_capital ? "note ok" : "note bad");
+      af.textContent = "To start: ≈" + short(top.start_capital) + " mesos of supplies." + (have == null ? " Enter your mesos under More to check you can afford it." : have >= top.start_capital ? " You have enough." : " You have " + short(have) + ", so you can't start here yet.");
+      money.appendChild(af);
+      if (have != null && have < top.start_capital) {
+        var cheap = sp.ok.filter(function (m) { return m.start_capital != null && m.start_capital <= have; })[0] || list.filter(function (m) { return m.start_capital != null && m.start_capital <= have; }).sort(function (a, b) { return (b.exp_hr.sustainable || 0) - (a.exp_hr.sustainable || 0); })[0];
+        var ap = el("p", "afford");
+        if (cheap) { ap.appendChild(el("b", null, "You can afford: ")); var cb2 = el("button", "linkish", cheap.name); cb2.type = "button"; cb2.addEventListener("click", function () { S.open = cheap.name; render(); var r = document.querySelector('.row[data-map="' + CSS.escape(cheap.name) + '"]'); if (r) r.scrollIntoView({ block: "center" }); }); ap.appendChild(cb2); ap.appendChild(document.createTextNode(" (≈" + short(cheap.exp_hr.sustainable) + " EXP an hour, ≈" + short(cheap.start_capital) + " to start)" + (cheap.mesos_hr.net != null ? ", profit ≈" + short(cheap.mesos_hr.net) + " an hour." : ", profit not available.") + " Earn the rest there first.")); }
+        else { ap.className = "afford none"; ap.appendChild(document.createTextNode("No map that fits you can be started with " + short(have) + " mesos. You need at least ≈" + short(Math.min.apply(null, list.map(function (m) { return m.start_capital == null ? Infinity : m.start_capital; }))) + " for potions, or train without potions where monsters barely hit you."));}
+        money.appendChild(ap);
+      }
+    }
+    hero.appendChild(money);
+    hero.appendChild(mobChips(top));
+    var cf = el("p", "conf " + (top.confidence || "low")); cf.textContent = confText(top); hero.appendChild(cf);
+
+    // what comes next
+    var nx = nextStop(top), adv = advanceNote(), nb = el("p", "next");
+    nb.appendChild(el("b", null, "Next: "));
+    nb.appendChild(document.createTextNode((nx ? "from level " + nx.level + ", move to " + nx.map.name + "." : "stay here for the next levels.") + (adv ? " " + adv : "")));
+    var pl = el("button", "linkish", "See the full level plan"); pl.type = "button"; pl.addEventListener("click", function () { S.tab = "plan"; if (S.target <= S.lv) S.target = S.lv + 10; go(); }); nb.appendChild(document.createTextNode(" ")); nb.appendChild(pl);
+    hero.appendChild(nb);
+    var hw = el("button", "showmore", S.open === top.name ? "Hide the details" : "How this is worked out"); hw.type = "button"; hw.setAttribute("aria-expanded", String(S.open === top.name));
+    hw.addEventListener("click", function () { S.open = S.open === top.name ? "" : top.name; render(); var r = document.querySelector('.row[data-map="' + CSS.escape(top.name) + '"]'); if (r && S.open) r.scrollIntoView({ block: "start" }); });
+    hero.appendChild(hw);
+    box.appendChild(hero);
+    renderList(box, sp.ok, sp.no, sp.ok.length + " maps ranked by " + OBJ[S.obj].name.toLowerCase());
+  }
+
+  function listRow(lc, x, i, mxE, mxN) {
+    var r = el("div", "row" + (S.open === x.name ? " open" : "")); r.dataset.map = x.name;
+    r.appendChild(el("span", "rk", i == null ? "–" : String(i + 1)));
+    var nm = el("div", "nm"), b = el("button", null, x.name); b.type = "button"; b.setAttribute("aria-expanded", String(S.open === x.name));
+    b.addEventListener("click", function () { S.open = S.open === x.name ? "" : x.name; render(); });
+    nm.appendChild(b); nm.appendChild(el("small", null, (x.near_town || x.region) + (x.eligibility && x.eligibility.status !== "accessible" ? " · " + (x.eligibility.status === "unknown" ? "way in not confirmed" : "has requirements") : ""))); r.appendChild(nm);
+    var e = el("div", "v e"); e.appendChild(el("small", null, "EXP/h")); var eb = el("b"); eb.appendChild(estN(x.exp_hr.sustainable)); e.appendChild(eb); var be = el("div", "barx"), bi = el("i"); bi.style.width = Math.round((x.exp_hr.sustainable || 0) / mxE * 100) + "%"; be.appendChild(bi); e.appendChild(be); r.appendChild(e);
+    var m = el("div", "v m"); m.appendChild(el("small", null, "Profit/h")); var mb = el("b", "meso");
+    if (x.mesos_hr.net != null) mb.appendChild(estN(x.mesos_hr.net)); else { mb.appendChild(val(null)); if (S.partial && (x.mesos_hr.counted_income != null || x.mesos_hr.net_counted_part != null)) m.appendChild(el("small", "part", x.mesos_hr.counted_income != null ? "counted part: income ≈" + short(x.mesos_hr.counted_income) + (x.mesos_hr.known_costs != null ? ", costs ≈" + short(x.mesos_hr.known_costs) : "") : "counted part ≈" + short(x.mesos_hr.net_counted_part))); }
+    m.appendChild(mb); var bm = el("div", "barx"), bmi = el("i"); bmi.style.width = Math.max(0, Math.round((x.mesos_hr.net || 0) / mxN * 100)) + "%"; bm.appendChild(bmi); m.appendChild(bm); r.appendChild(m);
+    var p = el("div", "v p"); p.appendChild(el("small", null, "Potion cost/h")); var pb = el("b"), pc = x.supplies && x.supplies.hp ? (x.supplies.hp.mesos_hr == null ? null : x.supplies.hp.mesos_hr + ((x.supplies.mp || {}).mesos_hr || 0)) : x.mesos_hr.total_cost != null ? x.mesos_hr.total_cost : x.mesos_hr.hp_cost; pb.appendChild(pc != null ? estN(pc) : unk()); p.appendChild(pb); r.appendChild(p);
+    var cl = el("label", "cmp"), cb = el("input"); cb.type = "checkbox"; cb.checked = S.cmp.indexOf(x.name) >= 0; cb.setAttribute("aria-label", "Compare " + x.name);
+    cb.addEventListener("change", function () { var j = S.cmp.indexOf(x.name); if (cb.checked && j < 0) { S.cmp.push(x.name); if (S.cmp.length > 3) S.cmp.shift(); } else if (!cb.checked && j >= 0) S.cmp.splice(j, 1); render(); });
+    cl.appendChild(cb); cl.appendChild(document.createTextNode("Compare")); r.appendChild(cl);
+    lc.appendChild(r);
+    if (S.open === x.name) lc.appendChild(detail(x));
+  }
+  function renderList(box, ok, no, title) {
+    var all = ok.concat(no);
     var lc = el("section", "card list"); lc.setAttribute("aria-label", "Ranked maps");
-    var lh = el("div", "lh"); lh.appendChild(el("h3", null, list.length + " maps you can train on, ranked")); lh.appendChild(el("span", "note", "Tick two or three to compare")); lc.appendChild(lh);
-    var mxE = Math.max.apply(null, list.map(function (x) { return x.exp_hr.sustainable; })) || 1, mxN = Math.max.apply(null, list.map(function (x) { return x.mesos_hr.net || 0; })) || 1;
-    var show = S.showAll ? list : list.slice(0, 10);
-    show.forEach(function (x, i) {
-      var r = el("div", "row" + (S.open === x.name ? " open" : "")); r.dataset.map = x.name;
-      r.appendChild(el("span", "rk", String(i + 1)));
-      var nm = el("div", "nm"), b = el("button", null, x.name); b.type = "button"; b.setAttribute("aria-expanded", String(S.open === x.name));
-      b.addEventListener("click", function () { S.open = S.open === x.name ? "" : x.name; render(); });
-      nm.appendChild(b); nm.appendChild(el("small", null, (x.near_town || x.region) + (x.pareto ? " · best trade-off" : "") + (x.eligibility.status !== "accessible" ? " · has requirements" : ""))); r.appendChild(nm);
-      var e = el("div", "v e"); e.appendChild(el("small", null, "EXP/h")); e.appendChild(el("b", null, short(x.exp_hr.sustainable))); var be = el("div", "barx"), bi = el("i"); bi.style.width = Math.round(x.exp_hr.sustainable / mxE * 100) + "%"; be.appendChild(bi); e.appendChild(be); r.appendChild(e);
-      var m = el("div", "v m"); m.appendChild(el("small", null, "Net mesos/h")); var mb = el("b", "meso"); mb.appendChild(val(x.mesos_hr.net)); m.appendChild(mb); var bm = el("div", "barx"), bmi = el("i"); bmi.style.width = Math.max(0, Math.round((x.mesos_hr.net || 0) / mxN * 100)) + "%"; bm.appendChild(bmi); m.appendChild(bm); r.appendChild(m);
-      var p = el("div", "v p"); p.appendChild(el("small", null, (R.model !== "stand-in" ? "HP pots" : R.potion.hp ? R.potion.hp.name + "s" : "Potions") + "/h")); p.appendChild(el("b", null, x.pots_hr != null ? x.pots_hr.toFixed(0) : "?")); r.appendChild(p);
-      var cl = el("label", "cmp"), cb = el("input"); cb.type = "checkbox"; cb.checked = S.cmp.indexOf(x.name) >= 0; cb.setAttribute("aria-label", "Compare " + x.name);
-      cb.addEventListener("change", function () { var j = S.cmp.indexOf(x.name); if (cb.checked && j < 0) { S.cmp.push(x.name); if (S.cmp.length > 3) S.cmp.shift(); } else if (!cb.checked && j >= 0) S.cmp.splice(j, 1); render(); });
-      cl.appendChild(cb); cl.appendChild(document.createTextNode("Compare")); r.appendChild(cl);
-      lc.appendChild(r);
-      if (S.open === x.name) lc.appendChild(detail(x));
-    });
-    if (list.length > 10) { var sm = el("button", "showmore", S.showAll ? "Show the top 10" : "Show all " + list.length); sm.type = "button"; sm.addEventListener("click", function () { S.showAll = !S.showAll; render(); }); lc.appendChild(sm); }
+    var lh = el("div", "lh"); lh.appendChild(el("h3", null, ok.length ? title : all.length + " maps that fit you, fastest first")); lh.appendChild(el("span", "note", "Tick two or three to compare")); lc.appendChild(lh);
+    var mxE = Math.max.apply(null, all.map(function (x) { return x.exp_hr.sustainable || 0; })) || 1, mxN = Math.max.apply(null, all.map(function (x) { return x.mesos_hr.net || 0; })) || 1;
+    var rows = ok.length ? ok : sorted(no, "fastest"), show = S.showAll ? rows : rows.slice(0, 10);
+    show.forEach(function (x, i) { listRow(lc, x, ok.length ? i : null, mxE, mxN); });
+    if (rows.length > 10) { var sm = el("button", "showmore", S.showAll ? "Show the top 10" : "Show all " + rows.length); sm.type = "button"; sm.addEventListener("click", function () { S.showAll = !S.showAll; render(); }); lc.appendChild(sm); }
     box.appendChild(lc);
-    var cv = compareView(list); if (cv) box.appendChild(cv);
-    var tr = el("details", "sec"); tr.appendChild(el("summary", null, "EXP against mesos: the trade-offs")); var ti = el("div", "in"); ti.appendChild(tradeoffChart(list, function (x) { S.open = x.name; render(); var r = document.querySelector('.row[data-map="' + CSS.escape(x.name) + '"]'); if (r) r.scrollIntoView({ block: "center" }); })); tr.appendChild(ti); box.appendChild(tr);
+    if (ok.length && no.length) {
+      var d = el("details", "sec noev"); d.appendChild(el("summary", null, "Not enough data to rank by " + OBJ[S.obj].name.toLowerCase() + " (" + no.length + ")")); var di = el("div", "in");
+      di.appendChild(el("p", "note", MISSING_WHY[S.obj] || "")); var l2 = el("div", "list"); sorted(no, "fastest").slice(0, 15).forEach(function (x) { listRow(l2, x, null, mxE, mxN); }); di.appendChild(l2); d.appendChild(di); box.appendChild(d);
+    }
+    var cv = compareView(all); if (cv) box.appendChild(cv);
+    var tr = el("details", "sec"); tr.appendChild(el("summary", null, "EXP against profit: every map on one chart")); var ti = el("div", "in"); ti.appendChild(tradeoffChart(all, function (x) { S.open = x.name; render(); var r = document.querySelector('.row[data-map="' + CSS.escape(x.name) + '"]'); if (r) r.scrollIntoView({ block: "center" }); })); tr.appendChild(ti); box.appendChild(tr);
     if (S.cmp.length) { var tray = el("div", "tray"); tray.setAttribute("role", "status"); tray.appendChild(el("span", null, S.cmp.length + " picked: " + S.cmp.join(", "))); var clr = el("button", "x", "Clear"); clr.type = "button"; clr.addEventListener("click", function () { S.cmp = []; render(); }); tray.appendChild(clr); box.appendChild(tray); }
   }
 
@@ -363,24 +508,46 @@
     var card = el("section", "card plan"), ch = Object.assign(character(), { path: jobPath(S.cls) });
     // a character below its job's level plans from the job it has now: the path advances it on the way
     card.appendChild(el("h2", null, "Level " + S.lv + " to " + S.target + " · " + S.cls));
+    var main = MODEL.plan(ch, S.target, S.obj);
+    if (main.status === "invalid_input") { card.appendChild(el("div", "warnbox", "Check your entries: " + main.invalid.join("; ") + ".")); v.appendChild(card); return; }
     var to = MODEL.expToNext ? MODEL.expToNext(S.lv) : null;
-    if (to == null) card.appendChild(el("div", "warnbox", "Time at each stop, total time and mesos at the end need the EXP needed per level. No approved source for that table is in the repository yet, so this plan shows where to train and what each stop earns an hour, not how long it takes."));
-    var main = MODEL.plan(ch, S.target, S.obj), t = el("table", "seg-t"), h = el("tr");
-    ["Levels", "Train at", "Job", "EXP/h", "Net mesos/h", "Time here"].forEach(function (s) { h.appendChild(el("th", null, s)); }); t.appendChild(h);
-    main.steps.forEach(function (s) {
-      var r = el("tr"); r.appendChild(el("td", null, s.from + "–" + s.to)); r.appendChild(el("td", null, s.map_key || "(no map passes)")); r.appendChild(el("td", null, s.job));
-      r.appendChild(el("td", "n", s.exp_hr != null ? short(s.exp_hr) : "–")); var m = el("td", "n meso"); m.appendChild(val(s.net_mesos_hr)); r.appendChild(m);
-      var tt = el("td", "n"); if (s.hours != null) tt.textContent = s.hours < 1 ? Math.round(s.hours * 60) + " min" : s.hours.toFixed(1) + " h"; else tt.appendChild(el("span", "na", "needs EXP table")); r.appendChild(tt);
+    if (to == null) card.appendChild(el("div", "warnbox", "We can't show hours yet: we're still confirming how much EXP each level needs. Until then this plan shows where to train and what each stop gives an hour, not how long each stop takes."));
+    // money along the route: the model buys supplies before it earns, so a route you can't pay for stops being a plan
+    var inf = main.infeasible, rt = main.route_type;
+    if (inf) {
+      var ib = el("div", "warnbox infeasible");
+      ib.appendChild(el("b", null, "You can't pay for this route at level " + inf.level + ". "));
+      ib.appendChild(document.createTextNode((inf.at_hours ? "You'd run out of potion money after about " + inf.at_hours + " hours. " : "You'd have " + short(inf.available) + " mesos, ") + (inf.minimum_to_start ? "and the cheapest map to start, " + inf.minimum_to_start.map_key + ", needs ≈" + short(inf.minimum_to_start.mesos) + " for supplies. " : inf.minimum_funding != null ? "and you need at least ≈" + short(inf.minimum_funding) + ". " : "") + "Stops after this point are shown for illustration only, with no money figures."));
+      card.appendChild(ib);
+    } else if (rt === "unfunded_unchecked") card.appendChild(el("p", "note unchecked", "This route isn't checked against your mesos yet, so it shows where to train but not whether you can pay for it. Enter your mesos under More to check each stop."));
+    else if (rt === "executable_with_unknown_money") card.appendChild(el("p", "note payable", "You can pay to start this route. Mesos after each stop " + (to == null ? "aren't available yet, because they need the hours each stop takes." : "are a floor (at least this much) or not available where we can't count all the income.")));
+    var t = el("table", "seg-t"), h = el("tr");
+    ["Levels", "Train at", "Job", "EXP/h", "Profit/h", "Mesos after", "Time here"].forEach(function (x) { h.appendChild(el("th", null, x)); }); t.appendChild(h);
+    var prevJob = null;
+    main.steps.forEach(function (st, i) {
+      if (prevJob && st.job !== prevJob) { var jr = el("tr", "jobrow"), jc = el("td", null, "Level " + st.from + ": job advancement to " + st.job); jc.colSpan = 7; jr.appendChild(jc); t.appendChild(jr); }
+      prevJob = st.job;
+      var r = el("tr", (i === 0 ? "here" : i === 1 ? "nextstop" : "") + (st.illustrative && rt !== "unfunded_unchecked" ? " illus" : "")); r.appendChild(el("td", null, (i === 0 ? "Now: " : i === 1 ? "Next: " : "") + st.from + "–" + st.to));
+      var nm = el("td"); nm.appendChild(el("span", "mapn", st.map_key || "(no map fits)")); if (st.illustrative && rt !== "unfunded_unchecked") nm.appendChild(el("span", "adv-mark", "illustration only")); else if (st.funded === false) nm.appendChild(el("span", "adv-mark", "can't afford yet")); r.appendChild(nm);
+      r.appendChild(el("td", null, st.job));
+      var lv0 = (st.levels || [])[0] || {};
+      var e1 = el("td", "n"); e1.appendChild(estN(st.exp_hr_range ? st.exp_hr_range[0] : st.exp_hr)); if (st.exp_hr_range && st.exp_hr_range[1] !== st.exp_hr_range[0]) e1.appendChild(document.createTextNode("–" + short(st.exp_hr_range[1]))); r.appendChild(e1);
+      var m = el("td", "n meso"); m.appendChild(estN(lv0.net_mesos_hr != null ? lv0.net_mesos_hr : st.net_mesos_hr)); r.appendChild(m);
+      var ma = el("td", "n"); if (st.illustrative) ma.appendChild(el("span", "na", "—")); else if (st.mesos_at_end != null) ma.appendChild(estN(st.mesos_at_end)); else { var fl = (st.levels || []).map(function (l) { return l.mesos_floor_at_end; }).filter(function (x) { return x != null; }).pop(); if (fl != null) ma.appendChild(el("span", "est", "at least ≈" + short(fl))); else ma.appendChild(el("span", "na", "not available")); } r.appendChild(ma);
+      var tt = el("td", "n"); if (st.hours != null) tt.textContent = "≈" + (st.hours < 1 ? Math.round(st.hours * 60) + " min" : st.hours.toFixed(1) + " h"); else tt.appendChild(el("span", "na", "not available yet")); r.appendChild(tt);
       t.appendChild(r);
-      if (s.chosen_for && s.chosen_for !== S.obj) { var n = el("tr"); var c = el("td", "note", "Chosen for " + s.chosen_for.replace(/_/g, " ") + "."); c.colSpan = 6; n.appendChild(c); t.appendChild(n); }
+      if (st.chosen_for && st.chosen_for !== S.obj) { var n = el("tr"); var c = el("td", "note", "Chosen for " + (OBJ[st.chosen_for] ? OBJ[st.chosen_for].name.toLowerCase() : st.chosen_for.replace(/_/g, " ")) + ": nothing here can be compared by " + OBJ[S.obj].name.toLowerCase() + "."); c.colSpan = 7; n.appendChild(c); t.appendChild(n); }
     });
-    card.appendChild(el("p", "note", "Planned by thread 04's model for: " + OBJ[S.obj].name + (ch.path.length ? ". Job path: " + ["Beginner"].concat(ch.path).join(" → ") + " (1st job at 10, 2nd at 30, Nexon)" : S.cls === "Beginner" ? ". The plan keeps you a Beginner: pick the job you'll take to plan past level 10" : "") + (S.mesos == null ? ". Enter your mesos under More to check you can afford each stop." : ".")));
-    card.appendChild(t);
+    card.appendChild(el("p", "note", "Planned for: " + OBJ[S.obj].name + (ch.path.length ? ". Job path: " + ["Beginner"].concat(ch.path).join(" → ") + " (1st job at 10, 2nd at 30)" : S.cls === "Beginner" ? ". The plan keeps you a Beginner: pick the job you'll take to plan past level 10" : "") + "."));
+    var wrap = el("div", "wrapx"); wrap.appendChild(t); card.appendChild(wrap);
     (main.warnings || []).forEach(function (w) { card.appendChild(el("p", "note", w)); });
     var rs = el("div", "routes");
     [["fastest", "Fastest route"], ["profit", "Most profitable route"], ["balanced", "Balanced route"], ["self_sustaining", "Self-funded route"]].forEach(function (x) {
-      var c = el("div", "card route"); c.appendChild(el("h3", null, x[1])); var ol = el("ol");
-      MODEL.plan(ch, S.target, x[0]).steps.forEach(function (s) { var li = el("li"); li.appendChild(el("b", null, s.from + "–" + s.to + " ")); li.appendChild(document.createTextNode(s.map_key || "(no map passes)")); if (s.net_mesos_hr != null && s.net_mesos_hr < 0) li.appendChild(el("span", "adv-mark", "costs mesos")); if (s.funded === false) li.appendChild(el("span", "adv-mark", "can't afford yet")); ol.appendChild(li); });
+      var pl = MODEL.plan(ch, S.target, x[0]), c = el("div", "card route"); c.appendChild(el("h3", null, x[1]));
+      if (pl.status !== "ok") { c.appendChild(el("p", "note", "Not available.")); rs.appendChild(c); return; }
+      c.appendChild(el("p", "note", pl.route_type === "executable" ? "You can pay for every stop." : pl.route_type === "illustrative_after_infeasible" ? "Not affordable from level " + pl.infeasible.level + ": illustration only from there." : pl.route_type === "executable_with_unknown_money" ? "Affordable at the start; later money not fully known." : "Not checked against your mesos."));
+      var ol = el("ol");
+      pl.steps.forEach(function (st) { var li = el("li"); li.appendChild(el("b", null, st.from + "–" + st.to + " ")); li.appendChild(document.createTextNode(st.map_key || "(no map fits)")); if (st.illustrative && pl.route_type !== "unfunded_unchecked") li.appendChild(el("span", "adv-mark", "illustration")); else if (st.funded === false) li.appendChild(el("span", "adv-mark", "can't afford yet")); ol.appendChild(li); });
       c.appendChild(ol); rs.appendChild(c);
     });
     card.appendChild(rs);
@@ -392,7 +559,7 @@
     var card = el("section", "card plan");
     card.appendChild(el("h2", null, "Level " + S.lv + " to " + S.target + " · " + S.cls));
     var to = MODEL.expToNext ? MODEL.expToNext(S.lv) : null;
-    if (to == null) card.appendChild(el("div", "warnbox", "Time at each stop, total time and mesos at the end need the EXP needed per level. No approved source for that table is in the repository yet (thread 04 is adding one), so this plan shows where to train and what each stop earns an hour, not how long it takes."));
+    if (to == null) card.appendChild(el("div", "warnbox", "We can't show hours yet: we're still confirming how much EXP each level needs. Until then this plan shows where to train and what each stop gives an hour, not how long each stop takes."));
     var cache = {}, ev = function (L) { if (!cache[L]) cache[L] = MODEL.evaluate(Object.assign(character(), { level: L, island_status: S.cls === "Beginner" ? S.island : "left" })); return cache[L]; };
     function route(obj) {
       var segs = [];
@@ -412,7 +579,7 @@
     main.forEach(function (s) {
       var r = el("tr"); r.appendChild(el("td", null, s.from + "–" + s.to)); var nm = el("td", null, s.name); r.appendChild(nm);
       r.appendChild(el("td", "n", short(s.e / s.n))); var m = el("td", "n meso"); m.appendChild(val(s.m / s.n)); r.appendChild(m);
-      var tt = el("td", "n"); tt.appendChild(el("span", "na", "needs EXP table")); r.appendChild(tt); t.appendChild(r);
+      var tt = el("td", "n"); tt.appendChild(el("span", "na", "not available yet")); r.appendChild(tt); t.appendChild(r);
     });
     card.appendChild(el("p", "note", "Planned by: " + OBJ[S.obj].name + ". Each level is ranked on its own. You only move when another map is at least 5% better, so the plan doesn't send you back and forth. That 5% is a prototype choice for review."));
     card.appendChild(t);
@@ -423,7 +590,7 @@
       c.appendChild(ol); rs.appendChild(c);
     });
     card.appendChild(rs);
-    card.appendChild(el("p", "note", "Job advancement levels and requirements aren't marked yet: they need a sourced table from thread 04. Whether a slower early route avoids running out of potion money can only be answered once time per stop is known."));
+    card.appendChild(el("p", "note", "Job advancements are at level 10 and 30. Once hours per stop are known, the plan will also check that you never run out of potion money on the way."));
     v.appendChild(card);
   }
 
@@ -456,9 +623,12 @@
       R.not_ranked.slice(0, 25).forEach(function (x) { ni.appendChild(el("p", "note", x.name + ": " + x.reason)); }); nr.appendChild(ni); box.appendChild(nr);
     }
     var f = $("fresh"); f.textContent = "";
-    f.appendChild(document.createTextNode((R.model === "stand-in" ? "Model: stand-in (production's formulas). " : "Model: thread 04's " + R.calc_version + ". ") + "Data: game and map data built " + R.data_as_of.world + (R.data_as_of.wiki_down_since ? " (wiki down since " + R.data_as_of.wiki_down_since + ")" : "") + ". " + S.world + " prices " + (R.data_as_of.prices ? R.data_as_of.prices.slice(0, 16).replace("T", " ") + " UTC" : "missing") + ". Snapshot taken " + (DATA.snapshot ? DATA.snapshot.taken.slice(0, 16).replace("T", " ") + " UTC" : "?") + ". Not computed yet: " + R.unavailable.map(function (u) { return u.field; }).join(", ") + "."));
+    var PLAIN = { "exp_to_next": "hours to the next level", "hours": "hours per stop", "mesos_at_start": "mesos left at each stop", "mesos_hr.net": "profit where meso drops are unknown", "mesos_hr.mp_cost": "MP potion cost for some jobs", "mesos_hr.other_cost": "arrows, stars and travel", "mesos_hr.market": "market sales", "mesos_hr.market_dependent": "market sales", "mesos_hr.market_firm": "market sales", "mesos_hr.meso_drops": "some meso drops", "drops": "some drop chances", "prices": "prices", "exp_hr.observed": "measured EXP from real play" };
+    var ET = function (iso) { try { return new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET"; } catch (e) { return iso; } };
+    var notYet = []; R.unavailable.forEach(function (u) { var w = PLAIN[u.field]; if (w && notYet.indexOf(w) < 0) notYet.push(w); });
+    f.appendChild(document.createTextNode("About these numbers. " + (R.model === "stand-in" ? "Model: today's site formulas (stand-in, for comparison). " : "Model: training model " + R.calc_version + ". ") + "Game and map data from " + R.data_as_of.world + ". " + S.world + " prices from " + (R.data_as_of.prices ? ET(R.data_as_of.prices) : "nowhere: prices are missing") + (DATA.snapshot ? " (prototype snapshot " + ET(DATA.snapshot.taken) + ")" : "") + ". ≈ marks an estimate; \"not available\" means we don't have the data, and 0 means exactly zero." + (notYet.length ? " Not worked out yet: " + notYet.join(", ") + "." : "")));
   }
-  function go() { R = MODEL.evaluate(character()); render(); }
+  function go() { R = MODEL.evaluate(character(), { objective: S.obj }); render(); }
 
   readHash(); fillJobs(); fillBuilds(); wire();
   loadData().then(function (d) {
@@ -467,10 +637,10 @@
     var useStandIn = S.model === "standin" || !(window.TrainReal && window.TrainModel);
     var maker = useStandIn ? window.TrainStandIn : window.TrainReal;
     MODEL = maker.create(d); if (!MODEL.world) MODEL.world = d.world;
-    $("modelname").textContent = useStandIn ? "a stand-in model (today's engine, labelled)" : "thread 04's training model (" + (MODEL.version || "") + ")";
+    $("modelname").textContent = useStandIn ? "today's site formulas" : "new training model " + (MODEL.version || "");
     if (!useStandIn) { var ps = $("preset"); ps.options[1].text = "Low-budget starter"; ps.options[2].text = "Well-equipped"; ps.options[3].text = "Custom (your stats: not in this prototype)"; }
     go();
     document.documentElement.dataset.ready = "1";
   }).catch(function (e) { $("results").appendChild(el("div", "card warnbox", "Couldn't load the prototype's data: " + e.message)); document.documentElement.dataset.ready = "error"; });
-  window.__proto = { state: S, result: function () { return R; }, sorted: sorted, go: go };
+  window.__proto = { state: S, result: function () { return R; }, sorted: sorted, go: go, split: function (l, o) { return splitByEvidence(l, o); } };
 })();

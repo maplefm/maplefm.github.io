@@ -13,7 +13,7 @@ Both show the level plan.
 
 ## Where the numbers come from
 
-**Thread 04's training model, by default.** `model/` holds unchanged copies of its files from branch `training-model` at `2ba9dda33` (`classic-dmg.js`, `train-access.js`, `train-model.js`; see `model/README.md`). `real.js` connects it to the page. It only renames and regroups the model's fields; it computes no number of its own. The level plan is the model's own planner (`plan()`), following the job path (1st job at 10, 2nd at 30).
+**Thread 04's training model, by default.** `model/` holds unchanged copies of its files from branch `training-model` at `53165a9fe` (train-model/0.2.0, result/2 and plan/2; `classic-dmg.js`, `train-access.js`, `train-model.js`; see `model/README.md`). `real.js` connects it to the page. It only renames and regroups the model's fields; it computes no number of its own. The level plan is the model's own planner (`plan()`), following the job path (1st job at 10, 2nd at 30).
 
 Maps whose way in isn't in our map data are never ranked. The page lists them separately under "Way in not confirmed". Anything the model can't state, such as time to level (there is no approved EXP table yet) or net mesos where too few kills have measured meso drops, is shown as not available. It is never estimated.
 
@@ -45,8 +45,8 @@ The view is kept in the address, for example `#cls=Beginner&lv=8&island=unknown&
 
 | Command | What it checks |
 |---|---|
-| `node proto/training/tests/contract.cjs [--matrix out.csv]` | The model interface for all 15 jobs at every level from 1 to 200: island rules, eligibility, no NaN, rankings 1..n, every missing number explained. Runs the stand-in; `TRAIN_MODEL=proto/training/model/train-model.js` runs thread 04's model |
+| `node proto/training/tests/contract.cjs [--matrix out.csv]` | The model interface for all 15 jobs at every level from 1 to 200: island rules, eligibility, no NaN, rankings 1..k among compared maps, unknown net never ranked by a money objective, no winner when the model says it can't evaluate, every missing number explained. Runs the stand-in; `TRAIN_MODEL=proto/training/model/train-model.js` runs thread 04's model |
 | `node proto/training/tests/ui.cjs [base-url]` | Named browser checks on desktop and phone: Maple Island regression scenarios, every objective, unavailable values, worlds, compare, unconfirmed access, the stand-in view, level plan and job path, phone layout, keyboard, speed. `AXE=path/to/axe.min.js` adds an accessibility scan |
-| `node proto/training/tests/planted_faults.cjs` | Plants 11 faults one at a time in a copy (in the page, the stand-in and the copied model). Each must be caught by its named check. A crash does not count |
+| `node proto/training/tests/planted_faults.cjs` | Plants 17 faults one at a time (ONLY=F12,F13 re-runs some) in a copy (in the page, the stand-in and the copied model). Each must be caught by its named check. A crash does not count |
 
 `ui.cjs` and `planted_faults.cjs` need Playwright with Chromium.

@@ -27,7 +27,7 @@ const seen = {};
 const key = m => m.map_key || m.name, acc = m => m.access || m.eligibility, islandOf = r => r.island || (r.character && r.character.ranked_as);
 const checks = (name, ch, r) => {
   const tag = (k) => { if (seen[name + k]) return; seen[name + k] = 1; };
-  ok(`contract: schema is clubfm.training.result/1 (${name})`, r.schema === "clubfm.training.result/1", r.schema);
+  ok(`contract: schema is clubfm.training.result/1 or /2 (${name})`, /^clubfm\.training\.result\/[12]$/.test(r.schema), r.schema);
   const isl = r.maps.filter(m => ISL.has(key(m))).length + r.not_ranked.filter(m => ISL.has(key(m))).length;
   if (ch.class !== "Beginner") ok(`contract: a job always counts as having left Maple Island (${name})`, isl === 0 && islandOf(r) === "left", [isl, islandOf(r)]);
   else if (ch.island_status === "on_island") ok(`contract: on the island, only island maps are ranked (${name})`, r.maps.every(m => ISL.has(key(m))), r.maps.filter(m => !ISL.has(key(m))).map(key));
@@ -37,9 +37,14 @@ const checks = (name, ch, r) => {
   const bad = []; r.maps.forEach(m => { ["theoretical", "sustainable", "conservative", "observed"].forEach(k => { if (!finiteOrNull(m.exp_hr[k])) bad.push(m.name + " exp_hr." + k); }); ["gross", "liquid", "market_dependent", "hp_cost", "mp_cost", "other_cost", "net"].forEach(k => { if (!finiteOrNull(m.mesos_hr[k])) bad.push(m.name + " mesos_hr." + k); }); });
   ok(`contract: every number is finite or null, never NaN (${name})`, bad.length === 0, bad.slice(0, 5));
   for (const k of ["fastest", "profit", "balanced", "self_sustaining", "low_capital", "low_consumable", "valuable_drops"]) {
-    const ranks = r.maps.map(m => m.rank && m.rank[k]).sort((a, b) => a - b);
-    ok(`contract: ranking ${k} is 1..n with no gaps (${name})`, ranks.every((v, i) => v === i + 1), ranks.slice(0, 5));
+    // result/2: a map the model can't compare for this objective has rank null; the ranked ones are still 1..k with no gaps
+    const ranks = r.maps.map(m => m.rank && m.rank[k]).filter(v => v != null).sort((a, b) => a - b);
+    ok(`contract: ranking ${k} is 1..k with no gaps among compared maps (${name})`, ranks.every((v, i) => v === i + 1) && (r.schema === "clubfm.training.result/1" ? ranks.length === r.maps.length : true), ranks.slice(0, 5));
   }
+  // unknown money stays unknown: a map with no net is never ranked by an objective that needs net (no false winner)
+  const needNet = ["profit", "balanced", "self_sustaining"], falseWin = r.maps.filter(m => m.mesos_hr.net == null && m.rank && needNet.some(k => m.rank[k] != null)).map(m => key(m));
+  ok(`contract: a map with unknown net is never ranked by profit, balanced or pays-for-itself (${name})`, falseWin.length === 0, falseWin.slice(0, 4));
+  if (r.objective_status) ok(`contract: no winner when the objective can't be evaluated (${name})`, r.objective_status.evaluable || r.best == null, [r.objective, r.best]);
   // a missing number is explained: listed in the result's or the map's "unavailable", or (net) by too little measured income
   const top = new Set(r.unavailable.map(u => u.field)), unexplained = [];
   r.maps.forEach(m => {
@@ -47,6 +52,8 @@ const checks = (name, ch, r) => {
     for (const f of ["mesos_hr.mp_cost", "mesos_hr.other_cost", "mesos_hr.net", "exp_hr.conservative"]) {
       const [g, k] = f.split("."); if (m[g][k] !== null) continue;
       if (top.has(f) || own.has(f) || top.has(g) || (k === "net" && m.mesos_hr.income_coverage != null && m.mesos_hr.income_coverage < 0.5)) continue;
+      if (k === "net" && m.mesos_hr.net_status && m.mesos_hr.net_status !== "estimated") continue;     // result/2 says why net is missing
+      if (k === "other_cost" && m.supplies && m.supplies.ammo && m.supplies.ammo.item && m.supplies.ammo.mesos_hr == null) continue;   // ammunition with no price
       unexplained.push((m.map_key || m.name) + " " + f);
     }
   });

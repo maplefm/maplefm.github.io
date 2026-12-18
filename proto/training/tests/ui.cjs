@@ -66,15 +66,70 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       ok("island: the island question is hidden for a job", await p.isHidden("#island"));
       await p.ctx.close();
     }
-    // 8. every objective: the hero is the first map by that objective's key, and every shown map is eligible
-    {
-      const p = await open("cls=Assassin&lv=30&concept=a");
+    // 8. every objective: the hero is the first map by that objective's key among maps that have the number; every shown map is eligible;
+    //    and an objective no map has evidence for names no winner (Cycle 2 review: "prevent unavailable objectives from declaring a false winner")
+    for (const who of ["cls=Assassin&lv=30", "cls=Fighter&lv=55", "cls=Warrior&lv=12"]) {
+      const p = await open(who + "&concept=a");
       for (const obj of ["fastest", "profit", "balanced", "self_sustaining", "low_capital", "low_consumable", "valuable_drops"]) {
         await p.click(`[data-obj="${obj}"]`);
-        const r = await p.evaluate((obj) => { const R = window.__proto.result(), top = window.__proto.sorted(R.maps, obj)[0]; const key = { fastest: m => m.exp_hr.sustainable, profit: m => m.mesos_hr.net }[obj]; const best = key ? R.maps.reduce((a, m) => key(m) > key(a) ? m : a, R.maps[0]) : top; return { hero: document.querySelector("#best-h").textContent, top: top.name, best: best.name, bad: R.maps.filter(m => !/^accessible/.test(m.eligibility.status)).length, kick: document.querySelector(".hero .kick").textContent }; }, obj);
-        ok(`objective ${obj}: hero is the top map by that objective`, r.hero === r.top && r.hero === r.best, r);
-        ok(`objective ${obj}: every ranked map is eligible`, r.bad === 0, r.bad);
+        const r = await p.evaluate((obj) => { const R = window.__proto.result(); // the test's own idea of which maps have the number, independent of the page's code
+          const need = { fastest: m => m.exp_hr.sustainable != null, profit: m => m.mesos_hr.net != null, balanced: m => m.mesos_hr.net != null, self_sustaining: m => m.mesos_hr.net != null, low_capital: m => m.start_capital != null, low_consumable: m => m.mesos_hr.total_cost != null, valuable_drops: m => m.jackpot_hr != null && m.jackpot_hr > 0 }[obj];
+          const sp = { ok: R.maps.filter(need) }, okl = window.__proto.sorted(sp.ok, obj), top = okl[0]; const key = { fastest: m => m.exp_hr.sustainable, profit: m => m.mesos_hr.net }[obj]; const best = key && sp.ok.length ? sp.ok.reduce((a, m) => key(m) > key(a) ? m : a, sp.ok[0]) : top; const k = document.querySelector(".hero .kick"); const os = R.objective_status; return { model_says: os ? os.evaluable : null, n: R.maps.length, ok: sp.ok.length, hero: document.querySelector("#best-h").textContent, top: top && top.name, best: best && best.name, bad: R.maps.filter(m => !/^accessible/.test(m.eligibility.status)).length, kick: k && k.textContent, rows: [...document.querySelectorAll(".list .row .rk")].slice(0, 3).map(e => e.textContent) }; }, obj);
+        if (r.model_says != null) ok(`objective ${obj} (${who}): the page agrees with the model on whether there is a winner`, r.model_says === (r.ok > 0) && r.model_says === !/can't rank/.test(r.hero), r);
+        if (r.ok) ok(`objective ${obj} (${who}): hero is the top map by that objective among maps that have the number`, r.hero === r.top && r.hero === r.best && /^Best for you/.test(r.kick), r);
+        else ok(`objective ${obj} (${who}): no map has the number, so no winner is named and rows are unnumbered`, /can't rank/.test(r.hero) && !/Best for you/.test(r.kick || "") && r.rows.every(x => x === "–"), r);
+        ok(`objective ${obj} (${who}): every ranked map is eligible`, r.bad === 0, r.bad);
       }
+      await p.ctx.close();
+    }
+    // 8b. unknown money stays unknown: Fighter 55 by profit has no "≈0", no break-even, and the partial view is labelled as partial
+    {
+      const p = await open("cls=Fighter&lv=55&obj=profit&concept=a");
+      const t = await p.textContent("main");
+      ok("unknown profit: Fighter 55 by profit never shows a profit of 0", !/Profit\/h\s*≈?0\b/.test(t) && !/break even/i.test(t), (t.match(/.{30}Profit\/h.{30}/) || [])[0]);
+      const btn = await p.$("text=Show what we can count for each map");
+      ok("unknown profit: the page offers to show what it can count instead", !!btn);
+      if (btn) await btn.click();
+      const q = await p.evaluate(() => [...document.querySelectorAll(".row .v.m")].slice(0, 5).map(e => e.textContent));
+      ok("unknown profit: the 'what we can count' view keeps profit 'not available' and labels the counted part", q.length > 0 && q.every(x => /not available/.test(x)) && q.some(x => /counted part/.test(x)), q);
+      await p.ctx.close();
+    }
+    // 8c. zero mesos: the hero says you can't start, and offers an affordable map or the minimum you need
+    {
+      const p = await open("cls=Warrior&lv=12&mesos=0&obj=profit&concept=a");
+      const t = await p.evaluate(() => ({ money: document.querySelector(".hero .money").textContent, aff: (document.querySelector(".hero .afford") || {}).textContent || "" }));
+      ok("zero mesos: Warrior 12 with 0 mesos is told it can't start the top map", /can't start here yet/.test(t.money), t.money.slice(0, 300));
+      ok("zero mesos: and is given an affordable map or the minimum needed", /You can afford|You need at least/.test(t.aff), t.aff);
+      await p.ctx.close();
+    }
+    // 8d. the three kinds of figure: estimates carry ≈, unknowns say 'not available', and the footer explains both
+    {
+      const p = await open("cls=Assassin&lv=30&concept=a");
+      const t = await p.evaluate(() => ({ kpis: [...document.querySelectorAll(".hero .kpi .num")].map(e => e.textContent), foot: document.querySelector("#fresh").textContent }));
+      ok("figures: every hero number is an estimate (≈) or 'not available'", t.kpis.every(x => /^≈|^not available$/.test(x)), t.kpis);
+      ok("figures: the footer explains ≈, 'not available' and 0", /≈ marks an estimate/.test(t.foot) && /not available/.test(t.foot) && /0 means exactly zero/.test(t.foot), t.foot);
+      ok("words: no internal names on the page (thread, stand-in, provenance ids)", !/thread 0|provenance\.json|calc_version|income_coverage/.test(await p.textContent("body")));
+      await p.ctx.close();
+    }
+    // 8e. the hero says why, shows how to get in, supplies in potions and mesos, and the next move
+    {
+      const p = await open("cls=Assassin&lv=30&concept=a");
+      const h = await p.evaluate(() => { const q = s => (document.querySelector(".hero " + s) || {}).textContent || ""; return { why: q(".whylist"), access: q(".access"), money: q(".money"), next: q(".next"), conf: q(".conf"), thumb: !!document.querySelector(".hero .thumb svg") }; });
+      ok("hero: says why it won, against the runner-up", /of the \d+ maps we can compare/.test(h.why) && /ahead of/.test(h.why), h.why);
+      ok("hero: shows how to get in", /^Getting in:/.test(h.access), h.access);
+      ok("hero: potions as counts and as mesos", /≈[\d,.]+K? \w+.*\(≈[\d,.]+K?\)/.test(h.money), h.money.slice(0, 200));
+      ok("hero: the potion guess is explained (HP lost per kill)", /HP per kill/.test(h.money), h.money);
+      ok("hero: confidence in plain words", /confidence/.test(h.conf), h.conf);
+      ok("hero: the next move is named", /^Next:/.test(h.next), h.next);
+      ok("hero: a to-scale spawn picture of the map", h.thumb);
+      await p.ctx.close();
+    }
+    // 8f. numbered monster variants with the same stats (Jr. Boogie 1 and 2 on Land of Wild Boar) show once, counts added
+    {
+      const p = await open("cls=Assassin&lv=28&concept=a&open=Land%20of%20Wild%20Boar");
+      if (await p.$(".list > .showmore")) await p.click(".list > .showmore");
+      const r = await p.evaluate(() => { const d = document.querySelector(".row.open + .detail") || document.querySelector(".detail"); return d ? [...d.querySelectorAll(".mobsrow .mob b")].map(e => e.textContent) : null; });
+      ok("monsters: Jr. Boogie 1 and 2 show once as 'Jr. Boogie ×6'", !!r && r.includes("Jr. Boogie ×6") && !r.some(n => /Jr\. Boogie \d/.test(n)), r);
       await p.ctx.close();
     }
     // 9. unavailable numbers are said to be unavailable: never 0, NaN, undefined or Infinity
@@ -84,7 +139,7 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       await p.click("details.sec >> nth=0");
       const txt = await p.textContent("main");
       ok("unavailable: no NaN, undefined, null or Infinity on the page", !/\bNaN\b|undefined|\bnull\b|Infinity/.test(txt), (txt.match(/.{20}(NaN|undefined|null|Infinity).{20}/) || [])[0]);
-      ok("unavailable: time to next level says it needs an EXP table", /needs EXP table/.test(txt));
+      ok("unavailable: time to next level says it needs the EXP table", /needs the official EXP table/.test(txt));
       // the model has no net for a map whose meso drops are mostly unmeasured: its row must say so, never show 0
       const nn = await p.evaluate(() => { const R = window.__proto.result(), x = R.maps.filter(m => m.mesos_hr.net === null)[0]; if (!x) return { none: true }; const row = document.querySelector('.row[data-map="' + CSS.escape(x.name) + '"] .v.m b'); return { name: x.name, shown: row ? row.textContent : "(row not in the top 10)" }; });
       ok("unavailable: a map with no net mesos says 'not available' in its row, not 0", nn.none || nn.shown === "not available" || nn.shown === "(row not in the top 10)", nn);
@@ -130,18 +185,35 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
     // 12. the level plan: island rules hold across levels, and the stops cover every level once
     {
       const p = await open("cls=Beginner&lv=8&island=unknown&concept=a&tab=plan&target=20");
-      const plan = await p.$$eval(".seg-t tr", rs => rs.slice(1).map(r => [r.children[0].textContent, r.children[1].textContent]));
+      const plan = await p.$$eval(".seg-t tr", rs => rs.slice(1).filter(r => r.children.length > 2).map(r => [r.children[0].textContent.replace(/^(Now|Next): /, ""), (r.children[1].querySelector(".mapn") || r.children[1]).textContent]));
       ok("plan: Beginner 8 to 20 with unknown island status has no Maple Island stop", plan.length > 0 && plan.every(r => !islandNames.includes(r[1])), plan);
       const lvls = plan.map(r => r[0].split(/[–-]/).map(Number));
       ok("plan: the stops run from 8 to 20 with no gap", lvls.length && lvls[0][0] === 8 && lvls[lvls.length - 1][1] === 20 && lvls.every((x, i) => i === 0 || x[0] === lvls[i - 1][1]), lvls);
-      ok("plan: time per stop is marked as needing an EXP table", /needs EXP table/.test(await p.textContent("#v-plan")));
+      ok("plan: time per stop is marked as needing an EXP table", /can.t show hours yet/.test(await p.textContent("#v-plan")));
       await p.ctx.close();
     }
     {
       const p = await open("cls=Assassin&lv=25&concept=a&tab=plan&target=40");
-      const rows = await p.$$eval(".seg-t tr", rs => rs.slice(1).filter(r => r.children.length > 2).map(r => [r.children[0].textContent, r.children[2].textContent]));
+      const rows = await p.$$eval(".seg-t tr", rs => rs.slice(1).filter(r => r.children.length > 2).map(r => [r.children[0].textContent.replace(/^(Now|Next): /, ""), r.children[2].textContent]));
       const at = L => (rows.find(r => { const [a, b] = r[0].split(/[–-]/).map(Number); return L >= a && L < b; }) || [])[1];
       ok("plan: an Assassin planned from 25 is a Thief until 30, an Assassin from 30", at(25) === "Thief" && at(29) === "Thief" && at(30) === "Assassin" && at(39) === "Assassin", rows);
+      const marks = await p.evaluate(() => ({ job: [...document.querySelectorAll(".seg-t tr.jobrow")].map(r => r.textContent), next: (document.querySelector(".seg-t tr.nextstop") || {}).textContent || "" }));
+      ok("plan: the job advancement and the next stop are marked", marks.job.some(t => /Level 30: job advancement to Assassin/.test(t)) && /^Next: /.test(marks.next), marks);
+      await p.ctx.close();
+    }
+    // 12b. an unfunded route: Warrior 12 with 0 mesos by profit can't start; the page says where it fails and what it needs,
+    //      and every step after that is marked as illustration with no money figures (Cycle 2 review, unfunded progression)
+    {
+      const p = await open("cls=Warrior&lv=12&mesos=0&obj=profit&concept=a&tab=plan&target=20");
+      const r = await p.evaluate(() => ({ box: (document.querySelector(".infeasible") || {}).textContent || "", rows: [...document.querySelectorAll(".seg-t tr")].slice(1).filter(x => x.children.length > 2).map(x => ({ illus: x.classList.contains("illus"), name: x.children[1].textContent, after: x.children[5].textContent })) }));
+      ok("plan: zero mesos, the page says the route can't be paid for and what the cheapest start needs", /can't pay for this route at level 12/.test(r.box) && /needs ≈[\d,.]+K? for supplies/.test(r.box), r.box);
+      ok("plan: zero mesos, every step after the shortfall is marked illustration only and shows no mesos", r.rows.length > 0 && r.rows.every(x => !x.illus || (/illustration only/.test(x.name) && x.after === "—")), r.rows);
+      await p.ctx.close();
+    }
+    {
+      const p = await open("cls=Warrior&lv=12&mesos=2000000&obj=profit&concept=a&tab=plan&target=20");
+      const r = await p.evaluate(() => ({ box: !!document.querySelector(".infeasible"), note: (document.querySelector(".payable") || {}).textContent || "", rows: [...document.querySelectorAll(".seg-t tr")].slice(1).filter(x => x.children.length > 2).map(x => ({ illus: x.classList.contains("illus"), name: x.children[1].textContent, after: x.children[5].textContent })) }));
+      ok("plan: with enough mesos the route is payable: no shortfall, no illustration rows, mesos after shown or said to be unavailable", !r.box && /You can pay to start/.test(r.note) && r.rows.length > 0 && r.rows.every(x => !x.illus && !/can't afford|illustration/.test(x.name) && /^≈|^at least|^not available$/.test(x.after)), r);
       await p.ctx.close();
     }
     // 13. phone: no sideways scroll, and the first recommendation starts inside the first screen
@@ -150,6 +222,8 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       const m = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, top: document.querySelector(".hero").getBoundingClientRect().top, vh: innerHeight }));
       ok(`phone, concept ${c}: no sideways scroll`, m.over <= 1, m);
       ok(`phone, concept ${c}: the best map starts on the first screen`, m.top < m.vh, m);
+      const o = await p.evaluate(() => [...document.querySelectorAll("[data-obj]")].map(b => { const r = b.getBoundingClientRect(); return { t: b.textContent, in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }));
+      ok(`phone, concept ${c}: every ranking choice is visible without scrolling sideways`, o.length === 7 && o.every(x => x.in), o);
       await p.ctx.close();
     }
     // 14. keyboard: a list row opens with Enter, and the island choice is reachable by Tab
