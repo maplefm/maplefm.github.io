@@ -1,5 +1,5 @@
 {
- "at": 1797562125418,
+ "at": 1797567006503,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -51,16 +51,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 35781,
-   "room24": 35781,
-   "ch24": 35781,
-   "rows7": 115787,
-   "room7": 115787,
+   "rows24": 35027,
+   "room24": 35027,
+   "ch24": 35027,
+   "rows7": 129053,
+   "room7": 129053,
    "late7": 0,
    "chat24": 0,
-   "last": 1797562063,
+   "last": 1797566944,
    "ver": "",
-   "eq24": 11547,
+   "eq24": 11457,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -129,22 +129,56 @@
    "late_share7": null,
    "behind": null,
    "unread_rate24": null
+  },
+  "meisvanni": {
+   "rows24": 444,
+   "room24": 444,
+   "ch24": 444,
+   "rows7": 444,
+   "room7": 444,
+   "late7": 0,
+   "chat24": 0,
+   "last": 1797563820,
+   "ver": "2026.12.3.1",
+   "eq24": 156,
+   "equnread24": 130,
+   "equnread_items": {
+    "Pansy Earrings": 5,
+    "Fairy Wand": 5,
+    "Umber Shouldermail Pants": 4,
+    "Blue Moonlight": 3,
+    "Green Pilfer": 3,
+    "Red Jangoon Skirt": 3,
+    "Heckler": 3,
+    "Pink-Flowered Earrings": 3
+   },
+   "lag_median_min": 2.1,
+   "room_rate24": 1.0,
+   "room_rate7": 1.0,
+   "late_share7": 0.0,
+   "behind": null,
+   "unread_rate24": 0.833
   }
  },
  "stream": {
-  "age_h": 0.4,
+  "age_h": 0.7,
   "service": "active",
   "watching": 10,
-  "live_classic": 52,
-  "shops_last_hour": 1301
+  "live_classic": 61,
+  "shops_last_hour": 1164
  },
  "unread": {
-  "eq24": 11547,
-  "equnread24": 0,
-  "rate24": 0.0,
+  "eq24": 11613,
+  "equnread24": 130,
+  "rate24": 0.011,
   "tools": {
+   "FM Watcher 2026.12.3.1": {
+    "eq24": 156,
+    "equnread24": 130,
+    "unread_rate24": 0.833
+   },
    "partner tool": {
-    "eq24": 11547,
+    "eq24": 11457,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -174,7 +208,7 @@
    "bad row: 7dae (p range)": 67685
   },
   "2026-12-18": {
-   "bad row: 7dae (p range)": 1159
+   "bad row: 7dae (p range)": 1820
   }
  },
  "rejects": {
@@ -211,5 +245,8 @@
    "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list); Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
   }
  },
- "flags": []
+ "flags": [
+  "meisvanni (551f) and Partner (7dae) read the same 38 shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.",
+  "meisvanni: 83% of equipment rows came in with no stats read in the last 24 hours (130 of 156). Most: Pansy Earrings 5, Fairy Wand 5, Umber Shouldermail Pants 4, Blue Moonlight 3"
+ ]
 }
