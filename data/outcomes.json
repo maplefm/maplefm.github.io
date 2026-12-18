@@ -1,8 +1,9 @@
 {
- "checked": "2026-12-18T16:59:30Z",
+ "checked": "2026-12-18T19:10:40Z",
  "shadow": true,
  "counts": {
-  "ok": 6,
+  "ok": 5,
+  "late": 1,
   "degraded": 4,
   "unverifiable": 3
  },
@@ -14,10 +15,10 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-18T16:57:53Z",
+   "result_at": "2026-12-18T19:08:57Z",
    "age_h": 0.03,
    "evidence": {
-    "rows": 1896,
+    "rows": 1898,
     "newest_scan_h": 0.1
    },
    "intervention": false
@@ -28,9 +29,9 @@
    "evidence_from": "ranks.json",
    "fresh_within_h": 1,
    "stale_after_h": 3,
-   "verdict": "ok",
-   "result_at": "2026-12-18T16:50:38Z",
-   "age_h": 0.15,
+   "verdict": "late",
+   "result_at": "2026-12-18T18:07:37Z",
+   "age_h": 1.05,
    "evidence": {
     "scanners": 1067
    },
@@ -43,8 +44,8 @@
    "fresh_within_h": 2,
    "stale_after_h": 4,
    "verdict": "degraded",
-   "result_at": "2026-12-18T16:53:44Z",
-   "age_h": 0.1,
+   "result_at": "2026-12-18T17:52:34Z",
+   "age_h": 1.3,
    "evidence": {
     "checks": 31,
     "failing": [
@@ -64,7 +65,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-18T11:49:46Z",
-   "age_h": 5.16,
+   "age_h": 7.35,
    "evidence": {
     "day": "2026-12-17",
     "sales": 7910,
@@ -80,7 +81,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-18T16:35:37Z",
-   "age_h": 0.4,
+   "age_h": 2.58,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -100,7 +101,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-18T15:58:39Z",
-   "age_h": 1.01,
+   "age_h": 3.2,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
@@ -121,7 +122,7 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-18T16:59:30Z",
+   "result_at": "2026-12-18T19:10:40Z",
    "age_h": 0.0,
    "evidence": {
     "urls": 2530,
@@ -136,12 +137,12 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-18T16:59:30Z",
+   "result_at": "2026-12-18T19:10:40Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
     "last_status": "succeeded",
-    "checks_on_record": 49
+    "checks_on_record": 50
    },
    "intervention": false
   },
@@ -153,7 +154,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-18T09:25:01Z",
-   "age_h": 7.57,
+   "age_h": 9.76,
    "evidence": {
     "items": 7625,
     "started_by": "pump",
@@ -170,7 +171,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-18T01:28:03Z",
-   "age_h": 15.52,
+   "age_h": 17.71,
    "evidence": {
     "last_note": "skipped",
     "last_note_day": "2026-12-17",
@@ -948,6 +949,22 @@
     "site-updates:note-status.json": "degraded",
     "weeklyrecap:weeklyrecap-status.json": "unverifiable"
    }
+  },
+  {
+   "at": "2026-12-18T19:10:40Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "late",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "unverifiable"
+   }
   }
  ],
  "changes": [
@@ -1136,6 +1153,12 @@
    "check": "pump:ranks.json",
    "from": "late",
    "to": "ok"
+  },
+  {
+   "at": "2026-12-18T19:10:40Z",
+   "check": "pump:ranks.json",
+   "from": "ok",
+   "to": "late"
   }
  ]
 }
