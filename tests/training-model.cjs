@@ -120,8 +120,18 @@ function eligibility(W, M) {
     const bad = r.maps.filter((m) => !m.access || m.access.status === "inaccessible" || st[m.map_key].rankable === false);
     ok(`eligibility before ranking: ${mode} ranks no inaccessible map`, !bad.length && r.maps.length > 0, bad.map((m) => m.map_key));
   }
-  const hol = ev({ job: "Warrior", level: 22 }), holOff = ev({ job: "Warrior", level: 22 }, { include_unknown_access: false });
-  ok("eligibility: unknown-access maps rank with a flag by default and leave the list when asked (v1 contract mode)", hol.maps.some((m) => m.map_key === "Hollow A" && m.access.status === "unknown") && !holOff.maps.some((m) => m.access.status === "unknown") && holOff.not_ranked.some((m) => m.reason === "access_unknown"), null);
+  // unknown way in: never in normal rankings by default; listed apart, labelled; even when included, never ahead of a confirmed map
+  const hol = ev({ job: "Warrior", level: 22 });
+  ok("eligibility: by default an unknown-access map is not ranked, and is listed apart as access unconfirmed", !hol.maps.some((m) => m.access.status === "unknown") && hol.not_ranked.some((m) => m.map_key === "Hollow A" && m.reason === "access_unknown") && hol.access_unconfirmed.some((m) => m.map_key === "Hollow A" && /unconfirmed/.test(m.label)), hol.maps.filter((m) => m.access.status === "unknown").map((m) => m.map_key));
+  let unkTop = [];
+  for (const mode of TM.RANK_MODES.concat(["custom"])) {
+    const inc = ev({ job: "Warrior", level: 22 }, { objective: mode, include_unknown_access: true });
+    const firstU = inc.maps.findIndex((m) => m.access.status === "unknown"), lastK = inc.maps.map((m) => m.access.status !== "unknown").lastIndexOf(true);
+    if (!inc.maps.some((m) => m.access.status === "unknown") || inc.maps[0].access.status === "unknown" || (firstU >= 0 && firstU < lastK)) unkTop.push(mode);
+  }
+  ok("eligibility: with unknown-access maps included, they rank after every confirmed map in every mode, never as the best pick", !unkTop.length, unkTop);
+  const pl = model(W).plan({ job: "Warrior", level: 20, world: "windia" }, 26, "fastest");
+  ok("planner: never routes through an unknown-access map", pl.steps.every((x) => !x.map_key || !/^Hollow/.test(x.map_key)), pl.steps.map((x) => x.map_key));
   // the same character, as thread 01's page and thread 06's v1 context send it
   const a1 = ev({ job: "Beginner", level: 8, island_status: "on_island" }), a2 = ev({ class: "Beginner", level: 8, island_status: "on_island" }), a3 = ev({ class_id: 0, level: 8, left_maple_island: false });
   const a4 = ev({ class_id: 0, level: 8, left_maple_island: null }), a5 = ev({ class_id: 110, level: 30, left_maple_island: true, preset: "well-equipped" });
@@ -260,7 +270,7 @@ function planner(W) {
 // ---------------------------------------------------------------- 6. contract shape (docs/training/schema.md)
 function contract(W, M) {
   const r = M.evaluate({ job: "Warrior", level: 22, world: "windia" }, { now: NOW });
-  const need = { schema: "string", calc_version: "string", access_version: "string", data_as_of: "object", character: "object", objective: "string", eligibility: "object", maps: "object", not_ranked: "object", pareto: "object", assumptions: "object", advancement: "object", exp_to_next: "object", unavailable: "object" };
+  const need = { schema: "string", calc_version: "string", access_version: "string", data_as_of: "object", character: "object", objective: "string", eligibility: "object", maps: "object", not_ranked: "object", access_unconfirmed: "object", pareto: "object", assumptions: "object", advancement: "object", exp_to_next: "object", unavailable: "object" };
   const bad = Object.entries(need).filter(([k, t]) => typeof r[k] !== t);
   ok("contract: result has every documented top-level field", !bad.length, bad);
   ok("contract: schema id is clubfm.training.result/1", r.schema === "clubfm.training.result/1", r.schema);
@@ -282,12 +292,12 @@ function roster(W, label) {
       const isl = r.maps.filter((m) => onIsle(W.maps[m.map_key]));
       const wantIsland = job === "Beginner" && st === "on_island";
       if (wantIsland ? r.maps.some((m) => !onIsle(W.maps[m.map_key])) : isl.length) leaks.push([job, L, st, (wantIsland ? r.maps.map((m) => m.map_key) : isl.map((m) => m.map_key)).slice(0, 3)]);
-      if (r.maps.some((m) => !m.access || m.access.status === "inaccessible")) inacc.push([job, L]);
+      if (r.maps.some((m) => !m.access || m.access.status === "inaccessible" || m.access.status === "unknown")) inacc.push([job, L]);
     }
   }
   ok(`${label}: whole roster, levels 1-100: the model never crashes (${n} evaluations)`, !crashes.length, crashes.slice(0, 5));
   ok(`${label}: whole roster, levels 1-100: island maps only for a Beginner still on the island, never otherwise`, !leaks.length, leaks.slice(0, 5));
-  ok(`${label}: whole roster, levels 1-100: no inaccessible map is ranked`, !inacc.length, inacc.slice(0, 5));
+  ok(`${label}: whole roster, levels 1-100: no inaccessible or unknown-access map is ranked`, !inacc.length, inacc.slice(0, 5));
   const ev = TA.evidence(W);
   ok(`${label}: no portal, boat, cab or VIP route leads back to Maple Island`, !ev.ways_back_to_island.length, ev.ways_back_to_island);
   ok(`${label}: every 1st job instructor is off the island (so any job means the character has left)`, ev.first_job_instructors.length >= 4 && ev.first_job_instructors.every((x) => !onIsle(W.maps[x[1]])), ev.first_job_instructors);

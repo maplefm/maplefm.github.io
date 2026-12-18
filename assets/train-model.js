@@ -222,8 +222,8 @@
       var world = (ch.world || "windia").toLowerCase(), b = build(ch), fam = (CD.JOBS[b.job] || CD.JOBS.Beginner).fam;
       var acc = TA.evaluate(W, { job: b.job, level: b.lv, island_status: ch.island_status });
       var staleNow = staleHours(world, o.now), stalePrices = staleNow != null && staleNow > ASSUME.stale_price_hours;
-      var rk = E.rankMaps(b, W, { island: acc.situation.rankAs === "on_island" }), maps = [], notRanked = [];
-      rk.fit.forEach(function (h) { var a = acc.maps[h.pg]; if (!a || !a.rankable) return; if (a.status === "unknown" && o.include_unknown_access === false) { notRanked.push({ map_id: a.map_id, map_key: h.pg, name: a.name, reason: "access_unknown" }); return; } maps.push(mapResult(b, ch, h, acc, world, fam, stalePrices)); });
+      var rk = E.rankMaps(b, W, { island: acc.situation.rankAs === "on_island" }), maps = [], notRanked = [], unconfirmed = [];
+      rk.fit.forEach(function (h) { var a = acc.maps[h.pg]; if (!a || !a.rankable) return; if (a.status === "unknown" && o.include_unknown_access !== true) { var u = mapResult(b, ch, h, acc, world, fam, stalePrices); u.label = "access unconfirmed: the way in isn't in our map data"; unconfirmed.push(u); notRanked.push({ map_id: a.map_id, map_key: h.pg, name: a.name, reason: "access_unknown" }); return; } maps.push(mapResult(b, ch, h, acc, world, fam, stalePrices)); });
       rk.skip.forEach(function (h) { var a = acc.maps[h.pg]; if (!a || !a.rankable || Math.abs(h.lv - b.lv) > 6) return; var f = h.fail[0]; notRanked.push({ map_id: h.m.id || null, map_key: h.pg, name: h.m.name || h.pg, reason: f ? (f.r && f.r.hc < E.HIT_BAR ? "hit_chance" : f.r && f.r.el === 0 ? "immune" : "kill_time") : "unknown", monster: f ? f.name : null, hit_chance: f && f.r ? Math.round(f.r.hc * 1000) / 1000 : null, acc_needed: f ? E.accNeeded(b.lv, f.mob) : null }); });
       rankAll(maps, ch, o);
       var mode = o.objective || "fastest";
@@ -235,7 +235,7 @@
         schema: SCHEMA, calc_version: CALC, access_version: TA.VERSION, data_as_of: { world: W.built || null, wiki_copy: W.wiki_built || null, prices: PRICES[world] ? PRICES[world].__at : null },
         character: { job: b.job, level: b.lv, preset: b.preset, world: world, mesos: num(ch.mesos), island_status: acc.situation.where, ranked_as: acc.situation.rankAs, forced_left: acc.situation.forced, assumptions: b.assumed },
         objective: mode, eligibility: Object.keys(acc.maps).map(function (k) { var e = acc.maps[k]; return { map_id: e.map_id, map_key: e.map_key, status: e.status, rankable: e.rankable, reasons: e.reasons, requirements: e.requirements }; }),
-        maps: maps, not_ranked: notRanked, pareto: maps.filter(function (x) { return x.rank.pareto; }).map(function (x) { return x.map_key; }),
+        maps: maps, not_ranked: notRanked, access_unconfirmed: unconfirmed.sort(function (a, c) { return (c.exp_hr.sustainable || 0) - (a.exp_hr.sustainable || 0); }), pareto: maps.filter(function (x) { return x.rank.pareto; }).map(function (x) { return x.map_key; }),
         assumptions: ASSUME, advancement: ADVANCE, exp_to_next: expToNext(b.lv), unavailable: unav
       };
     }
@@ -256,7 +256,9 @@
         valuable_drops: function (x) { return -(x.mesos_hr.rare_expected || 0); }
       };
       key.custom = key.balanced;
-      Object.keys(key).forEach(function (k) { maps.slice().sort(function (a, c) { return key[k](a) - key[k](c); }).forEach(function (x, i) { x.rank[k] = i + 1; }); });
+      // a map whose way in isn't confirmed is never ahead of one that is, in any mode (only reachable with include_unknown_access)
+      var unk = function (x) { return x.access && x.access.status === "unknown" ? 1 : 0; };
+      Object.keys(key).forEach(function (k) { maps.slice().sort(function (a, c) { return unk(a) - unk(c) || key[k](a) - key[k](c); }).forEach(function (x, i) { x.rank[k] = i + 1; }); });
       // Pareto: no other map has both more EXP and more net mesos
       maps.forEach(function (x) { x.rank.pareto = !maps.some(function (y) { return y !== x && (y.exp_hr.sustainable || 0) >= (x.exp_hr.sustainable || 0) && (y.mesos_hr.net || -1e15) >= (x.mesos_hr.net || -1e15) && ((y.exp_hr.sustainable || 0) > (x.exp_hr.sustainable || 0) || (y.mesos_hr.net || -1e15) > (x.mesos_hr.net || -1e15)); }); });
       // what would move the runner-up above the leader, per mode with a number

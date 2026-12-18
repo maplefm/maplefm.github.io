@@ -8,8 +8,8 @@
   "prices": 1797628157479
  },
  "character": {
-  "job": "Warrior",
-  "level": 12,
+  "job": "Fighter",
+  "level": 35,
   "preset": "typical",
   "world": "windia",
   "mesos": 5000,
@@ -68,11 +68,11 @@
  ],
  "maps": [
   {
-   "map_id": 10002075,
-   "map_key": "Tree Dungeon, Forest Up North IV",
-   "name": "Tree Dungeon, Forest Up North IV",
+   "map_id": 10003066,
+   "map_key": "Line 2 (Area 1)",
+   "name": "Line 2 (Area 1)",
    "region_id": "victoria-island",
-   "near_town": "Ellinia",
+   "near_town": "Kerning City",
    "access": {
     "status": "accessible_with_requirements",
     "requirements": [
@@ -86,171 +86,72 @@
     "reasons": []
    },
    "exp_hr": {
-    "theoretical": 33504,
-    "sustainable": 16231,
-    "conservative": 14775,
+    "theoretical": 111731,
+    "sustainable": 63317,
+    "conservative": 44193,
     "observed": null,
-    "if_respawn_half_speed": 16231
+    "if_respawn_half_speed": 63317
    },
    "mesos_hr": {
     "world": "windia",
-    "meso_drops": 13462,
-    "npc_sales": 4082,
-    "market_firm": 1026,
-    "gross": 23242,
-    "liquid": 18569,
-    "market_dependent": 11,
-    "rare_expected": 4662,
-    "rare_share": 0.201,
-    "hp_cost": 5301,
-    "mp_cost": 9561,
+    "meso_drops": 0,
+    "npc_sales": 0,
+    "market_firm": 0,
+    "gross": 0,
+    "liquid": 0,
+    "market_dependent": 0,
+    "rare_expected": 0,
+    "rare_share": null,
+    "hp_cost": 21563,
+    "mp_cost": 25693,
     "other_cost": 0,
-    "total_cost": 14862,
-    "net": 3707,
-    "net_expected": 8380,
-    "net_counted_part": 3707,
-    "income_coverage": 1,
-    "legacy_meso_not_counted": 0,
+    "total_cost": 47256,
+    "net": null,
+    "net_expected": null,
+    "net_counted_part": -47256,
+    "income_coverage": 0,
+    "legacy_meso_not_counted": 46621,
     "potions": {
      "hp": "Egg",
-     "hp_per_hr": 265.1,
+     "hp_per_hr": 1078.2,
      "mp": "Orange",
-     "mp_per_hr": 273.2
+     "mp_per_hr": 734.1
     }
    },
    "kill": {
     "hits_to_kill": 3,
-    "hit_chance": 0.815,
-    "sec_per_kill": 2.35,
-    "kills_hr": 742,
+    "hit_chance": 1,
+    "sec_per_kill": 2,
+    "kills_hr": 1020,
     "respawn_limited": false,
-    "supply_hr": 12571,
-    "supply_share": 0.059,
+    "supply_hr": 27714,
+    "supply_share": 0.037,
     "attack": "Power Strike"
    },
    "mobs": [
     {
-     "mob_id": 13,
-     "name": "Green Mushroom",
-     "count": 31,
+     "mob_id": 32,
+     "name": "Jr. Wraith",
+     "count": 83,
      "counted": true,
      "ok": true
     },
     {
-     "mob_id": 7,
-     "name": "Slime",
-     "count": 13,
+     "mob_id": 18,
+     "name": "Jr. Necki",
+     "count": 14,
      "counted": true,
      "ok": true
     }
    ],
-   "drops": [
-    {
-     "item": "Fragment of Magic",
-     "p": 0.008100000000000001,
-     "value_npc": 10,
-     "value_liquid": 10,
-     "value_market": null,
-     "via": "npc",
-     "note": "the board flags this price"
-    },
-    {
-     "item": "Emerald Ore",
-     "p": 0.0016,
-     "value_npc": 80,
-     "value_liquid": 80,
-     "value_market": 74,
-     "via": "npc",
-     "note": null
-    },
-    {
-     "item": "Silver Ore",
-     "p": 0.008100000000000001,
-     "value_npc": 80,
-     "value_liquid": 80,
-     "value_market": 75,
-     "via": "npc",
-     "note": null
-    },
-    {
-     "item": "Arrows for Crossbows",
-     "p": 0.006500000000000001,
-     "value_npc": 0,
-     "value_liquid": 0,
-     "value_market": null,
-     "via": "npc",
-     "note": "the board flags this price"
-    },
-    {
-     "item": "Blue Potion",
-     "p": 0.0097,
-     "value_npc": 22,
-     "value_liquid": 209,
-     "value_market": 210,
-     "via": "market",
-     "note": null
-    },
-    {
-     "item": "Blue Qi Pao Pants",
-     "p": 0.0016,
-     "value_npc": 1600,
-     "value_liquid": 1600,
-     "value_market": 2000,
-     "via": "npc",
-     "note": null
-    },
-    {
-     "item": "Green Feather Hat",
-     "p": 0.0016,
-     "value_npc": 900,
-     "value_liquid": 900,
-     "value_market": 999,
-     "via": "npc",
-     "note": null
-    },
-    {
-     "item": "Sapphire Ore",
-     "p": 0.0026,
-     "value_npc": 120,
-     "value_liquid": 120,
-     "value_market": 114,
-     "via": "npc",
-     "note": null
-    },
-    {
-     "item": "Lemona",
-     "p": 0.0013,
-     "value_npc": 1800,
-     "value_liquid": 1950,
-     "value_market": 2000,
-     "via": "market",
-     "note": null
-    },
-    {
-     "item": "Arrows for Bows",
-     "p": 0.0091,
-     "value_npc": 0,
-     "value_liquid": 0,
-     "value_market": null,
-     "via": "npc",
-     "note": "the board flags this price"
-    },
-    {
-     "item": "Arrows for Crossbows",
-     "p": 0.006500000000000001,
-     "value_npc": 0,
-     "value_liquid": 0,
-     "value_market": null,
-     "via": "npc",
-     "note": "the board flags this price"
-    }
-   ],
+   "drops": [],
    "observed": null,
    "start_capital": 11000,
-   "why": "Power Strike: 3 casts per Green Mushroom · 82% hit · 44 spawns",
+   "why": "Power Strike: 3 casts per Jr. Wraith · 97 spawns",
    "confidence": "low",
    "confidence_notes": [
-    "combat uses legacy formulas (provisional)"
+    "combat uses legacy formulas (provisional)",
+    "most meso drops unmeasured"
    ],
    "provenance": [
     "access-graph",
@@ -268,32 +169,40 @@
    ],
    "unavailable": [
     {
+     "field": "mesos_hr.meso_drops",
+     "reason": "100% of spawns have no wiki-measured meso drop; not counted"
+    },
+    {
+     "field": "drops",
+     "reason": "100% of spawns have no measured drop rates; their drops are not counted"
+    },
+    {
      "field": "mesos_hr.mp_cost",
      "reason": "upper bound: MP regeneration is not credited (no approved source for its rate)"
     },
     {
-     "field": "mesos_hr.market_firm",
-     "reason": "more of some items than the board sells: the rest valued at the NPC price"
+     "field": "mesos_hr.net",
+     "reason": "only 0% of kills have measured meso drops; net_counted_part is a floor, not an estimate"
     }
    ],
    "rank": {
     "fastest": 1,
-    "profit": 21,
-    "balanced": 3,
-    "self_sustaining": 1,
-    "low_capital": 37,
-    "low_consumable": 39,
-    "valuable_drops": 7,
-    "custom": 3,
+    "profit": 18,
+    "balanced": 6,
+    "self_sustaining": 13,
+    "low_capital": 5,
+    "low_consumable": 49,
+    "valuable_drops": 17,
+    "custom": 6,
     "pareto": true
    }
   },
   {
-   "map_id": 10002033,
-   "map_key": "Dungeon, Southern Forest III",
-   "name": "Dungeon, Southern Forest III",
+   "map_id": 10004091,
+   "map_key": "The Land of Wild Boar II",
+   "name": "The Land of Wild Boar II",
    "region_id": "victoria-island",
-   "near_town": "Ellinia",
+   "near_town": "Perion",
    "access": {
     "status": "accessible_with_requirements",
     "requirements": [
@@ -307,171 +216,86 @@
     "reasons": []
    },
    "exp_hr": {
-    "theoretical": 33150,
-    "sustainable": 14556,
-    "conservative": 13314,
+    "theoretical": 192056,
+    "sustainable": 61290,
+    "conservative": 45923,
     "observed": null,
-    "if_respawn_half_speed": 14556
+    "if_respawn_half_speed": 61290
    },
    "mesos_hr": {
     "world": "windia",
-    "meso_drops": 12103,
-    "npc_sales": 3808,
-    "market_firm": 1148,
-    "gross": 21205,
-    "liquid": 17059,
-    "market_dependent": 13,
-    "rare_expected": 4133,
-    "rare_share": 0.195,
-    "hp_cost": 5042,
-    "mp_cost": 9093,
+    "meso_drops": 12122,
+    "npc_sales": 721,
+    "market_firm": 3344,
+    "gross": 16251,
+    "liquid": 16187,
+    "market_dependent": 65,
+    "rare_expected": 0,
+    "rare_share": 0,
+    "hp_cost": 23042,
+    "mp_cost": 12329,
     "other_cost": 0,
-    "total_cost": 14135,
-    "net": 2924,
-    "net_expected": 7070,
-    "net_counted_part": 2924,
-    "income_coverage": 1,
-    "legacy_meso_not_counted": 0,
+    "total_cost": 35371,
+    "net": null,
+    "net_expected": null,
+    "net_counted_part": -19185,
+    "income_coverage": 0.303,
+    "legacy_meso_not_counted": 38669,
     "potions": {
      "hp": "Egg",
-     "hp_per_hr": 252.1,
+     "hp_per_hr": 1152.1,
      "mp": "Orange",
-     "mp_per_hr": 259.8
+     "mp_per_hr": 352.3
     }
    },
    "kill": {
-    "hits_to_kill": 3,
-    "hit_chance": 0.815,
-    "sec_per_kill": 2.24,
-    "kills_hr": 706,
+    "hits_to_kill": 1,
+    "hit_chance": 1,
+    "sec_per_kill": 0.78,
+    "kills_hr": 1468,
     "respawn_limited": false,
-    "supply_hr": 7429,
-    "supply_share": 0.095,
+    "supply_hr": 9429,
+    "supply_share": 0.156,
     "attack": "Power Strike"
    },
    "mobs": [
     {
-     "mob_id": 13,
-     "name": "Green Mushroom",
-     "count": 16,
+     "mob_id": 22,
+     "name": "Wild Boar",
+     "count": 23,
      "counted": true,
      "ok": true
     },
     {
-     "mob_id": 7,
-     "name": "Slime",
-     "count": 10,
+     "mob_id": 15,
+     "name": "Axe Stump",
+     "count": 6,
+     "counted": true,
+     "ok": true
+    },
+    {
+     "mob_id": 20,
+     "name": "Dark Axe Stump",
+     "count": 2,
+     "counted": true,
+     "ok": true
+    },
+    {
+     "mob_id": 11,
+     "name": "Dark Stump",
+     "count": 2,
      "counted": true,
      "ok": true
     }
    ],
-   "drops": [
-    {
-     "item": "Fragment of Magic",
-     "p": 0.008100000000000001,
-     "value_npc": 10,
-     "value_liquid": 10,
-     "value_market": null,
-     "via": "npc",
-     "note": "the board flags this price"
-    },
-    {
-     "item": "Emerald Ore",
-     "p": 0.0016,
-     "value_npc": 80,
-     "value_liquid": 80,
-     "value_market": 74,
-     "via": "npc",
-     "note": null
-    },
-    {
-     "item": "Silver Ore",
-     "p": 0.008100000000000001,
-     "value_npc": 80,
-     "value_liquid": 80,
-     "value_market": 75,
-     "via": "npc",
-     "note": null
-    },
-    {
-     "item": "Arrows for Crossbows",
-     "p": 0.006500000000000001,
-     "value_npc": 0,
-     "value_liquid": 0,
-     "value_market": null,
-     "via": "npc",
-     "note": "the board flags this price"
-    },
-    {
-     "item": "Blue Potion",
-     "p": 0.0097,
-     "value_npc": 22,
-     "value_liquid": 209,
-     "value_market": 210,
-     "via": "market",
-     "note": null
-    },
-    {
-     "item": "Blue Qi Pao Pants",
-     "p": 0.0016,
-     "value_npc": 1600,
-     "value_liquid": 1600,
-     "value_market": 2000,
-     "via": "npc",
-     "note": null
-    },
-    {
-     "item": "Green Feather Hat",
-     "p": 0.0016,
-     "value_npc": 900,
-     "value_liquid": 900,
-     "value_market": 999,
-     "via": "npc",
-     "note": null
-    },
-    {
-     "item": "Sapphire Ore",
-     "p": 0.0026,
-     "value_npc": 120,
-     "value_liquid": 120,
-     "value_market": 114,
-     "via": "npc",
-     "note": null
-    },
-    {
-     "item": "Lemona",
-     "p": 0.0013,
-     "value_npc": 1800,
-     "value_liquid": 1950,
-     "value_market": 2000,
-     "via": "market",
-     "note": null
-    },
-    {
-     "item": "Arrows for Bows",
-     "p": 0.0091,
-     "value_npc": 0,
-     "value_liquid": 0,
-     "value_market": null,
-     "via": "npc",
-     "note": "the board flags this price"
-    },
-    {
-     "item": "Arrows for Crossbows",
-     "p": 0.006500000000000001,
-     "value_npc": 0,
-     "value_liquid": 0,
-     "value_market": null,
-     "via": "npc",
-     "note": "the board flags this price"
-    }
-   ],
+   "drops": [],
    "observed": null,
    "start_capital": 11000,
-   "why": "Power Strike: 3 casts per Green Mushroom · 82% hit · 26 spawns",
+   "why": "Power Strike kills Wild Boar in 1 cast · 33 spawns",
    "confidence": "low",
    "confidence_notes": [
-    "combat uses legacy formulas (provisional)"
+    "combat uses legacy formulas (provisional)",
+    "most meso drops unmeasured"
    ],
    "provenance": [
     "access-graph",
@@ -489,53 +313,187 @@
    ],
    "unavailable": [
     {
+     "field": "mesos_hr.meso_drops",
+     "reason": "70% of spawns have no wiki-measured meso drop; not counted"
+    },
+    {
+     "field": "drops",
+     "reason": "70% of spawns have no measured drop rates; their drops are not counted"
+    },
+    {
      "field": "mesos_hr.mp_cost",
      "reason": "upper bound: MP regeneration is not credited (no approved source for its rate)"
     },
     {
      "field": "mesos_hr.market_firm",
      "reason": "more of some items than the board sells: the rest valued at the NPC price"
+    },
+    {
+     "field": "mesos_hr.net",
+     "reason": "only 30% of kills have measured meso drops; net_counted_part is a floor, not an estimate"
     }
    ],
    "rank": {
     "fastest": 2,
-    "profit": 25,
-    "balanced": 6,
-    "self_sustaining": 2,
-    "low_capital": 38,
-    "low_consumable": 37,
-    "valuable_drops": 11,
-    "custom": 6,
+    "profit": 19,
+    "balanced": 7,
+    "self_sustaining": 14,
+    "low_capital": 6,
+    "low_consumable": 36,
+    "valuable_drops": 18,
+    "custom": 7,
     "pareto": false
    },
-   "to_beat_fastest": "11.5% more EXP an hour than now"
+   "to_beat_fastest": "3.3% more EXP an hour than now"
   }
  ],
  "not_ranked": [
   {
-   "map_id": 10003011,
-   "map_key": "Caution Falling Down",
-   "name": "Caution Falling Down",
-   "reason": "hit_chance",
-   "monster": "Blue Mushroom",
-   "hit_chance": 0,
-   "acc_needed": 47
+   "map_id": 10006060,
+   "map_key": "Forgotten Entrance III",
+   "name": "Forgotten Entrance III",
+   "reason": "access_unknown"
   },
   {
-   "map_id": 10005031,
-   "map_key": "Damp Forest",
-   "name": "Damp Forest",
-   "reason": "hit_chance",
-   "monster": "Jr. Necki",
-   "hit_chance": 0,
-   "acc_needed": 63
+   "map_id": 10006050,
+   "map_key": "Forgotten Entrance II",
+   "name": "Forgotten Entrance II",
+   "reason": "access_unknown"
+  }
+ ],
+ "access_unconfirmed": [
+  {
+   "map_id": 10006060,
+   "map_key": "Forgotten Entrance III",
+   "name": "Forgotten Entrance III",
+   "region_id": "victoria-island",
+   "near_town": "Forgotten Hollow",
+   "access": {
+    "status": "unknown",
+    "requirements": [],
+    "reasons": [
+     {
+      "code": "entrance_unknown",
+      "text": "The way into this area isn't in our map data",
+      "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+     }
+    ]
+   },
+   "exp_hr": {
+    "theoretical": 112108,
+    "sustainable": 54984,
+    "conservative": 40271,
+    "observed": null,
+    "if_respawn_half_speed": 54984
+   },
+   "mesos_hr": {
+    "world": "windia",
+    "meso_drops": 0,
+    "npc_sales": 0,
+    "market_firm": 0,
+    "gross": 0,
+    "liquid": 0,
+    "market_dependent": 0,
+    "rare_expected": 0,
+    "rare_share": null,
+    "hp_cost": 21095,
+    "mp_cost": 19275,
+    "other_cost": 0,
+    "total_cost": 40371,
+    "net": null,
+    "net_expected": null,
+    "net_counted_part": -40371,
+    "income_coverage": 0,
+    "legacy_meso_not_counted": 8736,
+    "potions": {
+     "hp": "Egg",
+     "hp_per_hr": 1054.8,
+     "mp": "Orange",
+     "mp_per_hr": 550.7
+    }
+   },
+   "kill": {
+    "hits_to_kill": 3,
+    "hit_chance": 0.919,
+    "sec_per_kill": 2.51,
+    "kills_hr": 703,
+    "respawn_limited": false,
+    "supply_hr": 12571,
+    "supply_share": 0.056,
+    "attack": "Power Strike"
+   },
+   "mobs": [
+    {
+     "mob_id": 54,
+     "name": "Glowshroom",
+     "count": 19,
+     "counted": true,
+     "ok": true
+    },
+    {
+     "mob_id": 55,
+     "name": "Raffle",
+     "count": 14,
+     "counted": true,
+     "ok": true
+    },
+    {
+     "mob_id": 31,
+     "name": "Curse Eye",
+     "count": 11,
+     "counted": true,
+     "ok": true
+    }
+   ],
+   "drops": [],
+   "observed": null,
+   "start_capital": 11000,
+   "why": "Power Strike: 3 casts per Glowshroom · 92% hit · 44 spawns",
+   "confidence": "low",
+   "confidence_notes": [
+    "combat uses legacy formulas (provisional)",
+    "the way in isn't in our map data",
+    "most meso drops unmeasured"
+   ],
+   "provenance": [
+    "access-graph",
+    "legacy-combat",
+    "spawns",
+    "walk-model",
+    "respawn-model",
+    "wiki-meso",
+    "wiki-drop-rates",
+    "npc-sell-gamedata",
+    "board-prices",
+    "touch-model",
+    "skill-mp-gamedata",
+    "potion-npc-prices"
+   ],
+   "unavailable": [
+    {
+     "field": "mesos_hr.meso_drops",
+     "reason": "100% of spawns have no wiki-measured meso drop; not counted"
+    },
+    {
+     "field": "drops",
+     "reason": "100% of spawns have no measured drop rates; their drops are not counted"
+    },
+    {
+     "field": "mesos_hr.mp_cost",
+     "reason": "upper bound: MP regeneration is not credited (no approved source for its rate)"
+    },
+    {
+     "field": "mesos_hr.net",
+     "reason": "only 0% of kills have measured meso drops; net_counted_part is a floor, not an estimate"
+    }
+   ],
+   "rank": {},
+   "label": "access unconfirmed: the way in isn't in our map data"
   }
  ],
  "pareto": [
-  "Tree Dungeon, Forest Up North IV",
-  "An Empty House",
-  "Mushroom Garden (Victoria Island)",
-  "The Hill East of Henesys"
+  "Line 2 (Area 1)",
+  "The Cave of Evil Eye II"
  ],
  "assumptions": {
   "carry_potions": 200,
@@ -581,5 +539,5 @@
   }
  ],
  "example": true,
- "note": "Trimmed: 2 of 42 ranked maps, 3 of 337 eligibility rows, 2 of 27 not-ranked rows. Built Dec 18 2026 from the live branch world.json and public price summaries."
+ "note": "Trimmed: 2 of 50 ranked maps, 1 of 3 access-unconfirmed maps, 3 of 337 eligibility rows, 2 of 25 not-ranked rows. Built Dec 18 2026 from the live branch world.json and public price summaries."
 }

@@ -14,7 +14,7 @@ Given a character (job, level, world, mesos, gear preset, whether they're still 
 | `tools/training/provenance.json` | Where every formula and constant comes from, and what replaces the ones from the prohibited source. |
 | `tools/training/coverage.cjs` | Every job and build at every level: what ranks, what doesn't, and the old ranking beside it. |
 | `tools/training/export-eligibility.cjs` | The eligibility rules in thread 06's proposed `clubfm.training.eligibility/1` file shape. |
-| `tests/training-model.cjs`, `tests/training-model-faults.cjs` | 99 checks on a made-up world (104 with the live world.json); 15 planted faults, each caught by a named check. |
+| `tests/training-model.cjs`, `tests/training-model-faults.cjs` | 101 checks on a made-up world (106 with the live world.json); 17 planted faults, each caught by a named check. |
 
 ## Interface
 
@@ -91,6 +91,8 @@ Top level: `schema`, `calc_version` ("train-model/0.1.0"), `access_version`, `da
 | `unavailable[]` | Per map: what the number leaves out, and why. |
 | `rank` | Position in every mode, and `pareto` (no other map has more EXP and more net). |
 
+`access_unconfirmed[]`: maps whose way in isn't in our data, with full numbers and a `label`, sorted by EXP. Never ranked by default (`include_unknown_access` defaults to false); a page may show them only as labelled alternatives. With `include_unknown_access: true` they enter `maps[]` but rank after every confirmed map in every mode, so one is never the best pick.
+
 `not_ranked[]`: maps within 6 levels the character can reach but shouldn't train on: `reason` hit_chance (with `acc_needed`), immune, kill_time, access_unknown.
 
 Examples: `docs/training/example-result.json`, `docs/training/example-plan.json` (real data, trimmed, marked `example: true`).
@@ -128,7 +130,7 @@ The engine assumes every spawn point refills every 7.56 s at 3 of 4 points. No a
 1. `classic-dmg.js` keeps every export and `Engine()` member. Added: `onMapleIsland`, `islandState`, and `rankMaps(...).island/offIsland`. Changed results: Beginner lists no longer include Maple Island unless `{island: true}` (PR 950).
 2. `tools/trainrank.cjs` output keeps its shape and adds one build key, "Beginner (Maple Island)". Every other key is identical (compared Dec 18).
 3. The new files add globals `TrainAccess` and `TrainModel` and read only public files. Nothing else reads them yet.
-4. Thread 06's v1 files: `export-eligibility.cjs` writes `clubfm.training.eligibility/1` and validates against thread 06's schema (0 errors, Dec 18). One difference to settle: v1 drops "unknown" maps from rankings; the model keeps them ranked with a flag unless `include_unknown_access: false`. 22 maps for a level 30 Warrior are in that state today (the way in isn't in our map data).
+4. Thread 06's v1 files: `export-eligibility.cjs` writes `clubfm.training.eligibility/1` and validates against thread 06's schema (0 errors, Dec 18). Both agree that a map whose way in isn't in our data ("unknown", 22 maps for a level 30 Warrior today) never enters normal rankings.
 
 ## Rollback
 
