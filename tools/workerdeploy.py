@@ -3,7 +3,9 @@ credential. It exists so a server deploy no longer needs the owner's computer an
 
   python3 tools/workerdeploy.py plan --commit SHA            offline: what would be uploaded, and every refusal that applies
   python3 tools/workerdeploy.py deploy --commit SHA          upload as a new version, verify, promote, verify, or put it back
-  python3 tools/workerdeploy.py rollback --to VERSION_ID     back to a version this tool made live and did not take back
+  python3 tools/workerdeploy.py rollback --to VERSION_ID --expect-active LIVE_VERSION_ID
+                                                             back to a version this tool made live and did not take back,
+                                                             only if LIVE_VERSION_ID is still what production serves
 
 It never publishes unless ALL of this holds, and says which one failed:
   the commit is a full id and is the newest commit on main, at the start and again just before promotion
@@ -20,10 +22,20 @@ It never publishes unless ALL of this holds, and says which one failed:
 It keeps the settings production has (it sends no settings of its own), never deletes a version, and only ever calls
 addresses under the one server's name. It never reads, prints or stores a secret's value. Every run writes one audit
 record. Exit codes: 0 done, 2 refused before anything changed, 3 put back after a failed check, 4 needs a person.
+
+Ownership (added Dec 18 2026, after the independent review): every promotion this tool makes carries a one-off run mark
+in its deployment note, and the tool finds its own deployment by that mark, never by assuming. Before every health
+round, after it, and immediately before any put-back it reads which deployment is live. If it is not this run's, the
+run stops as "superseded" (exit 4): it never reports success for, or rolls back over, a release it does not own. A
+put-back or rollback counts only when production is read back and shows the restored deployment, version, settings
+and health. Cloudflare offers no "promote only if still X", so a newer release landing in the moment between the last
+read and a promotion cannot be prevented; it is detected afterwards from the deployment history, reported as an
+overwrite (exit 4), and nothing further is done automatically. See tests/workerdeploy_races.py.
+A hand rollback must state the version the operator believes is live (--expect-active) and is refused if it is not.
 The three outside systems (git, GitHub, Cloudflare) are reached through small adapters so the whole flow can be
 rehearsed with stand-ins: tests/workerdeploy.py. The real Cloudflare adapter below has NOT been run against Cloudflare.
 """
-import os, re, sys, json, time, hashlib, subprocess, urllib.request, urllib.error
+import os, re, sys, json, time, secrets, hashlib, subprocess, urllib.request, urllib.error
 
 class Refuse(Exception):
     def __init__(self, code, msg): super().__init__(msg); self.code, self.msg = code, msg
@@ -65,15 +77,19 @@ class Cloudflare:
     def settings(self):
         s = self._("GET", "/scripts/%s/settings" % self.worker) or {}
         return {"bindings": [{"name": b.get("name"), "kind": b.get("type")} for b in s.get("bindings") or []], "compatibility_date": s.get("compatibility_date"), "compatibility_flags": s.get("compatibility_flags") or []}
-    def active(self):
+    def _deployments(self):
+        """Newest first. ASSUMED from the documentation: the first entry is the live deployment; sorted by created_on
+        when the answer carries it, so the order never rests on the list order alone. Confirm on the first plan run."""
         d = (self._("GET", "/scripts/%s/deployments" % self.worker) or {}).get("deployments") or []
+        return sorted(d, key=lambda x: x.get("created_on") or "", reverse=True) if all(x.get("created_on") for x in d) else d
+    def active(self):
+        d = self._deployments()
         if not d: return None
         v = d[0].get("versions") or []
         return {"deployment": d[0].get("id"), "version": v[0].get("version_id") if len(v) == 1 else None, "message": (d[0].get("annotations") or {}).get("workers/message", "")}
     def history(self):
-        """Past deployments, oldest first: which version each made live and the note it carried."""
-        d = (self._("GET", "/scripts/%s/deployments" % self.worker) or {}).get("deployments") or []
-        return [{"version": (x.get("versions") or [{}])[0].get("version_id"), "message": (x.get("annotations") or {}).get("workers/message", "")} for x in reversed(d)]
+        """Past deployments, oldest first: the deployment id, the version it made live and the note it carried."""
+        return [{"deployment": x.get("id"), "version": (x.get("versions") or [{}])[0].get("version_id"), "message": (x.get("annotations") or {}).get("workers/message", "")} for x in reversed(self._deployments())]
     def upload(self, modules, meta):
         bnd = "----clubfm" + hashlib.sha256(repr(sorted(modules)).encode()).hexdigest()[:16]; parts = []
         def part(name, content, ctype, fn=None): parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"%s\r\nContent-Type: %s\r\n\r\n" % (bnd, name, "; filename=\"%s\"" % fn if fn else "", ctype)).encode() + content.encode() + b"\r\n")
@@ -151,6 +167,36 @@ def plan(exp, commit, git, gh=None, cf=None, check=node_check, first_run=False):
         if act and not was and not first_run: R.append(("unknown-running-commit", "production's current version carries no commit record; the first run needs the owner's explicit first-run approval"))
     return modules, R, facts
 
+PUT_BACK, ROLLED = "clubfm-put-back", "clubfm-rollback"
+def run_id(): return secrets.token_hex(6)
+def note(prefix, commit, run):
+    """The deployment note: what kind of promotion, which commit the version was built from (when known), and this run's
+    one-off mark. The mark is how a run recognises its own deployment even when the provider's answer was lost."""
+    return "%s%s run:%s" % (prefix, (" " + MARK + commit) if commit and not prefix.startswith(MARK) else (commit or ""), run)
+
+def find(history, message):
+    """Index of the newest deployment carrying exactly this note, or None."""
+    for i in range(len(history) - 1, -1, -1):
+        if history[i].get("message") == message: return i
+    return None
+
+def settle(cf, message, prior):
+    """After a promotion, whatever its answer said: read production and work out what actually happened.
+    Returns (state, facts). state: 'missing' (no deployment carries our note), 'overwrote' (ours happened, but a deployment
+    we never saw sits between the one we expected and ours: we replaced a newer release), 'found' (ours happened right
+    after the one we expected). Whether ours is STILL live is decided by the ownership reads that follow."""
+    hist = cf.history(); act = cf.active() or {}
+    i = find(hist, message)
+    if i is None: return "missing", {"live": act.get("deployment"), "live_version": act.get("version")}
+    mine = hist[i]; f = {"deployment": mine.get("deployment"), "live": act.get("deployment"), "live_version": act.get("version")}
+    j = next((k for k in range(len(hist)) if hist[k].get("deployment") == prior), None)
+    if prior is not None and j is not None and j < i - 1: f["overwrote"] = [h.get("deployment") for h in hist[j + 1:i]]
+    if f.get("overwrote"): return "overwrote", f
+    return "found", f
+
+def owned(cf, deployment):
+    act = cf.active() or {}; return act.get("deployment") == deployment, act
+
 def healthy(exp, cf, version, before, status=http_status):
     bad = []
     act = cf.active()
@@ -162,41 +208,72 @@ def healthy(exp, cf, version, before, status=http_status):
         if s != h["expect"]: bad.append("%s answered %s, expected %s" % (h["url"].split("/", 3)[-1], s, h["expect"]))
     return bad
 
+def restore(exp, cf, rec, target, message, prior, before, status, err=None):
+    """Promote `target` back (already requested by the caller) and prove it. Returns (result, code, why)."""
+    rec["steps"].append("asked to return to " + target + (" (answer: %s)" % err if err else ""))
+    state, f = settle(cf, message, prior)
+    rec.update({k: v for k, v in f.items() if k in ("superseded_by", "overwrote")})
+    if state == "missing": return "needs-a-person", 4, "returning to %s was %s but did not happen: %s is still live, not the earlier version. Production was read back to check" % (target, "answered with an error" if err else "accepted by the provider", f.get("live_version"))
+    if state == "overwrote": return "needs-a-person", 4, "the return to %s overwrote a newer deployment (%s) that landed in the moment before it. Cloudflare has no conditional promotion, so this window cannot be closed by reading first. Nothing more was done automatically" % (target, ", ".join(map(str, f["overwrote"])))
+    bad = healthy(exp, cf, target, before, status)
+    ok_now, act = owned(cf, f["deployment"])
+    if not ok_now: rec["superseded_by"] = act.get("deployment"); return "superseded", 4, "deployment %s went live while the return to %s was being checked" % (act.get("deployment"), target)
+    if bad: return "needs-a-person", 4, "%s is live again but is not healthy: %s" % (target, "; ".join(bad))
+    rec["steps"].append("confirmed " + target + " live, settings unchanged, health addresses answering")
+    return None, None, None
+
 def deploy(exp, commit, git, gh, cf, audit, approved=False, first_run=False, check=node_check, status=http_status, wait=time.sleep):
-    rec = {"action": "deploy", "at": int(time.time()), "commit": commit, "result": "refused", "steps": []}
+    run = run_id()
+    rec = {"action": "deploy", "at": int(time.time()), "commit": commit, "run": run, "result": "refused", "steps": []}
     def done(result, code, why=None):
         rec["result"] = result; rec["why"] = why; audit(rec); return code
     try:
         modules, R, facts = plan(exp, commit, git, gh, cf, check, first_run); rec["facts"] = facts
         if not approved: R.append(("not-approved", "this run was not started through the approval environment"))
         if R: rec["refusals"] = R; return done("refused", 2, R[0][1])
-        before = facts["before"]; prev = (before or {}).get("version")
+        before = facts["before"] or {}; prev = before.get("version"); prior = before.get("deployment")
+        msg = note(MARK + commit, None, run)
         version = cf.upload(modules, {"main_module": exp["main_module"], "compatibility_date": exp["compatibility_date"], "keep_bindings": exp["keep_kinds"], "annotations": {"workers/message": MARK + commit}})
         if not version: return done("refused", 2, "the upload returned no version")
         rec["steps"].append("uploaded " + version); rec["version"] = version; rec["previous_version"] = prev
         # nothing is live yet. Look again: is this still main's newest commit, and has anyone else deployed meanwhile?
         if git.main_head() != commit: return done("abandoned", 2, "main moved while this run was working; the uploaded version was not promoted")
-        if (cf.active() or {}).get("deployment") != (before or {}).get("deployment"): return done("abandoned", 2, "another deploy happened while this run was working; the uploaded version was not promoted")
-        try: cf.promote(version, MARK + commit)
-        except Exception as e:
-            # the answer was lost. Ask what production is serving before deciding anything
-            if (cf.active() or {}).get("version") != version: return done("interrupted", 2, "the promotion did not happen (%s); production is unchanged" % type(e).__name__)
-        rec["steps"].append("promoted")
+        if (cf.active() or {}).get("deployment") != prior: return done("abandoned", 2, "another deploy happened while this run was working; the uploaded version was not promoted")
+        err = None
+        try: cf.promote(version, msg)
+        except Exception as e: err = type(e).__name__
+        # whatever the answer said, read production and find this run's own deployment by its mark
+        state, f = settle(cf, msg, prior)
+        if state == "missing":
+            if f.get("live") == prior: return done("interrupted", 2, "the promotion did not happen (%s); production was read back and is unchanged" % (err or "the provider accepted it but nothing changed"))
+            rec["superseded_by"] = f.get("live"); return done("superseded", 4, "the promotion did not take effect and deployment %s went live meanwhile; nothing was done" % f.get("live"))
+        rec["deployment"] = f["deployment"]; rec["steps"].append("promoted as deployment %s" % f["deployment"] + (" (answer lost: %s)" % err if err else ""))
+        if state == "overwrote": rec["overwrote"] = f["overwrote"]; return done("needs-a-person", 4, "this run's promotion overwrote a newer deployment (%s) that landed after the second look. Cloudflare has no conditional promotion. Nothing more was done automatically" % ", ".join(map(str, f["overwrote"])))
+        mine = f["deployment"]; bad = []
         for _ in range(3):
             bad = healthy(exp, cf, version, facts["live_bindings"], status)
-            if not bad: return done("deployed", 0)
+            # read AFTER the round: success is claimed only if this run's own deployment was still the live one once
+            # every probe had answered. After the last failing round this is also the last read before any put-back
+            ok_after, act = owned(cf, mine)
+            if not ok_after: rec["superseded_by"] = act.get("deployment"); return done("superseded", 4, "deployment %s went live during this run's health checks; no success is claimed and nothing is put back" % act.get("deployment"))
+            if not bad: rec["steps"].append("verified: own deployment still live after every probe had answered"); return done("deployed", 0)
             wait(5)
         rec["steps"].append("failed after promotion: " + "; ".join(bad))
         if not prev: return done("needs-a-person", 4, "the new version failed its checks and there is no earlier version to return to")
-        try: cf.promote(prev, PUT_BACK); rec["steps"].append("put back " + prev)
-        except Exception as e: return done("needs-a-person", 4, "the new version failed its checks and putting the earlier one back was refused: " + type(e).__name__)
+        # the read just above found this run's deployment still live; anything landing from here to the promotion below
+        # is the window Cloudflare gives no way to close. restore() finds it afterwards from the history
+        pmsg = note(PUT_BACK, commit_of(before.get("message")), run); err = None
+        try: cf.promote(prev, pmsg)
+        except Exception as e: err = type(e).__name__
+        result, code, why = restore(exp, cf, rec, prev, pmsg, mine, facts["live_bindings"], status, err)
+        if result: return done(result, code, why)
         return done("put-back", 3, "; ".join(bad))
     except Refuse as e: return done("refused" if not rec["steps"] else "needs-a-person", 2 if not rec["steps"] else 4, e.msg)
     except Exception as e:
         # an interruption. If nothing was promoted, production is untouched; otherwise a person must look
-        return done("interrupted" if "promoted" not in rec["steps"] else "needs-a-person", 2 if "promoted" not in rec["steps"] else 4, type(e).__name__)
+        promoted = any(s.startswith(("promoted", "asked to return")) for s in rec["steps"])
+        return done("interrupted" if not promoted else "needs-a-person", 2 if not promoted else 4, type(e).__name__ + (": production could not be read after promotion, so nothing was put back" if promoted else ""))
 
-PUT_BACK, ROLLED = "clubfm-put-back", "clubfm-rollback"
 def verified_versions(history):
     """Versions this tool made live and did not have to take back: the only ones a rollback may return to."""
     good = set()
@@ -206,18 +283,30 @@ def verified_versions(history):
         if h["message"].startswith((PUT_BACK, ROLLED)): good.add(h["version"])
     return good
 
-def rollback(exp, to, cf, audit, approved=False, status=http_status):
-    rec = {"action": "rollback", "at": int(time.time()), "to": to, "result": "refused"}
+def rollback(exp, to, cf, audit, approved=False, status=http_status, expect_active=None):
+    run = run_id()
+    rec = {"action": "rollback", "at": int(time.time()), "to": to, "run": run, "expect_active": expect_active, "result": "refused", "steps": []}
     def done(result, code, why=None): rec["result"] = result; rec["why"] = why; audit(rec); return code
     if not approved: return done("refused", 2, "this run was not started through the approval environment")
     if cf.worker != exp["worker"]: return done("refused", 2, "the target is not the Club FM server")
     if cf.visible_workers() != [exp["worker"]]: return done("refused", 2, "the credential must see exactly one server, the Club FM server")
-    if to not in verified_versions(cf.history()): return done("refused", 2, "that version is not one this tool made live and kept")
+    if not expect_active: return done("refused", 2, "say which version you believe is live now (--expect-active); a rollback is never based on unstated information")
+    hist = cf.history()
+    if to not in verified_versions(hist): return done("refused", 2, "that version is not one this tool made live and kept")
     try:
-        before = sorted((b["name"], b["kind"]) for b in cf.settings()["bindings"]); cf.promote(to, ROLLED)
-    except Exception as e: return done("refused", 2, "the provider would not return to that version (%s). Production is unchanged" % type(e).__name__)
-    bad = healthy(exp, cf, to, before, status)
-    return done("rolled-back", 0) if not bad else done("needs-a-person", 4, "; ".join(bad))
+        act = cf.active() or {}
+        if expect_active not in (act.get("version"), act.get("deployment")): return done("refused", 2, "production has moved since you looked: %s is live, not %s. Nothing was changed" % (act.get("version"), expect_active))
+        before = sorted((b["name"], b["kind"]) for b in cf.settings()["bindings"])
+        src = next((h["message"] for h in reversed(hist) if h["version"] == to and commit_of(h["message"])), "")
+        rmsg = note(ROLLED, commit_of(src), run); err = None
+        try: cf.promote(to, rmsg)
+        except Exception as e: err = type(e).__name__
+        result, code, why = restore(exp, cf, rec, to, rmsg, act.get("deployment"), before, status, err)
+        if result == "needs-a-person" and err and owned(cf, act.get("deployment"))[0] and find(cf.history(), rmsg) is None:
+            return done("refused", 2, "the provider would not return to that version (%s). Production was read back and is unchanged" % err)
+        if result: return done(result, code, why)
+        return done("rolled-back", 0)
+    except Exception as e: return done("needs-a-person", 4, type(e).__name__ + ": production could not be read; check what is live before doing anything else")
 
 def main(a):
     if not a or a[0] not in ("plan", "deploy", "rollback"): print(__doc__); return 2
@@ -233,7 +322,7 @@ def main(a):
     tok, acct = os.environ.get("CLOUDFLARE_API_TOKEN"), os.environ.get("CLOUDFLARE_ACCOUNT_ID")
     if not tok or not acct: print("no credential in this environment: nothing was attempted"); return 2
     cf = Cloudflare(acct, tok, exp["worker"]); approved = os.environ.get("DEPLOY_APPROVED") == "environment:" + exp["approval_environment"]
-    if a[0] == "rollback": return rollback(exp, arg("--to"), cf, audit, approved)
+    if a[0] == "rollback": return rollback(exp, arg("--to"), cf, audit, approved, expect_active=arg("--expect-active"))
     return deploy(exp, arg("--commit"), git, GitHub(os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_TOKEN", "")), cf, audit, approved, "--first-run" in a)
 
 if __name__ == "__main__":

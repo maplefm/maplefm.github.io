@@ -24,6 +24,10 @@ on:
         description: "For rollback: the version id to return to"
         required: false
         type: string
+      expect_active:
+        description: "For rollback: the version id you believe is live right now. Refused if production has moved since"
+        required: false
+        type: string
       first_run:
         description: "Only for the very first deploy, when production carries no commit record yet"
         required: false
@@ -42,7 +46,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4, as read on Dec 15 2026; re-check before use
         with: { ref: main, fetch-depth: 0, persist-credentials: false }
       - name: The rehearsal still passes on this copy of the tool
-        run: python3 tests/workerdeploy.py | tail -1
+        run: |
+          python3 tests/workerdeploy.py | tail -1
+          python3 tests/workerdeploy_races.py | tail -1
       - name: Plan (no credential, nothing changes)
         if: inputs.action != 'rollback'
         env:
@@ -67,10 +73,11 @@ jobs:
           ACTION: ${{ inputs.action }}
           COMMIT: ${{ inputs.commit }}
           VERSION: ${{ inputs.version }}
+          EXPECT: ${{ inputs.expect_active }}
           FIRST: ${{ inputs.first_run }}
         run: |
           if [ "$ACTION" = rollback ]; then
-            python3 tools/workerdeploy.py rollback --to "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+            python3 tools/workerdeploy.py rollback --to "$VERSION" --expect-active "$EXPECT" | tee -a "$GITHUB_STEP_SUMMARY"
           elif [ "$FIRST" = true ]; then
             python3 tools/workerdeploy.py deploy --commit "$COMMIT" --first-run | tee -a "$GITHUB_STEP_SUMMARY"
           else

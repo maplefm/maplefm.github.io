@@ -4,6 +4,8 @@ import os, sys, json, copy, subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import workerdeploy as W
+def _no_network(*a, **k): raise RuntimeError("a request was attempted")
+W.urllib.request.urlopen = _no_network                  # Dec 18: blocked from the first line, not only from case 13 on
 log, fails = [], []
 def ok(name, cond, detail=""):
     log.append(("ok  " if cond else "FAIL") + " " + name + ("" if cond else "  " + str(detail)[:400]))
@@ -36,9 +38,9 @@ class FCF:
         self.other = {"fieldbook-tracker": "untouched"}; self.hook = {}; self.notes = {}
     def visible_workers(self): self.calls.append("list"); return sorted(self.sees)
     def settings(self): self.calls.append("settings"); return {"bindings": [{"name": b["name"], "kind": b["kind"]} for b in self.b], "compatibility_date": self.date, "compatibility_flags": list(self.flags)}
-    def active(self):
-        d, vs = self.deps[-1]; return {"deployment": d, "version": vs[0] if len(vs) == 1 else None, "message": self.versions[vs[0]]["msg"]}
-    def history(self): return [{"version": vs[0], "message": self.notes.get(d, self.versions[vs[0]]["msg"])} for d, vs in self.deps]
+    def active(self):                                    # the live DEPLOYMENT's note, as the real adapter reads it (Dec 18: was the version's)
+        d, vs = self.deps[-1]; return {"deployment": d, "version": vs[0] if len(vs) == 1 else None, "message": self.notes.get(d, self.versions[vs[0]]["msg"])}
+    def history(self): return [{"deployment": d, "version": vs[0], "message": self.notes.get(d, self.versions[vs[0]]["msg"])} for d, vs in self.deps]
     def upload(self, modules, meta):
         self.calls.append("upload"); self.meta = meta
         if self.hook.get("upload") == "error": raise ConnectionError("dropped")
@@ -133,8 +135,13 @@ ok("8 unverified expectation: one unconfirmed kind is enough to refuse", code ==
 code, rec, cf = run(git=FGit(mods={C["c2"]: dict(MODS, **{"market.js": "export function a(k) { return globalThis.x; }\nexport const z = (env) => env.NOT_LISTED;\n"})}))
 ok("8 code needs a setting the expectation does not list: refused", code == 2 and "code-needs-unlisted" in reasons(rec) and untouched(cf), rec)
 # 9. verification fails after promotion
-code, rec, cf = run(status=lambda u: 500)
+def broken_v1(cfx):                                     # Dec 18: health fails only while the new version is live, as a broken release would
+    return lambda u: 500 if cfx.active()["version"] == "v1" else (200 if u.endswith("/me") else 403)
+cf9 = FCF(); code, rec, cf = run(cf=cf9, status=broken_v1(cf9))
 ok("9 failed verification: the earlier version is put back, exit 3", code == 3 and rec["result"] == "put-back" and cf.active()["version"] == "v0", rec)
+ok("9 failed verification: the put-back is read back and confirmed before it is reported", any(s.startswith("confirmed v0 live") for s in rec["steps"]), rec["steps"])
+code, rec, cf = run(status=lambda u: 500)
+ok("9 failed verification: if the earlier version is back but still unhealthy, it says so and asks for a person, exit 4", code == 4 and rec["result"] == "needs-a-person" and cf.active()["version"] == "v0" and "not healthy" in rec["why"], rec)
 ok("9 failed verification: the failed version is kept, not deleted", "v1" in cf.versions)
 ch = FCF()
 def drift(u): ch.b.append({"name": "APPEARED", "kind": "secret_text"}) if not any(b["name"] == "APPEARED" for b in ch.b) else None; return 200 if u.endswith("/me") else 403
@@ -145,7 +152,8 @@ def settings():
     return orig()
 ch.settings = settings
 code, rec, cf = run(cf=ch)
-ok("9 failed verification: settings that changed during the deploy count as a failure and it is put back", code == 3 and cf.active()["version"] == "v0", rec)
+ok("9 failed verification: settings that changed during the deploy count as a failure and it is put back", cf.active()["version"] == "v0" and any(s.startswith("asked to return to v0") for s in rec["steps"]), rec)
+ok("9 failed verification: and because the settings still differ afterwards, it asks for a person, exit 4", code == 4 and rec["result"] == "needs-a-person" and "settings" in rec["why"], rec)
 nb = FCF(); nb.hook["promote_back"] = "refuse"
 code, rec, cf = run(cf=nb, status=lambda u: 500)
 ok("9 failed verification: if putting it back is refused, it stops and asks for a person, exit 4", code == 4 and rec["result"] == "needs-a-person", rec)
@@ -162,22 +170,24 @@ ok("10 interrupted: a promotion whose answer was lost is found by asking product
 # 11 and 12. rollback
 good = lambda u: 200 if u.endswith("/me") else 403
 code, rec, cf = run(); out = []
-code = W.rollback(EXP, "v0", cf, out.append, approved=True, status=good)
+code = W.rollback(EXP, "v0", cf, out.append, approved=True, status=good, expect_active="v1")
 ok("11 rollback: back to the earlier version this tool had made live, verified, exit 0", code == 0 and out[-1]["result"] == "rolled-back" and cf.active()["version"] == "v0", out)
-code = W.rollback(EXP, "v1", cf, out.append, approved=True, status=good)
+code = W.rollback(EXP, "v1", cf, out.append, approved=True, status=good, expect_active="v0")
 ok("11 rollback: and forward again to the newer verified one", code == 0 and cf.active()["version"] == "v1", out)
-code = W.rollback(EXP, "v7", cf, out.append, approved=True)
+code = W.rollback(EXP, "v7", cf, out.append, approved=True, expect_active="v1")
 ok("12 unsupported rollback: a version this tool never made live is refused", code == 2 and out[-1]["result"] == "refused" and cf.active()["version"] == "v1", out)
 code, rec, cfx = run(status=lambda u: 500); out = []
-code = W.rollback(EXP, "v1", cfx, out.append, approved=True, status=good)
+code = W.rollback(EXP, "v1", cfx, out.append, approved=True, status=good, expect_active="v0")
 ok("12 unsupported rollback: a version that failed its checks and was taken back can never be returned to", code == 2 and cfx.active()["version"] == "v0", (out, cfx.history()))
 code, rec, cf = run(); cf.hook["promote"] = "refuse"; out = []
-code = W.rollback(EXP, "v0", cf, out.append, approved=True)
+code = W.rollback(EXP, "v0", cf, out.append, approved=True, expect_active="v1")
 ok("12 unsupported rollback: when the provider refuses, production is unchanged and it says so", code == 2 and "unchanged" in out[-1]["why"] and cf.active()["version"] == "v1", out)
-code = W.rollback(EXP, "v0", cf, out.append, approved=False)
+code = W.rollback(EXP, "v0", cf, out.append, approved=False, expect_active="v1")
 ok("12 rollback: refused without approval", code == 2 and cf.active()["version"] == "v1")
-cf.hook = {}; cf.sees = ["clubfm-accounts", "fieldbook-tracker"]
 code = W.rollback(EXP, "v0", cf, out.append, approved=True)
+ok("12 rollback: refused when the operator does not state which version is live (Dec 18)", code == 2 and "expect-active" in out[-1]["why"] and cf.active()["version"] == "v1", out[-1])
+cf.hook = {}; cf.sees = ["clubfm-accounts", "fieldbook-tracker"]
+code = W.rollback(EXP, "v0", cf, out.append, approved=True, expect_active="v1")
 ok("12 rollback: refused when the credential reaches another server", code == 2 and cf.active()["version"] == "v1")
 # 13. the wrong target
 code, rec, cf = run(cf=FCF(worker="fieldbook-tracker", sees=("fieldbook-tracker",)))
