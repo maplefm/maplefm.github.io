@@ -762,7 +762,8 @@ def build(world, guide, summary, notes, out):
             RANK = json.load(open(rf, encoding="utf-8")).get("builds") or {}
     except Exception as e:  # noqa: BLE001
         print("training ranks unavailable:", e)
-    BY_FAM = {"Beginner": ["Beginner"], "Warrior": ["Warrior", "Fighter", "Page", "Spearman"], "Magician": ["Magician", "Fire Poison Wizard", "Ice Lightning Wizard", "Cleric"],
+    BY_FAM = {"Beginner": ["Beginner (Maple Island)", "Beginner"],   # the island's own list first; the Beginner list leaves the island out
+               "Warrior": ["Warrior", "Fighter", "Page", "Spearman"], "Magician": ["Magician", "Fire Poison Wizard", "Ice Lightning Wizard", "Cleric"],
               "Bowman": ["Bowman", "Hunter", "Crossbowman"], "Thief": ["Thief (claw)", "Thief (dagger)", "Assassin", "Bandit", "Sindit"]}
     # hybrid builds (trainrank.cjs): shown on the class pages only, so the level pages stay one list per job
     HYBRIDS = {"Warrior": ["Warrior (dexless)", "Dexless Fighter", "Dexless Page", "Dexless Spearman"],

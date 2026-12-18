@@ -383,26 +383,41 @@
       return out;
     }
 
+    // Maple Island, the starting island. In world.json one boat leaves it (Southperry to Lith Harbor, "boats"), no portal
+    // or boat leads back, and every 1st job instructor stands on Victoria Island. So a character with a job has left for
+    // good, and so has a Beginner who says so. Map ids: the island's are under 10,000,000 in the Classic World files
+    // (1 to 1021 today); tests/maple-island.cjs fails if the region names and the ids ever disagree.
+    function onMapleIsland(m) { return !!m && (m.region === "Maple Island" || (m.id > 0 && m.id < 10000000)); }
+    // where this character can be: "island" (a Beginner who says they are still on Maple Island) or "left". Unknown counts
+    // as left, so the island never shows up in normal progression by default; it has its own list (o.island === true).
+    function islandState(b, o) {
+      var fam = (JOBS[b.job] || JOBS.Beginner).fam;
+      return fam === "Beginner" && o && o.island === true ? "island" : "left";
+    }
     // every training map near the level, ranked by EXP an hour. Maps that fail the bar come back in "skip" with why.
     // Not training spots: towns, boss rooms and quest maps (a boss or a test monster spawns there).
+    // o.island: true for a Beginner still on Maple Island (ranks only the island's maps, at any level), else the island's
+    // maps never enter the ranking. The result says which it did (island) and how many island maps it left out (offIsland).
     function rankMaps(b, W, o) {
-      o = o || {}; var L = b.lv, fit = [], skip = [];
+      o = o || {}; var L = b.lv, fit = [], skip = [], where = islandState(b, o), off = 0;
       // maps no portal leads to are only reached through an NPC (party quest stages, quest rooms): not training spots
       if (!W.__inc) { W.__inc = {}; Object.keys(W.maps).forEach(function (p) { (W.maps[p].portals || []).forEach(function (x) { if (x[0] !== p) W.__inc[x[0]] = 1; }); }); }
       Object.keys(W.maps).forEach(function (pg) {
         var m = W.maps[pg]; if (m.type === "Town" || !m.mobs || !m.mobs.length || !W.__inc[pg]) return;
+        // reachability comes before any EXP, meso or potion number: the island's maps for an island Beginner, none for anyone else
+        var isl = onMapleIsland(m); if (isl !== (where === "island")) { if (isl) off++; return; }
         // a map with no way out (the Subway Depots past the Kerning jump quests) isn't a place to train: no potions, no leaving
         if (m.portals && !m.portals.some(function (x) { return x[0] !== pg; })) return;
         if (m.mobs.some(function (x) { var mb = W.mobs[x[0]]; return !mb || mb.boss || mb.lv >= 150 || !mb.hp; })) return;
         var n = 0, lv = 0; m.mobs.forEach(function (x) { var mb = W.mobs[x[0]]; n += x[1]; lv += mb.lv * x[1]; }); lv /= n;
-        if (lv < L - (o.below || 15) || lv > L + (o.above || 10)) return;
+        if (where !== "island" && (lv < L - (o.below || 15) || lv > L + (o.above || 10))) return;   // the island has only 15 maps: all of them
         var h = mapHour(b, m, W.mobs); if (!h) return; h.pg = pg; h.m = m; h.lv = lv;
         (h.fit ? fit : skip).push(h);
       });
       fit.sort(function (a, c) { return c.eph - a.eph; });
       // past the highest maps in the game, look further down rather than show nothing
-      if (!fit.length && !o.below) return rankMaps(b, W, { below: 35, above: o.above });
-      return { fit: fit, skip: skip };
+      if (!fit.length && !o.below && where !== "island") return rankMaps(b, W, { below: 35, above: o.above, island: o.island });
+      return { fit: fit, skip: skip, island: where, offIsland: off };
     }
     // a few words on why a map suits this build
     function why(h) {
@@ -414,7 +429,7 @@
       return a + el + (r.hc < 1 ? " · " + Math.round(r.hc * 100) + "% hit" : "") + " · " + h.all + " spawns" + (h.capped ? " · respawn-limited" : "") + (slow ? " · watch for " + slow : "");
     }
 
-    return { calFromRuns: calFromRuns, setWalkCal: setWalkCal, WALKCAL: WALKCAL, BLOCK: BLOCK, JOBS: JOBS, BUILDS: BUILDS, buildTypes: buildTypes, isSwap: isSwap, baseType: baseType, jobName: jobName, typical: typical, mapHour: mapHour, rankMaps: rankMaps, why: why, HIT_BAR: HIT_BAR, KILL_BAR: KILL_BAR, HIT_BAR: HIT_BAR, KILL_BAR: KILL_BAR, typicalSkills: typicalSkills, acc: acc, attacks: attacks, onMob: onMob, best: best,
+    return { calFromRuns: calFromRuns, setWalkCal: setWalkCal, WALKCAL: WALKCAL, BLOCK: BLOCK, JOBS: JOBS, BUILDS: BUILDS, buildTypes: buildTypes, isSwap: isSwap, baseType: baseType, jobName: jobName, typical: typical, mapHour: mapHour, rankMaps: rankMaps, onMapleIsland: onMapleIsland, islandState: islandState, why: why, HIT_BAR: HIT_BAR, KILL_BAR: KILL_BAR, HIT_BAR: HIT_BAR, KILL_BAR: KILL_BAR, typicalSkills: typicalSkills, acc: acc, attacks: attacks, onMob: onMob, best: best,
       hitChance: hitChance, accNeeded: accNeeded, elemMult: elemMult, gapMult: gapMult, actionMs: actionMs, FRAMES: FRAMES, weaponAt: weaponAt, swapLevel: swapLevel, skill: sk };
   }
 
