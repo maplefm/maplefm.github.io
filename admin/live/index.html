@@ -93,8 +93,16 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   // equipment rows with no stats read, per tool and per scanner (tools/health.py, hourly from the pump). The per-scanner
   // detail is private since Dec 18 2026: read through the owner-only server route, never the public file
   function unread() {
-    fetch("https://api.maplefm.gg/admin/health", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (h) {
+    // a failed answer says why: signed out (401/403), the server route not there yet (404, before the Worker deploy),
+    // or the server not answering; only an answer with no counts reads as "not checked"
+    fetch("https://api.maplefm.gg/admin/health", { credentials: "include", cache: "no-store" }).then(function (r) {
+      if (r.ok) return r.json();
+      return { _why: r.status === 401 || r.status === 403 ? "Sign in as the owner to see unread equipment stats."
+        : r.status === 404 ? "The server's health route isn't there yet (server update not deployed). Counts as not checked."
+        : "The server didn't answer the health request (" + r.status + "). Counts as not checked." };
+    }).catch(function () { return { _why: "The server couldn't be reached. Counts as not checked." }; }).then(function (h) {
       var box = $("unread"); box.textContent = "";
+      if (h && h._why) { box.appendChild(el("div", "empty f-away", h._why)); return; }
       var u = h && h.unread;
       if (!u) { box.appendChild(el("div", "empty f-away", "The health file has no equipment counts yet. Counts as not checked.")); return; }
       var bar = (h.bars && h.bars.unread) || 0.5, min = (h.bars && h.bars.min_eq) || 20, pc = function (x) { return x == null ? "–" : Math.round(x * 100) + "%"; };
