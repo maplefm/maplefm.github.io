@@ -762,7 +762,7 @@ def build(world, guide, summary, notes, out):
             RANK = json.load(open(rf, encoding="utf-8")).get("builds") or {}
     except Exception as e:  # noqa: BLE001
         print("training ranks unavailable:", e)
-    BY_FAM = {"Beginner": ["Beginner (Maple Island)", "Beginner"],   # the island's own list first; the Beginner list leaves the island out
+    BY_FAM = {"Beginner": ["Beginner", "Beginner (Maple Island)"],   # the Beginner list leaves the island out; the island's own list after it, for players still there
                "Warrior": ["Warrior", "Fighter", "Page", "Spearman"], "Magician": ["Magician", "Fire Poison Wizard", "Ice Lightning Wizard", "Cleric"],
               "Bowman": ["Bowman", "Hunter", "Crossbowman"], "Thief": ["Thief (claw)", "Thief (dagger)", "Assassin", "Bandit", "Sindit"]}
     # hybrid builds (trainrank.cjs): shown on the class pages only, so the level pages stay one list per job
@@ -777,7 +777,8 @@ def build(world, guide, summary, notes, out):
         if not top and any(key in v for v in HYBRIDS.values()) and str(L) in ((RANK.get(key) or {}).get("levels") or {}):
             return f'<h3>{E(key)}</h3><p class="note">Nothing near level {L} passes the bar for this build in typical gear.</p>'
         if not top: return ""
-        return (f'<h3>{E(key)} <small class="note">· {E(atk)}</small></h3><ol>' +
+        isl = '<p class="note">Only if you haven\'t sailed from Southperry yet: once you leave Maple Island you can\'t go back.</p>' if key == "Beginner (Maple Island)" else ""
+        return (f'<h3>{E(key)} <small class="note">· {E(atk)}</small></h3>{isl}<ol>' +
                 "".join(f'<li>{mnav(p)} <small>· {fmt(e)} EXP an hour (est.) · {E(w)}</small></li>' for p, e, k, w in top) + "</ol>")
     def keys_at(L, fams=None):
         out = []
