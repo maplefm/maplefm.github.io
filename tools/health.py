@@ -11,6 +11,7 @@ Scanner names are already public (ranks, Earn), so the file is safe to publish; 
 The watchdog turns flags into an admin alert.
 """
 import json, os, re, sys, time, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog; quietlog.install()   # public job logs: no exception messages
 
 BARS = {"unread": 0.50,      # equipment rows with no stats read; over half means the scanner isn't hovering (Nov 30 2026)
         "min_eq": 20,        # only judge a scanner's equipment reads with this many equipment rows in 24 hours
@@ -221,8 +222,7 @@ def main():
     unread = {"eq24": eq_all, "equnread24": un_all, "rate24": round(un_all / eq_all, 3) if eq_all else None, "tools": TOOLS}
     json.dump({"at": int(now * 1000), "bars": BARS, "current": cur.get("version"), "scanners": S, "stream": stream, "unread": unread,
                "drops": dict(sorted(drops.items())[-7:]), "rejects": rej, "flags": flags}, open(out, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
-    print("scanner health:", len(S), "scanners,", len(flags), "flags")
-    for f in flags: print(" ", f)
+    print("scanner health:", len(S), "scanners,", len(flags), "flags")   # counts only: job logs are public
 
 
 if __name__ == "__main__":

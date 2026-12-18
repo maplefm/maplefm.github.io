@@ -26,6 +26,7 @@ if the week's total would still pass the budget, the rate scales down for that w
 holds, and the page says so.
 """
 import sys, os, re, json, glob, datetime, collections
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog; quietlog.install()   # public job logs: no exception messages
 from zoneinfo import ZoneInfo
 try:
     from zoneinfo import ZoneInfo
@@ -466,4 +467,4 @@ if __name__ == "__main__":
                "weeks": weeks, "balances": bal}, open(out, "w", encoding="utf-8"), separators=(",", ":"))
     w = weeks[0]
     print("week of %s: %d contributors, %d credits" % (w["start"], len(w["rows"]), w["math"]["total_credits"]))
-    for r in w["rows"][:8]: print("  %-18s %7.1f credits  %4d verified %4d self %4d dropped %3d h  $%.2f %s" % (r["name"], r["credits"], r["verified"], r["self"], r["dropped"], r["hours"], r["pays"], ", ".join(r["flags"])))
+    print("  %d contributors flagged for a look" % sum(1 for r in w["rows"] if r.get("flags")))   # counts only: job logs are public

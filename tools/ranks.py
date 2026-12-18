@@ -4,6 +4,7 @@ Per scanner and per day (Eastern): sales caught, shops opened, rows read. A day 
 bigger of the old and new counts, so a file that has trimmed its old days never lowers anyone.
 """
 import sys, os, json, datetime
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog; quietlog.install()   # public job logs: no exception messages
 try:
     from zoneinfo import ZoneInfo
     ET = ZoneInfo("America/New_York")     # Eastern with daylight time: a day starts at local midnight all year
