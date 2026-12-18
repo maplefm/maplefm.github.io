@@ -1,7 +1,8 @@
 // Club FM training model (Dev Cycle 1, Dec 2026): eligibility first, then combat, EXP, money and ranking modes.
 //   var model = TrainModel.create({ world, skills, mobs, itemdb, prices: { windia, zenith }, runs, engine, expTable });
 //   model.evaluate(character, options)  -> clubfm.training.result/1 (docs/training/README.md, schema in tools/training/)
-//   model.plan(character, target, objective) -> a level-by-level route
+//   model.plan(character, target, objective) -> clubfm.training.plan/2: a level-by-level route with money simulated
+//   model.plan_best(character, target) -> the fastest route that never runs out of money (needs an EXP table)
 // Nothing here fetches: the caller passes the data in, so the page, the static builders and the tests share one model.
 // Every number says where it comes from (provenance ids, tools/training/provenance.json). What no approved source gives
 // is null with a reason in "unavailable", never a guess. Combat still runs on the legacy formulas in classic-dmg.js:
@@ -9,7 +10,7 @@
 // (provenance "legacy-combat") until measured replacements exist (docs/training/formula-provenance.md).
 (function (root) {
   "use strict";
-  var SCHEMA = "clubfm.training.result/1", CALC = "train-model/0.1.0";
+  var SCHEMA = "clubfm.training.result/2", PLAN_SCHEMA = "clubfm.training.plan/2", CALC = "train-model/0.2.0";
   // assumptions, each named and shown: change one here and every number that uses it moves (tests check the plumbing)
   var ASSUME = {
     carry_potions: 200,          // potions a player carries out: a restock trip every this many
@@ -17,9 +18,11 @@
     conservative_supply: 0.6,    // conservative EXP: share of the respawn supply one player gets (sustainable uses the engine's 0.8)
     min_sales_for_market: 3,     // fewer recent sales than this: market value unknown, not counted
     rare_pct: 1,                  // a drop rarer than this percent counts as a jackpot, not income
-    min_income_coverage: 0.5,
+    min_income_coverage: 0.5,    // net mesos is stated only when measured meso drops AND measured drop rates each cover this share of kills
     play_hours_per_day: 4,       // market cap: the board's sales a day are shared over this many hours of one player's farming
-    stale_price_hours: 12,       // prices older than this (by the summary's own time): market income withheld    // net mesos is stated only when measured meso drops cover this share of kills
+    stale_price_hours: 12,       // prices older than this (by the summary's own time): market income withheld
+    arrow_price_per_arrow: true, // wiki shop prices for arrows are per arrow (1-2 mesos); stars are per set and stay unknown
+    restock_return_scroll: true, // each supply cycle ends with one Return Scroll - Nearest Town (400, wiki shop price) to go restock
     starter_weapon_steps: 1,     // starter preset: this many weapon steps below the best clean shop weapon
     well_watk: 6, well_acc: 10   // well-equipped preset: +6 weapon or magic attack (three successful 60% scrolls), +10 accuracy from gear
   };
@@ -42,6 +45,13 @@
     ((opt.itemdb && opt.itemdb.items) || []).forEach(function (r) { if (r && r[0] && !(r[0] in NPC)) NPC[r[0]] = r[6] || 0; });
     // world -> item -> board row, reduced to what valuation needs. Public summaries only (the members' hold is already
     // applied to them); never pass a members' summary. Valuation rules agreed with thread 03 (dev-cycle-1/03/A-market).
+    // NPC shop prices from the item guide (wiki shop pages, CC BY-NC-SA, item.s = [[npc, town, price, note, npc id]]):
+    // item -> { price: cheapest shop, unit: the price is per piece }. Arrows are taken as priced per arrow (an assumption,
+    // ASSUME.arrow_price_per_arrow: the wiki lists them at 1-2 mesos). Throwing stars are sold as a set and recharged;
+    // the set size and recharge price are not in approved data, so their per-throw cost stays unknown (unit false).
+    var SHOP = {};
+    var GI = (opt.shops && opt.shops.items) || {};
+    Object.keys(GI).forEach(function (n) { var e = GI[n], s = e && e.s; if (!Array.isArray(s) || !s.length) return; var p = Math.min.apply(null, s.map(function (x) { return x[2]; }).filter(function (x) { return typeof x === "number" && x > 0; })); if (isFinite(p)) SHOP[n] = { price: p, unit: ASSUME.arrow_price_per_arrow && /Arrows for (Bows|Crossbows)$/.test(n) }; });
     var PRICES = {};
     Object.keys(opt.prices || {}).forEach(function (w) {
       var P = PRICES[w] = {}, d = opt.prices[w]; if (!d) { PRICES[w] = null; return; }
@@ -132,6 +142,8 @@
     }
 
     // ---------------------------------------------------------------- one map
+    // Money rule (Dev Cycle 2): a figure that rests on something unknown is null, never 0. A total is null when any part
+    // of it is null. A partial figure (what is known so far) is kept apart under its own name and never ranked as a total.
     function mapResult(b, ch, h, acc, world, fam, stalePrices) {
       var m = h.m, rows = h.rows.filter(function (r) { return r.count; }), tot = 0, unavailable = [], prov = ["access-graph", "legacy-combat", "spawns", "walk-model", "respawn-model"];
       var main = null; h.rows.forEach(function (r) { if (r.ok && (!main || r.n > main.n)) main = r; });
@@ -148,26 +160,47 @@
         k.lines.forEach(function (l) { if (l.u.via === "market" && l.u.perDay != null) { var q = units[l.item] || (units[l.item] = { p: 0, u: l.u }); q.p += l.p * r.n; } });
       });
       tot = n || 1; meso /= tot; npc /= tot; market /= tot; mnpc /= tot; extra /= tot; rare /= tot; legacyMeso /= tot;
+      var kph = h.kph, mesoShare = n ? mesoKnown / tot : 0, dropShare = n ? 1 - unrated / tot : 0;
       // the market only takes so much: units an hour above the board's sales a day / play hours a day go to the NPC instead
       var capCut = 0;
-      Object.keys(units).forEach(function (it) { var q = units[it], perHr = q.p / tot * h.kph, cap = q.u.perDay / ASSUME.play_hours_per_day; if (perHr > cap) capCut += (perHr - cap) * (q.u.liquid - q.u.npc); });
-      var mesoShare = mesoKnown / tot, kph = h.kph;
-      if (mesoShare < 1) unavailable.push({ field: "mesos_hr.meso_drops", reason: Math.round((1 - mesoShare) * 100) + "% of spawns have no wiki-measured meso drop; not counted" });
-      if (unrated / tot > 0) unavailable.push({ field: "drops", reason: Math.round(unrated / tot * 100) + "% of spawns have no measured drop rates; their drops are not counted" });
+      Object.keys(units).forEach(function (it) { var q = units[it], perHr = q.p / tot * kph, cap = q.u.perDay / ASSUME.play_hours_per_day; if (perHr > cap) capCut += (perHr - cap) * (q.u.liquid - q.u.npc); });
+      if (mesoShare < 1) unavailable.push({ field: "mesos_hr.meso_drops", reason: Math.round((1 - mesoShare) * 100) + "% of kills are monsters with no wiki-measured meso drop; their mesos are not counted" });
+      if (dropShare < 1) unavailable.push({ field: "mesos_hr.drops", reason: Math.round((1 - dropShare) * 100) + "% of kills are monsters with no measured drop rates; their drops are not counted" });
       if (!PRICES[world]) unavailable.push({ field: "mesos_hr.market", reason: "no price data for " + world });
-      // expenses
+
+      // ---- supplies: HP and MP potions, ammunition, restock trips. Each in units an hour and mesos an hour
       var worst = null; rows.forEach(function (r) { if (!worst || (r.mob.atk || 0) > (worst.atk || 0)) worst = r.mob; });
       var hp = cheapest("hp", world), mpPot = cheapest("mp", world), t = worst ? touch(worst, b.lv, fam) : { dmg: 0, hit: 0 };
-      var hpHr = kph * (TOUCH[fam] || 0.2) * t.hit * t.dmg, hpCost = hp ? hpHr * hp.per : null, hpPots = hp ? hpHr / ((W.pots[hp.name] || {}).hp || 100) : null;
-      var atk = main && main.r && main.r.atk, mpCast = 0;
-      if (atk && atk.id !== "basic") { var s = opt.skills.skills[String(atk.id)], lv = atk.lv; var mp = s && s.lv && s.lv.mp; mpCast = Array.isArray(mp) ? (mp[Math.min(lv, mp.length) - 1] || 0) : (mp || 0); }
-      var castsHr = main && main.r ? kph * main.r.casts / Math.max(main.r.hc, 0.01) : 0, mpHr = castsHr * mpCast, mpCost = mpPot ? mpHr * mpPot.per : null;
-      if (mpHr) unavailable.push({ field: "mesos_hr.mp_cost", reason: "upper bound: MP regeneration is not credited (no approved source for its rate)" });
-      var ammo = atk && /^(Claw|Bow|Crossbow)$/.test(atk.w || "") ? null : 0;
-      if (ammo === null) unavailable.push({ field: "mesos_hr.other_cost", reason: "ammunition cost: stars, arrows and recharges have no buy prices in our data" });
-      var mpPots = mpPot ? mpHr / ((W.pots[mpPot.name] || {}).mp || 100) : 0;
-      // conservative: restock trips take time, and a player gets less of the respawn supply
-      var trips = ((hpPots || 0) + (mpPots || 0)) / ASSUME.carry_potions, down = Math.min(0.5, trips * ASSUME.restock_trip_s / 3600);
+      var hpHr = kph * (TOUCH[fam] || 0.2) * t.hit * t.dmg, hpPots = hpHr > 0 ? (hp ? hpHr / ((W.pots[hp.name] || {}).hp || 100) : null) : 0, hpCost = hpHr > 0 ? (hp ? hpHr * hp.per : null) : 0;
+      if (hpHr > 0 && !hp) unavailable.push({ field: "mesos_hr.hp_cost", reason: "no HP potion price in " + world });
+      var atk = main && main.r && main.r.atk, mpCast = 0, projCast = 1;
+      if (atk && atk.id !== "basic") {
+        var s = opt.skills.skills[String(atk.id)], lv = atk.lv, at = function (k) { var v = s && s.lv && s.lv[k]; return Array.isArray(v) ? (v[Math.min(lv, v.length) - 1] || 0) : (v || 0); };
+        mpCast = at("mp"); projCast = at("b") || 1;
+      }
+      var castsHr = main && main.r ? kph * main.r.casts / Math.max(main.r.hc, 0.01) : 0, mpHr = castsHr * mpCast;
+      var mpPots = mpHr > 0 ? (mpPot ? mpHr / ((W.pots[mpPot.name] || {}).mp || 100) : null) : 0, mpCost = mpHr > 0 ? (mpPot ? mpHr * mpPot.per : null) : 0;
+      if (mpHr > 0) unavailable.push({ field: "mesos_hr.mp_cost", reason: "an upper bound: MP regeneration is not credited (no approved source for its rate)" });
+      // ammunition: arrows have a per-arrow shop price (wiki shop data); throwing stars are sold by the set and recharged,
+      // and neither the set size nor the recharge price is in approved data, so a claw user's ammunition cost is unknown
+      var ammoName = atk && /^(Claw|Bow|Crossbow)$/.test(atk.w || "") ? atk.ammo || null : null, ammoHr = ammoName ? castsHr * projCast : 0, ammoPrice = null, ammoCost = 0;
+      if (ammoName) {
+        var sh = SHOP[ammoName];
+        if (sh && sh.unit) { ammoPrice = sh.price; ammoCost = ammoHr * sh.price; prov.push("shop-prices-wiki"); }
+        else { ammoCost = null; unavailable.push({ field: "mesos_hr.ammo_cost", reason: ammoName + ": " + (sh ? "sold by the set; the set size and recharge price are not in approved data" : "no shop price in approved data") }); }
+      }
+      // a restock trip every supply cycle: one Return Scroll - Nearest Town (wiki shop price), when the player uses one
+      var cycleH = (function () { var mx = Math.max(hpPots || 0, mpPots || 0); return mx > 0 ? Math.min(1, ASSUME.carry_potions / mx) : 1; })();
+      var scroll = ASSUME.restock_return_scroll && W.scrolls && W.scrolls.nearest ? W.scrolls.nearest.price : 0, tripsHr = (hpPots || mpPots) ? 1 / cycleH : 0, travelCost = tripsHr * scroll;
+      var costHr = [hpCost, mpCost, ammoCost, travelCost].some(function (x) { return x == null; }) ? null : hpCost + mpCost + ammoCost + travelCost;
+      var knownCostHr = (hpCost || 0) + (mpCost || 0) + (ammoCost || 0) + travelCost;   // the part of the costs we can price
+      // money to start: one supply cycle of everything, plus the fares on the way in (requirements with a cost)
+      var fares = 0, faresKnown = true, acc0 = acc.maps[h.pg];
+      (acc0 ? acc0.requirements : []).forEach(function (q) { if (q.code === "boat_fare" || q.code === "cab_fare") { if (q.cost == null) faresKnown = false; else fares += q.cost; } });
+      var cycleCost = costHr == null ? null : costHr * cycleH, startCapital = cycleCost == null || !faresKnown ? null : cycleCost + fares;
+
+      // ---- EXP
+      var trips = tripsHr, down = Math.min(0.5, trips * ASSUME.restock_trip_s / 3600);
       var consKph = Math.min(3600 / (h.ks + h.walk), h.cap / 0.8 * ASSUME.conservative_supply) * (1 - down), cons = consKph * h.exp;
       // the respawn ceiling: h.cap is the engine's spawn supply an hour (7.56 s refill at 3 of 4 points, an unsourced
       // assumption). It rarely binds, so the result also says how close the kill rate is to it, and what EXP would be if
@@ -175,32 +208,49 @@
       var supplyHr = h.cap, slowKph = Math.min(3600 / (h.ks + h.walk), supplyHr / 2 * 0.8), slow = slowKph * h.exp;
       var observed = null;
       ((opt.runs && (opt.runs.runs || opt.runs)) || []).forEach(function (r) { if (r.map === h.pg && Math.abs(r.level - b.lv) <= 3 && (CD.JOBS[r.job] || {}).fam === fam && r.per_hour) observed = { exp_hr: r.per_hour.exp, mesos_hr: r.hours ? Math.round(r.mesos / r.hours) : null, level: r.level, job: r.job, logged: r.logged }; });
+
+      // ---- income
       var live = PRICES[world] && !stalePrices, mesoHr = kph * meso, npcHr = kph * npc, firmHr = live ? Math.max(0, kph * market - capCut) : null, mkHr = live ? kph * extra : null, rareHr = live ? kph * rare : null;
       if (capCut > 0 && live) unavailable.push({ field: "mesos_hr.market_firm", reason: "more of some items than the board sells: the rest valued at the NPC price" });
-      // without fresh prices, firm-market items still sell to the NPC
-      if (!live) npcHr += kph * mnpc;
-      var reliable = (mesoHr || 0) + npcHr + (firmHr || 0), gross = reliable + (mkHr || 0) + (rareHr || 0);
-      var exp = (hpCost == null ? 0 : hpCost) + (mpCost == null ? 0 : mpCost);
-      // net is only stated when measured meso drops cover at least half the kills; otherwise the counted part is a floor
-      var netKnown = hpCost == null ? null : reliable - exp, net = mesoShare >= ASSUME.min_income_coverage ? netKnown : null;
-      var netExp = net == null ? null : net + (mkHr || 0) + (rareHr || 0);
-      if (net == null && netKnown != null) unavailable.push({ field: "mesos_hr.net", reason: "only " + Math.round(mesoShare * 100) + "% of kills have measured meso drops; net_counted_part is a floor, not an estimate" });
+      if (!live) npcHr += kph * mnpc;   // without fresh prices, firm-market items still sell to the NPC
+      var countedIncome = mesoHr + npcHr + (firmHr || 0);   // a floor: only what is measured and priced
+      // income is complete enough to state when measured meso drops AND measured drop rates cover the threshold share of kills
+      var incomeOk = n > 0 && mesoShare >= ASSUME.min_income_coverage && dropShare >= ASSUME.min_income_coverage;
+      var liquid = incomeOk ? countedIncome : null;
+      if (!incomeOk) unavailable.push({ field: "mesos_hr.liquid", reason: "measured meso drops cover " + Math.round(mesoShare * 100) + "% and measured drop rates " + Math.round(dropShare * 100) + "% of kills (both need " + Math.round(ASSUME.min_income_coverage * 100) + "%): income is shown only as the counted part" });
+      if (rareHr != null && dropShare < ASSUME.min_income_coverage) rareHr = null;
+      var net = liquid == null || costHr == null ? null : liquid - costHr;
+      var netExp = net == null || mkHr == null || rareHr == null ? null : net + mkHr + rareHr;
+      var gross = liquid == null || mkHr == null || rareHr == null ? null : liquid + mkHr + rareHr;
+      if (net == null) unavailable.push({ field: "mesos_hr.net", reason: liquid == null ? "income incomplete (see mesos_hr.liquid)" : "a cost is unknown (see the cost fields)" });
+      var netStatus = net != null ? "estimated" : liquid == null && costHr == null ? "income_and_costs_incomplete" : liquid == null ? "income_incomplete" : "costs_incomplete";
       var conf = "low", why = ["combat uses legacy formulas (provisional)"];
       if (b.range && b.range[1] > 0) why.push("damage from the player's own Stats window range");
-      var acc0 = acc.maps[h.pg]; if (acc0 && acc0.status === "unknown") why.push("the way in isn't in our map data");
+      if (acc0 && acc0.status === "unknown") why.push("the way in isn't in our map data");
       if (m.mobs_partial) why.push("spawn counts incomplete");
-      if (mesoShare < 0.5) why.push("most meso drops unmeasured");
+      if (!incomeOk) why.push("income not fully measured");
       prov.push("wiki-meso", "wiki-drop-rates", "npc-sell-gamedata", "board-prices", "touch-model", "skill-mp-gamedata", "potion-npc-prices");
       return {
         map_id: m.id || null, map_key: h.pg, name: m.name || h.pg, region_id: TA.slug(m.region), near_town: m.near || null,
         access: acc0 ? { status: acc0.status, requirements: acc0.requirements, reasons: acc0.reasons } : null,
         exp_hr: { theoretical: r0(theo), sustainable: r0(sust), conservative: r0(cons), observed: observed ? observed.exp_hr : null, if_respawn_half_speed: r0(slow) },
-        mesos_hr: { world: world, meso_drops: r0(mesoHr), npc_sales: r0(npcHr), market_firm: r0(firmHr), gross: r0(gross), liquid: r0(reliable), market_dependent: r0(mkHr), rare_expected: r0(rareHr),
-          rare_share: gross > 0 && rareHr != null ? Math.round(rareHr / gross * 1000) / 1000 : null, hp_cost: r0(hpCost), mp_cost: r0(mpCost), other_cost: ammo, total_cost: r0(exp), net: r0(net), net_expected: r0(netExp), net_counted_part: r0(netKnown), income_coverage: Math.round(mesoShare * 1000) / 1000,
-          legacy_meso_not_counted: legacyMeso ? r0(kph * legacyMeso) : 0, potions: { hp: hp && hp.name, hp_per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mp: mpPot && mpPot.name, mp_per_hr: Math.round(mpPots * 10) / 10 } },
-        kill: { hits_to_kill: main && main.r ? main.r.casts : null, hit_chance: main && main.r ? Math.round(main.r.hc * 1000) / 1000 : null, sec_per_kill: Math.round(h.ks * 100) / 100, kills_hr: r0(kph), respawn_limited: !!h.capped, supply_hr: r0(supplyHr), supply_share: supplyHr > 0 ? Math.round(kph / supplyHr * 1000) / 1000 : null, attack: atk ? atk.name : null },
+        mesos_hr: { world: world, meso_drops: r0(mesoHr), npc_sales: r0(npcHr), market_firm: r0(firmHr), liquid: r0(liquid), market_dependent: r0(mkHr), rare_expected: r0(rareHr), gross: r0(gross),
+          rare_share: gross > 0 && rareHr != null ? Math.round(rareHr / gross * 1000) / 1000 : null,
+          hp_cost: r0(hpCost), mp_cost: r0(mpCost), ammo_cost: r0(ammoCost), travel_cost: r0(travelCost), other_cost: ammoCost == null ? null : r0(ammoCost + travelCost), total_cost: r0(costHr),
+          net: r0(net), net_expected: r0(netExp), net_status: netStatus,
+          counted_income: r0(countedIncome), known_costs: r0(knownCostHr), net_counted_part: costHr == null ? null : r0(countedIncome - costHr),
+          income_coverage: Math.round(mesoShare * 1000) / 1000, drop_coverage: Math.round(dropShare * 1000) / 1000,
+          legacy_meso_not_counted: legacyMeso ? r0(kph * legacyMeso) : 0,
+          potions: { hp: hp && hp.name, hp_per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mp: mpPot && mpPot.name, mp_per_hr: mpPots == null ? null : Math.round(mpPots * 10) / 10 } },
+        supplies: { hp: { item: hp ? hp.name : null, per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mesos_hr: r0(hpCost), unit_price: hp ? hp.price : null, from: hp ? hp.from : null, hp_lost_hr: r0(hpHr) },
+          mp: { item: mpPot ? mpPot.name : null, per_hr: mpPots == null ? null : Math.round(mpPots * 10) / 10, mesos_hr: r0(mpCost), unit_price: mpPot ? mpPot.price : null, from: mpPot ? mpPot.from : null, mp_used_hr: r0(mpHr), upper_bound: mpHr > 0 },
+          ammo: { item: ammoName, per_hr: ammoName ? r0(ammoHr) : 0, mesos_hr: r0(ammoCost), unit_price: ammoPrice },
+          restock: { cycle_hours: Math.round(cycleH * 10000) / 10000, trips_hr: Math.round(tripsHr * 100) / 100, return_scroll: scroll, mesos_hr: r0(travelCost) },
+          cycle_cost: r0(cycleCost), fares: faresKnown ? fares : null },
+        kill: { hits_to_kill: main && main.r ? main.r.casts : null, hit_chance: main && main.r ? Math.round(main.r.hc * 1000) / 1000 : null, sec_per_kill: Math.round(h.ks * 100) / 100, kills_hr: r0(kph), respawn_limited: !!h.capped, supply_hr: r0(supplyHr), supply_share: supplyHr > 0 ? Math.round(kph / supplyHr * 1000) / 1000 : null, attack: atk ? atk.name : null, attempts_hr: r0(castsHr) },
         mobs: h.rows.map(function (r) { return { mob_id: r.mob.id || null, name: r.name, count: r.n, counted: !!r.count, ok: !!r.ok }; }),
-        drops: rareItems, observed: observed, start_capital: r0(((hpPots || 0) + (mpPots || 0)) > 0 ? Math.min(ASSUME.carry_potions, (hpPots || 0)) * (hp ? hp.price : 0) + Math.min(ASSUME.carry_potions, mpPots || 0) * (mpPot ? mpPot.price : 0) : 0) + (acc0 ? acc0.requirements.reduce(function (s, q) { return s + (q.cost || 0); }, 0) : 0),
+        drops: rareItems, observed: observed, start_capital: r0(startCapital),
+        break_even_hours: startCapital != null && net != null && net > 0 ? Math.round(startCapital / net * 100) / 100 : null,
         why: E.why(h), confidence: conf, confidence_notes: why, provenance: prov, unavailable: unavailable, rank: {}
       };
     }
@@ -217,53 +267,91 @@
       if (typeof c.world === "string") c.world = c.world.toLowerCase();
       return c;
     }
+    // inputs a model can't honestly answer for are refused with a list of what is wrong, never clamped silently
+    function invalid(ch, extra) {
+      var bad = [];
+      if (ch.job != null && !CD.jobName(ch.job)) bad.push("job: unknown job " + JSON.stringify(ch.job));
+      if (!(typeof ch.level === "number" && ch.level === Math.floor(ch.level) && ch.level >= 1 && ch.level <= 200)) bad.push("level: a whole number from 1 to 200");
+      if (ch.mesos != null && !(typeof ch.mesos === "number" && isFinite(ch.mesos) && ch.mesos >= 0)) bad.push("mesos: a number 0 or more, or left out when unknown");
+      if (ch.exp_pct != null && !(typeof ch.exp_pct === "number" && ch.exp_pct >= 0 && ch.exp_pct < 100)) bad.push("exp_pct: a number from 0 to under 100");
+      if (ch.world != null && !/^(windia|zenith)$/.test(ch.world)) bad.push("world: windia or zenith");
+      if (ch.island_status != null && !/^(on_island|left|unknown)$/.test(ch.island_status)) bad.push("island_status: on_island, left or unknown");
+      if (ch.preset != null && !/^(starter|typical|well|custom)$/.test(ch.preset)) bad.push("preset: starter, typical, well-equipped or custom");
+      return bad.concat(extra || []);
+    }
     function evaluate(ch, o) {
       o = o || {}; ch = normal(ch);
-      var world = (ch.world || "windia").toLowerCase(), b = build(ch), fam = (CD.JOBS[b.job] || CD.JOBS.Beginner).fam;
+      var mode = o.objective || "fastest", bad = invalid(ch, RANK_MODES.concat(["custom"]).indexOf(mode) < 0 ? ["objective: one of " + RANK_MODES.concat(["custom"]).join(", ")] : []);
+      if (bad.length) return { schema: SCHEMA, calc_version: CALC, status: "invalid_input", invalid: bad };
+      var world = ch.world || "windia", b = build(ch), fam = (CD.JOBS[b.job] || CD.JOBS.Beginner).fam;
       var acc = TA.evaluate(W, { job: b.job, level: b.lv, island_status: ch.island_status });
       var staleNow = staleHours(world, o.now), stalePrices = staleNow != null && staleNow > ASSUME.stale_price_hours;
       var rk = E.rankMaps(b, W, { island: acc.situation.rankAs === "on_island" }), maps = [], notRanked = [], unconfirmed = [];
       rk.fit.forEach(function (h) { var a = acc.maps[h.pg]; if (!a || !a.rankable) return; if (a.status === "unknown" && o.include_unknown_access !== true) { var u = mapResult(b, ch, h, acc, world, fam, stalePrices); u.label = "access unconfirmed: the way in isn't in our map data"; unconfirmed.push(u); notRanked.push({ map_id: a.map_id, map_key: h.pg, name: a.name, reason: "access_unknown" }); return; } maps.push(mapResult(b, ch, h, acc, world, fam, stalePrices)); });
       rk.skip.forEach(function (h) { var a = acc.maps[h.pg]; if (!a || !a.rankable || Math.abs(h.lv - b.lv) > 6) return; var f = h.fail[0]; notRanked.push({ map_id: h.m.id || null, map_key: h.pg, name: h.m.name || h.pg, reason: f ? (f.r && f.r.hc < E.HIT_BAR ? "hit_chance" : f.r && f.r.el === 0 ? "immune" : "kill_time") : "unknown", monster: f ? f.name : null, hit_chance: f && f.r ? Math.round(f.r.hc * 1000) / 1000 : null, acc_needed: f ? E.accNeeded(b.lv, f.mob) : null }); });
-      rankAll(maps, ch, o);
-      var mode = o.objective || "fastest";
-      maps.sort(function (a, c) { return (a.rank[mode] || 1e9) - (c.rank[mode] || 1e9); });
+      var st = rankAll(maps, ch, o, mode);
+      // comparable maps first, in the objective's order; then maps the objective can't judge, by EXP, with rank null
+      maps.sort(function (a, c) { var ra = a.rank[mode], rc = c.rank[mode]; if (ra != null && rc != null) return ra - rc; if (ra != null) return -1; if (rc != null) return 1; return (c.exp_hr.sustainable || 0) - (a.exp_hr.sustainable || 0); });
       var unav = unavailableAll.slice(); if (!PRICES[world]) unav.push({ field: "prices", reason: "no prices for world " + world });
       // stale prices: market-dependent money is withheld (null), not shown at an old value
       if (stalePrices) { unav.push({ field: "mesos_hr.market_dependent", reason: "prices for " + world + " are " + Math.floor(staleNow) + " hours old; market and rare-drop income not counted, items valued at the NPC price" }); maps.forEach(function (x) { x.confidence_notes.push("prices stale"); }); }
+      if (!st.evaluable) unav.push({ field: "objective", reason: st.message });
       return {
-        schema: SCHEMA, calc_version: CALC, access_version: TA.VERSION, data_as_of: { world: W.built || null, wiki_copy: W.wiki_built || null, prices: PRICES[world] ? PRICES[world].__at : null },
+        schema: SCHEMA, calc_version: CALC, access_version: TA.VERSION, status: "ok", data_as_of: { world: W.built || null, wiki_copy: W.wiki_built || null, prices: PRICES[world] ? PRICES[world].__at : null },
         character: { job: b.job, level: b.lv, preset: b.preset, world: world, mesos: num(ch.mesos), island_status: acc.situation.where, ranked_as: acc.situation.rankAs, forced_left: acc.situation.forced, assumptions: b.assumed },
-        objective: mode, eligibility: Object.keys(acc.maps).map(function (k) { var e = acc.maps[k]; return { map_id: e.map_id, map_key: e.map_key, status: e.status, rankable: e.rankable, reasons: e.reasons, requirements: e.requirements }; }),
-        maps: maps, not_ranked: notRanked, access_unconfirmed: unconfirmed.sort(function (a, c) { return (c.exp_hr.sustainable || 0) - (a.exp_hr.sustainable || 0); }), pareto: maps.filter(function (x) { return x.rank.pareto; }).map(function (x) { return x.map_key; }),
+        objective: mode, objective_status: st, best: st.evaluable && maps.length ? maps[0].map_key : null,
+        eligibility: Object.keys(acc.maps).map(function (k) { var e = acc.maps[k]; return { map_id: e.map_id, map_key: e.map_key, status: e.status, rankable: e.rankable, reasons: e.reasons, requirements: e.requirements }; }),
+        maps: maps, not_ranked: notRanked, access_unconfirmed: unconfirmed.sort(function (a, c) { return (c.exp_hr.sustainable || 0) - (a.exp_hr.sustainable || 0); }), pareto: maps.filter(function (x) { return x.rank.pareto === true; }).map(function (x) { return x.map_key; }),
         assumptions: ASSUME, advancement: ADVANCE, exp_to_next: expToNext(b.lv), unavailable: unav
       };
     }
-    // ranking modes. Each mode is its own order; a missing number sorts last, never counts as zero profit
-    function rankAll(maps, ch, o) {
+    // ranking modes. Each mode ranks only the maps whose deciding figure is known: a map with an unknown figure gets
+    // rank null for that mode ("insufficient evidence"), never a place as if the figure were 0. A mode with no comparable
+    // map names no winner.
+    var NEEDS = {
+      fastest: function (x) { return x.exp_hr.sustainable != null; },
+      profit: function (x) { return x.mesos_hr.net != null; },
+      balanced: function (x) { return x.exp_hr.sustainable != null && x.mesos_hr.net != null; },
+      self_sustaining: function (x) { return x.mesos_hr.net != null; },
+      low_capital: function (x) { return x.start_capital != null; },
+      low_consumable: function (x) { return x.mesos_hr.total_cost != null; },
+      valuable_drops: function (x) { return x.mesos_hr.rare_expected != null; }
+    };
+    NEEDS.custom = NEEDS.balanced;
+    function rankAll(maps, ch, o, mode) {
       var cap = num(ch.mesos);
-      var mx = { e: 1, n: 1 }; maps.forEach(function (x) { mx.e = Math.max(mx.e, x.exp_hr.sustainable || 0); mx.n = Math.max(mx.n, x.mesos_hr.net || 0); });
+      var mx = { e: 1, n: 1 }; maps.forEach(function (x) { mx.e = Math.max(mx.e, x.exp_hr.sustainable || 0); if (x.mesos_hr.net != null) mx.n = Math.max(mx.n, x.mesos_hr.net); });
       var w = o.weights || { exp: 0.5, net: 0.5 };
       var key = {
-        fastest: function (x) { return -(x.exp_hr.sustainable || 0); },
-        profit: function (x) { return x.mesos_hr.net == null ? 1e15 : -x.mesos_hr.net; },
-        balanced: function (x) { return -((w.exp || 0) * (x.exp_hr.sustainable || 0) / mx.e + (w.net || 0) * Math.max(0, x.mesos_hr.net || 0) / mx.n); },
-        // known to pay for itself first, then unknown, then known to lose money; EXP within each tier
-        self_sustaining: function (x) { var n = x.mesos_hr.net; return (n == null ? 1e12 : n < 0 ? 2e12 : 0) - (x.exp_hr.sustainable || 0); },
-        // maps the player can afford first (by EXP), then the rest by what they cost to start
-        low_capital: function (x) { return cap != null && x.start_capital > cap ? 1e12 + x.start_capital : cap != null ? -(x.exp_hr.sustainable || 0) : x.start_capital; },
-        low_consumable: function (x) { return x.mesos_hr.total_cost == null ? 1e15 : x.mesos_hr.total_cost; },
-        valuable_drops: function (x) { return -(x.mesos_hr.rare_expected || 0); }
+        fastest: function (x) { return -x.exp_hr.sustainable; },
+        profit: function (x) { return -x.mesos_hr.net; },
+        balanced: function (x) { return -((w.exp || 0) * x.exp_hr.sustainable / mx.e + (w.net || 0) * Math.max(0, x.mesos_hr.net) / mx.n); },
+        // pays for itself first (by EXP), then known to lose money (by EXP)
+        self_sustaining: function (x) { return (x.mesos_hr.net < 0 ? 1e12 : 0) - x.exp_hr.sustainable; },
+        // with mesos given: maps the player can afford first (by EXP), then the rest by what they cost to start
+        low_capital: function (x) { return cap != null ? (x.start_capital > cap ? 1e12 + x.start_capital : -x.exp_hr.sustainable) : x.start_capital; },
+        low_consumable: function (x) { return x.mesos_hr.total_cost; },
+        valuable_drops: function (x) { return -x.mesos_hr.rare_expected; }
       };
       key.custom = key.balanced;
       // a map whose way in isn't confirmed is never ahead of one that is, in any mode (only reachable with include_unknown_access)
       var unk = function (x) { return x.access && x.access.status === "unknown" ? 1 : 0; };
-      Object.keys(key).forEach(function (k) { maps.slice().sort(function (a, c) { return unk(a) - unk(c) || key[k](a) - key[k](c); }).forEach(function (x, i) { x.rank[k] = i + 1; }); });
-      // Pareto: no other map has both more EXP and more net mesos
-      maps.forEach(function (x) { x.rank.pareto = !maps.some(function (y) { return y !== x && (y.exp_hr.sustainable || 0) >= (x.exp_hr.sustainable || 0) && (y.mesos_hr.net || -1e15) >= (x.mesos_hr.net || -1e15) && ((y.exp_hr.sustainable || 0) > (x.exp_hr.sustainable || 0) || (y.mesos_hr.net || -1e15) > (x.mesos_hr.net || -1e15)); }); });
-      // what would move the runner-up above the leader, per mode with a number
+      Object.keys(key).forEach(function (k) {
+        maps.forEach(function (x) { x.rank[k] = null; });
+        maps.filter(NEEDS[k]).sort(function (a, c) { return unk(a) - unk(c) || key[k](a) - key[k](c); }).forEach(function (x, i) { x.rank[k] = i + 1; });
+      });
+      // Pareto: among maps with a known net, no other has both more EXP and more net. Unknown net: null (not judged)
+      var known = maps.filter(NEEDS.balanced);
+      maps.forEach(function (x) { x.rank.pareto = NEEDS.balanced(x) ? !known.some(function (y) { return y !== x && y.exp_hr.sustainable >= x.exp_hr.sustainable && y.mesos_hr.net >= x.mesos_hr.net && (y.exp_hr.sustainable > x.exp_hr.sustainable || y.mesos_hr.net > x.mesos_hr.net); }) : null; });
+      // what would move the runner-up above the leader (fastest)
       var lead = maps.slice().sort(function (a, c) { return a.rank.fastest - c.rank.fastest; });
       lead.forEach(function (x, i) { if (i === 0) return; var t = lead[0]; x.to_beat_fastest = t.exp_hr.sustainable ? Math.round(((t.exp_hr.sustainable / Math.max(1, x.exp_hr.sustainable)) - 1) * 1000) / 10 + "% more EXP an hour than now" : null; });
+      var comparable = maps.filter(NEEDS[mode]).length, ins = maps.length - comparable;
+      var LABEL = { profit: "net mesos", balanced: "net mesos", custom: "net mesos", self_sustaining: "net mesos", low_capital: "starting cost", low_consumable: "supply cost", valuable_drops: "rare-drop value", fastest: "EXP" };
+      return { objective: mode, evaluable: comparable > 0, comparable: comparable, insufficient_evidence: ins,
+        message: comparable > 0 ? (ins ? comparable + " maps compared on " + LABEL[mode] + "; " + ins + " more lack the evidence and are listed after them, unranked" : null)
+          : "No map here has a known " + LABEL[mode] + ", so this objective can't pick a winner" + (maps.length ? ". The maps are listed by EXP instead." : "."),
+        alternative: comparable > 0 || !maps.length ? null : "fastest" };
     }
     // the summary's "at" is epoch ms on the live branch; an ISO string is accepted too. No "now" given: not checked
     function staleHours(world, now) {
@@ -272,40 +360,177 @@
     }
     function expToNext(L) {
       if (!EXPT) return { value: null, source: null };
-      var v = EXPT.levels[String(L)]; return { value: num(v), source: EXPT.source || null };
+      var v = EXPT.levels[String(L)]; return { value: num(v), source: v != null ? EXPT.source || null : null };
     }
 
     // ---------------------------------------------------------------- a route from now to a target level
-    // At each level: the objective's best map, or, if the player can't fund it, the best self-sustaining one. Money
-    // carries over. Time needs an EXP table: without one the route lists maps and transitions with time unavailable.
-    function plan(ch, target, objective) {
-      ch = normal(ch); objective = objective || "fastest"; var L0 = ch.level | 0, T = Math.min(target | 0, 200), mesos = num(ch.mesos), steps = [], totalH = 0, timeKnown = !!EXPT, warnings = [];
+    // Money is simulated in supply cycles: at the start of each cycle the player buys one cycle of supplies (potions,
+    // arrows, the restock scroll) with money already in hand, then earns while they last. Fares are paid when a step
+    // moves to a map that needs them. A step the player can't pay for earns nothing; the route stops being an
+    // executable plan at that point and says why and how much is missing. When a step's income or costs are unknown,
+    // the balance from then on is unknown (null), never carried as if nothing was earned or spent.
+    function stepMoney(pick, hrs, bal) {
+      // returns { ok, bal (null if unknown), need (the least money that starts AND finishes this step), short, at_hours, floor }
+      var z = pick.mesos_hr, cyc = pick.supplies.restock.cycle_hours || 1, cost = z.total_cost, inc = z.liquid;
+      var fares = pick.supplies.fares, cycleCost = pick.supplies.cycle_cost;
+      if (cycleCost == null || fares == null) return { ok: null, bal: null, need: null, why: "a cost is unknown, so funding can't be checked" };
+      if (hrs == null) {
+        var need0 = fares + cycleCost;
+        if (bal == null) return { ok: null, bal: null, need: Math.ceil(need0), why: "the balance is already unknown" };
+        return bal < need0 ? { ok: false, bal: bal, need: Math.ceil(need0), short: Math.ceil(need0 - bal), at_hours: 0, why: "can't pay for the first supplies" + (fares ? " and fares" : "") }
+          : { ok: true, bal: null, need: Math.ceil(need0), why: "time on this step unknown (no EXP table), so the balance after it is unknown" };
+      }
+      if (inc == null) {
+        // income unknown: only costs are certain. The least money that surely finishes is every cost with no income counted;
+        // the least that starts is the first cycle. Funding is "true" only when even the no-income case is paid for
+        var start = fares + cost * Math.min(cyc, hrs), worst = fares + cost * hrs;
+        if (bal == null) return { ok: null, bal: null, need: null, why: "the balance is already unknown" };
+        if (bal < start) return { ok: false, bal: bal, need: Math.ceil(start), short: Math.ceil(start - bal), at_hours: 0, why: "can't pay for the first supplies" + (fares ? " and fares" : "") };
+        var floor = bal - worst;
+        return { ok: floor >= 0 ? true : null, bal: null, need: null, floor: Math.round(floor), why: "income unknown: the balance after this step is unknown; the floor counts costs only" + (floor < 0 ? ", and it goes below zero, so funding depends on income we can't measure" : "") };
+      }
+      // cycle by cycle: buy a cycle's supplies from money in hand, then earn while they last. need = the largest
+      // (fares + this cycle's purchase - what earlier cycles netted) over all cycles
+      var t = 0, run = 0, need = fares, b2 = bal == null ? null : bal - fares, failAt = null;
+      while (t < hrs - 1e-9) {
+        var len = Math.min(cyc, hrs - t), buy = cost * len;
+        need = Math.max(need, fares + buy - run);
+        if (b2 != null && failAt == null) { if (b2 < buy - 1e-6) failAt = { t: t, short: buy - b2 }; else b2 = b2 - buy + inc * len; }
+        run += (inc - cost) * len; t += len;
+      }
+      if (bal == null) return { ok: null, bal: null, need: Math.ceil(need), why: "the balance is already unknown" };
+      if (failAt) return { ok: false, bal: Math.round(b2), need: Math.ceil(need), short: Math.ceil(need - bal), at_hours: Math.round(failAt.t * 100) / 100, why: failAt.t > 0 ? "runs out of money for supplies after " + (Math.round(failAt.t * 100) / 100) + " h" : "can't pay for the first supplies" + (fares ? " and fares" : "") };
+      return { ok: true, need: Math.ceil(need), bal: b2 };
+    }
+    function plan(ch, target, objective, po) {
+      ch = normal(ch); po = po || {}; objective = objective || "fastest";
+      var bad = invalid(ch, (function () { var x = []; if (!(typeof target === "number" && target === Math.floor(target) && target > (ch.level | 0) && target <= 200)) x.push("target: a whole number above the current level, up to 200"); if (RANK_MODES.concat(["custom"]).indexOf(objective) < 0) x.push("objective: one of " + RANK_MODES.concat(["custom"]).join(", ")); if (ch.path && !(Array.isArray(ch.path) && ch.path.every(function (j) { return !!CD.jobName(j); }))) x.push("path: a list of job names"); return x; })());
+      if (bad.length) return { schema: PLAN_SCHEMA, calc_version: CALC, status: "invalid_input", invalid: bad };
+      var L0 = ch.level, T = target, bal = num(ch.mesos), levels = [], warnings = [], first = { infeasible: null, money_unknown: null, objective_unavailable: [] }, timeKnown = !!EXPT, totalH = 0, prevMap = null, prevPick = null, prevIsl = null;
+      var executable = bal != null;
       for (var L = L0; L < T; L++) {
-        // job path: ch.path = ["Warrior", "Fighter"] advances at the advancement levels; without one the job stays as given
         var c = Object.assign({}, ch, { level: L }), path = ch.path || [];
         if (path.length) { var j = ch.job; ADVANCE.forEach(function (a, i) { if (a.level != null && L >= a.level && path[i]) j = path[i]; }); c.job = j; if (j !== "Beginner") c.island_status = "left"; }
-        ADVANCE.forEach(function (a) { if (a.level === L && L > L0) warnings.push("Level " + L + ": " + a.to + " advancement (" + a.source + ")"); });
-        var r = evaluate(c, { objective: objective, now: ch.now }), pick = r.maps[0], why = objective, funded = true, m0 = mesos;
-        if (pick && mesos != null && pick.start_capital > mesos) {
-          var alt = r.maps.slice().sort(function (a, b) { return a.rank.self_sustaining - b.rank.self_sustaining; }).filter(function (x) { return x.start_capital <= mesos; })[0];
-          if (alt) { pick = alt; why = "self_sustaining (could not fund " + objective + ")"; }
-          else { funded = false; why = objective + " (short of starting money: no map here can be started with " + Math.round(mesos) + " mesos)"; }
+        ADVANCE.forEach(function (a) { if (a.level === L && L > L0) warnings.push("Level " + L + ": " + a.to + " advancement (" + a.source + "). Other requirements (stats, the job instructor's test) are not modelled."); });
+        var r = evaluate(c, { objective: objective, now: ch.now }), lvl = { level: L, job: r.character.job };
+        if (r.status !== "ok") { lvl.map_key = null; lvl.reason = "invalid"; levels.push(lvl); continue; }
+        var ordered = r.objective_status.evaluable ? r.maps.filter(function (x) { return x.rank[objective] != null; }) : [];
+        var mode = objective;
+        if (!ordered.length && r.maps.length) { ordered = r.maps.slice().sort(function (a, b2) { return a.rank.fastest - b2.rank.fastest; }); mode = "fastest"; lvl.objective_unavailable = r.objective_status.message; first.objective_unavailable.push(L); }
+        if (!ordered.length) { lvl.map_key = null; lvl.reason = "nothing fits this level for this build"; timeKnown = false; levels.push(lvl); continue; }
+        // leaving the island (a Beginner on the island who takes a job): the Southperry ship fare
+        var isl = r.character.ranked_as === "on_island", boat = prevIsl === true && !isl ? shipFare() : 0;
+        var need = expToNext(L).value, frac = L === L0 ? 1 - (num(ch.exp_pct) || 0) / 100 : 1;
+        var hoursOn = function (x) { return need != null && x.exp_hr.sustainable ? need * frac / x.exp_hr.sustainable : null; };
+        var pick = ordered[0], why = mode === objective ? objective : "fastest (" + objective + " can't be judged here)", mres = null;
+        // funding, only while the balance is known: the best map the player can actually pay for, in the objective's order
+        if (executable && bal != null) {
+          var balIn = bal - boat, tried = [];
+          for (var i = 0; i < ordered.length; i++) {
+            var x = ordered[i], fare = sameRegion(prevPick, x) ? Object.assign({}, x, { supplies: Object.assign({}, x.supplies, { fares: 0 }) }) : x;
+            var res = stepMoney(fare, hoursOn(x), balIn);
+            tried.push({ map_key: x.map_key, ok: res.ok, short: res.short, need: res.need, at_hours: res.at_hours });
+            if (res.ok !== false) { pick = x; mres = res; if (i > 0) why = (mode === objective ? objective : "fastest") + " among maps the character can pay for (the best one needs " + tried[0].short + " more mesos)"; break; }
+          }
+          if (!mres) {
+            // nothing affordable: the route is not executable from here. Report the smallest amount that would start one
+            var cheap = tried.filter(function (t2) { return t2.need != null; }).sort(function (a, c2) { return a.need - c2.need; })[0] || null;
+            first.infeasible = { level: L, available: Math.round(balIn), minimum_funding: cheap ? cheap.need : null, minimum_to_start: cheap ? { map_key: cheap.map_key, mesos: cheap.need, shortfall: cheap.need - Math.round(balIn) } : null,
+              best_pick: ordered[0].map_key, best_pick_needs: tried[0].need, runs_out_after_hours: tried[0].at_hours || 0,
+              why: "no map at level " + L + " can be paid for through the level with " + Math.round(balIn) + " mesos" + (cheap ? "; the cheapest needs " + cheap.need : "") };
+            executable = false;
+          }
         }
-        var last = steps[steps.length - 1];
-        if (!pick) {
-          if (last && last.map_key === null && last.job === c.job) last.to = L + 1;
-          else steps.push({ from: L, to: L + 1, job: c.job, map_key: null, reason: "nothing fits this level for this build", hours: null });
-          timeKnown = false; continue;
-        }
-        var need = expToNext(L).value, hrs = need != null && pick.exp_hr.sustainable ? need * (1 - (L === L0 ? (num(ch.exp_pct) || 0) / 100 : 0)) / pick.exp_hr.sustainable : null;
-        if (hrs != null) { totalH += hrs; if (mesos != null && pick.mesos_hr.net != null) mesos += pick.mesos_hr.net * hrs; } else timeKnown = false;
-        if (last && last.map_key === pick.map_key && last.job === c.job && last.chosen_for === why) { last.to = L + 1; last.hours = last.hours == null || hrs == null ? null : last.hours + hrs; }
-        else steps.push({ from: L, to: L + 1, job: c.job, map_key: pick.map_key, name: pick.name, exp_hr: pick.exp_hr.sustainable, net_mesos_hr: pick.mesos_hr.net, start_capital: pick.start_capital, mesos_at_start: m0 == null ? null : Math.round(m0), funded: funded, chosen_for: why, hours: hrs, access: pick.access && pick.access.status });
+        var hrs = hoursOn(pick);
+        if (hrs == null) timeKnown = false; else totalH += hrs;
+        lvl.map_key = pick.map_key; lvl.name = pick.name; lvl.chosen_for = why; lvl.exp_hr = pick.exp_hr.sustainable; lvl.net_mesos_hr = pick.mesos_hr.net; lvl.net_status = pick.mesos_hr.net_status;
+        lvl.start_capital = pick.start_capital; lvl.hours = hrs == null ? null : Math.round(hrs * 1000) / 1000; lvl.access = pick.access && pick.access.status; lvl.requirements = pick.access ? pick.access.requirements : [];
+        lvl.boat_fare = boat || 0;
+        lvl.mesos_at_start = executable || (mres && first.infeasible == null) ? (bal == null ? null : Math.round(bal)) : null;
+        if (mres && executable) {
+          lvl.funded = mres.ok; lvl.funding_note = mres.why || null;
+          if (mres.ok === false) { first.infeasible = { level: L, available: Math.round(bal - boat), minimum_funding: mres.need, shortfall: mres.short, at_hours: mres.at_hours, map_key: pick.map_key, why: mres.why }; executable = false; lvl.mesos_at_end = null; }
+          else { if (mres.bal == null && first.money_unknown == null) first.money_unknown = { level: L, why: mres.why }; bal = mres.bal; lvl.mesos_at_end = bal == null ? null : Math.round(bal); if (mres.floor != null) lvl.mesos_floor_at_end = mres.floor; }
+        } else { lvl.funded = first.infeasible ? false : null; lvl.mesos_at_end = null; if (bal == null && first.money_unknown == null && first.infeasible == null) first.money_unknown = { level: L, why: ch.mesos == null ? "starting mesos not given" : "the balance became unknown earlier" }; }
+        if (!executable) { lvl.illustrative = true; bal = null; }
+        lvl.fares_paid = sameRegion(prevPick, pick) ? 0 : pick.supplies.fares; prevMap = pick.map_key; prevPick = pick; prevIsl = isl;
+        levels.push(lvl);
       }
-      return { schema: "clubfm.training.plan/1", calc_version: CALC, from: L0, to: T, objective: objective, steps: steps, total_hours: timeKnown ? Math.round(totalH * 10) / 10 : null, end_mesos: timeKnown && mesos != null ? Math.round(mesos) : null, advancement: warnings, unavailable: timeKnown ? [] : [{ field: "hours", reason: EXPT ? "a level in the route has no ranked map" : "no EXP table from an approved source" }, { field: "mesos_at_start", reason: "without time per step, money earned on the way is not added: each step shows the starting money only" }] };
+      // group consecutive levels on the same map, job and reason; keep each level's own numbers inside the step
+      var steps = [];
+      levels.forEach(function (l) {
+        var s2 = steps[steps.length - 1];
+        if (s2 && s2.map_key === l.map_key && s2.job === l.job && s2.chosen_for === l.chosen_for && !!s2.illustrative === !!l.illustrative) {
+          s2.to = l.level + 1; s2.levels.push(l); s2.hours = s2.hours == null || l.hours == null ? null : Math.round((s2.hours + l.hours) * 1000) / 1000;
+          s2.exp_hr_range = [Math.min(s2.exp_hr_range[0], l.exp_hr), Math.max(s2.exp_hr_range[1], l.exp_hr)]; s2.mesos_at_end = l.mesos_at_end;
+        } else steps.push({ from: l.level, to: l.level + 1, job: l.job, map_key: l.map_key, name: l.name || null, chosen_for: l.chosen_for || null, reason: l.reason || null, exp_hr_range: [l.exp_hr, l.exp_hr], hours: l.hours == null ? null : l.hours, start_capital: l.start_capital, mesos_at_start: l.mesos_at_start, mesos_at_end: l.mesos_at_end, funded: l.funded, illustrative: !!l.illustrative, access: l.access, requirements: l.requirements, levels: [l] });
+      });
+      var unav = [];
+      if (!EXPT) unav.push({ field: "hours", reason: "no EXP table from an approved source" });
+      else if (!timeKnown) unav.push({ field: "hours", reason: "a level in the route has no EXP requirement in the table, or no ranked map" });
+      if (first.money_unknown) unav.push({ field: "end_mesos", reason: "from level " + first.money_unknown.level + ": " + first.money_unknown.why });
+      if (first.objective_unavailable.length) unav.push({ field: "objective", reason: objective + " can't be judged at level" + (first.objective_unavailable.length > 1 ? "s " : " ") + compress(first.objective_unavailable) + ": those steps follow EXP instead" });
+      var routeType = first.infeasible ? "illustrative_after_infeasible" : ch.mesos == null ? "unfunded_unchecked" : first.money_unknown ? "executable_with_unknown_money" : "executable";
+      return { schema: PLAN_SCHEMA, calc_version: CALC, status: "ok", method: "greedy", from: L0, to: T, objective: objective, route_type: routeType,
+        infeasible: first.infeasible, steps: steps,
+        total_hours: timeKnown ? Math.round(totalH * 1000) / 1000 : null,
+        end_mesos: routeType === "executable" && timeKnown && bal != null ? Math.round(bal) : null,
+        advancement: warnings, unavailable: unav,
+        note: "Each level takes the objective's best map the character can pay for at that moment (greedy). It is not shown to be the best whole route; see plan_best for a funded fastest route." };
     }
-    return { evaluate: evaluate, plan: plan, expToNext: expToNext, advancement: function () { return ADVANCE.slice(); }, ASSUME: ASSUME, version: CALC };
+    // fares: the access graph prices each map's way in from Lith Harbor. A step pays them when it moves to another region
+    // (a map in the region the character is already in costs nothing more). The way back (e.g. Florina to Lith) has no
+    // confirmed fare and is not charged: an approximation, listed in the plan's assumptions.
+    function sameRegion(a, b) { return !!a && !!b && a.region_id != null && a.region_id === b.region_id; }
+    function shipFare() { var s2 = (W.boats || []).filter(function (x) { return x[0] === "Southperry"; })[0]; return s2 && s2[2] != null ? s2[2] : 0; }
+    function compress(a) { var out = [], s0 = a[0], p = a[0]; for (var i = 1; i <= a.length; i++) { if (a[i] === p + 1) { p = a[i]; continue; } out.push(s0 === p ? String(s0) : s0 + "-" + p); s0 = p = a[i]; } return out.join(", "); }
+
+    // ---------------------------------------------------------------- the fastest funded route (resource-constrained)
+    // Labels per level: (map, hours so far, balance). A label is dropped when another reaches the same level on the same
+    // map with no more hours and no less money. Each level tries every comparable map the balance can pay for. This finds
+    // the minimum total time among routes that never run out of money, for the maps and numbers given (tests compare it
+    // with brute force on small cases). It needs an EXP table, starting mesos, and known money on every map it uses; maps
+    // with unknown money are not used, because funding through them can't be checked.
+    function planBest(ch, target, po) {
+      ch = normal(ch); po = po || {};
+      var bad = invalid(ch, (function () { var x = []; if (!(typeof target === "number" && target === Math.floor(target) && target > (ch.level | 0) && target <= 200)) x.push("target: a whole number above the current level, up to 200"); if (ch.mesos == null) x.push("mesos: needed for a funded route"); if (!EXPT) x.push("an EXP table is needed for a funded route"); return x; })());
+      if (bad.length) return { schema: PLAN_SCHEMA, calc_version: CALC, status: "invalid_input", invalid: bad, method: "best_funded" };
+      var L0 = ch.level, T = target, maxLabels = po.max_labels || 60, labels = [{ map: null, region: null, h: 0, bal: ch.mesos, isl: null, trail: [] }];
+      for (var L = L0; L < T; L++) {
+        var c = Object.assign({}, ch, { level: L }), path = ch.path || [];
+        if (path.length) { var j = ch.job; ADVANCE.forEach(function (a, i) { if (a.level != null && L >= a.level && path[i]) j = path[i]; }); c.job = j; if (j !== "Beginner") c.island_status = "left"; }
+        var r = evaluate(c, { objective: "fastest", now: ch.now });
+        var need = expToNext(L).value, frac = L === L0 ? 1 - (num(ch.exp_pct) || 0) / 100 : 1;
+        if (need == null) return { schema: PLAN_SCHEMA, calc_version: CALC, status: "unavailable", method: "best_funded", reason: "no EXP requirement for level " + L };
+        var cands = r.maps.filter(function (x) { return x.mesos_hr.net != null && x.supplies.cycle_cost != null && x.supplies.fares != null && x.exp_hr.sustainable > 0; });
+        var isl = r.character.ranked_as === "on_island", next = [];
+        labels.forEach(function (lb) {
+          var boat = lb.isl === true && !isl ? shipFare() : 0;
+          cands.forEach(function (x) {
+            var hrs = need * frac / x.exp_hr.sustainable, xs = lb.region != null && lb.region === x.region_id ? Object.assign({}, x, { supplies: Object.assign({}, x.supplies, { fares: 0 }) }) : x;
+            var res = stepMoney(xs, hrs, lb.bal - boat);
+            if (res.ok !== true || res.bal == null) return;
+            next.push({ map: x.map_key, region: x.region_id, h: lb.h + hrs, bal: res.bal, isl: isl, trail: lb.trail.concat([{ level: L, map_key: x.map_key, hours: Math.round(hrs * 1000) / 1000, mesos_at_end: Math.round(res.bal) }]) });
+          });
+        });
+        if (!next.length) return { schema: PLAN_SCHEMA, calc_version: CALC, status: "infeasible", method: "best_funded", infeasible: { level: L, why: "no funded route reaches level " + (L + 1) + " from the starting mesos with maps whose money is known" } };
+        // keep the non-dominated labels per map (fewer hours, more money), then the best overall up to the cap
+        var byMap = {};
+        next.forEach(function (lb) { (byMap[lb.map] = byMap[lb.map] || []).push(lb); });
+        labels = [];
+        Object.keys(byMap).forEach(function (k) {
+          var arr = byMap[k].sort(function (a, b2) { return a.h - b2.h || b2.bal - a.bal; }), bestBal = -Infinity;
+          arr.forEach(function (lb) { if (lb.bal > bestBal + 1e-9) { labels.push(lb); bestBal = lb.bal; } });
+        });
+        labels.sort(function (a, b2) { return a.h - b2.h || b2.bal - a.bal; });
+        if (labels.length > maxLabels) labels = labels.slice(0, maxLabels);
+      }
+      var best = labels[0];
+      return { schema: PLAN_SCHEMA, calc_version: CALC, status: "ok", method: "best_funded", objective: "fastest", from: L0, to: T, route_type: "executable", total_hours: Math.round(best.h * 1000) / 1000, end_mesos: Math.round(best.bal), levels: best.trail,
+        note: "Minimum total time among routes that never run out of money, using only maps whose money is known" + (labels.length >= maxLabels ? " (search capped at " + maxLabels + " routes a level, so near-ties may be missed)" : "") };
+    }
+    return { evaluate: evaluate, plan: plan, plan_best: planBest, expToNext: expToNext, advancement: function () { return ADVANCE.slice(); }, ASSUME: ASSUME, version: CALC };
   }
-  var API = { create: create, SCHEMA: SCHEMA, VERSION: CALC, RANK_MODES: RANK_MODES };
+  var API = { create: create, SCHEMA: SCHEMA, PLAN_SCHEMA: PLAN_SCHEMA, VERSION: CALC, RANK_MODES: RANK_MODES };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.TrainModel = API;
 })(typeof window !== "undefined" ? window : this);

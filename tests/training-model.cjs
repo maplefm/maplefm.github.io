@@ -193,7 +193,7 @@ function money(W, M) {
   const firstNeg = ss.maps.findIndex((m) => m.mesos_hr.net != null && m.mesos_hr.net < 0), lastPos = ss.maps.map((m) => m.mesos_hr.net != null && m.mesos_hr.net >= 0).lastIndexOf(true);
   ok("ranking: self-sustaining puts every map that pays for itself before any that loses money", firstNeg === -1 || lastPos < firstNeg, ss.maps.map((m) => [m.map_key, m.mesos_hr.net]));
   const ammo = ev({ job: "Assassin", level: 33 }).maps[0];
-  ok("money: a claw user's star cost is marked unavailable, not zero", !ammo || (ammo.mesos_hr.other_cost === null && ammo.unavailable.some((u) => u.field === "mesos_hr.other_cost")), ammo && ammo.mesos_hr);
+  ok("money: a claw user's star cost is marked unavailable, not zero", !ammo || (ammo.mesos_hr.ammo_cost === null && ammo.mesos_hr.total_cost === null && ammo.mesos_hr.net === null && ammo.unavailable.some((u) => u.field === "mesos_hr.ammo_cost")), ammo && ammo.mesos_hr);
 }
 
 // ---------------------------------------------------------------- 3. combat and EXP
@@ -230,8 +230,8 @@ function ranking(W, M) {
   const ev = (ch, o) => M.evaluate(Object.assign({ world: "windia", mesos: 100000 }, ch), Object.assign({ now: NOW }, o));
   for (const mode of TM.RANK_MODES.concat(["custom"])) {
     const r = ev({ job: "Warrior", level: 22 }, { objective: mode });
-    const ranks = r.maps.map((m) => m.rank[mode]);
-    ok(`ranking: ${mode} lists maps in rank order 1..n`, ranks.every((x, i) => x === i + 1), ranks);
+    const ranks = r.maps.map((m) => m.rank[mode]), k = ranks.filter((x) => x != null).length;
+    ok(`ranking: ${mode} lists maps in rank order 1..n, then the unranked (rank null) ones`, ranks.every((x, i) => i < k ? x === i + 1 : x === null), ranks);
   }
   const f = ev({ job: "Warrior", level: 22 }, { objective: "fastest" });
   ok("ranking: fastest is sorted by sustainable EXP", f.maps.every((m, i) => !i || f.maps[i - 1].exp_hr.sustainable >= m.exp_hr.sustainable), f.maps.map((m) => m.exp_hr.sustainable));
@@ -260,11 +260,127 @@ function planner(W) {
   const p2 = M.plan({ job: "Warrior", level: 10, world: "windia", mesos: 1e6, path: ["Warrior", "Fighter"] }, 32, "fastest");
   ok("planner: with an EXP table, hours and the total are numbers", typeof p2.total_hours === "number" && p2.steps.every((s) => typeof s.hours === "number"), p2.steps.map((s) => [s.from, s.map_key, s.hours]));
   ok("planner: total hours = sum of the steps", Math.abs(p2.total_hours - p2.steps.reduce((a, s) => a + s.hours, 0)) < 0.2, null);
-  ok("planner: a map the character can't fund is never chosen silently", p.steps.filter((s) => s.map_key).every((s) => s.mesos_at_start == null || s.start_capital <= s.mesos_at_start || (s.funded === false && /short of starting money/.test(s.chosen_for))), p.steps.map((s) => [s.map_key, s.start_capital, s.mesos_at_start, s.chosen_for]));
+  ok("planner: every step the character starts is one they could pay for; after a shortfall the route is marked illustrative", p.steps.every((s) => s.illustrative ? s.funded !== true && s.mesos_at_end === null : s.funded !== false), p.steps.map((s) => [s.from, s.map_key, s.funded, s.illustrative]));
   const noT = model(W).plan({ job: "Warrior", level: 20, world: "windia" }, 25, "fastest");
   ok("planner: without an EXP table, time is unavailable (null), not guessed", noT.total_hours === null && noT.unavailable.some((u) => u.field === "hours"), noT);
   const isl = model(W, { expTable: table }).plan({ job: "Beginner", level: 2, island_status: "on_island", world: "windia" }, 8, "fastest");
   ok("planner: a Beginner on the island is planned on the island", isl.steps.every((s) => onIsle(W.maps[s.map_key])), isl.steps.map((s) => s.map_key));
+}
+
+
+// ---------------------------------------------------------------- 5b. money along a route (Dev Cycle 2, sections 3-5)
+// The reviewer's two cases, rebuilt in the made-up world: (1) a character who can't pay for supplies must not earn,
+// (2) a figure the model doesn't know must stay unknown in every ranking mode and every total.
+function funding(W) {
+  const table = { source: "made-up table for tests", levels: {} }; for (let L = 1; L < 101; L++) table.levels[L] = 20 * L * L;
+  const M = model(W, { expTable: table }), ch = (x) => Object.assign({ job: "Warrior", level: 22, world: "windia", now: NOW }, x);
+  const p0 = M.plan(ch({ mesos: 0 }), 23, "profit");
+  ok("funding: with 0 mesos and supplies to buy, the route is not executable and says where", p0.route_type === "illustrative_after_infeasible" && p0.infeasible && p0.infeasible.level === 22, p0);
+  ok("funding: an unfunded step earns nothing (no end balance, no step balance)", p0.end_mesos === null && p0.steps.every((s) => s.mesos_at_end === null && s.funded === false && s.illustrative), p0.steps);
+  const min = p0.infeasible && p0.infeasible.minimum_funding;
+  ok("funding: the minimum funding is reported (the cheapest map to start)", typeof min === "number" && min > 0 && p0.infeasible.minimum_to_start && p0.infeasible.minimum_to_start.mesos === min, p0.infeasible);
+  if (typeof min !== "number") return;
+  const below = M.plan(ch({ mesos: min - 1 }), 23, "profit"), exact = M.plan(ch({ mesos: min }), 23, "profit");
+  ok("funding: one meso below the minimum is still not executable, short by 1", below.route_type === "illustrative_after_infeasible" && !!below.infeasible && !!below.infeasible.minimum_to_start && below.infeasible.minimum_to_start.shortfall === 1, below.infeasible);
+  ok("funding: exactly the minimum is executable, on the cheapest map, and ends at 0 or more", exact.route_type === "executable" && !!p0.infeasible.minimum_to_start && exact.steps[0].map_key === p0.infeasible.minimum_to_start.map_key && exact.end_mesos >= 0, [exact.route_type, exact.steps[0], exact.infeasible]);
+  // a long level on a money-losing map (EXP table x20): later cycles need more than the first purchase
+  const big = { source: "made-up table x20", levels: {} }; for (const k in table.levels) big.levels[k] = table.levels[k] * 20;
+  const ML = model(W, { expTable: big }), q0 = ML.plan(ch({ mesos: 0 }), 23, "fastest"), qmin = q0.infeasible && q0.infeasible.minimum_funding;
+  const q = typeof qmin === "number" ? ML.plan(ch({ mesos: qmin }), 23, "fastest") : null;
+  ok("funding: the minimum is enough to finish the level, not only to start it (a money-losing map counts all its cycles)", !!q && q.route_type === "executable" && [].concat(...q.steps.map((s) => s.levels)).every((l) => l.mesos_at_end >= 0), q ? [qmin, q.route_type, q.infeasible] : q0.infeasible);
+  const rich = M.plan(ch({ mesos: 1e6 }), 23, "profit"), best = M.evaluate(ch({ mesos: 1e6 }), { objective: "profit", now: NOW });
+  ok("funding: with enough money the objective's best map is taken", rich.route_type === "executable" && rich.steps[0].map_key === best.best, [rich.steps[0].map_key, best.best]);
+  ok("funding: when the best map is unaffordable, an affordable one is offered and the reason names the shortfall", exact.steps[0].map_key === best.best || /can pay for/.test(exact.steps[0].chosen_for), exact.steps[0].chosen_for);
+  // money carries over exactly: one level's end is the next level's start
+  const r2 = M.plan(ch({ mesos: 1e6 }), 30, "profit"), lv = [].concat(...r2.steps.map((s) => s.levels));
+  ok("funding: each level starts with the previous level's end balance", lv.every((l, i) => !i || l.mesos_at_start === lv[i - 1].mesos_at_end || l.mesos_at_start === lv[i - 1].mesos_at_end - l.boat_fare), lv.map((l) => [l.level, l.mesos_at_start, l.mesos_at_end]));
+  const regionOf = (k) => (W.maps[k] || {}).region;
+  ok("funding: fares are paid only when a level moves to another region, never again while staying", lv.every((l, i) => l.fares_paid === 0 || !i || regionOf(l.map_key) !== regionOf(lv[i - 1].map_key)), lv.map((l) => [l.level, l.map_key, l.fares_paid]));
+  ok("funding: a grouped step keeps each level's own EXP and net", r2.steps.every((s) => s.levels.length === s.to - s.from && s.levels.every((l) => "net_mesos_hr" in l && "exp_hr" in l)), null);
+  // mid-route exhaustion: potions 40 times dearer (a made-up world), enough money for the first steps only
+  const W2 = fakeWorld(); for (const k in W2.pots) W2.pots[k].npc *= 40;
+  const M2 = model(W2, { expTable: table }), start = M2.evaluate(ch({ mesos: 0 }), { objective: "fastest", now: NOW });
+  const cheapest = Math.min(...start.maps.map((m) => m.start_capital).filter((x) => x != null));
+  const mid = M2.plan(ch({ mesos: cheapest * 3 }), 32, "fastest");
+  const midLv = [].concat(...mid.steps.map((s) => s.levels)), bad = midLv.filter((l) => l.mesos_at_end != null && l.mesos_at_end < 0);
+  ok("funding: money running out mid-route stops the executable route at that level, with the shortfall", mid.infeasible && mid.infeasible.level > 22 && mid.route_type === "illustrative_after_infeasible", [mid.infeasible, midLv.map((l) => [l.level, l.mesos_at_start, l.mesos_at_end])]);
+  ok("funding: no level ever ends below zero", !bad.length, bad);
+  ok("funding: after the shortfall, nothing is earned (every later level illustrative, no balance)", midLv.filter((l) => mid.infeasible && l.level >= mid.infeasible.level).every((l) => l.illustrative && l.mesos_at_end === null), midLv.map((l) => [l.level, l.illustrative, l.mesos_at_end]));
+  // restocking: supplies are bought cycle by cycle, so a step's money = start - fares - costs + income, never more
+  const one = M.evaluate(ch({ mesos: 1e6 }), { objective: "profit", now: NOW }).maps.find((m) => m.map_key === rich.steps[0].map_key), l0 = rich.steps[0].levels[0];
+  ok("funding: one level's money = start + (income - costs) x hours - fares", one && Math.abs(l0.mesos_at_end - (1e6 + (one.mesos_hr.liquid - one.mesos_hr.total_cost) * l0.hours - (one.supplies.fares || 0))) <= Math.max(5, Math.abs(one.mesos_hr.net) * 0.002), [l0, one && one.mesos_hr]);
+  // no starting mesos given: funding is not checked, and nothing claims it was
+  const nm = M.plan(ch({}), 25, "fastest");
+  ok("funding: without starting mesos the route is marked unchecked, with no balances", nm.route_type === "unfunded_unchecked" && nm.end_mesos === null && nm.steps.every((s) => s.funded === null), [nm.route_type, nm.steps.map((s) => s.funded)]);
+}
+
+function unknownMoney(W) {
+  // a world where nothing at level 33 has measured meso drops: Lupin's are "reported" (legacy), so net is unknown everywhere
+  // every monster's meso drop is a legacy "reported" number, so no map has measured income and net is unknown everywhere
+  const W2 = fakeWorld(), MOBS2 = JSON.parse(JSON.stringify(MOBS)); for (const k in MOBS2) if (MOBS2[k][5]) MOBS2[k][5][3] = "reported";
+  const table = { source: "made-up table for tests", levels: {} }; for (let L = 1; L < 101; L++) table.levels[L] = 20 * L * L;
+  const M = model(W2, { expTable: table, mobs: MOBS2 }), ch = { job: "Fighter", level: 33, world: "windia", mesos: 999999, now: NOW };
+  for (const mode of ["profit", "balanced", "self_sustaining", "custom"]) {
+    const r = M.evaluate(ch, { objective: mode, now: NOW });
+    ok(`unknown money: ${mode} names no winner when no map has a known net`, r.maps.length > 0 && r.maps.every((m) => m.mesos_hr.net === null) && r.best === null && r.objective_status.evaluable === false && r.maps.every((m) => m.rank[mode] === null) && r.unavailable.some((u) => u.field === "objective"), { best: r.best, st: r.objective_status, ranks: r.maps.map((m) => m.rank[mode]) });
+  }
+  const r = M.evaluate(ch, { objective: "profit", now: NOW });
+  ok("unknown money: the page is told why and which objective still works", /can't pick a winner/.test(r.objective_status.message) && r.objective_status.alternative === "fastest", r.objective_status);
+  ok("unknown money: no Pareto claim is made on unknown net", r.pareto.length === 0 && r.maps.every((m) => m.rank.pareto === null), r.pareto);
+  ok("unknown money: break-even is unknown, not 0", r.maps.every((m) => m.break_even_hours === null), r.maps.map((m) => m.break_even_hours));
+  const p = M.plan(ch, 34, "profit");
+  ok("unknown money: the plan follows EXP, says so, and leaves the end balance unknown (not 999,999)", p.end_mesos === null && p.route_type === "executable_with_unknown_money" && /fastest/.test(p.steps[0].chosen_for) && p.unavailable.some((u) => u.field === "end_mesos") && p.unavailable.some((u) => u.field === "objective"), p);
+  ok("unknown money: the step shows only a floor (costs only), never a balance", p.steps[0].levels[0].mesos_at_end === null && typeof p.steps[0].levels[0].mesos_floor_at_end === "number" && p.steps[0].levels[0].mesos_floor_at_end < 999999, p.steps[0].levels[0]);
+  // a route that crosses an unknown level: totals after it are unknown, even if later levels are known
+  const W3 = fakeWorld(), M3 = model(W3, { expTable: table });
+  const cross = M3.plan({ job: "Fighter", level: 32, world: "windia", mesos: 1e6, now: NOW }, 36, "fastest");
+  const lv = [].concat(...cross.steps.map((s) => s.levels)), firstUnknown = lv.findIndex((l) => l.net_mesos_hr === null);
+  ok("unknown money: once a level's money is unknown, every later balance is unknown", firstUnknown < 0 || lv.slice(firstUnknown).every((l) => l.mesos_at_end === null) && cross.end_mesos === null, lv.map((l) => [l.level, l.map_key, l.net_mesos_hr, l.mesos_at_end]));
+  // partial data: maps with a known net are ranked and come first; unknown ones follow, unranked
+  const W4 = fakeWorld(), mix = model(W4).evaluate({ job: "Fighter", level: 33, world: "windia", mesos: 1e6 }, { objective: "profit", now: NOW });
+  const kn = mix.maps.filter((m) => m.mesos_hr.net != null).length;
+  ok("unknown money: with some maps known, the known ones are ranked first and the rest are counted as insufficient evidence", mix.maps.every((m, i) => (i < kn) === (m.mesos_hr.net != null)) && mix.objective_status.insufficient_evidence === mix.maps.length - kn, [mix.objective_status, mix.maps.map((m) => [m.map_key, m.mesos_hr.net, m.rank.profit])]);
+  ok("unknown money: balanced never treats an unknown net as zero", ["balanced", "custom"].every((mode) => { const x = model(W4).evaluate({ job: "Fighter", level: 33, world: "windia", mesos: 1e6 }, { objective: mode, now: NOW }); return x.maps.every((m) => m.mesos_hr.net != null || m.rank[mode] === null); }), null);
+}
+
+function inputs(W) {
+  const table = { source: "made-up table for tests", levels: {} }; for (let L = 1; L < 101; L++) table.levels[L] = 20 * L * L;
+  const M = model(W, { expTable: table }), base = { job: "Warrior", level: 22, world: "windia", mesos: 1000 };
+  const cases = [["negative mesos", { mesos: -5 }, 25], ["mesos not a number", { mesos: "lots" }, 25], ["level 0", { level: 0 }, 25], ["level 12.5", { level: 12.5 }, 25], ["exp_pct 150", { exp_pct: 150 }, 25], ["exp_pct -5", { exp_pct: -5 }, 25],
+    ["target below level", {}, 20], ["target equal to level", {}, 22], ["target 500", {}, 500], ["unknown job", { job: "Pirate King" }, 25], ["unknown world", { world: "bera" }, 25], ["infinite mesos", { mesos: Infinity }, 25]];
+  for (const [label, x, target] of cases) {
+    let p; try { p = M.plan(Object.assign({}, base, x), target, "fastest"); } catch (e) { p = { thrown: String(e).slice(0, 120) }; }
+    ok(`inputs: ${label} is refused with a reason, not answered`, p.status === "invalid_input" && p.invalid.length > 0 && !p.steps, p.invalid || p.thrown || p.route_type);
+  }
+  ok("inputs: evaluate refuses an unknown objective", M.evaluate(base, { objective: "richest" }).status === "invalid_input", null);
+  ok("inputs: a valid request is answered (status ok)", M.plan(base, 23, "fastest").status === "ok", null);
+}
+
+function bestRoute(W) {
+  // the funded fastest route, checked against brute force over every map sequence on a short route
+  const table = { source: "made-up table for tests", levels: {} }; for (let L = 1; L < 101; L++) table.levels[L] = 20 * L * L;
+  const M = model(W, { expTable: table }), ch = { job: "Warrior", level: 22, world: "windia", now: NOW };
+  for (const mesos of [1e6, null, 3000]) {
+    const inf = M.plan(Object.assign({ mesos: 0 }, ch), 23, "fastest").infeasible, start = mesos != null ? mesos : ((inf && inf.minimum_funding) || 6000) * 2;
+    const got = M.plan_best(Object.assign({ mesos: start }, ch), 25);
+    // brute force: every sequence of maps with known money for levels 22, 23, 24; money cycle by cycle
+    const per = [22, 23, 24].map((L) => M.evaluate(Object.assign({}, ch, { level: L, mesos: start }), { objective: "fastest", now: NOW }).maps.filter((m) => m.mesos_hr.net != null && m.supplies.cycle_cost != null));
+    let bestH = Infinity;
+    const walk = (i, prev, bal, h) => {
+      if (i === 3) { if (h < bestH) bestH = h; return; }
+      for (const m of per[i]) {
+        const hrs = table.levels[22 + i] / m.exp_hr.sustainable, cyc = m.supplies.restock.cycle_hours || 1, fare = prev === m.map_key ? 0 : m.supplies.fares || 0;
+        let b = bal - fare, t = 0, okk = b >= 0;
+        while (okk && t < hrs - 1e-9) { const len = Math.min(cyc, hrs - t), buy = m.mesos_hr.total_cost * len; if (b < buy - 1e-6) { okk = false; break; } b += (m.mesos_hr.liquid - m.mesos_hr.total_cost) * len; t += len; }
+        if (okk) walk(i + 1, m.map_key, b, h + hrs);
+      }
+    };
+    walk(0, null, start, 0);
+    ok(`best route: the funded fastest route equals brute force (start ${Math.round(start)} mesos)`, bestH === Infinity ? got.status === "infeasible" : got.status === "ok" && Math.abs(got.total_hours - bestH) < 0.002, { got: got.total_hours, brute: bestH, status: got.status, levels: got.levels });
+    const g = M.plan(Object.assign({ mesos: start }, ch), 25, "fastest");
+    ok(`best route: never slower than the greedy plan when greedy is fully funded (start ${Math.round(start)})`, g.route_type !== "executable" || got.total_hours <= g.total_hours + 0.002, [got.total_hours, g.total_hours, g.route_type]);
+  }
+  ok("best route: refuses without starting mesos or an EXP table", M.plan_best(ch, 25).status === "invalid_input" && model(W).plan_best(Object.assign({ mesos: 1000 }, ch), 25).status === "invalid_input", null);
 }
 
 // ---------------------------------------------------------------- 6. contract shape (docs/training/schema.md)
@@ -273,7 +389,7 @@ function contract(W, M) {
   const need = { schema: "string", calc_version: "string", access_version: "string", data_as_of: "object", character: "object", objective: "string", eligibility: "object", maps: "object", not_ranked: "object", access_unconfirmed: "object", pareto: "object", assumptions: "object", advancement: "object", exp_to_next: "object", unavailable: "object" };
   const bad = Object.entries(need).filter(([k, t]) => typeof r[k] !== t);
   ok("contract: result has every documented top-level field", !bad.length, bad);
-  ok("contract: schema id is clubfm.training.result/1", r.schema === "clubfm.training.result/1", r.schema);
+  ok("contract: schema id is clubfm.training.result/2", r.schema === "clubfm.training.result/2" && r.status === "ok", r.schema);
   const m = r.maps[0], mf = ["map_id", "map_key", "name", "region_id", "access", "exp_hr", "mesos_hr", "kill", "mobs", "drops", "start_capital", "why", "confidence", "confidence_notes", "provenance", "unavailable", "rank"];
   ok("contract: every map result has every documented field", r.maps.every((x) => mf.every((k) => k in x)), mf.filter((k) => !(k in m)));
   const mz = ["world", "meso_drops", "npc_sales", "market_firm", "gross", "liquid", "market_dependent", "rare_expected", "rare_share", "hp_cost", "mp_cost", "other_cost", "total_cost", "net", "net_expected", "net_counted_part", "income_coverage", "legacy_meso_not_counted", "potions"];
@@ -304,7 +420,7 @@ function roster(W, label) {
 }
 
 const W = fakeWorld(), M = model(W);
-eligibility(W, M); money(W, M); combat(W, M); ranking(W, M); planner(W); contract(W, M);
+eligibility(W, M); money(W, M); combat(W, M); ranking(W, M); planner(W); funding(W); unknownMoney(W); inputs(W); bestRoute(W); contract(W, M);
 const live = process.argv[2]; if (live) roster(JSON.parse(fs.readFileSync(live, "utf8")), "live world");
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

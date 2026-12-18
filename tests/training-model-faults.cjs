@@ -18,11 +18,21 @@ const FAULTS = [
   ["model", "no market cap", "if (perHr > cap) capCut +=", "if (false) capCut +=", "money: more of an item than the board sells"],
   ["model", "jackpot drops mixed into income", "if (d[1] < ASSUME.rare_pct) {", "if (false) {", "money: a rare drop (under 1%) is kept apart from reliable income"],
   ["model", "legacy reported mesos counted", "if (k.meso != null) { meso += k.meso * r.n; mesoKnown += r.n; }", "if (k.meso != null || k.meso_legacy != null) { meso += (k.meso != null ? k.meso : k.meso_legacy) * r.n; mesoKnown += r.n; }", "money: a legacy 'reported' meso number is not counted"],
-  ["model", "net ignores potion costs", "var netKnown = hpCost == null ? null : reliable - exp,", "var netKnown = hpCost == null ? null : reliable - 0,", "money: a map that costs more than it earns shows a negative net"],
   ["model", "stale prices used as if fresh", "stalePrices = staleNow != null && staleNow > ASSUME.stale_price_hours;", "stalePrices = false;", "money: stale prices withhold market and rare income"],
   ["model", "conservative EXP above the respawn supply", "h.cap / 0.8 * ASSUME.conservative_supply", "h.cap / 0.8 * 5", "EXP: theoretical >= sustainable >= conservative"],
-  ["model", "self-sustaining ignores losses", "return (n == null ? 1e12 : n < 0 ? 2e12 : 0) - (x.exp_hr.sustainable || 0);", "return 0 - (x.exp_hr.sustainable || 0);", "ranking: self-sustaining puts every map that pays for itself"],
-  ["model", "planner picks an unfunded map silently", 'else { funded = false; why = objective + " (short of starting money: no map here can be started with " + Math.round(mesos) + " mesos)"; }', "else { }", "planner: a map the character can't fund is never chosen silently"]
+  ["model", "net ignores supply costs", "var net = liquid == null || costHr == null ? null : liquid - costHr;", "var net = liquid == null || costHr == null ? null : liquid - 0;", "money: a map that costs more than it earns shows a negative net"],
+  ["model", "self-sustaining ignores losses", "return (x.mesos_hr.net < 0 ? 1e12 : 0) - x.exp_hr.sustainable;", "return 0 - x.exp_hr.sustainable;", "ranking: self-sustaining puts every map that pays for itself"],
+  // Dev Cycle 2: money along a route and unknown money
+  ["model", "an unfunded step earns anyway (the reviewer's first defect)", "if (b2 < buy - 1e-6) failAt =", "if (false) failAt =", "funding: an unfunded step earns nothing"],
+  ["model", "no affordable alternative is tried", "if (res.ok !== false) { pick = x;", "if (true) { pick = x;", "funding: the minimum funding is reported"],
+  ["model", "minimum funding counts only the first purchase", "need = Math.max(need, fares + buy - run);", "if (t === 0) need = Math.max(need, fares + buy - run);", "funding: the minimum is enough to finish the level"],
+  ["model", "unknown net ranked as zero for profit (the reviewer's second defect)", "profit: function (x) { return x.mesos_hr.net != null; },", "profit: function (x) { return true; },", "unknown money: profit names no winner"],
+  ["model", "balanced counts an unknown net as zero", "balanced: function (x) { return x.exp_hr.sustainable != null && x.mesos_hr.net != null; },", "balanced: function (x) { return x.exp_hr.sustainable != null; },", "unknown money: balanced never treats an unknown net as zero"],
+  ["model", "incomplete income stated as complete", "var liquid = incomeOk ? countedIncome : null;", "var liquid = countedIncome;", "money: with most meso drops unmeasured, net is not stated"],
+  ["model", "unknown income carried as zero along a route", "      if (inc == null) {\n        // income unknown", "      if (inc == null) inc = 0; if (false) {\n        // income unknown", "unknown money: the plan follows EXP, says so, and leaves the end balance unknown"],
+  ["model", "invalid input answered", 'if (bad.length) return { schema: PLAN_SCHEMA, calc_version: CALC, status: "invalid_input", invalid: bad };\n      var L0', "var L0", "inputs: negative mesos is refused"],
+  ["model", "the funded fastest route ignores funding", "if (res.ok !== true || res.bal == null) return;", "if (res.bal == null) return;", "best route: the funded fastest route equals brute force (start 3000 mesos)"],
+  ["model", "star cost counted as zero", "else { ammoCost = null; unavailable.push(", "else { ammoCost = 0; unavailable.push(", "money: a claw user's star cost is marked unavailable"],
 ];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "train-faults-"));
 let caught = 0;
