@@ -1,7 +1,8 @@
 {
- "schema": "clubfm.training.result/1",
- "calc_version": "train-model/0.1.0",
+ "schema": "clubfm.training.result/2",
+ "calc_version": "train-model/0.2.0",
  "access_version": "train-access/1",
+ "status": "ok",
  "data_as_of": {
   "world": "2026-11-29",
   "wiki_copy": "2026-11-29",
@@ -12,7 +13,7 @@
   "level": 35,
   "preset": "typical",
   "world": "windia",
-  "mesos": 5000,
+  "mesos": 50000,
   "island_status": "left",
   "ranked_as": "left",
   "forced_left": false,
@@ -20,57 +21,456 @@
    "typical: best clean shop weapon for the level, usual stat split and skill order"
   ]
  },
- "objective": "fastest",
+ "objective": "profit",
+ "objective_status": {
+  "objective": "profit",
+  "evaluable": true,
+  "comparable": 17,
+  "insufficient_evidence": 33,
+  "message": "17 maps compared on net mesos; 33 more lack the evidence and are listed after them, unranked",
+  "alternative": null
+ },
+ "best": "The Cave of Evil Eye II",
  "eligibility": [
   {
-   "map_id": 50,
-   "map_key": "A Split Road",
-   "status": "inaccessible",
+   "map_id": 80000000,
+   "map_key": "1st Accompaniment (1st Stage)",
+   "status": "accessible_with_requirements",
    "rankable": false,
    "reasons": [
     {
-     "code": "left_maple_island",
-     "text": "Maple Island can't be reached again after sailing to Victoria Island",
-     "source": "world.json boats and cabs (MapleStory Classic Wiki NPC data, Nov 29 2026 copy); owner rule, Dec 18 2026: after leaving Maple Island a character cannot return"
+     "code": "npc_entry",
+     "text": "No portal leads here: an NPC sends you (party quest, quest room, job test or jump quest). Its entry rules aren't in our data",
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
     }
    ],
-   "requirements": []
-  },
-  {
-   "map_id": 10007010,
-   "map_key": "A Look-Out Shed Around the Beach",
-   "status": "accessible_with_requirements",
-   "rankable": true,
-   "reasons": [],
    "requirements": [
     {
-     "code": "boat_fare",
-     "text": "Ship Lith Harbor to Florina Beach",
-     "cost": 1500,
-     "source": "world.json boats and cabs (MapleStory Classic Wiki NPC data, Nov 29 2026 copy)"
+     "code": "npc_entry",
+     "text": "Entered through an NPC; requirements not in our data",
+     "cost": null,
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
     }
    ]
   },
   {
-   "map_id": 10006162,
-   "map_key": "Another Sanctuary",
-   "status": "unknown",
-   "rankable": true,
+   "map_id": 80000100,
+   "map_key": "1st Accompaniment (2nd Stage)",
+   "status": "accessible_with_requirements",
+   "rankable": false,
    "reasons": [
     {
-     "code": "entrance_unknown",
-     "text": "The way into this area isn't in our map data",
+     "code": "npc_entry",
+     "text": "No portal leads here: an NPC sends you (party quest, quest room, job test or jump quest). Its entry rules aren't in our data",
      "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
     }
    ],
-   "requirements": []
+   "requirements": [
+    {
+     "code": "npc_entry",
+     "text": "Entered through an NPC; requirements not in our data",
+     "cost": null,
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ]
+  },
+  {
+   "map_id": 80000200,
+   "map_key": "1st Accompaniment (3rd Stage)",
+   "status": "accessible_with_requirements",
+   "rankable": false,
+   "reasons": [
+    {
+     "code": "npc_entry",
+     "text": "No portal leads here: an NPC sends you (party quest, quest room, job test or jump quest). Its entry rules aren't in our data",
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ],
+   "requirements": [
+    {
+     "code": "npc_entry",
+     "text": "Entered through an NPC; requirements not in our data",
+     "cost": null,
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ]
+  },
+  {
+   "map_id": 80000300,
+   "map_key": "1st Accompaniment (4th stage)",
+   "status": "accessible_with_requirements",
+   "rankable": false,
+   "reasons": [
+    {
+     "code": "npc_entry",
+     "text": "No portal leads here: an NPC sends you (party quest, quest room, job test or jump quest). Its entry rules aren't in our data",
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ],
+   "requirements": [
+    {
+     "code": "npc_entry",
+     "text": "Entered through an NPC; requirements not in our data",
+     "cost": null,
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ]
+  },
+  {
+   "map_id": 80000500,
+   "map_key": "1st Accompaniment (Bonus)",
+   "status": "accessible_with_requirements",
+   "rankable": false,
+   "reasons": [
+    {
+     "code": "npc_entry",
+     "text": "No portal leads here: an NPC sends you (party quest, quest room, job test or jump quest). Its entry rules aren't in our data",
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ],
+   "requirements": [
+    {
+     "code": "npc_entry",
+     "text": "Entered through an NPC; requirements not in our data",
+     "cost": null,
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ]
   }
  ],
  "maps": [
   {
-   "map_id": 10003066,
-   "map_key": "Line 2 (Area 1)",
-   "name": "Line 2 (Area 1)",
+   "map_id": 10005072,
+   "map_key": "The Cave of Evil Eye II",
+   "name": "The Cave of Evil Eye II",
+   "region_id": "victoria-island",
+   "near_town": "Sleepywood",
+   "access": {
+    "status": "accessible",
+    "requirements": [],
+    "reasons": []
+   },
+   "exp_hr": {
+    "theoretical": 118171,
+    "sustainable": 48396,
+    "conservative": 40895,
+    "observed": null,
+    "if_respawn_half_speed": 48396
+   },
+   "mesos_hr": {
+    "world": "windia",
+    "meso_drops": 39444,
+    "npc_sales": 0,
+    "market_firm": 18313,
+    "liquid": 57757,
+    "market_dependent": 1769,
+    "rare_expected": 0,
+    "gross": 59525,
+    "rare_share": 0,
+    "hp_cost": 18600,
+    "mp_cost": 15942,
+    "ammo_cost": 0,
+    "travel_cost": 1860,
+    "other_cost": 1860,
+    "total_cost": 36403,
+    "net": 21354,
+    "net_expected": 23123,
+    "net_status": "estimated",
+    "counted_income": 57757,
+    "known_costs": 36403,
+    "net_counted_part": 21354,
+    "income_coverage": 0.947,
+    "drop_coverage": 0.947,
+    "legacy_meso_not_counted": 0,
+    "potions": {
+     "hp": "Egg",
+     "hp_per_hr": 930,
+     "mp": "Orange",
+     "mp_per_hr": 455.5
+    }
+   },
+   "supplies": {
+    "hp": {
+     "item": "Egg",
+     "per_hr": 930,
+     "mesos_hr": 18600,
+     "unit_price": 20,
+     "from": "market",
+     "hp_lost_hr": 55801
+    },
+    "mp": {
+     "item": "Orange",
+     "per_hr": 455.5,
+     "mesos_hr": 15942,
+     "unit_price": 35,
+     "from": "market",
+     "mp_used_hr": 22775,
+     "upper_bound": true
+    },
+    "ammo": {
+     "item": null,
+     "per_hr": 0,
+     "mesos_hr": 0,
+     "unit_price": null
+    },
+    "restock": {
+     "cycle_hours": 0.2151,
+     "trips_hr": 4.65,
+     "return_scroll": 400,
+     "mesos_hr": 1860
+    },
+    "cycle_cost": 7828,
+    "fares": 0
+   },
+   "kill": {
+    "hits_to_kill": 2,
+    "hit_chance": 1,
+    "sec_per_kill": 1.55,
+    "kills_hr": 949,
+    "respawn_limited": false,
+    "supply_hr": 10305,
+    "supply_share": 0.092,
+    "attack": "Power Strike",
+    "attempts_hr": 1898
+   },
+   "mobs": [
+    {
+     "mob_id": 23,
+     "name": "Evil Eye",
+     "count": 36,
+     "counted": true,
+     "ok": true
+    },
+    {
+     "mob_id": 34,
+     "name": "Jr. Boogie 2",
+     "count": 2,
+     "counted": true,
+     "ok": true
+    }
+   ],
+   "drops": [],
+   "observed": null,
+   "start_capital": 7828,
+   "break_even_hours": 0.37,
+   "why": "Power Strike: 2 casts per Evil Eye · 38 spawns",
+   "confidence": "low",
+   "confidence_notes": [
+    "combat uses legacy formulas (provisional)"
+   ],
+   "provenance": [
+    "access-graph",
+    "legacy-combat",
+    "spawns",
+    "walk-model",
+    "respawn-model",
+    "wiki-meso",
+    "wiki-drop-rates",
+    "npc-sell-gamedata",
+    "board-prices",
+    "touch-model",
+    "skill-mp-gamedata",
+    "potion-npc-prices"
+   ],
+   "unavailable": [
+    {
+     "field": "mesos_hr.meso_drops",
+     "reason": "5% of kills are monsters with no wiki-measured meso drop; their mesos are not counted"
+    },
+    {
+     "field": "mesos_hr.drops",
+     "reason": "5% of kills are monsters with no measured drop rates; their drops are not counted"
+    },
+    {
+     "field": "mesos_hr.mp_cost",
+     "reason": "an upper bound: MP regeneration is not credited (no approved source for its rate)"
+    },
+    {
+     "field": "mesos_hr.market_firm",
+     "reason": "more of some items than the board sells: the rest valued at the NPC price"
+    }
+   ],
+   "rank": {
+    "fastest": 13,
+    "profit": 1,
+    "balanced": 1,
+    "self_sustaining": 1,
+    "low_capital": 13,
+    "low_consumable": 35,
+    "valuable_drops": 9,
+    "custom": 1,
+    "pareto": true
+   },
+   "to_beat_fastest": "30.8% more EXP an hour than now"
+  },
+  {
+   "map_id": 10005073,
+   "map_key": "The Cave of Evil Eye III",
+   "name": "The Cave of Evil Eye III",
+   "region_id": "victoria-island",
+   "near_town": "Sleepywood",
+   "access": {
+    "status": "accessible",
+    "requirements": [],
+    "reasons": []
+   },
+   "exp_hr": {
+    "theoretical": 118351,
+    "sustainable": 41879,
+    "conservative": 36256,
+    "observed": null,
+    "if_respawn_half_speed": 41879
+   },
+   "mesos_hr": {
+    "world": "windia",
+    "meso_drops": 34260,
+    "npc_sales": 0,
+    "market_firm": 16680,
+    "liquid": 50941,
+    "market_dependent": 1536,
+    "rare_expected": 0,
+    "gross": 52477,
+    "rare_share": 0,
+    "hp_cost": 16111,
+    "mp_cost": 13809,
+    "ammo_cost": 0,
+    "travel_cost": 1611,
+    "other_cost": 1611,
+    "total_cost": 31531,
+    "net": 19409,
+    "net_expected": 20946,
+    "net_status": "estimated",
+    "counted_income": 50941,
+    "known_costs": 31531,
+    "net_counted_part": 19409,
+    "income_coverage": 0.95,
+    "drop_coverage": 0.95,
+    "legacy_meso_not_counted": 0,
+    "potions": {
+     "hp": "Egg",
+     "hp_per_hr": 805.6,
+     "mp": "Orange",
+     "mp_per_hr": 394.5
+    }
+   },
+   "supplies": {
+    "hp": {
+     "item": "Egg",
+     "per_hr": 805.6,
+     "mesos_hr": 16111,
+     "unit_price": 20,
+     "from": "market",
+     "hp_lost_hr": 48333
+    },
+    "mp": {
+     "item": "Orange",
+     "per_hr": 394.5,
+     "mesos_hr": 13809,
+     "unit_price": 35,
+     "from": "market",
+     "mp_used_hr": 19727,
+     "upper_bound": true
+    },
+    "ammo": {
+     "item": null,
+     "per_hr": 0,
+     "mesos_hr": 0,
+     "unit_price": null
+    },
+    "restock": {
+     "cycle_hours": 0.2483,
+     "trips_hr": 4.03,
+     "return_scroll": 400,
+     "mesos_hr": 1611
+    },
+    "cycle_cost": 7828,
+    "fares": 0
+   },
+   "kill": {
+    "hits_to_kill": 2,
+    "hit_chance": 1,
+    "sec_per_kill": 1.55,
+    "kills_hr": 822,
+    "respawn_limited": false,
+    "supply_hr": 10876,
+    "supply_share": 0.076,
+    "attack": "Power Strike",
+    "attempts_hr": 1644
+   },
+   "mobs": [
+    {
+     "mob_id": 23,
+     "name": "Evil Eye",
+     "count": 38,
+     "counted": true,
+     "ok": true
+    },
+    {
+     "mob_id": 34,
+     "name": "Jr. Boogie 2",
+     "count": 2,
+     "counted": true,
+     "ok": true
+    }
+   ],
+   "drops": [],
+   "observed": null,
+   "start_capital": 7828,
+   "break_even_hours": 0.4,
+   "why": "Power Strike: 2 casts per Evil Eye · 40 spawns",
+   "confidence": "low",
+   "confidence_notes": [
+    "combat uses legacy formulas (provisional)"
+   ],
+   "provenance": [
+    "access-graph",
+    "legacy-combat",
+    "spawns",
+    "walk-model",
+    "respawn-model",
+    "wiki-meso",
+    "wiki-drop-rates",
+    "npc-sell-gamedata",
+    "board-prices",
+    "touch-model",
+    "skill-mp-gamedata",
+    "potion-npc-prices"
+   ],
+   "unavailable": [
+    {
+     "field": "mesos_hr.meso_drops",
+     "reason": "5% of kills are monsters with no wiki-measured meso drop; their mesos are not counted"
+    },
+    {
+     "field": "mesos_hr.drops",
+     "reason": "5% of kills are monsters with no measured drop rates; their drops are not counted"
+    },
+    {
+     "field": "mesos_hr.mp_cost",
+     "reason": "an upper bound: MP regeneration is not credited (no approved source for its rate)"
+    },
+    {
+     "field": "mesos_hr.market_firm",
+     "reason": "more of some items than the board sells: the rest valued at the NPC price"
+    }
+   ],
+   "rank": {
+    "fastest": 26,
+    "profit": 2,
+    "balanced": 2,
+    "self_sustaining": 3,
+    "low_capital": 26,
+    "low_consumable": 23,
+    "valuable_drops": 11,
+    "custom": 2,
+    "pareto": false
+   },
+   "to_beat_fastest": "51.2% more EXP an hour than now"
+  },
+  {
+   "map_id": 10003062,
+   "map_key": "Transfer Area",
+   "name": "Transfer Area",
    "region_id": "victoria-island",
    "near_town": "Kerning City",
    "access": {
@@ -86,216 +486,105 @@
     "reasons": []
    },
    "exp_hr": {
-    "theoretical": 111731,
-    "sustainable": 63317,
-    "conservative": 44193,
+    "theoretical": 180488,
+    "sustainable": 33400,
+    "conservative": 30991,
     "observed": null,
-    "if_respawn_half_speed": 63317
+    "if_respawn_half_speed": 33400
    },
    "mesos_hr": {
     "world": "windia",
-    "meso_drops": 0,
-    "npc_sales": 0,
-    "market_firm": 0,
-    "gross": 0,
-    "liquid": 0,
-    "market_dependent": 0,
+    "meso_drops": 22342,
+    "npc_sales": 5416,
+    "market_firm": 7240,
+    "liquid": 34998,
+    "market_dependent": 90,
     "rare_expected": 0,
-    "rare_share": null,
-    "hp_cost": 21563,
-    "mp_cost": 25693,
-    "other_cost": 0,
-    "total_cost": 47256,
-    "net": null,
-    "net_expected": null,
-    "net_counted_part": -47256,
-    "income_coverage": 0,
-    "legacy_meso_not_counted": 46621,
-    "potions": {
-     "hp": "Egg",
-     "hp_per_hr": 1078.2,
-     "mp": "Orange",
-     "mp_per_hr": 734.1
-    }
-   },
-   "kill": {
-    "hits_to_kill": 3,
-    "hit_chance": 1,
-    "sec_per_kill": 2,
-    "kills_hr": 1020,
-    "respawn_limited": false,
-    "supply_hr": 27714,
-    "supply_share": 0.037,
-    "attack": "Power Strike"
-   },
-   "mobs": [
-    {
-     "mob_id": 32,
-     "name": "Jr. Wraith",
-     "count": 83,
-     "counted": true,
-     "ok": true
-    },
-    {
-     "mob_id": 18,
-     "name": "Jr. Necki",
-     "count": 14,
-     "counted": true,
-     "ok": true
-    }
-   ],
-   "drops": [],
-   "observed": null,
-   "start_capital": 11000,
-   "why": "Power Strike: 3 casts per Jr. Wraith · 97 spawns",
-   "confidence": "low",
-   "confidence_notes": [
-    "combat uses legacy formulas (provisional)",
-    "most meso drops unmeasured"
-   ],
-   "provenance": [
-    "access-graph",
-    "legacy-combat",
-    "spawns",
-    "walk-model",
-    "respawn-model",
-    "wiki-meso",
-    "wiki-drop-rates",
-    "npc-sell-gamedata",
-    "board-prices",
-    "touch-model",
-    "skill-mp-gamedata",
-    "potion-npc-prices"
-   ],
-   "unavailable": [
-    {
-     "field": "mesos_hr.meso_drops",
-     "reason": "100% of spawns have no wiki-measured meso drop; not counted"
-    },
-    {
-     "field": "drops",
-     "reason": "100% of spawns have no measured drop rates; their drops are not counted"
-    },
-    {
-     "field": "mesos_hr.mp_cost",
-     "reason": "upper bound: MP regeneration is not credited (no approved source for its rate)"
-    },
-    {
-     "field": "mesos_hr.net",
-     "reason": "only 0% of kills have measured meso drops; net_counted_part is a floor, not an estimate"
-    }
-   ],
-   "rank": {
-    "fastest": 1,
-    "profit": 18,
-    "balanced": 6,
-    "self_sustaining": 13,
-    "low_capital": 5,
-    "low_consumable": 49,
-    "valuable_drops": 17,
-    "custom": 6,
-    "pareto": true
-   }
-  },
-  {
-   "map_id": 10004091,
-   "map_key": "The Land of Wild Boar II",
-   "name": "The Land of Wild Boar II",
-   "region_id": "victoria-island",
-   "near_town": "Perion",
-   "access": {
-    "status": "accessible_with_requirements",
-    "requirements": [
-     {
-      "code": "hidden_portal",
-      "text": "Reached through a hidden portal",
-      "cost": 0,
-      "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
-     }
-    ],
-    "reasons": []
-   },
-   "exp_hr": {
-    "theoretical": 192056,
-    "sustainable": 61290,
-    "conservative": 45923,
-    "observed": null,
-    "if_respawn_half_speed": 61290
-   },
-   "mesos_hr": {
-    "world": "windia",
-    "meso_drops": 12122,
-    "npc_sales": 721,
-    "market_firm": 3344,
-    "gross": 16251,
-    "liquid": 16187,
-    "market_dependent": 65,
-    "rare_expected": 0,
+    "gross": 35088,
     "rare_share": 0,
-    "hp_cost": 23042,
-    "mp_cost": 12329,
-    "other_cost": 0,
-    "total_cost": 35371,
-    "net": null,
-    "net_expected": null,
-    "net_counted_part": -19185,
-    "income_coverage": 0.303,
-    "legacy_meso_not_counted": 38669,
+    "hp_cost": 8657,
+    "mp_cost": 7583,
+    "ammo_cost": 0,
+    "travel_cost": 866,
+    "other_cost": 866,
+    "total_cost": 17106,
+    "net": 17892,
+    "net_expected": 17982,
+    "net_status": "estimated",
+    "counted_income": 34998,
+    "known_costs": 17106,
+    "net_counted_part": 17892,
+    "income_coverage": 1,
+    "drop_coverage": 1,
+    "legacy_meso_not_counted": 0,
     "potions": {
      "hp": "Egg",
-     "hp_per_hr": 1152.1,
+     "hp_per_hr": 432.9,
      "mp": "Orange",
-     "mp_per_hr": 352.3
+     "mp_per_hr": 216.6
     }
+   },
+   "supplies": {
+    "hp": {
+     "item": "Egg",
+     "per_hr": 432.9,
+     "mesos_hr": 8657,
+     "unit_price": 20,
+     "from": "market",
+     "hp_lost_hr": 25972
+    },
+    "mp": {
+     "item": "Orange",
+     "per_hr": 216.6,
+     "mesos_hr": 7583,
+     "unit_price": 35,
+     "from": "market",
+     "mp_used_hr": 10832,
+     "upper_bound": true
+    },
+    "ammo": {
+     "item": null,
+     "per_hr": 0,
+     "mesos_hr": 0,
+     "unit_price": null
+    },
+    "restock": {
+     "cycle_hours": 0.462,
+     "trips_hr": 2.16,
+     "return_scroll": 400,
+     "mesos_hr": 866
+    },
+    "cycle_cost": 7904,
+    "fares": 0
    },
    "kill": {
     "hits_to_kill": 1,
     "hit_chance": 1,
-    "sec_per_kill": 0.78,
-    "kills_hr": 1468,
+    "sec_per_kill": 0.74,
+    "kills_hr": 903,
     "respawn_limited": false,
-    "supply_hr": 9429,
-    "supply_share": 0.156,
-    "attack": "Power Strike"
+    "supply_hr": 10857,
+    "supply_share": 0.083,
+    "attack": "Power Strike",
+    "attempts_hr": 903
    },
    "mobs": [
     {
-     "mob_id": 22,
-     "name": "Wild Boar",
-     "count": 23,
-     "counted": true,
-     "ok": true
-    },
-    {
-     "mob_id": 15,
-     "name": "Axe Stump",
-     "count": 6,
-     "counted": true,
-     "ok": true
-    },
-    {
-     "mob_id": 20,
-     "name": "Dark Axe Stump",
-     "count": 2,
-     "counted": true,
-     "ok": true
-    },
-    {
-     "mob_id": 11,
-     "name": "Dark Stump",
-     "count": 2,
+     "mob_id": 17,
+     "name": "Stirge",
+     "count": 38,
      "counted": true,
      "ok": true
     }
    ],
    "drops": [],
    "observed": null,
-   "start_capital": 11000,
-   "why": "Power Strike kills Wild Boar in 1 cast · 33 spawns",
+   "start_capital": 7904,
+   "break_even_hours": 0.44,
+   "why": "Power Strike kills Stirge in 1 cast · 38 spawns",
    "confidence": "low",
    "confidence_notes": [
-    "combat uses legacy formulas (provisional)",
-    "most meso drops unmeasured"
+    "combat uses legacy formulas (provisional)"
    ],
    "provenance": [
     "access-graph",
@@ -313,38 +602,26 @@
    ],
    "unavailable": [
     {
-     "field": "mesos_hr.meso_drops",
-     "reason": "70% of spawns have no wiki-measured meso drop; not counted"
-    },
-    {
-     "field": "drops",
-     "reason": "70% of spawns have no measured drop rates; their drops are not counted"
-    },
-    {
      "field": "mesos_hr.mp_cost",
-     "reason": "upper bound: MP regeneration is not credited (no approved source for its rate)"
+     "reason": "an upper bound: MP regeneration is not credited (no approved source for its rate)"
     },
     {
      "field": "mesos_hr.market_firm",
      "reason": "more of some items than the board sells: the rest valued at the NPC price"
-    },
-    {
-     "field": "mesos_hr.net",
-     "reason": "only 30% of kills have measured meso drops; net_counted_part is a floor, not an estimate"
     }
    ],
    "rank": {
-    "fastest": 2,
-    "profit": 19,
-    "balanced": 7,
-    "self_sustaining": 14,
-    "low_capital": 6,
-    "low_consumable": 36,
-    "valuable_drops": 18,
-    "custom": 7,
+    "fastest": 41,
+    "profit": 3,
+    "balanced": 4,
+    "self_sustaining": 6,
+    "low_capital": 41,
+    "low_consumable": 3,
+    "valuable_drops": 16,
+    "custom": 4,
     "pareto": false
    },
-   "to_beat_fastest": "3.3% more EXP an hour than now"
+   "to_beat_fastest": "89.6% more EXP an hour than now"
   }
  ],
  "not_ranked": [
@@ -358,6 +635,12 @@
    "map_id": 10006050,
    "map_key": "Forgotten Entrance II",
    "name": "Forgotten Entrance II",
+   "reason": "access_unknown"
+  },
+  {
+   "map_id": 10006071,
+   "map_key": "Forgotten Dungeon Tunnel",
+   "name": "Forgotten Dungeon Tunnel",
    "reason": "access_unknown"
   }
  ],
@@ -382,7 +665,7 @@
    "exp_hr": {
     "theoretical": 112108,
     "sustainable": 54984,
-    "conservative": 40271,
+    "conservative": 45318,
     "observed": null,
     "if_respawn_half_speed": 54984
    },
@@ -391,19 +674,25 @@
     "meso_drops": 0,
     "npc_sales": 0,
     "market_firm": 0,
-    "gross": 0,
-    "liquid": 0,
+    "liquid": null,
     "market_dependent": 0,
-    "rare_expected": 0,
+    "rare_expected": null,
+    "gross": null,
     "rare_share": null,
     "hp_cost": 21095,
     "mp_cost": 19275,
-    "other_cost": 0,
-    "total_cost": 40371,
+    "ammo_cost": 0,
+    "travel_cost": 2110,
+    "other_cost": 2110,
+    "total_cost": 42480,
     "net": null,
     "net_expected": null,
-    "net_counted_part": -40371,
+    "net_status": "income_incomplete",
+    "counted_income": 0,
+    "known_costs": 42480,
+    "net_counted_part": -42480,
     "income_coverage": 0,
+    "drop_coverage": 0,
     "legacy_meso_not_counted": 8736,
     "potions": {
      "hp": "Egg",
@@ -411,6 +700,39 @@
      "mp": "Orange",
      "mp_per_hr": 550.7
     }
+   },
+   "supplies": {
+    "hp": {
+     "item": "Egg",
+     "per_hr": 1054.8,
+     "mesos_hr": 21095,
+     "unit_price": 20,
+     "from": "market",
+     "hp_lost_hr": 63286
+    },
+    "mp": {
+     "item": "Orange",
+     "per_hr": 550.7,
+     "mesos_hr": 19275,
+     "unit_price": 35,
+     "from": "market",
+     "mp_used_hr": 27536,
+     "upper_bound": true
+    },
+    "ammo": {
+     "item": null,
+     "per_hr": 0,
+     "mesos_hr": 0,
+     "unit_price": null
+    },
+    "restock": {
+     "cycle_hours": 0.1896,
+     "trips_hr": 5.27,
+     "return_scroll": 400,
+     "mesos_hr": 2110
+    },
+    "cycle_cost": 8055,
+    "fares": 0
    },
    "kill": {
     "hits_to_kill": 3,
@@ -420,7 +742,8 @@
     "respawn_limited": false,
     "supply_hr": 12571,
     "supply_share": 0.056,
-    "attack": "Power Strike"
+    "attack": "Power Strike",
+    "attempts_hr": 2295
    },
    "mobs": [
     {
@@ -447,13 +770,14 @@
    ],
    "drops": [],
    "observed": null,
-   "start_capital": 11000,
+   "start_capital": 8055,
+   "break_even_hours": null,
    "why": "Power Strike: 3 casts per Glowshroom · 92% hit · 44 spawns",
    "confidence": "low",
    "confidence_notes": [
     "combat uses legacy formulas (provisional)",
     "the way in isn't in our map data",
-    "most meso drops unmeasured"
+    "income not fully measured"
    ],
    "provenance": [
     "access-graph",
@@ -472,19 +796,23 @@
    "unavailable": [
     {
      "field": "mesos_hr.meso_drops",
-     "reason": "100% of spawns have no wiki-measured meso drop; not counted"
+     "reason": "100% of kills are monsters with no wiki-measured meso drop; their mesos are not counted"
     },
     {
-     "field": "drops",
-     "reason": "100% of spawns have no measured drop rates; their drops are not counted"
+     "field": "mesos_hr.drops",
+     "reason": "100% of kills are monsters with no measured drop rates; their drops are not counted"
     },
     {
      "field": "mesos_hr.mp_cost",
-     "reason": "upper bound: MP regeneration is not credited (no approved source for its rate)"
+     "reason": "an upper bound: MP regeneration is not credited (no approved source for its rate)"
+    },
+    {
+     "field": "mesos_hr.liquid",
+     "reason": "measured meso drops cover 0% and measured drop rates 0% of kills (both need 50%): income is shown only as the counted part"
     },
     {
      "field": "mesos_hr.net",
-     "reason": "only 0% of kills have measured meso drops; net_counted_part is a floor, not an estimate"
+     "reason": "income incomplete (see mesos_hr.liquid)"
     }
    ],
    "rank": {},
@@ -492,7 +820,6 @@
   }
  ],
  "pareto": [
-  "Line 2 (Area 1)",
   "The Cave of Evil Eye II"
  ],
  "assumptions": {
@@ -504,6 +831,8 @@
   "min_income_coverage": 0.5,
   "play_hours_per_day": 4,
   "stale_price_hours": 12,
+  "arrow_price_per_arrow": true,
+  "restock_return_scroll": true,
   "starter_weapon_steps": 1,
   "well_watk": 6,
   "well_acc": 10
@@ -539,5 +868,5 @@
   }
  ],
  "example": true,
- "note": "Trimmed: 2 of 50 ranked maps, 1 of 3 access-unconfirmed maps, 3 of 337 eligibility rows, 2 of 25 not-ranked rows. Built Dec 18 2026 from the live branch world.json and public price summaries."
+ "example_note": "Real data (live branch, Dec 18 2026), trimmed: 3 maps, 5 eligibility rows, 3 not_ranked"
 }

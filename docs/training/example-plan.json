@@ -1,9 +1,26 @@
 {
- "schema": "clubfm.training.plan/1",
- "calc_version": "train-model/0.1.0",
+ "schema": "clubfm.training.plan/2",
+ "calc_version": "train-model/0.2.0",
+ "status": "ok",
+ "method": "greedy",
  "from": 8,
  "to": 32,
  "objective": "fastest",
+ "route_type": "illustrative_after_infeasible",
+ "infeasible": {
+  "level": 8,
+  "available": 0,
+  "minimum_funding": 1284,
+  "minimum_to_start": {
+   "map_key": "The Field Up North of Ellinia",
+   "mesos": 1284,
+   "shortfall": 1284
+  },
+  "best_pick": "An Empty House",
+  "best_pick_needs": 1665,
+  "runs_out_after_hours": 0,
+  "why": "no map at level 8 can be paid for through the level with 0 mesos; the cheapest needs 1284"
+ },
  "steps": [
   {
    "from": 8,
@@ -11,14 +28,83 @@
    "job": "Beginner",
    "map_key": "An Empty House",
    "name": "An Empty House",
-   "exp_hr": 7941,
-   "net_mesos_hr": 7703,
-   "start_capital": 1265,
-   "mesos_at_start": 0,
-   "funded": false,
-   "chosen_for": "fastest (short of starting money: no map here can be started with 0 mesos)",
+   "chosen_for": "fastest",
+   "reason": null,
+   "exp_hr_range": [
+    7941,
+    7941
+   ],
    "hours": null,
-   "access": "accessible_with_requirements"
+   "start_capital": 1665,
+   "mesos_at_start": null,
+   "mesos_at_end": null,
+   "funded": false,
+   "illustrative": true,
+   "access": "accessible_with_requirements",
+   "requirements": [
+    {
+     "code": "hidden_portal",
+     "text": "Reached through a hidden portal",
+     "cost": 0,
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ],
+   "levels": [
+    {
+     "level": 8,
+     "job": "Beginner",
+     "map_key": "An Empty House",
+     "name": "An Empty House",
+     "chosen_for": "fastest",
+     "exp_hr": 7941,
+     "net_mesos_hr": 7303,
+     "net_status": "estimated",
+     "start_capital": 1665,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 9,
+     "job": "Beginner",
+     "map_key": "An Empty House",
+     "name": "An Empty House",
+     "chosen_for": "fastest",
+     "exp_hr": 7941,
+     "net_mesos_hr": 7315,
+     "net_status": "estimated",
+     "start_capital": 1652,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    }
+   ]
   },
   {
    "from": 10,
@@ -26,14 +112,83 @@
    "job": "Warrior",
    "map_key": "An Empty House",
    "name": "An Empty House",
-   "exp_hr": 13650,
-   "net_mesos_hr": 8182,
-   "start_capital": 6971,
-   "mesos_at_start": 0,
-   "funded": false,
-   "chosen_for": "fastest (short of starting money: no map here can be started with 0 mesos)",
+   "chosen_for": "fastest",
+   "reason": null,
+   "exp_hr_range": [
+    13650,
+    13650
+   ],
    "hours": null,
-   "access": "accessible_with_requirements"
+   "start_capital": 7371,
+   "mesos_at_start": null,
+   "mesos_at_end": null,
+   "funded": false,
+   "illustrative": true,
+   "access": "accessible_with_requirements",
+   "requirements": [
+    {
+     "code": "hidden_portal",
+     "text": "Reached through a hidden portal",
+     "cost": 0,
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ],
+   "levels": [
+    {
+     "level": 10,
+     "job": "Warrior",
+     "map_key": "An Empty House",
+     "name": "An Empty House",
+     "chosen_for": "fastest",
+     "exp_hr": 13650,
+     "net_mesos_hr": 7782,
+     "net_status": "estimated",
+     "start_capital": 7371,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 11,
+     "job": "Warrior",
+     "map_key": "An Empty House",
+     "name": "An Empty House",
+     "chosen_for": "fastest",
+     "exp_hr": 13650,
+     "net_mesos_hr": 7827,
+     "net_status": "estimated",
+     "start_capital": 7326,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    }
+   ]
   },
   {
    "from": 12,
@@ -41,14 +196,110 @@
    "job": "Warrior",
    "map_key": "Tree Dungeon, Forest Up North IV",
    "name": "Tree Dungeon, Forest Up North IV",
-   "exp_hr": 16231,
-   "net_mesos_hr": 3707,
-   "start_capital": 11000,
-   "mesos_at_start": 0,
-   "funded": false,
-   "chosen_for": "fastest (short of starting money: no map here can be started with 0 mesos)",
+   "chosen_for": "fastest",
+   "reason": null,
+   "exp_hr_range": [
+    16231,
+    20945
+   ],
    "hours": null,
-   "access": "accessible_with_requirements"
+   "start_capital": 11281,
+   "mesos_at_start": null,
+   "mesos_at_end": null,
+   "funded": false,
+   "illustrative": true,
+   "access": "accessible_with_requirements",
+   "requirements": [
+    {
+     "code": "hidden_portal",
+     "text": "Reached through a hidden portal",
+     "cost": 0,
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ],
+   "levels": [
+    {
+     "level": 12,
+     "job": "Warrior",
+     "map_key": "Tree Dungeon, Forest Up North IV",
+     "name": "Tree Dungeon, Forest Up North IV",
+     "chosen_for": "fastest",
+     "exp_hr": 16231,
+     "net_mesos_hr": 3161,
+     "net_status": "estimated",
+     "start_capital": 11281,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 13,
+     "job": "Warrior",
+     "map_key": "Tree Dungeon, Forest Up North IV",
+     "name": "Tree Dungeon, Forest Up North IV",
+     "chosen_for": "fastest",
+     "exp_hr": 19504,
+     "net_mesos_hr": 6073,
+     "net_status": "estimated",
+     "start_capital": 10271,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 14,
+     "job": "Warrior",
+     "map_key": "Tree Dungeon, Forest Up North IV",
+     "name": "Tree Dungeon, Forest Up North IV",
+     "chosen_for": "fastest",
+     "exp_hr": 20945,
+     "net_mesos_hr": 5777,
+     "net_status": "estimated",
+     "start_capital": 10820,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    }
+   ]
   },
   {
    "from": 15,
@@ -56,14 +307,137 @@
    "job": "Warrior",
    "map_key": "Line 1 (Area 1)",
    "name": "Line 1 (Area 1)",
-   "exp_hr": 26759,
-   "net_mesos_hr": 2507,
-   "start_capital": 11000,
-   "mesos_at_start": 0,
-   "funded": false,
-   "chosen_for": "fastest (short of starting money: no map here can be started with 0 mesos)",
+   "chosen_for": "fastest",
+   "reason": null,
+   "exp_hr_range": [
+    26759,
+    26837
+   ],
    "hours": null,
-   "access": "accessible_with_requirements"
+   "start_capital": 11312,
+   "mesos_at_start": null,
+   "mesos_at_end": null,
+   "funded": false,
+   "illustrative": true,
+   "access": "accessible_with_requirements",
+   "requirements": [
+    {
+     "code": "hidden_portal",
+     "text": "Reached through a hidden portal",
+     "cost": 0,
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ],
+   "levels": [
+    {
+     "level": 15,
+     "job": "Warrior",
+     "map_key": "Line 1 (Area 1)",
+     "name": "Line 1 (Area 1)",
+     "chosen_for": "fastest",
+     "exp_hr": 26759,
+     "net_mesos_hr": 1736,
+     "net_status": "estimated",
+     "start_capital": 11312,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 16,
+     "job": "Warrior",
+     "map_key": "Line 1 (Area 1)",
+     "name": "Line 1 (Area 1)",
+     "chosen_for": "fastest",
+     "exp_hr": 26837,
+     "net_mesos_hr": 510,
+     "net_status": "estimated",
+     "start_capital": 10944,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 17,
+     "job": "Warrior",
+     "map_key": "Line 1 (Area 1)",
+     "name": "Line 1 (Area 1)",
+     "chosen_for": "fastest",
+     "exp_hr": 26837,
+     "net_mesos_hr": -829,
+     "net_status": "estimated",
+     "start_capital": 10614,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 18,
+     "job": "Warrior",
+     "map_key": "Line 1 (Area 1)",
+     "name": "Line 1 (Area 1)",
+     "chosen_for": "fastest",
+     "exp_hr": 26837,
+     "net_mesos_hr": -749,
+     "net_status": "estimated",
+     "start_capital": 10579,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    }
+   ]
   },
   {
    "from": 19,
@@ -71,14 +445,56 @@
    "job": "Warrior",
    "map_key": "Transfer Area",
    "name": "Transfer Area",
-   "exp_hr": 28185,
-   "net_mesos_hr": 9244,
-   "start_capital": 11000,
-   "mesos_at_start": 0,
-   "funded": false,
-   "chosen_for": "fastest (short of starting money: no map here can be started with 0 mesos)",
+   "chosen_for": "fastest",
+   "reason": null,
+   "exp_hr_range": [
+    28185,
+    28185
+   ],
    "hours": null,
-   "access": "accessible_with_requirements"
+   "start_capital": 10486,
+   "mesos_at_start": null,
+   "mesos_at_end": null,
+   "funded": false,
+   "illustrative": true,
+   "access": "accessible_with_requirements",
+   "requirements": [
+    {
+     "code": "hidden_portal",
+     "text": "Reached through a hidden portal",
+     "cost": 0,
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ],
+   "levels": [
+    {
+     "level": 19,
+     "job": "Warrior",
+     "map_key": "Transfer Area",
+     "name": "Transfer Area",
+     "chosen_for": "fastest",
+     "exp_hr": 28185,
+     "net_mesos_hr": 8403,
+     "net_status": "estimated",
+     "start_capital": 10486,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    }
+   ]
   },
   {
    "from": 20,
@@ -86,14 +502,42 @@
    "job": "Warrior",
    "map_key": "Dark Cave",
    "name": "Dark Cave",
-   "exp_hr": 36472,
-   "net_mesos_hr": 2818,
-   "start_capital": 11000,
-   "mesos_at_start": 0,
-   "funded": false,
-   "chosen_for": "fastest (short of starting money: no map here can be started with 0 mesos)",
+   "chosen_for": "fastest",
+   "reason": null,
+   "exp_hr_range": [
+    36472,
+    36472
+   ],
    "hours": null,
-   "access": "accessible"
+   "start_capital": 8511,
+   "mesos_at_start": null,
+   "mesos_at_end": null,
+   "funded": false,
+   "illustrative": true,
+   "access": "accessible",
+   "requirements": [],
+   "levels": [
+    {
+     "level": 20,
+     "job": "Warrior",
+     "map_key": "Dark Cave",
+     "name": "Dark Cave",
+     "chosen_for": "fastest",
+     "exp_hr": 36472,
+     "net_mesos_hr": 1282,
+     "net_status": "estimated",
+     "start_capital": 8511,
+     "hours": null,
+     "access": "accessible",
+     "requirements": [],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    }
+   ]
   },
   {
    "from": 21,
@@ -101,14 +545,42 @@
    "job": "Warrior",
    "map_key": "Ant Tunnel II",
    "name": "Ant Tunnel II",
-   "exp_hr": 39093,
-   "net_mesos_hr": null,
-   "start_capital": 11000,
-   "mesos_at_start": 0,
-   "funded": false,
-   "chosen_for": "fastest (short of starting money: no map here can be started with 0 mesos)",
+   "chosen_for": "fastest",
+   "reason": null,
+   "exp_hr_range": [
+    39093,
+    39093
+   ],
    "hours": null,
-   "access": "accessible"
+   "start_capital": 8540,
+   "mesos_at_start": null,
+   "mesos_at_end": null,
+   "funded": false,
+   "illustrative": true,
+   "access": "accessible",
+   "requirements": [],
+   "levels": [
+    {
+     "level": 21,
+     "job": "Warrior",
+     "map_key": "Ant Tunnel II",
+     "name": "Ant Tunnel II",
+     "chosen_for": "fastest",
+     "exp_hr": 39093,
+     "net_mesos_hr": null,
+     "net_status": "income_incomplete",
+     "start_capital": 8540,
+     "hours": null,
+     "access": "accessible",
+     "requirements": [],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    }
+   ]
   },
   {
    "from": 22,
@@ -116,14 +588,245 @@
    "job": "Warrior",
    "map_key": "The Land of Wild Boar II",
    "name": "The Land of Wild Boar II",
-   "exp_hr": 40573,
-   "net_mesos_hr": null,
-   "start_capital": 11000,
-   "mesos_at_start": 0,
-   "funded": false,
-   "chosen_for": "fastest (short of starting money: no map here can be started with 0 mesos)",
+   "chosen_for": "fastest",
+   "reason": null,
+   "exp_hr_range": [
+    40573,
+    47784
+   ],
    "hours": null,
-   "access": "accessible_with_requirements"
+   "start_capital": 10288,
+   "mesos_at_start": null,
+   "mesos_at_end": null,
+   "funded": false,
+   "illustrative": true,
+   "access": "accessible_with_requirements",
+   "requirements": [
+    {
+     "code": "hidden_portal",
+     "text": "Reached through a hidden portal",
+     "cost": 0,
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ],
+   "levels": [
+    {
+     "level": 22,
+     "job": "Warrior",
+     "map_key": "The Land of Wild Boar II",
+     "name": "The Land of Wild Boar II",
+     "chosen_for": "fastest",
+     "exp_hr": 40573,
+     "net_mesos_hr": null,
+     "net_status": "income_incomplete",
+     "start_capital": 10288,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 23,
+     "job": "Warrior",
+     "map_key": "The Land of Wild Boar II",
+     "name": "The Land of Wild Boar II",
+     "chosen_for": "fastest",
+     "exp_hr": 40573,
+     "net_mesos_hr": null,
+     "net_status": "income_incomplete",
+     "start_capital": 10327,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 24,
+     "job": "Warrior",
+     "map_key": "The Land of Wild Boar II",
+     "name": "The Land of Wild Boar II",
+     "chosen_for": "fastest",
+     "exp_hr": 40573,
+     "net_mesos_hr": null,
+     "net_status": "income_incomplete",
+     "start_capital": 10367,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 25,
+     "job": "Warrior",
+     "map_key": "The Land of Wild Boar II",
+     "name": "The Land of Wild Boar II",
+     "chosen_for": "fastest",
+     "exp_hr": 47784,
+     "net_mesos_hr": null,
+     "net_status": "income_incomplete",
+     "start_capital": 8405,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 26,
+     "job": "Warrior",
+     "map_key": "The Land of Wild Boar II",
+     "name": "The Land of Wild Boar II",
+     "chosen_for": "fastest",
+     "exp_hr": 47784,
+     "net_mesos_hr": null,
+     "net_status": "income_incomplete",
+     "start_capital": 8431,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 27,
+     "job": "Warrior",
+     "map_key": "The Land of Wild Boar II",
+     "name": "The Land of Wild Boar II",
+     "chosen_for": "fastest",
+     "exp_hr": 47784,
+     "net_mesos_hr": null,
+     "net_status": "income_incomplete",
+     "start_capital": 8458,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 28,
+     "job": "Warrior",
+     "map_key": "The Land of Wild Boar II",
+     "name": "The Land of Wild Boar II",
+     "chosen_for": "fastest",
+     "exp_hr": 47784,
+     "net_mesos_hr": null,
+     "net_status": "income_incomplete",
+     "start_capital": 8486,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 29,
+     "job": "Warrior",
+     "map_key": "The Land of Wild Boar II",
+     "name": "The Land of Wild Boar II",
+     "chosen_for": "fastest",
+     "exp_hr": 47784,
+     "net_mesos_hr": null,
+     "net_status": "income_incomplete",
+     "start_capital": 8513,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    }
+   ]
   },
   {
    "from": 30,
@@ -131,31 +834,98 @@
    "job": "Fighter",
    "map_key": "The Land of Wild Boar II",
    "name": "The Land of Wild Boar II",
-   "exp_hr": 47060,
-   "net_mesos_hr": null,
-   "start_capital": 11000,
-   "mesos_at_start": 0,
-   "funded": false,
-   "chosen_for": "fastest (short of starting money: no map here can be started with 0 mesos)",
+   "chosen_for": "fastest",
+   "reason": null,
+   "exp_hr_range": [
+    47060,
+    47060
+   ],
    "hours": null,
-   "access": "accessible_with_requirements"
+   "start_capital": 8540,
+   "mesos_at_start": null,
+   "mesos_at_end": null,
+   "funded": false,
+   "illustrative": true,
+   "access": "accessible_with_requirements",
+   "requirements": [
+    {
+     "code": "hidden_portal",
+     "text": "Reached through a hidden portal",
+     "cost": 0,
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ],
+   "levels": [
+    {
+     "level": 30,
+     "job": "Fighter",
+     "map_key": "The Land of Wild Boar II",
+     "name": "The Land of Wild Boar II",
+     "chosen_for": "fastest",
+     "exp_hr": 47060,
+     "net_mesos_hr": null,
+     "net_status": "income_incomplete",
+     "start_capital": 8540,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    },
+    {
+     "level": 31,
+     "job": "Fighter",
+     "map_key": "The Land of Wild Boar II",
+     "name": "The Land of Wild Boar II",
+     "chosen_for": "fastest",
+     "exp_hr": 47060,
+     "net_mesos_hr": null,
+     "net_status": "income_incomplete",
+     "start_capital": 8568,
+     "hours": null,
+     "access": "accessible_with_requirements",
+     "requirements": [
+      {
+       "code": "hidden_portal",
+       "text": "Reached through a hidden portal",
+       "cost": 0,
+       "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+      }
+     ],
+     "boat_fare": 0,
+     "mesos_at_start": null,
+     "funded": false,
+     "mesos_at_end": null,
+     "illustrative": true,
+     "fares_paid": 0
+    }
+   ]
   }
  ],
  "total_hours": null,
  "end_mesos": null,
  "advancement": [
-  "Level 10: 1st job advancement (Nexon Classic World notices, as recorded in reference/game-mechanics.md (Sources 4))",
-  "Level 30: 2nd job advancement (Nexon Classic World notices, as recorded in reference/game-mechanics.md (Sources 4))"
+  "Level 10: 1st job advancement (Nexon Classic World notices, as recorded in reference/game-mechanics.md (Sources 4)). Other requirements (stats, the job instructor's test) are not modelled.",
+  "Level 30: 2nd job advancement (Nexon Classic World notices, as recorded in reference/game-mechanics.md (Sources 4)). Other requirements (stats, the job instructor's test) are not modelled."
  ],
  "unavailable": [
   {
    "field": "hours",
    "reason": "no EXP table from an approved source"
-  },
-  {
-   "field": "mesos_at_start",
-   "reason": "without time per step, money earned on the way is not added: each step shows the starting money only"
   }
  ],
- "example": true
+ "note": "Each level takes the objective's best map the character can pay for at that moment (greedy). It is not shown to be the best whole route; see plan_best for a funded fastest route.",
+ "example": true,
+ "example_note": "Real data, no EXP table (none approved yet), so hours are null; 0 mesos, so the route is illustrative from the first level"
 }

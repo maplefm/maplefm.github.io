@@ -1,4 +1,4 @@
-# Training model (branch `training-model`, Dec 18 2026)
+# Training model (branch `training-model`, Dec 18 2026; result/2 and plan/2 from Dev Cycle 2)
 
 Status: **Implemented offline, tested offline.** Not linked from any page, not used by any workflow, not published. Nothing on main changes until the owner approves a merge. Owner: thread 04 (game accuracy). The page that will use it is thread 01's `training-ui` prototype.
 
@@ -28,10 +28,12 @@ const model = TrainModel.create({
   itemdb,                        // data/itemdb.json (NPC sell prices)
   prices: { windia, zenith },    // data/summary-public.json, data/summary-zenith-public.json (public, after the members' hold)
   runs,                          // data/trainruns.json (optional: observed EXP and walk tuning)
+  shops,                         // optional: the item guide (live data/itemguide.json): NPC shop prices for arrows
   expTable                       // optional { source, levels: { "1": 15, ... } }; without it time-to-level is null
 });
-model.evaluate(character, { objective, now, include_unknown_access, weights }) // -> clubfm.training.result/1
-model.plan(character, targetLevel, objective)                                 // -> clubfm.training.plan/1
+model.evaluate(character, { objective, now, include_unknown_access, weights }) // -> clubfm.training.result/2
+model.plan(character, targetLevel, objective)                                 // -> clubfm.training.plan/2 (greedy, money simulated)
+model.plan_best(character, targetLevel)                                       // -> clubfm.training.plan/2, method "best_funded"
 model.expToNext(level)       // { value: number|null, source: string|null }; null today (no approved EXP table in the repo)
 model.advancement()          // [{ from, to, level, source }]: 1st job 10, 2nd job 30 (Nexon), 3rd job null (not released)
 TrainModel.RANK_MODES        // fastest, profit, balanced, self_sustaining, low_capital, low_consumable, valuable_drops (+ custom)
@@ -52,9 +54,25 @@ TrainModel.RANK_MODES        // fastest, profit, balanced, self_sustaining, low_
 | `path` | Planner only: jobs to take at the advancement levels, e.g. ["Warrior", "Fighter"]. |
 | `exp_pct` | Planner only: progress into the current level, 0 to 100. |
 
-### Result `clubfm.training.result/1` (field dictionary)
+### What kind of value each field is (Dev Cycle 2)
 
-Top level: `schema`, `calc_version` ("train-model/0.1.0"), `access_version`, `data_as_of {world, wiki_copy, prices}`, `character` (as evaluated: job, level, preset, world, mesos, island_status, ranked_as, forced_left, assumptions[]), `objective`, `eligibility[]`, `maps[]` (ranked, in the objective's order), `not_ranked[]`, `pareto[]` (map keys), `assumptions` (every constant used), `advancement[]`, `exp_to_next {value, source}`, `unavailable[] {field, reason}`.
+| Kind | Meaning | Fields |
+|---|---|---|
+| game fact | from approved game data or the wiki, unchanged | map_id, region_id, mobs[].mob_id, monster stats behind kill, eligibility statuses (except unknown), shop and potion prices, advancement levels |
+| modeled | computed by this model from facts and named assumptions (`assumptions`) | exp_hr.theoretical/sustainable/conservative, kill.*, mesos_hr.* (except observed), supplies.*, start_capital, break_even_hours, every rank |
+| observed | a logged real run | exp_hr.observed, observed{} |
+| provisional | modeled on formulas of legacy lineage or v3.0.0 client readings | every combat-derived number (provenance "legacy-combat"); confidence "low" |
+| unknown | null, with an entry in `unavailable[]` naming the field and why | net when income or a cost is unknown, ammo_cost for throwing stars, exp_to_next, hours |
+| unsupported | input the model refuses | `status: "invalid_input"`, `invalid[]` |
+
+A null is never 0. A total with any unknown part is null; the known part is given under its own name (`counted_income`, `known_costs`, `net_counted_part`, `mesos_floor_at_end`) and never ranked as a total.
+
+### Result `clubfm.training.result/2` (field dictionary)
+
+Changes from /1: `status`; `objective_status {objective, evaluable, comparable, insufficient_evidence, message, alternative}`; `best` (null when the objective can't judge any map); `rank[mode]` null when that mode's deciding figure is unknown (those maps follow the ranked ones); `rank.pareto` null without a known net; `mesos_hr` adds `ammo_cost`, `travel_cost`, `net_status` (estimated, income_incomplete, costs_incomplete, income_and_costs_incomplete), `counted_income`, `known_costs`, `drop_coverage`; `net` also needs measured drop rates on half the kills and every cost known; maps add `supplies {hp, mp, ammo: {item, per_hr, mesos_hr, unit_price}, restock: {cycle_hours, trips_hr, return_scroll, mesos_hr}, cycle_cost, fares}` and `break_even_hours`.
+
+
+Top level: `schema`, `status`, `calc_version` ("train-model/0.2.0"), `access_version`, `data_as_of {world, wiki_copy, prices}`, `character` (as evaluated: job, level, preset, world, mesos, island_status, ranked_as, forced_left, assumptions[]), `objective`, `eligibility[]`, `maps[]` (ranked, in the objective's order), `not_ranked[]`, `pareto[]` (map keys), `assumptions` (every constant used), `advancement[]`, `exp_to_next {value, source}`, `unavailable[] {field, reason}`.
 
 `eligibility[]`: `map_id` (game map id), `map_key` (world.json key), `status` (accessible, accessible_with_requirements, inaccessible, unknown), `rankable`, `reasons[] {code, text, source}`, `requirements[] {code, text, cost, source}`. Codes: left_maple_island, still_on_island, npc_entry, behind_npc_entry, entrance_unknown, hidden_portal, boat_fare, cab_fare, level_gate, fare_unconfirmed, spawns_partial, no_exit.
 
@@ -77,14 +95,15 @@ Top level: `schema`, `calc_version` ("train-model/0.1.0"), `access_version`, `da
 | `mesos_hr.market_dependent` | What selling at the typical price instead would add. Asking-only and flagged prices never count. Null with no or stale prices. Not in net. |
 | `mesos_hr.rare_expected`, `rare_share` | Drops under 1%: expected value, and its share of gross. Kept out of net. |
 | `mesos_hr.gross` | liquid + market_dependent + rare_expected. |
-| `mesos_hr.hp_cost`, `mp_cost`, `other_cost`, `total_cost` | Cheapest potion per HP/MP in that world (NPC or board). MP is an upper bound (no regeneration credit). `other_cost` null for claws, bows and crossbows (ammo prices not in our data). |
-| `mesos_hr.net` | liquid - total_cost: reliable operating profit. **Null when measured meso drops cover under half the kills.** |
+| `mesos_hr.hp_cost`, `mp_cost`, `ammo_cost`, `travel_cost`, `other_cost`, `total_cost` | Cheapest potion per HP/MP in that world (NPC or board). MP is an upper bound (no regeneration credit). Arrows at the wiki shop price per arrow; throwing stars null (set size and recharge price not in approved data). Travel: one Return Scroll - Nearest Town per supply cycle. `other_cost` = ammo + travel. `total_cost` null if any part is null. |
+| `mesos_hr.net` | liquid - total_cost: reliable operating profit. **Null when measured meso drops or measured drop rates cover under half the kills, or a cost is unknown.** `net_status` says which. |
 | `mesos_hr.net_expected` | net + market_dependent + rare_expected: expected profit including valuable drops. |
 | `mesos_hr.net_counted_part`, `income_coverage` | What net would be from the counted part only (a floor), and the share of kills with measured meso drops. |
 | `mesos_hr.legacy_meso_not_counted` | What the frozen pre-ban meso file would add. Shown, never counted. |
 | `mesos_hr.potions` | Potion names and potions an hour. |
 | `drops[]` | Jackpot items: item, probability, NPC value, board value, liquidity. |
-| `start_capital` | Mesos to start: one trip of potions (up to 200 of each) plus fares. |
+| `start_capital` | Mesos for one full supply cycle (potions up to 200 of each, arrows, the return scroll) plus fares from Lith Harbor. Null if a cost is unknown. A short level can need less: the planner's `infeasible.minimum_funding` is the exact figure for a level. |
+| `break_even_hours` | start_capital / net, when net is known and positive. |
 | `why`, `to_beat_fastest` | The engine's one-line reason; how much more EXP the leader makes. |
 | `confidence`, `confidence_notes[]` | "low" for every map until the combat formulas are replaced; notes say why. |
 | `provenance[]` | Ids into `tools/training/provenance.json`. |
@@ -95,23 +114,37 @@ Top level: `schema`, `calc_version` ("train-model/0.1.0"), `access_version`, `da
 
 `not_ranked[]`: maps within 6 levels the character can reach but shouldn't train on: `reason` hit_chance (with `acc_needed`), immune, kill_time, access_unknown.
 
-Examples: `docs/training/example-result.json`, `docs/training/example-plan.json` (real data, trimmed, marked `example: true`).
+Examples: `docs/training/example-result.json` (Fighter 35, profit), `docs/training/example-result-unknown-net.json` (Fighter 55: no winner), `docs/training/example-plan.json` (Beginner 8 to 32 with 0 mesos: illustrative). Real data, trimmed, marked `example: true`.
 
 ### Ranking modes
 
 | Mode | Order |
 |---|---|
 | fastest | sustainable EXP |
-| profit | net; maps without a net come last, never as zero |
-| balanced / custom | 0.5 x EXP share of the best + 0.5 x net share of the best (weights adjustable) |
-| self_sustaining | maps known to pay for themselves (by EXP), then unknown net, then known losses |
-| low_capital | with mesos given: affordable maps first (by EXP); without: by start capital |
-| low_consumable | total potion cost |
-| valuable_drops | expected jackpot value |
+| profit | net. Maps without a net get rank null and follow, never as zero |
+| balanced / custom | 0.5 x EXP share of the best + 0.5 x net share of the best (weights adjustable); only maps with a known net |
+| self_sustaining | maps known to pay for themselves (by EXP), then known losses; unknown net unranked |
+| low_capital | with mesos given: affordable maps first (by EXP); without: by start capital; unknown capital unranked |
+| low_consumable | total supply cost; unknown cost unranked |
+| valuable_drops | expected jackpot value; unranked when drop rates are unmeasured or prices stale |
 
-### Planner `clubfm.training.plan/1`
+When no map has the mode's figure, `best` is null and `objective_status.message` says so; `alternative` names a mode that works (fastest).
 
-Level by level: the objective's best map; if the character can't afford its start, the best self-sustaining map they can afford; if none, it says so (`funded: false`). Consecutive levels on the same map merge into one step. The job changes at the advancement levels along `path`. Hours, total hours and money carried forward need an EXP table: without one they are null and listed under `unavailable`.
+### Planner `clubfm.training.plan/2`
+
+Level by level, money simulated in supply cycles: at the start of each cycle the character buys that cycle's supplies (potions, arrows, the return scroll) with money in hand, then earns while they last. Fares are paid when the route enters another region (a map in the current region costs nothing more), and the Southperry ship fare when leaving Maple Island.
+
+1. Each level takes the objective's best map the character can pay for through the whole level. If the best one is unaffordable, `chosen_for` names the shortfall.
+2. If no map can be paid for, `infeasible {level, available, minimum_funding, minimum_to_start {map_key, mesos, shortfall}, best_pick, best_pick_needs, why}` says where and how much is missing. From there on every level is `illustrative: true`, `funded: false`, with no balance: an unfunded step earns nothing.
+3. A level whose income is unknown leaves `mesos_at_end` null and gives `mesos_floor_at_end` (costs only). Every later balance stays null.
+4. When the objective can't judge any map at a level, that level follows EXP and says so (`objective_unavailable`, `unavailable[]`).
+5. `route_type`: executable, executable_with_unknown_money, unfunded_unchecked (no starting mesos given), illustrative_after_infeasible. `end_mesos` is a number only for an executable route with time known.
+6. Steps group consecutive levels on one map; `levels[]` inside keeps each level's own EXP, net, hours and balances.
+7. Invalid input (negative or non-number mesos, level outside 1-200, exp_pct outside 0-100, target not above the level, unknown job or world) returns `status: "invalid_input"` and `invalid[]`.
+
+`plan_best(character, target)`: the fastest route that never runs out of money, using only maps whose money is known (label-setting search over map and balance; tests compare it with brute force). Needs starting mesos and an EXP table. The greedy `plan` is not claimed to be optimal; `plan_best` is optimal only for the maps and numbers given.
+
+Hours, total hours and money carried forward need an EXP table: without one they are null and listed under `unavailable`. No approved EXP table exists yet (see formula-provenance.md and protocol M10).
 
 ## Drop valuation rules (agreed with thread 03, dev-cycle-1/03/A-market)
 

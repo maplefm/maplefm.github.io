@@ -1,0 +1,455 @@
+{
+ "schema": "clubfm.training.result/2",
+ "calc_version": "train-model/0.2.0",
+ "access_version": "train-access/1",
+ "status": "ok",
+ "data_as_of": {
+  "world": "2026-11-29",
+  "wiki_copy": "2026-11-29",
+  "prices": 1797628157479
+ },
+ "character": {
+  "job": "Fighter",
+  "level": 55,
+  "preset": "typical",
+  "world": "windia",
+  "mesos": 999999,
+  "island_status": "left",
+  "ranked_as": "left",
+  "forced_left": false,
+  "assumptions": [
+   "typical: best clean shop weapon for the level, usual stat split and skill order"
+  ]
+ },
+ "objective": "profit",
+ "objective_status": {
+  "objective": "profit",
+  "evaluable": false,
+  "comparable": 0,
+  "insufficient_evidence": 18,
+  "message": "No map here has a known net mesos, so this objective can't pick a winner. The maps are listed by EXP instead.",
+  "alternative": "fastest"
+ },
+ "best": null,
+ "eligibility": [],
+ "maps": [
+  {
+   "map_id": 10002026,
+   "map_key": "The Forest of Evil II",
+   "name": "The Forest of Evil II",
+   "region_id": "victoria-island",
+   "near_town": "Ellinia",
+   "access": {
+    "status": "accessible_with_requirements",
+    "requirements": [
+     {
+      "code": "hidden_portal",
+      "text": "Reached through a hidden portal",
+      "cost": 0,
+      "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+     }
+    ],
+    "reasons": []
+   },
+   "exp_hr": {
+    "theoretical": 269631,
+    "sustainable": 120224,
+    "conservative": 96466,
+    "observed": null,
+    "if_respawn_half_speed": 120224
+   },
+   "mesos_hr": {
+    "world": "windia",
+    "meso_drops": 0,
+    "npc_sales": 0,
+    "market_firm": 0,
+    "liquid": null,
+    "market_dependent": 0,
+    "rare_expected": null,
+    "gross": null,
+    "rare_share": null,
+    "hp_cost": 23713,
+    "mp_cost": 22442,
+    "ammo_cost": 0,
+    "travel_cost": 2371,
+    "other_cost": 2371,
+    "total_cost": 48526,
+    "net": null,
+    "net_expected": null,
+    "net_status": "income_incomplete",
+    "counted_income": 0,
+    "known_costs": 48526,
+    "net_counted_part": -48526,
+    "income_coverage": 0,
+    "drop_coverage": 0,
+    "legacy_meso_not_counted": 21994,
+    "potions": {
+     "hp": "Egg",
+     "hp_per_hr": 1185.7,
+     "mp": "Orange",
+     "mp_per_hr": 641.2
+    }
+   },
+   "supplies": {
+    "hp": {
+     "item": "Egg",
+     "per_hr": 1185.7,
+     "mesos_hr": 23713,
+     "unit_price": 20,
+     "from": "market",
+     "hp_lost_hr": 71140
+    },
+    "mp": {
+     "item": "Orange",
+     "per_hr": 641.2,
+     "mesos_hr": 22442,
+     "unit_price": 35,
+     "from": "market",
+     "mp_used_hr": 32060,
+     "upper_bound": true
+    },
+    "ammo": {
+     "item": null,
+     "per_hr": 0,
+     "mesos_hr": 0,
+     "unit_price": null
+    },
+    "restock": {
+     "cycle_hours": 0.1687,
+     "trips_hr": 5.93,
+     "return_scroll": 400,
+     "mesos_hr": 2371
+    },
+    "cycle_cost": 8186,
+    "fares": 0
+   },
+   "kill": {
+    "hits_to_kill": 3,
+    "hit_chance": 1,
+    "sec_per_kill": 1.8,
+    "kills_hr": 891,
+    "respawn_limited": false,
+    "supply_hr": 11143,
+    "supply_share": 0.08,
+    "attack": "Power Strike",
+    "attempts_hr": 2672
+   },
+   "mobs": [
+    {
+     "mob_id": 47,
+     "name": "Malady",
+     "count": 23,
+     "counted": true,
+     "ok": true
+    },
+    {
+     "mob_id": 38,
+     "name": "Zombie Lupin",
+     "count": 16,
+     "counted": true,
+     "ok": true
+    }
+   ],
+   "drops": [],
+   "observed": null,
+   "start_capital": 8186,
+   "break_even_hours": null,
+   "why": "Power Strike: 3 casts per Malady · 39 spawns",
+   "confidence": "low",
+   "confidence_notes": [
+    "combat uses legacy formulas (provisional)",
+    "income not fully measured"
+   ],
+   "provenance": [
+    "access-graph",
+    "legacy-combat",
+    "spawns",
+    "walk-model",
+    "respawn-model",
+    "wiki-meso",
+    "wiki-drop-rates",
+    "npc-sell-gamedata",
+    "board-prices",
+    "touch-model",
+    "skill-mp-gamedata",
+    "potion-npc-prices"
+   ],
+   "unavailable": [
+    {
+     "field": "mesos_hr.meso_drops",
+     "reason": "100% of kills are monsters with no wiki-measured meso drop; their mesos are not counted"
+    },
+    {
+     "field": "mesos_hr.drops",
+     "reason": "100% of kills are monsters with no measured drop rates; their drops are not counted"
+    },
+    {
+     "field": "mesos_hr.mp_cost",
+     "reason": "an upper bound: MP regeneration is not credited (no approved source for its rate)"
+    },
+    {
+     "field": "mesos_hr.liquid",
+     "reason": "measured meso drops cover 0% and measured drop rates 0% of kills (both need 50%): income is shown only as the counted part"
+    },
+    {
+     "field": "mesos_hr.net",
+     "reason": "income incomplete (see mesos_hr.liquid)"
+    }
+   ],
+   "rank": {
+    "fastest": 1,
+    "profit": null,
+    "balanced": null,
+    "self_sustaining": null,
+    "low_capital": 1,
+    "low_consumable": 11,
+    "valuable_drops": null,
+    "custom": null,
+    "pareto": null
+   }
+  },
+  {
+   "map_id": 10002025,
+   "map_key": "The Forest of Evil I",
+   "name": "The Forest of Evil I",
+   "region_id": "victoria-island",
+   "near_town": "Ellinia",
+   "access": {
+    "status": "accessible_with_requirements",
+    "requirements": [
+     {
+      "code": "hidden_portal",
+      "text": "Reached through a hidden portal",
+      "cost": 0,
+      "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+     }
+    ],
+    "reasons": []
+   },
+   "exp_hr": {
+    "theoretical": 268966,
+    "sustainable": 116704,
+    "conservative": 94150,
+    "observed": null,
+    "if_respawn_half_speed": 116704
+   },
+   "mesos_hr": {
+    "world": "windia",
+    "meso_drops": 0,
+    "npc_sales": 0,
+    "market_firm": 0,
+    "liquid": null,
+    "market_dependent": 0,
+    "rare_expected": null,
+    "gross": null,
+    "rare_share": null,
+    "hp_cost": 23191,
+    "mp_cost": 21947,
+    "ammo_cost": 0,
+    "travel_cost": 2319,
+    "other_cost": 2319,
+    "total_cost": 47457,
+    "net": null,
+    "net_expected": null,
+    "net_status": "income_incomplete",
+    "counted_income": 0,
+    "known_costs": 47457,
+    "net_counted_part": -47457,
+    "income_coverage": 0,
+    "drop_coverage": 0,
+    "legacy_meso_not_counted": 22182,
+    "potions": {
+     "hp": "Egg",
+     "hp_per_hr": 1159.5,
+     "mp": "Orange",
+     "mp_per_hr": 627.1
+    }
+   },
+   "supplies": {
+    "hp": {
+     "item": "Egg",
+     "per_hr": 1159.5,
+     "mesos_hr": 23191,
+     "unit_price": 20,
+     "from": "market",
+     "hp_lost_hr": 69572
+    },
+    "mp": {
+     "item": "Orange",
+     "per_hr": 627.1,
+     "mesos_hr": 21947,
+     "unit_price": 35,
+     "from": "market",
+     "mp_used_hr": 31353,
+     "upper_bound": true
+    },
+    "ammo": {
+     "item": null,
+     "per_hr": 0,
+     "mesos_hr": 0,
+     "unit_price": null
+    },
+    "restock": {
+     "cycle_hours": 0.1725,
+     "trips_hr": 5.8,
+     "return_scroll": 400,
+     "mesos_hr": 2319
+    },
+    "cycle_cost": 8186,
+    "fares": 0
+   },
+   "kill": {
+    "hits_to_kill": 3,
+    "hit_chance": 1,
+    "sec_per_kill": 1.79,
+    "kills_hr": 871,
+    "respawn_limited": false,
+    "supply_hr": 3863,
+    "supply_share": 0.225,
+    "attack": "Power Strike",
+    "attempts_hr": 2613
+   },
+   "mobs": [
+    {
+     "mob_id": 47,
+     "name": "Malady",
+     "count": 15,
+     "counted": true,
+     "ok": true
+    },
+    {
+     "mob_id": 38,
+     "name": "Zombie Lupin",
+     "count": 11,
+     "counted": true,
+     "ok": true
+    }
+   ],
+   "drops": [],
+   "observed": null,
+   "start_capital": 8186,
+   "break_even_hours": null,
+   "why": "Power Strike: 3 casts per Malady · 26 spawns",
+   "confidence": "low",
+   "confidence_notes": [
+    "combat uses legacy formulas (provisional)",
+    "income not fully measured"
+   ],
+   "provenance": [
+    "access-graph",
+    "legacy-combat",
+    "spawns",
+    "walk-model",
+    "respawn-model",
+    "wiki-meso",
+    "wiki-drop-rates",
+    "npc-sell-gamedata",
+    "board-prices",
+    "touch-model",
+    "skill-mp-gamedata",
+    "potion-npc-prices"
+   ],
+   "unavailable": [
+    {
+     "field": "mesos_hr.meso_drops",
+     "reason": "100% of kills are monsters with no wiki-measured meso drop; their mesos are not counted"
+    },
+    {
+     "field": "mesos_hr.drops",
+     "reason": "100% of kills are monsters with no measured drop rates; their drops are not counted"
+    },
+    {
+     "field": "mesos_hr.mp_cost",
+     "reason": "an upper bound: MP regeneration is not credited (no approved source for its rate)"
+    },
+    {
+     "field": "mesos_hr.liquid",
+     "reason": "measured meso drops cover 0% and measured drop rates 0% of kills (both need 50%): income is shown only as the counted part"
+    },
+    {
+     "field": "mesos_hr.net",
+     "reason": "income incomplete (see mesos_hr.liquid)"
+    }
+   ],
+   "rank": {
+    "fastest": 2,
+    "profit": null,
+    "balanced": null,
+    "self_sustaining": null,
+    "low_capital": 2,
+    "low_consumable": 9,
+    "valuable_drops": null,
+    "custom": null,
+    "pareto": null
+   },
+   "to_beat_fastest": "3% more EXP an hour than now"
+  }
+ ],
+ "not_ranked": [
+  {
+   "map_id": 10006162,
+   "map_key": "Another Sanctuary",
+   "name": "Another Sanctuary",
+   "reason": "access_unknown"
+  },
+  {
+   "map_id": 10006161,
+   "map_key": "Dilapidated Tomb",
+   "name": "Dilapidated Tomb",
+   "reason": "access_unknown"
+  }
+ ],
+ "access_unconfirmed": [],
+ "pareto": [],
+ "assumptions": {
+  "carry_potions": 200,
+  "restock_trip_s": 120,
+  "conservative_supply": 0.6,
+  "min_sales_for_market": 3,
+  "rare_pct": 1,
+  "min_income_coverage": 0.5,
+  "play_hours_per_day": 4,
+  "stale_price_hours": 12,
+  "arrow_price_per_arrow": true,
+  "restock_return_scroll": true,
+  "starter_weapon_steps": 1,
+  "well_watk": 6,
+  "well_acc": 10
+ },
+ "advancement": [
+  {
+   "from": "Beginner",
+   "to": "1st job",
+   "level": 10,
+   "source": "Nexon Classic World notices, as recorded in reference/game-mechanics.md (Sources 4)"
+  },
+  {
+   "from": "1st job",
+   "to": "2nd job",
+   "level": 30,
+   "source": "Nexon Classic World notices, as recorded in reference/game-mechanics.md (Sources 4)"
+  },
+  {
+   "from": "2nd job",
+   "to": "3rd job",
+   "level": null,
+   "source": "Not released; Nexon named a test server for early 2027"
+  }
+ ],
+ "exp_to_next": {
+  "value": null,
+  "source": null
+ },
+ "unavailable": [
+  {
+   "field": "exp_to_next",
+   "reason": "No EXP-per-level table from an approved source is in the repository; maplestory.io and the wiki were not reachable from the build environment. Time to level stays unavailable until one is added with its source."
+  },
+  {
+   "field": "objective",
+   "reason": "No map here has a known net mesos, so this objective can't pick a winner. The maps are listed by EXP instead."
+  }
+ ],
+ "example": true,
+ "example_note": "No map has a known net: no winner, objective_status explains. Trimmed to 2 maps"
+}
