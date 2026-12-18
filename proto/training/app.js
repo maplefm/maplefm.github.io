@@ -145,7 +145,7 @@
     add("EXP an hour, observed", val(x.exp_hr.observed), x.observed ? "real run " + x.observed.logged + ", level " + x.observed.level : "no real run here");
     add("Mesos dropped an hour (gross, liquid)", val(x.mesos_hr.gross), "wiki meso range, or 2.1×level+3 at 70%");
     add("Common drops at market value", val(x.mesos_hr.market_dependent), "drops 1% or more, not equipment, " + S.world + " typical price");
-    add("HP potions an hour", x.pots_hr != null ? x.pots_hr.toFixed(1) + " " + (R.potion.hp ? R.potion.hp.name : "") : "?", "damage taken: hand-tuned per-class factor (estimate)");
+    add("HP potions an hour", x.pots_hr != null ? x.pots_hr.toFixed(0) + " " + (R.potion.hp ? R.potion.hp.name + "s" : "") : "?", "damage taken: hand-tuned per-class factor (estimate)");
     add("HP potion cost an hour", val(x.mesos_hr.hp_cost ? -x.mesos_hr.hp_cost : x.mesos_hr.hp_cost), R.potion.hp ? R.potion.hp.from : "");
     add("MP cost an hour", val(x.mesos_hr.mp_cost), "not counted today");
     add("Ammo, travel, other", val(x.mesos_hr.other_cost), "not counted today");
@@ -166,7 +166,7 @@
       r.appendChild(el("td", null, d.counted ? "yes" : d.rare ? "rare: shown, not counted" : d.equip ? "equipment: not counted" : d.value_market == null ? "no price" : "no"));
       t.appendChild(r);
     });
-    var w = el("div", "math"); w.appendChild(t); w.appendChild(el("p", "note", "★ under 1 in 100. Drop chances: MapleStory Classic Wiki copy of Nov 29 (the wiki has been down since Nov 30). Market: " + S.world + " public summary, " + (R.data_as_of.prices || "?").slice(0, 16).replace("T", " ") + " UTC."));
+    var w = el("div", "math"); w.appendChild(t); w.appendChild(el("p", "note", "★ under 1 in 100. Drop chances: MapleStory Classic Wiki copy (game data built " + R.data_as_of.world + (R.data_as_of.wiki_down_since ? "; the wiki has been unreachable since " + R.data_as_of.wiki_down_since : "") + "). Market: " + S.world + " public summary, " + (R.data_as_of.prices || "?").slice(0, 16).replace("T", " ") + " UTC."));
     return w;
   }
   function detail(x) {
