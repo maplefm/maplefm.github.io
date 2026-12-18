@@ -57,8 +57,8 @@
   }
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/";
   var CREW = ["Maya", "Jack", "Matt", "Jimmy", "Partner", "VioletScanner"];   // Partner (was VioletScanner): the owner's partner, scanning full time
-  // scanners the owner pays outside Club FM (data/pay.json unpaid_tags): their scans count everywhere else, but they
-  // never appear on the ladder, in tiers or in rank-up notices
+  // scanners kept off the ladder: their scans count everywhere else, but they never appear on the ladder, in tiers or
+  // in rank-up notices
   var OFF_LADDER = { "7dae": 1 };
   // the partner's stat reads lack crit, crit damage and base vs bonus: shown on his listings, never used to price rolls
   // or an equip's headline, whichever way they reached the listing (his own read, or carried onto a sale)
@@ -6383,21 +6383,7 @@
     getJSON("data/covhours.json").then(function (j) { COVH = j; COVHAT = Date.now(); draw(j); }, function () { draw(null); });
   }
   function openCoverage() { coverageMap(); coverageHours(); if (!$("covdlg").open) $("covdlg").showModal(); }
-  function openRanks() { renderRanks(); if (!$("ranks").open) $("ranks").showModal(); loadPaid(); }
-  // lifetime payouts per scanner, from the payout record (data/payouts.json), shown on the ranks
-  var PAIDOUT = null, PAID_AT = 0;
-  // earnings are private from Nov 30 2026 (pay in mesos, seen only by people who scan): the ranks show no payouts
-  function loadPaid() {
-    return;
-    fetch("/data/payouts.json?t=" + Math.floor(Date.now() / 6e5), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (po) {
-      if (!po) return; var m = {};
-      Object.keys(po).forEach(function (n) { var t = 0; (po[n] || []).forEach(function (x) { t += +x.amount || 0; }); if (t > 0) m[n.toLowerCase()] = Math.round(t * 100) / 100; });
-      PAIDOUT = m; if ($("ranks").open) renderRanks();
-    }).catch(function () {});
-  }
-  function paidOf(name) { return PAIDOUT && PAIDOUT[String(name || "").toLowerCase()] || 0; }
-  // Dec 1 2026 (owner): the ranks no longer show what anyone was paid
-  function paidTxt(name) { return ""; }
+  function openRanks() { renderRanks(); if (!$("ranks").open) $("ranks").showModal(); }
   // ---------- the live leaderboard on the left: every scanner, first to last. Rows are kept between renders and
   // slide to their new place when the order changes, so a climb is seen rather than just read.
   var BROWS = {}, BLAST = {}, BSHOWN = 30;
@@ -6457,7 +6443,7 @@
       var box = el("div", "rk-me"); box.appendChild(badgeFor(me.name, me.rank));
       var t = el("div"), h = el("h3"); h.appendChild(document.createTextNode(me.name)); h.appendChild(tierBadge(me)); h.appendChild(el("span", "rk-num", "#" + me.rank + " of " + all.length)); t.appendChild(h);
       t.appendChild(rkBar(me)); var pr = progressOf(me), sub = el("div", "rk-sub");
-      sub.innerHTML = "<b>" + fmt(me.sales) + "</b> sales caught · " + esc(pr.txt) + (me.week ? " · <b>+" + fmt(me.week) + "</b> this week" : "") + esc(paidTxt(me.name));
+      sub.innerHTML = "<b>" + fmt(me.sales) + "</b> sales caught · " + esc(pr.txt) + (me.week ? " · <b>+" + fmt(me.week) + "</b> this week" : "");
       t.appendChild(sub); box.appendChild(t); mb.appendChild(box);
     }
     var pick = el("label", "rk-pick"); pick.appendChild(document.createTextNode(me ? "Not you?" : "Which one is you? Pick your name to track your climb:"));
@@ -6478,7 +6464,7 @@
     rows.forEach(function (w) {
       var r = el("div", "rk-row" + (w.name === RK_ME ? " me" : "")); r.appendChild(el("span", "pos", "#" + w.rank)); r.appendChild(badgeFor(w.name, w.rank));
       var nm = el("div", "rk-nm"), top = el("div"); top.appendChild(el("b", null, w.name)); var sp2 = supporterOf(w.name); if (sp2) top.appendChild(heart(sp2)); top.appendChild(tierBadge(w)); if (w.club) top.appendChild(el("span", "clubtag", "Club")); if (w.stream) top.appendChild(el("span", "clubtag", "Stream"));
-      nm.appendChild(top); nm.appendChild(rkBar(w)); nm.appendChild(el("div", "rk-sub", progressOf(w).txt + paidTxt(w.name))); r.appendChild(nm);
+      nm.appendChild(top); nm.appendChild(rkBar(w)); nm.appendChild(el("div", "rk-sub", progressOf(w).txt)); r.appendChild(nm);
       var tot = el("div", "tot", fmt(w.sales)); tot.appendChild(el("small", null, w.week ? "+" + fmt(w.week) + " this week" : fmt(w.daysN) + (w.daysN === 1 ? " day" : " days"))); if (w.week) tot.lastChild.className = "wk"; r.appendChild(tot);
       list.appendChild(r);
     });
