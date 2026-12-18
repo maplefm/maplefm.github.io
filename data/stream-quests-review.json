@@ -1,5 +1,5 @@
 {
- "at": 1797511074,
+ "at": 1797607134,
  "review": [
   {
    "id": 10103,
@@ -62,6 +62,50 @@
      [
       "Squishy Liquid",
       30
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
+  {
+   "id": 10114,
+   "n": "Luke the Security Guy's Wish to Travel",
+   "guide": {
+    "need": [
+     [
+      "Black Feather",
+      1
+     ],
+     [
+      "Dragon Skin",
+      20
+     ],
+     [
+      "Drake Skull",
+      30
+     ],
+     [
+      "Orihalcon Ingot",
+      10
+     ],
+     [
+      "Screw",
+      20
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Black Feather",
+      1
+     ],
+     [
+      "Orihalcon Ingot",
+      10
      ]
     ],
     "kill": []
@@ -238,6 +282,46 @@
      [
       "Charm of the Undead",
       25
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
+  {
+   "id": 10403,
+   "n": "Reawakening the Gladius",
+   "guide": {
+    "need": [
+     [
+      "Ancient Scroll",
+      1
+     ],
+     [
+      "Flaming Feather",
+      1
+     ],
+     [
+      "Piece of Ice",
+      1
+     ],
+     [
+      "Star Rock",
+      1
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Piece of Ice",
+      1
+     ],
+     [
+      "Star Rock",
+      1
      ]
     ],
     "kill": []
