@@ -60,18 +60,26 @@ const MOBS = {
   "Test Snail": [1, 1, "s", "", "", [4, 6, 100, "wiki"], [["Test Shell", 50]]],
   "Test Shroom": [2, 4, "s", "", "", [8, 12, 100, "wiki"], [["Test Cap", 40]]],
   "Test Pig": [3, 9, "s", "", "", [10, 20, 100, "wiki"], [["Test Ribbon", 30]]],
-  "Test Boar": [4, 22, "s", "", "", [40, 60, 100, "wiki"], [["Test Tooth", 50], ["Test Jewel", 0.5]]],
-  "Test Imp": [5, 22, "s", "", "", [40, 60, 100, "wiki"], [["Test Tooth", 50]]],
+  "Test Boar": [4, 22, "s", "", "", [40, 60, 100, "wiki"], [["Test Tooth", 50], ["Test Jewel", 0.5], ["Test Helm", 20]]],
+  "Test Imp": [5, 22, "s", "", "", [40, 60, 100, "wiki"], [["Test Tooth", 50], ["Test Horn", 30]]],
   "Test Ghost": [6, 24, "s", "", "", [40, 60, 100, "wiki"], []],
   "Test Lupin": [7, 33, "s", "", "", [50, 70, 100, "reported"], [["Test Banana", 40]]],
   "Test Wisp": [8, 34, "s", "", "", [50, 70, 100, "wiki"], []],
-  "Test Ember": [9, 52, "s", "", "", [80, 120, 100, "wiki"], []], "Test Frost": [10, 52, "s", "", "", [80, 120, 100, "wiki"], []]
+  "Test Ember": [9, 52, "s", "", "", [80, 120, 100, "wiki"], [["Test Ash", 60]]], "Test Frost": [10, 52, "s", "", "", [80, 120, 100, "wiki"], []]
 };
 // data/itemdb.json shape: [name, id, level, job, 0, kind, NPC sell price]
-const ITEMDB = { items: [["Test Shell", 1, 0, 0, 0, "Etc", 2], ["Test Cap", 2, 0, 0, 0, "Etc", 4], ["Test Ribbon", 3, 0, 0, 0, "Etc", 6], ["Test Tooth", 4, 0, 0, 0, "Etc", 10], ["Test Jewel", 5, 0, 0, 0, "Etc", 100], ["Test Banana", 6, 0, 0, 0, "Etc", 8]] };
+const ITEMDB = { items: [["Test Shell", 1, 0, 0, 0, "Etc", 2], ["Test Cap", 2, 0, 0, 0, "Etc", 4], ["Test Ribbon", 3, 0, 0, 0, "Etc", 6], ["Test Tooth", 4, 0, 0, 0, "Etc", 10], ["Test Jewel", 5, 0, 0, 0, "Etc", 100], ["Test Banana", 6, 0, 0, 0, "Etc", 8], ["Test Helm", 7, 20, 0, 0, "Equip", 5], ["Test Horn", 8, 0, 0, 0, "Etc", 12], ["Test Ash", 9, 0, 0, 0, "Etc", 3]] };
+// summary-public.json row shape: kind sale|ask, typ (median), lo (quarter-low), salesN, n (listings), conf, basis, check, equip, lad, daily
+const DAYS = (k, v) => Array.from({ length: 7 }, (_, i) => [i, v]);
 const PRICES = {
-  windia: { at: "2026-12-18T12:00:00Z", rows: [{ item: "Test Tooth", typ: 100, n: 5, salesN: 15 }, { item: "Test Jewel", typ: 50000, n: 2, salesN: 8 }, { item: "Test Ribbon", typ: 500, n: 40, salesN: 0 }] },
-  zenith: { at: "2026-12-18T12:00:00Z", rows: [{ item: "Test Tooth", typ: 40, n: 10, salesN: 10 }] }
+  windia: { at: Date.parse("2026-12-18T12:00:00Z"), rows: [
+    { item: "Test Tooth", kind: "sale", typ: 100, lo: 80, n: 5, salesN: 15, conf: "watched", basis: "24h" },
+    { item: "Test Jewel", kind: "sale", typ: 50000, lo: 40000, n: 2, salesN: 8, conf: "verified", basis: "3d" },
+    { item: "Test Ribbon", kind: "ask", typ: 500, n: 40, salesN: 0, basis: "old" },
+    { item: "Test Horn", kind: "sale", typ: 1000, lo: 900, n: 4, salesN: 20, conf: "watched", basis: "24h", check: true },
+    { item: "Test Helm", kind: "sale", typ: 9000, lo: 3000, n: 30, salesN: 40, conf: "watched", basis: "clean", equip: true, lad: [["ATT", [["Clean", "sold", 200, 400, 300, 12, 10, 1], ["+3", "sold", 8000, 9500, 9000, 10, 30, 1]]]] },
+    { item: "Test Ash", kind: "sale", typ: 50, lo: 40, n: 3, salesN: 14, conf: "watched", basis: "24h", daily: DAYS(7, 40) }] },
+  zenith: { at: Date.parse("2026-12-18T12:00:00Z"), rows: [{ item: "Test Tooth", kind: "sale", typ: 40, lo: 30, n: 10, salesN: 10, conf: "watched", basis: "3d" }] }
 };
 const NOW = "2026-12-18T20:00:00Z";
 function model(W, extra) { return TM.create(Object.assign({ world: W, skills: SKILLS, mobs: MOBS, itemdb: ITEMDB, prices: PRICES, engine: CD, access: TA }, extra || {})); }
@@ -131,34 +139,41 @@ function money(W, M) {
   ok("money: Boar Hill ranks for a level 22 Warrior (test setup)", !!boar, r.maps.map((m) => m.map_key));
   if (!boar) return;
   const k = boar.kill.kills_hr, z = boar.mesos_hr;
-  // Test Tooth: NPC 10, market 100 x liquidity 15/(15+5) = 75 -> counted once, at 75, as market; never also as NPC
-  const expMarket = k * 0.5 * 75, expMeso = k * 50;
-  ok("money: a drop with an NPC price and a market price is counted once, at the better one", Math.abs(z.market_dependent - expMarket) <= 0.003 * expMarket && z.npc_sales === 0, { market: z.market_dependent, expected: Math.round(expMarket), npc: z.npc_sales });
-  ok("money: meso drops use the measured average x chance", Math.abs(z.meso_drops - expMeso) <= 0.003 * expMeso, { got: z.meso_drops, expected: Math.round(expMeso) });
-  // Test Jewel at 0.5%: a jackpot, kept out of liquid and market income
-  const expRare = k * 0.005 * 50000 * (8 / 10);
-  ok("money: a rare drop (under 1%) is kept apart from reliable income", Math.abs(z.rare_expected - expRare) <= 0.003 * expRare && boar.drops.some((d) => d.item === "Test Jewel"), { rare: z.rare_expected, expected: Math.round(expRare) });
-  ok("money: rare drops are not in net", Math.abs(z.net - (z.liquid + z.market_dependent - z.total_cost)) <= 2, z);
-  ok("money: gross = liquid + market + rare", Math.abs(z.gross - (z.liquid + z.market_dependent + z.rare_expected)) <= 2, z);
+  // Boar: Tooth 50% (firm, fresh: liquid at the quarter-low 80, +20 if sold at typical), Helm 20% (equip: Clean grade lo 200
+  // typ 300, not the 9,000 typical), Jewel 0.5% (jackpot: 40,000 + 10,000)
+  const near = (a, b) => a != null && Math.abs(a - b) <= 0.003 * Math.max(1, Math.abs(b)) + 1;
+  ok("money: a firm, fresh board price counts as liquid at the quarter-low sale price, once (never also at NPC)", near(z.market_firm, k * (0.5 * 80 + 0.2 * 200)) && z.npc_sales === 0, { firm: z.market_firm, expected: Math.round(k * 80), npc: z.npc_sales });
+  ok("money: what selling at typical would add is market-dependent, outside net", near(z.market_dependent, k * (0.5 * 20 + 0.2 * 100)), { md: z.market_dependent, expected: Math.round(k * 20) });
+  ok("money: a dropped equip is valued at its Clean grade, not the typical", z.market_firm < k * 0.2 * 1000, z.market_firm);
+  ok("money: meso drops use the measured average x chance", near(z.meso_drops, k * 50), { got: z.meso_drops, expected: Math.round(k * 50) });
+  ok("money: a rare drop (under 1%) is kept apart from reliable income", near(z.rare_expected, k * 0.005 * 50000) && boar.drops.some((d) => d.item === "Test Jewel"), { rare: z.rare_expected, expected: Math.round(k * 250) });
+  ok("money: rare drops are not in net", near(z.net, z.liquid - z.total_cost), z);
+  ok("money: liquid = meso drops + NPC sales + firm market", near(z.liquid, z.meso_drops + z.npc_sales + z.market_firm), z);
+  ok("money: expected net adds market-dependent and jackpot income", near(z.net_expected, z.net + z.market_dependent + z.rare_expected), z);
+  ok("money: gross = liquid + market + rare", near(z.gross, z.liquid + z.market_dependent + z.rare_expected), z);
   ok("money: rare_share is the jackpot part of gross", Math.abs(z.rare_share - z.rare_expected / z.gross) < 0.002, z.rare_share);
+  const impR = r.maps.find((m) => m.map_key === "Imp Den");
+  ok("money: a price the board flags is never income (Test Horn at NPC 12, not 900)", impR && near(impR.mesos_hr.npc_sales, impR.kill.kills_hr * 0.3 * 12), impR && impR.mesos_hr);
+  const ash = ev({ job: "Fighter", level: 52 }).maps.find((m) => m.map_key === "Ember Cave");
+  ok("money: more of an item than the board sells is valued at the NPC price past the market's share", ash && ash.mesos_hr.market_firm < ash.kill.kills_hr * 0.6 * 40 && ash.unavailable.some((u) => u.field === "mesos_hr.market_firm"), ash && [ash.mesos_hr.market_firm, ash.kill.kills_hr]);
   // an item with listings and no sales is not worth its asking price
   const pig = ev({ job: "Beginner", level: 9, island_status: "left" }).maps.find((m) => m.map_key === "Main Path");
-  ok("money: an item with no sales is valued at NPC price, not its listing price", pig && pig.mesos_hr.market_dependent === 0 && pig.mesos_hr.npc_sales > 0, pig && pig.mesos_hr);
+  ok("money: an item with asking prices only is valued at NPC price, not its listing price", pig && pig.mesos_hr.market_dependent === 0 && pig.mesos_hr.market_firm === 0 && pig.mesos_hr.npc_sales > 0, pig && pig.mesos_hr);
   // reported (legacy) mesos never count
   const lup = ev({ job: "Fighter", level: 33 }).maps.find((m) => m.map_key === "Lupin Wood");
   ok("money: a legacy 'reported' meso number is not counted", lup && lup.mesos_hr.meso_drops === 0 && lup.mesos_hr.legacy_meso_not_counted > 0, lup && lup.mesos_hr);
   ok("money: with most meso drops unmeasured, net is not stated (only a floor)", lup && lup.mesos_hr.net === null && typeof lup.mesos_hr.net_counted_part === "number" && lup.unavailable.some((u) => u.field === "mesos_hr.net"), lup && lup.mesos_hr);
   // worlds
   const zen = ev({ job: "Warrior", level: 22, world: "zenith" }).maps.find((m) => m.map_key === "Boar Hill");
-  ok("money: Windia and Zenith use their own prices", zen && zen.mesos_hr.world === "zenith" && zen.mesos_hr.market_dependent < z.market_dependent, zen && zen.mesos_hr);
+  ok("money: Windia and Zenith use their own prices", zen && zen.mesos_hr.world === "zenith" && zen.mesos_hr.market_firm < z.market_firm, zen && zen.mesos_hr);
   ok("money: a world with no price for an item doesn't borrow the other world's (Test Jewel in Zenith)", zen && zen.mesos_hr.rare_expected < z.rare_expected, zen && zen.mesos_hr);
   const none = model(W, { prices: { windia: PRICES.windia } }).evaluate({ job: "Warrior", level: 22, world: "zenith" }, { now: NOW });
   const nb = none.maps.find((m) => m.map_key === "Boar Hill");
   ok("money: no prices for a world: market income is unavailable, not zero", nb && nb.mesos_hr.market_dependent === null && none.unavailable.some((u) => u.field === "prices"), nb && nb.mesos_hr);
   // stale prices
-  const old = ev({ job: "Warrior", level: 22 }, { now: "2026-12-30T00:00:00Z" });
+  const old = ev({ job: "Warrior", level: 22 }, { now: "2026-12-19T12:00:00Z" });
   const ob = old.maps.find((m) => m.map_key === "Boar Hill");
-  ok("money: stale prices withhold market and rare income", ob && ob.mesos_hr.market_dependent === null && ob.mesos_hr.rare_expected === null && old.unavailable.some((u) => /days old/.test(u.reason)), ob && ob.mesos_hr);
+  ok("money: stale prices withhold market and rare income and fall back to NPC prices", ob && ob.mesos_hr.market_dependent === null && ob.mesos_hr.rare_expected === null && ob.mesos_hr.market_firm === null && near(ob.mesos_hr.npc_sales, k * (0.5 * 10 + 0.2 * 5)) && old.unavailable.some((u) => /hours old/.test(u.reason)), ob && ob.mesos_hr);
   // expenses
   const imp = r.maps.find((m) => m.map_key === "Imp Den");
   ok("money: a hard-hitting monster costs more HP potions than a gentle one", imp && imp.mesos_hr.hp_cost > z.hp_cost, imp && [imp.mesos_hr.hp_cost, z.hp_cost]);
@@ -181,6 +196,8 @@ function combat(W, M) {
   ok("EXP: kills an hour never exceed what the map can respawn", cap, r.maps.map((m) => [m.map_key, m.kill.kills_hr]));
   const sp = r.maps.find((m) => m.map_key === "Sparse Field");
   ok("EXP: on a map with one spawn the kill rate is held to the respawn supply (test setup)", sp && sp.kill.respawn_limited, sp && sp.kill);
+  ok("EXP: every map states its respawn supply and how much of it the kill rate uses (never over 1)", r.maps.every((m) => m.kill.supply_hr > 0 && m.kill.supply_share > 0 && m.kill.supply_share <= 1), r.maps.map((m) => [m.map_key, m.kill.supply_share]));
+  ok("EXP: the slow-respawn sensitivity is never above sustainable", r.maps.every((m) => m.exp_hr.if_respawn_half_speed <= m.exp_hr.sustainable + 1), null);
   ok("EXP: observed is null without a logged run (simulated is never shown as observed)", r.maps.every((m) => m.exp_hr.observed === null), null);
   const nr = Object.fromEntries(r.not_ranked.map((x) => [x.map_key, x]));
   ok("combat: a monster the character can't hit enough is not ranked, with hit_chance and accuracy needed", nr["Ghost Hall"] && nr["Ghost Hall"].reason === "hit_chance" && nr["Ghost Hall"].acc_needed > 0, r.not_ranked);
@@ -249,7 +266,7 @@ function contract(W, M) {
   ok("contract: schema id is clubfm.training.result/1", r.schema === "clubfm.training.result/1", r.schema);
   const m = r.maps[0], mf = ["map_id", "map_key", "name", "region_id", "access", "exp_hr", "mesos_hr", "kill", "mobs", "drops", "start_capital", "why", "confidence", "confidence_notes", "provenance", "unavailable", "rank"];
   ok("contract: every map result has every documented field", r.maps.every((x) => mf.every((k) => k in x)), mf.filter((k) => !(k in m)));
-  const mz = ["world", "meso_drops", "npc_sales", "gross", "liquid", "market_dependent", "rare_expected", "rare_share", "hp_cost", "mp_cost", "other_cost", "total_cost", "net", "net_counted_part", "income_coverage", "legacy_meso_not_counted", "potions"];
+  const mz = ["world", "meso_drops", "npc_sales", "market_firm", "gross", "liquid", "market_dependent", "rare_expected", "rare_share", "hp_cost", "mp_cost", "other_cost", "total_cost", "net", "net_expected", "net_counted_part", "income_coverage", "legacy_meso_not_counted", "potions"];
   ok("contract: mesos_hr has every documented field", r.maps.every((x) => mz.every((k) => k in x.mesos_hr)), mz.filter((k) => !(k in m.mesos_hr)));
   ok("contract: unavailable entries say which field and why", r.unavailable.concat(...r.maps.map((x) => x.unavailable)).every((u) => typeof u.field === "string" && typeof u.reason === "string"), null);
   ok("contract: missing monster data (a monster not in mobs.json) does not crash and is reported", (() => { const W2 = fakeWorld(); W2.mobs["Test Nobody"] = mob(99, 22, 450, 42); W2.maps["Boar Hill"].mobs.push(["Test Nobody", 4]); const r2 = model(W2).evaluate({ job: "Warrior", level: 22 }, { now: NOW }); const b = r2.maps.find((x) => x.map_key === "Boar Hill"); return b && b.unavailable.some((u) => u.field === "drops" || u.field === "mesos_hr.meso_drops"); })(), null);

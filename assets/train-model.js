@@ -18,7 +18,8 @@
     min_sales_for_market: 3,     // fewer recent sales than this: market value unknown, not counted
     rare_pct: 1,                  // a drop rarer than this percent counts as a jackpot, not income
     min_income_coverage: 0.5,
-    stale_price_days: 3,         // prices older than this (by the summary's own time): market income withheld    // net mesos is stated only when measured meso drops cover this share of kills
+    play_hours_per_day: 4,       // market cap: the board's sales a day are shared over this many hours of one player's farming
+    stale_price_hours: 12,       // prices older than this (by the summary's own time): market income withheld    // net mesos is stated only when measured meso drops cover this share of kills
     starter_weapon_steps: 1,     // starter preset: this many weapon steps below the best clean shop weapon
     well_watk: 6, well_acc: 10   // well-equipped preset: +6 weapon or magic attack (three successful 60% scrolls), +10 accuracy from gear
   };
@@ -39,10 +40,20 @@
     if (opt.runs) try { E.calFromRuns(opt.runs.runs || opt.runs); } catch (e) {}
     var NPC = {};   // item name -> NPC sell price (game data via maplestory.io: data/itemdb.json column 6)
     ((opt.itemdb && opt.itemdb.items) || []).forEach(function (r) { if (r && r[0] && !(r[0] in NPC)) NPC[r[0]] = r[6] || 0; });
-    var PRICES = {};   // world -> item -> {typ, sales, listings, conf, basis}
+    // world -> item -> board row, reduced to what valuation needs. Public summaries only (the members' hold is already
+    // applied to them); never pass a members' summary. Valuation rules agreed with thread 03 (dev-cycle-1/03/A-market).
+    var PRICES = {};
     Object.keys(opt.prices || {}).forEach(function (w) {
       var P = PRICES[w] = {}, d = opt.prices[w]; if (!d) { PRICES[w] = null; return; }
-      (d.rows || []).forEach(function (r) { if (r && r.item && r.typ) P[r.item] = { typ: r.typ, sales: r.salesN || 0, listings: r.n || 0, conf: r.conf || "", basis: r.basis || "", equip: !!r.equip || /^Equip/.test(r.cat || "") }; });
+      (d.rows || []).forEach(function (r) {
+        if (!r || !r.item || !r.typ) return;
+        var x = { typ: r.typ, lo: r.lo || r.typ, sales: r.salesN || 0, listings: r.n || 0, conf: r.conf || "", basis: r.basis || "", sale: r.kind ? r.kind === "sale" : (r.salesN || 0) > 0, check: !!r.check, equip: !!r.equip || /^Equip/.test(r.cat || ""), perDay: null };
+        // a dropped equip is almost always clean: its price is the Clean grade, not the typical (which mixes scrolled copies)
+        if (x.equip) { x.clean = null; (r.lad || []).forEach(function (g) { (g[1] || []).forEach(function (q) { if (q[0] === "Clean" && q[1] === "sold" && !x.clean) x.clean = { lo: q[2], typ: q[4], sales: q[6] || 0 }; }); }); }
+        if (Array.isArray(r.dailyC) && r.dailyC.length) { var c = r.dailyC.slice(-7); x.perDay = c.reduce(function (a, d) { return a + (d[2] || 0); }, 0) / c.length; }
+        else if (Array.isArray(r.daily) && r.daily.length && r.salesN) x.perDay = r.salesN / Math.max(7, r.daily.length);
+        P[r.item] = x;
+      });
       P.__at = d.at || null;
     });
     var EXPT = opt.expTable && opt.expTable.levels ? opt.expTable : null;
@@ -71,21 +82,36 @@
       } else b.assumed.push("typical: best clean shop weapon for the level, usual stat split and skill order");
       return b;
     }
-    // money for one kill on one monster, in one world: every item counted once, at the better of NPC or market
+    // what one unit of an item is worth in one world, decided once (thread 03's rules):
+    //   liquid: NPC price, or the board's quarter-low sale price when the board calls it firm (sold, not flagged, not a
+    //           lead, 3+ sales) and fresh (24h, 3d or clean basis); market_extra: what selling at typical would add (not
+    //           counted in net). Asking-only and flagged prices are never income.
+    function unitValue(item, world) {
+      var npc = NPC[item] || 0, P = PRICES[world], r = P && P[item], out = { npc: npc, liquid: npc, via: "npc", market: null, extra: 0, perDay: null, note: null };
+      if (!r) return out;
+      if (r.equip) { if (!r.clean) { out.note = "equipment with no clean-grade sales"; return out; } r = { typ: r.clean.typ, lo: r.clean.lo, sales: r.clean.sales, sale: true, check: r.check, conf: r.conf, basis: r.basis, perDay: null }; }
+      if (!r.sale) { out.note = "asking prices only"; return out; }
+      if (r.check) { out.note = "the board flags this price"; return out; }
+      out.market = r.typ; out.perDay = r.perDay;
+      var firm = r.conf !== "lead" && r.sales >= ASSUME.min_sales_for_market, fresh = r.basis === "24h" || r.basis === "3d" || r.basis === "clean";
+      if (firm && fresh && r.lo > npc) { out.liquid = r.lo; out.via = "market"; }
+      out.extra = Math.max(0, r.typ - out.liquid);
+      return out;
+    }
+    // money for one kill on one monster, in one world (per kill; a market cap per hour is applied in mapResult)
     function killMoney(name, world) {
-      var x = MOBX[name], mz = x && x[5], drops = (x && x[6]) || [], P = PRICES[world];
-      var out = { meso: null, meso_src: null, npc: 0, market: 0, rare: 0, rare_items: [], unknown_value: [], unrated_drops: !x || !x[6] || !x[6].length };
+      var x = MOBX[name], mz = x && x[5], drops = (x && x[6]) || [];
+      var out = { meso: null, meso_src: null, npc: 0, market: 0, mnpc: 0, extra: 0, rare: 0, rare_items: [], lines: [], unrated_drops: !x || !x[6] || !x[6].length };
       if (mz && mz[1]) {
         var v = (mz[0] + mz[1]) / 2 * (mz[2] || 70) / 100;
         if (mz[3] === "wiki") { out.meso = v; out.meso_src = "wiki-meso"; } else { out.meso_legacy = v; out.meso_src = "legacy-reported-meso"; }
       }
       drops.forEach(function (d) {
-        var item = d[0], pct = d[1] / 100, npc = NPC[item] || 0, mk = P && P[item], liq = null, mval = null;
-        if (mk && mk.sales >= ASSUME.min_sales_for_market && !mk.equip) { liq = mk.sales / (mk.sales + mk.listings || 1); mval = mk.typ * Math.min(1, Math.max(0, liq)); }
-        var best = Math.max(npc, mval || 0), via = mval != null && mval > npc ? "market" : "npc";
-        if (mk && mk.equip) out.unknown_value.push(item);
-        if (d[1] < ASSUME.rare_pct) { out.rare += pct * best; out.rare_items.push({ item: item, p: pct, value_npc: npc, value_market: mk ? mk.typ : null, liquidity: liq }); return; }
-        if (via === "market") out.market += pct * best; else out.npc += pct * npc;
+        var item = d[0], pct = d[1] / 100, u = unitValue(item, world);
+        if (d[1] < ASSUME.rare_pct) { out.rare += pct * (u.liquid + u.extra); out.rare_items.push({ item: item, p: pct, value_npc: u.npc, value_liquid: u.liquid, value_market: u.market, via: u.via, note: u.note }); return; }
+        if (u.via === "market") { out.market += pct * u.liquid; out.mnpc += pct * u.npc; } else out.npc += pct * u.liquid;
+        out.extra += pct * u.extra;
+        out.lines.push({ item: item, p: pct, u: u });
       });
       return out;
     }
@@ -113,14 +139,18 @@
       var capFull = h.cap / 0.8, theo = Math.min(3600 / Math.max(h.ks, 0.001), capFull) * h.exp;
       var sust = h.eph;
       // money (per kill, spawn-weighted), only what an approved source or our own board supports
-      var meso = 0, mesoKnown = 0, legacyMeso = 0, npc = 0, market = 0, rare = 0, rareItems = [], unrated = 0, n = 0;
+      var meso = 0, mesoKnown = 0, legacyMeso = 0, npc = 0, market = 0, mnpc = 0, extra = 0, rare = 0, rareItems = [], unrated = 0, n = 0, units = {};
       rows.forEach(function (r) {
         var k = killMoney(r.name, world); n += r.n;
         if (k.meso != null) { meso += k.meso * r.n; mesoKnown += r.n; } else if (k.meso_legacy != null) legacyMeso += k.meso_legacy * r.n;
-        npc += k.npc * r.n; market += k.market * r.n; rare += k.rare * r.n; if (k.unrated_drops) unrated += r.n;
+        npc += k.npc * r.n; market += k.market * r.n; mnpc += k.mnpc * r.n; extra += k.extra * r.n; rare += k.rare * r.n; if (k.unrated_drops) unrated += r.n;
         k.rare_items.forEach(function (x) { rareItems.push(x); });
+        k.lines.forEach(function (l) { if (l.u.via === "market" && l.u.perDay != null) { var q = units[l.item] || (units[l.item] = { p: 0, u: l.u }); q.p += l.p * r.n; } });
       });
-      tot = n || 1; meso /= tot; npc /= tot; market /= tot; rare /= tot; legacyMeso /= tot;
+      tot = n || 1; meso /= tot; npc /= tot; market /= tot; mnpc /= tot; extra /= tot; rare /= tot; legacyMeso /= tot;
+      // the market only takes so much: units an hour above the board's sales a day / play hours a day go to the NPC instead
+      var capCut = 0;
+      Object.keys(units).forEach(function (it) { var q = units[it], perHr = q.p / tot * h.kph, cap = q.u.perDay / ASSUME.play_hours_per_day; if (perHr > cap) capCut += (perHr - cap) * (q.u.liquid - q.u.npc); });
       var mesoShare = mesoKnown / tot, kph = h.kph;
       if (mesoShare < 1) unavailable.push({ field: "mesos_hr.meso_drops", reason: Math.round((1 - mesoShare) * 100) + "% of spawns have no wiki-measured meso drop; not counted" });
       if (unrated / tot > 0) unavailable.push({ field: "drops", reason: Math.round(unrated / tot * 100) + "% of spawns have no measured drop rates; their drops are not counted" });
@@ -139,13 +169,21 @@
       // conservative: restock trips take time, and a player gets less of the respawn supply
       var trips = ((hpPots || 0) + (mpPots || 0)) / ASSUME.carry_potions, down = Math.min(0.5, trips * ASSUME.restock_trip_s / 3600);
       var consKph = Math.min(3600 / (h.ks + h.walk), h.cap / 0.8 * ASSUME.conservative_supply) * (1 - down), cons = consKph * h.exp;
+      // the respawn ceiling: h.cap is the engine's spawn supply an hour (7.56 s refill at 3 of 4 points, an unsourced
+      // assumption). It rarely binds, so the result also says how close the kill rate is to it, and what EXP would be if
+      // refills were twice as slow (a sensitivity, not an estimate)
+      var supplyHr = h.cap, slowKph = Math.min(3600 / (h.ks + h.walk), supplyHr / 2 * 0.8), slow = slowKph * h.exp;
       var observed = null;
       ((opt.runs && (opt.runs.runs || opt.runs)) || []).forEach(function (r) { if (r.map === h.pg && Math.abs(r.level - b.lv) <= 3 && (CD.JOBS[r.job] || {}).fam === fam && r.per_hour) observed = { exp_hr: r.per_hour.exp, mesos_hr: r.hours ? Math.round(r.mesos / r.hours) : null, level: r.level, job: r.job, logged: r.logged }; });
-      var live = PRICES[world] && !stalePrices, mesoHr = kph * meso, npcHr = kph * npc, mkHr = live ? kph * market : null, rareHr = live ? kph * rare : null;
-      var reliable = (mesoHr || 0) + npcHr, gross = reliable + (mkHr || 0) + (rareHr || 0);
+      var live = PRICES[world] && !stalePrices, mesoHr = kph * meso, npcHr = kph * npc, firmHr = live ? Math.max(0, kph * market - capCut) : null, mkHr = live ? kph * extra : null, rareHr = live ? kph * rare : null;
+      if (capCut > 0 && live) unavailable.push({ field: "mesos_hr.market_firm", reason: "more of some items than the board sells: the rest valued at the NPC price" });
+      // without fresh prices, firm-market items still sell to the NPC
+      if (!live) npcHr += kph * mnpc;
+      var reliable = (mesoHr || 0) + npcHr + (firmHr || 0), gross = reliable + (mkHr || 0) + (rareHr || 0);
       var exp = (hpCost == null ? 0 : hpCost) + (mpCost == null ? 0 : mpCost);
       // net is only stated when measured meso drops cover at least half the kills; otherwise the counted part is a floor
-      var netKnown = hpCost == null ? null : reliable + (mkHr || 0) - exp, net = mesoShare >= ASSUME.min_income_coverage ? netKnown : null;
+      var netKnown = hpCost == null ? null : reliable - exp, net = mesoShare >= ASSUME.min_income_coverage ? netKnown : null;
+      var netExp = net == null ? null : net + (mkHr || 0) + (rareHr || 0);
       if (net == null && netKnown != null) unavailable.push({ field: "mesos_hr.net", reason: "only " + Math.round(mesoShare * 100) + "% of kills have measured meso drops; net_counted_part is a floor, not an estimate" });
       var conf = "low", why = ["combat uses legacy formulas (provisional)"];
       if (b.range && b.range[1] > 0) why.push("damage from the player's own Stats window range");
@@ -156,11 +194,11 @@
       return {
         map_id: m.id || null, map_key: h.pg, name: m.name || h.pg, region_id: TA.slug(m.region), near_town: m.near || null,
         access: acc0 ? { status: acc0.status, requirements: acc0.requirements, reasons: acc0.reasons } : null,
-        exp_hr: { theoretical: r0(theo), sustainable: r0(sust), conservative: r0(cons), observed: observed ? observed.exp_hr : null },
-        mesos_hr: { world: world, meso_drops: r0(mesoHr), npc_sales: r0(npcHr), gross: r0(gross), liquid: r0(reliable), market_dependent: r0(mkHr), rare_expected: r0(rareHr),
-          rare_share: gross > 0 && rareHr != null ? Math.round(rareHr / gross * 1000) / 1000 : null, hp_cost: r0(hpCost), mp_cost: r0(mpCost), other_cost: ammo, total_cost: r0(exp), net: r0(net), net_counted_part: r0(netKnown), income_coverage: Math.round(mesoShare * 1000) / 1000,
+        exp_hr: { theoretical: r0(theo), sustainable: r0(sust), conservative: r0(cons), observed: observed ? observed.exp_hr : null, if_respawn_half_speed: r0(slow) },
+        mesos_hr: { world: world, meso_drops: r0(mesoHr), npc_sales: r0(npcHr), market_firm: r0(firmHr), gross: r0(gross), liquid: r0(reliable), market_dependent: r0(mkHr), rare_expected: r0(rareHr),
+          rare_share: gross > 0 && rareHr != null ? Math.round(rareHr / gross * 1000) / 1000 : null, hp_cost: r0(hpCost), mp_cost: r0(mpCost), other_cost: ammo, total_cost: r0(exp), net: r0(net), net_expected: r0(netExp), net_counted_part: r0(netKnown), income_coverage: Math.round(mesoShare * 1000) / 1000,
           legacy_meso_not_counted: legacyMeso ? r0(kph * legacyMeso) : 0, potions: { hp: hp && hp.name, hp_per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mp: mpPot && mpPot.name, mp_per_hr: Math.round(mpPots * 10) / 10 } },
-        kill: { hits_to_kill: main && main.r ? main.r.casts : null, hit_chance: main && main.r ? Math.round(main.r.hc * 1000) / 1000 : null, sec_per_kill: Math.round(h.ks * 100) / 100, kills_hr: r0(kph), respawn_limited: !!h.capped, attack: atk ? atk.name : null },
+        kill: { hits_to_kill: main && main.r ? main.r.casts : null, hit_chance: main && main.r ? Math.round(main.r.hc * 1000) / 1000 : null, sec_per_kill: Math.round(h.ks * 100) / 100, kills_hr: r0(kph), respawn_limited: !!h.capped, supply_hr: r0(supplyHr), supply_share: supplyHr > 0 ? Math.round(kph / supplyHr * 1000) / 1000 : null, attack: atk ? atk.name : null },
         mobs: h.rows.map(function (r) { return { mob_id: r.mob.id || null, name: r.name, count: r.n, counted: !!r.count, ok: !!r.ok }; }),
         drops: rareItems, observed: observed, start_capital: r0(((hpPots || 0) + (mpPots || 0)) > 0 ? Math.min(ASSUME.carry_potions, (hpPots || 0)) * (hp ? hp.price : 0) + Math.min(ASSUME.carry_potions, mpPots || 0) * (mpPot ? mpPot.price : 0) : 0) + (acc0 ? acc0.requirements.reduce(function (s, q) { return s + (q.cost || 0); }, 0) : 0),
         why: E.why(h), confidence: conf, confidence_notes: why, provenance: prov, unavailable: unavailable, rank: {}
@@ -183,7 +221,7 @@
       o = o || {}; ch = normal(ch);
       var world = (ch.world || "windia").toLowerCase(), b = build(ch), fam = (CD.JOBS[b.job] || CD.JOBS.Beginner).fam;
       var acc = TA.evaluate(W, { job: b.job, level: b.lv, island_status: ch.island_status });
-      var staleNow = staleDays(world, o.now), stalePrices = staleNow != null && staleNow > ASSUME.stale_price_days;
+      var staleNow = staleHours(world, o.now), stalePrices = staleNow != null && staleNow > ASSUME.stale_price_hours;
       var rk = E.rankMaps(b, W, { island: acc.situation.rankAs === "on_island" }), maps = [], notRanked = [];
       rk.fit.forEach(function (h) { var a = acc.maps[h.pg]; if (!a || !a.rankable) return; if (a.status === "unknown" && o.include_unknown_access === false) { notRanked.push({ map_id: a.map_id, map_key: h.pg, name: a.name, reason: "access_unknown" }); return; } maps.push(mapResult(b, ch, h, acc, world, fam, stalePrices)); });
       rk.skip.forEach(function (h) { var a = acc.maps[h.pg]; if (!a || !a.rankable || Math.abs(h.lv - b.lv) > 6) return; var f = h.fail[0]; notRanked.push({ map_id: h.m.id || null, map_key: h.pg, name: h.m.name || h.pg, reason: f ? (f.r && f.r.hc < E.HIT_BAR ? "hit_chance" : f.r && f.r.el === 0 ? "immune" : "kill_time") : "unknown", monster: f ? f.name : null, hit_chance: f && f.r ? Math.round(f.r.hc * 1000) / 1000 : null, acc_needed: f ? E.accNeeded(b.lv, f.mob) : null }); });
@@ -192,7 +230,7 @@
       maps.sort(function (a, c) { return (a.rank[mode] || 1e9) - (c.rank[mode] || 1e9); });
       var unav = unavailableAll.slice(); if (!PRICES[world]) unav.push({ field: "prices", reason: "no prices for world " + world });
       // stale prices: market-dependent money is withheld (null), not shown at an old value
-      if (stalePrices) { unav.push({ field: "mesos_hr.market_dependent", reason: "prices for " + world + " are " + Math.floor(staleNow) + " days old; market and rare-drop income not counted" }); maps.forEach(function (x) { x.confidence_notes.push("prices stale"); }); }
+      if (stalePrices) { unav.push({ field: "mesos_hr.market_dependent", reason: "prices for " + world + " are " + Math.floor(staleNow) + " hours old; market and rare-drop income not counted, items valued at the NPC price" }); maps.forEach(function (x) { x.confidence_notes.push("prices stale"); }); }
       return {
         schema: SCHEMA, calc_version: CALC, access_version: TA.VERSION, data_as_of: { world: W.built || null, wiki_copy: W.wiki_built || null, prices: PRICES[world] ? PRICES[world].__at : null },
         character: { job: b.job, level: b.lv, preset: b.preset, world: world, mesos: num(ch.mesos), island_status: acc.situation.where, ranked_as: acc.situation.rankAs, forced_left: acc.situation.forced, assumptions: b.assumed },
@@ -225,9 +263,10 @@
       var lead = maps.slice().sort(function (a, c) { return a.rank.fastest - c.rank.fastest; });
       lead.forEach(function (x, i) { if (i === 0) return; var t = lead[0]; x.to_beat_fastest = t.exp_hr.sustainable ? Math.round(((t.exp_hr.sustainable / Math.max(1, x.exp_hr.sustainable)) - 1) * 1000) / 10 + "% more EXP an hour than now" : null; });
     }
-    function staleDays(world, now) {
+    // the summary's "at" is epoch ms on the live branch; an ISO string is accepted too. No "now" given: not checked
+    function staleHours(world, now) {
       var at = PRICES[world] && PRICES[world].__at; if (!at || !now) return null;
-      var t = Date.parse(at), n = typeof now === "number" ? now : Date.parse(now); return isFinite(t) && isFinite(n) ? (n - t) / 864e5 : null;
+      var t = typeof at === "number" ? at : Date.parse(at), n = typeof now === "number" ? now : Date.parse(now); return isFinite(t) && isFinite(n) ? (n - t) / 36e5 : null;
     }
     function expToNext(L) {
       if (!EXPT) return { value: null, source: null };

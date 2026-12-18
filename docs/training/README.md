@@ -14,7 +14,7 @@ Given a character (job, level, world, mesos, gear preset, whether they're still 
 | `tools/training/provenance.json` | Where every formula and constant comes from, and what replaces the ones from the prohibited source. |
 | `tools/training/coverage.cjs` | Every job and build at every level: what ranks, what doesn't, and the old ranking beside it. |
 | `tools/training/export-eligibility.cjs` | The eligibility rules in thread 06's proposed `clubfm.training.eligibility/1` file shape. |
-| `tests/training-model.cjs`, `tests/training-model-faults.cjs` | 91 checks on a made-up world (96 with the live world.json); 12 planted faults, each caught by a named check. |
+| `tests/training-model.cjs`, `tests/training-model-faults.cjs` | 99 checks on a made-up world (104 with the live world.json); 15 planted faults, each caught by a named check. |
 
 ## Interface
 
@@ -68,15 +68,18 @@ Top level: `schema`, `calc_version` ("train-model/0.1.0"), `access_version`, `da
 | `exp_hr.sustainable` | The engine's number (walking, 0.8 of supply). What the page ranks by. |
 | `exp_hr.conservative` | 0.6 of supply plus town trips for potions. |
 | `exp_hr.observed` | A logged real run on this map within 3 levels and the same job family, else null. Never simulated. |
-| `kill` | hits_to_kill, hit_chance (0-1), sec_per_kill, kills_hr, respawn_limited, attack. |
+| `exp_hr.if_respawn_half_speed` | Sensitivity: sustainable EXP if monsters refilled half as fast. Not an estimate. |
+| `kill` | hits_to_kill, hit_chance (0-1), sec_per_kill, kills_hr, respawn_limited, supply_hr (monsters the map refills an hour, from the unsourced 7.56 s refill), supply_share (kills_hr / supply_hr), attack. |
 | `mesos_hr.meso_drops` | Measured (wiki) meso drops only. |
-| `mesos_hr.npc_sales` | Drops worth more at the NPC than on the board. |
-| `mesos_hr.liquid` | meso_drops + npc_sales: money that doesn't depend on selling. |
-| `mesos_hr.market_dependent` | Drops worth more on the board: typical price x sales/(sales+listings), only with 3+ sales, never equips. Null with no or stale prices. |
+| `mesos_hr.npc_sales` | Drops valued at the NPC price (no firm, fresh board price above it). |
+| `mesos_hr.market_firm` | Drops the board calls firm (sold, not flagged, not a lead, 3+ sales) and fresh (24h, 3d or clean basis), at the quarter-low sale price, capped by what the board sells (sales a day / 4 play hours a day; the rest at NPC). Equipment at its Clean grade. Null with no or stale prices. |
+| `mesos_hr.liquid` | meso_drops + npc_sales + market_firm: money you can count on. |
+| `mesos_hr.market_dependent` | What selling at the typical price instead would add. Asking-only and flagged prices never count. Null with no or stale prices. Not in net. |
 | `mesos_hr.rare_expected`, `rare_share` | Drops under 1%: expected value, and its share of gross. Kept out of net. |
 | `mesos_hr.gross` | liquid + market_dependent + rare_expected. |
 | `mesos_hr.hp_cost`, `mp_cost`, `other_cost`, `total_cost` | Cheapest potion per HP/MP in that world (NPC or board). MP is an upper bound (no regeneration credit). `other_cost` null for claws, bows and crossbows (ammo prices not in our data). |
-| `mesos_hr.net` | liquid + market_dependent - total_cost. **Null when measured meso drops cover under half the kills.** |
+| `mesos_hr.net` | liquid - total_cost: reliable operating profit. **Null when measured meso drops cover under half the kills.** |
+| `mesos_hr.net_expected` | net + market_dependent + rare_expected: expected profit including valuable drops. |
 | `mesos_hr.net_counted_part`, `income_coverage` | What net would be from the counted part only (a floor), and the share of kills with measured meso drops. |
 | `mesos_hr.legacy_meso_not_counted` | What the frozen pre-ban meso file would add. Shown, never counted. |
 | `mesos_hr.potions` | Potion names and potions an hour. |
@@ -108,6 +111,18 @@ Examples: `docs/training/example-result.json`, `docs/training/example-plan.json`
 
 Level by level: the objective's best map; if the character can't afford its start, the best self-sustaining map they can afford; if none, it says so (`funded: false`). Consecutive levels on the same map merge into one step. The job changes at the advancement levels along `path`. Hours, total hours and money carried forward need an EXP table: without one they are null and listed under `unavailable`.
 
+## Drop valuation rules (agreed with thread 03, dev-cycle-1/03/A-market)
+
+1. Each drop is valued once: NPC price, or the firm, fresh board price at its quarter-low. Never both.
+2. Asking-only and flagged prices are never income. A dropped equip is priced at its Clean grade.
+3. The board only absorbs so much: units an hour above (sales a day / 4 play hours) go at the NPC price.
+4. Drops under 1% are jackpot income, kept out of net (thread 03's reference module uses 0.1%; both are parameters, not game facts).
+5. Windia and Zenith are never mixed. Only the public summaries are read.
+
+## The respawn ceiling (thread 02's finding, Dec 18)
+
+The engine assumes every spawn point refills every 7.56 s at 3 of 4 points. No approved source states this. With it, a top recommendation uses a median 11% of the map's supply (90th percentile 19%, highest 53%; 455 top picks, every job, every third level), so the cap never binds. That is consistent with thread 02's check of the published rankings. If refills were twice as slow, 5 of those 455 top picks would change. The result now shows `supply_hr`, `supply_share` and `if_respawn_half_speed` so the page can say how close a map is to the ceiling. A real number needs measurement M7 in `tools/training/provenance.json`.
+
 ## Compatibility
 
 1. `classic-dmg.js` keeps every export and `Engine()` member. Added: `onMapleIsland`, `islandState`, and `rankMaps(...).island/offIsland`. Changed results: Beginner lists no longer include Maple Island unless `{island: true}` (PR 950).
@@ -124,5 +139,5 @@ Nothing is live. To roll back after a future merge: revert the merge commit; the
 1. Run `tests/training-model.cjs <world.json>` and `tests/maple-island.cjs <world.json>` in smoke.yml after world.json builds (thread 01 owns smoke.yml).
 2. Weekly: `tools/training/coverage.cjs` against the last run; flag a build-level whose top map changes without a data change, a new "nothing fits" gap, or a ranked map whose access turned inaccessible.
 3. When game data publishes a new version (tools/gamefiles.py probes): re-run eligibility export; any map changing zone or losing its entrance needs review, not an automatic change.
-4. Prices older than 3 days: market income is withheld automatically (`stale_price_days`).
+4. Prices older than 12 hours (by the summary's own `at`): market and jackpot income are withheld and items fall back to NPC prices (`stale_price_hours`). Pass `now` to `evaluate` to turn the check on.
 5. Keep the last good world.json: the model reads whatever file it is given, so the generator must not overwrite a good file with a failed one (already true of the world build).
