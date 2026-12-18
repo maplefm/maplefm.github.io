@@ -220,14 +220,18 @@ ok("production serving two versions at once is refused for a person to settle", 
 exp = json.load(open(os.path.join(ROOT, "tools", "worker-expected.json")))
 ok("shipped expectation: marked unverified, so nothing can publish yet", exp["verified"] is False)
 ok("shipped expectation: names and kinds only, no value or id", all(set(b) <= {"name", "kind", "optional"} for b in exp["bindings"]) and not __import__("re").search(r"[0-9a-f]{32}", json.dumps(exp)))
-src = "\n".join(open(os.path.join(ROOT, "worker", "src", f)).read() for f in sorted(os.listdir(os.path.join(ROOT, "worker", "src"))) if f.endswith(".js"))
-used = set(__import__("re").findall(r"\benv\.([A-Z][A-Z0-9_]*)", src))
-ok("shipped expectation: lists every setting the code on this branch refers to", used <= {b["name"] for b in exp["bindings"]}, sorted(used - {b["name"] for b in exp["bindings"]}))
-mods = {f: open(os.path.join(ROOT, "worker", "src", f)).read() for f in sorted(os.listdir(os.path.join(ROOT, "worker", "src"))) if f.endswith(".js")}
-ok("real modules: all present, all parse, every import resolves", W.check_modules(exp, mods) == [], W.check_modules(exp, mods))
+skipped = []
+if os.path.isdir(os.path.join(ROOT, "worker", "src")):
+    src = "\n".join(open(os.path.join(ROOT, "worker", "src", f)).read() for f in sorted(os.listdir(os.path.join(ROOT, "worker", "src"))) if f.endswith(".js"))
+    used = set(__import__("re").findall(r"\benv\.([A-Z][A-Z0-9_]*)", src))
+    ok("shipped expectation: lists every setting the code on this branch refers to", used <= {b["name"] for b in exp["bindings"]}, sorted(used - {b["name"] for b in exp["bindings"]}))
+    mods = {f: open(os.path.join(ROOT, "worker", "src", f)).read() for f in sorted(os.listdir(os.path.join(ROOT, "worker", "src"))) if f.endswith(".js")}
+    ok("real modules: all present, all parse, every import resolves", W.check_modules(exp, mods) == [], W.check_modules(exp, mods))
+else:   # the standalone review package carries no server code: these two need the repository and are NOT counted
+    skipped = ["shipped expectation: lists every setting the code refers to", "real modules: all present, all parse, every import resolves"]
 wf = open(os.path.join(ROOT, "tools", "worker-deploy.proposed.yml")).read() if os.path.exists(os.path.join(ROOT, "tools", "worker-deploy.proposed.yml")) else ""
 ok("proposed job file: lives outside the workflows folder, so GitHub cannot run it", wf and not os.path.exists(os.path.join(ROOT, ".github", "workflows", "worker-deploy.yml")))
 ok("proposed job file: by hand only, one at a time, through the approval environment", "workflow_dispatch" in wf and "schedule" not in wf and "\n  push" not in wf and "cancel-in-progress: false" in wf and "environment: production-worker" in wf)
 ok("proposed job file: the credential is given to one step only", wf.count("secrets.CLOUDFLARE_API_TOKEN") == 1 and "\nenv:" not in wf)
-print("\n".join(log)); print("\n%d checks, %d failed" % (len(log), len(fails)))
+print("\n".join(log + ["SKIP (needs the repository's worker/src) " + n for n in skipped])); print("\n%d checks, %d failed%s" % (len(log), len(fails), ", %d skipped: not run, not counted" % len(skipped) if skipped else ""))
 sys.exit(1 if fails else 0)

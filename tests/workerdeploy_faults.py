@@ -56,7 +56,8 @@ M = [
 caught = 0; out = []
 for why, a, b in M:
     d = tempfile.mkdtemp(prefix="mutd")
-    for sub in ("tools", "tests", "worker"): shutil.copytree(os.path.join(SRC, sub), os.path.join(d, sub))
+    for sub in ("tools", "tests", "worker"):
+        if os.path.isdir(os.path.join(SRC, sub)): shutil.copytree(os.path.join(SRC, sub), os.path.join(d, sub))   # worker/ is absent in the standalone package
     p = os.path.join(d, "tools", "workerdeploy.py"); s = open(p).read()
     if s.count(a) != 1: out.append("NOT APPLIED  %s (%d matches)" % (why, s.count(a))); shutil.rmtree(d, ignore_errors=True); continue
     open(p, "w").write(s.replace(a, b))
