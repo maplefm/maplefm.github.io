@@ -1,5 +1,5 @@
 {
- "at": 1797612651402,
+ "at": 1797617268414,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -51,16 +51,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 32283,
-   "room24": 32283,
-   "ch24": 32283,
-   "rows7": 126309,
-   "room7": 126309,
+   "rows24": 32155,
+   "room24": 32155,
+   "ch24": 32155,
+   "rows7": 126181,
+   "room7": 126181,
    "late7": 0,
    "chat24": 0,
-   "last": 1797612584,
+   "last": 1797617209,
    "ver": "",
-   "eq24": 11272,
+   "eq24": 11269,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -161,14 +161,14 @@
   }
  },
  "stream": {
-  "age_h": 0.2,
+  "age_h": 0.5,
   "service": "active",
   "watching": 10,
-  "live_classic": 40,
-  "shops_last_hour": 192
+  "live_classic": 42,
+  "shops_last_hour": 46
  },
  "unread": {
-  "eq24": 11428,
+  "eq24": 11425,
   "equnread24": 130,
   "rate24": 0.011,
   "tools": {
@@ -178,7 +178,7 @@
     "unread_rate24": 0.833
    },
    "partner tool": {
-    "eq24": 11272,
+    "eq24": 11269,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -208,7 +208,7 @@
    "bad row: 7dae (p range)": 67685
   },
   "2026-12-18": {
-   "bad row: 7dae (p range)": 9403
+   "bad row: 7dae (p range)": 10310
   }
  },
  "rejects": {
@@ -246,7 +246,7 @@
   }
  },
  "flags": [
-  "meisvanni (551f) and Partner (7dae) read the same 15 shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.",
+  "meisvanni (551f) and Partner (7dae) read the same 9 shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.",
   "meisvanni: 83% of equipment rows came in with no stats read in the last 24 hours (130 of 156). Most: Pansy Earrings 5, Fairy Wand 5, Umber Shouldermail Pants 4, Blue Moonlight 3"
  ]
 }
