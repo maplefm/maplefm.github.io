@@ -202,8 +202,10 @@
     return w;
   }
   function dropsTable(x) {
-    if (!x.drops.length) return el("p", "note", "No drop list for these monsters in the wiki copy.");
-    var real = R.model !== "stand-in", t = el("table"), h = el("tr");
+    var real = R.model !== "stand-in";
+    // thread 04's model lists only the rare drops (under 1%) item by item; common drops are in the money lines
+    if (!x.drops.length) return el("p", "note", real ? "No rare drops (under 1 in 100) here. Common drops are counted in \"How this is worked out\" (NPC and market lines); the model doesn't list them item by item yet." : "No drop list for these monsters in the wiki copy.");
+    var t = el("table"), h = el("tr");
     (real ? ["Item", "Chance", "NPC pays", "Market", "Counted at"] : ["Item", "From", "Chance", "Market", "Sales 24h", "Counted"]).forEach(function (s) { h.appendChild(el("th", null, s)); }); t.appendChild(h);
     var seen = {};
     x.drops.filter(function (d) { var k = d.item + "|" + d.p; if (seen[k]) return false; seen[k] = 1; return true; }).sort(function (a, b) { return (b.p || 0) * (b.value_market || b.value_liquid || 0) - (a.p || 0) * (a.value_market || a.value_liquid || 0); }).slice(0, 14).forEach(function (d) {
@@ -227,7 +229,7 @@
     d.appendChild(mobChips(x));
     if (x.eligibility && x.eligibility.reasons.length) d.appendChild(el("p", "note", "Access: " + x.eligibility.reasons.map(function (r) { return r.text; }).join("; ") + "."));
     var s1 = el("details", "sec"); s1.appendChild(el("summary", null, "How this is worked out")); var i1 = el("div", "in"); i1.appendChild(mathTable(x)); s1.appendChild(i1); d.appendChild(s1);
-    var s2 = el("details", "sec"); s2.appendChild(el("summary", null, "Drops and what they're worth")); var i2 = el("div", "in"); i2.appendChild(dropsTable(x)); s2.appendChild(i2); d.appendChild(s2);
+    var s2 = el("details", "sec"); s2.appendChild(el("summary", null, R.model !== "stand-in" ? "Rare drops and what they're worth" : "Drops and what they're worth")); var i2 = el("div", "in"); i2.appendChild(dropsTable(x)); s2.appendChild(i2); d.appendChild(s2);
     var sp = spawnPlot(x); if (sp) { var s3 = el("details", "sec"); s3.appendChild(el("summary", null, "Where the monsters spawn")); var i3 = el("div", "in"); i3.appendChild(sp); s3.appendChild(i3); d.appendChild(s3); }
     return d;
   }
