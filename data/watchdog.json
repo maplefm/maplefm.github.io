@@ -1,5 +1,5 @@
 {
- "at": 1797589000,
+ "at": 1797592842,
  "ok": false,
  "failing": [
   "Scanner health"
@@ -9,119 +9,119 @@
    "name": "Price board",
    "ok": true,
    "detail": "loads",
-   "ms": 101,
+   "ms": 786,
    "fix": null
   },
   {
    "name": "For streamers",
    "ok": true,
    "detail": "loads",
-   "ms": 183,
+   "ms": 117,
    "fix": null
   },
   {
    "name": "How it works",
    "ok": true,
    "detail": "loads",
-   "ms": 51,
+   "ms": 145,
    "fix": null
   },
   {
    "name": "Quest log",
    "ok": true,
    "detail": "loads",
-   "ms": 93,
+   "ms": 350,
    "fix": null
   },
   {
    "name": "Earn by scanning",
    "ok": true,
    "detail": "loads",
-   "ms": 76,
+   "ms": 434,
    "fix": null
   },
   {
    "name": "Maps and training",
    "ok": true,
    "detail": "loads",
-   "ms": 84,
+   "ms": 123,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "loads",
-   "ms": 116,
+   "ms": 181,
    "fix": null
   },
   {
    "name": "Shops",
    "ok": true,
    "detail": "loads",
-   "ms": 68,
+   "ms": 291,
    "fix": null
   },
   {
    "name": "Training guide",
    "ok": true,
    "detail": "loads",
-   "ms": 61,
+   "ms": 273,
    "fix": null
   },
   {
    "name": "Quest page",
    "ok": true,
    "detail": "loads",
-   "ms": 89,
+   "ms": 345,
    "fix": null
   },
   {
    "name": "Training level page",
    "ok": true,
    "detail": "loads",
-   "ms": 74,
+   "ms": 182,
    "fix": null
   },
   {
    "name": "Map page",
    "ok": true,
    "detail": "loads",
-   "ms": 77,
+   "ms": 133,
    "fix": null
   },
   {
    "name": "Weekly recap",
    "ok": true,
    "detail": "loads",
-   "ms": 82,
+   "ms": 188,
    "fix": null
   },
   {
    "name": "Item list",
    "ok": true,
    "detail": "loads",
-   "ms": 134,
+   "ms": 520,
    "fix": null
   },
   {
    "name": "Item page",
    "ok": true,
    "detail": "loads",
-   "ms": 99,
+   "ms": 177,
    "fix": null
   },
   {
    "name": "Sitemap",
    "ok": true,
    "detail": "loads",
-   "ms": 499,
+   "ms": 732,
    "fix": null
   },
   {
    "name": "Partner link",
    "ok": true,
    "detail": "loads",
-   "ms": 74,
+   "ms": 315,
    "fix": null
   },
   {
@@ -135,35 +135,35 @@
    "name": "!price (api.maplefm.gg)",
    "ok": true,
    "detail": "Work Gloves: clean 1,733 to 2,500 (55 sold) · clean +1 Crit Rate 1.15M to 1.34M (32 sold) ",
-   "ms": 587,
+   "ms": 838,
    "fix": null
   },
   {
    "name": "Server-built board",
    "ok": true,
    "detail": "uploaded 2 min ago",
-   "ms": 88,
+   "ms": 170,
    "fix": null
   },
   {
    "name": "Discord feeds",
    "ok": true,
-   "detail": "both worlds set up, role sync 59 min ago, no feed errors",
-   "ms": 147,
+   "detail": "both worlds set up, role sync 3 min ago, no feed errors",
+   "ms": 162,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
-   "detail": "23 open listings, #selling synced 1 min ago",
-   "ms": 571,
+   "detail": "23 open listings, #selling synced 0 min ago",
+   "ms": 287,
    "fix": null
   },
   {
    "name": "Visitors' browsers",
    "ok": true,
-   "detail": "6 visits, 0 crashed",
-   "ms": 241,
+   "detail": "8 visits, 0 crashed",
+   "ms": 483,
    "fix": null
   },
   {
@@ -184,21 +184,21 @@
    "name": "Fresh prices",
    "ok": true,
    "detail": "updated 1 min ago",
-   "ms": 147,
+   "ms": 126,
    "fix": null
   },
   {
    "name": "Price data",
    "ok": true,
    "detail": "1894 items",
-   "ms": 85,
+   "ms": 113,
    "fix": null
   },
   {
    "name": "Scanner health",
    "ok": false,
    "detail": "meisvanni (551f) and Partner (7dae) read the same 38 shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.; meisvanni: 83% of equipment rows came in with no stats read in the last 24 hours (130 of 156). Most: Pansy Earrings 5, Fairy ",
-   "ms": 120,
+   "ms": 142,
    "fix": null
   },
   {
@@ -701,5 +701,5 @@
    "repairs": []
   }
  ],
- "beat": 1797589000
+ "beat": 1797592842
 }
