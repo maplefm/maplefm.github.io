@@ -1,0 +1,11 @@
+{
+ "taken": "2026-12-18T21:18:30.760Z",
+ "world_built": "2026-11-29",
+ "files": [
+  "mobs.json",
+  "prices-windia.json",
+  "prices-zenith.json",
+  "trainruns.json",
+  "world.json"
+ ]
+}

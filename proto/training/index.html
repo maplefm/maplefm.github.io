@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Training prototype · Club FM (not published)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#results">Skip to recommendations</a>
+<header class="bar">
+  <a class="brand" href="#" aria-label="Club FM training prototype"><span class="star" aria-hidden="true">★</span>Club <b>FM</b></a>
+  <nav class="views" aria-label="Training views">
+    <button type="button" data-tab="train" aria-pressed="true">Where to train</button>
+    <button type="button" data-tab="plan" aria-pressed="false">Level plan</button>
+  </nav>
+  <div class="concepts" role="group" aria-label="Design concept">
+    <span class="lbl">Concept</span>
+    <button type="button" data-concept="a" aria-pressed="true">A · Answer first</button>
+    <button type="button" data-concept="b" aria-pressed="false">B · Workbench</button>
+  </div>
+</header>
+<aside class="proto-note" aria-label="About this prototype">Prototype for review. Not published. Numbers come from <b id="modelname">the stand-in model</b> over a frozen public data snapshot; see "How this is worked out".</aside>
+<main id="app" class="concept-a">
+  <section class="me card" aria-labelledby="me-h">
+    <h1 id="me-h" class="sr">Your character</h1>
+    <div class="me-row">
+      <label class="f lv">Level <input id="lv" type="number" inputmode="numeric" min="1" max="200" value="30"></label>
+      <label class="f">Job <select id="cls"></select></label>
+      <label class="f">World <select id="world"><option>Windia</option><option>Zenith</option></select></label>
+      <label class="f">Gear <select id="preset">
+        <option value="typical">Typical gear</option>
+        <option value="starter">Low-budget starter (not defined yet)</option>
+        <option value="well">Well-equipped (not defined yet)</option>
+        <option value="custom">Custom (not built yet)</option>
+      </select></label>
+      <button type="button" class="more" id="more" aria-expanded="false" aria-controls="adv">More</button>
+    </div>
+    <div class="island" id="island" hidden>
+      <span id="island-q">Are you still on Maple Island?</span>
+      <div class="seg" role="group" aria-labelledby="island-q">
+        <button type="button" data-island="on_island" aria-pressed="false">Yes, still there</button>
+        <button type="button" data-island="left" aria-pressed="false">No, I've left</button>
+        <button type="button" data-island="unknown" aria-pressed="true">Not sure</button>
+      </div>
+    </div>
+    <div class="adv" id="adv" hidden>
+      <label class="f">Build <select id="build"></select></label>
+      <label class="f">EXP into level, % <input id="exppct" type="number" min="0" max="99.9" step="0.1" value="0"></label>
+      <label class="f">Target level <input id="target" type="number" min="2" max="200" value="40"></label>
+      <label class="f">Mesos you have <input id="mesos" type="number" min="0" step="1000" placeholder="optional"></label>
+    </div>
+  </section>
+  <div id="warn"></div>
+  <section id="v-train">
+    <div class="objs" role="group" aria-label="What matters most">
+      <button type="button" data-obj="fastest" aria-pressed="true">Fastest leveling</button>
+      <button type="button" data-obj="profit" aria-pressed="false">Most profit</button>
+      <button type="button" data-obj="balanced" aria-pressed="false">Balanced</button>
+      <button type="button" data-obj="self_sustaining" aria-pressed="false">Pays for itself</button>
+      <button type="button" data-obj="low_capital" aria-pressed="false">Low starting mesos</button>
+      <button type="button" data-obj="low_consumable" aria-pressed="false">Fewest potions</button>
+      <button type="button" data-obj="valuable_drops" aria-pressed="false">Valuable drops</button>
+    </div>
+    <div id="results" tabindex="-1"></div>
+  </section>
+  <section id="v-plan" hidden></section>
+  <footer class="fresh" id="fresh"></footer>
+</main>
+<script src="../../assets/classic-dmg.js"></script>
+<script src="adapter.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
