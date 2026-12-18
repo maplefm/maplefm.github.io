@@ -1,0 +1,522 @@
+{
+ "schema": "clubfm.training.result/1",
+ "calc_version": "train-model/0.1.0",
+ "access_version": "train-access/1",
+ "data_as_of": {
+  "world": "2026-11-29",
+  "wiki_copy": "2026-11-29",
+  "prices": 1797628157479
+ },
+ "character": {
+  "job": "Warrior",
+  "level": 12,
+  "preset": "typical",
+  "world": "windia",
+  "mesos": 5000,
+  "island_status": "left",
+  "ranked_as": "left",
+  "forced_left": false,
+  "assumptions": [
+   "typical: best clean shop weapon for the level, usual stat split and skill order"
+  ]
+ },
+ "objective": "fastest",
+ "eligibility": [
+  {
+   "map_id": 50,
+   "map_key": "A Split Road",
+   "status": "inaccessible",
+   "rankable": false,
+   "reasons": [
+    {
+     "code": "left_maple_island",
+     "text": "Maple Island can't be reached again after sailing to Victoria Island",
+     "source": "world.json boats and cabs (MapleStory Classic Wiki NPC data, Nov 29 2026 copy); owner rule, Dec 18 2026: after leaving Maple Island a character cannot return"
+    }
+   ],
+   "requirements": []
+  },
+  {
+   "map_id": 10007010,
+   "map_key": "A Look-Out Shed Around the Beach",
+   "status": "accessible_with_requirements",
+   "rankable": true,
+   "reasons": [],
+   "requirements": [
+    {
+     "code": "boat_fare",
+     "text": "Ship Lith Harbor to Florina Beach",
+     "cost": 1500,
+     "source": "world.json boats and cabs (MapleStory Classic Wiki NPC data, Nov 29 2026 copy)"
+    }
+   ]
+  },
+  {
+   "map_id": 10006162,
+   "map_key": "Another Sanctuary",
+   "status": "unknown",
+   "rankable": true,
+   "reasons": [
+    {
+     "code": "entrance_unknown",
+     "text": "The way into this area isn't in our map data",
+     "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+    }
+   ],
+   "requirements": []
+  }
+ ],
+ "maps": [
+  {
+   "map_id": 10002075,
+   "map_key": "Tree Dungeon, Forest Up North IV",
+   "name": "Tree Dungeon, Forest Up North IV",
+   "region_id": "victoria-island",
+   "near_town": "Ellinia",
+   "access": {
+    "status": "accessible_with_requirements",
+    "requirements": [
+     {
+      "code": "hidden_portal",
+      "text": "Reached through a hidden portal",
+      "cost": 0,
+      "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+     }
+    ],
+    "reasons": []
+   },
+   "exp_hr": {
+    "theoretical": 33504,
+    "sustainable": 16231,
+    "conservative": 14775,
+    "observed": null
+   },
+   "mesos_hr": {
+    "world": "windia",
+    "meso_drops": 13462,
+    "npc_sales": 4624,
+    "gross": 23608,
+    "liquid": 18085,
+    "market_dependent": 1523,
+    "rare_expected": 3999,
+    "rare_share": 0.169,
+    "hp_cost": 5301,
+    "mp_cost": 9561,
+    "other_cost": 0,
+    "total_cost": 14862,
+    "net": 4747,
+    "net_counted_part": 4747,
+    "income_coverage": 1,
+    "legacy_meso_not_counted": 0,
+    "potions": {
+     "hp": "Egg",
+     "hp_per_hr": 265.1,
+     "mp": "Orange",
+     "mp_per_hr": 273.2
+    }
+   },
+   "kill": {
+    "hits_to_kill": 3,
+    "hit_chance": 0.815,
+    "sec_per_kill": 2.35,
+    "kills_hr": 742,
+    "respawn_limited": false,
+    "attack": "Power Strike"
+   },
+   "mobs": [
+    {
+     "mob_id": 13,
+     "name": "Green Mushroom",
+     "count": 31,
+     "counted": true,
+     "ok": true
+    },
+    {
+     "mob_id": 7,
+     "name": "Slime",
+     "count": 13,
+     "counted": true,
+     "ok": true
+    }
+   ],
+   "drops": [
+    {
+     "item": "Fragment of Magic",
+     "p": 0.008100000000000001,
+     "value_npc": 10,
+     "value_market": 99,
+     "liquidity": 0.3325581395348837
+    },
+    {
+     "item": "Emerald Ore",
+     "p": 0.0016,
+     "value_npc": 80,
+     "value_market": 74,
+     "liquidity": 0.3888888888888889
+    },
+    {
+     "item": "Silver Ore",
+     "p": 0.008100000000000001,
+     "value_npc": 80,
+     "value_market": 75,
+     "liquidity": 0.3854625550660793
+    },
+    {
+     "item": "Arrows for Crossbows",
+     "p": 0.006500000000000001,
+     "value_npc": 0,
+     "value_market": 0.2,
+     "liquidity": 0.3712121212121212
+    },
+    {
+     "item": "Blue Potion",
+     "p": 0.0097,
+     "value_npc": 22,
+     "value_market": 210,
+     "liquidity": 0.45828144458281445
+    },
+    {
+     "item": "Blue Qi Pao Pants",
+     "p": 0.0016,
+     "value_npc": 1600,
+     "value_market": 2000,
+     "liquidity": null
+    },
+    {
+     "item": "Green Feather Hat",
+     "p": 0.0016,
+     "value_npc": 900,
+     "value_market": 999,
+     "liquidity": null
+    },
+    {
+     "item": "Sapphire Ore",
+     "p": 0.0026,
+     "value_npc": 120,
+     "value_market": 114,
+     "liquidity": 0.3583815028901734
+    },
+    {
+     "item": "Lemona",
+     "p": 0.0013,
+     "value_npc": 1800,
+     "value_market": 2000,
+     "liquidity": null
+    },
+    {
+     "item": "Arrows for Bows",
+     "p": 0.0091,
+     "value_npc": 0,
+     "value_market": 350,
+     "liquidity": 0.4166666666666667
+    },
+    {
+     "item": "Arrows for Crossbows",
+     "p": 0.006500000000000001,
+     "value_npc": 0,
+     "value_market": 0.2,
+     "liquidity": 0.3712121212121212
+    }
+   ],
+   "observed": null,
+   "start_capital": 11000,
+   "why": "Power Strike: 3 casts per Green Mushroom · 82% hit · 44 spawns",
+   "confidence": "low",
+   "confidence_notes": [
+    "combat uses legacy formulas (provisional)"
+   ],
+   "provenance": [
+    "access-graph",
+    "legacy-combat",
+    "spawns",
+    "walk-model",
+    "respawn-model",
+    "wiki-meso",
+    "wiki-drop-rates",
+    "npc-sell-gamedata",
+    "board-prices",
+    "touch-model",
+    "skill-mp-gamedata",
+    "potion-npc-prices"
+   ],
+   "unavailable": [
+    {
+     "field": "mesos_hr.mp_cost",
+     "reason": "upper bound: MP regeneration is not credited (no approved source for its rate)"
+    }
+   ],
+   "rank": {
+    "fastest": 1,
+    "profit": 32,
+    "balanced": 3,
+    "self_sustaining": 1,
+    "low_capital": 37,
+    "low_consumable": 39,
+    "valuable_drops": 15,
+    "custom": 3,
+    "pareto": true
+   }
+  },
+  {
+   "map_id": 10002033,
+   "map_key": "Dungeon, Southern Forest III",
+   "name": "Dungeon, Southern Forest III",
+   "region_id": "victoria-island",
+   "near_town": "Ellinia",
+   "access": {
+    "status": "accessible_with_requirements",
+    "requirements": [
+     {
+      "code": "hidden_portal",
+      "text": "Reached through a hidden portal",
+      "cost": 0,
+      "source": "world.json portals (MapleStory Classic Wiki map data, Nov 29 2026 copy; game-file map ids via maplestory.io)"
+     }
+    ],
+    "reasons": []
+   },
+   "exp_hr": {
+    "theoretical": 33150,
+    "sustainable": 14556,
+    "conservative": 13314,
+    "observed": null
+   },
+   "mesos_hr": {
+    "world": "windia",
+    "meso_drops": 12103,
+    "npc_sales": 4478,
+    "gross": 21575,
+    "liquid": 16581,
+    "market_dependent": 1317,
+    "rare_expected": 3678,
+    "rare_share": 0.17,
+    "hp_cost": 5042,
+    "mp_cost": 9093,
+    "other_cost": 0,
+    "total_cost": 14135,
+    "net": 3763,
+    "net_counted_part": 3763,
+    "income_coverage": 1,
+    "legacy_meso_not_counted": 0,
+    "potions": {
+     "hp": "Egg",
+     "hp_per_hr": 252.1,
+     "mp": "Orange",
+     "mp_per_hr": 259.8
+    }
+   },
+   "kill": {
+    "hits_to_kill": 3,
+    "hit_chance": 0.815,
+    "sec_per_kill": 2.24,
+    "kills_hr": 706,
+    "respawn_limited": false,
+    "attack": "Power Strike"
+   },
+   "mobs": [
+    {
+     "mob_id": 13,
+     "name": "Green Mushroom",
+     "count": 16,
+     "counted": true,
+     "ok": true
+    },
+    {
+     "mob_id": 7,
+     "name": "Slime",
+     "count": 10,
+     "counted": true,
+     "ok": true
+    }
+   ],
+   "drops": [
+    {
+     "item": "Fragment of Magic",
+     "p": 0.008100000000000001,
+     "value_npc": 10,
+     "value_market": 99,
+     "liquidity": 0.3325581395348837
+    },
+    {
+     "item": "Emerald Ore",
+     "p": 0.0016,
+     "value_npc": 80,
+     "value_market": 74,
+     "liquidity": 0.3888888888888889
+    },
+    {
+     "item": "Silver Ore",
+     "p": 0.008100000000000001,
+     "value_npc": 80,
+     "value_market": 75,
+     "liquidity": 0.3854625550660793
+    },
+    {
+     "item": "Arrows for Crossbows",
+     "p": 0.006500000000000001,
+     "value_npc": 0,
+     "value_market": 0.2,
+     "liquidity": 0.3712121212121212
+    },
+    {
+     "item": "Blue Potion",
+     "p": 0.0097,
+     "value_npc": 22,
+     "value_market": 210,
+     "liquidity": 0.45828144458281445
+    },
+    {
+     "item": "Blue Qi Pao Pants",
+     "p": 0.0016,
+     "value_npc": 1600,
+     "value_market": 2000,
+     "liquidity": null
+    },
+    {
+     "item": "Green Feather Hat",
+     "p": 0.0016,
+     "value_npc": 900,
+     "value_market": 999,
+     "liquidity": null
+    },
+    {
+     "item": "Sapphire Ore",
+     "p": 0.0026,
+     "value_npc": 120,
+     "value_market": 114,
+     "liquidity": 0.3583815028901734
+    },
+    {
+     "item": "Lemona",
+     "p": 0.0013,
+     "value_npc": 1800,
+     "value_market": 2000,
+     "liquidity": null
+    },
+    {
+     "item": "Arrows for Bows",
+     "p": 0.0091,
+     "value_npc": 0,
+     "value_market": 350,
+     "liquidity": 0.4166666666666667
+    },
+    {
+     "item": "Arrows for Crossbows",
+     "p": 0.006500000000000001,
+     "value_npc": 0,
+     "value_market": 0.2,
+     "liquidity": 0.3712121212121212
+    }
+   ],
+   "observed": null,
+   "start_capital": 11000,
+   "why": "Power Strike: 3 casts per Green Mushroom · 82% hit · 26 spawns",
+   "confidence": "low",
+   "confidence_notes": [
+    "combat uses legacy formulas (provisional)"
+   ],
+   "provenance": [
+    "access-graph",
+    "legacy-combat",
+    "spawns",
+    "walk-model",
+    "respawn-model",
+    "wiki-meso",
+    "wiki-drop-rates",
+    "npc-sell-gamedata",
+    "board-prices",
+    "touch-model",
+    "skill-mp-gamedata",
+    "potion-npc-prices"
+   ],
+   "unavailable": [
+    {
+     "field": "mesos_hr.mp_cost",
+     "reason": "upper bound: MP regeneration is not credited (no approved source for its rate)"
+    }
+   ],
+   "rank": {
+    "fastest": 2,
+    "profit": 35,
+    "balanced": 8,
+    "self_sustaining": 2,
+    "low_capital": 38,
+    "low_consumable": 37,
+    "valuable_drops": 16,
+    "custom": 8,
+    "pareto": false
+   },
+   "to_beat_fastest": "11.5% more EXP an hour than now"
+  }
+ ],
+ "not_ranked": [
+  {
+   "map_id": 10003011,
+   "map_key": "Caution Falling Down",
+   "name": "Caution Falling Down",
+   "reason": "hit_chance",
+   "monster": "Blue Mushroom",
+   "hit_chance": 0,
+   "acc_needed": 47
+  },
+  {
+   "map_id": 10005031,
+   "map_key": "Damp Forest",
+   "name": "Damp Forest",
+   "reason": "hit_chance",
+   "monster": "Jr. Necki",
+   "hit_chance": 0,
+   "acc_needed": 63
+  }
+ ],
+ "pareto": [
+  "Tree Dungeon, Forest Up North IV",
+  "An Empty House",
+  "Mushroom Garden (Victoria Island)",
+  "The Hill East of Henesys"
+ ],
+ "assumptions": {
+  "carry_potions": 200,
+  "restock_trip_s": 120,
+  "conservative_supply": 0.6,
+  "min_sales_for_market": 3,
+  "rare_pct": 1,
+  "min_income_coverage": 0.5,
+  "stale_price_days": 3,
+  "starter_weapon_steps": 1,
+  "well_watk": 6,
+  "well_acc": 10
+ },
+ "advancement": [
+  {
+   "from": "Beginner",
+   "to": "1st job",
+   "level": 10,
+   "source": "Nexon Classic World notices, as recorded in reference/game-mechanics.md (Sources 4)"
+  },
+  {
+   "from": "1st job",
+   "to": "2nd job",
+   "level": 30,
+   "source": "Nexon Classic World notices, as recorded in reference/game-mechanics.md (Sources 4)"
+  },
+  {
+   "from": "2nd job",
+   "to": "3rd job",
+   "level": null,
+   "source": "Not released; Nexon named a test server for early 2027"
+  }
+ ],
+ "exp_to_next": {
+  "value": null,
+  "source": null
+ },
+ "unavailable": [
+  {
+   "field": "exp_to_next",
+   "reason": "No EXP-per-level table from an approved source is in the repository; maplestory.io and the wiki were not reachable from the build environment. Time to level stays unavailable until one is added with its source."
+  }
+ ],
+ "example": true,
+ "note": "Trimmed: 2 of 42 ranked maps, 3 of 337 eligibility rows, 2 of 27 not-ranked rows. Built Dec 18 2026 from the live branch world.json and public price summaries."
+}

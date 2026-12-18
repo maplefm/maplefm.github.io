@@ -1,0 +1,283 @@
+// Training model checks (assets/train-access.js + assets/train-model.js), Dec 2026.
+// Every number in the made-up world below is invented: monsters, drops, prices and maps only have the shape of the real
+// files, so a check tests the model's rules, not game facts.
+// Run: node tests/training-model.cjs [world.json]   (with a live-branch world.json it also runs the whole-roster checks)
+//      MODEL=<copy of train-model.js> ACCESS=<copy of train-access.js> runs the same checks on copies
+//      (tests/training-model-faults.cjs uses that to plant faults). Exit 0 all passed, 1 a check failed, 2 the harness broke.
+const fs = require("fs"), path = require("path");
+const ROOT = path.join(__dirname, "..");
+let fails = 0, passes = 0;
+const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + String(JSON.stringify(x)).slice(0, 400))); if (c) passes++; else fails++; };
+process.on("uncaughtException", (e) => { console.log("HARNESS ERROR " + (e && e.stack || e)); process.exit(2); });
+
+const CD = require(path.join(ROOT, "assets", "classic-dmg.js"));
+const TA = require(process.env.ACCESS ? path.resolve(process.env.ACCESS) : path.join(ROOT, "assets", "train-access.js"));
+const TM = require(process.env.MODEL ? path.resolve(process.env.MODEL) : path.join(ROOT, "assets", "train-model.js"));
+const SKILLS = JSON.parse(fs.readFileSync(path.join(ROOT, "assets", "classic-skills.json"), "utf8"));
+const onIsle = (m) => !!m && (m.region === "Maple Island" || (m.id > 0 && m.id < 10000000));   // the test's own reading
+
+// ---------------------------------------------------------------- a made-up world
+function mob(id, lv, hp, exp, extra) { return Object.assign({ id, lv, hp, exp, atk: 10 + lv * 3, matk: 0, acc: 10 + lv * 2, eva: Math.round(lv / 2), wdef: 0, mdef: 0, kb: 1, weak: "", resist: "", elem: "", undead: false, boss: false }, extra || {}); }
+const P = (to, kind) => [to, kind || "walking", 0, 0, "", 0];
+function fakeWorld() {
+  return {
+    built: "2026-12-18", wiki_built: "2026-11-29",
+    mobs: {
+      "Test Snail": mob(1, 1, 15, 3), "Test Shroom": mob(2, 4, 50, 8), "Test Pig": mob(3, 9, 120, 15),
+      "Test Boar": mob(4, 22, 450, 42), "Test Imp": mob(5, 22, 420, 90, { atk: 400 }), "Test Ghost": mob(6, 24, 500, 45, { eva: 400 }),
+      "Test Lupin": mob(7, 33, 1200, 75), "Test Wisp": mob(8, 34, 1200, 75, { immune: "Fire", elem: "F" }),
+      "Test Ember": mob(9, 52, 4000, 160), "Test Frost": mob(10, 52, 4000, 160, { elem: "F1" })
+    },
+    maps: {
+      "Isle Port": { id: 60, region: "Maple Island", type: "Town", mobs: [], portals: [P("Isle Field"), P("Main Harbor", "transport")] },
+      "Isle Field": { id: 1003, region: "Maple Island", type: "Field", near: "Isle Port", mobs: [["Test Snail", 10], ["Test Shroom", 8]], portals: [P("Isle Port"), P("Isle Meadow")] },
+      "Isle Meadow": { id: 1004, region: "Maple Island", type: "Field", near: "Isle Port", mobs: [["Test Shroom", 12]], portals: [P("Isle Field")] },
+      "Main Harbor": { id: 10400000, region: "Victoria Island", type: "Town", mobs: [], portals: [P("Main Path"), P("Sunny Beach", "transport")] },
+      "Main Path": { id: 10400100, region: "Victoria Island", type: "Field", near: "Main Harbor", mobs: [["Test Snail", 6], ["Test Pig", 10]], portals: [P("Main Harbor"), P("Boar Hill"), P("Lupin Wood"), P("Secret Glade", "hidden"), P("Imp Den"), P("Ghost Hall"), P("Wisp Wood"), P("Ember Cave"), P("Frost Cave"), P("Sparse Field")] },
+      "Boar Hill": { id: 10100200, region: "Victoria Island", type: "Field", near: "Main Harbor", mobs: [["Test Boar", 14]], portals: [P("Main Path")] },
+      "Imp Den": { id: 10100210, region: "Victoria Island", type: "Field", near: "Main Harbor", mobs: [["Test Imp", 14]], portals: [P("Main Path")] },
+      "Ghost Hall": { id: 10100220, region: "Victoria Island", type: "Field", near: "Main Harbor", mobs: [["Test Ghost", 14]], portals: [P("Main Path")] },
+      "Lupin Wood": { id: 10100300, region: "Victoria Island", type: "Field", near: "Main Harbor", mobs: [["Test Lupin", 12]], portals: [P("Main Path")] },
+      "Wisp Wood": { id: 10100310, region: "Victoria Island", type: "Field", near: "Main Harbor", mobs: [["Test Wisp", 12]], portals: [P("Main Path")] },
+      "Secret Glade": { id: 10100400, region: "Victoria Island", type: "Field", near: "Main Harbor", mobs: [["Test Boar", 12]], portals: [P("Main Path")] },
+      "Sunny Beach": { id: 11000000, region: "Florina", type: "Field", near: "Main Harbor", mobs: [["Test Boar", 12]], portals: [P("Main Harbor", "transport")] },
+      "Ember Cave": { id: 10100600, region: "Victoria Island", type: "Field", near: "Main Harbor", mobs: [["Test Ember", 12]], portals: [P("Main Path")] },
+      "Frost Cave": { id: 10100610, region: "Victoria Island", type: "Field", near: "Main Harbor", mobs: [["Test Frost", 12]], portals: [P("Main Path")] },
+      "Quest Room": { id: 10100700, region: "Victoria Island", type: "Field", near: "Main Harbor", mobs: [["Test Boar", 12]], portals: [P("Main Path"), P("Quest Annex")] },
+      "Quest Annex": { id: 10100710, region: "Victoria Island", type: "Field", near: "Main Harbor", mobs: [["Test Boar", 12]], portals: [P("Main Path")] },
+      "Hollow A": { id: 10100720, region: "Test Hollow", type: "Field", near: "Main Harbor", mobs: [["Test Boar", 12]], portals: [P("Hollow B")] },
+      "Hollow B": { id: 10100730, region: "Test Hollow", type: "Field", near: "Main Harbor", mobs: [["Test Boar", 12]], portals: [P("Hollow A")] },
+      "Sparse Field": { id: 10100800, region: "Victoria Island", type: "Field", near: "Main Harbor", mobs: [["Test Boar", 6]], respawn: { "Test Boar": 60 }, portals: [P("Main Path")] },
+      "Locked Vault": { id: 10100500, region: "Victoria Island", type: "Field", mobs: [["Test Boar", 12]], portals: [] }
+    },
+    boats: [["Isle Port", "Main Harbor", 300, "Test Captain", ""], ["Main Harbor", "Sunny Beach", 1500, "Test Sailor", ""]],
+    cabs: [], vip: [],
+    pots: { "Test Red": { hp: 50, npc: 25, pct: false }, "Test Blue": { mp: 100, npc: 100, pct: false } }
+  };
+}
+// data/mobs.json shape: [id, lv, slug, best map, map slug, mesos [min, max, chance %, source], drops [[item, %]]]
+const MOBS = {
+  "Test Snail": [1, 1, "s", "", "", [4, 6, 100, "wiki"], [["Test Shell", 50]]],
+  "Test Shroom": [2, 4, "s", "", "", [8, 12, 100, "wiki"], [["Test Cap", 40]]],
+  "Test Pig": [3, 9, "s", "", "", [10, 20, 100, "wiki"], [["Test Ribbon", 30]]],
+  "Test Boar": [4, 22, "s", "", "", [40, 60, 100, "wiki"], [["Test Tooth", 50], ["Test Jewel", 0.5]]],
+  "Test Imp": [5, 22, "s", "", "", [40, 60, 100, "wiki"], [["Test Tooth", 50]]],
+  "Test Ghost": [6, 24, "s", "", "", [40, 60, 100, "wiki"], []],
+  "Test Lupin": [7, 33, "s", "", "", [50, 70, 100, "reported"], [["Test Banana", 40]]],
+  "Test Wisp": [8, 34, "s", "", "", [50, 70, 100, "wiki"], []],
+  "Test Ember": [9, 52, "s", "", "", [80, 120, 100, "wiki"], []], "Test Frost": [10, 52, "s", "", "", [80, 120, 100, "wiki"], []]
+};
+// data/itemdb.json shape: [name, id, level, job, 0, kind, NPC sell price]
+const ITEMDB = { items: [["Test Shell", 1, 0, 0, 0, "Etc", 2], ["Test Cap", 2, 0, 0, 0, "Etc", 4], ["Test Ribbon", 3, 0, 0, 0, "Etc", 6], ["Test Tooth", 4, 0, 0, 0, "Etc", 10], ["Test Jewel", 5, 0, 0, 0, "Etc", 100], ["Test Banana", 6, 0, 0, 0, "Etc", 8]] };
+const PRICES = {
+  windia: { at: "2026-12-18T12:00:00Z", rows: [{ item: "Test Tooth", typ: 100, n: 5, salesN: 15 }, { item: "Test Jewel", typ: 50000, n: 2, salesN: 8 }, { item: "Test Ribbon", typ: 500, n: 40, salesN: 0 }] },
+  zenith: { at: "2026-12-18T12:00:00Z", rows: [{ item: "Test Tooth", typ: 40, n: 10, salesN: 10 }] }
+};
+const NOW = "2026-12-18T20:00:00Z";
+function model(W, extra) { return TM.create(Object.assign({ world: W, skills: SKILLS, mobs: MOBS, itemdb: ITEMDB, prices: PRICES, engine: CD, access: TA }, extra || {})); }
+const isleKeys = (W, r) => r.maps.filter((m) => onIsle(W.maps[m.map_key])).map((m) => m.map_key);
+
+// ---------------------------------------------------------------- 1. Maple Island and eligibility
+function eligibility(W, M) {
+  const ev = (ch, o) => M.evaluate(Object.assign({ world: "windia", mesos: 100000 }, ch), Object.assign({ now: NOW }, o));
+  const on6 = ev({ job: "Beginner", level: 6, island_status: "on_island" });
+  ok("island: a Beginner still on Maple Island gets island maps only", on6.maps.length > 0 && on6.maps.every((m) => onIsle(W.maps[m.map_key])), on6.maps.map((m) => m.map_key));
+  for (const L of [8, 10, 15]) {
+    const r = ev({ job: "Beginner", level: L, island_status: "left" });
+    ok(`island: a level ${L} Beginner who has left gets no island map`, !isleKeys(W, r).length && r.character.island_status === "left", isleKeys(W, r));
+  }
+  const unk = ev({ job: "Beginner", level: 8 });
+  ok("island: unknown departure status is ranked as left (no island maps)", unk.character.island_status === "unknown" && unk.character.ranked_as === "left" && !isleKeys(W, unk).length, unk.character);
+  const forced = ev({ job: "Warrior", level: 12, island_status: "on_island" });
+  ok("island: a character with a job is always ranked as left, even if they say they're on the island", forced.character.forced_left && !isleKeys(W, forced).length, forced.character);
+  const hi = ev({ job: "Beginner", level: 25, island_status: "on_island" });
+  ok("island: a higher-level Beginner still on the island gets an island list", hi.maps.length > 0 && hi.maps.every((m) => onIsle(W.maps[m.map_key])), hi.maps.map((m) => m.map_key));
+  const lv30 = ev({ job: "Fighter", level: 30 });
+  ok("island: a level 30 Fighter gets maps and none on the island", lv30.maps.length > 0 && !isleKeys(W, lv30).length, lv30.maps.map((m) => m.map_key));
+  // states
+  const st = Object.fromEntries(ev({ job: "Warrior", level: 22 }).eligibility.map((e) => [e.map_key, e]));
+  ok("eligibility: island maps are inaccessible after leaving, with the reason left_maple_island", st["Isle Field"].status === "inaccessible" && st["Isle Field"].reasons.some((x) => x.code === "left_maple_island"), st["Isle Field"]);
+  ok("eligibility: a map behind a hidden portal is accessible with requirements", st["Secret Glade"].status === "accessible_with_requirements" && st["Secret Glade"].requirements.some((x) => x.code === "hidden_portal"), st["Secret Glade"]);
+  ok("eligibility: a map only reached by boat lists the fare", st["Sunny Beach"].status === "accessible_with_requirements" && st["Sunny Beach"].requirements.some((x) => x.code === "boat_fare" && x.cost === 1500), st["Sunny Beach"]);
+  ok("eligibility: a map with no way in is unknown or inaccessible, never plain accessible", st["Locked Vault"].status !== "accessible", st["Locked Vault"]);
+  ok("eligibility: an ordinary walking map is accessible", st["Boar Hill"].status === "accessible", st["Boar Hill"]);
+  ok("eligibility: a room only an NPC sends you to is flagged and not ranked", st["Quest Room"].rankable === false && st["Quest Room"].requirements.some((x) => x.code === "npc_entry"), st["Quest Room"]);
+  ok("eligibility: an area whose way in isn't in the data is unknown, still ranked, and says so", st["Hollow A"].status === "unknown" && st["Hollow A"].rankable === true && st["Hollow A"].reasons.some((x) => x.code === "entrance_unknown"), st["Hollow A"]);
+  ok("eligibility: a map only reached through an NPC room is flagged and not ranked", st["Quest Annex"].rankable === false && st["Quest Annex"].reasons.some((x) => x.code === "behind_npc_entry"), st["Quest Annex"]);
+  ok("eligibility: every state is one of the four", Object.values(st).every((e) => ["accessible", "accessible_with_requirements", "inaccessible", "unknown"].includes(e.status)), [...new Set(Object.values(st).map((e) => e.status))]);
+  ok("eligibility: map ids are game-file ids, not names", Object.values(st).every((e) => typeof e.map_id === "number"), null);
+  // eligibility comes first: no inaccessible or unrankable map in any mode
+  for (const mode of TM.RANK_MODES.concat(["custom"])) {
+    const r = ev({ job: "Warrior", level: 22 }, { objective: mode });
+    const bad = r.maps.filter((m) => !m.access || m.access.status === "inaccessible" || st[m.map_key].rankable === false);
+    ok(`eligibility before ranking: ${mode} ranks no inaccessible map`, !bad.length && r.maps.length > 0, bad.map((m) => m.map_key));
+  }
+  const hol = ev({ job: "Warrior", level: 22 }), holOff = ev({ job: "Warrior", level: 22 }, { include_unknown_access: false });
+  ok("eligibility: unknown-access maps rank with a flag by default and leave the list when asked (v1 contract mode)", hol.maps.some((m) => m.map_key === "Hollow A" && m.access.status === "unknown") && !holOff.maps.some((m) => m.access.status === "unknown") && holOff.not_ranked.some((m) => m.reason === "access_unknown"), null);
+  // the same character, as thread 01's page and thread 06's v1 context send it
+  const a1 = ev({ job: "Beginner", level: 8, island_status: "on_island" }), a2 = ev({ class: "Beginner", level: 8, island_status: "on_island" }), a3 = ev({ class_id: 0, level: 8, left_maple_island: false });
+  const a4 = ev({ class_id: 0, level: 8, left_maple_island: null }), a5 = ev({ class_id: 110, level: 30, left_maple_island: true, preset: "well-equipped" });
+  ok("contract: job, class and class_id name the same character", JSON.stringify(a1.maps.map((m) => m.map_key)) === JSON.stringify(a2.maps.map((m) => m.map_key)) && JSON.stringify(a1.maps.map((m) => m.map_key)) === JSON.stringify(a3.maps.map((m) => m.map_key)), null);
+  ok("contract: left_maple_island null (v1 unknown) is ranked as left", a4.character.island_status === "unknown" && !isleKeys(W, a4).length, a4.character);
+  ok("contract: class_id 110 is a Fighter and 'well-equipped' is the well preset", a5.character.job === "Fighter" && a5.character.preset === "well", a5.character);
+  const ev2 = TA.evidence(W);
+  ok("eligibility: the made-up world has no way back to the island (boats, portals)", !ev2.ways_back_to_island.length, ev2.ways_back_to_island);
+}
+
+// ---------------------------------------------------------------- 2. money
+function money(W, M) {
+  const ev = (ch, o) => M.evaluate(Object.assign({ world: "windia", mesos: 100000 }, ch), Object.assign({ now: NOW }, o));
+  const r = ev({ job: "Warrior", level: 22 }), boar = r.maps.find((m) => m.map_key === "Boar Hill");
+  ok("money: Boar Hill ranks for a level 22 Warrior (test setup)", !!boar, r.maps.map((m) => m.map_key));
+  if (!boar) return;
+  const k = boar.kill.kills_hr, z = boar.mesos_hr;
+  // Test Tooth: NPC 10, market 100 x liquidity 15/(15+5) = 75 -> counted once, at 75, as market; never also as NPC
+  const expMarket = k * 0.5 * 75, expMeso = k * 50;
+  ok("money: a drop with an NPC price and a market price is counted once, at the better one", Math.abs(z.market_dependent - expMarket) <= 0.003 * expMarket && z.npc_sales === 0, { market: z.market_dependent, expected: Math.round(expMarket), npc: z.npc_sales });
+  ok("money: meso drops use the measured average x chance", Math.abs(z.meso_drops - expMeso) <= 0.003 * expMeso, { got: z.meso_drops, expected: Math.round(expMeso) });
+  // Test Jewel at 0.5%: a jackpot, kept out of liquid and market income
+  const expRare = k * 0.005 * 50000 * (8 / 10);
+  ok("money: a rare drop (under 1%) is kept apart from reliable income", Math.abs(z.rare_expected - expRare) <= 0.003 * expRare && boar.drops.some((d) => d.item === "Test Jewel"), { rare: z.rare_expected, expected: Math.round(expRare) });
+  ok("money: rare drops are not in net", Math.abs(z.net - (z.liquid + z.market_dependent - z.total_cost)) <= 2, z);
+  ok("money: gross = liquid + market + rare", Math.abs(z.gross - (z.liquid + z.market_dependent + z.rare_expected)) <= 2, z);
+  ok("money: rare_share is the jackpot part of gross", Math.abs(z.rare_share - z.rare_expected / z.gross) < 0.002, z.rare_share);
+  // an item with listings and no sales is not worth its asking price
+  const pig = ev({ job: "Beginner", level: 9, island_status: "left" }).maps.find((m) => m.map_key === "Main Path");
+  ok("money: an item with no sales is valued at NPC price, not its listing price", pig && pig.mesos_hr.market_dependent === 0 && pig.mesos_hr.npc_sales > 0, pig && pig.mesos_hr);
+  // reported (legacy) mesos never count
+  const lup = ev({ job: "Fighter", level: 33 }).maps.find((m) => m.map_key === "Lupin Wood");
+  ok("money: a legacy 'reported' meso number is not counted", lup && lup.mesos_hr.meso_drops === 0 && lup.mesos_hr.legacy_meso_not_counted > 0, lup && lup.mesos_hr);
+  ok("money: with most meso drops unmeasured, net is not stated (only a floor)", lup && lup.mesos_hr.net === null && typeof lup.mesos_hr.net_counted_part === "number" && lup.unavailable.some((u) => u.field === "mesos_hr.net"), lup && lup.mesos_hr);
+  // worlds
+  const zen = ev({ job: "Warrior", level: 22, world: "zenith" }).maps.find((m) => m.map_key === "Boar Hill");
+  ok("money: Windia and Zenith use their own prices", zen && zen.mesos_hr.world === "zenith" && zen.mesos_hr.market_dependent < z.market_dependent, zen && zen.mesos_hr);
+  ok("money: a world with no price for an item doesn't borrow the other world's (Test Jewel in Zenith)", zen && zen.mesos_hr.rare_expected < z.rare_expected, zen && zen.mesos_hr);
+  const none = model(W, { prices: { windia: PRICES.windia } }).evaluate({ job: "Warrior", level: 22, world: "zenith" }, { now: NOW });
+  const nb = none.maps.find((m) => m.map_key === "Boar Hill");
+  ok("money: no prices for a world: market income is unavailable, not zero", nb && nb.mesos_hr.market_dependent === null && none.unavailable.some((u) => u.field === "prices"), nb && nb.mesos_hr);
+  // stale prices
+  const old = ev({ job: "Warrior", level: 22 }, { now: "2026-12-30T00:00:00Z" });
+  const ob = old.maps.find((m) => m.map_key === "Boar Hill");
+  ok("money: stale prices withhold market and rare income", ob && ob.mesos_hr.market_dependent === null && ob.mesos_hr.rare_expected === null && old.unavailable.some((u) => /days old/.test(u.reason)), ob && ob.mesos_hr);
+  // expenses
+  const imp = r.maps.find((m) => m.map_key === "Imp Den");
+  ok("money: a hard-hitting monster costs more HP potions than a gentle one", imp && imp.mesos_hr.hp_cost > z.hp_cost, imp && [imp.mesos_hr.hp_cost, z.hp_cost]);
+  ok("money: total cost = HP + MP + other", Math.abs(z.total_cost - (z.hp_cost + (z.mp_cost || 0) + (z.other_cost || 0))) <= 2, z);
+  ok("money: a map that costs more than it earns shows a negative net", imp && imp.mesos_hr.net < 0, imp && imp.mesos_hr);
+  const ss = ev({ job: "Warrior", level: 22 }, { objective: "self_sustaining" });
+  const firstNeg = ss.maps.findIndex((m) => m.mesos_hr.net != null && m.mesos_hr.net < 0), lastPos = ss.maps.map((m) => m.mesos_hr.net != null && m.mesos_hr.net >= 0).lastIndexOf(true);
+  ok("ranking: self-sustaining puts every map that pays for itself before any that loses money", firstNeg === -1 || lastPos < firstNeg, ss.maps.map((m) => [m.map_key, m.mesos_hr.net]));
+  const ammo = ev({ job: "Assassin", level: 33 }).maps[0];
+  ok("money: a claw user's star cost is marked unavailable, not zero", !ammo || (ammo.mesos_hr.other_cost === null && ammo.unavailable.some((u) => u.field === "mesos_hr.other_cost")), ammo && ammo.mesos_hr);
+}
+
+// ---------------------------------------------------------------- 3. combat and EXP
+function combat(W, M) {
+  const ev = (ch, o) => M.evaluate(Object.assign({ world: "windia", mesos: 100000 }, ch), Object.assign({ now: NOW }, o));
+  const r = ev({ job: "Warrior", level: 22 });
+  const order = r.maps.every((m) => m.exp_hr.theoretical >= m.exp_hr.sustainable - 1 && m.exp_hr.sustainable >= m.exp_hr.conservative - 1);
+  ok("EXP: theoretical >= sustainable >= conservative on every map", order, r.maps.map((m) => [m.map_key, m.exp_hr]));
+  const cap = r.maps.every((m) => { const mp = W.maps[m.map_key]; const supply = mp.mobs.reduce((s, x) => s + x[1] * 3600 / Math.max((mp.respawn || {})[x[0]] || 7.56, 7.56), 0); return m.kill.kills_hr <= supply + 1; });
+  ok("EXP: kills an hour never exceed what the map can respawn", cap, r.maps.map((m) => [m.map_key, m.kill.kills_hr]));
+  const sp = r.maps.find((m) => m.map_key === "Sparse Field");
+  ok("EXP: on a map with one spawn the kill rate is held to the respawn supply (test setup)", sp && sp.kill.respawn_limited, sp && sp.kill);
+  ok("EXP: observed is null without a logged run (simulated is never shown as observed)", r.maps.every((m) => m.exp_hr.observed === null), null);
+  const nr = Object.fromEntries(r.not_ranked.map((x) => [x.map_key, x]));
+  ok("combat: a monster the character can't hit enough is not ranked, with hit_chance and accuracy needed", nr["Ghost Hall"] && nr["Ghost Hall"].reason === "hit_chance" && nr["Ghost Hall"].acc_needed > 0, r.not_ranked);
+  // elements: the same monster, once neutral (Ember) and once fire-immune (Frost, elem "F1"), against a Fire/Poison wizard
+  const fp = ev({ job: "Fire Poison Wizard", level: 55 }), at = (r, k) => r.maps.find((m) => m.map_key === k) || null;
+  const em = at(fp, "Ember Cave"), fr = at(fp, "Frost Cave"), frNr = fp.not_ranked.find((m) => m.map_key === "Frost Cave");
+  ok("combat: a fire-immune monster is never better for a Fire/Poison wizard than the same monster without immunity", em && (!fr || fr.exp_hr.sustainable <= em.exp_hr.sustainable), { ember: em && [em.kill.attack, em.exp_hr.sustainable], frost: fr && [fr.kill.attack, fr.exp_hr.sustainable], nr: frNr });
+  ok("combat: a Fire/Poison wizard does not hit a fire-immune monster with a fire spell", !fr || !/Fire|Flame/.test(fr.kill.attack || ""), fr && fr.kill);
+  const stR = ev({ job: "Warrior", level: 22, preset: "starter" }), weR = ev({ job: "Warrior", level: 22, preset: "well" });
+  const st = stR.maps.find((m) => m.map_key === "Boar Hill"), ty = r.maps.find((m) => m.map_key === "Boar Hill"), we = weR.maps.find((m) => m.map_key === "Boar Hill");
+  ok("presets: starter <= typical <= well-equipped EXP on the same map", st && ty && we && st.exp_hr.sustainable <= ty.exp_hr.sustainable + 1 && ty.exp_hr.sustainable <= we.exp_hr.sustainable + 1, [st && st.exp_hr.sustainable, ty && ty.exp_hr.sustainable, we && we.exp_hr.sustainable]);
+  ok("presets: each preset states its assumptions", [stR, r, weR].every((x) => x.character.assumptions.length > 0), null);
+  const bow = ev({ job: "Hunter", level: 33 }), war = ev({ job: "Fighter", level: 33 });
+  ok("combat: ranged and melee both get rankings and name their attack", bow.maps.length && war.maps.length && bow.maps[0].kill.attack && war.maps[0].kill.attack, [bow.maps[0] && bow.maps[0].kill, war.maps[0] && war.maps[0].kill]);
+  ok("combat: every ranked map carries a confidence and the provisional-formula note", r.maps.every((m) => m.confidence && m.confidence_notes.some((n) => /legacy formulas/.test(n))), null);
+}
+
+// ---------------------------------------------------------------- 4. ranking modes and Pareto
+function ranking(W, M) {
+  const ev = (ch, o) => M.evaluate(Object.assign({ world: "windia", mesos: 100000 }, ch), Object.assign({ now: NOW }, o));
+  for (const mode of TM.RANK_MODES.concat(["custom"])) {
+    const r = ev({ job: "Warrior", level: 22 }, { objective: mode });
+    const ranks = r.maps.map((m) => m.rank[mode]);
+    ok(`ranking: ${mode} lists maps in rank order 1..n`, ranks.every((x, i) => x === i + 1), ranks);
+  }
+  const f = ev({ job: "Warrior", level: 22 }, { objective: "fastest" });
+  ok("ranking: fastest is sorted by sustainable EXP", f.maps.every((m, i) => !i || f.maps[i - 1].exp_hr.sustainable >= m.exp_hr.sustainable), f.maps.map((m) => m.exp_hr.sustainable));
+  const p = ev({ job: "Warrior", level: 22 }, { objective: "profit" }), known = p.maps.filter((m) => m.mesos_hr.net != null);
+  ok("ranking: profit is sorted by net, and maps without a net come last", known.every((m, i) => !i || known[i - 1].mesos_hr.net >= m.mesos_hr.net) && p.maps.slice(0, known.length).every((m) => m.mesos_hr.net != null), p.maps.map((m) => m.mesos_hr.net));
+  const dom = f.maps.filter((x) => x.rank.pareto).filter((x) => f.maps.some((y) => y !== x && y.exp_hr.sustainable > x.exp_hr.sustainable && (y.mesos_hr.net || -1e15) > (x.mesos_hr.net || -1e15)));
+  ok("ranking: no map on the Pareto list is beaten on both EXP and net", !dom.length && f.pareto.length > 0, dom.map((x) => x.map_key));
+  const zero = ev({ job: "Warrior", level: 22, mesos: 0 }, { objective: "low_capital" });
+  const firstUnaff = zero.maps.findIndex((m) => m.start_capital > 0), lastAff = zero.maps.map((m) => m.start_capital <= 0).lastIndexOf(true);
+  ok("ranking: with zero mesos, low capital lists maps you can start with no money first", firstUnaff === -1 || lastAff < firstUnaff, zero.maps.map((m) => [m.map_key, m.start_capital]));
+  ok("ranking: every map explains itself (why)", f.maps.every((m) => typeof m.why === "string" && m.why.length > 0), null);
+  ok("ranking: the runner-ups say what it takes to beat the leader", f.maps.slice(1).every((m) => typeof m.to_beat_fastest === "string"), null);
+}
+
+// ---------------------------------------------------------------- 5. planner
+function planner(W) {
+  const table = { source: "made-up table for tests", levels: {} }; for (let L = 1; L < 101; L++) table.levels[L] = 20 * L * L;
+  const M = model(W, { expTable: table });
+  const p = M.plan({ job: "Beginner", level: 8, island_status: "left", world: "windia", mesos: 0, path: ["Warrior", "Fighter"] }, 32, "fastest");
+  ok("planner: steps cover every level from start to target", p.steps[0].from === 8 && p.steps[p.steps.length - 1].to === 32 && p.steps.every((s, i) => !i || s.from === p.steps[i - 1].to), p.steps.map((s) => [s.from, s.to]));
+  ok("planner: the job advances at 10 and 30 along the given path", p.steps.some((s) => s.job === "Warrior" && s.from >= 10) && p.steps.some((s) => s.job === "Fighter" && s.from >= 30) && p.steps.filter((s) => s.from < 10).every((s) => s.job === "Beginner"), p.steps.map((s) => [s.from, s.job]));
+  ok("planner: advancement levels are listed", p.advancement.some((a) => /10/.test(a)) && p.advancement.some((a) => /30/.test(a)), p.advancement);
+  ok("planner: no island map once the character has left", p.steps.every((s) => !onIsle(W.maps[s.map_key])), p.steps.map((s) => s.map_key));
+  const gap = p.steps.filter((s) => s.map_key === null);
+  ok("planner: a level where nothing fits is a step that says so, and makes the total unknown", gap.every((s) => s.reason && s.from >= 8) && (gap.length ? p.total_hours === null : true), gap);
+  const p2 = M.plan({ job: "Warrior", level: 10, world: "windia", mesos: 1e6, path: ["Warrior", "Fighter"] }, 32, "fastest");
+  ok("planner: with an EXP table, hours and the total are numbers", typeof p2.total_hours === "number" && p2.steps.every((s) => typeof s.hours === "number"), p2.steps.map((s) => [s.from, s.map_key, s.hours]));
+  ok("planner: total hours = sum of the steps", Math.abs(p2.total_hours - p2.steps.reduce((a, s) => a + s.hours, 0)) < 0.2, null);
+  ok("planner: a map the character can't fund is never chosen silently", p.steps.filter((s) => s.map_key).every((s) => s.mesos_at_start == null || s.start_capital <= s.mesos_at_start || (s.funded === false && /short of starting money/.test(s.chosen_for))), p.steps.map((s) => [s.map_key, s.start_capital, s.mesos_at_start, s.chosen_for]));
+  const noT = model(W).plan({ job: "Warrior", level: 20, world: "windia" }, 25, "fastest");
+  ok("planner: without an EXP table, time is unavailable (null), not guessed", noT.total_hours === null && noT.unavailable.some((u) => u.field === "hours"), noT);
+  const isl = model(W, { expTable: table }).plan({ job: "Beginner", level: 2, island_status: "on_island", world: "windia" }, 8, "fastest");
+  ok("planner: a Beginner on the island is planned on the island", isl.steps.every((s) => onIsle(W.maps[s.map_key])), isl.steps.map((s) => s.map_key));
+}
+
+// ---------------------------------------------------------------- 6. contract shape (docs/training/schema.md)
+function contract(W, M) {
+  const r = M.evaluate({ job: "Warrior", level: 22, world: "windia" }, { now: NOW });
+  const need = { schema: "string", calc_version: "string", access_version: "string", data_as_of: "object", character: "object", objective: "string", eligibility: "object", maps: "object", not_ranked: "object", pareto: "object", assumptions: "object", advancement: "object", exp_to_next: "object", unavailable: "object" };
+  const bad = Object.entries(need).filter(([k, t]) => typeof r[k] !== t);
+  ok("contract: result has every documented top-level field", !bad.length, bad);
+  ok("contract: schema id is clubfm.training.result/1", r.schema === "clubfm.training.result/1", r.schema);
+  const m = r.maps[0], mf = ["map_id", "map_key", "name", "region_id", "access", "exp_hr", "mesos_hr", "kill", "mobs", "drops", "start_capital", "why", "confidence", "confidence_notes", "provenance", "unavailable", "rank"];
+  ok("contract: every map result has every documented field", r.maps.every((x) => mf.every((k) => k in x)), mf.filter((k) => !(k in m)));
+  const mz = ["world", "meso_drops", "npc_sales", "gross", "liquid", "market_dependent", "rare_expected", "rare_share", "hp_cost", "mp_cost", "other_cost", "total_cost", "net", "net_counted_part", "income_coverage", "legacy_meso_not_counted", "potions"];
+  ok("contract: mesos_hr has every documented field", r.maps.every((x) => mz.every((k) => k in x.mesos_hr)), mz.filter((k) => !(k in m.mesos_hr)));
+  ok("contract: unavailable entries say which field and why", r.unavailable.concat(...r.maps.map((x) => x.unavailable)).every((u) => typeof u.field === "string" && typeof u.reason === "string"), null);
+  ok("contract: missing monster data (a monster not in mobs.json) does not crash and is reported", (() => { const W2 = fakeWorld(); W2.mobs["Test Nobody"] = mob(99, 22, 450, 42); W2.maps["Boar Hill"].mobs.push(["Test Nobody", 4]); const r2 = model(W2).evaluate({ job: "Warrior", level: 22 }, { now: NOW }); const b = r2.maps.find((x) => x.map_key === "Boar Hill"); return b && b.unavailable.some((u) => u.field === "drops" || u.field === "mesos_hr.meso_drops"); })(), null);
+}
+
+// ---------------------------------------------------------------- 7. the real world (optional): whole roster, levels 1-100
+function roster(W, label) {
+  const M = TM.create({ world: W, skills: SKILLS, mobs: JSON.parse(fs.readFileSync(path.join(ROOT, "data", "mobs.json"), "utf8")), itemdb: JSON.parse(fs.readFileSync(path.join(ROOT, "data", "itemdb.json"), "utf8")), prices: {}, engine: CD, access: TA });
+  let leaks = [], inacc = [], crashes = [], n = 0;
+  for (const job of Object.keys(CD.JOBS)) for (let L = job === "Beginner" ? 1 : 10; L <= 100; L++) {
+    for (const st of job === "Beginner" ? ["left", undefined, "on_island"] : [undefined, "on_island"]) {
+      let r; try { r = M.evaluate({ job, level: L, island_status: st }); n++; } catch (e) { crashes.push([job, L, String(e).slice(0, 80)]); continue; }
+      const isl = r.maps.filter((m) => onIsle(W.maps[m.map_key]));
+      const wantIsland = job === "Beginner" && st === "on_island";
+      if (wantIsland ? r.maps.some((m) => !onIsle(W.maps[m.map_key])) : isl.length) leaks.push([job, L, st, (wantIsland ? r.maps.map((m) => m.map_key) : isl.map((m) => m.map_key)).slice(0, 3)]);
+      if (r.maps.some((m) => !m.access || m.access.status === "inaccessible")) inacc.push([job, L]);
+    }
+  }
+  ok(`${label}: whole roster, levels 1-100: the model never crashes (${n} evaluations)`, !crashes.length, crashes.slice(0, 5));
+  ok(`${label}: whole roster, levels 1-100: island maps only for a Beginner still on the island, never otherwise`, !leaks.length, leaks.slice(0, 5));
+  ok(`${label}: whole roster, levels 1-100: no inaccessible map is ranked`, !inacc.length, inacc.slice(0, 5));
+  const ev = TA.evidence(W);
+  ok(`${label}: no portal, boat, cab or VIP route leads back to Maple Island`, !ev.ways_back_to_island.length, ev.ways_back_to_island);
+  ok(`${label}: every 1st job instructor is off the island (so any job means the character has left)`, ev.first_job_instructors.length >= 4 && ev.first_job_instructors.every((x) => !onIsle(W.maps[x[1]])), ev.first_job_instructors);
+}
+
+const W = fakeWorld(), M = model(W);
+eligibility(W, M); money(W, M); combat(W, M); ranking(W, M); planner(W); contract(W, M);
+const live = process.argv[2]; if (live) roster(JSON.parse(fs.readFileSync(live, "utf8")), "live world");
+console.log(`\n${passes} passed, ${fails} failed`);
+process.exit(fails ? 1 : 0);
