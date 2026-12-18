@@ -1,8 +1,8 @@
 {
- "checked": "2026-12-18T01:28:03Z",
- "runs_on_record": 23,
+ "checked": "2026-12-18T23:13:32Z",
+ "runs_on_record": 24,
  "collect": {
-  "finished": "2026-12-18T01:28:00Z",
+  "finished": "2026-12-18T23:13:30Z",
   "status": "collected",
   "day": "2026-12-18",
   "attempt": 1,
@@ -19,6 +19,6 @@
   "finished": "2026-12-16T09:49:24Z",
   "day": "2026-12-16"
  },
- "waiting": 0,
+ "waiting": 1,
  "held": 40
 }
