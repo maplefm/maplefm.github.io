@@ -31,6 +31,7 @@ for wk in (last_wk, this_wk):
         docs.append(doc("C", "ccc3", t + 120, [R(s, "Work Gloves", 900000 + k, t + 30), R(s, "Work Gloves", 900000 + k, t + 320, so=1)]))
 json.dump(docs, open(os.path.join(d, "inbox.json"), "w")); json.dump({}, open(os.path.join(d, "links.json"), "w")); json.dump({}, open(os.path.join(d, "ledger.json"), "w"))
 json.dump({"from": this_wk.date().isoformat(), "tags": {"aaa1": "Alpha"}}, open(os.path.join(d, "earners.json"), "w"))
+json.dump({}, open(os.path.join(d, "payouts.json"), "w"))  # empty payout record: credits.py stops without one
 out = os.path.join(d, "credits.json")
 env = dict(os.environ, EARNERS_JSON=os.path.join(d, "earners.json"))
 r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "credits.py"), d, out, os.path.join(d, "pay.json"), os.path.join(d, "itemdb.json"), os.path.join(d, "links.json"), os.path.join(d, "ledger.json"), "", os.path.join(d, "payouts.json")], capture_output=True, text=True, env=env)

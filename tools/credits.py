@@ -453,7 +453,12 @@ if __name__ == "__main__":
     # what has been paid out, per person, {"Name": [{"date": "2026-11-02", "amount": 12.5}]}: the private archive's
     # data/payouts.json (Dec 18 2026); this repository's public copy only until the migration moves it
     _po = sys.argv[8] if len(sys.argv) > 8 else payconfig.payouts_path(data_dir)
-    payouts = load(_po, {}) if _po else {}
+    # no record at all, or one that can't be read, stops here (Dec 18 2026): an empty record would make every past
+    # payout look unpaid. The previous credits.json stays in place.
+    if not _po or not os.path.isfile(_po):
+        sys.exit("credits: no payout record found (archive data/payouts.json); credits.json left as it was")
+    try: payouts = json.load(open(_po, encoding="utf-8"))
+    except Exception: sys.exit("credits: the payout record can't be read; credits.json left as it was")
     bal = balances(tally(kept_all, obs, 0, end_all, life), ledger, window_start, pool, life, payouts)
     life = collections.Counter({b["person"]: b["bar"] for b in bal})   # weekly rows show the same all-time credit bar
     if ledger_path:

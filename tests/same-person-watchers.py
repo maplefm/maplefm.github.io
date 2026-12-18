@@ -28,6 +28,7 @@ for k in range(12):
     docs.append(doc("Other", "ccc3", t + 120, [R(s, "Work Gloves", 900000 + k, t + 30), R(s, "Work Gloves", 900000 + k, t + 320, so=1)]))
 docs.append(doc("dunmore", "b2b2", t0 + 13 * 900, []))          # the fresh download: has checked in, nothing credited
 for f, v in (("inbox.json", docs), ("links.json", {"b2b2": "dunmore"}), ("ledger.json", {})): json.dump(v, open(os.path.join(d, f), "w"))
+json.dump({}, open(os.path.join(d, "payouts.json"), "w"))  # empty payout record: credits.py stops without one
 out = os.path.join(d, "credits.json")
 r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "credits.py"), d, out, os.path.join(d, "pay.json"), os.path.join(d, "itemdb.json"), os.path.join(d, "links.json"), os.path.join(d, "ledger.json"), "", os.path.join(d, "payouts.json")], capture_output=True, text=True)
 ok("credits.py runs", r.returncode == 0, r.stderr[-500:])

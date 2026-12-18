@@ -8,7 +8,8 @@ Public repository files and the pump's public copy:
 4. .gitignore keeps the private files out of this repository by accident.
 Behaviour on made-up data:
 5. tools/health.py: the public file and the job log carry counts only; the named detail goes to health-detail.json.
-6. tools/credits.py: the job log names nobody; pay settings and payouts come from the private folder.
+6. tools/credits.py: the job log names nobody; pay settings and payouts come from the private folder;
+   with no payout record it stops and leaves credits.json as it was.
 7. tools/payconfig.py: the private file wins; a pay-people.json in this repository's data folder is never read.
 8. tools/paymigrate.py: splits, keeps the merged settings identical, refuses the unsafe cases.
 9. tools/markpaid.py: refuses the public data folder; names nobody in its output.
@@ -104,6 +105,15 @@ ok("6. the job log names nobody and shows no pay", not leaks(r.stdout) and "$" n
 cj = json.load(open(cout)) if os.path.exists(cout) else {}
 zb = [b for b in cj.get("balances") or [] if str(b.get("name", "")).lower() == "zorblax"]
 ok("6. the private payout record is used", bool(zb) and abs(float(zb[0].get("paid", 0)) - 0.5) < 1e-9, zb[:1])
+
+# 6b. no payout record: credits.py stops instead of treating every past payout as unpaid
+c2 = tempfile.mkdtemp()
+for f in ("itemdb.json", "pay.json", "pay-people.json", "inbox.json", "links.json", "ledger.json"): shutil.copy(os.path.join(c, f), os.path.join(c2, f))
+c2out = os.path.join(c2, "credits.json"); open(c2out, "w").write('{"kept": true}')
+r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "credits.py"), c2, c2out, os.path.join(c2, "pay.json"), os.path.join(c2, "itemdb.json"),
+                    os.path.join(c2, "links.json"), os.path.join(c2, "ledger.json")], capture_output=True, text=True, env=env, cwd=c2)
+ok("6b. with no payout record credits.py stops and keeps the old credits.json",
+   r.returncode != 0 and "no payout record" in r.stderr and json.load(open(c2out)) == {"kept": True}, (r.returncode, r.stderr[-200:]))
 
 # 7. payconfig
 pp = tempfile.mkdtemp()
