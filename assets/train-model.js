@@ -169,7 +169,7 @@
       if (!PRICES[world]) unavailable.push({ field: "mesos_hr.market", reason: "no price data for " + world });
 
       // ---- supplies: HP and MP potions, ammunition, restock trips. Each in units an hour and mesos an hour
-      var worst = null; rows.forEach(function (r) { if (!worst || (r.mob.atk || 0) > (worst.atk || 0)) worst = r.mob; });
+      var worst = null, worstName = null; rows.forEach(function (r) { if (!worst || (r.mob.atk || 0) > (worst.atk || 0)) { worst = r.mob; worstName = r.name; } });
       var hp = cheapest("hp", world), mpPot = cheapest("mp", world), t = worst ? touch(worst, b.lv, fam) : { dmg: 0, hit: 0 };
       var hpHr = kph * (TOUCH[fam] || 0.2) * t.hit * t.dmg, hpPots = hpHr > 0 ? (hp ? hpHr / ((W.pots[hp.name] || {}).hp || 100) : null) : 0, hpCost = hpHr > 0 ? (hp ? hpHr * hp.per : null) : 0;
       if (hpHr > 0 && !hp) unavailable.push({ field: "mesos_hr.hp_cost", reason: "no HP potion price in " + world });
@@ -193,6 +193,7 @@
       var cycleH = (function () { var mx = Math.max(hpPots || 0, mpPots || 0); return mx > 0 ? Math.min(1, ASSUME.carry_potions / mx) : 1; })();
       var scroll = ASSUME.restock_return_scroll && W.scrolls && W.scrolls.nearest ? W.scrolls.nearest.price : 0, tripsHr = (hpPots || mpPots) ? 1 / cycleH : 0, travelCost = tripsHr * scroll;
       var costHr = [hpCost, mpCost, ammoCost, travelCost].some(function (x) { return x == null; }) ? null : hpCost + mpCost + ammoCost + travelCost;
+      if (costHr == null) unavailable.push({ field: "mesos_hr.total_cost", reason: "a supply has no price: " + [hpCost == null ? "HP potions" : null, mpCost == null ? "MP potions" : null, ammoCost == null ? "ammunition" : null].filter(Boolean).join(", ") + " (other_cost and net are null for the same reason)" });
       var knownCostHr = (hpCost || 0) + (mpCost || 0) + (ammoCost || 0) + travelCost;   // the part of the costs we can price
       // money to start: one supply cycle of everything, plus the fares on the way in (requirements with a cost)
       var fares = 0, faresKnown = true, acc0 = acc.maps[h.pg];
@@ -242,7 +243,7 @@
           income_coverage: Math.round(mesoShare * 1000) / 1000, drop_coverage: Math.round(dropShare * 1000) / 1000,
           legacy_meso_not_counted: legacyMeso ? r0(kph * legacyMeso) : 0,
           potions: { hp: hp && hp.name, hp_per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mp: mpPot && mpPot.name, mp_per_hr: mpPots == null ? null : Math.round(mpPots * 10) / 10 } },
-        supplies: { hp: { item: hp ? hp.name : null, per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mesos_hr: r0(hpCost), unit_price: hp ? hp.price : null, from: hp ? hp.from : null, hp_lost_hr: r0(hpHr) },
+        supplies: { hp: { item: hp ? hp.name : null, per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mesos_hr: r0(hpCost), unit_price: hp ? hp.price : null, from: hp ? hp.from : null, hp_lost_hr: r0(hpHr), touch: worst ? { monster: worstName, touch_rate: TOUCH[fam] || 0.2, hit_chance: Math.round(t.hit * 1000) / 1000, damage_per_touch: Math.round(t.dmg), class_family: fam, provenance: "touch-model", note: "unsourced estimate: one touch rate per class family (ranged and melee alike until a measured session)" } : null },
           mp: { item: mpPot ? mpPot.name : null, per_hr: mpPots == null ? null : Math.round(mpPots * 10) / 10, mesos_hr: r0(mpCost), unit_price: mpPot ? mpPot.price : null, from: mpPot ? mpPot.from : null, mp_used_hr: r0(mpHr), upper_bound: mpHr > 0 },
           ammo: { item: ammoName, per_hr: ammoName ? r0(ammoHr) : 0, mesos_hr: r0(ammoCost), unit_price: ammoPrice },
           restock: { cycle_hours: Math.round(cycleH * 10000) / 10000, trips_hr: Math.round(tripsHr * 100) / 100, return_scroll: scroll, mesos_hr: r0(travelCost) },
@@ -336,9 +337,14 @@
       key.custom = key.balanced;
       // a map whose way in isn't confirmed is never ahead of one that is, in any mode (only reachable with include_unknown_access)
       var unk = function (x) { return x.access && x.access.status === "unknown" ? 1 : 0; };
+      // low consumable: when no map has every supply priced and only ammunition is missing, rank on the priced part
+      // (potions and travel) and say so in objective_status.basis. Never mixed: either every ranked map is full or every one is partial
+      var lcPartial = !maps.some(NEEDS.low_consumable) && maps.some(function (x) { var z = x.mesos_hr; return z.ammo_cost === null && z.hp_cost != null && z.mp_cost != null && z.travel_cost != null; });
+      var needs = Object.assign({}, NEEDS), lcBasis = "all supplies";
+      if (lcPartial) { needs.low_consumable = function (x) { var z = x.mesos_hr; return z.ammo_cost === null && z.hp_cost != null && z.mp_cost != null && z.travel_cost != null; }; key.low_consumable = function (x) { return x.mesos_hr.known_costs; }; lcBasis = "potions and travel only: the ammunition price is not in approved data"; }
       Object.keys(key).forEach(function (k) {
         maps.forEach(function (x) { x.rank[k] = null; });
-        maps.filter(NEEDS[k]).sort(function (a, c) { return unk(a) - unk(c) || key[k](a) - key[k](c); }).forEach(function (x, i) { x.rank[k] = i + 1; });
+        maps.filter(needs[k]).sort(function (a, c) { return unk(a) - unk(c) || key[k](a) - key[k](c); }).forEach(function (x, i) { x.rank[k] = i + 1; });
       });
       // Pareto: among maps with a known net, no other has both more EXP and more net. Unknown net: null (not judged)
       var known = maps.filter(NEEDS.balanced);
@@ -346,12 +352,12 @@
       // what would move the runner-up above the leader (fastest)
       var lead = maps.slice().sort(function (a, c) { return a.rank.fastest - c.rank.fastest; });
       lead.forEach(function (x, i) { if (i === 0) return; var t = lead[0]; x.to_beat_fastest = t.exp_hr.sustainable ? Math.round(((t.exp_hr.sustainable / Math.max(1, x.exp_hr.sustainable)) - 1) * 1000) / 10 + "% more EXP an hour than now" : null; });
-      var comparable = maps.filter(NEEDS[mode]).length, ins = maps.length - comparable;
+      var comparable = maps.filter(needs[mode]).length, ins = maps.length - comparable;
       var LABEL = { profit: "net mesos", balanced: "net mesos", custom: "net mesos", self_sustaining: "net mesos", low_capital: "starting cost", low_consumable: "supply cost", valuable_drops: "rare-drop value", fastest: "EXP" };
       return { objective: mode, evaluable: comparable > 0, comparable: comparable, insufficient_evidence: ins,
         message: comparable > 0 ? (ins ? comparable + " maps compared on " + LABEL[mode] + "; " + ins + " more lack the evidence and are listed after them, unranked" : null)
           : "No map here has a known " + LABEL[mode] + ", so this objective can't pick a winner" + (maps.length ? ". The maps are listed by EXP instead." : "."),
-        alternative: comparable > 0 || !maps.length ? null : "fastest" };
+        alternative: comparable > 0 || !maps.length ? null : "fastest", basis: mode === "low_consumable" ? lcBasis : null };
     }
     // the summary's "at" is epoch ms on the live branch; an ISO string is accepted too. No "now" given: not checked
     function staleHours(world, now) {
@@ -452,7 +458,7 @@
           if (mres.ok === false) { first.infeasible = { level: L, available: Math.round(bal - boat), minimum_funding: mres.need, shortfall: mres.short, at_hours: mres.at_hours, map_key: pick.map_key, why: mres.why }; executable = false; lvl.mesos_at_end = null; }
           else { if (mres.bal == null && first.money_unknown == null) first.money_unknown = { level: L, why: mres.why }; bal = mres.bal; lvl.mesos_at_end = bal == null ? null : Math.round(bal); if (mres.floor != null) lvl.mesos_floor_at_end = mres.floor; }
         } else { lvl.funded = first.infeasible ? false : null; lvl.mesos_at_end = null; if (bal == null && first.money_unknown == null && first.infeasible == null) first.money_unknown = { level: L, why: ch.mesos == null ? "starting mesos not given" : "the balance became unknown earlier" }; }
-        if (!executable) { lvl.illustrative = true; bal = null; }
+        if (first.infeasible) { lvl.illustrative = true; bal = null; } else lvl.illustrative = false;
         lvl.fares_paid = sameRegion(prevPick, pick) ? 0 : pick.supplies.fares; prevMap = pick.map_key; prevPick = pick; prevIsl = isl;
         levels.push(lvl);
       }

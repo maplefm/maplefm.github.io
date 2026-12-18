@@ -69,7 +69,7 @@ A null is never 0. A total with any unknown part is null; the known part is give
 
 ### Result `clubfm.training.result/2` (field dictionary)
 
-Changes from /1: `status`; `objective_status {objective, evaluable, comparable, insufficient_evidence, message, alternative}`; `best` (null when the objective can't judge any map); `rank[mode]` null when that mode's deciding figure is unknown (those maps follow the ranked ones); `rank.pareto` null without a known net; `mesos_hr` adds `ammo_cost`, `travel_cost`, `net_status` (estimated, income_incomplete, costs_incomplete, income_and_costs_incomplete), `counted_income`, `known_costs`, `drop_coverage`; `net` also needs measured drop rates on half the kills and every cost known; maps add `supplies {hp, mp, ammo: {item, per_hr, mesos_hr, unit_price}, restock: {cycle_hours, trips_hr, return_scroll, mesos_hr}, cycle_cost, fares}` and `break_even_hours`.
+Changes from /1: `status`; `objective_status {objective, evaluable, comparable, insufficient_evidence, message, alternative}`; `best` (null when the objective can't judge any map); `rank[mode]` null when that mode's deciding figure is unknown (those maps follow the ranked ones); `rank.pareto` null without a known net; `mesos_hr` adds `ammo_cost`, `travel_cost`, `net_status` (estimated, income_incomplete, costs_incomplete, income_and_costs_incomplete), `counted_income`, `known_costs`, `drop_coverage`; `net` also needs measured drop rates on half the kills and every cost known; maps add `supplies {hp (with `touch {monster, touch_rate, hit_chance, damage_per_touch}`, the unsourced incoming-damage assumptions), mp, ammo: {item, per_hr, mesos_hr, unit_price}, restock: {cycle_hours, trips_hr, return_scroll, mesos_hr}, cycle_cost, fares}` and `break_even_hours`.
 
 
 Top level: `schema`, `status`, `calc_version` ("train-model/0.2.0"), `access_version`, `data_as_of {world, wiki_copy, prices}`, `character` (as evaluated: job, level, preset, world, mesos, island_status, ranked_as, forced_left, assumptions[]), `objective`, `eligibility[]`, `maps[]` (ranked, in the objective's order), `not_ranked[]`, `pareto[]` (map keys), `assumptions` (every constant used), `advancement[]`, `exp_to_next {value, source}`, `unavailable[] {field, reason}`.
@@ -125,7 +125,7 @@ Examples: `docs/training/example-result.json` (Fighter 35, profit), `docs/traini
 | balanced / custom | 0.5 x EXP share of the best + 0.5 x net share of the best (weights adjustable); only maps with a known net |
 | self_sustaining | maps known to pay for themselves (by EXP), then known losses; unknown net unranked |
 | low_capital | with mesos given: affordable maps first (by EXP); without: by start capital; unknown capital unranked |
-| low_consumable | total supply cost; unknown cost unranked |
+| low_consumable | total supply cost; unknown cost unranked. When only ammunition is unpriced on every map (claw users), ranked on potions and travel and `objective_status.basis` says so |
 | valuable_drops | expected jackpot value; unranked when drop rates are unmeasured or prices stale |
 
 When no map has the mode's figure, `best` is null and `objective_status.message` says so; `alternative` names a mode that works (fastest).
@@ -138,7 +138,7 @@ Level by level, money simulated in supply cycles: at the start of each cycle the
 2. If no map can be paid for, `infeasible {level, available, minimum_funding, minimum_to_start {map_key, mesos, shortfall}, best_pick, best_pick_needs, why}` says where and how much is missing. From there on every level is `illustrative: true`, `funded: false`, with no balance: an unfunded step earns nothing.
 3. A level whose income is unknown leaves `mesos_at_end` null and gives `mesos_floor_at_end` (costs only). Every later balance stays null.
 4. When the objective can't judge any map at a level, that level follows EXP and says so (`objective_unavailable`, `unavailable[]`).
-5. `route_type`: executable, executable_with_unknown_money, unfunded_unchecked (no starting mesos given), illustrative_after_infeasible. `end_mesos` is a number only for an executable route with time known.
+5. `route_type`: executable, executable_with_unknown_money, unfunded_unchecked (no starting mesos given: steps have `funded: null`, `illustrative: false`, no balances), illustrative_after_infeasible (only these steps carry `illustrative: true`). `end_mesos` is a number only for an executable route with time known.
 6. Steps group consecutive levels on one map; `levels[]` inside keeps each level's own EXP, net, hours and balances.
 7. Invalid input (negative or non-number mesos, level outside 1-200, exp_pct outside 0-100, target not above the level, unknown job or world) returns `status: "invalid_input"` and `invalid[]`.
 

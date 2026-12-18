@@ -192,7 +192,10 @@ function money(W, M) {
   const ss = ev({ job: "Warrior", level: 22 }, { objective: "self_sustaining" });
   const firstNeg = ss.maps.findIndex((m) => m.mesos_hr.net != null && m.mesos_hr.net < 0), lastPos = ss.maps.map((m) => m.mesos_hr.net != null && m.mesos_hr.net >= 0).lastIndexOf(true);
   ok("ranking: self-sustaining puts every map that pays for itself before any that loses money", firstNeg === -1 || lastPos < firstNeg, ss.maps.map((m) => [m.map_key, m.mesos_hr.net]));
-  const ammo = ev({ job: "Assassin", level: 33 }).maps[0];
+  const asn = ev({ job: "Assassin", level: 33 }, { objective: "low_consumable" }), ammo = asn.maps[0];
+  ok("money: an unknown supply price is listed in unavailable (total_cost)", !ammo || ammo.unavailable.some((u) => u.field === "mesos_hr.total_cost" && /ammunition/.test(u.reason)), ammo && ammo.unavailable);
+  ok("ranking: low consumable with an unknown star price ranks on potions and travel, and says so", !ammo || (asn.objective_status.evaluable && /ammunition/.test(asn.objective_status.basis) && asn.maps.filter((m) => m.rank.low_consumable != null).every((m, i, a) => !i || a[i - 1].mesos_hr.known_costs <= m.mesos_hr.known_costs)), asn.objective_status);
+  ok("money: each map shows its touch assumptions (rate, hit chance, damage per touch)", r.maps.every((m) => !m.supplies.hp.touch || (m.supplies.hp.touch.touch_rate > 0 && m.supplies.hp.touch.hit_chance >= 0 && m.supplies.hp.touch.damage_per_touch >= 0)), null);
   ok("money: a claw user's star cost is marked unavailable, not zero", !ammo || (ammo.mesos_hr.ammo_cost === null && ammo.mesos_hr.total_cost === null && ammo.mesos_hr.net === null && ammo.unavailable.some((u) => u.field === "mesos_hr.ammo_cost")), ammo && ammo.mesos_hr);
 }
 
@@ -311,7 +314,7 @@ function funding(W) {
   ok("funding: one level's money = start + (income - costs) x hours - fares", one && Math.abs(l0.mesos_at_end - (1e6 + (one.mesos_hr.liquid - one.mesos_hr.total_cost) * l0.hours - (one.supplies.fares || 0))) <= Math.max(5, Math.abs(one.mesos_hr.net) * 0.002), [l0, one && one.mesos_hr]);
   // no starting mesos given: funding is not checked, and nothing claims it was
   const nm = M.plan(ch({}), 25, "fastest");
-  ok("funding: without starting mesos the route is marked unchecked, with no balances", nm.route_type === "unfunded_unchecked" && nm.end_mesos === null && nm.steps.every((s) => s.funded === null), [nm.route_type, nm.steps.map((s) => s.funded)]);
+  ok("funding: without starting mesos the route is marked unchecked, with no balances and no illustration marks", nm.route_type === "unfunded_unchecked" && nm.end_mesos === null && nm.steps.every((s) => s.funded === null && s.illustrative === false && s.mesos_at_end == null), [nm.route_type, nm.steps.map((s) => [s.funded, s.illustrative])]);
 }
 
 function unknownMoney(W) {
