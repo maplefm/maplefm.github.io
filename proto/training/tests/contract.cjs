@@ -18,14 +18,16 @@ const JOBS = Object.keys(global.ClassicDmg.JOBS);
 const finiteOrNull = v => v === null || (typeof v === "number" && isFinite(v));
 const rows = [["job", "level", "island_status", "ranked", "not_ranked", "top_fastest", "top_exp_hr", "top_profit", "top_net_mesos_hr", "island_maps_ranked"]];
 const seen = {};
+// the stand-in names a map by its world key and puts eligibility on the map; thread 04's model uses map_key and access
+const key = m => m.map_key || m.name, acc = m => m.access || m.eligibility, islandOf = r => r.island || (r.character && r.character.ranked_as);
 const checks = (name, ch, r) => {
   const tag = (k) => { if (seen[name + k]) return; seen[name + k] = 1; };
   ok(`contract: schema is clubfm.training.result/1 (${name})`, r.schema === "clubfm.training.result/1", r.schema);
-  const isl = r.maps.filter(m => ISL.has(m.name)).length + r.not_ranked.filter(m => ISL.has(m.name)).length;
-  if (ch.class !== "Beginner") ok(`contract: a job always counts as having left Maple Island (${name})`, isl === 0 && r.island === "left", [isl, r.island]);
-  else if (ch.island_status === "on_island") ok(`contract: on the island, only island maps are ranked (${name})`, r.maps.every(m => ISL.has(m.name)), r.maps.filter(m => !ISL.has(m.name)).map(m => m.name));
+  const isl = r.maps.filter(m => ISL.has(key(m))).length + r.not_ranked.filter(m => ISL.has(key(m))).length;
+  if (ch.class !== "Beginner") ok(`contract: a job always counts as having left Maple Island (${name})`, isl === 0 && islandOf(r) === "left", [isl, islandOf(r)]);
+  else if (ch.island_status === "on_island") ok(`contract: on the island, only island maps are ranked (${name})`, r.maps.every(m => ISL.has(key(m))), r.maps.filter(m => !ISL.has(key(m))).map(key));
   else ok(`contract: left or unknown, no Maple Island map anywhere in the result (${name})`, isl === 0, isl);
-  ok(`contract: every ranked map is eligible (${name})`, r.maps.every(m => m.eligibility && /^accessible/.test(m.eligibility.status)));
+  ok(`contract: every ranked map is eligible (${name})`, r.maps.every(m => acc(m) && /^accessible/.test(acc(m).status)), r.maps.filter(m => !(acc(m) && /^accessible/.test(acc(m).status))).map(m => key(m) + ": " + (acc(m) && acc(m).status)));
   ok(`contract: eligibility covers every map (${name})`, r.eligibility.length === Object.keys(W.maps).length, r.eligibility.length);
   const bad = []; r.maps.forEach(m => { ["theoretical", "sustainable", "conservative", "observed"].forEach(k => { if (!finiteOrNull(m.exp_hr[k])) bad.push(m.name + " exp_hr." + k); }); ["gross", "liquid", "market_dependent", "hp_cost", "mp_cost", "other_cost", "net"].forEach(k => { if (!finiteOrNull(m.mesos_hr[k])) bad.push(m.name + " mesos_hr." + k); }); });
   ok(`contract: every number is finite or null, never NaN (${name})`, bad.length === 0, bad.slice(0, 5));
@@ -45,7 +47,7 @@ for (const job of JOBS) for (let lv = 1; lv <= 200; lv++) {
     n++;
     checks(`${job} ${lv} ${st}`, ch, r);
     const f = r.maps.slice().sort((a, b) => a.rank.fastest - b.rank.fastest)[0], p = r.maps.slice().sort((a, b) => a.rank.profit - b.rank.profit)[0];
-    rows.push([job, lv, st, r.maps.length, r.not_ranked.length, f ? f.name : "", f ? Math.round(f.exp_hr.sustainable) : "", p ? p.name : "", p && p.mesos_hr.net !== null ? Math.round(p.mesos_hr.net) : "", r.maps.filter(m => ISL.has(m.name)).length]);
+    rows.push([job, lv, st, r.maps.length, r.not_ranked.length, f ? key(f) : "", f ? Math.round(f.exp_hr.sustainable) : "", p ? key(p) : "", p && p.mesos_hr.net !== null ? Math.round(p.mesos_hr.net) : "", r.maps.filter(m => ISL.has(key(m))).length]);
   }
 }
 const i = process.argv.indexOf("--matrix"); if (i > 0) fs.writeFileSync(process.argv[i + 1], rows.map(r => r.map(c => /[",]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(",")).join("\n") + "\n");
