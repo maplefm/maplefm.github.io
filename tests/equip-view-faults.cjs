@@ -13,7 +13,7 @@ const FAULTS = [
   ["G6 a value's cheapest taken from the whole item", "cheapest: nowL.length ? Math.min.apply(null, nowL.map(function (c) { return c.l.u; })) : null,", "cheapest: nowL.length ? Math.min.apply(null, cs.filter(function (c) { return c.kind === \"now\"; }).map(function (c) { return c.l.u; })) : null,", ["windia cheapest-by-own-value"]],
   ["G7 the search's numbers not carried into the card", 'if (w.ge) { s.min = String(w.v); s.minT = String(w.v); } else s.exact = w.v;', "", ["desktop search-10plus-narrows"]],
   ["G8 phone rows that never wrap", '" .eqv table.eq-ct tr{display:block;', '" .eqv table.eq-ct tr{display:block;white-space:nowrap;min-width:720px;', ["phone card-fits-and-taps", "phone no-sideways-scroll"]],
-  ["G9 a row mixing slots left shows one blended price (thread 04)", 'if (r.mixed) { cp.appendChild(el("span", "eq-conf", r.now ? "By slots left, below" : "none")); }', 'if (false) {}', ["windia mixed-slots-no-single-price"]],
+  ["G9 a row mixing slots left shows one blended price (thread 04)", 'if (r.mixed) { cp.appendChild(el("span", "eq-conf", r.now ? "By version, below" : "none")); }', 'if (false) {}', ["windia mixed-slots-no-single-price"]],
   ["G10 a slot group priced from the whole row (thread 04)", "cheapest: ln.length ? Math.min.apply(null, ln.map(function (c) { return c.l.u; })) : null, ev: lev", "cheapest: ln.length ? Math.min.apply(null, nowL.map(function (c) { return c.l.u; })) : null, ev: lev", ["windia mixed-slots-priced-per-group"]],
 ];
 const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null, RUN = FAULTS.filter((f) => !ONLY || ONLY.includes(f[0].split(" ")[0]));
