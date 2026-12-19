@@ -1526,7 +1526,6 @@
     "Setup:Furniture": [
      "Checkered Rocker",
      "Maplemas Chandelier",
-     "Maplemas Lightbulb Tree",
      "Maplemas Tree Garland",
      "Maplemas Wooden Doll (Santa)",
      "Maplemas Wooden Doll (Reindeer)",
@@ -1535,18 +1534,169 @@
      "Winter Snow Globe",
      "Conch Shell Ceiling Lamp"
     ],
-    "Setup:Decoration": [
-     "Red-Ribboned Gift Box",
-     "Blue-Ribboned Gift Box",
-     "Yellow-Ribboned Gift Box"
-    ],
+    "Setup:Decoration": [],
     "Use:Potion": [
      "Blessing of the Shining Flower"
     ]
    },
-   "items_note": "Names of tradable items in Nexon's v3.0.0 notes that the item list lacked on Dec 9, so scanners (which learn names from the item list once a day) can read them in shops. Kind is the nearest one the list already uses for that sort of item; no game id (0) until the game files have them. Left out because the notes spell the name two ways or don't show it as an item: Red-Nose Gift Box, Rudolph's Horn (kind unknown), the three Gift Box Ornaments, Mysterious Loveletter. Zelya's Bronze, Golden and Platinum Statue were taken out on Dec 11 2026: the game files (MCW 1.2) already hold them as ids 3000069 to 3000071, spelled with a curly apostrophe.",
+   "items_note": "Names of tradable items in Nexon's v3.0.0 notes that the item list lacked on Dec 9, so scanners (which learn names from the item list once a day) can read them in shops. Kind is the nearest one the list already uses for that sort of item; no game id (0) until the game files have them. Left out because the notes spell the name two ways or don't show it as an item: Red-Nose Gift Box, Rudolph's Horn (kind unknown), the three Gift Box Ornaments, Mysterious Loveletter. Zelya's Bronze, Golden and Platinum Statue were taken out on Dec 11 2026: the game files (MCW 1.2) already hold them as ids 3000069 to 3000071, spelled with a curly apostrophe. Dec 19 2026: 28 of these now carry their game id from the v3.1.0 client files (item_ids); the three Red/Blue/Yellow-Ribboned Gift Box stand-ins are removed because the list already holds the real items as Red/Blue/Yellow-Ribboned Giftbox (3992035 to 3992037, the game's spelling), so the stand-ins could never be read in a shop. Maplemas Lightbulb Tree is replaced by the game's spelling, Maplemas Light Bulb Tree (3000100). The three snowboards in equipment are still without an id: the v3.1.0 client files hold no snowboard.",
    "item_ids": {
-    "Holiday Mystery Fashion Crate": {"id": 5222004, "kind": "Cash:Surprise Box", "note": "Read by scanners in shops from Dec 16 2026 with client id 5222004, next to the other Mystery Fashion Crates (5222000 to 5222003); not in maplestory.io MCW 1.2 yet."}, "Snowman Cape": {"id": 1107079, "kind": "Equip:Cape", "cash": true, "note": "Cash cape read by scanners in shops from Dec 16 2026 with client id 1107079, after the last cash cape in MCW 1.2 (1107077); not in maplestory.io MCW 1.2 yet."}
+    "Holiday Mystery Fashion Crate": {
+     "id": 5222004,
+     "kind": "Cash:Surprise Box",
+     "note": "Read by scanners in shops from Dec 16 2026 with client id 5222004, next to the other Mystery Fashion Crates (5222000 to 5222003); not in maplestory.io MCW 1.2 yet."
+    },
+    "Snowman Cape": {
+     "id": 1107079,
+     "kind": "Equip:Cape",
+     "cash": true,
+     "note": "Cash cape read by scanners in shops from Dec 16 2026 with client id 1107079, after the last cash cape in MCW 1.2 (1107077); not in maplestory.io MCW 1.2 yet."
+    },
+    "Hot Chocolate": {
+     "id": 2020032,
+     "kind": "Use:Food and Drink",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Christmas Candy": {
+     "id": 2020033,
+     "kind": "Use:Food and Drink",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Gingerbread Man Cookie": {
+     "id": 2020034,
+     "kind": "Use:Food and Drink",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Gingerbread Woman Cookie": {
+     "id": 2020035,
+     "kind": "Use:Food and Drink",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Snow Cake Piece": {
+     "id": 2020037,
+     "kind": "Use:Food and Drink",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Maplemas Ham": {
+     "id": 2020036,
+     "kind": "Use:Food and Drink",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Hot Coffee": {
+     "id": 2020038,
+     "kind": "Use:Food and Drink",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Amazing Hot Chocolate": {
+     "id": 2020039,
+     "kind": "Use:Food and Drink",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Roasted Chestnut": {
+     "id": 2020040,
+     "kind": "Use:Food and Drink",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Roasted Sweet Potato": {
+     "id": 2020041,
+     "kind": "Use:Food and Drink",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Alaskan Ice Candy": {
+     "id": 2020042,
+     "kind": "Use:Food and Drink",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Small Firework": {
+     "id": 2430073,
+     "kind": "Use:Consumable",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Big Firework": {
+     "id": 2430074,
+     "kind": "Use:Consumable",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Snowman Transformation": {
+     "id": 2210008,
+     "kind": "Use:Transformation",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Magic Christmas Socks": {
+     "id": 4031254,
+     "kind": "Etc:Quest Item",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in. Kind set from the id (the client's 4031xxxx range is Etc:Quest Item); the stand-in used Use:Other."
+    },
+    "Maplemas Furniture Box": {
+     "id": 2430070,
+     "kind": "Use:Other",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Maple Claws' Gift Box": {
+     "id": 2430071,
+     "kind": "Use:Other",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Winter Box": {
+     "id": 2430069,
+     "kind": "Use:Other",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Checkered Rocker": {
+     "id": 3000098,
+     "kind": "Setup:Furniture",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Maplemas Chandelier": {
+     "id": 3000099,
+     "kind": "Setup:Furniture",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Maplemas Tree Garland": {
+     "id": 3000097,
+     "kind": "Setup:Furniture",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Maplemas Wooden Doll (Santa)": {
+     "id": 3000092,
+     "kind": "Setup:Furniture",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Maplemas Wooden Doll (Reindeer)": {
+     "id": 3000093,
+     "kind": "Setup:Furniture",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Maplemas Wooden Doll (Snowman)": {
+     "id": 3000094,
+     "kind": "Setup:Furniture",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Potted Poinsettia": {
+     "id": 3000095,
+     "kind": "Setup:Furniture",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Winter Snow Globe": {
+     "id": 3000096,
+     "kind": "Setup:Furniture",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Conch Shell Ceiling Lamp": {
+     "id": 3000091,
+     "kind": "Setup:Furniture",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Blessing of the Shining Flower": {
+     "id": 2002015,
+     "kind": "Use:Potion",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Maplemas Light Bulb Tree": {
+     "id": 3000100,
+     "kind": "Setup:Furniture",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match for the game's spelling. The game spells it Light Bulb (two words); the earlier stand-in Maplemas Lightbulb Tree used the patch notes' spelling, which a shop never shows, so it is replaced."
+    }
    },
    "client": {
     "about": "Read from the v3.0.0 client on Dec 9 2026, for what Nexon's notes leave out. Replaced by the game files once maplestory.io serves this version.",
