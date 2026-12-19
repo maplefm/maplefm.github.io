@@ -1,6 +1,28 @@
-# MapleFM canonical game database (schema gamedb/0.1)
+# MapleFM canonical game database (schema gamedb/0.2)
 
 This is an offline foundation built from real approved data. Nothing reads it in production yet.
+
+## Four layers (Cycle 4)
+
+| Layer | Where | What it holds |
+|---|---|---|
+| 1. Evidence | `observation` table; private data sets outside this repository | what each source said, when it was read, the file hash, and whether it may be public (`source.public_ok`) |
+| 2. Normalized | `entity`, `fact`, `relation` tables (each fact links to its `evidence_id`) | stable ids, standard names and units |
+| 3. Validated | `validated` table (`validate.py`) | the best-supported value per attribute, its confidence, open disagreements, and `public_note` when private evidence differs |
+| 4. Public | `public.py` -> `out/public/gamedb-public.json.gz` (`gamedb.public/1`) | public-source values only, plus a `review` flag. Never private values, evidence or file details |
+
+Private research inputs (for example, client data dumps) are read with `--private-dataset DIR` and never committed here.
+`tests/test_layers.py` proves the separation with a canary value that must never reach the public file or any site output.
+
+New modules:
+- `fetchlib.py`: a bounded, cached fetcher with per-host rate limits, a request budget, and 404 memory;
+- `fetch_wzdump.py`: reads a private client dump;
+- `signals.py`: reads the `maplefm.install-diff.v1` events from the owner's PC tool;
+- `history.py`: current, previous, when, evidence, disagreements and dependents;
+- `trainbridge.py` and `trainbridge.cjs`: run the real training model before and after a change;
+- `public.py`: the public export.
+
+Integration guide: `dev-cycle-4/06/13-integration-guide.md` in the project files.
 
 ```
 python3 build.py                      # snapshot/ -> out/gamedb.sqlite, out/gamedb-current.json.gz, out/history.jsonl.gz
@@ -11,7 +33,7 @@ python3 -m unittest discover -s tests  # tests (stdlib only, no network)
 
 It runs on the Python standard library, so it needs no new service, account or cost. The database is rebuilt from
 git-tracked snapshots, so git provides history, review and rollback for the inputs, and the database is fully
-reproducible. The site keeps reading static JSON: `gamedb-current.json.gz` is the export a GitHub job would write
+reproducible. The site keeps reading static JSON: `out/public/gamedb-public.json.gz` is the export a GitHub job would write
 next to today's files.
 
 ## Ids
