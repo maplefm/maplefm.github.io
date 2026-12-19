@@ -152,6 +152,13 @@ def items(d):
                 if folder == "Consume" and (g == 207 or g == 233) and info.get("unitPrice") is not None:
                     f["unit_price"] = _n(info.get("unitPrice"))           # throwing stars and bullets: recharge price per unit
                 if info.get("incPAD") is not None: f["watk"] = _n(info.get("incPAD"))
+                if folder == "Consume" and g == 204:                      # equipment scrolls (2040000-2049999)
+                    adds = {EQ_FIELDS[k]: _n(v) for k, v in info.items() if k in EQ_FIELDS and k != "tuc" and _n(v) is not None}
+                    sc = {"success_pct": _n(info.get("success")), "adds": adds}
+                    if info.get("cursed") is not None: sc["destroy_on_fail_pct"] = _n(info.get("cursed"))
+                    fam = [_n(info.get(f"itemID{i}")) for i in (1, 2, 3) if info.get(f"itemID{i}") is not None]
+                    if fam: sc["related_ids"] = fam
+                    f["scroll"] = sc
                 f = {k: v for k, v in f.items() if v is not None}
                 out.append({"id": f"item:{gid}", "type": "item", "game_id": gid, "name": f.get("name"), "f": f, "e": []})
     return out
