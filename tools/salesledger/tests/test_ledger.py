@@ -44,8 +44,11 @@ class Identity(Base):
     def test_reread_after_a_crash_before_state_saved(self):
         rows = [row(t=T0), row(s="b", t=T0 + H)]
         for r in rows: self.L.see(r, T0 + H)                           # wrote the day file, then "crashed" (no finish)
+        self.L.db.close()                                              # a dead process's unsaved state is rolled back
         L2 = ledger.Ledger(self.dir, "Windia", SALT); self.ingest(rows, L=L2)
         self.assertEqual(len(self.events()), 2)
+        lines = [l for r, _, fs in os.walk(self.dir) for f in fs if f.endswith(".jsonl") for l in open(os.path.join(r, f))]
+        self.assertEqual(sum('"r":"sale"' in l for l in lines), 2, "a re-read wrote a sale twice")
 
     def test_same_seller_price_stats_relisted_is_two_sales(self):
         self.ingest([row(t=T0), row(t=T0 + 2 * H, so=False), row(t=T0 + 3 * H, ss=T0 + 3 * H)])
@@ -84,9 +87,9 @@ class Storage(Base):
     def test_one_file_per_day_and_old_days_frozen(self):
         rows = [row(t=T0 + d * D, s=f"s{d}") for d in range(5)]
         self.ingest(rows, now=T0 + 5 * D)
-        files = sorted(f for _, _, fs in os.walk(os.path.join(self.dir, "Windia")) for f in fs if ".jsonl" in f)
-        self.assertEqual(len(files), 5)
-        self.assertTrue(all(f.endswith(".gz") for f in files[:3]), files)
+        closed = sorted(f for _, _, fs in os.walk(os.path.join(self.dir, "Windia")) for f in fs if f.endswith(".jsonl.gz"))
+        open_days = sorted(os.path.basename(r) for r, _, fs in os.walk(os.path.join(self.dir, "Windia")) if any(f.endswith(".jsonl") for f in fs))
+        self.assertEqual(len(closed), 3, closed); self.assertEqual(len(open_days), 2, open_days)
         idx = json.load(open(os.path.join(self.dir, "Windia", "index.json")))
         self.assertEqual(sum(d["events"] for d in idx["days"].values()), 5)
         self.assertEqual(len(self.events()), 5)
@@ -97,6 +100,36 @@ class Storage(Base):
         before = open(p, "rb").read()
         L2 = ledger.Ledger(self.dir, "Windia", SALT); self.ingest([row(t=T0, s="a")], now=T0 + 6 * D, L=L2)
         self.assertEqual(open(p, "rb").read(), before)
+
+    def test_each_pass_writes_its_own_segment_and_never_edits_an_earlier_one(self):
+        self.ingest([row(t=T0, s="a")], now=T0 + H)
+        segs = [os.path.join(r, f) for r, _, fs in os.walk(self.dir) for f in fs if f.endswith(".jsonl")]
+        self.assertEqual(len(segs), 1); before = open(segs[0], "rb").read()
+        L2 = ledger.Ledger(self.dir, "Windia", SALT, pass_id="9999999999-b")
+        self.ingest([row(t=T0, s="a"), row(t=T0 + H, s="b")], now=T0 + 2 * H, L=L2)
+        self.assertEqual(open(segs[0], "rb").read(), before)                       # the first pass's file is untouched
+        segs2 = sorted(os.path.join(r, f) for r, _, fs in os.walk(self.dir) for f in fs if f.endswith(".jsonl"))
+        self.assertEqual(len(segs2), 2)
+        self.assertEqual(open(segs2[1]).read().count('"r":"sale"'), 1)              # only the new sale, not a re-copy
+        self.assertEqual(len(self.events()), 2)
+
+    def test_lost_state_is_rebuilt_from_the_day_files(self):
+        rows = [row(t=T0 + k * H, s=f"s{k % 3}", p=10_000_000 + k) for k in range(6)] + [row(t=T0 + 2 * H, s="s0", p=10_000_000)]
+        self.ingest(rows, now=T0 + 6 * H)
+        want = [(e["e"], e["n"]) for e in self.events()]
+        self.L.db.close(); os.remove(os.path.join(self.dir, "Windia", "state.sqlite"))
+        ledger.rebuild_state(self.dir, "Windia", T0 + 6 * H)
+        # straight after the rebuild, a later sighting of a known sale (re-stamped by the pump) still joins that sale
+        L3 = ledger.Ledger(self.dir, "Windia", SALT); self.ingest([row(t=T0 + 7 * H, ss=T0 + 7 * H, s="s0", p=10_000_000)], L=L3)
+        self.assertEqual((L3.stats["new"], L3.stats["same_sale"]), (0, 1))
+        L2 = ledger.Ledger(self.dir, "Windia", SALT); self.ingest(rows, now=T0 + 8 * H, L=L2)   # the pump re-reads everything
+        self.assertEqual(sorted(e for e, _ in want), sorted(e["e"] for e in self.events()))
+        self.assertEqual(L2.stats["new"], 0)
+
+    def test_open_sightings_are_forgotten_after_three_days(self):
+        self.ingest([row(t=T0, so=False)], now=T0)
+        self.L.finish(T0 + 4 * D)
+        self.assertEqual(self.L.db.execute("SELECT COUNT(*) FROM opens").fetchone()[0], 0)
 
     def test_retraction_hides_an_event(self):
         self.ingest([row(t=T0), row(t=T0, s="b")]); e = self.events()[0]["e"]
