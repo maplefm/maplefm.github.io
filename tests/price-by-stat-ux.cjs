@@ -69,7 +69,10 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
     const md = (s) => { const v = s.sold.map((c) => c.u).sort((x, y) => x - y); return v.length >= 4 ? v[Math.floor((v.length - 1) / 2)] : null; };
     const bm = md(cl.steps.find((s) => s.label === "Base stats") || { sold: [] }), um = under.map(md).filter(Boolean), om = over.map(md).filter(Boolean);
     if (bm && um.length) ok("Pan Lid: rolls under base sell under a base one", Math.max(...um) < bm, um.join(",") + " vs " + bm);
-    if (bm && om.length) ok("Pan Lid: rolls over base sell over a base one", Math.min(...om) > bm, om.join(",") + " vs " + bm);
+    // Dec 19 2026: live, a +1 Weapon Defense Pan Lid box sold at exactly the base middle (140,000). Buyers need not pay
+    // more for one extra point, so a tie is the market, not a board fault. The fault this guards against (base rolls
+    // mixed into the over-base boxes, or over-base copies pulling the base box up) shows as an over box selling UNDER base.
+    if (bm && om.length) ok("Pan Lid: rolls over base never sell under a base one", Math.min(...om) >= bm, om.join(",") + " vs " + bm);
     // Dec 10 2026: with few scanners on after the Dec 9 update, hours pass with no under-base Pan Lid listed at all. The
     // rule is that one is never hidden by the price floor; when the whole item has under 5 listings there may be none.
     const listedAll = cl.steps.reduce((t, s) => t + s.asks.length, 0);
