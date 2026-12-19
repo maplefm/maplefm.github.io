@@ -38,3 +38,22 @@ class Replay(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RecoveredEvents(unittest.TestCase):
+    """--events reads thread 07's recovered sale events: equipment sell shops of one world only; min leaves out gap>24h."""
+    def test_filters_and_counts(self):
+        import gzip, json
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d)
+        base = {"w": "Windia", "seller": "aa", "item": "Work Gloves", "cat": "equipment", "side": "", "price": 100, "q": 1,
+                "stats_raw": {"WDEF": 6, "SLOTS": 5}, "sold_first_t": T - 100, "last_seen_t": T - 50, "basis": "first", "eid": "1"}
+        rows = [base, dict(base, eid="2", basis="gap>24h"), dict(base, eid="3", side="b"), dict(base, eid="4", w="Zenith"),
+                dict(base, eid="5", cat="ores", item="Garnet"), dict(base, eid="6", stats_raw=None, basis="relist")]
+        p = os.path.join(d, "ev.jsonl.gz")
+        with gzip.open(p, "wt") as f:
+            for r in rows: f.write(json.dumps(r) + "\n")
+        best = replay.read_events(p, "Windia"); low = replay.read_events(p, "Windia", "min")
+        self.assertEqual([e["e"] for e in best], ["1", "2", "6"])
+        self.assertEqual([e["e"] for e in low], ["1", "6"])
+        self.assertIsNone(best[2]["x"])          # not read stays None, never zero
+        self.assertTrue(all(e["so"] and e["s"] == "aa" for e in best))
