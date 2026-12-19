@@ -56,6 +56,28 @@ def p3_removals(man, recs):
     return R, ["Brown Skullcap", "Sword", "Slime"]
 
 
+def p5_spawn_added(man, recs):
+    """a known monster starts spawning on a known map (Blue Mushroom on Henesys Hunting Ground I)"""
+    R = copy.deepcopy(recs); B = _by(R)
+    B["map:10001010"].setdefault("e", []).append(["spawn_point", "mob:16", {"x": 0, "y": 0}])
+    return R, ["Henesys Hunting Ground I"]
+
+
+P4_LINK = (None, None)
+
+
+def p4_link_removed(man, recs):
+    """a link removed from a record that survives: one quest no longer requires one of its items"""
+    global P4_LINK
+    R = copy.deepcopy(recs)
+    for r in sorted(R, key=lambda x: x["id"]):
+        es = [e for e in r.get("e", []) if e[0] == "quest_requires_item"]
+        if r["type"] == "quest" and len(es) >= 2:
+            r["e"].remove(es[0]); P4_LINK = (r["id"], es[0][1])
+            return R, [r["name"]]
+    raise AssertionError("no quest with two required items in the baseline")
+
+
 def bad_mass_removal(man, recs):
     return [r for i, r in enumerate(recs) if not (r["type"] == "item" and i % 3 == 0)], []
 
