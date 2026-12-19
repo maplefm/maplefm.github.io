@@ -19,7 +19,7 @@ function build() {
     rows.push([2, Math.round(price(v) * 0.95), 1, 600 + i, 0, (i + 1) % 5, 0, "", X(x), 5 - used, used, passed, 1]);
   });
   rows.push([0, 5000, 1, 3, 1, 0, 2, "FM3", null, -1, -1, -1, 0]);                              // nothing read
-  rows.push([0, 7000000, 1, 4, 1, 1, 2, "FM4", X({ ATT: 7, WDEF: 6 }), 0, 5, 4, 1]);            // crit line not read: crit unknown
+  rows.push([0, 7000000, 1, 4, 1, 1, 2, "FM4", X({ ATT: 7, WDEF: 6 }), -1, -1, -1, 1]);         // popup cut off before crit and slots: crit unknown (Cycle 6 finding D)
   rows.push([0, 8000000, 1, 5, 1, 2, 2, "FM5", X({ ATT: 8, WDEF: 6, CRIT: 1 }), -1, -1, -1, 0]);  // slots not read
   rows.push([1, 123456789, 1, 2000, 2, 3, 9, "FM9", X({ ATT: 30, WDEF: 6, CRIT: 1 }), 0, 5, 5, 1]); // 30 ATT: an older listing only
   rows.push([2, 222222222, 1, 4000, 0, 4, 0, "", X({ ATT: 31, WDEF: 6, CRIT: 1 }), 0, 5, 5, 1]);   // 31 ATT: one sale only

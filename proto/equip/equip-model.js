@@ -51,15 +51,21 @@
     if (c._cls !== undefined) return c._cls;
     var st = {}, rec = item.rec, may = function (k) { return k in (rec.base || {}) || (rec.scrollable_stats || []).indexOf(k) > -1; };
     RC.STATS.forEach(function (k) { var t = total(item, c, k); if (t != null && (t !== 0 || may(k))) st[k] = t; });
-    return (c._cls = RC.classify(item.rec, item.cat, { stats: st, slots_left: c.left, passed: c.passed }));
+    return (c._cls = RC.classify(item.rec, item.cat, { stats: st, slots_left: c.left, passed: c.passed, tooltip_complete: c.left != null }));
   }
   function flags(item, c) { var r = classify(item, c); return r ? r.flags : []; }
 
   // the total a copy shows for a stat; null when it is not known
+  // Cycle 6 finding D: a line the popup did not show is 0 only on a COMPLETE read (the slots line, the popup's last
+  // line, was read) and only when this item's natural roll can reach 0 for that stat. Otherwise it is unknown (null).
+  function natRange(b) { return b > 0 ? Math.min(Math.floor(b / 10) + 1, 5) : 0; }
   function total(item, c, k) {
-    if (!c.x) return null;
-    if (typeof c.x[k] === "number") return c.x[k];
-    return (item.base[k] || 0) > 0 ? null : 0;
+    if (!c || !c.x) return null;
+    var v = c.x[k];
+    if (typeof v === "number") return isFinite(v) ? v : null;
+    if (c.left == null) return null;
+    var b = item.base[k] || 0;
+    return b - natRange(b) <= 0 ? 0 : null;
   }
   function slotsBase(item) { return item.base.SLOTS || null; }
   // clean: no upgrade slot used. Enhanced: one or more used. Unknown: the slot line was not read.
@@ -95,29 +101,73 @@
   function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
   function live(c) { return c.k === "now" && c.st !== "gone" && c.st !== "sold"; }
 
+  // ---------------------------------------------------------------- evidence (same rules as thread 06's engine)
+  // Cycle 6 findings B, C, E. A sold price becomes an ESTIMATE only with 3+ sales from 2+ different, known sellers in
+  // the last 14 days (engine rule equipprice/1: sold_min 3, sold_sellers 2). Fewer: the sales are shown as they are,
+  // with no estimate. A missing, blank or placeholder seller never counts as a seller. Rows with a price or quantity
+  // that is not a positive number, a whole quantity, or a time in the future are left out and counted.
+  var RULE = { soldMin: 3, soldSellers: 2, windowMin: 14 * 1440 };   // mirrors EquipEvidence.RULES (sold_min, sold_sellers, window_days), checked by tests/findings.cjs
+  function sellerKey(c) { var s = c && c.seller; if (typeof s !== "string") return null; s = s.trim().toLowerCase(); return !s || /^(\?+|unknown|none|null|undefined|-+|–)$/.test(s) ? null : s; }
+  function valid(c) {
+    if (!c || typeof c.u !== "number" || !isFinite(c.u) || c.u <= 0) return false;
+    if (c.q != null && (typeof c.q !== "number" || !isFinite(c.q) || c.q < 1 || Math.round(c.q) !== c.q)) return false;
+    if (typeof c.ago !== "number" || !isFinite(c.ago) || c.ago < 0) return false;
+    return true;
+  }
+  // the same sale seen again (same seller, price and stats within 10 minutes) counts once
+  function dedupe(list) { var seen = {}, out = []; list.forEach(function (c) { var k = (sellerKey(c) || "#" + c.id) + "|" + c.u + "|" + JSON.stringify(c.x || null) + "|" + c.left + "|" + Math.floor(c.ago / 10); if (seen[k]) return; seen[k] = 1; out.push(c); }); return out; }
+  // Cycle 6: one set of evidence rules for the site and the engine. The rules live in thread 06's EquipEvidence
+  // (assets/equip-evidence.js, the browser copy of tools/equipprice); this file only turns copies into its rows.
+  // Placeholder seller names ("?", "unknown") are blanked first: an unknown seller never counts as a second seller.
+  var EE = (typeof module !== "undefined" && module.exports) ? (function () { try { return require("./model/equip-evidence.js"); } catch (e) { return null; } })() : root.EquipEvidence || null;
+  function evidence(sold) {
+    if (!EE) return { sales: 0, sellers: 0, estimate: null, met: false, why: "evidence rules not loaded" };
+    // copies here carry no first-seen time, so the same seller, price and stats seen again within 10 minutes is taken as
+    // one sighting (the engine gets that from each listing's first-seen time) before EquipEvidence counts sales
+    var now = Math.floor(Date.now() / 1000), rows = dedupe(sold.filter(valid)).map(function (c) {
+      var x = null; if (c.x) { x = {}; Object.keys(c.x).forEach(function (k) { x[k] = c.x[k]; }); if (c.left != null) x.SLOTS = c.left; }
+      return { i: "item", p: typeof c.u === "number" && typeof (c.q == null ? 1 : c.q) === "number" ? Math.round(c.u * (c.q == null ? 1 : c.q)) : NaN, q: c.q == null ? 1 : c.q,
+               t: typeof c.ago === "number" ? Math.round(now - c.ago * 60) : NaN, s: sellerKey(c), x: x, so: true };
+    });
+    var P = EE.prepare(rows, { item: { base: {} } }, now), L = P.items.item || [], e = EE.evidence(L, now);
+    var n = e.sales, sellers = e.sale_sellers, ok = e.basis === "sold";
+    var why = ok ? "" : n === 0 ? "no sales in " + EE.RULES.window_days + " days" : n < EE.RULES.sold_min ? n + (n === 1 ? " sale" : " sales") + " in " + EE.RULES.window_days + " days (" + EE.RULES.sold_min + " needed)" : "all " + n + " sales from " + (sellers === 1 ? "one seller" : "sellers we can't tell apart") + " (" + EE.RULES.sold_sellers + " needed)";
+    return { sales: n, sellers: sellers, estimate: ok ? e.estimate : null, met: ok, why: why, confidence: e.confidence, rejected: P.rejected };
+  }
+
   // one step per observed total of stat k: what is listed now, what sold in 14 days, older listings, and when it was
-  // last seen. No step borrows another step's price.
+  // last seen. No step borrows another step's price. Cycle 6 finding F: a step whose copies have different slots left
+  // is labelled a same-stat comparison (not an exact match) and its evidence is also split by slots left.
+  function bucket(list) {
+    var nowU = list.now.map(function (c) { return c.u; }), ev = evidence(list.sold);
+    return { now: list.now, older: list.older, sold: list.sold, cheapest: nowU.length ? Math.min.apply(null, nowU) : null, ev: ev, soldMid: ev.estimate };
+  }
   function ladder(item, k, filt) {
-    var at = {}, unknown = 0;
+    var at = {}, unknown = 0, invalid = 0;
     item.copies.forEach(function (c) {
       if (filt && !filt(c)) return;
+      if (!valid(c)) { invalid++; return; }
       var v = total(item, c, k); if (v == null) { unknown++; return; }
       var s = at[v] || (at[v] = { v: v, now: [], older: [], sold: [], seen: Infinity });
       if (c.k === "sold") s.sold.push(c); else if (live(c)) s.now.push(c); else s.older.push(c);
       s.seen = Math.min(s.seen, c.ago);
     });
     var steps = Object.keys(at).map(Number).sort(function (a, b) { return a - b; }).map(function (v) {
-      var s = at[v], nowU = s.now.map(function (c) { return c.u; }), soldU = s.sold.map(function (c) { return c.u; }), oldU = s.older.map(function (c) { return c.u; });
-      s.cheapest = nowU.length ? Math.min.apply(null, nowU) : null;
-      s.soldMid = soldU.length ? median(soldU) : null;
+      var s = at[v], b = bucket(s), oldU = s.older.length;
+      s.cheapest = b.cheapest; s.ev = b.ev; s.soldMid = b.soldMid;
       s.lastSold = s.sold.length ? s.sold.reduce(function (a, c) { return c.ago < a.ago ? c : a; }) : null;
       s.lastOlder = s.older.length ? s.older.reduce(function (a, c) { return c.ago < a.ago ? c : a; }) : null;
       // what the step's price rests on, in words a player reads
-      s.basis = soldU.length >= 3 ? "sold" : soldU.length ? "few-sold" : nowU.length ? "listed" : oldU.length ? "older" : "none";
+      s.basis = b.ev.met ? "sold" : s.sold.length ? "few-sold" : s.now.length ? "listed" : oldU ? "older" : "none";
       s.base = (item.base[k] || 0);
+      var by = {}; ["now", "older", "sold"].forEach(function (w) { s[w].forEach(function (c) { var l = c.left == null ? "?" : c.left; (by[l] || (by[l] = { now: [], older: [], sold: [] }))[w].push(c); }); });
+      var lefts = Object.keys(by);
+      s.bySlots = lefts.sort(function (x, y) { return (x === "?") - (y === "?") || y - x; }).map(function (l) { var bb = bucket(by[l]); return { left: l === "?" ? null : +l, now: bb.now.length, sold: bb.sold.length, older: bb.older.length, cheapest: bb.cheapest, soldMid: bb.soldMid, ev: bb.ev }; });
+      s.exact = lefts.length <= 1 && lefts[0] !== "?";
+      s.comparison = s.exact ? "exact: same " + k + " and slots left" : "same " + k + " only (stat only, slots left mixed)";
       return s;
     });
-    return { k: k, steps: steps, unknown: unknown };
+    return { k: k, steps: steps, unknown: unknown, invalid: invalid, rule: RULE };
   }
 
   // ---------------------------------------------------------------- search
@@ -245,16 +295,23 @@
     return { stat: w, steps: inRange, listedNow: nowSteps.length, lastSeen: lastSeen, listedElsewhere: listedNear, everSeen: seen.length > 0, unknown: L.unknown };
   }
 
+  // Cycle 6 finding A: whole numbers keep their zeros (100M, not 1M), and a value that would print as 1000K or 1000M
+  // rolls up to the next unit. Same rules as the live board's short(). Unknown is "–", never 0.
+  function trimDec(s) { return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }
   function fmt(n) {
-    if (n == null) return "–";
-    if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 1 : 2).replace(/\.?0+$/, "") + "B";
-    if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e8 ? 0 : n >= 1e7 ? 1 : 2).replace(/\.?0+$/, "") + "M";
-    if (n >= 1e4) return Math.round(n / 1e3) + "K";
-    return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    if (n == null || typeof n !== "number" || !isFinite(n)) return "–";
+    if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100);
+    n = Math.round(n);
+    if (n >= 999.5e6) return trimDec((n / 1e9).toFixed(2)) + "B";
+    if (n >= 999.5e3) return trimDec((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M";
+    if (n >= 1e4) return trimDec((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K";
+    return n.toLocaleString("en-US");
   }
+  // the exact amount, for the title, the compare view and screen readers
+  function exact(n) { return n == null || !isFinite(n) ? "unknown" : (n > 0 && n < 10 && Math.round(n) !== n ? String(Math.round(n * 100) / 100) : Math.round(n).toLocaleString("en-US")) + " mesos"; }
   function ago(m) { if (m == null) return "–"; if (m < 1) return "just now"; if (m < 60) return m + "m ago"; if (m < 48 * 60) return Math.round(m / 60) + "h ago"; return Math.round(m / 1440) + "d ago"; }
   function statText(k, v) { return v + (PER[k] || "") + " " + SHORT[k]; }
 
-  var API = { attachRegistry: attachRegistry, classify: classify, flags: flags, decode: decode, total: total, condition: condition, headline: headline, ladder: ladder, parse: parse, select: select, answerFor: answerFor, fmt: fmt, ago: ago, statText: statText, LABEL: LABEL, SHORT: SHORT, slotsBase: slotsBase, median: median };
+  var API = { RULE: RULE, evidence: evidence, valid: valid, sellerKey: sellerKey, natRange: natRange, exact: exact, attachRegistry: attachRegistry, classify: classify, flags: flags, decode: decode, total: total, condition: condition, headline: headline, ladder: ladder, parse: parse, select: select, answerFor: answerFor, fmt: fmt, ago: ago, statText: statText, LABEL: LABEL, SHORT: SHORT, slotsBase: slotsBase, median: median };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.EquipModel = API;
 })(this);

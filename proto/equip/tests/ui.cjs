@@ -74,7 +74,7 @@ const text = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map
     const none = (await text(D, "#answer")).join(" ");
     const neighbours = SYN.VALUES.map((v) => fmt(SYN.price(v)));
     ok("no-listing-says-none", /No Work Gloves with 30 ATT listed now/.test(none), none);
-    ok("no-listing-own-last-seen", /30 ATT listed .* at 123M \(asking\)/.test(none), none);
+    ok("no-listing-own-last-seen", /30 ATT listed .* at 123.5M \(asking\)/.test(none), none);
     ok("no-listing-no-neighbour-price", !neighbours.some((n) => none.indexOf(" " + n) >= 0 && n !== "123M"), none);
     // a value never seen: none, and says it is no record rather than impossible
     await D.hash("w=Windia&d=a&" + q("work gloves 40 att"));
@@ -156,9 +156,9 @@ const text = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error("CRASH " + (e.stack || e)); process.exit(2); });
 
+// written separately from the model's fmt() on purpose (Cycle 6 finding A: the old test copied the model's bug)
 function fmt(n) {
-  if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 1 : 2).replace(/\.?0+$/, "") + "B";
-  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e8 ? 0 : n >= 1e7 ? 1 : 2).replace(/\.?0+$/, "") + "M";
-  if (n >= 1e4) return Math.round(n / 1e3) + "K";
-  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  n = Math.round(n);
+  const u = n >= 999.5e6 ? [1e9, "B", 2] : n >= 999.5e3 ? [1e6, "M", n >= 9.95e6 ? 1 : 2] : n >= 1e4 ? [1e3, "K", n >= 99.95e3 ? 0 : 1] : null;
+  return u ? String(+(n / u[0]).toFixed(u[2])) + u[1] : n.toLocaleString("en-US");
 }

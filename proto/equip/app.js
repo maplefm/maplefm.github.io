@@ -232,7 +232,7 @@
       if (its.length > 1) h += '<h3 class="lit">' + esc(it.name) + "</h3>";
       var body = function (s) {
         var key = it.name + "|" + k + "|" + s.v, op = !!S.open[key];
-        var sold = s.sold.length >= 3 ? s.sold.length + " sold · middle " + M.fmt(s.soldMid) : s.sold.length ? s.sold.length + " sold · " + s.sold.map(function (c) { return M.fmt(c.u); }).join(", ") : "none sold";
+        var sold = s.ev.met ? s.ev.sales + " sold by " + s.ev.sellers + " sellers · middle " + M.fmt(s.soldMid) : s.sold.length ? s.sold.length + " sold · " + s.sold.slice().sort(function (a, b) { return a.ago - b.ago; }).slice(0, 4).map(function (c) { return M.fmt(c.u); }).join(", ") + " · no estimate: " + s.ev.why : "none sold";
         var r = '<tr class="rung' + (op ? " open" : "") + '"><th scope="row"><button type="button" data-open="' + esc(key) + '" aria-expanded="' + op + '"><b>' + s.v + (k === "CRIT" || k === "CRITDMG" ? "%" : "") + "</b> " + esc(M.SHORT[k]) + "</button></th>" +
           '<td class="num">' + (s.now.length ? "<b>" + s.now.length + "</b> listed · from <b>" + M.fmt(s.cheapest) + "</b>" : '<span class="dim">none listed now</span>') + "</td>" +
           '<td class="num">' + esc(sold) + "</td>" +
