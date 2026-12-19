@@ -71,6 +71,10 @@ F = [
      'e["sale_line_keys"] = sorted({k for k in ids if k is not None})[:1]', "test_pooled_row_has_no_estimate_and_names_both_lines"),
     ("F38 an id-less key called exact", "public.py", 'return str(k).split("|", 1)[0] not in ("", "0")', 'return True',
      "test_a_key_without_a_game_id_is_never_exact"),
+    ("F39 the public copy made from an engine run without the registry", "public.py", 'if rv is None and not test_only_without_registry:',
+     'if False:', "test_build_refuses_without_registry"),
+    ("F40 items not stamped with the registry version", "public.py", '{"sv": ITEM_SV, "rv": rv,', '{"sv": ITEM_SV, "rv": None,',
+     "test_registry_version_on_the_file_and_every_item"),
 ]
 F = [f for f in F if f[4] is not None]   # F6 and F11 were placeholders that change no behaviour; not counted
 
