@@ -20,6 +20,14 @@ dropped the exact lines, so a card could not tell that the six sales were two di
 - tags each item with sv: 2, because a summary row's "ex" field travels without the file's schema line, and a reader
   that does not know version 2 must not use it.
 Version 1 readers are refused (a stat row's estimate changed meaning), so nothing silently reads 2 as 1.
+
+Registry required (Cycle 7, thread 02's check after finding J). The card groups copies by thread 04's variant_key from
+the registry it loads. A public copy built without the registry has the engine's own shorter keys
+("1082000|enhanced|slots_left=0|ATT=9" against "...|ATT=9,MATT=0,ACC=0,CRIT=1"), so the card could not match its
+listings to the engine's versions. So the public copy is built only with the registry, and it records the registry's
+classifier version, in the file ("registry") and on every item ("rv", because a summary row's "ex" travels alone). The
+card uses an item only when rv is the version of the registry it loaded. test_only_without_registry exists for the
+offline tests of the engine's own keys; its output has rv null, which the card never uses.
 """
 import datetime
 import engine
@@ -122,8 +130,22 @@ def _value(e, k, lines, base):
     return o
 
 
-def public_view(doc):
+class RegistryRequired(ValueError):
+    pass
+
+
+def registry_version(doc, test_only_without_registry=False):
+    """the classifier version of the registry the engine ran with; refuses a document built without one"""
+    rv = ((doc or {}).get("registry") or {}).get("classifier_version") or None
+    if rv is None and not test_only_without_registry:
+        raise RegistryRequired("the public exact-stat copy needs thread 04's equipment registry (engine --registry); "
+                               "without it its version keys don't match the card's")
+    return rv
+
+
+def public_view(doc, test_only_without_registry=False):
     read_schema(doc)
+    rv = registry_version(doc, test_only_without_registry)
     items = {}
     for name, it in (doc.get("items") or {}).items():
         engine_keys = it.get("line_source") == "engine"
@@ -135,8 +157,9 @@ def public_view(doc):
         base = it.get("base") or {}
         stats = {k: [_value(e, k, lines, base) for e in s["values"]] for k, s in (it.get("stats") or {}).items()}
         for ln in lines: ln.pop("_engine", None)
-        items[name] = {"sv": ITEM_SV, "kind": it.get("kind"), "lines": lines, "stats": stats, "unread": it.get("unread", 0)}
+        items[name] = {"sv": ITEM_SV, "rv": rv, "kind": it.get("kind"), "lines": lines, "stats": stats, "unread": it.get("unread", 0)}
     return {"schema": SCHEMA_PUBLIC, "world": doc.get("world"), "built_day": _day(doc.get("built_at")),
+            "registry": {"classifier_version": rv},
             "window_days": doc.get("window_days"), "rules": doc.get("rules"), "items": items}
 
 
@@ -147,5 +170,7 @@ def past_hold(rows, now, hold_s=HOLD_S):
         if r.get("so") or fs <= now - hold_s: yield r
 
 
-def public_build(rows, itemdb, world, now, window_d=engine.WINDOW_D, registry=None, hold_s=HOLD_S):
-    return public_view(engine.build(list(past_hold(rows, now, hold_s)), itemdb, world, now, window_d, registry))
+def public_build(rows, itemdb, world, now, window_d=engine.WINDOW_D, registry=None, hold_s=HOLD_S, test_only_without_registry=False):
+    if registry is None and not test_only_without_registry:
+        raise RegistryRequired("public_build needs thread 04's equipment registry (see the module notes)")
+    return public_view(engine.build(list(past_hold(rows, now, hold_s)), itemdb, world, now, window_d, registry), test_only_without_registry)
