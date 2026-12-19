@@ -30,4 +30,4 @@ Rules the page keeps:
 - **Unknown is never 0.**
 - **Conflicts.** A conflict shows every value and picks no winner.
 - **Worked-out figures.** A worked-out figure is never rated above its weakest input.
-- **Prohibited-lineage links.** Links that thread 06 flags as prohibited lineage are hidden, and the page shows only a count.
+- **Every drop is shown (source policy of Dec 19).** Each drop says what kind of claim it is (Confirmed, Measured or Reported drop), its rate or "rate unknown", its confidence and its source. MeowDB is an approved research source; nothing is hidden because of where it came from.

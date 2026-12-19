@@ -9,11 +9,13 @@
 "use strict";
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
 const D = path.join(__dirname, "..", "data");
-const db = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(D, "gamedb/gamedb-current.json.gz"))));
+// the public layer when thread 06 provides one (what a public page would get), else the single Cycle 3 export
+const PUB = path.join(D, "gamedb/gamedb-public.json.gz"), DBFILE = fs.existsSync(PUB) ? PUB : path.join(D, "gamedb/gamedb-current.json.gz");
+const db = JSON.parse(zlib.gunzipSync(fs.readFileSync(DBFILE)));
 const hist = zlib.gunzipSync(fs.readFileSync(path.join(D, "gamedb/history.jsonl.gz"))).toString().split("\n").filter(Boolean).map(JSON.parse);
 const patches = JSON.parse(fs.readFileSync(path.join(D, "gamepatch.json"), "utf8")).patches;
 const market = { windia: JSON.parse(fs.readFileSync(path.join(D, "summary-windia.json"), "utf8")), zenith: JSON.parse(fs.readFileSync(path.join(D, "summary-zenith.json"), "utf8")) };
-if (db.schema !== "gamedb/0.1") throw new Error("expected gamedb/0.1, got " + db.schema);
+if (!/^gamedb\/0\./.test(db.schema)) throw new Error("expected gamedb/0.x, got " + db.schema);
 
 // the live site's address rules, so a record keeps today's URL (/monster/<slug>/, /quest/<slug>/, /item/<slug>/)
 const slug = s => String(s).toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "x";
@@ -94,6 +96,19 @@ for (const r of Object.values(E)) if (r.t === "map") {
 }
 
 const SRC = {}; for (const s of db.sources) SRC[s.id] = { name: s.name, kind: s.kind, url: s.url, licence: s.licence, approval: s.approval, notes: s.notes };
+// ---- source policy of Dec 19 (owner decisions G1-G3, Cycle 4): MeowDB is an approved research source and nothing is
+// hidden because of where it came from. Its records keep their own confidence (a drop with no rate stays "rate unknown",
+// unconfirmed stays unconfirmed); only the old "hide this" marks and the old wording go. Applied here until thread 06's
+// export carries the new policy itself; a source the export already marks approved is left alone.
+const POLICY = { "prohibited-lineage": "approved research source (owner, Dec 19)", "research-only": "approved research source (owner, Dec 19)" };
+const RENAME = { "legacy-reported-drops": "MeowDB: drops players reported, no rates (tools/drops_reported.json)",
+  "itemdb-carried-stats": "MeowDB: equipment stats carried in the item database (tools/itemdb)" };
+const OLDMARKS = new Set(["prohibited-lineage", "replace-from-approved-source", "research-only-source", "lineage-uncertain"]);
+let relabelled = 0;
+for (const [id, s] of Object.entries(SRC)) { if (POLICY[s.approval]) { s.approval = POLICY[s.approval]; relabelled++; } if (RENAME[id]) s.name = RENAME[id]; }
+const strip = fl => (fl || []).filter(x => !OLDMARKS.has(x));
+for (const x of X) x[6] = strip(x[6]);
+for (const r of Object.values(E)) for (const f of Object.values(r.f)) f[6] = strip(f[6]);
 SRC["market-windia"] = { name: "Club FM market scans, Windia (public summary after the members' hold)", kind: "observation", approval: "approved", notes: "as of " + mAt("windia") };
 SRC["market-zenith"] = { name: "Club FM market scans, Zenith (public summary after the members' hold)", kind: "observation", approval: "approved", notes: "as of " + mAt("zenith") };
 SRC["cfm-calc"] = { name: "Club FM calculation shown on the page", kind: "calculation", approval: "approved", notes: "never rated above its weakest input" };

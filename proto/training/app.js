@@ -120,7 +120,7 @@
   // ---------------------------------------------------------------- shared pieces
   function sprite(m) {
     var b = el("span", "sp"), init = (m.name || "?").slice(0, 1);
-    if (m.mob_id != null && !window.__PROTO_OFFLINE) { var im = new Image(); im.alt = ""; im.loading = "lazy"; im.src = LIVE_SPRITE + m.mob_id + ".gif"; im.onerror = function () { im.remove(); b.textContent = init; }; b.appendChild(im); } else b.textContent = init;
+    var inl = window.__PROTO_SPRITES; if (m.mob_id != null && (inl ? inl[m.mob_id] : !window.__PROTO_OFFLINE)) { var im = new Image(); im.alt = ""; im.loading = "lazy"; im.src = inl ? inl[m.mob_id] : LIVE_SPRITE + m.mob_id + ".gif"; im.onerror = function () { im.remove(); b.textContent = init; }; b.appendChild(im); } else b.textContent = init;
     return b;
   }
   function mobChips(x) {

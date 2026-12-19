@@ -12,7 +12,7 @@ const AXE = process.env.AXE || "/tmp/work/node_modules/axe-core/axe.min.js";
 
 // each fault: file, text to find, text to put instead. The check that should catch it is named after "->".
 const FAULTS = {
-  F1: ["app.js", 'function shown(l) { return l.flags.indexOf("prohibited-lineage") < 0; }', "function shown(l) { return true; }"],                                  // -> hidden-sources
+  F1: ["app.js", 'function dropKind(l) { var d = l.a.drop_status;', 'function dropKind(l) { return ""; var d = l.a.drop_status;'],                                  // -> drops-labelled
   F2: ["app.js", "if (v === null || v === undefined) return '<span class=\"unk\">Unknown</span>';", "if (v === null || v === undefined) return '0';"],              // -> unknown-not-zero
   F3: ["adapter.js", "function inc(k, rel) { return (IN[k] || [])", "function inc(k, rel) { return ([])"],                                                          // -> links-both-ways
   F4: ["adapter.js", "a[0] - b[0] || a[2].cash - b[2].cash || (b[2].deg > 0) - (a[2].deg > 0) || a[1] - b[1] ||", "a[0] - b[0] || a[1] - b[1] || -1 ||"],          // -> search-keyboard (two items named Red Potion: the one with the plain address must open)
@@ -62,7 +62,7 @@ const ok = (name, cond, info) => { if (cond) { passes++; console.log("ok - " + n
 
   // links-both-ways: for each shown link, the page at each end links to the other end (sampled across every relation)
   const bw = await p.evaluate(async () => {
-    const rels = {}; GI.keys().forEach(k => GI.out(k).forEach(l => { if (l.flags.indexOf("prohibited-lineage") >= 0) return; (rels[l.rel] = rels[l.rel] || []).push(l); }));
+    const rels = {}; GI.keys().forEach(k => GI.out(k).forEach(l => { (rels[l.rel] = rels[l.rel] || []).push(l); }));
     const bad = []; let n = 0;
     for (const rel of Object.keys(rels)) { const ls = rels[rel]; for (let j = 0; j < Math.min(6, ls.length); j++) { const l = ls[Math.floor(j * ls.length / 6)];
       for (const [here, there] of [[l.from, l.to], [l.to, l.from]]) { location.hash = "#/" + here.replace(":", "/"); await new Promise(res => setTimeout(res, 0));
@@ -72,11 +72,18 @@ const ok = (name, cond, info) => { if (cond) { passes++; console.log("ok - " + n
   });
   ok("links-both-ways (" + bw.n + " ends, " + bw.rels + " kinds of link)", bw.nbad === 0, JSON.stringify(bw.bad));
 
-  // hidden-sources: drops from the prohibited lineage are never linked; the page says how many are hidden
+  // drops-labelled (Cycle 4 policy): every drop is shown and linked, each says what kind of claim it is, and one with no
+  // published rate says "rate unknown", never a number; the section says how many have no rate
   await go(p, "#/monster/snail");
-  const hs = await p.evaluate(() => { const sec = document.getElementById("s-drops-out"); const hid = GI.out("monster:snail", "drops").filter(l => l.flags.indexOf("prohibited-lineage") >= 0);
-    return { linked: hid.filter(l => sec.querySelector('a[href="#/' + l.to.replace(":", "/") + '"]')).length, hid: hid.length, note: /(\d+) more drops are reported by a source that is being replaced/.exec(sec.textContent) }; });
-  ok("hidden-sources (Snail: " + hs.hid + " drops from the replaced source)", hs.hid > 0 && hs.linked === 0 && hs.note && +hs.note[1] === hs.hid, JSON.stringify(hs));
+  const dl = await p.evaluate(() => { const sec = document.getElementById("s-drops-out"); const all = GI.out("monster:snail", "drops");
+    const rows = [...sec.querySelectorAll("tbody tr")];
+    const unlinked = all.filter(l => !sec.querySelector('a[href="#/' + l.to.replace(":", "/") + '"]')).length;
+    const unlabelled = rows.filter(tr => !/^(Confirmed|Measured|Reported) drop/.test(tr.children[1].textContent.trim())).length;
+    const norate = all.filter(l => l.a.rate_pct == null || l.a.rate_status === "unknown").length;
+    const badrate = rows.filter(tr => /Reported drop/.test(tr.children[1].textContent) && !/rate unknown/.test(tr.children[1].textContent)).length;
+    const note = /The other (\d+) are known to drop/.exec(sec.textContent);
+    return { all: all.length, rows: rows.length, unlinked, unlabelled, norate, badrate, note: note && +note[1], reported: all.filter(l => l.conf === "PROVISIONAL").length }; });
+  ok("drops-labelled (Snail: " + dl.all + " drops, " + dl.reported + " reported with no rate, all shown with their kind)", dl.all > 0 && dl.reported > 0 && dl.rows === dl.all && dl.unlinked === 0 && dl.unlabelled === 0 && dl.badrate === 0 && dl.note === dl.norate, JSON.stringify(dl));
 
   // unknown-not-zero: a fact with no value reads Unknown, never 0 (every null fact on a sample of pages)
   const uz = await p.evaluate(async () => {

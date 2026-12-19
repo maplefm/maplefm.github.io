@@ -82,7 +82,7 @@
   function jobKey(id) { if (!JOBK) { JOBK = {}; GI.all("class").forEach(function (r) { var e = GI.get(r.k); JOBK[e.gid] = r.k; }); } return JOBK[id]; }
   function detail(col, l) {
     var p = l.a || {};
-    if (col === "rate") return p.rate_pct != null ? num(p.rate_pct) + "%" + tag(l.conf) : '<span class="unk">rate unknown</span>' + tag(l.conf);
+    if (col === "rate") return '<span class="dk">' + esc(dropKind(l)) + "</span> " + rateText(p) + tag(l.conf);
     if (col === "count") return p.count != null ? "×" + num(p.count) : "";
     if (col === "qty") return p.qty != null ? "×" + num(p.qty) : "";
     if (col === "price") return p.price != null ? '<span class="gold">' + num(p.price) + "</span>" : "";
@@ -92,8 +92,12 @@
     if (col && p[col] != null) return esc(p[col]);
     return tag(l.conf);
   }
-  // a link is shown as fact only when its source may be shown as fact (thread 06 flags the rest)
-  function shown(l) { return l.flags.indexOf("prohibited-lineage") < 0; }
+  // what kind of drop claim this is (owner's Cycle 4 section 9): a drop that is in the game's data, one players measured,
+  // or one players reported with no rate. Every drop is shown; its kind and confidence say how far to trust it.
+  // Thread 06's Cycle 4 export says it directly (drop_status, rate_status); older exports are read from the confidence.
+  function dropKind(l) { var d = l.a.drop_status; if (d) return d === "confirmed" ? "Confirmed drop" : d === "observed" ? "Measured drop" : "Reported drop";
+    return l.conf === "VERIFIED" || l.conf === "CORROBORATED" ? "Confirmed drop" : l.conf === "OBSERVED" ? "Measured drop" : "Reported drop"; }
+  function rateText(p) { if (p.rate_pct == null || p.rate_status === "unknown") return '<span class="unk">rate unknown</span>'; return (p.rate_status === "estimated" ? "≈" : "") + num(p.rate_pct) + "%"; }
 
   // ---- search box
   var TYPE = "", sel = -1, hits = [];
@@ -155,7 +159,7 @@
   function section(e, s, open) {
     var ls = s[1] === "out" ? GI.out(e.k, s[0]) : GI.inc(e.k, s[0]);
     if (!ls.length) return "";
-    var ok = ls.filter(shown), hid = ls.length - ok.length;
+    var ok = ls;
     var rows = ok.map(function (l) { var other = s[1] === "out" ? l.to : l.from; return [other, l]; });
     if (s[3] === "rate") rows.sort(function (x, y) { return ((y[1].a.rate_pct == null) - (x[1].a.rate_pct == null)) || (y[1].a.rate_pct || 0) - (x[1].a.rate_pct || 0); });
     else rows.sort(function (x, y) { return name(x[0]) < name(y[0]) ? -1 : 1; });
@@ -165,9 +169,10 @@
       var hint = other && (other.t === "skill" || dupName({ t: other.t, n: other.n })) ? preview({ k: r[0], t: other.t, n: other.n }) : "";
       return "<tr" + (i >= cap ? ' class="xtra" hidden' : "") + "><td>" + a(r[0]) + ' <small class="kind-s">' + esc(other ? GI.TYPES[other.t].one : "") + (hint ? " · " + esc(hint) : "") + '</small></td><td class="n">' + detail(s[3], r[1]) + "</td></tr>"; }).join("") + "</tbody></table>" : "";
     if (more) body += '<button type="button" class="more" data-more>Show all ' + rows.length + "</button>";
-    if (hid) body += '<p class="note">' + hid + " more " + (s[0] === "drops" ? "drops are" : "links are") + " reported by a source that is being replaced. They stay hidden until an approved source confirms them.</p>";
+    if (s[3] === "rate") { var nr = ok.filter(function (l) { return l.a.rate_pct == null || l.a.rate_status === "unknown"; }).length;
+      if (nr) body = '<p class="note">' + (ok.length - nr) + " of " + ok.length + " drops have a measured rate. The other " + nr + " are known to drop, but nobody has published how often, so money estimates count them as nothing.</p>" + body; }
     var id = "s-" + s[0] + "-" + s[1];
-    return '<details class="sec" id="' + id + '"' + (open ? " open" : "") + '><summary><span>' + esc(s[2]) + '</span><span class="n">' + ok.length + (hid ? " shown, " + hid + " hidden" : "") + "</span></summary><div class=\"body\">" + body + "</div></details>";
+    return '<details class="sec" id="' + id + '"' + (open ? " open" : "") + '><summary><span>' + esc(s[2]) + '</span><span class="n">' + ok.length + "</span></summary><div class=\"body\">" + body + "</div></details>";
   }
   function levelTable(e) {
     var ks = Object.keys(e.f).filter(function (k) { return k.indexOf("lv.") === 0; });
@@ -211,7 +216,7 @@
   function sources(e) {
     var used = {}, src = GI.sources();
     GI.facts(e).forEach(function (f) { used[f.src] = 1; });
-    GI.out(e.k).concat(GI.inc(e.k)).filter(shown).forEach(function (l) { used[l.src] = 1; });
+    GI.out(e.k).concat(GI.inc(e.k)).forEach(function (l) { used[l.src] = 1; });
     return '<p class="note"><b>Sources on this page:</b> ' + Object.keys(used).map(function (k) { var s = src[k] || { name: k }; return esc(s.name) + (s.licence ? " (" + esc(s.licence) + ")" : ""); }).join("; ") + ".</p>";
   }
   function page(k) {
