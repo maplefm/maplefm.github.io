@@ -179,7 +179,7 @@ a.mp:hover{border-color:var(--gw-acc)}.mp small{display:block;color:var(--gw-mut
 
 JS = r"""
 const E=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const fmt=n=>n>=1e6?(n/1e6).toFixed(1).replace(".0","")+"M":n>=1e5?Math.round(n/1000)+"K":n.toLocaleString();
+const fmt=n=>{n=+n||0;if(n>0&&n<10&&Math.round(n)!==n)return String(Math.round(n*100)/100);n=Math.round(n);const t=s=>s.indexOf(".")<0?s:s.replace(/0+$/,"").replace(/\.$/,"");return n>=999.5e6?t((n/1e9).toFixed(2))+"B":n>=999.5e3?t((n/1e6).toFixed(n>=9.95e6?1:2))+"M":n>=1e4?t((n/1e3).toFixed(n>=99.95e3?0:1))+"K":n.toLocaleString("en-US")};
 const ab=n=>n.split(" ").map(w=>w[0]).join("").slice(0,2);
 function skFail(img){const b=document.createElement("b");b.textContent=img.dataset.ab;img.replaceWith(b)}
 const ski=n=>{const id=D.sid[n];return`<span class="ski">${id?`<img src="${D.skimg(id)}" alt="" data-ab="${ab(n)}" onerror="skFail(this)">`:`<b>${ab(n)}</b>`}</span>`};

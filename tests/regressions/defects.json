@@ -1,0 +1,302 @@
+[
+ {
+  "id": "C4-QA005",
+  "cycle": 4,
+  "description": "Board redraws every scrolled row on each 20 s live update; phone scroll pass 3 up to 12% slow frames (behind PR 954's failed stability check). Defect still open; the check flakes about 1 in 56 runs.",
+  "where": "assets/board.js (live update redraw)",
+  "test": "tests/smooth-ux.cjs",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
+ },
+ {
+  "id": "C4-SMOKE-NAMES",
+  "cycle": 4,
+  "description": "Smoke job log printed real scanner names with credits (tests/daily-report.mjs and 5 other test files used real names).",
+  "where": "tests/*.mjs, tests/*.py fixtures",
+  "test": "tests/fixture-names.py",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
+ },
+ {
+  "id": "C4-PIPE-OLDSPAWNS",
+  "cycle": 4,
+  "description": "Patch pipeline planted fault 'old-spawns-forgotten' was not caught (17 of 19). Paired rules shown to cover it (fault F09 'spawn rows forgotten').",
+  "where": "tools/gamedb (patch pipeline)",
+  "test": "tools/gamedb/tests/faults.py",
+  "test_on_main": false,
+  "pr": 958,
+  "status": "guarded in PR 958"
+ },
+ {
+  "id": "C4-PIPE-NEIGHBOURS",
+  "cycle": 4,
+  "description": "Patch pipeline planted fault 'neighbour-pages-not-followed' was not caught (17 of 19). Fixed: planted fault F26.",
+  "where": "tools/gamedb (dependency model)",
+  "test": "tools/gamedb/tests/faults.py",
+  "test_on_main": false,
+  "pr": 958,
+  "status": "guarded in PR 958"
+ },
+ {
+  "id": "C5-PI-TOPGRADE",
+  "cycle": 5,
+  "description": "Reviewer: removing the top ATT price grade from the public copy while keeping the item typical left tools/priceintegrity.py at OK.",
+  "where": "tools/priceintegrity.py, tools/equipintegrity.py",
+  "test": "tests/equip-integrity.py",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
+ },
+ {
+  "id": "C5-OPEN-ENDED",
+  "cycle": 5,
+  "description": "194 equipment items (111 with ATT) priced in an open-ended '+N or more' grade, so exact high values have no price of their own.",
+  "where": "assets/board.js squeeze()",
+  "test": "tests/equip-integrity.py",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
+ },
+ {
+  "id": "C5-WG-HIDDEN",
+  "cycle": 5,
+  "description": "Work Gloves 9-15 ATT hidden from Price by stat and stat search: squeeze(list,3) merges grades and copies over 4x the merged middle are set aside (K1/K2).",
+  "where": "assets/board.js squeeze()/finish()",
+  "test": "tests/xsurface/xsurface.mjs",
+  "test_on_main": false,
+  "pr": 965,
+  "status": "known open (known.json)"
+ },
+ {
+  "id": "C5-SPOT-1000X",
+  "cycle": 5,
+  "description": "The 1,000x placeholder-price rule also applies to equipment, so real high-stat scrolled copies above the cutoff would be hidden.",
+  "where": "assets/board.js (~1503)",
+  "test": "tests/equip-integrity.py",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
+ },
+ {
+  "id": "C5-BLUEMOON",
+  "cycle": 5,
+  "description": "Two items share the name Blue Moon (earrings and a top); the board forces the name to the top and sets earring copies aside (E-3).",
+  "where": "assets/board.js SAMENAME",
+  "test": null,
+  "test_on_main": false,
+  "pr": null,
+  "status": "no test yet"
+ },
+ {
+  "id": "C5-ASK-AGE",
+  "cycle": 5,
+  "description": "snapshot.py keeps asks up to 7 days and sales up to 15 days, so older rare variants drop out of view.",
+  "where": "tools/snapshot.py",
+  "test": null,
+  "test_on_main": false,
+  "pr": null,
+  "status": "no test yet"
+ },
+ {
+  "id": "C6-A",
+  "cycle": 6,
+  "description": "Price formatter dropped meaningful trailing zeros (100,000,000 shown as 1M). Prototype only; production fmt()/short() checked clean over the full range.",
+  "where": "proto equip-model.js fmt(); assets/board.js fmt()/short()",
+  "test": "tests/xsurface/formatters.cjs",
+  "test_on_main": false,
+  "pr": 965,
+  "status": "guarded in PR 965"
+ },
+ {
+  "id": "C6-A-LABELS",
+  "cycle": 6,
+  "description": "Price labels and typed price filters: one formatting rule everywhere, typed values kept as typed (follow-up to finding A).",
+  "where": "assets/board.js price labels",
+  "test": "tests/price-format-audit.cjs",
+  "test_on_main": false,
+  "pr": 964,
+  "status": "guarded in PR 964"
+ },
+ {
+  "id": "C6-B",
+  "cycle": 6,
+  "description": "One seller's three sales gave a 'sold' middle price in the JS view while the Python engine withheld it.",
+  "where": "assets/equip-evidence.js vs tools/equipprice",
+  "test": "tools/equipprice/tests/test_vectors.py",
+  "test_on_main": false,
+  "pr": 960,
+  "status": "guarded in PR 960"
+ },
+ {
+  "id": "C6-C",
+  "cycle": 6,
+  "description": "A sale with no seller identity counted as a second independent seller.",
+  "where": "tools/equipprice engine, assets/equip-evidence.js",
+  "test": "tools/equipprice/tests/test_vectors.py",
+  "test_on_main": false,
+  "pr": 960,
+  "status": "guarded in PR 960"
+ },
+ {
+  "id": "C6-D",
+  "cycle": 6,
+  "description": "Unknown attack on a partial read became 0 ATT.",
+  "where": "proto equip-model.js; assets/equip-view.js; registry classify()",
+  "test": "tests/equip-view-rc.cjs",
+  "test_on_main": false,
+  "pr": 969,
+  "status": "guarded in PR 969"
+ },
+ {
+  "id": "C6-E",
+  "cycle": 6,
+  "description": "Future-dated sales accepted into current prices; negative quantity gave a negative estimate (and other invalid inputs).",
+  "where": "tools/equipprice engine",
+  "test": "tools/equipprice/tests/test_engine.py",
+  "test_on_main": false,
+  "pr": 960,
+  "status": "guarded in PR 960"
+ },
+ {
+  "id": "C6-F",
+  "cycle": 6,
+  "description": "Equal ATT with different slots left grouped as one 'exact' comparison.",
+  "where": "proto fallback calculator; assets/equip-view.js",
+  "test": "tests/equip-view-rc.cjs",
+  "test_on_main": false,
+  "pr": 969,
+  "status": "guarded in PR 969"
+ },
+ {
+  "id": "C6-X7C",
+  "cycle": 6,
+  "description": "Board data-load rule nulls stats when glove ATT is over 3 per used slot, but Chaos scrolls give +4, so real 16-20 ATT (26-40 MATT) gloves lose their stats and pricing.",
+  "where": "assets/board.js (~3131)",
+  "test": "tests/xsurface/xsurface.mjs",
+  "test_on_main": false,
+  "pr": 965,
+  "status": "known open (known.json)"
+ },
+ {
+  "id": "C6-X7C-RC",
+  "cycle": 6,
+  "description": "Release-candidate form of the same load rule checked against the verified scroll table.",
+  "where": "assets/board.js (RC)",
+  "test": "tests/board-load-setaside-rc.cjs",
+  "test_on_main": false,
+  "pr": 969,
+  "status": "guarded in PR 969"
+ },
+ {
+  "id": "C6-SELLER-NORM",
+  "cycle": 6,
+  "description": "Python engine and site copy normalised seller names differently (e.g. sharp s vs SS, control characters): 12 of 400 random cases disagreed.",
+  "where": "tools/equipprice, assets/equip-evidence.js",
+  "test": "tools/equipprice/tests/vectors.cjs",
+  "test_on_main": false,
+  "pr": 960,
+  "status": "guarded in PR 960"
+ },
+ {
+  "id": "C6-K23",
+  "cycle": 6,
+  "description": "Most sales dropped from the live store within hours: tools/inbox.py trim_day cap of 40,000 rows a day (73% of Windia equipment sales gone).",
+  "where": "tools/inbox.py trim_day()",
+  "test": "tools/salesledger/tests/test_hook.py",
+  "test_on_main": false,
+  "pr": 967,
+  "status": "guarded in PR 967"
+ },
+ {
+  "id": "C6-S2",
+  "cycle": 6,
+  "description": "A public test file listed the owner's old usernames as admin ids.",
+  "where": "tests/admin-gate.mjs",
+  "test": "tests/fixture-names.py",
+  "test_on_main": true,
+  "pr": 973,
+  "status": "guarded in PR 973"
+ },
+ {
+  "id": "C6-P7",
+  "cycle": 6,
+  "description": "A real off-ladder install tag left in public board.js.",
+  "where": "assets/board.js OFF_LADDER",
+  "test": "tests/off-ladder.cjs",
+  "test_on_main": false,
+  "pr": 973,
+  "status": "guarded in PR 973"
+ },
+ {
+  "id": "C6-ISLAND-UX-FLAKE",
+  "cycle": 6,
+  "description": "tests/maple-island-ux.cjs timed out once (15 s) in its 'show more rows' loop (desktop Bowman 14); passed on rerun. Possible timing weakness.",
+  "where": "tests/maple-island-ux.cjs",
+  "test": null,
+  "test_on_main": false,
+  "pr": null,
+  "status": "no test yet"
+ },
+ {
+  "id": "C7-G",
+  "cycle": 7,
+  "description": "Ledger hook skips arrivals at or before a per-scanner arrival-time mark, so distinct same-second and late arrivals are dropped.",
+  "where": "tools/salesledger/hook.py PumpHook.see()",
+  "test": null,
+  "test_on_main": false,
+  "pr": 967,
+  "status": "no test yet"
+ },
+ {
+  "id": "C7-H",
+  "cycle": 7,
+  "description": "Sale count depends on arrival order (sold, relisted, sold again gives 2 in order, 1 otherwise).",
+  "where": "tools/salesledger/ledger.py, hook.py",
+  "test": null,
+  "test_on_main": false,
+  "pr": 966,
+  "status": "no test yet"
+ },
+ {
+  "id": "C7-I",
+  "cycle": 7,
+  "description": "Scan vault skips a day when the record count is unchanged (corrected sold marker lost; deleted file not recreated); completeness may check the wrong index.",
+  "where": "tools/scanvault.py save_sightings()",
+  "test": null,
+  "test_on_main": false,
+  "pr": 968,
+  "status": "no test yet"
+ },
+ {
+  "id": "C7-J",
+  "cycle": 7,
+  "description": "Public exact-stat export drops slot distinctions; the card shows a pooled 30.5M as an exact estimate.",
+  "where": "tools/equipprice/public.py; assets/equip-view.js",
+  "test": null,
+  "test_on_main": false,
+  "pr": 960,
+  "status": "no test yet"
+ },
+ {
+  "id": "C7-K",
+  "cycle": 7,
+  "description": "PR 969 and PR 964 conflict in board.min.js and index.html; combined release not tested.",
+  "where": "assets/board.min.js, index.html",
+  "test": null,
+  "test_on_main": false,
+  "pr": 971,
+  "status": "no test yet"
+ },
+ {
+  "id": "C7-REUSED-KEY",
+  "cycle": 7,
+  "description": "Intake keeps only the last upload when a scanner reuses an upload key (id, seq) with new content: 258 sold rows lost Dec 4-19 (found by the M9 check).",
+  "where": "tools/inbox.py payloads()",
+  "test": null,
+  "test_on_main": false,
+  "pr": null,
+  "status": "no test yet"
+ }
+]

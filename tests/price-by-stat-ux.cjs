@@ -16,7 +16,7 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" })); await local(ctx);
 
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  await p.goto("https://maplefm.gg/?pbsdebug=1&pbsfresh=1#item=Work%20Gloves", { waitUntil: "domcontentloaded", timeout: 90000 });
+  await p.goto("https://maplefm.gg/?equip=old&pbsdebug=1&pbsfresh=1#item=Work%20Gloves", { waitUntil: "domcontentloaded", timeout: 90000 });
   await p.waitForFunction(() => document.querySelector("#ip .wtb"), null, { timeout: 180000 });
   // hidden until its button is tapped (Nov 30 2026); every card opens on Where to buy
   ok("Price by stat hidden when the card opens", !(await p.evaluate(() => document.querySelector("#ip .pbstat"))));
