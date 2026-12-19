@@ -17,7 +17,8 @@ const VIEWS = {
 const TYPES = { html: "text/html", js: "application/javascript", mjs: "application/javascript", css: "text/css", json: "application/json", svg: "image/svg+xml", png: "image/png", gif: "image/gif", jpg: "image/jpeg", webp: "image/webp", ico: "image/x-icon", txt: "text/plain", xml: "application/xml", woff2: "font/woff2" };
 const FONTS = path.join(__dirname, "..", "..", "proto", "training", "fonts");   // the same Inter and Outfit files Google Fonts serves (OFL)
 const BLANK = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN89+5dPQAI1gN0rFbCzQAAAABJRU5ErkJggg==", "base64");
-const STILL = "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}";
+// QA_MOTION=1 keeps the site's own animations (journeys that wait for a transition to end must not be judged without it)
+const STILL = process.env.QA_MOTION ? "*{caret-color:transparent!important}" : "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}";
 // SITE_OVERLAY: a folder whose files take the place of the checkout's (planted faults use it; the checkout is never edited)
 const OVER = process.env.SITE_OVERLAY ? path.resolve(process.env.SITE_OVERLAY) : null;
 function local(u) {
@@ -32,7 +33,7 @@ async function start(opts) {
   opts = opts || {};
   const browser = await pw.chromium.launch(); const outside = {}, missing = [], notInPack = new Set();
   async function context(view) {
-    const ctx = await browser.newContext(Object.assign({ serviceWorkers: "block", reducedMotion: "reduce", locale: "en-US", timezoneId: "America/New_York" }, VIEWS[view] || VIEWS.desktop));
+    const ctx = await browser.newContext(Object.assign({ serviceWorkers: "block", reducedMotion: process.env.QA_MOTION ? "no-preference" : "reduce", locale: "en-US", timezoneId: "America/New_York" }, VIEWS[view] || VIEWS.desktop));
     // order matters: Playwright tries the last route first, so the catch-all goes in before the fixture's data routes
     await ctx.route("**/*", (r) => {
       const u = r.request().url(), h = new URL(u).host;
