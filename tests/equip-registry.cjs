@@ -79,6 +79,26 @@ ok(r.stats.DEX === 0 && hat.valued_by_class.Bowman.indexOf("DEX") > -1, "its val
 r = cls(hat, { stats: Object.assign({ DEX: 3 }, hat.base), slots_left: hat.slots, tooltip_complete: true });
 ok(r.flags.indexOf("stat_this_item_cannot_have:DEX") > -1, "a real DEX value on a hat without DEX is still flagged");
 
+// 4b. Cycle 6 finding D: a missing stat never becomes 0 unless the read is truly complete and the item can be at 0
+r = cls(wg, { stats: { WDEF: 6 }, slots_left: null, tooltip_complete: true });
+ok(r.stats.ATT === null && r.stats.CRIT === null, "reviewer case: WDEF 6 only, no slots line, caller says complete -> ATT and CRIT unknown (got ATT " + r.stats.ATT + ")");
+r = cls(wg, { stats: { WDEF: 6 }, slots_left: null });
+ok(r.stats.ATT === null && r.condition === "unknown", "reviewer case without the flag: ATT unknown, condition unknown");
+r = cls(wg, { stats: { ATT: 9, CRIT: 1 }, slots_left: 0, tooltip_complete: true });
+ok(r.stats.WDEF === null && r.flags.indexOf("base_line_missing:WDEF") > -1, "complete read missing WDEF (base 6 cannot roll to 0): unknown + flagged, not 0");
+ok(r.flags.every(f => f.indexOf("outside_natural_roll:WDEF") < 0), "a missing WDEF line is not reported as a WDEF of 0 outside the roll");
+r = cls(wg, { stats: { ATT: 9, WDEF: 6 }, slots_left: 0, tooltip_complete: true });
+ok(r.stats.CRIT === 0 && r.flags.length === 0, "complete read missing CRIT (base 1 can roll to 0): 0, no flag");
+Object.values(R.items).forEach(it => {
+  const STATS = E.STATS || ["STR", "DEX", "INT", "LUK", "ATT", "MATT", "WDEF", "MDEF", "ACC", "AVOID", "SPEED", "JUMP", "HP", "MP", "CRIT", "CRITDMG"];
+  const first = Object.keys(it.base)[0]; if (!first) return;
+  const st = {}; st[first] = it.base[first];
+  [{ stats: st, slots_left: null }, { stats: st, slots_left: null, tooltip_complete: true }].forEach(o => {
+    const x = cls(it, o);
+    Object.keys(x.stats).forEach(k => { if (k !== first) ok(x.stats[k] === null, it.name + " partial read: " + k + " unknown, not " + x.stats[k]); });
+  });
+});
+
 // 5. no single universal stat: the stats that matter depend on class and slot
 const ear = Object.values(R.items).find(i => i.category === "Earrings" && i.classes.length >= 5);
 ok(ear && ear.valued_by_class.Warrior[0] === "STR" && ear.valued_by_class.Magician[0] === "INT" && ear.valued_by_class.Thief[0] === "LUK" && ear.valued_by_class.Bowman[0] === "DEX", "earrings: each class's own main stat first");
@@ -129,6 +149,8 @@ if (R.ambiguous_names && R.ambiguous_names["Blue Moon"]) {
 const cases = [];
 for (let a = 0; a <= 25; a++) cases.push({ id: wg.id, obs: { stats: { ATT: a, CRIT: 1, WDEF: 6 }, slots_left: 0, tooltip_complete: true } });
 [[null, 0], [9, null], [9, 2], [4, 9], [3, 5]].forEach(p => cases.push({ id: wg.id, obs: { stats: { ATT: p[0], CRIT: 1 }, slots_left: p[1] } }));
+[[null, true], [0, true], [2, true], [null, false]].forEach(p => cases.push({ id: wg.id, obs: { stats: { WDEF: 6 }, slots_left: p[0], tooltip_complete: p[1] } }));
+cases.push({ id: wg.id, obs: { stats: { ATT: 9, CRIT: 1 }, slots_left: 0, tooltip_complete: true } });
 Object.values(R.items).forEach(it => {
   const st = {}; Object.keys(it.base).forEach(k => st[k] = it.base[k] + 1);
   cases.push({ id: it.id, obs: { stats: st, slots_left: it.slots, tooltip_complete: true } });

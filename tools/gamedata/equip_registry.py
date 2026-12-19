@@ -414,6 +414,10 @@ def classify(rec, cat_rec, obs):
     A stat missing from "stats" is 0 only when the whole tooltip was read (tooltip_complete: the reader reached the
     Remaining Enhancements line, and the game shows no line for a stat at 0). Otherwise it is unknown. A stat given as
     None was seen but not read, and stays unknown either way.
+    Cycle 6 finding D hardening: tooltip_complete counts only when slots_left was read too (that line comes last, so a
+    read without it is partial whatever the caller says). On a complete read, a missing line for a stat the item has a
+    base value for is 0 only if a natural roll can take it to 0; otherwise it is unknown and flagged base_line_missing
+    (a misread line, not a zero).
     Nothing is dropped, clipped or grouped: a value above the computed ceiling or outside the scroll table is kept and
     flagged. A stat that was not read stays None. Slots not read leave the condition unknown, never clean."""
     base, slots = rec.get("base", {}), rec.get("slots")
@@ -436,8 +440,12 @@ def classify(rec, cat_rec, obs):
                 valued.append(k)
     keys = [k for k in STATS if k in base or k in rec.get("scrollable_stats", []) or k in valued or k in got]
     out_stats, natural, gain = {}, {}, {}
+    complete = bool(obs.get("tooltip_complete")) and sl is not None
     for k in keys:
-        v = got.get(k) if k in got else (0 if obs.get("tooltip_complete") else None)
+        v = got.get(k) if k in got else (0 if complete else None)
+        if k not in got and complete and base.get(k, 0) - nat_range(base.get(k, 0)) > 0:
+            flags.append("base_line_missing:" + k)
+            v = None
         if v is None:
             out_stats[k] = None
             if k in valued or k in base:

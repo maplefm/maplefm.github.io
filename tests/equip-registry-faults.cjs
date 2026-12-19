@@ -10,7 +10,10 @@ const FAULTS = [
   ["attack capped at 8 (the Work Gloves symptom)", "js", "stats[k] = v;", "if (k === \"ATT\" && v > 8) v = 8; stats[k] = v;", "kept exactly"],
   ["+4 and above folded into one '4+' group", "js", "return k + \"=\" + (stats[k] == null ? \"?\" : stats[k]);", "return k + \"=\" + (stats[k] == null ? \"?\" : stats[k] >= 4 ? \"4+\" : stats[k]);", "different variants"],
   ["two-digit stat read as its last digit", "js", "stats[k] = v;", "if (v >= 10) v = v % 10; stats[k] = v;", "differs from"],
-  ["unknown stat becomes 0", "js", "var v = k in got ? got[k] : (obs && obs.tooltip_complete ? 0 : null);", "var v = k in got ? (got[k] == null ? 0 : got[k]) : 0;", "unknown"],
+  ["unknown stat becomes 0", "js", "var v = k in got ? got[k] : (complete ? 0 : null);", "var v = k in got ? (got[k] == null ? 0 : got[k]) : 0;", "unknown"],
+  ["finding D: caller's 'complete' trusted without the slots line", "js", "var complete = !!(obs && obs.tooltip_complete) && sl !== null;", "var complete = !!(obs && obs.tooltip_complete);", "reviewer case: WDEF 6 only"],
+  ["finding D: a missing base-stat line read as 0", "js", "if (!(k in got) && complete && (base[k] || 0) - natRange(base[k] || 0) > 0) {", "if (false) {", "not 0"],
+  ["finding D: Python trusts 'complete' without the slots line", "pyc", "    complete = bool(obs.get(\"tooltip_complete\")) and sl is not None", "    complete = bool(obs.get(\"tooltip_complete\"))", "same in JS and Python"],
   ["unread slots treated as clean", "js", "if (used === null) cond = \"unknown\";", "if (used === null) cond = \"clean\";", "never clean"],
   ["copies above the ceiling dropped", "js", "if (cv !== null && cv !== undefined && v > cv) flags.push(\"above_computed_ceiling:\" + k);", "if (cv !== null && cv !== undefined && v > cv) { stats[k] = null; unknown.push(k); return; }", "kept exactly"],
   ["roll band capped at 4 instead of 5", "py", "return min(base // 10 + 1, 5) if base and base > 0 else 0", "return min(base // 10 + 1, 4) if base and base > 0 else 0", "roll band"],
@@ -23,7 +26,7 @@ const FAULTS = [
   ["a shared name resolved to the first item with it", "js", "return { name: name, candidates: keep.map(", "keep = scored.slice(0, 1); return { name: name, candidates: keep.map(", "resolves to the top"],
   ["different items with one name merged into one price", "js", "var same = keep.length > 1 && keep.every(", "var same = keep.length > 1 || keep.every(", "never gets a shared price id"],
   ["zeros from a complete read flagged (thread 02's false alarm)", "js", "{ if (v !== 0) flags.push(\"stat_this_item_cannot_have:\" + k); return; }", "{ flags.push(\"stat_this_item_cannot_have:\" + k); return; }", "no flags"],
-  ["JS and Python disagree (Python unknown becomes 0)", "pyc", "        v = got.get(k) if k in got else (0 if obs.get(\"tooltip_complete\") else None)", "        v = got.get(k) if k in got else 0", "same in JS and Python"],
+  ["JS and Python disagree (Python unknown becomes 0)", "pyc", "        v = got.get(k) if k in got else (0 if complete else None)", "        v = got.get(k) if k in got else 0", "same in JS and Python"],
 ];
 let caught = 0, missed = 0;
 for (const [name, kind, find, repl, expect] of FAULTS) {

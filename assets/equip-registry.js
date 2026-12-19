@@ -40,8 +40,12 @@
     var scr = rec.scrollable_stats || [];
     var keys = STATS.filter(function (k) { return k in base || scr.indexOf(k) > -1 || valued.indexOf(k) > -1 || k in got; });
     var stats = {}, natural = {}, gain = {};
+    // finding D (Cycle 6): a read is complete only if the slots line (the last line) was read too; on a complete read a
+    // missing line is 0 only where the item can roll to 0, otherwise it is unknown and flagged base_line_missing
+    var complete = !!(obs && obs.tooltip_complete) && sl !== null;
     keys.forEach(function (k) {
-      var v = k in got ? got[k] : (obs && obs.tooltip_complete ? 0 : null);
+      var v = k in got ? got[k] : (complete ? 0 : null);
+      if (!(k in got) && complete && (base[k] || 0) - natRange(base[k] || 0) > 0) { flags.push("base_line_missing:" + k); v = null; }
       if (v === null || v === undefined) { stats[k] = null; if (valued.indexOf(k) > -1 || k in base) unknown.push(k); return; }
       if (!isInt(v)) { flags.push("not_a_number:" + k); stats[k] = null; unknown.push(k); return; }
       stats[k] = v;
