@@ -100,6 +100,66 @@ class Separation(unittest.TestCase):
         self.assertEqual({s["id"] for s in doc["sources"]}, used)
 
 
+class ExportGuards(unittest.TestCase):
+    """the export's own guards, each tested on a copy of the database with one deliberately bad row
+    (thread 02's separation faults, Cycle 4: held edges, private or superseded public_fact, empty confidence, licence hold)"""
+
+    def _copy(self):
+        d = tempfile.mkdtemp(dir=T["dir"]); p = os.path.join(d, "g.sqlite")
+        src = sqlite3.connect(os.path.join(T["priv"], "gamedb.sqlite")); dst = sqlite3.connect(p); src.backup(dst); src.close()
+        return d, dst
+
+    def _export(self, c, d, **kw):
+        out = os.path.join(d, "pub.json.gz"); public.export(c, out, {"built_at": "2026-12-19T00:00:00Z"}, **kw)
+        return json.load(gzip.open(out, "rt"))
+
+    def test_held_edge_is_not_exported(self):
+        d, c = self._copy()
+        r = c.execute("SELECT rel_id, type, src, dst FROM relation r JOIN source s USING (source_id) "
+                      "WHERE r.status='current' AND s.public_ok=1 AND r.source_id NOT IN ('itemdb-carried-stats','legacy-reported-drops') "
+                      "ORDER BY rel_id LIMIT 1").fetchone()
+        key = tuple(r[1:])
+        self.assertIn(key, {(e["t"], e["s"], e["d"]) for e in self._export(c, d)["edges"]})
+        for st in ("held", "quarantined", "superseded"):
+            c.execute("UPDATE relation SET status=? WHERE rel_id=?", (st, r[0]))
+            self.assertNotIn(key, {(e["t"], e["s"], e["d"]) for e in self._export(c, d)["edges"]}, f"a {st} edge was exported")
+
+    def test_private_public_fact_is_not_exported(self):
+        d, c = self._copy()
+        pf = c.execute("SELECT fact_id FROM fact WHERE entity_id='mob:4' AND attr='hp' AND source_id='wzdump-classic'").fetchone()[0]
+        c.execute("UPDATE validated SET public_fact=? WHERE entity_id='mob:4' AND attr='hp'", (pf,))
+        doc = self._export(c, d)
+        self.assertNotIn("hp", doc["entities"].get("mob:4", {}).get("facts", {}), "a private value reached the export through public_fact")
+        self.assertNotIn(str(CANARY_HP), json.dumps(doc))
+
+    def test_superseded_public_fact_is_not_exported(self):
+        d, c = self._copy()
+        eid, attr, fid = c.execute("SELECT v.entity_id, v.attr, v.public_fact FROM validated v JOIN fact f ON f.fact_id=v.public_fact "
+                                   "JOIN source s ON s.source_id=f.source_id WHERE s.public_ok=1 AND f.source_id NOT IN "
+                                   "('itemdb-carried-stats','legacy-reported-drops') ORDER BY v.entity_id LIMIT 1").fetchone()
+        self.assertIn(attr, self._export(c, d)["entities"][eid]["facts"])
+        c.execute("UPDATE fact SET status='superseded' WHERE fact_id=?", (fid,))
+        self.assertNotIn(attr, self._export(c, d)["entities"].get(eid, {}).get("facts", {}), "a superseded value was exported")
+
+    def test_empty_confidence_is_unknown_never_zero(self):
+        d, c = self._copy()
+        eid, attr = c.execute("SELECT v.entity_id, v.attr FROM validated v JOIN fact f ON f.fact_id=v.public_fact JOIN source s ON "
+                              "s.source_id=f.source_id WHERE s.public_ok=1 AND f.source_id NOT IN ('itemdb-carried-stats','legacy-reported-drops') "
+                              "AND v.chosen_fact=v.public_fact ORDER BY v.entity_id LIMIT 1").fetchone()
+        c.execute("UPDATE validated SET confidence='' WHERE entity_id=? AND attr=?", (eid, attr))   # NOT NULL forbids null; '' is the reachable falsy value
+        self.assertEqual(self._export(c, d)["entities"][eid]["facts"][attr]["conf"], "UNKNOWN")
+
+    def test_licence_hold_keeps_meowdb_lineage_out_of_export(self):
+        doc = load_public(T["priv"])
+        used = {r["src"] for e in doc["entities"].values() for r in e["facts"].values()} | {e["src"] for e in doc["edges"]}
+        self.assertFalse(used & public.EXPORT_HOLD, "held sources reached the bulk export")
+        self.assertTrue(public.EXPORT_HOLD <= {s for (s,) in T["c1"].execute("SELECT source_id FROM source WHERE public_ok=1")},
+                        "the hold must name sources the site may still show")
+        d, c = self._copy()
+        freed = self._export(c, d, hold=set())
+        self.assertTrue({e["src"] for e in freed["edges"]} & public.EXPORT_HOLD, "lifting the hold should export them (test is live)")
+
+
 class Validated(unittest.TestCase):
     def _db(self, name):
         d = os.path.join(T["dir"], name); os.makedirs(d, exist_ok=True)

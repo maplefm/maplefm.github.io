@@ -7,6 +7,11 @@ Never in the public export (checked by tests/test_gamedb.py, Separation):
 - evidence: observation rows, locators, hashes, file names, acquisition notes, flags, internal notes;
 - source details beyond a public name and the required credit (no URLs of private sources, no licence notes).
 When better private evidence disagrees with the public value, the public record says only "review": true.
+
+EXPORT_HOLD: sources whose values the site may show (single facts, credited) but whose terms do not yet clearly allow
+them in a bulk machine-readable dataset. MeowDB's reuse terms allow single facts with credit and a page link; rebuilding a
+dataset needs its written permission. Until the owner confirms the permission covers this export, these stay out of it.
+The site's own pages are unchanged by this (deps.View still reads them).
 """
 import gzip, json
 
@@ -20,9 +25,13 @@ EDGE_PROPS = {"count", "rate_pct", "drop_status", "rate_status", "price", "town"
               "kind", "fare"}
 
 
-def export(c, path, info):
+EXPORT_HOLD = {"itemdb-carried-stats", "legacy-reported-drops"}
+UNKNOWN_CONF = "UNKNOWN"
+
+
+def export(c, path, info, hold=EXPORT_HOLD):
     srcs = {s: (n, pub, credit) for s, n, pub, credit in c.execute("SELECT source_id, name, public_ok, attribution FROM source")}
-    pub_src = {s for s, (_, p, _) in srcs.items() if p == 1}
+    pub_src = {s for s, (_, p, _) in srcs.items() if p == 1 and s not in hold}
     ents, used = {}, set()
     rows = c.execute("SELECT v.entity_id, v.attr, v.confidence, v.public_note, f.value_json, f.source_id, f.game_version, f.confidence, "
                      "v.chosen_fact = v.public_fact FROM validated v JOIN fact f ON f.fact_id = v.public_fact "
@@ -32,7 +41,8 @@ def export(c, path, info):
         if src not in pub_src: continue
         t, g, n, st = meta[eid]
         e = ents.setdefault(eid, {"type": t, "game_id": g, "name": n, "status": st, "facts": {}})
-        rec = {"v": None if vj is None else json.loads(vj), "conf": vconf if is_best else fconf, "src": src, "ver": ver}
+        conf = vconf if is_best else fconf
+        rec = {"v": None if vj is None else json.loads(vj), "conf": conf if conf else UNKNOWN_CONF, "src": src, "ver": ver}
         if note: rec["review"] = True
         e["facts"][attr] = rec
         used.add(src)
@@ -40,7 +50,7 @@ def export(c, path, info):
     for t, s, d, pj, src, ver, conf in c.execute("SELECT type, src, dst, props_json, source_id, game_version, confidence FROM relation "
                                                  "WHERE status='current' ORDER BY rel_id"):
         if src not in pub_src: continue
-        e = {"t": t, "s": s, "d": d, "conf": conf, "src": src, "ver": ver}
+        e = {"t": t, "s": s, "d": d, "conf": conf if conf else UNKNOWN_CONF, "src": src, "ver": ver}
         p = {k: v for k, v in (json.loads(pj) if pj else {}).items() if k in EDGE_PROPS}
         if p: e["p"] = p
         edges.append(e); used.add(src)
@@ -56,6 +66,7 @@ def export(c, path, info):
     with gzip.open(path, "wt", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     return {"entities": len(ents), "facts": sum(len(e["facts"]) for e in ents.values()), "edges": len(edges),
+            "held_sources": sorted(hold & {s for s, (_, p, _) in srcs.items() if p == 1}),
             "review_marked": sum(1 for e in ents.values() for r in e["facts"].values() if r.get("review"))}
 
 
