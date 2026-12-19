@@ -394,7 +394,14 @@ def derived_salt(env=os.environ):
     return hmac.new(key.encode(), SALT_LABEL, hashlib.sha256).hexdigest() if key else None
 
 
+OFF_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "OFF")
+
+
 def from_env(now=None):
+    """None (ledger off) unless SALES_LEDGER_DIR and SALES_LEDGER_SALT are set, and always None while the file
+    tools/salesledger/OFF exists: the pump re-reads main's tools every pass, so committing that file turns the ledger
+    off at the next pass without restarting the pump (the job's environment only changes when a new job starts)."""
+    if os.path.exists(OFF_FILE): return None
     root, salt = os.environ.get("SALES_LEDGER_DIR"), os.environ.get("SALES_LEDGER_SALT")
     if salt == "derive": salt = derived_salt()
     try: budget = float(os.environ["SALES_LEDGER_PASS_SECONDS"]) if os.environ.get("SALES_LEDGER_PASS_SECONDS") else None

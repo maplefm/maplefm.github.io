@@ -562,3 +562,13 @@ class DerivedSalt(unittest.TestCase):
             g = hook.from_env(T0)
             self.assertIsNotNone(g.hook); self.assertEqual(g.hook.salt, a)
             os.environ.pop("INBOX_KEY", None)
+
+
+class KillSwitch(unittest.TestCase):
+    def test_off_file_turns_the_ledger_off_whatever_the_environment(self):
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d, True)
+        with mock.patch.dict(os.environ, {"SALES_LEDGER_DIR": d, "SALES_LEDGER_SALT": "salt"}):
+            self.assertIsNotNone(hook.from_env(T0))
+            off = os.path.join(d, "OFF"); open(off, "w").close()
+            with mock.patch.object(hook, "OFF_FILE", off):
+                self.assertIsNone(hook.from_env(T0))
