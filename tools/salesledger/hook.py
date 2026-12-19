@@ -32,6 +32,17 @@ its upload-id lines (pass number above the checkpoint's) are dropped, and a work
 from the day files. Its uploads are still in the Worker, so they are simply fed again. After 5 nothing is redone.
 The working memory is trusted only when its stamp equals the checkpoint's for that world, so a cache that is ahead of
 the store (a pass whose push was lost and reset away), behind it, or missing is rebuilt, never believed.
+What the ledger is given for each row (defect X, Cycle 7). The ledger counts a sighting at the row's "t" and nothing
+else (ledger.Ledger.see: the observation time; fs and ss are not read). In a cleaned row (inbox.py clean_row) "t" is
+the scanner's own capture time of THIS sighting: FM Watcher stamps each shop row with the last time it read that
+listing (scan/py/watcher.py, o["last"]), the partner tool's rows carry the second the Worker received them; clean_row
+keeps it only inside the kept window and never later than the pass. inbox.py's "fs"/"ss" are the pump's bookkeeping,
+not observations: "ss" is copied from an already-stored row of the same listing identity (also through an open row),
+so after sold, relisted, sold again the second sale carries the first sale's "ss". The hook therefore gives the ledger
+the row without fs/ss and with t = the row's own "t", or, for a row that carries none (or one clean_row turned away),
+the upload's arrival at the Worker (the time of this upload, never of an earlier one); a row with neither is skipped
+by the ledger and counted. Nothing inbox.py stores or publishes changes: the hook works on its own copy of the row.
+
 Committed with the day files: checkpoint.json, uploads/, quarantine/, ledger-errors.json. state.sqlite is a cache;
 with SALES_LEDGER_CACHE set it lives there (copied into the store for the pass, copied back and removed after).
 """
@@ -96,6 +107,19 @@ def _stamp(p):
     except sqlite3.Error:
         return None
     return r[0] if r else None
+
+
+def observed(row, h, arr):
+    """what the ledger is given for one row: this sighting's own time as t, never inbox.py's carried fs/ss (module
+    notes, defect X). A copy: the row inbox.py stores is not touched."""
+    o = {k: v for k, v in row.items() if k not in ("fs", "ss")}
+    t = row.get("t")
+    if not (isinstance(t, int) and not isinstance(t, bool) and t > 0):
+        t = arr if isinstance(arr, int) and not isinstance(arr, bool) and arr > 0 else None
+    if t is None: o.pop("t", None)
+    else: o["t"] = t
+    o["src"] = h
+    return o
 
 
 class PumpHook:
@@ -187,7 +211,7 @@ class PumpHook:
             self.skipped_old += 1; return
         world = row.get("w") if row.get("w") in WORLDS else "Windia"
         L = self._ledger(world, now)
-        L.see(dict(row, src=h), now)
+        L.see(observed(row, h, arr), now)
         self.fed += 1
         if up is not None and up not in self.new.setdefault(h, {}):
             self.new[h][up] = arr or 0

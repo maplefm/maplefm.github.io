@@ -194,6 +194,41 @@ class InboxGuard(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_INBOX, "tools/inbox.py not beside the ledger")
+class SoldRelistedSoldAgain(unittest.TestCase):
+    """Defect X (thread 02): inbox.py copies "ss" (when the pump first saw the listing sold) from an already-stored row
+    with the same listing identity, through an open row too, so the second sale of a relisted listing carries the
+    first sale's "ss". The ledger must count each sighting at its own time: sold, open again, sold again = 2 sales.
+    Three real inbox.main() passes, one upload each, ten minutes apart; the earlier uploads stay in the Worker."""
+
+    def test_second_sale_of_a_relisted_listing_is_its_own_sale(self):
+        import statefile
+        work = tempfile.mkdtemp(prefix="inbox-x-"); os.makedirs(os.path.join(work, "arch"))
+        try:
+            led = os.path.join(work, "ledger")
+            env = {k: x for k, x in os.environ.items() if not k.startswith("SALES_LEDGER")}
+            env.update(SALES_LEDGER_DIR=led, SALES_LEDGER_SALT="synthetic-salt")
+            L = sale("L", 0)                                            # one listing: seller, item, price, stats, _o
+            seen = [(FIX - 120, True), (FIX + 480, False), (FIX + 1080, True)]   # sold, open (relisted), sold again
+            held = []
+            for p, (t, so) in enumerate(seen):
+                clock = FIX + 600 * p
+                held += upload(S1, clock * 1000, clock - 5, [dict(L, t=t, so=so)], at=t)
+                json.dump(held, open(os.path.join(work, "posts.json"), "w"))
+                r = subprocess.run([sys.executable, "-c", DRIVER, TOOLS, work, "on", str(clock)], env=env, capture_output=True, text=True, timeout=300)
+                self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            st = statefile.load(os.path.join(work, "arch", "inbox_state.json"))
+            rows = [r for me in st["ids"].values() for d in me["docs"].values() for r in d["rows"].values() if r.get("i") == L["i"]]
+            self.assertEqual(len(rows), 1)                              # one listing identity, stored once
+            # the carry-over is really there: the stored row is the third sighting, with the first pass's "ss"
+            self.assertEqual((rows[0]["t"], rows[0].get("so"), rows[0]["ss"]), (FIX + 1080, True, FIX))
+            from salesledger import ledger
+            evs = ledger.read(led, "Windia")
+            self.assertEqual([(e["fs"], e["basis"]) for e in evs], [(FIX - 120, "first"), (FIX + 1080, "relist")])
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+
+@unittest.skipUnless(HAVE_INBOX, "tools/inbox.py not beside the ledger")
 class UploadIds(unittest.TestCase):
     def ids(self, rows):
         import inbox

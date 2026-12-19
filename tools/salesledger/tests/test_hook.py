@@ -111,6 +111,27 @@ class Hook(Base):
         self.assertRegex(out.strip(), r"^sales ledger: \d+ rows fed, \d+ new sales, \d+ rows from uploads already read, \d+ uploads checkpointed(; [\w ,]+)?$")
 
 
+class ObservationTime(Base):
+    """defect X: the ledger counts a sighting at the row's own capture time, never at inbox.py's carried fs/ss"""
+
+    def test_carried_ss_never_reaches_the_ledger(self):
+        sold1, open2, sold2 = S("a", t=T0), dict(S("a", t=T0 + 600), so=False), S("a", t=T0 + 1200)
+        for r in (open2, sold2): r["ss"] = r["fs"] = T0                 # what inbox.py stores: the first sale's ss
+        open2.pop("so")
+        keep = json.dumps(sold2, sort_keys=True)
+        for n, (r, arr) in enumerate(((sold1, T0 + 5), (open2, T0 + 605), (sold2, T0 + 1205))):
+            self.run_pass([("h1", arr, n + 1, [r])], arr + 60)
+        self.assertEqual(json.dumps(sold2, sort_keys=True), keep)       # inbox.py's row is not touched
+        self.assertEqual([(e["fs"], e["basis"]) for e in ledger.read(self.dir, "Windia")], [(T0, "first"), (T0 + 1200, "relist")])
+
+    def test_row_without_a_time_is_seen_at_its_uploads_arrival(self):
+        r = S("a"); del r["t"]
+        o = hook.observed(r, "h1", T0 + 7)
+        self.assertEqual((o["t"], o["src"], "fs" in o, "ss" in o, "t" in r), (T0 + 7, "h1", False, False, False))
+        self.assertNotIn("t", hook.observed(r, "h1", 0))                 # neither: the ledger skips and counts it
+        self.assertEqual(hook.observed(S("a", t=T0 - 50), "h1", T0 + 7)["t"], T0 - 50)
+
+
 class FindingG(Base):
     def test_findingG_four_passes(self):
         """the independent reviewer's case: B (same second as A), C (older arrival, unseen) and D are all recorded"""
