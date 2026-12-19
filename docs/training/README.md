@@ -32,8 +32,8 @@ const model = TrainModel.create({
   expTable                       // optional { source, levels: { "1": 15, ... } }; without it time-to-level is null
 });
 model.evaluate(character, { objective, now, include_unknown_access, weights }) // -> clubfm.training.result/2
-model.plan(character, targetLevel, objective)                                 // -> clubfm.training.plan/2 (greedy, money simulated)
-model.plan_best(character, targetLevel)                                       // -> clubfm.training.plan/2, method "best_funded"
+model.plan(character, targetLevel, objective)                                 // -> clubfm.training.plan/3 (greedy, money simulated)
+model.plan_best(character, targetLevel)                                       // -> clubfm.training.plan/3, method "best_funded"
 model.expToNext(level)       // { value: number|null, source: string|null }; null today (no approved EXP table in the repo)
 model.advancement()          // [{ from, to, level, source }]: 1st job 10, 2nd job 30 (Nexon), 3rd job null (not released)
 TrainModel.RANK_MODES        // fastest, profit, balanced, self_sustaining, low_capital, low_consumable, valuable_drops (+ custom)
@@ -130,7 +130,7 @@ Examples: `docs/training/example-result.json` (Fighter 35, profit), `docs/traini
 
 When no map has the mode's figure, `best` is null and `objective_status.message` says so; `alternative` names a mode that works (fastest).
 
-### Planner `clubfm.training.plan/2`
+### Planner `clubfm.training.plan/3` (Dev Cycle 3; plan/2 fields kept)
 
 Level by level, money simulated in supply cycles: at the start of each cycle the character buys that cycle's supplies (potions, arrows, the return scroll) with money in hand, then earns while they last. Fares are paid when the route enters another region (a map in the current region costs nothing more), and the Southperry ship fare when leaving Maple Island.
 
@@ -141,6 +141,11 @@ Level by level, money simulated in supply cycles: at the start of each cycle the
 5. `route_type`: executable, executable_with_unknown_money, unfunded_unchecked (no starting mesos given: steps have `funded: null`, `illustrative: false`, no balances), illustrative_after_infeasible (only these steps carry `illustrative: true`). `end_mesos` is a number only for an executable route with time known.
 6. Steps group consecutive levels on one map; `levels[]` inside keeps each level's own EXP, net, hours and balances.
 7. Invalid input (negative or non-number mesos, level outside 1-200, exp_pct outside 0-100, target not above the level, unknown job or world) returns `status: "invalid_input"` and `invalid[]`.
+8. Job advancement (plan/3). The graph (`model.jobGraph()`): Beginner -> Warrior, Magician, Bowman or Thief from level 10; each 1st job -> its own 2nd jobs only, from level 30 (Fighter, Page, Spearman; Fire Poison Wizard, Ice Lightning Wizard, Cleric; Hunter, Crossbowman; Assassin, Bandit). No 3rd job. Level cap 100. Sources: Nexon notices (levels, cap), job ids in the game data (who follows whom), quests 20000/20100/20200/20300 (2nd job at 30, one family each). Magician's 1st job is taken at 10 like the others (Nexon's notice gives one level); older versions of the game used 8, not confirmed for Classic World.
+9. `path`: job names, or `{ job, level }` for a later advancement, in the order taken. The current job and its 1st job may be written first (the plan/2 form `["Warrior", "Fighter"]` still works). Without `level`, a change happens at the earliest level it is allowed. A Beginner with no path stays a Beginner (the plan says so). A change to a job that doesn't follow the one before, before its first level, or back to an earlier job is refused before anything is calculated: `status: "invalid_input"`, `route_status: "invalid_advancement"`. `evaluate` also refuses a job the character can't be at that level (a level 20 Fighter): `status: "invalid_input"`, `code: "invalid_advancement"`; above level 100 it returns `status: "unsupported_level"`.
+10. `route_status` (new; the reviewer's nine classes): `executable` (every level has a confirmed map, an EXP requirement, money checked from the starting mesos, no condition), `conditional` (complete, but money is unknown somewhere or the route depends on an advancement or an entry rule we don't have: listed in `conditions[]`), `illustrative` (no starting mesos given, money not checked), `insufficient_funds`, `no_eligible_location`, `insufficient_game_data` (no EXP requirement for a level, or no EXP table at all), `invalid_advancement`, `unsupported_level`, `incomplete_route`. `executable` (boolean) is true only for the first.
+11. The first unsupported level stops the dependable projection: `stopped_at {level, status, why}`, `dependable_to` (the level the route reaches dependably), `dependable_hours` (time up to there, when known). Levels from the stop on are kept as an illustration (`dependable: false`, `illustrative: true`, no balances); `total_hours` and `end_mesos` are null.
+12. `route_type` is kept for plan/2 readers with its old values (executable, executable_with_unknown_money, unfunded_unchecked, illustrative_after_infeasible) plus `not_executable` for the new blocking statuses. A conditional route with money known keeps the old `executable`; read `route_status` for the full meaning.
 
 `plan_best(character, target)`: the fastest route that never runs out of money, using only maps whose money is known (label-setting search over map and balance; tests compare it with brute force). Needs starting mesos and an EXP table. The greedy `plan` is not claimed to be optimal; `plan_best` is optimal only for the maps and numbers given.
 

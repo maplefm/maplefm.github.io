@@ -265,7 +265,7 @@ function planner(W) {
   ok("planner: total hours = sum of the steps", Math.abs(p2.total_hours - p2.steps.reduce((a, s) => a + s.hours, 0)) < 0.2, null);
   ok("planner: every step the character starts is one they could pay for; after a shortfall the route is marked illustrative", p.steps.every((s) => s.illustrative ? s.funded !== true && s.mesos_at_end === null : s.funded !== false), p.steps.map((s) => [s.from, s.map_key, s.funded, s.illustrative]));
   const noT = model(W).plan({ job: "Warrior", level: 20, world: "windia" }, 25, "fastest");
-  ok("planner: without an EXP table, time is unavailable (null), not guessed", noT.total_hours === null && noT.unavailable.some((u) => u.field === "hours"), noT);
+  ok("planner: without an EXP table, time is unavailable (null), not guessed, and the route is not executable (insufficient_game_data)", noT.total_hours === null && noT.route_status === "insufficient_game_data" && noT.executable === false && noT.unavailable.some((u) => /hours/.test(u.field)), noT);
   const isl = model(W, { expTable: table }).plan({ job: "Beginner", level: 2, island_status: "on_island", world: "windia" }, 8, "fastest");
   ok("planner: a Beginner on the island is planned on the island", isl.steps.every((s) => onIsle(W.maps[s.map_key])), isl.steps.map((s) => s.map_key));
 }
@@ -405,7 +405,10 @@ function contract(W, M) {
 function roster(W, label) {
   const M = TM.create({ world: W, skills: SKILLS, mobs: JSON.parse(fs.readFileSync(path.join(ROOT, "data", "mobs.json"), "utf8")), itemdb: JSON.parse(fs.readFileSync(path.join(ROOT, "data", "itemdb.json"), "utf8")), prices: {}, engine: CD, access: TA });
   let leaks = [], inacc = [], crashes = [], n = 0;
-  for (const job of Object.keys(CD.JOBS)) for (let L = job === "Beginner" ? 1 : 10; L <= 100; L++) {
+  const G = M.jobGraph(); let early = [];
+  for (const job of Object.keys(CD.JOBS)) for (let L = 1; L < G[job].min_level; L++) { const r = M.evaluate({ job, level: L }); if (r.status !== "invalid_input" || r.code !== "invalid_advancement") early.push([job, L, r.status]); }
+  ok(`${label}: a job below its first level (1st job under 10, 2nd job under 30) is refused as invalid_advancement`, !early.length, early.slice(0, 5));
+  for (const job of Object.keys(CD.JOBS)) for (let L = G[job].min_level; L <= 100; L++) {
     for (const st of job === "Beginner" ? ["left", undefined, "on_island"] : [undefined, "on_island"]) {
       let r; try { r = M.evaluate({ job, level: L, island_status: st }); n++; } catch (e) { crashes.push([job, L, String(e).slice(0, 80)]); continue; }
       const isl = r.maps.filter((m) => onIsle(W.maps[m.map_key]));
@@ -422,8 +425,98 @@ function roster(W, label) {
   ok(`${label}: every 1st job instructor is off the island (so any job means the character has left)`, ev.first_job_instructors.length >= 4 && ev.first_job_instructors.every((x) => !onIsle(W.maps[x[1]])), ev.first_job_instructors);
 }
 
+// ---------------------------------------------------------------- 10. job advancement graph and route status (Dev Cycle 3)
+// The test's own reading of Classic World's jobs, written out by hand (not read from the model): who can follow whom.
+const CHILDREN = { Beginner: ["Warrior", "Magician", "Bowman", "Thief"], Warrior: ["Fighter", "Page", "Spearman"], Magician: ["Fire Poison Wizard", "Ice Lightning Wizard", "Cleric"],
+  Bowman: ["Hunter", "Crossbowman"], Thief: ["Assassin", "Bandit"] };
+const FIRST_LEVEL = (j) => j === "Beginner" ? 1 : CHILDREN.Beginner.includes(j) ? 10 : 30;
+const parentOf = (j) => Object.keys(CHILDREN).find((p) => CHILDREN[p].includes(j)) || null;
+function advancement(W) {
+  const table = { source: "made-up table for tests", levels: {} }; for (let L = 1; L < 101; L++) table.levels[L] = 20 * L * L;
+  const M = model(W, { expTable: table }), JOBS = Object.keys(CD.JOBS);
+  // every from -> to pair: allowed exactly when the hand-written table says so, at the job's first level and later, never earlier
+  let wrong = [], n = 0;
+  for (const from of JOBS) for (const to of JOBS) {
+    if (from === to) continue;
+    const allowed = (CHILDREN[from] || []).includes(to), first = FIRST_LEVEL(to), start = Math.max(FIRST_LEVEL(from), first - 1);
+    for (const at of [first - 1, first, first + 5]) {
+      if (at < 1 || at < start) continue;
+      const s = M.pathSchedule({ job: from, level: start, path: [{ job: to, level: at }] }, at + 2); n++;
+      const want = allowed && at >= first, got = !s.bad.length && s.changes.length === 1 && s.changes[0].job === to && s.changes[0].level === at;
+      if (want !== got) wrong.push([from, to, at, s.bad[0] || "accepted"]);
+    }
+  }
+  ok(`advancement: every job change (${n} from-to-level cases) is allowed only from the right parent, at or after its first level`, !wrong.length, wrong.slice(0, 6));
+  const G = M.jobGraph();
+  ok("advancement: the graph's parents and first levels match the hand-written table for every job", JOBS.every((j) => G[j].parent === parentOf(j) && G[j].min_level === FIRST_LEVEL(j)), JOBS.map((j) => [j, G[j].parent, G[j].min_level]));
+  ok("advancement: 2nd jobs carry their approved 2nd job quest (20000/20100/20200/20300)", ["Fighter", "Cleric", "Hunter", "Bandit"].map((j) => G[j].quest).join() === "20000,20100,20200,20300", ["Fighter", "Cleric", "Hunter", "Bandit"].map((j) => G[j].quest));
+  // the reviewer's two cases (Dev Cycle 3, defect A)
+  const big = { world: "windia", mesos: 999999, now: NOW };
+  const a1 = M.plan(Object.assign({ job: "Warrior", level: 29, path: ["Warrior", "Cleric"] }, big), 31, "fastest");
+  ok("advancement: a Warrior can't become a Cleric (plan refuses before calculating: invalid_advancement, no steps)", a1.status === "invalid_input" && a1.route_status === "invalid_advancement" && a1.executable === false && !a1.steps, a1);
+  const a2 = M.plan(Object.assign({ job: "Beginner", level: 9, island_status: "left", path: ["Fighter"] }, big), 11, "fastest");
+  ok("advancement: a Beginner can't become a Fighter at 10 (skips the 1st job): invalid_advancement", a2.status === "invalid_input" && a2.route_status === "invalid_advancement" && !a2.steps, a2);
+  const a3 = M.plan_best(Object.assign({ job: "Warrior", level: 29, path: ["Warrior", "Cleric"] }, big), 31);
+  ok("advancement: plan_best refuses the same impossible change", a3.status === "invalid_input" && a3.route_status === "invalid_advancement", a3);
+  const a4 = M.plan(Object.assign({ job: "Fighter", level: 20 }, big), 22, "fastest");
+  ok("advancement: a level 20 Fighter (2nd job before 30) is refused", a4.route_status === "invalid_advancement", a4);
+  const a5 = M.plan(Object.assign({ job: "Beginner", level: 9, island_status: "left", path: [{ job: "Warrior", level: 9 }] }, big), 11, "fastest");
+  ok("advancement: a 1st job at level 9 is refused (it opens at 10)", a5.route_status === "invalid_advancement", a5.invalid);
+  const a6 = M.plan(Object.assign({ job: "Warrior", level: 25, path: [{ job: "Fighter", level: 35 }, { job: "Warrior", level: 36 }] }, big), 37, "fastest");
+  const a7 = M.plan(Object.assign({ job: "Warrior", level: 25, path: ["Beginner"] }, big), 27, "fastest");
+  ok("advancement: going back to an earlier job is refused (Fighter -> Warrior, Warrior -> Beginner)", a6.route_status === "invalid_advancement" && a7.route_status === "invalid_advancement", [a6.invalid, a7.invalid]);
+  // the valid ways still work: the right advancement, a later one, and staying a Beginner
+  const v1 = M.plan(Object.assign({ job: "Warrior", level: 29, path: ["Warrior", "Fighter"] }, big), 31, "fastest");
+  ok("advancement: Warrior -> Fighter at 30 is accepted, and the route is conditional on the advancement", v1.status === "ok" && v1.steps.some((s) => s.job === "Fighter" && s.from === 30) && v1.route_status !== "executable" && v1.conditions.some((c) => c.kind === "advancement" && c.level === 30), [v1.route_status, v1.conditions]);
+  const v2 = M.plan(Object.assign({ job: "Beginner", level: 9, island_status: "left", path: [{ job: "Warrior", level: 12 }] }, big), 14, "fastest");
+  ok("advancement: a delayed advancement (Warrior at 12) is accepted and happens at 12", v2.status === "ok" && v2.steps.every((s) => s.job === (s.from >= 12 ? "Warrior" : "Beginner") || s.levels.every((l) => l.job === (l.level >= 12 ? "Warrior" : "Beginner"))) && v2.job_changes[0].level === 12, v2.steps.map((s) => [s.from, s.job]));
+  const v3 = M.plan(Object.assign({ job: "Beginner", level: 9, island_status: "left" }, big), 16, "fastest");
+  ok("advancement: a Beginner may stay a Beginner past 10 (no job change, and the plan says so)", v3.status === "ok" && v3.steps.every((s) => s.job === "Beginner") && v3.advancement.some((w) => /stays a Beginner/.test(w)), [v3.route_status, v3.advancement]);
+  const v4 = M.plan(Object.assign({ job: "Beginner", level: 8, island_status: "left", path: ["Warrior", "Fighter"] }, big), 32, "fastest");
+  ok("advancement: a full path Beginner -> Warrior (10) -> Fighter (30) changes jobs at 10 and 30", v4.status === "ok" && v4.job_changes.map((c) => c.job + "@" + c.level).join() === "Warrior@10,Fighter@30", v4.job_changes);
+  ok("advancement: evaluate refuses a job below its first level (Cleric 25, Thief 9)", ["Cleric:25", "Thief:9"].every((k) => { const [j, l] = k.split(":"); const r = M.evaluate({ job: j, level: +l }); return r.status === "invalid_input" && r.code === "invalid_advancement"; }), null);
+}
+function routeStatus(W) {
+  const table = { source: "made-up table for tests", levels: {} }; for (let L = 1; L < 101; L++) table.levels[L] = 20 * L * L;
+  const M = model(W, { expTable: table }), big = { world: "windia", mesos: 999999, now: NOW };
+  // defect B: no map for the level, and a level above the cap, must never be executable
+  let hole = null; for (let L = 60; L < 100 && hole == null; L++) if (!M.evaluate(Object.assign({ job: "Fighter", level: L }, big), { now: NOW }).maps.length) hole = L;
+  const b1 = M.plan(Object.assign({ job: "Fighter", level: hole }, big), hole + 2, "fastest");
+  ok("route: a level with no eligible map stops the route (no_eligible_location), never executable", b1.route_status === "no_eligible_location" && b1.executable === false && b1.route_type !== "executable" && b1.stopped_at.level === hole && b1.total_hours === null && b1.end_mesos === null, [hole, b1.route_status, b1.route_type]);
+  const b2 = M.plan(Object.assign({ job: "Fighter", level: 150 }, big), 152, "fastest");
+  ok("route: a level above the cap of 100 is unsupported_level, never executable", b2.route_status === "unsupported_level" && b2.executable === false && b2.route_type === "not_executable", [b2.route_status, b2.route_type]);
+  const b3 = M.plan_best(Object.assign({ job: "Fighter", level: hole }, big), hole + 2), b4 = M.plan_best(Object.assign({ job: "Fighter", level: 150 }, big), 152);
+  ok("route: plan_best gives the same two statuses and no route", b3.route_status === "no_eligible_location" && b4.route_status === "unsupported_level" && !b3.levels && !b4.levels, [b3.route_status, b4.route_status]);
+  ok("route: evaluate above the cap is unsupported_level with no maps", M.evaluate({ job: "Fighter", level: 101 }).status === "unsupported_level", null);
+  // the supported part is kept: a route that runs into the cap keeps its dependable levels and their hours
+  const b5 = M.plan(Object.assign({ job: "Beginner", level: 20, island_status: "left" }, big), 25, "fastest");
+  const cut = { source: "made-up table, level 23 missing", levels: Object.assign({}, table.levels) }; delete cut.levels[23];
+  const Mc = model(W, { expTable: cut }), b6 = Mc.plan(Object.assign({ job: "Beginner", level: 20, island_status: "left" }, big), 25, "fastest");
+  const depL = b6.steps.flatMap((s) => s.levels).filter((l) => l.dependable).map((l) => l.level), sumH = b6.steps.flatMap((s) => s.levels).filter((l) => l.dependable).reduce((a, l) => a + l.hours, 0);
+  ok("route: a missing EXP requirement mid-route stops there (insufficient_game_data); levels before it stay dependable with their hours", b6.route_status === "insufficient_game_data" && b6.stopped_at.level === 23 && b6.dependable_to === 23 && depL.join() === "20,21,22" && Math.abs(b6.dependable_hours - sumH) < 0.01 && b6.total_hours === null && b6.end_mesos === null, [b6.route_status, b6.stopped_at, depL, b6.dependable_hours]);
+  ok("route: after the stop, levels are illustration only: no money, marked not dependable", b6.steps.flatMap((s) => s.levels).filter((l) => l.level >= 23).every((l) => !l.dependable && l.illustrative && l.mesos_at_end === null), b6.steps.map((s) => [s.from, s.dependable, s.mesos_at_end]));
+  ok("route: the same route with the full table is complete (not stopped)", b5.stopped_at === null && b5.total_hours != null, [b5.route_status, b5.stopped_at]);
+  const f0 = M.plan({ job: "Warrior", level: 22, world: "windia", mesos: 0, now: NOW }, 24, "profit");
+  ok("route: 0 mesos with supplies to buy is insufficient_funds (legacy route_type illustrative_after_infeasible)", f0.route_status === "insufficient_funds" && f0.route_type === "illustrative_after_infeasible" && f0.executable === false && f0.stopped_at.level === 22, [f0.route_status, f0.route_type]);
+  const u0 = M.plan({ job: "Warrior", level: 22, world: "windia", now: NOW }, 24, "fastest");
+  ok("route: no starting mesos is illustrative (money not checked), not executable", u0.route_status === "illustrative" && u0.executable === false && u0.end_mesos === null, [u0.route_status, u0.route_type]);
+  // the rule itself, over a sweep: executable means complete, dependable, money known and nothing conditional
+  let bad = [], seen = {}, n = 0;
+  for (const job of ["Beginner", "Warrior", "Fighter", "Magician", "Cleric", "Thief", "Assassin", "Bowman", "Hunter"]) for (const L of [1, 8, 9, 10, 15, 22, 29, 30, 34, 45, 52, 60, 75, 99, 100, 120]) for (const mesos of [null, 0, 5000, 999999]) for (const isl of ["left", "on_island"]) {
+    if (job !== "Beginner" && isl === "on_island") continue;
+    let p; try { p = M.plan({ job, level: L, world: "windia", mesos, island_status: isl, now: NOW }, Math.min(L + 3, 200), "fastest"); } catch (e) { bad.push([job, L, "threw", String(e).slice(0, 80)]); continue; }
+    n++; seen[p.route_status] = (seen[p.route_status] || 0) + 1;
+    if (p.status !== "ok" && p.status !== "invalid_input") bad.push([job, L, p.status]);
+    if (p.route_status === "executable" && (p.stopped_at || p.total_hours == null || p.end_mesos == null || p.conditions.length || p.steps.some((s) => !s.dependable || !s.map_key))) bad.push([job, L, mesos, "executable but incomplete"]);
+    if (p.route_type === "executable" && !["executable", "conditional"].includes(p.route_status)) bad.push([job, L, mesos, "legacy executable on a blocked route", p.route_status]);
+    if (p.stopped_at && (p.total_hours != null || p.end_mesos != null)) bad.push([job, L, mesos, "totals after a stop"]);
+    if (!M.ROUTE_STATUSES.includes(p.route_status)) bad.push([job, L, "unknown status", p.route_status]);
+  }
+  ok(`route: over ${n} plans, "executable" only ever means complete, dependable, money known, no conditions; no totals after a stop (${JSON.stringify(seen)})`, !bad.length, bad.slice(0, 6));
+}
+
 const W = fakeWorld(), M = model(W);
-eligibility(W, M); money(W, M); combat(W, M); ranking(W, M); planner(W); funding(W); unknownMoney(W); inputs(W); bestRoute(W); contract(W, M);
+eligibility(W, M); money(W, M); combat(W, M); ranking(W, M); planner(W); funding(W); unknownMoney(W); inputs(W); bestRoute(W); contract(W, M); advancement(W); routeStatus(W);
 const live = process.argv[2]; if (live) roster(JSON.parse(fs.readFileSync(live, "utf8")), "live world");
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

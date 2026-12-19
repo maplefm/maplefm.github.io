@@ -32,7 +32,8 @@ function engineWith(patches) {
 }
 function roster(CD) {
   const M = TM.create({ world: W, skills: SK, mobs: MOBS, itemdb: ITEMDB, prices: {}, engine: CD, access: TA }), out = {};
-  for (const job of Object.keys(CD.JOBS)) for (let L = job === "Beginner" ? 1 : 10; L <= 100; L++) {
+  const G = M.jobGraph();   // only characters that can exist: 1st jobs from 10, 2nd jobs from 30
+  for (const job of Object.keys(CD.JOBS)) for (let L = G[job].min_level; L <= 100; L++) {
     const r = M.evaluate({ job, level: L, island_status: job === "Beginner" && L < 10 ? "on_island" : "left" }, { objective: "fastest" });
     out[job + "|" + L] = { best: r.best, exp: r.maps[0] ? r.maps[0].exp_hr.sustainable : null, n: r.maps.length, top3: r.maps.slice(0, 3).map((m) => m.map_key) };
   }

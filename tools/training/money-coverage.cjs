@@ -9,7 +9,8 @@ const TM = require(path.join(ROOT, "assets", "train-model.js")), CD = require(pa
 const MOBS = J(path.join(ROOT, "data", "mobs.json"));
 const M = TM.create({ world: J(wf), skills: J(path.join(ROOT, "assets", "classic-skills.json")), mobs: MOBS, itemdb: J(path.join(ROOT, "data", "itemdb.json")), prices: { windia: J(pf) }, shops: J(gf), runs: J(path.join(ROOT, "data", "trainruns.json")) });
 const rows = [], maps = {}, causes = { meso_drops: 0, drop_rates: 0, ammo: 0, other_cost: 0 };
-for (const job of Object.keys(CD.JOBS)) for (let L = job === "Beginner" ? 1 : 10; L <= 100; L++) {
+const G = M.jobGraph();   // only characters that can exist: 1st jobs from 10, 2nd jobs from 30
+for (const job of Object.keys(CD.JOBS)) for (let L = G[job].min_level; L <= 100; L++) {
   const r = M.evaluate({ job, level: L, world: "windia", island_status: job === "Beginner" && L < 10 ? "on_island" : "left" }, { objective: "profit" });
   const known = r.maps.filter((m) => m.mesos_hr.net != null), why = { meso_drops: 0, drop_rates: 0, ammo: 0, other_cost: 0 };
   r.maps.forEach((m) => {

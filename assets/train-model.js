@@ -10,7 +10,7 @@
 // (provenance "legacy-combat") until measured replacements exist (docs/training/formula-provenance.md).
 (function (root) {
   "use strict";
-  var SCHEMA = "clubfm.training.result/2", PLAN_SCHEMA = "clubfm.training.plan/2", CALC = "train-model/0.2.0";
+  var SCHEMA = "clubfm.training.result/2", PLAN_SCHEMA = "clubfm.training.plan/3", CALC = "train-model/0.3.0";
   // assumptions, each named and shown: change one here and every number that uses it moves (tests check the plumbing)
   var ASSUME = {
     carry_potions: 200,          // potions a player carries out: a restock trip every this many
@@ -33,11 +33,74 @@
     { from: "1st job", to: "2nd job", level: 30, source: "Nexon Classic World notices, as recorded in reference/game-mechanics.md (Sources 4)" },
     { from: "2nd job", to: "3rd job", level: null, source: "Not released; Nexon named a test server for early 2027" }
   ];
+  // ---------------------------------------------------------------- job advancement graph
+  // Which job can follow which, and from what level. Built from the job ids in the approved game data (a 2nd job's id is
+  // its 1st job's id plus 10, 20 or 30, e.g. Fighter 110 under Warrior 100) and Nexon's notices (1st job at 10, 2nd job
+  // at 30, level cap 100, no 3rd job yet). The 2nd job quests in the approved quest data agree: quests 20000, 20100,
+  // 20200 and 20300 ("The Warrior's/Magician's/Bowman's/Thief's Next Journey") are level 30 and open only to job 100,
+  // 200, 300 and 400 respectively. Advancing later than the earliest level is allowed, and a Beginner may stay a
+  // Beginner. Stat requirements and the instructor's test are known to exist but are not modelled: a route that
+  // advances is "conditional" on them.
+  var MAX_LEVEL = 100, LEVEL_CAP_SOURCE = "Nexon Classic World notices: level cap 100";
+  var GRAPH_SOURCE = { levels: "Nexon Classic World notices, as recorded in reference/game-mechanics.md (Sources 4)", ids: "job ids in maplestory.io Classic World game data (skill ids)", quests: "approved quest data: 20000-20003, 20100-20103, 20200-20203, 20300-20303 (level 30, one 1st job each)" };
+  var SECOND_JOB_QUEST = { 100: 20000, 200: 20100, 300: 20200, 400: 20300 };
+  function makeGraph(CD) {
+  var JOB_GRAPH = (function () {
+    var g = {}, byBase = {};
+    Object.keys(CD.JOBS).forEach(function (n) { var J = CD.JOBS[n]; if (J.base && !J.job) byBase[J.base] = n; });
+    Object.keys(CD.JOBS).forEach(function (n) {
+      var J = CD.JOBS[n], tier = n === "Beginner" ? 0 : J.job ? 2 : 1;
+      g[n] = { job: n, job_id: tier === 0 ? 0 : tier === 1 ? J.base : J.job, tier: tier, family: J.fam,
+        parent: tier === 0 ? null : tier === 1 ? "Beginner" : byBase[J.base] || null,
+        min_level: tier === 0 ? 1 : tier === 1 ? ADVANCE[0].level : ADVANCE[1].level,
+        quest: tier === 2 ? SECOND_JOB_QUEST[J.base] || null : null, children: [] };
+    });
+    Object.keys(g).forEach(function (n) { if (g[n].parent && g[g[n].parent]) g[g[n].parent].children.push(n); });
+    return g;
+  })();
+  function ancestors(n) { var out = [], p = JOB_GRAPH[n] && JOB_GRAPH[n].parent; while (p) { out.push(p); p = JOB_GRAPH[p].parent; } return out; }
+  // can a character at this level be this job at all? null when fine, else the reason
+  function jobLevelProblem(job, level) {
+    var n = CD.jobName(job), g = n && JOB_GRAPH[n];
+    if (!g) return null;
+    if (level < g.min_level) return "job: " + n + " is a " + (g.tier === 1 ? "1st" : "2nd") + " job, which starts at level " + g.min_level + " (" + GRAPH_SOURCE.levels + "); a level " + level + " character can't be one";
+    return null;
+  }
+  // a route's job changes. path: job names (or { job, level }) in the order taken; the current job and its ancestors are
+  // skipped, so ["Warrior", "Fighter"] works from Beginner, Warrior or Fighter. Each change must be to a child of the job
+  // before it, at or after that child's first level. Returns { changes: [{ job, level, from }], bad: [...] }.
+  function pathSchedule(ch, target) {
+    var cur = CD.jobName(ch.job) || "Beginner", L0 = ch.level, out = { changes: [], bad: [] }, path = ch.path || [], at = L0;
+    if (!Array.isArray(path)) { out.bad.push("path: a list of job names, or { job, level } entries"); return out; }
+    var skip = [cur].concat(ancestors(cur));
+    for (var i = 0; i < path.length; i++) {
+      var e = path[i], name = CD.jobName(e && typeof e === "object" ? e.job : e), lv = e && typeof e === "object" && e.level != null ? e.level : null;
+      if (!name) { out.bad.push("path[" + i + "]: unknown job " + JSON.stringify(e)); continue; }
+      // the current job, or its 1st job written out as in the older [1st job, 2nd job] form, is no change; going back is refused
+      if (name === "Beginner" && cur !== "Beginner") { out.bad.push("path[" + i + "]: invalid advancement " + cur + " -> Beginner (a job change can't go back)"); break; }
+      if (skip.indexOf(name) >= 0 && !out.changes.length) continue;
+      var g = JOB_GRAPH[name];
+      if (g.parent !== cur) {
+        var why = JOB_GRAPH[cur].children.length ? cur + " can advance only to " + JOB_GRAPH[cur].children.join(", ") : cur + " has no further job advancement in Classic World yet";
+        out.bad.push("path[" + i + "]: invalid advancement " + cur + " -> " + name + " (" + why + ")"); break;
+      }
+      if (lv != null && !(typeof lv === "number" && lv === Math.floor(lv))) { out.bad.push("path[" + i + "].level: a whole number"); break; }
+      var when = lv != null ? lv : Math.max(g.min_level, at);
+      if (when < g.min_level) { out.bad.push("path[" + i + "]: invalid advancement " + cur + " -> " + name + " at level " + when + " (it opens at level " + g.min_level + ")"); break; }
+      if (when < at) { out.bad.push("path[" + i + "]: " + name + " at level " + when + " comes before the previous change (level " + at + ")"); break; }
+      out.changes.push({ job: name, level: when, from: cur, quest: g.quest }); cur = name; at = when;
+    }
+    return out;
+  }
+  function jobAt(ch, sched, L) { var j = CD.jobName(ch.job) || "Beginner"; sched.changes.forEach(function (c) { if (L >= c.level) j = c.job; }); return j; }
+  return { JOB_GRAPH: JOB_GRAPH, ancestors: ancestors, jobLevelProblem: jobLevelProblem, pathSchedule: pathSchedule, jobAt: jobAt };
+  }
   function num(x) { return typeof x === "number" && isFinite(x) ? x : null; }
   function r0(x) { return x == null ? null : Math.round(x); }
 
   function create(opt) {
     var CD = opt.engine || (typeof require === "function" ? require("./classic-dmg.js") : root.ClassicDmg);
+    var JG = makeGraph(CD), JOB_GRAPH = JG.JOB_GRAPH, jobLevelProblem = JG.jobLevelProblem, pathSchedule = JG.pathSchedule, jobAt = JG.jobAt;
     var TA = opt.access || (typeof require === "function" ? require("./train-access.js") : root.TrainAccess);
     var W = opt.world, E = CD.Engine(opt.skills), MOBX = opt.mobs || {}, unavailableAll = [];
     if (opt.runs) try { E.calFromRuns(opt.runs.runs || opt.runs); } catch (e) {}
@@ -278,12 +341,15 @@
       if (ch.world != null && !/^(windia|zenith)$/.test(ch.world)) bad.push("world: windia or zenith");
       if (ch.island_status != null && !/^(on_island|left|unknown)$/.test(ch.island_status)) bad.push("island_status: on_island, left or unknown");
       if (ch.preset != null && !/^(starter|typical|well|custom)$/.test(ch.preset)) bad.push("preset: starter, typical, well-equipped or custom");
+      // a job the character can't be at this level (a level 20 Fighter, a level 5 Warrior) is refused before any calculation
+      if (!bad.length && ch.job != null) { var jp = jobLevelProblem(ch.job, ch.level); if (jp) bad.push(jp); }
       return bad.concat(extra || []);
     }
     function evaluate(ch, o) {
       o = o || {}; ch = normal(ch);
       var mode = o.objective || "fastest", bad = invalid(ch, RANK_MODES.concat(["custom"]).indexOf(mode) < 0 ? ["objective: one of " + RANK_MODES.concat(["custom"]).join(", ")] : []);
-      if (bad.length) return { schema: SCHEMA, calc_version: CALC, status: "invalid_input", invalid: bad };
+      if (bad.length) return { schema: SCHEMA, calc_version: CALC, status: "invalid_input", code: bad.some(isAdvancementProblem) ? "invalid_advancement" : "invalid_input", invalid: bad };
+      if (ch.level > MAX_LEVEL) return { schema: SCHEMA, calc_version: CALC, status: "unsupported_level", code: "unsupported_level", reason: "level " + ch.level + " is above Classic World's level cap of " + MAX_LEVEL + " (" + LEVEL_CAP_SOURCE + ")", maps: [] };
       var world = ch.world || "windia", b = build(ch), fam = (CD.JOBS[b.job] || CD.JOBS.Beginner).fam;
       var acc = TA.evaluate(W, { job: b.job, level: b.lv, island_status: ch.island_status });
       var staleNow = staleHours(world, o.now), stalePrices = staleNow != null && staleNow > ASSUME.stale_price_hours;
@@ -408,29 +474,47 @@
       if (failAt) return { ok: false, bal: Math.round(b2), need: Math.ceil(need), short: Math.ceil(need - bal), at_hours: Math.round(failAt.t * 100) / 100, why: failAt.t > 0 ? "runs out of money for supplies after " + (Math.round(failAt.t * 100) / 100) + " h" : "can't pay for the first supplies" + (fares ? " and fares" : "") };
       return { ok: true, need: Math.ceil(need), bal: b2 };
     }
+    // route status (plan/3). The first segment the model can't stand behind stops the dependable projection: levels from
+    // there on are listed as an illustration (no money, no time totals) with the reason. A route is "executable" only when
+    // every level has a confirmed map, an EXP requirement, and money checked from the starting mesos with no condition.
+    var ROUTE_STATUSES = ["executable", "conditional", "illustrative", "insufficient_funds", "no_eligible_location", "insufficient_game_data", "invalid_advancement", "unsupported_level", "incomplete_route"];
+    var LEGACY_ROUTE_TYPE = { executable: "executable", insufficient_funds: "illustrative_after_infeasible", illustrative: "unfunded_unchecked" };
+    // access requirements that can stop a player (entry rules we don't have, an unconfirmed fare). A hidden portal, a level
+    // gate the character already meets, partial spawn counts and "still on the island" are information, not conditions.
+    var CONDITION_CODES = ["npc_entry", "behind_npc_entry", "entrance_unknown", "no_exit", "fare_unconfirmed"];
+    function isAdvancementProblem(m) { return /invalid advancement|starts at level|comes before the previous change/.test(m); }
     function plan(ch, target, objective, po) {
       ch = normal(ch); po = po || {}; objective = objective || "fastest";
-      var bad = invalid(ch, (function () { var x = []; if (!(typeof target === "number" && target === Math.floor(target) && target > (ch.level | 0) && target <= 200)) x.push("target: a whole number above the current level, up to 200"); if (RANK_MODES.concat(["custom"]).indexOf(objective) < 0) x.push("objective: one of " + RANK_MODES.concat(["custom"]).join(", ")); if (ch.path && !(Array.isArray(ch.path) && ch.path.every(function (j) { return !!CD.jobName(j); }))) x.push("path: a list of job names"); return x; })());
-      if (bad.length) return { schema: PLAN_SCHEMA, calc_version: CALC, status: "invalid_input", invalid: bad };
-      var L0 = ch.level, T = target, bal = num(ch.mesos), levels = [], warnings = [], first = { infeasible: null, money_unknown: null, objective_unavailable: [] }, timeKnown = !!EXPT, totalH = 0, prevMap = null, prevPick = null, prevIsl = null;
-      var executable = bal != null;
+      var bad = invalid(ch, (function () { var x = []; if (!(typeof target === "number" && target === Math.floor(target) && target > (ch.level | 0) && target <= 200)) x.push("target: a whole number above the current level, up to 200"); if (RANK_MODES.concat(["custom"]).indexOf(objective) < 0) x.push("objective: one of " + RANK_MODES.concat(["custom"]).join(", ")); if (ch.path != null && !Array.isArray(ch.path)) x.push("path: a list of job names, or { job, level } entries"); return x; })());
+      var sched = bad.length ? { changes: [], bad: [] } : pathSchedule(ch, target);
+      bad = bad.concat(sched.bad);
+      if (bad.length) { var adv = bad.some(isAdvancementProblem); return { schema: PLAN_SCHEMA, calc_version: CALC, status: "invalid_input", route_status: adv ? "invalid_advancement" : "incomplete_route", route_type: "not_executable", executable: false, invalid: bad, stopped_at: { level: ch.level, status: adv ? "invalid_advancement" : "incomplete_route", why: bad.join("; ") } }; }
+      var L0 = ch.level, T = target, bal = num(ch.mesos), levels = [], warnings = [], conds = [], first = { infeasible: null, money_unknown: null, objective_unavailable: [] }, timeKnown = !!EXPT, totalH = 0, depH = 0, prevMap = null, prevPick = null, prevIsl = null, stop = null;
+      var job0 = CD.jobName(ch.job) || "Beginner";
+      function stopAt(L, status, why) { if (!stop) stop = { level: L, status: status, why: why }; }
+      function off(lvl) { lvl.dependable = false; lvl.illustrative = true; lvl.mesos_at_start = lvl.mesos_at_start == null ? null : lvl.mesos_at_start; lvl.mesos_at_end = null; bal = null; levels.push(lvl); }
+      if (!sched.changes.length) JG.JOB_GRAPH[job0].children.forEach(function (k) { var m = JG.JOB_GRAPH[k].min_level; if (m < T && !warnings.some(function (w) { return w.indexOf("stays a " + job0) >= 0; })) warnings.push("No job change in the path: the character stays a " + job0 + " through level " + (T - 1) + " (advancing from level " + Math.max(m, L0) + " is allowed, not required)."); });
       for (var L = L0; L < T; L++) {
-        var c = Object.assign({}, ch, { level: L }), path = ch.path || [];
-        if (path.length) { var j = ch.job; ADVANCE.forEach(function (a, i) { if (a.level != null && L >= a.level && path[i]) j = path[i]; }); c.job = j; if (j !== "Beginner") c.island_status = "left"; }
-        ADVANCE.forEach(function (a) { if (a.level === L && L > L0) warnings.push("Level " + L + ": " + a.to + " advancement (" + a.source + "). Other requirements (stats, the job instructor's test) are not modelled."); });
-        var r = evaluate(c, { objective: objective, now: ch.now }), lvl = { level: L, job: r.character.job };
-        if (r.status !== "ok") { lvl.map_key = null; lvl.reason = "invalid"; levels.push(lvl); continue; }
+        var job = jobAt(ch, sched, L), c = Object.assign({}, ch, { level: L, job: job });
+        delete c.path;
+        if (sched.changes.length && job !== "Beginner") c.island_status = "left";
+        sched.changes.forEach(function (cg) { if (cg.level === L) { warnings.push("Level " + L + ": " + cg.from + " -> " + cg.job + " (" + GRAPH_SOURCE.levels + (cg.quest ? "; 2nd job quest chain from " + cg.quest : "") + "). Stat requirements and the instructor's test are not modelled."); conds.push({ level: L, levels: [L], kind: "advancement", what: cg.from + " -> " + cg.job }); } });
+        var lvl = { level: L, job: job };
+        if (L >= MAX_LEVEL) { stopAt(L, "unsupported_level", "level " + L + " is at or above Classic World's level cap of " + MAX_LEVEL + " (" + LEVEL_CAP_SOURCE + ")"); lvl.map_key = null; lvl.reason = "above the level cap"; off(lvl); continue; }
+        var r = evaluate(c, { objective: objective, now: ch.now });
+        if (r.status !== "ok") { stopAt(L, "incomplete_route", "level " + L + " as " + job + " can't be evaluated: " + (r.invalid || [r.reason]).join("; ")); lvl.map_key = null; lvl.reason = "can't be evaluated"; off(lvl); continue; }
+        lvl.job = r.character.job;
         var ordered = r.objective_status.evaluable ? r.maps.filter(function (x) { return x.rank[objective] != null; }) : [];
         var mode = objective;
         if (!ordered.length && r.maps.length) { ordered = r.maps.slice().sort(function (a, b2) { return a.rank.fastest - b2.rank.fastest; }); mode = "fastest"; lvl.objective_unavailable = r.objective_status.message; first.objective_unavailable.push(L); }
-        if (!ordered.length) { lvl.map_key = null; lvl.reason = "nothing fits this level for this build"; timeKnown = false; levels.push(lvl); continue; }
+        if (!ordered.length) { stopAt(L, "no_eligible_location", "no map with confirmed access fits a level " + L + " " + lvl.job + (r.character.ranked_as === "on_island" ? " on Maple Island" : "") + " with this build"); lvl.map_key = null; lvl.reason = "nothing fits this level for this build"; off(lvl); continue; }
         // leaving the island (a Beginner on the island who takes a job): the Southperry ship fare
         var isl = r.character.ranked_as === "on_island", boat = prevIsl === true && !isl ? shipFare() : 0;
         var need = expToNext(L).value, frac = L === L0 ? 1 - (num(ch.exp_pct) || 0) / 100 : 1;
         var hoursOn = function (x) { return need != null && x.exp_hr.sustainable ? need * frac / x.exp_hr.sustainable : null; };
-        var pick = ordered[0], why = mode === objective ? objective : "fastest (" + objective + " can't be judged here)", mres = null;
-        // funding, only while the balance is known: the best map the player can actually pay for, in the objective's order
-        if (executable && bal != null) {
+        var pick = ordered[0], why = mode === objective ? objective : "fastest (" + objective + " can't be judged here)", mres = null, startBal = stop ? null : bal;
+        // funding, only while the route is dependable and the balance known: the best map the player can actually pay for
+        if (!stop && bal != null) {
           var balIn = bal - boat, tried = [];
           for (var i = 0; i < ordered.length; i++) {
             var x = ordered[i], fare = sameRegion(prevPick, x) ? Object.assign({}, x, { supplies: Object.assign({}, x.supplies, { fares: 0 }) }) : x;
@@ -439,50 +523,62 @@
             if (res.ok !== false) { pick = x; mres = res; if (i > 0) why = (mode === objective ? objective : "fastest") + " among maps the character can pay for (the best one needs " + tried[0].short + " more mesos)"; break; }
           }
           if (!mres) {
-            // nothing affordable: the route is not executable from here. Report the smallest amount that would start one
+            // nothing affordable: the route stops here. Report the smallest amount that would start one
             var cheap = tried.filter(function (t2) { return t2.need != null; }).sort(function (a, c2) { return a.need - c2.need; })[0] || null;
             first.infeasible = { level: L, available: Math.round(balIn), minimum_funding: cheap ? cheap.need : null, minimum_to_start: cheap ? { map_key: cheap.map_key, mesos: cheap.need, shortfall: cheap.need - Math.round(balIn) } : null,
               best_pick: ordered[0].map_key, best_pick_needs: tried[0].need, runs_out_after_hours: tried[0].at_hours || 0,
               why: "no map at level " + L + " can be paid for through the level with " + Math.round(balIn) + " mesos" + (cheap ? "; the cheapest needs " + cheap.need : "") };
-            executable = false;
+            stopAt(L, "insufficient_funds", first.infeasible.why);
           }
         }
+        // without the level's EXP requirement only the start can be paid for or not (checked above); the rest can't be projected
+        if (need == null) stopAt(L, "insufficient_game_data", EXPT ? "no EXP requirement for level " + L + " in the EXP table" : "no EXP table from an approved source, so time and money through each level can't be projected");
         var hrs = hoursOn(pick);
         if (hrs == null) timeKnown = false; else totalH += hrs;
         lvl.map_key = pick.map_key; lvl.name = pick.name; lvl.chosen_for = why; lvl.exp_hr = pick.exp_hr.sustainable; lvl.net_mesos_hr = pick.mesos_hr.net; lvl.net_status = pick.mesos_hr.net_status;
         lvl.start_capital = pick.start_capital; lvl.hours = hrs == null ? null : Math.round(hrs * 1000) / 1000; lvl.access = pick.access && pick.access.status; lvl.requirements = pick.access ? pick.access.requirements : [];
         lvl.boat_fare = boat || 0;
-        lvl.mesos_at_start = executable || (mres && first.infeasible == null) ? (bal == null ? null : Math.round(bal)) : null;
-        if (mres && executable) {
+        lvl.mesos_at_start = startBal == null ? null : Math.round(startBal);
+        if (mres && !stop) {
           lvl.funded = mres.ok; lvl.funding_note = mres.why || null;
-          if (mres.ok === false) { first.infeasible = { level: L, available: Math.round(bal - boat), minimum_funding: mres.need, shortfall: mres.short, at_hours: mres.at_hours, map_key: pick.map_key, why: mres.why }; executable = false; lvl.mesos_at_end = null; }
-          else { if (mres.bal == null && first.money_unknown == null) first.money_unknown = { level: L, why: mres.why }; bal = mres.bal; lvl.mesos_at_end = bal == null ? null : Math.round(bal); if (mres.floor != null) lvl.mesos_floor_at_end = mres.floor; }
-        } else { lvl.funded = first.infeasible ? false : null; lvl.mesos_at_end = null; if (bal == null && first.money_unknown == null && first.infeasible == null) first.money_unknown = { level: L, why: ch.mesos == null ? "starting mesos not given" : "the balance became unknown earlier" }; }
-        if (first.infeasible) { lvl.illustrative = true; bal = null; } else lvl.illustrative = false;
+          if (mres.bal == null && first.money_unknown == null) first.money_unknown = { level: L, why: mres.why };
+          bal = mres.bal; lvl.mesos_at_end = bal == null ? null : Math.round(bal); if (mres.floor != null) lvl.mesos_floor_at_end = mres.floor;
+        } else { lvl.funded = first.infeasible ? false : null; lvl.mesos_at_end = null; if (!stop && bal == null && first.money_unknown == null) first.money_unknown = { level: L, why: ch.mesos == null ? "starting mesos not given" : "the balance became unknown earlier" }; }
         lvl.fares_paid = sameRegion(prevPick, pick) ? 0 : pick.supplies.fares; prevMap = pick.map_key; prevPick = pick; prevIsl = isl;
+        if (stop) { off(lvl); continue; }
+        lvl.dependable = true; lvl.illustrative = false;
+        if (depH != null) depH = hrs == null ? null : depH + hrs;
+        var gating = pick.access && pick.access.status === "accessible_with_requirements" ? (pick.access.requirements || []).filter(function (q) { return CONDITION_CODES.indexOf(q.code) >= 0; }) : [];
+        if (gating.length) { var cw = pick.name + ": " + gating.map(function (q) { return q.text || q.code; }).join("; "), ce = conds.filter(function (q) { return q.kind === "access" && q.what === cw; })[0]; if (ce) ce.levels.push(L); else conds.push({ level: L, levels: [L], kind: "access", what: cw }); }
         levels.push(lvl);
       }
       // group consecutive levels on the same map, job and reason; keep each level's own numbers inside the step
       var steps = [];
       levels.forEach(function (l) {
         var s2 = steps[steps.length - 1];
-        if (s2 && s2.map_key === l.map_key && s2.job === l.job && s2.chosen_for === l.chosen_for && !!s2.illustrative === !!l.illustrative) {
+        if (s2 && s2.map_key === l.map_key && s2.job === l.job && s2.chosen_for === (l.chosen_for || null) && s2.reason === (l.reason || null) && !!s2.illustrative === !!l.illustrative) {
           s2.to = l.level + 1; s2.levels.push(l); s2.hours = s2.hours == null || l.hours == null ? null : Math.round((s2.hours + l.hours) * 1000) / 1000;
           s2.exp_hr_range = [Math.min(s2.exp_hr_range[0], l.exp_hr), Math.max(s2.exp_hr_range[1], l.exp_hr)]; s2.mesos_at_end = l.mesos_at_end;
-        } else steps.push({ from: l.level, to: l.level + 1, job: l.job, map_key: l.map_key, name: l.name || null, chosen_for: l.chosen_for || null, reason: l.reason || null, exp_hr_range: [l.exp_hr, l.exp_hr], hours: l.hours == null ? null : l.hours, start_capital: l.start_capital, mesos_at_start: l.mesos_at_start, mesos_at_end: l.mesos_at_end, funded: l.funded, illustrative: !!l.illustrative, access: l.access, requirements: l.requirements, levels: [l] });
+        } else steps.push({ from: l.level, to: l.level + 1, job: l.job, map_key: l.map_key, name: l.name || null, chosen_for: l.chosen_for || null, reason: l.reason || null, exp_hr_range: [l.exp_hr, l.exp_hr], hours: l.hours == null ? null : l.hours, start_capital: l.start_capital, mesos_at_start: l.mesos_at_start, mesos_at_end: l.mesos_at_end, funded: l.funded, dependable: !!l.dependable, illustrative: !!l.illustrative, access: l.access, requirements: l.requirements, levels: [l] });
       });
+      var moneyKnown = ch.mesos != null && !first.money_unknown;
+      var status = stop ? stop.status : ch.mesos == null ? "illustrative" : first.money_unknown || conds.length ? "conditional" : "executable";
+      var legacy = LEGACY_ROUTE_TYPE[status] || (status === "conditional" ? (moneyKnown ? "executable" : "executable_with_unknown_money") : "not_executable");
       var unav = [];
-      if (!EXPT) unav.push({ field: "hours", reason: "no EXP table from an approved source" });
-      else if (!timeKnown) unav.push({ field: "hours", reason: "a level in the route has no EXP requirement in the table, or no ranked map" });
+      if (stop) unav.push({ field: "total_hours", reason: "the route stops being dependable at level " + stop.level + " (" + stop.status + "): " + stop.why });
+      else if (!EXPT) unav.push({ field: "hours", reason: "no EXP table from an approved source" });
+      else if (!timeKnown) unav.push({ field: "hours", reason: "a level in the route has no hours" });
       if (first.money_unknown) unav.push({ field: "end_mesos", reason: "from level " + first.money_unknown.level + ": " + first.money_unknown.why });
       if (first.objective_unavailable.length) unav.push({ field: "objective", reason: objective + " can't be judged at level" + (first.objective_unavailable.length > 1 ? "s " : " ") + compress(first.objective_unavailable) + ": those steps follow EXP instead" });
-      var routeType = first.infeasible ? "illustrative_after_infeasible" : ch.mesos == null ? "unfunded_unchecked" : first.money_unknown ? "executable_with_unknown_money" : "executable";
-      return { schema: PLAN_SCHEMA, calc_version: CALC, status: "ok", method: "greedy", from: L0, to: T, objective: objective, route_type: routeType,
-        infeasible: first.infeasible, steps: steps,
-        total_hours: timeKnown ? Math.round(totalH * 1000) / 1000 : null,
-        end_mesos: routeType === "executable" && timeKnown && bal != null ? Math.round(bal) : null,
+      var depTo = stop ? stop.level : T;
+      return { schema: PLAN_SCHEMA, calc_version: CALC, status: "ok", method: "greedy", from: L0, to: T, objective: objective,
+        route_status: status, route_type: legacy, executable: status === "executable",
+        stopped_at: stop, dependable_to: depTo, dependable_hours: depTo > L0 && depH != null && EXPT ? Math.round(depH * 1000) / 1000 : null,
+        conditions: conds, job_changes: sched.changes, infeasible: first.infeasible, steps: steps,
+        total_hours: !stop && timeKnown ? Math.round(totalH * 1000) / 1000 : null,
+        end_mesos: (status === "executable" || (status === "conditional" && moneyKnown)) && timeKnown && bal != null ? Math.round(bal) : null,
         advancement: warnings, unavailable: unav,
-        note: "Each level takes the objective's best map the character can pay for at that moment (greedy). It is not shown to be the best whole route; see plan_best for a funded fastest route." };
+        note: "Each level takes the objective's best map the character can pay for at that moment (greedy). It is not shown to be the best whole route; see plan_best for a funded fastest route. Levels from stopped_at on are an illustration only." };
     }
     // fares: the access graph prices each map's way in from Lith Harbor. A step pays them when it moves to another region
     // (a map in the region the character is already in costs nothing more). The way back (e.g. Florina to Lith) has no
@@ -500,14 +596,21 @@
     function planBest(ch, target, po) {
       ch = normal(ch); po = po || {};
       var bad = invalid(ch, (function () { var x = []; if (!(typeof target === "number" && target === Math.floor(target) && target > (ch.level | 0) && target <= 200)) x.push("target: a whole number above the current level, up to 200"); if (ch.mesos == null) x.push("mesos: needed for a funded route"); if (!EXPT) x.push("an EXP table is needed for a funded route"); return x; })());
-      if (bad.length) return { schema: PLAN_SCHEMA, calc_version: CALC, status: "invalid_input", invalid: bad, method: "best_funded" };
+      var sched = bad.length ? { changes: [], bad: [] } : pathSchedule(ch, target);
+      bad = bad.concat(sched.bad);
+      if (bad.length) { var adv = bad.some(isAdvancementProblem); return { schema: PLAN_SCHEMA, calc_version: CALC, status: "invalid_input", route_status: adv ? "invalid_advancement" : "incomplete_route", route_type: "not_executable", executable: false, invalid: bad, method: "best_funded" }; }
+      function stopped(L, st, why) { return { schema: PLAN_SCHEMA, calc_version: CALC, status: st === "insufficient_funds" ? "infeasible" : "unavailable", method: "best_funded", route_status: st, route_type: st === "insufficient_funds" ? "illustrative_after_infeasible" : "not_executable", executable: false, stopped_at: { level: L, status: st, why: why }, reason: why, infeasible: st === "insufficient_funds" ? { level: L, why: why } : null }; }
       var L0 = ch.level, T = target, maxLabels = po.max_labels || 60, labels = [{ map: null, region: null, h: 0, bal: ch.mesos, isl: null, trail: [] }];
       for (var L = L0; L < T; L++) {
-        var c = Object.assign({}, ch, { level: L }), path = ch.path || [];
-        if (path.length) { var j = ch.job; ADVANCE.forEach(function (a, i) { if (a.level != null && L >= a.level && path[i]) j = path[i]; }); c.job = j; if (j !== "Beginner") c.island_status = "left"; }
+        var job = jobAt(ch, sched, L), c = Object.assign({}, ch, { level: L, job: job });
+        delete c.path;
+        if (sched.changes.length && job !== "Beginner") c.island_status = "left";
+        if (L >= MAX_LEVEL) return stopped(L, "unsupported_level", "level " + L + " is at or above Classic World's level cap of " + MAX_LEVEL);
         var r = evaluate(c, { objective: "fastest", now: ch.now });
+        if (r.status !== "ok") return stopped(L, "incomplete_route", "level " + L + " as " + job + " can't be evaluated");
+        if (!r.maps.length) return stopped(L, "no_eligible_location", "no map with confirmed access fits a level " + L + " " + job + " with this build");
         var need = expToNext(L).value, frac = L === L0 ? 1 - (num(ch.exp_pct) || 0) / 100 : 1;
-        if (need == null) return { schema: PLAN_SCHEMA, calc_version: CALC, status: "unavailable", method: "best_funded", reason: "no EXP requirement for level " + L };
+        if (need == null) return stopped(L, "insufficient_game_data", "no EXP requirement for level " + L);
         var cands = r.maps.filter(function (x) { return x.mesos_hr.net != null && x.supplies.cycle_cost != null && x.supplies.fares != null && x.exp_hr.sustainable > 0; });
         var isl = r.character.ranked_as === "on_island", next = [];
         labels.forEach(function (lb) {
@@ -519,7 +622,7 @@
             next.push({ map: x.map_key, region: x.region_id, h: lb.h + hrs, bal: res.bal, isl: isl, trail: lb.trail.concat([{ level: L, map_key: x.map_key, hours: Math.round(hrs * 1000) / 1000, mesos_at_end: Math.round(res.bal) }]) });
           });
         });
-        if (!next.length) return { schema: PLAN_SCHEMA, calc_version: CALC, status: "infeasible", method: "best_funded", infeasible: { level: L, why: "no funded route reaches level " + (L + 1) + " from the starting mesos with maps whose money is known" } };
+        if (!next.length) return stopped(L, cands.length ? "insufficient_funds" : "insufficient_game_data", cands.length ? "no funded route reaches level " + (L + 1) + " from the starting mesos with maps whose money is known" : "no map at level " + L + " has known money, so no funded route can be checked");
         // keep the non-dominated labels per map (fewer hours, more money), then the best overall up to the cap
         var byMap = {};
         next.forEach(function (lb) { (byMap[lb.map] = byMap[lb.map] || []).push(lb); });
@@ -532,10 +635,10 @@
         if (labels.length > maxLabels) labels = labels.slice(0, maxLabels);
       }
       var best = labels[0];
-      return { schema: PLAN_SCHEMA, calc_version: CALC, status: "ok", method: "best_funded", objective: "fastest", from: L0, to: T, route_type: "executable", total_hours: Math.round(best.h * 1000) / 1000, end_mesos: Math.round(best.bal), levels: best.trail,
+      return { schema: PLAN_SCHEMA, calc_version: CALC, status: "ok", method: "best_funded", objective: "fastest", from: L0, to: T, route_status: sched.changes.length ? "conditional" : "executable", route_type: "executable", executable: !sched.changes.length, conditions: sched.changes.map(function (cg) { return { level: cg.level, kind: "advancement", what: cg.from + " -> " + cg.job }; }), job_changes: sched.changes, total_hours: Math.round(best.h * 1000) / 1000, end_mesos: Math.round(best.bal), levels: best.trail,
         note: "Minimum total time among routes that never run out of money, using only maps whose money is known" + (labels.length >= maxLabels ? " (search capped at " + maxLabels + " routes a level, so near-ties may be missed)" : "") };
     }
-    return { evaluate: evaluate, plan: plan, plan_best: planBest, expToNext: expToNext, advancement: function () { return ADVANCE.slice(); }, ASSUME: ASSUME, version: CALC };
+    return { evaluate: evaluate, plan: plan, plan_best: planBest, expToNext: expToNext, advancement: function () { return ADVANCE.slice(); }, jobGraph: function () { return JSON.parse(JSON.stringify(JOB_GRAPH)); }, pathSchedule: function (ch, t) { return pathSchedule(normal(ch), t); }, MAX_LEVEL: MAX_LEVEL, ROUTE_STATUSES: ROUTE_STATUSES.slice(), ASSUME: ASSUME, version: CALC };
   }
   var API = { create: create, SCHEMA: SCHEMA, PLAN_SCHEMA: PLAN_SCHEMA, VERSION: CALC, RANK_MODES: RANK_MODES };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.TrainModel = API;
