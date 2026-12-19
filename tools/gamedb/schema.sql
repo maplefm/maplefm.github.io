@@ -17,7 +17,25 @@ CREATE TABLE source (
   licence       TEXT,
   snapshot      TEXT,                        -- the file or response snapshot the build read, with its date
   notes         TEXT,
-  registry_id   TEXT                         -- thread 05's source registry id (sources.json), when one matches
+  registry_id   TEXT,                        -- thread 05's source registry id (sources.json), when one matches
+  public_ok     INTEGER NOT NULL DEFAULT 0,  -- 1: values may reach the public layer (layer 4); 0: private research only
+  attribution   TEXT                         -- credit a public page must show when it uses this source's values
+);
+
+-- LAYER 1: source evidence. One row per input the build or the pipeline read (a file, a data set, a dump), with its
+-- hash, so every fact can be traced to the exact bytes it came from. Raw contents of private inputs stay in private
+-- storage (storage = 'private-cache'); only the reference and hash are here.
+CREATE TABLE observation (
+  obs_id        INTEGER PRIMARY KEY,
+  source_id     TEXT NOT NULL REFERENCES source(source_id),
+  locator       TEXT NOT NULL,               -- 'snapshot/world.json', 'wz:classic-1.1.0.0-20261217/Mob/0000100.img.json'
+  game_version  TEXT,
+  acquired_at   TEXT NOT NULL,
+  sha256        TEXT,
+  bytes         INTEGER,
+  method        TEXT NOT NULL,               -- repo-file-copy | http-fetch | client-dump | manual-capture | measurement
+  storage       TEXT NOT NULL,               -- public-repo | private-cache | project-files
+  usage         TEXT NOT NULL                -- public | internal
 );
 
 -- Game versions and data-set versions. A data set (maplestory.io "MCW 1.2", a wiki copy) is tied to the newest
@@ -68,7 +86,8 @@ CREATE TABLE fact (
   superseded_by INTEGER REFERENCES fact(fact_id),
   version_status TEXT,                       -- current-version | carried-forward (read before the newest patch, no announced change)
   flags         TEXT,                        -- JSON list, e.g. ["lineage-uncertain","zero-may-mean-missing"]
-  note          TEXT
+  note          TEXT,
+  evidence_id   INTEGER REFERENCES observation(obs_id)   -- layer 1 row this value was read from
 );
 CREATE INDEX fact_entity ON fact(entity_id, attr);
 CREATE INDEX fact_status ON fact(status);
@@ -89,7 +108,8 @@ CREATE TABLE relation (
   status        TEXT NOT NULL DEFAULT 'current',
   supersedes    INTEGER REFERENCES relation(rel_id),
   flags         TEXT,
-  note          TEXT
+  note          TEXT,
+  evidence_id   INTEGER REFERENCES observation(obs_id)
 );
 CREATE INDEX rel_src ON relation(src, type);
 CREATE INDEX rel_dst ON relation(dst, type);
@@ -131,3 +151,20 @@ SELECT f.entity_id, f.attr, f.value_json, f.unit, f.source_id, f.game_version, f
        f.method, f.version_status, f.flags, f.fact_id
 FROM fact f
 WHERE f.status = 'current';
+
+-- LAYER 3: validated game knowledge. One best-supported value per entity and attribute, chosen by validate.py's
+-- documented rules from the layer 2 facts. Alternatives are kept, never dropped. Rebuilt from layer 2 at any time.
+CREATE TABLE validated (
+  entity_id     TEXT NOT NULL REFERENCES entity(entity_id),
+  attr          TEXT NOT NULL,
+  value_json    TEXT,
+  confidence    TEXT NOT NULL,
+  chosen_fact   INTEGER REFERENCES fact(fact_id),
+  source_id     TEXT,
+  game_version  TEXT,
+  rule          TEXT NOT NULL,               -- why this value: 'only-candidate', 'higher-confidence', 'newer-version', ...
+  alternatives  TEXT,                        -- JSON list of {fact, v, src, ver, conf} that were not chosen
+  public_fact   INTEGER REFERENCES fact(fact_id),   -- best candidate from a public_ok source (layer 4 uses this one)
+  public_note   TEXT,                        -- 'newer-private-evidence-differs' when a private value disagrees
+  PRIMARY KEY (entity_id, attr)
+);

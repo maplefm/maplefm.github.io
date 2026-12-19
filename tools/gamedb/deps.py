@@ -29,16 +29,27 @@ def _h(x):
 
 
 class View:
-    """current facts and edges, loaded once"""
+    """current facts and edges as the site would use them, loaded once. Only sources cleared for public use
+    (source.public_ok = 1) feed site outputs; private research values never change what a page shows."""
     def __init__(self, c):
-        self.ents = {e: (t, n, s) for e, t, n, s in c.execute("SELECT entity_id, type, name, status FROM entity")}
+        # a record exists for the site only when a public source has a value or a link for it: records first seen in
+        # private research (e.g. a new map in a datamined dump) get no page, search entry or calculation
+        self.ents = {e: (t, n, s) for e, t, n, s in c.execute(
+            "SELECT entity_id, type, name, status FROM entity e WHERE EXISTS (SELECT 1 FROM fact f JOIN source so ON so.source_id=f.source_id "
+            "WHERE f.entity_id=e.entity_id AND so.public_ok=1) OR EXISTS (SELECT 1 FROM relation r JOIN source so ON so.source_id=r.source_id "
+            "WHERE (r.src=e.entity_id OR r.dst=e.entity_id) AND so.public_ok=1)")}
         self.f = defaultdict(dict)
-        for e, a, v in c.execute("SELECT entity_id, attr, value_json FROM fact WHERE status='current' ORDER BY fact_id"):
+        for e, a, v in c.execute("SELECT f.entity_id, f.attr, f.value_json FROM fact f JOIN source s ON s.source_id=f.source_id "
+                                 "WHERE f.status='current' AND s.public_ok=1 ORDER BY f.fact_id"):
             self.f[e][a] = None if v is None else json.loads(v)
         self.out, self.inn = defaultdict(list), defaultdict(list)
-        for t, s, d, p in c.execute("SELECT type, src, dst, props_json FROM relation WHERE status='current' ORDER BY rel_id"):
+        for t, s, d, p in c.execute("SELECT r.type, r.src, r.dst, r.props_json FROM relation r JOIN source so ON so.source_id=r.source_id "
+                                    "WHERE r.status='current' AND so.public_ok=1 ORDER BY r.rel_id"):
             p = json.loads(p) if p else {}
             self.out[s].append((t, d, p)); self.inn[d].append((t, s, p))
+
+    def name(self, e):
+        return (self.ents.get(e) or (None, None, None))[1]
 
     def of(self, typ):
         return [e for e, (t, _, s) in self.ents.items() if t == typ and s != "removed"]
@@ -48,7 +59,9 @@ class View:
 
 
 def page(v, e):
-    return _h([v.ents[e], v.f.get(e, {}), sorted(map(str, v.out[e])), sorted(map(str, v.inn[e]))])
+    """a page shows the record and its links by the linked records' names, so renaming a neighbour changes this page"""
+    return _h([v.ents[e], v.f.get(e, {}), sorted(str((t, d, v.name(d), p)) for t, d, p in v.out[e]),
+               sorted(str((t, s, v.name(s), p)) for t, s, p in v.inn[e])])
 
 
 def revenue(v, mob):

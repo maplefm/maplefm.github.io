@@ -114,7 +114,12 @@ def release(c, q_id, decision, now=None):
     fid, = c.execute("SELECT fact_id FROM quarantine WHERE q_id=?", (q_id,)).fetchone()
     if decision == "accepted":
         eid, attr = c.execute("SELECT entity_id, attr FROM fact WHERE fact_id=?", (fid,)).fetchone()
-        for (old,) in c.execute("SELECT fact_id FROM fact WHERE entity_id=? AND attr=? AND status='current'", (eid, attr)).fetchall():
+        # only the value this one replaces (same game-data family); other sources' values stay current beside it and
+        # layer 3 (validate.py) chooses between them
+        src, = c.execute("SELECT source_id FROM fact WHERE fact_id=?", (fid,)).fetchone()
+        fam = ("io-mcw", "world-derived") if src in ("io-mcw", "world-derived") else (src,)
+        for (old,) in c.execute(f"SELECT fact_id FROM fact WHERE entity_id=? AND attr=? AND status='current' AND source_id IN ({','.join('?' * len(fam))})",
+                                (eid, attr) + fam).fetchall():
             c.execute("UPDATE fact SET status='superseded', superseded_by=? WHERE fact_id=?", (fid, old))
             c.execute("UPDATE fact SET supersedes=? WHERE fact_id=?", (old, fid))
         c.execute("UPDATE fact SET status='current' WHERE fact_id=?", (fid,))

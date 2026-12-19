@@ -1,5 +1,5 @@
 {
- "about": "Copies of files in maplefm/maplefm.github.io read through raw.githubusercontent.com. Each is what the site already builds from approved sources.",
+ "about": "Copies of files in maplefm/maplefm.github.io read through raw.githubusercontent.com. Each is what the site already builds from approved sources. drops_reported.json added Dec 19 2026 after owner decision G1 (MeowDB approved).",
  "files": {
   "world.json": {
    "from": "maplefm/maplefm.github.io@live:data/world.json",
@@ -79,9 +79,14 @@
    "copied_at": "2026-12-19T01:40:00Z",
    "sha256_16": "ca3d163bab055381",
    "sources": []
+  },
+  "drops_reported.json": {
+   "from": "maplefm/maplefm.github.io@main:tools/drops_reported.json",
+   "copied_at": "2026-12-19T03:21:00Z",
+   "sha256_16": "c3bf6f7816785f6e",
+   "sources": [
+    "legacy-reported-drops"
+   ]
   }
- },
- "not_copied": {
-  "tools/drops_reported.json": "prohibited lineage; its drops are identified by elimination (rate-less, not quest items, not in drops_sourced/seen)"
  }
 }

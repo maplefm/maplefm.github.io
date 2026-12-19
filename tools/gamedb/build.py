@@ -12,7 +12,7 @@ per record. The build is deterministic: the same snapshot gives the same databas
 import argparse, gzip, hashlib, json, os, re, sqlite3, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCHEMA_VERSION = "gamedb/0.1"
+SCHEMA_VERSION = "gamedb/0.2"   # 0.2: layers (observation, validated, public export); additive over 0.1
 
 CONFIDENCE = [  # (class, rank, meaning) rank: higher = more reliable; used for inheritance
     ("VERIFIED", 90, "Authoritative evidence applicable to the stated game version."),
@@ -36,17 +36,17 @@ SOURCES = [
      "https://mapleclassic.wiki/", "CC BY-NC-SA 4.0", "Drop rates and meso figures players measured and entered on the wiki."),
     ("nexon-notes", "Nexon official patch notes", "official", "approved", "nexon",
      "https://www.nexon.com/maplestory/news/", None, "Approved source 1. Values as stated in the notes, read by hand into tools/gamepatch.json."),
-    ("client-reading-3.0.0", "v3.0.0 client readings (Dec 9 2026)", "client-reading", "approved-exception", "prohibited-site-author",
-     None, None, "Owner exception Dec 9: allowed, no public credit, flagged until game files replace them. Thread 05: read from screenshots posted by the prohibited site's author."),
+    ("client-reading-3.0.0", "v3.0.0 client readings (Dec 9 2026)", "client-reading", "approved", "meowdb-author",
+     None, None, "Owner exception Dec 9, then MeowDB approved (owner decision G1, Dec 19). Thread 05: read from screenshots posted by MeowDB's author. Flagged until game files replace them."),
     ("scanner-client-ids", "Item ids read by the Partner scanner from shop listings", "scanner", "pending", "partner-scanner",
      None, None, "Ids not in any published game data; no independent confirmation (gamepatch equipment_ids)."),
     ("world-derived", "data/world.json monster stats (game files first, wiki where missing, patches applied)", "derived", "approved", "game-files",
      None, None, "Per-field source is not recorded in world.json, so game-file and wiki values cannot be told apart here."),
-    ("itemdb-carried-stats", "data/itemdb.json equipment base stats carried over between builds", "derived", "prohibited-lineage", "legacy-mixed",
-     None, None, "Base stats were first filled from a source now prohibited and are carried over unflagged, mixed with game-file values. Must be re-read from approved game data."),
-    ("legacy-reported-drops", "tools/drops_reported.json: drops players reported on a now-prohibited site (refresh paused Nov 19)", "derived",
-     "prohibited-lineage", "prohibited-site-reports", None, None,
-     "Feeds the item guide's rate-less drops today. Not copied into this package; identified by elimination. Needs replacing."),
+    ("itemdb-carried-stats", "data/itemdb.json equipment base stats carried over between builds", "derived", "approved", "meowdb",
+     "https://meowdb.com/", None, "Filled from MeowDB first (itemdb.py, Oct 21 2026: its owners allowed use), carried over since MeowDB calls paused Nov 19, mixed per field with game-file values. MeowDB approved again by owner decision G1 (Dec 19); kept and validated, not removed."),
+    ("legacy-reported-drops", "MeowDB player drop reports (tools/drops_reported.json, last refreshed before Nov 19 2026)", "derived",
+     "approved", "meowdb", "https://meowdb.com/", None,
+     "Monster drops MeowDB players reported (score 1 or more). A reported drop says the item drops; it gives no rate. Approved by owner decision G1 (Dec 19)."),
     ("reported-mesos", "tools/mesos_reported.json: player reports of mesos a kill (origin not recorded)", "derived", "pending",
      "unknown-player-reports", None, None, "Used only where the wiki has no measurement. Origin of the reports is not documented."),
     ("sourced-drops", "tools/drops_sourced.json: drops read by hand from named public sites", "derived", "research-only",
@@ -57,14 +57,27 @@ SOURCES = [
      None, None, "Kept provisional until the origin is recorded."),
     ("cfm-model", "Club FM site model assumptions", "model", "pending", "club-fm",
      None, None, "Values the site assumes that no approved source has been matched to yet."),
+    ("wzdump-classic", "Classic client data, third-party JSON dumps of the game's own files (jaydieudigne-cmyk/maplestory-wz-dumps)",
+     "client-dump", "approved-internal", "game-client", "https://github.com/jaydieudigne-cmyk/maplestory-wz-dumps",
+     "none stated; data (c) Nexon", "Datamined (owner decision G3: internal use). One dump per patch. Raw files kept only in private storage; values stay private until reviewed."),
 ]
+
+# Which sources may reach the public layer (layer 4), and the credit a page must show. Private research keeps everything.
+PUBLIC = {"io-mcw": (1, "maplestory.io"), "wiki-cargo": (1, "MapleStory Classic Wiki (CC BY-NC-SA 4.0)"),
+          "wiki-community-rates": (1, "MapleStory Classic Wiki (CC BY-NC-SA 4.0)"), "nexon-notes": (1, None),
+          "client-reading-3.0.0": (1, None), "world-derived": (1, None),
+          "itemdb-carried-stats": (1, "NiaMeowDB (meowdb.com)"), "legacy-reported-drops": (1, "NiaMeowDB (meowdb.com)"),
+          "scanner-client-ids": (0, None), "reported-mesos": (0, None), "sourced-drops": (0, None), "metaroad-rates": (0, None),
+          "gamepatch-unattributed": (0, None), "cfm-model": (0, None), "wzdump-classic": (0, None)}
+# Inputs whose values come from tools/gamepatch.json wherever they are read in the build
+GAMEPATCH_SOURCES = {"nexon-notes", "client-reading-3.0.0", "scanner-client-ids", "metaroad-rates", "gamepatch-unattributed"}
 
 # thread 05's source registry ids (dev-cycle-3/05/sources.json, schema clubfm.sources/1)
 REGISTRY = {"io-mcw": "MSIO-MCW", "wiki-cargo": "WIKI", "wiki-community-rates": "WIKI", "nexon-notes": "NX-WEB",
             "client-reading-3.0.0": "CF-CLIENT-DEC9", "scanner-client-ids": "CF-PARTNER", "world-derived": "CF-ITEMDB",
             "itemdb-carried-stats": "CF-ITEMDB-MEOW", "legacy-reported-drops": "CF-DROPS-REPORTED",
             "reported-mesos": "CF-PLAYER-REPORTS", "sourced-drops": "CF-PLAYER-REPORTS", "metaroad-rates": "CF-METAROAD-RATE",
-            "cfm-model": None, "gamepatch-unattributed": None}
+            "cfm-model": None, "gamepatch-unattributed": None, "wzdump-classic": "WZ-DUMPS"}
 # Game patches known to exist. 3.1.0 (Dec 17) is known from Nexon's feed (thread 05, Dec 19); its changes are not read
 # into tools/gamepatch.json yet, so every value in this database is at best carried forward from an older version.
 KNOWN_PATCHES = [("3.1.0", "2026-12-17", "Known from Nexon's news feed (thread 05 source review, Dec 19). Changes not read yet.")]
@@ -101,6 +114,9 @@ class DB:
         self.c.executemany("INSERT INTO confidence_class VALUES (?,?,?)", CONFIDENCE)
         self.ents = {}
         self.stats = {}
+        self.ev = None          # layer 1 observation of the input being read (set per section)
+        self.obs = {}           # snapshot file name -> observation id
+        self.covers = {}        # data set version -> newest patch it is known to include
 
     def entity(self, eid, typ, name, game_id=None, status="current", first_seen=None, notes=None):
         if eid in self.ents: return eid
@@ -111,22 +127,33 @@ class DB:
     def fact(self, eid, attr, value, src, ver, acq, conf, method, unit=None, status="current", vs=None,
              flags=None, note=None, supersedes=None):
         if value is None and conf != "UNKNOWN": raise ValueError(f"null value must be UNKNOWN: {eid} {attr}")
-        vs = "current-version" if ver == getattr(self, "newest", None) else ("unversioned" if ver.startswith("cfm:") else "carried-forward")
+        newest = getattr(self, "newest", None)
+        vs = "current-version" if newest and (ver == newest or self.covers.get(ver) == newest) else ("unversioned" if ver.startswith("cfm:") else "carried-forward")
         cur = self.c.execute(
             "INSERT INTO fact (entity_id,attr,value_json,unit,source_id,game_version,acquired_at,verified_at,confidence,method,"
-            "status,supersedes,version_status,flags,note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "status,supersedes,version_status,flags,note,evidence_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (eid, attr, None if value is None else json.dumps(value, ensure_ascii=False, sort_keys=True), unit, src, ver, acq, acq,
-             conf, method, status, supersedes, vs, json.dumps(flags) if flags else None, note))
+             conf, method, status, supersedes, vs, json.dumps(flags) if flags else None, note, self.evidence(src)))
         fid = cur.lastrowid
         if supersedes: self.c.execute("UPDATE fact SET superseded_by=?, status='superseded' WHERE fact_id=?", (fid, supersedes))
         return fid
 
     def rel(self, typ, src, dst, props, source, ver, acq, conf, flags=None, note=None, status="current"):
         cur = self.c.execute(
-            "INSERT INTO relation (type,src,dst,props_json,source_id,game_version,acquired_at,confidence,status,flags,note) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO relation (type,src,dst,props_json,source_id,game_version,acquired_at,confidence,status,flags,note,evidence_id) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (typ, src, dst, json.dumps(props, ensure_ascii=False, sort_keys=True) if props else None, source, ver, acq, conf, status,
-             json.dumps(flags) if flags else None, note))
+             json.dumps(flags) if flags else None, note, self.evidence(source)))
+        return cur.lastrowid
+
+    def evidence(self, src):
+        if src in GAMEPATCH_SOURCES and "gamepatch.json" in self.obs: return self.obs["gamepatch.json"]
+        return self.ev
+
+    def observe(self, source_id, locator, acquired, sha256=None, nbytes=None, method="repo-file-copy", storage="public-repo",
+                usage="public", version=None):
+        cur = self.c.execute("INSERT INTO observation (source_id,locator,game_version,acquired_at,sha256,bytes,method,storage,usage) "
+                             "VALUES (?,?,?,?,?,?,?,?,?)", (source_id, locator, version, acquired, sha256, nbytes, method, storage, usage))
         return cur.lastrowid
 
     def repatch(self, cur_fid, eid, attr, old, old_src, old_ver, old_acq, new_src, new_ver, new_acq, conf, method, note=None):
@@ -156,7 +183,7 @@ def sha(path):
     return hashlib.sha256(open(path, "rb").read()).hexdigest()[:16]
 
 
-def build(snap, out):
+def build(snap, out, private=None):
     os.makedirs(out, exist_ok=True)
     dbp = os.path.join(out, "gamedb.sqlite")
     db = DB(dbp)
@@ -166,7 +193,14 @@ def build(snap, out):
 
     for s in SOURCES:
         snapf = ", ".join(f"{k} ({v['copied_at'][:10]})" for k, v in meta["files"].items() if s[0] in v.get("sources", []))
-        c.execute("INSERT INTO source VALUES (?,?,?,?,?,?,?,?,?,?)", s[:7] + (snapf or None, s[7], REGISTRY.get(s[0])))
+        pub, credit = PUBLIC.get(s[0], (0, None))
+        c.execute("INSERT INTO source (source_id,name,kind,approval,lineage_root,url,licence,snapshot,notes,registry_id,public_ok,attribution) "
+                  "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", s[:7] + (snapf or None, s[7], REGISTRY.get(s[0]), pub, credit))
+    for fn, v in sorted(meta["files"].items()):      # layer 1: one observation per input file, with its hash
+        srcs = v.get("sources") or ["world-derived"]
+        pth = os.path.join(snap, fn)
+        db.obs[fn] = db.observe(srcs[-1] if fn == "itemdb.json" else srcs[0], "snapshot/" + fn + " (from " + v["from"] + ")", v["copied_at"],
+                                sha(pth) if os.path.exists(pth) else v["sha256_16"], os.path.getsize(pth) if os.path.exists(pth) else None)
     gp = load(snap, "gamepatch.json")
     versions = [("io:MCW-1", "dataset", None, "1.0.0", "maplestory.io Classic World data set 1 (launch data)."),
                 ("io:MCW-1.2", "dataset", None, "2.0.0", "maplestory.io Classic World data set 1.2 (= v2.0.0 data, thread 05), newest served on 2026-12-18."),
@@ -184,6 +218,7 @@ def build(snap, out):
     idb = load(snap, "itemdb.json")
     kinds = idb["kinds"]
     a_i = acq["itemdb.json"]
+    db.ev = db.obs["itemdb.json"]
     name_ids = {}
     jobbits = {1: "Warrior", 2: "Magician", 4: "Bowman", 8: "Thief", 16: "Pirate"}
     gp3 = gp["patches"][-1]
@@ -218,7 +253,7 @@ def build(snap, out):
                           note="0 in itemdb means the game data gave no price")
         if len(row) > 7 and isinstance(row[7], dict):
             db.fact(eid, "base_stats", row[7], "itemdb-carried-stats", V, a_i, "PROVISIONAL", "carried-over",
-                    flags=["lineage-uncertain", "re-read-from-approved-game-data"])
+                    flags=["meowdb-lineage", "per-field-origin-mixed", "validate-against-game-data"])
     # names used by other files -> ids: the item guide's own id list first, then names that are unique in itemdb
     guide = load(snap, "itemguide.json")
     item_by_name = {}
@@ -237,6 +272,7 @@ def build(snap, out):
     # ------------------------------------------------------------------ regions, maps, NPCs, portals, spawns (wiki + io)
     w = load(snap, "world.json")
     a_w = acq["world.json"]
+    db.ev = db.obs["world.json"]
     WV, WK = "io:MCW-1.2", "wiki:2026-11-29"
     map_by_name = {}
     for n, m in w["maps"].items():
@@ -363,26 +399,45 @@ def build(snap, out):
 
     # ------------------------------------------------------------------ drops, NPC shops, crafting, quest links (item guide)
     a_g = acq["itemguide.json"]
+    db.ev = db.obs["itemguide.json"]
     sd = load(snap, "drops_sourced.json").get("drops") or {}
     sourced = {(mob.lower(), nm) for mob, m in sd.items() for _, nm in m.get("d", [])}
     seen = load(snap, "drops_seen.json")
     sourced |= {(mob.lower(), nm) for mob, m in seen.items() if isinstance(m, dict) for _, nm in m.get("d", [])}
+    # MeowDB's reported drops, read directly now that the source is approved (owner decision G1, Dec 19 2026)
+    rep_path = os.path.join(snap, "drops_reported.json")
+    reported = {}
+    if os.path.exists(rep_path):
+        for mob_name, m in load(snap, "drops_reported.json").items():
+            for gid, nm in m.get("d", []):
+                reported[(mob_name.lower(), nm)] = int(gid) if str(gid).isdigit() else None
+    seen_pairs = set()
+    db.stats.update({"drops_reported_rows": len(reported), "drops_reported_matched_guide": 0, "drops_unattributed": 0,
+                     "drops_reported_new_links": 0})
     for iname, v in guide["items"].items():
         ie = item_ref(iname)
         for d in v.get("d") or []:
             mob = f"mob:{d[6]}" if len(d) > 6 and d[6] and f"mob:{d[6]}" in db.ents else mob_by_name.get(d[0])
             if not mob: mob = db.entity(f"mob:cfm-{slug(d[0])}", "mob", d[0], status="provisional", notes="named by a drop table only")
             rate = d[2]
+            key = (d[0].lower(), iname)
+            if key in reported: seen_pairs.add(key)
             if rate is not None:          # the wiki's measured rate
-                db.rel("drops", mob, ie, {"rate_pct": rate}, "wiki-community-rates", WK, a_g, "OBSERVED")
+                db.rel("drops", mob, ie, {"rate_pct": rate, "drop_status": "observed", "rate_status": "known"}, "wiki-community-rates", WK, a_g, "OBSERVED")
             elif len(d) > 5 and d[5] == 1:   # the wiki's quest tables: this monster drops this quest item
-                db.rel("drops", mob, ie, {"rate_pct": None}, "wiki-cargo", WK, a_g, "VERIFIED", flags=["rate-unknown", "quest-item"])
-            elif (d[0].lower(), iname) in sourced:
-                db.rel("drops", mob, ie, {"rate_pct": None}, "sourced-drops", "cfm:unversioned", a_g, "PROVISIONAL",
-                       flags=["rate-unknown", "research-only-source"])
-            else:                          # the player-reported list: prohibited lineage
-                db.rel("drops", mob, ie, {"rate_pct": None}, "legacy-reported-drops", "cfm:unversioned", a_g, "PROVISIONAL",
-                       flags=["rate-unknown", "prohibited-lineage", "replace-from-approved-source"])
+                db.rel("drops", mob, ie, {"rate_pct": None, "drop_status": "confirmed", "rate_status": "unknown"}, "wiki-cargo", WK, a_g,
+                       "VERIFIED", flags=["quest-item"])
+            elif key in sourced:
+                db.rel("drops", mob, ie, {"rate_pct": None, "drop_status": "reported", "rate_status": "unknown"}, "sourced-drops",
+                       "cfm:unversioned", a_g, "PROVISIONAL", flags=["research-only-source"])
+            elif key in reported:           # MeowDB player reports
+                db.stats["drops_reported_matched_guide"] += 1
+                db.rel("drops", mob, ie, {"rate_pct": None, "drop_status": "reported", "rate_status": "unknown"}, "legacy-reported-drops",
+                       "cfm:unversioned", a_g, "PROVISIONAL", flags=["meowdb-lineage"])
+            else:                            # in the item guide, but in none of the files above: origin not recorded
+                db.stats["drops_unattributed"] += 1
+                db.rel("drops", mob, ie, {"rate_pct": None, "drop_status": "reported", "rate_status": "unknown"}, "gamepatch-unattributed",
+                       "cfm:unversioned", a_g, "PROVISIONAL", flags=["origin-not-recorded"])
         for s in v.get("s") or []:
             props = {"price": s[2], "town": s[1]}
             db.rel("sells", npc_ref(s[0]), ie, props, "wiki-cargo", WK, a_g, "VERIFIED")
@@ -394,6 +449,19 @@ def build(snap, out):
             if r[5]: db.rel("recipe_uses", rid, item_ref(r[5][0]), {"qty": r[5][1], "catalyst": True}, "wiki-cargo", WK, a_g, "VERIFIED")
         if v.get("t"):
             db.fact(ie, "description", v["t"], "io-mcw", "io:MCW-1", a_g, "VERIFIED", "read-game-data")
+    # reported drops the item guide does not show (new links for the database; the guide filters by its own rules)
+    if reported:
+        db.ev = db.obs.get("drops_reported.json", db.ev)
+        a_r = acq.get("drops_reported.json", a_g)
+        for (mn, nm), gid in sorted(reported.items(), key=lambda x: (x[0][0], x[0][1])):
+            if (mn, nm) in seen_pairs: continue
+            mob = mob_by_name.get(next((n for n in mob_by_name if n.lower() == mn), None) or "")
+            if not mob: continue
+            ie = f"item:{gid}" if gid and f"item:{gid}" in db.ents else item_ref(nm)
+            db.rel("drops", mob, ie, {"rate_pct": None, "drop_status": "reported", "rate_status": "unknown"}, "legacy-reported-drops",
+                   "cfm:unversioned", a_r, "PROVISIONAL", flags=["meowdb-lineage", "not-in-item-guide"])
+            db.stats["drops_reported_new_links"] += 1
+        db.ev = db.obs["itemguide.json"]
     for name, r in (gp["patches"][-1].get("recipes_new") or {}).items():
         ie = item_ref(name)
         rid = db.entity(f"recipe:cfm-{slug(name)}-p300", "recipe", f"{name} ({r[0]} {r[1]})", status="provisional", first_seen=newest_patch)
@@ -429,6 +497,7 @@ def build(snap, out):
     # ------------------------------------------------------------------ classes, skills (game data + patch notes)
     sk = load(snap, "classic-skills.json")
     a_s = acq["classic-skills.json"]
+    db.ev = db.obs["classic-skills.json"]
     for jid, nm in CLASS_NAMES.items():
         ce = db.entity(f"class:{jid}", "class", nm, game_id=jid)
         db.fact(ce, "name", nm, "cfm-model", "cfm:unversioned", a_s, "PROVISIONAL", "derived",
@@ -528,13 +597,71 @@ def build(snap, out):
     db.c.commit()
     conflicts(db, snap, acq)
     db.c.commit()
+    for ds in private or []:                 # private research data sets (layer 1 kept in private storage)
+        ingest_dataset(db, ds)
+    db.c.commit()
+    import validate, public                  # layer 3 then layer 4
+    db.stats["validated"] = validate.build_validated(db.c)
+    db.c.commit()
     info = {"schema": SCHEMA_VERSION, "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "snapshot": {k: {"sha256_16": v["sha256_16"], "copied_at": v["copied_at"], "from": v["from"]} for k, v in meta["files"].items()},
             "newest_patch": newest_patch, "newest_known_patch": db.newest, "stats": db.stats}
     for k, v in info.items(): c.execute("INSERT INTO build_info VALUES (?,?)", (k, json.dumps(v)))
     c.commit()
     export(db, out, info)
+    os.makedirs(os.path.join(out, "public"), exist_ok=True)       # the only folder a publishing step may copy from
+    db.stats["public"] = public.export(db.c, os.path.join(out, "public", "gamedb-public.json.gz"), info)
     return db
+
+
+def _patch_for_date(c, ymd):
+    rows = c.execute("SELECT version, released FROM game_version WHERE kind='patch' AND released IS NOT NULL").fetchall()
+    best = None
+    for v, d in rows:
+        if d.replace("-", "") <= ymd and (best is None or d > best[1]): best = (v, d)
+    return best[0] if best else None
+
+
+def ingest_dataset(db, ds_dir):
+    """Add a private data set (gamedb.dataset/1, e.g. from fetch_wzdump.py) as layer 1 evidence plus layer 2 facts.
+    Its values never overwrite other sources' facts: they sit beside them, and validate.py chooses."""
+    import extract_io
+    man, recs = extract_io.read(ds_dir)
+    c, src = db.c, man.get("provider") or "wzdump-classic"
+    ver = man["dataset"]
+    patch = _patch_for_date(c, man.get("dump_date") or "") if man.get("dump_date") else None
+    if not c.execute("SELECT 1 FROM game_version WHERE version=?", (ver,)).fetchone():
+        c.execute("INSERT INTO game_version VALUES (?,?,?,?,?)", (ver, "dataset", (man.get("dump_date") or "")[:4] + "-" + (man.get("dump_date") or "")[4:6] + "-" +
+                  (man.get("dump_date") or "")[6:8] if man.get("dump_date") else None, patch, (man.get("note") or "")[:200]))
+    if patch: db.covers[ver] = patch
+    acq = man.get("fetched_at") or "unknown"
+    raw = open(os.path.join(ds_dir, "records.jsonl"), "rb").read()
+    db.ev = db.observe(src, f"{ver} (private data set {os.path.basename(os.path.normpath(ds_dir))})", acq,
+                       hashlib.sha256(raw).hexdigest()[:16], len(raw), method="client-dump", storage="private-cache", usage="internal", version=ver)
+    n_new_ent = n_fact = n_rel = 0
+    for r in recs:
+        if r["id"] not in db.ents:
+            db.entity(r["id"], r["type"], r.get("name") or r["id"], game_id=r.get("game_id"), first_seen=ver,
+                      notes="first seen in a private client data set")
+            n_new_ent += 1
+        for k, v in sorted(r["f"].items()):
+            prev = c.execute("SELECT fact_id FROM fact WHERE entity_id=? AND attr=? AND source_id=? AND status='current'", (r["id"], k, src)).fetchone()
+            db.fact(r["id"], k, v, src, ver, acq, "VERIFIED" if v is not None else "UNKNOWN", "client-dump", flags=["third-party-dump"],
+                    supersedes=prev[0] if prev else None)       # a later dump supersedes the earlier one; history keeps both
+            n_fact += 1
+    for r in recs:
+        c.execute("UPDATE relation SET status='superseded' WHERE source_id=? AND status='current' AND "
+                  "((type='spawns_on' AND dst=?) OR (type<>'spawns_on' AND src=?))", (src, r["id"], r["id"]))
+        counts = {}
+        for t, d, _p in r.get("e", []):
+            if d not in db.ents: continue
+            counts[(t, d)] = counts.get((t, d), 0) + 1
+        for (t, d), n in sorted(counts.items()):
+            if t == "spawn_point": db.rel("spawns_on", d, r["id"], {"count": n}, src, ver, acq, "VERIFIED", flags=["third-party-dump"])
+            else: db.rel(t, r["id"], d, None, src, ver, acq, "VERIFIED", flags=["third-party-dump"])
+            n_rel += 1
+    db.stats.setdefault("private_datasets", []).append({"dataset": ver, "covers_patch": patch, "records": len(recs),
+                                                       "new_entities": n_new_ent, "facts": n_fact, "links": n_rel})
 
 
 def conflicts(db, snap, acq):
@@ -619,8 +746,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--snapshot", default=os.path.join(HERE, "snapshot"))
     ap.add_argument("--out", default=os.path.join(HERE, "out"))
+    ap.add_argument("--private", action="append", default=[], help="a private data set directory (gamedb.dataset/1); repeatable")
     a = ap.parse_args()
-    db = build(a.snapshot, a.out)
+    db = build(a.snapshot, a.out, a.private)
     c = db.c
     print("entities", dict(c.execute("SELECT type, COUNT(*) FROM entity GROUP BY type").fetchall()))
     print("facts", c.execute("SELECT COUNT(*) FROM fact").fetchone()[0], "current", c.execute("SELECT COUNT(*) FROM current_fact").fetchone()[0],

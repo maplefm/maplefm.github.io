@@ -7,7 +7,8 @@ import argparse, json, os, shutil, sqlite3, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT); sys.path.insert(0, HERE)
-import build, deps, quality, patchpipe, extract_io, sim  # noqa: E402
+import build, deps, quality, patchpipe, extract_io, sim, trainbridge  # noqa: E402
+MODEL = os.environ.get("TRAINMODEL_ROOT")   # a checkout of thread 04's training model; the real-model checks need it
 
 T = {}
 
@@ -20,6 +21,8 @@ def setUpModule():
     extract_io.write(T["base"], *extract_io.from_db(T["db"], "io:MCW-1.2"))
     T["old_out"] = deps.outputs(sqlite3.connect(T["db"]))
     T["results"] = {}
+    T["world"] = json.load(open(os.path.join(ROOT, "snapshot", "world.json")))
+    if MODEL: T["old_model"] = trainbridge.run(sqlite3.connect(T["db"]), MODEL, T["world"])
 
 
 def tearDownModule():
@@ -251,6 +254,62 @@ class Pipeline(unittest.TestCase):
         n1 = c.execute("SELECT COUNT(*) FROM fact").fetchone()[0]
         self.assertGreaterEqual(n1, n0, "staging never deletes facts")
 
+    def test_spawn_count_change_is_seen(self):
+        """a map whose spawn count of one monster changes (same monsters) is a change; found on real v3.1.0 data"""
+        prev = [{"id": "map:1", "type": "map", "game_id": 1, "name": "M", "f": {"name": "M"}, "e": [["spawn_point", "mob:2", {}]] * 15},
+                {"id": "mob:2", "type": "mob", "game_id": 2, "name": "Croco", "f": {"name": "Croco"}, "e": []}]
+        new = sim.copy.deepcopy(prev); new[0]["e"] = [["spawn_point", "mob:2", {}]] * 20
+        d = patchpipe.diff(prev, new)
+        self.assertEqual([(m["id"], m["op"], m["from"], m["to"]) for m in d["modified"]], [("map:1", "count", 15, 20)])
+        safe, held = patchpipe.classify(d, {r["id"]: r for r in new}, {r["id"]: r for r in prev}, None)
+        self.assertEqual([h["what"] for h in held], ["edge_count"]); self.assertEqual(safe, [])
+        safe, held = patchpipe.classify(d, {r["id"]: r for r in new}, {r["id"]: r for r in prev}, '{"about": "M spawns more"}')
+        self.assertEqual([s["what"] for s in safe], ["edge_count"]); self.assertEqual(held, [])
+
+    def _install_dir(self, name, cats, at="2026-12-25T01:29:00Z", bad=False):   # after the baseline data set
+        d = os.path.join(T["dir"], name, "install"); os.makedirs(d, exist_ok=True)
+        rep = {"schema": "maplefm.install-diff.v1", "from": {"label": "a", "taken_utc": "2026-12-11T00:00:00Z"},
+               "to": {"label": "b", "taken_utc": at}, "patch_detected": True, "version_signal_changes": {"data_fingerprint": ["x", "y"]},
+               "categories_changed": {c: {"added": 0, "removed": 0, "modified": 1} for c in cats}, "research_actions": [], "events": []}
+        json.dump(rep, open(os.path.join(d, "install-diff-1.json"), "w"))
+        if bad: open(os.path.join(d, "install-diff-2.json"), "w").write('{"schema": "maplefm.install-diff.v1", "to": {}}')
+        json.dump({"label": "snapshot, not a report"}, open(os.path.join(d, "snapshot-x.json"), "w"))
+        return d
+
+    def test_client_patch_waits_for_data(self):
+        """the owner's install says the client changed, but no data set covers it yet: the run waits, changes nothing,
+        and says so; a malformed report is ignored with a warning, never read as 'no patch'"""
+        idir = self._install_dir("client-wait", ["Packs", "String", "Map"], bad=True)
+        db = os.path.join(T["dir"], "client-wait", "g.sqlite"); shutil.copy(T["db"], db)
+        a = argparse.Namespace(db=db, prev=T["base"], new=os.path.join(T["dir"], "client-wait", "none"), work=os.path.join(T["dir"], "client-wait", "work"),
+                               notes=None, gamefiles=None, version=None, install_diffs=idir)
+        self.assertEqual(patchpipe.run(a), 0)
+        st = json.load(open(os.path.join(a.work, "state.json")))
+        run = st["runs"][-1]
+        self.assertEqual(run["result"], "awaiting-data")
+        det = json.load(open(os.path.join(a.work, "runs", run["run"], "run.json")))["stages"]["detect"]
+        self.assertEqual(det["state"], "client-patched-awaiting-data")
+        self.assertEqual(det["client"]["reports"], 1); self.assertEqual(len(det["client"]["warnings"]), 1)
+        summ = open(os.path.join(a.work, "runs", run["run"], "summary.md")).read()
+        self.assertIn("game client changed on 2026-12-25", summ)
+        self.assertIsNone(st.get("candidate"))
+
+    def test_client_categories_reconciled(self):
+        """a data set that changes monsters, items and maps while the client also changed quests: the run applies
+        what it has and keeps the patch partially verified, naming what is still missing"""
+        idir = self._install_dir("client-recon", ["Packs", "Quest", "Item", "Map"])
+        man, recs = sim.load(T["base"])
+        new, names = sim.p1_balance(man, recs)
+        d = os.path.join(T["dir"], "client-recon")
+        nd = sim.save(os.path.join(d, "ds-new"), man, new, "io:SIM-recon")
+        db = os.path.join(d, "g.sqlite"); shutil.copy(T["db"], db)
+        a = argparse.Namespace(db=db, prev=T["base"], new=nd, work=os.path.join(d, "work"), notes=None, gamefiles=None, version=None, install_diffs=idir)
+        self.assertEqual(patchpipe.run(a), 0)
+        rid = json.load(open(os.path.join(a.work, "state.json")))["runs"][-1]["run"]
+        rc = json.load(open(os.path.join(a.work, "runs", rid, "run.json")))["stages"]["reconcile"]
+        self.assertEqual(rc["status"], "partially-verified")
+        self.assertIn("quest", rc["not_yet_seen"]); self.assertNotIn("mob", rc["not_yet_seen"])
+
     def test_announced_changes_applied(self):
         code, a, rd, man, _ = pipe("p1-notes", sim.p1_balance)
         self.assertEqual(sorted((x["id"], x["attr"]) for x in man["applied"] if x["what"] == "changed"),
@@ -338,13 +397,35 @@ class Dependencies(unittest.TestCase):
                               "actual_by_kind": {k: sum(1 for x in actual if x.startswith(k + ":")) for k in sorted({x.split(":")[0] for x in actual})}}
         self.assertEqual(missed, [], f"prediction missed {len(missed)} changed outputs: {missed[:10]}")
         self.assertEqual(inc, new, "incremental rebuild differs from full rebuild")
+        if MODEL: self._check_model(name, c0, c1, changes)
         return actual, predicted
+
+    def _check_model(self, name, c0, c1, changes):
+        """the same soundness rule against the REAL training model: every map result or character ranking that the
+        model actually changes was predicted, and any map that newly enters a ranking was in the touched set"""
+        old = T["old_model"]
+        new = trainbridge.run(c1, MODEL, T["world"])
+        o0, o1 = trainbridge.outputs(old), trainbridge.outputs(new)
+        actual = {k for k in set(o0) | set(o1) if o0.get(k) != o1.get(k)}
+        predicted = trainbridge.predict(c0, c1, changes, old, trainbridge.touched_view(new, c0, c1, changes))
+        missed = sorted(actual - predicted)
+        touched, everything = trainbridge._maps_touched(c0, c1, changes)
+        entered = {m for lst in trainbridge.newly_ranked(old, new).values() for m in lst}
+        T["results"][name + ":trainmodel"] = {"characters": new["evaluated"], "outputs": len(o1), "actually_changed": len(actual),
+                                              "predicted": len(predicted), "missed": len(missed), "overlay": new["overlay"]}
+        self.assertEqual(missed, [], f"real training model: prediction missed {len(missed)}: {missed[:10]}")
+        if not everything:
+            self.assertEqual(entered - {m.split(":")[1] for m in touched}, set(), "a map entered a ranking without being touched")
+        return actual
 
     def test_p1_balance_sound(self):
         actual, predicted = self._sound("dep-p1", sim.p1_balance)
         self.assertTrue(any(k.startswith("train:map:") for k in actual), "EXP change must reach training")
         self.assertTrue(any(k.startswith("killtime:class:100:") for k in actual), "skill change must reach the Warrior kill times")
         self.assertTrue(any(k.startswith("revenue:mob:") for k in actual), "NPC price must reach drop revenue")
+        if MODEL:
+            r = T["results"]["dep-p1:trainmodel"]
+            self.assertGreater(r["actually_changed"], 0, "an EXP/HP change on a spawning monster must change the real model's output")
 
     def test_p2_content_sound(self):
         actual, predicted = self._sound("dep-p2", sim.p2_content)
@@ -378,6 +459,52 @@ class Dependencies(unittest.TestCase):
         actual, predicted = self._sound("dep-p5", sim.p5_spawn_added)
         self.assertIn("train:map:10001010", actual); self.assertIn("profit:map:10001010", actual)
 
+    def test_spawn_count_change_reaches_training(self):
+        """a spawn count change is followed to training and profit on that map, and the old count is kept as history"""
+        d = os.path.join(T["dir"], "dep-count"); os.makedirs(d, exist_ok=True)
+        db = os.path.join(d, "gamedb.sqlite"); shutil.copy(T["db"], db)
+        c0 = sqlite3.connect(T["db"]); c1 = sqlite3.connect(db)
+        changes = patchpipe.set_count(c1, {"edge": "spawn_point", "id": "map:10001010", "dst": "mob:4", "to": 14}, "io:SIM-count", "2026-12-19T00:00:00Z")
+        c1.commit()
+        actual, predicted = self._check("dep-count", c0, c1, changes)
+        self.assertIn("train:map:10001010", actual)
+        rows = c1.execute("SELECT status, props_json FROM relation WHERE type='spawns_on' AND src='mob:4' AND dst='map:10001010' ORDER BY rel_id").fetchall()
+        self.assertEqual([(r[0], json.loads(r[1])["count"]) for r in rows], [("superseded", 10), ("current", 14)])
+
+    def test_neighbour_rename_reaches_pages(self):
+        """renaming a monster changes every page that lists it by name (its maps and the items it drops), and the
+        prediction follows links in both directions (thread 02's 'neighbour-pages-not-followed' fault)"""
+        def rename(man, recs):
+            R = sim.copy.deepcopy(recs); B = sim._by(R)
+            B["mob:16"]["name"] = B["mob:16"]["f"]["name"] = "Blue Mushroom (Renamed)"
+            return R, ["Blue Mushroom"]
+        actual, predicted = self._sound("dep-rename", rename)
+        c = sqlite3.connect(T["db"])
+        out_pages = {f"page:{d}" for (d,) in c.execute("SELECT DISTINCT dst FROM relation WHERE src='mob:16' AND status='current'")}
+        in_pages = {f"page:{s_}" for (s_,) in c.execute("SELECT DISTINCT src FROM relation WHERE dst='mob:16' AND status='current'")}
+        self.assertTrue(out_pages, "Blue Mushroom must link to maps or items in the baseline")
+        self.assertTrue(out_pages <= actual, "pages that list the monster must change when it is renamed")
+        self.assertTrue(out_pages <= predicted and in_pages <= predicted)
+        self.assertIn("search:mob:16", actual)
+
+    def test_each_spawn_rule_alone_covers_removed_monster(self):
+        """a removed monster's maps are reached two ways: through its spawn links on the OLD graph (entity rule) and
+        through the removed spawn links themselves (edge rule). Each must reach every map on its own, so losing one
+        rule (thread 02's 'old-spawns-forgotten') is caught here even though the pair keeps p3 sound."""
+        c0 = sqlite3.connect(T["db"])
+        d = os.path.join(T["dir"], "dep-slime"); os.makedirs(d, exist_ok=True)
+        db = os.path.join(d, "gamedb.sqlite"); shutil.copy(T["db"], db)
+        c1 = sqlite3.connect(db)
+        maps = [m for (m,) in c0.execute("SELECT DISTINCT dst FROM relation WHERE type='spawns_on' AND src='mob:7' AND status='current'")]
+        self.assertGreater(len(maps), 1)
+        c1.execute("UPDATE relation SET status='removed' WHERE src='mob:7' AND status='current'")
+        c1.execute("UPDATE entity SET status='removed' WHERE entity_id='mob:7'"); c1.commit()
+        want = {f"train:{m}" for m in maps} | {f"profit:{m}" for m in maps}
+        by_entity = deps.affected(c0, c1, [{"kind": "entity", "entity": "mob:7"}])
+        by_edges = deps.affected(c0, c1, [{"kind": "edge", "edge": "spawns_on", "src": "mob:7", "dst": m} for m in maps])
+        self.assertTrue(want <= by_entity, f"entity rule alone missed {sorted(want - by_entity)[:5]}")
+        self.assertTrue(want <= by_edges, f"edge rule alone missed {sorted(want - by_edges)[:5]}")
+
     def test_invariants_catch_dangling_link(self):
         """the staged-database check must report a link to a record that does not exist"""
         d = os.path.join(T["dir"], "dangling"); os.makedirs(d, exist_ok=True)
@@ -399,6 +526,40 @@ class Dependencies(unittest.TestCase):
         finally:
             deps.MOB_ATTR["exp"] = saved
         T["results"].pop("dep-fault", None)
+
+
+    @unittest.skipUnless(MODEL, "TRAINMODEL_ROOT not set: real training model checks not run")
+    def test_real_model_monster_stat_change_sound(self):
+        """a monster HP and EXP change (no skills or prices) reaches the real model only on that monster's maps and
+        the rankings that hold them, and the prediction covers all of it without recomputing everything"""
+        d = os.path.join(T["dir"], "dep-model-hp"); os.makedirs(d, exist_ok=True)
+        db = os.path.join(d, "gamedb.sqlite"); shutil.copy(T["db"], db)
+        c0 = sqlite3.connect(T["db"]); c1 = sqlite3.connect(db)
+        c1.execute("UPDATE fact SET value_json='9999' WHERE entity_id='mob:4' AND attr='hp' AND status='current'")
+        c1.execute("UPDATE fact SET value_json='1' WHERE entity_id='mob:4' AND attr='exp' AND status='current'")
+        c1.commit()
+        actual = self._check_model("dep-model-hp", c0, c1, [{"kind": "fact", "entity": "mob:4", "attr": "hp"},
+                                                            {"kind": "fact", "entity": "mob:4", "attr": "exp"}])
+        r = T["results"]["dep-model-hp:trainmodel"]
+        self.assertGreater(len(actual), 0)
+        self.assertLess(r["predicted"], r["outputs"] / 2, "a single monster change must not recompute most of the model")
+
+    @unittest.skipUnless(MODEL, "TRAINMODEL_ROOT not set: real training model checks not run")
+    def test_planted_fault_detected_real_model(self):
+        """removing the monster-stat rule from the real-model predictor must make its soundness check fail"""
+        saved = trainbridge.PREDICT_FIELDS
+        trainbridge.PREDICT_FIELDS = tuple(f for f in saved if f not in ("hp", "exp"))
+        try:
+            d = os.path.join(T["dir"], "dep-fault-model"); os.makedirs(d, exist_ok=True)
+            db = os.path.join(d, "gamedb.sqlite"); shutil.copy(T["db"], db)
+            c0 = sqlite3.connect(T["db"]); c1 = sqlite3.connect(db)
+            c1.execute("UPDATE fact SET value_json='9999' WHERE entity_id='mob:4' AND attr='hp' AND status='current'")
+            c1.commit()
+            with self.assertRaises(AssertionError):
+                self._check_model("dep-fault-model", c0, c1, [{"kind": "fact", "entity": "mob:4", "attr": "hp"}])
+        finally:
+            trainbridge.PREDICT_FIELDS = saved
+        T["results"].pop("dep-fault-model", None); T["results"].pop("dep-fault-model:trainmodel", None)
 
 
 if __name__ == "__main__":
