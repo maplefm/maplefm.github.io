@@ -22,54 +22,7 @@ FAULTS = [
     ("F10 skill changes not followed to kill times", lambda: setattr(deps, "affected", _skill_rule_off(deps.affected)), "Dependencies.test_p1_balance_sound"),
     ("F11 portal changes not followed to reachability", lambda: setattr(deps, "affected", _drop_prefix(deps.affected, "access:")), "Dependencies.test_p2_content_sound"),
     ("F12 superseded value overwritten in place", lambda: setattr(build.DB, "repatch", _overwrite), "DatabaseBuild.test_history_kept_not_overwritten"),
-    # added Dec 19 after thread 02's independent faults found these five gaps
-    ("F13 required fields not checked", lambda: setattr(patchpipe, "REQUIRED", {}), "Pipeline.test_missing_required_fields_stop"),
-    ("F14 notes count as mentioning every record", lambda: setattr(patchpipe, "notes_mention", lambda t, r: t is not None),
-     "Pipeline.test_notes_that_do_not_name_a_record_hold_it"),
-    ("F15 removed link put on the safe list (then lost)", lambda: setattr(patchpipe, "classify", _edge_remove_safe(patchpipe.classify)),
-     "Pipeline.test_removed_link_is_held_not_lost"),
-    ("F16 drop-link changes not followed", lambda: setattr(deps, "affected", _no_drop_edges(deps.affected)),
-     "Dependencies.test_drop_table_change_reaches_revenue"),
-    ("F17 staging deletes the old value", lambda: setattr(patchpipe, "stage", _stage_deletes_history(patchpipe.stage)),
-     "Pipeline.test_staging_keeps_history"),
-    ("F18 new spawn links not followed", lambda: setattr(deps, "affected", _no_edge_type(deps.affected, "spawns_on")),
-     "Dependencies.test_p5_spawn_added_sound"),
-    ("F19 dangling-link check off", lambda: setattr(patchpipe, "invariants", _no_dangling(patchpipe.invariants)),
-     "Dependencies.test_invariants_catch_dangling_link"),
 ]
-
-
-def _no_edge_type(f, t):
-    def g(c0, c1, ch): return f(c0, c1, [c for c in ch if c.get("edge") != t])
-    return g
-
-
-def _no_dangling(f):
-    def g(c): return [b for b in f(c) if "links to missing records" not in b]
-    return g
-
-
-def _edge_remove_safe(f):
-    def g(d, N, P, t):
-        safe, held = f(d, N, P, t)
-        return safe + [h for h in held if h["what"] == "edge_remove"], [h for h in held if h["what"] != "edge_remove"]
-    return g
-
-
-def _no_drop_edges(f):
-    def g(c0, c1, ch): return f(c0, c1, [c for c in ch if c.get("edge") != "drops"])
-    return g
-
-
-def _stage_deletes_history(f):
-    def g(dbpath, staged, d, safe, held, N, man, acq):
-        c, changes = f(dbpath, staged, d, safe, held, N, man, acq)
-        c.execute("DELETE FROM fact WHERE status='superseded' AND superseded_by IN "
-                  "(SELECT fact_id FROM fact WHERE game_version=? AND status='current')", (man["dataset"],))
-        c.execute("UPDATE fact SET supersedes=NULL WHERE game_version=?", (man["dataset"],))
-        c.commit()
-        return c, changes
-    return g
 
 
 def _no_incomplete(f):

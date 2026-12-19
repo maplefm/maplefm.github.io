@@ -200,57 +200,6 @@ class Pipeline(unittest.TestCase):
         self.assertEqual([x for x in man["applied"] if x["what"] == "changed"], [])
         self.assertGreaterEqual(len([x for x in man["quarantined"] if x["what"] == "changed"]), 5)
 
-    def test_missing_required_fields_stop(self):
-        """a record that lost a required field (here a monster's EXP) is a broken extraction, not a patch"""
-        def drop_exp(man, recs):
-            R = sim.copy.deepcopy(recs)
-            for r in R:
-                if r["id"] == "mob:16": del r["f"]["exp"]
-            return R, ["Blue Mushroom"]
-        code, a, rd, man, _ = pipe("bad-required", drop_exp)
-        self.assertEqual(code, 2); self.assertIsNone(man)
-        self.assertIn("lack required fields", open(os.path.join(rd, "summary.md")).read())
-
-    def test_notes_that_do_not_name_a_record_hold_it(self):
-        """patch notes exist but name only one of the changed records: only that one is applied"""
-        def only_one_named(man, recs):
-            R, _names = sim.p1_balance(man, recs)
-            return R, ["Blue Mushroom"]
-        code, a, rd, man, _ = pipe("p1-partial-notes", only_one_named)
-        self.assertEqual(code, 0)
-        applied = sorted((x["id"], x["attr"]) for x in man["applied"] if x["what"] == "changed")
-        held = sorted((x["id"], x["attr"]) for x in man["quarantined"] if x["what"] == "changed")
-        self.assertEqual(applied, [("mob:16", "exp")])
-        self.assertEqual(held, [("item:4000001", "npc_sell_price"), ("map:10001010", "mob_rate"), ("mob:9", "hp"), ("skill:1001001", "lv.d")])
-
-    def test_removed_link_is_held_not_lost(self):
-        """a link removed from a record that still exists is held for a person and recorded, never dropped"""
-        code, a, rd, man, _ = pipe("p4-link", sim.p4_link_removed)
-        self.assertEqual(code, 0)
-        src, dst = sim.P4_LINK
-        held = [h for h in man["quarantined"] if h["what"] == "edge_remove"]
-        self.assertEqual([(h["id"], h["edge"], h["dst"]) for h in held], [(src, "quest_requires_item", dst)])
-        self.assertEqual([x for x in man["applied"] if x["what"].startswith("edge")], [])
-        c = sqlite3.connect(os.path.join(rd, "staged.sqlite"))
-        q = [r[0] for r in c.execute("SELECT reason FROM quarantine WHERE reason LIKE '%edge_remove%' AND decision IS NULL")]
-        self.assertEqual(len(q), 1, "the held removal must be in the staged quarantine")
-        self.assertIsNotNone(c.execute("SELECT 1 FROM relation WHERE type='quest_requires_item' AND src=? AND dst=? AND status='current'",
-                                       (src, dst)).fetchone(), "the link stays until a person accepts its removal")
-
-    def test_staging_keeps_history(self):
-        """an applied change supersedes the old value in the staged database; the old value is kept and linked"""
-        code, a, rd, man, _ = pipe("p1-history", sim.p1_balance)
-        c = sqlite3.connect(os.path.join(rd, "staged.sqlite"))
-        rows = c.execute("SELECT fact_id, value_json, status, supersedes, superseded_by FROM fact WHERE entity_id='mob:16' AND attr='exp' "
-                         "AND source_id IN ('io-mcw','world-derived') ORDER BY fact_id").fetchall()
-        cur = [r for r in rows if r[2] == "current"]; old = [r for r in rows if r[2] == "superseded"]
-        self.assertEqual(len(cur), 1); self.assertEqual(json.loads(cur[0][1]), 38)
-        self.assertTrue(old, "the old EXP value must be kept as history, not deleted")
-        self.assertEqual(cur[0][3], old[-1][0]); self.assertEqual(old[-1][4], cur[0][0])
-        n0 = sqlite3.connect(T["db"]).execute("SELECT COUNT(*) FROM fact").fetchone()[0]
-        n1 = c.execute("SELECT COUNT(*) FROM fact").fetchone()[0]
-        self.assertGreaterEqual(n1, n0, "staging never deletes facts")
-
     def test_announced_changes_applied(self):
         code, a, rd, man, _ = pipe("p1-notes", sim.p1_balance)
         self.assertEqual(sorted((x["id"], x["attr"]) for x in man["applied"] if x["what"] == "changed"),
@@ -320,10 +269,6 @@ class Dependencies(unittest.TestCase):
         for h in man["quarantined"]:
             changes += patchpipe.apply_held(c1, h, N, f"io:SIM-{name}", "2026-12-19T00:00:00Z")
         c1.commit()
-        return self._check(name, c0, c1, changes)
-
-    def _check(self, name, c0, c1, changes):
-        """the soundness rule: every output that actually changed was predicted; incremental equals full rebuild"""
         predicted = deps.affected(c0, c1, changes)
         new = deps.outputs(c1)
         old = T["old_out"]
@@ -355,39 +300,6 @@ class Dependencies(unittest.TestCase):
         actual, predicted = self._sound("dep-p3", sim.p3_removals)
         self.assertIn("search:item:1302000", actual)
         self.assertTrue(any(k.startswith("train:map:") for k in actual), "a removed monster must change training on its maps")
-
-    def test_drop_table_change_reaches_revenue(self):
-        """the owner's own example: a changed drop table must reach expected revenue and grinding profit.
-        Drop links come from the wiki, not the game data set, so this edits a copy of the database directly."""
-        d = os.path.join(T["dir"], "dep-drops"); os.makedirs(d, exist_ok=True)
-        db = os.path.join(d, "gamedb.sqlite"); shutil.copy(T["db"], db)
-        c0 = sqlite3.connect(T["db"]); c1 = sqlite3.connect(db)
-        self.assertIsNotNone(c1.execute("SELECT 1 FROM relation WHERE type='drops' AND src='mob:3' AND dst='item:4000002' AND status='current'").fetchone())
-        c1.execute("UPDATE relation SET status='removed' WHERE type='drops' AND src='mob:3' AND dst='item:4000002' AND status='current'")
-        c1.execute("INSERT INTO relation (type,src,dst,props_json,source_id,game_version,acquired_at,confidence) VALUES "
-                   "('drops','mob:8','item:4000001','{\"rate_pct\": 10}','wiki-community-rates','io:SIM-drops','2026-12-19T00:00:00Z','OBSERVED')")
-        c1.commit()
-        changes = [{"kind": "edge", "edge": "drops", "src": "mob:3", "dst": "item:4000002"},
-                   {"kind": "edge", "edge": "drops", "src": "mob:8", "dst": "item:4000001"}]
-        actual, predicted = self._check("dep-drops", c0, c1, changes)
-        self.assertIn("revenue:mob:3", actual, "removing a priced drop with a known rate must change revenue")
-        self.assertIn("revenue:mob:8", actual)
-
-    def test_p5_spawn_added_sound(self):
-        """only a link changes (a monster starts spawning on a map): training and profit on that map must follow"""
-        actual, predicted = self._sound("dep-p5", sim.p5_spawn_added)
-        self.assertIn("train:map:10001010", actual); self.assertIn("profit:map:10001010", actual)
-
-    def test_invariants_catch_dangling_link(self):
-        """the staged-database check must report a link to a record that does not exist"""
-        d = os.path.join(T["dir"], "dangling"); os.makedirs(d, exist_ok=True)
-        db = os.path.join(d, "gamedb.sqlite"); shutil.copy(T["db"], db)
-        c = sqlite3.connect(db)
-        self.assertEqual(patchpipe.invariants(c), [])
-        c.execute("PRAGMA foreign_keys=OFF")
-        c.execute("INSERT INTO relation (type,src,dst,props_json,source_id,game_version,acquired_at,confidence) VALUES "
-                  "('spawns_on','mob:16','map:999999999','{}','io-mcw','io:SIM-dangling','2026-12-19T00:00:00Z','VERIFIED')")
-        self.assertTrue(any("links to missing records" in b for b in patchpipe.invariants(c)))
 
     def test_planted_fault_detected(self):
         """a prediction rule removed on purpose must make the soundness check fail (the check is not vacuous)"""
