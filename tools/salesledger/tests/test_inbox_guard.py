@@ -42,7 +42,24 @@ if variant.startswith("fail_"):
     if variant == "fail_start": boom(hook.PumpHook, "__init__", MemoryError())
     if variant == "fail_see": boom(ledger.Ledger, "see", MemoryError(), after=2)
     if variant == "fail_finish": boom(ledger.Ledger, "finish", sqlite3.OperationalError("disk I/O error"))
-    if variant == "fail_disk": boom(ledger.Ledger, "_append", OSError(errno.ENOSPC, "No space left on device"), after=1)
+    if variant == "fail_disk":                  # the working memory (state.sqlite) fills the disk while rows are fed
+        real_db, nins = ledger._state_db, [0]
+        class Full:
+            def __init__(s, db): s._db = db
+            def __getattr__(s, k): return getattr(s._db, k)
+            def execute(s, sql, *a):
+                if sql.startswith("INSERT OR IGNORE INTO sold"):
+                    nins[0] += 1
+                    if nins[0] > 1: raise sqlite3.OperationalError("database or disk is full")
+                return s._db.execute(sql, *a)
+        ledger._state_db = lambda d: Full(real_db(d))
+    if variant == "fail_segment":               # the disk fills while a segment file is written: half of it lands
+        class Half:
+            def __init__(s, f): s.f = f
+            def __enter__(s): return s
+            def __exit__(s, *a): s.f.close()
+            def write(s, data): s.f.write(data[: len(data) // 2]); s.f.flush(); raise OSError(errno.ENOSPC, "No space left on device")
+        ledger.open = lambda p, mode="r", *a, **k: Half(open(p, mode, *a, **k)) if str(p).endswith(".jsonl") and "a" in mode else open(p, mode, *a, **k)
     if variant == "fail_checkpoint": boom(hook, "_durable_write", OSError(errno.ENOSPC, "No space"), when=lambda p, *a: p.endswith("checkpoint.json"))
 a = os.path.join(work, "arch")
 sys.argv = ["inbox.py", a + "/inbox.json", a + "/inbox_block.json", a + "/inbox_state.json", a + "/links.json"]
@@ -162,7 +179,8 @@ class InboxGuard(unittest.TestCase):
     def test_failure_at_start(self): self.check_failure("fail_start", "start", "MemoryError")
     def test_failure_in_see(self): self.check_failure("fail_see", "see", "MemoryError")
     def test_failure_in_finish(self): self.check_failure("fail_finish", "finish", "OperationalError")
-    def test_disk_full_inside_the_ledger(self): self.check_failure("fail_disk", "see", "OSError")
+    def test_disk_full_inside_the_ledger(self): self.check_failure("fail_disk", "see", "OperationalError")
+    def test_disk_full_while_writing_a_segment(self): self.check_failure("fail_segment", "finish", "OSError")
     def test_disk_full_at_the_checkpoint(self): self.check_failure("fail_checkpoint", "finish", "OSError")
     def test_bad_settings(self): self.check_failure("bad_env", None, "")
     def test_ledger_that_cannot_be_imported(self): self.check_failure("import_broken", None, "could not load")

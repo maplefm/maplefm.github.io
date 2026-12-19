@@ -47,7 +47,7 @@ FAULTS = [
      "test_memory_error_in_see_is_contained_and_the_pass_is_fed_again"),
     ("H15 a failed pass's segments left where readers see them", H,
      "        if self.opened and self.cp.get(\"pass\") != self.pass_id: self._set_aside(self.pass_id)", "        pass",
-     "test_memory_error_in_see_is_contained_and_the_pass_is_fed_again"),
+     "test_failed_pass_leaves_nothing_readers_see"),
     ("H16 upload id is the seq alone (a changed upload under an old seq is skipped)", I,
      "seq << 32 | zlib.crc32(blob)", "seq << 32", "test_same_seq_new_content_is_another_upload"),
 ]

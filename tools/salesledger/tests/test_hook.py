@@ -49,22 +49,28 @@ class Base(unittest.TestCase):
         return G, buf.getvalue()
 
     def sellers(self, world="Windia"):
-        """{seller letter: sightings} by price tag; every sale must appear exactly once"""
-        if self.cache and os.path.exists(os.path.join(self.cache, world, "state.sqlite")):   # read() looks beside the store
-            shutil.copy(os.path.join(self.cache, world, "state.sqlite"), os.path.join(self.dir, world, "state.sqlite"))
+        """{seller letter: sightings} by price tag; every sale must appear exactly once. read() alone: it derives
+        everything from the day files and never looks at state.sqlite (finding H)"""
         evs = ledger.read(self.dir, world)
-        if self.cache: hook._rm_db(os.path.join(self.dir, world, "state.sqlite"))
         tags = [e["p"] for e in evs]
         self.assertEqual(len(tags), len(set(tags)), "a sale was recorded twice")
         return {chr(e["p"] - 10_000_000) if e["p"] > 10_000_000 else "?": e["n"] for e in evs}
 
-    def sale_lines(self, world="Windia"):
-        """sale records in the store (segments and closed days, never the set-aside ones): each id once"""
-        es = []
+    def sightings(self, world="Windia"):
+        """every sighting written to the store (segments and closed days, never the set-aside ones), as (listing, t,
+        scanner) for sold and (listing, t) for open ones. Reading would ignore a repeat, but the hook commits a pass
+        whole or not at all, so a committed store never holds one: a repeat means a pass was half kept and redone."""
+        out = []
         for p in glob.glob(os.path.join(self.dir, world, "*", "*", "*.jsonl")) + glob.glob(os.path.join(self.dir, world, "*", "*.jsonl.gz")):
-            lines = gzip.open(p, "rt").read().splitlines() if p.endswith(".gz") else open(p).read().splitlines()
-            es += [json.loads(l)["e"] for l in lines if '"r":"sale"' in l]
-        return es
+            with (gzip.open(p, "rt") if p.endswith(".gz") else open(p)) as f: recs = [json.loads(l) for l in f]
+            for r in recs:
+                if r.get("r") != "obs": continue
+                out += [("s", r["id"], t, src) for t, src in r.get("s", ())] + [("o", r["id"], t) for t in r.get("o", ())]
+        return out
+
+    def assert_written_once(self, why=""):
+        for w in ("Windia", "Zenith"):
+            ss = self.sightings(w); self.assertEqual(len(ss), len(set(ss)), "%s: a sighting written twice %s" % (w, why))
 
 
 def S(letter, t=T0, w=None):
@@ -187,7 +193,7 @@ class FindingG(Base):
 
 # ---- crash at every failure boundary, then retry
 
-BOUNDARIES = ["before_segment", "mid_segment", "before_ledger_finish", "ledger_finish_after_state_commit", "mid_freeze",
+BOUNDARIES = ["before_segment", "mid_segment", "torn_segment", "before_ledger_finish", "ledger_finish_after_state_commit", "mid_freeze",
               "before_upload_ids", "torn_upload_ids", "during_checkpoint_write", "after_checkpoint"]
 
 
@@ -195,19 +201,28 @@ def _plant(boundary):
     """in the child: die at the boundary (process death: nothing flushed, no finally blocks)"""
     die = lambda *a, **k: os._exit(CRASH)
     n = [0]
+    # the ledger keeps a pass's sightings in memory and writes them, one segment file per day, in finish (finding H)
     if boundary == "before_segment":
-        ledger.Ledger._append = die
-    elif boundary == "mid_segment":
-        real = ledger.Ledger._append
-        def ap(self, day, rec):
-            n[0] += 1
-            if n[0] == 3: os._exit(CRASH)
-            return real(self, day, rec)
-        ledger.Ledger._append = ap
+        ledger.Ledger._write = die
+    elif boundary in ("mid_segment", "torn_segment"):
+        class Torn:                              # half the bytes reach the file, then the process dies
+            def __init__(self, f): self.f = f
+            def __enter__(self): return self
+            def __exit__(self, *a): self.f.close()
+            def write(self, data): self.f.write(data[: len(data) // 2]); self.f.flush(); os._exit(CRASH)
+        def op(p, mode="r", *a, **k):
+            if str(p).endswith(".jsonl") and "a" in mode:
+                n[0] += 1
+                if boundary == "mid_segment" and n[0] == 2: os._exit(CRASH)   # the first segment whole, not the next
+                if boundary == "torn_segment": return Torn(open(p, mode, *a, **k))
+            return open(p, mode, *a, **k)
+        ledger.open = op                         # the ledger module's open (its segment writes); nothing else changes
     elif boundary == "before_ledger_finish":
         ledger.Ledger.finish = die
     elif boundary == "ledger_finish_after_state_commit":
-        ledger.Ledger._freeze = die
+        real = ledger.Ledger.finish
+        def fin(self, *a, **k): real(self, *a, **k); os._exit(CRASH)          # segments written, state committed
+        ledger.Ledger.finish = fin
     elif boundary == "mid_freeze":
         real = ledger._atomic_write
         ledger._atomic_write = lambda p, *a: os._exit(CRASH) if p.endswith("index.json") else real(p, *a)
@@ -259,8 +274,7 @@ class Crashes(Base):
         self.run_pass(retry, N + 60)                                       # and a quiet pass after it
         self.assertEqual(self.sellers(), {"z": 1, "a": 2, "b": 1, "o": 1}, boundary)
         self.assertEqual(self.sellers("Zenith"), {"c": 1}, boundary)
-        for w in ("Windia", "Zenith"):
-            es = self.sale_lines(w); self.assertEqual(len(es), len(set(es)), "%s: a sale written twice after %s" % (w, boundary))
+        self.assert_written_once("after " + boundary)
         H = hook.PumpHook(self.dir, "salt", N + 120)
         self.assertEqual((H.done.get("h1"), H.done.get("h2")), ({1, 2, 3, 4}, {2}), boundary)
         self.assertFalse(os.path.exists(os.path.join(self.dir, "pass-open.json")))
@@ -268,6 +282,7 @@ class Crashes(Base):
 
     def test_crash_before_segment_write(self): self.scenario("before_segment")
     def test_crash_mid_segment_write(self): self.scenario("mid_segment")
+    def test_crash_with_a_torn_segment(self): self.scenario("torn_segment")
     def test_crash_after_segment_write_before_ledger_finish(self): self.scenario("before_ledger_finish")
     def test_crash_during_finish_after_state_commit(self): self.scenario("ledger_finish_after_state_commit")
     def test_crash_during_finish_mid_freeze(self): self.scenario("mid_freeze")
@@ -296,8 +311,8 @@ class Cache(Base):
         self.assertEqual(hook._stamp(os.path.join(self.cache, "Windia", "state.sqlite")), json.load(open(os.path.join(self.dir, "checkpoint.json")))["state"]["Windia"])
         H, _ = self.run_pass([("h1", T0, 1, [S("a")]), ("h1", T0 + 600, 2, [S("a", t=T0 + 600)])], T0 + 660)
         self.assertEqual(H.rebuilt, 0)
-        self.assertEqual({e["n"] for e in ledger.read(self.dir, "Windia")}, {1})   # read() alone: closed chains only ...
-        self.assertEqual(self.sellers(), {"a": 2})     # ... and the open ones with the cache beside it
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "Windia", "state.sqlite")))
+        self.assertEqual(self.sellers(), {"a": 2})     # read() needs no cache beside the store: the day files say it all
 
     def test_missing_cache_is_rebuilt(self):
         self.run_pass([("h1", T0, 1, [S("a")])], T0 + 60)
@@ -366,13 +381,73 @@ class Wrapper(Base):
         self.assertEqual(self.sellers(), {"a": 1, "b": 1, "c": 1})
         self.assertEqual((self.errs()["ledger_failing_passes"], self.errs()["recovered"]), (0, T0 + 120))
 
-    def test_disk_full_inside_the_ledger_loses_nothing(self):
-        with self.failing((ledger.Ledger, ledger.Ledger._append, "_append"), OSError(errno.ENOSPC, "No space left on device"), after=1):
-            G, out = self.guarded_pass(self.P1, T0 + 60)
+    def cache_full(self, after):
+        """the ledger's working memory (state.sqlite) fills the disk while a row is recorded: Ledger.see is where a
+        pass touches the disk before finish (finding H: segments are written in finish)"""
+        real, n = ledger._state_db, [0]
+        class Full:
+            def __init__(s, db): s._db = db
+            def __getattr__(s, k): return getattr(s._db, k)
+            def execute(s, sql, *a):
+                if sql.startswith("INSERT OR IGNORE INTO sold"):
+                    n[0] += 1
+                    if n[0] > after: raise sqlite3.OperationalError("database or disk is full")
+                return s._db.execute(sql, *a)
+        return mock.patch.object(ledger, "_state_db", lambda d: Full(real(d)))
+
+    def segment_full(self):
+        """the disk fills while a segment file is written: half its bytes land, then ENOSPC"""
+        class Half:
+            def __init__(s, f): s.f = f
+            def __enter__(s): return s
+            def __exit__(s, *a): s.f.close()
+            def write(s, data): s.f.write(data[: len(data) // 2]); s.f.flush(); raise OSError(errno.ENOSPC, "No space left on device")
+        def op(p, mode="r", *a, **k):
+            f = open(p, mode, *a, **k)
+            return Half(f) if str(p).endswith(".jsonl") and "a" in mode else f
+        return mock.patch.object(ledger, "open", op, create=True)
+
+    def disk_full(self, ctx, stage):
+        with ctx: G, out = self.guarded_pass(self.P1, T0 + 60)
+        self.assert_counts_only(out); self.assertEqual((self.errs()["failures_total"], self.errs()["last_stage"]), (1, stage))
         self.guarded_pass(self.P1, T0 + 120)
         self.assertEqual(self.sellers(), {"a": 1, "b": 1, "c": 1}, "an upload was checkpointed without its records")
-        es = self.sale_lines(); self.assertEqual(len(es), len(set(es)))
-        self.assert_counts_only(out); self.assertEqual(self.errs()["failures_total"], 1)
+        self.assert_written_once()
+
+    def test_disk_full_inside_the_ledger_loses_nothing(self):
+        self.disk_full(self.cache_full(after=1), "see")
+
+    def test_disk_full_while_writing_a_segment_loses_nothing(self):
+        self.disk_full(self.segment_full(), "finish")
+        self.assertTrue(glob.glob(os.path.join(self.dir, "quarantine", "*", "Windia", "*", "*", "*.jsonl")))   # set aside, kept
+
+    def test_failed_pass_leaves_nothing_readers_see(self):
+        """segments written and state committed, then the pass fails before its commit point (the checkpoint cannot be
+        written): nothing of it may stay where read() looks"""
+        real = hook._durable_write
+        def full(p, data):
+            if p.endswith("checkpoint.json"): raise OSError(errno.ENOSPC, "No space left on device")
+            return real(p, data)
+        with mock.patch.object(hook, "_durable_write", full):
+            G, out = self.guarded_pass(self.P1, T0 + 60)
+        self.assert_counts_only(out); self.assertEqual(self.errs()["last_stage"], "finish")
+        self.assertEqual(self.sellers(), {}, "an uncommitted pass's records are visible to readers")
+        self.guarded_pass(self.P1, T0 + 120)
+        self.assertEqual(self.sellers(), {"a": 1, "b": 1, "c": 1}); self.assert_written_once()
+
+    def test_failure_while_freezing_after_the_commit_loses_nothing(self):
+        """old days are frozen after the commit point: a failure there leaves a committed pass, frozen next time"""
+        old = [("h1", T0 - 4 * 86400, 9, [S("o", t=T0 - 4 * 86400)])]
+        self.guarded_pass(old, T0 - 4 * 86400 + 60)
+        with self.failing((ledger.Ledger, ledger.Ledger._freeze, "_freeze"), OSError(errno.ENOSPC, "No space left on device")):
+            G, out = self.guarded_pass(old + self.P1, T0 + 60)
+        self.assert_counts_only(out); self.assertIn("this pass was checkpointed", out)
+        self.assertEqual(self.sellers(), {"o": 1, "a": 1, "b": 1, "c": 1})
+        self.assertFalse(glob.glob(os.path.join(self.dir, "Windia", "*", "*.jsonl.gz")))      # not frozen yet
+        G, out = self.guarded_pass(old + self.P1 + [("h1", T0 + 100, 3, [S("d", t=T0 + 90)])], T0 + 120)
+        self.assertIn("1 rows fed", out)                                                     # nothing fed again but d
+        self.assertTrue(glob.glob(os.path.join(self.dir, "Windia", "*", "*.jsonl.gz")))       # the next pass froze it
+        self.assertEqual(self.sellers(), {"o": 1, "a": 1, "b": 1, "c": 1, "d": 1}); self.assert_written_once()
 
     def test_sqlite_error_in_finish_is_contained(self):
         with self.failing((ledger.Ledger, ledger.Ledger.finish, "finish"), sqlite3.OperationalError("disk I/O error")):
@@ -410,7 +485,7 @@ class Wrapper(Base):
         self.assertEqual(self.sellers(), {"a": 1, "b": 1, "c": 1})
 
     def test_no_exception_ever_leaves_the_wrapper(self):
-        for meth in ("see", "finish", "_append", "_freeze"):
+        for meth in ("see", "finish", "_tally", "_write", "_freeze"):
             with self.subTest(meth=meth), self.failing((ledger.Ledger, getattr(ledger.Ledger, meth), meth), ZeroDivisionError()):
                 self.guarded_pass(self.P1, T0 + 60)       # raising here fails the test
         with mock.patch.object(hook.PumpHook, "__init__", side_effect=MemoryError()):

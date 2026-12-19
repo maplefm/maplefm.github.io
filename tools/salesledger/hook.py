@@ -15,13 +15,18 @@ assembled upload (tools/inbox.py payloads(), where only complete multipart uploa
 id is in the processed set; arrival time only decides how long the id is remembered (the Worker's 15-day hold + 2 days).
 
 What is written when (a pass commits whole or not at all):
-  1. before the first ledger write: pass-open.json names the pass (fsynced)
-  2. rows are fed; the ledger appends this pass's records to its own segment files (<world>/<month>/<day>/<pass>.jsonl)
-  3. finish: each ledger commits its working memory (state.sqlite, stamped with this pass) and freezes old days;
-     every file this pass wrote is fsynced; with SALES_LEDGER_CACHE the working memory is copied out to the cache
+  1. before the first row is fed: pass-open.json names the pass (fsynced)
+  2. rows are fed; each ledger holds the pass's new sightings in memory (its working memory, state.sqlite, notes them
+     in a transaction not yet committed); nothing is written to the store yet (finding H's ledger)
+  3. finish: each ledger writes this pass's sightings to its own segment files (<world>/<month>/<day>/<pass>.jsonl)
+     and commits its working memory, stamped with this pass; every file this pass wrote is fsynced; with
+     SALES_LEDGER_CACHE the working memory is copied out to the cache
   4. the pass's upload ids are appended to uploads/<arrival day>.tsv, each line tagged with the pass number (fsynced)
   5. checkpoint.json is replaced atomically with the pass number: THE commit point
   6. pass-open.json is removed
+  7. old days are frozen (closed into <day>.jsonl.gz). Only after 5: a day closed before it could bake an uncommitted
+     pass's sightings into a closed file, where 2's undo cannot reach them (a crash in between then wrote them twice).
+     A failure here loses nothing: the pass is committed and the next pass freezes again.
 A pass that dies anywhere before 5 is undone on the next start: its segment files are set aside under quarantine/,
 its upload-id lines (pass number above the checkpoint's) are dropped, and a working memory stamped with it is rebuilt
 from the day files. Its uploads are still in the Worker, so they are simply fed again. After 5 nothing is redone.
@@ -192,6 +197,7 @@ class PumpHook:
         self._close_ledgers(now)
         self._sync()
         self._commit(now)
+        self._freeze(now)
         self._prune(now)
         new = sum(L.stats["new"] for L in self.ledgers.values())
         # counts only (public job logs): never names, shops or prices
@@ -202,10 +208,24 @@ class PumpHook:
         self.ledgers = {}
 
     def _close_ledgers(self, now):
-        """3: one sqlite commit per world holds its state and this pass's stamp; then old days are frozen"""
+        """3: each ledger writes its segments, then one sqlite commit per world holds its state and this pass's stamp
+        (old days are frozen after the commit point, in _freeze)"""
         for L in self.ledgers.values():
             L.db.execute("INSERT OR REPLACE INTO hook_meta VALUES ('pass', ?)", (self.pass_id,))
-            L.finish(now); L.db.close()
+            L.finish(now, freeze=False); L.db.close()
+
+    def _freeze(self, now):
+        """7: old days closed, after the commit point, so only committed segments go into a closed file"""
+        if not self.ledgers or self.cp.get("pass") != self.pass_id: return
+        for L in self.ledgers.values():
+            L._freeze(now)
+        for world in self.ledgers:
+            for d, _, files in os.walk(self._p(world)):
+                for fn in files:
+                    fp = os.path.join(d, fn)
+                    if fn.startswith(("state.sqlite", ".")) or fn.endswith(".jsonl") or os.path.getmtime(fp) < self.t0 - 2: continue
+                    with open(fp, "rb") as f: os.fsync(f.fileno())    # closed days and index.json (segments: in _sync)
+                _fsync_dir(d)
 
     def _sync(self):
         """every file the ledgers wrote this pass, and every folder of the store, on disk before the checkpoint moves"""
@@ -321,9 +341,12 @@ class Guarded:
         except Exception: pass
         try: n = _note_error(self.root, stage, type(e).__name__, int(now or time.time()))
         except Exception: n = None
+        try: done = hk is not None and hk.cp.get("pass") == hk.pass_id      # failed after its commit point (freezing)
+        except Exception: done = False
         try:
-            print("sales ledger: OFF for the rest of this pass after %s in %s; nothing of this pass checkpointed, its "
-                  "uploads are fed again next pass; failing passes in a row: %s" % (type(e).__name__, stage, "?" if n is None else n))
+            print("sales ledger: OFF for the rest of this pass after %s in %s; %s; failing passes in a row: %s" % (
+                type(e).__name__, stage, "this pass was checkpointed before it, old days are frozen next pass" if done else
+                "nothing of this pass checkpointed, its uploads are fed again next pass", "?" if n is None else n))
         except Exception: pass
 
 
