@@ -1901,7 +1901,7 @@
     // off the screen, is one scanner shown under its newest name
     ALIAS.yinisera = "yint";   // same scanner, a fresh install that now reads its name off the screen
     var ALIASTO = { yinisera: "Yint" }, latest = {};
-    // one player's second PC, folded by the ledger (tools/ranks.py fold): meisvanni-5e5e is meisvanni
+    // one player's second PC, folded by the ledger (tools/ranks.py fold): pebblo-5e5e is pebblo
     Object.keys((RANKS && RANKS.fold) || {}).forEach(function (n) { ALIAS[n.toLowerCase()] = String(RANKS.fold[n]).toLowerCase(); ALIASTO[n.toLowerCase()] = RANKS.fold[n]; });
     scans.forEach(function (s) { if (s.inbox && s.who) { var cur = latest[s.inbox]; if (!cur || Date.parse(s.at) > cur.t) latest[s.inbox] = { n: String(s.who).slice(0, 24), t: Date.parse(s.at) }; } });
     scans.forEach(function (s) { if (s.inbox && s.who && latest[s.inbox] && latest[s.inbox].n.toLowerCase() !== String(s.who).toLowerCase()) { ALIAS[String(s.who).toLowerCase()] = latest[s.inbox].n.toLowerCase(); ALIASTO[String(s.who).toLowerCase()] = latest[s.inbox].n; } });

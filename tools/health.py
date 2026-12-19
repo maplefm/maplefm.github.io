@@ -116,7 +116,7 @@ def big_files(data, bar=80e6):
 
 def one_name(root, links_path="/tmp/links.json"):
     """who -> the one name a person is listed under (Dec 10 2026). A person with two installs came through as two
-    scanners here ("smurp-5e5e" and "smurp"), so the check-up listed them twice while the ranks and pay showed one.
+    scanners here ("pebblo-5e5e" and "pebblo"), so the check-up listed them twice while the ranks and pay showed one.
     The same two sources the ranks and pay use: a scanner linked to a Discord account takes that account's name, and
     pay.json same_person covers installs that aren't linked. Anything else keeps its own name."""
     links = load(links_path, {}) if os.path.exists(links_path) else {}
