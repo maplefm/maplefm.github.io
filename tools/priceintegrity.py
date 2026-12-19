@@ -6,8 +6,13 @@ never hides a listing: a quarantine entry is a note for review. A low price is a
 it was read wrong, so a real bargain is never held back for being cheap.
 
   python3 tools/priceintegrity.py --summary data/summary.json [--prev old-summary.json] [--public summary-public.json]
-         [--inbox inbox.json] [--other-inbox inbox-zenith.json] [--accuracy accuracy.json] [--now MS]
-         --out integrity.json
+         [--inbox inbox.json] [--other-inbox inbox-zenith.json] [--accuracy accuracy.json] [--itemdb itemdb.json]
+         [--now MS] --out integrity.json
+
+Equipment checks (tools/equipintegrity.py, Cycle 5) run on the same inputs: ladder variants that vanish between updates
+or from the public copy, scrolled copies no grade covers, two-digit stats read as one digit, unread stats counted as
+clean, open-ended grades that merge distinct values, impossible stat combinations and sources that mostly fail to read
+equipment. Report only.
 
 Output (counts and item names only: game items are public, sellers and scanners never appear):
   {"world", "at", "status": ok|warn|suspect|error, "checks": {name: {"status", "count", "note", "items"}},
@@ -16,6 +21,10 @@ status per check: ok, warn (worth a look, nothing is wrong yet), suspect (likely
 error (the update itself is unusable, e.g. no prices or a stale build).
 """
 import argparse, json, math, statistics, sys, time, collections
+try:
+    import equipintegrity as EI
+except ImportError:                      # run from another folder: tools/ is next to this file
+    sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import equipintegrity as EI
 
 HOUR, DAY = 3600, 86400
 STALE_MIN = 45                 # the watchdog's own stale limit for the board
@@ -66,7 +75,7 @@ def unit(r):
     return r["p"] / max(1, r.get("q") or 1)
 
 
-def check(summary, prev=None, public=None, inbox=None, other=None, accuracy=None, now=None):
+def check(summary, prev=None, public=None, inbox=None, other=None, accuracy=None, now=None, itemdb=None):
     R = Report()
     rows = (summary or {}).get("rows") or []
     at = (summary or {}).get("at") or 0
@@ -197,16 +206,18 @@ def check(summary, prev=None, public=None, inbox=None, other=None, accuracy=None
         tgt = accuracy.get("target") or 0.99
         low = [k for k, v in (accuracy.get("sources") or {}).items() if num(v.get("accuracy")) and v["accuracy"] < tgt]
         R.put("source_accuracy", "warn" if low else "ok", len(low), "sources under the %s accuracy target" % tgt)
+    # 14. equipment: ladders, variants and stat reads (tools/equipintegrity.py)
+    EI.check_equip(R, summary, prev, public, inbox, itemdb, now)
     return R
 
 
 def main(argv=None):
     a = argparse.ArgumentParser()
-    for k in ("summary", "prev", "public", "inbox", "other-inbox", "accuracy", "out"): a.add_argument("--" + k)
+    for k in ("summary", "prev", "public", "inbox", "other-inbox", "accuracy", "itemdb", "out"): a.add_argument("--" + k)
     a.add_argument("--now", type=float)
     o = a.parse_args(argv)
     s = load(o.summary)
-    R = check(s, load(o.prev), load(o.public), load(o.inbox), load(getattr(o, "other_inbox")), load(o.accuracy), o.now)
+    R = check(s, load(o.prev), load(o.public), load(o.inbox), load(getattr(o, "other_inbox")), load(o.accuracy), o.now, load(o.itemdb))
     out = {"world": (s or {}).get("world"), "at": (s or {}).get("at"), "status": R.status(), "checks": R.checks, "quarantine": R.quarantine}
     if o.out:
         with open(o.out, "w", encoding="utf-8") as f: json.dump(out, f, indent=1)
