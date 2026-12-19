@@ -1,0 +1,29 @@
+name: "Copy Scan vault days into the private archive (Cycle 6 recovery)"
+# Runs only when this branch's mirror files are pushed. GET-only reads of the vault (R2 through the Worker's /store),
+# each file checked against the vault index, committed to the private archive branch claude/project-thread-h1hksf
+# under vault-mirror/. Log: counts only.
+on:
+  push:
+    branches: [claude/project-thread-h1hksf]
+    paths: [".github/workflows/vault-mirror.yml", ".github/vaultmirror/**"]
+permissions:
+  contents: read
+concurrency:
+  group: preserve-raw-posts
+  cancel-in-progress: false
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy and check
+        env:
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: |
+          git clone -q --depth 1 -b claude/project-thread-h1hksf "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/br
+          python3 .github/vaultmirror/mirror.py /tmp/br
+          cd /tmp/br && git config user.name maplefm && git config user.email maplefm@users.noreply.github.com
+          git add -A vault-mirror && git commit -q -m "Scan vault days, mirrored for Cycle 6 recovery" && git push -q origin HEAD:claude/project-thread-h1hksf
+          echo "pushed"; rm -rf /tmp/br
