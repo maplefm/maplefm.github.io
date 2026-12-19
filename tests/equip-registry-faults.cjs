@@ -1,0 +1,42 @@
+// Planted faults for the equipment-stat registry. Each one breaks a rule on a copy of the JS reader or the Python
+// builder/classifier, then requires the registry tests to FAIL for that rule (a crash does not count as a catch).
+// Usage: node tests/equip-registry-faults.cjs
+"use strict";
+const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
+const ROOT = path.join(__dirname, "..");
+const JS = path.join(ROOT, "assets/equip-registry.js"), PY = path.join(ROOT, "tools/gamedata/equip_registry.py");
+const FAULTS = [
+  // [name, file, find, replace, expected failing test text]
+  ["attack capped at 8 (the Work Gloves symptom)", "js", "stats[k] = v;", "if (k === \"ATT\" && v > 8) v = 8; stats[k] = v;", "kept exactly"],
+  ["+4 and above folded into one '4+' group", "js", "return k + \"=\" + (stats[k] == null ? \"?\" : stats[k]);", "return k + \"=\" + (stats[k] == null ? \"?\" : stats[k] >= 4 ? \"4+\" : stats[k]);", "different variants"],
+  ["two-digit stat read as its last digit", "js", "stats[k] = v;", "if (v >= 10) v = v % 10; stats[k] = v;", "differs from"],
+  ["unknown stat becomes 0", "js", "var v = k in got ? got[k] : (obs && obs.tooltip_complete ? 0 : null);", "var v = k in got ? (got[k] == null ? 0 : got[k]) : 0;", "unknown"],
+  ["unread slots treated as clean", "js", "if (used === null) cond = \"unknown\";", "if (used === null) cond = \"clean\";", "never clean"],
+  ["copies above the ceiling dropped", "js", "if (cv !== null && cv !== undefined && v > cv) flags.push(\"above_computed_ceiling:\" + k);", "if (cv !== null && cv !== undefined && v > cv) { stats[k] = null; unknown.push(k); return; }", "kept exactly"],
+  ["roll band capped at 4 instead of 5", "py", "return min(base // 10 + 1, 5) if base and base > 0 else 0", "return min(base // 10 + 1, 4) if base and base > 0 else 0", "roll band"],
+  ["one stat for every class", "py", "        out[cl] = seen", "        out[cl] = seen\n    out = {cl: out[classes[0]] for cl in out}", "own main stat"],
+  ["market evidence ignored", "py", "        for k in sorted(priced.get(it[\"name\"], {}), key=STATS.index):", "        for k in []:", "evidence beats the table"],
+  ["conflict overwrites the item-list value", "py", "                    if gb.get(k) != it[\"base\"].get(k):", "                    if gb.get(k) != it[\"base\"].get(k) and k in gb:\n                        it[\"base\"][k] = gb[k]\n                    if False:", "silently overwrites"],
+  ["private requirements leak into the public build", "py", "            if not a.public:\n                it[\"req_stats\"]", "            if True:\n                it[\"req_stats\"]", "no stat requirements"],
+  ["item list alone called VERIFIED", "py", "        elif base or slots:\n            status = \"PROVISIONAL\"", "        elif base or slots:\n            status = \"VERIFIED\"", "never called VERIFIED"],
+  ["JS and Python disagree (Python unknown becomes 0)", "pyc", "        v = got.get(k) if k in got else (0 if obs.get(\"tooltip_complete\") else None)", "        v = got.get(k) if k in got else 0", "same in JS and Python"],
+];
+let caught = 0, missed = 0;
+for (const [name, kind, find, repl, expect] of FAULTS) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "erf-"));
+  const src = kind === "js" ? JS : PY, dst = path.join(dir, kind === "js" ? "equip-registry.js" : "equip_registry.py");
+  const txt = fs.readFileSync(src, "utf8");
+  if (txt.indexOf(find) < 0) { console.log("MISSED (fault text not found, harness out of date): " + name); missed++; continue; }
+  fs.writeFileSync(dst, txt.replace(find, repl));
+  const env = Object.assign({}, process.env, kind === "js" ? { ER_JS: dst } : { PY_REG: dst });
+  const cmd = kind === "py" ? ["python3", [path.join(__dirname, "equip_registry_test.py")]] : ["node", [path.join(__dirname, "equip-registry.cjs")]];
+  const r = cp.spawnSync(cmd[0], cmd[1], { env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const out = (r.stdout || "") + (r.stderr || "");
+  const crashed = /Traceback|SyntaxError|ReferenceError|TypeError/.test(r.stderr || "");
+  const hit = r.status === 1 && !crashed && out.split("\n").some(l => l.startsWith("FAIL ") && l.indexOf(expect) > -1);
+  console.log((hit ? "CAUGHT  " : "MISSED  ") + name + (hit ? "" : "  (exit " + r.status + (crashed ? ", crashed" : "") + ")"));
+  hit ? caught++ : missed++;
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+console.log((missed ? "FAILED " : "OK ") + caught + " of " + FAULTS.length + " planted faults caught for the right reason");
+process.exit(missed ? 1 : 0);

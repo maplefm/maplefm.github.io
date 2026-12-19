@@ -1,0 +1,442 @@
+#!/usr/bin/env python3
+"""Equipment-stat registry (clubfm.equip_registry/1).
+
+One machine-readable file that says, for every equipment category and every equipment item:
+  * its base stats, upgrade slots and requirements, with where each came from and how sure we are;
+  * how far a fresh drop can roll from base (the natural roll band);
+  * which scroll lines the slot takes and what each grade adds (the scroll table);
+  * which stats buyers actually price, by class, with the evidence;
+  * a computed ceiling per stat, for flagging only. A ceiling is never a cap: a copy above it is kept and sent
+    for review, never dropped, clipped or folded into an "or more" group.
+
+The rules every consumer must follow (also written into the file under "rules"):
+  * A stat that was not read is unknown (null). It is never 0 and never "clean".
+  * Slots that were not read mean the copy's condition is unknown. It is never "clean".
+  * Exact observed values are kept. A variant is identified by its exact stats, not by a range.
+
+Inputs (all read-only):
+  --itemdb     data/itemdb.json (public, already on the site; base stats at row index 7, MeowDB lineage)
+  --board      assets/board.js (the site's scroll table SCROLLS and priced-stat table VALUE are read from it,
+               so the registry and the board can never disagree silently)
+  --gamedata   private client-data records (gamedb.dataset/1 records.jsonl, thread 06), optional
+  --summary    public price summary for Windia, optional (which stats have their own price lines)
+  --summary-z  public price summary for Zenith, optional
+  --scanner    thread 03's clean-copy corroboration (equip-base-vs-observed.json), optional
+  --public     leave out fields that only the private client data supplies (stat requirements)
+
+Usage:
+  python3 tools/gamedata/equip_registry.py --itemdb data/itemdb.json --board assets/board.js \
+      [--gamedata records.jsonl] [--summary s.json] [--summary-z z.json] [--scanner c.json] [--public] --out reg.json
+"""
+import argparse, json, re, sys, datetime
+
+SCHEMA = "clubfm.equip_registry/1"
+STATS = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "HP", "MP", "WDEF", "MDEF", "ACC", "AVOID", "SPEED", "JUMP", "CRIT", "CRITDMG"]
+STAT_NAME = {"ATT": "Weapon Attack", "MATT": "Magic Attack", "STR": "STR", "DEX": "DEX", "INT": "INT", "LUK": "LUK",
+             "HP": "HP", "MP": "MP", "WDEF": "Weapon Defense", "MDEF": "Magic Defense", "ACC": "Accuracy",
+             "AVOID": "Avoidability", "SPEED": "Speed", "JUMP": "Jump", "CRIT": "Critical Rate", "CRITDMG": "Critical Damage"}
+# the price summaries name stat lines in words
+LADDER_WORD = {"ATT": "ATT", "MATT": "MATT", "STR": "STR", "DEX": "DEX", "INT": "INT", "LUK": "LUK", "HP": "HP", "MP": "MP",
+               "Accuracy": "ACC", "Speed": "SPEED", "Jump": "JUMP", "Crit Rate": "CRIT", "Crit Damage": "CRITDMG",
+               "Weapon Defense": "WDEF", "Magic Defense": "MDEF", "Avoidability": "AVOID"}
+SHOWN_NOT_PRICED = ["SLOTS", "ASPD", "KB"]
+JOBS = [(1, "Warrior"), (2, "Magician"), (4, "Bowman"), (8, "Thief"), (16, "Pirate")]
+MAIN_OF = {"Warrior": "STR", "Magician": "INT", "Bowman": "DEX", "Thief": "LUK", "Pirate": "STR"}
+SECOND_OF = {"Warrior": "DEX", "Magician": "LUK", "Bowman": "STR", "Thief": "DEX", "Pirate": "DEX"}
+WEAPON = {"One-Handed Sword", "One-Handed Axe", "One-Handed Blunt Weapon", "Dagger", "Wand", "Staff", "Two-Handed Sword",
+          "Two-Handed Axe", "Two-Handed Blunt", "Spear", "Pole Arm", "Bow", "Crossbow", "Claw", "Knuckle", "Gun"}
+MAGIC_WEAPON = {"Wand", "Staff"}
+# client item-id prefix (id // 10000) to category, for items the public list does not have
+PREFIX = {100: "Hat", 101: "Face Accessory", 102: "Eye Decoration", 103: "Earrings", 104: "Top", 105: "Overall", 106: "Bottom",
+          107: "Shoes", 108: "Glove", 109: "Shield", 110: "Cape", 111: "Ring", 112: "Pendant", 113: "Belt", 114: "Medal",
+          130: "One-Handed Sword", 131: "One-Handed Axe", 132: "One-Handed Blunt Weapon", 133: "Dagger", 137: "Wand",
+          138: "Staff", 140: "Two-Handed Sword", 141: "Two-Handed Axe", 142: "Two-Handed Blunt", 143: "Spear",
+          144: "Pole Arm", 145: "Bow", 146: "Crossbow", 147: "Claw", 148: "Knuckle", 149: "Gun", 180: "Pet Equipment"}
+GRADES = [("Lesser", 100), ("Intermediate", 60), ("Greater", 10), ("Chaos", 10)]
+
+
+def nat_range(base):
+    """How far a fresh drop can roll a stat it comes with, either way. A stat with no base cannot roll at all."""
+    return min(base // 10 + 1, 5) if base and base > 0 else 0
+
+
+def js_object(src, var):
+    """Read `var NAME = {...};` from board.js. SCROLLS is plain JSON; VALUE uses bare keys, quoted here."""
+    m = re.search(r"var " + var + r" = (\{.*?\});", src, re.S)
+    if not m:
+        raise SystemExit("board.js has no var " + var)
+    txt = m.group(1)
+    txt = re.sub(r'([{,]\s*)([A-Za-z_][A-Za-z_0-9]*)\s*:', r'\1"\2":', txt)
+    return json.loads(txt)
+
+
+def classes_of(mask):
+    if not mask:
+        return ["Beginner", "Warrior", "Magician", "Bowman", "Thief", "Pirate"]
+    return [n for b, n in JOBS if mask & b]
+
+
+def valued_by_class(cat, base, value_tbl, classes):
+    """What a buyer of each class pays for on this item, in order. From the board's VALUE table, MAIN spelled out per class.
+    Weapons: attack (magic attack on wands and staffs), then crit when the item has it. Never one stat for everyone."""
+    out = {}
+    for cl in classes:
+        if cat in WEAPON:
+            o = ["MATT"] if cat in MAGIC_WEAPON else ["ATT"]
+            if cat in MAGIC_WEAPON:
+                o += ["INT", "LUK"]
+            o += [k for k in ("CRIT", "CRITDMG") if base.get(k)]
+        else:
+            o = []
+            for k in value_tbl.get(cat, []):
+                if k == "MAIN":
+                    o += [MAIN_OF.get(cl, "STR"), SECOND_OF.get(cl, "DEX")] if cl != "Beginner" else ["STR", "DEX", "INT", "LUK"]
+                elif k == "MATT" and cl not in ("Magician", "Beginner") and cat in ("Glove", "Earrings", "Shield"):
+                    continue          # magic attack only matters to a magician
+                elif k == "ATT" and cl == "Magician" and cat in ("Glove", "Shield"):
+                    continue
+                else:
+                    o.append(k)
+            o += [k for k in ("CRIT", "CRITDMG") if base.get(k) and k not in o]
+            if not o:      # a slot the table does not price (face accessories, rings): whatever the item carries
+                o = [k for k in STATS if base.get(k)]
+        seen = []
+        for k in o:
+            if k not in seen:
+                seen.append(k)
+        out[cl] = seen
+    return out
+
+
+def build(a):
+    src = open(a.board, encoding="utf-8").read()
+    scrolls, value_tbl = js_object(src, "SCROLLS"), js_object(src, "VALUE")
+    idb = json.load(open(a.itemdb))
+    kinds = idb["kinds"]
+    items, by_name = {}, {}
+    for r in idb["items"]:
+        kind = kinds[r[5]] if r[5] < len(kinds) else ""
+        if not kind.startswith("Equip:"):
+            continue
+        cat = kind.split(":", 1)[1]
+        st = r[7] if len(r) > 7 and isinstance(r[7], dict) else None
+        it = {"id": r[1], "name": r[0], "category": cat, "cash": bool(r[4]), "req_level": r[2], "req_job_mask": r[3],
+              "npc_sell_price": r[6] if len(r) > 6 else None,
+              "base": {k: v for k, v in (st or {}).items() if k in STATS}, "slots": (st or {}).get("SLOTS"),
+              "shown_not_priced": {k: v for k, v in (st or {}).items() if k in ("ASPD", "KB")},
+              "sources": {"itemdb": bool(st)}}
+        items[r[1]] = it
+        by_name.setdefault(r[0], []).append(r[1])
+    gd_only, gd_conf, gd_match, gd_vals = [], [], 0, 0
+    if a.gamedata:
+        for line in open(a.gamedata):
+            g = json.loads(line)
+            if g.get("type") != "item" or g["game_id"] >= 2000000 or "base_stats" not in g["f"]:
+                continue
+            f, gid = g["f"], g["game_id"]
+            gb = {k: v for k, v in f["base_stats"].items() if k in STATS}
+            it = items.get(gid)
+            if it is None:
+                cat = PREFIX.get(gid // 10000, "Other")
+                it = items[gid] = {"id": gid, "name": f["name"], "category": cat, "cash": bool(f.get("cash")),
+                                   "req_level": f.get("req_level"), "req_job_mask": f.get("req_job"),
+                                   "npc_sell_price": f.get("npc_sell_price"), "base": dict(gb),
+                                   "slots": f["base_stats"].get("SLOTS"),
+                                   "shown_not_priced": {k: v for k, v in f["base_stats"].items() if k in ("ASPD", "KB")},
+                                   "sources": {"itemdb": False}}
+                gd_only.append(gid)
+            it["sources"]["gamedata"] = True
+            diffs = []
+            for k in set(gb) | set(it["base"]):
+                if it["sources"].get("itemdb") and k in STATS:
+                    gd_vals += 1
+                    if gb.get(k) != it["base"].get(k):
+                        diffs.append({"stat": k, "client_data": gb.get(k), "item_list": it["base"].get(k)})
+                    else:
+                        gd_match += 1
+            gs = f["base_stats"].get("SLOTS")
+            if it["sources"].get("itemdb") and gs != it["slots"]:
+                diffs.append({"stat": "SLOTS", "client_data": gs, "item_list": it["slots"]})
+            for k in ("ASPD", "KB"):
+                if k in f["base_stats"] and it["shown_not_priced"].get(k) != f["base_stats"][k]:
+                    diffs.append({"stat": k, "client_data": f["base_stats"][k], "item_list": it["shown_not_priced"].get(k)})
+            if diffs:
+                it["conflicts"] = diffs
+                gd_conf.append(gid)
+            # requirements: the current client data decides; a different item-list value is kept as a note
+            rq = []
+            for fld, key in (("req_level", "req_level"), ("req_job_mask", "req_job")):
+                if it["sources"].get("itemdb") and f.get(key) is not None and f.get(key) != it[fld]:
+                    rq.append({"field": fld, "client_data": f.get(key), "item_list": it[fld]})
+                    it[fld] = f.get(key)
+            if rq:
+                it["req_differences"] = rq
+            if not a.public:
+                it["req_stats"] = {k.upper().replace("REQ_", ""): f.get(k) for k in ("req_str", "req_dex", "req_int", "req_luk")
+                                   if f.get(k) is not None}
+    corro = {}
+    if a.scanner:
+        for row in json.load(open(a.scanner))["rows"]:
+            corro.setdefault(row["item"], {})[row["stat"]] = {"verdict": row["verdict"], "clean_copies": row["clean_copies"],
+                                                               "within_band": row["within_band"]}
+    priced = {}
+    for world, path in (("windia", a.summary), ("zenith", a.summary_z)):
+        if not path:
+            continue
+        for r in json.load(open(path))["rows"]:
+            if r.get("equip") and r.get("lad"):
+                for word, grades in r["lad"]:
+                    k = LADDER_WORD.get(word)
+                    if k:
+                        priced.setdefault(r["item"], {}).setdefault(k, {})[world] = len(grades)
+    # categories (stat-less cosmetics left out, as below)
+    cats = {}
+    for it in items.values():
+        if it["base"] or it["slots"] or it["shown_not_priced"] or it["category"] == "Pet Equipment":
+            cats.setdefault(it["category"], []).append(it)
+    out_cats = {}
+    for cat, lst in sorted(cats.items()):
+        lines = []
+        for ln_name, grades in scrolls.get(cat, []):
+            lines.append({"line": ln_name, "grades": [{"grade": GRADES[i][0], "success_pct": g[0], "adds": g[1]}
+                                                      for i, g in enumerate(grades)]})
+        scrollable = sorted({k for ln in lines for g in ln["grades"] for k, v in g["adds"].items() if v > 0}, key=STATS.index)
+        pr = {}
+        for it in lst:
+            for k, w in priced.get(it["name"], {}).items():
+                pr[k] = pr.get(k, 0) + 1
+        out_cats[cat] = {"weapon": cat in WEAPON, "items": len(lst),
+                         "items_with_base_stats": sum(1 for i in lst if i["base"] or i["slots"]),
+                         "scroll_lines": lines, "scrollable_stats": scrollable,
+                         "priced_stats_table": value_tbl.get(cat, ["MATT"] if cat in MAGIC_WEAPON else ["ATT"] if cat in WEAPON else []),
+                         "items_with_own_price_lines_by_stat": dict(sorted(pr.items(), key=lambda kv: -kv[1])),
+                         "scroll_table_status": ("CORROBORATED" if lines else "NO_SCROLLS_KNOWN")}
+    # items
+    st_from = json.load(open(a.statuses))["items"] if a.statuses else None
+    out_items, excluded = {}, {}
+    for gid, it in sorted(items.items()):
+        cat, base, slots = it["category"], it["base"], it["slots"]
+        # cosmetic and stat-less equipment (hair, faces, most cash items, GM gear) has nothing to price by stats.
+        # Pet equipment stays: it takes speed and jump scrolls even though no source gives its base yet.
+        if not (base or slots or it["shown_not_priced"] or cat == "Pet Equipment"):
+            excluded[cat] = excluded.get(cat, 0) + 1
+            continue
+        lines = out_cats[cat]["scroll_lines"]
+        max_gain = {}
+        for ln in lines:
+            for g in ln["grades"]:
+                for k, v in g["adds"].items():
+                    max_gain[k] = max(max_gain.get(k, 0), v)
+        stats = sorted(set(base) | set(max_gain), key=STATS.index)
+        natural = {k: [base.get(k, 0) - nat_range(base.get(k, 0)), base.get(k, 0) + nat_range(base.get(k, 0))] for k in stats if base.get(k)}
+        ceiling = {}
+        for k in stats:
+            if slots is None and max_gain.get(k):
+                ceiling[k] = {"value": None, "basis": "slot count unknown"}
+                continue
+            v = base.get(k, 0) + nat_range(base.get(k, 0)) + (slots or 0) * max_gain.get(k, 0)
+            ceiling[k] = {"value": v, "basis": "base %d + roll %d + %s slots x best scroll +%d" % (base.get(k, 0), nat_range(base.get(k, 0)), slots, max_gain.get(k, 0))}
+        if it.get("conflicts"):
+            status = "CONFLICTING"
+        elif it["sources"].get("gamedata") and it["sources"].get("itemdb"):
+            status = "VERIFIED"           # current-version client data and the item list agree on every value
+        elif it["sources"].get("gamedata"):
+            status = "VERIFIED_CLIENT_ONLY"
+        elif corro.get(it["name"]):
+            status = "CORROBORATED"
+        elif base or slots:
+            status = "PROVISIONAL"
+        else:
+            status = "UNKNOWN"
+        o_st = st_from.get(str(gid)) if st_from is not None else None
+        classes = o_st["classes"] if o_st else classes_of(it["req_job_mask"] or 0)
+        vbc = valued_by_class(cat, base, value_tbl, classes)
+        # stats the market already prices on this item (own price lines in either world) join every class they can
+        # matter to, after the table's order: evidence beats the table (accuracy on gloves, for example)
+        for k in sorted(priced.get(it["name"], {}), key=STATS.index):
+            for cl, lst in vbc.items():
+                if k in lst or (k == "MATT" and cl not in ("Magician", "Beginner")) or (k == "ATT" and cl == "Magician" and cat not in WEAPON):
+                    continue
+                if k in ("STR", "DEX", "INT", "LUK") and cl not in ("Beginner",) and k not in (MAIN_OF.get(cl), SECOND_OF.get(cl)):
+                    continue
+                lst.append(k)
+        rec = {"id": gid, "name": it["name"], "category": cat, "weapon": cat in WEAPON, "cash": it["cash"],
+               "req_level": it["req_level"], "classes": classes,
+               "base": base, "slots": slots, "natural_roll": natural, "scrollable_stats": out_cats[cat]["scrollable_stats"],
+               "valued_by_class": vbc,
+               "ceiling_for_flagging_only": ceiling, "base_status": status,
+               "sources": sorted(k for k, v in it["sources"].items() if v)}
+        if it["shown_not_priced"]:
+            rec["shown_not_priced"] = it["shown_not_priced"]
+        if it.get("req_stats"):
+            rec["req_stats"] = it["req_stats"]
+        if it.get("conflicts"):
+            rec["conflicts"] = it["conflicts"]
+        if it.get("req_differences"):
+            rec["requirement_differences"] = it["req_differences"]
+        if corro.get(it["name"]):
+            rec["scanner_clean_copies"] = corro[it["name"]]
+        if priced.get(it["name"]):
+            rec["own_price_lines"] = sorted(priced[it["name"]], key=STATS.index)
+        if st_from is not None:
+            o = st_from.get(str(gid))
+            if o:
+                rec["base_status"] = o["base_status"]
+                rec["sources"] = o["sources"]
+                for k in ("classes", "req_level"):
+                    rec[k] = o[k]
+                if o.get("requirement_differences"):
+                    rec["requirement_differences"] = [{"field": d["field"], "note": "item list differs from current client data; client data used"} for d in o["requirement_differences"]]
+                if o.get("conflicts"):
+                    rec["conflicts"] = [{"stat": d["stat"], "note": "sources disagree"} for d in o["conflicts"]]
+                    rec["base_status"] = "CONFLICTING"
+        out_items[str(gid)] = rec
+    n = len(out_items)
+    st_count = {}
+    for r in out_items.values():
+        st_count[r["base_status"]] = st_count.get(r["base_status"], 0) + 1
+    return {
+        "schema": SCHEMA,
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "game_version": "3.1.0 (client data 1.1.0.0 of 2026-12-17)" if a.gamedata else "item list only",
+        "public_variant": bool(a.public),
+        "rules": {
+            "unknown_is_null": "A stat that was not read is null (unknown). It is never 0, and a copy with an unread priced stat is never 'clean'.",
+            "slots_unknown_is_not_clean": "When the remaining slots were not read, the copy's condition is unknown, never clean.",
+            "exact_values_kept": "A copy is identified by its exact stats (e.g. 9 ATT). Groups such as '+4 or more' may be shown as an overview only; every exact value stays findable.",
+            "ceiling_is_not_a_cap": "ceiling_for_flagging_only is computed from the scroll table. A copy above it is kept and flagged for review (misread, wrong item, or a scroll we do not know), never dropped, clipped or grouped away.",
+            "natural_roll": {"formula": "a stat the item comes with rolls up to min(floor(base/10)+1, 5) either way; a stat it does not come with cannot roll",
+                             "status": "CORROBORATED",
+                             "evidence": "2,272 item-stat pairs over 840 items: 99%+ of clean copies inside the band (scanner reads, thread 03, Dec 19 2026); same rule as the board's natRange. Not proven: that the band is not wider by 1 on rare rolls."},
+            "scroll_grades": [{"grade": g, "success_pct": p} for g, p in GRADES] + [{"note": "a failed scroll uses the slot and adds nothing; a failed Chaos scroll destroys the item half the time"}],
+            "scroll_table_evidence": "Lines per slot match the 218 scroll items in the v3.1.0 client data by name (53 lines, 4 grades). Gains per grade: the board's table (from in-game scroll descriptions) agrees with two outside guides that cite v1.0.0 client data and a v3.0.0 check. Gains are not yet read from the client data itself (its scroll effect fields were not kept).",
+            "enhancement_split": "total observed = base + natural roll + scroll gains. The split is exact only on a clean copy (all slots left); otherwise it is a range.",
+        },
+        "stat_names": STAT_NAME,
+        "counts": {"items": n, "statless_left_out_by_category": dict(sorted(excluded.items())), "by_base_status": st_count, "categories": len(out_cats),
+                   "client_data_values_compared": gd_vals, "client_data_values_matching": gd_match,
+                   "client_data_only_items": len(gd_only), "items_with_conflicts": len(gd_conf),
+                   "items_with_requirement_differences": sum(1 for r in out_items.values() if r.get("requirement_differences")),
+                   "items_with_own_price_lines": sum(1 for r in out_items.values() if r.get("own_price_lines"))},
+        "categories": out_cats,
+        "items": out_items,
+    }
+
+
+# ---------------------------------------------------------------- reading one observed copy against the registry
+def _steps(cat_rec, k):
+    st = {0}
+    for ln in cat_rec.get("scroll_lines", []):
+        for g in ln["grades"]:
+            st.add(g["adds"].get(k, 0))
+    return sorted(st)
+
+
+def _reach(steps, lo, hi, limit):
+    """Scroll gain totals a stat can reach with between lo and hi passed scrolls (each pass adds one step)."""
+    cur, out = {0}, set()
+    for p in range(hi + 1):
+        if p >= lo:
+            out |= cur
+        if p == hi:
+            break
+        cur = {a + b for a in cur for b in steps if a + b <= limit}
+    return out
+
+
+def classify(rec, cat_rec, obs):
+    """One copy seen on the market -> its exact variant, condition and flags.
+    obs: {"stats": {stat: int or None}, "slots_left": int or None, "passed": int or None, "tooltip_complete": bool}
+    A stat missing from "stats" is 0 only when the whole tooltip was read (tooltip_complete: the reader reached the
+    Remaining Enhancements line, and the game shows no line for a stat at 0). Otherwise it is unknown. A stat given as
+    None was seen but not read, and stays unknown either way.
+    Nothing is dropped, clipped or grouped: a value above the computed ceiling or outside the scroll table is kept and
+    flagged. A stat that was not read stays None. Slots not read leave the condition unknown, never clean."""
+    base, slots = rec.get("base", {}), rec.get("slots")
+    got = obs.get("stats") or {}
+    sl, passed = obs.get("slots_left"), obs.get("passed")
+    flags, unknown = [], []
+    used = None
+    if sl is not None and slots is not None:
+        if sl < 0 or sl > slots:
+            flags.append("slots_impossible")
+        else:
+            used = slots - sl
+    if passed is not None and (passed < 0 or (used is not None and passed > used)):
+        flags.append("passed_impossible")
+        passed = None
+    valued = []
+    for lst in rec.get("valued_by_class", {}).values():
+        for k in lst:
+            if k not in valued:
+                valued.append(k)
+    keys = [k for k in STATS if k in base or k in rec.get("scrollable_stats", []) or k in valued or k in got]
+    out_stats, natural, gain = {}, {}, {}
+    for k in keys:
+        v = got.get(k) if k in got else (0 if obs.get("tooltip_complete") else None)
+        if v is None:
+            out_stats[k] = None
+            if k in valued or k in base:
+                unknown.append(k)
+            continue
+        if not isinstance(v, int) or isinstance(v, bool):
+            flags.append("not_a_number:" + k)
+            out_stats[k] = None
+            unknown.append(k)
+            continue
+        out_stats[k] = v
+        b, r = base.get(k, 0), nat_range(base.get(k, 0))
+        d = v - b
+        ceil = (rec.get("ceiling_for_flagging_only", {}).get(k) or {}).get("value")
+        if ceil is not None and v > ceil:
+            flags.append("above_computed_ceiling:" + k)
+        if k not in base and k not in rec.get("scrollable_stats", []):
+            flags.append("stat_this_item_cannot_have:" + k)
+            continue
+        if used is None:
+            continue
+        if used == 0:
+            natural[k] = [d, d]
+            gain[k] = [0, 0]
+            if abs(d) > r:
+                flags.append("outside_natural_roll:" + k)
+            continue
+        lo, hi = (passed, passed) if passed is not None else (0, used)
+        reach = sorted(g for g in _reach(_steps(cat_rec, k), lo, hi, d + r) if abs(d - g) <= r)
+        if not reach:
+            flags.append("unexplained_by_scroll_table:" + k)
+            continue
+        gain[k] = [reach[0], reach[-1]]
+        natural[k] = [d - reach[-1], d - reach[0]]
+    if used is None:
+        cond = "unknown"
+    elif used == 0:
+        cond = "clean"
+    elif any(g[0] > 0 for g in gain.values()):
+        cond = "enhanced"
+    elif all(g[1] == 0 for g in gain.values()) and not [k for k in unknown if k in valued]:
+        cond = "slots used, no gain"
+    else:
+        cond = "slots used, gain uncertain"
+    key = "%s|%s|slots_left=%s|" % (rec["id"], cond, "?" if sl is None else sl) + ",".join(
+        "%s=%s" % (k, "?" if out_stats.get(k) is None else out_stats[k]) for k in STATS if k in valued)
+    return {"id": rec["id"], "condition": cond, "slots_used": used, "stats": out_stats, "unknown_stats": unknown,
+            "natural": natural, "scroll_gain": gain, "flags": flags, "variant_key": key,
+            "complete": not unknown and used is not None}
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser()
+    p.add_argument("--itemdb", required=True); p.add_argument("--board", required=True)
+    p.add_argument("--gamedata"); p.add_argument("--summary"); p.add_argument("--summary-z", dest="summary_z")
+    p.add_argument("--scanner"); p.add_argument("--public", action="store_true")
+    p.add_argument("--statuses", help="private registry to copy base_status, sources and class requirements from (labels only, no private values)"); p.add_argument("--out", required=True)
+    a = p.parse_args(argv)
+    reg = build(a)
+    with open(a.out, "w") as fh:
+        json.dump(reg, fh, indent=1, sort_keys=False)
+    print(json.dumps(reg["counts"]))
+
+
+if __name__ == "__main__":
+    main()
