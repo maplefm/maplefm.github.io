@@ -88,10 +88,10 @@
   function ladder(i, cs, k) {
     var name = i.item, now = Date.now(), vals = {};
     cs.forEach(function (c) { var t = total(name, c.l, k); if (t == null) return; (vals[t] = vals[t] || []).push(c); });
-    var ev = null;
+    var ev = null, dbE = {};
     if (EV) {
       var base = {}; var fb = S.fullBase(name).s; Object.keys(fb).forEach(function (q) { base[q] = fb[q]; });
-      var db = {}; db[name] = { base: base };
+      var db = dbE; db[name] = { base: base };
       var P = EV.prepare(evRows(name, cs), db, Math.floor(now / 1000));
       ev = EV.statValues(P.items[name] || [], db[name], k, Math.floor(now / 1000));
       ev.rejected = P.rejected;
@@ -106,19 +106,23 @@
       var L = vals[v], nowL = L.filter(function (c) { return c.kind === "now"; }), sold = L.filter(function (c) { return c.kind === "sold"; });
       var lefts = {}; L.forEach(function (c) { var s = c.l.x && typeof c.l.x.SLOTS === "number" ? c.l.x.SLOTS : "?"; (lefts[s] = lefts[s] || []).push(c); });
       var lines = Object.keys(lefts).sort(function (a, b) { return a === "?" ? 1 : b === "?" ? -1 : b - a; }).map(function (s) {
-        var LL = lefts[s], ln = LL.filter(function (c) { return c.kind === "now"; });
+        var LL = lefts[s], ln = LL.filter(function (c) { return c.kind === "now"; }), lev = null;
+        // each slot group's own evidence (Cycle 6, thread 04): a row whose copies differ in slots left never gets one
+        // blended price; every group is priced, or not, on its own copies under the same rules
+        if (EV) { var Pg = EV.prepare(evRows(name, LL), dbE, Math.floor(now / 1000)); lev = EV.evidence(Pg.items[name] || [], Math.floor(now / 1000)); }
         return { left: s, now: ln.length, sold: LL.filter(function (c) { return c.kind === "sold"; }).length, older: LL.filter(function (c) { return c.kind === "older"; }).length,
-                 cheapest: ln.length ? Math.min.apply(null, ln.map(function (c) { return c.l.u; })) : null };
+                 cheapest: ln.length ? Math.min.apply(null, ln.map(function (c) { return c.l.u; })) : null, ev: lev };
       });
       return { v: v, now: nowL.length, older: L.filter(function (c) { return c.kind === "older"; }).length, sold: sold.length,
                cheapest: nowL.length ? Math.min.apply(null, nowL.map(function (c) { return c.l.u; })) : null,
                last: L.length ? Math.max.apply(null, L.map(function (c) { return c.l.t; })) : null, lines: lines,
-               exact: lines.length <= 1 && (lines[0] || {}).left !== "?", ev: evBy[v] || null, ex: exBy[v] || null };
+               exact: lines.length <= 1 && (lines[0] || {}).left !== "?", mixed: lines.length > 1, ev: evBy[v] || null, ex: exBy[v] || null };
     });
     return { k: k, rows: rows, rule: EV ? EV.RULES : null, rejected: ev ? ev.rejected : null };
   }
   // what the sold column says for one value, never a middle the rules do not allow
   function soldText(r) {
+    if (r.mixed) return { big: "", t: "Slots left differ: each slot group is priced on its own, below", conf: "see slot groups", mixed: 1 };
     var x = r.ex, e = r.ev;
     if (x && x.estimate != null) return { big: S.short(x.estimate), ex: exact(x.estimate), t: "Estimate from " + x.sales + " sales (" + x.confidence + ")", conf: x.confidence, src: "engine" };
     if (x && x.sales) return { big: "", t: x.sales + " sale" + (x.sales > 1 ? "s" : "") + " seen, too few for an estimate", conf: "insufficient evidence", src: "engine" };
@@ -195,6 +199,8 @@
       ".eqv .eq-oth{font-size:13px;color:var(--muted)}",
       ".eqv .eq-conf{font-size:12.5px;color:var(--muted);display:block}",
       ".eqv .eq-ln{font-size:12.5px;color:var(--muted);display:block}",
+      ".eqv .eq-lns{margin:4px 0 2px 18px;padding:0;font-size:13px;color:var(--ink)}",
+      ".eqv .eq-lns li{margin:2px 0;line-height:1.45;white-space:normal}",
       ".eqv .note{font-size:13px;color:var(--muted);margin:6px 0}",
       ".eqv .eq-more{margin:8px 0;border:1px solid var(--line2);background:var(--panel);color:var(--ink);border-radius:10px;padding:8px 14px;font:600 14px Inter,sans-serif;cursor:pointer;min-height:40px}",
       ".eqv .eq-cmpbar{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--ink);color:var(--panel);border-radius:12px;padding:8px 12px;margin:10px 0}",
@@ -287,7 +293,8 @@
       vb.onclick = function () { s.exact = s.exact === r.v ? null : r.v; s.min = s.max = s.minT = s.maxT = ""; s.more = 0; render(i, host); };
       td.appendChild(vb); tr.appendChild(td);
       tr.appendChild(el("td", null, r.now ? String(r.now) : "none"));
-      var cp = el("td"); if (r.cheapest != null) { cp.appendChild(el("span", "eq-pr", S.short(r.cheapest))); cp.appendChild(el("span", "eq-ex", exact(r.cheapest))); } else cp.textContent = "–"; tr.appendChild(cp);
+      var cp = el("td"); if (r.mixed) { cp.appendChild(el("span", "eq-conf", r.now ? "By slots left, below" : "none")); }
+      else if (r.cheapest != null) { cp.appendChild(el("span", "eq-pr", S.short(r.cheapest))); cp.appendChild(el("span", "eq-ex", exact(r.cheapest))); } else cp.textContent = "–"; tr.appendChild(cp);
       var so = soldText(r), sd = el("td");
       if (so.big) { sd.appendChild(el("span", "eq-pr", so.big)); sd.appendChild(el("span", "eq-ex", so.ex)); }
       if (so.list && so.list.length) sd.appendChild(el("span", "eq-oth", "Sold at " + so.list.slice(-4).map(S.short).join(", ")));
@@ -297,10 +304,17 @@
       tr.appendChild(el("td", "eq-hide-s", r.last ? S.ago(r.last) : (r.ex && r.ex.last_seen_day ? r.ex.last_seen_day : "–")));
       tb.appendChild(tr);
       if (r.lines.length > 1) {
-        var tr2 = el("tr"), t2 = el("td"); t2.colSpan = 5;
-        t2.appendChild(el("span", "eq-ln", "Stat only: slots left differ. " + r.lines.map(function (ln) {
-          return (ln.left === "?" ? "slots not read" : ln.left + " left") + ": " + (ln.now ? ln.now + " now" + (ln.cheapest != null ? " from " + S.short(ln.cheapest) : "") : "none now") + (ln.sold ? ", " + ln.sold + " sold" : "");
-        }).join(" · ")));
+        var tr2 = el("tr", "eq-lnrow"), t2 = el("td"); t2.colSpan = 5;
+        t2.appendChild(el("span", "eq-ln", "Not one exact match: these copies have " + r.v + " " + (SHORTN[k] || k) + " but different slots left, so each group has its own price."));
+        var ul = el("ul", "eq-lns");
+        r.lines.forEach(function (ln) {
+          var li = el("li"), so = soldText({ ev: ln.ev, sold: ln.sold });
+          li.appendChild(el("b", null, ln.left === "?" ? "Slots not read" : ln.left + " slot" + (ln.left === "1" ? "" : "s") + " left"));
+          li.appendChild(document.createTextNode(": " + (ln.now ? ln.now + " listed now, cheapest " + S.short(ln.cheapest) + " (" + exact(ln.cheapest) + ")" : "none listed now")));
+          li.appendChild(document.createTextNode(". " + (so.big ? "Sold: " + so.big + " (" + so.ex + "), " + so.t + ", confidence " + so.conf : (so.list && so.list.length ? "Sold at " + so.list.slice(-4).map(S.short).join(", ") + ". " : "") + so.t) + "."));
+          ul.appendChild(li);
+        });
+        t2.appendChild(ul);
         tr2.appendChild(t2); tb.appendChild(tr2);
       }
     });
@@ -417,7 +431,9 @@
     row("Same-value sales", P.map(function (c) {
       var v = total(name, c.l, k), r = LD.rows.filter(function (x) { return x.v === v; })[0];
       if (v == null || !r) return { t: (SHORTN[k] || k) + " not read: no same-value evidence" };
-      var so = soldText(r); return { t: v + " " + (SHORTN[k] || k) + ": " + (so.big ? so.big + ", " : "") + so.t + (so.big ? " (" + so.conf + ")" : "") };
+      var lft = c.l.x && typeof c.l.x.SLOTS === "number" ? String(c.l.x.SLOTS) : "?", gl = r.mixed ? r.lines.filter(function (ln) { return String(ln.left) === lft; })[0] : null;
+      var so = gl ? soldText({ ev: gl.ev, sold: gl.sold }) : soldText(r), lab = v + " " + (SHORTN[k] || k) + (gl ? ", " + (lft === "?" ? "slots not read" : lft + " left") : "");
+      return { t: lab + ": " + (so.big ? so.big + ", " : "") + so.t + (so.big ? " (" + so.conf + ")" : "") };
     }));
     group("Main stats");
     var ks = statKeys(name); var shown = 0;

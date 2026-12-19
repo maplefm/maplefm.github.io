@@ -22,11 +22,11 @@ const OWN = `(function(){
     var seenB = {}, buy = (i.buy || []).filter(function (l) { if (l.chat || l.b || l.st === "gone" || l.st === "sold") return false; var k0 = key(l); if (seenB[k0]) return false; seenB[k0] = 1; return true; });
     var sales = (i.sales || []).filter(function (l) { return !l.chat && !l.b && now - l.t <= 14 * 864e5; });
     var vals = {};
-    buy.forEach(function (l) { var v = tot(l); if (v == null) return; (vals[v] = vals[v] || { now: [], sold: [] }).now.push(l.u); });
-    sales.forEach(function (l) { var v = tot(l); if (v == null) return; (vals[v] = vals[v] || { now: [], sold: [] }).sold.push(l); });
+    buy.forEach(function (l) { var v = tot(l); if (v == null) return; var o = (vals[v] = vals[v] || { now: [], sold: [], byLeft: {} }); o.now.push(l.u); var lf = l.x && typeof l.x.SLOTS === "number" ? String(l.x.SLOTS) : "?"; o.byLeft[lf] = Math.min(o.byLeft[lf] == null ? Infinity : o.byLeft[lf], l.u); });
+    sales.forEach(function (l) { var v = tot(l); if (v == null) return; (vals[v] = vals[v] || { now: [], sold: [], byLeft: {} }).sold.push(l); });
     return Object.keys(vals).map(Number).map(function (v) {
       var sl = vals[v].sold, who = {}; sl.forEach(function (l) { if (typeof l.s === "string" && l.s.trim() && !l.nu && !/^\\s*(\\?+|unknown)\\s*$/i.test(l.s)) who[l.s.toLowerCase().trim()] = 1; });
-      return { v: v, now: vals[v].now.length, cheapest: vals[v].now.length ? Math.min.apply(null, vals[v].now) : null, sold: sl.length, sellers: Object.keys(who).length };
+      return { v: v, now: vals[v].now.length, cheapest: vals[v].now.length ? Math.min.apply(null, vals[v].now) : null, sold: sl.length, sellers: Object.keys(who).length, byLeft: vals[v].byLeft };
     });
   };
 })();`;
@@ -39,7 +39,8 @@ function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, 
     // base stats for this test's reading come from the card's own Base line (W.DEF 6 · Crit Rate 1)
     await p.evaluate(OWN); await p.evaluate(() => { const D = fmD(); D.byName["Work Gloves"].__base = { WDEF: 6, CRIT: 1 }; });
     const shown = await p.evaluate(() => [...document.querySelectorAll(".eqv .eq-vt tbody tr")].filter((r) => r.querySelector(".eq-vb")).map((r) => {
-      const td = r.querySelectorAll("td"); return { v: +r.querySelector(".eq-vb").textContent, now: td[1].innerText.trim(), cheap: (td[2].querySelector(".eq-pr") || {}).textContent || null, cheapEx: (td[2].querySelector(".eq-ex") || {}).textContent || null, soldBig: (td[3].querySelector(".eq-pr") || {}).textContent || null, soldTxt: td[3].innerText };
+      const td = r.querySelectorAll("td"); return { v: +r.querySelector(".eq-vb").textContent, now: td[1].innerText.trim(), cheap: (td[2].querySelector(".eq-pr") || {}).textContent || null, cheapEx: (td[2].querySelector(".eq-ex") || {}).textContent || null, soldBig: (td[3].querySelector(".eq-pr") || {}).textContent || null, soldTxt: td[3].innerText,
+        mixed: !!(r.nextElementSibling && r.nextElementSibling.classList.contains("eq-lnrow")), groups: r.nextElementSibling && r.nextElementSibling.classList.contains("eq-lnrow") ? [...r.nextElementSibling.querySelectorAll("li")].map((li) => li.innerText) : [] };
     }));
     const own = await p.evaluate(() => window.__own("Work Gloves", "ATT"));
     const W = world;
@@ -48,7 +49,18 @@ function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, 
     const top = Math.max(...own.filter((o) => o.now).map((o) => o.v));
     ok(W + " highest-listed-value-has-a-row", shown.some((r) => r.v === top), "top " + top + " rows " + shown.map((r) => r.v));
     let bad = [];
-    own.filter((o) => o.now).forEach((o) => { const r = shown.find((x) => x.v === o.v); if (!r || +r.now !== o.now || !r.cheap || money(r.cheap) == null || Math.abs(money(r.cheap) - o.cheapest) / o.cheapest > 0.06) bad.push({ o, r }); });
+    // a row whose copies differ in slots left shows no single price: each slot group's own cheapest is in its line
+    const grpNum = (t) => { const m = /cheapest [^(]*\(([\d,]+) mesos\)/.exec(t); return m ? +m[1].replace(/,/g, "") : null; };
+    own.filter((o) => o.now).forEach((o) => { const r = shown.find((x) => x.v === o.v); if (!r || !r.mixed) return;
+      Object.keys(o.byLeft).forEach((lf) => { const g = r.groups.find((t) => lf === "?" ? /^Slots not read/.test(t) : new RegExp("^" + lf + " slots? left").test(t)); if (!g || grpNum(g) !== o.byLeft[lf]) bad.push({ v: o.v, left: lf, want: o.byLeft[lf], got: g }); });
+      // and no slot group lists copies this test's own reading doesn't put at that value (an unread stat read as 0)
+      r.groups.filter((t) => grpNum(t) != null).forEach((t) => { const m = /^(\d+) slots? left/.exec(t), lf = m ? m[1] : "?"; if (o.byLeft[lf] == null) bad.push({ v: o.v, extraGroup: t.slice(0, 80) }); }); });
+    shown.filter((r) => r.mixed && !own.some((o) => o.v === r.v && o.now)).forEach((r) => { if (r.groups.some((t) => grpNum(t) != null)) bad.push({ v: r.v, listedButNotOwn: r.groups[0].slice(0, 80) }); });
+    ok(W + " mixed-slots-priced-per-group", bad.length === 0, JSON.stringify(bad.slice(0, 3)) + " mixed rows " + shown.filter((r) => r.mixed).map((r) => r.v));
+    bad = shown.filter((r) => r.mixed && (r.cheap || r.soldBig));
+    ok(W + " mixed-slots-no-single-price", bad.length === 0 && shown.some((r) => r.mixed), JSON.stringify(bad.slice(0, 3)));
+    bad = [];
+    own.filter((o) => o.now).forEach((o) => { const r = shown.find((x) => x.v === o.v); if (r && r.mixed) return; if (!r || +r.now !== o.now || !r.cheap || money(r.cheap) == null || Math.abs(money(r.cheap) - o.cheapest) / o.cheapest > 0.06) bad.push({ o, r }); });
     ok(W + " cheapest-by-own-value", bad.length === 0, JSON.stringify(bad.slice(0, 3)));
     bad = shown.filter((r) => r.soldBig).filter((r) => { const o = own.find((x) => x.v === r.v); return !o || o.sold < 3 || o.sellers < 2; });
     ok(W + " no-estimate-without-evidence", bad.length === 0, JSON.stringify(bad.slice(0, 3)));
