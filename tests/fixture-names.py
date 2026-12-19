@@ -165,7 +165,19 @@ if os.environ.get("GITHUB_ACTIONS") and not os.environ.get("FIXTURE_BASE"):
     if os.environ.get("GITHUB_BASE_REF"):
         subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--depth=1", "origin", os.environ["GITHUB_BASE_REF"] + ":refs/remotes/origin/" + os.environ["GITHUB_BASE_REF"]], capture_output=True, timeout=300)
     else:
-        subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--deepen=1", "origin"], capture_output=True, timeout=300)
+        # a push: compare with what the branch held before it (the event's "before"), fetched alone at depth 1. A bare
+        # "fetch --deepen=1 origin" pulls every branch, the live data branch too: 266 s on Dec 19 2026, and Smoke on
+        # main ran past its 25 minutes
+        before = ""
+        try:
+            before = str(json.load(open(os.environ["GITHUB_EVENT_PATH"])).get("before") or "")
+        except Exception:
+            pass
+        if re.fullmatch(r"[0-9a-f]{40}", before) and before.strip("0"):
+            subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--depth=1", "origin", before], capture_output=True, timeout=300)
+            ref = before
+        else:
+            subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--depth=2", "origin", os.environ.get("GITHUB_SHA", "HEAD")], capture_output=True, timeout=300)
 base = tempfile.mkdtemp()
 arc = subprocess.run("git -C '%s' archive '%s' -- . ':!data' | tar -x -C '%s'" % (ROOT, ref, base), shell=True, capture_output=True, timeout=600)
 ok("the base (%s) was read (a ratchet with nothing to compare is not a pass)" % ref, arc.returncode == 0 and os.path.isdir(os.path.join(base, "assets")),
