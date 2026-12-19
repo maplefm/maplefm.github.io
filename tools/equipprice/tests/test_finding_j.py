@@ -45,7 +45,7 @@ def reviewer():
 
 
 def pub(rows, now=NOW, reg=None):
-    return json.loads(json.dumps(public.public_build(rows, DB, "Windia", now, registry=reg)))
+    return json.loads(json.dumps(public.public_build(rows, DB, "Windia", now, registry=reg, test_only_without_registry=reg is None)))
 
 
 def regs():
@@ -172,6 +172,30 @@ class Distinctions(unittest.TestCase):
         for key in ("0|enhanced|slots_left=2|ATT=9", "|enhanced|slots_left=2|ATT=9"):
             self.assertFalse(public.line_is_exact({"key": key, "comparison": "exact"}), key)
         self.assertTrue(public.line_is_exact({"key": "1082000|enhanced|slots_left=2|ATT=9", "comparison": "exact"}))
+
+
+class RegistryRequired(unittest.TestCase):
+    """thread 02 (Cycle 7): without the registry the engine's keys differ from the card's, so the public copy is never
+    built without it, and it says which registry built it"""
+    def test_build_refuses_without_registry(self):
+        with self.assertRaises(public.RegistryRequired): public.public_build(reviewer(), DB, "Windia", NOW)
+        with self.assertRaises(public.RegistryRequired): public.public_view(engine.build(reviewer(), DB, "Windia", NOW))
+
+    def test_registry_version_on_the_file_and_every_item(self):
+        doc = json.loads(json.dumps(engine.build(reviewer(), DB, "Windia", NOW)))
+        doc["registry"] = {"classifier_version": "test-version-1"}
+        p = public.public_view(doc)
+        self.assertEqual(p["registry"], {"classifier_version": "test-version-1"})
+        self.assertEqual({it["rv"] for it in p["items"].values()}, {"test-version-1"})
+
+    def test_test_only_copy_carries_no_version(self):
+        p = pub(reviewer())
+        self.assertIsNone(p["registry"]["classifier_version"]); self.assertIsNone(p["items"]["Work Gloves"]["rv"])
+
+    def test_real_registry_version(self):
+        if not REG: self.skipTest("needs thread 04's registry")
+        p = pub(reviewer(), reg=REG)
+        self.assertEqual(p["items"]["Work Gloves"]["rv"], REG.version); self.assertTrue(REG.version)
 
 
 class PrivacyAndHolds(unittest.TestCase):
