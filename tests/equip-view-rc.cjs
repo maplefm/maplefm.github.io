@@ -52,7 +52,9 @@ function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, 
     // a row whose copies differ in slots left shows no single price: each slot group's own cheapest is in its line
     const grpNum = (t) => { const m = /cheapest [^(]*\(([\d,]+) mesos\)/.exec(t); return m ? +m[1].replace(/,/g, "") : null; };
     own.filter((o) => o.now).forEach((o) => { const r = shown.find((x) => x.v === o.v); if (!r || !r.mixed) return;
-      Object.keys(o.byLeft).forEach((lf) => { const g = r.groups.find((t) => lf === "?" ? /^Slots not read/.test(t) : new RegExp("^" + lf + " slots? left").test(t)); if (!g || grpNum(g) !== o.byLeft[lf]) bad.push({ v: o.v, left: lf, want: o.byLeft[lf], got: g }); });
+      // finding J (Cycle 7): a slot group can be split further into versions (condition, other priced stats); the
+      // cheapest of the versions with those slots left is that slot group's cheapest
+      Object.keys(o.byLeft).forEach((lf) => { const gs = r.groups.filter((t) => lf === "?" ? /^Slots not read/.test(t) : new RegExp("^" + lf + " slots? left").test(t)), nums = gs.map(grpNum).filter((n) => n != null), g = nums.length ? Math.min(...nums) : null; if (g !== o.byLeft[lf]) bad.push({ v: o.v, left: lf, want: o.byLeft[lf], got: gs }); });
       // and no slot group lists copies this test's own reading doesn't put at that value (an unread stat read as 0)
       r.groups.filter((t) => grpNum(t) != null).forEach((t) => { const m = /^(\d+) slots? left/.exec(t), lf = m ? m[1] : "?"; if (o.byLeft[lf] == null) bad.push({ v: o.v, extraGroup: t.slice(0, 80) }); }); });
     shown.filter((r) => r.mixed && !own.some((o) => o.v === r.v && o.now)).forEach((r) => { if (r.groups.some((t) => grpNum(t) != null)) bad.push({ v: r.v, listedButNotOwn: r.groups[0].slice(0, 80) }); });
