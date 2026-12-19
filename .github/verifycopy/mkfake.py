@@ -14,6 +14,7 @@ carry=[]
 for di,day in enumerate(days):
     lines=[]
     msgs=carry+upload("aaaaaaaaaaaaaaaa",di*10+1,[{"i":"Synth Gloves","p":100,"s":"SynSeller","so":True,"x":{"ATT":9}},{"i":"Synth Pot","p":5,"q":3,"s":"SynB","w":"Zenith"}])
+    if di==1: msgs+=upload("aaaaaaaaaaaaaaaa",di*10+1,[{"i":"Synth Other","p":300,"s":"SynE","so":True}])   # same key, new content
     msgs+=upload("bbbbbbbbbbbbbbbb",di*10+2,[{"i":"Synth Hat","p":7,"s":"SynC","so":True,"x":{"SLOTS":0,"UP":0}}],n=2)
     if di==0: carry=upload("cccccccccccccccc",99,[{"i":"Synth X","p":1,"s":"SynD","so":True}],n=2); msgs+=carry[:1]; carry=carry[1:]
     else: carry=[]

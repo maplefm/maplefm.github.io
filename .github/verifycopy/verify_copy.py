@@ -46,6 +46,34 @@ def stats_blank(x):
     return bool(ks) and set(ks) <= {"SLOTS", "UP"} and all(x[k] == 0 for k in ks)
 
 
+def count_upload(c, pre, sid, u, sold_ids):
+    try:
+        docs = json.loads(zlib.decompress(base64.b64decode("".join(u["k"][i] for i in range(u["n"])))))
+    except Exception:
+        c[pre + "uploads_unreadable"] += 1; return
+    c[pre + "uploads_complete"] += 1
+    if not isinstance(docs, list):
+        c[pre + "uploads_not_list"] += 1; return
+    sh = hashlib.sha256(sid.encode()).hexdigest()[:8]
+    if len(docs) > 20: c[pre + "docs_past_20_not_counted"] += len(docs) - 20
+    for doc in docs[:20]:
+        if not isinstance(doc, dict): continue
+        c[pre + "docs_" + str(doc.get("src"))[:16]] += 1
+        for r in (doc.get("rows") or []):
+            if not isinstance(r, dict): continue
+            c[pre + "rows"] += 1
+            w = str(r.get("w") or "Windia")[:10]
+            c[pre + "rows_" + w] += 1
+            x = r.get("x")
+            if stats_blank(x): c[pre + "rows_blank_stats"] += 1; x = None
+            if isinstance(x, dict): c[pre + "rows_with_stats"] += 1
+            q = r.get("q")
+            if isinstance(q, (int, float)) and q > 1: c[pre + "rows_quantity_over_1"] += 1
+            if r.get("so") is True:
+                c[pre + "sold_rows"] += 1; c[pre + "sold_" + w] += 1
+                sold_ids.add(json.dumps([sh, r.get("s"), r.get("i"), r.get("p"), r.get("q", 1), r.get("k", ""), r.get("_o", 0), w, x], sort_keys=True))
+
+
 def main():
     if not KSRC:
         print("INBOX_KEY missing: could not run"); sys.exit(2)
@@ -74,14 +102,16 @@ def main():
     tot = collections.Counter()
     nonces = set()
     pending = {}          # (sid, seq) -> {"n":, "k":{}} upload parts, across days
-    done = set()          # (sid, seq) already complete: a later identical post is a resend, counted once
+    done = set()          # (sid, seq, generation) complete
+    donepart = {}         # (sid, seq, generation, part) -> part hash
+    gen = {}
     part_resends = 0
     uploads_done = 0
     uploads_cross_day = 0
     msg_hashes = collections.Counter()
     per_day = {}
     for d in days:
-        day = d["day"]; c = collections.Counter(); sold_ids = set(); sold_ids_raw = set()
+        day = d["day"]; c = collections.Counter(); sold_ids = set(); sold_ids_d = set(); dayparts = {}
         gz = b""
         for k, p in enumerate(d["parts"]):
             fp = os.path.join(COPY, p["file"])
@@ -131,45 +161,36 @@ def main():
             sid, seq, kk, n, z = m.get("id"), m.get("seq"), m.get("k"), m.get("n"), m.get("z")
             if not (isinstance(sid, str) and isinstance(seq, int) and isinstance(kk, int) and isinstance(n, int) and isinstance(z, str) and 1 <= n <= 8 and 0 <= kk < n):
                 c["posts_not_upload_shape"] += 1; continue
-            if (sid, seq) in done:
-                part_resends += 1; continue
-            u = pending.setdefault((sid, seq), {"n": n, "k": {}, "day0": day})
+            zh = hashlib.sha256(z.encode()).digest()[:12]
+            # view P (the pump's documented rule, re-written here): per day, parts keyed by (id, seq), a later part
+            # with the same number replaces the earlier one; an upload counts if all its parts are there at day end
+            pp = dayparts.setdefault((sid, seq), {"n": n, "k": {}})
+            pp["k"][kk] = z
+            # view D (every distinct upload): a post for an (id, seq) already complete is a resend if its part is
+            # identical, and a DIFFERENT upload under a reused key if not; that one is assembled and counted too
+            g = gen.get((sid, seq), 0)
+            if (sid, seq, g) in done:
+                if donepart.get((sid, seq, g, kk)) == zh:
+                    part_resends += 1; continue
+                g += 1; gen[(sid, seq)] = g; c["reused_upload_key_new_content"] += 1
+            u = pending.setdefault((sid, seq, g), {"n": n, "k": {}, "day0": day})
             if kk in u["k"]:
                 part_resends += 1
                 if u["k"][kk] != z: c["part_resend_differs"] += 1
                 continue
-            u["k"][kk] = z
+            u["k"][kk] = z; donepart[(sid, seq, g, kk)] = zh
             if len(u["k"]) < u["n"]: continue
-            del pending[(sid, seq)]; done.add((sid, seq))
+            del pending[(sid, seq, g)]; done.add((sid, seq, g))
             uploads_done += 1
             if u["day0"] != day: uploads_cross_day += 1
-            try:
-                docs = json.loads(zlib.decompress(base64.b64decode("".join(u["k"][i] for i in range(u["n"])))))
-            except Exception:
-                c["uploads_unreadable"] += 1; continue
-            c["uploads_complete"] += 1
-            if not isinstance(docs, list):
-                c["uploads_not_list"] += 1; continue
-            sh = hashlib.sha256(sid.encode()).hexdigest()[:8]
-            if len(docs) > 20: c["docs_past_20_not_counted"] += len(docs) - 20
-            for doc in docs[:20]:
-                if not isinstance(doc, dict): continue
-                c["docs_" + str(doc.get("src"))[:16]] += 1
-                for r in (doc.get("rows") or []):
-                    if not isinstance(r, dict): continue
-                    c["rows"] += 1
-                    w = str(r.get("w") or "Windia")[:10]
-                    c["rows_" + w] += 1
-                    x = r.get("x")
-                    if stats_blank(x): c["rows_blank_stats"] += 1; x = None
-                    if isinstance(x, dict): c["rows_with_stats"] += 1
-                    q = r.get("q")
-                    if isinstance(q, (int, float)) and q > 1: c["rows_quantity_over_1"] += 1
-                    if r.get("so") is True:
-                        c["sold_rows"] += 1; c["sold_" + w] += 1
-                        sold_ids.add(json.dumps([sh, r.get("s"), r.get("i"), r.get("p"), r.get("q", 1), r.get("k", ""), r.get("_o", 0), w, x], sort_keys=True))
+            count_upload(c, "D_", sid, u, sold_ids_d)
+        for (sid, seq), pp in dayparts.items():          # view P, per day
+            if len(pp["k"]) == pp["n"]:
+                count_upload(c, "", sid, pp, sold_ids)
+            else:
+                c["P_incomplete_uploads"] += 1
         c["posts"] = len(ids); c["bad_lines"] = bad_lines; c["lines_outside_day"] = wrong_day
-        c["distinct_sold_listings"] = len(sold_ids)
+        c["distinct_sold_listings"] = len(sold_ids); c["D_distinct_sold_listings"] = len(sold_ids_d)
         if bad_lines: fail("%s has %d unparseable lines" % (day, bad_lines))
         if wrong_day: fail("%s has %d lines dated outside the day" % (day, wrong_day))
         if ids != sorted(ids): fail("%s ids not ascending" % day)
@@ -184,7 +205,9 @@ def main():
         keys_compared += len([k for k in mc if k != "drops"])
         per_day[day] = {"mine": dict(c), "diffs_vs_manifest": diffs}
         print(day, "posts", len(ids), "rows", c["rows"], "sold", c["sold_rows"], "distinct sold", c["distinct_sold_listings"],
-              "stats", c["rows_with_stats"], "uploads", c["uploads_complete"], "count diffs vs manifest:", len(diffs))
+              "stats", c["rows_with_stats"], "uploads", c["uploads_complete"], "count diffs vs manifest:", len(diffs),
+              "| every distinct upload: uploads", c["D_uploads_complete"], "rows", c["D_rows"], "sold", c["D_sold_rows"], "distinct sold", c["D_distinct_sold_listings"],
+              "reused keys with new content", c["reused_upload_key_new_content"])
         for k, (a, b) in sorted(diffs.items()): print("      differs:", safe(k), "mine", a, "manifest", b)
         if diffs: fail("%s: %d recorded counts differ from this independent count" % (day, len(diffs)))
         tot.update(c)
@@ -214,6 +237,11 @@ def main():
     mt = man.get("totals") or {}
     tdiff = {k: (tot.get(k, 0), v) for k, v in mt.items() if k != "drops" and tot.get(k, 0) != v}
     print("totals differing from manifest:", len(tdiff))
+    print("EVERY DISTINCT UPLOAD: uploads", tot["D_uploads_complete"], "rows", tot["D_rows"], "Windia", tot["D_rows_Windia"], "Zenith", tot["D_rows_Zenith"],
+          "sold", tot["D_sold_rows"], "Windia sold", tot["D_sold_Windia"], "Zenith sold", tot["D_sold_Zenith"], "distinct sold (sum of days)", tot["D_distinct_sold_listings"])
+    print("posts reusing a finished upload's key with different content:", tot["reused_upload_key_new_content"],
+          "| extra rows vs the pump's rule:", tot["D_rows"] - tot["rows"], "extra sold rows:", tot["D_sold_rows"] - tot["sold_rows"],
+          "extra distinct sold:", tot["D_distinct_sold_listings"] - tot["distinct_sold_listings"])
     for k, (a, b) in sorted(tdiff.items()): print("      differs:", safe(k), "mine", a, "manifest", b)
     if tdiff: fail("%d recorded totals differ from this independent count" % len(tdiff))
 
