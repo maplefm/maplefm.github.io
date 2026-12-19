@@ -21,6 +21,11 @@ for label, miss in (("missing", None), ("blank", ""), ("spaces", "   "), ("a num
     case(f"C: seller {label} is unknown, never a second seller", three(["a", "a", miss]),
          value=v9(basis="few sales", estimate=None, sales=3, sale_sellers=1, unknown_seller_sales=1))
 case("C: one seller written three ways is one seller", three(["Seller A", "seller a ", "SELLER   A"]), value=v9(basis="few sales", sale_sellers=1))
+case("B: a control character between words counts as a space on both sides", three(["Syn E", "Syn\x1fE", "syn  e"]), value=v9(basis="few sales", estimate=None, sale_sellers=1))
+case("B: no-break and wide spaces count as spaces", three(["Seller\u00a0A", "Seller\u3000A", "seller a"]), value=v9(basis="few sales", estimate=None, sale_sellers=1))
+case("B: full-width letters are the same seller (NFKC)", three(["\uff33\uff25\uff2c\uff2c\uff25\uff32", "seller", "Seller"]), value=v9(basis="few sales", estimate=None, sale_sellers=1))
+case("B: sharp s and SS are one seller on both sides", three(["Stra\u00dfe", "STRASSE", "stra\u00dfe"]),
+     value=v9(basis="few sales", estimate=None, sales=3, sale_sellers=1))
 case("D: partial read (no slots line) keeps missing ATT unknown",
      [r(5_000_000, x={"WDEF": 6}), r(6_000_000, att=6, s="b")], values=dict(stat="ATT", present=[6], absent=[0]))
 case("D: complete read with no ATT line is 0 ATT",

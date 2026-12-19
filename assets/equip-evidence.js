@@ -27,9 +27,13 @@
   var STATS = PRIMARY.concat(["WDEF", "MDEF", "HP", "MP"]);
   var STAT_ONLY = "stat only: other stats, slots left and condition may differ";
 
+  // the SAME rule as tools/equipprice/engine.py norm_seller: NFKC, lowercase, sharp s as ss, final sigma as sigma,
+  // then this explicit list of spaces
+  // (JS's \s and Python's str.split() disagree on some characters, so neither is used)
+  var SPACES = /[\t\n\v\f\r \x1c-\x1f\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+/g;
   function normSeller(s) {
     if (typeof s !== "string") return null;
-    var n = s.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+    var n = s.normalize("NFKC").toLowerCase().replace(/\u00df/g, "ss").replace(/\u03c2/g, "\u03c3").replace(SPACES, " ").replace(/^ +| +$/g, "");
     return n || null;
   }
   // a whole number in [lo, hi] (5.0 counts as 5); anything else is null
