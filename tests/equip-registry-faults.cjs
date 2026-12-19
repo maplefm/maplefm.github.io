@@ -21,6 +21,7 @@ const FAULTS = [
   ["item list alone called VERIFIED", "py", "        elif base or slots:\n            status = \"PROVISIONAL\"", "        elif base or slots:\n            status = \"VERIFIED\"", "never called VERIFIED"],
   ["a client scroll gain that differs is ignored", "py", "\"CONFLICTING\" if sc_chk and sc_chk[\"differ\"] else \"CORROBORATED\"", "\"CORROBORATED\"", "makes the slot CONFLICTING"],
   ["a shared name resolved to the first item with it", "js", "return { name: name, candidates: keep.map(", "keep = scored.slice(0, 1); return { name: name, candidates: keep.map(", "resolves to the top"],
+  ["different items with one name merged into one price", "js", "var same = keep.length > 1 && keep.every(", "var same = keep.length > 1 || keep.every(", "never gets a shared price id"],
   ["zeros from a complete read flagged (thread 02's false alarm)", "js", "{ if (v !== 0) flags.push(\"stat_this_item_cannot_have:\" + k); return; }", "{ flags.push(\"stat_this_item_cannot_have:\" + k); return; }", "no flags"],
   ["JS and Python disagree (Python unknown becomes 0)", "pyc", "        v = got.get(k) if k in got else (0 if obs.get(\"tooltip_complete\") else None)", "        v = got.get(k) if k in got else 0", "same in JS and Python"],
 ];

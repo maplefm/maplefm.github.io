@@ -119,6 +119,9 @@ if (R.ambiguous_names && R.ambiguous_names["Blue Moon"]) {
   ok(x.ambiguous && x.id === null && x.candidates.length === 2, "nothing read: ambiguous, no guess");
   x = E.resolve(R, "Red Cloth Vest", { stats: {}, slots_left: 7, tooltip_complete: false });
   ok(x.ambiguous && R.ambiguous_names["Red Cloth Vest"][0].identical_stats_to_another, "same-stat twins stay ambiguous but are marked identical");
+  ok(x.same_stats && x.price_id === 1040010 && x.result && x.id === null, "same-stat twins share one price id (the lowest) so their copies are priced, not dropped");
+  x = E.resolve(R, "Blue Moon", { stats: {}, slots_left: null });
+  ok(!x.same_stats && x.price_id === null && x.result === null, "a real name collision never gets a shared price id");
   ok(E.resolve(R, "No Such Item", { stats: {} }).candidates.length === 0, "unknown name: no candidates");
 }
 

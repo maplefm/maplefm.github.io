@@ -27,6 +27,7 @@
     }
     return Object.keys(out).map(Number).sort(function (a, b) { return a - b; });
   }
+  function sortKeys(o) { var r = {}; Object.keys(o || {}).sort().forEach(function (k) { r[k] = o[k]; }); return r; }
   function isInt(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v; }
   function classify(rec, cat, obs) {
     var base = rec.base || {}, slots = rec.slots == null ? null : rec.slots, got = (obs && obs.stats) || {};
@@ -75,10 +76,15 @@
     var ids = Object.keys(reg.items).map(function (k) { return reg.items[k]; }).filter(function (r) { return r.name === name; }).map(function (r) { return r.id; });
     ids.sort(function (a, b) { return a - b; });
     var scored = ids.map(function (i) { var rec = reg.items[String(i)], res = classify(rec, reg.categories[rec.category], obs); return [misfit(res), i, res]; });
-    if (!scored.length) return { name: name, candidates: [], ambiguous: false, id: null, result: null };
+    if (!scored.length) return { name: name, candidates: [], ambiguous: false, id: null, same_stats: false, price_id: null, result: null };
     var best = Math.min.apply(null, scored.map(function (x) { return x[0]; }));
     var keep = scored.filter(function (x) { return x[0] === best; });
-    return { name: name, candidates: keep.map(function (x) { return x[1]; }), ambiguous: keep.length > 1, id: keep.length === 1 ? keep[0][1] : null, result: keep.length === 1 ? keep[0][2] : null };
+    // twins with the same category, base stats and slots share one price id (the lowest): priced together, not dropped
+    var sig = function (i) { var r = reg.items[String(i)]; return JSON.stringify([r.category, sortKeys(r.base), r.slots]); };
+    var same = keep.length > 1 && keep.every(function (x) { return sig(x[1]) === sig(keep[0][1]); });
+    var one = keep.length === 1;
+    return { name: name, candidates: keep.map(function (x) { return x[1]; }), ambiguous: keep.length > 1, id: one ? keep[0][1] : null,
+      same_stats: same, price_id: one || same ? keep[0][1] : null, result: one || same ? keep[0][2] : null };
   }
   return { STATS: STATS, natRange: natRange, classify: classify, resolve: resolve, schema: "clubfm.equip_registry/1" };
 }));

@@ -505,12 +505,18 @@ def resolve(reg, name, obs):
         res = classify(rec, reg["categories"][rec["category"]], obs)
         scored.append((_misfit(res), i, res))
     if not scored:
-        return {"name": name, "candidates": [], "ambiguous": False, "id": None, "result": None}
+        return {"name": name, "candidates": [], "ambiguous": False, "id": None, "same_stats": False, "price_id": None, "result": None}
     best = min(sc[0] for sc in scored)
     keep = [sc for sc in scored if sc[0] == best]
     one = keep[0] if len(keep) == 1 else None
+    # twins (same category, base stats and slots, e.g. the two Dark Shadow tops) cannot be told apart and do not need
+    # to be: they share one price id, the lowest, so their copies are priced together instead of dropped
+    sig = lambda i: json.dumps([reg["items"][str(i)][k] for k in ("category", "base", "slots")], sort_keys=True)
+    same = len(keep) > 1 and len({sig(sc[1]) for sc in keep}) == 1
+    pid = one[1] if one else (keep[0][1] if same else None)
     return {"name": name, "candidates": [sc[1] for sc in keep], "ambiguous": len(keep) > 1,
-            "id": one[1] if one else None, "result": one[2] if one else None}
+            "id": one[1] if one else None, "same_stats": same, "price_id": pid,
+            "result": one[2] if one else (keep[0][2] if same else None)}
 
 
 def main(argv=None):
