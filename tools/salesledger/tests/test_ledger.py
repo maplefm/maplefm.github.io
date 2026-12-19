@@ -48,7 +48,7 @@ class Identity(Base):
         L2 = ledger.Ledger(self.dir, "Windia", SALT); self.ingest(rows, L=L2)
         self.assertEqual(len(self.events()), 2)
         lines = [l for r, _, fs in os.walk(self.dir) for f in fs if f.endswith(".jsonl") for l in open(os.path.join(r, f))]
-        self.assertEqual(sum('"r":"sale"' in l for l in lines), 2, "a re-read wrote a sale twice")
+        self.assertEqual(sum(len(json.loads(l).get("s", ())) for l in lines), 2, "a re-read wrote a sighting twice")
 
     def test_same_seller_price_stats_relisted_is_two_sales(self):
         self.ingest([row(t=T0), row(t=T0 + 2 * H, so=False), row(t=T0 + 3 * H, ss=T0 + 3 * H)])
@@ -91,7 +91,7 @@ class Storage(Base):
         open_days = sorted(os.path.basename(r) for r, _, fs in os.walk(os.path.join(self.dir, "Windia")) if any(f.endswith(".jsonl") for f in fs))
         self.assertEqual(len(closed), 3, closed); self.assertEqual(len(open_days), 2, open_days)
         idx = json.load(open(os.path.join(self.dir, "Windia", "index.json")))
-        self.assertEqual(sum(d["events"] for d in idx["days"].values()), 5)
+        self.assertEqual(sum(d["sold"] for d in idx["days"].values()), 5)
         self.assertEqual(len(self.events()), 5)
 
     def test_frozen_day_never_rewritten(self):
@@ -110,7 +110,7 @@ class Storage(Base):
         self.assertEqual(open(segs[0], "rb").read(), before)                       # the first pass's file is untouched
         segs2 = sorted(os.path.join(r, f) for r, _, fs in os.walk(self.dir) for f in fs if f.endswith(".jsonl"))
         self.assertEqual(len(segs2), 2)
-        self.assertEqual(open(segs2[1]).read().count('"r":"sale"'), 1)              # only the new sale, not a re-copy
+        self.assertEqual([len(json.loads(l).get("s", ())) for l in open(segs2[1])], [1])   # only the new sighting, not a re-copy
         self.assertEqual(len(self.events()), 2)
 
     def test_lost_state_is_rebuilt_from_the_day_files(self):
@@ -132,9 +132,14 @@ class Storage(Base):
         self.L.finish(T0 + 4 * D)
         self.assertEqual(self.L.db.execute("SELECT COUNT(*) FROM opens").fetchone()[0], 0)
 
-    def test_open_sightings_before_any_sale_are_not_kept(self):
-        self.ingest([row(t=T0, so=False, s=f"s{k}") for k in range(50)], now=T0)
-        self.assertEqual(self.L.db.execute("SELECT COUNT(*) FROM opens").fetchone()[0], 0)
+    def test_open_sightings_before_any_sale_are_kept_and_thinned_when_the_day_closes(self):
+        # was test_open_sightings_before_any_sale_are_not_kept: dropping them was finding H (a sale that arrives later
+        # can sit on either side of them). Each listing's run of open sightings is cut to its two ends at the close.
+        self.ingest([row(t=T0 + m * 60, so=False, s=f"s{k}") for k in range(50) for m in range(4)], now=T0 + 240)
+        self.assertEqual(self.L.db.execute("SELECT COUNT(*) FROM opens").fetchone()[0], 200)
+        L2 = ledger.Ledger(self.dir, "Windia", SALT); L2.finish(T0 + 4 * D)
+        idx = json.load(open(os.path.join(self.dir, "Windia", "index.json")))["days"][ledger._day(T0)]
+        self.assertEqual((idx["closed"], idx["opens"], idx["opens_dropped"]), (True, 100, 100))
 
     def test_seller_rule_is_the_engines(self):
         self.ingest([row(t=T0, s="Syn E"), row(t=T0 + H, s="syn\x1fe")], now=T0 + H)
