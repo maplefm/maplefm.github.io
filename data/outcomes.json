@@ -1,9 +1,8 @@
 {
- "checked": "2026-12-19T08:31:39Z",
+ "checked": "2026-12-19T10:39:28Z",
  "shadow": true,
  "counts": {
-  "ok": 6,
-  "late": 1,
+  "ok": 7,
   "degraded": 3,
   "unverifiable": 3
  },
@@ -15,11 +14,11 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-19T08:28:41Z",
-   "age_h": 0.05,
+   "result_at": "2026-12-19T10:37:54Z",
+   "age_h": 0.03,
    "evidence": {
     "rows": 1909,
-    "newest_scan_h": 0.1
+    "newest_scan_h": 0.0
    },
    "intervention": false
   },
@@ -29,11 +28,11 @@
    "evidence_from": "ranks.json",
    "fresh_within_h": 1,
    "stale_after_h": 3,
-   "verdict": "late",
-   "result_at": "2026-12-19T07:17:24Z",
-   "age_h": 1.24,
+   "verdict": "ok",
+   "result_at": "2026-12-19T10:13:37Z",
+   "age_h": 0.43,
    "evidence": {
-    "scanners": 1068
+    "scanners": 1070
    },
    "intervention": false
   },
@@ -44,8 +43,8 @@
    "fresh_within_h": 2,
    "stale_after_h": 4,
    "verdict": "ok",
-   "result_at": "2026-12-19T08:24:49Z",
-   "age_h": 0.11,
+   "result_at": "2026-12-19T10:34:06Z",
+   "age_h": 0.09,
    "evidence": {
     "checks": 31,
     "failing": []
@@ -59,12 +58,12 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-19T05:46:39Z",
-   "age_h": 2.75,
+   "result_at": "2026-12-19T10:22:06Z",
+   "age_h": 0.29,
    "evidence": {
     "day": "2026-12-18",
-    "sales": 14615,
-    "items": 1555
+    "sales": 9188,
+    "items": 1532
    },
    "intervention": false
   },
@@ -76,7 +75,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-18T16:35:37Z",
-   "age_h": 15.93,
+   "age_h": 18.06,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -96,7 +95,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-18T15:58:39Z",
-   "age_h": 16.55,
+   "age_h": 18.68,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
@@ -118,7 +117,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-18T23:59:59Z",
-   "age_h": 8.53,
+   "age_h": 10.66,
    "evidence": {
     "urls": 2530,
     "newest": "2026-12-18"
@@ -132,12 +131,12 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-19T08:31:39Z",
+   "result_at": "2026-12-19T10:39:28Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
     "last_status": "succeeded",
-    "checks_on_record": 57
+    "checks_on_record": 58
    },
    "intervention": false
   },
@@ -148,12 +147,12 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-18T09:25:01Z",
-   "age_h": 23.11,
+   "result_at": "2026-12-19T09:33:07Z",
+   "age_h": 1.11,
    "evidence": {
     "items": 7625,
     "started_by": "pump",
-    "slot": "itemdb:2026-12-18",
+    "slot": "itemdb:2026-12-19",
     "second_starts_stopped": 4
    },
    "intervention": false
@@ -166,7 +165,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-19T06:35:26Z",
-   "age_h": 1.94,
+   "age_h": 4.07,
    "evidence": {
     "last_note": "delivered",
     "last_note_day": "2026-12-18",
@@ -1072,6 +1071,22 @@
     "site-updates:note-status.json": "degraded",
     "weeklyrecap:weeklyrecap-status.json": "unverifiable"
    }
+  },
+  {
+   "at": "2026-12-19T10:39:28Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "ok",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "unverifiable"
+   }
   }
  ],
  "changes": [
@@ -1296,6 +1311,12 @@
    "check": "pump:ranks.json",
    "from": "ok",
    "to": "late"
+  },
+  {
+   "at": "2026-12-19T10:39:28Z",
+   "check": "pump:ranks.json",
+   "from": "late",
+   "to": "ok"
   }
  ]
 }
