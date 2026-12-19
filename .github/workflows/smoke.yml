@@ -368,6 +368,22 @@ jobs:
       - name: "Report only: every independently found defect (Cycles 4-7) still has its test, and the test still runs"
         continue-on-error: true
         run: python3 tests/regressions/check-defects.py tests/regressions/defects.json .
+      # Cycle 7 Stage C (PR 969, equipment card). New, so report only like the checks above (owner's H10/M14 rule).
+      - name: "Report only: equipment card on the recorded pack, both worlds, desktop, tablet, phone"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-view-rc.cjs
+      - name: "Report only: finding J, each exact version priced on its own, never a pooled number as exact"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/finding-j/card-scenarios.cjs
+      - name: "Report only: owner's Stage C demonstrations (9-20 ATT, high MATT, unread vs 0, conditions, 1 meso to 99B, worlds)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/release/stage-c-demos.cjs
   qa-faults:
     # Weekly (and by hand): planted-fault runs prove the report-only checks above still catch what they were built to
     # catch, each for the intended reason; a crash or a skipped check never counts as a catch. About 60 minutes.
