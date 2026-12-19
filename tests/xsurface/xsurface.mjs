@@ -1,0 +1,184 @@
+// Cross-surface consistency (Cycle 6, section 9). The same synthetic market goes through the real stack: the real
+// Worker (tests/signedin/rig.mjs, made-up accounts) serves it, the real board (index.html + assets/board.js) prices and
+// draws it in Chromium, and every surface a player can read is compared with (a) the board's own numbers and (b) values
+// worked out here, independently, from the synthetic rows. Run as a visitor and as a Club member, in Windia and Zenith.
+//   FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/xsurface/xsurface.mjs [out.json]
+//   ASSETS=<dir> checks another build of the site (a release candidate) with the same expectations.
+// Surfaces: engine (fmD), board row (search results), item card headline (Cheapest now, Typical, Last sold), listing
+// details (price, seller, exact stats), Price by stat, the card's price chart, the member/visitor split, world switching.
+// Static data (item names, icons) is replayed from the recorded pack; every market answer comes from the rig.
+// Each check has a fixed name; tests/xsurface/xsurface-faults.py plants a defect per check and demands that check fail.
+import { createRequire } from "module"; import fs from "fs"; import path from "path"; import { fileURLToPath } from "url";
+const require = createRequire(import.meta.url), HERE = path.dirname(fileURLToPath(import.meta.url));
+const pw = require("playwright"), fx = require(path.join(HERE, "..", "fixture.cjs"));
+const R = path.join(HERE, "..", "..") + "/", A = (process.env.ASSETS || R).replace(/\/?$/, "/");
+const res = []; const ok = (name, c, note) => { res.push({ name, ok: !!c, note: c ? "" : note }); console.log((c ? "ok   " : "FAIL ") + name + (c ? "" : " | " + String(typeof note === "string" ? note : JSON.stringify(note)).slice(0, 500))); };
+if (fx.mode !== "replay") { console.log("FAIL xsurface needs FIXTURE=<pack>"); process.exit(1); }
+const ix = fx.load(fx.pack), NOW = ix.at, T = Math.floor(NOW / 1000);
+
+// ---------------------------------------------------------------- the synthetic market (real item names, made-up sellers)
+const row = (i, s, p, ago, o) => Object.assign({ s, i, p, q: 1, t: T - ago, r: "FM 1", c: 1 }, o || {});
+const MAG = [["Snail Shell", 12], ["Blue Snail Shell", 99], ["Mushroom Spore", 999], ["Red Snail Shell", 9999], ["Tree Branch", 10000], ["Squishy Liquid", 99949],
+  ["Slime Bubble", 99950], ["Pig's Head", 999499], ["Orange Mushroom Cap", 999500], ["Pig's Ribbon", 1000000], ["Leaf", 9949999], ["Octopus Leg", 9950000],
+  ["Green Mushroom Cap", 10000000], ["Bubbling's Huge Bubble", 100000000], ["Blue Mushroom Cap", 110000000], ["Stirge Wing", 120000000], ["Jr. Necki Skin", 150000000],
+  ["Horny Mushroom Cap", 200000000], ["Charm of the Undead", 500000000], ["Wild Boar Tooth", 999499999], ["Evil Eye Tail", 999900000], ["Iron Hog's Metal Hoof", 1000000000],
+  ["Fairy's Tentacle", 2500000000]];
+const rowsW = [], rowsZ = [];
+MAG.forEach(([n, P], k) => {
+  for (let j = 0; j < 3; j++) rowsW.push(row(n, "SynSold" + k + "x" + j, P, 3 * 3600 + j * 5400, { so: true }));
+  rowsW.push(row(n, "SynAsk" + k + "a", P, 1800), row(n, "SynAsk" + k + "b", Math.round(P * 1.3), 1500));
+});
+// equipment: Work Gloves at exact attack values, each sold twice and listed once, plus a copy whose attack was not read
+// Work Gloves shaped like the real market (Dec 2026): most sales clean; 2 to 8 ATT sold several times each; 9 to 12 and
+// 15 ATT only listed, far above the rest. 15 ATT is the most 5 slots can give, so a 16 ATT read can only be a misread.
+const WG = [[0, 2000, 12], [2, 500000, 4], [3, 900000, 4], [4, 1500000, 4], [5, 3000000, 4], [6, 6000000, 4], [7, 10000000, 4], [8, 15000000, 4],
+  [9, 22000000, 0], [10, 47000000, 0], [11, 75000000, 0], [12, 98000000, 0], [15, 150000000, 0]];
+WG.forEach(([a, P, nSold]) => {
+  const x = a ? { ATT: a, WDEF: 6, CRIT: 1, SLOTS: 0, UP: 5 } : { WDEF: 6, CRIT: 1, SLOTS: 5, UP: 0 };
+  for (let j = 0; j < nSold; j++) rowsW.push(row("Work Gloves", "SynWG" + a + "s" + j, P + j * 100, 5 * 3600 + j * 1800, { so: true, x }));
+  rowsW.push(row("Work Gloves", "SynWG" + a + "up", P + 500, 1200, { x }));
+});
+rowsW.push(row("Work Gloves", "SynWGunread", 2100, 900, { x: { WDEF: 6 } }));
+rowsW.push(row("Work Gloves", "SynWGimpossible", 260000000, 900, { x: { ATT: 16, WDEF: 6, CRIT: 1, SLOTS: 0, UP: 5 } }));
+// the members' head start: Tablecloth sells for 100,000; a fresh ask at 40,000 is held from visitors for 10 minutes
+for (let j = 0; j < 4; j++) rowsW.push(row("Tablecloth", "SynTcSold" + j, 100000, 3 * 3600 + j * 3600, { so: true }));
+rowsW.push(row("Tablecloth", "SynTcFair", 98000, 1200), row("Tablecloth", "SynTcHeldDeal", 40000, 90));
+// an item whose only listing is old (8 days): nothing current to show
+rowsW.push(row("Lupin Doll", "SynOld", 55000, 8 * 86400, { so: true }));
+// worlds: the same item in both, priced apart
+for (let j = 0; j < 3; j++) { rowsW.push(row("Firewood", "SynFwW" + j, 3100, 3600 * (j + 2), { so: j > 0 })); rowsZ.push(row("Firewood", "SynFwZ" + j, 7300, 3600 * (j + 2), { so: j > 0, w: "Zenith" })); }
+const doc = (rows, w) => Object.assign({ at: new Date(NOW - 60e3).toISOString(), src: "watcher-shop", who: "Synthetic Watcher", inbox: "syn1", day: new Date(NOW).toISOString().slice(0, 10), rows }, w ? { world: w } : {});
+const sumW = { at: NOW - 120e3, world: "Windia", rows: [{ item: "Tablecloth", typ: 100000, kind: "sale", salesN: 4, basis: "all" }, { item: "Firewood", typ: 3100, kind: "sale", salesN: 2 }] };
+const sumZ = { at: NOW - 120e3, world: "Zenith", rows: [{ item: "Firewood", typ: 7300, kind: "sale", salesN: 2 }] };
+
+// ---------------------------------------------------------------- independent expectations
+function readBack(s) {
+  const m = /(-?[\d,]*\.?\d+)\s*([KMB]?)\b/.exec(String(s || "")); if (!m) return null;
+  const v = Number(m[1].replace(/,/g, "")), u = { "": 1, K: 1e3, M: 1e6, B: 1e9 }[m[2]], dec = (m[1].split(".")[1] || "").length;
+  return { v: v * u, half: 0.5 * Math.pow(10, -dec) * u };
+}
+const near = (s, exact) => { const r = readBack(s); return !!r && exact > 0 && Math.abs(r.v - exact) <= r.half + 1e-6 && r.v / exact < 1.0051 && r.v / exact > 0.9949; };
+const expect = (rows, item) => { const live = rows.filter((r) => r.i === item && !r.so && T - r.t < 7 * 86400), sold = rows.filter((r) => r.i === item && r.so).sort((a, b) => b.t - a.t);
+  const ch = live.length ? live.reduce((a, b) => (b.p / b.q < a.p / a.q ? b : a)) : null; return { cheapest: ch ? ch.p / ch.q : null, cheapestS: ch ? ch.s : null, last: sold.length ? sold[0].p : null }; };
+
+// ---------------------------------------------------------------- the browser side
+const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : "application/javascript", body: fs.readFileSync(A + (f === "assets/board.min.js" && process.env.FULLJS !== "0" ? "assets/board.js" : f)) }); });
+async function open(ctx, world) {
+  const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  await p.goto("https://maplefm.gg/" + (world === "Zenith" ? "?w=zenith" : ""), { waitUntil: "load" });
+  const need = world === "Zenith" ? "Firewood" : "Work Gloves";
+  await p.waitForFunction((n) => window.fmD && window.fmD() && window.fmD().byName && window.fmD().byName[n] && !window.fmD().preview, need, { timeout: 90000 });
+  return { p, errs };
+}
+async function card(p, n) {
+  await p.evaluate(() => { location.hash = ""; }); await p.waitForTimeout(150);
+  await p.evaluate((n) => { location.hash = "#item=" + encodeURIComponent(n); }, n);
+  await p.waitForFunction((n) => { const ip = document.querySelector("#ip"); return ip && ip.dataset.item === n && ip.querySelector(".ih h3"); }, n, { timeout: 20000 });
+  return p.evaluate((n) => {
+    const ip = document.querySelector("#ip"), it = window.fmD().byName[n] || {};
+    const hs = {}; ip.querySelectorAll(".hsv").forEach((d) => { const k = ((d.querySelector("dt") || {}).textContent || "").split("·")[0].trim(); const v = d.querySelector("dd .num"); if (k) hs[k] = v ? v.textContent.trim() : (d.querySelector("dd") || {}).textContent || ""; });
+    const lis = [...ip.querySelectorAll(".lbuy .li")].filter((e) => !e.classList.contains("ncnote") && !e.classList.contains("lmore")).map((e) => ({ p: ((e.querySelector(".p") || {}).textContent || "").trim(), shop: ((e.querySelector(".lshop") || {}).textContent || "").trim(), tag: ((e.querySelector(".pbtag") || {}).textContent || "").trim(), xs: ((e.querySelector(".xs") || {}).textContent || "").trim(), all: e.innerText.replace(/\s+/g, " ") }));
+    const poly = ip.querySelector("svg polyline");
+    return { hs, lis, typ: it.typ || null, bestU: it.bestL ? it.bestL.u : null, bestS: it.bestL ? it.bestL.s : null, last: it.lastSale ? it.lastSale.u || it.lastSale.p : null,
+      daily: (it.daily || []).length, chartPts: poly ? poly.getAttribute("points").trim().split(/\s+/).length : 0, body: document.body.innerText };
+  }, n);
+}
+async function pbs(p) {      // Price by stat's box labels, in Sold mode and in Listed now mode
+  const has = await p.evaluate(() => { const j = document.querySelector(".pbjump"); if (!j) return false; if (!document.querySelector("#ip .pbstat")) j.click(); return true; });
+  if (!has) return null;
+  await p.waitForFunction(() => document.querySelector("#ip .pbstat .pbx"), null, { timeout: 8000 }).catch(() => {});
+  const tab = async (t) => p.evaluate((t) => { const x = [...document.querySelectorAll("#ip .ltab")].find((e) => e.textContent.includes(t)); if (x) x.click(); }, t);
+  const labels = () => p.evaluate(() => [...document.querySelectorAll("#ip .pbx")].map((x) => ((x.querySelector(".pbn") || {}).textContent || "").trim()));
+  await tab("Recent sales"); await p.waitForTimeout(300); const sold = await labels();
+  await tab("Where to buy"); await p.waitForTimeout(300); const listed = await labels();
+  return { sold, listed };
+}
+async function boardRow(p, n) {
+  await p.evaluate(() => { location.hash = ""; }); await p.fill("#q", n); await p.press("#q", "Enter").catch(() => {}); await p.waitForTimeout(600);
+  return p.evaluate((n) => { const tr = [...document.querySelectorAll("#rows tr")].find((t) => { const a = t.querySelector(".nm, .name, td"); return (t.innerText || "").split("\n")[0].trim() === n || (t.dataset && t.dataset.item === n); }) || [...document.querySelectorAll("#rows tr")].find((t) => (t.innerText || "").includes(n));
+    return tr ? tr.innerText.replace(/\s+/g, " ") : null; }, n);
+}
+
+(async () => {
+  const { makeRig } = await import(path.join(HERE, "..", "signedin", "rig.mjs"));
+  const b = fx.attach(await pw.chromium.launch());
+  // contexts first: the pack's page clock is set when a context is made, before the rig takes over Date.now
+  const mk = async () => { const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); await c.addInitScript(() => { try { localStorage.setItem("fm-open", JSON.stringify({ hist: 1 })); } catch (e) {} }); await c.route(/classicrank\.com|maplestory\.io|google|discord/, (r) => r.fulfill({ status: 404, body: "" })); await local(c); return c; };
+  const cV = await mk(), cC = await mk(), cZ = await mk();
+  const cP = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await cP.route(/classicrank\.com|maplestory\.io|google|discord/, (r) => r.fulfill({ status: 404, body: "" })); await local(cP);
+  const rig = await makeRig({ now: NOW, archive: { "data/inbox.json": [doc(rowsW)], "data/inbox-zenith.json": [doc(rowsZ, "Zenith")], "data/summary.json": sumW }, live: { "data/summary-public.json": sumW, "data/summary-zenith-public.json": sumZ } });
+  await rig.routeBrowser(cV, "visitor"); await rig.routeBrowser(cC, "club"); await rig.routeBrowser(cZ, "visitor"); await rig.routeBrowser(cP, "visitor");
+  const V = await open(cV, "Windia"), C = await open(cC, "Windia");
+  const out = { at: new Date().toISOString(), assets: A, items: {} };
+
+  // 1. price sizes, item by item: engine vs the rows, card vs engine, board row vs engine
+  const magBad = { engine: [], card: [], typ: [], last: [], row: [], list: [] };
+  for (const [n, P] of MAG) {
+    const e = expect(rowsW, n), c = await card(V.p, n);
+    out.items[n] = { P, e, hs: c.hs, bestU: c.bestU, typ: c.typ };
+    if (c.bestU !== e.cheapest) magBad.engine.push([n, e.cheapest, c.bestU]);
+    if (!near(c.hs["Cheapest now"], c.bestU)) magBad.card.push([n, c.bestU, c.hs["Cheapest now"]]);
+    const ty = c.hs["Typical"] != null ? c.hs["Typical"] : c.hs["Sells for"];
+    if (c.typ && !near(ty, c.typ)) magBad.typ.push([n, c.typ, ty]);
+    if (c.last && c.hs["Last sold"] != null && !near(c.hs["Last sold"], c.last)) magBad.last.push([n, c.last, c.hs["Last sold"]]);
+    const li = c.lis.find((l) => l.all.includes(e.cheapestS));
+    if (!li || !near(li.p, e.cheapest)) magBad.list.push([n, e.cheapest, li ? li.p : "no listing row"]);
+  }
+  for (const [n] of MAG.filter((m, k) => k % 3 === 0)) { const rt = await boardRow(V.p, n), c = await card(V.p, n); if (!rt || !rt.split(" ").some((tok) => near(tok, c.bestU) || near(tok, c.typ))) magBad.row.push([n, c.bestU, rt]); }
+  ok("x1 engine: Cheapest now is the cheapest current ask in the rows, at every price size (" + MAG.length + " items, 12 to 2.5B)", magBad.engine.length === 0, magBad.engine);
+  ok("x2 card: Cheapest now shows the engine's number at its own size", magBad.card.length === 0, magBad.card);
+  ok("x3 card: Typical / Sells for shows the engine's number at its own size", magBad.typ.length === 0, magBad.typ);
+  ok("x4 card: Last sold shows the engine's number at its own size", magBad.last.length === 0, magBad.last);
+  ok("x5 listing details: the cheapest copy's row shows its own price", magBad.list.length === 0, magBad.list);
+  ok("x6 search results: the board row shows the same price as the card", magBad.row.length === 0, magBad.row);
+
+  // 2. equipment: exact stats on every copy, unread never 0, Price by stat lists every sold value
+  const wg = await card(V.p, "Work Gloves"); out.items["Work Gloves"] = { lis: wg.lis.map((l) => l.all.slice(0, 120)) };
+  const statBad = [];
+  for (const [a] of WG.filter(([a]) => a > 0)) { const l = wg.lis.find((x) => x.shop.includes("SynWG" + a + "up") || x.all.includes("SynWG" + a + "up")); if (!l || !new RegExp("(^|\\D)" + a + " ATT\\b").test(l.tag + " " + l.xs) || !new RegExp("ATT " + a + "\\b").test(l.xs)) statBad.push([a, l ? [l.tag, l.xs] : "no row"]); }
+  ok("x7 listing details: each copy shows its own exact attack, 2 to 15 ATT", statBad.length === 0, statBad);
+  const imp = wg.lis.find((x) => x.all.includes("SynWGimpossible"));
+  ok("x7b listing details: an impossible 16 ATT read (5 slots give at most 15) is flagged to check, not tagged 16 ATT", !!imp && !/16 ATT/.test(imp.tag) && /NOT READ|CHECK|HOVER|\?/i.test(imp.all), imp ? imp.all.slice(0, 120) : "impossible copy not listed");
+  const ur = wg.lis.find((x) => x.all.includes("SynWGunread"));
+  ok("x8 listing details: a copy whose attack wasn't read never shows 0 ATT", !!ur && !/\b0 ATT\b/.test(ur.all), ur ? ur.all.slice(0, 120) : "unread copy not listed");
+  await card(C.p, "Work Gloves"); const pb = await pbs(C.p); out.items["Work Gloves"].pbs = pb;
+  const has = (list, v) => !!list && list.some((s) => s === v + " ATT" || s.startsWith(v + " ATT"));
+  const missS = WG.filter(([a, , n]) => a > 0 && n > 0 && !has(pb && pb.sold, a)).map(([a]) => a), missL = WG.filter(([a]) => a > 0 && !has(pb && pb.listed, a)).map(([a]) => a);
+  ok("x9 Price by stat, sold prices (member card): every sold attack value has its own box (2 to 8 ATT)", !!pb && missS.length === 0, { missing: missS, shown: pb && pb.sold });
+  ok("x9b Price by stat, listed now (member card): every listed attack value has its own box (2 to 12 and 15 ATT)", !!pb && missL.length === 0, { missing: missL, shown: pb && pb.listed });
+  ok("x10 price chart: one point per day of the engine's history", wg.daily < 2 || wg.chartPts === wg.daily, { daily: wg.daily, points: wg.chartPts });
+
+  // 3. the head start: visitors never see the held deal anywhere; members see it; nothing else differs
+  const tv = await card(V.p, "Tablecloth"), tc = await card(C.p, "Tablecloth");
+  const vAll = await V.p.evaluate(() => JSON.stringify(Object.values(window.fmD().byName).flatMap((i) => (i.buy || []).concat(i.asks || [], i.sales || []).map((l) => l.s))));
+  ok("x11 visitor: the held deal is nowhere on the page or in its data", !/SynTcHeldDeal/.test(tv.body) && !/SynTcHeldDeal/.test(vAll), { cheapest: tv.bestS });
+  ok("x12 visitor: Cheapest now is the next listing (98,000), on the card and in the engine", tv.bestU === 98000 && near(tv.hs["Cheapest now"], 98000), [tv.bestU, tv.hs["Cheapest now"]]);
+  ok("x13 member: the held deal is Cheapest now (40,000)", tc.bestS === "SynTcHeldDeal" && near(tc.hs["Cheapest now"], 40000), [tc.bestS, tc.hs["Cheapest now"]]);
+  const diff = [];
+  for (const [n] of MAG.slice(0, 8)) { const a = await card(V.p, n), m = await card(C.p, n); if (a.bestU !== m.bestU || a.hs["Cheapest now"] !== m.hs["Cheapest now"] || a.hs["Typical"] !== m.hs["Typical"]) diff.push([n, a.hs, m.hs]); }
+  ok("x14 member and visitor agree on every item without a held deal", diff.length === 0, diff);
+
+  // 4. empty markets and worlds
+  const old = await card(V.p, "Lupin Doll").catch(() => null);
+  ok("x15 an item with no current listing shows no Cheapest now number (never 0)", !old || !old.hs["Cheapest now"] || !/^0$/.test(old.hs["Cheapest now"]) && old.bestU == null, old && old.hs);
+  const Z = await open(cZ, "Zenith"), fz = await card(Z.p, "Firewood"), fw = await card(V.p, "Firewood");
+  ok("x16 worlds: Zenith's card shows Zenith's listing, Windia's shows Windia's", fz.bestS === "SynFwZ0" && near(fz.hs["Cheapest now"], 7300) && fw.bestS === "SynFwW0" && near(fw.hs["Cheapest now"], 3100), [fz.bestS, fz.hs, fw.bestS, fw.hs]);
+  ok("x17 worlds: no Windia seller on the Zenith page, no Zenith seller on Windia's", !/SynFwW/.test(fz.body) && !/SynFwZ/.test(fw.body));
+  // 5. phone and search
+  const P = await open(cP, "Windia"), pt = await card(P.p, "Tablecloth"), pw2 = await P.p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
+  ok("x20 phone (390 px): the card shows the same Cheapest now as desktop (98,000) and the page is not wider than the screen", near(pt.hs["Cheapest now"], 98000) && pw2 <= 392, { hs: pt.hs, width: pw2 });
+  await V.p.fill("#q", ""); await V.p.waitForTimeout(200); await V.p.fill("#q", "firewoo"); await V.p.waitForTimeout(900);
+  const sg = await V.p.evaluate(() => ((document.getElementById("sugg") || {}).innerText || "").split("\n").map((t) => t.trim()).filter(Boolean));
+  ok("x21 search: typing part of a name suggests only that item, with the card's price (3,100)", sg.includes("Firewood") && sg.some((t) => near(t, fw.bestU)) && !sg.some((t) => /Work Gloves|Tablecloth|Lupin/.test(t)), sg.slice(0, 8));
+  ok("x18 no page errors", !V.errs.length && !C.errs.length && !Z.errs.length && !P.errs.length, V.errs.concat(C.errs, Z.errs, P.errs).slice(0, 3));
+  ok("x19 nothing left for the real site: every market answer came from the rig", rig.outside.length === 0, rig.outside.slice(0, 5));
+  await b.close(); rig.restore();
+  if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(Object.assign(out, { results: res }), null, 1));
+  // Known defects on main (tests/xsurface/known.json): reported, not counted, until fixed. XS_STRICT=1 counts them (release candidates).
+  let known = {}; try { known = JSON.parse(fs.readFileSync(path.join(HERE, "known.json"), "utf8")); } catch (e) {}
+  const id = (r) => r.name.split(" ")[0], strict = process.env.XS_STRICT === "1";
+  const kf = res.filter((r) => !r.ok && known[id(r)] && !strict), nowOk = res.filter((r) => r.ok && known[id(r)]);
+  kf.forEach((r) => console.log("KNOWN " + id(r) + " fails as recorded: " + known[id(r)]));
+  nowOk.forEach((r) => console.log("FIXED " + id(r) + " now passes: take it out of known.json (" + known[id(r)] + ")"));
+  const f = res.filter((r) => !r.ok).length - kf.length; console.log(f ? f + " failed" : "all passed" + (kf.length ? " (" + kf.length + " known defects)" : "")); process.exit(f ? 1 : 0);
+})().catch((e) => { console.log("CRASH " + String(e && e.stack || e).slice(0, 600)); process.exit(2); });
