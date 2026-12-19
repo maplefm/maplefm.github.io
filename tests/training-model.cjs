@@ -464,6 +464,8 @@ function advancement(W) {
   ok("advancement: a 1st job at level 9 is refused (it opens at 10)", a5.route_status === "invalid_advancement", a5.invalid);
   const a6 = M.plan(Object.assign({ job: "Warrior", level: 25, path: [{ job: "Fighter", level: 35 }, { job: "Warrior", level: 36 }] }, big), 37, "fastest");
   const a7 = M.plan(Object.assign({ job: "Warrior", level: 25, path: ["Beginner"] }, big), 27, "fastest");
+  const a8 = M.plan(Object.assign({ job: "Fighter", level: 35, path: ["Fighter", "Warrior"] }, big), 37, "fastest"), a9 = M.plan(Object.assign({ job: "Fighter", level: 35, path: ["Warrior", "Fighter"] }, big), 37, "fastest");
+  ok("advancement: a shuffled path ([Fighter, Warrior] for a Fighter) is refused; the ordered one is accepted", a8.route_status === "invalid_advancement" && a9.status === "ok", [a8.invalid, a9.route_status]);
   ok("advancement: going back to an earlier job is refused (Fighter -> Warrior, Warrior -> Beginner)", a6.route_status === "invalid_advancement" && a7.route_status === "invalid_advancement", [a6.invalid, a7.invalid]);
   // the valid ways still work: the right advancement, a later one, and staying a Beginner
   const v1 = M.plan(Object.assign({ job: "Warrior", level: 29, path: ["Warrior", "Fighter"] }, big), 31, "fastest");

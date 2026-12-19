@@ -73,12 +73,14 @@
     var cur = CD.jobName(ch.job) || "Beginner", L0 = ch.level, out = { changes: [], bad: [] }, path = ch.path || [], at = L0;
     if (!Array.isArray(path)) { out.bad.push("path: a list of job names, or { job, level } entries"); return out; }
     var skip = [cur].concat(ancestors(cur));
+    var lastSkip = Infinity;   // skip is current job first, then its ancestors: a valid prefix walks it from the end
     for (var i = 0; i < path.length; i++) {
       var e = path[i], name = CD.jobName(e && typeof e === "object" ? e.job : e), lv = e && typeof e === "object" && e.level != null ? e.level : null;
       if (!name) { out.bad.push("path[" + i + "]: unknown job " + JSON.stringify(e)); continue; }
       // the current job, or its 1st job written out as in the older [1st job, 2nd job] form, is no change; going back is refused
       if (name === "Beginner" && cur !== "Beginner") { out.bad.push("path[" + i + "]: invalid advancement " + cur + " -> Beginner (a job change can't go back)"); break; }
-      if (skip.indexOf(name) >= 0 && !out.changes.length) continue;
+      // the lineage written first must be in order (Warrior, then Fighter), not shuffled ([Fighter, Warrior] is refused)
+      if (skip.indexOf(name) >= 0 && !out.changes.length) { if (skip.indexOf(name) > lastSkip) { out.bad.push("path[" + i + "]: " + name + " comes after " + path[i - 1] + " in the path but before it in the job order"); break; } lastSkip = skip.indexOf(name); continue; }
       var g = JOB_GRAPH[name];
       if (g.parent !== cur) {
         var why = JOB_GRAPH[cur].children.length ? cur + " can advance only to " + JOB_GRAPH[cur].children.join(", ") : cur + " has no further job advancement in Classic World yet";
@@ -482,7 +484,7 @@
     // access requirements that can stop a player (entry rules we don't have, an unconfirmed fare). A hidden portal, a level
     // gate the character already meets, partial spawn counts and "still on the island" are information, not conditions.
     var CONDITION_CODES = ["npc_entry", "behind_npc_entry", "entrance_unknown", "no_exit", "fare_unconfirmed"];
-    function isAdvancementProblem(m) { return /invalid advancement|starts at level|comes before the previous change/.test(m); }
+    function isAdvancementProblem(m) { return /invalid advancement|starts at level|comes before the previous change|in the job order/.test(m); }
     function plan(ch, target, objective, po) {
       ch = normal(ch); po = po || {}; objective = objective || "fastest";
       var bad = invalid(ch, (function () { var x = []; if (!(typeof target === "number" && target === Math.floor(target) && target > (ch.level | 0) && target <= 200)) x.push("target: a whole number above the current level, up to 200"); if (RANK_MODES.concat(["custom"]).indexOf(objective) < 0) x.push("objective: one of " + RANK_MODES.concat(["custom"]).join(", ")); if (ch.path != null && !Array.isArray(ch.path)) x.push("path: a list of job names, or { job, level } entries"); return x; })());
