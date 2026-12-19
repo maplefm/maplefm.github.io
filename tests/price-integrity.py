@@ -52,6 +52,21 @@ rows = copy.deepcopy(BASE); rows[1]["lo"] = 900
 R = run(summary=summary(rows))
 ok("a range that doesn't hold its own middle: held", held(R, "impossible_price") == ["Toad Cap"])
 
+# 2b. a lone placeholder ask (QA-010)
+def ask(item, typ, n=1, cat="Equips"): return row(item, typ, lo=typ, hi=typ, kind="ask", basis="ask", conf="lead", salesN=0, n=n, cat=cat)
+R = run(summary=summary(copy.deepcopy(BASE) + [ask("Dim Swim Cap", 1111111111)]))
+ok("one ask at 1,111,111,111 with no sales: held as a placeholder", held(R, "lone_placeholder_ask") == ["Dim Swim Cap"] and st(R, "lone_placeholder_ask") == "suspect")
+R = run(summary=summary(copy.deepcopy(BASE) + [ask("Dim Swim Cap", 99999999, n=3)]))
+ok("three asks at 99,999,999: held", held(R, "lone_placeholder_ask") == ["Dim Swim Cap"])
+R = run(summary=summary(copy.deepcopy(BASE) + [ask("Dim Swim Cap", 1500000000, n=2)]))
+ok("two asks at 1.5 billion: held", held(R, "lone_placeholder_ask") == ["Dim Swim Cap"])
+R = run(summary=summary(copy.deepcopy(BASE) + [ask("Chaos Scrap", 2222222, cat="Scrolls")]))
+ok("a 7-digit repeated price (2,222,222, a real scroll price) is not a placeholder: not held", held(R, "lone_placeholder_ask") == [])
+R = run(summary=summary(copy.deepcopy(BASE) + [ask("Dim Swim Cap", 1111111111, n=4)]))
+ok("four or more asks agreeing on it: not held (more than one seller's joke)", held(R, "lone_placeholder_ask") == [])
+R = run(summary=summary(copy.deepcopy(BASE) + [row("Dim Swim Cap", 1111111111, salesN=3, n=3)]))
+ok("a price with real sales behind it: not held", held(R, "lone_placeholder_ask") == [])
+
 # 3. stack price each
 rows = copy.deepcopy(BASE); rows[2]["v2"] = {"stacks": [[1, 2000, 2000, 5], [100, 20, 20, 4]]}
 R = run(summary=summary(rows))

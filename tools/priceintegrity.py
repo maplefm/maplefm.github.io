@@ -21,6 +21,7 @@ HOUR, DAY = 3600, 86400
 STALE_MIN = 45                 # the watchdog's own stale limit for the board
 JUMP = 4.0                     # Sells for moving 4x either way is what the board itself marks (v2.odd)
 LOW = 0.10                     # a unit price at or under a tenth of typical is checked for a misread pattern
+BIG = 1_000_000_000            # a lone ask at a billion or more is checked as a possible placeholder
 CONC = 0.95                    # one sender carrying over 95% of a day's rows
 RANK = {"ok": 0, "warn": 1, "suspect": 2, "error": 3}
 EQUIP = {"Weapons", "Equips"}
@@ -85,6 +86,19 @@ def check(summary, prev=None, public=None, inbox=None, other=None, accuracy=None
         if num(lo) and num(hi) and not (lo <= t * 1.0001 and t <= hi * 1.0001): bad.append(r.get("item"))
     for i in bad: R.hold(i, "impossible_price", "typical is not a positive number inside its own range", {})
     R.put("impossible_price", "suspect" if bad else "ok", len(bad), "typical missing, zero, negative or outside low-high", bad)
+    # 2b. a placeholder ask priced as typical: an item with no sales and one to three asks, at a joke price (one digit
+    # repeated, 8+ digits: 11,111,111 / 1,111,111,111 / 99,999,999) or a billion and up. The board's spot filter judges a
+    # price against the item's other listings, so a lone placeholder has nothing to be judged against and becomes the
+    # typical (QA-010: Black Swimming Cap at 1,111,111,111 in the Dec 15 recorded pack). Held for review, not removed.
+    ph = []
+    for r in rows:
+        t = r.get("typ")
+        if not num(t) or t <= 0 or (r.get("salesN") or 0) > 0 or (r.get("n") or 0) > 3: continue
+        if r.get("basis") not in ("ask", "asknow", "asks") and r.get("kind") == "sale": continue
+        d = str(int(round(t)))
+        if (len(d) >= 8 and len(set(d)) == 1) or t >= BIG:
+            ph.append(r.get("item")); R.hold(r.get("item"), "lone_placeholder_ask", "priced only from %d ask(s) at a placeholder-looking price" % (r.get("n") or 0), {"typ": t})
+    R.put("lone_placeholder_ask", "suspect" if ph else "ok", len(ph), "items with no sales whose typical is 1-3 asks at a repeated-digit or billion+ price", ph)
     # 3. stack prices: a bundle size priced far from the single price, not already corrected by the board (v2.bundle)
     st = []
     for r in rows:
