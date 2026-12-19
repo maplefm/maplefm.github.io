@@ -108,6 +108,20 @@ ok(suit && suit.base_status === "CONFLICTING" && suit.conflicts && suit.conflict
 // 8. public slice carries no client-data-only fields
 Object.values(R.items).forEach(it => { ok(it.req_stats === undefined, it.name + " public slice has no private stat requirements"); });
 
+// 8b. names shared by several items (thread 02's real-scan finding: Blue Moon is an earring and a top)
+if (R.ambiguous_names && R.ambiguous_names["Blue Moon"]) {
+  ok(R.ambiguous_names["Blue Moon"].length === 2 && !R.ambiguous_names["Blue Moon"][0].identical_stats_to_another, "Blue Moon listed as a real name collision");
+  let x = E.resolve(R, "Blue Moon", { stats: { AVOID: 3, MDEF: 31 }, slots_left: 5, tooltip_complete: true });
+  ok(x.id === 1032011 && !x.ambiguous && x.result.flags.length === 0, "an earring-shaped Blue Moon resolves to the earrings, no flags (got " + JSON.stringify(x.candidates) + ")");
+  x = E.resolve(R, "Blue Moon", { stats: { WDEF: 56, LUK: 3, MP: 20 }, slots_left: 7, tooltip_complete: true });
+  ok(x.id === 1041078 && !x.ambiguous, "a top-shaped Blue Moon resolves to the top");
+  x = E.resolve(R, "Blue Moon", { stats: {}, slots_left: null });
+  ok(x.ambiguous && x.id === null && x.candidates.length === 2, "nothing read: ambiguous, no guess");
+  x = E.resolve(R, "Red Cloth Vest", { stats: {}, slots_left: 7, tooltip_complete: false });
+  ok(x.ambiguous && R.ambiguous_names["Red Cloth Vest"][0].identical_stats_to_another, "same-stat twins stay ambiguous but are marked identical");
+  ok(E.resolve(R, "No Such Item", { stats: {} }).candidates.length === 0, "unknown name: no candidates");
+}
+
 // 9. JavaScript and Python give the same answers on the same cases
 const cases = [];
 for (let a = 0; a <= 25; a++) cases.push({ id: wg.id, obs: { stats: { ATT: a, CRIT: 1, WDEF: 6 }, slots_left: 0, tooltip_complete: true } });
@@ -117,6 +131,9 @@ Object.values(R.items).forEach(it => {
   cases.push({ id: it.id, obs: { stats: st, slots_left: it.slots, tooltip_complete: true } });
   cases.push({ id: it.id, obs: { stats: st, slots_left: it.slots == null ? null : Math.max(0, it.slots - 2), passed: 1 } });
 });
+if (R.ambiguous_names) Object.keys(R.ambiguous_names).forEach(n => {
+  [{ stats: {}, slots_left: null }, { stats: { AVOID: 3, MDEF: 31 }, slots_left: 5, tooltip_complete: true }, { stats: { WDEF: 56, LUK: 3, MP: 20 }, slots_left: 7, tooltip_complete: true }].forEach(o => cases.push({ name: n, obs: o }));
+});
 const cf = path.join(require("os").tmpdir(), "er-cases-" + process.pid + ".json");
 fs.writeFileSync(cf, JSON.stringify(cases));
 let py = null;
@@ -125,7 +142,7 @@ catch (e) { console.log("Python classifier did not run: " + e.message); }
 fs.unlinkSync(cf);
 ok(py && py.length === cases.length, "Python answered every case");
 if (py) cases.forEach((c, i) => {
-  const js = cls(R.items[String(c.id)], c.obs);
+  const js = c.name ? E.resolve(R, c.name, c.obs) : cls(R.items[String(c.id)], c.obs);
   ok(JSON.stringify(js) === JSON.stringify(py[i]), "case " + i + " same in JS and Python\n  js " + JSON.stringify(js) + "\n  py " + JSON.stringify(py[i]));
 });
 

@@ -23,6 +23,9 @@ with open(syn, "w") as fh:
     fh.write(json.dumps({"type": "item", "game_id": claw[1], "name": claw[0], "f": {"name": claw[0], "base_stats": cb, "req_level": claw[2], "req_job": 9, "req_str": 0, "req_dex": 25, "req_int": 0, "req_luk": 30, "cash": False}}) + "\n")
     # an item only the client data has (must appear, VERIFIED_CLIENT_ONLY)
     fh.write(json.dumps({"type": "item", "game_id": 1089999, "name": "Synthetic Test Gloves", "f": {"name": "Synthetic Test Gloves", "base_stats": {"WDEF": 3, "SLOTS": 7}, "req_level": 20, "req_job": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "req_luk": 0, "cash": False}}) + "\n")
+    # two scroll records: the gloves attack Greater as the game has it, and a gloves crit Greater with a wrong gain
+    fh.write(json.dumps({"type": "item", "game_id": 2040806, "name": "Gloves Attack Scroll: Greater", "f": {"name": "Gloves Attack Scroll: Greater", "scroll": {"success_pct": 10, "adds": {"ATT": 3}}}}) + "\n")
+    fh.write(json.dumps({"type": "item", "game_id": 2040999, "name": "Shoes Speed Scroll: Greater ", "f": {"name": "Shoes Speed Scroll: Greater ", "scroll": {"success_pct": 10, "adds": {"SPEED": 9}}}}) + "\n")
 def run(*extra):
     out = os.path.join(tmp, "reg-%d.json" % len(os.listdir(tmp)))
     subprocess.check_call([sys.executable, TOOL, "--itemdb", os.path.join(ROOT, "data", "itemdb.json"), "--board", os.path.join(ROOT, "assets", "board.js"), "--out", out] + list(extra), stdout=subprocess.DEVNULL)
@@ -56,6 +59,15 @@ ok(pub["items"][str(wg[1])]["base_status"] == "VERIFIED", "public build carries 
 ok(all(r["base_status"] in ("PROVISIONAL", "UNKNOWN") for r in bare["items"].values()), "item list alone is never called VERIFIED")
 ok(not any(r["category"] in ("Hair", "Face", "Head") for r in bare["items"].values()), "cosmetics left out")
 ok(bare["counts"]["statless_left_out_by_category"].get("Hair", 0) > 1000, "cosmetics counted, not silently lost")
+gc = priv["categories"]["Glove"]["scroll_client_data_check"]
+ok(gc["agree"] == 1 and not gc["differ"], "client scroll record that matches the board table agrees")
+sc = priv["categories"]["Shoes"]
+ok(sc["scroll_table_status"] == "CONFLICTING" and sc["scroll_client_data_check"]["differ"][0]["client_data"]["adds"] == {"SPEED": 9}, "a client scroll gain that differs makes the slot CONFLICTING, both values kept")
+ok(priv["categories"]["Glove"]["scroll_table_status"] == "CORROBORATED", "a slot with only some grades in the client data is not called VERIFIED")
+ok(pub["categories"]["Shoes"]["scroll_table_status"] == "CONFLICTING" and "scroll_client_data_check" not in pub["categories"]["Shoes"], "public build carries the scroll verdict, not the private detail")
+ok(bare["categories"]["Glove"]["scroll_table_status"] == "CORROBORATED", "no client data: scroll table stays CORROBORATED")
+ok("Blue Moon" in bare["ambiguous_names"] and len(bare["ambiguous_names"]["Blue Moon"]) == 2, "Blue Moon (earrings and top) listed as a shared name")
+ok(all(r.get("name_shared_with") for r in bare["items"].values() if r["name"] == "Blue Moon"), "each Blue Moon points to the other")
 ok(len(bare["items"]) >= 1240, "every stat-bearing equipment item is in (got %d)" % len(bare["items"]))
 need = ["Glove", "Hat", "Top", "Bottom", "Overall", "Cape", "Shoes", "Earrings", "Shield", "Pet Equipment", "One-Handed Sword", "One-Handed Axe",
         "One-Handed Blunt Weapon", "Two-Handed Sword", "Two-Handed Axe", "Two-Handed Blunt", "Dagger", "Wand", "Staff", "Spear", "Pole Arm", "Bow", "Crossbow", "Claw"]
@@ -68,5 +80,10 @@ ok(w["natural_roll"]["CRIT"] == [0, 2], "Work Gloves 1 crit rolls 0..2")
 for b, r in [(0, 0), (1, 1), (9, 1), (10, 2), (31, 4), (40, 5), (44, 5), (120, 5)]:
     sys.path.insert(0, os.path.dirname(TOOL)); import importlib; E = importlib.import_module("equip_registry")
     ok(E.nat_range(b) == r, "roll band of base %d is %d (got %d)" % (b, r, E.nat_range(b)))
+sys.path.insert(0, os.path.dirname(TOOL)); import importlib; E2 = importlib.import_module("equip_registry")
+x = E2.resolve(bare, "Blue Moon", {"stats": {"AVOID": 3, "MDEF": 31}, "slots_left": 5, "tooltip_complete": True})
+ok(x["id"] == 1032011 and not x["ambiguous"], "resolve(): earring-shaped Blue Moon -> earrings")
+x = E2.resolve(bare, "Blue Moon", {"stats": {}, "slots_left": None})
+ok(x["ambiguous"] and x["id"] is None, "resolve(): nothing read -> ambiguous, no guess")
 print(("FAILED " if failed else "OK ") + "%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)

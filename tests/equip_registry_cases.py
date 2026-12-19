@@ -8,6 +8,8 @@ import equip_registry as E
 reg = json.load(open(sys.argv[1])); cases = json.load(open(sys.argv[2]))
 out = []
 for c in cases:
+    if "name" in c:
+        out.append(E.resolve(reg, c["name"], c["obs"])); continue
     rec = reg["items"][str(c["id"])]
     out.append(E.classify(rec, reg["categories"][rec["category"]], c["obs"]))
 print(json.dumps(out))

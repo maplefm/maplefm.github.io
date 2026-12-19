@@ -1,6 +1,6 @@
 {
  "schema": "clubfm.equip_registry/1",
- "generated_at": "2026-12-19T05:59:17Z",
+ "generated_at": "2026-12-19T06:09:05Z",
  "game_version": "item list only",
  "public_variant": true,
  "rules": {
@@ -34,7 +34,8 @@
     "note": "a failed scroll uses the slot and adds nothing; a failed Chaos scroll destroys the item half the time"
    }
   ],
-  "scroll_table_evidence": "Lines per slot match the 218 scroll items in the v3.1.0 client data by name (53 lines, 4 grades). Gains per grade: the board's table (from in-game scroll descriptions) agrees with two outside guides that cite v1.0.0 client data and a v3.0.0 check. Gains are not yet read from the client data itself (its scroll effect fields were not kept).",
+  "scroll_table_evidence": "With client data given: every grade's success rate and gains compared with the client data's own scroll record (categories[*].scroll_client_data_check; v3.1.0: 218 of 218 agree). Also matches two outside guides that cite v1.0.0 client data and a v3.0.0 check.",
+  "shared_names": "Some names belong to several items (ambiguous_names). Resolve a copy by name with resolve(): it keeps only the items the copy's stats and slots fit, and says when more than one still fits. Never take the first item with the name.",
   "enhancement_split": "total observed = base + natural roll + scroll gains. The split is exact only on a clean copy (all slots left); otherwise it is a range."
  },
  "stat_names": {
@@ -54,6 +55,36 @@
   "JUMP": "Jump",
   "CRIT": "Critical Rate",
   "CRITDMG": "Critical Damage"
+ },
+ "ambiguous_names": {
+  "Blue Moon": [
+   {
+    "id": 1032011,
+    "category": "Earrings",
+    "slots": 5,
+    "identical_stats_to_another": false
+   },
+   {
+    "id": 1041078,
+    "category": "Top",
+    "slots": 7,
+    "identical_stats_to_another": false
+   }
+  ],
+  "Red Cloth Vest": [
+   {
+    "id": 1040010,
+    "category": "Top",
+    "slots": 7,
+    "identical_stats_to_another": true
+   },
+   {
+    "id": 1041011,
+    "category": "Top",
+    "slots": 7,
+    "identical_stats_to_another": true
+   }
+  ]
  },
  "counts": {
   "items": 1244,
@@ -87,6 +118,9 @@
   "client_data_only_items": 0,
   "items_with_conflicts": 0,
   "items_with_requirement_differences": 7,
+  "scroll_grades_checked_against_client_data": 0,
+  "scroll_grades_differing": 0,
+  "names_shared_by_several_items": 12,
   "items_with_own_price_lines": 753
  },
  "note": "Test fixture: a small slice of the PUBLIC registry (no client-data-only fields).",
@@ -1265,182 +1299,340 @@
    "own_price_lines": [
     "STR"
    ]
+  },
+  "1032011": {
+   "id": 1032011,
+   "name": "Blue Moon",
+   "category": "Earrings",
+   "weapon": false,
+   "cash": false,
+   "req_level": 40,
+   "classes": [
+    "Beginner",
+    "Warrior",
+    "Magician",
+    "Bowman",
+    "Thief",
+    "Pirate"
+   ],
+   "base": {
+    "MDEF": 33,
+    "AVOID": 3
+   },
+   "slots": 5,
+   "natural_roll": {
+    "MDEF": [
+     29,
+     37
+    ],
+    "AVOID": [
+     2,
+     4
+    ]
+   },
+   "scrollable_stats": [
+    "STR",
+    "DEX",
+    "INT",
+    "LUK",
+    "AVOID",
+    "CRITDMG"
+   ],
+   "valued_by_class": {
+    "Beginner": [
+     "STR",
+     "DEX",
+     "INT",
+     "LUK",
+     "MATT",
+     "CRITDMG"
+    ],
+    "Warrior": [
+     "STR",
+     "DEX",
+     "CRITDMG"
+    ],
+    "Magician": [
+     "INT",
+     "LUK",
+     "MATT",
+     "CRITDMG"
+    ],
+    "Bowman": [
+     "DEX",
+     "STR",
+     "CRITDMG"
+    ],
+    "Thief": [
+     "LUK",
+     "DEX",
+     "CRITDMG"
+    ],
+    "Pirate": [
+     "STR",
+     "DEX",
+     "CRITDMG"
+    ]
+   },
+   "ceiling_for_flagging_only": {
+    "STR": {
+     "value": 20,
+     "basis": "base 0 + roll 0 + 5 slots x best scroll +4"
+    },
+    "DEX": {
+     "value": 20,
+     "basis": "base 0 + roll 0 + 5 slots x best scroll +4"
+    },
+    "INT": {
+     "value": 20,
+     "basis": "base 0 + roll 0 + 5 slots x best scroll +4"
+    },
+    "LUK": {
+     "value": 20,
+     "basis": "base 0 + roll 0 + 5 slots x best scroll +4"
+    },
+    "MDEF": {
+     "value": 37,
+     "basis": "base 33 + roll 4 + 5 slots x best scroll +0"
+    },
+    "AVOID": {
+     "value": 24,
+     "basis": "base 3 + roll 1 + 5 slots x best scroll +4"
+    },
+    "CRITDMG": {
+     "value": 20,
+     "basis": "base 0 + roll 0 + 5 slots x best scroll +4"
+    }
+   },
+   "base_status": "VERIFIED",
+   "sources": [
+    "gamedata",
+    "itemdb"
+   ],
+   "own_price_lines": [
+    "LUK"
+   ],
+   "name_shared_with": [
+    1041078
+   ]
+  },
+  "1041078": {
+   "id": 1041078,
+   "name": "Blue Moon",
+   "category": "Top",
+   "weapon": false,
+   "cash": false,
+   "req_level": 50,
+   "classes": [
+    "Thief"
+   ],
+   "base": {
+    "WDEF": 56,
+    "LUK": 3,
+    "MP": 20
+   },
+   "slots": 7,
+   "natural_roll": {
+    "LUK": [
+     2,
+     4
+    ],
+    "MP": [
+     17,
+     23
+    ],
+    "WDEF": [
+     51,
+     61
+    ]
+   },
+   "scrollable_stats": [
+    "HP",
+    "MP",
+    "WDEF",
+    "MDEF"
+   ],
+   "valued_by_class": {
+    "Thief": [
+     "LUK",
+     "DEX",
+     "HP"
+    ]
+   },
+   "ceiling_for_flagging_only": {
+    "LUK": {
+     "value": 4,
+     "basis": "base 3 + roll 1 + 7 slots x best scroll +0"
+    },
+    "HP": {
+     "value": 175,
+     "basis": "base 0 + roll 0 + 7 slots x best scroll +25"
+    },
+    "MP": {
+     "value": 198,
+     "basis": "base 20 + roll 3 + 7 slots x best scroll +25"
+    },
+    "WDEF": {
+     "value": 117,
+     "basis": "base 56 + roll 5 + 7 slots x best scroll +8"
+    },
+    "MDEF": {
+     "value": 42,
+     "basis": "base 0 + roll 0 + 7 slots x best scroll +6"
+    }
+   },
+   "base_status": "VERIFIED",
+   "sources": [
+    "gamedata",
+    "itemdb"
+   ],
+   "own_price_lines": [
+    "LUK"
+   ],
+   "name_shared_with": [
+    1032011
+   ]
+  },
+  "1040010": {
+   "id": 1040010,
+   "name": "Red Cloth Vest",
+   "category": "Top",
+   "weapon": false,
+   "cash": false,
+   "req_level": 10,
+   "classes": [
+    "Thief"
+   ],
+   "base": {
+    "WDEF": 24,
+    "STR": 1
+   },
+   "slots": 7,
+   "natural_roll": {
+    "STR": [
+     0,
+     2
+    ],
+    "WDEF": [
+     21,
+     27
+    ]
+   },
+   "scrollable_stats": [
+    "HP",
+    "MP",
+    "WDEF",
+    "MDEF"
+   ],
+   "valued_by_class": {
+    "Thief": [
+     "LUK",
+     "DEX",
+     "HP"
+    ]
+   },
+   "ceiling_for_flagging_only": {
+    "STR": {
+     "value": 2,
+     "basis": "base 1 + roll 1 + 7 slots x best scroll +0"
+    },
+    "HP": {
+     "value": 175,
+     "basis": "base 0 + roll 0 + 7 slots x best scroll +25"
+    },
+    "MP": {
+     "value": 175,
+     "basis": "base 0 + roll 0 + 7 slots x best scroll +25"
+    },
+    "WDEF": {
+     "value": 83,
+     "basis": "base 24 + roll 3 + 7 slots x best scroll +8"
+    },
+    "MDEF": {
+     "value": 42,
+     "basis": "base 0 + roll 0 + 7 slots x best scroll +6"
+    }
+   },
+   "base_status": "VERIFIED",
+   "sources": [
+    "gamedata",
+    "itemdb"
+   ],
+   "name_shared_with": [
+    1041011
+   ]
+  },
+  "1041011": {
+   "id": 1041011,
+   "name": "Red Cloth Vest",
+   "category": "Top",
+   "weapon": false,
+   "cash": false,
+   "req_level": 10,
+   "classes": [
+    "Thief"
+   ],
+   "base": {
+    "WDEF": 24,
+    "STR": 1
+   },
+   "slots": 7,
+   "natural_roll": {
+    "STR": [
+     0,
+     2
+    ],
+    "WDEF": [
+     21,
+     27
+    ]
+   },
+   "scrollable_stats": [
+    "HP",
+    "MP",
+    "WDEF",
+    "MDEF"
+   ],
+   "valued_by_class": {
+    "Thief": [
+     "LUK",
+     "DEX",
+     "HP"
+    ]
+   },
+   "ceiling_for_flagging_only": {
+    "STR": {
+     "value": 2,
+     "basis": "base 1 + roll 1 + 7 slots x best scroll +0"
+    },
+    "HP": {
+     "value": 175,
+     "basis": "base 0 + roll 0 + 7 slots x best scroll +25"
+    },
+    "MP": {
+     "value": 175,
+     "basis": "base 0 + roll 0 + 7 slots x best scroll +25"
+    },
+    "WDEF": {
+     "value": 83,
+     "basis": "base 24 + roll 3 + 7 slots x best scroll +8"
+    },
+    "MDEF": {
+     "value": 42,
+     "basis": "base 0 + roll 0 + 7 slots x best scroll +6"
+    }
+   },
+   "base_status": "VERIFIED",
+   "sources": [
+    "gamedata",
+    "itemdb"
+   ],
+   "name_shared_with": [
+    1040010
+   ]
   }
  },
  "categories": {
-  "Shoes": {
-   "weapon": false,
-   "items": 156,
-   "items_with_base_stats": 156,
-   "scroll_lines": [
-    {
-     "line": "Avoidability",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "AVOID": 1
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "AVOID": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "AVOID": 3
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "AVOID": 4
-       }
-      }
-     ]
-    },
-    {
-     "line": "Jump",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "JUMP": 1
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "JUMP": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "JUMP": 3
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "JUMP": 4
-       }
-      }
-     ]
-    },
-    {
-     "line": "Speed",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "SPEED": 1
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "SPEED": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "SPEED": 3
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "SPEED": 4
-       }
-      }
-     ]
-    }
-   ],
-   "scrollable_stats": [
-    "AVOID",
-    "SPEED",
-    "JUMP"
-   ],
-   "priced_stats_table": [
-    "SPEED",
-    "JUMP",
-    "DEX"
-   ],
-   "items_with_own_price_lines_by_stat": {
-    "SPEED": 65,
-    "JUMP": 37,
-    "DEX": 6,
-    "AVOID": 2
-   },
-   "scroll_table_status": "CORROBORATED"
-  },
-  "Wand": {
-   "weapon": true,
-   "items": 11,
-   "items_with_base_stats": 11,
-   "scroll_lines": [
-    {
-     "line": "Magic Attack",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "MATT": 2
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "MATT": 4
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "MATT": 8
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "MATT": 10
-       }
-      }
-     ]
-    }
-   ],
-   "scrollable_stats": [
-    "MATT"
-   ],
-   "priced_stats_table": [
-    "MATT"
-   ],
-   "items_with_own_price_lines_by_stat": {
-    "MATT": 8
-   },
-   "scroll_table_status": "CORROBORATED"
-  },
   "Glove": {
    "weapon": false,
    "items": 100,
@@ -1596,510 +1788,7 @@
     "ACC": 7,
     "MATT": 5
    },
-   "scroll_table_status": "CORROBORATED"
-  },
-  "One-Handed Axe": {
-   "weapon": true,
-   "items": 14,
-   "items_with_base_stats": 14,
-   "scroll_lines": [
-    {
-     "line": "Attack",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "ATT": 1
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "ATT": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "ATT": 4
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "ATT": 5
-       }
-      }
-     ]
-    }
-   ],
-   "scrollable_stats": [
-    "ATT"
-   ],
-   "priced_stats_table": [
-    "ATT"
-   ],
-   "items_with_own_price_lines_by_stat": {
-    "ATT": 10
-   },
-   "scroll_table_status": "CORROBORATED"
-  },
-  "Pet Equipment": {
-   "weapon": false,
-   "items": 11,
-   "items_with_base_stats": 0,
-   "scroll_lines": [
-    {
-     "line": "Jump",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "JUMP": 1
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "JUMP": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "JUMP": 3
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "JUMP": 4
-       }
-      }
-     ]
-    },
-    {
-     "line": "Speed",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "SPEED": 1
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "SPEED": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "SPEED": 3
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "SPEED": 4
-       }
-      }
-     ]
-    }
-   ],
-   "scrollable_stats": [
-    "SPEED",
-    "JUMP"
-   ],
-   "priced_stats_table": [
-    "SPEED",
-    "JUMP"
-   ],
-   "items_with_own_price_lines_by_stat": {},
-   "scroll_table_status": "CORROBORATED"
-  },
-  "Overall": {
-   "weapon": false,
-   "items": 95,
-   "items_with_base_stats": 95,
-   "scroll_lines": [
-    {
-     "line": "DEF",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "WDEF": 2
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "WDEF": 4,
-        "MDEF": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "WDEF": 6,
-        "MDEF": 4
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "WDEF": 8,
-        "MDEF": 6
-       }
-      }
-     ]
-    },
-    {
-     "line": "DEX",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "DEX": 1
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "DEX": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "DEX": 3
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "DEX": 4
-       }
-      }
-     ]
-    },
-    {
-     "line": "INT",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "INT": 1
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "INT": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "INT": 3
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "INT": 4
-       }
-      }
-     ]
-    },
-    {
-     "line": "LUK",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "LUK": 1
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "LUK": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "LUK": 3
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "LUK": 4
-       }
-      }
-     ]
-    },
-    {
-     "line": "STR",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "STR": 1
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "STR": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "STR": 3
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "STR": 4
-       }
-      }
-     ]
-    }
-   ],
-   "scrollable_stats": [
-    "STR",
-    "DEX",
-    "INT",
-    "LUK",
-    "WDEF",
-    "MDEF"
-   ],
-   "priced_stats_table": [
-    "MAIN",
-    "HP"
-   ],
-   "items_with_own_price_lines_by_stat": {
-    "INT": 33,
-    "STR": 17,
-    "DEX": 16,
-    "LUK": 6
-   },
-   "scroll_table_status": "CORROBORATED"
-  },
-  "Hat": {
-   "weapon": false,
-   "items": 225,
-   "items_with_base_stats": 225,
-   "scroll_lines": [
-    {
-     "line": "Accuracy",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "ACC": 1
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "ACC": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "ACC": 3
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "ACC": 4
-       }
-      }
-     ]
-    },
-    {
-     "line": "HP",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "HP": 10
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "HP": 15
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "HP": 20
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "HP": 25
-       }
-      }
-     ]
-    },
-    {
-     "line": "MP",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "MP": 10
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "MP": 15
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "MP": 20
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "MP": 25
-       }
-      }
-     ]
-    }
-   ],
-   "scrollable_stats": [
-    "HP",
-    "MP",
-    "ACC"
-   ],
-   "priced_stats_table": [
-    "MAIN",
-    "HP",
-    "ACC"
-   ],
-   "items_with_own_price_lines_by_stat": {
-    "ACC": 67,
-    "DEX": 32,
-    "STR": 27,
-    "INT": 25,
-    "LUK": 24,
-    "HP": 7,
-    "ATT": 4
-   },
-   "scroll_table_status": "CORROBORATED"
-  },
-  "One-Handed Blunt Weapon": {
-   "weapon": true,
-   "items": 29,
-   "items_with_base_stats": 29,
-   "scroll_lines": [
-    {
-     "line": "Attack",
-     "grades": [
-      {
-       "grade": "Lesser",
-       "success_pct": 100,
-       "adds": {
-        "ATT": 1
-       }
-      },
-      {
-       "grade": "Intermediate",
-       "success_pct": 60,
-       "adds": {
-        "ATT": 2
-       }
-      },
-      {
-       "grade": "Greater",
-       "success_pct": 10,
-       "adds": {
-        "ATT": 4
-       }
-      },
-      {
-       "grade": "Chaos",
-       "success_pct": 10,
-       "adds": {
-        "ATT": 5
-       }
-      }
-     ]
-    }
-   ],
-   "scrollable_stats": [
-    "ATT"
-   ],
-   "priced_stats_table": [
-    "ATT"
-   ],
-   "items_with_own_price_lines_by_stat": {
-    "ATT": 20
-   },
-   "scroll_table_status": "CORROBORATED"
+   "scroll_table_status": "VERIFIED"
   },
   "Shield": {
    "weapon": false,
@@ -2192,7 +1881,340 @@
     "WDEF": 9,
     "STR": 8
    },
-   "scroll_table_status": "CORROBORATED"
+   "scroll_table_status": "VERIFIED"
+  },
+  "One-Handed Axe": {
+   "weapon": true,
+   "items": 14,
+   "items_with_base_stats": 14,
+   "scroll_lines": [
+    {
+     "line": "Attack",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "ATT": 1
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "ATT": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "ATT": 4
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "ATT": 5
+       }
+      }
+     ]
+    }
+   ],
+   "scrollable_stats": [
+    "ATT"
+   ],
+   "priced_stats_table": [
+    "ATT"
+   ],
+   "items_with_own_price_lines_by_stat": {
+    "ATT": 10
+   },
+   "scroll_table_status": "VERIFIED"
+  },
+  "One-Handed Blunt Weapon": {
+   "weapon": true,
+   "items": 29,
+   "items_with_base_stats": 29,
+   "scroll_lines": [
+    {
+     "line": "Attack",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "ATT": 1
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "ATT": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "ATT": 4
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "ATT": 5
+       }
+      }
+     ]
+    }
+   ],
+   "scrollable_stats": [
+    "ATT"
+   ],
+   "priced_stats_table": [
+    "ATT"
+   ],
+   "items_with_own_price_lines_by_stat": {
+    "ATT": 20
+   },
+   "scroll_table_status": "VERIFIED"
+  },
+  "Wand": {
+   "weapon": true,
+   "items": 11,
+   "items_with_base_stats": 11,
+   "scroll_lines": [
+    {
+     "line": "Magic Attack",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "MATT": 2
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "MATT": 4
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "MATT": 8
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "MATT": 10
+       }
+      }
+     ]
+    }
+   ],
+   "scrollable_stats": [
+    "MATT"
+   ],
+   "priced_stats_table": [
+    "MATT"
+   ],
+   "items_with_own_price_lines_by_stat": {
+    "MATT": 8
+   },
+   "scroll_table_status": "VERIFIED"
+  },
+  "Spear": {
+   "weapon": true,
+   "items": 11,
+   "items_with_base_stats": 11,
+   "scroll_lines": [
+    {
+     "line": "Attack",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "ATT": 1
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "ATT": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "ATT": 4
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "ATT": 5
+       }
+      }
+     ]
+    }
+   ],
+   "scrollable_stats": [
+    "ATT"
+   ],
+   "priced_stats_table": [
+    "ATT"
+   ],
+   "items_with_own_price_lines_by_stat": {
+    "ATT": 9
+   },
+   "scroll_table_status": "VERIFIED"
+  },
+  "Claw": {
+   "weapon": true,
+   "items": 31,
+   "items_with_base_stats": 31,
+   "scroll_lines": [
+    {
+     "line": "Attack",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "ATT": 1
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "ATT": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "ATT": 4
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "ATT": 5
+       }
+      }
+     ]
+    }
+   ],
+   "scrollable_stats": [
+    "ATT"
+   ],
+   "priced_stats_table": [
+    "ATT"
+   ],
+   "items_with_own_price_lines_by_stat": {
+    "ATT": 19
+   },
+   "scroll_table_status": "VERIFIED"
+  },
+  "Pet Equipment": {
+   "weapon": false,
+   "items": 11,
+   "items_with_base_stats": 0,
+   "scroll_lines": [
+    {
+     "line": "Jump",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "JUMP": 1
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "JUMP": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "JUMP": 3
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "JUMP": 4
+       }
+      }
+     ]
+    },
+    {
+     "line": "Speed",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "SPEED": 1
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "SPEED": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "SPEED": 3
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "SPEED": 4
+       }
+      }
+     ]
+    }
+   ],
+   "scrollable_stats": [
+    "SPEED",
+    "JUMP"
+   ],
+   "priced_stats_table": [
+    "SPEED",
+    "JUMP"
+   ],
+   "items_with_own_price_lines_by_stat": {},
+   "scroll_table_status": "VERIFIED"
   },
   "Earrings": {
    "weapon": false,
@@ -2420,107 +2442,579 @@
     "ATT": 5,
     "AVOID": 2
    },
-   "scroll_table_status": "CORROBORATED"
+   "scroll_table_status": "VERIFIED"
   },
-  "Spear": {
-   "weapon": true,
-   "items": 11,
-   "items_with_base_stats": 11,
+  "Shoes": {
+   "weapon": false,
+   "items": 156,
+   "items_with_base_stats": 156,
    "scroll_lines": [
     {
-     "line": "Attack",
+     "line": "Avoidability",
      "grades": [
       {
        "grade": "Lesser",
        "success_pct": 100,
        "adds": {
-        "ATT": 1
+        "AVOID": 1
        }
       },
       {
        "grade": "Intermediate",
        "success_pct": 60,
        "adds": {
-        "ATT": 2
+        "AVOID": 2
        }
       },
       {
        "grade": "Greater",
        "success_pct": 10,
        "adds": {
-        "ATT": 4
+        "AVOID": 3
        }
       },
       {
        "grade": "Chaos",
        "success_pct": 10,
        "adds": {
-        "ATT": 5
+        "AVOID": 4
        }
       }
      ]
-    }
-   ],
-   "scrollable_stats": [
-    "ATT"
-   ],
-   "priced_stats_table": [
-    "ATT"
-   ],
-   "items_with_own_price_lines_by_stat": {
-    "ATT": 9
-   },
-   "scroll_table_status": "CORROBORATED"
-  },
-  "Claw": {
-   "weapon": true,
-   "items": 31,
-   "items_with_base_stats": 31,
-   "scroll_lines": [
+    },
     {
-     "line": "Attack",
+     "line": "Jump",
      "grades": [
       {
        "grade": "Lesser",
        "success_pct": 100,
        "adds": {
-        "ATT": 1
+        "JUMP": 1
        }
       },
       {
        "grade": "Intermediate",
        "success_pct": 60,
        "adds": {
-        "ATT": 2
+        "JUMP": 2
        }
       },
       {
        "grade": "Greater",
        "success_pct": 10,
        "adds": {
-        "ATT": 4
+        "JUMP": 3
        }
       },
       {
        "grade": "Chaos",
        "success_pct": 10,
        "adds": {
-        "ATT": 5
+        "JUMP": 4
+       }
+      }
+     ]
+    },
+    {
+     "line": "Speed",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "SPEED": 1
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "SPEED": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "SPEED": 3
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "SPEED": 4
        }
       }
      ]
     }
    ],
    "scrollable_stats": [
-    "ATT"
+    "AVOID",
+    "SPEED",
+    "JUMP"
    ],
    "priced_stats_table": [
-    "ATT"
+    "SPEED",
+    "JUMP",
+    "DEX"
    ],
    "items_with_own_price_lines_by_stat": {
-    "ATT": 19
+    "SPEED": 65,
+    "JUMP": 37,
+    "DEX": 6,
+    "AVOID": 2
    },
-   "scroll_table_status": "CORROBORATED"
+   "scroll_table_status": "VERIFIED"
+  },
+  "Overall": {
+   "weapon": false,
+   "items": 95,
+   "items_with_base_stats": 95,
+   "scroll_lines": [
+    {
+     "line": "DEF",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "WDEF": 2
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "WDEF": 4,
+        "MDEF": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "WDEF": 6,
+        "MDEF": 4
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "WDEF": 8,
+        "MDEF": 6
+       }
+      }
+     ]
+    },
+    {
+     "line": "DEX",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "DEX": 1
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "DEX": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "DEX": 3
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "DEX": 4
+       }
+      }
+     ]
+    },
+    {
+     "line": "INT",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "INT": 1
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "INT": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "INT": 3
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "INT": 4
+       }
+      }
+     ]
+    },
+    {
+     "line": "LUK",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "LUK": 1
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "LUK": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "LUK": 3
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "LUK": 4
+       }
+      }
+     ]
+    },
+    {
+     "line": "STR",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "STR": 1
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "STR": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "STR": 3
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "STR": 4
+       }
+      }
+     ]
+    }
+   ],
+   "scrollable_stats": [
+    "STR",
+    "DEX",
+    "INT",
+    "LUK",
+    "WDEF",
+    "MDEF"
+   ],
+   "priced_stats_table": [
+    "MAIN",
+    "HP"
+   ],
+   "items_with_own_price_lines_by_stat": {
+    "INT": 33,
+    "STR": 17,
+    "DEX": 16,
+    "LUK": 6
+   },
+   "scroll_table_status": "VERIFIED"
+  },
+  "Hat": {
+   "weapon": false,
+   "items": 225,
+   "items_with_base_stats": 225,
+   "scroll_lines": [
+    {
+     "line": "Accuracy",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "ACC": 1
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "ACC": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "ACC": 3
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "ACC": 4
+       }
+      }
+     ]
+    },
+    {
+     "line": "HP",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "HP": 10
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "HP": 15
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "HP": 20
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "HP": 25
+       }
+      }
+     ]
+    },
+    {
+     "line": "MP",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "MP": 10
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "MP": 15
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "MP": 20
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "MP": 25
+       }
+      }
+     ]
+    }
+   ],
+   "scrollable_stats": [
+    "HP",
+    "MP",
+    "ACC"
+   ],
+   "priced_stats_table": [
+    "MAIN",
+    "HP",
+    "ACC"
+   ],
+   "items_with_own_price_lines_by_stat": {
+    "ACC": 67,
+    "DEX": 32,
+    "STR": 27,
+    "INT": 25,
+    "LUK": 24,
+    "HP": 7,
+    "ATT": 4
+   },
+   "scroll_table_status": "VERIFIED"
+  },
+  "Top": {
+   "weapon": false,
+   "items": 184,
+   "items_with_base_stats": 184,
+   "scroll_lines": [
+    {
+     "line": "DEF",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "WDEF": 2
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "WDEF": 4,
+        "MDEF": 2
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "WDEF": 6,
+        "MDEF": 4
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "WDEF": 8,
+        "MDEF": 6
+       }
+      }
+     ]
+    },
+    {
+     "line": "HP",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "HP": 10
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "HP": 15
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "HP": 20
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "HP": 25
+       }
+      }
+     ]
+    },
+    {
+     "line": "MP",
+     "grades": [
+      {
+       "grade": "Lesser",
+       "success_pct": 100,
+       "adds": {
+        "MP": 10
+       }
+      },
+      {
+       "grade": "Intermediate",
+       "success_pct": 60,
+       "adds": {
+        "MP": 15
+       }
+      },
+      {
+       "grade": "Greater",
+       "success_pct": 10,
+       "adds": {
+        "MP": 20
+       }
+      },
+      {
+       "grade": "Chaos",
+       "success_pct": 10,
+       "adds": {
+        "MP": 25
+       }
+      }
+     ]
+    }
+   ],
+   "scrollable_stats": [
+    "HP",
+    "MP",
+    "WDEF",
+    "MDEF"
+   ],
+   "priced_stats_table": [
+    "MAIN",
+    "HP"
+   ],
+   "items_with_own_price_lines_by_stat": {
+    "DEX": 37,
+    "LUK": 32,
+    "STR": 30,
+    "HP": 15,
+    "INT": 13,
+    "MP": 10,
+    "ATT": 2
+   },
+   "scroll_table_status": "VERIFIED"
   }
  }
 }

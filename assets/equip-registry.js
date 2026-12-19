@@ -67,5 +67,18 @@
     return { id: rec.id, condition: cond, slots_used: used, stats: stats, unknown_stats: unknown, natural: natural,
       scroll_gain: gain, flags: flags, variant_key: key, complete: !unknown.length && used !== null };
   }
-  return { STATS: STATS, natRange: natRange, classify: classify, schema: "clubfm.equip_registry/1" };
+  var MISFIT = ["stat_this_item_cannot_have", "unexplained_by_scroll_table", "slots_impossible", "above_computed_ceiling", "outside_natural_roll"];
+  function misfit(res) { return res.flags.filter(function (f) { return MISFIT.indexOf(f.split(":")[0]) > -1; }).length; }
+  // A copy seen under a name -> which item it is. Every item with that name is tried and the best-fitting kept; ambiguous
+  // when more than one still fits (Blue Moon is an earring and a top). Never take the first item with the name.
+  function resolve(reg, name, obs) {
+    var ids = Object.keys(reg.items).map(function (k) { return reg.items[k]; }).filter(function (r) { return r.name === name; }).map(function (r) { return r.id; });
+    ids.sort(function (a, b) { return a - b; });
+    var scored = ids.map(function (i) { var rec = reg.items[String(i)], res = classify(rec, reg.categories[rec.category], obs); return [misfit(res), i, res]; });
+    if (!scored.length) return { name: name, candidates: [], ambiguous: false, id: null, result: null };
+    var best = Math.min.apply(null, scored.map(function (x) { return x[0]; }));
+    var keep = scored.filter(function (x) { return x[0] === best; });
+    return { name: name, candidates: keep.map(function (x) { return x[1]; }), ambiguous: keep.length > 1, id: keep.length === 1 ? keep[0][1] : null, result: keep.length === 1 ? keep[0][2] : null };
+  }
+  return { STATS: STATS, natRange: natRange, classify: classify, resolve: resolve, schema: "clubfm.equip_registry/1" };
 }));

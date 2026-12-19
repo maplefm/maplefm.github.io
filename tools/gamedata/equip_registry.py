@@ -70,6 +70,41 @@ def js_object(src, var):
     return json.loads(txt)
 
 
+# client-data scroll names to the board's slot and line names
+SCROLL_SLOT = {"Bottomwear": "Bottom", "Topwear": "Top", "Overall Armor": "Overall", "Hat": "Hat", "Cape": "Cape", "Gloves": "Glove",
+               "Shoes": "Shoes", "Earring": "Earrings", "Shield": "Shield", "Pet Equip": "Pet Equipment", "Bow": "Bow", "Crossbow": "Crossbow",
+               "Claw": "Claw", "Dagger": "Dagger", "Spear": "Spear", "Polearm": "Pole Arm", "Wand": "Wand", "Staff": "Staff",
+               "One-Handed Sword": "One-Handed Sword", "One-Handed Axe": "One-Handed Axe", "One-Handed Blunt Weapon": "One-Handed Blunt Weapon",
+               "Two-handed Sword": "Two-Handed Sword", "Two-handed Axe": "Two-Handed Axe", "Two-handed Blunt Weapon": "Two-Handed Blunt"}
+SCROLL_LINE = {"Magic Def.": "Magic Def", "Weapon Def.": "Weapon Def", "Crit. Damage": "Crit", "Crit. Rate": "Crit", "Evasion": "Avoidability"}
+SCROLL_RE = re.compile(r"(.+?) (Attack|Magic Attack|DEF|HP|MP|Accuracy|DEX|INT|LUK|STR|Magic Def\.|Weapon Def\.|Crit\. Damage|Crit\. Rate|Evasion|Jump|Speed) Scroll: (Lesser|Intermediate|Greater|Chaos)$")
+
+
+def scroll_check(cat, scrolls, gd_scrolls):
+    """Each scroll grade in the board's table against the client data's own success rate and gains for that scroll."""
+    lines = dict((l[0], l[1]) for l in scrolls.get(cat, []))
+    res = {"agree": 0, "differ": [], "missing": []}
+    seen = set()
+    for name, sc in gd_scrolls:
+        m = SCROLL_RE.match(name)
+        if not m or SCROLL_SLOT.get(m.group(1)) != cat:
+            continue
+        ln, gi = SCROLL_LINE.get(m.group(2), m.group(2)), [g for g, _ in GRADES].index(m.group(3))
+        seen.add((ln, gi))
+        if ln not in lines:
+            res["missing"].append(name); continue
+        bs = lines[ln][gi]
+        if bs[0] == sc.get("success_pct") and {k: v for k, v in bs[1].items() if v} == {k: v for k, v in (sc.get("adds") or {}).items() if v}:
+            res["agree"] += 1
+        else:
+            res["differ"].append({"scroll": name, "board": bs, "client_data": {"success_pct": sc.get("success_pct"), "adds": sc.get("adds")}})
+    for ln, grades in lines.items():
+        for gi in range(len(grades)):
+            if (ln, gi) not in seen:
+                res["missing"].append("%s %s %s (in the board table, no client scroll)" % (cat, ln, GRADES[gi][0]))
+    return res
+
+
 def classes_of(mask):
     if not mask:
         return ["Beginner", "Warrior", "Magician", "Bowman", "Thief", "Pirate"]
@@ -127,10 +162,12 @@ def build(a):
               "sources": {"itemdb": bool(st)}}
         items[r[1]] = it
         by_name.setdefault(r[0], []).append(r[1])
-    gd_only, gd_conf, gd_match, gd_vals = [], [], 0, 0
+    gd_only, gd_conf, gd_match, gd_vals, gd_scrolls = [], [], 0, 0, []
     if a.gamedata:
         for line in open(a.gamedata):
             g = json.loads(line)
+            if g.get("type") == "item" and 2040000 <= g["game_id"] < 2050000 and g["f"].get("scroll"):
+                gd_scrolls.append((g["name"].strip(), g["f"]["scroll"]))
             if g.get("type") != "item" or g["game_id"] >= 2000000 or "base_stats" not in g["f"]:
                 continue
             f, gid = g["f"], g["game_id"]
@@ -205,14 +242,24 @@ def build(a):
         for it in lst:
             for k, w in priced.get(it["name"], {}).items():
                 pr[k] = pr.get(k, 0) + 1
+        sc_chk = scroll_check(cat, scrolls, gd_scrolls) if gd_scrolls else None
         out_cats[cat] = {"weapon": cat in WEAPON, "items": len(lst),
                          "items_with_base_stats": sum(1 for i in lst if i["base"] or i["slots"]),
                          "scroll_lines": lines, "scrollable_stats": scrollable,
                          "priced_stats_table": value_tbl.get(cat, ["MATT"] if cat in MAGIC_WEAPON else ["ATT"] if cat in WEAPON else []),
                          "items_with_own_price_lines_by_stat": dict(sorted(pr.items(), key=lambda kv: -kv[1])),
-                         "scroll_table_status": ("CORROBORATED" if lines else "NO_SCROLLS_KNOWN")}
+                         "scroll_table_status": (("VERIFIED" if sc_chk and sc_chk["agree"] and not sc_chk["differ"] and not sc_chk["missing"] else
+                                                  "CONFLICTING" if sc_chk and sc_chk["differ"] else "CORROBORATED") if lines else "NO_SCROLLS_KNOWN")}
+        if sc_chk:
+            out_cats[cat]["scroll_client_data_check"] = sc_chk
     # items
-    st_from = json.load(open(a.statuses))["items"] if a.statuses else None
+    st_doc = json.load(open(a.statuses)) if a.statuses else None
+    st_from = st_doc["items"] if st_doc else None
+    if st_doc:          # category verdicts too (labels only; the private comparison detail stays private)
+        for cat, c in out_cats.items():
+            o = st_doc.get("categories", {}).get(cat)
+            if o and c["scroll_lines"]:
+                c["scroll_table_status"] = o["scroll_table_status"]
     out_items, excluded = {}, {}
     for gid, it in sorted(items.items()):
         cat, base, slots = it["category"], it["base"], it["slots"]
@@ -291,6 +338,18 @@ def build(a):
                     rec["conflicts"] = [{"stat": d["stat"], "note": "sources disagree"} for d in o["conflicts"]]
                     rec["base_status"] = "CONFLICTING"
         out_items[str(gid)] = rec
+    # names shared by more than one item (Blue Moon is an earring and a top): readers must not pick by name alone
+    names = {}
+    for r in out_items.values():
+        names.setdefault(r["name"], []).append(r)
+    ambiguous = {}
+    for nm, lst in sorted(names.items()):
+        if len(lst) > 1:
+            sig = lambda r: json.dumps([r["category"], r["base"], r["slots"]], sort_keys=True)
+            ambiguous[nm] = [{"id": r["id"], "category": r["category"], "slots": r["slots"],
+                              "identical_stats_to_another": sum(1 for o in lst if sig(o) == sig(r)) > 1} for r in lst]
+            for r in lst:
+                r["name_shared_with"] = [o["id"] for o in lst if o["id"] != r["id"]]
     n = len(out_items)
     st_count = {}
     for r in out_items.values():
@@ -309,14 +368,19 @@ def build(a):
                              "status": "CORROBORATED",
                              "evidence": "2,272 item-stat pairs over 840 items: 99%+ of clean copies inside the band (scanner reads, thread 03, Dec 19 2026); same rule as the board's natRange. Not proven: that the band is not wider by 1 on rare rolls."},
             "scroll_grades": [{"grade": g, "success_pct": p} for g, p in GRADES] + [{"note": "a failed scroll uses the slot and adds nothing; a failed Chaos scroll destroys the item half the time"}],
-            "scroll_table_evidence": "Lines per slot match the 218 scroll items in the v3.1.0 client data by name (53 lines, 4 grades). Gains per grade: the board's table (from in-game scroll descriptions) agrees with two outside guides that cite v1.0.0 client data and a v3.0.0 check. Gains are not yet read from the client data itself (its scroll effect fields were not kept).",
+            "scroll_table_evidence": "With client data given: every grade's success rate and gains compared with the client data's own scroll record (categories[*].scroll_client_data_check; v3.1.0: 218 of 218 agree). Also matches two outside guides that cite v1.0.0 client data and a v3.0.0 check.",
+            "shared_names": "Some names belong to several items (ambiguous_names). Resolve a copy by name with resolve(): it keeps only the items the copy's stats and slots fit, and says when more than one still fits. Never take the first item with the name.",
             "enhancement_split": "total observed = base + natural roll + scroll gains. The split is exact only on a clean copy (all slots left); otherwise it is a range.",
         },
         "stat_names": STAT_NAME,
+        "ambiguous_names": ambiguous,
         "counts": {"items": n, "statless_left_out_by_category": dict(sorted(excluded.items())), "by_base_status": st_count, "categories": len(out_cats),
                    "client_data_values_compared": gd_vals, "client_data_values_matching": gd_match,
                    "client_data_only_items": len(gd_only), "items_with_conflicts": len(gd_conf),
                    "items_with_requirement_differences": sum(1 for r in out_items.values() if r.get("requirement_differences")),
+                   "scroll_grades_checked_against_client_data": sum((c.get("scroll_client_data_check") or {}).get("agree", 0) + len((c.get("scroll_client_data_check") or {}).get("differ", [])) for c in out_cats.values()),
+                   "scroll_grades_differing": sum(len((c.get("scroll_client_data_check") or {}).get("differ", [])) for c in out_cats.values()),
+                   "names_shared_by_several_items": len(ambiguous),
                    "items_with_own_price_lines": sum(1 for r in out_items.values() if r.get("own_price_lines"))},
         "categories": out_cats,
         "items": out_items,
@@ -424,6 +488,29 @@ def classify(rec, cat_rec, obs):
     return {"id": rec["id"], "condition": cond, "slots_used": used, "stats": out_stats, "unknown_stats": unknown,
             "natural": natural, "scroll_gain": gain, "flags": flags, "variant_key": key,
             "complete": not unknown and used is not None}
+
+
+def _misfit(res):
+    return sum(1 for f in res["flags"] if f.split(":")[0] in ("stat_this_item_cannot_have", "unexplained_by_scroll_table", "slots_impossible", "above_computed_ceiling", "outside_natural_roll"))
+
+
+def resolve(reg, name, obs):
+    """A copy seen under a name -> which registry item it is. Every item with that name is tried; the ones the copy's
+    stats and slots fit best are kept. ambiguous is True when more than one still fits (then price none of them by
+    guess). Returns {"name", "candidates": [ids], "ambiguous", "id" (the one item, or None), "result" (its classify)}."""
+    ids = sorted(r["id"] for r in reg["items"].values() if r["name"] == name)
+    scored = []
+    for i in ids:
+        rec = reg["items"][str(i)]
+        res = classify(rec, reg["categories"][rec["category"]], obs)
+        scored.append((_misfit(res), i, res))
+    if not scored:
+        return {"name": name, "candidates": [], "ambiguous": False, "id": None, "result": None}
+    best = min(sc[0] for sc in scored)
+    keep = [sc for sc in scored if sc[0] == best]
+    one = keep[0] if len(keep) == 1 else None
+    return {"name": name, "candidates": [sc[1] for sc in keep], "ambiguous": len(keep) > 1,
+            "id": one[1] if one else None, "result": one[2] if one else None}
 
 
 def main(argv=None):
