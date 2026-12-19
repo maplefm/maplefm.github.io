@@ -169,5 +169,42 @@ class CompareWithLadder(unittest.TestCase):
         self.assertEqual(c["items_with_open_grade"], 1); self.assertEqual(c["items_by_stat"], {"ATT": 1})
 
 
+REG_JSON = os.environ.get("EQUIP_REGISTRY")          # thread 04's equip-registry.public.json
+REG_CODE = os.environ.get("EQUIP_REGISTRY_CODE")     # its tools/gamedata/equip_registry.py
+
+
+@unittest.skipUnless(REG_JSON and REG_CODE, "set EQUIP_REGISTRY and EQUIP_REGISTRY_CODE to test with thread 04's registry")
+class WithRegistry(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.reg = engine.Registry(REG_JSON, REG_CODE)
+
+    def build(self, rows):
+        return engine.build(rows, DB, "T", NOW, registry=self.reg)
+
+    def test_variant_key_is_the_line_identity(self):
+        rows = [row(p=22_000_000, att=9, up=3, slots=2, s="a"), row(p=23_000_000, att=9, up=3, slots=2, s="b"),
+                row(p=25_000_000, att=9, up=4, slots=1, s="c")]
+        it = self.build(rows)["items"]["Work Gloves"]
+        self.assertEqual(it["line_source"], "equip_registry.classify")
+        keys = {l["variant_key"]: l["listings"] for l in it["lines"]}
+        self.assertEqual(keys, {"1082000|enhanced|slots_left=2|ATT=9,MATT=0,ACC=0,CRIT=1": 2,
+                                "1082000|enhanced|slots_left=1|ATT=9,MATT=0,ACC=0,CRIT=1": 1})
+
+    def test_every_att_1_to_15_survives_the_registry(self):
+        rows = [dict(r, x=dict(r["x"], UP=5, SLOTS=0)) for r in gloves_ladder()]
+        v = vals(self.build(rows))
+        for a in range(1, 16): self.assertEqual(v[a]["basis"], "sold", f"{a} ATT")
+
+    def test_above_ceiling_is_flagged_not_priced(self):
+        d = self.build(gloves_ladder() + [row(p=129_999, att=37, up=5, slots=0, s="m")])
+        self.assertNotIn(37, vals(d)); self.assertEqual(d["items"]["Work Gloves"]["check"], 1)
+
+    def test_unread_slots_make_condition_unknown_not_clean(self):
+        r = row(p=3000, s="u"); r["x"].pop("SLOTS"); r["x"].pop("UP")
+        c = self.build([r, row(p=3000, s="k")])["items"]["Work Gloves"]["condition"]
+        self.assertEqual(c["clean"]["listings"], 1); self.assertEqual(c["unknown"]["listings"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

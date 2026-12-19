@@ -5,7 +5,7 @@ Status: **built and tested offline.** Nothing reads it, and the board's price la
 ```
 python3 engine.py --itemdb data/itemdb.json --world Windia --inbox <archive inbox.json> [--inbox <older snapshot> ...] --out windia.json.gz
 python3 compare.py --summary <archive summary.json> --engine windia.json.gz --out compare-windia.json
-python3 -m unittest tests.test_engine      # 18 synthetic tests, no real data
+python3 -m unittest tests.test_engine      # 22 synthetic tests, no real data (4 need EQUIP_REGISTRY + EQUIP_REGISTRY_CODE)
 python3 tests/faults.py                    # 14 planted faults, each must make a named test FAIL
 ```
 
@@ -18,6 +18,13 @@ python3 tests/faults.py                    # 14 planted faults, each must make a
 - **Lines:** the exact combination that differs from the base ("9 ATT, 3 CRIT") gets its own row.
 - **Slots left**, plus clean, enhanced, unknown-upgrades and unread as separate conditions.
 - **No seller or shop text in the output.** Sellers are counted under a salted hash key and never written out.
+
+## With thread 04's equipment registry (recommended)
+
+`--registry equip-registry.public.json --registry-code tools/gamedata/equip_registry.py` (training-model branch). The engine then:
+- prices every line on the registry's exact-variant key (`id|condition|slots_left=N|ATT=9,...`, with `?` for anything unknown);
+- takes the registry's condition: clean, enhanced, "slots used, no gain", "gain uncertain", or unknown (slots not read, which is never clean);
+- flags and leaves out of prices any copy that is above the registry's ceiling, has impossible slots or passes, or shows a stat the item can't have.
 
 ## Price words
 
