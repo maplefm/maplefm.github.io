@@ -746,6 +746,7 @@ tbody tr.thin { opacity: .72; }   /* one layer of fade per row, not one per cell
 .guide .src a { color: inherit; }
 
 .under-in { width: 84px; font: inherit; font-size: .8rem; padding: 4px 6px; border: 2px solid var(--line); border-radius: 8px; background: var(--card, #fff); color: var(--ink); }
+.under-in.bad, #m-minprof.bad { border-color: #d0402f; box-shadow: 0 0 0 2px rgba(208,64,47,.18); }
 .subw { border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px; }
 .subw h4 { margin: 0 0 6px; font-size: .78rem; font-weight: 900; display: flex; justify-content: space-between; }
 .subw h4 small { color: var(--muted); font-weight: 700; }
