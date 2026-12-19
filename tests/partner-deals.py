@@ -15,8 +15,8 @@ at = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 60))
 json.dump([{"at": at, "src": "watcher-shop", "who": "Partner", "inbox": tag + "aaaa", "rows": [{"s": "x", "i": "Item0", "p": 1, "q": 1, "t": now - 60}]}], open(os.path.join(data, "inbox.json"), "w"))
 def rd(s, by): return {"s": s, "p": 100000, "q": 1, "typ": 400000, "n": 3, "who": [by], "by": by, "t": now - 120, "r": "FM1", "c": 1, "grade": "Clean"}
 summ = {"rows": [{"item": "Item1", "kind": "sale", "typ": 400000, "salesN": 9, "conf": "watched", "equip": True, "rd": [rd("PSeller", "Partner")]},
-                 {"item": "Item2", "kind": "sale", "typ": 400000, "salesN": 9, "conf": "watched", "equip": True, "rd": [rd("ZSeller", "Zik")]}],
-        "who": [{"name": "Zik", "sales": 500}]}
+                 {"item": "Item2", "kind": "sale", "typ": 400000, "salesN": 9, "conf": "watched", "equip": True, "rd": [rd("ZSeller", "Brann")]}],
+        "who": [{"name": "Brann", "sales": 500}]}
 sp = os.path.join(data, "summary.json"); json.dump(summ, open(sp, "w"))
 sent = []
 dc.post = lambda kind, content=None, embeds=None, **k: sent.append((kind, json.dumps(embeds))) or True

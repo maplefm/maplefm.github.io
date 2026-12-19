@@ -18,7 +18,7 @@ rows = [{"item": "Cromi", "kind": "sale", "typ": 1000000, "salesN": 30, "conf": 
 json.dump({"rows": rows}, open(os.path.join(data, "summary.json"), "w"))
 def row(s, i, p, t): return {"s": s, "i": i, "p": p, "q": 1, "t": t - 60, "ss": t, "so": True, "r": "FM1", "c": 1}
 docs = [{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(noon)), "src": "watcher-shop", "who": w,
-         "rows": [row("A", "Cromi", 1200000, noon), row("B", "Pan Lid", 160000, noon), row("Bad", "Pan Lid", 9000000, noon), row("Old", "Cromi", 5000000, noon - 2 * 86400)]} for w in ("Zik", "laclac")]
+         "rows": [row("A", "Cromi", 1200000, noon), row("B", "Pan Lid", 160000, noon), row("Bad", "Pan Lid", 9000000, noon), row("Old", "Cromi", 5000000, noon - 2 * 86400)]} for w in ("Brann", "dopdop")]
 json.dump(docs, open(os.path.join(data, "inbox.json"), "w"))
 sent = []
 dc.post = lambda kind, content=None, embeds=None, **k: sent.append((kind, json.dumps(embeds, ensure_ascii=False))) or True

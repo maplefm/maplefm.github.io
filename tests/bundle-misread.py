@@ -12,7 +12,7 @@ for k, s in enumerate(["Ll", "Mm", "Nn", "Oo"]): row(s, 1, 170000 + k * 5000, k)
 # a cheap Etc item keeps its odd singles: worth under 10K each
 for k, s in enumerate(["Pp", "Qq", "Rr", "Ss", "Tt"]): rows.append({"s": s, "i": "Screw", "p": 2000, "q": 10, "t": now - 3600, "fs": now - 3600, "r": 1, "c": 1})
 rows.append({"s": "Uu", "i": "Screw", "p": 1500, "q": 1, "t": now - 3600, "fs": now - 3600, "r": 1, "c": 1})
-doc = [{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 60)), "src": "watcher-shop", "who": "Zik", "inbox": "aaaa", "day": "x", "u": 1, "rows": rows}]
+doc = [{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 60)), "src": "watcher-shop", "who": "Brann", "inbox": "aaaa", "day": "x", "u": 1, "rows": rows}]
 json.dump(doc, open(live + "/data/inbox.json", "w"))
 out = live + "/summary.json"
 r = subprocess.run([sys.executable, root + "/tools/snapshot.py", root, live, out], capture_output=True, text=True, timeout=600)

@@ -9,7 +9,7 @@ let file = { at: 1, items: [{ seller: "SomeName", channel: 5, room: 12, item: "W
   { seller: "Cheap", channel: 7, room: 4, item: "Bamboo Hat", price: 99999, seen: 1796000000, clean: null, read: null, statItem: false },
   { seller: "Old", channel: 8, room: 5, item: "Blue Sauna Robe", price: 5000000, seen: 1796000000 - 3700, clean: null, read: null, statItem: false }] };
 const fastRows = [{ s: "ReadNow", i: "Work Gloves", p: 900000, q: 1, t: 1796000100, x: { ATT: 4, SLOTS: 1 } }, { s: "SomeName", i: "Work Gloves", p: 2500000, q: 1, t: 1796000100, x: { SLOTS: 5 } }];
-const D1 = { prepare: (sql) => { const st = { bind: () => st, first: async () => null, run: async () => ({}), all: async () => ({ results: /FROM fast/.test(sql) ? fastRows.map((r) => ({ h: "abcd1234abcd1234", posted: Date.now(), nm: "Zik", row: JSON.stringify(Object.assign({}, r, { t: Math.floor(Date.now() / 1000) - 30 })) })) : [] }) }; return st; }, batch: async () => [] };
+const D1 = { prepare: (sql) => { const st = { bind: () => st, first: async () => null, run: async () => ({}), all: async () => ({ results: /FROM fast/.test(sql) ? fastRows.map((r) => ({ h: "abcd1234abcd1234", posted: Date.now(), nm: "Brann", row: JSON.stringify(Object.assign({}, r, { t: Math.floor(Date.now() / 1000) - 30 })) })) : [] }) }; return st; }, batch: async () => [] };
 const env = { INBOX_DB: D1 };
 globalThis.fetch = async (url) => /hunt\.json/.test(url) ? new Response(JSON.stringify(file)) : new Response("", { status: 404 });
 let r = await scanHunt(env, "Windia", { fresh: true, now: NOW }), j = await r.json();
