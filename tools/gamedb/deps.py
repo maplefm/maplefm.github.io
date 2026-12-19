@@ -117,6 +117,18 @@ def outputs(c):
         cat = f.get("category") or ""
         if cat.startswith("Equip"): o.setdefault(f"compare:{cat}", []).append((e, f.get("base_stats"), f.get("req_level"), f.get("weapon_stats")))
     for k in [k for k in o if k.startswith("compare:")]: o[k] = _h(sorted(map(str, o[k])))
+    # exact-stat equipment pricing (tools/equipprice on claude/equip-pricing): an equip's price lines depend on its
+    # name (the join key), its own facts (base stats, slots, requirements: the registry's ceiling and "clean") and the
+    # scroll table for its equipment type. Its NPC price doesn't change them.
+    sc = defaultdict(list)
+    for e in v.of("item"):
+        t = scroll_type(e)
+        if t and v.f.get(e, {}).get("scroll"): sc[t].append((e, v.f[e]["scroll"]))
+    for e in v.of("item"):
+        f = v.f.get(e, {})
+        if (f.get("category") or "").startswith("Equip"):
+            own = sorted((k, str(x)) for k, x in f.items() if k not in EQ_PRICE_IGNORES)
+            o[f"eqprice:{e}"] = _h([v.ents[e][1], own, sorted(map(str, sc.get(equip_type(e), [])))])
     pc = potion_cost(v)
     rev = {m: revenue(v, m) for m in v.of("mob")}
     for m in v.of("mob"):
@@ -142,6 +154,22 @@ def outputs(c):
         lv[(f.get("req_level") or 0) // 10].append((q, v.ents[q][1], f.get("reward_exp")))
     for b, qs in lv.items(): o[f"guide:level:{b * 10}"] = _h(sorted(map(str, qs)))
     return o
+
+
+EQ_PRICE_IGNORES = ("npc_sell_price",)
+
+
+def equip_type(e):
+    """1082000 -> 108 (gloves); 1302000 -> 130 (one-handed swords). None for anything that isn't a 7-digit equip id."""
+    g = e.split(":", 1)[1]
+    return int(g) // 10000 if g.isdigit() and len(g) == 7 and g[0] == "1" else None
+
+
+def scroll_type(e):
+    """the equipment type an equipment scroll is for: 2040804 -> 108, 2043005 -> 130. None otherwise."""
+    g = e.split(":", 1)[1]
+    if not (g.isdigit() and len(g) == 7 and g.startswith("204")): return None
+    return 100 + (int(g) // 100) % 100
 
 
 # ---------------------------------------------------------------- prediction
@@ -191,6 +219,11 @@ def affected(c0, c1, changes):
                 for _, d, _p in v.out[e]: A.add(f"page:{d}")
                 for _, s, _p in v.inn[e]: A.add(f"page:{s}")
             if t == "item":
+                if any(c.startswith("Equip") for c in cats(e)) and a not in EQ_PRICE_IGNORES: A.add(f"eqprice:{e}")
+                if scroll_type(e) and (k == "entity" or a in ("scroll", "name")):
+                    for v in vs:
+                        for x in v.of("item"):
+                            if equip_type(x) == scroll_type(e) and (v.f.get(x, {}).get("category") or "").startswith("Equip"): A.add(f"eqprice:{x}")
                 for what in (ITEM_ATTR.get(a, []) if k == "fact" else ["search", "scanner", "compare", "revenue_of_droppers", "potion"]):
                     if what in ("search", "scanner"): A.add(f"{what}:{e}")
                     if what == "compare":

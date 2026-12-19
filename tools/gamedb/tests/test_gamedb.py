@@ -432,6 +432,14 @@ class Dependencies(unittest.TestCase):
         self.assertIn("compare:Equip:One-Handed Sword", actual); self.assertIn("scanner:item:1302999", actual)
         self.assertIn("train:map:10009999", actual); self.assertIn("guide:level:50", actual)
 
+    def test_p6_equipment_reaches_exact_stat_prices(self):
+        actual, predicted = self._sound("dep-p6", sim.p6_equipment)
+        for e in ("item:1302000", "item:1002000"): self.assertIn(f"eqprice:{e}", actual)
+        self.assertTrue(any(k.startswith("eqprice:item:109") for k in actual), "a renamed shield must reach its price lines (name is the join key)")
+        swords = {k for k in actual if k.startswith("eqprice:item:130")}
+        self.assertGreater(len(swords), 1, "a new one-handed-sword scroll must reach every one-handed sword's price lines")
+        self.assertFalse(any(k.startswith("eqprice:item:108") for k in actual), "a sword scroll must not touch gloves")
+
     def test_p3_removals_sound(self):
         actual, predicted = self._sound("dep-p3", sim.p3_removals)
         self.assertIn("search:item:1302000", actual)

@@ -51,6 +51,11 @@ FAULTS = [
      "test_layers.ChangeList.test_count_mismatch_fetches_everything"),
     ("F26 neighbour pages not followed", lambda: setattr(deps, "affected", _no_neighbours(deps.affected)),
      "Dependencies.test_neighbour_rename_reaches_pages"),
+    # Cycle 5: exact-stat equipment prices (eqprice:) as a dependent feature
+    ("F27 equipment price lines not followed", lambda: setattr(deps, "affected", _drop_prefix(deps.affected, "eqprice:")),
+     "Dependencies.test_p6_equipment_reaches_exact_stat_prices"),
+    ("F28 scroll table ignored for equipment prices", lambda: setattr(deps, "scroll_type", lambda e: None),
+     "Dependencies.test_p6_equipment_reaches_exact_stat_prices"),
 ]
 
 

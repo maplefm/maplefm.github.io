@@ -32,6 +32,20 @@ def p1_balance(man, recs):
     return R, ["Blue Mushroom", "Orange Mushroom", "Power Strike", B["item:4000001"]["name"], "Henesys Hunting Ground I"]
 
 
+def p6_equipment(man, recs):
+    """equipment changes for the exact-stat price engine: a weapon's attack, a hat's level requirement, a new
+    one-handed-sword scroll, and a renamed shield"""
+    R = copy.deepcopy(recs); B = _by(R)
+    B["item:1302000"]["f"]["weapon_stats"] = dict(B["item:1302000"]["f"]["weapon_stats"], att=B["item:1302000"]["f"]["weapon_stats"]["att"] + 1)
+    B["item:1002000"]["f"]["req_level"] = (B["item:1002000"]["f"].get("req_level") or 0) + 2
+    R.append({"id": "item:2043099", "type": "item", "game_id": 2043099, "name": "Test Scroll for One-Handed Sword for ATT", "e": [],
+              "f": {"name": "Test Scroll for One-Handed Sword for ATT", "category": "Consume:Scroll", "cash": False,
+                    "scroll": {"success_pct": 60, "adds": {"ATT": 2}}}})
+    sh = sorted(r["id"] for r in R if r["f"].get("category") == "Equip:Shield" and r["name"] != "Pan Lid")[0]
+    old = B[sh]["name"]; B[sh]["name"] = B[sh]["f"]["name"] = old + " (renamed)"
+    return R, ["Sword", "Brown Skullcap", "Test Scroll for One-Handed Sword for ATT", old]
+
+
 def p2_content(man, recs):
     """additions: a weapon, a monster, a map where it spawns (with a portal-less spawn edge), a quest"""
     R = copy.deepcopy(recs)
