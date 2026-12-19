@@ -75,17 +75,31 @@ with _m.patch("json.load", lambda *a, **k: {"patches": [dict(P, items={"Setup:Fu
     added = ns["patch_items"](rows, kinds)
 ok("a name the game files hold with a curly apostrophe gets no stand-in", "Zelya's Bronze Statue" not in added and "Winter Snow Globe" in added and "Manhole Cover" in added and sum(1 for r in rows if "Bronze Statue" in r[0]) == 1, added)
 ok("the patch record no longer lists Zelya's statues as missing items", not [n for v in P["items"].values() for n in v if "Statue" in n])
-# Dec 15 2026: every game id in the patch record says where it stands. None is confirmed by the game files yet, so each
-# is either accepted by the owner or marked provisional, never both and never neither.
+# Dec 15 2026: every game id in the patch record says where it stands, accepted or provisional, never both and never neither.
+# Dec 19 2026: the v3.1.0 client files confirm all seven exactly; the owner accepted them.
 ids = P.get("equipment_ids") or {}
 with_id = sorted(n for n, e in P["equipment"].items() if e.get("id"))
 ok("every new item that carries a game id is listed as accepted or provisional, once", sorted(ids.get("accepted", []) + ids.get("provisional", [])) == with_id and not set(ids.get("accepted", [])) & set(ids.get("provisional", [])), with_id)
 ok("a provisional id is marked on its own entry too, and only there", sorted(n for n, e in P["equipment"].items() if e.get("id_provisional")) == sorted(ids.get("provisional", [])))
-ok("all seven new ids are provisional and none is listed as accepted (owner, Dec 15 2026)", len(ids.get("provisional", [])) == 7 and ids.get("accepted") == [] and all(P["equipment"][n].get("id_provisional") is True for n in with_id))
-ok("Heavenpiercer and Bardiche are provisional like the rest", {"Heavenpiercer", "Bardiche"} <= set(ids.get("provisional", [])))
-ok("the note says what a wrong id can and cannot do, and how to withdraw one", "cannot put a price on another item" in ids.get("provisional_note", "") and "delete its id line" in ids.get("provisional_note", ""))
-ok("the record says no independent source confirms these ids", "no independent source" in ids.get("source", ""))
+ok("all seven new ids are accepted and none is provisional (owner, Dec 19 2026)", len(ids.get("accepted", [])) == 7 and ids.get("provisional") == [] and not any(P["equipment"][n].get("id_provisional") for n in with_id))
+SEVEN = {"Manhole Cover": 1092023, "Kaiser": 1312013, "Iron Truncheon": 1322027, "Bardiche": 1412010, "Spiked Mace": 1422010, "Heavenpiercer": 1432010, "Ascetic Path": 1442013}
+ok("the seven accepted ids are the ones the client files confirmed", {n: P["equipment"][n]["id"] for n in ids.get("accepted", [])} == SEVEN)
+ok("the note says what a wrong id can and cannot do, and how to withdraw one", "cannot put a price on another item" in ids.get("accepted_note", "") and "delete its id line" in ids.get("accepted_note", ""))
+ok("the record names the evidence: the v3.1.0 client files", "v3.1.0 client files" in ids.get("source", "") and "v3.1.0 client files" in ids.get("accepted_note", ""))
 wf = open(os.path.join(ROOT, ".github", "workflows", "itemdb.yml")).read() if "ROOT" in globals() else open(".github/workflows/itemdb.yml").read()
 ok("the item list rebuilds when the patch record changes", "tools/gamepatch.json" in wf.split("workflow_dispatch")[0] or "tools/gamepatch.json" in wf)
+# Dec 19 2026: patch items whose game id the v3.1.0 client files give by exact name carry that id, not a name-only stand-in.
+iid = P.get("item_ids") or {}
+CLIENT = {"Hot Chocolate": 2020032, "Snowman Transformation": 2210008, "Magic Christmas Socks": 4031254, "Winter Snow Globe": 3000096, "Blessing of the Shining Flower": 2002015}
+ok("client-file ids recorded for the patch's new items", all((iid.get(n) or {}).get("id") == v for n, v in CLIENT.items()) and len(iid) >= 28, {n: (iid.get(n) or {}).get("id") for n in CLIENT})
+ok("each such id is an exact-name match and says so", all("exact name match" in (e.get("note") or "") for n, e in iid.items() if "v3.1.0 client files" in (e.get("note") or "")))
+ok("the misspelled Gift Box stand-ins are gone (the real items are the Giftboxes 3992035-3992037)", not [n for v in P["items"].values() for n in v if n.endswith("Gift Box") and "Ribboned" in n])
+rows2, kinds2 = [["Red-Ribboned Giftbox", 3992035, 0, 0, 0, 0, 0]], ["Use:Other"]
+with _m.patch("json.load", lambda *a, **k: {"patches": [P]}):
+    added2 = ns["patch_items"](rows2, kinds2)
+hc = [r for r in rows2 if r[0] == "Hot Chocolate"]
+ok("the rebuilt list gives Hot Chocolate its game id and adds no Gift Box ghost", hc and hc[0][1] == 2020032 and not [r for r in rows2 if "Ribboned Gift Box" in r[0]], hc)
+ok("the game's spelling Maplemas Light Bulb Tree replaces the patch notes' Lightbulb", (iid.get("Maplemas Light Bulb Tree") or {}).get("id") == 3000100 and not [r for r in rows2 if r[0] == "Maplemas Lightbulb Tree"])
+ok("an item named in both the id list and the patch's item list is added once, with its id", all(sum(1 for r in rows2 if r[0] == n) == 1 and [r for r in rows2 if r[0] == n][0][1] == e["id"] for n, e in iid.items()))
 print(f"\n{'all passed' if not fails else str(len(fails)) + ' failed'}")
 sys.exit(1 if fails else 0)

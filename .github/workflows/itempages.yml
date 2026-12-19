@@ -39,6 +39,9 @@ jobs:
           # Zenith's prices go on every item page and on /zenith/ (Dec 4 2026); a missing copy builds Windia only
           cp /tmp/live/data/summary-zenith-public.json /tmp/summary-zenith.json || echo '{}' > /tmp/summary-zenith.json
           python3 tools/itempages.py /tmp/summary.json . /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith.json
+          # Cycle 7 QA schedule (owner approved H10/M14): the pages just built, read back against the summary that built them.
+          # Report only: it prints what disagrees and never stops the build (these daily PRs merge without Smoke).
+          python3 tools/xsurfacecheck.py /tmp/summary.json . --zenith /tmp/summary-zenith.json --out /tmp/xsurface-report.json || echo "cross-surface check (report only) exit $?"
           python3 tools/recap.py /tmp/summary.json . /tmp/recap.json
           # the stars and arrows page: its luxury price line is baked in, so it is rebuilt with the rest
           python3 builds/tools/starspage.py || echo 'stars page kept'
