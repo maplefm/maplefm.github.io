@@ -11,7 +11,9 @@ try { E.calFromRuns(JSON.parse(fs.readFileSync(path.join(path.join(__dirname, ".
 
 // the builds the site ranks: 1st jobs under 30, every 2nd job from 30, the three thief builds, then the hybrids
 const BUILDS = [
-  ["Beginner", "Beginner", null, 1, 9],
+  // Beginners: the normal list leaves Maple Island out (once you sail you can't come back, and we don't know who has);
+  // the island's own list is a separate key for players still there (classic-dmg.js rankMaps, o.island)
+  ["Beginner", "Beginner", null, 1, 9], ["Beginner (Maple Island)", "Beginner", null, 1, 15, { island: true }],
   ["Warrior", "Warrior", null, 10, 29], ["Magician", "Magician", null, 10, 29], ["Bowman", "Bowman", null, 10, 29],
   ["Thief (claw)", "Thief", "assassin", 10, 29], ["Thief (dagger)", "Thief", "bandit", 10, 29],
   ["Fighter", "Fighter", null, 30, 100], ["Page", "Page", null, 30, 100], ["Spearman", "Spearman", null, 30, 100],
@@ -26,10 +28,11 @@ const BUILDS = [
   ["Magician (LUK)", "Magician", "lukmage", 10, 29], ["LUK Fire Poison Wizard", "Fire Poison Wizard", "lukmage", 30, 100], ["LUK Ice Lightning Wizard", "Ice Lightning Wizard", "lukmage", 30, 100], ["LUK Cleric", "Cleric", "lukmage", 30, 100],
 ];
 const out = { built: new Date().toISOString().slice(0, 10), bar: { hit: E.HIT_BAR, kill: E.KILL_BAR }, builds: {} };
-for (const [key, job, type, lo, hi] of BUILDS) {
+for (const [key, job, type, lo, hi, opt] of BUILDS) {
   const per = (out.builds[key] = { job, type, levels: {} });
+  if (opt && opt.island) per.island = true;
   for (let L = lo; L <= hi; L++) {
-    const b = E.typical(job, L, type), r = E.rankMaps(b, W);
+    const b = E.typical(job, L, type), r = E.rankMaps(b, W, opt);
     const atk = (E.attacks(b).sort((x, y) => y.avgHit * y.lines / y.ms - x.avgHit * x.lines / x.ms)[0] || {}).name || "";
     per.levels[L] = { atk, swap: b.swap || null, top: r.fit.slice(0, 5).map((h) => [h.pg, Math.round(h.eph), Math.round(h.kph), E.why(h)]) };
     if (PRINT && (L % 5 === 0 || L === lo)) console.log(key.padEnd(22), String(L).padStart(3), atk.padEnd(14), r.fit.slice(0, 3).map((h) => `${h.pg} ${Math.round(h.eph / 1000)}K`).join(" | ") || "NOTHING FITS");
