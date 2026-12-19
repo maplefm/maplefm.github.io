@@ -15,6 +15,7 @@ Three checks:
   3. --path DIR: every file under DIR, none at all (a review package, downloaded logs or diagnostics before they go out).
 Run: python3 tests/fixture-names.py          (exit 1 on a hit, or if the list or the base could not be read)
      python3 tests/fixture-names.py --path DIR
+     FIXTURE_BASE=<commit> python3 tests/fixture-names.py   (compare with another base)
 """
 import json, os, re, subprocess, sys, urllib.request
 
@@ -159,8 +160,8 @@ ok("no real scanner name or install tag in %d test files (%d names, %d tags chec
 
 # the rest of the public code, against the base
 pub = [f for f in tracked if not f.startswith(("tests/", "data/")) and re.search(TEXT, f)]
-ref = ("origin/" + os.environ["GITHUB_BASE_REF"]) if os.environ.get("GITHUB_BASE_REF") else ("HEAD~1" if os.environ.get("GITHUB_ACTIONS") else "origin/main")
-if os.environ.get("GITHUB_ACTIONS"):
+ref = os.environ.get("FIXTURE_BASE") or (("origin/" + os.environ["GITHUB_BASE_REF"]) if os.environ.get("GITHUB_BASE_REF") else ("HEAD~1" if os.environ.get("GITHUB_ACTIONS") else "origin/main"))
+if os.environ.get("GITHUB_ACTIONS") and not os.environ.get("FIXTURE_BASE"):
     if os.environ.get("GITHUB_BASE_REF"):
         subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--depth=1", "origin", os.environ["GITHUB_BASE_REF"] + ":refs/remotes/origin/" + os.environ["GITHUB_BASE_REF"]], capture_output=True, timeout=300)
     else:
