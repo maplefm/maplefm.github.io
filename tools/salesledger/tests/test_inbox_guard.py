@@ -240,6 +240,32 @@ class UploadIds(unittest.TestCase):
         self.assertEqual(len(a), 1); self.assertNotEqual(a, b)
         self.assertEqual(a, self.ids(upload(S1, FIX * 1000, FIX + 99, [sale("A", FIX)], at=FIX - 30)))   # resent: same id
 
+    def test_reused_key_end_to_end(self):
+        """two different uploads under one (scanner, seq), same millisecond (the Worker's partner posts), single-part and
+        2-part with parts interleaved, then the same posts resent: real inbox.main, the ledger on. Every sale once."""
+        work = tempfile.mkdtemp(prefix="inbox-reused-"); os.makedirs(os.path.join(work, "arch"))
+        try:
+            led = os.path.join(work, "ledger")
+            env = {k: x for k, x in os.environ.items() if not k.startswith("SALES_LEDGER")}
+            env.update(SALES_LEDGER_DIR=led, SALES_LEDGER_SALT="synthetic-salt")
+            T = FIX - 300
+            a, b = upload(S1, T * 1000, T, [sale("A", T - 20)]), upload(S1, T * 1000, T, [sale("B", T - 20)])
+            c, d = upload(S1, T * 1000 + 1, T, [sale("C", T - 10)], parts=2), upload(S1, T * 1000 + 1, T, [sale("D", T - 10)], parts=2)
+            logs = []
+            for p, held in enumerate([a + b + [c[0], d[0], c[1], d[1]],
+                                      a + b + [c[0], d[0], c[1], d[1]] + upload(S1, T * 1000, T + 200, [sale("A", T - 20)], at=T - 30) + [d[1], c[0]]]):
+                json.dump(held, open(os.path.join(work, "posts.json"), "w"))
+                r = subprocess.run([sys.executable, "-c", DRIVER, TOOLS, work, "on", str(FIX + 600 * p)], env=env, capture_output=True, text=True, timeout=300)
+                self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+                logs.append([l for l in r.stdout.splitlines() if l.startswith("sales ledger")][0])
+            from salesledger import ledger
+            evs = ledger.read(led, "Windia")
+            self.assertEqual(sorted(chr(e["p"] - 1_000_000) for e in evs), ["A", "B", "C", "D"])
+            self.assertRegex(logs[0], r"^sales ledger: 4 rows fed, 4 new sales, 0 rows from uploads already read, 4 uploads checkpointed$")
+            self.assertRegex(logs[1], r"^sales ledger: 0 rows fed, 0 new sales, 4 rows from uploads already read, 0 uploads checkpointed$")
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
     def test_incomplete_multipart_upload_has_no_id_yet(self):
         self.assertEqual(self.ids(upload(S1, FIX * 1000, FIX, [sale("A", FIX)], parts=3, only={0, 2})), [])
         self.assertEqual(len(self.ids(upload(S1, FIX * 1000, FIX, [sale("A", FIX)], parts=3))), 1)
