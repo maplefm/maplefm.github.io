@@ -1,0 +1,43 @@
+name: "Verify emergency preservation copy (M9, owner approved Dec 19 2026, read-only)"
+# Independent check of the encrypted raw-post copy on the private archive branch claude/project-thread-h1hksf.
+# Runs only when this branch is pushed with a change to this file or .github/verifycopy/. Read-only everywhere:
+# a depth-1 clone of the archive branch (never pushed to), and a sample of Worker pages read with after >= 1 (the
+# read-only pull; after=0, which marks and deletes, is never called). The log prints aggregate counts only.
+on:
+  push:
+    branches: [claude/project-thread-qmew2p]
+    paths: [".github/workflows/verify-preservation-copy.yml", ".github/verifycopy/**"]
+permissions:
+  contents: read
+concurrency:
+  group: verify-preservation-copy
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Encryption library
+        run: pip install -q cryptography==44.0.0
+      - name: Planted faults on a made-up copy (test key only) must all be caught
+        run: bash .github/verifycopy/faults.sh
+      - name: Clone the copy (read-only, depth 1)
+        env:
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: |
+          git clone -q --depth 1 --single-branch -b claude/project-thread-h1hksf "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/copy
+          git -C /tmp/copy log -1 --format='copy commit %h %cI'
+      - name: Verify every file, decrypt, decompress, parse, recount, and compare a Worker sample
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          SAMPLE_PAGES: "12"
+          EXPECT_DAYS: "16"
+          REQUIRE_COUNTS: "1"
+          REQUIRE_WORKER: "1"
+          MIN_COMPARED: "1000"
+        run: python3 .github/verifycopy/verify_copy.py /tmp/copy
+      - name: Remove the clone
+        if: always()
+        run: rm -rf /tmp/copy /tmp/verify-summary.json
