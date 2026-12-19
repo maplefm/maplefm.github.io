@@ -7,13 +7,27 @@ ask, the cheapest ask, how many copies are up now, seller counts and anything el
 
 It is also built only from rows that are past the members' head start: a listing first seen less than HOLD_S ago (and
 not seen sold) is left out before pricing, so a held deal's price, count or existence never reaches the public copy.
+
+Version 2 (Cycle 7, reviewer finding J). Version 1 kept each stat value's pooled middle ("9 ATT: 30.5M from 6 sales") and
+dropped the exact lines, so a card could not tell that the six sales were two different goods (0 slots left near 20M,
+2 slots left near 41M) and showed 30.5M as if it were one exact price. Version 2:
+- carries every exact line (items[name].lines): its key (thread 04's variant_key, or the engine's own key in the same
+  form), what it is (slots left, condition, priced stats) and its own evidence. Only a line with nothing unknown is
+  exact, and only an exact line with enough sales has an estimate;
+- keeps the per-stat tables, but each row says whether its sales are one exact line (exact_line) or several / not
+  fully read (pooled). A pooled row has NO estimate: the pooled middle is never published, only its sale range, and
+  it names the lines (line_keys) whose own prices the reader shows instead;
+- tags each item with sv: 2, because a summary row's "ex" field travels without the file's schema line, and a reader
+  that does not know version 2 must not use it.
+Version 1 readers are refused (a stat row's estimate changed meaning), so nothing silently reads 2 as 1.
 """
 import datetime
 import engine
 
-SCHEMA_PUBLIC = "equipprice.public/1"
+SCHEMA_PUBLIC = "equipprice.public/2"
+ITEM_SV = 2                # each public item carries sv: 2 (see above)
 HOLD_S = 10 * 60          # assets/board.js: HOLD = 10 * 6e4 (members see deals 10 minutes before everyone else)
-READS = {"equipprice": 1, "equipprice.public": 1}   # the major versions this code understands
+READS = {"equipprice": 1, "equipprice.public": 2}   # the major versions this code understands
 
 
 def read_schema(doc):
@@ -32,11 +46,79 @@ def _day(t):
     return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%d") if t else None
 
 
-def _value(e):
-    o = {"value": e["value"], "basis": e["basis"], "estimate": e["estimate"] if e["basis"] == "sold" else None,
-         "sales": e["sales"], "last_seen_day": _day(e.get("last_seen")), "confidence": e.get("confidence", "insufficient evidence")}
+def parse_key(key):
+    """'1082000|enhanced|slots_left=2|ATT=9,MATT=0' -> {condition, slots_left (int or None), stats {k: int or None}}.
+    '?' (not read) becomes None. None when the key is not in that form."""
+    try:
+        _, cond, sl, st = str(key).split("|", 3)
+        sl = sl.split("=", 1)[1]
+        stats = {}
+        for kv in filter(None, st.split(",")):
+            k, v = kv.split("=", 1)
+            stats[k] = None if v == "?" else int(v)
+        return {"condition": None if cond == "?" else cond, "slots_left": None if sl == "?" else int(sl), "stats": stats}
+    except (ValueError, IndexError):
+        return None
+
+
+def line_is_exact(e):
+    """an exact line: the engine calls it exact and nothing in its key is unknown (thread 04, finding J section 2)"""
+    k = e.get("key")
+    if not k or e.get("comparison") != "exact" or "?" in str(k) or parse_key(k) is None: return False
+    # thread 04 (Cycle 7): an item without a game id (id part 0 or empty) can't be told from another id-less item
+    return str(k).split("|", 1)[0] not in ("", "0")
+
+
+def _evidence(e, exact):
+    """the public part of one piece of evidence. An estimate only for an exact, sold line."""
+    o = {"basis": e["basis"], "estimate": e["estimate"] if e["basis"] == "sold" and exact else None,
+         "sales": e["sales"], "last_seen_day": _day(e.get("last_seen")), "last_sale_day": _day(e.get("last_sale")),
+         "confidence": e.get("confidence", "insufficient evidence") if exact else "insufficient evidence"}
     if e["basis"] == "sold": o.update(sold_low=e.get("sold_low"), sold_high=e.get("sold_high"))
     if e["basis"] == "few sales": o["sales_seen"] = list(e.get("sales_seen") or [])
+    return o
+
+
+def _line(e):
+    exact = line_is_exact(e)
+    pk = parse_key(e.get("key")) or {"condition": None, "slots_left": None, "stats": {}}
+    o = {"key": e.get("key"), "label": e.get("label"), "exact": exact,
+         "comparison": "exact" if exact else "not exact: " + ("slots left, condition or a priced stat was not read" if e.get("key") else "no exact key"),
+         "slots_left": pk["slots_left"], "condition": pk["condition"], "stats": pk["stats"]}
+    o.update(_evidence(e, exact))
+    return o
+
+
+def _stat_of(line, k, base):
+    """this line's value of stat k, or None when the line's identity does not fix it (k is not part of the key)"""
+    st = line["stats"]
+    if k in st: return st[k]
+    # the engine's own key lists only stats that differ from the base, and covers every PRIMARY stat
+    if line["key"] and line.get("_engine") and k in engine.PRIMARY: return (base or {}).get(k) or 0
+    return None
+
+
+def _value(e, k, lines, base):
+    """one row of the per-stat table (all copies with this value of stat k). It is exact only when every sale in it
+    belongs to one exact line whose identity includes this stat; then its estimate IS that line's estimate. Otherwise it
+    is pooled: no estimate, the sale range, and the lines to show instead."""
+    keys = e.get("sale_line_keys")
+    by = {ln["key"]: ln for ln in lines}
+    mine = sorted(ln["key"] for ln in lines if _stat_of(ln, k, base) == e["value"])
+    one = by.get(keys[0]) if keys is not None and len(keys) == 1 and not e.get("sales_without_line") else None
+    exact_line = one["key"] if one and one["exact"] and _stat_of(one, k, base) == e["value"] else None
+    pooled = bool(e["sales"]) and exact_line is None
+    o = {"value": e["value"], "comparison": "stat only", "sale_lines": e.get("sale_lines", 0), "exact_line": exact_line,
+         "pooled": pooled, "line_keys": sorted(set(mine) | set(keys or []))}
+    if exact_line:
+        o.update(_evidence(e, True)); o["estimate"] = one["estimate"]; o["confidence"] = one["confidence"]
+    else:
+        o.update(_evidence(e, False))
+        if pooled:
+            o["why"] = ("its sales are " + str(len(keys)) + " different exact lines" if keys and len(keys) > 1 else
+                        "some of its sales were not fully read" if e.get("sales_without_line") or not keys else
+                        "its sales are one line that is not exact" if one and not one["exact"] else
+                        "this stat is not part of the item's exact identity")
     return o
 
 
@@ -44,8 +126,16 @@ def public_view(doc):
     read_schema(doc)
     items = {}
     for name, it in (doc.get("items") or {}).items():
-        stats = {k: [_value(e) for e in s["values"]] for k, s in (it.get("stats") or {}).items()}
-        items[name] = {"kind": it.get("kind"), "stats": stats, "unread": it.get("unread", 0)}
+        engine_keys = it.get("line_source") == "engine"
+        lines = []
+        for e in it.get("lines") or []:
+            ln = _line(e)
+            if engine_keys: ln["_engine"] = True
+            lines.append(ln)
+        base = it.get("base") or {}
+        stats = {k: [_value(e, k, lines, base) for e in s["values"]] for k, s in (it.get("stats") or {}).items()}
+        for ln in lines: ln.pop("_engine", None)
+        items[name] = {"sv": ITEM_SV, "kind": it.get("kind"), "lines": lines, "stats": stats, "unread": it.get("unread", 0)}
     return {"schema": SCHEMA_PUBLIC, "world": doc.get("world"), "built_day": _day(doc.get("built_at")),
             "window_days": doc.get("window_days"), "rules": doc.get("rules"), "items": items}
 

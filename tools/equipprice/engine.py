@@ -249,14 +249,14 @@ def price_item(listings, info, now, window_d=WINDOW_D):
             if k in r["stats"]: vals.setdefault(r["stats"][k], []).append(r)
         if len(vals) < 2 and not any(v != info["base"].get(k, 0) for v in vals): continue   # nothing varies
         out["stats"][k] = {"comparison": STAT_ONLY,
-                           "values": [_mixed(dict(evidence(vals[v], now, window_d), value=v, neighbours=_neighbours(vals, v, now, window_d)), vals[v], now, window_d)
+                           "values": [_mixed(dict(evidence(vals[v], now, window_d), value=v, neighbours=_neighbours(vals, v, now, window_d)), vals[v], now, window_d, info)
                                       for v in sorted(vals)]}
     # exact lines: the full set of stats that differ from the item's base (a 9 ATT, 2 Crit glove is one line)
     lines = {}
     if any("variant" in r for r in ok):
         for r in ok:
             if "variant" in r: lines.setdefault(r["variant"], []).append(r)
-        out["lines"] = [dict(evidence(L, now, window_d), variant_key=key, label=_variant_label(key, info),
+        out["lines"] = [dict(evidence(L, now, window_d), variant_key=key, key=key, label=_variant_label(key, info),
                              comparison="exact" if "?" not in key else "exact where read; some parts unknown")
                         for key, L in sorted(lines.items(), key=lambda kv: -len(kv[1]))]
         out["line_source"] = "equip_registry.classify"
@@ -264,7 +264,7 @@ def price_item(listings, info, now, window_d=WINDOW_D):
         for r in ok:
             k = line_key(r, info)
             if k: lines.setdefault(k, []).append(r)
-        out["lines"] = [dict(evidence(L, now, window_d), line=[{"stat": k, "value": v} for k, v in st], slots_left=sl, condition=cond,
+        out["lines"] = [dict(evidence(L, now, window_d), key=_engine_key(info, st, sl, cond), line=[{"stat": k, "value": v} for k, v in st], slots_left=sl, condition=cond,
                              label=(", ".join(f"{v} {k}" for k, v in st) or "base stats") + f" · {cond} · {sl} slots left",
                              comparison="exact" if cond != "condition unknown" else "exact where read; condition unknown")
                         for (st, sl, cond), L in sorted(lines.items(), key=lambda kv: (-len(kv[1]), str(kv[0])))]
@@ -290,13 +290,34 @@ def _line_of(r):
     return (json.dumps(r["stats"], sort_keys=True), r["slots"], r["up"] == 0 if r["up"] is not None else None)
 
 
-def _mixed(e, L, now, window_d):
+def _engine_key(info, st, sl, cond):
+    """the engine's own exact-line key, written like thread 04's variant_key so one reader handles both:
+    '<id>|<condition>|slots_left=<n>|ATT=9,...'. Only stats that differ from the item's base are listed (a missing stat
+    is the base value). A condition the engine could not tell is '?', which makes the line not exact (finding J)."""
+    c = cond if cond in ("clean", "enhanced") else "?"
+    return f"{info.get('id', '')}|{c}|slots_left={sl if sl is not None else '?'}|" + ",".join(f"{k}={v}" for k, v in st)
+
+
+def _line_id(r, info):
+    """the key of the exact line a listing belongs to (the same string as that line's "key"), or None when it has none"""
+    k = line_key(r, info)
+    if k is None or isinstance(k, str): return k
+    return _engine_key(info, *k)
+
+
+def _mixed(e, L, now, window_d, info=None):
     """a stat-value row whose sales come from more than one exact line (say 9 ATT with 0 and with 2 slots left) is a
     broader comparison: it says how many lines its sales mix, and its confidence is never above "limited"; the exact
-    lines carry the exact prices"""
+    lines carry the exact prices. Finding J (Cycle 7): it also names those lines (sale_line_keys) and counts the sales
+    that belong to no exact line (sales_without_line), so the public copy can keep the lines apart"""
     lo = now - window_d * DAY
-    n = len({_line_of(r) for r in L if r["sold"] and r["t"] >= lo})
+    sold = [r for r in L if r["sold"] and r["t"] >= lo]
+    n = len({_line_of(r) for r in sold})
     e["sale_lines"] = n; e["comparison"] = STAT_ONLY
+    if info is not None:
+        ids = [_line_id(r, info) for r in sold]
+        e["sale_line_keys"] = sorted({k for k in ids if k is not None})
+        e["sales_without_line"] = sum(1 for k in ids if k is None)
     if n > 1 and e.get("basis") == "sold" and e.get("confidence") in ("high", "moderate"): e["confidence"] = "limited"
     return e
 

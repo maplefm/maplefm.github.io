@@ -35,8 +35,8 @@ F = [
     ("F17 cheapest ask in the public copy", "public.py", '"sales": e["sales"],', '"sales": e["sales"], "cheapest_now": e.get("cheapest_now"),', "test_member_only_fields_dropped"),
     ("F18 head start ignored", "public.py", 'if r.get("so") or fs <= now - hold_s: yield r', 'yield r', "test_held_deal_never_public"),
     ("F19 a new major version accepted", "public.py", 'if major != READS[fam]:', 'if major < READS[fam]:', "test_minor_ok_major_refused"),
-    ("F20 one sale shown as the public estimate", "public.py", '"estimate": e["estimate"] if e["basis"] == "sold" else None',
-     '"estimate": e["estimate"] if e["basis"] == "sold" else (e.get("sales_seen") or [None])[0]', "test_member_only_fields_dropped"),
+    ("F20 one sale shown as the public estimate", "public.py", '"estimate": e["estimate"] if e["basis"] == "sold" and exact else None',
+     '"estimate": e["estimate"] if e["basis"] == "sold" and exact else (e.get("sales_seen") or [None])[0]', "test_member_only_fields_dropped"),
     ("F21 fresh sales held back like deals", "public.py", 'if r.get("so") or fs <= now - hold_s: yield r', 'if fs <= now - hold_s: yield r', "test_a_sold_held_copy_is_a_sale_not_a_hold"),
     # Cycle 6: review findings B-F, the shared rules, and the browser copy (assets/equip-evidence.js)
     ("F22 an unknown seller counts as a second seller", "engine.py", 'sellers_sold = {r["seller"] for r in sold_rows if r["seller"]}',
@@ -57,11 +57,25 @@ F = [
      '    if not any(c.isalnum() for c in s) or s in PLACEHOLDER_SELLERS: return None\n', '', "test_17_C__thread_01_s_case__Alpha____and_unknown_give_no_estimate"),
     ("F32 site copy: a placeholder seller counts as a person", "../../assets/equip-evidence.js",
      '    if (!/[\\p{L}\\p{N}]/u.test(n) || PLACEHOLDER_SELLERS.indexOf(n) >= 0) return null;\n', '', "vectors.cjs"),
+    # Cycle 7, reviewer finding J (tests/test_finding_j.py): exact lines must survive into the public copy
+    ("F33 pooled middle published as the stat row's estimate", "public.py", "        o.update(_evidence(e, False))\n        if pooled:",
+     "        o.update(_evidence(e, True))\n        if pooled:", "test_pooled_row_has_no_estimate_and_names_both_lines"),
+    ("F34 exact lines dropped from the public copy (version 1 shape)", "public.py", '"lines": lines, "stats": stats', '"lines": [], "stats": stats',
+     "test_two_exact_lines_survive_with_their_own_prices"),
+    ("F35 a line with an unread part called exact", "public.py", 'if not k or e.get("comparison") != "exact" or "?" in str(k) or parse_key(k) is None: return False',
+     'if not k or parse_key(k) is None: return False', "test_condition_not_known_is_not_exact_without_the_registry"),
+    ("F36 one sale line taken as exact although other sales had no line", "public.py",
+     'one = by.get(keys[0]) if keys is not None and len(keys) == 1 and not e.get("sales_without_line") else None',
+     'one = by.get(keys[0]) if keys else None', "test_slots_not_read_never_pooled_and_never_exact"),
+    ("F37 the engine stops naming each sale's line", "engine.py", 'e["sale_line_keys"] = sorted({k for k in ids if k is not None})',
+     'e["sale_line_keys"] = sorted({k for k in ids if k is not None})[:1]', "test_pooled_row_has_no_estimate_and_names_both_lines"),
+    ("F38 an id-less key called exact", "public.py", 'return str(k).split("|", 1)[0] not in ("", "0")', 'return True',
+     "test_a_key_without_a_game_id_is_never_exact"),
 ]
 F = [f for f in F if f[4] is not None]   # F6 and F11 were placeholders that change no behaviour; not counted
 
 def run(tmp):
-    r = subprocess.run([sys.executable, "-m", "unittest", "-v", "tests.test_engine", "tests.test_contract", "tests.test_vectors"], cwd=tmp, capture_output=True, text=True, timeout=300)
+    r = subprocess.run([sys.executable, "-m", "unittest", "-v", "tests.test_engine", "tests.test_contract", "tests.test_vectors", "tests.test_finding_j"], cwd=tmp, capture_output=True, text=True, timeout=300)
     fails = re.findall(r"^FAIL: (test_\w+)", r.stderr, re.M); errs = re.findall(r"^ERROR: (test_\w+)", r.stderr, re.M)
     j = subprocess.run(["node", "tests/vectors.cjs"], cwd=tmp, capture_output=True, text=True, timeout=120)
     if j.returncode == 1 and re.search(r"^FAIL ", j.stdout, re.M): fails.append("vectors.cjs")      # a case disagreed
