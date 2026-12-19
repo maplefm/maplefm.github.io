@@ -591,6 +591,255 @@
    }
   },
   {
+   "name": "B: a control character between words counts as a space on both sides",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 20000000,
+     "q": 1,
+     "so": true,
+     "t": 1799992800,
+     "fs": 1799989200,
+     "s": "Syn E",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 21000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "Syn\u001fE",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 22000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "syn  e",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "few sales",
+     "estimate": null,
+     "sale_sellers": 1
+    }
+   }
+  },
+  {
+   "name": "B: no-break and wide spaces count as spaces",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 20000000,
+     "q": 1,
+     "so": true,
+     "t": 1799992800,
+     "fs": 1799989200,
+     "s": "Seller\u00a0A",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 21000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "Seller\u3000A",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 22000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "seller a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "few sales",
+     "estimate": null,
+     "sale_sellers": 1
+    }
+   }
+  },
+  {
+   "name": "B: full-width letters are the same seller (NFKC)",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 20000000,
+     "q": 1,
+     "so": true,
+     "t": 1799992800,
+     "fs": 1799989200,
+     "s": "\uff33\uff25\uff2c\uff2c\uff25\uff32",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 21000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "seller",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 22000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "Seller",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "few sales",
+     "estimate": null,
+     "sale_sellers": 1
+    }
+   }
+  },
+  {
+   "name": "B: sharp s and SS are one seller on both sides",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 20000000,
+     "q": 1,
+     "so": true,
+     "t": 1799992800,
+     "fs": 1799989200,
+     "s": "Stra\u00dfe",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 21000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "STRASSE",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 22000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "stra\u00dfe",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "few sales",
+     "estimate": null,
+     "sales": 3,
+     "sale_sellers": 1
+    }
+   }
+  },
+  {
    "name": "D: partial read (no slots line) keeps missing ATT unknown",
    "rows": [
     {
