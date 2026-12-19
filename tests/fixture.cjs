@@ -20,6 +20,9 @@ const DATA = /^https:\/\/(raw\.githubusercontent\.com\/maplefm\/maplefm\.github\
 const BUSTERS = ["t", "x", "v", "_", "d", "h", "cb", "since", "after"];   // cache-busting and clock-derived parameters: not part of what was asked for
 const REPLAY = process.env.FIXTURE || "", RECORD = process.env.FIXTURE_RECORD || "", PACK = REPLAY || RECORD;
 const missed = [];
+// data/ files that are part of the site itself (shipped in this repository, not recorded market data). The equipment card
+// (assets/equip-view.js, PR 969) loads the registry from here; without this a pack made before it could not answer.
+const SITE_FILES = ["data/equip-registry.json"];
 function norm(u) { const x = new URL(u); BUSTERS.forEach((k) => x.searchParams.delete(k)); x.searchParams.sort(); const q = x.searchParams.toString(); return x.origin + x.pathname + (q ? "?" + q : ""); }
 function load(pack) {
   const dir = path.join(ROOT, pack), f = path.join(dir, "index.json");
@@ -77,6 +80,9 @@ async function use(ctx, opts) {
       if (/\.(gif|png|jpe?g|webp)$/.test(new URL(req.url()).pathname) && !ix.entries[k]) return r.fulfill({ status: 200, contentType: "image/gif", body: Buffer.from("R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==", "base64") });
       // a test may stand in its own answer for one address (for example the fast lane, to add controlled listings)
       if (opts.override && opts.override[k]) { const had = ix.entries[k], o = opts.override[k](had && had.bytes ? body(ix, had).toString() : null, ix); return r.fulfill({ status: 200, contentType: "application/json", body: typeof o === "string" ? o : JSON.stringify(o), headers: { "access-control-allow-origin": req.headers().origin || "https://maplefm.gg", "access-control-allow-credentials": "true", "cache-control": "no-store" } }); }
+      // site files that live under data/ in this checkout (not market data): served from the checkout, like the page itself
+      const own = SITE_FILES.find((f) => new URL(req.url()).host === "maplefm.gg" && new URL(req.url()).pathname === "/" + f);
+      if (own && fs.existsSync(path.join(__dirname, "..", own))) return r.fulfill({ status: 200, contentType: "application/json", body: fs.readFileSync(path.join(__dirname, "..", own)) });
       const e = ix.entries[k];
       const cors = { "access-control-allow-origin": req.headers().origin || "https://maplefm.gg", "access-control-allow-credentials": "true", "cache-control": "no-store" };
       if (!e) { missed.push(k); return r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"not in the fixture pack"}', headers: cors }); }
