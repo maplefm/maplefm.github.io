@@ -13,6 +13,7 @@ import json, os, time
 from . import ledger
 
 WORLDS = ("Windia", "Zenith")
+KEEP = 3 * 86400     # only new posts are fed, so a chain needs remembering for its 24 h window plus margin, not 16 days
 
 
 class PumpHook:
@@ -28,8 +29,8 @@ class PumpHook:
     def _ledger(self, world, now):
         if world not in self.ledgers:
             if not os.path.exists(os.path.join(self.root, world, "state.sqlite")):
-                ledger.rebuild_state(self.root, world, now)
-            self.ledgers[world] = ledger.Ledger(self.root, world, self.salt, pass_id=self.pass_id)
+                ledger.rebuild_state(self.root, world, now, keep=KEEP)
+            self.ledgers[world] = ledger.Ledger(self.root, world, self.salt, pass_id=self.pass_id, keep=KEEP)
         return self.ledgers[world]
 
     def see(self, h, arr, row, now):
