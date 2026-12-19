@@ -4,7 +4,7 @@
 // Run: node tests/training-model-faults.cjs
 const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
 const ROOT = path.join(__dirname, "..");
-const SRC = { access: fs.readFileSync(path.join(ROOT, "assets", "train-access.js"), "utf8"), model: fs.readFileSync(path.join(ROOT, "assets", "train-model.js"), "utf8") };
+const SRC = { access: fs.readFileSync(path.join(ROOT, "assets", "train-access.js"), "utf8"), model: fs.readFileSync(path.join(ROOT, "assets", "train-model.js"), "utf8"), exp: fs.readFileSync(path.join(ROOT, "assets", "train-exp.js"), "utf8") };
 const FAULTS = [
   ["access", "left characters get Maple Island again", 'if (s.rankAs === "left" && isl) {', 'if (false && s.rankAs === "left" && isl) {', "eligibility: island maps are inaccessible after leaving"],
   ["access", "unknown departure ranked as on the island", 'rankAs: where === "on_island" ? "on_island" : "left"', 'rankAs: where !== "left" ? "on_island" : "left"', "island: unknown departure status is ranked as left"],
@@ -41,15 +41,20 @@ const FAULTS = [
   ["model", "totals kept after the route stops", "total_hours: !stop && timeKnown ?", "total_hours: timeKnown ?", "route: a level with no eligible map stops the route"],
   ["model", "an unfunded step books the level's earnings on top of the shortfall (replaces the inert Cycle 2 mutation)", "          if (!mres) {\n            // nothing affordable", "          if (!mres) { var fake = stepMoney(ordered[0], hoursOn(ordered[0]), 1e9); mres = { ok: true, bal: fake.bal == null ? null : balIn + (fake.bal - 1e9) }; pick = ordered[0]; }\n          if (false) {\n            // nothing affordable", "funding: with 0 mesos and supplies to buy, the route is not executable"],
   ["model", "star cost counted as zero", "else { ammoCost = null; unavailable.push(", "else { ammoCost = 0; unavailable.push(", "money: a claw user's star cost is marked unavailable"],
+  // Dev Cycle 4: the EXP table and the reported-meso basis
+  ["exp", "levels 51-89 grow at the wrong rate", "prev * 1.0548", "prev * 1.055", "exp table: the band rules give the published value at every checked level"],
+  ["exp", "the unverified 90-99 band labelled verified", '"90-99": "PROVISIONAL_UNVERIFIED"', '"90-99": "VERIFIED"', "exp table: every band is labelled provisional"],
+  ["model", "reported-meso net stated without enough reported coverage", "repOk = n > 0 && repShare >= ASSUME.min_income_coverage && dropShare >= ASSUME.min_income_coverage", "repOk = n > 0", "reported meso: with_reported.net is never stated where measured net is unknown"],
 ];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "train-faults-"));
 let caught = 0;
 for (const [file, label, from, to, expect] of FAULTS) {
   if (SRC[file].split(from).length !== 2) { console.log(`SETUP ${label}: the text to change is not in ${file} exactly once`); continue; }
-  const a = path.join(dir, "train-access.js"), m = path.join(dir, "train-model.js");
+  const a = path.join(dir, "train-access.js"), m = path.join(dir, "train-model.js"), e = path.join(dir, "train-exp.js");
+  fs.writeFileSync(e, file === "exp" ? SRC.exp.replace(from, to) : SRC.exp);
   fs.writeFileSync(a, file === "access" ? SRC.access.replace(from, to) : SRC.access);
   fs.writeFileSync(m, file === "model" ? SRC.model.replace(from, to) : SRC.model);
-  const r = cp.spawnSync(process.execPath, [path.join(__dirname, "training-model.cjs")], { env: Object.assign({}, process.env, { MODEL: m, ACCESS: a }), encoding: "utf8" });
+  const r = cp.spawnSync(process.execPath, [path.join(__dirname, "training-model.cjs")], { env: Object.assign({}, process.env, { MODEL: m, ACCESS: a, EXPT: e }), encoding: "utf8" });
   const out = r.stdout || "", named = out.split("\n").some((l) => l.startsWith("FAIL " + expect)), clean = r.status === 1 && /\d+ passed, \d+ failed/.test(out);
   const ok = named && clean; if (ok) caught++;
   console.log(`${ok ? "caught" : "MISSED"}  ${label}  (exit ${r.status}${named ? "" : ", expected FAIL not printed"}${/HARNESS ERROR/.test(out) ? ", harness crashed" : ""})`);

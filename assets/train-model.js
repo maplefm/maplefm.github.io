@@ -216,10 +216,10 @@
       var capFull = h.cap / 0.8, theo = Math.min(3600 / Math.max(h.ks, 0.001), capFull) * h.exp;
       var sust = h.eph;
       // money (per kill, spawn-weighted), only what an approved source or our own board supports
-      var meso = 0, mesoKnown = 0, legacyMeso = 0, npc = 0, market = 0, mnpc = 0, extra = 0, rare = 0, rareItems = [], unrated = 0, n = 0, units = {};
+      var meso = 0, mesoKnown = 0, legacyMeso = 0, legacyKnown = 0, npc = 0, market = 0, mnpc = 0, extra = 0, rare = 0, rareItems = [], unrated = 0, n = 0, units = {};
       rows.forEach(function (r) {
         var k = killMoney(r.name, world); n += r.n;
-        if (k.meso != null) { meso += k.meso * r.n; mesoKnown += r.n; } else if (k.meso_legacy != null) legacyMeso += k.meso_legacy * r.n;
+        if (k.meso != null) { meso += k.meso * r.n; mesoKnown += r.n; } else if (k.meso_legacy != null) { legacyMeso += k.meso_legacy * r.n; legacyKnown += r.n; }
         npc += k.npc * r.n; market += k.market * r.n; mnpc += k.mnpc * r.n; extra += k.extra * r.n; rare += k.rare * r.n; if (k.unrated_drops) unrated += r.n;
         k.rare_items.forEach(function (x) { rareItems.push(x); });
         k.lines.forEach(function (l) { if (l.u.via === "market" && l.u.perDay != null) { var q = units[l.item] || (units[l.item] = { p: 0, u: l.u }); q.p += l.p * r.n; } });
@@ -289,6 +289,12 @@
       var netExp = net == null || mkHr == null || rareHr == null ? null : net + mkHr + rareHr;
       var gross = liquid == null || mkHr == null || rareHr == null ? null : liquid + mkHr + rareHr;
       if (net == null) unavailable.push({ field: "mesos_hr.net", reason: liquid == null ? "income incomplete (see mesos_hr.liquid)" : "a cost is unknown (see the cost fields)" });
+      // Dev Cycle 4 (owner decision G1/G3): player-reported meso drops are kept and shown as a separate, lower-confidence
+      // basis. "net" above stays measured-only; "with_reported" adds the reported meso drops and says how much rests on them.
+      var repShare = n ? (mesoKnown + legacyKnown) / tot : 0, repOk = n > 0 && repShare >= ASSUME.min_income_coverage && dropShare >= ASSUME.min_income_coverage;
+      var liquidRep = repOk ? countedIncome + kph * legacyMeso : null, netRep = liquidRep == null || costHr == null ? null : liquidRep - costHr;
+      var withReported = { basis: "measured + player-reported meso drops (REPORTED)", meso_coverage: Math.round(repShare * 1000) / 1000, reported_meso_hr: r0(kph * legacyMeso), liquid: r0(liquidRep), net: r0(netRep),
+        reported_share_of_liquid: liquidRep > 0 ? Math.round(kph * legacyMeso / liquidRep * 1000) / 1000 : null, adds_net: net == null && netRep != null };
       var netStatus = net != null ? "estimated" : liquid == null && costHr == null ? "income_and_costs_incomplete" : liquid == null ? "income_incomplete" : "costs_incomplete";
       var conf = "low", why = ["combat uses legacy formulas (provisional)"];
       if (b.range && b.range[1] > 0) why.push("damage from the player's own Stats window range");
@@ -306,7 +312,7 @@
           net: r0(net), net_expected: r0(netExp), net_status: netStatus,
           counted_income: r0(countedIncome), known_costs: r0(knownCostHr), net_counted_part: costHr == null ? null : r0(countedIncome - costHr),
           income_coverage: Math.round(mesoShare * 1000) / 1000, drop_coverage: Math.round(dropShare * 1000) / 1000,
-          legacy_meso_not_counted: legacyMeso ? r0(kph * legacyMeso) : 0,
+          legacy_meso_not_counted: legacyMeso ? r0(kph * legacyMeso) : 0, with_reported: withReported,
           potions: { hp: hp && hp.name, hp_per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mp: mpPot && mpPot.name, mp_per_hr: mpPots == null ? null : Math.round(mpPots * 10) / 10 } },
         supplies: { hp: { item: hp ? hp.name : null, per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mesos_hr: r0(hpCost), unit_price: hp ? hp.price : null, from: hp ? hp.from : null, hp_lost_hr: r0(hpHr), touch: worst ? { monster: worstName, touch_rate: TOUCH[fam] || 0.2, hit_chance: Math.round(t.hit * 1000) / 1000, damage_per_touch: Math.round(t.dmg), class_family: fam, provenance: "touch-model", note: "unsourced estimate: one touch rate per class family (ranged and melee alike until a measured session)" } : null },
           mp: { item: mpPot ? mpPot.name : null, per_hr: mpPots == null ? null : Math.round(mpPots * 10) / 10, mesos_hr: r0(mpCost), unit_price: mpPot ? mpPot.price : null, from: mpPot ? mpPot.from : null, mp_used_hr: r0(mpHr), upper_bound: mpHr > 0 },

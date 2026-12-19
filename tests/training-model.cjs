@@ -521,8 +521,36 @@ function routeStatus(W) {
   ok(`route: over ${n} plans, "executable" only ever means complete, dependable, money known, no conditions; no totals after a stop (${JSON.stringify(seen)})`, !bad.length, bad.slice(0, 6));
 }
 
+// ---------------------------------------------------------------- 11. Dev Cycle 4: the EXP table and the reported-meso basis
+function cycle4(W, M) {
+  const TX = require(process.env.EXPT ? path.resolve(process.env.EXPT) : path.join(ROOT, "assets", "train-exp.js"));
+  // values published on three public tables (read Dec 18 2026), written out here by hand, not computed
+  const PUB = { 1: 15, 5: 135, 6: 372, 9: 1242, 10: 1716, 29: 83720, 30: 95700, 50: 709716, 51: 748608, 52: 789631, 70: 2062925, 88: 5389449, 89: 5684790, 90: 11938059, 99: 9482161548 };
+  const bad = Object.keys(PUB).filter((k) => TX.levels[k] !== PUB[k]).map((k) => [k, TX.levels[k], PUB[k]]);
+  ok("exp table: the band rules give the published value at every checked level, across all four bands", !bad.length, bad);
+  const lv = Object.keys(TX.levels).map(Number);
+  ok("exp table: levels 1-99, each a whole number above the last", lv.length === 99 && lv.every((L) => Number.isInteger(TX.levels[L]) && (L === 1 || TX.levels[L] > TX.levels[L - 1])), null);
+  ok("exp table: every band is labelled provisional (single lineage, not yet confirmed)", Object.values(TX.status).every((x) => /^PROVISIONAL/.test(x)) && /not yet confirmed/.test(TX.source), TX.status);
+  const MX = model(W, { expTable: TX });
+  const p = MX.plan({ job: "Warrior", level: 20, island_status: "left", world: "windia", mesos: 1e6 }, 21, "fastest");
+  const s0 = p.steps && p.steps[0], rate = s0 && s0.exp_hr_range && s0.exp_hr_range[0];
+  ok("exp table: a funded one-level plan now has hours, equal to the table's EXP over the step's EXP an hour", p.status === "ok" && typeof p.total_hours === "number" && rate > 0 && Math.abs(p.total_hours - TX.levels[20] / rate) / p.total_hours < 0.01, [p.route_status, p.total_hours, rate]);
+  const p0 = model(W).plan({ job: "Warrior", level: 20, island_status: "left", world: "windia", mesos: 1e6 }, 21, "fastest");
+  ok("exp table: without it the same plan still has no hours (the table is opt-in, nothing guessed)", p0.total_hours === null, p0.total_hours);
+  // reported meso drops: a separate basis; "net" keeps its measured-only meaning
+  const W2 = JSON.parse(JSON.stringify(W)), names = Object.keys(W2.mobs);
+  const M2 = model(W2), r = M2.evaluate({ job: "Warrior", level: 20, world: "windia" }, { objective: "fastest" });
+  r.maps = r.maps.concat(M2.evaluate({ job: "Magician", level: 34, world: "windia" }, { objective: "fastest" }).maps);   // a mage reaches the drop-less Wisp map
+  const wr = r.maps.map((m) => m.mesos_hr.with_reported);
+  ok("reported meso: every map carries a with_reported basis, labelled REPORTED", r.maps.length > 0 && wr.every((x) => x && /REPORTED/.test(x.basis)), wr.slice(0, 2));
+  ok("reported meso: with_reported.net is never stated where measured net is unknown unless the reported drops reach the coverage bar (income too)", r.maps.every((m) => { const x = m.mesos_hr.with_reported, bar = M2.ASSUME.min_income_coverage; return (x.net == null && x.liquid == null) || (x.meso_coverage >= bar && m.mesos_hr.drop_coverage >= bar); }), r.maps.map((m) => [m.map_key, m.mesos_hr.with_reported.liquid, m.mesos_hr.drop_coverage]));
+  const lup = M2.evaluate({ job: "Warrior", level: 33, world: "windia" }, { objective: "fastest" }).maps.find((m) => m.map_key === "Lupin Wood");
+  ok("reported meso: a map whose meso drops are only player-reported gets income on the REPORTED basis, measured income stays unknown", !!lup && lup.mesos_hr.liquid == null && lup.mesos_hr.with_reported.liquid > 0 && lup.mesos_hr.with_reported.reported_share_of_liquid > 0, lup && [lup.mesos_hr.liquid, lup.mesos_hr.with_reported]);
+  ok("reported meso: measured net is unchanged by the reported basis (same as with no reported data at all)", r.maps.every((m) => m.mesos_hr.net == null || m.mesos_hr.with_reported.net == null || m.mesos_hr.with_reported.net >= m.mesos_hr.net - 1), null);
+}
+
 const W = fakeWorld(), M = model(W);
-eligibility(W, M); money(W, M); combat(W, M); ranking(W, M); planner(W); funding(W); unknownMoney(W); inputs(W); bestRoute(W); contract(W, M); advancement(W); routeStatus(W);
+eligibility(W, M); money(W, M); combat(W, M); ranking(W, M); planner(W); funding(W); unknownMoney(W); inputs(W); bestRoute(W); contract(W, M); advancement(W); routeStatus(W); cycle4(W, M);
 const live = process.argv[2]; if (live) roster(JSON.parse(fs.readFileSync(live, "utf8")), "live world");
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

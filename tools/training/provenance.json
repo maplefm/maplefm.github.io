@@ -1,46 +1,523 @@
 {
-  "about": "Where every formula and constant behind the training numbers comes from (Dec 18 2026, updated for Dev Cycle 2). Built from Club FM's own records (reference/game-mechanics.md, file headers, data files); the prohibited source was not opened to make it. source_class: GD = Classic World game data via maplestory.io; nexon = Nexon notices; wiki = MapleStory Classic Wiki (approved bot account); client = v3.0.0 client readings (owner exception Dec 9, provisional); legacy_prohibited = taken, before the ban of Nov 19 2026, from a source the project no longer allows; other_site = another fan site; assumption = Club FM's own guess, no source; empirical = owner's logged runs; derived = arithmetic on the above. status: how train-model/0.1.0 uses it.",
-  "schema": "clubfm.training.provenance/1",
-  "items": [
-    {"id": "physical-range", "what": "Physical MIN/MAX/AVG damage: S x WATK x (base + (P x Mf x W + Sec)/100 + AP/50)", "where": "assets/classic-dmg.js (Engine: phys range)", "source_class": "legacy_prohibited", "parts": ["weapon multipliers W: GD and wiki agree", "mastery 0.7 and AP/50: legacy_prohibited (wiki says 0.8 and /100)", "thief secondary STR+DEX: legacy_prohibited"], "dependents": ["kill.hits_to_kill", "kill.sec_per_kill", "exp_hr.*", "mesos_hr.* (via kills)", "every ranking mode"], "status": "used, labelled provisional on every map (confidence low)", "replacement": "custom preset: player's own Stats-window damage range (b.range) already bypasses the formula; protocol M1 below fits per-weapon constants from owner/volunteer readings", "validation": "M1: Stats window range at 10+ stat points across 3 weapon types; tools/dmgtest.cjs compares against those readings", "confidence": "low", "replacement_status": "candidate_compared", "candidate": "wiki: mastery x0.8, AP/100, thief secondary DEX", "sensitivity": [{"id": "mastery", "best_pick_change_share": 4.6, "new_best_outside_old_top3": 19, "exp_hr_change_pct": {"p10": 0, "median": 0, "p90": 5.3, "min": -19.3, "max": 29.6}}, {"id": "flat-attack", "best_pick_change_share": 0.3, "new_best_outside_old_top3": 0, "exp_hr_change_pct": {"p10": 0, "median": 0, "p90": 0, "min": -16.3, "max": 0}}, {"id": "thief-secondary", "best_pick_change_share": 0.4, "new_best_outside_old_top3": 0, "exp_hr_change_pct": {"p10": 0, "median": 0, "p90": 0, "min": -15.5, "max": 0}}], "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"},
-    {"id": "magic-range", "what": "Magic MIN/MAX: mad/100 x (INT/2 + MATK) x (1 + INT x Mf/125)", "where": "assets/classic-dmg.js", "source_class": "legacy_prohibited", "parts": ["wiki formula differs: (Basic + Magic/7) x ((2Magic+INT)/100+1); Energy Bolt 20 example 435-507 (wiki) vs 854-908 (legacy)"], "dependents": ["all Magician-family rankings"], "status": "used, provisional", "replacement": "M2: logged hit numbers for Energy Bolt / Magic Claw at known INT and MATK; pick whichever formula fits, or fit a new one", "validation": "M2 readings within the predicted range in 95% of 50 hits", "confidence": "low", "replacement_status": "unavailable", "candidate": "wiki form recorded but its terms are undefined in our records; needs the wiki page", "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"},
-    {"id": "defense", "what": "damage x 100/(DEF+100)", "where": "assets/classic-dmg.js", "source_class": "legacy_prohibited", "dependents": ["kill times on high-defense monsters (Iron Hog, Fairies)"], "status": "used, provisional", "replacement": "M3: damage numbers on one high-WDEF and one high-MDEF monster vs the same attack on a 0-defense monster", "confidence": "low", "replacement_status": "unavailable", "candidate": null, "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"},
-    {"id": "level-gap", "what": "1-9 levels /(1+gap^2 x 0.005); 10+ /(1+gap x 0.05)", "where": "assets/classic-dmg.js", "source_class": "wiki", "note": "the legacy source states the same; wiki agreement makes it usable", "status": "used", "confidence": "medium"},
-    {"id": "elements", "what": "weak x1.25, resist x0.75, immune x0; GD element codes", "where": "assets/classic-dmg.js elemMult", "source_class": "GD", "note": "multipliers wiki-confirmed; codes from game files", "status": "used", "confidence": "high"},
-    {"id": "crits", "what": "5% base +20%; per-job crit skills", "where": "assets/classic-dmg.js", "source_class": "wiki", "note": "wiki Critical hit page Nov 6 matches; skill numbers GD", "status": "used", "confidence": "medium"},
-    {"id": "player-accuracy", "what": "per-class accuracy from DEX/LUK/level", "where": "assets/classic-dmg.js", "source_class": "legacy_prohibited", "parts": ["wiki: DEX/3 + LUK/6 + 5, no level term; L30 warrior 49 (legacy) vs 15 (wiki)"], "dependents": ["hit chance", "not_ranked hit_chance", "acc_needed"], "status": "used, provisional; custom preset takes the player's own accuracy", "replacement": "M4: Stats-window accuracy at several levels and DEX/LUK splits per class (one screenshot each); fit", "confidence": "low", "replacement_status": "candidate_compared", "candidate": "wiki: DEX/3 + LUK/6 + 5", "sensitivity": [{"id": "player-accuracy", "population": "1,174 job-levels that can exist (Dev Cycle 3; was 1,374 including impossible 2nd jobs below 30)", "best_pick_change_share": 77.5, "new_best_outside_old_top3": 413, "no_ranking_any_more": 441, "exp_hr_change_pct": {"p10": -60.9, "median": -22.6, "p90": 0, "min": -80, "max": 5}}], "priority": "measure first (M4)", "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0", "cycle3": "Dev Cycle 3: five candidates (legacy; wiki rounded down / to nearest; older-version 0.8 DEX + 0.5 LUK rounded down / to nearest, hypothesis only) compared on 1,174 job-levels that can exist: the wiki form changes 77.5% of best picks. The one logged run (Assassin 44, monsters level 4-23) gives 100% hits under every candidate, so no existing observation tells them apart. M4 design: 12 Stats-window readings (tools/training/measure.cjs design) separate all 10 pairs; 2 would separate them in theory."},
-    {"id": "hit-curve", "what": "A = ACC x 100/(10 gap + 255); f-band hit chance", "where": "assets/classic-dmg.js", "source_class": "legacy_prohibited", "dependents": ["kill time", "the 80% hit bar"], "status": "used, provisional", "replacement": "M5: count hits vs misses over 200 attacks on 3 monsters at known accuracy", "confidence": "low", "replacement_status": "partial_candidate_compared", "candidate": "wiki: 5 x gap + 255; band not recorded", "sensitivity": [{"id": "hit-curve", "best_pick_change_share": 8.7, "new_best_outside_old_top3": 78, "exp_hr_change_pct": {"p10": 0, "median": 0, "p90": 2.3, "min": 0, "max": 26.3}}], "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"},
-    {"id": "spell-miss", "what": "spells use the same hit roll", "where": "assets/classic-dmg.js", "source_class": "legacy_prohibited", "parts": ["wiki says spells never miss"], "status": "used, provisional", "replacement": "M5 on a mage", "confidence": "low", "replacement_status": "candidate_compared", "candidate": "wiki: spells never miss", "sensitivity": [{"id": "spells-never-miss", "best_pick_change_share": 7.6, "new_best_outside_old_top3": 97, "exp_hr_change_pct": {"p10": 0, "median": 0, "p90": 1, "min": 0, "max": 30.3}}], "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"},
-    {"id": "attack-speed", "what": "ms = 30 x ceil(sum trunc(frame x (10+tier)/16)/30); spells 810 ms", "where": "assets/classic-dmg.js", "source_class": "legacy_prohibited", "parts": ["frames: GD", "rounding formula and 810 ms: legacy_prohibited (wiki staff 870)"], "status": "used, provisional", "replacement": "M6: casts counted over 60 s per weapon speed tier (video frame count)", "confidence": "medium", "replacement_status": "kept_frames_approved", "candidate": "wiki staff cast 870 ms", "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"},
-    {"id": "skill-tables", "what": "skill %, targets, MP cost, mastery per level", "where": "assets/classic-skills.json", "source_class": "GD", "status": "used", "confidence": "high"},
-    {"id": "weapons", "what": "shop weapon attack, level, speed", "where": "assets/classic-skills.json weapons", "source_class": "GD", "status": "used", "confidence": "high"},
-    {"id": "weapon-multipliers-v3", "what": "v3.0.0 weapon multipliers: one-handed swords, axes and blunts, and crossbow shots (WMULT, RANGED)", "where": "assets/classic-dmg.js WMULT/RANGED; tools/gamepatch.json weapon_multipliers", "source_class": "client_reading_exception", "status": "used, provisional", "confidence": "low", "lineage": "Thread 05 (Dev Cycle 3): the Dec 9 'v3.0.0 client readings' were taken from screenshots of a post by the prohibited source's author (archive/patch-3-0-0-2026-12-09.md, Pass 2). The owner allowed the Dec 9 readings with no public credit; that exception now needs the owner's decision given this lineage.", "replacement": "maplestory.io v3 data when published (game file monitor probes), or M1 Stats-window damage ranges per weapon", "affects": "damage, kill time and EXP/h for 1H sword, 1H axe, 1H blunt and crossbow users"},
-    {"id": "monster-stats", "what": "HP, level, EXP, WDEF/MDEF, avoid, accuracy, attack, elements", "where": "world.json mobs (live branch)", "source_class": "GD", "note": "v3.0.0 monsters only as client readings (provisional)", "status": "used", "confidence": "high"},
-    {"id": "spawns", "what": "spawn counts per map, spawnf cut factors", "where": "world.json maps[].mobs, spawnf", "source_class": "wiki", "note": "wiki counts match game-file placements except Precipice of Darkness and Primrose Hill; spawnf on 15 maps from the v2.0.0 cut", "status": "used; mobs_partial flagged", "confidence": "medium"},
-    {"id": "map-rate", "what": "v2.0.0 spawn cut rate", "where": "tools/gamepatch.json 2.0.0 map_rate", "source_class": "other_site", "note": "MetaRoad / henesys.gg; policy allows other sites for gap-spotting only", "status": "used via spawnf; flagged here for replacement", "replacement": "game-file spawn data once maplestory.io publishes the v2.x version", "confidence": "low"},
-    {"id": "respawn", "what": "refill every 7.5 s, 3 of 4 points solo; wiki timers where given", "where": "assets/classic-dmg.js mapHour", "source_class": "assumption", "note": "7.56 s and 0.75 come from Club FM's own model notes, no cited source", "status": "used for the supply cap; conservative EXP takes a further 0.6 share", "replacement": "M7: count respawns on 3 maps for 5 minutes", "confidence": "low"},
-    {"id": "walk", "what": "walking time between kills", "where": "tools/trainwalk.json (simulated), else 0.8 + 12/sqrt(spawns)", "source_class": "assumption", "note": "simulation by tools/trainsim.cjs; calibrated by one owner run", "status": "used", "confidence": "low"},
-    {"id": "walk-calibration", "what": "ranged walk x0.76, ranged EXP-a-kill x0.87", "where": "data/trainruns.json via E.calFromRuns", "source_class": "empirical", "note": "one run (Lv 44 Assassin, West Rocky Mountain III, 10.97 h); melee uncalibrated", "status": "used", "confidence": "low (n=1)"},
-    {"id": "wiki-meso", "what": "meso drop min/max/chance for 19 monsters", "where": "data/mobs.json col 5 with source 'wiki'", "source_class": "wiki", "status": "used (meso_drops)", "confidence": "medium"},
-    {"id": "legacy-reported-meso", "what": "meso drops for 17 monsters", "where": "data/mobs.json col 5 'reported' (from tools/mesos_reported.json frozen file)", "source_class": "legacy_prohibited", "status": "NOT counted in the new model (legacy_meso_not_counted shows what it would add); production map.html still uses it", "replacement": "wiki when it is back, or M8 owner/volunteer meso logs", "confidence": "n/a"},
-    {"id": "meso-fallback", "what": "(floor(2.1 x lv) + 3) x 0.7 for 51 monsters with no meso data", "where": "map.html mobMesos (production)", "source_class": "assumption", "status": "NOT used in the new model; those monsters' mesos are unavailable", "confidence": "none"},
-    {"id": "wiki-drop-rates", "what": "drop rates for 19 monsters", "where": "data/mobs.json col 6", "source_class": "wiki", "status": "used", "confidence": "medium"},
-    {"id": "legacy-reported-drops", "what": "drop rates", "where": "tools/drops_reported.json frozen file", "source_class": "legacy_prohibited", "status": "not read by the new model", "confidence": "n/a"},
-    {"id": "drops-sourced", "what": "drop rates cited to cw-wiki.com", "where": "tools/drops_sourced.json", "source_class": "other_site", "status": "not read by the new model; owner decision whether cw-wiki counts", "confidence": "n/a"},
-    {"id": "npc-sell-gamedata", "what": "NPC sell price per item", "where": "data/itemdb.json col 6", "source_class": "GD", "status": "used", "confidence": "high"},
-    {"id": "board-prices", "what": "typical price, listings, sales per item per world", "where": "data/summary-public.json (Windia), data/summary-zenith-public.json (Zenith), live branch", "source_class": "derived", "note": "Club FM's own scanner board; member-only numbers are not in these public files and the model never reads private ones", "status": "used: value x liquidity (sales/(sales+listings)), needs 3+ sales, equips not valued", "confidence": "medium"},
-    {"id": "potion-npc-prices", "what": "potion NPC prices and HP/MP restored", "where": "world.json pots", "source_class": "GD", "status": "used (cheapest of NPC and board)", "confidence": "high"},
-    {"id": "touch-model", "what": "incoming damage and touch rate (GEAR, TOUCH tables, touch())", "where": "assets/train-model.js (moved unchanged from map.html)", "source_class": "assumption", "status": "used for HP cost; low confidence", "replacement": "M9: potions used per hour on 5 maps per class, from owner/volunteer runs", "confidence": "low"},
-    {"id": "skill-mp-gamedata", "what": "MP per cast", "where": "assets/classic-skills.json", "source_class": "GD", "note": "MP regeneration not credited, so MP cost is an upper bound", "status": "used, flagged upper bound", "confidence": "medium"},
-    {"id": "ammo", "what": "stars, arrows, recharge cost", "where": "assets/train-model.js SHOP (opt.shops = item guide)", "source_class": "wiki", "status": "arrows priced from wiki shop prices (per arrow, assumption arrow_price_per_arrow); throwing stars unavailable (set size and recharge price not in approved data)", "confidence": "medium (arrows), none (stars)", "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"},
-    {"id": "advancement-levels", "what": "1st job 10, 2nd job 30, no 3rd job; level cap 100; who can follow whom (job graph)", "where": "assets/train-model.js ADVANCE, makeGraph (Dev Cycle 3)", "source_class": "nexon", "status": "used", "confidence": "high", "sources": ["Nexon notices (levels, cap)", "game-data job ids (2nd job id = 1st job id + 10/20/30)", "approved quest data 20000-20303 (2nd job quests, level 30, one family each)"], "open": "Magician 1st job at 8 in older versions; Nexon gives one level (10). Recheck on the wiki when it returns."},
-    {"id": "exp-table", "what": "EXP needed per level", "where": "none in the repository", "source_class": "none", "status": "unavailable: no approved table in the repository, the live branch or the item guide (checked Dec 18); time-to-level and planner hours stay null. Paths: the wiki Experience page when the wiki returns, or M10 (in-game EXP bar readings)", "confidence": "none", "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"},
-    {"id": "access-graph", "what": "map reachability, one-way island ship, fares", "where": "assets/train-access.js from world.json portals, boats, cabs, vip", "source_class": "wiki", "note": "portals from the wiki copy (Nov 29), map ids GD; the island rule also owner-confirmed", "status": "used before ranking", "confidence": "high for the island, medium elsewhere"},
-    {"id": "rank-bar", "what": "80% hit chance and 8 s kill bar", "where": "assets/classic-dmg.js HIT_BAR, KILL_BAR", "source_class": "assumption", "status": "used (Club FM editorial choice)", "confidence": "n/a"},
-    {"id": "liquidity", "what": "sale probability = sales/(sales+listings)", "where": "assets/train-model.js killMoney", "source_class": "assumption", "status": "used; sensitivity: set min_sales_for_market to see the effect", "confidence": "low"},
-    {"id": "rare-threshold", "what": "under 1% = jackpot, kept out of net", "where": "assets/train-model.js ASSUME.rare_pct", "source_class": "assumption", "status": "used", "confidence": "n/a"},
-    {"id": "presets", "what": "starter (one weapon step down), well-equipped (+6 attack, +10 accuracy)", "where": "assets/train-model.js ASSUME", "source_class": "assumption", "status": "used, stated on every result", "confidence": "low"},
-    {"id": "restock-scroll", "what": "one Return Scroll - Nearest Town (400 mesos) per supply cycle", "where": "assets/train-model.js ASSUME.restock_return_scroll", "source_class": "wiki", "note": "price from wiki shop pages; one scroll per cycle is an assumption", "status": "used", "confidence": "medium"}
-  ],
-  "measurement_protocols": {"M1": "Physical damage: Stats-window damage range at 3 stat splits x 3 weapon types per class (screenshots only, no memory reading or automation).", "M2": "Magic damage: 50 hit numbers of one spell at fixed INT and MATK on a 0-MDEF, same-level monster.", "M3": "Defense: the same attack 50 times on a 0-defense and a high-defense monster of equal level.", "M4": "Accuracy: Stats-window accuracy at several levels and DEX/LUK splits per class.", "M5": "Hit chance: hits vs misses over 200 attacks on 3 monsters at known accuracy (physical and spells).", "M6": "Attack speed: casts in 60 s per weapon-speed tier, from screen recording.", "M7": "Respawn: count spawns refilling on 3 maps for 5 minutes each.", "M8": "Mesos: meso drops over 200 kills per monster (picked-up totals, screen only).", "M9": "Potions: HP/MP potions used per hour on 5 maps per class, plus EXP gained (adds to data/trainruns.json).", "M10": "EXP table: at each level, the in-game EXP bar number and percent (one screenshot), giving the EXP needed for that level; two readings per level from different characters."}
+ "about": "Where every formula and constant behind the training numbers comes from (Dec 18 2026, updated for Dev Cycle 2). Built from Club FM's own records (reference/game-mechanics.md, file headers, data files); the prohibited source was not opened to make it. source_class: GD = Classic World game data via maplestory.io; nexon = Nexon notices; wiki = MapleStory Classic Wiki (approved bot account); client = v3.0.0 client readings (owner exception Dec 9, provisional); legacy_prohibited = taken, before the ban of Nov 19 2026, from a source the project no longer allows; other_site = another fan site; assumption = Club FM's own guess, no source; empirical = owner's logged runs; derived = arithmetic on the above. status: how train-model/0.1.0 uses it. Dev Cycle 4 (Dec 18-19 2026): owner decisions G1-G5 withdrew the MeowDB ban; MeowDB is an approved research source. Historical origin alone no longer rejects a formula; accuracy and applicability still decide.",
+ "schema": "clubfm.training.provenance/1",
+ "items": [
+  {
+   "id": "physical-range",
+   "what": "Physical MIN/MAX/AVG damage: S x WATK x (base + (P x Mf x W + Sec)/100 + AP/50)",
+   "where": "assets/classic-dmg.js (Engine: phys range)",
+   "source_class": "legacy_prohibited",
+   "parts": [
+    "weapon multipliers W: GD and wiki agree",
+    "mastery 0.7 and AP/50: legacy_prohibited (wiki says 0.8 and /100)",
+    "thief secondary STR+DEX: legacy_prohibited"
+   ],
+   "dependents": [
+    "kill.hits_to_kill",
+    "kill.sec_per_kill",
+    "exp_hr.*",
+    "mesos_hr.* (via kills)",
+    "every ranking mode"
+   ],
+   "status": "used, labelled provisional on every map (confidence low)",
+   "replacement": "custom preset: player's own Stats-window damage range (b.range) already bypasses the formula; protocol M1 below fits per-weapon constants from owner/volunteer readings",
+   "validation": "M1: Stats window range at 10+ stat points across 3 weapon types; tools/dmgtest.cjs compares against those readings",
+   "confidence": "low",
+   "replacement_status": "candidate_compared",
+   "candidate": "wiki: mastery x0.8, AP/100, thief secondary DEX",
+   "sensitivity": [
+    {
+     "id": "mastery",
+     "best_pick_change_share": 4.6,
+     "new_best_outside_old_top3": 19,
+     "exp_hr_change_pct": {
+      "p10": 0,
+      "median": 0,
+      "p90": 5.3,
+      "min": -19.3,
+      "max": 29.6
+     }
+    },
+    {
+     "id": "flat-attack",
+     "best_pick_change_share": 0.3,
+     "new_best_outside_old_top3": 0,
+     "exp_hr_change_pct": {
+      "p10": 0,
+      "median": 0,
+      "p90": 0,
+      "min": -16.3,
+      "max": 0
+     }
+    },
+    {
+     "id": "thief-secondary",
+     "best_pick_change_share": 0.4,
+     "new_best_outside_old_top3": 0,
+     "exp_hr_change_pct": {
+      "p10": 0,
+      "median": 0,
+      "p90": 0,
+      "min": -15.5,
+      "max": 0
+     }
+    }
+   ],
+   "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"
+  },
+  {
+   "id": "magic-range",
+   "what": "Magic MIN/MAX: mad/100 x (INT/2 + MATK) x (1 + INT x Mf/125)",
+   "where": "assets/classic-dmg.js",
+   "source_class": "legacy_prohibited",
+   "parts": [
+    "wiki formula differs: (Basic + Magic/7) x ((2Magic+INT)/100+1); Energy Bolt 20 example 435-507 (wiki) vs 854-908 (legacy)"
+   ],
+   "dependents": [
+    "all Magician-family rankings"
+   ],
+   "status": "used, provisional",
+   "replacement": "M2: logged hit numbers for Energy Bolt / Magic Claw at known INT and MATK; pick whichever formula fits, or fit a new one",
+   "validation": "M2 readings within the predicted range in 95% of 50 hits",
+   "confidence": "low",
+   "replacement_status": "unavailable",
+   "candidate": "wiki form recorded but its terms are undefined in our records; needs the wiki page",
+   "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"
+  },
+  {
+   "id": "defense",
+   "what": "damage x 100/(DEF+100)",
+   "where": "assets/classic-dmg.js",
+   "source_class": "legacy_prohibited",
+   "dependents": [
+    "kill times on high-defense monsters (Iron Hog, Fairies)"
+   ],
+   "status": "used, provisional",
+   "replacement": "M3: damage numbers on one high-WDEF and one high-MDEF monster vs the same attack on a 0-defense monster",
+   "confidence": "low",
+   "replacement_status": "unavailable",
+   "candidate": null,
+   "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"
+  },
+  {
+   "id": "level-gap",
+   "what": "1-9 levels /(1+gap^2 x 0.005); 10+ /(1+gap x 0.05)",
+   "where": "assets/classic-dmg.js",
+   "source_class": "wiki",
+   "note": "the legacy source states the same; wiki agreement makes it usable",
+   "status": "used",
+   "confidence": "medium"
+  },
+  {
+   "id": "elements",
+   "what": "weak x1.25, resist x0.75, immune x0; GD element codes",
+   "where": "assets/classic-dmg.js elemMult",
+   "source_class": "GD",
+   "note": "multipliers wiki-confirmed; codes from game files",
+   "status": "used",
+   "confidence": "high"
+  },
+  {
+   "id": "crits",
+   "what": "5% base +20%; per-job crit skills",
+   "where": "assets/classic-dmg.js",
+   "source_class": "wiki",
+   "note": "wiki Critical hit page Nov 6 matches; skill numbers GD",
+   "status": "used",
+   "confidence": "medium"
+  },
+  {
+   "id": "player-accuracy",
+   "what": "per-class accuracy from DEX/LUK/level",
+   "where": "assets/classic-dmg.js",
+   "source_class": "meowdb_model",
+   "parts": [
+    "wiki: DEX/3 + LUK/6 + 5, no level term; L30 warrior 49 (legacy) vs 15 (wiki)"
+   ],
+   "dependents": [
+    "hit chance",
+    "not_ranked hit_chance",
+    "acc_needed"
+   ],
+   "status": "used, provisional; custom preset takes the player's own accuracy",
+   "replacement": "M4: Stats-window accuracy at several levels and DEX/LUK splits per class (one screenshot each); fit",
+   "confidence": "low-medium (one widely repeated model, no published measurement)",
+   "replacement_status": "candidate_compared",
+   "candidate": "wiki: DEX/3 + LUK/6 + 5",
+   "sensitivity": [
+    {
+     "id": "player-accuracy",
+     "population": "1,174 job-levels that can exist (Dev Cycle 3; was 1,374 including impossible 2nd jobs below 30)",
+     "best_pick_change_share": 77.5,
+     "new_best_outside_old_top3": 413,
+     "no_ranking_any_more": 441,
+     "exp_hr_change_pct": {
+      "p10": -60.9,
+      "median": -22.6,
+      "p90": 0,
+      "min": -80,
+      "max": 5
+     }
+    }
+   ],
+   "priority": "measure first (M4)",
+   "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0",
+   "cycle3": "Dev Cycle 3: five candidates (legacy; wiki rounded down / to nearest; older-version 0.8 DEX + 0.5 LUK rounded down / to nearest, hypothesis only) compared on 1,174 job-levels that can exist: the wiki form changes 77.5% of best picks. The one logged run (Assassin 44, monsters level 4-23) gives 100% hits under every candidate, so no existing observation tells them apart. M4 design: 12 Stats-window readings (tools/training/measure.cjs design) separate all 10 pairs; 2 would separate them in theory.",
+   "cycle4": "Dev Cycle 4: the legacy formula is exactly NiaMeowDB's published accuracy model (its formulas page: Common = 1.2 DEX + 2 Level + 0.6 LUK; per-class divisors and offsets; same hit curve). Every other site giving per-class formulas (ms-classic.com, fullboosts.com, artale-tools, planet-helper.com) credits MeowDB or henesys.gg or matches them; none shows test data. planet-helper calls it a prediction model fitted to beta observations. The competing wiki form (DEX/3 + LUK/6 + 5, no level, magic never misses) appears on pre-launch pages; it matches MeowDB's avoid formula with DEX and LUK swapped, which suggests a mix-up. Neither form is confirmed by Nexon or a published Classic measurement. Decision: keep the legacy (MeowDB) form as default, provisional, with the wiki form as the sensitivity; M4 needs only 2 Stats-window readings to separate them (3 with a check)."
+  },
+  {
+   "id": "hit-curve",
+   "what": "A = ACC x 100/(10 gap + 255); f-band hit chance",
+   "where": "assets/classic-dmg.js",
+   "source_class": "legacy_prohibited",
+   "dependents": [
+    "kill time",
+    "the 80% hit bar"
+   ],
+   "status": "used, provisional",
+   "replacement": "M5: count hits vs misses over 200 attacks on 3 monsters at known accuracy",
+   "confidence": "low",
+   "replacement_status": "partial_candidate_compared",
+   "candidate": "wiki: 5 x gap + 255; band not recorded",
+   "sensitivity": [
+    {
+     "id": "hit-curve",
+     "best_pick_change_share": 8.7,
+     "new_best_outside_old_top3": 78,
+     "exp_hr_change_pct": {
+      "p10": 0,
+      "median": 0,
+      "p90": 2.3,
+      "min": 0,
+      "max": 26.3
+     }
+    }
+   ],
+   "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"
+  },
+  {
+   "id": "spell-miss",
+   "what": "spells use the same hit roll",
+   "where": "assets/classic-dmg.js",
+   "source_class": "legacy_prohibited",
+   "parts": [
+    "wiki says spells never miss"
+   ],
+   "status": "used, provisional",
+   "replacement": "M5 on a mage",
+   "confidence": "low",
+   "replacement_status": "candidate_compared",
+   "candidate": "wiki: spells never miss",
+   "sensitivity": [
+    {
+     "id": "spells-never-miss",
+     "best_pick_change_share": 7.6,
+     "new_best_outside_old_top3": 97,
+     "exp_hr_change_pct": {
+      "p10": 0,
+      "median": 0,
+      "p90": 1,
+      "min": 0,
+      "max": 30.3
+     }
+    }
+   ],
+   "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"
+  },
+  {
+   "id": "attack-speed",
+   "what": "ms = 30 x ceil(sum trunc(frame x (10+tier)/16)/30); spells 810 ms",
+   "where": "assets/classic-dmg.js",
+   "source_class": "legacy_prohibited",
+   "parts": [
+    "frames: GD",
+    "rounding formula and 810 ms: legacy_prohibited (wiki staff 870)"
+   ],
+   "status": "used, provisional",
+   "replacement": "M6: casts counted over 60 s per weapon speed tier (video frame count)",
+   "confidence": "medium",
+   "replacement_status": "kept_frames_approved",
+   "candidate": "wiki staff cast 870 ms",
+   "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0"
+  },
+  {
+   "id": "skill-tables",
+   "what": "skill %, targets, MP cost, mastery per level",
+   "where": "assets/classic-skills.json",
+   "source_class": "GD",
+   "status": "used",
+   "confidence": "high"
+  },
+  {
+   "id": "weapons",
+   "what": "shop weapon attack, level, speed",
+   "where": "assets/classic-skills.json weapons",
+   "source_class": "GD",
+   "status": "used",
+   "confidence": "high"
+  },
+  {
+   "id": "weapon-multipliers-v3",
+   "what": "v3.0.0 weapon multipliers: one-handed swords, axes and blunts, and crossbow shots (WMULT, RANGED)",
+   "where": "assets/classic-dmg.js WMULT/RANGED; tools/gamepatch.json weapon_multipliers",
+   "source_class": "client_reading_exception",
+   "status": "used, provisional",
+   "confidence": "low",
+   "lineage": "Thread 05 (Dev Cycle 3): the Dec 9 'v3.0.0 client readings' were taken from screenshots of a post by the prohibited source's author (archive/patch-3-0-0-2026-12-09.md, Pass 2). The owner allowed the Dec 9 readings with no public credit; that exception now needs the owner's decision given this lineage.",
+   "replacement": "maplestory.io v3 data when published (game file monitor probes), or M1 Stats-window damage ranges per weapon",
+   "affects": "damage, kill time and EXP/h for 1H sword, 1H axe, 1H blunt and crossbow users"
+  },
+  {
+   "id": "monster-stats",
+   "what": "HP, level, EXP, WDEF/MDEF, avoid, accuracy, attack, elements",
+   "where": "world.json mobs (live branch)",
+   "source_class": "GD",
+   "note": "v3.0.0 monsters only as client readings (provisional)",
+   "status": "used",
+   "confidence": "high"
+  },
+  {
+   "id": "spawns",
+   "what": "spawn counts per map, spawnf cut factors",
+   "where": "world.json maps[].mobs, spawnf",
+   "source_class": "wiki",
+   "note": "wiki counts match game-file placements except Precipice of Darkness and Primrose Hill; spawnf on 15 maps from the v2.0.0 cut",
+   "status": "used; mobs_partial flagged",
+   "confidence": "medium"
+  },
+  {
+   "id": "map-rate",
+   "what": "v2.0.0 spawn cut rate",
+   "where": "tools/gamepatch.json 2.0.0 map_rate",
+   "source_class": "other_site",
+   "note": "MetaRoad / henesys.gg; policy allows other sites for gap-spotting only",
+   "status": "used via spawnf; flagged here for replacement",
+   "replacement": "game-file spawn data once maplestory.io publishes the v2.x version",
+   "confidence": "low"
+  },
+  {
+   "id": "respawn",
+   "what": "refill every 7.5 s, 3 of 4 points solo; wiki timers where given",
+   "where": "assets/classic-dmg.js mapHour",
+   "source_class": "assumption",
+   "note": "7.56 s and 0.75 come from Club FM's own model notes, no cited source",
+   "status": "used for the supply cap; conservative EXP takes a further 0.6 share",
+   "replacement": "M7: count respawns on 3 maps for 5 minutes",
+   "confidence": "low"
+  },
+  {
+   "id": "walk",
+   "what": "walking time between kills",
+   "where": "tools/trainwalk.json (simulated), else 0.8 + 12/sqrt(spawns)",
+   "source_class": "assumption",
+   "note": "simulation by tools/trainsim.cjs; calibrated by one owner run",
+   "status": "used",
+   "confidence": "low"
+  },
+  {
+   "id": "walk-calibration",
+   "what": "ranged walk x0.76, ranged EXP-a-kill x0.87",
+   "where": "data/trainruns.json via E.calFromRuns",
+   "source_class": "empirical",
+   "note": "one run (Lv 44 Assassin, West Rocky Mountain III, 10.97 h); melee uncalibrated",
+   "status": "used",
+   "confidence": "low (n=1)"
+  },
+  {
+   "id": "wiki-meso",
+   "what": "meso drop min/max/chance for 19 monsters",
+   "where": "data/mobs.json col 5 with source 'wiki'",
+   "source_class": "wiki",
+   "status": "used (meso_drops)",
+   "confidence": "medium"
+  },
+  {
+   "id": "legacy-reported-meso",
+   "what": "meso drops for 17 monsters",
+   "where": "data/mobs.json col 5 'reported' (from tools/mesos_reported.json frozen file)",
+   "source_class": "legacy_prohibited",
+   "status": "NOT counted in the new model (legacy_meso_not_counted shows what it would add); production map.html still uses it",
+   "replacement": "wiki when it is back, or M8 owner/volunteer meso logs",
+   "confidence": "n/a",
+   "cycle4": "Dev Cycle 4: kept and used as a separate REPORTED basis (mesos_hr.with_reported); mesos_hr.net stays measured-only. On the live roster it adds no stated net: drop-rate coverage, not meso coverage, is the binding gap."
+  },
+  {
+   "id": "meso-fallback",
+   "what": "(floor(2.1 x lv) + 3) x 0.7 for 51 monsters with no meso data",
+   "where": "map.html mobMesos (production)",
+   "source_class": "assumption",
+   "status": "NOT used in the new model; those monsters' mesos are unavailable",
+   "confidence": "none"
+  },
+  {
+   "id": "wiki-drop-rates",
+   "what": "drop rates for 19 monsters",
+   "where": "data/mobs.json col 6",
+   "source_class": "wiki",
+   "status": "used",
+   "confidence": "medium"
+  },
+  {
+   "id": "legacy-reported-drops",
+   "what": "drop rates",
+   "where": "tools/drops_reported.json frozen file",
+   "source_class": "legacy_prohibited",
+   "status": "not read by the new model",
+   "confidence": "n/a",
+   "cycle4": "Dev Cycle 4 audit: 89 monsters, 1,283 who-drops-what lines on main (tools/drops_reported.json). Against the wiki-measured drops (approved, 19 monsters in common): 95 of 99 measured items appear in the reported lists (96%). The reported lists are broader (423 items on those 19 monsters). No rates, so they never enter income; kept and labelled REPORTED (95 lines CORROBORATED by wiki measurement)."
+  },
+  {
+   "id": "drops-sourced",
+   "what": "drop rates cited to cw-wiki.com",
+   "where": "tools/drops_sourced.json",
+   "source_class": "other_site",
+   "status": "not read by the new model; owner decision whether cw-wiki counts",
+   "confidence": "n/a"
+  },
+  {
+   "id": "npc-sell-gamedata",
+   "what": "NPC sell price per item",
+   "where": "data/itemdb.json col 6",
+   "source_class": "GD",
+   "status": "used",
+   "confidence": "high"
+  },
+  {
+   "id": "board-prices",
+   "what": "typical price, listings, sales per item per world",
+   "where": "data/summary-public.json (Windia), data/summary-zenith-public.json (Zenith), live branch",
+   "source_class": "derived",
+   "note": "Club FM's own scanner board; member-only numbers are not in these public files and the model never reads private ones",
+   "status": "used: value x liquidity (sales/(sales+listings)), needs 3+ sales, equips not valued",
+   "confidence": "medium"
+  },
+  {
+   "id": "potion-npc-prices",
+   "what": "potion NPC prices and HP/MP restored",
+   "where": "world.json pots",
+   "source_class": "GD",
+   "status": "used (cheapest of NPC and board)",
+   "confidence": "high"
+  },
+  {
+   "id": "touch-model",
+   "what": "incoming damage and touch rate (GEAR, TOUCH tables, touch())",
+   "where": "assets/train-model.js (moved unchanged from map.html)",
+   "source_class": "assumption",
+   "status": "used for HP cost; low confidence",
+   "replacement": "M9: potions used per hour on 5 maps per class, from owner/volunteer runs",
+   "confidence": "low"
+  },
+  {
+   "id": "skill-mp-gamedata",
+   "what": "MP per cast",
+   "where": "assets/classic-skills.json",
+   "source_class": "GD",
+   "note": "MP regeneration not credited, so MP cost is an upper bound",
+   "status": "used, flagged upper bound",
+   "confidence": "medium"
+  },
+  {
+   "id": "ammo",
+   "what": "stars, arrows, recharge cost",
+   "where": "assets/train-model.js SHOP (opt.shops = item guide)",
+   "source_class": "wiki",
+   "status": "arrows priced from wiki shop prices (per arrow, assumption arrow_price_per_arrow); throwing stars unavailable (set size and recharge price not in approved data)",
+   "confidence": "medium (arrows), none (stars)",
+   "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0",
+   "cycle4": "Official v3.0.0 star recharge prices (Nexon patch notes, Dec 9 2026): Subi 150->250, Wolbi 200->350, Mokbi 350->700, Wooden Top 400->800, Kumbi 420->840, Icicle 480->960, Tobi 700->1,500, Steely 800->1,800, Ilbi 720->1,761 mesos. The notice does not say per star or per full set; one reading of a full-set recharge (or the set size) turns these into a cost per star. MetaRoad's article gives different numbers (Subi 300->500 ...) and conflicts with Nexon: Nexon wins."
+  },
+  {
+   "id": "advancement-levels",
+   "what": "1st job 10, 2nd job 30, no 3rd job; level cap 100; who can follow whom (job graph)",
+   "where": "assets/train-model.js ADVANCE, makeGraph (Dev Cycle 3)",
+   "source_class": "nexon",
+   "status": "used",
+   "confidence": "high",
+   "sources": [
+    "Nexon notices (levels, cap)",
+    "game-data job ids (2nd job id = 1st job id + 10/20/30)",
+    "approved quest data 20000-20303 (2nd job quests, level 30, one family each)"
+   ],
+   "open": "Magician 1st job at 8 in older versions; Nexon gives one level (10). Recheck on the wiki when it returns."
+  },
+  {
+   "id": "exp-table",
+   "what": "EXP needed per level",
+   "where": "assets/train-exp.js (built from the band rules, opt-in via create({ expTable }))",
+   "source_class": "reported_single_lineage",
+   "status": "available, provisional. Band rules reproduce all 99 published values exactly. Levels 90-99 marked unverified by the sites themselves.",
+   "confidence": "medium for 1-89 (formula-regular, three sites agree, no patch note changes EXP), low for 90-99",
+   "game_version": "reported for v1.0.0-v2.0.x; no EXP change in Nexon's v3.0.0 (Dec 9) or v3.1.0 (Dec 17) notices; the Dec 17 client patch touched Etc, so recheck once a provider carries that build",
+   "sources": [
+    "NiaMeowDB leveling formulas page and EXP table guide (meowdb.com/msclassic/formulas/leveling, /guides/exp-table-level-1-to-100; read Dec 18 2026)",
+    "huginn.gg EXP table (levels 1-89, identical, no stated origin)",
+    "maplescanner.com EXP table (1-99 identical; says 90-99 still being verified)"
+   ],
+   "independence": "one lineage: the two other tables state no independent origin; GMS v83 tables differ (thread 05), so older versions are no cross-check",
+   "replacement_status": "adopted provisionally; confirm with one EXP-bar reading per band (M10 reduced to 3 readings)"
+  },
+  {
+   "id": "access-graph",
+   "what": "map reachability, one-way island ship, fares",
+   "where": "assets/train-access.js from world.json portals, boats, cabs, vip",
+   "source_class": "wiki",
+   "note": "portals from the wiki copy (Nov 29), map ids GD; the island rule also owner-confirmed",
+   "status": "used before ranking",
+   "confidence": "high for the island, medium elsewhere"
+  },
+  {
+   "id": "rank-bar",
+   "what": "80% hit chance and 8 s kill bar",
+   "where": "assets/classic-dmg.js HIT_BAR, KILL_BAR",
+   "source_class": "assumption",
+   "status": "used (Club FM editorial choice)",
+   "confidence": "n/a"
+  },
+  {
+   "id": "liquidity",
+   "what": "sale probability = sales/(sales+listings)",
+   "where": "assets/train-model.js killMoney",
+   "source_class": "assumption",
+   "status": "used; sensitivity: set min_sales_for_market to see the effect",
+   "confidence": "low"
+  },
+  {
+   "id": "rare-threshold",
+   "what": "under 1% = jackpot, kept out of net",
+   "where": "assets/train-model.js ASSUME.rare_pct",
+   "source_class": "assumption",
+   "status": "used",
+   "confidence": "n/a"
+  },
+  {
+   "id": "presets",
+   "what": "starter (one weapon step down), well-equipped (+6 attack, +10 accuracy)",
+   "where": "assets/train-model.js ASSUME",
+   "source_class": "assumption",
+   "status": "used, stated on every result",
+   "confidence": "low"
+  },
+  {
+   "id": "restock-scroll",
+   "what": "one Return Scroll - Nearest Town (400 mesos) per supply cycle",
+   "where": "assets/train-model.js ASSUME.restock_return_scroll",
+   "source_class": "wiki",
+   "note": "price from wiki shop pages; one scroll per cycle is an assumption",
+   "status": "used",
+   "confidence": "medium"
+  }
+ ],
+ "measurement_protocols": {
+  "M1": "Physical damage: Stats-window damage range at 3 stat splits x 3 weapon types per class (screenshots only, no memory reading or automation).",
+  "M2": "Magic damage: 50 hit numbers of one spell at fixed INT and MATK on a 0-MDEF, same-level monster.",
+  "M3": "Defense: the same attack 50 times on a 0-defense and a high-defense monster of equal level.",
+  "M4": "Accuracy: Stats-window accuracy at several levels and DEX/LUK splits per class.",
+  "M5": "Hit chance: hits vs misses over 200 attacks on 3 monsters at known accuracy (physical and spells).",
+  "M6": "Attack speed: casts in 60 s per weapon-speed tier, from screen recording.",
+  "M7": "Respawn: count spawns refilling on 3 maps for 5 minutes each.",
+  "M8": "Mesos: meso drops over 200 kills per monster (picked-up totals, screen only).",
+  "M9": "Potions: HP/MP potions used per hour on 5 maps per class, plus EXP gained (adds to data/trainruns.json).",
+  "M10": "EXP table: at each level, the in-game EXP bar number and percent (one screenshot), giving the EXP needed for that level; two readings per level from different characters."
+ }
 }
