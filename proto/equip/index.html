@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Equipment listings prototype · Club FM</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">FM</span><b>Club FM</b><span class="proto">Prototype · recorded data · not live</span></div>
+  <div class="worlds" role="group" aria-label="World">
+    <button type="button" data-world="Windia" aria-pressed="true">Windia</button>
+    <button type="button" data-world="Zenith" aria-pressed="false">Zenith</button>
+  </div>
+  <div class="designs" role="group" aria-label="Layout being compared">
+    <span class="lbl">Layout</span>
+    <button type="button" data-design="a" aria-pressed="true" title="Stat table">A · Table</button>
+    <button type="button" data-design="b" aria-pressed="false" title="Stat ladder">B · Ladder</button>
+    <button type="button" data-design="c" aria-pressed="false" title="Stat badges">C · Badges</button>
+  </div>
+  <button type="button" class="theme" id="theme" aria-label="Switch light or dark">◐</button>
+</header>
+<main>
+  <form class="search" id="sf" role="search">
+    <label for="q" class="sr">Search equipment by name and stats</label>
+    <input id="q" autocomplete="off" spellcheck="false" placeholder="Try: 9 ATT Work Gloves · Work Gloves 10+ · clean work gloves · cheapest 10 att gloves">
+    <button type="submit">Search</button>
+  </form>
+  <div id="read" class="read" aria-live="polite"></div>
+  <section id="item" class="itemhead"></section>
+  <section id="filters" class="filters" aria-label="Filters"></section>
+  <section id="answer" class="answer" aria-live="polite"></section>
+  <section id="out" class="out"></section>
+  <p class="foot" id="foot"></p>
+</main>
+<script src="model/equip-registry.js"></script>
+<script src="equip-model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
