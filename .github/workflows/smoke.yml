@@ -208,6 +208,12 @@ jobs:
         run: python3 tests/pay-fixes.py
       - name: Public job logs (counts only; a crash prints no exception message)
         run: python3 tests/log-privacy.py
+      - name: Price integrity check (inactive tool; every check fires on a planted problem, bargains are never held)
+        run: python3 tests/price-integrity.py
+      - name: "Equipment price integrity (report only): every ATT value 1-15 and up to 40, vanished and merged grades, misread digits"
+        run: python3 tests/equip-integrity.py
+      - name: "Pump integrity step: report-only, private, survives a crash, and rollback by removing the tool"
+        run: python3 tests/integrity-wiring.py
       - name: No real scanner in a test (fixtures use made-up scanners; this log is public)
         run: python3 tests/fixture-names.py
       - name: Windia and Zenith switch in the page, no reload
