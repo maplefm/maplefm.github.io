@@ -91,6 +91,19 @@ jobs:
             # Zenith's own prices: the same board run on Zenith's scans alone, when they change (tools/snapshot.py)
             zsig=$(sha1sum data/inbox-zenith.json 2>/dev/null | cut -c1-12)
             if [ -n "$zsig" ] && { [ "$zsig" != "$lastz" ] || [ $(( n % 15 )) -eq 0 ]; }; then SNAP_WORLD=zenith timeout 180 python3 $T/snapshot.py /tmp/main . data/summary-zenith.json && lastz="$zsig"; git add -A data; fi
+            # price integrity, REPORT ONLY (owner OK Dec 19 2026, Cycle 5): every 15 passes, each world's board checked against
+            # the last checked board, its public copy and the raw scans. It writes private reports in the archive
+            # (data/integrity-*.json, never copied to the public branch, never posted) and changes no price or listing.
+            # Rollback: remove tools/priceintegrity.py on main (or revert the PR); this guard skips it at the next pass.
+            # Zenith next-day accuracy rides along: the same scoring tools/pricev2log.py does for Windia, own files.
+            if [ $(( n % 15 )) -eq 0 ] && [ -f $T/priceintegrity.py ]; then
+              timeout 120 python3 $T/priceintegrity.py --summary data/summary.json --prev /tmp/integ-prev-windia.json --public data/summary-public.json --inbox data/inbox.json --other-inbox data/inbox-zenith.json --accuracy data/accuracy.json --itemdb data/itemdb.json --out data/integrity-windia.json || true
+              cp data/summary.json /tmp/integ-prev-windia.json 2>/dev/null || true
+              timeout 120 python3 $T/priceintegrity.py --summary data/summary-zenith.json --prev /tmp/integ-prev-zenith.json --public data/summary-zenith-public.json --inbox data/inbox-zenith.json --other-inbox data/inbox.json --itemdb data/itemdb.json --out data/integrity-zenith.json || true
+              cp data/summary-zenith.json /tmp/integ-prev-zenith.json 2>/dev/null || true
+              timeout 60 python3 $T/pricev2log.py data/summary-zenith.json data/pricev2-log-zenith.json data/pricev2-report-zenith.json || true
+              git add -A data
+            fi
             # after the board: the hour-by-hour pulse for the morning scoreboard and the 7-day coverage file
             # (pulse.json stays private; covhours.json, spots and counts only, goes public). Rewritten only on change.
             python3 $T/pulse.py data data/pulse.json || true; git add -A data
