@@ -1526,7 +1526,6 @@
     "Setup:Furniture": [
      "Checkered Rocker",
      "Maplemas Chandelier",
-     "Maplemas Lightbulb Tree",
      "Maplemas Tree Garland",
      "Maplemas Wooden Doll (Santa)",
      "Maplemas Wooden Doll (Reindeer)",
@@ -1540,7 +1539,7 @@
      "Blessing of the Shining Flower"
     ]
    },
-   "items_note": "Names of tradable items in Nexon's v3.0.0 notes that the item list lacked on Dec 9, so scanners (which learn names from the item list once a day) can read them in shops. Kind is the nearest one the list already uses for that sort of item; no game id (0) until the game files have them. Left out because the notes spell the name two ways or don't show it as an item: Red-Nose Gift Box, Rudolph's Horn (kind unknown), the three Gift Box Ornaments, Mysterious Loveletter. Zelya's Bronze, Golden and Platinum Statue were taken out on Dec 11 2026: the game files (MCW 1.2) already hold them as ids 3000069 to 3000071, spelled with a curly apostrophe. Dec 19 2026: 28 of these now carry their game id from the v3.1.0 client files (item_ids); the three Red/Blue/Yellow-Ribboned Gift Box stand-ins are removed because the list already holds the real items as Red/Blue/Yellow-Ribboned Giftbox (3992035 to 3992037, the game's spelling), so the stand-ins could never be read in a shop. Still name-only: Maplemas Lightbulb Tree (not in the client files under that name).",
+   "items_note": "Names of tradable items in Nexon's v3.0.0 notes that the item list lacked on Dec 9, so scanners (which learn names from the item list once a day) can read them in shops. Kind is the nearest one the list already uses for that sort of item; no game id (0) until the game files have them. Left out because the notes spell the name two ways or don't show it as an item: Red-Nose Gift Box, Rudolph's Horn (kind unknown), the three Gift Box Ornaments, Mysterious Loveletter. Zelya's Bronze, Golden and Platinum Statue were taken out on Dec 11 2026: the game files (MCW 1.2) already hold them as ids 3000069 to 3000071, spelled with a curly apostrophe. Dec 19 2026: 28 of these now carry their game id from the v3.1.0 client files (item_ids); the three Red/Blue/Yellow-Ribboned Gift Box stand-ins are removed because the list already holds the real items as Red/Blue/Yellow-Ribboned Giftbox (3992035 to 3992037, the game's spelling), so the stand-ins could never be read in a shop. Maplemas Lightbulb Tree is replaced by the game's spelling, Maplemas Light Bulb Tree (3000100). The three snowboards in equipment are still without an id: the v3.1.0 client files hold no snowboard.",
    "item_ids": {
     "Holiday Mystery Fashion Crate": {
      "id": 5222004,
@@ -1692,6 +1691,11 @@
      "id": 2002015,
      "kind": "Use:Potion",
      "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match; the patch notes' item, previously a name-only stand-in."
+    },
+    "Maplemas Light Bulb Tree": {
+     "id": 3000100,
+     "kind": "Setup:Furniture",
+     "note": "Game id from the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026), exact name match for the game's spelling. The game spells it Light Bulb (two words); the earlier stand-in Maplemas Lightbulb Tree used the patch notes' spelling, which a shop never shows, so it is replaced."
     }
    },
    "client": {

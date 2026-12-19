@@ -98,6 +98,7 @@ with _m.patch("json.load", lambda *a, **k: {"patches": [P]}):
     added2 = ns["patch_items"](rows2, kinds2)
 hc = [r for r in rows2 if r[0] == "Hot Chocolate"]
 ok("the rebuilt list gives Hot Chocolate its game id and adds no Gift Box ghost", hc and hc[0][1] == 2020032 and not [r for r in rows2 if "Ribboned Gift Box" in r[0]], hc)
+ok("the game's spelling Maplemas Light Bulb Tree replaces the patch notes' Lightbulb", (iid.get("Maplemas Light Bulb Tree") or {}).get("id") == 3000100 and not [r for r in rows2 if r[0] == "Maplemas Lightbulb Tree"])
 ok("an item named in both the id list and the patch's item list is added once, with its id", all(sum(1 for r in rows2 if r[0] == n) == 1 and [r for r in rows2 if r[0] == n][0][1] == e["id"] for n, e in iid.items()))
 print(f"\n{'all passed' if not fails else str(len(fails)) + ' failed'}")
 sys.exit(1 if fails else 0)
