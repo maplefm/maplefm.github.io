@@ -83,12 +83,17 @@ class Registry:
 SPACES = re.compile("[\t\n\v\f\r \x1c-\x1f\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+")
 
 
+PLACEHOLDER_SELLERS = {"unknown", "n/a", "na", "none", "null", "nil", "undefined", "nan", "anonymous", "unk"}
+
+
 def norm_seller(s):
     """the seller's identity for counting: text, NFKC, lowercased (sharp s as ss), spaces collapsed. Anything else (missing, blank, a
-    number, a list) is unknown, and an unknown seller never counts as a seller of its own."""
+    number, a list, a placeholder such as "?" or "unknown") is unknown, and an unknown seller never counts as a seller of its own."""
     if not isinstance(s, str): return None
     s = SPACES.sub(" ", unicodedata.normalize("NFKC", s).lower().replace("\u00df", "ss").replace("\u03c2", "\u03c3")).strip(" ")
-    return s or None
+    # a placeholder is not a person: no letter or digit at all ("?", "-", "..."), or a word that means "no name"
+    if not any(c.isalnum() for c in s) or s in PLACEHOLDER_SELLERS: return None
+    return s
 
 
 def seller_key(s):
