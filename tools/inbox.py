@@ -227,9 +227,13 @@ def slots_fix(docs):
     return n
 
 
-# Nov 28 2026, owner's call: the partner's posts from 20:19 to 20:45 UTC, when his tool mixed up Windia and Zenith
-# (shops seen in Windia for weeks came labelled Zenith, and the other way round)
-PURGE = [("7dae", 1795897140, 1795898700, "partner world labels mixed up, Nov 28 20:19-20:45 UTC")]
+# Rows taken back on the owner's word: (install tag, from, to in unix seconds, why). Empty since Dec 19 2026.
+# Its one entry was the owner's call of Nov 28 2026: the partner's posts from 20:19 to 20:45 UTC, when his tool mixed
+# up Windia and Zenith (shops seen in Windia for weeks came labelled Zenith, and the other way round). That window is
+# past every limit here (posts 15 days, rows KEEP_DAYS), so the entry did nothing and only put his install tag in a
+# public file. Anyone replaying archived days (the scan vault keeps Nov 28 uncut) must leave out the partner's rows
+# from 1795897140 to 1795898700.
+PURGE = []
 
 SIMPLE1_FIXED = [0]
 SIMPLE1_SIDS = set()
