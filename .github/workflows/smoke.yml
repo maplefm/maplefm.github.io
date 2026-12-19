@@ -214,6 +214,8 @@ jobs:
         run: python3 tests/equip-integrity.py
       - name: "Pump integrity step: report-only, private, survives a crash, and rollback by removing the tool"
         run: python3 tests/integrity-wiring.py
+      - name: "Partner feed watch (report only): outages, misreads, worlds mixed up, our scanners' overlap; no names in the report"
+        run: python3 tests/source-watch.py
       - name: No real scanner in a test (fixtures use made-up scanners; this log is public)
         run: python3 tests/fixture-names.py
       - name: Windia and Zenith switch in the page, no reload

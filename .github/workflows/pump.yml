@@ -104,6 +104,14 @@ jobs:
               timeout 60 python3 $T/pricev2log.py data/summary-zenith.json data/pricev2-log-zenith.json data/pricev2-report-zenith.json || true
               git add -A data
             fi
+            # partner feed watch, REPORT ONLY (Cycle 7 section 12, Dec 19 2026): every 5 passes (about 30 min), whether the
+            # partner's rows are arriving in each world, whether they look right, and how many our own scanners confirm.
+            # Private: data/source-watch.json stays in the archive (never copied to the public branch, never posted); counts
+            # only, no seller or scanner. Changes no price, row or listing. Rollback: remove tools/sourcewatch.py on main.
+            if [ $(( n % 5 )) -eq 0 ] && [ -f $T/sourcewatch.py ]; then
+              timeout 60 python3 $T/sourcewatch.py --inbox data/inbox.json --other data/inbox-zenith.json --out data/source-watch.json || true
+              git add -A data
+            fi
             # after the board: the hour-by-hour pulse for the morning scoreboard and the 7-day coverage file
             # (pulse.json stays private; covhours.json, spots and counts only, goes public). Rewritten only on change.
             python3 $T/pulse.py data data/pulse.json || true; git add -A data
