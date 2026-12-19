@@ -27,16 +27,24 @@ const FAULTS = [
   ["different items with one name merged into one price", "js", "var same = keep.length > 1 && keep.every(", "var same = keep.length > 1 || keep.every(", "never gets a shared price id"],
   ["zeros from a complete read flagged (thread 02's false alarm)", "js", "{ if (v !== 0) flags.push(\"stat_this_item_cannot_have:\" + k); return; }", "{ flags.push(\"stat_this_item_cannot_have:\" + k); return; }", "no flags"],
   ["JS and Python disagree (Python unknown becomes 0)", "pyc", "        v = got.get(k) if k in got else (0 if complete else None)", "        v = got.get(k) if k in got else 0", "same in JS and Python"],
+  // consumer contract (tests/equip-registry-contract.cjs)
+  ["classify answer changed without a version bump", "js", "if (cv !== null && cv !== undefined && v > cv) flags.push(\"above_computed_ceiling:\" + k);", "if (cv !== null && cv !== undefined && v > cv + 1) flags.push(\"above_computed_ceiling:\" + k);", "without a classifier version bump", "contract"],
+  ["Python classifier version left behind", "pyc", "CLASSIFIER_VERSION = \"2026-12-19.c6d\"", "CLASSIFIER_VERSION = \"2026-12-19.c5\"", "versions match", "contract"],
+  ["slim slice leaks build notes", "slim", "o[\"ceiling_for_flagging_only\"] = {s: {\"value\": c.get(\"value\")}", "o[\"sources\"] = it.get(\"sources\"); o[\"ceiling_for_flagging_only\"] = {s: {\"value\": c.get(\"value\")}", "slim carries no sources", "contract"],
+  ["slim builder accepts the private registry", "slim", "    if reg.get(\"public_variant\") is not True:", "    if False:", "refuses a private", "contract"],
+  ["slim slice drops the scroll table", "slim", "CAT_KEYS = (\"weapon\", \"scroll_lines\",", "CAT_KEYS = (\"weapon\",", "slim and full give the same answer", "contract"],
 ];
 let caught = 0, missed = 0;
-for (const [name, kind, find, repl, expect] of FAULTS) {
+const SLIMPY = path.join(ROOT, "tools/gamedata/equip_registry_slim.py");
+for (const [name, kind, find, repl, expect, script] of FAULTS) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "erf-"));
-  const src = kind === "js" ? JS : PY, dst = path.join(dir, kind === "js" ? "equip-registry.js" : "equip_registry.py");
+  const src = kind === "js" ? JS : kind === "slim" ? SLIMPY : PY, dst = path.join(dir, kind === "js" ? "equip-registry.js" : kind === "slim" ? "equip_registry_slim.py" : "equip_registry.py");
+  if (kind === "slim") fs.copyFileSync(PY, path.join(dir, "equip_registry.py"));
   const txt = fs.readFileSync(src, "utf8");
   if (txt.indexOf(find) < 0) { console.log("MISSED (fault text not found, harness out of date): " + name); missed++; continue; }
   fs.writeFileSync(dst, txt.replace(find, repl));
-  const env = Object.assign({}, process.env, kind === "js" ? { ER_JS: dst } : { PY_REG: dst });
-  const cmd = kind === "py" ? ["python3", [path.join(__dirname, "equip_registry_test.py")]] : ["node", [path.join(__dirname, "equip-registry.cjs")]];
+  const env = Object.assign({}, process.env, kind === "js" ? { ER_JS: dst } : kind === "slim" ? { ER_SLIM: dst } : { PY_REG: dst });
+  const cmd = kind === "py" ? ["python3", [path.join(__dirname, "equip_registry_test.py")]] : ["node", [path.join(__dirname, script === "contract" ? "equip-registry-contract.cjs" : "equip-registry.cjs")]];
   const r = cp.spawnSync(cmd[0], cmd[1], { env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   const out = (r.stdout || "") + (r.stderr || "");
   const crashed = /Traceback|SyntaxError|ReferenceError|TypeError/.test(r.stderr || "");

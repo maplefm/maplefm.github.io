@@ -1,0 +1,1991 @@
+{
+ "classifier_version": "2026-12-19.c6d",
+ "note": "regenerate only with a CLASSIFIER_VERSION bump: node tests/equip-registry-contract.cjs --update",
+ "cases": [
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 0,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "slots used, gain uncertain",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 0,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|slots used, gain uncertain|slots_left=0|ATT=0,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 1,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 1,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      1,
+      1
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=1,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 4,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 4,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      4,
+      4
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=4,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 5,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 5,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      5,
+      5
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=5,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 8,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 8,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      8,
+      8
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=8,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 9,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      9,
+      9
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 10,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 10,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      10,
+      10
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=10,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 12,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 12,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      12,
+      12
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=12,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 15,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 15,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      15,
+      15
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=15,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 16,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 16,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      16,
+      16
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=16,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 20,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 20,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      20,
+      20
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=20,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 21,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "slots used, gain uncertain",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 21,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [
+     "above_computed_ceiling:ATT",
+     "unexplained_by_scroll_table:ATT"
+    ],
+    "variant_key": "1082000|slots used, gain uncertain|slots_left=0|ATT=21,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 25,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "slots used, gain uncertain",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 25,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [
+     "above_computed_ceiling:ATT",
+     "unexplained_by_scroll_table:ATT"
+    ],
+    "variant_key": "1082000|slots used, gain uncertain|slots_left=0|ATT=25,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": 5,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 9,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      9,
+      9
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 2,
+    "passed": 3,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 3,
+    "stats": {
+     "ATT": 9,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      9,
+      9
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=2|ATT=9,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 5,
+    "passed": 0,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "clean",
+    "slots_used": 0,
+    "stats": {
+     "ATT": 9,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      9,
+      9
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      0
+     ]
+    },
+    "flags": [
+     "outside_natural_roll:ATT"
+    ],
+    "variant_key": "1082000|clean|slots_left=5|ATT=9,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 3,
+    "passed": 0,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "slots used, no gain",
+    "slots_used": 2,
+    "stats": {
+     "ATT": 9,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      0
+     ]
+    },
+    "flags": [
+     "unexplained_by_scroll_table:ATT"
+    ],
+    "variant_key": "1082000|slots used, no gain|slots_left=3|ATT=9,MATT=0,ACC=0,CRIT=1",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": null,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "unknown",
+    "slots_used": null,
+    "stats": {
+     "ATT": 9,
+     "MATT": null,
+     "WDEF": 6,
+     "ACC": null,
+     "CRIT": 1
+    },
+    "unknown_stats": [
+     "MATT",
+     "ACC"
+    ],
+    "natural": {},
+    "scroll_gain": {},
+    "flags": [],
+    "variant_key": "1082000|unknown|slots_left=?|ATT=9,MATT=?,ACC=?,CRIT=1",
+    "complete": false
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 9,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "unknown",
+    "slots_used": null,
+    "stats": {
+     "ATT": 9,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [],
+    "natural": {},
+    "scroll_gain": {},
+    "flags": [
+     "slots_impossible"
+    ],
+    "variant_key": "1082000|unknown|slots_left=9|ATT=9,MATT=0,ACC=0,CRIT=1",
+    "complete": false
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "WDEF": 6
+    },
+    "slots_left": null,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "unknown",
+    "slots_used": null,
+    "stats": {
+     "ATT": null,
+     "MATT": null,
+     "WDEF": 6,
+     "ACC": null,
+     "CRIT": null
+    },
+    "unknown_stats": [
+     "ATT",
+     "MATT",
+     "ACC",
+     "CRIT"
+    ],
+    "natural": {},
+    "scroll_gain": {},
+    "flags": [],
+    "variant_key": "1082000|unknown|slots_left=?|ATT=?,MATT=?,ACC=?,CRIT=?",
+    "complete": false
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "WDEF": 6
+    },
+    "slots_left": null
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "unknown",
+    "slots_used": null,
+    "stats": {
+     "ATT": null,
+     "MATT": null,
+     "WDEF": 6,
+     "ACC": null,
+     "CRIT": null
+    },
+    "unknown_stats": [
+     "ATT",
+     "MATT",
+     "ACC",
+     "CRIT"
+    ],
+    "natural": {},
+    "scroll_gain": {},
+    "flags": [],
+    "variant_key": "1082000|unknown|slots_left=?|ATT=?,MATT=?,ACC=?,CRIT=?",
+    "complete": false
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1
+    },
+    "slots_left": 0,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 9,
+     "MATT": 0,
+     "WDEF": null,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [
+     "WDEF"
+    ],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      9,
+      9
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [
+     "base_line_missing:WDEF"
+    ],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+    "complete": false
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": 9,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 9,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 0
+    },
+    "unknown_stats": [],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      -1
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      9,
+      9
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      0
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=0",
+    "complete": true
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": null,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "slots used, gain uncertain",
+    "slots_used": 5,
+    "stats": {
+     "ATT": null,
+     "MATT": 0,
+     "WDEF": 6,
+     "ACC": 0,
+     "CRIT": 1
+    },
+    "unknown_stats": [
+     "ATT"
+    ],
+    "natural": {
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "MATT": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      1
+     ]
+    },
+    "flags": [],
+    "variant_key": "1082000|slots used, gain uncertain|slots_left=0|ATT=?,MATT=0,ACC=0,CRIT=1",
+    "complete": false
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "ATT": "9"
+    },
+    "slots_left": 0
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "slots used, gain uncertain",
+    "slots_used": 5,
+    "stats": {
+     "ATT": null,
+     "MATT": null,
+     "WDEF": null,
+     "ACC": null,
+     "CRIT": null
+    },
+    "unknown_stats": [
+     "ATT",
+     "MATT",
+     "WDEF",
+     "ACC",
+     "CRIT"
+    ],
+    "natural": {},
+    "scroll_gain": {},
+    "flags": [
+     "not_a_number:ATT"
+    ],
+    "variant_key": "1082000|slots used, gain uncertain|slots_left=0|ATT=?,MATT=?,ACC=?,CRIT=?",
+    "complete": false
+   }
+  },
+  {
+   "id": 1082000,
+   "obs": {
+    "stats": {
+     "STR": 7
+    },
+    "slots_left": 0,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1082000,
+    "condition": "slots used, no gain",
+    "slots_used": 5,
+    "stats": {
+     "ATT": 0,
+     "MATT": 0,
+     "STR": 7,
+     "WDEF": null,
+     "ACC": 0,
+     "CRIT": 0
+    },
+    "unknown_stats": [
+     "WDEF"
+    ],
+    "natural": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      -1,
+      -1
+     ]
+    },
+    "scroll_gain": {
+     "ATT": [
+      0,
+      0
+     ],
+     "MATT": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ],
+     "CRIT": [
+      0,
+      0
+     ]
+    },
+    "flags": [
+     "stat_this_item_cannot_have:STR",
+     "base_line_missing:WDEF"
+    ],
+    "variant_key": "1082000|slots used, no gain|slots_left=0|ATT=0,MATT=0,ACC=0,CRIT=0",
+    "complete": false
+   }
+  },
+  {
+   "id": 1002000,
+   "obs": {
+    "stats": {
+     "WDEF": 6
+    },
+    "slots_left": 7,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1002000,
+    "condition": "clean",
+    "slots_used": 0,
+    "stats": {
+     "ATT": 0,
+     "STR": 0,
+     "DEX": 0,
+     "INT": 0,
+     "LUK": 0,
+     "HP": 0,
+     "MP": 0,
+     "WDEF": 6,
+     "ACC": 0
+    },
+    "unknown_stats": [],
+    "natural": {
+     "HP": [
+      0,
+      0
+     ],
+     "MP": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "HP": [
+      0,
+      0
+     ],
+     "MP": [
+      0,
+      0
+     ],
+     "WDEF": [
+      0,
+      0
+     ],
+     "ACC": [
+      0,
+      0
+     ]
+    },
+    "flags": [],
+    "variant_key": "1002000|clean|slots_left=7|ATT=0,STR=0,DEX=0,INT=0,LUK=0,HP=0,ACC=0",
+    "complete": true
+   }
+  },
+  {
+   "id": 1032000,
+   "obs": {
+    "stats": {
+     "MDEF": 19,
+     "INT": 3
+    },
+    "slots_left": 0,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "id": 1032000,
+    "condition": "enhanced",
+    "slots_used": 5,
+    "stats": {
+     "MATT": 0,
+     "STR": 0,
+     "DEX": 0,
+     "INT": 3,
+     "LUK": 0,
+     "MDEF": 19,
+     "AVOID": 0,
+     "CRITDMG": 0
+    },
+    "unknown_stats": [],
+    "natural": {
+     "STR": [
+      0,
+      0
+     ],
+     "DEX": [
+      0,
+      0
+     ],
+     "INT": [
+      0,
+      0
+     ],
+     "LUK": [
+      0,
+      0
+     ],
+     "MDEF": [
+      0,
+      0
+     ],
+     "AVOID": [
+      0,
+      0
+     ],
+     "CRITDMG": [
+      0,
+      0
+     ]
+    },
+    "scroll_gain": {
+     "STR": [
+      0,
+      0
+     ],
+     "DEX": [
+      0,
+      0
+     ],
+     "INT": [
+      3,
+      3
+     ],
+     "LUK": [
+      0,
+      0
+     ],
+     "MDEF": [
+      0,
+      0
+     ],
+     "AVOID": [
+      0,
+      0
+     ],
+     "CRITDMG": [
+      0,
+      0
+     ]
+    },
+    "flags": [],
+    "variant_key": "1032000|enhanced|slots_left=0|MATT=0,STR=0,DEX=0,INT=3,LUK=0,CRITDMG=0",
+    "complete": true
+   }
+  },
+  {
+   "name": "Blue Moon",
+   "obs": {
+    "stats": {},
+    "slots_left": null
+   },
+   "expect": {
+    "name": "Blue Moon",
+    "candidates": [
+     1032011,
+     1041078
+    ],
+    "ambiguous": true,
+    "id": null,
+    "same_stats": false,
+    "price_id": null,
+    "result": null
+   }
+  },
+  {
+   "name": "Red Cloth Vest",
+   "obs": {
+    "stats": {},
+    "slots_left": null
+   },
+   "expect": {
+    "name": "Red Cloth Vest",
+    "candidates": [
+     1040010,
+     1041011
+    ],
+    "ambiguous": true,
+    "id": null,
+    "same_stats": true,
+    "price_id": 1040010,
+    "result": {
+     "id": 1040010,
+     "condition": "unknown",
+     "slots_used": null,
+     "stats": {
+      "STR": null,
+      "DEX": null,
+      "LUK": null,
+      "HP": null,
+      "MP": null,
+      "WDEF": null,
+      "MDEF": null
+     },
+     "unknown_stats": [
+      "STR",
+      "DEX",
+      "LUK",
+      "HP",
+      "WDEF"
+     ],
+     "natural": {},
+     "scroll_gain": {},
+     "flags": [],
+     "variant_key": "1040010|unknown|slots_left=?|DEX=?,LUK=?,HP=?",
+     "complete": false
+    }
+   }
+  },
+  {
+   "name": "Blue Moon",
+   "obs": {
+    "stats": {
+     "AVOID": 3,
+     "MDEF": 31
+    },
+    "slots_left": 5,
+    "tooltip_complete": true
+   },
+   "expect": {
+    "name": "Blue Moon",
+    "candidates": [
+     1032011
+    ],
+    "ambiguous": false,
+    "id": 1032011,
+    "same_stats": false,
+    "price_id": 1032011,
+    "result": {
+     "id": 1032011,
+     "condition": "clean",
+     "slots_used": 0,
+     "stats": {
+      "MATT": 0,
+      "STR": 0,
+      "DEX": 0,
+      "INT": 0,
+      "LUK": 0,
+      "MDEF": 31,
+      "AVOID": 3,
+      "CRITDMG": 0
+     },
+     "unknown_stats": [],
+     "natural": {
+      "STR": [
+       0,
+       0
+      ],
+      "DEX": [
+       0,
+       0
+      ],
+      "INT": [
+       0,
+       0
+      ],
+      "LUK": [
+       0,
+       0
+      ],
+      "MDEF": [
+       -2,
+       -2
+      ],
+      "AVOID": [
+       0,
+       0
+      ],
+      "CRITDMG": [
+       0,
+       0
+      ]
+     },
+     "scroll_gain": {
+      "STR": [
+       0,
+       0
+      ],
+      "DEX": [
+       0,
+       0
+      ],
+      "INT": [
+       0,
+       0
+      ],
+      "LUK": [
+       0,
+       0
+      ],
+      "MDEF": [
+       0,
+       0
+      ],
+      "AVOID": [
+       0,
+       0
+      ],
+      "CRITDMG": [
+       0,
+       0
+      ]
+     },
+     "flags": [],
+     "variant_key": "1032011|clean|slots_left=5|MATT=0,STR=0,DEX=0,INT=0,LUK=0,CRITDMG=0",
+     "complete": true
+    }
+   }
+  }
+ ]
+}

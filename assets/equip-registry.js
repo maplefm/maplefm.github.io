@@ -90,5 +90,5 @@
     return { name: name, candidates: keep.map(function (x) { return x[1]; }), ambiguous: keep.length > 1, id: one ? keep[0][1] : null,
       same_stats: same, price_id: one || same ? keep[0][1] : null, result: one || same ? keep[0][2] : null };
   }
-  return { STATS: STATS, natRange: natRange, classify: classify, resolve: resolve, schema: "clubfm.equip_registry/1" };
+  return { STATS: STATS, natRange: natRange, classify: classify, resolve: resolve, schema: "clubfm.equip_registry/1", classifierVersion: "2026-12-19.c6d" };
 }));

@@ -55,6 +55,12 @@ PREFIX = {100: "Hat", 101: "Face Accessory", 102: "Eye Decoration", 103: "Earrin
 GRADES = [("Lesser", 100), ("Intermediate", 60), ("Greater", 10), ("Chaos", 10)]
 
 
+# The classify() rules version. Bump it whenever an answer of classify() or resolve() can change for the same input;
+# assets/equip-registry.js carries the same string (tests/equip-registry-contract.cjs checks they match and that the
+# golden answers in tests/fixtures/equip-registry-golden.json only change together with it).
+CLASSIFIER_VERSION = "2026-12-19.c6d"
+
+
 def nat_range(base):
     """How far a fresh drop can roll a stat it comes with, either way. A stat with no base cannot roll at all."""
     return min(base // 10 + 1, 5) if base and base > 0 else 0
@@ -361,6 +367,8 @@ def build(a):
         "public_variant": bool(a.public),
         "rules": {
             "unknown_is_null": "A stat that was not read is null (unknown). It is never 0, and a copy with an unread priced stat is never 'clean'.",
+            "missing_line_is_zero_only_when": "A stat line missing from a read is 0 only when the read is complete (the Remaining Enhancements line, the tooltip's last line, was read) and a natural roll can take that stat to 0. A missing line for a base stat that cannot reach 0 is a misread: null, flagged base_line_missing (Cycle 6 finding D).",
+            "exact_vs_stat_only": "variant_key is the EXACT comparison: same item, same condition, same slots left, same value of every stat any class prices. A table grouped by one stat's value (all 9 ATT gloves) is a STAT-ONLY comparison and must be labelled so, never called exact (Cycle 6 finding F).",
             "slots_unknown_is_not_clean": "When the remaining slots were not read, the copy's condition is unknown, never clean.",
             "exact_values_kept": "A copy is identified by its exact stats (e.g. 9 ATT). Groups such as '+4 or more' may be shown as an overview only; every exact value stays findable.",
             "ceiling_is_not_a_cap": "ceiling_for_flagging_only is computed from the scroll table. A copy above it is kept and flagged for review (misread, wrong item, or a scroll we do not know), never dropped, clipped or grouped away.",
