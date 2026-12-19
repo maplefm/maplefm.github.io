@@ -67,7 +67,7 @@ class PublicCopy(unittest.TestCase):
     def test_member_only_fields_dropped(self):
         one_sale = row(att=17, p=90_000_000, so=True, t=NOW - 5 * H, fs=NOW - 9 * H)
         pub = public.public_build(gloves_ladder() + [one_sale], DB, "Windia", NOW)
-        self.assertEqual(public.read_schema(pub)[:2], ("equipprice.public", 1))
+        self.assertEqual(public.read_schema(pub)[:2], ("equipprice.public", 2))
         for v in pub["items"]["Work Gloves"]["stats"]["ATT"]:
             if v["basis"] != "sold": self.assertIsNone(v["estimate"], f"{v['value']} ATT: an estimate without 3 sales")
         leaked = sorted({p for p, k, _ in walk(pub) if k in MEMBER_ONLY})
@@ -105,7 +105,7 @@ SUMMARY_ROW = {"item": "Work Gloves", "typ": 3288, "equip": True, "basis": "clea
                "lad": [["ATT", [["Clean", "sold", 2000, 5000, 3288, 265, 182, 1],
                                 ["+2 ATT", "sold", 500000, 900000, 650000, 20, 7, 0],
                                 ["+4 ATT or more", "sold", 1500000, 15000000, 3900000, 40, 12, 0]]]]}
-EXACT = {"schema": "equipprice.public/1", "ATT": [{"value": 10, "basis": "asking only", "estimate": None, "sales": 0}]}
+EXACT = {"sv": 2, "lines": [], "stats": {"ATT": [{"value": 10, "basis": "asking only", "estimate": None, "sales": 0, "comparison": "stat only", "pooled": False, "exact_line": None, "line_keys": []}]}}
 
 
 @unittest.skipUnless(os.path.exists(os.path.join(REPO, "tools", "vault.py")), "needs the repository's tools/")
