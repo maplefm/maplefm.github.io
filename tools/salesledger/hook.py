@@ -123,8 +123,11 @@ def observed(row, h, arr):
 
 
 class PumpHook:
-    def __init__(self, root, salt, now=None, cache=None):
+    def __init__(self, root, salt, now=None, cache=None, budget=None):
         if not root or not salt: raise ValueError("SALES_LEDGER_DIR and SALES_LEDGER_SALT are both required")
+        # seconds of feeding per pass: once spent, uploads not yet started wait for the next pass (whole uploads only,
+        # never checkpointed, so nothing is skipped). Keeps a first start on 15 days of held uploads from stalling the pump.
+        self.budget, self.t_feed, self.deferred = budget, None, set()
         now = int(now or time.time())
         self.root, self.salt, self.cache = root, salt, cache
         self.t0 = time.time()
@@ -209,6 +212,11 @@ class PumpHook:
         """one cleaned row of upload `up` (None: an upload without an id is always fed; the ledger ignores repeats)"""
         if up is not None and up in self.done.get(h, ()):
             self.skipped_old += 1; return
+        if up is not None and self.budget is not None:
+            if (h, up) in self.deferred: return
+            if self.t_feed is None: self.t_feed = time.time()
+            elif up not in self.new.get(h, ()) and time.time() - self.t_feed > self.budget:
+                self.deferred.add((h, up)); return
         world = row.get("w") if row.get("w") in WORLDS else "Windia"
         L = self._ledger(world, now)
         L.see(observed(row, h, arr), now)
@@ -226,7 +234,8 @@ class PumpHook:
         new = sum(L.stats["new"] for L in self.ledgers.values())
         # counts only (public job logs): never names, shops or prices
         extra = [s % n for s, n in (("%d delayed uploads fed", self.late), ("%d lost or stale caches rebuilt", self.rebuilt),
-                                     ("%d segments of an unfinished pass set aside", self.set_aside)) if n]
+                                     ("%d segments of an unfinished pass set aside", self.set_aside),
+                                     ("%d uploads left for the next pass (time budget)", len(self.deferred))) if n]
         print("sales ledger:", self.fed, "rows fed,", new, "new sales,", self.skipped_old, "rows from uploads already read,",
               sum(len(v) for v in self.new.values()), "uploads checkpointed" + ("; " + ", ".join(extra) if extra else ""))
         self.ledgers = {}
@@ -340,9 +349,9 @@ class Guarded:
     counts-only line goes to the log. inbox.py's own work and files are the same whether the ledger is on, off or
     failing."""
 
-    def __init__(self, root, salt, now=None, cache=None):
+    def __init__(self, root, salt, now=None, cache=None, budget=None):
         self.root, self.hook = root, None
-        try: self.hook = PumpHook(root, salt, now, cache)
+        try: self.hook = PumpHook(root, salt, now, cache, budget)
         except Exception as e: self._fail("start", e, now)
 
     def see(self, h, arr, row, now, up=None):
@@ -374,6 +383,20 @@ class Guarded:
         except Exception: pass
 
 
+SALT_LABEL = b"clubfm-sales-ledger-salt-v1"
+
+
+def derived_salt(env=os.environ):
+    """SALES_LEDGER_SALT=derive: the seller-hash salt is HMAC-SHA256(INBOX_KEY, label), so no new secret is needed.
+    Never printed. Rotating INBOX_KEY changes every seller hash from then on (old days stay as they are)."""
+    import hmac, hashlib
+    key = env.get("INBOX_KEY")
+    return hmac.new(key.encode(), SALT_LABEL, hashlib.sha256).hexdigest() if key else None
+
+
 def from_env(now=None):
     root, salt = os.environ.get("SALES_LEDGER_DIR"), os.environ.get("SALES_LEDGER_SALT")
-    return Guarded(root, salt, now, os.environ.get("SALES_LEDGER_CACHE") or None) if root and salt else None
+    if salt == "derive": salt = derived_salt()
+    try: budget = float(os.environ["SALES_LEDGER_PASS_SECONDS"]) if os.environ.get("SALES_LEDGER_PASS_SECONDS") else None
+    except ValueError: budget = None
+    return Guarded(root, salt, now, os.environ.get("SALES_LEDGER_CACHE") or None, budget) if root and salt else None

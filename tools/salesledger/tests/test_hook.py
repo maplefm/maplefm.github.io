@@ -515,3 +515,50 @@ class Wrapper(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Budget(Base):
+    """SALES_LEDGER_PASS_SECONDS: once a pass has fed for that long, uploads not yet started wait for the next pass,
+    whole; nothing is checkpointed for them, so nothing is skipped (a first start on 15 days of uploads)."""
+    def test_spent_budget_defers_whole_uploads_and_the_next_pass_feeds_them(self):
+        posts = [("h1", T0 + i, 1000 + i, [row(chr(97 + i), T0 + i, 10_000_000 + 97 + i), row(chr(97 + i), T0 + i, 10_000_000 + 97 + i, so=False)])
+                 for i in range(6)]
+        clock = iter([0, 0, 0, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100] + [100] * 50)
+        H = hook.PumpHook(self.dir, "salt", T0 + 10, None, budget=5)
+        with mock.patch.object(hook.time, "time", side_effect=lambda: next(clock)):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf): feed(H, posts, T0 + 10)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf): H.finish(T0 + 10)
+        first = buf.getvalue()
+        self.assertIn("left for the next pass", first)
+        fed_first = set(H.new.get("h1", {}))
+        self.assertTrue(0 < len(fed_first) < 6, fed_first)
+        self.assertTrue(all((h, up) not in {("h1", u) for u in fed_first} for h, up in H.deferred))
+        self.run_pass(posts, T0 + 20)                 # no budget: everything not yet read is fed, nothing twice
+        self.assertEqual(sorted(self.sellers()), [chr(97 + i) for i in range(6)])
+        _, out = self.run_pass(posts, T0 + 30)
+        self.assertIn("0 rows fed", out)
+
+    def test_an_upload_already_started_is_finished_even_past_the_budget(self):
+        posts = [("h1", T0, 7, [row("a", T0, 10_000_097), row("b", T0, 10_000_098)])]
+        clock = iter([0, 100, 100, 100] + [100] * 20)
+        H = hook.PumpHook(self.dir, "salt", T0 + 10, None, budget=5)
+        with mock.patch.object(hook.time, "time", side_effect=lambda: next(clock)):
+            feed(H, posts, T0 + 10)
+        self.assertEqual(H.fed, 2)
+        self.assertFalse(H.deferred)
+
+
+class DerivedSalt(unittest.TestCase):
+    def test_derive_uses_inbox_key_and_needs_it(self):
+        a = hook.derived_salt({"INBOX_KEY": "made-up-key-1"}); b = hook.derived_salt({"INBOX_KEY": "made-up-key-2"})
+        self.assertTrue(a and b and a != b and "made-up" not in a)
+        self.assertIsNone(hook.derived_salt({}))
+        with mock.patch.dict(os.environ, {"SALES_LEDGER_DIR": tempfile.mkdtemp(), "SALES_LEDGER_SALT": "derive"}, clear=False):
+            os.environ.pop("INBOX_KEY", None)
+            self.assertIsNone(hook.from_env(T0))      # no key: the ledger stays off rather than hashing with nothing
+            os.environ["INBOX_KEY"] = "made-up-key-1"
+            g = hook.from_env(T0)
+            self.assertIsNotNone(g.hook); self.assertEqual(g.hook.salt, a)
+            os.environ.pop("INBOX_KEY", None)
