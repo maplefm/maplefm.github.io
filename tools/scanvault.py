@@ -151,7 +151,7 @@ def sightings_of(rows, block, now=None):
     try: got = inbox.payloads(rows, block, now)
     finally: inbox.simple1_fix, inbox.slots_fix = fix1, fix2
     out, seen, posts = {}, set(), {}
-    for sid, nm, v, docs, reg, ver, arr in got:
+    for sid, nm, v, docs, reg, ver, arr, *_ in got:      # *_: the upload id inbox.py adds for the sales ledger
         h = inbox.hid(sid)
         for d in docs if isinstance(docs, list) else []:
             if not isinstance(d, dict) or d.get("src") not in ("watcher-shop", "watcher-chat"): continue
