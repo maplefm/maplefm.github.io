@@ -17,6 +17,9 @@ FAULTS = [
     ("window-zero", "WINDOW = 6 * DAY", "WINDOW = 0", "missing 12 ATT grade"),
     ("failed-slots-not-scrolled", "            used = up > 0 or (", "            used = up > 0 and (", "weapon: 47 ATT with 2 slots used"),
     ("source-named", "    bad = [\"source %s: %d of %d\" % (anon(w)", "    bad = [\"source %s: %d of %d\" % ((w)", "the report names no source"),
+    ("spot-factor-1e6", "        if m2 > 0 and r[\"p\"] > m2 * 1000:", "        if m2 > 0 and r[\"p\"] > m2 * 1000000:", "a read 11 ATT copy at 80M"),
+    ("spot-clean-copies-too", " or x.get(\"SLOTS\") is None or not x.get(\"UP\"): continue", " or x.get(\"SLOTS\") is None: continue", "a clean copy at 4,000x is a placeholder"),
+    ("spot-joke-digits-kept", "        if len(str(int(r[\"p\"]))) >= 6 and len(set(str(int(r[\"p\"])))) == 1: continue", "        pass", "a scrolled copy at a one-digit joke price"),
     ("ambiguous-judged", "        if r.get(\"so\") and laddered and not ambiguous and", "        if r.get(\"so\") and laddered and", "a copy that also gained a stat the item has a base for"),
 ]
 work = tempfile.mkdtemp()

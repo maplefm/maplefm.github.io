@@ -51,7 +51,7 @@ def run(summary, prev=None, public=None, ib=None, itemdb=ITEMDB):
     return PI.check(summary, prev=prev, public=public, inbox=ib, now=NOW, itemdb=itemdb)
 def st(R, n): return R.checks.get(n, {}).get("status")
 def held(R, c): return [q for q in R.quarantine if q["check"] == c]
-EQ = [k for k in ("equip_variant_vanished", "equip_public_ladder", "equip_sale_not_findable", "equip_variants_collapsed",
+EQ = [k for k in ("equip_spot_rule_hides", "equip_variant_vanished", "equip_public_ladder", "equip_sale_not_findable", "equip_variants_collapsed",
                   "equip_grade_hides_values", "equip_digit_misread", "equip_unknown_as_clean", "equip_stat_sanity", "equip_unread_by_source")]
 
 # 0. grade names: every value parses, one and two digits, "or more" and "or less", weapons' totals
@@ -65,7 +65,14 @@ ok("grade names: Crit Rate, Weapon Defense and Accuracy map to scan keys",
 # 1. an exact ladder (every value its own grade) with every value from 1 to 40 sold: nothing to report
 full = board([gaunt(exact_ladder()), blade(BLADE_LAD)])
 R = run(full, prev=copy.deepcopy(full), public=copy.deepcopy(full), ib=inbox(gaunt_rows() + BLADE_ROWS))
-ok("exact ladder, values 1-15, 16, 20, 25, 40: every equipment check ok", all(st(R, k) == "ok" for k in EQ), {k: R.checks[k] for k in EQ if st(R, k) != "ok"})
+ok("exact ladder, values 1-15, 16, 20, 25, 40: every equipment check ok except the placeholder rule",
+   all(st(R, k) == "ok" for k in EQ if k != "equip_spot_rule_hides"), {k: R.checks[k] for k in EQ if st(R, k) != "ok"})
+# the made-up prices double per attack point, so from 12 ATT up the board's 1,000x placeholder rule would hide these real
+# scrolled copies: the check must name exactly those
+spotv = sorted({q["evidence"]["stats"]["ATT"] for q in held(R, "equip_spot_rule_hides")})
+m2 = sorted({q["evidence"]["lower_middle"] for q in held(R, "equip_spot_rule_hides")})
+ok("exact ladder: the placeholder rule would hide the doubling made-up prices from 12 ATT up (over 1,000x the lower-middle), and the check names exactly those",
+   len(m2) == 1 and spotv == [v for v in VALUES if price(v) > m2[0] * 1000] and spotv[0] == 12, (spotv, m2))
 ok("exact ladder: the high values (16, 20, 25, 40) are not treated as impossible", st(R, "equip_stat_sanity") == "ok" and not held(R, "equip_sale_not_findable"))
 
 # 2. today's design, squeezed to three grades and "or more": every value from 4 up is collapsed, and the high ones are hidden
@@ -165,6 +172,21 @@ R = run(board([blade(TOPLESS)]), ib=inbox(BLADE_ROWS + fail))
 ok("weapon: 47 ATT with 2 slots used and none passed falls in 'Scrolled 46 ATT or more'", st(R, "equip_sale_not_findable") == "ok", held(R, "equip_sale_not_findable"))
 R = run(board([blade([["ATT", BLADE_LAD[0][1][:3]]])]), ib=inbox(BLADE_ROWS + fail))
 ok("weapon: without scrolled grades, a scrolled sale is reported", st(R, "equip_sale_not_findable") == "suspect")
+
+# 10b. the placeholder rule must not hide a copy whose stats were read (Zenith's 11 ATT Work Gloves at 80M, thread 03)
+cheap = [L("Test Gauntlets", 20000, {"WDEF": 3, "CRIT": 1, "SLOTS": 5, "UP": 0}, so=False, s="C%d" % k) for k in range(20)]
+rare = [L("Test Gauntlets", 80_000_000, {"ATT": 11, "WDEF": 3, "CRIT": 1, "SLOTS": 0, "UP": 5}, so=False, s="Rare")]
+R = run(board([gaunt(exact_ladder())]), ib=inbox(cheap + [L("Test Gauntlets", 80_000_000, {"WDEF": 3, "CRIT": 1, "SLOTS": 5, "UP": 0}, so=False, s="Joke")]))
+ok("a clean copy at 4,000x is a placeholder, not reported", st(R, "equip_spot_rule_hides") == "ok")
+R = run(board([gaunt(exact_ladder())]), ib=inbox(cheap + [L("Test Gauntlets", 77_777_777, {"ATT": 9, "WDEF": 3, "CRIT": 1, "SLOTS": 0, "UP": 5}, so=False, s="Joke")]))
+ok("a scrolled copy at a one-digit joke price (77,777,777) is not reported", st(R, "equip_spot_rule_hides") == "ok")
+R = run(board([gaunt(exact_ladder())]), ib=inbox(cheap + rare))
+ok("a read 11 ATT copy at 80M against a 20K lower-middle (cutoff 20M) is reported as hidden by the placeholder rule",
+   st(R, "equip_spot_rule_hides") == "suspect" and held(R, "equip_spot_rule_hides")[0]["evidence"]["stats"].get("ATT") == 11)
+R = run(board([gaunt(exact_ladder())]), ib=inbox(cheap + [dict(rare[0], x=None)]))
+ok("an unread copy at 80M is not reported (it may be a placeholder)", st(R, "equip_spot_rule_hides") == "ok")
+R = run(board([gaunt(exact_ladder())]), ib=inbox(cheap + [dict(rare[0], p=19_000_000)]))
+ok("a read copy under the cutoff is not reported", st(R, "equip_spot_rule_hides") == "ok")
 
 # 11. the command line: counts only in the log, and the report is written
 tmp = os.path.join(os.environ.get("TMPDIR", "/tmp"), "equip-integrity-test"); os.makedirs(tmp, exist_ok=True)

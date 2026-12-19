@@ -23,6 +23,9 @@ Checks (status: ok, warn = worth a look, suspect = likely wrong, needs a person)
   equip_grade_hides_values suspect  inside one grade, copies of one value price 4x+ above or below the grade's middle: the
                                     board sets such copies aside as outliers (assets/board.js finish(): "4 times above or
                                     below the grade's middle"), so a merged grade can hide a whole higher variant
+  equip_spot_rule_hides    suspect  a scrolled copy (stats read, 1+ scroll passed) priced over 1,000x the item's lower-middle listing: the
+                                    board's placeholder rule (board.js "l.u > gmed2 * 1000", equips included) hides it
+                                    (thread 03: Zenith's 11 ATT Work Gloves at 80M against a 25M cutoff)
   equip_variants_collapsed warn     distinct observed values share one open-ended grade ("+4 ATT or more")
   equip_stat_sanity        warn     slots used plus slots left above the item's slots (+2 for hammers), or a negative stat
   equip_unread_by_source   warn     a source whose equipment rows mostly have no stats (20+ rows in 24 hours)
@@ -197,6 +200,24 @@ def check_equip(R, summary, prev=None, public=None, inbox=None, itemdb=None, now
     R.put("equip_grade_hides_values", "suspect" if hid else "ok", len(hid),
           "items where one value's copies sit 4x+ from their grade's middle (%d values): those copies are set aside as outliers" % sum(len(h) for h in hid.values()),
           sorted(hid))
+
+    # 3b. the placeholder rule: over 1,000x the lower-middle of all the item's prices in the window hides a listing, read
+    #     stats or not. A copy whose stats were read is a real copy, not a placeholder.
+    allp = collections.defaultdict(list)
+    for who, r in allrows:
+        if r["i"] in by and (r.get("q") or 1) == 1: allp[r["i"]].append(r["p"])
+    spot = []
+    for who, r in allrows:
+        ps = allp.get(r["i"]); x = r.get("x")
+        # a clean copy at 1,000x is a placeholder; a copy that passed scrolls may be a real rare variant
+        # and a one-digit price (7,777,777, 99,999,999) is a joke price whatever the stats say
+        if not ps or len(ps) < 2 or not isinstance(x, dict) or x.get("SLOTS") is None or not x.get("UP"): continue
+        if len(str(int(r["p"]))) >= 6 and len(set(str(int(r["p"])))) == 1: continue
+        m2 = sorted(ps)[(len(ps) - 1) // 2]
+        if m2 > 0 and r["p"] > m2 * 1000:
+            spot.append(r["i"]); R.hold(r["i"], "equip_spot_rule_hides", "a copy with read stats priced %sx the item's lower-middle price: the board hides it as a placeholder" % int(r["p"] / m2),
+                                        {"price": r["p"], "lower_middle": m2, "stats": {k: v for k, v in x.items() if k in NAME2KEY.values()}})
+    R.put("equip_spot_rule_hides", "suspect" if spot else "ok", len(spot), "scrolled copies (stats read, a scroll passed) over 1,000x the item's lower-middle price: hidden as placeholders", spot)
 
     # 4. one listing, two reads that differ by a dropped digit (11 read as 1, 12 as 2, 10 as 1 or 0)
     reads = collections.defaultdict(lambda: collections.defaultdict(set))
