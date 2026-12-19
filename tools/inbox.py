@@ -9,7 +9,10 @@ sheet can be cleared once rows are in. OUT.json is the site's copy, one document
 import sys, os, time, io, csv, json, re, zlib, base64, datetime, urllib.request, hmac, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import statefile
-from salesledger import hook as sales_ledger   # inactive unless SALES_LEDGER_DIR and SALES_LEDGER_SALT are set
+try: from salesledger import hook as sales_ledger   # inactive unless SALES_LEDGER_DIR and SALES_LEDGER_SALT are set
+except Exception as _e:                              # a broken ledger never stops the pump (counts-only log line)
+    sales_ledger = None
+    if os.environ.get("SALES_LEDGER_DIR"): print("sales ledger: OFF, could not load (%s)" % type(_e).__name__)
 
 SHEET = "1zRYcSOQPakMtCUQ8dtZX_BcKxVm7YIBbmuEmsi0SG3Q"
 GID = "19216923"
@@ -265,7 +268,8 @@ def payloads(rows, block, now):
         if len(p["k"]) != p["n"]:
             drop("incomplete upload"); continue
         try:
-            raw = zlib.decompress(base64.b64decode("".join(p["k"][i] for i in range(p["n"]))), bufsize=1 << 20)
+            blob = base64.b64decode("".join(p["k"][i] for i in range(p["n"])))
+            raw = zlib.decompress(blob, bufsize=1 << 20)
             if len(raw) > 8_000_000:
                 continue
             docs = json.loads(raw)
@@ -274,7 +278,8 @@ def payloads(rows, block, now):
         if isinstance(docs, list):
             if p.get("raw_ver") == "simple.1": SIMPLE1_FIXED[0] += simple1_fix(docs); SIMPLE1_SIDS.add(sid)
             if str(p.get("raw_ver") or "").startswith("simple."): slots_fix(docs)
-            out.append((sid, p["nm"], p["v"], docs, p["reg"], p["ver"], p.get("arr") or 0))
+            # last: the upload's id for the sales ledger (tools/salesledger/hook.py): its seq and a CRC-32 of its bytes
+            out.append((sid, p["nm"], p["v"], docs, p["reg"], p["ver"], p.get("arr") or 0, seq << 32 | zlib.crc32(blob)))
     return out
 
 
@@ -306,7 +311,8 @@ def merge(state, rows, block=()):
         if not ids[h].get("nm") and h in NAMES:
             ids[h]["nm"] = NAMES[h]
     got = payloads(rows, block, now)
-    ledger = sales_ledger.from_env(now)   # None (does nothing) unless the job sets SALES_LEDGER_DIR and SALES_LEDGER_SALT
+    try: ledger = sales_ledger.from_env(now) if sales_ledger else None   # None (does nothing) unless the job sets
+    except Exception: ledger = None       # SALES_LEDGER_DIR and SALES_LEDGER_SALT; it catches its own errors after this
     # once: stored rows with blank slot stats (see blank_slots) lose them; new posts are cleaned as they're read
     if not state.get("slots0_cleaned"):
         n = 0
@@ -331,8 +337,8 @@ def merge(state, rows, block=()):
         for me in ids.values(): me.pop("trim", None)
         state["sales_first"] = int(now)
     before = {}   # (scanner, day copy) -> {row key: the row as it stood before this pass}, for rows this pass rewrote
-    for sid, nm, v, docs, reg, ver, arr in got:
-        h = hid(sid)
+    for sid, nm, v, docs, reg, ver, arr, *up in got:
+        h, up = hid(sid), (up[0] if up else None)
         me = ids.setdefault(h, {"nm": "", "docs": {}, "h": 1})
         # the first key a watcher registers is pinned; a post under this id with another key, or with none once
         # a key is pinned, is someone else and is dropped. Without INBOX_KEY nothing can be pinned or checked.
@@ -386,7 +392,7 @@ def merge(state, rows, block=()):
                 old = doc["rows"].get(ik)
                 if old is None and len(doc["rows"]) >= HARD_ROWS_DOC:
                     drop("day cap: " + h[:4])
-                    if ledger: ledger.see(h, arr, dict(c, fs=now, **({"ss": now} if c.get("so") else {})), now)
+                    if ledger: ledger.see(h, arr, dict(c, fs=now, **({"ss": now} if c.get("so") else {})), now, up)
                     continue
                 # when the pump first saw this listing, and first saw it sold: a claimed time earlier than that is
                 # a watcher's word, and credits trust the pump's clock over it
@@ -400,7 +406,7 @@ def merge(state, rows, block=()):
                     if c.get("so"): c["ss"] = min(c["ss"], arr)
                 elif old and old.get("ss"):
                     c["ss"] = old["ss"]
-                if ledger: ledger.see(h, arr, c, now)   # every sale reaches the ledger before trim_day can cut the day
+                if ledger: ledger.see(h, arr, c, now, up)   # every sale reaches the ledger before trim_day can cut the day
                 if old is None or c.get("t", 0) >= old.get("t", 0):
                     if old != c: before.setdefault((h, key), {}).setdefault(ik, old)
                     doc["rows"][ik] = c
