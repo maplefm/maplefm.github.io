@@ -47,7 +47,7 @@
       var b = base[k] || 0, r = natRange(b), d = v - b;
       var c = rec.ceiling_for_flagging_only && rec.ceiling_for_flagging_only[k], cv = c ? c.value : null;
       if (cv !== null && cv !== undefined && v > cv) flags.push("above_computed_ceiling:" + k);
-      if (!(k in base) && scr.indexOf(k) < 0) { flags.push("stat_this_item_cannot_have:" + k); return; }
+      if (!(k in base) && scr.indexOf(k) < 0) { if (v !== 0) flags.push("stat_this_item_cannot_have:" + k); return; }   // 0 on a complete read is not a finding
       if (used === null) return;
       if (used === 0) { natural[k] = [d, d]; gain[k] = [0, 0]; if (Math.abs(d) > r) flags.push("outside_natural_roll:" + k); return; }
       var lo = passed !== null ? passed : 0, hi = passed !== null ? passed : used;

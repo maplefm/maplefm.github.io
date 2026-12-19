@@ -391,7 +391,8 @@ def classify(rec, cat_rec, obs):
         if ceil is not None and v > ceil:
             flags.append("above_computed_ceiling:" + k)
         if k not in base and k not in rec.get("scrollable_stats", []):
-            flags.append("stat_this_item_cannot_have:" + k)
+            if v != 0:          # 0 is what a complete read says about a stat the item does not have: not a finding
+                flags.append("stat_this_item_cannot_have:" + k)
             continue
         if used is None:
             continue

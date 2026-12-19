@@ -19,6 +19,7 @@ const FAULTS = [
   ["conflict overwrites the item-list value", "py", "                    if gb.get(k) != it[\"base\"].get(k):", "                    if gb.get(k) != it[\"base\"].get(k) and k in gb:\n                        it[\"base\"][k] = gb[k]\n                    if False:", "silently overwrites"],
   ["private requirements leak into the public build", "py", "            if not a.public:\n                it[\"req_stats\"]", "            if True:\n                it[\"req_stats\"]", "no stat requirements"],
   ["item list alone called VERIFIED", "py", "        elif base or slots:\n            status = \"PROVISIONAL\"", "        elif base or slots:\n            status = \"VERIFIED\"", "never called VERIFIED"],
+  ["zeros from a complete read flagged (thread 02's false alarm)", "js", "{ if (v !== 0) flags.push(\"stat_this_item_cannot_have:\" + k); return; }", "{ flags.push(\"stat_this_item_cannot_have:\" + k); return; }", "no flags"],
   ["JS and Python disagree (Python unknown becomes 0)", "pyc", "        v = got.get(k) if k in got else (0 if obs.get(\"tooltip_complete\") else None)", "        v = got.get(k) if k in got else 0", "same in JS and Python"],
 ];
 let caught = 0, missed = 0;

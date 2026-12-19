@@ -71,6 +71,13 @@ r = cls(wg, { stats: { ATT: 6 }, slots_left: 3, passed: 1, tooltip_complete: tru
 ok(r.flags.indexOf("unexplained_by_scroll_table:ATT") > -1 && r.stats.ATT === 6, "+6 ATT from one pass is impossible: kept, flagged");
 r = cls(wg, { stats: { STR: 7 }, slots_left: 0, tooltip_complete: true });
 ok(r.flags.indexOf("stat_this_item_cannot_have:STR") > -1 && r.stats.STR === 7, "a stat gloves cannot have: kept, flagged (likely another item's tooltip)");
+// thread 02's finding (91,117 real rows): a complete read sets stats the item lacks to 0, which must not be flagged
+const hat = byName("Brown Skullcap");
+r = cls(hat, { stats: Object.assign({}, hat.base), slots_left: hat.slots, tooltip_complete: true });
+ok(r.flags.length === 0 && r.condition === "clean", "a clean hat at exactly its base stats, complete read: no flags (got " + r.flags + ")");
+ok(r.stats.DEX === 0 && hat.valued_by_class.Bowman.indexOf("DEX") > -1, "its valued DEX the hat lacks reads 0, not unknown");
+r = cls(hat, { stats: Object.assign({ DEX: 3 }, hat.base), slots_left: hat.slots, tooltip_complete: true });
+ok(r.flags.indexOf("stat_this_item_cannot_have:DEX") > -1, "a real DEX value on a hat without DEX is still flagged");
 
 // 5. no single universal stat: the stats that matter depend on class and slot
 const ear = Object.values(R.items).find(i => i.category === "Earrings" && i.classes.length >= 5);
