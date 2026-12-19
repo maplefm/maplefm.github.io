@@ -1,5 +1,5 @@
 {
- "at": 1797637791176,
+ "at": 1797644224271,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -10,12 +10,32 @@
  },
  "current": "2026.12.3.1",
  "scanners": {
+  "Partner": {
+   "rows24": 61100,
+   "room24": 61100,
+   "ch24": 61100,
+   "rows7": 134416,
+   "room7": 134416,
+   "late7": 0,
+   "chat24": 0,
+   "last": 1797644147,
+   "ver": "",
+   "eq24": 22111,
+   "equnread24": 0,
+   "equnread_items": {},
+   "lag_median_min": 0.0,
+   "room_rate24": 1.0,
+   "room_rate7": 1.0,
+   "late_share7": 0.0,
+   "behind": null,
+   "unread_rate24": 0.0
+  },
   "CamelToaster": {
    "rows24": 0,
    "room24": 0,
    "ch24": 0,
-   "rows7": 68,
-   "room7": 68,
+   "rows7": 63,
+   "room7": 63,
    "late7": 0,
    "chat24": 0,
    "last": 1797400373,
@@ -29,46 +49,6 @@
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": null
-  },
-  "anniexbao": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 0,
-   "room7": 0,
-   "late7": 0,
-   "chat24": 0,
-   "last": 0,
-   "ver": "2026.12.3.1",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "lag_median_min": null,
-   "room_rate24": null,
-   "room_rate7": null,
-   "late_share7": null,
-   "behind": null,
-   "unread_rate24": null
-  },
-  "Partner": {
-   "rows24": 31155,
-   "room24": 31155,
-   "ch24": 31155,
-   "rows7": 125181,
-   "room7": 125181,
-   "late7": 0,
-   "chat24": 0,
-   "last": 1797637715,
-   "ver": "",
-   "eq24": 11618,
-   "equnread24": 0,
-   "equnread_items": {},
-   "lag_median_min": 0.0,
-   "room_rate24": 1.0,
-   "room_rate7": 1.0,
-   "late_share7": 0.0,
-   "behind": null,
-   "unread_rate24": 0.0
   },
   "smurp": {
    "rows24": 0,
@@ -161,16 +141,16 @@
   }
  },
  "stream": {
-  "age_h": 0.9,
+  "age_h": 0.7,
   "service": "active",
   "watching": 10,
-  "live_classic": 39,
-  "shops_last_hour": 8
+  "live_classic": 60,
+  "shops_last_hour": 0
  },
  "unread": {
-  "eq24": 11774,
+  "eq24": 22267,
   "equnread24": 130,
-  "rate24": 0.011,
+  "rate24": 0.006,
   "tools": {
    "FM Watcher 2026.12.3.1": {
     "eq24": 156,
@@ -178,18 +158,13 @@
     "unread_rate24": 0.833
    },
    "partner tool": {
-    "eq24": 11618,
+    "eq24": 22111,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
   }
  },
  "drops": {
-  "2026-12-12": {
-   "bad row: 7dae (p range)": 46190,
-   "bad row: f357 (s long)": 2650,
-   "incomplete upload": 373
-  },
   "2026-12-13": {
    "bad row: 7dae (p range)": 149448,
    "bad row: f357 (s long)": 2250
@@ -208,7 +183,10 @@
    "bad row: 7dae (p range)": 67685
   },
   "2026-12-18": {
-   "bad row: 7dae (p range)": 15797
+   "bad row: 7dae (p range)": 15947
+  },
+  "2026-12-19": {
+   "bad row: 7dae (p range)": 1828
   }
  },
  "rejects": {
@@ -236,13 +214,6 @@
    "simple: nothing kept: Iron Truncheon (item_id 1322027 is not in the game's item list)": 1,
    "simple: nothing kept: Kaiser (item_id 1312013 is not in the game's item list)": 2,
    "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
-  },
-  "2026-12-12": {
-   "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list)": 5,
-   "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 3,
-   "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list)": 2,
-   "simple: nothing kept: Conch Shell Ceiling Lamp (item_id 3000091 is not in the game's item list)": 1,
-   "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list); Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
   }
  },
  "flags": [
