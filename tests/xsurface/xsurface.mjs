@@ -68,7 +68,14 @@ const expect = (rows, item) => { const live = rows.filter((r) => r.i === item &&
   const ch = live.length ? live.reduce((a, b) => (b.p / b.q < a.p / a.q ? b : a)) : null; return { cheapest: ch ? ch.p / ch.q : null, cheapestS: ch ? ch.s : null, last: sold.length ? sold[0].p : null }; };
 
 // ---------------------------------------------------------------- the browser side
-const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : "application/javascript", body: fs.readFileSync(A + (f === "assets/board.min.js" && process.env.FULLJS !== "0" ? "assets/board.js" : f)) }); });
+// the page and every script, stylesheet and registry file the build asks for come from the checkout under test (ASSETS);
+// anything it doesn't have falls through to the recorded pack
+const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/((\?[^#]*)?$|assets\/[^?#]+\.(js|css)(\?.*)?$|data\/equip-registry\.json)/, (r) => {
+  const u = new URL(r.request().url()); let f = u.pathname === "/" ? "index.html" : u.pathname.slice(1);
+  if (f === "assets/board.min.js" && process.env.FULLJS !== "0") f = "assets/board.js";
+  if (!fs.existsSync(A + f)) return r.fallback();
+  r.fulfill({ status: 200, contentType: f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : f.endsWith(".json") ? "application/json" : "application/javascript", body: fs.readFileSync(A + f) });
+});
 async function open(ctx, world) {
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto("https://maplefm.gg/" + (world === "Zenith" ? "?w=zenith" : ""), { waitUntil: "load" });
@@ -80,6 +87,12 @@ async function card(p, n) {
   await p.evaluate(() => { location.hash = ""; }); await p.waitForTimeout(150);
   await p.evaluate((n) => { location.hash = "#item=" + encodeURIComponent(n); }, n);
   await p.waitForFunction((n) => { const ip = document.querySelector("#ip"); return ip && ip.dataset.item === n && ip.querySelector(".ih h3"); }, n, { timeout: 20000 });
+  // then wait until the card stops changing (an equipment view or a late price can still be drawing): the same text on
+  // three looks 250 ms apart, and for equipment, listing rows or the value table present
+  await p.waitForFunction((n) => { const ip = document.querySelector("#ip"), t = ip ? ip.innerText : "", it = window.fmD().byName[n] || {};
+    const eqReady = !it.equip || ip.querySelector(".lbuy .li, #ip .eqv .eq-vt tbody tr") || /none up|no copies/i.test(t);
+    const w = window.__xs || (window.__xs = { t: "", k: 0 }); if (t === w.t && eqReady) w.k++; else { w.t = t; w.k = 0; } return w.k >= 2; }, n, { timeout: 30000, polling: 250 });
+  await p.evaluate(() => { window.__xs = null; });
   return p.evaluate((n) => {
     // every piece of text with a space between, so "ATT 0" next to "5/5 used" never reads as "ATT 05/5"
     const words = (e) => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), out = []; let t; while ((t = w.nextNode())) { const v = t.textContent.trim(); if (v) out.push(v); } return out.join(" "); };
@@ -92,6 +105,14 @@ async function card(p, n) {
   }, n);
 }
 async function pbs(p) {      // Price by stat's box labels, in Sold mode and in Listed now mode
+  // the release candidate's value table (one row per exact value): Listed now count > 0 is a listed box; a Sold cell
+  // with a price (not "No sales seen") is a sold box
+  const eqv = await p.evaluate(() => { const rows = [...document.querySelectorAll("#ip .eqv .eq-vt tbody tr")]; if (!rows.length) return null;
+    const k = ((document.querySelector("#ip .eqv .eq-vt thead th") || {}).textContent || "ATT").trim(), sold = [], listed = [];
+    rows.forEach((tr) => { const td = [...tr.children].map((x) => x.textContent.trim()); if (!/^\d+$/.test(td[0])) return;
+      if (/^[1-9]\d*$/.test(td[1])) listed.push(td[0] + " " + k); if (td[3] && !/^no sales/i.test(td[3]) && /\d/.test(td[3])) sold.push(td[0] + " " + k); });
+    return { sold, listed, via: "value table" }; });
+  if (eqv) return eqv;
   const has = await p.evaluate(() => { const j = document.querySelector(".pbjump"); if (!j) return false; if (!document.querySelector("#ip .pbstat")) j.click(); return true; });
   if (!has) return null;
   await p.waitForFunction(() => document.querySelector("#ip .pbstat .pbx"), null, { timeout: 8000 }).catch(() => {});
