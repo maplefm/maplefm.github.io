@@ -126,7 +126,9 @@
     // the exact-stat engine's public numbers (equipprice.public/2), once the owner publishes them as the summary rows'
     // "ex" field (vault KEEP): absent today, so the view prices from the board's own copies. A copy of another version
     // (version 1 pooled each value's sales into one middle: finding J) is not used at all.
-    var exBy = {}, exLines = {}, ex = i.ex && i.ex.sv === 2 ? i.ex : null;
+    // Thread 02 (Cycle 7): its version keys must be the ones this card makes, so it is used only when it was built with
+    // the same registry version the card loaded (rv); without the registry, or from another version, it is not used.
+    var exBy = {}, exLines = {}, ex = i.ex && i.ex.sv === 2 && REG && REG.version && i.ex.rv === REG.version ? i.ex : null;
     if (ex) {
       (ex.lines || []).forEach(function (ln) { if (ln && ln.key) exLines[ln.key] = ln; });
       if (ex.stats && ex.stats[k]) ex.stats[k].forEach(function (e) { exBy[e.value] = e; });

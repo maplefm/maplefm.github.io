@@ -35,7 +35,8 @@ if __name__ == "__main__":
     reg = engine.Registry(a.registry, a.registry_code) if a.registry else None
     rows = reviewer_rows()
     priv = engine.build(rows, DB, "Windia", NOW, registry=reg)
-    pub = public.public_build(rows, DB, "Windia", NOW, registry=reg)
+    # without the registry only as an offline test: its output carries rv null, which the card never uses
+    pub = public.public_build(rows, DB, "Windia", NOW, registry=reg, test_only_without_registry=reg is None)
     json.dump(priv, open(os.path.join(a.out, "private.json"), "w"), indent=1, sort_keys=True)
     json.dump(pub, open(os.path.join(a.out, "public.json"), "w"), indent=1, sort_keys=True)
     it = priv["items"]["Work Gloves"]

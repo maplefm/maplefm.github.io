@@ -102,10 +102,15 @@ const DRAW = async (c) => {
   const vis = await draw({ ex: FX("reviewer") }), mem = await draw({ ex: FX("reviewer"), buy: [{ u: HELD, x: { SLOTS: 0 }, h: 0.05 }] });
   ok("J14 visitor: never sees the held listing's price", !/123,456,789|123\.4/.test(vis.all), "");
   ok("J14 member and visitor: 9 ATT is two versions for both, with the same estimates", row9(vis).versions.length === 2 && row9(mem).versions.length === 2 && /20,000,000/.test(ver(mem, /^0 slots left/).text) && /20,000,000/.test(ver(vis, /^0 slots left/).text) && row9(mem).big.length === 0, JSON.stringify([row9(vis), row9(mem)]));
-  // 16. the engine had no registry: three sales belong to no exact line. They are a group of their own, never folded
-  // into the one exact version left
-  r = await draw({ ex: FX("no-registry-unread") });
+  // 16. an item the registry can't name: three sales belong to no exact line. They are a group of their own, never
+  // folded into the one exact version left
+  r = await draw({ ex: FX("unnamed-item-unread") });
   ok("J16 sales with no exact line: their own group, the row is never one price", row9(r) && row9(r).big.length === 0 && row9(r).versions.length === 2 && /^Sales not fully read/.test(row9(r).versions[1].text) && /20,000,001 mesos/.test(row9(r).versions[0].text), JSON.stringify(row9(r)));
+  // 17. a public copy from another registry version, or built without the registry, is not used (thread 02)
+  for (const [tag, rv] of [["another registry version", "1999-01-01.old"], ["no registry", null]]) {
+    r = await draw({ ex: Object.assign({}, FX("one-version"), { rv: rv }) });
+    ok("J17 " + tag + ": the public copy is not used", !row9(r) && !/41M|41,000,000/.test(r.all), JSON.stringify(r.rows));
+  }
   // 15. phones and tablets: the version lines fit
   for (const view of ["phone", "tablet"]) {
     r = await draw({ ex: FX("reviewer"), buy: [{ u: 25000000, x: { SLOTS: 0 } }] }, view);
