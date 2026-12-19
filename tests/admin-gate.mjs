@@ -14,17 +14,17 @@ const KV = { get: async (k, t) => { const v = kv.get(k); return v == null ? null
 const sq = new DatabaseSync(":memory:");
 const DB = { prepare: (sql) => { const mk = (a) => ({ run: async () => { try { sq.prepare(sql).run(...a); } catch (e) {} return { meta: {} }; }, all: async () => { try { return { results: sq.prepare(sql).all(...a) }; } catch (e) { return { results: [] }; } }, first: async () => { try { return sq.prepare(sql).get(...a) || null; } catch (e) { return null; } } }); return Object.assign(mk([]), { bind: (...a) => mk(a) }); }, batch: async (l) => { for (const s of l) await s.run(); return []; } };
 const OWNER = "111111111111111111", OTHER = "222222222222222222", SQUAT = "333333333333333333";
-const env = { SITE: "https://maplefm.gg", ACCOUNTS: KV, FM: KV, KV, INBOX_DB: DB, MARKET_DB: DB, DB, SESSION_SECRET: "test-secret", ADMIN_IDS: "aaweav, tastycleric ," + OWNER };
-await KV.put("acct:" + OWNER, JSON.stringify({ id: OWNER, name: "Maya", username: "tastycleric", watchers: [] }));
+const env = { SITE: "https://maplefm.gg", ACCOUNTS: KV, FM: KV, KV, INBOX_DB: DB, MARKET_DB: DB, DB, SESSION_SECRET: "test-secret", ADMIN_IDS: "formerhandle, pasthandle ," + OWNER };
+await KV.put("acct:" + OWNER, JSON.stringify({ id: OWNER, name: "Maya", username: "pasthandle", watchers: [] }));
 await KV.put("acct:" + OTHER, JSON.stringify({ id: OTHER, name: "Somebody", username: "somebody", watchers: [] }));
 // someone who took the owner's old and current usernames: a name in ADMIN_IDS must never let them in
-await KV.put("acct:" + SQUAT, JSON.stringify({ id: SQUAT, name: "Maya", username: "aaweav", watchers: [] }));
-await KV.put("acct:tastycleric", JSON.stringify({ id: "tastycleric", name: "Maya", username: "tastycleric", watchers: [] }));
+await KV.put("acct:" + SQUAT, JSON.stringify({ id: SQUAT, name: "Maya", username: "formerhandle", watchers: [] }));
+await KV.put("acct:pasthandle", JSON.stringify({ id: "pasthandle", name: "Maya", username: "pasthandle", watchers: [] }));
 const hmac = async (secret, msg) => { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]); const s = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg)); return [...new Uint8Array(s)].map((b) => b.toString(16).padStart(2, "0")).join(""); };
 const tok = async (id, secret = "test-secret", exp = Math.floor(Date.now() / 1000) + 3600) => { const p = id + "|" + exp; return btoa(p) + "." + await hmac(secret, p); };
 const ctx = { waitUntil: () => {}, passThroughOnException: () => {} };
 const call = async (path, t, method = "GET") => W.fetch(new Request("https://api.maplefm.gg" + path, { method, headers: Object.assign({ Origin: "https://maplefm.gg" }, t ? { Authorization: "Bearer " + t } : {}, method === "POST" ? { "Content-Type": "application/json" } : {}), body: method === "POST" ? "{}" : undefined }), env, ctx);
-const WHO = { "signed out": "", "another signed-in account": await tok(OTHER), "an account with the owner's old username": await tok(SQUAT), "an account whose id is the owner's username": await tok("tastycleric"),
+const WHO = { "signed out": "", "another signed-in account": await tok(OTHER), "an account with the owner's old username": await tok(SQUAT), "an account whose id is the owner's username": await tok("pasthandle"),
   "a sign-in forged with the wrong secret": await tok(OWNER, "guess"), "the owner's expired sign-in": await tok(OWNER, "test-secret", 1000), "a made-up token": "abc.def" };
 
 // 1. the sign-in works at all in this harness, so the refusals below mean something
