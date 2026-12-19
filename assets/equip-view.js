@@ -8,6 +8,11 @@
  *  - a value's price comes only from copies at that value. A sold "estimate" needs 3+ sales from 2+ known sellers
  *    (EquipEvidence, the same rules as the engine); fewer shows the sales themselves and says why there is no estimate;
  *  - a table by one stat says it is "stat only" when slots left differ; an exact line is same stat AND same slots left;
+ *  - finding J (Cycle 7): an exact version is thread 04's variant_key (item, condition, slots left, every priced stat).
+ *    A value whose copies or sales are more than one version, or anything not fully read, shows each version's own
+ *    price and never one number; a number is "exact" only when the evidence that made it says so: the engine's public
+ *    copy ("ex", equipprice.public/2, exact_line / lines[].exact) or this board's own copies of one exact version.
+ *    Which copies a visitor happens to see never turns a pooled number into an exact one;
  *  - asking prices, older listings and sales are labelled as what they are; nothing is filled in.
  * Current listings come from the board's own data, so the members' head start and privacy rules carry over unchanged.
  */
@@ -41,7 +46,28 @@
     var k = S.keyStat(name, null); if (S.isWeapon(name)) return k;
     var ks = statKeys(name); return ks[0] === "MAIN" ? "STR" : ks[0] || k;
   }
+  // finding J: a version key in thread 04's variant_key form, "<id>|<condition>|slots_left=<n>|ATT=9,...". "?" = not read.
+  // Exact only with nothing unknown and a game id (thread 04: id-less items once shared id 0).
+  function keyExact(key) { if (!key || String(key).indexOf("?") > -1) return false; var id = String(key).split("|")[0]; return id !== "" && id !== "0"; }
+  function parseKey(key) {
+    var o = { cond: null, left: null, stats: {} }, p = String(key || "").split("|");
+    if (p.length < 4) return o;
+    o.cond = p[1] === "?" ? null : p[1];
+    var sl = (p[2].split("=")[1] || "?"); o.left = sl === "?" ? null : +sl;
+    p.slice(3).join("|").split(",").forEach(function (kv) { if (!kv) return; var q = kv.split("="); o.stats[q[0]] = q[1] === "?" ? null : +q[1]; });
+    return o;
+  }
+  function gameId(name) { var r = S.dbRow ? S.dbRow(name) : null; return r && r[1] != null ? String(r[1]) : ""; }
+  // without the registry: slots left, clean or enhanced, and the item's priced stats; anything unread is "?"
+  function ownKey(name, l, w) {
+    var left = l.x && typeof l.x.SLOTS === "number" ? l.x.SLOTS : "?";
+    return gameId(name) + "|" + (w === "clean" || w === "enhanced" ? w : "?") + "|slots_left=" + left + "|" +
+      statKeys(name).map(function (k) { var t = total(name, l, k); return k + "=" + (t == null ? "?" : t); }).join(",");
+  }
   function condition(name, l) {
+    var c0 = condition0(name, l); c0.key = c0.key || ownKey(name, l, c0.w); return c0;
+  }
+  function condition0(name, l) {
     if (!l.x || typeof l.x.SLOTS !== "number") return { w: "unknown", t: "Slots not read" };
     var rr = REG && REG.items && REG.items[name];
     if (rr && REGC) {
@@ -50,7 +76,7 @@
       var odd = c.flags.filter(function (f) { return /^(unexplained_by_scroll_table|slots_impossible|above_computed_ceiling|stat_this_item_cannot_have|passed_impossible)/.test(f); });
       var w = c.condition === "clean" ? "clean" : c.condition === "enhanced" ? "enhanced" : c.condition === "unknown" ? "unknown" : "uncertain";
       return { w: w, t: w === "clean" ? "Clean" : w === "enhanced" ? "Enhanced" : w === "unknown" ? "Not sure" : c.condition === "slots used, no gain" ? "Slots used, no gain" : "Slots used",
-               odd: odd.length ? "Doesn't add up with the known scrolls: check it in game" : "" };
+               odd: odd.length ? "Doesn't add up with the known scrolls: check it in game" : "", key: c.variant_key || "" };
     }
     var su = S.slotsUsed(name, l); if (su == null) return { w: "unknown", t: "Not sure" };
     return su === 0 ? { w: "clean", t: "Clean" } : { w: "enhanced", t: "Enhanced" };
@@ -97,35 +123,77 @@
       ev.rejected = P.rejected;
     }
     var evBy = {}; if (ev) ev.values.forEach(function (e) { evBy[e.value] = e; });
-    // the exact-stat engine's public numbers (equipprice.public/1), once the owner publishes them as the summary rows'
-    // "ex" field (vault KEEP): absent today, so the view prices from the board's own copies
-    var exBy = {}, ex = i.ex || null;
-    if (ex && ex.stats && ex.stats[k]) ex.stats[k].forEach(function (e) { exBy[e.value] = e; });
+    // the exact-stat engine's public numbers (equipprice.public/2), once the owner publishes them as the summary rows'
+    // "ex" field (vault KEEP): absent today, so the view prices from the board's own copies. A copy of another version
+    // (version 1 pooled each value's sales into one middle: finding J) is not used at all.
+    var exBy = {}, exLines = {}, ex = i.ex && i.ex.sv === 2 ? i.ex : null;
+    if (ex) {
+      (ex.lines || []).forEach(function (ln) { if (ln && ln.key) exLines[ln.key] = ln; });
+      if (ex.stats && ex.stats[k]) ex.stats[k].forEach(function (e) { exBy[e.value] = e; });
+    }
     Object.keys(exBy).forEach(function (v) { if (!vals[v]) vals[v] = []; });
+    var nowS = Math.floor(now / 1000);
     var rows = Object.keys(vals).map(Number).sort(function (a, b) { return b - a; }).map(function (v) {
       var L = vals[v], nowL = L.filter(function (c) { return c.kind === "now"; }), sold = L.filter(function (c) { return c.kind === "sold"; });
-      var lefts = {}; L.forEach(function (c) { var s = c.l.x && typeof c.l.x.SLOTS === "number" ? c.l.x.SLOTS : "?"; (lefts[s] = lefts[s] || []).push(c); });
-      var lines = Object.keys(lefts).sort(function (a, b) { return a === "?" ? 1 : b === "?" ? -1 : b - a; }).map(function (s) {
-        var LL = lefts[s], ln = LL.filter(function (c) { return c.kind === "now"; }), lev = null;
-        // each slot group's own evidence (Cycle 6, thread 04): a row whose copies differ in slots left never gets one
-        // blended price; every group is priced, or not, on its own copies under the same rules
-        if (EV) { var Pg = EV.prepare(evRows(name, LL), dbE, Math.floor(now / 1000)); lev = EV.evidence(Pg.items[name] || [], Math.floor(now / 1000)); }
-        return { left: s, now: ln.length, sold: LL.filter(function (c) { return c.kind === "sold"; }).length, older: LL.filter(function (c) { return c.kind === "older"; }).length,
-                 cheapest: ln.length ? Math.min.apply(null, ln.map(function (c) { return c.l.u; })) : null, ev: lev };
+      // one group per version: the board's own copies by their key, plus every version the engine's copy names for this
+      // value (a version with sales but no copy on this board, for example when nothing is listed now)
+      var groups = {}, order = [], xr = exBy[v] || null;
+      L.forEach(function (c) { var key = c.cond.key || "?"; if (!groups[key]) { groups[key] = []; order.push(key); } groups[key].push(c); });
+      if (xr) (xr.line_keys || []).forEach(function (key) { if (exLines[key] && !groups[key]) { groups[key] = []; order.push(key); } });
+      var lines = order.map(function (key) {
+        var LL = groups[key], ln = LL.filter(function (c) { return c.kind === "now"; }), lev = null, xl = exLines[key] || null;
+        // each version's own evidence, under the same rules; never a blend of versions
+        if (EV && LL.length) { var Pg = EV.prepare(evRows(name, LL), dbE, nowS); lev = EV.evidence(Pg.items[name] || [], nowS); }
+        var pk = xl ? { cond: xl.condition, left: xl.slots_left, stats: xl.stats || {} } : parseKey(key);
+        return { key: key, exact: keyExact(key) && (!xl || xl.exact === true), left: pk.left == null ? "?" : String(pk.left), cond: pk.cond, stats: pk.stats,
+                 now: ln.length, sold: LL.filter(function (c) { return c.kind === "sold"; }).length, older: LL.filter(function (c) { return c.kind === "older"; }).length,
+                 cheapest: ln.length ? Math.min.apply(null, ln.map(function (c) { return c.l.u; })) : null, ev: lev, ex: xl };
       });
+      // the engine says this value's sales are not all one exact version, but fewer than two versions are on show (some
+      // sales were not fully read): those sales get their own group, so the row can never look like one exact version
+      if (xr && xr.pooled && lines.length < 2) lines.push({ key: "", exact: false, left: "?", cond: null, stats: {}, now: 0, sold: 0, older: 0, cheapest: null, ev: null, ex: null, exRow: xr, rest: 1 });
+      lines.sort(function (a, b) { return a.rest ? 1 : b.rest ? -1 : a.left === "?" ? 1 : b.left === "?" ? -1 : b.left - a.left || (a.key < b.key ? -1 : 1); });
+      var one = lines.length === 1 ? lines[0] : null;
       return { v: v, now: nowL.length, older: L.filter(function (c) { return c.kind === "older"; }).length, sold: sold.length,
                cheapest: nowL.length ? Math.min.apply(null, nowL.map(function (c) { return c.l.u; })) : null,
                last: L.length ? Math.max.apply(null, L.map(function (c) { return c.l.t; })) : null, lines: lines,
-               exact: lines.length <= 1 && (lines[0] || {}).left !== "?", mixed: lines.length > 1, ev: evBy[v] || null, ex: exBy[v] || null };
+               exact: !!(one && one.exact), mixed: lines.length > 1, ev: evBy[v] || null, ex: xr };
     });
+    rows.forEach(function (r) { r.lines.forEach(function (ln) { ln.label = lineLabel(r, ln, name, k); }); });
     return { k: k, rows: rows, rule: EV ? EV.RULES : null, rejected: ev ? ev.rejected : null };
+  }
+  // what tells one version of a value from the others in its row: slots left first, then the condition and any other
+  // priced stat that differs between them ("2 slots left, 2 Crit")
+  function lineLabel(r, ln, name, k) {
+    if (ln.rest) return "Sales not fully read";
+    var t = ln.left === "?" ? "Slots not read" : ln.left + " slot" + (ln.left === "1" ? "" : "s") + " left", extra = [];
+    var others = r.lines.filter(function (o) { return !o.rest; });
+    if (others.some(function (o) { return o.cond !== ln.cond; }) && ln.cond) extra.push(ln.cond);
+    var ks = {}; others.forEach(function (o) { Object.keys(o.stats || {}).forEach(function (q) { if (q !== k) ks[q] = 1; }); });
+    Object.keys(ks).sort().forEach(function (q) {
+      if (others.every(function (o) { return (o.stats || {})[q] === (ln.stats || {})[q]; })) return;
+      var v = (ln.stats || {})[q]; extra.push(v == null ? (SHORTN[q] || q) + " not read" : v + " " + (SHORTN[q] || q));
+    });
+    return t + (extra.length ? ", " + extra.join(", ") : "");
+  }
+  // what the sold column says for one version, never a middle the rules do not allow, and never an exact-looking number
+  // for anything that is not one exact version
+  function lineSold(ln) {
+    var x = ln.ex, e = ln.ev, xr = ln.exRow;
+    if (ln.rest) return { big: "", list: xr.sales_seen, t: xr.sales + " sale" + (xr.sales === 1 ? "" : "s") + (xr.sold_low != null ? " between " + S.short(xr.sold_low) + " and " + S.short(xr.sold_high) : "") + " that are not one exact version (" + (xr.why || "mixed") + "): no estimate", conf: "insufficient evidence", notExact: 1 };
+    if (!ln.exact) {
+      var n = x ? x.sales : e ? e.sales : ln.sold;
+      return { big: "", list: x ? x.sales_seen : e && e.sales_seen, t: (n ? n + " sale" + (n === 1 ? "" : "s") + " seen" : "No sales seen") + ". Not an exact match: " + (ln.left === "?" ? "slots left were not read" : "a stat or the condition was not read") + ", so no estimate", conf: "insufficient evidence", notExact: 1 };
+    }
+    if (x && x.estimate != null) return { big: S.short(x.estimate), ex: exact(x.estimate), t: "Estimate from " + x.sales + " sales of this exact version (" + x.confidence + ")", conf: x.confidence, src: "engine" };
+    if (x && x.sales) return { big: "", list: x.sales_seen, t: x.sales + " sale" + (x.sales > 1 ? "s" : "") + " seen, too few for an estimate", conf: "insufficient evidence", src: "engine" };
+    return soldText({ ev: e, sold: ln.sold });
   }
   // what the sold column says for one value, never a middle the rules do not allow
   function soldText(r) {
-    if (r.mixed) return { big: "", t: "Slots left differ: each slot group is priced on its own, below", conf: "see slot groups", mixed: 1 };
-    var x = r.ex, e = r.ev;
-    if (x && x.estimate != null) return { big: S.short(x.estimate), ex: exact(x.estimate), t: "Estimate from " + x.sales + " sales (" + x.confidence + ")", conf: x.confidence, src: "engine" };
-    if (x && x.sales) return { big: "", t: x.sales + " sale" + (x.sales > 1 ? "s" : "") + " seen, too few for an estimate", conf: "insufficient evidence", src: "engine" };
+    if (r.mixed) return { big: "", t: "Different versions (slots left, condition or other stats): each is priced on its own, below", conf: "see versions", mixed: 1 };
+    if (r.lines && r.lines.length === 1) return lineSold(r.lines[0]);
+    var e = r.ev;
     if (!e) return { big: "", t: r.sold ? r.sold + " sold (rules not loaded, no estimate)" : "No sales seen", conf: "insufficient evidence" };
     if (e.basis === "sold") return { big: S.short(e.estimate), ex: exact(e.estimate), t: "Middle of " + e.sales + " sales by " + e.sale_sellers + " sellers" + (e.sale_lines > 1 ? ". Stat only: their other stats or condition differ, so it is not one exact match" : ""), conf: e.confidence };
     if (e.basis === "few sales") {
@@ -282,7 +350,7 @@
         b.onclick = function () { s.k = q; s.exact = null; s.min = s.max = s.minT = s.maxT = ""; render(i, host); }; kc.appendChild(b); });
       host.appendChild(kc);
     }
-    host.appendChild(el("p", "eq-scope", "Each row is one exact value, priced only by copies with that value. Slots left can differ inside a row: the line under it splits them."));
+    host.appendChild(el("p", "eq-scope", "Each row is one exact value, priced only by copies with that value. When its copies are different versions (slots left, condition or other stats), the line under it prices each version on its own."));
     var vt = el("table", "eq-vt"), th = el("thead"), hr = el("tr");
     [SHORTN[k] || k, "Listed now", "Cheapest now", "Sold (14 days)", "Last seen"].forEach(function (x, j) { var c0 = el("th", j === 4 ? "eq-hide-s" : null, x); hr.appendChild(c0); });
     th.appendChild(hr); vt.appendChild(th); var tb = el("tbody");
@@ -293,7 +361,7 @@
       vb.onclick = function () { s.exact = s.exact === r.v ? null : r.v; s.min = s.max = s.minT = s.maxT = ""; s.more = 0; render(i, host); };
       td.appendChild(vb); tr.appendChild(td);
       tr.appendChild(el("td", null, r.now ? String(r.now) : "none"));
-      var cp = el("td"); if (r.mixed) { cp.appendChild(el("span", "eq-conf", r.now ? "By slots left, below" : "none")); }
+      var cp = el("td"); if (r.mixed) { cp.appendChild(el("span", "eq-conf", r.now ? "By version, below" : "none")); }
       else if (r.cheapest != null) { cp.appendChild(el("span", "eq-pr", S.short(r.cheapest))); cp.appendChild(el("span", "eq-ex", exact(r.cheapest))); } else cp.textContent = "–"; tr.appendChild(cp);
       var so = soldText(r), sd = el("td");
       if (so.big) { sd.appendChild(el("span", "eq-pr", so.big)); sd.appendChild(el("span", "eq-ex", so.ex)); }
@@ -305,11 +373,11 @@
       tb.appendChild(tr);
       if (r.lines.length > 1) {
         var tr2 = el("tr", "eq-lnrow"), t2 = el("td"); t2.colSpan = 5;
-        t2.appendChild(el("span", "eq-ln", "Not one exact match: these copies have " + r.v + " " + (SHORTN[k] || k) + " but different slots left, so each group has its own price."));
+        t2.appendChild(el("span", "eq-ln", "Not one exact match: these copies have " + r.v + " " + (SHORTN[k] || k) + " but differ in slots left, condition or other stats, so each version has its own price."));
         var ul = el("ul", "eq-lns");
         r.lines.forEach(function (ln) {
-          var li = el("li"), so = soldText({ ev: ln.ev, sold: ln.sold });
-          li.appendChild(el("b", null, ln.left === "?" ? "Slots not read" : ln.left + " slot" + (ln.left === "1" ? "" : "s") + " left"));
+          var li = el("li"), so = lineSold(ln); li.setAttribute("data-key", ln.key || ""); if (!ln.exact) li.className = "eq-notex";
+          li.appendChild(el("b", null, ln.label));
           li.appendChild(document.createTextNode(": " + (ln.now ? ln.now + " listed now, cheapest " + S.short(ln.cheapest) + " (" + exact(ln.cheapest) + ")" : "none listed now")));
           li.appendChild(document.createTextNode(". " + (so.big ? "Sold: " + so.big + " (" + so.ex + "), " + so.t + ", confidence " + so.conf : (so.list && so.list.length ? "Sold at " + so.list.slice(-4).map(S.short).join(", ") + ". " : "") + so.t) + "."));
           ul.appendChild(li);
@@ -431,8 +499,8 @@
     row("Same-value sales", P.map(function (c) {
       var v = total(name, c.l, k), r = LD.rows.filter(function (x) { return x.v === v; })[0];
       if (v == null || !r) return { t: (SHORTN[k] || k) + " not read: no same-value evidence" };
-      var lft = c.l.x && typeof c.l.x.SLOTS === "number" ? String(c.l.x.SLOTS) : "?", gl = r.mixed ? r.lines.filter(function (ln) { return String(ln.left) === lft; })[0] : null;
-      var so = gl ? soldText({ ev: gl.ev, sold: gl.sold }) : soldText(r), lab = v + " " + (SHORTN[k] || k) + (gl ? ", " + (lft === "?" ? "slots not read" : lft + " left") : "");
+      var gl = r.mixed ? r.lines.filter(function (ln) { return ln.key === (c.cond.key || "?"); })[0] : null;
+      var so = gl ? lineSold(gl) : soldText(r), lab = v + " " + (SHORTN[k] || k) + (gl ? ", " + gl.label.charAt(0).toLowerCase() + gl.label.slice(1) : "");
       return { t: lab + ": " + (so.big ? so.big + ", " : "") + so.t + (so.big ? " (" + so.conf + ")" : "") };
     }));
     group("Main stats");
@@ -491,6 +559,6 @@
     odd: function (name, l) { try { return S && REG ? condition(name, l).odd || "" : ""; } catch (e) { return ""; } },
     render: function (i, host, v) { return ready(v || "1").then(function () { if (host.isConnected !== false) render(i, host); }); },
     // for tests: the pure parts
-    _t: { fms: function () { return S; }, total: function (n, l, k) { return total(n, l, k); }, exact: exact, copies: copies, ladder: ladder, soldText: soldText, state: STATE, passes: passes }
+    _t: { fms: function () { return S; }, total: function (n, l, k) { return total(n, l, k); }, exact: exact, copies: copies, ladder: ladder, soldText: soldText, lineSold: lineSold, keyExact: keyExact, parseKey: parseKey, state: STATE, passes: passes }
   };
 })();

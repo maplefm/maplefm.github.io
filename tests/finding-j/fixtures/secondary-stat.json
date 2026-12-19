@@ -1,0 +1,128 @@
+{
+ "built_day": "2027-01-15",
+ "items": {
+  "Work Gloves": {
+   "kind": "Glove",
+   "lines": [
+    {
+     "basis": "sold",
+     "comparison": "exact",
+     "condition": "enhanced",
+     "confidence": "limited",
+     "estimate": 20000001.0,
+     "exact": true,
+     "key": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+     "label": "9 ATT, 1 CRIT \u00b7 enhanced \u00b7 0 slots left",
+     "last_sale_day": "2027-01-14",
+     "last_seen_day": "2027-01-14",
+     "sales": 3,
+     "slots_left": 0,
+     "sold_high": 20000002.0,
+     "sold_low": 20000000.0,
+     "stats": {
+      "ACC": 0,
+      "ATT": 9,
+      "CRIT": 1,
+      "MATT": 0
+     }
+    },
+    {
+     "basis": "sold",
+     "comparison": "exact",
+     "condition": "enhanced",
+     "confidence": "limited",
+     "estimate": 30000001.0,
+     "exact": true,
+     "key": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=2",
+     "label": "9 ATT, 2 CRIT \u00b7 enhanced \u00b7 0 slots left",
+     "last_sale_day": "2027-01-14",
+     "last_seen_day": "2027-01-14",
+     "sales": 3,
+     "slots_left": 0,
+     "sold_high": 30000002.0,
+     "sold_low": 30000000.0,
+     "stats": {
+      "ACC": 0,
+      "ATT": 9,
+      "CRIT": 2,
+      "MATT": 0
+     }
+    }
+   ],
+   "stats": {
+    "ATT": [
+     {
+      "basis": "sold",
+      "comparison": "stat only",
+      "confidence": "insufficient evidence",
+      "estimate": null,
+      "exact_line": null,
+      "last_sale_day": "2027-01-14",
+      "last_seen_day": "2027-01-14",
+      "line_keys": [
+       "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+       "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=2"
+      ],
+      "pooled": true,
+      "sale_lines": 2,
+      "sales": 6,
+      "sold_high": 30000002.0,
+      "sold_low": 20000000.0,
+      "value": 9,
+      "why": "its sales are 2 different exact lines"
+     }
+    ],
+    "CRIT": [
+     {
+      "basis": "sold",
+      "comparison": "stat only",
+      "confidence": "limited",
+      "estimate": 20000001.0,
+      "exact_line": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+      "last_sale_day": "2027-01-14",
+      "last_seen_day": "2027-01-14",
+      "line_keys": [
+       "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1"
+      ],
+      "pooled": false,
+      "sale_lines": 1,
+      "sales": 3,
+      "sold_high": 20000002.0,
+      "sold_low": 20000000.0,
+      "value": 1
+     },
+     {
+      "basis": "sold",
+      "comparison": "stat only",
+      "confidence": "limited",
+      "estimate": 30000001.0,
+      "exact_line": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=2",
+      "last_sale_day": "2027-01-14",
+      "last_seen_day": "2027-01-14",
+      "line_keys": [
+       "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=2"
+      ],
+      "pooled": false,
+      "sale_lines": 1,
+      "sales": 3,
+      "sold_high": 30000002.0,
+      "sold_low": 30000000.0,
+      "value": 2
+     }
+    ]
+   },
+   "sv": 2,
+   "unread": 0
+  }
+ },
+ "rules": {
+  "current_hours": 24,
+  "schema": "equipprice.rules/1",
+  "sold_min": 3,
+  "sold_sellers": 2,
+  "window_days": 14
+ },
+ "schema": "equipprice.public/2",
+ "window_days": 14,
+ "world": "Windia"
+}
