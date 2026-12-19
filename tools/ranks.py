@@ -4,6 +4,7 @@ Per scanner and per day (Eastern): sales caught, shops opened, rows read. A day 
 bigger of the old and new counts, so a file that has trimmed its old days never lowers anyone.
 """
 import sys, os, json, datetime
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog; quietlog.install()   # public job logs: no exception messages
 try:
     from zoneinfo import ZoneInfo
     ET = ZoneInfo("America/New_York")     # Eastern with daylight time: a day starts at local midnight all year
@@ -145,8 +146,7 @@ def main():
         print("no change"); return
     led["updated"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     json.dump(led, open(outp, "w", encoding="utf-8"), separators=(",", ":"), sort_keys=True)
-    tot = sorted(((sum(v[0] for v in d.values()), k) for k, d in led["who"].items()), reverse=True)
-    print(len(tot), "scanners;", tot[:5])
+    print(len(led["who"]), "scanners")   # counts only: job logs are public (the ladder itself is the ranks page)
 
 if __name__ == "__main__":
     main()

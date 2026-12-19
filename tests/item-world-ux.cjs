@@ -14,7 +14,7 @@ const row = (typ) => ({ item: "Work Gloves", kind: "sale", typ, lo: typ * 0.9, h
 const files = {
   "summary-public.json": { at: Date.now(), rows: [row(2000)] },
   "summary-zenith-public.json": { at: Date.now(), rows: [row(7000)] },
-  "records-windia.json": { "Work Gloves": { p: 9000, q: 1, t: 1795983000, by: "Zik" } },
+  "records-windia.json": { "Work Gloves": { p: 9000, q: 1, t: 1795983000, by: "Brann" } },
   "records-zenith.json": { "Work Gloves": { p: 31000, q: 1, t: 1795983000, by: "Partner" } },
 };
 (async () => {

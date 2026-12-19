@@ -21,7 +21,7 @@ globalThis.fetch = async (url, init) => {
   const m = /channels\/(dm\d+)\/messages/.exec(url); if (m) { dms.push({ to: m[1], e: JSON.parse(init.body).embeds[0] }); return { ok: true, status: 200 }; }
   return { ok: false, status: 404, json: async () => ({}) };
 };
-const S = (k, item, world, why, ago) => ({ key: world + "|" + k, world, why, item, p: 900000, q: 1, s: "Seller", where: "FM1 ch1", by: "Zik", t: t - ago, was: 450000, slug: "work-gloves" });
+const S = (k, item, world, why, ago) => ({ key: world + "|" + k, world, why, item, p: 900000, q: 1, s: "Seller", where: "FM1 ch1", by: "Brann", t: t - ago, was: 450000, slug: "work-gloves" });
 const box = [S("a", "Work Gloves", "Windia", "above", 60), S("b", "Work Gloves", "Zenith", "record", 60), S("c", "Pan Lid", "Windia", "first", 45 * 60), S("d", "Unagi", "Windia", "above", 60)];
 await surpriseDMs(env, { box, now: t });
 const to = (id) => dms.filter((d) => d.to === "dm" + id);

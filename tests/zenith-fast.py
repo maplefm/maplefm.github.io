@@ -13,8 +13,8 @@ tmp = tempfile.mkdtemp(); data = os.path.join(tmp, "data"); os.makedirs(data)
 now = int(time.time())
 at = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 60))
 def row(s, i, p, w=None, t=None): return dict({"s": s, "i": i, "p": p, "q": 1, "t": t or now - 60, "r": "FM2", "c": 3}, **({"w": w} if w else {}))
-srow = {"item": "Cromi", "kind": "sale", "typ": 1000000, "salesN": 9, "conf": "watched", "basis": "24h", "typWho": ["Zik", "Bo"]}
-summ = {"rows": [srow], "who": [{"name": "Zik", "sales": 500}, {"name": "Guest", "sales": 0}]}
+srow = {"item": "Cromi", "kind": "sale", "typ": 1000000, "salesN": 9, "conf": "watched", "basis": "24h", "typWho": ["Brann", "Bo"]}
+summ = {"rows": [srow], "who": [{"name": "Brann", "sales": 500}, {"name": "Guest", "sales": 0}]}
 json.dump(summ, open(os.path.join(data, "summary-zenith.json"), "w")); json.dump(summ, open(os.path.join(data, "summary.json"), "w"))
 json.dump([], open(os.path.join(data, "inbox-zenith.json"), "w")); json.dump([], open(os.path.join(data, "inbox.json"), "w"))
 fast = os.path.join(tmp, "fastz.json")
@@ -28,7 +28,7 @@ def run(world, state, fastdocs=None, hooks=None):
 outbox = lambda: json.load(open(box)) if os.path.exists(box) else []
 zstate = os.path.join(data, "discord_deals_zenith.json")
 # 1. a Zenith deal in the fast lane, caught by a trusted scanner: in the outbox at once
-fd = [{"at": at, "src": "watcher-shop", "who": "Zik", "inbox": "fast-ab12", "fast": 1, "world": "Zenith", "rows": [row("ZenSeller", "Cromi", 500000, "Zenith"), row("WinSeller", "Cromi", 400000)]}]
+fd = [{"at": at, "src": "watcher-shop", "who": "Brann", "inbox": "fast-ab12", "fast": 1, "world": "Zenith", "rows": [row("ZenSeller", "Cromi", 500000, "Zenith"), row("WinSeller", "Cromi", 400000)]}]
 r = run("Zenith", zstate, fd)
 o = outbox()
 ok("a fast Zenith deal goes in the outbox", len(o) == 1 and o[0]["kind"] == "mega_deals" and "ZenSeller" in json.dumps(o), (o, r.stderr[-400:]))
@@ -36,7 +36,7 @@ ok("a Windia row in the fast docs never becomes a Zenith deal", "WinSeller" not 
 u = (o[0]["embeds"][0].get("url", "") if o else "")
 ok("its link opens Zenith on that listing", "s=ZenSeller" in u and "&w=zenith" in u and "ref=dc-mega-zenith" in u and "&t=" in u, u)
 # 2. the same deal on the slow path (the pump's 5-minute pass, now in the Zenith inbox): posts nothing new
-json.dump([{"at": at, "src": "watcher-shop", "who": "Zik", "inbox": "ab12cdef", "rows": [row("ZenSeller", "Cromi", 500000, "Zenith")]}], open(os.path.join(data, "inbox-zenith.json"), "w"))
+json.dump([{"at": at, "src": "watcher-shop", "who": "Brann", "inbox": "ab12cdef", "rows": [row("ZenSeller", "Cromi", 500000, "Zenith")]}], open(os.path.join(data, "inbox-zenith.json"), "w"))
 run("Zenith", zstate)
 ok("the same deal down the slow path posts once", len(outbox()) == 1, outbox())
 run("Zenith", zstate, fd)
@@ -46,7 +46,7 @@ os.remove(box); json.dump([], open(os.path.join(data, "inbox-zenith.json"), "w")
 run("Zenith", os.path.join(data, "s2.json"), [{"at": at, "src": "watcher-shop", "who": "Nobody", "inbox": "fast-cd34", "fast": 1, "world": "Zenith", "rows": [row("Other", "Cromi", 450000, "Zenith")]}])
 ok("an untrusted scanner's fast row posts nothing", not outbox(), outbox())
 # 4. the daily ping cap holds on the fast path
-st = {"deals_by": {time.strftime("%Y-%m-%d") + "|zik": 12}}
+st = {"deals_by": {time.strftime("%Y-%m-%d") + "|brann": 12}}
 json.dump(st, open(os.path.join(data, "s3.json"), "w"))
 run("Zenith", os.path.join(data, "s3.json"), fd)
 ok("a scanner over the daily ping cap posts nothing", not outbox(), outbox())

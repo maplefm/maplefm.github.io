@@ -64,6 +64,15 @@ jobs:
           mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
           python3 tools/itempages.py /tmp/summary-public.json /tmp/ip /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith-public.json
           test "$(ls /tmp/ip/item | wc -l)" -gt 500
+      # Dec 18 2026: a character who has left Maple Island never gets an island map (ranking, static pages, quest route,
+      # build guides, every sort on the training tab); a Beginner still there gets island maps only. Uses /tmp/world.json
+      # from the step above. The fault run plants 4 breaks in a copy of the engine and each must be caught by name.
+      - name: Training never sends a character back to Maple Island
+        run: |
+          node tests/maple-island.cjs /tmp/world.json
+          node tests/maple-island-faults.cjs /tmp/world.json
+          node tests/maple-island-ux.cjs desktop
+          node tests/maple-island-ux.cjs phone
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
@@ -197,6 +206,10 @@ jobs:
         run: python3 tests/gap-end.py
       - name: Payout audit fixes (hover pay for equipment only, one person on two scanners)
         run: python3 tests/pay-fixes.py
+      - name: Public job logs (counts only; a crash prints no exception message)
+        run: python3 tests/log-privacy.py
+      - name: No real scanner in a test (fixtures use made-up scanners; this log is public)
+        run: python3 tests/fixture-names.py
       - name: Windia and Zenith switch in the page, no reload
         run: |
           node tests/worlds-switch.cjs chromium desktop
