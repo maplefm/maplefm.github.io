@@ -1,0 +1,92 @@
+{
+ "about": "Copies of files in maplefm/maplefm.github.io read through raw.githubusercontent.com. Each is what the site already builds from approved sources. drops_reported.json added Dec 19 2026 after owner decision G1 (MeowDB approved).",
+ "files": {
+  "world.json": {
+   "from": "maplefm/maplefm.github.io@live:data/world.json",
+   "copied_at": "2026-12-19T00:47:00Z",
+   "sha256_16": "79d53bc6c8a04e43",
+   "sources": [
+    "io-mcw",
+    "wiki-cargo",
+    "wiki-community-rates",
+    "world-derived",
+    "reported-mesos"
+   ]
+  },
+  "itemdb.json": {
+   "from": "maplefm/maplefm.github.io@live:data/itemdb.json",
+   "copied_at": "2026-12-19T00:47:00Z",
+   "sha256_16": "8512d86020398f83",
+   "sources": [
+    "io-mcw",
+    "itemdb-carried-stats"
+   ]
+  },
+  "itemguide.json": {
+   "from": "maplefm/maplefm.github.io@live:data/itemguide.json",
+   "copied_at": "2026-12-19T00:47:00Z",
+   "sha256_16": "37e8aaafe045d3c9",
+   "sources": [
+    "io-mcw",
+    "wiki-cargo",
+    "wiki-community-rates",
+    "legacy-reported-drops"
+   ]
+  },
+  "classic-skills.json": {
+   "from": "maplefm/maplefm.github.io@main:assets/classic-skills.json",
+   "copied_at": "2026-12-19T00:47:00Z",
+   "sha256_16": "d91255b6f7f6aa3d",
+   "sources": [
+    "io-mcw",
+    "nexon-notes"
+   ]
+  },
+  "gamepatch.json": {
+   "from": "maplefm/maplefm.github.io@main:tools/gamepatch.json",
+   "copied_at": "2026-12-19T00:47:00Z",
+   "sha256_16": "e1e89f7fd561a8ef",
+   "sources": [
+    "nexon-notes",
+    "client-reading-3.0.0",
+    "scanner-client-ids"
+   ]
+  },
+  "mobs.json": {
+   "from": "maplefm/maplefm.github.io@main:data/mobs.json",
+   "copied_at": "2026-12-19T00:47:00Z",
+   "sha256_16": "949dd4d645ae9bb5",
+   "sources": [
+    "wiki-community-rates"
+   ]
+  },
+  "gamefiles.json": {
+   "from": "maplefm/maplefm.github.io@live:data/gamefiles.json",
+   "copied_at": "2026-12-19T00:47:00Z",
+   "sha256_16": "8d57a37e16a6c70f",
+   "sources": []
+  },
+  "drops_sourced.json": {
+   "from": "maplefm/maplefm.github.io@main:tools/drops_sourced.json",
+   "copied_at": "2026-12-19T01:40:00Z",
+   "sha256_16": "0077018a56fa8a91",
+   "sources": [
+    "sourced-drops"
+   ]
+  },
+  "drops_seen.json": {
+   "from": "maplefm/maplefm.github.io@main:tools/drops_seen.json",
+   "copied_at": "2026-12-19T01:40:00Z",
+   "sha256_16": "ca3d163bab055381",
+   "sources": []
+  },
+  "drops_reported.json": {
+   "from": "maplefm/maplefm.github.io@main:tools/drops_reported.json",
+   "copied_at": "2026-12-19T03:21:00Z",
+   "sha256_16": "c3bf6f7816785f6e",
+   "sources": [
+    "legacy-reported-drops"
+   ]
+  }
+ }
+}
