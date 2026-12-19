@@ -1295,8 +1295,7 @@
      "lv": 30,
      "job": "Warrior, Thief",
      "WDEF": 56,
-     "SLOTS": 7,
-     "id_provisional": true
+     "SLOTS": 7
     },
     "Kaiser": {
      "id": 1312013,
@@ -1307,8 +1306,7 @@
      "speed": "Fast",
      "ATT": 65,
      "SLOTS": 7,
-     "ASPD": 5,
-     "id_provisional": true
+     "ASPD": 5
     },
     "Iron Truncheon": {
      "id": 1322027,
@@ -1319,12 +1317,10 @@
      "speed": "Fast",
      "ATT": 64,
      "SLOTS": 7,
-     "ASPD": 5,
-     "id_provisional": true
+     "ASPD": 5
     },
     "Bardiche": {
      "id": 1412010,
-     "id_provisional": true,
      "kind": "Two-Handed Axe",
      "lv": 45,
      "str": 95,
@@ -1343,8 +1339,7 @@
      "speed": "Average",
      "ATT": 67,
      "SLOTS": 7,
-     "ASPD": 6,
-     "id_provisional": true
+     "ASPD": 6
     },
     "Heavenpiercer": {
      "id": 1432010,
@@ -1355,8 +1350,7 @@
      "speed": "Slow",
      "ATT": 67,
      "SLOTS": 7,
-     "ASPD": 7,
-     "id_provisional": true
+     "ASPD": 7
     },
     "Ascetic Path": {
      "id": 1442013,
@@ -1367,8 +1361,7 @@
      "speed": "Slow",
      "ATT": 70,
      "SLOTS": 7,
-     "ASPD": 8,
-     "id_provisional": true
+     "ASPD": 8
     },
     "Sky Snowboard": {
      "kind": "Polearm",
@@ -1387,9 +1380,8 @@
     }
    },
    "equipment_ids": {
-    "source": "The ids are the ones the Partner's tool reads in the game and sends with each listing. The published game files (maplestory.io, Classic World 1 and 1.2) do not carry any of the seven yet, and the old Global ids at these numbers belong to other items, so no independent source confirms them.",
-    "accepted": [],
-    "provisional": [
+    "source": "The ids are the ones the Partner's tool reads in the game and sends with each listing. On Dec 19 2026 all seven were checked against the v3.1.0 client files (client 1.1.0.0, dump of Dec 17 2026): each id holds an item of exactly this name, and its level, attack (Manhole Cover: weapon defense), upgrade slots and attack speed match the entry here. The published maplestory.io files (Classic World 1 and 1.2) still do not carry them.",
+    "accepted": [
      "Manhole Cover",
      "Kaiser",
      "Iron Truncheon",
@@ -1398,7 +1390,8 @@
      "Heavenpiercer",
      "Ascetic Path"
     ],
-    "provisional_note": "Dec 15 2026, the owner's decision: all seven ids are provisional. None is confirmed, Heavenpiercer included; an earlier note that treated six as accepted is withdrawn. Each is kept so the Partner's listings of that item are not refused, and marked id_provisional. Do not describe any of them as confirmed. A Partner listing is kept only when its id and its name both match this list, and prices are stored under the name, so a wrong id here cannot put a price on another item: it can only cause refusals or a wrong icon. When the game files publish, compare all seven first. To withdraw one, delete its id line: the item goes back to a name-only entry."
+    "provisional": [],
+    "accepted_note": "Dec 19 2026, the owner's decision: all seven ids are accepted, after the v3.1.0 client files confirmed each one exactly. This replaces the Dec 15 decision that kept them provisional. A Partner listing is kept only when its id and its name both match this list, and prices are stored under the name, so a wrong id here cannot put a price on another item. To withdraw one, delete its id line: the item goes back to a name-only entry."
    },
    "equipment_note": "Attack, defense, level and speed word as Nexon's notes give them. Slot counts, speed numbers and the three snowboards' level and attack are from the v3.0.0 client. No game id or NPC price yet; Firefly Earrings (party quest reward) was already in the item list.",
    "maps_better": [
