@@ -1,0 +1,118 @@
+// Finding J, every card case in the owner's Cycle 7 section 6, on the real board (recorded market pack, offline). For
+// each case a synthetic copy of Work Gloves is drawn by assets/equip-view.js: its listings and sales are made up here
+// (made-up sellers, no real data) and its "ex" field is a public exact-stat copy made by the real engine and public.py
+// (tests/finding-j/fixtures, see make_fixtures.py). The checks read what the card shows, not the view's own numbers.
+//   NODE_PATH=$(npm root -g) node tests/finding-j/card-scenarios.cjs        (SITE_OVERLAY=<dir> plants a faulty file)
+"use strict";
+const fs = require("fs"), path = require("path");
+const S = require(path.join(__dirname, "..", "qa", "site.cjs"));
+const FX = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", n + ".json"), "utf8")).items["Work Gloves"];
+const V1 = { kind: "Glove", unread: 0, stats: { ATT: [{ value: 9, basis: "sold", estimate: 30500000, sales: 6, confidence: "limited", sold_low: 19000000, sold_high: 42000000, last_seen_day: "2027-01-15" }] } };
+const results = []; function ok(name, pass, info) { results.push([name, !!pass]); console.log((pass ? "ok   " : "FAIL ") + name + (pass ? "" : "  " + String(info).slice(0, 400))); }
+const HELD = 123456789;
+
+// runs in the page: draws one case and returns what the card shows
+const DRAW = async (c) => {
+  const D = fmD(), base = D.byName["Work Gloves"], H = 36e5, now = Date.now();
+  const tpl = (base.buy || [])[0] || (base.sales || [])[0];
+  let n = 0;
+  const L = (o) => { const l = Object.assign({}, tpl); delete l.nu; delete l.xbad; delete l.xchk;
+    return Object.assign(l, { i: "Work Gloves", u: o.u, q: 1, s: o.s || "synth-card-" + (n++), t: now - (o.h || 1) * H, ft: now - (o.h || 1) * H - H, st: o.st || "", b: false, chat: false,
+      x: Object.assign({ WDEF: 6, CRIT: 1, ATT: 9, SLOTS: 0, UP: 3 }, o.x || {}) }); };
+  const i = Object.assign({}, base, { buy: (c.buy || []).map(L), asks: [], sales: (c.sales || []).map(L), ex: c.ex });
+  i.item = "Work Gloves";
+  window.FMEQ._t.state["Work Gloves"] = undefined;
+  if (c.state) { const s0 = window.FMEQ._t.state; s0["Work Gloves"] = Object.assign({ k: null, exact: null, min: "", max: "", left: "", cond: "", show: { now: 1, older: 1, sold: 1 }, sort: "stat", pick: [], diff: true, more: 0, minT: "", maxT: "" }, c.state); }
+  let host = document.getElementById("fj-host"); if (host) host.remove();
+  host = document.createElement("div"); host.id = "fj-host"; (document.querySelector("#ip") || document.body).appendChild(host);
+  await window.FMEQ.render(i, host);
+  if (c.pickAll) { const s0 = window.FMEQ._t.state["Work Gloves"]; s0.pick = window.FMEQ._t.copies(i).filter((x) => x.kind === "now").map((x) => x.id); await window.FMEQ.render(i, host); }
+  const rows = [...host.querySelectorAll(".eq-vt tbody tr")].filter((t) => t.querySelector(".eq-vb")).map((t) => {
+    const nx = t.nextElementSibling && t.nextElementSibling.classList.contains("eq-lnrow") ? t.nextElementSibling : null;
+    return { v: +t.querySelector(".eq-vb").textContent, text: t.innerText.replace(/\s+/g, " ").trim(), big: [...t.querySelectorAll("td:nth-child(4) .eq-pr")].map((e) => e.textContent),
+             versions: nx ? [...nx.querySelectorAll("li")].map((li) => ({ text: li.innerText.replace(/\s+/g, " ").trim(), notExact: li.classList.contains("eq-notex"), key: li.getAttribute("data-key") })) : [] };
+  });
+  const cmp = host.querySelector(".eq-cmp, table.eq-cmpt") || [...host.querySelectorAll("table")].find((t) => /Same-value sales/.test(t.innerText));
+  const sameValue = cmp ? [...cmp.querySelectorAll("tr")].filter((r) => /^Same-value sales/.test(r.innerText.trim())).map((r) => r.innerText.replace(/\s+/g, " ")) : [];
+  return { rows, all: host.innerText, sameValue, wide: host.scrollWidth - host.clientWidth };
+};
+
+(async () => {
+  const { browser, open } = await S.start();
+  const page = {};
+  async function pg(view) {
+    if (page[view]) return page[view];
+    const p = await open("/#item=" + encodeURIComponent("Work Gloves"), view);
+    await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#ip .ih"); }, null, { timeout: 40000 });
+    await p.waitForFunction(() => document.querySelector(".eqv .eq-vt"), null, { timeout: 20000 });
+    return (page[view] = p);
+  }
+  const draw = async (c, view) => (await pg(view || "desktop")).evaluate(DRAW, c);
+  const row9 = (r) => r.rows.find((x) => x.v === 9) || null;
+  const no305 = (r) => !/30\.5M|30,500,000/.test(r.all);
+  const ver = (r, re) => (row9(r) || { versions: [] }).versions.find((v) => re.test(v.text));
+
+  // 1. the reviewer's case: no listings now, only the public copy
+  let r = await draw({ ex: FX("reviewer") });
+  ok("J1 no listings now: 9 ATT is two versions, never one price", row9(r) && row9(r).big.length === 0 && row9(r).versions.length === 2 && no305(r), JSON.stringify(row9(r)));
+  ok("J1 each version keeps its own estimate (20M with 0 slots, 41M with 2)", /20,000,000 mesos/.test((ver(r, /^0 slots left/) || {}).text) && /41,000,000 mesos/.test((ver(r, /^2 slots left/) || {}).text), JSON.stringify(row9(r).versions));
+  // 2. one listing now (same version as one of the engine's): it joins that version, the row stays two versions
+  r = await draw({ ex: FX("reviewer"), buy: [{ u: 25000000, x: { SLOTS: 0 } }] });
+  ok("J2 one listing now: still two versions, no pooled price", row9(r) && row9(r).big.length === 0 && row9(r).versions.length === 2 && no305(r), JSON.stringify(row9(r)));
+  ok("J2 the listing is counted in its own version", /1 listed now, cheapest 25M/.test((ver(r, /^0 slots left/) || {}).text), JSON.stringify(row9(r).versions));
+  // 3. several listings now
+  r = await draw({ ex: FX("reviewer"), buy: [{ u: 25000000, x: { SLOTS: 0 } }, { u: 45000000, x: { SLOTS: 2 } }, { u: 44000000, x: { SLOTS: 2 } }], pickAll: true });
+  ok("J3 several listings now: two versions, each with its own cheapest", row9(r) && row9(r).versions.length === 2 && /2 listed now, cheapest 44M/.test((ver(r, /^2 slots left/) || {}).text) && no305(r), JSON.stringify(row9(r)));
+  // 12. compare: each picked copy shows its own version's sales, never the pooled middle
+  ok("J12 compare: each copy gets its own version's estimate", r.sameValue.length === 1 && /20M/.test(r.sameValue[0]) && /41M/.test(r.sameValue[0]) && !/30\.5M/.test(r.sameValue[0]), JSON.stringify(r.sameValue));
+  // 4. only one exact version: one price, called exact
+  r = await draw({ ex: FX("one-version") });
+  ok("J4 one exact version: its estimate is shown and said to be exact", row9(r) && row9(r).big[0] === "41M" && /this exact version/.test(row9(r).text) && row9(r).versions.length === 0, JSON.stringify(row9(r)));
+  // 5. different secondary stat (Crit): two versions, labelled by that stat
+  r = await draw({ ex: FX("secondary-stat") });
+  ok("J5 different Crit: two versions labelled by Crit", row9(r) && row9(r).big.length === 0 && ver(r, /1 Crit/) && ver(r, /2 Crit/), JSON.stringify(row9(r)));
+  // 6. slots not read: its own group, never exact, never priced
+  r = await draw({ ex: FX("slots-unread") });
+  const un = ver(r, /^Slots not read/);
+  ok("J6 slots not read: separate, marked not exact, no estimate", row9(r) && row9(r).big.length === 0 && un && un.notExact && !/mesos/.test(un.text), JSON.stringify(row9(r)));
+  // 7. historical-only version: listed, no price
+  r = await draw({ ex: FX("history-only") });
+  const r13 = r.rows.find((x) => x.v === 13);
+  ok("J7 history only: 13 ATT is shown with no price", r13 && r13.big.length === 0 && !/70M|70,000,000/.test(r.all), JSON.stringify(r13));
+  // 8. high attack versions (16 and 20 ATT gloves)
+  r = await draw({ ex: FX("high-att") });
+  const r16 = r.rows.find((x) => x.v === 16), r20 = r.rows.find((x) => x.v === 20);
+  ok("J8 16 ATT priced as one exact version; 20 ATT row exists without a price", r16 && r16.big[0] === "310M" && r20 && r20.big.length === 0, JSON.stringify([r16, r20]));
+  // 9. version 1 copies (the pooled shape) are not used at all
+  r = await draw({ ex: V1 });
+  ok("J9 a version 1 public copy is ignored", no305(r) && !row9(r), JSON.stringify(r.rows));
+  // 10. no public copy: the board's own sales, two versions (the members' and visitors' own path)
+  const own = [{ u: 19e6, x: { SLOTS: 0 }, h: 30 }, { u: 20e6, x: { SLOTS: 0 }, h: 20 }, { u: 21e6, x: { SLOTS: 0 }, h: 10 }, { u: 40e6, x: { SLOTS: 2 }, h: 28 }, { u: 41e6, x: { SLOTS: 2 }, h: 18 }, { u: 42e6, x: { SLOTS: 2 }, h: 8 }];
+  r = await draw({ sales: own });
+  ok("J10 board's own sales: two versions priced on their own", row9(r) && row9(r).big.length === 0 && /20M/.test((ver(r, /^0 slots left/) || {}).text) && /41M/.test((ver(r, /^2 slots left/) || {}).text) && no305(r), JSON.stringify(row9(r)));
+  // 11. board's own sales with slots not read: 3 sales from 3 sellers, still no estimate (not one exact version)
+  r = await draw({ sales: [{ u: 40e6, x: { SLOTS: undefined, UP: undefined }, h: 3 }, { u: 41e6, x: { SLOTS: undefined, UP: undefined }, h: 4 }, { u: 42e6, x: { SLOTS: undefined, UP: undefined }, h: 5 }] });
+  ok("J11 own sales with slots not read: no estimate", row9(r) && row9(r).big.length === 0 && /Not an exact match/.test(row9(r).text), JSON.stringify(row9(r)));
+  // 13. filters that hide copies never make a row exact
+  for (const st of [{ left: "0" }, { left: "2" }, { min: "9", minT: "9" }, { cond: "enhanced" }, { show: { now: 1, older: 0, sold: 0 } }]) {
+    r = await draw({ ex: FX("reviewer"), buy: [{ u: 25000000, x: { SLOTS: 0 } }], state: st });
+    ok("J13 filter " + JSON.stringify(st) + " leaves 9 ATT two versions", row9(r) && row9(r).big.length === 0 && row9(r).versions.length === 2 && no305(r), JSON.stringify(row9(r)));
+  }
+  // 14. visitor and member: a held listing the member sees (and the visitor doesn't) changes nothing about exactness
+  const vis = await draw({ ex: FX("reviewer") }), mem = await draw({ ex: FX("reviewer"), buy: [{ u: HELD, x: { SLOTS: 0 }, h: 0.05 }] });
+  ok("J14 visitor: never sees the held listing's price", !/123,456,789|123\.4/.test(vis.all), "");
+  ok("J14 member and visitor: 9 ATT is two versions for both, with the same estimates", row9(vis).versions.length === 2 && row9(mem).versions.length === 2 && /20,000,000/.test(ver(mem, /^0 slots left/).text) && /20,000,000/.test(ver(vis, /^0 slots left/).text) && row9(mem).big.length === 0, JSON.stringify([row9(vis), row9(mem)]));
+  // 16. the engine had no registry: three sales belong to no exact line. They are a group of their own, never folded
+  // into the one exact version left
+  r = await draw({ ex: FX("no-registry-unread") });
+  ok("J16 sales with no exact line: their own group, the row is never one price", row9(r) && row9(r).big.length === 0 && row9(r).versions.length === 2 && /^Sales not fully read/.test(row9(r).versions[1].text) && /20,000,001 mesos/.test(row9(r).versions[0].text), JSON.stringify(row9(r)));
+  // 15. phones and tablets: the version lines fit
+  for (const view of ["phone", "tablet"]) {
+    r = await draw({ ex: FX("reviewer"), buy: [{ u: 25000000, x: { SLOTS: 0 } }] }, view);
+    ok("J15 " + view + ": versions shown and nothing scrolls sideways", row9(r) && row9(r).versions.length === 2 && r.wide <= 1, "wide " + r.wide);
+  }
+  const bad = results.filter((x) => !x[1]);
+  console.log(bad.length ? `${results.length - bad.length} passed, ${bad.length} failed: ${bad.map((x) => x[0]).join(", ")}` : `all ${results.length} passed`);
+  await browser.close();
+  process.exit(bad.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });
