@@ -265,6 +265,10 @@ function planner(W) {
   ok("planner: total hours = sum of the steps", Math.abs(p2.total_hours - p2.steps.reduce((a, s) => a + s.hours, 0)) < 0.2, null);
   ok("planner: every step the character starts is one they could pay for; after a shortfall the route is marked illustrative", p.steps.every((s) => s.illustrative ? s.funded !== true && s.mesos_at_end === null : s.funded !== false), p.steps.map((s) => [s.from, s.map_key, s.funded, s.illustrative]));
   const noT = model(W).plan({ job: "Warrior", level: 20, world: "windia" }, 25, "fastest");
+  {
+    const stopT = M.plan({ job: "Warrior", level: 12, island_status: "left", world: "windia", mesos: 0 }, 13, "fastest");
+    ok("contract: a stopped route still explains its null total_hours with unavailable field \"hours\" (plan/2 readers)", stopT.total_hours === null && stopT.stopped_at && stopT.unavailable.some((u) => u.field === "hours") && stopT.unavailable.some((u) => u.field === "total_hours"), stopT.unavailable);
+  }
   ok("planner: without an EXP table, time is unavailable (null), not guessed, and the route is not executable (insufficient_game_data)", noT.total_hours === null && noT.route_status === "insufficient_game_data" && noT.executable === false && noT.unavailable.some((u) => /hours/.test(u.field)), noT);
   const isl = model(W, { expTable: table }).plan({ job: "Beginner", level: 2, island_status: "on_island", world: "windia" }, 8, "fastest");
   ok("planner: a Beginner on the island is planned on the island", isl.steps.every((s) => onIsle(W.maps[s.map_key])), isl.steps.map((s) => s.map_key));

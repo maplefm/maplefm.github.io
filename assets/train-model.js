@@ -567,7 +567,8 @@
       var status = stop ? stop.status : ch.mesos == null ? "illustrative" : first.money_unknown || conds.length ? "conditional" : "executable";
       var legacy = LEGACY_ROUTE_TYPE[status] || (status === "conditional" ? (moneyKnown ? "executable" : "executable_with_unknown_money") : "not_executable");
       var unav = [];
-      if (stop) unav.push({ field: "total_hours", reason: "the route stops being dependable at level " + stop.level + " (" + stop.status + "): " + stop.why });
+      // plan/2 readers look for field "hours"; "total_hours" is kept for plan/3 readers that already use it.
+      if (stop) { var stopWhy = "the route stops being dependable at level " + stop.level + " (" + stop.status + "): " + stop.why; unav.push({ field: "hours", reason: stopWhy }); unav.push({ field: "total_hours", reason: stopWhy }); }
       else if (!EXPT) unav.push({ field: "hours", reason: "no EXP table from an approved source" });
       else if (!timeKnown) unav.push({ field: "hours", reason: "a level in the route has no hours" });
       if (first.money_unknown) unav.push({ field: "end_mesos", reason: "from level " + first.money_unknown.level + ": " + first.money_unknown.why });
