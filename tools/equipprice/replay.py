@@ -43,6 +43,21 @@ def _norm_rows(rows, itemdb, registry, now):
     return out
 
 
+def read_events(path, world, count="best"):
+    """recovered sale events (thread 07 schema) as engine rows. Every event is a seen-sold marker, never a confirmed
+    trade; stats null = not read; seller is already a keyed hash; buy-side rows are left out like the ledger does."""
+    import gzip
+    out = []
+    with (gzip.open(path, "rt") if path.endswith(".gz") else open(path)) as f:
+        for line in f:
+            e = json.loads(line)
+            if e.get("w") != world or e.get("side") or e.get("cat") != "equipment": continue
+            if count == "min" and e.get("basis") == "gap>24h": continue
+            out.append({"i": e["item"], "p": e["price"], "q": e.get("q", 1), "so": True, "t": e["last_seen_t"],
+                        "fs": e["sold_first_t"], "s": e.get("seller"), "x": e.get("stats_raw"), "e": e["eid"], "n": e.get("sightings", 1)})
+    return sorted(out, key=lambda r: (r["fs"], r["e"]))
+
+
 def score(est, target):
     return abs(est - target) / target
 
@@ -116,19 +131,23 @@ def replay(events, itemdb, world, days, registry=None, window_d=engine.WINDOW_D)
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--ledger", required=True); ap.add_argument("--world", required=True); ap.add_argument("--itemdb", required=True)
+    ap.add_argument("--ledger", help="a sales ledger folder (tools/salesledger)")
+    ap.add_argument("--events", help="instead of --ledger: recovered sale events, one JSON a line (thread 07 schema, .jsonl.gz)")
+    ap.add_argument("--count", choices=("best", "min"), default="best",
+                    help="with --events: best = every event; min = leave out events whose only basis is a >24 h gap (may be one uncollected sale)"); ap.add_argument("--world", required=True); ap.add_argument("--itemdb", required=True)
     ap.add_argument("--from", dest="frm", required=True); ap.add_argument("--to", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--registry"); ap.add_argument("--registry-code")
     ap.add_argument("--skip", help="comma-separated days not to score (e.g. a feed outage in the history)")
     a = ap.parse_args()
     db = engine.load_itemdb(a.itemdb)
     reg = engine.Registry(a.registry, a.registry_code) if a.registry else None
-    events = [e for e in ledger.read(a.ledger, a.world) if e["i"] in db]
+    if bool(a.ledger) == bool(a.events): ap.error("give exactly one of --ledger or --events")
+    events = [e for e in (ledger.read(a.ledger, a.world) if a.ledger else read_events(a.events, a.world, a.count)) if e["i"] in db]
     skip = set(a.skip.split(",")) if a.skip else set()
     days = [d for d in range(_utc(a.frm), _utc(a.to) + 1, DAY) if datetime.datetime.utcfromtimestamp(d).strftime("%Y-%m-%d") not in skip]
     pairs, cov = replay(events, db, a.world, days, reg)
     exact = [p for p in pairs if p["kind_of_table"] == "exact line"]
-    out = {"schema": "equipprice.replay/1", "world": a.world, "days": [datetime.datetime.utcfromtimestamp(d).strftime("%Y-%m-%d") for d in days], "equip_sale_events": len(events),
+    out = {"schema": "equipprice.replay/1", "world": a.world, "days": [datetime.datetime.utcfromtimestamp(d).strftime("%Y-%m-%d") for d in days], "equip_sale_events": len(events), "input": "events:" + a.count if a.events else "ledger",
            "registry": reg.version if reg else None, "rules": engine.RULES, "coverage_exact_lines": cov,
            "exact_lines": summarize(exact), "stat_tables": summarize([p for p in pairs if p["kind_of_table"] != "exact line"])}
     json.dump(out, open(a.out, "w"), indent=1)
