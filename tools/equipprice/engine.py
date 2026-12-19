@@ -59,7 +59,13 @@ class Registry:
         spec = importlib.util.spec_from_file_location("equip_registry", code_path)
         self.mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(self.mod)
         with open(reg_path) as fh: self.reg = json.load(fh)
-        self.by_name = {r["name"]: r for r in self.reg["items"].values()}
+        # the registry file and its code must be the same classifier version (thread 04's contract); a mismatch stops
+        cv, fv = getattr(self.mod, "CLASSIFIER_VERSION", None), self.reg.get("classifier_version")
+        if fv and cv and fv != cv: raise ValueError(f"registry file is classifier {fv}, code is {cv}")
+        self.version = cv or fv
+        # a name two items share (e.g. Blue Moon) can't be told apart from a listing: those go to the engine's own rules
+        self.ambiguous = set(self.reg.get("ambiguous_names") or {})
+        self.by_name = {r["name"]: r for r in self.reg["items"].values() if r["name"] not in self.ambiguous}
 
     def classify(self, name, x, full):
         rec = self.by_name.get(name)
@@ -331,7 +337,8 @@ def build(rows, itemdb, world, now, window_d=WINDOW_D, registry=None):
     return {"schema": SCHEMA, "world": world, "built_at": now, "window_days": window_d,
             "rules": {k: RULES[k] for k in ("schema", "sold_min", "sold_sellers", "current_hours", "window_days")},
             "rejected": dict(sorted(rejected.items())),
-            "registry": (registry.reg.get("schema"), registry.reg.get("generated_at")) if registry else None,
+            "registry": {"schema": registry.reg.get("schema"), "classifier_version": registry.version, "slim": bool(registry.reg.get("slim")),
+                         "generated_at": registry.reg.get("generated_at")} if registry else None,
             "items": items}
 
 
