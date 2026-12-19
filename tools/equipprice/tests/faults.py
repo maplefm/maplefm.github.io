@@ -53,6 +53,10 @@ F = [
     ("F29 site copy: future rows accepted", "../../assets/equip-evidence.js", '    if (t > now + RULES.future_skew_seconds) return "seen after the pricing time";\n', '', "vectors.cjs"),
     ("F30 site copy: unknown ATT becomes 0 on a partial read", "../../assets/equip-evidence.js", 'rec.full = !!(read && nStats && slots !== null && !bad.length);',
      'rec.full = !!(read && nStats);', "vectors.cjs"),
+    ("F31 a placeholder seller (\"?\", \"unknown\") counts as a person", "engine.py",
+     '    if not any(c.isalnum() for c in s) or s in PLACEHOLDER_SELLERS: return None\n', '', "test_17_C__thread_01_s_case__Alpha____and_unknown_give_no_estimate"),
+    ("F32 site copy: a placeholder seller counts as a person", "../../assets/equip-evidence.js",
+     '    if (!/[\\p{L}\\p{N}]/u.test(n) || PLACEHOLDER_SELLERS.indexOf(n) >= 0) return null;\n', '', "vectors.cjs"),
 ]
 F = [f for f in F if f[4] is not None]   # F6 and F11 were placeholders that change no behaviour; not counted
 

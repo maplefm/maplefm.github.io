@@ -777,6 +777,453 @@
    }
   },
   {
+   "name": "C: placeholder seller (question mark) is unknown, never a second seller",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 20000000,
+     "q": 1,
+     "so": true,
+     "t": 1799992800,
+     "fs": 1799989200,
+     "s": "Alpha",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 21000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "?",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 22000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "?",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "few sales",
+     "estimate": null,
+     "sales": 3,
+     "sale_sellers": 1,
+     "unknown_seller_sales": 2
+    }
+   }
+  },
+  {
+   "name": "C: placeholder seller (unknown) is unknown, never a second seller",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 20000000,
+     "q": 1,
+     "so": true,
+     "t": 1799992800,
+     "fs": 1799989200,
+     "s": "Alpha",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 21000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "Unknown",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 22000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "Unknown",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "few sales",
+     "estimate": null,
+     "sales": 3,
+     "sale_sellers": 1,
+     "unknown_seller_sales": 2
+    }
+   }
+  },
+  {
+   "name": "C: placeholder seller (dash) is unknown, never a second seller",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 20000000,
+     "q": 1,
+     "so": true,
+     "t": 1799992800,
+     "fs": 1799989200,
+     "s": "Alpha",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 21000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "-",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 22000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "-",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "few sales",
+     "estimate": null,
+     "sales": 3,
+     "sale_sellers": 1,
+     "unknown_seller_sales": 2
+    }
+   }
+  },
+  {
+   "name": "C: placeholder seller (n/a) is unknown, never a second seller",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 20000000,
+     "q": 1,
+     "so": true,
+     "t": 1799992800,
+     "fs": 1799989200,
+     "s": "Alpha",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 21000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "N/A",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 22000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "N/A",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "few sales",
+     "estimate": null,
+     "sales": 3,
+     "sale_sellers": 1,
+     "unknown_seller_sales": 2
+    }
+   }
+  },
+  {
+   "name": "C: placeholder seller (dots) is unknown, never a second seller",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 20000000,
+     "q": 1,
+     "so": true,
+     "t": 1799992800,
+     "fs": 1799989200,
+     "s": "Alpha",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 21000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "...",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 22000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "...",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "few sales",
+     "estimate": null,
+     "sales": 3,
+     "sale_sellers": 1,
+     "unknown_seller_sales": 2
+    }
+   }
+  },
+  {
+   "name": "C: thread 01's case: Alpha, ? and unknown give no estimate",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 20000000,
+     "q": 1,
+     "so": true,
+     "t": 1799992800,
+     "fs": 1799989200,
+     "s": "Alpha",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 21000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "?",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 22000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "unknown",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "few sales",
+     "estimate": null,
+     "sales": 3,
+     "sale_sellers": 1,
+     "unknown_seller_sales": 2
+    }
+   }
+  },
+  {
+   "name": "C: a real short name with a digit still counts",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 20000000,
+     "q": 1,
+     "so": true,
+     "t": 1799992800,
+     "fs": 1799989200,
+     "s": "Alpha",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 21000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "B2",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 22000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "C",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "sold",
+     "estimate": 21000000.0,
+     "sales": 3,
+     "sale_sellers": 3
+    }
+   }
+  },
+  {
    "name": "B: sharp s and SS are one seller on both sides",
    "rows": [
     {

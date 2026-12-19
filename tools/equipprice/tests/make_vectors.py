@@ -24,6 +24,12 @@ case("C: one seller written three ways is one seller", three(["Seller A", "selle
 case("B: a control character between words counts as a space on both sides", three(["Syn E", "Syn\x1fE", "syn  e"]), value=v9(basis="few sales", estimate=None, sale_sellers=1))
 case("B: no-break and wide spaces count as spaces", three(["Seller\u00a0A", "Seller\u3000A", "seller a"]), value=v9(basis="few sales", estimate=None, sale_sellers=1))
 case("B: full-width letters are the same seller (NFKC)", three(["\uff33\uff25\uff2c\uff2c\uff25\uff32", "seller", "Seller"]), value=v9(basis="few sales", estimate=None, sale_sellers=1))
+for label, ph in (("question mark", "?"), ("unknown", "Unknown"), ("dash", "-"), ("n/a", "N/A"), ("dots", "...")):
+    case(f"C: placeholder seller ({label}) is unknown, never a second seller", three(["Alpha", ph, ph]),
+         value=v9(basis="few sales", estimate=None, sales=3, sale_sellers=1, unknown_seller_sales=2))
+case("C: thread 01's case: Alpha, ? and unknown give no estimate", three(["Alpha", "?", "unknown"]),
+     value=v9(basis="few sales", estimate=None, sales=3, sale_sellers=1, unknown_seller_sales=2))
+case("C: a real short name with a digit still counts", three(["Alpha", "B2", "C"]), value=v9(basis="sold", estimate=21e6, sales=3, sale_sellers=3))
 case("B: sharp s and SS are one seller on both sides", three(["Stra\u00dfe", "STRASSE", "stra\u00dfe"]),
      value=v9(basis="few sales", estimate=None, sales=3, sale_sellers=1))
 case("D: partial read (no slots line) keeps missing ATT unknown",
