@@ -28,7 +28,7 @@ Stages (each writes into WORK_DIR/runs/<run id>/):
 
 Exit codes: 0 done (or nothing to do), 2 stopped by validation (nothing changed), 4 bad arguments.
 """
-import argparse, json, os, shutil, sqlite3, sys, time
+import argparse, json, os, re, shutil, sqlite3, sys, time
 from collections import Counter, defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -130,21 +130,33 @@ def diff(prev, new):
 
 
 # ------------------------------------------------------------------ 4 classify
+NOTES_SKIP = ("version", "date", "source")   # not content: "9.9.9", "2026-12-30" and a news URL hold digits of their own
+MIN_ID_DIGITS = 5                             # shorter ids (some monsters use 1 to 3 digits) also look like levels, HP or counts
+
+
 def announced_names(notes_path, version):
-    """names and ids the patch notes mention for this version (all text of that patch entry)"""
+    """text of this version's patch entry that can mention records (everything except its version, date and source)"""
     if not notes_path or not os.path.exists(notes_path): return None
     for p in json.load(open(notes_path, encoding="utf-8")).get("patches", []):
-        if p["version"] == version: return json.dumps(p, ensure_ascii=False)
+        if p["version"] == version:
+            return json.dumps({k: v for k, v in p.items() if k not in NOTES_SKIP}, ensure_ascii=False)
     return ""
+
+
+def notes_mention(notes_text, r):
+    """a record is mentioned when its name appears, or its game id appears as a whole number of at least
+    MIN_ID_DIGITS digits (so id 9 is not found in "lv 9" and 1002000 is not found inside 11002000)"""
+    if not notes_text or not r: return False
+    if r.get("name") and r["name"] in notes_text: return True
+    gid = str(r.get("game_id") or "")
+    return len(gid) >= MIN_ID_DIGITS and re.search(r"(?<![0-9.])" + re.escape(gid) + r"(?![0-9])", notes_text) is not None
 
 
 def classify(d, N, P, notes_text):
     safe, held = [], []
 
     def mentioned(i):
-        if notes_text is None: return False
-        r = N.get(i) or P.get(i)
-        return (r and r["name"] in notes_text) or str((r or {}).get("game_id")) in notes_text
+        return notes_mention(notes_text, N.get(i) or P.get(i))
 
     for i in d["added"]: safe.append({"what": "added", "id": i, "why": "new record with its required fields"})
     for i in d["removed"]: held.append({"what": "removed", "id": i, "why": "removals are confirmed by a person"})
