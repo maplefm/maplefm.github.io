@@ -25,6 +25,7 @@
   var DAY = 86400;
   var PRIMARY = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "CRIT", "CRITDMG", "ACC", "AVOID", "SPEED", "JUMP"];
   var STATS = PRIMARY.concat(["WDEF", "MDEF", "HP", "MP"]);
+  var STAT_ONLY = "stat only: other stats, slots left and condition may differ";
 
   function normSeller(s) {
     if (typeof s !== "string") return null;
@@ -174,9 +175,15 @@
   function statValues(listings, info, stat, now, windowD) {
     var vals = {};
     listings.forEach(function (r) { if (r.read && !r.check.length && stat in r.stats) (vals[r.stats[stat]] = vals[r.stats[stat]] || []).push(r); });
-    return { match: "same " + stat + " value; other stats, slots and condition may differ",
+    return { comparison: STAT_ONLY,
              values: Object.keys(vals).map(Number).sort(function (a, b) { return a - b; }).map(function (v) {
-               return Object.assign(evidence(vals[v], now, windowD), { value: v });
+               var e = Object.assign(evidence(vals[v], now, windowD), { value: v, comparison: STAT_ONLY });
+               // sales from more than one exact line (say 9 ATT with 0 and 2 slots left): a broader comparison, never above "limited"
+               var lo = now - (windowD || RULES.window_days) * DAY, seen = {};
+               vals[v].forEach(function (r) { if (r.sold && r.t >= lo) seen[JSON.stringify([sortedStats(r.stats), r.slots, r.up === null ? null : r.up === 0])] = 1; });
+               e.sale_lines = Object.keys(seen).length;
+               if (e.sale_lines > 1 && e.basis === "sold" && (e.confidence === "high" || e.confidence === "moderate")) e.confidence = "limited";
+               return e;
              }) };
   }
   // exact lines without the registry: same stats AND slots left AND condition
@@ -195,7 +202,7 @@
       return Object.assign(evidence(by[key], now, windowD), {
         line: st.map(function (p) { return { stat: p[0], value: p[1] }; }), slots_left: sl, condition: cond,
         label: (st.map(function (p) { return p[1] + " " + p[0]; }).join(", ") || "base stats") + " · " + cond + " · " + sl + " slots left",
-        match: cond !== "condition unknown" ? "exact" : "exact where read; condition unknown" });
+        comparison: cond !== "condition unknown" ? "exact" : "exact where read; condition unknown" });
     }).sort(function (a, b) { return b.listings - a.listings || (a.label < b.label ? -1 : 1); });
   }
   return { RULES: RULES, normSeller: normSeller, checkRow: checkRow, normalize: normalize, dedupe: dedupe,

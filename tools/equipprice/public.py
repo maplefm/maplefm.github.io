@@ -34,7 +34,7 @@ def _day(t):
 
 def _value(e):
     o = {"value": e["value"], "basis": e["basis"], "estimate": e["estimate"] if e["basis"] == "sold" else None,
-         "sales": e["sales"], "last_seen_day": _day(e.get("last_seen"))}
+         "sales": e["sales"], "last_seen_day": _day(e.get("last_seen")), "confidence": e.get("confidence", "insufficient evidence")}
     if e["basis"] == "sold": o.update(sold_low=e.get("sold_low"), sold_high=e.get("sold_high"))
     if e["basis"] == "few sales": o["sales_seen"] = list(e.get("sales_seen") or [])
     return o

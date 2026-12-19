@@ -2792,6 +2792,123 @@
    }
   },
   {
+   "name": "F: a stat-value row mixing two exact lines says so and is never above limited",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 20000000,
+     "q": 1,
+     "so": true,
+     "t": 1799992800,
+     "fs": 1799989200,
+     "s": "a0",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 0,
+      "UP": 5,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 21000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "a1",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 0,
+      "UP": 5,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 22000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "a2",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 0,
+      "UP": 5,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 40000000,
+     "q": 1,
+     "so": true,
+     "t": 1799982000,
+     "fs": 1799978400,
+     "s": "b0",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 2,
+      "UP": 3,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 41000000,
+     "q": 1,
+     "so": true,
+     "t": 1799978400,
+     "fs": 1799974800,
+     "s": "b1",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 2,
+      "UP": 3,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 42000000,
+     "q": 1,
+     "so": true,
+     "t": 1799974800,
+     "fs": 1799971200,
+     "s": "b2",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 2,
+      "UP": 3,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "sold",
+     "sales": 6,
+     "sale_lines": 2,
+     "confidence": "limited",
+     "estimate": 31000000.0,
+     "comparison": "stat only: other stats, slots left and condition may differ"
+    },
+    "lines": [
+     "9 ATT \u00b7 enhanced \u00b7 0 slots left",
+     "9 ATT \u00b7 enhanced \u00b7 2 slots left"
+    ]
+   }
+  },
+  {
    "name": "confidence: high",
    "rows": [
     {

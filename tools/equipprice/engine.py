@@ -35,6 +35,7 @@ WINDOW_D = RULES["window_days"]
 MIN_T, SKEW = RULES["min_time"], RULES["future_skew_seconds"]
 CONF = RULES["confidence"]
 EQUIP_KIND = "Equip:"
+STAT_ONLY = "stat only: other stats, slots left and condition may differ"
 
 
 def load_itemdb(path):
@@ -229,8 +230,8 @@ def price_item(listings, info, now, window_d=WINDOW_D):
         for r in ok:
             if k in r["stats"]: vals.setdefault(r["stats"][k], []).append(r)
         if len(vals) < 2 and not any(v != info["base"].get(k, 0) for v in vals): continue   # nothing varies
-        out["stats"][k] = {"match": f"same {k} value; other stats, slots and condition may differ",
-                           "values": [dict(evidence(vals[v], now, window_d), value=v, neighbours=_neighbours(vals, v, now, window_d))
+        out["stats"][k] = {"comparison": STAT_ONLY,
+                           "values": [_mixed(dict(evidence(vals[v], now, window_d), value=v, neighbours=_neighbours(vals, v, now, window_d)), vals[v], now, window_d)
                                       for v in sorted(vals)]}
     # exact lines: the full set of stats that differ from the item's base (a 9 ATT, 2 Crit glove is one line)
     lines = {}
@@ -238,7 +239,7 @@ def price_item(listings, info, now, window_d=WINDOW_D):
         for r in ok:
             if "variant" in r: lines.setdefault(r["variant"], []).append(r)
         out["lines"] = [dict(evidence(L, now, window_d), variant_key=key, label=_variant_label(key, info),
-                             match="exact" if "?" not in key else "exact where read; some parts unknown")
+                             comparison="exact" if "?" not in key else "exact where read; some parts unknown")
                         for key, L in sorted(lines.items(), key=lambda kv: -len(kv[1]))]
         out["line_source"] = "equip_registry.classify"
     else:
@@ -251,7 +252,7 @@ def price_item(listings, info, now, window_d=WINDOW_D):
             lines.setdefault((st, r["slots"], cond), []).append(r)
         out["lines"] = [dict(evidence(L, now, window_d), line=[{"stat": k, "value": v} for k, v in st], slots_left=sl, condition=cond,
                              label=(", ".join(f"{v} {k}" for k, v in st) or "base stats") + f" · {cond} · {sl} slots left",
-                             match="exact" if cond != "condition unknown" else "exact where read; condition unknown")
+                             comparison="exact" if cond != "condition unknown" else "exact where read; condition unknown")
                         for (st, sl, cond), L in sorted(lines.items(), key=lambda kv: (-len(kv[1]), str(kv[0])))]
         out["line_source"] = "engine"
     if any("condition" in r for r in ok):
@@ -268,6 +269,22 @@ def price_item(listings, info, now, window_d=WINDOW_D):
         if r["slots"] is not None: by_slots.setdefault(r["slots"], []).append(r)
     out["slots_left"] = [dict(evidence(by_slots[s], now, window_d), slots=s) for s in sorted(by_slots)]
     return out
+
+
+def _line_of(r):
+    if "variant" in r: return r["variant"]
+    return (json.dumps(r["stats"], sort_keys=True), r["slots"], r["up"] == 0 if r["up"] is not None else None)
+
+
+def _mixed(e, L, now, window_d):
+    """a stat-value row whose sales come from more than one exact line (say 9 ATT with 0 and with 2 slots left) is a
+    broader comparison: it says how many lines its sales mix, and its confidence is never above "limited"; the exact
+    lines carry the exact prices"""
+    lo = now - window_d * DAY
+    n = len({_line_of(r) for r in L if r["sold"] and r["t"] >= lo})
+    e["sale_lines"] = n; e["comparison"] = STAT_ONLY
+    if n > 1 and e.get("basis") == "sold" and e.get("confidence") in ("high", "moderate"): e["confidence"] = "limited"
+    return e
 
 
 def _variant_label(key, info):

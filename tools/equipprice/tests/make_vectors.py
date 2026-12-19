@@ -59,6 +59,12 @@ case("E: whole-number float price and quantity are fine", [dict(x, p=float(x["p"
 case("F: same ATT, different slots left and condition are different exact lines",
      [r(20_000_000, s="a"), r(25_000_000, s="b", x={"WDEF": 6, "CRIT": 1, "SLOTS": 0, "UP": 5, "ATT": 9})],
      lines=["9 ATT · clean · 5 slots left", "9 ATT · enhanced · 0 slots left"], values=dict(stat="ATT", present=[9]))
+case("F: a stat-value row mixing two exact lines says so and is never above limited",
+     [r(int(20e6 + i * 1e6), s=f"a{i}", x={"WDEF": 6, "CRIT": 1, "SLOTS": 0, "UP": 5, "ATT": 9}, t=NOW - (2 + i) * H) for i in range(3)]
+     + [r(int(40e6 + i * 1e6), s=f"b{i}", x={"WDEF": 6, "CRIT": 1, "SLOTS": 2, "UP": 3, "ATT": 9}, t=NOW - (5 + i) * H) for i in range(3)],
+     value=v9(basis="sold", sales=6, sale_lines=2, confidence="limited", estimate=31e6,
+              comparison="stat only: other stats, slots left and condition may differ"),
+     lines=["9 ATT · enhanced · 0 slots left", "9 ATT · enhanced · 2 slots left"])
 case("confidence: high", [r(int(20e6 + i * 100_000), s="abcd"[i % 4], t=NOW - (2 + i) * H) for i in range(8)],
      value=v9(basis="sold", confidence="high", sales=8, sale_sellers=4, estimate=20_350_000))
 case("confidence: moderate", [r(int(20e6 + i * 100_000), s="abc"[i % 3], t=NOW - (2 + i) * H) for i in range(5)],
