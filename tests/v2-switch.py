@@ -26,7 +26,7 @@ sale(B, "Spike", 149, 3)
 T = "Leather"
 sale(T, "Th1", 90, 5); sale(T, "Th2", 92, 30)
 for k in range(4): ask(T, "Ta%d" % k, 95 + k, 1)
-doc = [{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 60)), "src": "watcher-shop", "who": "Zik", "inbox": "aaaa", "day": "x", "u": 1, "rows": rows}]
+doc = [{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 60)), "src": "watcher-shop", "who": "Brann", "inbox": "aaaa", "day": "x", "u": 1, "rows": rows}]
 json.dump(doc, open(live + "/data/inbox.json", "w"))
 out = live + "/summary.json"
 r = subprocess.run([sys.executable, root + "/tools/snapshot.py", root, live, out], capture_output=True, text=True, timeout=600)

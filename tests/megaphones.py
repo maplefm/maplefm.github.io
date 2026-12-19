@@ -60,8 +60,8 @@ ok("chat timestamps come off names", [SR.stamp_cut(n, 4) for n in ("j0956sathona
    [SR.stamp_cut(n, 4) for n in ("j0956sathona", "0956reqime", "O625Late", "2001FordF150x", "Abc")])
 
 # 2. I and l
-ok("I and l like the watcher's exact names", [SR.il_rule(n) for n in ("lindenhan", "NeckSIice", "KatnissF", "XlV", "Ilovemaple")] == ["Iindenhan", "NeckSlice", "KatnissF", "XIV", "Ilovemaple"],
-   [SR.il_rule(n) for n in ("lindenhan", "NeckSIice", "KatnissF", "XlV", "Ilovemaple")])
+ok("I and l like the watcher's exact names", [SR.il_rule(n) for n in ("lorbenmar", "NeckSIice", "KatnissF", "XlV", "Ilovemaple")] == ["Iorbenmar", "NeckSlice", "KatnissF", "XIV", "Ilovemaple"],
+   [SR.il_rule(n) for n in ("lorbenmar", "NeckSIice", "KatnissF", "XlV", "Ilovemaple")])
 
 # 3 and 4. one reading per line, every stream posts it, stored as stream chat
 cfg = SR.load_config(); cfg["publish"] = False
@@ -104,18 +104,18 @@ D.post = lambda kind, content=None, embeds=None, **k: sent.append(embeds[0]) or 
 D.icon_url = lambda i: None
 dd = os.path.join(tmp, "dd"); os.makedirs(dd)
 summ = os.path.join(dd, "summary.json")
-json.dump({"rows": [{"item": "Mushmom Spore", "kind": "sale", "typ": 400000, "salesN": 9, "basis": "24h", "conf": "verified", "typWho": ["laclac", "zik"]}],
-           "who": [{"name": "laclac", "sales": 500}, {"name": "zik", "sales": 500}, {"name": "StreamA", "stream": True}, {"name": "StreamB", "stream": True}]}, open(summ, "w"))
+json.dump({"rows": [{"item": "Mushmom Spore", "kind": "sale", "typ": 400000, "salesN": 9, "basis": "24h", "conf": "verified", "typWho": ["dopdop", "brann"]}],
+           "who": [{"name": "dopdop", "sales": 500}, {"name": "brann", "sales": 500}, {"name": "StreamA", "stream": True}, {"name": "StreamB", "stream": True}]}, open(summ, "w"))
 post = lambda s: {"s": s, "i": "Mushmom Spore", "p": 150000, "q": 1, "t": now - 60, "mg": "sm", "c": 7}
 def run(docs):
     D.scan_docs = lambda data_dir: iter(docs); D.job_deals(dd, summ, os.path.join(dd, "deals.json"))
 run([("StreamA", {"src": "stream-chat", "by": "StreamA", "rows": [post("chewys")]})])
 ok("one stream alone does not post a chat deal", len(sent) == 0, len(sent))
-run([("StreamA", {"src": "stream-chat", "by": "StreamA", "rows": [post("chewys")]}), ("zik", {"src": "watcher-chat", "who": "zik", "rows": [post("chewys")]}),
+run([("StreamA", {"src": "stream-chat", "by": "StreamA", "rows": [post("chewys")]}), ("brann", {"src": "watcher-chat", "who": "brann", "rows": [post("chewys")]}),
      ("StreamB", {"src": "stream-chat", "by": "StreamB", "rows": [post("chewys")]})])
 ok("stream and scanner agree: posted once", len(sent) == 1, len(sent))
 ok("post says smega and channel", bool(sent) and "smega" in sent[0]["title"] and any(f["value"] == "Smega, CH 7" for f in sent[0]["fields"]), sent and (sent[0]["title"], sent[0]["fields"]))
-run([("StreamA", {"src": "stream-chat", "by": "StreamA", "rows": [post("chewys")]}), ("zik", {"src": "watcher-chat", "who": "zik", "rows": [post("chewys")]})])
+run([("StreamA", {"src": "stream-chat", "by": "StreamA", "rows": [post("chewys")]}), ("brann", {"src": "watcher-chat", "who": "brann", "rows": [post("chewys")]})])
 ok("never twice", len(sent) == 1, len(sent))
 
 # 6. pulse and inbox
