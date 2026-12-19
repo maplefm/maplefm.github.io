@@ -30,11 +30,18 @@ F = [
      '(v["value"] == lim)', "test_open_grade_lists_the_values_it_folds"),
     ("F16 neighbour estimate used as the price", "engine.py", '    if cur: e.update(cheapest_now=cur[0])',
      '    if cur: e.update(cheapest_now=cur[0])\n    if e.get("estimate") is None and e["basis"] == "asking only": e["estimate"] = asks[0] if asks else None', "test_rare_value_without_sales_has_no_estimate"),
+    # connected tools and the public copy (tests/test_contract.py)
+    ("F17 cheapest ask in the public copy", "public.py", '"sales": e["sales"],', '"sales": e["sales"], "cheapest_now": e.get("cheapest_now"),', "test_member_only_fields_dropped"),
+    ("F18 head start ignored", "public.py", 'if r.get("so") or fs <= now - hold_s: yield r', 'yield r', "test_held_deal_never_public"),
+    ("F19 a new major version accepted", "public.py", 'if major != READS[fam]:', 'if major < READS[fam]:', "test_minor_ok_major_refused"),
+    ("F20 one sale shown as the public estimate", "public.py", '"estimate": e["estimate"] if e["basis"] == "sold" else None',
+     '"estimate": e["estimate"] if e["basis"] == "sold" else (e.get("sales_seen") or [None])[0]', "test_member_only_fields_dropped"),
+    ("F21 fresh sales held back like deals", "public.py", 'if r.get("so") or fs <= now - hold_s: yield r', 'if fs <= now - hold_s: yield r', "test_a_sold_held_copy_is_a_sale_not_a_hold"),
 ]
 F = [f for f in F if f[4] is not None]   # F6 and F11 were placeholders that change no behaviour; not counted
 
 def run(tmp):
-    r = subprocess.run([sys.executable, "-m", "unittest", "-v", "tests.test_engine"], cwd=tmp, capture_output=True, text=True, timeout=300)
+    r = subprocess.run([sys.executable, "-m", "unittest", "-v", "tests.test_engine", "tests.test_contract"], cwd=tmp, capture_output=True, text=True, timeout=300)
     fails = re.findall(r"^FAIL: (test_\w+)", r.stderr, re.M); errs = re.findall(r"^ERROR: (test_\w+)", r.stderr, re.M)
     return fails, errs
 

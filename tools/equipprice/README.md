@@ -6,6 +6,7 @@ Status: **built and tested offline.** Nothing reads it, and the board's price la
 python3 engine.py --itemdb data/itemdb.json --world Windia --inbox <archive inbox.json> [--inbox <older snapshot> ...] --out windia.json.gz
 python3 compare.py --summary <archive summary.json> --engine windia.json.gz --out compare-windia.json
 python3 -m unittest tests.test_engine      # 22 synthetic tests, no real data (4 need EQUIP_REGISTRY + EQUIP_REGISTRY_CODE)
+python3 -m unittest tests.test_contract    # 10 compatibility tests (public copy, held deals, old readers, versions)
 python3 tests/faults.py                    # 14 planted faults, each must make a named test FAIL
 ```
 
@@ -36,3 +37,19 @@ python3 tests/faults.py                    # 14 planted faults, each must make a
 | history only | nothing in the window: last seen and last prices |
 
 A "sale" is a listing that a scanner saw leave a shop (`so`). It is an observed sale, not a confirmed transaction.
+
+## Public copy and connected tools (inactive)
+
+`public.py` makes the copy that could one day be published (`equipprice.public/1`). It follows the public summary's
+rule in `tools/vault.py`: no asks, no cheapest ask, no up-now counts, no seller counts. Per exact value it keeps the
+basis, the sold estimate (only with 3+ sales from 2+ sellers), the sale prices when there are 1 or 2, the sales count
+and the day last seen. It is built only from sales and from listings first seen at least 10 minutes earlier (the
+members' head start, `HOLD` in `assets/board.js`), so a held deal never shapes it.
+
+`read_schema()` is what a reader calls first: a new minor version (`equipprice/1.3`) only adds fields and is accepted;
+a new major version is refused.
+
+`tests/test_contract.py` (10 tests) checks this, and runs the summary's existing ladder readers from this repository
+(`ladTop` in `worker/src/market.js`, `lad_top` in `tools/itempages.py`, `public_summary` in `tools/vault.py`) on rows
+with and without an exact-stat field beside `lad`, to show they don't change. `tests/faults.py` now plants 19 faults
+across both files.
