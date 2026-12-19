@@ -1,0 +1,45 @@
+{
+ "about": "Known site issues the quality checks already reported. Keys: a state id (or <name>-* for every view of a state), then \"rule\" or \"rule|text in the finding\". A listed finding is shown as known, not raised again; anything new still fails. Each id is in the thread 01 issue register (dev-cycle-4/01/issue-register.json). Remove the line when the issue is fixed.",
+ "visual": {
+  "map-page-phone": {
+   "layout shift": "QA-003"
+  },
+  "board-top-phone": {
+   "wider than the screen|“12K”": "QA-001"
+  },
+  "board-top-narrow": {
+   "wider than the screen|“12K”": "QA-001"
+  },
+  "board-rows-phone": {
+   "wider than the screen|“12K”": "QA-001"
+  },
+  "board-zenith-phone": {
+   "wider than the screen|“12K”": "QA-001"
+  },
+  "card-equipment-phone": {
+   "wider than the screen|“12K”": "QA-001",
+   "wider than the screen|span.xs": "QA-004"
+  },
+  "card-many-listings-phone": {
+   "wider than the screen|“12K”": "QA-001"
+  },
+  "card-long-name-phone": {
+   "wider than the screen|“12K”": "QA-001"
+  },
+  "card-long-name-narrow": {
+   "wider than the screen|“12K”": "QA-001"
+  },
+  "card-huge-price-phone": {
+   "wider than the screen|“12K”": "QA-001"
+  },
+  "card-tiny-price-phone": {
+   "wider than the screen|“12K”": "QA-001"
+  },
+  "search-results-phone": {
+   "wider than the screen|“12K”": "QA-001"
+  },
+  "search-nothing-phone": {
+   "wider than the screen|“12K”": "QA-001"
+  }
+ }
+}
