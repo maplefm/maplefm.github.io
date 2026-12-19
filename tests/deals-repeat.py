@@ -18,13 +18,13 @@ def ok(name, cond, extra=""):
     if not cond: fails += 1
 tmp = tempfile.mkdtemp()
 state, summ = os.path.join(tmp, "discord_deals.json"), os.path.join(tmp, "summary.json")
-who = [{"name": "laclac", "sales": 500}, {"name": "zik", "sales": 500}]
+who = [{"name": "dopdop", "sales": 500}, {"name": "brann", "sales": 500}]
 def run(rd_by_item):
     rows = [{"item": i, "equip": True, "typ": 500000, "rd": rd} for i, rd in rd_by_item.items()]
     json.dump({"rows": rows, "who": who}, open(summ, "w"))
     D.job_deals(tmp, summ, state)
-def rd(s, p, typ=600000, by="laclac"):
-    return {"s": s, "p": p, "q": 1, "t": int(time.time()), "typ": typ, "n": 4, "who": ["zik"], "by": by, "grade": "+5 LUK", "g": 5}
+def rd(s, p, typ=600000, by="dopdop"):
+    return {"s": s, "p": p, "q": 1, "t": int(time.time()), "typ": typ, "n": 4, "who": ["brann"], "by": by, "grade": "+5 LUK", "g": 5}
 
 # 1. three copies, three fast-lane runs 18 seconds apart
 for p in (349999, 399999, 300000): run({"Emerald Earrings": [rd("LoNaim", p)]})

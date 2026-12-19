@@ -3,7 +3,7 @@ import os, sys, json, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 import statefile
 d = tempfile.mkdtemp(); p = os.path.join(d, "inbox_state.json")
-old = {"pull": {"a": 1}, "ids": {"abc123": {"nm": "Zik", "docs": {"k": {"rows": {"1": [1]}}}}, "x/y": {"nm": "odd"}}}
+old = {"pull": {"a": 1}, "ids": {"abc123": {"nm": "Brann", "docs": {"k": {"rows": {"1": [1]}}}}, "x/y": {"nm": "odd"}}}
 json.dump(old, open(p, "w"))
 s = statefile.load(p); assert s == old, "reads the old single file"
 statefile.save(p, s); assert not os.path.exists(p), "the old file is removed once moved"

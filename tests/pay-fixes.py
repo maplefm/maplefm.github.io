@@ -16,7 +16,7 @@ d = tempfile.mkdtemp()
 db = {"kinds": ["Equip:Glove", "Use:Scroll"], "items": [["Work Gloves", 1, 0, 0, 0, 0, 10, {"SLOTS": 5, "WDEF": 2}], ["Scroll for Gloves for ATT 60%", 2, 0, 0, 0, 1, 10, {}]]}
 json.dump(db, open(os.path.join(d, "itemdb.json"), "w"))
 pay = json.load(open(os.path.join(ROOT, "data", "pay.json")))
-pay.update({"same_person": {"aaa1": "Vanni", "bbb2": "Vanni"}, "hover_equip_from": "2026-11-30", "hover_credit": 2, "hover_min_price": 10000, "unpaid_tags": ["7dae"], "direct_pay": []})
+pay.update({"same_person": {"aaa1": "Quill", "bbb2": "Quill"}, "hover_equip_from": "2026-11-30", "hover_credit": 2, "hover_min_price": 10000, "unpaid_tags": ["7dae"], "direct_pay": []})
 json.dump(pay, open(os.path.join(d, "pay.json"), "w"))
 def doc(who, tag, at, rows): return {"who": who, "inbox": tag + "xxxx", "src": "watcher-shop", "at": datetime.datetime.fromtimestamp(at, ET).isoformat(), "rows": rows}
 R = lambda s, i, p, t, **k: dict({"s": s, "i": i, "p": p, "q": 1, "t": t, "c": 3, "r": "FM2"}, **k)
@@ -46,9 +46,9 @@ r = subprocess.run([sys.executable, clock, os.path.join(ROOT, "tools", "credits.
 ok("credits.py runs", r.returncode == 0, r.stderr[-400:])
 c = json.load(open(out)); rows = {x["name"]: x for w in c["weeks"] for x in w["rows"] if w["start"] == "2026-11-30"}
 old = {x["name"]: x for w in c["weeks"] for x in w["rows"] if w["start"] == "2026-11-23"}
-ok("two tags confirmed as one person show as one name", "Vanni" in rows and "A" not in rows and "B" not in rows, list(rows))
-v = rows.get("Vanni", {})
+ok("two tags confirmed as one person show as one name", "Quill" in rows and "A" not in rows and "B" not in rows, list(rows))
+v = rows.get("Quill", {})
 ok("after the date only the real equipment read earns a hover", v.get("hovers") == 1, v.get("hovers"))
 ok("one person's second scanner doesn't verify their own sale", v.get("verified") == 0 and v.get("self") == 1, (v.get("verified"), v.get("self")))
-ok("before the date a scroll hover still counts as it did", (old.get("Vanni") or {}).get("hovers") == 1, old)
+ok("before the date a scroll hover still counts as it did", (old.get("Quill") or {}).get("hovers") == 1, old)
 sys.exit(1 if fails else 0)

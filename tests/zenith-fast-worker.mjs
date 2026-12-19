@@ -48,7 +48,7 @@ delete kv["zfast:off"];
 ok("big sales and old entries never go down the fast path", (await call({ box: [Object.assign(deal("e", 5), { kind: "big_sales" }), deal("f", 3600)] }))[1].posted === 0);
 ok("the latency log keeps receipt-to-post seconds", (JSON.parse(kv["zfast:log"] || "[]")).every((x) => typeof x.lag === "number"), kv["zfast:log"]);
 // the fast lane by world
-const now = Date.now(), R = (o) => ({ h: "abcd1234abcd1234", posted: now, nm: "Zik", row: JSON.stringify(Object.assign({ s: "S", i: "Cromi", p: 5, q: 1, t: Math.floor(now / 1000) - 30 }, o)) });
+const now = Date.now(), R = (o) => ({ h: "abcd1234abcd1234", posted: now, nm: "Brann", row: JSON.stringify(Object.assign({ s: "S", i: "Cromi", p: 5, q: 1, t: Math.floor(now / 1000) - 30 }, o)) });
 fast.push(R({ s: "WinShop" }), R({ s: "ZenShop", w: "Zenith" }));
 const wd = (await fastDocs(env)).docs, zd = (await fastDocs(env, "Zenith")).docs;
 ok("Windia's fast lane never carries a Zenith row", JSON.stringify(wd).includes("WinShop") && !JSON.stringify(wd).includes("ZenShop"), wd);
