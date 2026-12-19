@@ -2628,9 +2628,17 @@
       var ac = el("td");
       if (WATCH[name]) {
         var ai = el("input"); ai.type = "text"; ai.inputMode = "numeric"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
-        ai.value = WATCH[name].under ? short(WATCH[name].under) : "";
+        // the box shows what was typed (Cycle 6: it used to rewrite "1,234,567" as "1.23M"); the exact amount is in its title
+        ai.value = UNDERBAD[name] != null ? UNDERBAD[name] : WATCH[name].underT != null && parseMesos(WATCH[name].underT) === WATCH[name].under ? WATCH[name].underT : WATCH[name].under ? fmt(WATCH[name].under) : "";
+        if (WATCH[name].under) ai.title = "Notify me at or under " + fmt(WATCH[name].under) + " mesos (100k, 1.5m and 1,500,000 work)";
+        if (UNDERBAD[name] != null) { ai.classList.add("bad"); ai.setAttribute("aria-invalid", "true"); ai.title = "Couldn't read that as a price. Type it like 1500000, 1,500,000 or 1.5m. Your alert is unchanged."; }
         ai.addEventListener("click", function (e) { e.stopPropagation(); });
-        ai.addEventListener("change", function () { var v = parseMesos(ai.value); if (v > 0) WATCH[name].under = v; else delete WATCH[name].under; saveLS("fm-watch", WATCH); if (v > 0) askNotify(); render(); });
+        ai.addEventListener("change", function () {
+          var raw = ai.value, v = raw.trim() ? parseMesos(raw) : 0;
+          if (isNaN(v) || v < 0) { UNDERBAD[name] = raw; render(); return; }   // unreadable: keep the text and the old alert
+          delete UNDERBAD[name];
+          if (v > 0) { WATCH[name].under = v; WATCH[name].underT = raw.trim(); } else { delete WATCH[name].under; delete WATCH[name].underT; }
+          saveLS("fm-watch", WATCH); if (v > 0) askNotify(); render(); });
         ac.appendChild(ai);
       }
       tr.appendChild(ac);
@@ -2644,13 +2652,17 @@
   }
   // ---- price alerts: a starred item listed at or under the price you set. A browser notification (when allowed)
   // and the page's alert sound, once per listing.
+  // a typed meso amount: "1500000", "1,500,000", "1.5m", "500k", "2b". Anything a person could mean two ways
+  // ("1,5m", "2.000.000", "1,50,000") is not read at all (NaN) rather than guessed: the box keeps what was typed and
+  // says it couldn't read it (Cycle 6: "1,5m" was read as 15M and "2.000.000" as 2 mesos)
   function parseMesos(t) {
-    var m = /^\s*([\d.,]+)\s*([kmb])?\s*$/i.exec(String(t || "")); if (!m) return 0;
-    var v = parseFloat(m[1].replace(/,/g, "")); if (!isFinite(v)) return 0;
-    return Math.round(v * ({ k: 1e3, m: 1e6, b: 1e9 }[(m[2] || "").toLowerCase()] || 1));
+    var m = /^\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*([kmb])?\s*$/i.exec(String(t == null ? "" : t)); if (!m) return NaN;
+    var v = parseFloat(m[1].replace(/,/g, "") + (m[2] || "")); if (!isFinite(v)) return NaN;
+    return Math.round(v * ({ k: 1e3, m: 1e6, b: 1e9 }[(m[3] || "").toLowerCase()] || 1));
   }
+
   function askNotify() { try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) {} }
-  var USEEN = loadLS("fm-under-seen", {}), uArmed = false;
+  var USEEN = loadLS("fm-under-seen", {}), uArmed = false, UNDERBAD = {};
   function checkUnder() {
     if (!D) return;
     var hits = [];
@@ -5721,7 +5733,7 @@
   // form: the form's /formResponse address; text, topic, ctx: the entry ids of its three questions.
   var FEEDBACK = { form: "https://docs.google.com/forms/d/e/1FAIpQLSfflhlu7sS4uYQPETjJictXyr9p4TXvA2pTwh2bcBNnHWX_pA/formResponse",
     text: "entry.1055486770", topic: "entry.378867292", ctx: "entry.1773285608" };
-  function parseMesos(t) { var m = /^\s*([\d.,]+)\s*([kmb]?)\s*$/i.exec(String(t)); if (!m) return NaN; var v = parseFloat(m[1].replace(/,/g, "")); return Math.round(v * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2].toLowerCase()] || 1)); }
+  // (the one parseMesos is above, by the watch list: one reading of a typed price everywhere)
   // ---------- settings that follow your Discord sign-in
   // Signed in, the board's own settings (watchlist, positions, filters, theme, club key...) are kept with the
   // account, so a cleared browser or another PC gets them back. Nothing is sent when you are not signed in.
@@ -6546,7 +6558,8 @@
   $("club-go").addEventListener("click", clubGo);
   $("club-key").addEventListener("keydown", function (e) { if (e.key === "Enter") clubGo(); });
   $("m-minprof").value = fmt(MINPROF);
-  $("m-minprof").addEventListener("change", function () { var v = parseMesos(this.value); if (!(v >= 0)) v = 50000; MINPROF = v; saveLS("fm-min-profit", v); this.value = fmt(v); seenDeals = null; renderAlert(); });
+  // an unreadable amount keeps the old setting and says so (it used to drop silently to 50,000)
+  $("m-minprof").addEventListener("change", function () { var v = this.value.trim() ? parseMesos(this.value) : 0; if (!(v >= 0)) { this.classList.add("bad"); this.setAttribute("aria-invalid", "true"); this.title = "Couldn't read that as a price. The setting is still " + fmt(MINPROF) + "."; return; } this.classList.remove("bad"); this.removeAttribute("aria-invalid"); this.title = ""; MINPROF = v; saveLS("fm-min-profit", v); this.value = fmt(v); seenDeals = null; renderAlert(); });
   $("sound").addEventListener("change", function () { if (this.checked) beep(); try { syncTouch("fm-sound"); localStorage.setItem("fm-sound", this.checked ? "1" : ""); } catch (e) {} });
   try { $("sound").checked = localStorage.getItem("fm-sound") === "1"; } catch (e) {}
   $("scrim").addEventListener("click", function () { closeCard(); });
