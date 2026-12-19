@@ -1,2 +1,7 @@
 __pycache__/
 *.pyc
+
+# private pay and scanner health files live only in the archive (Dec 18 2026, payout privacy)
+data/pay-people.json
+data/payouts.json
+data/health-detail.json

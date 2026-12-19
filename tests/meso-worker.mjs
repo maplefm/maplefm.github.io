@@ -91,7 +91,8 @@ ok("the download is a zip with the link code in config.json", r.headers.get("Con
 
 // 5. /public/earners lists only set-up scanners
 const e = await J("/public/earners");
-ok("earners: only the set-up account's scanner", Object.keys(e.tags).join() === hidA.slice(0, 4) && e.tags[hidA.slice(0, 4)] === "Maya", e);
+ok("earners: only the set-up account's scanner", Object.keys(e.tags).join() === hidA.slice(0, 4) && e.tags[hidA.slice(0, 4)] === 1, e);
+ok("earners: the public list never names the character pay goes to", !JSON.stringify(e).includes("Maya"), e);
 
 // 6. the rate: weighted middle; days with too few items don't count; at most 20% from last week's lock
 ok("rate: the weighted middle per 1,000 NX", rateOf([{ item: "A", typ: 30000, kind: "sale", salesN: 9 }, { item: "B", typ: 90000, kind: "sale", salesN: 3 }, { item: "C", typ: 5000, kind: "sale", salesN: 2 }], { a: 1000, b: 1500, c: 1000 }).rate === 30000);
@@ -110,12 +111,12 @@ const wk = MESO.from, wend = "2026-12-06";
 CREDITS = { weeks: [{ start: "2026-12-07", end: "2026-12-13", current: true, rows: [] }, { start: wk, end: wend, current: false, rows: [
   { name: "Maya", person: "maya", tag: hidA.slice(0, 4), watchers: ["Maya-" + hidA.slice(0, 4)], credits: 20000, pays: 50, verified: 300, self: 0, hovers: 40 },
   { name: "Beta", person: "beta", tag: hidB.slice(0, 4), watchers: ["Beta-" + hidB.slice(0, 4)], credits: 400, pays: 1, verified: 20, self: 0, hovers: 2 },
-  { name: "smurp", person: "smurp", tag: "5555", watchers: ["smurp-5555"], credits: 1200, pays: 3, verified: 30, self: 0, hovers: 0 } ] }] };
+  { name: "dunmore", person: "dunmore", tag: "5555", watchers: ["dunmore-5555"], credits: 1200, pays: 3, verified: 30, self: 0, hovers: 0 } ] }] };
 const dry = await payday(env, { dry: true });
 const row = (n) => dry.rows.find((x) => x.name === n) || {};
 ok("payday: pay is capped at the weekly most, in mesos", row("Alpha").mesos === Math.round(MESO.usdCap * 30500) && row("Alpha").status === "open", row("Alpha"));
 ok("payday: under 50K rolls into next week", row("Beta").status === "rolled", row("Beta"));
-ok("payday: a scanner with no account is held for the owner to assign", row("smurp").status === "unowned" && row("smurp").mesos === 3 * 30500, row("smurp"));
+ok("payday: a scanner with no account is held for the owner to assign", row("dunmore").status === "unowned" && row("dunmore").mesos === 3 * 30500, row("dunmore"));
 ok("a dry run saves nothing", !sq.prepare("SELECT 1 FROM claims").get());
 await payday(env);
 ok("payday: the claim is saved, the small week carried over", !!sq.prepare("SELECT 1 FROM claims WHERE acct = '111' AND status = 'open'").get() && kv.get("carry:222") === String(30500));
@@ -144,18 +145,18 @@ ok("payday runs once a week", again.done === true);
 {
   const C0 = CREDITS, tagA = hidA.slice(0, 4);
   const hidD = (await sha("fm-inbox:" + "e".repeat(16))).slice(0, 16);
-  await KV.put("acct:444", JSON.stringify({ id: "444", name: "Vanni.", ign: "meisvanni", inGuild: true, watchers: [{ hid: hidD, at: 500 }] })); await KV.put("watcher:" + hidD, "444");
-  await KV.put("acct:555", JSON.stringify({ id: "555", name: "NoScanner", ign: "meisvanni", inGuild: true, watchers: [] }));
-  CREDITS = { balances: [{ name: "meisvanni", person: "meisvanni", tag: "meisvanni", owed: 2, owner: false, direct: false }], weeks: [C0.weeks[0], Object.assign({}, C0.weeks[1], { rows: C0.weeks[1].rows.concat([
-    { name: "meisvanni", person: "meisvanni", tag: "551f", watchers: ["meisvanni-551f", "meisvanni-38f0"], credits: 1022, pays: 2.56, verified: 8, self: 0, hovers: 505 }]) })] };
+  await KV.put("acct:444", JSON.stringify({ id: "444", name: "Vanni.", ign: "corvel", inGuild: true, watchers: [{ hid: hidD, at: 500 }] })); await KV.put("watcher:" + hidD, "444");
+  await KV.put("acct:555", JSON.stringify({ id: "555", name: "NoScanner", ign: "corvel", inGuild: true, watchers: [] }));
+  CREDITS = { balances: [{ name: "corvel", person: "corvel", tag: "corvel", owed: 2, owner: false, direct: false }], weeks: [C0.weeks[0], Object.assign({}, C0.weeks[1], { rows: C0.weeks[1].rows.concat([
+    { name: "corvel", person: "corvel", tag: "c1c1", watchers: ["corvel-c1c1", "corvel-c2c2"], credits: 1022, pays: 2.56, verified: 8, self: 0, hovers: 505 }]) })] };
   const P0 = PAYJSON; PAYJSON = { rollover: { on: true, hold: [] } };
   sq.prepare("DELETE FROM claims").run(); kv.delete("earn:payday:" + wk); kv.delete("carry:222"); clock += 120e3; Date.now = () => clock;
   let d = await payday(env, { dry: true }); const v = d.rows.find((x) => x.acct === "444") || {};
-  ok("a week on unlinked installs goes to the account with that name", v.credits === 1022 && !d.rows.some((x) => x.acct === "p:meisvanni") && !d.rows.some((x) => x.acct === "555"), d.rows.map((x) => [x.acct, x.credits, x.mesos]));
+  ok("a week on unlinked installs goes to the account with that name", v.credits === 1022 && !d.rows.some((x) => x.acct === "p:corvel") && !d.rows.some((x) => x.acct === "555"), d.rows.map((x) => [x.acct, x.credits, x.mesos]));
   ok("the leftover dollar balance under that name rolls to the same account", v.roll === 2 * 30500 && v.mesos === Math.floor(2.56 * 30500) + 2 * 30500, v);
   // someone else types the same name and links a scanner later: the first account keeps the row, and the overlap is named
   const hidE = (await sha("fm-inbox:" + "f".repeat(16))).slice(0, 16);
-  await KV.put("acct:666", JSON.stringify({ id: "666", name: "Copycat", ign: "MeisVanni", inGuild: true, watchers: [{ hid: hidE, at: 9000 }] }));
+  await KV.put("acct:666", JSON.stringify({ id: "666", name: "Copycat", ign: "Corvel", inGuild: true, watchers: [{ hid: hidE, at: 9000 }] }));
   clock += 120e3; Date.now = () => clock; d = await payday(env, { dry: true });
   ok("a later account typing the same name gets nothing", (d.rows.find((x) => x.acct === "444") || {}).credits === 1022 && !d.rows.some((x) => x.acct === "666"), d.rows.map((x) => [x.acct, x.credits]));
   // and one that typed the name first but never linked the row's scanners loses to the account that did link one
@@ -174,7 +175,7 @@ ok("payday runs once a week", again.done === true);
     { name: "Maya", person: "maya", tag: tagA, owed: 4, owner: false, direct: false },
     { name: "Beta", person: "beta", tag: tagB, owed: 2, owner: false, direct: false },
     { name: "Alpha", person: "alpha", tag: "alpha", owed: 9, owner: false, direct: false },      // same name as an account, no linked scanner
-    { name: "Zik", person: "zik", tag: tagA, owed: 50, owner: false, direct: true },
+    { name: "Gilden", person: "gilden", tag: tagA, owed: 50, owner: false, direct: true },
     { name: "Boss", person: "boss", tag: tagA, owed: 30, owner: true, direct: false } ] });
   clock += 120e3; Date.now = () => clock;   // past the Worker's one-minute copy of the credits file
   PAYJSON = { rollover: { on: false } };

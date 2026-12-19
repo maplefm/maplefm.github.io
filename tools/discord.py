@@ -311,11 +311,19 @@ def firm(it):
     return bool(it) and it.get("kind") == "sale" and bool(it.get("typ")) and not it.get("check") and it.get("conf") != "lead" \
         and not any(str(f).startswith("Rough price") for f in (it.get("flags") or [])) and (it.get("salesN") or 0) >= 3
 
+def _partner_tags(data_dir):
+    """The partner's scanner tags: from the private pay settings when the pump runs in the archive (tools/payconfig.py),
+    the public pay.json only until the payout-privacy migration."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import payconfig
+        return {str(t)[:4] for t in payconfig.load(data_dir).get("unpaid_tags") or []}
+    except Exception:
+        return set()
+
 def partner_names(data_dir):
-    """Names the owner's partner scans under (data/pay.json unpaid_tags). His reads count as if several viewers saw them:
-    the owner's call (Nov 29 2026), on 99.93% accuracy over 71,914 rows that day."""
-    try: tags = {str(t)[:4] for t in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "pay.json"))).get("unpaid_tags") or []}
-    except Exception: tags = set()
+    """Names the owner's partner scans under (unpaid_tags, private pay settings: tools/payconfig.py). His reads count as
+    if several viewers saw them: the owner's call (Nov 29 2026), on 99.93% accuracy over 71,914 rows that day."""
+    tags = _partner_tags(data_dir)
     return {str(w).lower() for w, d in scan_docs(data_dir) if str(d.get("inbox") or "").replace("fast-", "")[:4] in tags}
 
 _BASES = None
@@ -1189,9 +1197,8 @@ def job_deals(data_dir, summary_path, state_path):
     trust = {str(w.get("name") or "").lower() for w in (summ.get("who") or []) if isinstance(w, dict) and (w.get("stream") or w.get("club") or int(w.get("sales") or 0) >= 50)}
     pinged = st.get("deals_by") or {}
     day = time.strftime("%Y-%m-%d")
-    # the owner's partner is off the ladder (data/pay.json unpaid_tags) but scans for the club: trusted like the crew
-    try: unpaid_tags = {str(t)[:4] for t in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "pay.json"))).get("unpaid_tags") or []}
-    except Exception: unpaid_tags = set()
+    # the owner's partner is off the ladder (unpaid_tags, private pay settings) but scans for the club: trusted like the crew
+    unpaid_tags = _partner_tags(data_dir)
     for w0, d0 in scan_docs(data_dir):
         if str(d0.get("inbox") or "").replace("fast-", "")[:4] in unpaid_tags: trust.add(str(w0).lower())
     partner = partner_names(data_dir)

@@ -22,7 +22,10 @@ docs = [
 d = tempfile.mkdtemp(); json.dump(docs, open(os.path.join(d, "inbox.json"), "w")); json.dump({}, open(os.path.join(d, "inbox_state.json"), "w"))
 out = os.path.join(d, "h.json")
 subprocess.run([sys.executable, os.path.join(ROOT, "tools", "health.py"), d, out], check=True, capture_output=True, env=dict(os.environ, INBOX_PULL_KEY=""))
-h = json.load(open(out)); S = h["scanners"]; U = h["unread"]
+# the per-scanner detail is private since Dec 18 2026 (health-detail.json next to the public file)
+h = json.load(open(os.path.join(d, "health-detail.json"))); S = h["scanners"]; U = h["unread"]
+pub = open(out).read()
+ok("the public file names no scanner", not any(n in pub for n in ("Lazy", "Good", "Few", "partner tool")), pub[:300])
 ok("a scanner's equipment rows in the last 24 hours, shop rows only", S["Lazy"]["eq24"] == 40 and S["Good"]["eq24"] == 35, (S["Lazy"]["eq24"], S["Good"]["eq24"]))
 ok("unread counted when the slots and a stat aren't both read", S["Lazy"]["equnread24"] == 30 and S["Lazy"]["unread_rate24"] == 0.75)
 ok("over half unread with 20+ rows is flagged, with its items", any(f.startswith("Lazy: 75% of equipment rows") and "Work Gloves 30" in f for f in h["flags"]), h["flags"])

@@ -320,7 +320,7 @@ def merge(state, rows, block=()):
     for sid in sorted(SIMPLE1_SIDS):
         h = hid(sid)
         if h not in redo and h in ids:
-            print("rebuilding", h[:4], "from its posts:", sum(len(d.get("rows") or {}) for d in ids[h].get("docs", {}).values()), "stored rows dropped")
+            print("rebuilding one sender from its posts:", sum(len(d.get("rows") or {}) for d in ids[h].get("docs", {}).values()), "stored rows dropped")
             ids[h]["docs"] = {}
             redo.append(h)
     # once: past days cut on Dec 7 2026 before sales came first are read again from their posts, which the Worker still

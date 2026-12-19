@@ -105,12 +105,19 @@ if "log_detail" in ns:
 
 # 7. markpaid.py (run by hand, never by a workflow): prints a count, never a name or an amount
 m = tempfile.mkdtemp(); os.makedirs(os.path.join(m, "tools")); os.makedirs(os.path.join(m, "data"))
-for f in ("markpaid.py", "quietlog.py"):
-    open(os.path.join(m, "tools", f), "w").write(open(os.path.join(ROOT, "tools", f), encoding="utf-8").read())
-json.dump({"direct_pay": ["Zorblax"]}, open(os.path.join(m, "data", "pay.json"), "w"))
+for f in ("markpaid.py", "quietlog.py", "payconfig.py"):
+    if os.path.exists(os.path.join(ROOT, "tools", f)):
+        open(os.path.join(m, "tools", f), "w").write(open(os.path.join(ROOT, "tools", f), encoding="utf-8").read())
 json.dump({"balances": [{"name": "Zorblax", "owed": 12.5}, {"name": "Quinbee", "owed": 3}]}, open(os.path.join(m, "credits.json"), "w"))
-r = subprocess.run([sys.executable, os.path.join(m, "tools", "markpaid.py"), os.path.join(m, "credits.json"), "2026-12-19"], capture_output=True, text=True, env=env, cwd=m)
-po = json.load(open(os.path.join(m, "data", "payouts.json"))) if os.path.exists(os.path.join(m, "data", "payouts.json")) else {}
+if "ARCHIVE_DATA_DIR" in open(os.path.join(m, "tools", "markpaid.py"), encoding="utf-8").read():   # after the payout privacy move
+    ad = os.path.join(m, "arch"); os.makedirs(ad); json.dump({}, open(os.path.join(m, "data", "pay.json"), "w"))
+    json.dump({"direct_pay": ["Zorblax"]}, open(os.path.join(ad, "pay-people.json"), "w"))
+    args, pop = [os.path.join(m, "credits.json"), ad, "2026-12-19"], os.path.join(ad, "payouts.json")
+else:
+    json.dump({"direct_pay": ["Zorblax"]}, open(os.path.join(m, "data", "pay.json"), "w"))
+    args, pop = [os.path.join(m, "credits.json"), "2026-12-19"], os.path.join(m, "data", "payouts.json")
+r = subprocess.run([sys.executable, os.path.join(m, "tools", "markpaid.py")] + args, capture_output=True, text=True, env=env, cwd=m)
+po = json.load(open(pop)) if os.path.exists(pop) else {}
 ok("7. markpaid.py still records the hand payment", r.returncode == 0 and po.get("Zorblax") == [{"date": "2026-12-19", "amount": 12.5, "via": "direct"}] and "Quinbee" not in po, (r.stderr[-200:], po))
 ok("7. its output names nobody and shows no amount", not leaks(r.stdout + r.stderr) and "12.5" not in r.stdout and "marked 1 payout" in r.stdout, r.stdout)
 

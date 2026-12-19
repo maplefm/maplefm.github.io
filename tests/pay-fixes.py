@@ -33,6 +33,7 @@ docs = [
     doc("B", "bbb2", after + 900, [R("S5", "Work Gloves", 700000, after + 800, so=1)]),
 ]
 json.dump(docs, open(os.path.join(d, "inbox.json"), "w")); json.dump({}, open(os.path.join(d, "links.json"), "w")); json.dump({}, open(os.path.join(d, "ledger.json"), "w"))
+json.dump({}, open(os.path.join(d, "none2.json"), "w"))  # empty payout record: credits.py stops without one
 out = os.path.join(d, "credits.json")
 # credits.json lists only this week and last, so credits.py runs as if it were Dec 2 2026: the weeks checked below stay in it
 clock = os.path.join(d, "at_dec2.py")

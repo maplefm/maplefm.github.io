@@ -5,10 +5,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import health
 root = tempfile.mkdtemp(); os.makedirs(os.path.join(root, "data"))
-json.dump({"same_person": {"f357": "smurp", "0802": "smurp"}}, open(os.path.join(root, "data", "pay.json"), "w"))
-links = os.path.join(root, "links.json"); json.dump({"068b": "smurp", "aaaa": "Linked", "stream:x": "y"}, open(links, "w"))
+json.dump({"same_person": {"b1b1": "dunmore", "b2b2": "dunmore"}}, open(os.path.join(root, "data", "pay.json"), "w"))
+links = os.path.join(root, "links.json"); json.dump({"068b": "dunmore", "aaaa": "Linked", "stream:x": "y"}, open(links, "w"))
 n = health.one_name(root, links)
-want = {"smurp-f357": "smurp", "smurp-0802": "smurp", "smurp-068b": "smurp", "smurp": "smurp", "Other-aaaa": "Linked",
+want = {"dunmore-b1b1": "dunmore", "dunmore-b2b2": "dunmore", "dunmore-068b": "dunmore", "dunmore": "dunmore", "Other-aaaa": "Linked",
         "Lone-bbbb": "Lone-bbbb", "Partner": "Partner", "well-done": "well-done", "stream:x": "stream:x"}
 bad = {k: n(k) for k, v in want.items() if n(k) != v}
 print("FAIL " + str(bad) if bad else "ok   one person, one name in the health check")

@@ -403,7 +403,9 @@ def payout(rows, pool, start=None):
 
 if __name__ == "__main__":
     data_dir, out = sys.argv[1], sys.argv[2]
-    pool = load(sys.argv[3], {}) if len(sys.argv) > 3 else {}
+    # pay rules from the public pay.json, the people in them from the private archive (tools/payconfig.py, Dec 18 2026)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import payconfig
+    pool = payconfig.load(data_dir, sys.argv[3]) if len(sys.argv) > 3 else {}
     if len(sys.argv) > 4:
         for r in (load(sys.argv[4], {}).get("items") or []):
             if r[6]: VEND[str(r[0]).lower()] = max(VEND.get(str(r[0]).lower(), 0), int(r[6]))
@@ -449,8 +451,15 @@ if __name__ == "__main__":
     end_all = int((this_wk + datetime.timedelta(days=7)).timestamp())
     kept_all = credits(obs, 0, end_all)
     life = lifetime_verified(kept_all, ledger, window_start)
-    # what has been paid out, per person: data/payouts.json next to pay.json, {"Name": [{"date": "2026-11-02", "amount": 12.5}]}
-    payouts = load(sys.argv[8] if len(sys.argv) > 8 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "payouts.json"), {})
+    # what has been paid out, per person, {"Name": [{"date": "2026-11-02", "amount": 12.5}]}: the private archive's
+    # data/payouts.json (Dec 18 2026); this repository's public copy only until the migration moves it
+    _po = sys.argv[8] if len(sys.argv) > 8 else payconfig.payouts_path(data_dir)
+    # no record at all, or one that can't be read, stops here (Dec 18 2026): an empty record would make every past
+    # payout look unpaid. The previous credits.json stays in place.
+    if not _po or not os.path.isfile(_po):
+        sys.exit("credits: no payout record found (archive data/payouts.json); credits.json left as it was")
+    try: payouts = json.load(open(_po, encoding="utf-8"))
+    except Exception: sys.exit("credits: the payout record can't be read; credits.json left as it was")
     bal = balances(tally(kept_all, obs, 0, end_all, life), ledger, window_start, pool, life, payouts)
     life = collections.Counter({b["person"]: b["bar"] for b in bal})   # weekly rows show the same all-time credit bar
     if ledger_path:
@@ -467,4 +476,5 @@ if __name__ == "__main__":
                "weeks": weeks, "balances": bal}, open(out, "w", encoding="utf-8"), separators=(",", ":"))
     w = weeks[0]
     print("week of %s: %d contributors, %d credits" % (w["start"], len(w["rows"]), w["math"]["total_credits"]))
-    print("  %d contributors flagged for a look" % sum(1 for r in w["rows"] if r.get("flags")))   # counts only: job logs are public
+    # job logs of this public repository are public (Dec 18 2026): totals only, never a person's credits, pay or flags
+    print("  %d contributors flagged for a look" % sum(1 for r in w["rows"] if r.get("flags")))

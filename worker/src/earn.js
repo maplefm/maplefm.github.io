@@ -195,7 +195,7 @@ async function credits(env) {
 // showed twice in the daily report and payday would have made two claims for the same pay. With `all` (every account),
 // the row goes to the account that linked one of its scanners first; the other account gets nothing from it.
 // An account also holds a row that carries its own name (owner, Dec 10 2026: everything one person scans counts as that
-// person, looking at meisvanni). credits.json already files every scanner linked to an account under the account's
+// person, looking at corvel). credits.json already files every scanner linked to an account under the account's
 // name, and pay.json same_person files a person's unlinked installs under it too, so a week scanned only on the
 // unlinked installs has the account's name and none of its linked scanners. Before this that week matched no account
 // and was held for the owner to assign by hand. The account still needs a linked scanner of its own.
@@ -423,7 +423,7 @@ async function sweep(env) {
 async function crewSweep(env) {
   const s = await crewSettings(env);
   if (!s.on || etDay(Date.now()) < s.from) return;
-  const all = await accts(env), byId = new Map(all.map((a) => [a.id, a])), pairs = await healthPairs(), t = nowS();
+  const all = await accts(env), byId = new Map(all.map((a) => [a.id, a])), pairs = await healthPairs(env), t = nowS();
   for (const a of all) {
     if (!a.crew || !a.crew.by || a.crew.toldClear || !byId.has(a.crew.by)) continue;
     if (linkState(a, byId.get(a.crew.by), s, pairs, t) !== "ok") continue;
@@ -650,11 +650,41 @@ export async function crewJoin(env, me, code, how, H) {
 
 // ---------------------------------------------------------------- Crew Pay: settings, the tree, payday shares
 let CS = null, CS_AT = 0;
-// pay.json "rollover": {"on": true, "hold": ["person", ...]}
+// Private files in the archive (Dec 18 2026, payout privacy): read with the archive token, cached a few minutes.
+// Returns { ok, data }: ok is false when the file could not be read (no token, GitHub down, not there yet).
+const ARCH_CACHE = new Map();
+export async function archiveJSON(env, path, ttlMs = 300e3) {
+  const hit = ARCH_CACHE.get(path);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.v;
+  let v = { ok: false, data: null };
+  if (env.ARCHIVE_READ) {
+    const r = await fetch("https://api.github.com/repos/maplefm/clubfm-archive/contents/" + path + "?ref=live", { headers: { Authorization: "token " + env.ARCHIVE_READ, Accept: "application/vnd.github.raw", "User-Agent": "clubfm-worker" } }).catch(() => null);
+    const j = r && r.ok ? await r.json().catch(() => null) : null;
+    if (j && typeof j === "object") v = { ok: true, data: j };
+  }
+  if (v.ok) ARCH_CACHE.set(path, { at: Date.now(), v });
+  return v;
+}
+// The scanner health detail, per scanner with named flags: private since Dec 18 2026 (data/health-detail.json in the
+// archive). Until the pump writes that file, the public health.json still carries the same fields and is used instead.
+export async function healthDetail(env) {
+  const p = await archiveJSON(env, "data/health-detail.json");
+  if (p.ok && p.data && p.data.flags) return p.data;
+  const r = await fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/health.json", { cf: { cacheTtl: 300 } }).catch(() => null);
+  const j = r && r.ok ? await r.json().catch(() => null) : null;
+  return j && j.scanners ? j : null;
+}
+// pay.json "rollover": {"on": true, "hold": [...]}. The hold list names people, so since Dec 18 2026 it lives in the
+// archive's private data/pay-people.json ("rollover_hold"); a hold still in the public pay.json is honoured too.
+// Fails closed: when the private file can't be read and the public file has no hold list, no balance rolls over this
+// payday (it waits for the next one) rather than risk paying a balance the owner already settled by hand.
 export async function rolloverSettings(env) {
   const r = await fetch((env.SITE || "https://maplefm.gg") + "/data/pay.json", { cf: { cacheTtl: 300 } }).catch(() => null);
   const j = r && r.ok ? await r.json().catch(() => null) : null, o = (j && j.rollover) || {};
-  return { on: !!o.on, hold: new Set((o.hold || []).map((x) => String(x).toLowerCase())) };
+  const pp = await archiveJSON(env, "data/pay-people.json");
+  const hold = new Set([...(o.hold || []), ...((pp.ok && pp.data && pp.data.rollover_hold) || [])].map((x) => String(x).toLowerCase()));
+  if (!pp.ok && !Array.isArray(o.hold)) return { on: false, hold, why: "private pay settings unreadable" };
+  return { on: !!o.on, hold };
 }
 export async function crewSettings(env) {
   if (CS && Date.now() - CS_AT < 300e3) return CS;
@@ -664,13 +694,12 @@ export async function crewSettings(env) {
   CS = Object.assign({}, CREW_DEFAULTS); for (const [k, v] of Object.entries(map)) if (c[k] !== undefined) CS[v] = c[k];
   CS_AT = Date.now(); return CS;
 }
-// two scanners the health check saw reading the same shops at the same minutes ("... (7dae) and smurp (f357) read
+// two scanners the health check saw reading the same shops at the same minutes ("... (e5e5) and dunmore (b1b1) read
 // the same 12 shops ..."): a crew link between their accounts is flagged
 let HP = null, HP_AT = 0;
-async function healthPairs() {
+async function healthPairs(env) {
   if (HP && Date.now() - HP_AT < 600e3) return HP;
-  const r = await fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/health.json", { cf: { cacheTtl: 300 } }).catch(() => null);
-  const j = r && r.ok ? await r.json().catch(() => null) : null; HP = new Set();
+  const j = await healthDetail(env); HP = new Set();
   for (const f of (j && j.flags) || []) { const m = String(f).match(/\(([0-9a-f]{4})\)[^(]*\(([0-9a-f]{4})\)[^.]*read the same/); if (m) { HP.add(m[1] + "|" + m[2]); HP.add(m[2] + "|" + m[1]); } }
   HP_AT = Date.now(); return HP;
 }
@@ -700,7 +729,7 @@ async function scanDays(env, a, weekRows) {
 // the crew tree for a week: every account, its base pay (dollar terms, before the pool) and whether it's active,
 // set up, counted and how its link stands. Owner (admin) accounts never earn.
 async function crewNodes(env, all, week, s, usdOf, isAdminId) {
-  const nodes = new Map(), byId = new Map(all.map((a) => [a.id, a])), pairs = await healthPairs(), t = nowS(), info = new Map();
+  const nodes = new Map(), byId = new Map(all.map((a) => [a.id, a])), pairs = await healthPairs(env), t = nowS(), info = new Map();
   for (const a of all) {
     const mine = rowsFor(week, a, all), rows = mine.filter((r) => !r.owner), st = await status(env, a);
     const credits = rows.reduce((x, r) => x + (r.credits || 0), 0), days = await scanDays(env, a, rows);
@@ -808,10 +837,11 @@ export async function earnRoute(req, env, url, H) {
     const out = {}; for (const w of WORLDS) { const r = await rateNow(env, w); out[w] = Object.assign(perRate(r.rate), { note: r.why || "" }); }
     return J(out, 200, { "Cache-Control": "public, max-age=600" });
   }
-  // the tags of set-up scanners, for credits.py (only they earn from MESO.earnersFrom)
+  // the tags of set-up scanners, for credits.py (only they earn from MESO.earnersFrom). Public and unsigned, so it says
+  // only which tags are set up: never the character the pay goes to (Dec 18 2026; credits.py reads only the keys)
   if (p === "/public/earners") {
     const tags = {};
-    for (const a of await accts(env)) { const st = await status(env, a); if (!st.ready) continue; for (const w of a.watchers || []) tags[String(w.hid).slice(0, 4)] = st.payTo.ign; }
+    for (const a of await accts(env)) { const st = await status(env, a); if (!st.ready) continue; for (const w of a.watchers || []) tags[String(w.hid).slice(0, 4)] = 1; }
     return J({ from: MESO.earnersFrom, tags }, 200, { "Cache-Control": "public, max-age=300" });
   }
   if (p === "/earn/crew/who") { const w = await crewWho(env, url.searchParams.get("code")); return J(w ? { name: w.name, code: w.code } : { error: "not found" }, w ? 200 : 404); }
