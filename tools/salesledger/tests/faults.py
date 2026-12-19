@@ -11,9 +11,9 @@ FAULTS = [
     ("L6 retractions ignored on read", "        if e in gone: continue", "        pass", "test_retraction_hides_an_event"),
     ("L7 every pass writes the same file", "self.pass_id + \".jsonl\")", "\"pass.jsonl\")", "test_each_pass_writes_its_own_segment_and_never_edits_an_earlier_one"),
     ("L8 open sightings kept forever", "        self.db.execute(\"DELETE FROM opens WHERE t < ?\", (now - OPEN_KEEP,))", "        pass", "test_open_sightings_are_forgotten_after_three_days"),
-    ("L9 rebuild forgets the chains", "        if ch[\"last\"] + STATE_KEEP >= now:\n            db.execute", "        if False:\n            db.execute", "test_lost_state_is_rebuilt_from_the_day_files"),
-    ("L10 seller spelling splits one seller", "    return \" \".join(s.split()).casefold() if", "    return s if", "test_seller_spelling_is_one_seller"),
-    ("L11 open rows counted as sales", "        if not r.get(\"so\"):\n            self.db.execute", "        if False:\n            self.db.execute", "test_open_listings_are_not_sales"),
+    ("L9 rebuild forgets the chains", "        if ch[\"last\"] + keep >= now:\n            db.execute", "        if False:\n            db.execute", "test_lost_state_is_rebuilt_from_the_day_files"),
+    ("L10 seller spelling splits one seller", "    return norm_seller(s)", "    return s", "test_seller_spelling_is_one_seller"),
+    ("L11 open rows counted as sales", "        if not r.get(\"so\"):\n            # an open", "        if False:\n            # an open", "test_open_listings_are_not_sales"),
     ("L12 future rows accepted", " or t > now + 300 or ", " or ", "test_future_and_bad_rows_skipped"),
 ]
 caught = 0

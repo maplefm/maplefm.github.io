@@ -20,7 +20,7 @@ Price words (never percentages):
 - "history only": nothing in the window; the last time it was seen and its last prices.
 A "sale" here is a listing a scanner saw disappear from a shop (so=true): observed, not a confirmed transaction.
 """
-import json, math, os, statistics, hashlib
+import json, math, os, re, statistics, hashlib, unicodedata
 
 SCHEMA = "equipprice/1.1"
 RULES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules.json")))
@@ -76,11 +76,18 @@ class Registry:
         return self.mod.classify(rec, self.reg["categories"].get(rec["category"], {}), obs)
 
 
+# The SAME rule runs in assets/equip-evidence.js (normSeller); tests/vectors.json holds both to it. Python's
+# str.split()/casefold() and JS's /\s+/ and toLowerCase() disagree on some characters, so neither is used: NFKC,
+# lowercase, sharp s as "ss" and final sigma as sigma (casefold's two common Latin/Greek cases; game names are ASCII),
+# then this explicit list of spaces (thread 02's check, Dec 19 2026).
+SPACES = re.compile("[\t\n\v\f\r \x1c-\x1f\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+")
+
+
 def norm_seller(s):
-    """the seller's identity for counting: text, spaces collapsed, case folded. Anything else (missing, blank, a number,
-    a list) is unknown, and an unknown seller never counts as a seller of its own."""
+    """the seller's identity for counting: text, NFKC, lowercased (sharp s as ss), spaces collapsed. Anything else (missing, blank, a
+    number, a list) is unknown, and an unknown seller never counts as a seller of its own."""
     if not isinstance(s, str): return None
-    s = " ".join(s.split()).casefold()
+    s = SPACES.sub(" ", unicodedata.normalize("NFKC", s).lower().replace("\u00df", "ss").replace("\u03c2", "\u03c3")).strip(" ")
     return s or None
 
 
@@ -250,12 +257,8 @@ def price_item(listings, info, now, window_d=WINDOW_D):
         out["line_source"] = "equip_registry.classify"
     else:
         for r in ok:
-            if not r["full"]: continue
-            # an exact line is the same stats AND the same slots left AND the same condition (finding F: two gloves
-            # with 9 ATT but 0 and 5 slots left are not the same item)
-            cond = "clean" if r["up"] == 0 else "enhanced" if r["up"] else "condition unknown"
-            st = tuple((k, r["stats"][k]) for k in PRIMARY if k in r["stats"] and r["stats"][k] != (info["base"].get(k) or 0))
-            lines.setdefault((st, r["slots"], cond), []).append(r)
+            k = line_key(r, info)
+            if k: lines.setdefault(k, []).append(r)
         out["lines"] = [dict(evidence(L, now, window_d), line=[{"stat": k, "value": v} for k, v in st], slots_left=sl, condition=cond,
                              label=(", ".join(f"{v} {k}" for k, v in st) or "base stats") + f" · {cond} · {sl} slots left",
                              comparison="exact" if cond != "condition unknown" else "exact where read; condition unknown")
@@ -317,6 +320,17 @@ def _neighbours(vals, v, now, window_d):
             if e["basis"] == "sold":
                 ctx[side] = {"value": w, "estimate": e["estimate"]}; break
     return ctx
+
+
+def line_key(r, info):
+    """the exact line a normalized listing belongs to: thread 04's variant key when the registry classified it, else
+    the same stats AND the same slots left AND the same condition (finding F: two gloves with 9 ATT but 0 and 5 slots
+    left are not the same item). None for a listing that is not fully read."""
+    if "variant" in r: return r["variant"]
+    if not r["full"]: return None
+    cond = "clean" if r["up"] == 0 else "enhanced" if r["up"] else "condition unknown"
+    st = tuple((k, r["stats"][k]) for k in PRIMARY if k in r["stats"] and r["stats"][k] != (info["base"].get(k) or 0))
+    return (st, r["slots"], cond)
 
 
 def build(rows, itemdb, world, now, window_d=WINDOW_D, registry=None):

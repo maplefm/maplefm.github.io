@@ -45,8 +45,8 @@ F = [
     ("F24 negative quantity accepted", "engine.py", [('    if _int(r.get("q", 1) if r.get("q") is not None else 1, 1, RULES["max_quantity"]) is None: return "bad quantity"\n', ''),
      ('q = _int(r.get("q"), 1, RULES["max_quantity"]) if r.get("q") is not None else 1', 'q = r.get("q") if r.get("q") is not None else 1')], None, "test_13_E__negative_quantity"),
     ("F25 a malformed stat becomes 0", "engine.py", '        if n is None: bad.append(k)', '        if n is None: stats[k] = 0', "test_28_E_D__ATT_NaN_flags_the_read__it_is_neither_0_nor_priced"),
-    ("F26 exact lines ignore slots and condition", "engine.py", 'lines.setdefault((st, r["slots"], cond), []).append(r)',
-     'lines.setdefault((st, 5, "clean"), []).append(r)', "test_36_F__same_ATT__different_slots_left_and_condition_are_differen"),
+    ("F26 exact lines ignore slots and condition", "engine.py", '    return (st, r["slots"], cond)',
+     '    return (st, 5, "clean")', "test_36_F__same_ATT__different_slots_left_and_condition_are_differen"),
     ("F27 site copy: unknown seller counted", "../../assets/equip-evidence.js", 'soldRows.forEach(function (r) { if (r.seller) saleSellers[r.seller] = 1; });',
      'soldRows.forEach(function (r) { saleSellers[String(r.seller)] = 1; });', "vectors.cjs"),
     ("F28 site copy: one seller is a market", "../../assets/equip-evidence.js", 'sold_min: 3, sold_sellers: 2,', 'sold_min: 3, sold_sellers: 1,', "vectors.cjs"),
@@ -75,7 +75,8 @@ for name, fn, a, b, want in F:
     for x, y in edits: s = s.replace(x, y, 1)
     open(p, "w").write(s)
     fails, errs = run(dst)
-    ok = want in fails
+    strip = lambda n: re.sub(r"^test_\d+_", "", n)       # vector tests are numbered; adding a case renumbers them
+    ok = strip(want) in {strip(f) for f in fails}
     caught += ok
     print(f"{'CAUGHT' if ok else 'MISSED'}  {name} -> FAIL={fails} ERROR={errs}")
     shutil.rmtree(tmp)
