@@ -5,7 +5,7 @@
  "fail_since": null,
  "fails": 0,
  "last_good": {
-  "at": "2026-12-19T10:39:27Z",
+  "at": "2026-12-19T12:48:07Z",
   "obs": {
    "newest": "1.2",
    "patch": "3.0.0",
@@ -32,7 +32,7 @@
    ]
   }
  },
- "rev": 58,
+ "rev": 59,
  "runs": [
   {
    "attempt": 1,
@@ -1889,8 +1889,40 @@
    "started": "2026-12-19T10:39:27Z",
    "status": "succeeded",
    "verified": "version list and every probe read"
+  },
+  {
+   "attempt": 1,
+   "commit": "a55a9a9ca8f5",
+   "duration_ms": 779,
+   "error": null,
+   "events": [],
+   "evidence": {
+    "changes": [],
+    "found": [],
+    "newest": "1.2",
+    "patch": "3.0.0",
+    "probes": 15,
+    "requests": 17,
+    "unknown": [],
+    "versions": [
+     "1",
+     "1.2"
+    ]
+   },
+   "finished": "2026-12-19T12:48:08Z",
+   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
+   "intervention": false,
+   "job": "gamefiles",
+   "partial": false,
+   "retries": 0,
+   "run_id": "gamefiles:2026-12-19T12:1",
+   "shadow": true,
+   "slot": "2026-12-19T12",
+   "started": "2026-12-19T12:48:07Z",
+   "status": "succeeded",
+   "verified": "version list and every probe read"
   }
  ],
  "schema": 1,
- "updated": "2026-12-19T10:39:28Z"
+ "updated": "2026-12-19T12:48:08Z"
 }
