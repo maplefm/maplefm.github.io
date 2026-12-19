@@ -1,10 +1,11 @@
 """Sightings (off unless SCANVAULT_SIGHTINGS=1): every distinct row as sent, encrypted, never fewer, read back; and the
 completeness check. Made-up scanners and sellers only."""
-import base64, datetime, gzip, json, os, subprocess, sys, zlib
+import base64, datetime, gzip, hashlib, json, os, subprocess, sys, zlib
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(HERE, "tools"))
+if os.environ.get("SCANVAULT_DIR"): sys.path.insert(0, os.environ["SCANVAULT_DIR"])     # tests/scanvault-faults.py: a planted fault
 os.environ["INBOX_KEY"] = "test-only-key"
-import inbox, scanvault as V
+import scanvault as V, inbox      # scanvault first: inbox puts tools/ at the front of the path
 fails = []
 def ok(n, c, x=""):
     print(("ok   " if c else "FAIL ") + n + ("" if c else " | " + str(x)))
@@ -32,8 +33,10 @@ ok("rows are stored as sent (no fixes)", any(r["r"] == relist for r in rows))
 ok("scanner names and raw ids are not stored", "SecretScannerName" not in json.dumps(rows) and A not in json.dumps(rows))
 ok("posts counted per day", np[day] == 4)
 R2 = {}; get, put = R2.get, R2.__setitem__
-idx = V.save_sightings(sd, np, get, put)
-key = V.PRE_SIGHT + day + ".jsonl.gz.enc"
+ls = lambda pre: {k: {"sha1": hashlib.sha1(v).hexdigest(), "size": len(v)} for k, v in R2.items() if k.startswith(pre)}
+idx = V.save_sightings(sd, np, get, put, ls=ls)
+key = idx[day]["key"]
+ok("stored under a versioned name the index lists", key.startswith(V.PRE_SIGHT + day + ".v1-") and key.endswith(".jsonl.gz.enc"), key)
 blob = R2[key]
 ok("stored encrypted: no seller or item text readable", b"Seller One" not in blob and b"Work Gloves" not in blob and blob[:5] == b"CFMS1")
 lines = gzip.decompress(V.unseal(day, blob)).decode().splitlines()
@@ -44,12 +47,14 @@ os.environ["INBOX_KEY"] = "another-key"
 try: V.unseal(day, blob); ok("a different key cannot read it", False)
 except Exception: ok("a different key cannot read it", True)
 os.environ["INBOX_KEY"] = "test-only-key"
-was = R2[key]; V.save_sightings({day: rows[:2]}, np, get, put); ok("a smaller copy never replaces it", R2[key] == was)
-V.save_sightings({now.date().isoformat(): rows}, np, get, put); ok("today waits until it is over", V.PRE_SIGHT + now.date().isoformat() + ".jsonl.gz.enc" not in R2)
-try: V.save_sightings({"2026-01-01": rows}, np, lambda k: b"bad" if k.endswith(".enc") else R2.get(k), put); ok("a copy that reads back wrong stops the run", False)
-except SystemExit: ok("a copy that reads back wrong stops the run", "2026-01-01" not in json.loads(R2[V.PRE_SIGHT + "index.json"]))
+was = dict(R2); V.save_sightings({day: rows[:2]}, np, get, put, ls=ls)
+ok("a smaller copy never replaces it", R2[key] == was[key] and json.loads(R2[V.PRE_SIGHT + "index.json"])[day]["key"] == key and not [k for k in R2 if k not in was])
+V.save_sightings({now.date().isoformat(): rows}, np, get, put, ls=ls); ok("today waits until it is over", not any(k.startswith(V.PRE_SIGHT + now.date().isoformat()) for k in R2))
+V.PROBLEMS.clear()
+V.save_sightings({"2026-01-01": rows}, np, lambda k: b"bad" if "2026-01-01" in k else R2.get(k), put, ls=ls)
+ok("a copy that reads back wrong is a problem (the run exits 1) and is not listed", [p[:2] for p in V.PROBLEMS][:1] == [("sightings", "2026-01-01")] and not json.loads(R2[V.PRE_SIGHT + "index.json"]).get("2026-01-01", {}).get("sha1"), V.PROBLEMS)
 del os.environ["INBOX_KEY"]
-try: V.save_sightings({"2026-01-02": rows}, np, get, put); ok("no key: refuses rather than writing plain text", False)
+try: V.save_sightings({"2026-01-02": rows}, np, get, put, ls=ls); ok("no key: refuses rather than writing plain text", False)
 except SystemExit: ok("no key: refuses rather than writing plain text", not any(k.startswith(V.PRE_SIGHT + "2026-01-02") for k in R2))
 os.environ["INBOX_KEY"] = "test-only-key"
 # completeness
