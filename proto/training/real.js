@@ -8,8 +8,8 @@
   function create(d) {
     var TM = root.TrainModel || (typeof require === "function" ? require("./model/train-model.js") : null);
     var W = d.world;
-    var M = TM.create({ world: W, skills: d.skills, mobs: d.mobs, itemdb: d.itemdb, prices: { windia: d.summaries && d.summaries.windia, zenith: d.summaries && d.summaries.zenith }, runs: d.runs, expTable: d.expTable || null,
-      engine: root.ClassicDmg, access: root.TrainAccess });
+    var M = TM.create({ world: W, skills: d.skills, mobs: d.mobs, itemdb: d.itemdb, prices: { windia: d.summaries && d.summaries.windia, zenith: d.summaries && d.summaries.zenith }, runs: d.runs, expTable: d.expTable !== undefined ? d.expTable : (root.TrainExp || (typeof require === "function" ? require("./model/train-exp.js") : null)),
+      engine: root.ClassicDmg, access: root.TrainAccess, starRecharge: d.starRecharge || undefined });
     var boat = (W.boats || []).filter(function (x) { return x[0] === "Southperry"; }).map(function (x) { return { from: x[0], to: x[1], fare: x[2], npc: x[3], source: "world.json boats (wiki)" }; })[0] || null;
 
     function mapOut(x) {
@@ -57,7 +57,9 @@
       };
     }
     function plan(ch, target, objective) { ch = Object.assign({}, ch); if (ch.build) ch.type = ch.build; return M.plan(ch, target, objective); }
-    return { evaluate: evaluate, plan: plan, expToNext: function (L) { return M.expToNext(L).value; }, advancement: M.advancement, version: M.version, world: W, isReal: true,
+    return { evaluate: evaluate, plan: plan, expToNext: function (L) { return M.expToNext(L).value; },
+      // how sure the EXP a level needs is: thread 04's table says per band (PROVISIONAL, or PROVISIONAL_UNVERIFIED for 90-99)
+      expStatus: function (L) { var T = root.TrainExp || null; if (!T && typeof require === "function") try { T = require("./model/train-exp.js"); } catch (e) {} return T && T.bands && T.status ? T.status[T.bands[String(L)]] || null : null; }, advancement: M.advancement, version: M.version, world: W, isReal: true,
       jobGraph: M.jobGraph ? M.jobGraph : null, maxLevel: M.MAX_LEVEL || null };
   }
   var API = { create: create };

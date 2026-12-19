@@ -124,11 +124,13 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       ok("hero: a to-scale spawn picture of the map", h.thumb);
       await p.ctx.close();
     }
-    // 8e2. a partial ranking says what it leaves out: Fewest potions for a claw user ranks on potions and travel only
+    // 8e2. a partial ranking says what it leaves out: Fewest potions for a claw user ranks on potions and travel only.
+    // Since Cycle 4 every supply has a price (thread 04 added star recharge prices), so the partial case is made by
+    // leaving those prices out (#stars=off); the check fails if that no longer gives a partial ranking.
     {
-      const p = await open("cls=Assassin&lv=30&obj=low_consumable&concept=a");
+      const p = await open("cls=Assassin&lv=30&obj=low_consumable&concept=a&stars=off");
       const t = await p.evaluate(() => ({ basis: (window.__proto.result().objective_status || {}).basis, why: (document.querySelector(".hero .whylist") || {}).textContent || "" }));
-      ok("partial ranking: Fewest potions for an Assassin says it leaves out the ammunition price", !t.basis || t.basis === "all supplies" || /potions and travel only/.test(t.why), t);
+      ok("partial ranking: Fewest potions for an Assassin says it leaves out the ammunition price", t.basis && t.basis !== "all supplies" && /potions and travel only/.test(t.why), t);
       await p.ctx.close();
     }
     // 8f. numbered monster variants with the same stats (Jr. Boogie 1 and 2 on Land of Wild Boar) show once, counts added
@@ -146,7 +148,10 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       await p.click("details.sec >> nth=0");
       const txt = await p.textContent("main");
       ok("unavailable: no NaN, undefined, null or Infinity on the page", !/\bNaN\b|undefined|\bnull\b|Infinity/.test(txt), (txt.match(/.{20}(NaN|undefined|null|Infinity).{20}/) || [])[0]);
-      ok("unavailable: time to next level says it needs the EXP table", /needs the official EXP table/.test(txt));
+      const p0 = await open("cls=Assassin&lv=30&concept=a&exp=off");
+      ok("unavailable: without an EXP table, time to next level says it needs one", /needs the official EXP table/.test(await p0.textContent("main")));
+      const kp = await p.$$eval(".hero .kpi", ks => ks.map(k => k.textContent)).then(ks => ks.find(k => /Time to next level/.test(k)) || "");
+      ok("estimate: with thread 04's EXP table, time to next level is an estimate that says the table is not yet confirmed", /≈[\d.,]+\s?[KM]? h/.test(kp) && /not yet confirmed in game/.test(kp), kp);
       // the model has no net for a map whose meso drops are mostly unmeasured: its row must say so, never show 0
       const nn = await p.evaluate(() => { const R = window.__proto.result(), x = R.maps.filter(m => m.mesos_hr.net === null)[0]; if (!x) return { none: true }; const row = document.querySelector('.row[data-map="' + CSS.escape(x.name) + '"] .v.m b'); return { name: x.name, shown: row ? row.textContent : "(row not in the top 10)" }; });
       ok("unavailable: a map with no net mesos says 'not available' in its row, not 0", nn.none || nn.shown === "not available" || nn.shown === "(row not in the top 10)", nn);
@@ -196,7 +201,10 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       ok("plan: Beginner 8 to 20 with unknown island status has no Maple Island stop", plan.length > 0 && plan.every(r => !islandNames.includes(r[1])), plan);
       const lvls = plan.map(r => r[0].split(/[–-]/).map(Number));
       ok("plan: the stops run from 8 to 20 with no gap", lvls.length && lvls[0][0] === 8 && lvls[lvls.length - 1][1] === 20 && lvls.every((x, i) => i === 0 || x[0] === lvls[i - 1][1]), lvls);
-      ok("plan: time per stop is marked as needing an EXP table", /can.t show hours yet|approved table of how much EXP/.test(await p.textContent("#v-plan")));
+      const pt = await p.textContent("#v-plan"), hrs = await p.$$eval(".seg-t tr", rs => rs.slice(1).filter(r => r.children.length > 4).map(r => r.children[6].textContent));
+      ok("plan: with the EXP table each stop has hours, marked as estimates from an unconfirmed table", /Hours are estimates/.test(pt) && /not yet confirmed in game/.test(pt) && hrs.some(h => /≈/.test(h)), hrs.slice(0, 4));
+      const p2 = await open("cls=Beginner&lv=8&island=unknown&concept=a&tab=plan&target=20&exp=off");
+      ok("plan: without an EXP table, time per stop is marked as needing one", /can.t show hours yet|approved table of how much EXP/.test(await p2.textContent("#v-plan")));
       await p.ctx.close();
     }
     {
@@ -222,7 +230,10 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       const r = await p.evaluate(() => ({ box: !!document.querySelector(".infeasible"), note: (document.querySelector(".payable") || {}).textContent || "", stop: (document.querySelector(".stopbox") || {}).textContent || "", rows: [...document.querySelectorAll(".seg-t tr")].slice(1).filter(x => x.children.length > 2).map(x => ({ illus: x.classList.contains("illus"), name: x.children[1].textContent, after: x.children[5].textContent })) }));
       // plan/3: with enough mesos but no approved EXP table the model stops dependable projection at once (insufficient_game_data);
       // the page must say why, show no shortfall, and must not call the route payable
-      ok("plan: with enough mesos the route has no shortfall, and without an EXP table it says the route can't be counted on yet instead of calling it payable", !r.box && (/You can pay to start/.test(r.note) || /approved table of how much EXP/.test(r.stop)) && !(r.stop && /You can pay to start/.test(r.note)) && r.rows.length > 0 && r.rows.every(x => !/can't afford/.test(x.name)), r);
+      ok("plan: with enough mesos the route has no shortfall and is never both stopped and called payable", !r.box && (/You can pay to start/.test(r.note) || r.stop) && !(r.stop && /You can pay to start/.test(r.note)) && r.rows.length > 0 && r.rows.every(x => !/can't afford/.test(x.name)), r);
+      const p3 = await open("cls=Warrior&lv=12&mesos=2000000&obj=profit&concept=a&tab=plan&target=20&exp=off");
+      const st3 = await p3.evaluate(() => ({ note: (document.querySelector(".payable") || {}).textContent || "", stop: (document.querySelector(".stopbox") || {}).textContent || "" }));
+      ok("plan: without an EXP table the route says it can't be counted on yet instead of calling it payable", /approved table of how much EXP/.test(st3.stop) && !/You can pay to start/.test(st3.note), st3);
       await p.ctx.close();
     }
     // 13. phone: no sideways scroll, and the first recommendation starts inside the first screen
@@ -260,6 +271,27 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
         ok(`accessibility (${mode}, ${hash.split("&").slice(0, 2).join(" ")}): no serious or critical axe violations`, serious.length === 0, serious);
         await p.ctx.close();
       }
+    }
+    // 16a. a link that spells the world in lower case still selects it (Cycle 4: zenith in a link showed a blank picker)
+    {
+      const p = await open("cls=Assassin&lv=30&concept=a&world=zenith");
+      const w = await p.evaluate(() => ({ sel: document.getElementById("world").value, st: window.__proto.state.world }));
+      ok("worlds: a lower-case world in the link selects it", w.sel === "Zenith" && w.st === "Zenith", w);
+      await p.ctx.close();
+    }
+    // 16b. reported meso drops (Cycle 4, owner G1/G3): shown apart and labelled as reported, never inside the profit figure
+    {
+      const seen = [];
+      for (const h of ["cls=Fighter&lv=55&concept=a&obj=fastest", "cls=Assassin&lv=30&concept=a&obj=fastest", "cls=Cleric&lv=45&concept=a&obj=fastest", "cls=Hunter&lv=40&concept=a&obj=fastest"]) {
+        const p = await open(h);
+        const r = await p.evaluate(() => { const hm = (document.querySelector(".hero[data-map]") || { dataset: {} }).dataset.map, top = window.__proto.result().maps.find(m => m.name === hm) || {};
+          const wr = (top.mesos_hr || {}).with_reported || null;
+          return { wr, note: [...document.querySelectorAll(".hero ~ * .note.reported, .note.reported")].map(n => n.textContent)[0] || "", profit: ([...document.querySelectorAll(".hero .kpi")].find(k => /Profit an hour/.test(k.textContent)) || {}).textContent || "" }; });
+        seen.push({ h, rep: r.wr && r.wr.reported_meso_hr, note: !!r.note, profit: r.profit.slice(0, 120) });
+        await p.ctx.close();
+      }
+      const withRep = seen.filter(s => s.rep > 0);
+      ok("reported: player-reported meso drops get their own note marked as reported, and only where the model has some (" + withRep.length + " of " + seen.length + " cases have some)", withRep.length > 0 && withRep.every(s => s.note) && seen.filter(s => !s.rep).every(s => !s.note), seen);
     }
     // 17. speed: data loaded and first answer drawn, and a re-rank after a level change
     {

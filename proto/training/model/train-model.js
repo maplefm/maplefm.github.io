@@ -73,12 +73,14 @@
     var cur = CD.jobName(ch.job) || "Beginner", L0 = ch.level, out = { changes: [], bad: [] }, path = ch.path || [], at = L0;
     if (!Array.isArray(path)) { out.bad.push("path: a list of job names, or { job, level } entries"); return out; }
     var skip = [cur].concat(ancestors(cur));
+    var lastSkip = Infinity;   // skip is current job first, then its ancestors: a valid prefix walks it from the end
     for (var i = 0; i < path.length; i++) {
       var e = path[i], name = CD.jobName(e && typeof e === "object" ? e.job : e), lv = e && typeof e === "object" && e.level != null ? e.level : null;
       if (!name) { out.bad.push("path[" + i + "]: unknown job " + JSON.stringify(e)); continue; }
       // the current job, or its 1st job written out as in the older [1st job, 2nd job] form, is no change; going back is refused
       if (name === "Beginner" && cur !== "Beginner") { out.bad.push("path[" + i + "]: invalid advancement " + cur + " -> Beginner (a job change can't go back)"); break; }
-      if (skip.indexOf(name) >= 0 && !out.changes.length) continue;
+      // the lineage written first must be in order (Warrior, then Fighter), not shuffled ([Fighter, Warrior] is refused)
+      if (skip.indexOf(name) >= 0 && !out.changes.length) { if (skip.indexOf(name) > lastSkip) { out.bad.push("path[" + i + "]: " + name + " comes after " + path[i - 1] + " in the path but before it in the job order"); break; } lastSkip = skip.indexOf(name); continue; }
       var g = JOB_GRAPH[name];
       if (g.parent !== cur) {
         var why = JOB_GRAPH[cur].children.length ? cur + " can advance only to " + JOB_GRAPH[cur].children.join(", ") : cur + " has no further job advancement in Classic World yet";
@@ -129,6 +131,11 @@
       });
       P.__at = d.at || null;
     });
+    // Throwing-star recharge price per star, v3.0.0 (Dec 9 2026). Two lineages agree: Nexon's patch notes give the price of a
+    // full recharge (Subi 250 ... Ilbi 1,761) and the v3.1.0 game data gives unitPrice x set size equal to it (Ilbi 1,760).
+    // Per star thrown the cost is unitPrice. opt.starRecharge overrides (name -> mesos per star).
+    var STAR_RECHARGE = opt.starRecharge || { "Subi Throwing Stars": 0.5, "Wolbi Throwing Stars": 0.7, "Mokbi Throwing Stars": 1, "Kumbi Throwing Stars": 1.2, "Tobi Throwing Stars": 1.5,
+      "Steely Throwing Knives": 1.8, "Ilbi Throwing Stars": 2.2, "Hwabi Throwing Stars": 2.5, "Snowball": 0.7, "Wooden Top": 1, "Icicle": 1.2 };
     var EXPT = opt.expTable && opt.expTable.levels ? opt.expTable : null;
     if (!EXPT) unavailableAll.push({ field: "exp_to_next", reason: "No EXP-per-level table from an approved source is in the repository; maplestory.io and the wiki were not reachable from the build environment. Time to level stays unavailable until one is added with its source." });
 
@@ -214,10 +221,10 @@
       var capFull = h.cap / 0.8, theo = Math.min(3600 / Math.max(h.ks, 0.001), capFull) * h.exp;
       var sust = h.eph;
       // money (per kill, spawn-weighted), only what an approved source or our own board supports
-      var meso = 0, mesoKnown = 0, legacyMeso = 0, npc = 0, market = 0, mnpc = 0, extra = 0, rare = 0, rareItems = [], unrated = 0, n = 0, units = {};
+      var meso = 0, mesoKnown = 0, legacyMeso = 0, legacyKnown = 0, npc = 0, market = 0, mnpc = 0, extra = 0, rare = 0, rareItems = [], unrated = 0, n = 0, units = {};
       rows.forEach(function (r) {
         var k = killMoney(r.name, world); n += r.n;
-        if (k.meso != null) { meso += k.meso * r.n; mesoKnown += r.n; } else if (k.meso_legacy != null) legacyMeso += k.meso_legacy * r.n;
+        if (k.meso != null) { meso += k.meso * r.n; mesoKnown += r.n; } else if (k.meso_legacy != null) { legacyMeso += k.meso_legacy * r.n; legacyKnown += r.n; }
         npc += k.npc * r.n; market += k.market * r.n; mnpc += k.mnpc * r.n; extra += k.extra * r.n; rare += k.rare * r.n; if (k.unrated_drops) unrated += r.n;
         k.rare_items.forEach(function (x) { rareItems.push(x); });
         k.lines.forEach(function (l) { if (l.u.via === "market" && l.u.perDay != null) { var q = units[l.item] || (units[l.item] = { p: 0, u: l.u }); q.p += l.p * r.n; } });
@@ -245,11 +252,12 @@
       var mpPots = mpHr > 0 ? (mpPot ? mpHr / ((W.pots[mpPot.name] || {}).mp || 100) : null) : 0, mpCost = mpHr > 0 ? (mpPot ? mpHr * mpPot.per : null) : 0;
       if (mpHr > 0) unavailable.push({ field: "mesos_hr.mp_cost", reason: "an upper bound: MP regeneration is not credited (no approved source for its rate)" });
       // ammunition: arrows have a per-arrow shop price (wiki shop data); throwing stars are sold by the set and recharged,
-      // and neither the set size nor the recharge price is in approved data, so a claw user's ammunition cost is unknown
-      var ammoName = atk && /^(Claw|Bow|Crossbow)$/.test(atk.w || "") ? atk.ammo || null : null, ammoHr = ammoName ? castsHr * projCast : 0, ammoPrice = null, ammoCost = 0;
+      // stars: since Dev Cycle 4 the recharge price per star (STAR_RECHARGE) prices a claw user's ammunition
+      var ammoName = atk && /^(Claw|Bow|Crossbow)$/.test(atk.w || "") ? atk.ammo || null : null, ammoHr = ammoName ? castsHr * projCast : 0, ammoPrice = null, ammoCost = 0, ammoBasis = null;
       if (ammoName) {
         var sh = SHOP[ammoName];
         if (sh && sh.unit) { ammoPrice = sh.price; ammoCost = ammoHr * sh.price; prov.push("shop-prices-wiki"); }
+        else if (STAR_RECHARGE[ammoName] != null) { ammoPrice = STAR_RECHARGE[ammoName]; ammoCost = ammoHr * ammoPrice; ammoBasis = "recharge"; prov.push("star-recharge-v3"); }
         else { ammoCost = null; unavailable.push({ field: "mesos_hr.ammo_cost", reason: ammoName + ": " + (sh ? "sold by the set; the set size and recharge price are not in approved data" : "no shop price in approved data") }); }
       }
       // a restock trip every supply cycle: one Return Scroll - Nearest Town (wiki shop price), when the player uses one
@@ -287,6 +295,12 @@
       var netExp = net == null || mkHr == null || rareHr == null ? null : net + mkHr + rareHr;
       var gross = liquid == null || mkHr == null || rareHr == null ? null : liquid + mkHr + rareHr;
       if (net == null) unavailable.push({ field: "mesos_hr.net", reason: liquid == null ? "income incomplete (see mesos_hr.liquid)" : "a cost is unknown (see the cost fields)" });
+      // Dev Cycle 4 (owner decision G1/G3): player-reported meso drops are kept and shown as a separate, lower-confidence
+      // basis. "net" above stays measured-only; "with_reported" adds the reported meso drops and says how much rests on them.
+      var repShare = n ? (mesoKnown + legacyKnown) / tot : 0, repOk = n > 0 && repShare >= ASSUME.min_income_coverage && dropShare >= ASSUME.min_income_coverage;
+      var liquidRep = repOk ? countedIncome + kph * legacyMeso : null, netRep = liquidRep == null || costHr == null ? null : liquidRep - costHr;
+      var withReported = { basis: "measured + player-reported meso drops (REPORTED)", meso_coverage: Math.round(repShare * 1000) / 1000, reported_meso_hr: r0(kph * legacyMeso), liquid: r0(liquidRep), net: r0(netRep),
+        reported_share_of_liquid: liquidRep > 0 ? Math.round(kph * legacyMeso / liquidRep * 1000) / 1000 : null, adds_net: net == null && netRep != null };
       var netStatus = net != null ? "estimated" : liquid == null && costHr == null ? "income_and_costs_incomplete" : liquid == null ? "income_incomplete" : "costs_incomplete";
       var conf = "low", why = ["combat uses legacy formulas (provisional)"];
       if (b.range && b.range[1] > 0) why.push("damage from the player's own Stats window range");
@@ -304,11 +318,11 @@
           net: r0(net), net_expected: r0(netExp), net_status: netStatus,
           counted_income: r0(countedIncome), known_costs: r0(knownCostHr), net_counted_part: costHr == null ? null : r0(countedIncome - costHr),
           income_coverage: Math.round(mesoShare * 1000) / 1000, drop_coverage: Math.round(dropShare * 1000) / 1000,
-          legacy_meso_not_counted: legacyMeso ? r0(kph * legacyMeso) : 0,
+          legacy_meso_not_counted: legacyMeso ? r0(kph * legacyMeso) : 0, with_reported: withReported,
           potions: { hp: hp && hp.name, hp_per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mp: mpPot && mpPot.name, mp_per_hr: mpPots == null ? null : Math.round(mpPots * 10) / 10 } },
         supplies: { hp: { item: hp ? hp.name : null, per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mesos_hr: r0(hpCost), unit_price: hp ? hp.price : null, from: hp ? hp.from : null, hp_lost_hr: r0(hpHr), touch: worst ? { monster: worstName, touch_rate: TOUCH[fam] || 0.2, hit_chance: Math.round(t.hit * 1000) / 1000, damage_per_touch: Math.round(t.dmg), class_family: fam, provenance: "touch-model", note: "unsourced estimate: one touch rate per class family (ranged and melee alike until a measured session)" } : null },
           mp: { item: mpPot ? mpPot.name : null, per_hr: mpPots == null ? null : Math.round(mpPots * 10) / 10, mesos_hr: r0(mpCost), unit_price: mpPot ? mpPot.price : null, from: mpPot ? mpPot.from : null, mp_used_hr: r0(mpHr), upper_bound: mpHr > 0 },
-          ammo: { item: ammoName, per_hr: ammoName ? r0(ammoHr) : 0, mesos_hr: r0(ammoCost), unit_price: ammoPrice },
+          ammo: { item: ammoName, per_hr: ammoName ? r0(ammoHr) : 0, mesos_hr: r0(ammoCost), unit_price: ammoPrice, basis: ammoBasis, note: ammoBasis === "recharge" ? "recharge cost per star thrown (v3.0.0); assumes the character already owns a set" : null },
           restock: { cycle_hours: Math.round(cycleH * 10000) / 10000, trips_hr: Math.round(tripsHr * 100) / 100, return_scroll: scroll, mesos_hr: r0(travelCost) },
           cycle_cost: r0(cycleCost), fares: faresKnown ? fares : null },
         kill: { hits_to_kill: main && main.r ? main.r.casts : null, hit_chance: main && main.r ? Math.round(main.r.hc * 1000) / 1000 : null, sec_per_kill: Math.round(h.ks * 100) / 100, kills_hr: r0(kph), respawn_limited: !!h.capped, supply_hr: r0(supplyHr), supply_share: supplyHr > 0 ? Math.round(kph / supplyHr * 1000) / 1000 : null, attack: atk ? atk.name : null, attempts_hr: r0(castsHr) },
@@ -482,7 +496,7 @@
     // access requirements that can stop a player (entry rules we don't have, an unconfirmed fare). A hidden portal, a level
     // gate the character already meets, partial spawn counts and "still on the island" are information, not conditions.
     var CONDITION_CODES = ["npc_entry", "behind_npc_entry", "entrance_unknown", "no_exit", "fare_unconfirmed"];
-    function isAdvancementProblem(m) { return /invalid advancement|starts at level|comes before the previous change/.test(m); }
+    function isAdvancementProblem(m) { return /invalid advancement|starts at level|comes before the previous change|in the job order/.test(m); }
     function plan(ch, target, objective, po) {
       ch = normal(ch); po = po || {}; objective = objective || "fastest";
       var bad = invalid(ch, (function () { var x = []; if (!(typeof target === "number" && target === Math.floor(target) && target > (ch.level | 0) && target <= 200)) x.push("target: a whole number above the current level, up to 200"); if (RANK_MODES.concat(["custom"]).indexOf(objective) < 0) x.push("objective: one of " + RANK_MODES.concat(["custom"]).join(", ")); if (ch.path != null && !Array.isArray(ch.path)) x.push("path: a list of job names, or { job, level } entries"); return x; })());
@@ -565,7 +579,8 @@
       var status = stop ? stop.status : ch.mesos == null ? "illustrative" : first.money_unknown || conds.length ? "conditional" : "executable";
       var legacy = LEGACY_ROUTE_TYPE[status] || (status === "conditional" ? (moneyKnown ? "executable" : "executable_with_unknown_money") : "not_executable");
       var unav = [];
-      if (stop) unav.push({ field: "total_hours", reason: "the route stops being dependable at level " + stop.level + " (" + stop.status + "): " + stop.why });
+      // plan/2 readers look for field "hours"; "total_hours" is kept for plan/3 readers that already use it.
+      if (stop) { var stopWhy = "the route stops being dependable at level " + stop.level + " (" + stop.status + "): " + stop.why; unav.push({ field: "hours", reason: stopWhy }); unav.push({ field: "total_hours", reason: stopWhy }); }
       else if (!EXPT) unav.push({ field: "hours", reason: "no EXP table from an approved source" });
       else if (!timeKnown) unav.push({ field: "hours", reason: "a level in the route has no hours" });
       if (first.money_unknown) unav.push({ field: "end_mesos", reason: "from level " + first.money_unknown.level + ": " + first.money_unknown.why });

@@ -53,7 +53,7 @@ const STATES = [
 // the layout rules, measured inside the page on what is on screen
 function inspect(devW) {
   // on a phone a page wider than the screen widens the layout viewport itself (innerWidth grows), so the device's own width is the measure
-  const vw = devW || innerWidth, vh = innerHeight, out = { overflowX: Math.max(0, document.documentElement.scrollWidth - vw, innerWidth - vw), wide: [], clipped: [], truncated: 0, overlaps: [], broken: [], small: [], cls: window.__clsLoad != null ? window.__clsLoad : (window.__cls || 0) };
+  const vw = devW || innerWidth, vh = innerHeight, out = { overflowX: Math.max(0, document.documentElement.scrollWidth - vw, innerWidth - vw), wide: [], clipped: [], spills: [], truncated: 0, overlaps: [], broken: [], small: [], cls: window.__clsLoad != null ? window.__clsLoad : (window.__cls || 0) };
   const vis = (r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw;
   const shown = (e) => { const s = getComputedStyle(e); return s.visibility !== "hidden" && s.display !== "none" && +s.opacity > 0.05; };
   const srOnly = (e, s) => e.clientWidth <= 2 || e.clientHeight <= 2 || /rect\(0(px)?,? 0(px)?/.test(s.clip) || s.clipPath === "inset(50%)";
@@ -65,7 +65,9 @@ function inspect(devW) {
     const own = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
     if (own.length && !srOnly(e, s) && e.scrollWidth > e.clientWidth + 2 && (s.overflowX === "hidden" || s.overflowX === "clip")) { if (s.textOverflow === "ellipsis") out.truncated++; else out.clipped.push(label(e)); }
     // the boxes the letters really occupy, not the element's box
-    for (const n of own) { const rg = document.createRange(); rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width > 2 && q.height > 2 && vis(q)) texts.push([e, q]); }
+    for (const n of own) { const rg = document.createRange(); rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width > 2 && q.height > 2 && vis(q)) { texts.push([e, q]);
+      // text that runs out of its own box into whatever is next to it (a block that can't wrap and doesn't clip)
+      if (s.display !== "inline" && (s.overflowX === "visible") && (q.right > r.right + 4 || q.left < r.left - 4) && !srOnly(e, s)) out.spills.push(label(e)); } }
     // wider than the screen: past the right edge with nothing between it and the page that scrolls or clips it. With
     // overflow hidden on the page this is content cut off at the edge; without, it is the sideways scroll itself.
     if (r.right > vw + 1 && r.left < vw && out.wide.length < 6) { let a = e.parentElement, held = false;
@@ -91,7 +93,7 @@ function inspect(devW) {
     let covered = false; for (let k = Math.min(ia, ib); k < Math.max(ia, ib); k++) if (opaque(st[k])) { covered = true; break; }
     if (!covered) { out.overlaps.push(label(a) + " / " + label(b)); if (out.overlaps.length >= 8) break; }
   }
-  out.clipped = [...new Set(out.clipped)].slice(0, 8); out.small = [...new Set(out.small)]; out.broken = [...new Set(out.broken)]; out.overlaps = [...new Set(out.overlaps)];
+  out.clipped = [...new Set(out.clipped)].slice(0, 8); out.spills = [...new Set(out.spills)].slice(0, 8); out.small = [...new Set(out.small)]; out.broken = [...new Set(out.broken)]; out.overlaps = [...new Set(out.overlaps)];
   return out;
 }
 // every shift while loading counts: the test has not touched the page yet, and headless Chromium marks early shifts
@@ -143,6 +145,7 @@ function compare(name, file) {
       if (m.overflowX > 1) fails.push("sideways scroll " + m.overflowX + " px");
       if (m.wide.length) fails.push("wider than the screen: " + m.wide.join("; "));
       if (m.clipped.length) fails.push("text cut off: " + m.clipped.join("; "));
+      if (m.spills.length) fails.push("text runs out of its box: " + m.spills.join("; "));
       if (m.overlaps.length) fails.push("text on text: " + m.overlaps.join("; "));
       if (m.broken.length) fails.push("broken images: " + m.broken.join(", "));
       if (m.cls > 0.1) fails.push("layout shift " + m.cls.toFixed(3));

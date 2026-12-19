@@ -25,7 +25,7 @@ const SPR = {}; (function () {
 })();
 swap('<link rel="stylesheet" href="app.css">', "<style>\n" + rd(path.join(P, "app.css")) + "\n</style>");
 swap('<script src="model/classic-dmg.js"></script>', "<script>\nwindow.__PROTO_DATA = " + safe(JSON.stringify(data)) + ";\nwindow.__PROTO_SPRITES = " + JSON.stringify(SPR) + ";\n</script>\n<script>\n" + safe(rd(path.join(P, "model/classic-dmg.js"))) + "\n</script>");
-for (const f of ["model/train-access.js", "model/train-model.js", "real.js"]) swap('<script src="' + f + '"></script>', "<script>\n" + safe(rd(path.join(P, f))) + "\n</script>");
+for (const f of ["model/train-access.js", "model/train-model.js", "model/train-exp.js", "real.js"]) swap('<script src="' + f + '"></script>', "<script>\n" + safe(rd(path.join(P, f))) + "\n</script>");
 swap('<script src="adapter.js"></script>', "<script>\n" + safe(rd(path.join(P, "adapter.js"))) + "\n</script>");
 swap('<script src="app.js"></script>', "<script>\n" + safe(rd(path.join(P, "app.js"))) + "\n</script>");
 fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, html);

@@ -5,41 +5,42 @@
    "layout shift": "QA-003"
   },
   "board-top-phone": {
-   "wider than the screen|“12K”": "QA-001"
+   "wider than the screen|“12K”": "QA-001 (not a defect: the Recent sales strip scrolls sideways by design; the check freezes it mid-scroll)"
   },
   "board-top-narrow": {
-   "wider than the screen|“12K”": "QA-001"
+   "wider than the screen|“12K”": "QA-001 (not a defect: the Recent sales strip scrolls sideways by design; the check freezes it mid-scroll)"
   },
   "board-rows-phone": {
-   "wider than the screen|“12K”": "QA-001"
+   "wider than the screen|“12K”": "QA-001 (not a defect: the Recent sales strip scrolls sideways by design; the check freezes it mid-scroll)"
   },
   "board-zenith-phone": {
-   "wider than the screen|“12K”": "QA-001"
+   "wider than the screen|“12K”": "QA-001 (not a defect: the Recent sales strip scrolls sideways by design; the check freezes it mid-scroll)"
   },
   "card-equipment-phone": {
-   "wider than the screen|“12K”": "QA-001",
-   "wider than the screen|span.xs": "QA-004"
+   "wider than the screen|“12K”": "QA-001 (not a defect: the Recent sales strip scrolls sideways by design; the check freezes it mid-scroll)",
+   "wider than the screen|span.xs": "QA-004",
+   "text runs out of its box|Cheapest now": "QA-002"
   },
   "card-many-listings-phone": {
-   "wider than the screen|“12K”": "QA-001"
+   "wider than the screen|“12K”": "QA-001 (not a defect: the Recent sales strip scrolls sideways by design; the check freezes it mid-scroll)"
   },
   "card-long-name-phone": {
-   "wider than the screen|“12K”": "QA-001"
+   "wider than the screen|“12K”": "QA-001 (not a defect: the Recent sales strip scrolls sideways by design; the check freezes it mid-scroll)"
   },
   "card-long-name-narrow": {
-   "wider than the screen|“12K”": "QA-001"
+   "wider than the screen|“12K”": "QA-001 (not a defect: the Recent sales strip scrolls sideways by design; the check freezes it mid-scroll)"
   },
   "card-huge-price-phone": {
-   "wider than the screen|“12K”": "QA-001"
+   "wider than the screen|“12K”": "QA-001 (not a defect: the Recent sales strip scrolls sideways by design; the check freezes it mid-scroll)"
   },
   "card-tiny-price-phone": {
-   "wider than the screen|“12K”": "QA-001"
+   "wider than the screen|“12K”": "QA-001 (not a defect: the Recent sales strip scrolls sideways by design; the check freezes it mid-scroll)"
   },
   "search-results-phone": {
-   "wider than the screen|“12K”": "QA-001"
+   "wider than the screen|“12K”": "QA-001 (not a defect: the Recent sales strip scrolls sideways by design; the check freezes it mid-scroll)"
   },
   "search-nothing-phone": {
-   "wider than the screen|“12K”": "QA-001"
+   "wider than the screen|“12K”": "QA-001 (not a defect: the Recent sales strip scrolls sideways by design; the check freezes it mid-scroll)"
   }
  }
 }

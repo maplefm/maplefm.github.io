@@ -35,12 +35,13 @@
   function readHash() {
     var q = new URLSearchParams(location.hash.slice(1));
     if (q.get("cls")) S.cls = q.get("cls"); if (q.get("lv")) S.lv = Math.max(1, Math.min(200, +q.get("lv") || 1));
-    ["world", "preset", "island", "obj", "concept", "tab", "build", "model"].forEach(function (k) { if (q.get(k)) S[k] = q.get(k); });
+    ["world", "preset", "island", "obj", "concept", "tab", "build", "model", "exp", "stars"].forEach(function (k) { if (q.get(k)) S[k] = q.get(k); });
+    if (S.world) S.world = /^zenith$/i.test(S.world) ? "Zenith" : "Windia";   // a link may spell the world in lower case
     if (q.get("target")) S.target = +q.get("target"); if (q.get("open")) S.open = q.get("open"); if (q.get("mesos") != null && q.get("mesos") !== "") S.mesos = Math.max(0, +q.get("mesos") || 0);
   }
   function writeHash() {
     var q = new URLSearchParams({ cls: S.cls, lv: S.lv, world: S.world, obj: S.obj, concept: S.concept, tab: S.tab });
-    if (S.cls === "Beginner") q.set("island", S.island); if (S.preset !== "typical") q.set("preset", S.preset); if (S.build) q.set("build", S.build); if (S.model) q.set("model", S.model); if (S.mesos != null) q.set("mesos", S.mesos);
+    if (S.cls === "Beginner") q.set("island", S.island); if (S.preset !== "typical") q.set("preset", S.preset); if (S.build) q.set("build", S.build); if (S.model) q.set("model", S.model); if (S.exp) q.set("exp", S.exp); if (S.stars) q.set("stars", S.stars); if (S.mesos != null) q.set("mesos", S.mesos);
     if (S.tab === "plan") q.set("target", S.target);
     history.replaceState(null, "", "#" + q.toString());
   }
@@ -324,7 +325,7 @@
     if (su && su.hp) {
       if (su.hp.per_hr != null) parts.push("≈" + fmt(su.hp.per_hr) + " " + (su.hp.item || "HP potion") + (Math.round(su.hp.per_hr) === 1 ? "" : "s") + (su.hp.mesos_hr != null ? " (≈" + short(su.hp.mesos_hr) + ")" : " (price not available)"));
       if (su.mp && su.mp.per_hr) parts.push((su.mp.upper_bound ? "up to " : "") + "≈" + fmt(su.mp.per_hr) + " " + (su.mp.item || "MP potion") + (Math.round(su.mp.per_hr) === 1 ? "" : "s") + (su.mp.mesos_hr != null ? " (≈" + short(su.mp.mesos_hr) + ")" : " (price not available)"));
-      if (su.ammo && su.ammo.per_hr) parts.push("≈" + fmt(su.ammo.per_hr) + " " + (su.ammo.item || "ammunition") + (su.ammo.mesos_hr != null ? " (≈" + short(su.ammo.mesos_hr) + ")" : " (price not available)"));
+      if (su.ammo && su.ammo.per_hr) parts.push("≈" + fmt(su.ammo.per_hr) + " " + (su.ammo.item || "ammunition") + (su.ammo.mesos_hr != null ? " (≈" + short(su.ammo.mesos_hr) + (su.ammo.basis === "recharge" ? " to recharge" : "") + ")" : " (price not available)"));
       if (su.restock && su.restock.mesos_hr) parts.push("return scrolls ≈" + short(su.restock.mesos_hr));
       return parts.join(" + ");
     }
@@ -372,7 +373,7 @@
     var sp = splitByEvidence(list, S.obj);
     if (!sp.ok.length) { cantRank(box, list, sp); renderList(box, [], list, ""); return; }
     var top = sp.ok[0], mh = top.mesos_hr;
-    var hero = el("section", "card hero"); hero.setAttribute("aria-labelledby", "best-h");
+    var hero = el("section", "card hero"); hero.setAttribute("aria-labelledby", "best-h"); hero.dataset.map = top.name;
     hero.appendChild(el("div", "kick", "Best for you · " + OBJ[S.obj].name));
     var h2 = el("h2", null, top.name); h2.id = "best-h"; hero.appendChild(h2);
     var sub = el("div", "where"); sub.appendChild(document.createTextNode(top.region + (top.near_town ? " · nearest town " + top.near_town : ""))); hero.appendChild(sub);
@@ -381,10 +382,13 @@
     var need = MODEL.expToNext ? MODEL.expToNext(S.lv) : null, hrs = need != null && top.exp_hr.sustainable ? need * (1 - S.exppct / 100) / top.exp_hr.sustainable : null;
     function kpi(label, node, note) { var c = el("div", "kpi"); c.appendChild(el("small", null, label)); var n = el("div", "num"); n.appendChild(node); c.appendChild(n); if (note) c.appendChild(el("span", "kn", note)); k.appendChild(c); }
     kpi("EXP an hour", estN(top.exp_hr.sustainable), top.exp_hr.conservative != null ? "≈" + short(top.exp_hr.conservative) + " if others share the map" : null);
-    kpi("Profit an hour", mh.net != null ? estN(mh.net, null, "meso") : unk("Too few of these monsters have a known meso drop"), mh.net != null ? "after potions; rare drops not counted" : mh.net_status === "costs_incomplete" ? "a supply here has no price yet" : mh.net_status === "income_and_costs_incomplete" ? "income and a supply price aren't known" : "too few known meso drops here");
+    var wr = mh.with_reported || null, wrNet = wr && wr.net != null && (mh.net == null || Math.round(wr.net) !== Math.round(mh.net)) ? wr.net : null;
+    kpi("Profit an hour", mh.net != null ? estN(mh.net, null, "meso") : unk("Too few of these monsters have a measured meso drop"), (mh.net != null ? "after potions; rare drops not counted" : mh.net_status === "costs_incomplete" ? "a supply here has no price yet" : mh.net_status === "income_and_costs_incomplete" ? "income and a supply price aren't known" : "too few measured meso drops here") +
+      (wrNet != null ? ". ≈" + short(wrNet) + " if players' reported meso drops are right (unconfirmed)" : ""));
     var su0 = top.supplies || {}, potM = su0.hp ? (su0.hp.mesos_hr != null ? su0.hp.mesos_hr : 0) + ((su0.mp || {}).mesos_hr || 0) : (mh.total_cost != null ? mh.total_cost : mh.hp_cost);
     kpi("Potions an hour", top.pots_hr != null ? estN(top.pots_hr, " " + potName(top, Math.round(top.pots_hr))) : unk(), (potM != null ? "≈" + short(potM) + " mesos" + (top.mp_pots_hr ? " with " + (top.mp_upper_bound ? "up to " : "") + "≈" + fmt(top.mp_pots_hr) + " " + (top.mp_pot_name || "MP potion") + (Math.round(top.mp_pots_hr) === 1 ? "" : "s") : "") : null));
-    kpi("Time to next level", hrs != null ? estN(hrs) : unk("We don't have the official EXP table yet"), hrs != null ? null : "needs the official EXP table");
+    var xs = MODEL.expStatus ? MODEL.expStatus(S.lv) : null;
+    kpi("Time to next level", hrs != null ? estN(hrs, " h") : unk("We don't have an EXP table for this level yet"), hrs != null ? (xs === "PROVISIONAL_UNVERIFIED" ? "estimate; the EXP this level needs is still unverified" : "estimate; EXP per level not yet confirmed in game") : "needs the official EXP table");
     var th = spawnThumb(top); if (th) k.appendChild(th);
     hero.appendChild(k);
 
@@ -421,6 +425,7 @@
       money.appendChild(el("p", "note", "Potion use is a rough estimate, not yet measured in play: it assumes " + (tch.monster ? mobName(tch.monster) : "a monster") + " touches you on " + pct(tch.touch_rate) + " of kills" + (tch.hit_chance != null ? ", landing " + pct(tch.hit_chance) + " of the time" : "") + (tch.damage_per_touch != null ? " for about " + fmt(tch.damage_per_touch) + " damage" : "") + (hpl && top.kills_hr ? " (about " + fmt(hpl / top.kills_hr) + " HP per kill)" : "") + ". Every " + (tch.class_family || "job in this family") + " gets the same rate, ranged or melee, until someone records a real session." + (top.mp_upper_bound ? " MP is an upper limit because natural MP recovery isn't counted." : "")));
     } else if (hpl && top.kills_hr) { var spend = (top.supplies && top.supplies.hp ? (top.supplies.hp.mesos_hr || 0) + ((top.supplies.mp || {}).mesos_hr || 0) : mh.hp_cost), inc2 = mh.liquid != null ? mh.liquid : mh.counted_income;
       money.appendChild(el("p", "note", "Potion use is a rough estimate, not yet measured in play: it assumes you lose about " + fmt(hpl / top.kills_hr) + " HP per kill (≈" + short(hpl) + " HP an hour)" + (top.mp_upper_bound ? ", and MP is an upper limit because natural MP recovery isn't counted" : "") + "." + (spend != null && inc2 != null && spend > inc2 ? " At that rate potions cost more than the income we can count here." : ""))); }
+    if (wr && wr.reported_meso_hr) money.appendChild(el("p", "note reported", "Reported, not measured: players have reported meso drops for monsters here that nobody has measured. Counting them adds ≈" + short(wr.reported_meso_hr) + " an hour" + (wr.net != null ? ", for ≈" + short(wr.net) + " profit an hour" : "") + (wr.reported_share_of_liquid != null ? " (" + pct(wr.reported_share_of_liquid) + " of that income rests on the reports)" : "") + ". The profit above leaves them out."));
     if (mh.rare_expected) money.appendChild(el("p", "note", "Lucky drops could add ≈" + short(mh.rare_expected) + " an hour on average, but most hours drop none, so they're not in the profit."));
     if (top.start_capital == null && top.supplies) {
       var miss = ["hp", "mp", "ammo"].map(function (k) { return top.supplies[k]; }).filter(function (x) { return x && x.per_hr && x.mesos_hr == null; }).map(function (x) { return x.item; });
@@ -528,6 +533,7 @@
     var main = MODEL.plan(ch, S.target, S.obj);
     if (main.status === "invalid_input" || main.status === "unsupported_level") { card.appendChild(el("div", "warnbox", main.route_status === "invalid_advancement" ? "That job path isn't possible: " + (main.invalid || []).join("; ") + "." : "Check your entries: " + (main.invalid || [main.reason]).join("; ") + ".")); v.appendChild(card); return; }
     var to = MODEL.expToNext ? MODEL.expToNext(S.lv) : null;
+    if (to != null) card.appendChild(el("p", "note", "Hours are estimates: the EXP each level needs comes from a table players publish, not yet confirmed in game" + (S.target > 89 ? ", and the values for levels 90 to 99 are still unverified" : "") + "."));
     if (to == null && main.route_status !== "insufficient_game_data") card.appendChild(el("div", "warnbox", "We can't show hours yet: we're still confirming how much EXP each level needs. Until then this plan shows where to train and what each stop gives an hour, not how long each stop takes."));
     // money along the route: the model buys supplies before it earns, so a route you can't pay for stops being a plan
     var inf = main.infeasible, rt = main.route_type, rs3 = main.route_status, stop = main.stopped_at;
@@ -544,6 +550,7 @@
       ib.appendChild(document.createTextNode((inf.at_hours ? "You'd run out of potion money after about " + inf.at_hours + " hours. " : "You'd have " + short(inf.available) + " mesos, ") + (inf.minimum_to_start ? "and the cheapest map to start, " + inf.minimum_to_start.map_key + ", needs ≈" + short(inf.minimum_to_start.mesos) + " for supplies. " : inf.minimum_funding != null ? "and you need at least ≈" + short(inf.minimum_funding) + ". " : "") + "Stops after this point are shown for illustration only, with no money figures."));
       card.appendChild(ib);
     } else if (rt === "unfunded_unchecked") card.appendChild(el("p", "note unchecked", "This route isn't checked against your mesos yet, so it shows where to train but not whether you can pay for it. Enter your mesos under More to check each stop."));
+    else if (rt === "executable") { var endM = main.end_mesos != null ? main.end_mesos : ((main.steps || []).slice(-1)[0] || {}).mesos_at_end; card.appendChild(el("p", "note payable", "You can pay to start this route and keep buying potions all the way" + (endM != null ? ", ending with ≈" + short(endM) + " mesos" : "") + ". These are estimates from the training model.")); }
     else if (rt === "executable_with_unknown_money") card.appendChild(el("p", "note payable", "You can pay to start this route. Mesos after each stop " + (to == null ? "aren't available yet, because they need the hours each stop takes." : "are a floor (at least this much) or not available where we can't count all the income.")));
     var t = el("table", "seg-t"), h = el("tr");
     ["Levels", "Train at", "Job", "EXP/h", "Profit/h", "Mesos after", "Time here"].forEach(function (x) { h.appendChild(el("th", null, x)); }); t.appendChild(h);
@@ -670,7 +677,9 @@
     // thread 04's model by default; #model=standin shows the stand-in (today's production formulas) for comparison
     var useStandIn = S.model === "standin" || !(window.TrainReal && window.TrainModel);
     var maker = useStandIn ? window.TrainStandIn : window.TrainReal;
-    MODEL = maker.create(d); if (!MODEL.world) MODEL.world = d.world;
+    // #exp=off runs the model without thread 04's EXP table, as before Cycle 4 (to compare, and to keep that path checked)
+    // #stars=off leaves out thread 04's star recharge prices (a claw user's ammunition is then unpriced, as before Cycle 4)
+    MODEL = maker.create(Object.assign({}, d, S.exp === "off" ? { expTable: null } : {}, S.stars === "off" ? { starRecharge: {} } : {})); if (!MODEL.world) MODEL.world = d.world;
     $("modelname").textContent = useStandIn ? "today's site formulas" : "new training model " + (MODEL.version || "");
     if (!useStandIn) { var ps = $("preset"); ps.options[1].text = "Low-budget starter"; ps.options[2].text = "Well-equipped"; ps.options[3].text = "Custom (your stats: not in this prototype)"; }
     go();
