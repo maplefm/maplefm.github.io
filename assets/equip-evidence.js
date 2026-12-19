@@ -27,10 +27,17 @@
   var STATS = PRIMARY.concat(["WDEF", "MDEF", "HP", "MP"]);
   var STAT_ONLY = "stat only: other stats, slots left and condition may differ";
 
+  // the SAME rule as tools/equipprice/engine.py norm_seller: NFKC, lowercase, sharp s as ss, final sigma as sigma,
+  // then this explicit list of spaces
+  // (JS's \s and Python's str.split() disagree on some characters, so neither is used)
+  var SPACES = /[\t\n\v\f\r \x1c-\x1f\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+/g;
+  var PLACEHOLDER_SELLERS = ["unknown", "n/a", "na", "none", "null", "nil", "undefined", "nan", "anonymous", "unk"];
   function normSeller(s) {
     if (typeof s !== "string") return null;
-    var n = s.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
-    return n || null;
+    var n = s.normalize("NFKC").toLowerCase().replace(/\u00df/g, "ss").replace(/\u03c2/g, "\u03c3").replace(SPACES, " ").replace(/^ +| +$/g, "");
+    // a placeholder is not a person: no letter or digit at all ("?", "-", "..."), or a word that means "no name"
+    if (!/[\p{L}\p{N}]/u.test(n) || PLACEHOLDER_SELLERS.indexOf(n) >= 0) return null;
+    return n;
   }
   // a whole number in [lo, hi] (5.0 counts as 5); anything else is null
   function int(v, lo, hi) {

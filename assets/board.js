@@ -3132,10 +3132,11 @@
       // magic attack goes up 4 a success on gloves (Blue Arten: 4, 8, 12, 16, 20 for 1 to 5 passed, read by many
       // scanners), so it gets 5 a slot of room; attack keeps 3 (Nov 29 2026)
       var gain = category(l.i) !== "Weapons" && !b.ATT && !b.MATT ? (x.ATT || 0) + (x.MATT || 0) * 3 / 5 : 0;
-      // set aside: more slots left than the item has, or more scrolled attack than 4 a used slot (the most one glove
-      // pass gives, Chaos +4; 5 a slot for magic attack) could explain: a 30 ATT Work Glove can't exist
-      var gain4 = category(l.i) !== "Weapons" && !b.ATT && !b.MATT ? (x.ATT || 0) + (x.MATT || 0) * 4 / 5 : 0;
-      if (x.SLOTS > b.SLOTS || (b.SLOTS - x.SLOTS) * 4 < gain4) { l.xbad = Object.assign({ _why: "slots" }, x); l.x = null; }
+      // set aside: more slots left than the item has, or more scrolled attack than the best glove pass gives on every
+      // used slot (thread 04's verified table: ATT +4 a pass with Chaos, MATT +8): a 30 ATT Work Glove can't exist.
+      // Each line is checked on its own, so a real 40 MATT glove (5 used) is kept.
+      var used = b.SLOTS - x.SLOTS, arm = category(l.i) !== "Weapons" && !b.ATT && !b.MATT;
+      if (x.SLOTS > b.SLOTS || (arm && ((x.ATT || 0) > used * 4 || (x.MATT || 0) > used * 8))) { l.xbad = Object.assign({ _why: "slots" }, x); l.x = null; }
       else if ((b.SLOTS - x.SLOTS) * 3 < gain) l.xchk = "slots";
     });
   }
@@ -7222,7 +7223,7 @@
   // a stat or Advanced is opened, so the board's first load never carries it
   var ADVV = "0817a69d", ADV_P = null;
   // the equipment view: assets/equip-view.js with its evidence rules and registry, fetched the first time an equip opens
-  var EQV = "cb738472", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
+  var EQV = "6be6a0f5", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   function eqLoad() {
     if (window.FMEQ) return Promise.resolve(window.FMEQ);
     if (EQ_P) return EQ_P;
