@@ -25,7 +25,10 @@ const MAG = [["Snail Shell", 12], ["Blue Snail Shell", 99], ["Mushroom Spore", 9
   ["Fairy's Tentacle", 2500000000]];
 const rowsW = [], rowsZ = [];
 MAG.forEach(([n, P], k) => {
-  for (let j = 0; j < 3; j++) rowsW.push(row(n, "SynSold" + k + "x" + j, P, 3 * 3600 + j * 5400, { so: true }));
+  // even items sell at their ask (boundary values on every figure); odd items sell 12% above it, so Cheapest now and
+  // Typical differ and a card that shows one in place of the other is caught
+  const S = k % 2 ? Math.round(P * 1.12) : P;
+  for (let j = 0; j < 3; j++) rowsW.push(row(n, "SynSold" + k + "x" + j, S, 3 * 3600 + j * 5400, { so: true }));
   rowsW.push(row(n, "SynAsk" + k + "a", P, 1800), row(n, "SynAsk" + k + "b", Math.round(P * 1.3), 1500));
 });
 // equipment: Work Gloves at exact attack values, each sold twice and listed once, plus a copy whose attack was not read
@@ -39,7 +42,10 @@ WG.forEach(([a, P, nSold]) => {
   rowsW.push(row("Work Gloves", "SynWG" + a + "up", P + 500, 1200, { x }));
 });
 rowsW.push(row("Work Gloves", "SynWGunread", 2100, 900, { x: { WDEF: 6 } }));
-rowsW.push(row("Work Gloves", "SynWGimpossible", 260000000, 900, { x: { ATT: 16, WDEF: 6, CRIT: 1, SLOTS: 0, UP: 5 } }));
+// 5 slots on gloves add at most 20 attack (Chaos scroll +4 each, verified scroll table, thread 04): 30 ATT is a misread;
+// 17 ATT is a real, rare Chaos-scrolled glove and must keep its stats
+rowsW.push(row("Work Gloves", "SynWGimpossible", 16000000, 900, { x: { ATT: 30, WDEF: 6, CRIT: 1, SLOTS: 0, UP: 5 } }));
+rowsW.push(row("Work Gloves", "SynWGchaos", 120000000, 900, { x: { ATT: 17, WDEF: 6, CRIT: 1, SLOTS: 0, UP: 5 } }));
 // the members' head start: Tablecloth sells for 100,000; a fresh ask at 40,000 is held from visitors for 10 minutes
 for (let j = 0; j < 4; j++) rowsW.push(row("Tablecloth", "SynTcSold" + j, 100000, 3 * 3600 + j * 3600, { so: true }));
 rowsW.push(row("Tablecloth", "SynTcFair", 98000, 1200), row("Tablecloth", "SynTcHeldDeal", 40000, 90));
@@ -75,9 +81,11 @@ async function card(p, n) {
   await p.evaluate((n) => { location.hash = "#item=" + encodeURIComponent(n); }, n);
   await p.waitForFunction((n) => { const ip = document.querySelector("#ip"); return ip && ip.dataset.item === n && ip.querySelector(".ih h3"); }, n, { timeout: 20000 });
   return p.evaluate((n) => {
+    // every piece of text with a space between, so "ATT 0" next to "5/5 used" never reads as "ATT 05/5"
+    const words = (e) => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), out = []; let t; while ((t = w.nextNode())) { const v = t.textContent.trim(); if (v) out.push(v); } return out.join(" "); };
     const ip = document.querySelector("#ip"), it = window.fmD().byName[n] || {};
     const hs = {}; ip.querySelectorAll(".hsv").forEach((d) => { const k = ((d.querySelector("dt") || {}).textContent || "").split("·")[0].trim(); const v = d.querySelector("dd .num"); if (k) hs[k] = v ? v.textContent.trim() : (d.querySelector("dd") || {}).textContent || ""; });
-    const lis = [...ip.querySelectorAll(".lbuy .li")].filter((e) => !e.classList.contains("ncnote") && !e.classList.contains("lmore")).map((e) => ({ p: ((e.querySelector(".p") || {}).textContent || "").trim(), shop: ((e.querySelector(".lshop") || {}).textContent || "").trim(), tag: ((e.querySelector(".pbtag") || {}).textContent || "").trim(), xs: ((e.querySelector(".xs") || {}).textContent || "").trim(), all: e.innerText.replace(/\s+/g, " ") }));
+    const lis = [...ip.querySelectorAll(".lbuy .li")].filter((e) => !e.classList.contains("ncnote") && !e.classList.contains("lmore")).map((e) => ({ p: ((e.querySelector(".p") || {}).textContent || "").trim(), shop: ((e.querySelector(".lshop") || {}).textContent || "").trim(), tag: ((e.querySelector(".pbtag") || {}).textContent || "").trim(), xs: ((e.querySelector(".xs") || {}).textContent || "").trim(), all: words(e) }));
     const poly = ip.querySelector("svg polyline");
     return { hs, lis, typ: it.typ || null, bestU: it.bestL ? it.bestL.u : null, bestS: it.bestL ? it.bestL.s : null, last: it.lastSale ? it.lastSale.u || it.lastSale.p : null,
       daily: (it.daily || []).length, chartPts: poly ? poly.getAttribute("points").trim().split(/\s+/).length : 0, body: document.body.innerText };
@@ -138,9 +146,11 @@ async function boardRow(p, n) {
   for (const [a] of WG.filter(([a]) => a > 0)) { const l = wg.lis.find((x) => x.shop.includes("SynWG" + a + "up") || x.all.includes("SynWG" + a + "up")); if (!l || !new RegExp("(^|\\D)" + a + " ATT\\b").test(l.tag + " " + l.xs) || !new RegExp("ATT " + a + "\\b").test(l.xs)) statBad.push([a, l ? [l.tag, l.xs] : "no row"]); }
   ok("x7 listing details: each copy shows its own exact attack, 2 to 15 ATT", statBad.length === 0, statBad);
   const imp = wg.lis.find((x) => x.all.includes("SynWGimpossible"));
-  ok("x7b listing details: an impossible 16 ATT read (5 slots give at most 15) is flagged to check, not tagged 16 ATT", !!imp && !/16 ATT/.test(imp.tag) && /NOT READ|CHECK|HOVER|\?/i.test(imp.all), imp ? imp.all.slice(0, 120) : "impossible copy not listed");
+  ok("x7b listing details: an impossible 30 ATT read (5 glove slots add at most 20) is never shown or priced as 30 ATT", !!imp && !/\b30 ATT\b|\bATT 30\b/.test(imp.all) && !/30 ATT/.test(imp.tag), imp ? imp.all.slice(0, 120) : "impossible copy not listed");
+  const ch = wg.lis.find((x) => x.all.includes("SynWGchaos"));
+  ok("x7c listing details: a real 17 ATT Chaos-scrolled glove (5 slots, +4 a scroll) keeps its stats", !!ch && /\b17 ATT\b|\bATT 17\b/.test(ch.all), ch ? ch.all.slice(0, 120) : "17 ATT copy not listed");
   const ur = wg.lis.find((x) => x.all.includes("SynWGunread"));
-  ok("x8 listing details: a copy whose attack wasn't read never shows 0 ATT", !!ur && !/\b0 ATT\b/.test(ur.all), ur ? ur.all.slice(0, 120) : "unread copy not listed");
+  ok("x8 listing details: a copy whose attack wasn't read never shows 0 ATT", !!ur && !/\b0 ATT\b|\bATT 0\b/.test(ur.all), ur ? ur.all.slice(0, 120) : "unread copy not listed");
   await card(C.p, "Work Gloves"); const pb = await pbs(C.p); out.items["Work Gloves"].pbs = pb;
   const has = (list, v) => !!list && list.some((s) => s === v + " ATT" || s.startsWith(v + " ATT"));
   const missS = WG.filter(([a, , n]) => a > 0 && n > 0 && !has(pb && pb.sold, a)).map(([a]) => a), missL = WG.filter(([a]) => a > 0 && !has(pb && pb.listed, a)).map(([a]) => a);

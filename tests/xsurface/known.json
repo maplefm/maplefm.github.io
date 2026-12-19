@@ -1,4 +1,5 @@
 {
  "x7": "Work Gloves 10+ ATT listed copies are set aside (more than 4x the merged '+4 or more' grade), so their rows lose the stat tag. Owner finding Cycle 5, fix = K1/K2 exact-stat pricing (release candidate, not on main).",
- "x9b": "Price by stat 'Where to buy' has no box for 10, 11, 12 or 15 ATT for the same reason. K1/K2."
+ "x9b": "Price by stat 'Where to buy' has no box for 10, 11, 12 or 15 ATT for the same reason. K1/K2.",
+ "x7c": "assets/board.js (about line 3131) drops the stats of any glove whose attack is more than 3 a used slot, so legitimate 16 to 20 ATT Chaos-scrolled gloves (+4 a scroll, thread 04's verified scroll table) show as 'scrolled? hover it' with no stats and are left out of Price by stat. Found Cycle 6 (thread 02); sent to threads 01 and 04."
 }

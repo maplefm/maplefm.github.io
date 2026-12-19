@@ -7,7 +7,8 @@
 //   - Cloudflare's cache: an in-memory map.
 // Every outside request is answered 404 and recorded in rig.outside, so a test can prove nothing left the process.
 // Archive or live-branch files the scenario did not supply are answered 404 locally and listed in rig.missing.
-// The clock is the rig's own (rig.clock), so module-level caches in the Worker can be stepped past between scenarios.
+// The clock is the rig's own (rig.clock, real speed from a chosen start), so module-level caches in the Worker can be
+// stepped past between scenarios with rig.step(seconds).
 //
 // Accounts are made up: ids 9000000000000000xx, names "Synthetic ...". A real account id, name or token never enters.
 //
@@ -48,7 +49,8 @@ export async function token(id, secret = SECRET, exp) {
 
 let n = 0;
 export async function makeRig(o = {}) {
-  const clock = { now: o.now || REAL_NOW() };
+  // the rig's clock runs at real speed from o.now (so Playwright's own timers, which share this process, keep working)
+  const clock = { off: o.now ? o.now - REAL_NOW() : 0, get now() { return REAL_NOW() + this.off; } };
   Date.now = () => clock.now;
   const files = new Map(), live = new Map(), outside = [], missing = [];
   for (const [k, v] of Object.entries(o.archive || {})) files.set(k, typeof v === "string" ? v : JSON.stringify(v));
@@ -100,7 +102,7 @@ export async function makeRig(o = {}) {
     setArchive(path, v) { files.set(path, typeof v === "string" ? v : JSON.stringify(v)); SHA = sha(); },
     setLive(path, v) { live.set(path, typeof v === "string" ? v : JSON.stringify(v)); },
     // step the clock past every module-level cache in the Worker (the fast lane's 60 s list, 10 s copies, 60 s typicals)
-    step(s = 120) { clock.now += s * 1000; },
+    step(s = 120) { clock.off += s * 1000; },
     restore() { Date.now = REAL_NOW; },
     // a Playwright context whose requests to api.maplefm.gg are answered by this Worker as the given synthetic account
     async routeBrowser(context, who) {
