@@ -105,3 +105,5 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .key dd.knote{margin:3px 0 0;font-weight:400;font-size:.74rem;color:var(--muted);line-height:1.3}
 .dk{font-size:.78rem;font-weight:600;color:var(--muted);margin-right:.35rem;white-space:nowrap}
 td .unk{color:var(--muted)}
+
+.c-review{background:#fff4d6;color:#7a5200;border-color:#f0d58a}

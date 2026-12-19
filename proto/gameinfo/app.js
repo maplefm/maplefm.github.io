@@ -36,11 +36,11 @@
     map: [["in_region", "out", "Region", ""], ["spawns_on", "in", "Monsters", "count"], ["npc_on", "in", "NPCs", "role"], ["shop_on", "in", "Shops", ""], ["sells", "out", "Sold here", "price"],
       ["portal", "out", "Leads to", "kind"], ["portal", "in", "Reached from", "kind"], ["transport", "out", "Travel from here", "fare"], ["transport", "in", "Travel to here", "fare"]],
     quest: [["quest_starts_at", "out", "Starts with", "area"], ["quest_prerequisite", "out", "Do these first", ""], ["quest_prerequisite", "in", "Unlocks", ""],
-      ["quest_requires_item", "out", "Bring", "qty"], ["quest_requires_kill", "out", "Hunt", "qty"], ["quest_rewards", "out", "Rewards", "qty"]],
+      ["quest_requires_item", "out", "Bring", "qty"], ["quest_requires_kill", "out", "Hunt", "qty"], ["quest_rewards", "out", "Rewards", "qty"], ["advancement_quest", "in", "Job advancement for", ""]],
     npc: [["npc_on", "out", "Where to find", "role"], ["shop_on", "out", "Runs a shop in", ""], ["sells", "out", "Sells", "price"], ["quest_starts_at", "in", "Gives quests", ""]],
     recipe: [["recipe_makes", "out", "Makes", ""], ["recipe_uses", "out", "Ingredients", "qty"]],
     region: [["in_region", "in", "Maps", ""]],
-    "class": [["advances_to", "in", "Comes from", "min_level"], ["advances_to", "out", "Advances to", "min_level"], ["teaches", "out", "Skills", ""]],
+    "class": [["advances_to", "in", "Comes from", "min_level"], ["advances_to", "out", "Advances to", "min_level"], ["advancement_quest", "out", "Job advancement quest", ""], ["teaches", "out", "Skills", ""]],
     skill: [["teaches", "in", "Class", ""]],
     patch: [["changed", "out", "What it changed", "attr"], ["added", "out", "What it added", ""]]
   };
@@ -53,6 +53,8 @@
   function href(k) { var i = k.indexOf(":"); return "#/" + k.slice(0, i) + "/" + k.slice(i + 1); }
   function name(k) { var e = GI.get(k); return e ? e.n : k; }
   function a(k) { return '<a href="' + href(k) + '">' + esc(name(k)) + "</a>"; }
+  // a fact the database marks for review: newer evidence is being checked, so the value is shown but not as settled
+  function rv(f) { return f && f.flags && f.flags.indexOf("review") >= 0 ? ' <span class="c c-review" title="Newer evidence about this value is being checked">being rechecked</span>' : ""; }
   function tag(conf) { var c = GI.CONF[conf]; if (!c || !c.mark) return ""; return ' <span class="c c-' + conf + '" title="' + esc(c.tip) + '">' + esc(c.say) + "</span>"; }
 
   // ---- values, written for players. Unknown is never 0.
@@ -154,7 +156,7 @@
   function keyTiles(e) {
     var ks = (KEY[e.t] || []).filter(function (k) { return e.f[k]; });
     if (!ks.length) return "";
-    return '<dl class="keys">' + ks.map(function (k) { var f = GI.fact(e, k); return '<div class="key"><dt>' + esc(LABEL[k] || k) + "</dt><dd>" + val(k, f) + tag(f.conf) + "</dd>" + (f.note && (f.conf !== "VERIFIED" || k === "in_game_files") ? '<dd class="knote">' + esc(f.note) + "</dd>" : "") + "</div>"; }).join("") + "</dl>";
+    return '<dl class="keys">' + ks.map(function (k) { var f = GI.fact(e, k); return '<div class="key"><dt>' + esc(LABEL[k] || k) + "</dt><dd>" + val(k, f) + tag(f.conf) + rv(f) + "</dd>" + (f.note && (f.conf !== "VERIFIED" || k === "in_game_files") ? '<dd class="knote">' + esc(f.note) + "</dd>" : "") + "</div>"; }).join("") + "</dl>";
   }
   function section(e, s, open) {
     var ls = s[1] === "out" ? GI.out(e.k, s[0]) : GI.inc(e.k, s[0]);
@@ -170,7 +172,7 @@
       return "<tr" + (i >= cap ? ' class="xtra" hidden' : "") + "><td>" + a(r[0]) + ' <small class="kind-s">' + esc(other ? GI.TYPES[other.t].one : "") + (hint ? " · " + esc(hint) : "") + '</small></td><td class="n">' + detail(s[3], r[1]) + "</td></tr>"; }).join("") + "</tbody></table>" : "";
     if (more) body += '<button type="button" class="more" data-more>Show all ' + rows.length + "</button>";
     if (s[3] === "rate") { var nr = ok.filter(function (l) { return l.a.rate_pct == null || l.a.rate_status === "unknown"; }).length;
-      if (nr) body = '<p class="note">' + (ok.length - nr) + " of " + ok.length + " drops have a measured rate. The other " + nr + " are known to drop, but nobody has published how often, so money estimates count them as nothing.</p>" + body; }
+      if (nr) body = '<p class="note">' + (nr === ok.length ? (nr === 1 ? "This drop has" : "None of these " + nr + " drops have") + " a measured rate: " + (nr === 1 ? "it is" : "they are") + " known to drop, but nobody has published how often" : (ok.length - nr) + " of " + ok.length + " drops have a measured rate. The other " + (nr === 1 ? "one is" : nr + " are") + " known to drop, but nobody has published how often") + ", so money estimates count " + (nr === 1 ? "it" : "them") + " as nothing.</p>" + body; }
     var id = "s-" + s[0] + "-" + s[1];
     return '<details class="sec" id="' + id + '"' + (open ? " open" : "") + '><summary><span>' + esc(s[2]) + '</span><span class="n">' + ok.length + "</span></summary><div class=\"body\">" + body + "</div></details>";
   }
@@ -179,9 +181,9 @@
     var arr = ks.filter(function (k) { return Array.isArray(e.f[k][0]); }), flat = ks.filter(function (k) { return !Array.isArray(e.f[k][0]); });
     var max = arr.reduce(function (m, k) { return Math.max(m, e.f[k][0].length); }, 0);
     var html = "";
-    if (flat.length) html += '<table class="facts"><tbody>' + flat.map(function (k) { var f = GI.fact(e, k); return "<tr><td>" + esc(LVL[k] || k) + "</td><td>" + val(k, f) + tag(f.conf) + "</td></tr>"; }).join("") + "</tbody></table>";
+    if (flat.length) html += '<table class="facts"><tbody>' + flat.map(function (k) { var f = GI.fact(e, k); return "<tr><td>" + esc(LVL[k] || k) + "</td><td>" + val(k, f) + tag(f.conf) + rv(f) + "</td></tr>"; }).join("") + "</tbody></table>";
     if (arr.length) {
-      html += '<div class="lvtable" tabindex="0" role="region" aria-label="Values for each skill level"><table><thead><tr><th>Skill level</th>' + arr.map(function (k) { var f = GI.fact(e, k); return '<th class="n">' + esc(LVL[k] || k) + tag(f.conf) + "</th>"; }).join("") + "</tr></thead><tbody>";
+      html += '<div class="lvtable" tabindex="0" role="region" aria-label="Values for each skill level"><table><thead><tr><th>Skill level</th>' + arr.map(function (k) { var f = GI.fact(e, k); return '<th class="n">' + esc(LVL[k] || k) + tag(f.conf) + rv(f) + "</th>"; }).join("") + "</tr></thead><tbody>";
       for (var i = 0; i < max; i++) html += "<tr><td>" + (i + 1) + "</td>" + arr.map(function (k) { var v = e.f[k][0][i]; return '<td class="n">' + (v == null ? "—" : num(v)) + "</td>"; }).join("") + "</tr>";
       html += "</tbody></table></div>";
     }
@@ -209,7 +211,7 @@
     return '<details class="sec" id="all-facts"><summary><span>Every fact and its source</span><span class="n">' + fs.length + '</span></summary><div class="body lvtable" tabindex="0" role="region" aria-label="Every fact on this page with its source"><table><thead><tr><th>Fact</th><th>Value</th><th>How sure</th><th>Source</th><th>Version</th></tr></thead><tbody>' +
       fs.map(function (f) { var s = src[f.src] || { name: f.src };
         var v = Array.isArray(f.v) && f.v.length > 6 && f.conf !== "CONFLICTING" ? f.v.length + " values (see Per level)" : val(f.key, f);
-        return "<tr><td>" + esc(LABEL[f.key] || LVL[f.key] || f.key) + "</td><td>" + v + (f.note ? '<br><small>' + esc(f.note) + "</small>" : "") + "</td><td>" + esc(GI.CONF[f.conf].say) + " <small>(" + f.conf.toLowerCase() + ")</small></td><td>" + esc(s.name) +
+        return "<tr><td>" + esc(LABEL[f.key] || LVL[f.key] || f.key) + "</td><td>" + v + (f.note ? '<br><small>' + esc(f.note) + "</small>" : "") + "</td><td>" + esc(GI.CONF[f.conf].say) + " <small>(" + f.conf.toLowerCase() + ")</small>" + rv(f) + "</td><td>" + esc(s.name) +
           (s.approval && s.approval !== "approved" ? " <small>(" + esc(s.approval) + ")</small>" : "") + "</td><td>" + esc(f.ver) + (f.vs === "carried-forward" ? " <small>read before " + esc(GI.from().newest_patch) + ", no change announced</small>" : "") + "</td></tr>"; }).join("") +
       "</tbody></table></div></details>";
   }
@@ -245,7 +247,7 @@
   function otherFacts(e) {
     var keys = Object.keys(e.f).filter(function (k) { return k.indexOf("lv.") !== 0 && (KEY[e.t] || []).indexOf(k) < 0 && k !== "description" && k !== "update_status" && k !== "elem"; });
     if (!keys.length) return "";
-    return '<details class="sec" open><summary><span>Details</span></summary><div class="body"><table class="facts"><tbody>' + keys.map(function (k) { var f = GI.fact(e, k); return "<tr><td>" + esc(LABEL[k] || k) + "</td><td>" + val(k, f) + tag(f.conf) + (f.note && f.conf !== "VERIFIED" ? '<br><small>' + esc(f.note) + "</small>" : "") + "</td></tr>"; }).join("") + "</tbody></table></div></details>";
+    return '<details class="sec" open><summary><span>Details</span></summary><div class="body"><table class="facts"><tbody>' + keys.map(function (k) { var f = GI.fact(e, k); return "<tr><td>" + esc(LABEL[k] || k) + "</td><td>" + val(k, f) + tag(f.conf) + rv(f) + (f.note && f.conf !== "VERIFIED" ? '<br><small>' + esc(f.note) + "</small>" : "") + "</td></tr>"; }).join("") + "</tbody></table></div></details>";
   }
   function browse(t, filter) {
     var T = GI.TYPES[t]; if (!T) return page("x:" + t);

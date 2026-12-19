@@ -19,10 +19,12 @@ const FAULTS = {
   F5: ["app.js", 'if (f.conf === "CONFLICTING" && Array.isArray(v)) return', 'if (false) return'],                                                                    // -> conflicts-shown
   F6: ["app.js", 'var up = GI.fact(e, "update_status"); if (up)', 'var up = GI.fact(e, "update_status"); if (false)'],                                              // -> outdated-banner
   F7: ["app.js", 'function href(k) { var i = k.indexOf(":"); return "#/" + k.slice(0, i) + "/" + k.slice(i + 1); }', 'function href(k) { var i = k.indexOf(":"); return "#/" + k.slice(0, i) + "/" + k.slice(i + 1).replace(/-/, "_"); }'], // -> links-resolve
-  F8: ["app.js", 'tag(f.conf) + "</dd>"', '"</dd>"']                                                                                                                    // -> labels-on-key-facts
+  F8: ["app.js", 'tag(f.conf) + rv(f) + "</dd>"', '"</dd>"'],
+  F9: ["app.js", 'function rv(f) { return f && f.flags', 'function rv(f) { return false && f.flags']                                                                                                                    // -> labels-on-key-facts
 };
 
 let fails = 0, passes = 0;
+let skips = 0;
 const ok = (name, cond, info) => { if (cond) { passes++; console.log("ok - " + name); } else { fails++; console.log("FAIL - " + name + (info ? ": " + info : "")); } };
 
 (async () => {
@@ -100,15 +102,27 @@ const ok = (name, cond, info) => { if (cond) { passes++; console.log("ok - " + n
   ok("unknown-not-zero (" + uz.n + " unknown facts on " + uz.pages + " pages)", uz.nbad === 0 && uz.n > 20, JSON.stringify(uz.bad));
 
   // conflicts-shown: an open conflict shows every value and the "Sources disagree" label, with no winner
-  const cf = await p.evaluate(async () => { const k = GI.keys().find(k => GI.facts(GI.get(k)).some(f => f.conf === "CONFLICTING" && Array.isArray(f.v)));
-    location.hash = "#/" + k.replace(":", "/"); await new Promise(res => setTimeout(res, 0)); const f = GI.facts(GI.get(k)).find(f => f.conf === "CONFLICTING");
-    const tile = [...document.querySelectorAll(".key, .facts tr")].find(x => /Sources disagree/.test(x.textContent)); return { k, n: f.v.length, text: tile ? tile.textContent : "", ors: tile ? (tile.textContent.match(/ or /g) || []).length : -1 }; });
-  ok("conflicts-shown (" + cf.k + ")", cf.ors === cf.n - 1 && cf.n > 1, JSON.stringify(cf));
+  const hasCf = await p.evaluate(() => GI.keys().some(k => GI.facts(GI.get(k)).some(f => f.conf === "CONFLICTING" && Array.isArray(f.v))));
+  if (!hasCf) { skips++; console.log("SKIP - conflicts-shown: this export has no open conflicts (the public layer leaves disputed values out); run on the full export to check it"); }
+  else {
+    const cf = await p.evaluate(async () => { const k = GI.keys().find(k => GI.facts(GI.get(k)).some(f => f.conf === "CONFLICTING" && Array.isArray(f.v)));
+        location.hash = "#/" + k.replace(":", "/"); await new Promise(res => setTimeout(res, 0)); const f = GI.facts(GI.get(k)).find(f => f.conf === "CONFLICTING");
+        const tile = [...document.querySelectorAll(".key, .facts tr")].find(x => /Sources disagree/.test(x.textContent)); return { k, n: f.v.length, text: tile ? tile.textContent : "", ors: tile ? (tile.textContent.match(/ or /g) || []).length : -1 }; });
+      ok("conflicts-shown (" + cf.k + ")", cf.ors === cf.n - 1 && cf.n > 1, JSON.stringify(cf));
+  }
 
   // outdated-banner: a skill whose last update could not be applied says so above its numbers
   await go(p, "#/skill/steal");
   const ob = await p.evaluate(() => { const b = document.querySelector(".banner"); return b ? b.textContent : ""; });
   ok("outdated-banner (Steal)", /Out of date/.test(ob) && /3\.0\.0/.test(ob), ob.slice(0, 120));
+
+  // review-shown: a value the database marks for review (newer evidence being checked) says so wherever it is shown
+  const rvw = await p.evaluate(async () => { const ks = GI.keys().filter(k => GI.facts(GI.get(k)).some(f => f.flags.indexOf("review") >= 0));
+    if (!ks.length) return { n: 0 }; const k = ks[0]; location.hash = "#/" + k.replace(":", "/"); await new Promise(res => setTimeout(res, 50));
+    const all = document.getElementById("all-facts"); if (all) all.open = true; const n = GI.facts(GI.get(k)).filter(f => f.flags.indexOf("review") >= 0).length;
+    return { k, pages: ks.length, n, shown: document.querySelectorAll("#all-facts .c-review").length }; });
+  if (!rvw.n) { skips++; console.log("SKIP - review-shown: no fact in this export is marked for review"); }
+  else ok("review-shown (" + rvw.k + ": " + rvw.n + " of its facts being rechecked; " + rvw.pages + " pages have one)", rvw.shown >= rvw.n, JSON.stringify(rvw));
 
   // labels-on-key-facts: every key fact that is not confirmed carries its plain label (Seen, Worked out, Unknown...)
   await go(p, "#/monster/snail");
@@ -166,6 +180,6 @@ const ok = (name, cond, info) => { if (cond) { passes++; console.log("ok - " + n
   }
   ok("no-script-errors", !p.errs.length, p.errs.slice(0, 3).join(" | "));
   await b.close();
-  console.log((fails ? "FAILED " : "all passed ") + passes + "/" + (passes + fails) + (FAULT ? " (fault " + FAULT + " planted)" : ""));
+  console.log((fails ? "FAILED " : "all passed ") + passes + "/" + (passes + fails) + (skips ? ", " + skips + " skipped" : "") + (FAULT ? " (fault " + FAULT + " planted)" : ""));
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.log("CRASH - " + e.message); process.exit(2); });

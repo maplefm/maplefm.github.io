@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-// Turns thread 06's canonical game database export (schema gamedb/0.1) into the page's record file, data/records.json.
+// Turns thread 06's game database export into the page's record file, data/records.json. It reads the public layer
+// (schema gamedb.public/1, Cycle 4: only sources cleared for public use, each with its credit) when present, else the
+// full Cycle 3 export (gamedb/0.x). A fact marked "review" (newer evidence being checked) keeps its value and is shown
+// as being rechecked.
 // Game facts, links, sources and confidence come from the export unchanged. Three layers are added on top and kept
 // apart, as the database design asks (game facts, market observations and calculations are separate):
 //   market  - public market summaries (after the members' hold), as OBSERVED facts with date and sample size
@@ -10,12 +13,20 @@
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
 const D = path.join(__dirname, "..", "data");
 // the public layer when thread 06 provides one (what a public page would get), else the single Cycle 3 export
-const PUB = path.join(D, "gamedb/gamedb-public.json.gz"), DBFILE = fs.existsSync(PUB) ? PUB : path.join(D, "gamedb/gamedb-current.json.gz");
+// GAMEDB_FILE=<path> reads another export (the full Cycle 3 one still holds open conflicts, which the public layer leaves out)
+const PUB = path.join(D, "gamedb/gamedb-public.json.gz"), DBFILE = process.env.GAMEDB_FILE || (fs.existsSync(PUB) ? PUB : path.join(D, "gamedb/gamedb-current.json.gz"));
 const db = JSON.parse(zlib.gunzipSync(fs.readFileSync(DBFILE)));
 const hist = zlib.gunzipSync(fs.readFileSync(path.join(D, "gamedb/history.jsonl.gz"))).toString().split("\n").filter(Boolean).map(JSON.parse);
 const patches = JSON.parse(fs.readFileSync(path.join(D, "gamepatch.json"), "utf8")).patches;
 const market = { windia: JSON.parse(fs.readFileSync(path.join(D, "summary-windia.json"), "utf8")), zenith: JSON.parse(fs.readFileSync(path.join(D, "summary-zenith.json"), "utf8")) };
-if (!/^gamedb\/0\./.test(db.schema)) throw new Error("expected gamedb/0.x, got " + db.schema);
+if (!/^gamedb\/0\.|^gamedb\.public\/1$/.test(db.schema)) throw new Error("expected gamedb/0.x or gamedb.public/1, got " + db.schema);
+const PUBLIC = db.schema === "gamedb.public/1";
+if (PUBLIC) {   // the public layer lists classes strongest first, without ranks; it has no open-conflict list (none are public)
+  db.confidence_classes.forEach((c, i, a) => { if (c.rank == null) c.rank = a.length - i; });
+  db.conflicts = db.conflicts || [];
+  for (const e of Object.values(db.entities)) for (const f of Object.values(e.facts)) if (f && f.review) f.flags = (f.flags || []).concat("review");
+  db.sources.forEach(s => { s.licence = s.licence || s.credit || undefined; s.approval = s.approval || "approved"; s.kind = s.kind || "source"; });
+}
 
 // the live site's address rules, so a record keeps today's URL (/monster/<slug>/, /quest/<slug>/, /item/<slug>/)
 const slug = s => String(s).toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "x";
@@ -80,7 +91,7 @@ const mAt = w => new Date(market[w].at).toISOString().slice(0, 10);
 let priced = 0;
 for (const w of ["windia", "zenith"]) for (const row of market[w].rows) { const r = BYNAME[row.item]; if (!r) continue;
   const v = row.typ || row.lo; if (!v) continue;
-  r.f["price_" + w] = [v, "market-" + w, "OBSERVED", (row.salesN ? row.salesN + " sales, " : "") + row.n + " listings in the last " + row.basis + " (" + row.conf + ")", mAt(w), "", ["overlay"]]; priced++; }
+  r.f["price_" + w] = [v, "market-" + w, "OBSERVED", (row.salesN ? row.salesN + (row.salesN === 1 ? " sale, " : " sales, ") : "") + row.n + (row.n === 1 ? " listing" : " listings") + " in the last " + row.basis + " (" + row.conf + ")", mAt(w), "", ["overlay"]]; priced++; }
 
 // ---- calculated layer: never above its weakest input
 function calc(inputs, v, note) {
@@ -95,7 +106,7 @@ for (const r of Object.values(E)) if (r.t === "map") {
   r.f.monster_levels = calc(lvs.concat(sp.map(x => [1, x[4], x[5]])), lvs.length === sp.length ? [Math.min(...lvs.map(f => f[0])), Math.max(...lvs.map(f => f[0]))] : null, "lowest and highest level of the monsters that spawn here");
 }
 
-const SRC = {}; for (const s of db.sources) SRC[s.id] = { name: s.name, kind: s.kind, url: s.url, licence: s.licence, approval: s.approval, notes: s.notes };
+const SRC = {}; for (const s of db.sources) SRC[s.id] = { name: s.name, kind: s.kind, url: s.url, licence: s.licence, approval: s.approval, notes: s.notes, credit: s.credit };
 // ---- source policy of Dec 19 (owner decisions G1-G3, Cycle 4): MeowDB is an approved research source and nothing is
 // hidden because of where it came from. Its records keep their own confidence (a drop with no rate stays "rate unknown",
 // unconfirmed stays unconfirmed); only the old "hide this" marks and the old wording go. Applied here until thread 06's
@@ -105,7 +116,7 @@ const RENAME = { "legacy-reported-drops": "MeowDB: drops players reported, no ra
   "itemdb-carried-stats": "MeowDB: equipment stats carried in the item database (tools/itemdb)" };
 const OLDMARKS = new Set(["prohibited-lineage", "replace-from-approved-source", "research-only-source", "lineage-uncertain"]);
 let relabelled = 0;
-for (const [id, s] of Object.entries(SRC)) { if (POLICY[s.approval]) { s.approval = POLICY[s.approval]; relabelled++; } if (RENAME[id]) s.name = RENAME[id]; }
+for (const [id, s] of Object.entries(SRC)) { if (POLICY[s.approval]) { s.approval = POLICY[s.approval]; relabelled++; } if (RENAME[id] && !PUBLIC) s.name = RENAME[id]; }
 const strip = fl => (fl || []).filter(x => !OLDMARKS.has(x));
 for (const x of X) x[6] = strip(x[6]);
 for (const r of Object.values(E)) for (const f of Object.values(r.f)) f[6] = strip(f[6]);
@@ -126,4 +137,4 @@ out.lists = { src: SRCS, ver: VERS, cls: CLS };
 fs.writeFileSync(path.join(D, "records.json"), JSON.stringify(out));
 const dangling = X.filter(x => !E[x[0]] || !E[x[2]]).length;
 const byType = {}; for (const r of Object.values(E)) byType[r.t] = (byType[r.t] || 0) + 1;
-console.log(JSON.stringify({ records: Object.keys(E).length, links: X.length, dangling, by_type: byType, priced_facts: priced, history_rows: hist.length, kb: Math.round(fs.statSync(path.join(D, "records.json")).size / 1024) }));
+console.log(JSON.stringify({ records: Object.keys(E).length, links: X.length, dangling, by_type: byType, priced_facts: priced, history_rows: hist.length, from: db.schema, review_facts: Object.values(db.entities).reduce((n, e) => n + Object.values(e.facts).filter(f => f && f.review).length, 0), kb: Math.round(fs.statSync(path.join(D, "records.json")).size / 1024) }));
