@@ -64,6 +64,15 @@ jobs:
           mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
           python3 tools/itempages.py /tmp/summary-public.json /tmp/ip /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith-public.json
           test "$(ls /tmp/ip/item | wc -l)" -gt 500
+      # Dec 18 2026: a character who has left Maple Island never gets an island map (ranking, static pages, quest route,
+      # build guides, every sort on the training tab); a Beginner still there gets island maps only. Uses /tmp/world.json
+      # from the step above. The fault run plants 4 breaks in a copy of the engine and each must be caught by name.
+      - name: Training never sends a character back to Maple Island
+        run: |
+          node tests/maple-island.cjs /tmp/world.json
+          node tests/maple-island-faults.cjs /tmp/world.json
+          node tests/maple-island-ux.cjs desktop
+          node tests/maple-island-ux.cjs phone
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
