@@ -66,3 +66,12 @@ mage, 50 hits), then M1, M3, M6, M9.
 
 These statements apply to Classic World game data 1.2 and the Nov 29 2026 wiki copy. The Dec 9 update (v3.0.0) is not
 in published game data yet, so no formula here is confirmed for it.
+
+## Dev Cycle 3 update (Dec 19 2026)
+
+1. **Population.** The comparison now covers only characters that can exist (1st jobs from 10, 2nd jobs from 30): 1,174 job-levels instead of 1,374. Player accuracy alone changes **77.5%** of best picks (910), 413 outside the old top 3, median EXP/h -22.6%. All six wiki forms together: 58.6%.
+2. **Competing accuracy formulas** (tools/training/measure.cjs): legacy (per class, with level); wiki DEX/3 + LUK/6 + 5, rounded down or to nearest (rounding not stated); and, as a labelled hypothesis from older game versions only, 0.8 DEX + 0.5 LUK, rounded down or to nearest. None is verified. No approved source other than the wiki states a formula, and the wiki has been down since Nov 30.
+3. **Existing evidence can't decide.** The one logged run (Assassin 44, West Rocky Mountain III) fights monsters of level 4 to 23: every candidate gives 100% hits there, so it is consistent with all of them. No other observation in the repository records accuracy.
+4. **M4 is therefore the next step, and it is small.** 2 Stats-window readings would separate all 10 pairs of candidates in theory; the plan uses 12 so each class family is read at two levels and DEX and LUK weights are each checked twice (`node tools/training/measure.cjs design`). A reading is an exact integer, so one disagreement rules a candidate out. If no candidate fits, the result says the formula is unknown and the legacy one stays, labelled provisional.
+5. **Weapon multipliers (new lineage finding, thread 05).** The v3.0.0 changes to one-handed swords, axes, blunts and crossbows (WMULT, RANGED) came from the Dec 9 client readings, which thread 05 traced to screenshots of a post by the prohibited source's author. They are now listed as `weapon-multipliers-v3` (provisional, low confidence) in provenance.json; whether the Dec 9 owner exception still stands is the owner's decision. Replacement: maplestory.io v3 data, or M1 damage ranges.
+6. **OSMS Data Explorer** formulas (thread 05: research only, licence and method unstated) were not used; they could only suggest another candidate to add to M4, never a value.
