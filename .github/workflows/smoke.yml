@@ -185,7 +185,7 @@ jobs:
       - name: "Scan vault sightings (off in production): every row as sent, encrypted, completeness check"
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
-          python3 tests/scanvault-sightings.py
+          python3 tests/scanvault-sightings.py && python3 tests/scanvault-findingI.py && python3 tests/scanvault-faults.py
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
       - name: Quest facts confirmed in game

@@ -397,11 +397,33 @@ def _merge(ours, theirs, day):
     return out
 
 
-def save_sightings(days, posts, get=get_file, put=put_file, today=None, ls=list_files, sample=SAMPLE):
+def probe_listing(get, prefix=None):
+    """A listing for a store that has none (a caller passing only get and put): every copy the index names is fetched
+    and measured. Costs a download per copy, so the nightly job uses the Worker's listing; copies the index doesn't name
+    can't be found this way."""
+    def ls(pfx):
+        raw = get(PRE_SIGHT + "index.json")
+        try: index = json.loads(raw) if raw else {}
+        except Exception: index = {}
+        keys = set()
+        for day, e in index.items():
+            if not isinstance(e, dict): continue
+            for v in [e] + list(e.get("old") or []):
+                if isinstance(v, dict): keys.add(v.get("key") or PRE_SIGHT + day + ".jsonl.gz.enc")
+        out = {}
+        for k in sorted(keys):
+            b = get(k)
+            if b is not None: out[k] = {"size": len(b), "sha1": hashlib.sha1(b).hexdigest()}
+        return out
+    return ls
+
+
+def save_sightings(days, posts, get=get_file, put=put_file, today=None, ls=None, sample=SAMPLE):
     """Every finished day: new records are added in a new copy, old copies are kept, and the store is checked against
     the index on every run (see _sight_day). Problems are listed in PROBLEMS; main() exits 1 when there are any."""
     today = today or datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     now = int(time.time())
+    if ls is None: ls = list_files if get is get_file else probe_listing(get)
     index = _sight_index(get, put)
     def byday(fs):                              # the listing, split by day once (a day's copies all carry its date)
         out = {}
@@ -433,10 +455,11 @@ def save_sightings(days, posts, get=get_file, put=put_file, today=None, ls=list_
     return index
 
 
-def restore_sightings(get=get_file, ls=list_files):
+def restore_sightings(get=get_file, ls=None):
     """An independent read of the whole sightings store: downloads every stored copy, decrypts, unzips and parses it,
     and counts what is there, trusting neither the index nor the writer. One day in memory at a time.
     Returns ({day: {copies, unreadable, rows, sold, rejected}}, [(day, problem)])."""
+    if ls is None: ls = list_files if get is get_file else probe_listing(get)
     files, raw = ls(PRE_SIGHT), get(PRE_SIGHT + "index.json")
     try: index = json.loads(raw) if raw else {}
     except Exception: index = None
