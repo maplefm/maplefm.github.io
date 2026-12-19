@@ -15,6 +15,7 @@ Checks, per row:
 Likely wrong = low or stack. The target is 99% of rows not likely wrong, per source.
 Cross-check: where two scanners saw the same shop within an hour, how many rows the other one saw too."""
 import json, os, sys, time, collections
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog; quietlog.install()   # public job logs: no exception messages
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.dirname(HERE)
@@ -205,7 +206,7 @@ def main():
     if mode != "report": sys.exit("usage: accuracy.py report <data dir> <out> [hours]")
     rep = report(data_dir, float(sys.argv[4]) if len(sys.argv) > 4 else 24)
     json.dump(rep, open(out, "w"), indent=1)
-    print("sources", len(rep["sources"]), "off", rep["off"])
+    print("sources", len(rep["sources"]), "off", len(rep["off"]))   # counts only: job logs are public, accuracy.json is private
 
 
 if __name__ == "__main__":

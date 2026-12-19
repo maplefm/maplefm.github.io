@@ -17,6 +17,17 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else "data/watchdog.json"
 NOW = time.time()
 
 
+
+NAMED_CHECKS = {"Scanner health"}   # their detail can name scanners (from tools/health.py): fine in the owner's view, not in a public job log
+
+
+def log_detail(c):
+    """What the public job log shows for one check. Checks whose detail can name a scanner show a count only."""
+    if c.get("name") in NAMED_CHECKS and not c.get("ok") and not str(c.get("detail") or "").startswith("health check last ran"):
+        n = len([x for x in str(c.get("detail") or "").split("; ") if x])
+        return "%d flag%s (detail withheld: job logs are public)" % (n, "" if n == 1 else "s")
+    return str(c.get("detail") or "")
+
 def get(url, timeout=25):
     t = time.time()
     try:
@@ -337,4 +348,4 @@ if changed:
     open("/tmp/wd_changed", "w").write("1")
 print(("OK" if not failing else "FAILING: " + ", ".join(failing)) + (" | repairs: " + "; ".join(r["what"] for r in repairs) if repairs else ""))
 for c in checks:
-    print(("  ok  " if c["ok"] else "  BAD ") + c["name"] + ": " + c["detail"])
+    print(("  ok  " if c["ok"] else "  BAD ") + c["name"] + ": " + log_detail(c))
