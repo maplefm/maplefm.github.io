@@ -74,6 +74,18 @@
     Object.keys(fams).forEach(function (f) { if (f === "Beginner") { s.appendChild(new Option("Beginner", "Beginner")); return; } var g = el("optgroup"); g.label = f; fams[f].forEach(function (j) { g.appendChild(new Option(j, j)); }); s.appendChild(g); });
     s.value = S.cls;
   }
+  // jobs a character this level can't be yet are greyed out (thread 04's jobGraph: 1st job from 10, 2nd job from 30).
+  // Lowering the level below the job's start moves the picker to the job the character would still have.
+  function minLevel(j) { var g = MODEL && MODEL.jobGraph ? (JG = JG || MODEL.jobGraph()) : null; if (g && g[j]) return g[j].min_level; var J = window.ClassicDmg.JOBS[j]; return j === "Beginner" ? 1 : J && J.job ? 30 : 10; }
+  var JG = null, JOBNOTE = "";
+  function fitJob() {
+    [].forEach.call($("cls").options, function (o) { var m = minLevel(o.value); o.disabled = S.lv < m; o.text = o.value + (S.lv < m ? " (from level " + m + ")" : ""); });
+    JOBNOTE = "";
+    // S.aim keeps the job the player asked for, so the plan still advances to it and it comes back once the level allows
+    if (S.aim && S.lv >= minLevel(S.aim)) { S.cls = S.aim; S.aim = ""; $("cls").value = S.cls; fillBuilds(); }
+    if (S.lv < minLevel(S.cls)) { var from = S.cls, J = window.ClassicDmg.JOBS[S.cls]; S.cls = J && J.job && S.lv >= 10 ? J.fam : "Beginner"; if (S.cls === (J && J.fam)) S.aim = from; JOBNOTE = from + " starts at level " + minLevel(from) + ", so this shows a level " + S.lv + " " + S.cls + (S.aim ? " and the level plan advances to " + from + " at " + minLevel(from) : "") + "."; $("cls").value = S.cls; fillBuilds(); }
+    else if (S.aim) JOBNOTE = S.aim + " starts at level " + minLevel(S.aim) + ", so this shows a level " + S.lv + " " + S.cls + " and the level plan advances to " + S.aim + " at " + minLevel(S.aim) + ".";
+  }
   function fillBuilds() {
     var s = $("build"), types = window.ClassicDmg.buildTypes(S.cls); s.textContent = "";
     types.forEach(function (t) { var b = window.ClassicDmg.BUILDS[t]; s.appendChild(new Option(b ? b.name : t, t)); });
@@ -90,8 +102,8 @@
     $("v-train").hidden = S.tab !== "train"; $("v-plan").hidden = S.tab !== "plan";
   }
   function wire() {
-    $("lv").addEventListener("change", function () { S.lv = Math.max(1, Math.min(200, Math.round(+this.value || 1))); if (S.target <= S.lv) S.target = Math.min(200, S.lv + 10); S.open = ""; S.cmp = []; go(); });
-    $("cls").addEventListener("change", function () { S.cls = this.value; S.open = ""; S.cmp = []; fillBuilds(); go(); });
+    $("lv").addEventListener("change", function () { S.lv = Math.max(1, Math.min(MODEL && MODEL.maxLevel || 200, Math.round(+this.value || 1))); if (S.target <= S.lv) S.target = Math.min(200, S.lv + 10); S.open = ""; S.cmp = []; go(); });
+    $("cls").addEventListener("change", function () { S.cls = this.value; S.aim = ""; S.open = ""; S.cmp = []; fillBuilds(); go(); });
     $("world").addEventListener("change", function () { S.world = this.value; go(); });
     $("preset").addEventListener("change", function () { S.preset = this.value; go(); });
     $("build").addEventListener("change", function () { S.build = this.value; go(); });
@@ -330,7 +342,7 @@
   function nextStop(top) {
     for (var L = S.lv + 1; L <= Math.min(S.lv + 20, 200); L++) {
       var c = Object.assign(character(), { level: L });
-      var path = jobPath(S.cls); if (path.length && MODEL.plan) { var j = S.cls; if (path.length === 2 && L < 30) j = path[0]; if (L < 10) j = "Beginner"; c.class = j; }
+      var path = jobPath(S.aim || S.cls); if (path.length && MODEL.plan) { var j = path[path.length - 1]; if (path.length === 2 && L < 30) j = path[0]; if (L < 10) j = "Beginner"; c.class = j; }
       var r = MODEL.evaluate(c), sp = splitByEvidence(sorted(r.maps, S.obj), S.obj), b = sp.ok[0];
       if (b && b.name !== top.name) return { level: L, map: b };
       if (!b && L > S.lv + 1) return null;
@@ -510,15 +522,22 @@
   }
   function renderPlanReal() {
     var v = $("v-plan"); v.textContent = "";
-    var card = el("section", "card plan"), ch = Object.assign(character(), { path: jobPath(S.cls) });
+    var card = el("section", "card plan"), ch = Object.assign(character(), { path: jobPath(S.aim || S.cls) });
     // a character below its job's level plans from the job it has now: the path advances it on the way
     card.appendChild(el("h2", null, "Level " + S.lv + " to " + S.target + " · " + S.cls));
     var main = MODEL.plan(ch, S.target, S.obj);
-    if (main.status === "invalid_input") { card.appendChild(el("div", "warnbox", "Check your entries: " + main.invalid.join("; ") + ".")); v.appendChild(card); return; }
+    if (main.status === "invalid_input" || main.status === "unsupported_level") { card.appendChild(el("div", "warnbox", main.route_status === "invalid_advancement" ? "That job path isn't possible: " + (main.invalid || []).join("; ") + "." : "Check your entries: " + (main.invalid || [main.reason]).join("; ") + ".")); v.appendChild(card); return; }
     var to = MODEL.expToNext ? MODEL.expToNext(S.lv) : null;
-    if (to == null) card.appendChild(el("div", "warnbox", "We can't show hours yet: we're still confirming how much EXP each level needs. Until then this plan shows where to train and what each stop gives an hour, not how long each stop takes."));
+    if (to == null && main.route_status !== "insufficient_game_data") card.appendChild(el("div", "warnbox", "We can't show hours yet: we're still confirming how much EXP each level needs. Until then this plan shows where to train and what each stop gives an hour, not how long each stop takes."));
     // money along the route: the model buys supplies before it earns, so a route you can't pay for stops being a plan
-    var inf = main.infeasible, rt = main.route_type;
+    var inf = main.infeasible, rt = main.route_type, rs3 = main.route_status, stop = main.stopped_at;
+    // plan/3: one of nine route classes. Steps from stopped_at on are illustration only, with no balances.
+    var STOPWHY = { insufficient_game_data: "We can't count on this route past level " + (stop && stop.level) + " yet: we don't have an approved table of how much EXP each level needs, so we can't tell how long each stop takes or how your mesos change. The stops below show where to train, for illustration.",
+      no_eligible_location: "No map fits from level " + (stop && stop.level) + " on, so the route stops there.", invalid_advancement: "That job change isn't possible: " + (stop && stop.why) + ".",
+      unsupported_level: "The route stops at level " + (stop && stop.level) + ": that's Classic World's level cap.", incomplete_route: "The route stops at level " + (stop && stop.level) + ": " + (stop && stop.why) + "." };
+    if (rs3 && STOPWHY[rs3]) card.appendChild(el("div", "warnbox stopbox", STOPWHY[rs3]));
+    if (rs3 === "conditional" && main.conditions && main.conditions.length) card.appendChild(el("p", "note payable", "You can pay for this route if you also make " + main.conditions.map(function (c) { return c.what.replace(" -> ", " → ") + " at level " + c.level; }).join(", ") + "."));
+    if (rs3 === "illustrative") rt = "unfunded_unchecked";
     if (inf) {
       var ib = el("div", "warnbox infeasible");
       ib.appendChild(el("b", null, "You can't pay for this route at level " + inf.level + ". "));
@@ -528,12 +547,17 @@
     else if (rt === "executable_with_unknown_money") card.appendChild(el("p", "note payable", "You can pay to start this route. Mesos after each stop " + (to == null ? "aren't available yet, because they need the hours each stop takes." : "are a floor (at least this much) or not available where we can't count all the income.")));
     var t = el("table", "seg-t"), h = el("tr");
     ["Levels", "Train at", "Job", "EXP/h", "Profit/h", "Mesos after", "Time here"].forEach(function (x) { h.appendChild(el("th", null, x)); }); t.appendChild(h);
-    var prevJob = null;
+    var prevJob = null, offIdx = -1;
+    if (stop) main.steps.some(function (st, i) { if (st.to > stop.level || st.from >= stop.level) { offIdx = i; return true; } return false; });
     main.steps.forEach(function (st, i) {
       if (prevJob && st.job !== prevJob) { var jr = el("tr", "jobrow"), jc = el("td", null, "Level " + st.from + ": job advancement to " + st.job); jc.colSpan = 7; jr.appendChild(jc); t.appendChild(jr); }
       prevJob = st.job;
       var r = el("tr", (i === 0 ? "here" : i === 1 ? "nextstop" : "") + (st.illustrative && rt !== "unfunded_unchecked" ? " illus" : "")); r.appendChild(el("td", null, (i === 0 ? "Now: " : i === 1 ? "Next: " : "") + st.from + "–" + st.to));
-      var nm = el("td"); nm.appendChild(el("span", "mapn", st.map_key || "(no map fits)")); if (st.illustrative && rt !== "unfunded_unchecked") nm.appendChild(el("span", "adv-mark", "illustration only")); else if (st.funded === false) nm.appendChild(el("span", "adv-mark", "can't afford yet")); r.appendChild(nm);
+      var nm = el("td"); nm.appendChild(el("span", "mapn", st.map_key || "(no map fits)"));
+      // a stop that can't be counted on gets a mark only where the route changes from dependable to illustration; a route
+      // that can't be counted on from its first level says so once, in the box above
+      var mark = st.illustrative && rt !== "unfunded_unchecked" && (inf ? true : stop ? (i === offIdx && stop.level > S.lv) : true);
+      if (mark) nm.appendChild(el("span", "adv-mark", stop && !inf ? "from here: illustration only" : "illustration only")); else if (st.funded === false) nm.appendChild(el("span", "adv-mark", "can't afford yet")); r.appendChild(nm);
       r.appendChild(el("td", null, st.job));
       var lv0 = (st.levels || [])[0] || {};
       var e1 = el("td", "n"); e1.appendChild(estN(st.exp_hr_range ? st.exp_hr_range[0] : st.exp_hr)); if (st.exp_hr_range && st.exp_hr_range[1] !== st.exp_hr_range[0]) e1.appendChild(document.createTextNode("–" + short(st.exp_hr_range[1]))); r.appendChild(e1);
@@ -550,9 +574,12 @@
     [["fastest", "Fastest route"], ["profit", "Most profitable route"], ["balanced", "Balanced route"], ["self_sustaining", "Self-funded route"]].forEach(function (x) {
       var pl = MODEL.plan(ch, S.target, x[0]), c = el("div", "card route"); c.appendChild(el("h3", null, x[1]));
       if (pl.status !== "ok") { c.appendChild(el("p", "note", "Not available.")); rs.appendChild(c); return; }
+      var RS = { executable: "You can pay for every stop.", conditional: "You can pay for every stop, with a job change on the way.", illustrative: "Not checked against your mesos.", insufficient_funds: "Not affordable from level " + (pl.stopped_at && pl.stopped_at.level) + ": illustration only from there.",
+        insufficient_game_data: "Where to train only: no EXP table yet, so no hours or money.", no_eligible_location: "Stops at level " + (pl.stopped_at && pl.stopped_at.level) + ": no map fits.", invalid_advancement: "That job change isn't possible.", unsupported_level: "Stops at the level cap.", incomplete_route: "Stops at level " + (pl.stopped_at && pl.stopped_at.level) + "." };
+      if (pl.route_status && RS[pl.route_status]) c.appendChild(el("p", "note", RS[pl.route_status])); else
       c.appendChild(el("p", "note", pl.route_type === "executable" ? "You can pay for every stop." : pl.route_type === "illustrative_after_infeasible" ? "Not affordable from level " + pl.infeasible.level + ": illustration only from there." : pl.route_type === "executable_with_unknown_money" ? "Affordable at the start; later money not fully known." : "Not checked against your mesos."));
       var ol = el("ol");
-      pl.steps.forEach(function (st) { var li = el("li"); li.appendChild(el("b", null, st.from + "–" + st.to + " ")); li.appendChild(document.createTextNode(st.map_key || "(no map fits)")); if (st.illustrative && pl.route_type !== "unfunded_unchecked") li.appendChild(el("span", "adv-mark", "illustration")); else if (st.funded === false) li.appendChild(el("span", "adv-mark", "can't afford yet")); ol.appendChild(li); });
+      (pl.steps || []).forEach(function (st) { var li = el("li"); li.appendChild(el("b", null, st.from + "–" + st.to + " ")); li.appendChild(document.createTextNode(st.map_key || "(no map fits)")); if (st.illustrative && pl.route_type !== "unfunded_unchecked" && pl.route_status !== "illustrative" && pl.route_status !== "insufficient_game_data") li.appendChild(el("span", "adv-mark", "illustration")); else if (st.funded === false) li.appendChild(el("span", "adv-mark", "can't afford yet")); ol.appendChild(li); });
       c.appendChild(ol); rs.appendChild(c);
     });
     card.appendChild(rs);
@@ -612,6 +639,8 @@
     } else if (S.cls === "Beginner" && S.island === "unknown") {
       w.appendChild(el("div", "okbox", "Maple Island maps are hidden, because you can't go back once you've left. Still on Maple Island? Choose \"Yes, still there\" above."));
     }
+    if (JOBNOTE) w.appendChild(el("div", "okbox", JOBNOTE));
+    if (R.status === "invalid_input" || R.status === "unsupported_level") { w.appendChild(el("div", "warnbox", R.status === "unsupported_level" ? "Level " + S.lv + " is above Classic World's level cap of " + (MODEL.maxLevel || 100) + ", so there's nothing to rank." : "That character can't exist yet: " + R.invalid.join("; ") + ".")); }
     if (S.preset !== "typical" && (R.model === "stand-in" || S.preset === "custom")) w.appendChild(el("div", "warnbox", R.model === "stand-in" ? "That gear preset isn't defined yet, so these numbers still use typical gear." : "Entering your own stats isn't in this prototype yet, so custom uses typical gear."));
     else if (S.preset !== "typical" && R.character.assumptions) w.appendChild(el("div", "okbox", "Gear: " + R.character.assumptions.join("; ") + "."));
     var list = sorted(R.maps, S.obj);
@@ -633,7 +662,7 @@
     var notYet = []; R.unavailable.forEach(function (u) { var w = PLAIN[u.field]; if (w && notYet.indexOf(w) < 0) notYet.push(w); });
     f.appendChild(document.createTextNode("About these numbers. " + (R.model === "stand-in" ? "Model: today's site formulas (stand-in, for comparison). " : "Model: training model " + R.calc_version + ". ") + "Game and map data from " + R.data_as_of.world + ". " + S.world + " prices from " + (R.data_as_of.prices ? ET(R.data_as_of.prices) : "nowhere: prices are missing") + (DATA.snapshot ? " (prototype snapshot " + ET(DATA.snapshot.taken) + ")" : "") + ". ≈ marks an estimate; \"not available\" means we don't have the data, and 0 means exactly zero." + (notYet.length ? " Not worked out yet: " + notYet.join(", ") + "." : "")));
   }
-  function go() { R = MODEL.evaluate(character(), { objective: S.obj }); render(); }
+  function go() { fitJob(); R = MODEL.evaluate(character(), { objective: S.obj }); render(); }
 
   readHash(); fillJobs(); fillBuilds(); wire();
   loadData().then(function (d) {

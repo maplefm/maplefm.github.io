@@ -196,7 +196,7 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
       ok("plan: Beginner 8 to 20 with unknown island status has no Maple Island stop", plan.length > 0 && plan.every(r => !islandNames.includes(r[1])), plan);
       const lvls = plan.map(r => r[0].split(/[–-]/).map(Number));
       ok("plan: the stops run from 8 to 20 with no gap", lvls.length && lvls[0][0] === 8 && lvls[lvls.length - 1][1] === 20 && lvls.every((x, i) => i === 0 || x[0] === lvls[i - 1][1]), lvls);
-      ok("plan: time per stop is marked as needing an EXP table", /can.t show hours yet/.test(await p.textContent("#v-plan")));
+      ok("plan: time per stop is marked as needing an EXP table", /can.t show hours yet|approved table of how much EXP/.test(await p.textContent("#v-plan")));
       await p.ctx.close();
     }
     {
@@ -219,8 +219,10 @@ function ok(name, cond, info) { if (cond) { pass++; console.log("ok   " + name);
     }
     {
       const p = await open("cls=Warrior&lv=12&mesos=2000000&obj=profit&concept=a&tab=plan&target=20");
-      const r = await p.evaluate(() => ({ box: !!document.querySelector(".infeasible"), note: (document.querySelector(".payable") || {}).textContent || "", rows: [...document.querySelectorAll(".seg-t tr")].slice(1).filter(x => x.children.length > 2).map(x => ({ illus: x.classList.contains("illus"), name: x.children[1].textContent, after: x.children[5].textContent })) }));
-      ok("plan: with enough mesos the route is payable: no shortfall, no illustration rows, mesos after shown or said to be unavailable", !r.box && /You can pay to start/.test(r.note) && r.rows.length > 0 && r.rows.every(x => !x.illus && !/can't afford|illustration/.test(x.name) && /^≈|^at least|^not available$/.test(x.after)), r);
+      const r = await p.evaluate(() => ({ box: !!document.querySelector(".infeasible"), note: (document.querySelector(".payable") || {}).textContent || "", stop: (document.querySelector(".stopbox") || {}).textContent || "", rows: [...document.querySelectorAll(".seg-t tr")].slice(1).filter(x => x.children.length > 2).map(x => ({ illus: x.classList.contains("illus"), name: x.children[1].textContent, after: x.children[5].textContent })) }));
+      // plan/3: with enough mesos but no approved EXP table the model stops dependable projection at once (insufficient_game_data);
+      // the page must say why, show no shortfall, and must not call the route payable
+      ok("plan: with enough mesos the route has no shortfall, and without an EXP table it says the route can't be counted on yet instead of calling it payable", !r.box && (/You can pay to start/.test(r.note) || /approved table of how much EXP/.test(r.stop)) && !(r.stop && /You can pay to start/.test(r.note)) && r.rows.length > 0 && r.rows.every(x => !/can't afford/.test(x.name)), r);
       await p.ctx.close();
     }
     // 13. phone: no sideways scroll, and the first recommendation starts inside the first screen

@@ -59,20 +59,26 @@ const checks = (name, ch, r) => {
   });
   ok(`contract: every missing number says why (${name})`, unexplained.length === 0, unexplained.slice(0, 4));
 };
-const t0 = Date.now(); let n = 0;
+const t0 = Date.now(); let n = 0, refusedN = 0;
 for (const job of JOBS) for (let lv = 1; lv <= 200; lv++) {
   const statuses = job === "Beginner" ? ["unknown", "left", "on_island"] : ["on_island"];   // a job with on_island must still come back "left"
   for (const st of statuses) {
     const ch = { class: job, level: lv, island_status: st, world: lv % 2 ? "Windia" : "Zenith" };
     let r; try { r = M.evaluate(ch); } catch (e) { ok(`contract: evaluate never throws (${job} ${lv} ${st})`, false, e.message); continue; }
     n++;
+    // train-model/0.3.0 refuses characters that can't exist (a 2nd job below 30, a 1st job below 10) and levels above
+    // the cap. Those must come back refused with no maps, and nothing else may be refused.
+    const G = M.jobGraph ? M.jobGraph() : null;
+    if (G) { const impossible = lv < G[job].min_level || lv > (M.MAX_LEVEL || 100), refused = r.status === "invalid_input" || r.status === "unsupported_level";
+      ok(`contract: impossible characters are refused and possible ones are not (${job} ${lv} ${st})`, impossible === refused && (!refused || ((r.maps || []).length === 0 && (r.status === "unsupported_level" ? lv > (M.MAX_LEVEL || 100) : (r.code || (r.raw && r.raw.code)) === "invalid_advancement"))), { status: r.status, code: r.code || (r.raw && r.raw.code) });
+      if (refused) { refusedN++; continue; } }
     checks(`${job} ${lv} ${st}`, ch, r);
     const f = r.maps.slice().sort((a, b) => a.rank.fastest - b.rank.fastest)[0], p = r.maps.slice().sort((a, b) => a.rank.profit - b.rank.profit)[0];
     rows.push([job, lv, st, r.maps.length, r.not_ranked.length, f ? key(f) : "", f ? Math.round(f.exp_hr.sustainable) : "", p ? key(p) : "", p && p.mesos_hr.net !== null ? Math.round(p.mesos_hr.net) : "", r.maps.filter(m => ISL.has(key(m))).length]);
   }
 }
 const i = process.argv.indexOf("--matrix"); if (i > 0) fs.writeFileSync(process.argv[i + 1], rows.map(r => r.map(c => /[",]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(",")).join("\n") + "\n");
-console.log(`${n} evaluations in ${Date.now() - t0} ms (${impl === require(path.join(__dirname, "..", "adapter.js")) ? "stand-in" : "TRAIN_MODEL"})`);
+console.log(`${n} evaluations (${refusedN} refused as impossible) in ${Date.now() - t0} ms (${impl === require(path.join(__dirname, "..", "adapter.js")) ? "stand-in" : "TRAIN_MODEL"})`);
 // collapse per-case failures to one line per named check
 const names = {}; failed.forEach(f => { const k = f.replace(/ \(.*\)$/, ""); names[k] = (names[k] || 0) + 1; });
 Object.keys(names).forEach(k => console.log("FAIL " + k + " (" + names[k] + " cases)"));

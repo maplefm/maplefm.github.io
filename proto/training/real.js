@@ -38,7 +38,8 @@
     function evaluate(ch, o) {
       ch = Object.assign({}, ch); if (ch.build) ch.type = ch.build;
       var r = M.evaluate(ch, Object.assign({ objective: (o && o.objective) || "fastest" }, o || {}));
-      if (r.status === "invalid_input") return { status: "invalid_input", invalid: r.invalid, schema: r.schema, calc_version: r.calc_version, model: "thread-04", raw: r, maps: [], access_unconfirmed: [], not_ranked: [], unavailable: [], data_as_of: {}, character: {}, eligibility: [] };
+      // refusals (train-model/0.3.0): a job the character can't be yet, or a level above the cap. Passed through, no maps.
+      if (r.status === "invalid_input" || r.status === "unsupported_level") return { status: r.status, code: r.code || r.status, invalid: r.invalid || [r.reason], schema: r.schema, calc_version: r.calc_version, model: "thread-04", raw: r, maps: [], access_unconfirmed: [], not_ranked: [], unavailable: [], data_as_of: {}, character: {}, eligibility: [] };
       var p = r.data_as_of || {};
       return {
         status: r.status || "ok", schema: r.schema, calc_version: r.calc_version, model: "thread-04", raw: r,
@@ -56,7 +57,8 @@
       };
     }
     function plan(ch, target, objective) { ch = Object.assign({}, ch); if (ch.build) ch.type = ch.build; return M.plan(ch, target, objective); }
-    return { evaluate: evaluate, plan: plan, expToNext: function (L) { return M.expToNext(L).value; }, advancement: M.advancement, version: M.version, world: W, isReal: true };
+    return { evaluate: evaluate, plan: plan, expToNext: function (L) { return M.expToNext(L).value; }, advancement: M.advancement, version: M.version, world: W, isReal: true,
+      jobGraph: M.jobGraph ? M.jobGraph : null, maxLevel: M.MAX_LEVEL || null };
   }
   var API = { create: create };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.TrainReal = API;
