@@ -57,9 +57,10 @@
   }
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/";
   var CREW = ["Maya", "Jack", "Matt", "Jimmy", "Partner", "VioletScanner"];   // Partner (was VioletScanner): the owner's partner, scanning full time
-  // scanners the owner pays outside Club FM (data/pay.json unpaid_tags): their scans count everywhere else, but they
-  // never appear on the ladder, in tiers or in rank-up notices
-  var OFF_LADDER = { "7dae": 1 };
+  // the owner's partner, paid outside Club FM (pay settings unpaid_tags): his scans count everywhere else, but never
+  // appear on the ladder, in tiers or in rank-up notices. Matched by the name the Worker files his scans under, so no
+  // install tag ships in this public file (Dec 19 2026)
+  var OFF_LADDER_WHO = { Partner: 1, VioletScanner: 1 };
   // the partner's stat reads lack crit, crit damage and base vs bonus: shown on his listings, never used to price rolls
   // or an equip's headline, whichever way they reached the listing (his own read, or carried onto a sale)
   // Only on items that carry crit or crit damage (in the item list or on any read of the item): there a +1 crit pair
@@ -75,7 +76,7 @@
     return !(l.t >= PXFIX);
   }
   function sure(l) { return l && (l.who === "Partner" || l.who === "VioletScanner"); }   // the partner's names are taken as fact
-  function offLadder(s) { return !!OFF_LADDER[String(s && s.inbox || "").replace("fast-", "").slice(0, 4)]; }
+  function offLadder(s) { return !!(s && OFF_LADDER_WHO.hasOwnProperty(String(s.who || ""))); }
   // trade chat rows read wrong before a reader fix, corrected by hand: seller|item as read|price -> real item
   var CHATFIX = { "videogame|Claw Attack Scroll: Intermediate|140000": "Earring LUK Scroll: Intermediate" };
   var FILES = [["data/watcher.json", "Maya"], ["data/watcher-2.json", "Jack"], ["data/watcher-3.json", "Matt"], ["data/watcher-4.json", "Jimmy"], ["data/streams.json", "Streams"], ["data/streams-vods.json", "Streams"], ["data/inbox.json", null], ["data/fast.json", null], ["data/inbox-zenith.json", null, "Zenith"]];   // fast.json: new rows from the Worker before the pump folds them in
@@ -1900,7 +1901,7 @@
     // off the screen, is one scanner shown under its newest name
     ALIAS.yinisera = "yint";   // same scanner, a fresh install that now reads its name off the screen
     var ALIASTO = { yinisera: "Yint" }, latest = {};
-    // one player's second PC, folded by the ledger (tools/ranks.py fold): meisvanni-551f is meisvanni
+    // one player's second PC, folded by the ledger (tools/ranks.py fold): meisvanni-5e5e is meisvanni
     Object.keys((RANKS && RANKS.fold) || {}).forEach(function (n) { ALIAS[n.toLowerCase()] = String(RANKS.fold[n]).toLowerCase(); ALIASTO[n.toLowerCase()] = RANKS.fold[n]; });
     scans.forEach(function (s) { if (s.inbox && s.who) { var cur = latest[s.inbox]; if (!cur || Date.parse(s.at) > cur.t) latest[s.inbox] = { n: String(s.who).slice(0, 24), t: Date.parse(s.at) }; } });
     scans.forEach(function (s) { if (s.inbox && s.who && latest[s.inbox] && latest[s.inbox].n.toLowerCase() !== String(s.who).toLowerCase()) { ALIAS[String(s.who).toLowerCase()] = latest[s.inbox].n.toLowerCase(); ALIASTO[String(s.who).toLowerCase()] = latest[s.inbox].n; } });

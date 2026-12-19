@@ -1,20 +1,29 @@
-"""No real scanner in a test (Dec 19 2026). Smoke logs are public, and so is every file under tests/: a fixture that
-uses a real scanner's name or install tag puts that person next to credits, pay or "same person" flags in public.
-Tests use made-up scanners (pebblo, quillan, Brann, ...) instead.
+"""No real scanner in public code (Dec 19 2026). Smoke logs are public, and so is every tracked file: a fixture or a
+line of code that uses a real scanner's name or install tag puts that person next to credits, pay or "same person"
+flags in public. Tests use made-up scanners (pebblo, quillan, Brann, ...) instead.
 
 The real names are never written here. They are read at run time from what is already public: the ranks ladder
 (live branch data/ranks.json) and, while they are still on main, data/pay.json and data/payouts.json. A private list
 can be added with FIXTURE_NAMES=/path/to/list (one name per line), for a local run.
 Output is counts per file only; a matched name is never printed.
-Run: python3 tests/fixture-names.py          (exit 1 if a real name is in a test, or if the list could not be read)
+
+Three checks:
+  1. tests/: none at all (as since Dec 19 2026).
+  2. every other tracked text file outside data/: no file may hold more than it does on the base (the pull request's
+     target, or the commit before on a push to main). Old mentions are listed by count, new ones fail. A ratchet
+     against the same name list on both sides, so a new scanner joining the ladder never fails an unrelated change.
+  3. --path DIR: every file under DIR, none at all (a review package, downloaded logs or diagnostics before they go out).
+Run: python3 tests/fixture-names.py          (exit 1 on a hit, or if the list or the base could not be read)
+     python3 tests/fixture-names.py --path DIR
 """
 import json, os, re, subprocess, sys, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/ranks.json"
 # public crew names (assets/board.js CREW, the owner's own), "Guest" (every unlinked scanner's placeholder) and
-# ladder names that are ordinary words in test code; 7dae is the owner's partner's install, fixed in the site's own code
-ALLOW = {"maya", "partner", "jack", "matt", "jimmy", "guest", "click", "placements", "7dae"}
+# ladder names that are ordinary words in test code. No install tag is allowed (Dec 19 2026: the partner's left the
+# site's code, so it left this list too)
+ALLOW = {"maya", "partner", "jack", "matt", "jimmy", "guest", "click", "placements"}
 TAG = re.compile(r"^[0-9a-f]{4}$")
 fails = 0
 
@@ -107,14 +116,62 @@ open(os.path.join(d, "c.py"), "w").write('ok("pebblo has 3 credits")  # made-up 
 h = scan([os.path.join(d, x) for x in ("a.py", "b.mjs", "c.py")], {"Zorblax"}, {"9c9c"})
 ok("the scan finds a planted name and tag, in any case, and passes made-up ones", h == {os.path.join(d, "a.py"): 3, os.path.join(d, "b.mjs"): 2}, str(sorted(h.values())))
 
+def ratchet(base, new, files, words, tags):
+    """[(file, base hits, new hits)] for every file that holds more real names or tags than on the base."""
+    hb = scan([os.path.join(base, f) for f in files if os.path.isfile(os.path.join(base, f))], words, tags)
+    hn = scan([os.path.join(new, f) for f in files], words, tags)
+    hb = {os.path.relpath(k, base): v for k, v in hb.items()}
+    hn = {os.path.relpath(k, new): v for k, v in hn.items()}
+    return sorted((f, hb.get(f, 0), n) for f, n in hn.items() if n > hb.get(f, 0)), hn
+
+
+# the ratchet on made-up files: same count passes, one more fails, a new file with a tag fails, fewer passes, and a
+# tag table like the one that left assets/board.js on Dec 19 2026 (P7) is caught if it comes back
+b, n = tempfile.mkdtemp(), tempfile.mkdtemp()
+for root, body in ((b, {"x.js": "// Zorblax read it\n", "y.py": "a = 1\n", "z.js": "// zorblax, zorblax\n", "board.js": "var CREW = [];\n"}),
+                   (n, {"x.js": "// Zorblax read it\n", "y.py": "a = 1  # zorblax\n", "z.js": "// zorblax\n", "board.js": 'var CREW = [];\nvar OFF_LADDER = { "9c9c": 1 };\n', "w.md": "install 9c9c\n"})):
+    for f, t in body.items():
+        open(os.path.join(root, f), "w").write(t)
+up, _ = ratchet(b, n, ["x.js", "y.py", "z.js", "board.js", "w.md"], {"Zorblax"}, {"9c9c"})
+ok("the ratchet fails only what grew: a new name, a new file with a tag, a returning tag table",
+   up == [("board.js", 0, 1), ("w.md", 0, 1), ("y.py", 0, 1)], str([(a, c, e) for a, c, e in up]))
+
 names = ranks_names()
 ok("the public ranks ladder was read (a check that could not read it is not a pass)", bool(names), "" if names else "could not read " + LIVE)
 names = (names or set()) | pay_names() | private_names()
 tags = {n for n in names if TAG.match(n) and n not in ALLOW}
 words = {n for n in names if not TAG.match(n)}
-files = subprocess.run(["git", "-C", ROOT, "ls-files", "tests"], capture_output=True, text=True).stdout.split()
-files = [os.path.join(ROOT, f) for f in files if re.search(r"\.(py|mjs|cjs|js|json|txt|md|sh|ya?ml)$", f) and not f.endswith("fixture-names.py")]
+TEXT = r"\.(py|mjs|cjs|js|json|txt|md|sh|ya?ml|html|css|toml)$"
+
+if "--path" in sys.argv:
+    top = sys.argv[sys.argv.index("--path") + 1]
+    files = [os.path.join(r, f) for r, _, fs in os.walk(top) for f in fs]
+    hits = scan(files, words, tags)
+    ok("no real scanner name or install tag in %d files under the given folder (%d names, %d tags checked)" % (len(files), len(words), len(tags)),
+       not hits and bool(files), "; ".join("%s: %d" % (os.path.relpath(f, top), c) for f, c in sorted(hits.items())) or ("" if files else "no files"))
+    sys.exit(1 if fails else 0)
+
+tracked = subprocess.run(["git", "-C", ROOT, "ls-files"], capture_output=True, text=True).stdout.split()
+files = [os.path.join(ROOT, f) for f in tracked if f.startswith("tests/") and re.search(r"\.(py|mjs|cjs|js|json|txt|md|sh|ya?ml)$", f) and not f.endswith("fixture-names.py")]
 hits = scan(files, words, tags)
 ok("no real scanner name or install tag in %d test files (%d names, %d tags checked)" % (len(files), len(words), len(tags)),
    not hits, "; ".join("%s: %d" % (os.path.relpath(f, ROOT), n) for f, n in sorted(hits.items())))
+
+# the rest of the public code, against the base
+pub = [f for f in tracked if not f.startswith(("tests/", "data/")) and re.search(TEXT, f)]
+ref = ("origin/" + os.environ["GITHUB_BASE_REF"]) if os.environ.get("GITHUB_BASE_REF") else ("HEAD~1" if os.environ.get("GITHUB_ACTIONS") else "origin/main")
+if os.environ.get("GITHUB_ACTIONS"):
+    if os.environ.get("GITHUB_BASE_REF"):
+        subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--depth=1", "origin", os.environ["GITHUB_BASE_REF"] + ":refs/remotes/origin/" + os.environ["GITHUB_BASE_REF"]], capture_output=True, timeout=300)
+    else:
+        subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--deepen=1", "origin"], capture_output=True, timeout=300)
+base = tempfile.mkdtemp()
+arc = subprocess.run("git -C '%s' archive '%s' -- . ':!data' | tar -x -C '%s'" % (ROOT, ref, base), shell=True, capture_output=True, timeout=600)
+ok("the base (%s) was read (a ratchet with nothing to compare is not a pass)" % ref, arc.returncode == 0 and os.path.isdir(os.path.join(base, "assets")),
+   arc.stderr.decode(errors="replace")[-200:])
+if arc.returncode == 0:
+    up, now = ratchet(base, ROOT, pub, words, tags)
+    ok("no public file holds more real scanner names or install tags than on %s (%d files checked)" % (ref, len(pub)),
+       not up, "; ".join("%s: %d -> %d" % (f, a, c) for f, a, c in up))
+    print("     older mentions still in public code: %d in %d files (counts only; lower them, never raise them)" % (sum(now.values()), len(now)))
 sys.exit(1 if fails else 0)

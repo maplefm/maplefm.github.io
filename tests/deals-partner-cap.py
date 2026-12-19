@@ -1,6 +1,12 @@
 """The partner's Mega Deals have no daily cap; anyone else's stop at PING_CAP a day (owner, Dec 1 2026)."""
 import json, os, sys, tempfile, time
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import shutil
+# discord.py reads the partner's install tag from data/pay.json beside its own folder. Run a copy of tools/ next to a
+# pay.json that lists a made-up tag, so no real install tag is in this public test (Dec 19 2026).
+_root = tempfile.mkdtemp(); os.makedirs(os.path.join(_root, "data"))
+shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"), os.path.join(_root, "tools"))
+json.dump({"unpaid_tags": ["9c9c"]}, open(os.path.join(_root, "data", "pay.json"), "w"))
+sys.path.insert(0, os.path.join(_root, "tools"))
 import discord as D
 now = int(time.time()); day = time.strftime("%Y-%m-%d")
 def run(who, tag, p=50000, typ=100000):
@@ -15,12 +21,12 @@ def run(who, tag, p=50000, typ=100000):
     D.job_deals(os.path.join(d, "data"), os.path.join(d, "summary.json"), st)
     fp = os.path.join(d, "discord_dealfeed.json"); feed = json.load(open(fp)) if os.path.exists(fp) else []
     return len([x for x in posts if x == "mega_deals"]), feed
-(pa, _), (other, _) = run("Partner", "7dae"), run("Someone", "abcd")
+(pa, _), (other, _) = run("Partner", "9c9c"), run("Someone", "abcd")
 print("partner past the cap:", pa, "| another scanner past the cap:", other)
 assert pa > 0, "the partner's deals must post past the daily cap"
 assert other == 0, "anyone else stops at the daily cap"
 # the ping bar (owner, Dec 1 2026): a +4,500 flip, 50% under, stays off Discord but reaches the board's deal feed
-small, feed = run("Partner", "7dae", p=5000, typ=10000)
+small, feed = run("Partner", "9c9c", p=5000, typ=10000)
 assert small == 0, "a deal under PING_FLIP_MIN must not ping Discord"
 assert feed and all(x.get("ping") is False for x in feed), "small deals still reach the feed, marked ping false"
 print("small deals: %d pings, %d in the feed" % (small, len(feed)))
