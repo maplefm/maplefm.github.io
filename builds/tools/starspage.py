@@ -18,10 +18,15 @@ E = G.E
 
 
 def mesos(v):
+    """A short meso label with the board's rules: never "1000K"; under 10,000 the exact number."""
+    def _trim(s): return s.rstrip("0").rstrip(".") if "." in s else s
     if v is None: return None
-    if v >= 1e6: return f"{v / 1e6:.1f}M".replace(".0M", "M")
-    if v >= 1e5: return f"{round(v / 1000):,}K"
-    return f"{round(v):,}" if v >= 10 else f"{v:g}"
+    if 0 < v < 10 and round(v) != v: return f"{round(v * 100) / 100:g}"
+    n = int(v + 0.5) if v >= 0 else int(round(v))
+    if n >= 999.5e6: return _trim(f"{n / 1e9:.2f}") + "B"
+    if n >= 999.5e3: return _trim(f"{n / 1e6:.{1 if n >= 9.95e6 else 2}f}") + "M"
+    if n >= 1e4: return _trim(f"{n / 1e3:.{0 if n >= 99.95e3 else 1}f}") + "K"
+    return f"{n:,}"
 
 
 CSS = G.CSS + r"""
