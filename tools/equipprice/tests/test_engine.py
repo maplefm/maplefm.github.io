@@ -99,7 +99,7 @@ class NoBorrowing(unittest.TestCase):
 
 class UnknownIsNotZero(unittest.TestCase):
     def test_unread_is_counted_never_clean_or_zero(self):
-        rows = gloves_ladder() + [row(p=70_000_000, read=False, s=f"u{k}", fs=NOW - k) for k in range(5)]
+        rows = gloves_ladder() + [row(p=70_000_000, read=False, s=f"u{k}", fs=NOW - 2 * H - k) for k in range(5)]
         d = engine.build(rows, DB, "T", NOW)
         it = d["items"]["Work Gloves"]
         self.assertEqual(it["unread"], 5)
@@ -114,7 +114,7 @@ class UnknownIsNotZero(unittest.TestCase):
         self.assertEqual(sum(v["listings"] for v in vals(d).values()), 1)
 
     def test_full_read_without_att_line_is_zero_att(self):
-        d = engine.build([row(p=2000, s=f"s{k}", fs=NOW - k) for k in range(2)] + [row(p=5_000_000, att=6)], DB, "T", NOW)
+        d = engine.build([row(p=2000, s=f"s{k}", fs=NOW - 2 * H - k) for k in range(2)] + [row(p=5_000_000, att=6)], DB, "T", NOW)
         self.assertEqual(vals(d)[0]["listings"], 2)
 
 
@@ -128,7 +128,7 @@ class Conditions(unittest.TestCase):
     def test_lines_keep_combinations_apart(self):
         rows = [row(p=22_000_000, att=9, s="a"), row(p=60_000_000, att=9, crit=3, s="b")]
         labels = {l["label"] for l in engine.build(rows, DB, "T", NOW)["items"]["Work Gloves"]["lines"]}
-        self.assertEqual(labels, {"9 ATT", "9 ATT, 3 CRIT"})
+        self.assertEqual(labels, {"9 ATT · clean · 5 slots left", "9 ATT, 3 CRIT · clean · 5 slots left"})
 
     def test_slots_left_are_reported(self):
         rows = [row(p=9_000_000, att=6, slots=0, up=3), row(p=6_000_000, att=6, slots=2, up=2, s="b")]

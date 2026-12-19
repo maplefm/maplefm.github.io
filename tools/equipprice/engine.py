@@ -20,17 +20,20 @@ Price words (never percentages):
 - "history only": nothing in the window; the last time it was seen and its last prices.
 A "sale" here is a listing a scanner saw disappear from a shop (so=true): observed, not a confirmed transaction.
 """
-import json, statistics, hashlib
+import json, math, os, statistics, hashlib
 
-SCHEMA = "equipprice/1"
+SCHEMA = "equipprice/1.1"
+RULES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules.json")))
 DAY = 86400
 PRIMARY = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "CRIT", "CRITDMG", "ACC", "AVOID", "SPEED", "JUMP"]
 SECONDARY = ["WDEF", "MDEF", "HP", "MP"]
 STATS = PRIMARY + SECONDARY
 META = {"SLOTS", "UP", "SUCCESS"}
-SOLD_MIN, SOLD_SELLERS = 3, 2
-CURRENT_H = 24            # an ask seen in the last 24 hours counts as up now
-WINDOW_D = 14
+SOLD_MIN, SOLD_SELLERS = RULES["sold_min"], RULES["sold_sellers"]
+CURRENT_H = RULES["current_hours"]   # an ask seen in the last 24 hours counts as up now
+WINDOW_D = RULES["window_days"]
+MIN_T, SKEW = RULES["min_time"], RULES["future_skew_seconds"]
+CONF = RULES["confidence"]
 EQUIP_KIND = "Equip:"
 
 
@@ -60,30 +63,75 @@ class Registry:
     def classify(self, name, x, full):
         rec = self.by_name.get(name)
         if not rec: return None
-        obs = {"stats": {k: v for k, v in x.items() if k in STATS}, "slots_left": x.get("SLOTS") if isinstance(x.get("SLOTS"), int) else None,
-               "passed": x.get("UP") if isinstance(x.get("UP"), int) else None, "tooltip_complete": bool(full)}
+        ok = {k: v for k, v in x.items() if k in STATS and _int(v, 0, RULES["max_stat"]) is not None}
+        obs = {"stats": ok, "slots_left": _int(x.get("SLOTS"), 0, RULES["max_slots"]),
+               "passed": _int(x.get("UP"), 0, RULES["max_slots"]), "tooltip_complete": bool(full)}
         return self.mod.classify(rec, self.reg["categories"].get(rec["category"], {}), obs)
 
 
+def norm_seller(s):
+    """the seller's identity for counting: text, spaces collapsed, case folded. Anything else (missing, blank, a number,
+    a list) is unknown, and an unknown seller never counts as a seller of its own."""
+    if not isinstance(s, str): return None
+    s = " ".join(s.split()).casefold()
+    return s or None
+
+
 def seller_key(s):
-    return hashlib.sha256(("eqp|" + str(s)).encode()).hexdigest()[:12] if s is not None else None
+    n = norm_seller(s)
+    return hashlib.sha256(("eqp|" + n).encode()).hexdigest()[:12] if n else None
+
+
+def _int(v, lo, hi):
+    """a whole number in [lo, hi]; a float is accepted only when it is a whole number (JSON may write 5.0)"""
+    if isinstance(v, bool) or not isinstance(v, (int, float)): return None
+    if isinstance(v, float):
+        if not math.isfinite(v) or not v.is_integer(): return None
+        v = int(v)
+    return v if lo <= v <= hi else None
+
+
+def check_row(r, now):
+    """why a row can't be used, or None. Mirrors the pump's own limits (tools/inbox.py clean_row) plus time checks:
+    a row seen after the moment we price at is in the future and never counts (this also keeps replays honest)."""
+    if not isinstance(r, dict): return "not a row"
+    if not isinstance(r.get("i"), str) or not r["i"].strip(): return "no item"
+    if _int(r.get("p"), 1, RULES["max_price"]) is None: return "bad price"
+    if _int(r.get("q", 1) if r.get("q") is not None else 1, 1, RULES["max_quantity"]) is None: return "bad quantity"
+    t = _int(r.get("t"), MIN_T, 2 ** 40)
+    if t is None: return "bad or missing time"
+    if t > now + SKEW: return "seen after the pricing time"
+    if r.get("fs") is not None:
+        fs = _int(r.get("fs"), MIN_T, 2 ** 40)
+        if fs is None: return "bad first-seen time"
+        if fs > t + SKEW: return "first seen after last seen"
+    if r.get("x") is not None and not isinstance(r.get("x"), dict): return "stats not an object"
+    return None
 
 
 def normalize(r, item_info, registry=None):
-    """one row -> one listing record, or None when it isn't an equip listing"""
-    if not item_info or not r.get("i") or r.get("b"): return None
-    q = r.get("q") or 1
-    try: p = float(r.get("p"))
-    except (TypeError, ValueError): return None
-    if p <= 0: return None
+    """one checked row -> one listing record, or None when it isn't an equip listing"""
+    if not item_info or r.get("b"): return None
+    q = _int(r.get("q"), 1, RULES["max_quantity"]) if r.get("q") is not None else 1
+    p = _int(r.get("p"), 1, RULES["max_price"])
     x = r.get("x") or {}
-    stats = {k: v for k, v in x.items() if k in STATS and isinstance(v, (int, float)) and not isinstance(v, bool)}
-    read = bool(stats) or ("SLOTS" in x and isinstance(x.get("SLOTS"), int))
-    rec = {"item": r["i"], "u": p / q, "sold": bool(r.get("so")), "t": int(r.get("t") or 0), "fs": int(r.get("fs") or r.get("t") or 0),
+    stats, bad = {}, []
+    for k, v in x.items():
+        if k not in STATS: continue
+        n = _int(v, 0, RULES["max_stat"])
+        if n is None: bad.append(k)          # a malformed value is unknown, never 0 and never dropped silently
+        else: stats[k] = n
+    slots = _int(x.get("SLOTS"), 0, RULES["max_slots"]) if "SLOTS" in x else None
+    up = _int(x.get("UP"), 0, RULES["max_slots"]) if "UP" in x else None
+    if "SLOTS" in x and slots is None: bad.append("SLOTS")
+    if "UP" in x and up is None: bad.append("UP")
+    read = bool(stats) or slots is not None
+    t = _int(r.get("t"), MIN_T, 2 ** 40)
+    rec = {"item": r["i"], "u": p / q, "sold": r.get("so") is True, "t": t, "fs": _int(r.get("fs"), MIN_T, 2 ** 40) or t,
            "seller": seller_key(r.get("s")), "read": read, "stats": stats if read else None,
-           "slots": x.get("SLOTS") if read and isinstance(x.get("SLOTS"), int) else None,
-           "up": x.get("UP") if read and isinstance(x.get("UP"), int) else None}
-    rec["full"] = bool(read and stats and rec["slots"] is not None)
+           "slots": slots if read else None, "up": up if read else None, "bad": sorted(bad)}
+    # complete read: the slots line and at least one stat line, nothing malformed. Only then is a missing line a 0.
+    rec["full"] = bool(read and stats and slots is not None and not bad)
     if read:
         base = item_info["base"]
         # The game shows no line for a stat at 0. Only on a fully read tooltip (slots and at least one stat line read)
@@ -91,12 +139,12 @@ def normalize(r, item_info, registry=None):
         if rec["full"]:
             for k in PRIMARY:
                 if k not in rec["stats"] and not base.get(k): rec["stats"][k] = 0
-        rec["check"] = sorted(k for k, v in rec["stats"].items() if v > plausible_max(item_info, k))
-        c = registry.classify(r["i"], x, rec["full"]) if registry else None
+        rec["check"] = sorted(k for k, v in rec["stats"].items() if v > plausible_max(item_info, k)) + (["malformed read"] if bad else [])
+        c = registry.classify(r["i"], {k: v for k, v in x.items() if k not in bad}, rec["full"]) if registry else None
         if c:
-            rec["stats"] = {k: v for k, v in c["stats"].items() if v is not None}   # unread stats stay out, never 0
+            rec["stats"] = {k: v for k, v in c["stats"].items() if v is not None and k not in bad}   # unread stats stay out, never 0
             rec["condition"], rec["variant"], rec["flags"] = c["condition"], c["variant_key"], c["flags"]
-            rec["check"] = sorted({f.split(":")[0] for f in c["flags"] if f.startswith(EXCLUDE_FLAGS)})
+            rec["check"] = sorted({f.split(":")[0] for f in c["flags"] if f.startswith(EXCLUDE_FLAGS)}) + (["malformed read"] if bad else [])
     return rec
 
 
@@ -127,15 +175,19 @@ def evidence(L, now, window_d=WINDOW_D):
     """the evidence for one exact value"""
     lo = now - window_d * DAY
     inw = [r for r in L if r["t"] >= lo]
-    sold = sorted(r["u"] for r in inw if r["sold"])
-    sellers_sold = {r["seller"] for r in inw if r["sold"]}
+    sold_rows = [r for r in inw if r["sold"]]
+    sold = sorted(r["u"] for r in sold_rows)
+    sellers_sold = {r["seller"] for r in sold_rows if r["seller"]}     # an unknown seller is never a second seller
     cur = sorted(r["u"] for r in L if not r["sold"] and r["t"] >= now - CURRENT_H * 3600)
     asks = sorted(r["u"] for r in inw if not r["sold"])
     e = {"listings": len(L), "in_window": len(inw), "sales": len(sold), "asks": len(asks), "up_now": len(cur),
-         "sellers": len({r["seller"] for r in L}), "last_seen": max(r["t"] for r in L) if L else None,
+         "sellers": len({r["seller"] for r in L if r["seller"]}), "sale_sellers": len(sellers_sold),
+         "unknown_seller_sales": sum(1 for r in sold_rows if not r["seller"]),
+         "last_seen": max(r["t"] for r in L) if L else None,
          "first_seen": min(r["fs"] or r["t"] for r in L) if L else None}
     if len(sold) >= SOLD_MIN and len(sellers_sold) >= SOLD_SELLERS:
         e.update(basis="sold", estimate=_med(sold), sold_low=sold[0], sold_high=sold[-1])
+        e.update(confidence(sold, len(sellers_sold), max(r["t"] for r in sold_rows), now))
     elif sold:
         e.update(basis="few sales", estimate=None, sales_seen=sold)
     elif asks or cur:
@@ -143,9 +195,26 @@ def evidence(L, now, window_d=WINDOW_D):
     else:
         last = sorted(L, key=lambda r: -r["t"])[:3]
         e.update(basis="history only", estimate=None, last_prices=[r["u"] for r in last])
+    if e["basis"] != "sold": e.update(confidence="insufficient evidence")
+    if sold_rows: e.update(last_sale=max(r["t"] for r in sold_rows))
     if cur: e.update(cheapest_now=cur[0])
     if asks: e.update(ask_middle=_med(asks))
     return e
+
+
+def confidence(sold, n_sellers, last_sale, now):
+    """words, never percentages. Thresholds are in rules.json; whether they mean anything is measured by the replay
+    (tools/equipprice/replay.py): each level's next-day error is reported separately."""
+    q = statistics.quantiles(sold, n=4) if len(sold) >= 4 else [sold[0], statistics.median(sold), sold[-1]]
+    spread = (q[2] - q[0]) / statistics.median(sold) if statistics.median(sold) else None
+    age_d = (now - last_sale) / DAY
+    h, m = CONF["high"], CONF["moderate"]
+    if age_d > CONF["outdated_after_days"]: lvl = "potentially outdated"
+    elif (len(sold) >= h["sales"] and n_sellers >= h["sellers"] and age_d <= h["last_sale_days"]
+          and spread is not None and spread <= h["max_spread"]): lvl = "high"
+    elif len(sold) >= m["sales"] and n_sellers >= m["sellers"]: lvl = "moderate"
+    else: lvl = "limited"
+    return {"confidence": lvl, "spread": round(spread, 3) if spread is not None else None, "sales_per_day": round(len(sold) / WINDOW_D, 2)}
 
 
 def price_item(listings, info, now, window_d=WINDOW_D):
@@ -160,24 +229,30 @@ def price_item(listings, info, now, window_d=WINDOW_D):
         for r in ok:
             if k in r["stats"]: vals.setdefault(r["stats"][k], []).append(r)
         if len(vals) < 2 and not any(v != info["base"].get(k, 0) for v in vals): continue   # nothing varies
-        out["stats"][k] = {"values": [dict(evidence(vals[v], now, window_d), value=v, neighbours=_neighbours(vals, v, now, window_d))
+        out["stats"][k] = {"match": f"same {k} value; other stats, slots and condition may differ",
+                           "values": [dict(evidence(vals[v], now, window_d), value=v, neighbours=_neighbours(vals, v, now, window_d))
                                       for v in sorted(vals)]}
     # exact lines: the full set of stats that differ from the item's base (a 9 ATT, 2 Crit glove is one line)
     lines = {}
     if any("variant" in r for r in ok):
         for r in ok:
             if "variant" in r: lines.setdefault(r["variant"], []).append(r)
-        out["lines"] = [dict(evidence(L, now, window_d), variant_key=key, label=_variant_label(key, info))
+        out["lines"] = [dict(evidence(L, now, window_d), variant_key=key, label=_variant_label(key, info),
+                             match="exact" if "?" not in key else "exact where read; some parts unknown")
                         for key, L in sorted(lines.items(), key=lambda kv: -len(kv[1]))]
         out["line_source"] = "equip_registry.classify"
     else:
         for r in ok:
             if not r["full"]: continue
-            key = tuple((k, r["stats"][k]) for k in PRIMARY if k in r["stats"] and r["stats"][k] != (info["base"].get(k) or 0))
-            lines.setdefault(key, []).append(r)
-        out["lines"] = [dict(evidence(L, now, window_d), line=[{"stat": k, "value": v} for k, v in key],
-                             label=", ".join(f"{v} {k}" for k, v in key) or "base stats")
-                        for key, L in sorted(lines.items(), key=lambda kv: -len(kv[1]))]
+            # an exact line is the same stats AND the same slots left AND the same condition (finding F: two gloves
+            # with 9 ATT but 0 and 5 slots left are not the same item)
+            cond = "clean" if r["up"] == 0 else "enhanced" if r["up"] else "condition unknown"
+            st = tuple((k, r["stats"][k]) for k in PRIMARY if k in r["stats"] and r["stats"][k] != (info["base"].get(k) or 0))
+            lines.setdefault((st, r["slots"], cond), []).append(r)
+        out["lines"] = [dict(evidence(L, now, window_d), line=[{"stat": k, "value": v} for k, v in st], slots_left=sl, condition=cond,
+                             label=(", ".join(f"{v} {k}" for k, v in st) or "base stats") + f" · {cond} · {sl} slots left",
+                             match="exact" if cond != "condition unknown" else "exact where read; condition unknown")
+                        for (st, sl, cond), L in sorted(lines.items(), key=lambda kv: (-len(kv[1]), str(kv[0])))]
         out["line_source"] = "engine"
     if any("condition" in r for r in ok):
         cond = {}
@@ -222,13 +297,23 @@ def _neighbours(vals, v, now, window_d):
 
 
 def build(rows, itemdb, world, now, window_d=WINDOW_D, registry=None):
-    recs = [n for n in (normalize(r, itemdb.get(r.get("i")), registry) for r in rows) if n]
+    rejected, recs = {}, []
+    for r in rows:
+        why = check_row(r, now)
+        if why:
+            if not isinstance(r, dict) or r.get("i") in itemdb or why == "no item": rejected[why] = rejected.get(why, 0) + 1
+            continue
+        n = normalize(r, itemdb.get(r["i"]), registry)
+        if n:
+            recs.append(n)
+            if n["bad"]: rejected["malformed stat (kept as unknown)"] = rejected.get("malformed stat (kept as unknown)", 0) + 1
     recs = dedupe(recs)
     by = {}
     for r in recs: by.setdefault(r["item"], []).append(r)
     items = {name: price_item(L, itemdb[name], now, window_d) for name, L in sorted(by.items())}
     return {"schema": SCHEMA, "world": world, "built_at": now, "window_days": window_d,
-            "rules": {"sold_min": SOLD_MIN, "sold_sellers": SOLD_SELLERS, "current_hours": CURRENT_H},
+            "rules": {k: RULES[k] for k in ("schema", "sold_min", "sold_sellers", "current_hours", "window_days")},
+            "rejected": dict(sorted(rejected.items())),
             "registry": (registry.reg.get("schema"), registry.reg.get("generated_at")) if registry else None,
             "items": items}
 
@@ -251,7 +336,7 @@ if __name__ == "__main__":
     db = load_itemdb(a.itemdb)
     reg = Registry(a.registry, a.registry_code) if a.registry else None
     rows = list(rows_from_inbox(a.inbox))
-    now = a.now or max((r.get("t") or 0) for r in rows) or int(time.time())
+    now = a.now or max((r["t"] for r in rows if isinstance(r, dict) and isinstance(r.get("t"), int) and not isinstance(r.get("t"), bool)), default=0) or int(time.time())
     doc = build(rows, db, a.world, now, a.window_days, reg)
     with (gzip.open(a.out, "wt") if a.out.endswith(".gz") else open(a.out, "w")) as f:
         json.dump(doc, f, separators=(",", ":"), sort_keys=True)
