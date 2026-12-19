@@ -186,10 +186,14 @@ jobs:
         run: python3 tests/ranks-fold.py
       - name: Inbox state kept one file per scanner
         run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/scanvault.py
-      - name: "Scan vault sightings (off in production): every row as sent, encrypted, completeness check"
+      - name: "Scan vault sightings (nightly since Cycle 7): every row as sent, encrypted, completeness check"
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           python3 tests/scanvault-sightings.py && python3 tests/scanvault-findingI.py && python3 tests/scanvault-faults.py
+      - name: "Sales ledger: order-independent sales, upload checkpoints, safety wrapper, ledger vs vault, planted faults"
+        run: |
+          python3 -m unittest discover -s tools/salesledger/tests -p 'test_*.py'
+          python3 tools/salesledger/tests/faults.py
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
       - name: Quest facts confirmed in game
