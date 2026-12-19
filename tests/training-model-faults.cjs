@@ -44,6 +44,7 @@ const FAULTS = [
   // Dev Cycle 4: the EXP table and the reported-meso basis
   ["exp", "levels 51-89 grow at the wrong rate", "prev * 1.0548", "prev * 1.055", "exp table: the band rules give the published value at every checked level"],
   ["exp", "the unverified 90-99 band labelled verified", '"90-99": "PROVISIONAL_UNVERIFIED"', '"90-99": "VERIFIED"', "exp table: every band is labelled provisional"],
+  ["model", "recharged stars cost nothing", "ammoCost = ammoHr * ammoPrice; ammoBasis", "ammoCost = 0 * ammoPrice; ammoBasis", "money: with the v3.0.0 recharge table a claw user's star cost"],
   ["model", "reported-meso net stated without enough reported coverage", "repOk = n > 0 && repShare >= ASSUME.min_income_coverage && dropShare >= ASSUME.min_income_coverage", "repOk = n > 0", "reported meso: with_reported.net is never stated where measured net is unknown"],
 ];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "train-faults-"));

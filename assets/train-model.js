@@ -131,6 +131,11 @@
       });
       P.__at = d.at || null;
     });
+    // Throwing-star recharge price per star, v3.0.0 (Dec 9 2026). Two lineages agree: Nexon's patch notes give the price of a
+    // full recharge (Subi 250 ... Ilbi 1,761) and the v3.1.0 game data gives unitPrice x set size equal to it (Ilbi 1,760).
+    // Per star thrown the cost is unitPrice. opt.starRecharge overrides (name -> mesos per star).
+    var STAR_RECHARGE = opt.starRecharge || { "Subi Throwing Stars": 0.5, "Wolbi Throwing Stars": 0.7, "Mokbi Throwing Stars": 1, "Kumbi Throwing Stars": 1.2, "Tobi Throwing Stars": 1.5,
+      "Steely Throwing Knives": 1.8, "Ilbi Throwing Stars": 2.2, "Hwabi Throwing Stars": 2.5, "Snowball": 0.7, "Wooden Top": 1, "Icicle": 1.2 };
     var EXPT = opt.expTable && opt.expTable.levels ? opt.expTable : null;
     if (!EXPT) unavailableAll.push({ field: "exp_to_next", reason: "No EXP-per-level table from an approved source is in the repository; maplestory.io and the wiki were not reachable from the build environment. Time to level stays unavailable until one is added with its source." });
 
@@ -247,11 +252,12 @@
       var mpPots = mpHr > 0 ? (mpPot ? mpHr / ((W.pots[mpPot.name] || {}).mp || 100) : null) : 0, mpCost = mpHr > 0 ? (mpPot ? mpHr * mpPot.per : null) : 0;
       if (mpHr > 0) unavailable.push({ field: "mesos_hr.mp_cost", reason: "an upper bound: MP regeneration is not credited (no approved source for its rate)" });
       // ammunition: arrows have a per-arrow shop price (wiki shop data); throwing stars are sold by the set and recharged,
-      // and neither the set size nor the recharge price is in approved data, so a claw user's ammunition cost is unknown
-      var ammoName = atk && /^(Claw|Bow|Crossbow)$/.test(atk.w || "") ? atk.ammo || null : null, ammoHr = ammoName ? castsHr * projCast : 0, ammoPrice = null, ammoCost = 0;
+      // stars: since Dev Cycle 4 the recharge price per star (STAR_RECHARGE) prices a claw user's ammunition
+      var ammoName = atk && /^(Claw|Bow|Crossbow)$/.test(atk.w || "") ? atk.ammo || null : null, ammoHr = ammoName ? castsHr * projCast : 0, ammoPrice = null, ammoCost = 0, ammoBasis = null;
       if (ammoName) {
         var sh = SHOP[ammoName];
         if (sh && sh.unit) { ammoPrice = sh.price; ammoCost = ammoHr * sh.price; prov.push("shop-prices-wiki"); }
+        else if (STAR_RECHARGE[ammoName] != null) { ammoPrice = STAR_RECHARGE[ammoName]; ammoCost = ammoHr * ammoPrice; ammoBasis = "recharge"; prov.push("star-recharge-v3"); }
         else { ammoCost = null; unavailable.push({ field: "mesos_hr.ammo_cost", reason: ammoName + ": " + (sh ? "sold by the set; the set size and recharge price are not in approved data" : "no shop price in approved data") }); }
       }
       // a restock trip every supply cycle: one Return Scroll - Nearest Town (wiki shop price), when the player uses one
@@ -316,7 +322,7 @@
           potions: { hp: hp && hp.name, hp_per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mp: mpPot && mpPot.name, mp_per_hr: mpPots == null ? null : Math.round(mpPots * 10) / 10 } },
         supplies: { hp: { item: hp ? hp.name : null, per_hr: hpPots == null ? null : Math.round(hpPots * 10) / 10, mesos_hr: r0(hpCost), unit_price: hp ? hp.price : null, from: hp ? hp.from : null, hp_lost_hr: r0(hpHr), touch: worst ? { monster: worstName, touch_rate: TOUCH[fam] || 0.2, hit_chance: Math.round(t.hit * 1000) / 1000, damage_per_touch: Math.round(t.dmg), class_family: fam, provenance: "touch-model", note: "unsourced estimate: one touch rate per class family (ranged and melee alike until a measured session)" } : null },
           mp: { item: mpPot ? mpPot.name : null, per_hr: mpPots == null ? null : Math.round(mpPots * 10) / 10, mesos_hr: r0(mpCost), unit_price: mpPot ? mpPot.price : null, from: mpPot ? mpPot.from : null, mp_used_hr: r0(mpHr), upper_bound: mpHr > 0 },
-          ammo: { item: ammoName, per_hr: ammoName ? r0(ammoHr) : 0, mesos_hr: r0(ammoCost), unit_price: ammoPrice },
+          ammo: { item: ammoName, per_hr: ammoName ? r0(ammoHr) : 0, mesos_hr: r0(ammoCost), unit_price: ammoPrice, basis: ammoBasis, note: ammoBasis === "recharge" ? "recharge cost per star thrown (v3.0.0); assumes the character already owns a set" : null },
           restock: { cycle_hours: Math.round(cycleH * 10000) / 10000, trips_hr: Math.round(tripsHr * 100) / 100, return_scroll: scroll, mesos_hr: r0(travelCost) },
           cycle_cost: r0(cycleCost), fares: faresKnown ? fares : null },
         kill: { hits_to_kill: main && main.r ? main.r.casts : null, hit_chance: main && main.r ? Math.round(main.r.hc * 1000) / 1000 : null, sec_per_kill: Math.round(h.ks * 100) / 100, kills_hr: r0(kph), respawn_limited: !!h.capped, supply_hr: r0(supplyHr), supply_share: supplyHr > 0 ? Math.round(kph / supplyHr * 1000) / 1000 : null, attack: atk ? atk.name : null, attempts_hr: r0(castsHr) },

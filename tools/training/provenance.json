@@ -422,10 +422,10 @@
    "what": "stars, arrows, recharge cost",
    "where": "assets/train-model.js SHOP (opt.shops = item guide)",
    "source_class": "wiki",
-   "status": "arrows priced from wiki shop prices (per arrow, assumption arrow_price_per_arrow); throwing stars unavailable (set size and recharge price not in approved data)",
+   "status": "used for stars (recharge per star, VERIFIED + CORROBORATED); arrows from wiki shop prices",
    "confidence": "medium (arrows), none (stars)",
    "game_version": "Classic World game data 1.2; wiki copy 2026-11-29; not confirmed for v3.0.0",
-   "cycle4": "Official v3.0.0 star recharge prices (Nexon patch notes, Dec 9 2026): Subi 150->250, Wolbi 200->350, Mokbi 350->700, Wooden Top 400->800, Kumbi 420->840, Icicle 480->960, Tobi 700->1,500, Steely 800->1,800, Ilbi 720->1,761 mesos. The notice does not say per star or per full set; one reading of a full-set recharge (or the set size) turns these into a cost per star. MetaRoad's article gives different numbers (Subi 300->500 ...) and conflicts with Nexon: Nexon wins."
+   "cycle4": "Official v3.0.0 star recharge prices (Nexon patch notes, Dec 9 2026): Subi 150->250, Wolbi 200->350, Mokbi 350->700, Wooden Top 400->800, Kumbi 420->840, Icicle 480->960, Tobi 700->1,500, Steely 800->1,800, Ilbi 720->1,761 mesos. The notice does not say per star or per full set; one reading of a full-set recharge (or the set size) turns these into a cost per star. MetaRoad's article gives different numbers (Subi 300->500 ...) and conflicts with Nexon: Nexon wins. Resolved Dec 19: the v3.1.0 game data (thread 06, private dump) gives unitPrice and set size per star; unitPrice x set size equals Nexon's full-recharge price for all 9 (Ilbi 1,760 vs 1,761). Two lineages agree, so the price per star thrown is unitPrice: Subi 0.5, Wolbi 0.7, Mokbi 1, Kumbi 1.2, Tobi 1.5, Steely 1.8, Ilbi 2.2, Hwabi 2.5, Snowball 0.7, Wooden Top 1, Icicle 1.2 (STAR_RECHARGE in assets/train-model.js). Assumes the character already owns a set (first purchase not modelled). Set sizes: Subi/Wolbi 500, Mokbi/Kumbi 700, Ilbi/Hwabi/Snowball/Wooden Top/Icicle 800, Tobi/Steely 1,000."
   },
   {
    "id": "advancement-levels",
@@ -506,6 +506,18 @@
    "note": "price from wiki shop pages; one scroll per cycle is an assumption",
    "status": "used",
    "confidence": "medium"
+  },
+  {
+   "id": "star-recharge-v3",
+   "what": "recharge price per throwing star",
+   "where": "assets/train-model.js STAR_RECHARGE",
+   "source_class": "official+game_data",
+   "sources": [
+    "Nexon v3.0.0 patch notes (Dec 9 2026), full recharge prices",
+    "v3.1.0 game data unitPrice/slotMax (private dump, thread 06)"
+   ],
+   "confidence": "VERIFIED",
+   "game_version": "v3.0.0 onward"
   }
  ],
  "measurement_protocols": {

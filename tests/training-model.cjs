@@ -192,7 +192,10 @@ function money(W, M) {
   const ss = ev({ job: "Warrior", level: 22 }, { objective: "self_sustaining" });
   const firstNeg = ss.maps.findIndex((m) => m.mesos_hr.net != null && m.mesos_hr.net < 0), lastPos = ss.maps.map((m) => m.mesos_hr.net != null && m.mesos_hr.net >= 0).lastIndexOf(true);
   ok("ranking: self-sustaining puts every map that pays for itself before any that loses money", firstNeg === -1 || lastPos < firstNeg, ss.maps.map((m) => [m.map_key, m.mesos_hr.net]));
-  const asn = ev({ job: "Assassin", level: 33 }, { objective: "low_consumable" }), ammo = asn.maps[0];
+  // with the star recharge table emptied, a claw user's ammunition price is unknown (the path before Dev Cycle 4)
+  const Mns = model(W, { starRecharge: {} }), asn = Mns.evaluate({ job: "Assassin", level: 33, world: "windia" }, { objective: "low_consumable" }), ammo = asn.maps[0];
+  const asd = M.evaluate({ job: "Assassin", level: 33, world: "windia" }, { objective: "fastest" }).maps[0];
+  ok("money: with the v3.0.0 recharge table a claw user's star cost is stars thrown x the price per star, and net is stated", !!asd && asd.supplies.ammo.basis === "recharge" && asd.supplies.ammo.unit_price > 0 && near(asd.mesos_hr.ammo_cost, asd.supplies.ammo.per_hr * asd.supplies.ammo.unit_price) && asd.mesos_hr.total_cost != null, asd && [asd.supplies.ammo, asd.mesos_hr.ammo_cost, asd.mesos_hr.net]);
   ok("money: an unknown supply price is listed in unavailable (total_cost)", !ammo || ammo.unavailable.some((u) => u.field === "mesos_hr.total_cost" && /ammunition/.test(u.reason)), ammo && ammo.unavailable);
   ok("ranking: low consumable with an unknown star price ranks on potions and travel, and says so", !ammo || (asn.objective_status.evaluable && /ammunition/.test(asn.objective_status.basis) && asn.maps.filter((m) => m.rank.low_consumable != null).every((m, i, a) => !i || a[i - 1].mesos_hr.known_costs <= m.mesos_hr.known_costs)), asn.objective_status);
   ok("money: each map shows its touch assumptions (rate, hit chance, damage per touch)", r.maps.every((m) => !m.supplies.hp.touch || (m.supplies.hp.touch.touch_rate > 0 && m.supplies.hp.touch.hit_chance >= 0 && m.supplies.hp.touch.damage_per_touch >= 0)), null);
