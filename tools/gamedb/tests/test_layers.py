@@ -149,15 +149,20 @@ class ExportGuards(unittest.TestCase):
         c.execute("UPDATE validated SET confidence='' WHERE entity_id=? AND attr=?", (eid, attr))   # NOT NULL forbids null; '' is the reachable falsy value
         self.assertEqual(self._export(c, d)["entities"][eid]["facts"][attr]["conf"], "UNKNOWN")
 
-    def test_licence_hold_keeps_meowdb_lineage_out_of_export(self):
+    def test_meowdb_lineage_exported_with_credit_and_hold_still_works(self):
+        """owner confirmed MeowDB's permission covers a dataset copy (Dec 19 2026): both lineage sources export, each
+        record keeps its source id, and the source list carries the credit. The hold mechanism still removes a source."""
+        meow = {"itemdb-carried-stats", "legacy-reported-drops"}
         doc = load_public(T["priv"])
+        self.assertEqual(public.EXPORT_HOLD, set())
         used = {r["src"] for e in doc["entities"].values() for r in e["facts"].values()} | {e["src"] for e in doc["edges"]}
-        self.assertFalse(used & public.EXPORT_HOLD, "held sources reached the bulk export")
-        self.assertTrue(public.EXPORT_HOLD <= {s for (s,) in T["c1"].execute("SELECT source_id FROM source WHERE public_ok=1")},
-                        "the hold must name sources the site may still show")
+        self.assertTrue(meow <= used, meow - used)
+        credit = {s["id"]: s["credit"] for s in doc["sources"]}
+        for s in meow: self.assertIn("MeowDB", credit[s] or "", f"{s} exported without its credit")
         d, c = self._copy()
-        freed = self._export(c, d, hold=set())
-        self.assertTrue({e["src"] for e in freed["edges"]} & public.EXPORT_HOLD, "lifting the hold should export them (test is live)")
+        held = self._export(c, d, hold=set(meow))
+        self.assertFalse(({r["src"] for e in held["entities"].values() for r in e["facts"].values()} | {e["src"] for e in held["edges"]}) & meow,
+                         "a held source reached the export")
 
 
 class Validated(unittest.TestCase):

@@ -10,8 +10,9 @@ When better private evidence disagrees with the public value, the public record 
 
 EXPORT_HOLD: sources whose values the site may show (single facts, credited) but whose terms do not yet clearly allow
 them in a bulk machine-readable dataset. MeowDB's reuse terms allow single facts with credit and a page link; rebuilding a
-dataset needs its written permission. Until the owner confirms the permission covers this export, these stay out of it.
-The site's own pages are unchanged by this (deps.View still reads them).
+dataset needs its written permission. Dec 19 2026: the owner confirmed that MeowDB's permission covers a whole-dataset
+copy, so the set is empty and those sources export with their credit. The mechanism stays for any future source whose
+terms allow single facts but not a dataset.
 """
 import gzip, json
 
@@ -25,7 +26,7 @@ EDGE_PROPS = {"count", "rate_pct", "drop_status", "rate_status", "price", "town"
               "kind", "fare"}
 
 
-EXPORT_HOLD = {"itemdb-carried-stats", "legacy-reported-drops"}
+EXPORT_HOLD = set()   # was {"itemdb-carried-stats", "legacy-reported-drops"} until the owner confirmed permission (Dec 19 2026)
 UNKNOWN_CONF = "UNKNOWN"
 
 
