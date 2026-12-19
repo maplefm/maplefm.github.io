@@ -79,7 +79,21 @@ def exact(o, path="", out=None):
         for i, v in enumerate(o): exact(v, path + "[%d]" % i, out)
     elif (isinstance(o, (int, float)) and not isinstance(o, bool) and o in (HELD_P, EQ_P)) or (isinstance(o, str) and (HELD_S in o or EQ_S in o or "Free Market 19" in o or "Free Market 21" in o or o in ("FM19", "FM21"))): out.append(path + " = " + str(o)[:40])
     return out
-A = run("without", None); B = run("with-held", 120); C = run("after-hold", 660); E = run("edge-just-inside", 480)
+def buckets(n):
+    """the UTC hour and day every base sale falls in when a run starts at n. Each run re-reads the clock (the held rows'
+    ages are relative to their own build), so the base rows move with it: if the four builds straddle an hour boundary,
+    a base sale can land in another hour or day in one run than in another and the with/without comparison differs for
+    a reason that has nothing to do with the held listings (seen Dec 19: daily average 10070 vs 10100)."""
+    global now
+    keep, now = now, n
+    try: return [(r[k] // 3600, r[k] // 86400) for r in base_rows() for k in ("t", "fs", "ss") if isinstance(r.get(k), int)]
+    finally: now = keep
+for attempt in (1, 2):
+    A = run("without", None); B = run("with-held", 120); C = run("after-hold", 660); E = run("edge-just-inside", 480)
+    if buckets(NOWS[A] // 1000) == buckets(NOWS[E] // 1000): break
+    print("note: the four builds straddled an hour boundary for a base sale; building them again (attempt %d)" % attempt)
+else:
+    print("could not build the four runs inside one hour twice in a row: not run"); sys.exit(2)
 report = {}
 for f in PUBLIC:
     pa, pb = os.path.join(A, f), os.path.join(B, f)
