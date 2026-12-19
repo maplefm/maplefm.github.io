@@ -146,8 +146,7 @@ def main():
         print("no change"); return
     led["updated"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     json.dump(led, open(outp, "w", encoding="utf-8"), separators=(",", ":"), sort_keys=True)
-    tot = sorted(((sum(v[0] for v in d.values()), k) for k, d in led["who"].items()), reverse=True)
-    print(len(tot), "scanners;", tot[:5])
+    print(len(led["who"]), "scanners")   # counts only: job logs are public (the ladder itself is the ranks page)
 
 if __name__ == "__main__":
     main()
