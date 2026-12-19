@@ -236,9 +236,29 @@ SIMPLE1_SIDS = set()
 
 
 def payloads(rows, block, now):
-    """Complete uploads from the sheet, oldest first: [(sid, name, docs)]"""
-    parts = {}
-    for row in rows:
+    """Complete uploads from the sheet, oldest first: [(sid, name, v, docs, reg, ver, arrival, upload id)]
+
+    Which posts make an upload. A post is one part (k of n) of a scanner's upload (id, seq). Until Dec 2026 the parts
+    were kept under (id, seq) alone, so when two different uploads shared it, the later post replaced the earlier one
+    before anything read it. It happens: the Worker stamps a partner post with seq = Date.now(), and two posts handled
+    in the same millisecond share it (Dec 4-19 2026: 819 rows, 258 of them sold, lost that way). Now:
+    - posts are grouped by (id, seq) (the first post's signing key decides, as before: a post with another is skipped),
+      then by n: uploads with a different number of parts are different uploads;
+    - each part number k keeps every DIFFERENT text it was sent with, each with the first post that carried it; an
+      exact resend of a part (same text) adds nothing, so a resent upload is still read once, at its first arrival;
+    - when every k has one text (every ordinary upload) the upload is those parts, read exactly as before;
+    - when some k has two or more texts, two uploads share the key: every combination of one text per k is tried (in
+      arrival order; past 256 combinations only the i-th text of every k together) and each one that is a whole
+      upload is kept: it must decode (base64, then zlib, whose Adler-32 checksum fails on parts of two different
+      uploads spliced together, with nothing left over) as JSON. So the parts of two uploads are never mixed, two
+      different complete uploads are both read, and one that is still missing a part is left for a later pass
+      while the complete one is read now; the same bytes found twice are one upload;
+    - an upload is "incomplete" (counted, as before) when some k of its (id, seq, n) has no post at all.
+    Each upload takes its name, version, key and arrival from the earliest post among its own parts, and is ordered by
+    seq, then by that post. Its id for the sales ledger is seq and the CRC-32 of its bytes, so two uploads that share
+    a key have different ids and a resend has the same one."""
+    groups = {}
+    for i, row in enumerate(rows):
         if len(row) < 2:
             continue
         try:
@@ -258,28 +278,58 @@ def payloads(rows, block, now):
                 drop("bad signature"); continue             # a v3 post that doesn't verify against its own key is junk
         try: arr = int(datetime.datetime.fromisoformat(str(row[0]).replace("Z", "+00:00")).timestamp())   # when the server received it
         except Exception: arr = 0
-        p = parts.setdefault((sid, seq), {"n": n, "nm": m.get("nm") or m.get("ign"), "v": m.get("v"), "k": {}, "reg": reg, "raw_ver": str(m.get("ver") or ""), "arr": arr,
-                                          "ver": str(m.get("ver") or "")[:24] if re.fullmatch(r"[0-9.]{4,24}", str(m.get("ver") or "")) else ""})
-        if p["reg"] != reg:
+        g = groups.setdefault((sid, seq), {"reg": reg, "n": {}})
+        if g["reg"] != reg:
             continue
-        p["k"][k] = z
+        g["n"].setdefault(n, {}).setdefault(k, {}).setdefault(z, {
+            "i": i, "nm": m.get("nm") or m.get("ign"), "v": m.get("v"), "reg": reg, "raw_ver": str(m.get("ver") or ""), "arr": arr,
+            "ver": str(m.get("ver") or "")[:24] if re.fullmatch(r"[0-9.]{4,24}", str(m.get("ver") or "")) else ""})
+
+    def combos(cands):
+        total = 1
+        for c in cands: total *= len(c)
+        if total > 256:
+            for x in range(max(len(c) for c in cands)): yield [c[min(x, len(c) - 1)] for c in cands]
+            return
+        idx = [0] * len(cands)
+        while True:
+            yield [c[j] for c, j in zip(cands, idx)]
+            d = len(idx) - 1
+            while d >= 0 and idx[d] == len(cands[d]) - 1: idx[d] = 0; d -= 1
+            if d < 0: return
+            idx[d] += 1
+
+    found = []
+    for (sid, seq), g in groups.items():
+        for n, ks in g["n"].items():
+            if len(ks) != n:
+                drop("incomplete upload"); continue
+            cands = [list(ks[k].items()) for k in range(n)]
+            shared = any(len(c) > 1 for c in cands)     # two uploads under one key: only whole ones count
+            seen = set()
+            for pick in combos(cands):
+                try:
+                    blob = base64.b64decode("".join(z for z, _ in pick))
+                    if shared:
+                        d = zlib.decompressobj(); raw = d.decompress(blob, 8_000_001)
+                        if not d.eof or d.unused_data or d.unconsumed_tail: continue
+                    else:
+                        raw = zlib.decompress(blob, bufsize=1 << 20)
+                    if len(raw) > 8_000_000:
+                        continue
+                    docs = json.loads(raw)
+                except Exception:
+                    continue
+                if blob in seen: continue
+                seen.add(blob)
+                p = min((meta for _, meta in pick), key=lambda meta: meta["i"])
+                if isinstance(docs, list): found.append((seq, p["i"], sid, p, docs, blob))
     out = []
-    for (sid, seq), p in sorted(parts.items(), key=lambda x: x[0][1]):
-        if len(p["k"]) != p["n"]:
-            drop("incomplete upload"); continue
-        try:
-            blob = base64.b64decode("".join(p["k"][i] for i in range(p["n"])))
-            raw = zlib.decompress(blob, bufsize=1 << 20)
-            if len(raw) > 8_000_000:
-                continue
-            docs = json.loads(raw)
-        except Exception:
-            continue
-        if isinstance(docs, list):
-            if p.get("raw_ver") == "simple.1": SIMPLE1_FIXED[0] += simple1_fix(docs); SIMPLE1_SIDS.add(sid)
-            if str(p.get("raw_ver") or "").startswith("simple."): slots_fix(docs)
-            # last: the upload's id for the sales ledger (tools/salesledger/hook.py): its seq and a CRC-32 of its bytes
-            out.append((sid, p["nm"], p["v"], docs, p["reg"], p["ver"], p.get("arr") or 0, seq << 32 | zlib.crc32(blob)))
+    for seq, _, sid, p, docs, blob in sorted(found, key=lambda x: (x[0], x[1])):
+        if p.get("raw_ver") == "simple.1": SIMPLE1_FIXED[0] += simple1_fix(docs); SIMPLE1_SIDS.add(sid)
+        if str(p.get("raw_ver") or "").startswith("simple."): slots_fix(docs)
+        # last: the upload's id for the sales ledger (tools/salesledger/hook.py): its seq and a CRC-32 of its bytes
+        out.append((sid, p["nm"], p["v"], docs, p["reg"], p["ver"], p.get("arr") or 0, seq << 32 | zlib.crc32(blob)))
     return out
 
 
