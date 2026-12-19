@@ -85,5 +85,11 @@ x = E2.resolve(bare, "Blue Moon", {"stats": {"AVOID": 3, "MDEF": 31}, "slots_lef
 ok(x["id"] == 1032011 and not x["ambiguous"], "resolve(): earring-shaped Blue Moon -> earrings")
 x = E2.resolve(bare, "Blue Moon", {"stats": {}, "slots_left": None})
 ok(x["ambiguous"] and x["id"] is None, "resolve(): nothing read -> ambiguous, no guess")
+# Cycle 7: items with no game id (id 0, e.g. the three v3.0.0 snowboards) all collided under key "0", so only one survived
+# and a variant key "0|..." would have pooled different items. They are now left out and listed by name.
+noid = [r for r in idb["items"] if not r[1] and kinds[r[5]].startswith("Equip:")]
+ok("0" not in bare["items"] and all(r["id"] for r in bare["items"].values()), "no item is keyed by game id 0")
+ok(sorted(x["name"] for x in bare["no_game_id_left_out"]) == sorted(r[0] for r in noid) and bare["counts"]["no_game_id_left_out"] == len(noid), "every id-less equip is listed by name, none silently lost (%d)" % len(noid))
+ok("0" not in pub["items"] and len(pub["no_game_id_left_out"]) == len(noid), "public build lists them too")
 print(("FAILED " if failed else "OK ") + "%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)

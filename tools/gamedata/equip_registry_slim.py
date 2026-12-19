@@ -16,6 +16,8 @@ def slim(reg, src_bytes=b""):
         raise SystemExit("refusing: give the PUBLIC registry (public_variant true), never the private one")
     items = {}
     for k, it in reg["items"].items():
+        if not it.get("id"):
+            raise SystemExit("refusing: item %r has no game id (key %s); rebuild with equip_registry.py, which lists such items in no_game_id_left_out" % (it.get("name"), k))
         o = {f: it[f] for f in ITEM_KEYS if f in it}
         o["ceiling_for_flagging_only"] = {s: {"value": c.get("value")} for s, c in it.get("ceiling_for_flagging_only", {}).items()}
         for f in PRIVATE_ONLY:
@@ -25,6 +27,7 @@ def slim(reg, src_bytes=b""):
             "source": {"generated_at": reg.get("generated_at"), "game_version": reg.get("game_version"),
                        "sha256": hashlib.sha256(src_bytes).hexdigest() if src_bytes else None},
             "rules": dict(reg.get("rules") or {}, **CURRENT_RULES), "stat_names": reg.get("stat_names"), "ambiguous_names": reg.get("ambiguous_names", {}),
+            "no_game_id_left_out": reg.get("no_game_id_left_out", []),
             "categories": {c: {f: v[f] for f in CAT_KEYS if f in v} for c, v in reg["categories"].items()},
             "items": items}
 

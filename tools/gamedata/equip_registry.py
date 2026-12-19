@@ -154,10 +154,16 @@ def build(a):
     scrolls, value_tbl = js_object(src, "SCROLLS"), js_object(src, "VALUE")
     idb = json.load(open(a.itemdb))
     kinds = idb["kinds"]
-    items, by_name = {}, {}
+    items, by_name, no_id = {}, {}, []
     for r in idb["items"]:
         kind = kinds[r[5]] if r[5] < len(kinds) else ""
         if not kind.startswith("Equip:"):
+            continue
+        if not r[1]:
+            # a name-only stand-in (game id 0, e.g. a new patch item the game files don't hold yet). Keying it by id
+            # would put every such item under id 0, so one would overwrite the next and their variant keys would pool
+            # different items. Leave it out of the registry and list it, so readers know it isn't classified yet.
+            no_id.append({"name": r[0], "category": kind.split(":", 1)[1]})
             continue
         cat = kind.split(":", 1)[1]
         st = r[7] if len(r) > 7 and isinstance(r[7], dict) else None
@@ -382,13 +388,14 @@ def build(a):
         },
         "stat_names": STAT_NAME,
         "ambiguous_names": ambiguous,
+        "no_game_id_left_out": no_id,
         "counts": {"items": n, "statless_left_out_by_category": dict(sorted(excluded.items())), "by_base_status": st_count, "categories": len(out_cats),
                    "client_data_values_compared": gd_vals, "client_data_values_matching": gd_match,
                    "client_data_only_items": len(gd_only), "items_with_conflicts": len(gd_conf),
                    "items_with_requirement_differences": sum(1 for r in out_items.values() if r.get("requirement_differences")),
                    "scroll_grades_checked_against_client_data": sum((c.get("scroll_client_data_check") or {}).get("agree", 0) + len((c.get("scroll_client_data_check") or {}).get("differ", [])) for c in out_cats.values()),
                    "scroll_grades_differing": sum(len((c.get("scroll_client_data_check") or {}).get("differ", [])) for c in out_cats.values()),
-                   "names_shared_by_several_items": len(ambiguous),
+                   "names_shared_by_several_items": len(ambiguous), "no_game_id_left_out": len(no_id),
                    "items_with_own_price_lines": sum(1 for r in out_items.values() if r.get("own_price_lines"))},
         "categories": out_cats,
         "items": out_items,
