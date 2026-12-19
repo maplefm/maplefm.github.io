@@ -1,0 +1,33 @@
+{
+ "about": "Monster drops listed by named public sites and read there by hand (never MeowDB or a site republishing it). No rate: the pages say only that it drops. A drop a Club FM player saw in game goes in drops_seen.json instead.",
+ "drops": {
+  "Mushmom": {
+   "lv": 40,
+   "d": [
+    [
+     "2070006",
+     "Ilbi Throwing Stars"
+    ]
+   ],
+   "src": [
+    "Classic World Wiki (cw-wiki.com), marked unverified there",
+    "MSCWHub (mscwhub.com)"
+   ],
+   "read": "2026-12-03"
+  },
+  "Zombie Mushmom": {
+   "lv": 55,
+   "d": [
+    [
+     "2070006",
+     "Ilbi Throwing Stars"
+    ]
+   ],
+   "src": [
+    "Classic World Wiki (cw-wiki.com), marked unverified there",
+    "MSCWHub (mscwhub.com)"
+   ],
+   "read": "2026-12-03"
+  }
+ }
+}
