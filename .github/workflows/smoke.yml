@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths-ignore: ["data/**", "item/**", "map/**", "monster/**", "quest/**", "recap/**", "og/**", "sitemap.xml"]
   workflow_dispatch:
+  schedule:
+    - cron: "13 8 * * *"          # Cycle 7 QA schedule: every check on main once a day (~3:13 AM ET), not only on changes
+    - cron: "43 8 * * 0"          # Cycle 7 QA schedule: weekly planted-fault run (qa-faults job only), Sundays ~3:43 AM ET
 permissions:
   contents: read
 jobs:
@@ -17,6 +20,7 @@ jobs:
   #   live-market  the same four market checks against the live market. It reports and never blocks: a thin market
   #                is not a fault in the code.
   smoke:
+    if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -278,6 +282,7 @@ jobs:
           sys.exit(1 if bad else 0)
           PY
   market:
+    if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -342,7 +347,51 @@ jobs:
         run: node tests/fixture-selftest.cjs
       - name: Test data privacy (the committed pack as committed, and the standard's own tests)
         run: node tests/privacy.cjs verify && node tests/privacy-selftest.cjs
+      # Cycle 7 QA schedule (owner approved H10/M14 Dec 19 2026). New checks start REPORT-ONLY: a failure shows in the
+      # step and the run summary but never blocks. Make one blocking by removing its continue-on-error once it has a
+      # clean record. Known defects on main are listed in tests/xsurface/known.json and reported, not failed.
+      - name: "Report only: signed-in rig (made-up visitor, member, Club, Ko-fi, admin, locked, forged, expired accounts)"
+        continue-on-error: true
+        run: node --experimental-sqlite tests/signedin/signedin.mjs
+      - name: "Report only: the same prices on board, card, listings, Price by stat, chart, search and phone"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/xsurface/xsurface.mjs
+      - name: "Report only: price formatter keeps the magnitude from 1 meso to 99B"
+        continue-on-error: true
+        run: node tests/xsurface/formatters.cjs
+      - name: "Report only: every independently found defect (Cycles 4-7) still has its test, and the test still runs"
+        continue-on-error: true
+        run: python3 tests/regressions/check-defects.py tests/regressions/defects.json .
+  qa-faults:
+    # Weekly (and by hand): planted-fault runs prove the report-only checks above still catch what they were built to
+    # catch, each for the intended reason; a crash or a skipped check never counts as a catch. About 60 minutes.
+    if: github.event.schedule == '43 8 * * 0' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    continue-on-error: true
+    env:
+      NODE_PATH: ${{ github.workspace }}/node_modules     # the fault runs copy the site to a temp folder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Browser
+        run: |
+          npm i --no-save playwright@1.48.2
+          npx playwright install chromium
+          node -e "require('playwright').chromium.launch().then(b=>b.close())" || timeout -k 10 600 sudo -E env "PATH=$PATH" npx playwright install-deps chromium
+      - name: Signed-in rig, planted faults
+        run: python3 tests/signedin/signedin-faults.py
+      - name: Built-site checker, planted faults
+        run: python3 tests/xsurface/xsurfacecheck-faults.py
+      - name: Rendered cross-surface checks, planted faults
+        env:
+          FIXTURE: market-a
+        run: python3 tests/xsurface/xsurface-faults.py
   stability:
+    if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -375,6 +424,7 @@ jobs:
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
+    if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     continue-on-error: true
