@@ -66,7 +66,7 @@ class EngineShape(unittest.TestCase):
 class PublicCopy(unittest.TestCase):
     def test_member_only_fields_dropped(self):
         one_sale = row(att=17, p=90_000_000, so=True, t=NOW - 5 * H, fs=NOW - 9 * H)
-        pub = public.public_build(gloves_ladder() + [one_sale], DB, "Windia", NOW)
+        pub = public.public_build(gloves_ladder() + [one_sale], DB, "Windia", NOW, test_only_without_registry=True)
         self.assertEqual(public.read_schema(pub)[:2], ("equipprice.public", 2))
         for v in pub["items"]["Work Gloves"]["stats"]["ATT"]:
             if v["basis"] != "sold": self.assertIsNone(v["estimate"], f"{v['value']} ATT: an estimate without 3 sales")
@@ -79,18 +79,18 @@ class PublicCopy(unittest.TestCase):
     def test_held_deal_never_public(self):
         canary = 123_456_789
         held = row(att=19, p=canary, so=False, t=NOW - 60, fs=NOW - 60, s="fresh-seller")
-        pub = public.public_build(gloves_ladder() + [held], DB, "Windia", NOW)
+        pub = public.public_build(gloves_ladder() + [held], DB, "Windia", NOW, test_only_without_registry=True)
         self.assertNotIn(str(canary), json.dumps(pub)); self.assertNotIn("123456789", json.dumps(pub))
-        base = public.public_build(gloves_ladder(), DB, "Windia", NOW)
+        base = public.public_build(gloves_ladder(), DB, "Windia", NOW, test_only_without_registry=True)
         self.assertEqual(pub, base, "a listing inside the head start changed the public copy")
         # once the head start has passed it may count (its price still never appears: asks stay member-only)
-        later = public.public_build(gloves_ladder() + [held], DB, "Windia", NOW + public.HOLD_S + 1)
+        later = public.public_build(gloves_ladder() + [held], DB, "Windia", NOW + public.HOLD_S + 1, test_only_without_registry=True)
         self.assertNotIn("123456789", json.dumps(later))
         self.assertIn(19, [v["value"] for v in later["items"]["Work Gloves"]["stats"]["ATT"]], "after the head start it is discoverable")
 
     def test_a_sold_held_copy_is_a_sale_not_a_hold(self):
         sale = row(att=16, p=50_000_000, so=True, t=NOW - 60, fs=NOW - 60)
-        pub = public.public_build(gloves_ladder() + [sale], DB, "Windia", NOW)
+        pub = public.public_build(gloves_ladder() + [sale], DB, "Windia", NOW, test_only_without_registry=True)
         self.assertIn(16, [v["value"] for v in pub["items"]["Work Gloves"]["stats"]["ATT"]])
 
 
