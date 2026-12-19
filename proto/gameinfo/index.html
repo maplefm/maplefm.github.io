@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Game database prototype · Club FM (not published)</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#/" aria-label="Club FM game database prototype, home"><span class="star" aria-hidden="true">★</span>Club <b>FM</b></a>
+    <nav class="nav" aria-label="Proposed site sections">
+      <a href="#/" data-nav="prices" title="Today's price board (unchanged)">Prices</a>
+      <a href="#/" data-nav="db" aria-current="page">Database</a>
+      <a href="#/" data-nav="train" title="The training redesign (separate prototype)">Training</a>
+      <a href="#/browse/patch" data-nav="patch">Patches</a>
+      <a href="#/" data-nav="earn" title="Earn by Scanning (unchanged)">Earn</a>
+    </nav>
+  </div>
+  <form class="search" role="search" id="sform" autocomplete="off">
+    <label for="q" class="sr">Search monsters, items, maps, quests, NPCs, skills and more</label>
+    <div class="sbox">
+      <span class="mag" aria-hidden="true">⌕</span>
+      <input id="q" type="search" placeholder="Search anything: Snail, Red Potion, Henesys, Lucky Seven…" aria-controls="sres" aria-autocomplete="list" aria-expanded="false" role="combobox">
+      <kbd aria-hidden="true">/</kbd>
+    </div>
+    <div class="chips" role="group" aria-label="Limit the search to one kind" id="chips"></div>
+    <div id="sres" class="sres" role="listbox" aria-label="Search results" hidden></div>
+  </form>
+</header>
+<aside class="proto-note" aria-label="About this prototype">Review prototype, not published. <span id="vnote"></span></aside>
+<main id="main" tabindex="-1"><p class="loading">Loading game records…</p></main>
+<footer class="foot" id="foot"></footer>
+<script src="adapter.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
