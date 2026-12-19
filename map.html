@@ -277,6 +277,7 @@ table.tw{border-collapse:collapse;width:100%}
   var SORT = "exp"; try { SORT = localStorage.getItem("fm-train-sort") || "exp"; } catch (e) {}
   // the two switches on Where to train, and the map row that is open
   var TF = { one: false, crowd: false }; try { TF = Object.assign(TF, JSON.parse(localStorage.getItem("fm-train-f") || "{}")); } catch (e) {}
+  var ISLAND = false; try { ISLAND = localStorage.getItem("fm-train-island") === "1"; } catch (e) {}
   var OPEN = "", ONE_BAR = 0.7, CROWD = { Sleepywood: 1 };
   var ME = { lv: 0, cls: "" }; try { var s0 = JSON.parse(localStorage.getItem("fm-map-me") || "{}"); ME.lv = s0.lv || 0; ME.cls = s0.cls || ""; var q0 = JSON.parse(localStorage.getItem("fm-qlog") || "{}"); if (!ME.lv && q0.level) ME.lv = q0.level; } catch (e) {}
   var FAM = { Warrior: 1, Magician: 2, Bowman: 3, Thief: 4, Pirate: 5, Beginner: 0 }, FAMCLS = ["", "Warrior", "Magician", "Bowman", "Thief", "Warrior"];
@@ -520,7 +521,10 @@ table.tw{border-collapse:collapse;width:100%}
     if (br) br.tips.forEach(function (t) { tw.appendChild(el("div", "warn", t)); });
     v.appendChild(tw);
     var picks = {}; (br ? br.picks : []).forEach(function (p) { picks[p.map] = p; });
-    var rk = ENG.rankMaps(b, W), cand = [];
+    // Maple Island: only a Beginner who says they are still there gets the island's maps, and then only those (the boat
+    // to Lith Harbor is one way). Everyone else, and anyone who hasn't said, never sees them.
+    var onIsl = fam === "Beginner" && ISLAND;
+    var rk = ENG.rankMaps(b, W, { island: onIsl }), cand = [];
     rk.fit.forEach(function (h) {
       var st = mapStats(h.m); if (!st) return;
       var t = touch(st.worst, L, cls), cost = t.dmg * t.hit * hpPot.per;
@@ -540,13 +544,20 @@ table.tw{border-collapse:collapse;width:100%}
       bt.addEventListener("click", function () { TF[x[0]] = !TF[x[0]]; try { localStorage.setItem("fm-train-f", JSON.stringify(TF)); } catch (e) {} renderTrain(); });
       fr.appendChild(bt);
     });
+    if (fam === "Beginner") {
+      var ib = el("button", "tog" + (onIsl ? " on" : "")); ib.type = "button"; ib.setAttribute("aria-pressed", onIsl ? "true" : "false"); ib.id = "tw-island";
+      ib.title = "Maple Island maps only. Once you sail from Southperry you can't come back, so they are left out otherwise.";
+      ib.appendChild(el("i")); ib.appendChild(document.createTextNode("Still on Maple Island"));
+      ib.addEventListener("click", function () { ISLAND = !ISLAND; try { localStorage.setItem("fm-train-island", ISLAND ? "1" : ""); } catch (e) {} renderTrain(); });
+      fr.appendChild(ib);
+    }
     var hn = el("span", "note tw-hid");
     if (hidB + hidO) { hn.appendChild(el("b", null, (hidB + hidO) + " " + (hidB + hidO === 1 ? "map" : "maps") + " hidden: ")); hn.appendChild(document.createTextNode([hidB ? hidB + " around Sleepywood" : "", hidO ? hidO + " where most monsters take 2 hits or more" : ""].filter(Boolean).join(", "))); }
     fr.appendChild(hn); box.appendChild(fr);
     if (shownC.length) {
       var pk = el("div", "tw-picks");
       [["meso", "Most mesos", function (c) { return M(c.mph) + " an hour"; }], ["exp", "Most EXP", function (c) { return short(c.eph) + " an hour"; }], ["safe", "Fewest potions", function (c) { return (c.potHr < 0.5 ? "under 1" : fmt(c.potHr)) + " " + hpPot.name + "s an hour"; }]].forEach(function (x) {
-        var c = order(shownC, x[0])[0], d = el("button", "tw-pk" + (SORT === x[0] ? " on" : "")); d.type = "button";
+        var c = order(shownC, x[0])[0], d = el("button", "tw-pk" + (SORT === x[0] ? " on" : "")); d.type = "button"; d.dataset.map = c.pg;
         d.appendChild(el("small", null, x[1])); d.appendChild(el("b", null, c.m.name)); d.appendChild(el("span", "note", x[2](c) + (c.m.near ? " · " + c.m.near : "")));
         d.addEventListener("click", function () { SORT = x[0]; OPEN = c.pg; try { localStorage.setItem("fm-train-sort", SORT); } catch (e) {} renderTrain(); });
         pk.appendChild(d);
@@ -565,7 +576,7 @@ table.tw{border-collapse:collapse;width:100%}
     function rows() {
       body.textContent = "";
       list.slice(0, shown).forEach(function (c, i) {
-        var tr = el("tr", "tw-r" + (c.pg === OPEN ? " open" : "")); tr.dataset.s = SORT; tr.tabIndex = 0; tr.setAttribute("aria-expanded", c.pg === OPEN ? "true" : "false");
+        var tr = el("tr", "tw-r" + (c.pg === OPEN ? " open" : "")); tr.dataset.s = SORT; tr.dataset.map = c.pg; tr.tabIndex = 0; tr.setAttribute("aria-expanded", c.pg === OPEN ? "true" : "false");
         tr.appendChild(el("td", "tw-rk", String(i + 1)));
         var nm = el("td", "tw-nm"), a = el("b", null, c.m.name); nm.appendChild(a);
         var sub = el("div", "tw-sub"); if (c.m.near) sub.appendChild(el("span", "tw-town", c.m.near));
@@ -603,6 +614,7 @@ table.tw{border-collapse:collapse;width:100%}
     if (list.length) { wrap.appendChild(tb); box.appendChild(wrap); }
     box.appendChild(el("p", "note", (b.generic ? "Typical gear estimate" : "Your build") + ", solo, nonstop. Numbers on monsters are hits to kill. Mesos are after potions, at today's cheapest HP potion: " + hpPot.name + ", " + hpPot.per.toFixed(2) + " mesos per HP" + (hpPot.fm ? " on the Free Market" : " at the NPC") + ". Tap a map for why, quests and the math."));
     v.appendChild(box);
+    if (onIsl) v.appendChild(el("div", "card note", "Maple Island maps only. When you sail from Southperry to Lith Harbor you can't come back: turn off Still on Maple Island to see Victoria Island."));
     if (!cand.length) v.appendChild(el("div", "card note", "No map near level " + L + " passes the bar for this build yet: every one has a common monster you'd hit under " + Math.round(ENG.HIT_BAR * 100) + "% of the time or take over " + ENG.KILL_BAR + " s to kill. More attack, accuracy or a higher skill level opens them up."));
     else if (!list.length) v.appendChild(el("div", "card note", "Every map that fits your level is hidden by the switches above. Turn one off to see them."));
     // near your level but not ranked, and why: the monster you can't hit or kill
