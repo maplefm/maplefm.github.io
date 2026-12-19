@@ -1,0 +1,107 @@
+// Equipment view release candidate (Cycle 6, thread 01): checks the real board with assets/equip-view.js on the recorded
+// market pack (synthetic seller names), offline. Every number is recomputed here from the board's own data with this
+// file's own code, never by calling the view's functions.
+//   NODE_PATH=$(npm root -g) node tests/equip-view-rc.cjs          (SITE_OVERLAY=<dir> plants a faulty file; see tests/equip-view-faults.cjs)
+"use strict";
+const S = require("./qa/site.cjs");
+const results = []; function ok(name, pass, info) { results.push([name, !!pass, info]); console.log((pass ? "ok   " : "FAIL ") + name + (pass ? "" : "  " + String(info).slice(0, 300))); }
+const DAY = 864e5;
+async function card(open, item, view, qs) {
+  const p = await open("/" + (qs || "") + "#item=" + encodeURIComponent(item), view);
+  await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#ip .ih"); }, null, { timeout: 40000 });
+  await p.waitForFunction(() => document.querySelector(".eqv .eq-vt") || /equip=old/.test(location.search), null, { timeout: 20000 }).catch(() => {});
+  return p;
+}
+// this test's own reading of the board's copies: total shown for k, 0 only on a complete read where the stat can roll to 0
+const OWN = `(function(){
+  window.__own = function (name, k) {
+    var D = fmD(), i = D.byName[name], now = Date.now(), fb = (window.__fb = window.__fb || {});
+    function tot(l) { var x = l.x; if (!x) return null; if (typeof x[k] === "number") return x[k]; if (typeof x.SLOTS !== "number") return null; var b = (i.__base || {})[k] || 0; var r = b > 0 ? Math.min(Math.floor(b / 10) + 1, 5) : 0; return b - r <= 0 ? 0 : null; }
+    // one copy sent by several scanners is one listing: one row per seller, price, slots left and stats
+    var key = function (l) { var x = l.x || {}; return String(l.s).toLowerCase() + "|" + l.u + "|" + x.SLOTS + "|" + Object.keys(x).filter(function (q) { return /^[A-Z]+$/.test(q) && q !== "SLOTS" && q !== "UP"; }).sort().map(function (q) { return q + x[q]; }).join(","); };
+    var seenB = {}, buy = (i.buy || []).filter(function (l) { if (l.chat || l.b || l.st === "gone" || l.st === "sold") return false; var k0 = key(l); if (seenB[k0]) return false; seenB[k0] = 1; return true; });
+    var sales = (i.sales || []).filter(function (l) { return !l.chat && !l.b && now - l.t <= 14 * 864e5; });
+    var vals = {};
+    buy.forEach(function (l) { var v = tot(l); if (v == null) return; (vals[v] = vals[v] || { now: [], sold: [] }).now.push(l.u); });
+    sales.forEach(function (l) { var v = tot(l); if (v == null) return; (vals[v] = vals[v] || { now: [], sold: [] }).sold.push(l); });
+    return Object.keys(vals).map(Number).map(function (v) {
+      var sl = vals[v].sold, who = {}; sl.forEach(function (l) { if (typeof l.s === "string" && l.s.trim() && !l.nu && !/^\\s*(\\?+|unknown)\\s*$/i.test(l.s)) who[l.s.toLowerCase().trim()] = 1; });
+      return { v: v, now: vals[v].now.length, cheapest: vals[v].now.length ? Math.min.apply(null, vals[v].now) : null, sold: sl.length, sellers: Object.keys(who).length };
+    });
+  };
+})();`;
+function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, "")); if (!m) return null; return +m[1] * ({ "": 1, K: 1e3, M: 1e6, B: 1e9 })[m[2]]; }
+(async () => {
+  const { browser, open } = await S.start();
+  for (const world of ["windia", "zenith"]) {
+    const qs = world === "zenith" ? "?w=zenith" : "";
+    const p = await card(open, "Work Gloves", "desktop", qs);
+    // base stats for this test's reading come from the card's own Base line (W.DEF 6 · Crit Rate 1)
+    await p.evaluate(OWN); await p.evaluate(() => { const D = fmD(); D.byName["Work Gloves"].__base = { WDEF: 6, CRIT: 1 }; });
+    const shown = await p.evaluate(() => [...document.querySelectorAll(".eqv .eq-vt tbody tr")].filter((r) => r.querySelector(".eq-vb")).map((r) => {
+      const td = r.querySelectorAll("td"); return { v: +r.querySelector(".eq-vb").textContent, now: td[1].innerText.trim(), cheap: (td[2].querySelector(".eq-pr") || {}).textContent || null, cheapEx: (td[2].querySelector(".eq-ex") || {}).textContent || null, soldBig: (td[3].querySelector(".eq-pr") || {}).textContent || null, soldTxt: td[3].innerText };
+    }));
+    const own = await p.evaluate(() => window.__own("Work Gloves", "ATT"));
+    const W = world;
+    const orMore = await p.evaluate(() => (document.querySelector(".eqv .eq-vt").innerText.match(/.{0,40}or more.{0,20}/i) || [""])[0]);
+    ok(W + " every-value-own-row", shown.length >= 3 && new Set(shown.map((r) => r.v)).size === shown.length && !orMore, JSON.stringify(shown.map((r) => r.v)) + " " + orMore);
+    const top = Math.max(...own.filter((o) => o.now).map((o) => o.v));
+    ok(W + " highest-listed-value-has-a-row", shown.some((r) => r.v === top), "top " + top + " rows " + shown.map((r) => r.v));
+    let bad = [];
+    own.filter((o) => o.now).forEach((o) => { const r = shown.find((x) => x.v === o.v); if (!r || +r.now !== o.now || !r.cheap || money(r.cheap) == null || Math.abs(money(r.cheap) - o.cheapest) / o.cheapest > 0.06) bad.push({ o, r }); });
+    ok(W + " cheapest-by-own-value", bad.length === 0, JSON.stringify(bad.slice(0, 3)));
+    bad = shown.filter((r) => r.soldBig).filter((r) => { const o = own.find((x) => x.v === r.v); return !o || o.sold < 3 || o.sellers < 2; });
+    ok(W + " no-estimate-without-evidence", bad.length === 0, JSON.stringify(bad.slice(0, 3)));
+    bad = shown.filter((r) => r.cheap && (!r.cheapEx || !/^[\d,]+ mesos$/.test(r.cheapEx) || Math.abs(money(r.cheap) - +r.cheapEx.replace(/[^\d]/g, "")) / +r.cheapEx.replace(/[^\d]/g, "") > 0.06));
+    ok(W + " full-meso-number-shown", bad.length === 0, JSON.stringify(bad.slice(0, 3)));
+    // the copies table: a copy whose popup gave no ATT and no slots line shows "not read", never 0
+    const unk = await p.evaluate(() => [...document.querySelectorAll(".eqv .eq-ct tbody tr .eq-c-s")].map((e) => e.innerText));
+    ok(W + " copies-stat-first", unk.length > 0 && unk.every((t) => /^(\d+ ATT|not read)$/.test(t)), JSON.stringify(unk.slice(0, 5)));
+    const unread = await p.evaluate(() => { const i = fmD().byName["Work Gloves"]; return (i.buy || []).filter((l) => l.x && typeof l.x.ATT !== "number" && typeof l.x.SLOTS !== "number" && !l.chat).length; });
+    if (unread) {
+      await p.selectOption(".eqv .eq-f select >> nth=2", "price"); await p.waitForTimeout(300);
+      const all = await p.evaluate(() => { const r = []; return [...document.querySelectorAll(".eqv .eq-ct tbody tr .eq-c-s")].map((e) => e.innerText); });
+      ok(W + " unknown-never-zero", all.includes("not read"), "partial reads " + unread);
+    } else ok(W + " unknown-never-zero (no partial read in pack: covered by synthetic test)", true);
+    // filters keep what was typed
+    await p.fill(".eqv .eq-f input >> nth=0", "1,234"); await p.press(".eqv .eq-f input >> nth=0", "Enter"); await p.dispatchEvent(".eqv .eq-f input >> nth=0", "change"); await p.waitForTimeout(400);
+    const typed = await p.evaluate(() => ({ v: document.querySelector(".eqv .eq-f input").value, note: document.querySelector(".eqv").innerText.includes("is not a whole number") }));
+    ok(W + " typed-filter-kept", typed.v === "1,234" && typed.note, JSON.stringify(typed));
+    await p.fill(".eqv .eq-f input >> nth=0", "10"); await p.dispatchEvent(".eqv .eq-f input >> nth=0", "change"); await p.waitForTimeout(400);
+    const ge10 = await p.evaluate(() => [...document.querySelectorAll(".eqv .eq-ct tbody tr .eq-c-s")].map((e) => e.innerText));
+    const want10 = own.filter((o) => o.v >= 10).reduce((a, o) => a + o.now + o.sold, 0);
+    ok(W + " min-filter", ge10.every((t) => +t.split(" ")[0] >= 10) && (want10 === 0 || ge10.length > 0), JSON.stringify(ge10.slice(0, 6)) + " want " + want10);
+    // compare
+    await p.fill(".eqv .eq-f input >> nth=0", ""); await p.dispatchEvent(".eqv .eq-f input >> nth=0", "change"); await p.waitForTimeout(300);
+    for (const n of [0, 6]) { await p.locator(".eqv .eq-ct .eq-pk").nth(n).click(); await p.waitForTimeout(250); }
+    const cmp = await p.evaluate(() => { const c = document.querySelector(".eqv .eq-cmp"); return c ? { txt: c.innerText, cols: c.querySelectorAll("tr:first-child th").length } : null; });
+    ok(W + " compare-two", cmp && cmp.cols === 3 && /PRICE AND EVIDENCE/i.test(cmp.txt) && !/score/i.test(cmp.txt.replace(/No overall score/, "")), cmp && cmp.txt.slice(0, 200));
+    await p.close();
+  }
+  // the search: "10+ att work gloves" opens the card already narrowed to 10 or more ATT
+  for (const view of ["desktop", "phone"]) {
+    const p = await open("/", view); await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview; }, null, { timeout: 40000 });
+    await p.fill("#q", "10+ att work gloves"); await p.waitForTimeout(1500);
+    await p.evaluate(() => { location.hash = "item=Work%20Gloves"; }); await p.waitForSelector(".eqv .eq-ct", { timeout: 20000 });
+    const st = await p.evaluate(() => ({ min: document.querySelector(".eqv .eq-f input").value, rows: [...document.querySelectorAll(".eqv .eq-ct tbody tr .eq-c-s")].map((e) => e.innerText) }));
+    ok(view + " search-10plus-narrows", st.min === "10" && st.rows.length > 0 && st.rows.every((t) => +t.split(" ")[0] >= 10), JSON.stringify(st));
+    // phone and desktop: nothing wider than the screen
+    const wide = await p.evaluate(() => { const e = document.querySelector(".eqv"), right = Math.max(e.getBoundingClientRect().right, ...[...e.querySelectorAll("tr, .eq-f, .eq-chips")].map((r) => r.getBoundingClientRect().right)); return { page: document.scrollingElement.scrollWidth - innerWidth, eqv: e.scrollWidth - e.clientWidth, past: Math.round(right - innerWidth) }; });
+    ok(view + " no-sideways-scroll", wide.page <= 1 && wide.eqv <= 1 && wide.past <= 1, JSON.stringify(wide));
+    await p.close();
+  }
+  for (const view of ["tablet", "phone"]) {
+    const p = await card(open, "Work Gloves", view, ""); const w = await p.evaluate(() => { const e = document.querySelector(".eqv"); return e ? { page: document.scrollingElement.scrollWidth - innerWidth, eqv: e.scrollWidth - e.clientWidth, past: Math.round(Math.max(e.getBoundingClientRect().right, ...[...e.querySelectorAll("tr, .eq-f, .eq-chips")].map((r) => r.getBoundingClientRect().right)) - innerWidth), tap: Math.min(...[...e.querySelectorAll("button,select,input[type=text]")].filter((b) => b.offsetParent).map((b) => b.getBoundingClientRect().height)) } : null; });
+    ok(view + " card-fits-and-taps", w && w.page <= 1 && w.eqv <= 1 && w.past <= 1 && w.tap >= 32, JSON.stringify(w)); await p.close();
+  }
+  // the old card stays one switch away, and other equipment works the same way
+  { const p = await card(open, "Work Gloves", "desktop", "?equip=old"); ok("old-card-switch", !(await p.$(".eqv")) && !!(await p.$(".pbjump")), "eqv on old"); await p.close(); }
+  for (const it of ["Blue Arten", "Steel Slain", "Dark Cleave"]) {
+    const p = await card(open, it, "desktop", ""); const r = await p.evaluate(() => ({ eqv: !!document.querySelector(".eqv .eq-vt"), rows: document.querySelectorAll(".eqv .eq-ct tbody tr").length, k: (document.querySelector(".eqv h4") || {}).textContent }));
+    ok("other-equip " + it, r.eqv && r.rows > 0, JSON.stringify(r)); await p.close();
+  }
+  await browser.close();
+  const fail = results.filter((r) => !r[1]);
+  console.log(fail.length ? results.length - fail.length + " passed, " + fail.length + " failed: " + fail.map((r) => r[0]).join(", ") : "all " + results.length + " passed");
+  process.exit(fail.length ? 1 : 0);
+})().catch((e) => { console.error("CRASH", e); process.exit(2); });
