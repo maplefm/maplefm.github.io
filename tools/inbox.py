@@ -9,6 +9,7 @@ sheet can be cleared once rows are in. OUT.json is the site's copy, one document
 import sys, os, time, io, csv, json, re, zlib, base64, datetime, urllib.request, hmac, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import statefile
+from salesledger import hook as sales_ledger   # inactive unless SALES_LEDGER_DIR and SALES_LEDGER_SALT are set
 
 SHEET = "1zRYcSOQPakMtCUQ8dtZX_BcKxVm7YIBbmuEmsi0SG3Q"
 GID = "19216923"
@@ -305,6 +306,7 @@ def merge(state, rows, block=()):
         if not ids[h].get("nm") and h in NAMES:
             ids[h]["nm"] = NAMES[h]
     got = payloads(rows, block, now)
+    ledger = sales_ledger.from_env(now)   # None (does nothing) unless the job sets SALES_LEDGER_DIR and SALES_LEDGER_SALT
     # once: stored rows with blank slot stats (see blank_slots) lose them; new posts are cleaned as they're read
     if not state.get("slots0_cleaned"):
         n = 0
@@ -383,7 +385,9 @@ def merge(state, rows, block=()):
                 ik = ident(c)
                 old = doc["rows"].get(ik)
                 if old is None and len(doc["rows"]) >= HARD_ROWS_DOC:
-                    drop("day cap: " + h[:4]); continue
+                    drop("day cap: " + h[:4])
+                    if ledger: ledger.see(h, arr, dict(c, fs=now, **({"ss": now} if c.get("so") else {})), now)
+                    continue
                 # when the pump first saw this listing, and first saw it sold: a claimed time earlier than that is
                 # a watcher's word, and credits trust the pump's clock over it
                 c["fs"] = (old or {}).get("fs") or now
@@ -396,6 +400,7 @@ def merge(state, rows, block=()):
                     if c.get("so"): c["ss"] = min(c["ss"], arr)
                 elif old and old.get("ss"):
                     c["ss"] = old["ss"]
+                if ledger: ledger.see(h, arr, c, now)   # every sale reaches the ledger before trim_day can cut the day
                 if old is None or c.get("t", 0) >= old.get("t", 0):
                     if old != c: before.setdefault((h, key), {}).setdefault(ik, old)
                     doc["rows"][ik] = c
@@ -433,6 +438,7 @@ def merge(state, rows, block=()):
         for k, n in DROPS.items(): dd[k] = dd.get(k, 0) + n
         DROPS.clear()
     for day in [d for d in state.get("drops", {}) if d < cutoff]: del state["drops"][day]
+    if ledger: ledger.finish(now)
     # forget old days and blocked watchers
     for sid in list(ids):
         if sid in block:
