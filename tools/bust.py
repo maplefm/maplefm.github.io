@@ -12,6 +12,14 @@ if os.path.exists(_adv):
     _bp = os.path.join(A, "board.js"); _bs = open(_bp, encoding="utf-8").read()
     _bs2 = re.sub(r'var ADVV = "[^"]*"', 'var ADVV = "' + _h + '"', _bs, count=1)
     if _bs2 != _bs: open(_bp, "w", encoding="utf-8").write(_bs2)
+# the equipment view loads on demand too, with its rules and registry: one hash over all four, stamped as EQV
+_eq = [os.path.join(A, "equip-view.js"), os.path.join(A, "equip-evidence.js"), os.path.join(A, "equip-registry.js"), os.path.join(R, "data", "equip-registry.json")]
+if all(os.path.exists(f) for f in _eq):
+    _m = hashlib.md5()
+    for f in _eq: _m.update(open(f, "rb").read())
+    _bp = os.path.join(A, "board.js"); _bs = open(_bp, encoding="utf-8").read()
+    _bs2 = re.sub(r'var EQV = "[^"]*"', 'var EQV = "' + _m.hexdigest()[:8] + '"', _bs, count=1)
+    if _bs2 != _bs: open(_bp, "w", encoding="utf-8").write(_bs2)
 for src, dst, loader in (("board.js", "board.min.js", "js"), ("board.css", "board.min.css", "css")):
     s, d = os.path.join(A, src), os.path.join(A, dst)
     try:

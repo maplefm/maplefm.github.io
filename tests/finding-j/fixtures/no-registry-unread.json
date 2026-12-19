@@ -1,0 +1,64 @@
+{
+ "built_day": "2027-01-15",
+ "items": {
+  "Work Gloves": {
+   "kind": "Glove",
+   "lines": [
+    {
+     "basis": "sold",
+     "comparison": "exact",
+     "condition": "enhanced",
+     "confidence": "limited",
+     "estimate": 20000001.0,
+     "exact": true,
+     "key": "1082000|enhanced|slots_left=0|ATT=9",
+     "label": "9 ATT \u00b7 enhanced \u00b7 0 slots left",
+     "last_sale_day": "2027-01-14",
+     "last_seen_day": "2027-01-14",
+     "sales": 3,
+     "slots_left": 0,
+     "sold_high": 20000002.0,
+     "sold_low": 20000000.0,
+     "stats": {
+      "ATT": 9
+     }
+    }
+   ],
+   "stats": {
+    "ATT": [
+     {
+      "basis": "sold",
+      "comparison": "stat only",
+      "confidence": "insufficient evidence",
+      "estimate": null,
+      "exact_line": null,
+      "last_sale_day": "2027-01-14",
+      "last_seen_day": "2027-01-14",
+      "line_keys": [
+       "1082000|enhanced|slots_left=0|ATT=9"
+      ],
+      "pooled": true,
+      "sale_lines": 2,
+      "sales": 6,
+      "sold_high": 40000002.0,
+      "sold_low": 20000000.0,
+      "value": 9,
+      "why": "some of its sales were not fully read"
+     }
+    ]
+   },
+   "sv": 2,
+   "unread": 0
+  }
+ },
+ "rules": {
+  "current_hours": 24,
+  "schema": "equipprice.rules/1",
+  "sold_min": 3,
+  "sold_sellers": 2,
+  "window_days": 14
+ },
+ "schema": "equipprice.public/2",
+ "window_days": 14,
+ "world": "Windia"
+}

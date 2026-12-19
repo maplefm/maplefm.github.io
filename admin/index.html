@@ -141,7 +141,7 @@ details.more>summary::-webkit-details-marker{display:none}
   }
   var tt = 0; function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2800); }
   function N(n) { return Math.round(n || 0).toLocaleString("en-US"); }
-  function M(n) { n = Math.round(n || 0); return n >= 1e6 ? (Math.round(n / 1e4) / 100) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n.toLocaleString("en-US"); }
+  function M(n) { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); var t = function (s) { return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }; return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); }
   function mes(n) { var s = el("span", "mes", M(n)); s.title = N(n) + " mesos"; return s; }
   function when(s, short) { if (!s) return ""; var d = new Date(s * 1000); return d.toLocaleString("en-US", short ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
   function wk(d) { var x = new Date(d + "T12:00:00Z"); return isNaN(x) ? d : x.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); }

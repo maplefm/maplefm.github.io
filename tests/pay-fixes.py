@@ -16,7 +16,7 @@ d = tempfile.mkdtemp()
 db = {"kinds": ["Equip:Glove", "Use:Scroll"], "items": [["Work Gloves", 1, 0, 0, 0, 0, 10, {"SLOTS": 5, "WDEF": 2}], ["Scroll for Gloves for ATT 60%", 2, 0, 0, 0, 1, 10, {}]]}
 json.dump(db, open(os.path.join(d, "itemdb.json"), "w"))
 pay = json.load(open(os.path.join(ROOT, "data", "pay.json")))
-pay.update({"same_person": {"aaa1": "Quill", "bbb2": "Quill"}, "hover_equip_from": "2026-11-30", "hover_credit": 2, "hover_min_price": 10000, "unpaid_tags": ["7dae"], "direct_pay": []})
+pay.update({"same_person": {"aaa1": "Quill", "bbb2": "Quill"}, "hover_equip_from": "2026-11-30", "hover_credit": 2, "hover_min_price": 10000, "unpaid_tags": ["9c9c"], "direct_pay": []})
 json.dump(pay, open(os.path.join(d, "pay.json"), "w"))
 def doc(who, tag, at, rows): return {"who": who, "inbox": tag + "xxxx", "src": "watcher-shop", "at": datetime.datetime.fromtimestamp(at, ET).isoformat(), "rows": rows}
 R = lambda s, i, p, t, **k: dict({"s": s, "i": i, "p": p, "q": 1, "t": t, "c": 3, "r": "FM2"}, **k)
