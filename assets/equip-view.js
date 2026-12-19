@@ -127,7 +127,7 @@
     if (x && x.estimate != null) return { big: S.short(x.estimate), ex: exact(x.estimate), t: "Estimate from " + x.sales + " sales (" + x.confidence + ")", conf: x.confidence, src: "engine" };
     if (x && x.sales) return { big: "", t: x.sales + " sale" + (x.sales > 1 ? "s" : "") + " seen, too few for an estimate", conf: "insufficient evidence", src: "engine" };
     if (!e) return { big: "", t: r.sold ? r.sold + " sold (rules not loaded, no estimate)" : "No sales seen", conf: "insufficient evidence" };
-    if (e.basis === "sold") return { big: S.short(e.estimate), ex: exact(e.estimate), t: "Middle of " + e.sales + " sales by " + e.sale_sellers + " sellers" + (e.sale_lines > 1 ? ", slots left differ" : ""), conf: e.confidence };
+    if (e.basis === "sold") return { big: S.short(e.estimate), ex: exact(e.estimate), t: "Middle of " + e.sales + " sales by " + e.sale_sellers + " sellers" + (e.sale_lines > 1 ? ". Stat only: their other stats or condition differ, so it is not one exact match" : ""), conf: e.confidence };
     if (e.basis === "few sales") {
       var why = e.sale_sellers < 2 ? (e.sales > 1 ? "all from " + (e.sale_sellers ? "one seller" : "unknown sellers") : "one sale") : "fewer than 3 sales";
       return { big: "", list: e.sales_seen, t: "No estimate: " + why, conf: "insufficient evidence" };
