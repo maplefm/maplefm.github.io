@@ -36,7 +36,7 @@ What is one sale (owner rule of Nov 28 2026 for resent sales, extended):
 A "sale" is a scanner seeing a sold marker: an observation, not a confirmed transaction. Seller and source are
 salted hashes (the salt is a deployment secret, never in the repo); no names, shop titles or rooms are stored.
 """
-import datetime, gzip, hashlib, json, os, sqlite3, tempfile, time
+import datetime, gzip, hashlib, json, os, sqlite3, sys, tempfile, time
 
 SCHEMA = "salesledger/1"
 CHAIN_GAP = 86400          # resend window (tools/inbox.py, owner approved Nov 28 2026)
@@ -50,7 +50,10 @@ def _h(salt, *parts):
 
 
 def _norm(s):
-    return " ".join(s.split()).casefold() if isinstance(s, str) and s.strip() else None
+    """the same seller rule as the pricing engine and the site (tools/equipprice/engine.py norm_seller)"""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "equipprice"))
+    from engine import norm_seller
+    return norm_seller(s)
 
 
 def _stats(x):
@@ -69,13 +72,14 @@ def _atomic_write(path, data, mode="w"):
 
 
 class Ledger:
-    def __init__(self, root, world, salt, pass_id=None):
+    def __init__(self, root, world, salt, pass_id=None, keep=STATE_KEEP):
         if not salt: raise ValueError("a salt is required (deployment secret)")
         self.root, self.world, self.salt = root, world, salt
         self.dir = os.path.join(root, world)
         # this pass's segment name: sorts by time, unique per pass (two passes never share a file)
         self.pass_id = pass_id or "%d-%s" % (time.time(), os.urandom(3).hex())
         self.db = _state_db(self.dir)
+        self.keep = keep         # 16 days when posts are re-read (backfill); the pump hook feeds only new posts: 3 days
         self._ids = {}          # day -> ids already written (loaded lazily)
         self.stats = {"sightings": 0, "new": 0, "same_sale": 0, "relisted": 0, "after_gap": 0, "skipped": 0, "closed": 0}
 
@@ -119,7 +123,10 @@ class Ledger:
             self.stats["skipped"] += 1; return None
         k, sk = self.key(r)
         if not r.get("so"):
-            self.db.execute("INSERT OR IGNORE INTO opens(k, t) VALUES (?, ?)", (k, t))
+            # an open sighting only matters after a sale of the same key (it marks a relist); before any sale it says
+            # nothing, so it is not kept (this keeps the working memory to the size of the sales, not the listings)
+            ch = self._chain(k)
+            if ch and t > ch["last"]: self.db.execute("INSERT OR IGNORE INTO opens(k, t) VALUES (?, ?)", (k, t))
             return None
         self.stats["sightings"] += 1
         ch = self._chain(k)
@@ -177,7 +184,7 @@ class Ledger:
         """end of a pass: close chains quiet for 24 h, forget what can no longer recur, freeze old days, save state"""
         for (k,) in self.db.execute("SELECT k FROM chains WHERE closed = 0 AND last < ?", (now - CHAIN_GAP,)).fetchall():
             ch = self._chain(k); self._close(k, ch); ch["closed"] = 1; self._put(k, ch)
-        self.db.execute("DELETE FROM chains WHERE last < ?", (now - STATE_KEEP,))
+        self.db.execute("DELETE FROM chains WHERE last < ?", (now - self.keep,))
         self.db.execute("DELETE FROM opens WHERE t < ?", (now - OPEN_KEEP,))
         self.db.commit()                                 # one transaction per pass: a crash before this loses only
         if freeze: self._freeze(now)                     # this pass's state, and the day files' ids make the re-run safe
@@ -247,7 +254,7 @@ def _state_db(wdir):
     return db
 
 
-def rebuild_state(root, world, now):
+def rebuild_state(root, world, now, keep=STATE_KEEP):
     """remake the working memory from the day files alone (lost cache, new runner, suspected corruption). Open
     sightings are not stored in day files, so a relist inside a chain's window can be missed right after a rebuild:
     the sale is then counted once instead of twice (never the other way round)."""
@@ -256,7 +263,7 @@ def rebuild_state(root, world, now):
     if os.path.exists(p): os.remove(p)
     chains, closes = {}, {}
     for day in _days(d):
-        if day < _day(now - STATE_KEEP - CHAIN_GAP): continue
+        if day < _day(now - keep - CHAIN_GAP): continue
         for line in _day_lines(d, day):
             rec = json.loads(line)
             if rec["r"] == "sale" and rec.get("id"):
@@ -270,7 +277,7 @@ def rebuild_state(root, world, now):
         if c:
             ch["last"] = max(ch["last"], c.get("ls", ch["last"])); ch["n"] = c.get("n", 1); ch["ts"] = [ch["first"], ch["last"]]
             if ch["last"] + CHAIN_GAP < now: ch["closed"] = 1
-        if ch["last"] + STATE_KEEP >= now:
+        if ch["last"] + keep >= now:
             db.execute("INSERT INTO chains VALUES (?,?,?,?,?,?,?,?)", (k, ch["e"], ch["first"], ch["last"], ch["n"], ch["day"], json.dumps(ch["ts"]), ch["closed"]))
     db.commit(); db.close()
 

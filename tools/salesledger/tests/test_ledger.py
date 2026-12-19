@@ -127,9 +127,18 @@ class Storage(Base):
         self.assertEqual(L2.stats["new"], 0)
 
     def test_open_sightings_are_forgotten_after_three_days(self):
-        self.ingest([row(t=T0, so=False)], now=T0)
+        self.ingest([row(t=T0), row(t=T0 + H, so=False)], now=T0 + H)
+        self.assertEqual(self.L.db.execute("SELECT COUNT(*) FROM opens").fetchone()[0], 1)
         self.L.finish(T0 + 4 * D)
         self.assertEqual(self.L.db.execute("SELECT COUNT(*) FROM opens").fetchone()[0], 0)
+
+    def test_open_sightings_before_any_sale_are_not_kept(self):
+        self.ingest([row(t=T0, so=False, s=f"s{k}") for k in range(50)], now=T0)
+        self.assertEqual(self.L.db.execute("SELECT COUNT(*) FROM opens").fetchone()[0], 0)
+
+    def test_seller_rule_is_the_engines(self):
+        self.ingest([row(t=T0, s="Syn E"), row(t=T0 + H, s="syn\x1fe")], now=T0 + H)
+        self.assertEqual([e["n"] for e in self.events()], [2])
 
     def test_retraction_hides_an_event(self):
         self.ingest([row(t=T0), row(t=T0, s="b")]); e = self.events()[0]["e"]
