@@ -1,5 +1,5 @@
 {
- "at": 1797709853888,
+ "at": 1797714752183,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -11,16 +11,16 @@
  "current": "2026.12.3.1",
  "scanners": {
   "Partner": {
-   "rows24": 57392,
-   "room24": 57392,
-   "ch24": 57392,
-   "rows7": 131522,
-   "room7": 131522,
+   "rows24": 55907,
+   "room24": 55907,
+   "ch24": 55907,
+   "rows7": 130279,
+   "room7": 130279,
    "late7": 0,
    "chat24": 0,
-   "last": 1797709794,
+   "last": 1797714695,
    "ver": "",
-   "eq24": 21676,
+   "eq24": 20745,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -132,19 +132,19 @@
   }
  },
  "stream": {
-  "age_h": 0.7,
+  "age_h": 0.1,
   "service": "active",
   "watching": 10,
-  "live_classic": 38,
-  "shops_last_hour": 91
+  "live_classic": 34,
+  "shops_last_hour": 28
  },
  "unread": {
-  "eq24": 21676,
+  "eq24": 20745,
   "equnread24": 0,
   "rate24": 0.0,
   "tools": {
    "partner tool": {
-    "eq24": 21676,
+    "eq24": 20745,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -172,7 +172,7 @@
    "bad row: 7dae (p range)": 15947
   },
   "2026-12-19": {
-   "bad row: 7dae (p range)": 40781
+   "bad row: 7dae (p range)": 45010
   }
  },
  "rejects": {
