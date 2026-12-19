@@ -72,7 +72,7 @@ Several items share a name (12 names; Blue Moon is an earring and a top). Never 
 
 ## Versioning
 
-- `tests/fixtures/equip-registry-golden.json` records `classify()` / `resolve()` answers for 33 fixed cases.
+- `tests/fixtures/equip-registry-golden.json` records `classify()` / `resolve()` answers for 31 fixed cases.
 - `node tests/equip-registry-contract.cjs` fails when:
   - an answer changes without a classifier version bump;
   - Python and JS disagree;
