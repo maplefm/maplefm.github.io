@@ -75,7 +75,10 @@ const fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
   await swipe(4); await p.waitForTimeout(800);
   const pos = () => p.evaluate(() => { const t = document.querySelector("#prices-view .tbox"); return Math.round(window.scrollY + (t ? t.scrollTop : 0)); });
   const before = await pos(), rb = await rowsInfo();
-  const tr = await p.$("#rows tr[data-item]:nth-child(5)"); await tr.scrollIntoViewIfNeeded();
+  // the fifth row by its item, found again at every step: the board redraws its rows when fresh prices land, and a
+  // handle held across a redraw points at a removed row (Dec 20 2026, run 1776: "Element is not attached to the DOM")
+  const name5 = await p.$eval("#rows tr[data-item]:nth-child(5)", (e) => e.dataset.item);
+  const tr = p.locator("#rows tr[data-item=" + JSON.stringify(name5) + "]").first(); await tr.scrollIntoViewIfNeeded();
   const at = await pos();
   const t0 = Date.now(); await tr.click();
   await p.waitForFunction(() => document.body.classList.contains("sheet") || document.body.classList.contains("bigcard"), null, { timeout: 15000 }).catch(() => {});

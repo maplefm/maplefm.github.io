@@ -1680,6 +1680,17 @@
         var hasSlH = !!(dbBase(it.item) || {}).SLOTS, offL = [], plainL = [];
         it.rolls.forEach(function (r) { var su = slotsUsed(it.item, r.l); if (!r.combo && r.k !== "TOTAL" && (!hasSlH || su === 0)) plainL.push(r.l); else if (r.combo || (su || 0) > 0) offL.push(r.l); });
         var plainS = plainL.filter(function (x) { return x.so && !x.pricey && now - x.t <= 14 * DAY; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 10);
+        // The scanners named behind the price, and how sure it is, come from the copies the price rests on. Above they
+        // were counted over every recent sale, read or not; a clean or hovered price uses read copies only, so a scanner
+        // whose sales of the item were never hovered backs none of it. Dec 20 2026: Squishy Shoes showed Verified by
+        // two scanners while one of them had only an unread sale. Verified can drop to Watched here, nothing lower,
+        // and the price itself doesn't change.
+        var readBacked = function (it) {
+          var tw2 = {}, st2 = false;
+          it.typSet.forEach(function (x) { if (x.who && trusted(x.who)) tw2[String(x.who).toLowerCase()] = 1; if (x.stream) st2 = true; });
+          it.typWho = Object.keys(tw2).slice(0, 8);
+          if (it.conf === "verified" && !(it.typWho.length >= 2 || (st2 && it.typWho.length >= 1))) it.conf = "watched";
+        };
         it.typOff = 0; it.unreadTyp = false;
         // an equip that rolls stats is priced from copies whose stats were read (hovered in game): a sale nobody
         // hovered could be a 10 ATT pair or a clean one, and a handful of those skews the price either way
@@ -1689,9 +1700,11 @@
         if (plainS.length >= 3) {
           var pu = plainS.map(function (x) { return x.u; });
           it.typ = median(pu); it.lo = quant(pu, .25); it.hi = quant(pu, .75); it.typN = pu.length; it.typSet = plainS; it.basis = "clean"; it.moved = false;
+          readBacked(it);
         } else if (rollable && hovS.length >= 3) {
           var hu = hovS.map(function (x) { return x.u; });
           it.typ = median(hu); it.lo = quant(hu, .25); it.hi = quant(hu, .75); it.typN = hu.length; it.typSet = hovS; it.basis = "hovered"; it.moved = false;
+          readBacked(it);
         } else if (rollable && it.typSet && it.typSet.some(function (x) { return !x.x || pxp(x); })) {
           it.unreadTyp = true; it.conf = "lead";      // rests on sales nobody hovered: shown as rough, never a deal
         } else if (it.kind === "sale" && offL.length && it.typSet) {
@@ -1899,13 +1912,16 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) d = new Date(t - 5 * 3600e3).toISOString().slice(0, 10);
     return (ETC[h] = d);
   }
+  // the name the ledger counts a scanner's scans under, when it isn't their own (Dec 1 2026: the Partner's scans count for
+  // Maya, never paid). ranks.json keys it by the name the scans are filed under (Dec 20 2026, P8: no install tag in a
+  // public file); a ranks.json from before then was keyed by tag, so that still works until the next ranks run
+  function rankAs(s) { var as = RANKS && RANKS.as, k = String(s && s.who || ""), t = String(s && s.inbox || "").replace("fast-", "").slice(0, 4), own = Object.prototype.hasOwnProperty; return !as || typeof as !== "object" ? "" : own.call(as, k) && typeof as[k] === "string" ? as[k] : /^[0-9a-f]{4}$/.test(t) && own.call(as, t) && typeof as[t] === "string" ? as[t] : ""; }
   function rankAll() {
     var live = {}, streamSet = {};
     ((RANKS && RANKS.stream) || []).forEach(function (n) { streamSet[n] = 1; });
     scans.forEach(function (s) {
       if (!Array.isArray(s.rows)) return;
-      // a tag the ledger counts under another name (Dec 1 2026: the Partner's scans count for Maya, never paid)
-      var asN = RANKS && RANKS.as && RANKS.as[String(s.inbox || "").replace("fast-", "").slice(0, 4)];
+      var asN = rankAs(s);
       if (!asN && offLadder(s)) return;
       var by = asN || String(s.by || s.who || "Maya").slice(0, 24), st = Date.parse(s.at), chat = /chat/.test(s.src || "");
       if (s.by) streamSet[by] = 1;
