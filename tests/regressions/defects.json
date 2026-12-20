@@ -359,5 +359,25 @@
   "status": "guarded in this fix's PR",
   "id": "C7-FADE-JSERR",
   "description": "Browser's own page fade (nav.css @view-transition) rejecting with 'Transition was skipped/aborted' was reported as a board script error (#jserr). Not an app failure; real rejections still reported (check real-rejection-is-still-a-script-error)."
+ },
+ {
+  "cycle": 7,
+  "where": "tests/fixture-names.py (base of the public-code name ratchet)",
+  "test": "tests/fixture-names.py",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "id": "C7-SCHED-NAMEGUARD-BASE",
+  "description": "First scheduled Smoke (Dec 20 2026, ~9:29 AM ET) failed the name guard with 'HEAD~1 not a valid object name': a scheduled run has no push 'before', and the --depth=2 fetch of the tip left no readable base, with no reason shown. No real name was found (0 hits in 185 test files). Now the first parent is read from the commit itself and fetched alone (3 tries), and git's error is shown if the base still cannot be read (still a FAIL, never a pass)."
+ },
+ {
+  "cycle": 7,
+  "where": "tests/xsurface/xsurface-faults.py (copy of the site used for planted faults)",
+  "test": "tests/xsurface/xsurface-faults.py",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "id": "C7-QAFAULTS-REGISTRY",
+  "description": "First weekly qa-faults run (Dec 20 2026) stopped before any planted fault: the unchanged copy failed 'could not answer data/equip-registry.json' because the copy left out the files PR 969 added (registry and assets/equip-*.js). The copy now carries them; the unchanged copy passes and planted faults are judged again."
  }
 ]
