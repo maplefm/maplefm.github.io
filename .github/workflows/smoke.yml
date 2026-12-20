@@ -178,6 +178,8 @@ jobs:
         run: node tests/six-roll.mjs
       - name: Fast lane read gives the same documents as before, reading a small part of the hour
         run: node --experimental-sqlite tests/fast-lane-reads.mjs
+      - name: "Visitors' fast lane carries no install tag; the pump's copy keeps it"
+        run: node --experimental-sqlite tests/fast-public-keys.mjs
       - name: Every Price by stat box, picked, lists its own copies tagged with it (never empty, never more than it counts)
         run: LOCAL=1 STRICT=1 ITEMS="Emerald Earrings,Blue Sauna Robe,Red Viper,Pan Lid,Black Napoleon" node tests/pbs-box-sweep.cjs
       - name: Mega Deals on failed or base copies are checked against the board's grade table
