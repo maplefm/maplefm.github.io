@@ -40,7 +40,9 @@ def board(name, second):
     ok("board built (" + name + ")", os.path.isfile(o), (r.stdout + r.stderr)[-300:])
     return {x["item"]: x for x in json.load(open(o))["rows"]}.get(ITEM) or {} if os.path.isfile(o) else {}
 
-un, rd, no = board("unread", "unread"), board("read", "read"), board("none", "none")
+# the three boards build side by side: Smoke runs close to its time limit, so this test adds as little as it can
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(3) as ex: un, rd, no = ex.map(lambda a: board(*a), (("unread", "unread"), ("read", "read"), ("none", "none")))
 ok("the shoes are priced clean from read copies", un.get("basis") == "clean" and un.get("typ", 0) > 0, (un.get("basis"), un.get("typ")))
 ok("a scanner with only unread sales isn't named behind the clean price", un.get("typWho") == ["alpha"], un.get("typWho"))
 ok("so the price is Watched, not Verified", un.get("conf") == "watched", un.get("conf"))
