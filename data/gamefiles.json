@@ -5,7 +5,7 @@
  "fail_since": null,
  "fails": 0,
  "last_good": {
-  "at": "2026-12-20T20:41:42Z",
+  "at": "2026-12-20T22:53:11Z",
   "obs": {
    "newest": "1.2",
    "patch": "3.0.0",
@@ -32,40 +32,8 @@
    ]
   }
  },
- "rev": 75,
+ "rev": 76,
  "runs": [
-  {
-   "attempt": 1,
-   "commit": "8e216d26449c",
-   "duration_ms": 955,
-   "error": null,
-   "events": [],
-   "evidence": {
-    "changes": [],
-    "found": [],
-    "newest": "1.2",
-    "patch": "3.0.0",
-    "probes": 15,
-    "requests": 17,
-    "unknown": [],
-    "versions": [
-     "1",
-     "1.2"
-    ]
-   },
-   "finished": "2026-12-15T21:20:53Z",
-   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
-   "intervention": false,
-   "job": "gamefiles",
-   "partial": false,
-   "retries": 0,
-   "run_id": "gamefiles:2026-12-15T20:1",
-   "shadow": true,
-   "slot": "2026-12-15T20",
-   "started": "2026-12-15T21:20:52Z",
-   "status": "succeeded",
-   "verified": "version list and every probe read"
-  },
   {
    "attempt": 1,
    "commit": "6f52d0f09c55",
@@ -1953,8 +1921,40 @@
    "started": "2026-12-20T20:41:42Z",
    "status": "succeeded",
    "verified": "version list and every probe read"
+  },
+  {
+   "attempt": 1,
+   "commit": "0fbb439bcee8",
+   "duration_ms": 780,
+   "error": null,
+   "events": [],
+   "evidence": {
+    "changes": [],
+    "found": [],
+    "newest": "1.2",
+    "patch": "3.0.0",
+    "probes": 15,
+    "requests": 17,
+    "unknown": [],
+    "versions": [
+     "1",
+     "1.2"
+    ]
+   },
+   "finished": "2026-12-20T22:53:11Z",
+   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
+   "intervention": false,
+   "job": "gamefiles",
+   "partial": false,
+   "retries": 0,
+   "run_id": "gamefiles:2026-12-20T22:1",
+   "shadow": true,
+   "slot": "2026-12-20T22",
+   "started": "2026-12-20T22:53:11Z",
+   "status": "succeeded",
+   "verified": "version list and every probe read"
   }
  ],
  "schema": 1,
- "updated": "2026-12-20T20:41:44Z"
+ "updated": "2026-12-20T22:53:11Z"
 }
