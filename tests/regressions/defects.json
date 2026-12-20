@@ -379,5 +379,15 @@
   "status": "guarded in this fix's PR",
   "id": "C7-QAFAULTS-REGISTRY",
   "description": "First weekly qa-faults run (Dec 20 2026) stopped before any planted fault: the unchanged copy failed 'could not answer data/equip-registry.json' because the copy left out the files PR 969 added (registry and assets/equip-*.js). The copy now carries them; the unchanged copy passes and planted faults are judged again."
+ },
+ {
+  "cycle": 7,
+  "where": ".github/workflows/smoke.yml (smoke job time limit)",
+  "test": ".github/workflows/smoke.yml",
+  "test_on_main": false,
+  "pr": null,
+  "status": "fixed in this PR (no test change)",
+  "id": "C7-SMOKE-TIME-LIMIT",
+  "description": "The smoke job grew to 22-25 minutes (tools/smoke.cjs ~6 min, world switch ~3.5 min, sales ledger ~1.5 min) against a 25-minute limit; PR 985's run was cancelled at 25m08s by the limit alone. Limit raised to 35 minutes; no step removed, skipped or loosened."
  }
 ]

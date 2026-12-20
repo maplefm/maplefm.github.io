@@ -22,7 +22,7 @@ jobs:
   smoke:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35       # Dec 20 2026: the job runs 22-25 min (tools/smoke.cjs ~6 min, world switch ~3.5, ledger ~1.5) and PR 985's run was cut at 25m08s by the limit alone. More time, no test dropped; a hung step still stops at 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
