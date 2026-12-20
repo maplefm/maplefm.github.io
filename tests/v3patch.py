@@ -36,7 +36,8 @@ ok("other maps keep their timers", gamepatch.respawn_normal("Sleepy Dungeon V", 
 nm = gamepatch.new_mobs()
 kc = nm.get("King Clang") or {}
 ok("King Clang: level 50 boss, 53,640 HP, 532 EXP, weak to lightning", (kc.get("lv"), kc.get("hp"), kc.get("exp"), kc.get("boss"), kc.get("weak")) == (50, 53640, 532, True, "Lightning"), kc)
-ok("King Clang's attack and accuracy are marked unknown, never shown as 0", {"atk", "acc"} <= set(kc.get("unknown") or []))
+# Dec 20 2026: the v3.1.0 client files give the attack, accuracy and knockback that were unknown on Dec 9 (id 700009)
+ok("King Clang's attack 642, magic attack 706, accuracy 141, knockback 3,750 from the client files; nothing left unknown", (kc.get("atk"), kc.get("matk"), kc.get("acc"), kc.get("kb")) == (642, 706, 141, 3750) and not kc.get("unknown"), kc)
 wp = open(os.path.join(ROOT, "tools", "worldpages.py"), encoding="utf-8").read()
 ok("monster pages say Not known yet for an unknown stat", wp.count('"Not known yet" if') >= 2 and '"King Clang":' in wp and '"Darkwood":' in wp)
 ok("Darkwood HP 50,570 to 120,690", gamepatch.mob(800035, {"maxHP": 50570})["maxHP"] == 120690 and gamepatch.mob(800035, {"maxHP": 99})["maxHP"] == 99)

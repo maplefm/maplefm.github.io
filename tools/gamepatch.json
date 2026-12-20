@@ -2137,28 +2137,23 @@
      "lv": 50,
      "hp": 53640,
      "exp": 532,
-     "atk": 0,
-     "matk": 0,
-     "acc": 0,
+     "atk": 642,
+     "matk": 706,
+     "acc": 141,
      "eva": 35,
      "wdef": 20,
      "mdef": 10,
-     "kb": 0,
+     "kb": 3750,
      "weak": "Lightning",
      "resist": "",
      "elem": "L3",
      "undead": false,
      "boss": true,
-     "unknown": [
-      "atk",
-      "matk",
-      "acc",
-      "kb"
-     ],
+     "unknown": [],
      "since": "2026-12-09"
     }
    },
-   "mobs_new_note": "King Clang's second form, the one that gives EXP and counts for quests. Attack, accuracy and knockback were not in what we could read, so pages say so. Dropped once the game files list the monster.",
+   "mobs_new_note": "King Clang's second form, the one that gives EXP and counts for quests. Attack, accuracy and knockback were not in what we could read on Dec 9; on Dec 20 2026 the v3.1.0 client files (client 1.1.0.0, Dec 17) gave them: id 700009, the form whose level, HP, EXP, avoid and defense match the entry here exactly (attack 642, magic attack 706, accuracy 141, knockback 3,750). Dropped once the game files on maplestory.io list the monster.",
    "item_level": {
     "Blossom Antennae": [
      45,
