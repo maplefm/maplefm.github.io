@@ -1,5 +1,5 @@
 {
- "at": 1797719804441,
+ "at": 1797724880350,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -11,16 +11,16 @@
  "current": "2026.12.3.1",
  "scanners": {
   "Partner": {
-   "rows24": 52849,
-   "room24": 52849,
-   "ch24": 52849,
-   "rows7": 126799,
-   "room7": 126799,
+   "rows24": 29300,
+   "room24": 29300,
+   "ch24": 29300,
+   "rows7": 102830,
+   "room7": 102830,
    "late7": 0,
    "chat24": 0,
-   "last": 1797719739,
+   "last": 1797724806,
    "ver": "",
-   "eq24": 19865,
+   "eq24": 11511,
    "equnread24": 0,
    "equnread_items": {},
    "lag_median_min": 0.0,
@@ -129,32 +129,91 @@
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": null
+  },
+  "Guest-90bf": {
+   "rows24": 42,
+   "room24": 42,
+   "ch24": 42,
+   "rows7": 42,
+   "room7": 42,
+   "late7": 0,
+   "chat24": 0,
+   "last": 1797720467,
+   "ver": "2026.12.3.1",
+   "eq24": 15,
+   "equnread24": 13,
+   "equnread_items": {
+    "Blue Pierre Shoes": 2,
+    "White Napoleon": 2,
+    "Black Knucklevest Pants": 1,
+    "Halfmoon Zamadar": 1,
+    "War Hammer": 1,
+    "Reef Claw": 1,
+    "Blue Guiltian": 1,
+    "Lollipop": 1
+   },
+   "lag_median_min": 5.3,
+   "room_rate24": 1.0,
+   "room_rate7": 1.0,
+   "late_share7": 0.0,
+   "behind": null,
+   "unread_rate24": 0.867
+  },
+  "Guest-32e9": {
+   "rows24": 321,
+   "room24": 310,
+   "ch24": 310,
+   "rows7": 321,
+   "room7": 310,
+   "late7": 0,
+   "chat24": 0,
+   "last": 1797720470,
+   "ver": "2026.12.3.1",
+   "eq24": 98,
+   "equnread24": 70,
+   "equnread_items": {
+    "Blue Pierre Shoes": 3,
+    "Blue Arten": 3,
+    "Emerald Earrings": 3,
+    "Aqua Brace": 2,
+    "White Napoleon": 2,
+    "Fairy Wand": 2,
+    "Nakamaki": 2,
+    "Pansy Earrings": 2
+   },
+   "lag_median_min": 3.0,
+   "room_rate24": 0.966,
+   "room_rate7": 0.966,
+   "late_share7": 0.0,
+   "behind": null,
+   "unread_rate24": 0.714
   }
  },
  "stream": {
-  "age_h": 0.4,
+  "age_h": 0.8,
   "service": "active",
   "watching": 10,
-  "live_classic": 36,
-  "shops_last_hour": 26
+  "live_classic": 40,
+  "shops_last_hour": 92
  },
  "unread": {
-  "eq24": 19865,
-  "equnread24": 0,
-  "rate24": 0.0,
+  "eq24": 11624,
+  "equnread24": 83,
+  "rate24": 0.007,
   "tools": {
+   "FM Watcher 2026.12.3.1": {
+    "eq24": 113,
+    "equnread24": 83,
+    "unread_rate24": 0.735
+   },
    "partner tool": {
-    "eq24": 19865,
+    "eq24": 11511,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
   }
  },
  "drops": {
-  "2026-12-13": {
-   "bad row: 7dae (p range)": 149448,
-   "bad row: f357 (s long)": 2250
-  },
   "2026-12-14": {
    "bad row: 7dae (p range)": 99472,
    "bad row: f357 (s long)": 2220
@@ -172,7 +231,10 @@
    "bad row: 7dae (p range)": 15947
   },
   "2026-12-19": {
-   "bad row: 7dae (p range)": 49832
+   "bad row: 7dae (p range)": 54413
+  },
+  "2026-12-20": {
+   "bad row: 7dae (p range)": 206
   }
  },
  "rejects": {
@@ -191,16 +253,10 @@
    "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list)": 2,
    "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 5,
    "simple: nothing kept: Bardiche (item_id 1412010 is not in the game's item list); Bardiche (item_id 1412010 is not in the game's item list)": 2
-  },
-  "2026-12-13": {
-   "simple: nothing kept: Manhole Cover (item_id 1092023 is not in the game's item list)": 10,
-   "simple: nothing kept: Spiked Mace (item_id 1422010 is not in the game's item list)": 2,
-   "simple: nothing kept: Ascetic Path (item_id 1442013 is not in the game's item list); Ascetic Path (item_id 1442013 is not in the game's item list)": 6,
-   "simple: nothing kept: Maplemas Wreath (item_id 3992026 is Christmas wreath, not Maplemas Wreath)": 1,
-   "simple: nothing kept: Iron Truncheon (item_id 1322027 is not in the game's item list)": 1,
-   "simple: nothing kept: Kaiser (item_id 1312013 is not in the game's item list)": 2,
-   "simple: nothing kept: Heavenpiercer (item_id 1432010 is not in the game's item list)": 1
   }
  },
- "flags": []
+ "flags": [
+  "32e9 (32e9) and 90bf (90bf) read the same 7 shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.",
+  "Guest-32e9: 71% of equipment rows came in with no stats read in the last 24 hours (70 of 98). Most: Blue Pierre Shoes 3, Blue Arten 3, Emerald Earrings 3, Aqua Brace 2"
+ ]
 }
