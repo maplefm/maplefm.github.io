@@ -6,8 +6,10 @@
 "use strict";
 const fs = require("fs"), path = require("path");
 const S = require(path.join(__dirname, "..", "qa", "site.cjs"));
-// "ex" as the summary carries it (thread 06, Cycle 8): the public item plus its world and build time (Unix seconds)
-const FX = (n, o) => Object.assign(JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", n + ".json"), "utf8")).items["Work Gloves"], { w: "Windia", at: Math.floor(Date.now() / 1000) - 60 }, o || {});
+// "ex" as the summary carries it (thread 06, Cycle 8): the public item plus its world and build time (Unix seconds).
+// The page runs on the recorded pack's clock, so the build time is set in the page: __rel = seconds from the page's
+// now (null: no build time at all)
+const FX = (n, o) => Object.assign(JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", n + ".json"), "utf8")).items["Work Gloves"], { w: "Windia", __rel: -60 }, o || {});
 const V1 = { kind: "Glove", unread: 0, stats: { ATT: [{ value: 9, basis: "sold", estimate: 30500000, sales: 6, confidence: "limited", sold_low: 19000000, sold_high: 42000000, last_seen_day: "2027-01-15" }] } };
 const results = []; function ok(name, pass, info) { results.push([name, !!pass]); console.log((pass ? "ok   " : "FAIL ") + name + (pass ? "" : "  " + String(info).slice(0, 400))); }
 const HELD = 123456789;
@@ -20,7 +22,9 @@ const DRAW = async (c) => {
   const L = (o) => { const l = Object.assign({}, tpl); delete l.nu; delete l.xbad; delete l.xchk;
     return Object.assign(l, { i: "Work Gloves", u: o.u, q: 1, s: o.s || "synth-card-" + (n++), t: now - (o.h || 1) * H, ft: now - (o.h || 1) * H - H, st: o.st || "", b: false, chat: false,
       x: Object.assign({ WDEF: 6, CRIT: 1, ATT: 9, SLOTS: 0, UP: 3 }, o.x || {}) }); };
-  const i = Object.assign({}, base, { buy: (c.buy || []).map(L), asks: [], sales: (c.sales || []).map(L), ex: c.ex });
+  let ex = c.ex;
+  if (ex && typeof ex === "object" && !Array.isArray(ex) && "__rel" in ex) { ex = Object.assign({}, ex); if (ex.__rel != null) ex.at = Math.floor(now / 1000) + ex.__rel; delete ex.__rel; }
+  const i = Object.assign({}, base, { buy: (c.buy || []).map(L), asks: [], sales: (c.sales || []).map(L), ex: ex });
   i.item = "Work Gloves";
   window.FMEQ._t.state["Work Gloves"] = undefined;
   if (c.state) { const s0 = window.FMEQ._t.state; s0["Work Gloves"] = Object.assign({ k: null, exact: null, min: "", max: "", left: "", cond: "", show: { now: 1, older: 1, sold: 1 }, sort: "stat", pick: [], diff: true, more: 0, minT: "", maxT: "" }, c.state); }
@@ -119,14 +123,14 @@ const DRAW = async (c) => {
   const NOTUSED = (r) => !/41M|41,000,000/.test(r.all);
   r = await draw({ ex: FX("one-version") });
   ok("J18 control: a fresh Windia copy is used", USED(r), JSON.stringify([r.why, row9(r)]));
-  r = await draw({ ex: FX("one-version", { at: Math.floor(Date.now() / 1000) - 6 * 3600 + 120 }) });
+  r = await draw({ ex: FX("one-version", { __rel: -6 * 3600 + 120 }) });
   ok("J18 control: 5 h 58 min old is still used", USED(r), JSON.stringify([r.why, row9(r)]));
-  const now = Math.floor(Date.now() / 1000), F = (o) => FX("one-version", o);
+  const F = (o) => FX("one-version", o);
   for (const [tag, ex, why] of [
-    ["older than 6 hours", F({ at: now - 6 * 3600 - 120 }), "stale"],
-    ["built in the future", F({ at: now + 3600 }), "future"],
-    ["no build time", F({ at: undefined }), "no-time"],
-    ["build time not a number", F({ at: "1766300000" }), "no-time"],
+    ["older than 6 hours", F({ __rel: -6 * 3600 - 120 }), "stale"],
+    ["built in the future", F({ __rel: 3600 }), "future"],
+    ["no build time", F({ __rel: null }), "no-time"],
+    ["build time not a number", F({ __rel: null, at: "1766300000" }), "no-time"],
     ["marked Zenith", F({ w: "Zenith" }), "world"],
     ["no world", F({ w: undefined }), "world"],
     ["schema 1", F({ sv: 1 }), "schema"],
