@@ -3,7 +3,7 @@
 Per scanner and per day (Eastern): sales caught, shops opened, rows read. A day already in the ledger keeps the
 bigger of the old and new counts, so a file that has trimmed its old days never lowers anyone.
 """
-import sys, os, json, datetime
+import sys, os, re, json, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog; quietlog.install()   # public job logs: no exception messages
 try:
     from zoneinfo import ZoneInfo
@@ -48,6 +48,9 @@ def fold(who):
     return who
 
 FOLDED = {}   # "Name-tag" -> Name folded this run; written to the ledger so the board folds today's live scans the same way
+# the name a RANK_AS scanner's scans are filed under -> its ladder name; the board counts today's live scans by it. Keyed by
+# name, never by install tag: ranks.json is public (Dec 20 2026, P8)
+AS_NAMES = {}
 
 def tally(data_dir):
     out = {}
@@ -57,7 +60,9 @@ def tally(data_dir):
         if not isinstance(docs, list): continue
         for d in docs:
             tag = str(d.get("inbox") or "")[:4]
-            if not name and tag in RANK_AS: who = RANK_AS[tag]
+            if not name and tag in RANK_AS:
+                who = RANK_AS[tag]
+                if d.get("who"): AS_NAMES[str(d["who"])[:24]] = who
             elif not name and (tag in OFF_TAGS or str(d.get("who") or "") in OFF_NAMES): continue
             else: who = name or d.get("by") or d.get("who") or "Guest"
             who = fold(str(who)[:24])
@@ -141,7 +146,9 @@ def main():
     for k in [k for k in led["who"] if k in OFF_NAMES]: del led["who"][k]
     led["stream"] = sorted(set(led.get("stream", [])) | STREAMS)
     # the board adds today's scans to the ledger itself: it folds the same names and counts the same tags under their ladder name
-    led["fold"] = dict(sorted(FOLDED.items())); led["as"] = dict(sorted(RANK_AS.items()))
+    # names from earlier runs stay, so a quiet spell doesn't drop one; a ledger from before Dec 20 2026 was keyed by tag
+    keep = {k: v for k, v in (led.get("as") or {}).items() if not re.fullmatch(r"[0-9a-f]{4}", str(k))}
+    led["fold"] = dict(sorted(FOLDED.items())); led["as"] = dict(sorted({**keep, **AS_NAMES}.items()))
     if json.dumps(led["who"], sort_keys=True) == before:
         print("no change"); return
     led["updated"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")

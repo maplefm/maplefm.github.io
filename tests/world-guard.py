@@ -5,6 +5,9 @@ import json, os, sys, time, tempfile, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import inbox, discord as dc
+import hashlib
+# the made-up scanner abcd1234 plays the partner: since Dec 20 2026 only the partner's own install shows as "Partner"
+inbox.SHOW_AS[hashlib.sha256(b"clubfm-show-as:abcd1234").hexdigest()] = "Partner"
 fails = []
 def ok(name, cond, extra=""):
     print(("ok   " if cond else "FAIL ") + name + ("" if cond else " | " + str(extra)))

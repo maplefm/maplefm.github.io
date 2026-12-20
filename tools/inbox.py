@@ -18,6 +18,11 @@ SHEET = "1zRYcSOQPakMtCUQ8dtZX_BcKxVm7YIBbmuEmsi0SG3Q"
 GID = "19216923"
 CSV_URL = f"https://docs.google.com/spreadsheets/d/{SHEET}/export?format=csv&gid={GID}"
 CREW = {"maya", "jack", "matt", "jimmy", "streams", "guest"}
+# the names the site takes as the owner's partner feed (board.js sure() and OFF_LADDER_WHO, accuracy.py, health.py,
+# sourcewatch.py): nobody else scans under them (Dec 20 2026, P8). The partner's install is found by a fingerprint of
+# its hashed id, sha256("clubfm-show-as:" + id), never by its tag: this file is public. Same table as worker/src/names.js.
+FEED_NAMES = {"partner", "violetscanner"}
+SHOW_AS = {"c68cd4de8b5f0b8bc6d689d3fa0dd29aa76f7dba0a0e7180437bc78d50935b32": "Partner"}
 KEEP_DAYS = 14
 HV_KEYS = {"rest", "brief", "panel", "nopanel", "busy", "shots", "read", "unread", "matched", "nomatch", "got", "nostats", "cut"}
 MAX_ROWS_DOC = 40000          # a full-time scanner reads over 20,000 shop rows a day (Zik, laclac); leave room
@@ -102,11 +107,18 @@ def fetch_rows():
     return rows
 
 
+def shown_as(sid):
+    """The name the partner feed's scans are filed under, whatever it sent; None for every other scanner."""
+    return SHOW_AS.get(hashlib.sha256(("clubfm-show-as:" + str(sid)).encode()).hexdigest())
+
+
 def clean_name(nm, sid, linked=False):
+    if not linked and shown_as(sid):
+        return shown_as(sid)
     nm = re.sub(r"[^A-Za-z0-9 _.\-]", "", str(nm or "")).strip()[:16]
     if not nm:
         return "Guest-" + sid[:4]
-    if nm.lower() in CREW and not linked:     # a linked name was checked by the accounts service
+    if nm.lower() in FEED_NAMES or (nm.lower() in CREW and not linked):     # a linked name was checked by the accounts service
         nm = nm + "-" + sid[:4]
     return nm
 
