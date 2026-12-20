@@ -389,5 +389,26 @@
   "status": "fixed in this PR (no test change)",
   "id": "C7-SMOKE-TIME-LIMIT",
   "description": "The smoke job grew to 22-25 minutes (tools/smoke.cjs ~6 min, world switch ~3.5 min, sales ledger ~1.5 min) against a 25-minute limit; PR 985's run was cancelled at 25m08s by the limit alone. Limit raised to 35 minutes; no step removed, skipped or loosened."
+ },
+ {
+  "id": "C8-L",
+  "cycle": 8,
+  "description": "Ledger-vs-backup comparison reported success when it should not: a sighting in the ledger only (ledger_only=1) exited 0, a missing backup index exited 0, and an empty window, a missing backup day, an empty backup, an empty ledger and an unreadable copy were each passed or crashed unseen (the step was continue-on-error).",
+  "where": "tools/salesledger/compare.py; .github/workflows/scanvault.yml; tools/watchdog.py",
+  "test": "tools/salesledger/tests/compare_faults.py",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "note": "reproduced on main b5d73e5695 (7 cases, all exit 0 or uncaught); fixed: exit 1 discrepancy / 2 not compared, calendar window, both directions per world, all later backup copies, pending only while the ledger is running; 28 tests, 15/15 planted faults; watchdog check 'Ledger vs backup' (tests/watchdog-ledger-compare.py)"
+ },
+ {
+  "id": "C8-N-BUSY-CLOSE",
+  "cycle": 8,
+  "where": "assets/board.js (crash watch), tools/watchdog.py (2d)",
+  "test": "tests/crash-watch.cjs",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "description": "Finding N (independent reviewer, Chromium 158): closing a loading tab sent #crash:desktop. Chromium drops a page's pagehide when the page is busy for more than ~0.5-0.7 s after a close (reload and links still get it), so the start mark stays exactly as after a crash. Board's longest startup task 424 ms at normal speed, 585-1598 ms at 4x slower CPU. Reproduced 3/4 (6x CPU, close at 200 ms) and deterministically (check tab-closed-while-busy-is-not-a-confirmed-crash). Fix: same tab coming back (sessionStorage survives a renderer crash) = confirmed; another tab = unconfirmed; background/discarded tabs not counted."
  }
 ]
