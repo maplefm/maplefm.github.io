@@ -123,6 +123,10 @@ P = load(os.path.join(ROOT, "tools", "pulse.py"), "pulse_t")
 pd = os.path.join(tmp, "pd"); os.makedirs(pd)
 json.dump([{"src": "stream-chat", "by": "StreamA", "rows": [dict(post("chewys"), t=now)]}, {"src": "stream-shop", "by": "StreamA", "rows": [{"s": "Shopper", "i": "Elixir", "p": 600, "q": 1, "t": now, "r": "FM3", "c": 2}]}], open(os.path.join(pd, "streams.json"), "w"))
 json.dump([], open(os.path.join(pd, "inbox.json"), "w"))
+# the made-up channel is placed in Windia (tools/streamworld.py): an unplaced stream row counts for no world
+SW = load(os.path.join(ROOT, "tools", "streamworld.py"), "streamworld_t")
+json.dump({"v": 2, "at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()), "wh": [SW.public_key("StreamA")], "zh": [], "pw": [], "px": []},
+          open(os.path.join(pd, "stream-worlds-public.json"), "w"))
 ok("pulse: a smega is no shop", [x[3] for x in P.rows(pd)] == ["shopper"], list(P.rows(pd)))
 I = load(os.path.join(ROOT, "tools", "inbox.py"), "inbox_t")
 c = I.clean_row({"s": "chewys", "i": "Mushmom Spore", "p": 150000, "q": 1, "t": now, "mg": "sm", "c": 7}, now)
