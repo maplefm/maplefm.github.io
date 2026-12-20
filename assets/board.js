@@ -57,9 +57,10 @@
   }
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/";
   var CREW = ["Maya", "Jack", "Matt", "Jimmy", "Partner", "VioletScanner"];   // Partner (was VioletScanner): the owner's partner, scanning full time
-  // scanners the owner pays outside Club FM (data/pay.json unpaid_tags): their scans count everywhere else, but they
-  // never appear on the ladder, in tiers or in rank-up notices
-  var OFF_LADDER = { "7dae": 1 };
+  // the owner's partner, paid outside Club FM (pay settings unpaid_tags): his scans count everywhere else, but never
+  // appear on the ladder, in tiers or in rank-up notices. Matched by the name the Worker files his scans under, so no
+  // install tag ships in this public file (Dec 19 2026)
+  var OFF_LADDER_WHO = { Partner: 1, VioletScanner: 1 };
   // the partner's stat reads lack crit, crit damage and base vs bonus: shown on his listings, never used to price rolls
   // or an equip's headline, whichever way they reached the listing (his own read, or carried onto a sale)
   // Only on items that carry crit or crit damage (in the item list or on any read of the item): there a +1 crit pair
@@ -75,7 +76,7 @@
     return !(l.t >= PXFIX);
   }
   function sure(l) { return l && (l.who === "Partner" || l.who === "VioletScanner"); }   // the partner's names are taken as fact
-  function offLadder(s) { return !!OFF_LADDER[String(s && s.inbox || "").replace("fast-", "").slice(0, 4)]; }
+  function offLadder(s) { return !!(s && OFF_LADDER_WHO.hasOwnProperty(String(s.who || ""))); }
   // trade chat rows read wrong before a reader fix, corrected by hand: seller|item as read|price -> real item
   var CHATFIX = { "videogame|Claw Attack Scroll: Intermediate|140000": "Earring LUK Scroll: Intermediate" };
   var FILES = [["data/watcher.json", "Maya"], ["data/watcher-2.json", "Jack"], ["data/watcher-3.json", "Matt"], ["data/watcher-4.json", "Jimmy"], ["data/streams.json", "Streams"], ["data/streams-vods.json", "Streams"], ["data/inbox.json", null], ["data/fast.json", null], ["data/inbox-zenith.json", null, "Zenith"]];   // fast.json: new rows from the Worker before the pump folds them in
@@ -1900,7 +1901,7 @@
     // off the screen, is one scanner shown under its newest name
     ALIAS.yinisera = "yint";   // same scanner, a fresh install that now reads its name off the screen
     var ALIASTO = { yinisera: "Yint" }, latest = {};
-    // one player's second PC, folded by the ledger (tools/ranks.py fold): meisvanni-551f is meisvanni
+    // one player's second PC, folded by the ledger (tools/ranks.py fold): pebblo-5e5e is pebblo
     Object.keys((RANKS && RANKS.fold) || {}).forEach(function (n) { ALIAS[n.toLowerCase()] = String(RANKS.fold[n]).toLowerCase(); ALIASTO[n.toLowerCase()] = RANKS.fold[n]; });
     scans.forEach(function (s) { if (s.inbox && s.who) { var cur = latest[s.inbox]; if (!cur || Date.parse(s.at) > cur.t) latest[s.inbox] = { n: String(s.who).slice(0, 24), t: Date.parse(s.at) }; } });
     scans.forEach(function (s) { if (s.inbox && s.who && latest[s.inbox] && latest[s.inbox].n.toLowerCase() !== String(s.who).toLowerCase()) { ALIAS[String(s.who).toLowerCase()] = latest[s.inbox].n.toLowerCase(); ALIASTO[String(s.who).toLowerCase()] = latest[s.inbox].n; } });
@@ -2627,9 +2628,17 @@
       var ac = el("td");
       if (WATCH[name]) {
         var ai = el("input"); ai.type = "text"; ai.inputMode = "numeric"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
-        ai.value = WATCH[name].under ? short(WATCH[name].under) : "";
+        // the box shows what was typed (Cycle 6: it used to rewrite "1,234,567" as "1.23M"); the exact amount is in its title
+        ai.value = UNDERBAD[name] != null ? UNDERBAD[name] : WATCH[name].underT != null && parseMesos(WATCH[name].underT) === WATCH[name].under ? WATCH[name].underT : WATCH[name].under ? fmt(WATCH[name].under) : "";
+        if (WATCH[name].under) ai.title = "Notify me at or under " + fmt(WATCH[name].under) + " mesos (100k, 1.5m and 1,500,000 work)";
+        if (UNDERBAD[name] != null) { ai.classList.add("bad"); ai.setAttribute("aria-invalid", "true"); ai.title = "Couldn't read that as a price. Type it like 1500000, 1,500,000 or 1.5m. Your alert is unchanged."; }
         ai.addEventListener("click", function (e) { e.stopPropagation(); });
-        ai.addEventListener("change", function () { var v = parseMesos(ai.value); if (v > 0) WATCH[name].under = v; else delete WATCH[name].under; saveLS("fm-watch", WATCH); if (v > 0) askNotify(); render(); });
+        ai.addEventListener("change", function () {
+          var raw = ai.value, v = raw.trim() ? parseMesos(raw) : 0;
+          if (isNaN(v) || v < 0) { UNDERBAD[name] = raw; render(); return; }   // unreadable: keep the text and the old alert
+          delete UNDERBAD[name];
+          if (v > 0) { WATCH[name].under = v; WATCH[name].underT = raw.trim(); } else { delete WATCH[name].under; delete WATCH[name].underT; }
+          saveLS("fm-watch", WATCH); if (v > 0) askNotify(); render(); });
         ac.appendChild(ai);
       }
       tr.appendChild(ac);
@@ -2643,13 +2652,17 @@
   }
   // ---- price alerts: a starred item listed at or under the price you set. A browser notification (when allowed)
   // and the page's alert sound, once per listing.
+  // a typed meso amount: "1500000", "1,500,000", "1.5m", "500k", "2b". Anything a person could mean two ways
+  // ("1,5m", "2.000.000", "1,50,000") is not read at all (NaN) rather than guessed: the box keeps what was typed and
+  // says it couldn't read it (Cycle 6: "1,5m" was read as 15M and "2.000.000" as 2 mesos)
   function parseMesos(t) {
-    var m = /^\s*([\d.,]+)\s*([kmb])?\s*$/i.exec(String(t || "")); if (!m) return 0;
-    var v = parseFloat(m[1].replace(/,/g, "")); if (!isFinite(v)) return 0;
-    return Math.round(v * ({ k: 1e3, m: 1e6, b: 1e9 }[(m[2] || "").toLowerCase()] || 1));
+    var m = /^\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*([kmb])?\s*$/i.exec(String(t == null ? "" : t)); if (!m) return NaN;
+    var v = parseFloat(m[1].replace(/,/g, "") + (m[2] || "")); if (!isFinite(v)) return NaN;
+    return Math.round(v * ({ k: 1e3, m: 1e6, b: 1e9 }[(m[3] || "").toLowerCase()] || 1));
   }
+
   function askNotify() { try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) {} }
-  var USEEN = loadLS("fm-under-seen", {}), uArmed = false;
+  var USEEN = loadLS("fm-under-seen", {}), uArmed = false, UNDERBAD = {};
   function checkUnder() {
     if (!D) return;
     var hits = [];
@@ -3118,9 +3131,13 @@
     L.forEach(function (l) { var x = l.x, b = dbBase(l.i) || {}; if ((x && (x.CRIT || x.CRITDMG)) || b.CRIT || b.CRITDMG) CRITI[l.i] = 1; });
     L.forEach(function (l) { var x = l.x; if (!x) return; BSTATS.forEach(function (k) { if (x[k]) { var bv = x[k + "_b"] != null ? x[k + "_b"] : x[k], key = l.i + "|" + k + "|" + bv; CONS[key] = (CONS[key] || 0) + 1; } }); });
     L.forEach(function (l) { if (!l.x) return; var f = statsFix(l.i, l.x); if (f !== l.x) { l.xbad = l.x; l.x = f; } });
-    // Upgrades left that can't be right: more than the item comes with, or armour with more scrolled attack than its
-    // used slots could give (3 per success at most). One wrong slot count moves an equip's price a lot, so the read is
-    // set aside (the daily stat report counts these) and the listing is priced as if it wasn't hovered.
+    // Upgrades left that can't be right: more than the item comes with. That read is set aside (the daily stat report
+    // counts these) and the listing is priced as if it wasn't hovered.
+    // Cycle 6: armour with more scrolled attack than 3 (but at most 4) a used slot is NOT set aside any more. Glove scrolls can give
+    // 4 a pass (Chaos), so 16-20 ATT Work Gloves are real and were losing their stats here. Such reads are kept and
+    // marked (l.xchk); the equipment view asks thread 04's registry whether the stats fit the known scrolls and says
+    // "check it in game" only when they don't. Each exact value is priced from its own copies, so one odd read
+    // can't move another value's price.
     L.forEach(function (l) { if (l.x && otherItem(l.i, l.x)) { l.xbad = Object.assign({ _why: "other item" }, l.x); l.x = null; } });
     L.forEach(function (l) {
       var x = l.x; if (!x || x.SLOTS == null) return;
@@ -3128,7 +3145,12 @@
       // magic attack goes up 4 a success on gloves (Blue Arten: 4, 8, 12, 16, 20 for 1 to 5 passed, read by many
       // scanners), so it gets 5 a slot of room; attack keeps 3 (Nov 29 2026)
       var gain = category(l.i) !== "Weapons" && !b.ATT && !b.MATT ? (x.ATT || 0) + (x.MATT || 0) * 3 / 5 : 0;
-      if (x.SLOTS > b.SLOTS || (b.SLOTS - x.SLOTS) * 3 < gain) { l.xbad = Object.assign({ _why: "slots" }, x); l.x = null; }
+      // set aside: more slots left than the item has, or more scrolled attack than the best glove pass gives on every
+      // used slot (thread 04's verified table: ATT +4 a pass with Chaos, MATT +8): a 30 ATT Work Glove can't exist.
+      // Each line is checked on its own, so a real 40 MATT glove (5 used) is kept.
+      var used = b.SLOTS - x.SLOTS, arm = category(l.i) !== "Weapons" && !b.ATT && !b.MATT;
+      if (x.SLOTS > b.SLOTS || (arm && ((x.ATT || 0) > used * 4 || (x.MATT || 0) > used * 8))) { l.xbad = Object.assign({ _why: "slots" }, x); l.x = null; }
+      else if ((b.SLOTS - x.SLOTS) * 3 < gain) l.xchk = "slots";
     });
   }
   // The same copy is often hovered by two scanners, or twice by one, and only one read reaches the upgrades line.
@@ -4007,7 +4029,10 @@
   function statTotal(n, l, k) {
     var x = l && l.x; if (!x) return null;
     if (typeof x[k] === "number") return x[k];
-    var b = fullBase(n).s; return b[k] > 0 ? null : 0;
+    // Cycle 6 finding D: a line the popup did not show is 0 only on a complete read (the slots line, the popup's last
+    // line, was read) and only when the item's natural roll can take that stat to 0; otherwise it is unknown
+    if (typeof x.SLOTS !== "number") return null;
+    var b = fullBase(n).s[k] || 0; return b - (b > 0 ? Math.min(Math.floor(b / 10) + 1, 5) : 0) <= 0 ? 0 : null;
   }
   // which copies of an item fit a stat search. f: { stats: [{k, v, ge}], clean, slots, older, lo, hi }.
   // Only copies read well enough to price (copyOk) take part; prices 4 times off their grade's middle (a troll ask or a
@@ -4060,8 +4085,18 @@
       if (sk && spot[sk]) { spot[sk].n++; spot[sk].nameOdd = true; return; }
       var m0 = { n: 1, g: grade(l) }; seen[k0] = m0; if (sk) spot[sk] = m0;
       if (!copyOk(n, l, wep, wk, base) || pxp(l) || (needRead && (scrollsPassed(n, l) == null || (f.nat && natTotal(n, l) == null)))) { out.unsure++; out.unsureL.push(l); return; }
-      var g = usual(l); if (g && (l.u > g.mid * 4 || l.u < g.mid / 4)) { out.odd++; return; }
       out.meta.set(l, m0); good.push(l);
+    });
+    // Cycle 6 (K1/K2): a price is set aside as a troll ask or misread only against the middle of 3+ copies with the same
+    // value on the item's key stat and the same slots left; a merged "+4 or more" grade no longer decides whether a
+    // 10 ATT glove's price is believed (Cycle 5 root cause: 9-11 ATT gloves vanished from stat search)
+    var kst = wep ? wk : keyStat(n, null), byV = {};
+    good.forEach(function (l) { var v = statTotal(n, l, kst); if (v == null) return; var kk = v + "|" + l.x.SLOTS; (byV[kk] = byV[kk] || []).push(l.u); });
+    good = good.filter(function (l) {
+      var v = statTotal(n, l, kst), a = v == null ? null : byV[v + "|" + l.x.SLOTS]; if (!a || a.length < 3) return true;
+      var s0 = a.slice().sort(function (x, y) { return x - y; }), mid = s0[s0.length >> 1];
+      if (l.u > mid * 4 || l.u < mid / 4) { out.odd++; out.meta.delete(l); return false; }
+      return true;
     });
     out.exact = good.filter(function (l) { return fits(l, false); }).sort(function (a, b) { return a.u - b.u || b.t - a.t; });
     // unsure copies, shown only on request and marked: the stats asked for must still read, loosely (no scroll filter)
@@ -4606,13 +4641,16 @@
     // upgrades left only when this copy's popup showed them: a scrolled copy has fewer than the base, and the base
     // number in its place would make a used item look clean
     // armour gains attack only from scrolls, 3 at most per success: +6 ATT gloves have used at least 2 slots
-    var armGain = read && category(name) !== "Weapons" && !b.ATT && !b.MATT ? (x.ATT || 0) + (x.MATT || 0) : 0, minUsed = Math.ceil(armGain / 3);
+    // Cycle 6 (thread 04): the old rule "armour gains at most 3 attack per scroll" called legitimate copies impossible
+    // (glove Chaos +4 ATT, glove MATT +4/+6/+8). The scroll check now comes from the equipment registry when the
+    // equipment view has loaded it; without it only a slot count above the item's own is flagged.
+    var minUsed = 0, regOdd = read && window.FMEQ && window.FMEQ.odd ? window.FMEQ.odd(name, l) : "";
     if (read && x.SLOTS != null) {
       var sl = el("div", "gt-l", "Remaining Enhancements: " + x.SLOTS);
-      if (b.SLOTS && (x.SLOTS > b.SLOTS || b.SLOTS - x.SLOTS < minUsed)) { sl.appendChild(el("span", "gt-dn", " (doesn't add up, check it in game)")); }
+      if (b.SLOTS && (x.SLOTS > b.SLOTS || regOdd)) { sl.appendChild(el("span", "gt-dn", " (doesn't add up, check it in game)")); }
       box.appendChild(sl);
     }
-    else if (read && b.SLOTS) box.appendChild(el("div", "gt-l gt-dim", "Remaining Enhancements: not read. " + (minUsed ? "At most " + Math.max(0, b.SLOTS - minUsed) + " of " + b.SLOTS + ": +" + armGain + " attack takes " + minUsed + "+ scrolls." : b.SLOTS + " when clean.")));
+    else if (read && b.SLOTS) box.appendChild(el("div", "gt-l gt-dim", "Remaining Enhancements: not read. " + (minUsed ? "" : b.SLOTS + " when clean.")));
     else if (b.SLOTS != null) box.appendChild(el("div", "gt-l", "Remaining Enhancements: " + b.SLOTS));
     var slots = read ? x.SLOTS : b.SLOTS;
     if (!any && slots == null) box.appendChild(el("div", "gt-l gt-dim", "No stats"));
@@ -4897,8 +4935,8 @@
   // worth: the header, the chart, price by grade and the rest. On wide screens buying is the left column and the
   // worth side the right (splitCard); on phones it is one column, header, lists, chart and grades, then the rest.
   // Anything without a place stays right after the part it was added next to.
-  var CARDORDER = [["ih", 0], ["big", 0.05], ["tline", 0.06], ["lfold", 0.2], ["ltabs", 0.3], ["bsort", 0.4], ["list", 0.5], ["bchartw", 0.6], ["rollmiss", 2], ["gladder", 2.5], ["mvs", 5], ["stats", 6], ["smath", 7], ["panelbtns", 8], ["guide", 9], ["drops", 9.5], ["rollbox", 10], ["pbs", 11], ["bids", 12], ["ifoot", 20]];
-  var BUYSIDE = ["ih", "big", "tline", "lfold", "ltabs", "bsort", "list", "guide", "drops", "panelbtns", "mkt"];
+  var CARDORDER = [["ih", 0], ["eqv", 0.04], ["big", 0.05], ["tline", 0.06], ["lfold", 0.2], ["ltabs", 0.3], ["bsort", 0.4], ["list", 0.5], ["bchartw", 0.6], ["rollmiss", 2], ["gladder", 2.5], ["mvs", 5], ["stats", 6], ["smath", 7], ["panelbtns", 8], ["guide", 9], ["drops", 9.5], ["rollbox", 10], ["pbs", 11], ["bids", 12], ["ifoot", 20]];
+  var BUYSIDE = ["ih", "eqv", "big", "tline", "lfold", "ltabs", "bsort", "list", "guide", "drops", "panelbtns", "mkt"];
   function orderCard(ip) {
     if (!ip || !state.sel) return;
     var last = -1, kids = [].slice.call(ip.children).map(function (k, ix) {
@@ -4926,7 +4964,7 @@
   // the card, listings first (owner's pick, Nov 28 2026, option A): the item and a few numbers, Where to buy, then
   // Recent sales, Price history and More stats as folds underneath. Everything else the card makes (grades, rolls,
   // scroll math, buyers in chat, the buttons, other ways to get it) goes in More stats, in its usual order.
-  var V2TOP = ["ih", "pbstat", "pbstack", "wtb", "lhead", "lbuy", "salesw", "mkt"], V2HIST = ["big", "tline", "mvs"];
+  var V2TOP = ["ih", "eqv", "pbstat", "pbstack", "wtb", "lhead", "lbuy", "salesw", "mkt"], V2HIST = ["big", "tline", "mvs"];
   function cardV2(ip) {
     var i = D && D.byName && D.byName[state.sel];
     var kids = [].slice.call(ip.children), has = function (k, list) { return list.some(function (c) { return k.classList.contains(c); }); };
@@ -5184,7 +5222,10 @@
     }
     if (x.spot) shop.appendChild(el("span", "stt gone", "Spot holder"));
     tipAttach(li, x, i.item);   // hover (or tap) for the item as the game shows it
-    if (LD) { var bx = statModel(i, LD).of.get(x), psel = statSel(i); if (psel && psel.tag && psel.set.has(x)) bx = psel.tag + (psel.low && psel.low.has(x) ? " · price looks wrong" : ""); if (bx) { var bt = el("span", "lgt pbtag", bx); bt.title = "Its box in Price by stat"; nb.appendChild(bt); } }
+    // Cycle 6 (A+B view): the copy's own exact key stat ("11 ATT"), never a merged grade's box; "ATT not read" when
+    // the read is incomplete (finding D: never 0)
+    if (EQNEW && i.equip) { var eks = keyStat(i.item, x.x, x.xj) || keyStat(i.item, null, ""); if (eks && eks !== "SUCCESS") { var ev = statTotal(i.item, x, eks), en = STATABBR[eks] || eks, et = ev != null ? ev + " " + en : x.x ? en + " not read" : ""; if (et) { var eb = el("span", "lgt pbtag", et); eb.title = ev != null ? "This copy's own " + (GAMENAME[eks] || en) + ". Its row in the equipment table is priced from copies with the same value only." : "This copy's " + (GAMENAME[eks] || en) + " line wasn't read. Hover it in game to check."; nb.appendChild(eb); } } }
+    else if (LD) { var bx = statModel(i, LD).of.get(x), psel = statSel(i); if (psel && psel.tag && psel.set.has(x)) bx = psel.tag + (psel.low && psel.low.has(x) ? " · price looks wrong" : ""); if (bx) { var bt = el("span", "lgt pbtag", bx); bt.title = "Its box in Price by stat"; nb.appendChild(bt); } }
     if (x.x) { var chip = statChip(i.item, x.x, x.xj); if (chip) nb.appendChild(chip); li.classList.add("hasx"); var ksx = keyStat(i.item, x.x, x.xj); if (ksx && x.x[ksx] != null) li.dataset.sv = String(x.x[ksx]); }
     var rr = i.rolls && i.rolls.filter(function (r) { return r.l === x; })[0]; if (rr) li.dataset.g = String(rr.g);
     else if (i.equip && !(x.x && x.x._tip) && !x.pricey && !(x.x && statChip(i.item, x.x, x.xj))) nb.appendChild(el("span", "tg unread", "stats not read"));
@@ -5337,7 +5378,11 @@
     // every equip gets the price ladder, even before any grade has 2 copies (then it says so and gives the overall price)
     var LD = i.equip ? ladderOf(i) : null;
     var LRa = window.__ladroll; if (LRa && LRa.n === i.item && Date.now() - LRa.at < 60000) PBSHOW = i.item;
-    if (LD && i.equip && PBSHOW === i.item) ip.appendChild(statBox(i, LD));
+    // Cycle 6 release candidate (K4/K5): the equipment view (exact-value prices, every copy with its stats in view,
+    // compare) leads an equipment card. ?equip=old keeps the previous card for side-by-side checks.
+    if (i.equip && EQNEW) { var eqh = el("div", "eqv"); eqh.appendChild(el("p", "note", "Loading the equipment view…")); ip.appendChild(eqh); eqLoad().then(function (E) { if (E && eqh.isConnected) E.render(i, eqh, EQV); else if (!E) eqh.remove(); }); }
+    else document.body.classList.remove("eqon");
+    if (LD && i.equip && PBSHOW === i.item && !EQNEW) ip.appendChild(statBox(i, LD));
     if (!i.equip) { var skb = stackBox(i); if (skb) ip.appendChild(skb); }
     if (LD) nameBar(i);
     var big = el("div", "big");
@@ -5452,7 +5497,7 @@
     }
     var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
     if (lastS) hstat("Last sold · " + ago(lastS.t), lastS.u, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
-    if (LD && i.equip) {
+    if (LD && i.equip && !EQNEW) {
       var shown = PBSHOW === i.item, pj = el("button", "pbjump" + (shown ? " on" : ""), shown ? "Hide price by stat" : "Price by stat"); pj.type = "button"; pj.setAttribute("aria-expanded", shown);
       pj.addEventListener("click", function () { PBSHOW = shown ? "" : i.item; if (shown) STATSEL[i.item] = null; renderItem(); if (!shown) setTimeout(function () { var t = document.querySelector("#ip .pbstat"); if (t) t.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 30); });
       var pjd = el("div", "hsv hsjump"); pjd.appendChild(pj); hs.appendChild(pjd);
@@ -5720,7 +5765,7 @@
   // form: the form's /formResponse address; text, topic, ctx: the entry ids of its three questions.
   var FEEDBACK = { form: "https://docs.google.com/forms/d/e/1FAIpQLSfflhlu7sS4uYQPETjJictXyr9p4TXvA2pTwh2bcBNnHWX_pA/formResponse",
     text: "entry.1055486770", topic: "entry.378867292", ctx: "entry.1773285608" };
-  function parseMesos(t) { var m = /^\s*([\d.,]+)\s*([kmb]?)\s*$/i.exec(String(t)); if (!m) return NaN; var v = parseFloat(m[1].replace(/,/g, "")); return Math.round(v * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2].toLowerCase()] || 1)); }
+  // (the one parseMesos is above, by the watch list: one reading of a typed price everywhere)
   // ---------- settings that follow your Discord sign-in
   // Signed in, the board's own settings (watchlist, positions, filters, theme, club key...) are kept with the
   // account, so a cleared browser or another PC gets them back. Nothing is sent when you are not signed in.
@@ -6545,7 +6590,8 @@
   $("club-go").addEventListener("click", clubGo);
   $("club-key").addEventListener("keydown", function (e) { if (e.key === "Enter") clubGo(); });
   $("m-minprof").value = fmt(MINPROF);
-  $("m-minprof").addEventListener("change", function () { var v = parseMesos(this.value); if (!(v >= 0)) v = 50000; MINPROF = v; saveLS("fm-min-profit", v); this.value = fmt(v); seenDeals = null; renderAlert(); });
+  // an unreadable amount keeps the old setting and says so (it used to drop silently to 50,000)
+  $("m-minprof").addEventListener("change", function () { var v = this.value.trim() ? parseMesos(this.value) : 0; if (!(v >= 0)) { this.classList.add("bad"); this.setAttribute("aria-invalid", "true"); this.title = "Couldn't read that as a price. The setting is still " + fmt(MINPROF) + "."; return; } this.classList.remove("bad"); this.removeAttribute("aria-invalid"); this.title = ""; MINPROF = v; saveLS("fm-min-profit", v); this.value = fmt(v); seenDeals = null; renderAlert(); });
   $("sound").addEventListener("change", function () { if (this.checked) beep(); try { syncTouch("fm-sound"); localStorage.setItem("fm-sound", this.checked ? "1" : ""); } catch (e) {} });
   try { $("sound").checked = localStorage.getItem("fm-sound") === "1"; } catch (e) {}
   $("scrim").addEventListener("click", function () { closeCard(); });
@@ -7190,6 +7236,19 @@
   // ---------- stat search results and the Advanced filters: assets/advsearch.js, fetched the first time a search asks for
   // a stat or Advanced is opened, so the board's first load never carries it
   var ADVV = "0817a69d", ADV_P = null;
+  // the equipment view: assets/equip-view.js with its evidence rules and registry, fetched the first time an equip opens
+  var EQV = "87505749", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
+  function eqLoad() {
+    if (window.FMEQ) return Promise.resolve(window.FMEQ);
+    if (EQ_P) return EQ_P;
+    EQ_P = new Promise(function (ok) {
+      var sc = document.createElement("script"); sc.src = "/assets/equip-view.js?v=" + EQV; sc.async = true;
+      sc.onload = function () { ok(window.FMEQ ? (window.FMEQ.init(FMS), window.FMEQ) : null); };
+      sc.onerror = function () { EQ_P = null; ok(null); };
+      document.head.appendChild(sc);
+    });
+    return EQ_P;
+  }
   function advLoad() {
     if (window.FMADV) return Promise.resolve(window.FMADV);
     if (ADV_P) return ADV_P;
@@ -7214,6 +7273,7 @@
     vsUsual: vsUsual, critLine: critLine, fullBase: fullBase, subKind: subKind, isWeapon: isWeapon, slotsUsed: slotsUsed, dbRow: dbRow,
     kindOf: function (n) { var r = dbRow(n); return r && DBK[r[5]] || ""; }, allKinds: function () { return DBK.slice(); },
     scrollable: function (sub) { var o = {}; (SCROLLS[sub] || []).forEach(function (ln) { ln[1].forEach(function (g) { Object.keys(g[1] || {}).forEach(function (k) { if (g[1][k] > 0) o[k] = 1; }); }); }); return o; },
+    keyStat: keyStat, valueOrder: valueOrder, BSTATS: BSTATS, world: function () { return WORLD; },
     statName: function (k) { return STATABBR[k] || k; }, iconBox: iconBox, money: money, short: short, ago: ago, el: el, showName: showName,
     where: buyWhere, sellerEl: sellerEl, ev: ev, ladderOf: ladderOf, gradeOf: gradeOf, lineInfo: lineInfo, natTotal: natTotal, scrollsPassed: scrollsPassed, pinBtn: pinBtn, placed: placed,
     openCopy: function (name, l, g) {

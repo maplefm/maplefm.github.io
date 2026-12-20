@@ -664,7 +664,7 @@ export async function crewSettings(env) {
   CS = Object.assign({}, CREW_DEFAULTS); for (const [k, v] of Object.entries(map)) if (c[k] !== undefined) CS[v] = c[k];
   CS_AT = Date.now(); return CS;
 }
-// two scanners the health check saw reading the same shops at the same minutes ("... (7dae) and smurp (f357) read
+// two scanners the health check saw reading the same shops at the same minutes ("... (1a2b) and pebblo (3c4d) read
 // the same 12 shops ..."): a crew link between their accounts is flagged
 let HP = null, HP_AT = 0;
 async function healthPairs() {

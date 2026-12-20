@@ -3,6 +3,11 @@ name: Scan vault
 # The Worker holds posts 15 days, so a missed night loses nothing; a failure shows on the watchdog.
 on:
   workflow_dispatch:
+    inputs:
+      check:
+        description: "Also read every stored sightings copy back (counts only)"
+        type: boolean
+        default: false
   schedule:
     - cron: "23 9 * * *"
 concurrency: scanvault
@@ -14,11 +19,32 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Decryption library for the sightings copy
+        run: python3 -m pip install -q --break-system-packages cryptography==44.0.0
       - name: Save finished days
         env:
           INBOX_KEY: ${{ secrets.INBOX_KEY }}
           INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
           ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+          # every row as the scanners sent it, encrypted (Development Cycle 7, owner-approved M1); remove this line to stop it
+          SCANVAULT_SIGHTINGS: "1"
         run: |
           git clone -q --depth 1 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
           python3 tools/scanvault.py /tmp/arch
+      - name: Read every sightings copy back
+        if: ${{ always() && inputs.check }}
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+        run: python3 tools/scanvault.py --check-sightings
+      # Stage B (Cycle 7): the sales ledger against the sightings copy, sold sighting for sighting, counts only.
+      # Report-only: a gap shows as a failed step and an annotation, never as a failed vault run.
+      - name: Compare the sales ledger with the sightings copy
+        if: ${{ always() && hashFiles('tools/salesledger/compare.py') != '' }}
+        continue-on-error: true
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+        run: |
+          if [ -d /tmp/arch/data/ledger ]; then python3 tools/salesledger/compare.py /tmp/arch/data/ledger --days 3
+          else echo "ledger vs vault: no ledger in the archive yet"; fi
