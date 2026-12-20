@@ -79,6 +79,28 @@
   function offLadder(s) { return !!(s && OFF_LADDER_WHO.hasOwnProperty(String(s.who || ""))); }
   // trade chat rows read wrong before a reader fix, corrected by hand: seller|item as read|price -> real item
   var CHATFIX = { "videogame|Claw Attack Scroll: Intermediate|140000": "Earring LUK Scroll: Intermediate" };
+  // Twitch channels found playing Zenith (tools/streamworld.py, from which world's sellers a channel's shops match). The
+  // stream reader can't tell worlds apart, so their shops landed on Windia's board until Dec 20 2026. The public file
+  // holds only a hash of each channel (swHash, the same as streamworld.py). A missing or late file changes nothing.
+  var STREAM_ZEN = {}, STREAM_H = {}, STREAMW_P = null;
+  function swHash(str) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+  }
+  function streamWorlds() {
+    if (!STREAMW_P) STREAMW_P = Promise.race([fetch(LIVE + "data/stream-worlds-public.json?t=" + Math.floor(Date.now() / 36e5), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (j && Array.isArray(j.zh)) j.zh.forEach(function (c) { STREAM_ZEN[String(c)] = 1; });
+    }).catch(function () {}), new Promise(function (ok) { setTimeout(ok, 4000); })]);
+    return STREAMW_P;
+  }
+  function streamWorld(s, f) {
+    if (f[1] !== "Streams" || !s || !s.by) return;
+    var by = String(s.by), h = Object.prototype.hasOwnProperty.call(STREAM_H, by) ? STREAM_H[by] : (STREAM_H[by] = swHash("clubfm-stream-world:" + by));
+    if (Object.prototype.hasOwnProperty.call(STREAM_ZEN, h)) s.world = "Zenith";
+  }
   var FILES = [["data/watcher.json", "Maya"], ["data/watcher-2.json", "Jack"], ["data/watcher-3.json", "Matt"], ["data/watcher-4.json", "Jimmy"], ["data/streams.json", "Streams"], ["data/streams-vods.json", "Streams"], ["data/inbox.json", null], ["data/fast.json", null], ["data/inbox-zenith.json", null, "Zenith"]];   // fast.json: new rows from the Worker before the pump folds them in
   var MIN = 5, HOT = 0.5, H = 36e5, DAY = 864e5;
   var $ = function (id) { return document.getElementById(id); };
@@ -1658,6 +1680,17 @@
         var hasSlH = !!(dbBase(it.item) || {}).SLOTS, offL = [], plainL = [];
         it.rolls.forEach(function (r) { var su = slotsUsed(it.item, r.l); if (!r.combo && r.k !== "TOTAL" && (!hasSlH || su === 0)) plainL.push(r.l); else if (r.combo || (su || 0) > 0) offL.push(r.l); });
         var plainS = plainL.filter(function (x) { return x.so && !x.pricey && now - x.t <= 14 * DAY; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 10);
+        // The scanners named behind the price, and how sure it is, come from the copies the price rests on. Above they
+        // were counted over every recent sale, read or not; a clean or hovered price uses read copies only, so a scanner
+        // whose sales of the item were never hovered backs none of it. Dec 20 2026: Squishy Shoes showed Verified by
+        // two scanners while one of them had only an unread sale. Verified can drop to Watched here, nothing lower,
+        // and the price itself doesn't change.
+        var readBacked = function (it) {
+          var tw2 = {}, st2 = false;
+          it.typSet.forEach(function (x) { if (x.who && trusted(x.who)) tw2[String(x.who).toLowerCase()] = 1; if (x.stream) st2 = true; });
+          it.typWho = Object.keys(tw2).slice(0, 8);
+          if (it.conf === "verified" && !(it.typWho.length >= 2 || (st2 && it.typWho.length >= 1))) it.conf = "watched";
+        };
         it.typOff = 0; it.unreadTyp = false;
         // an equip that rolls stats is priced from copies whose stats were read (hovered in game): a sale nobody
         // hovered could be a 10 ATT pair or a clean one, and a handful of those skews the price either way
@@ -1667,9 +1700,11 @@
         if (plainS.length >= 3) {
           var pu = plainS.map(function (x) { return x.u; });
           it.typ = median(pu); it.lo = quant(pu, .25); it.hi = quant(pu, .75); it.typN = pu.length; it.typSet = plainS; it.basis = "clean"; it.moved = false;
+          readBacked(it);
         } else if (rollable && hovS.length >= 3) {
           var hu = hovS.map(function (x) { return x.u; });
           it.typ = median(hu); it.lo = quant(hu, .25); it.hi = quant(hu, .75); it.typN = hu.length; it.typSet = hovS; it.basis = "hovered"; it.moved = false;
+          readBacked(it);
         } else if (rollable && it.typSet && it.typSet.some(function (x) { return !x.x || pxp(x); })) {
           it.unreadTyp = true; it.conf = "lead";      // rests on sales nobody hovered: shown as rough, never a deal
         } else if (it.kind === "sale" && offL.length && it.typSet) {
@@ -7050,7 +7085,7 @@
   function getBundle() {
     if (CARD) return Promise.resolve(null);   // a card never downloads the raw listings
     if (BUNDLE_P) return BUNDLE_P;
-    BUNDLE_P = getBundle0().then(function (b) { BUNDLE_P = null; return b; }, function () { BUNDLE_P = null; return BUNDLE; });
+    BUNDLE_P = Promise.all([getBundle0(), streamWorlds()]).then(function (r) { BUNDLE_P = null; return r[0]; }, function () { BUNDLE_P = null; return BUNDLE; });
     return BUNDLE_P;
   }
   function getBundle0() {
@@ -7147,7 +7182,7 @@
   setInterval(function () { if (DEALS_ON && D && !D.snap && !document.hidden && !engineLive()) livePoll(); }, 15000);
   function livePoll() {
     getBundle().then(function (b) {
-      FILES.forEach(function (f) { var x = b && b[f[0]]; if (Array.isArray(x)) { x.forEach(function (s) { s.who = f[1] || String(s.who || "Guest").slice(0, 16); if (f[2]) s.world = f[2]; }); live[f[0]] = x; } });
+      FILES.forEach(function (f) { var x = b && b[f[0]]; if (Array.isArray(x)) { x.forEach(function (s) { s.who = f[1] || String(s.who || "Guest").slice(0, 16); if (f[2]) s.world = f[2]; streamWorld(s, f); }); live[f[0]] = x; } });
       var all = base.slice(); FILES.forEach(function (f) { if (live[f[0]]) all = all.concat(live[f[0]]); });
       var sig = FILES.map(function (f) { var x = live[f[0]]; return x ? x.length + ":" + (x[x.length - 1] || {}).at : "-"; }).join("|");
       if (sig === lastSig) return;
@@ -7165,7 +7200,7 @@
     // missing or stale snap, and anyone already on raw listings keep the old path.
     rawWanted().then(function (want) { return want ? getBundle() : "skip"; }).then(function (b) {
       if (b === "skip") return "skip";
-      FILES.forEach(function (f) { var x = b && b[f[0]]; if (Array.isArray(x)) { x.forEach(function (s) { s.who = f[1] || String(s.who || "Guest").slice(0, 16); if (f[2]) s.world = f[2]; }); live[f[0]] = x; } });
+      FILES.forEach(function (f) { var x = b && b[f[0]]; if (Array.isArray(x)) { x.forEach(function (s) { s.who = f[1] || String(s.who || "Guest").slice(0, 16); if (f[2]) s.world = f[2]; streamWorld(s, f); }); live[f[0]] = x; } });
     }).then(function (sk) {
       if (sk === "skip") { livePill(); armed = true; wArmed = true; return; }
       var all = base.slice(); FILES.forEach(function (f) { if (live[f[0]]) all = all.concat(live[f[0]]); });
@@ -7198,7 +7233,7 @@
     var rk = Date.now() - (ENG.rk || 0) > 6e4 ? getJSON("data/ranks.json").then(function (r) { ENG.rk = Date.now(); if (r && r.who) { if (!RANKS || RANKS.updated !== r.updated) force = true; RANKS = r; } }) : Promise.resolve();
     rk.then(function () { return getBundle(); }).then(function (b) {
       if (MEMBER === false) { self.postMessage({ type: "denied" }); return; }
-      FILES.forEach(function (f) { var x = b && b[f[0]]; if (Array.isArray(x)) { x.forEach(function (s) { s.who = f[1] || String(s.who || "Guest").slice(0, 16); if (f[2]) s.world = f[2]; }); live[f[0]] = x; } });
+      FILES.forEach(function (f) { var x = b && b[f[0]]; if (Array.isArray(x)) { x.forEach(function (s) { s.who = f[1] || String(s.who || "Guest").slice(0, 16); if (f[2]) s.world = f[2]; streamWorld(s, f); }); live[f[0]] = x; } });
       var all = base.slice(); FILES.forEach(function (f) { if (live[f[0]]) all = all.concat(live[f[0]]); });
       var sig = FILES.map(function (f) { var x = live[f[0]]; return x ? x.length + ":" + (x[x.length - 1] || {}).at : "-"; }).join("|");
       var changed = force || sig !== lastSig; lastSig = sig; scans = all;

@@ -52,7 +52,12 @@ def build(d):
     for sub in ("signedin", "xsurface"):
         shutil.copytree(os.path.join(REPO, "tests", sub), os.path.join(d, "tests", sub))
     shutil.copytree(os.path.join(REPO, "tests", "fixtures", "market-a"), os.path.join(d, "tests", "fixtures", "market-a"))
-    for f in ("tests/fixture.cjs", "tests/privacy.cjs", "index.html", B, CSS, "assets/nav.css"):
+    # site files the page loads from this checkout: the equipment card and its registry (PR 969; the fixture serves
+    # data/equip-registry.json from the copy, tests/fixture.cjs SITE_FILES). Without them the weekly run's unchanged
+    # copy failed "could not answer data/equip-registry.json" (Dec 20 2026), so no planted fault could be judged.
+    site = [f for f in ("data/equip-registry.json",) if os.path.exists(os.path.join(REPO, f))]
+    site += sorted("assets/" + f for f in os.listdir(os.path.join(REPO, "assets")) if re.match(r"equip-.*\.js$", f))
+    for f in ("tests/fixture.cjs", "tests/privacy.cjs", "index.html", B, CSS, "assets/nav.css", *site):
         os.makedirs(os.path.dirname(os.path.join(d, f)) or d, exist_ok=True)
         shutil.copy(os.path.join(REPO, f), os.path.join(d, f))
 

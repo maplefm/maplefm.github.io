@@ -342,6 +342,9 @@ def copy_kind(r, it):
     x = r.get("x") if isinstance(r.get("x"), dict) else None
     b = base_stats(r.get("i"))
     if not x or not b or not any(k in x for k in GAIN_STATS + ("WDEF", "MDEF")): return ("unread", "")
+    # an item with upgrade slots read without its slots line was only partly seen (or got another item's popup: Dec 19
+    # 2026, an Emerald Earrings row carried a Speed scroll's "Speed +1"): it could be scrolled, so it's never "plain"
+    if b.get("SLOTS") and x.get("SLOTS") is None: return ("unread", "")
     gains = [(k, int(x.get(k) or 0) - int(b.get(k) or 0)) for k in GAIN_STATS if int(x.get(k) or 0) > int(b.get(k) or 0)]
     words = ", ".join(f"+{g} {STAT_NAME.get(k, k)}" for k, g in gains)
     up = int(x.get("UP") or 0)

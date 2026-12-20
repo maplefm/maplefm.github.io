@@ -161,9 +161,27 @@ ok("no real scanner name or install tag in %d test files (%d names, %d tags chec
 # the rest of the public code, against the base
 pub = [f for f in tracked if not f.startswith(("tests/", "data/")) and re.search(TEXT, f)]
 ref = os.environ.get("FIXTURE_BASE") or (("origin/" + os.environ["GITHUB_BASE_REF"]) if os.environ.get("GITHUB_BASE_REF") else ("HEAD~1" if os.environ.get("GITHUB_ACTIONS") else "origin/main"))
+fetch_err = []
+
+
+def fetch(*args):
+    """git fetch, up to 3 tries 10 s apart (a GitHub host blip must not read as "no base"); keeps git's last error."""
+    for i in range(3):
+        try:
+            r = subprocess.run(["git", "-C", ROOT, "fetch", "-q"] + list(args), capture_output=True, timeout=300)
+            if r.returncode == 0:
+                return True
+            fetch_err.append(r.stderr.decode(errors="replace").strip()[-160:])
+        except subprocess.TimeoutExpired:
+            fetch_err.append("git fetch timed out after 300 s")
+        if i < 2:
+            __import__("time").sleep(10)
+    return False
+
+
 if os.environ.get("GITHUB_ACTIONS") and not os.environ.get("FIXTURE_BASE"):
     if os.environ.get("GITHUB_BASE_REF"):
-        subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--depth=1", "origin", os.environ["GITHUB_BASE_REF"] + ":refs/remotes/origin/" + os.environ["GITHUB_BASE_REF"]], capture_output=True, timeout=300)
+        fetch("--depth=1", "origin", os.environ["GITHUB_BASE_REF"] + ":refs/remotes/origin/" + os.environ["GITHUB_BASE_REF"])
     else:
         # a push: compare with what the branch held before it (the event's "before"), fetched alone at depth 1. A bare
         # "fetch --deepen=1 origin" pulls every branch, the live data branch too: 266 s on Dec 19 2026, and Smoke on
@@ -173,15 +191,21 @@ if os.environ.get("GITHUB_ACTIONS") and not os.environ.get("FIXTURE_BASE"):
             before = str(json.load(open(os.environ["GITHUB_EVENT_PATH"])).get("before") or "")
         except Exception:
             pass
-        if re.fullmatch(r"[0-9a-f]{40}", before) and before.strip("0"):
-            subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--depth=1", "origin", before], capture_output=True, timeout=300)
+        if not (re.fullmatch(r"[0-9a-f]{40}", before) and before.strip("0")):
+            # a scheduled or hand-started run has no "before": compare with this commit's first parent. A depth-1
+            # checkout still holds the commit object, and its "parent" line names the parent, so that one commit is
+            # fetched alone like "before" above. (Dec 20 2026: the first scheduled Smoke failed "HEAD~1 not a valid
+            # object name"; the old --depth=2 fetch of the tip gave no reason. Now git's error is kept and shown.)
+            head = subprocess.run(["git", "-C", ROOT, "cat-file", "-p", "HEAD"], capture_output=True, text=True).stdout
+            m = re.search(r"^parent ([0-9a-f]{40})$", head, re.M)
+            before = m.group(1) if m else ""
+        if before:
+            fetch("--depth=1", "origin", before)
             ref = before
-        else:
-            subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--depth=2", "origin", os.environ.get("GITHUB_SHA", "HEAD")], capture_output=True, timeout=300)
 base = tempfile.mkdtemp()
 arc = subprocess.run("git -C '%s' archive '%s' -- . ':!data' | tar -x -C '%s'" % (ROOT, ref, base), shell=True, capture_output=True, timeout=600)
 ok("the base (%s) was read (a ratchet with nothing to compare is not a pass)" % ref, arc.returncode == 0 and os.path.isdir(os.path.join(base, "assets")),
-   arc.stderr.decode(errors="replace")[-200:])
+   (arc.stderr.decode(errors="replace")[-200:] + (" | git fetch: " + fetch_err[-1] if fetch_err else "")))
 if arc.returncode == 0:
     up, now = ratchet(base, ROOT, pub, words, tags)
     ok("no public file holds more real scanner names or install tags than on %s (%d files checked)" % (ref, len(pub)),

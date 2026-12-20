@@ -29,6 +29,7 @@ Checks (status: ok, warn = worth a look, suspect = likely wrong, needs a person)
   equip_variants_collapsed warn     distinct observed values share one open-ended grade ("+4 ATT or more")
   equip_stat_sanity        warn     slots used plus slots left above the item's slots (+2 for hammers), or a negative stat
   equip_unread_by_source   warn     a source whose equipment rows mostly have no stats (20+ rows in 24 hours)
+  equip_listing_conflict   warn     one listing (seller, item, price) read with different stats by two sources in 24 hours
 Values are never capped: 16, 20 or 40 ATT are handled like 9.
 """
 import collections, hashlib, re
@@ -83,6 +84,11 @@ def is_weapon(row):
 
 def anon(who):
     return hashlib.sha1(str(who).lower().encode()).hexdigest()[:6]   # the private report names no source
+
+
+def full_read(x):
+    """a read that can price a copy: the slots line and at least one stat (the same test as tools/health.py)"""
+    return isinstance(x, dict) and "SLOTS" in x and any(isinstance(v, (int, float)) and k not in ("SLOTS", "UP") and not str(k).startswith("_") for k, v in x.items())
 
 
 def copies(inbox, since):
@@ -238,9 +244,11 @@ def check_equip(R, summary, prev=None, public=None, inbox=None, itemdb=None, now
     cleanknown, unread = collections.Counter(), collections.Counter()
     for who, r in allrows:
         if not r.get("so") or r["i"] not in by: continue
-        x = r.get("x")
-        if not isinstance(x, dict) or not x: unread[r["i"]] += 1
-        elif not x.get("UP"): cleanknown[r["i"]] += 1
+        x = r.get("x"); bs = (base.get(r["i"]) or {}).get("SLOTS")
+        # known clean: the slots line was read and shows every slot left (Dec 20 2026: a read missing its slots line, or
+        # another item's popup on the row, used to count as known clean because it had no UP)
+        if not full_read(x): unread[r["i"]] += 1
+        elif not x.get("UP") and (not bs or x.get("SLOTS") == bs): cleanknown[r["i"]] += 1
     uac = []
     for item, row in by.items():
         if any(name.startswith("Clean") and sold > 0 for line, tiers in row.get("lad") or [] for name, sold in ((t[0], t[5] if len(t) > 5 else 0) for t in tiers)):
@@ -264,7 +272,28 @@ def check_equip(R, summary, prev=None, public=None, inbox=None, itemdb=None, now
     for who, r in allrows:
         if r["i"] in eq and (r.get("t") or 0) >= now - DAY:
             tot[who] += 1
-            if not isinstance(r.get("x"), dict) or not r["x"]: nox[who] += 1
+            if not full_read(r.get("x")): nox[who] += 1
     bad = ["source %s: %d of %d" % (anon(w), nox[w], tot[w]) for w in tot if tot[w] >= 20 and nox[w] / tot[w] > 0.5]
     R.put("equip_unread_by_source", "warn" if bad else "ok", len(bad), "sources whose equipment rows mostly lack stats (24 hours, 20+ rows); sources are anonymised", bad)
+
+    # 8. one listing, two sources, different stats (Dec 20 2026): two watchers and the partner read a seller's two Aqua
+    # Braces (3,469,696 and 10,469,696) with each copy's crit and upgrades on the other price. One side put a popup on
+    # the wrong row, and nothing here can tell which, so it's a note for a person, never a correction.
+    seen = collections.defaultdict(list)
+    for who, r in allrows:
+        if r["i"] in eq and full_read(r.get("x")) and (r.get("t") or 0) >= now - DAY:
+            seen[(str(r.get("s")).lower(), r["i"], r.get("p"), r.get("q") or 1)].append((who, r))
+    conf = []
+    for (sl, item, p, q), lst in seen.items():
+        srcs = {}
+        for who, r in lst:
+            srcs.setdefault(who, []).append({k: v for k, v in r["x"].items() if isinstance(v, (int, float)) and not str(k).startswith("_") and not str(k).endswith("_b")})
+        if len(srcs) < 2: continue
+        ws = sorted(srcs)
+        # a pair of sources conflicts when no read of one matches any read of the other on every stat both read
+        def agree(a, b): return all(a[k] == b[k] for k in a if k in b)
+        clash = [(a, b) for i, a in enumerate(ws) for b in ws[i + 1:] if not any(agree(u, v) for u in srcs[a] for v in srcs[b])]
+        if clash:
+            conf.append(item); R.hold(item, "equip_listing_conflict", "one listing read with different stats by %d sources" % len(srcs), {"price": p, "sources": len(srcs)})
+    R.put("equip_listing_conflict", "warn" if conf else "ok", len(conf), "listings (seller, item, price) read with different stats by two sources in 24 hours; which read is right needs a person", conf)
     return R

@@ -45,13 +45,21 @@ def stat_kinds(root):
 def mid(v):
     v = sorted(v); return v[(len(v) - 1) // 2] if v else None
 
+def zenith_streams(data_dir):
+    """Twitch channels found playing Zenith (data/stream-worlds.json, tools/streamworld.py): kept off Windia."""
+    j = load(os.path.join(data_dir, "stream-worlds.json"), {}) or {}
+    z = j.get("zenith") if isinstance(j, dict) else None
+    return {str(c) for c in z} if isinstance(z, list) else set()
+
 def docs(data_dir, world):
     if world:
         for d in load(os.path.join(data_dir, "inbox-" + world.lower() + ".json"), []) or []:
             if isinstance(d, dict): yield dict(d, rows=[r for r in d.get("rows") or [] if isinstance(r, dict) and r.get("w") == world])
         return
+    zen = zenith_streams(data_dir)
     for f in WINDIA_FILES:
         for d in load(os.path.join(data_dir, f), []) or []:
+            if f.startswith("streams") and isinstance(d, dict) and str(d.get("by") or "") in zen: continue   # a Zenith stream
             if isinstance(d, dict): yield dict(d, rows=[r for r in d.get("rows") or [] if isinstance(r, dict) and not r.get("w")])
 
 def build(data_dir, summary, root, world=None, now=None):

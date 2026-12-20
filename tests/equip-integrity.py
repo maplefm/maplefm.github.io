@@ -52,7 +52,7 @@ def run(summary, prev=None, public=None, ib=None, itemdb=ITEMDB):
 def st(R, n): return R.checks.get(n, {}).get("status")
 def held(R, c): return [q for q in R.quarantine if q["check"] == c]
 EQ = [k for k in ("equip_spot_rule_hides", "equip_variant_vanished", "equip_public_ladder", "equip_sale_not_findable", "equip_variants_collapsed",
-                  "equip_grade_hides_values", "equip_digit_misread", "equip_unknown_as_clean", "equip_stat_sanity", "equip_unread_by_source")]
+                  "equip_grade_hides_values", "equip_digit_misread", "equip_unknown_as_clean", "equip_stat_sanity", "equip_unread_by_source", "equip_listing_conflict")]
 
 # 0. grade names: every value parses, one and two digits, "or more" and "or less", weapons' totals
 ok("grade names: +1 to +40 ATT each parse to their own value", all(EI.parse_grade("+%d ATT" % v) == ("gain", "ATT", v, v) for v in VALUES))
@@ -151,6 +151,21 @@ R = run(board([cap]), ib=inbox(blind))
 ok("a Clean grade priced from sales whose stats were never read: suspect", st(R, "equip_unknown_as_clean") == "suspect")
 R = run(board([cap]), ib=inbox(blind + [L("Plain Cap", 500, {"WDEF": 5, "SLOTS": 7, "UP": 0})]))
 ok("one known clean sale behind it: ok", st(R, "equip_unknown_as_clean") == "ok")
+R = run(board([cap]), ib=inbox(blind + [L("Plain Cap", 500, {"WDEF": 5, "UP": 0})]))
+ok("a read missing its slots line is not known clean", st(R, "equip_unknown_as_clean") == "suspect")
+R = run(board([cap]), ib=inbox(blind + [L("Plain Cap", 500, {"SPEED": 1})]))
+ok("a stray stat with no slots line is not known clean", st(R, "equip_unknown_as_clean") == "suspect")
+R = run(board([cap]), ib=inbox(blind + [L("Plain Cap", 500, {"WDEF": 5, "SLOTS": 5, "UP": 0})]))
+ok("slots read but two short with no UP (failed scrolls) is not known clean", st(R, "equip_unknown_as_clean") == "suspect")
+
+# 7b. one listing, two sources, different stats: a note for a person (Dec 20 2026, the two Aqua Braces)
+mine = [L("Test Gauntlets", 3469696, {"ATT": 12, "SLOTS": 0, "UP": 4}, s="Kits", so=False), L("Test Gauntlets", 10469696, {"ATT": 14, "SLOTS": 0, "UP": 5}, s="Kits", so=False)]
+theirs = [L("Test Gauntlets", 3469696, {"ATT": 14, "SLOTS": 0, "UP": 5}, s="Kits", so=False), L("Test Gauntlets", 10469696, {"ATT": 12, "SLOTS": 0, "UP": 4}, s="Kits", so=False)]
+R = run(board([gaunt(exact_ladder())]), ib=inbox(gaunt_rows() + mine) + inbox(theirs, who="sender-two"))
+ok("one listing read with different stats by two sources: warn", st(R, "equip_listing_conflict") == "warn" and R.checks["equip_listing_conflict"]["count"] == 2)
+ok("the note names the item and never a shop or sender", all(q["item"] == "Test Gauntlets" and "Kits" not in json.dumps(q) and "sender" not in json.dumps(q) for q in held(R, "equip_listing_conflict")), held(R, "equip_listing_conflict"))
+R = run(board([gaunt(exact_ladder())]), ib=inbox(gaunt_rows() + mine) + inbox(mine + [L("Test Gauntlets", 3469696, {"ATT": 12, "SLOTS": 0}, s="Kits", so=False)], who="sender-two"))
+ok("two sources that agree (one missing a line) are no conflict", st(R, "equip_listing_conflict") == "ok")
 
 # 8. sanity: impossible combinations are only noted, and a high attack never is
 R = run(board([gaunt(exact_ladder())]), ib=inbox(gaunt_rows() + [L("Test Gauntlets", 5, {"ATT": -3, "SLOTS": 0, "UP": 5}), L("Test Gauntlets", 5, {"ATT": 2, "SLOTS": 5, "UP": 4})]))
@@ -163,6 +178,9 @@ noisy = [L("Test Gauntlets", 2000, None, s="N%d" % k, t=T - 600) for k in range(
 R = run(board([gaunt(exact_ladder())]), ib=inbox(gaunt_rows()) + inbox(noisy, who="Secret Sender Name"))
 out = json.dumps({"checks": R.checks, "quarantine": R.quarantine})
 ok("a source with 25 of 30 equipment rows unread: warn", st(R, "equip_unread_by_source") == "warn" and "25 of 30" in out)
+half = [L("Test Gauntlets", 2000, {"SPEED": 1}, s="H%d" % k, t=T - 600) for k in range(25)] + [L("Test Gauntlets", 2000, {"WDEF": 3, "CRIT": 1, "SLOTS": 5, "UP": 0}, s="M%d" % k, t=T - 600) for k in range(5)]
+R2 = run(board([gaunt(exact_ladder())]), ib=inbox(gaunt_rows()) + inbox(half, who="Other Sender"))
+ok("rows with a stray stat and no slots line count as unread too", st(R2, "equip_unread_by_source") == "warn", R2.checks.get("equip_unread_by_source"))
 ok("the report names no source and no shop", "Secret Sender Name" not in out and "sender-one" not in out and not any(s in out for s in ('"Clean0"', '"Att12-0"', "Twice")))
 
 # 10. weapons: totals, and a copy with failed scrolls (slots used, none passed) is a scrolled copy
