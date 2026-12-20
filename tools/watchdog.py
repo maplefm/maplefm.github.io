@@ -352,24 +352,40 @@ if TOKEN:
     if any(c["fix"] == "itempages" and not c["ok"] for c in checks) and not running("Item pages"):
         dispatch("itempages.yml", "rebuilt the item pages")
 
-# 5. Status, plus a short incident history so the Worker and the daily check-up can see what happened
-failing = sorted(c["name"] for c in checks if not c["ok"])
+# 4c. QA outcome watch (Cycle 8, tools/qawatch.py), REPORT ONLY: report-only steps that failed inside a green run, and
+# QA schedules that stopped starting. Kept under "qa", never in "failing", so it sends no DM and repairs nothing.
 try:
     old = json.load(open(OUT))
 except Exception:
     old = {}
+qa, qa_loud = old.get("qa") or [], []
+if TOKEN:
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import qawatch
+        qa, qa_loud = qawatch.run(lambda path: gh(path), NOW, old.get("qa"))
+    except ImportError:
+        pass    # not copied next to this file (older workflow): nothing to watch
+    except Exception as e:
+        qa, qa_loud = [{"key": "qawatch", "name": "QA outcome watch", "ok": None, "detail": "could not run: " + type(e).__name__}], []
+
+# 5. Status, plus a short incident history so the Worker and the daily check-up can see what happened
+failing = sorted(c["name"] for c in checks if not c["ok"])
 hist = old.get("history", [])
 if failing != old.get("failing", []) or repairs:
     hist.append({"at": int(NOW), "failing": failing, "repairs": repairs})
 beat = old.get("beat", 0)
 # Dec 15 2026: the status is published about once an hour even when nothing changed (it was every 6 hours). Without it
 # nobody outside this job could tell "ran and found nothing new" from "did not run" for up to 6 hours.
-changed = failing != old.get("failing", []) or bool(repairs) or NOW - beat > 55 * 60
+changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or NOW - beat > 55 * 60
 out = {"at": int(NOW), "ok": not failing, "failing": failing, "checks": checks, "repairs": repairs, "history": hist[-60:],
-       "beat": int(NOW) if changed else beat}
+       "beat": int(NOW) if changed else beat, "qa": qa}
 json.dump(out, open(OUT, "w"), indent=1, ensure_ascii=False)
 if changed:
     open("/tmp/wd_changed", "w").write("1")
 print(("OK" if not failing else "FAILING: " + ", ".join(failing)) + (" | repairs: " + "; ".join(r["what"] for r in repairs) if repairs else ""))
 for c in checks:
     print(("  ok  " if c["ok"] else "  BAD ") + c["name"] + ": " + log_detail(c))
+for q in qa:    # report only: printed when new, changed or back, so the log is not the same note every 15 minutes
+    if q.get("key") in qa_loud:
+        print(("  qa ok  " if q.get("ok") else "  qa ??  " if q.get("ok") is None else "  QA (report only) ") + q.get("name", "") + ": " + str(q.get("detail") or ""))

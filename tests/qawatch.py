@@ -1,0 +1,148 @@
+"""Tests for tools/qawatch.py (QA outcome watch, report only). Synthetic GitHub answers, no network.
+
+  python3 tests/qawatch.py          (exit 1 on any failed check)
+
+Each planted fault must be caught by the check named for it, for the reason named; a crash never counts as a catch.
+"""
+import json, os, sys, time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import qawatch  # noqa: E402
+
+fails = 0
+NOW = time.mktime(time.strptime("2026-12-20T22:00:00", "%Y-%m-%dT%H:%M:%S")) - time.timezone
+
+
+def ok(name, cond, detail=""):
+    global fails
+    print(("ok   " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    if not cond:
+        fails += 1
+
+
+def iso(h_ago):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - h_ago * 3600))
+
+
+def world(**kw):
+    """A synthetic GitHub: every report-only workflow has one green run with one green job and no annotations;
+    Smoke has a daily scheduled run 5 h ago and a weekly one 2 days ago."""
+    w = {"runs": {}, "jobs": {}, "ann": {}, "sched": [], "status": {}}
+    rid = 100
+    for wf in qawatch.REPORT_ONLY:
+        rid += 1
+        w["runs"][wf] = [{"id": rid, "event": "schedule", "name": wf.split(".")[0], "status": "completed", "conclusion": "success"}]
+        w["jobs"][rid] = [{"id": rid * 10, "name": "job", "conclusion": "success"}]
+        w["ann"][rid * 10] = [{"annotation_level": "warning", "message": "Node.js 20 is deprecated. The following actions..."}]
+    w["sched"] = [{"id": 900, "event": "schedule", "created_at": iso(5), "status": "completed"},
+                  {"id": 901, "event": "schedule", "created_at": iso(48), "status": "completed"}]
+    w["jobs"][900] = [{"name": "smoke", "conclusion": "success"}, {"name": "qa-faults", "conclusion": "skipped"}]
+    w["jobs"][901] = [{"name": "smoke", "conclusion": "skipped"}, {"name": "qa-faults", "conclusion": "success"}]
+    w.update(kw)
+    return w
+
+
+def gh_for(w):
+    def gh(path):
+        if path in w["status"]:
+            return w["status"][path], {}
+        if "event=schedule" in path:
+            return 200, {"workflow_runs": w["sched"]}
+        if path.startswith("/actions/workflows/"):
+            wf = path.split("/")[3]
+            return (200, {"workflow_runs": w["runs"][wf]}) if wf in w["runs"] else (404, {})
+        if path.startswith("/actions/runs/"):
+            rid = int(path.split("/")[3])
+            return 200, {"jobs": w["jobs"].get(rid, [])}
+        if path.startswith("/check-runs/"):
+            return 200, w["ann"].get(int(path.split("/")[2]), [])
+        return 404, {}
+    return gh
+
+
+def item(recs, key):
+    return [r for r in recs if r["key"] == key][0]
+
+
+# 1. a healthy world: both checks ok, deprecation warnings are not findings
+recs, loud = qawatch.run(gh_for(world()), NOW, None)
+ok("healthy: no report-only finding (a deprecation warning is not one)", item(recs, "report-only-findings")["ok"] is True, item(recs, "report-only-findings")["detail"])
+ok("healthy: both QA schedules on time", item(recs, "qa-schedules")["ok"] is True, item(recs, "qa-schedules")["detail"])
+ok("healthy: method and sample size are in the detail", "jobs read" in item(recs, "report-only-findings")["detail"] and "method" in item(recs, "qa-schedules")["detail"])
+ok("first sight of every item is printed once", sorted(loud) == ["qa-schedules", "report-only-findings"], loud)
+
+# 2. planted: the ledger-vs-vault comparison fails inside a green Scan vault run (Dec 20 2026, run 50642998527)
+w = world()
+rid = w["runs"]["scanvault.yml"][0]["id"]
+w["ann"][rid * 10] = [{"annotation_level": "failure", "message": "Process completed with exit code 1."}]
+recs2, loud2 = qawatch.run(gh_for(w), NOW, recs)
+f = item(recs2, "report-only-findings")
+ok("planted: a failed report-only step in a green run is found, named by workflow and run", f["ok"] is False and "scanvault" in f["detail"] and str(rid) in f["detail"], f["detail"])
+ok("planted: only that check turns, the schedules stay ok", item(recs2, "qa-schedules")["ok"] is True)
+ok("a new finding is printed", loud2 == ["report-only-findings"], loud2)
+
+# 3. the same finding 15 minutes later: kept, first seen carried over, not printed again
+recs3, loud3 = qawatch.run(gh_for(w), NOW + 900, recs2)
+ok("the same finding again is not printed again (one note per incident)", loud3 == [], loud3)
+ok("first seen is kept across runs, last seen moves", item(recs3, "report-only-findings")["first_seen"] == item(recs2, "report-only-findings")["first_seen"]
+   and item(recs3, "report-only-findings")["last_seen"] == int(NOW + 900))
+
+# 4. it clears: printed once as back to ok
+recs4, loud4 = qawatch.run(gh_for(world()), NOW + 1800, recs3)
+ok("cleared: printed once as ok again", loud4 == ["report-only-findings"] and item(recs4, "report-only-findings")["ok"] is True, loud4)
+
+# 5. planted: the daily Smoke stopped starting (last daily 40 h ago)
+w = world()
+w["sched"][0]["created_at"] = iso(40)
+r5, _ = qawatch.run(gh_for(w), NOW, None)
+q = item(r5, "qa-schedules")
+ok("planted: a daily QA run that stopped starting is late", q["ok"] is False and "13 8 * * *" in q["detail"] and "40 h ago" in q["detail"], q["detail"])
+
+# 6. planted: the weekly planted-fault run is gone (only daily runs)
+w = world()
+w["sched"] = w["sched"][:1]
+r6, _ = qawatch.run(gh_for(w), NOW, None)
+q = item(r6, "qa-schedules")
+ok("planted: no weekly run among the scheduled runs is reported", q["ok"] is False and "qa-faults" in q["detail"] and "none among" in q["detail"], q["detail"])
+
+# 7. planted: the weekly run is 9 days old
+w = world()
+w["sched"][1]["created_at"] = iso(9 * 24)
+r7, _ = qawatch.run(gh_for(w), NOW, None)
+ok("planted: a weekly run older than 8 days 10 h is late", item(r7, "qa-schedules")["ok"] is False and "216 h ago" in item(r7, "qa-schedules")["detail"], item(r7, "qa-schedules")["detail"])
+
+# 8. planted: the daily run started but its smoke job was skipped
+w = world()
+w["jobs"][900] = [{"name": "smoke", "conclusion": "skipped"}, {"name": "qa-faults", "conclusion": "skipped"}]
+r8, _ = qawatch.run(gh_for(w), NOW, None)
+ok("planted: a daily run whose smoke job was skipped is reported", item(r8, "qa-schedules")["ok"] is False and "skipped" in item(r8, "qa-schedules")["detail"], item(r8, "qa-schedules")["detail"])
+
+# 9. a run still going is on time, not late and not skipped
+w = world()
+w["sched"].insert(0, {"id": 902, "event": "schedule", "created_at": iso(0.2), "status": "in_progress"})
+w["jobs"][902] = [{"name": "smoke", "conclusion": None}, {"name": "qa-faults", "conclusion": "skipped"}]
+r9, _ = qawatch.run(gh_for(w), NOW, None)
+ok("a daily run still going counts as on time", item(r9, "qa-schedules")["ok"] is True, item(r9, "qa-schedules")["detail"])
+
+# 10. GitHub not answering is unknown, never ok and never a finding
+w = world(status={"/actions/workflows/smoke.yml/runs?per_page=20&event=schedule": 502})
+w["status"]["/actions/workflows/scanvault.yml/runs?per_page=10&exclude_pull_requests=true&status=success"] = 502
+r10, _ = qawatch.run(gh_for(w), NOW, None)
+ok("GitHub not answering for the schedules: unknown (None), not ok", item(r10, "qa-schedules")["ok"] is None, item(r10, "qa-schedules")["detail"])
+ok("GitHub not answering for one workflow: unknown, and says which", item(r10, "report-only-findings")["ok"] is None and "scanvault.yml" in item(r10, "report-only-findings")["detail"], item(r10, "report-only-findings")["detail"])
+
+# 11. a broken answer never crashes the caller
+def boom(path):
+    raise RuntimeError("synthetic")
+r11, _ = qawatch.run(boom, NOW, None)
+ok("a crash inside the watch is reported as could-not-run, never raised", all(x["ok"] is None and "could not run" in x["detail"] for x in r11), r11)
+
+# 12. the watchdog keeps it out of "failing" (no DM, no repair) and publishes it under "qa"
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "watchdog.py")).read()
+ok("watchdog: failing is built from checks only, qa is published separately",
+   'failing = sorted(c["name"] for c in checks if not c["ok"])' in src and '"qa": qa' in src and "qawatch.run(" in src)
+wf = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "watchdog.yml")).read()
+ok("watchdog workflow copies qawatch.py next to the watchdog and may read annotations", "tools/qawatch.py > /tmp/qawatch.py" in wf and "checks: read" in wf)
+
+print("all passed" if not fails else "%d failed" % fails)
+sys.exit(1 if fails else 0)
