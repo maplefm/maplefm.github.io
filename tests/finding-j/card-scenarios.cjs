@@ -6,7 +6,8 @@
 "use strict";
 const fs = require("fs"), path = require("path");
 const S = require(path.join(__dirname, "..", "qa", "site.cjs"));
-const FX = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", n + ".json"), "utf8")).items["Work Gloves"];
+// "ex" as the summary carries it (thread 06, Cycle 8): the public item plus its world and build time (Unix seconds)
+const FX = (n, o) => Object.assign(JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", n + ".json"), "utf8")).items["Work Gloves"], { w: "Windia", at: Math.floor(Date.now() / 1000) - 60 }, o || {});
 const V1 = { kind: "Glove", unread: 0, stats: { ATT: [{ value: 9, basis: "sold", estimate: 30500000, sales: 6, confidence: "limited", sold_low: 19000000, sold_high: 42000000, last_seen_day: "2027-01-15" }] } };
 const results = []; function ok(name, pass, info) { results.push([name, !!pass]); console.log((pass ? "ok   " : "FAIL ") + name + (pass ? "" : "  " + String(info).slice(0, 400))); }
 const HELD = 123456789;
@@ -34,7 +35,7 @@ const DRAW = async (c) => {
   });
   const cmp = host.querySelector(".eq-cmp, table.eq-cmpt") || [...host.querySelectorAll("table")].find((t) => /Same-value sales/.test(t.innerText));
   const sameValue = cmp ? [...cmp.querySelectorAll("tr")].filter((r) => /^Same-value sales/.test(r.innerText.trim())).map((r) => r.innerText.replace(/\s+/g, " ")) : [];
-  return { rows, all: host.innerText, sameValue, wide: host.scrollWidth - host.clientWidth };
+  return { rows, all: host.innerText, sameValue, wide: host.scrollWidth - host.clientWidth, why: window.FMEQ.exWhy ? window.FMEQ.exWhy("Work Gloves") : null };
 };
 
 (async () => {
@@ -42,7 +43,8 @@ const DRAW = async (c) => {
   const page = {};
   async function pg(view) {
     if (page[view]) return page[view];
-    const p = await open("/#item=" + encodeURIComponent("Work Gloves"), view);
+    const [vw, wd] = view.split("@");   // "desktop@zenith": the board on Zenith
+    const p = await open("/" + (wd ? "?w=" + wd : "") + "#item=" + encodeURIComponent("Work Gloves"), vw);
     await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#ip .ih"); }, null, { timeout: 40000 });
     await p.waitForFunction(() => document.querySelector(".eqv .eq-vt"), null, { timeout: 20000 });
     return (page[view] = p);
@@ -111,6 +113,36 @@ const DRAW = async (c) => {
     r = await draw({ ex: Object.assign({}, FX("one-version"), { rv: rv }) });
     ok("J17 " + tag + ": the public copy is not used", !row9(r) && !/41M|41,000,000/.test(r.all), JSON.stringify(r.rows));
   }
+  // 18. R6/R17 (Cycle 8): "ex" is Windia's only, and only while fresh and whole; otherwise today's table (the board's
+  // own copies) is shown. Control first: a fresh, whole Windia copy is used, also just inside the 6 hours.
+  const USED = (r) => row9(r) && row9(r).big[0] === "41M" && r.why === "used";
+  const NOTUSED = (r) => !/41M|41,000,000/.test(r.all);
+  r = await draw({ ex: FX("one-version") });
+  ok("J18 control: a fresh Windia copy is used", USED(r), JSON.stringify([r.why, row9(r)]));
+  r = await draw({ ex: FX("one-version", { at: Math.floor(Date.now() / 1000) - 6 * 3600 + 120 }) });
+  ok("J18 control: 5 h 58 min old is still used", USED(r), JSON.stringify([r.why, row9(r)]));
+  const now = Math.floor(Date.now() / 1000), F = (o) => FX("one-version", o);
+  for (const [tag, ex, why] of [
+    ["older than 6 hours", F({ at: now - 6 * 3600 - 120 }), "stale"],
+    ["built in the future", F({ at: now + 3600 }), "future"],
+    ["no build time", F({ at: undefined }), "no-time"],
+    ["build time not a number", F({ at: "1766300000" }), "no-time"],
+    ["marked Zenith", F({ w: "Zenith" }), "world"],
+    ["no world", F({ w: undefined }), "world"],
+    ["schema 1", F({ sv: 1 }), "schema"],
+    ["lines not a list", F({ lines: "x" }), "malformed"],
+    ["a line with no key", F({ lines: [{ estimate: 41000000 }] }), "malformed"],
+    ["a stat value not a number", F({ stats: { ATT: [{ value: "9", estimate: 41000000, basis: "sold", sales: 3 }] } }), "malformed"],
+    ["stats a list", F({ stats: [] }), "malformed"],
+    ["ex a string", "41000000", "malformed"],
+    ["ex a list", [F()], "malformed"],
+  ]) {
+    r = await draw({ ex: ex, buy: [{ u: 25000000, x: { SLOTS: 0 } }] });
+    ok("J18 " + tag + ": not used, today's table shown (" + why + ")", NOTUSED(r) && r.why === why && r.rows.length > 0, JSON.stringify([r.why, r.rows.slice(0, 2)]));
+  }
+  // the board on Zenith: a Windia copy is never used there, however fresh
+  r = await draw({ ex: FX("one-version"), buy: [{ u: 25000000, x: { SLOTS: 0 } }] }, "desktop@zenith");
+  ok("J18 board on Zenith: the Windia copy is not used", NOTUSED(r) && r.why === "board-world" && r.rows.length > 0, JSON.stringify([r.why, r.rows.slice(0, 2)]));
   // 15. phones and tablets: the version lines fit
   for (const view of ["phone", "tablet"]) {
     r = await draw({ ex: FX("reviewer"), buy: [{ u: 25000000, x: { SLOTS: 0 } }] }, view);
