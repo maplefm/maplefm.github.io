@@ -125,10 +125,13 @@ const ITEMS = ["Emerald Earrings", "Work Gloves", "Cromi", "Steel Slain", "Pan L
   ok("no page errors", !errs.length, errs.slice(0, 2).join(" | "));
   if (plMarks) {
     // Dec 8 2026: each clean box says its roll against base, so the roll you want is easy to spot
-    const marks = await p.evaluate(() => { location.hash = "item=Pan%20Lid"; return new Promise((res) => setTimeout(() => { const j = document.querySelector("#ip .pbjump"); if (j) j.click(); setTimeout(() => res([...document.querySelectorAll("#ip .pbstat .pbx")].map((x) => [x.querySelector(".pbn").textContent, (x.querySelector(".pbr") || {}).textContent || ""])), 900); }, 1500)); });
+    const marks = await p.evaluate(() => { location.hash = "item=Pan%20Lid"; return new Promise((res) => setTimeout(() => { const j = document.querySelector("#ip .pbjump"); if (j) j.click(); setTimeout(() => res([...document.querySelectorAll("#ip .pbstat .pbx")].map((x) => [x.querySelector(".pbn").textContent, (x.querySelector(".pbr") || {}).textContent || "", ((x.closest(".pbline") || {}).querySelector ? (x.closest(".pbline").querySelector(".pbl b") || {}).textContent : "") || ""])), 900); }, 1500)); });
     const mk = Object.fromEntries(marks.filter((m) => /Weapon Defense$/.test(m[0])).slice(0, plMarks.n));
     ok("Pan Lid: clean boxes show their roll against base (-3, +1)", mk[(plMarks.b - 3) + " Weapon Defense"] === "-3" && mk[(plMarks.b + 1) + " Weapon Defense"] === "+1", JSON.stringify(marks.slice(0, 8)));
-    ok("Pan Lid: a scrolled box shows no roll mark", marks.filter((m) => m[1]).length === plMarks.n, marks.filter((m) => m[1]).length + " marks");
+    // only the Clean line's boxes carry a roll mark. Counting all marks against the Weapon Defense boxes alone failed when
+    // a clean copy also rolled off its base Accuracy (a real clean mark on the Clean line, Dec 20 2026 ~22:00Z live data)
+    const scrolledMarks = marks.filter((m) => m[1] && m[2] !== "Clean"), cleanMarks = marks.filter((m) => m[1] && m[2] === "Clean");
+    ok("Pan Lid: a scrolled box shows no roll mark", marks.every((m) => m[2]) && scrolledMarks.length === 0 && cleanMarks.length >= plMarks.n, JSON.stringify({ scrolled: scrolledMarks, clean: cleanMarks.length, want: plMarks.n }).slice(0, 300));
 
   }
   await b.close();
