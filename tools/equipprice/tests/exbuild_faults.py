@@ -11,7 +11,7 @@ FAULTS = [
     ("X3 no world on the values", [("dict(it, w=world, at=int(now))", "dict(it, at=int(now))")], "test_exact_lines_survive_with_world_and_build_time"),
     ("X4 no build time on the values (staleness can't be seen)", [("dict(it, w=world, at=int(now))", "dict(it, w=world)")],
      "test_exact_lines_survive_with_world_and_build_time"),
-    ("X5 a failed build publishes half a summary", [("        return summary\n\n\ndef main", "        return {\"rows\": []}\n\n\ndef main")],
+    ("X5 a failed build publishes half a summary", [("        return summary\n\n\nFILE_SV", "        return {\"rows\": []}\n\n\nFILE_SV")],
      "test_fallback_leaves_the_summary_exactly_as_it_was"),
     ("X6 ambiguous long chains counted as two sales", [("count=\"min\")", "count=\"best\")")], "test_ambiguous_long_chain_is_left_out"),
     ("X7 an unreconciled ledger is accepted", [("    if st.get(\"result\") != \"reconciled\": raise NotBuilt", "    if False: raise NotBuilt")],
@@ -22,6 +22,15 @@ FAULTS = [
     ("X10 the summary's other fields rewritten", [("        if isinstance(r, dict) and r.get(\"item\") in ex: r[\"ex\"] = ex[r[\"item\"]]",
                                                   "        if isinstance(r, dict) and r.get(\"item\") in ex: r[\"ex\"] = ex[r[\"item\"]]; r[\"typ\"] = None")],
      "test_attach_touches_only_ex"),
+    ("X11 the file has no world in its header", [('return {"sv": FILE_SV, "w": world, ', 'return {"sv": FILE_SV, ')], "test_separate_file_header_and_items"),
+    ("X12 the file is stamped without the registry version", [('    if not rv: raise NotBuilt("no registry version', '    if False: raise NotBuilt("no registry version')],
+     "test_separate_file_header_and_items"),
+    ("X13 a failed build leaves a broken file", [("        try: os.remove(tmp)\n        except OSError: pass\n", "        open(path, \"w\").write(\"{\")\n")],
+     "test_separate_file_written_whole_or_not_at_all"),
+    ("X14 written straight to the published name (torn file)", [("        with open(tmp, \"w\") as f: json.dump(doc, f", "        with open(path, \"w\") as f: json.dump(doc, f")],
+     "test_separate_file_written_whole_or_not_at_all"),
+    ("X15 a Zenith file is written", [("    if world != WORLD:\n        return False\n    tmp", "    if False:\n        return False\n    tmp")],
+     "test_separate_file_written_whole_or_not_at_all"),
 ]
 
 

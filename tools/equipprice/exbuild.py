@@ -15,15 +15,20 @@ What it does:
   3. Gives each item two fields of its own, because a summary row's "ex" travels without its file:
        w   "Windia" (the only world this builds; the card ignores "ex" with any other w)
        at  the build time, Unix seconds (the card ignores "ex" older than 6 hours: thread 01's card rule)
-  4. Puts it on the summary rows of those items as rows[i].ex. Rows of other items, and every other field, are left
-     exactly as they were.
+  4. Either puts it on the summary rows of those items as rows[i].ex (rows of other items, and every other field, are
+     left exactly as they were), or (--file-out, the form PR 979's card reads first) writes one separate file:
+       {"sv": 2, "w": "Windia", "at": <build time>, "rv": "<registry classifier_version>", "items": {"<item>": <item>}}
+     published beside summary-public.json as live/data/equip-ex-windia.json. The card fetches it on the first Windia
+     equipment card only; a missing, stale (> 6 h), wrong-world or broken file means today's table for every item.
 
 Windia only: Zenith keeps its existing pricing method. build_ex refuses any world but Windia, and attach() leaves a
 summary of any other world untouched.
 
 Safe fallback: safe_attach() returns the summary unchanged (and says why, counts only) when anything fails: the ledger,
 the registry, the engine, a reconciliation that is not "reconciled" or is older than RECONCILED_MAX_AGE_H. The board then
-shows today's prices, because a row without "ex" is today's row.
+shows today's prices, because a row without "ex" is today's row. safe_write_file() writes nothing on any failure (an
+earlier file, if any, is left as it was and goes stale after 6 hours on the card), and replaces the file in one step
+(a temporary file, then a rename), so a half-written file is never published.
 """
 import argparse, copy, json, os, sys, time
 
@@ -93,6 +98,35 @@ def safe_attach(summary, make_ex, world=WORLD, log=print):
         return summary
 
 
+FILE_SV = 2
+
+
+def ex_file(ex, now, rv, world=WORLD):
+    """the separate file PR 979's card reads: header (sv, w, at, rv) and the items"""
+    if world != WORLD: raise ValueError("the separate exact-stat file is Windia only (owner decision R6/R17)")
+    if not rv: raise NotBuilt("no registry version to stamp the file with")
+    return {"sv": FILE_SV, "w": world, "at": int(now), "rv": rv, "items": ex}
+
+
+def safe_write_file(path, make_file, world=WORLD, log=print):
+    """write make_file() to path in one step, or nothing at all if anything fails. True when written."""
+    if world != WORLD:
+        return False
+    tmp = path + ".tmp"
+    try:
+        doc = make_file()
+        with open(tmp, "w") as f: json.dump(doc, f, separators=(",", ":"))
+        os.replace(tmp, path)
+        log("exact-stat values: %d Windia items written to the separate file" % len(doc["items"]))
+        return True
+    except Exception as e:
+        try: os.remove(tmp)
+        except OSError: pass
+        why = str(e) if isinstance(e, NotBuilt) else type(e).__name__
+        log("exact-stat values: file not written (%s); the board keeps today's prices" % why)
+        return False
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--ledger", required=True)
@@ -100,19 +134,25 @@ def main(argv=None):
     ap.add_argument("--registry", required=True)
     ap.add_argument("--registry-code", required=True)
     ap.add_argument("--world", default=WORLD)
-    ap.add_argument("--summary"); ap.add_argument("--out"); ap.add_argument("--ex-out")
+    ap.add_argument("--summary"); ap.add_argument("--out"); ap.add_argument("--ex-out"); ap.add_argument("--file-out")
     ap.add_argument("--require-reconciled")
     ap.add_argument("--now", type=int)
     a = ap.parse_args(argv)
     now = a.now or int(time.time())
 
+    built = {}
+
     def make():
         if a.require_reconciled: check_reconciled(a.require_reconciled, now)
         reg = engine.Registry(a.registry, a.registry_code)
         ex, _ = build_ex(a.ledger, engine.load_itemdb(a.itemdb), reg, now, a.world)
+        built["rv"] = reg.version
         if a.ex_out:
             with open(a.ex_out, "w") as f: json.dump(ex, f, separators=(",", ":"))
         return ex
+
+    if a.file_out:
+        return 0 if safe_write_file(a.file_out, lambda: ex_file(make(), now, built.get("rv"), a.world), a.world) else 1
 
     if a.summary:
         with open(a.summary) as f: summary = json.load(f)

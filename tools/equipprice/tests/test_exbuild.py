@@ -148,6 +148,54 @@ class ExBuild(unittest.TestCase):
         with open(sp) as fh: self.assertEqual(held, json.load(fh))
         self.assertIn("not built", r.stdout)
 
+    def test_separate_file_header_and_items(self):
+        self.ingest(J)
+        ex, _ = self.build()
+        doc = self.X.ex_file(ex, T0 + D, self.reg.version)
+        self.assertEqual({k: doc.get(k) for k in ("sv", "w", "at", "rv")}, {"sv": 2, "w": "Windia", "at": T0 + D, "rv": self.reg.version})
+        self.assertEqual(doc["items"], ex)
+        self.assertNotIn(CANARY, json.dumps(doc))
+        with self.assertRaises(ValueError): self.X.ex_file(ex, T0, self.reg.version, "Zenith")
+        with self.assertRaises(self.X.NotBuilt): self.X.ex_file(ex, T0, None)
+
+    def test_separate_file_written_whole_or_not_at_all(self):
+        self.ingest(J)
+        p = os.path.join(self.dir, "equip-ex-windia.json")
+        with open(p, "w") as fh: fh.write('{"old": true}')
+        def boom(): raise self.X.NotBuilt("synthetic failure")
+        logs = []
+        self.assertFalse(self.X.safe_write_file(p, boom, log=logs.append))
+        with open(p) as fh: self.assertEqual(fh.read(), '{"old": true}')                       # left exactly as it was
+        self.assertFalse(os.path.exists(p + ".tmp"))
+        class Half(dict):                                                                     # fails while being written
+            def items(self): raise RuntimeError("torn")
+        self.assertFalse(self.X.safe_write_file(p, lambda: {"sv": 2, "w": "Windia", "at": 1, "rv": "x", "items": Half(a=1)}, log=logs.append))
+        with open(p) as fh: self.assertEqual(fh.read(), '{"old": true}')
+        self.assertFalse(os.path.exists(p + ".tmp"))
+        self.assertFalse(self.X.safe_write_file(p + ".z", lambda: {"items": {}}, world="Zenith", log=logs.append))
+        self.assertFalse(os.path.exists(p + ".z"))                                            # never a Zenith file
+        ex, _ = self.build()
+        self.assertTrue(self.X.safe_write_file(p, lambda: self.X.ex_file(ex, T0 + D, self.reg.version), log=logs.append))
+        with open(p) as fh: self.assertEqual(json.load(fh)["w"], "Windia")
+
+    def test_cli_writes_the_separate_file(self):
+        import subprocess
+        self.ingest(J)
+        fp = os.path.join(self.dir, "equip-ex-windia.json")
+        args = [sys.executable, os.path.join(ROOT, "tools", "equipprice", "exbuild.py"), "--ledger", self.dir, "--itemdb", ITEMDB,
+                "--registry", REG, "--registry-code", CODE, "--now", str(T0 + D), "--file-out", fp]
+        r = subprocess.run(args, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        with open(fp) as fh: doc = json.load(fh)
+        self.assertEqual((doc.get("sv"), doc.get("w"), doc.get("at"), doc.get("rv")), (2, "Windia", T0 + D, self.reg.version))
+        est = sorted((ln["slots_left"], ln["estimate"]) for ln in doc["items"]["Work Gloves"]["lines"] if ln["exact"])
+        self.assertEqual(est, [(0, 20e6), (2, 41e6)])
+        os.remove(fp)
+        r = subprocess.run(args + ["--require-reconciled", fp + ".nostatus"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertFalse(os.path.exists(fp))
+        self.assertIn("not written", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
