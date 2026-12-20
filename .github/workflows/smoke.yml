@@ -68,6 +68,13 @@ jobs:
           mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
           python3 tools/itempages.py /tmp/summary-public.json /tmp/ip /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith-public.json
           test "$(ls /tmp/ip/item | wc -l)" -gt 500
+      # Dec 20 2026 (quest page incident): when the live data host fails, quest pages keep the built prices labelled
+      # with their date (never "today's"), the quest log shows the copy saved in the browser with a dated warning, and a
+      # watchdog page failure is retried and explained but stays red. Uses /tmp/wp and /tmp/*.json from the step above.
+      - name: Quest pages and quest log fall back to dated information
+        run: |
+          QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs
+          python3 tests/watchdog-page-retry.py
       # Dec 18 2026: a character who has left Maple Island never gets an island map (ranking, static pages, quest route,
       # build guides, every sort on the training tab); a Beginner still there gets island maps only. Uses /tmp/world.json
       # from the step above. The fault run plants 4 breaks in a copy of the engine and each must be caught by name.
@@ -208,6 +215,8 @@ jobs:
         run: python3 tests/pump-saves.py
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
         run: python3 tests/bundle-misread.py
+      - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
+        run: python3 tests/pair-overlap.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
         run: python3 tests/meso-credits.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/held-public.py && python3 tests/same-person-watchers.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs
       # Dec 10: the owner's admin page. Every admin route is tried signed out, as another account, as a username squatter
