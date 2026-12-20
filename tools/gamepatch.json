@@ -2602,6 +2602,199 @@
      ],
      "source": "files"
     }
+   },
+   "mobs_note": "The Road Home party quest's monster forms (ids 800026-800035), read from the v3.1.0 client files (Dec 17 build) on Dec 20 2026. Our copies held older numbers. In the files every form's accuracy is 9-11 higher and its avoid 3 lower, most gain HP and EXP, and Sporewood's form has 999 defence. Knockback and Darkwood's boss flag also differ in the files but are not fields this patch can set: Glowshroom and Golden Stirge forms 525 to 350, Myewood and Sporewood forms 2,750 to 1,350, Darkwood boss.",
+   "mobs": {
+    "800026": {
+     "maxHP": [
+      3192,
+      1774
+     ],
+     "accuracy": [
+      121,
+      131
+     ],
+     "evasion": [
+      19,
+      16
+     ],
+     "name": "Glowshroom (Level 41 form)"
+    },
+    "800027": {
+     "maxHP": [
+      2556,
+      1827
+     ],
+     "accuracy": [
+      133,
+      144
+     ],
+     "evasion": [
+      20,
+      17
+     ],
+     "name": "Golden Stirge (Level 42 form)"
+    },
+    "800028": {
+     "maxHP": [
+      3762,
+      4702
+     ],
+     "exp": [
+      98,
+      171
+     ],
+     "accuracy": [
+      122,
+      132
+     ],
+     "evasion": [
+      20,
+      17
+     ],
+     "name": "Raffle (Level 43 form)"
+    },
+    "800029": {
+     "maxHP": [
+      4268,
+      5335
+     ],
+     "exp": [
+      102,
+      178
+     ],
+     "accuracy": [
+      123,
+      133
+     ],
+     "evasion": [
+      21,
+      18
+     ],
+     "name": "Aqumander (Level 44 form)"
+    },
+    "800030": {
+     "maxHP": [
+      4326,
+      5407
+     ],
+     "exp": [
+      107,
+      187
+     ],
+     "accuracy": [
+      124,
+      134
+     ],
+     "evasion": [
+      22,
+      19
+     ],
+     "name": "Rafflesia (Level 45 form)"
+    },
+    "800031": {
+     "maxHP": [
+      4452,
+      5565
+     ],
+     "exp": [
+      111,
+      194
+     ],
+     "accuracy": [
+      125,
+      135
+     ],
+     "evasion": [
+      22,
+      19
+     ],
+     "name": "Duskmander (Level 46 form)"
+    },
+    "800032": {
+     "maxHP": [
+      5940,
+      6682
+     ],
+     "exp": [
+      117,
+      204
+     ],
+     "accuracy": [
+      113,
+      122
+     ],
+     "evasion": [
+      23,
+      20
+     ],
+     "name": "Myewood (Level 47 form)"
+    },
+    "800033": {
+     "maxHP": [
+      4700,
+      5287
+     ],
+     "exp": [
+      122,
+      213
+     ],
+     "accuracy": [
+      126,
+      136
+     ],
+     "evasion": [
+      23,
+      20
+     ],
+     "name": "Rotten Mushroom (Level 48 form)"
+    },
+    "800034": {
+     "exp": [
+      127,
+      222
+     ],
+     "physicalDamage": [
+      282,
+      1192
+     ],
+     "magicDamage": [
+      282,
+      1192
+     ],
+     "accuracy": [
+      114,
+      194
+     ],
+     "evasion": [
+      24,
+      21
+     ],
+     "physicalDefense": [
+      10,
+      999
+     ],
+     "magicDefense": [
+      20,
+      999
+     ],
+     "name": "Sporewood (Level 49 form)"
+    },
+    "800035": {
+     "magicDamage": [
+      851,
+      706
+     ],
+     "accuracy": [
+      141,
+      152
+     ],
+     "evasion": [
+      25,
+      22
+     ],
+     "name": "Darkwood"
+    }
    }
   }
  ],

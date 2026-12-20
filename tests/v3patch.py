@@ -64,6 +64,10 @@ ok("King Clang's attack 642, magic attack 706, accuracy 141, knockback 3,750 fro
 wp = open(os.path.join(ROOT, "tools", "worldpages.py"), encoding="utf-8").read()
 ok("monster pages say Not known yet for an unknown stat", wp.count('"Not known yet" if') >= 2 and '"King Clang":' in wp and '"Darkwood":' in wp)
 ok("Darkwood HP 50,570 to 120,690", gamepatch.mob(800035, {"maxHP": 50570})["maxHP"] == 120690 and gamepatch.mob(800035, {"maxHP": 99})["maxHP"] == 99)
+# Dec 20 2026: the party quest forms from the v3.1.0 client files (Darkwood keeps the Dec 9 HP and takes the files' other values)
+ok("Sporewood's party quest form: 222 EXP, 1,192 attack, 999 defence from the files", gamepatch.mob(800034, {"exp": 127, "physicalDamage": 282, "physicalDefense": 10, "magicDefense": 20}) == {"exp": 222, "physicalDamage": 1192, "physicalDefense": 999, "magicDefense": 999})
+ok("Darkwood: HP from the Dec 9 notes, then magic attack, accuracy and avoid from the files", gamepatch.mob(800035, {"maxHP": 50570, "magicDamage": 851, "accuracy": 141, "evasion": 25}) == {"maxHP": 120690, "magicDamage": 706, "accuracy": 152, "evasion": 22})
+ok("ten party quest forms patched, every one with accuracy up and avoid down", len(F.get("mobs") or {}) == 10 and all(v["accuracy"][1] > v["accuracy"][0] and v["evasion"][1] < v["evasion"][0] for v in (F.get("mobs") or {}).values()))
 # ---- the same steps on a small world file, twice
 w = {"mobs": {"Darkwood": {"id": 800035, "lv": 50, "hp": 50570, "exp": 5320}},
      "maps": {"Sleepy Dungeon III": {"id": 10005052, "name": "Sleepy Dungeon III", "rate": 0.5, "respawn": {"Jr. Boogie 1": 10800},
