@@ -29,6 +29,9 @@ def placed_room(r):
     return bool(FM.match(r)) or r == "FM Entrance" or r in MAPS
 
 
+HOVER_KEYS = ("rest", "brief", "panel", "nopanel", "shots", "read", "unread", "cut", "nostats", "matched", "nomatch", "got")
+
+
 def load(p, d):
     try: return json.load(open(p, encoding="utf-8"))
     except Exception: return d
@@ -187,11 +190,27 @@ def main():
     EQ = equips(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     S, TOOLS = {}, {}
     name = one_name(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    # Where an unread equipment row's stats can still be found (Dec 20 2026): the same listing (seller, item, price)
+    # read in full by another scanner within 6 hours. Then its copy is priced from that read and nothing is lost.
+    READ = {}
+    for d in docs:
+        if d.get("src") == "watcher-chat": continue
+        w = name(d.get("who") or "?")
+        for r in d.get("rows") or []:
+            if (r.get("t") or 0) >= day - 6 * 3600 and r.get("i") in EQ and full_read(r.get("x")):
+                READ.setdefault((str(r.get("s")).lower(), r.get("i"), r.get("p")), []).append((w, r.get("t") or 0))
+    def read_elsewhere(who, r):
+        return any(w != who and abs(t - (r.get("t") or 0)) <= 6 * 3600 for w, t in READ.get((str(r.get("s")).lower(), r.get("i"), r.get("p")), ()))
     for d in docs:
         who = name(d.get("who") or "?")
         s = S.setdefault(who, {"rows24": 0, "room24": 0, "ch24": 0, "rows7": 0, "room7": 0, "late7": 0, "lag": [], "chat24": 0, "last": 0, "ver": d.get("ver") or "",
-                               "eq24": 0, "equnread24": 0, "equnread_items": {}})
+                               "eq24": 0, "equnread24": 0, "equnread_items": {}, "equnread_elsewhere24": 0})
         if d.get("ver"): s["ver"] = d["ver"]
+        # the watcher's own hover counts for its day (counts only, sent with its shop post): how many rows were rested
+        # on, and how many popups were read, cut off at the bottom of the game window, or not read. The newest day wins.
+        hv = d.get("hv")
+        if isinstance(hv, dict) and d.get("src") != "watcher-chat" and str(d.get("day") or "") >= str((s.get("hover") or {}).get("day") or ""):
+            s["hover"] = dict({k: int(v) for k, v in hv.items() if isinstance(v, int) and k in HOVER_KEYS}, day=str(d.get("day") or ""))
         for r in d.get("rows") or []:
             t = r.get("t") or 0
             if t < week: continue
@@ -209,6 +228,7 @@ def main():
                 if not full_read(r.get("x")):
                     s["equnread24"] += 1; tt["equnread24"] += 1
                     s["equnread_items"][r["i"]] = s["equnread_items"].get(r["i"], 0) + 1
+                    if read_elsewhere(who, r): s["equnread_elsewhere24"] += 1
             if t >= day:
                 s["rows24"] += 1; s["room24"] += placed; s["ch24"] += bool(r.get("c"))
                 if 0 <= lag < 86400: s["lag"].append(lag)
@@ -232,7 +252,8 @@ def main():
         s["equnread_items"] = dict(top[:8])
         if s["eq24"] >= BARS["min_eq"] and s["unread_rate24"] > BARS["unread"]:
             flags.append(f"{who}: {round(s['unread_rate24'] * 100)}% of equipment rows came in with no stats read in the last 24 hours "
-                         f"({s['equnread24']} of {s['eq24']}). Most: " + ", ".join(f"{k} {v}" for k, v in top[:4]))
+                         f"({s['equnread24']} of {s['eq24']}). Most: " + ", ".join(f"{k} {v}" for k, v in top[:4]) +
+                         f". Another scanner read {s['equnread_elsewhere24']} of them in full")
         if s["rows24"] >= BARS["min_rows"]:
             if s["room_rate24"] < BARS["room"]:
                 flags.append(f"{who}: {round(s['room_rate24'] * 100)}% of shops placed in a room in the last 24 hours ({s['rows24']} shop rows)")

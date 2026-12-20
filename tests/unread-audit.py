@@ -30,4 +30,24 @@ ok("under half is not flagged", not any(f.startswith("Good:") for f in h["flags"
 ok("under 20 equipment rows is not judged", not any(f.startswith("Few:") for f in h["flags"]))
 ok("per tool: FM Watcher by version, the partner's tool apart", U["tools"]["FM Watcher 2026.11.21.1"]["eq24"] == 85 and U["tools"]["partner tool"]["eq24"] == 40, U["tools"])
 ok("overall rate", U["eq24"] == 125 and U["equnread24"] == 45 and U["rate24"] == 0.36, U)
+
+# Dec 20 2026: the flag says how many unread rows another scanner read in full (the same seller, item and price within
+# 6 hours, so the copy is priced from that read), and each scanner carries its watcher's own hover counts
+HV = {"rest": 135, "brief": 12, "panel": 135, "shots": 189, "read": 89, "unread": 38, "cut": 36, "nostats": 25, "matched": 77, "nomatch": 4, "got": 62}
+seen = [row("Work Gloves", s="Seen%d" % k, p=1000 + k) for k in range(15)]
+alone = [row("Work Gloves", s="Alone%d" % k, p=1000 + k) for k in range(10)]
+late = [row("Work Gloves", s="Late%d" % k, p=1000 + k) for k in range(5)]
+docs2 = [
+    {"who": "Hover", "src": "watcher-shop", "ver": "2026.12.3.1", "day": "2026-12-19", "hv": dict(HV, rest=1), "rows": []},
+    {"who": "Hover", "src": "watcher-shop", "ver": "2026.12.3.1", "day": "2026-12-20", "hv": dict(HV, junk="x", secret=5), "rows": seen + alone + late},
+    {"who": "Hover", "src": "watcher-chat", "ver": "2026.12.3.1", "day": "2026-12-21", "hv": {"rest": 999}, "rows": []},
+    {"who": "Other", "src": "watcher-shop", "ver": "2026.12.3.1", "rows": [dict(r, x=READ) for r in seen] + [dict(r, x=READ, t=now - 8 * 3600) for r in late]},
+]
+d2 = tempfile.mkdtemp(); json.dump(docs2, open(os.path.join(d2, "inbox.json"), "w")); json.dump({}, open(os.path.join(d2, "inbox_state.json"), "w"))
+subprocess.run([sys.executable, os.path.join(ROOT, "tools", "health.py"), d2, os.path.join(d2, "h.json")], check=True, capture_output=True, env=dict(os.environ, INBOX_PULL_KEY=""))
+h2 = json.load(open(os.path.join(d2, "h.json"))); H = h2["scanners"]["Hover"]
+ok("unread rows another scanner read in full within 6 hours are counted, others not", H["equnread24"] == 30 and H["equnread_elsewhere24"] == 15, (H["equnread24"], H["equnread_elsewhere24"]))
+ok("the flag says so", any(f.startswith("Hover: 100% of equipment rows") and f.endswith("Another scanner read 15 of them in full") for f in h2["flags"]), h2["flags"])
+ok("listings other scanners read count for each unread copy of them (the first market: one shop, one price)", h["scanners"]["Lazy"]["equnread_elsewhere24"] == 30 and H["equnread_elsewhere24"] == 15)
+ok("the watcher's hover counts are carried, newest shop day, known counts only", H.get("hover") == dict(HV, day="2026-12-20"), H.get("hover"))
 sys.exit(1 if fails else 0)

@@ -139,6 +139,7 @@ jobs:
           # no Playwright Chromium for this Ubuntu yet: tools/snapshot.py uses the runner's own Google Chrome first
           which google-chrome || python3 -m playwright install chromium
           python3 tests/cutnames.py --board
+          python3 tests/unread-backing.py
       # after the step above installs Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
@@ -152,7 +153,7 @@ jobs:
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
-        run: python3 tests/bigsales.py && python3 tests/wrap.py
+        run: python3 tests/bigsales.py && python3 tests/wrap.py && python3 tests/unread-copy-kind.py
       - name: The partner's reads count as several viewers (big sales and Mega Deals)
         run: python3 tests/partner-deals.py && python3 tests/deal-hold.py
       - name: Mega Deals post as forum threads (pump and Worker), and still post to a text channel
