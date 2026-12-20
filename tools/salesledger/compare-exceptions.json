@@ -1,0 +1,7 @@
+{
+ "schema": "ledger-compare-exceptions/1",
+ "ledger_start": "2026-12-19",
+ "ledger_start_why": "The ledger was switched on Dec 20 2026 05:33 UTC (PR 967). The pump still held Dec 19's uploads then, so Dec 19 is complete (checked: equal to the backup in both worlds); earlier days were already cut and closed, so they live only in the backup and the recovered history. Days before this are listed as not judged, never as reconciled.",
+ "explained": [],
+ "explained_format": "{\"world\": \"Windia\", \"day\": \"YYYY-MM-DD\", \"vault_only\": N, \"ledger_only\": N, \"why\": \"evidence\"} (optionally backup_day/ledger_day false). Only these exact counts are explained; any other count on that day is a discrepancy."
+}
