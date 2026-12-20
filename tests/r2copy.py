@@ -40,6 +40,13 @@ puts.clear(); r = run(dict(env, INBOX_PULL_KEY=""))
 if puts or r.returncode != 0 or "no key" not in r.stdout: bad.append("ran without a key")
 r = run(dict(env, R2COPY_API="http://127.0.0.1:9"))
 if r.returncode != 0: bad.append("a dead Worker failed the pass")
+# sales ledger: only finished days go to R2; pass segments, checkpoints and indexes stay in the archive
+puts.clear()
+for rel in ("data/ledger/Windia/2026-12/2026-12-18.jsonl.gz", "data/ledger/Windia/2026-12/2026-12-19/1800000000-abc.jsonl",
+            "data/ledger/checkpoint.json", "data/ledger/uploads/2026-12-19.tsv", "data/ledger/Windia/index.json"):
+    os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True); open(os.path.join(d, rel), "w").write(rel)
+run(env)
+if puts != ["archive/data/ledger/Windia/2026-12/2026-12-18.jsonl.gz"]: bad.append("ledger files sent: %s" % puts)
 print(out.strip())
 if bad: print("\n".join(bad)); sys.exit(1)
 print("ok")

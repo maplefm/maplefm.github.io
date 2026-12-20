@@ -18,6 +18,13 @@ env:
   INBOX_KEY: ${{ secrets.INBOX_KEY }}
   INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
   ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+  # sales ledger, OBSERVING ONLY (owner-approved Stage B, Development Cycle 7): every sale sighting kept in the private
+  # archive (data/ledger; finished days also reach R2 through r2copy.py). Nothing public reads it. Seller hashes use a salt
+  # derived from INBOX_KEY (no new secret). Off at the next pass: commit tools/salesledger/OFF on main; for good: remove these lines.
+  SALES_LEDGER_DIR: /tmp/arch/data/ledger
+  SALES_LEDGER_CACHE: /tmp/ledger-cache
+  SALES_LEDGER_SALT: derive
+  SALES_LEDGER_PASS_SECONDS: "20"
 concurrency:
   group: pump
   cancel-in-progress: false
@@ -83,6 +90,11 @@ jobs:
             # accuracy, last 24 hours: each source's rows the board holds back as likely wrong, and the cross-check between
             # scanners (data/accuracy.json stays private; the owner sees it in the Live Feed and the daily stat check DM)
             if [ $(( n % 15 )) -eq 0 ]; then timeout 120 python3 $T/accuracy.py report data data/accuracy.json || true; fi
+            # which world each Twitch channel plays (owner decision S1, Dec 20 2026): every 5 passes, from the sellers each
+            # world's scans hold. The board and the hunt list keep a Zenith channel's shops off Windia. The channel list stays
+            # private (data/stream-worlds.json); the public copy has hashes only. Never touches streams.json. Rollback:
+            # remove tools/streamworld.py on main (this step skips; the board treats a missing file as before).
+            if [ $(( n % 5 )) -eq 0 ] && [ -f $T/streamworld.py ]; then timeout 60 python3 $T/streamworld.py data || true; fi
             git add -A data
             # the finished price board, built by the page itself (the full copy stays private, a price-only copy goes public)
             if ! git diff --cached --quiet || [ $(( n % 15 )) -eq 0 ]; then timeout 300 python3 $T/snapshot.py /tmp/main . data/summary.json || true; git add -A data; git add -f data/hoverwanted.json 2>/dev/null || true; fi
@@ -102,6 +114,14 @@ jobs:
               timeout 120 python3 $T/priceintegrity.py --summary data/summary-zenith.json --prev /tmp/integ-prev-zenith.json --public data/summary-zenith-public.json --inbox data/inbox-zenith.json --other-inbox data/inbox.json --itemdb data/itemdb.json --out data/integrity-zenith.json || true
               cp data/summary-zenith.json /tmp/integ-prev-zenith.json 2>/dev/null || true
               timeout 60 python3 $T/pricev2log.py data/summary-zenith.json data/pricev2-log-zenith.json data/pricev2-report-zenith.json || true
+              git add -A data
+            fi
+            # partner feed watch, REPORT ONLY (Cycle 7 section 12, Dec 19 2026): every 5 passes (about 30 min), whether the
+            # partner's rows are arriving in each world, whether they look right, and how many our own scanners confirm.
+            # Private: data/source-watch.json stays in the archive (never copied to the public branch, never posted); counts
+            # only, no seller or scanner. Changes no price, row or listing. Rollback: remove tools/sourcewatch.py on main.
+            if [ $(( n % 5 )) -eq 0 ] && [ -f $T/sourcewatch.py ]; then
+              timeout 60 python3 $T/sourcewatch.py --inbox data/inbox.json --other data/inbox-zenith.json --out data/source-watch.json || true
               git add -A data
             fi
             # after the board: the hour-by-hour pulse for the morning scoreboard and the 7-day coverage file
@@ -126,7 +146,7 @@ jobs:
             [ -f $T/hunt.py ] && { python3 $T/hunt.py /tmp/arch/data /tmp/arch/data/summary.json /tmp/arch/data/hunt.json || true; python3 $T/hunt.py /tmp/arch/data /tmp/arch/data/summary-zenith.json /tmp/arch/data/hunt-zenith.json Zenith || true; }
             # credits.json stays private in the archive (Nov 30 2026): only signed-in scanners see earnings, through the Worker
             rm -f data/credits.json
-            for f in hunt hunt-zenith summary-public summary-zenith-public ranks report names covhours health lifetime-public cheap-windia cheap-zenith; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
+            for f in hunt hunt-zenith summary-public summary-zenith-public ranks report names covhours health lifetime-public cheap-windia cheap-zenith stream-worlds-public; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
             for f in /tmp/arch/data/*-icons.json; do [ -f "$f" ] && cp "$f" data/; done
             # quest needs read off streams: the public copy carries how many channels agree, never which ones
             [ -f $T/streamquests.py ] && [ -f /tmp/arch/data/stream-quests.json ] && { python3 $T/streamquests.py public /tmp/arch/data/stream-quests.json data/stream-quests.json || true; }

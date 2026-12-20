@@ -22,7 +22,7 @@ jobs:
   smoke:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35       # Dec 20 2026: the job runs 22-25 min (tools/smoke.cjs ~6 min, world switch ~3.5, ledger ~1.5) and PR 985's run was cut at 25m08s by the limit alone. More time, no test dropped; a hung step still stops at 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -68,6 +68,13 @@ jobs:
           mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
           python3 tools/itempages.py /tmp/summary-public.json /tmp/ip /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith-public.json
           test "$(ls /tmp/ip/item | wc -l)" -gt 500
+      # Dec 20 2026 (quest page incident): when the live data host fails, quest pages keep the built prices labelled
+      # with their date (never "today's"), the quest log shows the copy saved in the browser with a dated warning, and a
+      # watchdog page failure is retried and explained but stays red. Uses /tmp/wp and /tmp/*.json from the step above.
+      - name: Quest pages and quest log fall back to dated information
+        run: |
+          QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs
+          python3 tests/watchdog-page-retry.py
       # Dec 18 2026: a character who has left Maple Island never gets an island map (ranking, static pages, quest route,
       # build guides, every sort on the training tab); a Beginner still there gets island maps only. Uses /tmp/world.json
       # from the step above. The fault run plants 4 breaks in a copy of the engine and each must be caught by name.
@@ -132,6 +139,7 @@ jobs:
           # no Playwright Chromium for this Ubuntu yet: tools/snapshot.py uses the runner's own Google Chrome first
           which google-chrome || python3 -m playwright install chromium
           python3 tests/cutnames.py --board
+          python3 tests/unread-backing.py
       # after the step above installs Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
@@ -145,7 +153,7 @@ jobs:
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
-        run: python3 tests/bigsales.py && python3 tests/wrap.py
+        run: python3 tests/bigsales.py && python3 tests/wrap.py && python3 tests/unread-copy-kind.py
       - name: The partner's reads count as several viewers (big sales and Mega Deals)
         run: python3 tests/partner-deals.py && python3 tests/deal-hold.py
       - name: Mega Deals post as forum threads (pump and Worker), and still post to a text channel
@@ -170,6 +178,8 @@ jobs:
         run: node tests/six-roll.mjs
       - name: Fast lane read gives the same documents as before, reading a small part of the hour
         run: node --experimental-sqlite tests/fast-lane-reads.mjs
+      - name: "Visitors' fast lane carries no install tag; the pump's copy keeps it"
+        run: node --experimental-sqlite tests/fast-public-keys.mjs
       - name: Every Price by stat box, picked, lists its own copies tagged with it (never empty, never more than it counts)
         run: LOCAL=1 STRICT=1 ITEMS="Emerald Earrings,Blue Sauna Robe,Red Viper,Pan Lid,Black Napoleon" node tests/pbs-box-sweep.cjs
       - name: Mega Deals on failed or base copies are checked against the board's grade table
@@ -185,11 +195,15 @@ jobs:
       - name: One player, one rank row
         run: python3 tests/ranks-fold.py
       - name: Inbox state kept one file per scanner
-        run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/scanvault.py
-      - name: "Scan vault sightings (off in production): every row as sent, encrypted, completeness check"
+        run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py
+      - name: "Scan vault sightings (nightly since Cycle 7): every row as sent, encrypted, completeness check"
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           python3 tests/scanvault-sightings.py && python3 tests/scanvault-findingI.py && python3 tests/scanvault-faults.py
+      - name: "Sales ledger: order-independent sales, upload checkpoints, safety wrapper, ledger vs vault, planted faults"
+        run: |
+          python3 -m unittest discover -s tools/salesledger/tests -p 'test_*.py'
+          python3 tools/salesledger/tests/faults.py
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
       - name: Quest facts confirmed in game
@@ -204,6 +218,8 @@ jobs:
         run: python3 tests/pump-saves.py
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
         run: python3 tests/bundle-misread.py
+      - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
+        run: python3 tests/pair-overlap.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
         run: python3 tests/meso-credits.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/held-public.py && python3 tests/same-person-watchers.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs
       # Dec 10: the owner's admin page. Every admin route is tried signed out, as another account, as a username squatter
@@ -222,8 +238,14 @@ jobs:
         run: python3 tests/equip-integrity.py
       - name: "Pump integrity step: report-only, private, survives a crash, and rollback by removing the tool"
         run: python3 tests/integrity-wiring.py
+      - name: "Partner feed watch (report only): outages, misreads, worlds mixed up, our scanners' overlap; no names in the report"
+        run: python3 tests/source-watch.py
+      - name: "Twitch channels playing Zenith stay off Windia's board; the public copy has hashes only"
+        run: python3 tests/stream-world.py
       - name: "No real scanner in a test or new in public code (made-up scanners only; this log is public)"
         run: python3 tests/fixture-names.py && node tests/off-ladder.cjs
+      - name: "Only the partner shows as Partner, found without an install tag; ranks.json names, never tags"
+        run: python3 tests/partner-name.py
       - name: Windia and Zenith switch in the page, no reload
         run: |
           node tests/worlds-switch.cjs chromium desktop
@@ -388,6 +410,12 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/release/stage-c-demos.cjs
+      # Dec 20 2026 incident (watchdog "2 crashed (2 desktop)"): new, so report only like the checks above (H10/M14).
+      - name: "Report only: crash watch (a second tab is not a crash, a killed tab is; page-fade noise; stats popup)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/crash-watch.cjs
   qa-faults:
     # Weekly (and by hand): planted-fault runs prove the report-only checks above still catch what they were built to
     # catch, each for the intended reason; a crash or a skipped check never counts as a catch. About 60 minutes.

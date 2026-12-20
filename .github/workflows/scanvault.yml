@@ -37,3 +37,14 @@ jobs:
           INBOX_KEY: ${{ secrets.INBOX_KEY }}
           INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
         run: python3 tools/scanvault.py --check-sightings
+      # Stage B (Cycle 7): the sales ledger against the sightings copy, sold sighting for sighting, counts only.
+      # Report-only: a gap shows as a failed step and an annotation, never as a failed vault run.
+      - name: Compare the sales ledger with the sightings copy
+        if: ${{ always() && hashFiles('tools/salesledger/compare.py') != '' }}
+        continue-on-error: true
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+        run: |
+          if [ -d /tmp/arch/data/ledger ]; then python3 tools/salesledger/compare.py /tmp/arch/data/ledger --days 3
+          else echo "ledger vs vault: no ledger in the archive yet"; fi

@@ -81,10 +81,34 @@ PAGES = [
     ("Sitemap", "/sitemap.xml", "<urlset"),
     ("Partner link", "/niru/", "niru"),
 ]
+def _who(url):
+    """Which host answered a failing page: GitHub Pages (server: GitHub.com) or something in front of it. Evidence only."""
+    try:
+        urllib.request.urlopen(urllib.request.Request(url, headers=UA, method="HEAD"), timeout=15)
+        return ""
+    except urllib.error.HTTPError as e:
+        h = e.headers or {}
+        return ", ".join(x for x in (("server " + h.get("server")) if h.get("server") else "", ("edge " + h.get("x-served-by")) if h.get("x-served-by") else "") if x)
+    except Exception as e:
+        return str(e)[:60]
+
+
 for name, path, must in PAGES:
     st, body, ms = get(SITE + path)
     ok = st == 200 and must in body
-    check(name, ok, "loads" if ok else f"status {st}" + ("" if st != 200 else f", missing '{must}'"), ms,
+    detail = "loads" if ok else f"status {st}" + ("" if st != 200 else f", missing '{must}'")
+    if not ok:
+        # Diagnose before anyone has to (quest page incident, Dec 20 2026): ask again after a short wait, from a
+        # cache-busted address too, and say whether it cleared. The check stays red either way: a page that failed
+        # for a visitor is still reported; this only tells the reader whether it is a host blip or a lasting fault.
+        time.sleep(8)
+        st2, body2, _ = get(SITE + path)
+        st3, body3, _ = get(SITE + path + ("&" if "?" in path else "?") + "wdcb=" + str(int(time.time())))
+        ok2, ok3 = st2 == 200 and must in body2, st3 == 200 and must in body3
+        who = _who(SITE + path) if not ok2 else ""
+        if ok2 and ok3: detail += "; loaded on both retries 8 s later: a short host blip, nothing in the site to fix"
+        else: detail += f"; still failing 8 s later (retry status {st2}, cache-busted status {st3}{', ' + who if who else ''})"
+    check(name, ok, detail, ms,
           "itempages" if not ok and path in ("/items/", "/item/work-gloves/", "/sitemap.xml") else None)
 
 # 1b. What search engines need (search audit, Nov 29 2026): robots.txt points at the sitemap and blocks nothing it

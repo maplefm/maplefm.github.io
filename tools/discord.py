@@ -257,6 +257,14 @@ def zenith_shops(data_dir):
                 if isinstance(r, dict) and r.get("w") == "Zenith" and now - int(r.get("t") or 0) <= 86400: out.add(shop_key(r))
     return out
 
+def zenith_streams(data_dir):
+    """Twitch channels found playing Zenith (data/stream-worlds.json, tools/streamworld.py, Dec 20 2026). The stream
+    reader can't tell worlds apart; their shops are Zenith's, never Windia's deals, sales or records."""
+    z = load(os.path.join(data_dir, "stream-worlds.json"), {})
+    z = z.get("zenith") if isinstance(z, dict) else None
+    return {str(c) for c in z} if isinstance(z, list) else set()
+
+
 def scan_docs(data_dir):
     """Every scan document in the data folder, with the scanner's name."""
     names = {"watcher.json": "Maya", "watcher-2.json": "Jack", "watcher-3.json": "Matt", "watcher-4.json": "Jimmy"}
@@ -279,6 +287,7 @@ def scan_docs(data_dir):
                     tag = str(d.get("inbox") or "").replace("fast-", "")[:4]
                     yield (links.get(tag) if isinstance(links, dict) else None) or d.get("who") or "Guest", dict(d, rows=rows)
         return
+    zen = zenith_streams(data_dir)
     for f in sorted(glob.glob(os.path.join(data_dir, "*.json"))):
         b = os.path.basename(f)
         if b not in names and b not in ("inbox.json", "streams.json", "streams-vods.json"):
@@ -286,6 +295,7 @@ def scan_docs(data_dir):
         docs = load(f, [])
         if not isinstance(docs, list): continue
         for d in docs:
+            if b.startswith("streams") and isinstance(d, dict) and str(d.get("by") or "") in zen: continue   # a Zenith stream
             if isinstance(d, dict) and isinstance(d.get("rows"), list):
                 if any(isinstance(r, dict) and r.get("w") for r in d["rows"]):
                     d = dict(d, rows=[r for r in d["rows"] if not (isinstance(r, dict) and r.get("w"))])
@@ -342,6 +352,9 @@ def copy_kind(r, it):
     x = r.get("x") if isinstance(r.get("x"), dict) else None
     b = base_stats(r.get("i"))
     if not x or not b or not any(k in x for k in GAIN_STATS + ("WDEF", "MDEF")): return ("unread", "")
+    # an item with upgrade slots read without its slots line was only partly seen (or got another item's popup: Dec 19
+    # 2026, an Emerald Earrings row carried a Speed scroll's "Speed +1"): it could be scrolled, so it's never "plain"
+    if b.get("SLOTS") and x.get("SLOTS") is None: return ("unread", "")
     gains = [(k, int(x.get(k) or 0) - int(b.get(k) or 0)) for k in GAIN_STATS if int(x.get(k) or 0) > int(b.get(k) or 0)]
     words = ", ".join(f"+{g} {STAT_NAME.get(k, k)}" for k, g in gains)
     up = int(x.get("UP") or 0)

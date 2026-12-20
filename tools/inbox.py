@@ -9,11 +9,20 @@ sheet can be cleared once rows are in. OUT.json is the site's copy, one document
 import sys, os, time, io, csv, json, re, zlib, base64, datetime, urllib.request, hmac, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import statefile
+try: from salesledger import hook as sales_ledger   # inactive unless SALES_LEDGER_DIR and SALES_LEDGER_SALT are set
+except Exception as _e:                              # a broken ledger never stops the pump (counts-only log line)
+    sales_ledger = None
+    if os.environ.get("SALES_LEDGER_DIR"): print("sales ledger: OFF, could not load (%s)" % type(_e).__name__)
 
 SHEET = "1zRYcSOQPakMtCUQ8dtZX_BcKxVm7YIBbmuEmsi0SG3Q"
 GID = "19216923"
 CSV_URL = f"https://docs.google.com/spreadsheets/d/{SHEET}/export?format=csv&gid={GID}"
 CREW = {"maya", "jack", "matt", "jimmy", "streams", "guest"}
+# the names the site takes as the owner's partner feed (board.js sure() and OFF_LADDER_WHO, accuracy.py, health.py,
+# sourcewatch.py): nobody else scans under them (Dec 20 2026, P8). The partner's install is found by a fingerprint of
+# its hashed id, sha256("clubfm-show-as:" + id), never by its tag: this file is public. Same table as worker/src/names.js.
+FEED_NAMES = {"partner", "violetscanner"}
+SHOW_AS = {"c68cd4de8b5f0b8bc6d689d3fa0dd29aa76f7dba0a0e7180437bc78d50935b32": "Partner"}
 KEEP_DAYS = 14
 HV_KEYS = {"rest", "brief", "panel", "nopanel", "busy", "shots", "read", "unread", "matched", "nomatch", "got", "nostats", "cut"}
 MAX_ROWS_DOC = 40000          # a full-time scanner reads over 20,000 shop rows a day (Zik, laclac); leave room
@@ -98,11 +107,18 @@ def fetch_rows():
     return rows
 
 
+def shown_as(sid):
+    """The name the partner feed's scans are filed under, whatever it sent; None for every other scanner."""
+    return SHOW_AS.get(hashlib.sha256(("clubfm-show-as:" + str(sid)).encode()).hexdigest())
+
+
 def clean_name(nm, sid, linked=False):
+    if not linked and shown_as(sid):
+        return shown_as(sid)
     nm = re.sub(r"[^A-Za-z0-9 _.\-]", "", str(nm or "")).strip()[:16]
     if not nm:
         return "Guest-" + sid[:4]
-    if nm.lower() in CREW and not linked:     # a linked name was checked by the accounts service
+    if nm.lower() in FEED_NAMES or (nm.lower() in CREW and not linked):     # a linked name was checked by the accounts service
         nm = nm + "-" + sid[:4]
     return nm
 
@@ -236,9 +252,29 @@ SIMPLE1_SIDS = set()
 
 
 def payloads(rows, block, now):
-    """Complete uploads from the sheet, oldest first: [(sid, name, docs)]"""
-    parts = {}
-    for row in rows:
+    """Complete uploads from the sheet, oldest first: [(sid, name, v, docs, reg, ver, arrival, upload id)]
+
+    Which posts make an upload. A post is one part (k of n) of a scanner's upload (id, seq). Until Dec 2026 the parts
+    were kept under (id, seq) alone, so when two different uploads shared it, the later post replaced the earlier one
+    before anything read it. It happens: the Worker stamps a partner post with seq = Date.now(), and two posts handled
+    in the same millisecond share it (Dec 4-19 2026: 819 rows, 258 of them sold, lost that way). Now:
+    - posts are grouped by (id, seq) (the first post's signing key decides, as before: a post with another is skipped),
+      then by n: uploads with a different number of parts are different uploads;
+    - each part number k keeps every DIFFERENT text it was sent with, each with the first post that carried it; an
+      exact resend of a part (same text) adds nothing, so a resent upload is still read once, at its first arrival;
+    - when every k has one text (every ordinary upload) the upload is those parts, read exactly as before;
+    - when some k has two or more texts, two uploads share the key: every combination of one text per k is tried (in
+      arrival order; past 256 combinations only the i-th text of every k together) and each one that is a whole
+      upload is kept: it must decode (base64, then zlib, whose Adler-32 checksum fails on parts of two different
+      uploads spliced together, with nothing left over) as JSON. So the parts of two uploads are never mixed, two
+      different complete uploads are both read, and one that is still missing a part is left for a later pass
+      while the complete one is read now; the same bytes found twice are one upload;
+    - an upload is "incomplete" (counted, as before) when some k of its (id, seq, n) has no post at all.
+    Each upload takes its name, version, key and arrival from the earliest post among its own parts, and is ordered by
+    seq, then by that post. Its id for the sales ledger is seq and the CRC-32 of its bytes, so two uploads that share
+    a key have different ids and a resend has the same one."""
+    groups = {}
+    for i, row in enumerate(rows):
         if len(row) < 2:
             continue
         try:
@@ -258,26 +294,58 @@ def payloads(rows, block, now):
                 drop("bad signature"); continue             # a v3 post that doesn't verify against its own key is junk
         try: arr = int(datetime.datetime.fromisoformat(str(row[0]).replace("Z", "+00:00")).timestamp())   # when the server received it
         except Exception: arr = 0
-        p = parts.setdefault((sid, seq), {"n": n, "nm": m.get("nm") or m.get("ign"), "v": m.get("v"), "k": {}, "reg": reg, "raw_ver": str(m.get("ver") or ""), "arr": arr,
-                                          "ver": str(m.get("ver") or "")[:24] if re.fullmatch(r"[0-9.]{4,24}", str(m.get("ver") or "")) else ""})
-        if p["reg"] != reg:
+        g = groups.setdefault((sid, seq), {"reg": reg, "n": {}})
+        if g["reg"] != reg:
             continue
-        p["k"][k] = z
+        g["n"].setdefault(n, {}).setdefault(k, {}).setdefault(z, {
+            "i": i, "nm": m.get("nm") or m.get("ign"), "v": m.get("v"), "reg": reg, "raw_ver": str(m.get("ver") or ""), "arr": arr,
+            "ver": str(m.get("ver") or "")[:24] if re.fullmatch(r"[0-9.]{4,24}", str(m.get("ver") or "")) else ""})
+
+    def combos(cands):
+        total = 1
+        for c in cands: total *= len(c)
+        if total > 256:
+            for x in range(max(len(c) for c in cands)): yield [c[min(x, len(c) - 1)] for c in cands]
+            return
+        idx = [0] * len(cands)
+        while True:
+            yield [c[j] for c, j in zip(cands, idx)]
+            d = len(idx) - 1
+            while d >= 0 and idx[d] == len(cands[d]) - 1: idx[d] = 0; d -= 1
+            if d < 0: return
+            idx[d] += 1
+
+    found = []
+    for (sid, seq), g in groups.items():
+        for n, ks in g["n"].items():
+            if len(ks) != n:
+                drop("incomplete upload"); continue
+            cands = [list(ks[k].items()) for k in range(n)]
+            shared = any(len(c) > 1 for c in cands)     # two uploads under one key: only whole ones count
+            seen = set()
+            for pick in combos(cands):
+                try:
+                    blob = base64.b64decode("".join(z for z, _ in pick))
+                    if shared:
+                        d = zlib.decompressobj(); raw = d.decompress(blob, 8_000_001)
+                        if not d.eof or d.unused_data or d.unconsumed_tail: continue
+                    else:
+                        raw = zlib.decompress(blob, bufsize=1 << 20)
+                    if len(raw) > 8_000_000:
+                        continue
+                    docs = json.loads(raw)
+                except Exception:
+                    continue
+                if blob in seen: continue
+                seen.add(blob)
+                p = min((meta for _, meta in pick), key=lambda meta: meta["i"])
+                if isinstance(docs, list): found.append((seq, p["i"], sid, p, docs, blob))
     out = []
-    for (sid, seq), p in sorted(parts.items(), key=lambda x: x[0][1]):
-        if len(p["k"]) != p["n"]:
-            drop("incomplete upload"); continue
-        try:
-            raw = zlib.decompress(base64.b64decode("".join(p["k"][i] for i in range(p["n"]))), bufsize=1 << 20)
-            if len(raw) > 8_000_000:
-                continue
-            docs = json.loads(raw)
-        except Exception:
-            continue
-        if isinstance(docs, list):
-            if p.get("raw_ver") == "simple.1": SIMPLE1_FIXED[0] += simple1_fix(docs); SIMPLE1_SIDS.add(sid)
-            if str(p.get("raw_ver") or "").startswith("simple."): slots_fix(docs)
-            out.append((sid, p["nm"], p["v"], docs, p["reg"], p["ver"], p.get("arr") or 0))
+    for seq, _, sid, p, docs, blob in sorted(found, key=lambda x: (x[0], x[1])):
+        if p.get("raw_ver") == "simple.1": SIMPLE1_FIXED[0] += simple1_fix(docs); SIMPLE1_SIDS.add(sid)
+        if str(p.get("raw_ver") or "").startswith("simple."): slots_fix(docs)
+        # last: the upload's id for the sales ledger (tools/salesledger/hook.py): its seq and a CRC-32 of its bytes
+        out.append((sid, p["nm"], p["v"], docs, p["reg"], p["ver"], p.get("arr") or 0, seq << 32 | zlib.crc32(blob)))
     return out
 
 
@@ -309,6 +377,8 @@ def merge(state, rows, block=()):
         if not ids[h].get("nm") and h in NAMES:
             ids[h]["nm"] = NAMES[h]
     got = payloads(rows, block, now)
+    try: ledger = sales_ledger.from_env(now) if sales_ledger else None   # None (does nothing) unless the job sets
+    except Exception: ledger = None       # SALES_LEDGER_DIR and SALES_LEDGER_SALT; it catches its own errors after this
     # once: stored rows with blank slot stats (see blank_slots) lose them; new posts are cleaned as they're read
     if not state.get("slots0_cleaned"):
         n = 0
@@ -333,8 +403,8 @@ def merge(state, rows, block=()):
         for me in ids.values(): me.pop("trim", None)
         state["sales_first"] = int(now)
     before = {}   # (scanner, day copy) -> {row key: the row as it stood before this pass}, for rows this pass rewrote
-    for sid, nm, v, docs, reg, ver, arr in got:
-        h = hid(sid)
+    for sid, nm, v, docs, reg, ver, arr, *up in got:
+        h, up = hid(sid), (up[0] if up else None)
         me = ids.setdefault(h, {"nm": "", "docs": {}, "h": 1})
         # the first key a watcher registers is pinned; a post under this id with another key, or with none once
         # a key is pinned, is someone else and is dropped. Without INBOX_KEY nothing can be pinned or checked.
@@ -387,7 +457,9 @@ def merge(state, rows, block=()):
                 ik = ident(c)
                 old = doc["rows"].get(ik)
                 if old is None and len(doc["rows"]) >= HARD_ROWS_DOC:
-                    drop("day cap: " + h[:4]); continue
+                    drop("day cap: " + h[:4])
+                    if ledger: ledger.see(h, arr, dict(c, fs=now, **({"ss": now} if c.get("so") else {})), now, up)
+                    continue
                 # when the pump first saw this listing, and first saw it sold: a claimed time earlier than that is
                 # a watcher's word, and credits trust the pump's clock over it
                 c["fs"] = (old or {}).get("fs") or now
@@ -400,6 +472,7 @@ def merge(state, rows, block=()):
                     if c.get("so"): c["ss"] = min(c["ss"], arr)
                 elif old and old.get("ss"):
                     c["ss"] = old["ss"]
+                if ledger: ledger.see(h, arr, c, now, up)   # every sale reaches the ledger before trim_day can cut the day
                 if old is None or c.get("t", 0) >= old.get("t", 0):
                     if old != c: before.setdefault((h, key), {}).setdefault(ik, old)
                     doc["rows"][ik] = c
@@ -437,6 +510,7 @@ def merge(state, rows, block=()):
         for k, n in DROPS.items(): dd[k] = dd.get(k, 0) + n
         DROPS.clear()
     for day in [d for d in state.get("drops", {}) if d < cutoff]: del state["drops"][day]
+    if ledger: ledger.finish(now)
     # forget old days and blocked watchers
     for sid in list(ids):
         if sid in block:

@@ -319,5 +319,75 @@
   "test_on_main": false,
   "pr": null,
   "status": "no test yet"
+ },
+ {
+  "id": "C7-HELD-PUBLIC-CLOCK",
+  "cycle": 7,
+  "description": "tests/held-public.py re-reads the clock for each of its four board builds; base sales sit at whole-hour offsets (some at -600 s), so builds that straddle hh:00 or hh:10 UTC put a sale in another hour/day in one run and the with/without comparison fails for a reason unrelated to held listings (seen on PR 977: daily average 10070 vs 10100). Fix: compare the base rows' hour/day buckets of the first and last build and rebuild once; a second straddle exits 2 (not run).",
+  "where": "tests/held-public.py",
+  "test": "tests/held-public.py",
+  "test_on_main": true,
+  "pr": null,
+  "status": "fixed in this change (test's own clock)"
+ },
+ {
+  "cycle": 7,
+  "where": "assets/board.js",
+  "test": "tests/crash-watch.cjs",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "id": "C7-CRASH-TABS",
+  "description": "Crash watch shared one localStorage start mark across tabs: a second board tab opened while the first was still loading (1-3 s for a returning visitor, ~27 s on a slow line) reported #crash:desktop with no crash. Dec 20 watchdog '2 crashed (2 desktop)'. Reproduced 3/3; check second-tab-while-first-loads-is-not-a-crash."
+ },
+ {
+  "cycle": 7,
+  "where": "assets/board.js (stats popup footer, scrollSplit)",
+  "test": "tests/crash-watch.cjs",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "id": "C7-GTIP-PASSED",
+  "description": "Stats popup threw 'Cannot read properties of null (reading 0)' (board.min.js:1:219268) when no read stat of a copy could be explained: scrollSplit returns ok with passed null. Live visitor report Dec 20; Blue Moon on live and market-a. Predates Cycle 7."
+ },
+ {
+  "cycle": 7,
+  "where": "assets/board.js (unhandledrejection reporter)",
+  "test": "tests/crash-watch.cjs",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "id": "C7-FADE-JSERR",
+  "description": "Browser's own page fade (nav.css @view-transition) rejecting with 'Transition was skipped/aborted' was reported as a board script error (#jserr). Not an app failure; real rejections still reported (check real-rejection-is-still-a-script-error)."
+ },
+ {
+  "cycle": 7,
+  "where": "tests/fixture-names.py (base of the public-code name ratchet)",
+  "test": "tests/fixture-names.py",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "id": "C7-SCHED-NAMEGUARD-BASE",
+  "description": "First scheduled Smoke (Dec 20 2026, ~9:29 AM ET) failed the name guard with 'HEAD~1 not a valid object name': a scheduled run has no push 'before', and the --depth=2 fetch of the tip left no readable base, with no reason shown. No real name was found (0 hits in 185 test files). Now the first parent is read from the commit itself and fetched alone (3 tries), and git's error is shown if the base still cannot be read (still a FAIL, never a pass)."
+ },
+ {
+  "cycle": 7,
+  "where": "tests/xsurface/xsurface-faults.py (copy of the site used for planted faults)",
+  "test": "tests/xsurface/xsurface-faults.py",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "id": "C7-QAFAULTS-REGISTRY",
+  "description": "First weekly qa-faults run (Dec 20 2026) stopped before any planted fault: the unchanged copy failed 'could not answer data/equip-registry.json' because the copy left out the files PR 969 added (registry and assets/equip-*.js). The copy now carries them; the unchanged copy passes and planted faults are judged again."
+ },
+ {
+  "cycle": 7,
+  "where": ".github/workflows/smoke.yml (smoke job time limit)",
+  "test": ".github/workflows/smoke.yml",
+  "test_on_main": false,
+  "pr": null,
+  "status": "fixed in this PR (no test change)",
+  "id": "C7-SMOKE-TIME-LIMIT",
+  "description": "The smoke job grew to 22-25 minutes (tools/smoke.cjs ~6 min, world switch ~3.5 min, sales ledger ~1.5 min) against a 25-minute limit; PR 985's run was cancelled at 25m08s by the limit alone. Limit raised to 35 minutes; no step removed, skipped or loosened."
  }
 ]

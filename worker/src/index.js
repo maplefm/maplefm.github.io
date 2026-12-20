@@ -21,6 +21,7 @@ import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memb
 import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
+import { shownName } from "./names.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
 import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId, channelByName, chPost } from "./market.js";
@@ -631,8 +632,8 @@ const SIMPLE_STATS = { watk: "ATT", att: "ATT", matk: "MATT", matt: "MATT", wdef
   int: "INT", luk: "LUK", upgrade_slots: "SLOTS", slots: "SLOTS", upgrade_count: "UP", up: "UP",
   crit_rate: "CRIT", crit: "CRIT", crit_damage: "CRITDMG", crit_dmg: "CRITDMG" };   // crit as the board reads it (itemdb critRate, critDamage)
 let SIMPLE_IDS = null, simpleIdsAt = 0;
-// the name a partner feed shows under on the site, by its tag, whatever it sends as "source" (owner's call, Nov 28 2026)
-const SHOW_AS = { "7dae": "Partner" };
+// the name a partner feed shows under on the site, whatever it sends as "source" (owner's call, Nov 28 2026), and nobody
+// else under the partner's names: worker/src/names.js (Dec 20 2026, P8: no install tag in this public code)
 // ---------------------------------------------------------------- typical price lookup (owner's request, Nov 28 2026)
 // For a scanner deciding whether a listing is a mega deal: the board's typical price by item name or game id.
 //   GET  /prices/typical?name=Work%20Gloves      or ?id=1082000        -> { world, name, typical, updated, basis, equip }
@@ -972,10 +973,10 @@ async function inboxSimple(req, env) {
   for (let i = 0; i < z.length; i += 24000) parts.push(z.slice(i, i + 24000));
   if (parts.length > 8) return json({ error: "too many items in one post, split it" }, 413);
   const sid = SID, seq = Date.now();
-  const myTag = (await sha256hex("fm-inbox:" + sid)).slice(0, 4);
+  const myHid = (await sha256hex("fm-inbox:" + sid)).slice(0, 16), shown = await shownName(b.source, myHid, sha256hex);
   const blocked = await blockedIds(env);
   for (let k = 0; k < parts.length; k++) {
-    const m = { v: 3, id: sid, nm: SHOW_AS[myTag] || b.source, ign: "", ver: "simple.2", seq, k, n: parts.length, z: parts[k],
+    const m = { v: 3, id: sid, nm: shown, ign: "", ver: "simple.2", seq, k, n: parts.length, z: parts[k],
       sig: await hmacHexKey(key, [sid, seq, k, parts.length, parts[k]].join("|")), reg: key };
     // what the post said about stats, for the admin feed (unsigned): items sent with a stats object, stat names not read, popups dropped as blank
     const sd = ["stats_sent:" + b.items.filter((it) => it && it.stats != null).length, shopX != null ? "xy:" + shopX + "," + shopY : "xy:" + (b.x === undefined ? "none" : typeof b.x)].concat(shopIgn.slice(0, 2).map((x) => "shop?" + x.slice(0, 18))).concat(blankStats ? ["stats_blank:" + blankStats] : [], ctl ? ["ctl:" + ctl] : [], [...new Set(notes.flatMap((x) => x.stats_ignored))].slice(0, 6).map((x) => "stat?" + String(x).slice(0, 18)));
@@ -1473,7 +1474,7 @@ async function publicFast(env, world) {
   world = world === "Zenith" ? "Zenith" : "Windia";
   const c = FAST_PUB[world];
   if (!c || Date.now() - c.at > 10e3) {
-    const docs = ((await fastDocs(env, world)).docs || []).filter((d) => d && d.src === "watcher-shop");
+    const docs = ((await fastDocs(env, world, { publicKeys: true })).docs || []).filter((d) => d && d.src === "watcher-shop");   // no install tag for visitors (Dec 20 2026)
     holdDeals(docs, await holdPrices(env, world).catch(() => ({})));
     FAST_PUB[world] = { at: Date.now(), body: JSON.stringify({ at: Date.now(), docs: docs.filter((d) => d.rows && d.rows.length) }) };
   }
@@ -2745,7 +2746,7 @@ async function redditReply(env, p) {
     if (found.some((f) => f.includes(n))) continue;
     found.push(n); if (found.length >= 2) break;
   }
-  const k = (v) => (v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1).replace(/\.0$/, "") + "M" : v >= 1000 ? Math.round(v / 1000) + "K" : String(Math.round(v)));
+  const k = (n) => { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); const t = (s) => (s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, "")); return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); };
   // roll prices live in the members' summary: rt = sold typical per "roll|slots", ra = cheapest listed per roll
   const vault = found.length ? await vaultJSON(env, "data/summary.json", 600).catch(() => null) : null;
   const vrows = {}; for (const r of (vault && vault.rows) || []) if (r && r.item) vrows[r.item.toLowerCase()] = r;
@@ -3102,7 +3103,7 @@ async function partnerMarket(env) {
   if (!rep || rep.day !== day || !rep.market) return;
   const idb = await fetch(LIVE + "itemdb.json", { cf: { cacheTtl: 3600, cacheEverything: true } }).then((r) => r.json()).catch(() => null);
   const ids = {}; for (const r of (idb && idb.items) || []) ids[String(r[0]).toLowerCase()] = r[1];
-  const k = (v) => (v >= 1e9 ? (v / 1e9).toFixed(1) + "B" : v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1).replace(/\.0$/, "") + "M" : v >= 1000 ? Math.round(v / 1000) + "K" : String(Math.round(v || 0)));
+  const k = (n) => { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); const t = (s) => (s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, "")); return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); };
   const pct = (x) => (x >= 0 ? "+" : "") + (Math.abs(x) <= 5 ? x * 100 : x).toFixed(1).replace(/\.0$/, "") + "%";
   const real = (x) => x && x.item && (x.seen || 0) >= 5 && Math.max(x.price || 0, x.was || 0) >= 5000;
   const g = (rep.gainers || []).filter(real).slice(0, 4), l = (rep.losers || []).filter(real).slice(0, 4);

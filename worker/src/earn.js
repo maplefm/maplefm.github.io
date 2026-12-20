@@ -31,7 +31,7 @@ export const CLAIM_TEXT = {
   welcome: (c) => `You're set up to earn on Club FM. Today 100 credits pays ${fmtM(c.per100)} mesos, and your pay arrives here every Friday to claim in one tap. Hovering equips so their stats are read pays the most.`,
 };
 const USUAL = [["morning", "Mornings"], ["afternoon", "Afternoons"], ["evening", "Evenings"], ["late", "Late nights"], ["weekend", "Weekends"]];
-export function fmtM(n) { n = Math.round(Number(n) || 0); return n >= 1e6 ? (Math.round(n / 1e4) / 100) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n.toLocaleString("en-US"); }
+export function fmtM(n) { n = Number(n) || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); const t = (s) => (s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, "")); return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); }
 const nowS = () => Math.floor(Date.now() / 1000);
 const WORLDS = ["Windia", "Zenith"];
 
