@@ -65,9 +65,10 @@
   "description": "Work Gloves 9-15 ATT hidden from Price by stat and stat search: squeeze(list,3) merges grades and copies over 4x the merged middle are set aside (K1/K2).",
   "where": "assets/board.js squeeze()/finish()",
   "test": "tests/xsurface/xsurface.mjs",
-  "test_on_main": false,
+  "test_on_main": true,
   "pr": 965,
-  "status": "known open (known.json)"
+  "status": "guarded on main",
+  "note": "fixed by PR 969 (Stage C, Dec 19); xsurface.mjs check counted again (removed from known.json)"
  },
  {
   "id": "C5-SPOT-1000X",
@@ -105,9 +106,10 @@
   "description": "Price formatter dropped meaningful trailing zeros (100,000,000 shown as 1M). Prototype only; production fmt()/short() checked clean over the full range.",
   "where": "proto equip-model.js fmt(); assets/board.js fmt()/short()",
   "test": "tests/xsurface/formatters.cjs",
-  "test_on_main": false,
+  "test_on_main": true,
   "pr": 965,
-  "status": "guarded in PR 965"
+  "status": "guarded on main",
+  "note": "report-only step in Smoke (Cycle 7)"
  },
  {
   "id": "C6-A-LABELS",
@@ -115,9 +117,9 @@
   "description": "Price labels and typed price filters: one formatting rule everywhere, typed values kept as typed (follow-up to finding A).",
   "where": "assets/board.js price labels",
   "test": "tests/price-format-audit.cjs",
-  "test_on_main": false,
+  "test_on_main": true,
   "pr": 964,
-  "status": "guarded in PR 964"
+  "status": "test on main, not in a workflow"
  },
  {
   "id": "C6-B",
@@ -145,9 +147,10 @@
   "description": "Unknown attack on a partial read became 0 ATT.",
   "where": "proto equip-model.js; assets/equip-view.js; registry classify()",
   "test": "tests/equip-view-rc.cjs",
-  "test_on_main": false,
+  "test_on_main": true,
   "pr": 969,
-  "status": "guarded in PR 969"
+  "status": "guarded on main",
+  "note": "PR 969 merged; tests/equip-view-rc.cjs runs report-only in Smoke"
  },
  {
   "id": "C6-E",
@@ -165,9 +168,10 @@
   "description": "Equal ATT with different slots left grouped as one 'exact' comparison.",
   "where": "proto fallback calculator; assets/equip-view.js",
   "test": "tests/equip-view-rc.cjs",
-  "test_on_main": false,
+  "test_on_main": true,
   "pr": 969,
-  "status": "guarded in PR 969"
+  "status": "guarded on main",
+  "note": "PR 969 merged; tests/equip-view-rc.cjs runs report-only in Smoke"
  },
  {
   "id": "C6-X7C",
@@ -175,9 +179,10 @@
   "description": "Board data-load rule nulls stats when glove ATT is over 3 per used slot, but Chaos scrolls give +4, so real 16-20 ATT (26-40 MATT) gloves lose their stats and pricing.",
   "where": "assets/board.js (~3131)",
   "test": "tests/xsurface/xsurface.mjs",
-  "test_on_main": false,
+  "test_on_main": true,
   "pr": 965,
-  "status": "known open (known.json)"
+  "status": "guarded on main",
+  "note": "fixed by PR 969 (Stage C, Dec 19); xsurface.mjs check counted again (removed from known.json)"
  },
  {
   "id": "C6-X7C-RC",
@@ -185,9 +190,9 @@
   "description": "Release-candidate form of the same load rule checked against the verified scroll table.",
   "where": "assets/board.js (RC)",
   "test": "tests/board-load-setaside-rc.cjs",
-  "test_on_main": false,
+  "test_on_main": true,
   "pr": 969,
-  "status": "guarded in PR 969"
+  "status": "test on main, not in a workflow"
  },
  {
   "id": "C6-SELLER-NORM",
@@ -217,7 +222,7 @@
   "test": "tests/fixture-names.py",
   "test_on_main": true,
   "pr": 973,
-  "status": "guarded in PR 973"
+  "status": "guarded on main"
  },
  {
   "id": "C6-P7",
@@ -225,9 +230,9 @@
   "description": "A real off-ladder install tag left in public board.js.",
   "where": "assets/board.js OFF_LADDER",
   "test": "tests/off-ladder.cjs",
-  "test_on_main": false,
+  "test_on_main": true,
   "pr": 973,
-  "status": "guarded in PR 973"
+  "status": "guarded on main"
  },
  {
   "id": "C6-ISLAND-UX-FLAKE",
@@ -244,40 +249,44 @@
   "cycle": 7,
   "description": "Ledger hook skips arrivals at or before a per-scanner arrival-time mark, so distinct same-second and late arrivals are dropped.",
   "where": "tools/salesledger/hook.py PumpHook.see()",
-  "test": null,
+  "test": "tools/salesledger/tests/test_hook.py",
   "test_on_main": false,
   "pr": 967,
-  "status": "no test yet"
+  "status": "guarded in PR 967",
+  "note": "fixed at 967 fcd5e3fd7b; thread 02 repro_G 9/9 (old head 2 of 4 lost)"
  },
  {
   "id": "C7-H",
   "cycle": 7,
   "description": "Sale count depends on arrival order (sold, relisted, sold again gives 2 in order, 1 otherwise).",
   "where": "tools/salesledger/ledger.py, hook.py",
-  "test": null,
+  "test": "tools/salesledger/tests/test_order.py",
   "test_on_main": false,
   "pr": 966,
-  "status": "no test yet"
+  "status": "guarded in PR 966",
+  "note": "fixed at 966 7f6c0f5563 / 967 fcd5e3fd7b; thread 02 repro_H all orders, 200/200 random sequences, Q and X ok"
  },
  {
   "id": "C7-I",
   "cycle": 7,
   "description": "Scan vault skips a day when the record count is unchanged (corrected sold marker lost; deleted file not recreated); completeness may check the wrong index.",
   "where": "tools/scanvault.py save_sightings()",
-  "test": null,
+  "test": "tests/scanvault-findingI.py",
   "test_on_main": false,
   "pr": 968,
-  "status": "no test yet"
+  "status": "guarded in PR 968",
+  "note": "fixed at 968 1e9522498f; thread 02 repro_I 13/13 (old head 9 of 13 FAIL)"
  },
  {
   "id": "C7-J",
   "cycle": 7,
   "description": "Public exact-stat export drops slot distinctions; the card shows a pooled 30.5M as an exact estimate.",
   "where": "tools/equipprice/public.py; assets/equip-view.js",
-  "test": null,
-  "test_on_main": false,
+  "test": "tests/finding-j/card-scenarios.cjs",
+  "test_on_main": true,
   "pr": 960,
-  "status": "no test yet"
+  "status": "guarded on main",
+  "note": "card side fixed by PR 969 (thread 08); engine side (PR 960 22b5924bd8) verified with thread 02 repro_J 53/53 when the engine uses the card registry; card-scenarios runs report-only in Smoke"
  },
  {
   "id": "C7-K",
@@ -287,16 +296,38 @@
   "test": null,
   "test_on_main": false,
   "pr": 971,
-  "status": "no test yet"
+  "status": "fixed, verified (no standing test)",
+  "note": "combined candidate f1bb839a5d ran every suite (thread 02, Dec 19); merged 964 -> 965 -> 969 with a main recheck between; Smoke on main runs every suite after each merge"
  },
  {
   "id": "C7-REUSED-KEY",
   "cycle": 7,
   "description": "Intake keeps only the last upload when a scanner reuses an upload key (id, seq) with new content: 258 sold rows lost Dec 4-19 (found by the M9 check).",
   "where": "tools/inbox.py payloads()",
+  "test": "tests/inbox-reused-seq.py",
+  "test_on_main": false,
+  "pr": 977,
+  "status": "guarded in PR 977",
+  "note": "fixed at 977 5d354094ed; two uploads sharing (id, seq) both read, exact resend once"
+ },
+ {
+  "id": "C7-SMOOTH-UX-FLAKE",
+  "cycle": 7,
+  "description": "tests/smooth-ux.cjs crashed (scrollIntoViewIfNeeded: element is not attached to the DOM, line 78) in Smoke stability on main 325daa0214; passed on re-run. A crash is not a measurement: the check should re-find the row instead of crashing.",
+  "where": "tests/smooth-ux.cjs:78",
   "test": null,
   "test_on_main": false,
   "pr": null,
   "status": "no test yet"
+ },
+ {
+  "id": "C7-HELD-PUBLIC-CLOCK",
+  "cycle": 7,
+  "description": "tests/held-public.py re-reads the clock for each of its four board builds; base sales sit at whole-hour offsets (some at -600 s), so builds that straddle hh:00 or hh:10 UTC put a sale in another hour/day in one run and the with/without comparison fails for a reason unrelated to held listings (seen on PR 977: daily average 10070 vs 10100). Fix: compare the base rows' hour/day buckets of the first and last build and rebuild once; a second straddle exits 2 (not run).",
+  "where": "tests/held-public.py",
+  "test": "tests/held-public.py",
+  "test_on_main": true,
+  "pr": null,
+  "status": "fixed in this change (test's own clock)"
  }
 ]

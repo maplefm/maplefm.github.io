@@ -18,6 +18,13 @@ env:
   INBOX_KEY: ${{ secrets.INBOX_KEY }}
   INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
   ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+  # sales ledger, OBSERVING ONLY (owner-approved Stage B, Development Cycle 7): every sale sighting kept in the private
+  # archive (data/ledger; finished days also reach R2 through r2copy.py). Nothing public reads it. Seller hashes use a salt
+  # derived from INBOX_KEY (no new secret). Off at the next pass: commit tools/salesledger/OFF on main; for good: remove these lines.
+  SALES_LEDGER_DIR: /tmp/arch/data/ledger
+  SALES_LEDGER_CACHE: /tmp/ledger-cache
+  SALES_LEDGER_SALT: derive
+  SALES_LEDGER_PASS_SECONDS: "20"
 concurrency:
   group: pump
   cancel-in-progress: false

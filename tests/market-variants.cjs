@@ -48,7 +48,7 @@ const card = async (p, name) => {
   const b = fx.attach(await pw.chromium.launch()), ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" })); await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' })); await local(ctx);
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  await p.goto("https://maplefm.gg/", { waitUntil: "load" }); await p.waitForFunction((n) => window.fmD && window.fmD() && !window.fmD().snap && !window.fmD().preview && window.fmD().byName[n], SINGLE, { timeout: 90000 });
+  await p.goto("https://maplefm.gg/?equip=old", { waitUntil: "load" }); await p.waitForFunction((n) => window.fmD && window.fmD() && !window.fmD().snap && !window.fmD().preview && window.fmD().byName[n], SINGLE, { timeout: 90000 });
   const fresh = await p.evaluate(() => ({ items: window.fmD().list.length, snap: !!window.fmD().snap, names: window.fmD().list.map((i) => i.item) }));
   const out = {}; for (const n of [EMPTY, SINGLE, MULTI, LARGE, BARE, EXPIRED, ZONLY, QTY, OLDER, OLDFRESH]) out[n] = await card(p, n);
   // Stage 4: the same cards again after the page refreshes its data, to see the card and the board still agree
@@ -61,7 +61,7 @@ const card = async (p, name) => {
   const boxes = await p.evaluate(() => [...document.querySelectorAll("#ip .pbstat .pbx")].map((b) => b.innerText.replace(/\s+/g, " ").trim()));
   // the other world
   const zp = await ctx.newPage(); zp.on("pageerror", (e) => errs.push("zenith: " + e.message));
-  await zp.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" }); await zp.waitForFunction((n) => window.fmD && window.fmD() && !window.fmD().snap && !window.fmD().preview && window.fmD().byName[n], ZONLY, { timeout: 90000 }).catch(() => {});
+  await zp.goto("https://maplefm.gg/?w=zenith&equip=old", { waitUntil: "load" }); await zp.waitForFunction((n) => window.fmD && window.fmD() && !window.fmD().snap && !window.fmD().preview && window.fmD().byName[n], ZONLY, { timeout: 90000 }).catch(() => {});
   const zen = await card(zp, ZONLY), zenNames = await zp.evaluate(() => window.fmD().list.map((i) => i.item)); await zp.close();
 
   const E = out[EMPTY], S = out[SINGLE], M = out[MULTI], L = out[LARGE], B = out[BARE], X = out[EXPIRED], Z = out[ZONLY];
