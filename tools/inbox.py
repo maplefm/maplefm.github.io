@@ -24,7 +24,9 @@ CREW = {"maya", "jack", "matt", "jimmy", "streams", "guest"}
 FEED_NAMES = {"partner", "violetscanner"}
 SHOW_AS = {"c68cd4de8b5f0b8bc6d689d3fa0dd29aa76f7dba0a0e7180437bc78d50935b32": "Partner"}
 KEEP_DAYS = 14
-HV_KEYS = {"rest", "brief", "panel", "nopanel", "busy", "shots", "read", "unread", "matched", "nomatch", "got", "nostats", "cut"}
+HV_KEYS = {"rest", "brief", "panel", "nopanel", "busy", "shots", "read", "unread", "matched", "nomatch", "got", "nostats", "cut",
+           # FM Watcher 2026.12.21+ (Cycle 8): rests and cut-offs by shop row band, rests by game window height class
+           "rest_top", "rest_mid", "rest_bot", "cut_top", "cut_mid", "cut_bot", "g_s", "g_m", "g_l", "g_xl", "scrlow"}
 MAX_ROWS_DOC = 40000          # a full-time scanner reads over 20,000 shop rows a day (Zik, laclac); leave room
 HARD_ROWS_DOC = 600000        # while a day is being read, before trim_day picks what stays
 KEEP_EACH = (8, 8)            # of every item, this many newest open and newest sold copies always stay
@@ -442,7 +444,7 @@ def merge(state, rows, block=()):
             # hover counts for the day (watcher 2026.10.28+): cumulative, so keep the larger of each
             if isinstance(d.get("hv"), dict):
                 hvd = doc.setdefault("hv", {})
-                for k, n in list(d["hv"].items())[:16]:
+                for k, n in list(d["hv"].items())[:40]:
                     if k in HV_KEYS and isinstance(n, int) and 0 <= n <= 1000000: hvd[k] = max(hvd.get(k, 0), n)
             occ = {}
             for r in (d.get("rows") or [])[:MAX_ROWS_DOC]:
