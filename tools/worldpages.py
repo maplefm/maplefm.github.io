@@ -245,6 +245,14 @@ def build(world, guide, summary, notes, out):
     M, MOB, POTS = world["maps"], world["mobs"], world.get("pots", {})
     QS = guide.get("quests") or []; ITEMS = guide.get("items") or {}; IDS = guide.get("ids") or {}
     PRICE = {r["item"]: r["typ"] for r in (summary.get("rows") or []) if isinstance(r, dict) and r.get("item") and r.get("typ")}
+    # When the built prices are from: assets/fmprice.js swaps in today's when the page opens, and if it can't, the note
+    # says how old the built ones are instead of calling them today's (quest page incident, Dec 20 2026)
+    PRICE_AT = int(summary.get("at") or 0) if isinstance(summary.get("at"), (int, float)) else 0
+    def pnote():
+        if not PRICE_AT: return '<p class="note fpnote">FM prices change with the market; these are from when this page was built. Today\'s load when the page opens.</p>'
+        d = datetime.datetime.fromtimestamp(PRICE_AT / 1000, datetime.timezone.utc)
+        return (f'<p class="note fpnote" data-at="{PRICE_AT}">FM prices change with the market; these are from '
+                f'{d.strftime("%b")} {d.day}, {d.year}, when this page was built. Today\'s load when the page opens.</p>')
     # the same rule itempages.py uses, so every item link lands on a page that exists
     try: DBIDS = {r[0] for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "itemdb.json")))["items"]}
     except Exception: DBIDS = set(IDS)
@@ -716,7 +724,7 @@ def build(world, guide, summary, notes, out):
                     rows += '<div class="way"><small>Or make it</small>' + craft_line(nd) + '<div class="tk">' + "".join(tree_html(k) for k in nd["kids"]) + "</div></div>"
                 elif srcs(i): rows += '<div class="way"><small>Or get it</small>' + srcs(i) + "</div>"
                 rows += "</div></div>"
-            br_ = f'<h2>Bring</h2>{rows}<p class="note fpnote">FM prices change with the market; these are today\'s.</p>'
+            br_ = f'<h2>Bring</h2>{rows}' + pnote()
             if crafted:
                 br_ += ('<div class="basebox"><b>Everything to gather</b>' + "".join(f"<span>{ilink(n, c)}</span>" for n, c in sorted(acc["base"].items(), key=lambda x: -x[1]))
                       + (f"<div>{mzs(acc['fee'])} in crafting fees" + "".join(f" · catalyst {E(itempages.shown(n))} ×{c}" for n, c in acc["cat"].items()) + "</div>" if acc["fee"] or acc["cat"] else "") + "</div>")
@@ -728,7 +736,9 @@ def build(world, guide, summary, notes, out):
                   + "".join(f"<li>Skill: {E(n)}</li>" for n in q.get("skill") or [])
                   + ("<li>" + fmt(q["exp"]) + " EXP</li>" if q.get("exp") else "") + ("<li>" + mzf(q["meso"]) + "</li>" if q.get("meso") else "") + "</ul>")
         rv = sum(PRICE[i] * c for i, c in q.get("get") or [] if i in PRICE)
-        if rv: rw += f'<p data-fmtot="{E(json.dumps(q.get("get") or []))}">The item rewards sell for <b>{"about" if all(i in PRICE for i, _ in q.get("get") or []) else "at least"} <span class="mz">{meso(rv)}</span></b> on the Free Market today.</p>'
+        if rv: rw += f'<p data-fmtot="{E(json.dumps(q.get("get") or []))}">The item rewards sell for <b>{"about" if all(i in PRICE for i, _ in q.get("get") or []) else "at least"} <span class="mz">{meso(rv)}</span></b> on the Free Market.</p>'
+        # rewards with prices on a page with nothing to bring: the same freshness note the Bring list carries
+        if 'data-fmi=' in rw and 'fpnote' not in br_: rw += pnote()
         nx = nextq.get(q["id"], [])
         if nx: rw += "<h3>Opens next</h3><ul>" + "".join(f"<li>{qlink(x)} {('<small>· Lv ' + str(x['lv']) + '+</small>') if x['lv'] else ''}</li>" for x in nx) + "</ul>"
         br = next((x for x in (notes or {}).get("brackets") or [] if x["lo"] <= max(q["lv"], 1) < x["hi"]), None)
