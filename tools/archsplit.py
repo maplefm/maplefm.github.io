@@ -10,8 +10,13 @@ commit (the "seed") whose tree is exactly the old repository's last tree plus da
 so every tool that reads the working files keeps working unchanged, and every tool that reads history (stream copy,
 recovery, replay) follows "previous" back into the old repository.
 
-  python3 tools/archsplit.py seed OLD_DIR NEW_DIR PERIOD OLD_REPO_NAME   write the seed commit into NEW_DIR (an empty
-                                                                         repository) on branch live; pushes nothing
+  python3 tools/archsplit.py seed OLD_DIR NEW_DIR PERIOD OLD_REPO_NAME [SOURCE]
+                                                                         write the seed commit into NEW_DIR (an empty
+                                                                         repository) on branch live; pushes nothing.
+                                                                         SOURCE (a URL) is where the last tree's file
+                                                                         contents are fetched from, when OLD_DIR is a
+                                                                         clone without them (blob-filtered): only the
+                                                                         last commit's contents are fetched
   python3 tools/archsplit.py verify OLD_DIR NEW_DIR                      the seed holds the old last tree exactly, the
                                                                          old branch still ends where the seed says,
                                                                          and every old file reads the same in the new
@@ -51,7 +56,7 @@ def seed_commit(d):
     return roots[0] if len(roots) == 1 else None
 
 
-def seed(old, new, period, old_repo, now=None):
+def seed(old, new, period, old_repo, now=None, source=None):
     """write the seed commit into the empty repository new; returns its sha. old is only read."""
     if subprocess.run(["git", "-C", new, "rev-parse", "--verify", "-q", BRANCH], capture_output=True).returncode == 0:
         raise SystemExit("archsplit: %s already has a %s branch; a seed goes only into an empty repository" % (new, BRANCH))
@@ -61,7 +66,9 @@ def seed(old, new, period, old_repo, now=None):
     ln = {"schema": SCHEMA, "period": period, "at": int(now or time.time()),
           "previous": {"repo": old_repo, "branch": BRANCH, "head": h, "tree": tree, "commits": n}}
     # the old objects are copied in (nothing in old changes): the new repository must hold every blob of the last tree
-    git(new, "fetch", "-q", "--no-tags", "--depth=1", "file://" + os.path.abspath(old), "%s:refs/archsplit/old" % h)
+    git(new, "fetch", "-q", "--no-tags", "--depth=1", source or ("file://" + os.path.abspath(old)), "%s:refs/archsplit/old" % h)
+    if git(new, "rev-parse", "refs/archsplit/old^{tree}").decode().strip() != tree:
+        raise SystemExit("archsplit: the source's copy of %s does not have the old repository's last tree" % h[:12])
     idx = os.path.join(new, ".git", "archsplit-index")
     env = {"GIT_INDEX_FILE": idx}
     git(new, "read-tree", tree, env=env)
@@ -150,7 +157,7 @@ def log(dirs, paths, since=None, until=None):
 def main():
     a = sys.argv[1:]
     if a[:1] == ["seed"]:
-        print("seed commit: %s" % seed(a[1], a[2], a[3], a[4]))
+        print("seed commit: %s" % seed(a[1], a[2], a[3], a[4], source=a[5] if len(a) > 5 else None))
     elif a[:1] == ["verify"]:
         probs = verify(a[1], a[2])
         for p in probs: print("  problem: %s" % p)

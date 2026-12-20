@@ -112,6 +112,18 @@ ok("verify: a seed missing a file, or holding one the old tree lacks", any("miss
 p5 = A.verify(old, old)
 ok("verify: a repository with no lineage is not a seed", p5 and "no lineage" in p5[0], p5)
 
+# a blob-filtered clone of the old period (how the real archive is read) seeds from a source URL holding the contents
+thin = os.path.join(base, "thin"); subprocess.run(["git", "clone", "-q", "--bare", "--filter=blob:none", "-b", "live", "file://" + old, thin], check=True, capture_output=True)
+fromurl = os.path.join(base, "fromurl"); g(base, "init", "-q", "-b", "live", fromurl)
+A.seed(thin, fromurl, "2027", "maplefm/clubfm-archive-2026", source="file://" + old)
+p6 = A.verify(thin, fromurl)
+ok("seed from a source URL: a blob-filtered old clone gives a faithful seed", p6 == [] and A.lineage(fromurl)["previous"]["repo"] == "maplefm/clubfm-archive-2026", p6)
+other = os.path.join(base, "other"); g(base, "init", "-q", "-b", "live", other); commit(other, T0, 0)
+wrong = os.path.join(base, "wrong"); g(base, "init", "-q", "-b", "live", wrong)
+try: A.seed(thin, wrong, "2027", "x", source="file://" + other); took = True
+except (SystemExit, subprocess.CalledProcessError): took = False
+ok("seed from a source URL: a source without the old last commit is refused", not took and not subprocess.run(["git", "-C", wrong, "rev-parse", "-q", "--verify", "live"], capture_output=True).stdout)
+
 # recovery: the old period stays readable whole from its own repository
 rc = os.path.join(base, "recover"); subprocess.run(["git", "clone", "-q", "--mirror", "file://" + old, rc], check=True, capture_output=True)
 ok("recovery: a fresh clone of the old period has every commit the seed recorded", int(g(rc, "rev-list", "--count", ln["previous"]["head"])) == ln["previous"].get("commits"))
