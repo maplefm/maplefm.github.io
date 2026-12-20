@@ -1,9 +1,10 @@
 {
- "checked": "2026-12-20T00:03:51Z",
+ "checked": "2026-12-20T02:51:47Z",
  "shadow": true,
  "counts": {
-  "ok": 7,
-  "degraded": 3,
+  "ok": 5,
+  "late": 1,
+  "degraded": 4,
   "unverifiable": 3
  },
  "outcomes": [
@@ -14,10 +15,10 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-20T00:02:08Z",
+   "result_at": "2026-12-20T02:50:11Z",
    "age_h": 0.03,
    "evidence": {
-    "rows": 1909,
+    "rows": 1908,
     "newest_scan_h": 0.1
    },
    "intervention": false
@@ -28,9 +29,9 @@
    "evidence_from": "ranks.json",
    "fresh_within_h": 1,
    "stale_after_h": 3,
-   "verdict": "ok",
-   "result_at": "2026-12-20T00:01:09Z",
-   "age_h": 0.05,
+   "verdict": "late",
+   "result_at": "2026-12-20T01:30:53Z",
+   "age_h": 1.35,
    "evidence": {
     "scanners": 1074
    },
@@ -42,13 +43,20 @@
    "evidence_from": "watchdog.json",
    "fresh_within_h": 2,
    "stale_after_h": 4,
-   "verdict": "ok",
-   "result_at": "2026-12-19T23:40:17Z",
-   "age_h": 0.39,
+   "verdict": "degraded",
+   "result_at": "2026-12-20T02:18:31Z",
+   "age_h": 0.55,
    "evidence": {
     "checks": 31,
-    "failing": []
+    "failing": [
+     "Quest page",
+     "Visitors' browsers",
+     "Scanner health"
+    ]
    },
+   "degraded": "the watchdog ran and reports: Quest page, Visitors' browsers, Scanner health",
+   "degraded_since": null,
+   "degraded_days": null,
    "intervention": false
   },
   {
@@ -59,7 +67,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-19T11:20:01Z",
-   "age_h": 12.73,
+   "age_h": 15.53,
    "evidence": {
     "day": "2026-12-18",
     "sales": 9153,
@@ -75,7 +83,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-19T21:15:29Z",
-   "age_h": 2.81,
+   "age_h": 5.61,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -95,7 +103,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-19T15:11:39Z",
-   "age_h": 8.87,
+   "age_h": 11.67,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
@@ -117,7 +125,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-19T23:59:59Z",
-   "age_h": 0.06,
+   "age_h": 2.86,
    "evidence": {
     "urls": 2541,
     "newest": "2026-12-19"
@@ -131,7 +139,7 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-20T00:03:51Z",
+   "result_at": "2026-12-20T02:51:47Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
@@ -148,7 +156,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-19T21:12:09Z",
-   "age_h": 2.86,
+   "age_h": 5.66,
    "evidence": {
     "items": 7622,
     "started_by": "push",
@@ -163,13 +171,13 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-19T23:56:37Z",
-   "age_h": 0.12,
+   "result_at": "2026-12-20T02:45:56Z",
+   "age_h": 0.1,
    "evidence": {
     "last_note": "delivered",
-    "last_note_day": "2026-12-18",
-    "last_delivered_day": "2026-12-18",
-    "waiting": 7,
+    "last_note_day": "2026-12-19",
+    "last_delivered_day": "2026-12-19",
+    "waiting": 0,
     "held": 40
    },
    "degraded": "40 changes are held for the owner and will not post by themselves",
@@ -1198,6 +1206,22 @@
     "site-updates:note-status.json": "degraded",
     "weeklyrecap:weeklyrecap-status.json": "unverifiable"
    }
+  },
+  {
+   "at": "2026-12-20T02:51:47Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "late",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "unverifiable"
+   }
   }
  ],
  "changes": [
@@ -1452,6 +1476,18 @@
    "check": "pump:ranks.json",
    "from": "late",
    "to": "ok"
+  },
+  {
+   "at": "2026-12-20T02:51:47Z",
+   "check": "pump:ranks.json",
+   "from": "ok",
+   "to": "late"
+  },
+  {
+   "at": "2026-12-20T02:51:47Z",
+   "check": "watchdog:watchdog.json",
+   "from": "ok",
+   "to": "degraded"
   }
  ]
 }
