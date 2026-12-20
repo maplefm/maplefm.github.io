@@ -79,6 +79,25 @@ hd = list(hunt.docs(d, None))
 bys = {x.get("by") for x in hd}
 ok("chan_zen" not in bys and "chan_edge" not in bys and "chan_win" in bys, "hunt.py: Zenith channels' docs are not Windia's")
 
+# 4b. Discord's Windia deals, sales and records, and the coverage pulse, leave a Zenith channel out too
+import importlib
+os.environ.pop("DISCORD_WORLD", None)
+dsc = importlib.import_module("discord")
+ok(getattr(dsc, "__file__", "").startswith(os.path.join(ROOT, "tools")), "the site's own tools/discord.py is the one tested")
+sd = {d.get("by") for _, d in dsc.scan_docs(d) if d.get("by")}
+ok("chan_zen" not in sd and "chan_edge" not in sd and "chan_win" in sd, "discord.py: Zenith channels' shops are not Windia's deals or sales")
+import pulse
+def shopdoc(sellers, by):
+    return {"src": "stream-shop", "by": by, "at": "2026-12-20T00:00:00Z", "rows": [{"s": s, "i": "Synthetic Item", "p": 1000, "t": 1797000000, "r": "FM1", "c": 3} for s in sellers]}
+pd = tempfile.mkdtemp()
+json.dump([], open(os.path.join(pd, "inbox.json"), "w"))
+json.dump([shopdoc(Z[:3], "chan_zen"), shopdoc(W[:3], "chan_win")], open(os.path.join(pd, "streams.json"), "w"))
+shutil.copy(os.path.join(d, "stream-worlds.json"), os.path.join(pd, "stream-worlds.json"))
+pw = {x[2] for x in pulse.rows(pd)}
+ok("chan_win" in pw and "chan_zen" not in pw, "pulse.py: Windia's coverage leaves a Zenith channel out")
+ok(len({x[2] for x in pulse.rows(None, {"inbox.json": "[]", "streams.json": json.dumps([shopdoc(Z[:3], "chan_zen")])}, {"chan_zen"})}) == 0, "pulse.py history replay leaves it out too")
+shutil.rmtree(pd, ignore_errors=True)
+
 # 5. board.js: the same hash, and only stream docs of a Zenith channel are marked
 src = open(os.path.join(ROOT, "assets", "board.js"), encoding="utf-8").read()
 js = r"""

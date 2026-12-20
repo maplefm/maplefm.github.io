@@ -49,8 +49,18 @@ def _fm_room(r):
     return int(m.group(1)) if m and 1 <= int(m.group(1)) <= 30 else None
 
 
-def rows(data_dir, texts=None):
+def zenith_streams(data_dir):
+    """Twitch channels found playing Zenith (data/stream-worlds.json, tools/streamworld.py, Dec 20 2026): their shops
+    are Zenith's, never Windia's coverage."""
+    try:
+        z = json.load(open(os.path.join(data_dir, "stream-worlds.json"), encoding="utf-8")).get("zenith")
+        return {str(c) for c in z} if isinstance(z, list) else set()
+    except Exception: return set()
+
+
+def rows(data_dir, texts=None, zen=None):
     """(t, spot, who, seller, stream) for every shop row with a room and channel."""
+    if zen is None: zen = zenith_streams(data_dir) if data_dir else set()
     for f, stream in (("inbox.json", False), ("streams.json", True)):
         try: docs = json.loads(texts[f]) if texts is not None else json.load(open(os.path.join(data_dir, f), encoding="utf-8"))
         except Exception: continue
@@ -59,6 +69,7 @@ def rows(data_dir, texts=None):
             if not isinstance(d, dict): continue
             src = str(d.get("src") or "")
             if "chat" in src or (not stream and "shop" not in src): continue   # chat and megaphone posts are no shops
+            if stream and str(d.get("by") or "") in zen: continue             # a Twitch channel playing Zenith
             who = str((d.get("by") if stream else d.get("who")) or d.get("inbox") or "Guest")[:24]
             for r in d.get("rows") or []:
                 rm = fm_room(r.get("r")) if not r.get("ri") else None; ch = r.get("c")   # an inferred room was not read
@@ -138,6 +149,7 @@ def seed(repo, days, outp):
     import subprocess
     global OPEN_DAYS
     OPEN_DAYS = days + 2
+    zen = zenith_streams(os.path.join(repo, "data"))
     now = datetime.datetime.now(datetime.timezone.utc).timestamp()
     p = {"days": {}, "open": {}}
     done = set()
@@ -145,7 +157,7 @@ def seed(repo, days, outp):
         hs = subprocess.run(["git", "-C", repo, "log", f"--since={days + 1} days ago", "--format=%h", "--", "data/" + f], capture_output=True, text=True).stdout.split()
         for h in hs:
             txt = subprocess.run(["git", "-C", repo, "show", f"{h}:data/{f}"], capture_output=True).stdout
-            for x in rows(None, {f: txt}):
+            for x in rows(None, {f: txt}, zen):
                 if x in done: continue
                 done.add(x); add(p, *x, now)
         print("seed", f, len(hs), "versions", file=sys.stderr)
