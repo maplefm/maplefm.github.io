@@ -1,9 +1,8 @@
 {
- "checked": "2026-12-20T14:12:00Z",
+ "checked": "2026-12-20T16:24:58Z",
  "shadow": true,
  "counts": {
-  "ok": 5,
-  "late": 1,
+  "ok": 6,
   "degraded": 4,
   "unverifiable": 3
  },
@@ -15,10 +14,10 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-20T14:10:10Z",
+   "result_at": "2026-12-20T16:23:08Z",
    "age_h": 0.03,
    "evidence": {
-    "rows": 1907,
+    "rows": 1910,
     "newest_scan_h": 0.1
    },
    "intervention": false
@@ -29,9 +28,9 @@
    "evidence_from": "ranks.json",
    "fresh_within_h": 1,
    "stale_after_h": 3,
-   "verdict": "late",
-   "result_at": "2026-12-20T12:45:47Z",
-   "age_h": 1.44,
+   "verdict": "ok",
+   "result_at": "2026-12-20T16:01:57Z",
+   "age_h": 0.38,
    "evidence": {
     "scanners": 1077
    },
@@ -44,8 +43,8 @@
    "fresh_within_h": 2,
    "stale_after_h": 4,
    "verdict": "degraded",
-   "result_at": "2026-12-20T13:20:39Z",
-   "age_h": 0.86,
+   "result_at": "2026-12-20T15:31:08Z",
+   "age_h": 0.9,
    "evidence": {
     "checks": 31,
     "failing": [
@@ -65,7 +64,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-20T11:16:30Z",
-   "age_h": 2.93,
+   "age_h": 5.14,
    "evidence": {
     "day": "2026-12-19",
     "sales": 9960,
@@ -80,8 +79,8 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-19T21:15:29Z",
-   "age_h": 16.94,
+   "result_at": "2026-12-20T15:54:16Z",
+   "age_h": 0.51,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -100,15 +99,15 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-19T15:11:39Z",
-   "age_h": 23.01,
+   "result_at": "2026-12-20T15:27:08Z",
+   "age_h": 0.96,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
     "items": 1424,
     "quests": 390,
     "reason": "HTTP 522",
-    "builds_missed": 7
+    "builds_missed": 8
    },
    "degraded": "a source is down (HTTP 522): the 2026-11-29 guide is kept",
    "degraded_since": "2026-11-30",
@@ -122,11 +121,11 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-19T23:59:59Z",
-   "age_h": 14.2,
+   "result_at": "2026-12-20T16:24:58Z",
+   "age_h": 0.0,
    "evidence": {
-    "urls": 2541,
-    "newest": "2026-12-19"
+    "urls": 2538,
+    "newest": "2026-12-20"
    },
    "intervention": false
   },
@@ -137,7 +136,7 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-20T14:12:00Z",
+   "result_at": "2026-12-20T16:24:58Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
@@ -154,12 +153,12 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-20T09:23:48Z",
-   "age_h": 4.8,
+   "age_h": 7.02,
    "evidence": {
     "items": 7622,
     "started_by": "pump",
     "slot": "itemdb:2026-12-20",
-    "second_starts_stopped": 5
+    "second_starts_stopped": 6
    },
    "intervention": false
   },
@@ -171,7 +170,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-20T04:08:16Z",
-   "age_h": 10.06,
+   "age_h": 12.28,
    "evidence": {
     "last_note": "delivered",
     "last_note_day": "2026-12-19",
@@ -1317,6 +1316,22 @@
     "site-updates:note-status.json": "degraded",
     "weeklyrecap:weeklyrecap-status.json": "unverifiable"
    }
+  },
+  {
+   "at": "2026-12-20T16:24:58Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "unverifiable"
+   }
   }
  ],
  "changes": [
@@ -1607,6 +1622,12 @@
    "check": "pump:ranks.json",
    "from": "ok",
    "to": "late"
+  },
+  {
+   "at": "2026-12-20T16:24:58Z",
+   "check": "pump:ranks.json",
+   "from": "late",
+   "to": "ok"
   }
  ]
 }
