@@ -1,5 +1,5 @@
 {
- "at": 1797682840,
+ "at": 1797773248,
  "review": [
   {
    "id": 10103,
@@ -328,30 +328,6 @@
    },
    "channels": 1,
    "why": "fewer lines than the guide"
-  },
-  {
-   "id": 506140,
-   "n": "Grandfather's Vitamin Gummy",
-   "guide": {
-    "need": [
-     [
-      "Vitamin Gummy",
-      1
-     ]
-    ],
-    "kill": []
-   },
-   "stream": {
-    "need": [
-     [
-      "Vitamin Gummy",
-      4
-     ]
-    ],
-    "kill": []
-   },
-   "channels": 1,
-   "why": "same things, another count, one channel so far"
   },
   {
    "id": 80004,
