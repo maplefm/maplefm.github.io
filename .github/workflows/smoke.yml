@@ -75,6 +75,7 @@ jobs:
         run: |
           QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs
           python3 tests/watchdog-page-retry.py
+          python3 tests/watchdog-ledger-compare.py
       # Dec 18 2026: a character who has left Maple Island never gets an island map (ranking, static pages, quest route,
       # build guides, every sort on the training tab); a Beginner still there gets island maps only. Uses /tmp/world.json
       # from the step above. The fault run plants 4 breaks in a copy of the engine and each must be caught by name.
@@ -200,10 +201,11 @@ jobs:
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           python3 tests/scanvault-sightings.py && python3 tests/scanvault-findingI.py && python3 tests/scanvault-faults.py
-      - name: "Sales ledger: order-independent sales, upload checkpoints, safety wrapper, ledger vs vault, planted faults"
+      - name: "Sales ledger: order-independent sales, upload checkpoints, safety wrapper, ledger vs vault (finding L), planted faults"
         run: |
           python3 -m unittest discover -s tools/salesledger/tests -p 'test_*.py'
           python3 tools/salesledger/tests/faults.py
+          python3 tools/salesledger/tests/compare_faults.py
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
       - name: Quest facts confirmed in game
@@ -411,11 +413,15 @@ jobs:
           FIXTURE: market-a
         run: node tests/release/stage-c-demos.cjs
       # Dec 20 2026 incident (watchdog "2 crashed (2 desktop)"): new, so report only like the checks above (H10/M14).
-      - name: "Report only: crash watch (a second tab is not a crash, a killed tab is; page-fade noise; stats popup)"
+      # Cycle 8 finding N: a tab closed while busy is not a confirmed crash; a tab that comes back after dying is.
+      - name: "Report only: crash watch (second tab, busy close, same-tab crash, background tabs; page-fade noise; stats popup)"
         continue-on-error: true
         env:
           FIXTURE: market-a
         run: node tests/crash-watch.cjs
+      - name: "Report only: watchdog visitor check (confirmed crashes alert at 2, unconfirmed shown and alert at 3)"
+        continue-on-error: true
+        run: python3 tests/watchdog-visitors.py
   qa-faults:
     # Weekly (and by hand): planted-fault runs prove the report-only checks above still catch what they were built to
     # catch, each for the intended reason; a crash or a skipped check never counts as a catch. About 60 minutes.

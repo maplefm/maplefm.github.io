@@ -2177,11 +2177,18 @@
   // each visit leaves a start mark (localStorage) and takes it away once the board shows prices, or when it is left
   // on purpose. A visit that finds another visit's mark from the last 10 minutes asks whether that visit is still
   // running: it is when it answers on the "fm-boot" channel or its heartbeat (once a second while it loads) moves.
-  // Only a mark nobody keeps alive was a crash: it says so (#crash:phone or #crash:desktop), and the watchdog alerts
-  // the admins within 15 minutes when crashes show up. Script errors go up as #jserr.
-  // Dec 20 2026: the old single shared mark took a second board tab opened while the first was still loading (a few
-  // seconds for a returning visitor, ~30 s on a slow line) for a crash: every desktop "crash" reproduced that way.
-  var BOOT_DONE = false, BOOT_KEY = null, BOOT_HB = null;
+  // A mark nobody keeps alive ended without saying goodbye. Script errors go up as #jserr.
+  // Dec 20 2026: the old single shared mark took a second board tab opened while the first was still loading for a
+  // crash. Cycle 8 (finding N): a tab CLOSED while the page is busy for more than about half a second (startup on a
+  // slow computer) never gets its pagehide in Chromium, so it leaves a mark exactly like a crash. Reload and links
+  // still get pagehide; only closing loses it. What tells them apart is the tab: a crashed tab keeps its own tab
+  // storage (sessionStorage, checked in Chromium 158 after a renderer crash and reload), a closed tab is gone. So:
+  //   the same tab comes back to its own dead mark      -> #crash:<phone|desktop> (confirmed: the page died in front
+  //                                                        of the visitor; the watchdog alerts on two in 15 minutes)
+  //   another tab finds a dead mark                     -> #crash:<dev>-unconfirmed (a crash, or a close while busy)
+  //   the mark was left by a tab sitting in the background, or the browser says it discarded this tab -> not a crash
+  var BOOT_DONE = false, BOOT_KEY = null, BOOT_HB = null, BOOT_T = 0, BOOT_HID = false;
+  function bootWrite() { try { if (BOOT_KEY) localStorage.setItem(BOOT_KEY, JSON.stringify({ t: BOOT_T, hb: Date.now(), hid: BOOT_HID ? 1 : 0 })); } catch (e) {} }
   function bootClear() {
     if (BOOT_HB) { clearInterval(BOOT_HB); BOOT_HB = null; }
     try { if (BOOT_KEY) localStorage.removeItem(BOOT_KEY); } catch (e) {}
@@ -2191,17 +2198,21 @@
     if (ENGINE) return;
     var dev = LITE ? "phone" : "desktop";
     try {
-      var now = Date.now(), seen = {}, alive = {}, ks = [], bc = null;
+      var now = Date.now(), seen = {}, alive = {}, ks = [], bc = null, mine = null, discarded = false;
+      try { mine = sessionStorage.getItem("fm-boot-tab"); } catch (e) {}          // this tab's previous visit, if any
+      try { discarded = !!document.wasDiscarded; } catch (e) {}                    // the browser unloaded this tab itself
       localStorage.removeItem("fm-boot");                 // the old mark every tab shared (before Dec 20 2026)
       for (var i = 0; i < localStorage.length; i++) { var k0 = localStorage.key(i); if (k0 && k0.indexOf("fm-boot:") === 0) ks.push(k0); }
       ks.forEach(function (k) {
         var m = null; try { m = JSON.parse(localStorage.getItem(k)); } catch (e) {}
         if (!m || !(now - (m.t || 0) < 10 * 6e4)) { localStorage.removeItem(k); return; }   // too old to say anything
-        seen[k] = m.hb || m.t;
+        seen[k] = { hb: m.hb || m.t, hid: !!m.hid, rep: !!m.rep };
       });
-      BOOT_KEY = "fm-boot:" + now.toString(36) + Math.random().toString(36).slice(2, 8);
-      localStorage.setItem(BOOT_KEY, JSON.stringify({ t: now, hb: now }));
-      BOOT_HB = setInterval(function () { try { if (BOOT_KEY) localStorage.setItem(BOOT_KEY, JSON.stringify({ t: now, hb: Date.now() })); } catch (e) {} }, 1000);
+      BOOT_KEY = "fm-boot:" + now.toString(36) + Math.random().toString(36).slice(2, 8); BOOT_T = now;
+      BOOT_HID = document.visibilityState === "hidden"; bootWrite();
+      try { sessionStorage.setItem("fm-boot-tab", BOOT_KEY); } catch (e) {}
+      BOOT_HB = setInterval(bootWrite, 1000);
+      document.addEventListener("visibilitychange", function () { BOOT_HID = document.visibilityState === "hidden"; bootWrite(); });
       if (typeof BroadcastChannel === "function") {
         bc = new BroadcastChannel("fm-boot");
         bc.onmessage = function (e) { var d = (e && e.data) || {}; if (d.ping && BOOT_KEY) bc.postMessage({ alive: BOOT_KEY }); if (d.alive) alive[d.alive] = 1; };
@@ -2209,13 +2220,20 @@
       if (Object.keys(seen).length) {
         if (bc) bc.postMessage({ ping: 1 });
         setTimeout(function () {
-          var crashed = 0;
+          var same = 0, other = 0;
           Object.keys(seen).forEach(function (k) {
             var m = null; try { m = JSON.parse(localStorage.getItem(k)); } catch (e) {}
-            if (!m || alive[k] || (m.hb || m.t) > seen[k]) return;     // finished, left, or still loading in another tab
-            crashed++; try { localStorage.removeItem(k); } catch (e) {}    // reported once
+            if (!m || alive[k] || (m.hb || m.t) > seen[k].hb) return;  // finished, left, or still loading in another tab
+            if (k === mine) {
+              try { localStorage.removeItem(k); } catch (e) {}             // this tab's own: decided here, once
+              if (!discarded && !seen[k].hid) same++;
+            } else if (!seen[k].rep && !seen[k].hid) {
+              // kept, marked as reported: if its own tab comes back it is still confirmed there
+              other++; try { m.rep = 1; localStorage.setItem(k, JSON.stringify(m)); } catch (e) {}
+            }
           });
-          if (crashed) ev("#crash:" + dev);
+          if (same) ev("#crash:" + dev);
+          if (other) ev("#crash:" + dev + "-unconfirmed");
         }, 2500);
       }
     } catch (e) {}
