@@ -180,6 +180,9 @@ if "--board" in sys.argv:
     docs.append({"at": at, "src": "watcher-chat", "who": "Alpha", "inbox": "alph", "day": day, "u": now, "rows": chat + [sm]})
     json.dump(docs, open(os.path.join(live, "data", "inbox.json"), "w"))
     json.dump([{"at": at, "src": "stream-chat", "by": "StreamA", "rows": [sm]}, {"at": at, "src": "stream-chat", "by": "StreamB", "rows": [dict(sm, ns=1)]}], open(os.path.join(live, "data", "streams.json"), "w"))
+    # both made-up channels are placed in Windia; an unplaced stream row counts for no world (tools/streamworld.py)
+    json.dump({"v": 2, "at": at, "wh": [SW.public_key("StreamA"), SW.public_key("StreamB")], "zh": [], "pw": [], "px": []},
+              open(os.path.join(live, "data", "stream-worlds-public.json"), "w"))
     if os.environ.get("MEGA_LIVE_OUT"): shutil.copytree(live, os.environ["MEGA_LIVE_OUT"], dirs_exist_ok=True)   # for looking at it by hand
     out = os.path.join(tmp, "out", "summary.json"); os.makedirs(os.path.dirname(out))
     env = dict(os.environ, SNAP_OUT=os.path.join(tmp, "snap.json"))
