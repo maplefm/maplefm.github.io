@@ -64,20 +64,27 @@ def rejects():
         return {}
 
 
-def double_scans(state, now, links_path="/tmp/links.json"):
+def double_scans(state, now, links_path="/tmp/links.json", credits=None):
     """One person running two scanners at once (FM Watcher and the browser, or two PCs) gets paid twice on anything
     counted per scanner. Two signs, last 24 hours:
     1. two scanner ids of the same person (linked to one Discord account, or using one name) reading shops in the
        same 10 minutes, on 3 or more separate 10-minute spans;
     2. any two scanners reading the same sellers on the same channel within 10 minutes, 5 or more times (different
-       people never did in a week of data: they spread over channels)."""
+       people never did in a week of data: they spread over channels).
+    Sign 2 also says how close the two were (Dec 20 2026). Every pair flag from Nov 25 to Dec 19 (53 reports) paired a
+    scanner with the Partner feed, which reads nearly every shop, so plain overlap with it says nothing about a person;
+    the first pair of two ordinary installs read 7 shops in the same order 0 to 4 seconds apart. So: "lockstep" (median
+    15 s apart or less, same order) means one screen or one route; a pair with a feed that is not a person is flagged only
+    in lockstep; and "check before paying" is said only when one of the two can be paid (set up or unlocked in the
+    credits file, or linked to Discord). The bar (5 shops, same channel, 10 minutes, 24 hours) is unchanged."""
     links = load(links_path, {}) if os.path.exists(links_path) else {}
     links = {str(k)[:4]: str(v) for k, v in (links or {}).items() if isinstance(v, str) and not str(k).startswith("stream:")}
     since = now - 86400
-    spans, seen, names = {}, {}, {}
+    spans, seen, names, feeds = {}, {}, {}, set()
     for h, me in (state.get("ids") or {}).items():
         tag = h[:4]; nm = me.get("nm") or tag
         names[tag] = nm
+        if str(me.get("nm") or "").lower() in NOT_PERSON: feeds.add(tag)
         person = (links.get(tag) or nm).lower()
         for key, doc in (me.get("docs") or {}).items():
             if not key.endswith("|watcher-shop"): continue
@@ -100,10 +107,49 @@ def double_scans(state, now, links_path="/tmp/links.json"):
         for i, (t, a) in enumerate(hits):
             for t2, b in hits[i + 1:]:
                 if t2 - t > 600: break
-                if a != b: k = tuple(sorted((a, b))); pair.setdefault(k, set()).add((seller, ch))
+                if a != b:
+                    k = tuple(sorted((a, b))); ta, tb = (t, t2) if a == k[0] else (t2, t)
+                    pair.setdefault(k, {}).setdefault((seller, ch), []).append((ta, tb))
+    pay = payable(credits, links) if credits is not None else set(names)   # no credits file: keep the pay warning on all
     for (a, b), shops in pair.items():
-        if len(shops) >= 5 and (links.get(a) or names.get(a, a)).lower() != (links.get(b) or names.get(b, b)).lower():
-            out.append(f"{names.get(a, a)} ({a}) and {names.get(b, b)} ({b}) read the same {len(shops)} shops on the same channels within minutes today. That looks like one person on two scanners: check before paying either.")
+        if len(shops) < 5 or (links.get(a) or names.get(a, a)).lower() == (links.get(b) or names.get(b, b)).lower(): continue
+        med, same_order = lockstep(shops)
+        lock = med <= LOCKSTEP_S and same_order
+        if (a in feeds or b in feeds) and not lock: continue
+        how = (f"in lockstep (median {med:.0f} s apart, same order), so most likely one screen or one route" if lock
+               else f"a median {med:.0f} s apart, so it can be two people covering the same room")
+        paid = [t for t in (a, b) if t in pay]
+        money = (f"Set up to earn: {', '.join(names.get(t, t) for t in paid)}; check before paying." if paid
+                 else "Neither is set up to earn, so no pay is at stake.")
+        out.append(f"{names.get(a, a)} ({a}) and {names.get(b, b)} ({b}) read the same {len(shops)} shops on the same channels {how}. {money}")
+    return out
+
+
+NOT_PERSON = {"partner", "violetscanner"}   # feeds, not people: the same set the board's off-ladder rule uses
+LOCKSTEP_S = 15
+
+
+def lockstep(shops):
+    """(median seconds between the two installs' closest reads of each shared shop, whether they visited those shops
+    in the same order). shops: {shop: [(time by the first install, time by the second), ...]}."""
+    best = {k: min(v, key=lambda p: abs(p[1] - p[0])) for k, v in shops.items()}
+    gaps = sorted(abs(tb - ta) for ta, tb in best.values())
+    n = len(gaps); med = gaps[n // 2] if n % 2 else (gaps[n // 2 - 1] + gaps[n // 2]) / 2
+    oa = sorted(best, key=lambda k: best[k][0]); ob = sorted(best, key=lambda k: best[k][1])
+    return med, oa == ob
+
+
+def payable(credits, links):
+    """Install tags that can be paid or are linked to a person: a credits row set up or unlocked or with pays, or a
+    Discord link. Anything unclear counts as payable, so the pay warning is never dropped by mistake."""
+    out = {str(k)[:4] for k, v in (links or {}).items() if v and not str(k).startswith("stream:")}
+    def walk(o):
+        if isinstance(o, dict):
+            if isinstance(o.get("tag"), str) and (o.get("setup") or o.get("unlocked") or (o.get("pays") or 0) > 0 or o.get("owner")): out.add(o["tag"])
+            for v in o.values(): walk(v)
+        elif isinstance(o, list):
+            for v in o: walk(v)
+    walk(credits or {})
     return out
 
 
@@ -187,7 +233,7 @@ def main():
                 s["rows24"] += 1; s["room24"] += placed; s["ch24"] += bool(r.get("c"))
                 if 0 <= lag < 86400: s["lag"].append(lag)
     flags = []
-    flags += double_scans(state, now)
+    flags += double_scans(state, now, credits=load(os.path.join(data, "credits.json"), None))
     # the pump's pull from the Worker stopped before the newest posts (Nov 29 2026: it did for 3 hours unnoticed)
     pull = state.get("pull") or {}
     if pull.get("capped"): flags.append(f"Scan inbox: the pull stopped at {pull.get('pages')} pages ({pull.get('posts')} posts); the newest scans are not being read")

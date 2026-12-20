@@ -577,8 +577,35 @@ img.px{image-rendering:pixelated;object-fit:contain}
   var acct = fetch(ACCT + "/me/quests", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   var meIgn = fetch(ACCT + "/me", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { return m && m.signedIn && m.account ? m.account.ign || "" : ""; }).catch(function () { return ""; });
   var playP = fetch("/data/play.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (p) { if (p) PLAY = p; }).catch(function () {});
-  Promise.all([fetch(LIVE + "data/itemguide.json?h=" + Math.floor(Date.now() / 36e5)).then(function (r) { return r.json(); }),
-               fetch(LIVE + "data/summary-public.json?m=" + Math.floor(Date.now() / 3e5)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }), acct, playP]).then(function (res) {
+  // The quest list lives on the data host (raw.githubusercontent.com). If it doesn't answer, try once more, then fall back
+  // to the last copy this browser loaded, and say how old it is (quest page incident, Dec 20 2026).
+  var QKEY = "fm-qguide", STALE_NOTE = [];
+  function getJSON(u, tries) {
+    return fetch(u).then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
+      .catch(function (e) { if (tries > 1) return new Promise(function (ok) { setTimeout(ok, 2500); }).then(function () { return getJSON(u, tries - 1); }); throw e; });
+  }
+  function when(ms) { return new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
+  var guideP = getJSON(LIVE + "data/itemguide.json?h=" + Math.floor(Date.now() / 36e5), 2).then(function (g) {
+    if (!g || !g.quests || !g.quests.length) throw new Error("empty quest list");
+    try { localStorage.setItem(QKEY, JSON.stringify({ at: Date.now(), g: g })); } catch (e) {}
+    return g;
+  }).catch(function (e) {
+    var c = null; try { c = JSON.parse(localStorage.getItem(QKEY) || "null"); } catch (x) {}
+    if (!c || !c.g || !c.g.quests) throw e;
+    STALE_NOTE.push("Couldn't reach the live quest list just now, so this is the copy this browser saved on " + when(c.at) + ". Reload to try again.");
+    return c.g;
+  });
+  var sumP = getJSON(LIVE + "data/summary-public.json?m=" + Math.floor(Date.now() / 3e5), 2).catch(function () {
+    STALE_NOTE.push("Couldn't load today's FM prices, so quest costs aren't shown. Reload to try again."); return {};
+  });
+  function staleBanner() {
+    if (!STALE_NOTE.length) return;
+    var b = el("p", "note qstale", STALE_NOTE.join(" ")); b.setAttribute("role", "status");
+    b.style.cssText = "background:#fff4d6;border:1px solid #e8c15a;color:#6b4a00;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:600";
+    $("qs").parentNode.insertBefore(b, $("qs"));
+  }
+  Promise.all([guideP, sumP, acct, playP]).then(function (res) {
+    staleBanner();
     var g = res[0]; G = g.items || {}; IDS = g.ids || {}; MOBIMG = g.mobimg || {}; Q = (g.quests || []).slice();
     Q.sort(function (a, b) { return a.lv - b.lv || a.n.localeCompare(b.n); });
     Q.forEach(function (q) { BYID[q.id] = q; q.pre.forEach(function (p) { (NEXT[p] = NEXT[p] || []).push(q); }); });
@@ -605,7 +632,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
     Object.keys(regions).sort().forEach(function (r) { var o = el("option", null, r); o.value = r; $("rg").appendChild(o); });
     route(true);
     window.addEventListener("hashchange", function () { route(false); });
-  }).catch(function () { $("qs").textContent = ""; $("qs").appendChild(el("p", "empty", "Couldn't load the quest list. Try again in a minute.")); });
+  }).catch(function () { $("qs").textContent = ""; $("qs").appendChild(el("p", "empty", "Couldn't load the quest list: the data host didn't answer. Try again in a minute.")); });
 })();
 </script>
 <script src="/assets/scrollback.js?v=1" defer></script>
