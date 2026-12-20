@@ -1,0 +1,115 @@
+// Crash watch on the board (Dec 20 2026 incident: "2 browser crashes in 7 visits, both desktop").
+// The board leaves a start mark in localStorage and clears it once prices show; a later visit that finds a mark nobody
+// keeps alive reports #crash:<phone|desktop>, and the watchdog alerts on two of them in 15 minutes. Before this fix
+// every board tab shared one mark, so a second tab opened while the first was still loading reported a crash that
+// never happened. These checks run the real board from this checkout on the recorded market (tests/qa/site.cjs),
+// catch what the page would send to the visit counter (nothing leaves the test), and need no live data.
+//   NODE_PATH=$(npm root -g) node tests/crash-watch.cjs        (SITE_OVERLAY=<dir> runs it against a planted board)
+"use strict";
+const S = require("./qa/site.cjs"), fixture = require("./fixture.cjs");
+const results = []; function ok(name, pass, info) { results.push([name, !!pass]); console.log((pass ? "ok   " : "FAIL ") + name + (pass ? "" : "  " + String(info || "").slice(0, 300))); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const s = await S.start();
+  async function visitor() {
+    const ctx = await s.context("desktop"), sent = [];
+    // the board skips the visit counter in automated browsers; here it must act as a person's browser would
+    await ctx.addInitScript(() => { Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }); });
+    await ctx.route(/^https:\/\/api\.maplefm\.gg\/hit/, (r) => { try { sent.push(JSON.parse(r.request().postData() || "{}").p); } catch (e) {} return r.fulfill({ status: 204, body: "" }); });
+    return { ctx, sent, crashes: () => sent.filter((p) => /^#crash:/.test(p)), errs: () => sent.filter((p) => /^#jserr:/.test(p)) };
+  }
+  async function page(v, opts) {
+    opts = opts || {};
+    const p = await v.ctx.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
+    // a visit kept loading: its market data answers late, so it shows the saved board and is not done yet
+    if (opts.slow) await p.route(fixture.DATA, async (r) => { await sleep(opts.slow); return r.fallback(); });
+    await p.goto("https://maplefm.gg/", { waitUntil: "commit", timeout: 60000 });
+    return p;
+  }
+  const marks = (p) => p.evaluate(() => Object.keys(localStorage).filter((k) => /^fm-boot/.test(k)).map((k) => [k, localStorage.getItem(k)]));
+  const done = (p) => p.waitForFunction(() => window.fmD && fmD() && !fmD().preview, null, { timeout: 60000 });
+  // a returning visitor: the first visit saves the board, so the next one starts on it and loads the market behind it
+  async function returning() {
+    if (process.env.CW_DEBUG) console.log("  returning visitor…");
+    const v = await visitor(), p = await page(v); await done(p); await p.waitForTimeout(2500);
+    const saved = await p.evaluate(() => !!localStorage.getItem("fm-summary")); await p.close({ runBeforeUnload: true }); v.sent.length = 0;
+    return Object.assign(v, { saved });
+  }
+
+  // 1. the incident: a second board tab opened while the first is still loading is not a crash
+  {
+    const v = await returning();
+    const a = await page(v, { slow: 9000 }); await a.waitForTimeout(1500);
+    const loading = await a.evaluate(() => !!(window.fmD && fmD() && fmD().preview)).catch(() => null);
+    const b = await page(v); await done(b); await b.waitForTimeout(4500);
+    ok("second-tab-while-first-loads-is-not-a-crash", v.saved && loading && v.crashes().length === 0, JSON.stringify({ saved: v.saved, loading, sent: v.sent.filter((x) => /^#(crash|boot)/.test(x)) }));
+    await done(a); await a.waitForTimeout(500);
+    const left = (await marks(a)).length;
+    ok("both-tabs-clear-their-marks-when-done", left === 0, JSON.stringify(await marks(a)));
+    // a third visit later finds nothing to report
+    const c = await page(v); await done(c); await c.waitForTimeout(4000);
+    ok("later-visit-reports-nothing", v.crashes().length === 0, JSON.stringify(v.sent));
+    await v.ctx.close();
+  }
+  // 2. a real crash (the renderer killed while the board loads: no pagehide) is still reported, once
+  {
+    const v = await returning();
+    const a = await page(v, { slow: 30000 }); await a.waitForTimeout(1500);
+    const before = await marks(a);
+    const cdp = await v.ctx.newCDPSession(a); await Promise.race([cdp.send("Page.crash").catch(() => {}), sleep(1500)]); await sleep(800);
+    const b = await page(v); await done(b); await b.waitForTimeout(4500);
+    ok("killed-tab-is-reported-as-a-crash", before.length === 1 && v.crashes().length === 1 && v.crashes()[0] === "#crash:desktop", JSON.stringify({ before, sent: v.sent }));
+    const c = await page(v); await done(c); await c.waitForTimeout(4500);
+    ok("a-crash-is-reported-once", v.crashes().length === 1, JSON.stringify(v.sent));
+    await v.ctx.close();
+  }
+  // 3. leaving a loading page on purpose is not a crash
+  {
+    const v = await returning();
+    const a = await page(v, { slow: 30000 }); await a.waitForTimeout(1500);
+    await a.close({ runBeforeUnload: true }); await sleep(500);
+    const b = await page(v); await done(b); await b.waitForTimeout(4500);
+    ok("closing-a-loading-tab-is-not-a-crash", v.crashes().length === 0, JSON.stringify(v.sent));
+    await v.ctx.close();
+  }
+  // 4. a mark older than 10 minutes says nothing, and is cleaned away
+  {
+    const v = await visitor();
+    await v.ctx.addInitScript(() => { if (!sessionStorage.getItem("planted")) { sessionStorage.setItem("planted", 1); const t = Date.now() - 11 * 6e4; localStorage.setItem("fm-boot:old", JSON.stringify({ t, hb: t })); } });
+    const b = await page(v); await done(b); await b.waitForTimeout(4500);
+    ok("old-mark-is-not-a-crash", v.crashes().length === 0 && (await marks(b)).length === 0, JSON.stringify({ sent: v.sent, marks: await marks(b) }));
+    await v.ctx.close();
+  }
+  // 5. the browser's own page fade giving up is not a script error; a real unhandled rejection still is
+  {
+    const v = await visitor(); const p = await page(v); await done(p); await p.waitForTimeout(3500);
+    await p.evaluate(() => { Promise.reject(new DOMException("Transition was skipped. Navigation aborted", "AbortError")); Promise.reject(new DOMException("Transition was aborted because of invalid state. Viewport size changed", "InvalidStateError")); });
+    await p.waitForTimeout(800);
+    const fade = v.errs().length;
+    await p.evaluate(() => { Promise.reject("planted board failure"); }); await p.waitForTimeout(800);
+    ok("page-fade-rejections-are-not-script-errors", fade === 0, JSON.stringify(v.errs()));
+    ok("real-rejection-is-still-a-script-error", v.errs().some((e) => /planted board failure/.test(e)), JSON.stringify(v.errs()));
+    await v.ctx.close();
+  }
+  // 6. the stats popup on a copy none of whose read stats add up (Blue Moon on the live board, Dec 20 2026:
+  // "Cannot read properties of null (reading '0')" at board.min.js:1:219268) shows without a script error
+  {
+    const v = await visitor(); const p = await page(v); await done(p);
+    await p.evaluate(() => { location.hash = "#item=" + encodeURIComponent("Blue Moon"); }); await p.waitForTimeout(1500);
+    // the recorded pack (market-a) holds a Blue Moon copy like that: the board before this fix throws on its popup
+    const r = await p.evaluate(() => {
+      const D = fmD(), i = D.byName["Blue Moon"]; if (!i) return { none: 1 };
+      const l = (i.buy || []).find((x) => x.x && x.s) || (i.sales || []).find((x) => x.x && x.s); if (!l) return { nolisting: 1 };
+      return { ok: 1 };
+    });
+    let hovered = 0;
+    if (r.ok) hovered = await p.evaluate(() => { const ns = [...document.querySelectorAll(".gtipable")]; ns.forEach((n) => { const b = n.getBoundingClientRect(); n.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse", clientX: b.x + 2, clientY: b.y + 2 })); }); return ns.length; });
+    await p.waitForTimeout(500);
+    ok("stats-popup-without-an-explained-stat-has-no-script-error", r.ok && hovered > 0 && p.errs.length === 0, JSON.stringify({ r, hovered, errs: p.errs }));
+    await v.ctx.close();
+  }
+  await s.browser.close();
+  const bad = results.filter((x) => !x[1]).length;
+  console.log(bad ? "FAIL " + bad + " of " + results.length : "all " + results.length + " crash-watch checks pass");
+  process.exitCode = bad ? 1 : 0;
+})().catch((e) => { console.log("FAIL could not run: " + (e && e.stack || e)); process.exitCode = 2; });
