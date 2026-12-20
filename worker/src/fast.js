@@ -1,3 +1,4 @@
+import { shownName } from "./names.js";
 
 // the Eastern day (daylight time included), as tools/ranks.py counts it
 const ETF = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -85,7 +86,8 @@ export async function fastPut(env, msg, blocked) {
     LASTW.set(h, rows.some((r) => r.w) ? "Zenith" : "Windia");
     if (!rows.length) return 0;
     await ensure(env);
-    const nm = String(m.nm || m.ign || "").replace(/[^A-Za-z0-9 _.\-]/g, "").slice(0, 16);
+    // nobody but the partner shows under the partner's names (worker/src/names.js, Dec 20 2026)
+    const nm = String(await shownName(String(m.nm || m.ign || "").replace(/[^A-Za-z0-9 _.\-]/g, "").slice(0, 16), h, sha)).slice(0, 21);
     const st = env.INBOX_DB.prepare("INSERT OR REPLACE INTO fast (h, k, posted, row, nm) VALUES (?, ?, ?, ?, ?)");
     const batch = rows.slice(0, 400).map((r) => st.bind(h, JSON.stringify((r.w ? ["Z"] : []).concat(r.chat ? ["c", r.s, r.i, r.p] : [r.s, r.i, r.p, r.q, r._o || 0])), Date.now(), JSON.stringify(r), nm));
     batch.push(env.INBOX_DB.prepare("DELETE FROM fast WHERE posted < ?").bind(Date.now() - 2 * SHOW_S * 1000));

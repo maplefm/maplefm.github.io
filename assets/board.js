@@ -1912,13 +1912,16 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) d = new Date(t - 5 * 3600e3).toISOString().slice(0, 10);
     return (ETC[h] = d);
   }
+  // the name the ledger counts a scanner's scans under, when it isn't their own (Dec 1 2026: the Partner's scans count for
+  // Maya, never paid). ranks.json keys it by the name the scans are filed under (Dec 20 2026, P8: no install tag in a
+  // public file); a ranks.json from before then was keyed by tag, so that still works until the next ranks run
+  function rankAs(s) { var as = RANKS && RANKS.as, k = String(s && s.who || ""), t = String(s && s.inbox || "").replace("fast-", "").slice(0, 4), own = Object.prototype.hasOwnProperty; return !as || typeof as !== "object" ? "" : own.call(as, k) && typeof as[k] === "string" ? as[k] : /^[0-9a-f]{4}$/.test(t) && own.call(as, t) && typeof as[t] === "string" ? as[t] : ""; }
   function rankAll() {
     var live = {}, streamSet = {};
     ((RANKS && RANKS.stream) || []).forEach(function (n) { streamSet[n] = 1; });
     scans.forEach(function (s) {
       if (!Array.isArray(s.rows)) return;
-      // a tag the ledger counts under another name (Dec 1 2026: the Partner's scans count for Maya, never paid)
-      var asN = RANKS && RANKS.as && RANKS.as[String(s.inbox || "").replace("fast-", "").slice(0, 4)];
+      var asN = rankAs(s);
       if (!asN && offLadder(s)) return;
       var by = asN || String(s.by || s.who || "Maya").slice(0, 24), st = Date.parse(s.at), chat = /chat/.test(s.src || "");
       if (s.by) streamSet[by] = 1;
