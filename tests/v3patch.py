@@ -19,10 +19,31 @@ ok("Dangerous Croko II: Croco 34, Jr. Necki 6, Slime 1, nothing partial", mm and
 ok("counts the game files already changed are left alone", gamepatch.map_mobs(10003094, [["Croco", 30]]) is None)
 # ---- maps where only some counts are known
 old5 = [["Curse Eye", 23], ["Lupin", 23], ["Dark Stone Golem", 19], ["Jr. Necki", 9], ["Jr. Boogie 1", 5], ["Jr. Boogie 2", 5], ["Slime", 4]]
-mm = gamepatch.map_mobs(10005054, old5)
-ok("Sleepy Dungeon V: Curse Eye 5 and Lupin 8, the rest as before", mm and dict(mm[0]) == dict(dict(old5), **{"Curse Eye": 5, "Lupin": 8}), mm and mm[0])
-ok("Sleepy Dungeon V is marked partial with its real spawn point total", mm and mm[2] == ["Curse Eye", "Lupin"] and mm[3] == [88, 42], mm and mm[2:])
 P = [p for p in gamepatch.patches() if p.get("version") == "3.0.0"][0]
+s5 = P["map_mobs"]["10005054"]
+ok("Dec 9 notes, Sleepy Dungeon V: Curse Eye 5 and Lupin 8, the rest as before, marked partial", s5["mobs"][0] == dict(old5) and s5["mobs"][1] == dict(dict(old5), **{"Curse Eye": 5, "Lupin": 8}) and s5["partial"] == ["Curse Eye", "Lupin"] and s5["points"] == [88, 42], s5)
+# Dec 20 2026: the v3.1.0 client files complete it (steps chain: old -> Dec 9 notes -> files)
+mm = gamepatch.map_mobs(10005054, old5)
+ok("Sleepy Dungeon V from the game files: every count known, adding up to the notes' 42 spawn points, nothing partial",
+   mm and sum(c for _, c in mm[0]) == 42 and dict(mm[0])["Curse Eye"] == 5 and dict(mm[0])["Lupin"] == 8 and not mm[2] and mm[3] == [88, 42] and mm[4:] == ("files",), mm)
+ok("a map already on the Dec 9 counts goes on to the files' counts", (gamepatch.map_mobs(10005054, [[n, c] for n, c in s5["mobs"][1].items()]) or [None])[0] == (mm or [0])[0])
+F = ([p for p in gamepatch.patches() if p.get("version") == "3.1.0"] or [{"map_mobs": {}, "map_mobs_held": {}}])[0]
+comp = {k: v for k, v in F["map_mobs"].items() if v.get("completes")}
+ok("three maps completed from the files, each matching every count the notes gave and the notes' spawn point total",
+   sorted(v["name"] for v in comp.values()) == ["East Rocky Mountain VII", "Sleepy Dungeon III", "Sleepy Dungeon V"]
+   and all(all(v["mobs"][1][n] == P["map_mobs"][k]["mobs"][1][n] for n in P["map_mobs"][k]["partial"]) and sum(v["mobs"][1].values()) == P["map_mobs"][k]["points"][1] for k, v in comp.items()), sorted(comp))
+ok("maps where the files disagree with the notes keep the notes' counts (Croko I and II, Drake's Meal Table still partial)",
+   all(k not in F["map_mobs"] for k in ("10003093", "10003094", "10005090")) and set(F["map_mobs_held"]) >= {"10003093", "10003094", "10005090"}
+   and (gamepatch.map_mobs(10005090, [[n, c] for n, c in P["map_mobs"]["10005090"]["mobs"][0].items()]) or [0, 0, 0])[2] == ["Cold Eye"])
+ok("every file-read map says it came from the files", all(v.get("source") == "files" for v in F["map_mobs"].values()) and len(F["map_mobs"]) == 19)
+import copy, worldpatch
+W0 = {"maps": {"Sleepy Dungeon V": {"id": 10005054, "name": "Sleepy Dungeon V", "mobs": sorted([[n, c] for n, c in s5["mobs"][1].items()], key=lambda x: -x[1]),
+                                    "mobs_was": old5, "mobs_day": "2026-12-09", "mobs_partial": ["Curse Eye", "Lupin"], "points": [88, 42]},
+               "Lorang Lorang Lorang": {"id": 10007021, "name": "Lorang Lorang Lorang", "mobs": [["Lorang", 17], ["Tortie", 6]]}}}
+W1 = copy.deepcopy(W0); ch1 = worldpatch.apply(W1); W2 = copy.deepcopy(W1); ch2 = worldpatch.apply(W2)
+ok("worldpatch reaches a map an earlier run already patched, keeps the pre-patch counts, and a second run changes nothing",
+   len([c for c in ch1 if " monsters " in c]) == 2 and not [c for c in ch2 if " monsters " in c] and W1["maps"]["Sleepy Dungeon V"]["mobs_was"] == old5 and "mobs_partial" not in W1["maps"]["Sleepy Dungeon V"]
+   and W1["maps"]["Lorang Lorang Lorang"]["mobs"] == [["Lorang", 24], ["Tortie", 1]] and W1["maps"]["Lorang Lorang Lorang"]["mobs_src"] == "files", ch1 + ch2)
 part = {k: v for k, v in P["map_mobs"].items() if v.get("partial")}
 ok("four partial maps, each with fewer real spawn points than its list", len(part) == 4 and all(sum(v["mobs"][1].values()) > v["points"][1] for v in part.values()), sorted(v["name"] for v in part.values()))
 ok("a partial map changes only the monsters it names", all({n for n in v["mobs"][0] if v["mobs"][0][n] != v["mobs"][1][n]} == set(v["partial"]) for v in part.values()))
@@ -46,8 +67,8 @@ w = {"mobs": {"Darkwood": {"id": 800035, "lv": 50, "hp": 50570, "exp": 5320}},
      "maps": {"Sleepy Dungeon III": {"id": 10005052, "name": "Sleepy Dungeon III", "rate": 0.5, "respawn": {"Jr. Boogie 1": 10800},
                                      "mobs": [["Curse Eye", 19], ["Lupin", 12], ["Dark Stone Golem", 9], ["Jr. Necki", 4], ["Jr. Boogie 1", 1]]}}}
 ch = worldpatch.apply(w); m = w["maps"]["Sleepy Dungeon III"]
-ok("the quick patch applies rate, counts, timer, King Clang and Darkwood", m["rate"] == 0.6 and dict(m["mobs"])["Dark Stone Golem"] == 13 and dict(m["mobs"])["Lupin"] == 12 and m["respawn"] == {"Jr. Boogie 1": 180}
-   and m.get("mobs_partial") == ["Curse Eye", "Dark Stone Golem"] and m.get("points") == [45, 28] and "King Clang" in w["mobs"] and w["mobs"]["Darkwood"]["hp"] == 120690, ch)
+ok("the quick patch applies rate, counts, timer, King Clang and Darkwood", m["rate"] == 0.6 and dict(m["mobs"])["Dark Stone Golem"] == 13 and dict(m["mobs"])["Lupin"] == 6 and m.get("mobs_src") == "files" and m["respawn"] == {"Jr. Boogie 1": 180}
+   and not m.get("mobs_partial") and sum(c for _, c in m["mobs"]) == m.get("points")[1] == 28 and "King Clang" in w["mobs"] and w["mobs"]["Darkwood"]["hp"] == 120690, ch)
 ok("running it again changes nothing", worldpatch.apply(w) == [])
 # ---- recipes and item levels
 g = {"items": {"Screw": {"u": 5}, "Jacker": {"c": [["Weaponcrafting", 8, [["Iron Ingot", 6]], 7500, 1, None]]}}}

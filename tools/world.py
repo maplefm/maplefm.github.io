@@ -285,7 +285,7 @@ for m in M.values():
     # v3.0.0 (Dec 9 2026): monster counts changed on some maps and six monsters lost their own respawn timers
     mm_ = gamepatch.map_mobs(m.get("id"), m["mobs"]) if m.get("id") else None
     if mm_:
-        m["mobs_was"], m["mobs"], m["mobs_day"] = m["mobs"], mm_[0], mm_[1]
+        m["mobs_was"], m["mobs"], m["mobs_day"], m["mobs_src"] = m["mobs"], mm_[0], mm_[1], mm_[4]
         if mm_[2]: m["mobs_partial"] = mm_[2]
         if mm_[3]: m["points"] = mm_[3]             # the map's real spawn point total, when the list is partial      # only these monsters' new counts are known; the rest keep the old ones
     m["respawn"] = gamepatch.respawn_normal(m.get("name") or "", m["respawn"])

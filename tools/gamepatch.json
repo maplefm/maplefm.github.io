@@ -2271,6 +2271,338 @@
     ]
    },
    "recipes_new_note": "Nexon's notes name the four recipes and their levels; materials and fees are from the v3.0.0 client. tools/guidepatch.py adds one to the item guide only while the guide has no recipe for that item at that level, so the wiki's row wins once it has it."
+  },
+  {
+   "version": "3.1.0",
+   "date": "2026-12-17",
+   "map_mobs_note": "Monster counts read from the v3.1.0 client files (Dec 17 build, read Dec 20 2026): one spawn point = one monster, the same count our older source used. Nexon's notes give no numbers for these. Three maps complete the counts the Dec 9 notes gave only in part (their totals match the notes' spawn point totals exactly). The files are the game itself, so they win over the older counts; they do not say which update made each change, so pages say what the files show, not when it changed.",
+   "map_mobs_held": {
+    "10003093": "Dangerous Croko I: files Croco 20 / Ligator 8 vs Dec 9 notes Croco 15 / Ligator 13 (same total 35). CONFLICTING: notes kept.",
+    "10003094": "Dangerous Croko II: files Jr. Necki 4 (39 points) vs Dec 9 notes Jr. Necki 6 (41 points). CONFLICTING: notes kept.",
+    "10005090": "Drake's Meal Table: files 31 points (Cold Eye 11) vs Dec 9 notes 39 points (Cold Eye 9). CONFLICTING: notes kept, still partial.",
+    "80000400": "1st Accompaniment (Last Stage): party quest stage with scripted spawns; not a training map, left as is."
+   },
+   "map_mobs": {
+    "10004102": {
+     "name": "Dangerous Valley II",
+     "mobs": [
+      {
+       "Red Drake": 17,
+       "Fire Boar": 8,
+       "Copper Drake": 5
+      },
+      {
+       "Red Drake": 15,
+       "Fire Boar": 8,
+       "Copper Drake": 3
+      }
+     ],
+     "source": "files"
+    },
+    "10006130": {
+     "name": "Decayed Tunnel II",
+     "mobs": [
+      {
+       "Rafflesia": 11,
+       "Zombie Lupin": 7,
+       "Golden Stirge": 4,
+       "Jr. Boogie 2": 2
+      },
+      {
+       "Zombie Lupin": 4,
+       "Jr. Boogie 2": 2,
+       "Rafflesia": 14,
+       "Golden Stirge": 2
+      }
+     ],
+     "source": "files"
+    },
+    "10006161": {
+     "name": "Dilapidated Tomb",
+     "mobs": [
+      {
+       "Rotten Mushroom": 13,
+       "Sporewood": 8,
+       "Fairy 2": 3
+      },
+      {
+       "Sporewood": 6,
+       "Rotten Mushroom": 12,
+       "Fairy 2": 4
+      }
+     ],
+     "source": "files"
+    },
+    "10004056": {
+     "name": "East Rocky Mountain VII",
+     "mobs": [
+      {
+       "Copper Drake": 22,
+       "Fire Boar": 20,
+       "Dark Axe Stump": 5
+      },
+      {
+       "Fire Boar": 14,
+       "Copper Drake": 20,
+       "Dark Axe Stump": 5
+      }
+     ],
+     "source": "files",
+     "completes": "3.0.0"
+    },
+    "10001103": {
+     "name": "Golem's Temple I",
+     "mobs": [
+      {
+       "Stone Golem": 9,
+       "Blue Mushroom": 7,
+       "Lupin": 3,
+       "Fairy 4": 1
+      },
+      {
+       "Stone Golem": 10,
+       "Blue Mushroom": 6,
+       "Lupin": 3,
+       "Fairy 4": 1
+      }
+     ],
+     "source": "files"
+    },
+    "10007040": {
+     "name": "Hot Sand",
+     "mobs": [
+      {
+       "Tortie": 25,
+       "Clang": 13
+      },
+      {
+       "Tortie": 24,
+       "Clang": 13
+      }
+     ],
+     "source": "files"
+    },
+    "10007021": {
+     "name": "Lorang Lorang Lorang",
+     "mobs": [
+      {
+       "Lorang": 17,
+       "Tortie": 6
+      },
+      {
+       "Lorang": 24,
+       "Tortie": 1
+      }
+     ],
+     "source": "files"
+    },
+    "10003097": {
+     "name": "Monkey Swamp III",
+     "mobs": [
+      {
+       "Zombie Lupin": 31,
+       "Jr. Necki": 11
+      },
+      {
+       "Zombie Lupin": 31,
+       "Jr. Necki": 3
+      }
+     ],
+     "source": "files"
+    },
+    "10006100": {
+     "name": "Perilous Descent II",
+     "mobs": [
+      {
+       "Duskmander": 11,
+       "Echopus": 11,
+       "Zombie Mushroom": 5,
+       "Jr. Boogie 1": 2
+      },
+      {
+       "Zombie Mushroom": 4,
+       "Jr. Boogie 1": 2,
+       "Duskmander": 11,
+       "Echopus": 12
+      }
+     ],
+     "source": "files"
+    },
+    "10006160": {
+     "name": "Precipice of Darkness",
+     "mobs": [
+      {
+       "Rotten Mushroom": 15,
+       "Duskmander": 9,
+       "Zombie Lupin": 7,
+       "Zombie Mushroom": 6
+      },
+      {
+       "Rotten Mushroom": 17,
+       "Duskmander": 13,
+       "Zombie Lupin": 6,
+       "Zombie Mushroom": 2
+      }
+     ],
+     "source": "files"
+    },
+    "10006010": {
+     "name": "Primeval Forest I",
+     "mobs": [
+      {
+       "Aqumander": 9,
+       "Glowshroom": 8,
+       "Echopus": 6
+      },
+      {
+       "Aqumander": 11,
+       "Glowshroom": 3,
+       "Echopus": 6
+      }
+     ],
+     "source": "files"
+    },
+    "10004138": {
+     "name": "Remains (Cliff)",
+     "mobs": [
+      {
+       "Commander Skeleton": 14,
+       "Officer Skeleton": 3
+      },
+      {
+       "Commander Skeleton": 12,
+       "Officer Skeleton": 7
+      }
+     ],
+     "source": "files"
+    },
+    "10005102": {
+     "name": "Sanctuary Entrance II",
+     "mobs": [
+      {
+       "Cold Eye": 15,
+       "Tauromacis": 4
+      },
+      {
+       "Cold Eye": 15,
+       "Tauromacis": 3
+      }
+     ],
+     "source": "files"
+    },
+    "10005104": {
+     "name": "Sanctuary Entrance IV",
+     "mobs": [
+      {
+       "Cold Eye": 5,
+       "Taurospear": 5,
+       "Tauromacis": 2
+      },
+      {
+       "Tauromacis": 2,
+       "Taurospear": 6,
+       "Cold Eye": 6
+      }
+     ],
+     "source": "files"
+    },
+    "10005052": {
+     "name": "Sleepy Dungeon III",
+     "mobs": [
+      {
+       "Dark Stone Golem": 13,
+       "Lupin": 12,
+       "Curse Eye": 6,
+       "Jr. Necki": 4,
+       "Jr. Boogie 1": 1
+      },
+      {
+       "Jr. Necki": 2,
+       "Curse Eye": 6,
+       "Lupin": 6,
+       "Dark Stone Golem": 13,
+       "Jr. Boogie 1": 1
+      }
+     ],
+     "source": "files",
+     "completes": "3.0.0"
+    },
+    "10005054": {
+     "name": "Sleepy Dungeon V",
+     "mobs": [
+      {
+       "Dark Stone Golem": 19,
+       "Jr. Necki": 9,
+       "Lupin": 8,
+       "Curse Eye": 5,
+       "Jr. Boogie 1": 5,
+       "Jr. Boogie 2": 5,
+       "Slime": 4
+      },
+      {
+       "Curse Eye": 5,
+       "Jr. Boogie 1": 3,
+       "Lupin": 8,
+       "Jr. Boogie 2": 1,
+       "Jr. Necki": 3,
+       "Slime": 1,
+       "Dark Stone Golem": 21
+      }
+     ],
+     "source": "files",
+     "completes": "3.0.0"
+    },
+    "10001101": {
+     "name": "The Breathing Rock",
+     "mobs": [
+      {
+       "Blue Mushroom": 12,
+       "Lupin": 6,
+       "Stone Golem": 4,
+       "Fairy 4": 2
+      },
+      {
+       "Stone Golem": 9,
+       "Blue Mushroom": 5,
+       "Fairy 4": 2,
+       "Lupin": 5
+      }
+     ],
+     "source": "files"
+    },
+    "10001102": {
+     "name": "The Entrance of Golem's Temple",
+     "mobs": [
+      {
+       "Blue Mushroom": 12,
+       "Stone Golem": 9,
+       "Fairy 4": 3
+      },
+      {
+       "Stone Golem": 9,
+       "Blue Mushroom": 10,
+       "Fairy 4": 3
+      }
+     ],
+     "source": "files"
+    },
+    "10006072": {
+     "name": "The Faded Canopy",
+     "mobs": [
+      {
+       "Echopus": 12,
+       "Raffle": 12,
+       "Glowshroom": 11
+      },
+      {
+       "Glowshroom": 12,
+       "Echopus": 13,
+       "Raffle": 13
+      }
+     ],
+     "source": "files"
+    }
+   }
   }
  ],
  "npcs": {

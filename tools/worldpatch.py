@@ -35,10 +35,14 @@ def apply(w):
             if was is not None:
                 out.append(f"{p} monster rate {was} to {now}")
                 m["rate"], m["rate_was"], m["rate_day"], m["spawnf"] = now, was, day, round(now / was, 3)
-        mm_ = gamepatch.map_mobs(m.get("id"), m.get("mobs")) if m.get("id") and not m.get("mobs_was") else None
-        if mm_:
+        # counts already patched are worked out again from the counts before any patch ("mobs_was"), so a later step
+        # (Dec 20: the v3.1.0 client files completing the Dec 9 notes) reaches maps an earlier run already changed
+        base = m.get("mobs_was") or m.get("mobs")
+        mm_ = gamepatch.map_mobs(m.get("id"), base) if m.get("id") else None
+        if mm_ and (mm_[0] != m.get("mobs") or mm_[4] != m.get("mobs_src", "notes") or (mm_[2] or None) != m.get("mobs_partial")):
             out.append(f"{p} monsters {m['mobs']} to {mm_[0]}")
-            m["mobs_was"], m["mobs"], m["mobs_day"] = m["mobs"], mm_[0], mm_[1]
+            m["mobs_was"], m["mobs"], m["mobs_day"], m["mobs_src"] = base, mm_[0], mm_[1], mm_[4]
+            m.pop("mobs_partial", None); m.pop("points", None)
             if mm_[2]: m["mobs_partial"] = mm_[2]
             if mm_[3]: m["points"] = mm_[3]             # the map's real spawn point total, when the list is partial
         if isinstance(m.get("respawn"), dict):
