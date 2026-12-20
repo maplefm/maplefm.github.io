@@ -319,5 +319,15 @@
   "test_on_main": false,
   "pr": null,
   "status": "no test yet"
+ },
+ {
+  "id": "C7-HELD-PUBLIC-CLOCK",
+  "cycle": 7,
+  "description": "tests/held-public.py re-reads the clock for each of its four board builds; base sales sit at whole-hour offsets (some at -600 s), so builds that straddle hh:00 or hh:10 UTC put a sale in another hour/day in one run and the with/without comparison fails for a reason unrelated to held listings (seen on PR 977: daily average 10070 vs 10100). Fix: compare the base rows' hour/day buckets of the first and last build and rebuild once; a second straddle exits 2 (not run).",
+  "where": "tests/held-public.py",
+  "test": "tests/held-public.py",
+  "test_on_main": true,
+  "pr": null,
+  "status": "fixed in this change (test's own clock)"
  }
 ]
