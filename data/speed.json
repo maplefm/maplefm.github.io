@@ -1,80 +1,80 @@
 {
- "at": 1797792419183,
+ "at": 1797793511007,
  "pages": {
   "chromium phone /": {
-   "load": 1815,
-   "ltMax": 385,
-   "ltSum": 1763,
+   "load": 1813,
+   "ltMax": 318,
+   "ltSum": 1374,
    "cls": 0,
-   "heapMB": 92,
+   "heapMB": 109,
    "kb": 554
   },
   "chromium phone /market.html": {
-   "load": 402,
-   "ltMax": 65,
-   "ltSum": 25,
+   "load": 338,
+   "ltMax": 60,
+   "ltSum": 15,
    "cls": 0,
    "heapMB": 10,
    "kb": 135
   },
   "chromium phone /quests.html": {
-   "load": 819,
-   "ltMax": 129,
-   "ltSum": 172,
+   "load": 721,
+   "ltMax": 107,
+   "ltSum": 118,
    "cls": 0,
    "heapMB": 10,
    "kb": 111
   },
   "chromium phone /quest/pios-collecting-recycled-goods/": {
-   "load": 361,
-   "ltMax": 76,
-   "ltSum": 42,
+   "load": 410,
+   "ltMax": 82,
+   "ltSum": 36,
    "cls": 0,
    "heapMB": 10,
    "kb": 68
   },
   "chromium phone /map.html": {
-   "load": 520,
-   "ltMax": 140,
-   "ltSum": 139,
+   "load": 635,
+   "ltMax": 127,
+   "ltSum": 120,
    "cls": 0,
    "heapMB": 11,
    "kb": 91
   },
   "chromium phone /training/level-30-40/": {
-   "load": 314,
-   "ltMax": 86,
-   "ltSum": 36,
+   "load": 311,
+   "ltMax": 91,
+   "ltSum": 41,
    "cls": 0,
    "heapMB": 10,
    "kb": 66
   },
   "chromium phone /item/work-gloves/": {
-   "load": 325,
-   "ltMax": 94,
+   "load": 306,
+   "ltMax": 89,
    "ltSum": 50,
    "cls": 0,
    "heapMB": 10,
-   "kb": 52
+   "kb": 48
   },
   "chromium phone /contribute.html": {
-   "load": 377,
-   "ltMax": 62,
-   "ltSum": 12,
-   "cls": 0,
+   "load": 342,
+   "ltMax": 64,
+   "ltSum": 14,
+   "cls": 0.06,
    "heapMB": 10,
    "kb": 51
   },
   "chromium desktop /": {
-   "load": 578,
-   "ltMax": 174,
-   "ltSum": 349,
-   "cls": 0.029,
-   "heapMB": 109,
+   "load": 512,
+   "ltMax": 192,
+   "ltSum": 257,
+   "cls": 0.03,
+   "heapMB": 116,
    "kb": 552
   },
   "chromium desktop /market.html": {
-   "load": 233,
+   "load": 138,
    "ltMax": 0,
    "ltSum": 0,
    "cls": 0.002,
@@ -82,7 +82,7 @@
    "kb": 135
   },
   "chromium desktop /quests.html": {
-   "load": 258,
+   "load": 285,
    "ltMax": 0,
    "ltSum": 0,
    "cls": 0.033,
@@ -90,7 +90,7 @@
    "kb": 110
   },
   "chromium desktop /quest/pios-collecting-recycled-goods/": {
-   "load": 115,
+   "load": 112,
    "ltMax": 0,
    "ltSum": 0,
    "cls": 0.004,
@@ -98,7 +98,7 @@
    "kb": 71
   },
   "chromium desktop /map.html": {
-   "load": 298,
+   "load": 204,
    "ltMax": 0,
    "ltSum": 0,
    "cls": 0.011,
@@ -106,7 +106,7 @@
    "kb": 93
   },
   "chromium desktop /training/level-30-40/": {
-   "load": 152,
+   "load": 121,
    "ltMax": 0,
    "ltSum": 0,
    "cls": 0,
@@ -114,7 +114,7 @@
    "kb": 66
   },
   "chromium desktop /item/work-gloves/": {
-   "load": 147,
+   "load": 134,
    "ltMax": 0,
    "ltSum": 0,
    "cls": 0,
@@ -122,7 +122,7 @@
    "kb": 62
   },
   "chromium desktop /contribute.html": {
-   "load": 181,
+   "load": 165,
    "ltMax": 0,
    "ltSum": 0,
    "cls": 0.019,
@@ -130,68 +130,66 @@
    "kb": 51
   },
   "webkit phone /": {
-   "load": 1250
+   "load": 1231
   },
   "webkit phone /market.html": {
-   "load": 310
+   "load": 294
   },
   "webkit phone /quests.html": {
-   "load": 359
+   "load": 313
   },
   "webkit phone /quest/pios-collecting-recycled-goods/": {
-   "load": 327
+   "load": 340
   },
   "webkit phone /map.html": {
-   "load": 455
+   "load": 301
   },
   "webkit phone /training/level-30-40/": {
-   "load": 277
+   "load": 294
   },
   "webkit phone /item/work-gloves/": {
-   "load": 370
+   "load": 380
   },
   "webkit phone /contribute.html": {
-   "load": 406
+   "load": 412
   },
   "firefox desktop /": {
-   "load": 546,
+   "load": 796,
    "kb": 658
   },
   "firefox desktop /market.html": {
-   "load": 460,
+   "load": 315,
    "kb": 344
   },
   "firefox desktop /quests.html": {
-   "load": 411,
+   "load": 338,
    "kb": 318
   },
   "firefox desktop /quest/pios-collecting-recycled-goods/": {
-   "load": 333,
+   "load": 240,
    "kb": 74
   },
   "firefox desktop /map.html": {
-   "load": 502,
-   "kb": 255
+   "load": 314,
+   "kb": 301
   },
   "firefox desktop /training/level-30-40/": {
-   "load": 258,
+   "load": 256,
    "kb": 69
   },
   "firefox desktop /item/work-gloves/": {
-   "load": 361,
+   "load": 275,
    "kb": 64
   },
   "firefox desktop /contribute.html": {
-   "load": 366,
+   "load": 298,
    "kb": 198
   }
  },
  "streak": {
-  "chromium desktop / ltSum": 2
+  "chromium phone /contribute.html cls": 1
  },
- "over": [
-  "chromium desktop /: ltSum 349 (baseline 11, budget 316.5)"
- ],
+ "over": [],
  "history": [
   {
    "at": 1793243472480,
@@ -428,6 +426,10 @@
   {
    "at": 1797792419182,
    "over": 1
+  },
+  {
+   "at": 1797793511007,
+   "over": 0
   }
  ]
 }
