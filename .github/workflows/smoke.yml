@@ -68,6 +68,13 @@ jobs:
           mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
           python3 tools/itempages.py /tmp/summary-public.json /tmp/ip /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith-public.json
           test "$(ls /tmp/ip/item | wc -l)" -gt 500
+      # Dec 20 2026 (quest page incident): when the live data host fails, quest pages keep the built prices labelled
+      # with their date (never "today's"), the quest log shows the copy saved in the browser with a dated warning, and a
+      # watchdog page failure is retried and explained but stays red. Uses /tmp/wp and /tmp/*.json from the step above.
+      - name: Quest pages and quest log fall back to dated information
+        run: |
+          QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs
+          python3 tests/watchdog-page-retry.py
       # Dec 18 2026: a character who has left Maple Island never gets an island map (ranking, static pages, quest route,
       # build guides, every sort on the training tab); a Beginner still there gets island maps only. Uses /tmp/world.json
       # from the step above. The fault run plants 4 breaks in a copy of the engine and each must be caught by name.

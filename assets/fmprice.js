@@ -21,16 +21,53 @@
   window.fmPriceFill = fill;
   window.fmPriceMeso = meso;
   var els = document.querySelectorAll("[data-fmi]"); if (!els.length) return;
+  // Freshness (Dec 20 2026, quest page incident): the page is built with the board's prices of that moment. If today's
+  // can't be loaded (live data host down, slow or blocked) the built ones stay, and the note says how old they are
+  // instead of calling them today's. A price the live board no longer has keeps its built value, marked as older.
+  var notes = document.querySelectorAll(".fpnote");
+  var builtAt = 0; notes.forEach(function (n) { builtAt = builtAt || +n.dataset.at || 0; });
+  var STALE = 3 * 36e5;   // live data older than this isn't called today's
+  function when(ms) { return new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
+  // every block of the page that shows prices gets the note when it matters (on phones each block is its own tab)
+  function ensureNotes() {
+    els.forEach(function (e) {
+      var box = e.closest("[data-tab], section") || e.parentNode;
+      if (box.querySelector(".fpnote")) return;
+      var p = document.createElement("p"); p.className = "note fpnote"; box.appendChild(p);
+    });
+    notes = document.querySelectorAll(".fpnote");
+  }
+  function say(text, old) {
+    if (old) ensureNotes();
+    notes.forEach(function (n) {
+      n.textContent = text;
+      if (old) { n.classList.add("fpold"); n.style.color = "#8a5a00"; n.style.fontWeight = "600"; } else { n.classList.remove("fpold"); n.style.color = ""; n.style.fontWeight = ""; }
+    });
+  }
+  function fallback() {
+    say("Couldn't load today's FM prices just now, so these are " + (builtAt ? "from " + when(builtAt) + ", when this page was built" : "from when this page was built, and may be out of date") + ". Reload to try again.", true);
+  }
+  var done = false, timer = setTimeout(function () { if (!done) { done = true; fallback(); } }, 12000);
   fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json?m=" + Math.floor(Date.now() / 3e5))
     .then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
-      if (!s || !s.rows) return;
+      if (done) return; done = true; clearTimeout(timer);
+      if (!s || !s.rows) { fallback(); return; }
       var P = {}; s.rows.forEach(function (r) { if (r && r.item && r.typ) P[r.item] = r.typ; });
-      els.forEach(function (e) { if (P[e.dataset.fmi]) fill(e, P[e.dataset.fmi]); });
+      var older = 0;
+      els.forEach(function (e) {
+        if (P[e.dataset.fmi]) fill(e, P[e.dataset.fmi]);
+        else if (!e.classList.contains("fpn")) {   // the built price stays, but it isn't today's
+          older++; var o = document.createElement("small"); o.className = "fpo";
+          o.textContent = builtAt ? " (price from " + when(builtAt) + ")" : " (older price)"; e.appendChild(o);
+        }
+      });
       // a list's total ("Buy it all") follows the same prices
       document.querySelectorAll("[data-fmtot]").forEach(function (t) {
         var all = true, sum = 0; JSON.parse(t.dataset.fmtot).forEach(function (x) { if (P[x[0]]) sum += P[x[0]] * x[1]; else all = false; });
         if (sum) { var b = t.querySelector("b"); if (b) { b.textContent = (all ? "about " : "at least "); var z = document.createElement("span"); z.className = "mz"; z.textContent = meso(sum); b.appendChild(z); } }
       });
-      document.querySelectorAll(".fpnote").forEach(function (n) { n.textContent = "FM prices change with the market; these are today's, as of " + new Date(s.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "."; });
-    }).catch(function () {});
+      var at = +s.at || 0, fresh = at && Date.now() - at < STALE;
+      if (fresh) say("FM prices change with the market; these are today's, as of " + when(at) + "." + (older ? " Items marked with a date weren't on the board today." : ""), false);
+      else say("FM prices change with the market. The newest we have are from " + (at ? when(at) : "an unknown time") + ", so they may be out of date.", true);
+    }).catch(function () { if (!done) { done = true; clearTimeout(timer); fallback(); } });
 })();
