@@ -1474,7 +1474,7 @@ async function publicFast(env, world) {
   world = world === "Zenith" ? "Zenith" : "Windia";
   const c = FAST_PUB[world];
   if (!c || Date.now() - c.at > 10e3) {
-    const docs = ((await fastDocs(env, world)).docs || []).filter((d) => d && d.src === "watcher-shop");
+    const docs = ((await fastDocs(env, world, { publicKeys: true })).docs || []).filter((d) => d && d.src === "watcher-shop");   // no install tag for visitors (Dec 20 2026)
     holdDeals(docs, await holdPrices(env, world).catch(() => ({})));
     FAST_PUB[world] = { at: Date.now(), body: JSON.stringify({ at: Date.now(), docs: docs.filter((d) => d.rows && d.rows.length) }) };
   }

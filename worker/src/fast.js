@@ -113,7 +113,10 @@ export async function fastPulled(env) {
 // world: "Windia" (the default, every older caller) gets only rows with no world label; "Zenith" only Zenith's.
 let SEEN = null;
 export function fastForget() { SEEN = null; }   // tests
-export async function fastDocs(env, world) {
+// opts.publicKeys (visitors' /data/fast, Dec 20 2026): each document's inbox key becomes "pub-" and a hash of the whole
+// hashed scanner id, so it stays one stable key per scanner (the board keeps a document's rows by it) without the
+// 4-hex install tag that the plain "fast-" key carries. The pump's and members' copies keep the plain key.
+export async function fastDocs(env, world, opts) {
   const zen = world === "Zenith";
   try {
     await ensure(env);
@@ -154,6 +157,10 @@ export async function fastDocs(env, world) {
       delete row.chat; d.rows.push(row);
     }
     const docs = Object.values(by).map((d) => { d.at = new Date(d._m).toISOString(); d.u = Math.floor(d._m / 1000); delete d._m; return d; });
+    if (opts && opts.publicKeys) {
+      const pk = {};
+      for (const [key, d] of Object.entries(by)) { const h = d.src === "watcher-chat" ? key.slice(0, -1) : key; d.inbox = "pub-" + (pk[h] || (pk[h] = (await sha("fm-fastpub:" + h)).slice(0, 12))) + (d.src === "watcher-chat" ? "c" : ""); }
+    }
     return { docs, ver: ver > cut ? ver : 0 };
   } catch (e) { return { docs: [], ver: 0 }; }
 }
