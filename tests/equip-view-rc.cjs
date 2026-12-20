@@ -38,6 +38,12 @@ function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, 
     const p = await card(open, "Work Gloves", "desktop", qs);
     // base stats for this test's reading come from the card's own Base line (W.DEF 6 · Crit Rate 1)
     await p.evaluate(OWN); await p.evaluate(() => { const D = fmD(); D.byName["Work Gloves"].__base = { WDEF: 6, CRIT: 1 }; });
+    // a long version list shows the 6 with the most copies and a button for all of them (Dec 20 2026): read it shut,
+    // then open every list so the checks below see every version
+    const shut = await p.evaluate(() => [...document.querySelectorAll(".eqv .eq-lnrow")].map((t) => ({ li: t.querySelectorAll("li").length, btn: (t.querySelector(".eq-vmore") || {}).textContent || "" })));
+    await p.evaluate(() => { let b, n = 0; while ((b = document.querySelector('.eqv .eq-vmore[aria-expanded="false"]')) && n++ < 50) b.click(); });
+    const opened = await p.evaluate(() => [...document.querySelectorAll(".eqv .eq-lnrow")].map((t) => t.querySelectorAll("li").length));
+    ok(world + " long-version-lists-shut-with-a-count", shut.length === opened.length && shut.every((x, j) => opened[j] <= 6 ? x.li === opened[j] && !x.btn : x.li === 6 && new RegExp("^Show all " + opened[j] + " versions").test(x.btn)), JSON.stringify({ shut, opened }));
     const shown = await p.evaluate(() => [...document.querySelectorAll(".eqv .eq-vt tbody tr")].filter((r) => r.querySelector(".eq-vb")).map((r) => {
       const td = r.querySelectorAll("td"); return { v: +r.querySelector(".eq-vb").textContent, now: td[1].innerText.trim(), cheap: (td[2].querySelector(".eq-pr") || {}).textContent || null, cheapEx: (td[2].querySelector(".eq-ex") || {}).textContent || null, soldBig: (td[3].querySelector(".eq-pr") || {}).textContent || null, soldTxt: td[3].innerText,
         mixed: !!(r.nextElementSibling && r.nextElementSibling.classList.contains("eq-lnrow")), groups: r.nextElementSibling && r.nextElementSibling.classList.contains("eq-lnrow") ? [...r.nextElementSibling.querySelectorAll("li")].map((li) => li.innerText) : [] };
