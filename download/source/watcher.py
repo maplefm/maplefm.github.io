@@ -638,7 +638,10 @@ def shop_room(r):
 # Hover telemetry: counts only, no pictures, sent with the day's shop post as "hv" so Club FM can tell an equip that
 # was never hovered from one hovered too briefly, one whose popup never showed (pointer off the icon), and one whose
 # popup was read but couldn't be matched. Nothing here changes what gets read.
-HV_KEYS = ("rest", "brief", "panel", "nopanel", "busy", "shots", "read", "unread", "matched", "nomatch", "got", "nostats", "cut")
+HV_KEYS = ("rest", "brief", "panel", "nopanel", "busy", "shots", "read", "unread", "matched", "nomatch", "got", "nostats", "cut",
+           # where and on what window (Cycle 8): rests and cut-off popups by shop row band, rests by game window height,
+           # and rests while the window's bottom edge was below the screen. Counts only, never a picture or a size.
+           "rest_top", "rest_mid", "rest_bot", "cut_top", "cut_mid", "cut_bot", "g_s", "g_m", "g_l", "g_xl", "scrlow")
 HV = {"day": "", "c": {}}
 HV_GOT = set()
 HV_LOCK = threading.Lock()
@@ -653,6 +656,19 @@ def hv(k, n=1):
         day = datetime.date.today().isoformat()
         if HV["day"] != day: HV["day"] = day; HV["c"] = {}; HV_GOT.clear()
         HV["c"][k] = HV["c"].get(k, 0) + n
+def row_band(idx):
+    """Shop rows 1-3, 4-6 or 7 and below: popups on the lower rows are the ones that run off the window."""
+    return "top" if not isinstance(idx, int) or idx < 3 else "mid" if idx < 6 else "bot"
+def win_class(game):
+    """The game window's height as one of four sizes (under 700, 700-799, 800-899, 900 pixels or more)."""
+    try: h = int(game[3])
+    except Exception: return None
+    return "g_s" if h < 700 else "g_m" if h < 800 else "g_l" if h < 900 else "g_xl"
+def hv_rest(game, idx):
+    hv("rest"); hv("rest_" + row_band(idx))
+    wc = win_class(game)
+    if wc: hv(wc)
+    if SCREEN.get("low"): hv("scrlow")
 def hv_hid(st={"n": 0}):
     st["n"] += 1; return st["n"]
 
@@ -699,7 +715,7 @@ def tip_ready(game, shop_box, t, sct=None, st={"row": None, "since": 0, "shots":
             except Exception: seen = False
         if seen or t - st["since"] >= 1.0:      # the panel is up (or a second has passed: read anyway)
             st["shots"] = 1; st["fired"] = t; tip_ready.early = seen
-            st["hid"] = hv_hid(); tip_ready.hid = st["hid"]; hv("rest"); hv("panel" if seen else "nopanel")
+            st["hid"] = hv_hid(); tip_ready.hid = st["hid"]; hv_rest(game, idx); hv("panel" if seen else "nopanel")
             return idx, tbox
         return None
     due = (0.6, 1.5)
@@ -1894,7 +1910,9 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
                     if cut: tip = None
                     # a popup with nothing to read (a cash item, a potion, a throwing star) isn't a miss: counting
                     # those as unread made half of all hovers look like reader failures (Nov 6: 106 of 235 misses)
-                    if extra.get("hid"): hv("read" if tip else "cut" if cut else "nostats" if fmparse.stat_item(hint) is False else "unread")
+                    if extra.get("hid"):
+                        hv("read" if tip else "cut" if cut else "nostats" if fmparse.stat_item(hint) is False else "unread")
+                        if cut and not tip: hv("cut_" + row_band(extra.get("row")))
                     if cut: cut_note()
                     if tip:
                         tip["row"] = extra["row"]; res["tip"] = tip; res["tipimg"] = extra["tip"]
