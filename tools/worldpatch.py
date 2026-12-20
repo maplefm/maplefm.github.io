@@ -39,7 +39,12 @@ def apply(w):
         # (Dec 20: the v3.1.0 client files completing the Dec 9 notes) reaches maps an earlier run already changed
         base = m.get("mobs_was") or m.get("mobs")
         mm_ = gamepatch.map_mobs(m.get("id"), base) if m.get("id") else None
-        if mm_ and (mm_[0] != m.get("mobs") or mm_[4] != m.get("mobs_src", "notes") or (mm_[2] or None) != m.get("mobs_partial")):
+        if not mm_ and m.get("mobs_was"):
+            # no patch step applies any more (a step was taken back): put the pre-patch counts back
+            out.append(f"{p} monsters {m['mobs']} back to {m['mobs_was']}")
+            m["mobs"] = m.pop("mobs_was")
+            for k in ("mobs_day", "mobs_src", "mobs_partial", "points"): m.pop(k, None)
+        elif mm_ and (mm_[0] != m.get("mobs") or mm_[4] != m.get("mobs_src", "notes") or (mm_[2] or None) != m.get("mobs_partial")):
             out.append(f"{p} monsters {m['mobs']} to {mm_[0]}")
             m["mobs_was"], m["mobs"], m["mobs_day"], m["mobs_src"] = base, mm_[0], mm_[1], mm_[4]
             m.pop("mobs_partial", None); m.pop("points", None)

@@ -48,6 +48,8 @@ part = {k: v for k, v in P["map_mobs"].items() if v.get("partial")}
 ok("four partial maps, each with fewer real spawn points than its list", len(part) == 4 and all(sum(v["mobs"][1].values()) > v["points"][1] for v in part.values()), sorted(v["name"] for v in part.values()))
 ok("a partial map changes only the monsters it names", all({n for n in v["mobs"][0] if v["mobs"][0][n] != v["mobs"][1][n]} == set(v["partial"]) for v in part.values()))
 ok("Sleepy Dungeon III rate 0.5 to 0.6, East Rocky Mountain VII 0.8 to 0.9", gamepatch.map_rate(10005052, 0.5)[:2] == (0.6, 0.5) and gamepatch.map_rate(10004056, 0.8)[:2] == (0.9, 0.8))
+W3 = copy.deepcopy(W1); W3["maps"]["Lorang Lorang Lorang"]["id"] = 99999999; ch3 = worldpatch.apply(W3)
+ok("a step taken back (no patch applies any more) puts the pre-patch counts back", W3["maps"]["Lorang Lorang Lorang"]["mobs"] == [["Lorang", 17], ["Tortie", 6]] and "mobs_was" not in W3["maps"]["Lorang Lorang Lorang"] and not [c for c in worldpatch.apply(W3) if " monsters " in c], ch3)
 # ---- respawn timers
 ok("Wild Kargo loses its own timer at Wild Kargo's Area", gamepatch.respawn_normal("Wild Kargo's Area", {"Wild Kargo": 120}) == {})
 ok("Sleepy Dungeon III's Jr. Boogie 3 hours to 3 minutes", gamepatch.respawn_normal("Sleepy Dungeon III", {"Jr. Boogie 1": 10800}) == {"Jr. Boogie 1": 180})
