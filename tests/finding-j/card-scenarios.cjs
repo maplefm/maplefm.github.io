@@ -90,7 +90,8 @@ const DRAW = async (c) => {
   const r16 = r.rows.find((x) => x.v === 16), r20 = r.rows.find((x) => x.v === 20);
   ok("J8 16 ATT priced as one exact version; 20 ATT row exists without a price", r16 && r16.big[0] === "310M" && r20 && r20.big.length === 0, JSON.stringify([r16, r20]));
   // 9. version 1 copies (the pooled shape) are not used at all
-  r = await draw({ ex: V1 });
+  // as the summary would carry it (fresh, Windia, this registry): only its schema says it is version 1
+  r = await draw({ ex: Object.assign({}, V1, { w: "Windia", __rel: -60, rv: FX("one-version").rv }) });
   ok("J9 a version 1 public copy is ignored", no305(r) && !row9(r), JSON.stringify(r.rows));
   // 10. no public copy: the board's own sales, two versions (the members' and visitors' own path)
   const own = [{ u: 19e6, x: { SLOTS: 0 }, h: 30 }, { u: 20e6, x: { SLOTS: 0 }, h: 20 }, { u: 21e6, x: { SLOTS: 0 }, h: 10 }, { u: 40e6, x: { SLOTS: 2 }, h: 28 }, { u: 41e6, x: { SLOTS: 2 }, h: 18 }, { u: 42e6, x: { SLOTS: 2 }, h: 8 }];

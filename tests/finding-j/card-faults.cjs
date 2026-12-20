@@ -5,7 +5,7 @@
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
 const SRC = path.join(__dirname, "..", "..", "assets", "equip-view.js");
 const FAULTS = [
-  ["K1 a version 1 public copy (pooled middles) is used", "ex = exUse(i);", "ex = i.ex || null;", ["J9 a version 1 public copy is ignored"]],
+  ["K1 a version 1 public copy (pooled middles) is used", 'if (ex.sv !== 2) return "schema";', "", ["J9 a version 1 public copy is ignored"]],
   ["K2 versions the engine names are not shown when nothing is listed (the reviewer's case)", "if (xr) (xr.line_keys || []).forEach(", "if (false) (xr.line_keys || []).forEach(", ["J1 no listings now: 9 ATT is two versions, never one price"]],
   ["K3 a version with an unread part counts as exact", 'function keyExact(key) { if (!key || String(key).indexOf("?") > -1) return false;', "function keyExact(key) { if (!key) return false;", ["J11 own sales with slots not read: no estimate"]],
   ["K4 versions grouped by slots left only (Cycle 6 rule)", 'var key = c.cond.key || "?"; if (!groups[key])', 'var key = (c.cond.key || "?").replace(/^([^|]*)\\|[^|]*\\|([^|]*)\\|.*$/, "$1|$2"); if (!groups[key])', ["J2 one listing now: still two versions, no pooled price"]],
