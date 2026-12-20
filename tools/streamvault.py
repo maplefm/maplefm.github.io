@@ -97,9 +97,21 @@ def publishes(gitdir, after=None, before=None, since=None, until=None):
     before: a time (exclusive); since/until: times, inclusive, for a rebuild. Raises Gone when after is not in history."""
     rng = [BRANCH]
     if after:
-        try: git(gitdir, "merge-base", "--is-ancestor", after, BRANCH)
-        except subprocess.CalledProcessError: raise Gone(after)
-        rng = ["%s..%s" % (after, BRANCH)]
+        try:
+            git(gitdir, "merge-base", "--is-ancestor", after, BRANCH)
+            rng = ["%s..%s" % (after, BRANCH)]
+        except subprocess.CalledProcessError:
+            # a new archive period (tools/archsplit.py): its seed copies the old repository's last state. When this
+            # copy already reached that state, carry on from the seed (left out: it is a copy, not a publish)
+            try:
+                oid = git(gitdir, "rev-parse", "%s:data/lineage.json" % BRANCH).decode().strip()
+                fetch_blobs(gitdir, [oid])                  # a partial clone holds no file contents until asked
+                ln = json.loads(git(gitdir, "cat-file", "blob", oid))
+            except (subprocess.CalledProcessError, ValueError): ln = None
+            if not ln or (ln.get("previous") or {}).get("head") != after: raise Gone(after)
+            roots = git(gitdir, "rev-list", "--max-parents=0", BRANCH).decode().split()
+            if len(roots) != 1: raise Gone(after)
+            rng = ["%s..%s" % (roots[0], BRANCH)]
     extra = []
     if since is not None: extra.append("--since=@%d" % since)
     if until is not None: extra.append("--until=@%d" % until)

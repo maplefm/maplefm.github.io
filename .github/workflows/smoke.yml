@@ -205,6 +205,10 @@ jobs:
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           python3 tests/streamvault.py && python3 tests/streamvault-faults.py && python3 tests/accounting.py
+      - name: "Archive separation by period (Cycle 8 R5): seed, verify, reading across periods, stream copy across the boundary"
+        run: |
+          python3 -m pip install -q --break-system-packages cryptography==44.0.0
+          python3 tests/archsplit.py && python3 tests/archsplit-faults.py
       - name: "Sales ledger: order-independent sales, upload checkpoints, safety wrapper, ledger vs vault (finding L), planted faults"
         run: |
           python3 -m unittest discover -s tools/salesledger/tests -p 'test_*.py'
