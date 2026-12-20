@@ -100,10 +100,10 @@ jobs:
         run: |
           # the archive's history without file contents (about 40 MB); the publishes needed are fetched in batches
           git clone -q --filter=blob:none --no-checkout -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
-          # 1,500 publishes a night: the offline trial over the real history read about 0.9 s per publish, so a catch-up
-          # night takes about 25 min of this job's 60. Steady state is about 180 publishes a day. The rest waits for the
-          # next night; nothing is skipped (the checkpoint only moves past what was saved).
-          python3 tools/streamvault.py /tmp/arch --max-commits 1500
+          # 3,000 publishes a night while catching up: the offline trial over the real history (12,260 publishes, 56 min)
+          # took 0.15-0.6 s per publish, so a catch-up night takes at most about 30 min of this job's 60. Steady state is
+          # about 180 publishes a day. The rest waits for the next night; the checkpoint only moves past what was saved.
+          python3 tools/streamvault.py /tmp/arch --max-commits 3000
       - name: Read every stream copy back
         if: ${{ always() && env.SCANVAULT_STREAMS == '1' && inputs.check }}
         env:
