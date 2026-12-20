@@ -20,6 +20,9 @@ from concurrent.futures import ThreadPoolExecutor
 API = os.environ.get("R2COPY_API", "https://api.maplefm.gg")
 KEY = os.environ.get("INBOX_PULL_KEY", "")
 SKIP_DIRS = ("data/miss/",)
+LEDGER = "data/ledger/"     # sales ledger: only finished days (<day>.jsonl.gz) go to R2; open-day pass segments, the
+                            # upload checkpoint and set-aside passes change every pass and stay in the archive alone (R2 is never
+                            # pruned, so copying every segment would keep ~18 MB a day there for good)
 MAX_BYTES = 90 * 1024 * 1024          # the Worker takes up to 100 MB a request
 BUDGET_S = float(os.environ.get("R2COPY_BUDGET", "240"))
 
@@ -39,6 +42,7 @@ def local_files(root):
             full = os.path.join(d, f)
             rel = os.path.relpath(full, root).replace(os.sep, "/")
             if rel.startswith(SKIP_DIRS) or f.endswith((".tmp", ".lock")): continue
+            if rel.startswith(LEDGER) and not f.endswith(".jsonl.gz"): continue
             out[rel] = full
     return out
 

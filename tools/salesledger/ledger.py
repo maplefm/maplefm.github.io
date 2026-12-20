@@ -299,6 +299,7 @@ class Ledger:
                     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(gzp))
                     with os.fdopen(fd, "wb") as f:
                         sink = _Sink(f); info = _compact(paths, sink); sink.close()
+                        f.flush(); os.fsync(f.fileno())     # on disk before its segments are removed
                     os.replace(tmp, gzp)
                     idx["days"][day] = dict(info, closed=True, records=sink.records, bytes=sink.bytes, gz_bytes=os.path.getsize(gzp),
                                             sha256=sink.h.hexdigest(), segments=None)
