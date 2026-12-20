@@ -97,6 +97,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const v = await visitor(); const p = await page(v); await done(p);
     await p.evaluate(() => { location.hash = "#item=" + encodeURIComponent("Blue Moon"); }); await p.waitForTimeout(1500);
     // the recorded pack (market-a) holds a Blue Moon copy like that: the board before this fix throws on its popup
+    // the copies with stats arrive with the market's raw scans, which can land after the first full build on a slow runner
+    await p.waitForFunction(() => { const i = fmD().byName["Blue Moon"]; return i && [].concat(i.buy || [], i.sales || []).some((x) => x.x && x.s) && document.querySelector(".gtipable"); }, null, { timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(800);
     const r = await p.evaluate(() => {
       const D = fmD(), i = D.byName["Blue Moon"]; if (!i) return { none: 1 };
       const l = (i.buy || []).find((x) => x.x && x.s) || (i.sales || []).find((x) => x.x && x.s); if (!l) return { nolisting: 1 };
