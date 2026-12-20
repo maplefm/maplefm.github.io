@@ -36,10 +36,10 @@ def z_of(rows):
     return base64.b64encode(zlib.compress(json.dumps(docs).encode())).decode()
 
 
-def posts(sid, seq, rows, arr, n=1):
-    """the Worker's posts of one upload, one per part: [arrival, message]"""
+def posts(sid, seq, rows, arr, n=1, u=None):
+    """the Worker's posts of one upload, one per part: [arrival, message]; u: the Worker's own upload id (Cycle 8)"""
     z = z_of(rows); cut = [z[k * len(z) // n:(k + 1) * len(z) // n] for k in range(n)]
-    return [[iso(arr), json.dumps({"v": 2, "id": sid, "seq": seq, "k": k, "n": n, "z": cut[k], "ver": "simple.2"})] for k in range(n)]
+    return [[iso(arr), json.dumps(dict({"v": 2, "id": sid, "seq": seq, "k": k, "n": n, "z": cut[k], "ver": "simple.2"}, **({"u": u} if u else {})))] for k in range(n)]
 
 
 def read(rows):
@@ -105,6 +105,22 @@ rows = posts(SID, SEQ, sale("K", 3), NOW - 30) + posts(SID, SEQ, sale("L", 4), N
 docs = inbox.build(rows)
 pub = sorted(r["s"] for d in docs for r in d["rows"] if r.get("so"))
 ok("R8 published: all 7 sold rows of both uploads", pub == ["SynSellerK"] * 3 + ["SynSellerL"] * 4, "%d sold rows published" % len(pub))
+
+# R9-R11 the Worker's own upload id u (Cycle 8, worker/src/upload.js): uploads under one (id, seq) with different u
+# are grouped apart, so they never need the combination search, and one with the same bytes as another is still its own
+U1, U2, U3 = "1" * 32, "2" * 32, "3" * 32
+A3, B3 = posts(SID, SEQ, sale("M", 60), NOW - 20, n=2, u=U1), posts(SID, SEQ, sale("N", 60), NOW - 20, n=2, u=U2)
+got = read([A3[0], B3[0], B3[1], A3[1]])
+ok("R9 two 2-part uploads under one key with their own u: both kept, each whole", sellers(got) == ["SynSellerM", "SynSellerN"] and sorted(len(g[2]) for g in got) == [1, 1], got)
+got = read(A3 + posts(SID, SEQ, sale("M", 60), NOW - 20, n=2, u=U3))
+ok("R10 the same bytes in two uploads with different u: two uploads, two ids", len(got) == 2 and len({g[4] for g in got}) == 2, got)
+got = read(A3 + A3[:1])
+ok("R11 an exact resend of a part with the same u: one upload", sellers(got) == ["SynSellerM"] and len(got) == 1, got)
+got = read([A3[0]] + posts(SID, SEQ, sale("O", 60), NOW - 20, n=2)[1:])
+ok("R11 a part with u never completes an upload without it (or the other way round)", got == [] and inbox.DROPS.get("incomplete upload") == 2, (got, inbox.DROPS))
+bad = [[iso(NOW - 20), json.dumps(dict(json.loads(p[1]), u="not-an-id"))] for p in posts(SID, SEQ + 9, sale("P"), NOW - 20)]
+got = read(bad)
+ok("R11 a malformed u is ignored (read as a post without one)", sellers(got) == ["SynSellerP"], got)
 
 print("%d checks failed" % len(fails) if fails else "all checks passed")
 sys.exit(1 if fails else 0)
