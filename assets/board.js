@@ -7312,7 +7312,7 @@
   // a stat or Advanced is opened, so the board's first load never carries it
   var ADVV = "0817a69d", ADV_P = null;
   // the equipment view: assets/equip-view.js with its evidence rules and registry, fetched the first time an equip opens
-  var EQV = "b5a05b97", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
+  var EQV = "bb7f9e77", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   function eqLoad() {
     if (window.FMEQ) return Promise.resolve(window.FMEQ);
     if (EQ_P) return EQ_P;
@@ -7348,7 +7348,7 @@
     vsUsual: vsUsual, critLine: critLine, fullBase: fullBase, subKind: subKind, isWeapon: isWeapon, slotsUsed: slotsUsed, dbRow: dbRow,
     kindOf: function (n) { var r = dbRow(n); return r && DBK[r[5]] || ""; }, allKinds: function () { return DBK.slice(); },
     scrollable: function (sub) { var o = {}; (SCROLLS[sub] || []).forEach(function (ln) { ln[1].forEach(function (g) { Object.keys(g[1] || {}).forEach(function (k) { if (g[1][k] > 0) o[k] = 1; }); }); }); return o; },
-    keyStat: keyStat, valueOrder: valueOrder, BSTATS: BSTATS, world: function () { return WORLD; },
+    keyStat: keyStat, valueOrder: valueOrder, BSTATS: BSTATS, world: function () { return WORLD; }, live: LIVE,
     statName: function (k) { return STATABBR[k] || k; }, iconBox: iconBox, money: money, short: short, ago: ago, el: el, showName: showName,
     where: buyWhere, sellerEl: sellerEl, ev: ev, ladderOf: ladderOf, gradeOf: gradeOf, lineInfo: lineInfo, natTotal: natTotal, scrollsPassed: scrollsPassed, pinBtn: pinBtn, placed: placed,
     openCopy: function (name, l, g) {

@@ -27,7 +27,9 @@ const SITE_FILES = ["data/equip-registry.json"];
 // is the one the live site gave then: the file did not exist (404), which the page must handle. Not counted as a miss.
 // A pack recorded on or after that day must hold the file (tests/record-pack.cjs records it), or the miss fails loudly.
 //   stream-worlds-public.json: Twitch channels playing Zenith, hashes only (tools/streamworld.py, S1, Dec 20 2026)
-const LATER = { "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/stream-worlds-public.json": Date.parse("2026-12-20T00:00:00Z") };
+//   equip-ex-windia.json: Windia's exact-stat prices for the equipment card (R6/R17, PR 979; not published as of Dec 20 2026)
+const LATER = { "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/stream-worlds-public.json": Date.parse("2026-12-20T00:00:00Z"),
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/equip-ex-windia.json": Date.parse("2026-12-21T00:00:00Z") };
 function norm(u) { const x = new URL(u); BUSTERS.forEach((k) => x.searchParams.delete(k)); x.searchParams.sort(); const q = x.searchParams.toString(); return x.origin + x.pathname + (q ? "?" + q : ""); }
 function load(pack) {
   const dir = path.join(ROOT, pack), f = path.join(dir, "index.json");

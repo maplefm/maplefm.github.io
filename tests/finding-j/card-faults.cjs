@@ -19,6 +19,9 @@ const FAULTS = [
   ["K11 the Windia copy is used with the board on Zenith", 'if (!S || !S.world || S.world() !== "Windia") return "board-world";', "", ["J18 board on Zenith: the Windia copy is not used"]],
   ["K12 a copy built in the future is used", 'if (ex.at - now > EX_SKEW) return "future";', "", ["J18 built in the future: not used, today's table shown (future)"]],
   ["K13 a copy with broken lines or stat values is used", 'return bad ? "malformed" : "";', 'return "";', ["J18 a line with no key: not used, today's table shown (malformed)", "J18 a stat value not a number: not used, today's table shown (malformed)"]],
+  ["K14 Windia's file is fetched and used on the Zenith board", 'if (!S || !S.world || S.world() !== "Windia") return Promise.resolve(null);', "", ["J19 Zenith board: never fetches Windia's file"]],
+  ["K15 the file overrides the row's own ex", "if (i.ex != null) return i.ex;", "if (i.ex != null && !EXF) return i.ex;", ["J19 file: the row's own ex wins over the file"]],
+  ["K16 file items skip the header's build time", "return Object.assign({ sv: f.sv, w: f.w, at: f.at, rv: f.rv }, it);", "return Object.assign({ sv: f.sv, w: f.w, at: Date.now() / 1000, rv: f.rv }, it);", ["J19 file older than 6 hours: not used, today's table shown (stale)"]],
 ];
 const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null, RUN = FAULTS.filter((f) => !ONLY || ONLY.includes(f[0].split(" ")[0]));
 let caught = 0; const rows = [];

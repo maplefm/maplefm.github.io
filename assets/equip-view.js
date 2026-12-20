@@ -133,10 +133,30 @@
       a.forEach(function (e) { if (!e || typeof e !== "object" || typeof e.value !== "number" || !isFinite(e.value)) bad = true; }); });
     return bad ? "malformed" : "";
   }
+  // where "ex" comes from: the summary row's own field, else Windia's separate file (thread 06: 5 MB raw, so not inlined
+  // in the summary), fetched on the first card opened on the Windia board and never on Zenith. Each item takes the
+  // file's w, at, rv and sv unless it carries its own; a missing or unreadable file means no item has one.
+  var EXF = null, EXF_T = 0, EXF_P = null, EXF_TTL = 600000;   // on the live data branch, beside summary-public.json
+  function exFile() {
+    if (!S || !S.world || S.world() !== "Windia") return Promise.resolve(null);
+    if (EXF_P && Date.now() - EXF_T < EXF_TTL) return EXF_P;
+    EXF_T = Date.now();
+    EXF_P = (window.__EQEX !== undefined ? Promise.resolve(window.__EQEX) : loadJSON((S.live || "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/") + "data/equip-ex-windia.json")).then(function (f) { EXF = f; return f; }, function () { EXF = null; return null; });
+    return EXF_P;
+  }
+  function exOf(i) {
+    if (i.ex != null) return i.ex;
+    var f = EXF; if (f == null) return null;
+    if (typeof f !== "object" || Array.isArray(f) || !f.items || typeof f.items !== "object" || Array.isArray(f.items)) return "malformed file";
+    var it = Object.prototype.hasOwnProperty.call(f.items, i.item) ? f.items[i.item] : null;
+    if (it == null) return null;
+    if (typeof it !== "object" || Array.isArray(it)) return it;
+    return Object.assign({ sv: f.sv, w: f.w, at: f.at, rv: f.rv }, it);
+  }
   function exUse(i) {
-    var why; try { why = exCheck(i.ex, Date.now() / 1000); } catch (e) { why = "malformed"; }
+    var ex = null, why; try { ex = exOf(i); why = exCheck(ex, Date.now() / 1000); } catch (e) { why = "malformed"; }
     EXWHY[i.item] = why || "used";
-    return why ? null : i.ex;
+    return why ? null : ex;
   }
 
   function ladder(i, cs, k) {
@@ -585,10 +605,11 @@
   }
   window.FMEQ = {
     exWhy: function (n) { return EXWHY[n] || null; },
+    exReset: function () { EXF = null; EXF_P = null; EXF_T = 0; },   // tests: fetch Windia's file again
     init: function (fms) { S = fms; },
     // the copy popup's scroll check, from the registry (empty until the view has loaded it)
     odd: function (name, l) { try { return S && REG ? condition(name, l).odd || "" : ""; } catch (e) { return ""; } },
-    render: function (i, host, v) { return ready(v || "1").then(function () { if (host.isConnected !== false) render(i, host); }); },
+    render: function (i, host, v) { return ready(v || "1").then(exFile).then(function () { if (host.isConnected !== false) render(i, host); }); },
     // for tests: the pure parts
     _t: { fms: function () { return S; }, total: function (n, l, k) { return total(n, l, k); }, exact: exact, copies: copies, ladder: ladder, soldText: soldText, lineSold: lineSold, keyExact: keyExact, parseKey: parseKey, state: STATE, passes: passes }
   };

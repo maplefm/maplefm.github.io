@@ -24,6 +24,11 @@ const DRAW = async (c) => {
       x: Object.assign({ WDEF: 6, CRIT: 1, ATT: 9, SLOTS: 0, UP: 3 }, o.x || {}) }); };
   let ex = c.ex;
   if (ex && typeof ex === "object" && !Array.isArray(ex) && "__rel" in ex) { ex = Object.assign({}, ex); if (ex.__rel != null) ex.at = Math.floor(now / 1000) + ex.__rel; delete ex.__rel; }
+  // Windia's separate "ex" file: injected (c.file), fetched for real (c.file === "FETCH"), or none
+  if (c.file === "FETCH") delete window.__EQEX;
+  else if (c.file && typeof c.file === "object" && !Array.isArray(c.file) && "__rel" in c.file) { const f = Object.assign({}, c.file); if (f.__rel != null) f.at = Math.floor(now / 1000) + f.__rel; delete f.__rel; window.__EQEX = f; }
+  else window.__EQEX = c.file === undefined ? null : c.file;
+  if (window.FMEQ.exReset) window.FMEQ.exReset();
   const i = Object.assign({}, base, { buy: (c.buy || []).map(L), asks: [], sales: (c.sales || []).map(L), ex: ex });
   i.item = "Work Gloves";
   window.FMEQ._t.state["Work Gloves"] = undefined;
@@ -148,6 +153,41 @@ const DRAW = async (c) => {
   // the board on Zenith: a Windia copy is never used there, however fresh
   r = await draw({ ex: FX("one-version"), buy: [{ u: 25000000, x: { SLOTS: 0 } }] }, "desktop@zenith");
   ok("J18 board on Zenith: the Windia copy is not used", NOTUSED(r) && r.why === "board-world" && r.rows.length > 0, JSON.stringify([r.why, r.rows.slice(0, 2)]));
+  // 19. Windia's separate file (data/equip-ex-windia.json, thread 06): header w/at/rv/sv, items by name
+  const FILE = (n, o) => { const it = FX(n); const h = { sv: it.sv, w: "Windia", rv: it.rv, __rel: -60 }; delete it.sv; delete it.w; delete it.rv; delete it.__rel; return Object.assign(h, { items: { "Work Gloves": it } }, o || {}); };
+  const B1 = [{ u: 25000000, x: { SLOTS: 0 } }];
+  r = await draw({ file: FILE("one-version") });
+  ok("J19 file: a fresh Windia file prices the item", USED(r), JSON.stringify([r.why, row9(r)]));
+  r = await draw({ ex: FX("one-version"), file: FILE("reviewer") });
+  ok("J19 file: the row's own ex wins over the file", USED(r), JSON.stringify([r.why, row9(r)]));
+  for (const [tag, file, why] of [
+    ["no file", null, "absent"],
+    ["file older than 6 hours", FILE("one-version", { __rel: -6 * 3600 - 120 }), "stale"],
+    ["file marked Zenith", FILE("one-version", { w: "Zenith" }), "world"],
+    ["file from another registry", FILE("one-version", { rv: "1999-01-01.old" }), "registry"],
+    ["file items not an object", FILE("one-version", { items: [] }), "malformed"],
+    ["file a list", [], "malformed"],
+    ["file has no entry for the item", FILE("one-version", { items: { "Pan Lid": {} } }), "absent"],
+  ]) {
+    r = await draw({ file: file, buy: B1 });
+    ok("J19 " + tag + ": not used, today's table shown (" + why + ")", NOTUSED(r) && r.why === why && r.rows.length > 0, JSON.stringify([r.why, r.rows.slice(0, 2)]));
+  }
+  // the real fetch: served file used on Windia; a 404 or broken JSON falls back; Zenith never asks for it
+  {
+    const pw = await pg("desktop"), pz = await pg("desktop@zenith"); let served = null, hitsW = 0, hitsZ = 0;
+    const route = (cnt) => async (rt) => { cnt(); if (served === 404) return rt.fulfill({ status: 404, body: "" }); return rt.fulfill({ status: 200, contentType: "application/json", body: served }); };
+    await pw.route(/\/data\/equip-ex-windia\.json/, route(() => hitsW++)); await pz.route(/\/data\/equip-ex-windia\.json/, route(() => hitsZ++));
+    const at = await pw.evaluate(() => Math.floor(Date.now() / 1000) - 60), F1 = FILE("one-version"); delete F1.__rel; F1.at = at;
+    served = JSON.stringify(F1); r = await draw({ file: "FETCH" });
+    ok("J19 fetched file: used on Windia", USED(r) && hitsW === 1, JSON.stringify([r.why, hitsW]));
+    served = 404; r = await draw({ file: "FETCH", buy: B1 });
+    ok("J19 fetched file missing (404): today's table", NOTUSED(r) && r.why === "absent" && r.rows.length > 0, JSON.stringify([r.why, hitsW]));
+    served = "{not json"; r = await draw({ file: "FETCH", buy: B1 });
+    ok("J19 fetched file not JSON: today's table", NOTUSED(r) && r.why === "absent" && r.rows.length > 0, JSON.stringify([r.why, hitsW]));
+    served = JSON.stringify(F1); r = await draw({ file: "FETCH", buy: B1 }, "desktop@zenith");
+    ok("J19 Zenith board: never fetches Windia's file", NOTUSED(r) && (r.why === "absent" || r.why === "board-world") && hitsZ === 0, JSON.stringify([r.why, hitsZ]));
+    await pw.unroute(/\/data\/equip-ex-windia\.json/); await pz.unroute(/\/data\/equip-ex-windia\.json/);
+  }
   // 15. phones and tablets: the version lines fit
   for (const view of ["phone", "tablet"]) {
     r = await draw({ ex: FX("reviewer"), buy: [{ u: 25000000, x: { SLOTS: 0 } }] }, view);
