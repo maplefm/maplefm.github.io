@@ -23,6 +23,11 @@ const missed = [];
 // data/ files that are part of the site itself (shipped in this repository, not recorded market data). The equipment card
 // (assets/equip-view.js, PR 969) loads the registry from here; without this a pack made before it could not answer.
 const SITE_FILES = ["data/equip-registry.json"];
+// data files the page started reading after a pack was recorded. Replaying a pack made before that day, the faithful answer
+// is the one the live site gave then: the file did not exist (404), which the page must handle. Not counted as a miss.
+// A pack recorded on or after that day must hold the file (tests/record-pack.cjs records it), or the miss fails loudly.
+//   stream-worlds-public.json: Twitch channels playing Zenith, hashes only (tools/streamworld.py, S1, Dec 20 2026)
+const LATER = { "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/stream-worlds-public.json": Date.parse("2026-12-20T00:00:00Z") };
 function norm(u) { const x = new URL(u); BUSTERS.forEach((k) => x.searchParams.delete(k)); x.searchParams.sort(); const q = x.searchParams.toString(); return x.origin + x.pathname + (q ? "?" + q : ""); }
 function load(pack) {
   const dir = path.join(ROOT, pack), f = path.join(dir, "index.json");
@@ -85,6 +90,7 @@ async function use(ctx, opts) {
       if (own && fs.existsSync(path.join(__dirname, "..", own))) return r.fulfill({ status: 200, contentType: "application/json", body: fs.readFileSync(path.join(__dirname, "..", own)) });
       const e = ix.entries[k];
       const cors = { "access-control-allow-origin": req.headers().origin || "https://maplefm.gg", "access-control-allow-credentials": "true", "cache-control": "no-store" };
+      if (!e && LATER[k] && ix.at < LATER[k]) return r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"not yet on the site when the pack was recorded"}', headers: cors });
       if (!e) { missed.push(k); return r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"not in the fixture pack"}', headers: cors }); }
       return r.fulfill({ status: e.status, contentType: e.type, body: e.bytes ? body(ix, e) : "", headers: cors });
     });

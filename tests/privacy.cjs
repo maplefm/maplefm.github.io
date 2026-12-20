@@ -41,7 +41,7 @@ const KINDS = [
   ["api", /^\/public\/scanners$/, "scanners"], ["api", /^\/public\/kofi-income$/, "kofi"], ["api", /^\/public\/popular$/, "popular"],
   ["api", /^\/public\/gone$/, "gone"], ["api", /^\/me$/, "me"], ["api", /^\/data\/snap-status$/, "snapstatus"],
   ["api", /^\/data\/snap$/, "snap"], ["api", /^\/data\/fast$/, "fast"],
-  ["raw", /^\/data\/summary-public\.json$/, "summary"], ["raw", /^\/data\/ranks\.json$/, "ranks"], ["raw", /^\/data\/lifetime-public\.json$/, "lifetime"],
+  ["raw", /^\/data\/summary-public\.json$/, "summary"], ["raw", /^\/data\/ranks\.json$/, "ranks"], ["raw", /^\/data\/lifetime-public\.json$/, "lifetime"], ["raw", /^\/data\/stream-worlds-public\.json$/, "streamworlds"],
   ["raw", /^\/data\/(itemdb|names|abbr|mapnames|itemguide|nx_prices|maintenance)\.json$/, "game"],
   ["site", /^\/data\/(mobs|mapnames|abbr|names|itemdb|itemguide|nx_prices|maintenance)\.json$/, "game"], ["site", /^\/i\/missing\.json$/, "game"],
   ["site", /^\/data\/sprite\/\d{1,3}\.gif$/, "sprite"], ["raw", /^\/data\/sprite\/\d{1,3}\.gif$/, "sprite"], ["site", /^\/download\/version\.json$/, "version"],
@@ -163,6 +163,12 @@ function builders(ctx) {
       const ver = (s) => (/^\d{1,3}(\.\d{1,3}){1,3}$/.test(s || "") ? s : "0.0.0"), day = (s) => (ISO.test(s || "") ? s : "");
       return { version: ver(j.version), date: day(j.date), notes: "", sha256: /^[0-9a-f]{64}$/.test(j.sha256 || "") ? j.sha256 : "", size: int(j.size, 0), pip: [],
         sig: /^[A-Za-z0-9+\/=]{40,200}$/.test(j.sig || "") ? j.sig : "", history: (Array.isArray(j.history) ? j.history : []).map((h) => ({ version: ver(h && h.version), date: day(h && h.date), notes: "" })) };
+    },
+    // Twitch channels playing Zenith, as hashes (tools/streamworld.py). The pack's channels have made-up names, so a real
+    // channel's hash could never match one: the hashes are dropped and the pack replays "no Zenith channel".
+    streamworlds(j) {
+      drop(j, ["v", "at", "zh"], "streamworlds");
+      return { v: 1, at: typeof j.at === "string" && ISO.test(j.at) ? j.at : "", zh: [] };
     },
     lifetime(j) {
       const one = (o) => { const r = {}; for (const [k, v] of Object.entries(o || {})) { if (typeof v === "number") r[k] = int(v, 0); else if (typeof v === "string" && ISO.test(v)) r[k] = v; else if (k === "zenith" && v && typeof v === "object") r[k] = one(v); else ctx.note("dropped_field", "lifetime"); } return r; };

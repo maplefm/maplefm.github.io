@@ -237,6 +237,8 @@ jobs:
         run: python3 tests/integrity-wiring.py
       - name: "Partner feed watch (report only): outages, misreads, worlds mixed up, our scanners' overlap; no names in the report"
         run: python3 tests/source-watch.py
+      - name: "Twitch channels playing Zenith stay off Windia's board; the public copy has hashes only"
+        run: python3 tests/stream-world.py
       - name: "No real scanner in a test or new in public code (made-up scanners only; this log is public)"
         run: python3 tests/fixture-names.py && node tests/off-ladder.cjs
       - name: Windia and Zenith switch in the page, no reload
