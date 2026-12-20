@@ -1,121 +1,120 @@
 {
- "at": 1797805134,
+ "at": 1797805680,
  "ok": false,
  "failing": [
-  "Scanner health",
-  "Scheduled jobs"
+  "Scanner health"
  ],
  "checks": [
   {
    "name": "Price board",
    "ok": true,
    "detail": "loads",
-   "ms": 142,
+   "ms": 71,
    "fix": null
   },
   {
    "name": "For streamers",
    "ok": true,
    "detail": "loads",
-   "ms": 25,
+   "ms": 27,
    "fix": null
   },
   {
    "name": "How it works",
    "ok": true,
    "detail": "loads",
-   "ms": 30,
+   "ms": 45,
    "fix": null
   },
   {
    "name": "Quest log",
    "ok": true,
    "detail": "loads",
-   "ms": 43,
+   "ms": 50,
    "fix": null
   },
   {
    "name": "Earn by scanning",
    "ok": true,
    "detail": "loads",
-   "ms": 38,
+   "ms": 43,
    "fix": null
   },
   {
    "name": "Maps and training",
    "ok": true,
    "detail": "loads",
-   "ms": 43,
+   "ms": 56,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "loads",
-   "ms": 31,
+   "ms": 30,
    "fix": null
   },
   {
    "name": "Shops",
    "ok": true,
    "detail": "loads",
-   "ms": 122,
+   "ms": 35,
    "fix": null
   },
   {
    "name": "Training guide",
    "ok": true,
    "detail": "loads",
-   "ms": 43,
+   "ms": 33,
    "fix": null
   },
   {
    "name": "Quest page",
    "ok": true,
    "detail": "loads",
-   "ms": 28,
+   "ms": 24,
    "fix": null
   },
   {
    "name": "Training level page",
    "ok": true,
    "detail": "loads",
-   "ms": 34,
+   "ms": 25,
    "fix": null
   },
   {
    "name": "Map page",
    "ok": true,
    "detail": "loads",
-   "ms": 140,
+   "ms": 25,
    "fix": null
   },
   {
    "name": "Weekly recap",
    "ok": true,
    "detail": "loads",
-   "ms": 47,
+   "ms": 42,
    "fix": null
   },
   {
    "name": "Item list",
    "ok": true,
    "detail": "loads",
-   "ms": 63,
+   "ms": 107,
    "fix": null
   },
   {
    "name": "Item page",
    "ok": true,
    "detail": "loads",
-   "ms": 50,
+   "ms": 39,
    "fix": null
   },
   {
    "name": "Sitemap",
    "ok": true,
    "detail": "loads",
-   "ms": 55,
+   "ms": 105,
    "fix": null
   },
   {
@@ -136,76 +135,76 @@
    "name": "!price (api.maplefm.gg)",
    "ok": true,
    "detail": "Work Gloves: clean 1,663 to 2,194 (70 sold) · clean +1 Crit Rate 1.15M to 1.3M (34 sold) ·",
-   "ms": 635,
+   "ms": 312,
    "fix": null
   },
   {
    "name": "Server-built board",
    "ok": true,
-   "detail": "uploaded 7 min ago",
-   "ms": 51,
+   "detail": "uploaded 2 min ago",
+   "ms": 61,
    "fix": null
   },
   {
    "name": "Discord feeds",
    "ok": true,
-   "detail": "both worlds set up, role sync 2 min ago, no feed errors",
-   "ms": 223,
+   "detail": "both worlds set up, role sync 11 min ago, no feed errors",
+   "ms": 150,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "18 open listings, #selling synced 2 min ago",
-   "ms": 282,
+   "ms": 466,
    "fix": null
   },
   {
    "name": "Visitors' browsers",
    "ok": true,
-   "detail": "7 visits, 0 crashed",
-   "ms": 309,
+   "detail": "3 visits, 0 crashed",
+   "ms": 295,
    "fix": null
   },
   {
    "name": "Board on a phone",
    "ok": true,
-   "detail": "loads, card and search work (34s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (35s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
   {
    "name": "Board on a desktop",
    "ok": true,
-   "detail": "loads, card and search work (32s, 96 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (33s, 88 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
   {
    "name": "Fresh prices",
    "ok": true,
-   "detail": "updated 7 min ago",
-   "ms": 60,
+   "detail": "updated 2 min ago",
+   "ms": 76,
    "fix": null
   },
   {
    "name": "Price data",
    "ok": true,
-   "detail": "1912 items",
-   "ms": 52,
+   "detail": "1909 items",
+   "ms": 69,
    "fix": null
   },
   {
    "name": "Scanner health",
    "ok": false,
    "detail": "32e9 (32e9) and 90bf (90bf) read the same 7 shops on the same channels in lockstep (median 2 s apart, same order), so most likely one screen or one route. Neither is set up to earn, so no pay is at stake.; Guest-32e9: 71% of equipment rows came in with no stats read in the last 24 hours (70 of 98). ",
-   "ms": 48,
+   "ms": 75,
    "fix": null
   },
   {
    "name": "Scheduled jobs",
-   "ok": false,
-   "detail": "failed: Smoke test",
+   "ok": true,
+   "detail": "all passing",
    "ms": null,
    "fix": null
   },
@@ -224,25 +223,8 @@
    "fix": null
   }
  ],
- "repairs": [
-  {
-   "what": "re-ran failed job: Smoke test",
-   "ok": true
-  }
- ],
+ "repairs": [],
  "history": [
-  {
-   "at": 1796669622,
-   "failing": [
-    "Scheduled jobs"
-   ],
-   "repairs": [
-    {
-     "what": "re-ran failed job: Smoke test",
-     "ok": true
-    }
-   ]
-  },
   {
    "at": 1796673470,
    "failing": [
@@ -722,7 +704,14 @@
      "ok": true
     }
    ]
+  },
+  {
+   "at": 1797805680,
+   "failing": [
+    "Scanner health"
+   ],
+   "repairs": []
   }
  ],
- "beat": 1797805134
+ "beat": 1797805680
 }
