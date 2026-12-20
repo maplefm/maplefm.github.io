@@ -201,6 +201,10 @@ jobs:
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           python3 tests/scanvault-sightings.py && python3 tests/scanvault-findingI.py && python3 tests/scanvault-faults.py
+      - name: "Stream copy and daily market accounting (Cycle 8 section 5): recovery cases, planted faults, counts only"
+        run: |
+          python3 -m pip install -q --break-system-packages cryptography==44.0.0
+          python3 tests/streamvault.py && python3 tests/streamvault-faults.py && python3 tests/accounting.py
       - name: "Sales ledger: order-independent sales, upload checkpoints, safety wrapper, ledger vs vault (finding L), planted faults"
         run: |
           python3 -m unittest discover -s tools/salesledger/tests -p 'test_*.py'
