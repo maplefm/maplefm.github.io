@@ -27,6 +27,7 @@
      }
     }
    ],
+   "rv": "2026-12-19.c6d",
    "stats": {
     "ATT": [
      {
@@ -52,6 +53,9 @@
    "sv": 2,
    "unread": 0
   }
+ },
+ "registry": {
+  "classifier_version": "2026-12-19.c6d"
  },
  "rules": {
   "current_hours": 24,

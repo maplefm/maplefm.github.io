@@ -29,11 +29,16 @@ if __name__ == "__main__":
     ap.add_argument("--registry", default=os.path.join(REPO, "data", "equip-registry.json"))
     a = ap.parse_args()
     reg = engine.Registry(a.registry, a.registry_code)
-    todo = list(scen())
-    # the engine without the registry: sales whose slots were not read belong to no exact line at all
-    todo.append(("no-registry-unread", [glove(20_000_000 + i, 0, f"synth-nr-{i}", 10 + i) for i in range(3)] +
-                 [dict(glove(40_000_000 + i, 0, f"synth-nr-{i + 3}", 10 + i), x={"WDEF": 6, "CRIT": 1, "ATT": 9}) for i in range(3)]))
-    for name, rows in todo:
-        doc = public.public_build(rows, DB, "Windia", NOW, registry=None if name.startswith("no-registry") else reg)
+    for name, rows in scen():
+        doc = public.public_build(rows, DB, "Windia", NOW, registry=reg)
+        with open(os.path.join(HERE, "fixtures", name + ".json"), "w") as f: json.dump(doc, f, indent=1, sort_keys=True); f.write("\n")
+        print(name, [(ln["label"], ln["exact"], ln["estimate"]) for ln in doc["items"]["Work Gloves"]["lines"]])
+    # an item the registry can't name (two items share the name, like Blue Moon): inside a registry build it is priced on
+    # the engine's own keys, so sales whose slots were not read belong to no exact line at all. Made by hiding the
+    # glove's name from the registry for this one build.
+    reg.by_name.pop("Work Gloves", None); reg.ambiguous.add("Work Gloves")
+    for name, rows in [("unnamed-item-unread", [glove(20_000_000 + i, 0, f"synth-nr-{i}", 10 + i) for i in range(3)] +
+                        [dict(glove(40_000_000 + i, 0, f"synth-nr-{i + 3}", 10 + i), x={"WDEF": 6, "CRIT": 1, "ATT": 9}) for i in range(3)])]:
+        doc = public.public_build(rows, DB, "Windia", NOW, registry=reg)
         with open(os.path.join(HERE, "fixtures", name + ".json"), "w") as f: json.dump(doc, f, indent=1, sort_keys=True); f.write("\n")
         print(name, [(ln["label"], ln["exact"], ln["estimate"]) for ln in doc["items"]["Work Gloves"]["lines"]])

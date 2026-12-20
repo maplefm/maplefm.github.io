@@ -111,6 +111,34 @@
     });
   }
   // the exact-value table for stat k: one row per value seen, each priced only by its own copies
+  // R6/R17 (Cycle 8, owner): the engine's exact-stat numbers are for Windia only, and are used only while they are
+  // fresh, whole and built with this card's registry. Otherwise the card prices from the board's own copies, as it did
+  // before "ex" existed. Each reason is kept (FMEQ.exWhy) so a test, or a person, can see why it was not used.
+  var EX_MAX_AGE = 6 * 3600, EX_SKEW = 600, EXWHY = {};
+  function exCheck(ex, now) {
+    if (ex == null) return "absent";
+    if (typeof ex !== "object" || Array.isArray(ex)) return "malformed";
+    if (ex.sv !== 2) return "schema";
+    if (ex.w !== "Windia") return "world";
+    if (!S || !S.world || S.world() !== "Windia") return "board-world";
+    if (!REG || !REG.version || ex.rv !== REG.version) return "registry";
+    if (typeof ex.at !== "number" || !isFinite(ex.at)) return "no-time";
+    if (ex.at - now > EX_SKEW) return "future";
+    if (now - ex.at > EX_MAX_AGE) return "stale";
+    if (ex.lines != null && !Array.isArray(ex.lines)) return "malformed";
+    if (ex.stats != null && (typeof ex.stats !== "object" || Array.isArray(ex.stats))) return "malformed";
+    var bad = false;
+    (ex.lines || []).forEach(function (ln) { if (!ln || typeof ln !== "object" || typeof ln.key !== "string") bad = true; });
+    Object.keys(ex.stats || {}).forEach(function (q) { var a = ex.stats[q]; if (!Array.isArray(a)) { bad = true; return; }
+      a.forEach(function (e) { if (!e || typeof e !== "object" || typeof e.value !== "number" || !isFinite(e.value)) bad = true; }); });
+    return bad ? "malformed" : "";
+  }
+  function exUse(i) {
+    var why; try { why = exCheck(i.ex, Date.now() / 1000); } catch (e) { why = "malformed"; }
+    EXWHY[i.item] = why || "used";
+    return why ? null : i.ex;
+  }
+
   function ladder(i, cs, k) {
     var name = i.item, now = Date.now(), vals = {};
     cs.forEach(function (c) { var t = total(name, c.l, k); if (t == null) return; (vals[t] = vals[t] || []).push(c); });
@@ -126,7 +154,9 @@
     // the exact-stat engine's public numbers (equipprice.public/2), once the owner publishes them as the summary rows'
     // "ex" field (vault KEEP): absent today, so the view prices from the board's own copies. A copy of another version
     // (version 1 pooled each value's sales into one middle: finding J) is not used at all.
-    var exBy = {}, exLines = {}, ex = i.ex && i.ex.sv === 2 ? i.ex : null;
+    // Thread 02 (Cycle 7): its version keys must be the ones this card makes, so it is used only when it was built with
+    // the same registry version the card loaded (rv); without the registry, or from another version, it is not used.
+    var exBy = {}, exLines = {}, ex = exUse(i);
     if (ex) {
       (ex.lines || []).forEach(function (ln) { if (ln && ln.key) exLines[ln.key] = ln; });
       if (ex.stats && ex.stats[k]) ex.stats[k].forEach(function (e) { exBy[e.value] = e; });
@@ -554,6 +584,7 @@
     return { items: by, categories: reg.categories || {}, schema: reg.schema, version: reg.classifier_version };
   }
   window.FMEQ = {
+    exWhy: function (n) { return EXWHY[n] || null; },
     init: function (fms) { S = fms; },
     // the copy popup's scroll check, from the registry (empty until the view has loaded it)
     odd: function (name, l) { try { return S && REG ? condition(name, l).odd || "" : ""; } catch (e) { return ""; } },
