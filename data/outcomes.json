@@ -1,9 +1,8 @@
 {
- "checked": "2026-12-20T02:51:47Z",
+ "checked": "2026-12-20T04:52:42Z",
  "shadow": true,
  "counts": {
-  "ok": 5,
-  "late": 1,
+  "ok": 6,
   "degraded": 4,
   "unverifiable": 3
  },
@@ -15,10 +14,10 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-20T02:50:11Z",
+   "result_at": "2026-12-20T04:51:10Z",
    "age_h": 0.03,
    "evidence": {
-    "rows": 1908,
+    "rows": 1907,
     "newest_scan_h": 0.1
    },
    "intervention": false
@@ -29,9 +28,9 @@
    "evidence_from": "ranks.json",
    "fresh_within_h": 1,
    "stale_after_h": 3,
-   "verdict": "late",
-   "result_at": "2026-12-20T01:30:53Z",
-   "age_h": 1.35,
+   "verdict": "ok",
+   "result_at": "2026-12-20T04:32:39Z",
+   "age_h": 0.33,
    "evidence": {
     "scanners": 1074
    },
@@ -44,17 +43,15 @@
    "fresh_within_h": 2,
    "stale_after_h": 4,
    "verdict": "degraded",
-   "result_at": "2026-12-20T02:18:31Z",
-   "age_h": 0.55,
+   "result_at": "2026-12-20T04:17:24Z",
+   "age_h": 0.59,
    "evidence": {
     "checks": 31,
     "failing": [
-     "Quest page",
-     "Visitors' browsers",
      "Scanner health"
     ]
    },
-   "degraded": "the watchdog ran and reports: Quest page, Visitors' browsers, Scanner health",
+   "degraded": "the watchdog ran and reports: Scanner health",
    "degraded_since": null,
    "degraded_days": null,
    "intervention": false
@@ -67,7 +64,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-19T11:20:01Z",
-   "age_h": 15.53,
+   "age_h": 17.54,
    "evidence": {
     "day": "2026-12-18",
     "sales": 9153,
@@ -83,7 +80,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-19T21:15:29Z",
-   "age_h": 5.61,
+   "age_h": 7.62,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -103,7 +100,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-19T15:11:39Z",
-   "age_h": 11.67,
+   "age_h": 13.68,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
@@ -125,7 +122,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-19T23:59:59Z",
-   "age_h": 2.86,
+   "age_h": 4.88,
    "evidence": {
     "urls": 2541,
     "newest": "2026-12-19"
@@ -139,7 +136,7 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-20T02:51:47Z",
+   "result_at": "2026-12-20T04:52:42Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
@@ -156,7 +153,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-19T21:12:09Z",
-   "age_h": 5.66,
+   "age_h": 7.68,
    "evidence": {
     "items": 7622,
     "started_by": "push",
@@ -171,13 +168,13 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-20T02:45:56Z",
-   "age_h": 0.1,
+   "result_at": "2026-12-20T04:08:16Z",
+   "age_h": 0.74,
    "evidence": {
     "last_note": "delivered",
     "last_note_day": "2026-12-19",
     "last_delivered_day": "2026-12-19",
-    "waiting": 0,
+    "waiting": 1,
     "held": 40
    },
    "degraded": "40 changes are held for the owner and will not post by themselves",
@@ -1222,6 +1219,22 @@
     "site-updates:note-status.json": "degraded",
     "weeklyrecap:weeklyrecap-status.json": "unverifiable"
    }
+  },
+  {
+   "at": "2026-12-20T04:52:42Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "unverifiable"
+   }
   }
  ],
  "changes": [
@@ -1488,6 +1501,12 @@
    "check": "watchdog:watchdog.json",
    "from": "ok",
    "to": "degraded"
+  },
+  {
+   "at": "2026-12-20T04:52:42Z",
+   "check": "pump:ranks.json",
+   "from": "late",
+   "to": "ok"
   }
  ]
 }
