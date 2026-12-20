@@ -37,14 +37,39 @@ jobs:
           INBOX_KEY: ${{ secrets.INBOX_KEY }}
           INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
         run: python3 tools/scanvault.py --check-sightings
-      # Stage B (Cycle 7): the sales ledger against the sightings copy, sold sighting for sighting, counts only.
-      # Report-only: a gap shows as a failed step and an annotation, never as a failed vault run.
-      - name: Compare the sales ledger with the sightings copy
-        if: ${{ always() && hashFiles('tools/salesledger/compare.py') != '' }}
-        continue-on-error: true
+  # Finding L (Cycle 8): the sales ledger against the sightings copy, in a job of its own. A comparison that finds a gap
+  # or could not be done fails THIS job, at a step whose name says which (exit 1 discrepancy, 2 or no answer: not
+  # compared), with an annotation of the counts. continue-on-error keeps the backup run green, so a ledger problem never
+  # reads as a failed or late backup. tools/watchdog.py reads this job's steps ("Ledger vs backup") and reports them
+  # like any other check, once per change.
+  reconcile:
+    name: Ledger vs backup
+    needs: save
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decryption library for the sightings copy
+        run: python3 -m pip install -q --break-system-packages cryptography==44.0.0
+      - name: Compare the sales ledger with the sightings copy (counts only)
+        id: cmp
         env:
           INBOX_KEY: ${{ secrets.INBOX_KEY }}
           INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
         run: |
-          if [ -d /tmp/arch/data/ledger ]; then python3 tools/salesledger/compare.py /tmp/arch/data/ledger --days 3
-          else echo "ledger vs vault: no ledger in the archive yet"; fi
+          # only the ledger's folder of the archive (a sparse, blob-filtered clone); a failed clone leaves no folder,
+          # which the comparison reports as not compared (exit 2), never as agreement
+          git clone -q --depth 1 --filter=blob:none --sparse -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch \
+            && git -C /tmp/arch sparse-checkout set data/ledger || echo "the archive could not be read"
+          set +e
+          python3 tools/salesledger/compare.py /tmp/arch/data/ledger --days 3 --status /tmp/ledger-compare.json
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+      - name: Ledger and backup disagree
+        if: ${{ always() && steps.cmp.outputs.code == '1' }}
+        run: exit 1
+      - name: Comparison not done
+        if: ${{ always() && steps.cmp.outputs.code != '0' && steps.cmp.outputs.code != '1' }}
+        run: exit 1
