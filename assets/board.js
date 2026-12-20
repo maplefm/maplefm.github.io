@@ -2111,34 +2111,70 @@
   // ---------- front door: trust strip, quick picks and the deal next to the search
   var HOOK_T = null, HOOK_K = 0;
   // Crash watch. A phone browser that runs out of memory closes the page without any error the page could send, so
-  // each visit marks itself started (localStorage) and marks itself done once the board shows prices. A visit that
-  // finds an unfinished mark from the last 10 minutes was a crash: it says so (#crash:phone or #crash:desktop),
-  // and the watchdog alerts the admins within 15 minutes when crashes show up. Script errors go up as #jserr.
-  var BOOT_DONE = false;
+  // each visit leaves a start mark (localStorage) and takes it away once the board shows prices, or when it is left
+  // on purpose. A visit that finds another visit's mark from the last 10 minutes asks whether that visit is still
+  // running: it is when it answers on the "fm-boot" channel or its heartbeat (once a second while it loads) moves.
+  // Only a mark nobody keeps alive was a crash: it says so (#crash:phone or #crash:desktop), and the watchdog alerts
+  // the admins within 15 minutes when crashes show up. Script errors go up as #jserr.
+  // Dec 20 2026: the old single shared mark took a second board tab opened while the first was still loading (a few
+  // seconds for a returning visitor, ~30 s on a slow line) for a crash: every desktop "crash" reproduced that way.
+  var BOOT_DONE = false, BOOT_KEY = null, BOOT_HB = null;
+  function bootClear() {
+    if (BOOT_HB) { clearInterval(BOOT_HB); BOOT_HB = null; }
+    try { if (BOOT_KEY) localStorage.removeItem(BOOT_KEY); } catch (e) {}
+    BOOT_KEY = null;
+  }
   (function () {
     if (ENGINE) return;
     var dev = LITE ? "phone" : "desktop";
     try {
-      var prev = JSON.parse(localStorage.getItem("fm-boot") || "null");
-      if (prev && !prev.done && Date.now() - prev.t < 10 * 6e4) setTimeout(function () { ev("#crash:" + dev); }, 2000);
-      localStorage.setItem("fm-boot", JSON.stringify({ t: Date.now(), done: false }));
+      var now = Date.now(), seen = {}, alive = {}, ks = [], bc = null;
+      localStorage.removeItem("fm-boot");                 // the old mark every tab shared (before Dec 20 2026)
+      for (var i = 0; i < localStorage.length; i++) { var k0 = localStorage.key(i); if (k0 && k0.indexOf("fm-boot:") === 0) ks.push(k0); }
+      ks.forEach(function (k) {
+        var m = null; try { m = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+        if (!m || !(now - (m.t || 0) < 10 * 6e4)) { localStorage.removeItem(k); return; }   // too old to say anything
+        seen[k] = m.hb || m.t;
+      });
+      BOOT_KEY = "fm-boot:" + now.toString(36) + Math.random().toString(36).slice(2, 8);
+      localStorage.setItem(BOOT_KEY, JSON.stringify({ t: now, hb: now }));
+      BOOT_HB = setInterval(function () { try { if (BOOT_KEY) localStorage.setItem(BOOT_KEY, JSON.stringify({ t: now, hb: Date.now() })); } catch (e) {} }, 1000);
+      if (typeof BroadcastChannel === "function") {
+        bc = new BroadcastChannel("fm-boot");
+        bc.onmessage = function (e) { var d = (e && e.data) || {}; if (d.ping && BOOT_KEY) bc.postMessage({ alive: BOOT_KEY }); if (d.alive) alive[d.alive] = 1; };
+      }
+      if (Object.keys(seen).length) {
+        if (bc) bc.postMessage({ ping: 1 });
+        setTimeout(function () {
+          var crashed = 0;
+          Object.keys(seen).forEach(function (k) {
+            var m = null; try { m = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+            if (!m || alive[k] || (m.hb || m.t) > seen[k]) return;     // finished, left, or still loading in another tab
+            crashed++; try { localStorage.removeItem(k); } catch (e) {}    // reported once
+          });
+          if (crashed) ev("#crash:" + dev);
+        }, 2500);
+      }
     } catch (e) {}
     setTimeout(function () { ev("#boot:" + dev); }, 3000);
     // the message plus where it happened (file:line:column), so one report is enough to find the line
     function jserr(m, at) { try { var w = String(at || "").match(/([\w.-]+\.(?:js|html)[^\s)]*?:\d+:\d+)/); ev("#jserr:" + dev + ":" + String(m || "").replace(/[^\w .:-]/g, "").slice(0, w ? 44 : 70) + (w ? " at " + w[1].replace(/\?[^:]*/, "") : "")); } catch (e) {} }
     // leaving the page on purpose is not a crash (a page the browser kills never gets this event)
-    window.addEventListener("pagehide", function () { try { var b = JSON.parse(localStorage.getItem("fm-boot") || "null"); if (b && !b.done) localStorage.setItem("fm-boot", JSON.stringify({ t: b.t, done: true, left: true })); } catch (e) {} });
+    window.addEventListener("pagehide", function () { if (!BOOT_DONE) bootClear(); });
     // only errors from our own scripts: a browser extension's error on the page isn't ours to fix
     window.addEventListener("error", function (e) { if (e && e.message && (!e.filename || /maplefm\.gg|localhost/.test(e.filename))) jserr(e.message, e.filename ? e.filename + ":" + e.lineno + ":" + e.colno : ""); });
     window.addEventListener("unhandledrejection", function (e) {
       var r = e && e.reason, st = r && r.stack ? String(r.stack) : "";
       if (st && !/maplefm\.gg|localhost/.test(st)) return;      // a rejection raised in an extension's code
+      // the browser's own fade between pages (nav.css @view-transition) gives up when a click or a window resize
+      // interrupts it ("Transition was skipped/aborted"); the next page still opens, so it isn't an error of ours
+      if (r && (r.name === "AbortError" || r.name === "InvalidStateError") && /^Transition was (skipped|aborted)/.test(String(r.message || ""))) return;
       jserr(r && (r.message || r), (st.match(/(?:maplefm\.gg|localhost[:\d]*)\/[^\s)]*:\d+:\d+/) || [""])[0]);
     });
   })();
   function bootDone() {
     if (BOOT_DONE || ENGINE) return; BOOT_DONE = true;
-    try { localStorage.setItem("fm-boot", JSON.stringify({ t: Date.now(), done: true })); } catch (e) {}
+    bootClear();
   }
   function renderCards() {
     if (D && !D.preview) bootDone();
@@ -4659,7 +4695,8 @@
       var pl = el("div"); pl.appendChild(sellerEl(l)); pl.appendChild(document.createTextNode(" · ")); pl.appendChild(money(l.u)); pl.appendChild(document.createTextNode(l.q > 1 ? " each" : "")); f.appendChild(pl);
       var w = l.chat ? (l.mg ? megaWord(l) + (l.c ? " from CH " + l.c : "") : "trade chat") : where(l); f.appendChild(el("div", null, (w ? w + " · " : "") + (l.so ? "sold " : "seen ") + ago(pubT(l)) + (l.stream ? " · on " + l.who + "'s stream" : "")));
       var spl = read ? scrollSplit(name, l) : null;
-      if (spl && spl.ok && spl.su > 0) {
+      // passed is null when no read stat could be explained at all (Blue Moon, Dec 20 2026: a script error on hover)
+      if (spl && spl.ok && spl.su > 0 && spl.passed) {
         var pw = spl.passed[0] === spl.passed[1] ? spl.passed[0] + " passed, " + (spl.su - spl.passed[0]) + " failed" : spl.passed[0] + " to " + spl.passed[1] + " passed";
         var gw = []; Object.keys(spl.gain).forEach(function (k) { var g0 = spl.gain[k]; if (g0[1]) gw.push((g0[0] === g0[1] ? "+" + g0[0] : "+" + g0[0] + " to +" + g0[1]) + " " + (STATWORD[k] || k)); });
         f.appendChild(el("div", "gt-dim", "Scrolls: " + pw + (gw.length ? ", adding " + gw.join(", ") : "") + ". " + (naturalWords(name, spl, true) ? naturalWords(name, spl, true).replace(/^n/, "N") + " (the drop's own roll)." : "The stats buyers pay for are at the item's base apart from that.")));
