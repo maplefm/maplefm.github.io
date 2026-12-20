@@ -1,0 +1,427 @@
+{
+ "schema": "clubfm.equip_identity_vectors/1",
+ "registry_classifier": "2026-12-19.c6d",
+ "note": "A pair with the same key is the same exact variant and may be pooled; any '?' in a key means that line is not exact.",
+ "vectors": [
+  {
+   "label": "J reviewer case: same 9 ATT, 0 vs 2 slots left",
+   "item": "Work Gloves",
+   "id": 1082000,
+   "a": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": 3,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 2,
+    "passed": 3,
+    "tooltip_complete": true
+   },
+   "key_a": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+   "key_b": "1082000|enhanced|slots_left=2|ATT=9,MATT=0,ACC=0,CRIT=1",
+   "same_exact_variant": false,
+   "expected_same": false,
+   "why": "slots left",
+   "exact_line_allowed": true
+  },
+  {
+   "label": "same 9 ATT and slots, different crit (a priced secondary stat)",
+   "item": "Work Gloves",
+   "id": 1082000,
+   "a": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 2,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "key_a": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+   "key_b": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=2",
+   "same_exact_variant": false,
+   "expected_same": false,
+   "why": "secondary stat CRIT",
+   "exact_line_allowed": true
+  },
+  {
+   "label": "same 9 ATT and slots, different accuracy (priced on gloves)",
+   "item": "Work Gloves",
+   "id": 1082000,
+   "a": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6,
+     "ACC": 3
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "key_a": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+   "key_b": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=3,CRIT=1",
+   "same_exact_variant": false,
+   "expected_same": false,
+   "why": "secondary stat ACC",
+   "exact_line_allowed": true
+  },
+  {
+   "label": "same 9 ATT and slots, different weapon defense (no class prices it on gloves)",
+   "item": "Work Gloves",
+   "id": 1082000,
+   "a": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 7
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "key_a": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+   "key_b": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+   "same_exact_variant": true,
+   "expected_same": true,
+   "why": "WDEF is not a priced stat on gloves: the same goods",
+   "exact_line_allowed": true
+  },
+  {
+   "label": "same 9 ATT, slots left known vs not read",
+   "item": "Work Gloves",
+   "id": 1082000,
+   "a": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": null,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "key_a": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+   "key_b": "1082000|unknown|slots_left=?|ATT=9,MATT=?,ACC=?,CRIT=1",
+   "same_exact_variant": false,
+   "expected_same": false,
+   "why": "unknown slots never pool with known",
+   "exact_line_allowed": true
+  },
+  {
+   "label": "same 9 ATT, both slots unread",
+   "item": "Work Gloves",
+   "id": 1082000,
+   "a": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": null,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": null,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "key_a": "1082000|unknown|slots_left=?|ATT=9,MATT=?,ACC=?,CRIT=1",
+   "key_b": "1082000|unknown|slots_left=?|ATT=9,MATT=?,ACC=?,CRIT=1",
+   "same_exact_variant": true,
+   "expected_same": true,
+   "why": "same key, but the line is NOT exact (slots unknown): label it, no exact estimate",
+   "exact_line_allowed": false
+  },
+  {
+   "label": "ATT read vs ATT line seen but unread",
+   "item": "Work Gloves",
+   "id": 1082000,
+   "a": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "ATT": null,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "tooltip_complete": true
+   },
+   "key_a": "1082000|enhanced|slots_left=0|ATT=9,MATT=0,ACC=0,CRIT=1",
+   "key_b": "1082000|slots used, gain uncertain|slots_left=0|ATT=?,MATT=0,ACC=0,CRIT=1",
+   "same_exact_variant": false,
+   "expected_same": false,
+   "why": "unknown ATT never pools with 9",
+   "exact_line_allowed": true
+  },
+  {
+   "label": "0 ATT read vs ATT unknown (partial read)",
+   "item": "Work Gloves",
+   "id": 1082000,
+   "a": {
+    "stats": {
+     "ATT": 0,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 5,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "WDEF": 6
+    },
+    "slots_left": null
+   },
+   "key_a": "1082000|clean|slots_left=5|ATT=0,MATT=0,ACC=0,CRIT=1",
+   "key_b": "1082000|unknown|slots_left=?|ATT=?,MATT=?,ACC=?,CRIT=?",
+   "same_exact_variant": false,
+   "expected_same": false,
+   "why": "zero and unknown differ (finding D)",
+   "exact_line_allowed": true
+  },
+  {
+   "label": "clean (all slots) vs used slots with no gain",
+   "item": "Work Gloves",
+   "id": 1082000,
+   "a": {
+    "stats": {
+     "ATT": 0,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 5,
+    "passed": 0,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "ATT": 0,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 3,
+    "passed": 0,
+    "tooltip_complete": true
+   },
+   "key_a": "1082000|clean|slots_left=5|ATT=0,MATT=0,ACC=0,CRIT=1",
+   "key_b": "1082000|slots used, no gain|slots_left=3|ATT=0,MATT=0,ACC=0,CRIT=1",
+   "same_exact_variant": false,
+   "expected_same": false,
+   "why": "clean vs slots used: different slots left",
+   "exact_line_allowed": true
+  },
+  {
+   "label": "same stats and slots, passed count known (0) vs not read",
+   "item": "Work Gloves",
+   "id": 1082000,
+   "a": {
+    "stats": {
+     "ATT": 0,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 3,
+    "passed": 0,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "ATT": 0,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 3,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "key_a": "1082000|slots used, no gain|slots_left=3|ATT=0,MATT=0,ACC=0,CRIT=1",
+   "key_b": "1082000|slots used, gain uncertain|slots_left=3|ATT=0,MATT=0,ACC=0,CRIT=1",
+   "same_exact_variant": false,
+   "expected_same": false,
+   "why": "conservative split: 'no gain' vs 'gain uncertain' (knowledge differs, goods may be the same); never pools, may split",
+   "exact_line_allowed": true
+  },
+  {
+   "label": "same stats and slots, 3 passes read vs not read (9 ATT, 2 left)",
+   "item": "Work Gloves",
+   "id": 1082000,
+   "a": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 2,
+    "passed": 3,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "ATT": 9,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 2,
+    "passed": null,
+    "tooltip_complete": true
+   },
+   "key_a": "1082000|enhanced|slots_left=2|ATT=9,MATT=0,ACC=0,CRIT=1",
+   "key_b": "1082000|enhanced|slots_left=2|ATT=9,MATT=0,ACC=0,CRIT=1",
+   "same_exact_variant": true,
+   "expected_same": true,
+   "why": "9 ATT on 3 used slots is enhanced either way",
+   "exact_line_allowed": true
+  },
+  {
+   "label": "16 ATT Chaos glove vs 16 ATT with one more slot left",
+   "item": "Work Gloves",
+   "id": 1082000,
+   "a": {
+    "stats": {
+     "ATT": 16,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 1,
+    "passed": 4,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "ATT": 16,
+     "CRIT": 1,
+     "WDEF": 6
+    },
+    "slots_left": 0,
+    "passed": 5,
+    "tooltip_complete": true
+   },
+   "key_a": "1082000|enhanced|slots_left=1|ATT=16,MATT=0,ACC=0,CRIT=1",
+   "key_b": "1082000|enhanced|slots_left=0|ATT=16,MATT=0,ACC=0,CRIT=1",
+   "same_exact_variant": false,
+   "expected_same": false,
+   "why": "slots left",
+   "exact_line_allowed": true
+  },
+  {
+   "label": "earrings: same INT, different LUK (priced by thieves)",
+   "item": "Single Earring",
+   "id": 1032000,
+   "a": {
+    "stats": {
+     "MDEF": 19,
+     "LUK": 2
+    },
+    "slots_left": 0,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "MDEF": 19,
+     "LUK": 3
+    },
+    "slots_left": 0,
+    "tooltip_complete": true
+   },
+   "key_a": "1032000|enhanced|slots_left=0|MATT=0,STR=0,DEX=0,INT=0,LUK=2,CRITDMG=0",
+   "key_b": "1032000|enhanced|slots_left=0|MATT=0,STR=0,DEX=0,INT=0,LUK=3,CRITDMG=0",
+   "same_exact_variant": false,
+   "expected_same": false,
+   "why": "secondary main stat",
+   "exact_line_allowed": true
+  },
+  {
+   "label": "hat: clean at base vs clean with +1 WDEF roll",
+   "item": "Brown Skullcap",
+   "id": 1002000,
+   "a": {
+    "stats": {
+     "WDEF": 6
+    },
+    "slots_left": 7,
+    "tooltip_complete": true
+   },
+   "b": {
+    "stats": {
+     "WDEF": 7
+    },
+    "slots_left": 7,
+    "tooltip_complete": true
+   },
+   "key_a": "1002000|clean|slots_left=7|ATT=0,STR=0,DEX=0,INT=0,LUK=0,HP=0,ACC=0",
+   "key_b": "1002000|clean|slots_left=7|ATT=0,STR=0,DEX=0,INT=0,LUK=0,HP=0,ACC=0",
+   "same_exact_variant": true,
+   "expected_same": true,
+   "why": "WDEF priced on hats? per valued_by_class",
+   "exact_line_allowed": true
+  }
+ ]
+}

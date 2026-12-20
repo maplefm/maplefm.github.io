@@ -1,0 +1,20 @@
+{
+  "schema": "equipprice.rules/1",
+  "about": "The one set of evidence rules for exact-stat equipment prices. tools/equipprice/engine.py and assets/equip-evidence.js both read these numbers, and tests/vectors.json is run against both.",
+  "sold_min": 3,
+  "sold_sellers": 2,
+  "window_days": 14,
+  "current_hours": 24,
+  "hold_seconds": 600,
+  "min_time": 1735689600,
+  "future_skew_seconds": 300,
+  "max_price": 100000000000,
+  "max_quantity": 32767,
+  "max_stat": 99999,
+  "max_slots": 99,
+  "confidence": {
+    "high": {"sales": 8, "sellers": 4, "last_sale_days": 3, "max_spread": 0.5},
+    "moderate": {"sales": 5, "sellers": 3},
+    "outdated_after_days": 7
+  }
+}
