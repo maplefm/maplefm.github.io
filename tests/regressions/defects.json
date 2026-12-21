@@ -396,10 +396,10 @@
   "description": "Ledger-vs-backup comparison reported success when it should not: a sighting in the ledger only (ledger_only=1) exited 0, a missing backup index exited 0, and an empty window, a missing backup day, an empty backup, an empty ledger and an unreadable copy were each passed or crashed unseen (the step was continue-on-error).",
   "where": "tools/salesledger/compare.py; .github/workflows/scanvault.yml; tools/watchdog.py",
   "test": "tools/salesledger/tests/compare_faults.py",
-  "test_on_main": false,
-  "pr": null,
-  "status": "guarded in this fix's PR",
-  "note": "reproduced on main b5d73e5695 (7 cases, all exit 0 or uncaught); fixed: exit 1 discrepancy / 2 not compared, calendar window, both directions per world, all later backup copies, pending only while the ledger is running; 28 tests, 15/15 planted faults; watchdog check 'Ledger vs backup' (tests/watchdog-ledger-compare.py)"
+  "test_on_main": true,
+  "pr": 998,
+  "status": "guarded on main",
+  "note": "merged Dec 20 2026 (main 0fbb439bce); reproduced on main b5d73e5695 (7 cases, all exit 0 or uncaught); fixed: exit 1 discrepancy / 2 not compared, calendar window, both directions per world, all later backup copies, pending only while the ledger is running; 28 tests, 15/15 planted faults; watchdog check 'Ledger vs backup' (tests/watchdog-ledger-compare.py)"
  },
  {
   "id": "C8-N-BUSY-CLOSE",
@@ -430,5 +430,16 @@
   "status": "guarded in this fix's PR",
   "id": "C8-QA-SCHEDULE-UNWATCHED",
   "description": "The Cycle 7 QA schedules were in no lateness check (the watchdog's job list leaves smoke.yml out because a failing Smoke would alert on the known phone-scroll flake). tools/qawatch.py now reports, without alerting, a daily or weekly QA run that stopped starting or skipped its job."
+ },
+ {
+  "id": "C8-S5-STREAMS",
+  "cycle": 8,
+  "description": "Stream observations had no preserved copy besides the archive's git history (about 90% of stream rows): a prune or split of the archive would have lost them, and no daily count said how much was collected, kept, rejected, held back or used.",
+  "where": "tools/streamvault.py; tools/accounting.py; .github/workflows/scanvault.yml",
+  "test": "tests/streamvault-faults.py",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "note": "thread 03's six recovery cases (tests/streamvault.py), 12/12 planted faults; accounting tests/accounting.py; both jobs switched on with the merge (owner approval Dec 21 2026, Cycle 8 item 2)"
  }
 ]
