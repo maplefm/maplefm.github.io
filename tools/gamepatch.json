@@ -2829,7 +2829,7 @@
  },
  "item_fix": {
   "about": "Corrections to the item list from the current game files (v3.1.0 client files, client 1.1.0.0, dump of Dec 17 2026; private research copy), for items maplestory.io's older Classic World 1.2 files name wrongly or lack. Checked Dec 20 2026 by comparing every item the client files hold (2,443) with the list. Each fix applies only while the list still holds the old value, so it switches itself off when the source catches up. Left as is: Silver / Black Stealer Pants (1060041), which the client files write without the slash; market rows use the slashed name, so it needs a check in the game first.",
-  "rename_note": "maplestory.io's letter ornaments were shifted: it gave 3991001 to 3991023 the names Red \"C\", \"E\", \"H\"... and Green ones, a 24-letter set, where the game files hold Red \"A\" to \"Z\" (3991000 to 3991025) and Green \"A\" to \"Z\" (3991026 to 3991051). So 23 of the 24 had the wrong id and the Partner's uploads of them were turned away. 3992026 is Maplemas Wreath in the game (the Worker turned away a Partner upload of it on Dec 18 2026 because the list called it Christmas wreath).",
+  "rename_note": "maplestory.io's letter ornaments were shifted: it gave 3991001 to 3991023 the names Red \"C\", \"E\", \"H\"... and Green ones, a 24-letter set, where the game files hold Red \"A\" to \"Z\" (3991000 to 3991025) and Green \"A\" to \"Z\" (3991026 to 3991051). So 23 of the 24 had the wrong id and the Partner's uploads of them were turned away. 3992026 is Maplemas Wreath in the game (the Worker turned away a Partner upload of it on Dec 18 2026 because the list called it Christmas wreath). Dec 21 2026: one entry goes the other way. maplestory.io's Dec 21 data (and the client files) write 1060041 without the slash, but every market row and the Worker's id check have used \"Silver / Black Stealer Pants\"; the new spelling turned away Partner uploads naming the slashed item and split it from its price history. The slashed name is kept until an in-game look decides (CONFLICTING).",
   "rename": {
    "3991001": [
     "Red \"C\"",
@@ -2926,6 +2926,10 @@
    "3992026": [
     "Christmas wreath",
     "Maplemas Wreath"
+   ],
+   "1060041": [
+    "Silver Black Stealer Pants",
+    "Silver / Black Stealer Pants"
    ]
   },
   "level_note": "Level requirement the game files give where the list has 0: throwing stars, summoning sacks and Lie Detector Tests 10, chairs 5 or 10.",
