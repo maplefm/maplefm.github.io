@@ -88,8 +88,8 @@
     function key(l) { var x = l.x || {}; return String(l.s).toLowerCase() + "|" + l.u + "|" + x.SLOTS + "|" + S.BSTATS.map(function (k) { return typeof x[k] === "number" ? x[k] : ""; }).join(","); }
     function add(l, kind) {
       if (!l || l.chat || l.b) return;
-      var k0 = kind + "|" + key(l); if (seen[k0]) { seen[k0].n++; return; }
-      var c = { l: l, kind: kind, n: 1, id: out.length };
+      var k0 = kind + "|" + key(l); if (seen[k0]) { seen[k0].n++; seen[k0].ls.push(l); return; }
+      var c = { l: l, kind: kind, n: 1, id: out.length, ls: [l] };   // ls: every identical copy, each priced as its own (finding O)
       seen[k0] = c; out.push(c);
     }
     var inBuy = new Set(i.buy || []);
@@ -104,10 +104,13 @@
   // the board's copies as the engine's rows, for EquipEvidence (same checks, same de-duplication, same rules)
   function evRows(name, cs) {
     // the board already keeps one row per seller, price, slots and stats for each kind, so repeat sightings never
-    // count twice; a seller name the board flags as misread (nu) or a placeholder is unknown, never a second seller
-    return cs.map(function (c) {
+    // count twice; identical copies (one card copy, c.ls) each become a row with their own copy number (l.oc), so the
+    // engine counts two identical sold gloves as two sales (finding O); a seller name the board flags as misread (nu) or a placeholder is unknown, never a second seller
+    var rows = [];
+    cs.forEach(function (c) { (c.ls || [c.l]).forEach(function (l) { rows.push({ l: l, kind: c.kind }); }); });
+    return rows.map(function (c) {
       var l = c.l, x = {}; if (l.x) Object.keys(l.x).forEach(function (k) { if (k === "SLOTS" || k === "UP" || S.BSTATS.indexOf(k) > -1) x[k] = l.x[k]; });
-      return { i: name, p: Math.round(l.u * (l.q || 1)), q: l.q || 1, t: Math.floor(l.t / 1000), fs: l.ft ? Math.floor(l.ft / 1000) : undefined, s: typeof l.s === "string" && !/^\s*(\?+|unknown|none|null|undefined|-+|\u2013)\s*$/i.test(l.s) && !l.nu && !(l.stream && l.ns) ? l.s : null, x: l.x ? x : null, so: c.kind === "sold", b: !!l.b };
+      return { i: name, p: Math.round(l.u * (l.q || 1)), q: l.q || 1, t: Math.floor(l.t / 1000), fs: l.ft ? Math.floor(l.ft / 1000) : undefined, s: typeof l.s === "string" && !/^\s*(\?+|unknown|none|null|undefined|-+|\u2013)\s*$/i.test(l.s) && !l.nu && !(l.stream && l.ns) ? l.s : null, x: l.x ? x : null, so: c.kind === "sold", b: !!l.b, _o: l.oc >= 0 && l.oc <= 999 ? l.oc : 0 };   // copy number: identical copies in one shop stay separate (finding O)
     });
   }
   // the exact-value table for stat k: one row per value seen, each priced only by its own copies
@@ -595,6 +598,6 @@
     odd: function (name, l) { try { return S && REG ? condition(name, l).odd || "" : ""; } catch (e) { return ""; } },
     render: function (i, host, v) { return ready(v || "1").then(function () { if (host.isConnected !== false) render(i, host); }); },
     // for tests: the pure parts
-    _t: { fms: function () { return S; }, total: function (n, l, k) { return total(n, l, k); }, exact: exact, copies: copies, ladder: ladder, soldText: soldText, lineSold: lineSold, keyExact: keyExact, parseKey: parseKey, state: STATE, passes: passes }
+    _t: { fms: function () { return S; }, total: function (n, l, k) { return total(n, l, k); }, exact: exact, copies: copies, ladder: ladder, evRows: function (n, cs) { return evRows(n, cs); }, soldText: soldText, lineSold: lineSold, keyExact: keyExact, parseKey: parseKey, state: STATE, passes: passes }
   };
 })();
