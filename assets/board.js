@@ -7172,9 +7172,9 @@
           return BUNDLE;
         }
         if (b) {
-          // the Worker swapped scanners' install tags for stand-in keys (Dec 21 2026): a bundle kept from before has the
-          // old keys, so newer copies would sit next to the old ones instead of replacing them; load afresh once instead
-          if (delta && !tagKeyed(b) && tagKeyed(BUNDLE) && Object.keys(b).some(function (k) { return (b[k] || []).some(function (d) { return d && d.inbox; }); })) {
+          // the Worker swapped scanners' install tags for stand-in keys (Dec 21 2026): a bundle kept with the other kind of
+          // key (either way, so a Worker rollback is safe too) would keep old copies next to new ones; load afresh once
+          if (delta && tagKeyed(b) !== tagKeyed(BUNDLE) && Object.keys(b).some(function (k) { return (b[k] || []).some(function (d) { return d && d.inbox; }); })) {
             BUNDLE = null; bundleFull = 0; bundleAt = -1; setTimeout(poll, 0); return null;
           }
           if (delta) {

@@ -53,7 +53,7 @@ ok("members' /data/fast?club=1 uses the public keys too", /fastDocs\(env, world,
 ok("the pump's /inbox/fast keeps the plain key (pay and Discord read it)", /async function inboxFast[\s\S]*?fastDocs\(env, w\)\)/.test(src));
 // the board: a kept bundle with the old keys is dropped once the new keys arrive
 const bsrc = readFileSync(new URL("../assets/board.js", import.meta.url), "utf8");
-ok("the board drops a kept bundle with old tag keys when the new keys arrive", /function tagKeyed\(/.test(bsrc) && /tagKeyed\(BUNDLE\)/.test(bsrc));
+ok("the board loads afresh when the kept bundle's kind of key differs from the new copies' (both ways)", /function tagKeyed\(/.test(bsrc) && /tagKeyed\(b\) !== tagKeyed\(BUNDLE\)/.test(bsrc));
 const tk = bsrc.match(/function tagKeyed\(bn\) \{[^\n]*\}/);
 const tagKeyed = tk ? new Function(tk[0] + "; return tagKeyed;")() : () => null;
 ok("old keys are recognised: tag, tag+c, fast-tag", tagKeyed({ "data/inbox.json": [{ inbox: "a1b2" }] }) && tagKeyed({ "data/inbox.json": [{ inbox: "a1b2c" }] }) && tagKeyed({ "data/fast.json": [{ inbox: "fast-a1b2" }] }));
