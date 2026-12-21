@@ -300,6 +300,7 @@
       " .eqv .eq-vt td,.eqv .eq-vt th{padding:6px 4px}",
       " .eqv .eq-vt .eq-hide-s{display:none}",
       " .eqv .eq-vt .eq-ex{white-space:normal}",
+      " .eqv .eq-vt th{white-space:normal}",
       "}"
     ].join("\n");
     document.head.appendChild(t);
