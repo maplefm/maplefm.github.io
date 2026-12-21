@@ -146,8 +146,10 @@ def normalize(r, item_info, registry=None):
     if "UP" in x and up is None: bad.append("UP")
     read = bool(stats) or slots is not None
     t = _int(r.get("t"), MIN_T, 2 ** 40)
+    # finding O: the watcher numbers identical copies in one shop (_o 0, 1, 2...); each is its own listing. A row
+    # without a usable _o is copy 0, as the pump stores it (tools/inbox.py ident()).
     rec = {"item": r["i"], "u": p / q, "sold": r.get("so") is True, "t": t, "fs": _int(r.get("fs"), MIN_T, 2 ** 40) or t,
-           "seller": seller_key(r.get("s")), "read": read, "stats": stats if read else None,
+           "copy": _int(r.get("_o"), 0, 999) or 0, "seller": seller_key(r.get("s")), "read": read, "stats": stats if read else None,
            "slots": slots if read else None, "up": up if read else None, "bad": sorted(bad)}
     # complete read: the slots line and at least one stat line, nothing malformed. Only then is a missing line a 0.
     rec["full"] = bool(read and stats and slots is not None and not bad)
@@ -175,10 +177,11 @@ def plausible_max(info, k):
 
 
 def dedupe(recs):
-    """the same listing seen in many posts is one listing; keep the latest sighting and whether it was ever seen sold"""
+    """the same listing seen in many posts is one listing; keep the latest sighting and whether it was ever seen sold.
+    Identical copies in one shop are told apart by their copy number (finding O), so they are never folded together."""
     out = {}
     for r in recs:
-        k = (r["item"], r["seller"], r["u"], json.dumps(r["stats"], sort_keys=True), r["fs"], r["slots"])
+        k = (r["item"], r["seller"], r["u"], json.dumps(r["stats"], sort_keys=True), r["fs"], r["slots"], r.get("copy", 0))
         o = out.get(k)
         if o is None: out[k] = dict(r)
         else:

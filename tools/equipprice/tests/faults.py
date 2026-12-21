@@ -75,6 +75,14 @@ F = [
      'if False:', "test_build_refuses_without_registry"),
     ("F40 items not stamped with the registry version", "public.py", '{"sv": ITEM_SV, "rv": rv,', '{"sv": ITEM_SV, "rv": None,',
      "test_registry_version_on_the_file_and_every_item"),
+    # Cycle 8, reviewer finding O: identical copies in one shop are separate listings; repeat sightings are not
+    ("F41 copy number left out of the de-duplication key", "engine.py", 'r["fs"], r["slots"], r.get("copy", 0))', 'r["fs"], r["slots"])',
+     "test_58_O__three_identical_copies_in_one_shop__first_seen_together__"),
+    ("F42 the row's copy number never read", "engine.py", '"copy": _int(r.get("_o"), 0, 999) or 0,', '"copy": 0,',
+     "test_60_O__two_identical_copies_both_seen_sold_are_two_sales"),
+    ("F43 every sighting counted as a new copy", "engine.py", 'r["fs"], r["slots"], r.get("copy", 0))', 'r["fs"], r["slots"], r.get("copy", 0), r["t"])',
+     "test_59_O__the_same_three_copies_seen_again_in_a_later_post_stay_thr"),
+    ("F44 site copy: copy number left out of the key", "../../assets/equip-evidence.js", 'r.fs, r.slots, r.copy || 0]);', 'r.fs, r.slots]);', "vectors.cjs"),
 ]
 F = [f for f in F if f[4] is not None]   # F6 and F11 were placeholders that change no behaviour; not counted
 
