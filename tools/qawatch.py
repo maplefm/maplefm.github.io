@@ -13,8 +13,9 @@ Why it exists (measured Dec 20 2026):
    starting them nobody would know.
 
 Checks (method and sample size in every detail):
-- "Report-only findings": failure-level annotations on the latest successful run's jobs, for the workflows that carry
-  report-only steps. Sample = jobs read.
+- "Report-only findings": in the latest successful run of each workflow that carries report-only steps or jobs, a job
+  that failed (job-level continue-on-error) or a green job with a failure-level annotation (step-level
+  continue-on-error). Sample = jobs read.
 - "QA runs on schedule": the newest scheduled run of each QA schedule started within its window, and the job that
   schedule exists for was not skipped. A run still going counts as on time.
 - A lookup GitHub doesn't answer is "unknown" (ok=None), never "ok" and never "failing".
@@ -65,7 +66,14 @@ def hidden_findings(gh):
             continue
         bad = []
         for job in j.get("jobs") or []:
-            if job.get("conclusion") != "success" or (only and job.get("name") not in only):
+            if only and job.get("name") not in only:
+                continue
+            if job.get("conclusion") == "failure":
+                # a job marked continue-on-error at job level (e.g. Smoke's live-market, the scan vault's
+                # "Ledger vs backup") fails while the run stays green
+                bad.append(job.get("name"))
+                continue
+            if job.get("conclusion") != "success":
                 continue
             s, ann = gh(f"/check-runs/{job['id']}/annotations?per_page=50")
             if s != 200:
@@ -140,7 +148,7 @@ def run(gh, now=None, old=None):
     try:
         found, n, unk = hidden_findings(gh)
         detail = ("; ".join("%s run %s: %s" % (name, rid, ", ".join(jobs)) for wf, rid, name, jobs in found)
-                  or "none") + " (method: failure annotations on the latest green run; %d jobs read%s)" % (
+                  or "none") + " (method: failed jobs or failure annotations in the latest green run; %d jobs read%s)" % (
                       n, ", GitHub didn't answer for " + ", ".join(unk) if unk else "")
         items.append({"key": "report-only-findings", "name": "Report-only findings", "ok": (None if unk and not found else not found),
                       "detail": detail, "count": len(found)})

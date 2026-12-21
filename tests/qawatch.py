@@ -81,6 +81,15 @@ ok("planted: a failed report-only step in a green run is found, named by workflo
 ok("planted: only that check turns, the schedules stay ok", item(recs2, "qa-schedules")["ok"] is True)
 ok("a new finding is printed", loud2 == ["report-only-findings"], loud2)
 
+# 2b. planted: a whole job marked continue-on-error fails while its run stays green (Smoke's live-market, the scan
+# vault's "Ledger vs backup" job from the Finding L fix)
+w2 = world()
+rid2 = w2["runs"]["smoke.yml"][0]["id"]
+w2["jobs"][rid2] = w2["jobs"][rid2] + [{"id": rid2 * 10 + 1, "name": "live-market", "conclusion": "failure"}]
+r2b, _ = qawatch.run(gh_for(w2), NOW, None)
+f = item(r2b, "report-only-findings")
+ok("planted: a failed report-only job inside a green run is found by its job name", f["ok"] is False and "live-market" in f["detail"], f["detail"])
+
 # 3. the same finding 15 minutes later: kept, first seen carried over, not printed again
 recs3, loud3 = qawatch.run(gh_for(w), NOW + 900, recs2)
 ok("the same finding again is not printed again (one note per incident)", loud3 == [], loud3)
