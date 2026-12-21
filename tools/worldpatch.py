@@ -23,6 +23,11 @@ def apply(w):
                 out.append(f"{n} {k} {m.get(k)} to {new[g]}"); m[k] = new[g]
     for n, st in gamepatch.new_mobs().items():
         if n not in (w.get("mobs") or {}): w.setdefault("mobs", {})[n] = st; out.append(f"{n} added (patch monster, not in the game files yet)")
+        # a patch monster added by an earlier run (no game-file id) whose patch entry has since learned more (Dec 20 2026:
+        # King Clang's attack, accuracy and knockback from the v3.1.0 client files): take the newer entry
+        elif not w["mobs"][n].get("id") and w["mobs"][n] != st:
+            out.append(f"{n} updated from the patch entry: " + ", ".join(f"{k} {w['mobs'][n].get(k)} to {v}" for k, v in st.items() if w["mobs"][n].get(k) != v))
+            w["mobs"][n] = dict(st)
     for p, m in (w.get("maps") or {}).items():
         fx = gamepatch.map_fixed(m.get("id")) if m.get("id") else None
         if fx and not m.get("rate_fixed"):
@@ -35,10 +40,19 @@ def apply(w):
             if was is not None:
                 out.append(f"{p} monster rate {was} to {now}")
                 m["rate"], m["rate_was"], m["rate_day"], m["spawnf"] = now, was, day, round(now / was, 3)
-        mm_ = gamepatch.map_mobs(m.get("id"), m.get("mobs")) if m.get("id") and not m.get("mobs_was") else None
-        if mm_:
+        # counts already patched are worked out again from the counts before any patch ("mobs_was"), so a later step
+        # (Dec 20: the v3.1.0 client files completing the Dec 9 notes) reaches maps an earlier run already changed
+        base = m.get("mobs_was") or m.get("mobs")
+        mm_ = gamepatch.map_mobs(m.get("id"), base) if m.get("id") else None
+        if not mm_ and m.get("mobs_was"):
+            # no patch step applies any more (a step was taken back): put the pre-patch counts back
+            out.append(f"{p} monsters {m['mobs']} back to {m['mobs_was']}")
+            m["mobs"] = m.pop("mobs_was")
+            for k in ("mobs_day", "mobs_src", "mobs_partial", "points"): m.pop(k, None)
+        elif mm_ and (mm_[0] != m.get("mobs") or mm_[4] != m.get("mobs_src", "notes") or (mm_[2] or None) != m.get("mobs_partial")):
             out.append(f"{p} monsters {m['mobs']} to {mm_[0]}")
-            m["mobs_was"], m["mobs"], m["mobs_day"] = m["mobs"], mm_[0], mm_[1]
+            m["mobs_was"], m["mobs"], m["mobs_day"], m["mobs_src"] = base, mm_[0], mm_[1], mm_[4]
+            m.pop("mobs_partial", None); m.pop("points", None)
             if mm_[2]: m["mobs_partial"] = mm_[2]
             if mm_[3]: m["points"] = mm_[3]             # the map's real spawn point total, when the list is partial
         if isinstance(m.get("respawn"), dict):

@@ -205,14 +205,22 @@ MEOW_ADDED = meow_new(rows, kinds)
 PKIND = {"Shield": "Equip:Shield", "One-Handed Axe": "Equip:One-Handed Axe", "One-Handed Blunt Weapon": "Equip:One-Handed Blunt Weapon", "Two-Handed Axe": "Equip:Two-Handed Axe",
          "Two-Handed Blunt Weapon": "Equip:Two-Handed Blunt", "Spear": "Equip:Spear", "Polearm": "Equip:Pole Arm"}
 def patch_items(rows, kinds):
-    try: patches = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gamepatch.json"), encoding="utf-8")).get("patches") or []
+    try: doc = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gamepatch.json"), encoding="utf-8"))
     except (OSError, ValueError): return []
+    patches, fix = doc.get("patches") or [], doc.get("item_fix") or {}
     # a stand-in carried over from the last list is rebuilt here, so it always carries the patch file's current stats
     # (one with a patch id too: the carry-over keeps it under that id)
     fold = lambda n: n.lower().replace("\u2018", "'").replace("\u2019", "'")
     pids = {(fold(n), int(e["id"])) for p in patches for n, e in (p.get("equipment") or {}).items() if e.get("id")}
     rows[:] = [r for r in rows if r[1] != 0 and (fold(r[0]), int(r[1])) not in pids]
     have = {int(r[1]) for r in rows}
+    # Dec 20 2026: ids maplestory.io's older files (Classic World 1.2) name differently from the current game files
+    # (gamepatch.json "item_fix" "rename": {id: [old name, game files' name]}). Its letter ornaments were shifted: id
+    # 3991001 was called Red "C" where the game has Red "B", so the Partner's Red "C" (3991002) was turned away. Only a
+    # row still carrying the old name changes, so a fix switches itself off once the game-data source catches up.
+    for r in rows:
+        ch = (fix.get("rename") or {}).get(str(r[1]))
+        if ch and r[0] == ch[0]: r[0] = ch[1]; print("name", r[1], ch[0], "to", ch[1])
     # the game files spell some names with a curly apostrophe ("Zelya’s Bronze Statue", id 3000069) where the notes
     # use a straight one; compared folded, so a stand-in never sits beside the real item and takes its prices (Dec 11 2026)
     names, added = {fold(r[0]) for r in rows}, []
@@ -236,11 +244,20 @@ def patch_items(rows, kinds):
             for name in lst:
                 if fold(name) in names: continue
                 rows.append([name, 0, 0, 0, 0, kid(kind), 0]); names.add(fold(name)); added.append(name)
+    # items the current game files hold that no other source gives the list ("item_fix" "add": {name: {"id", "kind"}})
+    for name, e in (fix.get("add") or {}).items():
+        gid = int(e.get("id") or 0)
+        if not gid or gid in have or fold(name) in names or not e.get("kind"): continue
+        rows.append([name, gid, 0, 0, 0, kid(e["kind"]), int(e.get("npc") or 0)]); have.add(gid); names.add(fold(name)); added.append(name)
     # a level requirement a patch changed while the game files hold the old one ("item_level": {name: [old, new]})
     for p in patches:
         for name, ch in (p.get("item_level") or {}).items():
             for r in rows:
                 if r[0] == name and r[2] == ch[0]: r[2] = ch[1]; print("level", name, ch[0], "to", ch[1])
+    # a level requirement the game files give where the list's source has none ("item_fix" "level": {id: [old, new]})
+    for r in rows:
+        ch = (fix.get("level") or {}).get(str(r[1]))
+        if ch and r[2] == ch[0]: r[2] = ch[1]
     print(len(added), "items from patch notes that no game-data source has yet:", added)
     return added
 
