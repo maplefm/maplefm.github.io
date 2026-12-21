@@ -1725,7 +1725,7 @@
           var nx = Object.assign({}, l.x); sp.drop.forEach(function (k) { delete nx[k]; delete nx[k + "_b"]; if (nx._tip) { nx._tip = Object.assign({}, nx._tip); delete nx._tip[k]; } if (nx._tipx) { nx._tipx = Object.assign({}, nx._tipx); delete nx._tipx[k]; } });
           delete nx._ss; nx._dropped = sp.drop.slice(); l.x = nx;
         });
-        it.rolls = it.all.filter(function (x) { return !x.b && x.x && !pxp(x) && !x.pricey; }).map(function (x) { var p = rollPick(it.item, x); return { l: x, g: p ? sane(p.g, p.k) : null, k: p ? p.k : "", mv: p ? p.mv : {}, combo: p ? p.combo : "", su: slotsUsed(it.item, x) }; }).filter(function (r) { return r.g != null; }).sort(function (a, b) { return a.g - b.g || a.l.u - b.l.u; });
+        it.rolls = it.all.filter(function (x) { return !x.b && x.x && !pxp(x) && !x.pricey; }).map(function (x) { var p = rollPick(it.item, x); return { l: x, g: p ? sane(p.g, p.k, it.item, x) : null, k: p ? p.k : "", mv: p ? p.mv : {}, combo: p ? p.combo : "", su: slotsUsed(it.item, x) }; }).filter(function (r) { return r.g != null; }).sort(function (a, b) { return a.g - b.g || a.l.u - b.l.u; });
         // a copy whose stats no mix of real scrolls and a real drop roll can make was misread: it stays out of roll prices
         it.rollBad = 0;
         it.rolls = it.rolls.filter(function (r) { var sp = scrollSplit(it.item, r.l); if (sp && !sp.ok) { it.rollBad++; r.l.xodd = 1; return false; } return true; });
@@ -3421,11 +3421,11 @@
   function statChip(name, x, xj) {
     if (!x) return null;
     if (x._tip && x.SUCCESS == null) {
-      var gg = rollOf(name, { x: x }), cs = totalsChip(name, x, gg);
+      var gg = rollShown(name, { x: x }), cs = totalsChip(name, x, gg);
       cs.title = "From the tooltip: " + Object.keys(x._tip).map(function (k) { return k + " " + x[k] + (x._tip[k] ? " (" + x[k + "_b"] + (x._tip[k] > 0 ? " +" : " ") + x._tip[k] + ")" : ""); }).join(", ");
       return slotTag(cs, name, x);
     }
-    var k = keyStat(name, x, xj), g = rollOf(name, { x: x, xj: xj }), s = el("span", "xs");
+    var k = keyStat(name, x, xj), g = rollShown(name, { x: x, xj: xj }), s = el("span", "xs");
     if (k && x[k] != null) s.textContent = (k === "SUCCESS" ? x[k] + "%" : (GAMENAME[k] && k !== "WDEF" && k !== "MDEF" ? GAMENAME[k] : k) + " " + x[k]);
     else if (x.ATT != null || x.MATT != null) s.textContent = x.ATT != null ? "ATT " + x.ATT : "MATT " + x.MATT;
     else if (g != null) s.textContent = "Roll";
@@ -3523,9 +3523,20 @@
     var k = keyStat(name, x, l.xj);
     return !!k && k !== "SUCCESS" && (isWeapon(name) || !!valSet(name)[k]);
   }
-  // a roll runs from about 5 under base (a bad drop) to 15 over (a full scroll job); anything else is a misread
-  function sane(g, k) { return g == null ? null : k === "HP" || k === "MP" ? (g >= -40 && g <= 300 ? g : null) : g >= -6 && g <= 15 ? g : null; }
-  function rollOf(name, l) { var p = rollPick(name, l); return p ? sane(p.g, p.k) : null; }
+  // a roll runs from about 5 under base (a bad drop) to 15 over (a full scroll job). Past that, a reading is kept only
+  // when the copy's slots and the item's real scrolls and drop roll can make it (scrollSplit): Work Gloves 16-20 ATT
+  // from Chaos passes are real and are priced like any other copy; a reading nothing can explain stays out of prices
+  // and deals, as before. No fixed ceiling (owner, Dec 21 2026: never cap legitimate equipment values).
+  function sane(g, k, name, l) {
+    if (g == null || !isFinite(g)) return null;
+    if (k === "HP" || k === "MP" ? g >= -40 && g <= 300 : g >= -6 && g <= 15) return g;
+    if (!name || !l) return null;
+    var sp = scrollSplit(name, l); return sp && sp.ok && !(sp.drop && sp.drop.indexOf(k) >= 0) ? g : null;
+  }
+  // rollOf: for prices, deals and averages. rollShown: the stat chip on a listing keeps its old reading until the new
+  // equipment card is approved (owner's visual approval rule): it never shows more than before
+  function rollOf(name, l) { var p = rollPick(name, l); return p ? sane(p.g, p.k, name, l) : null; }
+  function rollShown(name, l) { var p = rollPick(name, l); return p ? sane(p.g, p.k) : null; }
   // A copy's line: slots used, scrolls passed and every paid-for stat that moved ("1|0|": one slot used, that scroll
   // failed, stats at base; "0|0|CRIT+1": clean with a +1 crit rate roll). Every price, deal and bot reads lines through
   // this one key (owner approved, Nov 28 2026). Passed not read, or not adding up: no line, so never priced or a deal.
@@ -4059,7 +4070,7 @@
   // whenever Typical rests on clean sales; a scrolled or failed copy stays in Where to buy with its own tag.
   function cleanCopy(i, x) {
     if (!x || x.chat || !x.x || pxp(x) || x.pricey || x.xodd || x.b) return false;
-    var p = rollPick(i.item, x); if (!p || p.combo || p.k === "TOTAL" || sane(p.g, p.k) == null) return false;
+    var p = rollPick(i.item, x); if (!p || p.combo || p.k === "TOTAL" || sane(p.g, p.k, i.item, x) == null) return false;
     var sp = scrollSplit(i.item, x); if (sp && !sp.ok) return false;
     return !(dbBase(i.item) || {}).SLOTS || slotsUsed(i.item, x) === 0;
   }
