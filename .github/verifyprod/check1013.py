@@ -45,8 +45,9 @@ for path in ("/inbox/held?count=1", "/inbox/held?after=0"):
 st, body = get("/inbox/held?count=1", os.environ.get("INBOX_PULL_KEY"))
 try: c = json.loads(body)
 except ValueError: c = None
-nums = {k: v for k, v in (c or {}).items() if isinstance(v, (int, float)) and not isinstance(v, bool)} if isinstance(c, dict) else {}
-res(st == 200 and bool(nums), "/inbox/held?count=1 with the pump key: status %d, counts %s" % (st, json.dumps(nums, sort_keys=True)))
+cc = (c or {}).get("counts") if isinstance(c, dict) else None
+nums = {k: v for k, v in cc.items() if isinstance(v, (int, float)) and not isinstance(v, bool)} if isinstance(cc, dict) else {}
+res(st == 200 and isinstance(cc, dict) and "rows" not in (c or {}), "/inbox/held?count=1 with the pump key: status %d, counts only (fields %s): %s" % (st, ",".join(sorted(cc or {})), json.dumps(nums, sort_keys=True)))
 st, body = get("/public/earners")
 try: e = json.loads(body); n = len(e) if isinstance(e, list) else len(e.get("earners") or e.get("rows") or []) if isinstance(e, dict) else -1
 except ValueError: n = -1
