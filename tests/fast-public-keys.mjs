@@ -1,7 +1,7 @@
 // Visitors' /data/fast carries no install tag (Dec 20 2026, after the PR 987 deploy). Each fast-lane document's inbox
 // key was "fast-" + the first 4 hex of the hashed scanner id, which is the install tag; the partner's showed in the
 // public feed that way. publicFast now asks fastDocs for public keys: "pub-" + a hash of the whole id. The pump's
-// /inbox/fast (tools/discord.py reads the tag) and members' copies keep the plain key. Made-up scanners only.
+// /inbox/fast (tools/discord.py reads the tag) keeps the plain key; members' copies use public keys since Dec 21 2026. Made-up scanners only.
 // Run: node --experimental-sqlite tests/fast-public-keys.mjs
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
@@ -38,7 +38,7 @@ ok("the same scanner keeps the same key from poll to poll", key(pub1) === key(pu
 ok("each scanner's shop and chat documents have their own key, even two scanners with the same tag", new Set(pub1.map((d) => d.inbox)).size === 8);
 const base = {}; pub1.forEach((d) => { const b = d.src === "watcher-chat" ? d.inbox.slice(0, -1) : d.inbox; (base[b] = base[b] || []).push(d.src); });
 ok("a scanner's chat key is its shop key plus c (also for an id ending in c)", Object.values(base).length === 4 && Object.values(base).every((v) => v.length === 2));
-ok("the pump's and members' copy keeps the plain key (tools/discord.py reads the tag)", plain.every((d) => /^fast-[0-9a-f]{4}c?$/.test(d.inbox)) && tags.every((t) => plain.some((d) => d.inbox.startsWith("fast-" + t))));
+ok("the pump's copy keeps the plain key (tools/discord.py reads the tag; members get public keys, tests/member-inbox-keys.mjs)", plain.every((d) => /^fast-[0-9a-f]{4}c?$/.test(d.inbox)) && tags.every((t) => plain.some((d) => d.inbox.startsWith("fast-" + t))));
 ok("only the key changes: names, rows and times are the same", JSON.stringify(pub2.map((d) => Object.assign({}, d, { inbox: "" })).sort((a, b) => (a.who + a.src + a.rows.length < b.who + b.src + b.rows.length ? -1 : 1)))
   === JSON.stringify(plain.map((d) => Object.assign({}, d, { inbox: "" })).sort((a, b) => (a.who + a.src + a.rows.length < b.who + b.src + b.rows.length ? -1 : 1))));
 ok("the partner still shows as Partner", pub1.some((d) => d.who === "Partner"));

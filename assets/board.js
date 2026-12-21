@@ -7172,6 +7172,11 @@
           return BUNDLE;
         }
         if (b) {
+          // the Worker swapped scanners' install tags for stand-in keys (Dec 21 2026): a bundle kept from before has the
+          // old keys, so newer copies would sit next to the old ones instead of replacing them; load afresh once instead
+          if (delta && !tagKeyed(b) && tagKeyed(BUNDLE) && Object.keys(b).some(function (k) { return (b[k] || []).some(function (d) { return d && d.inbox; }); })) {
+            BUNDLE = null; bundleFull = 0; bundleAt = -1; setTimeout(poll, 0); return null;
+          }
           if (delta) {
             var nb = {};
             Object.keys(BUNDLE).forEach(function (k) { nb[k] = BUNDLE[k]; });
@@ -7191,6 +7196,8 @@
       }).catch(function () { return BUNDLE; });
     });
   }
+  // a scanner's key as the Worker sent it before Dec 21 2026: its install tag, "fast-" + tag, "c" for chat
+  function tagKeyed(bn) { return !!bn && Object.keys(bn).some(function (k) { return Array.isArray(bn[k]) && bn[k].some(function (d) { return d && /^(fast-)?[0-9a-f]{4}c?$/.test(String(d.inbox || "")); }); }); }
   var bundleFull = 0, bundleTried = false, saveT = null;
   function idb(mode, fn) {
     return new Promise(function (ok) {
