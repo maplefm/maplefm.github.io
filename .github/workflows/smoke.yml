@@ -381,6 +381,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/market-variants.cjs
+      - name: Separate equipment copies keep their own stats, and one copy seen again stays one (finding O)
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-copies.cjs
       - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
         env:
           FIXTURE: market-a
