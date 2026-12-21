@@ -38,6 +38,9 @@ ok("each letter name appears once", all(c == 1 for n, c in collections.Counter(r
 ok("3992026 is Maplemas Wreath; the Cash hat of that name (1007530) is untouched", by[3992026][0] == "Maplemas Wreath" and by[1007530][:7] == ["Maplemas Wreath", 1007530, 0, 0, 1, 2, 0])
 ok("throwing stars need level 10, as the game files say", by[2070000][2] == 10)
 ok("the Stealer Pants keep the market's slashed name (left for an in-game check)", by[1060041][0] == "Silver / Black Stealer Pants")
+# Dec 21 2026: maplestory.io's new data drops the slash; the market's name is kept until an in-game look decides
+rows3 = [["Silver Black Stealer Pants", 1060041, 30, 0, 0, 2, 2400]]; ns["patch_items"](rows3, ["Equip:Bottom", "Equip:Hat", "Setup:Decoration"])
+ok("maplestory.io's slash-less spelling is turned back to the market's name, which the Worker's id check uses", rows3[0][0] == "Silver / Black Stealer Pants", rows3)
 add = FIX.get("add") or {}
 ok("every item the fix adds is in the list once, under its game id", len(add) == 58 and all(by.get(e["id"], [None])[0] == n for n, e in add.items()), len(add))
 ok("added items carry their NPC sell price from the game files", (by.get((add.get('Green "Z"') or {}).get("id")) or [0] * 7)[6] == 50)

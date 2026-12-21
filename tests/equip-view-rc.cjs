@@ -129,6 +129,47 @@ function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, 
       return { W, page: document.scrollingElement.scrollWidth - W, track: Math.round(track), inner: ip.clientWidth, past: kids.filter((k) => k[1] > 1), spill, eqv: e.scrollWidth - e.clientWidth, font }; });
     ok(view + " wide-font-card-fits", /DejaVu/.test(w.font) && w.page <= 1 && w.track <= w.inner && w.past.length === 0 && w.spill.length === 0 && w.eqv <= 1, JSON.stringify(w)); await p.close();
   }
+  // phone (Dec 21 2026): the card starts short. 8 copies and a "Show N more" button that adds 20; version lists start
+  // at 2 with a button for all; the long "Not one exact match" sentence is said once, later rows keep a short form.
+  {
+    const p = await card(open, "Work Gloves", "phone", "");
+    const a = await p.evaluate(() => { const e = document.querySelector(".eqv"); const lists = [...e.querySelectorAll(".eq-vt tr.eq-lnrow")];
+      return { copies: e.querySelectorAll(".eq-ct tbody tr").length, more: (e.querySelector(".eq-more") || {}).textContent || "",
+        longest: Math.max(0, ...lists.map((r) => r.querySelectorAll("li").length)), full: lists.filter((r) => /^Not one exact match/.test(r.querySelector(".eq-ln").textContent)).length,
+        short: lists.filter((r) => /^Versions with \d+ ATT, each priced on its own:$/.test(r.querySelector(".eq-ln").textContent)).length, lists: lists.length }; });
+    await p.click(".eqv .eq-more"); await p.waitForTimeout(300);
+    const b = await p.evaluate(() => document.querySelectorAll(".eqv .eq-ct tbody tr").length);
+    // QA-004: an equipment listing's stat tag ("9 ATT") in Where to buy is fully shown on a phone, never cut off
+    const tg = await p.evaluate(() => [...document.querySelectorAll("#ip .list .li")].slice(0, 15).map((li) => { const b = li.querySelector(".lshop > b"), t = li.querySelector(".lgt"); if (!b || !t) return null;
+      const br = b.getBoundingClientRect(), tr = t.getBoundingClientRect(); return { t: t.textContent, cut: b.scrollWidth > b.clientWidth + 1 && getComputedStyle(b).overflow !== "visible", out: tr.right > Math.min(innerWidth, li.getBoundingClientRect().right) + 1 }; }).filter(Boolean));
+    ok("phone listing-stat-tags-shown", tg.length >= 5 && tg.every((x) => !x.cut && !x.out && /^(\d+ [A-Za-z. ]+|[A-Za-z. ]+ not read)$/.test(x.t)), JSON.stringify(tg.slice(0, 6)));
+    ok("phone starts-short", a.copies === 8 && /^Show 20 more \(\d+ not shown yet\)$/.test(a.more) && b === 28 && a.longest <= 2 && a.lists > 1 && a.full === 1 && a.short === a.lists - 1, JSON.stringify({ a, b }));
+    await p.close();
+    const d = await card(open, "Work Gloves", "desktop", "");
+    const c = await d.evaluate(() => { const e = document.querySelector(".eqv"); const lists = [...e.querySelectorAll(".eq-vt tr.eq-lnrow")];
+      return { copies: e.querySelectorAll(".eq-ct tbody tr").length, full: lists.filter((r) => /^Not one exact match/.test(r.querySelector(".eq-ln").textContent)).length, lists: lists.length }; });
+    ok("desktop keeps-40-and-full-sentences", c.copies === 40 && c.full === c.lists, JSON.stringify(c)); await d.close();
+  }
+  // tablets and narrow windows (641-1024 px): the copies table never makes the item window scroll sideways (09, Dec 21)
+  { const bad = [];
+    for (const w of [641, 700, 768, 1000]) for (const qs of ["", "?w=zenith"]) {
+      const p = await card(open, "Work Gloves", "tablet", qs); await p.setViewportSize({ width: w, height: 1000 }); await p.waitForTimeout(400);
+      // a shop title with no spaces (09 saw a 32-digit one on Zenith, Dec 21) must not widen the table either
+      await p.evaluate(() => { const c = document.querySelector(".eqv table.eq-ct td.eq-c-w"); if (c) c.textContent = "7".repeat(32) + " · ch 9"; }); await p.waitForTimeout(100);
+      const r = await p.evaluate(() => { const sc = document.querySelector("#side") || document.scrollingElement; return { side: sc.scrollWidth - sc.clientWidth, page: document.scrollingElement.scrollWidth - innerWidth }; });
+      if (r.side > 1 || r.page > 1) bad.push({ w, qs, ...r }); await p.close(); }
+    ok("tablet copies-table-fits", bad.length === 0, JSON.stringify(bad)); }
+  // stat tags in Where to buy below desktop: fully shown when the seller line is long, also when the seller's name
+  // wasn't read (span.unk takes the b's place), at 641 px as well as on phones (09, Dec 21)
+  for (const [view, w] of [["phone", 0], ["tablet", 641], ["tablet", 900]]) {
+    const p = await card(open, "Work Gloves", view, ""); if (w) { await p.setViewportSize({ width: w, height: 1000 }); await p.waitForTimeout(300); }
+    const tg = await p.evaluate(() => { const lis = [...document.querySelectorAll("#ip .list .li")].filter((li) => li.querySelector(".lshop > b .lgt")).slice(0, 12);
+      // stand-ins as live data has them: a very long seller name, and one row whose name wasn't read
+      lis.forEach((li, k) => { const b = li.querySelector(".lshop > b"), t = b.querySelector(".lgt"); if (k % 3 === 0) { const u = document.createElement("span"); u.className = "unk"; u.textContent = "name not read · see it on stream "; u.appendChild(t); b.replaceWith(u); } else b.firstChild.textContent = "Averyveryverylongsellername" + k + " "; });
+      return lis.map((li) => { const b = li.querySelector(".lshop > :first-child"), t = li.querySelector(".lgt"); const br = b.getBoundingClientRect(), tr = t.getBoundingClientRect();
+        return { t: t.textContent, unk: b.tagName === "SPAN", cut: b.scrollWidth > b.clientWidth + 1 && getComputedStyle(b).overflow !== "visible", out: tr.right > Math.min(innerWidth, li.getBoundingClientRect().right) + 1 || tr.width < 4 }; }); });
+    ok(view + (w ? " " + w : "") + " listing-stat-tags-long-and-unread", tg.length >= 6 && tg.some((x) => x.unk) && tg.every((x) => !x.cut && !x.out), JSON.stringify(tg.filter((x) => x.cut || x.out).slice(0, 4)));
+    await p.close(); }
   // the old card stays one switch away, and other equipment works the same way
   { const p = await card(open, "Work Gloves", "desktop", "?equip=old"); ok("old-card-switch", !(await p.$(".eqv")) && !!(await p.$(".pbjump")), "eqv on old"); await p.close(); }
   for (const it of ["Blue Arten", "Steel Slain", "Dark Cleave"]) {

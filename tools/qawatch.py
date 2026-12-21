@@ -142,7 +142,43 @@ def merge(old, items, now):
     return out, loud
 
 
-def run(gh, now=None, old=None):
+STREAM_WORLDS = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/stream-worlds-public.json"
+STREAM_WORLDS_STALE_H = 3      # the pump rewrites it every 5th pass (a few minutes apart); its step ends in "|| true"
+HASH = re.compile(r"^[0-9a-f]{6,20}$")
+
+
+def stream_worlds(get, now):
+    """(ok, detail) for the public stream-worlds file (finding M, PR 1001/1009). The pump's step that writes it can fail
+    silently (|| true), and the board then leaves every stream row out: safe, but stream shops vanish unnoticed. The
+    file is public, so it must hold hashes only. ok None: the file host didn't answer."""
+    st, body = get(STREAM_WORLDS + "?t=%d" % int(now))[:2]
+    if st == 0 or st >= 500: return None, "the file host didn't answer (%s)" % st
+    if st == 404: return False, "missing from the live branch: the board leaves every stream row out"
+    if st != 200: return None, "file host answered %s" % st
+    try:
+        d = json.loads(body)
+    except ValueError:
+        return False, "not readable JSON"
+    if not isinstance(d, dict) or d.get("v") != 2: return False, "version %r, not 2: the board treats it as no decision" % (d.get("v") if isinstance(d, dict) else None)
+    bad, n = [], 0
+    for k in ("wh", "zh", "pw", "px"):
+        v = d.get(k)
+        if not isinstance(v, list): bad.append("%s is not a list" % k); continue
+        n += len(v)
+        m = sum(1 for x in v if not (isinstance(x, str) and HASH.match(x)))
+        if m: bad.append("%d %s entries are not hashes" % (m, k))
+    if bad: return False, "; ".join(bad) + " (a public file: hashes only)"
+    try:
+        at = calendar.timegm(time.strptime(str(d.get("at"))[:19], "%Y-%m-%dT%H:%M:%S"))
+    except ValueError:
+        return False, "no readable time stamp"
+    age = (now - at) / 3600
+    if age > STREAM_WORLDS_STALE_H:
+        return False, "last written %.1f h ago (limit %d h): the pump's stream-worlds step may be failing" % (age, STREAM_WORLDS_STALE_H)
+    return True, "written %.1f h ago; %d Windia and %d Zenith channels, %d entries, all hashes" % (age, len(d["wh"]), len(d["zh"]), n)
+
+
+def run(gh, now=None, old=None, get=None):
     now = now or time.time()
     items = []
     try:
@@ -161,6 +197,13 @@ def run(gh, now=None, old=None):
         items.append({"key": "qa-schedules", "name": "QA runs on schedule", "ok": (None if unk and not late else not late), "detail": detail, "count": len(late)})
     except Exception as e:
         items.append({"key": "qa-schedules", "name": "QA runs on schedule", "ok": None, "detail": "could not run: %s" % type(e).__name__})
+    if get is not None:
+        try:
+            ok, detail = stream_worlds(get, now)
+            items.append({"key": "stream-worlds", "name": "Stream worlds file", "ok": ok,
+                          "detail": detail + " (method: the public file on the live branch: version, hashes only, age)"})
+        except Exception as e:
+            items.append({"key": "stream-worlds", "name": "Stream worlds file", "ok": None, "detail": "could not run: %s" % type(e).__name__})
     return merge(old, items, now)
 
 
@@ -179,6 +222,14 @@ if __name__ == "__main__":
             return e.code, {}
         except Exception:
             return 0, {}
-    recs, loud = run(gh)
+    def get(url):
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "clubfm-qawatch"}), timeout=25)
+            return r.status, r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            return e.code, ""
+        except Exception:
+            return 0, ""
+    recs, loud = run(gh, get=get)
     for r in recs:
         print(("  ok  " if r["ok"] else "  ??  " if r["ok"] is None else "  QA  ") + r["name"] + ": " + r["detail"])

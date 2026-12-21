@@ -1865,6 +1865,11 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .cfbody { padding: 0 12px 12px; }
 .cfbody > .bchartw { margin-top: 0; }
 .fullh { display: inline-block; margin: -4px 14px 8px; font-size: .8rem; font-weight: 800; }
+/* an equipment listing's stat tags ride in the seller line, which otherwise ends in "..." when long: below desktop
+   that line wraps so "9 ATT" is never cut off, also when the seller's name wasn't read (span.unk) (QA-004, Dec 21 2026) */
+@media (max-width: 1024px) {
+  .ip .li .lshop > b:has(.lgt), .ip .li .lshop > span:first-child:has(.lgt) { white-space: normal; overflow: visible; }
+}
 /* phones: the table becomes rows of price, shop and pin; headings stay as the sort bar */
 @media (max-width: 640px) {
   .lhead, .lhead.lhsales { grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 0 6px; }
