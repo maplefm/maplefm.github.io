@@ -7382,7 +7382,7 @@
   // a stat or Advanced is opened, so the board's first load never carries it
   var ADVV = "0817a69d", ADV_P = null;
   // the equipment view: assets/equip-view.js with its evidence rules and registry, fetched the first time an equip opens
-  var EQV = "b9e53e12", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
+  var EQV = "41845604", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   function eqLoad() {
     if (window.FMEQ) return Promise.resolve(window.FMEQ);
     if (EQ_P) return EQ_P;
