@@ -289,6 +289,8 @@
       // 641-1024 px (tablets, narrow windows): the 8-column copies table keeps to its window. Headings, the full meso
       // number and the tags wrap instead of setting column widths (it ran 106-135 px past a 641 px window, Dec 21 2026)
       "@media (max-width:1024px){.eqv table.eq-ct th,.eqv table.eq-ct .eq-ex,.eqv table.eq-ct .eq-tag{white-space:normal}}",
+      // a shop title with no spaces (a 32-digit one seen on Zenith) can break anywhere, so "Seen / where" never widens the table
+      ".eqv table.eq-ct td.eq-c-w{overflow-wrap:anywhere}",
       "@media (max-width:640px){",
       " .eqv table.eq-ct thead{display:none}",
       " .eqv table.eq-ct,.eqv table.eq-ct tbody{display:block}",
