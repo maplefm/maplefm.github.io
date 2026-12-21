@@ -286,6 +286,9 @@
       ".eqv .eq-vt button.eq-vb{border:0;background:none;padding:2px 4px;margin:-2px -4px;cursor:pointer;color:var(--accent);font:700 18px Outfit,Inter,sans-serif;min-height:32px;text-decoration:underline;text-underline-offset:3px}",
       ".eqv .eq-scope{font-size:12.5px;color:var(--muted);margin:2px 0 6px}",
       "body.eqon .gladder,body.eqon .rollbox,body.eqon .pbs,body.eqon .rollmiss,body.eqon .pbstat{display:none!important}",
+      // 641-1024 px (tablets, narrow windows): the 8-column copies table keeps to its window. Headings, the full meso
+      // number and the tags wrap instead of setting column widths (it ran 106-135 px past a 641 px window, Dec 21 2026)
+      "@media (max-width:1024px){.eqv table.eq-ct th,.eqv table.eq-ct .eq-ex,.eqv table.eq-ct .eq-tag{white-space:normal}}",
       "@media (max-width:640px){",
       " .eqv table.eq-ct thead{display:none}",
       " .eqv table.eq-ct,.eqv table.eq-ct tbody{display:block}",

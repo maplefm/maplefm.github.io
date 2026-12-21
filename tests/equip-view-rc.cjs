@@ -150,6 +150,13 @@ function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, 
       return { copies: e.querySelectorAll(".eq-ct tbody tr").length, full: lists.filter((r) => /^Not one exact match/.test(r.querySelector(".eq-ln").textContent)).length, lists: lists.length }; });
     ok("desktop keeps-40-and-full-sentences", c.copies === 40 && c.full === c.lists, JSON.stringify(c)); await d.close();
   }
+  // tablets and narrow windows (641-1024 px): the copies table never makes the item window scroll sideways (09, Dec 21)
+  { const bad = [];
+    for (const w of [641, 700, 768, 1000]) for (const qs of ["", "?w=zenith"]) {
+      const p = await card(open, "Work Gloves", "tablet", qs); await p.setViewportSize({ width: w, height: 1000 }); await p.waitForTimeout(400);
+      const r = await p.evaluate(() => { const sc = document.querySelector("#side") || document.scrollingElement; return { side: sc.scrollWidth - sc.clientWidth, page: document.scrollingElement.scrollWidth - innerWidth }; });
+      if (r.side > 1 || r.page > 1) bad.push({ w, qs, ...r }); await p.close(); }
+    ok("tablet copies-table-fits", bad.length === 0, JSON.stringify(bad)); }
   // the old card stays one switch away, and other equipment works the same way
   { const p = await card(open, "Work Gloves", "desktop", "?equip=old"); ok("old-card-switch", !(await p.$(".eqv")) && !!(await p.$(".pbjump")), "eqv on old"); await p.close(); }
   for (const it of ["Blue Arten", "Steel Slain", "Dark Cleave"]) {
