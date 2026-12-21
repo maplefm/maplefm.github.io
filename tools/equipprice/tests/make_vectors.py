@@ -98,5 +98,18 @@ case("an ask is not a sale", [r(40_000_000, s=x, so=False, att=10) for x in "abc
      value=dict(stat="ATT", value=10, basis="asking only", estimate=None, sales=0, cheapest_now=40_000_000))
 case("history only: seen 20 days ago", [r(40_000_000, s="a", so=False, att=11, t=NOW - 20 * D)],
      value=dict(stat="ATT", value=11, basis="history only", estimate=None, last_prices=[40_000_000]))
+# Finding O (Cycle 8): the watcher numbers identical copies in one shop (_o). Each copy is its own listing; a copy seen
+# again in a later post is the same listing. Expected values written by hand.
+FS = NOW - 6 * H
+case("O: three identical copies in one shop, first seen together, are three listings",
+     [r(5_000_000, so=False, t=NOW - H, fs=FS, _o=i) for i in range(3)], value=v9(listings=3, up_now=3, asks=3, sales=0))
+case("O: the same three copies seen again in a later post stay three listings",
+     [r(5_000_000, so=False, t=NOW - k * H, fs=FS, _o=i) for k in (3, 1) for i in range(3)], value=v9(listings=3, up_now=3, asks=3))
+case("O: two identical copies both seen sold are two sales",
+     [r(5_000_000, t=NOW - H, fs=FS, _o=i) for i in range(2)], value=v9(listings=2, sales=2, sale_sellers=1, basis="few sales", estimate=None))
+case("O: one copy seen three times with no copy number is one listing",
+     [r(5_000_000, so=False, t=NOW - k * H, fs=FS) for k in (3, 2, 1)], value=v9(listings=1, up_now=1, asks=1))
+case("O: copy numbers keep sold and unsold copies apart",
+     [r(5_000_000, so=True, t=NOW - H, fs=FS, _o=0), r(5_000_000, so=False, t=NOW - H, fs=FS, _o=1)], value=v9(listings=2, sales=1, up_now=1))
 json.dump({"schema": "equipprice.vectors/1", "now": NOW, "items": ITEMS, "cases": C}, open(sys.argv[1], "w"), indent=1)
 print(len(C), "cases")
