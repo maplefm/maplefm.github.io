@@ -1160,35 +1160,87 @@ let rejMade = false;
 // Rows a sender's post had that the inbox turned away (a wrong item id, a name not in the game's list, a bad price),
 // kept privately with why and when they arrived (Dec 21 2026, owner's Cycle 8 item 3). Before, they went back only in
 // the reply to the sender, so a row turned away for an item missing from our list was lost for good. Kept as sent, never
-// on a board or price, read only by the pump's key (/inbox/held), so they can be replayed later with their own arrival
-// time once the item list covers them (a row that was never kept can't be counted twice). Nothing here is deleted.
+// on a board or price, read only by the pump's key (/inbox/held).
+// Duplicates: a row's key k is its sender's hashed id, tool, world, shop (seller, room, channel), item, item id, price,
+// quantity, sold flag and stats, on its arrival day (UTC). A retried post or the same listing sent again that day is
+// folded into the row already kept (n counts the sightings, last is the latest), never kept twice.
+// Retention: nothing here deletes a row. At HELD_CAP rows in all, or HELD_DAY new rows in a day, further new rows are
+// counted (heldstat.over) and not kept, and the morning summary says so; making room is the owner's decision.
+// Replay (not built; needs the owner's yes): each row once by k, marked in rp when replayed, and skipped when the
+// archive already has the same listing (world, seller, item, price, quantity) that day, so nothing counts twice.
+export const HELD_CAP = 200000, HELD_DAY = 20000;
 let heldMade = false;
 export function heldReason(why) { return String((why || [])[0] || "unknown").replace(/\(got [^)]*\)/g, "").replace(/\d+/g, "#").replace(/, not .*$/, "").trim().slice(0, 80); }
+async function heldTables(db) {
+  if (heldMade) return;
+  await db.prepare("CREATE TABLE IF NOT EXISTS heldrows (t INTEGER NOT NULL, hid TEXT, tool TEXT, world TEXT, ch INTEGER, room TEXT, seller TEXT, item TEXT, item_id INTEGER, price TEXT, qty TEXT, sold INTEGER, stats TEXT, reason TEXT, why TEXT, k TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, last INTEGER, rp INTEGER)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS heldrows_t ON heldrows (t)").run();
+  await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS heldrows_k ON heldrows (k)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS heldstat (day TEXT PRIMARY KEY, stored INTEGER NOT NULL DEFAULT 0, dup INTEGER NOT NULL DEFAULT 0, over INTEGER NOT NULL DEFAULT 0)").run();
+  heldMade = true;
+}
 export async function keepHeld(env, info, items, held, t) {
-  if (!env.INBOX_DB || !Array.isArray(held) || !held.length) return 0;
+  if (!env.INBOX_DB || !Array.isArray(held) || !held.length) return null;
   try {
-    if (!heldMade) { await env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS heldrows (t INTEGER NOT NULL, hid TEXT, tool TEXT, world TEXT, ch INTEGER, room TEXT, seller TEXT, item TEXT, item_id INTEGER, price TEXT, qty TEXT, sold INTEGER, stats TEXT, reason TEXT, why TEXT)").run(); await env.INBOX_DB.prepare("CREATE INDEX IF NOT EXISTS heldrows_t ON heldrows (t)").run(); heldMade = true; }
+    const db = env.INBOX_DB; await heldTables(db);
     const i = info || {}, hid = i.id ? (await sha256hex("fm-inbox:" + i.id)).slice(0, 16) : "";
     const cut = (v, n) => v == null ? null : String(typeof v === "object" ? JSON.stringify(v) : v).slice(0, n);
-    const st = held.slice(0, 500).map((h) => {
+    const day = new Date(t * 1000).toISOString().slice(0, 10);
+    const seen = new Map();
+    for (const h of held.slice(0, 500)) {
       const it = items && items[h.index] && typeof items[h.index] === "object" ? items[h.index] : {};
-      return env.INBOX_DB.prepare("INSERT INTO heldrows (t, hid, tool, world, ch, room, seller, item, item_id, price, qty, sold, stats, reason, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(t, hid, i.tool || "", cut(i.world, 12), Number.isInteger(i.channel) ? i.channel : null, cut(i.room, 16), cut(i.seller, 32), cut(it.name, 64),
-          Number.isInteger(it.item_id) ? it.item_id : null, cut(it.price, 24), cut(it.quantity, 12), it.sold === true ? 1 : 0, cut(it.stats, 400), heldReason(h.why), cut((h.why || []).join("; "), 240));
-    });
-    await env.INBOX_DB.batch(st);
-    return st.length;
-  } catch (e) { return 0; }
+      const v = [t, hid, i.tool || "", cut(i.world, 12), Number.isInteger(i.channel) ? i.channel : null, cut(i.room, 16), cut(i.seller, 32), cut(it.name, 64),
+        Number.isInteger(it.item_id) ? it.item_id : null, cut(it.price, 24), cut(it.quantity, 12), it.sold === true ? 1 : 0, cut(it.stats, 400), heldReason(h.why), cut((h.why || []).join("; "), 240)];
+      const k = (await sha256hex(JSON.stringify([day].concat(v.slice(1, 13))))).slice(0, 32);
+      if (seen.has(k)) seen.get(k).n++; else seen.set(k, { v, k, n: 1 });
+    }
+    const all = [...seen.values()], have = new Set();
+    for (let a = 0; a < all.length; a += 90) {
+      const part = all.slice(a, a + 90);
+      const r = await db.prepare("SELECT k FROM heldrows WHERE k IN (" + part.map(() => "?").join(",") + ")").bind(...part.map((x) => x.k)).all();
+      for (const x of (r.results || [])) have.add(x.k);
+    }
+    const st = (await db.prepare("SELECT day, stored FROM heldstat WHERE day IN ('all', ?)").bind(day).all()).results || [];
+    const total = (st.find((x) => x.day === "all") || {}).stored || 0, today = (st.find((x) => x.day === day) || {}).stored || 0;
+    const fresh = all.filter((x) => !have.has(x.k)), room = Math.max(0, Math.min(HELD_CAP - total, HELD_DAY - today));
+    const take = fresh.slice(0, room);
+    const dup = all.reduce((a, x) => a + (have.has(x.k) ? x.n : x.n - 1), 0);
+    const over = fresh.length - take.length + Math.max(0, held.length - 500);
+    const q = take.map((x) => db.prepare("INSERT OR IGNORE INTO heldrows (t, hid, tool, world, ch, room, seller, item, item_id, price, qty, sold, stats, reason, why, k, n, last) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(...x.v, x.k, x.n, t));
+    all.filter((x) => have.has(x.k)).forEach((x) => q.push(db.prepare("UPDATE heldrows SET n = n + ?, last = ? WHERE k = ?").bind(x.n, t, x.k)));
+    for (const d of ["all", day]) q.push(db.prepare("INSERT INTO heldstat (day, stored, dup, over) VALUES (?, ?, ?, ?) ON CONFLICT(day) DO UPDATE SET stored = stored + excluded.stored, dup = dup + excluded.dup, over = over + excluded.over").bind(d, take.length, dup, over));
+    await db.batch(q);
+    return { stored: take.length, dup, over };
+  } catch (e) { return null; }
+}
+// counts only, for the morning summary and the pump's key: rows kept in all against the cap, and per day
+export async function heldCounts(env) {
+  try {
+    await heldTables(env.INBOX_DB);
+    const r = (await env.INBOX_DB.prepare("SELECT day, stored, dup, over FROM heldstat ORDER BY day DESC LIMIT 15").all()).results || [];
+    const all = r.find((x) => x.day === "all") || { stored: 0, dup: 0, over: 0 };
+    return { total: all.stored, dup: all.dup, over: all.over, cap: HELD_CAP, day_cap: HELD_DAY, days: r.filter((x) => x.day !== "all") };
+  } catch (e) { return null; }
+}
+export function heldLine(c, day) {
+  if (!c || (!c.total && !c.over)) return null;
+  const d = (c.days || []).find((x) => x.day === day) || { stored: 0, dup: 0, over: 0 }, pct = Math.round(c.total / c.cap * 100);
+  const n = (x) => Number(x || 0).toLocaleString("en-US");
+  const text = n(c.total) + " kept in all (" + pct + "% of the " + n(c.cap) + " limit). " + day + ": " + n(d.stored) + " new, " + n(d.dup) + " repeats folded in" +
+    (d.over ? ", **" + n(d.over) + " not kept: limit reached**" : "") + ". Private, never on a price; nothing is deleted.";
+  return { text, loud: pct >= 80 || d.over > 0 };
 }
 async function heldList(req, env, url) {
   const want = env.INBOX_PULL_KEY || "", got = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
   if (!want || got.length !== want.length || !(await same(got, want))) return json({ error: "no" }, 403);
   if (!env.INBOX_DB) return json({ error: "inbox offline" }, 503);
+  if (url.searchParams.get("count") === "1") return json({ counts: await heldCounts(env) }, 200, { "Cache-Control": "no-store" });
   const after = Number(url.searchParams.get("after")) || 0;
   try {
+    await heldTables(env.INBOX_DB);
     const r = await env.INBOX_DB.prepare("SELECT * FROM heldrows WHERE t > ? ORDER BY t LIMIT 5000").bind(after).all();
-    const c = await env.INBOX_DB.prepare("SELECT substr(datetime(t, 'unixepoch'), 1, 10) AS day, reason, COUNT(*) AS n FROM heldrows WHERE t > ? GROUP BY day, reason ORDER BY day").bind(after).all();
-    return json({ rows: r.results || [], counts: c.results || [] }, 200, { "Cache-Control": "no-store" });
+    const c = await env.INBOX_DB.prepare("SELECT substr(datetime(t, 'unixepoch'), 1, 10) AS day, reason, COUNT(*) AS n, SUM(n) AS seen FROM heldrows WHERE t > ? GROUP BY day, reason ORDER BY day").bind(after).all();
+    return json({ rows: r.results || [], counts: c.results || [], totals: await heldCounts(env) }, 200, { "Cache-Control": "no-store" });
   } catch (e) { return json({ rows: [], counts: [] }, 200, { "Cache-Control": "no-store" }); }
 }
 async function inboxReject(env, why, info) {
@@ -3465,10 +3517,13 @@ async function morningScore(env, force) {
   const hj = await fetch(LIVE_RAW + "data/health.json", { cf: { cacheTtl: 300, cacheEverything: true } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const ur = unreadLines(hj);
   if (ur) f.push({ name: "Equipment stats read, last 24 hours", value: ur.slice(0, 1024) });
+  // partner rows the inbox turned away, kept privately for replay (PR 1014): how many, against the limit
+  const hl = heldLine(await heldCounts(env), dayShift(new Date().toISOString().slice(0, 10), -1));
+  if (hl) f.push({ name: "Turned-away partner rows (kept privately)", value: hl.text.slice(0, 1024) });
   const fixed = ((wd && wd.repairs) || []).filter((x) => x && x.ok && (!x.t || x.t > now() - DAY));
   if (fixed.length) f.push({ name: "The watchdog fixed on its own", value: fixed.map((x, i) => (i + 1) + ". " + x.what).join("\n").slice(0, 1024) });
   // pings only on a day with something to act on: a drop, a scanner or job problem, or a clean copy reading 6 off base
-  const loud = flags.length > 0 || scanTx.length > 0 || other.length > 0 || /6 off base/i.test(stat || "");
+  const loud = flags.length > 0 || scanTx.length > 0 || other.length > 0 || /6 off base/i.test(stat || "") || !!(hl && hl.loud);
   const sent = await ownerNote(env, loud ? "morning-flag" : "morning", [{ title: "Club FM morning summary", color: flags.length ? 0xe67e22 : 0x2ecc71, fields: f, footer: { text: "Visitors once a day each. Coverage from the pulse file; hours Eastern." } }]);
   await env.ACCOUNTS.put("score:last", JSON.stringify({ day: Y, y, sy: sy && Object.assign({}, sy, { hrs: undefined }), flags, sent }), { expirationTtl: 40 * DAY });
   return { day: Y, sent, flags, y, sy: sy && Object.assign({}, sy, { hrs: undefined }) };
