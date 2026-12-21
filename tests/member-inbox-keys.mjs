@@ -59,5 +59,34 @@ const tagKeyed = tk ? new Function(tk[0] + "; return tagKeyed;")() : () => null;
 ok("old keys are recognised: tag, tag+c, fast-tag", tagKeyed({ "data/inbox.json": [{ inbox: "a1b2" }] }) && tagKeyed({ "data/inbox.json": [{ inbox: "a1b2c" }] }) && tagKeyed({ "data/fast.json": [{ inbox: "fast-a1b2" }] }));
 ok("new keys and keyless documents are not", !tagKeyed({ "data/inbox.json": [{ inbox: "m-0123456789ab" }, { by: "x" }], "data/fast.json": [{ inbox: "pub-0123456789ab" }] }) && !tagKeyed(null));
 ok("every served copy is valid JSON", BADJSON.length === 0, BADJSON[0]);
+// the route itself, end to end, signed out (as any visitor), both worlds: no tag anywhere in the answer
+{
+  const db = new DatabaseSync(":memory:");
+  const D1 = { prepare: (sql) => { const st = { args: [], bind: (...a) => { st.args = a; return st; },
+    all: async () => ({ results: db.prepare(sql).all(...st.args) }), first: async () => db.prepare(sql).get(...st.args) || null,
+    run: async () => { db.prepare(sql).run(...st.args); return { meta: {} }; } }; return st; }, batch: async (l) => { for (const x of l) await x.run(); return []; } };
+  const kv = new Map(); const KV = { get: async (k, t) => { const v = kv.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, put: async (k, v) => { kv.set(k, v); }, delete: async (k) => { kv.delete(k); }, list: async () => ({ keys: [] }) };
+  globalThis.caches = { default: { match: async () => null, put: async () => {} } };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u) => {
+    u = String(u);
+    if (u.includes("/commits/live")) return new Response("0123456789abcdef0123456789abcdef01234567");
+    if (/clubfm-archive\/[^/]+\/data\/inbox(-zenith)?\.json$/.test(u)) return new Response(JSON.stringify(docs(TAGS)));
+    return new Response("[]", { status: 404 });
+  };
+  const env = { INBOX_DB: D1, ACCOUNTS: KV, ARCHIVE_READ: "synthetic-read", SESSION_SECRET: SECRET };
+  for (const world of ["", "zenith"]) {
+    let body = "", st = 0;
+    try {
+      const r = await W.default.fetch(new Request("https://api.maplefm.gg/data/live" + (world ? "?world=" + world : ""), { headers: { "CF-Connecting-IP": "203.0.113." + (world ? 2 : 1) } }), env, { waitUntil: () => {} });
+      st = r.status; body = await r.text();
+    } catch (e) { body = "ERR " + e.message; }
+    let j = null; try { j = JSON.parse(body); } catch (e) {}
+    const f = j && (j["data/inbox" + (world ? "-zenith" : "") + ".json"] || []);
+    ok("/data/live signed out (" + (world || "windia") + "): answers with the archive's documents", st === 200 && Array.isArray(f) && f.length === 5, st + " " + body.slice(0, 80));
+    ok("/data/live signed out (" + (world || "windia") + "): no install tag in any key", !!f && f.length > 0 && f.every((d) => !d.inbox || /^m-[0-9a-f]{12}$/.test(d.inbox)) && !TAGS.some((t) => body.includes('"inbox":"' + t) || body.includes('"inbox":"fast-' + t)), f && f.map((d) => d.inbox).join(","));
+  }
+  globalThis.fetch = realFetch;
+}
 console.log(log.join("\n")); const bad = log.filter((l) => l.startsWith("FAIL")).length;
 console.log(bad ? bad + " failed" : "all passed"); process.exit(bad ? 1 : 0);
