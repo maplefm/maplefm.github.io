@@ -76,6 +76,12 @@ ch = worldpatch.apply(w); m = w["maps"]["Sleepy Dungeon III"]
 ok("the quick patch applies rate, counts, timer, King Clang and Darkwood", m["rate"] == 0.6 and dict(m["mobs"])["Dark Stone Golem"] == 13 and dict(m["mobs"])["Lupin"] == 6 and m.get("mobs_src") == "files" and m["respawn"] == {"Jr. Boogie 1": 180}
    and not m.get("mobs_partial") and sum(c for _, c in m["mobs"]) == m.get("points")[1] == 28 and "King Clang" in w["mobs"] and w["mobs"]["Darkwood"]["hp"] == 120690, ch)
 ok("running it again changes nothing", worldpatch.apply(w) == [])
+w2 = {"mobs": {"King Clang": {"lv": 50, "hp": 53640, "atk": 0, "matk": 0, "acc": 0, "kb": 0, "unknown": ["atk", "matk", "acc", "kb"], "boss": True}}, "maps": {}}
+ch2 = worldpatch.apply(w2); k2 = w2["mobs"]["King Clang"]
+ok("a King Clang added by an earlier run (stats unknown, stored as 0) takes the filled-in stats; a second run changes nothing",
+   (k2.get("atk"), k2.get("matk"), k2.get("acc"), k2.get("kb"), k2.get("unknown")) == (642, 706, 141, 3750, []) and not [c for c in worldpatch.apply(w2) if "King Clang" in c], ch2)
+w3 = {"mobs": {"King Clang": {"id": 700009, "lv": 50, "atk": 1}}, "maps": {}}; worldpatch.apply(w3)
+ok("once the game files carry King Clang (it has an id), the patch entry no longer touches it", w3["mobs"]["King Clang"] == {"id": 700009, "lv": 50, "atk": 1})
 # ---- recipes and item levels
 g = {"items": {"Screw": {"u": 5}, "Jacker": {"c": [["Weaponcrafting", 8, [["Iron Ingot", 6]], 7500, 1, None]]}}}
 added = guidepatch.apply(g)

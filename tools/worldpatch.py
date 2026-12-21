@@ -23,6 +23,11 @@ def apply(w):
                 out.append(f"{n} {k} {m.get(k)} to {new[g]}"); m[k] = new[g]
     for n, st in gamepatch.new_mobs().items():
         if n not in (w.get("mobs") or {}): w.setdefault("mobs", {})[n] = st; out.append(f"{n} added (patch monster, not in the game files yet)")
+        # a patch monster added by an earlier run (no game-file id) whose patch entry has since learned more (Dec 20 2026:
+        # King Clang's attack, accuracy and knockback from the v3.1.0 client files): take the newer entry
+        elif not w["mobs"][n].get("id") and w["mobs"][n] != st:
+            out.append(f"{n} updated from the patch entry: " + ", ".join(f"{k} {w['mobs'][n].get(k)} to {v}" for k, v in st.items() if w["mobs"][n].get(k) != v))
+            w["mobs"][n] = dict(st)
     for p, m in (w.get("maps") or {}).items():
         fx = gamepatch.map_fixed(m.get("id")) if m.get("id") else None
         if fx and not m.get("rate_fixed"):
