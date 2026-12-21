@@ -240,7 +240,7 @@
   // what one step costs: the chosen value against Base and against the next value up, by last sale (or lowest ask)
   function vsBase(m, s, R, row) {
     if (!row) return "";
-    var p = function (o) { return o.last ? o.last.u : o.low ? o.low.u : null; }, a = p(row); if (!a) return "";
+    var p = function (o) { return o.last && !o.last.fake ? o.last.u : null; }, a = p(row); if (!a) return "";   // sales only: an ask is not a price paid
     var same = function (o) { return o.c0.P === row.c0.P && m.sec.every(function (k) { return (o.c0.sec[k] || {}).value === (row.c0.sec[k] || {}).value; }) && (s.cond === "clean" || o.c0.left === row.c0.left); };
     var v = row.c0.read.value, out = [];
     var one = function (o, lab) { var z = p(o); if (!z || o === row) return; out.push("vs " + lab + ": " + (a >= z ? "+" : "\u2212") + fmt(Math.abs(a - z)) + " \u00b7 \u00d7" + (a / z).toFixed(a / z < 10 ? 1 : 0)); };
