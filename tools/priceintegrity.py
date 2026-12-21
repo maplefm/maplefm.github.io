@@ -6,13 +6,15 @@ never hides a listing: a quarantine entry is a note for review. A low price is a
 it was read wrong, so a real bargain is never held back for being cheap.
 
   python3 tools/priceintegrity.py --summary data/summary.json [--prev old-summary.json] [--public summary-public.json]
-         [--inbox inbox.json] [--other-inbox inbox-zenith.json] [--accuracy accuracy.json] [--itemdb itemdb.json]
+         [--inbox inbox.json] [--other-inbox inbox-zenith.json] [--accuracy accuracy.json] [--itemdb itemdb.json] [--labels labelcalib.json]
          [--now MS] --out integrity.json
 
 Equipment checks (tools/equipintegrity.py, Cycle 5) run on the same inputs: ladder variants that vanish between updates
 or from the public copy, scrolled copies no grade covers, two-digit stats read as one digit, unread stats counted as
 clean, open-ended grades that merge distinct values, impossible stat combinations and sources that mostly fail to read
 equipment. Report only.
+Price labels (Cycle 8 section 9, --labels: the state tools/labelcalib.py keeps): a trust label scoring under its floor
+against next-day sales, Verified scoring under Watched, or the calibration not having run for 24 hours. Report only.
 
 Output (counts and item names only: game items are public, sellers and scanners never appear):
   {"world", "at", "status": ok|warn|suspect|error, "checks": {name: {"status", "count", "note", "items"}},
@@ -75,7 +77,7 @@ def unit(r):
     return r["p"] / max(1, r.get("q") or 1)
 
 
-def check(summary, prev=None, public=None, inbox=None, other=None, accuracy=None, now=None, itemdb=None):
+def check(summary, prev=None, public=None, inbox=None, other=None, accuracy=None, now=None, itemdb=None, labels=None):
     R = Report()
     rows = (summary or {}).get("rows") or []
     at = (summary or {}).get("at") or 0
@@ -208,16 +210,33 @@ def check(summary, prev=None, public=None, inbox=None, other=None, accuracy=None
         R.put("source_accuracy", "warn" if low else "ok", len(low), "sources under the %s accuracy target" % tgt)
     # 14. equipment: ladders, variants and stat reads (tools/equipintegrity.py)
     EI.check_equip(R, summary, prev, public, inbox, itemdb, now)
+    # 15. price labels against next-day sales (tools/labelcalib.py state, Cycle 8 section 9): a label that promises more
+    #     than it delivers, or a calibration that stopped running
+    if labels is not None:
+        rep = (labels or {}).get("report") or {}
+        at = rep.get("at") if num(rep.get("at")) else 0
+        ref = now or (summary or {}).get("at") or 0
+        if not at or (ref and ref - at > 86400000):
+            R.put("label_calibration", "warn", 1, "the label calibration has not run in the last 24 hours")
+        elif rep.get("status") == "warn":
+            fl = rep.get("flags") or []
+            R.put("label_calibration", "warn", len(fl), "labels promising more than next-day sales bear out: " + "; ".join(
+                "%s %s (%s within 25%%, %s items)" % (f.get("label"), f.get("flag"), f.get("within25"), f.get("points")) for f in fl[:5]))
+        elif rep.get("status") == "ok":
+            R.put("label_calibration", "ok", 0, "every label with 50+ scored items holds its floor (%s days scored)" % rep.get("days_scored"))
+        else:
+            R.put("label_calibration", "ok", 0, "not judged yet: no label has 50 scored items (%s days scored)" % rep.get("days_scored"))
     return R
 
 
 def main(argv=None):
     a = argparse.ArgumentParser()
-    for k in ("summary", "prev", "public", "inbox", "other-inbox", "accuracy", "itemdb", "out"): a.add_argument("--" + k)
+    for k in ("summary", "prev", "public", "inbox", "other-inbox", "accuracy", "itemdb", "labels", "out"): a.add_argument("--" + k)
     a.add_argument("--now", type=float)
     o = a.parse_args(argv)
     s = load(o.summary)
-    R = check(s, load(o.prev), load(o.public), load(o.inbox), load(getattr(o, "other_inbox")), load(o.accuracy), o.now, load(o.itemdb))
+    R = check(s, load(o.prev), load(o.public), load(o.inbox), load(getattr(o, "other_inbox")), load(o.accuracy), o.now, load(o.itemdb),
+              None if o.labels is None else load(o.labels, {}))
     out = {"world": (s or {}).get("world"), "at": (s or {}).get("at"), "status": R.status(), "checks": R.checks, "quarantine": R.quarantine}
     if o.out:
         with open(o.out, "w", encoding="utf-8") as f: json.dump(out, f, indent=1)
