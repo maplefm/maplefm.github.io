@@ -196,6 +196,16 @@ ok(0 < i_sw < i_snap, "the pump decides stream worlds before it builds Windia's 
 m = re.search(r"for f in ([^;]*); do \[ -f /tmp/arch/data/\$f\.json \]", pump)
 pubs = m.group(1).split()[2:] if m else []
 ok("stream-worlds-public" in pubs and "stream-worlds" not in pubs, "only the hashed copy goes public")
+# the live branch's .gitignore drops data/*.json except a short list (summary-public, ranks, report, names among the
+# copied ones), so every other copied file must be force-added or it never reaches the site (Dec 21 2026: the hashed
+# stream worlds file was copied but never committed, so members' raw boards saw no file at all)
+forced = set()
+for a in re.findall(r"git add -f ([^\n|&;]*)", pump):
+    forced |= {x[len("data/"):-len(".json")] for x in a.split() if x.startswith("data/") and x.endswith(".json")}
+unignored = {"summary-public", "ranks", "report", "names"}
+ok("stream-worlds-public" in forced, "the pump force-adds the hashed stream worlds file to the public copy")
+left = [f for f in pubs if f not in forced and f not in unignored]
+ok(not left, "every copied public file is committed" + (" (not: %s)" % ", ".join(left) if left else ""))
 
 for x in (d, d2, d4, e): shutil.rmtree(x, ignore_errors=True)
 print("%d failed" % len(fails) if fails else "all passed")
