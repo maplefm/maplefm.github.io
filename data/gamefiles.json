@@ -1,71 +1,196 @@
 {
  "baseline_at": "2026-12-14T11:07:53Z",
- "event_keys": [],
- "events": [],
+ "event_keys": [
+  "b65bd065591860ff",
+  "59f10268450d1b41",
+  "b3805323564f2926",
+  "2531531c1eb5c3f6",
+  "eb3aad9c012248b8",
+  "39778f7272d711da",
+  "515bf8ba8b9e9756",
+  "00bc2bb62203db6c",
+  "5ebd4ebed7046a68",
+  "51a41d45a4e04399",
+  "ef65da3b175a2fd6",
+  "89ab42d9001a950a",
+  "9fb5c7c08df1a76f",
+  "a02ce9f4504f2b34",
+  "c86b458fd99c20e6",
+  "e6f88ff67904152a",
+  "d20a6584ac1115a9"
+ ],
+ "events": [
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "3.0",
+   "key": "b65bd065591860ff",
+   "kind": "version_added",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "3.1",
+   "key": "59f10268450d1b41",
+   "kind": "version_added",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "item:Aqua Snowboard",
+   "key": "b3805323564f2926",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "item:Ascetic Path",
+   "key": "2531531c1eb5c3f6",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "item:Bardiche",
+   "key": "eb3aad9c012248b8",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "item:Heavenpiercer",
+   "key": "39778f7272d711da",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "item:Iron Truncheon",
+   "key": "515bf8ba8b9e9756",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "item:Kaiser",
+   "key": "00bc2bb62203db6c",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "item:Manhole Cover",
+   "key": "5ebd4ebed7046a68",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "item:Silver Snowboard",
+   "key": "51a41d45a4e04399",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "item:Sky Snowboard",
+   "key": "ef65da3b175a2fd6",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "item:Spiked Mace",
+   "key": "89ab42d9001a950a",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "map:Rotting Shaft I",
+   "key": "9fb5c7c08df1a76f",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "map:Rotting Shaft II",
+   "key": "a02ce9f4504f2b34",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "map:Scorching Sand",
+   "key": "c86b458fd99c20e6",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "map:The King's Sandbar",
+   "key": "e6f88ff67904152a",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  },
+  {
+   "at": "2026-12-21T04:36:57Z",
+   "detail": "mob:King Clang",
+   "key": "d20a6584ac1115a9",
+   "kind": "probe_available",
+   "sent": false,
+   "shadow": true
+  }
+ ],
  "fail_since": null,
  "fails": 0,
  "last_good": {
-  "at": "2026-12-21T02:33:11Z",
+  "at": "2026-12-21T04:36:57Z",
   "obs": {
-   "newest": "1.2",
+   "newest": "3.1",
    "patch": "3.0.0",
    "probes": {
-    "item:Aqua Snowboard": false,
-    "item:Ascetic Path": false,
-    "item:Bardiche": false,
-    "item:Heavenpiercer": false,
-    "item:Iron Truncheon": false,
-    "item:Kaiser": false,
-    "item:Manhole Cover": false,
-    "item:Silver Snowboard": false,
-    "item:Sky Snowboard": false,
-    "item:Spiked Mace": false,
-    "map:Rotting Shaft I": false,
-    "map:Rotting Shaft II": false,
-    "map:Scorching Sand": false,
-    "map:The King's Sandbar": false,
-    "mob:King Clang": false
+    "item:Aqua Snowboard": true,
+    "item:Ascetic Path": true,
+    "item:Bardiche": true,
+    "item:Heavenpiercer": true,
+    "item:Iron Truncheon": true,
+    "item:Kaiser": true,
+    "item:Manhole Cover": true,
+    "item:Silver Snowboard": true,
+    "item:Sky Snowboard": true,
+    "item:Spiked Mace": true,
+    "map:Rotting Shaft I": true,
+    "map:Rotting Shaft II": true,
+    "map:Scorching Sand": true,
+    "map:The King's Sandbar": true,
+    "mob:King Clang": true
    },
    "versions": [
     "1",
-    "1.2"
+    "1.2",
+    "3.0",
+    "3.1"
    ]
   }
  },
- "rev": 78,
+ "rev": 79,
  "runs": [
-  {
-   "attempt": 1,
-   "commit": "6f52d0f09c55",
-   "duration_ms": 999,
-   "error": null,
-   "events": [],
-   "evidence": {
-    "changes": [],
-    "found": [],
-    "newest": "1.2",
-    "patch": "3.0.0",
-    "probes": 15,
-    "requests": 17,
-    "unknown": [],
-    "versions": [
-     "1",
-     "1.2"
-    ]
-   },
-   "finished": "2026-12-16T03:42:03Z",
-   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
-   "intervention": false,
-   "job": "gamefiles",
-   "partial": false,
-   "retries": 0,
-   "run_id": "gamefiles:2026-12-16T02:1",
-   "shadow": true,
-   "slot": "2026-12-16T02",
-   "started": "2026-12-16T03:42:02Z",
-   "status": "succeeded",
-   "verified": "version list and every probe read"
-  },
   {
    "attempt": 1,
    "commit": "6cf834a044b9",
@@ -1953,8 +2078,145 @@
    "started": "2026-12-21T02:33:11Z",
    "status": "succeeded",
    "verified": "version list and every probe read"
+  },
+  {
+   "attempt": 1,
+   "commit": "19a3fb51ea28",
+   "duration_ms": 6498,
+   "error": null,
+   "events": [
+    "b65bd065591860ff",
+    "59f10268450d1b41",
+    "b3805323564f2926",
+    "2531531c1eb5c3f6",
+    "eb3aad9c012248b8",
+    "39778f7272d711da",
+    "515bf8ba8b9e9756",
+    "00bc2bb62203db6c",
+    "5ebd4ebed7046a68",
+    "51a41d45a4e04399",
+    "ef65da3b175a2fd6",
+    "89ab42d9001a950a",
+    "9fb5c7c08df1a76f",
+    "a02ce9f4504f2b34",
+    "c86b458fd99c20e6",
+    "e6f88ff67904152a",
+    "d20a6584ac1115a9"
+   ],
+   "evidence": {
+    "changes": [
+     [
+      "version_added",
+      "3.0"
+     ],
+     [
+      "version_added",
+      "3.1"
+     ],
+     [
+      "probe_available",
+      "item:Aqua Snowboard"
+     ],
+     [
+      "probe_available",
+      "item:Ascetic Path"
+     ],
+     [
+      "probe_available",
+      "item:Bardiche"
+     ],
+     [
+      "probe_available",
+      "item:Heavenpiercer"
+     ],
+     [
+      "probe_available",
+      "item:Iron Truncheon"
+     ],
+     [
+      "probe_available",
+      "item:Kaiser"
+     ],
+     [
+      "probe_available",
+      "item:Manhole Cover"
+     ],
+     [
+      "probe_available",
+      "item:Silver Snowboard"
+     ],
+     [
+      "probe_available",
+      "item:Sky Snowboard"
+     ],
+     [
+      "probe_available",
+      "item:Spiked Mace"
+     ],
+     [
+      "probe_available",
+      "map:Rotting Shaft I"
+     ],
+     [
+      "probe_available",
+      "map:Rotting Shaft II"
+     ],
+     [
+      "probe_available",
+      "map:Scorching Sand"
+     ],
+     [
+      "probe_available",
+      "map:The King's Sandbar"
+     ],
+     [
+      "probe_available",
+      "mob:King Clang"
+     ]
+    ],
+    "found": [
+     "item:Aqua Snowboard",
+     "item:Ascetic Path",
+     "item:Bardiche",
+     "item:Heavenpiercer",
+     "item:Iron Truncheon",
+     "item:Kaiser",
+     "item:Manhole Cover",
+     "item:Silver Snowboard",
+     "item:Sky Snowboard",
+     "item:Spiked Mace",
+     "map:Rotting Shaft I",
+     "map:Rotting Shaft II",
+     "map:Scorching Sand",
+     "map:The King's Sandbar",
+     "mob:King Clang"
+    ],
+    "newest": "3.1",
+    "patch": "3.0.0",
+    "probes": 15,
+    "requests": 17,
+    "unknown": [],
+    "versions": [
+     "1",
+     "1.2",
+     "3.0",
+     "3.1"
+    ]
+   },
+   "finished": "2026-12-21T04:37:04Z",
+   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
+   "intervention": true,
+   "job": "gamefiles",
+   "partial": false,
+   "retries": 0,
+   "run_id": "gamefiles:2026-12-21T04:1",
+   "shadow": true,
+   "slot": "2026-12-21T04",
+   "started": "2026-12-21T04:36:57Z",
+   "status": "changed",
+   "verified": "version list and every probe read"
   }
  ],
  "schema": 1,
- "updated": "2026-12-21T02:33:12Z"
+ "updated": "2026-12-21T04:37:04Z"
 }
