@@ -1869,6 +1869,8 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 @media (max-width: 640px) {
   .lhead, .lhead.lhsales { grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 0 6px; }
   .ip .lbuy .li, .ip .lsales .li { grid-template-columns: 82px minmax(0, 1fr) auto; grid-template-areas: "p s w" "q s w" "n s a"; row-gap: 0; padding: 8px 10px; }
+  /* an equipment listing's stat tags ride in the seller line: on a phone that line wraps so "9 ATT" is never cut off (QA-004, Dec 21 2026) */
+  .ip .li .lshop > b:has(.lgt) { white-space: normal; overflow: visible; }
   .ip .li .p { grid-area: p; } .ip .li .lq { grid-area: q; font-size: .72rem; color: var(--muted); } .ip .li .lq::after { content: " in stock"; }
   .ip .li .lshop { grid-area: s; } .ip .li .lwhere { grid-area: w; } .ip .li .lseen { grid-area: n; font-size: .7rem; } .ip .li .lact { grid-area: a; }
   .pin { min-height: 44px; }
