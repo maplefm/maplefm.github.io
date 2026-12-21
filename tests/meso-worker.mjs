@@ -91,7 +91,8 @@ ok("the download is a zip with the link code in config.json", r.headers.get("Con
 
 // 5. /public/earners lists only set-up scanners
 const e = await J("/public/earners");
-ok("earners: only the set-up account's scanner", Object.keys(e.tags).join() === hidA.slice(0, 4) && e.tags[hidA.slice(0, 4)] === "Maya", e);
+ok("earners: only the set-up account's scanner", Object.keys(e.tags).join() === hidA.slice(0, 4) && e.tags[hidA.slice(0, 4)] === true, e);
+ok("earners: no payout character or any other name in the public answer", !/Maya|Ghost|ign|payTo|world/i.test(JSON.stringify(e)) && Object.values(e.tags).every((v) => v === true), e);
 
 // 6. the rate: weighted middle; days with too few items don't count; at most 20% from last week's lock
 ok("rate: the weighted middle per 1,000 NX", rateOf([{ item: "A", typ: 30000, kind: "sale", salesN: 9 }, { item: "B", typ: 90000, kind: "sale", salesN: 3 }, { item: "C", typ: 5000, kind: "sale", salesN: 2 }], { a: 1000, b: 1500, c: 1000 }).rate === 30000);

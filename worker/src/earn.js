@@ -808,10 +808,12 @@ export async function earnRoute(req, env, url, H) {
     const out = {}; for (const w of WORLDS) { const r = await rateNow(env, w); out[w] = Object.assign(perRate(r.rate), { note: r.why || "" }); }
     return J(out, 200, { "Cache-Control": "public, max-age=600" });
   }
-  // the tags of set-up scanners, for credits.py (only they earn from MESO.earnersFrom)
+  // the tags of set-up scanners, for credits.py (only they earn from MESO.earnersFrom). credits.py reads only the keys,
+  // so each value is just true: the payout character is individual payout information and never leaves the Worker
+  // (Dec 21 2026; before, this public route paired each tag with its payout character's name)
   if (p === "/public/earners") {
     const tags = {};
-    for (const a of await accts(env)) { const st = await status(env, a); if (!st.ready) continue; for (const w of a.watchers || []) tags[String(w.hid).slice(0, 4)] = st.payTo.ign; }
+    for (const a of await accts(env)) { const st = await status(env, a); if (!st.ready) continue; for (const w of a.watchers || []) tags[String(w.hid).slice(0, 4)] = true; }
     return J({ from: MESO.earnersFrom, tags }, 200, { "Cache-Control": "public, max-age=300" });
   }
   if (p === "/earn/crew/who") { const w = await crewWho(env, url.searchParams.get("code")); return J(w ? { name: w.name, code: w.code } : { error: "not found" }, w ? 200 : 404); }
