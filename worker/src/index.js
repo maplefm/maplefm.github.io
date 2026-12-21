@@ -141,6 +141,7 @@ async function route(req, env, url) {
   if (p.startsWith("/store/") && (req.method === "PUT" || req.method === "GET")) return storeOne(req, env, p.slice(7));
   if (p === "/inbox/zflush" && req.method === "POST") return zenithFlush(req, env);
   if (p === "/inbox/rejects" && req.method === "GET") return inboxRejects(req, env);
+  if (p === "/inbox/held" && req.method === "GET") return heldList(req, env, url);
   if (p === "/chat/price" && req.method === "GET") return chatPrice(req, env, url);
   // the meso coin emoji for Discord posts made outside the Worker (the site's webhook posts)
   if (p === "/public/coin" && req.method === "GET") return json({ coin: await coinE(env) }, 200, { "Cache-Control": "public, max-age=3600", "Access-Control-Allow-Origin": "*" });
@@ -964,6 +965,8 @@ async function inboxSimple(req, env) {
   });
   const notes = rows.filter((r) => r._ign).map((r) => ({ name: r.i, stats_ignored: r._ign }));
   rows.forEach((r) => delete r._ign);
+  const heldInfo = { tool: "partner", id: SID, world: b.world, channel: b.channel, room: b.room, seller: b.seller };
+  if (held.length) await keepHeld(env, heldInfo, b.items, held, t);
   if (!rows.length) { await inboxReject(env, "simple: nothing kept: " + held.slice(0, 3).map((h) => (h.name || "#" + h.index) + " (" + h.why.join(", ") + ")").join("; "), { tool: "partner", id: SID, nm: b.source, n: held.length }); return json({ error: "no item could be kept", held }, 400); }
   const batch = [{ at: new Date(t * 1000).toISOString().replace(".000Z", "+00:00"), src: "watcher-shop", rows }];
   const raw = new TextEncoder().encode(JSON.stringify(batch));
@@ -1154,6 +1157,40 @@ async function blockedIds(env) {
 }
 // Rejected uploads, counted per UTC day and reason (KV inbox:rej:<day>, kept 15 days) for the daily scanner check.
 let rejMade = false;
+// Rows a sender's post had that the inbox turned away (a wrong item id, a name not in the game's list, a bad price),
+// kept privately with why and when they arrived (Dec 21 2026, owner's Cycle 8 item 3). Before, they went back only in
+// the reply to the sender, so a row turned away for an item missing from our list was lost for good. Kept as sent, never
+// on a board or price, read only by the pump's key (/inbox/held), so they can be replayed later with their own arrival
+// time once the item list covers them (a row that was never kept can't be counted twice). Nothing here is deleted.
+let heldMade = false;
+export function heldReason(why) { return String((why || [])[0] || "unknown").replace(/\(got [^)]*\)/g, "").replace(/\d+/g, "#").replace(/, not .*$/, "").trim().slice(0, 80); }
+export async function keepHeld(env, info, items, held, t) {
+  if (!env.INBOX_DB || !Array.isArray(held) || !held.length) return 0;
+  try {
+    if (!heldMade) { await env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS heldrows (t INTEGER NOT NULL, hid TEXT, tool TEXT, world TEXT, ch INTEGER, room TEXT, seller TEXT, item TEXT, item_id INTEGER, price TEXT, qty TEXT, sold INTEGER, stats TEXT, reason TEXT, why TEXT)").run(); await env.INBOX_DB.prepare("CREATE INDEX IF NOT EXISTS heldrows_t ON heldrows (t)").run(); heldMade = true; }
+    const i = info || {}, hid = i.id ? (await sha256hex("fm-inbox:" + i.id)).slice(0, 16) : "";
+    const cut = (v, n) => v == null ? null : String(typeof v === "object" ? JSON.stringify(v) : v).slice(0, n);
+    const st = held.slice(0, 500).map((h) => {
+      const it = items && items[h.index] && typeof items[h.index] === "object" ? items[h.index] : {};
+      return env.INBOX_DB.prepare("INSERT INTO heldrows (t, hid, tool, world, ch, room, seller, item, item_id, price, qty, sold, stats, reason, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(t, hid, i.tool || "", cut(i.world, 12), Number.isInteger(i.channel) ? i.channel : null, cut(i.room, 16), cut(i.seller, 32), cut(it.name, 64),
+          Number.isInteger(it.item_id) ? it.item_id : null, cut(it.price, 24), cut(it.quantity, 12), it.sold === true ? 1 : 0, cut(it.stats, 400), heldReason(h.why), cut((h.why || []).join("; "), 240));
+    });
+    await env.INBOX_DB.batch(st);
+    return st.length;
+  } catch (e) { return 0; }
+}
+async function heldList(req, env, url) {
+  const want = env.INBOX_PULL_KEY || "", got = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+  if (!want || got.length !== want.length || !(await same(got, want))) return json({ error: "no" }, 403);
+  if (!env.INBOX_DB) return json({ error: "inbox offline" }, 503);
+  const after = Number(url.searchParams.get("after")) || 0;
+  try {
+    const r = await env.INBOX_DB.prepare("SELECT * FROM heldrows WHERE t > ? ORDER BY t LIMIT 5000").bind(after).all();
+    const c = await env.INBOX_DB.prepare("SELECT substr(datetime(t, 'unixepoch'), 1, 10) AS day, reason, COUNT(*) AS n FROM heldrows WHERE t > ? GROUP BY day, reason ORDER BY day").bind(after).all();
+    return json({ rows: r.results || [], counts: c.results || [] }, 200, { "Cache-Control": "no-store" });
+  } catch (e) { return json({ rows: [], counts: [] }, 200, { "Cache-Control": "no-store" }); }
+}
 async function inboxReject(env, why, info) {
   // the admin live feed's detail: when, why, which tool and which scanner when the post says (kept 2 hours)
   try {
