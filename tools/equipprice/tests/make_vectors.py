@@ -86,6 +86,14 @@ case("median of an even count is the middle two averaged", three("abcd", prices=
      value=v9(basis="sold", estimate=25e6, sales=4))
 case("big prices: 1 billion and 9.99 billion stay exact", three("abc", prices=(1_000_000_000, 5_000_000_000, 9_990_000_000)),
      value=v9(basis="sold", estimate=5_000_000_000, sold_low=1_000_000_000, sold_high=9_990_000_000))
+# Cycle 8 manipulation protection (thread 07): one vote per known seller; concentration lowers confidence
+case("M8-2: two sellers x four sales cannot set the price",
+     [r(int(p), s=x, t=NOW - (3 + i) * H) for i, (p, x) in enumerate(((10e6, "a"), (10.1e6, "b"), (10.2e6, "c")))]
+     + [r(30_000_000, s=x, t=NOW - (2 + k) * 600 - j * 60) for j, x in enumerate("xy") for k in range(4)],
+     value=v9(basis="sold", estimate=10.2e6, sales=11, sale_sellers=5, confidence="moderate"))
+case("M8-2: one seller with most of the sales is limited, not high",
+     [r(10_000_000, s=x, t=NOW - (3 + i) * H) for i, x in enumerate("abcd")] + [r(10_000_000 + k, s="x", t=NOW - (2 + k) * 600) for k in range(6)],
+     value=v9(basis="sold", estimate=10e6, sales=10, sale_sellers=5, confidence="limited"))
 case("an ask is not a sale", [r(40_000_000, s=x, so=False, att=10) for x in "abc"],
      value=dict(stat="ATT", value=10, basis="asking only", estimate=None, sales=0, cheapest_now=40_000_000))
 case("history only: seen 20 days ago", [r(40_000_000, s="a", so=False, att=11, t=NOW - 20 * D)],

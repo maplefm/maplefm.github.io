@@ -276,13 +276,40 @@
     // item, but never faster than half the age of its 5th newest sale, so on a slow seller the last five sales speak
     // together and the newest one or two don't decide alone (Yellow Pierre Shoes read 39.8K off two sales, the rest 20K)
     var ts = S.map(function (x) { return x.t; }).sort(function (a, b) { return b - a; }), half = ts.length >= 5 && now - ts[4] <= DAYms ? 8 * H : Math.max(8 * H, (now - ts[Math.min(4, ts.length - 1)]) / 2);   // 5+ sales in the last day: busy, 8 hours
-    var w = S.map(function (x) { return [x.u, Math.pow(0.5, (now - x.t) / half)]; }).sort(function (a, b) { return a[0] - b[0]; });
+    var w = S.map(function (x) { return [x.u, Math.pow(0.5, (now - x.t) / half), String(x.s || "").toLowerCase()]; }).sort(function (a, b) { return a[0] - b[0]; });
     // one sale never sets the price (Dec 2 2026): with a few sales a day, the newest one alone outweighed all the others
     // (Blue Snail Shell read 149 from a single sale while 25 others sold near 50; a Return Scroll read 3,000 against 999).
     // No sale counts for more than 30% of the weight, so it takes agreement between sales to move the price.
     for (var cap = 0; cap < 4; cap++) { var tw = 0; w.forEach(function (p) { tw += p[1]; }); var mx = tw * 0.3, cut = false; w.forEach(function (p) { if (p[1] > mx) { p[1] = mx; cut = true; } }); if (!cut) break; }
+    // PROTECTION 1 (Cycle 8, proposed; needs the owner's approval before release): no one seller counts for more than SELLER_CAP of the weight, however
+    // many sales they report, so a price moves only when several different sellers agree. A seller over the cap has
+    // all their sales scaled down together; nothing is thrown away. With few sellers this ends at equal shares.
+    var SELLER_CAP = 0.2;
+    for (var cap2 = 0; cap2 < 8; cap2++) {
+      var tw2 = 0, bys = {}; w.forEach(function (p) { tw2 += p[1]; bys[p[2]] = (bys[p[2]] || 0) + p[1]; });
+      var ns = Object.keys(bys).length, mx2 = tw2 * Math.max(SELLER_CAP, 1 / ns), cut2 = false;
+      w.forEach(function (p) { if (bys[p[2]] > mx2 * 1.0001) { p[1] = p[1] * mx2 / bys[p[2]]; cut2 = true; } });
+      if (!cut2) break;
+    }
+    out.sellers = Object.keys(w.reduce(function (o, p) { o[p[2]] = 1; return o; }, {})).length;
     var tot = 0, acc = 0, sf = w.length ? w[0][0] : m0; w.forEach(function (p) { tot += p[1]; });
     for (var j = 0; j < w.length; j++) { acc += w[j][1]; if (acc >= tot / 2) { sf = w[j][0]; break; } }
+    // PROTECTION 2 (Cycle 8, proposed; needs the owner's approval before release): a fast move needs several sellers behind it. The steady price is the
+    // middle of one vote per seller over 3 days. When the recent-weighted price sits more than 25% away from it, the
+    // move is taken only if MIN_SUPPORT different sellers sold on that side in the last day; otherwise the steady price
+    // is shown and the move is marked (out.moving) so the page can say "recent sales at X, not yet confirmed".
+    var MIN_SUPPORT = 6, bySel = {};
+    S.forEach(function (x) { if (now - x.t > 3 * DAYms) return; var k = String(x.s || "").toLowerCase(); (bySel[k] || (bySel[k] = [])).push(x.u); });
+    var votes = Object.keys(bySel).map(function (k) { return median(bySel[k]); });
+    if (votes.length >= 3) {
+      var m3 = median(votes);
+      if (Math.abs(sf - m3) > 0.25 * m3) {
+        var up = sf > m3, sup = {};
+        S.forEach(function (x) { if (now - x.t <= DAYms && (up ? x.u > m3 * 1.25 : x.u < m3 * 0.75)) sup[String(x.s || "").toLowerCase()] = 1; });
+        var nsup = Object.keys(sup).length;
+        if (nsup < MIN_SUPPORT) { out.moving = { to: sf, sellers: nsup }; sf = m3; }
+      }
+    }
     // the same weights give the range most recent sales fell in (a quarter of the weight under, a quarter over)
     var wq = function (f) { var a2 = 0; for (var j2 = 0; j2 < w.length; j2++) { a2 += w[j2][1]; if (a2 >= tot * f) return w[j2][0]; } return w.length ? w[w.length - 1][0] : m0; };
     out.q1 = wq(0.25); out.q3 = wq(0.75);
