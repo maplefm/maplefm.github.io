@@ -453,6 +453,9 @@ def build(world, guide, summary, notes, out):
         # v3.0.0 (Dec 9) changed monster counts on some maps (tools/gamepatch.json map_mobs); "partial" = only some are known
         was = dict(m["mobs_was"]); d = datetime.date.fromisoformat(m["mobs_day"]).strftime("%b %-d") if m.get("mobs_day") else "latest"
         ch = [f"{n} {was[n]} to {c}" for n, c in m["mobs"] if n in was and was[n] != c]
+        # counts read from the game files (gamepatch.json 3.1.0, "source": "files"): the files say what the counts are now,
+        # not which update changed them, so the text says what the files show rather than naming an update
+        if m.get("mobs_src") == "files": return f"The game files from the {d} update show different monster counts here than we had before: " + ", ".join(ch) + "."
         t = f"The {d} update changed the monsters here: " + ", ".join(ch) + "."
         if m.get("mobs_partial"):
             t += " Those are the counts known so far. The other monsters here may have changed too and still show their old counts"

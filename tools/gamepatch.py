@@ -123,13 +123,18 @@ def map_rate(mid, rate):
 
 
 def map_mobs(mid, mobs):
-    """(new [[name, count]], date, [monsters with a known new count, when only some are known], [spawn points before, now] when known) for a map whose monster counts a patch changed, while the game files hold the old counts"""
-    cur = {n: c for n, c in mobs or []}
+    """(new [[name, count]], date, [monsters with a known new count, when only some are known], [spawn points before, now] when known,
+    "files" when the last step came from the game files rather than patch notes) for a map whose monster counts a patch changed,
+    while our source still holds the old counts. Steps chain in patch order: the Dec 20 2026 read of the v3.1.0 client files
+    completes counts the Dec 9 notes gave only in part, so a map can go old -> Dec 9 notes -> v3.1.0 files."""
+    cur, hit = {n: c for n, c in mobs or []}, None
     for p in patches():
         ch = (p.get("map_mobs") or {}).get(str(mid))
         if ch and _live(p) and cur == ch["mobs"][0]:
-            return sorted([[n, c] for n, c in ch["mobs"][1].items()], key=lambda x: -x[1]), p.get("date") or "", ch.get("partial") or [], ch.get("points")
-    return None
+            cur = dict(ch["mobs"][1])
+            hit = (p.get("date") or "", ch.get("partial") or [], ch.get("points") or (hit[2] if hit else None), "files" if ch.get("source") == "files" else "notes")
+    if not hit: return None
+    return sorted([[n, c] for n, c in cur.items()], key=lambda x: -x[1]), hit[0], hit[1], hit[2], hit[3]
 
 
 def respawn_normal(name, respawn):

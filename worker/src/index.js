@@ -1580,7 +1580,7 @@ async function clubFast(req, env) {
   if (!acct || acct.locked || !(await isClub(acct, env))) return publicFast(env, world);
   const c = FAST_CLUB[world];
   if (!c || Date.now() - c.at > 5e3) {
-    const docs = ((await fastDocs(env, world)).docs || []).filter((d) => d && d.src === "watcher-shop" && d.rows && d.rows.length);
+    const docs = ((await fastDocs(env, world, { publicKeys: true })).docs || []).filter((d) => d && d.src === "watcher-shop" && d.rows && d.rows.length);
     FAST_CLUB[world] = { at: Date.now(), body: JSON.stringify({ at: Date.now(), club: true, docs }) };
   }
   return new Response(FAST_CLUB[world].body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
@@ -1631,16 +1631,35 @@ const AT_RE = /"at":"([^"]+)"/;
 function docAt(t) { const m = AT_RE.exec(t.length > 300 ? t.slice(0, 300) : t); return m ? Date.parse(m[1]) : NaN; }
 // a full file to the writer, doc by doc: the deal hold on docs from the last 20 minutes, then the marks
 // ak > 0: only the docs newer than that (an upload's at, or an inbox day copy's u)
-export async function pipeFile(resp, w, enc, hp, mk, ak = 0) {
+// ib (optional, inboxMasker): swaps each document's install-tag key for its stand-in
+export async function pipeFile(resp, w, enc, hp, mk, ak = 0, ib = null) {
   const recent = Date.now() - 20 * 6e4;
   let out = "[", first = true;
   await eachDoc(resp, async (t) => {
     if (ak && !(docAt(t) > ak || docU(t) > ak)) return;
     if (hp) { const a = docAt(t); if (!(a <= recent)) { try { const d = JSON.parse(t); holdDeals([d], hp); t = JSON.stringify(d); } catch (e) {} } }
+    if (ib) t = await ib(t);
     out += (first ? "" : ",") + (mk === null ? t : markTimes(t, mk)); first = false;
     if (out.length > 1 << 16) { await w.write(enc.encode(out)); out = ""; }
   });
   await w.write(enc.encode(out + "]"));
+}
+// Raw listings never carry a scanner's install tag (owner's Cycle 8 item 8, Dec 21 2026). Each archive document's
+// "inbox" key is the tag (4 hex of the hashed scanner id, "c" added for chat). The board only needs a key that stays
+// the same for the same scanner: it replaces a scanner's older copy of a day with the newer one by it and follows
+// renames. So the bundle gets "m-" + 12 hex of an HMAC of the tag under the Worker's session secret, the same on every
+// call. Pay, ranks and Discord read the tag from the archive on the server and are untouched. No secret bound: the
+// key is left empty (the board then falls back to time and kind), never the tag. A JSON string inside a row can't
+// match: its quotes are escaped.
+const INBOX_KEY_RE = /"inbox":"([^"\\]{0,40})"/g;
+export function inboxMasker(secret) {
+  const memo = new Map();
+  return async (t) => {
+    if (t.indexOf('"inbox":"') < 0) return t;
+    INBOX_KEY_RE.lastIndex = 0;
+    let m; while ((m = INBOX_KEY_RE.exec(t))) if (!memo.has(m[1])) memo.set(m[1], secret && m[1] ? "m-" + (await hmac(secret, "clubfm-bundle-inbox|" + m[1])).slice(0, 12) : "");
+    return t.replace(INBOX_KEY_RE, (_, v) => '"inbox":"' + memo.get(v) + '"');
+  };
 }
 // An inbox day copy's u sits after its rows, so it is read from the text there: parsing every day copy to look at it
 // (48 MB) ran the Worker out of resources, error 1102 on about half of all calls (Dec 8 2026).
@@ -1668,6 +1687,7 @@ async function dataLive(req, env) {
   // streamed a doc at a time like the full bundle: built whole in memory (parse, cache, parse, stringify, mark) it ran
   // the Worker out, error 1102, on most calls while the full bundle kept working (Dec 8 2026)
   const hp = club ? null : await holdPrices(env, WORLD_FILES[world] ? "Zenith" : "Windia");
+  const ib = inboxMasker(env.SESSION_SECRET);
   const { readable, writable } = new TransformStream();
   (async () => {
     const w = writable.getWriter(), enc = new TextEncoder();
@@ -1677,11 +1697,11 @@ async function dataLive(req, env) {
       if (!parts[i]) continue;
       await w.write(enc.encode((first ? "" : ",") + JSON.stringify("data/" + FILES[i]) + ":")); first = false;
       // everyone but deal holders: fresh deals stay out for their first 10 minutes (hp)
-      try { await pipeFile(parts[i], w, enc, hp, mk, after); } catch (e) { await w.write(enc.encode("]")); }
+      try { await pipeFile(parts[i], w, enc, hp, mk, after, ib); } catch (e) { await w.write(enc.encode("]")); }
     }
-    // the fast lane: new rows the pump hasn't folded in yet (Windia's board only)
+    // the fast lane: new rows the pump hasn't folded in yet (Windia's board only), with the public keys (no tag)
     if (!WORLD_FILES[world]) {
-      const fd = (await fastDocs(env)).docs; if (hp) holdDeals(fd, hp);
+      const fd = (await fastDocs(env, undefined, { publicKeys: true })).docs; if (hp) holdDeals(fd, hp);
       const ft = JSON.stringify(fd);
       await w.write(enc.encode((first ? "" : ",") + '"data/fast.json":' + (mk === null ? ft : markTimes(ft, mk))));
     }
