@@ -73,3 +73,69 @@ jobs:
       - name: Comparison not done
         if: ${{ always() && steps.cmp.outputs.code != '0' && steps.cmp.outputs.code != '1' }}
         run: exit 1
+  # Stream preservation (Development Cycle 8, section 5; tools/streamvault.py). Every distinct row the stream reader
+  # published to the archive (data/streams.json), encrypted in R2 under archive/streams/, versioned like the sightings
+  # copy. Until now the archive's git history was the only copy of about 90% of stream observations.
+  # ON since the owner's approval (Dec 21 2026, Cycle 8 item 2). Off switch: set SCANVAULT_STREAMS to "0". The first runs
+  # work through the history from Oct 14 in chunks of 3,000 publishes (12,260 in all), then about 180 a night.
+  # A failure fails this run, so the watchdog shows it like a failed backup.
+  streams:
+    name: Stream copy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SCANVAULT_STREAMS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        if: ${{ env.SCANVAULT_STREAMS == '1' }}
+      - name: Decryption library for the streams copy
+        if: ${{ env.SCANVAULT_STREAMS == '1' }}
+        run: python3 -m pip install -q --break-system-packages cryptography==44.0.0
+      - name: Save the stream publishes not yet saved
+        if: ${{ env.SCANVAULT_STREAMS == '1' }}
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: |
+          # the archive's history without file contents (about 40 MB); the publishes needed are fetched in batches
+          git clone -q --filter=blob:none --no-checkout -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
+          # 3,000 publishes a night while catching up: the offline trial over the real history (12,260 publishes, 56 min)
+          # took 0.15-0.6 s per publish, so a catch-up night takes at most about 30 min of this job's 60. Steady state is
+          # about 180 publishes a day. The rest waits for the next night; the checkpoint only moves past what was saved.
+          python3 tools/streamvault.py /tmp/arch --max-commits 3000
+      - name: Read every stream copy back
+        if: ${{ always() && env.SCANVAULT_STREAMS == '1' && inputs.check }}
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+        run: python3 tools/streamvault.py --check
+  # Daily market accounting (Development Cycle 8, section 5; tools/accounting.py): collected, retained, rejected,
+  # quarantined and used, per source, world and day, for the last 3 finished days. Counts only, private record in R2
+  # (archive/accounting/<day>.json). Report-only: it changes nothing and never fails the backup run.
+  # ON since the owner's approval (Dec 21 2026, Cycle 8 item 2). Off switch: set SCANVAULT_ACCOUNTING to "0".
+  accounting:
+    name: Market accounting
+    needs: [save, streams]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    env:
+      SCANVAULT_ACCOUNTING: "1"
+    steps:
+      - uses: actions/checkout@v4
+        if: ${{ env.SCANVAULT_ACCOUNTING == '1' }}
+      - name: Decryption library
+        if: ${{ env.SCANVAULT_ACCOUNTING == '1' }}
+        run: python3 -m pip install -q --break-system-packages cryptography==44.0.0
+      - name: Count the last three finished days (counts only)
+        if: ${{ env.SCANVAULT_ACCOUNTING == '1' }}
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: |
+          git clone -q --filter=blob:none --sparse -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
+          git -C /tmp/arch sparse-checkout set --no-cone /data/ledger/ /data/inbox.json /data/inbox-zenith.json /data/stream-worlds.json /data/stream-worlds-public.json
+          python3 tools/accounting.py /tmp/arch --days 3

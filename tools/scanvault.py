@@ -170,12 +170,13 @@ def sightings_of(rows, block, now=None):
 
 
 MAGIC = b"CFMS1"
+KEY_LABEL = b"clubfm-sightings-v1"     # tools/streamvault.py runs this same store with its own prefix, magic and label
 
 
 def _key():
     k = os.environ.get("INBOX_KEY") or ""
     if not k: raise SystemExit("scan vault: sightings are encrypted with a key derived from INBOX_KEY, which is not set")
-    return hmac.new(k.encode(), b"clubfm-sightings-v1", hashlib.sha256).digest()
+    return hmac.new(k.encode(), KEY_LABEL, hashlib.sha256).digest()
 
 
 def seal(day, body):
