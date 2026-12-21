@@ -187,6 +187,8 @@ jobs:
         run: node --experimental-sqlite tests/fast-public-keys.mjs
       - name: "Members' listings download carries no install tag; the board reloads a copy kept with the old keys"
         run: node --experimental-sqlite tests/member-inbox-keys.mjs
+      - name: "Rows the inbox turns away are kept privately for replay, read only with the pump's key"
+        run: node --experimental-sqlite tests/held-rows.mjs
       - name: Every Price by stat box, picked, lists its own copies tagged with it (never empty, never more than it counts)
         run: LOCAL=1 STRICT=1 ITEMS="Emerald Earrings,Blue Sauna Robe,Red Viper,Pan Lid,Black Napoleon" node tests/pbs-box-sweep.cjs
       - name: Mega Deals on failed or base copies are checked against the board's grade table
