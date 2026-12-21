@@ -250,6 +250,8 @@ jobs:
         run: python3 tests/price-integrity.py
       - name: "Equipment price integrity (report only): every ATT value 1-15 and up to 40, vanished and merged grades, misread digits"
         run: python3 tests/equip-integrity.py
+      - name: "Price-label calibration (report only): each label against next-day sales, floors, stale runs, counts-only log"
+        run: python3 tests/labelcalib.py
       - name: "Pump integrity step: report-only, private, survives a crash, and rollback by removing the tool"
         run: python3 tests/integrity-wiring.py
       - name: "Partner feed watch (report only): outages, misreads, worlds mixed up, our scanners' overlap; no names in the report"
@@ -460,6 +462,8 @@ jobs:
         env:
           FIXTURE: market-a
         run: python3 tests/xsurface/xsurface-faults.py
+      - name: Price and equipment integrity checks, price-label calibration, planted faults
+        run: python3 tests/equip-integrity-faults.py && python3 tests/labelcalib-faults.py
   stability:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
