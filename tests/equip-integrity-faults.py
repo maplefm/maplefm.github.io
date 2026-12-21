@@ -23,6 +23,14 @@ FAULTS = [
     ("spot-factor-1e6", "        if m2 > 0 and r[\"p\"] > m2 * 1000:", "        if m2 > 0 and r[\"p\"] > m2 * 1000000:", "a read 11 ATT copy at 80M"),
     ("spot-clean-copies-too", " or x.get(\"SLOTS\") is None or not x.get(\"UP\"): continue", " or x.get(\"SLOTS\") is None: continue", "a clean copy at 4,000x is a placeholder"),
     ("spot-joke-digits-kept", "        if len(str(int(r[\"p\"]))) >= 6 and len(set(str(int(r[\"p\"])))) == 1: continue", "        pass", "a scrolled copy at a one-digit joke price"),
+    ("plausible-off", "        if why:\n            odd[who] += 1", "        if why and False:\n            odd[who] += 1", "stat plausibility: a never-scrolled copy outside the drop band"),
+    ("plausible-band-zero", "            band = min(int(bv) // 10 + 1, 5)", "            band = 0", "stat plausibility: natural rolls inside the band are fine"),
+    ("plausible-gain-1-per-slot", "v > bv + band + 5 * max(used, 0)", "v > bv + band + 1 * max(used, 0)", "stat plausibility: a 5-slot copy with WDEF 28"),
+    ("plausible-threshold-half", "        if odd[w] / tot[w] > 0.02 or", "        if odd[w] / tot[w] > 0.5 or", "stat plausibility: a never-scrolled copy outside the drop band"),
+    ("plausible-missing-ignored", "            if not isinstance(v, (int, float)): missing = True; continue", "            if not isinstance(v, (int, float)): continue", "stat plausibility: reads missing a line"),
+    ("plausible-missing-as-zero", "            if not isinstance(v, (int, float)): missing = True; continue", "            if not isinstance(v, (int, float)): missing = True; v = 0", "stat plausibility: reads missing a line"),
+    ("plausible-source-named", "            flag.append(\"source %s: %d of %d full reads break the rules (%s), %d miss a line\" %\n                        (anon(w),", "            flag.append(\"source %s: %d of %d full reads break the rules (%s), %d miss a line\" %\n                        ((w),", "stat plausibility: the report names no source"),
+    ("plausible-old-reads", "or (r.get(\"t\") or 0) < now - DAY or not full_read(x): continue", "or not full_read(x): continue", "stat plausibility: reads older than 24 hours"),
     ("ambiguous-judged", "        if r.get(\"so\") and laddered and not ambiguous and", "        if r.get(\"so\") and laddered and", "a copy that also gained a stat the item has a base for"),
 ]
 work = tempfile.mkdtemp()

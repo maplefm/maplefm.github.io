@@ -446,10 +446,20 @@
   "cycle": 8,
   "where": "Pump step 'stream worlds' (tools/streamworld.py, ends in '|| true') and live/data/stream-worlds-public.json",
   "test": "tests/qawatch.py",
+  "test_on_main": true,
+  "pr": 1015,
+  "status": "guarded on main",
+  "id": "C8-STREAM-WORLDS-SILENT",
+  "description": "The public stream-worlds file (finding M) is written by a pump step that cannot fail the job. If it stops, goes stale, changes version or ever carries a name instead of a hash, the board quietly leaves every stream row out (or a name is published) and nothing reports it. tools/qawatch.py now checks the live file's version, hashes-only content and age (3 h) and lists it under 'qa' in data/watchdog.json (report only)."
+ },
+ {
+  "cycle": 8,
+  "where": "tools/equipintegrity.py (private price-integrity report, written by the pump every 15 passes)",
+  "test": "tests/equip-integrity.py",
   "test_on_main": false,
   "pr": null,
   "status": "guarded in this fix's PR",
-  "id": "C8-STREAM-WORLDS-SILENT",
-  "description": "The public stream-worlds file (finding M) is written by a pump step that cannot fail the job. If it stops, goes stale, changes version or ever carries a name instead of a hash, the board quietly leaves every stream row out (or a name is published) and nothing reports it. tools/qawatch.py now checks the live file's version, hashes-only content and age (3 h) and lists it under 'qa' in data/watchdog.json (report only)."
+  "id": "C8-STAT-PLAUSIBILITY-UNWATCHED",
+  "description": "Nothing watched whether populated equipment stats are plausible. Thread 03's Dec 20 measurement found 8% of the stream reader's full reads break the item's own rules (never-scrolled copy outside the drop band, stat under base, gain over 5 per used slot) and 11.9% miss a line, but a source drifting that way would go unseen. equip_stat_plausible now warns, per anonymised source with 20+ full reads in 24 hours, above 2% rule-breaking or 5% missing lines. Odd reads are kept and priced as read; no cap, no drop."
  }
 ]

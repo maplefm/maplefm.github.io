@@ -30,6 +30,11 @@ Checks (status: ok, warn = worth a look, suspect = likely wrong, needs a person)
   equip_stat_sanity        warn     slots used plus slots left above the item's slots (+2 for hammers), or a negative stat
   equip_unread_by_source   warn     a source whose equipment rows mostly have no stats (20+ rows in 24 hours)
   equip_listing_conflict   warn     one listing (seller, item, price) read with different stats by two sources in 24 hours
+  equip_stat_plausible     warn     a source whose full reads (24 hours, 20+) often break the item's own rules (Cycle 8 section 9,
+                                    thread 03's section 6 rules): a never-scrolled copy outside base +- the drop band, a stat under
+                                    base - band, a gain over 5 per used slot (not HP/MP); or that often miss a line the item always
+                                    has. The band is the game's natRange(b) = min(floor(b/10)+1, 5). A note for a person: an odd read
+                                    is kept and priced as read, never dropped or capped
 Values are never capped: 16, 20 or 40 ATT are handled like 9.
 """
 import collections, hashlib, re
@@ -296,4 +301,41 @@ def check_equip(R, summary, prev=None, public=None, inbox=None, itemdb=None, now
         if clash:
             conf.append(item); R.hold(item, "equip_listing_conflict", "one listing read with different stats by %d sources" % len(srcs), {"price": p, "sources": len(srcs)})
     R.put("equip_listing_conflict", "warn" if conf else "ok", len(conf), "listings (seller, item, price) read with different stats by two sources in 24 hours; which read is right needs a person", conf)
+
+    # 9. stat plausibility by source (Cycle 8 section 9, Dec 21 2026). A populated stat is not automatically a right one.
+    # Thread 03 measured on Dec 20: partner 0 of 92,432 full reads break these rules, FM Watcher 2 of 178, stream reader
+    # 60 of 750 (8%), and lines missing on 0.8%, 2.2% and 11.9%. A source getting worse is what this watches for.
+    tot, odd, nol, hold_n = collections.Counter(), collections.Counter(), collections.Counter(), 0
+    kinds = collections.defaultdict(collections.Counter)
+    for who, r in allrows:
+        x = r.get("x"); b = base.get(r["i"])
+        if r["i"] not in eq or not b or (r.get("t") or 0) < now - DAY or not full_read(x): continue
+        bs, sl, up = b.get("SLOTS") or 0, x.get("SLOTS"), x.get("UP")
+        if not bs or not isinstance(sl, int): continue
+        tot[who] += 1
+        clean, used, why, missing = sl == bs and not up, bs - sl, [], False
+        for k, bv in b.items():
+            if k not in NAME2KEY.values() or not isinstance(bv, (int, float)) or bv <= 0: continue
+            v = x.get(k)
+            if not isinstance(v, (int, float)): missing = True; continue
+            band = min(int(bv) // 10 + 1, 5)
+            if clean and abs(v - bv) > band: why.append("clean_off_band")
+            elif v < bv - band: why.append("below_base")
+            elif k not in ("HP", "MP") and v > bv + band + 5 * max(used, 0): why.append("over_gain")
+        if missing: nol[who] += 1
+        if why:
+            odd[who] += 1
+            for w in set(why): kinds[who][w] += 1
+            if hold_n < 20:
+                hold_n += 1
+                R.hold(r["i"], "equip_stat_plausible", "a read breaks the item's own rules (%s); kept as read" % ", ".join(sorted(set(why))),
+                       {"source": anon(who), "stats": {k: v for k, v in x.items() if k in NAME2KEY.values() or k in ("SLOTS", "UP")}})
+    flag = []
+    for w in sorted(tot, key=anon):
+        if tot[w] < 20: continue
+        if odd[w] / tot[w] > 0.02 or nol[w] / tot[w] > 0.05:
+            flag.append("source %s: %d of %d full reads break the rules (%s), %d miss a line" %
+                        (anon(w), odd[w], tot[w], ", ".join("%s %d" % kv for kv in sorted(kinds[w].items())) or "none", nol[w]))
+    R.put("equip_stat_plausible", "warn" if flag else "ok", len(flag),
+          "sources (24 hours, 20+ full reads; sources anonymised) with over 2%% of reads breaking the item's rules or over 5%% missing a line; %d full reads judged" % sum(tot.values()), flag)
     return R
