@@ -120,13 +120,15 @@
     }
     return out;
   }
-  function confidence(sold, nSellers, lastSale, now) {
+  var PROT = { top_share_limited: 0.5, top_share_moderate: 0.34 };
+  function confidence(sold, nSellers, lastSale, now, nSales) {
+    var n = nSales === undefined || nSales === null ? sold.length : nSales;
     var q = sold.length >= 4 ? quartiles(sold) : [sold[0], median(sold), sold[sold.length - 1]];
     var med = median(sold), spread = med ? (q[2] - q[0]) / med : null, age = (now - lastSale) / DAY;
     var C = RULES.confidence, lvl;
     if (age > C.outdated_after_days) lvl = "potentially outdated";
-    else if (sold.length >= C.high.sales && nSellers >= C.high.sellers && age <= C.high.last_sale_days && spread !== null && spread <= C.high.max_spread) lvl = "high";
-    else if (sold.length >= C.moderate.sales && nSellers >= C.moderate.sellers) lvl = "moderate";
+    else if (n >= C.high.sales && nSellers >= C.high.sellers && age <= C.high.last_sale_days && spread !== null && spread <= C.high.max_spread) lvl = "high";
+    else if (n >= C.moderate.sales && nSellers >= C.moderate.sellers) lvl = "moderate";
     else lvl = "limited";
     return { confidence: lvl, spread: spread === null ? null : Math.round(spread * 1000) / 1000,
              sales_per_day: Math.round(sold.length / RULES.window_days * 100) / 100 };
@@ -149,8 +151,22 @@
               last_seen: L.length ? Math.max.apply(null, L.map(function (r) { return r.t; })) : null,
               first_seen: L.length ? Math.min.apply(null, L.map(function (r) { return r.fs || r.t; })) : null };
     if (sold.length >= RULES.sold_min && nSaleSellers >= RULES.sold_sellers) {
-      e.basis = "sold"; e.estimate = median(sold); e.sold_low = sold[0]; e.sold_high = sold[sold.length - 1];
-      Object.assign(e, confidence(sold, nSaleSellers, Math.max.apply(null, soldRows.map(function (r) { return r.t; })), now));
+      // PROTECTION (Cycle 8, proposed; same rule as tools/equipprice/engine.py): one vote per known seller. Each
+      // seller's sales become that seller's own median and the estimate is the median of those votes, so a few sellers
+      // reporting many sales cannot set the price. Unnamed sales are counted but carry no vote. Nothing is rejected.
+      var byS = {}; soldRows.forEach(function (r) { if (r.seller) (byS[r.seller] = byS[r.seller] || []).push(r.u); });
+      var keys = Object.keys(byS), votes = keys.map(function (k) { return median(byS[k].slice().sort(function (a, b) { return a - b; })); }).sort(function (a, b) { return a - b; });
+      var named = 0, top = 0; keys.forEach(function (k) { named += byS[k].length; if (byS[k].length > top) top = byS[k].length; });
+      top = named ? top / named : 1;
+      var uq = {}; soldRows.forEach(function (r) { if (r.seller) uq[r.seller + "|" + r.u + "|" + Math.floor(r.t / DAY)] = 1; });
+      var uniq = Object.keys(uq).length;
+      e.basis = "sold"; e.estimate = median(votes); e.sold_low = sold[0]; e.sold_high = sold[sold.length - 1]; e.seller_votes = votes.length;
+      e.top_seller_share = Math.round(top * 1000) / 1000; e.distinct_sales = uniq;
+      var c = confidence(votes, nSaleSellers, Math.max.apply(null, soldRows.map(function (r) { return r.t; })), now, uniq);
+      c.sales_per_day = Math.round(sold.length / RULES.window_days * 100) / 100;
+      if (top >= PROT.top_share_limited && (c.confidence === "high" || c.confidence === "moderate")) { c.confidence = "limited"; c.concentrated = true; }
+      else if (top >= PROT.top_share_moderate && c.confidence === "high") { c.confidence = "moderate"; c.concentrated = true; }
+      Object.assign(e, c);
     } else if (sold.length) { e.basis = "few sales"; e.estimate = null; e.sales_seen = sold; }
     else if (asks.length || cur.length) { e.basis = "asking only"; e.estimate = null; }
     else {
