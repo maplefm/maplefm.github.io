@@ -786,6 +786,26 @@ _STATO_KEY = {"str": "STR", "dex": "DEX", "int": "INT", "luk": "LUK", "luck": "L
 _STATO_W = r"(crit\s?dmg|crit\s?damage|crit\s?rate|cdmg|crit|cri|cr|cd|str|dex|int|luck|luk|accuracy|acc|avoid|avo|speed|spd|jump|w\s?def|m\s?def|hp|mp)"
 _STATO = re.compile(r"(?<![\d.%])\+?(\d{1,3})\s?" + _STATO_W + r"\b(?!\s?%)|\b" + _STATO_W + r"\s?:?\s?\+?(\d{1,3})(?![\d%])", re.I)
 
+# a stat written in chat that the reading ranges above don't take ("4 att", "250 att", "70 dex"): never used as a stat,
+# never dropped either (owner, Visual Review 3: no limit may stop a real value being kept). parse_chat_message_xo hands it on
+# as a fifth field ("ATT:4,DEX:70"); the watcher sends it as the row's "xo", which nothing prices from (Dec 21 2026)
+_STATV1 = re.compile(r"(?<![\d.+])(\d)\s?(m\.?\s?att|matt|magic\s?att(?:ack)?|m\s?atk|w?att(?:ack)?|w?atk)\b(?!\s?(?:scroll|%))"
+                     r"|\b(m\.?\s?att|matt|magic\s?att(?:ack)?|w?att|w?atk)\s?:\s?(\d)(?![\d%])", re.I)
+def chat_unkept(t, x):
+    out = []
+    for m in list(_STATV.finditer(t)) + list(_STATV1.finditer(t)):
+        v, k = (m.group(1), m.group(2)) if m.group(1) else (m.group(4), m.group(3))
+        k = "MATT" if re.match(r"m|magic", k, re.I) else "ATT"
+        if x.get(k) != int(v) and not (5 <= int(v) <= 200 and k not in x): out.append(k + ":" + str(int(v)))
+    for mm in _STATO.finditer(t):
+        v, w = (mm.group(1), mm.group(2)) if mm.group(1) else (mm.group(4), mm.group(3))
+        k = _STATO_KEY.get(re.sub(r"\s+", " ", w.lower()))
+        if k and x.get(k) != int(v): out.append(k + ":" + str(int(v)))
+    seen = []
+    for o in out:
+        if o not in seen: seen.append(o)
+    return ",".join(seen)[:40]
+
 def chat_roll(text):
     """The roll people write next to an equip: "(+3)", "-3", "55 att", "att65", "56 Magic Attack".
     Returns a dict like {"ATT": 65, "g": 3}, or None. Grade g is how far above or below an average roll."""
@@ -814,10 +834,19 @@ def chat_roll(text):
     if re.search(r"\bclean\b", t, re.I): x["clean"] = 1
     # a bare "+7" next to a weapon with its attack written out is the upgrade count, not a grade
     if "g" in x and g and not g.group(1) and not av and ("ATT" in x or "MATT" in x): del x["g"]
+    o = chat_unkept(t, x)
+    if o and x: x["_o"] = o
     return x or None
 
 def parse_chat_message_x(msg):
     """Like parse_chat_message, with a fourth field: the roll written next to an equip, or None."""
+    return [(s, i, p, ({k: v for k, v in x.items() if k != "_o"} or None) if x else x) for s, i, p, x in _parse_chat(msg)]
+
+def parse_chat_message_xo(msg):
+    """Like parse_chat_message_x, with a fifth field: stats written in the post that weren't taken ("ATT:4"), or ""."""
+    return [(s, i, p, ({k: v for k, v in x.items() if k != "_o"} or None) if x else x, (x or {}).get("_o", "")) for s, i, p, x in _parse_chat(msg)]
+
+def _parse_chat(msg):
     out = []
     marks = [(m.start(), m.end(), m.group(1)) for m in _SIDE.finditer(msg)]
     if not marks:
@@ -888,7 +917,11 @@ def parse_chat_message_x(msg):
             for it in chosen:
                 x = None
                 if "Scroll" not in it[2] and len(chosen) == 1:
-                    x = chat_roll(clause[:ps]) if it[0] == -1 else chat_roll(clause[max(0, prev_end, it[0] - 12):pe])
+                    seg = clause[:ps] if it[0] == -1 else clause[max(0, prev_end, it[0] - 12):pe]
+                    x = chat_roll(seg)
+                    if x is None:
+                        o = chat_unkept(re.sub(r"\b(?:lv|lvl|level)\s?\d+", " ", seg, flags=re.I), {})
+                        if o: x = {"_o": o}       # nothing taken as a stat, but what was written is kept for review
                 out.append((side, it[2], val, x))
     return out
 

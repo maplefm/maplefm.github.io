@@ -178,6 +178,8 @@ def clean_row(r, now):
         o["xj"] = r["xj"]
     if s_(r.get("xn"), 64):
         o["xn"] = r["xn"]
+    if isinstance(r.get("xo"), str) and XO.fullmatch(r["xo"]):
+        o["xo"] = r["xo"]                                  # stats as read or as written, not taken ("ATT:4"): kept, never priced
     if r.get("xw") in XW and "x" not in o:
         o["xw"] = r["xw"]                                  # why a watcher's equip row has no stats (code only, Cycle 8)
     if r.get("w") in WORLDS:
@@ -195,6 +197,9 @@ def ident(r):
     return json.dumps([r.get("s"), r.get("i"), r.get("p"), r.get("q", 1), r.get("k", ""), r.get("_o", 0)] + ([r["w"]] if r.get("w") else []))
 
 
+# stats the watcher read or saw written but didn't take as stats: a digit slip fixed to the item's base, "4 att" in a
+# chat post, a value past the chat reader's ranges (Dec 21 2026, owner: no limit may stop a real value being kept)
+XO = re.compile(r"[A-Z]{1,8}:-?\d{1,5}(?:,[A-Z]{1,8}:-?\d{1,5}){0,5}")
 # FM Watcher reason codes for an equip row without stats: nh never read by a hover, mv the pointer moved while the
 # popup was taken, cut the popup was cut off, ur the popup couldn't be read, nm read but not matched to a row
 XW = ("nh", "mv", "cut", "ur", "nm")

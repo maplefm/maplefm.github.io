@@ -184,4 +184,39 @@ def t5():
     ok("checklist: a shop with no equips: quiet", rc(CFG, shop("PotSeller", [("Elixir", 3000)]), st) is None)
 safe("checklist", t5)
 
+# 6 values kept, never thrown away (owner, Visual Review 3; thread 04's two finds, Dec 21 2026)
+def t6():
+    # a 1 read as 4 on clean Work Gloves is fixed to the base 1, and the value as read rides along
+    f = w.stats_fit("Work Gloves", {"ATT": 3, "WDEF": 6, "CRIT": 4, "SLOTS": 5, "UP": 0})
+    ok("slip: fixed to the base", f and f.get("CRIT") == 1, f)
+    ok("slip: the value as read is kept beside it", f and f.get("_o") == "CRIT:4", f)
+    ok("no slip: nothing extra", "_o" not in (w.stats_fit("Work Gloves", {"ATT": 3, "WDEF": 6, "CRIT": 1, "SLOTS": 5, "UP": 0}) or {}))
+    st = fresh(8); res = shop("SlipSeller", [("Work Gloves", 4000000)])
+    run(st, res, row=0, tip=tip({"ATT": 3, "WDEF": 6, "CRIT": 4, "SLOTS": 5}, "Work Gloves"))
+    r = rows_of(st).get(("SlipSeller", "Work Gloves", 4000000)) or {}
+    ok("slip: the row's stats are the fixed ones, no extra key in them", (r.get("x") or {}).get("CRIT") == 1 and "_o" not in (r.get("x") or {}), r)
+    ok("slip: the row carries the value as read in xo", r.get("xo") == "CRIT:4", r)
+    # trade chat: what the reader doesn't take as a stat is still kept, and the 4-field reading is exactly as before
+    xo = getattr(fmparse, "parse_chat_message_xo", None)
+    ok("chat: a fifth field exists", xo is not None)
+    if not xo: return
+    cases = {"S> 4 att work gloves 3m": (None, "ATT:4"), "S> wg 12 att 70 dex 9m": ({"ATT": 12}, "DEX:70"),
+             "S> work gloves 10 att 20m": ({"ATT": 10}, ""), "S> brown work gloves 15m": (None, ""),
+             "S> work gloves 250 att 9m": (None, "ATT:250")}
+    for msg, (x, o) in cases.items():
+        got = xo(msg)
+        ok("chat: " + msg, got and got[0][3] == x and got[0][4] == o, got)
+        ok("chat, 4 fields unchanged: " + msg, [g[:4] for g in got] == fmparse.parse_chat_message_x(msg), (got, fmparse.parse_chat_message_x(msg)))
+    ok("chat: a stat written past the ranges is never taken as one", "ATT" not in (xo("S> 4 att work gloves 3m")[0][3] or {}))
+    st = fresh(9); w.WORLD[0] = "Windia"
+    st.add_chat("ChatGuy", "S", "Work Gloves", 3000000, None, xo="ATT:4")
+    for o in st.d["chat"].values(): o["reads"] = 4                                # read enough times to go up
+    r = [r for d in st.published_docs() for r in d["rows"] if str(r.get("s")).lower() == "chatguy"]
+    ok("chat: the row carries xo and no stats", r and r[0].get("xo") == "ATT:4" and "x" not in r[0], r)
+    sys.path.insert(0, os.path.join(ROOT, "tools")); inbox = importlib.import_module("inbox")
+    base = {"s": "a", "i": "Work Gloves", "p": 5, "q": 1}
+    ok("server: keeps xo", inbox.clean_row(dict(base, xo="CRIT:4,LUK:7"), int(time.time())).get("xo") == "CRIT:4,LUK:7")
+    ok("server: drops a malformed xo", "xo" not in inbox.clean_row(dict(base, xo="CRIT:4;x"), int(time.time())))
+safe("values kept", t6)
+
 print("\n%d failed" % len(fails) if fails else "\nall ok"); sys.exit(1 if fails else 0)

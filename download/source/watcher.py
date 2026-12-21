@@ -42,9 +42,13 @@ def stats_fit(name, stats):
     stats = dict(stats)
     # only where no scroll passed (all slots left, or a white name) and the value is out of a drop's reach (more than 2 off)
     noscroll = stats.get("UP") == 0 or (vals.get("SLOTS") is not None and stats.get("SLOTS") == vals.get("SLOTS"))
+    slips = []
     for k, bv in vals.items():
         v = stats.get(k)
-        if k != "SLOTS" and noscroll and v is not None and stats.get(k + "_b") is None and bv <= 5 and abs(v - bv) > 2 and _slip(v, bv): stats[k] = bv
+        if k != "SLOTS" and noscroll and v is not None and stats.get(k + "_b") is None and bv <= 5 and abs(v - bv) > 2 and _slip(v, bv):
+            stats[k] = bv; slips.append(k + ":" + str(v))
+    # the value as read is kept beside the fix, never thrown away (owner, Visual Review 3): the caller sends it as "xo"
+    if slips: stats["_o"] = ",".join(slips)[:40]
     allow = set(base)
     if not cash: allow |= set((_SCROLLABLE.get(sub) or ("ATT" if _WEAPON.search(sub) else "")).split())
     out = dict(stats)
@@ -1081,7 +1085,8 @@ class Store:
             if fixed is None:
                 log("hover skipped: those stats can't be on", r["i"])
                 return None
-            tip = dict(tip, stats=fixed)
+            slip = fixed.pop("_o", None)
+            tip = dict(tip, stats=fixed, xo=slip) if slip else dict(tip, stats=fixed)
         # every upgrade slot still there: no scroll was used on this copy, so none passed (a clean copy, known for sure).
         # With slots used and no count of scrolls passed, clean and scrolled can't be told apart: the read stays open.
         mx = item_slots(r["i"])
@@ -1093,6 +1098,7 @@ class Store:
             o = self.d["shop"].get(key)
             if not o:
                 return None
+            if tip.get("xo"): o["xo"] = tip["xo"]      # a digit slip fixed to the item's base: the value as read
             # A trusted exact read is the listing's stats, whole, and nothing weaker replaces it. Otherwise the same popup
             # read several times votes per stat, and a stat only counts when most reads have it (one stray misread used
             # to add a stat the item doesn't have).
@@ -1233,7 +1239,7 @@ class Store:
             icons[r["i"]] = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
             self.dirty = True
 
-    def add_chat(self, player, side, item, price, x=None, unsure=False):
+    def add_chat(self, player, side, item, price, x=None, unsure=False, xo=""):
         now = time.time(); day = datetime.date.today().isoformat()
         item, price = chat_price(item, price)
         with self.lock:
@@ -1245,6 +1251,7 @@ class Store:
                 o["reads"] += 1; o["last_read"] = now
             o["last"] = now
             if x: o["x"] = x                    # the roll written in the message, like (+3) or 55 att
+            if xo: o["xo"] = xo                 # stats written that weren't taken ("ATT:4"): kept, never priced
             if unsure: o["ns"] = 1
             elif o.get("ns"): del o["ns"]       # read sure once: the name stands
             # a sell post is a deal someone wants to whisper now: send it as soon as it has been read twice
@@ -1278,6 +1285,7 @@ class Store:
         return best
 
     def _attach_chat(self, key, o, tip, stats):
+        if tip.get("xo"): o["xo"] = tip["xo"]
         if stats:
             x = dict(o.get("x") or {}); x.update(stats); o["x"] = x
         if tip.get("lines"): o["xt"] = tip["lines"]
@@ -1298,6 +1306,8 @@ class Store:
         stats = stats_fit(known, {k: v for k, v in tip["stats"].items() if k != "REQLV"})
         if stats is None:
             return "stats that item can't have, so the popup was misread"
+        slip = stats.pop("_o", None)
+        if slip: tip = dict(tip, xo=slip)
         now = time.time()
         with self.lock:
             best = self._chat_match(tn, now, 900)
@@ -1356,6 +1366,7 @@ class Store:
                 if o.get("v"): row["v"] = o["v"]; row["vt"] = o.get("vt", 0)
                 if o.get("x"): row["x"] = dict(o["x"], _img=o["xi"]) if o.get("xi") else o["x"]; row["xt"] = o.get("xt", [])
                 elif needs_stats(item): row["xw"] = o.get("xw") or "nh"     # an equip without stats: why (nh: no hover read it)
+                if o.get("xo"): row["xo"] = o["xo"]
                 if o.get("xj"): row["xj"] = o["xj"]
                 if o.get("xn"): row["xn"] = o["xn"]
                 if o.get("w"): row["w"] = o["w"]
@@ -1387,6 +1398,7 @@ class Store:
                 if side == "B": row["k"] = "b"
                 if o.get("ns"): row["ns"] = 1               # the sender's name wasn't sure
                 if o.get("x"): row["x"] = dict(o["x"], _img=o["xi"]) if o.get("xi") else o["x"]
+                if o.get("xo"): row["xo"] = o["xo"]
                 if o.get("xt"): row["xt"] = o["xt"]
                 if o.get("xj"): row["xj"] = o["xj"]
                 if o.get("w"): row["w"] = o["w"]
@@ -2132,7 +2144,7 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
         known = list(store.d.get("sellers", {}).keys())
         for player, msg, votes in lines:
             store.add_chat_mentions(player, msg)
-            rows = fmparse.parse_chat_message_x(msg)
+            rows = fmparse.parse_chat_message_xo(msg)
             if not rows: continue
             name_sample(cfg, player, votes)
             # the sender's name has to be sure: a wrong name sends buyers to the wrong person. A post whose name
@@ -2140,8 +2152,8 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
             name = fmparse.sure_name(player, votes, known)
             shown = name or fmparse.maybe_name(player, votes)
             if not shown: continue                  # no name we can stand behind, even marked unsure
-            for side, item, price, x in rows:
-                store.add_chat(shown, side, item, price, x, unsure=not name)
+            for side, item, price, x, xo in rows:
+                store.add_chat(shown, side, item, price, x, unsure=not name, xo=xo)
                 found.append([shown, side, item, price] + ([x] if x else []) + ([] if name else ["name unsure"]))
         review_save(cfg, kind, img, {"messages": msgs, "rows": found})
         if found:
