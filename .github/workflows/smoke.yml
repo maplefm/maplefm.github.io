@@ -495,6 +495,13 @@ jobs:
         run: |
           node tests/smooth-ux.cjs chromium phone
           node tests/smooth-ux.cjs chromium desktop
+      # QA-005 (Dec 21 2026): a layer per board row made the phone scroll check fail on about half its runs. New, so
+      # report only like the other new checks (owner's H10/M14 rule)
+      - name: "Report only: board rows draw without layers of their own (recorded pack, phone and desktop)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/board-layers.cjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
