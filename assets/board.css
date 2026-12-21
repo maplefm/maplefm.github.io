@@ -563,11 +563,13 @@ tbody td:first-child { text-align: left; white-space: normal; }
 tbody tr.sel { background: var(--sel); box-shadow: inset 4px 0 0 var(--orange); }
 tbody tr.thin { opacity: .72; }   /* one layer of fade per row, not one per cell */
 .nm { display: flex; gap: 10px; align-items: center; min-width: 200px; }
-.itc { position: relative; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 7px; background: var(--panel); border: 2px solid var(--line2); display: grid; place-items: center; overflow: hidden; }
+/* not positioned (QA-005, Dec 21 2026): a positioned icon box is a layer of its own, one per board row, and the browser
+   walks every layer to find what sits under the pointer on each scrolled frame: about a fifth of a slow phone's frame */
+.itc { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 7px; background: var(--panel); border: 2px solid var(--line2); display: grid; place-items: center; overflow: hidden; }
 .itc img { max-width: 26px; max-height: 26px; image-rendering: auto; }
 /* a shop-window crop fills the tile and is trimmed 7% along the top and right, where the window's edge sometimes shows; the stack count at bottom left stays whole */
 .itc img.cap, .ih .itc img.cap { max-width: none; max-height: none; width: 100%; height: 100%; object-fit: cover; transform: scale(1.08); transform-origin: 0 100%; }
-.itc .stag { position: absolute; left: 0; right: 0; bottom: 0; font-size: 7px; line-height: 1.15; font-weight: 900; text-align: center; color: #fff; background: rgba(74,35,6,.85); letter-spacing: .02em; }
+.itc > * { grid-area: 1 / 1; } .itc .stag { align-self: end; justify-self: stretch; font-size: 7px; line-height: 1.15; font-weight: 900; text-align: center; color: #fff; background: rgba(74,35,6,.85); letter-spacing: .02em; }
 .nm .t { min-width: 0; }
 .nm b { display: block; font-weight: 800; font-size: .92rem; line-height: 1.2; max-width: 25ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nm small { display: inline-block; color: var(--muted); font-weight: 700; font-size: .72rem; }
