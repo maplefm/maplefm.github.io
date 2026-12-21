@@ -257,12 +257,14 @@ def zenith_shops(data_dir):
                 if isinstance(r, dict) and r.get("w") == "Zenith" and now - int(r.get("t") or 0) <= 86400: out.add(shop_key(r))
     return out
 
-def zenith_streams(data_dir):
-    """Twitch channels found playing Zenith (data/stream-worlds.json, tools/streamworld.py, Dec 20 2026). The stream
-    reader can't tell worlds apart; their shops are Zenith's, never Windia's deals, sales or records."""
-    z = load(os.path.join(data_dir, "stream-worlds.json"), {})
-    z = z.get("zenith") if isinstance(z, dict) else None
-    return {str(c) for c in z} if isinstance(z, list) else set()
+def stream_worlds(data_dir):
+    """Which world each stream-read row is in (tools/streamworld.py, owner decision S1 and finding M, Dec 20 2026). The
+    stream reader can't tell worlds apart: only rows placed in Windia count for Windia; unknown, conflicting or stale
+    ones count for no world."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path: sys.path.insert(0, here)
+    import streamworld
+    return streamworld.StreamWorlds(data_dir)
 
 
 def scan_docs(data_dir):
@@ -287,7 +289,7 @@ def scan_docs(data_dir):
                     tag = str(d.get("inbox") or "").replace("fast-", "")[:4]
                     yield (links.get(tag) if isinstance(links, dict) else None) or d.get("who") or "Guest", dict(d, rows=rows)
         return
-    zen = zenith_streams(data_dir)
+    sw = stream_worlds(data_dir)
     for f in sorted(glob.glob(os.path.join(data_dir, "*.json"))):
         b = os.path.basename(f)
         if b not in names and b not in ("inbox.json", "streams.json", "streams-vods.json"):
@@ -295,7 +297,9 @@ def scan_docs(data_dir):
         docs = load(f, [])
         if not isinstance(docs, list): continue
         for d in docs:
-            if b.startswith("streams") and isinstance(d, dict) and str(d.get("by") or "") in zen: continue   # a Zenith stream
+            if b.startswith("streams") and isinstance(d, dict):
+                d = dict(d, rows=sw.windia_rows(d))      # only rows placed in Windia
+                if not d["rows"]: continue
             if isinstance(d, dict) and isinstance(d.get("rows"), list):
                 if any(isinstance(r, dict) and r.get("w") for r in d["rows"]):
                     d = dict(d, rows=[r for r in d["rows"] if not (isinstance(r, dict) and r.get("w"))])

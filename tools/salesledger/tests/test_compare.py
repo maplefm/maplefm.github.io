@@ -395,5 +395,22 @@ class FindingL(unittest.TestCase):
         self.assertEqual(code, 2); self.assertIn("NOT COMPARED", out.getvalue())
 
 
+class Summary(unittest.TestCase):
+    """thread 02's note (Dec 21): a window whose only differences are pending must not read as plain agreement"""
+    def row(self, day, state):
+        return {"world": "Windia", "day": day, "state": state, "why": "", "vault_sold_sightings": 1, "vault_sold_listings": 1,
+                "ledger_sold_sightings": 1, "ledger_sold_listings": 1, "both": 1, "vault_only": 0, "vault_only_pending": 0,
+                "ledger_only": 0, "ledger_only_pending": 0, "ledger_sales_best": 1, "ledger_sales_min": 1}
+
+    def test_summary_names_pending_and_explained_days(self):
+        from salesledger import compare
+        days = ["2027-01-01", "2027-01-02", "2027-01-03"]
+        rows = [self.row(days[0], "reconciled"), self.row(days[1], "explained"), self.row(days[2], "pending")]
+        _, summary = compare.report("reconciled", rows, [], days, [], days[0])
+        self.assertEqual(summary, "1 agree, 1 pending, 1 explained of 3 world-days (2027-01-01 to 2027-01-03)")
+        _, summary = compare.report("reconciled", rows[:1], [], days[:1], [], days[0])
+        self.assertEqual(summary, "1 agree of 1 world-days (2027-01-01 to 2027-01-01)")
+
+
 if __name__ == "__main__":
     unittest.main()

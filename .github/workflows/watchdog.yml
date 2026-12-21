@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   actions: write
+  checks: read      # tools/qawatch.py reads job annotations: a report-only step that failed inside a green run
 concurrency: watchdog
 jobs:
   check:
@@ -106,6 +107,7 @@ jobs:
         run: |
           git fetch -q origin main
           git show FETCH_HEAD:tools/watchdog.py > /tmp/watchdog.py
+          git show FETCH_HEAD:tools/qawatch.py > /tmp/qawatch.py 2>/dev/null || rm -f /tmp/qawatch.py
           mkdir -p data
           python3 /tmp/watchdog.py data/watchdog.json
       - name: Save status

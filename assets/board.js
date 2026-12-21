@@ -79,10 +79,12 @@
   function offLadder(s) { return !!(s && OFF_LADDER_WHO.hasOwnProperty(String(s.who || ""))); }
   // trade chat rows read wrong before a reader fix, corrected by hand: seller|item as read|price -> real item
   var CHATFIX = { "videogame|Claw Attack Scroll: Intermediate|140000": "Earring LUK Scroll: Intermediate" };
-  // Twitch channels found playing Zenith (tools/streamworld.py, from which world's sellers a channel's shops match). The
-  // stream reader can't tell worlds apart, so their shops landed on Windia's board until Dec 20 2026. The public file
-  // holds only a hash of each channel (swHash, the same as streamworld.py). A missing or late file changes nothing.
-  var STREAM_ZEN = {}, STREAM_H = {}, STREAMW_P = null;
+  // Which world each stream-read row belongs to (tools/streamworld.py; owner decision S1 and finding M, Dec 20 2026).
+  // The stream reader can't tell worlds apart. The public file says, by hash only (swHash, the same as streamworld.py),
+  // which channels are Windia's (wh) or Zenith's (zh), which channel and seller pairs their seller places in Windia (pw)
+  // and which contradict their channel (px). Owner's rule: a row whose world is unknown, conflicting or stale counts for
+  // no world, and nothing defaults to Windia. A missing, late (4 s), old (12 h) or older-format file places nothing.
+  var STREAM_W = null, STREAM_H = {}, STREAMW_P = null, STREAM_STALE = 12 * 36e5;
   function swHash(str) {
     var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
     for (var i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
@@ -90,16 +92,39 @@
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
   }
+  function swSet(a) { var o = {}; if (Array.isArray(a)) a.forEach(function (k) { o[String(k)] = 1; }); return o; }
   function streamWorlds() {
     if (!STREAMW_P) STREAMW_P = Promise.race([fetch(LIVE + "data/stream-worlds-public.json?t=" + Math.floor(Date.now() / 36e5), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (j && Array.isArray(j.zh)) j.zh.forEach(function (c) { STREAM_ZEN[String(c)] = 1; });
+      var age = j ? Date.now() - Date.parse(j.at) : NaN;
+      if (j && j.v === 2 && age >= -6e5 && age <= STREAM_STALE) STREAM_W = { wh: swSet(j.wh), zh: swSet(j.zh), pw: swSet(j.pw), px: swSet(j.px), pairs: (j.pw || []).length + (j.px || []).length > 0 };
     }).catch(function () {}), new Promise(function (ok) { setTimeout(ok, 4000); })]);
     return STREAMW_P;
   }
+  // "Windia", "Zenith" or null (no world) for one row: its own seller first, then its channel
+  function streamRowWorld(by, seller) {
+    var W = STREAM_W, own = Object.prototype.hasOwnProperty;
+    if (!W || !by) return null;
+    if (W.pairs) {
+      var k = swHash("clubfm-stream-row:" + by + "|" + String(seller == null ? "" : seller).trim().toLowerCase());
+      if (own.call(W.px, k)) return null;
+      if (own.call(W.pw, k)) return "Windia";
+    }
+    var h = own.call(STREAM_H, by) ? STREAM_H[by] : (STREAM_H[by] = swHash("clubfm-stream-world:" + by));
+    return own.call(W.wh, h) ? "Windia" : own.call(W.zh, h) ? "Zenith" : null;
+  }
+  // a stream doc keeps its Windia rows; every other row is marked with its world ("?" for none) and so never prices
+  // Windia (build() drops marked rows); a doc with no Windia row is Zenith's when all its rows are, else no world's
   function streamWorld(s, f) {
-    if (f[1] !== "Streams" || !s || !s.by) return;
-    var by = String(s.by), h = Object.prototype.hasOwnProperty.call(STREAM_H, by) ? STREAM_H[by] : (STREAM_H[by] = swHash("clubfm-stream-world:" + by));
-    if (Object.prototype.hasOwnProperty.call(STREAM_ZEN, h)) s.world = "Zenith";
+    if (f[1] !== "Streams" || !s) return;
+    var by = s.by ? String(s.by) : "", rows = Array.isArray(s.rows) ? s.rows : [], win = false, zen = rows.length > 0;
+    rows.forEach(function (r) {
+      if (!r || typeof r !== "object") return;
+      var w = streamRowWorld(by, r.s);
+      if (w === "Windia") { win = true; zen = false; return; }
+      if (w !== "Zenith") zen = false;
+      r.w = w || "?";
+    });
+    if (!win) s.world = zen ? "Zenith" : "?";
   }
   var FILES = [["data/watcher.json", "Maya"], ["data/watcher-2.json", "Jack"], ["data/watcher-3.json", "Matt"], ["data/watcher-4.json", "Jimmy"], ["data/streams.json", "Streams"], ["data/streams-vods.json", "Streams"], ["data/inbox.json", null], ["data/fast.json", null], ["data/inbox-zenith.json", null, "Zenith"]];   // fast.json: new rows from the Worker before the pump folds them in
   var MIN = 5, HOT = 0.5, H = 36e5, DAY = 864e5;
@@ -7330,7 +7355,7 @@
   // a stat or Advanced is opened, so the board's first load never carries it
   var ADVV = "0817a69d", ADV_P = null;
   // the equipment view: assets/equip-view.js with its evidence rules and registry, fetched the first time an equip opens
-  var EQV = "87505749", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
+  var EQV = "b9e53e12", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   function eqLoad() {
     if (window.FMEQ) return Promise.resolve(window.FMEQ);
     if (EQ_P) return EQ_P;

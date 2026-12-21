@@ -410,5 +410,25 @@
   "pr": null,
   "status": "guarded in this fix's PR",
   "description": "Finding N (independent reviewer, Chromium 158): closing a loading tab sent #crash:desktop. Chromium drops a page's pagehide when the page is busy for more than ~0.5-0.7 s after a close (reload and links still get it), so the start mark stays exactly as after a crash. Board's longest startup task 424 ms at normal speed, 585-1598 ms at 4x slower CPU. Reproduced 3/4 (6x CPU, close at 200 ms) and deterministically (check tab-closed-while-busy-is-not-a-confirmed-crash). Fix: same tab coming back (sessionStorage survives a renderer crash) = confirmed; another tab = unconfirmed; background/discarded tabs not counted."
+ },
+ {
+  "cycle": 8,
+  "where": "GitHub Actions: report-only steps (continue-on-error) in scanvault, smoke, itempages, maintenance, news",
+  "test": "tests/qawatch.py",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "id": "C8-HIDDEN-REPORT-ONLY",
+  "description": "A report-only step that fails leaves its step, job and run 'success' in the GitHub API; only a failure annotation on the job shows it. Dec 20 2026: Scan vault run 50642998527 was green while its ledger-vs-vault comparison had failed, and Smoke's market job was green with 2 phone checks failing in equip-view-rc (QA-011). Nothing surfaced either. tools/qawatch.py (watchdog, report only) now lists them under 'qa' in data/watchdog.json, one note per incident."
+ },
+ {
+  "cycle": 8,
+  "where": ".github/workflows/smoke.yml schedules (daily 13 8 * * *, weekly 43 8 * * 0)",
+  "test": "tests/qawatch.py",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "id": "C8-QA-SCHEDULE-UNWATCHED",
+  "description": "The Cycle 7 QA schedules were in no lateness check (the watchdog's job list leaves smoke.yml out because a failing Smoke would alert on the known phone-scroll flake). tools/qawatch.py now reports, without alerting, a daily or weekly QA run that stopped starting or skipped its job."
  }
 ]
