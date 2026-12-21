@@ -461,5 +461,15 @@
   "status": "guarded in this fix's PR",
   "id": "C8-STAT-PLAUSIBILITY-UNWATCHED",
   "description": "Nothing watched whether populated equipment stats are plausible. Thread 03's Dec 20 measurement found 8% of the stream reader's full reads break the item's own rules (never-scrolled copy outside the drop band, stat under base, gain over 5 per used slot) and 11.9% miss a line, but a source drifting that way would go unseen. equip_stat_plausible now warns, per anonymised source with 20+ full reads in 24 hours, above 2% rule-breaking or 5% missing lines. Odd reads are kept and priced as read; no cap, no drop."
+ },
+ {
+  "cycle": 8,
+  "where": "Trust labels beside the typical price (assets/board.js conf: Verified / Watched / Lead) and tools/priceintegrity.py",
+  "test": "tests/labelcalib.py",
+  "test_on_main": false,
+  "pr": null,
+  "status": "guarded in this fix's PR",
+  "id": "C8-LABELS-UNCALIBRATED",
+  "description": "Nothing measured whether a price label still earns its word. Thread 07 found on Dec 21 that 'Verified' on equipment copies was right 38.7% of the time against 60.6% for 'Watched', and that fixed thresholds drift after patches. tools/labelcalib.py now scores each non-equipment label against the next day's middle sale every 15 pump passes, per world, and the private integrity report warns when a label falls under its floor (Verified 80%, Watched 60%, Lead 40% within 25%), when Verified scores under Watched, or when the calibration stops running."
  }
 ]
