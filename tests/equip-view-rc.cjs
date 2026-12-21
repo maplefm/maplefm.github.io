@@ -108,6 +108,19 @@ function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, 
     const p = await card(open, "Work Gloves", view, ""); const w = await p.evaluate(() => { const e = document.querySelector(".eqv"); return e ? { page: document.scrollingElement.scrollWidth - innerWidth, eqv: e.scrollWidth - e.clientWidth, past: Math.round(Math.max(e.getBoundingClientRect().right, ...[...e.querySelectorAll("tr, .eq-f, .eq-chips")].map((r) => r.getBoundingClientRect().right)) - innerWidth), tap: Math.min(...[...e.querySelectorAll("button,select,input[type=text]")].filter((b) => b.offsetParent).map((b) => b.getBoundingClientRect().height)) } : null; });
     ok(view + " card-fits-and-taps", w && w.page <= 1 && w.eqv <= 1 && w.past <= 1 && w.tap >= 32, JSON.stringify(w)); await p.close();
   }
+  // QA-011: with a wider fallback font (CI runners have no Inter; DejaVu Sans), no part of the item card may set the
+  // card's width: the "More stats" fold's one-line subtitle used to widen the whole card 33-46 px past a phone screen
+  {
+    const p = await card(open, "Work Gloves", "phone", "");
+    await p.addStyleTag({ content: "*{font-family:'DejaVu Sans',Verdana,sans-serif!important}" }); await p.waitForTimeout(400);
+    const w = await p.evaluate(() => { const ip = document.querySelector("#ip"), W = innerWidth, track = parseFloat(getComputedStyle(ip).gridTemplateColumns);
+      const kids = [...ip.children].filter((c) => c.getBoundingClientRect().width > 0).map((c) => [c.className.split(" ").join("."), Math.round(c.getBoundingClientRect().right - W)]);
+      const font = getComputedStyle(document.querySelector(".cfb small") || ip).fontFamily;
+      // and once it fits, the head's figure labels wrap instead of running into the next figure
+      const spill = [...ip.querySelectorAll(".hstat .hsv")].filter((d) => d.scrollWidth > d.clientWidth + 1).map((d) => d.innerText.replace(/\s+/g, " ").slice(0, 40));
+      return { page: document.scrollingElement.scrollWidth - W, track: Math.round(track), inner: ip.clientWidth, past: kids.filter((k) => k[1] > 1), spill, font }; });
+    ok("phone wide-font-card-fits", /DejaVu/.test(w.font) && w.page <= 1 && w.track <= w.inner && w.past.length === 0 && w.spill.length === 0, JSON.stringify(w)); await p.close();
+  }
   // the old card stays one switch away, and other equipment works the same way
   { const p = await card(open, "Work Gloves", "desktop", "?equip=old"); ok("old-card-switch", !(await p.$(".eqv")) && !!(await p.$(".pbjump")), "eqv on old"); await p.close(); }
   for (const it of ["Blue Arten", "Steel Slain", "Dark Cleave"]) {
