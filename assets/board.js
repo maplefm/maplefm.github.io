@@ -1270,7 +1270,10 @@
           // one look at a shop can reach us under two spellings of the same item (a watcher kept "Mystery Paletle
           // Exchange" and "Mystery Palette Exchange Coupon" both): each spelling is the whole count, never added up
           var rk = (r.so ? "S|" : "U|") + r.i; o.n = o.n || {}; o.n[rk] = (o.n[rk] || 0) + 1;
-          if (r.so) { o.S = Math.max(o.S, o.n[rk]); o.rs = o.rs || r; } else { o.U = Math.max(o.U, o.n[rk]); o.ru = o.ru || r; }
+          // every copy keeps its own row: two gloves from one seller at one price can differ in ATT, crit or slots
+          // (finding O, Dec 21 2026: all copies used to take the first copy's stats)
+          o.rows = o.rows || {}; (o.rows[rk] || (o.rows[rk] = [])).push(r);
+          if (r.so) { if (o.n[rk] > o.S) { o.S = o.n[rk]; o.sk = rk; } o.rs = o.rs || r; } else { if (o.n[rk] > o.U) { o.U = o.n[rk]; o.uk = rk; } o.ru = o.ru || r; }
           if (r.x && !g.x) g.x = r;
           return;
         }
@@ -1288,10 +1291,22 @@
     });
     GO.forEach(function (key) {
       var g = G[key], obs = Object.keys(g.obs).map(function (k) { return g.obs[k]; }).sort(function (a, b) { return a.t - b.t; });
-      var cur = 0, hiT = 0, oc = 0, last = obs[obs.length - 1];
-      var add = function (o, so, n) { for (var k = 0; k < n; k++) { var l = mk(so ? o.rs : o.ru, o.s, o.name, o.cn, o.qty, o.cat, o.t, false, o.by, o.stream, so); l.oc = oc++; if (!l.x && g.x && g.x.x) { l.x = g.x.x; l.xt = g.x.xt || []; l.xj = g.x.xj || ""; } L.push(l); } };
+      var cur = 0, hiT = 0, oc = 0, last = obs[obs.length - 1], paid = {};
+      // a copy whose stats were not read borrows another look's stats only when there was never more than one copy:
+      // with two or more, nobody knows which copy the read belonged to, so unread stays unread
+      var one = obs.every(function (o) { return o.U + o.S <= 1; });
+      var sig = function (r) { return JSON.stringify(r && r.x || null); };
+      var pick = function (o, so, n) {
+        var rows = (o.rows && o.rows[so ? o.sk : o.uk]) || [so ? o.rs : o.ru];
+        if (!so) return rows.slice(0, n);
+        // new sales: the sold copies this look shows that earlier looks have not already counted
+        var left = Object.assign({}, paid), fresh = rows.filter(function (r) { var k = sig(r); if (left[k]) { left[k]--; return false; } return true; });
+        for (var k = 0, out = []; k < n; k++) out.push(fresh[k] || rows[rows.length - 1 - (k % rows.length)]);
+        return out;
+      };
+      var add = function (o, so, n) { pick(o, so, n).forEach(function (r) { var l = mk(r, o.s, o.name, o.cn, o.qty, o.cat, o.t, false, o.by, o.stream, so); l.oc = oc++; if (so) paid[sig(r)] = (paid[sig(r)] || 0) + 1; if (!l.x && one && g.x && g.x.x) { l.x = g.x.x; l.xt = g.x.xt || []; l.xj = g.x.xj || ""; } L.push(l); }); };
       obs.forEach(function (o) {
-        if (o.S < cur && o.t - hiT > 30 * 6e4) cur = 0;          // the shop was reopened: earlier sales stay counted
+        if (o.S < cur && o.t - hiT > 30 * 6e4) { cur = 0; paid = {}; }   // the shop was reopened: earlier sales stay counted
         if (o.S > cur) { add(o, true, o.S - cur); cur = o.S; }   // new sold slots since the last look are new sales
         if (o.S >= cur) hiT = o.t;
       });
@@ -4550,7 +4565,7 @@
   function rollRows(ls) {
     var seen = {}, up = [], sold = [], old = [];
     ls.slice().sort(function (a, b) { return b.t - a.t; }).forEach(function (l) {
-      var k = String(l.s).toLowerCase() + "|" + l.u + "|" + JSON.stringify(l.x || {}) + "|" + (l.so ? 1 : 0); if (seen[k]) return; seen[k] = 1;
+      var k = String(l.s).toLowerCase() + "|" + l.u + "|" + JSON.stringify(l.x || {}) + "|" + (l.so ? 1 : 0) + "|" + (l.oc == null ? "" : l.oc); if (seen[k]) return; seen[k] = 1;   // identical copies in one shop are still separate copies (finding O)
       (l.so ? sold : forSale(l) ? up : old).push(l);
     });
     up.sort(function (a, b) { return a.u - b.u || b.t - a.t; });
