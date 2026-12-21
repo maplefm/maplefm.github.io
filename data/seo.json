@@ -1,11 +1,15 @@
 {
- "day": "2026-12-15",
- "pages": 2489,
- "ms": 95,
+ "day": "2026-12-21",
+ "pages": 2543,
+ "ms": 107,
  "issues": {
+  "slow (over 3s)": 1,
   "long titles": 28
  },
  "examples": {
+  "slow (over 3s)": [
+   "https://maplefm.gg/item/beige-nitty/"
+  ],
   "long titles": [
    "https://maplefm.gg/quest/deep-forest-of-patience-johns-pink-flower-basket/",
    "https://maplefm.gg/quest/deep-forest-of-patience-johns-last-present/",
