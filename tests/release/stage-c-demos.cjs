@@ -36,7 +36,7 @@ const DRAW = async (c) => {
   const copies = [...host.querySelectorAll(".eq-ct tbody tr")].map((t) => ({ stat: (t.querySelector(".eq-c-s") || {}).innerText || "", price: (t.querySelector(".eq-c-pr") || {}).innerText || "", text: t.innerText.replace(/\s+/g, " ").trim() }));
   const cmp = host.querySelector(".eq-cmp");
   host.scrollIntoView();
-  return { rows, copies, cmp: cmp ? cmp.innerText.replace(/\s+/g, " ") : "", all: host.innerText, wide: Math.max(host.scrollWidth - host.clientWidth, document.scrollingElement.scrollWidth - innerWidth),
+  return { rows, copies, more: (host.querySelector(".eq-more") || {}).textContent || "", cmp: cmp ? cmp.innerText.replace(/\s+/g, " ") : "", all: host.innerText, wide: Math.max(host.scrollWidth - host.clientWidth, document.scrollingElement.scrollWidth - innerWidth),
            world: (D.world || (location.search.match(/w=(\w+)/) || [0, "windia"])[1]), title: (host.querySelector("h4") || {}).textContent || "" };
 };
 
@@ -114,7 +114,9 @@ const DRAW = async (c) => {
   // 12. readability on desktop, tablet, phone: no sideways scroll, the stat first in each copy row
   for (const view of ["desktop", "tablet", "phone"]) {
     const r = await draw({ buy: ladder }, view, "windia", "windia-12-" + view);
-    ok("12 " + view + ": nothing wider than the screen, stat first", r.wide <= 1 && r.copies.length > 10 && /^\d+ ATT/.test(r.copies[0].stat), JSON.stringify({ wide: r.wide, first: r.copies[0] }));
+    // a phone starts at 8 copies with a "Show N more" button (Dec 21 2026); larger screens start at 40
+    const many = view === "phone" ? r.copies.length === 8 && /^Show \d+ more/.test(r.more) : r.copies.length > 10;
+    ok("12 " + view + ": nothing wider than the screen, stat first", r.wide <= 1 && many && /^\d+ ATT/.test(r.copies[0].stat), JSON.stringify({ wide: r.wide, n: r.copies.length, more: r.more, first: r.copies[0] }));
   }
   // 14. worlds: the real board's copies for each world come only from that world's data
   for (const world of ["windia", "zenith"]) {

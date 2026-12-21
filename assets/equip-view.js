@@ -333,6 +333,7 @@
   function render(i, host) {
     css();
     var name = i.item, s = st(i), k = s.k || keyOf(name), cs = copies(i);
+    var PHONE = !!(window.matchMedia && window.matchMedia("(max-width: 640px)").matches);
     host.textContent = ""; host.className = "eqv"; host.setAttribute("data-item", name);
     document.body.classList.add("eqon");
     // ---- the answer first: what is out there now, at a glance
@@ -363,6 +364,7 @@
     var vt = el("table", "eq-vt"), th = el("thead"), hr = el("tr");
     [SHORTN[k] || k, "Listed now", "Cheapest now", "Sold (14 days)", "Last seen"].forEach(function (x, j) { var c0 = el("th", j === 4 ? "eq-hide-s" : null, x); hr.appendChild(c0); });
     th.appendChild(hr); vt.appendChild(th); var tb = el("tbody");
+    var lnSaid = false;
     LD.rows.forEach(function (r) {
       var tr = el("tr"); if (s.exact === r.v) tr.className = "eq-sel";
       var td = el("td", "eq-vv"); var vb = el("button", "eq-vb", String(r.v)); vb.type = "button"; vb.title = "Show only " + r.v + " " + (SHORTN[k] || k);
@@ -382,11 +384,14 @@
       tb.appendChild(tr);
       if (r.lines.length > 1) {
         var tr2 = el("tr", "eq-lnrow"), t2 = el("td"); t2.colSpan = 5;
-        t2.appendChild(el("span", "eq-ln", "Not one exact match: these copies have " + r.v + " " + (SHORTN[k] || k) + " but differ in slots left, condition or other stats, so each version has its own price."));
+        // a phone says the full sentence once; later rows keep a short form that still says each version is priced alone
+        t2.appendChild(el("span", "eq-ln", PHONE && lnSaid ? "Versions with " + r.v + " " + (SHORTN[k] || k) + ", each priced on its own:" : "Not one exact match: these copies have " + r.v + " " + (SHORTN[k] || k) + " but differ in slots left, condition or other stats, so each version has its own price."));
+        lnSaid = true;
         var ul = el("ul", "eq-lns");
         // a long list of versions (one clean value can hold 80+) shows the VMAX with the most copies, in their usual
         // order, and a button for all of them: every version stays one tap away, none is merged or dropped (Dec 20 2026)
-        var VMAX = 6, many = r.lines.length > VMAX, open = !many || s.vopen[r.v], shown = r.lines;
+        // on a phone the list starts at 2 (Dec 21 2026: a version line is 3-4 phone lines of text)
+        var VMAX = PHONE ? 2 : 6, many = r.lines.length > VMAX, open = !many || s.vopen[r.v], shown = r.lines;
         if (!open) {
           var rank = r.lines.map(function (ln, j) { return { j: j, w: (ln.now || 0) * 1e6 + (ln.sold || 0) * 1e3 + (ln.older || 0) }; });
           rank.sort(function (a, b) { return b.w - a.w || a.j - b.j; });
@@ -455,7 +460,8 @@
     var ct = el("table", "eq-ct"), cth = el("thead"), chr = el("tr");
     ["Compare", SHORTN[k] || k, "Other stats", "Price", "Listing", "Slots", "Condition", "Seen / where"].forEach(function (x) { chr.appendChild(el("th", null, x)); });
     cth.appendChild(chr); ct.appendChild(cth); var ctb = el("tbody");
-    var lim = 40 + s.more;
+    // on a phone the copies start at 8, then 20 more per tap (40 copies were about 4,900 px, Dec 21 2026); desktop 40
+    var STEP = PHONE ? 20 : 40, lim = (PHONE ? 8 : 40) + s.more;
     list.slice(0, lim).forEach(function (c) {
       var tr = el("tr"); tr.setAttribute("data-copy", c.id);
       var tp = el("td", "eq-c-p"), pk = document.createElement("input"); pk.type = "checkbox"; pk.className = "eq-pk"; pk.checked = s.pick.indexOf(c.id) > -1;
@@ -480,7 +486,7 @@
       ctb.appendChild(tr);
     });
     ct.appendChild(ctb); host.appendChild(ct);
-    if (list.length > lim) { var mb = el("button", "eq-more", "Show " + Math.min(40, list.length - lim) + " more"); mb.type = "button"; mb.onclick = function () { s.more += 40; render(i, host); }; host.appendChild(mb); }
+    if (list.length > lim) { var mb = el("button", "eq-more", "Show " + Math.min(STEP, list.length - lim) + " more (" + (list.length - lim) + " not shown yet)"); mb.type = "button"; mb.onclick = function () { s.more += STEP; render(i, host); }; host.appendChild(mb); }
     if (!list.length) {
       var near = LD.rows.filter(function (r) { return r.now; }).map(function (r) { return r.v; });
       host.appendChild(el("p", "note", "Nothing matches." + (near.length ? " Values listed now: " + near.slice(0, 8).join(", ") + "." : "") + " Older and sold copies count only when their boxes are ticked."));

@@ -129,6 +129,23 @@ function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, 
       return { W, page: document.scrollingElement.scrollWidth - W, track: Math.round(track), inner: ip.clientWidth, past: kids.filter((k) => k[1] > 1), spill, eqv: e.scrollWidth - e.clientWidth, font }; });
     ok(view + " wide-font-card-fits", /DejaVu/.test(w.font) && w.page <= 1 && w.track <= w.inner && w.past.length === 0 && w.spill.length === 0 && w.eqv <= 1, JSON.stringify(w)); await p.close();
   }
+  // phone (Dec 21 2026): the card starts short. 8 copies and a "Show N more" button that adds 20; version lists start
+  // at 2 with a button for all; the long "Not one exact match" sentence is said once, later rows keep a short form.
+  {
+    const p = await card(open, "Work Gloves", "phone", "");
+    const a = await p.evaluate(() => { const e = document.querySelector(".eqv"); const lists = [...e.querySelectorAll(".eq-vt tr.eq-lnrow")];
+      return { copies: e.querySelectorAll(".eq-ct tbody tr").length, more: (e.querySelector(".eq-more") || {}).textContent || "",
+        longest: Math.max(0, ...lists.map((r) => r.querySelectorAll("li").length)), full: lists.filter((r) => /^Not one exact match/.test(r.querySelector(".eq-ln").textContent)).length,
+        short: lists.filter((r) => /^Versions with \d+ ATT, each priced on its own:$/.test(r.querySelector(".eq-ln").textContent)).length, lists: lists.length }; });
+    await p.click(".eqv .eq-more"); await p.waitForTimeout(300);
+    const b = await p.evaluate(() => document.querySelectorAll(".eqv .eq-ct tbody tr").length);
+    ok("phone starts-short", a.copies === 8 && /^Show 20 more \(\d+ not shown yet\)$/.test(a.more) && b === 28 && a.longest <= 2 && a.lists > 1 && a.full === 1 && a.short === a.lists - 1, JSON.stringify({ a, b }));
+    await p.close();
+    const d = await card(open, "Work Gloves", "desktop", "");
+    const c = await d.evaluate(() => { const e = document.querySelector(".eqv"); const lists = [...e.querySelectorAll(".eq-vt tr.eq-lnrow")];
+      return { copies: e.querySelectorAll(".eq-ct tbody tr").length, full: lists.filter((r) => /^Not one exact match/.test(r.querySelector(".eq-ln").textContent)).length, lists: lists.length }; });
+    ok("desktop keeps-40-and-full-sentences", c.copies === 40 && c.full === c.lists, JSON.stringify(c)); await d.close();
+  }
   // the old card stays one switch away, and other equipment works the same way
   { const p = await card(open, "Work Gloves", "desktop", "?equip=old"); ok("old-card-switch", !(await p.$(".eqv")) && !!(await p.$(".pbjump")), "eqv on old"); await p.close(); }
   for (const it of ["Blue Arten", "Steel Slain", "Dark Cleave"]) {
