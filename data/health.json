@@ -1,5 +1,5 @@
 {
- "at": 1797857426653,
+ "at": 1797863824298,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -11,16 +11,16 @@
  "current": "2026.12.3.1",
  "scanners": {
   "Partner": {
-   "rows24": 58399,
-   "room24": 58399,
-   "ch24": 58399,
-   "rows7": 133167,
-   "room7": 133167,
+   "rows24": 57635,
+   "room24": 57635,
+   "ch24": 57635,
+   "rows7": 132508,
+   "room7": 132508,
    "late7": 0,
    "chat24": 0,
-   "last": 1797857343,
+   "last": 1797863727,
    "ver": "",
-   "eq24": 23119,
+   "eq24": 22913,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -262,7 +262,7 @@
     "Dark Avenger": 6,
     "Blue Arten": 5
    },
-   "equnread_elsewhere24": 179,
+   "equnread_elsewhere24": 6,
    "hover": {
     "nomatch": 1,
     "nopanel": 3,
@@ -282,19 +282,19 @@
   }
  },
  "stream": {
-  "age_h": 0.2,
+  "age_h": 1.0,
   "service": "active",
   "watching": 10,
-  "live_classic": 26,
-  "shops_last_hour": 524
+  "live_classic": 30,
+  "shops_last_hour": 508
  },
  "unread": {
-  "eq24": 23374,
+  "eq24": 23168,
   "equnread24": 221,
-  "rate24": 0.009,
+  "rate24": 0.01,
   "tools": {
    "partner tool": {
-    "eq24": 23119,
+    "eq24": 22913,
     "equnread24": 0,
     "unread_rate24": 0.0
    },
@@ -325,7 +325,7 @@
    "bad row: 7dae (p range)": 81266
   },
   "2026-12-21": {
-   "bad row: 7dae (p range)": 44291
+   "bad row: 7dae (p range)": 51238
   }
  },
  "rejects": {
@@ -341,6 +341,6 @@
   }
  },
  "flags": [
-  "BWNBUTIHOAL: 87% of equipment rows came in with no stats read in the last 24 hours (221 of 255). Most: Work Gloves 15, Blue Sauna Robe 13, Sai 12, Emerald Earrings 12. Another scanner read 179 of them in full"
+  "BWNBUTIHOAL: 87% of equipment rows came in with no stats read in the last 24 hours (221 of 255). Most: Work Gloves 15, Blue Sauna Robe 13, Sai 12, Emerald Earrings 12. Another scanner read 6 of them in full"
  ]
 }
