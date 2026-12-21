@@ -1,5 +1,5 @@
 {
- "at": 1797773248,
+ "at": 1797862851,
  "review": [
   {
    "id": 10103,
@@ -62,50 +62,6 @@
      [
       "Squishy Liquid",
       30
-     ]
-    ],
-    "kill": []
-   },
-   "channels": 1,
-   "why": "fewer lines than the guide"
-  },
-  {
-   "id": 10114,
-   "n": "Luke the Security Guy's Wish to Travel",
-   "guide": {
-    "need": [
-     [
-      "Black Feather",
-      1
-     ],
-     [
-      "Dragon Skin",
-      20
-     ],
-     [
-      "Drake Skull",
-      30
-     ],
-     [
-      "Orihalcon Ingot",
-      10
-     ],
-     [
-      "Screw",
-      20
-     ]
-    ],
-    "kill": []
-   },
-   "stream": {
-    "need": [
-     [
-      "Black Feather",
-      1
-     ],
-     [
-      "Orihalcon Ingot",
-      10
      ]
     ],
     "kill": []
@@ -316,12 +272,37 @@
    "stream": {
     "need": [
      [
-      "Piece of Ice",
-      1
-     ],
-     [
       "Star Rock",
       1
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
+  {
+   "id": 10501,
+   "n": "Hungry Ronnie",
+   "guide": {
+    "need": [
+     [
+      "Lupin's Banana",
+      30
+     ]
+    ],
+    "kill": [
+     [
+      "Lupin",
+      50
+     ]
+    ]
+   },
+   "stream": {
+    "need": [
+     [
+      "Lupin's Banana",
+      30
      ]
     ],
     "kill": []
