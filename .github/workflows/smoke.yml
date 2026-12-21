@@ -421,11 +421,15 @@ jobs:
           FIXTURE: market-a
         run: node tests/release/stage-c-demos.cjs
       # Dec 20 2026 incident (watchdog "2 crashed (2 desktop)"): new, so report only like the checks above (H10/M14).
-      - name: "Report only: crash watch (a second tab is not a crash, a killed tab is; page-fade noise; stats popup)"
+      # Cycle 8 finding N: a tab closed while busy is not a confirmed crash; a tab that comes back after dying is.
+      - name: "Report only: crash watch (second tab, busy close, same-tab crash, background tabs; page-fade noise; stats popup)"
         continue-on-error: true
         env:
           FIXTURE: market-a
         run: node tests/crash-watch.cjs
+      - name: "Report only: watchdog visitor check (confirmed crashes alert at 2, unconfirmed shown and alert at 3)"
+        continue-on-error: true
+        run: python3 tests/watchdog-visitors.py
   qa-faults:
     # Weekly (and by hand): planted-fault runs prove the report-only checks above still catch what they were built to
     # catch, each for the intended reason; a crash or a skipped check never counts as a catch. About 60 minutes.

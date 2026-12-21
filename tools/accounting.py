@@ -84,14 +84,15 @@ def used_rows(arch, day):
 
 
 def placer(arch):
-    """(place(channel, row) -> "Windia" | "Zenith" | None, a note on the rule used)"""
+    """(place(channel, row) -> "Windia" | "Zenith" | None, a note on the rule used). The finding M rule
+    (streamworld.StreamWorlds, PR 1001): a row is a world's only when the public classification file is current and
+    places its channel or seller there. Unknown, conflicting, stale or missing classification -> None, counted as
+    quarantined, never as Windia."""
     data = os.path.join(arch, "data")
-    SW = getattr(streamworld, "StreamWorlds", None)
-    if SW:
-        sw = SW(data)
-        return (lambda ch, r: sw.world(ch, r.get("s"))), "stream rows placed by streamworld.StreamWorlds (finding M rule)"
-    zen = streamworld.zenith_channels(data)
-    return (lambda ch, r: "Zenith" if ch in zen else "Windia"), "stream rows placed by the version 1 list: Zenith channels, every other channel counted as Windia (what the site does until finding M's fix is merged)"
+    sw = streamworld.StreamWorlds(data)
+    if not sw.ok:
+        return (lambda ch, r: None), "stream rows: no current world classification file, so every stream row is counted as quarantined (no world)"
+    return (lambda ch, r: sw.row_world(ch, r.get("s"))), "stream rows placed by streamworld.StreamWorlds (finding M rule; today's classification applied to the day)"
 
 
 def streams_day(recs, place, stored):
