@@ -40,9 +40,9 @@ streams = [
     {"h": "chan_w", "src": "stream-shop", "arr": T, "up": "a" * 40, "r": {"s": "", "i": "x", "p": None, "t": T}, "bad": "incomplete"},
 ]
 
-# version 1 placement (what the site runs until finding M's fix merges): every channel not listed Zenith is Windia
+# no current classification file (the v1 file is not one): every stream row is held back, none counted as Windia
 place, note = A.placer(arch)
-ok("v1 rule named in the record's note", "version 1" in note and "Windia" in note, note)
+ok("no classification: the note says every stream row is quarantined", "quarantined" in note and "no current world classification" in note, note)
 rec = A.day_record(DAY, arch, sight, None, streams, True, place, note, NOW)
 w, z, o = rec["inbox"]["Windia"], rec["inbox"]["Zenith"], rec["inbox"]["other"]
 ok("inbox collected rows: every distinct row sent", (w["collected_rows"], z["collected_rows"], o["collected_rows"]) == (4, 1, 1), rec["inbox"])
@@ -52,20 +52,41 @@ ok("inbox quarantined: the row of a world the site doesn't keep", o["quarantined
 ok("inbox used: rows of that day in the working store, by world", w["used_rows"] == 1 and z["used_rows"] == 1, (w, z))
 ok("inbox not used: listings the working store does not carry", w["not_used_listings"] == 1, w)
 ok("inbox retained sold: null when the ledger was not read", w["retained_sold"] is None)
-sw, sz = rec["streams"]["Windia"], rec["streams"]["Zenith"]
-ok("streams v1: the unlisted channel counts as Windia", sw["collected_listings"] == 3 and sw["used_listings"] == 3, sw)
+ok("streams, no classification: nothing placed on Windia or Zenith", set(rec["streams"]) == {"none"}, rec["streams"])
+sn = rec["streams"]["none"]
+ok("streams, no classification: all 4 listings quarantined, none used", (sn["collected_listings"], sn["quarantined_listings"], sn["used_listings"]) == (4, 4, 0), sn)
 ok("streams: a listing read twice is one listing", sum(v["collected_listings"] for v in rec["streams"].values()) == 4, rec["streams"])
-ok("streams: Zenith channel placed on Zenith", sz["used_listings"] == 1, sz)
-ok("streams: incomplete row counted as rejected, never as a listing", rec["streams"]["none"]["rejected_rows"] == 1 and rec["streams"]["none"]["collected_listings"] == 0, rec["streams"].get("none"))
-ok("streams retained rows: the stored copy's lines by world (the incomplete line included)", sw["retained_rows"] == 5 and sz["retained_rows"] == 1, (sw, sz))
+ok("streams: incomplete row counted as rejected, never as a listing", sn["rejected_rows"] == 1, sn)
+ok("streams retained rows: the stored copy's lines (the incomplete line included)", sn["retained_rows"] == 6, sn)
 
-# finding M placement (StreamWorlds, once merged): an undecided channel goes to no world and is held back
+# the real finding M rule (PR 1001): a current v2 public file places chan_w on Windia and chan_z on Zenith; chan_u is
+# undecided and is held back
+import datetime
+json.dump({"v": streamworld.VERSION, "at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+           "wh": [streamworld.public_key("chan_w")], "zh": [streamworld.public_key("chan_z")]},
+          open(os.path.join(arch, "data", "stream-worlds-public.json"), "w"))
+place, note = A.placer(arch)
+ok("finding M rule named", "StreamWorlds" in note, note)
+rec1 = A.day_record(DAY, arch, sight, None, streams, True, place, note, NOW)
+sw, sz, sn = rec1["streams"]["Windia"], rec1["streams"]["Zenith"], rec1["streams"]["none"]
+ok("streams M: decided channels placed on their worlds", (sw["used_listings"], sz["used_listings"]) == (2, 1), rec1["streams"])
+ok("streams M: undecided channel quarantined, not Windia", sn["quarantined_listings"] == 1 and sn["used_listings"] == 0, sn)
+ok("streams M retained rows by world", (sw["retained_rows"], sz["retained_rows"]) == (4, 1), (sw, sz))
+json.dump({"v": streamworld.VERSION, "at": "2026-01-01T00:00:00+00:00", "wh": [streamworld.public_key("chan_w")], "zh": []},
+          open(os.path.join(arch, "data", "stream-worlds-public.json"), "w"))
+place_stale, note_stale = A.placer(arch)
+ok("streams M: a stale classification file places nothing", place_stale("chan_w", {"s": "x"}) is None and "quarantined" in note_stale, note_stale)
+os.remove(os.path.join(arch, "data", "stream-worlds-public.json"))
+
+# a stream copy read from git history (not stored): retained is null
 class FakeSW:
+    ok = True
     def __init__(self, data_dir): pass
-    def world(self, ch, seller): return {"chan_w": "Windia", "chan_z": "Zenith"}.get(ch)
+    def row_world(self, ch, seller): return {"chan_w": "Windia", "chan_z": "Zenith"}.get(ch)
+real_SW = streamworld.StreamWorlds
 streamworld.StreamWorlds = FakeSW
 place, note = A.placer(arch)
-del streamworld.StreamWorlds
+streamworld.StreamWorlds = real_SW
 rec2 = A.day_record(DAY, arch, sight, None, streams, False, place, note, NOW)
 ok("finding M rule named", "StreamWorlds" in note, note)
 ok("streams M: undecided channel quarantined, not Windia", rec2["streams"]["none"]["quarantined_listings"] == 1 and rec2["streams"]["Windia"]["collected_listings"] == 2, rec2["streams"])
@@ -98,7 +119,7 @@ A.time.time = lambda: NOW
 out = io.StringIO(); sys.argv = ["accounting.py", arch, "--days", "1", "--out", os.path.join(arch, "out.json")]
 with contextlib.redirect_stdout(out): A.main()
 got = json.loads(W.get(A.PRE + DAY + ".json"))
-ok("main: one record for the finished day, stored and read back", got["day"] == DAY and got["inbox"]["Windia"]["collected_rows"] == 4 and got["streams"]["Windia"]["retained_rows"] == 5, got)
+ok("main: one record for the finished day, stored and read back", got["day"] == DAY and got["inbox"]["Windia"]["collected_rows"] == 4 and set(got["streams"]) == {"none"} and got["streams"]["none"]["retained_rows"] == 6, got)
 ok("main: the log holds counts only", "Madeup" not in out.getvalue() and "chan_" not in out.getvalue(), out.getvalue()[:300])
 
 print("\naccounting: %d failed" % len(fails))
