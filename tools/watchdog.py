@@ -405,7 +405,7 @@ if TOKEN:
     try:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import qawatch
-        qa, qa_loud = qawatch.run(lambda path: gh(path), NOW, old.get("qa"))
+        qa, qa_loud = qawatch.run(lambda path: gh(path), NOW, old.get("qa"), get=get)
     except ImportError:
         pass    # not copied next to this file (older workflow): nothing to watch
     except Exception as e:

@@ -153,5 +153,38 @@ ok("watchdog: failing is built from checks only, qa is published separately",
 wf = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "watchdog.yml")).read()
 ok("watchdog workflow copies qawatch.py next to the watchdog and may read annotations", "tools/qawatch.py > /tmp/qawatch.py" in wf and "checks: read" in wf)
 
+# 13. the public stream-worlds file (finding M): written recently, version 2, hashes only (report only)
+def sw(at_h_ago=0.2, v=2, wh=("10673cff1f1a9e",), zh=("1b0d5b7708c830",), pw=(), px=(), status=200, raw=None):
+    doc = {"v": v, "at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(NOW - at_h_ago * 3600)),
+           "wh": list(wh), "zh": list(zh), "pw": list(pw), "px": list(px)}
+    body = raw if raw is not None else json.dumps(doc)
+    return lambda url: (status, body if status == 200 else "", 5)
+
+
+def swi(get):
+    recs, _ = qawatch.run(gh_for(world()), NOW, None, get=get)
+    return item(recs, "stream-worlds")
+
+
+r = swi(sw())
+ok("stream worlds: a fresh v2 file of hashes is ok, with method and counts", r["ok"] is True and "method" in r["detail"] and "1 Windia" in r["detail"], r["detail"])
+r = swi(sw(at_h_ago=5))
+ok("planted: a file not rewritten for 5 h is reported (the pump step fails silently)", r["ok"] is False and "5.0 h ago" in r["detail"], r["detail"])
+r = swi(sw(status=404))
+ok("planted: the file missing from the live branch is reported", r["ok"] is False and "missing" in r["detail"], r["detail"])
+r = swi(sw(v=1))
+ok("planted: a version-1 file is reported (the board reads it as no decision)", r["ok"] is False and "not 2" in r["detail"], r["detail"])
+r = swi(sw(pw=("10961c495a04c2", "Some Channel|someseller")))
+ok("planted: a name in the public file is reported as not a hash (privacy)", r["ok"] is False and "1 pw entries are not hashes" in r["detail"], r["detail"])
+r = swi(sw(raw="{not json"))
+ok("planted: an unreadable file is reported", r["ok"] is False and "not readable" in r["detail"], r["detail"])
+r = swi(sw(status=0))
+ok("the file host not answering is unknown (None), not ok and not a finding", r["ok"] is None, r["detail"])
+r = swi(lambda url: (_ for _ in ()).throw(RuntimeError("synthetic")))
+ok("a crash in the stream-worlds check is could-not-run, never raised", r["ok"] is None and "could not run" in r["detail"], r["detail"])
+recs, _ = qawatch.run(gh_for(world()), NOW, None)
+ok("without a file reader (older watchdog) the stream-worlds item is simply absent", all(x["key"] != "stream-worlds" for x in recs))
+ok("watchdog passes its file reader to the watch", "get=get)" in src)
+
 print("all passed" if not fails else "%d failed" % fails)
 sys.exit(1 if fails else 0)
