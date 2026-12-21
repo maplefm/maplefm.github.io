@@ -26,7 +26,8 @@ SHOW_AS = {"c68cd4de8b5f0b8bc6d689d3fa0dd29aa76f7dba0a0e7180437bc78d50935b32": "
 KEEP_DAYS = 14
 HV_KEYS = {"rest", "brief", "panel", "nopanel", "busy", "shots", "read", "unread", "matched", "nomatch", "got", "nostats", "cut",
            # FM Watcher 2026.12.21+ (Cycle 8): rests and cut-offs by shop row band, rests by game window height class
-           "rest_top", "rest_mid", "rest_bot", "cut_top", "cut_mid", "cut_bot", "g_s", "g_m", "g_l", "g_xl", "scrlow"}
+           "rest_top", "rest_mid", "rest_bot", "cut_top", "cut_mid", "cut_bot", "g_s", "g_m", "g_l", "g_xl", "scrlow",
+           "moved", "upunk"}
 MAX_ROWS_DOC = 40000          # a full-time scanner reads over 20,000 shop rows a day (Zik, laclac); leave room
 HARD_ROWS_DOC = 600000        # while a day is being read, before trim_day picks what stays
 KEEP_EACH = (8, 8)            # of every item, this many newest open and newest sold copies always stay
@@ -177,6 +178,8 @@ def clean_row(r, now):
         o["xj"] = r["xj"]
     if s_(r.get("xn"), 64):
         o["xn"] = r["xn"]
+    if r.get("xw") in XW and "x" not in o:
+        o["xw"] = r["xw"]                                  # why a watcher's equip row has no stats (code only, Cycle 8)
     if r.get("w") in WORLDS:
         o["w"] = r["w"]
     if s_(r.get("sh"), 60):
@@ -192,6 +195,9 @@ def ident(r):
     return json.dumps([r.get("s"), r.get("i"), r.get("p"), r.get("q", 1), r.get("k", ""), r.get("_o", 0)] + ([r["w"]] if r.get("w") else []))
 
 
+# FM Watcher reason codes for an equip row without stats: nh never read by a hover, mv the pointer moved while the
+# popup was taken, cut the popup was cut off, ur the popup couldn't be read, nm read but not matched to a row
+XW = ("nh", "mv", "cut", "ur", "nm")
 FMROOM = re.compile(r"^FM\d{1,2}$")
 # Worlds other than Windia (Zenith opened Nov 18 2026 with its own economy). A watcher set to one tags its rows "w";
 # those rows go to their own file, data/inbox-<world>.json, so no Windia price, deal, bot or post ever sees them.
