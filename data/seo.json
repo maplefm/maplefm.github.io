@@ -1,21 +1,21 @@
 {
  "day": "2026-12-21",
- "pages": 2543,
- "ms": 107,
+ "pages": 2548,
+ "ms": 56,
  "issues": {
-  "slow (over 3s)": 1,
-  "long titles": 28
+  "long titles": 28,
+  "slow (over 3s)": 1
  },
  "examples": {
-  "slow (over 3s)": [
-   "https://maplefm.gg/item/beige-nitty/"
-  ],
   "long titles": [
    "https://maplefm.gg/quest/deep-forest-of-patience-johns-pink-flower-basket/",
    "https://maplefm.gg/quest/deep-forest-of-patience-johns-last-present/",
    "https://maplefm.gg/quest/a-rainbow-snail-shell-that-makes-wishes-come-true/",
    "https://maplefm.gg/quest/first-material-delivery-for-building-a-new-house/",
    "https://maplefm.gg/quest/second-material-delivery-for-building-a-new-house/"
+  ],
+  "slow (over 3s)": [
+   "https://maplefm.gg/quest/the-settlers-road/"
   ]
  }
 }
