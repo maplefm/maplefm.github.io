@@ -154,9 +154,22 @@ function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, 
   { const bad = [];
     for (const w of [641, 700, 768, 1000]) for (const qs of ["", "?w=zenith"]) {
       const p = await card(open, "Work Gloves", "tablet", qs); await p.setViewportSize({ width: w, height: 1000 }); await p.waitForTimeout(400);
+      // a shop title with no spaces (09 saw a 32-digit one on Zenith, Dec 21) must not widen the table either
+      await p.evaluate(() => { const c = document.querySelector(".eqv table.eq-ct td.eq-c-w"); if (c) c.textContent = "7".repeat(32) + " · ch 9"; }); await p.waitForTimeout(100);
       const r = await p.evaluate(() => { const sc = document.querySelector("#side") || document.scrollingElement; return { side: sc.scrollWidth - sc.clientWidth, page: document.scrollingElement.scrollWidth - innerWidth }; });
       if (r.side > 1 || r.page > 1) bad.push({ w, qs, ...r }); await p.close(); }
     ok("tablet copies-table-fits", bad.length === 0, JSON.stringify(bad)); }
+  // stat tags in Where to buy below desktop: fully shown when the seller line is long, also when the seller's name
+  // wasn't read (span.unk takes the b's place), at 641 px as well as on phones (09, Dec 21)
+  for (const [view, w] of [["phone", 0], ["tablet", 641], ["tablet", 900]]) {
+    const p = await card(open, "Work Gloves", view, ""); if (w) { await p.setViewportSize({ width: w, height: 1000 }); await p.waitForTimeout(300); }
+    const tg = await p.evaluate(() => { const lis = [...document.querySelectorAll("#ip .list .li")].filter((li) => li.querySelector(".lshop > b .lgt")).slice(0, 12);
+      // stand-ins as live data has them: a very long seller name, and one row whose name wasn't read
+      lis.forEach((li, k) => { const b = li.querySelector(".lshop > b"), t = b.querySelector(".lgt"); if (k % 3 === 0) { const u = document.createElement("span"); u.className = "unk"; u.textContent = "name not read · see it on stream "; u.appendChild(t); b.replaceWith(u); } else b.firstChild.textContent = "Averyveryverylongsellername" + k + " "; });
+      return lis.map((li) => { const b = li.querySelector(".lshop > :first-child"), t = li.querySelector(".lgt"); const br = b.getBoundingClientRect(), tr = t.getBoundingClientRect();
+        return { t: t.textContent, unk: b.tagName === "SPAN", cut: b.scrollWidth > b.clientWidth + 1 && getComputedStyle(b).overflow !== "visible", out: tr.right > Math.min(innerWidth, li.getBoundingClientRect().right) + 1 || tr.width < 4 }; }); });
+    ok(view + (w ? " " + w : "") + " listing-stat-tags-long-and-unread", tg.length >= 6 && tg.some((x) => x.unk) && tg.every((x) => !x.cut && !x.out), JSON.stringify(tg.filter((x) => x.cut || x.out).slice(0, 4)));
+    await p.close(); }
   // the old card stays one switch away, and other equipment works the same way
   { const p = await card(open, "Work Gloves", "desktop", "?equip=old"); ok("old-card-switch", !(await p.$(".eqv")) && !!(await p.$(".pbjump")), "eqv on old"); await p.close(); }
   for (const it of ["Blue Arten", "Steel Slain", "Dark Cleave"]) {
