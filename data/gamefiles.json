@@ -160,27 +160,11 @@
  "fail_since": null,
  "fails": 0,
  "last_good": {
-  "at": "2026-12-21T04:36:57Z",
+  "at": "2026-12-21T06:11:40Z",
   "obs": {
    "newest": "3.1",
-   "patch": "3.0.0",
-   "probes": {
-    "item:Aqua Snowboard": true,
-    "item:Ascetic Path": true,
-    "item:Bardiche": true,
-    "item:Heavenpiercer": true,
-    "item:Iron Truncheon": true,
-    "item:Kaiser": true,
-    "item:Manhole Cover": true,
-    "item:Silver Snowboard": true,
-    "item:Sky Snowboard": true,
-    "item:Spiked Mace": true,
-    "map:Rotting Shaft I": true,
-    "map:Rotting Shaft II": true,
-    "map:Scorching Sand": true,
-    "map:The King's Sandbar": true,
-    "mob:King Clang": true
-   },
+   "patch": "3.1.0",
+   "probes": {},
    "versions": [
     "1",
     "1.2",
@@ -189,40 +173,8 @@
    ]
   }
  },
- "rev": 79,
+ "rev": 80,
  "runs": [
-  {
-   "attempt": 1,
-   "commit": "6cf834a044b9",
-   "duration_ms": 684,
-   "error": null,
-   "events": [],
-   "evidence": {
-    "changes": [],
-    "found": [],
-    "newest": "1.2",
-    "patch": "3.0.0",
-    "probes": 15,
-    "requests": 17,
-    "unknown": [],
-    "versions": [
-     "1",
-     "1.2"
-    ]
-   },
-   "finished": "2026-12-16T05:52:56Z",
-   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
-   "intervention": false,
-   "job": "gamefiles",
-   "partial": false,
-   "retries": 0,
-   "run_id": "gamefiles:2026-12-16T04:1",
-   "shadow": true,
-   "slot": "2026-12-16T04",
-   "started": "2026-12-16T05:52:55Z",
-   "status": "succeeded",
-   "verified": "version list and every probe read"
-  },
   {
    "attempt": 1,
    "commit": "6cf834a044b9",
@@ -2215,8 +2167,42 @@
    "started": "2026-12-21T04:36:57Z",
    "status": "changed",
    "verified": "version list and every probe read"
+  },
+  {
+   "attempt": 1,
+   "commit": "e233c9eaa851",
+   "duration_ms": 221,
+   "error": null,
+   "events": [],
+   "evidence": {
+    "changes": [],
+    "found": [],
+    "newest": "3.1",
+    "patch": "3.1.0",
+    "probes": 0,
+    "requests": 2,
+    "unknown": [],
+    "versions": [
+     "1",
+     "1.2",
+     "3.0",
+     "3.1"
+    ]
+   },
+   "finished": "2026-12-21T06:11:41Z",
+   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
+   "intervention": false,
+   "job": "gamefiles",
+   "partial": false,
+   "retries": 0,
+   "run_id": "gamefiles:2026-12-21T06:1",
+   "shadow": true,
+   "slot": "2026-12-21T06",
+   "started": "2026-12-21T06:11:40Z",
+   "status": "succeeded",
+   "verified": "version list and every probe read"
   }
  ],
  "schema": 1,
- "updated": "2026-12-21T04:37:04Z"
+ "updated": "2026-12-21T06:11:41Z"
 }
