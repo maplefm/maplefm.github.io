@@ -53,6 +53,35 @@ def gh(path, method="GET", body=None):
         return 0, {}
 
 
+LEDGER_JOB_SINCE = "2026-12-21T00:00:00Z"   # the "Ledger vs backup" job (PR for finding L) runs in every scan vault run from then on
+
+
+def ledger_vs_backup(gh, last=None):
+    """Finding L (Cycle 8): the scan vault's "Ledger vs backup" job is continue-on-error (a ledger problem never turns
+    the backup red), so its own result is read here: (ok, detail). Its failed step names what went wrong: "Ledger and
+    backup disagree" or "Comparison not done". A run with no such job, or a job that was skipped or cancelled, is not a
+    pass. When GitHub doesn't answer, the last known result is kept (last: the previous status's check), never a pass."""
+    def unknown():
+        return (bool(last.get("ok")), (last.get("detail") or "") + " (GitHub didn't answer; last known)") if last else (False, "GitHub didn't answer; not read yet")
+    s, rr = gh("/actions/workflows/scanvault.yml/runs?per_page=5&exclude_pull_requests=true")
+    if s != 200: return unknown()
+    done = [r for r in (rr.get("workflow_runs") or []) if r.get("status") == "completed" and r.get("event") != "pull_request"]
+    if not done: return False, "no finished scan vault run"
+    run = done[0]
+    when = str(run.get("created_at") or "")[:16].replace("T", " ") + " UTC"
+    s, jj = gh(f"/actions/runs/{run['id']}/jobs?per_page=20")
+    if s != 200: return unknown()
+    job = next((j for j in (jj.get("jobs") or []) if j.get("name") == "Ledger vs backup"), None)
+    if job is None:
+        if str(run.get("created_at") or "") < LEDGER_JOB_SINCE:    # runs from before the job existed (no alert on rollout)
+            return True, f"no comparison yet: the scan vault run of {when} predates the comparison job"
+        return False, f"the scan vault run of {when} did not compare the ledger with the backup"
+    if job.get("conclusion") == "success": return True, f"agree (scan vault run of {when})"
+    failed = [st.get("name") for st in (job.get("steps") or []) if st.get("conclusion") == "failure"]
+    what = "; ".join(failed) if failed else f"comparison {job.get('conclusion') or job.get('status')}"
+    return False, f"{what} (scan vault run of {when}; counts in that run's annotation)"
+
+
 checks, repairs = [], []
 
 
@@ -180,12 +209,17 @@ except Exception:
 
 # 2d. Real visitors: crashes (a phone browser closing the page) and script errors reported by the board itself in the
 # last 15 minutes. Two different visitors crashing, or three hitting the same script error, is an outage.
+# Cycle 8 (finding N): the board tells a confirmed crash (the same tab came back to a visit that died: phone, desktop)
+# from an unconfirmed one (another tab found it: a crash, or a tab closed while the page was busy, which Chromium
+# can't tell the page; key "<dev>-unconfirmed"). Confirmed crashes keep the two-visitor rule; unconfirmed ones are
+# always shown and turn the check red at three, so a pattern of them is never missed.
 st, body, ms = get("https://api.maplefm.gg/public/beacons?m=15")
 try:
     bj = json.loads(body); cr = bj.get("crash") or {}; bo = bj.get("boot") or {}; ers = bj.get("errs") or []
-    ncr = sum(cr.values()); top = ers[0] if ers else None
-    ok = ncr < 2 and not (top and top.get("u", 0) >= 3)
-    det = f"{sum(bo.values())} visits, {ncr} crashed" + (f" ({', '.join(f'{v} {k}' for k, v in cr.items())})" if ncr else "") + (f"; script error on {top['u']} {top['dev']}: {top['msg']}" if top and top.get("u", 0) >= 3 else "")
+    unc = {k: v for k, v in cr.items() if k.endswith("-unconfirmed")}; con = {k: v for k, v in cr.items() if k not in unc}
+    ncr = sum(con.values()); nun = sum(unc.values()); top = ers[0] if ers else None
+    ok = ncr < 2 and nun < 3 and not (top and top.get("u", 0) >= 3)
+    det = f"{sum(bo.values())} visits, {ncr} crashed" + (f" ({', '.join(f'{v} {k}' for k, v in con.items())})" if ncr else "") + (f"; {nun} unconfirmed ({', '.join(f'{v} {k[:-12]}' for k, v in unc.items())}: a crash or a tab closed while busy)" if nun else "") + (f"; script error on {top['u']} {top['dev']}: {top['msg']}" if top and top.get("u", 0) >= 3 else "")
     check("Visitors' browsers", ok, det, ms)
 except Exception:
     check("Visitors' browsers", True, f"no beacon counts (status {st})", ms)
@@ -340,6 +374,14 @@ if TOKEN:
     check("Jobs on schedule", not late, ("all ran on time" if not late else "late: " + "; ".join(late))
           + (f" (GitHub didn't answer for {len(unread)} jobs, checked next run)" if unread else ""))
 
+    # 4c. The sales ledger against the backup (Finding L, Cycle 8): read from its own job, not the run's colour
+    try:
+        _last = next((c for c in json.load(open(OUT)).get("checks", []) if c.get("name") == "Ledger vs backup"), None)
+    except Exception:
+        _last = None
+    _ok, _detail = ledger_vs_backup(gh, _last)
+    check("Ledger vs backup", _ok, _detail)
+
     def running(wf_name):
         return any(r["name"] == wf_name and r["status"] in ("queued", "in_progress", "waiting", "pending") for r in runs)
 
@@ -352,24 +394,40 @@ if TOKEN:
     if any(c["fix"] == "itempages" and not c["ok"] for c in checks) and not running("Item pages"):
         dispatch("itempages.yml", "rebuilt the item pages")
 
-# 5. Status, plus a short incident history so the Worker and the daily check-up can see what happened
-failing = sorted(c["name"] for c in checks if not c["ok"])
+# 4d. QA outcome watch (Cycle 8, tools/qawatch.py), REPORT ONLY: report-only steps that failed inside a green run, and
+# QA schedules that stopped starting. Kept under "qa", never in "failing", so it sends no DM and repairs nothing.
 try:
     old = json.load(open(OUT))
 except Exception:
     old = {}
+qa, qa_loud = old.get("qa") or [], []
+if TOKEN:
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import qawatch
+        qa, qa_loud = qawatch.run(lambda path: gh(path), NOW, old.get("qa"))
+    except ImportError:
+        pass    # not copied next to this file (older workflow): nothing to watch
+    except Exception as e:
+        qa, qa_loud = [{"key": "qawatch", "name": "QA outcome watch", "ok": None, "detail": "could not run: " + type(e).__name__}], []
+
+# 5. Status, plus a short incident history so the Worker and the daily check-up can see what happened
+failing = sorted(c["name"] for c in checks if not c["ok"])
 hist = old.get("history", [])
 if failing != old.get("failing", []) or repairs:
     hist.append({"at": int(NOW), "failing": failing, "repairs": repairs})
 beat = old.get("beat", 0)
 # Dec 15 2026: the status is published about once an hour even when nothing changed (it was every 6 hours). Without it
 # nobody outside this job could tell "ran and found nothing new" from "did not run" for up to 6 hours.
-changed = failing != old.get("failing", []) or bool(repairs) or NOW - beat > 55 * 60
+changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or NOW - beat > 55 * 60
 out = {"at": int(NOW), "ok": not failing, "failing": failing, "checks": checks, "repairs": repairs, "history": hist[-60:],
-       "beat": int(NOW) if changed else beat}
+       "beat": int(NOW) if changed else beat, "qa": qa}
 json.dump(out, open(OUT, "w"), indent=1, ensure_ascii=False)
 if changed:
     open("/tmp/wd_changed", "w").write("1")
 print(("OK" if not failing else "FAILING: " + ", ".join(failing)) + (" | repairs: " + "; ".join(r["what"] for r in repairs) if repairs else ""))
 for c in checks:
     print(("  ok  " if c["ok"] else "  BAD ") + c["name"] + ": " + log_detail(c))
+for q in qa:    # report only: printed when new, changed or back, so the log is not the same note every 15 minutes
+    if q.get("key") in qa_loud:
+        print(("  qa ok  " if q.get("ok") else "  qa ??  " if q.get("ok") is None else "  QA (report only) ") + q.get("name", "") + ": " + str(q.get("detail") or ""))

@@ -123,6 +123,10 @@ P = load(os.path.join(ROOT, "tools", "pulse.py"), "pulse_t")
 pd = os.path.join(tmp, "pd"); os.makedirs(pd)
 json.dump([{"src": "stream-chat", "by": "StreamA", "rows": [dict(post("chewys"), t=now)]}, {"src": "stream-shop", "by": "StreamA", "rows": [{"s": "Shopper", "i": "Elixir", "p": 600, "q": 1, "t": now, "r": "FM3", "c": 2}]}], open(os.path.join(pd, "streams.json"), "w"))
 json.dump([], open(os.path.join(pd, "inbox.json"), "w"))
+# the made-up channel is placed in Windia (tools/streamworld.py): an unplaced stream row counts for no world
+SW = load(os.path.join(ROOT, "tools", "streamworld.py"), "streamworld_t")
+json.dump({"v": 2, "at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()), "wh": [SW.public_key("StreamA")], "zh": [], "pw": [], "px": []},
+          open(os.path.join(pd, "stream-worlds-public.json"), "w"))
 ok("pulse: a smega is no shop", [x[3] for x in P.rows(pd)] == ["shopper"], list(P.rows(pd)))
 I = load(os.path.join(ROOT, "tools", "inbox.py"), "inbox_t")
 c = I.clean_row({"s": "chewys", "i": "Mushmom Spore", "p": 150000, "q": 1, "t": now, "mg": "sm", "c": 7}, now)
@@ -176,6 +180,9 @@ if "--board" in sys.argv:
     docs.append({"at": at, "src": "watcher-chat", "who": "Alpha", "inbox": "alph", "day": day, "u": now, "rows": chat + [sm]})
     json.dump(docs, open(os.path.join(live, "data", "inbox.json"), "w"))
     json.dump([{"at": at, "src": "stream-chat", "by": "StreamA", "rows": [sm]}, {"at": at, "src": "stream-chat", "by": "StreamB", "rows": [dict(sm, ns=1)]}], open(os.path.join(live, "data", "streams.json"), "w"))
+    # both made-up channels are placed in Windia; an unplaced stream row counts for no world (tools/streamworld.py)
+    json.dump({"v": 2, "at": at, "wh": [SW.public_key("StreamA"), SW.public_key("StreamB")], "zh": [], "pw": [], "px": []},
+              open(os.path.join(live, "data", "stream-worlds-public.json"), "w"))
     if os.environ.get("MEGA_LIVE_OUT"): shutil.copytree(live, os.environ["MEGA_LIVE_OUT"], dirs_exist_ok=True)   # for looking at it by hand
     out = os.path.join(tmp, "out", "summary.json"); os.makedirs(os.path.dirname(out))
     env = dict(os.environ, SNAP_OUT=os.path.join(tmp, "snap.json"))

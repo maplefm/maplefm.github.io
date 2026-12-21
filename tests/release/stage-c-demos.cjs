@@ -50,10 +50,23 @@ const DRAW = async (c) => {
     await p.waitForFunction(() => document.querySelector(".eqv .eq-vt"), null, { timeout: 20000 });
     return (pages[key] = p);
   }
+  // a page opened moments ago can still redraw its card (#ip) once, which takes the demo host with it: the picture is
+  // then drawn again on the settled page (at most 3 tries). Checks use the draw that was pictured. (Dec 20 2026: the
+  // first tablet picture crashed this way twice on main b5d73e56958; a crash is never a pass.)
   async function draw(c, view, world, shot) {
-    const p = await pg(view || "desktop", world || "windia"), r = await p.evaluate(DRAW, c);
-    if (SHOTS && shot) await (await p.$("#demo-host")).screenshot({ path: path.join(SHOTS, shot + ".png") });
-    return r;
+    const p = await pg(view || "desktop", world || "windia");
+    for (let k = 0; ; k++) {
+      const r = await p.evaluate(DRAW, c);
+      if (!(SHOTS && shot)) return r;
+      try {
+        const h = await p.$("#demo-host"); if (!h) throw new Error("demo host not attached");
+        await h.screenshot({ path: path.join(SHOTS, shot + ".png") });
+        return r;
+      } catch (e) {
+        if (k >= 2 || !/not attached/i.test(String(e && e.message))) throw e;
+        await p.waitForTimeout(1500);
+      }
+    }
   }
   const row = (r, v) => r.rows.find((x) => x.v === String(v)) || null;
 
