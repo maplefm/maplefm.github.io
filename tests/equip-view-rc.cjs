@@ -139,6 +139,10 @@ function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, 
         short: lists.filter((r) => /^Versions with \d+ ATT, each priced on its own:$/.test(r.querySelector(".eq-ln").textContent)).length, lists: lists.length }; });
     await p.click(".eqv .eq-more"); await p.waitForTimeout(300);
     const b = await p.evaluate(() => document.querySelectorAll(".eqv .eq-ct tbody tr").length);
+    // QA-004: an equipment listing's stat tag ("9 ATT") in Where to buy is fully shown on a phone, never cut off
+    const tg = await p.evaluate(() => [...document.querySelectorAll("#ip .list .li")].slice(0, 15).map((li) => { const b = li.querySelector(".lshop > b"), t = li.querySelector(".lgt"); if (!b || !t) return null;
+      const br = b.getBoundingClientRect(), tr = t.getBoundingClientRect(); return { t: t.textContent, cut: b.scrollWidth > b.clientWidth + 1 && getComputedStyle(b).overflow !== "visible", out: tr.right > Math.min(innerWidth, li.getBoundingClientRect().right) + 1 }; }).filter(Boolean));
+    ok("phone listing-stat-tags-shown", tg.length >= 5 && tg.every((x) => !x.cut && !x.out && /^(\d+ [A-Za-z. ]+|[A-Za-z. ]+ not read)$/.test(x.t)), JSON.stringify(tg.slice(0, 6)));
     ok("phone starts-short", a.copies === 8 && /^Show 20 more \(\d+ not shown yet\)$/.test(a.more) && b === 28 && a.longest <= 2 && a.lists > 1 && a.full === 1 && a.short === a.lists - 1, JSON.stringify({ a, b }));
     await p.close();
     const d = await card(open, "Work Gloves", "desktop", "");
