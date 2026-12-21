@@ -76,15 +76,15 @@ jobs:
   # Stream preservation (Development Cycle 8, section 5; tools/streamvault.py). Every distinct row the stream reader
   # published to the archive (data/streams.json), encrypted in R2 under archive/streams/, versioned like the sightings
   # copy. Until now the archive's git history was the only copy of about 90% of stream observations.
-  # OFF until the owner approves switching it on: set SCANVAULT_STREAMS to "1". The first runs work through the history
-  # from Oct 15 in chunks of 4,000 publishes (about 12,400 in all, about 10 minutes a chunk), then about 200 a night.
+  # ON since the owner's approval (Dec 21 2026, Cycle 8 item 2). Off switch: set SCANVAULT_STREAMS to "0". The first runs
+  # work through the history from Oct 14 in chunks of 3,000 publishes (12,260 in all), then about 180 a night.
   # A failure fails this run, so the watchdog shows it like a failed backup.
   streams:
     name: Stream copy
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      SCANVAULT_STREAMS: "0"
+      SCANVAULT_STREAMS: "1"
     steps:
       - uses: actions/checkout@v4
         if: ${{ env.SCANVAULT_STREAMS == '1' }}
@@ -113,7 +113,7 @@ jobs:
   # Daily market accounting (Development Cycle 8, section 5; tools/accounting.py): collected, retained, rejected,
   # quarantined and used, per source, world and day, for the last 3 finished days. Counts only, private record in R2
   # (archive/accounting/<day>.json). Report-only: it changes nothing and never fails the backup run.
-  # OFF until the owner approves switching it on: set SCANVAULT_ACCOUNTING to "1".
+  # ON since the owner's approval (Dec 21 2026, Cycle 8 item 2). Off switch: set SCANVAULT_ACCOUNTING to "0".
   accounting:
     name: Market accounting
     needs: [save, streams]
@@ -122,7 +122,7 @@ jobs:
     timeout-minutes: 30
     continue-on-error: true
     env:
-      SCANVAULT_ACCOUNTING: "0"
+      SCANVAULT_ACCOUNTING: "1"
     steps:
       - uses: actions/checkout@v4
         if: ${{ env.SCANVAULT_ACCOUNTING == '1' }}

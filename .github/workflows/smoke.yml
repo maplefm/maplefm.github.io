@@ -76,6 +76,10 @@ jobs:
           QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs
           python3 tests/watchdog-page-retry.py
           python3 tests/watchdog-ledger-compare.py
+      # Cycle 8 (Dec 20 2026): the watchdog's QA outcome watch (tools/qawatch.py, report only) finds report-only steps
+      # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
+      - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
+        run: python3 tests/qawatch.py
       # Dec 18 2026: a character who has left Maple Island never gets an island map (ranking, static pages, quest route,
       # build guides, every sort on the training tab); a Beginner still there gets island maps only. Uses /tmp/world.json
       # from the step above. The fault run plants 4 breaks in a copy of the engine and each must be caught by name.

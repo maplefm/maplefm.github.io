@@ -31,7 +31,7 @@ Each is a discrepancy, both directions alike, unless it is still in flight:
 Every backup copy from the day on is read, so a sighting uploaded days late is found in whichever copy holds it.
 A world and day listed in compare-exceptions.json with these exact counts is "explained" (any other count is not).
 """
-import datetime, gzip, json, os, sys, time
+import collections, datetime, gzip, json, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -265,7 +265,9 @@ def report(result, rows, problems, days, before, start):
     lines += ["NOT COMPARED: " + p for p in problems]
     bad = [r for r in rows if r["state"] not in OK_STATES]
     span = "%s to %s" % (days[0], days[-1]) if days else "no day"
-    summary = {"reconciled": "%d world-days agree (%s)" % (len(rows), span),
+    by = collections.Counter(r["state"] for r in rows)
+    ok_parts = ["%d agree" % by["reconciled"]] + ["%d %s" % (by[k], k) for k in ("pending", "explained") if by[k]]
+    summary = {"reconciled": "%s of %d world-days (%s)" % (", ".join(ok_parts), len(rows), span),
                "discrepancy": "%d of %d world-days disagree (%s): %s" % (len(bad), len(rows), span, "; ".join(
                    "%s %s %s" % (r["world"], r["day"], r["why"]) for r in bad)),
                "not_compared": "the comparison was not done (%s): %s" % (span, "; ".join(problems))}[result][:500]
