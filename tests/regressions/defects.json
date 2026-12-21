@@ -127,9 +127,10 @@
   "description": "One seller's three sales gave a 'sold' middle price in the JS view while the Python engine withheld it.",
   "where": "assets/equip-evidence.js vs tools/equipprice",
   "test": "tools/equipprice/tests/test_vectors.py",
-  "test_on_main": false,
+  "test_on_main": true,
   "pr": 960,
-  "status": "guarded in PR 960"
+  "status": "guarded on main",
+  "note": "Dec 21 2026: the engine tests now run in smoke.yml (they ran in no workflow before)."
  },
  {
   "id": "C6-C",
@@ -137,9 +138,10 @@
   "description": "A sale with no seller identity counted as a second independent seller.",
   "where": "tools/equipprice engine, assets/equip-evidence.js",
   "test": "tools/equipprice/tests/test_vectors.py",
-  "test_on_main": false,
+  "test_on_main": true,
   "pr": 960,
-  "status": "guarded in PR 960"
+  "status": "guarded on main",
+  "note": "Dec 21 2026: the engine tests now run in smoke.yml (they ran in no workflow before)."
  },
  {
   "id": "C6-D",
@@ -158,9 +160,10 @@
   "description": "Future-dated sales accepted into current prices; negative quantity gave a negative estimate (and other invalid inputs).",
   "where": "tools/equipprice engine",
   "test": "tools/equipprice/tests/test_engine.py",
-  "test_on_main": false,
+  "test_on_main": true,
   "pr": 960,
-  "status": "guarded in PR 960"
+  "status": "guarded on main",
+  "note": "Dec 21 2026: the engine tests now run in smoke.yml (they ran in no workflow before)."
  },
  {
   "id": "C6-F",
@@ -200,9 +203,10 @@
   "description": "Python engine and site copy normalised seller names differently (e.g. sharp s vs SS, control characters): 12 of 400 random cases disagreed.",
   "where": "tools/equipprice, assets/equip-evidence.js",
   "test": "tools/equipprice/tests/vectors.cjs",
-  "test_on_main": false,
+  "test_on_main": true,
   "pr": 960,
-  "status": "guarded in PR 960"
+  "status": "guarded on main",
+  "note": "Dec 21 2026: the engine tests now run in smoke.yml (they ran in no workflow before)."
  },
  {
   "id": "C6-K23",
@@ -471,5 +475,15 @@
   "status": "guarded in this fix's PR",
   "id": "C8-LABELS-UNCALIBRATED",
   "description": "Nothing measured whether a price label still earns its word. Thread 07 found on Dec 21 that 'Verified' on equipment copies was right 38.7% of the time against 60.6% for 'Watched', and that fixed thresholds drift after patches. tools/labelcalib.py now scores each non-equipment label against the next day's middle sale every 15 pump passes, per world, and the private integrity report warns when a label falls under its floor (Verified 80%, Watched 60%, Lead 40% within 25%), when Verified scores under Watched, or when the calibration stops running."
+ },
+ {
+  "id": "C8-O-ENGINE",
+  "cycle": 8,
+  "description": "Reviewer finding O, exact-stat engine side: tools/equipprice/engine.py dedupe() keyed listings on (item, seller, price, stats, first seen, slots) without the watcher's copy number _o, so identical copies in one shop first seen together counted as one listing and two sold copies as one sale (the site copy assets/equip-evidence.js had the same key). Found by thread 01's pipeline audit; the engine is observational, so nothing public was wrong.",
+  "where": "tools/equipprice/engine.py normalize()/dedupe(), assets/equip-evidence.js",
+  "test": "tools/equipprice/tests/test_vectors.py",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
  }
 ]

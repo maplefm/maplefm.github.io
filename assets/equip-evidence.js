@@ -80,8 +80,9 @@
     if ("UP" in x && up === null) bad.push("UP");
     var nStats = Object.keys(stats).length, read = nStats > 0 || slots !== null;
     var t = int(r.t, RULES.min_time, Math.pow(2, 40));
+    // finding O: identical copies in one shop are numbered (_o 0, 1, 2...); each is its own listing (engine.py mirror)
     var rec = { item: r.i, u: p / q, sold: r.so === true, t: t, fs: int(r.fs, RULES.min_time, Math.pow(2, 40)) || t,
-                seller: normSeller(r.s), read: read, stats: read ? stats : null, slots: read ? slots : null,
+                copy: int(r._o, 0, 999) || 0, seller: normSeller(r.s), read: read, stats: read ? stats : null, slots: read ? slots : null,
                 up: read ? up : null, bad: bad.sort() };
     rec.full = !!(read && nStats && slots !== null && !bad.length);
     if (read) {
@@ -94,7 +95,7 @@
   function dedupe(recs) {
     var out = {}, order = [];
     recs.forEach(function (r) {
-      var k = JSON.stringify([r.item, r.seller, r.u, sortedStats(r.stats), r.fs, r.slots]);
+      var k = JSON.stringify([r.item, r.seller, r.u, sortedStats(r.stats), r.fs, r.slots, r.copy || 0]);
       var o = out[k];
       if (!o) { out[k] = Object.assign({}, r); order.push(k); }
       else { o.sold = o.sold || r.sold; o.t = Math.max(o.t, r.t); }
