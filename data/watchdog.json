@@ -1,5 +1,5 @@
 {
- "at": 1797857185,
+ "at": 1797860892,
  "ok": false,
  "failing": [
   "Scanner health"
@@ -9,28 +9,28 @@
    "name": "Price board",
    "ok": true,
    "detail": "loads",
-   "ms": 174,
+   "ms": 151,
    "fix": null
   },
   {
    "name": "For streamers",
    "ok": true,
    "detail": "loads",
-   "ms": 111,
+   "ms": 147,
    "fix": null
   },
   {
    "name": "How it works",
    "ok": true,
    "detail": "loads",
-   "ms": 144,
+   "ms": 114,
    "fix": null
   },
   {
    "name": "Quest log",
    "ok": true,
    "detail": "loads",
-   "ms": 209,
+   "ms": 158,
    "fix": null
   },
   {
@@ -44,84 +44,84 @@
    "name": "Maps and training",
    "ok": true,
    "detail": "loads",
-   "ms": 151,
+   "ms": 179,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "loads",
-   "ms": 133,
+   "ms": 114,
    "fix": null
   },
   {
    "name": "Shops",
    "ok": true,
    "detail": "loads",
-   "ms": 299,
+   "ms": 147,
    "fix": null
   },
   {
    "name": "Training guide",
    "ok": true,
    "detail": "loads",
-   "ms": 98,
+   "ms": 113,
    "fix": null
   },
   {
    "name": "Quest page",
    "ok": true,
    "detail": "loads",
-   "ms": 236,
+   "ms": 124,
    "fix": null
   },
   {
    "name": "Training level page",
    "ok": true,
    "detail": "loads",
-   "ms": 161,
+   "ms": 151,
    "fix": null
   },
   {
    "name": "Map page",
    "ok": true,
    "detail": "loads",
-   "ms": 135,
+   "ms": 172,
    "fix": null
   },
   {
    "name": "Weekly recap",
    "ok": true,
    "detail": "loads",
-   "ms": 137,
+   "ms": 107,
    "fix": null
   },
   {
    "name": "Item list",
    "ok": true,
    "detail": "loads",
-   "ms": 197,
+   "ms": 247,
    "fix": null
   },
   {
    "name": "Item page",
    "ok": true,
    "detail": "loads",
-   "ms": 119,
+   "ms": 210,
    "fix": null
   },
   {
    "name": "Sitemap",
    "ok": true,
    "detail": "loads",
-   "ms": 187,
+   "ms": 92,
    "fix": null
   },
   {
    "name": "Partner link",
    "ok": true,
    "detail": "loads",
-   "ms": 268,
+   "ms": 114,
    "fix": null
   },
   {
@@ -134,36 +134,36 @@
   {
    "name": "!price (api.maplefm.gg)",
    "ok": true,
-   "detail": "Work Gloves: clean 1,613 to 2,000 (70 sold) · clean +1 Crit Rate 1.15M to 1.3M (33 sold) ·",
-   "ms": 870,
+   "detail": "Work Gloves: clean 1,675 to 2,000 (75 sold) · clean +1 Crit Rate 1.15M to 1.3M (35 sold) ·",
+   "ms": 3006,
    "fix": null
   },
   {
    "name": "Server-built board",
    "ok": true,
    "detail": "uploaded 2 min ago",
-   "ms": 121,
+   "ms": 118,
    "fix": null
   },
   {
    "name": "Discord feeds",
    "ok": true,
-   "detail": "both worlds set up, role sync 29 min ago, no feed errors",
-   "ms": 722,
+   "detail": "both worlds set up, role sync 31 min ago, no feed errors",
+   "ms": 184,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
-   "detail": "18 open listings, #selling synced 1 min ago",
-   "ms": 226,
+   "detail": "18 open listings, #selling synced 3 min ago",
+   "ms": 877,
    "fix": null
   },
   {
    "name": "Visitors' browsers",
    "ok": true,
-   "detail": "4 visits, 0 crashed",
-   "ms": 265,
+   "detail": "6 visits, 0 crashed",
+   "ms": 1112,
    "fix": null
   },
   {
@@ -176,7 +176,7 @@
   {
    "name": "Board on a desktop",
    "ok": true,
-   "detail": "loads, card and search work (33s, 98 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (33s, 96 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
@@ -184,21 +184,21 @@
    "name": "Fresh prices",
    "ok": true,
    "detail": "updated 1 min ago",
-   "ms": 99,
+   "ms": 134,
    "fix": null
   },
   {
    "name": "Price data",
    "ok": true,
    "detail": "1910 items",
-   "ms": 209,
+   "ms": 124,
    "fix": null
   },
   {
    "name": "Scanner health",
    "ok": false,
-   "detail": "BWNBUTIHOAL: 87% of equipment rows came in with no stats read in the last 24 hours (221 of 255). Most: Work Gloves 15, Blue Sauna Robe 13, Sai 12, Emerald Earrings 12. Another scanner read 3 of them in full",
-   "ms": 159,
+   "detail": "BWNBUTIHOAL: 87% of equipment rows came in with no stats read in the last 24 hours (221 of 255). Most: Work Gloves 15, Blue Sauna Robe 13, Sai 12, Emerald Earrings 12. Another scanner read 179 of them in full",
+   "ms": 128,
    "fix": null
   },
   {
@@ -725,7 +725,7 @@
    "repairs": []
   }
  ],
- "beat": 1797857185,
+ "beat": 1797860892,
  "qa": [
   {
    "key": "report-only-findings",
@@ -734,7 +734,7 @@
    "detail": "none (method: failed jobs or failure annotations in the latest green run; 11 jobs read)",
    "count": 0,
    "first_seen": 1797821204,
-   "last_seen": 1797857185
+   "last_seen": 1797860892
   },
   {
    "key": "qa-schedules",
@@ -743,15 +743,15 @@
    "detail": "all started in time (method: newest scheduled run per schedule)",
    "count": 0,
    "first_seen": 1797821204,
-   "last_seen": 1797857185
+   "last_seen": 1797860892
   },
   {
    "key": "stream-worlds",
    "name": "Stream worlds file",
    "ok": true,
-   "detail": "written 1.1 h ago; 46 Windia and 3 Zenith channels, 151 entries, all hashes (method: the public file on the live branch: version, hashes only, age)",
+   "detail": "written 0.4 h ago; 46 Windia and 3 Zenith channels, 152 entries, all hashes (method: the public file on the live branch: version, hashes only, age)",
    "first_seen": 1797840557,
-   "last_seen": 1797857185
+   "last_seen": 1797860892
   }
  ]
 }
