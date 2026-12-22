@@ -33,6 +33,8 @@ identity (option B) or the owner's own review (option C) would prove that inside
 Every record says whether an AI or a person did it, and every report prints it. Whether an AI's independent engineering
 review is enough (for routine repairs, say) is the owner's policy, passed as --ai-counts; there is no default. A usability
 test is always a person's. HEAD must be the pull request's own head commit, not GitHub's test merge.
+Every record, an automated-tests one too, names the thread that BUILT the change as --builder (for test results the
+reviewer is e.g. "GitHub Actions"); a record whose builder is missing or equals its reviewer is refused.
 
 STORE is a folder of records, <pr>/<fingerprint>-<kind>.json. Where the records will live once active (a branch of
 the private archive, written only by the reviewing thread) is part of what comes back to the owner.
