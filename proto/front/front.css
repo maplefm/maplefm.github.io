@@ -202,3 +202,33 @@
 .fr:not(.fr-ready) .main > section.window, .fr:not(.fr-ready) #board, .fr:not(.fr-ready) .toplinks { visibility: hidden; }
 .fr .fr-load { position: fixed; z-index: 5; left: 0; right: 0; top: 130px; width: min(1380px, calc(100% - 28px)); margin: 0 auto; display: grid; gap: 10px; } .fr .fr-load i { height: 38px; border-radius: 10px; background: var(--panel2); opacity: .75; }
 .fr .fr-load.bad { top: 30vh; justify-items: center; text-align: center; } .fr .fr-load b { font: 600 20px var(--disp, Outfit), sans-serif; color: var(--ink); } .fr .fr-load p { margin: 0; font-size: 15px; color: var(--muted); max-width: 40ch; }
+
+/* ---- after the blind review ---- */
+.fr[data-front="c"][data-tabnow="prices"] #hov, .fr[data-front="c"] body[data-tab="prices"] #hov { display: none !important; }
+.fr #rows .col-trend .spark polyline { stroke: var(--muted) !important; } .fr #rows .col-trend .spark path { fill: transparent !important; } .fr #rows .col-trend .spark circle { fill: var(--ink) !important; }
+.fr #prices-view thead button { min-height: 32px; } .fr .fn .ft { white-space: nowrap; }
+.fr .fb-shop small.warn { color: var(--ink); font-weight: 600; } .fr .fb-eq h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+.fr details.fr-top { width: min(1080px, calc(100% - 28px)); margin: 18px auto 0; } .fr details.fr-top summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 600 14px var(--body); color: var(--muted); } .fr details.fr-top summary::before { content: "+"; margin-right: 8px; font-size: 18px; } .fr details.fr-top[open] summary::before { content: "–"; } .fr details.fr-top .toplinks { margin: 0; } .fr details.fr-top h2 { display: none; }
+.fr .advbtn.wtxt svg { display: none; } .fr .advbtn .stx { font: 600 13px var(--body); }
+.fr .fa-b h3 small { font: 500 13px var(--body); color: var(--muted); margin-left: 10px; }
+.fr .fa-w { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; font-weight: 500; }
+@media not all and (max-width: 999px) {
+  .fr[data-front="a"] .fa-s { align-items: flex-start; }
+  .fr[data-front="c"] .fhead { gap: 10px; } .fr[data-front="c"] .fhead .fcap { display: block; margin-left: 2px; font-size: 13.5px; } .fr .fa-art.sm { width: 32px; height: 34px; background-size: 512px 34px; animation: none; }
+  .fr .fc-side { position: relative; } .fr .fc-side .fc-deals { flex: 1; } .fr .fc-deals .fr-l { flex: 1; min-height: 0; overflow: hidden; } .fr .fc-deals .fn { font-weight: 500; } .fr .fc-deals .num { font-weight: 600; font-size: 15px; } .fr .fc-deals .good { font-weight: 600; }
+  .fr .fc-peek { position: absolute; inset: 0; z-index: 6; padding: 16px; gap: 14px; background: var(--panel); overflow: hidden; } .fr .fc-peek[hidden] { display: none !important; }
+}
+@media (max-width: 999px) {
+  .fr .fc-strip { padding: 0 !important; gap: 0 !important; overflow: hidden; } .fr .fc-one { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 6px 10px 6px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; } .fr .fc-1 { justify-content: space-between; } .fr .fc-1 .fn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 600; } .fr .fc-1 .num { font-weight: 700; } .fr .fc-2 small { font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fr .fc-2 .good { color: var(--up); font-weight: 700; flex: none; }
+  .fr .fc-all { flex: none; align-self: stretch; width: 62px; border: 0; border-left: 1px solid var(--line2); background: none; color: var(--accent-ink); font: 600 13px/1.25 var(--body); padding: 0; } .fr .fc-all b, .fr .fc-all span { display: block; }
+  .fr .fc-note { display: flex; justify-content: space-between; margin: 0; padding: 0 14px 6px; font: 500 13px/1.3 var(--body); color: var(--muted); } .fr body:not([data-tab="prices"]) .fc-note { display: none; }
+  .fr[data-front="b"] .fb-bar .fcap { text-align: left !important; font-size: 12.5px; padding: 0 4px !important; margin: 0 !important; } .fr .selpill[hidden] { display: none !important; }
+  .fr .advbtn.wtxt { width: auto !important; padding: 0 8px !important; } .fr .hero.v2 .hsearch .search input { padding-right: 58px !important; }
+  .fr .fa-b h3 small { display: block; margin: 2px 0 0; }
+}
+@media (max-width: 999px) { .fr .fa-tile .fa-p { flex-wrap: wrap !important; row-gap: 0 !important; } }
+@media (max-width: 380px) { .fr .hero.v2 .hsearch .search input { padding-left: 32px !important; padding-right: 48px !important; } .fr:not([data-front="a"]) .advbtn.wtxt { padding: 0 6px !important; } .fr .fc-all { width: 54px; } .fr .fc-one { gap: 8px; padding: 6px 8px 6px 6px; } .fr .fc-2 { gap: 5px !important; } .fr .fc-2 small { font-size: 12.5px; letter-spacing: -.01em; } }
+@media (min-width: 560px) and (max-width: 999px) { .fr[data-front="b"] .fb-bar select { width: auto !important; min-width: 116px !important; flex: 0 0 auto !important; } .fr[data-front="b"] .fb-bar .fsort select { min-width: 136px !important; } }
+@media (min-width: 700px) and (max-width: 999px) { .fr .fa-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+.fr .fc-deals .fr-l small { white-space: normal; }
+.fr #side.window:not(.open):not(.on) { box-shadow: none; }
