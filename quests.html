@@ -215,18 +215,39 @@ img.px{image-rendering:pixelated;object-fit:contain}
   function mobHref(n) { var m = PLAY.mob[n]; return m ? "/monster/" + m[0] + "/" : ""; }
 
   // ---- my log: this browser, plus the Discord account when signed in. Level and class are shared with Training.
-  var LOG = { done: {}, doing: {}, level: 0 }; try { var s0 = JSON.parse(localStorage.getItem("fm-qlog") || "null"); if (s0) LOG = s0; } catch (e) {}
-  LOG.done = LOG.done || {}; LOG.doing = LOG.doing || {};
+  // LOG.wait holds every mark the account hasn't confirmed yet ("done", "doing" or null, plus the level), so a save that
+  // fails, or a page closed too soon, is sent again. LOG.acct says whose account this log was last matched with.
+  var LOG = {};
+  function readLog() {
+    var s0 = null; try { s0 = JSON.parse(localStorage.getItem("fm-qlog") || "null"); } catch (e) {}
+    LOG = s0 || {}; LOG.done = LOG.done || {}; LOG.doing = LOG.doing || {}; LOG.level = LOG.level || 0; LOG.wait = LOG.wait || {};
+  }
+  readLog();
   try { var pl = JSON.parse(localStorage.getItem("fm-play") || "null"); if (pl) { if (!LOG.level && pl.lv) LOG.level = pl.lv; if (!LOG.fam && pl.fam) LOG.fam = pl.fam; } } catch (e) {}
   var CHECK = {}; try { CHECK = JSON.parse(localStorage.getItem("fm-qcheck") || "{}") || {}; } catch (e) {}
-  var SIGNED = false;
-  function saveLocal() { try { localStorage.setItem("fm-qlog", JSON.stringify(LOG)); localStorage.setItem("fm-play", JSON.stringify({ lv: LOG.level || 0, fam: LOG.fam || 0 })); } catch (e) {} }
+  var SIGNED = false, KEPT = true, SENDING = false, FAILED = 0, AGAIN = 0;
+  function saveLocal() { var k = true; try { localStorage.setItem("fm-qlog", JSON.stringify(LOG)); localStorage.setItem("fm-play", JSON.stringify({ lv: LOG.level || 0, fam: LOG.fam || 0 })); } catch (e) { k = false; } if (k !== KEPT) { KEPT = k; accountLine(); } }
   function saveCheck() { try { localStorage.setItem("fm-qcheck", JSON.stringify(CHECK)); } catch (e) {} }
+  // another tab of this page saved: go on from what it saved, or the next mark here would undo it
+  window.addEventListener("storage", function (e) { if (e.key === "fm-qlog" && e.newValue) { readLog(); if (LOG.level) $("lv").value = LOG.level; render(); } });
   function push(set, level) {
-    if (!SIGNED) return;
-    var body = {}; if (set) body.set = set; if (level != null) body.level = level;
-    fetch(ACCT + "/me/quests", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(function () {});
+    if (set) { LOG.wait.set = Object.assign(LOG.wait.set || {}, set); } if (level != null) LOG.wait.level = level;
+    saveLocal(); send();
   }
+  // one save at a time, and a mark leaves the waiting list only when the account has said yes to it
+  function send() {
+    clearTimeout(AGAIN); if (!SIGNED || SENDING) return;
+    var w = LOG.wait, names = Object.keys(w.set || {}).slice(0, 300), body = {}; if (!names.length && w.level == null) { if (FAILED) { FAILED = 0; accountLine(); } return; }
+    if (names.length) { body.set = {}; names.forEach(function (n) { body.set[n] = w.set[n]; }); } if (w.level != null) body.level = w.level;
+    SENDING = true;
+    fetch(ACCT + "/me/quests", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) {
+      if (r.status === 401) { SIGNED = false; SENDING = false; accountLine(); return; }
+      if (!r.ok) throw new Error(r.status);
+      var left = LOG.wait; names.forEach(function (n) { if (left.set && left.set[n] === body.set[n]) delete left.set[n]; }); if (left.level === body.level) delete left.level;
+      SENDING = false; if (FAILED) { FAILED = 0; accountLine(); } saveLocal(); send();
+    }).catch(function () { SENDING = false; FAILED++; accountLine(); AGAIN = setTimeout(send, Math.min(300, 5 * Math.pow(3, FAILED - 1)) * 1000); });
+  }
+  window.addEventListener("online", send);
   function setState(name, st) {
     delete LOG.done[name]; delete LOG.doing[name];
     if (st === "done") LOG.done[name] = Date.now(); else if (st === "doing") LOG.doing[name] = Date.now();
@@ -559,13 +580,15 @@ img.px{image-rendering:pixelated;object-fit:contain}
       var a = el("a", null, "classicrank.com"); a.href = "https://classicrank.com/user/" + encodeURIComponent(d.name); a.target = "_blank"; a.rel = "noopener"; s.appendChild(a);
       var fam = { Warrior: 1, Magician: 2, Bowman: 3, Thief: 4, Pirate: 5 }[d.family] || 0; if (fam && LOG.fam !== fam) { LOG.fam = fam; $("cls").value = fam; saveLocal(); render(); }
       if (HANDLV || LOG.level === d.level) return;
-      LOG.level = d.level; $("lv").value = d.level; saveLocal(); if (SIGNED) push(null, d.level); render();
+      LOG.level = d.level; $("lv").value = d.level; push(null, d.level); render();
     }).catch(function () {});
   }
   $("ign").addEventListener("change", function () { pullLevel(this.value); });
   function accountLine() {
     var a = $("acct"); a.textContent = "";
-    if (SIGNED) a.appendChild(document.createTextNode("Synced to your Discord account."));
+    if (SIGNED && FAILED) a.appendChild(document.createTextNode((KEPT ? "Saved on this device. " : "") + "Not on your Discord account yet, trying again."));
+    else if (SIGNED) a.appendChild(document.createTextNode("Synced to your Discord account."));
+    else if (!KEPT) a.appendChild(document.createTextNode("This browser's storage is full, so new marks aren't saved."));
     else { a.appendChild(document.createTextNode("Saved on this device. ")); var l = el("a", "lk", "Sign in with Discord"); l.href = ACCT + "/login?back=quests"; a.appendChild(l); a.appendChild(document.createTextNode(" to keep it everywhere.")); }
   }
   $("lv").addEventListener("change", function () { HANDLV = true; var v = Math.max(0, Math.min(250, parseInt(this.value, 10) || 0)); LOG.level = v; saveLocal(); push(null, v); render(); });
@@ -613,12 +636,19 @@ img.px{image-rendering:pixelated;object-fit:contain}
     var a = res[2];
     if (a && a.signedIn) {
       SIGNED = true;
-      // merge: anything marked in this browser but not on the account goes up once
-      var up = {}; Object.keys(LOG.done).forEach(function (n) { if (!a.done[n]) up[n] = "done"; }); Object.keys(LOG.doing).forEach(function (n) { if (!a.done[n] && !a.doing[n]) up[n] = "doing"; });
-      LOG.done = Object.assign({}, a.done, LOG.done); LOG.doing = Object.assign({}, a.doing); Object.keys(up).forEach(function (n) { if (up[n] === "doing") LOG.doing[n] = Date.now(); });
-      Object.keys(LOG.done).forEach(function (n) { delete LOG.doing[n]; });
-      if (a.level) LOG.level = a.level; else if (LOG.level) push(null, LOG.level);
-      if (Object.keys(up).length) push(up);
+      // a log last matched with someone else's account (a shared computer) is set aside, never sent to this one
+      if (LOG.acct && a.id && LOG.acct !== a.id) { try { localStorage.setItem("fm-qlog-" + LOG.acct, JSON.stringify(LOG)); LOG = JSON.parse(localStorage.getItem("fm-qlog-" + a.id) || "null") || { fam: 0 }; } catch (e) { LOG = {}; } LOG.done = LOG.done || {}; LOG.doing = LOG.doing || {}; LOG.wait = LOG.wait || {}; LOG.level = LOG.level || 0; }
+      var has = Object.keys(a.done).length + Object.keys(a.doing).length, up = LOG.wait.set || {};
+      // first time with this account, or it has never held a log: anything marked here and not there goes up. One that was
+      // emptied on another device has a time on it, and stays empty
+      if (!LOG.acct || (!has && !a.updated)) { up = {}; Object.keys(LOG.done).forEach(function (n) { if (!a.done[n]) up[n] = "done"; }); Object.keys(LOG.doing).forEach(function (n) { if (!a.done[n] && !a.doing[n] && !LOG.done[n]) up[n] = "doing"; }); Object.assign(up, LOG.wait.set || {}); }
+      // the account, with the changes made here that it hasn't confirmed yet on top: a mark taken off on another device stays off
+      var here = LOG.done, nd = Object.assign({}, a.done), ng = Object.assign({}, a.doing);
+      Object.keys(up).forEach(function (n) { delete nd[n]; delete ng[n]; if (up[n] === "done") nd[n] = here[n] || Date.now(); else if (up[n] === "doing") ng[n] = LOG.doing[n] || Date.now(); });
+      Object.keys(nd).forEach(function (n) { delete ng[n]; });
+      LOG.done = nd; LOG.doing = ng; LOG.wait.set = up; if (a.id) LOG.acct = a.id;
+      if (LOG.wait.level == null) { if (a.level) LOG.level = a.level; else if (LOG.level) LOG.wait.level = LOG.level; }
+      send();
       saveLocal();
     }
     addCustoms();
