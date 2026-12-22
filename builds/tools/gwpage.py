@@ -160,7 +160,7 @@ a.mp:hover{border-color:var(--gw-acc)}.mp small{display:block;color:var(--gw-mut
 
 .gw .gw-lv{display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:999px}.gw .gw-lv input{width:auto}
 .lvb{width:40px;height:40px;border-radius:50%;border:0;background:var(--gw-soft);color:var(--gw-acc);font-family:inherit;font-size:1.625rem;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 4px}
-.lvb:hover:not(:disabled){background:var(--gw-fill);color:#fff}.lvb:disabled{color:var(--gw-mute);border-style:dashed;cursor:default}
+.lvb:hover:not(:disabled){background:var(--gw-fill);color:#fff}.lvb:disabled{color:var(--gw-mute);border-style:dashed;cursor:default}.lvl:focus-within{outline:3px solid var(--gw-acc);outline-offset:2px;border-radius:10px}
 .lvl{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.90625rem;color:var(--gw-mute);padding:0 8px;cursor:text}
 .gw #lv{width:2.4ch;font-family:inherit;font-size:1.625rem;font-weight:800;line-height:1.2;color:var(--gw-ink);border:0;border-bottom:2px dashed var(--gw-line);background:transparent;text-align:center;padding:0 2px;-moz-appearance:textfield;appearance:textfield;cursor:text}
 .gw #lv:focus{outline:none;border-bottom-color:var(--gw-acc)}.gw #lv::-webkit-inner-spin-button,.gw #lv::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
