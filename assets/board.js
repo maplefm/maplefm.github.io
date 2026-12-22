@@ -3398,7 +3398,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     return ask * 0.99 < back ? "Another shop is asking " + M(ask).replace(/[\ue000\ue001]/g, "") + ", well under typical, so there is no profit estimate." : low < back ? "Recent sales are well under typical, so there is no profit estimate." : "";
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "5bc3d74b", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "53bbfb9f", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -6716,6 +6716,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // a link to Mega Deals opened by someone without them lands on Best deals and says why, instead of on the price list
   // without a word. Never how many there are, or anything else about them (Dec 22 2026)
   function megaNo() {
+    if (!DEALS_ON) oneTab(true);
     if (!state.wantMega || DEALS_ON) return;
     state.wantMega = false; if (state.tab !== "prices") return;
     var n = $("mega-ask"); n.textContent = "";
@@ -6756,9 +6757,12 @@ function holdNote(seen, post, bits, t, open, rec) {
   // A member unlocks once per browser with the club key: in the menu, or with a link ending #vip=KEY.
   var CLUB_HASH = "8cdec555c8dfc859afffa69776ae1736808738491fbd31cf1bce24f511d0c89b", DEALS_ON = false;
   function clubHash(k) { return crypto.subtle.digest("SHA-256", new TextEncoder().encode("maplefm-club:" + k)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }); }
+  // Deals has one view for most people, and a lone tab is no choice: phones leave the row out. This browser remembers a
+  // member, so the page's head knows before the account answers and the row never pops in or out
+  function oneTab(one) { try { document.documentElement.classList.toggle("onetab", one); if (one) localStorage.removeItem("fm-mem"); else localStorage.setItem("fm-mem", "1"); } catch (e) {} }
   function setClub(on) {
     DEALS_ON = on; document.body.classList.toggle("club", on);
-    $("tab-mega").hidden = !on; if (!on && state.tab === "mega") state.tab = "prices";
+    $("tab-mega").hidden = !on; oneTab(!on); if (!on && state.tab === "mega") state.tab = "prices";
     // the club engine (a full board built from 55 MB of raw listings in a worker) is off: members stay on the server's
     // board with the live lane, which is lighter on phones and batteries and doesn't depend on /data/live?after=
     if (!ENGINE && !on) engineStop();

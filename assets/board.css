@@ -2104,6 +2104,7 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
   .main > section.window > .wtitle { display: none; }
   .tabs { padding: 0 !important; margin: 0; gap: 0 !important; border-bottom: 1px solid var(--line); overflow: visible; } .tabs .hsb, .tabs .hsrail { display: none !important; }
   .tabs button { flex: 1 1 0; min-height: 44px; border-radius: 0 !important; border: 0 !important; background: none !important; font-size: 15px !important; font-weight: 700; color: var(--muted) !important; box-shadow: none !important; }
+  html.onetab body[data-tab="deals"] .tabs { display: none; }   /* a lone tab is no choice (index.html: the head remembers a member, so the row never pops in) */
   .tabs button[aria-selected="true"] { color: var(--ink) !important; box-shadow: inset 0 -3px 0 var(--accent) !important; }
   body:not([data-tab="prices"]) .hrow, body:not([data-tab="prices"]) .life, body:not([data-tab="prices"]) .cards, body:not([data-tab="prices"]) #activity, body:not([data-tab="prices"]) .wrap > .alert, body:not([data-tab="prices"]) .wrap > .ubar { display: none !important; }
   /* the kinds fit in one row, so none is hidden off the side */

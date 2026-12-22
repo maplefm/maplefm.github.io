@@ -172,3 +172,5 @@
 @media (max-width: 760px) { .fr .wrap > .cards.strip { display: grid; grid-template-columns: minmax(0, 1fr); margin: 12px 12px 16px; } .fr body:not([data-tab="prices"]) .wrap > .cards.strip { display: none; } }
 /* big screens: the room at the sides goes to twice as many deals, not to empty margins */
 @media (min-width: 1760px) { .fr .wrap { max-width: 1720px; } .fr body[data-tab="prices"] .wrap { grid-template-columns: minmax(0, 1fr) 740px; } .fr .fdl:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(70px, auto); align-content: start; } .fr .fdl > :is(.fr-wait, .fr-none) { grid-column: 1 / -1; } .fr .fd:nth-child(odd) { border-right: 1px solid var(--line); } }
+.fr.onetab body[data-tab="deals"] .main > section.window > .tabs { display: none; }   /* one view on Deals is no choice, at any width */
+@media (min-width: 1000px) { .fr .tabs button[aria-selected="true"], .fr .seg button[aria-pressed="true"], .fr .ltabs button[aria-selected="true"] { background: var(--fill) !important; border-color: var(--fill) !important; color: var(--on-fill) !important; } }
