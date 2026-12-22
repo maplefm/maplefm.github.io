@@ -7428,10 +7428,10 @@
   // a stat or Advanced is opened, so the board's first load never carries it
   var ADVV = "0817a69d", ADV_P = null;
   // the equipment view: assets/equip-view.js with its evidence rules and registry, fetched the first time an equip opens
-  var EQV = "62ae1ab7", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
+  var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "de37b551", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "fe20b57d", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   function b1Load() {
     if (window.FMEQB) return Promise.resolve(window.FMEQB);
     if (B1_P) return B1_P;
