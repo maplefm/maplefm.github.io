@@ -330,6 +330,11 @@ jobs:
           print("pages missing a canonical link:", bad or "none")
           sys.exit(1 if bad else 0)
           PY
+      - name: Pictures of an inventory, shop or popup are read on the device, never guessed (Dec 22 2026)
+        run: |
+          node tests/inv-read.cjs
+          node tests/inv-merge.cjs
+          python3 tools/invicons.py --check
   market:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
@@ -480,6 +485,8 @@ jobs:
         run: python3 tests/xsurface/xsurface-faults.py
       - name: Price and equipment integrity checks, price-label calibration, planted faults
         run: python3 tests/equip-integrity-faults.py && python3 tests/labelcalib-faults.py
+      - name: Inventory picture reader, planted faults
+        run: node tests/inv-read.cjs --selftest
   stability:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest

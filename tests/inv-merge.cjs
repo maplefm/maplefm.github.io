@@ -1,0 +1,24 @@
+// ItemRead.merge (assets/inv-read.js): several pictures of the same inventory or shop count each item once. Made-up results only.
+globalThis.window = undefined; require("vm").runInThisContext(require("fs").readFileSync(require("path").join(__dirname, "../assets/inv-read.js"), "utf8"));const M=ItemRead.merge;let bad=0;
+const N=["Red Potion","Blue Potion","White Potion","Orange Potion","Lemon","Meat","Steely Throwing-Knives","Arrows for Bows","Mana Elixir","Elixir","Power Elixir","Sap of Ancient Tree"];
+const it=(slot,i,q,o)=>Object.assign({slot,state:"sure",name:N[i],id:2000000+i,choices:[{name:N[i],id:2000000+i}],q,qSure:true,left:null,price:null,per:null,look:i,tab:1,stats:null,slots:null,unread:0},o);
+const bag=(rows,sig)=>({kind:"bag",rows,sig:sig||Math.random()+"",hidden:0});const eq=(id)=>({state:"sure",name:id,id:1002000,choices:[{name:id,id:1002000}],look:id,q:1});
+const pop=(name,stats,sig)=>({kind:"popup",sig:sig||Math.random()+"",rows:[Object.assign(it(null,0,1),eq(name),{slot:null,from:"popup",stats,slots:7,statsSure:true,tab:undefined})]});
+const t=(n,ok,x)=>{if(!ok)bad++;console.log(ok?"ok  ":"FAIL",n,ok?"":JSON.stringify(x))};
+const A=[...Array(30).keys()].map(s=>it(s,s%12,10+s)),full=bag(A,"a");let r;
+r=M([full,bag(A.slice(),"a")]);t("the same picture twice counts once",r.filter(x=>x.dup).length===30);
+r=M([full,bag(A.map(x=>({...x})),"b")]);t("the same inventory in two pictures counts once",r.filter(x=>x.dup).length===30);
+const S=[...Array(30).keys()].map(s=>s<15?{...A[s+15],slot:s}:it(s,(s*7)%12,500+s));r=M([full,bag(S)]);t("scrolled down three rows: 15 repeats, 15 new",r.filter(x=>x.dup).length===15&&r.filter(x=>x.pic===1&&!x.dup).length===15,r.filter(x=>x.dup).length);
+r=M([full,bag([...Array(30).keys()].map(s=>it(s,(s*5+3)%12,900-s)))]);t("two different inventories stay separate",!r.some(x=>x.dup||x.maybeDup),r.filter(x=>x.dup).length);
+r=M([bag([it(0,0,100),it(1,1,100)]),bag([it(0,0,100),it(1,1,100)])]);t("two small look-alike inventories are asked about, not dropped",r.filter(x=>x.maybeDup).length===2&&!r.some(x=>x.dup));
+r=M([bag([it(0,0,100),it(1,1,100),it(2,2,5)]),bag([it(0,0,90),it(1,1,100),it(2,2,5)])]);t("a changed count is not a repeat",!r.some(x=>x.dup));
+r=M([full,bag(A.map(x=>({...x,tab:2})))]);t("another tab is never a repeat",!r.some(x=>x.dup));
+const E=s=>it(s,0,1,{...eq("Work Gloves"),tab:0});r=M([bag([E(0),E(1),it(2,1,3,{tab:0})]),pop("Work Gloves",{ATT:8})]);t("a popup fills one of two gloves and is not counted again",r.filter(x=>x.stats&&!x.dup).length===1&&r.filter(x=>!x.dup).length===3);
+r=M([bag([E(0),E(1)]),pop("Work Gloves",{ATT:8}),pop("Work Gloves",{ATT:10})]);t("two popups fill two gloves",r.filter(x=>!x.dup).map(x=>x.stats&&x.stats.ATT).sort().join()==="10,8",r);
+r=M([pop("Work Gloves",{ATT:8}),pop("Work Gloves",{ATT:8})]);t("two equal popups are asked about",r.length===2&&r[1].maybeDup&&!r[1].dup);
+r=M([pop("Work Gloves",{ATT:8},"z"),pop("Work Gloves",{ATT:8},"z")]);t("the same popup picture twice counts once",r[1].dup);
+r=M([bag([E(0)]),pop("Work Gloves",{ATT:8})]);t("gloves without a popup have no stats, and are never called clean",M([bag([E(0)])])[0].stats===null);
+const sh=(rows)=>({kind:"shop",sig:Math.random()+"",rows}),sr=(s,i,p)=>it(s,i,1,{price:p,per:1,tab:undefined});
+r=M([sh([0,1,2,3,4,5].map(s=>sr(s,s,100+s))),sh([0,1,2,3,4,5].map(s=>sr(s,s+3,103+s)))]);t("a scrolled shop: 3 repeats",r.filter(x=>x.dup).length===3,r.filter(x=>x.dup).length);
+const inp=JSON.stringify(full);M([full,full]);t("the caller's results are left as they were",JSON.stringify(full)===inp);
+console.log(bad?bad+" failed":"all passed");process.exit(bad?1:0);
