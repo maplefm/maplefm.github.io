@@ -60,6 +60,29 @@ def public_summary(j):
     return pub
 
 
+# what is left of an item when the board without held deals isn't there: what its sales say, nothing an open listing does
+SALES = ("item", "baseName", "cat", "tier", "kind", "check", "flags", "equip", "last3", "rk", "rt", "hl", "salesN", "vol", "stk", "ub")
+SALES_TYP = ("typ", "typHead", "lo", "hi", "basis", "typWho", "conf")      # only when the price rests on sales
+
+
+def private_summary(j, jp):
+    """The summary the bots and the Worker read. Anyone can ask /price, so every number in it comes from jp, the board
+    built without held deals; only rd, the deals list the Mega Deals post reads, comes from the full board j.
+    jp None: that board couldn't be made, so nothing that quotes an open listing is kept at all."""
+    if jp is j: return j
+    open_ = {r["item"]: r for r in ((jp or {}).get("rows") or []) if isinstance(r, dict) and r.get("item")}
+    rows = []
+    for r in j.get("rows") or []:
+        if not isinstance(r, dict) or not r.get("item"): continue
+        o = open_.get(r["item"])
+        if o is None:                       # no such board, or an item only a held listing has
+            o = {k: r[k] for k in SALES + (SALES_TYP if r.get("basis") in ("24h", "3d", "old", "clean", "hovered") else ()) if k in r}
+        o = {k: v for k, v in o.items() if k != "rd"}
+        if "rd" in r: o["rd"] = r["rd"]
+        rows.append(o)
+    return dict(j, rows=rows)
+
+
 def is_public(name):
     return name in PUBLIC or name.endswith("-icons.json")
 

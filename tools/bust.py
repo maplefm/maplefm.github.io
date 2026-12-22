@@ -5,6 +5,12 @@ It writes assets/board.min.css and assets/board.min.js with esbuild (npx); witho
 import hashlib, os, re, subprocess, shutil
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 A = os.path.join(R, "assets")
+# the members' head start policy is written once, in worker/src/hold.js; the board carries a copy of its core
+_hs = open(os.path.join(R, "worker", "src", "hold.js"), encoding="utf-8").read()
+_core = _hs[_hs.index("/* HOLD CORE"):_hs.index("/* END HOLD CORE */")]
+_bp = os.path.join(A, "board.js"); _bs = open(_bp, encoding="utf-8").read()
+_i, _j = _bs.index("/* HOLD CORE"), _bs.index("/* END HOLD CORE */")
+if _bs[_i:_j] != _core: open(_bp, "w", encoding="utf-8").write(_bs[:_i] + _core + _bs[_j:])
 # the stat search loads on demand from board.js: stamp its hash there first, so a change reaches browsers at once
 _adv = os.path.join(A, "advsearch.js")
 if os.path.exists(_adv):

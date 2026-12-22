@@ -11,9 +11,10 @@ const D1 = { prepare: (sql) => { const st = { args: [], bind: (...a) => { st.arg
   run: async () => { if (/INSERT OR IGNORE INTO zposted/.test(sql)) { const k = st.args[0]; if (zp.has(k)) return { meta: { changes: 0 } }; zp.add(k); return { meta: { changes: 1 } }; } if (/DELETE FROM zposted WHERE k/.test(sql)) zp.delete(st.args[0]); return { meta: { changes: 0 } }; },
   first: async () => null, all: async () => ({ results: /FROM fast/.test(sql) ? fast : [] }) }; return st; }, batch: async () => [] };
 const kv = {}; const env = { DISCORD_BOT_TOKEN: "t", DISCORD_API: "https://d.test", INBOX_PULL_KEY: "k123", INBOX_DB: D1, ACCOUNTS: { get: async (k, t) => kv[k] == null ? null : t === "json" ? JSON.parse(kv[k]) : kv[k], put: async (k, v) => { kv[k] = v; }, delete: async (k) => { delete kv[k]; } } };
-let limited = 0; const posts = [];
+let limited = 0, fail5 = 0, unclear = 0; const posts = [];
 globalThis.fetch = async (url, o) => {
   if (/\/guilds\//.test(url)) return new Response("[]");
+  if (fail5 > 0) { fail5--; unclear++; return new Response("", { status: 502 }); }
   if (limited > 0) { limited--; return new Response(JSON.stringify({ retry_after: 0.01 }), { status: 429 }); }
   posts.push([url, JSON.parse(o.body)]); return new Response("{}", { status: 200 });
 };
@@ -41,6 +42,14 @@ limited = 2; [st, j] = await call({ box: [deal("c", 10)] });
 ok("still limited: nothing dropped, it waits", j.posted === 0 && j.waiting === 1 && !zp.has("zout:m:c"), [j, [...zp]]);
 [st, j] = await call({ box: [deal("c", 15)] });
 ok("and posts on the next try", j.posted === 1 && to("MEGA").length === 3, j);
+// the receipt: when Discord accepted each post, which is when the members' 10 minutes start (Dec 22 2026)
+ok("the answer names each accepted post and when, a repeat call too", j.sent && j.sent.c >= t && (await call({ box: [deal("b", 40)] }))[1].sent.b >= t, j);
+fail5 = 1; [st, j] = await call({ box: [deal("g", 10)] });
+ok("no clear answer from Discord: no receipt", unclear === 1 && !(j.sent || {}).g, j);
+{ const n = to("MEGA").length; [st, j] = await call({ box: [deal("g", 25)] }); ok("and never sent twice", to("MEGA").length === n && !(j.sent || {}).g, [n, to("MEGA").length, j]); }
+{ const n = to("MEGA").length; [st, j] = await call({ box: [Object.assign(deal("h", 20), { until: t - 5 })] });
+  await zenithOutbox(env, { box: [Object.assign(deal("h", 20), { until: t - 5 })], now: t, feed: "FEED", mega: "MEGA" });
+  ok("past the listing's 12 minutes: no late post on either path, no receipt", to("MEGA").length === n && !(j.sent || {}).h, j); }
 // the switch
 kv["zfast:off"] = "1"; [st, j] = await call({ box: [deal("d", 5)] });
 ok("zfast:off stops fast posting at once", j.off === true && to("MEGA").length === 3, j);

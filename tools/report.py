@@ -11,6 +11,8 @@ The output keeps its own history, so the index survives old raw data rolling off
 """
 import json, os, sys, glob, math, datetime, statistics
 from zoneinfo import ZoneInfo
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import hold                 # the members' head start: this report is public, so it never counts a listing before its time
 
 ET = ZoneInfo("America/New_York")
 DATA, DB, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -65,6 +67,7 @@ for f in glob.glob(os.path.join(DATA, "*.json")):
         continue
     if isinstance(scans, dict):
         scans = scans.get("scans") or []
+    if isinstance(scans, list): scans = hold.public_docs(scans, DATA)
     seen = set()
     for s in scans if isinstance(scans, list) else []:
         if not isinstance(s, dict) or "chat" in (s.get("src") or ""):
