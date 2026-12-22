@@ -82,6 +82,17 @@ def ledger_vs_backup(gh, last=None):
     return False, f"{what} (scan vault run of {when}; counts in that run's annotation)"
 
 
+def accounts_backup(path="/tmp/accounts_backup.json", on=None, now=None):
+    """The accounts backup, as tools/backupwatch.py found it a moment ago. None while it is switched off. Switched on, a
+    missing or old result is a failure: silence is never read as fine."""
+    if (os.environ.get("ACCOUNTS_BACKUP_ON") if on is None else on) != "1": return None
+    try:
+        r = json.load(open(path))
+        if (now or NOW) - r["at"] > 3600: return False, "the check of the account backups did not run"
+        return r["ok"] is True, str(r["detail"])
+    except Exception: return False, "the check of the account backups did not run"
+
+
 checks, repairs = [], []
 
 
@@ -403,6 +414,10 @@ if TOKEN:
         dispatch("pump.yml", "restarted the live pump (prices were stale)")
     if any(c["fix"] == "itempages" and not c["ok"] for c in checks) and not running("Item pages"):
         dispatch("itempages.yml", "rebuilt the item pages")
+
+# 4c2. The accounts backup (Dec 22 2026): its own small step lists the backup's file names with the pump's key
+_ab = accounts_backup()
+if _ab: check("Accounts backup", *_ab)
 
 # 4d. QA outcome watch (Cycle 8, tools/qawatch.py), REPORT ONLY: report-only steps that failed inside a green run, and
 # QA schedules that stopped starting. Kept under "qa", never in "failing", so it sends no DM and repairs nothing.
