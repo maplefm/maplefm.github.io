@@ -6138,6 +6138,43 @@
   // A save can arrive and its answer be lost. What was last sent is remembered (as a short sum of each setting), so when
   // the account turns out to hold exactly that, it counts as seen, and nothing is added a second time.
   function sending(o) { var t = {}; Object.keys(o).forEach(function (k) { t[k] = sumOf(o[k]); }); saveLSRaw("fm-sync-try", JSON.stringify(t)); }
+  // Every save carries a mark of its own and those of the copies it was built on (fm-seen). The server before Dec 22 2026
+  // let a device that had read an older copy replace a save it never saw, and what this browser had saved then looked
+  // deleted. The marks tell the two apart: a copy built on one our save was built on, but not on our save, passed it over.
+  // Then our changes count as not saved yet and go on top again. fm-sync-undo holds what the last saves changed.
+  function listSum(o) { return sumOf(JSON.stringify(["fm-trades", "fm-sell", "fm-watch"].map(function (k) { return o[k] == null ? null : o[k]; }))); }
+  // null when the copy was written by a page that leaves no marks
+  function seenOf(o) { var x = readJ(o["fm-seen"]); return x && x.id && Array.isArray(x.on) && x.sum === listSum(o) ? [x.id].concat(x.on) : null; }
+  function chain() { var c = loadLS("fm-sync-chain", null); return Array.isArray(c) && c.length ? c : ["0"]; }
+  function markSave(o, acc) {
+    if (Object.keys(o).every(function (k) { return o[k] === acc[k]; })) { if (acc["fm-seen"] != null) o["fm-seen"] = acc["fm-seen"]; return ""; }   // nothing new to save
+    var id = Math.random().toString(36).slice(2, 12); o["fm-seen"] = JSON.stringify({ id: id, on: chain().slice(0, 20), sum: listSum(o) }); return id;
+  }
+  // what the account held of everything this save changed, noted once the save is confirmed and before it becomes the base
+  function noteUndo(id, o) {
+    var b = readJ(localStorage.getItem("fm-sync-base")) || {}, ids = readJ(localStorage.getItem("fm-trades-base")) || [], w = String(localStorage.getItem("fm-trades-was") || "").split("|"), sums = w[0] === sumOf(localStorage.getItem("fm-trades-base")) ? (w[1] || "").split(",") : [], had = {}, u = { id: id, on: chain().slice(0, 20), at: Date.now(), t: {}, k: {} };
+    ids.forEach(function (n, i) { had[n] = sums[i] || 1; });
+    var now = byName("fm-trades", tradesOf(o["fm-trades"])); Object.keys(Object.assign({}, had, now)).forEach(function (n) { if (!now[n] || had[n] !== sumOf(JSON.stringify(now[n]))) u.t[n] = had[n] || 0; });
+    Object.keys(o).forEach(function (k) { if (k !== "fm-trades" && k !== "fm-pos" && k !== "fm-seen" && o[k] !== b[k]) u.k[k] = b[k] == null ? null : b[k]; });
+    saveLSRaw("fm-sync-undo", JSON.stringify(loadLS("fm-sync-undo", []).filter(function (x) { return Date.now() - x.at < DAY; }).concat(u).slice(-10)));
+  }
+  // was, sums: what both sides had. Put back to before each save the account's copy passed over
+  function passedOver(acc, was, sums) {
+    var c = seenOf(acc), all = loadLS("fm-sync-undo", []), no = [], th = byName("fm-trades", tradesOf(acc["fm-trades"]));
+    var out = c ? all.filter(function (u) { return c.indexOf(u.id) < 0 && u.on.some(function (x) { return c.indexOf(x) >= 0; }); }) : [];
+    out.slice().reverse().forEach(function (u) {
+      Object.keys(u.t).forEach(function (n) { if (u.t[n]) sums[n] = u.t[n]; else delete sums[n]; });
+      if (was) Object.keys(u.k).forEach(function (k) { if (u.k[k] == null) delete was[k]; else was[k] = u.k[k]; });
+    });
+    if (out.length) saveLSRaw("fm-sync-undo", JSON.stringify(all.filter(function (u) { return out.indexOf(u) < 0; })));
+    // no marks: whether what we saved minutes ago was deleted or passed over can't be told. It goes, but is set aside
+    if (!c) all.forEach(function (u) {
+      if (Date.now() - u.at > 6e5) return; var mine = byName("fm-trades", TRADES);
+      Object.keys(u.t).forEach(function (n) { if (!u.t[n] && mine[n] && !th[n]) no.push({ k: "fm-trades", mine: mine[n] }); });
+      ["fm-sell", "fm-watch"].forEach(function (k) { if (!(k in u.k)) return; var had = byName(k, readJ(u.k[k])), me = byName(k, readJ(localStorage.getItem(k))), a = byName(k, readJ(acc[k])); Object.keys(me).forEach(function (n) { if (!had[n] && !a[n]) no.push({ k: k, mine: k === "fm-watch" ? Object.assign({ i: n }, me[n]) : me[n] }); }); });
+    });
+    if (!setAside(no)) SYNC_FULL = true;
+  }
   // listings marked sold: per listing the later mark or undo wins (an undo is a negative time), two days are kept
   function mergeSold(th, me) {
     var o = {}, now = Date.now(), at = function (v) { v = Math.abs(Number(v) || 0); return v < 1e11 ? v * 1000 : v; };
@@ -6172,7 +6209,7 @@
   // Someone else signed in on this browser: the lists here belong to the last account. They are cleared for the new one
   // and never saved to it; what that account hadn't received yet is set aside here until it signs in again.
   function otherAccount(id) {
-    var was = localStorage.getItem("fm-sync-who"), M = ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try", "fm-sync-left", "fm-trades-was", "fm-gone", "fm-lists-by", "fm-lists-odd", "fm-sync-left-done", "fm-worth"];
+    var was = localStorage.getItem("fm-sync-who"), M = ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try", "fm-sync-left", "fm-trades-was", "fm-gone", "fm-lists-by", "fm-lists-odd", "fm-sync-left-done", "fm-worth", "fm-sync-chain", "fm-sync-undo"];
     if (!was || was === id) { saveLSRaw("fm-sync-who", id); PAGE_WHO = id; return false; }
     var mine = syncBlob(), base = readJ(localStorage.getItem("fm-sync-base")) || {}, L = tradesOf(mine["fm-trades"]) || [], ids = JSON.stringify(L.map(function (t) { return t.id; }));
     if (L.length && tradeSums(ids, L) !== localStorage.getItem("fm-trades-was") || ids !== (localStorage.getItem("fm-trades-base") || "[]") || Object.keys(mine).some(function (k) { return k !== "fm-trades" && k !== "fm-pos" && mine[k] !== base[k]; }) || localStorage.getItem("fm-sync-left") || localStorage.getItem("fm-worth")) {
@@ -6214,11 +6251,12 @@
     // may be another device's, so it isn't taken for one deleted here)
     var at = Number(localStorage.getItem("fm-sync-at") || 0), ms = at && at < 1e11 ? at * 1000 + 999 : at, first = {}, sums = {};
     if (ms && s.now) ms += Date.now() - s.now * 1000;   // in this device's time, which may be wrong
-    if (!was && at && Number(s.updated) === at) { was = s.settings; base = th && th.filter(function (t) { return (t.t || 0) < ms - 5000; }); }   // the account is as this browser left it
+    if (!was && at && Number(s.updated) === at) { was = Object.assign({}, s.settings); base = th && th.filter(function (t) { return (t.t || 0) < ms - 5000; }); }   // the account is as this browser left it
     else if (!was) { first = firstMeet(s.settings, ms); if (first.gone) base = first.gone; }
     if (th && arrived("fm-trades")) base = th;
     var kept = String(localStorage.getItem("fm-trades-was") || "").split("|"), each = kept[0] === sumOf(localStorage.getItem("fm-trades-base")) ? (kept[1] || "").split(",") : [];
     (base || []).forEach(function (t, i) { if (t && t.id) sums[t.id] = sumOf(JSON.stringify(t)); else sums[t] = each[i] || 1; });
+    if (base && was) passedOver(s.settings, was, sums);
     // a browser that has never written down a removal: what is missing here and was in both had been taken off here
     if (base && localStorage.getItem("fm-trades-was") == null && !Object.keys(ODD).length) { var mine = byName("fm-trades", TRADES); noteGone("fm-trades", Object.keys(sums).filter(function (n) { return !mine[n]; }), []); ["fm-sell", "fm-watch"].forEach(function (k) { var b = byName(k, readJ((was || {})[k])), m = byName(k, readJ(localStorage.getItem(k))); noteGone(k, Object.keys(b).filter(function (n) { return !m[n]; }), []); }); }
     if (th && setTrades(mergeTrades(th, TRADES, base ? sums : null, ODD["fm-trades"]))) ch = true;
@@ -6245,8 +6283,8 @@
   function tradeSums(ids, l) { return sumOf(ids) + "|" + l.map(function (t) { return sumOf(JSON.stringify(t)); }).join(); }
   // what both sides are known to hold: after a save, and after the account's copy was brought in
   function syncedBase(o, at) {
-    var b = {}, l = tradesOf(o["fm-trades"]) || [], ids = JSON.stringify(l.map(function (t) { return t.id; })); Object.keys(o).forEach(function (k) { if (k !== "fm-trades" && k !== "fm-pos") b[k] = o[k]; });
-    saveLSRaw("fm-sync-at", String(at)); saveLSRaw("fm-sync-base", JSON.stringify(b)); saveLSRaw("fm-trades-base", ids);
+    var b = {}, l = tradesOf(o["fm-trades"]) || [], ids = JSON.stringify(l.map(function (t) { return t.id; })); Object.keys(o).forEach(function (k) { if (k !== "fm-trades" && k !== "fm-pos" && k !== "fm-seen") b[k] = o[k]; });
+    saveLSRaw("fm-sync-chain", JSON.stringify(seenOf(o) || ["r" + at])); saveLSRaw("fm-sync-at", String(at)); saveLSRaw("fm-sync-base", JSON.stringify(b)); saveLSRaw("fm-trades-base", ids);
     saveLSRaw("fm-trades-was", tradeSums(ids, l));
     ODD = {}; try { localStorage.removeItem("fm-lists-odd"); } catch (e) {}
     ["fm-trades", "fm-sell", "fm-watch"].forEach(function (k) { var v = localStorage.getItem(k); if (v != null && !loadLS("fm-lists-by", {})[k]) stamp(k, [sumOf(v)]); });
@@ -6264,13 +6302,13 @@
       SYNC_FULL = false; takeNewer(s); if (SYNC_FULL) throw new Error("no room");
       // site data cleared under this open page: its trades are missing from the browser, not removed by the player
       if (localStorage.getItem("fm-trades") == null && TRADES.length) keepList("fm-trades", JSON.stringify(TRADES));
-      var sent = DIRTY_KEYS, blob = syncBlob(); DIRTY_KEYS = {}; sending(blob);
+      var sent = DIRTY_KEYS, blob = syncBlob(), id = markSave(blob, s.settings || {}); DIRTY_KEYS = {}; sending(blob);
       var back = function () { Object.keys(sent).forEach(function (k) { DIRTY_KEYS[k] = 1; }); };
       return fetch(ACCT + "/me/settings", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: blob, base: Number(s.updated || 0), who: ME_ACCT ? String(ME_ACCT.id) : undefined, again: left < 4 ? 1 : undefined }) })
         .then(function (r) { return r.json().then(function (j) {
           if (r.ok && j.updated) {
             // cleared while the answer was on its way: noting what was sent would make the missing lists look removed
-            if (!Object.keys(blob).some(function (k) { return LISTKEY.test(k) && localStorage.getItem(k) == null; })) syncedBase(blob, j.updated);
+            if (!Object.keys(blob).some(function (k) { return LISTKEY.test(k) && localStorage.getItem(k) == null; })) { if (id) noteUndo(id, blob); syncedBase(blob, j.updated); }
             return;
           }
           back(); sent = {};

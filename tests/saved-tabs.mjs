@@ -14,7 +14,7 @@ const { makeRig } = await import("./signedin/rig.mjs");
 if (fx.mode !== "replay") { console.log("FAIL saved-tabs needs FIXTURE=<pack>"); process.exit(1); }
 let fails = 0, id = ""; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + id + ": " + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
 const TYPE = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".json": "application/json" };
-const NAMES = ["oldtab", "olddevice", "oldserver", "offline", "sametrade", "quantities", "twopeople", "retries", "tabs", "cleared", "oldcleared", "paused", "itempage"];
+const NAMES = ["oldtab", "olddevice", "oldserver", "offline", "sametrade", "quantities", "twopeople", "retries", "tabs", "cleared", "oldcleared", "paused", "oldrace", "itempage"];
 // most of the time is waiting for the page to save, so the cases run three at a time, each in a process of its own
 if (!process.argv[2]) {
   const todo = NAMES.slice(); let bad = 0;
@@ -37,6 +37,7 @@ async function browser(rig, st) {
     if (u.pathname === "/logout") st.who = "visitor";
     const res = await rig.call(u.pathname + u.search, st.who, { method: q.method(), headers: { "Content-Type": "application/json" }, body: post ? q.postData() || "" : undefined });
     if (/settings/.test(u.pathname) && post) (st.posts = st.posts || []).push(res.status);
+    if (st.stale && !post && u.pathname === "/me/settings") return route.fulfill({ status: 200, headers: h, body: st.stale });
     if (st.mode === "deaf" && post) return route.abort();
     if (st.slow && post && /settings/.test(u.pathname)) { st.held = 1; await new Promise((r) => setTimeout(r, st.slow)); }
     await route.fulfill({ status: res.status, headers: h, body: await res.text() });
@@ -182,6 +183,20 @@ const CASES = {
     rig.off = 0; for (const x of [p, q]) { await x.evaluate(() => window.dispatchEvent(new Event("online"))); await wait(PUSH); } await again(p); await again(q);
     const got = await acct(rig), want = { trades: "Dark Shadow," + B, sell: C + " 5," + KN + " 23" }; ok("saving on again: both devices' changes arrive, and the page says saved", eq(got, want) && eq(await here(p), want) && eq(await here(q), want) && /settings saved/.test(await says(q)), [got, await here(p), await says(q)]);
     fs.rmSync(dir, { recursive: true, force: true });
+  },
+  // the previous server lets a device that read an older copy replace a newer save (its storage can answer up to a minute late)
+  async oldrace() {
+    const rig = await rigOf(OLD), s2 = { who: "member" }, p = await open(await browser(rig, { who: "member" })), q = await open(await browser(rig, s2)); await start(rig, p, q);
+    s2.stale = J(await read(rig)); await wait(1100); await trade(p, "Dark Shadow"); await sell(p, "Red Whip", 2); await untrade(p, A); await wait(PUSH + 1100);
+    const mid = await acct(rig); await trade(q, "Pan Lid"); await wait(PUSH); s2.stale = ""; const over = await acct(rig);
+    ok("(the second device's save did replace the first's)", /Dark Shadow/.test(mid.trades) && !/Dark Shadow/.test(over.trades), [mid, over]);
+    await again(p); await again(q); const got = await acct(rig), want = { trades: "Dark Shadow,Pan Lid," + B, sell: C + " 5,Red Whip 2," + KN + " 14" };
+    ok("a confirmed save that was passed over comes back by itself: a trade, a listed item and a removal", eq(got, want) && eq(await here(p), want) && eq(await here(q), want), [got, await here(p), await left(p), await here(q)]);
+    await untrade(q, "Dark Shadow"); await wait(PUSH + 1100); await again(p); await again(q); ok("what the other device then removes stays removed", !/Dark Shadow/.test((await acct(rig)).trades + (await here(p)).trades), [await acct(rig), await here(p)]);
+    // passed over by a page from before the marks: whether it was deleted there can't be told, so it goes, but is set aside
+    const r2 = await rigOf(OLD), a = await open(await browser(r2, { who: "member" })), o = await open(await browser(r2, { who: "member", root: OLD })); await start(r2, a); await again(o); await wait(PUSH);
+    await trade(a, "Dark Shadow"); await sell(a, "Red Whip", 2); await wait(PUSH + 1100); await trade(o, "Pan Lid"); await wait(PUSH); await again(a); const kept = await left(a), now = await here(a);
+    ok("passed over by an out-of-date page: what is no longer there is set aside in the browser", ["Dark Shadow", "Red Whip 2"].every((x) => (kept.some((y) => y.startsWith(x)) || JSON.stringify(now).includes(x.split(" ")[0]))), [kept, now]);
   },
   // stop watching from an item's own page, which the board must not take for an old tab
   async itempage() {
