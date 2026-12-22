@@ -11,6 +11,9 @@ FAULTS = [
     ("expiry-ignored", W, "return id && Number(exp) >= now() ? id : null;", "return id || null;", "2. expired: no fresh deal"),
     ("signature-not-checked", W, "  return diff ? null : payload;", "  return payload;", "1. /me as forged"),
     ("zenith-held-on-windia-prices", W, 'const z = world === "Zenith" ? "-zenith" : "", ref = await archSig(env)', 'const z = "", ref = await archSig(env)', "3. Zenith visitor"),
+    ("kofi-role-forgotten", W, '["club", "mega deals"].includes(x.name.toLowerCase())', '["club"].includes(x.name.toLowerCase())', "2. tiger: the fresh deals are there"),
+    ("tier-role-opens-it", W, '["club", "mega deals"].includes(x.name.toLowerCase())', '["club", "mega deals", "tiger"].includes(x.name.toLowerCase())', "2. tierOnly: no fresh deal"),
+    ("total-opens-listings", W, "  if (isAdmin(a, env)) return true;\n  const ids", "  if (isAdmin(a, env) || (a.kofiTotal || 0) >= 100) return true;\n  const ids", "2. $100 in total without a role"),
     ("club-fast-lane-open", W, "if (!acct || acct.locked || !(await isClub(acct, env))) return publicFast(env, world);", "if (!acct || acct.locked) return publicFast(env, world);", "4. fast lane, member without Club"),
     ("mega-feed-no-24h", W, "t - x.t <= 86400)", "true)", "6. Mega Deals: Club, Ko-fi and admin get the last 24 hours only"),
 ]
