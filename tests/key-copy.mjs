@@ -1,11 +1,17 @@
 // The sealed spare copy of INBOX_KEY (tools/keycopy/), offline, with made-up keys only.  Run: node tests/key-copy.mjs
 import { createHmac, createCipheriv, randomBytes, createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { readFileSync } from "node:fs";
+import { generateKeyPairSync } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { makeRecoveryKey, fingerprint } from "../worker-backup/src/seal.js";
 import { RECOVERY_PUBLIC_KEY } from "../worker-backup/src/key.js";
 import { sealKey, openSealed, openStored, sampleOpens, findKey, checkSealed } from "../tools/keycopy/keycopy.mjs";
-import { run, bucket, repo } from "../tools/keycopy/seal-job.mjs";
+import { run, bucket, repo, plain } from "../tools/keycopy/seal-job.mjs";
+import { signingKey, recoveryKey, whichKeys, modulus } from "../tools/keycopy/owner-keys.mjs";
 let bad = 0, n = 0; const ok = (what, x, seen) => { n++; if (x) return console.log("  ok " + what); bad++; console.log("FAIL " + what + (seen === undefined ? "" : "  saw: " + JSON.stringify(seen).slice(0, 200))); };
 const throws = async (fn) => { try { await fn(); return ""; } catch (e) { return e.message; } }, td = new TextDecoder(), te = new TextEncoder();
 const KEY = "made-up=Key:1/" + randomBytes(24).toString("base64"), OTHER = "made-up-other-" + randomBytes(12).toString("hex"), owner = await makeRecoveryKey(), stranger = await makeRecoveryKey();
@@ -67,4 +73,42 @@ ok("the bucket: a refusal is a failure, never 'missing'", (await throws(() => bu
 calls.length = 0; await repo("t", net([[404], [201, { sha: "T" }], [201, { sha: "C" }], [201, {}]])).put("keys/a.json", te.encode("x"));
 ok("the archive: the first file starts a branch of its own", calls.map((c) => c[0]).join() === "GET,POST,POST,POST" && JSON.parse(calls[3][2]).ref === "refs/heads/key-copy" && !calls.some((c) => /live|main/.test(c[1] + c[2])));
 calls.length = 0; await repo("t", net([[200, {}], [201, {}]])).put("keys/b.json", te.encode("x")); ok("the archive: later files are added to that branch", calls[1][0] === "PUT" && JSON.parse(calls[1][2]).branch === "key-copy" && !JSON.parse(calls[1][2]).sha);
+
+// ---- the whole program as GitHub starts it, against a made-up network: what it prints and what it sends
+{
+  const dir = mkdtempSync(join(tmpdir(), "kj-")), N = "2026-12-20", ix = {}, files = {}, TOKENS = ["made-up-pull-token-123", "made-up-archive-token-456"];
+  for (const [d, m, l] of [["sightings", "CFMS1", "clubfm-sightings-v1"], ["streams", "CFMT1", "clubfm-stream-sightings-v1"]]) { ix[d] = {}; for (const day of [D, N]) { const k = `archive/${d}/${day}.v1-0123456789.jsonl.gz.enc`; ix[d][day] = { key: k, sha1: "x" }; files[k] = Buffer.from(stored(KEY, m, l, day, "a\n")).toString("base64"); } files[`archive/${d}/index.json`] = Buffer.from(JSON.stringify(ix[d])).toString("base64"); }
+  writeFileSync(join(dir, "net.mjs"), `import { readFileSync, writeFileSync } from "node:fs"; const F = JSON.parse(readFileSync(process.env.FAKE + "/files.json")), sent = [], gh = {}; let ref = false;
+globalThis.fetch = async (u, o = {}) => { const m = o.method || "GET", b = o.body === undefined ? null : typeof o.body === "string" ? o.body : Buffer.from(o.body).toString("utf8"); sent.push([m, u, b]); writeFileSync(process.env.FAKE + "/sent.json", JSON.stringify(sent)); const R = (s, x) => new Response(x === undefined ? null : x, { status: s });
+  if (process.env.BREAK) throw new Error("broken " + process.env.INBOX_KEY);
+  if (u.startsWith("https://api.maplefm.gg/store/")) { const k = u.slice(29); if (m === "PUT") { F[k] = Buffer.from(o.body).toString("base64"); return R(200, "{}"); } return F[k] ? R(200, Buffer.from(F[k], "base64")) : R(404); }
+  const p = u.replace("https://api.github.com/repos/maplefm/clubfm-archive/", ""); if (p === "git/ref/heads/key-copy") return ref ? R(200, "{}") : R(404);
+  if (p === "git/trees") { const t = JSON.parse(b).tree[0]; gh[t.path] = t.content; return R(201, '{"sha":"T"}'); } if (p === "git/commits") return R(201, '{"sha":"C"}'); if (p === "git/refs") { ref = true; return R(201, "{}"); }
+  const c = /^contents\\/(.*)\\?ref=key-copy$/.exec(p); return c && ref && gh[c[1]] ? R(200, gh[c[1]]) : R(404); };`);
+  writeFileSync(join(dir, "files.json"), JSON.stringify(files));
+  const start = (o = {}) => spawnSync(process.execPath, ["--import", join(dir, "net.mjs"), fileURLToPath(new URL("../tools/keycopy/seal-job.mjs", import.meta.url))], { env: { PATH: process.env.PATH, FAKE: dir, INBOX_KEY: KEY, INBOX_PULL_KEY: TOKENS[0], ARCHIVE_TOKEN: TOKENS[1], ...o }, encoding: "utf8" });
+  const j = start(), out = j.stdout + j.stderr, sent = JSON.parse(readFileSync(join(dir, "sent.json"), "utf8")), clean = (t) => hides(t, KEY) && !TOKENS.some((x) => t.includes(x));
+  ok("the whole program runs, and ends well", j.status === 0 && /^done\. /m.test(out) && (out.match(/opens the stored/g) || []).length === 4 && (out.match(/stored and read back/g) || []).length === 2, out);
+  ok("nothing it prints holds a key, a token or a held-back line", clean(out) && !out.includes("held back"), "(not shown)");
+  ok("nothing it sends holds the key: addresses, bodies and all", hides(JSON.stringify(sent), KEY) && !TOKENS.some((x) => JSON.stringify(sent).includes(x)));
+  ok("it writes one new file in each place and nothing else", sent.filter((x) => x[0] !== "GET").map((x) => x[0] + " " + x[1].replace(/inbox-key.*/, "")).join() === "PUT https://api.maplefm.gg/store/archive/keys/," + ["trees", "commits", "refs"].map((x) => "POST https://api.github.com/repos/maplefm/clubfm-archive/git/" + x).join());
+  const w = start({ BREAK: "1" }), wo = w.stdout + w.stderr; ok("a network error that carries the key in its message: only fixed words", w.status === 1 && wo.trim() === "stopped: opening a stored scan copy failed", wo.length);
+  rmSync(dir, { recursive: true, force: true });
+}
+ok("a line of any other shape is held back", plain("the key is " + KEY) === "(a line was held back)" && plain("INBOX_KEY opens the stored scan copy of 2026-12-20 " + KEY) === "(a line was held back)" && plain("INBOX_KEY opens the stored scan copy of 2026-12-20\n" + KEY) === "(a line was held back)");
+const wf = readFileSync(new URL("../.github/workflows/key-copy.yml", import.meta.url), "utf8"), cond = (/^ {4}if: (.*)$/m.exec(wf) || [])[1] || "";
+ok("the job starts by hand only, on main, by the owner, once, at the reviewed commit", ["github.ref == 'refs/heads/main'", "github.actor == github.repository_owner", "github.triggering_actor == github.repository_owner", "github.run_attempt == 1", "inputs.confirm == 'seal a spare copy'", "inputs.commit == github.sha"].every((x) => cond.includes(x)) && !cond.includes("||") && !/^ {2}(push|pull_request|schedule|workflow_run|workflow_call|repository_dispatch)/m.test(wf));
+ok("it has no rights on this repository and runs nobody else's code", /^permissions: \{\}$/m.test(wf) && !/uses:/.test(wf) && !/upload|artifact/i.test(wf) && (wf.match(/secrets\.INBOX_KEY/g) || []).length === 1);
+
+// ---- which of the owner's three keys is in a text (tools/keycopy/owner-keys.mjs)
+const rsa = () => generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, mine = rsa(), pem = (k, type, o = {}) => k.export({ type, format: "pem", ...o }), rn = mine.export({ format: "jwk" }).n;
+ok("the signing key is known in both file kinds, also with its line ends lost", (await signingKey(pem(mine, "pkcs8"), rn)) === "right" && (await signingKey(pem(mine, "pkcs1"), rn)) === "right" && (await signingKey(pem(mine, "pkcs8").replace(/\n/g, ""), rn)) === "right");
+ok("another signing key, a cut one, a locked one, none", [await signingKey(pem(rsa(), "pkcs8"), rn), await signingKey(pem(mine, "pkcs8").slice(0, 400), rn), await signingKey(pem(mine, "pkcs8", { cipher: "aes-256-cbc", passphrase: "x" }), rn), await signingKey("notes", rn)].join() === "other,part,locked,");
+ok("the recovery key is known, also over two lines", (await recoveryKey("kept:\n" + owner.key.slice(0, 50) + "\r\n  " + owner.key.slice(50) + "\n", owner.pub)) === "right");
+const typo = owner.key.slice(0, 20) + (owner.key[20] === "A" ? "B" : "A") + owner.key.slice(21); ok("another recovery key, one wrong character, a cut one, none", [await recoveryKey(stranger.key, owner.pub), await recoveryKey(typo, owner.pub), await recoveryKey(owner.key.slice(0, 60), owner.pub), await recoveryKey(owner.pub, owner.pub)].join() === "other,other,part,");
+const three = await whichKeys("INBOX_KEY=" + KEY + "\n" + pem(mine, "pkcs8") + owner.key + "\n", { sample: raw, pub: owner.pub, n: rn }); ok("one file with all three", three.backup === "right" && three.signing === "right" && three.recovery === "right" && three.key === KEY);
+{ // the public half the page uses is the one that accepts the release on the site today
+  const v = JSON.parse(readFileSync(new URL("../download/version.json", import.meta.url), "utf8")), n2 = modulus(readFileSync(new URL("../download/source/launcher.py", import.meta.url), "utf8")), A = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
+  ok("the page's signing check is against the key of the published release", await crypto.subtle.verify(A, await crypto.subtle.importKey("jwk", { kty: "RSA", n: n2, e: "AQAB" }, A, false, ["verify"]), Buffer.from(v.sig, "hex"), te.encode(v.version + "|" + v.sha256 + "|" + JSON.stringify(v.pip || []))));
+}
 console.log(bad ? `${bad} of ${n} failed` : `all ${n} checks passed`); process.exit(bad ? 1 : 0);

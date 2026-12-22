@@ -6,7 +6,8 @@
 //      key made for this run. The throwaway one opens it again and the result must be the same key.
 //   3. The sealed file, with the owner's lock alone, is stored under a new name in the private bucket and on the private
 //      archive's own branch "key-copy", then read back from both and compared.
-// Log lines are fixed words, file names and sizes. Errors show a fixed word, never a message that could carry a value.
+// Log lines are fixed words, file names and sizes. Errors show a fixed word, never a message that could carry a value. The
+// program prints only lines that have one of the shapes in LINES; any other line is replaced by a fixed one.
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { RECOVERY_PUBLIC_KEY } from "../../worker-backup/src/key.js";
@@ -14,6 +15,11 @@ import { makeRecoveryKey } from "../../worker-backup/src/seal.js";
 import { sealKey, openSealed, sampleOpens, checkSealed, fingerprint, sha256 } from "./keycopy.mjs";
 const API = "https://api.maplefm.gg/store/", GH = "https://api.github.com/repos/maplefm/clubfm-archive/", BRANCH = "key-copy", te = new TextEncoder(), td = new TextDecoder();
 export class Stop extends Error {}
+const DAY = "\\d{4}-\\d{2}-\\d{2}", WHAT = "(scan|stream) copy", PLACE = "the private (bucket|archive)", LINES = [
+  `INBOX_KEY opens the stored ${WHAT} of ${DAY}`, "sealed to the recovery key with fingerprint [0-9a-f]{16}, \\d{1,5} bytes", `stored and read back: ${PLACE}, (archive/)?keys/inbox-key\\.${DAY}-[0-9a-f]{10}\\.json`, "done\\. It counts only once the owner has opened it with the recovery key\\.",
+  "stopped: (INBOX_KEY is not set|a needed secret is not set|unexpected error|the sealed copy does not give the key back: nothing was stored|the owner's lock is missing: nothing was stored|sealing failed)", `stopped: (opening a stored ${WHAT}|storing it in ${PLACE}) failed`, `stopped: no ${WHAT} to test the key on`,
+  `stopped: the ${WHAT} of ${DAY} is missing: nothing was sealed`, `stopped: INBOX_KEY does not open the stored ${WHAT} of ${DAY}: nothing was sealed`, `stopped: a file with this name is already in ${PLACE}: left as it is`, `stopped: the copy in ${PLACE} did not read back whole`].map((x) => new RegExp("^" + x + "$"));
+export const plain = (line) => (LINES.some((r) => r.test(line)) ? line : "(a line was held back)");
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 export async function run({ key, pub, store, archive, now, log }) {
@@ -71,7 +77,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const e = process.env;
   try {
     if (!e.INBOX_PULL_KEY || !e.ARCHIVE_TOKEN) throw new Stop("a needed secret is not set");
-    await run({ key: e.INBOX_KEY, pub: RECOVERY_PUBLIC_KEY, store: bucket(e.INBOX_PULL_KEY), archive: repo(e.ARCHIVE_TOKEN), now: Date.now(), log: (x) => console.log(x) });
-    console.log("done. It counts only once the owner has opened it with the recovery key.");
-  } catch (x) { console.log("stopped: " + (x instanceof Stop ? x.message : "unexpected error")); process.exitCode = 1; }
+    await run({ key: e.INBOX_KEY, pub: RECOVERY_PUBLIC_KEY, store: bucket(e.INBOX_PULL_KEY), archive: repo(e.ARCHIVE_TOKEN), now: Date.now(), log: (x) => console.log(plain(x)) });
+    console.log(plain("done. It counts only once the owner has opened it with the recovery key."));
+  } catch (x) { console.log(plain("stopped: " + (x instanceof Stop ? x.message : "unexpected error"))); process.exitCode = 1; }
 }

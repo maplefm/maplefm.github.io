@@ -33,7 +33,7 @@ try:
     r = cmd(made["o"]["key"], d + "/out3", [f]); ok("a copy locked with another key is said not to open", r.returncode == 1 and "does not open" in r.stdout, r.stdout)
 finally: shutil.rmtree(d, ignore_errors=True)
 
-J, K = "tools/keycopy/seal-job.mjs", "tools/keycopy/keycopy.mjs"
+J, K, O, W = "tools/keycopy/seal-job.mjs", "tools/keycopy/keycopy.mjs", "tools/keycopy/owner-keys.mjs", ".github/workflows/key-copy.yml"
 F = [("a wrong key is sealed", J, "if (!(await sampleOpens(key, { name: e.key, blob })))", "if (false)"),
      ("only the scans are tried", J, ', ["stream copy", "archive/streams/"]', ""),
      ("only the oldest copy is tried", J, "[days.at(-1), days[0]]", "[days[0]]"),
@@ -49,12 +49,22 @@ F = [("a wrong key is sealed", J, "if (!(await sampleOpens(key, { name: e.key, b
      ("stored under one fixed name", J, '"-" + (await sha256(body)).slice(0, 10)', '"-x"'),
      ("a refusal counts as a missing file", J, 'if (r.status === 404) return null; if (!r.ok) throw new Error("get")', "if (!r.ok) return null"),
      ("the pump's branch is used", J, 'BRANCH = "key-copy"', 'BRANCH = "live"'),
+     ("an unexpected line is printed as it is", J, '"(a line was held back)"', "line"),
+     ("the job prints past the filter", J, "log: (x) => console.log(plain(x)) });", "log: (x) => console.log(x + e.ARCHIVE_TOKEN) });"),
+     ("any commit may run", W, " && inputs.commit == github.sha", ""),
+     ("anyone may start it", W, "github.actor == github.repository_owner && ", ""),
+     ("it may be re-run", W, " && github.run_attempt == 1", ""),
+     ("any branch may run", W, "github.ref == 'refs/heads/main' && ", ""),
+     ("it starts on a push", W, "  workflow_dispatch:", "  push:\n  workflow_dispatch:"),
+     ("someone else's code runs in the job", W, "    steps:\n", "    steps:\n      - uses: actions/checkout@v4\n"),
+     ("any recovery key is called right", O, "eq(x, probe), () => false", "eq(x, probe), () => true"),
+     ("any signing key is called right", O, "if (await S.verify(RSA, pub, await S.sign(RSA, k, probe), probe))", "if (k)"),
      ("locked to another key", "worker-backup/src/key.js", "CFMPUB1-BGeK6VVm6qai", "CFMPUB1-BGeK6VVm6qaj")]
 def one(f):
     name, file, *swaps = f; d = tempfile.mkdtemp()
     try:
-        for x in ("worker-backup", "tools/keycopy"): shutil.copytree(os.path.join(ROOT, x), os.path.join(d, x), ignore=shutil.ignore_patterns("node_modules"))
-        os.mkdir(d + "/tests"); shutil.copy(ROOT + "/tests/key-copy.mjs", d + "/tests"); shutil.copy(ROOT + "/worker-backup/package.json", d)
+        for x in ("worker-backup", "tools/keycopy", ".github/workflows", "download/source"): shutil.copytree(os.path.join(ROOT, x), os.path.join(d, x), ignore=shutil.ignore_patterns("node_modules"))
+        os.mkdir(d + "/tests"); shutil.copy(ROOT + "/download/version.json", d + "/download"); shutil.copy(ROOT + "/tests/key-copy.mjs", d + "/tests"); shutil.copy(ROOT + "/worker-backup/package.json", d)
         p = os.path.join(d, file); s = open(p).read()
         for a, b in zip(swaps[::2], swaps[1::2]):
             if s.count(a) != 1: return name, "NOT PLANTED", ""

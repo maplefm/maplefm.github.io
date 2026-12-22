@@ -2,25 +2,29 @@ name: Sealed key copy
 # By hand only, and only on the owner's yes (Dec 22 2026). Makes a spare copy of INBOX_KEY that only the owner's recovery
 # key can open (tools/keycopy/seal-job.mjs). It changes no secret, no backup and no stored file. The log holds file names
 # and sizes only. Running it again adds another sealed file and replaces nothing.
+# It runs only on main, only when the repository's owner starts it, only once per start (no "re-run"), and only at the exact
+# commit that was reviewed and typed in. It uses no third-party action: nobody else's code runs next to the key.
 on:
   workflow_dispatch:
     inputs:
       confirm:
         description: "Type: seal a spare copy"
         required: true
-permissions:
-  contents: read
+      commit:
+        description: "The reviewed commit on main, all 40 characters"
+        required: true
+permissions: {}
 concurrency: key-copy
 jobs:
   seal:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm == 'seal a spare copy' }}
+    if: ${{ github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1 && inputs.confirm == 'seal a spare copy' && inputs.commit == github.sha }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - name: The reviewed commit, and nothing else
+        run: |
+          git init -q . && git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA" && git checkout -q FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: The checks, with made-up keys
         run: node tests/key-copy.mjs
       - name: Seal it
