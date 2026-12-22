@@ -2072,5 +2072,6 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
 /* Stage 5: the per-item price beside a stack's total on the card, and the note on lower prices that are not counted */
 .hsv dd small.each { font-size: .72em; font-weight: 600; color: var(--muted); white-space: nowrap; }
 /* CF-030: a last sale whose count wasn't read and that costs 2x or more: "may be a stack" stays visible on phones */
-.hsv dd small.lsq { display: block; font-family: var(--body); font-size: .68rem; font-weight: 800; color: var(--ask); white-space: normal; }
+.hsv dd small.lsq { font-family: var(--body); font-size: .68rem; font-weight: 800; color: var(--ask); white-space: nowrap; }
+@media (max-width: 700px) { .hsv dd small.lsq { display: block; white-space: normal; } }
 .list .li.ncnote, .ip .lbuy .li.ncnote { display: block; min-height: 0; font-size: .8rem; color: var(--muted); padding: 6px 10px; white-space: normal; }
