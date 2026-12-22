@@ -2168,7 +2168,7 @@ export async function linkOpen(req, env, code, deps) {
     // the pump's #mega-deals codes: the deal feed it keeps (Windia, then Zenith)
     for (const w of ["Windia", "Zenith"]) {
       const feed = (await rule(w)).feed, d = Array.isArray(feed) ? feed.find((x) => x && x.lid === code) : null;
-      if (d) { rec = { item: d.item, w, s: d.s, p: d.p, ask: d.ask || d.p, q: d.q, t: d.t, sold: false }; break; }
+      if (d) { rec = { item: d.item, w, s: d.s, p: d.p, ask: d.ask || d.p, q: d.q, t: d.start || d.t, sold: false }; break; }      // start: the scan its protection began at
     }
   }
   if (!rec || !rec.item) return json({ error: "not found" }, 404, H);
@@ -4067,7 +4067,7 @@ export async function notifyWatchers(env, opts) {
         const emb = { title: "Watchlist deal: " + shown(d.item).slice(0, 80), color: 0x2ecc71,
           description: "**" + shown(d.item).slice(0, 64) + "** listed at **" + meso(d.p) + "**" + (d.q > 1 ? " each ×" + d.q : "") + " in " + d.world + "\n**+" + meso(d.flip) + "** to flip · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) + (d.roll ? " · " + d.roll : ""),
           fields: [{ name: "Seller", value: String(d.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }],
-          url: siteLink("watch", d.world, { item: d.item, t: d.t, code: await linkCode(env, { item: d.item, w: d.world, s: d.s, p: d.p, ask: d.ask, q: d.q, t: d.t }) }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
+          url: siteLink("watch", d.world, { item: d.item, t: d.t, code: await linkCode(env, { item: d.item, w: d.world, s: d.s, p: d.p, ask: d.ask, q: d.q, t: d.start || d.t }) }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
         const r = await dmSend(env, id, { embeds: [emb] }, { key: seenKey, rest: true, chans, sleep: opts.sleep });
         if (r.all) stop = true;
         if (r.status === "closed" || r.status === "later") break;      // closed: asked again tomorrow; later: the next run, while the deal is fresh

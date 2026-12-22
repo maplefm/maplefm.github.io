@@ -108,6 +108,10 @@ ok("a #mega-deals code from the Windia feed, inside the hold: item only", r.body
 ok("a #mega-deals code opens at its post + 10 minutes", r.body.until === NOW - 29 + 600, r.body);
 r = await open(env, "ZenZenZenZenZenZ", { holdRule: both });
 ok("a #mega-deals code from the Zenith feed, after the hold: Zenith, seller and price", r.body.item === "Sai" && r.body.w === "Zenith" && r.body.s === "SellerQq", r.body);
+// the post failed and nobody knows the listing: the wait still counts from the scan, not from when the job ran
+const late = [{ key: "k3", item: "Sai", s: "SellerQq", p: 12345, q: 1, t: NOW - 600, start: NOW - 1500, lid: "LateLateLateLate" }], lost = () => async (e, w) => ({ table: null, posts: null, feed: w === "Windia" ? late : [] });
+r = await open(env, "LateLateLateLate", { holdRule: lost() }); ok("a feed code 25 minutes after its scan is public, whatever isn't known", !r.body.held && r.body.s === "SellerQq", r.body);
+r = await open(env, "LateLateLateLate", { now: () => NOW - 1, holdRule: lost() }); ok("and one second earlier it isn't", r.body.held === true && !leaks(r.body) && r.body.until === NOW, r.body);
 r = await open(env, "MegaMegaMegaMega", { holdRule: async () => { throw new Error("down"); } });
 ok("the feed can't be read: 404, never a guess", r.status === 404 && !leaks(r.body), r);
 // recording

@@ -55,6 +55,12 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
   const late2 = await P.p.waitForFunction(() => document.querySelector("#side .li.linkhit"), null, { timeout: 60000 }).then(() => true, () => false);
   ok("and it lands on the listing once the server's time is up", late2 && P.asked() === 2, P.asked());
   await P.ctx.close();
+  // the members' post came late, so the time moves on after the page has asked again: it keeps asking, and still names nothing
+  P = await page((n) => n < 3 ? { body: { item: ITEM, w: "Windia", t: tLate, held: true, until: now + (n === 1 ? 8 : 20) } } : { body: { item: ITEM, w: "Windia", t: tLate, s: L.s, p: L.p } }, tLate);
+  txt = await note(P.p);
+  const late3 = await P.p.waitForFunction(() => document.querySelector("#side .li.linkhit"), null, { timeout: 90000 }).then(() => true, () => false);
+  ok("the time moves on after a late post: asked again until it's public, then lands", late3 && P.asked() === 3 && /This listing is new/.test(txt), P.asked() + " " + txt);
+  await P.ctx.close();
   // the server can't be reached: asked again, then said plainly
   P = await page("abort", now - 60);
   txt = await note(P.p);
