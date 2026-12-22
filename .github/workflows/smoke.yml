@@ -652,6 +652,15 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/board-layers.cjs
+      # speed work, Dec 22 2026: each compares the quicker way with the plain one. New, so report only (owner's H10/M14 rule)
+      - name: "Report only: the board unpacked in parts is the board that was sent (recorded pack)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/board-unpack.cjs
+      - name: "Report only: names on one line come out the same, without freezing a phone; the small price file says what the big one says"
+        continue-on-error: true
+        run: node tests/fitline-same.cjs && node tests/prices-file.cjs
       - name: An out-of-date tab or a late device never brings back what a player removed (the page with the server code of this checkout)
         # Dec 22 2026: beside the version of the site from before any of the save repairs, kept here by its commit
         env:

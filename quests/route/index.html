@@ -6,7 +6,7 @@
 <meta property="og:title" content="Quest Route · MapleStory Classic · Club FM"><meta property="og:description" content="Every quest, in the fastest order: level 1 to the last quest, with where to train in between."><meta property="og:image" content="https://maplefm.gg/assets/og.png">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{--bg:#f4effc;--card:#fff;--ink:#22183d;--muted:#6c6188;--line:#e6ddf6;--accent:#6d3fd1;--accent2:#8b5cf6;--soft:#efe8ff;--gold:#e0a91c;--gold-soft:#fff3d1;--ok:#12895f;--ok-soft:#dcf5ea;--warn:#b0570a;--bad:#c0392b;--shadow:0 1px 0 rgba(60,30,120,.05),0 6px 18px rgba(60,30,120,.07)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--accent2:#c4b5fd;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#fbbf24;--bad:#f87171;--shadow:0 1px 0 rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.35);color-scheme:dark}}
@@ -91,7 +91,7 @@ body.follow .sitenav,body.follow .playbar,body.follow .hero,body.follow .sum,bod
   <div class="bt"><button type="button" class="hb main" id="jump">Go to my next step</button><button type="button" class="hb" id="follow">Follow along</button><button type="button" class="hb" id="hide" aria-pressed="false">Hide done steps</button><span id="ptxt"></span></div>
 </section>
 <div class="sum" id="sum"></div>
-<div id="list"><p class="empty">Loading the route…</p></div>
+<div id="list"><p class="empty" style="min-height:100vh">Loading the route…</p></div>
 <div id="fol" class="fol" aria-live="polite"></div>
 <div class="off" id="off" hidden></div>
 <p class="note">Built from Club FM's quest and map data. Maps walked counts every map you pass through, cabs and boats as one. Your ticks stay on this device.</p>
@@ -102,7 +102,7 @@ body.follow .sitenav,body.follow .playbar,body.follow .hero,body.follow .sum,bod
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/";
   var $ = function (id) { return document.getElementById(id); };
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
-  function fmt(n) { return (+n || 0).toLocaleString("en-US"); }
+  var NF = new Intl.NumberFormat("en-US"); function fmt(n) { return NF.format(+n || 0); }   // one formatter: making a new one each time took a fifth of a second
   function itemSlug(n) { return n.replace(/: (Lesser|Intermediate|Greater)$/, function (m, t) { return " " + ({ Lesser: "100%", Intermediate: "60%", Greater: "10%" }[t]); }).toLowerCase().replace(/%/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
   var D = null, DONE = {}, HIDE = false, FOLLOW = /[?&]follow=1/.test(location.search), PIP = null;
   try { DONE = JSON.parse(localStorage.getItem("fm-route") || "{}") || {}; } catch (e) {}

@@ -90,7 +90,7 @@ def card_top(r):
 
 
 # our name at the top of every item and quest card, so a screenshot of the page says where it came from
-BRAND = '<a class="pbrand" href="/"><img src="/clubfm-icon-512.png" alt="" width="20" height="20">Club FM <b>maplefm.gg</b></a>'
+BRAND = '<a class="pbrand" href="/"><img src="/clubfm-icon-60.png" alt="" width="20" height="20">Club FM <b>maplefm.gg</b></a>'
 
 
 def _sec(h, cls="", tab=""):
@@ -888,7 +888,7 @@ def main():
         mid, right = (lad, eqh + guide) if lad else (guide, eqh)
         cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=8" defer></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=9" defer></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"},
             {"@type": "ListItem", "position": 2, "name": "Item prices", "item": SITE + "/items/"},
