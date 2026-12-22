@@ -13,7 +13,7 @@ F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts
      ("retention keeps only 14 days", "copy.js", "KEEP_ALL = 31 * DAY", "KEEP_ALL = 14 * DAY"),
      ("no limit on deletions in a run", "index.js", ".slice(0, 8), have", ", have"),
      ("a failed run leaves no mark", "index.js", 'await mark(id + ".failed-" + why);', ""),
-     ("error text kept in the marker", "index.js", 'e instanceof Stop ? e.why : "error"', "String(e.message || e)"),
+     ("error text kept in the marker", "index.js", 'e instanceof Stop ? e.why : "error_" + at.step', "String(e.message || e)"),
      ("error text of an outage passed on", "copy.js", "throw new Stop(what);", "throw new Stop(e.message);"),
      ("stored copies not hashed again", "index.js", "!== p.sha256) { ok = false; break; }", "=== 0) { ok = false; break; }"),
      ("late accounts missed", "copy.js", "await read(late, second);", ""),
@@ -26,6 +26,10 @@ F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts
      ("newer saves are kept only after the writing", "open.js", 'if (!keep) bad("nothing_kept"); await keep(over); }', 'if (!keep) bad("nothing_kept"); setTimeout(() => keep(over), 0); }'),
      ("a save during a restore is written over", "open.js", "{ rep.moved++; continue; }", "{ rep.moved++; }"),
      ("only the main key of a table is looked at", "open.js", "if (c.length && c.every(Boolean)) sets.push(c);", ""),
+     ("bytes that aren't text copied as text", "copy.js", "fatal: true", "fatal: false"),
+     ("a saved unreadable character stops the copy", "copy.js", "x = odd && b ? exact(b) : { v: t };", "x = { v: t }; if (b) throw new Stop(\"not_text\");"),
+     ("a group too big for one answer stops the copy", "copy.js", "catch { const h = some.length >> 1;", "catch { throw new Stop(\"kv_get\"); const h = some.length >> 1;"),
+     ("bytes put back as their written-out form", "open.js", "stored(r), {", "r.v, {"),
      ("copies locked to another key", "key.js", "CFMPUB1-BGeK6VVm6qai", "CFMPUB1-BGeK6VVm6qaj"),
      ("an empty store counts as a copy", "copy.js", 'if (!seen.size) throw new Stop("empty_store");', "")]
 def one(f):
