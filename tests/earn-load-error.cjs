@@ -8,6 +8,7 @@ const ROOT = path.join(__dirname, ".."), OUT = process.argv[2] || "";
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const log = [], ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n + (c || note === undefined ? "" : " | " + String(note).slice(0, 200)));
 const READY = { signedIn: true, steps: { discord: true, scanner: true, character: true }, ready: true, scanned: false, payTo: { ign: "Brightpaw", world: "Windia" }, rate: {} };
+const SCANNED = { signedIn: true, steps: { discord: true, scanner: true }, ready: false, scanned: true, pending: [], rate: {}, week: { mesos: 123456, credits: 4321, hovers: 17 } };
 const SETUP = { signedIn: true, steps: { discord: true, scanner: true }, ready: false, scanned: false, pending: [], rate: {} };
 const type = (f) => f.endsWith(".html") ? "text/html" : f.endsWith(".js") ? "application/javascript" : f.endsWith(".css") ? "text/css" : f.endsWith(".json") ? "application/json" : f.endsWith(".svg") ? "image/svg+xml" : f.endsWith(".png") ? "image/png" : "application/octet-stream";
 async function open(b, opt, answers, scheme) {
@@ -20,10 +21,11 @@ async function open(b, opt, answers, scheme) {
     if (fs.existsSync(p) && fs.statSync(p).isFile()) r.fulfill({ status: 200, contentType: type(p), body: fs.readFileSync(p) }); else r.fulfill({ status: 404, body: "" });
   });
   const hdr = { "Access-Control-Allow-Origin": "https://maplefm.gg", "Access-Control-Allow-Credentials": "true" };
-  await c.route(/^https:\/\/api\.maplefm\.gg\//, (r) => {
+  await c.route(/^https:\/\/api\.maplefm\.gg\//, async (r) => {
     const u = new URL(r.request().url());
     if (u.pathname === "/earn/status") {
-      const a = answers[Math.min(n++, answers.length - 1)];
+      let a = answers[Math.min(n++, answers.length - 1)];
+      if (a && a.wait) { await new Promise((ok) => setTimeout(ok, a.wait)); a = a.then; }
       if (a === "down") return r.abort("connectionrefused");
       if (typeof a === "number") return r.fulfill({ status: a, headers: hdr, contentType: "application/json", body: '{"error":"server error"}' });
       return r.fulfill({ status: 200, headers: hdr, contentType: "application/json", body: JSON.stringify(a) });
@@ -81,6 +83,35 @@ const state = (p) => p.evaluate(() => ({ err: !!document.getElementById("loaderr
     ok("a failed refresh keeps the account on screen", s.hstart === "Finish setup", JSON.stringify(s));
     ok("...and says the refresh failed and when the shown status is from", s.err && /Couldn't refresh your Earn status\. Showing what loaded at /.test(s.text), s.text);
     if (OUT) await p.screenshot({ path: path.join(OUT, "earn-refresh-failed-computer-light.png"), clip: { x: 0, y: 0, width: 1280, height: 520 } });
+    await c.close(); }
+  // 7: while the status loads: no step offers a button (no "Sign in with Discord" that reads as signed out), no hero button
+  { const { c, p, errs } = await open(b, PHONE, [{ wait: 2500, then: READY }]);
+    await p.goto("https://maplefm.gg/contribute.html"); await p.waitForTimeout(700);
+    const s = await state(p), sv = await p.locator("#signin").isVisible(), dv = await p.locator("#dlbtn").isVisible();
+    ok("loading: says it is checking", /Checking whether you're signed in/.test(s.setupnote), s.setupnote);
+    ok("loading: no Sign in with Discord or download button in the steps", !sv && !dv, [sv, dv]);
+    ok("loading: no hero button and no error yet", s.hstart === "" && !s.err, JSON.stringify(s));
+    if (OUT) await p.screenshot({ path: path.join(OUT, "earn-loading-phone-light.png"), fullPage: false });
+    await p.waitForTimeout(2500); const t = await state(p);
+    ok("loading then loaded: the account shows", t.hstart === "Your earnings" && /All set/.test(t.setupnote), JSON.stringify(t));
+    ok("loading: no script error", !errs.length, errs.join("; ")); await c.close(); }
+  // 8: the first load fails: the steps offer no button either, and say why
+  { const { c, p } = await open(b, PHONE, [503]);
+    await p.goto("https://maplefm.gg/contribute.html"); await p.waitForTimeout(800);
+    const s = await state(p), sv = await p.locator("#signin").isVisible();
+    ok("failed first load: no Sign in with Discord in the steps", !sv, sv);
+    ok("failed first load: the steps say they show once the status loads", /shows here once your Earn status loads/.test(s.setupnote), s.setupnote);
+    if (OUT) { await p.locator("#setup").scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(OUT, "earn-failed-steps-phone-light.png") }); }
+    await c.close(); }
+  // 9: earnings were on screen, then a refresh fails: the earnings stay
+  { const { c, p } = await open(b, DESK, [SCANNED, 503]);
+    await p.clock.install(); await p.goto("https://maplefm.gg/contribute.html"); await p.waitForTimeout(800);
+    const before = await p.locator("#minebox").innerText().catch(() => "");
+    await p.clock.runFor(31000); await p.waitForTimeout(500);
+    const s = await state(p), mv = await p.locator("#mine").isVisible(), after = await p.locator("#minebox").innerText().catch(() => "");
+    ok("earnings shown before the refresh", /4,321/.test(before), before);
+    ok("a failed refresh keeps the earnings on screen, unchanged", mv && after === before, [mv, after]);
+    ok("...with the note that the refresh failed", s.err && /Couldn't refresh your Earn status/.test(s.text), s.text);
     await c.close(); }
   await b.close();
   console.log(log.join("\n")); const bad = log.filter((l) => l.startsWith("FAIL")).length;

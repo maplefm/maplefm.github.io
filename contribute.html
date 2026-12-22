@@ -298,6 +298,9 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .hero .loaderr { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; max-width: 640px; margin: 12px auto 0; padding: 10px 14px; border-radius: 12px; background: var(--no-soft); border: 1.5px solid var(--no); color: var(--ink); font-weight: 700; text-align: left; }
 .hero .loaderr[hidden] { display: none; }
 .hero .loaderr span { color: var(--ink); font-size: 1rem; }
+/* until your Earn status is known (loading, or it failed with nothing loaded before), the steps offer no button: a
+   "Sign in with Discord" there would read as signed out */
+#setup[data-st] .track .acts, #setup[data-st] #a3 { display: none; }
 </style>
 
   <div class="hero">
@@ -483,7 +486,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   function draw() {
     var s = ST || { signedIn: false, steps: {} }, k = s.steps || {};
     crewDraw(s);
-    if (!s.signedIn) { step(1, "now"); step(2, ""); step(3, ""); $("hstart").textContent = "Start earning"; return; }
+    if (!s.signedIn) { step(1, "now"); step(2, ""); step(3, ""); $("hstart").textContent = "Start earning"; $("setupnote").textContent = "Three steps. Nothing to type or copy."; return; }
     var a1 = $("a1"); a1.textContent = "";
     if (!k.discord) { a1.appendChild(Object.assign(el("a", "btnx", "Join the Club FM Discord"), { href: API + "/login?back=earn" })); a1.appendChild(el("span", "note", "Signs you in again and adds you to the server.")); }
     step(1, k.discord ? "done" : "now");
@@ -669,16 +672,21 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   // Your Earn status. If it can't be read (server down, network, an error answer), say so and offer a retry: never draw
   // the signed-out page for someone who may be signed in, and keep what loaded before on screen (Dec 22 2026)
   var LOADED = 0;
+  // the five states: loading and failed (nothing known yet: no step buttons, no hero button), signed out, loaded, and
+  // loaded before with a refresh that failed (what loaded stays, with the time it is from)
+  function unknown(note) { $("setup").setAttribute("data-st", "1"); $("herobtn").hidden = true; $("setupnote").textContent = note; [1, 2, 3].forEach(function (i) { step(i, ""); }); }
+  unknown("Checking whether you're signed in…");
   function load() {
     return fetch(API + "/earn/status", { credentials: "include" })
       .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
-      .then(function (j) { if (!j || typeof j !== "object" || j.error) throw new Error("bad answer"); ST = j; LOADED = Date.now(); loadErr(false); draw(); mzify(document.body); })
+      .then(function (j) { if (!j || typeof j !== "object" || j.error) throw new Error("bad answer"); ST = j; LOADED = Date.now(); $("setup").removeAttribute("data-st"); loadErr(false); draw(); mzify(document.body); })
       .catch(function () { loadErr(true); });
   }
   function loadErr(on) {
     var e = $("loaderr"); e.hidden = !on;
-    $("herobtn").hidden = on && !ST;   // nothing to start or finish until we know who you are: the message's button is the one way on
+    $("herobtn").hidden = !ST;   // nothing to start or finish until we know who you are: the message's button is the one way on
     if (!on) return;
+    if (!ST) unknown("Your setup shows here once your Earn status loads.");
     $("loaderrt").textContent = ST
       ? "Couldn't refresh your Earn status. Showing what loaded at " + new Date(LOADED).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "."
       : "Couldn't load your Earn status, so your setup and earnings aren't shown. Nothing is lost.";
