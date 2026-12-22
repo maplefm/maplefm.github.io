@@ -23,7 +23,7 @@ import sys, os, json, math, glob, datetime, subprocess, urllib.request, time, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try: import messages                  # which of the new messages are on (data/messages.json)
 except ImportError:                   # the maintenance job runs a copy of this file alone: today's messages, nothing new
-    class messages: on = staticmethod(lambda *a: False)
+    class messages: on = staticmethod(lambda *a: False); count = staticmethod(lambda *a: None)
 
 try:
     from zoneinfo import ZoneInfo
@@ -1182,6 +1182,15 @@ def post_files(kind, files, embeds, once=False):
             time.sleep(2)
     return False
 
+JOB = ""            # which job is posting, for the day's totals (messages.count)
+def _counted(send):
+    def counted(kind, *a, **k):
+        ok = send(kind, *a, **k)
+        messages.count(JOB or kind, WORLD or "Windia", LAST.get("status"))
+        return ok
+    return counted
+post, post_files = _counted(post), _counted(post_files)
+
 def digest_embed(pending, title=None, more=0):
     lines = ["• " + x for x in pending[:12]]
     if more > 0: lines.append(f"and {more} smaller change{'s' if more != 1 else ''}")
@@ -1563,11 +1572,20 @@ def job_weekly(report_path, ranks_path, state_path):
            "footer": {"text": "Full report at maplefm.gg/report.html · ranks at maplefm.gg"}}
     ic = icon_url(big["item"]) if big else None
     if ic: emb["thumbnail"] = {"url": ic}
+    if messages.on("weekly_card"):
+        # in players' words, one world named, nothing said twice
+        first = today - datetime.timedelta(days=6)
+        money = f"{vol / 1e9:.1f}B" if vol >= 1e9 else f"{vol / 1e6:,.0f}M"
+        change = "" if mc is None else "\nPrices overall: " + (f"{'up' if mc > 0 else 'down'} {abs(mc) * 100:.1f}%" if abs(mc) >= 0.005 else "steady")
+        names = {"Categories": "Item types", "Top scanners this week": "Most sales caught", "Supporters on Ko-fi": "Thank you to our Ko-fi supporters"}
+        emb.update(title=f"The week in Windia · {first.strftime('%b')} {first.day} to {today.strftime('%b')} {today.day}",
+                   description=(f"**{sales:,}** sales seen, worth **{money}** {coin()}" if sales else "") + change,
+                   fields=[dict(f, name=names.get(f["name"], f["name"])) for f in fields if f["name"] not in ("FM index, 7 days", "Watched sales")])
+        emb.pop("footer")
     where = "digest" if hooks().get("digest") else "site"
     if messages.on("weekly_card"):
         if not messages.once("weekly " + wk): return
-        LAST.clear()
-        if not post(where, embeds=[emb], once=True) and LAST.get("status") != "uncertain": messages.undo("weekly " + wk); return
+        if not landed(post(where, embeds=[emb], once=True)): messages.undo("weekly " + wk); return
         st["weekly"] = wk; save(state_path, st)
     elif landed(post(where, embeds=[emb])):
         st["weekly"] = wk; save(state_path, st)
@@ -1616,6 +1634,8 @@ def job_members(summary_path, feed_path, state_path):
     up = [line(c, r) for c, r in reversed(moves[-5:]) if c > 0]
     dn = [line(c, r) for c, r in moves[:5] if c < 0]
     now = time.time(); week = [f for f in (feed if isinstance(feed, list) else []) if isinstance(f, dict) and f.get("t", 0) >= now - 7 * 86400]
+    # the deal list keeps the newest few hundred: "best of the week" only when it goes back nearly that far
+    if card and not any(f["t"] <= now - 6 * 86400 for f in week): week = []
     week.sort(key=lambda f: -(f.get("flip") or 0))
     best = [f"{plain(shown(f.get('item')), 40)} at {mz(int(f.get('p') or 0))} · {int(round((f.get('off') or 0) * 100))}% under, +{mz(int(f.get('flip') or 0))}" for f in week[:5]]
     fields = []

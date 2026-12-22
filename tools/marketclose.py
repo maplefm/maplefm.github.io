@@ -129,4 +129,5 @@ def run(data_dir, summary_path, state_path, report_path=None, now=None):
 
 
 if __name__ == "__main__":
+    D.JOB = "market close"
     if D.hooks() or (D.WORLD and os.environ.get("DISCORD_OUTBOX")): print("market close:", D.wl(), run(*sys.argv[1:5]))

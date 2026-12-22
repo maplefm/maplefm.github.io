@@ -14,15 +14,17 @@ nothing is posted.
     that shop later and found it gone, and no player has reported it gone.
   still a deal: judged again by the board's prices now. Equipment has to be in the board's own list of deals (rd), at that
     copy's price; anything else needs a firm price from the last 3 days. The lower of the two estimates counts.
-  worth a look: 20,000 mesos or more of estimated profit, before fees.
-One deal per item. A listing is never posted twice, and an item not twice in a day from the same seller.
-The post names no seller, and its links open the item's page, not the listing."""
+  worth a post: the same 10,000 mesos of estimated profit, before fees, that a members' post needs. No higher bar (owner,
+    Dec 22 2026: no flat 50,000): the ranking decides, so a quiet world still gets its best few.
+The best five by score() go out, one per item. A listing is never posted twice, nor an item twice in a day from the same
+seller, and an item shown earlier that day gives way to one that wasn't. The links open the listing itself: by then
+everybody may see it."""
 import datetime, json, os, re, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import discord as D
 import messages
 
-HOURS, MOST, WORTH = 3, 5, 20000
+HOURS, MOST, WORTH = 3, 5, D.PING_FLIP_MIN
 AFTER_POST, AFTER_FOUND, LONGEST_HOLD = 30 * 60, 45 * 60, 25 * 60
 SEEN_WITHIN, LOOK_BACK = 2 * 3600, 5 * 3600
 LATE = 90 * 60            # a post this long after its hour is skipped, not sent late
@@ -68,18 +70,31 @@ def on_sale(data_dir, wanted):
 
 
 def now_worth(row, d):
-    """the profit left at the board's prices now, never more than what members were told; 0 when the board won't say"""
+    """(the profit left at the board's prices now, never more than what members were told; how far under that price it
+    is; the sales behind the price), or None when the board won't say"""
     p, q = int(d.get("p") or 0), max(1, int(d.get("q") or 1))
-    if not row or p <= 0: return 0
+    if not row or p <= 0: return None
     if row.get("equip"):
         hit = next((x for x in row.get("rd") or [] if isinstance(x, dict) and key(x.get("s"), row["item"], x.get("p")) == d["key"]), None)
-        if not hit or D.line_held(row, hit): return 0
-        typ = float(hit.get("typ") or 0)
+        if not hit or D.line_held(row, hit): return None
+        typ, n = float(hit.get("typ") or 0), int(hit.get("n") or 0)
     else:
-        if not D.firm(row) or row.get("basis") not in ("24h", "3d"): return 0
-        typ = float(row.get("typ") or 0)
-    if typ <= 0 or p > typ * (1 - D.DEAL_OFF): return 0
-    return int(min(float(d.get("flip") or 0), (typ * (1 - D.DEAL_FAST) - p) * q))
+        if not D.firm(row) or row.get("basis") not in ("24h", "3d"): return None
+        typ, n = float(row.get("typ") or 0), int(row.get("salesN") or 0)
+    if typ <= 0 or p > typ * (1 - D.DEAL_OFF): return None
+    return int(min(float(d.get("flip") or 0), (typ * (1 - D.DEAL_FAST) - p) * q)), 1 - p / typ, n
+
+
+def score(worth, off, n, traded, age, shown):
+    """What a reader gets from this deal, as one number to sort by.
+      worth   estimated profit before fees. Its square root: 400,000 counts twice as much as 100,000, not four times, so
+              one item with a wild price can't own the post
+      off     how far under the price it is: 60% under leaves more room for a wrong estimate than 25%
+      n       sales behind the price: 5 count half, 20 or more in full
+      traded  sales of the item the board holds: something nobody buys is a slow flip
+      age     seconds since a scan last saw it for sale: two hours ago counts half, because it may be gone
+      shown   how often this item was in a post in the last day: each time halves it, so others get their turn"""
+    return worth ** 0.5 * (0.5 + min(off, 0.8)) * min(1.0, 0.33 + n / 30) * min(1.0, 0.5 + traded / 60) * (1 - 0.5 * min(age, SEEN_WITHIN) / SEEN_WITHIN) * 0.5 ** min(shown, 4)
 
 
 def reported():
@@ -105,11 +120,12 @@ def pick(data_dir, summary, feed, st, now, gone=()):
     for k, d in due.items():
         o = seen.get(k)
         if not o or o["sold"] or o["gone"] or now - o["t"] > SEEN_WITHIN: continue
-        worth = now_worth(rows.get(d["item"]), d)
-        if worth < WORTH: continue
+        w = now_worth(rows.get(d["item"]), d)
+        if not w or w[0] < WORTH: continue
         i = d["item"].lower()
-        if i not in best or worth > best[i]["worth"]: best[i] = dict(d, worth=worth, at=o["t"], spot=o["where"])
-    return sorted(best.values(), key=lambda d: -d["worth"])[:MOST]
+        rank = score(*w, int(rows[d["item"]].get("salesN") or 0), now - o["t"], sum(1 for k in posted if k.split("|")[1:2] == [i]))
+        if i not in best or rank > best[i]["rank"]: best[i] = dict(d, worth=w[0], off=w[1], rank=rank, at=o["t"], spot=o["where"])
+    return sorted(best.values(), key=lambda d: (-d["rank"], d["key"]))[:MOST]
 
 
 def embed(deals):
@@ -117,11 +133,10 @@ def embed(deals):
     for n, d in enumerate(deals, 1):
         q = int(d.get("q") or 1)
         roll = f" ({D.plain(d['roll'], 40)})" if d.get("roll") else ""
-        lines.append(f"{n}. **[{D.plain(D.shown(d['item']), 64)}]({D.item_link('digest', d['item'])})**{roll} · {D.meso(d['p'])} {D.coin()}" + (f" each ×{q}" if q > 1 else "")
-                     + f"\n**+{D.meso(d['worth'])}** · {d['spot']} · seen <t:{d['at']}:R>")
-    return {"title": f"Best {D.WORLD or 'Windia'} deals right now", "color": D.GOLD, "url": f"{D.SITE}/?w={D.wl()}&ref={D.ref('digest')}",
-            "description": "Estimated profit is in bold, before fees, if you relist 5% under what it sells for.\n\n" + "\n".join(lines),
-            "footer": {"text": "For sale when last scanned. Mega Deals members saw these at least 30 minutes ago."}}
+        lines.append(f"{n}. **[{D.plain(D.shown(d['item']), 64)}]({D.board_link('digest', d['item'], d.get('s'), d['p'], t=d['t'])})**{roll}"
+                     + f"\n{D.meso(d['p'])}" + (f" each ×{q}" if q > 1 else "") + f" · **+{D.meso(d['worth'])}** · {d['off'] * 100:.0f}% under · {d['spot']}")
+    return {"title": f"{D.WORLD or 'Windia'} deals", "color": D.GOLD, "url": f"{D.SITE}/?w={D.wl()}&ref={D.ref('digest')}",
+            "description": "\n".join(lines), "footer": {"text": "+ is estimated profit before fees. All were still for sale when last scanned."}}
 
 
 def run(data_dir, summary_path, state_path, now=None):
@@ -141,7 +156,7 @@ def run(data_dir, summary_path, state_path, now=None):
         D.LAST.clear()
         ok = D.post("big_sales", embeds=[embed(deals)], once=True)         # Windia's market-feed; Zenith's goes to its outbox
         # refused: nobody saw it, the next pass tries again. No clear answer: it may be there, so never twice
-        if not ok and D.LAST.get("status") != "uncertain": messages.undo(mark); return "refused"
+        if not D.landed(ok): messages.undo(mark); return "refused"
         out = f"posted {len(deals)}"
         for d in deals:
             st.setdefault("posted", {})[d["key"]] = now
@@ -153,4 +168,5 @@ def run(data_dir, summary_path, state_path, now=None):
 
 
 if __name__ == "__main__":
+    D.JOB = "deal digest"
     if D.hooks() or (D.WORLD and os.environ.get("DISCORD_OUTBOX")): print("deal digest:", D.wl(), run(*sys.argv[1:4]))

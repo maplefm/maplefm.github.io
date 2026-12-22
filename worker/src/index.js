@@ -25,6 +25,7 @@ import { HOLD_S, WAIT_S, holdTable, holdDeals, heldUntil, isHeld, postTimes, mar
 import { shownName } from "./names.js";
 import { dmSend } from "./dm.js";
 import { sendKept, linkNote, flushKept, tally, tallies } from "./outbox.js";
+import { feedCheck } from "./feedcheck.js";
 import { switches, alertFor, alertEmbeds, urgentChecks, laterChecks, morningReport, thanksText, ownerLines } from "./messages.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
@@ -54,7 +55,7 @@ export default {
     // the stat check no longer DMs on its own: its findings ride in the 8:30 AM morning summary (owner, Nov 29 2026)
     ctx.waitUntil(statReport(env, { dm: (m) => env.ACCOUNTS.put("morning:stat:" + etParts(Date.now()).day, String(m), { expirationTtl: 3 * DAY }).then(() => 1), acc: () => accuracyReport(env) }).catch(() => {}));
     ctx.waitUntil((async () => { const et = etParts(Date.now()); if ((et.hour === 8 && et.minute >= 30) || (et.hour > 8 && et.hour < 12)) await morningScore(env); })().catch((e) => env.ACCOUNTS.put("score:err", String(e && e.stack || e).slice(0, 500))));
-    if (!ev.cron || /^17 /.test(ev.cron)) { ctx.waitUntil(syncRoles(env)); ctx.waitUntil(syncWorldRoles(env, GUILD).then((r) => env.ACCOUNTS.put("worlds:sync", JSON.stringify(Object.assign({ at: now() }, r)))).catch((e) => env.ACCOUNTS.put("worlds:sync", JSON.stringify({ at: now(), error: String(e) })))); }
+    if (!ev.cron || /^17 /.test(ev.cron)) { ctx.waitUntil(syncRoles(env)); ctx.waitUntil(worldIds(env).then((w) => feedCheck(env, GUILD, w, now())).catch(() => {})); ctx.waitUntil(syncWorldRoles(env, GUILD).then((r) => env.ACCOUNTS.put("worlds:sync", JSON.stringify(Object.assign({ at: now() }, r)))).catch((e) => env.ACCOUNTS.put("worlds:sync", JSON.stringify({ at: now(), error: String(e) })))); }
   },
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -102,6 +103,10 @@ async function route(req, env, url) {
   if (p === "/admin/worlds/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await syncWorldRoles(env, GUILD), 200, { "Cache-Control": "no-store" }); }
   // the Zenith fast posting switch: off at once if Zenith's world labels go wrong again (the 5-minute path stays)
   if (p === "/admin/zfast" && (req.method === "GET" || req.method === "POST")) { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); if (req.method === "POST") { const on = url.searchParams.get("on") !== "0"; if (on) await env.ACCOUNTS.delete("zfast:off"); else await env.ACCOUNTS.put("zfast:off", JSON.stringify({ t: now(), by: me.id })); } return json(await zfastStatus(env), 200, { "Cache-Control": "no-store" }); }
+  // the same counts for the pump's own report on the new messages (tools/msgreport.py)
+  if (p === "/inbox/msgcounts" && req.method === "GET") { if (!(await pullOK(req, env))) return json({ error: "no" }, 403); return json({ counts: await tallies(env, 40) }, 200, { "Cache-Control": "no-store" }); }
+  // what the check of the automatic posts found, and how many messages of each kind Discord took, refused or left unclear
+  if (p === "/admin/feeds" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json({ check: await env.ACCOUNTS.get("feed:check", "json").catch(() => null), counts: await tallies(env, 40).catch(() => []) }, 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/worlds" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await worldIds(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketCheck(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketSync(env, mkCtx(env))); }
@@ -119,9 +124,10 @@ async function route(req, env, url) {
   if (p === "/data/card" && req.method === "GET") return dataCard(env, url);
   // Discord feed health for the watchdog: world channels set up, last world role sync, last feed post errors (no ids or secrets)
   if (p === "/data/feed-status" && req.method === "GET") {
-    const [ids, sync, df, zo] = await Promise.all(["worlds:ids", "worlds:sync", "dealfeed:err", "zout:err"].map((k) => env.ACCOUNTS.get(k, "json").catch(() => null)));
+    const [ids, sync, df, zo, fc] = await Promise.all(["worlds:ids", "worlds:sync", "dealfeed:err", "zout:err", "feed:check"].map((k) => env.ACCOUNTS.get(k, "json").catch(() => null)));
     const pick = (e) => e ? { t: e.t, status: e.status } : null;
-    return json({ worlds: !!(ids && ids.Windia && ids.Zenith && ids.Windia.feed && ids.Zenith.feed), sync: sync ? { at: sync.at, members: sync.members, changed: sync.changed, failed: sync.failed, error: sync.error ? String(sync.error).slice(0, 120) : undefined } : null, dealFeedErr: pick(df), zenithErr: pick(zo) }, 200, { "Cache-Control": "no-store" });
+    return json({ worlds: !!(ids && ids.Windia && ids.Zenith && ids.Windia.feed && ids.Zenith.feed), sync: sync ? { at: sync.at, members: sync.members, changed: sync.changed, failed: sync.failed, error: sync.error ? String(sync.error).slice(0, 120) : undefined } : null, dealFeedErr: pick(df), zenithErr: pick(zo),
+      posts: fc ? { at: fc.at, faults: (fc.faults || []).length, error: fc.error } : null }, 200, { "Cache-Control": "no-store" });
   }
   if (p === "/data/snap-status" && req.method === "GET") return json((await env.ACCOUNTS.get("snap:last" + snapWorld(url), "json")) || {}, 200, { "Cache-Control": "no-store" });
   if (p === "/snap" && req.method === "POST") return snapPut(req, env);
@@ -3575,7 +3581,7 @@ async function morningSend(env, today, Y, P, W) {
     const says = (n) => { const c = (last.checks || []).find((x) => x.name === n); return n + (c && c.detail ? ": " + c.detail : ""); };
     await ownerNote(env, "morning", full, "", { keep: true });
     sent = await ownerNote(env, "morning-flag", [morningReport({ day: Y, last: new Date(Date.parse(W + "T12:00:00Z")).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }), y, p, w, sy, sp, traffic,
-      urgent: urgentChecks(last), later: laterChecks(last).filter((n) => !/^scanner health/i.test(n)).map(says), stat, scanners: scanTx, drops: flags, unread: ur ? ur.split("\n")[0].replace(/^1\. /, "") : "", held: hl, fixed: fixed.map((x) => x.what) })]);
+      urgent: urgentChecks(last), later: laterChecks(last).filter((n) => !/^scanner health/i.test(n)).map(says), stat, scanners: scanTx, drops: flags, report: await vaultJSON(env, "data/discord_report.json", 300).then((r) => (r && r.day === today ? r : null)).catch(() => null), unread: ur ? ur.split("\n")[0].replace(/^1\. /, "") : "", held: hl, fixed: fixed.map((x) => x.what) })]);
   } else sent = await ownerNote(env, loud ? "morning-flag" : "morning", full);
   await env.ACCOUNTS.put("score:last", JSON.stringify({ day: Y, y, sy: sy && Object.assign({}, sy, { hrs: undefined }), flags, sent }), { expirationTtl: 40 * DAY });
   return { day: Y, sent, flags, y, sy: sy && Object.assign({}, sy, { hrs: undefined }) };
@@ -3685,6 +3691,9 @@ export async function zenithOutbox(env, opts) {
   if (!feed) return { skipped: "no Zenith channel" };
   const t = opts.now || now(); let n = 0;
   const grouped = !opts.megaOnly && (opts.on || await switches(env)).deal_digest;
+  // for the day's totals: what kind of post this is, and how long after it was queued Discord took it
+  let cur = null;
+  const kindOf = (k, embeds) => { const x = String((embeds[0] || {}).title || ""); return k.startsWith("zout:m:") ? (cur.kind === "recap" ? "Zenith weekly recap" : "Zenith member deal") : cur.kind === "mega_deals" ? "Zenith public deal" : x === "Zenith deals" ? "Zenith deal digest" : /market close/.test(x) ? "Zenith market close" : /wrap/.test(x) ? "Zenith daily wrap" : "Zenith sale"; };
   const one = async (k, ch, title, embeds) => {
     if (await env.ACCOUNTS.get(k)) return true;
     // one shared record for the fast and 5-minute paths: a claim in D1 (one copy, unlike KV, so two Workers can't
@@ -3700,6 +3709,7 @@ export async function zenithOutbox(env, opts) {
     }
     // no clear answer (Discord failing part way, or none at all): it may have arrived, so it is never sent twice, and
     // "0" keeps it from counting as sent
+    await tally(env, kindOf(k, embeds), !r || !r.status || r.status >= 500 ? "unclear" : r.ok ? "sent" : "refused", r && r.ok ? t - cur.t : 0);
     if (!r || !r.status || r.status >= 500) { await env.ACCOUNTS.put(k, "0", { expirationTtl: 2 * DAY }); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return true; }
     if (!r.ok) { if (claimed) await zUnclaim(env, k); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return false; }
     await env.ACCOUNTS.put(k, String(opts.now || now()), { expirationTtl: 2 * DAY }); n++; return true;
@@ -3707,7 +3717,7 @@ export async function zenithOutbox(env, opts) {
   for (const e of box.slice().sort((a, b) => a.t - b.t)) {
     if (n >= 6) break;
     if (!e || !e.id || t - e.t > 3 * 3600) continue;
-    const deal = e.kind === "mega_deals";
+    const deal = e.kind === "mega_deals"; cur = e;
     if (e.kind === "recap") {            // members' weekly recap: their channel only, never the public one
       if (!opts.megaOnly && megaId && !(await one("zout:m:" + e.id, megaId + "|forum", e.thread || "The week in the FM", e.embeds || []))) break;
       continue;
@@ -3919,10 +3929,12 @@ export async function watchdogAlert(env) {
   const reminded = urgent.length ? (news === "still" ? wd.at : (prev && prev.reminded) || 0) : 0;
   await env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [], urgent, since, reminded, checks: (wd.checks || []).filter((c) => c && c.ok === false).map((c) => ({ name: c.name, ok: false, detail: c.detail })) }));
   if (plainOn) {
-    // the silence alert says "updating again" itself: one all-clear, not two
-    // and while its "stopped updating" message stands, no reminder on top of it
-    if (news === "still" && ((await env.ACCOUNTS.get("wd:silent", "json").catch(() => null)) || {}).told) return;
-    if (news === "problem" || news === "still" || (news === "over" && !(await saidLately(env, "✅ Club FM is updating again", 2 * 3600)))) await ownerNote(env, "alert", alertEmbeds(wd, prev));
+    // the silence alert (wd:silent) says "stopped updating" and "updating again" itself. While it stands, no reminder on
+    // top of it; once it said it's over, or is still trying to, no second all-clear
+    const quiet = (await env.ACCOUNTS.get("wd:silent", "json").catch(() => null)) || {};
+    if (news === "still" && quiet.told) return;
+    if (news === "over" && (quiet.over || await saidLately(env, "✅ Club FM is updating again", 2 * 3600))) return;
+    if (news) await ownerNote(env, "alert", alertEmbeds(wd, prev));
     return;
   }
   if (prevSig === null || sig === prevSig) return;

@@ -95,7 +95,8 @@ export function morningReport(d) {
   if (d.unread) know.push(d.unread);
   if ((d.fixed || []).length) know.push("Fixed on its own: " + d.fixed.join(", "));
   if (!d.sy) know.push("No scanning numbers for this day.");
-  const list = (a, n) => a.slice(0, n).map((x, i) => (i + 1) + ". " + String(x).slice(0, 220)).join("\n") + (a.length > n ? "\nand " + (a.length - n) + " more in the admin page" : "");
+  const list = (a, n) => a.slice(0, n).map((x, i) => (i + 1) + ". " + String(x).slice(0, /^The new Discord/.test(x) ? 1500 : 220)).join("\n") + (a.length > n ? "\nand " + (a.length - n) + " more in the admin page" : "");
+  if (d.report && (d.report.lines || []).length) know.unshift("The new Discord messages after " + d.report.days + " days:\n" + d.report.lines.map((x) => "• " + x).join("\n"));
   const y = d.y, cmp = [versus(y.visitors, d.p && d.p.visitors, "the day before"), versus(y.visitors, d.w && d.w.visitors, "last " + d.last)].filter(Boolean).join(", ");
   const src = Object.entries(y.src || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map((x) => x[0] + " " + num(x[1])).join(" · ");
   const f = [{ name: "Visitors, " + new Date(Date.parse(d.day + "T12:00:00Z")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }),
