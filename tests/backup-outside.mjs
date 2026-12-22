@@ -21,6 +21,7 @@ const B = e.env.DATA.b, siteEnv = { INBOX_PULL_KEY: PUMP, ACCOUNTS: { get: async
 const G = { private: true, release: null, assets: [], next: 1, posts: 0, dels: 0, refuse: "", spoil: false, lose: false, half: false, tokenAtFile: 0, badAuth: 0 };
 const srv = createServer(async (q, a) => {
   const body = []; for await (const c of q) body.push(c); const b = Buffer.concat(body), u = new URL(q.url, "http://127.0.0.1"), p = u.pathname, say = (s, j, h = {}) => { a.writeHead(s, { "Content-Type": "application/json", ...h }); a.end(j === undefined ? "" : JSON.stringify(j)); };
+  if (G.wide && /status%2Flast|before%2F|%2Fother$/.test(q.url)) { a.writeHead(G.wide); return a.end("x"); }
   if (p.startsWith("/store")) { const r = await site.fetch(new Request("https://api.maplefm.gg" + q.url, { method: q.method, headers: { Authorization: q.headers.authorization || "" } }), siteEnv); a.writeHead(r.status); return a.end(Buffer.from(await r.arrayBuffer())); }
   if (p.startsWith("/file/")) { if (q.headers.authorization) G.tokenAtFile++; const x = G.assets.find((y) => y.id === Number(p.slice(6))); a.writeHead(200); return a.end(x.b); }
   if (q.headers.authorization !== "Bearer " + GIT) { G.badAuth++; return say(401, {}); }
@@ -58,6 +59,8 @@ const half = "accounts-backup/v1/" + makeId(NOW - 99999) + "/part-0001"; await e
 let r = await run("copy", { ACCOUNTS_OUTSIDE_ON: "0" }); ok("switched off: asks nobody anything", r.code === 0 && !G.release && /not switched on/.test(r.log), r);
 r = await run("check"); ok("nothing stored yet: the check says so", r.r && r.r.ok === false && /no account backup is stored/.test(r.r.detail), r);
 G.private = false; r = await run("copy"); ok("a repository that isn't private: refuses, stores nothing", r.code === 1 && !G.posts && !G.release && /not a private/.test(r.log), r); G.private = true;
+for (const [t, s, re] of [["hands out more than finished backups", 200, /more than finished backups/], ["gives no clear answer to that", 503, /could not be checked/]]) {
+  G.wide = s; r = await run("copy"); ok("the server " + t + ": nothing is copied", r.code === 1 && !G.posts && !G.release && re.test(r.log), r); } G.wide = 0;
 r = await run("copy"); ok("a complete backup is stored", r.code === 0 && names().length === 1 && names()[0] === m1.id + ".ok.zip", [r, names()]);
 const f = unzip(G.assets[0].b), man = JSON.parse(f[m1.id + "/manifest.json"]), recs = await openCopy(man, async (p) => new Uint8Array(f[m1.id + "/" + p]), owner.key);
 ok("what arrived opens with the recovery key, and every account is in it", recs.filter((x) => x.k && x.k.startsWith("acct:")).length === 30 && recs.length === m1.records);

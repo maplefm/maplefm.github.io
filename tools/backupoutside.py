@@ -96,6 +96,16 @@ def wanted(names):
     return list(dict.fromkeys(whole[-1:] + ids[-1:]))
 
 
+def narrow(names, ask):
+    """The reading key must reach finished backups and nothing beside them: asked for three things it must not get.
+    ask(key) -> status. Nothing is copied while the site's server hands out more than it should."""
+    cid = max((m.group(1) for m in (re.fullmatch(V1 + "(" + ID + r")/manifest\.json", n) for n in names) if m), default="20260101T000000Z-00000000")
+    for k in (ST + "last.json", "accounts-backup/before/" + cid + "/manifest.json", V1 + cid + "/other"):
+        st = ask(k)
+        if st == 200: raise Stop("the reading key can reach more than finished backups")
+        if st != 400: raise Stop("what the reading key can reach could not be checked (status %d)" % st)
+
+
 # ---- the private archive's release
 def asset_name(cid, state): return cid + "." + state + ".zip"
 
@@ -213,7 +223,9 @@ def main(a):
                 st, b, _ = web("GET", STORE + "/store/" + urllib.parse.quote(k, safe=""), key)
                 if st not in (200, 404): raise Stop("a backup file could not be read (status %d)" % st)
                 return b if st == 200 else None
-            copy(json.loads(b)["files"], get, arch, time.time()); return 0
+            names = json.loads(b)["files"]
+            narrow(names, lambda k: web("GET", STORE + "/store/" + urllib.parse.quote(k, safe=""), key)[0])
+            copy(names, get, arch, time.time()); return 0
         ok, detail = check(arch, time.time())
     except Stop as e: ok, detail = False, str(e)
     except Exception as e: ok, detail = False, "the copy outside Cloudflare could not be looked at (%s)" % type(e).__name__      # never the error's words

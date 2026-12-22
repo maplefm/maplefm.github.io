@@ -39,6 +39,7 @@ Going back: delete the Worker's timer (or the Worker). Stored copies stay.
 - Kept: 31 days, then one of each week for 26 weeks (a complete one if there is any), never fewer than 8. No lock: whoever can write to the archive can delete them. They protect against losing Cloudflare; the lock in the bucket protects against deletion.
 - The archive is split once a year (first on Dec 31 2026). The next run makes the release in the new repository by itself. Copies from before stay in the old one, and nothing thins them out there: delete that release by hand half a year later. `ARCHIVE_TOKEN` has to reach the new repository with write access to its contents. Until the first run after a split the watchdog says that no copy is stored. While the name points to a moved repository, the job stops and says so.
 - Same recovery key. Losing it makes these useless too.
+- Before every copy the job asks the server for three things its key must not get (the status file, a copy kept before a restore, any other name). If one is handed out, or the answer is unclear, nothing is copied.
 - Switching on (the owner's yes): deploy the site server with `SEALED_KEY`, set `ACCOUNTS_OUTSIDE_ON` to "1" in both workflows, run the job once by hand, look at the watchdog's line.
 - Going back: both switches to "0", take `SEALED_KEY` out with the next deploy. Stored files can be deleted under Releases.
 

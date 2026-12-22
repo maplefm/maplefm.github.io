@@ -13,6 +13,8 @@ F = [("runs while switched off", J, 'if os.environ.get("ACCOUNTS_OUTSIDE_ON") !=
      ("not marked, and nobody says so", J, '[0] != 200: raise Stop("the stored copy could not be marked', '[0] == 1: raise Stop("the stored copy could not be marked'),
      ("a week is kept by its first copy, complete or not", J, "if k is None or (not good(k) and good(i)):", "if k is None:"),
      ("parts of an unfinished run can be read", S, "if (SEALED_KEY.test(key) && !(await", "if (false && !(await"),
+     ("the reading key's reach is not looked at", J, 'if st == 200: raise Stop("the reading key', 'if st == 1: raise Stop("the reading key'),
+     ("no clear answer about it is taken as fine", J, "if st != 400: raise Stop", "if st == 400 and False: raise Stop"),
      ("half an upload blocks the next try", J, "if old: self.drop(old)", "pass"),
      ("the token follows to the file's address", J, 'web("GET", h["Location"], sleep', 'web("GET", h["Location"], self.t, sleep'),
      ("an incomplete copy thins out old ones", J, "if not fresh_whole: return", ""),

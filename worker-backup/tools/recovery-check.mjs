@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tick } from "../src/index.js";
 import { V1 } from "../src/copy.js";
+import { keyKind, tableKind } from "../src/kinds.js";
 import { fill, A, fakeEnv } from "../../tests/backup-fake.mjs";
 const req = createRequire(join(process.env.NODE_PATH || process.cwd(), "x.js")), here = fileURLToPath(new URL("./", import.meta.url)), dir = mkdtempSync(join(tmpdir(), "cfm-rec-")), T = Math.floor(Date.now() / 1000); let bad = 0;
 const ok = (w, x, s) => { console.log((x ? "ok   " : "FAIL ") + w + (x ? "" : "  saw: " + JSON.stringify(s))); if (!x) bad++; };
@@ -59,11 +60,20 @@ r = run("all", "--apply", "--over-live"); ok("with --over-live: kept first, then
   r = run("all", "--apply", "--over-live", "--copy", m2.id); ok("a record the store refuses: said, the command ends with an error, the rest is back", r.code === 1 && /refused by the store: 1\D/.test(r.out) && /Not everything is back/.test(r.out) && await look(async (e) => (await e.ACCOUNTS.get("acct:" + A(12))) === g.env.ACCOUNTS.m.get("acct:" + A(12)).v && !(await e.ACCOUNTS.get("feed:toomuch"))), r);
   r = run("check", "--copy", m2.id); ok("check: says the copy is incomplete, and by how much", r.code === 0 && /INCOMPLETE copy: 1 records and 0 whole tables/.test(r.out), r); r = run("one", A(9), "--copy", m2.id); ok("one: says what of this player the copy doesn't have", r.code === 0 && /NOT in this copy.*1 records of this player \(quests\)/.test(r.out), r); r = run("one", A(8), "--copy", m2.id); ok("  and says nothing of the kind for another player", r.code === 0 && !/NOT in this copy/.test(r.out), r); }
 // the copy as it comes from the private archive: a folder on this computer, and a bucket that holds no copy at all
-{ const folder = join(dir, "from-archive"), store2 = join(dir, "state2"); mkdirSync(folder); for (const x of files) writeFileSync(join(folder, x.name), x.buffer);
+{ const folder = join(dir, "from-archive"), store2 = join(dir, "state2"), inside = join(folder, m.id); mkdirSync(folder);
+  // packed by the job that carries it there, unpacked the way a person does it
+  { const raw = join(dir, "raw"), zip = join(dir, m.id + ".ok.zip"); mkdirSync(raw); for (const x of files) writeFileSync(join(raw, x.name), x.buffer);
+    const py = "import sys,os,zipfile;sys.path.insert(0,sys.argv[1]);import backupoutside as b;raw,cid,z,out=sys.argv[2:];open(z,'wb').write(b.pack(cid,{n:open(os.path.join(raw,n),'rb').read() for n in os.listdir(raw)}));zipfile.ZipFile(z).extractall(out)";
+    const u = spawnSync("python3", ["-c", py, fileURLToPath(new URL("../../tools/", import.meta.url)), raw, m.id, zip, folder], { encoding: "utf8" }); ok("the file from the archive unpacks", u.status === 0, u.stderr); }
   const run2 = (...a) => { const r = spawnSync(process.execPath, [here + "recover.mjs", ...a, "--key", keyFile, "--config", cfg], { encoding: "utf8", env: { ...process.env, RECOVER_PERSIST: store2 }, timeout: 90000 }); return { code: r.status, out: r.stdout + r.stderr }; };
   r = run2("check"); ok("without --from and without a copy in the bucket: said", r.code === 1 && /no copy found/.test(r.out), r);
-  r = run2("all", "--from", folder, "--apply"); const x = await getPlatformProxy({ configPath: cfg, persist: { path: store2 } }); ok("--from a folder: everything back from it, into new stores", r.code === 0 && (await x.env.ACCOUNTS.get("acct:" + A(40))) === f.env.ACCOUNTS.m.get("acct:" + A(40)).v && (await x.env.INBOX_DB.prepare("SELECT count(*) AS n FROM claims").first()).n === f.env.INBOX_DB.sq.prepare("SELECT count(*) AS n FROM claims").get().n, r); await x.dispose();
-  const p1 = join(folder, "part-0001"), b = readFileSync(p1); b[500] ^= 1; writeFileSync(p1, b); r = run2("check", "--from", folder); ok("  a damaged file in it: refused", r.code === 1 && /part damaged/.test(r.out), r);
-  rmSync(p1); r = run2("check", "--from", folder); ok("  a missing one: refused", r.code === 1 && /part missing/.test(r.out), r); }
+  r = run2("all", "--from", inside, "--apply"); const x = await getPlatformProxy({ configPath: cfg, persist: { path: store2 } }); ok("--from a folder: everything back from it, into new stores", r.code === 0 && (await x.env.ACCOUNTS.get("acct:" + A(40))) === f.env.ACCOUNTS.m.get("acct:" + A(40)).v && (await x.env.INBOX_DB.prepare("SELECT count(*) AS n FROM claims").first()).n === f.env.INBOX_DB.sq.prepare("SELECT count(*) AS n FROM claims").get().n, r);
+  // every record and row the backup is meant to hold (kinds.js), compared one by one with what came back; raw bytes as bytes
+  const diff = [], u8 = (v) => Buffer.from(typeof v === "string" ? new TextEncoder().encode(v) : v).toString("hex"), sorted = (l) => l.map((y) => JSON.stringify(y, (_, v) => (v instanceof ArrayBuffer || ArrayBuffer.isView(v) ? u8(v) : v))).sort(); let kv = 0, rows = 0;
+  for (const [k, v] of f.env.ACCOUNTS.m) { if (keyKind(k)[1] !== "copy") continue; kv++; const back = await x.env.ACCOUNTS.get(k, "arrayBuffer"); if (!back || u8(back) !== u8(v.v)) diff.push(k.split(":")[0]); }
+  for (const { name } of f.env.INBOX_DB.sq.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()) { if (tableKind(name) !== "copy") continue; const q = `SELECT * FROM "${name}"`, a = sorted(f.env.INBOX_DB.sq.prepare(q + (name === "settings_old" ? " WHERE at >= " + (T - 26 * 3600) : "")).all())   /* older versions are in earlier copies (copy.js OLD_ROWS) */, b = await x.env.INBOX_DB.prepare(q).all().then((y) => sorted(y.results), () => []); rows += a.length; if (a.join() !== b.join()) { diff.push("table " + name); } }
+  ok("  every record and row the backup covers is the same as before", !diff.length && kv > 150 && rows > 40, [[...new Set(diff)], kv, rows]); console.log("     " + kv + " records and " + rows + " rows compared"); await x.dispose();
+  const p1 = join(inside, "part-0001"), b = readFileSync(p1); b[500] ^= 1; writeFileSync(p1, b); r = run2("check", "--from", inside); ok("  a damaged file in it: refused", r.code === 1 && /part damaged/.test(r.out), r);
+  rmSync(p1); r = run2("check", "--from", inside); ok("  a missing one: refused", r.code === 1 && /part missing/.test(r.out), r); }
 writeFileSync(keyFile, "CFMKEY1-wrong"); r = run("check"); ok("a wrong key: stops, writes nothing", r.code === 1 && /bad recovery key/.test(r.out), r);
 rmSync(dir, { recursive: true, force: true }); console.log(bad ? bad + " failed" : "all passed"); process.exit(bad ? 1 : 0);
