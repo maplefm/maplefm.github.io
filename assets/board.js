@@ -8112,7 +8112,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // Switching worlds swaps boards in the page, no reload: each world's finished board is fetched in a helper worker
   // and kept, the other one quietly after the first is up, so a tap is a redraw (speed plan, Nov 28 2026). A page on the
   // raw listings, or a world whose board can't be fetched, reloads the old way.
-  var WBOARD = {}, WSWITCH = 0;
+  var WBOARD = {}, WSWITCH = 0, PICKED = "", NOTESHUT = "";   // the world picked, and the note closed, also where the browser keeps nothing
   function worldUi() {
     var sw = $("worldsw");
     if (sw) [].forEach.call(sw.querySelectorAll("button[data-world]"), function (b) {
@@ -8121,15 +8121,15 @@ function holdNote(seen, post, bits, t, open, rec) {
       b.setAttribute("aria-label", on ? w + " prices, showing now" : "Show " + w + " prices");
     });
     document.body.classList.toggle("altworld", ALTW);
-    // a link (or a ?w= address) shows its world for this visit only: the saved world stays, and the note offers one tap back
-    var wn = $("worldnote"), sv = savedWorld(), visit = WORLD !== sv;
+    // a link (or a ?w= address) shows its world for this visit only: the saved world stays, and the note offers one tap
+    // back. A world the player picked needs no note, the Server switch shows it (owner, Dec 22 2026). × closes the note
+    // for this visit
+    var wn = $("worldnote"), sv = PICKED || savedWorld(), shut = ""; try { shut = sessionStorage.getItem("fm-note-shut") || ""; } catch (e) {}
     if (wn) {
-      var b = wn.querySelector("b"), sp = wn.querySelector("span"), bk = $("worldback");
-      if (!wn.getAttribute("data-t0") && sp) wn.setAttribute("data-t0", sp.textContent);
-      if (b) b.textContent = visit ? "Showing " + WORLD : WORLD + " prices";
-      if (sp) sp.textContent = visit ? "From the link you opened. Your board stays on " + sv + "." : wn.getAttribute("data-t0") || "";
-      if (bk) { bk.textContent = "Back to " + (visit ? sv : "Windia"); bk.setAttribute("data-to", visit ? sv : "Windia"); }
-      wn.hidden = !(ALTW || visit);
+      wn.querySelector("b").textContent = "Showing " + WORLD;
+      wn.querySelector("span").textContent = "From the link you opened. Your board stays on " + sv + ".";
+      var bk = $("worldback"); bk.textContent = "Back to " + sv; bk.setAttribute("data-to", sv);
+      wn.hidden = WORLD === sv || shut === WORLD || NOTESHUT === WORLD;
     }
   }
   function savedWorld() { try { var w = localStorage.getItem("fm-world"); w = w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "Windia"; return WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; } }
@@ -8173,6 +8173,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (seq !== WSWITCH) return;
       if (!d) { if (visit) location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; else worldGo(w); return; }
       WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; MKT.L = null; MKT.at = 0;   // the player market is per world too
+      if (!visit) PICKED = w;
       try { if (!visit) localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (visit || w !== "Windia" ? "?w=" + w.toLowerCase() : "") + location.hash); } catch (e) {}
       FRESH_KEYS = {}; FRESH_T = 0; DIRTY = false; SIDX = null; lastBuild = Date.now(); worldUi(); render(); ev("#world:" + w);
       if (cardOpen() && state.sel) renderItem();
@@ -8190,6 +8191,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     });
     worldUi();
     if ($("worldback")) $("worldback").addEventListener("click", function () { switchWorld(this.getAttribute("data-to") || "Windia"); });
+    if ($("worldnotex")) $("worldnotex").addEventListener("click", function () { NOTESHUT = WORLD; try { sessionStorage.setItem("fm-note-shut", WORLD); } catch (e) {} worldUi(); var on = document.querySelector('#worldsw [aria-pressed="true"]'); if (on) on.focus({ preventScroll: true }); });
   })();
   mark("start"); render(); try { if (MAINT) renderMaint(); } catch (e) {} mark("render0"); rotateFinder(); remotePreview(); window.FM_T0 = T0;
   // the server's finished board first; the raw listings follow when the page is idle (straight away for deal holders)

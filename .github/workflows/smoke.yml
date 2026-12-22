@@ -425,6 +425,8 @@ jobs:
           node tests/links-worker.mjs
           node tests/link-landing-ux.cjs chromium desktop
           node tests/link-landing-ux.cjs chromium phone
+          node tests/world-note-ux.cjs chromium desktop
+          node tests/world-note-ux.cjs chromium phone
           node tests/protected-links-page.cjs desktop
           node tests/protected-links-page.cjs phone
       - name: Front page shows what it opens, sure prices only
