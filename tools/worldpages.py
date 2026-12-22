@@ -69,7 +69,7 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .tile.ended .lvb{background:var(--panel2);color:var(--muted)}
 .qf{margin:10px 0 6px}
 .qf input{width:100%;box-sizing:border-box;font:600 .90625rem Inter,system-ui,sans-serif;padding:11px 14px;border-radius:10px;border:1px solid var(--line2);margin:0 0 10px;background:var(--panel);color:var(--ink)}
-.qf input:focus{outline:none;border-color:var(--accent)}
+.qf input:focus{border-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 @media (max-width:760px){.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips button{flex:none}.chips::-webkit-scrollbar{display:none}}
 .chips button{font:700 .8125rem Inter,system-ui,sans-serif;padding:7px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer;min-height:36px}
@@ -95,7 +95,7 @@ table.exits .where{display:none}
 table.rows .spn{white-space:nowrap;font-weight:600;color:var(--muted,#6b6280);margin-left:3px}
 @media (max-width:560px),(min-width:760px) and (max-width:1060px){table.exits th:nth-child(3),table.exits td:nth-child(3){display:none}table.exits .where{display:block;font-weight:400;color:var(--muted,#6b6280);margin-top:1px}}
 .qtag{font-size:.75rem;font-weight:700;color:var(--muted,#6b6280);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
-@media (max-width:560px){main table.rows td,main table.rows th{padding-left:5px;padding-right:5px}table.rows a.lv{font-size:0;width:8px;height:8px;padding:8px;margin:-8px -8px -8px -4px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}}
+@media (max-width:560px){main table.rows td,main table.rows th{padding-left:5px;padding-right:5px}table.rows a.lv{font-size:0;width:8px;height:8px;padding:8px;margin:-8px -8px -8px -4px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}table.rows a.lv::after{content:"";position:absolute;inset:-10px 0}table.rows td:has(>a.lv)>.il{max-width:calc(100% - 24px)}}
 table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:none;font-weight:700;background:none;border:0;padding:0}
 table.rows td:first-child a:not(.lv)::after{content:"";position:absolute;inset:0}
 /* Safari before its spring 2026 repair ignores position:relative on a table row, so the tap area above covered the whole screen and
@@ -582,7 +582,7 @@ def build(world, guide, summary, notes, out):
             ex += "<h2>Hidden portals</h2>" + "".join(f'<div class="hid"><b>To {mlink(x[0])}</b>: stand on the purple spot ({w or "see the minimap"}) and press up.{f" There are {c} spots like this." if c > 1 else ""}{f" Needs level {x[5]}." if x[5] else ""} {navbtn(x[0])}</div>' for x, c, w in pgroup(hid))
         walk = [x for x in m["portals"] if x[1] != "hidden"]
         if walk:
-            ex += "<h2>Exits</h2><table class=\"rows exits\"><tr><th>Goes to</th><th>Kind</th><th>Where on the map</th><th></th></tr>" + "".join(
+            ex += "<h2>Exits</h2><table class=\"rows exits\"><tr><th>Goes to</th><th>Kind</th><th>Where on the map</th><td></td></tr>" + "".join(
                 f'<tr><td>{mlink(x[0])}{f" <small>×{c}</small>" if c > 1 else ""}{f'<small class="where">{w}</small>' if w else ""}</td><td>{"Door" if x[1] == "door" else "Portal"}{f" · Lv {x[5]}+" if x[5] else ""}</td><td><small>{w}</small></td><td>{navbtn(x[0])}</td></tr>' for x, c, w in pgroup(walk)) + "</table>"
         if mobs_sorted:
             mo = "<h2>Monsters</h2><p class=\"note\">×N is the number of spawn points.</p><div class=\"mobs\">" + "".join(mobcard(n, f" ×{c}") for n, c in mobs_sorted if n in MOB) + "</div>"
@@ -665,7 +665,7 @@ def build(world, guide, summary, notes, out):
             (f" Drops {fmt(mz[0])} to {mzf(mz[1])}" + (f" {mz[2]}% of the time" if mz[2] else "") + (f" (measured over {mz[4]} kills on the wiki)." if mz[3] == "wiki" and mz[4] else " (wiki measurement)." if mz[3] == "wiki" else " (player reports).")) if mz else "") + (f" Drops worth about {mzs(ev)} a kill at today's Free Market prices." if ev >= 1 else "") + (" Undead: Heal damages it." if mb.get("undead") else "") + "</p>"
         wh = dr = qs = ""
         if homes.get(n):
-            wh = "<h2>Where to find it</h2><p class=\"note\">×N is the number of spawn points on that map.</p><table class=\"rows\"><tr><th>Map</th><th>Levels</th><th></th></tr>" + "".join(
+            wh = "<h2>Where to find it</h2><p class=\"note\">×N is the number of spawn points on that map.</p><table class=\"rows\"><tr><th>Map</th><th>Levels</th><td></td></tr>" + "".join(
                 f'<tr><td>{mlink(p)}{f"&nbsp;<small class=\"spn\" title=\"{c} spawn points\">×{c}</small>" if c > 1 else ""}</td><td><small>{(str(M[p]["lv"][0]) + "–" + str(M[p]["lv"][1])) if M[p].get("lv") and M[p]["lv"][0] and M[p]["lv"][1] else ""}</small></td><td>{navbtn(p)}</td></tr>' for p, c in sorted(homes[n], key=lambda x: -x[1])) + "</table>"
         if not homes.get(n) and n in ONLY_WHERE:
             wh = f'<h2>Where to find it</h2><p>{ONLY_WHERE[n]}</p>'

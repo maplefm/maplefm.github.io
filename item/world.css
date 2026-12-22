@@ -49,7 +49,7 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .tile.ended .lvb{background:var(--panel2);color:var(--muted)}
 .qf{margin:10px 0 6px}
 .qf input{width:100%;box-sizing:border-box;font:600 .90625rem Inter,system-ui,sans-serif;padding:11px 14px;border-radius:10px;border:1px solid var(--line2);margin:0 0 10px;background:var(--panel);color:var(--ink)}
-.qf input:focus{outline:none;border-color:var(--accent)}
+.qf input:focus{border-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 @media (max-width:760px){.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips button{flex:none}.chips::-webkit-scrollbar{display:none}}
 .chips button{font:700 .8125rem Inter,system-ui,sans-serif;padding:7px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer;min-height:36px}
@@ -75,7 +75,7 @@ table.exits .where{display:none}
 table.rows .spn{white-space:nowrap;font-weight:600;color:var(--muted,#6b6280);margin-left:3px}
 @media (max-width:560px),(min-width:760px) and (max-width:1060px){table.exits th:nth-child(3),table.exits td:nth-child(3){display:none}table.exits .where{display:block;font-weight:400;color:var(--muted,#6b6280);margin-top:1px}}
 .qtag{font-size:.75rem;font-weight:700;color:var(--muted,#6b6280);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
-@media (max-width:560px){main table.rows td,main table.rows th{padding-left:5px;padding-right:5px}table.rows a.lv{font-size:0;width:8px;height:8px;padding:8px;margin:-8px -8px -8px -4px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}}
+@media (max-width:560px){main table.rows td,main table.rows th{padding-left:5px;padding-right:5px}table.rows a.lv{font-size:0;width:8px;height:8px;padding:8px;margin:-8px -8px -8px -4px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}table.rows a.lv::after{content:"";position:absolute;inset:-10px 0}table.rows td:has(>a.lv)>.il{max-width:calc(100% - 24px)}}
 table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:none;font-weight:700;background:none;border:0;padding:0}
 table.rows td:first-child a:not(.lv)::after{content:"";position:absolute;inset:0}
 /* Safari before its spring 2026 repair ignores position:relative on a table row, so the tap area above covered the whole screen and
