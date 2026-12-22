@@ -1,6 +1,6 @@
 # Accounts backup
 
-Status: built and rehearsed with made-up accounts (Dec 22 2026). **Not switched on.** `src/key.js` is empty, so even deployed it would refuse to run.
+Status: built and rehearsed with made-up accounts (Dec 22 2026). **Not switched on.** `src/key.js` holds the owner's public key (fingerprint `5cd6d0b51ae5780a`), but nothing is deployed.
 
 A small Cloudflare Worker of its own. Every 6 hours it copies what players saved, seals the copy, stores it in the private bucket, reads it back and only then lists it. In the hours between, it re-reads stored copies. It has no web address and holds no secret.
 
@@ -38,7 +38,7 @@ Going back: delete the Worker's timer (or the Worker). Stored copies stay.
 Putting real records back is always the owner's separate decision. `tools/recover.mjs` counts first and writes only with `--apply`.
 - It removes nothing the copy doesn't have. Before it writes over anything, it seals what is there now (a player may have saved since the copy) with the same key, stores it under `accounts-backup/before/<id>/`, opens it again, and only then writes. If that fails, nothing is written. To undo: the same command with `--copy <id>`.
 - A record that changes again after that is left alone and counted. Run it again.
-- `before/` is never cleaned up by itself and the bucket lock doesn't cover it.
+- `before/` is never cleaned up by itself, the bucket lock doesn't cover it, and the hourly watch doesn't look at it.
 - One player: `recover.mjs one ACCOUNT_ID`. Their lists go back as the newest save, or their own devices would put the damaged ones back.
 - Everything: create a new store and database, name them in the config, `recover.mjs all --apply`, check, then point the site server at them.
 - The database alone, last 30 days: Cloudflare's Time Travel is quicker.

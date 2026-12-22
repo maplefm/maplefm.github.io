@@ -4,9 +4,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fakeEnv, fill, A, trades } from "./backup-fake.mjs";
 import { tick } from "../worker-backup/src/index.js";
 import worker from "../worker-backup/src/index.js";
-import { makeRecoveryKey, unlock, pubOf } from "../worker-backup/src/seal.js";
+import { makeRecoveryKey, unlock, pubOf, fingerprint } from "../worker-backup/src/seal.js";
 import { openCopy, testKey, putBack, oneAccount, sealKept } from "../worker-backup/src/open.js";
 import { toDelete, makeId, idTime, V1, STATUS } from "../worker-backup/src/copy.js";
+import { RECOVERY_PUBLIC_KEY } from "../worker-backup/src/key.js";
 import { keyKind, tableKind } from "../worker-backup/src/kinds.js";
 let bad = 0, n = 0; const ok = (what, x, seen) => { n++; if (!x) { bad++; console.log("FAIL " + what + (seen === undefined ? "" : "  saw: " + JSON.stringify(seen).slice(0, 300))); } else console.log("ok   " + what); };
 const throws = async (fn) => { try { await fn(); return ""; } catch (e) { return e.message; } };
@@ -31,6 +32,7 @@ ok("nothing stored, listed or logged names an account or shows a value", !/90000
 ok("the owner's page file holds the counts", r.last().last_copy.accounts === 60 && r.last().state === "ok" && r.last().copies === 1, r.last());
 
 // ---- opening it
+ok("copies are locked to the key the owner sent on Dec 22 2026, and to no other", (await fingerprint(RECOVERY_PUBLIC_KEY)) === "5cd6d0b51ae5780a");
 ok("another recovery key can't open it", (await throws(() => openCopy(m, r.get(m.id), other.key))) === "other_recovery_key" && (await throws(() => unlock(other.key, m.id, m.locks.map((l) => ({ ...l, to: "" }))))) !== "");
 ok("the key test works from the manifest alone", (await testKey(m, owner.key)) === true && (await throws(() => testKey(m, other.key))) === "other_recovery_key");
 ok("a mistyped recovery key is refused", (await throws(() => testKey(m, owner.key.slice(0, 20) + (owner.key[20] === "A" ? "B" : "A") + owner.key.slice(21)))) !== "");

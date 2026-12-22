@@ -26,6 +26,7 @@ F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts
      ("newer saves are kept only after the writing", "open.js", 'if (!keep) bad("nothing_kept"); await keep(over); }', 'if (!keep) bad("nothing_kept"); setTimeout(() => keep(over), 0); }'),
      ("a save during a restore is written over", "open.js", "{ rep.moved++; continue; }", "{ rep.moved++; }"),
      ("only the main key of a table is looked at", "open.js", "if (c.length && c.every(Boolean)) sets.push(c);", ""),
+     ("copies locked to another key", "key.js", "CFMPUB1-BGeK6VVm6qai", "CFMPUB1-BGeK6VVm6qaj"),
      ("an empty store counts as a copy", "copy.js", 'if (!seen.size) throw new Stop("empty_store");', "")]
 def one(f):
     name, file, a, b = f; d = tempfile.mkdtemp()
