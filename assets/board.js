@@ -2957,7 +2957,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         // On a computer the list scrolls in its own box and goes on by itself. Where the page scrolls (phones, tablets) only
         // the button brings more: rows that came by themselves pushed the popular items, Scanner Ranks and the footer away
         // for as long as anyone scrolled, about 100 screens (Dec 22 2026)
-        var tbx = tb.closest(".tbox"), ownScroll = tbx && (getComputedStyle(tbx).maxHeight !== "none" || tbx.scrollHeight > tbx.clientHeight + 1);
+        var tbx = tb.closest(".tbox"), ownScroll = tbx && (getComputedStyle(tbx).maxHeight !== "none" || !matchMedia("(max-width: 999px), (orientation: landscape) and (max-height: 600px) and (max-width: 1100px)").matches && tbx.scrollHeight > tbx.clientHeight + 99);   // a phone never scrolls the list in a box of its own, and a small overflow is a hidden label
         if (ownScroll && "IntersectionObserver" in window) {
           mb.tabIndex = -1;   // more rows come as the arrow keys near the end; a Tab stop here only moved away as it was reached
           priceIO = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) go(); }, { root: tbx, rootMargin: "0px 0px 2400px" });

@@ -117,7 +117,7 @@ async function qualifier(b) {
 // one view is no choice: without Mega Deals a phone shows no tab row, a member has both, and a member's next visit has them from the start
 async function tabs(b, s) {
   const see = (p) => p.evaluate(() => { const t = document.querySelector(".tabs"); return [t.offsetHeight > 0, [...t.querySelectorAll("button")].filter((e) => e.offsetParent).map((e) => e.textContent).join()]; });
-  const p = await open(b, s, { member: false }); await (s === "desk" ? p.locator('.sn-links [data-nb="deals"]').click() : p.locator('.nb [data-nb="deals"]').tap()); await p.waitForSelector("#deal-rows tr[data-item]"); let v = await see(p); ok(s, "signed out: no row for a lone tab on phones", s === "desk" ? v[1] === "Best deals" : !v[0], v); await p.context().close();
+  const p = await open(b, s, { member: false }); await (s === "desk" ? p.locator('.sn-links [data-nb="deals"]').click() : p.locator('.nb [data-nb="deals"]').tap()); await p.waitForSelector("#deal-rows tr[data-item]"); let v = await see(p); ok(s, "signed out: no row for a lone tab, at any width", !v[0], v); await p.context().close();
   const q = await open(b, s); await go(q, s); v = await see(q); ok(s, "a member has both views", v[0] && v[1] === "Best deals,Mega Deals", v);
   await q.context().route(/^https:\/\/api\.maplefm\.gg\/me$/, () => new Promise(() => {})); await q.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); ok(s, "a member's next visit keeps the row before the account answers", await q.evaluate(() => !document.documentElement.classList.contains("onetab"))); await q.context().close();
 }
