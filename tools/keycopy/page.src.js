@@ -4,6 +4,8 @@ import data from "keycopy-data";
 const $ = (id) => document.getElementById(id), sample = { name: data.sample.name, blob: unb64(data.sample.b64) };
 const say = (el, state, ...lines) => { el.hidden = false; el.className = "out " + state; el.replaceChildren(...lines.map((t, i) => { const p = document.createElement(i ? "div" : "strong"); p.textContent = t; return p; })); };
 const busy = async (b, el, fn) => { b.disabled = true; say(el, "", "Checking..."); try { await fn(); } catch (e) { say(el, "bad", "This could not be checked.", "Nothing was changed. Tell Claude you saw this message."); } finally { b.disabled = false; } };
+// the exact key for the clipboard, never on the page
+const offer = (key) => { $("last").hidden = false; $("copy").textContent = "Copy the backup key"; $("copy").onclick = () => navigator.clipboard.writeText(key).then(() => { $("copy").textContent = "Copied"; }, () => { $("copy").textContent = "Copying isn't allowed here"; }); };
 const RIGHT = "Yes. This is the right key.", PROOF = "It just opened a real backup from " + data.sample.label + ".";
 
 $("files").onchange = () => busy($("files"), $("found"), async () => {
@@ -14,8 +16,13 @@ $("files").onchange = () => busy($("files"), $("found"), async () => {
   else say($("found"), "bad", "No. The key isn't in " + ($("files").files.length === 1 ? "this file." : "these files."), "A key saved inside a Word, PDF or password file can't be read here. Copy it out and paste it below instead.", ...skip);
 });
 $("check").onclick = () => busy($("check"), $("pasted"), async () => {
-  const v = $("paste").value; if (!v.trim()) return say($("pasted"), "bad", "Paste a key first.");
-  if (await findKey(v, sample)) { $("paste").value = ""; say($("pasted"), "good", RIGHT, PROOF, "Next: tell Claude where you found it. Don't send the key."); }
+  $("last").hidden = true; const v = $("paste").value; if (!v.trim()) return say($("pasted"), "bad", "Paste a key first.");
+  const key = await findKey(v, sample);
+  if (key) {
+    // a key inside a longer text is not the text: saying "this is the key" could put the whole text into GitHub
+    const all = key === v; $("paste").value = ""; offer(key);
+    say($("pasted"), "good", all ? RIGHT : "The right key is inside what you pasted, with something else around it.", PROOF, "Next: tell Claude where you found it. Don't send the key.");
+  }
   else say($("pasted"), "bad", "No. This isn't the key.", "Check that you copied all of it, or try another one.");
 });
 if ($("open")) $("open").onclick = () => busy($("open"), $("opened"), async () => {
@@ -25,5 +32,5 @@ if ($("open")) $("open").onclick = () => busy($("open"), $("opened"), async () =
   }
   if (!(await sampleOpens(key, sample))) return say($("opened"), "bad", "The spare copy opened, but its key doesn't open a real backup.", "Tell Claude. Nothing was changed.");
   $("rkey").value = ""; say($("opened"), "good", "It works. You can recover the backup key yourself.", PROOF, "Next: tell Claude \"the spare copy works\". Then save this page's file in two places, such as this computer and a USB stick.");
-  $("last").hidden = false; $("copy").onclick = () => navigator.clipboard.writeText(key).then(() => { $("copy").textContent = "Copied"; }, () => { $("copy").textContent = "Copying isn't allowed here"; });
+  offer(key);
 });

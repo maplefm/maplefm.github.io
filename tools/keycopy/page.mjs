@@ -19,7 +19,7 @@ const spare = `<section><h2>Test your spare copy</h2>
 <p>The spare copy of the backup key is inside this page, locked. Only your recovery key (it starts with CFMKEY1) opens it.</p>
 <label for="rkey">Your recovery key</label><input type="password" id="rkey" autocomplete="off" spellcheck="false">
 <button class="main" id="open">Test my spare copy</button><div id="opened" class="out" role="status" hidden></div>
-<details id="last" hidden><summary>Only if GitHub has lost the key</summary><p>This puts the backup key on your clipboard so you can enter it again as INBOX_KEY in GitHub. Never paste it into a chat.</p><button id="copy">Copy the backup key</button></details></section>`;
+</section>`;
 const find = `<section><h2>${sealedFile ? "Or check a key you found" : "Pick the files you found"}</h2>
 <p>Choose one or more files. The page looks inside for the key and never shows it.</p>
 <label for="files">Files to check</label><input type="file" id="files" multiple><div id="found" class="out" role="status" hidden></div></section>
@@ -30,5 +30,5 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-${sha(css)}'; script-src 'sha256-${sha(js)}'">
 <title>${title}</title><style>${css}</style></head><body><h1>${title}</h1>
 <p>This page works on this computer only. It can't send anything anywhere, and it never shows a key.</p>
-${sealedFile ? spare : ""}${find}<script>${js}</script></body></html>`;
+${sealedFile ? spare : ""}${find}<section id="last" hidden><details><summary>Only if GitHub has lost the key</summary><p>This puts exactly the backup key on your clipboard, so you can enter it again as INBOX_KEY in GitHub. Never paste it into a chat.</p><button id="copy">Copy the backup key</button></details></section><script>${js}</script></body></html>`;
 writeFileSync(out, html); console.log("written, " + html.length + " characters");

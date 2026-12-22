@@ -1,6 +1,7 @@
 // One run, by hand (.github/workflows/key-copy.yml): makes the sealed spare copy of INBOX_KEY. It changes nothing that
 // exists: no secret, no backup, no stored file. In this order, and it stops at the first thing that isn't right:
-//   1. INBOX_KEY opens a real stored scan copy and a real stream copy, read from the store. A wrong key is never sealed.
+//   1. INBOX_KEY opens the newest and the oldest stored scan copy, and the same for streams, read from the store. A wrong
+//      key, or one that opens only part of the history, is never sealed.
 //   2. The key is locked to the owner's public recovery key (worker-backup/src/key.js) and, in memory only, to a throwaway
 //      key made for this run. The throwaway one opens it again and the result must be the same key.
 //   3. The sealed file, with the owner's lock alone, is stored under a new name in the private bucket and on the private
@@ -21,10 +22,12 @@ export async function run({ key, pub, store, archive, now, log }) {
   const tested = [];
   for (const [what, dir] of [["scan copy", "archive/sightings/"], ["stream copy", "archive/streams/"]]) await step("opening a stored " + what, async () => {
     const ix = JSON.parse(td.decode((await store.get(dir + "index.json")) || te.encode("{}")));
-    const cur = Object.entries(ix).filter(([, e]) => e && e.sha1 && e.key && e.bytes).sort((a, b) => a[1].bytes - b[1].bytes)[0]; if (!cur) throw new Stop("no " + what + " to test the key on");
-    const blob = await store.get(cur[1].key); if (!blob) throw new Stop("the " + what + " to test the key on is missing");
-    const n = await sampleOpens(key, { name: cur[1].key, blob }); if (!n) throw new Stop("INBOX_KEY does not open the stored " + what + ": nothing was sealed");
-    tested.push(what + " " + cur[0]); log("INBOX_KEY opens the stored " + what + " of " + cur[0]);
+    const days = Object.entries(ix).filter(([, e]) => e && e.sha1 && e.key).sort((a, b) => (a[0] < b[0] ? -1 : 1)); if (!days.length) throw new Stop("no " + what + " to test the key on");
+    for (const [day, e] of days.length > 1 ? [days.at(-1), days[0]] : days) {
+      const blob = await store.get(e.key); if (!blob) throw new Stop("the " + what + " of " + day + " is missing: nothing was sealed");
+      if (!(await sampleOpens(key, { name: e.key, blob }))) throw new Stop("INBOX_KEY does not open the stored " + what + " of " + day + ": nothing was sealed");
+      tested.push(what + " " + day); log("INBOX_KEY opens the stored " + what + " of " + day);
+    }
   });
   const made = new Date(now).toISOString().slice(0, 19) + "Z", to = await fingerprint(pub);
   const file = await step("sealing", async () => {

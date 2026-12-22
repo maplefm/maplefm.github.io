@@ -36,20 +36,24 @@ ok("nor its length", JSON.stringify(f).length === JSON.stringify(await sealKey("
 
 // ---- the job
 const rig = (o = {}) => { const mk = (m) => ({ m, puts: 0, async get(k) { return m.get(k) || null; }, async put(k, u) { this.puts++; if (o.fail === k.split("/")[0]) throw new Error("secret text " + KEY); m.set(k, o.damage ? u.slice(0, -1) : u); } });
-  const ix = (k, u) => te.encode(JSON.stringify({ [D]: { key: k, sha1: "x", bytes: u.length }, "2026-12-02": { key: "big", sha1: "x", bytes: 9e9 } })), s = scan(o.stored), t = stream(o.streams || o.stored);
-  const store = mk(new Map([["archive/sightings/index.json", ix(SK, s)], [SK, s], ["archive/streams/index.json", ix(TK, t)], [TK, t]])), archive = mk(new Map()), logs = []; if (o.gone) store.m.delete(SK);
+  const N = "2026-12-20", old = D, at = (dir, day) => `archive/${dir}/${day}.v1-0123456789.jsonl.gz.enc`, L = { sightings: ["CFMS1", "clubfm-sightings-v1"], streams: ["CFMT1", "clubfm-stream-sightings-v1"] };
+  const files = []; for (const dir of ["sightings", "streams"]) { const ix = {}; for (const day of [N, "2026-12-10", old]) { const k = (o.keys || {})[dir + (day === N ? " new" : day === old ? " old" : "")] || o.stored || KEY; files.push([at(dir, day), stored(k, ...L[dir], day, "head\nrow 1\n")]); ix[day] = { key: at(dir, day), sha1: "x", bytes: 1 }; } files.push([`archive/${dir}/index.json`, te.encode(JSON.stringify(ix))]); }
+  const store = mk(new Map(files)), archive = mk(new Map()), logs = []; if (o.gone) store.m.delete(at("sightings", N));
   return { store, archive, logs, go: () => run({ key: "key" in o ? o.key : KEY, pub: owner.pub, store, archive, now: 1798000000000, log: (x) => logs.push(x) }) }; };
 let r = rig(); const before = new Map([...r.store.m].map(([k, v]) => [k, Buffer.from(v).toString("hex")])), res = await r.go(), at = "archive/keys/" + res.name;
 ok("it stores one new file in both places, the same bytes", r.store.puts === 1 && r.archive.puts === 1 && Buffer.compare(r.store.m.get(at), r.archive.m.get("keys/" + res.name)) === 0);
 ok("nothing that was there changed", [...before].every(([k, v]) => Buffer.from(r.store.m.get(k)).toString("hex") === v) && r.store.m.size === before.size + 1);
 const kept = JSON.parse(td.decode(r.store.m.get(at))); ok("the stored file opens with the owner's recovery key", (await openSealed(kept, owner.key)) === KEY);
+ok("the log and the file name the days tried", r.logs.filter((x) => /opens the stored/.test(x)).length === 4 && kept.tested.join() === "scan copy 2026-12-20,scan copy 2026-12-01,stream copy 2026-12-20,stream copy 2026-12-01", kept.tested);
 ok("only the owner's lock is in it, not the run's throwaway one", kept.locks.length === 1 && kept.locks[0].to === (await fingerprint(owner.pub)), kept.locks.length);
 ok("the log and the stored file show nothing of the key", hides(r.logs.join("\n") + td.decode(r.store.m.get(at)), KEY));
 const again = await throws(r.go); ok("a second run adds a file and replaces none", again === "" && r.store.m.size === before.size + 2 && r.archive.m.size === 2);
 const stops = async (what, o, want) => { const x = rig(o), m = await throws(x.go); ok(what, m.includes(want) && x.store.puts + x.archive.puts === (o.puts || 0) && hides(m + x.logs.join(), KEY), [m, x.store.puts, x.archive.puts]); };
 await stops("no key: stops, nothing stored", { key: "" }, "not set");
 await stops("a key that doesn't open the stored scans is never sealed", { stored: OTHER }, "does not open the stored scan copy");
-await stops("nor one that opens the scans but not the streams", { streams: OTHER }, "does not open the stored stream copy");
+await stops("nor one that opens the old scans but not the newest", { keys: { "sightings new": OTHER } }, "scan copy of 2026-12-20");
+await stops("nor one that opens the newest scans but not the oldest", { keys: { "sightings old": OTHER } }, "scan copy of 2026-12-01");
+await stops("nor one that opens the scans but not the newest streams", { keys: { "streams new": OTHER } }, "stream copy of 2026-12-20");
 await stops("no copy to test on: stops", { gone: true }, "missing");
 await stops("a store that fails: stops, and its message is not passed on", { fail: "archive", puts: 1 }, "storing it in the private bucket failed");
 await stops("a copy that doesn't read back whole: said", { damage: true, puts: 1 }, "did not read back whole");

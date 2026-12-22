@@ -26,7 +26,9 @@ try {
   await p.setInputFiles("#files", [other]); t = await said(p, "found"); ok("a file without it: no", /^No\./.test(t), t);
   const paste = async (v) => { await p.fill("#paste", v); await p.click("#check"); return said(p, "pasted"); };
   ok("a pasted right key: yes, and the box is emptied", /^Yes/.test(await paste(KEY)) && (await p.inputValue("#paste")) === "");
-  ok("a pasted wrong key: no", /^No\./.test(await paste("made-up-owner-key-43"))); ok("nothing pasted: asks for one", /Paste a key first/.test(await paste("")));
+  t = await paste("INBOX_KEY=" + KEY); ok("a key with its name in front is not called the key itself", /^The right key is inside/.test(t) && !/This is the right key/.test(t), t);
+  await p.click("#last summary"); await p.evaluate(() => { window.got = []; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (x) => { window.got.push(x); } } }); }); await p.click("#copy"); ok("and the copy button gives exactly the key", (await p.evaluate(() => window.got.join("|"))) === KEY);
+  ok("a pasted wrong key: no", /^No\./.test(await paste("made-up-owner-key-43"))); ok("and no copy button is left from before", !(await p.locator("#last").isVisible())); ok("nothing pasted: asks for one", /Paste a key first/.test(await paste("")));
   ok("no spare-copy part without a spare copy", (await p.locator("#open").count()) === 0);
   p = await open(build("spare.html", sealed)); const test = async (v) => { await p.fill("#rkey", v); await p.click("#open"); return said(p, "opened"); };
   ok("another recovery key: no", /doesn't open the spare copy/.test(await test(stranger.key))); ok("half a recovery key: said", /isn't a complete/.test(await test(owner.key.slice(0, 40))));

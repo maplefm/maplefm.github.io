@@ -34,8 +34,10 @@ try:
 finally: shutil.rmtree(d, ignore_errors=True)
 
 J, K = "tools/keycopy/seal-job.mjs", "tools/keycopy/keycopy.mjs"
-F = [("a wrong key is sealed", J, "if (!n) throw new Stop(", "if (false) throw new Stop("),
+F = [("a wrong key is sealed", J, "if (!(await sampleOpens(key, { name: e.key, blob })))", "if (false)"),
      ("only the scans are tried", J, ', ["stream copy", "archive/streams/"]', ""),
+     ("only the oldest copy is tried", J, "[days.at(-1), days[0]]", "[days[0]]"),
+     ("only the newest copy is tried", J, "[days.at(-1), days[0]]", "[days.at(-1)]"),
      ("the throwaway lock is stored too", J, "f.locks = f.locks.filter((l) => l.to === to); if (f.locks.length !== 1)", "if (!f.locks.length)"),
      ("the stored file is not read back", J, "if (!back || !same(back, body))", "if (false)"),
      ("error text is passed on", J, 'new Stop(what + " failed")', "new Stop(what + e.message)"),
