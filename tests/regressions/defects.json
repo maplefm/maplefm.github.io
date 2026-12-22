@@ -485,5 +485,35 @@
   "test_on_main": true,
   "pr": null,
   "status": "guarded on main"
+ },
+ {
+  "id": "C8-MYITEMS-SETS",
+  "cycle": 8,
+  "description": "Sell my items showed and priced 10 or more sets of throwing stars or knives as one set (10 sets of Steely at 13M each showed 13M, 9 sets showed 117M). The saved number was right.",
+  "where": "assets/board.js renderSell()",
+  "test": "tests/my-items-data.mjs",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
+ },
+ {
+  "id": "C8-MYITEMS-SYNC",
+  "cycle": 8,
+  "description": "Two devices on one account: the settings copy kept whichever device saved last, so trades logged on the other were wiped from the account and then from that device.",
+  "where": "assets/board.js syncPush()/acctLoad()",
+  "test": "tests/my-items-data.mjs",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
+ },
+ {
+  "id": "C8-MYITEMS-NAME",
+  "cycle": 8,
+  "description": "My positions showed and valued a saved item with no price in this world as the nearest search hit (Flaming as Flaming Feather).",
+  "where": "assets/board.js posItem()",
+  "test": "tests/my-items-data.mjs",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
  }
 ]

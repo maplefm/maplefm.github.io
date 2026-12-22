@@ -2714,11 +2714,13 @@
     return { hold: hold, closed: closed, fee: fee };
   }
   // the board's own name for what was typed: exact, the shown scroll name ("Gloves Attack Scroll 60%"), or the best search hit
-  function posItem(n) {
+  // saved: a name already in the journal is that item or nothing. An item this world has no price for used to take the
+  // name and price of the nearest search hit ("Flaming" showed as Flaming Feather, 230K).
+  function posItem(n, saved) {
     if (!D || !n) return null; var lo = String(n).toLowerCase();
     if (D.byName[n]) return D.byName[n];
     var hit = D.list.filter(function (i) { return i.item.toLowerCase() === lo || String(showName(i.item)).toLowerCase() === lo; })[0];
-    if (hit) return hit;
+    if (hit || saved) return hit || null;
     var keepQ = QROLL; try { var s = searchItems(n, 1)[0]; QROLL = keepQ; if (s && s.score >= 600 && D.byName[s.n]) return D.byName[s.n]; } catch (e) { QROLL = keepQ; }
     return null;
   }
@@ -2732,7 +2734,7 @@
     var lg = ledger(), days = +($("pf-period").value || 0), since = days ? (days === 1 ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : Date.now() - days * DAY) : 0;
     var tb = $("pos-rows"); tb.textContent = ""; var unreal = 0, inv = 0, worth = 0;
     lg.hold.sort(function (a, b) { return b.cost - a.cost; }).forEach(function (h) {
-      var i = posItem(h.i), tr = el("tr"); tr.dataset.item = i ? i.item : h.i;
+      var i = posItem(h.i, true), tr = el("tr"); tr.dataset.item = i ? i.item : h.i;
       var now = i && i.typ ? i.typ : 0, pl = now ? (now * (1 - lg.fee) - h.paid) * h.q : 0;
       if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, h.i));
       tr.appendChild(el("td", null, fmt(h.q)));
@@ -2754,7 +2756,7 @@
     inP.forEach(function (t) {
       var tr = el("tr"), c = byTr[t.id];
       tr.appendChild(el("td", "pwhen", new Date(t.t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + new Date(t.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
-      var i = posItem(t.i); if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, t.i));
+      var i = posItem(t.i, true); if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, t.i));
       tr.appendChild(el("td", null, "")).appendChild(el("span", "pside-tag " + t.side, t.side === "buy" ? "Bought" : "Sold"));
       tr.appendChild(el("td", null, fmt(t.q)));
       var pc = el("td"); pc.appendChild(money(t.p)); tr.appendChild(pc);
@@ -2944,7 +2946,6 @@
     rows.sort(function (a, b) { return b.at - a.at; });
     rows.forEach(function (s) {
       var i = D.byName[s.i], tr = el("tr"); tr.dataset.item = s.i; if (SELL_NEW && s.i === SELL_NEW && !s.g) tr.className = "justadded";
-      if (i && i.cat === "Stars" && s.q >= 10) s.q = 1;     // a star count typed in means one set
       var rmc = el("td", "c"), rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Remove " + s.i); rm.title = "Remove";
       rmc.appendChild(rm); tr.appendChild(rmc);
       if (!i) { tr.appendChild(el("td", null, s.i)); tr.appendChild(el("td", null, s.q)); var td = el("td", "why", "Not seen in the market yet, so no price to suggest."); td.colSpan = 5; tr.appendChild(td); }
@@ -5943,13 +5944,40 @@
   var ACCT = "https://api.maplefm.gg", ME_ACCT = null, syncTimer = null;
   var SYNC_KEYS = ["fm-watch", "fm-watch-th", "fm-watch-seen", "fm-pos", "fm-trades", "fm-fee", "fm-pf-period", "fm-sell", "fm-sell-hide", "fm-min-profit", "fm-night", "fm-activity", "fm-fast-pct", "fm-sound", "fm-me", "fm-sell-src", "fm-buy-sort", "fm-tiers-seen", "fm-club", "fm-fb-tuck", "fm-ranks-open", "fm-gatherer", "fm-upd-hide", "fm-digest"];
   function syncBlob() { var o = {}; SYNC_KEYS.forEach(function (k) { try { var v = localStorage.getItem(k); if (v != null) o[k] = v; } catch (e) {} }); return o; }
+  // The trade journal is merged, never replaced (Dec 22 2026). The account used to keep whichever device saved last, so
+  // a trade logged on a phone was gone for good once a PC left open saved its own older list. fm-trades-base holds the
+  // trade ids both sides had at the last save: a trade in it that one side no longer has was deleted there, a trade not
+  // in it is new. Without it (the first save after this change) the newer side wins, as before.
+  var DIRTY_KEYS = {};
+  function tradesOf(v) { try { var a = JSON.parse(v || "null"); return Array.isArray(a) ? a : null; } catch (e) { return null; } }
+  function mergeTrades(theirs, mine, base) {
+    if (!base || !theirs) return theirs || mine;
+    var was = {}, has = {}, there = {}; base.forEach(function (id) { was[id] = 1; }); theirs.forEach(function (t) { there[t.id] = 1; }); mine.forEach(function (t) { has[t.id] = 1; });
+    return mine.filter(function (t) { return there[t.id] || !was[t.id]; }).concat(theirs.filter(function (t) { return !has[t.id] && !was[t.id]; }));
+  }
+  function setTrades(list) {
+    if (JSON.stringify(list) === JSON.stringify(TRADES)) return false;
+    TRADES = list; saveLSRaw("fm-trades", JSON.stringify(TRADES)); syncPOS(); if (state.tab === "pos" && D) render(); return true;
+  }
+  // what the account holds that is newer than this browser: the journal is merged, a setting not touched here is taken
+  function takeNewer(s, mine) {
+    if (!(Number(s.updated || 0) > mine) || !s.settings) return;
+    var th = tradesOf(s.settings["fm-trades"]); if (th) setTrades(mergeTrades(th, TRADES, tradesOf(localStorage.getItem("fm-trades-base")) || []));
+    Object.keys(s.settings).forEach(function (k) { if (k !== "fm-trades" && k !== "fm-pos" && SYNC_KEYS.indexOf(k) >= 0 && !DIRTY_KEYS[k]) saveLSRaw(k, s.settings[k]); });
+  }
   function syncPush() {
     if (!ME_ACCT) return;
-    fetch(ACCT + "/me/settings", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: syncBlob() }) })
-      .then(function (r) { return r.json(); }).then(function (r) { if (r.updated) saveLSRaw("fm-sync-at", String(r.updated)); }).catch(function () {});
+    fetch(ACCT + "/me/settings", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (s) {
+      if (!s.signedIn) return;
+      takeNewer(s, Number(localStorage.getItem("fm-sync-at") || 0));
+      var sent = DIRTY_KEYS, blob = syncBlob(), ids = (tradesOf(blob["fm-trades"]) || []).map(function (t) { return t.id; }); DIRTY_KEYS = {};
+      return fetch(ACCT + "/me/settings", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: blob }) })
+        .then(function (r) { return r.json(); }).then(function (r) { if (r.updated) { saveLSRaw("fm-sync-at", String(r.updated)); saveLSRaw("fm-trades-base", JSON.stringify(ids)); } else throw new Error(r.error || "not saved"); })
+        .catch(function (e) { Object.keys(sent).forEach(function (k) { DIRTY_KEYS[k] = 1; }); throw e; });
+    }).catch(function () {});
   }
   function saveLSRaw(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  window.syncTouch = function (k) { if (!ME_ACCT || SYNC_KEYS.indexOf(k) < 0) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 2500); };
+  window.syncTouch = function (k) { if (SYNC_KEYS.indexOf(k) < 0) return; DIRTY_KEYS[k] = 1; if (!ME_ACCT) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 2500); };
   function acctMenu() {
     var b = $("m-acct"); if (!b) return;
     b.textContent = ME_ACCT ? "Signed in as " + ME_ACCT.name + (ME_ACCT.club ? " · club member" : "") + " · settings saved" : "Sign in with Discord to keep your settings";
@@ -5977,8 +6005,12 @@
         var mine = Number(localStorage.getItem("fm-sync-at") || 0), theirs = Number(s.updated || 0);
         if (theirs > mine && s.settings && Object.keys(s.settings).length) {
           var changed = false;
-          Object.keys(s.settings).forEach(function (k) { if (SYNC_KEYS.indexOf(k) >= 0 && localStorage.getItem(k) !== s.settings[k]) { saveLSRaw(k, s.settings[k]); changed = true; } });
+          Object.keys(s.settings).forEach(function (k) { if (k !== "fm-trades" && k !== "fm-pos" && SYNC_KEYS.indexOf(k) >= 0 && localStorage.getItem(k) !== s.settings[k]) { saveLSRaw(k, s.settings[k]); changed = true; } });
+          var th = tradesOf(s.settings["fm-trades"]), base = tradesOf(localStorage.getItem("fm-trades-base")), extra = false;
+          if (th) { if (setTrades(mergeTrades(th, TRADES, base))) changed = true; extra = JSON.stringify(TRADES) !== JSON.stringify(th); }
           saveLSRaw("fm-sync-at", String(theirs));
+          if (th) saveLSRaw("fm-trades-base", JSON.stringify(th.map(function (t) { return t.id; })));
+          if (extra) syncPush();
           if (changed && !sessionStorage.getItem("fm-synced")) { sessionStorage.setItem("fm-synced", "1"); location.reload(); }
         } else if (Object.keys(syncBlob()).length) syncPush();
       });

@@ -397,6 +397,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/equip-no-cap.cjs
+      - name: Saved items stay what the player saved (10+ sets, two devices on one account, an item with no price here)
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/my-items-data.mjs
       - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
         env:
           FIXTURE: market-a
