@@ -2930,7 +2930,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     addRows(0, upto);
     $("empty").hidden = shown.length > 0;
     // one line over the table while equipment is in the list: its prices are for clean copies (owner's call, Nov 30 2026)
-    var eqn = $("eqnote"); if (eqn && (shown.length || D && D.snap)) eqn.hidden = !!loadLS("fm-eqnote", 0) || !shown.slice(0, upto).some(function (i) { return cleanTyp(i); });   // before the prices are in it keeps its place
+    var eqn = $("eqnote"); if (eqn && (shown.length || D && D.snap)) { if (boardQ()) window.__lq = false; if (!window.__lq) document.documentElement.classList.remove("noeq"); eqn.hidden = !!loadLS("fm-eqnote", 0) || !shown.slice(0, upto).some(function (i) { return cleanTyp(i); }); }   // before the prices are in it keeps its place, or stays away (.noeq, set in the page's head) when it was closed, or until the search a link asks for is in the list
     if (!shown.length && hasQ) {
       var qh = searchItems(boardQ(), 3);
       if (qh.length && !qh[0].it) {

@@ -128,6 +128,9 @@ async function still(b, s) {
     const p = await open(b, s, { page: u, init: (cl) => { if (cl) localStorage.setItem("fm-eqnote", "1"); window.__mv = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) __mv.push([+e.value.toFixed(3), Math.round(e.startTime), e.sources.slice(0, 2).map((x) => (x.node && x.node.nodeType === 1 ? x.node.tagName + "#" + x.node.id : "blank") + " " + Math.round(x.previousRect.y) + " to " + Math.round(x.currentRect.y)).join(", ")]); }).observe({ type: "layout-shift", buffered: true }); }, initArg: closed });
     await p.waitForTimeout(1200); const m = await p.evaluate(() => __mv), sum = m.reduce((a, x) => a + x[0], 0); ok(s, (u || (closed ? "the front page with its note closed" : "the front page")) + " doesn't jump while it loads", sum < 0.03, [sum.toFixed(3), m.filter((x) => x[0] > 0.01)]); await p.context().close();
   }
+  // a link that searches for one plain item: the note about equipment never shows, not even for a moment
+  const p = await open(b, s, { page: "?q=elixir", init: () => { window.__eq = 0; const go = () => { const e = document.getElementById("eqnote"); if (e && e.offsetHeight) __eq++; requestAnimationFrame(go); }; go(); } });
+  ok(s, "a link to an item that isn't equipment never flashes the equipment note", await p.evaluate(() => __eq) === 0, await p.evaluate(() => __eq)); await p.context().close();
 }
 async function zoomed(b) {   // a phone's page zoomed to 200%: half as many pixels to lay out in
   const o = await open(b, "phone", { member: true }), wide = await o.evaluate(() => { const r = [...document.querySelectorAll("#rows tr[data-item]")].find((e) => e.querySelector("td:nth-child(2) .lgt")); return r ? Math.round(r.cells[1].getBoundingClientRect().width) : -1; });

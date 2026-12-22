@@ -2001,6 +2001,9 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .eqnote[hidden], .noeq .eqnote { display: none; }
 /* the kind buttons and the note keep their place from the first paint: on phones the prices sit right below, and jumped down 100 px when these came in (Dec 22 2026) */
 .tools #chips:empty { min-height: 50px; }
+/* what sits under the prices comes before them in the file: unseen until the whole page is in, or a slow phone shows it up top and then moves it down (.part is set and cleared in the page's head) */
+.part .hero.v2 .life, .part .hero.v2 .cards.strip, .part .wrap > #activity { visibility: hidden; }
+@media (max-width: 999px) { .part .hero.v2 .hrow { visibility: hidden; } }
 .eqnote span { flex: 1; min-width: 0; }
 .eqnote .eqx { border: 0; background: none; color: inherit; font-size: 1.1rem; font-weight: 900; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
 .eqnote .eqx:hover { background: var(--line2); }
