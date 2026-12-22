@@ -317,10 +317,12 @@
     var who = String(L.s || "").toLowerCase(), near = function (v) { return v > 0 && L.p > 0 && Math.abs(v - L.p) <= Math.max(1, L.p * 0.002); };
     var mine = function (c) { return c.ign && c.ign.toLowerCase() === who && (!L.p || near(c.u)); };
     var asks = m.copies.filter(function (c) { return c.kind === "ask" && mine(c); }), sold = m.copies.filter(function (c) { return c.kind === "sold" && mine(c); }), past = (m.past || []).filter(mine);
-    var r = { L: L };
+    var r = { L: L, eq: [], cheaper: [] };
+    // a members' head start: nothing is matched at all, so no other copy or sale by the same seller at the same price can
+    // stand in for it, and no status is given (thread 02 review, Dec 22 2026)
+    if (L.held) { r.state = "held"; return r; }
     if (!L.sold && asks.length) { r.hit = asks.sort(function (a, b) { return b.t - a.t; })[0]; r.state = avail(r.hit).k === "now" ? "live" : "uncertain"; r.orig = r.hit; }
     else if (sold.length) { r.state = "sold"; r.orig = sold.sort(function (a, b) { return b.t - a.t; })[0]; }
-    else if (L.held) r.state = "held";                                   // a members' head start: nothing about it is shown
     else if (!L.ready) r.state = "looking";
     else {
       r.state = "gone"; r.orig = past.sort(function (a, b) { return b.t - a.t; })[0] || null;

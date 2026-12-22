@@ -59,6 +59,11 @@ const ITEM = "Steel Slain";
       ok(view + ": stats without slots never make listings 'like this'", /35 \(\+1\)/.test(r.box || "") && !/like this/.test(r.box), (r.box || "").slice(0, 140)); }
     { const r = await draw({ s: "nobodyhere", seller: "NobodyHere", p: 1234567, sold: false, t: 0, ready: true, held: false, x: { ATT: 39, SLOTS: 7, UP: 0 } });
       ok(view + ": a link's unconfirmed odd reading (clean 39) is never shown", !/39/.test(r.box || ""), (r.box || "").slice(0, 140)); }
+    // thread 02 review: a held link whose seller and price match another public copy, or a recorded sale, still says nothing
+    for (const [nm, c] of [["a public copy", C.cheaper], ["a recorded sale", C.sold]]) if (c) {
+      const r = await draw(Object.assign({}, c, { sold: false, held: true, t: Math.floor(Date.now() / 1000) }));
+      ok(view + ": a held link matching " + nm + " by the same seller and price still shows nothing about it", !!r.box && /can\u2019t be shown yet/.test(r.box) && !/Sold|may have|likely|Ch \d|like this/.test(r.box) && !r.box.toLowerCase().includes(c.s), r.box);
+    }
     { const r = await draw({ s: "nobodyhere", seller: "NobodyHere", p: 1234567, sold: false, t: Math.floor(Date.now() / 1000), ready: true, held: true, x: { ATT: 35, SLOTS: 7, UP: 0 } });
       ok(view + ": a held deal shows nothing about it (price, seller, place, stats, count)", !!r.box && !/NobodyHere|1\.23M|1,234,567|Ch \d|listings? like|35/.test(r.box), r.box); }
     { const r = await draw({ s: "nobodyhere", seller: "NobodyHere", p: 1234567, sold: false, t: 0, ready: false, held: false }); ok(view + ": still looking says so", /Looking for this listing/.test(r.box || "")); }

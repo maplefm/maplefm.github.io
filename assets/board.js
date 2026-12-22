@@ -7438,14 +7438,17 @@
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "9d7c9785", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "f40c924f", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   // a shared link for the B1 card: what the link says (seller, price, posted time, sale or listing) and whether the
   // board has finished looking. "held": a listing still in the members' head start for a visitor without Mega Deals;
   // the card then shows nothing about it (no price, seller, place, status or count)
   function b1Link(name) {
     if (!LHL || LHL.n !== name) return null;
-    var held = !LHL.sold && !!LHL.t && Date.now() / 1000 - LHL.t < 11 * 60 && !DEALS_ON;
+    // the hold is timed by the earlier of this device's clock and the newest sighting in the board's data, so a device
+    // clock running fast never ends a members' head start early (thread 02 review, Dec 22 2026)
+    var st = Lstat(), nowMs = Math.min(Date.now(), st && st.lastT ? st.lastT : Date.now());
+    var held = !LHL.sold && !!LHL.t && nowMs / 1000 - LHL.t < 11 * 60 && !DEALS_ON;
     return { s: LHL.s, seller: LHL.seller, p: LHL.p, sold: LHL.sold, t: LHL.t, ready: !!LHL.ready, held: held, x: held ? null : LHL.x || null };
   }
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
