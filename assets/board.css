@@ -1906,7 +1906,7 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 @media (orientation: landscape) and (max-height: 600px) and (max-width: 1100px) { .ih.ihv2 > div:not(.itc) p { display: inline-flex; margin-right: 12px; } }
 .wtb { align-items: center; flex-wrap: wrap; }
 .lsortm { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 800; color: var(--muted); }
-.lsortm select { min-height: 38px; padding: 0 30px 0 12px; border: 1.5px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--ink); font: 800 .86rem var(--body); cursor: pointer; }
+.lsortm select { min-height: 38px; padding: 0 30px 0 12px; border: 1.5px solid var(--line2); border-radius: 10px; appearance: none; -webkit-appearance: none; background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%238a80a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 8px; color: var(--ink); font: 800 .86rem var(--body); cursor: pointer; }
 .lsortm select:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 .lsort { padding: 4px 8px; margin-left: -8px; border-radius: 8px; }
 .lsort:hover { background: var(--panel); }
