@@ -155,6 +155,8 @@
   // ---------- keeping up: the deals follow the data and the world, a moment after they change
   var last = null, lw = "", asked = false;
   function tick() { var d = D(); if (!d || !d.snap) { if (F.world() !== lw) { lw = F.world(); drawDeals(true); } return; } if (!asked) { asked = true; F.deals().then(function (L) { DL = L; if (L) L._.refs().then(function () { drawDeals(); }); }); } if (d !== last || F.world() !== lw) { last = d; lw = F.world(); away(); drawDeals(); } }
+  // scanning from this tab: the line that says so, and opens Stop, sits under the search box and never over the prices
+  if ($("scanpill")) $("oldline").parentNode.insertBefore($("scanpill"), $("oldline"));
   // no new scans for half an hour: the page says how old its prices are, in words, on phones too
   function old() { var o = $("oldline"), t = +$("livepill").dataset.last || 0, d = D(), late = t && d && d.list.length && Date.now() - t > 18e5; if (o.hidden !== !late) { o.hidden = !late; drawDeals(true); } if (late) o.textContent = "Prices may be out of date. Last scan " + ago(t) + "."; }
   drawDeals(); setInterval(tick, 100); setInterval(function () { if (!document.hidden) { drawDeals(); old(); } }, 30000); setTimeout(old, 4000); addEventListener("resize", function () { words(); drawDeals(); }); words();

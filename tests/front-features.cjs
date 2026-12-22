@@ -1,0 +1,101 @@
+// Nothing the front page could do may go missing when its look changes (owner's rule, Dec 22 2026, after a redesign of
+// the equipment card dropped four buttons without anyone noticing). Each line is one thing a player or a member could do
+// on the front page before the redesign, done here the way a player does it, and judged by what comes of it.
+// The list in words, with what moved and why: "Feature inventory" in the front page review.
+//
+// Run: NODE_PATH=$(npm root -g) node tests/front-features.cjs [phone,desk]     ENGINE=webkit|firefox   ROOT=<checkout>
+process.env.FIXTURE = process.env.FIXTURE || "market-a";
+const pw = require("playwright"), fs = require("fs"), path = require("path"), ROOT = process.env.ROOT || path.join(__dirname, ".."), FX = require("./fixture.cjs"), ENG = process.env.ENGINE || "chromium";
+const SIZES = { phone: [390, 664], desk: [1366, 768] };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2" }, cors = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };
+const J = (r, j) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(j) });
+let bad = 0, n = 0; const ok = (s, t, c, note) => { n++; if (!c) bad++; console.log((c ? "ok   " : "FAIL ") + ENG + " " + s + ": " + t + (c || note === undefined ? "" : " | " + JSON.stringify(note))); };
+
+async function open(b, s, o = {}) {
+  const [w, h] = SIZES[s], c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: s === "phone", serviceWorkers: "block", colorScheme: "light" });
+  if (o.ls) await c.addInitScript((l) => { for (const k in l) if (localStorage.getItem(k) === null) localStorage.setItem(k, l[k]); }, o.ls);
+  await c.route(/^https:\/\/maplefm\.gg\//, (r) => { let f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (f.endsWith(path.sep)) f += "index.html"; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: MIME[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
+  await FX.use(c, {});
+  if (o.member) { await c.route(/^https:\/\/api\.maplefm\.gg\/me$/, (r) => J(r, { signedIn: true, account: { id: "900000000000000002", name: "sample", club: true, watchers: [] } })); await c.route(/^https:\/\/api\.maplefm\.gg\/me\/settings/, (r) => J(r, { settings: {}, updated: 0 })); await c.route(/^https:\/\/api\.maplefm\.gg\/deals\/mega/, (r) => J(r, { world: "Windia", deals: [] })); }
+  const p = await c.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message)); await go(p, o.at || ""); return p;
+}
+const go = async (p, at) => { await p.goto("https://maplefm.gg/" + at, { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap, null, { timeout: 90000 }); if (!/deals|sell|positions/.test(at)) await p.waitForSelector("#rows tr[data-item]", { state: "attached" }); await p.waitForTimeout(600); };
+const press = async (p, sel) => { const e = p.locator(sel).first(); await e.scrollIntoViewIfNeeded(); if (p.viewportSize().width < 1000) await e.tap(); else await e.click(); await p.waitForTimeout(350); };
+// a control counts only when a player can really press it: on the screen and nothing over its middle
+const seen = (p, sel) => p.evaluate((sel) => { const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length); if (!e) return null; const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, t = document.elementFromPoint(x, y); return { y: Math.round(r.y), h: Math.round(r.height), on: !!t && (e === t || e.contains(t) || t.contains(e)) }; }, sel);
+const menu = async (p, s) => { if (s === "desk") return press(p, "#menubtn"); await press(p, '.nb [data-nb="more"]'); await press(p, '.nbm button:has-text("Settings")'); };
+const first = (p) => p.evaluate(() => (document.querySelector("#rows tr[data-item]") || { dataset: {} }).dataset.item);
+const typeIn = async (p, v) => { await p.locator("#q").fill(v); await p.waitForTimeout(400); };
+const card = (p, name) => p.waitForFunction((n) => { const e = document.querySelector("#ip, .side"); return e && e.getClientRects().length && e.innerText.includes(n); }, name, { timeout: 8000 }).then(() => true, () => false);
+
+async function finding(b, s) {
+  const p = await open(b, s);
+  await typeIn(p, "gfa 60"); ok(s, "search understands the short names players use", /Gloves Attack Scroll/.test(await p.locator("#sugg").innerText()));
+  await p.locator("#q").press("Enter"); ok(s, "Enter opens the item", await card(p, "Gloves Attack Scroll")); ok(s, "the address becomes a link to it", /item=Gloves/.test(p.url()), p.url());
+  await p.keyboard.press("Escape"); await p.waitForTimeout(500); ok(s, "Esc closes it", !/item=/.test(p.url()), p.url());
+  await go(p, ""); await typeIn(p, "9 att work gloves"); await p.locator("#q").press("Enter"); await p.waitForTimeout(900); ok(s, "a search by stats finds copies", /copies? listed/.test(await p.locator("#sres").textContent()) && await p.evaluate(() => !document.getElementById("sres").hidden));
+  await go(p, ""); await typeIn(p, "snail"); await p.waitForTimeout(800); ok(s, "monsters, quests and maps are found from the same box", await p.locator('#sugg .fmore a[href^="/monster/"], #sugg .fmore a[href^="/quest/"], #sugg .fmore a[href^="/map/"]').count() > 0);
+  if (s === "desk") { await go(p, ""); await p.keyboard.press("/"); ok(s, "/ goes to the search box", await p.evaluate(() => document.activeElement.id === "q")); }
+  await go(p, ""); await p.locator("#rows tr[data-item]").nth(2).focus(); const third = await p.evaluate(() => document.querySelectorAll("#rows tr[data-item]")[2].dataset.item); await p.keyboard.press("Enter"); ok(s, "Enter on a row opens it", await card(p, third));
+  await p.context().close();
+}
+async function choosing(b, s) {
+  const p = await open(b, s), all = await p.evaluate(() => fmD().list.length); await press(p, "#fbtn");
+  // on a phone the kinds past the first three are in Filter; on a computer the finer kinds open under the button pressed
+  const kinds = []; if (s === "phone") kinds.push(...await p.locator("#fkinds .fchip:visible").allInnerTexts()); else { await press(p, "#fbtn"); kinds.push(...await p.locator("#chips .cchip:visible").allInnerTexts()); for (const c of ["Use", "Etc", "Weapons", "Equips"]) { await p.locator("#chips .cchip:visible", { hasText: c }).first().click(); await p.waitForTimeout(250); kinds.push(...await p.locator(".subchips:visible button").allInnerTexts()); } await go(p, ""); await press(p, "#fbtn"); }
+  ok(s, "every kind of item can be picked", ["Scrolls", "Weapons", "Equips", "Use", "Throwing stars", "Etc", "Cash"].concat(s === "desk" ? ["Chairs", "Claw", "Glove"] : []).every((k) => kinds.join("|").includes(k)), kinds);
+  for (const [sel, t] of [["#cls", "class"], ["#wonly", "only what I watch"], ["#lv-min", "level"], ["#fstats", "search by stats"], ["#win", "time window"], ["#f-low", "few sales"], ["#f-cash", "Cash Shop"], ["#f-spot", "one-shop prices"], ["#f-sold", "sold"], ["#f-bids", "buyers"], ["#freset", "reset"]]) { const w = await p.evaluate((q) => { const e = document.querySelector(q); return e && (e.closest("label") || e).getClientRects().length > 0; }, sel); ok(s, "Filter has: " + t, w); }
+  await press(p, "#wonly"); for (const [q, t] of [["#walerts", "stat alerts"], ["#wdm", "the daily message"]]) ok(s, "with only what I watch, Filter offers " + t, await p.locator(q).isVisible()); await press(p, "#wonly");
+  await p.selectOption("#cls", { index: 1 }); await p.waitForTimeout(400); ok(s, "the class filter narrows the list", await p.evaluate(() => +/Showing ([\d,]+)/.exec(document.getElementById("count").textContent)[1].replace(",", "")) < all);
+  // sorted the way each button says: checked on the first 20 rows, by the numbers behind them
+  const top = () => p.evaluate(() => [...document.querySelectorAll("#rows tr[data-item]")].slice(0, 20).map((t) => { const i = fmD().byName[t.dataset.item]; return { typ: i.typ, mv: i.mv[0], sold: i.salesN }; })), falls = (L, f) => L.every((r, i) => !i || f(L[i - 1]) >= f(r) - 1e-9);
+  const SORT = [["Highest price", (r) => r.typ], ["Lowest price", (r) => -r.typ], ["Rising most", (r) => r.mv], ["Falling most", (r) => -r.mv], ["Most sold", (r) => r.sold]]; await go(p, "");
+  if (s === "phone") for (const [name, f] of SORT) { if (await p.evaluate(() => document.getElementById("fbox").hidden)) await press(p, "#fbtn"); await press(p, '#fsort .fchip:has-text("' + name + '")'); const L = await top(); ok(s, "sort: " + name, L.length === 20 && falls(L, f), L.slice(0, 6)); }
+  else for (const [col, f] of [["Typical price", SORT[0][1]], ["24 h change", SORT[2][1]], ["Sold, 7 days", SORT[4][1]]]) for (const d of [1, -1]) { await press(p, '#prices-view thead button:has-text("' + col + '")'); const L = await top(), up = L[0] && f(L[0]) >= f(L[19]) ? 1 : -1; ok(s, "the column " + col + " sorts, press " + (d > 0 ? 1 : 2), L.length === 20 && falls(L, (r) => up * f(r)), L.slice(0, 6)); }
+  await go(p, ""); const n0 = await p.locator("#prices-view tr[data-item]").count(); if (s === "phone") await press(p, ".rowmore"); else await p.evaluate(() => { document.querySelector("#prices-view .tbox").scrollTop = 1e6; }); await p.waitForTimeout(900); ok(s, "the list goes on past the first prices", await p.locator("#prices-view tr[data-item]").count() > n0, n0);
+  await p.context().close();
+}
+async function places(b, s) {
+  const p = await open(b, s), bar = s === "desk" ? ".sn-links" : ".nb";
+  for (const [k, view] of [["deals", "#deals-view"], ["items", "#sell-view"]]) { await press(p, bar + ' [data-nb="' + k + '"]'); ok(s, "the top places open: " + k, await p.locator(view).isVisible()); }
+  await press(p, bar + ' [data-nb="prices"]'); if (s === "phone") await press(p, '.nb [data-nb="more"]');
+  const hrefs = await p.evaluate(() => [...document.querySelectorAll("a[href]")].filter((e) => e.getClientRects().length).map((e) => e.getAttribute("href")));
+  for (const h of ["/market.html", "/quests.html", "/map.html", "/contribute.html"]) ok(s, "a way to " + h, hrefs.includes(h));
+  if (s === "phone") { const t = await p.locator(".nbm").innerText(); for (const k of ["Recent sales", "Price marks", "Feedback", "Sign in", "mode", "Settings"]) ok(s, "More has " + k, t.includes(k)); await p.keyboard.press("Escape"); }
+  await menu(p, s); const m = await p.locator("#menu").innerText(); for (const k of ["Ko-fi", "Discord", "Send feedback", "About this site", "Daily market close report", "Where prices come from", "Earn by scanning", "Chat shortcuts", "Recent sales", "Price marks", "All item prices", "Add /price to Discord", "keep your settings", "sales and activity", "Night mode"]) ok(s, "the menu has " + k, m.includes(k));
+  await press(p, "#m-sales"); ok(s, "Recent sales opens with sales in it", await p.locator("#dlist > *").first().isVisible()); await go(p, "");
+  await menu(p, s); await press(p, "#m-marks"); ok(s, "Price marks opens", await p.locator("#legendbox").isVisible() && /rough price/i.test(await p.locator("#legendbox").innerText())); await go(p, "");
+  await menu(p, s); await press(p, "#m-feedback"); ok(s, "Feedback opens", await p.locator("#fb-text").isVisible()); await go(p, "");
+  await menu(p, s); await press(p, "#m-about"); ok(s, "About opens", await p.locator("#help").isVisible()); await go(p, "");
+  await menu(p, s); await press(p, "label:has(#m-night)"); ok(s, "Night mode turns the page dark and stays", await p.evaluate(() => document.documentElement.dataset.theme === "dark" && localStorage.getItem("fm-night") === "true"));
+  await go(p, ""); await menu(p, s); await press(p, "label:has(#m-activity)"); await p.waitForTimeout(900); const a = await seen(p, "#activity"); ok(s, "the sales and activity panel opens where the player sees it", a && a.y < p.viewportSize().height && /units sold/i.test(await p.locator("#activity").innerText()), a);
+  ok(s, "no errors on the way", !p.errs.length, p.errs); await p.context().close();
+}
+async function links(b, s) {
+  for (const [at, t, f] of [["#item=Steely%20Throwing%20Knives", "an item", (p) => card(p, "Steely Throwing Knives")], ["?q=work%20gloves", "a search", async (p) => (await p.locator("#q").inputValue()) === "work gloves" || /item=Work/.test(p.url())], ["#deals", "Best deals", (p) => p.locator("#deals-view").isVisible()], ["#sell", "Sell my items", (p) => p.locator("#sell-view").isVisible()], ["#positions", "My positions", (p) => p.locator("#pos-view").isVisible()], ["?w=zenith", "Zenith's prices", (p) => p.evaluate(() => document.querySelector('[data-world="Zenith"]').getAttribute("aria-pressed") === "true")], ["#scan-tab", "the scanner", async (p) => { await p.waitForTimeout(700); return p.locator("#scandlg").isVisible(); }]]) {
+    const p = await open(b, s, { at }); ok(s, "a shared link still opens " + t, await f(p), p.url()); await p.context().close(); }
+}
+async function watching(b, s) {
+  let p = await open(b, s, { member: true, at: "#item=Steely%20Throwing%20Knives" }); await card(p, "Steely Throwing Knives"); await press(p, ".cstar");
+  ok(s, "the star in an item's window puts it on the watchlist", await p.evaluate(() => !!JSON.parse(localStorage.getItem("fm-watch") || "{}")["Steely Throwing Knives"]));
+  const names = await p.evaluate(() => fmD().list.filter((i) => i.mv && i.mv[0] != null && Math.abs(i.mv[0]) > .2 && i.salesN > 5).slice(0, 3).map((i) => i.item)); await p.context().close();
+  p = await open(b, s, { member: true, ls: { "fm-watch": JSON.stringify(Object.fromEntries(names.map((x) => [x, {}]))) } }); await p.waitForTimeout(600);
+  let a = await seen(p, "#walert"); ok(s, "watched items that moved are told on the first screen, in at most 90 px", a && a.on && a.y >= 0 && a.y + a.h < p.viewportSize().height / 2 && a.h <= 90, a);
+  await p.locator("#walert .alert-row .wx").first().dispatchEvent("click"); await p.waitForTimeout(200); ok(s, "one of them can be cleared", /^\s*2 items/.test(await p.locator("#walert").innerText()), await p.locator("#walert").innerText());
+  await press(p, "#walert-count"); ok(s, "pressing the line opens the watchlist", await p.locator("#pos-view").isVisible()); await p.context().close();
+  p = await open(b, s, { member: true }); await menu(p, s); for (const [q, t] of [["label:has(#sound)", "sound on new deals"], ["#m-minprof", "smallest profit for an alert"]]) ok(s, "a member's menu has " + t, await p.locator(q).isVisible());
+  await go(p, "#deals"); ok(s, "a member has Mega Deals", await p.locator("#tab-mega").isVisible()); await go(p, ""); if (s === "desk") ok(s, "a member sees the cheapest copy for sale beside each price", await p.locator("#prices-view th.clubonly").isVisible());
+  // scanning from this tab: the line that says so opens the window with Stop, and lies over nothing
+  await p.evaluate(() => { document.getElementById("scanpill").hidden = false; document.getElementById("scanpill-t").textContent = "Scanning · CH 3 · 12 shops"; }); a = await seen(p, "#scanpill"); ok(s, "while a tab scans, the page says so on the first screen", a && a.on && a.y < p.viewportSize().height / 2, a);
+  ok(s, "and that line covers nothing", await p.evaluate(() => { const r = document.getElementById("scanpill").getBoundingClientRect(); return [...document.querySelectorAll("#q, #chips .cchip, #fbtn, #rows tr[data-item], .fd")].filter((e) => e.getClientRects().length).every((e) => { const q = e.getBoundingClientRect(); return q.bottom <= r.top + 1 || q.top >= r.bottom - 1 || q.right <= r.left || q.left >= r.right; }); })); await press(p, "#scanpill"); ok(s, "pressing it opens the scanner's window", await p.locator("#scandlg").isVisible());
+  await p.context().close();
+}
+async function worlds(b, s) {
+  const p = await open(b, s), price = () => p.evaluate(() => (fmD().byName["Steely Throwing Knives"] || {}).typ), w = await price(); await press(p, '[data-world="Zenith"]'); await p.waitForFunction((x) => window.fmD && fmD() && fmD().snap && (fmD().byName["Steely Throwing Knives"] || {}).typ !== x && document.querySelector("#rows tr[data-item]"), w, { timeout: 30000 }).catch(() => {});
+  ok(s, "the other world has its own prices", await price() !== w); ok(s, "and the choice is kept", await p.evaluate(() => localStorage.getItem("fm-world")) === "Zenith" || /w=zenith/.test(p.url())); await p.context().close();
+}
+(async () => {
+  const b = await pw[ENG].launch(), PARTS = { finding, choosing, places, links, watching, worlds }, only = (process.env.PART || Object.keys(PARTS).join()).split(",");
+  for (const s of (process.argv[2] || "phone,desk").split(",")) for (const k of only) { try { await PARTS[k](b, s); } catch (e) { ok(s, k + " ran to its end", false, String(e.message).slice(0, 300)); } }
+  await b.close(); console.log(bad ? bad + " of " + n + " FAILED" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
+})();

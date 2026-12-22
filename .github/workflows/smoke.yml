@@ -484,6 +484,15 @@ jobs:
           node tests/deals-list.cjs phone,foldL,desk & P=$!
           node tests/phone-layout.cjs small,phone,phoneL,fold,foldL,tablet,desk; D=$?
           wait $P && exit $D
+      # Dec 22 2026, the owner's rule: a redesign may not drop anything the page could do. New, so report only
+      - name: "Report only: everything the front page could do before its redesign still works (phone and computer)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/front-features.cjs phone & P=$!
+          node tests/front-features.cjs desk; D=$?
+          wait $P && exit $D
       - name: "Report only: item pictures keep their size and place (four screen sizes), and every icon file meets the standard"
         continue-on-error: true
         env:
