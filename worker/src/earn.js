@@ -6,6 +6,7 @@
 // over in game by the owner, who marks it paid from /admin/payouts. No dollar figure leaves the server.
 
 import { CREW_DEFAULTS, crewShares, unlockDepth, levelsBelow, lineOf } from "./crew.js";
+import { saveAcct } from "./keep.js";
 
 export const MESO = {
   from: "2026-11-30",          // the first week paid in mesos (Monday, Eastern)
@@ -429,7 +430,7 @@ async function crewSweep(env) {
     if (linkState(a, byId.get(a.crew.by), s, pairs, t) !== "ok") continue;
     const up = byId.get(a.crew.by), st = await status(env, up), rate = (await rateNow(env, st.payTo ? st.payTo.world : "Windia")).rate;
     const held = Math.floor((Number(await env.ACCOUNTS.get("crewhold:" + up.id + "|" + a.id)) || 0) * rate);
-    a.crew.toldClear = t; await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
+    a.crew.toldClear = t; await saveAcct(env, a, (k) => k.crew ? void (k.crew.toldClear = t) : false);
     await dm(env, up.id, CREW_TEXT.cleared({ name: crewName(a), held }));
     await plog(env, "cron", "crew-cleared", a.id, { up: up.id, held });
   }
@@ -618,7 +619,7 @@ export async function crewCode(env, a) {
   for (let k = 0; k < 8; k++) {
     const b = new Uint8Array(6); crypto.getRandomValues(b); const c = [...b].map((x) => CODEA[x % CODEA.length]).join("");
     if (await env.ACCOUNTS.get("ref:" + c)) continue;
-    await env.ACCOUNTS.put("ref:" + c, a.id); a.crewCode = c; await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a)); return c;
+    await env.ACCOUNTS.put("ref:" + c, a.id); a.crewCode = c; await saveAcct(env, a, ["crewCode"]); return c;
   }
   return "";
 }
@@ -642,7 +643,7 @@ export async function crewJoin(env, me, code, how, H) {
   }
   const before = me.crew && me.crew.by || null;
   me.crew = who ? { by: who.id, at: nowS(), how } : null;
-  await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me));
+  await saveAcct(env, me, ["crew"]);
   await tables(env); await plog(env, how === "admin" ? "admin" : me.id, "crew-" + (who ? "join" : "clear"), me.id, { by: who && who.id, before, how });
   if (who && how !== "admin") await dm(env, who.id, CREW_TEXT.joined({ name: crewName(me) })).catch(() => {});
   return { ok: true, crew: who ? { name: who.name } : null };
@@ -850,7 +851,7 @@ export async function earnRoute(req, env, url, H) {
     const ign = String(b.ign || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 13), world = WORLDS.includes(b.world) ? b.world : "";
     const st = await status(env, me);
     const cand = st.pending.find((x) => x.ign.toLowerCase() === ign.toLowerCase());
-    if (b.mine === false) { me.notMine = Array.from(new Set((me.notMine || []).concat(ign.toLowerCase()))).slice(-20); await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me)); return J({ ok: true }); }
+    if (b.mine === false) { await saveAcct(env, me, (k) => { k.notMine = Array.from(new Set((k.notMine || []).concat(ign.toLowerCase()))).slice(-20); }); return J({ ok: true }); }
     if (!cand) return J({ error: "Your scanner hasn't read that name yet. Play on that character with your scanner running." }, 400);
     if (!world) return J({ error: "Pick the world." }, 400);
     const found = await inGame(ign);
@@ -858,13 +859,14 @@ export async function earnRoute(req, env, url, H) {
     const key = "char:" + world + ":" + ign.toLowerCase(), owner = await env.ACCOUNTS.get(key);
     if (owner && owner !== me.id) { await plog(env, me.id, "char-taken", me.id, { ign, world, owner }); return J({ error: `${ign} on ${world} is already set up on another account. If it's yours, message Maya in the Discord.` }, 409); }
     await env.ACCOUNTS.put(key, me.id);
-    me.chars = (me.chars || []).filter((c) => !(c.ign.toLowerCase() === ign.toLowerCase() && c.world === world)).concat([{ ign: cand.ign, world, at: nowS(), how: "screen", lookup: found }]);
-    const first = !me.payTo; if (first) me.payTo = { ign: cand.ign, world };
-    me.ign = me.payTo.ign;                                   // the name the site shows and credits.py pays under
-    await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me));
+    await saveAcct(env, me, (k) => {
+      k.chars = (k.chars || []).filter((c) => !(c.ign.toLowerCase() === ign.toLowerCase() && c.world === world)).concat([{ ign: cand.ign, world, at: nowS(), how: "screen", lookup: found }]);
+      if (!k.payTo) k.payTo = { ign: cand.ign, world };
+      k.ign = k.payTo.ign;                                   // the name the site shows and credits.py pays under
+    });
     await plog(env, me.id, "char-confirmed", me.id, { ign: cand.ign, world, lookup: found });
     const st2 = await status(env, me);
-    if (st2.ready && !me.welcomed) { const r = await rateNow(env, world); await dm(env, me.id, CLAIM_TEXT.welcome({ per100: perRate(r.rate).per100 })); me.welcomed = nowS(); await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me)); }
+    if (st2.ready && !me.welcomed) { const r = await rateNow(env, world); await dm(env, me.id, CLAIM_TEXT.welcome({ per100: perRate(r.rate).per100 })); me.welcomed = nowS(); await saveAcct(env, me, ["welcomed"]); }
     return J({ ok: true, status: st2 });
   }
   if (p === "/earn/crew/join" && req.method === "POST") {
@@ -877,7 +879,7 @@ export async function earnRoute(req, env, url, H) {
     const c = (me.chars || []).find((x) => x.ign.toLowerCase() === String(b.ign || "").toLowerCase() && x.world === b.world);
     if (!c) return J({ error: "Set up that character first." }, 400);
     me.payTo = { ign: c.ign, world: c.world }; me.ign = c.ign;
-    await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me));
+    await saveAcct(env, me, ["payTo", "ign"]);
     await plog(env, me.id, "payto", me.id, me.payTo);
     return J({ ok: true });
   }
@@ -890,7 +892,7 @@ export async function earnRoute(req, env, url, H) {
   }
   if (p === "/earn/download") {
     const code = await H.newCode(env, me.id, me.code);
-    me.code = code; await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me));
+    me.code = code; await saveAcct(env, me, ["code"]);
     const z = await fetch((env.SITE || "https://maplefm.gg") + "/download/FMWatcher.zip", { cf: { cacheTtl: 300 } });
     if (!z.ok) return J({ error: "download unavailable" }, 502);
     const out = await zipWithConfig(await z.arrayBuffer(), (txt) => { let c = {}; try { c = JSON.parse(txt); } catch (e) {} c.link_code = code; return JSON.stringify(c, null, 2); });
@@ -1021,9 +1023,10 @@ async function admin(req, env, url, me, H) {
     const key = "char:" + world + ":" + ign.toLowerCase(), owner = await env.ACCOUNTS.get(key);
     if (owner && owner !== a.id) return J({ error: "that character is on another account" }, 409);
     await env.ACCOUNTS.put(key, a.id);
-    a.chars = (a.chars || []).filter((c) => !(c.ign.toLowerCase() === ign.toLowerCase() && c.world === world)).concat([{ ign, world, at: nowS(), how: "admin", note: String(b.note || "").slice(0, 120) }]);
-    if (!a.payTo) a.payTo = { ign, world }; a.ign = a.payTo.ign;
-    await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
+    await saveAcct(env, a, (k) => {
+      k.chars = (k.chars || []).filter((c) => !(c.ign.toLowerCase() === ign.toLowerCase() && c.world === world)).concat([{ ign, world, at: nowS(), how: "admin", note: String(b.note || "").slice(0, 120) }]);
+      if (!k.payTo) k.payTo = { ign, world }; k.ign = k.payTo.ign;
+    });
     await plog(env, me.id, "char-admin", a.id, { ign, world, note: b.note });
     return J({ ok: true });
   }
@@ -1053,11 +1056,11 @@ async function admin(req, env, url, me, H) {
     if (act === "clear" || act === "flag") {
       if (!a.crew || !a.crew.by) return J({ error: "not in a crew" }, 400);
       if (act === "clear") { a.crew.cleared = nowS(); delete a.crew.flag; } else { a.crew.flag = nowS(); delete a.crew.cleared; }
-      await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
+      await saveAcct(env, a, ["crew"]);
     } else if (act === "remove") {
       const up = a.crew && a.crew.by || null, all = await accts(env), moved = [];
-      for (const k of all) if (k.crew && k.crew.by === a.id) { k.crew = Object.assign({}, k.crew, { by: up, moved: nowS() }); if (!up) k.crew = null; await env.ACCOUNTS.put("acct:" + k.id, JSON.stringify(k)); moved.push(k.id); }
-      a.crew = null; a.crewOut = nowS(); await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
+      for (const k of all) if (k.crew && k.crew.by === a.id) { k.crew = Object.assign({}, k.crew, { by: up, moved: nowS() }); if (!up) k.crew = null; await saveAcct(env, k, ["crew"]); moved.push(k.id); }
+      a.crew = null; a.crewOut = nowS(); await saveAcct(env, a, ["crew", "crewOut"]);
       const hk = await env.ACCOUNTS.list({ prefix: "crewhold:" }); for (const k of hk.keys) if (k.name.includes(a.id)) await env.ACCOUNTS.delete(k.name);
       await plog(env, me.id, "crew-remove", a.id, { up, moved, note });
       CV = null; return J({ ok: true, moved: moved.length });

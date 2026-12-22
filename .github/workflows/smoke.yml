@@ -226,6 +226,10 @@ jobs:
         run: python3 tests/deals-partner-cap.py
       - name: Mega Deals tab feed is for holders only
         run: node tests/mega-feed-worker.mjs
+      - name: "Saves that overlap keep each other: account details, scanner links, stat alerts, quest marks, the hourly role job"
+        run: node --experimental-sqlite tests/saved-data-worker.mjs
+      - name: "Which saved copy wins: out-of-date tabs, back to the previous server and forward, a failing database, large histories, earlier copies"
+        run: node --experimental-sqlite tests/saved-versions.mjs
       - name: "The quest log and training build are still there afterwards (two devices, two tabs, failed saves, a shared computer)"
         env:
           FIXTURE: market-a
@@ -651,6 +655,8 @@ jobs:
           git fetch -q --depth 1 origin aac76543c28c21c906a169b1750f64da72385a1f
           git worktree add -q "$RUNNER_TEMP/last" aac76543c28c21c906a169b1750f64da72385a1f
           for c in oldtab olddevice oldserver oldcleared oldrace; do OLD_ROOT="$RUNNER_TEMP/last" node --experimental-sqlite tests/saved-tabs.mjs $c; done
+      - name: No confirmed save is lost while the Worker is changed or put back (devices saving all the time)
+        run: OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/deploy-saves.mjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
