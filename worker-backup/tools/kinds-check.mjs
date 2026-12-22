@@ -3,7 +3,7 @@
 //   npx wrangler d1 execute NAME --remote --json --command "SELECT name, sql FROM sqlite_master WHERE type = 'table'" > tables.json
 //   node worker-backup/tools/kinds-check.mjs keys.json tables.json        then delete the two files
 // keys.json holds account ids. What this prints doesn't: counts per known kind, and for an unknown record only the part of
-// its name before the first ":", every digit shown as #.
+// its name before the first ":" (all of it when it has none), every digit shown as #.
 import { readFileSync } from "node:fs";
 import { keyKind, tableKind } from "../src/kinds.js";
 const read = (f) => { const b = readFileSync(f), s = b[0] === 0xff && b[1] === 0xfe ? b.toString("utf16le") : b.toString("utf8"), i = s.search(/\[\s*(\{|\])/); return JSON.parse(s.slice(i, s.lastIndexOf("]") + 1)); };
