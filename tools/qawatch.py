@@ -18,6 +18,9 @@ Checks (method and sample size in every detail):
   continue-on-error). Sample = jobs read.
 - "QA runs on schedule": the newest scheduled run of each QA schedule started within its window, and the job that
   schedule exists for was not skipped. A run still going counts as on time.
+- "Main's tests never stopped": no Smoke run on main, on the clock or by hand was cancelled in the last 2 days. Since
+  Dec 22 2026 the test jobs wait in line for 3 places (queue: max in smoke.yml). If GitHub ever dropped a waiting job
+  instead, main would lose its check without a word.
 - A lookup GitHub doesn't answer is "unknown" (ok=None), never "ok" and never "failing".
 
 Run alone (needs GITHUB_TOKEN with actions:read and checks:read):  python3 tools/qawatch.py
@@ -50,13 +53,14 @@ def hidden_findings(gh):
     failure annotations; plus the number of jobs read and the workflows GitHub didn't answer for."""
     found, jobs_read, unknown = [], 0, []
     for wf, only in REPORT_ONLY.items():
-        s, d = gh(f"/actions/workflows/{wf}/runs?per_page=10&exclude_pull_requests=true&status=success")
+        s, d = gh(f"/actions/workflows/{wf}/runs?branch=main&per_page=10&exclude_pull_requests=true&status=success")
         if s == 404:
             continue
         if s != 200:
             unknown.append(wf)
             continue
-        runs = [r for r in (d.get("workflow_runs") or []) if r.get("event") != "pull_request"]
+        # main only: a green run of a test branch (a rehearsal) must never hide a failed run of the real job
+        runs = [r for r in (d.get("workflow_runs") or []) if r.get("event") != "pull_request" and r.get("head_branch") == "main"]
         if not runs:
             continue
         run = runs[0]
@@ -68,9 +72,10 @@ def hidden_findings(gh):
         for job in j.get("jobs") or []:
             if only and job.get("name") not in only:
                 continue
-            if job.get("conclusion") == "failure":
+            if job.get("conclusion") in ("failure", "timed_out"):
                 # a job marked continue-on-error at job level (e.g. Smoke's live-market, the scan vault's
-                # "Ledger vs backup") fails while the run stays green
+                # "Ledger vs backup" and "Resale predictions") fails, or runs past its time limit, while the run
+                # stays green
                 bad.append(job.get("name"))
                 continue
             if job.get("conclusion") != "success":
@@ -127,6 +132,17 @@ def schedules(gh, now):
         elif r.get("status") == "completed" and target.get("conclusion") == "skipped":
             late.append((label, "its '%s' job was skipped" % job))
     return late, sorted(set(unknown))
+
+
+STOPPED_H = 48
+
+
+def stopped(gh, now):
+    """[(run id, event)] of Smoke runs outside pull requests that ended cancelled lately; None: GitHub didn't answer"""
+    s, d = gh("/actions/workflows/smoke.yml/runs?per_page=50&branch=main&status=cancelled")
+    if s != 200: return None
+    return [(r["id"], r["event"]) for r in d.get("workflow_runs") or [] if r.get("event") != "pull_request" and r.get("head_branch") == "main"
+            and r.get("conclusion") == "cancelled" and now - ts(r["created_at"]) < STOPPED_H * 3600]
 
 
 def merge(old, items, now):
@@ -197,6 +213,12 @@ def run(gh, now=None, old=None, get=None):
         items.append({"key": "qa-schedules", "name": "QA runs on schedule", "ok": (None if unk and not late else not late), "detail": detail, "count": len(late)})
     except Exception as e:
         items.append({"key": "qa-schedules", "name": "QA runs on schedule", "ok": None, "detail": "could not run: %s" % type(e).__name__})
+    try:
+        cut = stopped(gh, now)
+        items.append({"key": "main-tests-stopped", "name": "Main's tests never stopped", "ok": None if cut is None else not cut, "count": len(cut or []),
+                      "detail": ("GitHub didn't answer" if cut is None else "; ".join("run %s (%s) was cancelled" % x for x in cut) or "none cancelled") + " (method: cancelled Smoke runs on main, last %d h)" % STOPPED_H})
+    except Exception as e:
+        items.append({"key": "main-tests-stopped", "name": "Main's tests never stopped", "ok": None, "detail": "could not run: %s" % type(e).__name__})
     if get is not None:
         try:
             ok, detail = stream_worlds(get, now)

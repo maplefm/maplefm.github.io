@@ -5,7 +5,7 @@
 // was there has been kept.
 import { keyKind, tableKind } from "./kinds.js";
 import { unlock, openPart, sealPart, lockTo, fingerprint, sha256 } from "./seal.js";
-import { FORMAT, VERSION, idTime, makeId } from "./copy.js";
+import { FORMAT, VERSION, idTime, makeId, exact, stored } from "./copy.js";
 const td = new TextDecoder(), te = new TextEncoder();
 const bad = (why) => { throw new Error(why); };
 
@@ -36,7 +36,7 @@ export async function openCopy(m, get, recoveryKey) {
     const lines = td.decode(plain).split("\n"); if (lines.pop() !== "" || lines.length !== p.records) bad("part_damaged");
     for (const l of lines) {
       const r = JSON.parse(l); let kind;
-      if (r.k != null) { const [name, what] = keyKind(r.k); if (what !== "copy" || typeof r.v !== "string" || seen.has(r.k)) bad("record_damaged"); seen.add(r.k); kind = name; }
+      if (r.k != null) { const [name, what] = keyKind(r.k); if (what !== "copy" || typeof r.v !== "string" || (r.enc !== undefined && r.enc !== "base64") || seen.has(r.k)) bad("record_damaged"); seen.add(r.k); kind = name; }
       else { if (tableKind(r.t) !== "copy" || (!r.sql && !r.row)) bad("record_damaged"); kind = r.sql ? "d1.schema" : "d1." + r.t; }
       kinds[kind] = (kinds[kind] || 0) + 1; out.push(r);
     }
@@ -61,9 +61,9 @@ const ident = (s) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(s) ? '"' + s + '"' : bad("
 // What writing this record would replace, in the copy's own form. A database row is replaced when it shares any unique key.
 async function current(r, target, keys) {
   if (r.k != null) {
-    const c = await target.ACCOUNTS.getWithMetadata(r.k, { type: "text" }); if (c.value == null) return [];
+    const c = await target.ACCOUNTS.getWithMetadata(r.k, { type: "arrayBuffer" }); if (c.value == null) return [];
     const l = r.exp ? (await target.ACCOUNTS.list({ prefix: r.k, limit: 1 })).keys.find((x) => x.name === r.k) : null;
-    return [{ k: r.k, v: c.value, ...(l && l.expiration ? { exp: l.expiration } : {}), ...(c.metadata != null ? { meta: c.metadata } : {}) }];
+    return [{ k: r.k, ...exact(c.value), ...(l && l.expiration ? { exp: l.expiration } : {}), ...(c.metadata != null ? { meta: c.metadata } : {}) }];
   }
   const db = target.INBOX_DB, t = ident(r.t), out = new Map();
   if (!keys.has(r.t)) {
@@ -94,9 +94,9 @@ export async function putBack(records, target, { apply = false, now = Math.floor
     if (r0.sql) continue; rep.looked++; let r = r0;
     if (r.k != null) {
       if (r.exp && r.exp <= now + 300) { rep.lapsed++; continue; }
-      if (fresh && r.k.startsWith("settings:")) { const j = JSON.parse(r.v); if (j && "updated" in j) { j.updated = fresh; if ("v" in j) j.v = fresh; r = { ...r, v: JSON.stringify(j) }; } }
+      if (fresh && !r.enc && r.k.startsWith("settings:")) { const j = JSON.parse(r.v); if (j && "updated" in j) { j.updated = fresh; if ("v" in j) j.v = fresh; r = { ...r, v: JSON.stringify(j) }; } }
       const old = await current(r, target, keys);
-      if (old.length && old[0].v === r.v && JSON.stringify(old[0].meta ?? null) === JSON.stringify(r.meta ?? null)) { rep.same++; continue; }
+      if (old.length && old[0].v === r.v && old[0].enc === r.enc && JSON.stringify(old[0].meta ?? null) === JSON.stringify(r.meta ?? null)) { rep.same++; continue; }
       todo.push({ r, old });
     } else {
       if (fresh && r.t === "settings") r = { ...r, row: { ...r.row, updated: fresh, ...("mirrored" in r.row ? { mirrored: fresh } : {}) } };
@@ -114,7 +114,7 @@ export async function putBack(records, target, { apply = false, now = Math.floor
   for (const q of make) { await db.prepare(q).run(); rep.wrote++; }
   for (const { r, old } of todo) {
     if (JSON.stringify(await current(r, target, keys)) !== JSON.stringify(old)) { rep.moved++; continue; }
-    if (r.k != null) await target.ACCOUNTS.put(r.k, r.v, { ...(r.exp ? { expiration: r.exp } : {}), ...(r.meta != null ? { metadata: r.meta } : {}) });
+    if (r.k != null) await target.ACCOUNTS.put(r.k, stored(r), { ...(r.exp ? { expiration: r.exp } : {}), ...(r.meta != null ? { metadata: r.meta } : {}) });
     else { const cols = Object.keys(r.row); await db.prepare(`INSERT OR REPLACE INTO ${ident(r.t)} (${cols.map(ident).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).bind(...cols.map((c) => r.row[c])).run(); }
     rep.wrote++;
   }

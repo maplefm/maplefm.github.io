@@ -2813,6 +2813,7 @@
   var NOROOM = {}, NOROOM_SAY = "This browser has no room to save this. It will be gone when you close the page.";
   function noRoom() { return Object.keys(NOROOM).length > 0; }
   function saveLS(k, v) {
+    if (/^fm-(trades|sell|sell-hide|watch)$/.test(k) && !sameWho()) return;   // this browser's lists are someone else's by now: the page is loading again
     var was = noRoom();
     try { localStorage.setItem(k, JSON.stringify(v)); delete NOROOM[k]; } catch (e) { if (/^fm-(trades|sell|sell-hide|watch)$/.test(k)) NOROOM[k] = 1; }
     if (noRoom() !== was && window.syncRoom) window.syncRoom();
@@ -6118,9 +6119,7 @@
     return mine.filter(function (t) { return there[t.id] || !was[t.id]; }).concat(theirs.filter(function (t) { return !has[t.id] && !was[t.id]; }));
   }
   function setTrades(list) {
-    // (storage can be emptied under an open page, by a cleaning tool or the browser's own settings. Then it is written even
-    // if the page already shows this list: a save sends what is in storage, and the account would be left without trades)
-    if (JSON.stringify(list) === JSON.stringify(TRADES) && localStorage.getItem("fm-trades") != null) return false;
+    if (JSON.stringify(list) === JSON.stringify(TRADES)) return false;
     TRADES = list; saveLSRaw("fm-trades", JSON.stringify(TRADES)); syncPOS(); if (state.tab === "pos" && D) render(); return true;
   }
   // The other settings merge the same way, against the copy both sides last had (fm-sync-base): what changed only there
@@ -6171,15 +6170,20 @@
     else return;
     if (D && (k === "fm-trades" ? state.tab === "pos" : k === "fm-watch" ? state.tab === "watch" : state.tab === "sell")) render();
   }
-  function followAll() { ["fm-trades", "fm-sell", "fm-watch", "fm-sell-hide"].forEach(followLists); }
-  window.addEventListener("storage", function (e) { if (e.key) followLists(e.key); });
+  function followAll() { if (sameWho()) ["fm-trades", "fm-sell", "fm-watch", "fm-sell-hide"].forEach(followLists); }
+  // someone else signed in, in another tab: what this page holds is not theirs, and its next save would put it in their lists
+  function whoHere() { try { return localStorage.getItem("fm-sync-who"); } catch (e) { return null; } }
+  var PAGE_WHO = whoHere();
+  function sameWho() { var w = whoHere(); if (!PAGE_WHO || !w || w === PAGE_WHO) return true; SYNC_OFF = true; location.reload(); return false; }
+  window.addEventListener("storage", function (e) { if (e.key === "fm-sync-who") sameWho(); else if (e.key) followLists(e.key); });
   window.addEventListener("pageshow", function (e) { if (e.persisted) followAll(); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) followAll(); });
   // Someone else signed in on this browser: the lists here belong to the last account. They are cleared for the new one
   // and never saved to it; what that account hadn't received yet is set aside here until it signs in again.
   function otherAccount(id) {
     var was = localStorage.getItem("fm-sync-who"), M = ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try", "fm-sync-left"];
-    if (!was || was === id) { saveLSRaw("fm-sync-who", id); return false; }
+    if (was === id && PAGE_WHO && PAGE_WHO !== id) return true;   // another tab has already changed over, but this page was opened with the last person's lists
+    if (!was || was === id) { saveLSRaw("fm-sync-who", id); PAGE_WHO = id; return false; }
     var mine = syncBlob(), base = readJ(localStorage.getItem("fm-sync-base")) || {}, ids = JSON.stringify((tradesOf(mine["fm-trades"]) || []).map(function (t) { return t.id; }));
     if (ids !== (localStorage.getItem("fm-trades-base") || "[]") || Object.keys(mine).some(function (k) { return k !== "fm-trades" && k !== "fm-pos" && mine[k] !== base[k]; }) || localStorage.getItem("fm-sync-left")) {
       M.forEach(function (k) { var v = localStorage.getItem(k); if (v != null) mine[k] = v; });
@@ -6246,6 +6250,7 @@
   // what both sides are known to hold: after a save, and after the account's copy was brought in
   function syncedBase(o, at) {
     var b = {}; Object.keys(o).forEach(function (k) { if (k !== "fm-trades" && k !== "fm-pos") b[k] = o[k]; });
+    if (ME_ACCT) saveLSRaw("fm-sync-who", String(ME_ACCT.id));   // (whose notes these are: gone too if storage was emptied under this page)
     saveLSRaw("fm-sync-at", String(at)); saveLSRaw("fm-sync-base", JSON.stringify(b)); saveLSRaw("fm-trades-base", JSON.stringify((tradesOf(o["fm-trades"]) || []).map(function (t) { return t.id; })));
   }
   // Saving says which copy it started from (base). If another device saved in between, the server sends that newer copy
@@ -6255,14 +6260,26 @@
   function syncPush() {
     if (!ME_ACCT || SYNC_OFF) return; if (syncBusy) { syncAgain = true; return; }
     syncBusy = true; clearTimeout(syncTimer);
-    var post = function (s, left) {
+    // (the save goes to whoever is signed in by now, and that can have changed in another tab. A page of someone else loads again)
+    var isMe = function () {
+      return fetch(ACCT + "/me", { credentials: "include" }).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (m) {
+        if (!m.signedIn) throw new Error("signed out"); if (String(m.account.id) === String(ME_ACCT && ME_ACCT.id) && sameWho()) return;
+        if (!SYNC_OFF) { SYNC_OFF = true; location.reload(); } throw new Error("someone else signed in");
+      });
+    };
+    var post = function (s, left) { return isMe().then(function () { return send(s, left); }); };
+    var send = function (s, left) {
       takeNewer(s);
+      // (storage can be emptied under an open page, by a cleaning tool or the browser's own settings. A save sends what is in
+      // storage, so the list on this page is written back first, or the account would be left without trades)
+      if (TRADES.length && localStorage.getItem("fm-trades") == null) saveLSRaw("fm-trades", JSON.stringify(TRADES));
       var sent = DIRTY_KEYS, blob = syncBlob(); DIRTY_KEYS = {}; sending(blob);
       var back = function () { Object.keys(sent).forEach(function (k) { DIRTY_KEYS[k] = 1; }); };
       return fetch(ACCT + "/me/settings", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: blob, base: Number(s.updated || 0) }) })
         .then(function (r) { return r.json().then(function (j) {
-          // (storage emptied while the answer was on its way: noting what was sent would make all of it count as deleted here)
-          if (r.ok && j.updated) { if (Object.keys(blob).every(function (k) { return localStorage.getItem(k) != null; })) syncedBase(blob, j.updated); return; }
+          // (storage emptied while the answer was on its way: noting what was sent would make all of it count as deleted here.
+          // And if it is someone else's by now, nothing of this page belongs in it)
+          if (r.ok && j.updated) { if (sameWho() && Object.keys(blob).every(function (k) { return localStorage.getItem(k) != null; })) syncedBase(blob, j.updated); return; }
           back(); sent = {};
           if (r.status === 409 && left) return post(j, left - 1);
           var e = new Error(j.error || "not saved"); e.big = r.status === 413; throw e;
