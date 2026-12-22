@@ -360,6 +360,8 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 640px) { .podium { grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .pod { padding: 12px 4px 10px; } .pod .av { width: 38px; height: 38px; } .pod.p1 .av { width: 48px; height: 48px; } .ladder { grid-template-columns: repeat(3, 1fr); } .rk-row { grid-template-columns: 24px auto 1fr; } .rk-row .tot { grid-column: 3; text-align: left; } }
 body:not(.club) .clubonly { display: none !important; }
 .dealalso { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+.megaask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.megaask[hidden] { display: none; } .megaask a { color: var(--accent-ink, var(--accent)); font-weight: 700; padding: 6px 0; }
 .dealalso .dah { width: 100%; font-size: .78rem; font-weight: 700; color: var(--muted); }
 .dealalso .dai { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); border-radius: 12px; padding: 6px 10px; font: 600 .84rem var(--body); cursor: pointer; }
 .dealalso .dai:hover { border-color: var(--accent); }
@@ -1742,8 +1744,8 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 
 /* a row that just got a new live listing: a soft tint that fades out (board.js freshApply) */
 @keyframes justin { from { background-color: var(--accent-soft, #f1eafe); } to { background-color: transparent; } }
-#rows > tr.justin > td { animation: justin 2.4s ease-out; }
-@media (prefers-reduced-motion: reduce) { #rows > tr.justin > td { animation: none; } }
+:is(#rows, .rowg) > tr.justin > td { animation: justin 2.4s ease-out; }
+@media (prefers-reduced-motion: reduce) { :is(#rows, .rowg) > tr.justin > td { animation: none; } }
 
 /* ---------- Free Market Search, search-first layout (Nov 28 2026, option 2 of the cleanup deck) ---------- */
 .hero.v2 { padding: 28px clamp(20px, 6vw, 88px) 22px; gap: 16px; }
@@ -1935,10 +1937,13 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 :root[data-theme="dark"] #livepill:not(.stale) { color: #8fe0b0; background: #16301f; border-color: #2a5a3b; }
 :root[data-theme="dark"] #livepill.stale { color: #f3d27a; background: #3a2f12; border-color: #6b5520; }
 
-/* speed plan (Nov 28 2026): each board cell paints on its own. Without it the browser re-grouped every row's drawing on
-   each scrolled frame (1.5 s of a 3 s scroll with 1,400 rows), and scrolling got choppier the further you went */
-/* Chromium only: measured there (the regrouping is Chromium's); Safari's engine scrolled no better with it, a little worse */
-.ce #rows > tr > td { contain: paint; }
+/* the price list is drawn in groups of 80 rows, and each group and each row on its own, so scrolling redraws only the groups
+   at the edges (Dec 22 2026; before, each cell was on its own, which cost more with every row). It only works while nothing
+   inside a row is its own layer: no position, no overflow, no transform in a row (tests/board-layers.cjs) */
+/* Chromium only: measured there */
+:is(#rows, .rowg):not(:last-child) > tr:last-child > td { border-bottom: 1px solid var(--line); }
+.ce :is(#rows, .rowg), .ce :is(#rows, .rowg) > tr { isolation: isolate; }
+:is(#rows, .rowg) .itc:not(.capb) { overflow: visible; }
 
 /* Price by stat (Nov 30 2026): a fold with Listed now and Sold on the right; one line per group, a small box per total */
 .pbstat .pbh { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
@@ -2148,14 +2153,14 @@ body.sbon .side { margin-bottom: var(--sbh, 52px) !important; }
   thead th button { position: relative; display: inline-block; }
   /* room for a thumb by padding, not a positioned box: one more layer per row slows scrolling (tests/board-layers.cjs). It
      stays inside its cell: one that reaches out of its cell makes every redraw draw the whole list, not just what shows */
-  #rows .star { box-sizing: content-box; padding: 11px 7px 11px 6px; margin: -11px -7px -11px -6px; }
+  :is(#rows, .rowg) .nm b { display: block; overflow: visible; } :is(#rows, .rowg) .star { box-sizing: content-box; padding: 11px 7px 11px 6px; margin: -11px -7px -11px -6px; }
   thead th button::before { content: ""; position: absolute; inset: -11px -8px; }
   .eqnote .eqx { min-width: 40px; min-height: 40px; margin: -8px -8px -8px 0; }
-  #rows .tg, #rows .nm small { font-size: 11.5px; }
+  :is(#rows, .rowg) .tg, :is(#rows, .rowg) .nm small { font-size: 11.5px; }
 }
 @media (max-width: 260px) { .nb .nl { font-size: 11px; } }
 /* computers have the room: an item's whole name shows */
-@media not all and (max-width: 999px) { #rows .nm b { max-width: 48ch; } }
+@media not all and (max-width: 999px) { :is(#rows, .rowg) .nm b { max-width: 48ch; } }
 /* ---- the front page on computers, prices first: search, popular items and the price list on the first screen; the day's
    numbers, scanning and support come after the list, as on phones. One block: take it out and the older front page is back ---- */
 @media not all and (max-width: 999px) {
@@ -2185,7 +2190,7 @@ body.sbon .side { margin-bottom: var(--sbh, 52px) !important; }
 @media (max-width: 280px) {
   .tools #chips { flex-wrap: wrap !important; overflow: visible !important; row-gap: 14px; } .tools .chips > button { flex: 0 0 40px; }
   .top { justify-content: flex-end; } .top .brand { display: none; }
-  #rows .itc { display: none; } #rows .mz::after { display: none !important; } #prices-view th button { padding-inline: 0; } #prices-view th button::before { inset-inline: -4px; } #rows .nm b { overflow-wrap: break-word; } #prices-view th, #prices-view td { padding-inline: 4px; } .strip a.st.kofiline { max-width: calc(100vw - 24px); white-space: normal; flex-wrap: wrap; justify-content: center; } .strip a.st.kofiline .kl-t { white-space: normal; }
+  :is(#rows, .rowg) .itc { display: none; } :is(#rows, .rowg) .mz::after { display: none !important; } #prices-view th button { padding-inline: 0; } #prices-view th button::before { inset-inline: -4px; } :is(#rows, .rowg) .nm b { overflow-wrap: break-word; } #prices-view th, #prices-view td { padding-inline: 4px; } .strip a.st.kofiline { max-width: calc(100vw - 24px); white-space: normal; flex-wrap: wrap; justify-content: center; } .strip a.st.kofiline .kl-t { white-space: normal; }
   .hero.v2 .hsearch .search { left: 8px; right: 96px; } .hero.v2 .hsearch .search > svg { display: none; } .hero.v2 .hsearch .search input { min-width: 0; width: 100%; padding-left: 10px; padding-right: 42px; }
 }
 /* fingers: controls that look smaller than 44 px answer on 44 px. Nothing here can be seen, and nothing sits inside a board row (tests/board-layers.cjs) */
