@@ -381,7 +381,7 @@ jobs:
     concurrency:
       group: market-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 25
+    timeout-minutes: 35       # Dec 22 2026: the job runs 23-25 min on every pull request, and PR 1072's was cut at 25m14s with every step passing. More time, no test dropped; a hung step still stops at 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -458,7 +458,20 @@ jobs:
       - name: My Items (typed entries, totals, prices, profit, part sales, the graph, imports and old lists always agree)
         env:
           FIXTURE: market-a
-        run: node tests/my-items.cjs && node tests/my-items-money.cjs && node --experimental-sqlite tests/my-items-sync.mjs && node --experimental-sqlite tests/my-items-lost.mjs
+        # side by side, because one after another they took the job past its limit; every one has to pass
+        run: |
+          d="$(mktemp -d)"; n=0; pids=""
+          go() { n=$((n+1)); "$@" > "$d/$n.log" 2>&1 & pids="$pids $!:$n"; }
+          go env PART=12d node tests/my-items.cjs
+          go env PART=346 node tests/my-items.cjs
+          go env PART=5789 node tests/my-items.cjs
+          go env PART=abc node tests/my-items.cjs
+          bad=0; for p in $pids; do wait "${p%%:*}" || bad=1; done; pids=""
+          go node tests/my-items-money.cjs
+          go node --experimental-sqlite tests/my-items-sync.mjs
+          go node --experimental-sqlite tests/my-items-lost.mjs
+          for p in $pids; do wait "${p%%:*}" || bad=1; done
+          cat "$d"/*.log; exit $bad
       - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
         # owner approved B1 Dec 22 2026: what it promises, on the real board and the recorded market
         env:

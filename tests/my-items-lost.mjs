@@ -139,8 +139,10 @@ const C = {
     const rig = slow(await makeRig({})); await seed(rig); const c1 = await browser(rig, { who: "member" }), c2 = await browser(rig, { who: "member" }), p = await mi(await c1.newPage()), q = await mi(await c2.newPage()); await quiet(p); await quiet(q); await mi(q); await mi(p);
     const cost = (x) => x.evaluate(() => { const t = FMItems.test, c = t.groups().sold.map((g) => g.c).filter((c) => c.tr.id === "a3")[0]; return c ? t.change("cost", (l) => t.ops.costOf(l, c, 4e6)) : "gone"; }); await cost(p); await quiet(p); await mi(q); await quiet(q); ok("the cost reaches the other device", (await L(q)).some((t) => t.id === "ca3" && t.p === 4e6), names(await L(q)));
     // the other device removes the sale while this one corrects its cost
-    await Promise.all([ch(q, "return L.filter(t=>t.id!=='a3')", 0), ch(p, "L.forEach(t=>{if(t.id==='ca3')t.p=5e6})", 0)]); await quiet(p); await quiet(q); await mi(p); await quiet(p); await mi(q); await quiet(q); let a = await A(rig); note("sale removed on one, its cost corrected on the other", a.filter((t) => t.i === "Dark Shadow"));
-    ok("the corrected cost is not lost and both agree", a.some((t) => t.id === "ca3" && t.p === 5e6) && same(a, await L(p)) && same(a, await L(q)), [names(a), names(await L(p)), names(await L(q))]);
+    await Promise.all([ch(q, "return L.filter(t=>t.id!=='a3')", 0), ch(p, "L.forEach(t=>{if(t.id==='ca3')t.p=5e6})", 0)]); await quiet(p); await quiet(q); await mi(p); await quiet(p); await mi(q); await quiet(q);
+    // when both save in the same few milliseconds, today's server keeps only the later one, and the first device sends its change again when it is next opened; so the other one is opened once more too
+    await mi(p); await quiet(p); let a = await A(rig); note("sale removed on one, its cost corrected on the other", a.filter((t) => t.i === "Dark Shadow"));
+    ok("the corrected cost is not lost, the sale stays removed and both agree", a.some((t) => t.id === "ca3" && t.p === 5e6) && !a.some((t) => t.id === "a3") && same(a, await L(p)) && same(a, await L(q)), [names(a), names(await L(p)), names(await L(q))]);
     // the other device removes the added purchase
     await ch(q, "return L.filter(t=>t.id!=='ca3')", 0); await quiet(q); await mi(p); await quiet(p); a = await A(rig); ok("the added purchase removed on the other device stays removed", !a.some((t) => t.id === "ca3") && same(a, await L(p)), names(a)); ok("no script errors", !errs.length, errs);
   },
@@ -168,7 +170,7 @@ const C = {
   // different answers to the world question on two devices
   async worlds() {
     const rig = slow(await makeRig({})); await seed(rig); const c1 = await browser(rig, { who: "member" }), c2 = await browser(rig, { who: "member" }), p = await mi(await c1.newPage()); await quiet(p); const q = await mi(await c2.newPage()); await quiet(q); const l = await A(rig);
-    await Promise.all([p.click('[data-w="Windia"]'), q.click('[data-w="Zenith"]')]); await quiet(p); await quiet(q); await mi(p); await quiet(p); await mi(q); await quiet(q); const a = await A(rig); ok("no entry lost, both devices agree", sameNoW(a, l) && same(a, await L(p)) && same(a, await L(q)), [a, await L(p), await L(q)]); note("worlds", a.map((t) => t.w));
+    await Promise.all([p.click('[data-w="Windia"]'), q.click('[data-w="Zenith"]')]); await quiet(p); await quiet(q); await mi(p); await quiet(p); await mi(q); await quiet(q); await mi(p); await quiet(p); const a = await A(rig); ok("no entry lost, both devices agree", sameNoW(a, l) && same(a, await L(p)) && same(a, await L(q)), [a, await L(p), await L(q)]); note("worlds", a.map((t) => t.w));
   },
   // no room in the browser at the moment the old sell list is brought over
   async fullbrowser() {

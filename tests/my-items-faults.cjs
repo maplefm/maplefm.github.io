@@ -101,6 +101,7 @@ exports.FAULTS = [
   { part: "d", n: "Undo by touch brings up the phone's keys", from: 'e = KEYS && $("#mi-q", ROOT);', to: 'e = $("#mi-q", ROOT);' },
   { part: "d", n: "Undo vanishes while the keyboard is on it", from: "if (t.contains(document.activeElement)) TT = setTimeout(wait, 3000); else hideToast();", to: "hideToast();" },
   { part: "d", n: "selling some moves the player to another item", from: "close(); if (innerWidth <= 1000) ST.sel = null; change(", to: "close(); ST.sel = null; change(" },
+  { part: "d", file: C, n: "sideways, an item needs scrolling to reach its buttons", from: ".mi .m-2 > .askf { grid-column: 2; grid-row: 2 / span 2; align-self: start; }", to: "" },
   { part: "d", n: "a total that follows the typing is not read out", from: "if (v) sums(el, [", to: "if (false) sums(el, [" },
   { part: "d", n: "how many have no cost counts purchases, not items", from: "return b + (l.p == null ? l.q : 0);", to: "return b + (l.p == null ? 1 : 0);" },
   { part: "d", n: "a sale changed in another tab is undone all the same", from: "if (!d[2] || canon(JSON.parse(d[2])) !== canon(t)) { kept++; return out.push(t); }", to: "" },
