@@ -1,7 +1,21 @@
 // FM prices on quest and crafting lists: every price says what it is ("about 200 each on the FM, 2,000 for all 10")
 // and is today's, swapped in from the board when the page opens. A page built earlier keeps its numbers until then.
 // Markup: <span class="fp" data-fmi="Item name" data-fmq="10">...</span>
+// One world a page (Dec 22 2026): each world has its own market, and the pages are built with Windia's prices. A visitor
+// who picked Zenith gets Zenith's prices, never Windia's in their place, and every price says which world it is from.
 (function () {
+  // the picked world, read the way the price board and the item card read it: this visit's address, then the saved choice.
+  // A page whose other numbers are all one world's says so on this script's tag (data-world), and keeps to it.
+  var FIXED = (document.currentScript && document.currentScript.dataset.world) || "";
+  function world() {
+    if (FIXED) return FIXED;
+    try { var m = /[?&]w=([a-z]+)/i.exec(location.search); return String(m ? m[1] : localStorage.getItem("fm-world") || "").toLowerCase() === "zenith" ? "Zenith" : "Windia"; } catch (e) { return "Windia"; }
+  }
+  var WORLD = world(), HOME = WORLD === "Windia";
+  window.fmWorld = WORLD;
+  window.fmPriceFile = "summary-" + (HOME ? "" : WORLD.toLowerCase() + "-") + "public.json";
+  // Back to a page kept from before the world was changed: load it again in the new one
+  window.addEventListener("pageshow", function (e) { if (e.persisted && world() !== WORLD) location.reload(); });
   function meso(n) {
     var f = function (x, d) { return x.toFixed(d).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""); };
     if (n >= 999.5e6) return f(n / 1e9, 2) + "B";
@@ -12,10 +26,10 @@
   // one rule for every list: the price each, then the total when there's more than one
   function fill(e, each) {
     var q = +e.dataset.fmq || 1; e.textContent = "";
-    if (!(each > 0)) { e.appendChild(document.createTextNode("not seen on the FM yet")); e.classList.add("fpn"); return; }
+    if (!(each > 0)) { e.appendChild(document.createTextNode("not seen on the " + WORLD + " FM yet")); e.classList.add("fpn"); return; }
     e.classList.remove("fpn");
     e.appendChild(document.createTextNode("about ")); var b = document.createElement("b"); b.className = "mz"; b.textContent = meso(each); e.appendChild(b);
-    e.appendChild(document.createTextNode(q > 1 ? " each on the FM, " : " on the FM"));
+    e.appendChild(document.createTextNode((q > 1 ? " each" : "") + " on the " + WORLD + " FM" + (q > 1 ? ", " : "")));
     if (q > 1) { var t = document.createElement("b"); t.className = "mz"; t.textContent = meso(each * q); e.appendChild(t); e.appendChild(document.createTextNode(" for all " + q.toLocaleString("en-US"))); }
   }
   window.fmPriceFill = fill;
@@ -44,11 +58,20 @@
       if (old) { n.classList.add("fpold"); n.style.color = "#8a5a00"; n.style.fontWeight = "600"; } else { n.classList.remove("fpold"); n.style.color = ""; n.style.fontWeight = ""; }
     });
   }
+  function unsaid(text) { els.forEach(function (e) { e.textContent = text; e.classList.add("fpn"); }); }
+  // the lines that add prices up ("Buy it all on the Free Market: about ..."): the world by name, and none without a price
+  var tots = document.querySelectorAll("[data-fmtot]");
+  tots.forEach(function (t) {
+    [].forEach.call(t.childNodes, function (n) { if (n.nodeType === 3) n.nodeValue = n.nodeValue.replace(/on the (Windia )?Free Market/, "on the " + WORLD + " Free Market"); });
+    if (!HOME) t.hidden = true;
+  });
+  if (!HOME) { unsaid("…"); say("Loading " + WORLD + "'s prices…", false); }   // the built prices are Windia's: off the page before anything loads
   function fallback() {
-    say("Couldn't load today's FM prices just now, so these are " + (builtAt ? "from " + when(builtAt) + ", when this page was built" : "from when this page was built, and may be out of date") + ". Reload to try again.", true);
+    if (!HOME) { unsaid(WORLD + " price didn't load"); say("Couldn't load " + WORLD + "'s FM prices just now. Reload to try again.", true); return; }
+    say("Couldn't load today's FM prices just now, so these are Windia's " + (builtAt ? "from " + when(builtAt) + ", when this page was built" : "from when this page was built, and may be out of date") + ". Reload to try again.", true);
   }
   var done = false, timer = setTimeout(function () { if (!done) { done = true; fallback(); } }, 12000);
-  fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json?m=" + Math.floor(Date.now() / 3e5))
+  fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/" + window.fmPriceFile + "?m=" + Math.floor(Date.now() / 3e5))
     .then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
       if (done) return; done = true; clearTimeout(timer);
       if (!s || !s.rows) { fallback(); return; }
@@ -56,18 +79,19 @@
       var older = 0;
       els.forEach(function (e) {
         if (P[e.dataset.fmi]) fill(e, P[e.dataset.fmi]);
+        else if (!HOME) fill(e, 0);
         else if (!e.classList.contains("fpn")) {   // the built price stays, but it isn't today's
           older++; var o = document.createElement("small"); o.className = "fpo";
           o.textContent = builtAt ? " (price from " + when(builtAt) + ")" : " (older price)"; e.appendChild(o);
         }
       });
       // a list's total ("Buy it all") follows the same prices
-      document.querySelectorAll("[data-fmtot]").forEach(function (t) {
+      tots.forEach(function (t) {
         var all = true, sum = 0; JSON.parse(t.dataset.fmtot).forEach(function (x) { if (P[x[0]]) sum += P[x[0]] * x[1]; else all = false; });
-        if (sum) { var b = t.querySelector("b"); if (b) { b.textContent = (all ? "about " : "at least "); var z = document.createElement("span"); z.className = "mz"; z.textContent = meso(sum); b.appendChild(z); } }
+        if (sum) { var b = t.querySelector("b"); if (b) { b.textContent = (all ? "about " : "at least "); var z = document.createElement("span"); z.className = "mz"; z.textContent = meso(sum); b.appendChild(z); } t.hidden = false; }
       });
       var at = +s.at || 0, fresh = at && Date.now() - at < STALE;
-      if (fresh) say("FM prices change with the market; these are today's, as of " + when(at) + "." + (older ? " Items marked with a date weren't on the board today." : ""), false);
-      else say("FM prices change with the market. The newest we have are from " + (at ? when(at) : "an unknown time") + ", so they may be out of date.", true);
+      if (fresh) say(WORLD + " FM prices change with the market; these are today's, as of " + when(at) + "." + (older ? " Items marked with a date weren't on the board today." : ""), false);
+      else say(WORLD + " FM prices change with the market. The newest we have are from " + (at ? when(at) : "an unknown time") + ", so they may be out of date.", true);
     }).catch(function () { if (!done) { done = true; clearTimeout(timer); fallback(); } });
 })();

@@ -262,7 +262,7 @@ def page0(title, desc, canon, body, ld=None, og=None, active="items", crumbs=Non
     if robots: ld = f'<meta name="robots" content="{robots}">' + (ld or "")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{t}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
-<meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="{ogt(t)}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=13"><link rel="stylesheet" href="/assets/nav.css?v=13"><link rel="stylesheet" href="/assets/pages.css?v=3">{ld or ''}</head><body><main>
 {NAV(active)}
 {crumbs_html(crumbs)}{body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
@@ -418,12 +418,18 @@ def card_jump(name):
     return "<script>if(location.hash===\"#card\")location.replace(\"/#item=\"+encodeURIComponent(" + json.dumps(name).replace("<", "\\u003c") + "))</script>"
 
 
+def ogt(t):
+    """The title of a shared link's preview: it stands alone in a chat, so its price names its world. These pages carry
+    Windia's prices; search engines keep the page's own title, and the page itself says the world beside every price."""
+    return re.sub(r" price: (?=[\d~])", " price in Windia: ", t, count=1)
+
+
 def og_url(s, r):
     """The share picture's address carries a version from the same numbers ogimages.py redraws it on, so Discord,
     which keeps a picture by its address for weeks, fetches the new one when the price moves (it showed a GFA 60
     at 1,065,000 when the page said 1.5M)."""
     mv = (r.get("mv") or [None])[0]
-    key = f"{full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}"
+    key = f"Windia|{full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}"
     return OG + s + ".png?v=" + hashlib.md5(key.encode()).hexdigest()[:8]
 
 
@@ -435,7 +441,7 @@ def short_page(s, name, title, desc, img):
     og = f'<meta property="og:image" content="{img}"><meta name="twitter:card" content="summary_large_image">' if img else ""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{t}</title><meta name="description" content="{d}"><meta name="robots" content="noindex,follow"><link rel="canonical" href="{SITE}/item/{s}/">
-<meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:url" content="{SITE}/c/{s}"><meta property="og:type" content="website">{og}
+<meta property="og:title" content="{ogt(t)}"><meta property="og:description" content="{d}"><meta property="og:url" content="{SITE}/c/{s}"><meta property="og:type" content="website">{og}
 <meta name="theme-color" content="#6d3fd1"><script>location.replace("/"+location.search+{json.dumps(card[1:])})</script></head>
 <body><p><a href="{html.escape(card)}">Open {html.escape(shown(name))} on Club FM</a></p></body></html>"""
 

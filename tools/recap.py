@@ -3,7 +3,7 @@ share (recap/index.html) plus a dated copy every Sunday, and RECAP.json for the 
 
   python tools/recap.py SUMMARY.json OUT_DIR RECAP.json
 """
-import json, os, re, sys, datetime, html
+import hashlib, json, os, re, sys, datetime, html
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import itempages
 
@@ -64,7 +64,7 @@ def main():
     if weeks: b += "<h2>Earlier weeks</h2><p>" + " · ".join(f'<a href="/recap/{d}/">Week ending {datetime.datetime.strptime(d, "%Y-%m-%d").strftime("%b %-d")}</a>' for d in weeks) + "</p>"
     b += f'<p class="note">Typical sale now against about a week ago. Items with 8 or more sales only. Updated {end.strftime("%B %-d, %Y")}.</p></div>'
     desc = f"MapleStory Classic Windia Free Market, {rng}: " + (", ".join(f"{itempages.shown(x['item'])} {'up' if x['chg'] > 0 else 'down'} {abs(round(x['chg'] * 100))}%" for x in (up[:2] + down[:2])) or "the week's prices") + "."
-    pg = itempages.page("This week on the MapleStory Classic Free Market · Club FM", desc, itempages.SITE + "/recap/", b, None, itempages.OG + "recap.png", active="prices", crumbs=[("Prices", "/"), ("Weekly recap", "/recap/")])
+    pg = itempages.page("This week on the MapleStory Classic Free Market · Club FM", desc, itempages.SITE + "/recap/", b, None, itempages.OG + "recap.png?v=" + hashlib.md5(("Windia|" + desc).encode()).hexdigest()[:8], active="prices", crumbs=[("Prices", "/"), ("Weekly recap", "/recap/")])
     os.makedirs(os.path.join(out, "recap"), exist_ok=True)
     open(os.path.join(out, "recap", "index.html"), "w", encoding="utf-8").write(pg)
     et = end - datetime.timedelta(hours=4)

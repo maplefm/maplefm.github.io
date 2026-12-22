@@ -231,7 +231,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
 
 {f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>
 <p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0), refreshed daily.</p>
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/fmprice.js?v=2" defer></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/fmprice.js?v=3" defer></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
 
 def write(out, path, text):
@@ -249,9 +249,9 @@ def build(world, guide, summary, notes, out):
     # says how old the built ones are instead of calling them today's (quest page incident, Dec 20 2026)
     PRICE_AT = int(summary.get("at") or 0) if isinstance(summary.get("at"), (int, float)) else 0
     def pnote():
-        if not PRICE_AT: return '<p class="note fpnote">FM prices change with the market; these are from when this page was built. Today\'s load when the page opens.</p>'
+        if not PRICE_AT: return '<p class="note fpnote">Windia FM prices change with the market; these are from when this page was built. Today\'s load when the page opens.</p>'
         d = datetime.datetime.fromtimestamp(PRICE_AT / 1000, datetime.timezone.utc)
-        return (f'<p class="note fpnote" data-at="{PRICE_AT}">FM prices change with the market; these are from '
+        return (f'<p class="note fpnote" data-at="{PRICE_AT}">Windia FM prices change with the market; these are from '
                 f'{d.strftime("%b")} {d.day}, {d.year}, when this page was built. Today\'s load when the page opens.</p>')
     # the same rule itempages.py uses, so every item link lands on a page that exists
     try: DBIDS = {r[0] for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "itemdb.json")))["items"]}
@@ -289,9 +289,9 @@ def build(world, guide, summary, notes, out):
     def fp(n, q):
         """An FM price that says what it is: about X each on the FM, Y for all N. Today's price is swapped in by
         assets/fmprice.js when the page opens; the built one stands until then."""
-        if n not in PRICE: return f'<span class="fp fpn" data-fmi="{E(n)}" data-fmq="{q}">not seen on the FM yet</span>'
+        if n not in PRICE: return f'<span class="fp fpn" data-fmi="{E(n)}" data-fmq="{q}">not seen on the Windia FM yet</span>'
         each = PRICE[n]
-        txt = f'about <b class="mz">{meso(each)}</b> each on the FM, <b class="mz">{meso(each * q)}</b> for all {q:,}' if q > 1 else f'about <b class="mz">{meso(each)}</b> on the FM'
+        txt = f'about <b class="mz">{meso(each)}</b> each on the Windia FM, <b class="mz">{meso(each * q)}</b> for all {q:,}' if q > 1 else f'about <b class="mz">{meso(each)}</b> on the Windia FM'
         return f'<span class="fp" data-fmi="{E(n)}" data-fmq="{q}">{txt}</span>'
     def tree_html(nd):
         h = f'<div class="nl"><span class="nm">{ilink(nd["n"])}</span><span class="n">×{nd["q"]:,}</span>{fp(nd["n"], nd["q"])}</div>'
@@ -547,7 +547,7 @@ def build(world, guide, summary, notes, out):
                     if not qo and it in PRICE and rate: dr.append((rate / 100 * PRICE[it], it, n, rate))
             if dr:
                 dr.sort(key=lambda x: -x[0])
-                dv = "<h2>Most valuable drops here</h2><table class=\"rows\"><tr><th>Item</th><th>From</th><th>Rate</th><th>Sells for</th></tr>" + "".join(
+                dv = "<h2>Most valuable drops here</h2><table class=\"rows\"><tr><th>Item</th><th>From</th><th>Rate</th><th>Windia price</th></tr>" + "".join(
                     f'<tr><td>{ilink(it)}{live(it)}</td><td>{blink(n)}</td><td>{rate:g}%</td><td class="n">{mzs(PRICE[it])}</td></tr>' for _, it, n, rate in dr[:8]) + "</table>"
         vm = [(n, c) for n, c in m.get("vmobs") or [] if n in MOB]
         if vm:
@@ -617,7 +617,7 @@ def build(world, guide, summary, notes, out):
             ("Defense", "Changed in the " + datetime.date.fromisoformat(mb["defnew"]).strftime("%b %-d") + " update · new numbers not out yet" if mb.get("defnew") else f'{fmt(mb.get("wdef"))} / {fmt(mb.get("mdef"))} magic'), ("Weak to", E(mb.get("weak") or "Nothing")), ("Resists", E(mb.get("resist") or "Nothing"))]) + "</div>")
         mz = mb.get("meso")
         head += f'<p>{E(n)} gives {mb["exp"] / max(1, mb["hp"]) * 100:.1f} EXP per 100 HP.' + (
-            (f" Drops {fmt(mz[0])} to {mzf(mz[1])}" + (f" {mz[2]}% of the time" if mz[2] else "") + (f" (measured over {mz[4]} kills on the wiki)." if mz[3] == "wiki" and mz[4] else " (wiki measurement)." if mz[3] == "wiki" else " (player reports).")) if mz else "") + (f" Drops worth about {mzs(ev)} a kill at today's Free Market prices." if ev >= 1 else "") + (" Undead: Heal damages it." if mb.get("undead") else "") + "</p>"
+            (f" Drops {fmt(mz[0])} to {mzf(mz[1])}" + (f" {mz[2]}% of the time" if mz[2] else "") + (f" (measured over {mz[4]} kills on the wiki)." if mz[3] == "wiki" and mz[4] else " (wiki measurement)." if mz[3] == "wiki" else " (player reports).")) if mz else "") + (f" Drops worth about {mzs(ev)} a kill at today's Windia Free Market prices." if ev >= 1 else "") + (" Undead: Heal damages it." if mb.get("undead") else "") + "</p>"
         wh = dr = qs = ""
         if homes.get(n):
             wh = "<h2>Where to find it</h2><p class=\"note\">×N is the number of spawn points on that map.</p><table class=\"rows\"><tr><th>Map</th><th>Levels</th><th></th></tr>" + "".join(
@@ -628,7 +628,7 @@ def build(world, guide, summary, notes, out):
             wh = f'<h2>Where to find it</h2><p>{E(mb["region"])}. The exact maps go up once the region is mapped.</p>'
         if drops.get(n):
             hasrate = any(r is not None for _, r, _ in drops[n])
-            dr = f"<h2>Drops <small>{len(drops[n])}, highest price first</small></h2><table class=\"rows\"><tr><th>Item</th>" + ("<th>Rate</th>" if hasrate else "") + "<th>Sells for</th></tr>" + "".join(
+            dr = f"<h2>Drops <small>{len(drops[n])}, highest price first</small></h2><table class=\"rows\"><tr><th>Item</th>" + ("<th>Rate</th>" if hasrate else "") + "<th>Windia price</th></tr>" + "".join(
                 f'<tr><td>{ilink(i)}{live(i)}{" <span class=\"qtag\" title=\"Drops only while you have the quest\">quest only</span>" if qo else ""}</td>' + (f'<td>{f"{r:g}%" if r is not None else ""}</td>' if hasrate else '') + f'<td class="n">{mzs(PRICE[i]) if i in PRICE else ""}</td></tr>'
                 for i, r, qo in sorted(drops[n], key=lambda x: (x[0] not in PRICE, -PRICE.get(x[0], 0), -(x[1] or 0)))) + "</table><p class=\"note\">" + (
                 "Drop rates measured by players on the wiki." if all(r is not None for _, r, _ in drops[n]) else
@@ -732,14 +732,14 @@ def build(world, guide, summary, notes, out):
                 br_ += ('<div class="basebox"><b>Everything to gather</b>' + "".join(f"<span>{ilink(n, c)}</span>" for n, c in sorted(acc["base"].items(), key=lambda x: -x[1]))
                       + (f"<div>{mzs(acc['fee'])} in crafting fees" + "".join(f" · catalyst {E(itempages.shown(n))} ×{c}" for n, c in acc["cat"].items()) + "</div>" if acc["fee"] or acc["cat"] else "") + "</div>")
             tot = sum(PRICE[i] * c for i, c in q["need"] if i in PRICE)
-            if tot: br_ += f'<p data-fmtot="{E(json.dumps(q["need"]))}">Buy it all on the Free Market: <b>{"about" if all(i in PRICE for i, _ in q["need"]) else "at least"} <span class="mz">{meso(tot)}</span></b>.</p>'
+            if tot: br_ += f'<p data-fmtot="{E(json.dumps(q["need"]))}">Buy it all on the Windia Free Market: <b>{"about" if all(i in PRICE for i, _ in q["need"]) else "at least"} <span class="mz">{meso(tot)}</span></b>.</p>'
         if q.get("get") or q.get("get2") or q.get("skill") or q.get("exp") or q.get("meso"):
             rw += ("<h2>Rewards</h2><ul>" + "".join(f"<li>{ilink(i, c)} {fp(i, c) if i in PRICE else ''}</li>" for i, c in q.get("get") or [])
                   + "".join(f"<li>{ilink(x[0], x[1])} <small>· {E(x[2])}</small> {fp(x[0], x[1]) if x[0] in PRICE else ''}</li>" for x in q.get("get2") or [])
                   + "".join(f"<li>Skill: {E(n)}</li>" for n in q.get("skill") or [])
                   + ("<li>" + fmt(q["exp"]) + " EXP</li>" if q.get("exp") else "") + ("<li>" + mzf(q["meso"]) + "</li>" if q.get("meso") else "") + "</ul>")
         rv = sum(PRICE[i] * c for i, c in q.get("get") or [] if i in PRICE)
-        if rv: rw += f'<p data-fmtot="{E(json.dumps(q.get("get") or []))}">The item rewards sell for <b>{"about" if all(i in PRICE for i, _ in q.get("get") or []) else "at least"} <span class="mz">{meso(rv)}</span></b> on the Free Market.</p>'
+        if rv: rw += f'<p data-fmtot="{E(json.dumps(q.get("get") or []))}">The item rewards sell for <b>{"about" if all(i in PRICE for i, _ in q.get("get") or []) else "at least"} <span class="mz">{meso(rv)}</span></b> on the Windia Free Market.</p>'
         # rewards with prices on a page with nothing to bring: the same freshness note the Bring list carries
         if 'data-fmi=' in rw and 'fpnote' not in br_: rw += pnote()
         nx = nextq.get(q["id"], [])
@@ -915,7 +915,7 @@ def build(world, guide, summary, notes, out):
                        f'<td class="n">{"talk only" if not q.get("need") and not q.get("kill") else (mzs(qcost(q)) if qcost(q) else "gather")}</td></tr>' for q in band)
         b = (f"<h1>MapleStory Classic quests for {lab}</h1><p class=\"sub\">{len(band)} quests, most EXP first · updated {built}</p>"
              f'<p>Tap a quest for what to bring, crafted items broken down to base materials, and rewards. <a href="/quests.html">Track them in your Quest Log</a>.</p>'
-             f"<table class=\"rows\"><tr><th>Quest</th><th>EXP</th><th>Buy it all</th></tr>{rows}</table>"
+             f"<table class=\"rows\"><tr><th>Quest</th><th>EXP</th><th>Buy it all in Windia</th></tr>{rows}</table>"
              + '<p class="note">' + " · ".join(f'<a href="/quests/level-{a}-{z}/">Level {a} to {z if z < 200 else str(a) + "+"}</a>'.replace(f"{a} to {a}+", f"{a}+") for a, z in QBANDS if (a, z) != (lo, hi)) + "</p>")
         top = ", ".join(q["n"] for q in band[:3])
         write(out, f"quests/level-{lo}-{hi}", page(itempages.fit_title(f"MapleStory Classic quests for {lab}", "best EXP", "Club FM"),

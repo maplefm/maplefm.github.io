@@ -45,7 +45,7 @@ CSS = G.CSS + r"""
 .stw{overflow-x:auto}
 @media(max-width:1000px){.gw .stt td.sit{min-width:0}.stt .snm{white-space:normal}.stt,.stt tbody,.stt tr,.stt td{display:block;width:auto}.stt tr:first-child{display:none}
 .stt tr{border-bottom:1px solid var(--gw-line);padding:10px 0;display:grid;grid-template-columns:repeat(3,auto);gap:6px 14px;justify-content:start}
-.gw .stt td{border:0;padding:0}.stt td.sit{grid-column:1/-1}.stt td[data-l="NPC"],.stt td[data-l="Free Market"]{grid-column:1/-1}
+.gw .stt td{border:0;padding:0}.stt td.sit{grid-column:1/-1}.stt td[data-l="NPC"],.stt td[data-l="Windia Free Market"]{grid-column:1/-1}
 .stt tr.lux{background:color-mix(in srgb,#f8d977 14%,var(--gw-panel))}.stt tr.lux td{background:none}.stt td[data-l]:before{content:attr(data-l);display:block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gw-mute)}}
 """
 
@@ -84,14 +84,14 @@ def build():
                 live = "" if "Arrow" in n else f' data-fmi="{E(n)}"'   # the live swap would show the price of one arrow
                 fmh = f'<span{live}><b class="mz">{E(f["shown"])}</b></span><br><small>{note}</small>'
             else:
-                fmh = '<span class="none">not seen on the FM yet</span>'
+                fmh = '<span class="none">not seen on the Windia FM yet</span>'
             lux = kind == "Claw" and not sh
             name = f'<img src="/i/{a["id"]}.png" alt="" width="32" height="32"><span>{E(n)}' + (
                 '<span class="pill buy">NPC</span>' if sh else '<span class="pill lux">Luxury</span>' if lux else "") + "</span>"
             name = f'<a class="snm" href="/item/{slug}/">{name}</a>' if link else f'<span class="snm">{name}</span>'
             out.append((lux, f'<tr class="{"lux" if lux else ""}"><td class="sit">{name}</td><td class="atk" data-l="Attack">+{a["atk"]}</td><td data-l="Set size">{a["slotMax"]:,}</td>'
-                             f'<td data-l="Level">{a.get("reqLevel") or "any"}</td><td data-l="NPC">{npc}</td><td data-l="Free Market">{fmh}</td></tr>'))
-        head = '<div class="stw"><table class="stt"><tr><th>Item</th><th>Attack</th><th>Set size</th><th>Level</th><th>NPC</th><th>Free Market</th></tr>'
+                             f'<td data-l="Level">{a.get("reqLevel") or "any"}</td><td data-l="NPC">{npc}</td><td data-l="Windia Free Market">{fmh}</td></tr>'))
+        head = '<div class="stw"><table class="stt"><tr><th>Item</th><th>Attack</th><th>Set size</th><th>Level</th><th>NPC</th><th>Windia Free Market</th></tr>'
         return head + "".join(r for _, r in out) + "</table></div>"
 
     def price_of(n):
@@ -103,16 +103,16 @@ def build():
     first = shops(npc_stars[0])[0] if npc_stars else None
 
     body = (f'<style>{CSS}</style><div class="gw"><div class="st-hero"><div><h1>Throwing stars and arrows</h1>'
-            '<p>Every star, and the arrows for bows and crossbows, with attack, set size, where an NPC sells them and what they go for on the Free Market.</p></div></div>'
+            '<p>Every star, and the arrows for bows and crossbows, with attack, set size, where an NPC sells them and what they go for on the Windia Free Market.</p></div></div>'
             '<div class="win"><h2>What to buy</h2><div class="in note"><div>'
             + (f'<p style="margin:0 0 8px">Buy {" and ".join(n.split()[0] for n in npc_stars)} from an NPC and recharge them there. {E(first[0])} in {E(first[1])} sells Subi for {mesos(first[2])} a set.</p>' if first else "")
-            + f'<p style="margin:0">Everything past that comes from drops and the Free Market, and the price climbs fast: {E(lux_txt)}. They\'re a luxury for bossing or endgame, not part of any build, and no Club FM guide tells you to buy them.</p>'
+            + f'<p style="margin:0">Everything past that comes from drops and the Free Market, and in Windia the price climbs fast: {E(lux_txt)}. They\'re a luxury for bossing or endgame, not part of any build, and no Club FM guide tells you to buy them.</p>'
             '</div></div></div>'
-            '<div class="win"><h2>Throwing stars</h2><div class="in">' + table("Claw", "a set") + '<div class="wtip">Attack is added to your claw\'s attack while you throw. Set size is how many stars one set holds. FM prices are typical prices from scanned shops and update when the page opens.</div></div></div>'
+            '<div class="win"><h2>Throwing stars</h2><div class="in">' + table("Claw", "a set") + '<div class="wtip">Attack is added to your claw\'s attack while you throw. Set size is how many stars one set holds. FM prices are Windia\'s typical prices from scanned shops and update when the page opens.</div></div></div>'
             '<div class="win"><h2>Arrows for bows</h2><div class="in">' + table("Bow", "each") + "</div></div>"
             '<div class="win"><h2>Arrows for crossbows</h2><div class="in">' + table("Crossbow", "each") + "</div></div>"
             '<div class="win"><h2>Build guides that use them</h2><div class="in"><div class="cmp"><a href="/builds/assassin/"><b>Assassin</b><small>Lucky Seven with a claw, all the way to 70</small><div class="go">Open the guide →</div></a><a href="/builds/sindit/"><b>Sindit</b><small>Lucky Seven to 39, then a dagger</small><div class="go">Open the guide →</div></a><a href="/builds/hunter/"><b>Hunter</b><small>Arrows for bows</small><div class="go">Open the guide →</div></a></div></div></div>'
-            '</div><script src="/assets/fmprice.js?v=2" defer></script>')
+            '</div><script src="/assets/fmprice.js?v=3" data-world="Windia" defer></script>')
     title = "Throwing Star and Arrow Prices | MapleStory Classic"
     desc = "Every MapleStory Classic throwing star and arrow: attack, set size, which NPC sells it and today's Free Market price."
     assert len(title) < 60 and len(desc) < 155

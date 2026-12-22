@@ -91,6 +91,8 @@ jobs:
       - name: Quest pages and quest log fall back to dated information
         run: |
           QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs
+          # each world's prices only, by name (SA-57 follow-up, Dec 22 2026)
+          QUEST_PAGES=/tmp/wp ITEM_PAGES=/tmp/ip node tests/world-names-ux.cjs
           python3 tests/watchdog-page-retry.py
           python3 tests/watchdog-ledger-compare.py
       # Cycle 8 (Dec 20 2026): the watchdog's QA outcome watch (tools/qawatch.py, report only) finds report-only steps

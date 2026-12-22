@@ -258,11 +258,13 @@ table.tw{border-collapse:collapse;width:100%}
 <p class="foot" id="credit"></p>
 </main>
 <script src="/assets/classic-dmg.js?v=7"></script>
+<script src="/assets/fmprice.js?v=3"></script>
 <script>
 (function () {
   "use strict";
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/", IO = "https://maplestory.io/api/MCW/1/";
   var $ = function (id) { return document.getElementById(id); };
+  var FREEM = window.fmWorld + " Free Market";   // the world the prices are from (assets/fmprice.js)
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) { if (typeof txt === "string" && txt.indexOf("\uE000") >= 0) rich(e, txt); else e.textContent = txt; } return e; }
   // M(n) / MF(n) mark a meso amount in a sentence; el() and rich() draw it as the number plus the in-game meso coin (.mz in nav.css)
   function rich(e, t) { e.textContent = ""; String(t).split(/(\uE000[^\uE001]*\uE001)/).forEach(function (p) { if (!p) return; if (p.charCodeAt(0) === 0xE000) { var z = document.createElement("span"); z.className = "mz"; z.textContent = p.slice(1, -1); e.appendChild(z); } else e.appendChild(document.createTextNode(p)); }); return e; }
@@ -572,6 +574,7 @@ table.tw{border-collapse:collapse;width:100%}
       ib.addEventListener("click", function () { ISLAND = !ISLAND; try { localStorage.setItem("fm-train-island", ISLAND ? "1" : ""); } catch (e) {} renderTrain(); });
       fr.appendChild(ib);
     }
+    fr.appendChild(el("span", "note tw-world", Object.keys(PRICE).length ? "Mesos at " + window.fmWorld + " prices" : window.fmWorld + "'s prices didn't load"));
     var hn = el("span", "note tw-hid");
     if (hidB + hidO) { hn.appendChild(el("b", null, (hidB + hidO) + " " + (hidB + hidO === 1 ? "map" : "maps") + " hidden: ")); hn.appendChild(document.createTextNode([hidB ? hidB + " around Sleepywood" : "", hidO ? hidO + " where most monsters take 2 hits or more" : ""].filter(Boolean).join(", "))); }
     fr.appendChild(hn); box.appendChild(fr);
@@ -633,7 +636,7 @@ table.tw{border-collapse:collapse;width:100%}
     }
     rows();
     if (list.length) { wrap.appendChild(tb); box.appendChild(wrap); }
-    box.appendChild(el("p", "note", (b.generic ? "Typical gear estimate" : "Your build") + ", solo, nonstop. Numbers on monsters are hits to kill. Mesos are after potions, at today's cheapest HP potion: " + hpPot.name + ", " + hpPot.per.toFixed(2) + " mesos per HP" + (hpPot.fm ? " on the Free Market" : " at the NPC") + ". Tap a map for why, quests and the math."));
+    box.appendChild(el("p", "note", (b.generic ? "Typical gear estimate" : "Your build") + ", solo, nonstop. Numbers on monsters are hits to kill. Mesos are after potions, at today's cheapest HP potion: " + hpPot.name + ", " + hpPot.per.toFixed(2) + " mesos per HP" + (hpPot.fm ? " on the " + FREEM : " at the NPC") + (Object.keys(PRICE).length ? ". Monster drops count at " + FREEM + " prices" : ". Today's " + FREEM + " prices didn't load, so monster drops aren't counted") + ". Tap a map for why, quests and the math."));
     v.appendChild(box);
     if (onIsl) v.appendChild(el("div", "card note", "Maple Island maps only. When you sail from Southperry to Lith Harbor you can't come back: turn off Still on Maple Island to see Victoria Island."));
     if (!cand.length) v.appendChild(el("div", "card note", "No map near level " + L + " passes the bar for this build yet: every one has a common monster you'd hit under " + Math.round(ENG.HIT_BAR * 100) + "% of the time or take over " + ENG.KILL_BAR + " s to kill. More attack, accuracy or a higher skill level opens them up."));
@@ -652,7 +655,7 @@ table.tw{border-collapse:collapse;width:100%}
     var pl = el("ul", "list");
     ["Red Potion", "Meat", "Orange Potion", "White Potion", "Unagi", "Elixir", "Lemon", "Blue Potion", "Pure Water", "Mana Elixir"].forEach(function (n) {
       var p = W.pots[n]; if (!p) return; var li = el("li"); var a = el("span"); a.appendChild(el("b", null, n)); a.appendChild(document.createTextNode(" " + (p.hp ? p.hp + (p.pct ? "% HP" : " HP") : "") + (p.hp && p.mp ? " · " : "") + (p.mp && !(p.hp && p.pct) ? p.mp + (p.pct ? "% MP" : " MP") : "")));
-      li.appendChild(a); li.appendChild(el("span", "note", (p.npc ? "NPC " + MF(p.npc) : "no NPC") + (PRICE[n] ? " · FM " + MF(PRICE[n]) : ""))); pl.appendChild(li);
+      li.appendChild(a); li.appendChild(el("span", "note", (p.npc ? "NPC " + MF(p.npc) : "no NPC") + (PRICE[n] ? " · " + window.fmWorld + " FM " + MF(PRICE[n]) : ""))); pl.appendChild(li);
     });
     side.appendChild(pl);
     if (NOTES && NOTES.party) { side.appendChild(el("h3", null, "Party play")); side.lastChild.style.marginTop = "10px"; var pu = el("ul", "list"); NOTES.party.forEach(function (t) { pu.appendChild(el("li", null, t)); }); side.appendChild(pu); }
@@ -756,7 +759,7 @@ table.tw{border-collapse:collapse;width:100%}
     nl.appendChild(el("li", null, "Kills an hour: " + (h.capped ? "respawn-limited at " + fmt(h.kph) : "3,600 ÷ (" + h.ks.toFixed(1) + " s a kill + " + h.walk.toFixed(1) + " s walking) = " + fmt(h.kph))));
     nl.appendChild(el("li", null, "EXP an hour: " + fmt(h.kph) + " × " + fmt(h.exp) + " EXP a kill = " + fmt(h.eph)));
     nl.appendChild(el("li", null, "Touch from " + st.worst.name + ": ~" + fmt(c.t.dmg) + " HP, lands " + Math.round(c.t.hit * 100) + "%" + (c.killsPerPot >= 1.5 ? " · 1 " + pn + " per " + fmt(c.killsPerPot) + " kills" : c.killsPerPot > 0 ? " · about 1 " + pn + " a kill" : "") + " · typical gear for your class"));
-    nl.appendChild(el("li", null, "Mesos a kill: " + MF(c.mesoKill) + (c.mesoRep < 0.5 ? " (level estimate)" : "") + (c.dropKill >= 1 ? " + " + MF(c.dropKill) + " etc and potions" : "") + " · equips not counted"));
+    nl.appendChild(el("li", null, "Mesos a kill: " + MF(c.mesoKill) + (c.mesoRep < 0.5 ? " (level estimate)" : "") + (c.dropKill >= 1 ? " + " + MF(c.dropKill) + " etc and potions at " + FREEM + " prices" : "") + " · equips not counted"));
     nl.appendChild(el("li", null, "Formulas: Classic models from the game files and the MapleStory Classic Wiki, not yet checked against in-game numbers. Area attacks counted on one monster."));
     det.appendChild(nl);
     var bb = el("div", "row"); bb.style.marginTop = "6px";
@@ -1026,7 +1029,7 @@ table.tw{border-collapse:collapse;width:100%}
   Promise.all([
     fetch(LIVE + "data/world.json?h=" + Math.floor(Date.now() / 36e5)).then(function (r) { return r.json(); }),
     fetch("/assets/training-notes.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-    fetch(LIVE + "data/summary-public.json?m=" + Math.floor(Date.now() / 3e5)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
+    fetch(LIVE + "data/" + window.fmPriceFile + "?m=" + Math.floor(Date.now() / 3e5)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
     fetch("/data/mobs.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
     fetch("/assets/classic-skills.json?v=3").then(function (r) { return r.json(); }),
     fetch("/data/trainruns.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
