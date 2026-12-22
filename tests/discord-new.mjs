@@ -64,7 +64,7 @@ ok("no message tells the owner to ask an assistant", !/claude|chatgpt|\bAI\b/i.t
 const day = { visitors: 1200, returning: 700, fresh: 500, signedIn: 20, dl: 4, earn: 60, bang: 472, dprice: 1, src: { google: 600, direct: 400 } };
 const rep = M.morningReport({ day: "2026-12-22", last: "Tue", y: day, p: { ...day, visitors: 1000 }, w: { ...day, visitors: 1500 }, sy: {}, sp: {}, traffic: { views: 5000, finds: 900, opens: Array.from({ length: 8 }, (_, i) => ({ i: "Item " + i, n: 80 - i })) }, urgent: [], later: [], fixed: [] });
 const R = JSON.stringify(rep); ok("visitors with both comparisons, right ones", /1,200/.test(R) && /up 20% on the day before/.test(R) && /down 20% on last Tue/.test(R), rep);
-ok("searches, sources, most viewed and what people did are there, and it's short", /900 on the board/.test(R) && /472 price checks/.test(R) && /google 600/.test(R) && /Item 4/.test(R) && !/Item 5/.test(R) && /downloaded FM Watcher/.test(R) && R.length < 1800, R.length);
+ok("searches, sources, most viewed and what people did are there, and it's short", /900 on the board/.test(R) && /472 price checks/.test(R) && /google 600/.test(R) && /Item 2/.test(R) && !/Item 3/.test(R) && /downloaded FM Watcher/.test(R) && R.length < 1800, R.length);
 ok("nothing wrong: it says so first", /Nothing needs you/.test(rep.title));
 ok("a broken check comes first and is counted", /One thing needs you/.test(M.morningReport({ day: "2026-12-22", last: "Tue", y: day, urgent: ["Fresh prices"], later: [], fixed: [] }).title));
 

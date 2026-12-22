@@ -102,14 +102,14 @@ export function morningReport(d) {
   const f = [{ name: "Visitors, " + new Date(Date.parse(d.day + "T12:00:00Z")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }),
     value: "**" + num(y.visitors) + "**" + (cmp ? " (" + cmp + ")" : "") + "\n" + num(y.returning) + " came back · " + num(y.fresh) + " new" + (d.traffic ? " · " + num(d.traffic.views) + " pages opened" : "") }];
   if (src) f.push({ name: "Came from", value: src });
-  const t = d.traffic, most = ((t && t.opens) || []).slice(0, 5).map((x) => x.i + " " + num(x.n)).join(" · ");
+  const t = d.traffic, most = ((t && t.opens) || []).slice(0, 3).map((x) => x.i + " " + num(x.n)).join(" · ");
   if (most) f.push({ name: "Items looked at most", value: most });
   f.push({ name: "Searches", value: (t ? num(t.finds) + " on the board · " : "") + num(y.bang) + " price checks in stream chat · " + num(y.dprice) + " in Discord" });
   // what visitors went on to do
-  const did = [["signed in", y.signedIn, d.p && d.p.signedIn], ["downloaded FM Watcher", y.dl, d.p && d.p.dl], ["opened the Earn page", y.earn, d.p && d.p.earn]]
+  const did = [["signed in", y.signedIn, d.p && d.p.signedIn], ["downloaded FM Watcher", y.dl, d.p && d.p.dl], ["opened Earn", y.earn, d.p && d.p.earn]]
     .map(([what, a, b]) => num(a) + " " + what + (b == null ? "" : " (" + num(b) + ")")).join(" · ");
-  f.push({ name: "What they did" + (d.p ? ", day before in brackets" : ""), value: did });
-  if (d.sy) f.push({ name: "Scanning", value: num(d.sy.shops) + " shops read" + (d.sp && d.sp.shops ? " (" + versus(d.sy.shops, d.sp.shops, "the day before") + ")" : "") + " · " + num(d.sy.watchers) + " scanners · " + d.sy.pct + "% of the busy spots read each hour" });
+  f.push({ name: "What they did" + (d.p ? " (the day before)" : ""), value: did });
+  if (d.sy) f.push({ name: "Scanning", value: num(d.sy.shops) + " shops read" + (d.sp && d.sp.shops ? ", " + versus(d.sy.shops, d.sp.shops, "the day before") : "") + " · " + num(d.sy.watchers) + " scanners · " + d.sy.pct + "% of busy spots each hour" });
   const parts = [["Needs you", needs], ["When you have time", small], ["Worth knowing", know]].filter((x) => x[1].length);
   return { title: "Good morning. " + (needs.length ? (needs.length === 1 ? "One thing needs you." : needs.length + " things need you.") : small.length ? "Nothing urgent." : "Nothing needs you."),
     color: needs.length ? 0xe67e22 : 0x2ecc71,
