@@ -137,9 +137,9 @@ STOPPED_H = 48
 
 def stopped(gh, now):
     """[(run id, event)] of Smoke runs outside pull requests that ended cancelled lately; None: GitHub didn't answer"""
-    s, d = gh("/actions/workflows/smoke.yml/runs?per_page=50&exclude_pull_requests=true&status=cancelled")
+    s, d = gh("/actions/workflows/smoke.yml/runs?per_page=50&branch=main&status=cancelled")
     if s != 200: return None
-    return [(r["id"], r["event"]) for r in d.get("workflow_runs") or [] if r.get("event") != "pull_request"
+    return [(r["id"], r["event"]) for r in d.get("workflow_runs") or [] if r.get("event") != "pull_request" and r.get("head_branch") == "main"
             and r.get("conclusion") == "cancelled" and now - ts(r["created_at"]) < STOPPED_H * 3600]
 
 
@@ -214,7 +214,7 @@ def run(gh, now=None, old=None, get=None):
     try:
         cut = stopped(gh, now)
         items.append({"key": "main-tests-stopped", "name": "Main's tests never stopped", "ok": None if cut is None else not cut, "count": len(cut or []),
-                      "detail": ("GitHub didn't answer" if cut is None else "; ".join("run %s (%s) was cancelled" % x for x in cut) or "none cancelled") + " (method: cancelled Smoke runs outside pull requests, last %d h)" % STOPPED_H})
+                      "detail": ("GitHub didn't answer" if cut is None else "; ".join("run %s (%s) was cancelled" % x for x in cut) or "none cancelled") + " (method: cancelled Smoke runs on main, last %d h)" % STOPPED_H})
     except Exception as e:
         items.append({"key": "main-tests-stopped", "name": "Main's tests never stopped", "ok": None, "detail": "could not run: %s" % type(e).__name__})
     if get is not None:

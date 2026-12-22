@@ -143,12 +143,12 @@ ok("GitHub not answering for the schedules: unknown (None), not ok", item(r10, "
 ok("GitHub not answering for one workflow: unknown, and says which", item(r10, "report-only-findings")["ok"] is None and "scanvault.yml" in item(r10, "report-only-findings")["detail"], item(r10, "report-only-findings")["detail"])
 
 # 10b. planted: a test run on main was cancelled (a waiting job dropped by GitHub); a pull request's older run is normal
-cut = lambda i, ev, h: {"id": i, "event": ev, "created_at": iso(h), "status": "completed", "conclusion": "cancelled"}
+cut = lambda i, ev, h, b="main": {"id": i, "head_branch": b, "event": ev, "created_at": iso(h), "status": "completed", "conclusion": "cancelled"}
 m = item(qawatch.run(gh_for(world(cancelled=[cut(950, "push", 3), cut(951, "pull_request", 1), cut(952, "push", 60)])), NOW, None)[0], "main-tests-stopped")
 ok("planted: a cancelled test run on main is reported, and only that one", m["ok"] is False and m["count"] == 1 and "950" in m["detail"], m["detail"])
-m = item(qawatch.run(gh_for(world(cancelled=[cut(951, "pull_request", 1), cut(952, "push", 60)])), NOW, None)[0], "main-tests-stopped")
-ok("a pull request's stopped run and an old one are not findings", m["ok"] is True, m["detail"])
-w = world(status={"/actions/workflows/smoke.yml/runs?per_page=50&exclude_pull_requests=true&status=cancelled": 502})
+m = item(qawatch.run(gh_for(world(cancelled=[cut(951, "pull_request", 1), cut(952, "push", 60), cut(953, "workflow_dispatch", 2, "stack-b")])), NOW, None)[0], "main-tests-stopped")
+ok("a pull request's stopped run, an old one and one by hand on another branch are not findings", m["ok"] is True, m["detail"])
+w = world(status={"/actions/workflows/smoke.yml/runs?per_page=50&branch=main&status=cancelled": 502})
 ok("GitHub not answering about stopped runs: unknown, not ok", item(qawatch.run(gh_for(w), NOW, None)[0], "main-tests-stopped")["ok"] is None)
 
 # 11. a broken answer never crashes the caller
