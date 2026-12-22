@@ -19,7 +19,7 @@ With the secret missing every job exits quietly, so the data workflows never fai
 
 STATE.json is kept on the live branch so nothing is posted twice.
 """
-import sys, os, json, math, glob, datetime, socket, subprocess, urllib.request, time, re, hashlib
+import sys, os, json, math, glob, datetime, socket, subprocess, urllib.request, time, re, hashlib, secrets
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path: sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import hold                 # the members' head start: worker/src/hold.js, asked from here
 
@@ -77,10 +77,18 @@ def ref(kind):
 def q_(s, n=64):
     return urllib.request.quote(str(s or "")[:n], safe="")
 
-def board_link(kind, item, seller=None, price=None, sold=False, t=None):
+# code (Dec 22 2026, owner directive section 14): a link posted inside the members' hold (#mega-deals) names no seller
+# and no price. It carries a random 16-character code instead; the deal feed keeps the code with the deal (lid), and
+# the Worker's /link/<code> gives the seller and price only once the hold ends, or to a member.
+def link_code():
+    return secrets.token_urlsafe(12)
+
+def board_link(kind, item, seller=None, price=None, sold=False, t=None, code=None):
     u = f"{SITE}/?q={q_(item)}"
-    if seller: u += f"&s={q_(seller, 24)}"
-    if price: u += f"&p={int(price)}"
+    if code: u += f"&L={code}"
+    else:
+        if seller: u += f"&s={q_(seller, 24)}"
+        if price: u += f"&p={int(price)}"
     if sold: u += "&k=sold"
     if t: u += f"&t={int(t)}"
     return u + f"&w={wl()}&ref={ref(kind)}"
@@ -1325,7 +1333,7 @@ def job_deals(data_dir, summary_path, state_path):
             roll += f' ({"+" if g > 0 else ""}{int(g)})' if g else ""
             if d.get("slots") is not None: roll += f', {int(d["slots"])} slots left'
             if d.get("grade"): roll = str(d["grade"])[:60]          # the copy's own line ("clean, +1 crit rate"), priced from its own sales
-            r = {"i": it["item"], "s": d.get("s"), "p": u, "q": q, "r": d.get("r"), "c": d.get("c"), "t": t, "x": True, "roll": roll, "rolln": int(d.get("n") or 0), "line": bool(d.get("line"))}
+            r = {"i": it["item"], "s": d.get("s"), "p": u, "ask": int(d.get("ask") or u), "q": q, "r": d.get("r"), "c": d.get("c"), "t": t, "x": True, "roll": roll, "rolln": int(d.get("n") or 0), "line": bool(d.get("line"))}
             hot.append((flip, off, r, dict(it, typ=typ), d.get("by") or who_caught(docs, d), key))
     hot.sort(key=lambda x: -x[0])
     # Repeats: the fast lane runs this every 15 seconds, so "one per item per run" let one seller's three copies of an
@@ -1346,7 +1354,7 @@ def job_deals(data_dir, summary_path, state_path):
     for d in feed:
         if d.get("sent") or d.get("maybe") or d.get("oid"): seen.setdefault(str(d.get("key")), int(d.get("t") or now))
     # when each one's protection began, and whether there is still time to post it. No answer: nothing goes out this run
-    try: plan = hold.ask("post", [{"s": r.get("s"), "i": r.get("i"), "p": int(r["p"]), "q": int(r.get("q") or 1), "t": int(r.get("t") or now), "line": "roll" in r} for _, _, r, *_ in hot], summ, raw, now)
+    try: plan = hold.ask("post", [{"s": r.get("s"), "i": r.get("i"), "p": int(r.get("ask") or r["p"]), "q": int(r.get("q") or 1), "t": int(r.get("t") or now), "line": "roll" in r} for _, _, r, *_ in hot], summ, raw, now)
     except Exception as e: print("deals: no answer from the hold policy, nothing posted:", e); hot, plan = [], []
     for (flip, off, r, it, who, key), when in zip(hot, plan):
         if not when["ok"] or key in seen: continue
@@ -1354,6 +1362,7 @@ def job_deals(data_dir, summary_path, state_path):
             if not repeat(r):
                 q0 = int(r.get("q") or 1)
                 feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q0, "where": spot(r).strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "ping": False, "start": when["start"], "sent": now + TAB_LAG})
+                if r.get("ask") and r["ask"] != r["p"]: feed[-1]["ask"] = r["ask"]
             seen[key] = now; continue
         if len(items_done) >= 6 or str(r.get("i")).lower() in items_done: continue   # one ping per item per run
         if repeat(r): seen[key] = now; continue
@@ -1369,11 +1378,12 @@ def job_deals(data_dir, summary_path, state_path):
         if r.get("chat"):
             where = (mgw.capitalize() if mgw else "Trade chat") + ((", CH " + str(int(r["c"]))) if str(r.get("c") or "").isdigit() else "")
             line += "\nPosted " + ("by " + mgw if mgw else "in trade chat") + ": whisper the seller in game."
+        lid = link_code()
         emb = {"title": "Mega deal" + ((" by " + mgw) if mgw else " in trade chat" if r.get("chat") else ""), "description": line, "color": GREEN,
                "fields": [{"name": "Seller", "value": ("`" + plain(r.get("s"), 24) + "`") if r.get("chat") else plain(r.get("s"), 24), "inline": True},
                           {"name": "Spot", "value": where.strip() or "?", "inline": True},
                           {"name": "Caught by", "value": plain(who, 24), "inline": True}],
-               "url": board_link("mega", r.get("i"), r.get("s"), int(r["p"]), t=now),
+               "url": board_link("mega", r.get("i"), t=now, code=lid),
                "footer": {"text": "Profit assumes you relist 5% under typical. Listed in the last 12 minutes; it may already be gone."}}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
@@ -1385,7 +1395,8 @@ def job_deals(data_dir, summary_path, state_path):
         if e is None:
             e = {"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who}
             feed.append(e)
-        e["start"] = when["start"]
+        e["start"], e["lid"] = when["start"], lid
+        if r.get("ask") and r["ask"] != r["p"]: e["ask"] = r["ask"]      # p is the price each here; the hold goes by the price asked
         if how == "delivered": e["sent"] = int(time.time())
         elif how == "uncertain": e["maybe"] = int(time.time())
         elif how == "queued": e["oid"], e["until"] = LAST.get("id"), when["start"] + DEAL_WIN

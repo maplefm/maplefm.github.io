@@ -1895,7 +1895,7 @@
           var dk = x.s + "|" + x.u + "|" + g; if (rdSeen[dk]) return; rdSeen[dk] = 1;
           var ks = keyStat(it.item, x.x, x.xj);
           var lk = rollKey(it.item, x, su);
-          it.rd.push({ s: x.s, p: x.u, q: x.q || 1, g: g, k: ks, v: ks && x.x[ks] != null ? x.x[ks] : null, slots: x.x.SLOTS != null ? x.x.SLOTS : null, used: su, up: x.x.UP, line: lk, typ: rt.typ, n: rt.n, ns: rt.ns, who: rt.who, grade: lineLabel(it.item, lk), by: x.who || "", t: x.t, r: x.r || "", c: x.c || 0, off: off, l: x });
+          it.rd.push({ s: x.s, p: x.u, ask: x.p !== x.u ? x.p : undefined, q: x.q || 1, g: g, k: ks, v: ks && x.x[ks] != null ? x.x[ks] : null, slots: x.x.SLOTS != null ? x.x.SLOTS : null, used: su, up: x.x.UP, line: lk, typ: rt.typ, n: rt.n, ns: rt.ns, who: rt.who, grade: lineLabel(it.item, lk), by: x.who || "", t: x.t, r: x.r || "", c: x.c || 0, off: off, l: x });
         });
         it.rd.sort(function (a, b) { return b.off - a.off; });
         var rdOpen = it.rd.filter(function (d) { return DEALS_ON || !heldBy(it, d.l, now); });
@@ -2395,7 +2395,7 @@ function holdBits(e, u, x) {
 }
 // The members' own record of deals (data/discord_dealfeed*.json) as { posts, byPrice, asof, gaps }; null when it can't be
 // read. A post is { sent, maybe, start }: sent is when Discord accepted it, maybe when it may have (no clear answer), start
-// when the listing's protection began. The entry without an item is the posting job's own report: asof, when it last ran
+// when the listing's protection began. ask: the price asked for the whole listing, when p is the price each. The entry without an item is the posting job's own report: asof, when it last ran
 // and wrote down everything it posted; gaps, times it was restarted, when a post could have gone unrecorded.
 function holdPosts(feed, nowS) {
   if (!Array.isArray(feed)) return null;
@@ -2407,7 +2407,7 @@ function holdPosts(feed, nowS) {
     var until = d.until || (d.t || 0) + WIN_S;
     var p = { sent: d.sent || 0, maybe: d.sent ? 0 : d.maybe || (d.oid && !(d.asked >= until) ? until : 0), start: d.start || 0 };
     if (!(p.sent || p.maybe) || nowS - (p.sent || p.maybe) >= 86400) return;
-    [[out.posts, holdKey(d.s, d.item, d.p)], [out.byPrice, holdKey(d.s, "", d.p)]].forEach(function (m) {
+    [[out.posts, holdKey(d.s, d.item, d.ask || d.p)], [out.byPrice, holdKey(d.s, "", d.ask || d.p)]].forEach(function (m) {
       var was = m[0][m[1]];                                     // sent twice: the first one counts
       if (!was || (p.sent && (!was.sent || p.sent < was.sent)) || (!p.sent && !was.sent && p.maybe > was.maybe)) m[0][m[1]] = p;
     });
@@ -7293,10 +7293,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   (function qParam() {
     var q = "", sel = "", pr = 0, sold = false;
     var adv = "";
-    var lw = "", lt = 0;
+    var lw = "", lt = 0, lcode = "";
     // the link's partner tag, kept for the visit counter (assets/hit.js): the address is tidied below before the visit counts
     try { window.FM_REF = (location.search.match(/[?&]ref=([\w-]{1,24})/) || [])[1] || ""; } catch (e) {}
-    try { var sp = new URLSearchParams(location.search); q = sp.get("q") || ""; sel = sp.get("s") || ""; pr = +sp.get("p") || 0; sold = sp.get("k") === "sold"; adv = sp.get("a") || ""; lw = sp.get("w") || ""; lt = +sp.get("t") || 0; } catch (e) {}
+    try { var sp = new URLSearchParams(location.search); q = sp.get("q") || ""; sel = sp.get("s") || ""; pr = +sp.get("p") || 0; sold = sp.get("k") === "sold"; adv = sp.get("a") || ""; lw = sp.get("w") || ""; lt = +sp.get("t") || 0; lcode = sp.get("L") || ""; } catch (e) {}
     q = q.trim().slice(0, 80);
     // a search link is never a page of its own for search engines
     if (q || adv) { try { var rb = document.createElement("meta"); rb.name = "robots"; rb.content = "noindex,follow"; document.head.appendChild(rb); } catch (e) {} }
@@ -7335,6 +7335,7 @@ function holdNote(seen, post, bits, t, open, rec) {
           pick(hits[0].n); jumpToCard(); if (box) { box.value = showName(hits[0].n); box.blur(); }
           var dd = $("sugg"); if (dd) dd.hidden = true;
           if (sel) showListing(hits[0].n, sel, pr, sold, { w: lw, t: lt });
+          else if (lcode) linkByCode(hits[0].n, lcode, lw, lt);
           return;
         }
         if (box) { box.dispatchEvent(new Event("input", { bubbles: true })); }
@@ -7351,7 +7352,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var LHL = null, LHL_MS = 6500;
   function linkOn(i, sold) { return LHL && LHL.n === i.item && !!LHL.sold === !!sold; }
   function linkHit(x) {
-    if (!LHL || String(x.s || "").toLowerCase() !== LHL.s) return false;
+    if (!LHL || !LHL.s || String(x.s || "").toLowerCase() !== LHL.s) return false;
     if (!LHL.p) return true;
     var tol = function (v) { return v > 0 && Math.abs(v - LHL.p) <= Math.max(1, LHL.p * 0.002); };
     return tol(x.u) || tol(x.p) || tol(x.q > 1 ? x.p / x.q : 0);
@@ -7373,10 +7374,15 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function linkNote(i, ls, rows, sold) {
     if (!linkOn(i, sold) || !LHL.ready || LHL.found) return;
-    var held = !sold && LHL.t && Date.now() / 1000 - LHL.t < 11 * 60 && !DEALS_ON;
+    var held = !sold && !DEALS_ON && (LHL.coded === "held" || (LHL.t && Date.now() / 1000 - LHL.t < 11 * 60));
     var note = el("div", "li dealgone"), sm = el("small");
-    if (held) {
-      sm.appendChild(document.createTextNode(LHL.seller + "'s listing" + (LHL.p ? " at " + short(LHL.p) : "") + " is new: Mega Deals members see it for its first 10 minutes. "));
+    if (LHL.coded === "unknown" || LHL.coded === "unreachable") {
+      // a coded link the server doesn't know (or couldn't be asked about): never a guess at which listing it was
+      sm.appendChild(document.createTextNode(LHL.coded === "unknown" ? "We couldn't find the listing this link was for. Here are the others." : "We couldn't look up the listing this link was for just now. Here are the others."));
+    } else if (held) {
+      // the owner, Dec 22 2026: a held listing's seller and price are never shown to a visitor before the hold ends, even
+      // when the link itself carries them, so the note names neither
+      sm.appendChild(document.createTextNode("This listing is new: Mega Deals members see it for its first 10 minutes. "));
       var a = el("a", null, ME_ACCT ? "See how to get Mega Deals" : "Sign in with Mega Deals to see this one now"); a.href = ME_ACCT ? "/contribute.html#ladder" : ACCT + "/login?back=home"; sm.appendChild(a);
     } else if (sold && LHL.t && Date.now() / 1000 - LHL.t < 30 * 60) {
       // a sale posted minutes ago reaches the board with its next rebuild, a few minutes after the Discord post
@@ -7386,9 +7392,34 @@ function holdNote(seen, post, bits, t, open, rec) {
     note.appendChild(sm); ls.insertBefore(note, ls.firstChild);
   }
   var REDUCED = (function () { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
+  // A protected link (owner directive Dec 22 2026, section 14): ?q=item&w=world&L=<code>&t=…, no seller and no price.
+  // The server says what the code was for: the seller and price once the members' hold has ended (or to a member),
+  // only "held" before that. They stay in memory, never in the address. The pump's codes reach the server a minute or
+  // two after the post, and a server that can't be reached is asked again, for up to 3 minutes; then the note says so.
+  // A held answer is asked again just after the hold ends, so the listing still lights up for a visitor who waits.
+  function linkByCode(name, code, w, t) {
+    if (!/^[A-Za-z0-9_-]{16}$/.test(code)) return;
+    var tries = 0, again = false;
+    (function ask() {
+      fetch(ACCT + "/link/" + code, { credentials: "include", cache: "no-store" })
+        .then(function (r) { return r.status === 404 ? { gone: 1 } : r.ok ? r.json() : null; }, function () { return null; })
+        .then(function (j) {
+          if (state.sel !== name) return;   // the visitor has moved on
+          if (j && j.s) return showListing(name, j.s, +j.p || 0, !!j.sold, { w: w, t: +j.t || t });
+          if (j && j.held) {
+            if (!again) showListing(name, "", 0, false, { w: w, t: +j.t || t, coded: "held" });
+            var wait = ((+j.until || (+j.t || t) + 600) + 5) * 1000 - Date.now();      // until: when the server says it goes public
+            if (!again && wait < 30 * 60000) { again = true; setTimeout(ask, Math.max(wait, 5000)); }   // a clock a little off: ask once more soon
+            return;
+          }
+          if (++tries < 12) return setTimeout(ask, window.__fmLinkWait || 15000);
+          showListing(name, "", 0, false, { w: w, t: 0, coded: j && j.gone ? "unknown" : "unreachable" });
+        });
+    })();
+  }
   function showListing(name, seller, price, sold, opts) {
     opts = opts || {};
-    LHL = { n: name, s: String(seller).toLowerCase(), seller: seller, p: price, sold: !!sold, at: Date.now(), t: opts.t || 0, found: false, ready: false };
+    LHL = { n: name, s: String(seller).toLowerCase(), seller: seller, p: price, sold: !!sold, at: Date.now(), t: opts.t || 0, found: false, ready: false, coded: opts.coded || "" };
     var L = LHL; L.stage = "waiting";
     var n = 0, t = setInterval(function () {
       if (++n > 240) { L.stage = "gave up: " + (state.sel !== name ? "another item" : !document.querySelector("#side .list") ? "no card" : "no listings"); return clearInterval(t); }   // up to a minute: the listings arrive with the full board, after the quick preview

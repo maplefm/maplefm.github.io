@@ -67,6 +67,16 @@ ok("4. fast lane, visitor: fair row yes, deal no", sellers(fv).includes("SynFast
 ok("4. fast lane, member without Club asking for the Club copy: gets the public copy", !fm.club && !sellers(fm).includes("SynFastDeal"), sellers(fm));
 ok("4. fast lane, Club: the deal too", fc.club === true && sellers(fc).includes("SynFastDeal"), sellers(fc));
 
+// 4b. protected links: a code names the item and nothing else until the listing is public, whoever holds the link
+await rig.KV.put("link:SynHeldCode00001", JSON.stringify({ item: "Synthetic Ore", w: "Windia", s: "SynDeal", p: 5000, t: S - 60 }));
+await rig.KV.put("link:SynZenCode000001", JSON.stringify({ item: "Synthetic Ore", w: "Zenith", s: "SynZenDeal", p: 2000, t: S - 60 }));
+await rig.KV.put("link:SynOldCode000001", JSON.stringify({ item: "Synthetic Ore", w: "Windia", s: "SynGoneLongAgo", p: 5200, t: S - 5 * 86400 }));      // sold or gone days ago
+for (const [code, who1] of [["SynHeldCode00001", "SynDeal"], ["SynZenCode000001", "SynZenDeal"]]) for (const who of WHO) {
+  const r = await rig.call("/link/" + code, who), t = await r.text(), sees = who === "club" || who === "admin";
+  ok("4b. " + who1 + "'s link opened by " + who + ": " + (sees ? "the listing" : "the item only, and when to ask again"), r.status === 200 && t.includes(who1) === sees && /"p":/.test(t) === sees && t.includes('"held":true') === !sees && r.headers.get("Cache-Control") === "no-store", t);
+}
+for (const who of ["visitor", "member"]) { const t = await (await rig.call("/link/SynOldCode000001", who)).text(); ok("4b. a link to a listing gone for days opens for " + who + " (it stopped being protected long ago)", t.includes("SynGoneLongAgo") && !t.includes("held"), t); }
+
 // 5. the head start ends: 10 minutes after the members' post, or 15 after the scan for a deal that was never posted
 rig.step(9.5 * 60);
 const late = sellers((await live("visitor")).j);

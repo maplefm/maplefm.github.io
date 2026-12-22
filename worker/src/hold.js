@@ -58,7 +58,7 @@ function holdBits(e, u, x) {
 }
 // The members' own record of deals (data/discord_dealfeed*.json) as { posts, byPrice, asof, gaps }; null when it can't be
 // read. A post is { sent, maybe, start }: sent is when Discord accepted it, maybe when it may have (no clear answer), start
-// when the listing's protection began. The entry without an item is the posting job's own report: asof, when it last ran
+// when the listing's protection began. ask: the price asked for the whole listing, when p is the price each. The entry without an item is the posting job's own report: asof, when it last ran
 // and wrote down everything it posted; gaps, times it was restarted, when a post could have gone unrecorded.
 function holdPosts(feed, nowS) {
   if (!Array.isArray(feed)) return null;
@@ -70,7 +70,7 @@ function holdPosts(feed, nowS) {
     var until = d.until || (d.t || 0) + WIN_S;
     var p = { sent: d.sent || 0, maybe: d.sent ? 0 : d.maybe || (d.oid && !(d.asked >= until) ? until : 0), start: d.start || 0 };
     if (!(p.sent || p.maybe) || nowS - (p.sent || p.maybe) >= 86400) return;
-    [[out.posts, holdKey(d.s, d.item, d.p)], [out.byPrice, holdKey(d.s, "", d.p)]].forEach(function (m) {
+    [[out.posts, holdKey(d.s, d.item, d.ask || d.p)], [out.byPrice, holdKey(d.s, "", d.ask || d.p)]].forEach(function (m) {
       var was = m[0][m[1]];                                     // sent twice: the first one counts
       if (!was || (p.sent && (!was.sent || p.sent < was.sent)) || (!p.sent && !was.sent && p.maybe > was.maybe)) m[0][m[1]] = p;
     });

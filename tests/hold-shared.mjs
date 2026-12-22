@@ -82,6 +82,8 @@ const F = [
   { s: "Misspelt", i: "Steei Plale", p: 60400, min: 6, posted: "Steel Plate", begun: [6, DEAL, 1], sent: 4, show: false, why: "a misspelt item name finds the post by its real name" },
   { s: "MisspeltFair", i: "Steei Plale", p: 97000, min: 6, show: true, why: "and a fair price under a misspelt name is public" },
   { s: "Bundle", i: "Steel Plate", p: 610000, q: 10, min: 2, show: false, why: "a bundle is judged by its price each" },
+  { s: "Stack", i: "Steel Plate", p: 600000, q: 10, each: true, min: 13, begun: [13, DEAL, 1], sent: 3, show: false, why: "a posted stack: the record shows the price each, the listing the price of all of it, and they are the same listing" },
+  { s: "StackLate", i: "Steel Plate", p: 590000, q: 10, each: true, min: 1, begun: [21, DEAL, 1], sent: 9, show: false, why: "and it keeps its 10 minutes when it was posted late" },
   // copies that sold
   { s: "SoldOut", i: "Steel Plate", p: 60500, min: 1, so: true, begun: [6, DEAL, 0], sent: 4, show: true, why: "sold out: the sale is public at once" },
   { s: "SoldOne", i: "Steel Plate", p: 60600, min: 1, so: true, begun: [6, DEAL, 1], sent: 4, show: false, why: "one copy sold, another still protected at that price: the sale would give it away, so it waits" },
@@ -113,7 +115,7 @@ function setUp(world, opt = {}) {
   if (!opt.noPrices) Object.assign(files[z ? "summary-zenith.json" : "summary.json"], { heldNames: { "steei plale": "steel plate" }, heldOld: F.filter((f) => f.old).map((f) => f.s),
     held: Object.fromEntries(F.filter((f) => f.begun).map((f) => [key(f), [ago(f.begun[0]), f.begun[1], f.begun[2]]])) });
   if (!opt.noPosts) files[z ? "discord_dealfeed_zenith.json" : "discord_dealfeed.json"] = F.filter((f) => f.sent || f.feed).flatMap((f) => {
-    const e = { t: ago(f.sent || f.min), item: f.posted || f.i, s: f.noted || f.s, p: f.p }, x = f.feed || {};
+    const e = { t: ago(f.sent || f.min), item: f.posted || f.i, s: f.noted || f.s, p: f.each ? f.p / f.q : f.p, q: f.q || 1, lid: f.lid }, x = f.feed || {}; if (f.each) e.ask = f.p;
     if (f.sent) e.sent = ago(f.sent); if (f.from) e.start = ago(f.from); if (x.tries) e.tries = x.tries; if (x.maybe) e.maybe = ago(x.maybe);
     if (x.oid) { e.oid = x.oid; e.until = ago(x.until); if (x.asked) e.asked = ago(x.asked); }
     return f.again ? [e, Object.assign({}, e, { t: ago(f.again), sent: ago(f.again) })] : [e];
@@ -132,6 +134,19 @@ for (const world of ["Windia", "Zenith"]) {
     const [st, body] = await get(path); let text = ""; try { text = part(body) || ""; } catch (e) {}
     // (the fast lane itself only carries the last 20 minutes)
     for (const f of F) if (!(f.show && f.min > 20 && /fast/.test(name))) ok(`${world} ${name}: ${f.why}`, st === 200 && text.includes('"' + f.s + '"') === f.show, [st, f.s]);
+  }
+  // a protected link opens with the board and not before: a code from a private message (kept in KV) and a code from the
+  // members' own post (kept in its record; a post that never went out has no link), each asked by a visitor
+  let ip = 0;
+  const link = async (code, tok) => { const r = await W.fetch(new Request("https://api.maplefm.gg/link/" + code, { headers: { "User-Agent": "Mozilla/5.0", "CF-Connecting-IP": "192.0.2." + (++ip % 250), ...(tok ? { Authorization: "Bearer " + tok } : {}) } }), env, ctx); return [r.status, await r.text()]; };
+  F.forEach((f, n) => { f.lid = f.sent || (f.feed && !f.feed.tries) ? "feedfeedfeed" + String(1000 + n) : undefined; }); setUp(world);
+  for (const [n, f] of F.entries()) if (!f.so) {
+    const code = "privprivpriv" + String(1000 + n), item = f.i, u = f.p / (f.q || 1);
+    KV["link:" + code] = JSON.stringify({ item, w: world, s: f.s, p: u, ask: f.p, q: f.q || 1, x: f.x, t: nowS() - f.min * 60 });
+    for (const c of [code].concat(f.lid && !f.old ? [f.lid] : [])) {
+      const [st, t] = await link(c), names = /"s":|"p":/.test(t);
+      ok(`${world} /link (${c === code ? "private message" : "members' post"}): ${f.why}`, st === 200 && names === f.show && t.includes('"held":true') === !f.show, [f.s, t]);
+    }
   }
   setUp(world, { oldBoard: true });
   let [, b] = await get(routes(world)[0][1]);
@@ -218,6 +233,8 @@ if (!process.env.HOLD_FAULT && !process.env.WORKER_SRC) {
     ["a post counts from when it was tried", "hold.js", "sent: d.sent || 0, maybe:", "sent: d.sent || d.t, maybe:", /FAIL Windia \/data\/fast: a post that was only tried/],
     ["an unclear answer read as not posted", "hold.js", "maybe: d.sent ? 0 : d.maybe ||", "maybe: d.sent ? 0 : 0 &&", /FAIL Windia \/data\/fast: Discord gave no clear answer/],
     ["the last of two posts counts", "hold.js", "p.sent < was.sent", "p.sent > was.sent", /FAIL Windia \/data\/fast: sent twice/],
+    ["a stack's post not found", "hold.js", "holdKey(d.s, d.item, d.ask || d.p)", "holdKey(d.s, d.item, d.p)", /FAIL Windia \/data\/fast: and it keeps its 10 minutes when it was posted late/],
+    ["a link's code opened by its own clock", "index.js", "held = !rec.sold && isHeld(row, R.table, R.posts, nowS)", "held = !rec.sold && nowS - t < 600", /FAIL Zenith \/link \(private message\): could still be posted/],
     ["a job that went quiet read as not posted", "hold.js", "if (rec.asof < start + WIN_S) return start + MAX_S;", "", /FAIL Windia: the posting job last reported before minute 12/],
     ["a restart forgotten", "hold.js", "rec.gaps.forEach(", "[].forEach(", /FAIL Zenith: restarted 7 minutes ago/],
     ["one second early", "hold.js", "if (!h || nowS >= h.end) return false;", "if (!h || nowS + 1 >= h.end) return false;", /FAIL Windia: never posted: held at 14:59(?=[^]*FAIL Zenith: accepted at 15:00)/],
