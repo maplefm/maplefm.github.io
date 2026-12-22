@@ -554,7 +554,7 @@ jobs:
   # Dec 22 2026 (owner: Chrome, Firefox and WebKit). New, so report only; the same cases are required on Chromium in stability
   saves-engines:
     if: github.event.schedule != '43 8 * * 0'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # Playwright has no Firefox or WebKit for 26.04 yet
     continue-on-error: true
     timeout-minutes: 20
     strategy:

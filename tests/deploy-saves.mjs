@@ -34,15 +34,15 @@ async function run(seed, plan, nomarks) {
   const confirmed = {}, end = {}; let refused = 0, saves = 0;
   // (with the page's marks: a copy built on one this device's save was built on, but not on that save, passed it over)
   const take = (d, s2) => {
-    const at = Number(s2.updated || 0); if (at < d.at) return at; const st = s2.settings || {}, th = JSON.parse(st["fm-trades"] || "[]").map((x) => x.id), m = st["fm-seen"] ? JSON.parse(st["fm-seen"]) : null, c = m ? [m.id].concat(m.on) : [at ? "r" + at : "0"], was = new Set(d.base), mine = new Set(d.list);
-    if (m && !d.nomarks) for (const u of d.undo.filter((u) => !c.includes(u.id) && u.on.some((x) => c.includes(x)))) { u.add.forEach((x) => was.delete(x)); u.del.forEach((x) => was.add(x)); d.undo = d.undo.filter((y) => y !== u); }
+    const at = Number(s2.updated || 0); if (at < d.at) return at; const st = s2.settings || {}, th = JSON.parse(st["fm-trades"] || "[]").map((x) => x.id), m = st["fm-seen"] ? JSON.parse(st["fm-seen"]) : null, c = m ? [m.id].concat(m.on) : [at ? "r" + at : "0"], was = new Set(d.base), mine = new Set(d.list), over = new Set();
+    if (m && !d.nomarks) for (const u of d.undo.filter((u) => !c.includes(u.id) && u.on.some((x) => over.has(x) || c.includes(x)) && over.add(u.id))) { u.add.forEach((x) => was.delete(x)); u.del.forEach((x) => was.add(x)); d.undo = d.undo.filter((y) => y !== u); }
     d.list = th.filter((x) => mine.has(x) || !was.has(x)).concat(d.list.filter((x) => !th.includes(x) && !was.has(x))); d.base = th; d.at = at; d.chain = c; return at;
   };
   const step = async (d) => {
     place = d.place; const v = ver(), r = rigs[v];
     if (d.phase === 0) { if (!d.quiet) { if (d.list.length > 2 && rnd() < 0.2) { const x = pick(d.list); d.list = d.list.filter((y) => y !== x); (d.off = d.off || []).push(x); } else { const x = d.name + "-" + d.n++; d.list.push(x); } } const g = await r.call("/me/settings", d.who); if (g.status !== 200) return; d.from = take(d, await g.json()); d.phase = 1; return; }
-    const sent = d.list.slice(), id = "s" + ++saves, mark = J({ id, on: d.chain.slice(0, 20) }), res = await r.call("/me/settings", d.who, { method: "POST", headers: { "Content-Type": "application/json" }, body: J({ settings: { "fm-trades": J(sent.map(tr)), "fm-seen": mark }, base: d.from }) }), j = await res.json();
-    if (res.status === 200) { const was = new Set(d.base); for (const x of sent) if (!was.has(x)) confirmed[d.who + "|" + x] = v; for (const x of d.off || []) if (!sent.includes(x) && confirmed[d.who + "|" + x]) end[d.who + "|" + x] = v; d.off = []; d.undo = d.undo.concat({ id, on: d.chain.slice(0, 20), add: sent.filter((x) => !was.has(x)), del: d.base.filter((x) => !sent.includes(x)) }).slice(-10); d.chain = [id].concat(d.chain).slice(0, 21); d.base = sent; d.at = j.updated; d.phase = 0; }
+    const sent = d.list.slice(), id = "s" + ++saves, mark = J({ id, on: d.chain.slice(0, 60) }), res = await r.call("/me/settings", d.who, { method: "POST", headers: { "Content-Type": "application/json" }, body: J({ settings: { "fm-trades": J(sent.map(tr)), "fm-seen": mark }, base: d.from }) }), j = await res.json();
+    if (res.status === 200) { const was = new Set(d.base); for (const x of sent) if (!was.has(x)) confirmed[d.who + "|" + x] = v; for (const x of d.off || []) if (!sent.includes(x) && confirmed[d.who + "|" + x]) end[d.who + "|" + x] = v; d.off = []; d.undo = d.undo.concat({ id, on: d.chain.slice(0, 20), add: sent.filter((x) => !was.has(x)), del: d.base.filter((x) => !sent.includes(x)) }).slice(-200); d.chain = [id].concat(d.chain).slice(0, 61); d.base = sent; d.at = j.updated; d.phase = 0; }
     else if (res.status === 409 && j.settings) d.from = take(d, j); else { refused++; d.phase = 0; }
   };
   const play = async (secs, who = devs) => { const stop = t + secs; while (t < stop) { tick(1 + Math.floor(rnd() * 5)); await step(pick(who)); } };

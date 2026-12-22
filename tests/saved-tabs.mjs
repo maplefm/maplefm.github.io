@@ -14,7 +14,7 @@ const { makeRig } = await import("./signedin/rig.mjs");
 if (fx.mode !== "replay") { console.log("FAIL saved-tabs needs FIXTURE=<pack>"); process.exit(1); }
 let fails = 0, id = ""; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + id + ": " + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
 const TYPE = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".json": "application/json" };
-const NAMES = ["oldtab", "olddevice", "oldserver", "offline", "sametrade", "quantities", "twopeople", "retries", "tabs", "cleared", "oldcleared", "paused", "oldrace", "itempage"];
+const NAMES = ["oldtab", "olddevice", "oldserver", "offline", "sametrade", "quantities", "twopeople", "retries", "tabs", "cleared", "clearedoff", "oldcleared", "paused", "oldrace", "marks", "itempage"];
 // most of the time is waiting for the page to save, so the cases run three at a time, each in a process of its own
 if (!process.argv[2]) {
   const todo = NAMES.slice(); let bad = 0;
@@ -26,7 +26,7 @@ const KN = "Steely Throwing Knives", A = "Work Gloves", B = "Steel Slain", C = "
 
 // one browser, signed in as st.who; st.root is the version of the site it opens, st.mode breaks the connection
 async function browser(rig, st) {
-  const c = await b.newContext({ viewport: { width: 1280, height: 900 } }); st.root = st.root || SITE;
+  const c = await b.newContext({ viewport: { width: 1280, height: 900 } }); st.root = st.root || SITE; await c.addInitScript(() => { const s = window.setTimeout; window.setTimeout = (f, ms, ...a) => s(f, ms === 2500 && window.__fast ? 20 : ms, ...a); });
   await c.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));
   await c.route(/api\.maplefm\.gg\/(hit|speed)/, (r) => r.fulfill({ status: 204, body: "" }));
   await c.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/(assets\/|item\/live\.js|data\/(itemdb|abbr|mapnames|nx_prices)\.json)/, (r) => { const u = new URL(r.request().url()), f = path.join(st.root, u.pathname === "/" ? "index.html" : u.pathname); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: "" }); r.fulfill({ status: 200, contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }); });
@@ -47,6 +47,8 @@ async function browser(rig, st) {
 const ready = (p) => p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 50, null, { timeout: 60000 }).then(() => p.waitForTimeout(700));
 const open = async (c) => { const p = await c.newPage(); await p.goto("https://maplefm.gg/#positions", { waitUntil: "load" }); await ready(p); await p.waitForTimeout(1200); await ready(p); return p; };
 const again = async (p) => { await p.evaluate(() => history.replaceState(null, "", "#positions")); await p.reload(); await ready(p); await wait(PUSH); await ready(p); };
+// does something and has the page save it at once instead of after its usual 2.5 seconds
+const quick = async (p, act) => { await p.evaluate(() => { window.__fast = 1; }); const done = p.waitForResponse((r) => /me\/settings/.test(r.url()) && r.request().method() === "POST" && r.status() === 200, { timeout: 15000 }); await act(); await done; await wait(60); await p.evaluate(() => { window.__fast = 0; }); };
 const tab = (p, t) => p.click("#tab-" + t);
 const trade = async (p, n) => { await tab(p, "pos"); await p.fill("#pos-item", n); await p.fill("#pos-paid", "1m"); await p.click("#pos-add"); };
 const untrade = async (p, n) => { await tab(p, "pos"); await p.click("#trade-rows tr:has-text('" + n + "') .rm", { timeout: 8000 }); };
@@ -170,6 +172,14 @@ const CASES = {
       await again(p); ok("... and so does the browser after a refresh", eq(await here(p), all) && eq(await acct(rig), all), [await here(p), await acct(rig)]);
     }
   },
+  // the same, but the player then takes a trade and an item off: those stay off
+  async clearedoff() {
+    for (const root of ["", OLD]) {
+      const rig = await rigOf(root), p = await open(await browser(rig, { who: "member" })), q = await open(await browser(rig, { who: "member" })); await start(rig, p, q); await trade(p, "Dark Shadow"); await wait(PUSH);
+      await p.evaluate(() => localStorage.clear()); await untrade(p, A); await unsell(p, C); await wait(PUSH + 1100); await again(p); await again(q); const want = { trades: "Dark Shadow," + B, sell: KN + " 14" };
+      ok("site data cleared, then a trade and an item are taken off" + (root ? ", previous server" : "") + ": they stay off everywhere, the rest stays", eq(await acct(rig), want) && eq(await here(p), want) && eq(await here(q), want), [await acct(rig), await here(p), await here(q)]);
+    }
+  },
   oldcleared: () => CASES.cleared(OLD),   // the same with the previous server
   // saving paused on the server for a while, as when the Worker is changed (worker/tools/pause-saves.py): the page says so and sends it later
   async paused() {
@@ -193,10 +203,32 @@ const CASES = {
     await again(p); await again(q); const got = await acct(rig), want = { trades: "Dark Shadow,Pan Lid," + B, sell: C + " 5,Red Whip 2," + KN + " 14" };
     ok("a confirmed save that was passed over comes back by itself: a trade, a listed item and a removal", eq(got, want) && eq(await here(p), want) && eq(await here(q), want), [got, await here(p), await left(p), await here(q)]);
     await untrade(q, "Dark Shadow"); await wait(PUSH + 1100); await again(p); await again(q); ok("what the other device then removes stays removed", !/Dark Shadow/.test((await acct(rig)).trades + (await here(p)).trades), [await acct(rig), await here(p)]);
+    // the same with 22 saves passed over at once, and with the other device then far ahead of any mark they share
+    for (const far of [0, 1]) {
+      const r3 = await rigOf(OLD), s4 = { who: "member" }, a = await open(await browser(r3, { who: "member" })), o = await open(await browser(r3, s4)); await start(r3, a, o); s4.stale = J(await read(r3));
+      const names = "Amethyst Ore,Angel Halo,Aquamarine,Aquamarine Ore,Battle Axe,Adamantium Ore,Angel Wand,Black Sunglasses,Blue Bucket Hat,Blue Cap,Blue Guise,Blue Headband,Blue Pao,Blue Qi Pao,Bronze Helmet,Bronze Ingot,Bronze Koif,Bronze Ore,Beret,Beetle Long Sleeve,Blue Watch,Blue Snail Shell".split(","); for (const x of names) await quick(a, () => trade(a, x));
+      await wait(1100); await quick(o, () => trade(o, "Pan Lid")); s4.stale = ""; if (far) for (let i = 0; i < 65; i++) await quick(o, () => sell(o, C, 1));
+      await again(a); const got = (await acct(r3)).trades, aside = await left(a), all = names.filter((n) => got.split(",").includes(n)), put = names.filter((n) => aside.some((x) => x.startsWith(n + " ")));
+      ok(far ? "22 saves passed over, and 65 more on the other device since: none is dropped without a trace" : "22 saves passed over at once: every trade comes back", far ? names.every((n) => all.includes(n) || put.includes(n)) : all.length === 22, [all.length, put.length]);
+    }
     // passed over by a page from before the marks: whether it was deleted there can't be told, so it goes, but is set aside
     const r2 = await rigOf(OLD), a = await open(await browser(r2, { who: "member" })), o = await open(await browser(r2, { who: "member", root: OLD })); await start(r2, a); await again(o); await wait(PUSH);
     await trade(a, "Dark Shadow"); await sell(a, "Red Whip", 2); await wait(PUSH + 1100); await trade(o, "Pan Lid"); await wait(PUSH); await again(a); const kept = await left(a), now = await here(a);
     ok("passed over by an out-of-date page: what is no longer there is set aside in the browser", ["Dark Shadow", "Red Whip 2"].every((x) => (kept.some((y) => y.startsWith(x)) || JSON.stringify(now).includes(x.split(" ")[0]))), [kept, now]);
+  },
+  // the marks must never bring back what another device really removed, with the current server
+  async marks() {
+    const rig = await rigOf(), p = await open(await browser(rig, { who: "member" })), s2 = { who: "member" }, q = await open(await browser(rig, s2)); await start(rig, p, q);
+    await trade(p, "Dark Shadow"); await sell(p, "Red Whip", 2); await wait(PUSH); await again(q);
+    // another page without marks saves on top: it removes what p has just logged. The server keeps p's old mark beside it
+    const s = await read(rig), drop = (k, n) => J(JSON.parse(s.settings[k]).filter((x) => x.i !== n)); await put(rig, { "fm-trades": drop("fm-trades", "Dark Shadow"), "fm-sell": drop("fm-sell", "Red Whip") });
+    await again(p); await again(q); const w1 = { trades: B + "," + A, sell: C + " 5," + KN + " 14" }; ok("removed by a page that leaves no marks: it stays removed on every device, and is set aside where it was logged", eq(await acct(rig), w1) && eq(await here(p), w1) && eq(await here(q), w1) && (await left(p)).length === 2, [await acct(rig), await here(p), await left(p)]);
+    // p logs one more, then stays away while the other device removes it and saves 25 times, more than the marks go back
+    await trade(p, "Dark Shadow"); await wait(PUSH); await again(q); await untrade(q, "Dark Shadow"); await wait(PUSH);
+    for (let i = 0; i < 65; i++) await quick(q, () => sell(q, C, 1));
+    await wait(PUSH); await again(p); const got = await acct(rig), n = JSON.parse(JSON.parse((await read(rig)).settings["fm-seen"]).on.length); ok("removed elsewhere, then 65 more saves there: it stays removed", !/Dark Shadow/.test(got.trades + (await here(p)).trades) && /Pan Lid 70/.test(got.sell) && n === 60, [got, await here(p), n]);
+    // opening the site again and again saves nothing new
+    const u = (await read(rig)).updated; await again(p); await again(q); await again(p); ok("opening the page with nothing changed doesn't write a new copy", (await read(rig)).updated === u, [u, (await read(rig)).updated]);
   },
   // stop watching from an item's own page, which the board must not take for an old tab
   async itempage() {
