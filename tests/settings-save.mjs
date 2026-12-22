@@ -34,11 +34,12 @@ const held = (s) => { try { return JSON.parse(s.settings["fm-trades"]); } catch 
 const on = (x) => process.argv[2] === x;
 // ---- the page
 if (on("page") || on("two") || on("one") || on("old")) {
-  const rg = rig; let who = "member", mode = "", posts = 0;
+  let hold = null, held1 = 0; const rg = rig; let who = "member", mode = "", posts = 0;
   for (const c of [c1, c2]) await c.route(/^https:\/\/api\.maplefm\.gg\/me/, async (route) => {
     const q = route.request(), u = new URL(q.url()), h = { "content-type": "application/json", "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };
     if (q.method() === "POST") { posts++; if (mode === "500") return route.fulfill({ status: 500, headers: h, body: "error" }); if (mode === "cut") return route.abort(); if (mode === "deaf") { await rg.call(u.pathname + u.search, who, { method: "POST", headers: { "Content-Type": "application/json" }, body: q.postData() }); return route.abort(); } }
     const res = await rg.call(u.pathname + u.search, who, { method: q.method(), headers: { "Content-Type": "application/json" }, body: q.method() === "POST" ? q.postData() : undefined });
+    if (hold && q.method() === "POST") { held1++; await hold; }
     await route.fulfill({ status: res.status, headers: h, body: await res.text() });
   });
   const ready = (p) => p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 50, null, { timeout: 25000 }).then(() => p.waitForTimeout(800));
@@ -79,6 +80,21 @@ if (on("page") || on("two") || on("one") || on("old")) {
   ok("G. (a browser that has never saved, holding 300 trades; the account holds 3 others)", (await w.evaluate(() => [localStorage.getItem("fm-sync-at"), localStorage.getItem("fm-trades-base"), JSON.parse(localStorage.getItem("fm-trades")).length].join())) === ",,300" && (await acct()).split(",").length === 3, await acct()); await w.close();
   await p1.goto("https://maplefm.gg/#positions"); await ready(p1); const count = async () => [(await names(p1)).split(",").length, (await acct()).split(",").length].join(); await until(async () => (await count()) === "303,303");
   ok("G. 300 trades that had never been saved are kept when the account holds others: all of both", (await count()) === "303,303", await count());
+  // I. the browser's storage is emptied under an open page, by a cleaning tool or the browser's settings
+  await p1.evaluate(() => { localStorage.clear(); localStorage.setItem("fm-watch", JSON.stringify({ "Pan Lid": { t: Date.now() } })); window.syncTouch("fm-watch"); });
+  await until(async () => /Pan Lid/.test((await (await rg.call("/me/settings", "member")).json()).settings["fm-watch"] || "")); ok("I. storage emptied, then the open page saves something else: the account keeps its trades", (await count()) === "303,303", await count());
+  await p1.reload(); await ready(p1); await p1.waitForTimeout(1500); ok("I. and after a refresh", (await count()) === "303,303", await count());
+  let answer; hold = new Promise((r) => { answer = r; }); await p1.evaluate(() => window.syncTouch("fm-watch")); ok("I. (a save is waiting for its answer)", await until(async () => held1 > 0), held1);
+  await p1.evaluate(() => localStorage.clear()); hold = null; answer(); await p1.waitForTimeout(500); await p1.reload(); await ready(p1); await until(async () => (await count()) === "303,303"); await p1.waitForTimeout(3500);
+  ok("I. storage emptied while a save waits for its answer, then a refresh: browser and account have them all", (await count()) === "303,303", await count());
+  // J. a player's own clear-out stays: every trade removed by its button, the last one while a save waits for its answer
+  await p1.goto("about:blank"); who = "kofi"; await p1.goto("https://maplefm.gg/#positions"); await ready(p1); await p1.waitForTimeout(1500); await ready(p1); await add(p1, "Pan Lid"); await add(p1, "Red Whip");
+  const sizes = async () => [await p1.evaluate(() => JSON.parse(localStorage.getItem("fm-trades") || "[]").length), (await kofis()).split(",").filter(Boolean).length].join(), rm = () => p1.click("#trade-rows .rm");
+  ok("J. (three trades in the browser and the account)", await until(async () => (await sizes()) === "3,3"), await sizes());
+  const n2 = held1; await rm(); await rm(); hold = new Promise((r) => { answer = r; }); await until(async () => held1 > n2); await rm(); hold = null; answer();
+  ok("J. all three removed: none in the browser, none in the account", await until(async () => (await sizes()) === "0,0"), await sizes());
+  await p1.reload(); await ready(p1); await p1.waitForTimeout(4000); ok("J. and none come back after a refresh", (await sizes()) === "0,0", await sizes());
+  const c3 = await ctx(), p3 = await open(c3); await p3.waitForTimeout(4000); ok("J. or on another device", (await names(p3)) === "" && (await sizes()) === "0,0", [await names(p3), await sizes()]); await c3.close(); who = "member";
   }
   if (on("old")) {
   // H. a browser that last saved with the page before this change: it knows when that was (fm-sync-at), not what

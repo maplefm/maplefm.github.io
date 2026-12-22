@@ -18,9 +18,11 @@ function rig() {
   r.go = (feeds, now = t) => { globalThis.fetch = async (url, init) => {
     if (url.endsWith("/users/@me/channels")) return { ok: true, status: 200, json: async () => ({ id: "dm" + JSON.parse(init.body).recipient_id }) };
     const m = /channels\/(dm\d+)\/messages/.exec(url); if (!m) return { ok: false, status: 404, json: async () => ({}) };
-    r.tries++; const s = r.answer(m[1]); if (!s) throw new Error("no answer");
-    if (s === 200) r.dms.push({ to: m[1], e: JSON.parse(init.body).embeds[0] }); return { ok: s === 200, status: s };
-  }; return notifyWatchers(r.env, { feeds, now }); };
+    const b = JSON.parse(init.body); r.tries++; let s = r.answer(m[1], b), j = {}; if (typeof s === "object") { j = s; s = j.status; }
+    // Discord gives back the message it already has under the same nonce
+    if ((s === 200 || j.lost) && !r.dms.some((d) => d.to === m[1] && d.nonce && d.nonce === b.nonce)) r.dms.push({ to: m[1], e: b.embeds[0], nonce: b.nonce });
+    if (!s) throw new Error("no answer"); return { ok: s === 200, status: s, json: async () => j };
+  }; return notifyWatchers(r.env, { feeds, now, sleep: async () => {} }); };
   return r;
 }
 const D = (key, o) => Object.assign({ t: t - 60, sent: t - 50, key, item: "Work Gloves", s: "SellerQ", p: 900000, q: 1, where: "FM1 ch1", flip: 100000, off: 0.3, typ: 1300000, roll: "", by: "Brann" }, o);
@@ -46,6 +48,19 @@ for (const [name, code] of [["no answer", 0], ["Discord failing part way", 502]]
   r = rig(); r.answer = (to) => to === "dm1" ? code : 200; await r.go(feeds); r.answer = () => 200; await r.go(feeds, t + 300);
   ok(name + ": it may have arrived, so never twice, and the others still get theirs", r.to(1).length === 0 && r.to(2).length === 1, [r.to(1).length, r.to(2).length]);
 }
+r = rig(); let hit = 0; r.answer = (to) => to === "dm1" && !hit++ ? { status: 502, lost: true } : 200; await r.go(feeds);
+ok("Discord failing after it took the message: the second try doesn't send another", r.to(1).length === 1 && hit === 2 && Object.keys(r.kv).some((k) => k.startsWith("dm:1:")), [r.to(1).length, hit]);
+r = rig(); hit = 0; r.answer = (to) => to === "dm1" ? (hit++, { status: 403, code: 50007 }) : 200;
+await r.go(feeds); await r.go({ Windia: [D("b", { t: t + 240, sent: t + 250 })], Zenith: [] }, t + 300); ok("closed DMs aren't tried again every 5 minutes", hit === 1 && r.to(4).length === 2, [hit, r.to(4).length]);
+r = rig(); r.answer = () => ({ status: 429, retry_after: 60, global: true }); let out = await r.go(feeds);
+ok("a limit on everything the bot sends stops the run, and nothing counts as sent", r.tries === 1 && out.sent === 0 && !Object.keys(r.kv).some((k) => /^dm(-day)?:/.test(k)), [r.tries, out]);
+r.answer = () => 200; await r.go(feeds, t + 300); ok("and the next run sends them all", r.dms.length === 5, r.dms.length);
+// the daily 10 are an Eastern day's, summer and winter: 11:59 PM and midnight, on the days around both clock changes too
+for (const [name, before, after] of [["winter", "2026-12-23T04:59:00Z", "2026-12-23T05:00:00Z"], ["summer", "2026-07-02T03:59:00Z", "2026-07-02T04:00:00Z"], ["the night clocks go forward", "2027-03-15T03:59:00Z", "2027-03-15T04:00:00Z"], ["the night clocks go back", "2026-11-02T04:59:00Z", "2026-11-02T05:00:00Z"]]) {
+  const a = Date.parse(before) / 1000, b = Date.parse(after) / 1000, deals = (p, at) => ({ Windia: Array.from({ length: 12 }, (_, i) => D(p + i, { t: at - 60, sent: at - 50 })), Zenith: [] });
+  r = rig(); await r.go(deals("x", a - 5 * 3600), a - 5 * 3600); await r.go(deals("y", a), a); const late = r.to(1).length; await r.go(deals("z", b), b);
+  ok("the daily 10 start again at midnight Eastern, " + name, late === 10 && r.to(1).length === 20, [late, r.to(1).length]);
+}
 r = rig(); await r.go({ Windia: Array.from({ length: 14 }, (_, i) => D("m" + i)), Zenith: [] }); ok("at most 10 a day", r.to(1).length === 10, r.to(1).length);
 if (!process.env.WORKER) {
   const src = fs.readFileSync(SRC, "utf8"), i0 = src.indexOf("export async function notifyWatchers"), i1 = src.indexOf("// stat alerts (alerts.js)");
@@ -57,7 +72,10 @@ if (!process.env.WORKER) {
   };
   plant("the member's world isn't asked", "worlds.includes(d.world)", "true", "a Zenith member hears");
   plant("sent before members have it", " && d.sent)", ")", "nothing before members");
-  plant("a refused message counts as sent", "if (r.status >= 400 && r.status < 500) continue;", "", "refused: the next run");
-  plant("no answer is tried again", "await env.ACCOUNTS.put(seenKey", "if (r.ok) await env.ACCOUNTS.put(seenKey", "no answer: it may");
+  plant("a refused message counts as sent", "if (r.status === \"refused\") continue;", "", "refused: the next run");
+  plant("the day is UTC's", "etDay(t * 1000)", "new Date(t * 1000).toISOString().slice(0, 10)", "midnight Eastern, winter");
+  plant("no name for the message", "key: seenKey, ", "", "Discord failing after it took");
+  plant("closed DMs are never remembered", "rest: true, ", "", "aren't tried again");
+  plant("no answer is tried again", "await env.ACCOUNTS.put(seenKey", "if (r.status === \"sent\") await env.ACCOUNTS.put(seenKey", "no answer: it may");
 }
 console.log(fails ? "FAILED" : "all passed"); process.exit(fails ? 1 : 0);

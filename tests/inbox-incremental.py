@@ -1,9 +1,10 @@
 """A pump pass reads only the posts that are new (Dec 22 2026), instead of all 15 days again each time. The board it
 builds must be the same one a full read builds, and nothing may be lost when a save, a pull or an upload goes wrong.
-Made-up scanners and shops. Run: python3 tests/inbox-incremental.py"""
-import base64, datetime, hashlib, hmac, json, os, random, shutil, sys, tempfile, time, zlib
+Made-up scanners and shops. Run: python3 tests/inbox-incremental.py            INBOX_DIR=<folder with an inbox.py> checks a planted copy"""
+import base64, datetime, hashlib, hmac, json, os, random, shutil, subprocess, sys, tempfile, time, zlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+if os.environ.get("INBOX_DIR"): sys.path.insert(0, os.environ["INBOX_DIR"])
 os.environ["INBOX_KEY"] = "test"; os.environ["INBOX_PULL_KEY"] = "k"
 for k in ("SALES_LEDGER_DIR", "SALES_LEDGER_SALT"): os.environ.pop(k, None)
 import inbox
@@ -105,6 +106,18 @@ BREAK[0] = 1; inc.run(); BREAK[0] = 0
 ok("a pull that times out moves nothing on", inc.meta()["pull"] == before and not has(inc, "TimedOut"))
 inc.run(); ok("and the next pass reads what it missed", has(inc, "TimedOut"))
 
+# ---- an upload whose missing part comes hours after the others (thread 02's review, Dec 22: its rows were lost until the next full read)
+half = [shop(NOW - 30, "SplitUp%d" % k, "Made Up Hat", 9100 + k) for k in range(5)]
+post(NOW + 10, SID[1], 900010, half, parts=2, only=[0]); inc.run()
+late = inc.meta().get("late") or []
+ok("an upload missing a part is remembered by its post's id alone, never its text or key", late == [STORE[-1][0]] and '"reg"' not in json.dumps(inc.meta()) and '"z"' not in json.dumps(inc.meta()), late)
+for k in range(1, 5): post(NOW + 10 + k * 3000, SID[2], 900010 + k, [shop(NOW, "Between%d" % k, "Made Up Hat", 9200 + k)]); inc.run()
+ok("reading has moved past it", late and inc.meta()["pull"]["next"] > late[0] and inc.meta()["pull"]["full"] is False and inc.meta()["late"] == late, inc.meta()["pull"])
+post(NOW + 13000, SID[1], 900010, half, parts=2, only=[1]); inc.run()
+whole = Pump(False).run()
+ok("its last part, 3.6 hours later, completes it on a short read", has(inc, "SplitUp4") and inc.board(False) == whole.board(False) and not inc.meta()["late"] and inc.meta()["pull"]["full"] is False, inc.meta().get("late"))
+shutil.rmtree(whole.d, ignore_errors=True)
+
 # ---- when it must read everything
 st = {"ids": {"a": {}}, "sales_first": 1, "pull": {"next": 50, "full_at": NOW - 60, "capped": False}}
 os.environ["INBOX_INCREMENTAL"] = "1"
@@ -112,6 +125,7 @@ g = lambda **kw: inbox.pull_after(dict(st, **kw), NOW)
 ok("a settled state reads from where it got to", g() == 50, g())
 ok("everything again every 3 hours", g(pull=dict(st["pull"], full_at=NOW - 3 * 3600)) == 0)
 ok("everything after a pull that stopped short", g(pull=dict(st["pull"], capped=True)) == 0)
+ok("everything when too many uploads miss a part", g(late=list(range(1, 22))) == 0 and g(late=[1, 2]) == 50)
 ok("everything when nothing is stored", g(ids={}) == 0 and g(pull={}) == 0)
 ok("everything when a clock ran backwards", g(pull=dict(st["pull"], full_at=NOW + 600)) == 0)
 os.environ["INBOX_INCREMENTAL"] = ""; ok("switched off, every pass reads everything", g() == 0)
@@ -125,4 +139,12 @@ ok("a sender that needs a rebuild keeps its older rows on a short read", kept ==
 inc.run(); ok("and the next pass reads everything and rebuilds it", inc.meta()["pull"]["full"] is True and "need_full" not in inc.meta() and {r["i"] for r in inc.rows() if r["s"] == "OldSender"} == kept, inc.meta())
 inc.run(); ok("then short reads go on", inc.meta()["pull"]["full"] is False)
 for p in (full, inc, full2, inc2): shutil.rmtree(p.d, ignore_errors=True)
+if not fails and not os.environ.get("INBOX_DIR"):
+    src = open(os.path.join(ROOT, "tools/inbox.py"), encoding="utf-8").read(); jobs = []
+    for name, a, b, want in (("an upload missing a part is forgotten", "LATE.extend(", "list(", "its last part, 3.6 hours later"),
+                             ("an old part is never asked for again", "while start and want:", "while False:", "its last part, 3.6 hours later")):
+        d = tempfile.mkdtemp(); open(d + "/inbox.py", "w", encoding="utf-8").write(src.replace(a, b))
+        jobs.append((name, want, src.count(a) == 1, d, subprocess.Popen([sys.executable, os.path.abspath(__file__)], env=dict(os.environ, INBOX_DIR=d), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)))
+    for name, want, once, d, j in jobs:
+        o, e = j.communicate(); ok("planted: " + name, once and "Traceback" not in e and any(l.startswith("FAIL") and want in l for l in o.splitlines()), (o[-300:], e[-200:])); shutil.rmtree(d, ignore_errors=True)
 sys.exit(1 if fails else 0)

@@ -5,12 +5,12 @@ import os, re, shutil, subprocess, sys, tempfile
 REPO = os.environ.get("REPO") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 W = "worker/src/index.js"
 FAULTS = [
-    ("no-deal-hold", "worker/src/hold.js", "if (!r || r.so || r.k === \"b\") return false;", "return false;", "2. visitor: no fresh deal"),
+    ("no-deal-hold", "worker/src/hold.js", "if (!r || r.k === \"b\") return false;", "return false;", "2. visitor: no fresh deal"),
     ("every-member-is-club", W, "const club = acct ? await isClub(acct, env) : false;", "const club = !!acct;", "2. member: no fresh deal"),
     ("locked-not-refused", W, 'if (acct && acct.locked) return json({ error: "locked" }, 403, { "Cache-Control": "no-store" });', "", "2. locked account: refused"),
     ("expiry-ignored", W, "return id && Number(exp) >= now() ? id : null;", "return id || null;", "2. expired: no fresh deal"),
     ("signature-not-checked", W, "  return diff ? null : payload;", "  return payload;", "1. /me as forged"),
-    ("zenith-held-on-windia-prices", W, 'const z = world === "Zenith" ? "-zenith" : "", c = HOLD_T[world];', 'const z = "", c = HOLD_T[world];', "3. Zenith visitor"),
+    ("zenith-held-on-windia-prices", W, 'const z = world === "Zenith" ? "-zenith" : "", ref = await archSig(env)', 'const z = "", ref = await archSig(env)', "3. Zenith visitor"),
     ("club-fast-lane-open", W, "if (!acct || acct.locked || !(await isClub(acct, env))) return publicFast(env, world);", "if (!acct || acct.locked) return publicFast(env, world);", "4. fast lane, member without Club"),
     ("mega-feed-no-24h", W, "t - x.t <= 86400)", "true)", "6. Mega Deals: Club, Ko-fi and admin get the last 24 hours only"),
 ]

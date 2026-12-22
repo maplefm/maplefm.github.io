@@ -72,15 +72,20 @@ PULL = {}
 # every FULL_EVERY seconds. The stored rows already hold every older post, and reading a post twice changes nothing.
 # Where to read from ("next") is part of the stored state, so a pass whose save was lost is read again by the next one.
 # Anything unclear (nothing stored, a pull that stopped short, a one-time rebuild still to do) reads everything.
+# An upload still missing a part has its posts' ids kept in the stored state ("late") and is read again each time, however
+# far reading has moved on, so a part that comes hours later still completes it. Ids only: a post carries its scanner's
+# key, which never goes into the archive. There are about two such uploads at a time; past LATE_MAX posts, everything is read.
 # Off: take INBOX_INCREMENTAL out of pump.yml.
-OVERLAP, FULL_EVERY = 3600, 3 * 3600
+OVERLAP, FULL_EVERY, LATE_MAX = 3600, 3 * 3600, 20
+PULL_IDS = []      # the id of each post fetch_worker_rows gave back, in the same order
+LATE = []          # payloads(): which of its rows belong to uploads still missing a part
 
 
 def pull_after(state, now):
     """The post id to read from, or 0 for a full read."""
     p = state.get("pull") or {}
     if os.environ.get("INBOX_INCREMENTAL") != "1" or not state.get("ids") or p.get("capped"): return 0
-    if state.get("need_full") or not state.get("sales_first") or not 0 <= now - (p.get("full_at") or 0) < FULL_EVERY: return 0
+    if state.get("need_full") or len(state.get("late") or []) > LATE_MAX or not state.get("sales_first") or not 0 <= now - (p.get("full_at") or 0) < FULL_EVERY: return 0
     return int(p.get("next") or 0)
 
 
@@ -90,9 +95,9 @@ def post_t(x):
     except Exception: return 0
 
 
-def fetch_worker_rows(get=None, start=0):
+def fetch_worker_rows(get=None, start=0, late=()):
     """Posts from the Worker's inbox (watchers from 2026.10.23.3 on), read with INBOX_PULL_KEY. start: only the posts
-    after this id (see pull_after)."""
+    after this id (see pull_after), and late: the ids of older ones to read again."""
     key = os.environ.get("INBOX_PULL_KEY") or ""
     if not key and get is None: return []
     def fetch(after):
@@ -103,23 +108,28 @@ def fetch_worker_rows(get=None, start=0):
     out, ids, after, pages, capped = [], [], start, 0, True
     # the Worker takes a read from 0 as the start of a pass (it retires fast lane rows and drops posts over 15 days old
     # by it), so a short read still opens with that one page; its rows are old ones the state already holds
+    old, want = [], {i for i in late if 0 < i <= start}
     if start: get(0)
+    while start and want:
+        j = min(want); page = get(j - 1).get("rows") or []; hit = [x for x in page if x[2] in want]
+        old += hit; want -= {x[2] for x in hit} | {j}           # one the Worker no longer has is let go
     for _ in range(PULL_PAGES):
         j = get(after); pages += 1
         rows = j.get("rows") or []
-        out += [[x[0], x[1]] for x in rows]; ids += [x[2] for x in rows]
+        out += [[x[0], x[1]] for x in rows]; ids += [x[2] if len(x) > 2 else 0 for x in rows]      # no id: "next" stays 0, a full read
         after = j.get("last") or after
         if len(rows) < 2000: capped = False; break
     ts = [post_t(x) for x in out]; newest = max(ts, default=0)
     PULL.clear(); PULL.update({"at": int(time.time()), "pages": pages, "posts": len(out), "capped": capped, "newest": newest,
                                "next": max((i for i, t in zip(ids, ts) if t <= newest - OVERLAP), default=start), "full": not start})
+    PULL_IDS[:] = [x[2] for x in old] + ids; out = [[x[0], x[1]] for x in old] + out
     if capped: print("worker inbox: stopped at %d pages; newer posts were not read" % pages)
     return out
 
 
-def fetch_rows(start=0):
+def fetch_rows(start=0, late=()):
     rows = []
-    try: rows += fetch_worker_rows(start=start)
+    try: rows += fetch_worker_rows(start=start, late=late)
     except Exception as e: print("worker inbox:", e)
     # the old Google Sheet inbox is private now; watchers older than 2026.10.23.3 must update to be read
     return rows
@@ -291,7 +301,7 @@ def payloads(rows, block, now):
     Each upload takes its name, version, key and arrival from the earliest post among its own parts, and is ordered by
     seq, then by that post. Its id for the sales ledger is seq and the CRC-32 of its bytes, so two uploads that share
     a key have different ids and a resend has the same one."""
-    groups = {}
+    groups = {}; LATE.clear()
     for i, row in enumerate(rows):
         if len(row) < 2:
             continue
@@ -337,6 +347,7 @@ def payloads(rows, block, now):
     for (sid, seq), g in groups.items():
         for n, ks in g["n"].items():
             if len(ks) != n:
+                LATE.extend(meta["i"] for texts in ks.values() for meta in texts.values())
                 drop("incomplete upload"); continue
             cands = [list(ks[k].items()) for k in range(n)]
             shared = any(len(c) > 1 for c in cands)     # two uploads under one key: only whole ones count
@@ -670,7 +681,8 @@ def main():
     if statep and statefile.exists(statep):
         state = statefile.load(statep)
     now = int(time.time())
-    rows = fetch_rows(pull_after(state, now))
+    start = pull_after(state, now)
+    rows = fetch_rows(start, state.get("late") or []) if start else fetch_rows()
     if PULL.get("full"): state.pop("need_full", None)
     state = merge(state, rows, block)
     if PULL:
@@ -679,6 +691,7 @@ def main():
         rec = dict(PULL, full_at=now if PULL["full"] else was.get("full_at") or 0)
         if not PULL["full"]: rec.update(posts=was.get("posts") or 0, pages=was.get("pages") or 0, new=PULL["posts"], newest=PULL["newest"] or was.get("newest") or 0)
         state["pull"] = rec
+        if len(PULL_IDS) == len(rows): state["late"] = sorted({PULL_IDS[i] for i in LATE} - {0})
         print("worker inbox:", "read everything" if PULL["full"] else "read what's new,", PULL["posts"], "posts")
     if statep:
         statefile.save(statep, state)

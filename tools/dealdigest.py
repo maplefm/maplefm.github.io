@@ -16,12 +16,14 @@ nothing is posted.
     copy's price; anything else needs a firm price from the last 3 days. The lower of the two estimates counts.
   worth a post: the same 10,000 mesos of estimated profit, before fees, that a members' post needs. No higher bar (owner,
     Dec 22 2026: no flat 50,000): the ranking decides, so a quiet world still gets its best few.
+  not held: the members' head start policy (worker/src/hold.js, through tools/hold.py) says the public may see it.
 The best five by score() go out, one per item. A listing is never posted twice, nor an item twice in a day from the same
 seller, and an item shown earlier that day gives way to one that wasn't. The links open the listing itself: by then
 everybody may see it."""
 import datetime, json, os, re, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import discord as D
+import hold
 import messages
 
 HOURS, MOST, WORTH = 3, 5, D.PING_FLIP_MIN
@@ -42,10 +44,12 @@ def key(s, i, p): return f"{str(s).lower()}|{str(i).lower()}|{int(p or 0)}"
 
 def public_since(d, first, now):
     """when members' time with this deal was over for certain, or None while it isn't"""
-    sent = d.get("sent")
+    sent = d.get("sent") or d.get("maybe")                # maybe: Discord gave no clear answer, so members may have it
     at = sent + AFTER_POST if isinstance(sent, (int, float)) and sent > 0 else int(d["t"]) + AFTER_FOUND
-    for k in (d["key"], d["key"] + "|x"):                # the board's own first scans, when it keeps them
+    if isinstance(d.get("start"), (int, float)): at = max(at, d["start"] + LONGEST_HOLD)
+    for k in (d["key"], d["key"] + "|x"):                # when the board first held it for members, if it says
         f = first.get(k)
+        if isinstance(f, list): f = f[0] if f else None
         if isinstance(f, (int, float)): at = max(at, f + LONGEST_HOLD)
     return at if at <= now else None
 
@@ -53,6 +57,7 @@ def public_since(d, first, now):
 def on_sale(data_dir, wanted):
     """what the scans say about each wanted listing: {key: {t, sold, gone, where}}"""
     out, shops = {}, {}
+    asked = {key(d.get("s"), d["item"], d.get("ask") or d.get("p")): k for k, d in wanted.items()}      # a scan holds the price of the whole stack
     for who, doc in D.scan_docs(data_dir):
         src = str(doc.get("src") or "")
         if "chat" in src: continue                       # a line in trade chat: nobody can check that it's still for sale
@@ -60,8 +65,8 @@ def on_sale(data_dir, wanted):
             t, room = int(r.get("t") or 0), str(r.get("r") or "")
             place = (str(r.get("s")).lower(), str(r.get("c")), room) if r.get("c") and re.fullmatch(r"FM\d{1,2}", room) else None
             if place: shops[place] = max(shops.get(place, 0), t)
-            k = key(r.get("s"), r.get("i"), r.get("p"))
-            if k not in wanted or r.get("k") == "b": continue
+            k = asked.get(key(r.get("s"), r.get("i"), r.get("p")))
+            if not k or r.get("k") == "b": continue
             o = out.setdefault(k, {"t": 0, "sold": False, "place": None, "where": ""})
             if r.get("so"): o["sold"] = True
             elif t >= o["t"]: o.update(t=t, place=place, where=D.spot(r))
@@ -105,6 +110,13 @@ def reported():
     except Exception: return set()
 
 
+def still_held(due, seen, summary, feed, now):
+    """{key: may the public not see this listing yet}, as the one policy answers it"""
+    rows = [{"s": d.get("s"), "i": d["item"], "p": int(d.get("ask") or d.get("p") or 0), "q": int(d.get("q") or 1), "t": seen[k]["t"], "x": bool(d.get("roll"))} for k, d in due.items()]
+    try: return dict(zip(due, hold.ask("held", rows, summary, feed, now)))
+    except Exception as e: print("deal digest: no answer from the hold policy, nothing posted:", type(e).__name__); return {}
+
+
 def pick(data_dir, summary, feed, st, now, gone=()):
     first = summary.get("held") if isinstance(summary.get("held"), dict) else {}
     rows = {r["item"]: r for r in summary.get("rows") or [] if isinstance(r, dict) and r.get("item")}
@@ -117,9 +129,13 @@ def pick(data_dir, summary, feed, st, now, gone=()):
         if public_since(d, first, now) is None: continue
         due[d["key"]] = d
     seen, best = on_sale(data_dir, due), {}
+    due = {k: d for k, d in due.items() if (o := seen.get(k)) and not o["sold"] and not o["gone"] and now - o["t"] <= SEEN_WITHIN}
+    # the last word is the members' head start policy itself (worker/src/hold.js): the same seller may have put up another
+    # copy at that price a minute ago. No answer from it: nothing goes out
+    held = still_held(due, seen, summary, feed, now)
     for k, d in due.items():
-        o = seen.get(k)
-        if not o or o["sold"] or o["gone"] or now - o["t"] > SEEN_WITHIN: continue
+        if held.get(k, True): continue
+        o = seen[k]
         w = now_worth(rows.get(d["item"]), d)
         if not w or w[0] < WORTH: continue
         i = d["item"].lower()

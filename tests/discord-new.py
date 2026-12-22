@@ -59,7 +59,9 @@ c.go(NOW + 3 * 3600 - 300); ok("the same listing is never posted twice", not SEN
 for name, d, kw in (
     ("a post members got 20 minutes ago", deal("Cromi", "ShopA", 500000, 1000000, 20), {}),
     ("no record of the members' post, found 40 minutes ago", dict(A, sent=None), {}),
-    ("the board first saw it 20 minutes ago", A, {"held": {A["key"]: NOW - 20 * 60}}),
+    ("the board first saw it 20 minutes ago", A, {"held": {A["key"]: [NOW - 20 * 60, 7, 1]}}),
+    ("no clear answer about the members' post 20 minutes ago", dict(A, sent=None, maybe=NOW - 20 * 60, t=NOW - 50 * 60), {}),
+    ("its protection began 20 minutes ago", dict(A, start=NOW - 20 * 60), {}),
     ("seen sold", A, {"scans": [scan(A, 20), scan(A, 5, so=1, r="")]}),
     ("the shop was looked at later and it was gone", A, {"scans": [scan(A, 20), scan(dict(A, item="Pan Lid", key="x"), 5)]}),
     ("not seen for over two hours", dict(A, t=NOW - 4 * 3600, sent=NOW - 4 * 3600), {"scans": [scan(A, 130)]}),
@@ -88,6 +90,14 @@ ok("a small world still gets its deals: 12,000 of profit is enough", Case([deal(
 ANSWER[0] = http(400); c = Case([A]).go(); ok("refused: not written down as posted", c.out == "refused" and not os.path.exists(c.st), c.out)
 ANSWER[0] = None; c.go(NOW + 120, fresh=False); ok("and the next pass posts it", c.out == "posted 1", c.out)
 ANSWER[0] = TimeoutError(); c = Case([A]).go(); n = len(SENT); c.go(NOW + 120, fresh=False); ok("no clear answer: sent once, never again", n == 1 and not SENT, (n, c.out)); ANSWER[0] = None
+# the head start policy (worker/src/hold.js) has the last word: here it knows the listing by the name the board tidied it to
+H = dict(deal("Helmet Scroll: Lesser", "ShopA", 500000, 1000000, 50), sent=None); hk = "shopa|helmet scroll 100%|500000"
+c = Case([H], held={hk: [NOW - 10 * 60, 7, 1]}).go(); ok("left out: the head start policy says it's still the members'", not SENT and c.out == "nothing worth posting", (c.out, SENT))
+ok("and posted once the policy says everybody may see it", Case([H], held={hk: [NOW - 40 * 60, 7, 1]}).go().out == "posted 1")
+keep = G.hold.ask; G.hold.ask = lambda *a, **k: 1 / 0; c = Case([A]).go(); G.hold.ask = keep; ok("no answer from the head start policy: nothing is posted", not SENT and c.out == "nothing worth posting", (c.out, SENT))
+ok("the job's own report at the end of the deal list is not a deal", Case([A, {"asof": NOW, "gaps": []}], rows=[row("Cromi", 1000000)], scans=[scan(A)]).go().out == "posted 1")
+W2 = dict(deal("Work Gloves", "ShopE", 2000000, 4000000), q=2, ask=4000000, roll="12 ATT")
+c = Case([W2], rows=[dict(eq, rd=[{"s": "ShopE", "p": 2000000, "q": 2, "typ": 4000000, "n": 9}])], scans=[scan(W2, p=4000000)]).go(); ok("two of a kind sold together are found by the price of both", c.out == "posted 1" and "each ×2" in c.text, (c.out, c.text))
 ok("an hour and a half late is too late", Case([A]).go(at(2026, 12, 23, 13, 40)).out.startswith("too late"))
 
 # ---------------------------------------------------------------- the market close
@@ -95,10 +105,10 @@ DAY = datetime.date(2026, 12, 22); T0 = at(2026, 12, 22); MID = at(2026, 12, 23,
 ms = lambda d: int(datetime.datetime.combine(d, datetime.time(0), datetime.timezone.utc).timestamp() * 1000)
 def board(item, a, b, n=40, **kw): return row(item, a, n, daily=[[ms(DAY - datetime.timedelta(days=1)), b], [ms(DAY), a]], **kw)
 def sold(item, p, n, sellers=5): return [{"s": f"Sh{i % sellers}", "i": item, "p": p + i, "q": 1, "t": T0 + 3600 + i * 60, "so": 1, "r": "FM1", "c": 1} for i in range(n)]
-def close(rows, sales, now=MID, state=None, rep=None):
+def close(rows, sales, now=MID, state=None, rep=None, **held):
     for f in os.listdir(W):
         if f.startswith("clubfm-sent-"): os.remove(W + "/" + f)
-    d = tempfile.mkdtemp(); SENT.clear(); json.dump({"rows": rows}, open(d + "/summary.json", "w"))
+    d = tempfile.mkdtemp(); SENT.clear(); json.dump(dict({"rows": rows}, **held), open(d + "/summary.json", "w"))
     json.dump([{"at": "2026-12-22T23:00:00+00:00", "src": "watcher-shop", "who": "Maya", "rows": sales}], open(d + "/inbox.json", "w"))
     if state: json.dump(state, open(d + "/st.json", "w"))
     rp = d + "/rep.json" if rep is not None else None
@@ -114,6 +124,10 @@ ok("a 20% move on 20 sales is shown, and the post says how many sales a move nee
 ok("not shown: 3 sales, a move over 100%, or 60% on 12 sales", all(x not in F.get("Going up", "") for x in ("Thin", "Odd", "Wild")), F)
 ok("the totals are the day's own", f"**{len(sales)}** sales" in e["description"], e["description"])
 ok("the biggest sales and the price of the day are in the same post", "Biggest sales" in F and "Price of the day" in F, list(F))
+big = [{"s": "ShopTwo", "i": "Cromi", "p": 5000000, "q": 1, "t": T0 + 9000, "so": 1, "r": "FM1", "c": 1}]
+top = lambda e: {f["name"]: f["value"] for f in e["fields"]}["Biggest sales"]
+ok("the day's highest sale is there", "ShopTwo" in top(close(rows, sales + big)[1]))
+ok("market close: a sale waits while its seller has another copy in the members' head start", "ShopTwo" not in top(close(rows, sales + big, held={"shopfwo|cromi|5000000": [MID - 300, 7, 1]}, heldOld=["ShopTwo"])[1]))
 ok("nothing about coverage", "coverage" not in json.dumps(e).lower())
 def names(l):
     keep = D.urllib.request.urlopen; D.urllib.request.urlopen = lambda r, timeout=0: io.BytesIO(json.dumps(l).encode())
@@ -213,9 +227,13 @@ json.dump({"deal_digest": "true"}, open(W + "/messages.json", "w")); ok("anythin
 if not os.environ.get("TOOLS"):
     for name, f, a, b, want in (
         ("the members' 30 minutes are cut", "dealdigest.py", "AFTER_POST, AFTER_FOUND, LONGEST_HOLD = 30 * 60, 45 * 60, 25 * 60", "AFTER_POST, AFTER_FOUND, LONGEST_HOLD = 60, 60, 60", "a post members got 20 minutes ago"),
-        ("the first scan is ignored", "dealdigest.py", "at = max(at, f + LONGEST_HOLD)", "pass", "the board first saw it 20 minutes ago"),
-        ("sold listings go out", "dealdigest.py", 'if not o or o["sold"] or', "if not o or", "left out: seen sold"),
-        ("a gone listing goes out", "dealdigest.py", 'or o["gone"] or', "or", "it was gone"),
+        ("the first scan is ignored", "dealdigest.py", "if isinstance(f, (int, float)): at = max(at, f + LONGEST_HOLD)", "pass", "the board first saw it 20 minutes ago"),
+        ("sold listings go out", "dealdigest.py", 'and not o["sold"] and', "and", "left out: seen sold"),
+        ("a gone listing goes out", "dealdigest.py", 'and not o["gone"] and', "and", "it was gone"),
+        ("an unclear members' post is ignored", "dealdigest.py", 'd.get("sent") or d.get("maybe")', 'd.get("sent")', "no clear answer about the members' post"),
+        ("the head start's own beginning is ignored", "dealdigest.py", 'at = max(at, d["start"] + LONGEST_HOLD)', "pass", "its protection began 20 minutes ago"),
+        ("the head start policy is not asked", "dealdigest.py", "if held.get(k, True): continue", "pass", "the head start policy"),
+        ("a sale of someone who still has a protected copy is named", "discord.py", "if not held], board, most, kind)", "], board, most, kind)", "market close: a sale waits"),
         ("ranked by profit alone", "dealdigest.py", 'key=lambda d: (-d["rank"], d["key"])', 'key=lambda d: (-d["worth"], d["key"])', "beats a slightly bigger profit"),
         ("a refused post counts as sent", "dealdigest.py", "if not D.landed(ok): messages", "if False: messages", "refused: not written down as posted"),
         ("an unclear post is sent again", "discord.py", 'return bool(ok) or LAST.get("status") == "uncertain"', "return bool(ok)", "no clear answer: sent once"),
@@ -224,7 +242,7 @@ if not os.environ.get("TOOLS"):
         ("a refused sale is written off", "discord.py", 'if not landed(post("big_sales", embeds=[emb])) and', 'if not post("big_sales", embeds=[emb]) and False and', "refused: the sale isn't counted"),
         ("commit ids reach players", "sitenotes.py", '("commit id", re.compile(', '("commit id", re.compile("zzzz" + ', "held back: a commit id"),
         ("a broken switch file turns posts on", "messages.py", ".get(name) is True", ".get(name)", "anything but a plain true")):
-        d = tempfile.mkdtemp(); shutil.copytree(TOOLS, d + "/tools", ignore=shutil.ignore_patterns("__pycache__")); p = d + "/tools/" + f; src = open(p, encoding="utf-8").read()
+        d = tempfile.mkdtemp(); shutil.copytree(TOOLS, d + "/tools", ignore=shutil.ignore_patterns("__pycache__")); os.makedirs(d + "/worker/src"); shutil.copy(ROOT + "/worker/src/hold.js", d + "/worker/src/"); p = d + "/tools/" + f; src = open(p, encoding="utf-8").read()
         if src.count(a) != 1: ok("planted fault caught: " + name, False, "could not be planted"); continue
         open(p, "w", encoding="utf-8").write(src.replace(a, b)); r = subprocess.run([sys.executable, os.path.abspath(__file__)], capture_output=True, text=True, env=dict(os.environ, TOOLS=d + "/tools"))
         ok("planted fault caught: " + name, any(x.startswith("FAIL") and want in x for x in r.stdout.splitlines()) and "checks ran" in r.stdout, r.stdout[-300:] + r.stderr[-300:])

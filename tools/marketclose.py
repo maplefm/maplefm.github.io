@@ -117,7 +117,7 @@ def run(data_dir, summary_path, state_path, report_path=None, now=None):
     spot = spotlight(board, st.get("seen") or [], {it["item"] for side in movers(board, sales, day) for _, it, _, _ in side})
     month = str(day)[:7]
     thanks = D.kofi_names() if messages.on("kofi_names") and not D.WORLD and st.get("thanked") != month else []
-    emb = build(day, board, sales, D.top_sales(data_dir, board, start, end, 5, "close"), rep, spot, thanks)
+    emb = build(day, board, sales, D.top_sales(data_dir, board, start, end, 5, "close", now), rep, spot, thanks)
     if not messages.once(f"close {D.wl()} {day}"): return "already sent"
     if not D.landed(D.post("market_close", embeds=[emb], once=True)):
         messages.undo(f"close {D.wl()} {day}"); return "refused"

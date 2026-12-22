@@ -5,6 +5,8 @@ import shutil
 # pay.json that lists a made-up tag, so no real install tag is in this public test (Dec 19 2026).
 _root = tempfile.mkdtemp(); os.makedirs(os.path.join(_root, "data"))
 shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"), os.path.join(_root, "tools"))
+os.makedirs(os.path.join(_root, "worker", "src"))      # the head start's rules (tools/hold.py reads them there)
+shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "worker", "src", "hold.js"), os.path.join(_root, "worker", "src"))
 json.dump({"unpaid_tags": ["9c9c"]}, open(os.path.join(_root, "data", "pay.json"), "w"))
 sys.path.insert(0, os.path.join(_root, "tools"))
 import discord as D
@@ -20,7 +22,7 @@ def run(who, tag, p=50000, typ=100000):
     posts = []; D.post = lambda kind, **k: posts.append(kind) or True
     D.job_deals(os.path.join(d, "data"), os.path.join(d, "summary.json"), st)
     fp = os.path.join(d, "discord_dealfeed.json"); feed = json.load(open(fp)) if os.path.exists(fp) else []
-    return len([x for x in posts if x == "mega_deals"]), feed
+    return len([x for x in posts if x == "mega_deals"]), [x for x in feed if x.get("item")]      # not the job's own report
 (pa, _), (other, _) = run("Partner", "9c9c"), run("Someone", "abcd")
 print("partner past the cap:", pa, "| another scanner past the cap:", other)
 assert pa > 0, "the partner's deals must post past the daily cap"

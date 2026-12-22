@@ -87,6 +87,8 @@ jobs:
       # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
       - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
         run: python3 tests/qawatch.py
+      - name: Private archive and its token are watched
+        run: python3 tests/archive-watch.py
       # Dec 22 2026 (owner rule): production runs without any AI service. Fails if an AI host, SDK, key, binding or
       # workflow step enters the site, server, scanners or jobs. The self-test plants one of each kind.
       - name: Nothing in production needs an AI service
@@ -250,7 +252,7 @@ jobs:
       # Dec 22: a deal waited 6 minutes on average. Equipment is judged on the last board's lines, deals are looked for during
       # the pump's pass too, most passes read only new posts, and watchlist messages reach both worlds
       - name: "Mega Deals reach members soon, in both worlds, once each (planted faults)"
-        run: python3 tests/quick-deals.py && python3 tests/pump-fast.py && python3 tests/inbox-incremental.py && node tests/watch-dms.mjs
+        run: python3 tests/quick-deals.py && python3 tests/pump-fast.py && python3 tests/inbox-incremental.py && node tests/dm.mjs && node tests/watch-dms.mjs && node tests/stat-alert-dms.mjs && python3 tests/dealcheck.py
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
         run: python3 tests/bundle-misread.py
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
@@ -259,7 +261,7 @@ jobs:
         run: python3 tests/meso-credits.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/held-public.py && python3 tests/same-person-watchers.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs
       # Dec 22: one rule for what counts as a deal and when it goes public, on the Worker's routes and in the pump's files
       - name: "Members' head start: no public route or file shows a deal before its time (both worlds, planted faults)"
-        run: node --experimental-sqlite tests/hold-shared.mjs && python3 tests/deal-delivery.py && python3 tests/held-public-faults.py
+        run: node tests/hold-core.mjs && python3 tests/public-counts.py && node --experimental-sqlite tests/hold-shared.mjs && python3 tests/deal-delivery.py && ONLY="no longer looks like one" python3 tests/held-public-faults.py
       - name: Discord messages (what counts as delivered, the grouped deals, market close, alerts, thank-yous and selling posts, all switched off on main; notes for players are fit to post)
         run: python3 tests/discord-new.py && node --experimental-sqlite tests/dm.mjs && node --experimental-sqlite tests/discord-new.mjs && python3 tools/sitenotes.py
       # Dec 10: the owner's admin page. Every admin route is tried signed out, as another account, as a username squatter
@@ -301,6 +303,12 @@ jobs:
         run: node tests/partner-links.cjs
       # Nov 29: Zenith Mega Deals post from the 15-second check, once across both paths, and each board takes only its
       # own world's fast rows
+      # Dec 22 2026 (owner directive section 14): links sent inside the Mega Deals hold carry a random code, never the
+      # seller or price; the Worker's /link/<code> keeps them back until the hold ends, and the board lands on them
+      - name: Protected shared links
+        run: |
+          node tests/protected-links-worker.mjs
+          python3 tests/protected-links-faults.py
       - name: Zenith fast lane
         run: |
           python3 tests/zenith-fast.py
@@ -396,6 +404,8 @@ jobs:
           node tests/links-worker.mjs
           node tests/link-landing-ux.cjs chromium desktop
           node tests/link-landing-ux.cjs chromium phone
+          node tests/protected-links-page.cjs desktop
+          node tests/protected-links-page.cjs phone
       - name: Front page shows what it opens, sure prices only
         env:
           FIXTURE: market-a
@@ -544,6 +554,8 @@ jobs:
           node -e "require('playwright').chromium.launch().then(b=>b.close())" || timeout -k 10 600 sudo -E env "PATH=$PATH" npx playwright install-deps chromium
       - name: Signed-in rig, planted faults
         run: python3 tests/signedin/signedin-faults.py
+      - name: "Members' head start in the published files, planted faults"
+        run: python3 tests/held-public-faults.py
       - name: Built-site checker, planted faults
         run: python3 tests/xsurface/xsurfacecheck-faults.py
       - name: Rendered cross-surface checks, planted faults

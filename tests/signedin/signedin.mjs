@@ -20,8 +20,9 @@ const inboxW = [
 ];
 const inboxZ = [docW(120, [row("Synthetic Ore", "SynZen", 5000, 120, { w: "Zenith" }), row("Synthetic Ore", "SynZenDeal", 2000, 120, { w: "Zenith" })])].map((d) => Object.assign(d, { world: "Zenith" }));
 const feed = [{ t: S - 60, sent: S - 60, item: "Synthetic Ore", s: "SynDeal", p: 5000, q: 1, typ: 10000, off: 0.5 }, { t: S - 2 * 86400, item: "Synthetic Ore", s: "SynAncient", p: 1, typ: 10000 }];
+const report = { asof: S - 30, gaps: [] };      // the posting job's own entry: it has run and written down everything it posted
 const rig = await makeRig({ now: NOW,
-  archive: { "data/inbox.json": inboxW, "data/inbox-zenith.json": inboxZ, "data/summary.json": sumW, "data/summary-zenith.json": sumZ, "data/discord_dealfeed.json": feed, "data/discord_dealfeed_zenith.json": [] },
+  archive: { "data/inbox.json": inboxW, "data/inbox-zenith.json": inboxZ, "data/summary.json": sumW, "data/summary-zenith.json": sumZ, "data/discord_dealfeed.json": feed.concat(report), "data/discord_dealfeed_zenith.json": [report] },
   live: { "data/summary-public.json": sumW, "data/summary-zenith-public.json": sumZ } });
 await rig.fastRows([{ row: row("Synthetic Ore", "SynFastDeal", 4000, 60), postedAgoS: 50 }, { row: row("Synthetic Ore", "SynFastFair", 9900, 60), postedAgoS: 50 },
   { row: row("Synthetic Ore", "SynFastZen", 3900, 60, { w: "Zenith" }), postedAgoS: 50 }]);
@@ -66,11 +67,23 @@ ok("4. fast lane, visitor: fair row yes, deal no", sellers(fv).includes("SynFast
 ok("4. fast lane, member without Club asking for the Club copy: gets the public copy", !fm.club && !sellers(fm).includes("SynFastDeal"), sellers(fm));
 ok("4. fast lane, Club: the deal too", fc.club === true && sellers(fc).includes("SynFastDeal"), sellers(fc));
 
+// 4b. protected links: a code names the item and nothing else until the listing is public, whoever holds the link
+await rig.KV.put("link:SynHeldCode00001", JSON.stringify({ item: "Synthetic Ore", w: "Windia", s: "SynDeal", p: 5000, t: S - 60 }));
+await rig.KV.put("link:SynZenCode000001", JSON.stringify({ item: "Synthetic Ore", w: "Zenith", s: "SynZenDeal", p: 2000, t: S - 60 }));
+await rig.KV.put("link:SynOldCode000001", JSON.stringify({ item: "Synthetic Ore", w: "Windia", s: "SynGoneLongAgo", p: 5200, t: S - 5 * 86400 }));      // sold or gone days ago
+for (const [code, who1] of [["SynHeldCode00001", "SynDeal"], ["SynZenCode000001", "SynZenDeal"]]) for (const who of WHO) {
+  const r = await rig.call("/link/" + code, who), t = await r.text(), sees = who === "club" || who === "admin";
+  ok("4b. " + who1 + "'s link opened by " + who + ": " + (sees ? "the listing" : "the item only, and when to ask again"), r.status === 200 && t.includes(who1) === sees && /"p":/.test(t) === sees && t.includes('"held":true') === !sees && r.headers.get("Cache-Control") === "no-store", t);
+}
+for (const who of ["visitor", "member"]) { const t = await (await rig.call("/link/SynOldCode000001", who)).text(); ok("4b. a link to a listing gone for days opens for " + who + " (it stopped being protected long ago)", t.includes("SynGoneLongAgo") && !t.includes("held"), t); }
+
 // 5. the head start ends: 10 minutes after the members' post, or 15 after the scan for a deal that was never posted
 rig.step(9.5 * 60);
 const late = sellers((await live("visitor")).j);
 ok("5. 10 minutes after its post the archive deal is public, one never posted still waits", late.includes("SynDeal") && !late.includes("SynGloveDeal"), late);
 rig.step(5 * 60);
+ok("5. ... and as long as the posting job hasn't said it wasn't posted, it waits on", !sellers((await live("visitor")).j).includes("SynGloveDeal"), "public already");
+rig.setArchive("data/discord_dealfeed.json", feed.concat({ asof: S + 14 * 60, gaps: [] })); rig.step(90);
 const later = sellers((await live("visitor")).j);
 ok("5. 15 minutes after the scan the deal that was never posted is public too", later.includes("SynDeal") && later.includes("SynGloveDeal"), later);
 ok("5. ... and the fast-lane deal", sellers(await fast("visitor", "")).includes("SynFastDeal"), sellers(await fast("visitor", "")));
