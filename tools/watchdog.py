@@ -82,6 +82,32 @@ def ledger_vs_backup(gh, last=None):
     return False, f"{what} (scan vault run of {when}; counts in that run's annotation)"
 
 
+def accounts_backup(path="/tmp/accounts_backup.json", on=None, now=None):
+    """The accounts backup, as tools/backupwatch.py found it a moment ago. None while it is switched off. Switched on, a
+    missing or old result is a failure: silence is never read as fine."""
+    if (os.environ.get("ACCOUNTS_BACKUP_ON") if on is None else on) != "1": return None
+    try:
+        r = json.load(open(path))
+        if (now or NOW) - r["at"] > 3600: return False, "the check of the account backups did not run"
+        return r["ok"] is True, str(r["detail"])
+    except Exception: return False, "the check of the account backups did not run"
+
+
+def private_archive(read=0, path="/tmp/private_archive.json", now=None, hours=6):
+    """The private archive and its access token, as tools/archivewatch.py found them a moment ago. Silence is a failure.
+    read: when everything could last be read (archive_read in the last status file). Unreadable once is GitHub being busy,
+    for 6 hours it is a check that no longer checks. Returns (ok, detail, the new read time)."""
+    now = now or NOW; read = read or now
+    try:
+        r = json.load(open(path))
+        if now - r["at"] > 3600: return False, "the check of the private archive did not run", read
+        if not r["missed"]: read = now
+        if r["ok"] is True and now - read > hours * 3600:
+            return False, "not fully checked for %d hours, GitHub does not answer: %s" % ((now - read) / 3600, r["detail"]), read
+        return r["ok"] is True, str(r["detail"]), read
+    except Exception: return False, "the check of the private archive did not run", read
+
+
 checks, repairs = [], []
 
 
@@ -394,6 +420,16 @@ if TOKEN:
     if any(c["fix"] == "itempages" and not c["ok"] for c in checks) and not running("Item pages"):
         dispatch("itempages.yml", "rebuilt the item pages")
 
+# 4c2. The accounts backup (Dec 22 2026): its own small step lists the backup's file names with the pump's key
+_ab = accounts_backup()
+if _ab: check("Accounts backup", *_ab)
+
+# 4c3. The private archive and its token (Dec 22 2026): price updates stop without them
+try: _read = json.load(open(OUT)).get("archive_read")
+except Exception: _read = 0
+_ok, _detail, archive_read = private_archive(_read)
+check("Private archive", _ok, _detail)
+
 # 4d. QA outcome watch (Cycle 8, tools/qawatch.py), REPORT ONLY: report-only steps that failed inside a green run, and
 # QA schedules that stopped starting. Kept under "qa", never in "failing", so it sends no DM and repairs nothing.
 try:
@@ -421,7 +457,7 @@ beat = old.get("beat", 0)
 # nobody outside this job could tell "ran and found nothing new" from "did not run" for up to 6 hours.
 changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or NOW - beat > 55 * 60
 out = {"at": int(NOW), "ok": not failing, "failing": failing, "checks": checks, "repairs": repairs, "history": hist[-60:],
-       "beat": int(NOW) if changed else beat, "qa": qa}
+       "beat": int(NOW) if changed else beat, "qa": qa, "archive_read": int(archive_read)}
 json.dump(out, open(OUT, "w"), indent=1, ensure_ascii=False)
 if changed:
     open("/tmp/wd_changed", "w").write("1")

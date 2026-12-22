@@ -78,7 +78,9 @@ const fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
   // the fifth row by its item, found again at every step: the board redraws its rows when fresh prices land, and a
   // handle held across a redraw points at a removed row (Dec 20 2026, run 1776: "Element is not attached to the DOM")
   const name5 = await p.$eval("#rows tr[data-item]:nth-child(5)", (e) => e.dataset.item);
-  const tr = p.locator("#rows tr[data-item=" + JSON.stringify(name5) + "]").first(); await tr.scrollIntoViewIfNeeded();
+  const tr = p.locator("#rows tr[data-item=" + JSON.stringify(name5) + "]").first();
+  // the redraw can also land inside this one step (Dec 22 2026, run 50963423186): found again then, and only then
+  for (let k = 0; ; k++) { try { await tr.scrollIntoViewIfNeeded(); break; } catch (e) { if (k >= 4 || !/not attached to the DOM/.test(String(e))) throw e; } }
   const at = await pos();
   const t0 = Date.now(); await tr.click();
   await p.waitForFunction(() => document.body.classList.contains("sheet") || document.body.classList.contains("bigcard"), null, { timeout: 15000 }).catch(() => {});
