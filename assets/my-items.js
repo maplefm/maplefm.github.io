@@ -446,18 +446,23 @@
     }
     if ((m = /^(\d[\d,]*)\s*(?:x\s+|\u00d7\s*)?(sets?\s+(?:of\s+)?|of\s+)?(?=\D)(.+)$/i.exec(P.t)) && !/^\d+\s*%/.test(P.t) && !/^'s/.test(m[3])) { P.q = +m[1].replace(/,/g, ""); P.sets = /^set/i.test(m[2] || ""); P.t = m[3].trim(); }
     else if ((m = /^(\D.*?)\s*(?:[x\u00d7]\s*(\d[\d,]*)|\s(\d[\d,]*)\s*sets?)$/i.exec(P.t))) { P.q = +(m[2] || m[3]).replace(/,/g, ""); P.sets = !!m[3]; P.t = m[1].trim(); }
-    if (/[a-z]\d/i.test(P.t) && !H.search(P.t, 1).length) P.t = P.t.replace(/([a-z])(\d)/gi, "$1 $2");   // "gfa60"
+    if (/[a-z]\d/i.test(P.t) && !seek(P.t, 1).length) P.t = P.t.replace(/([a-z])(\d)/gi, "$1 $2");   // "gfa60"
     if (P.q == null && !P.x && (m = /^(\D*[a-z]\D*?)\s+(\d[\d,]*)$/i.exec(P.t))) {   // "tobi 2": how many, unless a name found has that number ("gfa 60")
-      var of = H.search(m[1], 60).map(function (r) { return r.n; }), nr = new RegExp("(^|\\D)" + m[2] + "(\\D|$)"); if (of.length && !of.some(function (n) { return nr.test(n) || nr.test(H.show(n)); })) { P.q = +m[2].replace(/,/g, ""); P.t = m[1].trim(); }
+      var of = seek(m[1], 60).map(function (r) { return r.n; }), nr = new RegExp("(^|\\D)" + m[2] + "(\\D|$)"); if (of.length && !of.some(function (n) { return nr.test(n) || nr.test(H.show(n)); })) { P.q = +m[2].replace(/,/g, ""); P.t = m[1].trim(); }
     }
     return P;
   }
-  function whole(t) { if (!/\d/.test(t)) return false; var l = t.toLowerCase(); return l.length > 3 && !/^\d+$/.test(l) && H.names().some(function (n) { n = n.toLowerCase(); return n === l || (/^\d/.test(l) && /[a-z]{2}/.test(l) && n.indexOf(l) === 0) || (l.length > 6 && n.indexOf(l) === 0 && /\d$/.test(l)); }); }
-  function look(P) { if (!/[a-z]/i.test(P.t)) return []; var L = H.search(P.t, 12); if (!L.length && / /.test(P.t) === false && /s$/i.test(P.t)) L = H.search(P.t.slice(0, -1), 12); if (!L.length && /s$/i.test(P.t)) L = H.search(P.t.replace(/s$/i, ""), 12); if (P.x && P.x.SLOTS !== undefined || (P.x && P.sq != null)) { var e = L.filter(function (r) { return isEq(r.n); }); if (e.length) L = e; } return L.slice(0, 6); }
+  // the site's own search, asked once for each thing typed
+  var FOUND = {}; function seek(t, max) { var k = max + "|" + t; if (!FOUND[k]) { var L = H.search(t, max); if (!H.ready()) return L; FOUND[k] = L; } return FOUND[k].slice(); }
+  // every item's name in small letters, kept for a long list; by: the item a full name stands for
+  var NAMES = null;
+  function names() { if (NAMES) return NAMES; var N = { all: [], by: {} }; H.names().forEach(function (n) { var k = n.toLowerCase(); N.all.push(k); N.by[H.show(n).toLowerCase()] = n; }); H.names().forEach(function (n) { N.by[n.toLowerCase()] = n; }); if (H.ready()) NAMES = N; return N; }
+  function whole(t) { if (!/\d/.test(t)) return false; var l = t.toLowerCase(); return l.length > 3 && !/^\d+$/.test(l) && names().all.some(function (n) { return n === l || (/^\d/.test(l) && /[a-z]{2}/.test(l) && n.indexOf(l) === 0) || (l.length > 6 && n.indexOf(l) === 0 && /\d$/.test(l)); }); }
+  function look(P) { if (!/[a-z]/i.test(P.t)) return []; var L = seek(P.t, 12); if (!L.length && / /.test(P.t) === false && /s$/i.test(P.t)) L = seek(P.t.slice(0, -1), 12); if (!L.length && /s$/i.test(P.t)) L = seek(P.t.replace(/s$/i, ""), 12); if (P.x && P.x.SLOTS !== undefined || (P.x && P.sq != null)) { var e = L.filter(function (r) { return isEq(r.n); }); if (e.length) L = e; } return L.slice(0, 6); }
   // sure only when it is the item's name, or the only item whose name has every word typed
-  function sure(L, P) { if (!L.length) return null; var t = P.t.toLowerCase(), f = L[0], nm = [f.n.toLowerCase(), H.show(f.n).toLowerCase()]; if (nm.indexOf(t) >= 0 || nm.indexOf(t.replace(/s$/, "")) >= 0) return f.n; var w = t.split(" "), has = function (r) { var a = " " + r.n.toLowerCase() + " " + H.show(r.n).toLowerCase(); return w.every(function (z) { return a.indexOf(" " + z) >= 0 || a.indexOf(" " + z.replace(/s$/, "")) >= 0; }); }, all = H.search(P.t, 30).filter(has); return all.length === 1 && all[0].n === f.n ? f.n : null; }
+  function sure(L, P) { if (!L.length) return null; var t = P.t.toLowerCase(), f = L[0], nm = [f.n.toLowerCase(), H.show(f.n).toLowerCase()]; if (nm.indexOf(t) >= 0 || nm.indexOf(t.replace(/s$/, "")) >= 0) return f.n; var w = t.split(" "), has = function (r) { var a = " " + r.n.toLowerCase() + " " + H.show(r.n).toLowerCase(); return w.every(function (z) { return a.indexOf(" " + z) >= 0 || a.indexOf(" " + z.replace(/s$/, "")) >= 0; }); }, all = seek(P.t, 30).filter(has); return all.length === 1 && all[0].n === f.n ? f.n : null; }
   // the one item a short name stands for ("gfa 60"); a guess at a misspelling is always the player's to pick
-  function only(L, P) { return sure(L, P) || (L.length === 1 && !P.x && L[0].score >= 450 && L[0].why !== "close match" && H.search(P.t, 30).length === 1 ? L[0].n : null); }
+  function only(L, P) { return sure(L, P) || (L.length === 1 && !P.x && L[0].score >= 450 && L[0].why !== "close match" && seek(P.t, 30).length === 1 ? L[0].n : null); }
   function qOf(n, P) { return P.q != null ? P.q : P.x && !isEq(n) && P.sq != null ? P.sq : 1; }
   function fill(box, P, on) {
     var L = P.t ? look(P) : []; box.innerHTML = L.map(function (r) { var n = r.n, eq = isEq(n), q = qOf(n, P), p = eq ? null : H.price(n), s = eq ? [P.x ? statText(n, P.x) : "", q > 1 ? num(q) + " of them" : ""].filter(Boolean).join(" · ") : q > 1 || isStar(n) ? qtyText(n, q) : ""; return '<button type="button" class="row" data-n="' + esc(n) + '">' + icon(n) + '<span class="n"><b>' + esc(H.show(n)) + "</b>" + (s ? '<span class="sm mut">' + s + "</span>" : "") + '</span><span class="v">' + (p && p.typ ? "<b>" + money(p.typ * q) + "</b>" : '<span class="sm mut">' + (eq ? "by stats" : "no price yet") + "</span>") + "</span></button>"; }).join("") || (P.t.length > 1 && /[a-z]/i.test(P.t) ? '<p class="mut pad">No item with that name.</p>' : "");
@@ -475,7 +480,7 @@
     if (eq || (P.amb && q > 1)) return itemSheet(o);   // "for 5k": each, or all of them? the form says each
     add(o); var i = $("#mi-q", ROOT); if (i) i.focus({ preventScroll: true });
   }
-  function clear() { var i = ROOT && $("#mi-q", ROOT); if (i) { i.value = ""; $("#mi-sugg", ROOT).hidden = true; } }
+  function clear() { clearTimeout(FT); var i = ROOT && $("#mi-q", ROOT); if (i) { i.value = ""; $("#mi-sugg", ROOT).hidden = true; } }
   function enter(box, P) { var L = look(P), n = only(L, P); if (n) choose(n, P); else if ($(".row", box)) $(".row", box).focus(); }
 
   // Several items typed or pasted at once: "11 steely, 5 gfa 60, 300 power elixir". Stats and a price after a comma stay
@@ -485,15 +490,24 @@
     var out = []; String(s || "").replace(/(\d),(?=\d{3}(?!\d))/g, "$1").split(/[,;\n]+/).forEach(function (t) {
       t = t.replace(/\s+/g, " ").replace(/^ ?(?:and |& |[-*\u2022] )/i, "").trim(); if (!t) return; if (out.length && MORE.test(t)) { out[out.length - 1] += " " + t; return; }
       if (/ (?:and|&) /i.test(t) && !look(parse(t)).length) t.split(/ (?:and|&) /i).forEach(function (u) { if (u.trim()) out.push(u.trim()); }); else out.push(t);
-    }); return out.slice(0, 60);
+    }); return out;
   }
-  function line(t) { var P = parse(t), L = look(P), n = only(L, P); return pickLine({ t: t, P: P, L: L }, n); }
+  // every item is read, however long the list; one that was read stays read while the rest is typed
+  var READ = {}, RW = "";
+  function line(t) {
+    var c = READ[t]; if (!c) { var P = parse(t), e = names().by[P.t.toLowerCase()], L = e ? [{ n: e }] : look(P); c = { P: P, L: L, n: e || only(L, P) }; if (H.ready()) READ[t] = c; }
+    return pickLine({ t: t, P: c.P, L: c.L }, c.n);
+  }
   function pickLine(r, n) { r.n = n; r.ask = n ? askQ(n, r.P) : ""; r.q = !n || r.ask ? null : qOf(n, r.P); r.x = n && isEq(n) ? r.P.x : null; r.sure = !!n && !r.ask && !isEq(n) && !(r.P.amb && r.q > 1); return r; }
   function needs(r) { return isEq(r.n) && (!r.x || H.gaps(r.n, r.x).length > 0); }
   function worth(r) { var p = r.n && !needs(r) ? H.price(r.n, r.x) : null; return p && p.typ && r.q > 0 ? p.typ * r.q : null; }
-  function lineEnd(r) { var v = worth(r); return '<span class="v">' + (v != null ? "<b>" + money(v) + "</b>" : '<span class="sm mut">' + (!r.n || !(r.q > 0) ? "" : needs(r) ? "needs stats" : "no price yet") + "</span>") + "</span>"; }
+  function lineEnd(r) { var v = worth(r); return '<span class="v">' + (v != null ? "<b>" + money(v) + "</b>" : '<span class="sm mut">' + (!r.n || !(r.q > 0) ? "" : needs(r) ? "" : "no price yet") + "</span>") + "</span>"; }
   function addAll(R) { clear(); ST.tab = "hold"; change(plural(R.length, "item") + " added", function (J) { R.forEach(function (r) { OPS.add(J, { n: r.n, q: r.q, p: r.P.p, x: r.x }); }); return J; }); }
-  function fillAll(box, T) {
+  // a long list is read a little at a time, so the page never stands still; Enter reads the rest at once
+  var FT = 0;
+  function fillAll(box, T, now) {
+    clearTimeout(FT); var s = performance.now(), k = 0; while (k < T.length && (now || performance.now() - s < 40)) line(T[k++]);
+    if (k < T.length) { box.innerHTML = '<p class="mut pad">Reading ' + num(k) + " of " + num(T.length) + "\u2026</p>"; box.hidden = false; FT = setTimeout(function () { if (document.contains(box)) fillAll(box, T); }, 0); return; }
     var R = T.map(line), ok = R.every(function (r) { return r.sure; }), show = R.length > 5 ? R.slice(0, 4) : R;
     box.innerHTML = show.map(function (r) { return '<div class="row">' + (r.n ? icon(r.n) : '<span class="m-ic"></span>') + '<span class="n"><b>' + esc(r.n ? H.show(r.n) : r.t) + "</b>" + '<span class="sm mut">' + (!r.n ? (r.L.length ? "Which one?" : "Not found") : r.ask ? "How many?" : isEq(r.n) ? statText(r.n, r.x) || "Needs its stats" : qtyText(r.n, r.q)) + "</span></span>" + lineEnd(r) + "</div>"; }).join("") + (R.length > show.length ? '<p class="mut pad">and ' + (R.length - show.length) + " more</p>" : "") + '<button type="button" class="btn pri wide" id="mi-all">' + (ok ? "Add " : "Check ") + plural(R.length, "item") + "</button>";
     icons(box); box.hidden = false; $("#mi-all", box).onclick = function () { if (ok) { addAll(R); var i = $("#mi-q", ROOT); if (i) i.focus({ preventScroll: true }); } else bagSheet(R.filter(function (r) { return !r.sure; }).concat(R.filter(function (r) { return r.sure; }))); };   // what needs an answer first
@@ -507,7 +521,7 @@
       box.innerHTML = '<div class="rows">' + R.map(function (r, i) {
         var nm = r.n ? H.show(r.n) : r.t, eq = r.n && isEq(r.n), more = r.P.p != null && r.n ? ' <span class="nw">Paid ' + money(r.P.p) + (r.q === 1 ? "" : " each") + "</span>" : "";
         return '<div class="row">' + (r.n ? icon(r.n) : "") + '<span class="n">' + (r.n ? "<b>" + esc(nm) + "</b>" : r.L.length ? '<label class="lab" for="mi-w' + i + '">Which “' + esc(r.t) + '”?</label><select id="mi-w' + i + '" data-w="' + i + '"><option value="">Choose</option>' + r.L.map(function (z) { return '<option value="' + esc(z.n) + '">' + esc(H.show(z.n)) + "</option>"; }).join("") + "</select>" : '<label class="lab" for="mi-t' + i + '">No item with this name</label><input type="text" id="mi-t' + i + '" data-t="' + i + '" value="' + esc(r.t) + '" autocomplete="off">') +
-          (!r.n ? "" : '<span class="sm mut">' + (eq ? (r.x ? statText(r.n, r.x) + " " : "") + '<button type="button" class="link" data-x="' + i + '" aria-label="' + (!r.x ? "Add its stats" : needs(r) ? "Finish its stats" : "Change") + ", " + esc(nm) + '">' + (!r.x ? "Add its stats" : needs(r) ? "Finish its stats" : "Change") + "</button>" + (r.q > 1 ? " " + num(r.q) + " like this" : "") : '<label class="rq">' + (isStar(r.n) ? "Sets " : "× ") + '<input type="text" inputmode="numeric" data-q="' + i + '" value="' + (r.q || "") + '" aria-label="How many ' + esc(nm) + '"></label>') + more + (r.ask ? '<span class="blk">' + esc(r.ask) + "</span>" : "") + "</span>") + "</span>" + lineEnd(r) + '<button type="button" class="m-x" data-rm="' + i + '" aria-label="Leave out ' + esc(nm) + '">×</button></div>';
+          (!r.n ? "" : (r.ask ? '<span class="sm askq blk">' + esc(r.ask) + "</span>" : "") + '<span class="sm mut">' + (eq ? (r.x ? statText(r.n, r.x) + " " : "") + '<button type="button" class="link" data-x="' + i + '" aria-label="' + (!r.x ? "Add its stats" : needs(r) ? "Finish its stats" : "Change") + ", " + esc(nm) + '">' + (!r.x ? "Add its stats" : needs(r) ? "Finish its stats" : "Change") + "</button>" + (r.q > 1 ? " " + num(r.q) + " like this" : "") : '<label class="rq">' + (isStar(r.n) ? "Sets " : "× ") + '<input type="text" inputmode="numeric" data-q="' + i + '" value="' + (r.q || "") + '" aria-label="How many ' + esc(nm) + '"></label>') + more + "</span>") + "</span>" + lineEnd(r) + '<button type="button" class="m-x" data-rm="' + i + '" aria-label="Leave out ' + esc(nm) + '">×</button></div>';
       }).join("") + "</div>"; icons(box); foot(); $(".err", el).hidden = true;
       $$("[data-rm]", box).forEach(function (b) { b.onclick = function () { R.splice(+b.dataset.rm, 1); list(); var n = $$("[data-rm]", box)[Math.min(+b.dataset.rm, R.length - 1)]; if (n) n.focus(); }; });
       $$("[data-q]", box).forEach(function (i) { i.onfocus = function () { i.select(); }; i.oninput = function () { var r = R[+i.dataset.q], v = readQ(i); r.q = v >= 1 && v <= 1e9 ? v : null; var c = i.closest(".row").querySelector(".v"); c.outerHTML = lineEnd(r); foot(); }; });
@@ -522,7 +536,8 @@
     };
     list();
   }
-  function suggest() { var T = parts($("#mi-q", ROOT).value), box = $("#mi-sugg", ROOT); hear(box); if (T.length > 1) return fillAll(box, T); var P = parse(T[0]); fill(box, P, function (n) { choose(n, P); }); }
+  function fresh() { if (RW !== H.world()) { RW = H.world(); READ = {}; FOUND = {}; NAMES = null; } }
+  function suggest() { clearTimeout(FT); fresh(); var T = parts($("#mi-q", ROOT).value), box = $("#mi-sugg", ROOT); hear(box); if (T.length > 1) return fillAll(box, T); var P = parse(T[0]); fill(box, P, function (n) { choose(n, P); }); }
 
   /* ---------- items hovered in the game (FM Watcher), as Sell my items had them ---------- */
   function gameSheet() {
@@ -539,7 +554,7 @@
   /* ---------- wiring ---------- */
   function act(a) { if (a === "game") gameSheet(); if (a === "graph") { ST.graph = ST.graph === "off" ? "on" : "off"; H.put("fm-items-graph", ST.graph); render(); var gb = $(".m-gb", ROOT); if (gb) gb.focus({ preventScroll: true }); } if (a === "unpriced") { var U = groups(), u = U.hold.concat(U.list).filter(function (g) { return g.v == null; }).sort(function (a, b) { return bare(b) - bare(a); })[0]; if (u) { ST.tab = u.st; openItem(u.k); } } if (a === "csv") H.csv(); if (a === "aside") asideSheet(); if (a === "dup") dupSheet(); if (a === "all") { ST.all[ST.tab] = 1; render(); } if (a === "view") { ST.view = ST.view === "grid" ? "list" : "grid"; H.put("fm-items-view", ST.view); render(); } }
   function wire() {
-    var q = $("#mi-q", ROOT), box = $("#mi-sugg", ROOT); live(); q.oninput = suggest; $(".bar", ROOT).onsubmit = function (e) { e.preventDefault(); var T = parts(q.value); if (T.length > 1) { fillAll(box, T); $("#mi-all", box).click(); } else enter(box, parse(T[0])); };
+    var q = $("#mi-q", ROOT), box = $("#mi-sugg", ROOT); live(); q.oninput = suggest; $(".bar", ROOT).onsubmit = function (e) { e.preventDefault(); fresh(); var T = parts(q.value); if (T.length > 1) { fillAll(box, T, 1); $("#mi-all", box).click(); } else enter(box, parse(T[0])); };
     q.onpaste = function (e) { var t = e.clipboardData && e.clipboardData.getData("text"); if (!t || !/\n/.test(t.trim())) return; e.preventDefault(); q.setRangeText(t.trim().replace(/\s*\n\s*/g, ", "), q.selectionStart, q.selectionEnd, "end"); suggest(); };   // a list copied from somewhere: one item a line
     q.onkeydown = function (e) { var f = $("#mi-all", box) || $(".row", box); if (e.key === "ArrowDown" && f) { e.preventDefault(); f.focus(); } if (e.key === "Escape") { clear(); } };
     $$("[data-act]", ROOT).forEach(function (b) { b.onclick = function () { act(b.dataset.act); }; });

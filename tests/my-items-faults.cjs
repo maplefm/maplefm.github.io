@@ -50,6 +50,8 @@ exports.FAULTS = [
   { n: "a download that stops leaves the page waiting", file: B, from: /setTimeout\(function\(\)\{\(!window\.FMItems\|\|!window\.FMItems\.on\)&&\(\w+=!0,\w+\(\)\)\},2e4\)/, to: "0" },
   { n: "the page is wider than the phone", file: C, from: ".mi .grid { display: grid;", to: ".mi .grid { min-width: 900px; display: grid;" },
   { part: "a", n: "a list typed at once saves only its first item", from: "R.forEach(function (r) { OPS.add(J,", to: "R.slice(0, 1).forEach(function (r) { OPS.add(J," },
+  { part: "a", n: "a long list is cut short without a word", from: "return out;\n  }\n  // every item", to: "return out.slice(0, 60);\n  }\n  // every item" },
+  { part: "a", n: "the page stands still while a long list is read", from: "(now || performance.now() - s < 40)", to: "true" },
   { part: "a", n: "an unclear name in a list is guessed", from: "n = only(L, P); return pickLine(", to: "n = only(L, P) || (L[0] && L[0].n); return pickLine(" },
   { part: "a", n: "stats after a comma are taken for another item", from: "out.length && MORE.test(t)", to: "false" },
   { part: "a", n: "a misspelled name is added without asking", from: 'L[0].score >= 450 && L[0].why !== "close match"', to: "true" },
