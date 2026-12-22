@@ -121,8 +121,21 @@ async function early(b, s) {
   const tab = (k) => p.evaluate((k) => document.getElementById("tab-" + k).click(), k); await tab("mega"); await p.waitForFunction(() => window.FMDEALS, null, { timeout: 10000 }); await tab("deals"); await p.waitForTimeout(150); await tab("mega");
   await p.waitForSelector("#mega-rows tr[data-item]", { timeout: 15000 }).catch(() => {}); ok(s, "switching deals tabs while the list still loads: no error, and the list comes", !p.errs.length && await p.locator("#mega-rows tr[data-item]").count() > 5, p.errs[0]); await c.close();
 }
+// what the list says while it loads, when it fails, when it is empty and when a refresh fails
+async function states(b, s) {
+  const p = await open(b, s), c = p.context(); let mode = "wait", real = null, asked = 0; const cors = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };
+  await c.route(/\/deals\/mega/, (r) => { asked++; if (mode === "wait") return new Promise(() => {}); if (mode === "fail") return r.fulfill({ status: 500, headers: cors, contentType: "application/json", body: "{}" }); if (mode === "none") return r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: '{"world":"Windia","deals":[]}' }); return r.fallback(); });
+  const see = () => p.evaluate(() => { const h = document.getElementById("mega-list"), v = (q) => { const e = h.querySelector(q); return !!(e && e.offsetHeight); }; return { t: h.innerText.replace(/\s+/g, " "), n: document.getElementById("count").textContent, sort: v(".dl-seg") || v("thead"), filter: v(".dl-fb"), again: v(".dl-again"), rows: h.querySelectorAll("tr[data-item]").length }; });
+  const fresh = async (m) => { mode = m; await load(p); await p.evaluate(() => document.getElementById("tab-mega").click()); await p.waitForSelector("#mega-list .dl-none", { state: "attached", timeout: 15000 }); await p.waitForTimeout(500); return see(); };
+  let v = await fresh("wait"); ok(s, "while it loads it says so, and never \"0 deals\"", /Loading/.test(v.t) && !v.n && !v.sort && !v.filter, v);
+  v = await fresh("none"); ok(s, "no deals: it says so, with nothing to sort or filter", /No Mega Deals in the last 24 hours/.test(v.t) && !v.sort && !v.filter && !v.again && /^0 deals/.test(v.n), v);
+  v = await fresh("fail"); ok(s, "a failed load says so, offers Try again and gives no count", /couldn't load/.test(v.t) && v.again && !v.n && !v.sort, v);
+  mode = "ok"; await p.locator("#mega-list .dl-again").click(); await p.waitForSelector("#mega-rows tr[data-item]", { timeout: 10000 }).catch(() => {}); v = await see(); ok(s, "Try again brings the deals back", v.rows > 5 && v.sort && v.filter && /deals available/.test(v.n), [v.rows, v.n]);
+  mode = "fail"; const was = v.rows, n0 = asked; await p.evaluate(() => { const real = Date.now; Date.now = () => real() + 6e4; document.getElementById("tab-prices").click(); document.getElementById("tab-mega").click(); }); await p.waitForTimeout(900); v = await see(); ok(s, "a refresh that fails keeps the deals already shown", asked > n0 && v.rows === was, [asked - n0, was, v.rows]);
+  await c.close();
+}
 (async () => {
-  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, honest, visitor, early].map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
+  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, honest, visitor, early, states].map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
   // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /deals-list/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);

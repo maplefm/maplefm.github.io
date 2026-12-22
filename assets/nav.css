@@ -242,7 +242,8 @@ a.lk.lk:hover,p.foot a:not([class]):hover{border-color:var(--accent,#6d3fd1);tex
   .fab:not([hidden]){position:static!important;display:block;margin:0 0 12px;text-align:center;box-shadow:none!important}
   .playbar{overflow:visible;gap:0}.playbar a{flex:1 1 auto;padding:8px 4px 9px;text-align:center;font-size:.84rem}.playbar .hsb{display:none!important}
 }
-@media (orientation:landscape) and (max-height:600px) and (max-width:1100px){
+/* from 480px wide: a phone keyboard that shrinks the page makes an upright phone look "landscape", and the bar must not jump to the side */
+@media (orientation:landscape) and (max-height:600px) and (min-width:480px) and (max-width:1100px){
   :root{--bbh:0px;--nbw:calc(80px + env(safe-area-inset-left,0px))}
   body{padding-left:var(--nbw)!important}body.sheet .side{left:var(--nbw)!important}body.sheet .nb{display:flex}
   .nb{top:0;right:auto;z-index:71;width:var(--nbw);height:auto;flex-direction:column;border-top:0;border-right:1px solid var(--line2,var(--line,#e6ddf6));padding:6px 5px 6px calc(5px + env(safe-area-inset-left,0px))}

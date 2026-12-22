@@ -3112,7 +3112,7 @@
 
   // ---------- Mega Deals tab (Dec 1 2026): the deals posted to #mega-deals in the last day, from the Worker
   // (/deals/mega, holders only), with whether each listing is still up on the board right now
-  var MEGA = null, MEGA_AT = 0, MEGA_ERR = "";
+  var MEGA = null, MEGA_AT = 0, MEGA_ERR = "", MEGA_AGAIN = false;
   function openMega() { state.tab = "mega"; try { history.replaceState(null, "", "#mega"); } catch (e) {} render(); }
   function loadMega(force) {
     if (!force && Date.now() - MEGA_AT < 3e4) return;
@@ -3120,10 +3120,12 @@
     fetch(ACCT + "/deals/mega" + (ALTW ? "?world=zenith" : ""), { credentials: "include" }).then(function (r) {
       return r.json().then(function (j) { return { st: r.status, j: j }; });
     }).then(function (x) {
-      MEGA = x.st === 200 ? (x.j.deals || []) : null;
-      MEGA_ERR = x.st === 401 ? "Sign in with Discord to see your Mega Deals here." : x.st === 403 ? "Mega Deals are for the Club and Mega Deals roles." : x.st === 200 ? "" : "Mega Deals couldn't load. Try again in a moment.";
+      // a passing server fault keeps the list that is there; only a lost sign-in or role empties it
+      MEGA = x.st === 200 ? (x.j.deals || []) : x.st === 401 || x.st === 403 ? null : MEGA;
+      MEGA_AGAIN = x.st !== 200 && x.st !== 401 && x.st !== 403;
+      MEGA_ERR = x.st === 401 ? "Sign in with Discord to see your Mega Deals here." : x.st === 403 ? "Mega Deals are for the Club and Mega Deals roles." : x.st === 200 ? "" : "Mega Deals couldn't load";
       if (state.tab === "mega") renderMega(true);
-    }).catch(function () { MEGA_ERR = "Mega Deals couldn't load. Try again in a moment."; if (state.tab === "mega") renderMega(true); });
+    }).catch(function () { MEGA_ERR = "Mega Deals couldn't load"; MEGA_AGAIN = true; if (state.tab === "mega") renderMega(true); });
   }
   function megaListing(d) {
     var i = D && D.byName[d.item]; if (!i) return null; var s = String(d.s || "").toLowerCase();
@@ -3155,7 +3157,7 @@
       roll: eq ? String(d.roll || "").replace(/\b(\d+) of (\d+) slots used\b/g, function (m, u, z) { return z - u + (z - u === 1 ? " slot left" : " slots left"); }) : "", s: l ? sname(l) : d.s, c: px.c, r: px.r, px: px, l: l };
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "e599a32a", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "0ae51825", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -3169,7 +3171,7 @@
         // that rests on asking prices alone is no reliable valuation, so those deals show no profit
         value: function (r) { return r.ask ? null : { cut: 0.05 }; }, fee: function () { return Math.max(0, Math.min(50, +loadLS("fm-fee", 0) || 0)); }, setFee: function (v) { saveLS("fm-fee", v); var f = $("pf-fee"); if (f) f.value = v; },
         roll: rollLoad, clearTools: function () { $("freset").click(); },
-        count: function (kind, n) { if (state.tab === (kind === "mega" ? "mega" : "deals")) $("count").textContent = fmt(n) + (n === 1 ? " deal" : " deals") + " available"; } });
+        count: function (kind, n) { if (state.tab === (kind === "mega" ? "mega" : "deals")) $("count").textContent = n == null ? "" : fmt(n) + (n === 1 ? " deal" : " deals") + " available"; } });
       return DL_ON = window.FMDEALS;
     }, function () { DL_P = null; return null; });
     return DL_P;
@@ -3184,7 +3186,7 @@
   function renderMega(fromLoad) {
     if (!fromLoad) loadMega();
     $("count").textContent = "";
-    dealsInto($("mega-list"), "mega", function () { return (MEGA || []).map(megaRow); }, { msg: MEGA_ERR ? [MEGA_ERR, ""] : MEGA ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
+    dealsInto($("mega-list"), "mega", function () { return (MEGA || []).map(megaRow); }, { unknown: !MEGA, msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
   }
   function bestRows(basel) {
     // a gap of a few mesos (arrows at 0.3 each) isn't a deal anyone would cross the market for
