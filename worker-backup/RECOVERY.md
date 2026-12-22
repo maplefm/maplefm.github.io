@@ -20,7 +20,7 @@ Cloudflare dashboard, R2, the site's private bucket, folder `accounts-backup/`:
 
 Before a server release that needs a backup right before it: download `last.json`, then `python3 tools/backupwatch.py --ready last.json`. It says READY only for a complete copy under 6 hours old. An incomplete one never counts.
 
-How long copies stay: every copy for 31 days, then the first of each week for half a year. The newest 8 always stay, and nothing is deleted while the newest copy is incomplete or much smaller than the one before. For its first 30 days a copy can't be deleted or changed, by a person or a program, as long as the bucket's lock rule on `accounts-backup/v1/` is there (R2, the bucket, Settings, Bucket lock rules). Whoever has full access to the Cloudflare account could remove the rule first.
+How long copies stay: every copy for 31 days, then one of each week for half a year: its first complete, undamaged one, if the week has any. The newest 8 always stay, and nothing is deleted while the newest copy is incomplete or much smaller than the one before. For its first 30 days a copy can't be deleted or changed, by a person or a program, as long as the bucket's lock rule on `accounts-backup/v1/` is there (R2, the bucket, Settings, Bucket lock rules). Whoever has full access to the Cloudflare account could remove the rule first.
 
 The watchdog looks at the same files from outside, about every hour, and sends the owner a Discord message. The line starts with **Accounts backup**.
 

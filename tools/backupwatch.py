@@ -43,10 +43,10 @@ def verdict(files, now):
 
 
 def last_good(files):
-    """When the newest copy that went well was made. Without one, when the backup first left any mark. None: never."""
+    """When the newest copy that went well was made. Without one, when the backup first left any mark of a run, whatever it says. None: never."""
     good = [k[len(ST):-len(".ok")] for k in files if k.startswith(ST) and k.endswith(".ok")]
     if good: return calendar.timegm(time.strptime(max(good)[:16], "%Y%m%dT%H%M%SZ"))
-    return min([when(f["at"]) for k, f in files.items() if k.startswith(ST) and ".failed-" in k], default=None)
+    return min([when(f["at"]) for k, f in files.items() if k.startswith(ST) and any(x in k for x in (".failed-", ".incomplete", ".review"))], default=None)
 
 
 def ready(last, now, hours=6):

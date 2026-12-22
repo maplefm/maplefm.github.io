@@ -56,11 +56,13 @@ async function lastGood(env, copies, accepted) {
 }
 
 async function tidy(env, files, copies, t) {
-  const old = toDelete(copies, t).slice(0, 8), have = new Set(copies);       // at most 8 a run: a wrong clock can't empty the store
+  const names = new Set(files.map((f) => f.key)), lacking = new Set(files.filter((f) => f.key.startsWith(STATUS) && f.key.includes(".left-")).map((f) => f.key.slice(STATUS.length).split(".")[0]));
+  const good = (id) => (names.has(STATUS + id + ".ok") || names.has(ACCEPT + id)) && !names.has(STATUS + id + ".damaged") && !lacking.has(id);
+  const old = toDelete(copies, t, good).slice(0, 8), have = new Set(copies);       // at most 8 a run: a wrong clock can't empty the store
   const drop = async (keys) => { for (const k of keys) await env.DATA.delete(k).catch(() => {}); };
   for (const id of old) await drop([V1 + id + "/manifest.json", ...files.filter((f) => f.key.startsWith(V1 + id + "/part-")).map((f) => f.key)]);
-  // parts of runs that never finished, and old markers
-  await drop(files.filter((f) => t - f.at > 32 * DAY && ((f.key.startsWith(V1) && !have.has(f.key.slice(V1.length).split("/")[0])) || f.key.startsWith(STATUS))).map((f) => f.key).slice(0, 200));
+  // parts of runs that never finished, and old markers. A stored copy keeps its markers: they say whether it is complete
+  await drop(files.filter((f) => t - f.at > 32 * DAY && ((f.key.startsWith(V1) && !have.has(f.key.slice(V1.length).split("/")[0])) || (f.key.startsWith(STATUS) && !have.has(f.key.slice(STATUS.length).split(".")[0])))).map((f) => f.key).slice(0, 200));
 }
 
 // Between copies: are the stored ones still there, whole and unchanged? A few each hour, all of them in turn.

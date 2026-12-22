@@ -15,7 +15,7 @@ A small Cloudflare Worker of its own. Every 6 hours it copies what players saved
 | Cloudflare down | No copy until it is back, then the next hour makes one |
 | A run fails | A marker says so and the next hour tries again |
 | Who notices | `tools/backupwatch.py` on GitHub, hourly, lists the file names. Late, damaged, much smaller, not covering something new, or silent: the watchdog reports it to the owner as for any other check |
-| How long copies stay | All for 31 days, then the first of each week for 26 weeks, always the newest 8. Nothing is deleted while the newest copy is under review |
+| How long copies stay | All for 31 days, then one of each week for 26 weeks (its first complete, undamaged one if there is any), always the newest 8. Nothing is deleted while the newest copy is incomplete or under review |
 | Rehearsals | Weekly on GitHub with made-up accounts (`backup-rehearsal` in smoke.yml). With the real key: the owner, `recovery-page` part 2, a few times a year |
 
 ## A copy
