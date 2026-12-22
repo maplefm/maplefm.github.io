@@ -9,7 +9,10 @@ facts about the token and the archive only:
              No date reported means no end date: such a token can still be revoked, so everything else here stays on.
   fresh      when the pump last saved the board's summary (every 3 to 9 minutes) and the second copy's report (every 1 to 2 h)
 
-  python3 tools/archivewatch.py OUT.json     writes {"at", "ok", "detail"} for tools/watchdog.py
+GitHub not answering, or too busy for us (its rate limits answer 403 as well as 429), says nothing about the token: that
+part is "missed", not failed. tools/watchdog.py turns red once something was missed for 6 hours on end.
+
+  python3 tools/archivewatch.py OUT.json     writes {"at", "ok", "detail", "missed"} for tools/watchdog.py
 
 The token is sent to api.github.com only. It is never printed or written, nor is anything GitHub answers beyond the times
 and yes/no facts above: watchdog.json and the job log are public. It changes nothing."""
@@ -29,12 +32,15 @@ def ago(s):
     return "%d min ago" % (s / 60) if s < 7200 else "%d hours ago" % (s / 3600)
 
 
-def verdict(ask, now):
-    """ask(path) -> (status, body, end-date header or None). Status 0: no answer. Returns (ok, detail)."""
+def verdict(ask, now, missed=None):
+    """ask(path) -> (status, body, end-date header or None). Status 0: no answer. Returns (ok, detail); what could not be
+    read goes into the list `missed`."""
+    missed = [] if missed is None else missed
     st, repo, ends = ask("")
     if st == 401: return False, "GitHub refuses the archive token: it ended, or was revoked. Price updates stop until it is replaced"
     if st in (403, 404): return False, "the archive token can no longer open the archive (status %d)" % st
-    if st != 200 or not isinstance(repo, dict): return True, "GitHub did not answer about the archive, checked again next run"
+    if 300 <= st < 400: return False, "the archive is no longer at its address (moved or renamed), so nothing here can be checked"
+    if st != 200 or not isinstance(repo, dict): missed.append("archive"); return True, "GitHub did not answer about the archive, checked again next run"
     bad, good = [], []
     if (repo.get("permissions") or {}).get("push") is not True: bad.append("the archive token can no longer save to the archive")
     if ends:
@@ -44,12 +50,20 @@ def verdict(ask, now):
     else: good.append("the token has no end date")
     for path, name, limit in (("data/summary.json", "last save", SAVE_H), ("data/r2-status.json", "last second copy", COPY_H)):
         st, c, _ = ask("/commits?sha=live&per_page=1&path=" + path)
-        if st != 200: good.append(name + " not read this time"); continue
+        if st != 200: missed.append(name); good.append(name + " not read this time"); continue
         try: age = now - when(c[0]["commit"]["committer"]["date"])
         except Exception: bad.append("no " + name + " found in the archive"); continue
         (bad if age > limit * 3600 else good).append(name + " " + ago(age))
     if bad: return False, "; ".join(bad)
     return True, ", ".join(good)
+
+
+def busy(e):
+    """A 403 that is GitHub's rate limit, not a refusal: no calls left, asked to wait, or said in words."""
+    if e.code != 403: return False
+    if e.headers.get("x-ratelimit-remaining") == "0" or e.headers.get("retry-after"): return True
+    try: return "rate limit" in e.read(4000).decode("utf-8", "replace").lower()
+    except Exception: return False
 
 
 def asker(token):
@@ -64,7 +78,7 @@ def asker(token):
                 r = op.open(req, timeout=20)
                 return r.status, json.loads(r.read().decode()), r.headers.get("github-authentication-token-expiration")
             except urllib.error.HTTPError as e:
-                if e.code < 500 and e.code != 429: return e.code, None, None
+                if e.code < 500 and e.code != 429 and not busy(e): return e.code, None, None
             except Exception: pass
             time.sleep(3 * (i + 1))
         return 0, None, None
@@ -73,8 +87,9 @@ def asker(token):
 
 def main(out):
     token = os.environ.get("ARCHIVE_TOKEN", "")
-    ok, detail = verdict(asker(token), time.time()) if token else (False, "the archive token is not set")
-    json.dump({"at": int(time.time()), "ok": ok, "detail": detail}, open(out, "w"))
+    missed = []
+    ok, detail = verdict(asker(token), time.time(), missed) if token else (False, "the archive token is not set")
+    json.dump({"at": int(time.time()), "ok": ok, "detail": detail, "missed": missed}, open(out, "w"))
     print("Private archive:", "ok" if ok else "BAD", "|", detail)
 
 
