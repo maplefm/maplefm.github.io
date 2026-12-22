@@ -55,6 +55,11 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .tiles.sm{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.tiles.sm .tile{padding:9px 12px;border-radius:10px}
 @media (max-width:560px){.tiles.sm{grid-template-columns:1fr 1fr}}
 .tile[hidden],.qarea[hidden]{display:none}
+/* all maps: one row a map, its level at the right edge, a tap anywhere opens it */
+.mlist{columns:3;column-gap:24px;margin:6px 0 18px}.mlist>*{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;padding:4px 6px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);break-inside:avoid;box-sizing:border-box}
+.mlist b{font:700 .90625rem/1.25 Inter,system-ui,sans-serif}.mlist small{flex:none;font-weight:600;color:var(--muted)}.mlist a:hover,.mlist a:focus-visible{background:var(--soft)}.mlist [hidden]{display:none}
+.mfind{display:flex;gap:10px;align-items:center;margin:12px 0}.mfind a{white-space:nowrap;flex:none}.mfind input{flex:1 1 auto;max-width:420px;min-width:0;font:600 1rem Inter,system-ui,sans-serif;padding:9px 12px;border:1px solid var(--field,var(--line2));border-radius:10px;background:var(--panel);color:var(--ink)}
+@media (max-width:1000px){.mlist{columns:2}}@media (max-width:640px){.mlist{columns:1}}
 
 /* rows as buttons (design D, Dec 3 2026): the whole row opens what it names, other buttons in the row still work */
 table.rows tr{position:relative}

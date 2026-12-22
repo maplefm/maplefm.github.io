@@ -75,6 +75,11 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .tiles.sm{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.tiles.sm .tile{padding:9px 12px;border-radius:10px}
 @media (max-width:560px){.tiles.sm{grid-template-columns:1fr 1fr}}
 .tile[hidden],.qarea[hidden]{display:none}
+/* all maps: one row a map, its level at the right edge, a tap anywhere opens it */
+.mlist{columns:3;column-gap:24px;margin:6px 0 18px}.mlist>*{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;padding:4px 6px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);break-inside:avoid;box-sizing:border-box}
+.mlist b{font:700 .90625rem/1.25 Inter,system-ui,sans-serif}.mlist small{flex:none;font-weight:600;color:var(--muted)}.mlist a:hover,.mlist a:focus-visible{background:var(--soft)}.mlist [hidden]{display:none}
+.mfind{display:flex;gap:10px;align-items:center;margin:12px 0}.mfind a{white-space:nowrap;flex:none}.mfind input{flex:1 1 auto;max-width:420px;min-width:0;font:600 1rem Inter,system-ui,sans-serif;padding:9px 12px;border:1px solid var(--field,var(--line2));border-radius:10px;background:var(--panel);color:var(--ink)}
+@media (max-width:1000px){.mlist{columns:2}}@media (max-width:640px){.mlist{columns:1}}
 
 /* rows as buttons (design D, Dec 3 2026): the whole row opens what it names, other buttons in the row still work */
 table.rows tr{position:relative}
@@ -122,6 +127,10 @@ GEAR = {"Warrior": (3.5, lambda L: 8 + 0.2 * L), "Magician": (1.2, lambda L: 10 
 # Monsters real players meet that spawn on no map in the game files, with where they come from in Nexon's own notes
 # (Dec 1 2026, site audit: Turkey and Moon Bunny had no page). Ultra Jr. Necki 1 is in the game files too,
 # but no source shows players meeting it, so it gets no page.
+# the find box on the list of all maps
+MAPFIND = """<script>(function(){var q=document.getElementById("mq"),none=document.getElementById("mnone");function go(){var v=q.value.trim().toLowerCase(),all=0;
+document.querySelectorAll(".mlist").forEach(function(l){var n=0;[].forEach.call(l.children,function(a){var ok=a.textContent.toLowerCase().indexOf(v)>-1;a.hidden=!ok;if(ok)n++});l.hidden=!n;l.previousElementSibling.hidden=!n;all+=n});none.hidden=all>0}
+q.addEventListener("input",go);if(q.value)go()})()</script>"""
 # the day a page in ONLY_WHERE last changed because of a game update, for its "Updated" line
 WHERE_SINCE = {"Darkwood": "2026-12-09"}
 ONLY_WHERE = {
@@ -872,10 +881,12 @@ def build(world, guide, summary, notes, out):
     for p, m in M.items(): regions.setdefault(m.get("region") or "Other", []).append(p)
     b = "<h1>MapleStory Classic maps</h1><p class=\"sub\">" + f"{len(M)} maps with minimaps, hidden portals, monsters and exits · updated {built_txt}</p>"
     hidc = sum(1 for m in M.values() for x in m["portals"] if x[1] == "hidden")
-    b += f"<p>Every map with its in-game minimap. {hidc} hidden portals marked. <a href=\"/map.html#train\">The route finder</a> gives the fastest way and the free way.</p>"
+    b += ('<p class="mfind"><input id="mq" type="search" placeholder="Find a map" aria-label="Find a map" autocomplete="off"> <a href="/map.html#route">Route finder</a></p>'
+          '<p class="note" id="mnone" hidden>No map by that name.</p>')
     for r in sorted(regions, key=lambda r: -len(regions[r])):
-        b += f"<h2>{E(r)} <small>{len(regions[r])}</small></h2><div class=\"tiles sm\">" + "".join(
-            f'<a class="tile" href="/map/{MSLUG[p]}/"><b>{E(p)}</b>{"<small>Lv " + str(M[p]["lv"][0]) + "+</small>" if M[p].get("lv") and M[p]["lv"][0] else ""}</a>' if p in MSLUG else f'<span class="tile"><b>{E(p)}</b></span>' for p in sorted(regions[r])) + "</div>"
+        b += f"<h2>{E(r)} <small>{len(regions[r])}</small></h2><div class=\"mlist\">" + "".join(
+            f'<a href="/map/{MSLUG[p]}/"><b>{E(p)}</b>{"<small>Lv " + str(M[p]["lv"][0]) + "+</small>" if M[p].get("lv") and M[p]["lv"][0] else ""}</a>' if p in MSLUG else f'<span><b>{E(p)}</b></span>' for p in sorted(regions[r])) + "</div>"
+    b += MAPFIND
     write(out, "maps", page("MapleStory Classic maps, hidden portals and monsters · Club FM", f"Every MapleStory Classic map: in-game minimaps, {hidc} hidden portals, monsters, NPCs and exits.", "/maps/", [("Maps", "/maps/")], b)); paths.append("/maps/")
 
     mons = sorted([n for n in MOB if n in BSLUG and not MOB[n].get("variant") and f"/monster/{BSLUG[n]}/" in paths], key=lambda n: (MOB[n]["lv"], n))

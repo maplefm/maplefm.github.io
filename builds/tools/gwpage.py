@@ -124,9 +124,9 @@ CSS = r"""
 .sk.off img{opacity:.5}.sk.off .nm,.sk.off .pt{color:var(--gw-mute)}.sk.off .bar{opacity:.5}.sk .nm{font-weight:700}.sk .bar{height:6px;border-radius:6px;background:var(--gw-line);margin-top:5px;overflow:hidden}.sk .bar i{display:block;height:100%;background:var(--gw-acc)}
 .sk .pt{font-weight:800;font-size:.90625rem;color:var(--gw-acc)}.sk small{color:var(--gw-mute);font-size:.75rem}
 .gneed{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.gneed span{font-size:.75rem;font-weight:800;letter-spacing:.03em;border-radius:999px;padding:3px 8px;background:var(--gw-soft);color:var(--gw-ink)}.gneed span em{font-style:normal;color:var(--gw-mute);margin-right:4px}
-.wpn{display:grid;grid-template-columns:60px 1fr;gap:12px;align-items:center}
-.wpn .slot{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;background:var(--gw-soft);border:1px solid var(--gw-line)}
-.wpn .slot{background:var(--slot,var(--gw-soft))}.wpn .slot img{width:32px;height:32px;object-fit:scale-down}.wpn b{font-size:1rem}.wpn b a{color:var(--gw-ink);text-decoration:none}.wpn b a.wl{font-weight:800}.wpn b a:hover{color:var(--gw-acc)}.wpn small{display:block;color:var(--gw-mute)}
+.wpn{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center}
+.wpn .slot{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;background:var(--gw-soft);border:1px solid var(--gw-line)}
+.wpn .slot{background:var(--slot,var(--gw-soft))}.wpn .slot img{width:34px;height:34px;object-fit:scale-down;zoom:2;image-rendering:pixelated}.wpn b{font-size:1rem}.wpn b a{color:var(--gw-ink);text-decoration:none}.wpn b a.wl{font-weight:800}.wpn b a:hover{color:var(--gw-acc)}.wpn small{display:block;color:var(--gw-mute)}
 .ways{margin-top:12px;display:grid;gap:7px}
 .way{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:var(--gw-soft);border:1px solid transparent;border-radius:10px;padding:8px 10px;color:var(--gw-ink)!important;text-decoration:none}
 a.way:hover{border-color:var(--gw-acc)}.way .tg{font-size:.75rem;font-weight:900;letter-spacing:.05em;border-radius:999px;padding:3px 8px;min-width:44px;text-align:center}
