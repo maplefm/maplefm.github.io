@@ -39,9 +39,15 @@
     var c = el("span", "fd-2"); c.appendChild(el("span", null, place(r) + " · " + ago(r.seen) + (r.q > 1 ? " · " + r.q + NB + "in" + NB + "stock" : ""))); var g = el("span", "good", under(r)); if (PHONE.matches) g.appendChild(el("span", "ty", " typical")); c.appendChild(g); t.appendChild(c); b.appendChild(t); return b;
   }
   function waiting(n) { var w = el("div", "fr-wait"); w.setAttribute("aria-hidden", "true"); while (n--) w.appendChild(el("i")); return w; }
-  var box = $("fdl"), strip = $("fstrip"), sig = "";
+  var box = $("fdl"), strip = $("fstrip"), sig = "wait";   // the page arrives with both places saying they are loading
+  function again() { drawDeals(); }
+  // the list's own files didn't arrive: say so and offer another try, never "Loading" for good
+  function noDeals() {
+    var h = PHONE.matches ? strip : box, p = el("p", "fr-load", "Deals didn't load. "); sig = "wait"; box.textContent = ""; strip.textContent = "";
+    p.appendChild(btn("fback", "Try again", function () { sig = ""; drawDeals(); asked = false; })); h.appendChild(p);
+  }
   function drawDeals(force) {
-    var L = deals(), ph = PHONE.matches; if (!L) { if (!sig || force) { sig = "wait"; box.textContent = ""; strip.textContent = ""; (ph ? strip : box).appendChild(waiting(ph ? 1 : 9)); } return; }
+    var L = deals(), ph = PHONE.matches; if (!L) { if (!sig || force) { sig = "wait"; box.textContent = ""; strip.textContent = ""; var h = ph ? strip : box; h.appendChild(el("p", "fr-load", ph ? "Loading the best deal" : "Loading deals")); h.appendChild(waiting(ph ? 1 : 9)); } return; }
     // drawn again only when something in it changed, so a pointer or a keyboard resting on a deal is left alone
     var s = [ph, innerHeight, innerWidth].concat(L.slice(0, 40).map(function (r) { return r.id + r.typ + ago(r.seen) + said(r); })).join("|"); if (s === sig && !force) return; sig = s;
     var was = document.activeElement, at = was && was.classList.contains("fd") ? was.dataset.item : ""; box.textContent = ""; strip.textContent = ""; strip.hidden = !L.length;
@@ -154,7 +160,7 @@
 
   // ---------- keeping up: the deals follow the data and the world, a moment after they change
   var last = null, lw = "", asked = false;
-  function tick() { var d = D(); if (!d || !d.snap) { if (F.world() !== lw) { lw = F.world(); drawDeals(true); } return; } if (!asked) { asked = true; F.deals().then(function (L) { DL = L; if (L) L._.refs().then(function () { drawDeals(); }); }); } if (d !== last || F.world() !== lw) { last = d; lw = F.world(); away(); drawDeals(); } }
+  function tick() { var d = D(); if (!d || !d.snap) { if (F.world() !== lw) { lw = F.world(); drawDeals(true); } return; } if (!asked) { asked = true; F.deals().then(function (L) { DL = L; if (L) L._.refs().then(again, again); else noDeals(); }); } if (d !== last || F.world() !== lw) { last = d; lw = F.world(); away(); drawDeals(); } }
   // scanning from this tab: the line that says so, and opens Stop, sits under the search box and never over the prices
   if ($("scanpill")) $("oldline").parentNode.insertBefore($("scanpill"), $("oldline"));
   // no new scans for half an hour: the page says how old its prices are, in words, on phones too

@@ -161,6 +161,7 @@ async function calm(b, s) {
 }
 async function desk(b) {
   const p = await open(b, "desk", { member: true }); ok("desk", "computers keep their own menu, no phone bar", await p.evaluate(() => { const e = document.querySelector(".nb"); return !e || !e.offsetHeight; }));
+  await p.waitForSelector("#fdl .fd");   // the deals come a moment after the first prices
   ok("desk", "at least ten prices show on a computer's first screen, under the search box and beside the best deals", ...await p.evaluate(() => { const n = [...document.querySelectorAll("#rows tr[data-item]")].filter((r) => { const b = r.getBoundingClientRect(); return b.height && b.bottom <= innerHeight; }).length, k = document.querySelector("#fdl .fd").getBoundingClientRect(), q = document.getElementById("q").getBoundingClientRect(); return [n >= 10 && k.height > 30 && k.left > q.right && k.bottom <= innerHeight && scrollY === 0, { rows: n }]; }));
   ok("desk", "every item's whole name shows on the board", ...await p.evaluate(() => { const cut = [...document.querySelectorAll("#rows .nm b, .rowg .nm b")].filter((e) => e.offsetHeight && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent); return [!cut.length, cut.slice(0, 4)]; }));
   // the owner's other half of the rule: on a computer nothing may lie over the listings either, far down the list as at its top

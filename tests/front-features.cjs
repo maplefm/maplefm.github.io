@@ -98,8 +98,17 @@ async function worlds(b, s) {
   const p = await open(b, s), price = () => p.evaluate(() => (fmD().byName["Steely Throwing Knives"] || {}).typ), w = await price(); await press(p, '[data-world="Zenith"]'); await p.waitForFunction((x) => window.fmD && fmD() && fmD().snap && (fmD().byName["Steely Throwing Knives"] || {}).typ !== x && document.querySelector("#rows tr[data-item]"), w, { timeout: 30000 }).catch(() => {});
   ok(s, "the other world has its own prices", await price() !== w); ok(s, "and the choice is kept", await p.evaluate(() => localStorage.getItem("fm-world")) === "Zenith" || /w=zenith/.test(p.url())); await p.context().close();
 }
+// the best deals come a moment after the first prices: until then their place says so in words, and filling it moves no price
+async function loading(b, s) {
+  const p = await open(b, s); await p.context().addInitScript(() => { const L = window.__L = []; const t = () => { const h = document.querySelector(innerWidth < 1000 ? "#fstrip" : "#fdl"), r = document.querySelector("#rows tr[data-item]"); if (h && r && r.offsetHeight > 20) L.push([(h.querySelector(".fr-load") || {}).innerText || "", !!h.querySelector(".fd"), Math.round(r.getBoundingClientRect().top)]); requestAnimationFrame(t); }; requestAnimationFrame(t); });
+  await go(p, ""); await p.waitForSelector(".fd"); await p.waitForTimeout(500); const L = await p.evaluate(() => window.__L), w = L.filter((x) => !x[1]), d = L.filter((x) => x[1]);
+  ok(s, "until the deals are in, their place says it is loading", w.length > 0 && w.every((x) => /^Loading/.test(x[0])), w.find((x) => !/^Loading/.test(x[0])) || w.length);
+  ok(s, "and no price moves when they arrive", d.length > 0 && w.length > 0 && Math.abs(d[0][2] - w[w.length - 1][2]) <= 1, [w[w.length - 1], d[0]]);
+  const no = (r) => r.abort(); await p.context().route(/\/assets\/deals\.js/, no); await go(p, ""); const h = s === "phone" ? "#fstrip" : "#fdl"; await p.waitForFunction((q) => /didn't load/.test(document.querySelector(q).innerText), h, { timeout: 15000 });
+  ok(s, "deals that can't load say so", true); await p.context().unroute(/\/assets\/deals\.js/, no); await press(p, h + " button"); await p.waitForSelector(h + " .fd", { timeout: 15000 }); ok(s, "and Try again brings them", true); await p.context().close();
+}
 (async () => {
-  const b = await pw[ENG].launch(), PARTS = { finding, choosing, places, links, watching, worlds }, only = (process.env.PART || Object.keys(PARTS).join()).split(",");
+  const b = await pw[ENG].launch(), PARTS = { finding, choosing, places, links, watching, worlds, loading }, only = (process.env.PART || Object.keys(PARTS).join()).split(",");
   for (const s of (process.argv[2] || "phone,desk").split(",")) for (const k of only) { try { await PARTS[k](b, s); } catch (e) { ok(s, k + " ran to its end", false, String(e.message).slice(0, 300)); } }
   await b.close(); console.log(bad ? bad + " of " + n + " FAILED" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
 })();
