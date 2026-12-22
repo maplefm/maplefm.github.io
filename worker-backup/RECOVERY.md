@@ -17,7 +17,7 @@ Cloudflare dashboard, R2, the site's private bucket, folder `accounts-backup/`:
 - `status/last.json`: when the last copy was made, its state, how many accounts. The state should be `ok` or `checked`, and the last copy under 7 hours old.
 - `v1/`: one folder per copy, named by its UTC time.
 
-How long copies stay: every copy for 31 days, then the first of each week for half a year. The newest 8 always stay. For its first 30 days nobody can delete or change a copy, the owner included.
+How long copies stay: every copy for 31 days, then the first of each week for half a year. The newest 8 always stay. For its first 30 days a copy can't be deleted or changed, by a person or a program, as long as the bucket's lock rule on `accounts-backup/v1/` is there (R2, the bucket, Settings, Bucket lock rules). Whoever has full access to the Cloudflare account could remove the rule first.
 
 The watchdog looks at the same files from outside, about every hour, and sends the owner a Discord message. The line starts with **Accounts backup**.
 
