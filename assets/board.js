@@ -2844,7 +2844,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (CL && CB) { var csp = el("span", "srcp"); csp.appendChild(el("span", "mz", short(CB.u))); csp.title = "Cheapest clean copy · " + CB.s + (where(CB) ? ", " + where(CB) : "") + ", " + ago(pubT(CB)); bc.appendChild(csp); var ct = el("small", "lgt", "Clean"); ct.title = "The cheapest clean copy up now. Scrolled and failed copies are in Where to buy."; bc.appendChild(ct); }
       else if (CL && i.buy) bc.appendChild(el("span", "srcp none", "No clean copy up"));
       else if (CL && i._cb === undefined && i.bestL) { var psp = el("span", "srcp"); psp.appendChild(el("span", "mz", "…")); bc.appendChild(psp); }
-      else if (i.bestL) { var sp = el("span", "srcp" + (i.deal >= 0.25 ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (i.deal >= 0.25) sp.appendChild(el("small", null, "−" + Math.round(i.deal * 100) + "%")); sp.title = i.bestL.s + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
+      else if (i.bestL) { var dl = i.deal >= 0.25 && !priceUnclear(i), sp = el("span", "srcp" + (dl ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (dl) sp.appendChild(el("small", null, "−" + Math.round(i.deal * 100) + "%")); sp.title = i.bestL.s + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
       else bc.appendChild(el("span", "srcp none", "Not on sale now"));
       tr.appendChild(bc);
       var trc = el("td", "c col-trend"); if (i.daily.length >= 3) trc.appendChild(spark(i.daily)); else trc.appendChild(el("span", "tfd", "Too few days")); tr.appendChild(trc);
@@ -3195,6 +3195,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       // the saved copy of the board that shows while the prices load has no listings to advise from. It was asked anyway:
       // the script stopped, and whoever came back to this page with items saved never got past the loading screen.
       else if (D.preview) { tr.appendChild(nameCell(i)); tr.appendChild(el("td", null, fmt(s.q))); var lt = el("td", "why", "Loading the latest prices…"); lt.colSpan = 5; tr.appendChild(lt); }
+      // an unclear arrow price (CF-043) gives no selling price: no fast, quick or patient figure and no total (owner, v06 section 6)
+      else if (priceUnclear(i)) { tr.appendChild(nameCell(i)); tr.appendChild(el("td", null, fmt(s.q))); var uc = el("td", "why", "Price unclear: recent sales may mix singles and bundles, so there's no safe selling price. Check Where to buy."); uc.colSpan = 5; tr.appendChild(uc); }
       else {
         var a = advice(i), vp = vendor(i.item), fast = Math.max(nice(i.typ * (1 - FASTPCT / 100)), vp);
         var nc = nameCell(i);
@@ -3207,7 +3209,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       }
       rm.addEventListener("click", function (e) { e.stopPropagation(); if (s.g) { HIDE[gameKey(s.g)] = Math.max(s.g.t || 0, Math.floor(Date.now() / 1000)); saveLS("fm-sell-hide", HIDE); } else { SELL.splice(s.k, 1); saveSell(); } render(); }); 
       tb.appendChild(tr);
-      if (i && !D.preview) {
+      if (i && !D.preview && !priceUnclear(i)) {
         var ad = advice(i), why = ad.why;
         why += "; sell fast at " + FASTPCT + "% under typical " + M(i.typ) + (ad.low && ad.low < i.typ * (1 - FASTPCT / 100) ? " (someone is listed cheaper, at " + M(ad.low) + ")" : "");
         why += "; patient price " + M(ad.patient) + (ad.bid ? "; a buyer offered " + M(ad.bid) + " in chat" : "");
@@ -3305,7 +3307,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function renderDeals() {
     var basel = visible(); renderChips(basel);
     // a gap of a few mesos (arrows at 0.3 each) isn't a deal anyone would cross the market for
-    var list = basel.filter(function (i) { return inCat(i) && i.n >= MIN && i.deal >= 0.15 && (i.equip ? i.rd && i.rd.length : i.bestL && i.typ - i.best >= 100); })
+    var list = basel.filter(function (i) { return inCat(i) && i.n >= MIN && i.deal >= 0.15 && !priceUnclear(i) && (i.equip ? i.rd && i.rd.length : i.bestL && i.typ - i.best >= 100); })
       .map(function (i) { if (i.equip) { var d = i.rd[0]; return { i: i, item: i.item, pct: d.off, u: d.p, typ: d.typ, gap: d.typ - d.p, s: d.s, t: d.t, l: d.l, roll: d }; } return { i: i, item: i.item, pct: i.deal, u: i.best, typ: i.typ, gap: i.typ - i.best, s: i.bestL.s, t: i.bestL.t }; });
     var k = state.dK, dir = state.dDir;
     list.sort(function (a, b) { var x = a[k], y = b[k]; if (typeof x === "string") return dir * x.localeCompare(y) || b.pct - a.pct; return dir * (x - y) || a.item.localeCompare(b.item); });
@@ -5967,8 +5969,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       // the three numbers (the owner OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
       // price under which it is a good buy. Items still on the old typical keep that one number.
       if (unclear) {
-        hstat("Sells for", el("span", "hnone", "Unclear"), "unclear", "Arrows sell one at a time and in bundles of up to 1,000, and most sales don't say how many were in them, so the recent prices can't be turned into one figure.");
-        hnote("sold singly and in bundles");
+        hstat("Sells for", el("span", "hnone", "Unclear"), "unclear", "Recent sales range from about the price of one arrow to the price of a bundle, and most don't say how many were sold, so they may mix singles and bundles and can't be turned into one figure.");
+        hnote("may mix singles and bundles");
       } else if (i.v2 && i.v2.live && i.typ) {
         hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
         if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");

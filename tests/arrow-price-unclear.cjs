@@ -1,6 +1,7 @@
 // Arrows on the item card (owner decision CF-043, Dec 22 2026). Arrows sell one at a time and in bundles, and most sales
 // carry no count, so when the last 7 days' prices (3 or more) don't agree (top tenth 10x or more the bottom tenth), the
-// card says "Unclear" instead of a Sells for figure. Runs the board's own priceUnclear() on made-up sales.
+// card says "Unclear" instead of a Sells for figure, and no deal, buying threshold or selling price is offered for it
+// (owner v06 section 6). Runs the board's own priceUnclear() on made-up sales.
 //   node tests/arrow-price-unclear.cjs [path/to/board.js]
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const src = fs.readFileSync(process.argv[2] || path.join(__dirname, "..", "assets", "board.js"), "utf8");
@@ -10,7 +11,11 @@ const done = () => { console.log(`\n${checks - fails.length}/${checks} passed`);
 const a = src.indexOf("var ARROWS = {"), b = src.indexOf("function priceV2(");
 ok(a > 0 && b > a, "board.js has the arrow rule (priceUnclear)");
 if (!(a > 0 && b > a)) done();
-ok(/if \(unclear\) \{\s*hstat\("Sells for", el\("span", "hnone", "Unclear"\)[\s\S]{0,300}hnote\("sold singly and in bundles"\)/.test(src), "the card shows Unclear, with \"sold singly and in bundles\" under it, instead of Sells for");
+ok(/if \(unclear\) \{\s*hstat\("Sells for", el\("span", "hnone", "Unclear"\)[\s\S]{0,400}hnote\("may mix singles and bundles"\)/.test(src), "the card shows Unclear, with \"may mix singles and bundles\" (a possibility, not a fact)");
+ok(!/sold singly and in bundles|Arrows sell one at a time and in bundles/.test(src), "no wording claims the bundles are proven");
+ok(/var dl = i\.deal >= 0\.25 && !priceUnclear\(i\)/.test(src), "search results show no deal mark on an unclear arrow");
+ok(/i\.deal >= 0\.15 && !priceUnclear\(i\) && \(i\.equip/.test(src), "Best Deals leaves out unclear arrows (no buying threshold)");
+ok(/else if \(priceUnclear\(i\)\) \{ tr\.appendChild\(nameCell\(i\)\);[\s\S]{0,200}no safe selling price/.test(src) && /if \(i && !D\.preview && !priceUnclear\(i\)\) \{/.test(src), "Sell my items gives no selling price for an unclear arrow");
 ok(/\} else if \(i\.v2 && i\.v2\.live && i\.typ\) \{/.test(src), "List at and Good buy under only show when the price is clear");
 ok(/if \(unclear && !cw\) hnote\("single or bundle\?"\)/.test(src), "Cheapest now says \"single or bundle?\" on an unclear arrow");
 ok(/if \(priceUnclear\(i\) && !i\.equip\) hs\.lastChild\.insertBefore\(el\("small", "hnote", "single or bundle\?"\)/.test(src), "Last sold says \"single or bundle?\" on an unclear arrow");
