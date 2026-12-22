@@ -11,6 +11,7 @@
 
 /* header: name, who it is for, and the standard stats in one line */
 .b2-hd { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: center; padding: 4px 2px 10px; }
+.b2-hd > :only-child { grid-column: 1 / -1; }   /* no picture anywhere: the words take the row, not the picture's 52 px */
 .b2-ic { width: 52px; height: 52px; object-fit: contain; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); padding: 6px; }
 .b2-hd h2 { margin: 0; font-family: var(--display); font-size: 1.32rem; font-weight: 700; line-height: 1.1; }
 .b2-meta { color: var(--muted); font-size: .8rem; font-weight: 600; margin-top: 2px; }
@@ -128,3 +129,6 @@
 :root[data-theme="dark"] .b2-seg button.on, :root[data-theme="dark"] .b2-done, :root[data-theme="dark"] .b2-fbtn b { color: #160c2e !important; }
 
 .b2-ign { font-weight: 600; }
+
+/* the board's report button at the end of each listing (Dec 22 2026) */
+.b2-shop:has(> .b2-rep) { grid-template-columns: 76px minmax(0, 1fr) auto auto; } .b2-phone .b2-shop:has(> .b2-rep) { grid-template-columns: 58px minmax(0, 1fr) auto auto; }

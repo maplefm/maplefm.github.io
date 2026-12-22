@@ -1,4 +1,4 @@
-// The Sold? button does what it says (Dec 22 2026, owner's report from Steely Throwing Knives).
+// The Report sold button does what it says (Dec 22 2026, owner's report from Steely Throwing Knives).
 //
 // What was wrong on main 9159b17a1: the button turned into "✓ Sold" before the server answered and stayed that way when
 // the report failed; the row kept "Likely still up" beside it; Cheapest now stayed on the listing just reported; other
@@ -16,11 +16,11 @@ const GONE = "https://api.maplefm.gg/public/gone", FAST = "https://api.maplefm.g
 
 async function open(b, item, o = {}) {
   const c = await b.newContext(Object.assign({}, DEV, { serviceWorkers: "block" }));
-  c.reports = 0; c.gone = o.gone || { need: 3, items: {} }; c.answer = o.answer || ((r) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: '{"ok":true,"n":1}' }));
+  c.reports = 0; c.sent = []; c.gone = o.gone || { need: 3, items: {} }; c.answer = o.answer || ((r) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: '{"ok":true,"n":1}' }));
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { let f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (f.endsWith(path.sep)) f += "index.html"; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: MIME[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
   await FX.use(c, { override: { [GONE]: () => c.gone, [FAST]: (had) => { const j = JSON.parse(had || '{"docs":[]}'); return c.fast ? { at: j.at, docs: [c.fast] } : { at: j.at, docs: [] }; } } });
   await c.route(/\/data\/(live\.)?(sig|live)(\?|$)/, (r) => r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }));   // a slow run lasts past the page's next look for newer prices: there are none here
-  await c.route(/^https:\/\/api\.maplefm\.gg\/gone$/, (r) => { c.reports++; return c.answer(r); });
+  await c.route(/^https:\/\/api\.maplefm\.gg\/gone$/, (r) => { c.reports++; c.sent.push(JSON.parse(r.request().postData())); return c.answer(r); });
   const p = await c.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message)); p.ctx = c;
   await p.goto("https://maplefm.gg/" + (item ? "#item=" + encodeURIComponent(item) : ""), { waitUntil: "domcontentloaded" }); await up(p, item); return p;
 }
@@ -30,9 +30,11 @@ const see = (p, item) => p.evaluate((n) => {
   return { rows, tab: +((/([\d,]+)/.exec((document.querySelector(".ltab") || {}).innerText || "") || [0, "0"])[1].replace(/,/g, "")), best: i.best, bestS: i.bestL && i.bestL.s, typ: i.typ, sales: i.sales.length, txt: document.querySelector("#side").innerText };
 }, item);
 const honest = (z) => !/undefined|NaN/.test(z.txt);
-// How a reported row should look (leave the list, or say so) is the owner's design choice, not made yet (Dec 22 2026):
-// until then the contradiction is printed as known and does not fail the run. Make it a check with the chosen design.
-const known = (z) => { if (z.rows.some((r) => r.on && /likely still up/i.test(r.t))) console.log("known " + WHO + " the reported row still says \"Likely still up\" beside its check mark (waits for the design choice)"); };
+// the approved design (owner, Dec 22 2026, option 1): a reported listing leaves the list at once, so no row can say both
+const gone1 = (z, a) => !z.rows.some((r) => r.on) && z.rows.length <= a.rows.length;
+// the confirmation: its words, its button, whether it lies over the card, and whether it follows the theme
+const bar = (p) => p.evaluate(() => { const e = document.getElementById("sbar"); if (!e) return null; const r = e.getBoundingClientRect(), s = document.getElementById("side").getBoundingClientRect(), lum = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).slice(0, 3).reduce((a, v) => a + +v, 0) / 3, b = e.querySelector("button"); return { t: e.querySelector("span").innerText, b: b && b.innerText, over: s.bottom > r.top + .5, h: Math.round(r.height), on: r.bottom <= innerHeight + .5, dark: lum < 90, bh: b ? Math.round(b.getBoundingClientRect().height) : 0 }; });
+const press = async (p, w = 700) => { await p.locator("#sbar button").click(); await p.waitForTimeout(w); };
 
 (async () => {
   const b = await pw[process.env.ENGINE || "chromium"].launch();
@@ -53,7 +55,7 @@ const known = (z) => { if (z.rows.some((r) => r.on && /likely still up/i.test(r.
   tasks.push(async () => {
     const p = await open(b, item), a = await see(p, item); await p.locator(".lbuy .li.cheap .soldbtn").first().click(); await p.waitForTimeout(900); const z = await see(p, item);
     ok("a report the server took moves Cheapest now to the next listing", z.best > a.best || z.bestS !== a.bestS, `${a.bestS} ${a.best} -> ${z.bestS} ${z.best}`);
-    known(z); ok("no broken words on the reported row", honest(z), z.rows.filter((r) => r.on).map((r) => r.t).join("; "));
+    ok("the reported listing leaves the list, so nothing says sold and still up", gone1(z, a) && !z.rows.some((r) => r.s === a.bestS && r.pr === a.rows.find((x) => x.cheap).pr)); ok("no broken words on the reported row", honest(z), z.rows.filter((r) => r.on).map((r) => r.t).join("; "));
     ok("the Where to buy count drops by one", z.tab === a.tab - 1, a.tab + " -> " + z.tab);
     ok("one report is never a sale: typical price and sales stay", z.typ === a.typ && z.sales === a.sales, `${a.typ}/${a.sales} -> ${z.typ}/${z.sales}`);
     ok("one press sends one report", p.ctx.reports === 1, p.ctx.reports + " sent");
@@ -85,6 +87,52 @@ const known = (z) => { if (z.rows.some((r) => r.on && /likely still up/i.test(r.
     const three = await open(b, item, { gone: { need: 3, items: { [k]: [3, now] } } }), h = await see(three, item); ok("three reports: gone from Where to buy and Cheapest now, no sale made up", h.bestS !== a.bestS && h.tab === a.tab - 1 && h.typ === a.typ && h.sales === a.sales, JSON.stringify([h.bestS, h.tab, h.typ, h.sales])); await three.context().close();
     const old = await open(b, item, { gone: { need: 3, items: { [k]: [3, now - 6 * 864e5] } } }), o = await see(old, item); ok("reports older than the last scan of it don't count", o.best === a.best && o.tab === a.tab, JSON.stringify([o.best, o.tab])); await old.context().close();
   });
-  const run = async () => { while (tasks.length) await tasks.shift()(); }; await Promise.all([run(), run(), run()]);
+  // 6. the confirmation, Undo and the way back, on today's server and on one that can take a report back (v 2)
+  tasks.push(async () => {
+    const p = await open(b, item), a = await see(p, item), mine = () => p.evaluate(() => JSON.stringify(["fm-trades", "fm-sell", "fm-pos"].map((k) => localStorage.getItem(k)))), m0 = await mine(); await p.emulateMedia({ colorScheme: "dark" }); await p.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+    await p.locator(".lbuy .li.cheap .soldbtn").first().click(); await p.waitForTimeout(900); const c = await bar(p), z = await see(p, item);
+    ok("a small confirmation with Undo, in the page's own colours, covering no listing", c && /^Reported sold\. Cheapest is now /.test(c.t) && c.b === "Undo" && !c.over && c.on && c.dark && c.h <= 64 && c.bh >= 40, JSON.stringify(c));
+    ok("your own trades and items are not touched by a report", await mine() === m0);
+    await press(p); const u = await see(p, item), d = await bar(p); ok("Undo puts the listing, the count and Cheapest now back", u.best === a.best && u.bestS === a.bestS && u.tab === a.tab && z.tab === a.tab - 1, JSON.stringify([a.tab, z.tab, u.tab]));
+    ok("today's server can't take a report back, and the page says so", p.ctx.reports === 1 && /expires within 2 days/.test(d.t), JSON.stringify(d));
+    await p.reload({ waitUntil: "domcontentloaded" }); await up(p, item); ok("an undo survives a reload", (await see(p, item)).tab === a.tab); await p.locator(".lbuy .li.cheap .soldbtn").first().click(); await p.waitForTimeout(900); ok("and the listing can be reported again", (await see(p, item)).tab === a.tab - 1);
+    await p.reload({ waitUntil: "domcontentloaded" }); await up(p, item); const box = p.locator(".mineb"); ok("later, the card still lists what you reported", /You reported 1 sold/.test(await box.innerText())); await box.click(); await p.waitForTimeout(300); await p.locator(".miner button").click(); await p.waitForTimeout(700); const w = await see(p, item); ok("Put back restores it", w.tab === a.tab && w.best === a.best && !(await p.locator(".mineb").count())); await p.context().close();
+  });
+  tasks.push(async () => {
+    const p = await open(b, item, { gone: { v: 2, need: 3, items: {} } }), a = await see(p, item); await p.locator(".lbuy .li.cheap .soldbtn").first().click(); await p.waitForTimeout(800); await press(p); const s1 = p.ctx.sent, d = await bar(p);
+    ok("a newer server is told the report is taken back", s1.length === 2 && s1[0].n === 1 && !s1[0].undo && s1[1].undo === true && s1[1].n === 0 && s1[1].k === s1[0].k && d.t === "Back on your list.", JSON.stringify([s1, d]));
+    await p.locator(".lbuy .li.cheap .soldbtn").first().click(); await p.waitForTimeout(800); p.ctx.answer = (r) => r.fulfill({ status: 500, headers: cors, body: "{}" }); await press(p); const e = await bar(p), z = await see(p, item); ok("an undo the server refuses is said, not hidden", /wasn't taken back/.test(e.t) && e.b === "Retry" && z.tab === a.tab, JSON.stringify(e));
+    p.ctx.answer = (r) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: '{"ok":true,"n":0}' }); await press(p); ok("and Retry finishes it", (await bar(p)).t === "Back on your list."); await p.context().close();
+  });
+  // 7. two quick taps, and a board that redraws while the report is on its way
+  tasks.push(async () => {
+    let let_go; const hold = new Promise((f) => { let_go = f; }), p = await open(b, item, { answer: async (r) => { await hold; return r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: '{"ok":true,"n":1}' }); } }), a = await see(p, item);
+    await p.evaluate(() => { const q = document.querySelector(".lbuy .li.cheap .soldbtn"); q.click(); q.click(); document.querySelector(".lbuy .li.cheap .soldbtn").click(); }); await p.waitForTimeout(400); await p.evaluate(() => { const e = document.querySelector(".lsortm select"); e.value = "price"; e.dispatchEvent(new Event("change")); }); await p.waitForTimeout(300);
+    const w = await p.evaluate(() => { const q = [...document.querySelectorAll(".lbuy .soldbtn")].filter((x) => x.disabled); return [q.length, q[0] && q[0].innerText]; }), z = await see(p, item); ok("three quick taps send one report, and nothing is confirmed before the answer", p.ctx.reports === 1 && w[0] === 1 && /Sending/.test(w[1]) && z.tab === a.tab && !(await bar(p)), JSON.stringify([p.ctx.reports, w, z.tab]));
+    let_go(); await p.waitForTimeout(900); ok("then it leaves the list once", (await see(p, item)).tab === a.tab - 1 && p.ctx.reports === 1); await p.context().close();
+  });
+  // 8. a server that never answers
+  tasks.push(async () => {
+    const p = await open(b, item, { answer: () => new Promise(() => {}) }), a = await see(p, item); await p.locator(".lbuy .li.cheap .soldbtn").first().click(); await p.waitForFunction(() => document.getElementById("sbar"), null, { timeout: 20000 }).catch(() => {}); const c = await bar(p), z = await see(p, item);
+    ok("no answer in 12 seconds: said plainly, the listing stays, Retry offered", c && /No answer/.test(c.t) && c.b === "Retry" && z.tab === a.tab && await p.locator(".lbuy .soldbtn.bad").count() === 1, JSON.stringify([c, z.tab, a.tab])); await p.context().close();
+  });
+  // 9. the same browser with two tabs open
+  tasks.push(async () => {
+    const p = await open(b, item), a = await see(p, item), q = await p.ctx.newPage(); await q.goto("https://maplefm.gg/#item=" + encodeURIComponent(item), { waitUntil: "domcontentloaded" }); await up(q, item); await p.locator(".lbuy .li.cheap .soldbtn").first().click(); await p.waitForTimeout(1200);
+    ok("a second tab drops the listing too", (await see(q, item)).tab === a.tab - 1); await press(p, 1200); ok("and takes the undo", (await see(q, item)).tab === a.tab); await p.context().close();
+  });
+  // 10. a newer server says how many identical copies each player means, and when
+  tasks.push(async () => {
+    const p = await open(b, twin), a = await see(p, twin), now = await p.evaluate(() => Date.now()), k = (a.bestS + "|" + twin + "|" + a.best).toLowerCase(), left = (g) => g.evaluate(({ n, s, u }) => fmD().byName[n].buy.filter((x) => x.s === s && x.u === u && x.st !== "sold" && x.st !== "gone").length, { n: twin, s: a.bestS, u: a.best }), all = await left(p); await p.context().close();
+    const three = async (v) => { const q = await open(b, twin, { gone: { v: 2, need: 3, items: { [k]: [v.length, Math.min(...v.map((x) => x[0])), v] } } }); const r = await left(q); await q.context().close(); return r; };
+    ok("three players each reporting one of " + all + " identical copies take off one", all > 1 && await three([[now, 1], [now, 1], [now, 1]]) === all - 1); ok("three reporting all of them take off all", await three([[now, all], [now, all], [now, all]]) === 0);
+    ok("a report from before the last scan doesn't add to newer ones", await three([[now - 6 * 864e5, 1], [now, 1], [now, 1]]) === all); });
+  // 11. equipment listings, in the equipment card
+  tasks.push(async () => {
+    const p = await open(b, "", {}), name = await p.evaluate(() => { const i = fmD().list.find((i) => i.equip && i.buy && i.buy.filter((x) => x.st === "up" && x.x).length > 3); return i.item; }); await p.evaluate((n) => { location.hash = "item=" + encodeURIComponent(n); }, name); await p.waitForSelector(".eqb1 .b2-rep .soldbtn", { timeout: 30000 }); await p.waitForTimeout(500);
+    const cnt = () => p.evaluate(() => [+(/\d+/.exec(document.querySelector(".b2-count").innerText) || [0])[0], Math.round(document.getElementById("side").scrollTop)]); await p.evaluate(() => document.querySelector(".b2-rep .soldbtn").scrollIntoView({ block: "center" })); await p.waitForTimeout(200); const a = await cnt(); await p.locator(".b2-rep .soldbtn").first().click(); await p.waitForTimeout(1000); const z = await cnt(), c = await bar(p);
+    ok("an equipment listing can be reported: it leaves, the count drops, the page stays put", z[0] === a[0] - 1 && Math.abs(z[1] - a[1]) < 60 && c && c.b === "Undo" && !c.over, JSON.stringify([name, a, z, c])); await press(p); ok("and Undo brings it back", (await cnt())[0] === a[0]); ok("no script errors on equipment", !p.errs.length, p.errs[0]); await p.context().close();
+  });
+  const run = async () => { while (tasks.length) await tasks.shift()(); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); const bad = log.filter((x) => !x).length; console.log(bad ? bad + " of " + log.length + " failed" : "all " + log.length + " passed"); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log("FAIL crashed: " + e.message); process.exit(1); });

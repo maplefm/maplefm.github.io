@@ -65,7 +65,7 @@
       // they were seen, so nothing here merges copies. The board already folds repeat sightings of one copy together.
       var left = x.SLOTS === undefined ? null : x.SLOTS;
       var c = { id: copies.length, kind: kind, u: l.u, t: l.t, stats: stats, left: left, ch: l.c || null, room: l.r ? String(l.r).replace(/^FM(\d)/, "FM $1") : null,
-        shop: l.sh || null, seller: l.s, fresh: l.st === "up", fake: !!l.fake,
+        shop: l.sh || null, seller: l.s, fresh: l.st === "up", fake: !!l.fake, l: kind === "ask" && !l.chat ? l : null,
         // the seller's in-game name, as the board shows it (owner Dec 22: listings show the IGN, never a shop title);
         // a name the board flags as misread shows "name not read" rather than a wrong name
         ign: typeof l.s === "string" && !/^\s*(\?+|unknown|none|null|undefined|-+|\u2013)\s*$/i.test(l.s) && !l.nu && !(l.stream && l.ns) ? l.s : null };
@@ -288,7 +288,7 @@
       var a = avail(c), diff = Object.keys(vary).map(function (k) { return k !== m.P ? cell(c.sec[k], k, true) : c.read.value == null ? '<span class="b2-v b2-unk b2-sm"><b>' + (m.fam.length > 2 ? "Stat" : SN[m.P]) + ' \u2014</b></span>' : cell(c.read, k, !!row, m.multi); }).join("") + (showLeft ? '<span class="b2-left">' + slotsLeft(c.left) + "</span>" : "");
       return '<li class="b2-shop"><span class="b2-pr">' + fmt(c.u) + (c.fake ? '<i class="b2-fk">\u25c7</i>' : "") + "</span>" +
         '<span class="b2-wh"><b>' + where(c) + "</b>" + (c.ign ? '<small class="b2-ign">' + esc(c.ign) + "</small>" : '<small class="b2-mut">name not read</small>') + (diff ? '<span class="b2-diff">' + diff + "</span>" : "") + "</span>" +
-        '<span class="b2-av b2-av-' + a.k + '"><b>' + ago(c.t) + '</b><small>' + a.s + "</small></span></li>";
+        '<span class="b2-av b2-av-' + a.k + '"><b>' + ago(c.t) + '</b><small>' + a.s + "</small></span>" + (opt.sold && c.l ? '<span class="b2-rep" data-rep="' + c.id + '"></span>' : "") + "</li>";
     }).join("");
     var more = n > cap ? '<button type="button" class="b2-more" data-act="more">Show ' + (n - cap) + " more</button>" : "";
     var none = n ? "" : '<div class="b2-empty">' + (row && row.sold.length ? "None listed now. Last sold " + fmt(row.sold[0].u) + " " + ago(row.sold[0].t) + " ago." : "None listed now.") + (activeFilters(m, s).length ? ' <button type="button" class="b2-link" data-act="clear">Clear filters</button>' : "") + "</div>";
@@ -307,6 +307,8 @@
     var fake = m.copies.some(function (c) { return c.fake; }) ? '<div class="b2-fake">\u25c7 made-up example copies for this review (values the recorded market did not have).</div>' : "";
     var focus = document.activeElement && root.contains(document.activeElement) ? focusKey(document.activeElement) : null;
     root.innerHTML = '<div class="b2 b2-' + opt.view + " b2-" + (opt.sort || "B1") + '">' + html + fake + "</div>";
+    // the board's own report button, so a report works the same on every item
+    if (opt.sold) [].forEach.call(root.querySelectorAll("[data-rep]"), function (h) { var c = m.copies[+h.getAttribute("data-rep")]; if (c && c.l) h.appendChild(opt.sold(c.l)); });
     var ic = root.querySelector(".b2-hd img.b2-ic");
     if (ic) { if (opt.icon) opt.icon(ic, m.name); else ic.addEventListener("error", function () { ic.remove(); }); }
     if (focus) { var el = root.querySelector(focus); if (el) el.focus(); }

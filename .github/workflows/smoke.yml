@@ -434,6 +434,16 @@ jobs:
           node tests/sold-report.cjs phone & P=$!
           node tests/sold-report.cjs desktop; D=$?
           wait $P && exit $D
+      # Dec 22 2026, the owner's approved designs: every sort, filter, budget and status in the deals lists, and the phone
+      # layout with nothing over the listings. New, so report only (H10/M14 rule)
+      - name: "Report only: deals lists and phone layout do what they say (seven screen sizes)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/deals-list.cjs phone,foldL,desk & P=$!
+          node tests/phone-layout.cjs small,phone,phoneL,fold,foldL,tablet,desk; D=$?
+          wait $P && exit $D
       - name: "Report only: item pictures keep their size and place (four screen sizes), and every icon file meets the standard"
         continue-on-error: true
         env:

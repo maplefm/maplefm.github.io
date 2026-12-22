@@ -1,49 +1,69 @@
-// Getting back, on every page (Nov 19 2026 battle test):
-//  1. A Top button once you are well down a long page. It brings the menu back with it.
-//  2. The board on a phone: its menu sits above the search and scrolls away with the page. Scroll up and a copy of the
-//     menu slides in at the top (the search moves down under it); scroll down and it slides away again.
+// Getting around, on every page:
+//  1. Long static pages on a computer: a Top button once you are well down. The board has none: it lay over the listings.
+//  2. Phones and small tablets (owner approved Dec 22 2026, layout 1): the bar along the bottom, or down the side when a
+//     phone is turned. Nothing floats over the page: Top is the bar's own lit button, and Recent sales, the price marks,
+//     Feedback, the account and the settings are under More.
 (function () {
   "use strict";
-  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, phone = function () { return innerWidth <= 700; };
+  var COMPACT = "(max-width:999px),(orientation:landscape) and (max-height:600px) and (max-width:1100px)";
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, small = matchMedia(COMPACT), $ = function (i) { return document.getElementById(i); };
+  function up() { window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); var n = document.querySelector(".sitenav.sn-pin"); if (n) n.classList.remove("sn-hide"); }
   var top = document.createElement("button"); top.type = "button"; top.className = "sn-top"; top.hidden = true;
   top.setAttribute("aria-label", "Back to the top of the page"); top.innerHTML = '<span aria-hidden="true">↑</span> Top';
-  top.addEventListener("click", function () {
-    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
-    var n = document.querySelector(".sitenav.sn-pin"); if (n) n.classList.remove("sn-hide");
-    hideFloat();
-  });
-  document.body.appendChild(top);
-
-  var home = document.querySelector(".sitenav.sn-home"), fl = null;
-  // the copy is made the first time it is needed, so the page itself still has one menu
-  function makeFloat() {
-    if (fl || !home || !home.querySelector(".sn-links")) return fl;
-    fl = document.createElement("nav"); fl.className = "sitenav sn-float"; fl.setAttribute("aria-label", "Club FM");
-    fl.appendChild(home.querySelector(".sn-links").cloneNode(true)); document.body.appendChild(fl);
-    fl.offsetHeight;   // laid out hidden first, so it slides in
-    return fl;
-  }
-  function cardOpen() { var c = document.body.classList; return c.contains("sheet") || c.contains("bigcard"); }
-  function showFloat() {
-    if (!makeFloat() || fl.classList.contains("on")) return;
-    fl.classList.add("on"); fl.setAttribute("aria-hidden", "false"); [].forEach.call(fl.querySelectorAll("a"), function (a) { a.tabIndex = 0; });
-    document.documentElement.style.setProperty("--snfh", fl.offsetHeight + "px"); document.body.classList.add("snf");
-  }
-  function hideFloat() {
-    if (!fl || !fl.classList.contains("on")) return;
-    fl.classList.remove("on"); fl.setAttribute("aria-hidden", "true"); [].forEach.call(fl.querySelectorAll("a"), function (a) { a.tabIndex = -1; });
-    document.body.classList.remove("snf");
-  }
-  var y = scrollY, H = 0, t = 0;
-  ["wheel", "touchmove", "keydown"].forEach(function (e) { addEventListener(e, function () { t = Date.now(); }, { passive: true }); });
+  top.addEventListener("click", up); if (!$("tab-prices")) document.body.appendChild(top);
   addEventListener("scroll", function () {
-    var h = document.documentElement.scrollHeight, d = scrollY - y;
-    top.hidden = !(h > innerHeight * 2.5 && scrollY > innerHeight * 1.5) || cardOpen();
-    if (h !== H) { H = h; y = scrollY; return; }          // the page grew under the reader: not their scroll
-    if (!home) return;
-    var past = home.getBoundingClientRect().bottom < 0;
-    if (!phone() || !past || cardOpen()) { hideFloat(); y = scrollY; return; }
-    if (d < -12 && Date.now() - t < 600) { showFloat(); y = scrollY; }
-    else if (d > 30) { hideFloat(); y = scrollY; }
+    var c = document.body.classList;
+    top.hidden = small.matches || !(document.documentElement.scrollHeight > innerHeight * 2.5 && scrollY > innerHeight * 1.5) || c.contains("sheet") || c.contains("bigcard");
   }, { passive: true });
+
+  var bar = document.querySelector(".nb"); if (!bar) return;
+  var home = !!$("tab-prices"), more = bar.querySelector('[data-nb="more"]'), sheet = null;
+  var I = { quest: "M6 3h12v18l-6-4-6 4z", train: "M4 18l5-7 4 4 7-10", earn: "M12 3v18M8 7h6a2.5 2.5 0 010 5h-4a2.5 2.5 0 000 5h6", sales: "M4 6h12M4 12h16M4 18h9", marks: "M12 17h.01M9 9a3 3 0 116 0c0 2-3 2-3 4", chat: "M4 5h16v11H9l-5 4z", user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6", night: "M20 14a8 8 0 11-10-10 7 7 0 0010 10z", set: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4" };
+  // the board's own controls do the work, so a phone and a computer always behave the same
+  var ACT = {
+    sales: function () { var d = $("drawer"); if (d && !d.hidden && !d.classList.contains("open")) $("drawerbtn").click(); },
+    marks: function () { var l = $("legendbox"); if (l) { l.classList.add("nbo"); l.classList.remove("closed"); } },
+    feedback: function () { $("fbk").click(); },
+    account: function () { $("signpill").click(); },
+    night: function () { $("m-night").click(); },
+    menu: function () { if ($("menu").hidden) $("menubtn").click(); }
+  };
+  function tiles() {
+    var there = home ? function (a) { return a; } : function (a) { return "/#" + a; }, t = [["Quests", "quest", "/quests.html"], ["Training", "train", "/map.html"], ["Earn", "earn", "/contribute.html"],
+      ["Recent sales", "sales", there("sales")], ["Price marks", "marks", home ? "marks" : "/how-it-works.html"], ["Feedback", "chat", there("feedback")],
+      [home && $("signtxt") && !/sign in/i.test($("signtxt").textContent) ? "Account" : "Sign in", "user", there("account")], ["Settings", "set", there("menu")]];
+    if (home) t.splice(7, 0, [document.documentElement.getAttribute("data-theme") === "dark" ? "Day mode" : "Night mode", "night", "night"]);
+    return t;
+  }
+  function shut(back) { if (!sheet) return; sheet.remove(); sheet = null; more.setAttribute("aria-expanded", "false"); if (back) more.focus({ preventScroll: true }); }
+  function open() {
+    sheet = document.createElement("div"); sheet.className = "nbm"; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-label", "More");
+    var lp = $("livepill"); if (lp && lp.title) { var p = document.createElement("p"); p.textContent = lp.title.split(". ").pop(); if (lp.classList.contains("stale")) p.className = "stale"; sheet.appendChild(p); }
+    // the board's top row holds its own price search; the search of quests, maps and monsters is here
+    var ss = home && document.querySelector("header.top .ssf"); if (ss) { ss = ss.cloneNode(true); ss.querySelector("input").placeholder = "Quests, maps, monsters"; ss.addEventListener("submit", function () { shut(); }); sheet.appendChild(ss); }
+    tiles().forEach(function (x) {
+      var link = x[2].charAt(0) === "/", e = document.createElement(link ? "a" : "button"); if (link) { e.href = x[2]; if (location.pathname === x[2]) e.setAttribute("aria-current", "page"); } else e.type = "button";
+      e.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + I[x[1]] + '"/></svg>'; var s = document.createElement("span"); s.textContent = x[0]; e.appendChild(s);
+      // after this tap is over, so the page's own "tap outside closes it" doesn't shut what it opens
+      if (!link) e.addEventListener("click", function () { shut(); setTimeout(ACT[x[2]], 0); });
+      sheet.appendChild(e);
+    });
+    bar.parentNode.insertBefore(sheet, bar.nextSibling); more.setAttribute("aria-expanded", "true"); sheet.querySelector("a,button:not(.ssgo)").focus({ preventScroll: true });
+  }
+  more.addEventListener("click", function (e) { e.preventDefault(); if (sheet) shut(true); else open(); });
+  more.addEventListener("keydown", function (e) { if (e.key === " ") { e.preventDefault(); more.click(); } });
+  document.addEventListener("click", function (e) {
+    if (sheet && !sheet.contains(e.target) && !more.contains(e.target)) shut();
+    var l = $("legendbox"); if (l && l.classList.contains("nbo") && !e.target.closest(".lg")) l.classList.remove("nbo");
+  });
+  document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; shut(true); var l = $("legendbox"); if (l) l.classList.remove("nbo"); });
+  // Prices, Deals and My Items are one page: a tap swaps the view, keeps each one's place, and a second tap goes to its top
+  bar.addEventListener("click", function (e) {
+    var a = e.target.closest("a"); if (!a || a === more || e.metaKey || e.ctrlKey) return; shut();
+    var k = a.dataset.nb; if (home && window.FMNAV && k !== "market") { e.preventDefault(); window.FMNAV(k, up); return; }
+    if (a.getAttribute("aria-current") === "page" && location.pathname === a.getAttribute("href")) { e.preventDefault(); up(); }
+  });
+  // "/#feedback" and the others, from another page's More
+  var h = /^#(sales|feedback|account|menu)$/.exec(location.hash);
+  if (home && h) { var n = 0, w = setInterval(function () { var ok = h[1] === "sales" ? $("drawer") && !$("drawer").hidden : $("fbwrap") && !$("fbwrap").hidden; if (ok || ++n > 80) { clearInterval(w); if (ok) { try { history.replaceState(null, "", "/" + location.search); } catch (e) {} ACT[h[1]](); } } }, 150); }
 })();

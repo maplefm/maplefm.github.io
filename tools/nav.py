@@ -30,6 +30,20 @@ PIN_JS = ('<script>(function(){var n=document.querySelector(".sitenav.sn-pin");i
           'if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script>')
 
 
+# Phones and small tablets (owner approved Dec 22 2026, layout 1): one bar for the whole site, along the bottom, or down the
+# left side when a phone is turned. It is in the page itself, so nothing jumps while scripts load, and without scripts More
+# goes to the footer's links. assets/navback.js opens More and drives the price board's own pages.
+BAR = [("prices", "/", "Prices", "M4 5h16M4 12h16M4 19h16"), ("deals", "/#deals", "Deals", "M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"),
+       ("items", "/#sell", "My Items", "M5 8h14l1 12H4zM9 8a3 3 0 016 0"), ("market", "/market.html", "Trade", "M4 10l1-6h14l1 6M5 10v10h14V10M10 20v-6h4v6"), ("more", "#clubfoot", "More", "M5 12h.01M12 12h.01M19 12h.01")]
+
+
+def bar_html(active):
+    at = active if active in ("prices", "market") else "more" if active else ""
+    return '<nav class="nb" aria-label="Main">' + "".join(
+        f'<a href="{href}" data-nb="{k}"' + (' aria-current="' + ("page" if k != "more" else "true") + '"' if k == at else "") + (' role="button" aria-expanded="false"' if k == "more" else "")
+        + f'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{d}"/></svg><span>{name}</span></a>' for k, href, name, d in BAR) + '</nav>'
+
+
 def play_html(top, sub):
     return (f'<nav class="playbar" aria-label="{"Quests" if top == "quests" else "Training and maps"}">' + "".join(
         f'<a href="{href}"' + (' aria-current="page"' if k == sub else '') + f'>{name}</a>' for k, href, name in SUB[top]) + '</nav>')
@@ -44,10 +58,10 @@ def nav_html(active="", home=False, sub_row=True):
         cls = ' class="sn-earn"' if k == "earn" else ""
         out.append(f'<a href="{href}"{cls}{cur}><span class="sn-l">{long}</span><span class="sn-s">{short}</span></a>')
     # every page but the board itself keeps the menu and a price search pinned at the top
-    return ('<!--nav--><nav class="sitenav' + (' sn-home' if home else ' sn-pin') + '" aria-label="Club FM">'
+    return ('<!--nav--><nav class="sitenav sn-nb' + (' sn-home' if home else ' sn-pin') + '" aria-label="Club FM">'
             '<a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a>'
             + ('' if home else SEARCH) +
-            '<div class="sn-links">' + "".join(out) + '</div>' + ('' if home else SITE_BTN) + '</nav>' + ('' if home else PIN_JS) + (play_html(active, sub) if active in SUB and sub_row else '') + '<script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->')
+            '<div class="sn-links">' + "".join(out) + '</div>' + ('' if home else SITE_BTN) + '</nav>' + bar_html(active) + ('' if home else PIN_JS) + (play_html(active, sub) if active in SUB and sub_row else '') + '<script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=2" defer></script><!--/nav-->')
 
 
 FOOT_COLS = [
@@ -60,13 +74,13 @@ FOOT_COLS = [
 
 def foot_html():
     cols = "".join(f'<div><b>{h}</b>' + "".join(f'<a href="{u}">{n}</a>' for n, u in links) + '</div>' for h, links in FOOT_COLS)
-    return ('<!--foot--><footer class="clubfoot"><div class="sf-cols">' + cols + '</div>'
+    return ('<!--foot--><footer class="clubfoot" id="clubfoot"><div class="sf-cols">' + cols + '</div>'
             '<p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. '
             'Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. '
             'Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot-->')
 
 
-NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=13">'
+NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=14">'
 PAGES = {"index.html": ("prices", True), "market.html": ("market", False), "shop.html": ("market", False), "map.html": ("training", False), "quests.html": ("quests", False), "contribute.html": ("earn", False),
          "report.html": ("prices", False), "streamers.html": ("earn", False), "how-it-works.html": ("prices", False), "shortcuts.html": ("prices", False),
          "terms.html": ("", False), "404.html": ("", False), "bot/index.html": ("prices", False), "scan/index.html": ("earn", False), "quests/route/index.html": ("qroute", False)}
@@ -93,5 +107,5 @@ if __name__ == "__main__":
         if "<!--foot-->" in s: s = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda m: foot_html(), s, flags=re.S)
         else: s = s.replace("</body>", foot_html() + "</body>", 1)
         if "/assets/nav.css" not in s: s = s.replace("</head>", NAV_CSS + "</head>", 1)
-        s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=13", s)
+        s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=14", s)
         open(p, "w", encoding="utf-8").write(s); print("nav", f)

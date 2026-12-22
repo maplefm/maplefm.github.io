@@ -1,0 +1,102 @@
+// The phone layout (owner approved Dec 22 2026: one bar; names Prices, Deals, My Items, Trade and More agreed later that day). Checks what a
+// player gets, not only what is drawn: every feature is reachable, nothing floats over the page, the last listing can be
+// read above the bar, no page scrolls sideways, and going back from an item returns to the same place, sort and filters.
+// Upright and turned phones, a folding phone at the owner's own two sizes, and a tablet. Recorded market, made-up members.
+//
+// Run: NODE_PATH=$(npm root -g) node tests/phone-layout.cjs [size,size]     ENGINE=webkit|firefox   ROOT=<checkout>
+process.env.FIXTURE = process.env.FIXTURE || "market-a";
+const pw = require("playwright"), fs = require("fs"), path = require("path"), ROOT = process.env.ROOT || path.join(__dirname, ".."), FX = require("./fixture.cjs"), ENG = process.env.ENGINE || "chromium";
+const SIZES = { small: [320, 568], phone: [390, 664], phoneL: [844, 340], fold: [669, 835], foldL: [871, 547], tablet: [820, 1106], desk: [1366, 768] };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2" }, cors = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };
+const J = (r, j) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(j) });
+let bad = 0, n = 0; const ok = (s, t, c, note) => { n++; if (!c) bad++; console.log((c ? "ok   " : "FAIL ") + ENG + " " + s + ": " + t + (c || note === undefined ? "" : " | " + (typeof note === "string" ? note : JSON.stringify(note)))); };
+async function open(b, s, o = {}) {
+  const [w, h] = SIZES[s], touch = s !== "desk", c = await b.newContext(Object.assign({ viewport: { width: w, height: h }, hasTouch: touch, serviceWorkers: "block", colorScheme: "dark" }, ENG === "firefox" ? {} : { isMobile: touch }));
+  await c.route(/^https:\/\/maplefm\.gg\//, (r) => { let f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (f.endsWith(path.sep)) f += "index.html"; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: MIME[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
+  await FX.use(c, {});
+  await c.route(/\/data\/(live\.)?(sig|live)(\?|$)/, (r) => r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }));   // a slow run lasts past the page's next look for newer prices: there are none here
+  await c.route(/\/live\/data\/icons\/index\.json/, (r) => J(r, []));   // the pack holds no shop-window crops
+  // the other pages' own files come from the checkout, and what only a signed-in account has is empty
+  await c.route(/(maplefm\.gg|\/live)\/data\/(itemdb|play|world|trainruns|fmrooms)\.json/, (r) => { const f = path.join(ROOT, "data", path.basename(new URL(r.request().url()).pathname)); return fs.existsSync(f) ? r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, headers: cors, body: "" }); });
+  await c.route(/api\.maplefm\.gg\/(market\?mine=1|me\/quests|earn\/)/, (r) => J(r, {})); if (o.page) await c.route(/summary-public\.json\?m=/, (r) => r.fulfill({ status: 404, headers: cors, body: "" }));
+  if (o.member) { await c.route(/^https:\/\/api\.maplefm\.gg\/me$/, (r) => J(r, { signedIn: true, account: { id: "900000000000000002", name: "sample", club: true, watchers: [] } })); await c.route(/^https:\/\/api\.maplefm\.gg\/me\/settings/, (r) => J(r, { settings: {}, updated: 0 })); await c.route(/^https:\/\/api\.maplefm\.gg\/deals\/mega/, (r) => J(r, { world: "Windia", deals: [] })); }
+  const p = await c.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message)); await p.goto("https://maplefm.gg/" + (o.page || "") + (o.hash || ""), { waitUntil: "domcontentloaded" });
+  if (!o.page) await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#rows tr"), null, { timeout: 60000 }); await p.waitForTimeout(600); return p;
+}
+const hit = (p, sel, touch = true) => touch ? p.locator(sel).first().tap() : p.locator(sel).first().click();
+// is the middle of this element what a finger would touch, inside the screen?
+const reach = (p, sel) => p.evaluate((q) => { const e = [...document.querySelectorAll(q)].filter((x) => x.offsetHeight).pop(); if (!e) return "missing"; const r = e.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, innerWidth / 2), y = r.top + r.height / 2; if (r.top < 0 || r.bottom > innerHeight + .5) return "off screen " + Math.round(r.top) + "-" + Math.round(r.bottom) + " of " + innerHeight; const t = document.elementFromPoint(x, y); return !!t && (e.contains(t) || t.contains(e)) || "covered by " + (t && (t.id || t.className)); }, sel);
+// anything pinned over the page that isn't the bar, the top row or its search box
+const floats = (p) => p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return c.position === "fixed" && c.visibility !== "hidden" && +c.opacity > .05 && c.pointerEvents !== "none" && r.width > 4 && r.height > 4 && r.bottom > 60 && r.top < innerHeight && !e.closest(".nb"); }).map((e) => e.id || e.className.toString() || e.tagName));
+
+async function home(b, s, member) {
+  const p = await open(b, s, { member }), who = s + (member ? " member" : " signed out"), side = s === "foldL" || s === "phoneL";
+  const bar = await p.evaluate(() => [...document.querySelectorAll(".nb a")].map((a) => { const r = a.getBoundingClientRect(); return [a.innerText.trim(), Math.round(Math.min(r.width, r.height)), r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, a.scrollWidth <= a.clientWidth + 1]; }));
+  ok(who, "the bar has its five places, all on screen, big enough and unclipped", bar.map((a) => a[0]).join() === "Prices,Deals,My Items,Trade,More" && bar.every((a) => a[1] >= 44 && a[2] && a[3]), bar);
+  ok(who, "no sideways scrolling", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); ok(who, "nothing floats over the list", !(await floats(p)).length, await floats(p));
+  const first = await p.evaluate(() => { const r = document.querySelector("#rows tr").getBoundingClientRect(); return [Math.round(r.top), innerHeight]; }); ok(who, "the first item shows without scrolling", first[0] < first[1] - (side ? 40 : 110), first);
+  // a thumb that lands beside the star still stars the item (and doesn't open it), and one just off a heading still sorts
+  const beside = async (q) => { let r = null; for (let i = 0; !r && i < 20; i++) { r = await p.evaluate((q) => { const e = document.querySelector(q), b = e && e.getBoundingClientRect(); if (!b || !b.width) return null; const c = getComputedStyle(e), k = e.matches(".star") ? 1 : 0;   // the star you see, not the room around it
+        return { x: (b.left + b.right + k * (parseFloat(c.paddingLeft) - parseFloat(c.paddingRight))) / 2, y: b.bottom - k * parseFloat(c.paddingBottom) + 7 }; }, q); if (!r) await p.waitForTimeout(100); }   // the list may be redrawing
+    await p.touchscreen.tap(r.x, r.y); await p.waitForTimeout(300); };
+  await beside("#rows .star"); const st = await p.evaluate(() => [document.querySelector("#rows .star").getAttribute("aria-pressed"), location.hash]); await beside("#rows .star");
+  const heads = () => p.evaluate(() => [...document.querySelectorAll("thead button")].filter((e) => e.offsetHeight).map((e) => e.innerText.trim() + ":" + (e.closest("th").getAttribute("aria-sort") || "none")).join()); const h0 = await heads(); await beside("#prices-view thead th:nth-child(2) button"); const h1 = await heads();
+  ok(who, "a tap just beside the star stars the item, and one just off a heading sorts", st[0] === "true" && !/item=/.test(st[1]) && h0 !== h1, { star: st, before: h0, after: h1 });
+  await p.evaluate(() => scrollTo(0, 1e7)); await p.waitForTimeout(500); await p.evaluate(() => scrollTo(0, 1e7)); await p.waitForTimeout(400);
+  ok(who, "the end of the page can be read above the bar", await p.evaluate(() => { const f = [...document.querySelectorAll("footer, #rows tr")].filter((e) => e.offsetHeight).pop().getBoundingClientRect(), b = document.querySelector(".nb").getBoundingClientRect(), top = b.width > innerWidth / 2 ? b.top : innerHeight; return f.bottom <= top + 1 || [Math.round(f.bottom), Math.round(top)]; }) === true);
+  // More: each entry does its job
+  await p.evaluate(() => scrollTo(0, 0)); await hit(p, '.nb [data-nb="more"]'); await p.waitForTimeout(300); const more = await p.evaluate(() => [...document.querySelectorAll(".nbm a, .nbm button")].map((e) => { const r = e.getBoundingClientRect(); return [e.innerText.trim().replace(/\s+/g, " "), r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.height >= 44]; }));
+  ok(who, "More holds Quests, Training, Earn, Recent sales and Feedback, all on screen", ["Quests", "Training", "Earn", "Recent sales", "Feedback"].every((k) => more.some((m) => m[0].startsWith(k) && m[1])), more);
+  await p.keyboard.press("Escape"); await p.waitForTimeout(200); ok(who, "Escape closes More", !(await p.evaluate(() => { const m = document.querySelector(".nbm"); return m && !!m.offsetHeight; })));
+  for (const [label, sel] of [["Recent sales", ".drawer.open"], ["Feedback", "dialog[open], .fbwrap.open, .fbbox"]]) { await hit(p, '.nb [data-nb="more"]'); await p.waitForTimeout(250); await p.locator(".nbm a, .nbm button", { hasText: label }).first().tap(); await p.waitForTimeout(700); const see = await p.evaluate((q) => [...document.querySelectorAll(q)].some((e) => { const r = e.getBoundingClientRect(); return r.height > 40 && r.top < innerHeight && r.bottom > 0; }), sel); ok(who, label + " opens from More", see); await p.keyboard.press("Escape"); await p.waitForTimeout(300); await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close())); }
+  ok(who, "no script errors", !p.errs.length, p.errs[0]); await p.context().close();
+}
+async function back(b, s) {
+  const p = await open(b, s, { member: true }); await hit(p, '.nb [data-nb="deals"]'); await p.waitForTimeout(400); await hit(p, "#tab-deals"); await p.waitForSelector("#deal-rows tr[data-item]", { timeout: 20000 }); await p.waitForTimeout(500);
+  await p.locator('#deal-list .dl-seg button[data-k="off"]').tap(); await p.waitForTimeout(300); await p.evaluate(() => scrollTo(0, 900)); await p.waitForTimeout(400);
+  const at = await p.evaluate(() => [Math.round(scrollY), document.querySelector("#deal-rows tr[data-item]").dataset.id]);
+  await p.evaluate(() => [...document.querySelectorAll("#deal-rows tr[data-item]")].find((e) => e.getBoundingClientRect().top > 120).querySelector(".dl-nm").click()); await p.waitForFunction(() => document.body.classList.contains("sheet")); await p.waitForTimeout(700);
+  ok(s, "an item's Back button is there", (await reach(p, "#sheetback")) === true, await reach(p, "#sheetback")); await hit(p, "#sheetback"); await p.waitForTimeout(700);
+  const z = await p.evaluate(() => [Math.round(scrollY), document.querySelector("#deal-rows tr[data-item]").dataset.id, document.querySelector('#deal-list .dl-seg button[data-k="off"]').getAttribute("aria-pressed"), document.querySelector('.nb [data-nb="deals"]').hasAttribute("aria-current")]);
+  ok(s, "Back returns to the same place, order and tab", Math.abs(z[0] - at[0]) < 4 && z[1] === at[1] && z[2] === "true" && z[3], [at, z]);
+  await hit(p, '.nb [data-nb="prices"], .nb [data-nb="board"]'); await p.waitForTimeout(400); await hit(p, '.nb [data-nb="deals"]'); await p.waitForTimeout(600);
+  ok(s, "going to Prices and back to Deals keeps the place", Math.abs(await p.evaluate(() => scrollY) - at[0]) < 4, await p.evaluate(() => scrollY));
+  // the item card: the last thing in it can be read
+  await p.evaluate(() => { location.hash = "item=" + encodeURIComponent("Steely Throwing-Knives"); }); await p.waitForSelector(".side .soldbtn", { timeout: 20000 }); await p.waitForTimeout(500); await p.evaluate(() => { const e = document.getElementById("side"); e.scrollTop = 1e6; }); await p.waitForTimeout(400); const l = await reach(p, "#side #icred, #side .icred"); ok(s, "the end of an item card can be read", l === true, l);
+  ok(s, "the item card never scrolls sideways", await p.evaluate(() => { const e = document.getElementById("side"); return e.scrollWidth <= e.clientWidth + 1 || [e.scrollWidth, e.clientWidth]; }) === true); await p.context().close();
+}
+async function page(b, s, u) {
+  const p = await open(b, s, { page: u }); const r = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, bar: [...document.querySelectorAll(".nb a")].filter((a) => a.offsetHeight).length, on: document.querySelectorAll(".nb a[aria-current]").length })); const f = await floats(p);
+  ok(s, u + ": bar, one place lit, nothing sideways, nothing floating", r.over <= 0 && r.bar === 5 && r.on === 1 && !f.length, [r, f]);
+  await hit(p, '.nb [data-nb="more"]'); await p.waitForTimeout(300); ok(s, u + ": More opens", await p.evaluate(() => { const m = document.querySelector(".nbm"); return !!m && m.offsetHeight > 100; })); ok(s, u + ": no script errors", !p.errs.length, p.errs[0]); await p.context().close();
+}
+// a shop row on an item: every word and button in it has room of its own
+async function shops(b, s) {
+  const p = await open(b, s, { member: true, hash: "#item=" + encodeURIComponent("Steely Throwing Knives") }); await p.waitForSelector(".lbuy .li .soldbtn", { timeout: 20000 }); await p.waitForTimeout(500);
+  const tight = await p.evaluate(() => [...document.querySelectorAll(".lbuy .li")].filter((e) => e.offsetHeight).slice(0, 12).map((e) => { const B = e.querySelector(".soldbtn").getBoundingClientRect(), w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) { if (!t.data.trim() || t.parentElement.closest(".soldbtn")) continue; const g = document.createRange(); g.selectNodeContents(t); const z = g.getBoundingClientRect(), P = t.parentElement.getBoundingClientRect(), r = { width: z.width, left: z.left, right: Math.min(z.right, Math.max(P.right, P.left + 1)), top: z.top, bottom: z.bottom }; if (r.width && r.left < B.right + 4 && r.right > B.left - 4 && r.top < B.bottom && r.bottom > B.top) return t.data + " against the button"; } return ""; }).filter(Boolean));
+  ok(s, "shop rows: nothing touches the Report sold button", !tight.length, tight.slice(0, 3)); await p.context().close();
+}
+async function zoomed(b) {   // a phone's page zoomed to 200%: half as many pixels to lay out in
+  const p = await open(b, "phone", { member: true }); await p.setViewportSize({ width: 195, height: 332 }); await p.waitForTimeout(500);
+  const r = await p.evaluate(() => { const B = (e) => e.getBoundingClientRect(), q = B(document.querySelector(".hsearch .search")), w = B(document.querySelector("#worldsw")), k = [...document.querySelectorAll("#chips > button")].map(B); return { gap: Math.round(w.left - q.right), field: Math.round(q.width), kinds: k.length, small: k.filter((x) => x.width < 36 || x.left < 0 || x.right > innerWidth + 1).length, over: document.documentElement.scrollWidth - innerWidth }; });
+  ok("200% zoom", "search, worlds and the kinds of item keep apart and stay whole", r.gap >= 0 && r.field >= 90 && r.kinds > 5 && !r.small && r.over <= 0, r); await p.context().close();
+}
+async function desk(b) {
+  const p = await open(b, "desk", { member: true }); ok("desk", "computers keep their own menu, no phone bar", await p.evaluate(() => { const e = document.querySelector(".nb"); return !e || !e.offsetHeight; }));
+  ok("desk", "at least four prices show on a computer's first screen, with search and popular items above", ...await p.evaluate(() => { const n = [...document.querySelectorAll("#rows tr[data-item]")].filter((r) => { const b = r.getBoundingClientRect(); return b.height && b.bottom <= innerHeight; }).length, k = document.querySelectorAll("#picks .pk")[0].getBoundingClientRect(), q = document.getElementById("q").getBoundingClientRect(); return [n >= 4 && k.height > 30 && k.top > q.bottom && scrollY === 0, { rows: n }]; }));
+  ok("desk", "every item's whole name shows on the board", ...await p.evaluate(() => { const cut = [...document.querySelectorAll("#rows .nm b")].filter((e) => e.offsetHeight && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent); return [!cut.length, cut.slice(0, 4)]; }));
+  // the owner's other half of the rule: on a computer nothing may lie over the listings either, far down the list as at its top
+  for (const y of [0, 500, 900]) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(500);
+    // every pinned thing on screen, felt through at nine points: is there a listing row under it?
+    const over = await p.evaluate(() => { const out = new Set(); for (const e of document.querySelectorAll("body *")) { if (getComputedStyle(e).position !== "fixed" || e.closest(".sitenav")) continue; const r = e.getBoundingClientRect(); if (r.width < 5 || r.height < 5) continue;
+      for (const a of [.1, .5, .9]) for (const b of [.1, .5, .9]) { const l = document.elementsFromPoint(r.left + r.width * a, r.top + r.height * b), at = l.findIndex((x) => e.contains(x)); if (at >= 0 && l.slice(at).some((x) => x.closest("#rows"))) out.add(e.id || e.className || e.tagName); } } return [...out]; }); ok("desk", "nothing covers a listing, " + y + " px down", !over.length, over); }
+  await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300);
+  for (const [sel, see] of [["#pt-sales", ".drawer.open #dlist button"], ["#pt-marks", ".legendbox.nbo"], ["#pt-fb", "dialog[open], .fbwrap.open, .fbbox"]]) { await p.locator(sel).click(); await p.waitForTimeout(500); ok("desk", sel + " opens what it names", await p.evaluate((q) => [...document.querySelectorAll(q)].some((e) => e.offsetHeight), see)); await p.keyboard.press("Escape"); await p.waitForTimeout(300); ok("desk", sel + ": Escape closes it", !(await p.evaluate((q) => [...document.querySelectorAll(q)].some((e) => e.offsetHeight), see))); }
+  ok("desk", "no script errors", !p.errs.length, p.errs[0]); await p.context().close();
+}
+(async () => {
+  const b = await pw[ENG].launch(), want = (process.argv[2] || "small,phone,phoneL,fold,foldL,tablet,desk").split(","), T = [];
+  for (const s of want) { if (s === "desk") { T.push(() => desk(b)); T.push(() => shops(b, s)); continue; } T.push(() => home(b, s, false)); if (s !== "small") T.push(() => home(b, s, true)); T.push(() => back(b, s)); T.push(() => shops(b, s)); if (s === "phone") T.push(() => zoomed(b)); if (s === "phone" || s === "foldL") for (const u of ["market.html", "quests.html", "map.html", "shop.html", "earn.html", "how-it-works.html"]) T.push(() => page(b, s, u)); }
+  const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.split("\n")[0] + (e.stack.split("\n").find((l) => /phone-layout/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
+  await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log("FAIL crashed: " + e.message); process.exit(1); });

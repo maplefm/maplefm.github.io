@@ -18,7 +18,7 @@
   }
   function update(el) {
     var max = el.scrollWidth - el.clientWidth;
-    el.classList.toggle("hs-on", max > 4);
+    el.classList.toggle("hs-on", max > 4); if (max > 4 && !el.hasAttribute("tabindex")) el.tabIndex = 0;   // the arrow keys can move it too
     el.classList.toggle("hs-l", max > 4 && el.scrollLeft > 4);
     el.classList.toggle("hs-r", max > 4 && max - el.scrollLeft > 4);
   }
