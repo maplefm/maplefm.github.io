@@ -121,14 +121,14 @@ async function run(src, only, away) {
     if (u === "/assets/inv-read.js") { r.setHeader("content-type", "text/javascript"); return r.end(src); }
     const f = path.join(__dirname, "..", path.normalize(u)); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } if (f.endsWith(".webp")) r.setHeader("content-type", "image/webp"); r.end(fs.readFileSync(f));
   });
-  await new Promise(k => srv.listen(0, "127.0.0.1", k)); const base = "http://127.0.0.1:" + srv.address().port, b = await pw.chromium.launch(), L = CASES.filter(c => !only || only.includes(c[0])), res = {}; let k = 0;
+  await new Promise(k => srv.listen(0, "127.0.0.1", k)); const base = "http://127.0.0.1:" + srv.address().port, b = await pw[process.env.ENGINE || "chromium"].launch(process.env.BROWSER_EXE ? { executablePath: process.env.BROWSER_EXE } : {}), L = CASES.filter(c => !only || only.includes(c[0])), res = {}; let k = 0;
   await Promise.all([0, 1, 2].slice(0, L.length).map(async () => {
-    const p = await b.newPage(); p.on("request", q => asked.push(q.method() + " " + q.url())); p.on("pageerror", e => asked.push("ERROR " + e.message)); await p.goto(base);
+    const p = await b.newPage(); p.on("request", q => { if (!/^(blob|data):/.test(q.url())) asked.push(q.method() + " " + q.url()); }); p.on("pageerror", e => asked.push("ERROR " + e.message)); await p.goto(base);
     await p.evaluate(async s => { const j = u => fetch(u).then(r => r.json()), i = new Image(); i.src = "/assets/inv-icons.webp"; await i.decode(); window.P = (0, eval)("(" + s + ")")(i, await j("/data/inv-icons.json"), await j("/assets/inv-read.json")); await ItemRead.load("/assets/"); }, painter.toString());
     while (k < L.length) { const c = L[k++]; let r; try { r = await p.evaluate(async ([d, o]) => ItemRead.read(await P.out(P[d[0]](...d.slice(1)), o)), [c[1], c[2]]); res[c[0]] = c[3](r); } catch (e) { res[c[0]] = "CRASH " + e.message.split("\n")[0]; } }
   }));
   // the same picture read in the page and on a thread of its own: same answer, and the page is not held up
-  if (away) { const p = await b.newPage(); p.on("request", q => asked.push(q.method() + " " + q.url())); await p.goto(base); res.away = await p.evaluate(async ([s, items]) => {
+  if (away) { const p = await b.newPage(); p.on("request", q => { if (!/^(blob|data):/.test(q.url())) asked.push(q.method() + " " + q.url()); }); await p.goto(base); res.away = await p.evaluate(async ([s, items]) => {
     const j = u => fetch(u).then(r => r.json()), i = new Image(); i.src = "/assets/inv-icons.webp"; await i.decode(); const P = (0, eval)("(" + s + ")")(i, await j("/data/inv-icons.json"), await j("/assets/inv-read.json")), im = await P.out(P.bag(1, items)), plain = JSON.stringify;
     let last = performance.now(), held = 0, on = true; (function tick() { const n = performance.now(); held = Math.max(held, n - last); last = n; if (on) setTimeout(tick, 5); })();
     const a = await ItemRead.readAway(im, "/assets/"); on = false; const inWorker = ItemRead.away(); await ItemRead.load("/assets/"); const b = ItemRead.read(im);

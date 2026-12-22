@@ -3,6 +3,9 @@
 
   python3 tools/invicons.py          rebuild both files (after new items or new pictures)
   python3 tools/invicons.py --check  how many items with a picture the sheet doesn't have yet; fails above 1 in 50
+  python3 tools/invicons.py --refresh 20
+                                     rebuild only when 20 or more items are missing, renamed or have another picture now (the
+                                     daily item page job: every rebuild adds 2 MB to the repository, so not for each new item)
 
 Items whose pictures are dot-for-dot the same share one place, so the reader can ask which one it is instead of guessing."""
 import hashlib, json, os, sys
@@ -34,11 +37,33 @@ def build():
     for name, i, k, a, h in pictures():
         if h not in place: place[h] = len(tiles); tiles.append(Image.fromarray(a))
         rows.append([name, i, place[h], k])
+    if os.path.exists(LIST):   # a broken item list must not empty the reader
+        had = len(json.load(open(LIST, encoding="utf-8"))["items"])
+        if len(rows) < had * 0.98: print("kept: only %d items with a picture, the sheet has %d" % (len(rows), had)); return False
     sheet = Image.new("RGBA", (COLS * SIDE, (len(tiles) + COLS - 1) // COLS * SIDE))
     for n, t in enumerate(tiles): sheet.paste(t, (n % COLS * SIDE, n // COLS * SIDE))
-    sheet.save(SHEET, lossless=True, quality=100, method=6)
-    json.dump({"cols": COLS, "sz": [[t.width, t.height] for t in tiles], "items": rows}, open(LIST, "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
-    print("%d items, %d different pictures, %.1f MB" % (len(rows), len(tiles), os.path.getsize(SHEET) / 1e6))
+    sheet.save(SHEET + ".new", "WEBP", lossless=True, quality=100, method=6)
+    with open(LIST + ".new", "w", encoding="utf-8") as f: json.dump({"cols": COLS, "sz": [[t.width, t.height] for t in tiles], "items": rows}, f, separators=(",", ":"), ensure_ascii=False)
+    os.replace(SHEET + ".new", SHEET); os.replace(LIST + ".new", LIST)   # both or neither: the list says where each picture is
+    print("%d items, %d different pictures, %.1f MB" % (len(rows), len(tiles), os.path.getsize(SHEET) / 1e6)); return True
+
+
+def behind():
+    """how many items are missing from the sheet, have another name, or have another picture now"""
+    d = json.load(open(LIST, encoding="utf-8")); have = {r[1]: r for r in d["items"]}
+    sheet = np.asarray(Image.open(SHEET).convert("RGBA")); n = 0
+    for name, i, k, a, h in pictures():
+        r = have.get(i)
+        if not r or r[0] != name: n += 1; continue
+        w, hh = d["sz"][r[2]]; x, y = r[2] % COLS * SIDE, r[2] // COLS * SIDE; b = sheet[y:y + hh, x:x + w]; s = a[..., 3] >= 200
+        if b.shape != a.shape or (b[s] != a[s]).any(): n += 1
+    return n
+
+
+def refresh(least):
+    n = behind()
+    if n < least: print("%d items to add or change; the sheet is rebuilt at %d" % (n, least)); return False
+    print("%d items to add or change" % n); return not build()
 
 
 def check():
@@ -48,4 +73,7 @@ def check():
     return len(new) > len(want) / 50
 
 
-if __name__ == "__main__": sys.exit(check()) if "--check" in sys.argv else build()
+if __name__ == "__main__":
+    if "--check" in sys.argv: sys.exit(check())
+    if "--refresh" in sys.argv: sys.exit(refresh(int(sys.argv[sys.argv.index("--refresh") + 1])))
+    sys.exit(not build())

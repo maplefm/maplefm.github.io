@@ -380,6 +380,7 @@ jobs:
           node tests/inv-read.cjs
           node tests/inv-merge.cjs
           python3 tools/invicons.py --check
+          python3 tests/inv-icons.py
   market:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
