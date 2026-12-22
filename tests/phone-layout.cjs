@@ -6,7 +6,7 @@
 // Run: NODE_PATH=$(npm root -g) node tests/phone-layout.cjs [size,size]     ENGINE=webkit|firefox   ROOT=<checkout>
 process.env.FIXTURE = process.env.FIXTURE || "market-a";
 const pw = require("playwright"), fs = require("fs"), path = require("path"), ROOT = process.env.ROOT || path.join(__dirname, ".."), FX = require("./fixture.cjs"), ENG = process.env.ENGINE || "chromium";
-const SIZES = { small: [320, 568], phone: [390, 664], phoneL: [844, 340], fold: [669, 835], foldL: [871, 547], tablet: [820, 1106], desk: [1366, 768] };
+const SIZES = { zoom: [195, 332], small: [320, 568], phone: [390, 664], phoneL: [844, 340], fold: [669, 835], foldL: [871, 547], tablet: [820, 1106], desk: [1366, 768] };
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2" }, cors = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };
 const J = (r, j) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(j) });
 let bad = 0, n = 0; const ok = (s, t, c, note) => { n++; if (!c) bad++; console.log((c ? "ok   " : "FAIL ") + ENG + " " + s + ": " + t + (c || note === undefined ? "" : " | " + (typeof note === "string" ? note : JSON.stringify(note)))); };
@@ -123,7 +123,7 @@ async function batches(b, s) {
 async function zoomed(b) {   // a phone's page zoomed to 200%: half as many pixels to lay out in
   const o = await open(b, "phone", { member: true }), wide = await o.evaluate(() => { const r = [...document.querySelectorAll("#rows tr[data-item]")].find((e) => e.querySelector("td:nth-child(2) .lgt")); return r ? Math.round(r.cells[1].getBoundingClientRect().width) : -1; });
   ok("phone", "a price and its Clean tag stay narrow, so names get the room (Safari put them side by side)", wide > 0 && wide <= 95, wide); await o.context().close();
-  const p = await open(b, "phone", { member: true }); await p.setViewportSize({ width: 195, height: 332 }); await p.waitForTimeout(500);
+  const p = await open(b, "zoom", { member: true }); await p.waitForTimeout(500);
   const r = await p.evaluate(() => { const B = (e) => e.getBoundingClientRect(), q = B(document.querySelector(".hsearch .search")), w = B(document.querySelector("#worldsw")), k = [...document.querySelectorAll("#chips > button")].map(B); return { gap: Math.round(w.left - q.right), field: Math.round(q.width), kinds: k.length, small: k.filter((x) => x.width < 36 || x.left < 0 || x.right > innerWidth + 1).length, bar: 195 - document.documentElement.clientWidth, over: document.documentElement.scrollWidth - 195, table: ((t) => t.scrollWidth - t.clientWidth)(document.querySelector("#rows").closest(".tbox")) }; });   /* against 195, not innerWidth: Chromium widens its own idea of the screen when something sticks out */
   ok("200% zoom", "search, worlds, the kinds of item and the prices keep apart and stay whole", r.gap >= 0 && r.field >= 90 - r.bar && r.kinds > 5 && !r.small && r.over <= 0 && r.table <= 0, r); await p.context().close();
 }
