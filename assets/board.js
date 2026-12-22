@@ -189,15 +189,15 @@
   var PUMP_BUILD = false; try { PUMP_BUILD = location.hostname === "maplefm.test"; } catch (e) {}
   // Arrows (owner, Dec 22 2026, CF-043): shops sell them one at a time and in bundles of 300 to 1,000, and the partner
   // feed sends no count, so a 1-meso sale and a 300-meso bundle look like two prices for the same thing. When the last 7
-  // days' sales don't agree (the dearest tenth is 10x or more the cheapest tenth), or there are fewer than 3, no single
-  // figure is right: the card says "Unclear" instead of a number. Measured on Nov 28-Dec 18: arrows mixed on 91% of
-  // item-days; 10x flipped on and off least (5 times, against 8 at 100x).
+  // days' sales don't agree (the dearest tenth is 10x or more the cheapest tenth), no single figure is right: the card
+  // says "Unclear" instead of a number. With fewer than 3 sales there is nothing to judge, and the card stays as it was.
+  // Measured on Nov 28-Dec 18: arrows mixed on 88% of item-days; 10x flipped on and off least (6 times, 9 at 100x).
   var ARROWS = { "Arrow": 1, "Crossbow Bolt": 1 };
   function priceUnclear(i, now) {
     if (!i || i.equip || !ARROWS[subKind(i.item)]) return false;
     var t0 = (now || Date.now()) - 7 * 864e5;
     var u = (i.sales || []).filter(function (x) { return x.t >= t0 && x.u > 0; }).map(function (x) { return x.u; }).sort(function (a, b) { return a - b; });
-    if (u.length < 3) return true;
+    if (u.length < 3) return false;
     return u[Math.min(u.length - 1, Math.floor(0.9 * u.length))] >= 10 * u[Math.floor(0.1 * u.length)];
   }
   function priceV2(it, now, sellerLast, itemLast) {

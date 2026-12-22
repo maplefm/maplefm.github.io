@@ -1,6 +1,6 @@
 // Arrows on the item card (owner decision CF-043, Dec 22 2026). Arrows sell one at a time and in bundles, and most sales
-// carry no count, so when the last 7 days' prices don't agree (top tenth 10x or more the bottom tenth) or there are fewer
-// than 3, the card says "Unclear" instead of a Sells for figure. Runs the board's own priceUnclear() on made-up sales.
+// carry no count, so when the last 7 days' prices (3 or more) don't agree (top tenth 10x or more the bottom tenth), the
+// card says "Unclear" instead of a Sells for figure. Runs the board's own priceUnclear() on made-up sales.
 //   node tests/arrow-price-unclear.cjs [path/to/board.js]
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const src = fs.readFileSync(process.argv[2] || path.join(__dirname, "..", "assets", "board.js"), "utf8");
@@ -25,9 +25,10 @@ ok(U("Arrow A", [4, 4, 4, 5, 5, 5, 4, 5, 4, 5]) === false, "sales that agree (Ir
 ok(U("Arrow A", [300, 320, 333, 350, 400, 299, 310, 333, 350, 360]) === false, "bundles that agree keep their price");
 ok(U("Arrow A", [100, 100, 100, 100, 100, 1000, 1000, 1000, 1000, 1000]) === true, "exactly 10x apart is unclear");
 ok(U("Arrow A", [100, 100, 100, 100, 100, 999, 999, 999, 999, 999]) === false, "just under 10x is clear");
-ok(U("Arrow A", [5, 5]) === true, "fewer than 3 sales in 7 days is unclear");
+ok(U("Arrow A", [1, 1000]) === false, "fewer than 3 sales in 7 days: nothing to judge, card as before");
 ok(U("Arrow A", [5, 5, 5]) === false, "3 agreeing sales are enough");
-ok(U("Arrow A", [1, 1, 1, 1, 1, 300, 300, 300, 300, 300], null, 8) === true, "sales older than 7 days don't count (none left: unclear)");
+ok(U("Arrow A", [1, 1, 1, 1, 1, 300, 300, 300, 300, 300], null, 8) === false, "sales older than 7 days don't count (none left: card as before)");
+ok(U("Arrow A", [1, 1000, 1]) === true, "3 sales that disagree are enough to say unclear");
 ok(ctx.priceUnclear({ item: "Arrow A", sales: S([4, 4, 4], 0.5).concat(S([1, 300, 1000], 9)) }, NOW) === false, "only the last 7 days decide");
 ok(U("Star C", [1, 1, 1, 1000, 1000, 1000]) === false, "throwing stars are not arrows (priced per set already)");
 ok(U("Potion D", [1, 1, 1, 1000, 1000, 1000]) === false, "other items never get this");
