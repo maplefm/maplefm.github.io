@@ -1,0 +1,158 @@
+{
+ "about": "What production is expected to hold for the Club FM server, by NAME and KIND only. No value, id or secret belongs in this file. tools/workerdeploy.py refuses to publish while 'verified' is false, and whenever production differs from this list.",
+ "verified": false,
+ "verified_note": "Dec 22 2026: the 22 names and the count of each kind come from the read-only look at production of Dec 21 2026 (deploy record of PRs 1013 and 1014), and the names fit the counts exactly. Entries marked optional are read by the code with a fallback and are not set in production. Set 'verified' to true in a reviewed change, after the first look-only run with the narrow key agrees.",
+ "worker": "clubfm-accounts",
+ "main_module": "index.js",
+ "module_dir": "worker/src",
+ "compatibility_date": "2026-10-22",
+ "compatibility_flags": [],
+ "keep_kinds": [
+  "kv_namespace",
+  "secret_text",
+  "plain_text",
+  "d1",
+  "r2_bucket",
+  "ratelimit"
+ ],
+ "required_checks": [
+  "smoke",
+  "market",
+  "stability"
+ ],
+ "approval_environment": "production-worker",
+ "health": [
+  {
+   "url": "https://api.maplefm.gg/me",
+   "expect": 200
+  },
+  {
+   "url": "https://api.maplefm.gg/admin/overview",
+   "expect": 403
+  },
+  {
+   "url": "https://api.maplefm.gg/data/snap-status",
+   "expect": 200
+  }
+ ],
+ "bindings": [
+  {
+   "name": "ACCOUNTS",
+   "kind": "kv_namespace"
+  },
+  {
+   "name": "DATA",
+   "kind": "r2_bucket"
+  },
+  {
+   "name": "INBOX_DB",
+   "kind": "d1"
+  },
+  {
+   "name": "RL",
+   "kind": "ratelimit"
+  },
+  {
+   "name": "RL_PUB",
+   "kind": "ratelimit"
+  },
+  {
+   "name": "ADMIN_IDS",
+   "kind": "plain_text"
+  },
+  {
+   "name": "DISCORD_CLIENT_ID",
+   "kind": "plain_text"
+  },
+  {
+   "name": "DISCORD_PUBLIC_KEY",
+   "kind": "plain_text"
+  },
+  {
+   "name": "SITE",
+   "kind": "plain_text"
+  },
+  {
+   "name": "TWITCH_CLIENT_ID",
+   "kind": "plain_text"
+  },
+  {
+   "name": "ARCHIVE_READ",
+   "kind": "secret_text"
+  },
+  {
+   "name": "DATA_KEY",
+   "kind": "secret_text"
+  },
+  {
+   "name": "DISCORD_BOT_TOKEN",
+   "kind": "secret_text"
+  },
+  {
+   "name": "DISCORD_CLIENT_SECRET",
+   "kind": "secret_text"
+  },
+  {
+   "name": "INBOX_PULL_KEY",
+   "kind": "secret_text"
+  },
+  {
+   "name": "KOFI_TOKEN",
+   "kind": "secret_text"
+  },
+  {
+   "name": "LINK_SECRET",
+   "kind": "secret_text"
+  },
+  {
+   "name": "MARK_KEY",
+   "kind": "secret_text"
+  },
+  {
+   "name": "PRICE_API_KEY",
+   "kind": "secret_text"
+  },
+  {
+   "name": "REDDIT_PUSH_KEY",
+   "kind": "secret_text"
+  },
+  {
+   "name": "SESSION_SECRET",
+   "kind": "secret_text"
+  },
+  {
+   "name": "TWITCH_CLIENT_SECRET",
+   "kind": "secret_text"
+  },
+  {
+   "name": "DISCORD_API",
+   "kind": "plain_text",
+   "optional": true
+  },
+  {
+   "name": "GH_DISPATCH",
+   "kind": "secret_text",
+   "optional": true
+  },
+  {
+   "name": "ITEMDB_URL",
+   "kind": "plain_text",
+   "optional": true
+  },
+  {
+   "name": "MARKET_RATE",
+   "kind": "plain_text",
+   "optional": true
+  },
+  {
+   "name": "MARKET_ROWS_URL",
+   "kind": "plain_text",
+   "optional": true
+  },
+  {
+   "name": "MEGA_CHANNEL",
+   "kind": "plain_text",
+   "optional": true
+  }
+ ]
+}
