@@ -109,6 +109,8 @@ async function route(req, env, url) {
   if (p === "/admin/buyer-focus" && (req.method === "GET" || req.method === "POST")) { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return buyerFocusSet(req, env); }
   if (p === "/data/fast" && req.method === "GET") return url.searchParams.get("club") ? clubFast(req, env) : publicFast(env, fastWorld(req));
   if (p === "/data/live" && req.method === "GET") return dataLive(req, env);
+  // a protected link's code (Dec 22 2026): what the listing was, never its seller or price inside the members' hold
+  if (p.startsWith("/link/") && req.method === "GET") return linkOpen(req, env, p.slice(6));
   // ?w=zenith: Zenith's own finished board, built by the pump from Zenith scans only (speed plan, Nov 28 2026)
   if (p === "/data/snap" && req.method === "GET") return dataSnap(env, snapWorld(url));
   if (p === "/data/card" && req.method === "GET") return dataCard(env, url);
@@ -2115,6 +2117,50 @@ async function zenithPriceRows(env) {
   const v = await vaultJSON(env, "data/summary-zenith.json", 300).catch(() => null);
   return v && Array.isArray(v.rows) && v.rows.length ? v.rows.filter((r) => r && r.item && !/\u2026$|^scroll: |\|/i.test(r.item)) : null;
 }
+// ---------------------------------------------------------------- protected links (owner directive Dec 22 2026, s14)
+// A link sent while its listing is still inside the members' 10-minute hold (watchlist and stat-alert DMs here, the
+// #mega-deals post from the pump) names no seller and no price: it carries a random 16-character code. The code is
+// 12 random bytes, so it says nothing and can't be guessed or worked back from seller names and likely prices (a hash
+// of those could). /link/<code> gives the item, world and time to anyone, and the seller and price only once the hold
+// has ended or to a signed-in account the hold doesn't apply to (the same isClub rule as /data/live), so the members'
+// head start is unchanged. Codes made here live in KV for 30 days; the pump's are in the deal feed it already keeps.
+export function newLinkCode() {
+  const b = crypto.getRandomValues(new Uint8Array(12));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+export async function linkCode(env, rec) {
+  const code = newLinkCode();
+  await env.ACCOUNTS.put("link:" + code, JSON.stringify({ item: String(rec.item || "").slice(0, 80), w: rec.w || "Windia", s: String(rec.s || "").slice(0, 24), p: Math.round(Number(rec.p) || 0), x: linkX(rec.x), t: Math.floor(Number(rec.t) > 1e12 ? Number(rec.t) / 1000 : Number(rec.t) || now()), sold: !!rec.sold }), { expirationTtl: 30 * DAY });
+  return code;
+}
+const LINK_CODE = /^[A-Za-z0-9_-]{16}$/;
+export async function linkOpen(req, env, code, deps) {
+  const D = deps || {};
+  const H = { "Cache-Control": "no-store" };
+  if (!LINK_CODE.test(code || "")) return json({ error: "not found" }, 404, H);
+  const ip = req.headers.get("CF-Connecting-IP") || "";
+  if ((D.overLimit || overLimit)("lk:" + ip, 60, 600)) return json({ error: "slow down" }, 429, { ...H, "Retry-After": "300" });
+  let rec = await env.ACCOUNTS.get("link:" + code, "json").catch(() => null);
+  if (!rec) {
+    // the pump's #mega-deals codes: the deal feed it keeps (Windia, then Zenith)
+    for (const f of [FEED, "data/discord_dealfeed_zenith.json"]) {
+      const feed = await (D.vaultJSON || vaultJSON)(env, f, 60).catch(() => null);
+      const d = Array.isArray(feed) ? feed.find((x) => x && x.lid === code) : null;
+      if (d) { rec = { item: d.item, w: f.includes("zenith") ? "Zenith" : "Windia", s: d.s, p: d.p, x: linkX(d.xs), t: d.t, sold: false }; break; }
+    }
+  }
+  if (!rec || !rec.item) return json({ error: "not found" }, 404, H);
+  const t = Math.floor(Number(rec.t) || 0), held = !rec.sold && (D.now || now)() - t < HOLD_S;
+  let open = !held;
+  if (held) {
+    const id = await (D.sessionId || sessionId)(req, env);
+    const acct = id ? await env.ACCOUNTS.get("acct:" + id, "json") : null;
+    open = !!(acct && !acct.locked && await (D.isClub || isClub)(acct, env));
+  }
+  const out = { item: rec.item, w: rec.w || "Windia", t, sold: !!rec.sold };
+  if (open) { out.s = rec.s || ""; out.p = rec.p || 0; if (rec.x) out.x = String(rec.x); } else out.held = true;   // stats only with the rest
+  return json(out, 200, H);
+}
 // Every bot link carries its world and a ref tag by post type and world (Nov 29 2026). A deal or sale link names the
 // seller and price, so the board opens that item with that listing first and highlighted; t is when it was posted, so
 // a listing still inside the 10-minute Mega Deals hold says so instead of looking gone.
@@ -2123,8 +2169,10 @@ async function zenithPriceRows(env) {
 export function siteLink(kind, world, o) {
   o = o || {}; const w = String(world || "Windia").toLowerCase(), e = (v, n) => encodeURIComponent(String(v == null ? "" : v).slice(0, n));
   let u = "https://maplefm.gg/";
-  const xs = linkX(o.x);
-  if (o.item) u += "?q=" + e(o.item, 64) + (o.s ? "&s=" + e(o.s, 24) : "") + (o.p ? "&p=" + Math.round(o.p) : "") + (o.sold ? "&k=sold" : "") + (o.t ? "&t=" + Math.floor(o.t) : "") + (xs ? "&x=" + xs : "") + "&";
+  // o.code (Dec 22 2026, owner directive section 14): a link sent inside the members' hold carries a random code instead
+  // of the seller and price; the board asks /link/<code> for them, which keeps them back until the hold ends
+  const xs = o.code ? "" : linkX(o.x);   // a coded link keeps the stats beside its code
+  if (o.item) u += "?q=" + e(o.item, 64) + (o.code ? "&L=" + o.code : (o.s ? "&s=" + e(o.s, 24) : "") + (o.p ? "&p=" + Math.round(o.p) : "")) + (o.sold ? "&k=sold" : "") + (o.t ? "&t=" + Math.floor(o.t) : "") + (xs ? "&x=" + xs : "") + "&";
   else u += "?";
   return u + "w=" + w + "&ref=dc-" + kind + "-" + w;
 }
@@ -3979,7 +4027,7 @@ async function notifyWatchers(env) {
         const emb = { title: "Watchlist deal: " + shown(d.item).slice(0, 80), color: 0x2ecc71,
           description: "**" + shown(d.item).slice(0, 64) + "** listed at **" + meso(d.p) + "**" + (d.q > 1 ? " each ×" + d.q : "") + "\n**+" + meso(d.flip) + "** to flip · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) + (d.roll ? " · " + d.roll : ""),
           fields: [{ name: "Seller", value: String(d.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }],
-          url: siteLink("watch", d.world || "Windia", { item: d.item, s: d.s, p: d.p, t: d.t, x: d.xs }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
+          url: siteLink("watch", d.world || "Windia", { item: d.item, t: d.t, code: await linkCode(env, { item: d.item, w: d.world || "Windia", s: d.s, p: d.p, t: d.t, x: d.xs }) }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
         const r = await fetch(DISCORD + "/channels/" + dm + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) });
         if (r.status === 403) break;   // DMs closed; try again another day
         await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY }); sent++;
@@ -4012,7 +4060,7 @@ async function alertsPut(req, env) {
 function alertCtx(env) {
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" }, chans = {};
   return {
-    hasMega: (acct) => hasMega(acct, env), meso,
+    hasMega: (acct) => hasMega(acct, env), meso, linkCode: (rec) => linkCode(env, rec),
     base: async (item) => { const d = await itemdb(env); return (d[String(item).toLowerCase()] || {}).base || null; },
     dm: async (id, emb) => {
       if (!env.DISCORD_BOT_TOKEN) return 0;

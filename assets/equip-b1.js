@@ -16,10 +16,12 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   function fmt(n) {
     if (n == null || isNaN(n)) return "—";
+    // a number that would round up to 1000 of a unit is said in the next one: 999,999 is 1M, never 1000K (the board's
+    // short() does the same)
     var a = Math.abs(n), s;
-    if (a >= 1e9) s = (n / 1e9).toFixed(a >= 1e10 ? 1 : 2).replace(/\.?0+$/, "") + "B";
-    else if (a >= 1e6) s = (n / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace(/\.?0+$/, "") + "M";
-    else if (a >= 1e3) s = (n / 1e3).toFixed(a >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "K";
+    if (a >= 999.5e6) s = (n / 1e9).toFixed(a >= 9.995e9 ? 1 : 2).replace(/\.?0+$/, "") + "B";
+    else if (a >= 999.5e3) s = (n / 1e6).toFixed(a >= 9.995e6 ? 1 : 2).replace(/\.?0+$/, "") + "M";
+    else if (a >= 1e3) s = (n / 1e3).toFixed(a >= 99.95e3 ? 0 : 1).replace(/\.0$/, "") + "K";
     else s = String(Math.round(n));
     return s;
   }
@@ -191,7 +193,7 @@
     return { k: "old", t: "Seen " + ago(c.t) + " ago", s: "may be gone" };
   }
   function where(c) { return [c.ch ? "Ch " + c.ch : null, c.room].filter(Boolean).join(" \u00b7 ") || "\u2014"; }
-  function header(m) {
+  function header(m, opt) {
     var meta = [m.lv ? "Level " + m.lv : null, m.cls ? (m.cls.length >= 5 ? "All classes" : m.cls.join(", ")) : null, m.cat].filter(Boolean).join(" \u00b7 ");
     // the standard stats a player compares against, then slots. No roll ranges: an expected range is for checking
     // readings, not a limit to print (owner section 5)
@@ -204,7 +206,9 @@
       var parts = ks.slice(0, 3).map(function (k) { return "<b>" + b[k] + " " + SN[k] + "</b>"; });
       ref = (parts.length ? "Base " + parts.join(", ") : "No base stats") + " \u00b7 " + m.slots + " slots";
     }
-    var img = m.rg ? '<img class="b2-ic" alt="" src="/i/' + m.rg.id + '.png">' : "";
+    // the board's own picture loader when it hands one over (its icon sources, then a shop-window crop, else no picture);
+    // on its own, the item's icon, dropped if it doesn't load
+    var img = opt && opt.icon ? '<img class="b2-ic" alt="">' : m.rg ? '<img class="b2-ic" alt="" src="/i/' + m.rg.id + '.png">' : "";
     return '<div class="b2-hd">' + img + '<div><h2>' + esc(m.name) + '</h2><div class="b2-meta">' + esc(meta) + '</div><div class="b2-ref">' + ref + "</div></div></div>";
   }
   // "5 slots left", said plainly; never "5/7" (owner Dec 22)
@@ -298,11 +302,13 @@
     var pks = m.fam.filter(function (k) { return m.copies.some(function (c) { return c.P === k && c.read.value != null; }); });
     var famSeg = pks.length > 1 ? seg("pk", (MAINS(m) ? [["all", "All"]] : []).concat(pks.map(function (k) { return [k, SN[k]]; })), s.pk, "Stat") : "";
     var condSeg = (m.band > 0 || m.verified) ? seg("cond", [["clean", "Clean"], ["scrolled", "Scrolled"], ["any", "All"]], s.cond, "Condition") : "";
-    var left = '<div class="b2-main">' + header(m) + '<div class="b2-bar">' + famSeg + condSeg + "</div>" + table(m, s, R, opt) + "</div>";
+    var left = '<div class="b2-main">' + header(m, opt) + '<div class="b2-bar">' + famSeg + condSeg + "</div>" + table(m, s, R, opt) + "</div>";
     var html = opt.view === "phone" ? left + (s.sel == null ? shops(m, s, R, opt) : "") : '<div class="b2-split">' + left + '<div class="b2-side">' + shops(m, s, R, opt) + "</div></div>";
     var fake = m.copies.some(function (c) { return c.fake; }) ? '<div class="b2-fake">\u25c7 made-up example copies for this review (values the recorded market did not have).</div>' : "";
     var focus = document.activeElement && root.contains(document.activeElement) ? focusKey(document.activeElement) : null;
     root.innerHTML = '<div class="b2 b2-' + opt.view + " b2-" + (opt.sort || "B1") + '">' + html + fake + "</div>";
+    var ic = root.querySelector(".b2-hd img.b2-ic");
+    if (ic) { if (opt.icon) opt.icon(ic, m.name); else ic.addEventListener("error", function () { ic.remove(); }); }
     if (focus) { var el = root.querySelector(focus); if (el) el.focus(); }
   }
   function focusKey(el) {
@@ -380,6 +386,8 @@
     model: function (name, opt) { return load().then(function () { return model(name, opt || {}); }); },
     rows: function () { return ST ? rows(ST.m, ST.s) : null; },
     listings: function () { return ST ? listings(ST.m, ST.s, rows(ST.m, ST.s)).ls.map(function (c) { return { u: c.u, t: c.t, v: c.read.value, cls: c.read.cls, left: c.left, ch: c.ch, room: c.room, sec: Object.keys(c.sec).reduce(function (o, k) { o[k] = c.sec[k].value; return o; }, {}) }; }) : null; },
+    warm: function () { return load(); },   // the board fetches the reference data while idle, so the first card opens at once
     parsePrice: parsePrice,
+    fmt: fmt,   // for tests: 999,999 must read 1M, never 1000K
   };
 })();
