@@ -31,7 +31,9 @@ BLOCK = (f":root{{{LIGHT};\n{SAME};color-scheme:light}}\n"
          ":where(input,select):disabled{opacity:.55;cursor:default}\n"
          "html button:disabled:disabled{opacity:1;cursor:default;background:var(--soft);color:var(--muted);border-color:var(--line);box-shadow:none}\n"
          "@media (hover:hover){.btn.go:not(:disabled):hover,.btn.pri:not(:disabled):hover,.btnx:not(.ghost):not(.ok):not(:disabled):hover,.cta:not(.alt):hover,.hb.main:hover,a.b:hover,a.go:hover,.navh:hover,.code button:hover,"
-         ".nextbar a:hover,.fill button.yes:hover,.dgo:hover{background:var(--fill-hover)}}")
+         ".nextbar a:hover,.fill button.yes:hover,.dgo:hover{background:var(--fill-hover)}}\n"
+         # fingers: buttons, boxes and lists to pick from are 44 px high on a phone; a page can still set its own size
+         "@media (max-width:760px),(pointer:coarse){:where(button,select,summary,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),.btn,.btnx,.hb,.cta,.chip,.b,.go,.seg a,.ptabs a){min-height:44px;box-sizing:border-box}.navh{padding-top:5px;padding-bottom:5px}}")
 MARKS = re.compile(r"/\*look\*/.*?/\*endlook\*/", re.S)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FILES = ["*.html", "assets/pages.css", "bot/index.html", "scan/index.html", "quests/route/index.html"]

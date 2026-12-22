@@ -6,7 +6,7 @@ LINKS = [("prices", "/", "Prices", "Prices"), ("market", "/market.html", "Player
          ("training", "/map.html", "Training and maps", "Training"), ("earn", "/contribute.html", "Earn by scanning", "Earn")]
 # each section's own row, on every page in it: quests with quests by level and crafting; training with maps and monsters
 SUB = {"quests": [("quests", "/quests.html", "Quest log"), ("qroute", "/quests/route/", "Quest route"), ("qlevels", "/quests/", "All quests"), ("crafting", "/crafting/", "Crafting")],
-       "training": [("training", "/map.html", "Where to train"), ("route", "/map.html#route", "Route finder"), ("maps", "/maps/", "Maps"), ("monsters", "/monsters/", "Monsters"), ("guides", "/training/", "Guides")]}
+       "training": [("training", "/map.html", "Where to train"), ("route", "/map.html#route", "Route finder"), ("maps", "/maps/", "Maps"), ("monsters", "/monsters/", "Monsters"), ("guides", "/training/", "Training guides")]}
 # pages that belong under one of the top links: the item catalog and item pages live under Prices
 ALIAS = {"items": "prices", "shop": "market", "qroute": "quests", "qlevels": "quests", "crafting": "quests", "guides": "training", "maps": "training", "monsters": "training"}
 
@@ -98,3 +98,9 @@ if __name__ == "__main__":
         if f not in ("index.html", "report.html") and THEME_JS not in s: s = s.replace("<style>", THEME_JS + "<style>", 1)
         s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=14", s)
         open(p, "w", encoding="utf-8").write(s); print("nav", f)
+    # the build guides (builds/tools/gwpage.py) keep their own pages; only the menu and the footer come from here
+    import glob
+    for p in sorted(glob.glob(os.path.join(root, "builds", "**", "index.html"), recursive=True)):
+        s = open(p, encoding="utf-8").read(); n = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda m: nav_html("guides", sub_row="playbar" in m.group(0)), s, flags=re.S)
+        n = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda m: foot_html(), n, flags=re.S)
+        if n != s: open(p, "w", encoding="utf-8").write(n); print("nav", os.path.relpath(p, root))

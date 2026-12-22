@@ -33,6 +33,8 @@ CSS = """.wn{display:flex;gap:10px;flex-wrap:wrap;font-weight:700;font-size:.906
 .pick{border:1px solid var(--line2);border-radius:16px;padding:12px 14px;margin:10px 0;background:var(--panel2)}.pick h3{margin:0 0 4px;font-size:1rem}
 .toc{columns:2;column-gap:20px;padding-left:18px}@media (max-width:560px){.toc{columns:1}}.toc li{break-inside:avoid;margin:2px 0}
 .sprite{width:96px;height:96px;object-fit:contain;image-rendering:pixelated;background:var(--panel2);border-radius:16px;padding:6px}
+main .card .toplv a{text-decoration:none;display:grid;grid-template-columns:8.5rem minmax(0,1fr) auto;gap:2px 12px;align-items:center;min-height:44px;padding:8px 4px;border-top:1px solid var(--line);color:var(--ink)}main .card .toplv a:first-child{border-top:0}main .card .toplv a:hover b{color:var(--accent)}.toplv b{font-weight:700}.toplv span{color:var(--muted);font-size:.875rem;min-width:0}.toplv i{font-style:normal;color:var(--muted)}
+@media (max-width:560px){main .card .toplv a{grid-template-columns:minmax(0,1fr) auto}.toplv span{grid-column:1;grid-row:2}.toplv i{grid-column:2;grid-row:1/3}}
 .mk.you{width:14px;height:14px;background:#2ee08a;border:3px solid #fff;box-shadow:0 0 0 2px #0a5}
 a.lv{font-size:.75rem;font-weight:800;text-decoration:none;background:var(--panel2);border:1px solid var(--line2);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:1px}
 .cta{display:block;margin:18px 0 0;padding:12px 14px;border-radius:16px;background:var(--panel2);border:1px solid var(--line2);color:var(--ink)}.cta a{font-weight:800}
@@ -67,6 +69,7 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .qf input{width:100%;box-sizing:border-box;font:600 .90625rem Inter,system-ui,sans-serif;padding:11px 14px;border-radius:10px;border:1px solid var(--line2);margin:0 0 10px;background:var(--panel);color:var(--ink)}
 .qf input:focus{outline:none;border-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:760px){.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips button{flex:none}.chips::-webkit-scrollbar{display:none}}
 .chips button{font:700 .8125rem Inter,system-ui,sans-serif;padding:7px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer;min-height:36px}
 .chips button[aria-pressed="true"]{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
 .qnone{color:var(--muted);font-weight:600}
@@ -155,6 +158,11 @@ FIELD_WORDS = {"need": "the items to bring", "kill": "the monsters to hunt", "ex
                "fame": "the fame reward", "get": "the item reward", "get2": "the item reward", "lv": "the level", "lv2": "the level",
                "pre": "the quest before it", "g": "who gives it", "gid": "who gives it", "end": "who finishes it",
                "jobs": "which jobs can do it", "steps": "the steps", "skill": "the skill reward"}
+
+
+def upto(lo, hi):
+    """10 to 15 and 15 to 21 both seem to hold level 15; the later page is the one for it, so this one is 10 to 14."""
+    return f"{lo} to {hi if hi >= 100 else hi - 1}"
 
 
 def _and(xs):
@@ -586,10 +594,10 @@ def build(world, guide, summary, notes, out):
         if q_here: qh = "<h2>Quests that start here</h2><ul>" + "".join(f"<li>{qlink(q)} <small>· {('Lv ' + str(q['lv']) + '+ · ') if q['lv'] else ''}from {E(q['g'])}</small></li>" for q in sorted(q_here, key=lambda q: q["lv"])) + "</ul>"
         rec_br = [x for x in (notes or {}).get("brackets") or [] if any(y.get("map") == p for y in x.get("picks") or [])]
         if rec_br:
-            hd += "<p><b>Players recommend it</b> for " + " and ".join(f'<a href="/training/level-{x["lo"]}-{x["hi"]}/">level {x["lo"]} to {x["hi"]}</a>' for x in rec_br) + ". See every training spot for that level.</p>"
+            hd += "<p><b>Players recommend it</b> for " + " and ".join(f'<a href="/training/level-{x["lo"]}-{x["hi"]}/">level {upto(x["lo"], x["hi"])}</a>' for x in rec_br) + ". See every training spot for that level.</p>"
         elif st and m.get("type") != "Town":
             lvb = next((x for x in (notes or {}).get("brackets") or [] if x["lo"] <= round(st["lv"]) < x["hi"]), None)
-            if lvb: hd += f'<p class="note">Monsters here are around level {st["lv"]:.0f}: <a href="/training/level-{lvb["lo"]}-{lvb["hi"]}/">training spots for level {lvb["lo"]} to {lvb["hi"]}</a>.</p>'
+            if lvb: hd += f'<p class="note">Monsters here are around level {st["lv"]:.0f}: <a href="/training/level-{lvb["lo"]}-{lvb["hi"]}/">training spots for level {upto(lvb["lo"], lvb["hi"])}</a>.</p>'
         hd += f'<p class="note"><a href="/map.html#map={E(p)}">Open {E(p)} in the interactive map</a> · <a href="/map.html#route=|{E(p)}">Find the fastest route here</a></p>'
         # Map B: minimap, monsters and NPCs on the left, the way out (exits) and quests on the right
         b = lay("map", [sec(hd, "head", "Map") + sec(mo, "", "Monsters") + sec(vmh) + sec(npch, "npcs", "NPCs"), sec(ex, "exits", "Exits") + sec(dv, "", "Drops") + sec(qh + hunt_h, "qlist", "Quests")], tabs=True, first="Exits")
@@ -834,8 +842,8 @@ def build(world, guide, summary, notes, out):
         lo, hi = br["lo"], br["hi"]; L = (lo + min(hi, lo + 15)) // 2
         picks = {x["map"]: x for x in br.get("picks") or []}
         s = f"level-{lo}-{hi}"
-        b = (f"<h1>Where to train from level {lo} to {hi} in MapleStory Classic</h1><p class=\"sub\">Best training spots and grinding maps for level "
-             + (f"{lo}, {L}, {hi} and in between" if hi - lo <= 15 else f"{lo} to {hi}") + f" · every job · updated {built_txt}</p>")
+        b = (f"<h1>Where to train from level {upto(lo, hi)} in MapleStory Classic</h1><p class=\"sub\">Best training spots and grinding maps for level "
+             + (f"{lo}, {L}, {hi - 1} and in between" if hi - lo <= 15 else upto(lo, hi)) + f" · every job · updated {built_txt}</p>")
         b += "".join(f'<div class="tip">{E(t)}</div>' for t in br.get("tips") or [])
         hd, b = b, "<h2>Players recommend</h2>"
         for x in br.get("picks") or []:
@@ -848,7 +856,7 @@ def build(world, guide, summary, notes, out):
         hd += "<p><b>By class:</b> " + " · ".join(f'<a href="/training/{c.lower()}/">{c}</a>' for c in CLASSES) + "</p>"
         # wide: the players' picks on the left (two across on big screens), each job's best maps on the right
         b = sec(hd, "head band1", "") + lay("train", [sec(b, "picks", "Players recommend"), sec(rk, "", "Best by job")], tabs=True)
-        crumbs = [("Training guides", "/training/"), (f"Level {lo} to {hi}", f"/training/{s}/")]
+        crumbs = [("Training guides", "/training/"), (f"Level {upto(lo, hi)}", f"/training/{s}/")]
         desc = f"Where to train at level {lo} to {hi} in MapleStory Classic: " + ", ".join(list(picks)[:3]) + f" and the best training spots for every job at level {L}, with EXP an hour, monsters and potion costs."
         write(out, f"training/{s}", page(itempages.fit_title(f"MapleStory Classic training spots, level {lo} to {hi}", "Club FM"), desc, f"/training/{s}/", crumbs, b)); paths.append(f"/training/{s}/")
         tr_links.append((lo, hi, s, list(picks)[:3]))
@@ -858,8 +866,8 @@ def build(world, guide, summary, notes, out):
         bs = ""
         for br in brackets:
             lo, hi = br["lo"], br["hi"]; L = (lo + min(hi, lo + 15)) // 2
-            bs += sec(f'<h2>Level {lo} to {hi} <small class="note">· shown for level {L}</small></h2>' + "".join(rank_list(k, L) for k in keys_at(L, [cls]))
-                      + f'<p class="note"><a href="/training/level-{lo}-{hi}/">All of level {lo} to {hi}</a></p>')
+            bs += sec(f'<h2>Level {upto(lo, hi)} <small class="note">· shown for level {L}</small></h2>' + "".join(rank_list(k, L) for k in keys_at(L, [cls]))
+                      + f'<p class="note"><a href="/training/level-{lo}-{hi}/">All of level {upto(lo, hi)}</a></p>')
         # each level bracket a card, as many across as fit
         b = sec(b, "head band1", "") + f'<div class="lay lay-brk">{bs}</div>'
         crumbs = [("Training guides", "/training/"), (cls, f"/training/{cls.lower()}/")]
@@ -870,7 +878,7 @@ def build(world, guide, summary, notes, out):
     # ---------------------------------------------------------- hubs
     b = "<h1>MapleStory Classic training guide</h1><p class=\"sub\">Training spots and where to train at every level, for every class · updated " + built_txt + "</p>"
     b += "<p>From the game files and the MapleStory Classic Wiki: monsters, spawns, respawn times and elements. Maps ranked by EXP an hour for each job's typical build, only where it hits and kills reliably.</p>"
-    b += "<h2>By level</h2><div class=\"tiles\">" + "".join(f'<a class="tile" href="/training/{s}/"><b>Level {lo} to {hi}</b><small>Top spots: {E(", ".join(p))}</small></a>' for lo, hi, s, p in tr_links) + "</div>"
+    b += "<h2>Best spots by level</h2><div class=\"toplv\">" + "".join(f'<a href="/training/{s}/"><b>Level {upto(lo, hi)}</b><span>{E(", ".join(p))}</span><i aria-hidden="true">›</i></a>'  for lo, hi, s, p in tr_links) + "</div>"
     b += "<h2>By class</h2><div class=\"tiles\">" + "".join(f'<a class="tile" href="/training/{c.lower()}/"><b>{c}</b><small>Best maps, builds and skills at every level</small></a>' for c in CLASSES) + "</div>"
     if notes and notes.get("economy"): b += "<h2>Potions and money</h2><ul>" + "".join(f"<li>{E(t)}</li>" for t in notes["economy"]) + "</ul>"
     if notes and notes.get("party"): b += "<h2>Party play</h2><ul>" + "".join(f"<li>{E(t)}</li>" for t in notes["party"]) + "</ul>"
@@ -907,7 +915,7 @@ def build(world, guide, summary, notes, out):
     QF_BANDS = [(lo, hi) for lo, hi in QF_BANDS if any(lo <= max(q["lv"], 1) < hi for q in QS)]
     b += ('<div class="qf"><input type="search" id="qfind" placeholder="Find a quest, NPC or item" aria-label="Find a quest, NPC or item" autocomplete="off" maxlength="60">'
           '<div class="chips" role="group" aria-label="Level"><button type="button" aria-pressed="true" data-lo="0" data-hi="999">All levels</button>'
-          + "".join(f'<button type="button" aria-pressed="false" data-lo="{lo}" data-hi="{hi}">{lo} to {hi}</button>'.replace(f"{lo} to 200", f"{lo}+") for lo, hi in QF_BANDS) + '</div></div><p class="qnone" id="qnone" hidden>No quest matches. Try another word or level.</p>')
+          + "".join(f'<button type="button" aria-pressed="false" data-lo="{lo}" data-hi="{hi}">{upto(lo, hi) if hi < 200 else str(lo) + "+"}</button>' for lo, hi in QF_BANDS) + '</div></div><p class="qnone" id="qnone" hidden>No quest matches. Try another word or level.</p>')
     for a in sorted(areas, key=lambda a: -len(areas[a])):
         b += f"<section class=\"qarea\"><h2>{E(a)} <small>{len(areas[a])}</small></h2><div class=\"tiles\">" + "".join(qtile(q) for q in sorted(areas[a], key=lambda q: (q["lv"], q["n"]))) + "</div></section>"
     b += ("<script>(function(){var f=document.getElementById('qfind'),cs=document.querySelectorAll('.chips button'),lo=0,hi=999;"
@@ -918,7 +926,7 @@ def build(world, guide, summary, notes, out):
     QBANDS = [(1, 10), (10, 20), (20, 30), (30, 40), (40, 50), (50, 70), (70, 200)]
     # only bands that have quests get a page, so only those are linked (level 70 and up had none yet: a dead link)
     QBANDS = [(lo, hi) for lo, hi in QBANDS if any(lo <= max(q["lv"], 1) < hi and not q.get("ended") for q in QS)]
-    b = b.replace('<p><a href="/quests.html">', '<p><b>By level:</b> ' + " · ".join(f'<a href="/quests/level-{lo}-{hi}/">{lo} to {hi if hi < 200 else str(lo) + "+"}</a>'.replace(f"{lo} to {lo}+", f"{lo}+") for lo, hi in QBANDS) + ' · <a href="/crafting/">Crafting recipes</a></p><p><a href="/quests.html">', 1)
+    b += '<p><b>By level:</b> ' + " · ".join(f'<a href="/quests/level-{lo}-{hi}/">{upto(lo, hi) if hi < 200 else str(lo) + "+"}</a>' for lo, hi in QBANDS) + ' · <a href="/crafting/">Crafting recipes</a></p>'
     write(out, "quests", page("All MapleStory Classic quests · items, monsters and rewards · Club FM", "Every MapleStory Classic quest: level, who gives it, the items to bring, monsters to hunt and the rewards.", "/quests/", [("Quest guides", "/quests/")], b)); paths.append("/quests/")
 
     # ---------------------------------------------------------- quests by level: what people search for ("maplestory classic quests level 30")
@@ -989,7 +997,8 @@ def build(world, guide, summary, notes, out):
     # data/play.json: what the Quests and Training pages link to (quest guide pages, where monsters live, where NPCs stand)
     play = {"q": {str(q["id"]): QSLUG[q["id"]] for q in QS},
             "mob": {n: [BSLUG[n], [[p, MSLUG[p]] for p, c in sorted(_sum(homes.get(n, [])).items(), key=lambda x: -x[1])[:3]]] for n in MOB if n in BSLUG and (not MOB[n].get("boss") or homes.get(n))},
-            "npc": {n: [[p, MSLUG[p]] for p in ps[:2]] for n, ps in npc_at.items()}}
+            "npc": {n: [[p, MSLUG[p]] for p in ps[:2]] for n, ps in npc_at.items()},
+            "top": [[lo, p] for lo, hi, s, p in tr_links]}
     os.makedirs(os.path.join(out, "data"), exist_ok=True)
     with open(os.path.join(out, "data", "play.json"), "w", encoding="utf-8") as f: json.dump(play, f, separators=(",", ":"), ensure_ascii=False)
     return paths, QSLUG, BSLUG, MSLUG
