@@ -74,7 +74,7 @@ def main():
                 w[day] = [max(a, b) for a, b in zip(w.get(day, [0, 0, 0]), new)]
     # Zenith's hours, from its own rows (the pulse is Windia's)
     zh = set(st["zen"].get("hours") or [])
-    zdocs = load(os.path.join(data_dir, ZEN_FILE), [])
+    zdocs = ranks.hold.public_docs(load(os.path.join(data_dir, ZEN_FILE), []), data_dir, "Zenith")
     for d in zdocs if isinstance(zdocs, list) else []:
         for r in (d.get("rows") or []) if isinstance(d, dict) else []:
             if isinstance(r.get("t"), (int, float)):

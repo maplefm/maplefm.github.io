@@ -4,7 +4,7 @@ Per scanner and per day (Eastern): sales caught, shops opened, rows read. A day 
 bigger of the old and new counts, so a file that has trimmed its old days never lowers anyone.
 """
 import sys, os, re, json, datetime
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog; quietlog.install()   # public job logs: no exception messages
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog, hold; quietlog.install()   # public job logs: no exception messages
 try:
     from zoneinfo import ZoneInfo
     ET = ZoneInfo("America/New_York")     # Eastern with daylight time: a day starts at local midnight all year
@@ -58,6 +58,7 @@ def tally(data_dir):
         try: docs = json.load(open(os.path.join(data_dir, f), encoding="utf-8"))
         except Exception: continue
         if not isinstance(docs, list): continue
+        docs = hold.public_docs(docs, data_dir, "Zenith" if "zenith" in f else "")      # the totals are public: a listing counts once it is
         for d in docs:
             tag = str(d.get("inbox") or "")[:4]
             if not name and tag in RANK_AS:
