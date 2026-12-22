@@ -218,7 +218,7 @@ function login(req, env, url) {
   // a crew invite (maplefm.gg/earn?r=CODE) rides through the Discord sign-in, so signing in joins that crew
   const ref = String(url.searchParams.get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
   if (ref) h.append("Set-Cookie", `fm_ref=${ref}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
-  h.append("Set-Cookie", `fm_back=${["home", "quests", "market", "shop", "scan", "admin", "focus", "payouts", "questreports", "hub"].includes(url.searchParams.get("back")) ? url.searchParams.get("back") : "earn"}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
+  h.append("Set-Cookie", `fm_back=${["home", "quests", "market", "shop", "scan", "admin", "focus", "payouts", "questreports", "saves", "hub"].includes(url.searchParams.get("back")) ? url.searchParams.get("back") : "earn"}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`);
   return new Response(null, { status: 302, headers: h });
 }
 
@@ -257,7 +257,7 @@ async function callback(req, env, url) {
   const ref = cookie(req, "fm_ref");
   if (ref && !(acct.crew && acct.crew.by)) await crewJoin(env, acct, ref, "link", { isAdmin, env }).catch(() => {});
   const session = await sign(env.SESSION_SECRET, u.id + "|" + (now() + 30 * DAY));
-  const h = new Headers({ Location: env.SITE + ({ home: "/#signed-in", quests: "/quests.html#signed-in", market: "/market.html#signed-in", shop: "/shop.html#signed-in", scan: "/scan/#signed-in", admin: "/admin/live/#signed-in", focus: "/admin/focus/#signed-in", questreports: "/admin/quest-reports/#signed-in", payouts: "/admin/payouts/#signed-in", hub: "/admin/#signed-in" }[cookie(req, "fm_back")] || "/earn.html#signed-in") + "&fmt=" + encodeURIComponent(session) });
+  const h = new Headers({ Location: env.SITE + ({ home: "/#signed-in", quests: "/quests.html#signed-in", market: "/market.html#signed-in", shop: "/shop.html#signed-in", scan: "/scan/#signed-in", admin: "/admin/live/#signed-in", focus: "/admin/focus/#signed-in", questreports: "/admin/quest-reports/#signed-in", saves: "/admin/saves/#signed-in", payouts: "/admin/payouts/#signed-in", hub: "/admin/#signed-in" }[cookie(req, "fm_back")] || "/earn.html#signed-in") + "&fmt=" + encodeURIComponent(session) });
   h.append("Set-Cookie", `${COOKIE}=${session}; Path=/; Max-Age=${30 * DAY}; Secure; HttpOnly; SameSite=None`);
   h.append("Set-Cookie", `fm_state=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`);
   return new Response(null, { status: 302, headers: h });
