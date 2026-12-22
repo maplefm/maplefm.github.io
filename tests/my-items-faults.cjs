@@ -77,7 +77,8 @@ exports.FAULTS = [
   { part: "c", n: "more than is held is sold without a word", from: "q >= 1 && q <= all && ", to: "q >= 1 && " },
   { part: "c", n: "somebody without costs or sales sees a row of dashes", from: 'if (!t.rk && !t.gk) return "";', to: "" },
   { part: "c", n: "the stats read back are not the ones typed", from: "o.x ? statText(n, o.x) : \"\"; on0();", to: "\"\"; on0();" },
-  { part: "8", n: "the save button hides behind the phone's keyboard", from: "var up = innerHeight - w.height > 80;", to: "var up = false;" }
+  { part: "8", n: "the save button hides behind the phone's keyboard", from: "var up = innerHeight - w.height > 80;", to: "var up = false;" },
+  { part: "8", n: "the profit pushes the list off a phone's first screen", from: '(small ? "" : pf)', to: "pf" }
 ].map((f) => Object.assign({ file: J }, f));
 if (require.main === module) {
   const { spawnSync } = require("child_process"), only = process.argv.slice(2).map(Number); let bad = 0;
