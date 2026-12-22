@@ -232,6 +232,8 @@ jobs:
         run: node --experimental-sqlite tests/saved-quests.mjs
       - name: Every !price answer is counted, with who asked
         run: node tests/counters-worker.mjs
+      - name: The owner is told once when the site or a world goes silent, reminded, and told when it is back
+        run: node --experimental-sqlite tests/silent-alert.mjs && node --experimental-sqlite tests/world-alert.mjs
       - name: New listings since a time are streamed, only what changed
         run: node tests/live-delta-worker.mjs
       - name: One player, one rank row
