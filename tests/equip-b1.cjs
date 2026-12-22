@@ -81,6 +81,10 @@ const cells = (p) => p.$$eval("#ip .eqb1 [data-row] .b2-stat > .b2-v:first-of-ty
   await p.waitForTimeout(1500);
   const pic = await p.evaluate(() => { const im = document.querySelector("#ip .eqb1 .b2-hd img"); return !im ? "none" : im.complete && !im.naturalWidth ? "broken" : "ok"; });
   ok("desktop: the header picture is drawn or left out, never an empty box", pic !== "broken", pic);
+  // Dec 22 2026 (thread 10): when no source has a picture the image is left out, and the name and stats must then use
+  // the header's whole width, not the picture's 52 px column (it wrapped to about seven lines on a phone)
+  const tw = await p.evaluate(() => { const hd = document.querySelector("#ip .eqb1 .b2-hd"), im = hd && hd.querySelector("img"); if (im) im.remove(); const t = hd && hd.lastElementChild; return t ? [Math.round(t.getBoundingClientRect().width), Math.round(hd.getBoundingClientRect().width)] : null; });
+  ok("desktop: with no picture the header text uses the full width", !!tw && tw[0] > tw[1] * 0.8, JSON.stringify(tw));
   ok("desktop: no page errors", p.errs.length === 0, p.errs.join(" | ").slice(0, 200));
   await p.context().close();
   // ---- the card before B1: on ?equip=cur, and whenever B1 can't load

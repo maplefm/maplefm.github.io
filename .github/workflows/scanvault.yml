@@ -8,6 +8,14 @@ on:
         description: "Also read every stored sightings copy back (counts only)"
         type: boolean
         default: false
+      resale_rehearsal:
+        description: "Only a resale monitor rehearsal: synthetic records through R2 under archive/resale-rehearsal/ (every other job skips)"
+        type: boolean
+        default: false
+      rehearsal_fail:
+        description: "With the rehearsal: exit 1 at the end on purpose, to show the failure reaches the QA outcome watch"
+        type: boolean
+        default: false
   schedule:
     - cron: "23 9 * * *"
 concurrency: scanvault
@@ -15,13 +23,17 @@ permissions:
   contents: read
 jobs:
   save:
+    if: ${{ !inputs.resale_rehearsal }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      newest: ${{ steps.save.outputs.newest }}
     steps:
       - uses: actions/checkout@v4
       - name: Decryption library for the sightings copy
         run: python3 -m pip install -q --break-system-packages cryptography==44.0.0
       - name: Save finished days
+        id: save
         env:
           INBOX_KEY: ${{ secrets.INBOX_KEY }}
           INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
@@ -45,7 +57,7 @@ jobs:
   reconcile:
     name: Ledger vs backup
     needs: save
-    if: ${{ always() }}
+    if: ${{ always() && !inputs.resale_rehearsal }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
@@ -80,6 +92,7 @@ jobs:
   # work through the history from Oct 14 in chunks of 3,000 publishes (12,260 in all), then about 180 a night.
   # A failure fails this run, so the watchdog shows it like a failed backup.
   streams:
+    if: ${{ !inputs.resale_rehearsal }}
     name: Stream copy
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -117,7 +130,7 @@ jobs:
   accounting:
     name: Market accounting
     needs: [save, streams]
-    if: ${{ always() }}
+    if: ${{ always() && !inputs.resale_rehearsal }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
@@ -139,3 +152,68 @@ jobs:
           git clone -q --filter=blob:none --sparse -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
           git -C /tmp/arch sparse-checkout set --no-cone /data/ledger/ /data/inbox.json /data/inbox-zenith.json /data/stream-worlds.json /data/stream-worlds-public.json
           python3 tools/accounting.py /tmp/arch --days 3
+  # Resale prediction accuracy monitor (Development Cycle 8, owner section 7; tools/resalewatch.py, methods and
+  # thresholds in tools/resalewatch.json by thread 07). Each night it seals the resale prices every method predicts from
+  # the published summaries (encrypted, content-named, hash-chained, write-once, in R2 under archive/resale/), scores
+  # sealed nights whose 72-hour window has closed against the sales ledger, and writes a counts-only report. Report
+  # only: it never changes a published price or method. A NEW flag fails this job, which the watchdog's QA outcome watch
+  # lists; the backup itself is never affected. OFF until the owner approves switching it on: set RESALEWATCH to "1".
+  # Rollback: set it back to "0" (stored files stay; nothing reads them but this job).
+  resale:
+    # the resale prediction monitor (tools/resalewatch.py): REPORT ONLY, it never changes a price, a method or a page.
+    # After "save" so the finished vault day its deal predictions come from is stored first. A failed night (exit 1 =
+    # a new flag, 2 = could not finish) or a time-out leaves the run green and is listed by the QA outcome watch
+    # (tools/qawatch.py). Switch: RESALEWATCH "1" on, "0" off (off: every step skips, nothing is read or written).
+    name: Resale predictions
+    needs: save
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    env:
+      RESALEWATCH: "1"
+    steps:
+      - uses: actions/checkout@v4
+        if: ${{ env.RESALEWATCH == '1' || inputs.resale_rehearsal }}
+      - name: Decryption library
+        if: ${{ env.RESALEWATCH == '1' || inputs.resale_rehearsal }}
+        run: python3 -m pip install -q --break-system-packages cryptography==44.0.0
+      - name: Seal tonight's predictions and deal days, score closed windows, report (counts only)
+        if: ${{ env.RESALEWATCH == '1' && !inputs.resale_rehearsal }}
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: |
+          git clone -q --filter=blob:none --sparse -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
+          git -C /tmp/arch sparse-checkout set --no-cone /data/ledger/ /data/summary-public.json /data/summary-zenith-public.json
+          python3 tools/resalewatch.py run /tmp/arch
+      - name: Read every resale file back (names, one record per world and day, chains, scores)
+        if: ${{ always() && env.RESALEWATCH == '1' && inputs.check && !inputs.resale_rehearsal }}
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: python3 tools/resalewatch.py check
+      - name: Rehearsal (synthetic records through R2 under archive/resale-rehearsal/, claims under refs/resale-claims/rehearsal/, counts only)
+        if: ${{ inputs.resale_rehearsal }}
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: python3 tools/resalewatch.py rehearse --tag "run-${{ github.run_id }}" ${{ inputs.rehearsal_fail && '--fail' || '' }}
+  # A monitor outside GitHub hears how the night went (tools/heartbeat.py, Dec 22 2026): good only when both copies ended
+  # without a problem and yesterday is saved. If this never runs, that monitor e-mails the owner by itself.
+  outside:
+    name: Outside monitor
+    needs: [save, streams]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outside monitor
+        env:
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
+        run: python3 tools/heartbeat.py vault "${{ needs.save.result }}" "${{ needs.streams.result }}" "${{ needs.save.outputs.newest }}"

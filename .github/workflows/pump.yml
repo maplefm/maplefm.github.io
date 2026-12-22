@@ -41,7 +41,10 @@ jobs:
       - name: Loop
         env:
           GH_TOKEN: ${{ github.token }}
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
         run: |
+          # the outside monitor's key leaves the environment before anything else runs; only heartbeat.py gets it back
+          hbkey="${HC_PING_KEY:-}"; unset HC_PING_KEY
           git config --global user.name maplefm
           git config --global user.email maplefm@users.noreply.github.com
           PUB="$GITHUB_WORKSPACE"
@@ -61,7 +64,7 @@ jobs:
             fi
             true
           }
-          n=0; lastsig=""; lastwd=0; lastjob=0; lastcov=$(date +%s)
+          n=0; lastsig=""; lastwd=0; lastjob=0; lasthb=0; lastcov=$(date +%s)
           while [ $(date +%s) -lt $end ]; do
             cd /tmp/arch
             git fetch -q origin live && git reset -q --hard origin/live
@@ -188,6 +191,12 @@ jobs:
             if [ $(( now - lastcov )) -ge 7200 ]; then gh workflow run covmap.yml --ref main -R "$GITHUB_REPOSITORY" && lastcov=$now || true; fi
             # the market close just after midnight Eastern and the Monday search check, on time (tools/jobstart.py)
             if [ $(( now - lastjob )) -ge 600 ]; then python3 /tmp/main/tools/jobstart.py "$GITHUB_REPOSITORY" || true; lastjob=$now; fi
+            # outside monitor (tools/heartbeat.py, Dec 22 2026): are both worlds' prices fresh and really online, and did the
+            # scans arrive. At most every 10 minutes. It can't stop the pump, and a monitor that hangs costs it 20 seconds at most
+            if [ $(( now - lasthb )) -ge 600 ] && [ -f $T/heartbeat.py ]; then
+              saved=0; timeout 30 git -C "$PUB" fetch -q origin live && git -C "$PUB" merge-base --is-ancestor HEAD FETCH_HEAD && saved=1
+              HC_PING_KEY="$hbkey" timeout 20 python3 $T/heartbeat.py pump "$PUB/data" /tmp/arch/data $saved || true; lasthb=$now
+            fi
             # between passes: every 15 seconds, deals from the Worker's fast lane go to #mega-deals right away
             for q in 1 2 3 4 5 6; do
               sleep 15
