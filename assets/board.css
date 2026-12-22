@@ -804,6 +804,8 @@ dialog ol { margin: 0; padding-left: 20px; display: grid; gap: 5px; }
 .selltools .sellhelp { flex-basis: 100%; margin: 0; }
 .selltools .pbtn:disabled { opacity: .45; cursor: default; }
 .selladd .note { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+/* phones: the My Items forms start clear of the tabs above them, and their boxes and buttons are a full finger high */
+@media (max-width: 999px) { #sell-view > .selladd { padding-top: 12px; } .selladd input, .selladd select, .selladd .addbtn, #sell-view .selltools input, #sell-view .selltools .pbtn { min-height: 44px; } }
 #sell-view td.why { max-width: none; }
 @media (max-width: 640px) { #sell-view .col-opt { display: none; } #sell-view td.why { white-space: normal; } }
 .ih p.vend { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 600; color: var(--ink); }
