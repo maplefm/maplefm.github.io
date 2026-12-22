@@ -1,26 +1,31 @@
 // Last sold on the item card (owner decision CF-030, Dec 22 2026). The card shows the newest sale, always: never an older
 // one in its place. When that sale's count wasn't read (the partner feed sends none) and it costs 2x or more what the item
 // sells for, on an item that can stack, the card adds "may be a stack". A sale whose count was read shows the stack's price
-// with the price each. Runs the board's own functions on made-up sales (no real names).
+// with the price each. Under the label the card writes what is known of the count, visible on phones too (owner v06
+// section 5): "1 sold", "stack of N", or "count not read"; sales and listing tables say "not read" instead of 1.
+// Runs the board's own functions on made-up sales (no real names).
 //   node tests/last-sold-stacks.cjs [path/to/board.js]
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const src = fs.readFileSync(process.argv[2] || path.join(__dirname, "..", "assets", "board.js"), "utf8");
 const fails = []; let checks = 0;
 const ok = (c, name, extra) => { checks++; if (!c) fails.push(name); console.log((c ? "ok   " : "FAIL ") + name + (c || extra === undefined ? "" : " | " + JSON.stringify(extra))); };
+const css = fs.readFileSync(path.join(__dirname, "..", "assets", "board.css"), "utf8");
 const done = () => { console.log(`\n${checks - fails.length}/${checks} passed`); process.exit(fails.length ? 1 : 0); };
 const a = src.indexOf("var AMMO = {"), b = src.indexOf("function priceV2(");
 ok(a > 0 && b > a, "board.js has the card's Last sold rules (newestSale, maybeStack)");
 if (!(a > 0 && b > a)) done();
 const card = src.slice(src.indexOf("var lastS = "), src.indexOf("var lastS = ") + 1200);
 ok(/var lastS = newestSale\(i\);/.test(card), "the card's Last sold is the newest sale");
-ok(/maybeStack\(i, lastS\)/.test(card) && /if \(lsk\) hs\.lastChild\.insertBefore\(el\("small", "hnote", "may be a stack"\)/.test(card), "the card labels a possible stack \"may be a stack\", under its label");
+ok(/maybeStack\(i, lastS\)/.test(card) && /var lnote = saleCount\(i, lastS\);/.test(card) && /if \(lnote\) hs\.lastChild\.insertBefore\(el\("small", "hnote" \+ \(lnote\[2\] \? "" : " hinfo"\), lnote\[0\]\)/.test(card), "the card writes what is known of the count under its label, visible without hover");
+const row = src.slice(src.indexOf("function listRow("), src.indexOf("function listRow(") + 2000);
+ok(/var unread = !\(x\.n > 1\) && countUnread\(x\) && canStack\(i\);/.test(row) && /if \(unread\) lq\.appendChild\(el\("small", "unk", "not read"\)\)/.test(row) && /"lq" \+ \(unread \? " lqn" : ""\)/.test(row) && /\.lq\.lqn::before \{ content: "count "; \}/.test(css) && /\.lq\.lqs::after \{ content: " sold"; \}/.test(css), "sales and listing tables say a count was not read instead of showing 1");
 ok(/lsk \? "lsk" : null/.test(card), "a possible stack gets its own class (styled, testable)");
 ok(/if \(!lsk && \(lastS\.q \|\| 1\) > 1/.test(card) && /short\(lastS\.u\) \+ " each"/.test(card), "a sale whose count was read shows the price each");
 ok(!/lastSold\(/.test(src), "nothing swaps the newest sale for an older one (no lastSold skip)");
 const IDS = { "Charm A": 5130000, "Scroll B": 2040000, "Rack C": 3000078, "Shades D": 1027002, "Ore E": 4001007, "Arrow F": 2060000, "Star G": 2070000 };
 const SUB = { "Arrow F": "Arrow", "Star G": "Thrown", "Charm A": "Cash", "Ore E": "Monster Drop", "Rack C": "Furniture", "Scroll B": "Scroll" };
-const ctx = { idOf: (n) => IDS[n] || 0, subKind: (n) => SUB[n] || "" };
-vm.createContext(ctx); vm.runInContext(src.slice(a, b) + "\nthis.newestSale = newestSale; this.maybeStack = maybeStack;", ctx);
+const ctx = { idOf: (n) => IDS[n] || 0, subKind: (n) => SUB[n] || "", fmt: (n) => String(n) };
+vm.createContext(ctx); vm.runInContext(src.slice(a, b) + "\nthis.newestSale = newestSale; this.maybeStack = maybeStack; this.saleCount = saleCount;", ctx);
 const H = 36e5, T = 1.8e12;
 const P = (u, h, q) => ({ who: "Partner", u, p: u * (q || 1), t: T - h * H, q: q || 1 });
 const W = (u, h, q) => ({ who: "Watcher", u, p: u * (q || 1), t: T - h * H, q: q || 1 });
@@ -47,6 +52,18 @@ ok(M({ item: "Unknown F", typ: 100, sales: [P(1000, 0.1)] }) === false, "an item
 ok(M(charm([W(30000, 0.1), P(108000, 0.5)])) === false, "only the newest sale counts: an older high one changes nothing");
 ok(N(charm([])) === null && ctx.maybeStack(charm([]), null) === false, "no sales: nothing shown, no label");
 ok(N({ item: "Charm A", typ: 44444 }) === null, "missing sales list: nothing shown");
+// what the card says of the count (owner v06 section 5): known single, known stack, count not read
+const C = (i) => { const r = ctx.saleCount(i, ctx.newestSale(i)); return r && r[0]; };
+ok(C(charm([P(108000, 0.1)])) === "count not read · may be a stack", "an unread count at 2x or more: count not read, may be a stack");
+ok(C(charm([P(40000, 0.1)])) === "count not read", "an unread count at a usual price still says the count wasn't read");
+ok((ctx.saleCount(charm([P(40000, 0.1)]), P(40000, 0.1)) || [])[2] === 1 && (ctx.saleCount(charm([W(40000, 0.1)]), W(40000, 0.1)) || [])[2] === 0, "unread counts are warnings, read counts are plain notes");
+ok(C(charm([W(40000, 0.1)])) === "1 sold", "a single read by our watchers: 1 sold");
+ok(C(charm([W(40000, 0.1, 5)])) === "stack of 5", "a stack read by our watchers: stack of 5");
+ok(C(charm([W(40, 0.1, 200)])) === "200 sold · price each", "a big stack read by our watchers: N sold, price each");
+ok(C({ item: "Shades D", typ: 5e6, equip: true, sales: [P(9e6, 0.1)] }) === null, "equipment gets no count note (it never stacks)");
+ok(C({ item: "Rack C", typ: 100, sales: [P(100, 0.1)] }) === null && M({ item: "Rack C", typ: 100, sales: [P(1000, 0.1)] }) === false, "setup items (furniture, chairs) never stack: no count note, no may-be-a-stack");
+ok(C({ item: "Ore E", typ: 100, sales: [P(100, 0.1)] }) === "count not read" && C({ item: "Unknown F", typ: 100, sales: [P(100, 0.1)] }) === null, "items without a game id get no count note");
+ok(ctx.saleCount(charm([]), null) === null, "no sale: no count note");
 const S = charm([P(108000, 0.1), P(37899, 0.5)]), before = JSON.stringify(S); ctx.maybeStack(S, ctx.newestSale(S));
 ok(JSON.stringify(S) === before, "the sales list is not changed");
 done();

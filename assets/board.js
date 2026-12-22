@@ -197,8 +197,21 @@
   var AMMO = { "Arrow": 1, "Crossbow Bolt": 1, "Thrown": 1, "Bullet": 1 };
   function countUnread(x) { return x.who === "Partner" && (x.q || 1) === 1; }
   function newestSale(i) { return (i.sales || []).reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null); }
+  // What we know of a sale's count, for stackable items only (equipment never stacks):
+  // [short note, longer sentence, is a warning]. Known single, known stack, or a count that wasn't read.
+  // Setup items (ids 3,000,000 to 3,999,999: chairs, furniture, crafting stations) hold one per slot, like equipment:
+  // our watchers read 90 of their sales Nov 21-Dec 17, all singles. So they never get a count note.
+  function canStack(i) { var id = idOf(i.item); return !i.equip && id >= 2000000 && !(id >= 3000000 && id < 4000000); }
+  function saleCount(i, x) {
+    if (!x || !canStack(i)) return null;
+    var q = x.q || 1;
+    if (countUnread(x)) return maybeStack(i, x) ? ["count not read · may be a stack", "The count of this sale wasn't read, and its price is 2x or more the usual: it may be several sold together.", 1]
+      : ["count not read", "The count of this sale wasn't read: the price is most likely for one, but that isn't confirmed.", 1];
+    if (q > 1) return [q < 50 ? "stack of " + fmt(q) : fmt(q) + " sold · price each", "A stack of " + fmt(q) + " was read with this sale.", 0];
+    return ["1 sold", "A single item was read with this sale.", 0];
+  }
   function maybeStack(i, x) {
-    return !!x && countUnread(x) && i.typ >= 100 && !i.equip && idOf(i.item) >= 2000000 && !AMMO[subKind(i.item)] && x.u >= 2 * i.typ;
+    return !!x && countUnread(x) && i.typ >= 100 && canStack(i) && !AMMO[subKind(i.item)] && x.u >= 2 * i.typ;
   }
   function priceV2(it, now, sellerLast, itemLast) {
     var H = 36e5, DAYms = 24 * H, back = {};
@@ -5660,7 +5673,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     // a small stack (crates in 11s) sells whole: its price leads, with the price each under it (owner, Nov 30 2026)
     var whole = !(x.n > 1) && x.q > 1 && x.q < 50;
     var p = el("div", "p"); p.appendChild(money(whole ? x.p : x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
-    li.appendChild(el("span", "lq", whole ? "1 stack" : fmt(x.n > 1 ? 1 : x.q || 1)));
+    // a count the feed didn't send is not shown as 1 (owner, v06 section 5): say it wasn't read, as the Where column does
+    var unread = !(x.n > 1) && countUnread(x) && canStack(i);
+    var lq = el("span", "lq" + (unread ? " lqn" : "") + (buy ? "" : " lqs"), unread ? null : whole ? "1 stack" : fmt(x.n > 1 ? 1 : x.q || 1)); if (unread) lq.appendChild(el("small", "unk", "not read")); li.appendChild(lq);
     var shop = el("div", "lshop"), nb = sellerEl(x); shop.appendChild(nb);
     if (x.sh) shop.appendChild(el("small", "lsh", "“" + x.sh + "”"));
     li.appendChild(shop);
@@ -5974,9 +5989,11 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (lastS) {
       var lv = lastS.u, lsk = maybeStack(i, lastS);
       if (!lsk && (lastS.q || 1) > 1 && lastS.q < 50) { lv = el("span"); lv.appendChild(money(lastS.p)); lv.appendChild(el("small", "each", " " + short(lastS.u) + " each")); }
-      hstat("Last sold · " + ago(lastS.t), lv, lsk ? "lsk" : null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : "") + (lsk ? ". The count of this sale wasn't read: it may be several sold together." : ""));
-      // the note goes under the label, so the numbers and labels of the row stay level (first in the DOM: the cell is column-reverse)
-      if (lsk) hs.lastChild.insertBefore(el("small", "hnote", "may be a stack"), hs.lastChild.firstChild);
+      var lnote = saleCount(i, lastS);
+      hstat("Last sold · " + ago(lastS.t), lv, lsk ? "lsk" : null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : "") + (lnote ? ". " + lnote[1] : ""));
+      // the note goes under the label, so the numbers and labels of the row stay level (first in the DOM: the cell is column-reverse).
+      // It says what we know of the count in words a phone shows too, not only on hover (owner, v06 section 5)
+      if (lnote) hs.lastChild.insertBefore(el("small", "hnote" + (lnote[2] ? "" : " hinfo"), lnote[0]), hs.lastChild.firstChild);
     }
     if (LD && i.equip && !EQNEW) {
       var shown = PBSHOW === i.item, pj = el("button", "pbjump" + (shown ? " on" : ""), shown ? "Hide price by stat" : "Price by stat"); pj.type = "button"; pj.setAttribute("aria-expanded", shown);
