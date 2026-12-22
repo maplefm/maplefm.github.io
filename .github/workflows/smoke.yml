@@ -392,6 +392,11 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/equip-copies.cjs
+      - name: Scrolled equipment above the old fixed window still counts
+        # no artificial stat limits (owner, Dec 21 2026): 17-20 ATT gloves and +18 M.ATT wands reach Price by roll; misreads stay out
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-no-cap.cjs
       - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
         env:
           FIXTURE: market-a
