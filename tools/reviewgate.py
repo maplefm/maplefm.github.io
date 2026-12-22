@@ -1,6 +1,7 @@
 """Independent review tied to the exact version (owner decision CF-050, Dec 22 2026: option A, development only).
 
-NOT ACTIVE. Nothing runs this on pull requests yet; it comes back to the owner before it is switched on.
+REPORT ONLY (owner v08 section 9 part A): .github/workflows/reviewgate.yml judges each day's merges with it and blocks
+nothing (tools/reviewweek.py). It becomes a required check only after the week's results go back to the owner.
 
 What it enforces, once switched on:
   1. A pull request needs a review RECORD whose fingerprint matches the pull request as it is now. A label, a comment
@@ -45,13 +46,21 @@ reviewer's session, its own GitHub sign-in. The repository is named by its id, s
 Automatic page refreshes (owner, Dec 22 v08: "Restrict the generated-page exception to verified automatic content
 refreshes. Changes to templates, generators, calculations and functionality still require review"): a pull request is
 left out only when ALL of these hold: it comes from the item pages job's own branch (item-pages-YYYYMMDD-HHMMSS), it was
-opened by GitHub Actions, and every file it changes is a generated page (item/, map/, monster/, quest/ pages,
-sitemap.xml). Templates, generators and calculations live elsewhere (tools/, assets/), so touching any of them needs a
-review even on that branch.
+opened by GitHub Actions, and every file it changes is one the job itself writes (REFRESH_DIRS and REFRESH_FILES, the
+job's own `git add` list). Templates, generators and calculations live elsewhere (tools/, assets/), so touching any of
+them needs a review even on that branch.
 """
-import argparse, datetime, hashlib, json, os, re, subprocess, sys, time, urllib.error, urllib.request
+import argparse, datetime, fnmatch, hashlib, json, os, re, subprocess, sys, time, urllib.error, urllib.request
 
-GENERATED = re.compile(r"^(item|map|monster|quest)/[^/]+/index\.html$|^sitemap\.xml$")
+# exactly what the item pages job commits (its `git add -A` line in .github/workflows/itempages.yml; tests/reviewgate.py
+# fails if the two ever differ): generated output only. The templates, generators and stylesheets that make these
+# pages live in tools/ and assets/, so a change to them is never a refresh.
+REFRESH_DIRS = ("windia", "zenith", "item", "c", "items", "guides", "map", "monster", "quest", "training", "maps", "monsters",
+                "quests", "crafting", "recap", "i")
+REFRESH_FILES = ("sitemap.xml", "index.html", "data/item_pages_ever.json", "data/lastmod.json", "data/lastmod_pages.json",
+                 "data/seo_batches.json", "data/mobs.json", "data/play.json", "data/itemdb.json", "data/sitesearch.json",
+                 "data/questroute.json")
+GENERATED = re.compile(r"^(?:(?:%s)/.+|%s)$" % ("|".join(map(re.escape, REFRESH_DIRS)), "|".join(map(re.escape, REFRESH_FILES))))
 REFRESH_BRANCH = re.compile(r"^item-pages-\d{8}-\d{6}$")
 KINDS = ("automated-tests", "ai-review", "independent-engineering", "human-usability")
 
@@ -125,6 +134,24 @@ class FolderStore:
 def store_of(s): return s if hasattr(s, "records") else GitHubStore() if s == "github" else FolderStore(s)
 
 
+AREAS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "reviewgate-areas.json"), encoding="utf-8"))
+
+
+def areas(files, d=None, base=None, head=None):
+    """sensitive areas a change touches (owner v08 section 9 part B); report only during the trial"""
+    def hit(p, x):
+        if x == "@workflow-with-secrets":
+            if not p.startswith(".github/workflows/") or d is None: return False
+            return any("secrets." in git_quiet(d, "show", "%s:%s" % (r, p)) for r in (base, head) if r)
+        return fnmatch.fnmatch(p, x)
+    return sorted({a for a, pats in AREAS["areas"].items() for p, _ in files if any(hit(p, x) for x in pats)})
+
+
+def git_quiet(d, *a):
+    r = subprocess.run(["git", "-C", d] + list(a), capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
 def refresh_only(files, branch, author):
     """a verified automatic content refresh: the item pages job's branch, opened by GitHub Actions, generated pages only"""
     return bool(files) and bool(REFRESH_BRANCH.match(branch or "")) and author in ("github-actions[bot]", "app/github-actions") \
@@ -139,11 +166,14 @@ def changed(d, base, head):
     """[(path, blob or '-')] for every path the pull request changes, against where it left base."""
     mb = git(d, "merge-base", base, head).strip()
     paths = sorted(set(p for p in git(d, "diff", "--name-only", "--no-renames", mb, head).split("\n") if p))
-    out = []
-    for p in paths:
-        ls = git(d, "ls-tree", head, "--", p).strip()   # "<mode> blob <sha>\t<path>"; a mode change (chmod +x) is a change
-        out.append((p, "%s %s" % (ls.split()[0], ls.split()[2]) if ls else "-"))
-    return out
+    # one read of the whole tree ("<mode> <type> <sha>\t<path>"), so 4,000 generated pages take a second, not an hour.
+    # A mode change (chmod +x) is a change; a path gone at the head is "-".
+    tree_at = {}
+    for row in git(d, "ls-tree", "-r", "-z", "--full-tree", head).split("\0"):
+        if row:
+            meta, path = row.split("\t", 1); mode, _, sha = meta.split()
+            tree_at[path] = "%s %s" % (mode, sha)
+    return [(p, tree_at.get(p, "-")) for p in paths]
 
 
 def who(name):
@@ -177,7 +207,7 @@ def record(store, pr, d, base, head, kind, builder, reviewer, verdict, evidence,
     return path, rec
 
 
-def check(store, pr, d, base, head, visitor, ai_counts, branch="", author=""):
+def check(store, pr, d, base, head, visitor, ai_counts, branch="", author="", until=None):
     """(ok, lines). Counts: an independent-engineering pass on this change by someone other than the builder (by an AI
     only if the owner's policy ai_counts says so), plus a person's usability test for a visitor-facing change. If main has
     moved since that review (same change, different whole version), the exact version also needs passing automated
@@ -189,6 +219,8 @@ def check(store, pr, d, base, head, visitor, ai_counts, branch="", author=""):
     lines, found, stale = [], {}, []
     for name, rec in store_of(store).records(pr):
         if not isinstance(rec, dict): lines.append("unreadable record: %s" % name); continue
+        if until and str(rec.get("at", "")) > until:
+            lines.append("recorded after the merge, does not count for it: %s by %s at %s" % (rec.get("kind"), rec.get("reviewer"), rec.get("at"))); continue
         if rec.get("pr") != int(pr): lines.append("record for another pull request: %s" % name); continue
         if rec.get("fingerprint") != fp: stale.append(rec); continue
         if rec.get("kind") not in KINDS: lines.append("record of an unknown kind: %s" % name); continue

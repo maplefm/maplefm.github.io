@@ -1,0 +1,39 @@
+# Review gate, REPORT ONLY (owner decision CF-050, Dec 22 2026, v08 section 9 part A: one week of report-only operation,
+# results back to the owner before anything becomes required). Once a day it judges every pull request merged into main
+# in the last 26 hours as the gate would have at the moment of its merge (review records written before the merge,
+# against the exact merged version) and writes the result to the run's summary and a file kept 30 days.
+# It blocks nothing, changes nothing and is not a required check. Turning it off = delete this file.
+name: Review gate (report only)
+on:
+  schedule:
+    - cron: "47 12 * * *"        # ~7:47 AM ET, after the night's merges
+  workflow_dispatch:
+    inputs:
+      since: { description: "from (UTC, e.g. 2026-12-23T00:00:00Z); empty = the last 26 hours", required: false, default: "" }
+      until: { description: "to (UTC); empty = now", required: false, default: "" }
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: reviewgate-report
+  cancel-in-progress: false
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0, filter: "blob:none" }     # history and trees only; file contents on demand
+      - name: Judge yesterday's merges as the gate would have (reads only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}     # reads the review records in the private archive; writes nothing
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+        run: |
+          python3 tests/reviewgate.py > /tmp/selftest.txt || { cat /tmp/selftest.txt; echo "::error::the gate's own tests fail on main"; exit 1; }
+          a=(--repo-dir . --store github --json "$RUNNER_TEMP/reviewgate.json")
+          [ -n "$SINCE" ] && a+=(--since "$SINCE"); [ -n "$UNTIL" ] && a+=(--until "$UNTIL")
+          python3 tools/reviewweek.py "${a[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: reviewgate-report, path: "${{ runner.temp }}/reviewgate.json", retention-days: 30 }

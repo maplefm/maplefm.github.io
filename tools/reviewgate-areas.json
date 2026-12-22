@@ -1,0 +1,67 @@
+{
+ "_note": "Owner v08 section 9 part B (Dec 22 2026): changes to these areas need additional scrutiny. Report only for the one-week trial: the lists are measured (missed and wrongly flagged pull requests) before anything is enforced. A pull request is in an area when any changed path matches one of its patterns (fnmatch, from the repository's top folder). '@workflow-with-secrets' = a file in .github/workflows/ that names a secret (secrets.) before or after the change.",
+ "areas": {
+  "player-saves": [
+   "worker/src/index.js",
+   "worker/src/market.js",
+   "assets/*sync*",
+   "assets/*save*",
+   "assets/myitems*",
+   "my-items/*",
+   "tests/settings-save.mjs"
+  ],
+  "payments": [
+   "worker/src/earn.js",
+   "worker/src/crew.js",
+   "*kofi*",
+   "*ko-fi*",
+   "tools/*payout*",
+   "tools/*pay*"
+  ],
+  "privacy": [
+   "worker/src/names.js",
+   "tools/privacy*",
+   "tests/privacy*",
+   "*seller*",
+   "tools/ranks.py"
+  ],
+  "authentication": [
+   "worker/src/index.js",
+   "*login*",
+   "*session*",
+   "*signin*"
+  ],
+  "membership-rights": [
+   "worker/src/hold.js",
+   "worker/src/alerts.js",
+   "*mega*"
+  ],
+  "backup-recovery": [
+   "worker-backup/*",
+   "tools/keycopy/*",
+   "tools/*backup*",
+   "tools/archsplit.py",
+   ".github/workflows/*backup*",
+   ".github/workflows/key-copy.yml"
+  ],
+  "production-credentials": [
+   "@workflow-with-secrets",
+   "tools/workerdeploy.py",
+   "tools/worker-deploy*",
+   "worker/wrangler*",
+   "worker-backup/wrangler*"
+  ],
+  "destructive": [
+   "tools/*retention*",
+   "tools/*delete*",
+   "tools/*prune*",
+   "tools/*purge*",
+   "tools/*cleanup*"
+  ]
+ },
+ "person_proposed": [
+  "backup-recovery",
+  "production-credentials",
+  "destructive"
+ ]
+}

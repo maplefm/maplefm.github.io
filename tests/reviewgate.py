@@ -140,7 +140,13 @@ with tempfile.TemporaryDirectory() as t:
     ok("  not from another branch, even with only generated pages", not G(["item/red-potion/index.html"], branch="claude/item-tweak"))
     ok("  not when a person or thread opened it on a look-alike branch", not G(["item/red-potion/index.html"], author="maplefm"))
     ok("  not when nothing changed", not G([]))
-    ok("  not a generated-looking path one level deeper", not G(["item/red-potion/extra/index.html"]))
+    ok("  not a page the job does not write (assets/, tools/, worker/)", not G(["item/red-potion/index.html", "worker/src/index.js"]))
+    ok("  generated output anywhere under the job's folders counts", G(["c/adamantium-ore/index.html", "i/2000000.png", "data/sitesearch.json", "index.html"]))
+    ok("  but a data file the job does not write does not", not G(["data/sitesearch.json", "data/board.json"]))
+    import yaml
+    job = yaml.safe_load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "itempages.yml"), encoding="utf-8"))
+    adds = [w for st in job["jobs"][next(iter(job["jobs"]))]["steps"] for line in str(st.get("run", "")).split("\n") if "git add -A " in line and "og" not in line.split("git add -A ")[1].split()[:1] for w in line.split("git add -A ")[1].split()]
+    ok("the left-out paths are exactly what the item pages job commits", sorted(adds) == sorted(rg.REFRESH_DIRS + rg.REFRESH_FILES), sorted(set(adds) ^ set(rg.REFRESH_DIRS + rg.REFRESH_FILES)))
     good, lines = rg.check(store, 9, d, "main", "pr", False, True, "item-pages-20261222-180012", "github-actions[bot]")
     ok("a refresh-looking branch whose changes are code still needs a review", not good, lines)
 
@@ -175,6 +181,31 @@ with tempfile.TemporaryDirectory() as t:
                           "--pr", "7", "--repo-dir", d, "--base", "main", "--head", "pr", "--ai-counts", "yes", "--report-only", "--json", os.path.join(t, "r.json")], capture_output=True, text=True)
     res = json.load(open(os.path.join(t, "r.json"))) if os.path.exists(os.path.join(t, "r.json")) else {}
     ok("report-only never fails the job, and writes what it found", out.returncode == 0 and res.get("reviewed") is False and res.get("pr") == 7, (out.returncode, out.stderr[-300:], res))
+
+    # merge-time cutoff: a record written after the merge never counts for it (the weekly measure judges at the merge)
+    sh(d, "reset", "-q", "--hard", head)
+    st2 = os.path.join(t, "late"); rg.record(st2, 7, d, "main", "pr", "independent-engineering", "thread 01", "thread 02", "pass", "x", False, "ai")
+    at = rg.store_of(st2).records(7)[0][1]["at"]
+    ok("a review recorded before the merge counts", rg.check(st2, 7, d, "main", "pr", False, True, until="9999-01-01T00:00:00Z")[0])
+    good, lines = rg.check(st2, 7, d, "main", "pr", False, True, until="2000-01-01T00:00:00Z")
+    ok("  one recorded after the merge does not, and the report says so", not good and any("recorded after the merge" in l for l in lines), lines)
+
+    # the weekly measure's six numbers, from made-up rows
+    import reviewweek as rw
+    row = lambda pr, reviewed, refresh=False, any_rev=False, stale=False, only_stale=False, author="maplefm", branch="claude/x": dict(
+        pr=pr, title="t", merged_at="2026-12-23T01:00:00Z", head="h", branch=branch, author=author, files=1, areas=[], visitor_facing=False,
+        refresh=refresh, reviewed=reviewed, reviewed_by_person_rule=False, lines=[], any_review_before_merge=any_rev, stale=stale, only_stale_engineering=only_stale)
+    rows = [row(1, True), row(2, False), row(3, False, any_rev=True), row(4, False, any_rev=True, stale=True, only_stale=True),
+            row(5, True, refresh=True, author="github-actions[bot]", branch="item-pages-20261223-010000"), row(6, False, author="github-actions[bot]", branch="item-pages-20261223-020000")]
+    m, text = rw.summary(rows, "a", "b")
+    ok("weekly measure: missed reviews", m["1 missed reviews"] == [2, 3, 4, 6], m["1 missed reviews"])
+    ok("  accepted ones listed for a spot check", m["2 accepted, for a spot check"] == [1], m)
+    ok("  blocked although a review was recorded", m["3 would be blocked although a review was recorded"] == [3, 4], m)
+    ok("  reviewed files changed after the review", m["4 reviewed files changed after the review"] == [4], m)
+    ok("  item pages merges: total, left out, would be blocked", m["5 item pages job merges (total / left out / would be blocked)"] == [2, 1, 1], m)
+    ok("  merged with only an earlier version's review", m["6 merged with only an earlier version's engineering review"] == [4], m)
+    ok("  a visitor change is told apart from a tool change", rw.visitor_facing([("assets/site.css", "x")]) and not rw.visitor_facing([("tools/x.py", "x")]) and not rw.visitor_facing([("item/a/index.html", "x")]))
+    ok("sensitive areas: backups and payments are found, a test-only change is not", rg.areas([("worker-backup/src/index.js", "x"), ("worker/src/earn.js", "x")]) == ["backup-recovery", "payments"] and rg.areas([("tests/ci-queue.py", "x")]) == [], rg.areas([("worker-backup/src/index.js", "x"), ("worker/src/earn.js", "x")]))
 
 print("%d failed" % fails if fails else "all passed")
 sys.exit(1 if fails else 0)
