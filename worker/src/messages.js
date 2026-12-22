@@ -46,6 +46,11 @@ const PLAIN = {
   "Player market": ["The player market has a problem", "Listings may not reach Discord.", SERVER],
   "Accounts backup": ["The account backup is late or damaged", "Visitors notice nothing, but accounts aren't protected until it runs.", ["Open [the site's jobs](" + RUNS + ") and look for a red mark.", "A developer needs to look today."]],
   "Ledger vs backup": ["The sales record and its backup don't match", "Visitors notice nothing.", ["Nothing to restart. A developer needs to compare the two before anything is deleted."]],
+  "Windia listings": ["No new listings from Windia", "Visitors still see the last ones, but they are getting old.", ["Check that the scanners are on and signed in to Windia.", "If they are, a developer needs to look at how the scans arrive."]],
+  "Zenith listings": ["No new listings from Zenith", "Visitors still see the last ones, but they are getting old.", ["Check that the scanners are on and signed in to Zenith.", "If they are, a developer needs to look at how the scans arrive."]],
+  "Mega Deals list": ["Mega Deals members may be missing deals", "Some deals were late, or are missing from the list on the site.", ["Nothing to restart. A developer needs to look today."]],
+  "Private archive": ["The private archive has a problem", "It keeps the scans and sales. Visitors notice nothing at first.", ["If the check says the access key is refused or about to run out, it needs renewing on GitHub.", "Otherwise a developer needs to look today."]],
+  "Board in a browser": ["The board couldn't be tested in a browser", "It may still work for visitors.", ["Open [the board](https://maplefm.gg) yourself and search for an item.", "If it fails for you too, a developer needs to look at the last change to the site."]],
   "Jobs still failing": ["A job keeps failing", "Parts of the site may get old.", ["Open [the site's jobs](" + RUNS + ") and look for a red mark.", "Press Re-run on the job named above. If it fails again, a developer needs to look."]],
 };
 const low = (x) => x.charAt(0).toLowerCase() + x.slice(1);

@@ -58,6 +58,13 @@ t0 += 90000; a = await alerts([wd(t0)].concat([1, 2, 3, 4, 5, 6, 7, 12].map((h) 
 ok("still broken: one reminder after four hours, not one an hour", a.length === 2 && /^⏰ Not fixed yet/.test(a[1].title), a.map((x) => x.title));
 t0 += 90000; a = await alerts([wd(t0)].concat([1, 6, 7].map((h) => wd(t0 + h * 3600, ...(h < 7 ? ["Fresh prices"] : [])))), { told: 1, over: 1 });
 ok("while the silence alert speaks, no reminder and no second all-clear", a.length === 1 && /^⚠️/.test(a[0].title), a.map((x) => x.title));
+{ // a check without words of its own would read "Zenith listings isn't working". The two world checks come with a later change
+  const { readFileSync } = await import("node:fs"), names = [...readFileSync(new URL("../tools/watchdog.py", import.meta.url), "utf8").matchAll(/^\s*(?:.*[ :])?check\("([^"]+)"/gm)].map((m) => m[1]).concat("Windia listings", "Zenith listings");
+  const bare = [...new Set(names)].filter((n) => { const e = M.alertEmbeds(wd(t0, n), wd(t0 - 1)); return M.urgentChecks(wd(t0, n)).length && JSON.stringify(e).includes(n + " isn't working"); });
+  ok("every urgent check has plain words of its own", names.length > 12 && !bare.length, bare);
+  const back = M.alertEmbeds(wd(t0), Object.assign(wd(t0 - 1, "Zenith listings"), { since: t0 - 7200 }))[0].title;
+  ok("one world's listings coming back says which world", back === "✅ Fixed: no new listings from Zenith", back);
+}
 ok("no message tells the owner to ask an assistant", !/claude|chatgpt|\bAI\b/i.test(JSON.stringify(M.alertEmbeds(wd(t0, "Fresh prices", "Main site", "Accounts backup"), wd(t0 - 1)))));
 
 // ---------------------------------------------------------------- the morning report
