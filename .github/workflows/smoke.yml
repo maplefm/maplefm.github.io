@@ -433,7 +433,7 @@ jobs:
           FIXTURE: market-a
         run: |
           d="$RUNNER_TEMP/side"; mkdir -p "$d"
-          ( set +e; node --experimental-sqlite tests/settings-save.mjs > "$d/saves.log" 2>&1; echo $? > "$d/saves.rc" ) &
+          ( set +e; node --experimental-sqlite tests/settings-save.mjs > "$d/saves.log" 2>&1; echo $? > "$d/saves.rc" ) </dev/null >/dev/null 2>&1 &   # holds none of the step's output, so the step ends at once
           echo "started"
       - name: Search by stats works when tapped and typed
         env:
@@ -562,7 +562,7 @@ jobs:
         if: ${{ !cancelled() && steps.side.outcome == 'success' }}
         run: |
           d="$RUNNER_TEMP/side"; t=0
-          while [ ! -s "$d/saves.rc" ]; do sleep 5; t=$((t+5)); [ $t -ge 1200 ] && { cat "$d/saves.log"; echo "::error::did not finish within 20 minutes"; exit 1; }; done
+          while [ ! -s "$d/saves.rc" ]; do sleep 1; t=$((t+1)); [ $t -ge "${SIDE_WAIT_S:-1200}" ] && { cat "$d/saves.log"; echo "::error::did not finish within 20 minutes"; exit 1; }; done
           cat "$d/saves.log"; exit "$(cat "$d/saves.rc")"
 
   backup-rehearsal:
