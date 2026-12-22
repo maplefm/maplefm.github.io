@@ -264,7 +264,8 @@
     render: function (kind, host, rows, opt) {
       var V = VIEWS[kind]; opt = opt || {};
       if (!V || V.host !== host) { V = VIEWS[kind] = { kind: kind, host: host, S: saved(kind), open: false, exp: null, rows: [] }; build(V); }
-      var had = {}; V.rows = rows.filter(function (r) { if (!(r.p > 0 && r.typ > 0) || had[r.id]) return false; return had[r.id] = true; });   // two scanners reading one deal at the same moment can record it twice V.msg = opt.msg; V.tools = opt.tools || null;
+      // two scanners reading one deal at the same moment can record it twice: one row for it
+      var had = {}; V.rows = rows.filter(function (r) { if (!(r.p > 0 && r.typ > 0) || had[r.id]) return false; return had[r.id] = true; }); V.msg = opt.msg; V.tools = opt.tools || null;
       if (V.tools && V.tools.parentNode !== V.fp) V.fp.insertBefore(V.tools, V.fp.firstChild);
       draw(V);
     },
