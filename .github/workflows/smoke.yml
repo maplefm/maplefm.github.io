@@ -288,8 +288,6 @@ jobs:
         run: |
           node tests/protected-links-worker.mjs
           python3 tests/protected-links-faults.py
-          FIXTURE=market-a node tests/protected-links-page.cjs desktop
-          FIXTURE=market-a node tests/protected-links-page.cjs phone
       - name: Zenith fast lane
         run: |
           python3 tests/zenith-fast.py
@@ -385,6 +383,8 @@ jobs:
           node tests/links-worker.mjs
           node tests/link-landing-ux.cjs chromium desktop
           node tests/link-landing-ux.cjs chromium phone
+          node tests/protected-links-page.cjs desktop
+          node tests/protected-links-page.cjs phone
       - name: Front page shows what it opens, sure prices only
         env:
           FIXTURE: market-a
