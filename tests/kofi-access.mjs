@@ -7,12 +7,12 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), SRC = process.env.SRC
 const I = await get("index.js"), Y = await get("kofi.js"), M = await get("messages.js");
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + String(JSON.stringify(x)).slice(0, 600))); if (!c) fails++; };
 let T = Date.parse("2026-12-23T17:20:00Z"); Date.now = () => T; const sec = () => Math.floor(T / 1000), DAY = 86400e3;
-const ROLE = { "Mega Deals": "R1", Club: "R2", Suuushi: "R3", curryishott: "R4", Tiger: "R5", FangBlade: "R6", "Beta Tester": "R7", Crown: "R8", Scout: "R9", Titan: "R10" }, OWNER = "900000000000000001";
+const ROLE = { "Mega Deals": "R1", Club: "R2", Suuushi: "R3", curryishott: "R4", Tiger: "R5", FangBlade: "R6", "Beta Tester": "R7", Crown: "R8", Scout: "R9", Titan: "R10", Windia: "R11", Zenith: "R12", Both: "R13", "Mega Deals Windia": "R14", "Mega Deals Zenith": "R15" }, OWNER = "900000000000000001";
 const keys = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]), hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join(""), PUB = hex(await crypto.subtle.exportKey("raw", keys.publicKey));
 const db = new DatabaseSync(":memory:");
 function world(on = {}) {
   for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()) db.exec("DELETE FROM " + t.name);
-  const kv = {}, members = new Map(), dms = [], W = { kv, members, dms, posts: [], list: 200, refuse: 200, ranks: { who: {} }, files: { "data/messages.json": on }, calls: 0 };
+  const kv = { "worlds:ids": JSON.stringify({ at: 1, canList: true, roles: { Windia: "R11", Zenith: "R12", Both: "R13", megaDeals: "R1", mega: { Windia: "R14", Zenith: "R15" } } }) }, members = new Map(), dms = [], W = { kv, members, dms, posts: [], list: 200, refuse: 200, ranks: { who: {} }, files: { "data/messages.json": on }, calls: 0 };
   const stmt = (sql) => { let a = []; const o = { bind: (...x) => { a = x.map((v) => (v === undefined ? null : v)); return o; }, first: async () => db.prepare(sql).get(...a) || null, all: async () => ({ results: db.prepare(sql).all(...a) }), run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...a).changes) } }) }; return o; };
   W.env = { DISCORD_BOT_TOKEN: "made-up", DISCORD_PUBLIC_KEY: PUB, KOFI_TOKEN: "made-up-token", SESSION_SECRET: "made-up", ADMIN_IDS: OWNER, INBOX_DB: { prepare: stmt, batch: async (p) => { for (const x of p) await x.run(); } },
     ACCOUNTS: { get: async (k, t) => { if (W.onGet) W.onGet(k); return kv[k] == null ? null : t === "json" ? JSON.parse(kv[k]) : kv[k]; }, put: async (k, v) => { kv[k] = v; }, delete: async (k) => { delete kv[k]; }, list: async ({ prefix }) => ({ keys: Object.keys(kv).filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) } };
@@ -20,7 +20,7 @@ function world(on = {}) {
     u = String(u); W.calls++; const m = o.method || "GET", say = (code, j = {}) => new Response(code === 204 ? null : JSON.stringify(j), { status: code });
     if (/raw\.githubusercontent|maplefm\.gg/.test(u)) { if (/ranks\.json/.test(u)) return W.ranks ? say(200, W.ranks) : say(500); const f = Object.keys(W.files).find((x) => u.includes(x)); return f ? say(200, W.files[f]) : say(404); }
     let r = /\/members\/(\w+)\/roles\/(\w+)$/.exec(u);
-    if (r) { if (W.refuse !== 200) return say(W.refuse); const x = members.get(r[1]); if (!x) return say(404); x.roles = x.roles.filter((y) => y !== r[2]); if (m === "PUT") x.roles.push(r[2]); return say(204); }
+    if (r) { if (W.refuse !== 200 || W.refuseRole === r[2]) return say(W.refuse === 200 ? 403 : W.refuse); const x = members.get(r[1]); if (!x) return say(404); x.roles = x.roles.filter((y) => y !== r[2]); if (m === "PUT") x.roles.push(r[2]); return say(204); }
     if (/\/guilds\/\w+\/roles$/.test(u)) return say(200, Object.entries(ROLE).map(([name, id]) => ({ id, name })));
     if (/\/members\?/.test(u)) { if (W.list !== 200) return say(W.list, { retry_after: 0.01 }); const after = /after=(\d+)/.exec(u)[1]; return say(200, after === "0" ? [...members].map(([id, x]) => ({ user: { id, username: x.name }, roles: x.roles.slice() })) : []); }
     if (/\/members\/\w+$/.test(u)) { const x = members.get(u.split("/").pop()); return x ? say(200, { roles: x.roles.slice() }) : say(404); }
@@ -46,7 +46,8 @@ const A = "500000000000000001", B = "500000000000000002", C = "50000000000000000
 // ---------------------------------------------------------------- one membership, start to finish
 let w = world({ kofi_truth: true }); w.join(OWNER, "Mega Deals"); w.join(A); w.account(A);
 await w.pay(A, "Tiger"); ok("a Tiger payment gives the tier role and Mega Deals at once", w.has(A, "Tiger") && w.has(A, "Mega Deals"), w.members.get(A));
-await w.hour(); ok("the site opens within the hour", w.site(A), w.acct(A));
+ok("the channel and the site are open when the thank-you says so, for the member's own world only", w.has(A, "Mega Deals Windia") && !w.has(A, "Mega Deals Zenith") && w.site(A) && /On now[^]*Mega Deals[^]*Still to come/.test(w.dms.find((x) => x.who === A).body.embeds[0].description), [w.members.get(A), w.dms]);
+await w.hour();
 let r = w.rep(); ok("and the check says a membership is behind it", r.why.membership === 1 && r.why.owner === 1 && !r.ended.length && !r.missing.length && !r.unpaid.length && Y.accessLine(r, sec()) === "", r);
 T += 30 * DAY; await w.pay(A, "Tiger"); await w.hour(); ok("a renewal changes nothing", w.has(A, "Mega Deals") && w.rep().why.membership === 1 && w.dms.filter((x) => x.who === A).length === 1, w.dms.length);
 // cancelled: Ko-fi's bot takes back only the role that was set up there, and tells us nothing
@@ -64,6 +65,9 @@ w = world({ kofi_end: true, kofi_truth: true }); w.join(A); w.account(A); await 
 r = w.rep(); ok("unpaid for 36 days but still wearing the Tiger role: counted, and never taken away on a guess", r.unpaid.length === 1 && w.has(A, "Mega Deals") && !r.ended.length, r);
 w = world({ kofi_end: true, kofi_truth: true }); w.join(A); w.account(A); await w.pay(A, "Tiger"); w.members.get(A).roles = [ROLE["Mega Deals"], ROLE.curryishott]; await w.pay(A, "curryishott", "10"); await w.hour(24 * 4);
 ok("moving down to a smaller tier ends Mega Deals too", !w.has(A, "Mega Deals") && w.has(A, "curryishott"), w.members.get(A));
+
+w = world({ kofi_truth: true }); w.join(A); w.refuseRole = ROLE["Mega Deals Windia"]; await w.pay(A, "Tiger"); { const t = w.dms.find((x) => x.who === A).body.embeds[0].description; ok("the channel didn't open: Mega Deals is still to come, not on now", t.indexOf("Mega Deals") > t.indexOf("Still to come") && t.indexOf("Still to come") > 0, t); }
+w = world({ kofi_truth: true }); w.join(B, "Zenith"); await w.pay(B, "Tiger"); ok("someone in Zenith gets Zenith's channel", w.has(B, "Mega Deals Zenith") && !w.has(B, "Mega Deals Windia"));
 
 // ---------------------------------------------------------------- who must never lose it
 w = world({ kofi_end: true, kofi_truth: true }); w.join(OWNER, "Mega Deals"); w.join(A, "Mega Deals"); w.join(B, "Mega Deals", "Club"); w.join(C, "Mega Deals"); w.join(D, "Mega Deals"); w.kv["kofi:" + C] = "120"; w.account(D, { ign: "Scanny" }); w.ranks = { who: { Scanny: { d: [60000, 0] } } };
@@ -130,6 +134,7 @@ w = await week(["madeupone", "madeuptwo", "madeupthree"]); w.post = 503; await I
 // ---------------------------------------------------------------- planted faults
 if (!process.env.SRC) for (const [n, file, x, y, want] of [
   ["a role left behind isn't noticed", "kofi.js", "(sub || d.knew[id] ? out.ended : out.byHand).push(id);", "out.byHand.push(id);", "Mega Deals left behind"],
+  ["on now before it is open", "index.js", 'failed.includes("Mega Deals") && await openMega(env, H, id)', 'failed.includes("Mega Deals")', "still to come, not on now"],
   ["someone given it by hand loses it", "kofi.js", "(sub || d.knew[id] ? out.ended : out.byHand).push(id);", "out.ended.push(id);", "given by hand, Club"],
   ["taken back at once", "kofi.js", "END_AFTER = 3 * DAY", "END_AFTER = 300 * DAY", "taken back after 3 days"],
   ["taken away without the switch", "index.js", "if (on.kofi_end) {", "if (true) {", "with kofi_end off"],

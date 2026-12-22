@@ -4652,7 +4652,7 @@ export async function kofiRoleWatch(env) {
       let gave = (m.roles || []).includes(megaId);
       if (mega && megaId && !gave) gave = !!(await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + m.user.id + "/roles/" + megaId, { method: "PUT", headers: H }).catch(() => ({}))).ok;
       if (on.kofi_truth) {
-        const got = { role: true, mega: mega && gave, ign: await hasIgn(env, m.user.id), failed: mega && !gave ? ["Mega Deals"] : [] };
+        const got = { role: true, mega: mega && gave && await openMega(env, H, m.user.id), ign: await hasIgn(env, m.user.id), failed: mega && !gave ? ["Mega Deals"] : [] };
         const dm = await kofiThanks(env, m.user.id, ti, mega, on, got);
         await ownerNote(env, "kofi", [{ title: "💛 Ko-fi supporter connected Discord", color: 0xf6c94a, description: ["<@" + m.user.id + "> now holds the " + KOFI_PERKS[ti][0] + " role."].concat(ownerLines(ti, on, got, dm)).join("\n").slice(0, 4000) }]);
         sent++; continue;
@@ -4683,6 +4683,18 @@ async function kofiAlert(env, d, amount, id, done, on) {
 // roles straight away (Ko-fi's own bot hands out the tier roles too; this covers a slow or missed hand-off). Once per
 // supporter per tier, on the first payment, so renewals don't repeat it.
 async function hasIgn(env, id) { const a = await env.ACCOUNTS.get("acct:" + id, "json").catch(() => null); return !!(a && a.ign); }
+// The Mega Deals role alone opens nothing yet: the channel goes by the role of each world and the site by the roles saved
+// with the account, both from the hourly run. This does both now, so "On now" in the thank-you is true when it's read.
+// false: something isn't open yet, and the hourly run will do it
+async function openMega(env, H, id) {
+  try {
+    const m = await (await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + id, { headers: H })).json(); if (!m || !Array.isArray(m.roles)) return false;
+    const w = await worldIds(env), roles = m.roles.map(String); let all = !!(w && w.roles && w.roles.mega);
+    if (all) for (const world of memberWorlds(w, roles)) { const r = w.roles.mega[world]; if (r && !roles.includes(String(r))) { if (await setRole(H, id, r, true)) roles.push(String(r)); else all = false; } }
+    const a = await env.ACCOUNTS.get("acct:" + id, "json"); if (a) await env.ACCOUNTS.put("acct:" + id, JSON.stringify(Object.assign(a, { roles, inGuild: true })));
+    return all;
+  } catch (e) { return false; }
+}
 async function kofiWelcome(env, d, id, total, on) {
   if (!env.DISCORD_BOT_TOKEN || !id) return;
   const ti = kofiTier(d), sub = !!d.is_subscription_payment;
@@ -4698,7 +4710,7 @@ async function kofiWelcome(env, d, id, total, on) {
   const failed = [];
   for (const n of give) { const r = rid(n); const x = r ? await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + id + "/roles/" + r, { method: "PUT", headers: H }).catch(() => ({})) : {}; if (!x.ok) failed.push(n); }
   if (on && on.kofi_truth) {
-    const t = sub ? ti : -1, got = { role: sub && !failed.includes(KOFI_PERKS[ti][0]), mega: mega && !failed.includes("Mega Deals"), ign: await hasIgn(env, id), failed };
+    const t = sub ? ti : -1, got = { role: sub && !failed.includes(KOFI_PERKS[ti][0]), mega: mega && !failed.includes("Mega Deals") && await openMega(env, H, id), ign: await hasIgn(env, id), failed };
     return { ti: t, got, dm: await kofiThanks(env, id, t, mega, on, got) };
   }
   await kofiThanks(env, id, sub ? ti : -1, mega);
