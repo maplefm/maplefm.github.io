@@ -61,7 +61,7 @@ def public_summary(j):
 
 
 # what is left of an item when the board without held deals isn't there: what its sales say, nothing an open listing does
-SALES = ("item", "baseName", "cat", "tier", "kind", "check", "flags", "equip", "last3", "rk", "rt", "hl", "salesN", "vol", "stk", "ub")
+SALES = ("item", "baseName", "cat", "tier", "kind", "check", "flags", "equip", "last3", "rk", "rt", "hl", "hb", "salesN", "vol", "stk", "ub")
 SALES_TYP = ("typ", "typHead", "lo", "hi", "basis", "typWho", "conf")      # only when the price rests on sales
 
 
