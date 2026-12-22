@@ -12,6 +12,7 @@ const LIST = [
   L(1, "Dark Manute", 3300000, { stats: "+16 MATT", note: "Avg option with 16 matt" }),
   L(2, "Dark Manute", 3300000, { detail: "M.ATT 16 · 0 slots" }),                      // stats only from the seller's screenshot
   L(3, "Claw Attack Scroll: Intermediate", 690000),
+  L("17", "Claw Attack Scroll: Intermediate", 690000, { stats: "60%", detail: "Success rate: 60%" }),   // a scroll has one price, whatever is typed
   L(4, "Steel Slain", 2450000, { stats: "35 ATT, clean" }),
   L("a", "Steel Slain", 2450000),                                                       // gear with no stats given: nobody knows it's clean
   L("c", "Steel Slain", 1500000, { stats: "34 ATT, clean" }), L("d", "Steel Slain", 2450000, { stats: "Clean 34 att" }),   // the board prices exactly this copy
@@ -67,5 +68,7 @@ const json = (r, b) => r.fulfill({ status: 200, contentType: "application/json",
   ok("a cash ring keeps its comparison", /Typical on the board\s*2\.6M/.test(x) && /15% under/.test(x), x.slice(0, 300)); await p.context().close();
   p = await open({ viewport: { width: 1440, height: 900 } }, "#l=00000000a3"); x = await p.innerText(".dt");
   ok("a scroll keeps its comparison: typical price and the share under or over", /Typical on the board\s*710K/.test(x) && /fair price|% (under|over)/.test(x), x.slice(0, 300));
+  await p.context().close(); p = await open({ viewport: { width: 1440, height: 900 } }, "#l=" + ID("17")); x = await p.innerText(".dt");
+  ok("a scroll with words in the stats box keeps it too", /Typical on the board\s*710K/.test(x) && /fair price|% (under|over)/.test(x), x.slice(0, 300));
   await b.close(); console.log(log.join("\n")); process.exit(log.some((l) => l.startsWith("FAIL")) ? 1 : 0);
 })().catch((e) => { console.log(log.join("\n")); console.error("CRASH (not a pass, not a catch)", e); process.exit(2); });

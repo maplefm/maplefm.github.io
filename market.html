@@ -215,8 +215,9 @@ body{padding-bottom:70px}
   }
   // The typical price this listing can fairly be put beside, or 0. Gear that rolls or takes scrolls is priced by its stats:
   // beside a clean price, a scrolled copy read as a wild overcharge (Dec 22 2026). Gear with no stats given is not known to be
-  // clean. Gear with no slots (cash items: no `equip` on the board's row) has one price.
-  function typOf(l) { var r = ROWS[l.item]; return !r ? 0 : r.equip ? sameClean(r, l) : l.stats || l.detail ? 0 : refOf(r); }
+  // clean. Gear with no slots (cash items: no `equip` on the board's row) has one price. A scroll, potion or star has one price
+  // whatever its seller typed.
+  function typOf(l) { var r = ROWS[l.item]; return !r ? 0 : r.equip ? sameClean(r, l) : (l.stats || l.detail) && !/^(Scrolls|Stars|Use|Etc)$/.test(r.cat) ? 0 : refOf(r); }
   // Gear has a true equal on the board in one case: a weapon whose seller wrote "clean" and its attack and nothing else ("34 ATT,
   // clean"), when the board prices exactly that copy from 3 sales or more ("Clean 34 ATT", never "35 ATT or more"). Not armor:
   // its plain "Clean" price says nothing about an extra stat. "Clean" is the seller's word, so the page names the copy it means.
@@ -412,7 +413,7 @@ body{padding-bottom:70px}
       var stt = { active: ["Listed · " + left(l.expires), "tag"], pending: ["Buyer on it", "tag hold"], sold: ["Sold", "tag closed"], cancelled: ["Taken down", "tag closed"], expired: ["Ended", "tag closed"] }[l.status] || [l.status, "tag"];
       t.appendChild(el("span", stt[1], stt[0])); if (l.source === "discord") t.appendChild(el("span", "tag", "From #selling"));
       var sn = seenTag(l); if (sn) t.appendChild(sn); var tt = tradesTag(l.seller); if (tt) t.appendChild(tt); p.appendChild(t);
-      var kv = el("dl", "kv"); [["Seller", (l.seller.name || "") + (l.ign ? " · in game: " + l.ign : "") + (l.seller.trades ? " · " + l.seller.trades + (l.seller.trades === 1 ? " confirmed trade" : " confirmed trades") : " · no confirmed trades yet")], ["Listed", ago(l.created)]].concat(typOf(l) || !statPriced(l) ? [[statPriced(l) ? "Typical for a clean " + /\d+/.exec(l.stats)[0] + (/m\.?\s?att/i.test(l.stats) ? " MATT" : " ATT") + " copy" : "Typical on the board", typOf(l) ? meso(typOf(l)) : "not enough sales yet"]] : []).forEach(function (x) { kv.appendChild(el("dt", null, x[0])); kv.appendChild(el("dd", null, x[1])); });
+      var kv = el("dl", "kv"); [["Seller", (l.seller.name || "") + (l.ign ? " · in game: " + l.ign : "") + (l.seller.trades ? " · " + l.seller.trades + (l.seller.trades === 1 ? " confirmed trade" : " confirmed trades") : " · no confirmed trades yet")], ["Listed", ago(l.created)]].concat(typOf(l) || !statPriced(l) ? [[(ROWS[l.item] || {}).equip && typOf(l) ? "Typical for a clean " + /\d+/.exec(l.stats)[0] + (/m\.?\s?att/i.test(l.stats) ? " MATT" : " ATT") + " copy" : "Typical on the board", typOf(l) ? meso(typOf(l)) : "not enough sales yet"]] : []).forEach(function (x) { kv.appendChild(el("dt", null, x[0])); kv.appendChild(el("dd", null, x[1])); });
       p.appendChild(kv);
       if (l.shot || l.detail) {
         var tw = el("div", "tipwrap");
@@ -486,6 +487,7 @@ body{padding-bottom:70px}
       if (buy.dataset.arm !== "1") {
         hold(true);
         api("/market/" + l.id).then(function (n) {
+          if (!buy.isConnected) return;   // the buyer has gone on to something else
           if (n._s === 200 && (n.status !== "active" || n.price !== l.price || n.qty !== l.qty || n.item !== l.item || n.stats !== l.stats))
             return detail(l.id, "", n.status === "active" ? "The seller just changed this listing. Check it again before you buy." : "This listing just changed. Nothing was bought.");
           if (n._s === 404) return detail(l.id);
