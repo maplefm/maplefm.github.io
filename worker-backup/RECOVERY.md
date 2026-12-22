@@ -88,5 +88,5 @@ Existing copies can't be opened by anyone. Make a new key on the recovery page, 
 
 ## Rehearsing
 - On this computer, nothing created: `node --experimental-sqlite worker-backup/tools/cloud-test.mjs --local`
-- On the real Cloudflare, with made-up accounts in two test stores it makes and deletes: the same without `--local`. About 6 minutes.
+- On the real Cloudflare, with made-up accounts in three test stores it makes and deletes (accounts store, database, bucket): the same without `--local`. About 6 minutes.
 - Every week by itself on GitHub (`backup-rehearsal` in smoke.yml).
