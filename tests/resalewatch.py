@@ -428,7 +428,7 @@ def deal_report(world, n_per_day, over_high_every, days=7, mid_le_buy_every=0):
             rows.append(dict(RD.score_deal(x, [{"t": x["t0"] + H, "u": u, "s": "o"}], DC), i=x["i"]))
         m = rw.NAME.match(k)
         sd = {"schema": rw.SCHEMA_DEAL_SCORE, "deals": k, "deals_sha256": rw._sha(st.read(k)), "world": world, "status": "scored", "at": 0, "rows": rows}
-        st.write_once("%sdeal-score/%s/%s-%s.%s.json.gz.enc" % (rw.PRE, world, m.group(1), m.group(2), rw._sha(sd)[:10]), sd)
+        rw.claim_and_write(st, rw.cname("deal-score", world, day), "%sdeal-score/%s/%s-%s.%s.json.gz.enc" % (rw.PRE, world, m.group(1), m.group(2), rw._sha(sd)[:10]), sd)
     nw = RD._t(RD._nx(DAY1, days)) + 20 * H
     return rw.build_report(st, nw, c, None, ledger_dir(tempfile.mkdtemp(), nw))
 rep, new = deal_report("Windia", 50, 0)
@@ -464,17 +464,67 @@ def kinds(rep): return sorted({f["kind"] for f in rep["flags"]})
 # the reviewer's case
 d, st = fresh(); empty = st.ls("pred/Windia/")
 ka = rw.seal(st, "Windia", summary(rows=rows12), T0, {"file": "x"}, c, listing=dict(empty))
+real_get = st.claims.get; st.claims.get = lambda n: None        # the second run checked before the first had claimed
 kb = rw.seal(st, "Windia", summary(rows=rows12), T0 + 1, {"file": "x"}, c, listing=dict(empty))
-a = rw.authority(st, "pred", "Windia", rw.by_day(st.ls("pred/Windia/"), "pred")[rw._day(T0)])
-ok(a["key"] == ka and a["dups"] == [kb], "two runs that listed before either wrote: two files, ONE authoritative (the first valid one)")
+st.claims.get = real_get
+a = rw.authority(st, "pred", "Windia", rw._day(T0), rw.by_day(st.ls("pred/Windia/"), "pred")[rw._day(T0)])
+ok(ka and kb is None and a["key"] == ka and a["claimed"] and len(st.ls("pred/Windia/")) == 1,
+   "two runs that listed before either wrote: the claim refuses the second, ONE file, ONE authoritative record")
 ok(rw.seal(st, "Windia", summary(rows=rows12), T0 + 2, {"file": "x"}, c) is None, "a third run that night writes nothing")
 rep, new = night(st)
-ok(items(rep) == 12 and len(st.ls("score/Windia/")) == 1, "only the authoritative file is scored: 12 item-days, not 24")
-ok("duplicate-run" in kinds(rep) and any(f["kind"] == "duplicate-run" for f in new), "the extra file is flagged (a new flag: the job step fails and the QA watch lists it)")
+ok(items(rep) == 12 and len(st.ls("score/Windia/")) == 1 and not set(kinds(rep)) & {"duplicate-run", "unclaimed-file", "invalid-file"},
+   "the one record is scored once: 12 item-days, not 24, and nothing to flag")
+# a file written around the claim (not by this code): never counted, always flagged
+xd = dict(st.read(ka), at=T0 + 3, config=dict(c, version="other"))
+xk = "%spred/Windia/%s-%s.json.gz.enc" % (rw.PRE, rw._stamp(T0 + 3), rw._sha(xd)[:10]); st.write_once(xk, xd)
+rep, new = rw.build_report(st, NOW4 + 1, c)
+ok(items(rep) == 12 and any(f["kind"] == "duplicate-run" for f in new), "a file written around the claim never counts and is flagged (a new flag: the QA watch lists it)")
+ok(any(f["kind"] == "duplicate-run" and "settings or code differ" in f["detail"] for f in rep["flags"]), "its different settings are named in the flag")
 n_, probs = rw.check(st)
-ok(any(p_.startswith("duplicate pred") for p_ in probs), "check lists the duplicate as a problem")
+ok(any(p_.startswith("duplicate pred") for p_ in probs), "check lists it as a problem")
 s2 = rw.seal(st, "Windia", summary(rows=rows12, at=T0 + 86400), T0 + 86400, {"file": "x"}, c)
 ok((st.read(s2)["prev"] or {}).get("key") == ka, "the next day chains to the authoritative file, never to the extra one")
+d, st = fresh(); xd["config"] = c; xd["at"] = T0
+xk = "%spred/Windia/%s-%s.json.gz.enc" % (rw.PRE, rw._stamp(T0), rw._sha(xd)[:10]); st.write_once(xk, xd)
+rep, new = night(st)
+ok(items(rep) == 0 and "unclaimed-file" in kinds(rep), "a day with only a file no claim names: never scored, flagged unclaimed")
+# a claim that names the file of another day (a store fault or tampering)
+d, st = fresh(); k0 = rw.seal(st, "Windia", summary(rows=rows12), T0, {"file": "x"}, c)
+st.claims.claim(rw.cname("pred", "Windia", rw._day(T0 + 86400)), {"key": k0, "sha256": rw._sha(st.read(k0))})
+rep, _ = night(st)
+ok(items(rep) == 12 and any(f["kind"] == "invalid-file" and rw._day(T0 + 86400) in f["what"] for f in rep["flags"]),
+   "a claim that names another day's file never counts (no day scored twice) and is flagged")
+# the GitHub claim store (requests answered by a stand-in; the real one is exercised by the workflow rehearsal)
+class FakeGH(rw.GitHubClaims):
+    def __init__(self):
+        super().__init__(token="t"); self.refs, self.commits, self.calls = {}, {}, []
+    def _api(self, method, path, body=None):
+        self.calls.append((method, path))
+        if path == "/git/ref/heads/live": return 200, {"object": {"sha": "h"}}
+        if method == "GET" and path.startswith("/git/commits/"):
+            sha = path.rsplit("/", 1)[1]
+            return (200, {"tree": {"sha": "t"}}) if sha == "h" else (200, {"message": self.commits[sha] + "\n"})
+        if method == "POST" and path == "/git/commits":
+            sha = "c%d" % len(self.commits); self.commits[sha] = body["message"]; return 201, {"sha": sha}
+        if method == "POST" and path == "/git/refs":
+            if "bad" in body["ref"]: return 422, {"message": "Reference name is invalid"}
+            if body["ref"] in self.refs: return 422, {"message": "Reference already exists"}
+            self.refs[body["ref"]] = body["sha"]; return 201, {}
+        if path.startswith("/git/matching-refs/"):
+            pre = "refs/" + path.split("/git/matching-refs/")[1].split("?")[0]
+            return 200, [{"ref": r, "object": {"sha": v}} for r, v in self.refs.items() if r.startswith(pre)]
+        if path.startswith("/git/ref/"):
+            r = "refs/" + path[len("/git/ref/"):]
+            return (200, {"object": {"sha": self.refs[r]}}) if r in self.refs else (404, None)
+        return 500, None
+g1 = FakeGH(); g2 = FakeGH(); g2.refs, g2.commits = g1.refs, g1.commits      # two runs, one repository
+ok(g1.claim("pred/Windia/2026-12-21", {"key": "a", "sha256": "1"}) is True, "GitHub claims: the first claim of a day is made")
+ok(g2.claim("pred/Windia/2026-12-21", {"key": "b", "sha256": "2"}) is False, "GitHub claims: a second run's claim of the same day is refused (ref exists)")
+ok(g1.claim("pred/Windia/2026-12-21", {"key": "a", "sha256": "1"}) is True, "GitHub claims: a retried request whose first try had worked still holds the claim")
+ok(g2.get("pred/Windia/2026-12-21") == {"key": "a", "sha256": "1"} and g2.get("pred/Windia/2026-12-22") is None, "GitHub claims: read back, and an unclaimed day is none")
+ok(g2.days("pred", "Windia") == {"2026-12-21"} and g2.days("pred", "Zenith") == set(), "GitHub claims: days are per kind and world")
+try: g1.claim("bad/Windia/2026-12-21", {"key": "x"}); ok(False, "GitHub claims: any other refusal raises (never read as 'someone else has it')")
+except RuntimeError: ok(True, "GitHub claims: any other refusal raises (never read as 'someone else has it')")
 # real threads, both worlds, different times and different settings
 for label, specs in (("two threads, one world", [("Windia", 0, c), ("Windia", 1, c)]),
                      ("two threads per world", [("Windia", 0, c), ("Windia", 5, c), ("Zenith", 0, c), ("Zenith", 7, c)]),
@@ -487,16 +537,19 @@ for label, specs in (("two threads, one world", [("Windia", 0, c), ("Windia", 1,
             except threading.BrokenBarrierError: pass
         return out
     st.ls = slow
-    ts = [threading.Thread(target=rw.seal, args=(st, w, summary(w, rows12), T0 + dt, {"file": "x"}, cf)) for w, dt, cf in specs]
+    res = []
+    ts = [threading.Thread(target=lambda *a_: res.append(rw.seal(*a_)), args=(st, w, summary(w, rows12), T0 + dt, {"file": "x"}, cf)) for w, dt, cf in specs]
     [t.start() for t in ts]; [t.join() for t in ts]
     st.ls = orig
     rep, _ = night(st)
     ws = sorted({w for w, _, _ in specs})
-    ok(all(items(rep, w) == 12 for w in ws) and len(st.ls("score/Windia/")) == 1, label + ": one authoritative record per world, scored once")
+    ok(all(items(rep, w) == 12 and len(st.ls("pred/%s/" % w)) == 1 for w in ws) and len(st.ls("score/Windia/")) == 1
+       and len([r_ for r_ in res if r_]) == len(ws) and not set(kinds(rep)) & {"duplicate-run", "unclaimed-file", "invalid-file"},
+       label + ": one file and one record per world, scored once, the other runs wrote nothing")
     if "settings" in label:
-        ok(any(f["kind"] == "duplicate-run" and "settings or code differ" in f["detail"] for f in rep["flags"]), "different settings in the extra file are named in the flag")
-        ok(st.read(rw.authority(st, "pred", "Windia", rw.by_day(st.ls("pred/Windia/"), "pred")[rw._day(T0)])["key"])["config"]["version"] == c["version"],
-           "the earlier run's settings are the authoritative ones, whatever order the files were written in")
+        a_ = rw.authority(st, "pred", "Windia", rw._day(T0), rw.by_day(st.ls("pred/Windia/"), "pred")[rw._day(T0)])
+        ok(a_["key"] == st.claims.get(rw.cname("pred", "Windia", rw._day(T0)))["key"] and a_["doc"]["config"]["version"] in (c["version"], "other"),
+           "different settings: whichever run claimed first is the record, with its own settings; the other wrote nothing")
     if "per world" in label:
         ok(not any(f["world"] == "Zenith" and "Windia" in f["what"] for f in rep["flags"]) and items(rep, "Zenith") == 12, "worlds stay apart under overlap")
 # retries after interrupted writes
@@ -507,29 +560,45 @@ try: rw.seal(st, "Windia", summary(rows=rows12), T0, {"file": "x"}, c); ok(False
 except ConnectionError: ok(True, "a write the client saw fail raises (the run exits 2, never 'clean')")
 st._put = real_put
 ok(rw.seal(st, "Windia", summary(rows=rows12), T0 + 60, {"file": "x"}, c) is None and len(st.ls("pred/Windia/")) == 1,
-   "the retry finds the file the store did keep and writes nothing")
-d, st = fresh(); real_put2 = st._put
-st._put = lambda k, b: real_put2(k, b[: len(b) // 2])     # the store keeps half the bytes
+   "the retry finds the claim (and the file the store did keep) and writes nothing")
+rep, _ = night(st)
+ok(items(rep) == 12, "that file is the record and is scored")
+d, st = fresh(); real_put2 = st._put; cuts = [1]
+def cut_once(k, b):
+    if cuts: cuts.pop(); return real_put2(k, b[: len(b) // 2])
+    return real_put2(k, b)
+st._put = cut_once
+k1 = rw.seal(st, "Windia", summary(rows=rows12), T0, {"file": "x"}, c)
+st._put = real_put2
+rep, _ = night(st)
+ok(k1 and items(rep) == 12 and "invalid-file" not in kinds(rep), "a write cut short once is written again by the claim holder and reads back whole")
+d, st = fresh()
+st._put = lambda k, b: real_put2(k, b[: len(b) // 2])     # the store keeps half the bytes, every time
 try: rw.seal(st, "Windia", summary(rows=rows12), T0, {"file": "x"}, c); ok(False, "a cut-short write is caught at once by the read-back")
 except Exception: ok(True, "a cut-short write is caught at once by the read-back")
 st._put = real_put2
 k2 = rw.seal(st, "Windia", summary(rows=rows12), T0 + 60, {"file": "x"}, c)
 rep, _ = night(st)
-ok(k2 and items(rep) == 12 and "invalid-file" in kinds(rep), "the retry seals a whole file; the cut-short one never counts and is flagged")
+ok(k2 is None and items(rep) == 0 and "invalid-file" in kinds(rep), "a claimed file that never read back whole: the day is never scored and is flagged")
 # an incomplete listing of the store
 d, st = fresh(); k1 = rw.seal(st, "Windia", summary(rows=rows12), T0, {"file": "x"}, c)
 k2 = rw.seal(st, "Windia", summary(rows=rows12), T0 + 9, {"file": "x"}, c, listing={})
 rep, _ = night(st)
-ok(k2 and items(rep) == 12 and "duplicate-run" in kinds(rep), "a listing that missed a file: the extra file never counts and is flagged")
-# duplicate scoring (two scorers that both listed before either wrote)
+ok(k1 and k2 is None and items(rep) == 12 and len(st.ls("pred/Windia/")) == 1, "a listing that missed a file: the claim still refuses the second writer")
+# duplicate scoring (two scorers that both checked before either claimed)
 d, st = fresh(); rw.seal(st, "Windia", summary(rows=rows12), T0, {"file": "x"}, c)
-orig = st.ls; st.ls = lambda prefix, orig=orig: {} if prefix.startswith("score/") else orig(prefix)
-rw.score(st, ledger_dir(tempfile.mkdtemp(), NOW4), NOW4, lambda w, lo, hi: ev12)
-rw.score(st, ledger_dir(tempfile.mkdtemp(), NOW4), NOW4 + 1, lambda w, lo, hi: ev12)
-st.ls = orig
+real_get = st.claims.get; st.claims.get = lambda n, g=real_get: None if n.startswith("score/") else g(n)
+r1 = rw.score(st, ledger_dir(tempfile.mkdtemp(), NOW4), NOW4, lambda w, lo, hi: ev12)
+r2 = rw.score(st, ledger_dir(tempfile.mkdtemp(), NOW4), NOW4 + 1, lambda w, lo, hi: ev12)
+st.claims.get = real_get
 rep, _ = rw.build_report(st, NOW4 + 2, c)
-ok(len(st.ls("score/Windia/")) == 2 and items(rep) == 12 and "duplicate-score" in kinds(rep), "two overlapping scorers: two score files, the day counted once, flagged")
+ok(r1["scored"] == 1 and r2["scored"] == 0 and len(st.ls("score/Windia/")) == 1 and items(rep) == 12 and "duplicate-score" not in kinds(rep),
+   "two overlapping scorers: the claim refuses the second, one score file, the day counted once")
 ok(rw.score(st, ledger_dir(tempfile.mkdtemp(), NOW4), NOW4 + 5, lambda w, lo, hi: ev12)["scored"] == 0, "a scored day is never scored again")
+sk = sorted(st.ls("score/Windia/"))[0]; sx = dict(st.read(sk), at=1)
+st.write_once(sk.rsplit(".", 4)[0] + ".%s.json.gz.enc" % rw._sha(sx)[:10], sx)
+rep, _ = rw.build_report(st, NOW4 + 3, c)
+ok(items(rep) == 12 and "duplicate-score" in kinds(rep), "a second score written around the claim: counted once, flagged")
 # silent replacement of an original prediction
 d, st = fresh(); k1 = rw.seal(st, "Windia", summary(rows=rows12), T0, {"file": "x"}, c)
 dd = st.read(k1); dd["rows"][0]["p"]["prod-fast-5"] = 1.0

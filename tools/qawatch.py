@@ -50,13 +50,14 @@ def hidden_findings(gh):
     failure annotations; plus the number of jobs read and the workflows GitHub didn't answer for."""
     found, jobs_read, unknown = [], 0, []
     for wf, only in REPORT_ONLY.items():
-        s, d = gh(f"/actions/workflows/{wf}/runs?per_page=10&exclude_pull_requests=true&status=success")
+        s, d = gh(f"/actions/workflows/{wf}/runs?branch=main&per_page=10&exclude_pull_requests=true&status=success")
         if s == 404:
             continue
         if s != 200:
             unknown.append(wf)
             continue
-        runs = [r for r in (d.get("workflow_runs") or []) if r.get("event") != "pull_request"]
+        # main only: a green run of a test branch (a rehearsal) must never hide a failed run of the real job
+        runs = [r for r in (d.get("workflow_runs") or []) if r.get("event") != "pull_request" and r.get("head_branch") == "main"]
         if not runs:
             continue
         run = runs[0]

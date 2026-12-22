@@ -190,10 +190,12 @@ jobs:
         env:
           INBOX_KEY: ${{ secrets.INBOX_KEY }}
           INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
         run: python3 tools/resalewatch.py check
-      - name: Rehearsal (synthetic records through R2 under archive/resale-rehearsal/, counts only)
+      - name: Rehearsal (synthetic records through R2 under archive/resale-rehearsal/, claims under refs/resale-claims/rehearsal/, counts only)
         if: ${{ inputs.resale_rehearsal }}
         env:
           INBOX_KEY: ${{ secrets.INBOX_KEY }}
           INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
         run: python3 tools/resalewatch.py rehearse --tag "run-${{ github.run_id }}" ${{ inputs.rehearsal_fail && '--fail' || '' }}

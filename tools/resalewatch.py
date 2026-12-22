@@ -15,8 +15,11 @@ and data/ledger/. Without --local the files go to Cloudflare R2 through the scan
 the existing INBOX_KEY / INBOX_PULL_KEY secrets, no new credential), encrypted (AES-256-GCM, key = HMAC-SHA256(INBOX_KEY,
 "clubfm-resale-v1")):
 
-  archive/resale/pred/<World>/<stamp>-<sha10>.json.gz.enc    one sealed prediction file per world per UTC day (a second
-                                                             run that day seals nothing)
+  archive/resale/pred/<World>/<stamp>-<sha10>.json.gz.enc    one sealed prediction file per world per UTC day: the run
+                                                             that CLAIMS the day first writes it, any other run writes
+                                                             nothing. Claims are Git refs in the private archive
+                                                             (refs/resale-claims/live/...), which GitHub never lets two
+                                                             runs create (see GitHubClaims)
   archive/resale/score/<World>/<stamp>-<sha10>.json.gz.enc   its scores, written once, when its window has closed
   archive/resale/report/<YYYY-MM-DD>.json.gz.enc             the night's report (counts and rates only)
 
@@ -54,7 +57,8 @@ with first and last seen dates):
   chain          a sealed file whose name or chain link does not match its content
 Exit codes: 0 ok (pending is ok), 1 a new flag, 2 something could not be done (store or inputs unreadable).
 """
-import argparse, datetime, gzip, hashlib, importlib.util, json, os, re, statistics, subprocess, sys, time
+import argparse, datetime, gzip, hashlib, importlib.util, json, os, re, statistics, subprocess, sys, tempfile, time
+import urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -104,10 +108,11 @@ def _vault_module():
 class Store:
     """encrypted, write-once files under archive/resale/. aad = the file's own name, so a file moved to another name
     does not open."""
-    def __init__(self, local=None):
+    def __init__(self, local=None, claims=None):
         self.v = _vault_module()
         if local: b = LocalStore(local); self._get, self._put, self._ls = b.get, b.put, b.ls
         else: self._get, self._put, self._ls = self.v.get_file, self.v.put_file, self.v.list_files
+        self.claims = claims or (LocalClaims(os.path.join(local, "_claims")) if local else GitHubClaims())
 
     def ls(self, prefix): return self._ls(PRE + prefix)
 
@@ -120,6 +125,117 @@ class Store:
         listing = self._ls(key) if listing is None else listing
         if key in listing: raise FileExistsError(key)
         self._put(key, self.v.seal(key, gzip.compress(_canon(doc), mtime=0)))
+
+    def put_claimed(self, key, doc):
+        """write the file a claim names. Only the run holding the claim ever writes this name, so a cut-short write may
+        be written again (the same bytes) by that run."""
+        self._put(key, self.v.seal(key, gzip.compress(_canon(doc), mtime=0)))
+
+
+# ---------------------------------------------------------------- claims: the storage boundary for "one record"
+# R2 through the Worker's /store route has no write-if-absent (a PUT always writes). So each authoritative record is
+# CLAIMED first in a store that refuses a second writer, and only the run whose claim succeeded writes the file:
+#   pred/<World>/<day>, deals/<World>/<day>          the sealed prediction / deals file of that world and UTC day
+#   score/<World>/<day>, deal-score/<World>/<day>    its one score
+# A claim record is {"key": the R2 file name, "sha256": its content hash}. Readers count only the file a claim names
+# (it must exist, read back and hash to the claimed value); any other file is never counted and is flagged.
+def cname(kind, world, day): return "%s/%s/%s" % (kind, world, day)
+
+
+class LocalClaims:
+    """claims in a folder (tests, offline trials). os.link refuses a name that exists, atomically, as GitHub refuses a
+    ref that exists."""
+    def __init__(self, root): self.root = root
+    def scope(self, sub): self.root = os.path.join(self.root, sub)
+    def _p(self, name): return os.path.join(self.root, *name.split("/"))
+    def claim(self, name, rec):
+        p = self._p(name); os.makedirs(os.path.dirname(p), exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p))
+        with os.fdopen(fd, "wb") as f: f.write(_canon(rec))
+        try: os.link(tmp, p); return True
+        except FileExistsError: return self.get(name) == json.loads(_canon(rec))
+        finally: os.unlink(tmp)
+    def get(self, name):
+        try:
+            with open(self._p(name), "rb") as f: return json.loads(f.read())
+        except FileNotFoundError: return None
+    def days(self, kind, world):
+        d = os.path.join(self.root, kind, world)
+        return {n for n in os.listdir(d) if not n.startswith("tmp")} if os.path.isdir(d) else set()
+
+
+class GitHubClaims:
+    """claims as Git refs in the private archive repository (refs/resale-claims/live/<kind>/<World>/<day>), through the
+    GitHub REST API with the job's existing ARCHIVE_TOKEN (nothing new: the same token already clones and pushes that
+    repository). GitHub refuses to create a ref that already exists (422 "Reference already exists"), so two runs can
+    never both claim one world and day. A claim is a parentless commit object that reuses the live branch's tree (no
+    file data is added) and whose message is the claim record. These refs are not branches or tags: a clone, pull or
+    push of the archive never sees them. The repository is named by its id, so a rename (yearly split, R5) keeps it."""
+    API = "https://api.github.com/repositories/1409445613"          # maplefm/clubfm-archive
+    def __init__(self, token=None, ns="refs/resale-claims/live/"):
+        self.token = token or os.environ.get("ARCHIVE_TOKEN")
+        if not self.token: raise RuntimeError("ARCHIVE_TOKEN is not set: claims cannot be made or read")
+        self.ns, self.cache, self.listed, self.tree = ns, {}, {}, None
+    def scope(self, sub): self.ns = "refs/resale-claims/%s/" % sub
+    def _api(self, method, path, body=None):
+        data = None if body is None else json.dumps(body).encode()
+        for attempt in range(4):
+            req = urllib.request.Request(self.API + path, data=data, method=method, headers={
+                "Authorization": "Bearer " + self.token, "Accept": "application/vnd.github+json",
+                "User-Agent": "clubfm-resalewatch", "Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=30) as r: return r.status, json.loads(r.read().decode() or "null")
+            except urllib.error.HTTPError as e:
+                if e.code >= 500 and attempt < 3: time.sleep(3 * (attempt + 1)); continue
+                try: return e.code, json.loads(e.read().decode() or "null")
+                except ValueError: return e.code, None
+            except (urllib.error.URLError, OSError):
+                if attempt < 3: time.sleep(3 * (attempt + 1)); continue
+                raise
+    def claim(self, name, rec):
+        """True when this run holds the claim (also when a retried request had in fact already made it), False when
+        another run holds it; anything else raises"""
+        if self.tree is None:
+            s, r = self._api("GET", "/git/ref/heads/live")
+            if s != 200: raise RuntimeError("archive live branch unreadable (%s)" % s)
+            s, c = self._api("GET", "/git/commits/" + r["object"]["sha"])
+            if s != 200: raise RuntimeError("archive head commit unreadable (%s)" % s)
+            self.tree = c["tree"]["sha"]
+        s, c = self._api("POST", "/git/commits", {"message": _canon(rec).decode(), "tree": self.tree, "parents": []})
+        if s != 201: raise RuntimeError("claim record not written (%s)" % s)
+        s, r = self._api("POST", "/git/refs", {"ref": self.ns + name, "sha": c["sha"]})
+        if s == 201:
+            self.cache[name] = json.loads(_canon(rec)); self.listed.pop(self.ns + name.rsplit("/", 1)[0] + "/", None); return True
+        if s == 422 and "already exists" in str((r or {}).get("message", "")):
+            self.cache.pop(name, None)
+            return self.get(name) == json.loads(_canon(rec))
+        raise RuntimeError("claim refused (%s %s)" % (s, str((r or {}).get("message", ""))[:80]))
+    def _list(self, kind, world):
+        pre = "%s%s/%s/" % (self.ns, kind, world)
+        if pre not in self.listed:
+            out, page = {}, 1
+            while True:
+                s, r = self._api("GET", "/git/matching-refs/%s?per_page=100&page=%d" % (pre[5:], page))
+                if s != 200 or not isinstance(r, list): raise RuntimeError("claims unreadable (%s)" % s)
+                for x in r: out[x["ref"][len(pre):]] = x["object"]["sha"]
+                if len(r) < 100: break
+                page += 1
+            self.listed[pre] = out
+        return self.listed[pre]
+    def days(self, kind, world): return set(self._list(kind, world))
+    def get(self, name):
+        if name in self.cache: return self.cache[name]
+        kind, world, day = name.split("/")
+        sha = self._list(kind, world).get(day)
+        if sha is None:          # not in the listing read earlier: ask once more (another run may have claimed it since)
+            s, r = self._api("GET", "/git/ref/" + (self.ns + name)[5:])
+            if s == 404: return None
+            if s != 200 or not isinstance(r, dict): raise RuntimeError("claim unreadable (%s)" % s)
+            sha = r["object"]["sha"]
+        s, c = self._api("GET", "/git/commits/" + sha)
+        if s != 200: raise RuntimeError("claim record unreadable (%s)" % s)
+        self.cache[name] = json.loads(c["message"].strip())
+        return self.cache[name]
 
 
 def _canon(doc): return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
@@ -145,18 +261,14 @@ def code_sha():
 
 
 # ---------------------------------------------------------------- one authoritative file per world and day
-# The store (the Worker's /store route over R2) writes unconditionally, so it cannot refuse a second file for a day by
-# itself. Three things together give exactly one authoritative record per world and day:
-#  1. every run of the job is in the workflow's concurrency group "scanvault", so GitHub never runs two at once
-#     (scheduled and manual runs queue behind each other);
-#  2. names are content-addressed (<stamp>-<sha10>), so two writers can never write over each other: each file stays
-#     exactly what its writer sealed;
-#  3. if two files for one world and day ever exist anyway (a run outside the workflow, a store listing that missed a
-#     file), every reader elects the SAME one: the first file of that day, in (time, hash) order, that reads back,
-#     matches its name and is of the right world and kind. Only that file is chained to, scored and reported; the
-#     others are never scored and are flagged "duplicate-run" (an invalid file: "invalid-file").
-# A file of an earlier day can never be added later (a seal for a day before the latest sealed one is refused), so by
-# the time a day is chained to (a day later) or scored (3 days later) its set of files is final.
+# 1. Before a run writes a sealed file (or a score) it CLAIMS that world and day (see claims above). The claim store
+#    refuses a second claim, so overlapping or repeated runs can never both write: the loser writes nothing.
+# 2. Readers count only the file a claim names, and only if it exists, reads back, matches its name and hashes to the
+#    claimed value. A file no claim names (a writer that bypassed the claim) is never counted and is flagged
+#    "unclaimed-file"; a claimed file that is missing or changed makes the day invalid (flagged, never scored).
+# 3. Every run is also in the workflow's concurrency group "scanvault", and names are content-addressed, so even a
+#    file nobody claimed can never be written over.
+# A day before the latest claimed day can never be claimed later, so a day is final before it is chained to or scored.
 def by_day(listing, kind):
     """{day: [keys in (time, hash) order]} for one world's files of a kind"""
     out = {}
@@ -183,21 +295,37 @@ def valid(store, key, kind, world, docs=None):
     return d, None
 
 
-def authority(store, kind, world, keys, docs=None):
-    """{"key", "doc", "dups": [other valid keys], "invalid": [(key, why)]} for one day's keys (in (time, hash) order)"""
-    out = {"key": None, "doc": None, "dups": [], "invalid": []}
+def authority(store, kind, world, day, keys, docs=None):
+    """{"key", "doc", "claimed", "dups": [other files of the day], "invalid": [(key, why)], "unclaimed": [keys]} for one
+    world's UTC day of a kind: the authoritative file is the one its claim names, if it is whole"""
+    out = {"key": None, "doc": None, "claimed": False, "dups": [], "invalid": [], "unclaimed": []}
+    rec = store.claims.get(cname(kind, world, day))
+    ck = rec.get("key") if isinstance(rec, dict) else None
     for k in keys:
+        if k == ck: continue
         d, why = valid(store, k, kind, world, docs)
         if why: out["invalid"].append((k, why))
-        elif out["key"] is None: out["key"], out["doc"] = k, d
-        else: out["dups"].append(k)
+        elif rec is not None: out["dups"].append(k)
+        else: out["unclaimed"].append(k)
+    if rec is None: return out
+    out["claimed"] = True
+    if ck not in keys: out["invalid"].append((ck, "the claimed file is missing from this world's files of the day")); return out
+    d, why = valid(store, ck, kind, world, docs)
+    if not why and _sha(d) != rec.get("sha256"): why = "the claimed file is not what was claimed"
+    if why: out["invalid"].append((ck, why))
+    else: out["key"], out["doc"] = ck, d
     return out
+
+
+def all_days(store, kind, world, days):
+    """every day with a file or a claim"""
+    return sorted(set(days) | store.claims.days(kind, world))
 
 
 def last_authoritative(store, kind, world, days, before, docs=None):
     """(key, doc) of the latest authoritative file of a day before `before`, or (None, None)"""
-    for day in sorted((d for d in days if d < before), reverse=True):
-        a = authority(store, kind, world, days[day], docs)
+    for day in reversed([d for d in all_days(store, kind, world, days) if d < before]):
+        a = authority(store, kind, world, day, days.get(day, []), docs)
         if a["key"]: return a["key"], a["doc"]
     return None, None
 
@@ -207,6 +335,20 @@ def write_verified(store, key, doc, listing=None):
     store.write_once(key, doc, listing)
     if store.read(key) != json.loads(_canon(doc)): raise RuntimeError("a written file does not read back the same")
     return key
+
+
+def claim_and_write(store, name, key, doc):
+    """claim name for key, then write key and read it back (up to 3 writes of the same bytes). Returns key, or None when
+    another run holds the claim (nothing is written). A write that never reads back whole raises: the claim then names
+    a broken file, which readers flag and never count."""
+    if not store.claims.claim(name, {"key": key, "sha256": _sha(doc)}): return None
+    want = json.loads(_canon(doc))
+    for _ in range(3):
+        store.put_claimed(key, doc)
+        try:
+            if store.read(key) == want: return key
+        except Exception: pass
+    raise RuntimeError("a written file does not read back the same")
 
 
 def scores_of(listing):
@@ -253,9 +395,9 @@ def seal(store, world, summary, at, source, cfg, listing=None, liq=None):
     if summary.get("world") not in (None, world): raise ValueError("summary is for %s, not %s" % (summary.get("world"), world))
     listing = store.ls("pred/%s/" % world) if listing is None else listing
     days, today, docs = by_day(listing, "pred"), _day(at), {}
-    if today in days and authority(store, "pred", world, days[today], docs)["key"]: return None
-    later = [d for d in days if d > today]
-    if later: raise ValueError("a sealed file of a later day exists: " + days[max(later)][-1])
+    if store.claims.get(cname("pred", world, today)) is not None: return None
+    later = [d for d in all_days(store, "pred", world, days) if d > today]
+    if later: raise ValueError("a sealed file of a later day exists: %s %s" % (world, max(later)))
     prev_key, prev_doc = last_authoritative(store, "pred", world, days, today, docs)
     rows = []
     for r in summary.get("rows") or []:
@@ -274,7 +416,7 @@ def seal(store, world, summary, at, source, cfg, listing=None, liq=None):
            "source": dict(source, summary_at=sat, age_h=round((at - sat) / 3600, 2) if sat else None),
            "prev": {"key": prev_key, "sha256": _sha(prev_doc)} if prev_doc is not None else None, "rows": rows}
     key = "%spred/%s/%s-%s.json.gz.enc" % (PRE, world, _stamp(at), _sha(doc)[:10])
-    return write_verified(store, key, doc, listing)
+    return claim_and_write(store, cname("pred", world, today), key, doc)
 
 
 # ---------------------------------------------------------------- deals (tools/resaledeals.py)
@@ -283,15 +425,15 @@ def seal_deals(store, world, day, deals, source, cfg, now):
     key, or None when that day already has an authoritative file. A day before the latest sealed one is refused."""
     listing = store.ls("deals/%s/" % world)
     days, docs = by_day(listing, "deals"), {}
-    if day in days and authority(store, "deals", world, days[day], docs)["key"]: return None
-    later = [d for d in days if d > day]
-    if later: raise ValueError("deals of a later day are already sealed: " + days[max(later)][-1])
+    if store.claims.get(cname("deals", world, day)) is not None: return None
+    later = [d for d in all_days(store, "deals", world, days) if d > day]
+    if later: raise ValueError("deals of a later day are already sealed: %s %s" % (world, max(later)))
     prev_key, prev_doc = last_authoritative(store, "deals", world, days, day, docs)
     doc = {"schema": SCHEMA_DEALS, "world": world, "day": day, "sealed_at": int(now), "config": cfg, "code": code_sha(),
            "gv": game_version(RD._t(day)), "source": source,
            "prev": {"key": prev_key, "sha256": _sha(prev_doc)} if prev_doc is not None else None, "deals": deals}
     key = "%sdeals/%s/%s-%s.json.gz.enc" % (PRE, world, _stamp(RD._t(day)), _sha(doc)[:10])
-    return write_verified(store, key, doc, listing)
+    return claim_and_write(store, cname("deals", world, day), key, doc)
 
 
 class Vault:
@@ -330,8 +472,7 @@ class Vault:
 def deals_to_seal(store, world, today, cfg):
     """the UTC days (oldest first) whose deals may be sealed tonight: the last catch_up_days finished days after the
     latest sealed one"""
-    days = by_day(store.ls("deals/%s/" % world), "deals")
-    last = max((d for d in days if authority(store, "deals", world, days[d])["key"]), default="")
+    last = max(store.claims.days("deals", world), default="")
     out = []
     for j in range(cfg["deals"]["catch_up_days"], 0, -1):
         d = RD._nx(today, -j)
@@ -343,12 +484,10 @@ def score_deals(store, vault, now):
     """score each day's authoritative deals file once its 72 hours have passed and its vault days are all saved"""
     st = {"scored": 0, "pending": 0, "missing": 0}
     for world, _ in WORLDS:
-        slist = store.ls("deal-score/%s/" % world)
-        done = scores_of(slist)
         days = by_day(store.ls("deals/%s/" % world), "deals")
         for day in sorted(days):
-            if any(NAME.match(k).group(1, 2) in done for k in days[day]): continue
-            a = authority(store, "deals", world, days[day])
+            if store.claims.get(cname("deal-score", world, day)) is not None: continue      # a day is scored once
+            a = authority(store, "deals", world, day, days[day])
             if not a["key"]: continue                    # no valid file: the report flags it, nothing is scored
             key, doc = a["key"], a["doc"]; C = doc["config"]
             m = NAME.match(key)
@@ -372,7 +511,9 @@ def score_deals(store, vault, now):
                 sdoc = {"schema": SCHEMA_DEAL_SCORE, "deals": key, "deals_sha256": _sha(doc), "world": world, "status": "scored",
                         "at": int(now), "rows": rows}
                 st["scored"] += 1
-            write_verified(store, "%sdeal-score/%s/%s-%s.%s.json.gz.enc" % (PRE, world, m.group(1), m.group(2), _sha(sdoc)[:10]), sdoc, slist)
+            if not claim_and_write(store, cname("deal-score", world, day), "%sdeal-score/%s/%s-%s.%s.json.gz.enc"
+                                   % (PRE, world, m.group(1), m.group(2), _sha(sdoc)[:10]), sdoc):
+                st[sdoc["status"] if sdoc["status"] == "missing" else "scored"] -= 1       # another run scored it
     return st
 
 
@@ -480,13 +621,11 @@ def score(store, ledger_root, now, read_events=None):
     st = {"scored": 0, "pending": 0, "missing": 0, "q_unread": 0}
     for world, _ in WORLDS:
         days = by_day(store.ls("pred/%s/" % world), "pred")
-        slist = store.ls("score/%s/" % world)
-        done = scores_of(slist)
         thru = ledger_through(ledger_root, world)
         cache = None
         for day in sorted(days):
-            if any(NAME.match(k).group(1, 2) in done for k in days[day]): continue     # a day is scored once
-            a = authority(store, "pred", world, days[day])
+            if store.claims.get(cname("score", world, day)) is not None: continue     # a day is scored once
+            a = authority(store, "pred", world, day, days[day])
             if not a["key"]: continue                    # no valid file: the report flags it, nothing is scored
             key, doc = a["key"], a["doc"]
             m = NAME.match(key)
@@ -508,7 +647,10 @@ def score(store, ledger_root, now, read_events=None):
                 sdoc = {"schema": SCHEMA_SCORE, "pred": key, "pred_sha256": _sha(doc), "world": world, "status": "scored",
                         "at": int(now), "outcomes_through": thru, "q_unread": qu, "rows": rows}
                 st["scored"] += 1; st["q_unread"] += qu
-            write_verified(store, "%sscore/%s/%s-%s.%s.json.gz.enc" % (PRE, world, m.group(1), m.group(2), _sha(sdoc)[:10]), sdoc, slist)
+            if not claim_and_write(store, cname("score", world, day), "%sscore/%s/%s-%s.%s.json.gz.enc"
+                                   % (PRE, world, m.group(1), m.group(2), _sha(sdoc)[:10]), sdoc):
+                st[sdoc["status"] if sdoc["status"] == "missing" else "scored"] -= 1       # another run scored it
+                if sdoc["status"] == "scored": st["q_unread"] -= sdoc["q_unread"]
     return st
 
 
@@ -557,15 +699,19 @@ def _history(store, kind, world, now, span, flags, label):
     flagged: files that do not read back or match their name, extra files for a day, broken chain links.
     Returns (all days -> keys, {recent day: (key, doc)})."""
     days = by_day(store.ls("%s/%s/" % (kind, world)), kind)
-    recent = sorted(d for d in days if d >= _day(now - span))
+    every = all_days(store, kind, world, days)
+    recent = [d for d in every if d >= _day(now - span)]
     docs, auth = {}, {}
     for d in recent:
-        a = authority(store, kind, world, days[d], docs)
+        a = authority(store, kind, world, d, days.get(d, []), docs)
         for k, why in a["invalid"]: flags.append(("invalid-file", world, "%s %s" % (label, d), why))
         if a["dups"]:
-            differ = any(docs[k].get("config") != a["doc"].get("config") or docs[k].get("code") != a["doc"].get("code") for k in a["dups"])
-            flags.append(("duplicate-run", world, "%s %s" % (label, d), "%d more file(s) for this day; only the first valid one counts%s"
+            differ = a["doc"] is not None and any(docs[k].get("config") != a["doc"].get("config") or docs[k].get("code") != a["doc"].get("code") for k in a["dups"])
+            flags.append(("duplicate-run", world, "%s %s" % (label, d), "%d more file(s) for this day beside the claimed one; never counted%s"
                           % (len(a["dups"]), "; their settings or code differ" if differ else "")))
+        if a["unclaimed"]:
+            flags.append(("unclaimed-file", world, "%s %s" % (label, d), "%d file(s) no claim names (written around the claim); never counted"
+                          % len(a["unclaimed"])))
         if a["key"]: auth[d] = (a["key"], a["doc"])
     if recent:
         pk, pd = last_authoritative(store, kind, world, days, recent[0], docs)
@@ -575,27 +721,31 @@ def _history(store, kind, world, now, span, flags, label):
             if doc.get("prev") != ({"key": pk, "sha256": _sha(pd)} if pd is not None else None):
                 flags.append(("chain", world, "%s %s" % (label, d), "the chain link does not match the file before it"))
             pk, pd = k, doc
-    return days, auth
+    return {d: days.get(d, []) for d in every}, auth
 
 
 def _scored(store, kind, world, auth, flags, label):
-    """{day: score doc} for the authoritative files in auth: one score per file (extra scores of one file flagged
-    "duplicate-score" and never counted twice; a score of any other file is never counted)"""
+    """{day: score doc} for the authoritative files in auth: the one score its claim names (any other score of the file
+    flagged "duplicate-score" and never counted; a score no claim names flagged and never counted)"""
     link, shaf = ("pred", "pred_sha256") if kind == "score" else ("deals", "deals_sha256")
     groups = scores_of(store.ls("%s/%s/" % (kind, world)))
     out = {}
     for d, (k, doc) in auth.items():
-        ks = groups.get(NAME.match(k).group(1, 2))
-        if not ks: continue
-        good = []
-        for sk in ks:
-            try: s_ = store.read(sk)
-            except Exception: s_ = None
-            if s_ is None or _sha(s_)[:10] != SNAME.match(sk).group(3) or s_.get(link) != k or s_.get(shaf) != _sha(doc):
-                flags.append(("invalid-file", world, "%s %s score" % (label, d), "a score that does not read back or does not match its file")); continue
-            good.append(s_)
-        if len(good) > 1: flags.append(("duplicate-score", world, "%s %s" % (label, d), "%d scores of one file; only the first counts" % len(good)))
-        if good: out[d] = good[0]
+        ks = groups.get(NAME.match(k).group(1, 2)) or []
+        rec = store.claims.get(cname(kind, world, d))
+        sub = "%s %s score" % (label, d)
+        if rec is None:
+            if ks: flags.append(("unclaimed-file", world, sub, "%d score(s) no claim names; never counted" % len(ks)))
+            continue
+        sk = rec.get("key")
+        others = [x for x in ks if x != sk]
+        if others: flags.append(("duplicate-score", world, "%s %s" % (label, d), "%d more score(s) of one file; only the claimed one counts" % len(others)))
+        if sk not in ks: flags.append(("invalid-file", world, sub, "the claimed score is missing")); continue
+        try: s_ = store.read(sk)
+        except Exception: s_ = None
+        if s_ is None or _sha(s_)[:10] != SNAME.match(sk).group(3) or _sha(s_) != rec.get("sha256") or s_.get(link) != k or s_.get(shaf) != _sha(doc):
+            flags.append(("invalid-file", world, sub, "a score that does not read back or does not match its file")); continue
+        out[d] = s_
     return out
 
 
@@ -789,31 +939,41 @@ def write_report(store, rep):
 
 
 def check(store):
-    """read every stored file back: names, one authoritative file per world and day, chains, scores pointing at the
-    authoritative file unchanged, one score per file. Returns (files read, problems)."""
+    """read every stored file and claim back: names, one claimed whole file per world and day, chains, one claimed score
+    per authoritative file, nothing unclaimed. Returns (files read, problems)."""
     problems, n = [], 0
     for world, _ in WORLDS:
         for kind, skind, link in (("pred", "score", "pred"), ("deals", "deal-score", "deals")):
             days = by_day(store.ls("%s/%s/" % (kind, world)), kind)
             docs, auth, pk, pd = {}, {}, None, None
-            for d in sorted(days):
-                a = authority(store, kind, world, days[d], docs); n += len(days[d])
+            for d in all_days(store, kind, world, days):
+                a = authority(store, kind, world, d, days.get(d, []), docs); n += len(days.get(d, []))
                 problems += ["invalid %s %s %s: %s" % (kind, world, d, why) for _, why in a["invalid"]]
                 if a["dups"]: problems.append("duplicate %s %s %s: %d extra" % (kind, world, d, len(a["dups"])))
+                if a["unclaimed"]: problems.append("unclaimed %s %s %s: %d file(s)" % (kind, world, d, len(a["unclaimed"])))
                 if not a["key"]: continue
                 if a["doc"].get("prev") != ({"key": pk, "sha256": _sha(pd)} if pd is not None else None):
                     problems.append("chain %s %s %s" % (kind, world, d))
-                auth[NAME.match(a["key"]).group(1, 2)] = (a["key"], a["doc"]); pk, pd = a["key"], a["doc"]
-            for (stamp, sha), ks in scores_of(store.ls("%s/%s/" % (skind, world))).items():
-                if len(ks) > 1: problems.append("duplicate %s %s %s" % (skind, world, stamp[:10]))
-                for sk in ks:
-                    n += 1
-                    try: s_ = store.read(sk)
-                    except Exception: s_ = None
-                    f = auth.get((stamp, sha))
-                    if s_ is None or _sha(s_)[:10] != SNAME.match(sk).group(3): problems.append("invalid %s %s %s" % (skind, world, stamp[:10]))
-                    elif f is None or s_.get(link) != f[0] or s_.get(link + "_sha256") != _sha(f[1]):
-                        problems.append("%s of a missing, changed or non-authoritative file %s %s" % (skind, world, stamp[:10]))
+                auth[NAME.match(a["key"]).group(1, 2)] = (d, a["key"], a["doc"]); pk, pd = a["key"], a["doc"]
+            groups = scores_of(store.ls("%s/%s/" % (skind, world)))
+            for (stamp, sha), ks in groups.items():
+                n += len(ks)
+                f = auth.get((stamp, sha))
+                if f is None: problems.append("%s of a missing, changed or non-authoritative file %s %s" % (skind, world, stamp[:10])); continue
+                rec = store.claims.get(cname(skind, world, f[0]))
+                if rec is None: problems.append("unclaimed %s %s %s" % (skind, world, f[0])); continue
+                if len(ks) > 1: problems.append("duplicate %s %s %s" % (skind, world, f[0]))
+                sk = rec.get("key")
+                try: s_ = store.read(sk) if sk in ks else None
+                except Exception: s_ = None
+                if s_ is None or _sha(s_)[:10] != SNAME.match(sk).group(3) or _sha(s_) != rec.get("sha256"):
+                    problems.append("invalid %s %s %s" % (skind, world, f[0]))
+                elif s_.get(link) != f[1] or s_.get(link + "_sha256") != _sha(f[2]):
+                    problems.append("%s of a missing, changed or non-authoritative file %s %s" % (skind, world, f[0]))
+            for d in store.claims.days(skind, world):
+                if not any(v[0] == d for v in auth.values()): problems.append("%s claim without its file %s %s" % (skind, world, d))
+                elif not groups.get(NAME.match(next(v[1] for v in auth.values() if v[0] == d)).group(1, 2)):
+                    problems.append("%s claim without its file %s %s" % (skind, world, d))
     return n, problems
 
 
@@ -896,7 +1056,9 @@ def rehearse(store, tag, now, fail=False):
     does not, or when fail=True (a deliberate failure, to show it reaches the QA outcome watch)."""
     global PRE
     import threading, tempfile
-    PRE = "archive/resale-rehearsal/%s/" % re.sub(r"[^A-Za-z0-9_-]", "", tag)[:40]
+    tag = re.sub(r"[^A-Za-z0-9_-]", "", tag)[:40]
+    PRE = "archive/resale-rehearsal/%s/" % tag
+    store.claims.scope("rehearsal/" + tag)          # claims of a rehearsal live apart from the nightly job's
     cfg = load_config()
     rows = [{"item": "Rehearsal item %d" % i, "cat": "Use", "kind": "sale", "basis": "24h", "typ": 1000 + i, "salesN": 50} for i in range(12)]
     summ = lambda w, t: {"at": t * 1000 - 60000, "world": w, "rows": rows}
@@ -924,12 +1086,15 @@ def rehearse(store, tag, now, fail=False):
     expect(not errs, "overlapping seals ran without errors (%d errors)" % len(errs))
     for w, _ in WORLDS:
         days = by_day(store.ls("pred/%s/" % w), "pred")
-        a = authority(store, "pred", w, days.get(_day(t0), []))
-        expect(len(days.get(_day(t0), [])) == 2 and a["key"] and len(a["dups"]) == 1 and not a["invalid"],
-               "%s: overlapping runs left %d files in R2, exactly one authoritative" % (w, len(days.get(_day(t0), []))))
+        a = authority(store, "pred", w, _day(t0), days.get(_day(t0), []))
+        expect(len(days.get(_day(t0), [])) == 1 and a["key"] and a["claimed"] and not a["dups"] and not a["invalid"],
+               "%s: two overlapping runs left %d file in R2 and one claim: the second writer was refused" % (w, len(days.get(_day(t0), []))))
         expect(seal(store, w, summ(w, t0 + 60), t0 + 60, {"file": "rehearsal"}, cfg) is None, "%s: a later run the same day writes nothing" % w)
         k2 = seal(store, w, summ(w, t0 + 86400), t0 + 86400, {"file": "rehearsal"}, cfg)
-        expect(bool(k2) and store.read(k2)["prev"]["key"] == a["key"], "%s: the next day chains to the authoritative file" % w)
+        expect(bool(k2) and (store.read(k2)["prev"] or {}).get("key") == a["key"], "%s: the next day chains to the authoritative file" % w)
+        # a writer that goes around the claim (a planted extra file for the first day): never counted, always flagged
+        extra = {"schema": SCHEMA_PRED, "world": w, "at": t0 + 30, "rows": [], "planted": True}
+        store.write_once("%spred/%s/%s-%s.json.gz.enc" % (PRE, w, _stamp(t0 + 30), _sha(extra)[:10]), extra)
     # 2. scoring with a synthetic ledger: every item sells at its typical an hour after the seal
     led = tempfile.mkdtemp(prefix="resale-rehearsal-")
     end = t0 + 86400 + 4 * 86400
@@ -959,12 +1124,11 @@ def rehearse(store, tag, now, fail=False):
     rep, new = build_report(store, end + 120, cfg, None, led)
     k = write_report(store, rep)
     expect(store.read(k) == json.loads(_canon(rep)), "the report reads back from R2")
-    kinds = sorted({f["kind"] for f in rep["flags"]})
-    expect(kinds.count("duplicate-run") == 1 and sum(1 for f in rep["flags"] if f["kind"] == "duplicate-run") == 2,
-           "the report flags the two extra files (one per world) and nothing else of that kind")
+    expect(sum(1 for f in rep["flags"] if f["kind"] == "duplicate-run") == 2 and not [f for f in rep["flags"] if f["kind"] in ("unclaimed-file", "duplicate-score", "invalid-file", "chain")],
+           "the report flags the two planted files (one per world) beside the claimed ones, and no other file problem")
     n, probs = check(store)
     expect(n > 0 and len(probs) == 2 and all(p.startswith("duplicate pred") for p in probs),
-           "read back %d files from R2: the only problems are the two deliberate duplicates" % n)
+           "read back %d files and their claims: the only problems are the two planted files" % n)
     print("rehearsal files under %s: %d" % (PRE, len(store.ls(""))), flush=True)
     if fail: print("deliberate failure requested: exit 1, so the QA outcome watch should list this job", flush=True)
     return 1 if bad or fail else 0

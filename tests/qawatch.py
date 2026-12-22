@@ -31,7 +31,7 @@ def world(**kw):
     rid = 100
     for wf in qawatch.REPORT_ONLY:
         rid += 1
-        w["runs"][wf] = [{"id": rid, "event": "schedule", "name": wf.split(".")[0], "status": "completed", "conclusion": "success"}]
+        w["runs"][wf] = [{"id": rid, "event": "schedule", "head_branch": "main", "name": wf.split(".")[0], "status": "completed", "conclusion": "success"}]
         w["jobs"][rid] = [{"id": rid * 10, "name": "job", "conclusion": "success"}]
         w["ann"][rid * 10] = [{"annotation_level": "warning", "message": "Node.js 20 is deprecated. The following actions..."}]
     w["sched"] = [{"id": 900, "event": "schedule", "created_at": iso(5), "status": "completed"},
@@ -104,6 +104,15 @@ rid2 = w2["runs"]["scanvault.yml"][0]["id"]
 w2["jobs"][rid2] = w2["jobs"][rid2] + [{"id": rid2 * 10 + 1, "name": "Resale predictions", "conclusion": "skipped"}]
 ok("the resale job skipped (switched off) is not a finding", item(qawatch.run(gh_for(w2), NOW, None)[0], "report-only-findings")["ok"] is True)
 
+# 2d. a newer green run of a test branch (a manual rehearsal) never hides a failed job of main's latest run
+w2 = world()
+rid2 = w2["runs"]["scanvault.yml"][0]["id"]
+w2["jobs"][rid2] = w2["jobs"][rid2] + [{"id": rid2 * 10 + 1, "name": "Resale predictions", "conclusion": "failure"}]
+w2["runs"]["scanvault.yml"].insert(0, {"id": 777, "event": "workflow_dispatch", "head_branch": "claude/resale-monitor", "status": "completed", "conclusion": "success"})
+w2["jobs"][777] = [{"id": 7770, "name": "save", "conclusion": "skipped"}, {"id": 7771, "name": "Resale predictions", "conclusion": "success"}]
+f = item(qawatch.run(gh_for(w2), NOW, None)[0], "report-only-findings")
+ok("a newer green run on another branch does not hide main's failed job", f["ok"] is False and str(rid2) in f["detail"] and "777" not in f["detail"], f["detail"])
+
 # 3. the same finding 15 minutes later: kept, first seen carried over, not printed again
 recs3, loud3 = qawatch.run(gh_for(w), NOW + 900, recs2)
 ok("the same finding again is not printed again (one note per incident)", loud3 == [], loud3)
@@ -149,7 +158,7 @@ ok("a daily run still going counts as on time", item(r9, "qa-schedules")["ok"] i
 
 # 10. GitHub not answering is unknown, never ok and never a finding
 w = world(status={"/actions/workflows/smoke.yml/runs?per_page=20&event=schedule": 502})
-w["status"]["/actions/workflows/scanvault.yml/runs?per_page=10&exclude_pull_requests=true&status=success"] = 502
+w["status"]["/actions/workflows/scanvault.yml/runs?branch=main&per_page=10&exclude_pull_requests=true&status=success"] = 502
 r10, _ = qawatch.run(gh_for(w), NOW, None)
 ok("GitHub not answering for the schedules: unknown (None), not ok", item(r10, "qa-schedules")["ok"] is None, item(r10, "qa-schedules")["detail"])
 ok("GitHub not answering for one workflow: unknown, and says which", item(r10, "report-only-findings")["ok"] is None and "scanvault.yml" in item(r10, "report-only-findings")["detail"], item(r10, "report-only-findings")["detail"])
