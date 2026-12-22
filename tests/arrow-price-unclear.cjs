@@ -14,6 +14,8 @@ ok(/if \(unclear\) \{\s*hstat\("Sells for", el\("span", "hnone", "Unclear"\)[\s\
 ok(/\} else if \(i\.v2 && i\.v2\.live && i\.typ\) \{/.test(src), "List at and Good buy under only show when the price is clear");
 ok(/if \(unclear && !cw\) hnote\("single or bundle\?"\)/.test(src), "Cheapest now says \"single or bundle?\" on an unclear arrow");
 ok(/if \(priceUnclear\(i\) && !i\.equip\) hs\.lastChild\.insertBefore\(el\("small", "hnote", "single or bundle\?"\)/.test(src), "Last sold says \"single or bundle?\" on an unclear arrow");
+ok(/if \(i\.mv\[0\] != null && !priceUnclear\(i\)\)/.test(src), "an unclear arrow shows no 24h change");
+ok(/if \(i\.mv\[x\[1\]\] == null \|\| priceUnclear\(i\)\) return;/.test(src), "an unclear arrow shows no 3 or 7 day change");
 const SUB = { "Arrow A": "Arrow", "Bolt B": "Crossbow Bolt", "Star C": "Thrown", "Potion D": "Potion", "Bow E": "Bow" };
 const ctx = { subKind: (n) => SUB[n] || "" };
 vm.createContext(ctx); vm.runInContext(src.slice(a, b) + "\nthis.priceUnclear = priceUnclear;", ctx);
