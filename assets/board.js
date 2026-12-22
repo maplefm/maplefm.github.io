@@ -6325,7 +6325,7 @@
         .then(function (r) { return r.json().then(function (j) {
           if (r.ok && j.updated) {
             // cleared while the answer was on its way: noting what was sent would make the missing lists look removed
-            if (sameWho() && !Object.keys(blob).some(function (k) { return LISTKEY.test(k) && localStorage.getItem(k) == null; })) { if (id) noteUndo(id, blob); syncedBase(blob, j.updated); }
+            if (sameWho() && Object.keys(blob).every(function (k) { return k === "fm-seen" || localStorage.getItem(k) != null; })) { if (id) noteUndo(id, blob); syncedBase(blob, j.updated); }
             return;
           }
           back(); sent = {};

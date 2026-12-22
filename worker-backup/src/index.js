@@ -9,7 +9,7 @@ const EVERY = 6 * HOUR, SLACK = 10 * 60;      // a copy every 6 hours; a run tha
 const CHECK = 6;                              // stored copies re-read each hour
 
 export default {
-  async scheduled(ev, env, ctx) { ctx.waitUntil(tick(env, { pub: RECOVERY_PUBLIC_KEY })); },
+  async scheduled(ev, env) { await tick(env, { pub: RECOVERY_PUBLIC_KEY }); },
   async fetch() { return new Response("not found", { status: 404 }); },
 };
 
@@ -20,19 +20,19 @@ export async function tick(env, { pub, now = () => Math.floor(Date.now() / 1000)
 }
 
 async function run(env, { pub, now, log }) {
-  const t = now(), mark = (name) => env.DATA.put(STATUS + name, "").catch(() => {}), id = makeId(t);
+  const t = now(), mark = (name) => env.DATA.put(STATUS + name, "").catch(() => {}), id = makeId(t), at = { step: "start" };
   try {
     if (!pub) throw new Stop("no_recovery_key");
     const files = await listAll(env.DATA, ROOT), copies = files.filter((f) => f.key.startsWith(V1) && f.key.endsWith("/manifest.json")).map((f) => f.key.slice(V1.length, -14)).filter(idTime).sort();
     if (copies.length && t - idTime(copies[copies.length - 1]) < EVERY - SLACK) return await recheck(env, files, copies, t, mark, log);
     const accepted = files.filter((f) => f.key.startsWith(ACCEPT)).map((f) => f.key.slice(ACCEPT.length)).sort().pop();
-    const man = await makeCopy(env, { pub, now, id, prev: await lastGood(env, copies, accepted) });
+    const man = await makeCopy(env, { pub, now, id, prev: await lastGood(env, copies, accepted), at });
     await mark(id + "." + man.state);
     log("copy " + man.state + ", " + man.records + " records, " + man.parts.length + " parts");
     if (man.state !== "review") await tidy(env, files, copies, t);
     return man;
   } catch (e) {
-    const why = e instanceof Stop ? e.why : "error"; await mark(id + ".failed-" + why); log("copy failed: " + why);   // never the error's own words: they could hold a key's name
+    const why = e instanceof Stop ? e.why : "error_" + at.step; await mark(id + ".failed-" + why); log("copy failed: " + why);   // never the error's own words: they could hold a key's name
     return { state: "failed", why };
   }
 }

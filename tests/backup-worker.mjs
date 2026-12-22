@@ -1,12 +1,12 @@
 // The accounts backup Worker (worker-backup/), offline, with made-up accounts. No network, no real key.
 // Run: node --experimental-sqlite tests/backup-worker.mjs            planted faults: add "faults"
 import { readFileSync, readdirSync } from "node:fs";
-import { fakeEnv, fill, A, trades } from "./backup-fake.mjs";
+import { fakeEnv, fill, A, trades, ODD } from "./backup-fake.mjs";
 import { tick } from "../worker-backup/src/index.js";
 import worker from "../worker-backup/src/index.js";
 import { makeRecoveryKey, unlock, pubOf, fingerprint } from "../worker-backup/src/seal.js";
 import { openCopy, testKey, putBack, oneAccount, sealKept } from "../worker-backup/src/open.js";
-import { toDelete, makeId, idTime, V1, STATUS } from "../worker-backup/src/copy.js";
+import { toDelete, makeId, idTime, V1, STATUS, stored } from "../worker-backup/src/copy.js";
 import { RECOVERY_PUBLIC_KEY } from "../worker-backup/src/key.js";
 import { keyKind, tableKind } from "../worker-backup/src/kinds.js";
 let bad = 0, n = 0; const ok = (what, x, seen) => { n++; if (!x) { bad++; console.log("FAIL " + what + (seen === undefined ? "" : "  saw: " + JSON.stringify(seen).slice(0, 300))); } else console.log("ok   " + what); };
@@ -22,7 +22,8 @@ ok("a first copy is made and marked ok", m.state === "ok" && r.copies().length =
 ok("nothing is written to the accounts store or the database", r.writes.kv === 0 && r.writes.db === 0, r.writes);
 ok("a long history is spread over parts, none read whole into one", m.parts.length > 1, m.parts.length);
 let recs = await openCopy(m, r.get(m.id), owner.key); const keys = new Set(recs.filter((x) => x.k).map((x) => x.k));
-ok("every lasting record is in it, character for character", [...r.env.ACCOUNTS.m].filter(([k]) => keyKind(k)[1] === "copy").every(([k, v]) => (recs.find((x) => x.k === k) || {}).v === v.v));
+ok("every lasting record is in it, character for character", [...r.env.ACCOUNTS.m].filter(([k]) => keyKind(k)[1] === "copy").every(([k, v]) => JSON.stringify(stored(recs.find((x) => x.k === k) || {})) === JSON.stringify(v.v)));
+ok("a name with an unreadable character saved in it is copied as the text it is; a value that isn't text, byte for byte", recs.some((x) => x.k === "acct:" + A(3) && !x.enc && x.v.includes("Synth\ufffdtic 3")) && recs.some((x) => x.k === "feed:bytes" && x.enc === "base64" && String(stored(x)) === String(ODD)));
 ok("quest logs and training builds are in it (the earlier backup left them out)", keys.has("quests:" + A(1)) && keys.has("build:" + A(3)));
 ok("sign-in codes, tokens, counters and pictures are not", !["code:123456", "tb:apptoken", "hit:skip:1", "snap:board", "tipimg:0123"].some((k) => keys.has(k)));
 ok("the database's own account tables are in it, turns, posts and visit days are not", recs.some((x) => x.t === "settings" && x.row) && recs.some((x) => x.t === "claims") && !recs.some((x) => ["turns", "posts", "signin"].includes(x.t)));
@@ -69,6 +70,12 @@ ok("a save that lands while a restore is running is left alone and counted", e.e
 { const z = fakeEnv(r.clock); z.env.INBOX_DB.sq.exec("CREATE TABLE market_listings (id TEXT PRIMARY KEY, slot TEXT UNIQUE, price INTEGER); INSERT INTO market_listings VALUES ('new', 's1', 7)"); let got = []; await putBack([{ t: "market_listings", row: { id: "old", slot: "s1", price: 5 } }], z.env, { now: T0, apply: true, keep: async (x) => { got = x; } });
   ok("a row that would go because it shares another unique column is kept too", got.length === 1 && got[0].row.id === "new", got); }
 
+// ---- the first real copy is made before the saved-data update has created its tables
+{ const z = await rig({ n: 40, big: [600] }); for (const t of ["settings", "settings_old", "saves_log", "turns"]) z.env.INBOX_DB.sq.exec("DROP TABLE " + t); const a = await z.go();
+  ok("tables that don't exist yet are normal: the copy is ok and every saved list is in it", a.state === "ok" && a.kinds["settings:"].n === 40 && !a.kinds["d1.settings"], [a.state, a.why, a.concerns]);
+  z.env.INBOX_DB.sq.exec("CREATE TABLE settings (id TEXT PRIMARY KEY, updated INTEGER NOT NULL, body TEXT NOT NULL); INSERT INTO settings VALUES ('" + A(3) + "', 1, '{}')"); z.clock.t += 6 * 3600; const c = await z.go();
+  ok("and once they appear they are picked up without a change here", c.state === "ok" && c.kinds["d1.settings"].n === 1, [c.state, c.why, c.concerns]); }
+
 // ---- the timetable
 r.clock.t += 3600; let x = await r.go(); ok("an hour later: no new copy, the stored one is re-read", x.state === "checked" && x.bad === 0 && r.copies().length === 1 && r.marks().includes("checked"), x);
 r.clock.t += 5 * 3600; x = await r.go(); ok("six hours later: a second copy, the first untouched", x.state === "ok" && r.copies().length === 2 && r.env.DATA.over === 0 && x.previous === m.id, x);
@@ -85,8 +92,9 @@ for (const [what, set, why] of [["the accounts store is down", (q) => { q.fail.g
   r.fail.get = r.fail.list = r.fail.db = r.fail.put = 0; r.clock.t += 3600; ok("  the next hour makes the copy", (await r.go()).state === "ok" && r.last().last_copy);
 }
 r = await rig(small); await r.go(); r.clock.t += 6 * 3600; const g0 = r.env.DATA.get; r.env.DATA.get = async (k) => { if (k.endsWith("manifest.json")) throw new Error("unexpected, about acct:" + A(1)); return g0(k); }; x = await r.go();
-ok("an error nobody foresaw: marked failed, and its words stay out", x.why === "error" && r.marks().some((k) => k.endsWith(".failed-error")) && !/90000/.test([...r.b.keys()].join() + r.logs.join() + JSON.stringify(r.last())), [x, r.marks()]);
+ok("an error nobody foresaw: marked failed, and its words stay out", x.why === "error_start" && r.marks().some((k) => k.endsWith(".failed-error_start")) && !/90000/.test([...r.b.keys()].join() + r.logs.join() + JSON.stringify(r.last())), [x, r.marks()]);
 r = await rig(small); r.fail.get = 2; r.fail.db = 1; r.fail.list = 1; ok("short outages are ridden out in the same run", (await r.go()).state === "ok");
+r = await rig(small); for (let i = 0; i < 40; i++) await r.env.ACCOUNTS.put("weekly:" + i, "w".repeat(1e6)); x = await r.go(); ok("40 records of 1 MB in a row, more than one answer can hold: still a whole copy", x.state === "ok" && x.kinds["weekly:"].n === 40, x);
 r = await rig(small); r.fail.lost = 1; x = await r.go(); ok("a write whose answer was lost: still one good copy, nothing written over", x.state === "ok" && r.env.DATA.over === 0, x);
 r = await rig(small); r.env.DATA.onPut = (k) => { if (k.endsWith("part-0001")) { const o = r.b.get(k); o.u = flip(o.u, 60); } }; x = await r.go(); ok("a part the bucket stored wrongly: the copy is never listed", x.why === "read_back" && !r.copies().length, x);
 r = await rig(small); x = await r.go(""); ok("no recovery key: it refuses, and reads nothing", x.why === "no_recovery_key" && !r.copies().length, x);
