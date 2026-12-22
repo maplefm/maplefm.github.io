@@ -83,6 +83,12 @@ jobs:
       # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
       - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
         run: python3 tests/qawatch.py
+      # Dec 22 2026 (owner rule): production runs without any AI service. Fails if an AI host, SDK, key, binding or
+      # workflow step enters the site, server, scanners or jobs. The self-test plants one of each kind.
+      - name: Nothing in production needs an AI service
+        run: |
+          python3 tests/no-ai-dependency.py --selftest
+          python3 tests/no-ai-dependency.py
       # Dec 18 2026: a character who has left Maple Island never gets an island map (ranking, static pages, quest route,
       # build guides, every sort on the training tab); a Beginner still there gets island maps only. Uses /tmp/world.json
       # from the step above. The fault run plants 4 breaks in a copy of the engine and each must be caught by name.
@@ -400,6 +406,14 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/equip-no-cap.cjs
+      - name: Saved items stay what the player saved (10+ sets, two devices on one account, an item with no price here)
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/my-items-data.mjs
+      - name: Saved things reach the account, or the page says they did not (failed saves, overlapping edits, two tabs, two people)
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/settings-save.mjs
       - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
         # owner approved B1 Dec 22 2026: what it promises, on the real board and the recorded market
         env:
