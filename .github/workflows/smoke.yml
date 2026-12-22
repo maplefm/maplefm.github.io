@@ -532,6 +532,8 @@ jobs:
         run: node worker-backup/tools/rehearse.mjs 300
       - name: The recovery page and the recovery command
         run: node --experimental-sqlite worker-backup/tools/recovery-check.mjs
+      - name: The written recovery steps, into empty stores
+        run: node --experimental-sqlite worker-backup/tools/cloud-test.mjs --local
       - name: Planted faults
         run: python3 tests/backup-faults.py
   qa-faults:
