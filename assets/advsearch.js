@@ -134,13 +134,13 @@
     var n = i.item, keys = want.map(function (w) { return w.k; }), box = B.el("span", "ax-sts");
     var b = B.fullBase(n).s;
     B.statWords(n, l, keys).forEach(function (s) {
-      var c = B.el("span", "ax-st" + (keys.indexOf(s.k) >= 0 ? " hit" : ""), (s.t == null ? "?" : s.t) + " " + (LABEL[s.k] || s.k));
-      if (s.t != null && s.d && b[s.k] != null) c.appendChild(B.el("em", s.d < 0 ? "ax-dn" : "", (s.d > 0 ? "+" : "") + s.d));
+      var c = B.el("span", "ax-st" + (keys.indexOf(s.k) >= 0 ? " hit" : ""), (LABEL[s.k] || s.k) + " " + (s.t == null ? "not read" : s.t));
+      // the total and how far it is from the item's base, never how much of it came from scrolls (owner, Dec 22 2026)
+      if (s.t != null && s.d && b[s.k] != null) c.appendChild(document.createTextNode(" (" + (s.d > 0 ? "+" : "\u2212") + Math.abs(s.d) + ")"));
       box.appendChild(c);
     });
     var x = l.x || {}, bs = b.SLOTS;
-    if (x.SLOTS != null && bs) box.appendChild(B.el("span", "ax-st", x.SLOTS + "/" + bs + " slots"));
-    if (B.slotsUsed(n, l) === 0) box.appendChild(B.el("span", "ax-st", "clean"));
+    if (x.SLOTS != null && bs) box.appendChild(B.el("span", "ax-st", x.SLOTS + (x.SLOTS === 1 ? " slot left" : " slots left")));
     return box;
   }
   function row(i, l, want, multi, m, unsure) {
@@ -158,13 +158,13 @@
     wh.appendChild(document.createTextNode(seller + " · " + (pinned ? "" : B.where(l) + " · ") + B.ago(l.t)));
     if (pinned) { var pb = B.pinBtn(l); pb.addEventListener("click", function (e) { e.stopPropagation(); }); wh.appendChild(pb); }
     nm.appendChild(wh);
-    // the copy's line (slots used, passed, stats) and what that line sells for: the same price deals are judged by
+    // what copies with the same stats and slots sell for: the same price deals are judged by
     var ln = unsure ? null : B.lineInfo(i, l), lt = B.el("span", "ax-line");
-    if (ln) { lt.appendChild(document.createTextNode(ln.label + " · ")); if (ln.typ) { lt.appendChild(document.createTextNode("sells for ")); lt.appendChild(B.money(ln.typ)); lt.appendChild(document.createTextNode(" (" + ln.n + " sold, 14 days)")); } else lt.appendChild(document.createTextNode("no price yet: under 3 sales")); }
-    else lt.textContent = "Line unknown: scrolls passed not read";
+    if (ln) { if (ln.typ) { lt.appendChild(document.createTextNode("Copies like this sell for ")); lt.appendChild(B.money(ln.typ)); lt.appendChild(document.createTextNode(" (" + ln.n + " sold, 14 days)")); } else lt.appendChild(document.createTextNode("No typical price yet for copies like this")); }
+    else lt.textContent = "No typical price yet for copies like this";
     nm.appendChild(lt); li.appendChild(nm);
     var pr = B.el("span", "ax-pr"); pr.appendChild(B.money(l.u));
-    if (ln && ln.typ && !l.so) { var vs = Math.round((l.u / ln.typ - 1) * 100); pr.appendChild(B.el("small", vs <= -10 ? "ax-lo" : vs >= 10 ? "ax-hi" : "", vs === 0 ? "at its line" : (vs > 0 ? "+" : "") + vs + "% vs its line")); }
+    if (ln && ln.typ && !l.so) { var vs = Math.round((l.u / ln.typ - 1) * 100); pr.appendChild(B.el("small", vs <= -10 ? "ax-lo" : vs >= 10 ? "ax-hi" : "", vs === 0 ? "at typical" : Math.abs(vs) + (vs < 0 ? "% under typical" : "% over typical"))); }
     li.appendChild(pr);
     var go = function () { B.ev("#adv:open-copy"); B.openCopy(i.item, l, mt.g || null); };
     li.addEventListener("click", go);
@@ -261,7 +261,7 @@
     var bySlots = M && !f.clean && want.some(function (w) { return /^CRIT/.test(w.k); });
     var list = rows.slice(0, SHOWN);
     if (bySlots && rows.length) {
-      [["Clean, natural roll", function (r) { return B.slotsUsed(r.i.item, r.l) === 0; }], ["Scrolls used", function (r) { return B.slotsUsed(r.i.item, r.l) !== 0; }]].forEach(function (gp) {
+      [["No scrolls used", function (r) { return B.slotsUsed(r.i.item, r.l) === 0; }], ["Scrolls used", function (r) { return B.slotsUsed(r.i.item, r.l) !== 0; }]].forEach(function (gp) {
         var gl = rows.filter(gp[1]); if (!gl.length) return;
         box.appendChild(B.el("p", "ax-grp", gp[0] + " · " + gl.length));
         var ol0 = B.el("ol"); gl.slice(0, SHOWN).forEach(function (r) { ol0.appendChild(row(r.i, r.l, want, multi, r.m)); }); box.appendChild(ol0);
@@ -270,7 +270,7 @@
       var groups = {};
       rows.forEach(function (r) { var t = B.statTotal(r.i.item, r.l, critK); (groups[t == null ? "?" : t] || (groups[t == null ? "?" : t] = [])).push(r); });
       Object.keys(groups).sort().forEach(function (t) {
-        box.appendChild(B.el("p", "ax-grp", "Clean, " + t + " " + LABEL[critK].toLowerCase() + " · " + groups[t].length));
+        box.appendChild(B.el("p", "ax-grp", "No scrolls used, " + t + " " + LABEL[critK].toLowerCase() + " · " + groups[t].length));
         var ol = B.el("ol"); groups[t].slice(0, SHOWN).forEach(function (r) { ol.appendChild(row(r.i, r.l, want, multi, r.m)); }); box.appendChild(ol);
       });
     } else if (rows.length) {
@@ -283,7 +283,7 @@
       var olu = B.el("ol", "ax-unsure"); unsureRows.slice(0, SHOWN).forEach(function (r) { olu.appendChild(row(r.i, r.l, want, multi, r.m, true)); }); box.appendChild(olu);
     }
     var ft = [];
-    if (unsure && !f.unsure) ft.push(unsure + (unsure === 1 ? " copy" : " copies") + " left out: stats not read, or not read clearly (turn on Unsure reads to see them)");
+    if (unsure && !f.unsure) ft.push(unsure + (unsure === 1 ? " copy" : " copies") + " left out: stats not read clearly");
     if (odd) ft.push(odd + " left out: price far from that roll's usual");
     ft.push("Stats are the totals the item shows. Tap a copy for its card.");
     box.appendChild(B.el("p", "ax-ft", ft.join(" · ")));
@@ -365,31 +365,18 @@
     box.appendChild(r2);
     var r3 = B.el("div", "ax-ar"); r3.appendChild(B.el("span", "ax-al", "Copy"));
     var tg = function (label, on, fn) { var b = B.el("button", "ax-tg", label); b.type = "button"; b.setAttribute("aria-pressed", on ? "true" : "false"); b.addEventListener("click", fn); return b; };
-    r3.appendChild(tg("Clean only", f.clean, function () { if (f.clean) { var v = $("q").value.replace(/(^|\s)(clean|unscrolled|stock)(?=\s|$)/i, " ").replace(/\s+/g, " ").trim(); $("q").value = v; TYPED = v; F.clean = false; } else { F.clean = true; } panel(); run(); }));
+    r3.appendChild(tg("No scrolls used", f.clean, function () { if (f.clean) { var v = $("q").value.replace(/(^|\s)(clean|unscrolled|stock)(?=\s|$)/i, " ").replace(/\s+/g, " ").trim(); $("q").value = v; TYPED = v; F.clean = false; } else { F.clean = true; } panel(); run(); }));
     var sl = B.el("select"); sl.setAttribute("aria-label", "Slots left");
     [["", "Any slots left"], ["1", "1+ slots left"], ["3", "3+ slots left"], ["5", "5+ slots left"], ["7", "7 slots left"]].forEach(function (p) { var o = B.el("option", null, p[1]); o.value = p[0]; if (String(F.slots) === p[0]) o.selected = true; sl.appendChild(o); });
     sl.addEventListener("change", function () { F.slots = sl.value; run(); });
     r3.appendChild(sl);
     r3.appendChild(tg("Older listings too", F.older, function () { F.older = !F.older; panel(); run(); }));
     box.appendChild(r3);
-    // scrolls passed (from-to), failed, and what the drop itself rolled
-    var r5 = B.el("div", "ax-ar"); r5.appendChild(B.el("span", "ax-al", "Scrolls"));
-    var pw = B.el("span", "ax-lv"); pw.appendChild(B.el("span", "ax-hint", "Passed "));
-    [["plo", "from"], ["phi", "to"]].forEach(function (p, k) { var inp = B.el("input"); inp.type = "number"; inp.min = 0; inp.max = 15; inp.inputMode = "numeric"; inp.placeholder = p[1]; inp.value = F[p[0]]; inp.setAttribute("aria-label", "Scrolls passed " + p[1]); inp.addEventListener("input", function () { F[p[0]] = inp.value.replace(/\D/g, "").slice(0, 2); run(); }); if (k) pw.appendChild(document.createTextNode(" – ")); pw.appendChild(inp); });
-    r5.appendChild(pw);
-    var fs = B.el("select"); fs.setAttribute("aria-label", "Failed scrolls");
-    [["", "Any failed"], ["0", "None failed"], ["1", "1 or more failed"]].forEach(function (p) { var o = B.el("option", null, p[1]); o.value = p[0]; if (String(F.failed) === p[0]) o.selected = true; fs.appendChild(o); });
-    fs.addEventListener("change", function () { F.failed = fs.value; run(); }); r5.appendChild(fs);
-    var ns = B.el("select"); ns.setAttribute("aria-label", "Natural roll");
-    [["", "Any natural roll"], ["up", "Rolled above average"], ["base", "Average roll"], ["down", "Rolled below average"]].forEach(function (p) { var o = B.el("option", null, p[1]); o.value = p[0]; if (F.nat === p[0]) o.selected = true; ns.appendChild(o); });
-    ns.addEventListener("change", function () { F.nat = ns.value; run(); }); r5.appendChild(ns);
-    box.appendChild(r5);
-    // listings, sales or both, and unsure reads on request
+    // listings, sales or both
     var r6 = B.el("div", "ax-ar"); r6.appendChild(B.el("span", "ax-al", "Show"));
     var seg = B.el("span", "ax-seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Listings or sales");
     [["list", "Listings"], ["sold", "Sales"], ["both", "Both"]].forEach(function (p) { var b0 = tg(p[1], F.mode === p[0], function () { F.mode = p[0]; panel(); run(); }); seg.appendChild(b0); });
     r6.appendChild(seg);
-    r6.appendChild(tg("Unsure reads too", F.unsure, function () { F.unsure = !F.unsure; panel(); run(); }));
     box.appendChild(r6);
     var r4 = B.el("div", "ax-ar"); r4.appendChild(B.el("span", "ax-al", "Price"));
     [["lo", "min"], ["hi", "max"]].forEach(function (p, k) { var inp = B.el("input"); inp.type = "number"; inp.min = 0; inp.inputMode = "numeric"; inp.placeholder = p[1] + " mesos"; inp.value = F[p[0]]; inp.setAttribute("aria-label", "Price " + p[1]); inp.style.width = "120px"; inp.addEventListener("input", function () { F[p[0]] = inp.value; run(); }); if (k) r4.appendChild(document.createTextNode("–")); r4.appendChild(inp); });
@@ -429,9 +416,10 @@
   function fromParam(a) {
     String(a || "").split(";").forEach(function (p) {
       var m = /^([a-z]+):(.*)$/.exec(p);
-      if (p === "clean") F.clean = true; else if (p === "old") F.older = true; else if (p === "un") F.unsure = true;
+      if (p === "clean") F.clean = true; else if (p === "old") F.older = true;
       else if (m) { var v = m[2].slice(0, 40); if (m[1] === "t") F.sub = v; else if (m[1] === "c") F.cls = +v || 0; else if (m[1] === "l") F.lvlo = v.replace(/\D/g, ""); else if (m[1] === "h") F.lvhi = v.replace(/\D/g, ""); else if (m[1] === "s") F.slots = v.replace(/\D/g, ""); else if (m[1] === "o" && /^(price|new|sold|close)$/.test(v)) F.sort = v; else if (m[1] === "p") F.lo = v.replace(/\D/g, ""); else if (m[1] === "q") F.hi = v.replace(/\D/g, ""); else if (m[1] === "st") { var z = /^([A-Z]+)\.(\d{1,3})(\.g)?$/.exec(v), z2 = /^([A-Z]+)\.(\d{0,3})-(\d{0,3})$/.exec(v); if (z && ORDER.indexOf(z[1]) >= 0) F.st[z[1]] = { v: +z[2], ge: !!z[3] }; else if (z2 && ORDER.indexOf(z2[1]) >= 0 && (z2[2] || z2[3])) F.st[z2[1]] = { lo: z2[2] === "" ? null : +z2[2], hi: z2[3] === "" ? null : +z2[3] }; }
-        else if (m[1] === "u") { var pu = /^(\d{0,2})-(\d{0,2})$/.exec(v); if (pu) { F.plo = pu[1]; F.phi = pu[2]; } } else if (m[1] === "f" && /^[01]$/.test(v)) F.failed = v; else if (m[1] === "n" && /^(up|base|down)$/.test(v)) F.nat = v; else if (m[1] === "m" && /^(sold|both)$/.test(v)) F.mode = v; }
+        // u, f, n and un (scrolls passed and failed, natural roll, unsure reads) are in older links; those choices are gone
+        else if (m[1] === "m" && /^(sold|both)$/.test(v)) F.mode = v; }
     });
   }
 

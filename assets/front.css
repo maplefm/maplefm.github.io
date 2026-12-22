@@ -1,0 +1,143 @@
+/* The front page, design C "Prices and deals" (owner's choice, Dec 22 2026). Loaded after board.css and nav.css; every rule
+   sits under <html class="fr">, so taking the class off gives the older page back. Script: front.js.
+   Filled buttons are the deeper purple with white words (owner's choice B). */
+.fr { --fill: #6d3fd1; --fill-hover: #5a2fbf; --on-fill: #fff; --slot: #f1ecfa; --up: #0f7a54; --down: #b93425; }
+.fr[data-theme="dark"] { --fill: #7447d6; --fill-hover: #8055e6; --slot: #5d5088; --up: #3ccf91; --down: #ff7a6b; }
+
+/* ---------- not on the front page: a second search box, helper lines, counters, floating bits. Their places: Recent sales, Feedback, Ko-fi and Discord are in the menu, all items in the menu and the footer */
+.fr .ssf, .fr .hero.v2 .hrow, .fr .hero.v2 .life, .fr #eqnote, .fr .bdtools, .fr #fbwrap, .fr .fbwrap, .fr #scanpill, .fr #kofitab, .fr .clouds, .fr .hero.v2 .htitle, .fr kbd, .fr .sbtns .sgo, .fr .sbtns .advbtn, .fr .main > .window:first-child > .wtitle, .fr body[data-tab="prices"] .wrap > #alert, .fr .drawer:not(.open), .fr .legendbox:not(.nbo) { display: none !important; }
+.fr #rows .star, .fr #rows .conf, .fr #rows .nm small { display: none; }
+.fr .sn-home .sn-brand { display: none; }
+.fr #hov { display: none !important; }
+.fr, .fr body { background: var(--bg); } .fr body::before { display: none; }
+.fr body:not(.sheet):not(.bigcard) .side { box-shadow: none; }
+
+/* ---------- shared pieces */
+.fr .itc { background: var(--slot); border: 0; border-radius: 10px; }
+.fr .tg.tier, .fr[data-theme="dark"] .tg.tier { display: inline-block; padding: 0 6px; border: 1px solid var(--line2); border-radius: 6px; background: var(--accent-soft); color: var(--accent-ink); font: 700 12px/17px var(--body); text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.fr #rows .tg.ask { text-transform: none; letter-spacing: 0; }
+.fr .worldsw button[aria-pressed="true"], .fr .cchip[aria-pressed="true"], .fr .schip[aria-pressed="true"], .fr .fchip[aria-pressed="true"], .fr #fbox .wbtn[aria-pressed="true"], .fr .fdone, .fr .presets button[aria-pressed="true"] { background: var(--fill) !important; border-color: var(--fill) !important; color: var(--on-fill) !important; }
+.fr .worldsw button[aria-pressed="true"]:hover, .fr .cchip[aria-pressed="true"]:hover, .fr .schip[aria-pressed="true"]:hover, .fr .fchip[aria-pressed="true"]:hover, .fr .fdone:hover { background: var(--fill-hover) !important; }
+.fr .cchip:hover, .fr .fbtn:hover, .fr .fchip:hover, .fr .schip:hover { border-color: var(--accent); }
+.fr :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; } .fr #rows tr:focus-visible, .fr .fd:focus-visible { outline-offset: -3px; }
+.fr .good { color: var(--up); font-weight: 600; }
+.fr .fr-none { margin: 0; padding: 16px; color: var(--muted); }
+.fr .fr-wait { display: grid; gap: 10px; padding: 12px; } .fr .fr-wait i { height: 46px; border-radius: 10px; background: var(--panel2); }
+.fr .fnow { display: none; } .fr .fby { font-weight: 500; }
+
+/* the kinds, and Filter beside them */
+.fr .cchip em, .fr .cchip img { display: none; } .fr .cchip .kl { margin: 0; font: 600 14px var(--body); text-shadow: none; }
+.fr .cchip { width: auto; min-width: 0; max-width: none; height: 40px; padding: 0 14px; display: inline-flex; flex-wrap: nowrap; align-items: center; align-content: center; justify-content: center; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--ink); box-shadow: none; transform: none; line-height: 1; }
+.fr .fbtn { width: auto; height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--ink); box-shadow: none; } .fr .fbl { font: 600 14px var(--body); white-space: nowrap; }
+.fr .ftags { display: flex; flex-wrap: wrap; gap: 8px; } .fr .ftags[hidden] { display: none; }
+.fr .ftag { min-height: 34px; padding: 0 12px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font: 600 13.5px var(--body); cursor: pointer; } .fr .ftag::after { content: "×"; margin-left: 8px; font-size: 16px; }
+
+/* inside Filter */
+.fr .fbox { width: 340px; padding: 16px; gap: 12px; } .fr .fbox h4 { font: 600 13px var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.fr .fbox .frow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .fr .fbox .frow .selpill { flex: 1 1 130px; } .fr .fbox .frow .wbtn { flex: 1 1 130px; min-height: 40px; justify-content: center; border-radius: 10px; } .fr .fbox .frow [hidden] { display: none; }
+.fr .fbox select, .fr .fbox input[type="number"] { height: 40px; border-radius: 10px; font-weight: 600; }
+.fr .fchips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .fr .fchip { min-height: 40px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--ink); font: 600 14px var(--body); cursor: pointer; }
+.fr .fstats { display: block; width: 100%; text-align: left; padding: 10px 14px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel2); color: var(--ink); font: 600 14px var(--body); cursor: pointer; } .fr .fstats:hover { border-color: var(--accent); } .fr .fstats b { font-weight: 600; } .fr .fstats small { display: block; margin-top: 2px; font-weight: 500; font-size: 13px; color: var(--muted); }
+.fr .fdone { display: none; min-height: 48px; border: 1px solid; border-radius: 12px; font: 700 15px var(--body); cursor: pointer; }
+.fr .schip.bystat { border-color: var(--accent); color: var(--accent-ink); }
+
+/* one deal: name and price, its stats when it is equipment, then where and how far under */
+.fr .fd { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 7px 14px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: 500 13px/1.35 var(--body); text-align: left; cursor: pointer; }
+.fr .fd:hover { background: var(--panel2); } .fr .fd .itc { flex: none; width: 36px; height: 36px; } .fr .fd-t { flex: 1; min-width: 0; } .fr .fd-1, .fr .fd-2 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.fr .fd .fn { min-width: 0; font-size: 14.5px; font-weight: 600; } .fr .fd .fn .tg { margin-left: 6px; } .fr .fd .num { flex: none; font-size: 15px; font-weight: 700; } .fr .fd-s { display: block; } .fr .fd-2 { color: var(--muted); } .fr .fd-2 .good { flex: none; white-space: nowrap; }
+
+/* the site finder's extra matches */
+.fr .sugg .fmore { border-top: 1px solid var(--line); padding: 4px 0 6px; } .fr .sugg .fmore a { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; color: var(--ink); text-decoration: none; font-weight: 600; } .fr .sugg .fmore a:hover, .fr .sugg .fmore a:focus-visible { background: var(--panel2); } .fr .sugg .fmore small { color: var(--muted); font-size: 13px; font-weight: 500; }
+.fr .sugg .so .sn { white-space: normal; line-height: 1.25; }
+
+/* in Deals the same controls sit inside its own Filter: no Filter within a Filter */
+.fr .dls .tools .fbtn, .fr .dls .tools .fponly, .fr .dls .tools .fstats, .fr .dls .tools .fdone { display: none !important; } .fr .dls .tools { display: grid; gap: 12px; } .fr .dls .tools .fbox { display: grid !important; position: static !important; width: auto; max-height: none !important; padding: 0; border: 0; box-shadow: none; background: none; } .fr .dls .tools .chips { flex-wrap: wrap; }
+
+/* ================= computers ================= */
+@media not all and (max-width: 999px) {
+  .fr .fponly { display: none; }
+  .fr .wrap { max-width: 1440px; margin: 0 auto; padding: 0 20px 24px; gap: 0; }
+  .fr body { overflow-x: clip; }
+  .fr header.top { position: sticky; top: 0; z-index: 45; height: 62px; display: flex; flex-wrap: nowrap; align-items: center; gap: 20px; margin: 0 calc(50% - 50vw); padding: 0 calc(50vw - 50%); background: var(--bg); border: 0; box-shadow: none; } .fr header.top::before, .fr header.top::after { display: none; }
+  .fr .top .brand { flex: none; } .fr .top .brand h1 { margin: 0; font-size: 21px; line-height: 1.1; } .fr .top .brand p { display: block; margin: 1px 0 0; padding: 0; font: 500 12.5px/1.2 var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); white-space: nowrap; }
+  .fr .top .sitenav { flex: 1 1 auto; min-width: 0; position: static; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; transform: none; }
+  .fr .top .sn-links { display: flex; gap: 2px; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
+  .fr .top .sn-links a { height: 40px; padding: 0 12px; display: inline-flex; align-items: center; border: 0; border-radius: 10px; background: none; box-shadow: none; color: var(--muted); font: 600 15px var(--body); text-decoration: none; white-space: nowrap; } .fr .top .sn-links svg, .fr .top .sn-links .sn-l { display: none; } .fr .top .sn-links a:hover { color: var(--ink); background: var(--panel2); } .fr .top .sitenav .sn-links a[aria-current], .fr[data-theme] .top .sitenav .sn-links a[aria-current] { color: var(--accent-ink); background: var(--accent-soft); }
+  .fr .top-right { flex: none; margin: 0; gap: 10px; } .fr .top-right .wsl, .fr .top-right .wnew, .fr #livepill:not(.stale) { display: none; }
+  .fr .worldsw { height: 40px; box-sizing: border-box; padding: 3px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); box-shadow: none; } .fr .worldsw button { height: 32px; padding: 0 11px 0 7px; border-radius: 9px; font: 600 14px var(--body); }
+  .fr .top .signpill { height: 40px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--line2) !important; border-radius: 12px; background: none !important; color: var(--ink) !important; box-shadow: none; font: 600 14px var(--body); } .fr .signpill svg { display: none; } .fr .roundbtn { width: 40px; height: 40px; border-radius: 12px; }
+
+  /* search and prices on the left, deals beside them, all on one screen */
+  .fr body[data-tab="prices"] .wrap { display: grid; grid-template-columns: minmax(0, 1fr) clamp(312px, 27vw, 380px); column-gap: 16px; align-items: start; --colh: max(520px, calc(100vh - 88px)); }
+  .fr body[data-tab="prices"] .wrap > * { grid-column: 1 / -1; } .fr body[data-tab="prices"] .main { display: contents; }
+  .fr body[data-tab="prices"] .hsearch, .fr body[data-tab="prices"] .hsph { grid-column: 1; order: 2; } .fr body[data-tab="prices"] .main > section.window { grid-column: 1; order: 3; } .fr body[data-tab="prices"] .fdeals { order: 2; grid-column: 2; grid-row: span 2; }
+  .fr body[data-tab="prices"] .wrap > .worldnote, .fr body[data-tab="prices"] .wrap > .ubar { order: 1; margin-bottom: 10px; } .fr body[data-tab="prices"] .main > .side { order: 4; }
+  .fr .hsearch { margin: 4px 0 10px; padding: 0; } .fr .hsph { margin: 0 0 10px; }
+  .fr .hero.v2 .hsearch .search { box-shadow: none; } .fr .hero.v2 .hsearch .search input { height: 52px; padding: 0 16px 0 46px; border: 2px solid var(--accent); border-radius: 12px; background: var(--panel); font-size: 16.5px; box-shadow: none; } .fr .hero.v2 .hsearch .search input:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
+  .fr .main > section.window { background: none; border: 0; border-radius: 0; box-shadow: none; } .fr body[data-tab="prices"] .main > section.window, .fr .fdeals { margin-bottom: 22px; } .fr .main > section.window > .tabs { display: none; } .fr body[data-tab="deals"] .main > section.window > .tabs, .fr body[data-tab="mega"] .main > section.window > .tabs, .fr body[data-tab="sell"] .main > section.window > .tabs, .fr body[data-tab="pos"] .main > section.window > .tabs { display: flex; }
+  .fr body:not([data-tab="prices"]) .main > section.window { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+  .fr body[data-tab="prices"] .main > section.window { display: flex; flex-direction: column; height: calc(var(--colh) - 62px); min-width: 0; }
+  .fr body[data-tab="prices"] .main > section.window > .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0; padding: 0 0 10px; border: 0; background: none; }
+  .fr body[data-tab="prices"] .tools #chips { flex: 1 1 auto; display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; min-height: 40px; margin: 0; padding: 0; overflow: visible; mask-image: none; -webkit-mask-image: none; } .fr .tools #chips::before, .fr .tools #chips::after { display: none; } .fr .tools .hsb { display: none !important; }
+  .fr .tools .subchips { order: 3; flex: 1 0 100%; margin: 10px 0 0; } .fr .ftags { padding: 0 0 10px; }
+  .fr .fstrip, .fr .foot { display: none; }
+  .fr #prices-view { flex: 1; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; } .fr #prices-view[hidden] { display: none; } .fr #prices-view .tbox { height: 100%; max-height: none; margin: 0; border: 0; border-radius: 0; background: none; box-sizing: border-box; }
+  .fr #prices-view thead th { height: 38px; padding-top: 0; padding-bottom: 0; background: var(--panel); font: 600 13px var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); } .fr #prices-view thead th button { min-height: 32px; font: inherit; letter-spacing: 0; text-transform: none; color: inherit; } .fr #prices-view thead th[aria-sort] button { color: var(--ink); }
+  .fr .fback { border: 0; background: none; color: var(--accent-ink) !important; font: 600 13px var(--body) !important; cursor: pointer; text-decoration: underline; }
+  .fr #rows td { height: 44px; padding-top: 0; padding-bottom: 0; } .fr #rows .itc { width: 34px; height: 34px; } .fr #rows .nm .t { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; } .fr #rows .nm b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fr #rows .nm .tg { flex: none; }
+  .fr #rows .num { font-size: 15.5px; font-weight: 700; } .fr #rows td:nth-child(2) { white-space: nowrap; } .fr #rows small.lgt { display: inline; margin: 0 8px 0 0; padding: 0; border: 0; background: none; color: var(--muted); font: 500 13px/1.7 var(--body); text-transform: none; letter-spacing: 0; }
+  .fr #rows .pct { padding: 0; border: 0; background: none; font-size: 14px; } .fr #rows .cnt { padding: 0; background: none; font-weight: 600; } .fr #prices-view .col-vol { display: none; } .fr #rows .tfd { color: var(--muted); }
+  .fr #rows .spark polyline { stroke: var(--muted); } .fr #rows .spark path { fill: transparent; } .fr #rows .spark circle { fill: var(--ink); }
+
+  .fr .fdeals { position: relative; margin-top: 4px; display: flex; flex-direction: column; height: var(--colh); box-sizing: border-box; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; } .fr body:not([data-tab="prices"]) .fdeals { display: none; }
+  .fr .fdeals h2 { margin: 0; padding: 12px 14px 0; font: 600 17px/1.2 var(--display); } .fr .fdeals > p { margin: 2px 0 0; padding: 0 14px 10px; font: 500 13px var(--body); color: var(--muted); } .fr .fdl { flex: 1; min-height: 0; overflow: hidden; }
+  .fr .fpeek { position: absolute; inset: 0; z-index: 3; padding: 14px 16px; background: var(--panel); overflow: hidden; } .fr .fpeek[hidden] { display: none; }
+  .fr .fp-h { display: flex; align-items: center; gap: 12px; } .fr .fp-h .itc { flex: none; width: 48px; height: 48px; } .fr .fp-h .fn { font: 600 18px/1.2 var(--display); } .fr .fp-h small, .fr .fp-p small { display: block; margin-top: 2px; font: 500 13px var(--body); color: var(--muted); } .fr .fp-p { margin-top: 14px; } .fr .fp-p .num { font: 700 30px/1.15 var(--display); } .fr .fp-r { margin: 4px 0 0; font: 500 14px var(--body); color: var(--muted); } .fr .fp-r .num { color: var(--ink); }
+  .fr .fp-s { margin-top: 14px; } .fr .fp-s h3 { margin: 0 0 6px; font: 600 15px var(--display); } .fr .fp-l { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); } .fr .fp-l .num { font-size: 15.5px; font-weight: 700; } .fr .fp-l > div { text-align: right; } .fr .fp-l b { font-size: 14.5px; font-weight: 600; } .fr .fp-l small { display: block; font-size: 13px; color: var(--muted); }
+}
+@media not all and (max-width: 1279px) { .fr .top .sn-links a { font-size: 15px; } }
+@media (min-width: 1000px) and (max-width: 1279px) {
+  .fr header.top { gap: 12px; } .fr .top .sn-links a { padding: 0 8px; font-size: 14px; } .fr .top-right { gap: 8px; } .fr .worldsw button { padding: 0 9px 0 6px; } .fr .signpill { padding: 0 11px; }
+  .fr .cchip { padding: 0 11px; } .fr body[data-tab="prices"] .tools #chips { gap: 6px; } .fr .fd { padding: 7px 10px; gap: 9px; }
+}
+@media (min-width: 1000px) and (max-width: 1120px) { .fr .top .brand p { display: none; } .fr .worldsw button[aria-pressed="false"] { font-size: 0; gap: 0; padding: 0 5px; } .fr #prices-view .col-trend { display: none; } }
+
+/* ================= phones and small tablets ================= */
+@media (max-width: 999px), (orientation: landscape) and (max-height: 600px) and (max-width: 1100px) {
+  .fr .fdeals { display: none; } .fr .top .sitenav { display: none; }
+  .fr .worldsw { padding: 2px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel2); } .fr .worldsw button { width: 44px; height: 40px; border-radius: 10px; } .fr .worldsw button[aria-pressed="true"] { width: auto; padding: 0 12px 0 8px !important; font: 600 14px var(--body) !important; gap: 6px; }
+  .fr .hero.v2 .hsearch .search { right: calc(166px + env(safe-area-inset-right, 0px)); } .fr .hero.v2 .hsearch .search input { padding-right: 12px; }
+  .fr .main > section.window { background: none; }
+
+  /* Prices: the name and the world on top, then a full-width search that stays while the list scrolls */
+  .fr body[data-tab="prices"] .wrap { padding-top: 56px !important; } .fr body[data-tab="prices"]:not(.sheet) .top { position: absolute !important; border-bottom: 0; background: var(--bg) !important; }
+  .fr body[data-tab="prices"]:not(.sheet) .top .brand { width: auto; overflow: visible; } .fr body[data-tab="prices"]:not(.sheet) .top .brand { position: relative; height: 40px; display: block; } .fr body[data-tab="prices"]:not(.sheet) .top .brand h1 { display: block; margin: 0; padding: 3px 0 0 42px; font-size: 18px; line-height: 1.1; } .fr body[data-tab="prices"]:not(.sheet) .top .brand h1::before { position: absolute; left: 0; top: 2px; width: 34px; height: 34px; } .fr body[data-tab="prices"]:not(.sheet) .top .brand p { display: block !important; margin: 1px 0 0; padding: 0 0 0 42px; font: 500 12px/1.2 var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); white-space: nowrap; }
+  .fr body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search { position: sticky; z-index: 58; top: 0; left: auto; right: auto; order: 0; margin: 0; padding: 4px 12px 8px; background: var(--bg); border: 0; box-shadow: none; border-radius: 0; } .fr body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search input { height: 50px; padding-left: 42px; border: 2px solid var(--accent); border-radius: 12px; background: var(--panel); font-size: 16px; } .fr body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search > svg { left: 26px; top: 21px; }
+  .fr body[data-tab="prices"].sheet .wrap { padding-top: 118px !important; } .fr body[data-tab="prices"]:not(.sheet) .hsearch .sugg { top: var(--sgt, 118px); max-height: calc(100vh - var(--sgt, 118px) - 8px - var(--bbh, 0px)); }
+  .fr body[data-tab="prices"] .tabs { display: none; }
+  /* four main kinds and Sort & filter share one row; nothing is off the side. The other kinds open the sheet's list */
+  .fr body[data-tab="prices"] .tools { display: flex; flex-wrap: wrap; gap: 0 6px; margin: 0; padding: 0 12px 8px; border: 0; background: none; } .fr body[data-tab="prices"] .tools #chips { flex: 1 1 0; width: auto; min-width: 0; gap: 6px; margin: 0; padding: 0; } .fr body[data-tab="prices"] .tools #chips > .cchip { flex: 1 1 auto; max-width: none; height: 44px; padding: 0 4px; } .fr body[data-tab="prices"] #chips .cchip[data-k="Use"], .fr body[data-tab="prices"] #chips .cchip[data-k="Etc"], .fr body[data-tab="prices"] #chips .cchip[data-k="Cash"] { display: none; }
+  .fr .tools .fwrap { flex: none; } .fr .fbtn { height: 44px; padding: 0 10px; } .fr .fbtn svg { display: none; } .fr .cchip .kl, .fr .fbl { font-size: 13.5px; } .fr .tools .subchips { order: 3; flex: 1 0 100%; min-width: 0; margin: 8px 0 0; }
+  .fr .ftags { padding: 0 12px 8px; } .fr .ftag { min-height: 44px; }
+  .fr .fstrip { margin: 0 12px 6px; min-height: 72px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); overflow: hidden; } .fr .fstrip[hidden], .fr body.fq .fstrip, .fr body:not([data-tab="prices"]) .fstrip, .fr body:not([data-tab="prices"]) .ftags { display: none; } .fr .fstrip .fd { border: 0; min-height: 72px; padding: 5px 12px 5px 9px; } .fr .fstrip .fd-t::before { content: "Best deal now"; display: block; font: 600 12.5px/1.3 var(--body); color: var(--accent-ink); } .fr .fstrip .fd .itc { width: 40px; height: 40px; } .fr .fstrip .fn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; } .fr .fstrip .fd-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fr .fstrip .fr-wait { padding: 5px; }
+  .fr .fnow { display: flex; justify-content: space-between; margin: 0; padding: 2px 14px 5px; font: 500 13px/1.3 var(--body); color: var(--muted); }
+
+  /* two-line rows: name and price, then how many sold and the day's move */
+  .fr #prices-view .tbox { border: 0; margin: 0; background: var(--panel); } .fr #prices-view table, .fr #prices-view tbody { display: block; width: 100%; } .fr #prices-view thead { display: none; }
+  .fr #rows tr[data-item] { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "i n p" "i s c"; column-gap: 12px; align-items: center; min-height: 58px; padding: 7px 14px; box-sizing: border-box; border-top: 1px solid var(--line); } .fr #rows .more-row, .fr #rows .more-row td { display: block; }
+  .fr #rows tr[data-item] > td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; } .fr #rows tr[data-item] > td:first-child, .fr #rows .nm { display: contents; }
+  .fr #rows .itc { grid-area: i; width: 40px; height: 40px; } .fr #rows .nm .t { grid-area: n; min-width: 0; align-self: end; line-height: 1.25; } .fr #rows .nm b { display: inline; font-size: 15px; font-weight: 600; white-space: normal; } .fr #rows .nm .tg { display: inline-block; margin-left: 6px; font-size: 12px; }
+  .fr #rows td:nth-child(2) { grid-area: p; align-self: end; text-align: right; white-space: nowrap; } .fr #rows td:nth-child(2) .num { font-size: 16px; font-weight: 700; } .fr #rows td:nth-child(2) .lgt { display: inline; margin: 0 6px 0 0; padding: 0; border: 0; background: none; color: var(--muted); font: 500 13px/1.6 var(--body); text-transform: none; letter-spacing: 0; }
+  .fr #rows .col-chg { grid-area: c; align-self: start; text-align: right; } .fr #rows .pct { padding: 0; border: 0; background: none; font-size: 13px; } .fr #rows .col-sales { grid-area: s; align-self: start; text-align: left; } .fr #rows .cnt { min-width: 0; padding: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 500; } .fr #rows .cnt::after { content: " sold in 7 days"; } .fr #rows tr[data-item] > .col-trend, .fr #rows tr[data-item] > .col-vol, .fr #rows tr[data-item] > .col-src { display: none; }
+
+  /* Sort & filter: a sheet from the bottom, within reach of a thumb */
+  .fr body[data-tab="prices"] .fbox { position: fixed; z-index: 90; left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: 560px; margin: 0 auto; max-height: min(86vh, 720px) !important; padding: 18px 16px 0; border-radius: 18px 18px 0 0; border-width: 1px 0 0; overflow: auto; overscroll-behavior: contain; box-shadow: 0 0 0 100vmax rgba(8, 4, 16, .55); } .fr .fbox .fchip, .fr .fbox .wbtn, .fr .fbox select, .fr .fbox input[type="number"] { min-height: 44px; } .fr .fbox .presets button { min-height: 40px; padding: 0 12px; font-size: 14px; }
+  .fr body[data-tab="prices"] .fbox .fdone { display: block; position: sticky; bottom: 0; margin: 0 0 calc(12px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 12px 0 var(--panel), 0 -8px 12px var(--panel); } .fr body.fsheet { overflow: hidden; } .fr body.fsheet .nb { z-index: 40; }
+}
+/* wide phones, folds and phones held sideways: one line per item */
+@media (min-width: 600px) and (max-width: 999px) {
+  .fr #rows tr[data-item] { grid-template-columns: 34px minmax(0, 1fr) 130px 168px 56px; grid-template-areas: "i n s p c"; min-height: 48px; padding: 5px 14px; } .fr #rows .itc { width: 34px; height: 34px; } .fr #rows .nm .t, .fr #rows td:nth-child(2), .fr #rows .col-chg, .fr #rows .col-sales { align-self: center; } .fr #rows .col-sales { text-align: right; } .fr #rows .nm .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fr .fbtn { padding: 0 16px; }
+}
+@media (min-width: 480px) and (max-width: 1100px) and (max-height: 600px) and (orientation: landscape) { .fr .fstrip { display: none; } .fr body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search { padding-top: 2px; padding-bottom: 6px; } .fr body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search input { height: 44px; } .fr body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search > svg { top: 16px; } }
+@media (max-width: 359px) { .fr body[data-tab="prices"]:not(.sheet) .top .brand p { font-size: 11.5px; } .fr .tools { padding-left: 8px; padding-right: 8px; } .fr .cchip .kl, .fr .fbl { font-size: 13px; } .fr .worldsw button { width: 40px; } }

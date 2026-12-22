@@ -133,7 +133,7 @@
   var base = []; try { base = JSON.parse($("scan-data").textContent); } catch (e) {}
   base.forEach(function (s) { s.who = "Maya"; });
   var live = {}, scans = base.slice(), D = null;
-  var BUYSORT = "seen";   // every card opens on Where to buy, most recently seen first (owner's call, Nov 28 2026)
+  var BUYSORT = "price";   // every card opens on Where to buy, cheapest shop first (front page design C, Dec 22 2026; most recently seen first before that)
   var state = { tab: "prices", cat: "All", sub: "", sortK: "vol", sortDir: -1, sel: null, chart: "time", list: "buy", actDays: 7 };
   // Names the watcher already knows, plus full Classic names that shop windows cut short.
   var KNOWN = ["Adamantium Ore","Amethyst Ore","Angel Halo","Angel Wand","Animal Fur Bundle","Aquamarine","Aquamarine Ore","Arrows for Bows","Arrows for Crossbows","Baby Angel Wings","Battle Axe","Beetle Long Sleeve","Beige Nitty","Beige Plain Robe","Beret","Black Bandana","Black Cat Beanie","Black Enamel Shoes","Black Kitty","Black Knucklevest Pants","Black Pig","Black Sneak Pants","Black Sunglasses","Blue Bucket Hat","Blue Cap","Blue Guise","Blue Hawkeye","Blue Headband","Blue Jewelry Boots","Blue Lappy Boots","Blue Mushroom Cap","Blue Pao","Blue Qi Pao","Blue Qi Pao Pants","Blue Snail Shell","Blue Training Shirt","Blue Watch","Blue Wizardry Hat","Blue Woodsman Boots","Bronze Aroa Boots","Bronze Helmet","Bronze Ingot","Bronze Koif","Bronze Ore","Brown Bamboo Hat","Brown Doloress Robe","Brown Hard Leather Boots","Brown Kitty","Brown Lamelle","Brown Puppy","Bubbling's Huge Bubble","Bunny Earmuffs","Bunny Ears","Butterfly Skirt","Cake","Cape STR Scroll: Lesser","Cat Hat","Cat Suit","Charm of the Undead","Cherub's Bow","Chocolate Chat Ring","Chocolate Label Ring","Claw Attack Scroll: Intermediate","Composite Bow","Crossbow Attack Scroll: Intermediate","Cutlus","Dagger Attack Scroll: Intermediate","Dark Master Sergeant","Diamond Ore","Dollish Pink","Double Axe","Eagle Crow","Earring DEX Scroll: Intermediate","Earring INT Scroll: Intermediate","Earring LUK Scroll: Intermediate","Earring STR Scroll: Intermediate","Emerald Ore","Emerald Staff","Evil Eye Tail","Firewood","Fish Spear","Fork on a Stick","Fragment of Magic","Fruit Knife","Garnet","Garnet Ore","Gloves Magic Attack Scroll: Greater","Gold Kitty Slippers","Gold Ore","Green Armine Skirt","Green Bamboo Hat","Green Bennis Chainmail","Green Feather Hat","Green Mushroom Cap","Green Woodsman Boots","Grey Able Armor","Hardwood Wand","Hat Accuracy Scroll: Greater","Hat Accuracy Scroll: Intermediate","Hat Accuracy Scroll: Lesser","Heart Sunglasses","Holy Water","Horny Mushroom Cap","Ink-and-Wash Chat Ring","Ink-and-Wash Label Ring","Iron Ball","Iron Dagger","Iron Ingot","Iron Ore","Jr. Necki Skin","Kitty Chat Ring","Leaf","Leaf Earrings","Leather","Lemon","Lemona","Lined Hip-Hop Pants","Long Sword","Mace","Magic Potion","Meba","Meshcap","Metal Axe","Metal Gear","Metal Wand","Mithril Ore","Mithril Pole Arm","Mushroom Spore","Mystery Face Coupon","Mystery Hair Coupon","Nakamaki","Octopus Leg","Opal Ore","Orange Baseball Jacket","Orange Hooded Shirt","Orange Mushroom Balloon","Orange Mushroom Cap","Orange Split Piece","Orange Toy Hammer","Orihalcon Ore","Overall Armor INT Scroll: Greater","Pan Lid","Patissier Hat","Patissier Uniform","Pet Equip Speed Scroll: Intermediate","Pet Equip Speed Scroll: Lesser","Pig & Mushroom Omok Set","Pig & Octopus Omok Set","Pig Illustrated","Pig's Head","Pig's Ribbon","Pink Allstar","Pink Bunny","Pink Bunny Sweater","Pole Arm","Polearm Attack Scroll: Intermediate","Processed Cloth","Processed Leather","Processed Wood","Pure Water","Purple Dorothy Dress","Rainbow Knit","Red Bandana","Red Check Rider","Red Hwarang Shirt","Red Loosecap","Red Ninja Sandals","Red Potion","Red Sailor Shirt","Red Sailor Skirt","Red Snail Shell","Red Thief Hood","Red Trainer Jacket","Red Trainer Pants","Reggae Hat","Ribboned Pig Headband","Ripped Jeans","Sailor Hat","Sailor Outfit","Sandblasted Jeans","Sap of Ancient Tree","Sapphire Ore","Screw","Selective 5-slot Coupon","Set of Match Cards","Shoes Jump Scroll: Greater","Shoes Speed Scroll: Intermediate","Signature Hair Coupon","Silver Ore","Slime & Octopus Omok Set","Slime & Pig Omok Set","Slime Bubble","Slime Earrings","Slime Slippers","Slime T-Shirt","Snail Shell","Spear","Spear Attack Scroll: Intermediate","Splash Choco Boy","Splash Choco Girl","Squishy Liquid","Staff Magic Attack Scroll: Intermediate","Steel Fingerless Gloves","Steel Igor","Steel Shield","Stiff Feather","Stirge Wing","Sword","Toga","Topaz Ore","Topwear DEF Scroll: Lesser","Tourist T","Tree Branch","Triangular Zamadar","Unagi","Warrior Potion","Weighted Earrings","White Bunny","White Gomushin","White Hooded Vest","White Jeans","White Label Ring","White Rabbit","Wizard Staff","Wooden Buckler","Wooden Club","Wooden Mallet","Wooden Staff","Work Gloves","Yellow Bandana","Yellow Rainbow Sneaks","Yellow Spatula","Yellow Square"].concat(["Ink-and-Wash Thought Bubble Ring", "Ink-and-Wash Painting Name Tag Ring", "Ink-and-Wash Chat Ring", "Ink-and-Wash Label Ring", "Founder's Mystery Fashion Crate", "White Ribboned Sailor Dress", "Soft Chocolate Fondue Scepter", "Starlight Heart Scepter", "Arwen's Glass Shoe", "Selective 5-slot Coupon", "Kumbi Throwing Stars", "Mokbi Throwing Stars", "Wooden Top"]);
@@ -2730,27 +2730,40 @@ function holdNote(seen, post, bits, t, open, rec) {
   })();
 
   // ---------- category chips
-  var CATS = [["All", 0], ["Scrolls", 2040000], ["Weapons", 1302000], ["Equips", 1082002], ["Stars", 2070000], ["Use", 2000000], ["Etc", 4000019], ["Cash", 1007077], ["Other", 3010000]];
+  var CATS = [["All", 0], ["Scrolls", 2040000], ["Weapons", 1302000], ["Equips", 1082002], ["Use", 2000000], ["Etc", 4000019], ["Cash", 1007077]];
+  // a kind kept inside another one: throwing stars are in the Use bag, and what fits nowhere else goes with Etc. Each is
+  // still one press away, in the row of types under its kind
+  function catIn(c, k) { return k === "All" || c === k || (k === "Other" && !CATTOP[c]) || (k === "Use" && c === "Stars") || (k === "Etc" && !CATTOP[c]); }
+  var CATTOP = { Scrolls: 1, Weapons: 1, Equips: 1, Stars: 1, Use: 1, Etc: 1, Cash: 1 };
   function renderChips(basel) {
-    var cnt = {}; basel.forEach(function (i) { cnt[i.cat] = (cnt[i.cat] || 0) + 1; }); cnt.All = basel.length;
-    var box = $("chips"); box.textContent = "";
+    var cnt = {}; CATS.forEach(function (c) { cnt[c[0]] = basel.filter(function (i) { return catIn(i.cat, c[0]); }).length; });
+    var box = $("chips"), had = box.contains(document.activeElement); box.textContent = "";
     CATS.forEach(function (c) {
-      var k = c[0]; if (k !== "All" && !cnt[k] && state.cat !== k) return;
+      var k = c[0]; if (k !== "All" && !cnt[k] && state.cat !== k) return; var on = state.cat === k || (k !== "All" && !CATS.some(function (x) { return x[0] === state.cat; }) && catIn(state.cat, k));
       var nm = CATNAME[k] || k;
-      var b = el("button", "cchip" + (k === "All" ? " all" : "")); b.type = "button"; b.setAttribute("aria-pressed", state.cat === k); b.title = nm + ": " + (cnt[k] || 0) + " items"; b.setAttribute("aria-label", k === "All" ? "ALL " + (cnt[k] || 0) + " items" : nm + ", " + (cnt[k] || 0) + " items");
-      if (k === "All") { b.appendChild(el("span", null, "ALL")); b.appendChild(document.createTextNode(" ")); } else { var im = new Image(); im.alt = ""; im.src = IO + c[1] + "/icon"; b.appendChild(im); }
-      b.appendChild(el("em", null, cnt[k] || 0));
+      var b = el("button", "cchip" + (k === "All" ? " all" : "")); b.type = "button"; b.dataset.k = k; b.tabIndex = on ? 0 : -1; b.setAttribute("aria-pressed", on); b.title = nm + ": " + (cnt[k] || 0) + " items"; b.setAttribute("aria-label", k === "All" ? "All, " + (cnt[k] || 0) + " items" : (k === "Cash" ? "Cash Shop" : k) + ", " + (cnt[k] || 0) + " items");
+      if (k !== "All") { var im = new Image(); im.alt = ""; im.src = IO + c[1] + "/icon"; b.appendChild(im); }
+      b.appendChild(el("span", "kl", k)); b.appendChild(el("em", null, cnt[k] || 0));
       b.addEventListener("click", function () { state.cat = k; state.sub = ""; renderView(); });
-      box.appendChild(b);
+      box.appendChild(b); if (on && had) b.focus({ preventScroll: true });   // drawn again: a keyboard stays where it was
     });
     renderSub(basel);
   }
   // Weapons and Equips: a row of types (Dagger, One-Handed Sword, Hat...) with counts, and the level range right
   // beside them, so "a level 30 dagger" is two taps. The level boxes are the same ones as in Filters.
-  function inCat(i) { return (state.cat === "All" || i.cat === state.cat) && (!state.sub || subKind(i.item) === state.sub); }
+  function inCat(i) { return catIn(i.cat, state.cat) && (!state.sub || subKind(i.item) === state.sub); }
   function renderSub(basel) {
     var box = $("subchips"); if (!box) return;
-    var on = state.cat === "Weapons" || state.cat === "Equips"; box.hidden = !on; box.textContent = "";
+    // Use and Etc: their one smaller kind (throwing stars; chairs and the rest) beside everything in the bag
+    var bag = state.cat === "Use" || state.cat === "Stars" ? ["Use", "All use items", "Stars", "Throwing stars"] : state.cat === "Etc" || state.cat === "Other" ? ["Etc", "All etc items", "Other", "Chairs and more"] : null;
+    var on = state.cat === "Weapons" || state.cat === "Equips" || !!bag; box.hidden = !on; box.textContent = "";
+    if (bag) {
+      [[bag[0], bag[1]], [bag[2], bag[3]]].forEach(function (x) {
+        var b = el("button", "schip"); b.type = "button"; b.setAttribute("aria-pressed", state.cat === x[0]); b.appendChild(document.createTextNode(x[1]));
+        b.appendChild(el("em", null, basel.filter(function (i) { return x[0] === "Other" ? !CATTOP[i.cat] : catIn(i.cat, x[0]); }).length));
+        b.addEventListener("click", function () { state.cat = x[0]; state.sub = ""; renderView(); }); box.appendChild(b);
+      }); return;
+    }
     if (!on) { state.sub = ""; return; }
     var cnt = {}; basel.forEach(function (i) { if (i.cat !== state.cat) return; var k = subKind(i.item) || "Other"; cnt[k] = (cnt[k] || 0) + 1; });
     var keys = Object.keys(cnt).sort(function (a, b) { return a.localeCompare(b); });
@@ -2770,6 +2783,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (n) lv.appendChild(el("span", null, "to")); lv.appendChild(inp);
     });
     box.appendChild(lv);
+    var bs = el("button", "schip bystat", "Search by stats"); bs.type = "button"; bs.addEventListener("click", function () { $("advbtn").click(); }); box.appendChild(bs);
   }
 
   var QHIT = {};
@@ -2829,10 +2843,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function nameCell(i, extraTag) {
     var td = el("td"), w = el("div", "nm"); w.appendChild(iconBox(i.item, null, true));
-    var t = el("div", "t"); var b = el("b", null, i.baseName); b.title = i.item; t.appendChild(b);
+    var t = el("div", "t"); var tw = !i.tier && /^(.*Scroll): (Chaos|Superior)$/.exec(i.baseName), b = el("b", null, tw ? tw[1] : i.baseName); b.title = i.item; t.appendChild(b); if (tw) t.appendChild(el("span", "tg tier", tw[2]));
     t.appendChild(el("small", null, CATNAME[i.cat] || i.cat));
     if (i.tier) { var tt = el("span", "tg tier", tierLabel(i.tier)); tt.title = i.tier + (TIERLBL[i.tier] && i.tier !== "Chaos" ? ": " + TIERLBL[i.tier] + " success" : ""); t.appendChild(tt); }
-    if (i.n < MIN) t.appendChild(el("span", "tg low", "Low data")); else if (i.kind === "ask") t.appendChild(el("span", "tg ask", "Ask"));
+    if (i.n < MIN) t.appendChild(el("span", "tg low", "Low data")); else if (i.kind === "ask") t.appendChild(el("span", "tg ask", "asking price"));
     var cb0 = i.n >= MIN ? confBadge(i) : null; if (cb0) t.appendChild(cb0);
     if (i.moved) { var mv = el("span", "tg ask", "Rising"); mv.title = "Recent sales are thin and today's asking prices are well above them, so typical follows today's asks"; t.appendChild(mv); }
     var vpr = vendor(i.item); if (vpr && i.typ && i.typ < vpr * 1.1) { var np = el("span", "tg deal", "NPC"); np.title = "An NPC shop pays " + short(vpr) + " each, as much as the Free Market does. Sell it to an NPC."; t.appendChild(np); }
@@ -2869,15 +2883,14 @@ function holdNote(seen, post, bits, t, open, rec) {
     var upto = Math.max(PAGE, keepRows);
     function row(i) {
       var tr = el("tr"); if (i.n < MIN) tr.className = "thin"; if (state.sel === i.item) tr.classList.add("sel");
-      tr.tabIndex = 0; tr.dataset.item = i.item;
+      tr.tabIndex = -1; tr.dataset.item = i.item;   // one Tab stop for the whole list: arrow keys go through it (assets/front.js)
       var ncell = nameCell(i), st = el("button", "star", WATCH[i.item] ? "★" : "☆"); st.type = "button"; st.setAttribute("aria-pressed", !!WATCH[i.item]); st.setAttribute("aria-label", (WATCH[i.item] ? "Stop watching " : "Watch ") + i.item);
       st.addEventListener("click", function (e) { e.stopPropagation(); if (WATCH[i.item]) delete WATCH[i.item]; else WATCH[i.item] = { t: Date.now() }; saveLS("fm-watch", WATCH); st.textContent = WATCH[i.item] ? "★" : "☆"; st.setAttribute("aria-pressed", !!WATCH[i.item]); $("wcount").textContent = Object.keys(WATCH).length; });
       ncell.firstChild.insertBefore(st, ncell.firstChild.firstChild);
       tr.appendChild(ncell);
       var tc = el("td"), CL = cleanTyp(i);
-      tc.appendChild(money(i.typ));
-      if (CL) { var gt = el("small", "lgt", "Clean"); gt.title = "What a clean copy sells for: read in game, no scroll used. Open the item for prices by stat."; tc.appendChild(gt); }
-      tr.appendChild(tc);
+      if (CL) { var gt = el("small", "lgt", "unscrolled"); gt.title = "What a copy with no scroll used sells for. Open the item for prices by stat."; tc.appendChild(gt); tc.appendChild(document.createTextNode(" ")); }
+      tc.appendChild(money(i.typ)); tr.appendChild(tc);
       var cc = el("td", "c col-chg"); cc.appendChild(pctPill(i.mv[0])); tr.appendChild(cc);
       var bc = el("td", "c col-src clubonly");
       // an equip priced clean: the cheapest clean copy up, tagged Clean (owner's call, Nov 30 2026)
@@ -2888,7 +2901,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       else if (i.bestL) { var sp = el("span", "srcp" + (i.deal >= 0.25 ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (i.deal >= 0.25) sp.appendChild(el("small", null, "−" + Math.round(i.deal * 100) + "%")); sp.title = i.bestL.s + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
       else bc.appendChild(el("span", "srcp none", "Not on sale now"));
       tr.appendChild(bc);
-      var trc = el("td", "c col-trend"); if (i.daily.length >= 3) trc.appendChild(spark(i.daily)); else trc.appendChild(el("span", "tfd", "Too few days")); tr.appendChild(trc);
+      var trc = el("td", "c col-trend"); if (CL) { var tq = el("span", "tfd", "–"); tq.title = "Its price depends on the stats, so one line for every copy would mislead. Open the item for prices by stat."; trc.appendChild(tq); } else if (i.daily.length >= 3) trc.appendChild(spark(i.daily)); else trc.appendChild(el("span", "tfd", "Too few days")); tr.appendChild(trc);
       var sc = el("td", "c col-sales"); sc.appendChild(el("span", "cnt" + (i.salesN ? "" : " zero"), fmt(i.salesN))); tr.appendChild(sc);
       var vc = el("td", "col-vol"); if (i.vol) vc.appendChild(money(i.vol)); tr.appendChild(vc);
       return tr;
@@ -2927,7 +2940,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         } else addRows(b, shown.length);
       }
     }
-    addRows(0, upto);
+    addRows(0, upto); if (tb.firstChild && tb.firstChild.dataset.item) tb.firstChild.tabIndex = 0;
     $("empty").hidden = shown.length > 0;
     // one line over the table while equipment is in the list: its prices are for clean copies (owner's call, Nov 30 2026)
     var eqn = $("eqnote"); if (eqn && (shown.length || D && D.snap)) { if (boardQ()) window.__lq = false; if (!window.__lq) document.documentElement.classList.remove("noeq"); eqn.hidden = !!loadLS("fm-eqnote", 0) || !shown.slice(0, upto).some(function (i) { return cleanTyp(i); }); }   // before the prices are in it keeps its place, or stays away (.noeq, set in the page's head) when it was closed, or until the search a link asks for is in the list
@@ -2940,7 +2953,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         $("empty").hidden = false; $("count").textContent = "Showing 0 of " + fmt(D.list.length) + " items"; return;
       }
     }
-    if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : ALTW ? "No " + WORLD + " prices yet" : "No prices yet")); $("empty").appendChild(document.createTextNode(D.list.length ? "Clear the search, pick another category or class, or open Filters." : ALTW ? " " + WORLD + " is new. Prices show here as players scan its Free Market." : "Waiting for the first scan.")); }
+    if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : ALTW ? "No " + WORLD + " prices yet" : "Prices aren't loading right now")); $("empty").appendChild(document.createTextNode(D.list.length ? "Clear the search, pick another category or class, or open Filters." : ALTW ? " " + WORLD + " is new. Prices show here as players scan its Free Market." : "Your connection or our price server may be down. This page keeps trying.")); }
     $("count").textContent = "Showing " + shown.length + " of " + D.list.length + " items";
     fitBoard();
     document.querySelectorAll("thead button[data-k]").forEach(function (b) { var th = b.closest("th"); if (b.dataset.k === state.sortK) th.setAttribute("aria-sort", state.sortDir < 0 ? "descending" : "ascending"); else th.removeAttribute("aria-sort"); });
@@ -3338,12 +3351,12 @@ function holdNote(seen, post, bits, t, open, rec) {
       roll: eq ? String(d.roll || "").replace(/\b(\d+) of (\d+) slots used\b/g, function (m, u, z) { return z - u + (z - u === 1 ? " slot left" : " slots left"); }) : "", s: l ? sname(l) : d.s, c: px.c, r: px.r, px: px, l: l };
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "349a8d1e", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "5ad9fbd6", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
       new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "/assets/deals.js?v=" + DLV; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); })]).then(function () {
-      window.FMDEALS.init({ icon: iconImg, pin: function (r) { return pinBtn(r.px); }, open: function (r) { pick(r.item); },
+      window.FMDEALS.init({ icon: iconImg, pin: function (r) { return pinBtn(r.px); }, open: openCopy,
         // the game popup is for a mouse resting on a row; a tap opens the item, and the popup would land on top of it
         tip: function (tr, r) { if (r.l && r.l.s && !matchMedia("(hover: none)").matches) tipAttach(tr, r.l, r.item); },
         // what a resale is assumed to bring under typical: the Mega Deals posts' own 5% (tools/discord.py DEAL_FAST),
@@ -3357,6 +3370,21 @@ function holdNote(seen, post, bits, t, open, rec) {
     }, function () { DL_P = null; return null; });
     return DL_P;
   }
+  // A deal on a piece of equipment opens the item on that very copy's stats, so its shop is the first one listed
+  function openCopy(r) {
+    pick(r.item); if (!r.eq || !r.c) return; var n = 0, num = function (x) { return String(x).replace(/\D/g, ""); };
+    var t = setInterval(function () {
+      if (n++ > 100 || state.sel !== r.item) return clearInterval(t); var B = window.FMEQB, m = B && B.current(), R = m && m.name === r.item && B.rows(); if (!R || !document.querySelector("#ip [data-row]")) return;
+      var w = R.filter(function (o) { return o.asks.some(function (c) { return c.u === r.p && String(c.ch) === String(r.c) && num(c.room) === num(r.r); }); })[0];
+      if (!w || B.state().sel === w.k) return clearInterval(t);
+      var find = function () { return [].filter.call(document.querySelectorAll("#ip [data-row]"), function (e) { return e.getAttribute("data-row") === w.k; })[0]; }, e = find();
+      if (!e) { var all = document.querySelector('#ip [data-act="rows"]'); if (all) all.click(); e = find(); }
+      if (e) { clearInterval(t); e.click(); e = find(); if (e && matchMedia("(max-width: 999px)").matches) e.scrollIntoView({ block: "center" }); }
+    }, 60);
+  }
+  // what the front page's own script needs from the board (assets/front.js)
+  window.FMFRONT = { icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && D.snap ? bestRows(D.list, true) : null; }, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure,
+    sort: function (k, dir) { if (k) { state.sortK = k; state.sortDir = dir; renderView(); } return [state.sortK, state.sortDir]; }, cat: function (k) { if (k) { state.cat = k; state.sub = ""; renderView(); } return state.cat; }, cats: function () { return CATS; }, world: function () { return WORLD; }, stats: function () { $("advbtn").click(); } };
   // the shared roll model and Game Data's roll file, for the stats on an equipment deal
   function rollLoad() { return b1Load().then(function (B) { return B ? fetch("/data/equip-rolls.public.json?v=" + B1V).then(function (r) { return r.json(); }) : null; }); }
   function dealsInto(host, kind, rows, opt) {
@@ -3369,12 +3397,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     $("count").textContent = "";
     dealsInto($("mega-list"), "mega", function () { return (MEGA || []).map(megaRow); }, { msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
   }
-  function bestRows(basel) {
+  function bestRows(basel, all) {
     // a gap of a few mesos (arrows at 0.3 each) isn't a deal anyone would cross the market for
-    var out = [], top = state.dealTop, row = function (i, l, u, typ, d, pin) { var x = l || {}; return { id: "b" + i.item + "|" + (x.s || "") + "|" + u, item: i.item, name: showName(i.item), p: u, typ: typ, q: x.q > 1 ? x.q : 1, t: pubT(x.t ? x : d || x), seen: x.t || (d && d.t) || 0, st: l ? copySt(l) : ageSt(d ? d.t : 0),
-      eq: !!i.equip, x: i.equip && x.x ? x.x : null, sure: sure(l), roll: "", s: l ? sname(l) : d ? d.s : "", c: x.c || (d && d.c) || 0, r: x.r || (d && d.r) || "", px: l || Object.assign({ i: i.item, u: u }, d), l: l, pin: !!pin, ask: i.kind === "ask", ev: d && d.n ? fmt(d.n) + " sales of this exact roll in 14 days" : i.kind === "ask" ? "asking prices" : i.salesN ? fmt(i.salesN) + " sales" : "" }; };
+    var out = [], top = all ? null : state.dealTop, row = function (i, l, u, typ, d, pin) { var x = l || {}; return { id: "b" + i.item + "|" + (x.s || "") + "|" + u, item: i.item, name: showName(i.item), p: u, typ: typ, q: x.q > 1 ? x.q : 1, t: pubT(x.t ? x : d || x), seen: x.t || (d && d.t) || 0, st: l ? copySt(l) : ageSt(d ? d.t : 0),
+      eq: !!i.equip, x: i.equip && x.x ? x.x : null, sure: sure(l), roll: "", k: d && d.g != null ? d.k : "", s: l ? sname(l) : d ? d.s : "", c: x.c || (d && d.c) || 0, r: x.r || (d && d.r) || "", px: l || Object.assign({ i: i.item, u: u }, d), l: l, pin: !!pin, ask: i.kind === "ask", ev: d && d.n ? fmt(d.n) + " sales of this exact roll in 14 days" : i.kind === "ask" ? "asking prices" : i.salesN ? fmt(i.salesN) + " sales" : "" }; };
     basel.forEach(function (i) {
-      if (!inCat(i) || i.n < MIN || i.deal < 0.15) return;
+      if ((!all && !inCat(i)) || i.n < MIN || i.deal < 0.15 || (all && (i.kind === "ask" || /\u2026$|^Scroll: /.test(i.item)))) return;
       if (i.equip) { if (i.rd && i.rd.length) out.push(row(i, i.rd[0].l, i.rd[0].p, i.rd[0].typ, i.rd[0])); }
       else if (i.bestL && i.typ - i.best >= 100) out.push(row(i, i.bestL, i.best, i.typ, null));
     });
@@ -4866,7 +4894,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     PENDROLL = QROLL && Date.now() - QROLL.at < 60000 ? { n: name, k: QROLL.k, v: QROLL.v } : null; QROLL = null;   // a slow phone can take a while between typing and the card
     if (PENDROLL) window.__ladroll = { n: PENDROLL.n, k: PENDROLL.k, v: PENDROLL.v, at: Date.now() };   // the price ladder's own copy, kept until its card shows
     if (PENDROLL) STATOPEN = name;
-    state.sel = name; state.list = "buy"; BUYSORT = "seen"; PBSHOW = ""; hideHov();
+    state.sel = name; state.list = "buy"; BUYSORT = "price"; PBSHOW = ""; hideHov();
     // opening from the board adds a history step, so the browser's back button (or a phone's back gesture) closes
     // the card; a link straight to #item= gets a board step put under it for the same reason
     try {
@@ -6952,9 +6980,10 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (tr && e.key === "Enter" && (e.target === tr || !e.target.closest("button, a, input, select, .pin"))) { KFROM = tr; pick(tr.dataset.item); cardFocus(tr, tr.dataset.item); }
   });
   $("menubtn").addEventListener("click", function () { var m = $("menu"); m.hidden = !m.hidden; this.setAttribute("aria-expanded", String(!m.hidden)); });
+  var PHONE = "(max-width: 999px), (orientation: landscape) and (max-height: 600px) and (max-width: 1100px)";
   $("fbtn").addEventListener("click", function () {
     var f = $("fbox"); f.hidden = !f.hidden; this.setAttribute("aria-expanded", String(!f.hidden));
-    if (!f.hidden) {      // fit on screen, above the recent sales bar, scrolling the page up a little when needed
+    if (!f.hidden && !matchMedia(PHONE).matches) {      // fit on screen, above the recent sales bar, scrolling the page up a little when needed
       f.style.maxHeight = ""; var want = Math.min(f.scrollHeight, 560), top = f.getBoundingClientRect().top, need = top + want + 70 - window.innerHeight;
       if (need > 0) { window.scrollBy(0, Math.min(need, Math.max(0, top - 80))); top = f.getBoundingClientRect().top; }
       f.style.maxHeight = Math.max(200, Math.min(want, window.innerHeight - top - 70)) + "px";
@@ -7532,6 +7561,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   $("drawerbtn").addEventListener("click", function () { drawerSet(!$("drawer").classList.contains("open")); });
   // computers: the newest sale, the price marks and Feedback sit in the Price Board's title, where they cover no listing
   // (owner, Dec 22 2026: nothing may lie over the entries). They open the same drawer, legend and form as ever
+  $("m-sales").addEventListener("click", function () { closeMenus(); setTimeout(function () { drawerSet(true); }, 0); });
   [["pt-sales", function () { drawerSet(true); }], ["pt-marks", function () { var l = $("legendbox"); l.classList.add("nbo"); l.classList.remove("closed"); }], ["pt-fb", function () { $("fbk").click(); }]].forEach(function (z) { $(z[0]).addEventListener("click", function () { setTimeout(z[1], 0); }); });
   document.addEventListener("pointerdown", function (e) { var d = $("drawer"); if (d.classList.contains("open") && !d.contains(e.target)) drawerSet(false); }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("drawer").classList.contains("open")) drawerSet(false); });
@@ -8169,7 +8199,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // shell shows at once and the data lands in one pass instead of three.
   // ---------- stat search results and the Advanced filters: assets/advsearch.js, fetched the first time a search asks for
   // a stat or Advanced is opened, so the board's first load never carries it
-  var ADVV = "0817a69d", ADV_P = null;
+  var ADVV = "333357e4", ADV_P = null;
   // the equipment view: assets/equip-view.js with its evidence rules and registry, fetched the first time an equip opens
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it

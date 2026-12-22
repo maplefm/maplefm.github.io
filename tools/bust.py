@@ -52,4 +52,7 @@ p = os.path.join(R, "index.html"); s = open(p, encoding="utf-8").read()
 for f in ("board.min.css", "board.min.js"):
     h = hashlib.md5(open(os.path.join(A, f), "rb").read()).hexdigest()[:8]
     s = re.sub(r"/assets/board(?:\.min)?\." + f.split(".")[-1] + r"\?v=[0-9a-f]+", f"/assets/{f}?v={h}", s)
+for f in ("front.css", "front.js"):   # the front page's own two files, served as written
+    h = hashlib.md5(open(os.path.join(A, f), "rb").read()).hexdigest()[:8]
+    s = re.sub(r"/assets/" + re.escape(f) + r"\?v=[0-9a-f]+", f"/assets/{f}?v={h}", s)
 open(p, "w", encoding="utf-8").write(s); print("built and stamped")

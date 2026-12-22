@@ -1,0 +1,149 @@
+// The front page, design C "Prices and deals" (owner's choice, Dec 22 2026): search, the price list and the best deals on
+// one screen. The board (assets/board.js) still does the prices, search, filters and item card; this file adds the deals
+// beside the list, one item's facts while its row is pointed at, the phone's Sort & filter sheet, and the keyboard paths.
+// Styles: assets/front.css. Everything here is under <html class="fr">.
+(function () {
+  "use strict";
+  var F = window.FMFRONT, $ = function (i) { return document.getElementById(i); }; if (!F) return;
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  function btn(c, x, f) { var b = el("button", c, x); b.type = "button"; b.addEventListener("click", f); return b; }
+  var PHONE = matchMedia("(max-width: 999px), (orientation: landscape) and (max-height: 600px) and (max-width: 1100px)");
+  var D = function () { return window.fmD && fmD(); }, q = $("q"), rows = $("rows"), NB = "\u00a0";
+  function ago(t) { var m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 1 ? "just" + NB + "now" : m < 60 ? m + NB + "min" + NB + "ago" : m < 1440 ? Math.round(m / 60) + NB + "h" + NB + "ago" : Math.round(m / 1440) + NB + "d" + NB + "ago"; }
+  function place(l) { return ((l.c ? "Ch " + l.c : "") + (l.r ? (l.c ? " · " : "") + String(l.r).replace(/^FM/, "FM ") : "")).replace(/ /g, NB); }
+  // "Gloves Attack Scroll 60%": the rate is a small tag beside the name, as in the list
+  function name(n) { var s = F.name(n), m = /^(.*Scroll) (\d+%|Chaos|Superior)$/.exec(s.replace(/: /, " ")), b = el("span", "fn", m ? m[1] : s); if (m) b.appendChild(el("span", "tg tier", m[2])); return b; }
+
+  // ---------- best deals: the site's own Best deals, the ones a player can still reach. Seen in the last 2 hours, with the
+  // channel, room and seller's name read, worth the most first. Equipment only once its stats can be shown
+  var DL = null;
+  function deals() {
+    var L = F.rows(); if (!L || !DL) return null;
+    return L.filter(function (r) {
+      if (!(r.st === "up" || r.st === "recent") || !r.c || !r.r || !r.s || r.s === "name not read") return false;
+      r.gain = (r.typ * .95 - r.p) * r.q; if (!(r.gain > 0)) return false;
+      if (r.eq) { r.say = DL._.stats(r); if (!r.say || !r.say.length || (r.k && r.say[0].t.indexOf(DL._.SN[r.k] + " ") !== 0)) return false; }   // the stat its price rests on has to be one we can show
+      return true;
+    }).sort(function (a, b) { return b.gain - a.gain; });
+  }
+  function under(r) { return Math.round((1 - r.p / r.typ) * 100) + "% under"; }
+  function said(r) { return r.say ? r.say.map(function (x) { return x.t.replace(/ /g, NB); }).join(", ") : ""; }
+  function dealRow(r) {
+    var b = btn("fd", null, function () { F.open(r); }), t = el("span", "fd-t"); b.dataset.item = r.item; b.appendChild(F.icon(r.item));
+    var a = el("span", "fd-1"); a.appendChild(name(r.item)); a.appendChild(F.money(r.p)); t.appendChild(a);
+    if (r.say) t.appendChild(el("span", "fd-s", said(r)));
+    var c = el("span", "fd-2"); c.appendChild(el("span", null, place(r) + " · " + ago(r.seen) + (r.q > 1 ? " · " + r.q + NB + "in" + NB + "stock" : ""))); c.appendChild(el("span", "good", under(r) + (PHONE.matches ? " typical" : ""))); t.appendChild(c); b.appendChild(t); return b;
+  }
+  function waiting(n) { var w = el("div", "fr-wait"); w.setAttribute("aria-hidden", "true"); while (n--) w.appendChild(el("i")); return w; }
+  var box = $("fdl"), strip = $("fstrip"), sig = "";
+  function drawDeals(force) {
+    var L = deals(), ph = PHONE.matches; if (!L) { if (!sig || force) { sig = "wait"; box.textContent = ""; strip.textContent = ""; (ph ? strip : box).appendChild(waiting(ph ? 1 : 9)); } return; }
+    // drawn again only when something in it changed, so a pointer or a keyboard resting on a deal is left alone
+    var s = [ph, innerHeight, innerWidth].concat(L.slice(0, 16).map(function (r) { return r.id + r.typ + ago(r.seen) + said(r); })).join("|"); if (s === sig) return; sig = s;
+    var was = document.activeElement, at = was && was.classList.contains("fd") ? was.dataset.item : ""; box.textContent = ""; strip.textContent = ""; strip.hidden = !L.length;
+    if (ph) { if (L[0]) { var o = dealRow(L[0]); o.setAttribute("aria-label", "Best deal now: " + F.name(L[0].item) + ", " + o.querySelector(".num").textContent + ", " + under(L[0]) + " typical, " + (L[0].say ? said(L[0]) + ", " : "") + place(L[0]) + ", seen " + ago(L[0].seen)); strip.appendChild(o); } }
+    else {
+      L.slice(0, 16).forEach(function (r) { box.appendChild(dealRow(r)); }); while (box.children.length > 3 && box.scrollHeight > box.clientHeight + 1) box.lastChild.remove();
+      if (!L.length) box.appendChild(el("p", "fr-none", "Nothing for sale well under its typical price right now."));
+      roving(box, ".fd");
+    }
+    if (at) { var b = [].filter.call(document.querySelectorAll(".fd"), function (x) { return x.dataset.item === at; })[0]; if (b) b.focus({ preventScroll: true }); }
+  }
+
+  // ---------- one item's facts in the deals' place while its row is pointed at or reached by keyboard: nothing covers the list
+  var peek = $("fpeek"), on = "", pt = 0;
+  function facts(i) {
+    peek.textContent = ""; var h = el("div", "fp-h"); h.appendChild(F.icon(i.item)); var t = el("div"); t.appendChild(name(i.item)); t.appendChild(el("small", null, i.salesN + " sold in 7 days")); h.appendChild(t); peek.appendChild(h);
+    var p = el("div", "fp-p"); p.appendChild(el("small", null, i.kind === "ask" ? "Asking price, no sales seen yet" : F.clean(i) ? "Typical price, no scrolls used" : "Typical price")); p.appendChild(F.money(i.typ)); peek.appendChild(p);
+    if (i.lo && i.hi && i.hi > i.lo) { var g = el("p", "fp-r", "Most sell for "); g.appendChild(F.money(i.lo)); g.appendChild(document.createTextNode(" to ")); g.appendChild(F.money(i.hi)); peek.appendChild(g); }
+    var s = el("div", "fp-s"); peek.appendChild(s); if (i.equip) return byStat(s, i);
+    var b = (i.buy || []).filter(function (l) { return !l.so && !l.b && l.u > 0 && l.st !== "sold" && l.st !== "gone"; }).sort(function (x, y) { return x.u - y.u; }), known = b.filter(function (l) { return l.c && l.r; }); if (known.length > 2) b = known;
+    s.appendChild(el("h3", null, b.length ? "Cheapest shops" : "Nobody is selling one right now")); b.slice(0, innerHeight > 860 ? 8 : 5).forEach(function (l) { var r = el("div", "fp-l"); r.appendChild(F.money(l.u)); var x = el("div"); x.appendChild(el("b", null, place(l) || "Place not read")); x.appendChild(el("small", null, F.seller(l) + " · " + ago(l.t))); r.appendChild(x); s.appendChild(r); });
+  }
+  // equipment: the lowest asking price for each value of its main stat, read by the item card's own model, which leaves
+  // out readings that are not confirmed
+  function byStat(host, i) {
+    var B = window.FMEQB; if (!B) { host.appendChild(el("p", "fr-none", "Open the item for prices by stat.")); return; }
+    B.model(i.item).then(function (m) {
+      var g = {}; m.copies.forEach(function (c) { if (c.kind !== "ask" || c.fake || !c.read || c.read.value == null) return; var k = c.P + "|" + c.read.value, o = g[k] || (g[k] = { c: c, u: c.u, n: 0 }); o.n++; if (c.u < o.u) o.u = c.u; });
+      var L = Object.keys(g).map(function (k) { return g[k]; }).filter(function (o) { o.d = window.EquipRoll.display(o.c.read); return o.d && !o.d.withheld; }).sort(function (a, b) { return b.d.value - a.d.value; });
+      host.textContent = ""; host.appendChild(el("h3", null, L.length ? "Lowest asking price by stat" : "No copies for sale with stats we could read"));
+      L.slice(0, innerHeight > 860 ? 10 : 7).forEach(function (o) { var r = el("div", "fp-l"); r.appendChild(el("b", null, (o.c.P === "MATT" ? "M.ATT" : o.c.P) + " " + o.d.value + (o.d.base_known && o.d.vs_base != null && o.d.vs_base !== "0" ? " (" + o.d.vs_base + ")" : ""))); var x = el("div"); x.appendChild(F.money(o.u)); x.appendChild(el("small", null, o.n + " for sale")); r.appendChild(x); host.appendChild(r); });
+    }, function () {});
+  }
+  function look(n, wait) { if (PHONE.matches) return; on = n; clearTimeout(pt); pt = setTimeout(function () { var i = D() && D().byName[n]; if (!i || !D().snap || !i.typ) return; facts(i); peek.hidden = false; }, wait); }
+  function away() { on = ""; clearTimeout(pt); peek.hidden = true; }
+  rows.addEventListener("mouseover", function (e) { var r = e.target.closest("tr[data-item]"); if (r && r.dataset.item !== on && !document.documentElement.classList.contains("fm-scrolling")) look(r.dataset.item, peek.hidden ? 260 : 80); });
+  rows.addEventListener("mouseleave", away);
+  rows.addEventListener("focusin", function (e) { var r = e.target.closest("tr[data-item]"); if (!r) return; [].forEach.call(rows.querySelectorAll('tr[tabindex="0"]'), function (x) { if (x !== r) x.tabIndex = -1; }); r.tabIndex = 0; if (r.matches(":focus-visible")) look(r.dataset.item, 120); });
+  rows.addEventListener("focusout", function (e) { if (!e.relatedTarget || !rows.contains(e.relatedTarget)) away(); });
+
+  // ---------- keyboard: one Tab stop for the kinds, one for the list, one for the deals; arrow keys move inside them
+  function move(L, from, k) { var i = L.indexOf(from), n = k === "Home" ? 0 : k === "End" ? L.length - 1 : k === "ArrowDown" || k === "ArrowRight" ? i + 1 : i - 1; return L[Math.max(0, Math.min(L.length - 1, n))]; }
+  function roving(host, sel) { var L = [].slice.call(host.querySelectorAll(sel)); L.forEach(function (b, k) { b.tabIndex = k ? -1 : 0; }); }
+  function arrows(host, sel, keys) { host.addEventListener("keydown", function (e) { var c = e.target.closest(sel); if (!c || e.target !== c || !keys.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); var L = [].slice.call(host.querySelectorAll(sel)).filter(function (x) { return x.offsetHeight; }), t = move(L, c, e.key); if (!t) return; L.forEach(function (x) { x.tabIndex = x === t ? 0 : -1; }); t.focus(); t.scrollIntoView({ block: "nearest" }); }); }
+  arrows($("chips"), ".cchip", /^(ArrowLeft|ArrowRight|Home|End)$/); arrows(rows, "tr[data-item]", /^(ArrowDown|ArrowUp|Home|End)$/); arrows(box, ".fd", /^(ArrowDown|ArrowUp|Home|End)$/);
+
+  // ---------- Sort & filter on phones, the order in words, and a tag for everything that shortens the list
+  var SORTS = [["vol", -1, "Most mesos traded"], ["salesN", -1, "Most sold"], ["typ", -1, "Highest price"], ["typ", 1, "Lowest price"], ["chg", -1, "Rising most"], ["chg", 1, "Falling most"]], WORDS = { "salesN1": "Least sold", "best-1": "Highest cheapest shop", "best1": "Lowest cheapest shop" };
+  function done() { if (PHONE.matches && !$("fbox").hidden) $("fbtn").click(); }
+  SORTS.forEach(function (s) { var b = btn("fchip", s[2], function () { F.sort(s[0], s[1]); done(); }); b.dataset.s = s[0] + s[1]; $("fsort").querySelector(".fchips").appendChild(b); });
+  var KIND = [["All", "All"]].concat(F.cats().slice(1).map(function (c) { return [c[0], c[0] === "Cash" ? "Cash Shop" : c[0]]; })); KIND.splice(5, 0, ["Stars", "Throwing stars"]);
+  KIND.forEach(function (k) { var b = btn("fchip", k[1], function () { F.cat(k[0]); done(); }); b.dataset.k = k[0]; $("fkinds").querySelector(".fchips").appendChild(b); });
+  function order() { var s = F.sort(), k = s[0] + s[1], o = SORTS.filter(function (x) { return x[0] + x[1] === k; })[0]; return (o ? o[2] : WORDS[k] || "Sorted") + " first"; }
+  function words() {
+    document.body.classList.toggle("fq", !!q.value.trim());
+    var s = F.sort(), n = $("fby"), k = s[0] + s[1], base = k === "vol-1"; $("fnow").firstChild.textContent = order();
+    n.textContent = ""; if (base) n.textContent = "· most mesos traded first"; else { var b = btn("fback", "Back to most traded", function () { F.sort("vol", -1); }); n.appendChild(b); }
+    [].forEach.call(document.querySelectorAll("#fsort .fchip"), function (b2) { b2.setAttribute("aria-pressed", b2.dataset.s === k); }); [].forEach.call(document.querySelectorAll("#fkinds .fchip"), function (b2) { b2.setAttribute("aria-pressed", b2.dataset.k === F.cat()); });
+    var tags = document.body.dataset.tab === "prices" ? F.tags() : [], h = $("ftags"), wo = $("wonly").getAttribute("aria-pressed") === "true"; if (wo) tags.push(["Watchlist only", function () { $("wonly").click(); }]);
+    // a kind whose own button is lit in the row above needs no tag
+    if (!PHONE.matches || ["Scrolls", "Equips", "Weapons"].indexOf(F.cat()) >= 0) tags = tags.filter(function (t) { return F.cat() === "All" || t !== tags[0]; });
+    h.textContent = ""; h.hidden = !tags.length; tags.forEach(function (t) { var b3 = btn("ftag", t[0], t[1]); b3.setAttribute("aria-label", "Remove " + t[0]); h.appendChild(b3); });
+    var c = /Showing (\d+)/.exec($("count").textContent); $("fdone").textContent = c ? "Show " + (+c[1]).toLocaleString("en-US") + (c[1] === "1" ? " price" : " prices") : "Show prices";
+    if (D() && $("fbtn")) $("fbtn").querySelector(".fbl").textContent = PHONE.matches ? innerWidth < 350 ? "Filter" : "Sort & filter" : "Filter";
+  }
+  new MutationObserver(words).observe($("count"), { childList: true, characterData: true, subtree: true });
+  $("fdone").addEventListener("click", done); $("fstats").addEventListener("click", function () { $("fbtn").click(); F.stats(); });
+  // the sheet takes the keyboard with it and gives it back
+  new MutationObserver(function () { var f = $("fbox"), o = !f.hidden; document.body.classList.toggle("fsheet", o && PHONE.matches); if (o) { words(); var a = f.querySelector(PHONE.matches ? '#fsort [aria-pressed="true"]' : "select"); if (a) a.focus({ preventScroll: true }); f.scrollTop = 0; } else if (f.contains(document.activeElement) || document.activeElement === document.body) $("fbtn").focus({ preventScroll: true }); }).observe($("fbox"), { attributes: true, attributeFilter: ["hidden"] });
+  $("fbox").addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); $("fbtn").click(); $("fbtn").focus(); } });
+
+  // ---------- one search box for the whole site: items first, then monsters, quests and maps
+  function hint() { var w = q.clientWidth, t = w > 330 ? "Search any item, monster, quest or map" : w > 230 ? "Search items, quests, maps" : "Search items"; if (q.placeholder !== t) q.placeholder = t; }
+  hint(); new MutationObserver(hint).observe(q, { attributes: true, attributeFilter: ["placeholder"] });
+  var SS = null, sugg = $("sugg");
+  function more() {
+    var v = q.value.trim().toLowerCase(); if (sugg.hidden || v.length < 2) return;
+    if (!SS) { SS = fetch("/data/sitesearch.json").then(function (r) { return r.json(); }).then(function (j) { SS = j; more(); }).catch(function () {}); return; } if (SS.then) return;
+    var out = []; [["m", "Monster", "/monster/"], ["q", "Quest", "/quest/"], ["p", "Map", "/map/"]].forEach(function (k) {
+      var at = function (r) { return String(r[0]).toLowerCase().indexOf(v); };
+      (SS[k[0]] || []).filter(function (r) { return at(r) >= 0; }).sort(function (x, y) { return at(x) - at(y) || x[0].length - y[0].length; }).slice(0, 2).forEach(function (r) { out.push([k[1], r[0], k[2] + r[1] + "/", k[0] !== "p" && r[2] ? " · Lv " + r[2] : ""]); });
+    });
+    var old = sugg.querySelector(".fmore"); if (old) old.remove(); if (!out.length) return;
+    var b = el("div", "fmore"); b.appendChild(el("div", "sh", "Elsewhere on Club FM"));
+    out.forEach(function (o) { var a = el("a"); a.href = o[2]; a.appendChild(el("span", "sn", o[1])); a.appendChild(el("small", null, o[0] + o[3])); a.addEventListener("mousedown", function (e) { e.preventDefault(); }); b.appendChild(a); }); sugg.appendChild(b);
+  }
+  new MutationObserver(function (m) { if (m.some(function (x) { return [].some.call(x.addedNodes, function (n) { return n.className !== "fmore"; }); })) more(); }).observe(sugg, { childList: true });
+  // the list of matches hangs under the search box wherever the box is on the page
+  function under2() { document.querySelector(".hsearch").style.setProperty("--sgt", Math.round(document.querySelector(".hsearch .search").getBoundingClientRect().bottom + 4) + "px"); }
+  q.addEventListener("focus", under2); q.addEventListener("input", under2); addEventListener("scroll", function () { if (!sugg.hidden) under2(); }, { passive: true }); addEventListener("resize", under2);
+  // Enter finds the words in the box, never a list still showing for the letters before; pressed before the prices are in,
+  // it waits for them. The board draws its matches at once when the box gets a focus event
+  var arrowed = false, want = 0; q.addEventListener("input", function () { arrowed = false; clearInterval(want); });
+  q.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { arrowed = true; return; } if (e.key !== "Enter" || arrowed || !q.value.trim()) return;
+    if (D() && D().list && D().list.length) { q.dispatchEvent(new Event("focus")); return; }
+    e.preventDefault(); e.stopImmediatePropagation(); clearInterval(want); want = setInterval(function () { if (!D() || !D().list || !D().list.length) return; clearInterval(want); q.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); }, 60);
+  }, true);
+  // Back from an item found by its name returns to the whole list; from a row of results, to those results
+  var found = false; sugg.addEventListener("click", function () { found = true; }, true); rows.addEventListener("click", function () { found = false; }, true); q.addEventListener("keydown", function (e) { if (e.key === "Enter") found = true; }, true);
+  addEventListener("popstate", function () { if (!found || /item=/.test(location.hash)) return; found = false; if (q.value) { q.value = ""; q.dispatchEvent(new Event("input", { bubbles: true })); q.blur(); } });
+
+  // ---------- keeping up: the deals follow the data and the world, a moment after they change
+  var last = null, lw = "", asked = false;
+  function tick() { var d = D(); if (!d || !d.snap) { if (F.world() !== lw) { lw = F.world(); drawDeals(true); } return; } if (!asked) { asked = true; F.deals().then(function (L) { DL = L; if (L) L._.refs().then(function () { drawDeals(); }); }); } if (d !== last || F.world() !== lw) { last = d; lw = F.world(); away(); drawDeals(); } }
+  drawDeals(); setInterval(tick, 100); setInterval(function () { if (!document.hidden) drawDeals(); }, 30000); addEventListener("resize", function () { words(); drawDeals(); }); words();
+  // no prices after ten seconds: say so, and offer the one thing that helps
+  setTimeout(function () { var e = $("empty"); if (rows.children.length || !e) return; e.hidden = false; e.textContent = ""; e.appendChild(el("strong", null, "Prices aren't loading right now")); e.appendChild(document.createTextNode("Your connection or our price server may be down. This page keeps trying. ")); e.appendChild(btn("cta", "Try again", function () { location.reload(); })); }, 10000);
+})();
