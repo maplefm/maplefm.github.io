@@ -22,7 +22,7 @@ import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW, etDay } from "./fast.js";
 import { dmSend } from "./dm.js";
-import { HOLD_S, WAIT_S, holdTable, holdDeals, heldUntil, isHeld, postTimes, markHeld } from "./hold.js";
+import { holdTable, holdDeals, holdPosts, heldUntil, isHeld, itemOf, markHeld, mayHold } from "./hold.js";
 import { shownName } from "./names.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
@@ -111,6 +111,8 @@ async function route(req, env, url) {
   if (p === "/admin/buyer-focus" && (req.method === "GET" || req.method === "POST")) { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return buyerFocusSet(req, env); }
   if (p === "/data/fast" && req.method === "GET") return url.searchParams.get("club") ? clubFast(req, env) : publicFast(env, fastWorld(req));
   if (p === "/data/live" && req.method === "GET") return dataLive(req, env);
+  // a protected link's code (Dec 22 2026): what the listing was, never its seller or price inside the members' hold
+  if (p.startsWith("/link/") && req.method === "GET") return linkOpen(req, env, p.slice(6));
   // ?w=zenith: Zenith's own finished board, built by the pump from Zenith scans only (speed plan, Nov 28 2026)
   if (p === "/data/snap" && req.method === "GET") return dataSnap(env, snapWorld(url));
   if (p === "/data/card" && req.method === "GET") return dataCard(env, url);
@@ -1040,7 +1042,7 @@ async function liveDecode(rows) {
 const LIVE_SETS = /throwing stars?$|^wooden top$|^icicle$|^snowball$|^steely throwing knives$/i;
 function liveRow(r, d, hold, names, nowS) {
   const chat = /chat/.test(d.src), q = Math.max(1, r.q || 1), set = LIVE_SETS.test(String(r.i || ""));
-  const each = set ? r.p : Math.round((r.p || 0) / q), ty = ((hold.table && hold.table.get(String(r.i || "").toLowerCase())) || {}).typ || 0;
+  const each = set ? r.p : Math.round((r.p || 0) / q), ty = ((hold.table && itemOf(r.i, hold.table)) || {}).typ || 0;
   // equipment is never priced against typical alone: one copy's rolls move its price 10 times or more
   const gid = names ? names.get(String(r.i || "").toLowerCase()) : 0, equip = gid > 0 && gid < 2000000;
   let flag = "live", why = "";
@@ -1436,7 +1438,7 @@ export async function zenithFlush(req, env) {
   if (await env.ACCOUNTS.get("zfast:off")) return json({ off: true });
   let body; try { body = await req.json(); } catch (e) { return json({ error: "bad body" }, 400); }
   const t = now();
-  const box = (Array.isArray(body && body.box) ? body.box : []).filter((e) => e && e.id && e.kind === "mega_deals" && t - (e.t || 0) < 15 * 60).slice(0, 12);
+  const box = (Array.isArray(body && body.box) ? body.box : []).filter((e) => e && e.id && e.kind === "mega_deals" && t - (e.t || 0) < 25 * 60).slice(-24);
   if (!box.length) return json({ posted: 0 });
   const before = {}; for (const e of box) before[e.id] = !!(await env.ACCOUNTS.get("zout:m:" + e.id));
   const r = await zenithOutbox(env, { box, now: t, megaOnly: true, retry429: true });
@@ -1446,9 +1448,16 @@ export async function zenithFlush(req, env) {
     const log = ((await env.ACCOUNTS.get("zfast:log", "json")) || []).concat(done.map((d) => Object.assign({ at: t }, d))).slice(-200);
     await env.ACCOUNTS.put("zfast:log", JSON.stringify(log));
   }
-  // when Discord accepted each one, however it was posted: a deal's 10 minutes start then (tools/zflush.py, hold.js)
-  const sent = {}; for (const e of box) { const at = Number(await env.ACCOUNTS.get("zout:m:" + e.id)); if (at > 1.7e9) sent[e.id] = at; }
-  return json(Object.assign({ posted: done.length, waiting: fresh.length - done.length }, r, { sent }));
+  // when Discord accepted each one, however it was posted: a deal's 10 minutes start then (tools/zflush.py, hold.js).
+  // maybe: no clear answer (kept as a minus time), or a post that began and was cut off before its answer was noted
+  const sent = {}, maybe = {};
+  for (const e of box) {
+    const k = "zout:m:" + e.id, v = await env.ACCOUNTS.get(k), at = Number(v);
+    if (at > 1.7e9) sent[e.id] = at;
+    else if (v) maybe[e.id] = at < -1.7e9 ? -at : e.until || t;
+    else { const c = await zClaimed(env, k); if (c) maybe[e.id] = c + 60; }
+  }
+  return json(Object.assign({ posted: done.length, waiting: fresh.length - done.length }, r, { sent, maybe }));
 }
 async function zfastStatus(env) {
   const off = await env.ACCOUNTS.get("zfast:off", "json"), log = (await env.ACCOUNTS.get("zfast:log", "json")) || [];
@@ -1591,19 +1600,22 @@ async function clubFast(req, env) {
   }
   return new Response(FAST_CLUB[world].body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
 }
-// What the hold judges a world's listings by: the private summary (it carries every equipment line's price; the public
-// one doesn't) and the members' own record of posted deals. Prices that can't be read are the last ones that could; with
-// none at all, table is null and hold.js holds everything fresh.
+// What the hold judges a world's listings by: the private summary (every line's price, and the protections already begun)
+// and the members' own record of posted deals, both read at the archive's newest commit. Prices that can't be read are
+// the last ones that could; with none at all, table is null and hold.js holds everything fresh. The posting job says which
+// board it judged by (its report's "board"): when that is newer than ours, ours is read again at once.
 const HOLD_T = {};
 export async function holdRule(env, world) {
   world = world === "Zenith" ? "Zenith" : "Windia";
-  const z = world === "Zenith" ? "-zenith" : "", c = HOLD_T[world];
-  const [v, feed] = await Promise.all([
-    c && Date.now() - c.at < 60e3 ? null : vaultJSON(env, "data/summary" + z + ".json", 60).catch(() => null),
-    vaultJSON(env, "data/discord_dealfeed" + z.replace("-", "_") + ".json", 30).catch(() => null)]);
-  const t = v && (world === "Windia" || v.world === "Zenith") ? holdTable(v.rows, v.held) : null;
-  if (t) HOLD_T[world] = { at: Date.now(), table: t };
-  return { table: HOLD_T[world] ? HOLD_T[world].table : null, posts: postTimes(feed) };
+  const z = world === "Zenith" ? "-zenith" : "", ref = await archSig(env).catch(() => null);
+  const read = (f, ttl) => archFetch(env, "data/" + f + ".json", ttl, ref).then((r) => (r ? r.json() : null)).catch(() => null);
+  const feed = await read("discord_dealfeed" + z.replace("-", "_"), 30);
+  const job = Array.isArray(feed) ? feed.find((d) => d && !d.item && d.asof) : null, c = HOLD_T[world];
+  if (!c || Date.now() - c.at > 60e3 || (job && job.board > c.table.at)) {
+    const v = await read("summary" + z, 60), t = v && (world === "Windia" || v.world === "Zenith") ? holdTable(v) : null;
+    if (t) HOLD_T[world] = { at: Date.now(), table: t };
+  }
+  return { table: HOLD_T[world] ? HOLD_T[world].table : null, posts: holdPosts(feed, Math.floor(Date.now() / 1000)), feed };
 }
 export function holdForget() { delete HOLD_T.Windia; delete HOLD_T.Zenith; delete FAST_PUB.Windia; delete FAST_PUB.Zenith; }   // tests
 
@@ -1635,11 +1647,11 @@ function docAt(t) { const m = AT_RE.exec(t.length > 300 ? t.slice(0, 300) : t); 
 // ak > 0: only the docs newer than that (an upload's at, or an inbox day copy's u)
 // ib (optional, inboxMasker): swaps each document's install-tag key for its stand-in
 export async function pipeFile(resp, w, enc, hp, mk, ak = 0, ib = null) {
-  const recent = Date.now() - (WAIT_S + HOLD_S) * 1000;
   let out = "[", first = true;
   await eachDoc(resp, async (t) => {
     if (ak && !(docAt(t) > ak || docU(t) > ak)) return;
-    if (hp) { const a = docAt(t); if (!(a <= recent)) { try { const d = JSON.parse(t); holdDeals([d], hp.table, hp.posts); t = JSON.stringify(d); } catch (e) {} } }
+    // a document that should be read and can't be is left out: it could hold a deal
+    if (hp && mayHold(t, docAt(t), hp.table, Date.now())) { try { const d = JSON.parse(t); holdDeals([d], hp.table, hp.posts); t = JSON.stringify(d); } catch (e) { return; } }
     if (ib) t = await ib(t);
     out += (first ? "" : ",") + (mk === null ? t : markTimes(t, mk)); first = false;
     if (out.length > 1 << 16) { await w.write(enc.encode(out)); out = ""; }
@@ -2123,13 +2135,64 @@ async function zenithPriceRows(env) {
   const v = await vaultJSON(env, "data/summary-zenith.json", 300).catch(() => null);
   return v && Array.isArray(v.rows) && v.rows.length ? v.rows.filter((r) => r && r.item && !/\u2026$|^scroll: |\|/i.test(r.item)) : null;
 }
+// ---------------------------------------------------------------- protected links (owner directive Dec 22 2026, s14)
+// A link sent while its listing is still inside the members' 10-minute hold (watchlist and stat-alert DMs here, the
+// #mega-deals post from the pump) names no seller and no price: it carries a random 16-character code. The code is
+// 12 random bytes, so it says nothing and can't be guessed or worked back from seller names and likely prices (a hash
+// of those could). /link/<code> gives the item, world and time to anyone, and the seller and price only once the listing's
+// protection has ended (hold.js, the same answer every other public route gets) or to a signed-in account it doesn't apply
+// to (the same isClub rule as /data/live). A code alone opens nothing. Codes made here live in KV for 30 days; the pump's
+// are in the deal feed it already keeps. ask: the price asked for the whole listing, which is what hold.js knows it by (p
+// may be the price each); q and x: how many, and the stats read.
+export function newLinkCode() {
+  const b = crypto.getRandomValues(new Uint8Array(12));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+const linkStats = (x) => (x && typeof x === "object" ? Object.fromEntries(Object.entries(x).filter(([k, v]) => /^[A-Z_a-z]{1,12}$/.test(k) && Number.isFinite(v)).slice(0, 24)) : undefined);
+export async function linkCode(env, rec) {
+  const code = newLinkCode();
+  await env.ACCOUNTS.put("link:" + code, JSON.stringify({ item: String(rec.item || "").slice(0, 80), w: rec.w || "Windia", s: String(rec.s || "").slice(0, 24), p: Math.round(Number(rec.p) || 0), t: Math.floor(Number(rec.t) > 1e12 ? Number(rec.t) / 1000 : Number(rec.t) || now()), sold: !!rec.sold,
+    ask: Math.round(Number(rec.ask || rec.p) || 0), q: Math.max(1, Math.round(Number(rec.q) || 1)), x: linkStats(rec.x) }), { expirationTtl: 30 * DAY });
+  return code;
+}
+const LINK_CODE = /^[A-Za-z0-9_-]{16}$/;
+export async function linkOpen(req, env, code, deps) {
+  const D = deps || {};
+  const H = { "Cache-Control": "no-store" };
+  if (!LINK_CODE.test(code || "")) return json({ error: "not found" }, 404, H);
+  const ip = req.headers.get("CF-Connecting-IP") || "";
+  if ((D.overLimit || overLimit)("lk:" + ip, 60, 600)) return json({ error: "slow down" }, 429, { ...H, "Retry-After": "300" });
+  const rules = {}, rule = async (w) => rules[w] || (rules[w] = await (D.holdRule || holdRule)(env, w).catch(() => null) || { table: null, posts: null });
+  let rec = await env.ACCOUNTS.get("link:" + code, "json").catch(() => null);
+  if (!rec) {
+    // the pump's #mega-deals codes: the deal feed it keeps (Windia, then Zenith)
+    for (const w of ["Windia", "Zenith"]) {
+      const feed = (await rule(w)).feed, d = Array.isArray(feed) ? feed.find((x) => x && x.lid === code) : null;
+      if (d) { rec = { item: d.item, w, s: d.s, p: d.p, ask: d.ask || d.p, q: d.q, t: d.t, sold: false }; break; }
+    }
+  }
+  if (!rec || !rec.item) return json({ error: "not found" }, 404, H);
+  const t = Math.floor(Number(rec.t) || 0), nowS = (D.now || now)(), R = await rule(rec.w === "Zenith" ? "Zenith" : "Windia");
+  const row = { s: rec.s, i: rec.item, p: rec.ask || rec.p, q: rec.q || 1, t, x: rec.x }, held = !rec.sold && isHeld(row, R.table, R.posts, nowS);
+  let open = !held;
+  if (held) {
+    const id = await (D.sessionId || sessionId)(req, env);
+    const acct = id ? await env.ACCOUNTS.get("acct:" + id, "json") : null;
+    open = !!(acct && !acct.locked && await (D.isClub || isClub)(acct, env));
+  }
+  const out = { item: rec.item, w: rec.w || "Windia", t, sold: !!rec.sold };
+  if (open) { out.s = rec.s || ""; out.p = rec.p || 0; } else { out.held = true; out.until = heldUntil(row, R.table, R.posts, nowS); }      // until: when to ask again
+  return json(out, 200, H);
+}
 // Every bot link carries its world and a ref tag by post type and world (Nov 29 2026). A deal or sale link names the
 // seller and price, so the board opens that item with that listing first and highlighted; t is when it was posted, so
 // a listing still inside the 10-minute Mega Deals hold says so instead of looking gone.
 export function siteLink(kind, world, o) {
   o = o || {}; const w = String(world || "Windia").toLowerCase(), e = (v, n) => encodeURIComponent(String(v == null ? "" : v).slice(0, n));
   let u = "https://maplefm.gg/";
-  if (o.item) u += "?q=" + e(o.item, 64) + (o.s ? "&s=" + e(o.s, 24) : "") + (o.p ? "&p=" + Math.round(o.p) : "") + (o.sold ? "&k=sold" : "") + (o.t ? "&t=" + Math.floor(o.t) : "") + "&";
+  // o.code (Dec 22 2026, owner directive section 14): a link sent inside the members' hold carries a random code instead
+  // of the seller and price; the board asks /link/<code> for them, which keeps them back until the hold ends
+  if (o.item) u += "?q=" + e(o.item, 64) + (o.code ? "&L=" + o.code : (o.s ? "&s=" + e(o.s, 24) : "") + (o.p ? "&p=" + Math.round(o.p) : "")) + (o.sold ? "&k=sold" : "") + (o.t ? "&t=" + Math.floor(o.t) : "") + "&";
   else u += "?";
   return u + "w=" + w + "&ref=dc-" + kind + "-" + w;
 }
@@ -3069,9 +3132,9 @@ async function goneList(env) {
   if (env.INBOX_DB) {
     await goneTable(env);
     const r = await env.INBOX_DB.prepare("SELECT k, COUNT(*) n, MIN(t) t FROM gone WHERE t >= ? GROUP BY k").bind(Date.now() - 48 * 3600e3).all().catch(() => ({ results: [] }));
-    const rows = r.results || [], t = Date.now(), young = rows.some((x) => t - x.t < (WAIT_S + HOLD_S) * 1000);
-    const tables = young ? (await Promise.all(["Windia", "Zenith"].map((w) => holdRule(env, w)))).map((h) => h.table) : [];
-    rows.forEach((x) => { if (!markHeld(x.k, x.t, tables, t)) out.items[x.k] = [x.n, x.t]; });
+    const rows = r.results || [], t = Date.now();
+    const worlds = rows.length ? await Promise.all(["Windia", "Zenith"].map((w) => holdRule(env, w))) : [];
+    rows.forEach((x) => { if (!markHeld(x.k, x.t, worlds, t)) out.items[x.k] = [x.n, x.t]; });
   }
   return json(out, 200, h);
 }
@@ -3642,6 +3705,7 @@ async function zClaim(env, k, t) {
     return !!(r && r.meta && r.meta.changes === 1);
   } catch (e) { return null; }
 }
+async function zClaimed(env, k) { try { const r = await env.INBOX_DB.prepare("SELECT t FROM zposted WHERE k = ?").bind(k).first(); return (r && r.t) || 0; } catch (e) { return 0; } }
 async function zUnclaim(env, k) { try { await env.INBOX_DB.prepare("DELETE FROM zposted WHERE k = ?").bind(k).run(); } catch (e) {} }
 export async function zenithOutbox(env, opts) {
   opts = opts || {};
@@ -3654,7 +3718,8 @@ export async function zenithOutbox(env, opts) {
   const old = feedId ? null : await channelByName(env, "zenith-market");
   const feed = feedId || old;
   if (!feed) return { skipped: "no Zenith channel" };
-  const t = opts.now || now(); let n = 0;
+  const t = opts.now || now(), t0 = Date.now(); let n = 0;
+  const at = () => t + Math.floor((Date.now() - t0) / 1000);      // the moment Discord answered, not the moment this began
   // true: done with it. false: stop here (rate limited, or the channel itself refuses). null: Discord won't take this one
   // post (400), so the ones after it go on (Dec 22 2026: one such post held up all the others for 3 hours)
   const one = async (k, ch, title, embeds) => {
@@ -3671,10 +3736,10 @@ export async function zenithOutbox(env, opts) {
       r = await chPost(env, ch, title, { embeds, allowed_mentions: { parse: [] } }).catch(() => null);
     }
     // no clear answer (Discord failing part way, or none at all): it may have arrived, so it is never sent twice, and
-    // "0" keeps it from counting as sent
-    if (!r || !r.status || r.status >= 500) { await env.ACCOUNTS.put(k, "0", { expirationTtl: 2 * DAY }); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return true; }
+    // the minus keeps its time from counting as sent
+    if (!r || !r.status || r.status >= 500) { await env.ACCOUNTS.put(k, "-" + at(), { expirationTtl: 2 * DAY }); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return true; }
     if (!r.ok) { if (claimed) await zUnclaim(env, k); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return r.status === 400 ? null : false; }
-    await env.ACCOUNTS.put(k, String(opts.now || now()), { expirationTtl: 2 * DAY }); n++; return true;
+    await env.ACCOUNTS.put(k, String(at()), { expirationTtl: 2 * DAY }); n++; return true;
   };
   for (const e of box.slice().sort((a, b) => a.t - b.t)) {
     if (n >= 6) break;
@@ -4002,7 +4067,7 @@ export async function notifyWatchers(env, opts) {
         const emb = { title: "Watchlist deal: " + shown(d.item).slice(0, 80), color: 0x2ecc71,
           description: "**" + shown(d.item).slice(0, 64) + "** listed at **" + meso(d.p) + "**" + (d.q > 1 ? " each ×" + d.q : "") + " in " + d.world + "\n**+" + meso(d.flip) + "** to flip · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) + (d.roll ? " · " + d.roll : ""),
           fields: [{ name: "Seller", value: String(d.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }],
-          url: siteLink("watch", d.world, { item: d.item, s: d.s, p: d.p, t: d.t }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
+          url: siteLink("watch", d.world, { item: d.item, t: d.t, code: await linkCode(env, { item: d.item, w: d.world, s: d.s, p: d.p, ask: d.ask, q: d.q, t: d.t }) }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
         const r = await dmSend(env, id, { embeds: [emb] }, { key: seenKey, rest: true, chans, sleep: opts.sleep });
         if (r.all) stop = true;
         if (r.status === "closed" || r.status === "later") break;      // closed: asked again tomorrow; later: the next run, while the deal is fresh
@@ -4040,7 +4105,7 @@ async function alertsPut(req, env) {
 function alertCtx(env) {
   const chans = {}; let w;
   return {
-    hasMega: (acct) => hasMega(acct, env), meso,
+    hasMega: (acct) => hasMega(acct, env), meso, linkCode: (rec) => linkCode(env, rec),
     worlds: async (acct) => { if (w === undefined) w = await worldIds(env).catch(() => null); return memberWorlds(w, ((acct && acct.roles) || []).map(String)); },
     base: async (item) => { const d = await itemdb(env); return (d[String(item).toLowerCase()] || {}).base || null; },
     dm: (id, emb, key) => dmSend(env, id, { embeds: [emb] }, { key, rest: true, chans }),

@@ -81,7 +81,7 @@ for world in ("", "Zenith"):
         json.dump(docs(rows, NOW, world) if fast else [], open(d + "/fast.json", "w")); os.environ["FAST_DOCS"] = d + "/fast.json"
         D.job_deals(d + "/data", d + "/data/summary%s.json" % sfx, d + "/data/state.json"); clock[0] += 15; os.environ.pop("FAST_DOCS")
         return len(posts) + len([1 for e in (json.load(open(OUT)) if os.path.exists(OUT) else []) if e.get("kind") == "mega_deals"])
-    feed = lambda: [x["s"] for x in json.load(open(d + "/data/discord_dealfeed%s.json" % ("_zenith" if world else "")))]
+    feed = lambda: [x["s"] for x in json.load(open(d + "/data/discord_dealfeed%s.json" % ("_zenith" if world else ""))) if x.get("item")]      # the last entry is the job's own report
     clock[0] = NOW; n = job(0, 0, 0); ok(f"{name}: no new listing, no post", n == 0, n)
     n = job(0, 0, 1, 40); ok(f"{name}: a scanner the board doesn't trust yet (under 50 sales this week) can't call one", n == 0, n)
     n1 = job(0, 0, 1); n2 = job(0, 0, 1); f1 = feed()
@@ -100,8 +100,10 @@ def moved(now, to):
 def after_post(world, case, ago):
     """the pump's next board, `ago` seconds after the post: what its public files say about the posted listings"""
     now = int(real_time()); d = tempfile.mkdtemp(); os.makedirs(d + "/data"); sfx = "-zenith" if world else ""; out = d + "/summary%s.json" % sfx
-    feed = json.load(open(FEEDS[world])); told = {e["s"] for e in feed}
-    for e in feed: e["t"] = e["sent"] = now - ago
+    feed = json.load(open(FEEDS[world])); told = {e["s"] for e in feed if e.get("item")}
+    for e in feed:
+        if e.get("item"): e.update(t=now - ago, sent=now - ago, start=now - ago - 40)
+        else: e.update(asof=now - 5, gaps=[])
     json.dump(feed, open(d + "/data/discord_dealfeed%s.json" % ("_zenith" if world else ""), "w"))
     rows = [dict(x, t=now - 30, fs=now - ago - 40) for x in new(now) if x["s"] in ("NewGlove", "NewEar")]
     if case == "reread": rows = [dict(x, x=dict(x["x"], **({"ATT": 2} if x["i"] == G else {"MDEF": 25}))) for x in rows]

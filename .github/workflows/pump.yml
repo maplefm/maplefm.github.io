@@ -59,6 +59,7 @@ jobs:
           git -C /tmp/arch config merge.newest.driver 'cp -f %B %A'
           printf 'data/%s.json merge=newest\n' discord_deals discord_dealfeed discord_dealfeed_zenith discord_deals_zenith discord_zenith_out >> /tmp/arch/.git/info/attributes
           end=$(( $(date +%s) + 330*60 ))
+          export DEAL_JOURNAL=/tmp/deal-journal   # the deal records again, outside the checkout (tools/hold.py)
           n=0; lastsig=""; lastwd=0; lastjob=0; lastcov=$(date +%s)
           # The quick deal check: deals from the Worker's fast lane go to #mega-deals right away, in both worlds. It runs
           # every 15 seconds between passes, while the inbox is read, and between a pass's long steps (Dec 22 2026: it used
@@ -129,6 +130,8 @@ jobs:
             if [ $(( n % 15 )) -eq 0 ]; then DISCORD_WORLD=Zenith DISCORD_OUTBOX=data/discord_zenith_out.json python3 $T/discord.py wrap data data/discord_wrap_zenith.json || true; fi
             DISCORD_WORLD=Zenith DISCORD_OUTBOX=data/discord_zenith_out.json python3 $T/discord.py deals data data/summary-zenith.json data/discord_deals_zenith.json || true
             [ -f $T/zflush.py ] && python3 $T/zflush.py data/discord_zenith_out.json || true   # Zenith Mega Deals at once, not on the Worker's 5-minute tick
+            # what members were just sent, pushed before the boards are built (4 to 8 minutes): the server must know a post's time
+            # before that listing's 15 minutes are over (worker/src/hold.js)
             save_deals
             if [ $(( n % 15 )) -eq 0 ]; then python3 $T/discord.py ranks data/ranks.json data/discord_ranks.json || true; fi
             # contributor credits for the Earn board, from the rules in tools/credits.py and the rate in data/pay.json

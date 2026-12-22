@@ -35,11 +35,12 @@ d = day(); os.remove(d + "/discord_dealfeed_zenith.json"); f = flags(d); ok("a l
 json.dump([], open(d + "/discord_deals_zenith.json", "w")); dealcheck.run(d, NOW); ok("a broken record doesn't stop the check", True)
 
 # the real deals job, its two records, and the old faults put back
-def job(world, src, lose_feed=False):
+def job(world, keep=None, lose_feed=False):
     d = tempfile.mkdtemp(); os.makedirs(d + "/tools"); os.makedirs(d + "/data"); sfx = "_zenith" if world else ""
     for f in os.listdir(ROOT + "/tools"):
-        if f.endswith(".py"): os.symlink(ROOT + "/tools/" + f, d + "/tools/" + f)
-    os.remove(d + "/tools/discord.py"); open(d + "/tools/discord.py", "w").write(src)
+        if f.endswith((".py", ".mjs")): os.symlink(ROOT + "/tools/" + f, d + "/tools/" + f)
+    os.symlink(ROOT + "/worker", d + "/worker")
+    if keep: os.remove(d + "/tools/hold.py"); open(d + "/tools/hold.py", "w").write(keep)
     code = '''import sys, time, json, os
 sys.path.insert(0, sys.argv[1] + "/tools"); os.environ.pop("DISCORD_HOOKS", None); import discord as D
 D.post = lambda *a, **k: (D.LAST.update(status="delivered"), True)[1]; D.scan_docs = lambda p: iter(()); D.icon_url = lambda i: None; real = time.time; now = int(real())
@@ -57,12 +58,12 @@ for k in range(26):
     r = subprocess.run([sys.executable, "-c", code, d, sfx, "1" if lose_feed else "0"], env=dict(os.environ, **({"DISCORD_WORLD": "Zenith"} if world else {})), capture_output=True, text=True)
     if r.returncode: print(r.stderr[-600:])
     return dealcheck.run(d + "/data")
-src = open(ROOT + "/tools/discord.py", encoding="utf-8").read()
+src = open(ROOT + "/tools/hold.py", encoding="utf-8").read(); bad = src.replace("KEEP_S, KEEP_MAX = 25 * 3600, 5000", "KEEP_S, KEEP_MAX = 25 * 3600, 400")
 for world in ("", "Zenith"):
-    n = world or "Windia"; r = job(world, src); w = r["worlds"].get(n) or {}
+    n = world or "Windia"; r = job(world); w = r["worlds"].get(n) or {}
     ok(f"{n}: the real job's own records agree over a day of 1,000 deals", w.get("posted", 0) >= 10 and w["posted"] == w["listed"] and w["wait"]["n"] == w["posted"] and not r["flags"], r)
-    r = job(world, src, True); ok(f"{n}: the list not saved by the quick checks: noticed", any("missing from the site's list" in x for x in r["flags"]), r)
-    bad = src.replace("<= FEED_KEEP][-FEED_MAX:]", "<= FEED_KEEP][-400:]"); r = job(world, bad); ok(f"{n}: the list cut to 400 again: noticed", bad != src and any("missing from the site's list" in x for x in r["flags"]), r)
+    r = job(world, lose_feed=True); ok(f"{n}: the list not saved by the quick checks: noticed", any("missing from the site's list" in x for x in r["flags"]), r)
+    r = job(world, bad); ok(f"{n}: the list cut to 400 again: noticed", bad != src and any("missing from the site's list" in x for x in r["flags"]), r)
 
 # from the pump's health file to the owner
 d = day(keep=lambda k: k % 9 == 0); sys.argv = ["health.py", d, d + "/health.json"]; health.main(); h = json.load(open(d + "/health.json"))

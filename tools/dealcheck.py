@@ -29,7 +29,7 @@ def one(data, sfx, now):
     since = max(now - DAY, int(st.get("deals_full") or now))      # from when the list started keeping the whole day
     until = now - SETTLE
     posted = {"%s|%s" % (k, v[1]) for k, v in (st.get("deals_last") or {}).items() if since <= int(v[0]) <= until}
-    rows = [x for x in feed if isinstance(x, dict)] if isinstance(feed, list) else []
+    rows = [x for x in feed if isinstance(x, dict) and x.get("item")] if isinstance(feed, list) else []
     keys = {str(x.get("key")) for x in rows}
     big = [x for x in rows if x.get("ping") is not False and not x.get("tries") and since <= int(x.get("t") or 0) <= until]
     out = {"posted": len(posted), "listed": len(posted & keys), "confirmed": sum(1 for x in big if x.get("sent")), "of": len(big), "hours": round(max(0, now - since) / 3600, 1)}
