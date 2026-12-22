@@ -10,11 +10,11 @@ the /*look*/ and /*endlook*/ marks of every page and stylesheet that has the mar
 import glob, os, re, sys
 
 LIGHT = """--bg:#f6f3fc;--panel:#fff;--panel2:#f5f1fc;--line:#e8e1f4;--line2:#d7cbec;--ink:#1d1430;--muted:#6a6184;
---accent:#6d3fd1;--fill:#6d3fd1;--on-fill:#fff;--soft:#f1eafe;--accent-ink:#4c22a6;
+--accent:#6d3fd1;--fill:#6d3fd1;--fill-hover:#5a30b5;--on-fill:#fff;--soft:#f1eafe;--accent-ink:#4c22a6;
 --up:#0f7a54;--up-soft:#e3f3ec;--down:#b93425;--down-soft:#fbe9e6;--warn:#8f4a00;
 --gold:#d9a520;--gold-hi:#8a5f00;--gold-soft:#fff4d6;--slot:#f1ecfa;--field:#8d81a9;--shadow:0 1px 2px rgba(16,18,24,.05),0 8px 24px rgba(16,18,24,.06)"""
 DARK = """--bg:#0d0916;--panel:#161025;--panel2:#1e1733;--line:#2a2142;--line2:#3a2f56;--ink:#ece8f7;--muted:#a49bc0;
---accent:#a57cff;--fill:#7447d6;--on-fill:#fff;--soft:#251a40;--accent-ink:#cbb4ff;
+--accent:#a57cff;--fill:#7447d6;--fill-hover:#7d52df;--on-fill:#fff;--soft:#251a40;--accent-ink:#cbb4ff;
 --up:#3ccf91;--up-soft:#12291f;--down:#ff7a6b;--down-soft:#331a1a;--warn:#f0b45a;
 --gold:#f6c94a;--gold-hi:#f6c94a;--gold-soft:#3a2f12;--slot:#5d5088;--field:#6f6394;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.35)"""
 # the names older pages use for the same things
@@ -25,7 +25,13 @@ SAME = """--card:var(--panel);--wood:var(--line);--accent2:var(--accent);--accen
 BLOCK = (f":root{{{LIGHT};\n{SAME};color-scheme:light}}\n"
          f"@media (prefers-color-scheme:dark){{:root:not([data-theme=\"light\"]){{{DARK};color-scheme:dark}}}}\n"
          f":root[data-theme=\"dark\"]{{{DARK};color-scheme:dark}}\n"
-         "::placeholder{color:var(--muted);opacity:1}")
+         "::placeholder{color:var(--muted);opacity:1}\n"
+         # the keyboard always shows where it is, a switched-off button looks switched off, and a filled button answers the mouse
+         ":where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid var(--accent);outline-offset:2px}\n"
+         ":where(input,select):disabled{opacity:.55;cursor:default}\n"
+         "html button:disabled:disabled{opacity:1;cursor:default;background:var(--soft);color:var(--muted);border-color:var(--line);box-shadow:none}\n"
+         "@media (hover:hover){.btn.go:not(:disabled):hover,.btn.pri:not(:disabled):hover,.btnx:not(.ghost):not(.ok):not(:disabled):hover,.cta:not(.alt):hover,.hb.main:hover,a.b:hover,a.go:hover,.navh:hover,.code button:hover,"
+         ".nextbar a:hover,.fill button.yes:hover,.dgo:hover{background:var(--fill-hover)}}")
 MARKS = re.compile(r"/\*look\*/.*?/\*endlook\*/", re.S)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FILES = ["*.html", "assets/pages.css", "bot/index.html", "scan/index.html", "quests/route/index.html"]

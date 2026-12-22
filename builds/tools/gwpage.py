@@ -110,12 +110,12 @@ CSS = r"""
 .gw-lv{display:flex;align-items:center;gap:10px;background:var(--gw-panel);border:1px solid var(--gw-line);border-radius:999px;padding:7px 16px}
 .gw-lv input{width:200px;accent-color:var(--gw-acc)}.gw-lv b{font-size:1.25rem;min-width:66px;color:var(--gw-ink)}
 .gbtn{font:800 .90625rem/1.2 Inter,system-ui,sans-serif;border-radius:999px;padding:10px 12px;white-space:nowrap;cursor:pointer;border:1px solid var(--gw-fill);background:var(--gw-fill);color:#fff}
-.gbtn.alt{background:var(--gw-panel);color:var(--gw-acc);border-color:var(--gw-line)}.gbtn.alt:hover{border-color:var(--gw-acc)}
+.gbtn:not(.alt):hover{background:var(--fill-hover,#5a30b5)}.gbtn.alt{background:var(--gw-panel);color:var(--gw-acc);border-color:var(--gw-line)}.gbtn.alt:hover{border-color:var(--gw-acc)}
 .win{background:var(--gw-panel);border:1px solid var(--gw-line);border-radius:16px;color:var(--gw-ink);box-shadow:0 1px 2px rgba(40,20,90,.06),0 6px 18px rgba(40,20,90,.06);margin-bottom:14px}
 .win h2{margin:0;font-size:1rem;font-weight:800;letter-spacing:0;text-transform:none;padding:14px 16px 2px;background:none;color:var(--gw-ink);border-radius:0}
 .win .in{padding:10px 16px 16px}.gw .win table,.gw .win td,.gw .win th{color:var(--gw-ink)}.gw .win td.gn{color:var(--gw-acc);text-align:left}.win a{color:var(--gw-acc)}
 .srow{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;margin:6px 0;border-radius:10px;background:var(--gw-soft);font-weight:700}
-.srow span{color:var(--gw-mute);font-size:.75rem;letter-spacing:.06em}.srow b{font-size:1.25rem}.srow.hi{background:color-mix(in srgb,var(--gw-acc) 16%,var(--gw-panel));outline:1px solid var(--gw-acc)}
+.srow span{color:var(--gw-mute);font-size:.75rem;letter-spacing:.06em}.srow b{font-size:1.25rem}.srow.hi span{color:var(--gw-ink)}.srow.hi{background:color-mix(in srgb,var(--gw-acc) 16%,var(--gw-panel));outline:1px solid var(--gw-acc)}
 .wtip{font-size:.8125rem;color:var(--gw-mute);margin-top:8px;line-height:1.45}
 .tabsg{display:flex;gap:6px;padding:8px 16px 0}.tabsg button{font:700 .75rem/1.2 Inter,system-ui,sans-serif;border:1px solid var(--gw-line);border-radius:999px;padding:6px 12px;background:var(--gw-panel);color:var(--gw-ink);cursor:pointer}.tabsg button[aria-pressed=true]{background:var(--gw-fill);border-color:var(--gw-fill);color:#fff}
 .ski{width:32px;height:32px;border-radius:10px;background:var(--gw-soft);display:inline-grid;place-items:center;flex:none;overflow:hidden;vertical-align:middle}
@@ -160,7 +160,7 @@ a.mp:hover{border-color:var(--gw-acc)}.mp small{display:block;color:var(--gw-mut
 
 .gw .gw-lv{display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:999px}.gw .gw-lv input{width:auto}
 .lvb{width:40px;height:40px;border-radius:50%;border:0;background:var(--gw-soft);color:var(--gw-acc);font-family:inherit;font-size:1.625rem;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 4px}
-.lvb:hover:not(:disabled){background:var(--gw-fill);color:#fff}.lvb:disabled{opacity:.35;cursor:default}
+.lvb:hover:not(:disabled){background:var(--gw-fill);color:#fff}.lvb:disabled{color:var(--gw-mute);border-style:dashed;cursor:default}
 .lvl{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.90625rem;color:var(--gw-mute);padding:0 8px;cursor:text}
 .gw #lv{width:2.4ch;font-family:inherit;font-size:1.625rem;font-weight:800;line-height:1.2;color:var(--gw-ink);border:0;border-bottom:2px dashed var(--gw-line);background:transparent;text-align:center;padding:0 2px;-moz-appearance:textfield;appearance:textfield;cursor:text}
 .gw #lv:focus{outline:none;border-bottom-color:var(--gw-acc)}.gw #lv::-webkit-inner-spin-button,.gw #lv::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -391,8 +391,8 @@ def build(name):
             '<div class="win wpw"><h2>Weapon</h2><div class="in" id="eqw"></div></div></div>'
             '<div class="ttabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-t="0">Stats by level</button><button type="button" role="tab" aria-selected="false" data-t="1">Skill points by level</button></div>'
             '<div class="gw-two tabbed"><div class="win"><h2>Stats by level</h2><div class="in"><div class="boxbar">' + "".join(f'<button type="button" data-jump="{x}">Lv {x}</button>' for x in sorted({1, 10, 30, d.get("switch") or 30, 50, CAP}) if x <= CAP) +
-            '<label title="Hides the levels where every point just goes into your main stat"><input type="checkbox" id="chg"> Key levels only</label></div><div class="gbox" id="stb"></div></div></div>'
-            '<div class="win" hidden><h2>Skill points by level</h2><div class="in"><div class="gbox" id="spb"></div></div></div></div>'
+            '<label title="Hides the levels where every point just goes into your main stat"><input type="checkbox" id="chg"> Key levels only</label></div><div class="gbox" id="stb" tabindex="0" role="region" aria-label="Stats by level"></div></div></div>'
+            '<div class="win" hidden><h2>Skill points by level</h2><div class="in"><div class="gbox" id="spb" tabindex="0" role="region" aria-label="Skill points by level"></div></div></div></div>'
             + ('<div class="win"><h2>Other ways to build it</h2><div class="in"><div class="cmp">' + "".join(cmp) + "</div></div></div>" if cmp else "")
             + f'<div class="gw-low"><div class="win"><h2>Why this way</h2><div class="in"><ol>{"".join("<li>" + md(x) + "</li>" for x in d["why"])}</ol></div></div>'
             f'<div class="win"><h2>Common mistakes</h2><div class="in"><ol>{"".join("<li>" + md(x) + "</li>" for x in d["mistakes"])}</ol></div></div></div>'
@@ -400,12 +400,12 @@ def build(name):
                 (f'<a href="/builds/{g["slug"]}/"><b>{E(g["name"])}</b><small>{E(g["blurb"])}</small><div class="go">Open the guide →</div></a>' if exists("builds", g["slug"])
                  else f'<div class="c"><b>{E(g["name"])}</b><small>{E(g["blurb"])}</small><div class="soon">Guide coming</div></div>') for g in d["next_guides"]) + "</div></div></div>" if d.get("next_guides") else "")
             + (f'<div class="win"><h2>3rd job at 70</h2><div class="in third"><span class="badge">Not out yet</span><div><b>{E(third["job"])}</b><div class="wtip">This guide stops at 70. It gets extended when Nexon releases 3rd job in Classic World.</div></div></div></div>' if third else "")
-            + f'<details class="all" id="all"><summary></summary>{allh}</details></div>'
+            + f'<details class="all" id="all"><summary aria-label="The whole guide, level by level"></summary>{allh}</details></div>'
             f'<script>const D={json.dumps(data).replace("</", "<\\/")};D.icon=id=>"/i/"+id+".png";D.skimg=id=>"/sk/"+id+".png";D.mm=id=>"{LIVE}minimap/"+id+".png";{JS}</script>'
             '')
     s = d["search"]
     text = W.page(s["title"], s["description"], d["slug"], [("Build guides", "/builds/"), (h["build"].split(":")[0], d["slug"])], body)
-    text = text.replace('<a href="/training/">Training guides</a><a href="/maps/" aria-current="page">Maps</a>', '<a href="/training/" aria-current="page">Training guides</a><a href="/maps/">Maps</a>')
+    text = text.replace('<a href="/maps/" aria-current="page">Maps</a>', '<a href="/maps/">Maps</a>').replace('<a href="/training/">Guides</a>', '<a href="/training/" aria-current="page">Guides</a>')
     text = text.replace('<div class="card">', '<div class="card wide">', 1)   # use the full width on desktop
     W.write(ROOT, d["slug"], text)
     return d["slug"], data

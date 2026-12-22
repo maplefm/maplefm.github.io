@@ -4,7 +4,7 @@
   var SEL = ".sitenav .sn-links,.playbar,.ptabs,.tabs,.chips,.seg,.tbox,.tbl,.scroll";
   function arrow(side, el) {
     var a = document.createElement("span");
-    a.className = "hsb hs" + side; a.setAttribute("role", "button"); a.setAttribute("aria-label", side === "l" ? "Scroll left" : "Scroll right");
+    a.className = "hsb hs" + side; a.setAttribute("aria-hidden", "true");   // a helper for the mouse and the finger; the keyboard scrolls the row by itself
     var i = document.createElement("i"); i.textContent = side === "l" ? "‹" : "›"; a.appendChild(i);
     a.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); el.scrollBy({ left: (side === "l" ? -1 : 1) * Math.max(140, el.clientWidth * 0.7), behavior: "smooth" }); });
     // with a mouse, resting on an arrow slides the row that way until the pointer leaves (owner, Dec 3 2026)

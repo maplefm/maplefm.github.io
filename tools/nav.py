@@ -6,7 +6,7 @@ LINKS = [("prices", "/", "Prices", "Prices"), ("market", "/market.html", "Player
          ("training", "/map.html", "Training and maps", "Training"), ("earn", "/contribute.html", "Earn by scanning", "Earn")]
 # each section's own row, on every page in it: quests with quests by level and crafting; training with maps and monsters
 SUB = {"quests": [("quests", "/quests.html", "Quest log"), ("qroute", "/quests/route/", "Quest route"), ("qlevels", "/quests/", "All quests"), ("crafting", "/crafting/", "Crafting")],
-       "training": [("training", "/map.html", "Where to train"), ("guides", "/training/", "Training guides"), ("maps", "/maps/", "Maps"), ("monsters", "/monsters/", "Monsters")]}
+       "training": [("training", "/map.html", "Where to train"), ("route", "/map.html#route", "Route finder"), ("maps", "/maps/", "Maps"), ("monsters", "/monsters/", "Monsters"), ("guides", "/training/", "Guides")]}
 # pages that belong under one of the top links: the item catalog and item pages live under Prices
 ALIAS = {"items": "prices", "shop": "market", "qroute": "quests", "qlevels": "quests", "crafting": "quests", "guides": "training", "maps": "training", "monsters": "training"}
 
