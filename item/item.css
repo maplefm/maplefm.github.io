@@ -63,6 +63,9 @@ main .card table small a:not([class]){color:var(--accent);font-weight:600}
 main .card table.rows tr{position:relative}
 main .card table.rows tr:hover td{background:var(--panel2,#f7f2ff)}
 main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{content:"";position:absolute;inset:0}
+/* Safari's engine: the first cell holds the tap area, not the row. See the note in world.css (SA-76, Dec 22 2026) */
+@supports (-webkit-hyphens:none){main .card table.rows tr{position:static}main .card table.rows td:first-child{position:relative}main .card table.rows.fitting td:first-child a:first-child::after{display:none}}
+@supports (-webkit-hyphens:none) and (width:1cqw){main .card:has(>table.rows),main .card :has(>table.rows){container-type:inline-size}main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{right:auto;width:100cqw}}
 main .card table.rows small a,main .card table.rows td:not(:first-child) a{position:relative;z-index:1}
 main .card table.rows td:first-child>a:first-child img{vertical-align:-6px;margin-right:4px}
 .backrow{display:flex;align-items:center;gap:8px;min-width:0;margin:4px 0 10px}
