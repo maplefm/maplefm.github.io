@@ -39,6 +39,21 @@ ok("a 25%+ price cut posts again", len(sent) == 2, len(sent))
 sent.clear()
 for k in range(6): run({"Blue Sauna Robe": [rd("seller%d" % k, 200000)]})
 ok("no item posts more than ITEM_CAP times a day", len(sent) == D.ITEM_CAP, len(sent))
+# 4. the day is an Eastern one: the limit starts again at midnight there, not at 7 PM (UTC's midnight), clock changes included
+import calendar
+real = time.time
+for name, late, midnight in (("winter", "2026-12-22T04:59:30", "2026-12-22T05:00:10"), ("summer", "2026-07-02T03:59:30", "2026-07-02T04:00:10"),
+                             ("the day clocks go forward", "2027-03-15T03:59:30", "2027-03-15T04:00:10"), ("the day clocks go back", "2026-11-02T04:59:30", "2026-11-02T05:00:10")):
+    at = lambda s: calendar.timegm(time.strptime(s, "%Y-%m-%dT%H:%M:%S")); sent.clear(); os.path.exists(state) and os.remove(state)
+    for h in range(6): time.time = lambda h=h: at(late) - (5 - h) * 3600; run({"Blue Sauna Robe": [rd("eve%d" % h, 200000)]})
+    n = len(sent); time.time = lambda: at(midnight); run({"Blue Sauna Robe": [rd("morning", 200000)]})
+    ok("the daily limit holds through 7 PM and starts again at midnight Eastern: " + name, n == D.ITEM_CAP and len(sent) == n + 1, (n, len(sent)))
+time.time = real
+# 5. the record behind the Mega Deals tab holds the whole day (it kept the last 400, about 7 hours in Windia)
+fp = os.path.join(tmp, "discord_dealfeed.json"); now = int(time.time())
+json.dump([{"t": now - 86400 * 2 + k * 100, "key": "k%d" % k, "item": "Made Up Item", "p": 1, "s": "x"} for k in range(1728)], open(fp, "w"))
+run({"Work Gloves": [rd("feedseller", 200000)]}); fd = json.load(open(fp))
+ok("every deal of the last 24 hours stays on record, older ones go", len([1 for x in fd if now - x["t"] <= 86400]) >= 865 and min(x["t"] for x in fd) >= now - D.FEED_KEEP - 5 and fd[-1]["s"] == "feedseller", (len(fd), now - fd[0]["t"]))
 st = json.load(open(state))
 ok("state keeps the repeat memory", "deals_last" in st and "deals_item" in st, sorted(st))
 print(fails and "%d failed" % fails or "all passed"); sys.exit(1 if fails else 0)

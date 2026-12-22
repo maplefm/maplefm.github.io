@@ -1169,6 +1169,7 @@ PING_CAP = 12   # Mega Deals pings one scanner's catches can trigger per day
 # reads, marked ping false, and never count toward the item or scanner caps.
 PING_FLIP_MIN = 10000
 ITEM_CAP = 3    # Mega Deals posts one item can get per day, all sellers together
+FEED_KEEP, FEED_MAX = 25 * 3600, 5000      # the deal record: a day and an hour; a busy day has about 1,300
 def who_caught(docs, d):
     """The scanner whose watcher saw this exact listing, for the Caught by field."""
     s, p = str(d.get("s") or "").lower(), int(d.get("p") or 0)
@@ -1256,7 +1257,7 @@ def job_deals(data_dir, summary_path, state_path):
     # quick_rolls answers for the board, which counts a scanner's sales over its own 7 days
     steady = {str(w.get("name") or "").lower() for w in (summ.get("who") or []) if isinstance(w, dict) and (w.get("stream") or w.get("club") or int(w.get("week") or 0) >= 50)}
     pinged = st.get("deals_by") or {}
-    day = time.strftime("%Y-%m-%d")
+    day = et_day(now)      # the daily limits are an Eastern day's (they were a UTC day's, so they started again at 7 PM Eastern)
     # the owner's partner is off the ladder (data/pay.json unpaid_tags) but scans for the club: trusted like the crew
     try: unpaid_tags = {str(t)[:4] for t in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "pay.json"))).get("unpaid_tags") or []}
     except Exception: unpaid_tags = set()
@@ -1408,9 +1409,12 @@ def job_deals(data_dir, summary_path, state_path):
         seen[key] = now
         last[f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}'] = [now, int(r.get("p") or 0)]
         per_item[ik] = per_item.get(ik, 0) + 1; pinged[pk] = pinged.get(pk, 0) + 1
-    save(feed_path, feed[-400:])
+    # the Mega Deals tab shows the last 24 hours (worker/src/index.js megaFeed), so the record keeps all of them. It kept
+    # the last 400, which in Windia was about 7 hours: 79 of the 172 deals posted in a day (Dec 22 2026)
+    save(feed_path, [x for x in feed if isinstance(x, dict) and now - int(x.get("t") or 0) <= FEED_KEEP][-FEED_MAX:])
     cutoff = now - 86400
     st["deals_seen"] = {k: v for k, v in seen.items() if v >= cutoff}
+    st.setdefault("deals_full", now)      # from here on the record above is whole (tools/dealcheck.py compares the two)
     st["deals_by"] = {k: v for k, v in pinged.items() if k.startswith(day)}
     st["deals_last"] = {k: v for k, v in last.items() if int(v[0]) >= cutoff}
     st["deals_item"] = {k: v for k, v in per_item.items() if k.startswith(day)}

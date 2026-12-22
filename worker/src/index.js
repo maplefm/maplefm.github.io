@@ -20,7 +20,8 @@
 import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memberWorlds } from "./worlds.js";
 import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
-import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
+import { fastPut, fastPulled, fastDocs, LASTW, etDay } from "./fast.js";
+import { dmSend } from "./dm.js";
 import { HOLD_S, WAIT_S, holdTable, holdDeals, heldUntil, isHeld, postTimes, markHeld } from "./hold.js";
 import { shownName } from "./names.js";
 import { rewardRoute } from "./rewards.js";
@@ -38,7 +39,7 @@ export default {
     // Reddit watch runs on its own trigger so it gets its own budget of outside requests
     if (ev.cron === REDDIT_CRON) { if (!REDDIT_ON) return; ctx.waitUntil(redditWatch(env).catch((e) => env.ACCOUNTS.put("reddit:err", String(e && e.stack || e).slice(0, 500)))); return; }
     // every 5 minutes: watchlist DMs; on the hourly run: the role sync too
-    ctx.waitUntil(notifyWatchers(env));
+    ctx.waitUntil(notifyWatchers(env).catch((e) => env.ACCOUNTS.put("dm:err", String(e && e.stack || e).slice(0, 300))));
     ctx.waitUntil(surpriseDMs(env).catch((e) => env.ACCOUNTS.put("sdm:err", String(e && e.stack || e).slice(0, 300))));
     ctx.waitUntil(watchdogAlert(env).catch(() => {}));
     ctx.waitUntil(dealFeedPublic(env).catch(() => {}));
@@ -1482,13 +1483,14 @@ async function snapPut(req, env) {
   const gz = await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
   if (gz.byteLength > 24e6) { await note({ error: "size", bytes: body.length, gz: gz.byteLength }); return json({ error: "size" }, 400); }
   await env.ACCOUNTS.put("snap:board" + w + ".gz", gz);
-  // Zenith's board is only for showing: shops, Seen in game and stat alerts stay Windia's
-  if (w) { await note({ ok: true, bytes: body.length }); return json({ ok: true, bytes: body.length, world: "Zenith" }); }
+  // Zenith's board is for showing and for its own members' stat alerts: shops and Seen in game stay Windia's
+  const alertsRun = (world) => runAlerts(env, sj, alertCtx(env), world).catch((e) => env.ACCOUNTS.put("alerts:err", String(e && e.stack || e).slice(0, 500)));
+  if (w) { await alertsRun("Zenith"); await note({ ok: true, bytes: body.length }); return json({ ok: true, bytes: body.length, world: "Zenith" }); }
   await env.ACCOUNTS.delete("snap:board").catch(() => {});
   // shops by owner for the shop pages, and "Seen in game" on market listings
   const shopsN = await snapShops(env, sj).catch((e) => "error " + (e && e.message || e));
   // stat alerts: new listings with read stats against members' alerts
-  await runAlerts(env, sj, alertCtx(env)).catch((e) => env.ACCOUNTS.put("alerts:err", String(e && e.stack || e).slice(0, 500)));
+  await alertsRun("Windia");
   await note({ ok: true, bytes: body.length, seen: shopsN });
   return json({ ok: true, bytes: body.length });
 }
@@ -2034,6 +2036,7 @@ async function summaryRows(env) {
 // that holds Mega Deals (Club or Mega Deals role, Ko-fi Mega Deals, admins). The board's Mega Deals tab reads it.
 // Read from the notifier's own record (data/discord_dealfeed.json in the private archive), so the tab shows exactly
 // what the channel got. Nothing for anyone else: 401 signed out, 403 without Mega Deals.
+const MEGA_ROWS = 400;
 export async function megaFeed(req, env, opts) {
   opts = opts || {};
   const H = { "Cache-Control": "private, no-store" };
@@ -2044,10 +2047,14 @@ export async function megaFeed(req, env, opts) {
   const zen = String(new URL(req.url).searchParams.get("world") || "").toLowerCase() === "zenith";
   const feed = opts.feed || await vaultJSON(env, "data/discord_dealfeed" + (zen ? "_zenith" : "") + ".json", 30).catch(() => null);
   const t = opts.now || now();
-  const deals = (Array.isArray(feed) ? feed : []).filter((x) => x && x.item && x.t && t - x.t <= 86400)
-    .sort((a, b) => b.t - a.t).slice(0, 400)
+  // A busy Windia day has about 1,300, most of them small ones Discord never pinged (ping false). Today's tab draws every
+  // row at once, which froze a slow phone for 3 seconds at that many, so it gets MEGA_ROWS: every deal posted to members
+  // first, then the newest small ones. ?all=1 is the whole day, for a page that draws them a part at a time.
+  const day = (Array.isArray(feed) ? feed : []).filter((x) => x && x.item && x.t && t - x.t <= 86400).sort((a, b) => b.t - a.t);
+  const all = new URL(req.url).searchParams.get("all") === "1", small = (x) => x.ping === false;
+  const deals = (all ? day.slice(0, 5000) : day.filter((x) => !small(x)).concat(day.filter(small)).slice(0, MEGA_ROWS).sort((a, b) => b.t - a.t))
     .map((x) => ({ t: x.t, item: x.item, s: x.s, p: x.p, q: x.q || 1, where: x.where || "", flip: x.flip || 0, off: x.off || 0, typ: x.typ || 0, roll: x.roll || "" }));
-  return json({ world: zen ? "Zenith" : "Windia", deals }, 200, H);
+  return json({ world: zen ? "Zenith" : "Windia", total: day.length, deals }, 200, H);
 }
 const HUNT = {};
 // Defaults agreed with the partner (Nov 30 2026): seen in the last hour (an older one has likely closed; this list only,
@@ -3910,9 +3917,8 @@ export async function surpriseDMs(env, opts) {
   const t = opts.now || now();
   const fresh = (Array.isArray(box) ? box : []).filter((x) => x && x.item && x.key && t - (x.t || 0) < 30 * 60);
   if (!fresh.length) return { sent: 0 };
-  const w = await worldIds(env).catch(() => null);
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
-  let cursor, sent = 0;
+  const w = await worldIds(env).catch(() => null), chans = {};
+  let cursor, sent = 0, stop = false;
   do {
     const page = await env.ACCOUNTS.list({ prefix: "settings:", cursor });
     for (const k of page.keys) {
@@ -3927,24 +3933,26 @@ export async function surpriseDMs(env, opts) {
       const worlds = memberWorlds(w, ((a && a.roles) || []).map(String));
       const hits = fresh.filter((x) => names.includes(String(x.item).toLowerCase()) && worlds.includes(x.world || "Windia"));
       if (!hits.length) continue;
-      const dayKey = "sdm-day:" + id + ":" + new Date(t * 1000).toISOString().slice(0, 10);
-      let n = Number(await env.ACCOUNTS.get(dayKey) || 0), dm = null;
+      const dayKey = "sdm-day:" + id + ":" + etDay(t * 1000);
+      const had = Number(await env.ACCOUNTS.get(dayKey) || 0); let n = had;
       for (const x of hits) {
         if (n >= 5) break;
         const seenKey = "sdm:" + id + ":" + x.key;
         if (await env.ACCOUNTS.get(seenKey)) continue;
-        if (!dm) { const c = await (await fetch(DISCORD + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null); dm = c && c.id; if (!dm) break; }
         const why = x.why === "above" ? "well above its usual price" : x.why === "record" ? "a new record" + (x.was ? " (the highest before was " + meso(x.was) + ")" : "") : "the first sale of it our scanners have seen";
         const emb = { title: (SUR_DM[x.why] || "Surprise sale") + ": " + shown(x.item).slice(0, 80), color: 0xf5c542, url: siteLink("sdm", x.world || "Windia", { item: x.item, s: x.s, p: x.p, sold: true }),
           description: "**" + shown(x.item).slice(0, 64) + "**" + (x.cw ? " (" + String(x.cw).slice(0, 40) + ")" : "") + (x.q > 1 ? " ×" + x.q : "") + " sold for **" + meso(x.p) + "** in " + (x.world || "Windia") + ", " + why + ".",
           fields: [{ name: "Seller", value: String(x.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(x.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(x.by || "?").slice(0, 24), inline: true }],
           footer: { text: "You star this item on maplefm.gg. Unstar it on the board to stop these." } };
-        const r = await fetch(DISCORD + "/channels/" + dm + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb], allowed_mentions: { parse: [] } }) });
-        if (r.status === 403) break;   // DMs closed
-        if (!r.ok) continue;
-        await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY }); n++; sent++;
+        const r = await dmSend(env, id, { embeds: [emb], allowed_mentions: { parse: [] } }, { key: seenKey, rest: true, chans, sleep: opts.sleep });
+        if (r.all) stop = true;
+        if (r.status === "closed" || r.status === "later") break;
+        if (r.status === "refused") continue;      // the next run tries again while the sale is fresh
+        await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY });
+        if (r.status === "sent") { n++; sent++; }
       }
-      await env.ACCOUNTS.put(dayKey, String(n), { expirationTtl: 2 * DAY });
+      if (n > had) await env.ACCOUNTS.put(dayKey, String(n), { expirationTtl: 2 * DAY });
+      if (stop) return { sent, stopped: "rate limited" };
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
@@ -3964,9 +3972,8 @@ export async function notifyWatchers(env, opts) {
     if (Array.isArray(feed)) feed.forEach((d) => { if (d && d.t >= t - 20 * 60 && d.item && d.sent) fresh.push(Object.assign({}, d, { world })); });
   }
   if (!fresh.length) return { sent: 0 };
-  const w = await worldIds(env).catch(() => null);
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
-  let cursor;
+  const w = await worldIds(env).catch(() => null), chans = {};
+  let cursor, stop = false;
   do {
     const page = await env.ACCOUNTS.list({ prefix: "settings:", cursor });
     for (const k of page.keys) {
@@ -3981,25 +3988,25 @@ export async function notifyWatchers(env, opts) {
       // their world: their Discord world role (Windia, Zenith or Both; none = Windia)
       const worlds = memberWorlds(w, ((a && a.roles) || []).map(String)), hits = starred.filter((d) => worlds.includes(d.world));
       if (!hits.length || !(await hasMega(a, env))) continue;
-      const dayKey = "dm-day:" + id + ":" + new Date(t * 1000).toISOString().slice(0, 10);
-      let sent = Number(await env.ACCOUNTS.get(dayKey) || 0);
-      let dm = null;
+      const dayKey = "dm-day:" + id + ":" + etDay(t * 1000), had = Number(await env.ACCOUNTS.get(dayKey) || 0);
+      let sent = had;
       for (const d of hits) {
         if (sent >= 10) break;
         const seenKey = "dm:" + id + ":" + (d.world === "Windia" ? "" : d.world + "|") + d.key;
         if (await env.ACCOUNTS.get(seenKey)) continue;
-        if (!dm) { const c = await (await fetch(DISCORD + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null); dm = c && c.id; if (!dm) break; }
         const emb = { title: "Watchlist deal: " + shown(d.item).slice(0, 80), color: 0x2ecc71,
           description: "**" + shown(d.item).slice(0, 64) + "** listed at **" + meso(d.p) + "**" + (d.q > 1 ? " each ×" + d.q : "") + " in " + d.world + "\n**+" + meso(d.flip) + "** to flip · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) + (d.roll ? " · " + d.roll : ""),
           fields: [{ name: "Seller", value: String(d.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }],
           url: siteLink("watch", d.world, { item: d.item, s: d.s, p: d.p, t: d.t }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
-        const r = await fetch(DISCORD + "/channels/" + dm + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) }).catch(() => ({ status: 0 }));
-        if (r.status === 403) break;   // DMs closed; try again another day
-        if (r.status >= 400 && r.status < 500) continue;   // refused: the next run tries again while the deal is fresh
+        const r = await dmSend(env, id, { embeds: [emb] }, { key: seenKey, rest: true, chans, sleep: opts.sleep });
+        if (r.all) stop = true;
+        if (r.status === "closed" || r.status === "later") break;      // closed: asked again tomorrow; later: the next run, while the deal is fresh
+        if (r.status === "refused") continue;                           // the next run tries again
         await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY });   // taken, or no clear answer: it may have arrived, so never twice
-        if (r.ok) { sent++; total++; }
+        if (r.status === "sent") { sent++; total++; }
       }
-      await env.ACCOUNTS.put(dayKey, String(sent), { expirationTtl: 2 * DAY });
+      if (sent > had) await env.ACCOUNTS.put(dayKey, String(sent), { expirationTtl: 2 * DAY });
+      if (stop) return { sent: total, stopped: "rate limited" };
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
@@ -4026,16 +4033,12 @@ async function alertsPut(req, env) {
   return json({ ok: true, alerts: out });
 }
 function alertCtx(env) {
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" }, chans = {};
+  const chans = {}; let w;
   return {
     hasMega: (acct) => hasMega(acct, env), meso,
+    worlds: async (acct) => { if (w === undefined) w = await worldIds(env).catch(() => null); return memberWorlds(w, ((acct && acct.roles) || []).map(String)); },
     base: async (item) => { const d = await itemdb(env); return (d[String(item).toLowerCase()] || {}).base || null; },
-    dm: async (id, emb) => {
-      if (!env.DISCORD_BOT_TOKEN) return 0;
-      if (!chans[id]) { const c = await (await fetch(DISCORD + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null); chans[id] = c && c.id; }
-      if (!chans[id]) return 403;
-      return (await fetch(DISCORD + "/channels/" + chans[id] + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) })).status;
-    },
+    dm: (id, emb, key) => dmSend(env, id, { embeds: [emb] }, { key, rest: true, chans }),
   };
 }
 

@@ -250,7 +250,7 @@ jobs:
       # Dec 22: a deal waited 6 minutes on average. Equipment is judged on the last board's lines, deals are looked for during
       # the pump's pass too, most passes read only new posts, and watchlist messages reach both worlds
       - name: "Mega Deals reach members soon, in both worlds, once each (planted faults)"
-        run: python3 tests/quick-deals.py && python3 tests/pump-fast.py && python3 tests/inbox-incremental.py && node tests/watch-dms.mjs
+        run: python3 tests/quick-deals.py && python3 tests/pump-fast.py && python3 tests/inbox-incremental.py && node tests/dm.mjs && node tests/watch-dms.mjs && node tests/stat-alert-dms.mjs && python3 tests/dealcheck.py
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
         run: python3 tests/bundle-misread.py
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"

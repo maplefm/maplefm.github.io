@@ -11,10 +11,17 @@ ok("a holder gets the deals, newest first", r.status === 200 && j.deals.length =
 ok("older than a day left out", !j.deals.some((d) => d.item === "Old"), j);
 ok("who caught it stays private", !("by" in j.deals[0]) && !("key" in j.deals[0]), j.deals[0]);
 ok("never cached in a shared cache", r.headers.get("Cache-Control") === "private, no-store");
-// every deal of the day shows, the small ones Discord never pinged included (owner, Dec 2 2026: 184 in a day, the tab cut off at 80)
-const many = Array.from({ length: 200 }, (_, k) => ({ t: NOW - 60 - k, key: "k" + k, item: "Item " + k, s: "S", p: 100, q: 1, where: "", flip: 500, off: 0.3, typ: 150, roll: "", by: "P", ping: false }));
+// every deal posted to members shows, however busy the day, then the small ones Discord never pinged (owner, Dec 2 2026: 184
+// in a day, the tab cut off at 80; Dec 22: 1,300 with 172 posted, the newest 400 only, so two in three posted ones were gone)
+const many = Array.from({ length: 1300 }, (_, k) => ({ t: NOW - 60 - k * 66, key: "k" + k, item: "Item " + k, s: "S", p: 100, q: 1, where: "", flip: 500, off: 0.3, typ: 150, roll: "", by: "P", ping: k % 8 ? false : undefined }));
 r = await megaFeed(req(), env, { acct: { kofiTotal: 1e9 }, feed: many, now: NOW }); j = await r.json();
-ok("all 200 of a day's deals show, unpinged ones too", j.deals.length === 200, j.deals.length);
+const posted = many.filter((x) => x.ping !== false).map((x) => x.item), got = j.deals.map((x) => x.item);
+ok("a busy day: every posted deal shows, the oldest too", posted.every((x) => got.includes(x)), [posted.length, got.length]);
+ok("then the newest small ones, 400 in all, newest first", got.length === 400 && got.includes("Item 1") && !got.includes("Item 1299") && j.deals.every((x, k, l) => !k || l[k - 1].t >= x.t), got.length);
+ok("and the answer says how many there were", j.total === 1300, j.total);
+r = await megaFeed(req("?all=1"), env, { acct: { kofiTotal: 1e9 }, feed: many, now: NOW }); j = await r.json(); ok("?all=1: the whole day", j.deals.length === 1300, j.deals.length);
+r = await megaFeed(req(), env, { acct: { kofiTotal: 1e9 }, feed: many.slice(0, 300), now: NOW }); j = await r.json(); ok("an ordinary day shows whole", j.deals.length === 300, j.deals.length);
+r = await megaFeed(req("?all=1"), env, { acct: { kofiTotal: 0, roles: ["r-other"] }, feed: many, now: NOW }); ok("?all=1 without Mega Deals: 403", r.status === 403, r.status);
 r = await megaFeed(req(), env, { acct: { kofiTotal: 0, roles: ["r-other"] }, feed, now: NOW });
 ok("no Mega Deals: 403", r.status === 403, r.status);
 r = await megaFeed(req(), env, { acct: { kofiTotal: 0, roles: ["r-mega"] }, feed, now: NOW });
