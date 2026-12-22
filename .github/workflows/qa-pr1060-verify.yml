@@ -35,7 +35,7 @@ jobs:
         run: |
           npm i -g playwright@1.48.2 >/dev/null
           npx -y playwright@1.48.2 install --with-deps webkit
-      - name: WebKit at 195 px (200% zoom): does the first load hang, on the PR and on main?
+      - name: WebKit at 195 px (200% zoom) - does the first load hang, on the PR and on main
         continue-on-error: true
         run: |
           for R in /tmp/site /tmp/main /tmp/site /tmp/main; do echo "=== $R"; cd $R
