@@ -89,6 +89,8 @@ jobs:
         run: python3 tests/qawatch.py
       - name: Private archive and its token are watched
         run: python3 tests/archive-watch.py
+      - name: Outside monitor hears only checked results, and its key goes nowhere else
+        run: python3 tests/heartbeat.py
       # Dec 22 2026 (owner rule): production runs without any AI service. Fails if an AI host, SDK, key, binding or
       # workflow step enters the site, server, scanners or jobs. The self-test plants one of each kind.
       - name: Nothing in production needs an AI service
@@ -623,6 +625,10 @@ jobs:
           git fetch -q --depth 1 origin b84a835e3528eb9427d09ef83ca04143853d19d9
           git worktree add -q "$RUNNER_TEMP/old" b84a835e3528eb9427d09ef83ca04143853d19d9
           OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/saved-tabs.mjs
+          # and beside the page that was live right before this one (PR 1068)
+          git fetch -q --depth 1 origin aac76543c28c21c906a169b1750f64da72385a1f
+          git worktree add -q "$RUNNER_TEMP/last" aac76543c28c21c906a169b1750f64da72385a1f
+          for c in oldtab olddevice oldserver oldcleared oldrace; do OLD_ROOT="$RUNNER_TEMP/last" node --experimental-sqlite tests/saved-tabs.mjs $c; done
       - name: No confirmed save is lost while the Worker is changed or put back (devices saving all the time)
         run: OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/deploy-saves.mjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)

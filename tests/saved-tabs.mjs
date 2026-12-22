@@ -89,8 +89,10 @@ const CASES = {
   async olddevice() {
     const rig = await rigOf(), so = { who: "member", root: OLD }, c1 = await browser(rig, {who: "member"}), c2 = await browser(rig, so), p = await open(c1); await start(rig, p); const old = await open(c2); await wait(PUSH);
     await untrade(p, A); await unsell(p, KN); await sell(p, KN, 9); await wait(PUSH); await trade(old, C); await sell(old, C, 1); await wait(PUSH);
-    const want = { trades: B, sell: C + " 5," + KN + " 9" }; ok("an old page elsewhere saves its old lists: the account stays as the new page left it", eq(await acct(rig), want), [await acct(rig), so.posts]);
-    await trade(p, "Dark Shadow"); await wait(PUSH); ok("and the new page's next save works", (await acct(rig)).trades === "Dark Shadow," + B, await acct(rig));
+    // the page before PR 1038 replaces the whole account and is refused. The one from PR 1038 on says which copy it started from and joins the two
+    const joins = /base: Number\(/.test(fs.readFileSync(path.join(OLD, "assets/board.js"), "utf8")), want = joins ? { trades: [B, C].sort().join(), sell: C + " 6," + KN + " 9" } : { trades: B, sell: C + " 5," + KN + " 9" };
+    ok(joins ? "an older page that joins lists: its new trade and its one more arrive, the removed trade stays removed, 9 sets stay 9" : "an old page elsewhere saves its old lists: the account stays as the new page left it", eq(await acct(rig), want), [await acct(rig), so.posts]);
+    await trade(p, "Dark Shadow"); await wait(PUSH); ok("and the new page's next save works", (await acct(rig)).trades === "Dark Shadow," + want.trades, await acct(rig));
     so.root = SITE; await again(old); await wait(PUSH); await again(p); const got = await acct(rig), l = got.trades.split(",");
     ok("the old device opens the new page: what it added while out of date arrives, the removed trade stays removed, 9 sets stay 9", l.includes(C) && l.includes("Dark Shadow") && !l.includes(A) && got.sell.includes(KN + " 9") && eq(await here(p), got) && eq(await here(old), got), [got, await here(p), await here(old), await left(old)]);
   },
