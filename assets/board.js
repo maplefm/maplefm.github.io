@@ -183,8 +183,9 @@
   // Each stack size that sells at its own price gets its own Sells for (crates: one at a time vs a stack of 11).
   // Backtest Dec 1 2026: within 10% of the next day's middle sale 80.7% (old typical 77.6%), worst 5% 22.5% (28.6%).
   var V2_LIVE = true;
-  // the price labels that say what a number rests on: asking prices and a doubted price (CF-029 parts 1 and 3, owner
-  // approved Dec 22 2026 with release conditions); ?labels=0 shows today's labels
+  // the price labels that say what a number rests on: asking prices, sales seen by our scanners, a doubted price, profit
+  // before fees (CF-029 parts 1 to 4; owner approved parts 1 and 3 on Dec 22 2026 and parts 2 and 4 in the v06 answers, each
+  // with release conditions); ?labels=0 shows today's labels
   var LABELFIX = true; try { if (/[?&]labels=0/.test(location.search)) LABELFIX = false; } catch (e) {}
   // a typical worked out from asking prices: no sales behind it, or (equipment) today's asks standing in for stale sales
   function askTyp(i) { return LABELFIX && !!i && (i.kind !== "sale" || (i.basis === "asknow" && !(i.v2 && i.v2.live))); }
@@ -5960,7 +5961,11 @@ function holdNote(seen, post, bits, t, open, rec) {
       // the three numbers (the owner OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
       // price under which it is a good buy. Items still on the old typical keep that one number.
       if (i.v2 && i.v2.live && i.typ) {
-        hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
+        // thin or old evidence says so on the label itself (CF-029 part 2, Dec 22 2026): a phone shows no tooltip, and
+        // "Sells for 150K" off 2 sales two days old read like a busy market's price. "seen sold": our scanners saw the
+        // listing go as sold, which is not a confirmed trade (owner, Dec 22 2026)
+        var thinS = i.basis === "old" || (i.typN || 0) <= 3, newestS = i.sales.reduce(function (m, x) { return Math.max(m, x.t); }, 0);
+        hstat(thinS && LABELFIX ? "Sells for · seen sold " + ((i.typN || 0) === 1 ? "once" : (i.typN || 0) + " times") + (newestS ? ", newest " + ago(newestS) : "") : "Sells for", i.typ, null, "Recent sales, the newest counting most. Sales are listings our scanners saw go as sold. " + full);
         if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
         if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals.");
       } else if (i.typ) hstat(askTyp(i) ? "Typical asking" : "Typical", i.typ, null, full);
@@ -6615,6 +6620,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   })();
   function renderAlert() {
     if (!DEALS_ON) { $("alert").hidden = true; return; }
+    if ($("alert-fee")) $("alert-fee").hidden = true;   // shown again below only beside a profit
     // A deal is a listing from the last 10 minutes you can flip for real money:
     // 1. profit = (typical less 5%, so the relist sells) minus their price, times how many are in the row; at least MINPROF;
     // 2. and at least 25% under typical, the Mega Deals line, so normal price swings on pricey items don't set it off;
@@ -6671,8 +6677,13 @@ function holdNote(seen, post, bits, t, open, rec) {
     // the title says what's actually in the list (Nov 29 2026): it used to promise "50K+ profit" while an NPC flip of
     // 2,160 sat under it, since NPC flips count from 1K whatever the minimum. Now the count, what kind, and the best one.
     var goods = hot.filter(function (r) { return !r.check; }), npcOnly = goods.length && goods.every(function (r) { return /^NPC/.test(r.why); }), best = goods.reduce(function (m0, r) { return Math.max(m0, r.profit); }, 0);
-    rich($("alert-count"), good ? "💰 " + good + (npcOnly ? (good === 1 ? " NPC flip" : " NPC flips") : (good === 1 ? " flip" : " flips")) + " ready · " + (good === 1 ? "+" : "best +") + M(best) + " profit" : "👀 Too good to be true? Double check these");
-    $("alert-count").title = "Listed in the last 10 minutes, biggest profit first. Profit assumes you relist " + FASTPCT + "% under typical.";
+    var flips = good ? "💰 " + good + (npcOnly ? (good === 1 ? " NPC flip" : " NPC flips") : (good === 1 ? " flip" : " flips")) + " ready" : "", prof = (good === 1 ? "+" : "best +") + M(best);
+    rich($("alert-count"), good ? (LABELFIX ? flips : flips + " · " + prof + " profit") : "👀 Too good to be true? Double check these");
+    // the profit and "est. profit before fees" (CF-029 part 4) are one piece of the headline: on a computer it follows the
+    // count on the same line, on a phone it has a line of its own, so neither the profit nor its qualifier is ever cut off
+    var afee = $("alert-fee");
+    if (afee) { afee.textContent = ""; afee.hidden = !(good && LABELFIX); if (good && LABELFIX) { afee.appendChild(el("span", "sep", "· ")); var ap = el("span"); rich(ap, prof + " est. profit before fees"); afee.appendChild(ap); } }
+    $("alert-count").title = "Listed in the last 10 minutes, biggest profit first. Profit assumes you relist " + FASTPCT + "% under typical." + (LABELFIX ? " Selling fees are not taken off." : "");
     var ul = $("alert-list"); ul.textContent = "";
     var ALERTN = window.matchMedia && matchMedia("(max-width: 640px)").matches ? 2 : 3;
     hot.slice(0, ALERTN).forEach(function (r) {
