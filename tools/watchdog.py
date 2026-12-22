@@ -117,6 +117,41 @@ def private_archive(read=0, path="/tmp/private_archive.json", now=None, hours=6)
     except Exception: return False, "the check of the private archive did not run", read
 
 
+def world_listings(world, pumping, path="/tmp/private_archive.json", now=None, hours=2):
+    """Is this world still getting listings? "Fresh prices" can't tell: Windia alone keeps it green. On Dec 22 2026 Zenith
+    stopped at 5:58 AM Eastern and nothing said so. 2 hours: from Nov 28 to Dec 22 that would have told 9 stops in Windia and
+    10 in Zenith, each of 4 hours or more, and no ordinary quiet spell. Only the main feed counts: a few rows from streams don't
+    make a world covered. The time is the scan report's own, made every half hour.
+    pumping: prices are being built. When they are not, "Fresh prices" is the alarm and an old report here is not a second one."""
+    now = now or NOW
+    try:
+        r = json.load(open(path)); s = r["scans"]
+        if now - r["at"] > 3600: return False, "the check of the scan feeds did not run"
+        if s is None: return True, "not read this time"          # for how long is watched by "Private archive"
+        if now - s["at"] > 3 * 3600: return (True, "not known while prices are stopped") if not pumping else (False, "the scan report is missing or over 3 hours old")
+        if world not in s["min"]: return False, "the stored scans could not be read"
+        m = s["min"][world]
+        if m is None or m >= hours * 60: return False, "the main scan feed has sent no %s shops for %s. Check that the scanners are on and signed in to %s" % (world, "over a week" if m is None else "%d hours" % (m / 60), world)
+        return True, "the main scan feed's newest shop was %d min old at the last report" % m
+    except Exception: return False, "the check of the scan feeds did not run"
+
+
+def price_data(get, now, pumping, base="https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"):
+    """Each world's public price file: readable, 100 items or more, and not left behind by the other world's. Both are
+    rebuilt every pass (longest gap Dec 21 to 22: 28 minutes). pumping: scans are being taken in ("Fresh prices" is green).
+    Both old while pumping: the board isn't being built, and only this can see it. Both old and not pumping: "Fresh prices"
+    is the alarm, so it isn't told twice. Returns (ok, detail, ms)."""
+    bad, said, ages, total = [], [], {}, 0
+    for world, name in (("Windia", "summary-public.json"), ("Zenith", "summary-zenith-public.json")):
+        st, body, ms = get(base + name + "?t=" + str(int(now))); total += ms or 0
+        try: d = json.loads(body); n, ages[world] = len(d["rows"]), (now - d["at"] / 1000) / 60
+        except Exception: bad.append("%s prices can't be read (status %s)" % (world, st)); continue
+        if n < 100: bad.append("%s has only %d items" % (world, n))
+        said.append("%s %d items, %.0f min old" % (world, n, ages[world]))
+    if pumping or (ages and min(ages.values()) < 45): bad += ["%s prices are %.0f min old" % (w, a) for w, a in ages.items() if a > 60]
+    return not bad, "; ".join(bad or said), total
+
+
 checks, repairs = [], []
 
 
@@ -352,12 +387,7 @@ except Exception:
 fresh = age is not None and age < 45
 check("Fresh prices", fresh, f"updated {age:.0f} min ago" if age is not None else f"no signature (status {st})", ms, None if fresh else "pump")
 
-st, body, ms = get("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json?t=" + str(int(NOW)))
-try:
-    n = len(json.loads(body).get("rows") or json.loads(body))
-except Exception:
-    n = 0
-check("Price data", n > 100, f"{n} items" if n else f"unreadable (status {st})", ms)
+check("Price data", *price_data(get, NOW, fresh))
 
 # 3b. Scanners: the pump's hourly health check (tools/health.py): a watcher that stops reading rooms, falls behind or
 # runs an old release
@@ -448,6 +478,8 @@ try: _read = json.load(open(OUT)).get("archive_read")
 except Exception: _read = 0
 _ok, _detail, archive_read = private_archive(_read)
 check("Private archive", _ok, _detail)
+# 4c4. Each world's listings by itself (Dec 22 2026)
+for _w in ("Windia", "Zenith"): check(_w + " listings", *world_listings(_w, fresh))
 
 # 4d. QA outcome watch (Cycle 8, tools/qawatch.py), REPORT ONLY: report-only steps that failed inside a green run, and
 # QA schedules that stopped starting. Kept under "qa", never in "failing", so it sends no DM and repairs nothing.
