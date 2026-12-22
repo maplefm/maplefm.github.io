@@ -1,7 +1,7 @@
 // Rows that scroll sideways show it: a soft fade and an arrow on each side that has more. Tap or click an arrow to
 // scroll, or swipe. Works for the menu, tab rows, chip rows and wide tables, including rows the page builds later.
 (function () {
-  var SEL = ".sitenav .sn-links,.playbar,.tabs,.chips,.seg,.tbox,.tbl,.scroll";
+  var SEL = ".sitenav .sn-links,.playbar,.ptabs,.tabs,.chips,.seg,.tbox,.tbl,.scroll";
   function arrow(side, el) {
     var a = document.createElement("span");
     a.className = "hsb hs" + side; a.setAttribute("role", "button"); a.setAttribute("aria-label", side === "l" ? "Scroll left" : "Scroll right");

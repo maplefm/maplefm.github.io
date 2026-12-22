@@ -151,7 +151,7 @@ a{color:var(--accent)} .top{display:flex;justify-content:space-between;align-ite
 h1{margin:0;font-size:1.625rem;line-height:1.15}.sub{color:var(--muted);font-weight:700;font-size:.90625rem;margin:2px 0 0}
 .sum{margin:12px 0 0;padding-left:20px;font-size:.90625rem}.sum li{margin:4px 0}
 .faq{margin:22px 0 0;border:1px solid var(--line2);border-radius:10px;padding:10px 14px;background:var(--panel2)}.faq summary{cursor:pointer;font-weight:800}.faq h3{font-size:1rem;margin:12px 0 2px}.faq p{margin:0}
-.ans{margin:12px 0 0;font-weight:600;line-height:1.45}.big{font-size:2rem;font-weight:900;margin:16px 0 0}.big small{font-size:.90625rem;color:var(--muted);font-weight:700;margin-left:8px}
+.ans{margin:12px 0 0;font-weight:600;line-height:1.45}.big{font-size:2rem;font-weight:900;margin:16px 0 0;display:flex;flex-wrap:wrap;align-items:center;column-gap:8px}.big .chg{margin-left:0}.big small{font-size:.90625rem;color:var(--muted);font-weight:700}
 .chg{display:inline-block;white-space:nowrap;font-size:.8125rem;font-weight:800;padding:2px 10px;border-radius:999px;margin-left:8px;vertical-align:middle}.chg.up{color:var(--up);background:rgba(18,137,95,.12)}.chg.down{color:var(--down);background:rgba(208,64,47,.12)}
 .note{color:var(--muted);font-size:.90625rem;margin:6px 0 0}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.grid div{background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:10px 12px}.grid b{display:block;font-size:1.25rem}.grid span{color:var(--muted);font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
@@ -884,7 +884,7 @@ def main():
         # Item A (Nov 19 2026): price and its days on the left, every grade's price in the middle, stats and how to get
         # it on the right. No grades: how to get it takes the middle.
         mid, right = (lad, eqh + guide) if lad else (guide, eqh)
-        cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
+        cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith price") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
 <script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=8" defer></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
