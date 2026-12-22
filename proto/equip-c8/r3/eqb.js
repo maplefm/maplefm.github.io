@@ -59,7 +59,10 @@
       // they were seen, so nothing here merges copies. The board already folds repeat sightings of one copy together.
       var left = x.SLOTS === undefined ? null : x.SLOTS;
       var c = { id: copies.length, kind: kind, u: l.u, t: l.t, stats: stats, left: left, ch: l.c || null, room: l.r ? String(l.r).replace(/^FM(\d)/, "FM $1") : null,
-        shop: l.sh || null, seller: l.s, fresh: l.st === "up", fake: !!l.fake };
+        shop: l.sh || null, seller: l.s, fresh: l.st === "up", fake: !!l.fake,
+        // the seller's in-game name, as the board shows it (owner Dec 22: listings show the IGN, never a shop title);
+        // a name the board flags as misread shows "name not read" rather than a wrong name
+        ign: typeof l.s === "string" && !/^\s*(\?+|unknown|none|null|undefined|-+|\u2013)\s*$/i.test(l.s) && !l.nu && !(l.stream && l.ns) ? l.s : null };
       c.P = pickP(stats);
       // partner scans are confirmed (owner Dec 22); the shared model needs exactly true
       var cf = l.who === "Partner" || l.who === "VioletScanner" ? true : undefined;
@@ -98,32 +101,27 @@
   // internal to Game Data); the tones are green, neutral, red, blue and grey only.
   var TONE = { green: "hi", neutral: "base", red: "lo", blue: "scr", grey: "unk" };
   var sgn = function (n) { return n > 0 ? "+" + n : n < 0 ? "\u2212" + Math.abs(n) : "0"; };
+  // every shown stat reads "value (difference from base)": clean "36 (+2)", scrolled "42 (+8)". Text and tone come only from
+  // the shared model's display() (equip-roll 5.2; finding P): clean copies green/neutral/red by roll; scrolled copies blue
+  // only where some scroll gain is certain, else neutral (red below base); grey for a confirmed odd scan. No breakdown,
+  // no "?" (owner Dec 22). A withheld (unconfirmed) reading is never drawn.
   function cell(o, P, small, named) {
     if (!o || o.value == null) return small ? "" : '<span class="b2-v b2-unk"><b>\u2014</b><i>not read</i></span>';
     if (o.cls === "invalid-input") return '<span class="b2-v b2-unk"><b>' + esc(o.value) + '</b><i>unreadable</i></span>';
-    var d = EquipRoll.display(o), tone = TONE[d.tone] || "unk", tag = "";
-    // outside what the item is expected to roll: shown as read, grey, the difference marked unconfirmed. Never hidden,
-    // never capped, never coloured as a real roll (owner section 4: no artificial limits)
-    if (d.withheld) return "";   // never drawn (the copy is normally held back before it gets here)
-    // a reading past the expected range reaches here only when confirmed (partner scan): grey, as read, its difference, no "?"
-    if (o.cls === "suspicious") { tone = "unk"; tag = o.vs_base != null && o.base_known ? sgn(o.vs_base) : ""; }
-    else if (!o.base_known) tone = "plain";
-    else if (d.roll) { tag = d.roll.text === "Base" ? "Base" : d.roll.text; if (d.scrolls) tag += ' <em class="b2-scrt">' + d.scrolls.text + " scr</em>"; }
-    else if (d.scrolls && !o.base) { tone = "scr"; tag = d.scrolls.text + " scr"; }   // a stat the item has none of: all from scrolls, said in words too
-    // scrolled, and how much came from scrolls can't be told: the actual stat only, no guessed breakdown (owner Dec 22)
-    else if (o.cls === "unknown-roll") { tone = "plain"; tag = ""; }
+    var d = EquipRoll.display(o);
+    if (d.withheld) return "";
+    var tone = !o.base_known ? "plain" : TONE[d.tone] || "plain";
+    var tag = !o.base_known || d.vs_base == null ? "" : d.vs_base === "0" ? "Base" : d.vs_base;
     var lab = small || named ? SN[o.stat] + " " : "";
     return '<span class="b2-v b2-' + tone + (small ? " b2-sm" : "") + '"><b>' + lab + o.value + '</b>' + (tag ? '<i>(' + tag + ')</i>' : "") + "</span>";
   }
   function sayCell(o) {
     if (!o || o.value == null) return "not read";
-    var nm = (SAY[o.stat] || SN[o.stat]) + " " + o.value;
-    if (o.cls === "suspicious") return nm + (o.vs_base ? ", " + Math.abs(o.vs_base) + (o.vs_base > 0 ? " above" : " below") + " base" : "") + ", outside the usual range, confirmed scan";
-    if (o.cls === "unknown-roll") return nm + ", scrolled";
-    return EquipRoll.display(o).say.replace(/^(\w+) /, function (m0, k) { return (SAY[k] || SN[k] || k) + " "; });
+    var d = EquipRoll.display(o);
+    if (d.withheld) return "";
+    // the row says slots left once, so the model's slots phrase is left off here
+    return String(d.say || (o.stat + " " + o.value)).replace(/, \d+ slots? left$/, "").replace(/^(\w+) /, function (m0, k) { return (SAY[k] || SN[k] || k) + " "; });
   }
-
-  // ---------- state: condition, chosen value, sort, filters. Sort is remembered on this device only
   function defaults(o) {
     var sort = "cheap"; try { sort = localStorage.getItem(LS_SORT) || "cheap"; } catch (e) {}
     return { pk: o.pk || null, cond: o.cond || "clean", sel: o.sel != null ? String(o.sel) : null, sort: sort === "recent" ? "recent" : "cheap", f: { mode: "min", v: null, max: null, left: null, sec: {}, fresh: 0, listed: false }, open: false, more: false, rowsAll: false };
@@ -205,6 +203,8 @@
     var img = m.rg ? '<img class="b2-ic" alt="" src="/i/' + m.rg.id + '.png">' : "";
     return '<div class="b2-hd">' + img + '<div><h2>' + esc(m.name) + '</h2><div class="b2-meta">' + esc(meta) + '</div><div class="b2-ref">' + ref + "</div></div></div>";
   }
+  // "5 slots left", said plainly; never "5/7" (owner Dec 22)
+  function slotsLeft(left) { return left == null ? "slots unknown" : left + (left === 1 ? " slot left" : " slots left"); }
   function seg(name, opts, cur, label) {
     return '<div class="b2-seg" role="radiogroup" aria-label="' + esc(label) + '">' + opts.map(function (o) { return '<button type="button" role="radio" data-' + name + '="' + o[0] + '" aria-checked="' + (o[0] === cur) + '"' + (o[0] === cur ? ' class="on"' : "") + ">" + o[1] + "</button>"; }).join("") + "</div>";
   }
@@ -215,9 +215,9 @@
     var th = '<div class="b2-tr b2-th" role="row"><span role="columnheader">' + (s.pk && s.pk !== "all" ? SN[s.pk] : m.multi ? (m.fam.length > 2 ? "Stat" : m.fam.map(function (k) { return SN[k]; }).join("/")) : SN[m.P]) + (SS.length ? " \u00b7 " + SS.map(function (k) { return SN[k]; }).join(" \u00b7 ") : "") + '</span><span role="columnheader">Lowest ask</span><span role="columnheader">Last sold</span><span role="columnheader">Listed</span></div>';
     var body = show.map(function (o) {
       var on = s.sel === o.k, c = o.c0, sec = SS.map(function (k) { return cell(c.sec[k], k, true); }).join("");
-      var left = s.cond !== "clean" ? '<span class="b2-left">' + (c.left == null ? "slots ?" : c.left + (m.slots ? "/" + m.slots : "") + " left") + "</span>" : "";
+      var left = s.cond !== "clean" ? '<span class="b2-left">' + slotsLeft(c.left) + "</span>" : "";
       var fk = o.asks.concat(o.sold).some(function (x) { return x.fake; }) ? '<i class="b2-fk" title="made-up example">\u25c7</i>' : "";
-      var say = sayCell(c.read) + (m.sec.length ? ", " + m.sec.map(function (k) { return sayCell(c.sec[k]); }).join(", ") : "") + (s.cond !== "clean" ? ", " + (c.left == null ? "slots unknown" : c.left + " slots left") : "") + ". Lowest ask " + (o.low ? spoken(o.low.u) : "none") + ", last sold " + (o.last ? spoken(o.last.u) : "none") + ", " + o.asks.length + " listed.";
+      var say = sayCell(c.read) + (m.sec.length ? ", " + m.sec.map(function (k) { return sayCell(c.sec[k]); }).join(", ") : "") + (s.cond !== "clean" ? ", " + slotsLeft(c.left) : "") + ". Lowest ask " + (o.low ? spoken(o.low.u) : "none") + ", last sold " + (o.last ? spoken(o.last.u) : "none") + ", " + o.asks.length + " listed.";
       var tr = '<div class="b2-tr' + (on ? " on" : "") + (o.asks.length ? "" : " none") + '" role="row" tabindex="0" data-row="' + esc(o.k) + '" aria-expanded="' + on + '" aria-label="' + esc(say) + '">' +
         '<span class="b2-stat" role="gridcell">' + fk + cell(c.read, m.P, false, m.multi && (!s.pk || s.pk === "all")) + sec + left + "</span>" +
         '<span class="b2-ask" role="gridcell">' + (o.low ? fmt(o.low.u) : "\u2014") + "</span>" +
@@ -270,16 +270,16 @@
   function shops(m, s, R, opt) {
     var L = listings(m, s, R), row = L.row, ls = L.ls, n = ls.length, cap = s.more ? n : 8;
     var title = row
-      ? '<div class="b2-for"><span class="b2-forl">Shops for</span>' + cell(row.c0.read, m.P, false, true) + m.sec.map(function (k) { return cell(row.c0.sec[k], k, true); }).join("") + '<span class="b2-cond">' + (s.cond === "clean" ? "clean" : row.c0.left == null ? "slots ?" : row.c0.left + (m.slots ? "/" + m.slots : "") + " left") + "</span>" + '<button type="button" class="b2-link b2-all" data-act="all">All listings</button>' + vsBase(m, s, R, row) + "</div>"
+      ? '<div class="b2-for"><span class="b2-forl">Shops for</span>' + cell(row.c0.read, m.P, false, true) + m.sec.map(function (k) { return cell(row.c0.sec[k], k, true); }).join("") + '<span class="b2-cond">' + (s.cond === "clean" ? "clean" : slotsLeft(row.c0.left)) + "</span>" + '<button type="button" class="b2-link b2-all" data-act="all">All listings</button>' + vsBase(m, s, R, row) + "</div>"
       : '<div class="b2-for"><span class="b2-forl">All listings</span><span class="b2-cond">' + (s.cond === "any" ? "any condition" : s.cond) + '</span><span class="b2-mut">Pick a value to narrow</span></div>';
     // per-copy differences only: stats every listing here shares are said once, in the title
     var vary = {}; if (!row) vary[m.P] = 1;
     m.sec.forEach(function (k) { var v = {}; ls.forEach(function (c) { v[c.sec[k] ? c.sec[k].value : "?"] = 1; }); if (Object.keys(v).length > 1) vary[k] = 1; });
     var showLeft = s.cond !== "clean" && (!row || ls.some(function (c) { return c.left !== ls[0].left; }));
     var items = ls.slice(0, cap).map(function (c) {
-      var a = avail(c), diff = Object.keys(vary).map(function (k) { return k !== m.P ? cell(c.sec[k], k, true) : c.read.value == null ? '<span class="b2-v b2-unk b2-sm"><b>' + (m.fam.length > 2 ? "Stat" : SN[m.P]) + ' \u2014</b></span>' : cell(c.read, k, !!row, m.multi); }).join("") + (showLeft ? '<span class="b2-left">' + (c.left == null ? "slots ?" : c.left + " left") + "</span>" : "");
+      var a = avail(c), diff = Object.keys(vary).map(function (k) { return k !== m.P ? cell(c.sec[k], k, true) : c.read.value == null ? '<span class="b2-v b2-unk b2-sm"><b>' + (m.fam.length > 2 ? "Stat" : SN[m.P]) + ' \u2014</b></span>' : cell(c.read, k, !!row, m.multi); }).join("") + (showLeft ? '<span class="b2-left">' + slotsLeft(c.left) + "</span>" : "");
       return '<li class="b2-shop"><span class="b2-pr">' + fmt(c.u) + (c.fake ? '<i class="b2-fk">\u25c7</i>' : "") + "</span>" +
-        '<span class="b2-wh"><b>' + where(c) + "</b>" + (c.shop ? '<small>' + esc(c.shop) + "</small>" : "") + (diff ? '<span class="b2-diff">' + diff + "</span>" : "") + "</span>" +
+        '<span class="b2-wh"><b>' + where(c) + "</b>" + (c.ign ? '<small class="b2-ign">' + esc(c.ign) + "</small>" : '<small class="b2-mut">name not read</small>') + (diff ? '<span class="b2-diff">' + diff + "</span>" : "") + "</span>" +
         '<span class="b2-av b2-av-' + a.k + '"><b>' + ago(c.t) + '</b><small>' + a.s + "</small></span></li>";
     }).join("");
     var more = n > cap ? '<button type="button" class="b2-more" data-act="more">Show ' + (n - cap) + " more</button>" : "";

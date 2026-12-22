@@ -126,3 +126,4 @@
 .b2-v em.b2-scrt { font-style: normal; color: var(--b-scr); }
 /* dark: the light purple accent needs dark text to reach 4.5:1 */
 :root[data-theme="dark"] .b2-seg button.on, :root[data-theme="dark"] .b2-done, :root[data-theme="dark"] .b2-fbtn b { color: #160c2e !important; }
+.b2-ign { font-weight: 600; }

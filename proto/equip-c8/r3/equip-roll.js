@@ -28,7 +28,7 @@
    `enhanced: true` is also set beside a roll class when scrolls certainly added to the stat.
  */
 (function (root) {
-  var VERSION = "equip-roll/5.1 2026-12-22";
+  var VERSION = "equip-roll/5.2 2026-12-22";
   var KNOWN = {VERIFIED: 1, VERIFIED_CLIENT_ONLY: 1};
   function band(b) { return b > 0 ? Math.min(Math.floor(b / 10) + 1, 5) : 0; }
   function isCount(x) { return typeof x === "number" && isFinite(x) && x >= 0 && Math.floor(x) === x; }
@@ -57,6 +57,7 @@
     if (left != null && !isCount(left)) { out.cls = "invalid-input"; out.notes.push("slots left is not a whole number of 0 or more: " + JSON.stringify(left)); return out; }
     if (left != null && slots != null && left > slots) { out.cls = "invalid-input"; out.notes.push("more slots left (" + left + ") than the item has (" + slots + ")"); return out; }
     if (v != null && !isCount(v)) { out.cls = "invalid-input"; out.notes.push("stat value is not a whole number of 0 or more: " + JSON.stringify(v)); return out; }
+    out.slots_left_read = left; out.slots_total = slots == null ? null : slots;
     if (left != null && slots != null) { out.used_slots = slots - left; out.condition = left === slots ? "clean" : "scrolled"; }
     else out.notes.push(slots == null ? "the item's slot count is unknown" : "slots left not read: condition unknown, never clean");
     if (v == null) { out.notes.push("not read"); return out; }
@@ -143,35 +144,30 @@
   function publishable(o) { return o.cls !== "invalid-input" && (o.cls !== "suspicious" || o.confirmed === true); }
   function display(o) {
     if (!publishable(o)) return {stat: o.stat, withheld: true, value: null, base: null, base_known: false, vs_base: null,
-                                  roll: null, scrolls: null, tone: null, unconfirmed: true, review: true, text: "", say: ""};
+                                  roll: null, scrolls: null, slots_left: null, slots_total: null, slots_text: null,
+                                  tone: null, unconfirmed: true, review: true, text: "", say: ""};
+    // Owner (Dec 22 2026, 7:41 PM ET): no roll/scroll breakdown for visitors. Show the stat, its difference from the
+    // base, and how many slots are left. The split stays inside split() for checks and review only.
     var d = {stat: o.stat, withheld: false, value: o.value, base: o.base_known ? o.base : null, base_known: !!o.base_known,
-             vs_base: o.vs_base == null ? null : sgn(o.vs_base), roll: null, scrolls: null, tone: "grey",
-             unconfirmed: false, review: !!o.review, text: o.cls === "suspicious" ? o.value + " (" + sgn(o.vs_base) + ")" : label(o), say: ""};
-    var r = o.roll && o.roll.exact != null ? o.roll.exact : null;
-    if (r != null && band(o.base) > 0) {
-      d.roll = {text: r === 0 ? "Base" : sgn(r), tone: r > 0 ? "green" : r < 0 ? "red" : "neutral"};
-      d.tone = d.roll.tone;
-    } else if (o.cls === "no-roll") d.tone = "neutral";
-    else if (o.cls === "enhanced") d.tone = "blue";
-    if (o.scrolls && o.scrolls.exact != null && o.scrolls.exact > 0) d.scrolls = {text: "+" + o.scrolls.exact, tone: "blue"};
-    // split unknown (several roll/scroll histories fit, or slots unread): the actual value only; the difference and
-    // the possible scroll range are not confirmed, so they are not published (owner rule, Dec 22 2026)
-    if (o.cls === "unknown-roll") { d.vs_base = null; d.scrolls = null; d.tone = "neutral"; d.split_unknown = true; d.text = String(o.value); }
-    d.unconfirmed = d.tone === "grey" && !(o.cls === "suspicious" && o.confirmed === true);
-    if (o.cls === "unknown-roll") { d.say = o.stat + " " + o.value; return d; }
-    // words for screen readers and colour-blind visitors
-    var w = [o.stat + " " + (o.value == null ? "not read" : o.value)];
-    if (o.cls === "invalid-input") w = [o.stat + " unreadable"];
-    else if (!o.base_known) { if (o.value != null) w.push("no verified base to compare"); }
-    else {
-      w.push("base " + o.base);
-      if (o.cls === "suspicious") w.push(sgn(o.vs_base) + " versus base, outside the usual range, confirmed scan");
-      else {
-        if (d.roll) w.push(r === 0 ? "natural roll at base" : "natural roll " + Math.abs(r) + (r > 0 ? " above" : " below") + " base");
-        if (d.scrolls) w.push("plus " + d.scrolls.text.slice(1) + " from scrolls");
-        if (o.cls === "unknown-roll") w.push(sgn(o.vs_base) + " versus base, split between roll and scrolls unknown");
-      }
-    }
+             vs_base: o.vs_base == null ? null : sgn(o.vs_base), roll: null, scrolls: null,
+             slots_left: o.slots_left_read == null ? null : o.slots_left_read, slots_total: o.slots_total == null ? null : o.slots_total,
+             slots_text: null, tone: "neutral", unconfirmed: false, review: !!o.review, text: "", say: ""};
+    if (d.slots_left != null) d.slots_text = d.slots_left + (d.slots_left === 1 ? " slot left" : " slots left");
+    if (o.cls === "invalid-input") { d.tone = "grey"; d.unconfirmed = true; d.text = "unreadable"; d.say = o.stat + " unreadable"; return d; }
+    if (o.value == null) { d.tone = "grey"; d.unconfirmed = true; d.text = "?"; d.say = o.stat + " not read"; return d; }
+    if (!o.base_known) { d.tone = "grey"; d.unconfirmed = true; d.text = String(o.value); d.say = o.stat + " " + o.value + ", no verified base to compare"; return d; }
+    var diff = o.vs_base, dt = diff === 0 ? "Base" : sgn(diff);
+    d.text = o.cls === "no-roll" && diff === 0 ? String(o.value) : o.value + " (" + dt + ")";
+    if (o.cls === "suspicious") d.tone = "grey";                       // only reaches here when confirmed (partner)
+    else if (o.condition === "clean" && o.roll && o.roll.exact != null && band(o.base) > 0)
+      d.tone = o.roll.exact > 0 ? "green" : o.roll.exact < 0 ? "red" : "neutral";   // a clean copy: the difference is its roll
+    else if (diff < 0) d.tone = "red";                                // scrolls never subtract: the roll is surely below base
+    else if (o.scrolls && (o.scrolls.exact != null ? o.scrolls.exact : o.scrolls.min) > 0) d.tone = "blue";  // some scroll gain is certain
+    else d.tone = "neutral";                                         // could be roll or scrolls: no claim either way
+    var w = [o.stat + " " + o.value, "base " + o.base];
+    if (o.cls === "suspicious") w.push(sgn(diff) + " versus base, outside the usual range, confirmed scan");
+    else w.push(diff === 0 ? "at base" : Math.abs(diff) + (diff > 0 ? " above" : " below") + " base");
+    if (d.slots_text) w.push(d.slots_text);
     d.say = w.join(", ");
     return d;
   }

@@ -112,12 +112,14 @@ const sorted = (a, f) => a.every((x, i) => i === 0 || f(a[i - 1], x) <= 0);
   ok("no question mark anywhere on the card", !anyQ);
   await p.close();
   // ---- clean vs scrolled: a confirmed history splits (natural green, scrolls blue); an unknown one is not invented
-  const SC = [{ s: "SynthK", u: 9e7, p: 9e7, q: 1, t: NOW - 3e6, c: 4, r: "FM3", st: "up", x: { ATT: 48, SLOTS: 5, UP: 2 } }, { s: "SynthU", u: 6e7, p: 6e7, q: 1, t: NOW - 3e6, c: 6, r: "FM3", st: "up", x: { ATT: 46, SLOTS: 5, UP: 2 } }];
-  p = await card(open, "Steel Slain", "desktop", { extra: SC, cond: "scrolled" });
-  const k48 = await rowOf(p, '#ip [data-row^="48"]');
-  ok("scrolled, history confirmed: '48 (+4 +10 scr)', natural part green, scroll part blue", /b2-hi/.test(k48.c) && k48.scr && /48\s*\(\+4 \+10 scr\)/.test(k48.t), k48.t.split("\n")[0]);
-  const k46 = await rowOf(p, '#ip [data-row^="46"]');
-  ok("scrolled, history unknown: the actual '46' and its slots only, no breakdown, no '?'", /b2-plain/.test(k46.c) && /^46\b/.test(k46.t) && !/\(/.test(k46.t.split("\n")[0]) && !/\?/.test(k46.t) && /5\/7 left/.test(k46.t), k46.t.split("\n")[0]);
+  const SC = [{ s: "SynthK", u: 9e7, p: 9e7, q: 1, t: NOW - 3e6, c: 4, r: "FM3", st: "up", x: { ATT: 42, SLOTS: 0, UP: 7 } }, { s: "SynthU", u: 6e7, p: 6e7, q: 1, t: NOW - 3e6, c: 6, r: "FM3", st: "up", x: { ATT: 37, SLOTS: 5, UP: 2 } }];
+  p = await card(open, "Steel Slain", "desktop", { extra: SC, cond: "scrolled", state: { rowsAll: true } });
+  // owner Dec 22: scrolled copies show the stat and its difference from base, blue, and slots left; never a breakdown
+  const k42 = await rowOf(p, '#ip [data-row^="42"]');
+  ok("scrolled, every slot used: '42 (+8)' in blue (scroll gain certain), '0 slots left', no breakdown, no '?'", /b2-scr/.test(k42.c) && !k42.scr && /^42\s*\(\+8\)/.test(k42.t) && !/scr\b|natural|\?/.test(k42.t) && /0 slots left/.test(k42.t), k42.t.replace(/\s+/g, " "));
+  const k37 = await rowOf(p, '#ip [data-row^="37"]');
+  ok("scrolled 37 with 5 left: '37 (+3)' neutral (a good roll or a scroll, can't tell), never green", /b2-base/.test(k37.c) && !/b2-hi/.test(k37.c) && /^37\s*\(\+3\)/.test(k37.t) && /5 slots left/.test(k37.t), k37.t.replace(/\s+/g, " "));
+  ok("never '5/7': slots are said in words", !/\d\/\d+ left/.test(await p.$eval("#ip", (e) => e.innerText)));
   await p.close();
   // ---- no artificial limits: Work Gloves 9 to 20 ATT all get their own row; an unconfirmed 25 is held for review, not shown
   const WG = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25].map((v, k) => ({ s: "SynthG" + k, u: 1e6 * (k + 1), p: 1e6 * (k + 1), q: 1, t: NOW - 3e6, c: 1 + k, r: "FM1", st: "up", x: { ATT: v, CRIT: 1, SLOTS: 0, UP: 5 } }));
@@ -126,7 +128,7 @@ const sorted = (a, f) => a.every((x, i) => i === 0 || f(a[i - 1], x) <= 0);
   ok("no cap: Work Gloves 9 through 20 ATT each have a row", [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].every((v) => wv.indexOf(v) >= 0), wv.filter((v) => v >= 9).sort((a, b) => a - b).join(","));
   const w25 = await p.$$eval("#ip .b2-tr[data-row] .b2-stat > .b2-v:first-of-type", (e) => e.filter((x) => /^(ATT )?25$/.test(x.querySelector("b").textContent)).map((x) => x.className + " " + x.innerText));
   const w14 = await p.$$eval("#ip .b2-tr[data-row] .b2-stat > .b2-v:first-of-type", (e) => e.filter((x) => /^(ATT )?14$/.test(x.querySelector("b").textContent)).map((x) => x.className + " " + x.innerText.replace(/\s+/g, " ")));
-  ok("gloves ATT is all from scrolls: blue and said in words, '14 (+14 scr)', never colour alone", w14.length >= 1 && w14.every((t) => /b2-scr/.test(t) && /14 \(\+14 scr\)/.test(t)), w14.join(" | "));
+  ok("gloves ATT is all from scrolls: blue with its sign, '14 (+14)', never colour alone", w14.length >= 1 && w14.every((t) => /b2-scr/.test(t) && /14 \(\+14\)/.test(t)), w14.join(" | "));
   const hdr = await p.$$eval("#ip .b2-th span", (e) => e.map((x) => x.textContent).join(" | "));
   ok("gloves: Crit is shown, W.DEF (hidden by Game Data) is not", /Crit/.test(hdr) && !/W\.DEF/.test(hdr), hdr);
   const gheld = await p.evaluate(() => window.EQB.current().held.map((h) => h.stats.ATT));
@@ -142,6 +144,8 @@ const sorted = (a, f) => a.every((x, i) => i === 0 || f(a[i - 1], x) <= 0);
   p = await card(open, "Steel Slain", "desktop", { extra: O, state: { sel: "35" } });
   const mo = await p.evaluate(async (O) => (await window.EQB.model("Steel Slain", { extra: O })).copies.filter((c) => c.seller === "SynthSellerA").map((c) => c.ch + "|" + c.stats.LUK), O);
   ok("finding O: both copies kept, each with its own shop and LUK", mo.length === 2 && mo.indexOf("3|1") >= 0 && mo.indexOf("5|3") >= 0, JSON.stringify(mo));
+  const shopTxt = await p.$eval("#ip", (e) => [...e.querySelectorAll(".b2-shop")].map((x) => x.innerText.replace(/\s+/g, " ")).join(" | "));
+  ok("each shop shows the seller's in-game name, never the shop's title (owner Dec 22)", /SynthSellerA/.test(shopTxt) && !/synthetic shop/.test(shopTxt), shopTxt.slice(0, 160));
   await p.close();
   // ---- multi-stat: Work Gloves rows never pool different crit; Emerald Earrings name the stat
   p = await card(open, "Work Gloves", "desktop", {});
