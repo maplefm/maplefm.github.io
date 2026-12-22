@@ -1,5 +1,5 @@
 {
- "at": 1797933736299,
+ "at": 1797940445174,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -43,16 +43,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 59602,
-   "room24": 59602,
-   "ch24": 59602,
-   "rows7": 133888,
-   "room7": 133888,
+   "rows24": 59887,
+   "room24": 59887,
+   "ch24": 59887,
+   "rows7": 134057,
+   "room7": 134057,
    "late7": 0,
    "chat24": 0,
-   "last": 1797933636,
+   "last": 1797940349,
    "ver": "",
-   "eq24": 23822,
+   "eq24": 23678,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -241,27 +241,18 @@
    "unread_rate24": null
   },
   "BWNBUTIHOAL": {
-   "rows24": 642,
-   "room24": 642,
-   "ch24": 642,
+   "rows24": 0,
+   "room24": 0,
+   "ch24": 0,
    "rows7": 642,
    "room7": 642,
    "late7": 0,
    "chat24": 0,
    "last": 1797850514,
    "ver": "2026.12.3.1",
-   "eq24": 255,
-   "equnread24": 221,
-   "equnread_items": {
-    "Work Gloves": 15,
-    "Blue Sauna Robe": 13,
-    "Sai": 12,
-    "Emerald Earrings": 12,
-    "Dark Cleave": 9,
-    "Steel Slain": 7,
-    "Dark Avenger": 6,
-    "Blue Arten": 5
-   },
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "equnread_elsewhere24": 0,
    "hover": {
     "nomatch": 1,
@@ -273,33 +264,28 @@
     "unread": 1,
     "day": "2026-12-21"
    },
-   "lag_median_min": 3.1,
-   "room_rate24": 1.0,
+   "lag_median_min": null,
+   "room_rate24": null,
    "room_rate7": 1.0,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 0.867
+   "unread_rate24": null
   }
  },
  "stream": {
-  "age_h": 0.2,
+  "age_h": 1.1,
   "service": "active",
   "watching": 10,
-  "live_classic": 35,
-  "shops_last_hour": 484
+  "live_classic": 34,
+  "shops_last_hour": 434
  },
  "unread": {
-  "eq24": 24077,
-  "equnread24": 221,
-  "rate24": 0.009,
+  "eq24": 23678,
+  "equnread24": 0,
+  "rate24": 0.0,
   "tools": {
-   "FM Watcher 2026.12.3.1": {
-    "eq24": 255,
-    "equnread24": 221,
-    "unread_rate24": 0.867
-   },
    "partner tool": {
-    "eq24": 23822,
+    "eq24": 23678,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -325,7 +311,7 @@
    "bad row: 7dae (p range)": 88126
   },
   "2026-12-22": {
-   "bad row: 7dae (p range)": 29711
+   "bad row: 7dae (p range)": 35573
   }
  },
  "rejects": {
@@ -340,7 +326,5 @@
    "simple: nothing kept: Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list)": 1
   }
  },
- "flags": [
-  "BWNBUTIHOAL: 87% of equipment rows came in with no stats read in the last 24 hours (221 of 255). Most: Work Gloves 15, Blue Sauna Robe 13, Sai 12, Emerald Earrings 12. Another scanner read 0 of them in full"
- ]
+ "flags": []
 }
