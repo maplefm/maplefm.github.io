@@ -7296,7 +7296,8 @@
     var m = /[#&]plog=([bs]),(\d+),(\d+),([^&]+)/.exec(location.hash); if (!m) return;
     var item = ""; try { item = decodeURIComponent(m[4]); } catch (e) { return; }
     setTimeout(function () {
-      if (ITEMSNEW) miLoad().then(function (M) { if (M) M.log(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); });
+      // on a slow connection the page is here before the item names are: wait for them rather than say there is no such item
+      if (ITEMSNEW) miLoad().then(function (M) { var k = 0; if (M) (function go() { if (!MIH.known(item) && k++ < 300) return setTimeout(go, 100); M.log(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); })(); });
       else try { pform(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); } catch (e) {}
       try { history.replaceState(null, "", location.pathname + "#positions"); } catch (e) {}
     }, 900);
