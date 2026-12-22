@@ -49,8 +49,10 @@ class Fake:
                 for i, c in enumerate(CHECKS):
                     if c in self.never: continue
                     done = self.polls >= self.delay
+                    concl = self.conclusions[c]
+                    if getattr(self, "cancel_once", False) and len(self.dispatched) > 1 and concl == "cancelled": concl = "success"
                     runs.append({"id": 100 + i, "name": c, "app": {"id": self.app}, "started_at": G.iso(t + 30),
-                                 "status": "completed" if done else "in_progress", "conclusion": self.conclusions[c] if done else None})
+                                 "status": "completed" if done else "in_progress", "conclusion": concl if done else None})
             return 200, {"check_runs": runs}
         if method == "PUT" and path.endswith("/merge"):
             if body.get("sha") != self.head: return 409, {"message": "Head branch was modified"}
@@ -78,8 +80,13 @@ for c in CHECKS:
     f = Fake(conclusions=dict({x: "success" for x in CHECKS}, **{c: "failure"})); rc, log = run(f)
     ok("%s failed: nothing merged, exit 1" % c, rc == 1 and f.merged is None and any(c + "=failure" in l for l in log), log)
 
-f = Fake(conclusions={"smoke": "success", "market": "cancelled", "stability": "success"}); rc, _ = run(f)
-ok("a cancelled check is not a pass", rc == 1 and f.merged is None)
+f = Fake(conclusions={"smoke": "success", "market": "cancelled", "stability": "success"}); rc, log = run(f)
+ok("a check cancelled every round is never a pass: out of rounds, nothing merged", rc == 2 and f.merged is None and len(f.dispatched) == 3, log)
+f = Fake(conclusions={"smoke": "success", "market": "cancelled", "stability": "success"}); f.cancel_once = True; rc, log = run(f)
+ok("a check cancelled once (its slot taken): the checks start again and the head merges only once all three passed",
+   rc == 0 and len(f.dispatched) == 2 and f.merged, log)
+f = Fake(conclusions={"smoke": "failure", "market": "cancelled", "stability": "success"}); rc, _ = run(f)
+ok("a failure next to a cancellation is a failure: nothing merged, exit 1", rc == 1 and f.merged is None and len(f.dispatched) == 1)
 f = Fake(conclusions={"smoke": "success", "market": "skipped", "stability": "success"}); rc, _ = run(f)
 ok("a skipped required check is not a pass", rc == 1 and f.merged is None)
 

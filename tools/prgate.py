@@ -16,7 +16,8 @@ Each round:
   2. Start the workflow on the PR's branch. If GitHub refuses the inputs (an older workflow file on that branch), start it
      once more without them.
   3. Wait for every required check run from GitHub Actions on the head commit, started after step 2. A check that
-     ends in anything but success ends the run: exit 1, nothing merged.
+     ends in anything but success ends the run: exit 1, nothing merged. Only when every one that did not pass was
+     cancelled (another run took its concurrency slot) are the checks started again in the next round.
   4. Merge with the head commit named (sha), so a push in between makes GitHub refuse instead of merging something
      untested. If main moved in the meantime, start the next round.
 Exit codes: 0 merged (or, with --dry-run, would merge), 1 a check failed or the PR closed, 2 timed out, out of rounds,
@@ -100,6 +101,11 @@ def gate(gh, pr, workflow, checks, inputs, wait_s, rounds, method, dry, now=time
             if st == 200:
                 got = latest_runs(cr.get("check_runs") or [], names, since)
                 bad = {n: r.get("conclusion") for n, r in got.items() if r.get("status") == "completed" and r.get("conclusion") != "success"}
+                if bad and set(bad.values()) == {"cancelled"}:
+                    # GitHub cancels a waiting job when another run takes its place in the same concurrency slot (thread 02,
+                    # Dec 22): not an answer about this head. Start the checks again next round; nothing merges on it.
+                    say("round %d: %s cancelled on %s (another run took its slot): starting the checks again" % (rnd, ", ".join(sorted(bad)), head[:10]))
+                    break
                 if bad:
                     say("checks failed on %s: %s. Nothing merged." % (head[:10], ", ".join("%s=%s" % kv for kv in sorted(bad.items()))))
                     return 1
@@ -107,6 +113,7 @@ def gate(gh, pr, workflow, checks, inputs, wait_s, rounds, method, dry, now=time
                     break
             if now() >= t_end:
                 say("timed out after %d min waiting for the checks on %s. Nothing merged." % (wait_s // 60, head[:10])); return 2
+        if bad: continue
         say("all required checks passed on %s" % head[:10])
         if dry: say("dry run: would merge PR %d at %s" % (pr, head[:10])); return 0
         st, m = gh.call("PUT", "pulls/%d/merge" % pr, {"merge_method": method, "sha": head})
