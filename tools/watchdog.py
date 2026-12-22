@@ -93,6 +93,15 @@ def accounts_backup(path="/tmp/accounts_backup.json", on=None, now=None):
     except Exception: return False, "the check of the account backups did not run"
 
 
+def private_archive(path="/tmp/private_archive.json", now=None):
+    """The private archive and its access token, as tools/archivewatch.py found them a moment ago. Silence is a failure."""
+    try:
+        r = json.load(open(path))
+        if (now or NOW) - r["at"] > 3600: return False, "the check of the private archive did not run"
+        return r["ok"] is True, str(r["detail"])
+    except Exception: return False, "the check of the private archive did not run"
+
+
 checks, repairs = [], []
 
 
@@ -408,6 +417,9 @@ if TOKEN:
 # 4c2. The accounts backup (Dec 22 2026): its own small step lists the backup's file names with the pump's key
 _ab = accounts_backup()
 if _ab: check("Accounts backup", *_ab)
+
+# 4c3. The private archive and its token (Dec 22 2026): price updates stop without them
+check("Private archive", *private_archive())
 
 # 4d. QA outcome watch (Cycle 8, tools/qawatch.py), REPORT ONLY: report-only steps that failed inside a green run, and
 # QA schedules that stopped starting. Kept under "qa", never in "failing", so it sends no DM and repairs nothing.
