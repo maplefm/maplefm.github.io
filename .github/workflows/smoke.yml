@@ -237,7 +237,7 @@ jobs:
       - name: One player, one rank row
         run: python3 tests/ranks-fold.py
       - name: Inbox state kept one file per scanner
-        run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py
+        run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py && node tests/upload-id-worker.mjs
       - name: "Scan vault sightings (nightly since Cycle 7): every row as sent, encrypted, completeness check"
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0

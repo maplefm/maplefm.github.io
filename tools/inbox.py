@@ -270,6 +270,9 @@ def payloads(rows, block, now):
       different complete uploads are both read, and one that is still missing a part is left for a later pass
       while the complete one is read now; the same bytes found twice are one upload;
     - an upload is "incomplete" (counted, as before) when some k of its (id, seq, n) has no post at all.
+    Since Cycle 8 the Worker also stamps each upload it makes with its own id, "u" (32 hex, worker/src/upload.js), on
+    every part: parts are grouped by (id, seq, u), so uploads that share a millisecond never meet in one group and the
+    steps above are needed only for posts without u (older Workers, and the watchers' own uploads).
     Each upload takes its name, version, key and arrival from the earliest post among its own parts, and is ordered by
     seq, then by that post. Its id for the sales ledger is seq and the CRC-32 of its bytes, so two uploads that share
     a key have different ids and a resend has the same one."""
@@ -294,7 +297,8 @@ def payloads(rows, block, now):
                 drop("bad signature"); continue             # a v3 post that doesn't verify against its own key is junk
         try: arr = int(datetime.datetime.fromisoformat(str(row[0]).replace("Z", "+00:00")).timestamp())   # when the server received it
         except Exception: arr = 0
-        g = groups.setdefault((sid, seq), {"reg": reg, "n": {}})
+        u = m.get("u") if isinstance(m.get("u"), str) and re.fullmatch(r"[0-9a-f]{32}", m["u"]) else None
+        g = groups.setdefault((sid, seq, u), {"reg": reg, "n": {}})
         if g["reg"] != reg:
             continue
         g["n"].setdefault(n, {}).setdefault(k, {}).setdefault(z, {
@@ -316,7 +320,7 @@ def payloads(rows, block, now):
             idx[d] += 1
 
     found = []
-    for (sid, seq), g in groups.items():
+    for (sid, seq, u), g in groups.items():
         for n, ks in g["n"].items():
             if len(ks) != n:
                 drop("incomplete upload"); continue
@@ -339,13 +343,14 @@ def payloads(rows, block, now):
                 if blob in seen: continue
                 seen.add(blob)
                 p = min((meta for _, meta in pick), key=lambda meta: meta["i"])
-                if isinstance(docs, list): found.append((seq, p["i"], sid, p, docs, blob))
+                if isinstance(docs, list): found.append((seq, p["i"], sid, p, docs, blob, u))
     out = []
-    for seq, _, sid, p, docs, blob in sorted(found, key=lambda x: (x[0], x[1])):
+    for seq, _, sid, p, docs, blob, u in sorted(found, key=lambda x: (x[0], x[1])):
         if p.get("raw_ver") == "simple.1": SIMPLE1_FIXED[0] += simple1_fix(docs); SIMPLE1_SIDS.add(sid)
         if str(p.get("raw_ver") or "").startswith("simple."): slots_fix(docs)
         # last: the upload's id for the sales ledger (tools/salesledger/hook.py): its seq and a CRC-32 of its bytes
-        out.append((sid, p["nm"], p["v"], docs, p["reg"], p["ver"], p.get("arr") or 0, seq << 32 | zlib.crc32(blob)))
+        # (with the Worker's own upload id u, its CRC is folded in, so two uploads with the same bytes stay two)
+        out.append((sid, p["nm"], p["v"], docs, p["reg"], p["ver"], p.get("arr") or 0, seq << 32 | zlib.crc32(blob + (u or "").encode())))
     return out
 
 

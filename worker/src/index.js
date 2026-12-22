@@ -23,6 +23,7 @@ import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
 import { holdTable, holdDeals, holdPosts, heldUntil, isHeld, itemOf, markHeld, mayHold } from "./hold.js";
 import { shownName } from "./names.js";
+import { nextUpload } from "./upload.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
 import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId, channelByName, chPost } from "./market.js";
@@ -978,11 +979,11 @@ async function inboxSimple(req, env) {
   const z = btoa(bin), parts = [];
   for (let i = 0; i < z.length; i += 24000) parts.push(z.slice(i, i + 24000));
   if (parts.length > 8) return json({ error: "too many items in one post, split it" }, 413);
-  const sid = SID, seq = Date.now();
+  const sid = SID, { seq, u } = nextUpload();          // u: this upload's own id on every part (worker/src/upload.js)
   const myHid = (await sha256hex("fm-inbox:" + sid)).slice(0, 16), shown = await shownName(b.source, myHid, sha256hex);
   const blocked = await blockedIds(env);
   for (let k = 0; k < parts.length; k++) {
-    const m = { v: 3, id: sid, nm: shown, ign: "", ver: "simple.2", seq, k, n: parts.length, z: parts[k],
+    const m = { v: 3, id: sid, nm: shown, ign: "", ver: "simple.2", seq, u, k, n: parts.length, z: parts[k],
       sig: await hmacHexKey(key, [sid, seq, k, parts.length, parts[k]].join("|")), reg: key };
     // what the post said about stats, for the admin feed (unsigned): items sent with a stats object, stat names not read, popups dropped as blank
     const sd = ["stats_sent:" + b.items.filter((it) => it && it.stats != null).length, shopX != null ? "xy:" + shopX + "," + shopY : "xy:" + (b.x === undefined ? "none" : typeof b.x)].concat(shopIgn.slice(0, 2).map((x) => "shop?" + x.slice(0, 18))).concat(blankStats ? ["stats_blank:" + blankStats] : [], ctl ? ["ctl:" + ctl] : [], [...new Set(notes.flatMap((x) => x.stats_ignored))].slice(0, 6).map((x) => "stat?" + String(x).slice(0, 18)));
@@ -1010,8 +1011,9 @@ async function liveDecode(rows) {
   for (const x of rows) {
     let m; try { m = JSON.parse(x.msg); } catch (e) { continue; }
     if (!m || typeof m !== "object") continue;
-    const g = groups.get(m.id + "|" + m.seq) || { ids: [], parts: {}, n: m.n || 1, m, t: x.t };
-    g.ids.push(x.id); g.parts[m.k || 0] = m.z; g.t = Math.max(g.t, x.t); groups.set(m.id + "|" + m.seq, g);
+    const gk = m.id + "|" + m.seq + "|" + (m.u || "");   // u: the upload's own id, where the Worker stamped one
+    const g = groups.get(gk) || { ids: [], parts: {}, n: m.n || 1, m, t: x.t };
+    g.ids.push(x.id); g.parts[m.k || 0] = m.z; g.t = Math.max(g.t, x.t); groups.set(gk, g);
   }
   const out = [];
   for (const g of groups.values()) {
