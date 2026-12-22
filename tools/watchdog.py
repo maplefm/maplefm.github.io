@@ -293,7 +293,7 @@ except Exception:
 # always shown and turn the check red at three, so a pattern of them is never missed.
 st, body, ms = get("https://api.maplefm.gg/public/beacons?m=15")
 try:
-    bj = json.loads(body); cr = bj.get("crash") or {}; bo = bj.get("boot") or {}; ers = bj.get("errs") or []
+    bj = json.loads(body); cr = bj.get("crash") or {}; bo = bj.get("boot") or {}; ers = [e for e in bj.get("errs") or [] if e.get("dev") not in ("save", "save-big")]
     unc = {k: v for k, v in cr.items() if k.endswith("-unconfirmed")}; con = {k: v for k, v in cr.items() if k not in unc}
     ncr = sum(con.values()); nun = sum(unc.values()); top = ers[0] if ers else None
     ok = ncr < 2 and nun < 3 and not (top and top.get("u", 0) >= 3)
@@ -301,6 +301,26 @@ try:
     check("Visitors' browsers", ok, det, ms)
 except Exception:
     check("Visitors' browsers", True, f"no beacon counts (status {st})", ms)
+
+# 2d2. Saves the server turned down, reported by the pages themselves (assets/api.js). Refused as too big (save-big) keeps
+# failing until somebody repairs it: one visitor is enough. A fault of the server's own (save) may pass: three visitors.
+# Judged by the server's totals, which are complete; its list of messages holds only the ten most common, so it only names
+# the save. The text never says whose or how many: this file's result can be read by anyone.
+# When the counts can't be read the answer is "unknown" (ok is None), not a pass, and twice in a row is a failure.
+st, body, ms = get("https://api.maplefm.gg/public/beacons?m=60")
+try:
+    bj = json.loads(body) if st == 200 else {}
+    if bj.get("error") or not isinstance(bj.get("jserr"), dict) or not isinstance(bj.get("errs"), list): raise ValueError("no counts")
+    big, oth = bj["jserr"].get("save-big", 0), bj["jserr"].get("save", 0)
+    names = sorted({str(e.get("msg")) for e in bj["errs"] if e.get("dev") in ("save", "save-big")})
+    if big and not any(n.startswith("413") for n in names): names.insert(0, "413, too big")
+    check("Saves refused", not big and oth < 3, "refused in the last hour: " + (", ".join(names) or "a fault of the server's own") if big or oth else "none refused in the last hour", ms)
+except Exception:
+    try: was = next((c for c in json.load(open(OUT)).get("checks", []) if c.get("name") == "Saves refused"), {})
+    except Exception: was = {}
+    twice = str(was.get("detail") or "").startswith("unknown")
+    check("Saves refused", not twice, "unknown: the counts couldn't be read" + (", twice in a row" if twice else ""), ms)
+    if not twice: checks[-1]["ok"] = None
 
 # 2e. The board in a real browser, as an iPhone and as a desktop: it loads, an item card opens, search answers, no
 # script errors, and the phone stays small (the Nov 2 crash: phones pulled the whole listing history)
@@ -516,14 +536,15 @@ if TOKEN:
         print("failed posts: could not look, " + type(e).__name__)
 
 # 5. Status, plus a short incident history so the Worker and the daily check-up can see what happened
-failing = sorted(c["name"] for c in checks if not c["ok"])
+failing = sorted(c["name"] for c in checks if c["ok"] is False)   # None: it couldn't be read this time, neither a pass nor a failure
 hist = old.get("history", [])
 if failing != old.get("failing", []) or repairs:
     hist.append({"at": int(NOW), "failing": failing, "repairs": repairs})
 beat = old.get("beat", 0)
 # Dec 15 2026: the status is published about once an hour even when nothing changed (it was every 6 hours). Without it
 # nobody outside this job could tell "ran and found nothing new" from "did not run" for up to 6 hours.
-changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or bool(posts_new) or (bool(posts) and not old.get("posts")) or NOW - beat > 55 * 60
+unread = lambda cs: sorted(str(c.get("name")) for c in cs if c.get("ok") is None)
+changed = failing != old.get("failing", []) or unread(checks) != unread(old.get("checks", [])) or bool(repairs) or bool(qa_loud) or bool(posts_new) or (bool(posts) and not old.get("posts")) or NOW - beat > 55 * 60
 out = {"at": int(NOW), "ok": not failing, "failing": failing, "checks": checks, "repairs": repairs, "history": hist[-60:],
        "beat": int(NOW) if changed else beat, "qa": qa, "posts": posts, "archive_read": int(archive_read)}
 json.dump(out, open(OUT, "w"), indent=1, ensure_ascii=False)
@@ -531,7 +552,7 @@ if changed:
     open("/tmp/wd_changed", "w").write("1")
 print(("OK" if not failing else "FAILING: " + ", ".join(failing)) + (" | repairs: " + "; ".join(r["what"] for r in repairs) if repairs else ""))
 for c in checks:
-    print(("  ok  " if c["ok"] else "  BAD ") + c["name"] + ": " + log_detail(c))
+    print(("  ok  " if c["ok"] else "  ??  " if c["ok"] is None else "  BAD ") + c["name"] + ": " + log_detail(c))
 for q in qa:    # report only: printed when new, changed or back, so the log is not the same note every 15 minutes
     if q.get("key") in qa_loud:
         print(("  qa ok  " if q.get("ok") else "  qa ??  " if q.get("ok") is None else "  QA (report only) ") + q.get("name", "") + ": " + str(q.get("detail") or ""))

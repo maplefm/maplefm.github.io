@@ -131,7 +131,7 @@ def gamefiles(get, now):
 
 def watchdog(get, now):
     d = get("watchdog.json"); checks = d.get("checks") if isinstance(d.get("checks"), list) else []
-    red = [str(c.get("name")) for c in checks if isinstance(c, dict) and not c.get("ok")]
+    red = [str(c.get("name")) for c in checks if isinstance(c, dict) and c.get("ok") is False]   # None: not read this time
     return _res(_ts(d.get("at")), {"checks": len(checks), "failing": red[:8]}, [_floor("checks the watchdog ran", len(checks), 20)],
                 ("the watchdog ran and reports: " + ", ".join(red[:5])) if red else None)
 
