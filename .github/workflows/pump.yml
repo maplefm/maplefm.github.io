@@ -112,7 +112,10 @@ jobs:
             git -C /tmp/main reset -q --hard origin/main
             T=/tmp/main/tools
             mkdir -p data
-            curl -sS -m 20 https://api.maplefm.gg/public/links -o /tmp/links.json || echo '{}' > /tmp/links.json
+            # linked scanners: the pump reads the list with its key; a failed read keeps this job's last good list, which
+            # lives in /tmp and goes with the job (never committed: the list joins accounts, characters and Twitch logins)
+            # with no list at all, the names the last pass published stand in, so the board and deal posts keep them
+            LINKS_OK=1; python3 $T/linksfetch.py /tmp/links.json /tmp/links-last.json data/inbox.json data/inbox-zenith.json || LINKS_OK=0
             # set-up scanners (Earn in mesos, Nov 30 2026): from pay.json meso.earners_from only they earn
             curl -sS -m 30 https://api.maplefm.gg/public/earners -o /tmp/earners.json || rm -f /tmp/earners.json
             python3 $T/inbox.py /tmp/inbox.json data/inbox_block.json data/inbox_state.json /tmp/links.json & reading=$!
@@ -122,7 +125,7 @@ jobs:
             if [ -s /tmp/inbox.json ] && ! cmp -s /tmp/inbox.json data/inbox.json; then cp /tmp/inbox.json data/inbox.json; fi
             # other worlds (Zenith) in their own file: no Windia price, deal or post reads it; the board's world switch does
             if [ -s /tmp/inbox-zenith.json ] && ! cmp -s /tmp/inbox-zenith.json data/inbox-zenith.json; then cp /tmp/inbox-zenith.json data/inbox-zenith.json; fi
-            if [ $(( n % 15 )) -eq 0 ]; then python3 $T/ranks.py data data/ranks.json /tmp/links.json || true; fi
+            if [ $(( n % 15 )) -eq 0 ] && [ "$LINKS_OK" = 1 ]; then python3 $T/ranks.py data data/ranks.json /tmp/links.json || true; fi
             # Club FM Discord: big sales every pass, rank changes every half hour (quiet when the secret is missing)
             # live posts are surprises only; the daily wrap (after 1 AM Eastern) carries the day's top sales and movers
             python3 $T/discord.py sales data data/discord_sales.json || true
@@ -138,7 +141,7 @@ jobs:
             save_deals
             if [ $(( n % 15 )) -eq 0 ]; then python3 $T/discord.py ranks data/ranks.json data/discord_ranks.json || true; fi
             # contributor credits for the Earn board, from the rules in tools/credits.py and the rate in data/pay.json
-            if [ $(( n % 15 )) -eq 0 ]; then curl -sS -m 20 https://api.maplefm.gg/public/kofi-income -o /tmp/kofi.json || echo '{}' > /tmp/kofi.json; EARNERS_JSON=/tmp/earners.json python3 -I $T/credits.py data data/credits.json /tmp/main/data/pay.json /tmp/main/data/itemdb.json /tmp/links.json data/credits_ledger.json /tmp/kofi.json || true; fi
+            if [ $(( n % 15 )) -eq 0 ] && [ "$LINKS_OK" = 1 ]; then curl -sS -m 20 https://api.maplefm.gg/public/kofi-income -o /tmp/kofi.json || echo '{}' > /tmp/kofi.json; EARNERS_JSON=/tmp/earners.json python3 -I $T/credits.py data data/credits.json /tmp/main/data/pay.json /tmp/main/data/itemdb.json /tmp/links.json data/credits_ledger.json /tmp/kofi.json || true; fi
             # the board's item list: the public copy is the one the item build keeps current
             git -C "$PUB" show origin/live:data/itemdb.json > /tmp/itemdb.json 2>/dev/null && [ -s /tmp/itemdb.json ] && ! cmp -s /tmp/itemdb.json data/itemdb.json && cp /tmp/itemdb.json data/itemdb.json || true
             # scanner health (room read rate, late rows, watcher version, dropped uploads) for the watchdog's alert
