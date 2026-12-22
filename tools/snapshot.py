@@ -56,6 +56,26 @@ def answer(route, req):
     if os.path.isfile(f): route.fulfill(status=200, content_type=ctype(f), body=open(f, "rb").read())
     else: route.fulfill(status=404, body="")
 
+# When Discord accepted each Mega Deal's post ("seller|item|price" to seconds, the feed's "sent"), so the page keeps a deal out of the public
+# files until 10 minutes after its post. No record: null, and the page then holds everything that could be a deal longest.
+def posted():
+    try: feed = json.load(open(os.path.join(LIVE, "data", "discord_dealfeed" + ("_zenith" if ALT else "") + ".json"), encoding="utf-8"))
+    except Exception: return None
+    if not isinstance(feed, list): return None
+    out = {}
+    for d in feed:
+        if not isinstance(d, dict) or not d.get("item") or not d.get("sent"): continue
+        k = "%s|%s|%s" % (str(d.get("s")).lower(), str(d["item"]).lower(), d.get("p"))
+        out[k] = max(out.get(k, 0), int(d["sent"]))
+    return out
+
+# when each listing first showed it could be a deal: the last build's "held" (assets/board.js fmHoldFirst). Read before this build writes
+# over it. Without it a listing seen again would start its wait again.
+def first():
+    try: h = json.load(open(OUT, encoding="utf-8")).get("held")
+    except Exception: return {}
+    return {k: v for k, v in h.items() if isinstance(v, (int, float))} if isinstance(h, dict) else {}
+
 with sync_playwright() as p:
     b = None
     for kw in ({"channel": "chrome"}, {}):
@@ -64,6 +84,7 @@ with sync_playwright() as p:
     if not b: sys.exit(1)
     pg = b.new_page()
     pg.route("**/*", answer)
+    pg.add_init_script("window.FM_POSTED=" + json.dumps(posted()) + ";window.FM_FIRST=" + json.dumps(first()))
     pg.goto(HOST + "index.html" + ("?w=zenith" if ALT else ""), wait_until="domcontentloaded")
     SKEY = "fm-summary-zenith" if ALT else "fm-summary"
     s = None
@@ -78,7 +99,9 @@ with sync_playwright() as p:
     # file, the card slices, the cheapest equips, the public prices, the hover nudges and the spellings never carry a
     # held deal's price or count (Dec 15 2026). 0: nothing was held, nothing was rebuilt. If the rebuild cannot be
     # made, no public file is written this pass (the previous ones stay), because a late board is better than a leak.
-    pub = None
+    pub, first_seen = None, None
+    try: first_seen = pg.evaluate("window.fmHoldFirst ? window.fmHoldFirst() : null")
+    except Exception as e: print("first scans", type(e).__name__)
     try:
         held = pg.evaluate("window.fmGoPublic ? window.fmGoPublic() : -2")
         if held and held > 0:
@@ -86,7 +109,8 @@ with sync_playwright() as p:
             if not pub: held = -3
     except Exception as e:
         print("public rebuild", e); held = -4
-    print("held back from the public board: %s" % held)
+    # this log is public, so it never says how many (a count is information about held deals too)
+    print("public board: %s" % ("built" if held is not None and held >= 0 else "NOT built, the previous public files stay (%s)" % held))
     PUBLIC_OK = held is not None and held >= 0
     # Zenith gets its own finished board too, so switching worlds on the site is as quick as Windia (speed plan, Nov 28 2026)
     try: snap = pg.evaluate("window.fmSnap ? window.fmSnap() : null") if PUBLIC_OK else None
@@ -106,10 +130,11 @@ with sync_playwright() as p:
     print("summary%s: %d items, %d scanners, %d bytes" % (" (" + WORLD + ")" if ALT else "", len(j.get("rows") or []), len(j.get("who") or []), len(s)))
     if ALT and j.get("world") != "Zenith":
         print("not a Zenith board, not saved"); sys.exit(1)
-    json.dump(j, open(OUT, "w", encoding="utf-8"), separators=(",", ":"))
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from vault import public_summary, private_summary
+    if first_seen is None: first_seen = first()
+    json.dump(dict(private_summary(j, jp if PUBLIC_OK else None), held=first_seen), open(OUT, "w", encoding="utf-8"), separators=(",", ":"))
     if ALT:
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        from vault import public_summary
         if PUBLIC_OK: json.dump(public_summary(jp), open(os.path.join(os.path.dirname(OUT) or ".", "summary-zenith-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
         key = os.environ.get("INBOX_PULL_KEY") or ""
         if snap and key:
@@ -124,8 +149,6 @@ with sync_playwright() as p:
             except Exception as e: print("Zenith card slices", e)
         sys.exit(0)
     # the public copy: prices only (tools/vault.py decides what stays for signed-in members)
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from vault import public_summary
     if PUBLIC_OK: json.dump(public_summary(jp), open(os.path.join(os.path.dirname(OUT) or ".", "summary-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
     # equips that need a hover, for FM Watcher's "hover these" nudge: item names and typical prices only
     hw = jp.get("hw") or []

@@ -26,6 +26,9 @@ env:
   SALES_LEDGER_CACHE: /tmp/ledger-cache
   SALES_LEDGER_SALT: derive
   SALES_LEDGER_PASS_SECONDS: "20"
+  # most passes read only the posts that are new since the last one, and all 15 days every 3 hours (tools/inbox.py, Dec 22 2026:
+  # reading everything took over 3 minutes of every pass, and no deal went out meanwhile). Rollback: remove this line.
+  INBOX_INCREMENTAL: "1"
 concurrency:
   group: pump
   cancel-in-progress: false
@@ -54,7 +57,47 @@ jobs:
           git clone -q --depth 5 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
           end=$(( $(date +%s) + 330*60 ))
           n=0; lastsig=""; lastwd=0; lastjob=0; lastcov=$(date +%s)
+          # The quick deal check: deals from the Worker's fast lane go to #mega-deals right away, in both worlds. It runs
+          # every 15 seconds between passes, while the inbox is read, and between a pass's long steps (Dec 22 2026: it used
+          # to wait for the whole pass, about 5 minutes). Never beside a board build: that rewrites the prices it reads.
+          quick_deals() { (
+            cd /tmp/arch
+            curl -sS -m 10 -H "Authorization: Bearer ${INBOX_PULL_KEY}" https://api.maplefm.gg/inbox/fast -o /tmp/fast.json || echo '[]' > /tmp/fast.json
+            if [ -s /tmp/fast.json ] && [ "$(head -c 2 /tmp/fast.json)" != "[]" ]; then
+              FAST_DOCS=/tmp/fast.json FAST_LINKS=/tmp/links.json python3 $T/discord.py deals data data/summary.json data/discord_deals.json || true
+            fi
+            # Zenith's fast lane (Nov 29 2026): the same check on Zenith's fast rows, its own board and record of
+            # posted deals, then the new Mega Deals go to the Worker to post at once (tools/zflush.py). Anything not
+            # posted stays in the outbox for the Worker's 5-minute pass.
+            curl -sS -m 10 -H "Authorization: Bearer ${INBOX_PULL_KEY}" "https://api.maplefm.gg/inbox/fast?world=zenith" -o /tmp/fastz.json || echo '[]' > /tmp/fastz.json
+            if [ -s /tmp/fastz.json ] && [ "$(head -c 2 /tmp/fastz.json)" != "[]" ] && [ -s data/summary-zenith.json ]; then
+              FAST_DOCS=/tmp/fastz.json FAST_LINKS=/tmp/links.json DISCORD_WORLD=Zenith DISCORD_OUTBOX=data/discord_zenith_out.json python3 $T/discord.py deals data data/summary-zenith.json data/discord_deals_zenith.json || true
+              python3 $T/zflush.py data/discord_zenith_out.json || true
+            fi
+            save_deals
+          ) || true; }
+          # What was posted, and the members' deal list, saved at once: the next pass starts from the archive's copy and must
+          # not post them again, and the Worker reads the list there (a small deal's 10 minutes count on it arriving
+          # within two minutes, TAB_LAG in tools/discord.py). Only these files, put on top of the newest archive without
+          # touching this checkout, whose other files may be half written. A push that loses a race tries again, and a
+          # save that failed is tried again by the next check. No other job writes these files.
+          save_deals() { (
+            cd /tmp/arch; set +e
+            git diff --quiet origin/live -- data/discord_deals.json data/discord_dealfeed.json data/discord_dealfeed_zenith.json data/discord_deals_zenith.json data/discord_zenith_out.json && exit 0
+            export GIT_INDEX_FILE=/tmp/deals.index
+            for i in 1 2 3; do
+              git fetch -q origin live && rm -f $GIT_INDEX_FILE && git read-tree origin/live || { sleep 3; continue; }
+              for f in discord_deals discord_dealfeed discord_dealfeed_zenith discord_deals_zenith discord_zenith_out; do
+                [ -s data/$f.json ] && git update-index --add --cacheinfo "100644,$(git hash-object -w data/$f.json),data/$f.json"
+              done
+              tree=$(git write-tree) || continue
+              [ "$tree" = "$(git rev-parse 'origin/live^{tree}')" ] && break
+              git push -q origin "$(git commit-tree "$tree" -p origin/live -m "Pump: fast deals"):refs/heads/live" && break
+              sleep 2
+            done
+          ) || true; }
           while [ $(date +%s) -lt $end ]; do
+            began=$(date +%s)
             cd /tmp/arch
             git fetch -q origin live && git reset -q --hard origin/live
             if [ -f /tmp/r2-status.json ]; then mv /tmp/r2-status.json data/r2-status.json; fi
@@ -65,7 +108,10 @@ jobs:
             curl -sS -m 20 https://api.maplefm.gg/public/links -o /tmp/links.json || echo '{}' > /tmp/links.json
             # set-up scanners (Earn in mesos, Nov 30 2026): from pay.json meso.earners_from only they earn
             curl -sS -m 30 https://api.maplefm.gg/public/earners -o /tmp/earners.json || rm -f /tmp/earners.json
-            python3 $T/inbox.py /tmp/inbox.json data/inbox_block.json data/inbox_state.json /tmp/links.json || true
+            python3 $T/inbox.py /tmp/inbox.json data/inbox_block.json data/inbox_state.json /tmp/links.json & reading=$!
+            # it writes only its own record and files in /tmp, so deals can be checked on the last board meanwhile
+            w=0; while kill -0 $reading 2>/dev/null; do sleep 1; w=$(( w + 1 )); if [ $(( w % 15 )) -eq 0 ]; then quick_deals; fi; done
+            wait $reading || true
             if [ -s /tmp/inbox.json ] && ! cmp -s /tmp/inbox.json data/inbox.json; then cp /tmp/inbox.json data/inbox.json; fi
             # other worlds (Zenith) in their own file: no Windia price, deal or post reads it; the board's world switch does
             if [ -s /tmp/inbox-zenith.json ] && ! cmp -s /tmp/inbox-zenith.json data/inbox-zenith.json; then cp /tmp/inbox-zenith.json data/inbox-zenith.json; fi
@@ -80,6 +126,7 @@ jobs:
             if [ $(( n % 15 )) -eq 0 ]; then DISCORD_WORLD=Zenith DISCORD_OUTBOX=data/discord_zenith_out.json python3 $T/discord.py wrap data data/discord_wrap_zenith.json || true; fi
             DISCORD_WORLD=Zenith DISCORD_OUTBOX=data/discord_zenith_out.json python3 $T/discord.py deals data data/summary-zenith.json data/discord_deals_zenith.json || true
             [ -f $T/zflush.py ] && python3 $T/zflush.py data/discord_zenith_out.json || true   # Zenith Mega Deals at once, not on the Worker's 5-minute tick
+            save_deals
             if [ $(( n % 15 )) -eq 0 ]; then python3 $T/discord.py ranks data/ranks.json data/discord_ranks.json || true; fi
             # the grouped deals post every 3 hours, the market close after 1 AM and the weekly card on Sunday at 6 PM, all Eastern. Each does nothing until
             # data/messages.json on main switches it on, and stops at the next pass when it is switched off.
@@ -111,11 +158,13 @@ jobs:
             git add -A data
             # the finished price board, built by the page itself (the full copy stays private, a price-only copy goes public)
             if ! git diff --cached --quiet || [ $(( n % 15 )) -eq 0 ]; then timeout 300 python3 $T/snapshot.py /tmp/main . data/summary.json || true; git add -A data; git add -f data/hoverwanted.json 2>/dev/null || true; fi
+            quick_deals
             # shadow week for the new pricing: both numbers logged and scored against the next day's sales (private)
             if [ $(( n % 15 )) -eq 0 ]; then python3 $T/pricev2log.py data/summary.json data/pricev2-log.json data/pricev2-report.json || true; git add -A data; fi
             # Zenith's own prices: the same board run on Zenith's scans alone, when they change (tools/snapshot.py)
             zsig=$(sha1sum data/inbox-zenith.json 2>/dev/null | cut -c1-12)
             if [ -n "$zsig" ] && { [ "$zsig" != "$lastz" ] || [ $(( n % 15 )) -eq 0 ]; }; then SNAP_WORLD=zenith timeout 180 python3 $T/snapshot.py /tmp/main . data/summary-zenith.json && lastz="$zsig"; git add -A data; fi
+            quick_deals
             # price integrity, REPORT ONLY (owner OK Dec 19 2026, Cycle 5): every 15 passes, each world's board checked against
             # the last checked board, its public copy and the raw scans. It writes private reports in the archive
             # (data/integrity-*.json, never copied to the public branch, never posted) and changes no price or listing.
@@ -152,13 +201,15 @@ jobs:
             python3 $T/lifetime.py data data/lifetime.json data/lifetime-public.json /tmp/main/data/lifetime-seed.json || true; git add -A data
             if ! git diff --cached --quiet; then
               git commit -q -m "Pump: inbox, ranks and board"
-              for i in 1 2 3 4 5; do git pull --rebase --autostash -q origin live && git push -q origin HEAD:live && break; sleep 7; done
+              # -X theirs: where save_deals already pushed an earlier copy of a deal file, this pass's newer one stands
+              for i in 1 2 3 4 5; do git pull --rebase --autostash -X theirs -q origin live && git push -q origin HEAD:live && break; sleep 7; done
             fi
             # Cloudflare R2 copy, week 1 of the move: every archive data file also goes to R2 (changed ones only), nothing
             # reads it yet; every 15 passes data/r2-status.json records the file-by-file comparison (tools/r2copy.py)
             # (the record is written outside the checkout and committed by the next pass: written into data/ here, after
             # this pass's commit, the next pass's reset wiped it, so it never updated after the first run; Dec 2 2026)
             timeout 300 python3 $T/r2copy.py . $( [ $(( n % 15 )) -eq 0 ] && echo /tmp/r2-status.json ) || true
+            quick_deals
             # public copy: prices only, ranks, the earn board, icons, and a stamp that says the listings changed
             cd "$PUB"
             git reset -q --hard origin/live
@@ -181,6 +232,7 @@ jobs:
               git commit -q -m "Live pump: prices and ranks"
               for i in 1 2 3 4 5; do git pull --rebase --autostash -q origin live && git push -q origin HEAD:live && break; sleep 7; done
             fi
+            quick_deals
             n=$(( n + 1 ))
             # GitHub runs the watchdog's 15-minute cron only every few hours and the Worker's dispatch needs a token
             # it doesn't have, so the pump (always running) starts the watchdog hourly and the coverage map every 2 hours
@@ -189,26 +241,11 @@ jobs:
             if [ $(( now - lastcov )) -ge 7200 ]; then gh workflow run covmap.yml --ref main -R "$GITHUB_REPOSITORY" && lastcov=$now || true; fi
             # the market close just after midnight Eastern and the Monday search check, on time (tools/jobstart.py)
             if [ $(( now - lastjob )) -ge 600 ]; then python3 /tmp/main/tools/jobstart.py "$GITHUB_REPOSITORY" || true; lastjob=$now; fi
-            # between passes: every 15 seconds, deals from the Worker's fast lane go to #mega-deals right away
-            for q in 1 2 3 4 5 6; do
-              sleep 15
-              cd /tmp/arch
-              curl -sS -m 10 -H "Authorization: Bearer ${INBOX_PULL_KEY}" https://api.maplefm.gg/inbox/fast -o /tmp/fast.json || echo '[]' > /tmp/fast.json
-              if [ -s /tmp/fast.json ] && [ "$(head -c 2 /tmp/fast.json)" != "[]" ]; then
-                FAST_DOCS=/tmp/fast.json FAST_LINKS=/tmp/links.json python3 $T/discord.py deals data data/summary.json data/discord_deals.json || true
-              fi
-              # Zenith's fast lane (Nov 29 2026): the same check on Zenith's fast rows, its own board and record of
-              # posted deals, then the new Mega Deals go to the Worker to post at once (tools/zflush.py). Anything not
-              # posted stays in the outbox for the Worker's 5-minute pass.
-              curl -sS -m 10 -H "Authorization: Bearer ${INBOX_PULL_KEY}" "https://api.maplefm.gg/inbox/fast?world=zenith" -o /tmp/fastz.json || echo '[]' > /tmp/fastz.json
-              if [ -s /tmp/fastz.json ] && [ "$(head -c 2 /tmp/fastz.json)" != "[]" ] && [ -s data/summary-zenith.json ]; then
-                FAST_DOCS=/tmp/fastz.json FAST_LINKS=/tmp/links.json DISCORD_WORLD=Zenith DISCORD_OUTBOX=data/discord_zenith_out.json python3 $T/discord.py deals data data/summary-zenith.json data/discord_deals_zenith.json || true
-                python3 $T/zflush.py data/discord_zenith_out.json || true
-              fi
-              if ! git diff --quiet -- data/discord_deals.json data/discord_dealfeed.json data/discord_deals_zenith.json data/discord_zenith_out.json 2>/dev/null; then
-                git add data/discord_deals.json data/discord_dealfeed.json data/discord_deals_zenith.json data/discord_zenith_out.json 2>/dev/null
-                git commit -q -m "Pump: fast deals" && for i in 1 2 3; do git pull --rebase --autostash -q origin live && git push -q origin HEAD:live && break; sleep 3; done
-              fi
+            # between passes: every 15 seconds. A pass that took less time checks longer instead of starting the next one
+            # early, so the archive (one commit a pass) doesn't grow faster than it did
+            q=0
+            while [ $q -lt 6 ] || [ $(( $(date +%s) - began )) -lt 345 ]; do
+              q=$(( q + 1 )); sleep 15; quick_deals
             done
           done
       - name: Start the next run

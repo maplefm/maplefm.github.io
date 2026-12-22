@@ -3,8 +3,25 @@ Worker's fast rows, hand the outbox's new Mega Deals to the Worker to post at on
 pull key). Every entry from the last 10 minutes is sent each time; the Worker posts each once, so a missed call or
 a rate limit just means the next call (or the Worker's 5-minute pass) posts it.
     python3 tools/zflush.py data/discord_zenith_out.json
+The Worker answers with the posts Discord accepted and when ("sent"). Those times go into the deal feed beside the outbox
+(discord_dealfeed_zenith.json): a deal's 10 minutes start there, not when it was queued.
 Never prints the key. Exits 0 whatever happens: the pump carries on."""
 import json, os, sys, time, urllib.request
+
+def stamp(path, sent):
+    """the accepted posts' times into the deal feed, matched by the outbox entry's id"""
+    if not isinstance(sent, dict) or not sent: return 0
+    fp = os.path.join(os.path.dirname(path) or ".", "discord_dealfeed_zenith.json")
+    try: feed = json.load(open(fp, encoding="utf-8"))
+    except Exception: return 0
+    n = 0
+    for d in feed if isinstance(feed, list) else []:
+        at = sent.get(str(d.get("oid"))) if isinstance(d, dict) and d.get("oid") and not d.get("sent") else None
+        if isinstance(at, (int, float)) and at > 1.7e9: d["sent"] = int(at); n += 1
+    if n:
+        with open(fp + ".tmp", "w", encoding="utf-8") as f: json.dump(feed, f, separators=(",", ":"))
+        os.replace(fp + ".tmp", fp)
+    return n
 
 def main(path, url="https://api.maplefm.gg/inbox/zflush"):
     key = os.environ.get("INBOX_PULL_KEY") or ""
@@ -12,12 +29,16 @@ def main(path, url="https://api.maplefm.gg/inbox/zflush"):
     try: box = json.load(open(path))
     except Exception: return "no outbox"
     now = time.time()
-    new = [e for e in box if isinstance(e, dict) and e.get("kind") == "mega_deals" and now - (e.get("t") or 0) < 600] if isinstance(box, list) else []
+    new = [e for e in box if isinstance(e, dict) and e.get("kind") == "mega_deals" and now - (e.get("t") or 0) < 900] if isinstance(box, list) else []
     if not new: return "nothing new"
     req = urllib.request.Request(url, data=json.dumps({"box": new[-12:]}).encode(), method="POST",
                                  headers={"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "clubfm-pump"})
     try:
-        with urllib.request.urlopen(req, timeout=40) as r: return r.read().decode()[:300]
+        with urllib.request.urlopen(req, timeout=40) as r: out = r.read().decode()
+        try: ans = json.loads(out)
+        except Exception: ans = {}
+        n = stamp(path, ans.pop("sent", None)) if isinstance(ans, dict) else 0
+        return "%s, %d times noted" % (json.dumps(ans)[:300], n)
     except Exception as e: return "flush failed: " + type(e).__name__
 
 if __name__ == "__main__":

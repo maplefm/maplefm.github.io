@@ -3,6 +3,7 @@
 //   1. a fresh listing far under what the item sells for (a misread): never the pick, on the board or the card, and the
 //      card's list says why;
 //   2. one shop with two prices up: the card used to keep whichever arrived first; both now show the shop's cheaper one;
+//      (66,000, not 60,000, since Dec 22 2026: at 23% under it is now held as a possible deal, as in 5);
 //   3. a stack: the card shows what the stack costs and the price each beside it;
 //   4. a live update arriving on a server-built board: it used to put an older, cheaper listing back as Cheapest now
 //      on the board while the card kept the fresh one. Both keep the fresh one.
@@ -20,7 +21,7 @@ const row = (i, s, p, o) => Object.assign({ s, i, p, q: 1, t: T - 120, _o: 0, r:
 const rows = [
   row(ORE, "FxStack", 40000, { q: 10, t: T - 20 * 60 }), row(ORE, "FxOne", 5000, { t: T - 20 * 60 }), 
   row(FLOOR, "FxA", 300000, { x: { WDEF: 28, SLOTS: 7, UP: 0 } }), row(FLOOR, "FxB", 310000, { x: { WDEF: 28, SLOTS: 7, UP: 0 } }), row(FLOOR, "FxC", 450000, { x: { WDEF: 28, SLOTS: 7, UP: 0 } }),
-  row(TWO, "FxTwo", 88888), row(TWO, "FxOther", 77777), row(TWO, "FxTwo", 60000),
+  row(TWO, "FxTwo", 88888), row(TWO, "FxOther", 77777), row(TWO, "FxTwo", 66000),
   row(HELD, "FxS1", 500000, { x: { WDEF: 54, SLOTS: 7, UP: 0 } }), row(HELD, "FxS2", 520000, { x: { WDEF: 54, SLOTS: 7, UP: 0 } }), row(HELD, "FxS3", 510000, { x: { WDEF: 54, SLOTS: 7, UP: 0 } }), row(HELD, "FxDeal", 300000, { t: T - 60, x: { WDEF: 54, SLOTS: 7, UP: 0 } }),
   row(LATE, "FxNow", 410000, { t: T - 5 * 60, x: { WDEF: 130, SLOTS: 7, UP: 0 } }), row(LATE, "FxThen", 400000, { t: T - 4 * 3600, x: { WDEF: 130, SLOTS: 7, UP: 0 } }),
 ];
@@ -44,9 +45,9 @@ const card = async (p, n) => { await p.evaluate((n) => { location.hash = "#item=
   const ore = await card(p, ORE), two = await card(p, TWO), late0 = await card(p, LATE);
   if (process.argv[2] === "print") console.log(JSON.stringify({ ore, two, late0 }, null, 1));
   ok("3. a stack: the card shows what the stack costs and the price each, both labelled", ore.num === "40K" && ore.each === "4,000 each" && /stack of 10/.test(ore.label || ""), ore.label + " = " + ore.num + " / " + ore.each);
-  ok("2. one shop with two prices: the board picks the shop's cheaper one", two.bestS === "FxTwo" && two.bestU === 60000, two.bestS + " " + two.bestU);
-  ok("2. the card shows the same", two.num === "60K", two.label + " = " + two.num);
-  ok("2. Where to buy lists that shop once, at its cheaper price", two.rows.filter((r) => /FxTwo/.test(r)).length === 1 && /60K/.test(two.rows.find((r) => /FxTwo/.test(r)) || ""), two.rows.join(" || ").slice(0, 200));
+  ok("2. one shop with two prices: the board picks the shop's cheaper one", two.bestS === "FxTwo" && two.bestU === 66000, two.bestS + " " + two.bestU);
+  ok("2. the card shows the same", two.num === "66K", two.label + " = " + two.num);
+  ok("2. Where to buy lists that shop once, at its cheaper price", two.rows.filter((r) => /FxTwo/.test(r)).length === 1 && /66K/.test(two.rows.find((r) => /FxTwo/.test(r)) || ""), two.rows.join(" || ").slice(0, 200));
   ok("2. no note here: nothing is under a floor", two.note === null, two.note);
   ok("4. before the update: fresh first, the 5 minute old 410K, on both", late0.bestS === "FxNow" && late0.num === "410K", late0.bestS + " / " + late0.num);
   // 4. the same board as a server-built one, then a live update

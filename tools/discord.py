@@ -91,7 +91,7 @@ def board_link(kind, item, seller=None, price=None, sold=False, t=None):
 def item_link(kind, item):
     return f"{SITE}/item/{item_slug(item)}/?w={wl()}&ref={ref(kind)}"
 
-def outbox(kind, embeds, thread):
+def outbox(kind, embeds, thread, until=0):
     global LAST
     p = os.environ.get("DISCORD_OUTBOX")
     if not p:
@@ -100,14 +100,17 @@ def outbox(kind, embeds, thread):
     box = load(p, [])
     if not isinstance(box, list): box = []
     now = time.time()
-    box.append({"id": f"{int(now * 1000)}-{len(box)}", "t": int(now), "kind": kind, "embeds": (embeds or [])[:10], "thread": thread or ""})
+    e = {"id": f"{int(now * 1000)}-{len(box)}", "t": int(now), "kind": kind, "embeds": (embeds or [])[:10], "thread": thread or ""}
+    if until: e["until"] = int(until)         # the Worker drops it unposted after this
+    box.append(e)
     save(p, box[-60:])
-    LAST = {"status": "queued"}         # the Worker posts it: queued is not delivered
+    LAST = {"status": "queued", "id": e["id"]}         # the Worker posts it: queued is not delivered
     return True
 
 # What the last webhook post came to (Dec 14 2026). status is "delivered" (Discord answered with the message),
 # "failed" (Discord refused it, or there is nowhere to send it) or "uncertain" (no clear answer: it may or may not
-# have arrived). It never holds the webhook address.
+# have arrived), or "queued" (in another world's outbox: the Worker posts it and tools/zflush.py brings back when). It
+# never holds the webhook address.
 LAST = {}
 
 def landed(ok):
@@ -126,13 +129,13 @@ def _delivered(raw):
     except Exception: m = {}
     LAST = {"status": "delivered", "id": str(m.get("id") or ""), "channel": str(m.get("channel_id") or ""), "at": str(m.get("timestamp") or "")}
 
-def post(kind, content=None, embeds=None, thread=None, once=False):
+def post(kind, content=None, embeds=None, thread=None, once=False, until=0):
     """A webhook post. After an unclear answer (a timeout, a dropped connection) it is never sent again: it may have
     arrived. once=True also gives up when the connection never opened. thread names the post when the webhook's channel is a forum (#mega-deals is one from Nov 29
     2026: each deal its own post, members reply inside it); a text channel refuses a thread name, so the post is sent
     again without one."""
     global LAST
-    if WORLD: return outbox(kind, embeds, thread)
+    if WORLD: return outbox(kind, embeds, thread, until)
     url = hooks().get(kind)
     if not url:
         LAST = {"status": "failed", "code": "no_destination"}
@@ -157,7 +160,10 @@ def post(kind, content=None, embeds=None, thread=None, once=False):
             LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}
             print("discord", kind, e.code, msg); return False
         except Exception as e:
-            LAST = {"status": "failed" if _unsent(e) and not once else "uncertain", "code": type(e).__name__}
+            # nobody answered the door: it can't have arrived, so sending it again is safe. A site note sent once keeps the
+            # careful answer (a person looks at it); a deal (until) is tried again while members still have their head start
+            shut = _unsent(e) and (not once or bool(until))
+            LAST = {"status": "failed" if shut else "uncertain", "code": type(e).__name__}
             print("discord", kind, type(e).__name__)
             if LAST["status"] == "uncertain": return False
             time.sleep(2)
@@ -1282,6 +1288,46 @@ def line_held(it, d):
     return bool(best and best[1] >= 3 and best[0] > 0 and float(d.get("typ") or 0) > 1.5 * best[0])
 
 
+def quick_rolls(it, rows, sold, now):
+    """Equipment deals the board hasn't been rebuilt for yet (Dec 22 2026). The board prices each copy's own line and
+    lists the deals on it (rd), but only when it is rebuilt, so an equipment deal reached members 6 minutes after its scan
+    on average. This holds a new listing against the same lines, saved with the last board (hl: price, slots left, scrolls
+    passed, stats), and gives back entries in rd's shape for the same checks. It answers only when there is no doubt: an
+    exact read by the partner or a checked FM Watcher read, slots and passed scrolls read, and every stat that can tell
+    this item's lines apart (hb, with its base) equal to exactly one line. Anything else waits for the board, as before.
+    rows: this item's fresh open shop rows as (scanner, row, exact)."""
+    base, out = it.get("hb"), []
+    if not isinstance(base, dict): return out
+    typ = float(it.get("typ") or 0)
+    for who, r, exact in rows:
+        x, u, t = r.get("x"), int(r.get("p") or 0), int(r.get("t") or 0)
+        if not exact or not isinstance(x, dict) or int(r.get("q") or 1) != 1 or u <= 0 or not 0 <= now - t <= DEAL_WIN: continue
+        if not isinstance(x.get("SLOTS"), int) or not isinstance(x.get("UP"), int) or "g" in x or x.get("_dropped"): continue
+        if not x.get("_ok") and not x["SLOTS"] and not x["UP"] and not any(x.get(k) for k in x if k not in ("SLOTS", "UP") and not str(k).startswith("_")): continue   # an unread popup, not a ruined copy (inbox.py blank_slots)
+        if u < typ * 0.08: continue                                      # the board's own floor (floorOf): a misread price
+        s = str(r.get("s") or "").lower()
+        if not s or s == str(who).lower() or sold.get((s, r.get("i"), u), 0) >= t - 60: continue
+        # a stat with no line in the popup is 0 where the item doesn't come with it, and a missed read where it does
+        if any(not isinstance(x.get(k, None if b else 0), int) for k, b in base.items()): continue
+        fit = [e for e in it.get("hl") or [] if len(e) > 4 and e[1] == x["SLOTS"] and e[2] == x["UP"]
+               and all(x.get(k, 0) == (e[3] or {}).get(k, b) for k, b in base.items())]
+        if len(fit) != 1: continue
+        price, left, up, _, m = fit[0]
+        out.append({"s": r.get("s"), "p": u, "q": 1, "g": m.get("g"), "slots": left, "up": up, "line": m.get("k"), "typ": price, "n": m.get("n"),
+                    "who": m.get("who"), "grade": m.get("grade"), "by": who, "t": t, "r": r.get("r"), "c": r.get("c"), "quick": 1})
+    return out
+
+
+# When a deal's 10 minutes start (owner, Dec 22 2026: from the successful post). Every entry in the deal feed gets "sent",
+# the moment members had it, only once that is certain: Discord's own answer in Windia, the Worker's receipt in the other
+# worlds (tools/zflush.py). The hold (worker/src/hold.js, assets/board.js heldUntil) reads "sent" and nothing else.
+#   refused or no connection: not posted. Tried again by the next runs, DEAL_TRIES times at most, while the listing is
+#     under 12 minutes old. After that members keep it in their Mega Deals tab and no late post goes out.
+#   no clear answer: it may have arrived, so it is never sent twice, and never counted as sent.
+# Without "sent" a listing goes public 15 minutes after its scan, and nothing is ever held past 25 minutes.
+# TAB_LAG: a small deal gets no post, only the members' tab, which has it within two minutes.
+DEAL_TRIES, TAB_LAG = 40, 120
+
 def job_deals(data_dir, summary_path, state_path):
     st = load(state_path, {})
     seen = st.get("deals_seen") or {}
@@ -1292,6 +1338,8 @@ def job_deals(data_dir, summary_path, state_path):
     # who may call a deal: scanners the board trusts (50+ sales caught, a stream, or the crew), and no more than
     # PING_CAP pings per scanner per day, so a flood of made-up asks under fresh shop names can't drain the channel
     trust = {str(w.get("name") or "").lower() for w in (summ.get("who") or []) if isinstance(w, dict) and (w.get("stream") or w.get("club") or int(w.get("sales") or 0) >= 50)}
+    # quick_rolls answers for the board, which counts a scanner's sales over its own 7 days
+    steady = {str(w.get("name") or "").lower() for w in (summ.get("who") or []) if isinstance(w, dict) and (w.get("stream") or w.get("club") or int(w.get("week") or 0) >= 50)}
     pinged = st.get("deals_by") or {}
     day = time.strftime("%Y-%m-%d")
     # the owner's partner is off the ladder (data/pay.json unpaid_tags) but scans for the club: trusted like the crew
@@ -1307,15 +1355,20 @@ def job_deals(data_dir, summary_path, state_path):
         if str(who).lower() in partner: return True
         return str(who).lower() in trust and pinged.get(k, 0) < PING_CAP
     # everyone asking for each item in the last day: a price 3+ other sellers also ask is the going rate, not a deal
-    asks, docs, chats = {}, [], []
+    asks, docs, chats, fresh, sold = {}, [], [], {}, {}
     for who, d in scan_docs(data_dir):
         src = str(d.get("src", ""))
         # megaphones read off a stream count like a scanner's chat read: one more reader of the same post
         if src in ("watcher-chat", "stream-chat"): chats.append((who, d)); continue
         if not src.startswith("watcher"): continue
         docs.append((who, d))
+        exact = str(who).lower() in partner
         for r in d["rows"]:
+            if r.get("so") and now - int(r.get("t") or 0) <= 86400:
+                k = (str(r.get("s")).lower(), r.get("i"), int(r.get("p") or 0)); sold[k] = max(sold.get(k, 0), int(r.get("t") or 0))
             if r.get("so") or r.get("k") == "b" or now - int(r.get("t") or 0) > 86400: continue
+            if now - int(r.get("t") or 0) <= DEAL_WIN and not r.get("spot") and isinstance(r.get("x"), dict):
+                fresh.setdefault(r.get("i"), []).append((who, r, exact or (bool(r["x"].get("_ok")) and str(who).lower() in steady)))
             asks.setdefault(str(r.get("i")), {})[str(r.get("s")).lower()] = int(r.get("p") or 0)
     # trade chat sell posts count too: the seller's name is all anyone needs to whisper. Only when the name is sure:
     # the same seller has a shop we read exactly, or two scanners read the post with the same spelling
@@ -1353,9 +1406,10 @@ def job_deals(data_dir, summary_path, state_path):
             hot.append((flip, off, r, it, who, key))
     # Equips: the board prices each roll from its own sales (two or more in two weeks) and lists the listings whose
     # stats were read and sit well under that. A 10 ATT Work Gloves at 11M against 15M for that roll is a ping;
-    # a Work Gloves nobody hovered is not, whatever the price.
+    # a Work Gloves nobody hovered is not, whatever the price. New listings are held against the same lines at once.
     for it in rows.values():
-        for d in (it.get("rd") or []):
+        had = set()
+        for d in (it.get("rd") or []) + (quick_rolls(it, fresh[it["item"]], sold, now) if it.get("equip") and it["item"] in fresh else []):
             if not isinstance(d, dict): continue
             t = int(d.get("t") or 0) // 1000 if int(d.get("t") or 0) > 10**11 else int(d.get("t") or 0)
             if now - t > DEAL_WIN: continue
@@ -1366,7 +1420,8 @@ def job_deals(data_dir, summary_path, state_path):
             if off < DEAL_OFF or off > 0.85 or flip < DEAL_MIN: continue
             if line_held(it, d): continue                                  # the line disagrees with the board's own grade price
             key = f'{str(d.get("s")).lower()}|{str(it.get("item")).lower()}|{u}'
-            if key in seen: continue
+            if key in seen or key in had: continue
+            had.add(key)
             rw = [str(w).lower() for w in (d.get("who") or [])]
             by = str(d.get("by") or "")
             if not rw or not may_ping(by): continue
@@ -1376,7 +1431,7 @@ def job_deals(data_dir, summary_path, state_path):
             roll += f' ({"+" if g > 0 else ""}{int(g)})' if g else ""
             if d.get("slots") is not None: roll += f', {int(d["slots"])} slots left'
             if d.get("grade"): roll = str(d["grade"])[:60]          # the copy's own line ("clean, +1 crit rate"), priced from its own sales
-            r = {"i": it["item"], "s": d.get("s"), "p": u, "q": q, "r": d.get("r"), "c": d.get("c"), "x": True, "roll": roll, "rolln": int(d.get("n") or 0), "line": bool(d.get("line"))}
+            r = {"i": it["item"], "s": d.get("s"), "p": u, "q": q, "r": d.get("r"), "c": d.get("c"), "t": t, "x": True, "roll": roll, "rolln": int(d.get("n") or 0), "line": bool(d.get("line"))}
             hot.append((flip, off, r, dict(it, typ=typ), d.get("by") or who_caught(docs, d), key))
     hot.sort(key=lambda x: -x[0])
     # Repeats: the fast lane runs this every 15 seconds, so "one per item per run" let one seller's three copies of an
@@ -1397,15 +1452,12 @@ def job_deals(data_dir, summary_path, state_path):
         if flip < PING_FLIP_MIN:
             if not repeat(r):
                 q0 = int(r.get("q") or 1)
-                feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q0, "where": spot(r).strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "ping": False})
+                feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q0, "where": spot(r).strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "ping": False, "sent": now + TAB_LAG})
             seen[key] = now; continue
         if len(items_done) >= 6 or str(r.get("i")).lower() in items_done: continue   # one ping per item per run
         if repeat(r): seen[key] = now; continue
         items_done.add(str(r.get("i")).lower())
-        seen[key] = now
-        last[f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}'] = [now, int(r.get("p") or 0)]
-        ik = f'{day}|{str(r.get("i")).lower()}'; per_item[ik] = per_item.get(ik, 0) + 1
-        pk = f"{day}|{str(who).lower()}"; pinged[pk] = pinged.get(pk, 0) + 1
+        ik = f'{day}|{str(r.get("i")).lower()}'; pk = f"{day}|{str(who).lower()}"
         q = int(r.get("q") or 1)
         where = spot(r)
         roll = (f"\nSold {r['rolln']} in 14 days: **{plain(r['roll'], 60)}**, median {mz(int(it['typ']))}" if r.get("line")
@@ -1424,9 +1476,23 @@ def job_deals(data_dir, summary_path, state_path):
                "footer": {"text": "Profit assumes you relist 5% under typical. Listed in the last 12 minutes; it may already be gone."}}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
-        post("mega_deals", embeds=[emb], thread=f'{shown(r.get("i"))} · {meso(int(r["p"]))}' + (f" ×{q}" if q > 1 else ""))
+        LAST.clear()
+        done = post("mega_deals", embeds=[emb], thread=f'{shown(r.get("i"))} · {meso(int(r["p"]))}' + (f" ×{q}" if q > 1 else ""), once=True, until=int(r.get("t") or now) + DEAL_WIN)
+        how = LAST.get("status") or ("delivered" if done else "failed")
         # the public deal feed: the Worker reads it to DM Mega Deals holders watching the item
-        feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who})
+        e = next((x for x in feed if isinstance(x, dict) and x.get("key") == key and x.get("tries")), None)
+        if e is None:
+            e = {"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who}
+            feed.append(e)
+        if how == "delivered": e["sent"] = int(time.time())
+        elif how == "queued": e["oid"] = LAST.get("id")
+        if how == "failed":
+            e["tries"] = int(e.get("tries") or 0) + 1
+            if e["tries"] < DEAL_TRIES: continue       # not seen yet: the next run tries again
+        e.pop("tries", None)
+        seen[key] = now
+        last[f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}'] = [now, int(r.get("p") or 0)]
+        per_item[ik] = per_item.get(ik, 0) + 1; pinged[pk] = pinged.get(pk, 0) + 1
     save(feed_path, feed[-400:])
     cutoff = now - 86400
     st["deals_seen"] = {k: v for k, v in seen.items() if v >= cutoff}

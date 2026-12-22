@@ -247,12 +247,19 @@ jobs:
         run: python3 tests/world-css.py
       - name: Each Mega Deal is posted once (the pump's record of posted deals always reaches the archive)
         run: python3 tests/pump-saves.py
+      # Dec 22: a deal waited 6 minutes on average. Equipment is judged on the last board's lines, deals are looked for during
+      # the pump's pass too, most passes read only new posts, and watchlist messages reach both worlds
+      - name: "Mega Deals reach members soon, in both worlds, once each (planted faults)"
+        run: python3 tests/quick-deals.py && python3 tests/pump-fast.py && python3 tests/inbox-incremental.py && node tests/watch-dms.mjs
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
         run: python3 tests/bundle-misread.py
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
         run: python3 tests/pair-overlap.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
         run: python3 tests/meso-credits.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/held-public.py && python3 tests/same-person-watchers.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs
+      # Dec 22: one rule for what counts as a deal and when it goes public, on the Worker's routes and in the pump's files
+      - name: "Members' head start: no public route or file shows a deal before its time (both worlds, planted faults)"
+        run: node --experimental-sqlite tests/hold-shared.mjs && python3 tests/deal-delivery.py && python3 tests/held-public-faults.py
       # Dec 10: the owner's admin page. Every admin route is tried signed out, as another account, as a username squatter
       # and with forged and expired sign-ins; none may answer
       - name: Admin routes are owner only
