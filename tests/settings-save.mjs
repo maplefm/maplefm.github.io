@@ -71,8 +71,9 @@ if (on("page") || on("two") || on("one") || on("old")) {
   who = "member"; await p1.goto("about:blank"); await p1.goto("https://maplefm.gg/#positions"); await ready(p1); await p1.waitForTimeout(1500); await ready(p1);
   ok("F. the first person signs in again: their trades are back, with the one that had not been saved, now saved", await until(async () => (await names(p1)) === "Pan Lid,Steel Slain,Work Gloves" && (await acct()) === "Pan Lid,Steel Slain,Work Gloves"), [await names(p1), await acct()]);
   // a journal this browser could never save, and a newer copy from a phone
-  await p1.evaluate((l) => { ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try"].forEach((k) => localStorage.removeItem(k)); localStorage.setItem("fm-trades", JSON.stringify(l)); }, many(300)); await p1.reload(); await ready(p1); await p1.waitForTimeout(1500);
-  ok("G. 300 trades that had never been saved are kept when the account holds others: all of both", (await names(p1)).split(",").length === 303, (await names(p1)).split(",").length);
+  await p1.evaluate((l) => { ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try"].forEach((k) => localStorage.removeItem(k)); localStorage.setItem("fm-trades", JSON.stringify(l)); }, many(300)); await p1.reload(); await ready(p1);
+  // the account's answer can take longer than any fixed wait on a busy machine: 300 until it is in, then 303
+  ok("G. 300 trades that had never been saved are kept when the account holds others: all of both", await until(async () => (await names(p1)).split(",").length === 303), (await names(p1)).split(",").length);
   }
   if (on("old")) {
   // H. a browser that last saved with the page before this change: it knows when that was (fm-sync-at), not what
