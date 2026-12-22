@@ -187,6 +187,18 @@
   // the pump's own headless build (tools/snapshot.py serves the site as maplefm.test): the only place the summary's
   // extra work (stack prices, equips by grade) runs, so a visitor's browser never pays for it
   var PUMP_BUILD = false; try { PUMP_BUILD = location.hostname === "maplefm.test"; } catch (e) {}
+  // Last sold on the card (Dec 22 2026, finding I-2): the newest sale, passing over one whose count wasn't read and
+  // that costs 2x or more what the item sells for. The partner feed sends no quantity (every row says 1), so a stack
+  // of 3 Safety Charms sold for 108K reads as one charm at 108K. Such a sale is still kept and counted everywhere else;
+  // it just isn't offered as "the last price". With no other sale, the newest one stays. Only items that can stack
+  // (use, set-up, etc and cash; game ids from 2,000,000) are checked: equipment never sells in stacks.
+  function countUnread(x) { return x.who === "Partner" && (x.q || 1) === 1; }
+  function lastSold(i) {
+    var newest = function (a) { return a.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null); };
+    var all = newest(i.sales || []);
+    if (!all || !(i.typ > 0) || i.equip || !(idOf(i.item) >= 2000000)) return all;
+    return newest((i.sales || []).filter(function (x) { return !(countUnread(x) && x.u >= 2 * i.typ); })) || all;
+  }
   function priceV2(it, now, sellerLast, itemLast) {
     var H = 36e5, DAYms = 24 * H, back = {};
     it.asks.forEach(function (x) { if (x.chat) return; var k = String(x.s).toLowerCase() + "|" + x.u; if (!(back[k] >= x.t)) back[k] = x.t; });
@@ -5957,7 +5969,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals.");
       } else if (i.typ) hstat("Typical", i.typ, null, full);
     }
-    var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
+    var lastS = lastSold(i);
     if (lastS) hstat("Last sold · " + ago(lastS.t), lastS.u, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
     if (LD && i.equip && !EQNEW) {
       var shown = PBSHOW === i.item, pj = el("button", "pbjump" + (shown ? " on" : ""), shown ? "Hide price by stat" : "Price by stat"); pj.type = "button"; pj.setAttribute("aria-expanded", shown);
