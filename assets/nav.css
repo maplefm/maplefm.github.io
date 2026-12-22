@@ -70,6 +70,8 @@
 .playbar a:hover{color:var(--ink,#22183d)}
 .playbar a[aria-current="page"]{color:var(--accent,#6d3fd1);border-bottom-color:var(--accent,#6d3fd1)}
 @media (max-width:420px){.playbar a{padding:8px 9px 9px;font-size:.86rem}}
+/* fingers: every entry of the second row is 44 px high */
+@media (max-width:760px),(pointer:coarse){.playbar a{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding-top:4px;padding-bottom:4px}}
 /* rows that scroll sideways: a fade and an arrow on each side that has more (assets/hscroll.js) */
 .sitenav .sn-links{--hsbg:var(--card,var(--panel,#fff))}
 .playbar,.tabs,.chips,.seg{--hsbg:var(--bg,#f4effc)}
@@ -227,5 +229,25 @@ a.lk.lk:hover,p.foot a:not([class]):hover{border-color:var(--accent,#6d3fd1);tex
 :root[data-theme="dark"] .sitenav .sn-links a[aria-current="page"]{color:var(--on-fill,#1b1430)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sitenav .sn-links a[aria-current="page"]{color:var(--on-fill,#1b1430)}}
 .clubfoot p a{text-decoration:none;color:var(--accent,#6d3fd1)}.clubfoot p a:hover{text-decoration:none;opacity:.85}
+/* fingers, on every page but the board: the logo, the search box and the way back are 44 px high; names in a list never under 26 */
+@media (max-width:760px),(pointer:coarse){
+  .sitenav.sn-pin .sn-brand{min-width:44px;min-height:44px;box-sizing:border-box;justify-content:center}
+  .sitenav.sn-pin .sn-search label{min-height:44px;box-sizing:border-box}.sitenav.sn-pin .sn-search input{height:42px}
+  .crumbs a{display:inline-flex;align-items:center;min-width:44px;min-height:44px;margin:-8px 0}
+  .backchip,.pbrand{position:relative}.backchip::after,.pbrand::after{content:"";position:absolute;inset:-9px 0}.pbrand::after{inset:-12px 0}
+  .il a,.srcs a{display:inline-flex;align-items:center;min-height:28px}
+  main .card a:not([class]):not(:has(div,b,small,img,span)),a.lk.lk,p.foot a:not([class]){padding-top:2px;padding-bottom:3px}
+  main .card table a:not([class]):not(:has(div,b,small,img,span)){padding-top:4px;padding-bottom:4px}
+  .navh.navh{padding-top:4px;padding-bottom:4px}
+  /* links that stand on their own (map, monster and quest chips, Directions, next steps, list names, the page foot): 44 px.
+     Links inside a sentence keep the line's height */
+  .clubfoot .sf-cols a{display:flex;align-items:center;min-height:44px}
+  main .relchip,main .nextbar a,main .mlist>*,main .toc a,main a.snm{min-height:44px;box-sizing:border-box;align-items:center}main .toc a{display:inline-flex}
+  /* the Top button is a round arrow over the pictures' column, not over the names, and stays away while you read down */
+  .sn-top{left:max(8px,env(safe-area-inset-left,0px));width:44px;min-height:44px;padding:0;justify-content:center;font-size:0}.sn-top span{font-size:1.125rem}
+  body:has(.sitenav.sn-hide) .sn-top{display:none}
+  main .navh.navh,main .mchip a,main a.npc,main .npc a,main h3>a{position:relative}
+  main .navh.navh::after,main h3>a::after,main .mchip a::after,main a.npc::after,main .npc a::after{content:"";position:absolute;inset:-9px -2px}
+}
 /* a link into a page lands below the pinned bar, not under it (Dec 22 2026) */
 html:has(.sitenav.sn-pin){scroll-padding-top:72px}

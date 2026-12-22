@@ -182,6 +182,7 @@ h2{position:relative;padding-left:12px}h2::before{content:"";position:absolute;l
 @media (max-width:520px){.dr{grid-template-columns:78px 1fr auto 54px;gap:8px;font-size:.8125rem}}
 #q{width:100%;box-sizing:border-box;font:600 1rem Inter,system-ui,sans-serif;padding:12px 14px;margin:14px 0 8px;border:3px solid var(--accent);border-radius:16px;background:var(--bg);color:var(--ink)}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.chips{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:760px){.bar .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:1 1 100%;min-width:0}.bar .chips .cc{flex:none}.bar .chips::-webkit-scrollbar{display:none}}
 .cc{font:700 .8125rem Inter,system-ui,sans-serif;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);padding:5px 11px;border-radius:999px;cursor:pointer}.cc.on{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
 .srt{font-size:.8125rem;font-weight:700;color:var(--muted)}.srt select{font:700 .8125rem Inter,system-ui,sans-serif;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);border-radius:10px;padding:4px 6px}
 .cat h2 small{color:var(--muted);font-size:.8125rem}.its{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}@media (max-width:600px){.its{grid-template-columns:1fr}}
@@ -262,7 +263,7 @@ def page0(title, desc, canon, body, ld=None, og=None, active="items", crumbs=Non
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{t}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/assets/nav.css?v=15"><link rel="stylesheet" href="/assets/pages.css?v=4">{ld or ''}</head><body><main>
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/assets/nav.css?v=16"><link rel="stylesheet" href="/assets/pages.css?v=4">{ld or ''}</head><body><main>
 {NAV(active)}
 {crumbs_html(crumbs)}{body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
 </main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
@@ -1006,7 +1007,8 @@ def main():
                                    {"page": page, "slug": slug, "shown": shown, "meso": meso, "full": full, "SITE": SITE, "BSLUG": BSLUG})
     print(len(guide_paths), "guide and class pages")
     hublinks = '<p class="note" style="margin:6px 0 10px">By category: ' + " · ".join(f'<a href="/items/{h}/">{html.escape(w[0].upper() + w[1:])}</a>' for h, w in hubs) + "".join(f' · <a href="{to}">{html.escape(name)}</a>' for to, name in MOVED.values()) + (' · <a href="/items/class/">By class</a> · <a href="/guides/">Guides</a>' if guide_paths else "") + "</p>"
-    idx = idx.replace('<input id="q"', hublinks + '<input id="q"', 1)
+    # below the list: above it, the same kinds stood twice, as links and as the filter
+    idx = idx.replace('</div><script src="/items/index.js', hublinks + '</div><script src="/items/index.js', 1)
     os.makedirs(os.path.join(out, "items"), exist_ok=True)
     open(os.path.join(out, "items", "index.html"), "w", encoding="utf-8").write(page("MapleStory Classic item prices · Club FM", f"Free Market prices for {len(made)} MapleStory Classic items, from sales players watched happen.", SITE + "/items/", idx, crumbs=[("Prices", "/"), ("All items", "/items/")]))
     # remove pages for items that dropped out, so stale prices don't linger in search

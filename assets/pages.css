@@ -24,6 +24,7 @@
 :where(input,select):disabled{opacity:.55;cursor:default}
 html button:disabled:disabled{opacity:1;cursor:default;background:var(--soft);color:var(--muted);border-color:var(--line);box-shadow:none}
 @media (hover:hover){.btn.go:not(:disabled):hover,.btn.pri:not(:disabled):hover,.btnx:not(.ghost):not(.ok):not(:disabled):hover,.cta:not(.alt):hover,.hb.main:hover,a.b:hover,a.go:hover,.navh:hover,.code button:hover,.nextbar a:hover,.fill button.yes:hover,.dgo:hover{background:var(--fill-hover)}}
+@media (max-width:760px),(pointer:coarse){:where(button,select,summary,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),.btn,.btnx,.hb,.cta,.chip,.b,.go,.seg a,.ptabs a){min-height:44px;box-sizing:border-box}.navh{padding-top:5px;padding-bottom:5px}}
 /*endlook*/
 body{background:var(--bg)}
 main{max-width:min(1680px,calc(100% - 48px));padding:10px 0 56px}
@@ -120,14 +121,14 @@ h2::before{display:none}h2{padding-left:0}
 
 /* map pages (assets/mapnav.js): every exit labeled on the minimap with its number */
 .mmap .in{overflow:visible}
-.pchip{position:absolute;transform:translate(-50%,-140%);display:inline-flex;align-items:center;gap:5px;background:var(--fill);color:var(--on-fill)!important;font:700 .75rem Inter,system-ui,sans-serif;padding:3px 9px 3px 4px;border-radius:999px;white-space:nowrap;text-decoration:none!important;box-shadow:0 3px 10px rgba(40,10,90,.45);z-index:3;max-width:220px}
+.pchip{position:absolute;transform:translate(-50%,-140%);display:inline-flex;align-items:center;gap:5px;background:var(--fill);color:var(--on-fill)!important;font:700 .75rem Inter,system-ui,sans-serif;padding:3px 9px 3px 4px;border-radius:999px;white-space:nowrap;text-decoration:none!important;min-height:24px;min-width:24px;box-sizing:border-box;box-shadow:0 3px 10px rgba(40,10,90,.45);z-index:3;max-width:220px}
 .pchip span{overflow:hidden;text-overflow:ellipsis}
 .pchip:hover{background:var(--fill-hover,var(--fill))}.pchip:focus-visible{outline:3px solid #fff;outline-offset:0;box-shadow:0 0 0 6px #22183d;z-index:3}
 .pchip.dn{transform:translate(-50%,40%)}
 .pchip.l{transform:translate(-12px,-140%)}.pchip.l.dn{transform:translate(-12px,40%)}
 .pchip.r{transform:translate(calc(-100% + 12px),-140%)}.pchip.r.dn{transform:translate(calc(-100% + 12px),40%)}
 .pchip.short span{display:none}.pchip.short{padding:3px 4px}
-.pchip kbd{background:#fff;color:var(--accent);border-radius:50%;width:17px;height:17px;display:inline-grid;place-items:center;font:800 .75rem Inter,system-ui,sans-serif;flex:none}
+.pchip kbd{background:#fff;color:#4c22a6;border-radius:50%;width:17px;height:17px;display:inline-grid;place-items:center;font:800 .75rem Inter,system-ui,sans-serif;flex:none}
 .pchip:hover{z-index:6}
 .xk{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:6px;background:var(--panel2);border:1px solid var(--line2);font:800 .75rem Inter,system-ui,sans-serif;color:var(--accent);margin-right:2px;vertical-align:1px}
 .mhint{margin:6px 0 0}.mhint kbd,.dnext kbd{border:1px solid var(--line2);border-radius:5px;padding:0 5px;background:var(--panel2);font-size:.75rem}
@@ -188,8 +189,9 @@ html.mini .exits h2{font-size:.8125rem;text-transform:uppercase;letter-spacing:.
 .its{grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr))}
 @media (max-width:1180px){.lay-train{grid-template-columns:1fr}}
 @media (max-width:760px){.picks,.lay-brk{grid-template-columns:minmax(0,1fr)}.picks .mobs{grid-template-columns:1fr 1fr}}
+@media (max-width:400px){.picks .mobs{grid-template-columns:minmax(0,1fr)}}
 /* small phones: the exits table drops its Kind column (hidden portals keep their own tag) and never pushes the page sideways */
 @media (max-width:480px){.exits th:nth-child(2),.exits td:nth-child(2){display:none}.exits{overflow-x:auto}}
 /* small print is never under 12px, and what you tap on a phone is at least 40px tall */
 small,td small,.srcs,.crt,table.rows .spn,.tk .tm{font-size:.75rem}
-@media (pointer:coarse){.cc,.srt select,.more,.minibtn,.ptabs button,.tabsg button,.boxbar button,.chips button{min-height:40px;box-sizing:border-box}}
+@media (pointer:coarse){.cc,.srt select,.more,.minibtn,.ptabs button,.tabsg button,.boxbar button,.chips button{min-height:44px;box-sizing:border-box}}

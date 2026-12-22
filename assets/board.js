@@ -5476,7 +5476,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     [t0, (t0 + t1) / 2, t1].forEach(function (t, k) { svg.appendChild(txt(k === 0 ? pl : k === 1 ? (pl + W - pr) / 2 : W - pr, Hh - 6, new Date(t).toLocaleString("en-US", multi ? { month: "short", day: "numeric" } : { hour: "numeric", minute: "2-digit" }), { "text-anchor": k === 0 ? "start" : k === 1 ? "middle" : "end" })); });
     var box = el("div", "subw bchartw"), hd = el("h4"); hd.appendChild(document.createTextNode("Price over time"));
     var sm0 = el("small", null, pts.length ? "dots: sales and asks · line: typical by day" : "typical price by day");
-    glines.forEach(function (gl) { var k0 = el("span", "glk"); k0.style.color = gl[1]; k0.textContent = " · " + gl[0]; sm0.appendChild(k0); });
+    glines.forEach(function (gl) { var k0 = el("span", "glk"); k0.style.color = gl[1] === "#1f9d55" ? "var(--up)" : gl[1]; k0.textContent = " · " + gl[0]; sm0.appendChild(k0); });
     hd.appendChild(sm0); box.appendChild(hd); box.appendChild(svg);
     return box;
   }
@@ -8033,10 +8033,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   // a stat or Advanced is opened, so the board's first load never carries it
   var ADVV = "0817a69d", ADV_P = null;
   // the equipment view: assets/equip-view.js with its evidence rules and registry, fetched the first time an equip opens
-  var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
+  var EQV = "78bdaf9d", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "c2407d74", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "96f68f54", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {

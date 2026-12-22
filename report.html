@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Close · Club FM</title>
 <link rel="canonical" href="https://maplefm.gg/report.html">
-<meta name="description" content="End of day report for the MapleStory Classic Free Market: the Club FM index, category indexes, biggest movers and most traded items."><meta property="og:title" content="Market Close · Club FM"><meta property="og:description" content="End of day report for the MapleStory Classic Free Market: the Club FM index, category indexes, biggest movers and most traded items."><meta property="og:image" content="https://maplefm.gg/og.png"><meta property="og:url" content="https://maplefm.gg/report.html"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="End of day report for the MapleStory Classic Free Market: sales seen, biggest movers and most traded items."><meta property="og:title" content="Market Close · Club FM"><meta property="og:description" content="End of day report for the MapleStory Classic Free Market: sales seen, biggest movers and most traded items."><meta property="og:image" content="https://maplefm.gg/og.png"><meta property="og:url" content="https://maplefm.gg/report.html"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -33,6 +33,7 @@
 :where(input,select):disabled{opacity:.55;cursor:default}
 html button:disabled:disabled{opacity:1;cursor:default;background:var(--soft);color:var(--muted);border-color:var(--line);box-shadow:none}
 @media (hover:hover){.btn.go:not(:disabled):hover,.btn.pri:not(:disabled):hover,.btnx:not(.ghost):not(.ok):not(:disabled):hover,.cta:not(.alt):hover,.hb.main:hover,a.b:hover,a.go:hover,.navh:hover,.code button:hover,.nextbar a:hover,.fill button.yes:hover,.dgo:hover{background:var(--fill-hover)}}
+@media (max-width:760px),(pointer:coarse){:where(button,select,summary,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),.btn,.btnx,.hb,.cta,.chip,.b,.go,.seg a,.ptabs a){min-height:44px;box-sizing:border-box}.navh{padding-top:5px;padding-bottom:5px}}
 /*endlook*/
 :root { --gold-line: #e7c46b; --up-fill: rgba(15,122,84,.16); --down-fill: rgba(185,52,37,.14); }
 :root[data-theme="dark"] { --gold-line: #8a6a24; --up-fill: rgba(60,207,145,.14); --down-fill: rgba(255,122,107,.13); }
@@ -83,13 +84,14 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .stats b { display: block; font-family: var(--display); font-weight: 700; font-size: 1.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats em { font-style: normal; color: var(--muted); font-size: .8125rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.lists.unk { grid-template-columns: minmax(0, 1fr); } .unknote { margin: 0 14px 6px; font-size: .8125rem; color: var(--muted); }
 .list h3 { margin: 0; padding: 14px 16px; font-family: var(--display); font-weight: 700; font-size: 1rem; border-bottom: 1px solid var(--line); }
-.row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); text-decoration: none; }
+.row { display: grid; grid-template-columns: 30px minmax(8rem, 1fr) minmax(0, auto); gap: 0 10px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); text-decoration: none; }
 .row:last-child { border-bottom: 0; }
 .row:hover { background: var(--panel2); }
 .row .ic { grid-row: 1 / span 2; width: 30px; height: 30px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; }
 .row .ic img { max-width: 24px; max-height: 24px; image-rendering: auto; }
-.row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .90625rem; }
+.row b { font-weight: 600; overflow-wrap: anywhere; line-height: 1.25; font-size: .90625rem; }
 .row small { grid-column: 2; color: var(--muted); font-size: .75rem; }
 .row .r { grid-row: 1 / span 2; grid-column: 3; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .row .r small { display: block; font-weight: 500; }
@@ -104,15 +106,15 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .sitefoot { max-width: 1100px; margin: 8px auto 90px; padding: 0 16px; text-align: center; font-size: .75rem; color: var(--muted, #6b5a8c); line-height: 1.6; }
 .sitefoot a { color: inherit; font-weight: 700; }
 .sitefoot .fnav { margin-bottom: 6px; font-size: .8125rem; }
-.kofitab { position: fixed; top: 50%; right: 0; transform: translateY(-50%); width: calc((100vw - 1120px) / 2 - 28px); max-width: 150px; z-index: 45; display: none; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 16px 10px; border-radius: 16px 0 0 16px; text-decoration: none; color: #fff; background: linear-gradient(180deg, rgba(255,138,101,.85), rgba(226,87,122,.85)); border: 1px solid rgba(255,255,255,.35); border-right: 0; box-shadow: 0 8px 26px rgba(120,30,60,.22); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); opacity: .85; transition: opacity .15s, transform .15s; }
+.kofitab { position: fixed; top: 50%; right: 0; transform: translateY(-50%); width: calc((100vw - 1120px) / 2 - 28px); max-width: 150px; z-index: 45; display: none; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 16px 10px; border-radius: 16px 0 0 16px; text-decoration: none; color: #fff; background: linear-gradient(180deg, #b5432b, #a62a56); border: 1px solid rgba(255,255,255,.35); border-right: 0; box-shadow: 0 8px 26px rgba(120,30,60,.22); transition: transform .15s; }
 @media (min-width: 1420px) { .kofitab { display: flex; } }
-.kofitab:hover { opacity: 1; transform: translateY(-50%) translateX(-2px); }
+.kofitab:hover { transform: translateY(-50%) translateX(-2px); }
 .kofitab i { font-style: normal; font-size: 1.625rem; line-height: 1; }
 .kofitab b { display: block; font: 800 .90625rem/1.2 var(--body, system-ui); }
-.kofitab span { display: block; font: 600 .75rem/1.3 var(--body, system-ui); opacity: .92; }
+.kofitab span { display: block; font: 600 .75rem/1.3 var(--body, system-ui); }
 .kofitab a { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: inherit; }
-.kofitab .kx { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(255,255,255,.28); color: #fff; font: 700 .8125rem/24px var(--body, system-ui); cursor: pointer; padding: 0; }
-.kofitab .kx:hover { background: rgba(255,255,255,.5); }
+.kofitab .kx { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(0,0,0,.3); color: #fff; font: 700 .8125rem/24px var(--body, system-ui); cursor: pointer; padding: 0; }
+.kofitab .kx:hover { background: rgba(0,0,0,.5); }
 .kofitab[hidden] { display: none !important; }
 
 /* PDF export (admins only). The report is drawn into a PDF file in the browser: a light, letter-width copy of what is on
@@ -156,7 +158,7 @@ body > .wrap{min-height:100vh;align-content:start}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
 </style>
-<link rel="stylesheet" href="/assets/nav.css?v=15"></head>
+<link rel="stylesheet" href="/assets/nav.css?v=16"></head>
 <body>
 <main class="wrap">
   <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/" aria-current="page"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><nav class="crumbs" aria-label="You are here" style="max-width:1120px;margin:0 auto 10px;box-sizing:border-box"><a href="/">Prices</a> <i>›</i> <span aria-current="page">Market Close</span></nav><!--/nav-->
@@ -171,7 +173,7 @@ body > .wrap{min-height:100vh;align-content:start}
   <div class="title"><h1 id="h1">Market Close</h1><p id="sub">Loading the report…</p></div>
   <div class="tabs" id="tabs" role="tablist" aria-label="Report range"></div>
   <div id="body"><div class="panel loading">Loading the report…</div></div>
-  <p class="foot">Each index starts at 100. A day's move is the average change of every item seen that day and the day before, from watcher and stream scans. Spot holders and junk are left out. Closes at midnight Eastern.</p>
+  <p class="foot">Gainers and losers compare each item's price on the day with the day before, from watcher and stream scans, for items with enough prices on both days. Spot holders and junk are left out. Closes at midnight Eastern.</p>
 </main>
 <script>
 (function () {
@@ -258,8 +260,12 @@ body > .wrap{min-height:100vh;align-content:start}
       var have = Math.round((Date.parse(range.end) - Date.parse(R.first)) / 864e5) + 1;
       wrap.appendChild(el("p", "note", "Tracking started " + shortDate(R.first) + ", so this covers the " + have + " days there are so far. It fills out as the days go by."));
     }
-    wrap.appendChild(idxCard(r.market, true));
-    var g = el("div", "grid"); r.categories.forEach(function (c) { g.appendChild(idxCard(c)); }); wrap.appendChild(g);
+    // CF-054 (Dec 22 2026): the chained index is withdrawn until its method is fixed. Shown only where report.json says
+    // "index_shown": true, so today's file, made before the change and without the mark, shows none from the first visit
+    if (R.index_shown === true && r.market && r.market.value != null) {
+      wrap.appendChild(idxCard(r.market, true));
+      var g = el("div", "grid"); r.categories.forEach(function (c) { g.appendChild(idxCard(c)); }); wrap.appendChild(g);
+    }
     var st = el("div", "panel stats"), s = r.stats || {};
     [["Sales seen", (s.sales || 0).toLocaleString("en-US"), range ? OVER[TAB] : ""], ["Meso volume", money(s.volume), ""], ["Listings read", (s.listings || 0).toLocaleString("en-US"), ""], ["Items priced", (s.items || 0).toLocaleString("en-US"), ""],
      ["Biggest sale", r.biggest_sale ? money(r.biggest_sale.price) : "–", r.biggest_sale ? r.biggest_sale.item : ""]].forEach(function (x) {
@@ -272,7 +278,11 @@ body > .wrap{min-height:100vh;align-content:start}
     ls.appendChild(list("Most traded", r.most_traded, function (x) { return itemRow(x.item, x.sales + (x.sales === 1 ? " sale" : " sales"), money(x.volume), "volume"); }));
     wrap.appendChild(ls);
     if (!range && R.unknown && R.unknown.length) {
-      var un = el("div", "lists pdfunknown"); un.appendChild(list("Not in the item list yet", R.unknown, function (x) { return itemRow(x.item, x.sellers + " sellers · " + x.listings + " listings", "", "new Nexon item or a misread that keeps coming back"); })); wrap.appendChild(un);
+      // one full-width panel, the explanation said once under the title: repeated in every row's narrow right column
+      // it squeezed the counts into a sliver ("4 / sellers / ·"), which CF-054 moved up to the first screen
+      var un = el("div", "lists pdfunknown unk"), ul = list("Not in the item list yet", R.unknown, function (x) { return itemRow(x.item, x.sellers + " sellers · " + x.listings + " listings", ""); });
+      ul.insertBefore(el("p", "unknote", "Names read in shops that the item list doesn't know: a new Nexon item, or a misread that keeps coming back."), ul.children[1] || null);
+      un.appendChild(ul); wrap.appendChild(un);
     }
     b.appendChild(wrap); drawSparks();
     try { history.replaceState(null, "", "#" + (range ? TAB : day)); } catch (e) {}

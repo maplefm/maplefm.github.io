@@ -1,0 +1,1809 @@
+{
+ "index.html": {
+  "reads and sends": [
+   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/lifetime-public.json"
+  ],
+  "controls": [
+   "actx",
+   "advbtn",
+   "alert",
+   "bq",
+   "btog",
+   "cls",
+   "club-go",
+   "club-key",
+   "drawerbtn",
+   "f-bids",
+   "f-cash",
+   "f-low",
+   "f-sold",
+   "f-spot",
+   "fast-pct",
+   "fb-ctx",
+   "fb-send",
+   "fb-text",
+   "fbk",
+   "fbtn",
+   "fbtuck",
+   "freset",
+   "legendx",
+   "lv-max",
+   "lv-min",
+   "m-about",
+   "m-acct",
+   "m-activity",
+   "m-bot",
+   "m-club",
+   "m-contrib",
+   "m-feedback",
+   "m-items",
+   "m-minprof",
+   "m-night",
+   "m-short",
+   "m-sources",
+   "menubtn",
+   "pf-buy",
+   "pf-csv",
+   "pf-fee",
+   "pf-period",
+   "pf-sell",
+   "pos-add",
+   "pos-item",
+   "pos-paid",
+   "pos-qty",
+   "q",
+   "sc-go",
+   "scanpill",
+   "sell-add",
+   "sell-clear",
+   "sell-item",
+   "sell-qty",
+   "sell-refresh",
+   "sell-src",
+   "sgo",
+   "sheetback",
+   "sheetx",
+   "sound",
+   "tab-deals",
+   "tab-mega",
+   "tab-pos",
+   "tab-prices",
+   "tab-sell",
+   "ubarx",
+   "walert",
+   "walerts",
+   "watch-th",
+   "wdm",
+   "win",
+   "wonly",
+   "worldback"
+  ],
+  "links": [
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/contribute.html#download",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/item/",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/recap/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "contribute.html",
+   "https://api.maplefm.gg",
+   "https://api.maplefm.gg/login",
+   "https://classicrank.com",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/",
+   "https://maplestory.io",
+   "https://raw.githubusercontent.com",
+   "report.html"
+  ],
+  "menu choices": [
+   "All classes",
+   "All time",
+   "Bowman",
+   "Jack's watcher",
+   "Jimmy's watcher",
+   "Last 24 hours",
+   "Last 30 days",
+   "Last 7 days",
+   "Magician",
+   "Matt's watcher",
+   "Maya's watcher",
+   "Thief",
+   "Warrior",
+   "all time",
+   "last 30 days",
+   "last 7 days",
+   "nobody",
+   "today"
+  ],
+  "button words": [
+   "About this site",
+   "Add",
+   "Add /price to Discord",
+   "Add trade",
+   "All item prices",
+   "Back to Windia",
+   "Best deals",
+   "Board",
+   "Bought",
+   "By stats",
+   "Chat shortcuts",
+   "Cheapest",
+   "Cheapest now",
+   "Clear list",
+   "Club member sign in",
+   "Daily market close report",
+   "Earn by scanning",
+   "Export CSV",
+   "Gap",
+   "Item",
+   "Mega Deals",
+   "My positions",
+   "NEW",
+   "Recent sales Close ✕",
+   "Reset filters",
+   "Sales",
+   "Scanning",
+   "Search",
+   "Seen",
+   "Sell my items",
+   "Send",
+   "Sign in",
+   "Sign in with Discord to keep your settings",
+   "Sold",
+   "Start scanning",
+   "Trend",
+   "Typical",
+   "Under typical",
+   "Volume",
+   "Where",
+   "Where prices come from",
+   "Windia",
+   "Zenith New",
+   "‹ Back",
+   "↻ Load hovered items",
+   "★ Watchlist 0",
+   "🏆 Scanner Ranks LIVE",
+   "💬 Feedback",
+   "💬 Send feedback",
+   "📬 Daily DM",
+   "🔔 Stat alerts"
+  ]
+ },
+ "market.html": {
+  "saved": [
+   "fm-night",
+   "fm-world"
+  ],
+  "place links": [
+   "l=",
+   "mine",
+   "new",
+   "q="
+  ],
+  "reads and sends": [
+   "\"/data/itemdb.json",
+   "\"/i/missing.json",
+   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"
+  ],
+  "links": [
+   "#l=",
+   "#new",
+   "/",
+   "/#item=",
+   "/#positions",
+   "/bot/",
+   "/cancel",
+   "/contribute.html",
+   "/crafting/",
+   "/delete",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/recap/",
+   "/shop.html",
+   "/shop.html#",
+   "/sold",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://api.maplefm.gg",
+   "https://classicrank.com",
+   "https://discord.com/users/",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/market.html",
+   "https://maplestory.io"
+  ],
+  "menu choices": [
+   "All",
+   "All listings",
+   "Best deal",
+   "Cheapest",
+   "My listings",
+   "My offers",
+   "Newest",
+   "Other",
+   "Zenith"
+  ],
+  "listens for": [
+   "change",
+   "click",
+   "dragleave",
+   "dragover",
+   "drop",
+   "hashchange",
+   "input",
+   "paste",
+   "scroll",
+   "submit"
+  ],
+  "button words": [
+   "+ List an item",
+   "+ Sell an item",
+   "Accept",
+   "Admin: delete",
+   "Admin: take it down",
+   "Buy it now ·",
+   "Buyer backed out: put it back up",
+   "Decline",
+   "Delete",
+   "Find a shop",
+   "Log this buy in My positions →",
+   "Log this sale in My positions →",
+   "Mark sold",
+   "Message buyer on Discord",
+   "Message seller on Discord",
+   "My shop",
+   "No, it didn't happen",
+   "Open the #selling post",
+   "Open the #selling post on Discord →",
+   "Post listing",
+   "Remove picture and stats",
+   "Renew for a week",
+   "Save changes",
+   "See",
+   "Send offer",
+   "Send report",
+   "Share listing",
+   "Sign in with Discord",
+   "Take it down",
+   "Tap again to delete",
+   "Tap again to take it down",
+   "Tap again: sold",
+   "Withdraw",
+   "Yes, I got it",
+   "← All listings",
+   "📷 Read it from a screenshot"
+  ]
+ },
+ "quests.html": {
+  "saved": [
+   "fm-me",
+   "fm-night",
+   "fm-play",
+   "fm-qcheck",
+   "fm-qlog",
+   "fm-qlog-",
+   "fm-qtab"
+  ],
+  "keys": [
+   "Enter",
+   "fm-qlog"
+  ],
+  "place links": [
+   "q-",
+   "q="
+  ],
+  "reads and sends": [
+   "\"/data/play.json",
+   "\"https://classicrank.com/api/v1/characters/",
+   "ACCT + \"/me",
+   "ACCT + \"/me/quests"
+  ],
+  "controls": [
+   "addb",
+   "addn",
+   "cls",
+   "fltb",
+   "ign",
+   "lv",
+   "rg",
+   "rw",
+   "s",
+   "sort"
+  ],
+  "links": [
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/map.html#route=|",
+   "/map/",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quest/",
+   "/quests.html",
+   "/quests/",
+   "/quests/route/",
+   "/recap/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://api.maplefm.gg/login",
+   "https://classicrank.com",
+   "https://classicrank.com/user/",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://mapleclassic.wiki/",
+   "https://maplefm.gg/quests.html",
+   "https://maplestory.io"
+  ],
+  "menu choices": [
+   "All quests",
+   "All rewards",
+   "All towns and areas",
+   "Any class",
+   "Best EXP for the cost",
+   "Bowman",
+   "Cheapest to buy first",
+   "Coming up",
+   "Done",
+   "EXP only",
+   "Equips",
+   "Fame",
+   "Highest value reward",
+   "Lowest level first",
+   "Magician",
+   "Mesos",
+   "Most EXP first",
+   "Pirate",
+   "Potions",
+   "Scrolls",
+   "Started",
+   "Thief",
+   "Warrior"
+  ],
+  "listens for": [
+   "change",
+   "click",
+   "hashchange",
+   "input",
+   "keydown",
+   "online",
+   "scroll",
+   "storage"
+  ],
+  "button words": [
+   "Add it",
+   "Cancel",
+   "Clear search and filters",
+   "Done",
+   "Done ✓",
+   "Filters",
+   "Mark the rest done up to Lv",
+   "Quest guide",
+   "Show",
+   "Sign in with Discord",
+   "Start",
+   "Started ✓",
+   "Where each step is, with Directions",
+   "Yes, mark them"
+  ]
+ },
+ "quests/route/index.html": {
+  "saved": [
+   "fm-night",
+   "fm-play",
+   "fm-route",
+   "fm-route-hide"
+  ],
+  "keys": [
+   "fm-route"
+  ],
+  "reads and sends": [
+   "\"/data/questroute.json"
+  ],
+  "controls": [
+   "cls",
+   "follow",
+   "hide",
+   "jump",
+   "lv"
+  ],
+  "links": [
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/item/",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/map/",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monster/",
+   "/monsters/",
+   "/quests.html",
+   "/quests.html#q-",
+   "/quests/",
+   "/quests/route/",
+   "/recap/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://classicrank.com",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/quests/route/",
+   "https://maplestory.io"
+  ],
+  "menu choices": [
+   "Any class",
+   "Bowman",
+   "Magician",
+   "Thief",
+   "Warrior"
+  ],
+  "listens for": [
+   "change",
+   "click",
+   "pagehide",
+   "scroll",
+   "storage"
+  ],
+  "button words": [
+   ", DONE[key(s)] ?",
+   "Back one",
+   "Done, next step",
+   "Follow along",
+   "Go to my next step",
+   "Hide done steps"
+  ]
+ },
+ "map.html": {
+  "saved": [
+   "fm-build",
+   "fm-build-mode",
+   "fm-build-type",
+   "fm-dir",
+   "fm-map-from",
+   "fm-map-me",
+   "fm-me",
+   "fm-night",
+   "fm-play",
+   "fm-qlog",
+   "fm-train-f",
+   "fm-train-island",
+   "fm-train-sort"
+  ],
+  "keys": [
+   " ",
+   "ArrowDown",
+   "ArrowUp",
+   "Enter",
+   "Escape"
+  ],
+  "place links": [
+   "map=",
+   "maps",
+   "route",
+   "route=",
+   "train"
+  ],
+  "reads and sends": [
+   "\"/assets/classic-skills.json",
+   "\"/assets/training-notes.json",
+   "\"/assets/worldmap/worldmap.json",
+   "\"/data/mobs.json",
+   "\"/data/play.json",
+   "\"/data/trainruns.json",
+   "\"https://classicrank.com/api/v1/characters/",
+   "LIVE + \"data/itemguide.json",
+   "LIVE + \"data/summary-public.json",
+   "LIVE + \"data/world.json"
+  ],
+  "controls": [
+   "cls",
+   "from",
+   "go",
+   "ign",
+   "lv",
+   "mapq",
+   "swap",
+   "to",
+   "wm-from",
+   "wm-to"
+  ],
+  "links": [
+   "#map=",
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/map.html#route",
+   "/map/",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monster/",
+   "/monsters/",
+   "/quests.html",
+   "/quests.html#q-",
+   "/recap/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/training/level-",
+   "/windia/",
+   "/zenith/",
+   "https://classicrank.com",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/map.html",
+   "https://maplestory.io"
+  ],
+  "menu choices": [
+   "Assassin",
+   "Bandit",
+   "Beginner",
+   "Bowman",
+   "Cleric",
+   "Crossbowman",
+   "Fastest",
+   "Feb",
+   "Fewest potions",
+   "Fighter",
+   "Fire Poison Wizard",
+   "Free",
+   "Hunter",
+   "Ice Lightning Wizard",
+   "Job",
+   "Magician",
+   "Most EXP",
+   "Most mesos",
+   "My build",
+   "One hit only",
+   "Page",
+   "Quick and cheap",
+   "Skip the crowds",
+   "Spearman",
+   "Thief",
+   "Typical gear",
+   "Warrior"
+  ],
+  "listens for": [
+   "blur",
+   "change",
+   "click",
+   "focus",
+   "input",
+   "keydown",
+   "mousedown",
+   "mouseenter",
+   "mouseleave",
+   "scroll",
+   "toggle"
+  ],
+  "button words": [
+   "Directions",
+   "Find route",
+   "I'm here",
+   "Map page",
+   "Open map",
+   "Route here",
+   "Show",
+   "Start over from typical",
+   "● Where I am",
+   "★ Where I'm going"
+  ]
+ },
+ "shop.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "keys": [
+   "Enter"
+  ],
+  "reads and sends": [
+   "\"/data/itemdb.json",
+   "\"/i/missing.json",
+   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json"
+  ],
+  "controls": [
+   "go",
+   "q"
+  ],
+  "links": [
+   "/",
+   "/#item=",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/maps/",
+   "/market.html",
+   "/market.html#mine",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/recap/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://api.maplefm.gg",
+   "https://classicrank.com",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/shop.html",
+   "https://maplestory.io"
+  ],
+  "listens for": [
+   "click",
+   "hashchange",
+   "keydown",
+   "scroll"
+  ],
+  "button words": [
+   "Done",
+   "Look up",
+   "My shop",
+   "Put",
+   "See my listings",
+   "Sign in with Discord",
+   "This is my shop"
+  ]
+ },
+ "contribute.html": {
+  "saved": [
+   "fm-crew-ref",
+   "fm-crew-seen",
+   "fm-night"
+  ],
+  "place links": [
+   "crew",
+   "dl",
+   "mine",
+   "setup"
+  ],
+  "reads and sends": [
+   "\"download/version.json",
+   "API + \"/earn/crew/who",
+   "API + \"/earn/rate",
+   "API + \"/earn/status",
+   "API + \"/public/supporters"
+  ],
+  "controls": [
+   "showall",
+   "tab-crew",
+   "tab-scan"
+  ],
+  "links": [
+   "#setup",
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/guides/scan-and-earn/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/recap/",
+   "/scan/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://api.maplefm.gg/earn/download",
+   "https://api.maplefm.gg/login",
+   "https://classicrank.com",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://github.com/maplefm/maplefm.github.io/tree/main/download/source",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/contribute.html",
+   "https://maplestory.io"
+  ],
+  "menu choices": [
+   "Zenith"
+  ],
+  "listens for": [
+   "click",
+   "scroll"
+  ],
+  "button words": [
+   "Claim",
+   "Copy a Discord message",
+   "Copy link",
+   "Crew earnings",
+   "Join",
+   "Join the Club FM Discord",
+   "Join their crew",
+   "My scanning",
+   "No",
+   "Yes, that's me"
+  ]
+ },
+ "streamers.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "reads and sends": [
+   "API + \"/chat/price"
+  ],
+  "controls": [
+   "copy"
+  ],
+  "links": [
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/recap/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://api.maplefm.gg/twitchbot/connect",
+   "https://classicrank.com",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/streamers.html",
+   "https://maplestory.io"
+  ],
+  "listens for": [
+   "click",
+   "scroll"
+  ],
+  "button words": [
+   "Copy",
+   "Fossabot",
+   "Nightbot",
+   "StreamElements"
+  ]
+ },
+ "report.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "keys": [
+   "ArrowLeft",
+   "ArrowRight"
+  ],
+  "reads and sends": [
+   "\"data/itemdb.json",
+   "\"https://api.maplefm.gg/admin/reddit",
+   "\"https://api.maplefm.gg/me"
+  ],
+  "controls": [
+   "next",
+   "pdf",
+   "prev"
+  ],
+  "links": [
+   "./#item=",
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/recap/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://classicrank.com",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/report.html",
+   "https://maplestory.io"
+  ],
+  "menu choices": [
+   "All time",
+   "Daily",
+   "Month",
+   "Quarter",
+   "Week",
+   "Year"
+  ],
+  "listens for": [
+   "click",
+   "keydown",
+   "resize",
+   "scroll"
+  ],
+  "button words": [
+   "Close",
+   "Export PDF",
+   "Next ›",
+   "‹ Prev"
+  ]
+ },
+ "scan/index.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "controls": [
+   "copylink",
+   "holdgo",
+   "name",
+   "popout",
+   "shot",
+   "sound",
+   "start",
+   "stop",
+   "world"
+  ],
+  "links": [
+   "/",
+   "/#market",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/recap/",
+   "/scan/help.html",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://classicrank.com",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/scan/",
+   "https://maplestory.io"
+  ],
+  "menu choices": [
+   "Windia",
+   "Zenith"
+  ],
+  "listens for": [
+   "scroll"
+  ],
+  "button words": [
+   "Copy this page's link",
+   "Pop out beside the game",
+   "Start scanning",
+   "Stop"
+  ]
+ },
+ "shortcuts.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "reads and sends": [
+   "\"data/nick.json"
+  ],
+  "controls": [
+   "q"
+  ],
+  "links": [
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/recap/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://classicrank.com",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/shortcuts.html",
+   "https://maplestory.io",
+   "index.html#item="
+  ],
+  "listens for": [
+   "input",
+   "scroll"
+  ]
+ },
+ "terms.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "links": [
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/recap/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://classicrank.com",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/terms.html",
+   "https://maplestory.io"
+  ],
+  "listens for": [
+   "scroll"
+  ]
+ },
+ "how-it-works.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "place links": [
+   "data",
+   "math",
+   "safe",
+   "sources",
+   "who"
+  ],
+  "links": [
+   "#data",
+   "#math",
+   "#safe",
+   "#sources",
+   "#who",
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/recap/",
+   "/scan/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://classicrank.com",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/how-it-works.html",
+   "https://maplestory.io"
+  ],
+  "listens for": [
+   "scroll"
+  ]
+ },
+ "bot/index.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "links": [
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/recap/",
+   "/shop.html",
+   "/shortcuts.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://classicrank.com",
+   "https://discord.com/oauth2/authorize",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplefm.gg/bot/",
+   "https://maplestory.io"
+  ],
+  "listens for": [
+   "scroll"
+  ]
+ },
+ "404.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "links": [
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/recap/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://classicrank.com",
+   "https://discord.gg/cXnVBTUUPk",
+   "https://ko-fi.com/maplefm",
+   "https://maplestory.io"
+  ],
+  "listens for": [
+   "scroll"
+  ]
+ },
+ "tools/nav.py": {
+  "saved": [
+   "fm-night"
+  ],
+  "links": [
+   "/",
+   "/#positions",
+   "/bot/",
+   "/contribute.html",
+   "/crafting/",
+   "/guides/",
+   "/how-it-works.html",
+   "/how-it-works.html#who",
+   "/items/",
+   "/items/class/",
+   "/map.html",
+   "/map.html#route",
+   "/maps/",
+   "/market.html",
+   "/market.html#new",
+   "/monsters/",
+   "/quests.html",
+   "/quests/",
+   "/quests/route/",
+   "/recap/",
+   "/shop.html",
+   "/streamers.html",
+   "/terms.html",
+   "/training/",
+   "/windia/",
+   "/zenith/",
+   "https://classicrank.com",
+   "https://maplestory.io"
+  ],
+  "listens for": [
+   "scroll"
+  ]
+ },
+ "assets/advsearch.js": {
+  "keys": [
+   " ",
+   "Enter"
+  ],
+  "menu choices": [
+   "Any failed",
+   "Any natural roll",
+   "Any slots left",
+   "Average roll",
+   "Both",
+   "Cheapest first",
+   "Closest to the stats",
+   "Listings",
+   "MATT",
+   "Most sold item first",
+   "Newest first",
+   "None failed",
+   "Rolled above average",
+   "Rolled below average",
+   "Sales"
+  ],
+  "listens for": [
+   "change",
+   "click",
+   "input",
+   "keydown"
+  ],
+  "button words": [
+   "Change filters",
+   "Clear",
+   "Show"
+  ]
+ },
+ "assets/api.js": {
+  "saved": [
+   "fm-api-alt",
+   "fm-tok"
+  ],
+  "listens for": [
+   "DOMContentLoaded",
+   "click"
+  ]
+ },
+ "assets/board.js": {
+  "saved": [
+   "fm-aside-",
+   "fm-board-q",
+   "fm-boot",
+   "fm-boot-tab",
+   "fm-club",
+   "fm-fb-tuck",
+   "fm-gatherer",
+   "fm-gone",
+   "fm-legend",
+   "fm-lists-by",
+   "fm-lists-odd",
+   "fm-maint",
+   "fm-map-me",
+   "fm-me",
+   "fm-nudge",
+   "fm-sell-src",
+   "fm-sold",
+   "fm-sound",
+   "fm-sync-at",
+   "fm-sync-base",
+   "fm-sync-left",
+   "fm-sync-try",
+   "fm-sync-who",
+   "fm-synced",
+   "fm-tiers-seen",
+   "fm-tip",
+   "fm-trades",
+   "fm-trades-base",
+   "fm-trades-was",
+   "fm-visit",
+   "fm-world",
+   "fm-worth"
+  ],
+  "keys": [
+   " ",
+   "/",
+   "ArrowDown",
+   "ArrowUp",
+   "Enter",
+   "Escape",
+   "c",
+   "f",
+   "fm-sync-who",
+   "wc"
+  ],
+  "place links": [
+   "deals",
+   "item=",
+   "mega",
+   "positions",
+   "sell",
+   "side"
+  ],
+  "reads and sends": [
+   "\"/data/mobs.json",
+   "\"/data/payouts.json",
+   "\"/i/missing.json",
+   "\"data/abbr.json",
+   "\"data/fmrooms.json",
+   "\"data/itemdb.json",
+   "\"data/mapnames.json",
+   "\"data/nx_prices.json",
+   "\"download/version.json",
+   "\"https://api.maplefm.gg/data/fast",
+   "\"https://api.maplefm.gg/data/snap-status",
+   "\"https://api.maplefm.gg/market",
+   "\"https://api.maplefm.gg/public/popular",
+   "\"https://api.maplefm.gg/public/stats",
+   "\"https://api.maplefm.gg/public/supporters",
+   "\"https://api.maplefm.gg/wrongprice",
+   "\"https://classicrank.com/api/v1/characters",
+   "ACCT + \"/data/live",
+   "ACCT + \"/data/sig",
+   "ACCT + \"/deals/mega",
+   "ACCT + \"/gone",
+   "ACCT + \"/link/",
+   "ACCT + \"/logout",
+   "ACCT + \"/me",
+   "ACCT + \"/me/alerts",
+   "ACCT + \"/me/settings",
+   "ACCT + \"/public/gone",
+   "LIVE + \"data/icons/",
+   "LIVE + \"data/icons/index.json",
+   "LIVE + \"data/itemdb.json",
+   "LIVE + \"data/itemguide.json",
+   "LIVE + \"data/live.sig",
+   "LIVE + \"data/names.json",
+   "LIVE + \"data/stream-worlds-public.json",
+   "LIVE + \"data/summary-public.json"
+  ],
+  "links": [
+   "#item=",
+   "/",
+   "/admin/",
+   "/item/",
+   "/market.html#l=",
+   "/market.html#q=",
+   "/monster/",
+   "bot/",
+   "contribute.html",
+   "contribute.html#earn",
+   "https://ko-fi.com/maplefm",
+   "https://mapleclassic.wiki/wiki/",
+   "https://www.twitch.tv/",
+   "https://www.twitch.tv/videos/",
+   "shortcuts.html"
+  ],
+  "menu choices": [
+   "ACC",
+   "ATT",
+   "AVOID",
+   "Accuracy",
+   "Any scroll state",
+   "At most 1 slot used",
+   "At most 2 slots used",
+   "At most 3 slots used",
+   "BOW",
+   "BTM",
+   "CAPE",
+   "CLAW",
+   "CRIT",
+   "CRITDMG",
+   "Channel and room",
+   "Clean only",
+   "Critical Damage",
+   "Critical Rate",
+   "DAG",
+   "DEF",
+   "DEX",
+   "EAR",
+   "Evasion",
+   "GLV",
+   "HAT",
+   "HP",
+   "Highest price",
+   "INT",
+   "Intermediate",
+   "JUMP",
+   "Jack",
+   "Jump",
+   "LUK",
+   "Last seen",
+   "Lowest price",
+   "MATT",
+   "MP",
+   "Magic Attack",
+   "Magic Def.",
+   "MaxHP",
+   "MaxMP",
+   "Mon",
+   "Most in stock",
+   "PA",
+   "Partner",
+   "REQ LEV",
+   "Recent sales",
+   "Remaining Enhancements",
+   "SHLD",
+   "SHOE",
+   "SPD",
+   "SPR",
+   "STAFF",
+   "STR",
+   "Seen",
+   "Shop name",
+   "Speed",
+   "Success rate",
+   "TOP",
+   "WAND",
+   "Weapon Attack",
+   "Weapon Def.",
+   "Where to buy",
+   "XBOW",
+   "Zenith"
+  ],
+  "listens for": [
+   "DOMContentLoaded",
+   "blur",
+   "change",
+   "click",
+   "error",
+   "focus",
+   "hashchange",
+   "input",
+   "keydown",
+   "load",
+   "mousedown",
+   "mouseenter",
+   "mouseleave",
+   "mouseover",
+   "online",
+   "pagehide",
+   "pageshow",
+   "pointerdown",
+   "pointermove",
+   "pointerover",
+   "popstate",
+   "resize",
+   "scroll",
+   "storage",
+   "touchstart",
+   "unhandledrejection",
+   "visibilitychange"
+  ],
+  "button words": [
+   "+ Log a trade",
+   "+ Sell list",
+   "+ another stat",
+   ", !!WATCH[i.item]); st.setAttribute(",
+   ", (WATCH[i.item] ?",
+   "Admin",
+   "All",
+   "Cancel",
+   "Copy a price card image (or download it)",
+   "Delete",
+   "Full price history, quests and drops →",
+   "Hide",
+   "Hide price by stat",
+   "In sell list ✓",
+   "List it on maplefm.gg",
+   "Live listings for this item",
+   "MapleStory Classic Wiki",
+   "Open",
+   "Pause",
+   "Price by stat",
+   "Report a wrong price",
+   "Resume",
+   "Save alert",
+   "See how to get Mega Deals",
+   "See item info",
+   "Sell",
+   "Sell yours",
+   "Seller",
+   "Send",
+   "Show all",
+   "Show every copy",
+   "Show every size",
+   "Sign in with Discord",
+   "Sold",
+   "Sold?",
+   "Where to buy and all sales",
+   "★ Watching",
+   "☆ Watch",
+   "✓ Sold",
+   "🔔 Stat alert"
+  ]
+ },
+ "assets/classic-dmg.js": {
+  "menu choices": [
+   "Assassin",
+   "Bandit",
+   "Claw",
+   "Crossbow",
+   "Dagger",
+   "Fighter",
+   "Fire Poison Wizard",
+   "Polearm",
+   "Staff"
+  ]
+ },
+ "assets/equip-b1.js": {
+  "keys": [
+   " ",
+   "ArrowDown",
+   "ArrowUp",
+   "Enter",
+   "Escape"
+  ],
+  "place links": [
+   "ip"
+  ],
+  "reads and sends": [
+   "\"/data/equip-rolls.public.json"
+  ],
+  "controls": [
+   "b2-listed",
+   "b2-max"
+  ],
+  "menu choices": [
+   "All",
+   "Any",
+   "At least",
+   "Cheapest",
+   "Clean",
+   "DEX",
+   "Exactly",
+   "MATT",
+   "Most recent",
+   "Scrolled",
+   "Sort: Cheapest",
+   "Sort: Most recent"
+  ],
+  "listens for": [
+   "error",
+   "keydown"
+  ],
+  "button words": [
+   "All listings",
+   "Clear all",
+   "Clear filters",
+   "Done"
+  ]
+ },
+ "assets/equip-evidence.js": {
+  "menu choices": [
+   "MATT",
+   "MDEF"
+  ]
+ },
+ "assets/equip-registry.js": {
+  "menu choices": [
+   "MATT"
+  ]
+ },
+ "assets/equip-roll.js": {
+  "menu choices": [
+   "MATT"
+  ]
+ },
+ "assets/equip-view.js": {
+  "menu choices": [
+   "Any",
+   "Clean",
+   "DEX",
+   "Enhanced",
+   "Highest ",
+   "Lowest price",
+   "MDEF",
+   "Newest",
+   "Not sure"
+  ],
+  "listens for": [
+   "change"
+  ],
+  "button words": [
+   "Clear",
+   "Jump to Where to buy",
+   "Show",
+   "Show all",
+   "Show all values",
+   "Show only",
+   "Show the"
+  ]
+ },
+ "assets/fitline.js": {
+  "listens for": [
+   "click",
+   "load",
+   "resize"
+  ]
+ },
+ "assets/fmprice.js": {
+  "reads and sends": [
+   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json"
+  ]
+ },
+ "assets/hit.js": {
+  "saved": [
+   "fm-first"
+  ],
+  "listens for": [
+   "pagehide",
+   "prerenderingchange",
+   "visibilitychange"
+  ]
+ },
+ "assets/hscroll.js": {
+  "listens for": [
+   "DOMContentLoaded",
+   "click",
+   "load",
+   "mouseenter",
+   "mouseleave",
+   "resize",
+   "scroll"
+  ]
+ },
+ "assets/kofigoal.js": {
+  "reads and sends": [
+   "\"https://api.maplefm.gg/public/kofi-income"
+  ]
+ },
+ "assets/mapnav.js": {
+  "saved": [
+   "fm-map-from"
+  ],
+  "keys": [
+   " ",
+   "Backspace",
+   "Enter",
+   "Escape"
+  ],
+  "reads and sends": [
+   "\"/data/sitesearch.json"
+  ],
+  "listens for": [
+   "click",
+   "input",
+   "keydown"
+  ],
+  "button words": [
+   "End",
+   "Go to",
+   "Open as a mini window"
+  ]
+ },
+ "assets/navback.js": {
+  "listens for": [
+   "click",
+   "scroll"
+  ]
+ },
+ "assets/pagetabs.js": {
+  "listens for": [
+   "click"
+  ]
+ },
+ "assets/questreport.js": {
+  "saved": [
+   "fm-tok"
+  ],
+  "menu choices": [
+   "EXP",
+   "Fame",
+   "Mesos"
+  ],
+  "listens for": [
+   "click"
+  ],
+  "button words": [
+   "+ Add an item",
+   "Cancel",
+   "Remove",
+   "Report what this quest gave you",
+   "Send report",
+   "Sign in to report this quest's rewards"
+  ]
+ },
+ "assets/quickcard.js": {
+  "saved": [
+   "fm-world"
+  ],
+  "place links": [
+   "item="
+  ],
+  "reads and sends": [
+   "\"/c/"
+  ],
+  "links": [
+   "/item/"
+  ],
+  "listens for": [
+   "DOMContentLoaded",
+   "cancel",
+   "click",
+   "message",
+   "pointercancel",
+   "pointerdown",
+   "pointermove",
+   "pointerout",
+   "pointerover",
+   "pointerup",
+   "popstate"
+  ],
+  "button words": [
+   "Open its page",
+   "Open on the price board"
+  ]
+ },
+ "assets/scannow.js": {
+  "place links": [
+   "scan-tab"
+  ],
+  "listens for": [
+   "click",
+   "close"
+  ]
+ },
+ "assets/scrollback.js": {
+  "listens for": [
+   "load",
+   "pagehide",
+   "pageshow",
+   "visibilitychange"
+  ]
+ },
+ "assets/sitesearch.js": {
+  "keys": [
+   "ArrowDown",
+   "ArrowUp",
+   "Enter"
+  ],
+  "reads and sends": [
+   "\"/data/sitesearch.json"
+  ],
+  "menu choices": [
+   "Items and drops",
+   "Maps",
+   "Monsters",
+   "Quests"
+  ],
+  "listens for": [
+   "click",
+   "close",
+   "input",
+   "keydown",
+   "mouseenter",
+   "submit"
+  ],
+  "button words": [
+   "Map:",
+   "Open",
+   "Open the map",
+   "Open the quest",
+   "Price and listings"
+  ]
+ },
+ "assets/tipread.js": {
+  "menu choices": [
+   "MATT"
+  ]
+ },
+ "assets/trail.js": {
+  "saved": [
+   "fm-trail"
+  ]
+ }
+}

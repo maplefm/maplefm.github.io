@@ -8,7 +8,7 @@
     ".qrep-row input{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line,#e6ddf6);border-radius:8px;background:transparent;color:inherit;min-width:0}" +
     ".qrep-row input.n{width:110px}.qrep-row input.c{width:64px}.qrep-row input.i{flex:1}.qrep-x,.qrep-add{font:inherit;font-size:13px;border:0;background:transparent;color:var(--muted,#6c6188);cursor:pointer;padding:4px 6px}" +
     ".qrep-go{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.qrep-go button{font:inherit;font-weight:700;font-size:13px;padding:7px 14px;border-radius:999px;border:1px solid var(--accent,#6d3fd1);cursor:pointer}" +
-    ".qrep-send{background:var(--accent,#6d3fd1);color:#fff}.qrep-cancel{background:transparent;color:var(--accent,#6d3fd1)}.qrep-msg{margin:8px 0 0;font-size:13px;font-weight:700}.qrep-msg.bad{color:#c0392b}";
+    ".qrep-send{background:var(--fill,#6d3fd1);color:#fff}.qrep-cancel{background:transparent;color:var(--accent,#6d3fd1)}.qrep-msg{margin:8px 0 0;font-size:13px;font-weight:700}.qrep-msg.bad{color:#c0392b}";
   function css() { if (document.getElementById("qrep-css")) return; var s = document.createElement("style"); s.id = "qrep-css"; s.textContent = CSS; document.head.appendChild(s); }
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function tokh() { var t = ""; try { t = localStorage.getItem("fm-tok") || ""; } catch (e) {} return t ? { Authorization: "Bearer " + t } : {}; }

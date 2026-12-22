@@ -44,6 +44,11 @@
       var q = 0; el.addEventListener("scroll", function () { if (!q) { q = 1; requestAnimationFrame(function () { q = 0; update(el); }); } }, { passive: true });
       if (window.ResizeObserver) new ResizeObserver(function () { update(el); }).observe(el);
     }
+    // the page you are on is always in view in its own menu
+    if ((el.__at || 0) < 2 && el.classList.contains("playbar")) {
+      var cur = el.querySelector("[aria-current=page]");
+      if (cur && el.clientWidth) { el.__at = (el.__at || 0) + 1; var over = cur.getBoundingClientRect().right - el.getBoundingClientRect().right + 70; if (over > 0) el.scrollLeft += over; }
+    }
     update(el);
   }
   var t = 0;
