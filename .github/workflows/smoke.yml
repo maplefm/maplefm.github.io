@@ -62,7 +62,7 @@ jobs:
       - name: Accounts backup
         # worker-backup/ with made-up accounts: what a copy holds, that it opens only with the recovery key, every failure
         # said, nothing lost to thinning, and a restore that gives back every record (Dec 22 2026)
-        run: node --experimental-sqlite tests/backup-worker.mjs && python3 tests/backup-watch.py
+        run: node --experimental-sqlite tests/backup-worker.mjs && python3 tests/backup-watch.py && node --experimental-sqlite tests/backup-outside.mjs
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
         run: python3 tests/report-copies.py
@@ -556,7 +556,7 @@ jobs:
       - name: The written recovery steps, into empty stores
         run: node --experimental-sqlite worker-backup/tools/cloud-test.mjs --local
       - name: Planted faults
-        run: python3 tests/backup-faults.py
+        run: python3 tests/backup-faults.py && python3 tests/backup-outside-faults.py
   qa-faults:
     # Weekly (and by hand): planted-fault runs prove the report-only checks above still catch what they were built to
     # catch, each for the intended reason; a crash or a skipped check never counts as a catch. About 60 minutes.

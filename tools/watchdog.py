@@ -110,6 +110,23 @@ def accounts_backup(path="/tmp/accounts_backup.json", on=None, now=None):
     except Exception: return False, "the check of the account backups did not run"
 
 
+def outside_copy(read=0, on="0", path="/tmp/accounts_outside.json", now=None, hours=6, last=None):
+    """The daily copy of the accounts backup outside Cloudflare, as tools/backupoutside.py found it a moment ago. None while
+    it is switched off. Silence is a failure. GitHub not answering says nothing about the copy: that waits 6 hours, and until
+    then what was known stays (last: the previous status's check), so a fault is never called over because nobody could look.
+    read: when GitHub last answered (outside_read in the last status file). Returns (ok, detail, the new read time)."""
+    if on != "1": return None
+    now = now or NOW; read = read or now
+    try:
+        r = json.load(open(path))
+        if now - r["at"] > 3600: return False, "the check of the copy outside Cloudflare did not run", read
+        if r["busy"] is not True: return r["ok"] is True, str(r["detail"]), now
+        h = (now - read) / 3600
+        if h > hours: return False, "not checked for %d hours, GitHub does not answer" % h, read
+        return (False, str(last.get("detail") or ""), read) if last and last.get("ok") is not True else (True, "GitHub did not answer, asked again next time", read)
+    except Exception: return False, "the check of the copy outside Cloudflare did not run", read
+
+
 def private_archive(read=0, path="/tmp/private_archive.json", now=None, hours=6):
     """The private archive and its access token, as tools/archivewatch.py found them a moment ago. Silence is a failure.
     read: when everything could last be read (archive_read in the last status file). Unreadable once is GitHub being busy,
@@ -422,6 +439,8 @@ if TOKEN:
              "maintenance.yml": 12, "news.yml": 34, "report.yml": 34, "seo.yml": 8 * 24 + 4, "weekly.yml": 8 * 24 + 4,
              "weeklyrecap.yml": 8 * 24 + 4, "speedwatch.yml": 34, "factcheck.yml": 8 * 24 + 4, "sitecheck.yml": 34,
              "partners.yml": 8 * 24 + 4, "scanvault.yml": 34}
+    # its own run can fail while the stored copies still look fine (one that can't be read again). Off: nothing to be late with
+    if os.environ.get("ACCOUNTS_OUTSIDE_ON") == "1": EVERY["accounts-outside.yml"] = 34
     late, failing_now, unread = [], [], []
     for wf, hrs in EVERY.items():
         s2, rr = gh(f"/actions/workflows/{wf}/runs?per_page=8&exclude_pull_requests=true")
@@ -472,6 +491,12 @@ _ab = accounts_backup()
 if _ab: check("Accounts backup", *_ab)
 if _ab and not _ab[0] and backup_reminder(): check(backup_reminder(), False, "still no complete account backup. What to do: worker-backup/RECOVERY.md, part A")
 
+# 4c2b. The daily copy of it outside Cloudflare (tools/backupoutside.py). Off until the owner says so
+try: _st = json.load(open(OUT)); outside_read, _last = int(_st.get("outside_read") or 0), next((c for c in _st["checks"] if c.get("name") == "Accounts backup elsewhere"), None)
+except Exception: outside_read, _last = 0, None
+_ab = outside_copy(outside_read, os.environ.get("ACCOUNTS_OUTSIDE_ON", "0"), last=_last)
+if _ab: check("Accounts backup elsewhere", *_ab[:2]); outside_read = _ab[2]
+
 # 4c3. The private archive and its token (Dec 22 2026): price updates stop without them
 try: _read = json.load(open(OUT)).get("archive_read")
 except Exception: _read = 0
@@ -507,7 +532,7 @@ beat = old.get("beat", 0)
 # nobody outside this job could tell "ran and found nothing new" from "did not run" for up to 6 hours.
 changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or NOW - beat > 55 * 60
 out = {"at": int(NOW), "ok": not failing, "failing": failing, "checks": checks, "repairs": repairs, "history": hist[-60:],
-       "beat": int(NOW) if changed else beat, "qa": qa, "archive_read": int(archive_read)}
+       "beat": int(NOW) if changed else beat, "qa": qa, "archive_read": int(archive_read), **({"outside_read": int(outside_read)} if outside_read else {})}
 json.dump(out, open(OUT, "w"), indent=1, ensure_ascii=False)
 if changed:
     open("/tmp/wd_changed", "w").write("1")

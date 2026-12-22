@@ -1,8 +1,8 @@
 """Is the accounts backup alive? (Dec 22 2026.) Runs on GitHub, apart from the Worker that makes the copies.
 
 It lists file NAMES, sizes and times under accounts-backup/ in the private bucket, through the site server's /store list
-(the pump's key, already in GitHub). That key can't open or replace those files: /store reads and writes only archive/ and
-public/. The names say how each run went (worker-backup/src/index.js), so nothing about an account is ever fetched.
+(the pump's key, already in GitHub). It only lists: the names say how each run went (worker-backup/src/index.js), so nothing
+about an account is ever fetched. That key can read a finished, sealed copy (tools/backupoutside.py), but never replace one.
 
   python3 tools/backupwatch.py OUT.json     writes {"ok", "detail"} for tools/watchdog.py; no counts of accounts, no names
   python3 tools/backupwatch.py --ready LAST.json [HOURS]     may a release that needs a fresh complete backup go ahead?

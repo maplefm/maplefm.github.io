@@ -1,0 +1,26 @@
+name: Accounts backup elsewhere
+# Once a day: the newest sealed accounts backup, from Cloudflare into the private archive (tools/backupoutside.py).
+# Off: the job runs and does nothing until ACCOUNTS_OUTSIDE_ON is "1" here and in watchdog.yml. That needs the owner's yes.
+on:
+  schedule:
+    - cron: "23 10 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: accounts-outside
+jobs:
+  copy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ACCOUNTS_OUTSIDE_ON: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Copy, read back, thin out
+        env:
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: python3 tools/backupoutside.py copy
