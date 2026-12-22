@@ -84,6 +84,7 @@
 /* full table */
 .dl-w3 .dl-t th { padding: 0; border-bottom: 1px solid var(--line2); background: var(--th); text-align: right; } .dl-w3 .dl-t th.c-item, .dl-w3 .dl-t th.c-where, .dl-w3 .dl-t th.c-seen { text-align: left; }
 .dls .dl-t th button { width: 100%; min-height: 44px; border: 0; background: none; padding: 0 10px; text-align: inherit; font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.dls .dl-t th[aria-sort] > button::after { content: none; }   /* the arrow is already beside the name */
 .dls .dl-t th.on { background: var(--accent-soft); } .dls .dl-t th.on button { color: var(--accent-ink); }
 .dl-w3 .dl-t td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: middle; white-space: nowrap; font-size: 14px; } .dl-w3 .dl-t td.c-item { white-space: normal; min-width: 210px; } .dl-w3 .dl-t td.c-where, .dl-w3 .dl-t td.c-seen, .dl-w3 .dl-t .dl-xr td { text-align: left; } .dl-w3 .dl-t .dl-xr td { white-space: normal; }
 .dl-w3 .c-net { font-size: 15px; } .dl-w3 .c-p { font-weight: 700; } .dl-w3 .dl-s { max-width: 120px; } .dl-w3 .dl-ph { display: none; } .dl-w3 .c-typ, .dl-w3 .c-t, .dl-w3 .c-q { color: var(--muted); } .dl-w3 .c-x { width: 44px; padding: 0 4px !important; }

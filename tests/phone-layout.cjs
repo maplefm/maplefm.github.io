@@ -79,7 +79,16 @@ async function page(b, s, u) {
 async function shops(b, s) {
   const p = await open(b, s, { member: true, hash: "#item=" + encodeURIComponent("Steely Throwing Knives") }); await p.waitForSelector(".lbuy .li .soldbtn", { timeout: 20000 }); await p.waitForTimeout(500);
   const tight = await p.evaluate(() => [...document.querySelectorAll(".lbuy .li")].filter((e) => e.offsetHeight).slice(0, 12).map((e) => { const B = e.querySelector(".soldbtn").getBoundingClientRect(), w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) { if (!t.data.trim() || t.parentElement.closest(".soldbtn")) continue; const g = document.createRange(); g.selectNodeContents(t); const z = g.getBoundingClientRect(), P = t.parentElement.getBoundingClientRect(), r = { width: z.width, left: z.left, right: Math.min(z.right, Math.max(P.right, P.left + 1)), top: z.top, bottom: z.bottom }; if (r.width && r.left < B.right + 4 && r.right > B.left - 4 && r.top < B.bottom && r.bottom > B.top) return t.data + " against the button"; } return ""; }).filter(Boolean));
-  ok(s, "shop rows: nothing touches the Report sold button", !tight.length, tight.slice(0, 3)); await p.context().close();
+  ok(s, "shop rows: nothing touches the Report sold button", !tight.length, tight.slice(0, 3));
+  if (s !== "desk") {   // the invisible tap boxes: one without its own control behind it covers its neighbours, as it did on these tabs
+    const on = () => p.evaluate(() => [...document.querySelectorAll(".wtb .ltab")].findIndex((e) => e.classList.contains("on"))), hit = [];
+    for (const i of [1, 0]) for (const f of [.1, .5, .9]) { await p.locator(".wtb .ltab").nth(1 - i).evaluate((e) => e.click()); const r = await p.locator(".wtb .ltab").nth(i).boundingBox(); await p.touchscreen.tap(r.x + r.width * f, r.y + r.height / 2); await p.waitForTimeout(80); hit.push([i, await on()]); }
+    ok(s, "tapping Where to buy or Recent sales anywhere opens that one", hit.every((h) => h[0] === h[1]), hit);
+    const loose = () => p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => { if (!e.offsetHeight || getComputedStyle(e).position !== "static") return false; const a = getComputedStyle(e, "::after"); return a.content === '""' && a.position === "absolute"; }).map((e) => e.tagName + "." + e.className).filter((x, i, L) => L.indexOf(x) === i));
+    const L = await loose(); await p.evaluate(() => { location.hash = ""; }); await p.waitForTimeout(500); L.push(...await loose()); await p.evaluate(() => document.getElementById("tab-mega").click()); await p.waitForTimeout(700); L.push(...await loose());
+    ok(s, "every invisible tap box belongs to its own control", !L.length, L);
+  }
+  await p.context().close();
 }
 async function zoomed(b) {   // a phone's page zoomed to 200%: half as many pixels to lay out in
   const p = await open(b, "phone", { member: true }); await p.setViewportSize({ width: 195, height: 332 }); await p.waitForTimeout(500);
@@ -97,6 +106,7 @@ async function desk(b) {
       for (const a of [.1, .5, .9]) for (const b of [.1, .5, .9]) { const l = document.elementsFromPoint(r.left + r.width * a, r.top + r.height * b), at = l.findIndex((x) => e.contains(x)); if (at >= 0 && l.slice(at).some((x) => x.closest("#rows"))) out.add(e.id || e.className || e.tagName); } } return [...out]; }); ok("desk", "nothing covers a listing, " + y + " px down", !over.length, over); }
   await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300);
   for (const [sel, see] of [["#pt-sales", ".drawer.open #dlist button"], ["#pt-marks", ".legendbox.nbo"], ["#pt-fb", "dialog[open], .fbwrap.open, .fbbox"]]) { await p.locator(sel).click(); await p.waitForTimeout(500); ok("desk", sel + " opens what it names", await p.evaluate((q) => [...document.querySelectorAll(q)].some((e) => e.offsetHeight), see)); await p.keyboard.press("Escape"); await p.waitForTimeout(300); ok("desk", sel + ": Escape closes it", !(await p.evaluate((q) => [...document.querySelectorAll(q)].some((e) => e.offsetHeight), see))); }
+  ok("desk", "Recent sales, Price marks and Feedback are level with the tabs", ...await p.evaluate(() => { const m = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }, t = m(document.getElementById("tab-mega")), d = ["pt-sales", "pt-marks", "pt-fb"].map((i) => Math.round((m(document.getElementById(i)) - t) * 10) / 10); return [d.every((x) => Math.abs(x) <= 1.5), d]; }));
   ok("desk", "no script errors", !p.errs.length, p.errs[0]); await p.context().close();
 }
 (async () => {

@@ -3157,7 +3157,7 @@
       roll: eq ? String(d.roll || "").replace(/\b(\d+) of (\d+) slots used\b/g, function (m, u, z) { return z - u + (z - u === 1 ? " slot left" : " slots left"); }) : "", s: l ? sname(l) : d.s, c: px.c, r: px.r, px: px, l: l };
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "c9bfcfbb", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "3edb667f", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -4690,7 +4690,7 @@
     if ($("q").value !== CARD_Q) { $("q").value = CARD_Q; render(); }
     var keepY = function () { if (!cardOpen() && Math.abs(window.scrollY - CARD_Y) > 1) window.scrollTo(0, CARD_Y); };
     keepY(); requestAnimationFrame(keepY); setTimeout(keepY, 250);   // the board redraws its rows a moment later
-    if (KFROM) { var kf = KFROM.isConnected ? KFROM : [].filter.call(document.querySelectorAll("tbody tr[data-item]"), function (t) { return KFROM.dataset.id ? t.dataset.id === KFROM.dataset.id : t.dataset.item === KFROM.dataset.item && t.offsetHeight; })[0]; if (kf) kf.focus({ preventScroll: true }); KFROM = null; $("side").setAttribute("aria-label", "Item"); }
+    if (KFROM) { var kf = KFROM.isConnected ? KFROM : [].filter.call(document.querySelectorAll("tbody tr[data-item]"), function (t) { return KFROM.dataset.id ? t.dataset.id === KFROM.dataset.id : t.dataset.item === KFROM.dataset.item && t.offsetHeight; })[0]; (kf || $("q")).focus({ preventScroll: true }); KFROM = null; $("side").setAttribute("aria-label", "Item"); }
     state.sel = null; hideHov();
     document.querySelectorAll("tbody tr.sel").forEach(function (r) { r.classList.remove("sel"); });
     if (nav) return;

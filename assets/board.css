@@ -2028,7 +2028,7 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
 @media (max-width: 520px) { html.cardonly .wtitle .cgo { padding: 0 10px; font-size: 12px; } html.cardonly .cbrand em, html.cardonly .cbrand span { display: none; } }
 /* The deals box keeps one size (owner, Dec 7 2026): a deal coming or going used to add or drop a line and push the
    whole board under it. Room for 3 deals and the "more" line (2 deals on a phone, 3 lines each), always. */
-#alert .alert-head { flex-wrap: nowrap; height: 1.6rem; overflow: hidden; }
+#alert .alert-head { flex-wrap: nowrap; height: 1.6rem; overflow: hidden; padding-left: 6px; margin-left: -6px; }
 #alert #alert-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #alert .alert-new { flex: 0 0 auto; }
 #alert .alert-list { grid-auto-rows: 24px; height: 105px; overflow: hidden; align-content: start; align-items: center; }
@@ -2072,7 +2072,7 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
   .wrap > .main { order: 2; padding: 0; margin: 0; }
   .top { position: fixed !important; z-index: 60; top: 0; left: var(--nbw, 0px); right: 0; height: 56px; margin: 0 !important; padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 12px !important; box-sizing: border-box; display: flex; flex-wrap: nowrap !important; align-items: center; justify-content: space-between; background: var(--panel) !important; border: 0; border-bottom: 1px solid var(--line2); border-radius: 0; box-shadow: none; }
   .top .ssf, .top .brand p, .top #livepill, .top .clubchip, .top #signpill, .top #menubtn, .top .wsl, .top .wnew { display: none !important; }
-  .top .brand { flex: none; width: 34px; padding: 0; overflow: hidden; } .top .brand h1 { margin: 0; white-space: nowrap; font-size: 0; gap: 0; }
+  .top .brand { flex: none; width: 34px; padding: 0; overflow: hidden; } .top .brand h1 { margin: 0; white-space: nowrap; font-size: 0; gap: 0; } .top .brand h1::before { box-shadow: none; }
   .top-right { margin: 0 !important; flex: none; width: auto !important; } .worldsw { margin: 0; padding: 0; gap: 0; width: auto !important; flex: none !important; }
   .worldsw button { flex: none !important; width: 44px; min-width: 0; height: 42px; padding: 0 !important; justify-content: center; font-size: 0 !important; gap: 0; } .worldsw button img { width: 24px; height: 24px; margin: 0; }
   .hero.v2, .hsearch { display: contents !important; }
@@ -2163,7 +2163,7 @@ body.sbon .side { margin-bottom: var(--sbh, 52px) !important; }
 @media (min-width: 1200px) {
   /* the board's title sits on its tabs' line */
   .main > section.window { position: relative; } .main > section.window:first-child > .wtitle { position: absolute; right: 0; top: 0; left: 540px; border: 0; padding: 8px 16px 0; min-height: 0; background: none; flex-wrap: nowrap; justify-content: flex-end; }
-  .main > section.window:first-child > .wtitle .badge { display: none; } .main > section.window:first-child > .wtitle .ptools { padding: 0; }
+  .main > section.window:first-child > .wtitle .badge { display: none; } .main > section.window:first-child > .wtitle .ptools { padding: 0; margin: 2px 0 0; }
   .main > section.window:first-child > .wtitle h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
 .wtb .ltab.on small { opacity: 1; } :root[data-theme="dark"] #pf-buy { color: #140d24; }
@@ -2175,8 +2175,9 @@ body.sbon .side { margin-bottom: var(--sbh, 52px) !important; }
   .hero.v2 .hsearch .search { left: 8px; right: 98px; } .hero.v2 .hsearch .search > svg { display: none; } .hero.v2 .hsearch .search input { min-width: 0; width: 100%; padding-left: 10px; padding-right: 42px; }
 }
 /* fingers: controls that look smaller than 44 px answer on 44 px. Nothing here can be seen, and nothing sits inside a board row (tests/board-layers.cjs) */
+/* the box behind each ::after must be its own control (position: relative), or it covers the neighbours: phone-layout.cjs checks it */
 @media (pointer: coarse) {
-  .sheetback, .ltab, .lsort, .side .sh, .fbtn, .wbtn, .cchip, .eqx, .advbtn, .soldbtn, .side .pin, .fullh, .cfb, .worldsw button, .allitems, .hcov, .scannow { position: relative; }
+  .sheetback, .wtb .ltab, .lsort, .side .sh, .fbtn, .wbtn, .cchip, .eqx, .advbtn, .soldbtn, .side .pin, .fullh, .cfb, .worldsw button, .allitems, .hcov, .strip button.st.scannow { position: relative; }
   .sheetback::after, .ltab::after, .lsort::after, .side .sh::after, .fbtn::after, .wbtn::after, .cchip::after, .eqx::after, .advbtn::after, .soldbtn::after, .side .pin::after, .fullh::after, .cfb::after, .worldsw button::after, .allitems::after, .hcov::after, .scannow::after { content: ""; position: absolute; inset: -5px 0; }
   .cchip::after, .eqx::after, .soldbtn::after, .advbtn::after { inset: -3px -1px; } .fbtn::after { inset: -5px -4px; } .side .sh::after { inset: -9px -4px; } .fullh::after, .cfb::after { inset: -9px 0; } .worldsw button::after { inset: -1px 0; } .allitems::after, .hcov::after, .scannow::after { inset: -13px 0; } .side .pin::after { inset: -4px 0; }
 }
