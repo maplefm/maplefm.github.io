@@ -99,6 +99,8 @@ jobs:
         run: python3 tests/qawatch.py
       - name: Private archive and its token are watched
         run: python3 tests/archive-watch.py
+      - name: Tests leave room for the live site's jobs, and saving places weakens no test
+        run: python3 tests/ci-queue.py
       - name: Outside monitor hears only checked results, and its key goes nowhere else
         run: python3 tests/heartbeat.py
       # Dec 22 2026 (owner rule): production runs without any AI service. Fails if an AI host, SDK, key, binding or
