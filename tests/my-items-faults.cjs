@@ -48,7 +48,21 @@ exports.FAULTS = [
   { n: "closing an item leaves a step behind for Back", from: "BACKING = true; history.back();", to: "" },
   { n: "a slow download shows an empty page", file: B, from: "Opening My Items\\u2026", to: "" },
   { n: "a download that stops leaves the page waiting", file: B, from: /setTimeout\(function\(\)\{\(!window\.FMItems\|\|!window\.FMItems\.on\)&&\(\w+=!0,\w+\(\)\)\},2e4\)/, to: "0" },
-  { n: "the page is wider than the phone", file: C, from: ".mi .grid { display: grid;", to: ".mi .grid { min-width: 900px; display: grid;" }
+  { n: "the page is wider than the phone", file: C, from: ".mi .grid { display: grid;", to: ".mi .grid { min-width: 900px; display: grid;" },
+  { n: "a list typed at once saves only its first item", from: "R.forEach(function (r) { OPS.add(J,", to: "R.slice(0, 1).forEach(function (r) { OPS.add(J," },
+  { n: "an unclear name in a list is guessed", from: "n = only(L, P); return pickLine(", to: "n = only(L, P) || (L[0] && L[0].n); return pickLine(" },
+  { n: "stats after a comma are taken for another item", from: "out.length && MORE.test(t)", to: "false" },
+  { n: "a misspelled name is added without asking", from: 'L[0].score >= 450 && L[0].why !== "close match"', to: "true" },
+  { n: "a price for all of them is saved as the price of each", from: "if (eq || (P.amb && q > 1)) return itemSheet(o);", to: "if (eq) return itemSheet(o);" },
+  { n: "a list with an unanswered line can be added", from: "if (r.n && r.q > 0) return false;", to: "return false;" },
+  { n: "lines of a pasted list run together", from: "q.onpaste = function (e) {", to: "q.onpaste = function (e) { return;" },
+  { n: "300 stars in a list count as 300 sets", from: 'return star && q >= 100 && !P.sets ? "Is "', to: 'return false ? "Is "' },
+  { n: "gloves with a stat missing get a price in the list", from: "function needs(r) { return", to: "function needs(r) { return false &&" },
+  { n: "a screen reader hears nothing while typing", from: "say(all ? all.textContent", to: "void (all ? all.textContent" },
+  { n: "Back from the Price Board shows the price list", file: B, from: 'location.hash==="#items"&&', to: "false&&" },
+  { n: "Back from the Price Board loses the place", file: B, from: /\w+=window\.scrollY,(?=\w+\.openItem\()/, to: "" },
+  { n: "a sale from the market with two different copies takes neither", from: "if (C.length < 2) return sell(C[0]", to: "if (true) return sell(C.length < 2 && C[0]" },
+  { n: "a sale from the market takes the copy that was not picked", from: "sell(C[+b.dataset.c] ||", to: "sell(C[1 - b.dataset.c] ||" }
 ].map((f) => Object.assign({ file: J }, f));
 if (require.main === module) {
   const { spawnSync } = require("child_process"), only = process.argv.slice(2).map(Number); let bad = 0;

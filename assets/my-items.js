@@ -166,7 +166,7 @@
     var q = $("#mi-q", ROOT); if (typed) { q.value = typed; if (had) suggest(); } if (had) q.focus({ preventScroll: true });
     var wb = $("#mi-watch", ROOT); if (wb && wb.open) H.watch($("#mi-watchin", ROOT));
   }
-  function rngs() { var d = series(0); if (d.length < 2) return ""; var span = (Date.now() - dayMs(d[0][0])) / DAY, r = [[7, "7D", "7 days"], [30, "30D", "30 days"], [90, "90D", "90 days"], [0, "All", "All of it"]].filter(function (x) { return !x[0] || span > x[0] || x[0] === 7; }).filter(function (x, k, a) { return !(x[0] === 90 && a.length > 3 && innerWidth < 700); }); if (span <= 7) return ""; if (!r.some(function (x) { return x[0] === ST.rng; })) ST.rng = 0; return '<div class="m-rng" role="group" aria-label="Period">' + r.map(function (x) { return '<button type="button" data-rng="' + x[0] + '" aria-label="' + x[2] + '" aria-pressed="' + (ST.rng === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>"; }
+  function rngs() { var d = series(0); if (d.length < 2) return ""; var span = (Date.now() - dayMs(d[0][0])) / DAY, r = [[7, "7D", "7D, 7 days"], [30, "30D", "30D, 30 days"], [90, "90D", "90D, 90 days"], [0, "All", "All of it"]].filter(function (x) { return !x[0] || span > x[0] || x[0] === 7; }).filter(function (x, k, a) { return !(x[0] === 90 && a.length > 3 && innerWidth < 700); }); if (span <= 7) return ""; if (!r.some(function (x) { return x[0] === ST.rng; })) ST.rng = 0; return '<div class="m-rng" role="group" aria-label="Period">' + r.map(function (x) { return '<button type="button" data-rng="' + x[0] + '" aria-label="' + x[2] + '" aria-pressed="' + (ST.rng === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>"; }
   function graphBtn(on) { return '<button type="button" class="btn m-gb" data-act="graph" aria-expanded="' + on + '" aria-label="' + (on ? "Hide" : "Show") + ' the graph"><span class="gw">' + (on ? "Hide graph" : "Graph") + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (on ? "M6 15l6-6 6 6" : "M4 17l5-6 4 3 7-8") + '"/></svg></button>'; }
   // why the line moved. Items that came in are not a gain and items that left are not a loss, so only prices are coloured
   function movesBox() { if (series(ST.rng).length < 2) return ""; var m = moves(ST.rng), c = function (a, b, id) { return '<div><span class="sm mut">' + a + '</span><span id="' + id + '">' + b + "</span></div>"; }; return '<div class="mv">' + c("Price changes", signed(m.p), "mi-mp") + c("Items added", "<b>" + money(m.a, 1) + "</b>", "mi-ma") + c("Sold or removed", "<b>" + money(m.o, 1) + "</b>", "mi-mo") + "</div>"; }
@@ -179,7 +179,7 @@
     if (!G.hold.length && !G.list.length) return ""; var r = function (a, b) { return '<div class="lot"><span>' + a + "</span><b>" + b + "</b></div>"; }, m = moves(ST.rng);
     return '<details class="m-card m-more"' + (ST.more ? " open" : "") + '><summary>All the numbers</summary><div>' + r("If all sold at Quick prices", money(Math.round(t.quick)) || "0") + r("If all sold at Typical prices", money(Math.round(t.v)) || "0") + r("If all sold at Patient prices", money(Math.round(t.pat)) || "0") + (t.known ? r("Paid for " + (t.known < t.q ? "the " + num(t.known) + " with a cost" : "all of it"), money(Math.round(t.cost))) : r("Paid", '<span class="mut">no costs set</span>')) + (m.n ? r("Items that got or lost a price", money(m.n, 1)) : "") + '<p class="sm mut">The line has one point for each day you open Club FM in this browser.' + (t.ask ? " " + plural(t.ask, "price") + (t.ask === 1 ? " comes" : " come") + " from asking prices, because no recent sale was seen." : "") + (t.few ? " An item with too few sales for a Quick or Patient price counts at Typical." : "") + '</p><div class="two"><label class="feel">Sale fee, % <input type="text" inputmode="decimal" id="mi-fee" value="' + (G.led.fee ? Math.round(G.led.fee * 1000) / 10 : "") + '" placeholder="none"></label><button type="button" class="btn m-sml" data-act="csv">Export CSV</button></div></div></details>';
   }
-  function tabs(G) { return '<div class="m-seg" role="tablist" aria-label="Your items">' + [["hold", "Holding"], ["list", "Listed"], ["sold", "Sold"]].map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (ST.tab === t[0]) + '">' + t[1] + "<small>" + num(G[t[0]].length) + "</small></button>"; }).join("") + "</div>"; }
+  function tabs(G) { return '<div class="m-seg" role="tablist" aria-label="Your items">' + [["hold", "Holding"], ["list", "Listed"], ["sold", "Sold"]].map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (ST.tab === t[0]) + '">' + t[1] + " <small>" + num(G[t[0]].length) + "</small></button>"; }).join("") + "</div>"; }
   function viewBtn() { var gr = ST.view === "grid"; return '<button type="button" class="btn vw" data-act="view" aria-label="' + (gr ? "Show as a list" : "Show as a grid") + '" title="' + (gr ? "List" : "Grid") + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (gr ? "M4 6h16M4 12h16M4 18h16" : "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z") + '"/></svg></button>'; }
   function items(g, cur) { var max = ST.all[ST.tab] ? g.length : 100, L = g.slice(0, max), k = cur && cur.k; return (ST.view === "grid" && ST.tab === "hold" ? '<div class="bag">' + L.map(function (r) { return slot(r, k); }).join("") + "</div>" : L.map(function (r) { return row(r, k); }).join("")) + (g.length > max ? '<button type="button" class="btn moreb" data-act="all">Show all ' + num(g.length) + "</button>" : ""); }
   function row(g, k) {
@@ -191,7 +191,7 @@
   }
   function slot(g, k) { var x = g.x ? statText(g.n, g.x, 1).split(" · ")[0] : ""; return '<button type="button" class="m-slot' + (g.k === k ? " m-sel" : "") + '" data-k="' + esc(g.k) + '" aria-label="' + esc(named(g.n, g.q) + (g.x ? ", " + statText(g.n, g.x, 1) : "") + ", " + (g.v == null ? "no price yet" : money(g.v))) + '">' + (g.q > 1 ? '<span class="q">' + num(g.q) + "</span>" : "") + icon(g.n) + (x ? '<span class="sm mut">' + esc(x) + "</span>" : "") + "<b>" + (g.v == null ? '<span class="mut">–</span>' : money(g.v)) + "</b></button>"; }
   // how the item's price moved, over the longest stretch the board can compare: 7 days, else 3, else 24 hours. The stretch is always said
-  function trend(p) { var c = p && p.chg; if (!c || Math.abs(c[1]) < 0.01) return ""; return '<span class="sm ' + (c[1] > 0 ? "up" : "down") + '" title="Its price now against ' + (c[0] === 1 ? "a day" : c[0] + " days") + ' ago">' + (c[1] > 0 ? "▲" : "▼") + " " + Math.round(Math.abs(c[1]) * 100) + '%<span class="mut"> ' + (c[0] === 1 ? "24h" : c[0] + "d") + "</span></span>"; }
+  function trend(p) { var c = p && p.chg; if (!c || Math.abs(c[1]) < 0.01) return ""; var pc = Math.round(Math.abs(c[1]) * 100) + "%"; return '<span class="m-vh">' + (c[1] > 0 ? "up " : "down ") + pc + " in " + (c[0] === 1 ? "24 hours" : c[0] + " days") + '</span><span aria-hidden="true" class="sm ' + (c[1] > 0 ? "up" : "down") + '" title="Its price now against ' + (c[0] === 1 ? "a day" : c[0] + " days") + ' ago">' + (c[1] > 0 ? "▲" : "▼") + " " + pc + '<span class="mut"> ' + (c[0] === 1 ? "24h" : c[0] + "d") + "</span></span>"; }
   function rank(g) { if (!g.p || !g.p.low.length) return H.ready() ? '<span class="sm mut">no other shop seen</span>' : ""; var b = g.p.low.filter(function (z) { return z.u < g.ask; }).length; return '<span class="sm mut">' + (b ? num(b) + (b === 1 ? " shop" : " shops") + " cheaper" : "cheapest now") + "</span>"; }
   function none(any) { return '<div class="m-empty"><h2>' + (ST.tab === "list" ? "Nothing listed" : ST.tab === "sold" ? "No sales yet" : any ? "Nothing in Holding" : "What's in your bag?") + "</h2>" + (ST.tab === "hold" ? '<p class="mut">Type it above with how many you have, like <b>11 steely</b> or <b>300 power elixir</b>.</p>' : ST.tab === "list" ? '<p class="mut">Pick an item in Holding and choose what to ask.</p>' : "") + "</div>"; }
   function watchBox() { return '<details class="m-card m-watch" id="mi-watch"' + (ST.watch ? " open" : "") + '><summary>Watchlist and price alerts</summary><div id="mi-watchin"></div></details>'; }
@@ -279,7 +279,7 @@
   function why(g) {
     var p = g.p, eq = isEq(g.n); return '<details class="m-why"><summary>How these prices are worked out</summary><p class="sm mut">' + (p.basis === "sold" ? (eq ? "From " + plural(p.n, "recent sale") + " of copies with these exact stats and slots left. " : "From " + (p.n ? plural(p.n, "recent sale") : "recent sales") + " on " + H.world() + ". ") + "Typical is the middle one." : "No recent sale was seen, so Typical is the middle asking price.") + " Quick is just under the cheapest shop, but never under the low end of recent sales or over Typical. " + (p.pat ? "Patient is what the best quarter of recent sales got (" + num(p.over) + " of " + num(p.n) + ")." : "Patient needs more sales than we have seen.") + " These are past prices, not a promise that yours will sell.</p></details>";
   }
-  function lots(g) { return '<div class="lots">' + g.lots.map(function (l) { return '<div class="lot"><span>' + (g.q > 1 ? num(l.q) + " · " : "") + (l.p == null ? '<span class="mut">cost not set</span>' : "paid " + money(l.p) + (l.q > 1 ? " each" : "")) + (l.tr.t > 1e10 ? ' <span class="mut">· ' + dayText(l.t) + "</span>" : "") + '</span><button type="button" class="link" data-edit="' + esc(l.tr.id) + '">Edit</button></div>'; }).join("") + "</div>"; }
+  function lots(g) { return '<div class="lots">' + g.lots.map(function (l) { return '<div class="lot"><span>' + (g.q > 1 ? num(l.q) + " · " : "") + (l.p == null ? '<span class="mut">cost not set</span>' : "paid " + money(l.p) + (l.q > 1 ? " each" : "")) + (l.tr.t > 1e10 ? ' <span class="mut">· ' + dayText(l.t) + "</span>" : "") + '</span><button type="button" class="link" data-edit="' + esc(l.tr.id) + '" aria-label="Edit ' + num(l.q) + ", " + (l.p == null ? "cost not set" : "paid " + money(l.p)) + '">Edit</button></div>'; }).join("") + "</div>"; }
   function head(g) { return '<div class="m-sh">' + icon(g.n, 1) + '<div class="n"><h2>' + esc(H.show(g.n)) + '</h2><span class="sm mut">' + [statText(g.n, g.x), qtyText(g.n, g.q)].filter(Boolean).join(" · ") + "</span>" + (g.st === "hold" ? " " + trend(g.p) : "") + '</div><button type="button" class="m-x closer" aria-label="Close">×</button></div>'; }
   function detail(g, G) {
     var h = head(g), led = G.led;
@@ -340,7 +340,16 @@
   });
   function toast(m, un) { hideToast(); var t = document.createElement("div"); t.className = "mi toast"; t.innerHTML = "<span>" + esc(m) + "</span>" + (un ? '<button type="button" id="mi-undo">Undo</button>' : ""); document.body.appendChild(t); if (un) $("#mi-undo").onclick = undo; say(m); TT = setTimeout(hideToast, 9000); }
   function hideToast() { clearTimeout(TT); $$(".mi.toast").forEach(function (t) { t.remove(); }); }
-  function say(m) { var l = $("#mi-live"); if (!l) { l = document.createElement("div"); l.id = "mi-live"; l.setAttribute("role", "status"); l.setAttribute("aria-live", "polite"); document.body.appendChild(l); } l.textContent = m; }
+  // the line a screen reader hears. It has to be on the page before its words are, and changes even when the words don't
+  function live() { var l = $("#mi-live"); if (!l) { l = document.createElement("div"); l.id = "mi-live"; l.setAttribute("role", "status"); l.setAttribute("aria-live", "polite"); document.body.appendChild(l); } return l; }
+  function say(m) { var l = live(); l.textContent = l.textContent === m ? m + "\u00a0" : m; }
+  var HT = 0;
+  function hear(box) {
+    clearTimeout(HT); HT = setTimeout(function () {
+      if (box.hidden || !document.contains(box)) return; var R = $$(".row", box), all = $("#mi-all", box), f = R[0] && $(".n b", R[0]).textContent;
+      say(all ? all.textContent : !R.length ? "No item with that name" : R.length === 1 ? f + ", " + $(".v", R[0]).textContent : num(R.length) + " items match. First: " + f);
+    }, 700);
+  }
   function qtyBox(id, q, lab, max) { return '<div><label class="lab" for="' + id + '">' + lab + (max ? "<span>of " + num(max) + "</span>" : "") + '</label><div class="step"><button type="button" class="btn" data-st="-1" aria-label="One fewer">−</button><input type="text" inputmode="numeric" id="' + id + '" value="' + (q || "") + '" autocomplete="off"><button type="button" class="btn" data-st="1" aria-label="One more">+</button></div></div>'; }
   function readQ(i) { var t = i.value.trim(); return /^\d{1,3}(,\d{3})+$|^\d+$/.test(t) ? +t.replace(/,/g, "") : NaN; }
   function wireQ(el, id, max, on) { var i = $("#" + id, el); $$(".step [data-st]", el).forEach(function (b) { b.onclick = function () { var v = (readQ(i) || 0) + +b.dataset.st; i.value = Math.max(1, max ? Math.min(max, v) : v); if (on) on(); }; }); i.onfocus = function () { i.select(); }; if (on) i.oninput = on; return i; }
@@ -381,6 +390,16 @@
     go.onclick = function () { var q = i ? readQ(i) : 1, v = readPrice(ip); if (!(q >= 1 && q <= g.q)) return fail(el, "You have " + num(g.q) + ".", i); if (!(v > 0)) return fail(el, BADP, ip); var t = dateOf($("#mi-sd", el).value); close(); ST.sel = null; change(named(g.n, q) + " sold", function (L) { return OPS.sell(L, g, q, v, t); }); };
     $$("input", el).forEach(function (z) { z.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); go.click(); } }; });
   }
+  // a sale logged from the market: it comes from the copies held, the listed ones first. Copies with different stats are
+  // different items, so the player says which one it was.
+  function logSale(n, q, p) {
+    var G = groups(), h = G.list.concat(G.hold).filter(function (z) { return z.n === n; }), by = {}, C = [];
+    h.forEach(function (g) { var k = isEq(n) ? xkey(g.x) || g.k : ""; if (!by[k]) C.push(by[k] = { n: n, q: 0, lots: [], x: g.x, p: g.p, ask: null }); by[k].q += g.q; by[k].lots = by[k].lots.concat(g.lots); by[k].ask = by[k].ask || g.ask; });
+    function sell(g) { soldSheet(Object.assign({}, g, { q: Math.max(g.q, q) }), p); var i = $("#mi-sq"); if (i) i.value = q; }
+    if (C.length < 2) return sell(C[0] || { n: n, q: q, lots: [], x: null, p: null });
+    var el = body(sheet("Which one did you sell?", n), '<div class="rows">' + C.map(function (g, i) { return '<button type="button" class="row" data-c="' + i + '"><span class="n"><b>' + (g.x ? statText(n, g.x) : "No stats given") + "</b>" + (g.ask ? '<span class="sm mut">Listed at ' + money(g.ask) + "</span>" : "") + "</span></button>"; }).join("") + '<button type="button" class="row" data-c="-1"><span class="n"><b>Another one, not in My Items</b></span></button></div>');
+    $$("[data-c]", el).forEach(function (b) { b.onclick = function () { sell(C[+b.dataset.c] || { n: n, q: q, lots: [], x: null, p: null }); }; }); $("[data-c]", el).focus();
+  }
   function saleSheet(g) {
     var tr = g.tr, el = body(sheet("Edit sale", g.n), '<p class="m-nm">' + esc(named(g.n, tr.q)) + '</p><div class="two">' + price("mi-sp", "Sold for" + (tr.q > 1 ? " each" : ""), tr.p) + '<div><label class="lab" for="mi-sd">Date</label><input type="date" id="mi-sd" max="' + H.day(Date.now()) + '" value="' + dateVal(tr.t) + '"></div></div><p class="err" role="alert" hidden></p><button type="button" class="btn pri wide" id="mi-ss">Save</button>'), ip = $("#mi-sp", el);
     $("#mi-ss", el).onclick = function () { var v = readPrice(ip), d = $("#mi-sd", el).value; if (!(v > 0)) return fail(el, BADP, ip); close(); change("Saved", function (L) { L.forEach(function (t) { if (t.id === tr.id) { t.p = v; t.t = dateOf(d, tr.t); } }); }); };
@@ -402,9 +421,9 @@
       first: function (el) { var L = K.keys.slice(0, 1).concat(K.need, "SLOTS").map(function (k) { return at(el, k); }).filter(function (i) { return i.value.trim() === ""; }); return x && L.length ? L[0] : x ? null : at(el, K.keys[0]); }
     };
   }
-  function statSheet(n, x, ok, back) {
-    if (!REF) { refs().then(function () { if (REF) statSheet(n, x, ok, back); else (back || close)(); }); return; }
-    var F = statFields(n, x), el = sheet(H.show(n), n); if (back) $(".closer", el).onclick = back;
+  function statSheet(n, x, ok, back, clean) {
+    if (!REF) { refs().then(function () { if (REF) statSheet(n, x, ok, back, clean); else (back || close)(); }); return; }
+    var F = statFields(n, x, clean), el = sheet(H.show(n), n); if (back) $(".closer", el).onclick = back;
     body(el, F.html + '<p class="err" role="alert" hidden></p><button type="button" class="btn pri wide" id="mi-xs">Use these stats</button>'); F.wire(el, function () { $(".err", el).hidden = true; });
     var go = $("#mi-xs", el); go.onclick = function () { var r = F.read(el); if (r.err || !r.x) return fail(el, r.err || "Fill in at least the stats that set its price.", r.at || F.first(el)); ok(r.x); };
     $$("input", el).forEach(function (i) { i.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); go.click(); } }; }); (F.first(el) || $("input", el)).focus();
@@ -418,6 +437,7 @@
   function parse(s) {
     var P = { q: null, t: String(s || "").trim().replace(/\s+/g, " "), x: null, p: null, sets: false, raw: "", clean: false }, m; P.raw = P.t; if (!P.t) return P;
     if ((m = /\s*(?:@|\bpaid|\bfor)\s*(\d[\d,.]*\s*[kmb]?)(?:\s*(?:each|ea))?$/i.exec(P.t)) && H.parse(m[1]) > 0) { P.p = H.parse(m[1]); P.amb = !/@|each|ea$/i.test(m[0]); P.t = P.t.slice(0, m.index).trim(); }
+    else if ((m = /^(.*[a-z].*?)\s+(\d[\d,.]*\s*[kmb])(\s*(?:each|ea))?$/i.exec(P.t)) && !whole(P.t) && H.parse(m[2]) > 0) { P.p = H.parse(m[2]); P.amb = !m[3]; P.t = m[1].trim(); }   // "11 steely 9.8m"
     if (whole(P.t)) return P;
     if (!/scroll|%/i.test(P.t)) {
       if (/\s/.test(P.t) && /(^|\s)clean(?=\s|$)/i.test(P.t)) { P.clean = true; P.t = P.t.replace(/(^|\s)clean(?=\s|$)/i, " ").replace(/\s+/g, " ").trim(); }   // the player's own word for "every slot left"
@@ -426,30 +446,83 @@
     }
     if ((m = /^(\d[\d,]*)\s*(?:x\s+|\u00d7\s*)?(sets?\s+(?:of\s+)?|of\s+)?(?=\D)(.+)$/i.exec(P.t)) && !/^\d+\s*%/.test(P.t) && !/^'s/.test(m[3])) { P.q = +m[1].replace(/,/g, ""); P.sets = /^set/i.test(m[2] || ""); P.t = m[3].trim(); }
     else if ((m = /^(\D.*?)\s*(?:[x\u00d7]\s*(\d[\d,]*)|\s(\d[\d,]*)\s*sets?)$/i.exec(P.t))) { P.q = +(m[2] || m[3]).replace(/,/g, ""); P.sets = !!m[3]; P.t = m[1].trim(); }
+    if (/[a-z]\d/i.test(P.t) && !H.search(P.t, 1).length) P.t = P.t.replace(/([a-z])(\d)/gi, "$1 $2");   // "gfa60"
+    if (P.q == null && !P.x && (m = /^(\D*[a-z]\D*?)\s+(\d[\d,]*)$/i.exec(P.t))) {   // "tobi 2": how many, unless a name found has that number ("gfa 60")
+      var of = H.search(m[1], 60).map(function (r) { return r.n; }), nr = new RegExp("(^|\\D)" + m[2] + "(\\D|$)"); if (of.length && !of.some(function (n) { return nr.test(n) || nr.test(H.show(n)); })) { P.q = +m[2].replace(/,/g, ""); P.t = m[1].trim(); }
+    }
     return P;
   }
   function whole(t) { if (!/\d/.test(t)) return false; var l = t.toLowerCase(); return l.length > 3 && !/^\d+$/.test(l) && H.names().some(function (n) { n = n.toLowerCase(); return n === l || (/^\d/.test(l) && /[a-z]{2}/.test(l) && n.indexOf(l) === 0) || (l.length > 6 && n.indexOf(l) === 0 && /\d$/.test(l)); }); }
   function look(P) { if (!/[a-z]/i.test(P.t)) return []; var L = H.search(P.t, 12); if (!L.length && / /.test(P.t) === false && /s$/i.test(P.t)) L = H.search(P.t.slice(0, -1), 12); if (!L.length && /s$/i.test(P.t)) L = H.search(P.t.replace(/s$/i, ""), 12); if (P.x && P.x.SLOTS !== undefined || (P.x && P.sq != null)) { var e = L.filter(function (r) { return isEq(r.n); }); if (e.length) L = e; } return L.slice(0, 6); }
   // sure only when it is the item's name, or the only item whose name has every word typed
   function sure(L, P) { if (!L.length) return null; var t = P.t.toLowerCase(), f = L[0], nm = [f.n.toLowerCase(), H.show(f.n).toLowerCase()]; if (nm.indexOf(t) >= 0 || nm.indexOf(t.replace(/s$/, "")) >= 0) return f.n; var w = t.split(" "), has = function (r) { var a = " " + r.n.toLowerCase() + " " + H.show(r.n).toLowerCase(); return w.every(function (z) { return a.indexOf(" " + z) >= 0 || a.indexOf(" " + z.replace(/s$/, "")) >= 0; }); }, all = H.search(P.t, 30).filter(has); return all.length === 1 && all[0].n === f.n ? f.n : null; }
+  // the one item a short name stands for ("gfa 60"); a guess at a misspelling is always the player's to pick
+  function only(L, P) { return sure(L, P) || (L.length === 1 && !P.x && L[0].score >= 450 && L[0].why !== "close match" && H.search(P.t, 30).length === 1 ? L[0].n : null); }
   function qOf(n, P) { return P.q != null ? P.q : P.x && !isEq(n) && P.sq != null ? P.sq : 1; }
   function fill(box, P, on) {
     var L = P.t ? look(P) : []; box.innerHTML = L.map(function (r) { var n = r.n, eq = isEq(n), q = qOf(n, P), p = eq ? null : H.price(n), s = eq ? [P.x ? statText(n, P.x) : "", q > 1 ? num(q) + " of them" : ""].filter(Boolean).join(" · ") : q > 1 || isStar(n) ? qtyText(n, q) : ""; return '<button type="button" class="row" data-n="' + esc(n) + '">' + icon(n) + '<span class="n"><b>' + esc(H.show(n)) + "</b>" + (s ? '<span class="sm mut">' + s + "</span>" : "") + '</span><span class="v">' + (p && p.typ ? "<b>" + money(p.typ * q) + "</b>" : '<span class="sm mut">' + (eq ? "by stats" : "no price yet") + "</span>") + "</span></button>"; }).join("") || (P.t.length > 1 && /[a-z]/i.test(P.t) ? '<p class="mut pad">No item with that name.</p>' : "");
     icons(box); box.hidden = !box.innerHTML; $$(".row", box).forEach(function (b, i, a) { b.onclick = function () { on(b.dataset.n); }; b.onkeydown = function (e) { if (e.key === "ArrowDown" && a[i + 1]) { e.preventDefault(); a[i + 1].focus(); } if (e.key === "ArrowUp") { e.preventDefault(); (a[i - 1] || $("#mi-q") || a[i]).focus(); } }; });
   }
+  // what to ask when the number typed can't be taken as it stands
+  function askQ(n, P) {
+    var q = qOf(n, P), star = isStar(n); if (!(q > 0) || q > 1e9) return "How many?"; if (P.sets && !star && !isEq(n)) return H.show(n) + " doesn't come in sets. How many do you have?";
+    return star && q >= 100 && !P.sets ? "Is " + num(q) + " the number of sets? One set is one slot in your bag, however many are left in it." : "";
+  }
   // adds at once only when nothing is in doubt; otherwise the form opens with what was understood filled in
   function choose(n, P) {
-    var eq = isEq(n), q = qOf(n, P), star = isStar(n), o = { n: n, q: q, p: P.p, x: eq ? P.x : null, clean: P.clean }; clear();
-    if (!(q > 0) || q > 1e9) { o.q = null; o.ask = "How many?"; return itemSheet(o); }
-    if (eq) return itemSheet(o);
-    if (P.amb && q > 1) return itemSheet(o);   // "for 5k": each, or all of them? the form says each
-    if (P.sets && !star) { o.q = null; o.ask = H.show(n) + " doesn't come in sets. How many do you have?"; return itemSheet(o); }
-    if (star && q >= 100 && !P.sets) { o.q = null; o.ask = "Is " + num(q) + " the number of sets? One set is one slot in your bag, however many are left in it."; return itemSheet(o); }
+    var eq = isEq(n), q = qOf(n, P), o = { n: n, q: q, p: P.p, x: eq ? P.x : null, clean: P.clean }, ask = askQ(n, P); clear();
+    if (ask) { o.q = null; o.ask = ask; return itemSheet(o); }
+    if (eq || (P.amb && q > 1)) return itemSheet(o);   // "for 5k": each, or all of them? the form says each
     add(o); var i = $("#mi-q", ROOT); if (i) i.focus({ preventScroll: true });
   }
   function clear() { var i = ROOT && $("#mi-q", ROOT); if (i) { i.value = ""; $("#mi-sugg", ROOT).hidden = true; } }
-  function enter(box, P) { var L = look(P), n = sure(L, P); if (n) choose(n, P); else if ($(".row", box)) $(".row", box).focus(); }
-  function suggest() { var P = parse($("#mi-q", ROOT).value); fill($("#mi-sugg", ROOT), P, function (n) { choose(n, P); }); }
+  function enter(box, P) { var L = look(P), n = only(L, P); if (n) choose(n, P); else if ($(".row", box)) $(".row", box).focus(); }
+
+  // Several items typed or pasted at once: "11 steely, 5 gfa 60, 300 power elixir". Stats and a price after a comma stay
+  // with the item before them.
+  var MORE = new RegExp("^(?:\\+?\\d{1,3}\\s*(?:" + SW.map(function (w) { return w[1]; }).join("|") + ")|(?:\\d{1,2}|no)\\s*slots?(?:\\s*left)?|clean|(?:@|paid|for)\\s*\\d[\\d.,]*\\s*[kmb]?(?:\\s*(?:each|ea))?|\\d[\\d.,]*\\s*[kmb](?:\\s*(?:each|ea))?)$", "i");
+  function parts(s) {
+    var out = []; String(s || "").replace(/(\d),(?=\d{3}(?!\d))/g, "$1").split(/[,;\n]+/).forEach(function (t) {
+      t = t.replace(/\s+/g, " ").replace(/^ ?(?:and |& |[-*\u2022] )/i, "").trim(); if (!t) return; if (out.length && MORE.test(t)) { out[out.length - 1] += " " + t; return; }
+      if (/ (?:and|&) /i.test(t) && !look(parse(t)).length) t.split(/ (?:and|&) /i).forEach(function (u) { if (u.trim()) out.push(u.trim()); }); else out.push(t);
+    }); return out.slice(0, 60);
+  }
+  function line(t) { var P = parse(t), L = look(P), n = only(L, P); return pickLine({ t: t, P: P, L: L }, n); }
+  function pickLine(r, n) { r.n = n; r.ask = n ? askQ(n, r.P) : ""; r.q = !n || r.ask ? null : qOf(n, r.P); r.x = n && isEq(n) ? r.P.x : null; r.sure = !!n && !r.ask && !isEq(n) && !(r.P.amb && r.q > 1); return r; }
+  function needs(r) { return isEq(r.n) && (!r.x || H.gaps(r.n, r.x).length > 0); }
+  function worth(r) { var p = r.n && !needs(r) ? H.price(r.n, r.x) : null; return p && p.typ && r.q > 0 ? p.typ * r.q : null; }
+  function lineEnd(r) { var v = worth(r); return '<span class="v">' + (v != null ? "<b>" + money(v) + "</b>" : '<span class="sm mut">' + (!r.n || !(r.q > 0) ? "" : needs(r) ? "needs stats" : "no price yet") + "</span>") + "</span>"; }
+  function addAll(R) { clear(); ST.tab = "hold"; change(plural(R.length, "item") + " added", function (J) { R.forEach(function (r) { OPS.add(J, { n: r.n, q: r.q, p: r.P.p, x: r.x }); }); return J; }); }
+  function fillAll(box, T) {
+    var R = T.map(line), ok = R.every(function (r) { return r.sure; }), show = R.length > 5 ? R.slice(0, 4) : R;
+    box.innerHTML = show.map(function (r) { return '<div class="row">' + (r.n ? icon(r.n) : '<span class="m-ic"></span>') + '<span class="n"><b>' + esc(r.n ? H.show(r.n) : r.t) + "</b>" + '<span class="sm mut">' + (!r.n ? (r.L.length ? "Which one?" : "Not found") : r.ask ? "How many?" : isEq(r.n) ? statText(r.n, r.x) || "Needs its stats" : qtyText(r.n, r.q)) + "</span></span>" + lineEnd(r) + "</div>"; }).join("") + (R.length > show.length ? '<p class="mut pad">and ' + (R.length - show.length) + " more</p>" : "") + '<button type="button" class="btn pri wide" id="mi-all">' + (ok ? "Add " : "Check ") + plural(R.length, "item") + "</button>";
+    icons(box); box.hidden = false; $("#mi-all", box).onclick = function () { if (ok) { addAll(R); var i = $("#mi-q", ROOT); if (i) i.focus({ preventScroll: true }); } else bagSheet(R.filter(function (r) { return !r.sure; }).concat(R.filter(function (r) { return r.sure; }))); };   // what needs an answer first
+  }
+  // Only what was understood is filled in. An unclear name, number or stat is asked for, never guessed.
+  function bagSheet(R) {
+    var el = body(sheet("Check " + plural(R.length, "item")), '<div class="gl"></div><p class="err" role="alert" hidden></p><button type="button" class="btn pri wide" id="mi-as"></button>'), box = $(".gl", el), go = $("#mi-as", el);
+    function foot() { var t = 0; R.forEach(function (r) { t += worth(r) || 0; }); go.textContent = "Add " + plural(R.length, "item") + (t ? " · " + money(t) : ""); }
+    function list(at) {
+      if (!R.length) return close();
+      box.innerHTML = '<div class="rows">' + R.map(function (r, i) {
+        var nm = r.n ? H.show(r.n) : r.t, eq = r.n && isEq(r.n), more = r.P.p != null && r.n ? ' <span class="nw">Paid ' + money(r.P.p) + (r.q === 1 ? "" : " each") + "</span>" : "";
+        return '<div class="row">' + (r.n ? icon(r.n) : "") + '<span class="n">' + (r.n ? "<b>" + esc(nm) + "</b>" : r.L.length ? '<label class="lab" for="mi-w' + i + '">Which “' + esc(r.t) + '”?</label><select id="mi-w' + i + '" data-w="' + i + '"><option value="">Choose</option>' + r.L.map(function (z) { return '<option value="' + esc(z.n) + '">' + esc(H.show(z.n)) + "</option>"; }).join("") + "</select>" : '<label class="lab" for="mi-t' + i + '">No item with this name</label><input type="text" id="mi-t' + i + '" data-t="' + i + '" value="' + esc(r.t) + '" autocomplete="off">') +
+          (!r.n ? "" : '<span class="sm mut">' + (eq ? (r.x ? statText(r.n, r.x) + " " : "") + '<button type="button" class="link" data-x="' + i + '" aria-label="' + (!r.x ? "Add its stats" : needs(r) ? "Finish its stats" : "Change") + ", " + esc(nm) + '">' + (!r.x ? "Add its stats" : needs(r) ? "Finish its stats" : "Change") + "</button>" + (r.q > 1 ? " " + num(r.q) + " like this" : "") : '<label class="rq">' + (isStar(r.n) ? "Sets " : "× ") + '<input type="text" inputmode="numeric" data-q="' + i + '" value="' + (r.q || "") + '" aria-label="How many ' + esc(nm) + '"></label>') + more + (r.ask ? '<span class="blk">' + esc(r.ask) + "</span>" : "") + "</span>") + "</span>" + lineEnd(r) + '<button type="button" class="m-x" data-rm="' + i + '" aria-label="Leave out ' + esc(nm) + '">×</button></div>';
+      }).join("") + "</div>"; icons(box); foot(); $(".err", el).hidden = true;
+      $$("[data-rm]", box).forEach(function (b) { b.onclick = function () { R.splice(+b.dataset.rm, 1); list(); var n = $$("[data-rm]", box)[Math.min(+b.dataset.rm, R.length - 1)]; if (n) n.focus(); }; });
+      $$("[data-q]", box).forEach(function (i) { i.onfocus = function () { i.select(); }; i.oninput = function () { var r = R[+i.dataset.q], v = readQ(i); r.q = v >= 1 && v <= 1e9 ? v : null; var c = i.closest(".row").querySelector(".v"); c.outerHTML = lineEnd(r); foot(); }; });
+      $$("[data-w]", box).forEach(function (w) { w.onchange = function () { if (w.value) { pickLine(R[+w.dataset.w], w.value); list(+w.dataset.w); } }; });
+      $$("[data-t]", box).forEach(function (t) { t.onchange = function () { if (t.value.trim() && t.value !== R[+t.dataset.t].t) { R[+t.dataset.t] = line(t.value); list(+t.dataset.t); } }; });
+      $$("[data-x]", box).forEach(function (b) { b.onclick = function () { var r = R[+b.dataset.x]; statSheet(r.n, r.x, function (x) { r.x = x; bagSheet(R); }, function () { bagSheet(R); }, r.P.clean); }; });
+      if (at != null) { var f = $$("input,select,[data-x]", $$(".row", box)[at])[0]; if (f) f.focus(); }
+    }
+    go.onclick = function () {
+      var bad = null; R.some(function (r, i) { if (r.n && r.q > 0) return false; bad = [!r.n ? (r.L.length ? "Choose which item “" + r.t + "” is." : "Write another name for “" + r.t + "”, or leave it out.") : "How many " + H.show(r.n) + "?", $("select,input", $$(".row", box)[i])]; return true; });
+      if (bad) return fail(el, bad[0], bad[1]); close(); addAll(R);
+    };
+    list();
+  }
+  function suggest() { var T = parts($("#mi-q", ROOT).value), box = $("#mi-sugg", ROOT); hear(box); if (T.length > 1) return fillAll(box, T); var P = parse(T[0]); fill(box, P, function (n) { choose(n, P); }); }
 
   /* ---------- items hovered in the game (FM Watcher), as Sell my items had them ---------- */
   function gameSheet() {
@@ -466,8 +539,9 @@
   /* ---------- wiring ---------- */
   function act(a) { if (a === "game") gameSheet(); if (a === "graph") { ST.graph = ST.graph === "off" ? "on" : "off"; H.put("fm-items-graph", ST.graph); render(); var gb = $(".m-gb", ROOT); if (gb) gb.focus({ preventScroll: true }); } if (a === "unpriced") { var U = groups(), u = U.hold.concat(U.list).filter(function (g) { return g.v == null; }).sort(function (a, b) { return bare(b) - bare(a); })[0]; if (u) { ST.tab = u.st; openItem(u.k); } } if (a === "csv") H.csv(); if (a === "aside") asideSheet(); if (a === "dup") dupSheet(); if (a === "all") { ST.all[ST.tab] = 1; render(); } if (a === "view") { ST.view = ST.view === "grid" ? "list" : "grid"; H.put("fm-items-view", ST.view); render(); } }
   function wire() {
-    var q = $("#mi-q", ROOT), box = $("#mi-sugg", ROOT); q.oninput = suggest; $(".bar", ROOT).onsubmit = function (e) { e.preventDefault(); enter(box, parse(q.value)); };
-    q.onkeydown = function (e) { if (e.key === "ArrowDown" && $(".row", box)) { e.preventDefault(); $(".row", box).focus(); } if (e.key === "Escape") { clear(); } };
+    var q = $("#mi-q", ROOT), box = $("#mi-sugg", ROOT); live(); q.oninput = suggest; $(".bar", ROOT).onsubmit = function (e) { e.preventDefault(); var T = parts(q.value); if (T.length > 1) { fillAll(box, T); $("#mi-all", box).click(); } else enter(box, parse(T[0])); };
+    q.onpaste = function (e) { var t = e.clipboardData && e.clipboardData.getData("text"); if (!t || !/\n/.test(t.trim())) return; e.preventDefault(); q.setRangeText(t.trim().replace(/\s*\n\s*/g, ", "), q.selectionStart, q.selectionEnd, "end"); suggest(); };   // a list copied from somewhere: one item a line
+    q.onkeydown = function (e) { var f = $("#mi-all", box) || $(".row", box); if (e.key === "ArrowDown" && f) { e.preventDefault(); f.focus(); } if (e.key === "Escape") { clear(); } };
     $$("[data-act]", ROOT).forEach(function (b) { b.onclick = function () { act(b.dataset.act); }; });
     $$("[data-tab]", ROOT).forEach(function (b, i, a) { b.onclick = function () { ST.tab = b.dataset.tab; ST.sel = null; render(); var n = $('[data-tab="' + ST.tab + '"]', ROOT); if (n) n.focus({ preventScroll: true }); }; b.onkeydown = function (e) { var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d) a[(i + d + a.length) % a.length].click(); }; });
     $$("[data-rng]", ROOT).forEach(function (b) { b.onclick = function () { ST.rng = +b.dataset.rng; render(); }; });
@@ -484,7 +558,7 @@
     render: render, changed: changed, note: function () { note(); },
     add: function (n) { refs(); itemSheet({ n: n }); },
     // a link from the Player Market: the form opens filled in, nothing is saved until the player says so
-    log: function (side, n, q, p) { if (!H.known(n)) { toast("Couldn't find " + n + "."); return; } if (side === "buy") return itemSheet({ n: n, q: q, p: p || null }); var g = groups(); var h = g.list.concat(g.hold).filter(function (z) { return z.n === n; }); if (h.length === 1 && h[0].q >= q) { soldSheet(h[0], p); var i = $("#mi-sq"); if (i) i.value = q; return; } soldSheet({ n: n, q: q, lots: h.length === 1 ? h[0].lots : [], x: null, p: null }, p); },
+    log: function (side, n, q, p) { if (!H.known(n)) { toast("Couldn't find " + n + "."); return; } if (side === "buy") return itemSheet({ n: n, q: q, p: p || null }); logSale(n, q, p); },
     // for the checks: what the page works from
     test: { base: function (n) { return H.base(n); }, price: function (n, x) { return H.price(n, x); }, groups: groups, totals: totals, series: series, step: step, parse: parse, sure: function (s) { var P = parse(s); return sure(look(P), P); }, xkey: xkey }
   };

@@ -7050,7 +7050,11 @@
   }, true);
   // back and forward: a step without #item= closes the card, a step with one opens that item
   window.addEventListener("popstate", function () {
-    var m = /item=([^&]+)/.exec(location.hash); if (!m) { closeCard(true); return; }
+    var m = /item=([^&]+)/.exec(location.hash); if (!m) {
+      closeCard(true);
+      if (ITEMSNEW && location.hash === "#items" && state.tab !== "items") { state.tab = "items"; render(); var y = ITEMSY, back = function () { if (state.tab === "items" && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y); }; back(); requestAnimationFrame(back); setTimeout(back, 300); }   // back from "See it on the Price Board"
+      return;
+    }
     var n = ""; try { n = decodeURIComponent(m[1]); } catch (e) { return; }
     if (D && D.byName && D.byName[n] && (n !== state.sel || !cardOpen())) pick(n, true);
   });
@@ -7763,7 +7767,7 @@
   // the page is opened (or, for someone with items saved, once the board is idle, to note the day's value). It keeps no
   // list of its own: everything is read from and saved to the trade journal through this door. ?items=old, or a failed
   // download, shows the two pages before it.
-  var MIV = "e43cc24a", MI_P = null, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
+  var MIV = "56b3dcc3", MI_P = null, ITEMSY = 0, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
   function miLoad() {
     if (window.FMItems && window.FMItems.on) return Promise.resolve(window.FMItems);
     if (MI_P) return MI_P;
@@ -7844,8 +7848,11 @@
       var t = $("watch-rows").closest(".tbox"), c = document.querySelector(".watchcfg"); if (t.parentNode !== box) { c.querySelector("label").firstChild.data = "Ping me when a starred item, or one I hold, moves more than "; $("watch-empty").lastChild.data = "Star an item on its card to follow it. What you hold is watched already."; box.appendChild(c); box.appendChild(t); } renderWatchRows(); return watched().length; },
     csv: function () { $("pf-csv").click(); }, fee: function (v) { if (v != null) { saveLS("fm-fee", v); $("pf-fee").value = v; syncPOS(); } return ledger(WORLD).fee; },
     get: function (k, d) { return loadLS(k, d); }, put: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
-    open: function (n) { FMS.openItem(n); }, prices: function () { $("tab-prices").click(); }, on: function () { return state.tab === "items"; }, b1v: function () { return B1V; }, miv: function () { return MIV; }
+    open: function (n) { ITEMSY = window.scrollY; FMS.openItem(n); }, prices: function () { $("tab-prices").click(); }, on: function () { return state.tab === "items"; }, b1v: function () { return B1V; }, miv: function () { return MIV; }
   };
+  // a link to My Items fetches its page beside the prices, not after them
+  if (ITEMSNEW && /^#(items|sell|positions)\b/.test(location.hash)) miLoad();
+  if (ITEMSNEW) $("tab-items").addEventListener("pointerdown", miLoad);
   if (ITEMSNEW) window.addEventListener("load", function () { setTimeout(function idle() { if (!MIH.ready()) return setTimeout(idle, 4000); if (TRADES.length) miLoad().then(function (M) { if (M) M.note(); }); }, 6000); });
   var dbReady = Promise.race([loadDB(), new Promise(function (ok) { setTimeout(ok, 2500); })]);
   // the lifetime totals don't need the item list: draw them now rather than after it (up to 2.5 s on a slow phone)
