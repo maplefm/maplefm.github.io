@@ -1,0 +1,436 @@
+{
+ "_about": "Checks in tests/qa/journeys.cjs that fail because of an open defect. Each still counts as a failure; the report marks it KNOWN with its issue, and FIXED when it passes so it can be taken off this list. Never add an entry to make a run green: an entry needs an open issue in dev-cycle-8/02/ux-qa/ISSUES.md.",
+ "sold.ok.leaves-available-list": {
+  "issue": "UX-SOLD-ROW",
+  "why": "your own mark keeps the row in Where to buy; removing it is a visible change waiting on the owner's design pick",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "sold.ok.undo-offered": {
+  "issue": "UX-SOLD-UNDO",
+  "why": "no undo; waits on the owner's design pick",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "sold.ok.cheapest-moves": {
+  "issue": "UX-SOLD",
+  "why": "own mark not counted until the next server board",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "sold.ok.reload-keeps-state": {
+  "issue": "UX-SOLD-ROW",
+  "why": "after a reload the marked row is still listed",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "sold.ok.no-undefined-in-labels": {
+  "issue": "UX-SOLD",
+  "why": "'Marked sold by undefined players'",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "sold.fail.no-false-confirmation": {
+  "issue": "UX-SOLD",
+  "why": "check mark shown before the server answers",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "sold.fail.error-shown": {
+  "issue": "UX-SOLD",
+  "why": "a refused report says nothing",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "sold.offline.no-false-confirmation": {
+  "issue": "UX-SOLD",
+  "why": "check mark shown before the server answers",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "sold.offline.error-shown": {
+  "issue": "UX-SOLD",
+  "why": "a lost report says nothing",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "mega.columns-sortable": {
+  "issue": "UX-MEGA-SORT",
+  "why": "no sort controls; waits on the owner's design pick",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "mega.profit-highest-first": {
+  "issue": "UX-MEGA-SORT",
+  "why": "",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "mega.profit-both-ways": {
+  "issue": "UX-MEGA-SORT",
+  "why": "",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "mega.price-sorts-by-number": {
+  "issue": "UX-MEGA-SORT",
+  "why": "",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "mega.sort-survives-tab-switch": {
+  "issue": "UX-MEGA-SORT",
+  "why": "",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "images.mega.row-icons-at-most-48px": {
+  "issue": "UX-IMG-CROP",
+  "why": "a crop's 'cap' class replaces the table's 32 px class",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "images.mega.inside-their-box": {
+  "issue": "UX-IMG-CROP",
+  "why": "",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "images.mega.no-overlap-with-next-row": {
+  "issue": "UX-IMG-CROP",
+  "why": "",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "images.mega.no-opaque-background": {
+  "issue": "UX-IMG-CROP",
+  "why": "crops carry the game's slot background",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "images.card-heavenpiercer.inside-their-box": {
+  "issue": "UX-IMG-CROP",
+  "why": "crop drawn over its tile in the card header",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "images.card-heavenpiercer.no-opaque-background": {
+  "issue": "UX-IMG-CROP",
+  "why": "",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "layout.deals.nothing-hidden-in-inner-scroller": {
+  "issue": "UX-PHONE-TABLES",
+  "why": "Best deals columns off screen in a sideways scroller on phones",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.mega.nothing-hidden-in-inner-scroller": {
+  "issue": "UX-PHONE-TABLES",
+  "why": "Mega Deals columns off screen on phones",
+  "views": [
+   "narrow",
+   "phone",
+   "phone-land",
+   "tablet",
+   "zoom125"
+  ]
+ },
+ "layout.positions.nothing-hidden-in-inner-scroller": {
+  "issue": "UX-PHONE-TABLES",
+  "why": "",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.market.nothing-hidden-in-inner-scroller": {
+  "issue": "UX-PHONE-CHIPS",
+  "why": "category chips past the edge in a sideways strip",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.board.no-control-cut-off": {
+  "issue": "UX-PHONE-TABS",
+  "why": "'My positions' tab past the right edge on a 390 px phone",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.card.no-control-cut-off": {
+  "issue": "UX-PHONE-TABS",
+  "why": "",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.deals.no-control-cut-off": {
+  "issue": "UX-PHONE-TABS",
+  "why": "",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.mega.no-control-cut-off": {
+  "issue": "UX-PHONE-TABS",
+  "why": "",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.sell.no-control-cut-off": {
+  "issue": "UX-PHONE-TABS",
+  "why": "",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.positions.no-control-cut-off": {
+  "issue": "UX-PHONE-TABS",
+  "why": "",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.equip-page.no-control-cut-off": {
+  "issue": "UX-PHONE-TABS",
+  "why": "item page section buttons past the edge",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.market.no-control-cut-off": {
+  "issue": "UX-PHONE-CHIPS",
+  "why": "",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.market.no-control-covered": {
+  "issue": "UX-PHONE-FAB",
+  "why": "'+ Sell an item' under the sticky navigation",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.board.no-control-covered": {
+  "issue": "UX-FEEDBACK-BUBBLE",
+  "why": "the feedback bubble sits under page text",
+  "views": [
+   "phone"
+  ]
+ },
+ "layout.deals.no-control-covered": {
+  "issue": "UX-FEEDBACK-BUBBLE",
+  "why": "",
+  "views": [
+   "phone"
+  ]
+ },
+ "layout.mega.no-control-covered": {
+  "issue": "UX-FEEDBACK-BUBBLE",
+  "why": "",
+  "views": [
+   "phone"
+  ]
+ },
+ "layout.sell.no-control-covered": {
+  "issue": "UX-FEEDBACK-BUBBLE",
+  "why": "",
+  "views": [
+   "phone"
+  ]
+ },
+ "layout.positions.no-control-covered": {
+  "issue": "UX-FEEDBACK-BUBBLE",
+  "why": "",
+  "views": [
+   "phone"
+  ]
+ },
+ "layout.board.touch-targets-24px": {
+  "issue": "UX-TOUCH-SIZE",
+  "why": "search box 18 px tall, 'Browse all items' and '3 shops read today' under 24 px",
+  "views": [
+   "narrow",
+   "phone",
+   "phone-land",
+   "tablet",
+   "zoom125"
+  ]
+ },
+ "layout.card.touch-targets-24px": {
+  "issue": "UX-TOUCH-SIZE",
+  "why": "also Sold? 48 x 20",
+  "views": [
+   "narrow",
+   "phone",
+   "phone-land",
+   "tablet",
+   "zoom125"
+  ]
+ },
+ "layout.deals.touch-targets-24px": {
+  "issue": "UX-TOUCH-SIZE",
+  "why": "",
+  "views": [
+   "narrow",
+   "phone",
+   "phone-land",
+   "tablet",
+   "zoom125"
+  ]
+ },
+ "layout.sell.touch-targets-24px": {
+  "issue": "UX-TOUCH-SIZE",
+  "why": "",
+  "views": [
+   "narrow",
+   "phone",
+   "phone-land",
+   "tablet",
+   "zoom125"
+  ]
+ },
+ "layout.positions.touch-targets-24px": {
+  "issue": "UX-TOUCH-SIZE",
+  "why": "",
+  "views": [
+   "narrow",
+   "phone",
+   "phone-land",
+   "tablet",
+   "zoom125"
+  ]
+ },
+ "layout.mega.touch-targets-24px": {
+  "issue": "UX-TOUCH-SIZE",
+  "why": "",
+  "views": [
+   "phone-land",
+   "tablet"
+  ]
+ },
+ "layout.item-page.touch-targets-24px": {
+  "issue": "UX-TOUCH-SIZE",
+  "why": "",
+  "views": [
+   "phone-land",
+   "tablet"
+  ]
+ },
+ "layout.equip-page.touch-targets-24px": {
+  "issue": "UX-TOUCH-SIZE",
+  "why": "",
+  "views": [
+   "phone-land",
+   "tablet"
+  ]
+ },
+ "layout.board.nothing-hidden-in-inner-scroller": {
+  "issue": "UX-PHONE-TABS",
+  "why": "",
+  "views": [
+   "narrow",
+   "zoom125"
+  ]
+ },
+ "layout.card.nothing-hidden-in-inner-scroller": {
+  "issue": "UX-PHONE-TABS",
+  "why": "",
+  "views": [
+   "narrow",
+   "zoom125"
+  ]
+ },
+ "layout.sell.nothing-hidden-in-inner-scroller": {
+  "issue": "UX-PHONE-TABS",
+  "why": "",
+  "views": [
+   "narrow",
+   "zoom125"
+  ]
+ },
+ "layout.item-page.no-control-cut-off": {
+  "issue": "UX-PHONE-TABS",
+  "why": "",
+  "views": [
+   "narrow",
+   "zoom125"
+  ]
+ },
+ "layout.equip-page.nothing-hidden-in-inner-scroller": {
+  "issue": "UX-PHONE-TABS",
+  "why": "",
+  "views": [
+   "narrow",
+   "zoom125"
+  ]
+ }
+}

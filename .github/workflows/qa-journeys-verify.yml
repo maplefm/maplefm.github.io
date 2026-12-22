@@ -1,0 +1,48 @@
+# One-time check (thread 02, Dec 22 2026): runs the new whole-site journeys on Chromium, WebKit and Firefox, makes the
+# first visual baseline candidates on a GitHub runner, and runs the planted faults. It runs only on pushes to this
+# branch and is deleted again before the branch is merged. Synthetic data only; nothing reaches api.maplefm.gg.
+name: QA journeys verify (one-time)
+on:
+  push:
+    branches: [claude/project-thread-qmew2p]
+    paths: [".github/workflows/qa-journeys-verify.yml", "tests/qa/**"]
+permissions: { contents: read }
+jobs:
+  journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix: { engine: [chromium, webkit, firefox] }
+    env: { FIXTURE: market-a, QA_ENGINE: "${{ matrix.engine }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Browser
+        run: |
+          npm i --no-save playwright@1.48.2
+          timeout -k 10 900 npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Journeys (all sizes)
+        continue-on-error: true
+        run: node tests/qa/journeys.cjs --json out/journeys-${{ matrix.engine }}.json | tee out-journeys.txt
+      - name: Visual shots (baseline candidates)
+        continue-on-error: true
+        run: node tests/qa/visual.cjs shoot out/visual
+      - name: Planted faults (Chromium only)
+        if: matrix.engine == 'chromium'
+        continue-on-error: true
+        env: { NODE_PATH: "${{ github.workspace }}/node_modules" }
+        run: python3 tests/qa/journeys-faults.py | tee out/faults.txt
+      - name: Icon file audit and its planted faults
+        if: matrix.engine == 'chromium'
+        continue-on-error: true
+        run: |
+          python3 tests/qa/icon-audit.py --json out/icon-audit.json | tee out/icon-audit.txt
+          ICON_AUDIT_SELFTEST=1 python3 tests/qa/icon-audit.py | tee out/icon-audit-faults.txt
+      - name: Keep the results
+        if: always()
+        run: mkdir -p out && cp out-journeys.txt out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "qa-${{ matrix.engine }}", path: out, retention-days: 14 }
