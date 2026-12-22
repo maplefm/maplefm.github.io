@@ -166,6 +166,19 @@ async function keys(b, s) {
   }
   ok(s, "no script error with the keyboard", !p.errs.length, p.errs); await p.context().close();
 }
+// Enter in the search box opens the first match and moves to it, the way Enter on a row does. Closing goes back to the
+// box without its list opening again, except on a touch screen, where that would bring the keyboard up
+async function searchKeys(b, s) {
+  const p = await open(b, s), at = () => p.evaluate(() => ({ id: document.activeElement.id, name: document.activeElement.getAttribute("aria-label") || "", list: !document.getElementById("sugg").hidden, card: /bigcard|sheet/.test(document.body.className), q: document.getElementById("q").value }));
+  await p.locator("#q").focus(); await p.keyboard.type("work gloves"); await p.waitForSelector("#sugg .so:not(.kind)"); await p.keyboard.press("Enter"); await p.waitForTimeout(700); let v = await at(); ok(s, "Enter in the search box opens the item and moves to it", v.card && v.id === "side" && /^Work Gloves/.test(v.name), v);
+  if (s === "desk") {
+    await p.keyboard.press("Tab"); ok(s, "one Tab later you are inside the card", await p.evaluate(() => !!document.activeElement.closest("#side")));
+    await p.keyboard.press("/"); await p.keyboard.type("steel slain"); await p.waitForTimeout(300); await p.keyboard.press("Enter"); await p.waitForTimeout(700); v = await at(); ok(s, "a second search from the open card moves to the new item", v.id === "side" && /^Steel Slain/.test(v.name), v);
+  }
+  await (s === "desk" ? p.keyboard.press("Escape") : p.locator("#sheetback").tap()); await p.waitForTimeout(700); v = await at(); ok(s, s === "desk" ? "Escape goes back to the search box, with its list closed" : "closing leaves the phone's keyboard down", !v.card && !v.list && (v.id === "q") === (s === "desk"), v);
+  if (s === "desk") { await p.locator("#q").fill(""); await p.keyboard.type("steel slain"); await p.waitForSelector("#sugg .so:not(.kind)"); ok(s, "and typing there searches again", (await at()).list); await p.locator("#sugg .so:not(.kind)").first().click(); await p.waitForTimeout(600); v = await at(); ok(s, "a mouse click on a match opens it the same as before", v.card && v.id !== "side", v); }
+  ok(s, "no script error searching by keyboard", !p.errs.length, p.errs); await p.context().close();
+}
 // what the list says while it loads, when it fails, when it is empty and when a refresh fails
 async function states(b, s) {
   const p = await open(b, s), c = p.context(); let mode = "wait", real = null, asked = 0; const cors = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };
@@ -180,7 +193,7 @@ async function states(b, s) {
   await c.close();
 }
 (async () => {
-  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, kinds, honest, visitor, early, states, many].concat(s === "desk" ? [keys] : []).map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
+  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, kinds, searchKeys, honest, visitor, early, states, many].concat(s === "desk" ? [keys] : []).map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
   // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /deals-list/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);

@@ -2930,7 +2930,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     addRows(0, upto);
     $("empty").hidden = shown.length > 0;
     // one line over the table while equipment is in the list: its prices are for clean copies (owner's call, Nov 30 2026)
-    var eqn = $("eqnote"); if (eqn) eqn.hidden = !!loadLS("fm-eqnote", 0) || !shown.slice(0, upto).some(function (i) { return cleanTyp(i); });
+    var eqn = $("eqnote"); if (eqn && (shown.length || D && D.snap)) eqn.hidden = !!loadLS("fm-eqnote", 0) || !shown.slice(0, upto).some(function (i) { return cleanTyp(i); });   // before the prices are in it keeps its place
     if (!shown.length && hasQ) {
       var qh = searchItems(boardQ(), 3);
       if (qh.length && !qh[0].it) {
@@ -4907,7 +4907,12 @@ function holdNote(seen, post, bits, t, open, rec) {
       put("--cardtop", Math.round(tb + 4 + hs.offsetHeight + 12) + "px");
     } else put("--cardtop", Math.round(hs.getBoundingClientRect().bottom) + "px");
   }
-  var KFROM = null;   // the row a keyboard opened the card from: closing goes back to it
+  var KFROM = null;   // the row or search box a keyboard opened the card from: closing goes back to it
+  function cardFocus(from, name) {
+    if (!cardOpen()) return;
+    var sd = $("side"); if (!KFROM) KFROM = from;
+    sd.tabIndex = -1; sd.setAttribute("aria-label", showName(name) + ", prices and shops"); sd.focus({ preventScroll: true });
+  }
   function closeCard(nav) {
     if (CARD) { if (!nav) cardSay({ close: 1 }); return; }
     if (!cardOpen()) return;
@@ -4915,7 +4920,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     if ($("q").value !== CARD_Q) { $("q").value = CARD_Q; render(); }
     var keepY = function () { if (!cardOpen() && Math.abs(window.scrollY - CARD_Y) > 1) window.scrollTo(0, CARD_Y); };
     keepY(); requestAnimationFrame(keepY); setTimeout(keepY, 250);   // the board redraws its rows a moment later
-    if (KFROM) { var kf = KFROM.isConnected ? KFROM : [].filter.call(document.querySelectorAll("tbody tr[data-item]"), function (t) { return KFROM.dataset.id ? t.dataset.id === KFROM.dataset.id : t.dataset.item === KFROM.dataset.item && t.offsetHeight; })[0]; (kf || $("q")).focus({ preventScroll: true }); KFROM = null; $("side").setAttribute("aria-label", "Item"); }
+    if (KFROM) { var kf = KFROM.isConnected ? KFROM : [].filter.call(document.querySelectorAll("tbody tr[data-item]"), function (t) { return KFROM.dataset.id ? t.dataset.id === KFROM.dataset.id : t.dataset.item === KFROM.dataset.item && t.offsetHeight; })[0]; if (KFROM !== $("q") || !matchMedia("(pointer: coarse)").matches) (kf || $("q")).focus({ preventScroll: true });   // on a touch screen the search box would bring the keyboard up
+      KFROM = null; $("side").setAttribute("aria-label", "Item"); }
     state.sel = null; hideHov();
     document.querySelectorAll("tbody tr.sel").forEach(function (r) { r.classList.remove("sel"); });
     if (nav) return;
@@ -6943,7 +6949,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $("q").focus(); return; }
     var tr = e.target.closest && e.target.closest("tbody tr[data-item]");
     // Enter on a row opens its item and moves there; on a control inside the row it does only what that control does
-    if (tr && e.key === "Enter" && (e.target === tr || !e.target.closest("button, a, input, select, .pin"))) { KFROM = tr; pick(tr.dataset.item); var sd = $("side"); if (cardOpen()) { sd.tabIndex = -1; sd.setAttribute("aria-label", showName(tr.dataset.item) + ", prices and shops"); sd.focus({ preventScroll: true }); } }
+    if (tr && e.key === "Enter" && (e.target === tr || !e.target.closest("button, a, input, select, .pin"))) { KFROM = tr; pick(tr.dataset.item); cardFocus(tr, tr.dataset.item); }
   });
   $("menubtn").addEventListener("click", function () { var m = $("menu"); m.hidden = !m.hidden; this.setAttribute("aria-expanded", String(!m.hidden)); });
   $("fbtn").addEventListener("click", function () {
@@ -7177,7 +7183,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   (function () {
     var q = $("q"), box = $("sugg"), hits = [], at = -1, t = null;
     function close() { box.hidden = true; q.setAttribute("aria-expanded", "false"); at = -1; }
-    function choose(k) { var r = hits[k]; if (!r) return; close(); ev("#find:" + q.value.trim().toLowerCase().slice(0, 40)); if (r.kind) return useKind(r.kind); pick(r.n); jumpToCard(); }
+    function choose(k, key) { var r = hits[k]; if (!r) return; close(); ev("#find:" + q.value.trim().toLowerCase().slice(0, 40)); if (r.kind) return useKind(r.kind); pick(r.n); jumpToCard(); if (key) cardFocus(q, r.n); }
     // "dagger 30", "lvl 35 claw", "1h sword", "hats": a type of weapon or equip, with a level if one is given, opens
     // the board on that type and level range, the same as tapping its type chip and filling the level boxes
     var KINDS = null;
@@ -7226,7 +7232,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       box.hidden = false; q.setAttribute("aria-expanded", "true");
     }
     q.addEventListener("input", function () { clearTimeout(t); t = setTimeout(show, 90); });
-    q.addEventListener("focus", function () { if (q.value.trim()) show(); });
+    q.addEventListener("focus", function () { if (q.value.trim() && KFROM !== q) show(); });   // not when a closing card hands the focus back
     document.addEventListener("fm-abbr", function () { if (!box.hidden && q.value.trim()) show(); });
     q.addEventListener("blur", function () { setTimeout(close, 120); });
     // phones: the box sits under the sticky search bar, so scrolling the page with it open covered the results it had
@@ -7236,13 +7242,13 @@ function holdNote(seen, post, bits, t, open, rec) {
     var go = $("sgo");
     if (go) {
       go.addEventListener("mousedown", function (e) { e.preventDefault(); });   // keep the box focused and its list open
-      go.addEventListener("click", function () { if (!q.value.trim()) { q.focus(); return; } if (box.hidden) show(); if (hits.length) choose(at < 0 ? 0 : at); else q.focus(); });
+      go.addEventListener("click", function (e) { if (!q.value.trim()) { q.focus(); return; } if (box.hidden) show(); if (hits.length) choose(at < 0 ? 0 : at, !e.detail); else q.focus(); });
     }
     q.addEventListener("keydown", function (e) {
       if (box.hidden && e.key === "ArrowDown") { show(); return; }
       if (e.key === "ArrowDown") { e.preventDefault(); at = Math.min(hits.length - 1, at + 1); mark(); }
       else if (e.key === "ArrowUp") { e.preventDefault(); at = Math.max(0, at - 1); mark(); }
-      else if (e.key === "Enter") { if (hits.length && !box.hidden) { e.preventDefault(); choose(at < 0 ? 0 : at); } }
+      else if (e.key === "Enter") { if (hits.length && !box.hidden) { e.preventDefault(); choose(at < 0 ? 0 : at, true); } }
       else if (e.key === "Escape") { close(); }
     });
   })();

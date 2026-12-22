@@ -20,6 +20,7 @@ async function open(b, s, o = {}) {
   await c.route(/(maplefm\.gg|\/live)\/data\/(itemdb|play|world|trainruns|fmrooms)\.json/, (r) => { const f = path.join(ROOT, "data", path.basename(new URL(r.request().url()).pathname)); return fs.existsSync(f) ? r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, headers: cors, body: "" }); });
   await c.route(/api\.maplefm\.gg\/(market\?mine=1|me\/quests|earn\/)/, (r) => J(r, {})); if (o.page) await c.route(/summary-public\.json\?m=/, (r) => r.fulfill({ status: 404, headers: cors, body: "" }));
   if (o.member) { await c.route(/^https:\/\/api\.maplefm\.gg\/me$/, (r) => J(r, { signedIn: true, account: { id: "900000000000000002", name: "sample", club: true, watchers: [] } })); await c.route(/^https:\/\/api\.maplefm\.gg\/me\/settings/, (r) => J(r, { settings: {}, updated: 0 })); await c.route(/^https:\/\/api\.maplefm\.gg\/deals\/mega/, (r) => J(r, { world: "Windia", deals: [] })); }
+  if (o.init) await c.addInitScript(o.init, o.initArg);
   const p = await c.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message)); await p.goto("https://maplefm.gg/" + (o.page || "") + (o.hash || ""), { waitUntil: "domcontentloaded" });
   if (!o.page) await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#rows tr"), null, { timeout: 60000 }); await p.waitForTimeout(600); return p;
 }
@@ -120,6 +121,14 @@ async function batches(b, s) {
   }
   await p.context().close();
 }
+// prices are the first thing on a phone, so nothing may push them down while the page fills in (chromium measures it)
+async function still(b, s) {
+  if (ENG !== "chromium") return;
+  for (const [u, closed] of [["", false], ["", true], ["quests/", false], ["contribute.html", false]]) {
+    const p = await open(b, s, { page: u, init: (cl) => { if (cl) localStorage.setItem("fm-eqnote", "1"); window.__mv = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) __mv.push([+e.value.toFixed(3), Math.round(e.startTime), e.sources.slice(0, 2).map((x) => (x.node && x.node.nodeType === 1 ? x.node.tagName + "#" + x.node.id : "blank") + " " + Math.round(x.previousRect.y) + " to " + Math.round(x.currentRect.y)).join(", ")]); }).observe({ type: "layout-shift", buffered: true }); }, initArg: closed });
+    await p.waitForTimeout(1200); const m = await p.evaluate(() => __mv), sum = m.reduce((a, x) => a + x[0], 0); ok(s, (u || (closed ? "the front page with its note closed" : "the front page")) + " doesn't jump while it loads", sum < 0.03, [sum.toFixed(3), m.filter((x) => x[0] > 0.01)]); await p.context().close();
+  }
+}
 async function zoomed(b) {   // a phone's page zoomed to 200%: half as many pixels to lay out in
   const o = await open(b, "phone", { member: true }), wide = await o.evaluate(() => { const r = [...document.querySelectorAll("#rows tr[data-item]")].find((e) => e.querySelector("td:nth-child(2) .lgt")); return r ? Math.round(r.cells[1].getBoundingClientRect().width) : -1; });
   ok("phone", "a price and its Clean tag stay narrow, so names get the room (Safari put them side by side)", wide > 0 && wide <= 95, wide); await o.context().close();
@@ -189,7 +198,7 @@ async function steps(b, s) {
 }
 (async () => {
   const b = await pw[ENG].launch(), want = (process.argv[2] || "small,phone,phoneL,fold,foldL,tablet,desk").split(","), T = [];
-  for (const s of want) { if (s === "desk") { T.push(() => desk(b)); T.push(() => menu(b)); T.push(() => steps(b, s)); T.push(() => shops(b, s)); T.push(() => batches(b, s)); continue; } T.push(() => home(b, s, false)); if (s !== "small") T.push(() => home(b, s, true)); T.push(() => back(b, s)); T.push(() => shops(b, s)); if (s === "phone") T.push(() => batches(b, s)); if (s === "phone") T.push(() => zoomed(b)); if (s === "phone" || s === "foldL") T.push(() => steps(b, s)); if (s === "phone" || s === "foldL") T.push(() => calm(b, s)); if (s === "phone" || s === "foldL") for (const u of ["market.html", "quests.html", "map.html", "shop.html", "contribute.html", "how-it-works.html"]) T.push(() => page(b, s, u)); }
+  for (const s of want) { if (s === "desk") { T.push(() => desk(b)); T.push(() => menu(b)); T.push(() => steps(b, s)); T.push(() => shops(b, s)); T.push(() => batches(b, s)); continue; } T.push(() => home(b, s, false)); if (s !== "small") T.push(() => home(b, s, true)); T.push(() => back(b, s)); T.push(() => shops(b, s)); if (s === "phone") T.push(() => batches(b, s)); if (s === "phone") T.push(() => zoomed(b)); if (s === "phone" || s === "foldL") T.push(() => still(b, s)); if (s === "phone" || s === "foldL") T.push(() => steps(b, s)); if (s === "phone" || s === "foldL") T.push(() => calm(b, s)); if (s === "phone" || s === "foldL") for (const u of ["market.html", "quests.html", "map.html", "shop.html", "contribute.html", "how-it-works.html"]) T.push(() => page(b, s, u)); }
   // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /phone-layout/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);

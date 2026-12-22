@@ -1998,7 +1998,9 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 @media (prefers-reduced-motion: reduce) { .hb .hbup { animation: none; opacity: 0; } }
 /* Equipment prices are for clean copies (Nov 30 2026): one closable line over the price table */
 .eqnote { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line2); background: var(--panel2); color: var(--ink); font-weight: 800; font-size: .86rem; }
-.eqnote[hidden] { display: none; }
+.eqnote[hidden], .noeq .eqnote { display: none; }
+/* the kind buttons and the note keep their place from the first paint: on phones the prices sit right below, and jumped down 100 px when these came in (Dec 22 2026) */
+.tools #chips:empty { min-height: 50px; }
 .eqnote span { flex: 1; min-width: 0; }
 .eqnote .eqx { border: 0; background: none; color: inherit; font-size: 1.1rem; font-weight: 900; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
 .eqnote .eqx:hover { background: var(--line2); }
