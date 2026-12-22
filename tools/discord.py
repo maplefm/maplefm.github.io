@@ -75,12 +75,24 @@ def ref(kind):
 def q_(s, n=64):
     return urllib.request.quote(str(s or "")[:n], safe="")
 
-def board_link(kind, item, seller=None, price=None, sold=False, t=None):
+# a listing's stats in its link (&x=ATT35.SLOTS7): if the listing is gone when the link is opened, the board can still say
+# what it was and offer copies with the same stats, without guessing. Only known stat names and whole numbers; the
+# board ignores it for a listing still in the members' head start (Dec 22 2026)
+LINK_STATS = ("ATT", "MATT", "STR", "DEX", "INT", "LUK", "ACC", "AVOID", "SPEED", "JUMP", "HP", "MP", "WDEF", "MDEF", "CRIT", "SLOTS", "UP")
+
+def link_x(x):
+    if not isinstance(x, dict): return ""
+    parts = [f"{k}{int(x[k])}" for k in LINK_STATS if isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool) and -999 <= x[k] <= 9999 and int(x[k]) == x[k]]
+    return ".".join(parts[:12])
+
+def board_link(kind, item, seller=None, price=None, sold=False, t=None, x=None):
     u = f"{SITE}/?q={q_(item)}"
     if seller: u += f"&s={q_(seller, 24)}"
     if price: u += f"&p={int(price)}"
     if sold: u += "&k=sold"
     if t: u += f"&t={int(t)}"
+    xs = link_x(x)
+    if xs: u += f"&x={xs}"
     return u + f"&w={wl()}&ref={ref(kind)}"
 
 def item_link(kind, item):
@@ -1288,7 +1300,10 @@ def job_deals(data_dir, summary_path, state_path):
             roll += f' ({"+" if g > 0 else ""}{int(g)})' if g else ""
             if d.get("slots") is not None: roll += f', {int(d["slots"])} slots left'
             if d.get("grade"): roll = str(d["grade"])[:60]          # the copy's own line ("clean, +1 crit rate"), priced from its own sales
-            r = {"i": it["item"], "s": d.get("s"), "p": u, "q": q, "r": d.get("r"), "c": d.get("c"), "x": True, "roll": roll, "rolln": int(d.get("n") or 0), "line": bool(d.get("line"))}
+            xs = {}                                                        # the stats the deal was priced on, for its link
+            if d.get("k") in LINK_STATS and isinstance(d.get("v"), (int, float)): xs[d["k"]] = d["v"]
+            if isinstance(d.get("slots"), (int, float)): xs["SLOTS"] = d["slots"]
+            r = {"i": it["item"], "s": d.get("s"), "p": u, "q": q, "r": d.get("r"), "c": d.get("c"), "x": True, "xs": xs, "roll": roll, "rolln": int(d.get("n") or 0), "line": bool(d.get("line"))}
             hot.append((flip, off, r, dict(it, typ=typ), d.get("by") or who_caught(docs, d), key))
     hot.sort(key=lambda x: -x[0])
     # Repeats: the fast lane runs this every 15 seconds, so "one per item per run" let one seller's three copies of an
@@ -1309,7 +1324,7 @@ def job_deals(data_dir, summary_path, state_path):
         if flip < PING_FLIP_MIN:
             if not repeat(r):
                 q0 = int(r.get("q") or 1)
-                feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q0, "where": spot(r).strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "ping": False})
+                feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q0, "where": spot(r).strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "ping": False, "xs": r.get("xs") or {}})
             seen[key] = now; continue
         if len(items_done) >= 6 or str(r.get("i")).lower() in items_done: continue   # one ping per item per run
         if repeat(r): seen[key] = now; continue
@@ -1332,13 +1347,13 @@ def job_deals(data_dir, summary_path, state_path):
                "fields": [{"name": "Seller", "value": ("`" + plain(r.get("s"), 24) + "`") if r.get("chat") else plain(r.get("s"), 24), "inline": True},
                           {"name": "Spot", "value": where.strip() or "?", "inline": True},
                           {"name": "Caught by", "value": plain(who, 24), "inline": True}],
-               "url": board_link("mega", r.get("i"), r.get("s"), int(r["p"]), t=now),
+               "url": board_link("mega", r.get("i"), r.get("s"), int(r["p"]), t=now, x=r.get("xs")),
                "footer": {"text": "Profit assumes you relist 5% under typical. Listed in the last 12 minutes; it may already be gone."}}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
         post("mega_deals", embeds=[emb], thread=f'{shown(r.get("i"))} · {meso(int(r["p"]))}' + (f" ×{q}" if q > 1 else ""))
         # the public deal feed: the Worker reads it to DM Mega Deals holders watching the item
-        feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who})
+        feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "xs": r.get("xs") or {}})
     save(feed_path, feed[-400:])
     cutoff = now - 86400
     st["deals_seen"] = {k: v for k, v in seen.items() if v >= cutoff}

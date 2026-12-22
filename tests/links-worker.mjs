@@ -2,7 +2,7 @@
 // outbox's market-feed copy, watch, stat-alert and surprise-sale DMs. Deal and sale links name the seller and price,
 // so the board lands on that exact listing or sale.
 import { siteLink, zenithOutbox, discordPrice } from "../worker/src/index.js";
-import { alertLink } from "../worker/src/alerts.js";
+import { alertLink, linkX } from "../worker/src/alerts.js";
 import fs from "fs";
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
 ok("a deal link names the item, seller, price, post time, world and ref",
@@ -11,6 +11,13 @@ ok("a deal link names the item, seller, price, post time, world and ref",
 ok("a sale link adds k=sold", siteLink("sdm", "Zenith", { item: "Cromi", s: "Z", p: 5e6, sold: true }) === "https://maplefm.gg/?q=Cromi&s=Z&p=5000000&k=sold&w=zenith&ref=dc-sdm-zenith");
 ok("a plain link is the board in its world", siteLink("price", "Zenith") === "https://maplefm.gg/?w=zenith&ref=dc-price-zenith");
 ok("a stat alert opens that listing in its world", alertLink({ item: "Work Gloves", s: "Bob", u: 1200, t: 1796000000 }) === "https://maplefm.gg/?q=Work%20Gloves&s=Bob&p=1200&t=1796000000&w=windia&ref=dc-stat-windia", alertLink({ item: "Work Gloves", s: "Bob", u: 1200, t: 1796000000 }));
+// Dec 22 2026: a listing's stats ride along (&x=), known stat names and whole numbers only, so a link opened after the
+// listing is gone can still say what it was
+ok("a deal link carries the listing's stats", siteLink("feed", "Windia", { item: "Steel Slain", s: "Bob", p: 2700000, t: 1796000000, x: { ATT: 35, SLOTS: 7 } }) === "https://maplefm.gg/?q=Steel%20Slain&s=Bob&p=2700000&t=1796000000&x=ATT35.SLOTS7&w=windia&ref=dc-feed-windia",
+  siteLink("feed", "Windia", { item: "Steel Slain", s: "Bob", p: 2700000, t: 1796000000, x: { ATT: 35, SLOTS: 7 } }));
+ok("unknown stat names, fractions and junk never ride along", linkX({ ATT: 35.5, LUK: 3, evil: 1, "x&y": 2, SLOTS: "7", UP: true, HP: 99999 }) === "LUK3", linkX({ ATT: 35.5, LUK: 3, evil: 1, "x&y": 2, SLOTS: "7", UP: true, HP: 99999 }));
+ok("a stat alert link carries the listing's stats", alertLink({ item: "Work Gloves", s: "Bob", u: 1200, t: 1796000000, x: { ATT: 5, SLOTS: 0, UP: 5, _ok: true } }).includes("&x=ATT5.SLOTS0.UP5&w=windia"), alertLink({ item: "Work Gloves", s: "Bob", u: 1200, t: 1796000000, x: { ATT: 5, SLOTS: 0, UP: 5, _ok: true } }));
+ok("a link without stats is unchanged", !siteLink("sdm", "Zenith", { item: "Cromi", s: "Z", p: 5e6, sold: true }).includes("&x="));
 // the Zenith outbox: the market-feed copy of a deal counts as a feed click, the Mega Deals copy as mega
 const kv = {}; const env = { DISCORD_BOT_TOKEN: "t", DISCORD_API: "https://d.test", ACCOUNTS: { get: async (k) => kv[k] ?? null, put: async (k, v) => { kv[k] = v; } } };
 const posts = []; globalThis.fetch = async (url, o) => { posts.push([url, JSON.parse(o.body)]); return new Response("{}", { status: 200 }); };

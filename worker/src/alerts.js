@@ -121,7 +121,16 @@ export async function reindex(env, id, alerts) {
 
 // the stat alert's link (Nov 29 2026): the board in the listing's world, that item open, that listing first and
 // highlighted; the same shape as index.js siteLink, with a ref tag for counting clicks from Discord
+// a listing's stats in its link (&x=ATT35.SLOTS7, Dec 22 2026): if the listing is gone when the link is opened, the board
+// can still say what it was and offer copies with the same stats, without guessing. Known stat names and whole numbers
+// only; the board ignores them for a listing still in the members' head start. tools/discord.py link_x writes the same form
+const LINK_STATS = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "ACC", "AVOID", "SPEED", "JUMP", "HP", "MP", "WDEF", "MDEF", "CRIT", "SLOTS", "UP"];
+export function linkX(x) {
+  if (!x || typeof x !== "object") return "";
+  return LINK_STATS.filter((k) => typeof x[k] === "number" && Number.isInteger(x[k]) && x[k] >= -999 && x[k] <= 9999).map((k) => k + x[k]).slice(0, 12).join(".");
+}
 export function alertLink(r) {
   const w = String((r && r.w) || "Windia").toLowerCase(), e = (v, n) => encodeURIComponent(String(v == null ? "" : v).slice(0, n));
-  return "https://maplefm.gg/?q=" + e(r.item, 64) + (r.s ? "&s=" + e(r.s, 24) : "") + (r.u ? "&p=" + Math.round(r.u) : "") + (r.t ? "&t=" + Math.floor(r.t > 1e12 ? r.t / 1000 : r.t) : "") + "&w=" + w + "&ref=dc-stat-" + w;
+  const xs = linkX(r && r.x);   // the listing's stats (Dec 22 2026), so the link still says what it was once it's gone
+  return "https://maplefm.gg/?q=" + e(r.item, 64) + (r.s ? "&s=" + e(r.s, 24) : "") + (r.u ? "&p=" + Math.round(r.u) : "") + (r.t ? "&t=" + Math.floor(r.t > 1e12 ? r.t / 1000 : r.t) : "") + (xs ? "&x=" + xs : "") + "&w=" + w + "&ref=dc-stat-" + w;
 }
