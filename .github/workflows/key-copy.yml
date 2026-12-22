@@ -1,0 +1,31 @@
+name: Sealed key copy
+# By hand only, and only on the owner's yes (Dec 22 2026). Makes a spare copy of INBOX_KEY that only the owner's recovery
+# key can open (tools/keycopy/seal-job.mjs). It changes no secret, no backup and no stored file. The log holds file names
+# and sizes only. Running it again adds another sealed file and replaces nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type: seal a spare copy"
+        required: true
+permissions:
+  contents: read
+concurrency: key-copy
+jobs:
+  seal:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm == 'seal a spare copy' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The checks, with made-up keys
+        run: node tests/key-copy.mjs
+      - name: Seal it
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: node tools/keycopy/seal-job.mjs

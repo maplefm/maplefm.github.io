@@ -1,0 +1,66 @@
+// The sealed spare copy of INBOX_KEY (tools/keycopy/), offline, with made-up keys only.  Run: node tests/key-copy.mjs
+import { createHmac, createCipheriv, randomBytes, createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
+import { readFileSync } from "node:fs";
+import { makeRecoveryKey, fingerprint } from "../worker-backup/src/seal.js";
+import { RECOVERY_PUBLIC_KEY } from "../worker-backup/src/key.js";
+import { sealKey, openSealed, openStored, sampleOpens, findKey, checkSealed } from "../tools/keycopy/keycopy.mjs";
+import { run, bucket, repo } from "../tools/keycopy/seal-job.mjs";
+let bad = 0, n = 0; const ok = (what, x, seen) => { n++; if (x) return console.log("  ok " + what); bad++; console.log("FAIL " + what + (seen === undefined ? "" : "  saw: " + JSON.stringify(seen).slice(0, 200))); };
+const throws = async (fn) => { try { await fn(); return ""; } catch (e) { return e.message; } }, td = new TextDecoder(), te = new TextEncoder();
+const KEY = "made-up=Key:1/" + randomBytes(24).toString("base64"), OTHER = "made-up-other-" + randomBytes(12).toString("hex"), owner = await makeRecoveryKey(), stranger = await makeRecoveryKey();
+const stored = (key, magic, label, aad, text) => { const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", createHmac("sha256", key).update(label).digest(), iv); c.setAAD(Buffer.from(aad)); return new Uint8Array(Buffer.concat([Buffer.from(magic), iv, c.update(gzipSync(text)), c.final(), c.getAuthTag()])); };
+const D = "2026-12-01", scan = (k = KEY) => stored(k, "CFMS1", "clubfm-sightings-v1", D, "head\nrow 1\n"), stream = (k = KEY) => stored(k, "CFMT1", "clubfm-stream-sightings-v1", D, "head\nrow 1\nrow 2\n");
+const SK = `archive/sightings/${D}.v1-0123456789.jsonl.gz.enc`, TK = `archive/streams/${D}.v2-0123456789.jsonl.gz.enc`, raw = { name: "2026-12-11.part00.jsonl.gz.enc", blob: stored(KEY, "CFMP1", "clubfm-raw-posts-preserve-v1", "2026-12-11:0", "a\nb\n") };
+
+// ---- opening stored copies
+ok("a scan, a stream and a raw-post copy open with the key", (await openStored(KEY, SK, scan())).length === 2 && (await openStored(KEY, TK, stream())).length === 3 && (await sampleOpens(KEY, raw)) === 2);
+ok("another key opens none", (await sampleOpens(OTHER, raw)) === 0 && (await throws(() => openStored(OTHER, SK, scan()))) === "does_not_open");
+ok("a copy under another day's name does not open", (await throws(() => openStored(KEY, SK.replace("12-01", "12-02"), scan()))) === "does_not_open");
+const cut = scan().slice(0, -3); ok("a cut copy does not open", (await throws(() => openStored(KEY, SK, cut))) === "does_not_open");
+
+// ---- finding a key in a file somebody kept
+for (const [what, text] of [["alone", KEY], ["with a line end", KEY + "\r\n"], ["after INBOX_KEY=", "A=1\nINBOX_KEY=" + KEY + "\nB=2"], ["after a colon, in quotes", `{\n "INBOX_KEY": "${KEY}",\n}`], ["in a sentence", "the key is " + KEY + " keep it"]]) ok("a kept key is found: " + what, (await findKey(text, raw)) === KEY);
+ok("a file without it says no", (await findKey("INBOX_KEY=" + OTHER + "\nnotes " + KEY.slice(0, -1), raw)) === null);
+const nl = { ...raw, blob: stored(KEY + "\n", "CFMP1", "clubfm-raw-posts-preserve-v1", "2026-12-11:0", "a\n") }; ok("a key stored in GitHub with a line end after it is still recognized", (await findKey(KEY, nl)) === KEY + "\n");
+
+// ---- the sealed copy
+const f = await sealKey(KEY, [owner.pub], { made: "2026-12-22T00:00:00Z" });
+ok("the recovery key opens it and gives the exact key back", (await openSealed(f, owner.key)) === KEY && (await openSealed(await sealKey(KEY + "\n", [owner.pub], { made: "x" }), owner.key)) === KEY + "\n");
+ok("another recovery key does not", (await throws(() => openSealed(f, stranger.key))) === "other_recovery_key" && (await throws(() => openSealed({ ...f, locks: [{ ...f.locks[0], to: stranger.pub && "0000000000000000" }] }, owner.key))) === "other_recovery_key");
+const tam = structuredClone(f), ct = tam.locks[0].ct; tam.locks[0].ct = ct.slice(0, 50) + (ct[50] === "A" ? "B" : "A") + ct.slice(51); ok("one changed character: refused", (await throws(() => openSealed(tam, owner.key))) !== "");
+ok("a cut file: refused", (await throws(() => checkSealed({ ...f, locks: [{ ...f.locks[0], ct: ct.slice(0, -8) }] }))) === "key_copy_damaged");
+const hides = (text, key) => { const h = (a) => ["hex", "base64", "base64url"].map((e) => createHash(a).update(key).digest(e)); return ![key, key.slice(0, 10), key.slice(-10), Buffer.from(key).toString("base64").slice(0, 16), Buffer.from(key).toString("hex").slice(0, 20), ...["sha256", "sha1", "md5"].flatMap(h), ...["clubfm-sightings-v1", "clubfm-stream-sightings-v1", "clubfm-raw-posts-preserve-v1", "clubfm-sales-ledger-salt-v1"].flatMap((l) => ["hex", "base64", "base64url"].map((e) => createHmac("sha256", key).update(l).digest(e)))].some((x) => text.includes(x)); };
+ok("the file holds no part, hash or derived value of the key", hides(JSON.stringify(f), KEY));
+ok("nor its length", JSON.stringify(f).length === JSON.stringify(await sealKey("short1", [owner.pub], { made: "2026-12-22T00:00:00Z" })).length);
+
+// ---- the job
+const rig = (o = {}) => { const mk = (m) => ({ m, puts: 0, async get(k) { return m.get(k) || null; }, async put(k, u) { this.puts++; if (o.fail === k.split("/")[0]) throw new Error("secret text " + KEY); m.set(k, o.damage ? u.slice(0, -1) : u); } });
+  const ix = (k, u) => te.encode(JSON.stringify({ [D]: { key: k, sha1: "x", bytes: u.length }, "2026-12-02": { key: "big", sha1: "x", bytes: 9e9 } })), s = scan(o.stored), t = stream(o.streams || o.stored);
+  const store = mk(new Map([["archive/sightings/index.json", ix(SK, s)], [SK, s], ["archive/streams/index.json", ix(TK, t)], [TK, t]])), archive = mk(new Map()), logs = []; if (o.gone) store.m.delete(SK);
+  return { store, archive, logs, go: () => run({ key: "key" in o ? o.key : KEY, pub: owner.pub, store, archive, now: 1798000000000, log: (x) => logs.push(x) }) }; };
+let r = rig(); const before = new Map([...r.store.m].map(([k, v]) => [k, Buffer.from(v).toString("hex")])), res = await r.go(), at = "archive/keys/" + res.name;
+ok("it stores one new file in both places, the same bytes", r.store.puts === 1 && r.archive.puts === 1 && Buffer.compare(r.store.m.get(at), r.archive.m.get("keys/" + res.name)) === 0);
+ok("nothing that was there changed", [...before].every(([k, v]) => Buffer.from(r.store.m.get(k)).toString("hex") === v) && r.store.m.size === before.size + 1);
+const kept = JSON.parse(td.decode(r.store.m.get(at))); ok("the stored file opens with the owner's recovery key", (await openSealed(kept, owner.key)) === KEY);
+ok("only the owner's lock is in it, not the run's throwaway one", kept.locks.length === 1 && kept.locks[0].to === (await fingerprint(owner.pub)), kept.locks.length);
+ok("the log and the stored file show nothing of the key", hides(r.logs.join("\n") + td.decode(r.store.m.get(at)), KEY));
+const again = await throws(r.go); ok("a second run adds a file and replaces none", again === "" && r.store.m.size === before.size + 2 && r.archive.m.size === 2);
+const stops = async (what, o, want) => { const x = rig(o), m = await throws(x.go); ok(what, m.includes(want) && x.store.puts + x.archive.puts === (o.puts || 0) && hides(m + x.logs.join(), KEY), [m, x.store.puts, x.archive.puts]); };
+await stops("no key: stops, nothing stored", { key: "" }, "not set");
+await stops("a key that doesn't open the stored scans is never sealed", { stored: OTHER }, "does not open the stored scan copy");
+await stops("nor one that opens the scans but not the streams", { streams: OTHER }, "does not open the stored stream copy");
+await stops("no copy to test on: stops", { gone: true }, "missing");
+await stops("a store that fails: stops, and its message is not passed on", { fail: "archive", puts: 1 }, "storing it in the private bucket failed");
+await stops("a copy that doesn't read back whole: said", { damage: true, puts: 1 }, "did not read back whole");
+ok("the real job locks to the key the owner sent on Dec 22 2026", (await fingerprint(RECOVERY_PUBLIC_KEY)) === "5cd6d0b51ae5780a");
+const src = readFileSync(new URL("../tools/keycopy/seal-job.mjs", import.meta.url), "utf8"); ok("the job never deletes, forces or lists other secrets", !/DELETE|force|PATCH/.test(src) && [...src.matchAll(/e\.([A-Z_]+)/g)].every((m) => ["INBOX_KEY", "INBOX_PULL_KEY", "ARCHIVE_TOKEN"].includes(m[1])));
+
+// ---- the two real writers, against a made-up network
+const calls = [], net = (answers) => async (url, o = {}) => { calls.push([o.method || "GET", url, o.body]); const a = answers.shift(); return new Response(a[1] === undefined ? null : typeof a[1] === "string" || a[1] instanceof Uint8Array ? a[1] : JSON.stringify(a[1]), { status: a[0] }); };
+const b = bucket("t", net([[404], [200, "{}"]])); ok("the bucket: a missing file is missing, a stored one carries its hash", (await b.get("archive/keys/a.json")) === null && (await b.put("archive/keys/a.json", te.encode("x"))) === undefined && calls[1][1] === "https://api.maplefm.gg/store/archive/keys/a.json");
+ok("the bucket: a refusal is a failure, never 'missing'", (await throws(() => bucket("t", net([[403]])).get("a"))) === "get");
+calls.length = 0; await repo("t", net([[404], [201, { sha: "T" }], [201, { sha: "C" }], [201, {}]])).put("keys/a.json", te.encode("x"));
+ok("the archive: the first file starts a branch of its own", calls.map((c) => c[0]).join() === "GET,POST,POST,POST" && JSON.parse(calls[3][2]).ref === "refs/heads/key-copy" && !calls.some((c) => /live|main/.test(c[1] + c[2])));
+calls.length = 0; await repo("t", net([[200, {}], [201, {}]])).put("keys/b.json", te.encode("x")); ok("the archive: later files are added to that branch", calls[1][0] === "PUT" && JSON.parse(calls[1][2]).branch === "key-copy" && !JSON.parse(calls[1][2]).sha);
+console.log(bad ? `${bad} of ${n} failed` : `all ${n} checks passed`); process.exit(bad ? 1 : 0);

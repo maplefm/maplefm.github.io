@@ -53,6 +53,12 @@ jobs:
         # worker-backup/ with made-up accounts: what a copy holds, that it opens only with the recovery key, every failure
         # said, nothing lost to thinning, and a restore that gives back every record (Dec 22 2026)
         run: node --experimental-sqlite tests/backup-worker.mjs && python3 tests/backup-watch.py
+      - name: Sealed spare copy of the scan backups' key
+        # tools/keycopy/ with made-up keys: only the right key is sealed, only the recovery key opens it, nothing of the
+        # key reaches a log or the file, and copies made by the backup jobs' own code open with it (Dec 22 2026)
+        run: |
+          python3 -m pip install -q --break-system-packages cryptography==44.0.0
+          node tests/key-copy.mjs && python3 tests/key-copy-real.py
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
         run: python3 tests/report-copies.py
@@ -513,6 +519,8 @@ jobs:
         run: node worker-backup/tools/rehearse.mjs 300
       - name: The recovery page and the recovery command
         run: node --experimental-sqlite worker-backup/tools/recovery-check.mjs
+      - name: The page that checks a found key and tests the sealed one
+        run: node tests/key-copy-page.mjs
       - name: Planted faults
         run: python3 tests/backup-faults.py
   qa-faults:
