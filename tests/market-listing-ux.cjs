@@ -43,6 +43,7 @@ const json = (r, b) => r.fulfill({ status: 200, contentType: "application/json",
   const mob = eng === "firefox" ? {} : { isMobile: true };
   for (const [n, w, h] of [["phone", 390, 844], ["small phone", 360, 640], ["foldable", 669, 835], ["computer", 1440, 900]]) {
     const p = await open(Object.assign({ viewport: { width: w, height: h } }, w < 700 ? Object.assign({ hasTouch: true }, mob) : {}));
+    await p.locator("#fab").scrollIntoViewIfNeeded();   // floating today, part of the page on phones in PR 1060: either way it must be reachable
     const g = await p.evaluate(() => { const f = document.getElementById("fab"), r = f.getBoundingClientRect(), pts = [[0.5, 0.5], [0.1, 0.5], [0.9, 0.5], [0.5, 0.12], [0.5, 0.88]].map((k) => document.elementFromPoint(r.left + r.width * k[0], r.top + r.height * k[1])); return { mine: pts.filter((e) => e && f.contains(e)).length, inView: r.top >= 0 && r.bottom <= innerHeight, top: pts.map((e) => e && (e.id || e.className || e.tagName)) }; });
     ok(n + ": nothing covers + Sell an item", g.mine === 5 && g.inView, g);
     if (SHOTS && w !== 360) await p.screenshot({ path: path.join(SHOTS, "sell-button-" + n + ".png") });
