@@ -48,7 +48,7 @@ const src = readFileSync(new URL("../worker/src/index.js", import.meta.url), "ut
 const dl = src.slice(src.indexOf("async function dataLive("), src.indexOf("\n}\n", src.indexOf("async function dataLive(")));
 ok("/data/live gives every archive file the stand-in keys", /pipeFile\(parts\[i\], w, enc, hp, mk, after, ib\)/.test(dl) && /inboxMasker\(env\.SESSION_SECRET\)/.test(dl));
 ok("/data/live's fast-lane documents use the public keys", /fastDocs\(env, undefined, \{ publicKeys: true \}\)/.test(dl));
-const cf = src.slice(src.indexOf("async function clubFast("), src.indexOf("async function holdPrices("));
+const cf = src.slice(src.indexOf("async function clubFast("), src.indexOf("export async function holdRule("));
 ok("members' /data/fast?club=1 uses the public keys too", /fastDocs\(env, world, \{ publicKeys: true \}\)/.test(cf));
 ok("the pump's /inbox/fast keeps the plain key (pay and Discord read it)", /async function inboxFast[\s\S]*?fastDocs\(env, w\)\)/.test(src));
 // the board: a kept bundle with the old keys is dropped once the new keys arrive
