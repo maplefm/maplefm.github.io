@@ -168,7 +168,7 @@ jobs:
     timeout-minutes: 20
     continue-on-error: true
     env:
-      RESALEWATCH: "0"
+      RESALEWATCH: "1"
     steps:
       - uses: actions/checkout@v4
         if: ${{ env.RESALEWATCH == '1' || inputs.resale_rehearsal }}
