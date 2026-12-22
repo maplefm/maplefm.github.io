@@ -1,4 +1,6 @@
 /* Shared equipment roll model: natural roll vs scrolls for one stat of one equipment copy (thread 04).
+   v5.1: a scrolled copy whose roll/scroll split is unknown shows its actual value only (no difference, no scroll
+   range): an unconfirmed breakdown is not published either.
    v5, Dec 22 2026 (owner rule): a reading that cannot be confirmed is never published. display() withholds
    suspicious readings unless the copy is confirmed (copy.confirmed === true: partner scans, or a reading checked
    in game), and always withholds invalid input. Withheld readings stay in split() for private review.
@@ -26,7 +28,7 @@
    `enhanced: true` is also set beside a roll class when scrolls certainly added to the stat.
  */
 (function (root) {
-  var VERSION = "equip-roll/5 2026-12-22";
+  var VERSION = "equip-roll/5.1 2026-12-22";
   var KNOWN = {VERIFIED: 1, VERIFIED_CLIENT_ONLY: 1};
   function band(b) { return b > 0 ? Math.min(Math.floor(b / 10) + 1, 5) : 0; }
   function isCount(x) { return typeof x === "number" && isFinite(x) && x >= 0 && Math.floor(x) === x; }
@@ -152,8 +154,11 @@
     } else if (o.cls === "no-roll") d.tone = "neutral";
     else if (o.cls === "enhanced") d.tone = "blue";
     if (o.scrolls && o.scrolls.exact != null && o.scrolls.exact > 0) d.scrolls = {text: "+" + o.scrolls.exact, tone: "blue"};
-    else if (o.scrolls && o.scrolls.max > 0) d.scrolls = {text: "+" + Math.max(o.scrolls.min, 0) + "\u2013" + o.scrolls.max, tone: "blue", range: true};
+    // split unknown (several roll/scroll histories fit, or slots unread): the actual value only; the difference and
+    // the possible scroll range are not confirmed, so they are not published (owner rule, Dec 22 2026)
+    if (o.cls === "unknown-roll") { d.vs_base = null; d.scrolls = null; d.tone = "neutral"; d.split_unknown = true; d.text = String(o.value); }
     d.unconfirmed = d.tone === "grey" && !(o.cls === "suspicious" && o.confirmed === true);
+    if (o.cls === "unknown-roll") { d.say = o.stat + " " + o.value; return d; }
     // words for screen readers and colour-blind visitors
     var w = [o.stat + " " + (o.value == null ? "not read" : o.value)];
     if (o.cls === "invalid-input") w = [o.stat + " unreadable"];
