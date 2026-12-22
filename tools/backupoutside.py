@@ -157,10 +157,10 @@ class Archive:
         return True
 
     def index(self):
-        """What must be there, and what was lost lately, from the release's text. Nothing there yet: ([], {})."""
+        """What must be there, and what was lost lately, from the release's text. None: no list there."""
         m = re.search(r"<!-- held (\{.*\}) -->", self.body)
         try: j = json.loads(m.group(1)); return list(j["held"]), dict(j["lost"])
-        except (AttributeError, ValueError, KeyError, TypeError): return [], {}
+        except (AttributeError, ValueError, KeyError, TypeError): return None
 
     def write_index(self, held, lost):
         line = "<!-- held " + json.dumps({"held": sorted(held), "lost": lost}, sort_keys=True) + " -->"
@@ -207,11 +207,12 @@ class Archive:
         if self.ask("PATCH", "/releases/assets/%d" % a["id"], {"name": a["name"], "label": label})[0] != 200: raise Stop("the stored copy could not be marked as compared")
 
     def again(self, a):
-        """A stored copy, read once more. True: the same as when it was stored. False: not. None: no answer."""
+        """A stored copy, read once more. True: the same as when it was stored. False: not. None: no answer. "unmarked": it is
+        not the same, and it still carries the label of a good one."""
         b = self.read(a)
         if b is None: return None
         if hashlib.sha256(b).hexdigest() != LABEL.fullmatch(a["label"]).group(3):
-            self.ask("PATCH", "/releases/assets/%d" % a["id"], {"name": a["name"], "label": "DAMAGED"}); return False
+            return False if self.ask("PATCH", "/releases/assets/%d" % a["id"], {"name": a["name"], "label": "DAMAGED"})[0] == 200 else "unmarked"
         self.seen(a, b); return True
 
 
@@ -230,20 +231,23 @@ def too_old(have, now):
 
 
 def copy(names, get, arch, now, log=print):
-    arch.find(True); arch.private(); have, fresh_whole, bad = stored(arch.assets()), False, []
-    held, lost = arch.index(); lost = {i: t for i, t in lost.items() if now - t < LOST_DAYS * DAY and i not in have}
+    arch.find(True); arch.private(); have, fresh_whole, bad, rotten = stored(arch.assets()), False, [], []
+    index = arch.index(); held, lost = index or ([], {})
+    if have and index is None: bad.append("the list of what must be stored was missing, a lost copy may have gone unnoticed")
+    lost = {i: t for i, t in lost.items() if now - t < LOST_DAYS * DAY and i not in have}
     # read again: the newest, and those not read for longest
     for i in list(dict.fromkeys(sorted(have)[-1:] + sorted(have, key=lambda i: (read_on(have[i]), i))[:AGAIN])):
         same = arch.again(have[i])
         if same is None: bad.append("a stored copy could not be read again")
-        if same is False: log("damaged since it was stored: " + i[:16]); have.pop(i)
+        if same == "unmarked": bad.append("a damaged copy could not be marked as damaged"); rotten.append(i)
+        if same in (False, "unmarked"): log("damaged since it was stored: " + i[:16]); have.pop(i)
     for cid in wanted(names):
         if cid in have: log("already stored: " + cid[:16]); continue
         state, files = fetch(cid, get); blob = pack(cid, files)
         arch.put(asset_name(cid, state), blob); log("stored and read back: %s, %s, %d KB" % (cid[:16], state, len(blob) // 1024))
         fresh_whole = fresh_whole or state == "ok"
     # damaged or gone since the last run: fetched again while Cloudflare still has it, five a run at most
-    have = stored(arch.assets()); gone = [i for i in held if i not in have]
+    have = stored(arch.assets()); gone = [i for i in held if i not in have or i in rotten]
     for i in gone[:5]:
         if V1 + i + "/manifest.json" in names:
             state, files = fetch(i, get); arch.put(asset_name(i, state), pack(i, files)); log("brought back: " + i[:16])
@@ -258,10 +262,12 @@ def copy(names, get, arch, now, log=print):
 
 def check(arch, now):
     if not arch.find(False): return False, "no account backup is stored outside Cloudflare"
-    arch.private(); have = stored(arch.assets()); whole = [i for i in have if have[i]["name"].endswith(".ok.zip")]; held, lost = arch.index()
+    arch.private(); have = stored(arch.assets()); whole = [i for i in have if have[i]["name"].endswith(".ok.zip")]; index = arch.index()
     if not have: return False, "no account backup is stored outside Cloudflare"
     if not whole: return False, "no complete account backup is stored outside Cloudflare"
     if made(max(have)) > now + 3600: return False, "an account backup outside Cloudflare is dated in the future"
+    if index is None: return False, "the list of the account backups that must be stored outside Cloudflare is missing"
+    held, lost = index
     h, gone = (now - made(max(whole))) / 3600, sum(i not in have for i in held)
     if h > LATE_H: return False, "the newest complete account backup outside Cloudflare is %d hours old" % h
     if gone: return False, "%d stored account backups outside Cloudflare are damaged or gone; the next daily run tries to bring them back" % gone
