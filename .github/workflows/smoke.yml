@@ -216,8 +216,6 @@ jobs:
         run: node tests/mega-feed-worker.mjs
       - name: Every !price answer is counted, with who asked
         run: node tests/counters-worker.mjs
-      - name: The server tells the owner when nothing has updated, once, and says when it is back
-        run: node --experimental-sqlite tests/silent-alert.mjs
       - name: New listings since a time are streamed, only what changed
         run: node tests/live-delta-worker.mjs
       - name: One player, one rank row

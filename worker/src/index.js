@@ -3829,10 +3829,10 @@ async function wdDM(env, ids, embeds) {
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
   let sent = 0;
   for (const id of ids) {
-    const c = await fetch((env.DISCORD_API || DISCORD) + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) }).then((r) => r.json()).catch(() => null);
+    const c = await (await fetch((env.DISCORD_API || DISCORD) + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null);
     if (!c || !c.id) continue;
-    const r = await fetch((env.DISCORD_API || DISCORD) + "/channels/" + c.id + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds }) }).catch(() => null);
-    if (r && r.ok) sent++;
+    const r = await fetch((env.DISCORD_API || DISCORD) + "/channels/" + c.id + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds }) });
+    if (r.ok) sent++;
   }
   return sent;
 }
@@ -3851,46 +3851,11 @@ export function wdWorth(wd, prev) {
   const clear = before.size > 0 && now.size === 0;
   return fresh || clear;
 }
-// The watchdog can't report its own death: when GitHub stops running jobs, its file just stops changing and nobody is
-// told (Dec 22 2026). The public board file is rebuilt every pass (at most 15 minutes apart, Dec 15 to 22), the watchdog's
-// file about hourly (longest gap 4.6 hours). live.sig is not used: it only moves when new scans arrive, so quiet scanners
-// would look like an outage. One DM when the board's build time is over 2 hours old, can't be read for 2 hours, or the
-// watchdog's file is over 6 hours old, a reminder a day, one DM when it is over. A DM counts as sent only once Discord
-// accepted it; until then it is tried again every half hour. Reads and tells only; starts nothing.
-const BUILT_URL = WD_URL.replace("watchdog.json", "summary-public.json"), SILENT = { prices: 2, unread: 2, watchdog: 6 };
-async function silentAlert(env, wdAt) {
-  const now = Math.floor(Date.now() / 1000); let st = (await env.ACCOUNTS.get("wd:silent", "json").catch(() => null)) || {};
-  // the build time is at the start of a 1.4 MB file, so only the first 1 KB is asked for
-  const head = await fetch(BUILT_URL + "?b=" + Math.floor(Date.now() / 60000), { headers: { "User-Agent": "clubfm-worker", Range: "bytes=0-1023" } }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
-  const m = /"at":\s*(\d{12,})/.exec(head), at = m ? Math.floor(Number(m[1]) / 1000) : 0, save = (x) => env.ACCOUNTS.put("wd:silent", JSON.stringify(x));
-  // accepted by Discord, or the owner switched this kind of message off
-  // (again: a repeat of a refused DM is not kept a second time in the owner's list. retry: false: this has its own retry)
-  const tell = async (e, again) => { try { const muted = (await noteQuiet(env)).alert === true; return (again ? !muted && (await wdDM(env, await wdAdmins(env), [e])) : await ownerNote(env, "alert", [e], "", { retry: false })) > 0 || muted; } catch (x) { return false; } };
-  if (!at && !st.unread) return void await save({ ...st, unread: now });
-  const since = { prices: at, unread: at ? 0 : st.unread, watchdog: wdAt || 0 };
-  const why = ["prices", "unread", "watchdog"].find((k) => since[k] && now - since[k] > SILENT[k] * 3600);
-  if (!why) {
-    if (!at) return;
-    if (st.told) {
-      if (st.over && now - st.tried < 1800) return;
-      await save({ since: st.since, told: st.told, over: st.over || now, tried: now });
-      if (!(await tell({ title: "✅ Club FM is updating again", color: 0x2ecc71, description: "The silence that began <t:" + st.since + ":f> is over." }, st.over))) return;
-    }
-    if (st.told || st.unread || st.since) await env.ACCOUNTS.delete("wd:silent");
-    return;
-  }
-  if (st.over) st = { unread: st.unread };     // silent again before the all-clear got through: a new silence
-  if ((st.told && now - st.told < 86400) || (st.tried && now - st.tried < 1800)) return;
-  const inc = { unread: at ? 0 : st.unread, since: st.since || since[why] };
-  await save({ ...inc, told: st.told, tried: now });
-  if (await tell({ title: "🔕 Club FM has gone silent", color: 0xe5484d,
-    description: { prices: "Prices have not updated since", unread: "The price data can't be read since", watchdog: "The health check has not reported since" }[why] + " <t:" + since[why] + ":f>. First look at https://www.githubstatus.com. If GitHub is fine, open https://github.com/maplefm/maplefm.github.io/actions/workflows/pump.yml and press Run workflow." }, st.tried && !(st.told && st.told >= st.tried))) await save({ ...inc, told: now });
-}
 async function watchdogAlert(env) {
   if (!env.DISCORD_BOT_TOKEN) return;
-  const r = await fetch(WD_URL + "?b=" + Math.floor(Date.now() / 60000), { headers: { "User-Agent": "clubfm-worker" } }).catch(() => null);
-  const wd = r && r.ok ? await r.json().catch(() => null) : null;
-  await silentAlert(env, wd && wd.at).catch(() => {});
+  const r = await fetch(WD_URL + "?b=" + Math.floor(Date.now() / 60000), { headers: { "User-Agent": "clubfm-worker" } });
+  if (!r.ok) return;
+  const wd = await r.json().catch(() => null);
   if (!wd || !wd.at) return;
   const prev = (await env.ACCOUNTS.get("wd:last", "json")) || null;
   if (prev && prev.at >= wd.at) return;
