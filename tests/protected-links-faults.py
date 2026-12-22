@@ -17,10 +17,11 @@ W = [  # (name, file, from, to)
  ("code shape not checked", "index.js", 'if (!LINK_CODE.test(code || "")) return json({ error: "not found" }, 404, H);', ""),
  ("Zenith pump codes not found", "index.js", 'for (const w of ["Windia", "Zenith"]) {\n      const feed = (await rule(w)).feed', 'for (const w of ["Windia"]) {\n      const feed = (await rule(w)).feed'),
  ("Zenith code opens as Windia", "index.js", "rec = { item: d.item, w, s: d.s", 'rec = { item: d.item, w: "Windia", s: d.s'),
+ ("a code from the feed waits from the post, not the scan", "index.js", "q: d.q, t: d.start || d.t, sold", "q: d.q, t: d.t, sold"),
  ("answer can be cached", "index.js", 'const H = { "Cache-Control": "no-store" };', "const H = {};"),
  ("codes kept forever", "index.js", "x: linkStats(rec.x) }), { expirationTtl: 30 * DAY });", "x: linkStats(rec.x) }), {});"),
  ("watch DM link names seller and price", "index.js", 'o.code ? "&L=" + o.code : (', '(o.code ? "&L=" + o.code : "") + ('),
- ("watch DM built from seller and price", "index.js", 'url: siteLink("watch", d.world || "Windia", { item: d.item, t: d.t, code: await linkCode(env, { item: d.item, w: d.world || "Windia", s: d.s, p: d.p, ask: d.ask, q: d.q, t: d.t }) })', 'url: siteLink("watch", d.world || "Windia", { item: d.item, s: d.s, p: d.p, t: d.t })'),
+ ("watch DM built from seller and price", "index.js", 'url: siteLink("watch", d.world || "Windia", { item: d.item, t: d.t, code: await linkCode(env, { item: d.item, w: d.world || "Windia", s: d.s, p: d.p, ask: d.ask, q: d.q, t: d.start || d.t }) })', 'url: siteLink("watch", d.world || "Windia", { item: d.item, s: d.s, p: d.p, t: d.t })'),
  ("stat alert link names seller and price", "alerts.js", 'code ? "&L=" + code : (', '(code ? "&L=" + code : "") + ('),
 ]
 P = [

@@ -7402,7 +7402,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // A held answer is asked again just after the hold ends, so the listing still lights up for a visitor who waits.
   function linkByCode(name, code, w, t) {
     if (!/^[A-Za-z0-9_-]{16}$/.test(code)) return;
-    var tries = 0, again = false;
+    var tries = 0, asks = 0;
     (function ask() {
       fetch(ACCT + "/link/" + code, { credentials: "include", cache: "no-store" })
         .then(function (r) { return r.status === 404 ? { gone: 1 } : r.ok ? r.json() : null; }, function () { return null; })
@@ -7410,9 +7410,9 @@ function holdNote(seen, post, bits, t, open, rec) {
           if (state.sel !== name) return;   // the visitor has moved on
           if (j && j.s) return showListing(name, j.s, +j.p || 0, !!j.sold, { w: w, t: +j.t || t });
           if (j && j.held) {
-            if (!again) showListing(name, "", 0, false, { w: w, t: +j.t || t, coded: "held" });
+            if (!asks) showListing(name, "", 0, false, { w: w, t: +j.t || t, coded: "held" });
             var wait = ((+j.until || (+j.t || t) + 600) + 5) * 1000 - Date.now();      // until: when the server says it goes public
-            if (!again && wait < 30 * 60000) { again = true; setTimeout(ask, Math.max(wait, 5000)); }   // a clock a little off: ask once more soon
+            if (asks++ < 6 && wait < 30 * 60000) setTimeout(ask, Math.max(wait, asks > 1 ? 30000 : 5000));   // a late post moves the time, or a clock is a little off: asked again, a few times
             return;
           }
           if (++tries < 12) return setTimeout(ask, window.__fmLinkWait || 15000);
