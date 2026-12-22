@@ -38,6 +38,7 @@ import importlib, discord as dw
 ok("Windia deal links carry Windia, the post time and a ref", dw.board_link("mega", "Work Gloves", "Bob Shop", 900000, t=1796000000) == "https://maplefm.gg/?q=Work%20Gloves&s=Bob%20Shop&p=900000&t=1796000000&w=windia&ref=dc-mega-windia", dw.board_link("mega", "Work Gloves", "Bob Shop", 900000, t=1796000000))
 ok("item page links carry the world and a ref", dw.item_link("wrap", "Work Gloves") == "https://maplefm.gg/item/work-gloves/?w=windia&ref=dc-wrap-windia", dw.item_link("wrap", "Work Gloves"))
 dw.WORLD = "Zenith"
+ok("a link with a code names no seller and no price (Dec 22 2026)", "&L=abcdefghijklmnop" in dw.board_link("mega", "Work Gloves", "Bob Shop", 900000, t=1796000000, code="abcdefghijklmnop") and "Bob" not in dw.board_link("mega", "Work Gloves", "Bob Shop", 900000, code="abcdefghijklmnop") and "&p=" not in dw.board_link("mega", "Work Gloves", "Bob Shop", 900000, code="abcdefghijklmnop"))
 ok("Zenith links carry Zenith", dw.board_link("mega", "Cromi", "X", 5) .endswith("&w=zenith&ref=dc-mega-zenith") and dw.item_link("potd", "Cromi").endswith("?w=zenith&ref=dc-potd-zenith"))
 src = open(os.path.join(ROOT, "tools", "discord.py")).read()
 ok("no bot post links an item page or the board without its world", "/item/{item_slug(r.get('i'))}/\"" not in src and "/?q=\" + urllib" not in src and "?ref=potd" not in src)

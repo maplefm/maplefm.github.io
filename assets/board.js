@@ -473,13 +473,14 @@
   var T0 = { rows: 0, live: 0 };   // startup timing, readable as FM_T0 in the console
   // ---------- the finished board, built on the server: a first visit shows live listings without building anything
   // The pump runs this same page on the server, calls fmSnap(), and the Worker serves the result at /data/snap.
-  var SNAP_DROP = { raw: 1, sk: 1, xt: 1, tl: 1, tx: 1 }, ENG_DROP = { raw: 1, sk: 1, xt: 1, xbad: 1 };   // only the build itself reads these
+  var SNAP_DROP = { raw: 1, sk: 1, xt: 1, tl: 1, tx: 1, t0: 1 }, ENG_DROP = { raw: 1, sk: 1, xt: 1, xbad: 1, t0: 1 };   // only the build itself reads these
   // Listings are stored by column: text values point into a per-column word list, true/false become 1/0, and
   // times are seconds after the newest. Per-item listing lists keep the last 3 days plus anything with stats
   // (the counts and prices on each item were worked out from everything); the board-wide lists stay whole.
   // full: the club engine's copy (see fmengine.js) keeps every field, every listing and fresh deals; it is handed
   // over as an object, never as text, so nothing is parsed twice
-  function heldL(l, now) { var it = D.byName[l.i]; return !!(l && !l.so && it && it.typ && l.u < it.typ * 0.8 && now - l.t < HOLD); }
+  var HOLDN = {};
+  function heldL(l, now) { return !!l && heldBy(D.byName[l.i], l, now); }
   // The public board is built without the listings still inside the members' 10-minute head start (Dec 15 2026).
   // Leaving them out of the lists was not enough: the cheapest-shop figure, List at, today's price and the counts on
   // each item were worked out from every listing, so a held deal's price sat in the public board file. The pump
@@ -490,21 +491,28 @@
   window.fmGoPublic = function () {
     if (!PUMP_BUILD || !D || D.preview || D.snap) return -1;
     var total = 0;
+    HOLDN = {};
+    var day = Date.now() - DAY; D.L.forEach(function (l) { var a = String(l.raw || "").toLowerCase(), b = String(l.i).toLowerCase(); if (!l.so && l.t > day && a && a !== b) HOLDN[a] = b; });
     // a second pass catches a listing whose name the build tidied differently from its scan row; three is a hard stop
     for (var pass = 0; pass < 3; pass++) {
       var now = Date.now(), keys = {}, n = 0;
       D.L.forEach(function (l) { if (heldL(l, now)) { var sl = String(l.s).toLowerCase(); keys[sl + "|" + l.i + "|" + l.p] = 1; keys[sl + "|raw:" + l.raw + "|" + l.p] = 1; n++; } });
       if (!n) break;
-      total += n;
-      var after = now - HOLD, gone = {}, kept = {};
+      total += n; HNOTES = holdNotes(); HMADE = true;
+      var young = now - MAX_S * 1000, gone = {}, kept = {};
+      // every look at a held listing goes, however old: one that was up at this price before it became a deal, too. So does a
+      // copy the same seller sold at that price, because it would name the one still held
       scans = scans.map(function (s) {
         if (!Array.isArray(s.rows)) return s;
         var st = Date.parse(s.at), chat = /chat/.test(s.src || "");
         var rows = s.rows.filter(function (r) {
-          if (!r || r.so) { if (r) kept[r.i] = 1; return true; }
+          if (!r) return false;
           var sl = String(r.s).toLowerCase(), name = snapScroll(canon(r.i).n), t = r.t ? r.t * 1000 : st;
           if (chat && CHATFIX[sl + "|" + name + "|" + r.p]) name = CHATFIX[sl + "|" + name + "|" + r.p];
-          if (t > after && (keys[sl + "|" + name + "|" + r.p] || keys[sl + "|raw:" + r.i + "|" + r.p])) { gone[r.i] = 1; return false; }
+          if (r.k !== "b" && (keys[sl + "|" + name + "|" + r.p] || keys[sl + "|raw:" + r.i + "|" + r.p]) && (!r.so || t > young)) {
+            if (t <= young && !r.so) HOLDOLD[r.s0 || r.s] = 1;
+            gone[r.i] = 1; return false;
+          }
           kept[r.i] = 1; return true;
         });
         return rows.length === s.rows.length ? s : Object.assign({}, s, { rows: rows });
@@ -1239,7 +1247,7 @@
     var sc = {}, sbest = {};
     ordered.forEach(function (s) { s.rows.forEach(function (r) { if (r.s) sc[r.s] = (sc[r.s] || 0) + 1; }); });
     Object.keys(sc).forEach(function (n) { var k = sk(n), b = sbest[k]; if (!b || sc[n] > sc[b] || (sc[n] === sc[b] && /^[A-Z]/.test(n) && !/^[A-Z]/.test(b))) sbest[k] = n; });
-    ordered.forEach(function (s) { s.rows.forEach(function (r) { if (r.s) { var b = sbest[sk(r.s)]; if (b && b !== r.s) r.s = b; } }); });
+    ordered.forEach(function (s) { s.rows.forEach(function (r) { if (r.s) { var b = sbest[sk(r.s)]; if (b && b !== r.s) { if (PUMP_BUILD) r.s0 = r.s0 || r.s; r.s = b; } } }); });
     // Shop listings are matched across every scanner: the same seller, item, price and bundle seen by anyone is one
     // listing. Each look at a shop is an observation of how many copies were open and how many showed sold, and
     // sold slots stay in a shop until it closes. So a listing one person saw open and the next person saw sold is a
@@ -1305,13 +1313,14 @@
         for (var k = 0, out = []; k < n; k++) out.push(fresh[k] || rows[rows.length - 1 - (k % rows.length)]);
         return out;
       };
-      var add = function (o, so, n) { pick(o, so, n).forEach(function (r) { var l = mk(r, o.s, o.name, o.cn, o.qty, o.cat, o.t, false, o.by, o.stream, so); l.oc = oc++; if (so) paid[sig(r)] = (paid[sig(r)] || 0) + 1; if (!l.x && one && g.x && g.x.x) { l.x = g.x.x; l.xt = g.x.xt || []; l.xj = g.x.xj || ""; } L.push(l); }); };
+      var add = function (o, so, n, t0) { pick(o, so, n).forEach(function (r) { var l = mk(r, o.s, o.name, o.cn, o.qty, o.cat, o.t, false, o.by, o.stream, so); l.oc = oc++; if (PUMP_BUILD && t0) l.t0 = t0; if (so) paid[sig(r)] = (paid[sig(r)] || 0) + 1; if (!l.x && one && g.x && g.x.x) { l.x = g.x.x; l.xt = g.x.xt || []; l.xj = g.x.xj || ""; } L.push(l); }); };
       obs.forEach(function (o) {
         if (o.S < cur && o.t - hiT > 30 * 6e4) { cur = 0; paid = {}; }   // the shop was reopened: earlier sales stay counted
         if (o.S > cur) { add(o, true, o.S - cur); cur = o.S; }   // new sold slots since the last look are new sales
         if (o.S >= cur) hiT = o.t;
       });
-      add(last, false, last.U);                                  // still open, as of the newest look
+      var t0 = Infinity; obs.forEach(function (o) { if (o.U && o.t < t0) t0 = o.t; });
+      add(last, false, last.U, t0);                              // still open, as of the newest look
     });
     function mk(r, s, name, cn, qty, cat0, t, chat, by, stream, so) {
         var room = fixRoom(r.r) || (chat ? "chat" : "");
@@ -1808,19 +1817,21 @@
       it.lastSale = it.sales[0] || null;
       it.vol = it.sales.reduce(function (a, x) { return a + x.p; }, 0);
       it.bid = it.bids.length ? Math.max.apply(null, it.bids.map(function (x) { return x.u; })) : 0;
-      // Mega Deals first: a listing priced 25% or more under typical stays off the public board for its first 10 minutes,
-      // so Club and Mega Deals holders see it first. Then it goes public.
-      var fresh = it.asks.filter(function (x) { if (!DEALS_ON && it.typ && x.u < it.typ * 0.75 && now - x.t < HOLD) { HELD = Math.min(HELD, x.t + HOLD); return false; } return (latest - x.t <= DAY || now - x.t <= DAY) && !(x.chat && it.typ && x.u < it.typ * 0.3) && !(it.typ >= 2000 && x.u < it.typ * 0.03); })   // "1 for 1 mesos" on a 20K item is a misread
+      // every listing of the last day, cheapest first
+      var live = it.asks.filter(function (x) { return (latest - x.t <= DAY || now - x.t <= DAY) && !(x.chat && it.typ && x.u < it.typ * 0.3) && !(it.typ >= 2000 && x.u < it.typ * 0.03); })   // "1 for 1 mesos" on a 20K item is a misread
         .sort(function (a, b) { return a.u - b.u || b.t - a.t; });
       // Cheapest now: the lowest listing seen in the last day whose shop nobody has seen since without it. The more
       // people scan, the sooner a sold or pulled listing is caught missing, so this stays fresh as scanners grow.
-      fresh.forEach(function (x) {
+      live.forEach(function (x) {
         var sl = String(x.s).toLowerCase(), lastShop = sellerLast[sl] || 0, lastItem = itemLast[sl + "|" + x.i] || x.t;
         // gone only after a later visit with the item missing for over an hour: watchers re-send an unchanged listing
         // once an hour, so a visit sooner than that can't tell a listing that left from one that wasn't re-sent yet
         x.st = !x.chat && lastShop - lastItem > 65 * 6e4 ? "gone" : now - x.t < 2 * H ? "up" : "old";   // over 2 hours unseen: dimmed, may be gone
         markOne(x);
       });
+      // Mega Deals first: a listing that could be a deal stays off the public board for its first 10 minutes, so Club and
+      // Mega Deals holders see it first. Then it goes public.
+      var fresh = live.filter(function (x) { if (!DEALS_ON && heldBy(it, x, now)) { HELD = Math.min(HELD, heldUntil(it, x)); return false; } return true; });
       // Where to buy, Cheapest now and deals use only shops you can walk to: an FM room on a channel a scanner actually
       // read. Trade chat, megaphones, FM Entrance boards and streams without a room still feed the prices in the
       // background. Club and Mega Deals also see chat posts there, since a seller's name is enough to whisper.
@@ -1866,14 +1877,16 @@
         // Equips: only listings with their stats read, priced against their own roll's sales
         it.rd = [];
         var rdSeen = {};
-        var exactRef = function (x, su) { var r = it.rollTyp[rollKey(it.item, x, su)]; return r && r.n >= DEALN ? r : null; };
-        still.forEach(function (x) {
+        // the pump's own build lists held deals here too: this list is what the Mega Deals post reads, and members see a
+        // deal at once. Nothing else on the item counts them, and fmGoPublic drops them before anything public is made.
+        var pool = PUMP_BUILD ? nowEligible(Object.assign({}, it, { buy: live.filter(function (x) { return !x.chat; }) }), now) : still;
+        pool.forEach(function (x) {
           if (!x.x || x.chat || pxp(x) || !rollKeyOk(it.item, x)) return;   // a partner read missing its crit line: unsure, never a deal
           if (!trusted(x.who)) return;                        // stats uploaded by a fresh watcher id prove nothing yet
           var g = rollOf(it.item, x); if (g == null) return;
           var su = slotsUsed(it.item, x); if (su == null) return;
           // judged only against the copy's own line (owner approved, Nov 28 2026): no grade, no neighbouring line
-          var rt = exactRef(x, su); if (!rt) return;
+          var rt = dealLine(it, x); if (!rt) return;
           var off = 1 - x.u / rt.typ;
           if (off < 0.25 || off > 0.85 || rt.typ - x.u < 100) return;
           if (x.who && String(x.who).toLowerCase() === String(x.s).toLowerCase()) return;   // a seller's own watcher vouching for the seller's own roll
@@ -1882,10 +1895,11 @@
           var dk = x.s + "|" + x.u + "|" + g; if (rdSeen[dk]) return; rdSeen[dk] = 1;
           var ks = keyStat(it.item, x.x, x.xj);
           var lk = rollKey(it.item, x, su);
-          it.rd.push({ s: x.s, p: x.u, q: x.q || 1, g: g, k: ks, v: ks && x.x[ks] != null ? x.x[ks] : null, slots: x.x.SLOTS != null ? x.x.SLOTS : null, used: su, up: x.x.UP, line: lk, typ: rt.typ, n: rt.n, ns: rt.ns, who: rt.who, grade: lineLabel(it.item, lk), by: x.who || "", t: x.t, r: x.r || "", c: x.c || 0, off: off, l: x });
+          it.rd.push({ s: x.s, p: x.u, ask: x.p !== x.u ? x.p : undefined, q: x.q || 1, g: g, k: ks, v: ks && x.x[ks] != null ? x.x[ks] : null, slots: x.x.SLOTS != null ? x.x.SLOTS : null, used: su, up: x.x.UP, line: lk, typ: rt.typ, n: rt.n, ns: rt.ns, who: rt.who, grade: lineLabel(it.item, lk), by: x.who || "", t: x.t, r: x.r || "", c: x.c || 0, off: off, l: x });
         });
         it.rd.sort(function (a, b) { return b.off - a.off; });
-        it.deal = it.rd.length ? it.rd[0].off : -1;
+        var rdOpen = it.rd.filter(function (d) { return DEALS_ON || !heldBy(it, d.l, now); });
+        it.deal = rdOpen.length ? rdOpen[0].off : -1;
       }
       var days = {};
       it.all.forEach(function (x) { if (x.b) return; var d = new Date(x.t).toDateString(); (days[d] || (days[d] = [])).push(x.u); });
@@ -2350,13 +2364,139 @@
   // everyone else it takes several players (the Worker says how many). A scan that sees the listing again after the
   // report brings it back.
   var HOLD = 10 * 6e4, HELD = Infinity;   // when the next held-back deal goes public
+  // The members' head start. The policy is one file, worker/src/hold.js, and this is a copy of its core: change it there and
+  // run tools/bust.py. What is below the copy only hands it this page's listings.
+/* HOLD CORE: copied into assets/board.js by tools/bust.py. Plain old JavaScript, no imports. */
+var HOLD_S = 600;                // members have a posted deal to themselves this long
+var WAIT_S = 900;                // not posted: public this long after the first scan
+var WIN_S = 720;                 // no post later than this after the first scan
+var HOLD_CUT = 0.8, DEAL_CUT = 0.75;      // could be a deal; is a deal
+var MAX_S = WAIT_S + HOLD_S;     // nothing is held longer
+// what a listing looked like: COULD be a deal, a REAL one on the item's price, a REAL one on its own line
+var B_COULD = 1, B_ITEM = 4, B_LINE = 8;
+// one player, one name: scanners mix up look-alike letters (I l i, rn m, vv w, v w, t f), as the board's own merge does
+function holdSeller(s) { return String(s || "").toLowerCase().replace(/rn/g, "m").replace(/vv/g, "w").replace(/[l|]/g, "i").replace(/t/g, "f").replace(/v/g, "w"); }
+function holdKey(s, i, p) { return holdSeller(s) + "|" + String(i || "").toLowerCase() + "|" + p; }
+// e: what the listing's item is judged by { typ, hl: priced lines [price, slots left, scrolls passed, {stat: total}], top },
+// none = unknown. u: price each. x: the stats read, if any
+function holdBits(e, u, x) {
+  if (!(u > 0)) return 0;
+  if (!e) return B_COULD;
+  var b = 0;
+  function by(price, bit) { if (u < price * HOLD_CUT) b |= B_COULD; if (price > 0 && u <= price * DEAL_CUT + 1) b |= bit; }
+  by(e.typ || 0, B_ITEM);
+  if (x && typeof x === "object") {
+    if (!e.hl) by(e.top || 0, B_LINE);
+    else e.hl.forEach(function (l) {
+      if ((x.SLOTS == null || x.SLOTS === l[1]) && (x.UP == null || x.UP === l[2]) && Object.keys(l[3] || {}).every(function (k) { return (x[k] || 0) === l[3][k]; })) by(l[0], B_LINE);
+    });
+  }
+  return b;
+}
+// The members' own record of deals (data/discord_dealfeed*.json) as { posts, byPrice, asof, gaps }; null when it can't be
+// read. A post is { sent, maybe, start }: sent is when Discord accepted it, maybe when it may have (no clear answer), start
+// when the listing's protection began. ask: the price asked for the whole listing, when p is the price each. The entry without an item is the posting job's own report: asof, when it last ran
+// and wrote down everything it posted; gaps, times it was restarted, when a post could have gone unrecorded.
+function holdPosts(feed, nowS) {
+  if (!Array.isArray(feed)) return null;
+  var out = { posts: {}, byPrice: {}, asof: 0, gaps: [] };
+  feed.forEach(function (d) {
+    if (!d) return;
+    if (!d.item) { if (d.asof) { out.asof = Math.max(out.asof, d.asof); out.gaps = out.gaps.concat(d.gaps || []); } return; }
+    // queued for another world's channel and no receipt yet: it may have gone out at any moment until the Worker drops it
+    var until = d.until || (d.t || 0) + WIN_S;
+    var p = { sent: d.sent || 0, maybe: d.sent ? 0 : d.maybe || (d.oid && !(d.asked >= until) ? until : 0), start: d.start || 0 };
+    if (!(p.sent || p.maybe) || nowS - (p.sent || p.maybe) >= 86400) return;
+    [[out.posts, holdKey(d.s, d.item, d.ask || d.p)], [out.byPrice, holdKey(d.s, "", d.ask || d.p)]].forEach(function (m) {
+      var was = m[0][m[1]];                                     // sent twice: the first one counts
+      if (!was || (p.sent && (!was.sent || p.sent < was.sent)) || (!p.sent && !was.sent && p.maybe > was.maybe)) m[0][m[1]] = p;
+    });
+  });
+  return out;
+}
+// when protection that began at start ends. rec: holdPosts(...)
+function holdEnd(start, post, rec) {
+  var open = start + WAIT_S, maybe = post ? post.maybe : 0;
+  if (!rec) return start + MAX_S;
+  if (post && post.sent) return post.sent <= open ? post.sent + HOLD_S : open;
+  if (rec.asof < start + WIN_S) return start + MAX_S;
+  rec.gaps.forEach(function (g) { if (g[0] < start + WIN_S && g[1] > start) maybe = Math.max(maybe, Math.min(g[1], start + WIN_S)); });
+  return maybe && maybe <= open ? Math.max(open, maybe + HOLD_S) : open;
+}
+// when a listing's protection began, 0 for none. seen: its line in "held", [start, bits so far, copies open], or none.
+// bits: what it looks like now. t: the scan that showed it
+function holdStart(seen, post, bits, t, rec) {
+  var s = seen ? seen[0] : 0;
+  if (post) return post.start || s || Math.min(t, post.sent || post.maybe);
+  if (!s) return bits ? t : 0;
+  return (bits & (B_ITEM | B_LINE) & ~seen[1]) && t >= holdEnd(s, null, rec) ? t : s;
+}
+// the line to write down for a listing. A real deal that shows up after the posting window has closed is left out of the
+// bits, so its own protection can begin once this one ends
+function holdNote(seen, post, bits, t, open, rec) {
+  var s = holdStart(seen, post, bits, t, rec); if (!s) return null;
+  if (post) bits |= B_COULD | B_ITEM | B_LINE;
+  else if (seen && s === seen[0] && t > s + WIN_S && t < holdEnd(s, null, rec)) bits &= B_COULD;
+  return [s, (seen ? seen[1] : 0) | bits, open];
+}
+/* END HOLD CORE */
+  function dealLine(it, l) {
+    if (!it || !it.rollTyp || !l || !l.x) return null;
+    var su = slotsUsed(it.item, l); if (su == null) return null;
+    var r = it.rollTyp[rollKey(it.item, l, su)]; return r && r.n >= DEALN ? r : null;
+  }
+  // what a listing of this item is judged by: the item's price (typHead: the headline before the pump settled it on the
+  // Clean line's number) and each line's
+  var HLINES = new WeakMap();
+  function holdItem(it) { return { typ: Math.max(it.typ || 0, it.typHead || 0), hl: it.rollTyp ? HLINES.get(it.rollTyp) || (HLINES.set(it.rollTyp, holdLines(it)), HLINES.get(it.rollTyp)) : [] }; }
+  function dealBits(it, l) { return !it || !l || l.so || l.b ? 0 : holdBits(holdItem(it), l.u, l.x); }
+  // The pump's build decides what goes into every public file, so it knows what the server knows (FM_HOLD, tools/snapshot.py):
+  // the members' record of posted deals, the protections the last build wrote down ("held") and when that was ("built"). A
+  // visitor's own page has none of it and only backs up the server's hold, 10 minutes from the scan.
+  var PUMPH = { feed: null, held: {}, built: 0 }; if (PUMP_BUILD) { try { PUMPH = window.FM_HOLD || PUMPH; } catch (e) {} }
+  var HPOSTS = PUMP_BUILD ? holdPosts(PUMPH.feed, Math.floor(Date.now() / 1000)) : null, HNOTES = PUMPH.held || {}, HOLDOLD = {};
+  // a listing's keys in both records: the name shown and the name as scanned
+  function holdKeys(l) { return [holdKey(l.s, l.i, l.p), holdKey(l.s, l.raw || l.i, l.p)]; }
+  function holdPost(k) { return HPOSTS && (HPOSTS.posts[k[0]] || HPOSTS.posts[k[1]]) || null; }
+  function secs(ms) { return Math.floor(ms / 1000); }
+  function holdSeen(k) { return HNOTES[k[0]] || HNOTES[k[1]] || null; }
+  // the scan a protection would count from: for a listing new since the last build, the first look at it, not the latest
+  function holdScan(l, seen) { return Math.min(secs(Date.now()), !seen && l.t0 && l.t0 > (PUMPH.built || 0) ? secs(l.t0) : secs(l.t)); }
+  // when it goes public, 0 for a listing that was never protected
+  function heldUntil(it, l) {
+    if (!PUMP_BUILD) return dealBits(it, l) ? l.t + HOLD : 0;
+    var k = holdKeys(l), seen = holdSeen(k), post = holdPost(k), at = holdStart(seen, post, dealBits(it, l), holdScan(l, seen), HPOSTS);
+    return at ? holdEnd(at, post, HPOSTS) * 1000 : 0;
+  }
+  // Every protection as this build sees it, one line a listing: [when it began, what it looked like, copies open]. A line is
+  // kept for a day after it began and as long as the listing is seen, so nothing begins twice. HMADE: these are this
+  // build's own lines already (fmGoPublic writes them down before it takes the held listings out)
+  var HMADE = false;
+  function holdNotes() {
+    var out = {}, now = secs(Date.now());
+    Object.keys(HNOTES).forEach(function (k) { if (HMADE || now - HNOTES[k][0] < 86400) out[k] = HMADE ? HNOTES[k] : [HNOTES[k][0], HNOTES[k][1], 0]; });
+    D.L.forEach(function (l) {
+      if (l.so || l.b || now - secs(l.t) > 86400) return;
+      var k = holdKeys(l), seen = out[k[0]] || out[k[1]] || holdSeen(k), open = (seen && out[k[0]] ? seen[2] : 0) + (HMADE && seen ? 0 : 1);
+      var note = holdNote(seen, holdPost(k), dealBits(D.byName[l.i], l), holdScan(l, holdSeen(k)), open, HPOSTS);
+      if (note) out[k[0]] = out[k[1]] = note;
+    });
+    return out;
+  }
+  function heldBy(it, l, now) { return !!l && !l.so && !l.b && now < heldUntil(it, l); }
+  // for the private summary, asked after fmGoPublic. heldNames: names as scanned that the board shows differently (hold.js
+  // finds the item's prices by them). heldOld: sellers whose held listing older scans had seen too
+  window.fmHoldNotes = function () {
+    if (!PUMP_BUILD || !D || D.preview) return null;
+    return { held: holdNotes(), heldNames: HOLDN, heldOld: Object.keys(HOLDOLD) };
+  };
   // The time a listing is shown with. Club and Mega Deals members see deals 20%+ under typical as soon as they're seen;
   // everyone else gets them 10 minutes later, and for them the listing is new when it reaches them, so its clock starts
   // then. Sales, members and everything that wasn't held show the time it was seen.
   function pubT(l) {
     if (!l || DEALS_ON || l.so || !(l.u > 0) || !D || !D.byName) return l ? l.t : 0;
     var it = D.byName[l.i];
-    return it && it.typ && l.u < it.typ * 0.8 ? l.t + HOLD : l.t;
+    return Date.now() - l.t < DAY && dealBits(it, l) ? l.t + HOLD : l.t;
   }
   var GONE = { need: 2, items: {} }, GONE_AT = 0, MYSOLD = {};
   try { MYSOLD = JSON.parse(localStorage.getItem("fm-sold") || "{}"); } catch (e) {}
@@ -6487,8 +6627,7 @@
         // a hovered equip is judged only against sales of the same roll with the same slots used, the same rule as
         // Mega Deals: a +1 crit Work Gloves with 4 of 5 slots left took a failed scroll and is worth far less than a
         // clean one. Slots not read, or no sales of that exact roll and slots yet: no deal.
-        var su = slotsUsed(l.i, l), rt = su != null && i.rollTyp ? i.rollTyp[rollKey(l.i, l, su)] : null;
-        if (!rt || rt.n < 3) return;
+        var rt = dealLine(i, l); if (!rt) return;
         ref = rt.typ;
       }
       var flip = ref && i.kind === "sale" ? (ref * (1 - FASTPCT / 100) - l.u) * q : 0;
@@ -6612,10 +6751,21 @@
     best = best || keyStat(i.item, null, "");
     return best && best !== "SUCCESS" ? best : "";
   }
+  // What the Worker needs to ask heldBy's question of a raw row: each priced line as [price, slots left, scrolls
+  // passed, {stat: total}]. Private summary only (tools/vault.py KEEP leaves it out of the public copy).
+  function holdLines(i) {
+    var b = fullBase(i.item).s || {}, out = [];
+    Object.keys(i.rollTyp || {}).forEach(function (g) {
+      var a = g.split("|"), r = i.rollTyp[g], mv = comboMap(a.slice(2).join("|")), tot = {}; if (!(r.n >= DEALN) || !b.SLOTS) return;
+      Object.keys(mv).forEach(function (k) { tot[k] = (b[k] || 0) + mv[k]; });
+      out.push([Math.round(r.typ), b.SLOTS - a[0], +a[1], tot]);
+    });
+    return out;
+  }
   function summaryOf() {
     // fm-summary is Windia's quick start; another world's goes under its own key, which only the server's
     // snapshot (tools/snapshot.py, ZENITH mode) reads, so a page never shows one world's prices as another's
-    var rows = D.list.map(function (i) { var o = {}; if (PUMP_BUILD) { try { equipHeadFix(i); } catch (e) {} } SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); var SKs = PUMP_BUILD ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; }
+    var rows = D.list.map(function (i) { var o = {}; if (PUMP_BUILD) { try { equipHeadFix(i); } catch (e) {} } SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); var SKs = PUMP_BUILD ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; if (PUMP_BUILD) o.hl = holdLines(i); }
       // rt: sold typical per "roll|slots used|stat|every stat that moved|scrolls passed" ("1|0|CRIT|CRIT+1|0": a clean pair with +1 crit rate), lines only (3 sales, 2 sellers);
       // the cheapest open listing for each roll, from the last 2 days, per "roll|stat|moves|slots used": what the chat bot quotes for "7 att wg"
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut) || heldL(l, Date.now())) return;   /* a deal inside the members' head start is not quoted by /price either */ var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
@@ -7342,10 +7492,10 @@
   (function qParam() {
     var q = "", sel = "", pr = 0, sold = false;
     var adv = "";
-    var lw = "", lt = 0;
+    var lw = "", lt = 0, lcode = "";
     // the link's partner tag, kept for the visit counter (assets/hit.js): the address is tidied below before the visit counts
     try { window.FM_REF = (location.search.match(/[?&]ref=([\w-]{1,24})/) || [])[1] || ""; } catch (e) {}
-    try { var sp = new URLSearchParams(location.search); q = sp.get("q") || ""; sel = sp.get("s") || ""; pr = +sp.get("p") || 0; sold = sp.get("k") === "sold"; adv = sp.get("a") || ""; lw = sp.get("w") || ""; lt = +sp.get("t") || 0; } catch (e) {}
+    try { var sp = new URLSearchParams(location.search); q = sp.get("q") || ""; sel = sp.get("s") || ""; pr = +sp.get("p") || 0; sold = sp.get("k") === "sold"; adv = sp.get("a") || ""; lw = sp.get("w") || ""; lt = +sp.get("t") || 0; lcode = sp.get("L") || ""; } catch (e) {}
     q = q.trim().slice(0, 80);
     // a search link is never a page of its own for search engines
     if (q || adv) { try { var rb = document.createElement("meta"); rb.name = "robots"; rb.content = "noindex,follow"; document.head.appendChild(rb); } catch (e) {} }
@@ -7384,6 +7534,7 @@
           pick(hits[0].n); jumpToCard(); if (box) { box.value = showName(hits[0].n); box.blur(); }
           var dd = $("sugg"); if (dd) dd.hidden = true;
           if (sel) showListing(hits[0].n, sel, pr, sold, { w: lw, t: lt });
+          else if (lcode) linkByCode(hits[0].n, lcode, lw, lt);
           return;
         }
         if (box) { box.dispatchEvent(new Event("input", { bubbles: true })); }
@@ -7400,7 +7551,7 @@
   var LHL = null, LHL_MS = 6500;
   function linkOn(i, sold) { return LHL && LHL.n === i.item && !!LHL.sold === !!sold; }
   function linkHit(x) {
-    if (!LHL || String(x.s || "").toLowerCase() !== LHL.s) return false;
+    if (!LHL || !LHL.s || String(x.s || "").toLowerCase() !== LHL.s) return false;
     if (!LHL.p) return true;
     var tol = function (v) { return v > 0 && Math.abs(v - LHL.p) <= Math.max(1, LHL.p * 0.002); };
     return tol(x.u) || tol(x.p) || tol(x.q > 1 ? x.p / x.q : 0);
@@ -7422,10 +7573,15 @@
   }
   function linkNote(i, ls, rows, sold) {
     if (!linkOn(i, sold) || !LHL.ready || LHL.found) return;
-    var held = !sold && LHL.t && Date.now() / 1000 - LHL.t < 11 * 60 && !DEALS_ON;
+    var held = !sold && !DEALS_ON && (LHL.coded === "held" || (LHL.t && Date.now() / 1000 - LHL.t < 11 * 60));
     var note = el("div", "li dealgone"), sm = el("small");
-    if (held) {
-      sm.appendChild(document.createTextNode(LHL.seller + "'s listing" + (LHL.p ? " at " + short(LHL.p) : "") + " is new: Mega Deals members see it for its first 10 minutes. "));
+    if (LHL.coded === "unknown" || LHL.coded === "unreachable") {
+      // a coded link the server doesn't know (or couldn't be asked about): never a guess at which listing it was
+      sm.appendChild(document.createTextNode(LHL.coded === "unknown" ? "We couldn't find the listing this link was for. Here are the others." : "We couldn't look up the listing this link was for just now. Here are the others."));
+    } else if (held) {
+      // the owner, Dec 22 2026: a held listing's seller and price are never shown to a visitor before the hold ends, even
+      // when the link itself carries them, so the note names neither
+      sm.appendChild(document.createTextNode("This listing is new: Mega Deals members see it for its first 10 minutes. "));
       var a = el("a", null, ME_ACCT ? "See how to get Mega Deals" : "Sign in with Mega Deals to see this one now"); a.href = ME_ACCT ? "/contribute.html#ladder" : ACCT + "/login?back=home"; sm.appendChild(a);
     } else if (sold && LHL.t && Date.now() / 1000 - LHL.t < 30 * 60) {
       // a sale posted minutes ago reaches the board with its next rebuild, a few minutes after the Discord post
@@ -7435,9 +7591,34 @@
     note.appendChild(sm); ls.insertBefore(note, ls.firstChild);
   }
   var REDUCED = (function () { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
+  // A protected link (owner directive Dec 22 2026, section 14): ?q=item&w=world&L=<code>&t=…, no seller and no price.
+  // The server says what the code was for: the seller and price once the members' hold has ended (or to a member),
+  // only "held" before that. They stay in memory, never in the address. The pump's codes reach the server a minute or
+  // two after the post, and a server that can't be reached is asked again, for up to 3 minutes; then the note says so.
+  // A held answer is asked again just after the hold ends, so the listing still lights up for a visitor who waits.
+  function linkByCode(name, code, w, t) {
+    if (!/^[A-Za-z0-9_-]{16}$/.test(code)) return;
+    var tries = 0, asks = 0;
+    (function ask() {
+      fetch(ACCT + "/link/" + code, { credentials: "include", cache: "no-store" })
+        .then(function (r) { return r.status === 404 ? { gone: 1 } : r.ok ? r.json() : null; }, function () { return null; })
+        .then(function (j) {
+          if (state.sel !== name) return;   // the visitor has moved on
+          if (j && j.s) return showListing(name, j.s, +j.p || 0, !!j.sold, { w: w, t: +j.t || t });
+          if (j && j.held) {
+            if (!asks) showListing(name, "", 0, false, { w: w, t: +j.t || t, coded: "held" });
+            var wait = ((+j.until || (+j.t || t) + 600) + 5) * 1000 - Date.now();      // until: when the server says it goes public
+            if (asks++ < 6 && wait < 30 * 60000) setTimeout(ask, Math.max(wait, asks > 1 ? 30000 : 5000));   // a late post moves the time, or a clock is a little off: asked again, a few times
+            return;
+          }
+          if (++tries < 12) return setTimeout(ask, window.__fmLinkWait || 15000);
+          showListing(name, "", 0, false, { w: w, t: 0, coded: j && j.gone ? "unknown" : "unreachable" });
+        });
+    })();
+  }
   function showListing(name, seller, price, sold, opts) {
     opts = opts || {};
-    LHL = { n: name, s: String(seller).toLowerCase(), seller: seller, p: price, sold: !!sold, at: Date.now(), t: opts.t || 0, found: false, ready: false };
+    LHL = { n: name, s: String(seller).toLowerCase(), seller: seller, p: price, sold: !!sold, at: Date.now(), t: opts.t || 0, found: false, ready: false, coded: opts.coded || "" };
     var L = LHL; L.stage = "waiting";
     var n = 0, t = setInterval(function () {
       if (++n > 240) { L.stage = "gave up: " + (state.sel !== name ? "another item" : !document.querySelector("#side .list") ? "no card" : "no listings"); return clearInterval(t); }   // up to a minute: the listings arrive with the full board, after the quick preview
@@ -8176,13 +8357,13 @@
         var ub0 = UB[name] || sumUB()[name]; if (!set && qty === 1 && ub0 && r.p > ub0.each * 4 && r.p / ub0.n >= ub0.each / 2 && r.p / ub0.n <= ub0.each * 2) qty = ub0.n;
         var u = set ? r.p : r.p / qty;
         if (now - t > DAY || t > now + 120e3) return;
-        if (!DEALS_ON && i.typ && u < i.typ * 0.8 && now - t < HOLD) return;           // the members' head start
         if (i.typ >= 2000 && u < i.typ * 0.03) return;                                  // "1 for 1 mesos": a misread
         if (i.typ > 0 && u > i.typ * 1000) return;                                      // a placeholder price (111,111,111,111): the build hides these too
         var k = freshKey(r.s, name, u, set ? 1 : qty);
         // already on the board: the same seller, item, price and bundle seen in the last day is the same listing, now seen again
         var same = null; (i.buy || i.asks).some(function (x) { if (!x.chat && freshKey(x.s, x.i, x.u, x.q) === k && Math.abs(x.t - t) < DAY) { same = x; return true; } return false; });
         if (same) { if (t > same.t) { same.t = t; same.st = "up"; markOne(same); touched.push(i); } return; }   // seen in the shop again: still up, also after a report older than this scan
+        if (!DEALS_ON && heldBy(i, { i: name, u: u, t: t, x: r.x || null, xt: r.xt || null, xj: r.xj || "", xn: r.xn || "" }, now)) return;           // the members' head start (a listing already here was public before)
         if (FRESH_KEYS[k]) return;
         var room = fixRoom(r.r) || "";
         var l = { i: name, raw: r.i, tl: cn.tl, s: r.s, p: r.p, q: set ? 1 : qty, u: u, n: set ? qty : 0, so: false, b: false, r: room, c: r.c || 0, t: t, tx: !!r.t, chat: false, ns: false,
