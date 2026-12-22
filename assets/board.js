@@ -183,8 +183,8 @@
   // Each stack size that sells at its own price gets its own Sells for (crates: one at a time vs a stack of 11).
   // Backtest Dec 1 2026: within 10% of the next day's middle sale 80.7% (old typical 77.6%), worst 5% 22.5% (28.6%).
   var V2_LIVE = true;
-  // the price labels that say what a number rests on: asking prices, few sales seen, a doubted price (CF-029 parts 1 to 3,
-  // owner approved Dec 22 2026 with release conditions); ?labels=0 shows today's labels
+  // the price labels that say what a number rests on: asking prices and a doubted price (CF-029 parts 1 and 3, owner
+  // approved Dec 22 2026 with release conditions); ?labels=0 shows today's labels
   var LABELFIX = true; try { if (/[?&]labels=0/.test(location.search)) LABELFIX = false; } catch (e) {}
   // 4x-off prices someone has looked at and found the new one right (guard 2 below):
   // Super Megaphone, Dec 2 2026: singles sold at 60K and 66.7K and a stack of 30 at 30K each; the 555K to 1.1M asks the
@@ -5958,11 +5958,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       // the three numbers (the owner OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
       // price under which it is a good buy. Items still on the old typical keep that one number.
       if (i.v2 && i.v2.live && i.typ) {
-        // thin or old evidence says so on the label itself (CF-029 part 2, Dec 22 2026): a phone shows no tooltip, and
-        // "Sells for 150K" off 2 sales two days old read like a busy market's price. "seen sold": our scanners saw the
-        // listing go as sold, which is not a confirmed trade (owner, Dec 22 2026)
-        var thinS = i.basis === "old" || (i.typN || 0) <= 3, newestS = i.sales.reduce(function (m, x) { return Math.max(m, x.t); }, 0);
-        hstat(thinS && LABELFIX ? "Sells for · seen sold " + ((i.typN || 0) === 1 ? "once" : (i.typN || 0) + " times") + (newestS ? ", newest " + ago(newestS) : "") : "Sells for", i.typ, null, "Recent sales, the newest counting most. Sales are listings our scanners saw go as sold. " + full);
+        hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
         if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
         if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals.");
       } else if (i.typ) hstat(LABELFIX && i.kind !== "sale" ? "Typical asking" : "Typical", i.typ, null, full);
