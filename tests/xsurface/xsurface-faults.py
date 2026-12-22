@@ -14,7 +14,8 @@ B, W, CSS = "assets/board.js", "worker/src/index.js", "assets/board.min.css"
 
 # name, file, text to find (must be there exactly once), replacement, the check that must fail, what the fault stands for
 # Dec 22 2026: two anchors moved with the B1 card and popup changes (PRs 1037, 1050): the glove read limit is now checked
-# per line (ATT +4 a used slot) and an unread attack shows "ATT not read" in the row's tag.
+# per line (ATT +4 a used slot) and an unread attack shows "ATT not read" in the row's tag. Price by stat is now the
+# equipment card's value table (assets/equip-view.js), so the dropped-box fault drops a row there.
 FAULTS = [
     ("short-drops-zeros", B, '(n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2).replace(/(\\.\\d*?)0+$/, "$1")', '(n / 1e6).toFixed(n >= 9.95e6 ? 0 : 2).replace(/0+$/, "")',
      "x2", "Finding A's formatter bug moved into the live board: 100M shows as 1M"),
@@ -34,7 +35,7 @@ FAULTS = [
      "x7", "a listing row's tag shows another attack than the copy has"),
     ("unread-attack-is-zero", B, 'x.x ? en + " not read" : ""', 'x.x ? "0 " + en : ""',
      "x8", "Finding D in the live board: an attack nobody read shows as ATT 0"),
-    ("stat-box-dropped", B, "      gr.steps.forEach(function (s0) {\n", "      gr.steps.filter(function (s0) { return !/^8 ATT/.test(s0.label); }).forEach(function (s0) {\n",
+    ("stat-box-dropped", "assets/equip-view.js", "    LD.rows.forEach(function (r) {", "    LD.rows.filter(function (r) { return r.v !== 8; }).forEach(function (r) {",
      "x9", "Price by stat loses one exact value's box (as 9 to 11 ATT were lost)"),
     ("chart-drops-a-day", B, "if (dl.length >= 2) svg.appendChild(svgEl(\"polyline\", { points: dl.map(", "if (dl.length >= 2) svg.appendChild(svgEl(\"polyline\", { points: dl.slice(1).map(",
      "x10", "the price chart leaves out a day the engine has"),
