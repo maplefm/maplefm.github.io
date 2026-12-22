@@ -30,8 +30,8 @@ function painter(sheet, icons, text) {
       if (o.cover) R(-0, o.cover[0], 209, o.cover[1], "rgb(38,52,96)");
       return c;
     },
-    popup(name, lines) {
-      const c = P.make(330, 300, "rgb(34,48,92)"), g = c.getContext("2d"); g.fillStyle = "rgb(200,200,214)"; g.fillRect(16, 40, 68, 68);
+    popup(name, lines, behind) {   // behind: what shines through the panel, [x, y, w, h, colour]
+      const c = P.make(330, 300, "rgb(34,48,92)"), g = c.getContext("2d"); (behind || []).forEach(b => { g.fillStyle = b[4]; g.fillRect(b[0], b[1], b[2], b[3]); }); g.fillStyle = "rgb(200,200,214)"; g.fillRect(16, 40, 68, 68);
       P.letters(g, text.text.name, [...name], 23, 18, [255, 255, 255], 4);
       lines.forEach((l, k) => {
         const y = 40 + 103 + 16 * k, lab = text.text.labels.find(t => t[0] === l[0]), W = [255, 255, 255]; g.fillStyle = "rgb(255,120,20)"; g.fillRect(17, y + 7, 4, 4); let x = 22;
@@ -90,6 +90,10 @@ const CASES = [
   ["equipment from its picture alone has no stats, and is not called clean", ["bag", 0, EQ], null, r => wrong(r, EQ).join() || (r.rows.length === 4 && r.rows.every(x => x.stats === null && x.slots === null && !x.statsSure) ? "" : JSON.stringify(r.rows.map(x => [x.name, x.stats])))],
   ["a popup: name, stats and slots", ["popup", "Work Gloves", [["Type:", ""], ["DEX:", "+3"], ["Weapon Attack:", "+10"], ["Weapon Def.:", "+2"], ["Remaining Enhancements:", "4"]]], null, r => { const z = r.rows[0] || {}; return z.name === "Work Gloves" && JSON.stringify(z.stats) === '{"DEX":3,"ATT":10,"WDEF":2}' && z.slots === 4 && z.statsSure ? "" : JSON.stringify([z.name, z.stats, z.slots, z.statsSure]); }],
   ["a DEX scroll's popup is not read as DEF", ["popup", "Overall Armor DEX Scroll: Lesser", []], null, r => { const z = r.rows[0] || {}; return z.name === "Overall Armor DEX Scroll: Lesser" ? "" : z.state === "sure" ? z.name : "not sure: " + JSON.stringify((z.choices || []).slice(0, 2)); }],
+  ["a popup with something red behind it is still found", ["popup", "Coconut", [], [[0, 20, 60, 40, "rgb(76,55,69)"]]], null, r => (r.rows[0] || {}).name === "Coconut" ? "" : r.kind + " " + JSON.stringify(r.rows[0] || null)],
+  ["the popup's own frame is not part of a long name", ["popup", "Bottomwear DEF Scroll: Intermediate", [], [[292, 22, 4, 9, "rgb(230,230,240)"]]], null, r => (r.rows[0] || {}).name === "Bottomwear DEF Scroll: Intermediate" ? "" : JSON.stringify((r.rows[0] || {}).choices || null)],
+  ["a bright thing above a long name is not its first line", ["popup", "Pet Equip Jump Scroll: Lesser", [], [[60, 6, 60, 3, "rgb(250,250,250)"]]], null, r => (r.rows[0] || {}).name === "Pet Equip Jump Scroll: Lesser" ? "" : JSON.stringify((r.rows[0] || {}).choices || null)],
+  ["a short name under a bright line is not taken for the whole name", ["popup", "Face Accessory", [], [[60, 6, 60, 3, "rgb(250,250,250)"]]], null, r => (r.rows[0] || {}).state === "sure" ? "sure: " + r.rows[0].name : ""],
   ["a DEF scroll's popup is not read as DEX", ["popup", "Overall Armor DEF Scroll: Lesser", []], null, r => { const z = r.rows[0] || {}; return z.name === "Overall Armor DEF Scroll: Lesser" ? "" : z.state === "sure" ? z.name : "not sure: " + JSON.stringify((z.choices || []).slice(0, 2)); }],
   ["a shop: names, bundles, prices, and which row is sold", ["shop", [["Red Potion", 1, 1500], ["Lemon", 100, 14999], ["Lemona", 1, 14999], ["Work Gloves", 1, 3200000, 1], ["Blue Potion", 11, 71000]]], null, r => { const w = "Red Potion/1/1500/0 Lemon/100/14999/0 Lemona/1/14999/0 Work Gloves/1/3200000/1 Blue Potion/11/71000/0", g = r.rows.map(x => [x.name, x.per, x.price, +!!x.sold].join("/")).join(" "); return r.kind === "shop" && g === w ? "" : r.kind + " " + g + JSON.stringify(r.rows.filter(x => !x.name).map(x => [x.state, x.choices.slice(0, 3)])); }],
   ["a shop in a resized picture", ["shop", [["Red Potion", 1, 1500], ["Lemon", 100, 14999], ["Blue Potion", 11, 71000]]], { zoom: 1.25 }, r => { const bad = r.rows.filter((x, i) => x.state === "sure" && x.name !== ["Red Potion", "Lemon", "Blue Potion"][i] || x.price != null && x.price !== [1500, 14999, 71000][i]); return r.kind === "shop" && r.rows.length === 3 && !bad.length ? "" : r.kind + JSON.stringify(r.rows.map(x => [x.name, x.price])); }],
@@ -107,6 +111,7 @@ const FAULTS = [
   ["shared pictures no longer asked about", "\"pick\" : \"sure\"", "\"sure\" : \"sure\"", "scrolls that share one picture are asked about, with every name"],
   ["sold rows not told apart", "sold: L.N.fg > 150", "sold: false", "a shop: names, bundles, prices, and which row is sold"],
   ["equipment without a popup called clean", "stats: null, slots: null, statsSure: false", "stats: {}, slots: null, statsSure: true", "equipment from its picture alone has no stats, and is not called clean"],
+  ["the popup's panel only seen where it is blue", "b - r > -26", "b - r > 9", "a popup with something red behind it is still found"],
   ["stars left counted as items", "r.left = r.qSure ? r.q : null; r.q = 1;", "", "no stars left reads as 0 left, one item"]
 ];
 

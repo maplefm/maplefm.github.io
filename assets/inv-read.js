@@ -301,20 +301,22 @@
     var M = new Uint8Array(W * H), i, p, x, y;
     for (i = 0, p = 0; i < W * H; i++, p += 4) { var r = d[p], g = d[p + 1], b = d[p + 2]; if (r > 172 && r < 226 && g > 172 && g < 226 && b > 184 && b < 243 && b - r > -3 && b - r < 40 && r - g < 14 && g - r < 14) M[i] = 1; }
     function panel(x, y) { if (x < 0 || y < 0 || x >= W || y >= H) return 0; var p = (y * W + x) * 4, r = d[p], b = d[p + 2]; return r < 122 && d[p + 1] < 122 && b > 36 && b < 172 && b - r > 9 ? 1 : 0; }
+    // red or orange things behind the panel shine through it: dark, but no longer blue
+    function dark(x, y) { if (x < 0 || y < 0 || x >= W || y >= H) return 0; var p = (y * W + x) * 4, r = d[p], b = d[p + 2]; return r < 122 && d[p + 1] < 122 && b > 36 && b < 172 && b - r > -26 ? 1 : 0; }
     var out = [];
     // from each pale corner, walk right and down to where the panel starts again: a square there is the icon's
-    function run(x, y, dx, dy) { for (var n = 1; n < 290; n++) if (panel(x + dx * n, y + dy * n) && panel(x + dx * (n + 1), y + dy * (n + 1)) && panel(x + dx * (n + 2), y + dy * (n + 2))) return n; return 0; }
+    function run(x, y, dx, dy) { for (var n = 1; n < 290; n++) if (dark(x + dx * n, y + dy * n) && dark(x + dx * (n + 1), y + dy * (n + 1)) && dark(x + dx * (n + 2), y + dy * (n + 2))) return n; return 0; }
     // where an edge really lies, to a fraction of a pixel: half way between panel and square, the middle value of many cuts across it
     function edge(x, y, L, dx, dy) { var v = []; for (var t = 0.05; t < 0.96; t += 0.05) { var cx = dx ? x : Math.round(x + t * L), cy = dx ? Math.round(y + t * L) : y, f = dx || dy; function at(k) { var X = Math.min(W - 1, Math.max(0, cx + (dx ? k : 0))), Y = Math.min(H - 1, Math.max(0, cy + (dx ? 0 : k))); return d[(Y * W + X) * 4]; }
         var out0 = at(-4 * f), in0 = at(4 * f); if (out0 > 122 || in0 < 172 || in0 > 226) continue; var mid = (out0 + in0) / 2; for (var k = -4; k < 4; k++) { var a = at(k * f), b = at((k + 1) * f); if (a < mid && b >= mid) { v.push((k + (mid - a) / (b - a)) * f); break; } } } return v.length > 2 ? med(v) : null; }
     for (y = 3; y < H - 40; y++) for (x = 3; x < W - 40; x++) {
-      if (!M[(y + 1) * W + x + 1] || M[y * W + x - 1] || M[(y - 1) * W + x] || !M[(y + 2) * W + x + 1] || !M[(y + 1) * W + x + 2] || !(M[y * W + x] || M[(y + 1) * W + x] || M[y * W + x + 1]) || !panel(x - 2, y + 2) || !panel(x - 3, y + 4) || !panel(x + 2, y - 2) || !panel(x + 4, y - 3)) continue;
+      if (!M[(y + 1) * W + x + 1] || M[y * W + x - 1] || M[(y - 1) * W + x] || !M[(y + 2) * W + x + 1] || !M[(y + 1) * W + x + 2] || !(M[y * W + x] || M[(y + 1) * W + x] || M[y * W + x + 1]) || !dark(x - 2, y + 2) || !dark(x - 3, y + 4) || !dark(x + 2, y - 2) || !dark(x + 4, y - 3)) continue;
       var L = Math.max(run(x, y + 2, 1, 0), run(x, y + 4, 1, 0)), h = Math.max(run(x + 2, y, 0, 1), run(x + 4, y, 0, 1));
       (Math.abs(L - h) <= 2 + L * 0.04 ? [(L + h) / 2] : [L, h]).forEach(function (L) { if (L < 40) return;
-      var s = L / 68, ok = 0, n = 0, pale = 0, t, g = Math.max(2, Math.round(2 * s));
-      for (t = 0.04; t < 1; t += 0.06) { var X = Math.round(x + t * L), Y = Math.round(y + t * L); n += 4; ok += panel(x - g, Y) + panel(Math.round(x + L) + g, Y) + panel(X, y - g) + panel(X, Math.round(y + L) + g); var e = Math.max(1, Math.round(s)), R = Math.min(W - 1, Math.round(x + L) - 2 - e), Q = Math.min(H - 1, Math.round(y + L) - 2 - e); pale += M[Y * W + x + e] + M[Y * W + R] + M[(y + e) * W + X] + M[Q * W + X]; }
-      if (ok / n < 0.72 || pale < n * 0.3) return;
-      var o = { x: x, y: y, s: s, q: ok / n + pale / n / 5 }, dup = null; out.forEach(function (z) { if (Math.abs(z.x - o.x) < 20 * s && Math.abs(z.y - o.y) < 20 * s) dup = z; });
+      var s = L / 68, ok = 0, dk = 0, n = 0, pale = 0, t, g = Math.max(2, Math.round(2 * s));
+      for (t = 0.04; t < 1; t += 0.06) { var X = Math.round(x + t * L), Y = Math.round(y + t * L); n += 4; [[x - g, Y], [Math.round(x + L) + g, Y], [X, y - g], [X, Math.round(y + L) + g]].forEach(function (q) { ok += panel(q[0], q[1]); dk += dark(q[0], q[1]); }); var e = Math.max(1, Math.round(s)), R = Math.min(W - 1, Math.round(x + L) - 2 - e), Q = Math.min(H - 1, Math.round(y + L) - 2 - e); pale += M[Y * W + x + e] + M[Y * W + R] + M[(y + e) * W + X] + M[Q * W + X]; }
+      if (ok / n < 0.4 || dk / n < 0.72 || pale < n * 0.3) return;
+      var o = { x: x, y: y, s: s, q: dk / n + pale / n / 5 }, dup = null; out.forEach(function (z) { if (Math.abs(z.x - o.x) < 20 * s && Math.abs(z.y - o.y) < 20 * s) dup = z; });
       if (dup && o.q <= dup.q + 0.02) return;
       // edges measured at pixel centres; a square drawn at its natural size comes out whole
       var l = edge(x, y, L, 1, 0), r = edge(Math.round(x + L) - 1, y, L, -1, 0), u = edge(x, y, L, 0, 1), b = edge(x, Math.round(y + L) - 1, L, 0, -1), S = [];
@@ -365,8 +367,8 @@
     var R = []; L.forEach(function (n) { var b = { e: 9 }; for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { var r = fitName(S, w, n.pic, a0, first - 1 + dx, dy, Math.min(1.1, b.e)); if (r.e < b.e) b = { e: r.e, dx: dx, dy: dy, sh: r.sh, W: r.W, at: first - 1 + dx, a: a0, n: n }; } if (b.n) R.push(b); });
     R.sort(function (p, q) { return p.e - q.e; }); R = R.slice(0, 8);
     R.forEach(function (r) { SO.forEach(function (a) { var z = fitName(S, w, r.n.pic, a, first - 1 + r.dx, r.dy, 2); if (z.e < r.e) { r.e = z.e; r.a = a; r.sh = z.sh; r.W = z.W; } });
-      // anything written after the name: nothing, (+3) for an improved item, or (M) / (F)
-      var at = first - 1 + r.dx + r.sh + r.n.pic.end, rest = 0; for (var x = at + 1; x < Math.min(S.vw, last + 1); x++) rest += col[x] > 0.35 ? 1 : 0; r.tail = null; r.rest = rest;
+      // anything written after the name: nothing, (+3) for an improved item, or (M) / (F). What starts more than a space away is the panel's frame
+      var at = first - 1 + r.dx + r.sh + r.n.pic.end, rest = 0; for (var x = at + 1; x < Math.min(S.vw, last + 1); x++) if (col[x] > 0.35) { if (!rest && x - at > 9) break; rest++; } r.tail = null; r.rest = rest;
       if (rest > 2) { var T = [["(M)"], ["(F)"]]; for (var k = 1; k <= 15; k++) T.push(["(+" + k + ")"]); T.forEach(function (t) { var p = P["t" + t[0]] || (P["t" + t[0]] = draw(t[0].split(""), P.G, HN, 4)); for (var g = -1; g <= 6; g++) { var z = fitName(S, w, p, r.a, at - 1 + g, r.dy, 2); if (!r.tail || z.e < r.tail.e) r.tail = { t: t[0], e: z.e }; else if (r.tail.t !== t[0] && (r.tail.e2 == null || z.e < r.tail.e2)) r.tail.e2 = z.e; } }); if (r.tail.e > 0.6) { r.e += rest * 0.02; r.tail = null; r.loose = 1; } } });
     R.sort(function (p, q) { return p.e - q.e; }); if (!R.length) return null;
     if (R[0].e > 0.3 && !quick) { R.forEach(function (r) { r.e = Math.min(r.e, fitLetters(S, w, r, P.G) * 1.05 + 0.02 + (r.loose ? r.rest * 0.02 : 0)); }); R.sort(function (p, q) { return p.e - q.e; }); }
@@ -420,6 +422,8 @@
         B = b.B; N = readName(d, W, H, B, P) || b.N;
       }
       var o = { box: { x: B.x, y: B.y, s: B.s }, name: null, names: [], stats: {}, base: {}, lines: [], unread: 0, slots: null, equip: false, up: 0, nameSure: false }, A = N && N.R[0], C = N && N.R[1];
+      // bright things behind the panel can pass for a first line. A long name that ends no longer one is whole by itself
+      if (A && N.two && A.e < 0.45 && A.n.pic.end > 120 && !P.names.some(function (z) { return z.n.length > A.n.n.length && z.n.slice(-A.n.n.length - 1) === " " + A.n.n; })) N.two = false;
       if (A) { o.names = N.R.slice(0, 5).map(function (r) { return { name: r.n.n, id: r.n.ids[0], e: r.e }; }); if (N.two) { o.names = A.e < 0.45 ? P.names.filter(function (z) { return z.n.length > A.n.n.length && z.n.slice(-A.n.n.length - 1) === " " + A.n.n; }).slice(0, 5).map(function (z) { return { name: z.n, id: z.ids[0], e: 1 }; }) : []; } o.e = A.e; o.e2 = C ? C.e : 9; o.tail = A.tail && A.tail.t; o.soft = A.a;
         if (A.tail && /\+/.test(A.tail.t)) o.up = +A.tail.t.slice(2, -1);
         o.vs = A.vs; o.two = N.two; o.wl = A.worst; o.nameSure = A.e < 0.45 && A.worst < WL && !A.loose && !N.two && (o.e2 - A.e > 0.12 && o.e2 / Math.max(0.05, A.e) > 1.35 || A.vs < 0.27); if (o.nameSure) o.name = A.n.n; }
