@@ -57,6 +57,7 @@ w = world(); await w.run(60); w.reports = false; await w.run(12 * 60); is("the r
 w = world(); await w.run(60); w.reports = false; w.main.Zenith = false; await w.run(250); is("no shops and no report: it says it can't tell, not that the world stopped", w.said.length === 1 && /Can't tell if Zenith/.test(w.said[0].title) && /scanning may be fine/.test(w.said[0].text), list(w));
 await w.run(240); is("  still so after 4 hours: one reminder, still as can't tell", w.said.length === 2 && /Not fixed yet: Can't tell/.test(w.said[1].title), list(w)); w.said.pop();
 w.reports = true; await w.run(35); is("  the report is back and confirms the stop: told as that", w.said.length === 2 && /⚠️ No Zenith/.test(w.said[1].title), list(w));
+w = world(); await w.run(60); w.main.Zenith = false; await w.run(30); w.main.Windia = false; w.reports = false; await w.run(300); is("two worlds that stopped at different times in one message: each with its own last shop", w.said.length >= 1 && w.said[0].text.includes("Last Windia shop: <t:" + (T0 / 1000 + 90 * 60) + ":f>") && w.said[0].text.includes("Last Zenith shop: <t:" + (T0 / 1000 + 60 * 60) + ":f>"), list(w));
 w = world(); await w.run(60); w.main.Zenith = false; await w.run(130); w.reports = false; await w.run(300); is("a stop already told, then the report ends too: the reminder keeps to what was known", w.said.length === 2 && /Not fixed yet: No Zenith/.test(w.said[1].title), list(w));
 w = world(); await w.run(60); w.reports = false; w.dbDown = true; await w.run(250); w.dbDown = false; w.reports = true; await w.run(60); is("both sources lost, then back: no claim of an outage", w.said.length === 2 && w.said.every((x) => !/lasted|No (Windia|Zenith) shops/.test(x.text)), list(w));
 w = world(); await w.run(60); w.main.Zenith = false; w.silent = true; await w.run(300); is("the whole site is silent: the other alert has told that", w.said.length === 0, list(w));
@@ -88,7 +89,12 @@ const kept = [...w.kv.values()].join();  is("only times and counts are kept", !/
   is("through the server's timer: one real message, not repeated 5 minutes later", sent.filter((x) => /Zenith/.test(x)).length === 1 && sent.some((x) => /silent/.test(x)) && at1 === 2, sent.join());
   sent.length = 0; kv.set("wd:worlds", kv.get("wd:first")); kv.delete("wd:silent"); const stopped = T - 3 * 60 * MIN; built = () => stopped; wdAt = T / 1000;
   await run(); T += 5 * MIN; await run();
-  is("through the server's timer, prices themselves stopped: only the whole-site message, no world message", sent.join() === "🔕 Club FM has gone silent", sent.join()); }
+  is("through the server's timer, prices themselves stopped: only the whole-site message, no world message", sent.join() === "🔕 Club FM has gone silent", sent.join());
+  sent.length = 0; T += 40 * MIN; built = () => T; wdAt = T / 1000; kv.set("wd:worlds", JSON.stringify({ at: T / 1000, seen: { Windia: { main: T / 1000 - 60, any: T / 1000 - 60 }, Zenith: { main: T / 1000 - 7300, any: T / 1000 - 7300 } } })); kv.delete("wd:silent");
+  const get = env.ACCOUNTS.get; let broke = 0; env.ACCOUNTS.get = async (k, t) => { if (k === "feed:quiet") { broke++; throw new Error("store down"); } return get(k, t); };
+  await run(); const inc = (JSON.parse(kv.get("wd:worlds")).inc || {}).Zenith || {};
+  is("the send step itself breaks: not counted as told", broke > 0 && sent.length === 0 && inc.tried && !inc.told, JSON.stringify(inc));
+  env.ACCOUNTS.get = get; T += 31 * MIN; await run(); is("  half an hour later it arrives, once", sent.filter((x) => /Zenith/.test(x)).length === 1, sent.join()); }
 // the watchdog's own checks for this wait for the morning summary, so one stop is one message
 is("the watchdog's per-world checks no longer DM by themselves", !M.wdWorth({ failing: ["Zenith listings"] }, { failing: [] }) && M.wdWorth({ failing: ["Fresh prices"] }, { failing: ["Zenith listings"] }));
 // what an outside monitor reads: old prices are not "ok"
