@@ -670,7 +670,8 @@ def main():
     if statep and statefile.exists(statep):
         state = statefile.load(statep)
     now = int(time.time())
-    rows = fetch_rows(pull_after(state, now))
+    start = pull_after(state, now)
+    rows = fetch_rows(start) if start else fetch_rows()
     if PULL.get("full"): state.pop("need_full", None)
     state = merge(state, rows, block)
     if PULL:
