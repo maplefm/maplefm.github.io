@@ -287,7 +287,9 @@ def main():
     for t in TOOLS.values(): t["unread_rate24"] = round(t["equnread24"] / t["eq24"], 3) if t["eq24"] else None
     eq_all = sum(t["eq24"] for t in TOOLS.values()); un_all = sum(t["equnread24"] for t in TOOLS.values())
     unread = {"eq24": eq_all, "equnread24": un_all, "rate24": round(un_all / eq_all, 3) if eq_all else None, "tools": TOOLS}
-    json.dump({"at": int(now * 1000), "bars": BARS, "current": cur.get("version"), "scanners": S, "stream": stream, "unread": unread,
+    try: import dealcheck; deals = dealcheck.run(data, now)      # posted Mega Deals against the site's list, both worlds
+    except Exception as e: deals = {"worlds": {}, "flags": ["the deal comparison could not run (%s)" % type(e).__name__]}
+    json.dump({"at": int(now * 1000), "bars": BARS, "deals": deals, "current": cur.get("version"), "scanners": S, "stream": stream, "unread": unread,
                "drops": dict(sorted(drops.items())[-7:]), "rejects": rej, "flags": flags}, open(out, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     print("scanner health:", len(S), "scanners,", len(flags), "flags")   # counts only: job logs are public
 
