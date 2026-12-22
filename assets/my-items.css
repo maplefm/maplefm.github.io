@@ -86,7 +86,7 @@ html.mi-open { overflow: hidden; }
 .mi .m-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; border-top: 1px solid var(--line); padding: 2px 16px; }
 .mi .m-xt { font-weight: 600; color: var(--ink); } .mi .m-xt:empty { display: none; }
 .mi .lots .lot .link { justify-content: flex-end; }
-.mi .m-more h3 { margin: 18px 0 4px; }
+.mi .m-more h2 { margin: 18px 0 4px; font-family: inherit; line-height: inherit; letter-spacing: normal; }
 .mi .vs { height: 52px; flex: none; }
 .mi .ch circle { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
 .mi .ch .cx { stroke: var(--muted); stroke-width: 1; }

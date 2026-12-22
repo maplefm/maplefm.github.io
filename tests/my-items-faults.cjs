@@ -92,7 +92,8 @@ exports.FAULTS = [
   { test: M, n: "a day with nothing held is left out of the days before", from: "if (!any && !out.length) return;", to: "if (!any) { prev = null; return; }" },
   { test: M, n: "Undo writes over what was corrected elsewhere since", from: "if (!d[2] || canon(JSON.parse(d[2])) !== canon(t)) { kept++; return out.push(t); }", to: "" },
   { test: M, n: "one kind of item still has to be picked", from: "if (A.length === 1) return soldSheet(A[0], A[0].ask || null); if (A.length && one)", to: "if (false)" },
-  { test: M, n: "a cost added on a sale is not saved", from: "if (t.id === id) t.p = p; }); return L; },", to: "}); return L; }," }
+  { test: M, n: "a cost added on a sale is not saved", from: "if (t.id === id) t.p = p; }); return L; },", to: "}); return L; }," },
+  { n: "a button on the phone is announced under another name than the words on it", part: "8", from: 'data-act="sale">', to: 'data-act="sale" aria-label="Record a sale">' }
 ].map((f) => Object.assign({ file: J }, f));
 if (require.main === module) {
   const { spawnSync } = require("child_process"), only = process.argv.slice(2).map(Number); let bad = 0;
