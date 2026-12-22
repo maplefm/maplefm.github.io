@@ -6,8 +6,9 @@
 //   G. a list that had never been saved was replaced by whatever the account held.
 //   C. a save that failed still read "settings saved" in the account menu, and wasn't tried again.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/settings-save.mjs [page|two|one]
-// (no word: all the parts; each stands alone, so they can run side by side)
-import { createRequire } from "module"; import { fileURLToPath } from "url"; import fs from "fs"; import path from "path";
+// (no word: all the parts, one after the other, each in a process of its own: each starts from an empty account)
+import { createRequire } from "module"; import { fileURLToPath } from "url"; import fs from "fs"; import path from "path"; import { spawnSync } from "child_process";
+if (!process.argv[2]) process.exit(["page", "two", "one"].map((p) => spawnSync(process.execPath, ["--experimental-sqlite", fileURLToPath(import.meta.url), p], { stdio: "inherit" }).status).some((x) => x !== 0) ? 1 : 0);
 const rq = createRequire(import.meta.url), pw = rq("playwright"), R = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), fx = rq("./fixture.cjs");
 const { makeRig } = await import("./signedin/rig.mjs");
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
@@ -28,7 +29,7 @@ const rig = await makeRig({});
 const get = async (r = rig) => (await r.call("/me/settings", "member")).json();
 const held = (s) => { try { return JSON.parse(s.settings["fm-trades"]); } catch (e) { return []; } };
 
-const PART = process.argv[2] || "all", on = (x) => PART === "all" || PART === x;
+const on = (x) => process.argv[2] === x;
 // ---- the page
 if (on("page") || on("two") || on("one")) {
   const rg = rig; let who = "member", mode = "", posts = 0;
