@@ -29,7 +29,7 @@ exports.FAULTS = [
   { n: "scanning is offered before it is ready", from: '<button type="submit" class="btn pri">Add</button>', to: '<button type="submit" class="btn pri">Add</button><button type="button" class="btn">Scan inventory</button>' },
   { n: "the hidden graph comes back by itself", from: 'H.put("fm-items-graph", ST.graph);', to: "" },
   { n: "an unclear name takes the first hit", from: "return all.length === 1 && all[0].n === f.n ? f.n : null;", to: "return f.n;" },
-  { n: "200 stars are added without asking", from: "if (star && q >= 100 && !P.sets)", to: "if (false)" },
+  { n: "200 stars are added without asking", from: 'return star && q >= 100 && !P.sets ? "Is "', to: 'return false ? "Is "' },
   { n: "the graph ends on another number", from: "e[1] = R(v);", to: "e[1] = R(v * 0.9);" },
   { n: "added items are shown as price changes", from: "o.dp += m * (p1 - p0); o.di += (q1 - q0) * (q1 > q0 ? p1 : p0);", to: "o.dp += m * (p1 - p0) + (q1 > q0 ? (q1 - q0) * p1 : 0);" },
   { n: "Profit no longer says before fees", from: '"% fee" : "before fees"; }', to: '"% fee" : ""; }' },
@@ -49,25 +49,25 @@ exports.FAULTS = [
   { n: "a slow download shows an empty page", file: B, from: "Opening My Items\\u2026", to: "" },
   { n: "a download that stops leaves the page waiting", file: B, from: /setTimeout\(function\(\)\{\(!window\.FMItems\|\|!window\.FMItems\.on\)&&\(\w+=!0,\w+\(\)\)\},2e4\)/, to: "0" },
   { n: "the page is wider than the phone", file: C, from: ".mi .grid { display: grid;", to: ".mi .grid { min-width: 900px; display: grid;" },
-  { n: "a list typed at once saves only its first item", from: "R.forEach(function (r) { OPS.add(J,", to: "R.slice(0, 1).forEach(function (r) { OPS.add(J," },
-  { n: "an unclear name in a list is guessed", from: "n = only(L, P); return pickLine(", to: "n = only(L, P) || (L[0] && L[0].n); return pickLine(" },
-  { n: "stats after a comma are taken for another item", from: "out.length && MORE.test(t)", to: "false" },
-  { n: "a misspelled name is added without asking", from: 'L[0].score >= 450 && L[0].why !== "close match"', to: "true" },
-  { n: "a price for all of them is saved as the price of each", from: "if (eq || (P.amb && q > 1)) return itemSheet(o);", to: "if (eq) return itemSheet(o);" },
-  { n: "a list with an unanswered line can be added", from: "if (r.n && r.q > 0) return false;", to: "return false;" },
-  { n: "lines of a pasted list run together", from: "q.onpaste = function (e) {", to: "q.onpaste = function (e) { return;" },
-  { n: "300 stars in a list count as 300 sets", from: 'return star && q >= 100 && !P.sets ? "Is "', to: 'return false ? "Is "' },
-  { n: "gloves with a stat missing get a price in the list", from: "function needs(r) { return", to: "function needs(r) { return false &&" },
-  { n: "a screen reader hears nothing while typing", from: "say(all ? all.textContent", to: "void (all ? all.textContent" },
-  { n: "Back from the Price Board shows the price list", file: B, from: 'location.hash==="#items"&&', to: "false&&" },
-  { n: "Back from the Price Board loses the place", file: B, from: /\w+=window\.scrollY,(?=\w+\.openItem\()/, to: "" },
-  { n: "a sale from the market with two different copies takes neither", from: "if (C.length < 2) return sell(C[0]", to: "if (true) return sell(C.length < 2 && C[0]" },
-  { n: "a sale from the market takes the copy that was not picked", from: "sell(C[+b.dataset.c] ||", to: "sell(C[1 - b.dataset.c] ||" }
+  { part: "a", n: "a list typed at once saves only its first item", from: "R.forEach(function (r) { OPS.add(J,", to: "R.slice(0, 1).forEach(function (r) { OPS.add(J," },
+  { part: "a", n: "an unclear name in a list is guessed", from: "n = only(L, P); return pickLine(", to: "n = only(L, P) || (L[0] && L[0].n); return pickLine(" },
+  { part: "a", n: "stats after a comma are taken for another item", from: "out.length && MORE.test(t)", to: "false" },
+  { part: "a", n: "a misspelled name is added without asking", from: 'L[0].score >= 450 && L[0].why !== "close match"', to: "true" },
+  { part: "a", n: "a price for all of them is saved as the price of each", from: "if (eq || (P.amb && q > 1)) return itemSheet(o);", to: "if (eq) return itemSheet(o);" },
+  { part: "a", n: "a list with an unanswered line can be added", from: "if (r.n && r.q > 0) return false;", to: "return false;" },
+  { part: "a", n: "lines of a pasted list run together", from: "q.onpaste = function (e) {", to: "q.onpaste = function (e) { return;" },
+  { part: "a", n: "300 stars in a list count as 300 sets", from: 'r.ask = n ? askQ(n, r.P) : "";', to: 'r.ask = "";' },
+  { part: "a", n: "gloves with a stat missing get a price in the list", from: "function needs(r) { return", to: "function needs(r) { return false &&" },
+  { part: "a", n: "a screen reader hears nothing while typing", from: "say(all ? all.textContent", to: "void (all ? all.textContent" },
+  { part: "b", n: "Back from the Price Board shows the price list", file: B, from: 'location.hash==="#items"&&', to: "false&&" },
+  { part: "b", n: "Back from the Price Board loses the place", file: B, from: /\w+=window\.scrollY,(?=\w+\.openItem\()/, to: "" },
+  { part: "b", n: "a sale from the market with two different copies takes neither", from: "if (C.length < 2) return sell(C[0]", to: "if (true) return sell(C.length < 2 && C[0]" },
+  { part: "b", n: "a sale from the market takes the copy that was not picked", from: "sell(C[+b.dataset.c] ||", to: "sell(C[1 - b.dataset.c] ||" }
 ].map((f) => Object.assign({ file: J }, f));
 if (require.main === module) {
   const { spawnSync } = require("child_process"), only = process.argv.slice(2).map(Number); let bad = 0;
   exports.FAULTS.forEach((f, i) => {
-    if (only.length && !only.includes(i)) return; const r = spawnSync(process.execPath, [require("path").join(__dirname, "my-items.cjs")], { env: Object.assign({}, process.env, { FAULT: String(i) }), encoding: "utf8", timeout: 240000 }), out = r.stdout || "", hit = (out.match(/^FAIL .*/m) || [""])[0];
+    if (only.length && !only.includes(i)) return; const r = spawnSync(process.execPath, [require("path").join(__dirname, "my-items.cjs")], { env: Object.assign({}, process.env, { FAULT: String(i) }, f.part ? { PART: f.part } : {}), encoding: "utf8", timeout: 240000 }), out = r.stdout || "", hit = (out.match(/^FAIL .*/m) || [""])[0];
     const caught = r.status === 1 && hit; if (!caught) bad++; console.log((caught ? "caught " : "MISSED ") + i + ". " + f.n + (caught ? "  <- " + hit.slice(5, 110) : " | exit " + r.status + " " + out.split("\n").filter((l) => /CRASH|NOT-PLANTED/.test(l)).join(" ").slice(0, 200)));
   });
   console.log(bad ? bad + " faults not caught" : "every planted fault was caught"); process.exit(bad ? 1 : 0);
