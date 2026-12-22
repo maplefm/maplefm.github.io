@@ -68,3 +68,24 @@ assert g["quests"][0]["town"] == "Snail Hunting Ground I" and g["quests"][1]["to
 assert _qs.apply_towns(g, {"1006": {"n": "Sam's Suggestion", "town": "Snail Hunting Ground I"}}) == 0
 assert _qs.town_fixes().get("1006", {}).get("town") == "Snail Hunting Ground I"
 print("start town fixes ok")
+
+# a giver named for its town ("Community Board (Kerning City)") starts there, even when the name match found the
+# Henesys board; a bracket that names no town ("Malady (Halloween)") changes nothing; a second run changes nothing
+g = {"quests": [{"id": 1, "n": "A", "g": "Community Board (Henesys)", "town": "Henesys"},
+                {"id": 2, "n": "B", "g": "Community Board (Kerning City)", "town": "Henesys"},
+                {"id": 3, "n": "C", "g": "Alex", "town": "Kerning City"},
+                {"id": 4, "n": "D", "g": "Malady (Halloween)", "town": "Henesys"}]}
+assert _qs.apply_towns(g, {}) == 1, g
+assert [q["town"] for q in g["quests"]] == ["Henesys", "Kerning City", "Kerning City", "Henesys"], g
+assert _qs.apply_towns(g, {}) == 0
+print("bracket towns ok")
+
+# an event whose end time has passed reads as ended, whenever the guide itself was built; one still running does not
+g = {"quests": [{"id": 1, "n": "Old", "to": "2026-12-09T00:00"}, {"id": 2, "n": "Now", "to": "2026-12-31T23:59"},
+                {"id": 3, "n": "Plain"}, {"id": 4, "n": "Done", "to": "2026-08-12T23:59", "ended": True}]}
+assert _qs.apply_ended(g, "2026-12-22T20:00") == 1
+assert [bool(q.get("ended")) for q in g["quests"]] == [True, False, False, True], g
+assert _qs.apply_ended(g, "2026-12-22T20:00") == 0
+g = {"quests": [{"id": 1, "n": "Edge", "to": "2026-12-09T00:00"}]}
+assert _qs.apply_ended(g, "2026-12-08T23:59") == 0 and _qs.apply_ended(g, "2026-12-09T00:00") == 1
+print("ended events ok")

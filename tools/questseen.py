@@ -7,7 +7,7 @@ A confirmed field replaces the value from the game files and leaves the quest's 
 gets 'seen': {fields, date}. An entry whose id and name don't both match is skipped and named, never applied to the
 wrong quest. Running it twice changes nothing the second time.
 """
-import json, os, sys
+import json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIELDS = {"exp", "meso", "fame", "get", "need", "kill", "lv", "start"}
@@ -37,6 +37,24 @@ def apply_towns(guide, fixes=None):
         q = by.get(qid)
         if not q or q.get("n") != f.get("n"): print("quest_town_fix: skipped", qid, f.get("n")); continue
         if q.get("town") != f["town"]: q["town"] = f["town"]; n += 1
+    # A giver named for its town ("Community Board (Kerning City)") stands in that town. The name match strips the
+    # bracket and finds the Henesys board first, so the bracket wins whenever it names a town other quests start in.
+    towns = {q.get("town") for q in guide.get("quests") or [] if q.get("town")}
+    for q in guide.get("quests") or []:
+        if str(q.get("id")) in fixes: continue
+        m = re.search(r"\(([^)]*)\)\s*$", str(q.get("g") or ""))
+        if m and m.group(1) in towns and q.get("town") != m.group(1): q["town"] = m.group(1); n += 1
+    return n
+
+
+def apply_ended(guide, now=None):
+    """Mark an event quest "ended" once its end time has passed. The game build that set "ended" may be weeks old
+    (the item guide falls back to yesterday's file when a source is down), so the date is checked again on every run.
+    Times are the game's own "YYYY-MM-DDTHH:MM" strings, compared in UTC."""
+    import datetime
+    now = now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M"); n = 0
+    for q in guide.get("quests") or []:
+        if q.get("to") and str(q["to"]) <= now and not q.get("ended"): q["ended"] = True; n += 1
     return n
 
 
@@ -179,5 +197,6 @@ if __name__ == "__main__":
     print("quests reported: %d quests changed" % apply_reported(g))
     print("drops sourced: %d added" % apply_drops(g))
     print("start towns fixed: %d" % apply_towns(g))
+    print("ended events marked: %d" % apply_ended(g))
     json.dump(g, open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("quests_seen: %d quests changed" % n)
