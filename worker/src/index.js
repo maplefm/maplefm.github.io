@@ -532,7 +532,10 @@ const LIVE_RAW = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/li
 // one cached copy per file for ttl seconds, shared by every member on this Cloudflare location
 // The archive's newest commit, checked at most every 10 seconds. Files are then read at that exact commit, so a
 // watcher's upload reaches the site within seconds instead of waiting out GitHub's 5-minute raw file cache.
+// When GitHub doesn't say, the last commit it named still stands for 5 minutes: the branch's own address can be a copy that
+// old (Dec 22 2026: a listing was judged by the prices before the newest ones and reached visitors early).
 async function archSig(env) {
+  const kept = new Request("https://archive.cache/sig-last");
   const key = new Request("https://archive.cache/sig?b=" + Math.floor(Date.now() / 10000));
   const cache = caches.default;
   const hit = await cache.match(key);
@@ -540,8 +543,9 @@ async function archSig(env) {
   if (!env.ARCHIVE_READ) return null;
   const r = await fetch("https://api.github.com/repos/maplefm/clubfm-archive/commits/live", { headers: { Authorization: "token " + env.ARCHIVE_READ, Accept: "application/vnd.github.sha", "User-Agent": "clubfm-worker" } }).catch(() => null);
   const sha = r && r.ok ? (await r.text()).trim().slice(0, 40) : "";
-  if (!/^[0-9a-f]{40}$/.test(sha)) return null;
+  if (!/^[0-9a-f]{40}$/.test(sha)) { const was = await cache.match(kept), [last, at] = was ? (await was.text()).split("|") : []; return last && Date.now() - at < 300e3 ? last : null; }
   await cache.put(key, new Response(sha, { headers: { "Cache-Control": "public, max-age=10" } }));
+  await cache.put(kept, new Response(sha + "|" + Date.now(), { headers: { "Cache-Control": "public, max-age=300" } }));
   return sha;
 }
 async function dataSig(env) {
@@ -1611,7 +1615,7 @@ export async function holdRule(env, world) {
   const job = Array.isArray(feed) ? feed.find((d) => d && !d.item && d.asof) : null, c = HOLD_T[world];
   if (!c || Date.now() - c.at > 60e3 || (job && job.board > c.table.at)) {
     const v = await read("summary" + z, 60), t = v && (world === "Windia" || v.world === "Zenith") ? holdTable(v) : null;
-    if (t) HOLD_T[world] = { at: Date.now(), table: t };
+    if (t) HOLD_T[world] = { at: Date.now(), table: c && c.table.at > t.at ? c.table : t };      // never back to older prices
   }
   return { table: HOLD_T[world] ? HOLD_T[world].table : null, posts: holdPosts(feed, Math.floor(Date.now() / 1000)), feed };
 }
