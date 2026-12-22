@@ -87,6 +87,8 @@ jobs:
       # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
       - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
         run: python3 tests/qawatch.py
+      - name: Private archive and its token are watched
+        run: python3 tests/archive-watch.py
       # Dec 22 2026 (owner rule): production runs without any AI service. Fails if an AI host, SDK, key, binding or
       # workflow step enters the site, server, scanners or jobs. The self-test plants one of each kind.
       - name: Nothing in production needs an AI service

@@ -6183,7 +6183,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     return mine.filter(function (t) { return there[t.id] || !was[t.id]; }).concat(theirs.filter(function (t) { return !has[t.id] && !was[t.id]; }));
   }
   function setTrades(list) {
-    if (JSON.stringify(list) === JSON.stringify(TRADES)) return false;
+    // (storage can be emptied under an open page, by a cleaning tool or the browser's own settings. Then it is written even
+    // if the page already shows this list: a save sends what is in storage, and the account would be left without trades)
+    if (JSON.stringify(list) === JSON.stringify(TRADES) && localStorage.getItem("fm-trades") != null) return false;
     TRADES = list; saveLSRaw("fm-trades", JSON.stringify(TRADES)); syncPOS(); if (state.tab === "pos" && D) render(); return true;
   }
   // The other settings merge the same way, against the copy both sides last had (fm-sync-base): what changed only there
@@ -6324,7 +6326,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       var back = function () { Object.keys(sent).forEach(function (k) { DIRTY_KEYS[k] = 1; }); };
       return fetch(ACCT + "/me/settings", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: blob, base: Number(s.updated || 0) }) })
         .then(function (r) { return r.json().then(function (j) {
-          if (r.ok && j.updated) { syncedBase(blob, j.updated); return; }
+          // (storage emptied while the answer was on its way: noting what was sent would make all of it count as deleted here)
+          if (r.ok && j.updated) { if (Object.keys(blob).every(function (k) { return localStorage.getItem(k) != null; })) syncedBase(blob, j.updated); return; }
           back(); sent = {};
           if (r.status === 409 && left) return post(j, left - 1);
           var e = new Error(j.error || "not saved"); e.big = r.status === 413; throw e;
