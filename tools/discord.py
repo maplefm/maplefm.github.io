@@ -20,6 +20,8 @@ With the secret missing every job exits quietly, so the data workflows never fai
 STATE.json is kept on the live branch so nothing is posted twice.
 """
 import sys, os, json, math, glob, datetime, socket, subprocess, urllib.request, time, re, hashlib
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path: sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import hold                 # the members' head start: worker/src/hold.js, asked from here
 
 try:
     from zoneinfo import ZoneInfo
@@ -435,6 +437,16 @@ def note_surprises(data_dir, found, hiw, now):
     save(rp, recs); save(sp, box[-200:])
 
 
+def still_held(data_dir, rows, now):
+    """for each sale: does the same seller still have another copy at that price inside the members' head start? A public post
+    about the sold one would give the other away"""
+    if not rows: return []
+    z = WORLD.lower()
+    summ = load(os.path.join(data_dir, "summary-" + z + ".json" if z else "summary.json"), {})
+    feed = load(os.path.join(data_dir, "discord_dealfeed" + ("_" + z if z else "") + ".json"), None)
+    try: return hold.ask("held", [dict({k: r[k] for k in ("s", "i", "p", "q", "t", "x") if k in r}, so=True) for r in rows], summ, feed, now)
+    except Exception as e: print("sales: no answer from the hold policy, nothing posted:", e); return [True] * len(rows)
+
 def job_sales(data_dir, state_path):
     st = load(state_path, {})
     # a sale posts only for an item whose name and price the board is sure of (a cut-off scroll name read as the
@@ -508,6 +520,7 @@ def job_sales(data_dir, state_path):
     if dn["n"] + len(picked) >= SUR_DAY:
         for x in new: seen[x[3]] = now          # the day is full: the rest go to the daily wrap, not tomorrow's posts
     note_surprises(data_dir, new, hiw, now)
+    picked = [x for x, held in zip(picked, still_held(data_dir, [x[1] for x in picked], now)) if not held]     # posted once its head start is over
     for p, r, who, key, why in picked:
         dn["n"] += 1; dn["items"].append(str(r.get("i")).lower())
         seen[key] = now
@@ -1162,7 +1175,7 @@ def kofi_week(st):
 # is skipped. Typical prices come from data/summary.json, which the board itself builds. One post per listing.
 # Owner, Nov 29 2026: no mesos floor, any listing 25% or more under its typical (an equip: under its own line) posts.
 # The flip must still be positive after the 5% fast-sale cut; PING_CAP and ITEM_CAP keep the channel from flooding.
-DEAL_MIN, DEAL_OFF, DEAL_FAST, DEAL_WIN = 1, 0.25, 0.05, 12 * 60
+DEAL_MIN, DEAL_OFF, DEAL_FAST, DEAL_WIN = 1, hold.DEAL_OFF, 0.05, hold.WIN_S     # 25% under, 12 minutes: worker/src/hold.js
 PING_CAP = 12   # Mega Deals pings one scanner's catches can trigger per day
 # Discord only pings a deal worth the trip (owner, Dec 1 2026, a stopgap until the new pricing sets the bar): at least
 # 10,000 mesos of flip and 25% under typical. Smaller deals still go to the deal feed the board's Mega Deals tab
@@ -1203,17 +1216,22 @@ def line_held(it, d):
     return bool(best and best[1] >= 3 and best[0] > 0 and float(d.get("typ") or 0) > 1.5 * best[0])
 
 
-# When a deal's 10 minutes start (owner, Dec 22 2026: from the successful post). Every entry in the deal feed gets "sent",
-# the moment members had it, only once that is certain: Discord's own answer in Windia, the Worker's receipt in the other
-# worlds (tools/zflush.py). The hold (worker/src/hold.js, assets/board.js heldUntil) reads "sent" and nothing else.
-#   refused or no connection: not posted. Tried again by the next runs, DEAL_TRIES times at most, while the listing is
-#     under 12 minutes old. After that members keep it in their Mega Deals tab and no late post goes out.
-#   no clear answer: it may have arrived, so it is never sent twice, and never counted as sent.
-# Without "sent" a listing goes public 15 minutes after its scan, and nothing is ever held past 25 minutes.
+# When a deal's 10 minutes start (owner, Dec 22 2026: from the successful post). The rules are in worker/src/hold.js; this
+# job only does what they say (tools/hold.py) and writes down what happened, one entry a deal in the deal feed:
+#   start   when the listing's protection began. Nothing is posted later than 12 minutes after it (WIN_S), however
+#           recently the listing was seen again.
+#   sent    when members had it: Discord's own answer in Windia, the Worker's receipt in the other worlds (tools/zflush.py).
+#   maybe   no clear answer: it may have arrived, so it is never sent twice, never counted as sent, and held as if it had.
+#   tries   refused or no connection: not posted. Tried again by the next runs, DEAL_TRIES times at most, inside the 12
+#           minutes. After that members keep it in their Mega Deals tab and no late post goes out.
+#   oid, until   queued for another world's channel, and the last moment the Worker may post it.
 # TAB_LAG: a small deal gets no post, only the members' tab, which has it within two minutes.
 DEAL_TRIES, TAB_LAG = 40, 120
 
 def job_deals(data_dir, summary_path, state_path):
+    feed_path = os.path.join(os.path.dirname(state_path) or ".", "discord_dealfeed" + ("_" + WORLD.lower() if WORLD else "") + ".json")
+    box_path = os.environ.get("DISCORD_OUTBOX") if WORLD else None
+    if hold.journal(feed_path, [state_path, box_path], back=True): print("deals: the last run's record had not been pushed, taken from the journal")
     st = load(state_path, {})
     seen = st.get("deals_seen") or {}
     now = int(time.time())
@@ -1321,14 +1339,21 @@ def job_deals(data_dir, summary_path, state_path):
         if was and now - int(was[0]) < 86400 and int(r.get("p") or 0) > int(was[1]) * 0.75: return True
         return per_item.get(f'{day}|{str(r.get("i")).lower()}', 0) >= ITEM_CAP
     items_done = set()
-    feed_path = os.path.join(os.path.dirname(state_path) or ".", "discord_dealfeed" + ("_" + WORLD.lower() if WORLD else "") + ".json")
-    feed = load(feed_path, [])
-    if not isinstance(feed, list): feed = []
-    for flip, off, r, it, who, key in hot:
+    raw = load(feed_path, [])
+    feed, was = (hold.deals(raw), hold.report(raw)) if isinstance(raw, list) else ([], None)
+    before = json.dumps(feed)
+    # what the feed says went out is never posted again, even if the state file missed it (a run cut off half way)
+    for d in feed:
+        if d.get("sent") or d.get("maybe") or d.get("oid"): seen.setdefault(str(d.get("key")), int(d.get("t") or now))
+    # when each one's protection began, and whether there is still time to post it. No answer: nothing goes out this run
+    try: plan = hold.ask("post", [{"s": r.get("s"), "i": r.get("i"), "p": int(r["p"]), "q": int(r.get("q") or 1), "t": int(r.get("t") or now), "line": "roll" in r} for _, _, r, *_ in hot], summ, raw, now)
+    except Exception as e: print("deals: no answer from the hold policy, nothing posted:", e); hot, plan = [], []
+    for (flip, off, r, it, who, key), when in zip(hot, plan):
+        if not when["ok"] or key in seen: continue
         if flip < PING_FLIP_MIN:
             if not repeat(r):
                 q0 = int(r.get("q") or 1)
-                feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q0, "where": spot(r).strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "ping": False, "sent": now + TAB_LAG})
+                feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q0, "where": spot(r).strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "ping": False, "start": when["start"], "sent": now + TAB_LAG})
             seen[key] = now; continue
         if len(items_done) >= 6 or str(r.get("i")).lower() in items_done: continue   # one ping per item per run
         if repeat(r): seen[key] = now; continue
@@ -1353,15 +1378,18 @@ def job_deals(data_dir, summary_path, state_path):
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
         LAST.clear()
-        done = post("mega_deals", embeds=[emb], thread=f'{shown(r.get("i"))} · {meso(int(r["p"]))}' + (f" ×{q}" if q > 1 else ""), once=True, until=int(r.get("t") or now) + DEAL_WIN)
+        done = post("mega_deals", embeds=[emb], thread=f'{shown(r.get("i"))} · {meso(int(r["p"]))}' + (f" ×{q}" if q > 1 else ""), once=True, until=when["start"] + DEAL_WIN)
         how = "failed" if LAST.get("unsent") else LAST.get("status") or ("delivered" if done else "failed")
         # the public deal feed: the Worker reads it to DM Mega Deals holders watching the item
         e = next((x for x in feed if isinstance(x, dict) and x.get("key") == key and x.get("tries")), None)
         if e is None:
             e = {"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who}
             feed.append(e)
+        e["start"] = when["start"]
         if how == "delivered": e["sent"] = int(time.time())
-        elif how == "queued": e["oid"] = LAST.get("id")
+        elif how == "uncertain": e["maybe"] = int(time.time())
+        elif how == "queued": e["oid"], e["until"] = LAST.get("id"), when["start"] + DEAL_WIN
+        save(feed_path, hold.sign(feed, was, summ, int(time.time()), True)); hold.journal(feed_path, [box_path])     # written down post by post
         if how == "failed":
             e["tries"] = int(e.get("tries") or 0) + 1
             if e["tries"] < DEAL_TRIES: continue       # not seen yet: the next run tries again
@@ -1369,13 +1397,15 @@ def job_deals(data_dir, summary_path, state_path):
         seen[key] = now
         last[f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}'] = [now, int(r.get("p") or 0)]
         per_item[ik] = per_item.get(ik, 0) + 1; pinged[pk] = pinged.get(pk, 0) + 1
-    save(feed_path, feed[-400:])
+    done = hold.sign(feed, was, summ, int(time.time()), json.dumps(feed) != before)
+    if done: save(feed_path, done)
     cutoff = now - 86400
     st["deals_seen"] = {k: v for k, v in seen.items() if v >= cutoff}
     st["deals_by"] = {k: v for k, v in pinged.items() if k.startswith(day)}
     st["deals_last"] = {k: v for k, v in last.items() if int(v[0]) >= cutoff}
     st["deals_item"] = {k: v for k, v in per_item.items() if k.startswith(day)}
     save(state_path, st)
+    hold.journal(feed_path, [state_path, box_path])
 
 # ---------------------------------------------------------------- weekly digest
 def job_weekly(report_path, ranks_path, state_path):

@@ -20,8 +20,9 @@ const inboxW = [
 ];
 const inboxZ = [docW(120, [row("Synthetic Ore", "SynZen", 5000, 120, { w: "Zenith" }), row("Synthetic Ore", "SynZenDeal", 2000, 120, { w: "Zenith" })])].map((d) => Object.assign(d, { world: "Zenith" }));
 const feed = [{ t: S - 60, sent: S - 60, item: "Synthetic Ore", s: "SynDeal", p: 5000, q: 1, typ: 10000, off: 0.5 }, { t: S - 2 * 86400, item: "Synthetic Ore", s: "SynAncient", p: 1, typ: 10000 }];
+const report = { asof: S - 30, gaps: [] };      // the posting job's own entry: it has run and written down everything it posted
 const rig = await makeRig({ now: NOW,
-  archive: { "data/inbox.json": inboxW, "data/inbox-zenith.json": inboxZ, "data/summary.json": sumW, "data/summary-zenith.json": sumZ, "data/discord_dealfeed.json": feed, "data/discord_dealfeed_zenith.json": [] },
+  archive: { "data/inbox.json": inboxW, "data/inbox-zenith.json": inboxZ, "data/summary.json": sumW, "data/summary-zenith.json": sumZ, "data/discord_dealfeed.json": feed.concat(report), "data/discord_dealfeed_zenith.json": [report] },
   live: { "data/summary-public.json": sumW, "data/summary-zenith-public.json": sumZ } });
 await rig.fastRows([{ row: row("Synthetic Ore", "SynFastDeal", 4000, 60), postedAgoS: 50 }, { row: row("Synthetic Ore", "SynFastFair", 9900, 60), postedAgoS: 50 },
   { row: row("Synthetic Ore", "SynFastZen", 3900, 60, { w: "Zenith" }), postedAgoS: 50 }]);
@@ -71,6 +72,8 @@ rig.step(9.5 * 60);
 const late = sellers((await live("visitor")).j);
 ok("5. 10 minutes after its post the archive deal is public, one never posted still waits", late.includes("SynDeal") && !late.includes("SynGloveDeal"), late);
 rig.step(5 * 60);
+ok("5. ... and as long as the posting job hasn't said it wasn't posted, it waits on", !sellers((await live("visitor")).j).includes("SynGloveDeal"), "public already");
+rig.setArchive("data/discord_dealfeed.json", feed.concat({ asof: S + 14 * 60, gaps: [] })); rig.step(90);
 const later = sellers((await live("visitor")).j);
 ok("5. 15 minutes after the scan the deal that was never posted is public too", later.includes("SynDeal") && later.includes("SynGloveDeal"), later);
 ok("5. ... and the fast-lane deal", sellers(await fast("visitor", "")).includes("SynFastDeal"), sellers(await fast("visitor", "")));

@@ -473,12 +473,13 @@
   var T0 = { rows: 0, live: 0 };   // startup timing, readable as FM_T0 in the console
   // ---------- the finished board, built on the server: a first visit shows live listings without building anything
   // The pump runs this same page on the server, calls fmSnap(), and the Worker serves the result at /data/snap.
-  var SNAP_DROP = { raw: 1, sk: 1, xt: 1, tl: 1, tx: 1 }, ENG_DROP = { raw: 1, sk: 1, xt: 1, xbad: 1 };   // only the build itself reads these
+  var SNAP_DROP = { raw: 1, sk: 1, xt: 1, tl: 1, tx: 1, t0: 1 }, ENG_DROP = { raw: 1, sk: 1, xt: 1, xbad: 1, t0: 1 };   // only the build itself reads these
   // Listings are stored by column: text values point into a per-column word list, true/false become 1/0, and
   // times are seconds after the newest. Per-item listing lists keep the last 3 days plus anything with stats
   // (the counts and prices on each item were worked out from everything); the board-wide lists stay whole.
   // full: the club engine's copy (see fmengine.js) keeps every field, every listing and fresh deals; it is handed
   // over as an object, never as text, so nothing is parsed twice
+  var HOLDN = {};
   function heldL(l, now) { return !!l && heldBy(D.byName[l.i], l, now); }
   // The public board is built without the listings still inside the members' 10-minute head start (Dec 15 2026).
   // Leaving them out of the lists was not enough: the cheapest-shop figure, List at, today's price and the counts on
@@ -490,21 +491,28 @@
   window.fmGoPublic = function () {
     if (!PUMP_BUILD || !D || D.preview || D.snap) return -1;
     var total = 0;
+    HOLDN = {};
+    var day = Date.now() - DAY; D.L.forEach(function (l) { var a = String(l.raw || "").toLowerCase(), b = String(l.i).toLowerCase(); if (!l.so && l.t > day && a && a !== b) HOLDN[a] = b; });
     // a second pass catches a listing whose name the build tidied differently from its scan row; three is a hard stop
     for (var pass = 0; pass < 3; pass++) {
       var now = Date.now(), keys = {}, n = 0;
       D.L.forEach(function (l) { if (heldL(l, now)) { var sl = String(l.s).toLowerCase(); keys[sl + "|" + l.i + "|" + l.p] = 1; keys[sl + "|raw:" + l.raw + "|" + l.p] = 1; n++; } });
       if (!n) break;
-      total += n;
-      var after = now - HOLD_WAIT - HOLD, gone = {}, kept = {};
+      total += n; HNOTES = holdNotes(); HMADE = true;
+      var young = now - MAX_S * 1000, gone = {}, kept = {};
+      // every look at a held listing goes, however old: one that was up at this price before it became a deal, too. So does a
+      // copy the same seller sold at that price, because it would name the one still held
       scans = scans.map(function (s) {
         if (!Array.isArray(s.rows)) return s;
         var st = Date.parse(s.at), chat = /chat/.test(s.src || "");
         var rows = s.rows.filter(function (r) {
-          if (!r || r.so) { if (r) kept[r.i] = 1; return true; }
+          if (!r) return false;
           var sl = String(r.s).toLowerCase(), name = snapScroll(canon(r.i).n), t = r.t ? r.t * 1000 : st;
           if (chat && CHATFIX[sl + "|" + name + "|" + r.p]) name = CHATFIX[sl + "|" + name + "|" + r.p];
-          if (t > after && (keys[sl + "|" + name + "|" + r.p] || keys[sl + "|raw:" + r.i + "|" + r.p])) { gone[r.i] = 1; return false; }
+          if (r.k !== "b" && (keys[sl + "|" + name + "|" + r.p] || keys[sl + "|raw:" + r.i + "|" + r.p]) && (!r.so || t > young)) {
+            if (t <= young && !r.so) HOLDOLD[r.s0 || r.s] = 1;
+            gone[r.i] = 1; return false;
+          }
           kept[r.i] = 1; return true;
         });
         return rows.length === s.rows.length ? s : Object.assign({}, s, { rows: rows });
@@ -1239,7 +1247,7 @@
     var sc = {}, sbest = {};
     ordered.forEach(function (s) { s.rows.forEach(function (r) { if (r.s) sc[r.s] = (sc[r.s] || 0) + 1; }); });
     Object.keys(sc).forEach(function (n) { var k = sk(n), b = sbest[k]; if (!b || sc[n] > sc[b] || (sc[n] === sc[b] && /^[A-Z]/.test(n) && !/^[A-Z]/.test(b))) sbest[k] = n; });
-    ordered.forEach(function (s) { s.rows.forEach(function (r) { if (r.s) { var b = sbest[sk(r.s)]; if (b && b !== r.s) r.s = b; } }); });
+    ordered.forEach(function (s) { s.rows.forEach(function (r) { if (r.s) { var b = sbest[sk(r.s)]; if (b && b !== r.s) { if (PUMP_BUILD) r.s0 = r.s0 || r.s; r.s = b; } } }); });
     // Shop listings are matched across every scanner: the same seller, item, price and bundle seen by anyone is one
     // listing. Each look at a shop is an observation of how many copies were open and how many showed sold, and
     // sold slots stay in a shop until it closes. So a listing one person saw open and the next person saw sold is a
@@ -1305,13 +1313,14 @@
         for (var k = 0, out = []; k < n; k++) out.push(fresh[k] || rows[rows.length - 1 - (k % rows.length)]);
         return out;
       };
-      var add = function (o, so, n) { pick(o, so, n).forEach(function (r) { var l = mk(r, o.s, o.name, o.cn, o.qty, o.cat, o.t, false, o.by, o.stream, so); l.oc = oc++; if (so) paid[sig(r)] = (paid[sig(r)] || 0) + 1; if (!l.x && one && g.x && g.x.x) { l.x = g.x.x; l.xt = g.x.xt || []; l.xj = g.x.xj || ""; } L.push(l); }); };
+      var add = function (o, so, n, t0) { pick(o, so, n).forEach(function (r) { var l = mk(r, o.s, o.name, o.cn, o.qty, o.cat, o.t, false, o.by, o.stream, so); l.oc = oc++; if (PUMP_BUILD && t0) l.t0 = t0; if (so) paid[sig(r)] = (paid[sig(r)] || 0) + 1; if (!l.x && one && g.x && g.x.x) { l.x = g.x.x; l.xt = g.x.xt || []; l.xj = g.x.xj || ""; } L.push(l); }); };
       obs.forEach(function (o) {
         if (o.S < cur && o.t - hiT > 30 * 6e4) { cur = 0; paid = {}; }   // the shop was reopened: earlier sales stay counted
         if (o.S > cur) { add(o, true, o.S - cur); cur = o.S; }   // new sold slots since the last look are new sales
         if (o.S >= cur) hiT = o.t;
       });
-      add(last, false, last.U);                                  // still open, as of the newest look
+      var t0 = Infinity; obs.forEach(function (o) { if (o.U && o.t < t0) t0 = o.t; });
+      add(last, false, last.U, t0);                              // still open, as of the newest look
     });
     function mk(r, s, name, cn, qty, cat0, t, chat, by, stream, so) {
         var room = fixRoom(r.r) || (chat ? "chat" : "");
@@ -2355,64 +2364,139 @@
   // everyone else it takes several players (the Worker says how many). A scan that sees the listing again after the
   // report brings it back.
   var HOLD = 10 * 6e4, HELD = Infinity;   // when the next held-back deal goes public
-  // One decision, for the Mega Deals list and for the hold (Dec 22 2026). A deal on an equip is judged against the price
-  // of that copy's own line (dealLine), anything else against the item's price. The hold used to look at the item's
-  // price only, so a good roll at a bargain price was a Mega Deal and public at once. Everything that asks "may a
-  // visitor see this yet?" asks heldBy; the Worker asks the same question of the same prices (summaryOf's hl, hold.js).
-  // HOLD_CUT holds from 20% under, a little wider than the 25% a deal needs, because the price a deal is judged
-  // against can move a few percent between two boards.
-  var HOLD_CUT = 0.8;
+  // The members' head start. The policy is one file, worker/src/hold.js, and this is a copy of its core: change it there and
+  // run tools/bust.py. What is below the copy only hands it this page's listings.
+/* HOLD CORE: copied into assets/board.js by tools/bust.py. Plain old JavaScript, no imports. */
+var HOLD_S = 600;                // members have a posted deal to themselves this long
+var WAIT_S = 900;                // not posted: public this long after the first scan
+var WIN_S = 720;                 // no post later than this after the first scan
+var HOLD_CUT = 0.8, DEAL_CUT = 0.75;      // could be a deal; is a deal
+var MAX_S = WAIT_S + HOLD_S;     // nothing is held longer
+// what a listing looked like: COULD be a deal, a REAL one on the item's price, a REAL one on its own line
+var B_COULD = 1, B_ITEM = 4, B_LINE = 8;
+// one player, one name: scanners mix up look-alike letters (I l i, rn m, vv w, v w, t f), as the board's own merge does
+function holdSeller(s) { return String(s || "").toLowerCase().replace(/rn/g, "m").replace(/vv/g, "w").replace(/[l|]/g, "i").replace(/t/g, "f").replace(/v/g, "w"); }
+function holdKey(s, i, p) { return holdSeller(s) + "|" + String(i || "").toLowerCase() + "|" + p; }
+// e: what the listing's item is judged by { typ, hl: priced lines [price, slots left, scrolls passed, {stat: total}], top },
+// none = unknown. u: price each. x: the stats read, if any
+function holdBits(e, u, x) {
+  if (!(u > 0)) return 0;
+  if (!e) return B_COULD;
+  var b = 0;
+  function by(price, bit) { if (u < price * HOLD_CUT) b |= B_COULD; if (price > 0 && u <= price * DEAL_CUT + 1) b |= bit; }
+  by(e.typ || 0, B_ITEM);
+  if (x && typeof x === "object") {
+    if (!e.hl) by(e.top || 0, B_LINE);
+    else e.hl.forEach(function (l) {
+      if ((x.SLOTS == null || x.SLOTS === l[1]) && (x.UP == null || x.UP === l[2]) && Object.keys(l[3] || {}).every(function (k) { return (x[k] || 0) === l[3][k]; })) by(l[0], B_LINE);
+    });
+  }
+  return b;
+}
+// The members' own record of deals (data/discord_dealfeed*.json) as { posts, byPrice, asof, gaps }; null when it can't be
+// read. A post is { sent, maybe, start }: sent is when Discord accepted it, maybe when it may have (no clear answer), start
+// when the listing's protection began. The entry without an item is the posting job's own report: asof, when it last ran
+// and wrote down everything it posted; gaps, times it was restarted, when a post could have gone unrecorded.
+function holdPosts(feed, nowS) {
+  if (!Array.isArray(feed)) return null;
+  var out = { posts: {}, byPrice: {}, asof: 0, gaps: [] };
+  feed.forEach(function (d) {
+    if (!d) return;
+    if (!d.item) { if (d.asof) { out.asof = Math.max(out.asof, d.asof); out.gaps = out.gaps.concat(d.gaps || []); } return; }
+    // queued for another world's channel and no receipt yet: it may have gone out at any moment until the Worker drops it
+    var until = d.until || (d.t || 0) + WIN_S;
+    var p = { sent: d.sent || 0, maybe: d.sent ? 0 : d.maybe || (d.oid && !(d.asked >= until) ? until : 0), start: d.start || 0 };
+    if (!(p.sent || p.maybe) || nowS - (p.sent || p.maybe) >= 86400) return;
+    [[out.posts, holdKey(d.s, d.item, d.p)], [out.byPrice, holdKey(d.s, "", d.p)]].forEach(function (m) {
+      var was = m[0][m[1]];                                     // sent twice: the first one counts
+      if (!was || (p.sent && (!was.sent || p.sent < was.sent)) || (!p.sent && !was.sent && p.maybe > was.maybe)) m[0][m[1]] = p;
+    });
+  });
+  return out;
+}
+// when protection that began at start ends. rec: holdPosts(...)
+function holdEnd(start, post, rec) {
+  var open = start + WAIT_S, maybe = post ? post.maybe : 0;
+  if (!rec) return start + MAX_S;
+  if (post && post.sent) return post.sent <= open ? post.sent + HOLD_S : open;
+  if (rec.asof < start + WIN_S) return start + MAX_S;
+  rec.gaps.forEach(function (g) { if (g[0] < start + WIN_S && g[1] > start) maybe = Math.max(maybe, Math.min(g[1], start + WIN_S)); });
+  return maybe && maybe <= open ? Math.max(open, maybe + HOLD_S) : open;
+}
+// when a listing's protection began, 0 for none. seen: its line in "held", [start, bits so far, copies open], or none.
+// bits: what it looks like now. t: the scan that showed it
+function holdStart(seen, post, bits, t, rec) {
+  var s = seen ? seen[0] : 0;
+  if (post) return post.start || s || Math.min(t, post.sent || post.maybe);
+  if (!s) return bits ? t : 0;
+  return (bits & (B_ITEM | B_LINE) & ~seen[1]) && t >= holdEnd(s, null, rec) ? t : s;
+}
+// the line to write down for a listing. A real deal that shows up after the posting window has closed is left out of the
+// bits, so its own protection can begin once this one ends
+function holdNote(seen, post, bits, t, open, rec) {
+  var s = holdStart(seen, post, bits, t, rec); if (!s) return null;
+  if (post) bits |= B_COULD | B_ITEM | B_LINE;
+  else if (seen && s === seen[0] && t > s + WIN_S && t < holdEnd(s, null, rec)) bits &= B_COULD;
+  return [s, (seen ? seen[1] : 0) | bits, open];
+}
+/* END HOLD CORE */
   function dealLine(it, l) {
     if (!it || !it.rollTyp || !l || !l.x) return null;
     var su = slotsUsed(it.item, l); if (su == null) return null;
     var r = it.rollTyp[rollKey(it.item, l, su)]; return r && r.n >= DEALN ? r : null;
   }
-  // could this open listing be a deal? 2: on its own line, 1: on the item's price, 0: no. typHead: the headline before
-  // the pump settled it on the Clean line's number
-  function dealish(it, l) {
-    if (!it || !l || l.so || l.b || !(l.u > 0)) return 0;
-    var r = dealLine(it, l); if (r && l.u < r.typ * HOLD_CUT) return 2;
-    return l.u < Math.max(it.typ || 0, it.typHead || 0) * HOLD_CUT ? 1 : 0;
-  }
-  // When it goes public: 10 minutes after the members' post. The pump hands its build the posts (FM_POSTED: "seller|item|
-  // price" to seconds, tools/snapshot.py). A listing that could be a deal and isn't posted yet waits 15 minutes from the
-  // first scan that showed it: posts stop at 12 (DEAL_WIN in tools/discord.py). Seeing it again never restarts the wait
-  // (FM_FIRST, kept from build to build in the private summary's "held"), so nothing waits past 25 minutes. A copy whose
-  // stats are read later and turn out to be a deal on its own line ("|x") starts its own wait. No list of posts: the
-  // longest wait. A visitor's own page has neither and only backs up the server's hold, so it counts from the scan.
-  var HOLD_WAIT = 15 * 6e4, POSTED = null; if (PUMP_BUILD) { try { POSTED = window.FM_POSTED || null; } catch (e) {} }
-  var FIRST = {}; if (PUMP_BUILD) { try { FIRST = window.FM_FIRST || {}; } catch (e) {} }
-  // a listing's keys in both lists: the name shown and the name as scanned
-  function holdKeys(l) { var a = String(l.s).toLowerCase() + "|", b = "|" + l.p; return [a + String(l.i).toLowerCase() + b, a + String(l.raw || l.i).toLowerCase() + b]; }
+  // what a listing of this item is judged by: the item's price (typHead: the headline before the pump settled it on the
+  // Clean line's number) and each line's
+  var HLINES = new WeakMap();
+  function holdItem(it) { return { typ: Math.max(it.typ || 0, it.typHead || 0), hl: it.rollTyp ? HLINES.get(it.rollTyp) || (HLINES.set(it.rollTyp, holdLines(it)), HLINES.get(it.rollTyp)) : [] }; }
+  function dealBits(it, l) { return !it || !l || l.so || l.b ? 0 : holdBits(holdItem(it), l.u, l.x); }
+  // The pump's build decides what goes into every public file, so it knows what the server knows (FM_HOLD, tools/snapshot.py):
+  // the members' record of posted deals, the protections the last build wrote down ("held") and when that was ("built"). A
+  // visitor's own page has none of it and only backs up the server's hold, 10 minutes from the scan.
+  var PUMPH = { feed: null, held: {}, built: 0 }; if (PUMP_BUILD) { try { PUMPH = window.FM_HOLD || PUMPH; } catch (e) {} }
+  var HPOSTS = PUMP_BUILD ? holdPosts(PUMPH.feed, Math.floor(Date.now() / 1000)) : null, HNOTES = PUMPH.held || {}, HOLDOLD = {};
+  // a listing's keys in both records: the name shown and the name as scanned
+  function holdKeys(l) { return [holdKey(l.s, l.i, l.p), holdKey(l.s, l.raw || l.i, l.p)]; }
+  function holdPost(k) { return HPOSTS && (HPOSTS.posts[k[0]] || HPOSTS.posts[k[1]]) || null; }
+  function secs(ms) { return Math.floor(ms / 1000); }
+  function holdSeen(k) { return HNOTES[k[0]] || HNOTES[k[1]] || null; }
+  // the scan a protection would count from: for a listing new since the last build, the first look at it, not the latest
+  function holdScan(l, seen) { return Math.min(secs(Date.now()), !seen && l.t0 && l.t0 > (PUMPH.built || 0) ? secs(l.t0) : secs(l.t)); }
+  // when it goes public, 0 for a listing that was never protected
   function heldUntil(it, l) {
-    if (!PUMP_BUILD) return l.t + HOLD;
-    var k = holdKeys(l), x = dealish(it, l) === 2 ? "|x" : "", first = Math.min(l.t, (FIRST[k[0] + x] || FIRST[k[1] + x] || Infinity) * 1000);
-    if (!POSTED) return first + HOLD_WAIT + HOLD;
-    var at = Math.max(POSTED[k[0]] || 0, POSTED[k[1]] || 0) * 1000, open = first + HOLD_WAIT;
-    return at && at <= open && Date.now() - at < DAY ? at + HOLD : open;     // a post after it went public takes nothing back
+    if (!PUMP_BUILD) return dealBits(it, l) ? l.t + HOLD : 0;
+    var k = holdKeys(l), seen = holdSeen(k), post = holdPost(k), at = holdStart(seen, post, dealBits(it, l), holdScan(l, seen), HPOSTS);
+    return at ? holdEnd(at, post, HPOSTS) * 1000 : 0;
   }
-  // the first scans, for the next build and the Worker: every listing seen in the last day that could be, or once was, a
-  // deal. Asked before fmGoPublic, saved in the private summary only.
-  window.fmHoldFirst = function () {
-    var out = {}, now = Date.now(); if (!PUMP_BUILD || !D || D.preview) return out;
+  // Every protection as this build sees it, one line a listing: [when it began, what it looked like, copies open]. A line is
+  // kept for a day after it began and as long as the listing is seen, so nothing begins twice. HMADE: these are this
+  // build's own lines already (fmGoPublic writes them down before it takes the held listings out)
+  var HMADE = false;
+  function holdNotes() {
+    var out = {}, now = secs(Date.now());
+    Object.keys(HNOTES).forEach(function (k) { if (HMADE || now - HNOTES[k][0] < 86400) out[k] = HMADE ? HNOTES[k] : [HNOTES[k][0], HNOTES[k][1], 0]; });
     D.L.forEach(function (l) {
-      if (l.so || l.b || now - l.t > DAY) return;
-      var k = holdKeys(l), d = dealish(D.byName[l.i], l);
-      ["", "|x"].forEach(function (x, n) {
-        var t = Math.min(FIRST[k[0] + x] || Infinity, FIRST[k[1] + x] || Infinity, out[k[0] + x] || Infinity, d === n + 1 ? Math.floor(l.t / 1000) : Infinity);
-        if (t < Infinity) out[k[0] + x] = out[k[1] + x] = t;
-      });
+      if (l.so || l.b || now - secs(l.t) > 86400) return;
+      var k = holdKeys(l), seen = out[k[0]] || out[k[1]] || holdSeen(k), open = (seen && out[k[0]] ? seen[2] : 0) + (HMADE && seen ? 0 : 1);
+      var note = holdNote(seen, holdPost(k), dealBits(D.byName[l.i], l), holdScan(l, holdSeen(k)), open, HPOSTS);
+      if (note) out[k[0]] = out[k[1]] = note;
     });
     return out;
+  }
+  function heldBy(it, l, now) { return !!l && !l.so && !l.b && now < heldUntil(it, l); }
+  // for the private summary, asked after fmGoPublic. heldNames: names as scanned that the board shows differently (hold.js
+  // finds the item's prices by them). heldOld: sellers whose held listing older scans had seen too
+  window.fmHoldNotes = function () {
+    if (!PUMP_BUILD || !D || D.preview) return null;
+    return { held: holdNotes(), heldNames: HOLDN, heldOld: Object.keys(HOLDOLD) };
   };
-  function heldBy(it, l, now) { return !!l && now - l.t < HOLD_WAIT + HOLD && !!dealish(it, l) && now < heldUntil(it, l); }
   // The time a listing is shown with. Club and Mega Deals members see deals 20%+ under typical as soon as they're seen;
   // everyone else gets them 10 minutes later, and for them the listing is new when it reaches them, so its clock starts
   // then. Sales, members and everything that wasn't held show the time it was seen.
   function pubT(l) {
     if (!l || DEALS_ON || l.so || !(l.u > 0) || !D || !D.byName) return l ? l.t : 0;
     var it = D.byName[l.i];
-    return Date.now() - l.t < DAY && dealish(it, l) ? l.t + HOLD : l.t;
+    return Date.now() - l.t < DAY && dealBits(it, l) ? l.t + HOLD : l.t;
   }
   var GONE = { need: 2, items: {} }, GONE_AT = 0, MYSOLD = {};
   try { MYSOLD = JSON.parse(localStorage.getItem("fm-sold") || "{}"); } catch (e) {}

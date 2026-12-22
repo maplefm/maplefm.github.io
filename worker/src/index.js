@@ -21,7 +21,7 @@ import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memb
 import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
-import { HOLD_S, WAIT_S, holdTable, holdDeals, heldUntil, isHeld, postTimes, markHeld } from "./hold.js";
+import { holdTable, holdDeals, holdPosts, heldUntil, isHeld, itemOf, markHeld, mayHold } from "./hold.js";
 import { shownName } from "./names.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
@@ -1039,7 +1039,7 @@ async function liveDecode(rows) {
 const LIVE_SETS = /throwing stars?$|^wooden top$|^icicle$|^snowball$|^steely throwing knives$/i;
 function liveRow(r, d, hold, names, nowS) {
   const chat = /chat/.test(d.src), q = Math.max(1, r.q || 1), set = LIVE_SETS.test(String(r.i || ""));
-  const each = set ? r.p : Math.round((r.p || 0) / q), ty = ((hold.table && hold.table.get(String(r.i || "").toLowerCase())) || {}).typ || 0;
+  const each = set ? r.p : Math.round((r.p || 0) / q), ty = ((hold.table && itemOf(r.i, hold.table)) || {}).typ || 0;
   // equipment is never priced against typical alone: one copy's rolls move its price 10 times or more
   const gid = names ? names.get(String(r.i || "").toLowerCase()) : 0, equip = gid > 0 && gid < 2000000;
   let flag = "live", why = "";
@@ -1435,7 +1435,7 @@ export async function zenithFlush(req, env) {
   if (await env.ACCOUNTS.get("zfast:off")) return json({ off: true });
   let body; try { body = await req.json(); } catch (e) { return json({ error: "bad body" }, 400); }
   const t = now();
-  const box = (Array.isArray(body && body.box) ? body.box : []).filter((e) => e && e.id && e.kind === "mega_deals" && t - (e.t || 0) < 15 * 60).slice(0, 12);
+  const box = (Array.isArray(body && body.box) ? body.box : []).filter((e) => e && e.id && e.kind === "mega_deals" && t - (e.t || 0) < 25 * 60).slice(-24);
   if (!box.length) return json({ posted: 0 });
   const before = {}; for (const e of box) before[e.id] = !!(await env.ACCOUNTS.get("zout:m:" + e.id));
   const r = await zenithOutbox(env, { box, now: t, megaOnly: true, retry429: true });
@@ -1445,9 +1445,16 @@ export async function zenithFlush(req, env) {
     const log = ((await env.ACCOUNTS.get("zfast:log", "json")) || []).concat(done.map((d) => Object.assign({ at: t }, d))).slice(-200);
     await env.ACCOUNTS.put("zfast:log", JSON.stringify(log));
   }
-  // when Discord accepted each one, however it was posted: a deal's 10 minutes start then (tools/zflush.py, hold.js)
-  const sent = {}; for (const e of box) { const at = Number(await env.ACCOUNTS.get("zout:m:" + e.id)); if (at > 1.7e9) sent[e.id] = at; }
-  return json(Object.assign({ posted: done.length, waiting: fresh.length - done.length }, r, { sent }));
+  // when Discord accepted each one, however it was posted: a deal's 10 minutes start then (tools/zflush.py, hold.js).
+  // maybe: no clear answer (kept as a minus time), or a post that began and was cut off before its answer was noted
+  const sent = {}, maybe = {};
+  for (const e of box) {
+    const k = "zout:m:" + e.id, v = await env.ACCOUNTS.get(k), at = Number(v);
+    if (at > 1.7e9) sent[e.id] = at;
+    else if (v) maybe[e.id] = at < -1.7e9 ? -at : e.until || t;
+    else { const c = await zClaimed(env, k); if (c) maybe[e.id] = c + 60; }
+  }
+  return json(Object.assign({ posted: done.length, waiting: fresh.length - done.length }, r, { sent, maybe }));
 }
 async function zfastStatus(env) {
   const off = await env.ACCOUNTS.get("zfast:off", "json"), log = (await env.ACCOUNTS.get("zfast:log", "json")) || [];
@@ -1589,19 +1596,22 @@ async function clubFast(req, env) {
   }
   return new Response(FAST_CLUB[world].body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
 }
-// What the hold judges a world's listings by: the private summary (it carries every equipment line's price; the public
-// one doesn't) and the members' own record of posted deals. Prices that can't be read are the last ones that could; with
-// none at all, table is null and hold.js holds everything fresh.
+// What the hold judges a world's listings by: the private summary (every line's price, and the protections already begun)
+// and the members' own record of posted deals, both read at the archive's newest commit. Prices that can't be read are
+// the last ones that could; with none at all, table is null and hold.js holds everything fresh. The posting job says which
+// board it judged by (its report's "board"): when that is newer than ours, ours is read again at once.
 const HOLD_T = {};
 export async function holdRule(env, world) {
   world = world === "Zenith" ? "Zenith" : "Windia";
-  const z = world === "Zenith" ? "-zenith" : "", c = HOLD_T[world];
-  const [v, feed] = await Promise.all([
-    c && Date.now() - c.at < 60e3 ? null : vaultJSON(env, "data/summary" + z + ".json", 60).catch(() => null),
-    vaultJSON(env, "data/discord_dealfeed" + z.replace("-", "_") + ".json", 30).catch(() => null)]);
-  const t = v && (world === "Windia" || v.world === "Zenith") ? holdTable(v.rows, v.held) : null;
-  if (t) HOLD_T[world] = { at: Date.now(), table: t };
-  return { table: HOLD_T[world] ? HOLD_T[world].table : null, posts: postTimes(feed) };
+  const z = world === "Zenith" ? "-zenith" : "", ref = await archSig(env).catch(() => null);
+  const read = (f, ttl) => archFetch(env, "data/" + f + ".json", ttl, ref).then((r) => (r ? r.json() : null)).catch(() => null);
+  const feed = await read("discord_dealfeed" + z.replace("-", "_"), 30);
+  const job = Array.isArray(feed) ? feed.find((d) => d && !d.item && d.asof) : null, c = HOLD_T[world];
+  if (!c || Date.now() - c.at > 60e3 || (job && job.board > c.table.at)) {
+    const v = await read("summary" + z, 60), t = v && (world === "Windia" || v.world === "Zenith") ? holdTable(v) : null;
+    if (t) HOLD_T[world] = { at: Date.now(), table: t };
+  }
+  return { table: HOLD_T[world] ? HOLD_T[world].table : null, posts: holdPosts(feed, Math.floor(Date.now() / 1000)) };
 }
 export function holdForget() { delete HOLD_T.Windia; delete HOLD_T.Zenith; delete FAST_PUB.Windia; delete FAST_PUB.Zenith; }   // tests
 
@@ -1633,11 +1643,11 @@ function docAt(t) { const m = AT_RE.exec(t.length > 300 ? t.slice(0, 300) : t); 
 // ak > 0: only the docs newer than that (an upload's at, or an inbox day copy's u)
 // ib (optional, inboxMasker): swaps each document's install-tag key for its stand-in
 export async function pipeFile(resp, w, enc, hp, mk, ak = 0, ib = null) {
-  const recent = Date.now() - (WAIT_S + HOLD_S) * 1000;
   let out = "[", first = true;
   await eachDoc(resp, async (t) => {
     if (ak && !(docAt(t) > ak || docU(t) > ak)) return;
-    if (hp) { const a = docAt(t); if (!(a <= recent)) { try { const d = JSON.parse(t); holdDeals([d], hp.table, hp.posts); t = JSON.stringify(d); } catch (e) {} } }
+    // a document that should be read and can't be is left out: it could hold a deal
+    if (hp && mayHold(t, docAt(t), hp.table, Date.now())) { try { const d = JSON.parse(t); holdDeals([d], hp.table, hp.posts); t = JSON.stringify(d); } catch (e) { return; } }
     if (ib) t = await ib(t);
     out += (first ? "" : ",") + (mk === null ? t : markTimes(t, mk)); first = false;
     if (out.length > 1 << 16) { await w.write(enc.encode(out)); out = ""; }
@@ -3061,9 +3071,9 @@ async function goneList(env) {
   if (env.INBOX_DB) {
     await goneTable(env);
     const r = await env.INBOX_DB.prepare("SELECT k, COUNT(*) n, MIN(t) t FROM gone WHERE t >= ? GROUP BY k").bind(Date.now() - 48 * 3600e3).all().catch(() => ({ results: [] }));
-    const rows = r.results || [], t = Date.now(), young = rows.some((x) => t - x.t < (WAIT_S + HOLD_S) * 1000);
-    const tables = young ? (await Promise.all(["Windia", "Zenith"].map((w) => holdRule(env, w)))).map((h) => h.table) : [];
-    rows.forEach((x) => { if (!markHeld(x.k, x.t, tables, t)) out.items[x.k] = [x.n, x.t]; });
+    const rows = r.results || [], t = Date.now();
+    const worlds = rows.length ? await Promise.all(["Windia", "Zenith"].map((w) => holdRule(env, w))) : [];
+    rows.forEach((x) => { if (!markHeld(x.k, x.t, worlds, t)) out.items[x.k] = [x.n, x.t]; });
   }
   return json(out, 200, h);
 }
@@ -3634,6 +3644,7 @@ async function zClaim(env, k, t) {
     return !!(r && r.meta && r.meta.changes === 1);
   } catch (e) { return null; }
 }
+async function zClaimed(env, k) { try { const r = await env.INBOX_DB.prepare("SELECT t FROM zposted WHERE k = ?").bind(k).first(); return (r && r.t) || 0; } catch (e) { return 0; } }
 async function zUnclaim(env, k) { try { await env.INBOX_DB.prepare("DELETE FROM zposted WHERE k = ?").bind(k).run(); } catch (e) {} }
 export async function zenithOutbox(env, opts) {
   opts = opts || {};
@@ -3646,7 +3657,8 @@ export async function zenithOutbox(env, opts) {
   const old = feedId ? null : await channelByName(env, "zenith-market");
   const feed = feedId || old;
   if (!feed) return { skipped: "no Zenith channel" };
-  const t = opts.now || now(); let n = 0;
+  const t = opts.now || now(), t0 = Date.now(); let n = 0;
+  const at = () => t + Math.floor((Date.now() - t0) / 1000);      // the moment Discord answered, not the moment this began
   const one = async (k, ch, title, embeds) => {
     if (await env.ACCOUNTS.get(k)) return true;
     // one shared record for the fast and 5-minute paths: a claim in D1 (one copy, unlike KV, so two Workers can't
@@ -3661,10 +3673,10 @@ export async function zenithOutbox(env, opts) {
       r = await chPost(env, ch, title, { embeds, allowed_mentions: { parse: [] } }).catch(() => null);
     }
     // no clear answer (Discord failing part way, or none at all): it may have arrived, so it is never sent twice, and
-    // "0" keeps it from counting as sent
-    if (!r || !r.status || r.status >= 500) { await env.ACCOUNTS.put(k, "0", { expirationTtl: 2 * DAY }); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return true; }
+    // the minus keeps its time from counting as sent
+    if (!r || !r.status || r.status >= 500) { await env.ACCOUNTS.put(k, "-" + at(), { expirationTtl: 2 * DAY }); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return true; }
     if (!r.ok) { if (claimed) await zUnclaim(env, k); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return false; }
-    await env.ACCOUNTS.put(k, String(opts.now || now()), { expirationTtl: 2 * DAY }); n++; return true;
+    await env.ACCOUNTS.put(k, String(at()), { expirationTtl: 2 * DAY }); n++; return true;
   };
   for (const e of box.slice().sort((a, b) => a.t - b.t)) {
     if (n >= 6) break;

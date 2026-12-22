@@ -27,6 +27,7 @@ rows = [r("SomeName", "Work Gloves", 2500000, now - 300),                       
         r("SlotsOnly", "Work Gloves", 650000, now - 100, x={"SLOTS": 5})]                    # slots alone isn't a full read
 json.dump([{"at": "x", "src": "watcher-shop", "who": "A", "rows": rows}], open(os.path.join(data, "watcher.json"), "w"))
 json.dump([{"at": "x", "src": "watcher-shop", "who": "P", "rows": [r("ZenSeller", "Work Gloves", 4000000, now - 100, w="Zenith")]}], open(os.path.join(data, "inbox-zenith.json"), "w"))
+json.dump([{"asof": now, "gaps": []}], open(os.path.join(data, "discord_dealfeed.json"), "w")); json.dump([{"asof": now, "gaps": []}], open(os.path.join(data, "discord_dealfeed_zenith.json"), "w"))
 summ = {"rows": [{"item": "Work Gloves", "typ": 2000, "basis": "clean", "hl": [[2600000, 5, 0, {"ATT": 9}]]}]}
 L = hunt.build(data, summ, ROOT)
 names = [e["seller"] for e in L]
@@ -42,9 +43,11 @@ ok("nor anything the board still holds: 20% under, 13 minutes old, or half read 
 ok("and it is listed once its wait is over", "Waited" in names, names)
 ok("slots alone isn't a full read", "SlotsOnly" in names, names)
 ok("Zenith never in Windia's list", "ZenSeller" not in names, names)
-L2 = [e["seller"] for e in hunt.build(data, dict(summ, held={"near|work gloves|1550": now - 1000, "partread|work gloves|1900000|x": now - 1000, "deal|work gloves|1000": now - 800}), ROOT)]
+hold_key = lambda s, p: "%s|work gloves|%d" % (s.lower().replace("l", "i").replace("t", "f").replace("v", "w").replace("rn", "m"), p)
+L2 = [e["seller"] for e in hunt.build(data, dict(summ, held={hold_key("Near", 1550): [now - 1000, 5, 1], hold_key("PartRead", 1900000): [now - 1000, 9, 1], hold_key("Deal", 1000): [now - 800, 5, 1], hold_key("SomeName", 2500000): [now - 800, 5, 1]}), ROOT)]
 ok("seen again: listed once 15 minutes have passed since the first scan, not before", "Near" in L2 and "PartRead" in L2 and "Deal" not in L2, L2)
-Z = hunt.build(data, {"rows": []}, ROOT, "Zenith")
+ok("a listing still protected stays off though its price no longer looks like a deal", "SomeName" not in L2, L2)
+Z = hunt.build(data, {"rows": [{"item": "Work Gloves", "typ": 4000000}]}, ROOT, "Zenith")
 ok("Zenith has its own list", [e["seller"] for e in Z] == ["ZenSeller"], Z)
 ok("dearest first", [e["price"] for e in L] == sorted([e["price"] for e in L], reverse=True), L)
 shutil.rmtree(tmp, ignore_errors=True); sys.exit(1 if fails else 0)
