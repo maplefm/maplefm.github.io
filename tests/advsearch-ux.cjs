@@ -8,7 +8,9 @@ const ctx = await b.newContext(Object.assign({}, devices["iPhone 13"]));
 await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));   // automated checks stay off classicrank.com's keyless API (Nov 19 2026)
 await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
 await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|sitesearch\.js|advsearch\.js|kofigoal\.js)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : "text/html", body: fs.readFileSync(R + f) }); });
-const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+const p = await ctx.newPage(); const errs = [];
+// a box that isn't there (Dec 22 2026, once: no "Crit rate" box for 30 s): say what the page was showing, then fail as before
+process.on("unhandledRejection", async (e) => { process.exitCode = 1; try { console.log("FAIL stopped: " + String(e.message || e).split("\n")[0] + " | page: " + JSON.stringify(await p.evaluate(() => { const D = window.fmD && window.fmD(), x = (id) => (document.getElementById(id) || {}).innerText || ""; return { url: location.href, q: document.getElementById("q").value, panel: x("advbox").slice(0, 300), results: x("sres").slice(0, 200), preview: D && D.preview, items: D && D.list.length, up: Math.round(performance.now() / 1000) }; }))); } catch (x) {} console.log(String(e.stack || e)); process.exit(1); }); p.on("pageerror", (e) => errs.push(e.message));
 await p.goto("https://maplefm.gg/", { waitUntil: "load" }); await p.waitForTimeout(11000);
 const rows = () => p.evaluate(() => [...document.querySelectorAll("#sres li")].map(li => li.innerText.replace(/\s+/g, " ")));
 const head = () => p.evaluate(() => { const s = document.getElementById("sres"); return s && !s.hidden ? s.innerText.split("\n").slice(0, 3).join(" | ") : "(hidden)"; });

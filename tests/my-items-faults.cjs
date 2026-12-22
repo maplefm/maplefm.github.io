@@ -67,7 +67,16 @@ exports.FAULTS = [
   { part: "b", n: "a sale from the market with two different copies takes neither", from: "if (C.length < 2) return sell(C[0]", to: "if (true) return sell(C.length < 2 && C[0]" },
   { part: "b", n: "a sale from the market takes the copy that was not picked", from: "sell(C[+b.dataset.c] ||", to: "sell(C[1 - b.dataset.c] ||" },
   { part: "8", n: "the phone's one figure for added and sold leaves out what was sold", from: "money(m.a + m.o, 1)", to: "money(m.a, 1)" },
-  { part: "8", n: "All the numbers no longer shows what was sold on a phone", from: 'r("Items sold or removed", money(m.o, 1))', to: '""' }
+  { part: "8", n: "All the numbers no longer shows what was sold on a phone", from: 'r("Items sold or removed", full(m.o, 1))', to: '""' },
+  { part: "2", n: "a stack shows its price each cut short, so it no longer multiplies to the total", from: 'if (g.v != null && g.q > 1) s += " at " + eachText(g.p.typ, g.q);', to: 'if (g.v != null && g.q > 1) s += " at " + money(g.p.typ);' },
+  { part: "c", n: "the Typical price in the item window is cut short", from: "v = v ? meso(each(v, g.q)) : v;", to: "v = v ? meso(+v.toPrecision(3)) : v;" },
+  { part: "c", n: "listing saves another price than the one shown", from: "if (v && t === exact(v)) return v;", to: "if (v && t === exact(v)) return v + 1111;" },
+  { part: "c", n: "a period starts at the first day inside it, not at the value known when it began", from: "if (k && (k === d.length || d[k][0] > from)) k--;", to: "" },
+  { part: "c", n: "the line without price changes counts them", from: "run = j ? run + p[3] + (p[4] || 0) : p[1];", to: "run = j ? run + p[2] + p[3] + (p[4] || 0) - 1e6 : p[1];" },
+  { part: "c", n: "a typed sale that could be for all of them is saved without asking", from: "!(P.amb && q > 1)) { ST.sel = null;", to: "true) { ST.sel = null;" },
+  { part: "c", n: "more than is held is sold without a word", from: "q >= 1 && q <= all && ", to: "q >= 1 && " },
+  { part: "c", n: "somebody without costs or sales sees a row of dashes", from: 'if (!t.rk && !t.gk) return "";', to: "" },
+  { part: "c", n: "the stats read back are not the ones typed", from: "o.x ? statText(n, o.x) : \"\"; on0();", to: "\"\"; on0();" }
 ].map((f) => Object.assign({ file: J }, f));
 if (require.main === module) {
   const { spawnSync } = require("child_process"), only = process.argv.slice(2).map(Number); let bad = 0;
