@@ -74,7 +74,7 @@ def public_prices(pub):
         rough = [f for f in (r.get("flags") or []) if str(f).startswith("Rough price")]      # all a page asks of the flags
         if rough: o["flags"] = rough
         day = (r.get("mv") or [None])[0]                                                     # the one-day move
-        if isinstance(day, (int, float)): o["mv"] = [round(day, 4)]
+        if isinstance(day, (int, float)): o["mv"] = [day]                          # as it is: rounded, 2.4999% shows as 3% on the item list
         rows.append(o)
     return {k: v for k, v in {"at": pub.get("at"), "world": pub.get("world"), "rows": rows, "public": True}.items() if v is not None}
 

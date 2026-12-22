@@ -3,6 +3,7 @@
 //   2. an item page, a quest page, the item list and the quest guide read the same with the small file as with the big one
 //   3. without the small file (before its first pass, or a failed download) the pages fall back to the big one
 // Made-up item rows in the summary's own shape. PLANT=1 makes the small file lose the "rough price" mark: part 2 must fail.
+// PLANT=4 (or 6) rounds the one-day move to that many decimals: 2.4999% then shows as 3% on the item list, and it must fail.
 // Run: NODE_PATH=$(npm root -g) node tests/prices-file.cjs
 const pw = require("playwright"), fs = require("fs"), path = require("path"), cp = require("child_process"), R = path.join(__dirname, "..");
 let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c || x === undefined ? "" : " | " + String(x).slice(0, 300))); if (!c) bad++; };
@@ -11,15 +12,19 @@ const AT = Date.now() - 6e4, kinds = [
   { kind: "sale", salesN: 40, conf: "watched", flags: [], check: false }, { kind: "sale", salesN: 2, conf: "lead", flags: ["Rough price: few sales"], check: false },
   { kind: "ask", salesN: 0, conf: "", flags: ["Asks far apart"], check: true }, { kind: "sale", salesN: 12, conf: "watched", flags: ["Rough price: wide range"], check: false, equip: true, basis: "24h" },
   { kind: "sale", salesN: 9, conf: "verified", flags: [], check: false, equip: true, basis: "clean" }, { kind: "sale", salesN: 30, conf: "verified", flags: [], check: false, v2p: [1200, 800] }];
+// moves a hair away from where the shown percent changes (found by thread 02, Dec 22 2026: 8 of 1,092 items were 1% off)
+const EDGE = [0.02499751, 0.0349999997, 1025 / 1000 - 1, -0.02500256, -0.0450000003, 0.0099999996];
 const DAY = 864e5, rows = NAMES.map((item, i) => { const typ = i % 41 === 40 ? null : 3 + i * 137.5; return Object.assign({ item, baseName: item, cat: "Etc", tier: "", n: i % 90, typ, lo: typ && typ * 0.8, hi: typ && typ * 1.3, vol: i * 1000,
-  mv: [i % 5 ? ((i % 40) - 20) / 100 : null, 0.1, null], daily: [0, 1, 2, 3, 4, 5, 6, 7].map((d) => [AT - d * DAY, (typ || 5) + d]), dailyC: [], typWho: ["partner"], move: 0.1, last3: typ, lad: [[1, 2, 3, 4], [2, 3, 4, 5]] }, kinds[i % kinds.length]); });
+  mv: [i % 7 === 3 ? EDGE[(i - 3) / 7 % EDGE.length] : i % 5 ? ((i % 40) - 20) / 100 : null, 0.1, null], daily: [0, 1, 2, 3, 4, 5, 6, 7].map((d) => [AT - d * DAY, (typ || 5) + d]), dailyC: [], typWho: ["partner"], move: 0.1, last3: typ, lad: [[1, 2, 3, 4], [2, 3, 4, 5]] }, kinds[i % kinds.length]); });
 const full = { at: AT, world: "Windia", public: true, who: [{ name: "Made Up", rank: 1 }], kpi: { last: AT }, hw: [], rows };
 const slim = JSON.parse(cp.execFileSync("python3", ["-c", "import sys,json;sys.path.insert(0,'tools');from vault import public_prices;json.dump(public_prices(json.load(sys.stdin)),sys.stdout)"], { cwd: R, input: JSON.stringify(full), maxBuffer: 1e9 }).toString());
-if (process.env.PLANT) slim.rows.forEach((r) => { delete r.flags; });
+const PLANT = +process.env.PLANT || 0;
+if (PLANT > 1) slim.rows.forEach((r) => { if (r.mv) r.mv = [+r.mv[0].toFixed(PLANT)]; });
+if (PLANT === 1) slim.rows.forEach((r) => { delete r.flags; });
 
 const by = Object.fromEntries(rows.map((r) => [r.item, r]));
 ok("every item is there once", slim.rows.length === rows.length && new Set(slim.rows.map((r) => r.item)).size === rows.length, slim.rows.length + " of " + rows.length);
-const extra = []; slim.rows.forEach((r) => Object.keys(r).forEach((k) => { const f = by[r.item][k]; const same = k === "mv" ? Math.abs(r.mv[0] - f[0]) < 1e-4 && r.mv.length === 1 : k === "flags" ? r.flags.every((x) => f.includes(x)) : JSON.stringify(r[k]) === JSON.stringify(f); if (!same) extra.push(r.item + "." + k); }));
+const extra = []; slim.rows.forEach((r) => Object.keys(r).forEach((k) => { const f = by[r.item][k]; const same = k === "mv" ? r.mv[0] === f[0] && r.mv.length === 1 : k === "flags" ? r.flags.every((x) => f.includes(x)) : JSON.stringify(r[k]) === JSON.stringify(f); if (!same) extra.push(r.item + "." + k); }));
 ok("nothing in it that the public summary doesn't say", !extra.length && Object.keys(slim).every((k) => ["at", "world", "rows", "public"].includes(k)), extra.slice(0, 5));
 const kb = (o) => require("zlib").gzipSync(JSON.stringify(o)).length / 1024;
 ok("at most half the size, sent", kb(slim) < kb(full) / 2, kb(slim).toFixed(0) + " KB against " + kb(full).toFixed(0));
