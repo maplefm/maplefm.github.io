@@ -28,6 +28,7 @@ F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts
      ("only the main key of a table is looked at", "open.js", "if (c.length && c.every(Boolean)) sets.push(c);", ""),
      ("bytes that aren't text copied as text", "copy.js", "fatal: true", "fatal: false"),
      ("a saved unreadable character stops the copy", "copy.js", "x = odd && b ? exact(b) : { v: t };", "x = { v: t }; if (b) throw new Stop(\"not_text\");"),
+     ("a group too big for one answer stops the copy", "copy.js", "catch { const h = some.length >> 1;", "catch { throw new Stop(\"kv_get\"); const h = some.length >> 1;"),
      ("bytes put back as their written-out form", "open.js", "stored(r), {", "r.v, {"),
      ("copies locked to another key", "key.js", "CFMPUB1-BGeK6VVm6qai", "CFMPUB1-BGeK6VVm6qaj"),
      ("an empty store counts as a copy", "copy.js", 'if (!seen.size) throw new Stop("empty_store");', "")]

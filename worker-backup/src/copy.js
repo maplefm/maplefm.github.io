@@ -61,13 +61,16 @@ export async function makeCopy(env, { pub, now, id, prev, at = {} }) {
   // ---- the accounts store
   at.step = "accounts";
   const first = await listKeys(env.ACCOUNTS), seen = new Set(), win = { added: 0, gone: 0, lapsed: 0 };
+  // one answer holds at most 25 MB: a group that fails is asked for in halves, and only a single record that fails stops the copy
+  const ask = (some) => env.ACCOUNTS.get(some, { type: "text", cacheTtl: 30 });
+  const many = async (some) => { if (some.length === 1) return again("kv_get", () => ask(some)); try { return await ask(some); } catch { const h = some.length >> 1; return new Map([...await many(some.slice(0, h)), ...await many(some.slice(h))]); } };
   const read = async (names, from) => {
     const by = new Map();
     for (const n of names) { const [p, kind] = keyKind(n); if (kind !== "copy") { skip(kind); continue; } if (!by.has(p)) by.set(p, []); by.get(p).push(n); }
     for (const [p, list] of by) {
       const step = p === "settings:" ? 8 : 50;      // one bulk answer holds 25 MB; a settings record can be 1.5 MB
       for (let i = 0; i < list.length; i += step) {
-        const some = list.slice(i, i + step), got = await again("kv_get", () => env.ACCOUNTS.get(some, { type: "text", cacheTtl: 30 }));
+        const some = list.slice(i, i + step), got = await many(some);
         for (const n of some) {
           const k = from.get(n), t = got.get(n), odd = t != null && t.includes("\ufffd"), b = odd ? await again("kv_get", () => env.ACCOUNTS.get(n, { type: "arrayBuffer" })) : null, x = odd && b ? exact(b) : { v: t };
           if (t == null || (odd && !b)) { win.gone++; continue; }                                  // deleted or lapsed since the listing
