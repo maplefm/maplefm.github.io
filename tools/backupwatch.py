@@ -1,0 +1,57 @@
+"""Is the accounts backup alive? (Dec 22 2026.) Runs on GitHub, apart from the Worker that makes the copies.
+
+It lists file NAMES, sizes and times under accounts-backup/ in the private bucket, through the site server's /store list
+(the pump's key, already in GitHub). That key can't open or replace those files: /store reads and writes only archive/ and
+public/. The names say how each run went (worker-backup/src/index.js), so nothing about an account is ever fetched.
+
+  python3 tools/backupwatch.py OUT.json     writes {"ok", "detail"} for tools/watchdog.py; no counts of accounts, no names
+
+Off until the backup is switched on: watchdog.yml sets ACCOUNTS_BACKUP_ON to "1" then. From that moment silence is a
+failure too: no copy, no answer and a missing result all read as failed, never as fine."""
+import calendar, json, os, sys, time, urllib.parse, urllib.request
+
+LIST = "https://api.maplefm.gg/store?prefix=" + urllib.parse.quote("accounts-backup/")
+V1, ST = "accounts-backup/v1/", "accounts-backup/status/"
+LATE_H = 8          # a copy is due every 6 hours and a failed one is tried again each hour
+
+
+def when(x):
+    return calendar.timegm(time.strptime(str(x)[:19], "%Y-%m-%dT%H:%M:%S"))
+
+
+def verdict(files, now):
+    """files: {name: {"size", "at"}} as the server lists them. Returns (ok, detail)."""
+    copies = {k[len(V1):-len("/manifest.json")]: when(f["at"]) for k, f in files.items() if k.startswith(V1) and k.endswith("/manifest.json")}
+    marks = {k[len(ST):]: when(f["at"]) for k, f in files.items() if k.startswith(ST)}
+    failed = sorted(k for k, t in marks.items() if ".failed-" in k and now - t < LATE_H * 3600)
+    why = (" (last try: " + failed[-1].split(".failed-")[1][:30].replace("_", " ") + ")") if failed else ""
+    if not copies: return False, "no account backup has been made" + why
+    newest = max(copies); hours = (now - copies[newest]) / 3600
+    if hours > LATE_H: return False, "the newest account backup is %d hours old" % hours + why
+    if not any(k.startswith(V1 + newest + "/part-") and f.get("size") for k, f in files.items()): return False, "the newest account backup has no contents"
+    bad = {k[:-len(".damaged")] for k, t in marks.items() if k.endswith(".damaged") and now - t < 26 * 3600}
+    if bad & set(copies): return False, "%d stored account backups are damaged" % len(bad & set(copies))
+    if min(copies.values()) < now - 6 * 3600 and now - marks.get("checked", 0) > LATE_H * 3600: return False, "stored account backups are not being re-read"
+    if newest + ".review" in marks: return False, "the newest account backup is much smaller than the one before, a person needs to look"
+    if newest + ".incomplete" in marks: return False, "account backups are made, but the server now stores a kind of record they don't cover yet"
+    if newest + ".ok" not in marks: return False, "the newest account backup has no result"
+    return True, "newest account backup %d hours old, stored copies re-read" % hours
+
+
+def fetch():
+    r = urllib.request.Request(LIST, headers={"Authorization": "Bearer " + os.environ.get("INBOX_PULL_KEY", ""), "User-Agent": "clubfm-watchdog"})
+    with urllib.request.urlopen(r, timeout=60) as x: return json.loads(x.read())["files"]
+
+
+def main(out, fetch=fetch, sleep=time.sleep):
+    if os.environ.get("ACCOUNTS_BACKUP_ON") != "1":
+        print("the accounts backup is not switched on"); return
+    for i in range(3):
+        try: ok, detail = verdict(fetch(), time.time()); break
+        except Exception as e:                        # the error's kind only: its text could hold an address
+            ok, detail = False, "the list of account backups could not be read (%s)" % type(e).__name__
+            if i < 2: sleep(20)
+    json.dump({"ok": ok, "detail": detail, "at": int(time.time())}, open(out, "w")); print(("ok: " if ok else "PROBLEM: ") + detail)
+
+
+if __name__ == "__main__": main(sys.argv[1])
