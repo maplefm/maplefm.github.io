@@ -1,0 +1,24 @@
+# For tools/recover.mjs. Copy this file somewhere outside the repository, fill the five values, and pass it with --config.
+# Where they are: Cloudflare dashboard, Workers & Pages, clubfm-backup, Settings, Bindings. None of them is a secret.
+# It names the LIVE stores when filled from there. For a recovery into new stores, put the new accounts store and the new
+# database here and leave the bucket as it is.
+name = "recover"
+main = "recover.mjs"
+compatibility_date = "2026-08-06"
+account_id = "FILL"             # dashboard, Workers & Pages, right-hand side
+
+[[kv_namespaces]]
+binding = "ACCOUNTS"
+id = "FILL"
+remote = true                   # without this line wrangler opens empty stores on this computer instead
+
+[[d1_databases]]
+binding = "INBOX_DB"
+database_name = "FILL"
+database_id = "FILL"
+remote = true
+
+[[r2_buckets]]
+binding = "DATA"
+bucket_name = "FILL"
+remote = true

@@ -7,7 +7,8 @@
 // again. To undo a restore, run it again with --copy and the id it printed.
 //   --key FILE       the recovery key in a text file (needed). It is read, never shown
 //   --config FILE    wrangler settings naming the stores (needed). Copies are read from its DATA, records go to its
-//                    ACCOUNTS and INBOX_DB. To rehearse, name scratch stores there
+//                    ACCOUNTS and INBOX_DB. Start from recover.example.toml (its "remote = true" lines matter: without
+//                    them wrangler opens empty stores on this computer). To rehearse, name scratch stores there
 //   --copy ID        this copy instead of the newest
 // Reaches Cloudflare through wrangler's own sign-in: npm i --no-save wrangler, npx wrangler login.
 import { createRequire } from "node:module";
