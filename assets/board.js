@@ -7647,8 +7647,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   function itemHash() {
     var m = /item=([^&]+)/.exec(location.hash); if (!m) { first = false; return; }
     var name = ""; try { name = decodeURIComponent(m[1]); } catch (e) { return; }
-    var tries = 0, t = setInterval(function () {
-      if (++tries > 120) return clearInterval(t);
+    var tries = 0, asked = location.hash, t = setInterval(function () {
+      if (++tries > 120 || location.hash !== asked) return clearInterval(t);
       if (!D || !D.list || !D.list.length) return;
       clearInterval(t);
       var hit = null;

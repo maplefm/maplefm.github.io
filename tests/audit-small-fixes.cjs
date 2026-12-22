@@ -6,6 +6,9 @@
 //   SA-14  The quest route was wider than a phone: long "Also bring" lines pushed the page sideways.
 //   SA-31  An item link cut inside a % code stopped the whole board (an unguarded decodeURIComponent).
 //   SA-45  The quest route's share picture named a file that doesn't exist.
+//   Q-LINK Opening a second item link within about 250 ms of the first could put the card and the address back on the
+//          first item: the first link's wait wasn't dropped when the address changed (thread 14, Dec 22). Two quick presses
+//          of Back are checked the same way.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/audit-small-fixes.cjs   (exit 1 on any failure)
 const fs = require("fs"), path = require("path"); process.env.FIXTURE = process.env.FIXTURE || "market-a";
 const S = require(path.join(__dirname, "qa", "site.cjs"));
@@ -81,6 +84,40 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       const n = await p.evaluate(() => document.querySelectorAll("#rows tr[data-item]").length);
       ok("SA-31: a link cut inside a % code still draws the board, " + view, n > 10, n);
       ok("SA-31: no \"URI malformed\" error, " + view, !errs.some((e) => /URI/.test(e)), errs.join(" | "));
+      await c.close();
+    }
+    // Q-LINK: two item links (or two presses of Back) inside one 250 ms wait end on the last one
+    for (const view of ["desktop", "phone"]) {
+      const c = await context(view), p = await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" });
+      await p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 50, null, { timeout: 60000 }).catch(() => {});
+      const names = await p.evaluate(() => window.fmD().list.slice(5, 8).map((i) => i.item));
+      const on = () => p.evaluate(() => { const ip = document.getElementById("ip"); const m = /item=([^&]+)/.exec(location.hash);
+        return { card: ip && ip.dataset.item, hash: m ? decodeURIComponent(m[1]) : null }; });
+      const settle = (n) => p.waitForFunction((n) => { const ip = document.getElementById("ip"); return ip && ip.dataset.item === n; }, n, { timeout: 8000 }).catch(() => {});
+      ok("Q-LINK: the board loaded three items to open (or this proves nothing), " + view, names.length === 3 && names.every(Boolean), JSON.stringify(names));
+      // watch the card and the address every 15 ms: once on the item asked for last, they must never go back
+      const watch = (want, ms) => p.evaluate(([want, ms]) => new Promise((res) => { const seen = []; let reached = false, left = null; const t0 = performance.now();
+        const iv = setInterval(() => { const ip = document.getElementById("ip"); const m = /item=([^&]+)/.exec(location.hash); let h = null; try { h = m ? decodeURIComponent(m[1]) : null; } catch (e) {}
+          const c = ip && ip.dataset.item; if (c === want && h === want) reached = true; else if (reached && !left) left = { card: c, hash: h, at: Math.round(performance.now() - t0) };
+          if (performance.now() - t0 > ms) { clearInterval(iv); res({ reached, left }); } }, 15); }), [want, ms]);
+      for (let round = 0; round < 4; round++) {   // the race is a matter of timing: tries at several gaps
+        const gap = [0, 40, 120, 200][round], a = names[round % 2], b = names[2];
+        await p.evaluate(() => { location.hash = ""; }); await p.waitForTimeout(400);
+        // the first link, then the second as soon as the first item's card is up (how a quick second click happens)
+        await p.evaluate(([a, b, g]) => { location.hash = "item=" + encodeURIComponent(a);
+          const go = () => setTimeout(() => { location.hash = "item=" + encodeURIComponent(b); }, g);
+          const iv = setInterval(() => { const ip = document.getElementById("ip"); if (ip && ip.dataset.item === a) { clearInterval(iv); go(); } }, 5); setTimeout(() => clearInterval(iv), 3000); }, [a, b, gap]);
+        const r = await watch(b, 1500);
+        ok("Q-LINK: a second link " + gap + " ms after the first card ends on the second item and stays there, " + view, r.reached && !r.left, JSON.stringify(r));
+      }
+      // three items opened one after another, then Back twice, quickly: the first item, card and address, and it stays
+      await p.evaluate(() => { location.hash = ""; }); await p.waitForTimeout(400);
+      for (const n of names) { await p.evaluate((n) => { location.hash = "item=" + encodeURIComponent(n); }, n); await settle(n); await p.waitForTimeout(400); }
+      await p.evaluate(() => { history.back(); setTimeout(() => history.back(), 40); });
+      const r = await watch(names[0], 1500);
+      ok("Q-LINK: Back twice, quickly, ends on the first item, card and address, and stays there, " + view, r.reached && !r.left, JSON.stringify({ want: names[0], got: r }));
+      ok("Q-LINK: no page errors, " + view, !errs.length, errs.join(" | "));
       await c.close();
     }
     // SA-45: every share picture the quest route names exists in this checkout
