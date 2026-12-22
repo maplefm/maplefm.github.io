@@ -19,6 +19,7 @@ async function open(b, item, o = {}) {
   c.reports = 0; c.gone = o.gone || { need: 3, items: {} }; c.answer = o.answer || ((r) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: '{"ok":true,"n":1}' }));
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { let f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (f.endsWith(path.sep)) f += "index.html"; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: MIME[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
   await FX.use(c, { override: { [GONE]: () => c.gone, [FAST]: (had) => { const j = JSON.parse(had || '{"docs":[]}'); return c.fast ? { at: j.at, docs: [c.fast] } : { at: j.at, docs: [] }; } } });
+  await c.route(/\/data\/(live\.)?(sig|live)(\?|$)/, (r) => r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }));   // a slow run lasts past the page's next look for newer prices: there are none here
   await c.route(/^https:\/\/api\.maplefm\.gg\/gone$/, (r) => { c.reports++; return c.answer(r); });
   const p = await c.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message)); p.ctx = c;
   await p.goto("https://maplefm.gg/" + (item ? "#item=" + encodeURIComponent(item) : ""), { waitUntil: "domcontentloaded" }); await up(p, item); return p;

@@ -25,6 +25,7 @@ const ITEM = "Steely Throwing Knives", ITEM_ID = 2070005;   // a popular item, t
     const c = await b.newContext(Object.assign({}, dev, { serviceWorkers: "block" }));
     await c.route(/^https:\/\/maplefm\.gg\//, (r) => { let f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (f.endsWith(path.sep)) f += "index.html"; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: MIME[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
     await FX.use(c, { override: { "https://maplefm.gg/i/missing.json": (had) => { const m = JSON.parse(had || "{}"); m[ITEM_ID] = 1; return m; } } });
+    await c.route(/\/data\/(live\.)?(sig|live)(\?|$)/, (r) => r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }));   // a slow run lasts past the page's next look for newer prices: there are none here
     await c.route(/\/live\/data\/icons\/index\.json/, (r) => J(r, [ocrKey(ITEM).slice(0, 3)]));
     await c.route(/\/live\/data\/icons\/(?!index)/, (r) => J(r, { [ocrKey(ITEM)]: CROP }));
     await c.route(/^https:\/\/maplestory\.io\//, (r) => r.fulfill({ status: 404, body: "" }));
