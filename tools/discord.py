@@ -160,12 +160,12 @@ def post(kind, content=None, embeds=None, thread=None, once=False, until=0):
             LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}
             print("discord", kind, e.code, msg); return False
         except Exception as e:
-            # nobody answered the door: it can't have arrived, so sending it again is safe. A site note sent once keeps the
-            # careful answer (a person looks at it); a deal (until) is tried again while members still have their head start
-            shut = _unsent(e) and (not once or bool(until))
-            LAST = {"status": "failed" if shut else "uncertain", "code": type(e).__name__}
+            # nobody answered the door: it can't have arrived, so it may be sent again. "unsent" tells job_deals; to a site
+            # note sent once it stays "uncertain" (a person looks at it)
+            LAST = {"status": "uncertain", "code": type(e).__name__}
+            if _unsent(e): LAST.update({"unsent": True}, **({} if once else {"status": "failed"}))
             print("discord", kind, type(e).__name__)
-            if LAST["status"] == "uncertain": return False
+            if once or not LAST.get("unsent"): return False
             time.sleep(2)
     return False
 
@@ -1488,7 +1488,7 @@ def job_deals(data_dir, summary_path, state_path):
         if ic: emb["thumbnail"] = {"url": ic}
         LAST.clear()
         done = post("mega_deals", embeds=[emb], thread=f'{shown(r.get("i"))} · {meso(int(r["p"]))}' + (f" ×{q}" if q > 1 else ""), once=True, until=int(r.get("t") or now) + DEAL_WIN)
-        how = LAST.get("status") or ("delivered" if done else "failed")
+        how = "failed" if LAST.get("unsent") else LAST.get("status") or ("delivered" if done else "failed")
         # the public deal feed: the Worker reads it to DM Mega Deals holders watching the item
         e = next((x for x in feed if isinstance(x, dict) and x.get("key") == key and x.get("tries")), None)
         if e is None:

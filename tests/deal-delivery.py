@@ -78,7 +78,7 @@ if not os.environ.get("DISCORD_PY"):
         ("a queued post counts as sent", 'elif how == "queued": e["oid"] = LAST.get("id")', 'elif how == "queued": e["oid"] = LAST.get("id"); e["sent"] = now', "FAIL Zenith: queued isn't sent"),
         ("the clock starts when the run began", 'e["sent"] = int(time.time())', 'e["sent"] = now', "FAIL accepted: sent is when Discord answered"),
         ("a refused post is dropped", "if e[\"tries\"] < DEAL_TRIES: continue", "if False: continue", "FAIL refused: the next run posts it"),
-        ("an unclear answer is sent again", 'LAST = {"status": "failed" if shut else "uncertain"', 'LAST = {"status": "failed"', "FAIL timed out: it may have arrived")):
+        ("an unclear answer is sent again", 'LAST = {"status": "uncertain", "code": type(e).__name__}', 'LAST = {"status": "failed", "code": type(e).__name__}', "FAIL timed out: it may have arrived")):
         d = tempfile.mkdtemp(); shutil.copytree(os.path.join(ROOT, "tools"), d + "/tools", ignore=shutil.ignore_patterns("__pycache__")); p = d + "/tools/discord.py"
         if src.count(a) != 1: ok("planted fault caught: " + name, False, "could not be planted"); continue
         open(p, "w", encoding="utf-8").write(src.replace(a, b))
