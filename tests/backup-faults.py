@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts) {", "let n = records;\n  for (const p of []) {"),
      ("quest logs forgotten", "kinds.js", " quests: build: alerts:", " alerts:"),
+     ("a new kind, named through a variable, is missed", "kinds.js", "dmwait: dm-off:", "dmwait:"),
      ("unknown kinds copied silently", "kinds.js", ': ["?", "unknown"]', ': ["?", "copy"]'),
      ("codes copied", "kinds.js", '"code: tb:apptoken", "code"', '"code: tb:apptoken", "copy"'),
      ("parts can be written over", "copy.js", "blob, create())))", "blob)))"),
@@ -69,6 +70,7 @@ def one(f):
         fails = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
         return name, "caught" if fails else ("CRASHED" if r.returncode else "MISSED"), fails[0][:130] if fails else r.stderr[-200:]
     finally: shutil.rmtree(d, ignore_errors=True)
+base = one(("the code as it is", "kinds.js", "dmwait:", "dmwait:")); assert base[1] == "MISSED", base      # it has to pass first
 with ThreadPoolExecutor(3) as ex: out = list(ex.map(one, F))
 for n, s, x in out: print("%-12s %s | %s" % (s, n, x))
 bad = [n for n, s, _ in out if s != "caught"]; print("%d planted, %d not caught" % (len(out), len(bad))); sys.exit(1 if bad else 0)

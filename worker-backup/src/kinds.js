@@ -17,7 +17,8 @@ export const KEYS = new Map([
   ...all("code: tb:apptoken", "code"),
   ...all("inbox:rej: wrongcnt: wrongdm: misscnt: miss: wrong: qrepcnt: qrepdm: mkdm: mkc: alertdm: alertday: dm: dm-day: sdm-day: kofi-hour: tbseen: tbmin: tbuse: ghsched: hit: stats_sent: stats_blank: clubroles clubroles2 morning: score: digest: dealfeed: rdraft: tipimg: mshot: partnermkt: ip: link:", "short"),
   // messages: is a copy of the public data/messages.json; dmwait: a message Discord was too busy for, dropped after a day
-  ...all("messages: dmwait:", "short"),
+  // dm-off: this person takes no messages from the bot, not asked again for a day; ch2: a Discord channel looked up by name, kept a day
+  ...all("messages: dmwait: dm-off: ch2:", "short"),
   ...all("snap: zfast: stats popular acctcount speed: data: stream: traffic:", "made"),
 ]);
 export const TABLES = new Map([

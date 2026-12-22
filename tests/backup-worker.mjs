@@ -174,6 +174,9 @@ r.clock.t += 5 * 365 * 86400; const before = r.copies().length; await r.go(); ok
 ok("it answers nobody", (await worker.fetch()).status === 404 && /workers_dev = false/.test(readFileSync(new URL("../worker-backup/wrangler.toml", import.meta.url), "utf8")) && !/\broutes?\b\s*=/.test(readFileSync(new URL("../worker-backup/wrangler.toml", import.meta.url), "utf8")));
 const src = readdirSync(new URL("../worker/src/", import.meta.url)).map((f) => readFileSync(new URL("../worker/src/" + f, import.meta.url), "utf8")).join("\n");
 const names = [...src.matchAll(/ACCOUNTS\.(?:get|put|delete|getWithMetadata)\(\s*["'`]([a-z][a-zA-Z0-9_-]*:?)/g), ...src.matchAll(/prefix: ["'`]([a-z][a-zA-Z0-9_-]*:)/g), ...src.matchAll(/(?:^|[^a-zA-Z])(?:[A-Z]?KEY|kv) = \([a-z]*\) => ["'`]([a-z]+:)/g)].map((y) => y[1]);
+// a name built a line earlier and passed on as a variable: ACCOUNTS.put(restKey, ...) with restKey = "dm-off:" + id
+for (const v of new Set([...src.matchAll(/ACCOUNTS\.(?:get|put|delete|getWithMetadata)\(\s*([a-zA-Z_]\w*)\s*[,)]/g)].map((y) => y[1]))) for (const y of src.matchAll(new RegExp("[ ,;(]" + v + " = [\"'`]([a-z][a-zA-Z0-9_-]*:)", "g"))) names.push(y[1]);
+ok("  also one that is passed on as a variable", names.includes("dm-off:") && names.includes("ch2:"));
 ok("every kind of record the server's code names is classified (" + new Set(names).size + " names)", names.length > 60 && names.every((k) => keyKind(k)[1] !== "unknown"), [...new Set(names)].filter((k) => keyKind(k)[1] === "unknown"));
 const tables = [...src.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/g)].map((y) => y[1]); ok("and every table it makes (" + new Set(tables).size + ")", tables.length > 15 && tables.every((t) => tableKind(t) !== "unknown"), tables.filter((t) => tableKind(t) === "unknown"));
 console.log(`\n${n} checks, ${bad} failed`); process.exit(bad ? 1 : 0);
