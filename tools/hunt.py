@@ -7,7 +7,8 @@ One entry per listing: seller, channel, room, item, price (each), seen. Left out
 3. a listing that sold, or whose shop was seen again in the same room without it, or not seen for 12 hours;
 4. a listing with no channel and FM room read (nobody can walk to it);
 5. a listing the board itself still holds back as a possible Mega Deal (the same line and wait as worker/src/hold.js:
-   20% under the item's price, or under a priced line for a copy read only in part, seen in the last 15 minutes)."""
+   20% under the item's price, or under a priced line for a copy read only in part, first seen as one in the last 15
+   minutes: the summary's "held" has the first scans)."""
 import json, os, re, sys, time
 
 KEEP_S, HOLD_S, HOLD_CUT = 12 * 3600, 900, 0.8
@@ -78,6 +79,7 @@ def build(data_dir, summary, root, world=None, now=None):
     # what a possible deal is judged by: the item's price, and for a copy with some stats read the priced lines it could be
     ref = {r.get("item"): max(r.get("typ") or 0, r.get("typHead") or 0) for r in (summary.get("rows") or []) if isinstance(r, dict)}
     lines = {r.get("item"): r["hl"] for r in (summary.get("rows") or []) if isinstance(r, dict) and isinstance(r.get("hl"), list)}
+    first = summary.get("held") or {}
     L, shop = {}, {}
     readp = {}                                     # item -> prices of copies whose stats were read
     statk = stat_kinds(root)
@@ -107,7 +109,10 @@ def build(data_dir, summary, root, world=None, now=None):
         if o["read"] or o["sold"] or not o["c"] or now - o["t"] > KEEP_S: continue
         if shop.get((k[0], o["c"], o["r"]), 0) > o["t"] + 60: continue          # the shop was seen again without it
         u = o["p"] / max(1, o["q"]) if o["q"] > 1 else o["p"]
-        if (u < (ref.get(o["item"]) or 0) * HOLD_CUT or could_be(o.get("x"), u, lines.get(o["item"]))) and now - o["t"] < HOLD_S: continue          # Mega Deals see it first
+        line = could_be(o.get("x"), u, lines.get(o["item"]))
+        if line or u < (ref.get(o["item"]) or 0) * HOLD_CUT:                    # Mega Deals see it first
+            fk = "%s|%s|%s" % (k[0], str(o["item"]).lower(), o["p"]) + ("|x" if line else "")
+            if now - min(o["t"], first.get(fk) or o["t"]) < HOLD_S: continue
         rp = list((readp.get(o["item"]) or {}).values())
         spread = len(rp) >= 6 and sorted(rp)[(3 * len(rp)) // 4] >= 5 * max(1, sorted(rp)[len(rp) // 4])
         out.append({"seller": o["seller"], "channel": int(o["c"]), "room": int(o["r"][2:]), "item": o["item"], "price": int(u), "seen": o["t"],

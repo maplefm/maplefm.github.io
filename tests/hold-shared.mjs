@@ -38,6 +38,13 @@ const F = [
   { s: "Refused", i: "Work Gloves", p: 2060000, x: LINE, min: 13, tried: 12, show: false, why: "a post that was only tried or queued starts nothing" },
   { s: "GaveUp", i: "Work Gloves", p: 2070000, x: LINE, min: 16, tried: 15, show: true, why: "its post never got through: public 15 minutes after the scan" },
   { s: "Never", i: "Work Gloves", p: 2050000, x: LINE, min: 17, show: true, why: "too old to be posted any more: public" },
+  // first: minutes since the first scan that showed the deal, when it was seen again since. line: that scan had its stats
+  { s: "SeenAgain", i: "Work Gloves", p: 2080000, x: LINE, min: 1, first: 14, line: true, show: false, why: "seen again a minute ago, first seen 14 minutes ago: it still waits" },
+  { s: "NoRestart", i: "Work Gloves", p: 2090000, x: LINE, min: 1, first: 16, line: true, show: true, why: "seen again a minute ago, first seen 16 minutes ago and never posted: seeing it again doesn't restart the wait" },
+  { s: "PlainAgain", i: "Steel Plate", p: 62000, min: 1, first: 300, show: true, why: "a plain deal public for hours stays public when it is seen again" },
+  { s: "ReadLater", i: "Work Gloves", p: 2100000, x: LINE, min: 1, first: 300, show: false, why: "up for hours with its stats unread, a deal on its own line now they are: its own wait starts" },
+  { s: "AgainPosted", i: "Work Gloves", p: 2110000, x: LINE, min: 1, first: 21, line: true, sent: 9, show: false, why: "posted 12 minutes after the first scan: still the members' 9 minutes later, 21 after the scan" },
+  { s: "PostedLate", i: "Work Gloves", p: 2120000, x: LINE, min: 1, first: 40, line: true, sent: 2, show: true, why: "already public when it was posted: nothing is taken back" },
 ];
 const row = (f, w) => Object.assign({ s: f.s, i: f.i, p: f.p, q: 1, t: nowS() - f.min * 60, r: "FM5", c: 2 }, f.x ? { x: f.x } : {}, w === "Zenith" ? { w } : {});
 const db = new DatabaseSync(":memory:");
@@ -61,6 +68,7 @@ function setUp(world, opt = {}) {
   const other = z ? "Windia" : "Zenith";
   files = { [z ? "inbox-zenith.json" : "inbox.json"]: [doc], [z ? "inbox.json" : "inbox-zenith.json"]: [] };
   if (!opt.noPrices) { files[z ? "summary-zenith.json" : "summary.json"] = summary(world, !opt.oldBoard); files["summary-public.json"] = { at: clock, rows: [{ item: "Steel Plate", typ: 100000 }, { item: "Work Gloves", typ: 900000, equip: true }] }; files["summary-zenith-public.json"] = Object.assign({ world: "Zenith" }, files["summary-public.json"]); }
+  if (!opt.noPrices) files[z ? "summary-zenith.json" : "summary.json"].held = Object.fromEntries(F.filter((f) => f.first).map((f) => [(f.s + "|" + f.i + "|" + f.p).toLowerCase() + (f.line ? "|x" : ""), nowS() - f.first * 60]));
   if (!opt.noPosts) files[z ? "discord_dealfeed_zenith.json" : "discord_dealfeed.json"] = F.filter((f) => f.sent || f.tried).map((f) => Object.assign({ t: nowS() - (f.sent || f.tried) * 60, item: f.i, s: f.s, p: f.p }, f.sent ? { sent: nowS() - f.sent * 60 } : {}));
   // the other world's files say the opposite, so an answer read from the wrong world shows
   if (!opt.noPrices) files[z ? "summary.json" : "summary-zenith.json"] = { at: clock, world: z ? undefined : "Zenith", rows: [{ item: "Steel Plate", typ: 1000 }, { item: "Work Gloves", equip: true, typ: 1000, hl: [] }] };
@@ -117,11 +125,13 @@ function child(src, extra) {
 // planted faults: each must be named by the check it breaks. A copy that crashes doesn't count as caught.
 if (!process.env.HOLD_FAULT && !process.env.WORKER_SRC) {
   const FAULTS = [
-    ["the old rule: judged by the item's price only", "hold.js", "return e.hl.some(", "return false && e.hl.some(", /FAIL Windia \/data\/fast: an equipment deal under its own line/],
-    ["the 10 minutes counted from the scan", "hold.js", "return at && nowS - at < 86400 ? at + HOLD_S : (r.t || 0) + WAIT_S;", "return (r.t || 0) + HOLD_S;", /FAIL Windia \/data\/fast: posted 8 minutes after the scan/],
+    ["the old rule: judged by the item's price only", "hold.js", "unit < e.top * HOLD_CUT : e.hl.some(", "false : false && e.hl.some(", /FAIL Windia \/data\/fast: an equipment deal under its own line/],
+    ["the 10 minutes counted from the scan", "hold.js", "return at && at <= open && nowS - at < 86400 ? at + HOLD_S : open;", "return t + HOLD_S;", /FAIL Windia \/data\/fast: posted 8 minutes after the scan/],
+    ["seeing a listing again restarts its wait", "index.js", "holdTable(v.rows, v.held)", "holdTable(v.rows)", /FAIL Windia \/data\/fast: seen again a minute ago, first seen 16/],
+    ["a copy read later gets no wait of its own", "hold.js", '=== 2 ? k + "|x" : k', "=== 9 ? k : k", /FAIL Windia/],
     ["a post counts from when it was tried", "hold.js", "if (d && d.item && d.sent) { const k = postKey(d.s, d.item, d.p); m.set(k, Math.max(m.get(k) || 0, d.sent)); }", "if (d && d.item) { const k = postKey(d.s, d.item, d.p); m.set(k, Math.max(m.get(k) || 0, d.t)); }", /FAIL Windia \/data\/fast: a post that was only tried/],
-    ["no prices read as nothing to hold", "hold.js", "if (!table) return true;", "if (!table) return false;", /FAIL with no prices to judge by/],
-    ["an unknown name read as no deal", "hold.js", "if (!e) return true;", "if (!e) return false;", /FAIL Windia \/data\/fast: a name with no price/],
+    ["no prices read as nothing to hold", "hold.js", "if (!table) return 1;", "if (!table) return 0;", /FAIL with no prices to judge by/],
+    ["an unknown name read as no deal", "hold.js", "if (!e) return 1;", "if (!e) return 0;", /FAIL Windia \/data\/fast: a name with no price/],
     ["Zenith judged by Windia's prices", "index.js", 'z = world === "Zenith" ? "-zenith" : ""', 'z = ""', /FAIL Zenith \/data\/fast: a/],
     ["the bundle's fast lane not held", "index.js", "if (hp) holdDeals(fd, hp.table, hp.posts);", "", /FAIL Windia \/data\/live's fast lane: a plain deal waits/],
     ["the archive files not held", "index.js", "if (hp) { const a = docAt(t);", "if (false) { const a = docAt(t);", /FAIL Zenith \/data\/live's archive files: a plain deal waits/],

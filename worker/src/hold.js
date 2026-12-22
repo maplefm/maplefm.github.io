@@ -6,8 +6,11 @@
 // asks the same question of a raw row, so a listing that can be a Mega Deal is never public before its time.
 // tests/held-public.py checks that the two agree, tests/hold-shared.mjs the routes.
 //
-// Posted: public 10 minutes after Discord accepted the post. Not posted by 15 minutes after the scan: public then, and it
-// is never posted late. Nothing is held past 25 minutes, whatever fails (WAIT_S + HOLD_S).
+// The clock starts at the first scan that showed it could be a deal, and seeing it again never restarts it. Posted: public
+// 10 minutes after Discord accepted the post. Not posted 15 minutes after that first scan: public then, for good. So
+// nothing is held past 25 minutes, whatever fails (WAIT_S + HOLD_S). A copy whose stats are read later and turn out to
+// be a deal on its own line starts its own clock at that scan. The pump keeps the first scans in the private summary
+// ("held": "seller|item|price" to seconds, with "|x" for a deal on the copy's own line).
 // It holds when in doubt. No prices to judge by, a name the board doesn't know, or a copy whose line can't be told
 // apart: the row waits out the head start like a deal, because late is better than early.
 
@@ -21,8 +24,8 @@ const nameKeys = (n) => {
   const b = String(n || "").replace(/ Scroll: (Lesser|Intermediate|Greater|Chaos|Superior)$/, (m, t) => " Scroll " + ({ Lesser: "100%", Intermediate: "60%", Greater: "10%", Chaos: "Chaos", Superior: "Superior" })[t]).toLowerCase();
   return a === b ? [a] : [a, b];
 };
-// rows: a world's private summary rows. null when there are none: the caller then holds everything fresh.
-export function holdTable(rows) {
+// rows, first: a world's private summary rows and its "held". null when there are no rows: the caller then holds everything fresh.
+export function holdTable(rows, first) {
   if (!Array.isArray(rows) || !rows.length) return null;
   const t = new Map();
   for (const r of rows) {
@@ -32,21 +35,21 @@ export function holdTable(rows) {
       top: Array.isArray(r.hl) ? 0 : Math.max(0, ...Object.values(r.rt || {}).map((v) => (v && v[0]) || 0)) };
     for (const k of nameKeys(r.item)) t.set(k, e);
   }
+  t.first = first && typeof first === "object" ? first : {};
   return t.size ? t : null;
 }
-// could this open listing be a deal, whatever its age? r: a raw row { i, p, q, x }
+// could this open listing be a deal, whatever its age? 2: on the copy's own line, 1: on the item's price, 0: no. r: a raw row { i, p, q, x }
 export function dealish(r, table) {
-  if (!table) return true;
+  if (!table) return 1;
   const e = table.get(String(r.i || "").toLowerCase());
-  if (!e) return true;
+  if (!e) return 1;
   const unit = (r.p || 0) / Math.max(1, r.q || 1);
-  if (!(unit > 0)) return false;
-  if (unit < e.typ * HOLD_CUT) return true;
-  const x = r.x; if (!x || typeof x !== "object") return false;
-  if (!e.hl) return unit < e.top * HOLD_CUT;
-  return e.hl.some(([price, left, passed, tot]) => unit < price * HOLD_CUT
+  if (!(unit > 0)) return 0;
+  const x = r.x && typeof r.x === "object" ? r.x : null;
+  if (x && (!e.hl ? unit < e.top * HOLD_CUT : e.hl.some(([price, left, passed, tot]) => unit < price * HOLD_CUT
     && (x.SLOTS == null || x.SLOTS === left) && (x.UP == null || x.UP === passed)
-    && Object.keys(tot || {}).every((k) => (x[k] || 0) === tot[k]));
+    && Object.keys(tot || {}).every((k) => (x[k] || 0) === tot[k])))) return 2;
+  return unit < e.typ * HOLD_CUT ? 1 : 0;
 }
 const postKey = (s, i, p) => String(s || "").toLowerCase() + "|" + String(i || "").toLowerCase() + "|" + p;
 // feed: the members' own record of deals (data/discord_dealfeed*.json). An entry counts from "sent", when Discord
@@ -58,15 +61,16 @@ export function postTimes(feed) {
   return m;
 }
 // when a listing that could be a deal goes public (epoch seconds): the same rule as the board's heldUntil
-export function heldUntil(r, posts, nowS) {
-  if (!posts) return (r.t || 0) + WAIT_S + HOLD_S;
-  const at = posts.get(postKey(r.s, r.i, r.p)) || 0;
-  return at && nowS - at < 86400 ? at + HOLD_S : (r.t || 0) + WAIT_S;
+export function heldUntil(r, table, posts, nowS) {
+  const k = postKey(r.s, r.i, r.p), t = r.t || 0, first = Math.min(t, (table && table.first[dealish(r, table) === 2 ? k + "|x" : k]) || t);
+  if (!posts) return first + WAIT_S + HOLD_S;
+  const at = posts.get(k) || 0, open = first + WAIT_S;
+  return at && at <= open && nowS - at < 86400 ? at + HOLD_S : open;      // a post after it went public takes nothing back
 }
 // table: holdTable(...), posts: postTimes(...), both of the row's own world
 export function isHeld(r, table, posts, nowS) {
   if (!r || r.so || r.k === "b") return false;
-  return !(nowS - (r.t || 0) >= WAIT_S + HOLD_S) && nowS < heldUntil(r, posts, nowS) && dealish(r, table);
+  return !(nowS - (r.t || 0) >= WAIT_S + HOLD_S) && !!dealish(r, table) && nowS < heldUntil(r, table, posts, nowS);
 }
 // takes the held rows out of a list of upload documents, in place
 export function holdDeals(docs, table, posts, nowMs) {

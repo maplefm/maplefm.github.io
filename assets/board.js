@@ -1822,7 +1822,7 @@
       });
       // Mega Deals first: a listing that could be a deal stays off the public board for its first 10 minutes, so Club and
       // Mega Deals holders see it first. Then it goes public.
-      var fresh = live.filter(function (x) { if (!DEALS_ON && heldBy(it, x, now)) { HELD = Math.min(HELD, heldUntil(x)); return false; } return true; });
+      var fresh = live.filter(function (x) { if (!DEALS_ON && heldBy(it, x, now)) { HELD = Math.min(HELD, heldUntil(it, x)); return false; } return true; });
       // Where to buy, Cheapest now and deals use only shops you can walk to: an FM room on a channel a scanner actually
       // read. Trade chat, megaphones, FM Entrance boards and streams without a room still feed the prices in the
       // background. Club and Mega Deals also see chat posts there, since a seller's name is enough to whisper.
@@ -2367,25 +2367,45 @@
     var su = slotsUsed(it.item, l); if (su == null) return null;
     var r = it.rollTyp[rollKey(it.item, l, su)]; return r && r.n >= DEALN ? r : null;
   }
-  // could this open listing be a deal? typHead: the headline before the pump settled it on the Clean line's number
+  // could this open listing be a deal? 2: on its own line, 1: on the item's price, 0: no. typHead: the headline before
+  // the pump settled it on the Clean line's number
   function dealish(it, l) {
-    if (!it || !l || l.so || l.b || !(l.u > 0)) return false;
-    if (l.u < Math.max(it.typ || 0, it.typHead || 0) * HOLD_CUT) return true;
-    var r = dealLine(it, l); return !!r && l.u < r.typ * HOLD_CUT;
+    if (!it || !l || l.so || l.b || !(l.u > 0)) return 0;
+    var r = dealLine(it, l); if (r && l.u < r.typ * HOLD_CUT) return 2;
+    return l.u < Math.max(it.typ || 0, it.typHead || 0) * HOLD_CUT ? 1 : 0;
   }
   // When it goes public: 10 minutes after the members' post. The pump hands its build the posts (FM_POSTED: "seller|item|
   // price" to seconds, tools/snapshot.py). A listing that could be a deal and isn't posted yet waits 15 minutes from the
-  // scan: posts stop at 12 (DEAL_WIN in tools/discord.py), so past that none is coming. No list of posts: the longest
-  // wait. A visitor's own page has no posts and only backs up the server's hold, so it counts from the scan.
+  // first scan that showed it: posts stop at 12 (DEAL_WIN in tools/discord.py). Seeing it again never restarts the wait
+  // (FM_FIRST, kept from build to build in the private summary's "held"), so nothing waits past 25 minutes. A copy whose
+  // stats are read later and turn out to be a deal on its own line ("|x") starts its own wait. No list of posts: the
+  // longest wait. A visitor's own page has neither and only backs up the server's hold, so it counts from the scan.
   var HOLD_WAIT = 15 * 6e4, POSTED = null; if (PUMP_BUILD) { try { POSTED = window.FM_POSTED || null; } catch (e) {} }
-  function heldUntil(l) {
+  var FIRST = {}; if (PUMP_BUILD) { try { FIRST = window.FM_FIRST || {}; } catch (e) {} }
+  // a listing's keys in both lists: the name shown and the name as scanned
+  function holdKeys(l) { var a = String(l.s).toLowerCase() + "|", b = "|" + l.p; return [a + String(l.i).toLowerCase() + b, a + String(l.raw || l.i).toLowerCase() + b]; }
+  function heldUntil(it, l) {
     if (!PUMP_BUILD) return l.t + HOLD;
-    if (!POSTED) return l.t + HOLD_WAIT + HOLD;
-    var a = String(l.s).toLowerCase() + "|", b = "|" + l.p, now = Date.now();
-    var at = Math.max(POSTED[a + String(l.i).toLowerCase() + b] || 0, POSTED[a + String(l.raw || "").toLowerCase() + b] || 0) * 1000;
-    return at && now - at < DAY ? at + HOLD : l.t + HOLD_WAIT;
+    var k = holdKeys(l), x = dealish(it, l) === 2 ? "|x" : "", first = Math.min(l.t, (FIRST[k[0] + x] || FIRST[k[1] + x] || Infinity) * 1000);
+    if (!POSTED) return first + HOLD_WAIT + HOLD;
+    var at = Math.max(POSTED[k[0]] || 0, POSTED[k[1]] || 0) * 1000, open = first + HOLD_WAIT;
+    return at && at <= open && Date.now() - at < DAY ? at + HOLD : open;     // a post after it went public takes nothing back
   }
-  function heldBy(it, l, now) { return !!l && now - l.t < HOLD_WAIT + HOLD && now < heldUntil(l) && dealish(it, l); }
+  // the first scans, for the next build and the Worker: every listing seen in the last day that could be, or once was, a
+  // deal. Asked before fmGoPublic, saved in the private summary only.
+  window.fmHoldFirst = function () {
+    var out = {}, now = Date.now(); if (!PUMP_BUILD || !D || D.preview) return out;
+    D.L.forEach(function (l) {
+      if (l.so || l.b || now - l.t > DAY) return;
+      var k = holdKeys(l), d = dealish(D.byName[l.i], l);
+      ["", "|x"].forEach(function (x, n) {
+        var t = Math.min(FIRST[k[0] + x] || Infinity, FIRST[k[1] + x] || Infinity, out[k[0] + x] || Infinity, d === n + 1 ? Math.floor(l.t / 1000) : Infinity);
+        if (t < Infinity) out[k[0] + x] = out[k[1] + x] = t;
+      });
+    });
+    return out;
+  };
+  function heldBy(it, l, now) { return !!l && now - l.t < HOLD_WAIT + HOLD && !!dealish(it, l) && now < heldUntil(it, l); }
   // The time a listing is shown with. Club and Mega Deals members see deals 20%+ under typical as soon as they're seen;
   // everyone else gets them 10 minutes later, and for them the listing is new when it reaches them, so its clock starts
   // then. Sales, members and everything that wasn't held show the time it was seen.
@@ -7938,13 +7958,13 @@
         var ub0 = UB[name] || sumUB()[name]; if (!set && qty === 1 && ub0 && r.p > ub0.each * 4 && r.p / ub0.n >= ub0.each / 2 && r.p / ub0.n <= ub0.each * 2) qty = ub0.n;
         var u = set ? r.p : r.p / qty;
         if (now - t > DAY || t > now + 120e3) return;
-        if (!DEALS_ON && heldBy(i, { i: name, u: u, t: t, x: r.x || null, xt: r.xt || null, xj: r.xj || "", xn: r.xn || "" }, now)) return;           // the members' head start
         if (i.typ >= 2000 && u < i.typ * 0.03) return;                                  // "1 for 1 mesos": a misread
         if (i.typ > 0 && u > i.typ * 1000) return;                                      // a placeholder price (111,111,111,111): the build hides these too
         var k = freshKey(r.s, name, u, set ? 1 : qty);
         // already on the board: the same seller, item, price and bundle seen in the last day is the same listing, now seen again
         var same = null; (i.buy || i.asks).some(function (x) { if (!x.chat && freshKey(x.s, x.i, x.u, x.q) === k && Math.abs(x.t - t) < DAY) { same = x; return true; } return false; });
         if (same) { if (t > same.t) { same.t = t; same.st = "up"; markOne(same); touched.push(i); } return; }   // seen in the shop again: still up, also after a report older than this scan
+        if (!DEALS_ON && heldBy(i, { i: name, u: u, t: t, x: r.x || null, xt: r.xt || null, xj: r.xj || "", xn: r.xn || "" }, now)) return;           // the members' head start (a listing already here was public before)
         if (FRESH_KEYS[k]) return;
         var room = fixRoom(r.r) || "";
         var l = { i: name, raw: r.i, tl: cn.tl, s: r.s, p: r.p, q: set ? 1 : qty, u: u, n: set ? qty : 0, so: false, b: false, r: room, c: r.c || 0, t: t, tx: !!r.t, chat: false, ns: false,
