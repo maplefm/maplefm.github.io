@@ -5,22 +5,23 @@
 //   FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/saved-tabs.mjs [case ...]
 //   OLD_ROOT=<checkout>   an older version of the site: its page beside this one's (oldtab, olddevice, oldback) and its
 //                         server under this page (oldserver). Without it those cases can't run and count as failed.
+//   ENGINE=firefox|webkit another browser engine (webkit is what Safari is built on, not Safari itself)
 //   PAGE_ROOT=<checkout>  test that checkout's page instead of this one's (to see the checks catch the original faults)
-import { createRequire } from "module"; import { fileURLToPath, pathToFileURL } from "url"; import fs from "fs"; import path from "path"; import { spawn } from "child_process";
+import { createRequire } from "module"; import { fileURLToPath, pathToFileURL } from "url"; import fs from "fs"; import path from "path"; import os from "os"; import { spawn, execFileSync } from "child_process";
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), SITE = process.env.PAGE_ROOT || HERE, OLD = process.env.OLD_ROOT || "";
 const rq = createRequire(import.meta.url), pw = rq("playwright"), fx = rq("./fixture.cjs");
 const { makeRig } = await import("./signedin/rig.mjs");
 if (fx.mode !== "replay") { console.log("FAIL saved-tabs needs FIXTURE=<pack>"); process.exit(1); }
 let fails = 0, id = ""; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + id + ": " + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
 const TYPE = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".json": "application/json" };
-const NAMES = ["oldtab", "olddevice", "oldserver", "offline", "sametrade", "quantities", "twopeople", "retries", "tabs", "cleared", "oldcleared", "itempage"];
+const NAMES = ["oldtab", "olddevice", "oldserver", "offline", "sametrade", "quantities", "twopeople", "retries", "tabs", "cleared", "oldcleared", "paused", "itempage"];
 // most of the time is waiting for the page to save, so the cases run three at a time, each in a process of its own
 if (!process.argv[2]) {
   const todo = NAMES.slice(); let bad = 0;
   await Promise.all([1, 2, 3].map(async () => { for (let n; (n = todo.shift());) await new Promise((done) => { const c = spawn(process.execPath, ["--experimental-sqlite", fileURLToPath(import.meta.url), n], { stdio: ["ignore", "pipe", "inherit"] }); let s = ""; c.stdout.on("data", (d) => { s += d; }); c.on("close", (code) => { console.log(s.trim()); if (code) bad++; done(); }); }); }));
   console.log(bad ? bad + " cases failed" : "all " + NAMES.length + " cases ok"); process.exit(bad ? 1 : 0);
 }
-const b = fx.attach(await pw.chromium.launch()), wait = (ms) => new Promise((r) => setTimeout(r, ms)), PUSH = 3600, J = JSON.stringify;
+const b = fx.attach(await pw[process.env.ENGINE || "chromium"].launch()), wait = (ms) => new Promise((r) => setTimeout(r, ms)), PUSH = 3600, J = JSON.stringify;
 const KN = "Steely Throwing Knives", A = "Work Gloves", B = "Steel Slain", C = "Pan Lid";
 
 // one browser, signed in as st.who; st.root is the version of the site it opens, st.mode breaks the connection
@@ -169,6 +170,19 @@ const CASES = {
     }
   },
   oldcleared: () => CASES.cleared(OLD),   // the same with the previous server
+  // saving paused on the server for a while, as when the Worker is changed (worker/tools/pause-saves.py): the page says so and sends it later
+  async paused() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "paused-")); fs.mkdirSync(path.join(dir, "tests/signedin"), { recursive: true }); fs.mkdirSync(path.join(dir, "worker")); fs.copyFileSync(path.join(HERE, "tests/signedin/rig.mjs"), path.join(dir, "tests/signedin/rig.mjs"));
+    execFileSync("python3", [path.join(HERE, "worker/tools/pause-saves.py"), path.join(HERE, "worker/src"), path.join(dir, "worker/src")]);
+    const on = await rigOf(), off = await (await import(pathToFileURL(path.join(dir, "tests/signedin/rig.mjs")).href)).makeRig({ env: { ACCOUNTS: on.KV, INBOX_DB: on.DB } }), rig = { call: (...a) => (rig.off ? off : on).call(...a) };
+    const p = await open(await browser(rig, { who: "member" })), q = await open(await browser(rig, { who: "member" })); await start(rig, p, q);
+    const says = (x) => x.evaluate(() => document.getElementById("m-acct").textContent), before = await acct(rig); rig.off = 1; await untrade(p, A); await sell(q, KN, 9); await trade(q, "Dark Shadow"); await wait(PUSH);
+    const t = [await says(p), await says(q)]; ok("saving paused: neither page says saved, both say the change isn't in the account yet, and it isn't", t.every((x) => /not saved to your account yet/.test(x) && !/settings saved/.test(x)) && eq(await acct(rig), before), [t, await acct(rig)]);
+    await again(p); ok("a refresh in the pause keeps the change in the browser", (await here(p)).trades === B, await here(p));
+    rig.off = 0; for (const x of [p, q]) { await x.evaluate(() => window.dispatchEvent(new Event("online"))); await wait(PUSH); } await again(p); await again(q);
+    const got = await acct(rig), want = { trades: "Dark Shadow," + B, sell: C + " 5," + KN + " 23" }; ok("saving on again: both devices' changes arrive, and the page says saved", eq(got, want) && eq(await here(p), want) && eq(await here(q), want) && /settings saved/.test(await says(q)), [got, await here(p), await says(q)]);
+    fs.rmSync(dir, { recursive: true, force: true });
+  },
   // stop watching from an item's own page, which the board must not take for an old tab
   async itempage() {
     const rig = await rigOf(), c = await browser(rig, { who: "member" }), p = await open(c); await put(rig, { "fm-watch": J({ [A]: { t: 1 }, [B]: { t: 1 } }) }); await again(p); const x = await c.newPage();

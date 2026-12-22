@@ -551,6 +551,28 @@ jobs:
         run: python3 tests/xsurface/xsurface-faults.py
       - name: Price and equipment integrity checks, price-label calibration, planted faults
         run: python3 tests/equip-integrity-faults.py && python3 tests/labelcalib-faults.py
+  # Dec 22 2026 (owner: Chrome, Firefox and WebKit). New, so report only; the same cases are required on Chromium in stability
+  saves-engines:
+    if: github.event.schedule != '43 8 * * 0'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { engine: [firefox, webkit] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save playwright@1.52.0 && timeout -k 10 600 npx playwright install --with-deps ${{ matrix.engine }}
+      - name: "Report only: saved lists on ${{ matrix.engine }}"
+        env:
+          FIXTURE: market-a
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          git fetch -q --depth 1 origin b84a835e3528eb9427d09ef83ca04143853d19d9
+          git worktree add -q "$RUNNER_TEMP/old" b84a835e3528eb9427d09ef83ca04143853d19d9
+          OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/saved-tabs.mjs
   stability:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
@@ -597,6 +619,8 @@ jobs:
           git fetch -q --depth 1 origin b84a835e3528eb9427d09ef83ca04143853d19d9
           git worktree add -q "$RUNNER_TEMP/old" b84a835e3528eb9427d09ef83ca04143853d19d9
           OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/saved-tabs.mjs
+      - name: No confirmed save is lost while the Worker is changed or put back (devices saving all the time)
+        run: OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/deploy-saves.mjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
