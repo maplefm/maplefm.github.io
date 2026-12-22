@@ -315,6 +315,7 @@ jobs:
           node tests/world-prefetch.cjs
           node tests/market-worlds-ux.cjs chromium
           node tests/market-listing-ux.cjs chromium
+          node tests/market-stack-ux.cjs chromium
           node tests/item-world-ux.cjs chromium
       # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
       # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working

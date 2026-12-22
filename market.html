@@ -97,7 +97,6 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 /* the floating Sell button never sits on the last listing: room for it under the list */
 #view{padding-bottom:76px}
 body{padding-bottom:70px}
-@media (max-width:700px){.fab{bottom:calc(12px + var(--bbh,0px))}}   /* above the bottom bar (nav.css), which covered it */
 @media (max-width:600px){.hero h1{font-size:1.55rem}.panel{padding:14px}.btn{padding:9px 12px}}
 .shotprev{display:flex;gap:12px;align-items:flex-start;margin-top:10px;flex-wrap:wrap}.shotprev img{max-width:220px;max-height:260px;border-radius:8px;border:1px solid var(--line)}.shotprev .full{font-weight:700;margin:0 0 6px}.shotprev>div{flex:1 1 180px;min-width:0}
 .btn.sm{padding:6px 10px;font-size:.82rem}
@@ -214,10 +213,20 @@ body{padding-bottom:70px}
     if (!c) { var k = KIND[String(l.item).toLowerCase()] || ""; c = /Scroll/.test(l.item) ? "Scrolls" : /^Equip:Cash/.test(k) ? "Cash" : /^Equip/.test(k) ? "Equips" : /^Use/.test(k) ? "Use" : /^Cash/.test(k) ? "Cash" : /^Etc/.test(k) ? "Etc" : "Other"; }
     return c === "Weapons" ? "Equips" : c === "Stars" ? "Use" : c;
   }
-  // The typical price this listing can fairly be put beside, or 0. Gear that rolls or takes scrolls is priced by its stats, and
-  // a seller's stats are free text: beside a clean price, a scrolled copy read as a wild overcharge (Dec 22 2026), and gear with
-  // no stats given is not known to be clean. Gear with no slots (cash items: no `equip` on the board's row) has one price.
-  function typOf(l) { var r = ROWS[l.item]; return !r || r.equip || l.stats || l.detail ? 0 : refOf(r); }
+  // The typical price this listing can fairly be put beside, or 0. Gear that rolls or takes scrolls is priced by its stats:
+  // beside a clean price, a scrolled copy read as a wild overcharge (Dec 22 2026). Gear with no stats given is not known to be
+  // clean. Gear with no slots (cash items: no `equip` on the board's row) has one price.
+  function typOf(l) { var r = ROWS[l.item]; return !r ? 0 : r.equip ? sameClean(r, l) : l.stats || l.detail ? 0 : refOf(r); }
+  // Gear has a true equal on the board in one case: a weapon whose seller wrote "clean" and its attack and nothing else ("34 ATT,
+  // clean"), when the board prices exactly that copy from 3 sales or more ("Clean 34 ATT", never "35 ATT or more"). Not armor:
+  // its plain "Clean" price says nothing about an extra stat. "Clean" is the seller's word, so the page names the copy it means.
+  function sameClean(r, l) {
+    if (r.cat !== "Weapons") return 0;
+    var t = String(l.stats || "").toLowerCase(), m = /\bclean\b/.test(t) && !l.detail && /^\W*(\d+)\s*(w\.?\s?|m\.?\s?)?att(?:ack)?\W*$/.exec(t.replace(/\bclean\b/, " ")), p = 0;
+    if (!m) return 0; var k = (m[2] || "").charAt(0) === "m" ? "MATT" : "ATT";
+    (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (sv[0] === k && g[0] === "Clean " + (+m[1]) + " " + k && g[1] === "sold" && g[5] >= 3 && g[4] > 0) p = g[4]; }); });
+    return p;
+  }
   function statPriced(l) { var r = ROWS[l.item]; return !!(l.stats || l.detail || (r && r.equip)); }
   function dealOf(l) { var rt = typOf(l); return rt ? l.price / rt : 9; }
   // equips: the price of the grade most copies sell at (the item card's price ladder), not one number mixing grades
@@ -388,7 +397,7 @@ body{padding-bottom:70px}
   }
 
   // ---- one listing
-  function detail(id, fresh) {
+  function detail(id, fresh, news) {
     var v = $("view"); v.textContent = "";
     var b = el("a", "back", "← All listings"); b.href = "#"; v.appendChild(b);
     var p = el("section", "panel dt"); v.appendChild(p); p.appendChild(el("p", "hint", "Loading…"));
@@ -396,13 +405,14 @@ body{padding-bottom:70px}
       p.textContent = "";
       if (l._s !== 200) { p.appendChild(el("h2", null, "Listing not found")); p.appendChild(el("p", null, l.error || "It may have been taken down.")); return; }
       if (fresh) msg(p, "Your listing is up, here and in #selling on Discord.", true);
+      if (news) { msg(p, news); p.querySelector(".msg").setAttribute("role", "alert"); scrollTo(0, 0); }
       var h = el("h2"), ic = icon(l.item); if (ic) h.appendChild(ic); else h.dataset.ic = l.item; h.appendChild(document.createTextNode(shown(l.item))); p.appendChild(h);
-      var pr = el("div", "price", M(l.price)); if (l.qty > 1) pr.appendChild(el("small", null, " each · " + l.qty + " for sale")); p.appendChild(pr);
+      var pr = el("div", "price", M(l.price)); if (l.qty > 1) pr.appendChild(rich(el("small"), " each · " + l.qty + " for sale · " + whole(l.price * l.qty) + " for all " + l.qty)); p.appendChild(pr);
       var t = el("div", "tags"); if (l.stats) t.appendChild(el("span", "tag", l.stats)); var vt = vsTyp(l); if (vt) t.appendChild(vt);
       var stt = { active: ["Listed · " + left(l.expires), "tag"], pending: ["Buyer on it", "tag hold"], sold: ["Sold", "tag closed"], cancelled: ["Taken down", "tag closed"], expired: ["Ended", "tag closed"] }[l.status] || [l.status, "tag"];
       t.appendChild(el("span", stt[1], stt[0])); if (l.source === "discord") t.appendChild(el("span", "tag", "From #selling"));
       var sn = seenTag(l); if (sn) t.appendChild(sn); var tt = tradesTag(l.seller); if (tt) t.appendChild(tt); p.appendChild(t);
-      var kv = el("dl", "kv"); [["Seller", (l.seller.name || "") + (l.ign ? " · in game: " + l.ign : "") + (l.seller.trades ? " · " + l.seller.trades + (l.seller.trades === 1 ? " confirmed trade" : " confirmed trades") : " · no confirmed trades yet")], ["Listed", ago(l.created)]].concat(statPriced(l) ? [] : [["Typical on the board", typOf(l) ? meso(typOf(l)) : "not enough sales yet"]]).forEach(function (x) { kv.appendChild(el("dt", null, x[0])); kv.appendChild(el("dd", null, x[1])); });
+      var kv = el("dl", "kv"); [["Seller", (l.seller.name || "") + (l.ign ? " · in game: " + l.ign : "") + (l.seller.trades ? " · " + l.seller.trades + (l.seller.trades === 1 ? " confirmed trade" : " confirmed trades") : " · no confirmed trades yet")], ["Listed", ago(l.created)]].concat(typOf(l) || !statPriced(l) ? [[statPriced(l) ? "Typical for a clean " + /\d+/.exec(l.stats)[0] + (/m\.?\s?att/i.test(l.stats) ? " MATT" : " ATT") + " copy" : "Typical on the board", typOf(l) ? meso(typOf(l)) : "not enough sales yet"]] : []).forEach(function (x) { kv.appendChild(el("dt", null, x[0])); kv.appendChild(el("dd", null, x[1])); });
       p.appendChild(kv);
       if (l.shot || l.detail) {
         var tw = el("div", "tipwrap");
@@ -419,6 +429,18 @@ body{padding-bottom:70px}
       if (l.admin) adminTools(p, l);
     });
   }
+  // Buy it now takes the whole stack at the price each. Every step says the same total, to the last meso: 3 at 690K is
+  // 2,070,000 on the price line, on the button and on the tap that commits
+  function whole(n) { return "\uE000" + full(n) + "\uE001"; }
+  function full(n) { return Math.round(n).toLocaleString("en-US"); }
+  function each(l) { return l.qty > 1 ? " each" : ""; }
+  function buyLabel(l) { return l.qty > 1 ? "Buy all " + l.qty + " for " + whole(l.price * l.qty) : "Buy it now · " + M(l.price); }
+  function buyAgain(l) { return "Tap again to buy " + (l.qty > 1 ? "all " + l.qty + " for " + whole(l.price * l.qty) : "for " + M(l.price)); }
+  // a typed price, read the way the server reads it (worker/src/market.js parseMesos)
+  function typed(t) {
+    var m = /^(\d+(?:[.,]\d+)?)(k|m|mil|mill|million|b|bil|billion)?$/.exec(String(t).trim().toLowerCase().replace(/\s+/g, "").replace(/,(?=\d{3}(\D|$))/g, ""));
+    return m ? Math.round(parseFloat(m[1].replace(",", ".")) * (!m[2] ? 1 : m[2] === "k" ? 1e3 : m[2][0] === "m" ? 1e6 : 1e9)) : 0;
+  }
   function discordLinks(box, l) {
     var a = el("div", "acts");
     var dm = el("a", "btn", "Message seller on Discord"); dm.href = "https://discord.com/users/" + l.seller.id; dm.target = "_blank"; dm.rel = "noopener"; a.appendChild(dm);
@@ -430,7 +452,7 @@ body{padding-bottom:70px}
     if (l.iAmBuyer && l.status === "sold") {
       var cb = el("div", "box");
       if (l.confirmed === 0 || l.confirmed == null) {
-        cb.appendChild(el("p", null, "The seller marked this sold to you for " + M(l.dealPrice || l.price) + ". Did you get it?"));
+        cb.appendChild(el("p", null, "The seller marked this sold to you for " + M(l.dealPrice || l.price) + each(l) + ". Did you get it?"));
         var ca = el("div", "acts"), yes = el("button", "btn ok", "Yes, I got it"), no = el("button", "btn bad", "No, it didn't happen"); yes.type = no.type = "button";
         var ans = function (v) { yes.disabled = no.disabled = true; api("/market/" + l.id + "/confirm", { ok: v }).then(function (j) { if (!j.ok) { yes.disabled = no.disabled = false; return msg(cb, j.error); } refresh().then(function () { detail(l.id); }); }); };
         yes.addEventListener("click", function () { ans(true); }); no.addEventListener("click", function () { ans(false); });
@@ -446,27 +468,46 @@ body{padding-bottom:70px}
     var f = el("form", "form"); p.appendChild(el("h3", null, "Buy or offer"));
     var lab = el("label", null, "Your in-game name"), ig = el("input"); ig.value = ME.ign || ""; ig.maxLength = 12; ig.placeholder = "IGN"; lab.appendChild(ig); f.appendChild(lab);
     var lo = el("label", null, "Your offer (each)"), of = el("input"); of.placeholder = "Under " + meso(l.price) + ", like " + meso(Math.round(l.price * 0.9)); of.inputMode = "decimal"; lo.appendChild(of); f.appendChild(lo);
-    var qi = null; if (l.qty > 1) { var lq = el("label", null, "How many"); qi = el("input"); qi.type = "number"; qi.min = "1"; qi.max = String(l.qty); qi.value = String(l.qty); lq.appendChild(qi); f.appendChild(lq); }
+    var qi = null; if (l.qty > 1) { var lq = el("label", null, "How many (for your offer)"); qi = el("input"); qi.type = "number"; qi.min = "1"; qi.max = String(l.qty); qi.value = String(l.qty); lq.appendChild(qi); f.appendChild(lq); }
     p.appendChild(f);
-    var a = el("div", "acts"), buy = el("button", "btn go", "Buy it now · " + M(l.price)), off = el("button", "btn", "Send offer");
+    var a = el("div", "acts"), buy = el("button", "btn go", buyLabel(l)), off = el("button", "btn", "Send offer");
     buy.type = off.type = "button"; if (l.status === "pending") { buy.disabled = true; buy.textContent = "Someone's buying this"; }
     a.appendChild(buy); a.appendChild(off); p.appendChild(a);
+    if (l.qty > 1 && l.status === "active") p.appendChild(rich(el("p", "hint"), "Buying takes all " + l.qty + ". For fewer, make an offer."));
+    // First tap: load the listing again, so the total asked about is the one it sells at now. The second tap only counts after
+    // a moment (a double tap is one tap), and only for 15 seconds. While a buy is on its way the button is off: one tap, one buy.
+    function rest() { clearTimeout(buy.t); buy.dataset.arm = ""; buy.disabled = false; rich(buy, buyLabel(l)); }
     buy.addEventListener("click", function () {
-      if (buy.dataset.arm !== "1") { buy.dataset.arm = "1"; rich(buy, "Tap again to buy for " + M(l.price)); return; }
-      buy.disabled = true;
-      api("/market/" + l.id + "/buy", { ign: ig.value.trim() }).then(function (j) {
-        if (!j.ok) { buy.disabled = false; buy.dataset.arm = ""; rich(buy, "Buy it now · " + M(l.price)); return msg(p, j.error || "That didn't go through."); }
+      if (buy.dataset.arm !== "1") {
+        buy.disabled = true;
+        api("/market/" + l.id).then(function (n) {
+          if (n._s === 200 && (n.status !== "active" || n.price !== l.price || n.qty !== l.qty || n.item !== l.item || n.stats !== l.stats))
+            return detail(l.id, "", n.status === "active" ? "The seller just changed this listing. Check it again before you buy." : "This listing just changed. Nothing was bought.");
+          if (n._s === 404) return detail(l.id);
+          if (n._s !== 200) { rest(); return msg(p, "Couldn't check the listing. Try again."); }
+          buy.dataset.arm = "1"; rich(buy, buyAgain(l));
+          setTimeout(function () { buy.disabled = false; }, 450); buy.t = setTimeout(rest, 15000);
+        });
+        return;
+      }
+      clearTimeout(buy.t); buy.disabled = true;
+      api("/market/" + l.id + "/buy", { ign: ig.value.trim(), saw: { price: l.price, qty: l.qty, item: l.item, stats: l.stats } }).then(function (j) {
+        if (!j.ok && j._s === 409) return detail(l.id, "", j.error);
+        if (!j.ok) { rest(); return msg(p, j.error || "That didn't go through."); }
         msg(p, j.dm ? "Done. " + (l.seller.name || "The seller") + " got a Discord DM with your name. Message them to set up the trade." : "Done, it's held for you. The seller has Discord DMs closed, so message them on Discord or catch " + (l.ign || "them") + " in game.", true);
         buy.textContent = "Held for you"; refresh();
       });
     });
+    // an offer for several says its total before it's sent
+    function offTotal() { var n = typed(of.value), k = qi ? Number(qi.value) : 1; rich(off, n && k > 1 && k <= l.qty && k === Math.floor(k) ? "Send offer: " + k + " for " + whole(n * k) : "Send offer"); }
+    of.addEventListener("input", offTotal); if (qi) qi.addEventListener("input", offTotal);
     off.addEventListener("click", function () {
       off.disabled = true;
       api("/market/" + l.id + "/offer", { price: of.value, qty: qi ? Number(qi.value) : undefined, ign: ig.value.trim() }).then(function (j) {
         off.disabled = false;
         if (!j.ok) return msg(p, j.error || "That didn't go through.");
-        msg(p, "Offer sent: " + meso(j.offer.price) + ". " + (j.dm ? "The seller got a Discord DM." : "The seller has Discord DMs closed; they'll see it here.") + " You'll get a DM when they answer.", true);
-        of.value = ""; refresh();
+        msg(p, "Offer sent: " + meso(j.offer.price) + (j.offer.qty > 1 ? " each for " + j.offer.qty + ", " + full(j.offer.price * j.offer.qty) + " in all" : "") + ". " + (j.dm ? "The seller got a Discord DM." : "The seller has Discord DMs closed; they'll see it here.") + " You'll get a DM when they answer.", true);
+        of.value = ""; offTotal(); refresh();
       });
     });
     discordLinks(p, l);
@@ -474,7 +515,7 @@ body{padding-bottom:70px}
     if (mo.length) {
       p.appendChild(el("h3", null, "Your offer"));
       var box = el("div", "offers"); mo.forEach(function (o) {
-        var r = el("div", "offer"); r.appendChild(el("b", "mz", meso(o.price))); r.appendChild(el("span", "sp", (o.qty > 1 ? "for " + o.qty + " · " : "") + ago(o.created)));
+        var r = el("div", "offer"); r.appendChild(el("b", "mz", meso(o.price))); r.appendChild(el("span", "sp", (o.qty > 1 ? "each for " + o.qty + ", " + full(o.price * o.qty) + " in all · " : "") + ago(o.created)));
         var w = el("button", "btn bad", "Withdraw"); w.type = "button"; w.addEventListener("click", function () { w.disabled = true; api("/market/" + l.id + "/offer/" + o.id + "/withdraw", {}).then(function (j) { if (!j.ok) { w.disabled = false; return msg(p, j.error); } r.remove(); refresh(); }); });
         r.appendChild(w); box.appendChild(r);
       }); p.appendChild(box);
@@ -489,7 +530,7 @@ body{padding-bottom:70px}
       return b;
     }
     if (l.status === "pending" && l.buyer) {
-      var hb = el("p", "msg ok"); rich(hb, "On hold for " + (l.buyer.name || "a buyer") + " (in game: " + (l.buyer.ign || "?") + ") at " + M(l.dealPrice || l.price) + ". Message them on Discord, trade in game, then mark it sold.");
+      var hb = el("p", "msg ok"); rich(hb, "On hold for " + (l.buyer.name || "a buyer") + " (in game: " + (l.buyer.ign || "?") + ") at " + M(l.dealPrice || l.price) + each(l) + ". Message them on Discord, trade in game, then mark it sold.");
       p.appendChild(hb);
       var ba = el("div", "acts"), dm = el("a", "btn", "Message buyer on Discord"); dm.href = "https://discord.com/users/" + l.buyer.id; dm.target = "_blank"; dm.rel = "noopener"; ba.appendChild(dm);
       ba.appendChild(confirmBtn("Buyer backed out: put it back up", "", null, "/release")); p.appendChild(ba);
@@ -526,7 +567,7 @@ body{padding-bottom:70px}
     if (open) {
       p.appendChild(el("h3", null, offs.length ? "Offers" : "No offers yet"));
       var box = el("div", "offers"); offs.forEach(function (o) {
-        var r = el("div", "offer"); r.appendChild(el("b", "mz", meso(o.price))); r.appendChild(el("span", "sp", (o.buyer.name || "") + " · in game: " + (o.buyer.ign || "?") + (o.qty > 1 ? " · for " + o.qty : "") + " · " + ago(o.created)));
+        var r = el("div", "offer"); r.appendChild(el("b", "mz", meso(o.price))); r.appendChild(el("span", "sp", (o.buyer.name || "") + " · in game: " + (o.buyer.ign || "?") + (o.qty > 1 ? " · each for " + o.qty + ", " + full(o.price * o.qty) + " in all" : "") + " · " + ago(o.created)));
         var ok = el("button", "btn ok", "Accept"), no = el("button", "btn bad", "Decline"); ok.type = no.type = "button";
         if (l.status !== "active") { ok.disabled = true; ok.title = "Put it back up first to take a different buyer"; }
         ok.addEventListener("click", function () { ok.disabled = no.disabled = true; act("/offer/" + o.id + "/accept"); });
