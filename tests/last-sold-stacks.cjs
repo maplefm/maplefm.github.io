@@ -13,9 +13,9 @@ ok(a > 0 && b > a, "board.js has the card's Last sold rules (newestSale, maybeSt
 if (!(a > 0 && b > a)) done();
 const card = src.slice(src.indexOf("var lastS = "), src.indexOf("var lastS = ") + 1200);
 ok(/var lastS = newestSale\(i\);/.test(card), "the card's Last sold is the newest sale");
-ok(/maybeStack\(i, lastS\)/.test(card) && /may be a stack/.test(card), "the card labels a possible stack \"may be a stack\"");
+ok(/maybeStack\(i, lastS\)/.test(card) && /if \(lsk\) hs\.lastChild\.insertBefore\(el\("small", "hnote", "may be a stack"\)/.test(card), "the card labels a possible stack \"may be a stack\", under its label");
 ok(/lsk \? "lsk" : null/.test(card), "a possible stack gets its own class (styled, testable)");
-ok(/" each"/.test(card) && /lastS\.q \|\| 1\) > 1/.test(card), "a sale whose count was read shows the price each");
+ok(/if \(!lsk && \(lastS\.q \|\| 1\) > 1/.test(card) && /short\(lastS\.u\) \+ " each"/.test(card), "a sale whose count was read shows the price each");
 ok(!/lastSold\(/.test(src), "nothing swaps the newest sale for an older one (no lastSold skip)");
 const IDS = { "Charm A": 5130000, "Scroll B": 2040000, "Rack C": 3000078, "Shades D": 1027002, "Ore E": 4001007, "Arrow F": 2060000, "Star G": 2070000 };
 const SUB = { "Arrow F": "Arrow", "Star G": "Thrown", "Charm A": "Cash", "Ore E": "Monster Drop", "Rack C": "Furniture", "Scroll B": "Scroll" };

@@ -5973,9 +5973,10 @@ function holdNote(seen, post, bits, t, open, rec) {
     var lastS = newestSale(i);
     if (lastS) {
       var lv = lastS.u, lsk = maybeStack(i, lastS);
-      if (lsk) { lv = el("span"); lv.appendChild(money(lastS.u)); lv.appendChild(el("small", "each lsq", " may be a stack")); }
-      else if ((lastS.q || 1) > 1 && lastS.q < 50) { lv = el("span"); lv.appendChild(money(lastS.p)); lv.appendChild(el("small", "each", " " + short(lastS.u) + " each")); }
+      if (!lsk && (lastS.q || 1) > 1 && lastS.q < 50) { lv = el("span"); lv.appendChild(money(lastS.p)); lv.appendChild(el("small", "each", " " + short(lastS.u) + " each")); }
       hstat("Last sold · " + ago(lastS.t), lv, lsk ? "lsk" : null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : "") + (lsk ? ". The count of this sale wasn't read: it may be several sold together." : ""));
+      // the note goes under the label, so the numbers and labels of the row stay level (first in the DOM: the cell is column-reverse)
+      if (lsk) hs.lastChild.insertBefore(el("small", "hnote", "may be a stack"), hs.lastChild.firstChild);
     }
     if (LD && i.equip && !EQNEW) {
       var shown = PBSHOW === i.item, pj = el("button", "pbjump" + (shown ? " on" : ""), shown ? "Hide price by stat" : "Price by stat"); pj.type = "button"; pj.setAttribute("aria-expanded", shown);
