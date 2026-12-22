@@ -2914,11 +2914,11 @@ function holdNote(seen, post, bits, t, open, rec) {
       var bc = el("td", "c col-src clubonly");
       // an equip priced clean: the cheapest clean copy up, tagged Clean (owner's call, Nov 30 2026)
       var CB = CL ? cleanCheap(i) : null;
-      if (CL && CB) { var csp = el("span", "srcp"); csp.appendChild(el("span", "mz", short(CB.u))); csp.title = "Cheapest clean copy · " + CB.s + (where(CB) ? ", " + where(CB) : "") + ", " + ago(pubT(CB)); bc.appendChild(csp); var ct = el("small", "lgt", "Clean"); ct.title = "The cheapest clean copy up now. Scrolled and failed copies are in Where to buy."; bc.appendChild(ct); }
-      else if (CL && i.buy) bc.appendChild(el("span", "srcp none", "No clean copy up"));
+      if (CL && CB) { var csp = el("span", "srcp"); csp.appendChild(el("span", "mz", short(CB.u))); csp.title = "Cheapest clean copy · " + CB.s + (where(CB) ? ", " + where(CB) : "") + ", " + ago(pubT(CB)); bc.appendChild(csp); var ct = el("small", "lgt", "unscrolled"); ct.title = "The cheapest unscrolled copy up now. Scrolled and failed copies are in Where to buy."; bc.insertBefore(ct, csp); }
+      else if (CL && i.buy) bc.appendChild(el("span", "srcp none", "None unscrolled"));
       else if (CL && i._cb === undefined && i.bestL) { var psp = el("span", "srcp"); psp.appendChild(el("span", "mz", "…")); bc.appendChild(psp); }
-      else if (i.bestL) { var sp = el("span", "srcp" + (i.deal >= 0.25 ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (i.deal >= 0.25) sp.appendChild(el("small", null, "−" + Math.round(i.deal * 100) + "%")); sp.title = i.bestL.s + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
-      else bc.appendChild(el("span", "srcp none", "Not on sale now"));
+      else if (i.bestL) { var sp = el("span", "srcp" + (i.deal >= 0.25 ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (i.deal >= 0.25) sp.insertBefore(el("small", null, Math.round(i.deal * 100) + "% under"), sp.firstChild); sp.title = i.bestL.s + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
+      else bc.appendChild(el("span", "srcp none", "None for sale"));
       tr.appendChild(bc);
       var trc = el("td", "c col-trend"); if (CL) { var tq = el("span", "tfd", "–"); tq.title = "Its price depends on the stats, so one line for every copy would mislead. Open the item for prices by stat."; trc.appendChild(tq); } else if (i.daily.length >= 3) trc.appendChild(spark(i.daily)); else trc.appendChild(el("span", "tfd", "Too few days")); tr.appendChild(trc);
       var sc = el("td", "c col-sales"); sc.appendChild(el("span", "cnt" + (i.salesN ? "" : " zero"), fmt(i.salesN))); tr.appendChild(sc);
