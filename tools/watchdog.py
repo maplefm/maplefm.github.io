@@ -63,15 +63,24 @@ def ledger_vs_backup(gh, last=None):
     pass. When GitHub doesn't answer, the last known result is kept (last: the previous status's check), never a pass."""
     def unknown():
         return (bool(last.get("ok")), (last.get("detail") or "") + " (GitHub didn't answer; last known)") if last else (False, "GitHub didn't answer; not read yet")
-    s, rr = gh("/actions/workflows/scanvault.yml/runs?per_page=5&exclude_pull_requests=true")
+    # main only: a scan vault dispatched on a working branch is that branch's test, not the backup (Dec 22 2026)
+    s, rr = gh("/actions/workflows/scanvault.yml/runs?branch=main&per_page=10&exclude_pull_requests=true")
     if s != 200: return unknown()
-    done = [r for r in (rr.get("workflow_runs") or []) if r.get("status") == "completed" and r.get("event") != "pull_request"]
+    done = [r for r in (rr.get("workflow_runs") or []) if r.get("status") == "completed" and r.get("event") != "pull_request"
+            and r.get("head_branch", "main") == "main"]
     if not done: return False, "no finished scan vault run"
-    run = done[0]
+    for run in done[:5]:
+        s, jj = gh(f"/actions/runs/{run['id']}/jobs?per_page=20")
+        if s != 200: return unknown()
+        jobs = jj.get("jobs") or []
+        save = next((j for j in jobs if j.get("name") == "save"), None)
+        # a resale rehearsal run (resale_rehearsal input) skips the save on purpose and so the comparison: not a backup run
+        if save is not None and save.get("conclusion") == "skipped": continue
+        break
+    else:
+        return False, "the last %d scan vault runs on main were rehearsals; no backup run to read" % len(done[:5])
     when = str(run.get("created_at") or "")[:16].replace("T", " ") + " UTC"
-    s, jj = gh(f"/actions/runs/{run['id']}/jobs?per_page=20")
-    if s != 200: return unknown()
-    job = next((j for j in (jj.get("jobs") or []) if j.get("name") == "Ledger vs backup"), None)
+    job = next((j for j in jobs if j.get("name") == "Ledger vs backup"), None)
     if job is None:
         if str(run.get("created_at") or "") < LEDGER_JOB_SINCE:    # runs from before the job existed (no alert on rollout)
             return True, f"no comparison yet: the scan vault run of {when} predates the comparison job"
@@ -80,6 +89,32 @@ def ledger_vs_backup(gh, last=None):
     failed = [st.get("name") for st in (job.get("steps") or []) if st.get("conclusion") == "failure"]
     what = "; ".join(failed) if failed else f"comparison {job.get('conclusion') or job.get('status')}"
     return False, f"{what} (scan vault run of {when}; counts in that run's annotation)"
+
+
+def accounts_backup(path="/tmp/accounts_backup.json", on=None, now=None):
+    """The accounts backup, as tools/backupwatch.py found it a moment ago. None while it is switched off. Switched on, a
+    missing or old result is a failure: silence is never read as fine."""
+    if (os.environ.get("ACCOUNTS_BACKUP_ON") if on is None else on) != "1": return None
+    try:
+        r = json.load(open(path))
+        if (now or NOW) - r["at"] > 3600: return False, "the check of the account backups did not run"
+        return r["ok"] is True, str(r["detail"])
+    except Exception: return False, "the check of the account backups did not run"
+
+
+def private_archive(read=0, path="/tmp/private_archive.json", now=None, hours=6):
+    """The private archive and its access token, as tools/archivewatch.py found them a moment ago. Silence is a failure.
+    read: when everything could last be read (archive_read in the last status file). Unreadable once is GitHub being busy,
+    for 6 hours it is a check that no longer checks. Returns (ok, detail, the new read time)."""
+    now = now or NOW; read = read or now
+    try:
+        r = json.load(open(path))
+        if now - r["at"] > 3600: return False, "the check of the private archive did not run", read
+        if not r["missed"]: read = now
+        if r["ok"] is True and now - read > hours * 3600:
+            return False, "not fully checked for %d hours, GitHub does not answer: %s" % ((now - read) / 3600, r["detail"]), read
+        return r["ok"] is True, str(r["detail"]), read
+    except Exception: return False, "the check of the private archive did not run", read
 
 
 checks, repairs = [], []
@@ -394,6 +429,16 @@ if TOKEN:
     if any(c["fix"] == "itempages" and not c["ok"] for c in checks) and not running("Item pages"):
         dispatch("itempages.yml", "rebuilt the item pages")
 
+# 4c2. The accounts backup (Dec 22 2026): its own small step lists the backup's file names with the pump's key
+_ab = accounts_backup()
+if _ab: check("Accounts backup", *_ab)
+
+# 4c3. The private archive and its token (Dec 22 2026): price updates stop without them
+try: _read = json.load(open(OUT)).get("archive_read")
+except Exception: _read = 0
+_ok, _detail, archive_read = private_archive(_read)
+check("Private archive", _ok, _detail)
+
 # 4d. QA outcome watch (Cycle 8, tools/qawatch.py), REPORT ONLY: report-only steps that failed inside a green run, and
 # QA schedules that stopped starting. Kept under "qa", never in "failing", so it sends no DM and repairs nothing.
 try:
@@ -421,7 +466,7 @@ beat = old.get("beat", 0)
 # nobody outside this job could tell "ran and found nothing new" from "did not run" for up to 6 hours.
 changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or NOW - beat > 55 * 60
 out = {"at": int(NOW), "ok": not failing, "failing": failing, "checks": checks, "repairs": repairs, "history": hist[-60:],
-       "beat": int(NOW) if changed else beat, "qa": qa}
+       "beat": int(NOW) if changed else beat, "qa": qa, "archive_read": int(archive_read)}
 json.dump(out, open(OUT, "w"), indent=1, ensure_ascii=False)
 if changed:
     open("/tmp/wd_changed", "w").write("1")

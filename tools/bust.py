@@ -20,6 +20,14 @@ if all(os.path.exists(f) for f in _eq):
     _bp = os.path.join(A, "board.js"); _bs = open(_bp, encoding="utf-8").read()
     _bs2 = re.sub(r'var EQV = "[^"]*"', 'var EQV = "' + _m.hexdigest()[:8] + '"', _bs, count=1)
     if _bs2 != _bs: open(_bp, "w", encoding="utf-8").write(_bs2)
+# the B1 equipment card candidate (?equip=b1) and what it loads: one hash, stamped as B1V
+_b1 = [os.path.join(A, "equip-b1.js"), os.path.join(A, "equip-b1.css"), os.path.join(A, "equip-roll.js"), os.path.join(R, "data", "equip-rolls.public.json")]
+if all(os.path.exists(f) for f in _b1):
+    _m = hashlib.md5()
+    for f in _b1: _m.update(open(f, "rb").read())
+    _bp = os.path.join(A, "board.js"); _bs = open(_bp, encoding="utf-8").read()
+    _bs2 = re.sub(r'var B1V = "[^"]*"', 'var B1V = "' + _m.hexdigest()[:8] + '"', _bs, count=1)
+    if _bs2 != _bs: open(_bp, "w", encoding="utf-8").write(_bs2)
 for src, dst, loader in (("board.js", "board.min.js", "js"), ("board.css", "board.min.css", "css")):
     s, d = os.path.join(A, src), os.path.join(A, dst)
     try:

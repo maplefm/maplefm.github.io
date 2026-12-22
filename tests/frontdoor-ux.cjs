@@ -15,7 +15,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   await p.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 90000 });
   await p.waitForFunction(() => window.fmFirm && document.querySelectorAll("#picks .pk").length > 0, null, { timeout: 60000 }).catch(() => {});
   await p.waitForTimeout(2000);
-  const title = () => p.evaluate(() => { const h = document.querySelector("#ip .ih h3, #side .ih h3"); return h ? h.innerText.trim() : ""; });
+  const title = () => p.evaluate(() => { const h = document.querySelector("#ip .ih h3, #side .ih h3, #ip .eqb1 .b2-hd h2, #side .eqb1 .b2-hd h2"); return h ? h.innerText.trim() : ""; });
   // close the card the way a person does: Back on a phone, Esc on a desktop
   const close = async () => { if (PHONE) await p.tap("#sheetback"); else await p.keyboard.press("Escape"); await p.waitForTimeout(1200); };
   // Dec 6 2026: Popular re-rendered between finding the chip and scrolling to it ("Element is not attached to the
@@ -74,7 +74,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
     const sug = p.locator('#sugg .so[data-t="1"]');
     ok("suggestion offered for " + n, hit);
     if (hit) { if (PHONE) await sug.tap(); else await sug.click(); await p.waitForTimeout(2500); }
-    const v = await p.evaluate((n) => { const t = document.querySelector("#ip .vend .tg, #side .vend .tg"), h = document.querySelector("#ip .ih h3"); return { card: h ? h.innerText : "", firm: window.fmFirm(n), badge: t ? t.textContent : "" }; }, n);
+    const v = await p.evaluate((n) => { const t = document.querySelector("#ip .vend .tg, #side .vend .tg"), h = document.querySelector("#ip .ih h3, #ip .eqb1 .b2-hd h2"); return { card: h ? h.innerText : "", firm: window.fmFirm(n), badge: t ? t.textContent : "" }; }, n);
     ok("search opens " + n, v.card.toLowerCase() === n.toLowerCase(), v.card);
     ok("NPC badge only on a sure price: " + n, v.firm || !v.badge, JSON.stringify(v));
     await p.screenshot({ path: OUT + "fd-" + n.replace(/\W+/g, "-") + "-" + (PHONE ? "phone" : "desk") + ".png" }); if (v.card) await close(); await p.evaluate(() => scrollTo(0, 0)); await p.fill("#q", "");

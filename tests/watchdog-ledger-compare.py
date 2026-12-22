@@ -16,9 +16,13 @@ def ok(n, c, x=""):
     if not c: fails += 1
 
 RUN = {"id": 7, "status": "completed", "conclusion": "success", "event": "schedule", "created_at": "2026-12-22T09:30:00Z"}
-def api(run=RUN, jobs=None, runs_status=200, jobs_status=200):
+def api(run=RUN, jobs=None, runs_status=200, jobs_status=200, before=()):
+    """before: (run, jobs) pairs listed ahead of run, newest first (e.g. rehearsals or a working branch's runs)."""
     def gh(path, method="GET", body=None):
-        if path.startswith("/actions/workflows/scanvault.yml/runs"): return runs_status, {"workflow_runs": [run] if run else []}
+        if path.startswith("/actions/workflows/scanvault.yml/runs"):
+            return runs_status, {"workflow_runs": [b[0] for b in before] + ([run] if run else [])}
+        for b in before:
+            if path.startswith("/actions/runs/%d/jobs" % b[0]["id"]): return jobs_status, {"jobs": b[1]}
         if path.startswith("/actions/runs/%d/jobs" % RUN["id"]): return jobs_status, {"jobs": jobs or []}
         return 404, {}
     return gh
@@ -44,5 +48,14 @@ r = f(api(jobs_status=0), last={"name": "Ledger vs backup", "ok": False, "detail
 ok("GitHub not answering keeps the last known failure", r[0] is False and "last known" in r[1], r)
 r = f(api(runs_status=502), last={"name": "Ledger vs backup", "ok": True, "detail": "agree"})
 ok("GitHub not answering keeps the last known pass, marked", r[0] is True and "last known" in r[1], r)
+# Dec 22 2026: a resale rehearsal (save skipped on purpose) or a working branch's run is not the backup: read the run before it
+REH = dict(RUN, id=8, event="workflow_dispatch", created_at="2026-12-22T10:00:00Z")
+SKIPPED = [dict(SAVE, conclusion="skipped"), cmp_job("skipped")]
+r = f(api(jobs=[SAVE, cmp_job("success")], before=[(REH, SKIPPED)])); ok("a rehearsal run on main is passed over", r[0] is True and "agree" in r[1], r)
+r = f(api(jobs=[SAVE, cmp_job("failure", ["disagree"])], before=[(REH, SKIPPED)])); ok("passing over a rehearsal still finds a disagreement", r[0] is False and "disagree" in r[1], r)
+BR = dict(RUN, id=9, event="workflow_dispatch", head_branch="claude/resale-monitor", created_at="2026-12-22T11:00:00Z")
+r = f(api(jobs=[SAVE, cmp_job("success")], before=[(BR, SKIPPED)])); ok("a working branch's run is not read", r[0] is True and "agree" in r[1], r)
+r = f(api(run=None, before=[(REH, SKIPPED)])); ok("only rehearsals is not a pass", r[0] is False, r)
+r = f(api(jobs=[dict(SAVE, conclusion="failure"), cmp_job("skipped")])); ok("a failed save that skipped the comparison is still not a pass", r[0] is False, r)
 print("watchdog ledger vs backup: %d failure(s)" % fails)
 sys.exit(1 if fails else 0)
