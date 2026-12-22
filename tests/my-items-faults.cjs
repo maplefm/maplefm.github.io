@@ -65,7 +65,9 @@ exports.FAULTS = [
   { part: "b", n: "Back from the Price Board loses the place", file: B, from: /\w+=window\.scrollY,(?=\w+\.openItem\()/, to: "" },
   { part: "4", n: "a link from the market is lost while the item names load", file: B, from: /!\w+\.known\(\w+\)&&\w+\+\+<300/, to: "false" },
   { part: "b", n: "a sale from the market with two different copies takes neither", from: "if (C.length < 2) return sell(C[0]", to: "if (true) return sell(C.length < 2 && C[0]" },
-  { part: "b", n: "a sale from the market takes the copy that was not picked", from: "sell(C[+b.dataset.c] ||", to: "sell(C[1 - b.dataset.c] ||" }
+  { part: "b", n: "a sale from the market takes the copy that was not picked", from: "sell(C[+b.dataset.c] ||", to: "sell(C[1 - b.dataset.c] ||" },
+  { part: "8", n: "the phone's one figure for added and sold leaves out what was sold", from: "money(m.a + m.o, 1)", to: "money(m.a, 1)" },
+  { part: "8", n: "All the numbers no longer shows what was sold on a phone", from: 'r("Items sold or removed", money(m.o, 1))', to: '""' }
 ].map((f) => Object.assign({ file: J }, f));
 if (require.main === module) {
   const { spawnSync } = require("child_process"), only = process.argv.slice(2).map(Number); let bad = 0;

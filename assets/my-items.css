@@ -146,9 +146,9 @@ html.mi-open { overflow: hidden; }
   .mi .barin { position: static; }
   .mi .col { gap: 12px; }
   .mi .m-hero { padding: 12px 14px 6px; } .mi .m-hero .m-big { font-size: 36px; }
-  .mi .m-top { display: block; } .mi .m-hero { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; } .mi .m-hero #mi-ch { grid-column: 1 / -1; } .mi .mv { grid-column: 1 / -1; grid-row: 3; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 6px; padding: 0 0 4px; } .mi .mv > div { display: block; } .mi .mv b { display: block; }
+  .mi .m-top { display: block; } .mi .m-hero { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; } .mi .m-hero #mi-ch { grid-column: 1 / -1; } .mi .mv { grid-column: 1 / -1; grid-row: 3; grid-template-columns: 1fr 1fr; gap: 28px; padding: 2px 0 8px; } .mi .mv .sm, .mi .stats2 div .sm { font-size: 14px; } .mi .mv b, .mi .stats2 b { font-size: 19px; } .mi .stats2 > div { border-left: 0; } .mi .mv > div { display: block; } .mi .mv b { display: block; }
   .mi .m-gb { width: 44px; padding: 0; } .mi .m-hero:not(.nog) .gw { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .mi .nog .m-gb { width: auto; padding: 0 8px; }
-  .mi .m-rng button { min-width: 44px; padding: 0 6px; } .mi .stats2 > div { padding: 8px 14px; } .mi .stats2 p { padding: 0 14px 8px; } .mi .stats2 b { font-size: 17px; } .mi .m-note { padding: 6px 14px; min-height: 44px; } .mi .tabs2 { padding: 10px 10px 8px; } .mi .sm { font-size: 13.5px; }
+  .mi .m-rng button { min-width: 44px; padding: 0 6px; } .mi .stats2 > div { padding: 8px 14px; } .mi .stats2 p { padding: 0 14px 8px; }  .mi .m-note { padding: 6px 14px; min-height: 44px; } .mi .tabs2 { padding: 10px 10px 8px; } .mi .sm { font-size: 13.5px; }
   .mi .m-card > .row { padding: 10px 12px; }
   .mi .bag { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 6px; padding: 2px 10px 10px; } .mi .m-slot { min-height: 96px; border-radius: 12px; } .mi .m-slot b { font-size: 13px; }
   .mi.veil { padding: 0; align-items: flex-end; } .mi .m-sheet { width: 100%; border-radius: 22px 22px 0 0; border-width: 1px 0 0; max-height: 92vh; max-height: 92dvh; padding: 14px 14px calc(16px + env(safe-area-inset-bottom)); }
