@@ -174,7 +174,7 @@
     ROOT.innerHTML = '<div class="m-top"><h1>My Items</h1>' + BAR + "</div>" + notices(G) + '<div class="grid' + (any ? "" : " one") + '"><div class="col">' + (any ? '<section class="m-card" aria-label="What your items are worth"><div class="m-hero' + (graph ? "" : " nog") + '"><div class="hv"><span class="mut">Worth about</span><div class="m-big" id="mi-worth">' + (ready || t.v ? money(Math.round(t.v)) || "0" : "…") + '</div></div><div class="m-gt">' + (graph ? rngs() : spark()) + graphBtn(graph) + "</div>" + (graph ? '<div id="mi-ch"></div>' + movesBox() : "") + "</div>" + profits(G, t) + unpriced(t) + "</section>" : "") +
       '<section class="m-card" aria-label="Your items">' + (any ? '<div class="tabs2">' + tabs(G) + (!small && ST.tab === "hold" && g.length > 3 ? viewBtn() : "") + (G.hold.length + G.list.length ? '<button type="button" class="btn vs" data-act="sale" aria-label="Record a sale">' + (small ? "+ Sale" : "Record a sale") + "</button>" : "") + "</div>" : "") + (ST.tab === "sold" && t.rk ? '<div class="sm mut colh">Profit ' + feeWord(G) + "</div>" : "") + (g.length ? items(g, cur) : none(any)) + (ST.tab === "hold" ? '<div class="m-foot"><button type="button" class="link m-game" data-act="game">Add items you hovered in the game</button>' + (small && any && g.length > 3 ? '<button type="button" class="link" data-act="view">' + (ST.view === "grid" ? "Show as a list" : "Show as a grid") + "</button>" : "") + "</div>" : "") + "</section>" + more(G, t) + watchBox() + "</div>" + (any && wide ? '<aside class="m-card m-panel" id="mi-side" aria-label="The item you picked">' + (cur ? detail(cur, G) : '<p class="mut">Pick an item to see what to ask for it.</p>') + "</aside>" : "") + "</div>";
     ROOT.setAttribute("data-ready", ready ? "1" : "0");
-    if ($("#mi-ch", ROOT)) chart($("#mi-ch", ROOT), ST.rng, small ? 92 : 156);
+    if ($("#mi-ch", ROOT)) chart($("#mi-ch", ROOT), ST.rng, small || innerHeight < 480 ? 92 : 156);
     icons(ROOT); wire(G); if (wide && cur) wireDetail($("#mi-side", ROOT), cur);
     var q = $("#mi-q", ROOT); if (typed) { q.value = typed; if (had) suggest(); } if (had) q.focus({ preventScroll: true });
     var wb = $("#mi-watch", ROOT); if (wb && wb.open) H.watch($("#mi-watchin", ROOT));
@@ -334,7 +334,11 @@
 
   /* ---------- sheets ---------- */
   var LASTF = null;
-  function sheetRaw() { shut(); hideToast(); step1(); if (!LASTF) LASTF = document.activeElement; var v = document.createElement("div"); v.className = "mi veil"; v.innerHTML = '<div class="m-sheet" role="dialog" aria-modal="true"></div>'; document.body.appendChild(v); document.documentElement.classList.add("mi-open"); v.addEventListener("pointerdown", function (e) { if (e.target === v) { close(); if (ST.sel) { ST.sel = null; render(); } } }); return $(".m-sheet", v); }
+  function sheetRaw() { shut(); hideToast(); step1(); if (!LASTF) LASTF = document.activeElement; var v = document.createElement("div"); v.className = "mi veil"; v.innerHTML = '<div class="m-sheet" role="dialog" aria-modal="true"></div>'; document.body.appendChild(v); lift(); document.documentElement.classList.add("mi-open"); v.addEventListener("pointerdown", function (e) { if (e.target === v) { close(); if (ST.sel) { ST.sel = null; render(); } } }); return $(".m-sheet", v); }
+  // a phone's keyboard lies over the page, not beside it: the window is kept in the part still seen, so its button never
+  // hides behind the keys
+  function lift() { var v = $(".mi.veil"), w = window.visualViewport; if (!v || !w || w.scale > 1.01) return; var up = innerHeight - w.height > 80; v.style.top = up ? w.offsetTop + "px" : ""; v.style.height = up ? w.height + "px" : ""; v.style.bottom = up ? "auto" : ""; v.classList.toggle("m-keys", up); if (up) { var a = document.activeElement; if (a && v.contains(a) && a.scrollIntoView) a.scrollIntoView({ block: "nearest" }); } }
+  if (window.visualViewport) { visualViewport.addEventListener("resize", lift); visualViewport.addEventListener("scroll", lift); }
   function sheet(title, n) { var el = sheetRaw(); el.innerHTML = '<div class="m-sh">' + (n ? icon(n, 1) : "") + "<h2>" + esc(title) + '</h2><button type="button" class="m-x closer" aria-label="Close">×</button></div>'; $(".closer", el).onclick = close; label(el); icons(el); focusSheet(); return el; }
   function body(el, h) { el.insertAdjacentHTML("beforeend", h); icons(el); return el; }
   function label(el) { var h = $("h2", el); if (h) { h.id = "mi-st"; el.setAttribute("aria-labelledby", "mi-st"); } }
@@ -401,7 +405,8 @@
   function soldSheet(g, ask) {
     ask = ask || (g.p && g.p.typ ? meso(each(g.p.typ, g.q)) : null);
     var el = body(sheet("Sold", g.n), '<p class="m-nm">' + esc(H.show(g.n)) + (g.x ? ' <span class="mut sm">' + statText(g.n, g.x) + "</span>" : "") + "</p>" + (g.q > 1 ? qtyBox("mi-sq", g.q, isStar(g.n) ? "Sets sold" : "How many?", g.q) : "") + '<div class="two">' + price("mi-sp", "Sold for" + (g.q > 1 ? " each" : ""), ask) + '<div><label class="lab" for="mi-sd">Date</label><input type="date" id="mi-sd" max="' + H.day(Date.now()) + '" value="' + H.day(Date.now()) + '"></div></div><p class="err" role="alert" hidden></p><button type="button" class="btn pri wide" id="mi-ss">Save sale</button>');
-    var i = g.q > 1 ? wireQ(el, "mi-sq", g.q) : null, ip = $("#mi-sp", el), go = $("#mi-ss", el); (i || ip).focus(); if (!i) ip.select();
+    var i = g.q > 1 ? wireQ(el, "mi-sq", g.q, tot) : null, ip = $("#mi-sp", el), go = $("#mi-ss", el);
+    function tot() { var q = i ? readQ(i) : 1, v = readPrice(ip); go.textContent = "Save sale" + (q > 1 && q <= g.q && v > 0 ? " · " + money(v * q) : ""); $(".err", el).hidden = true; } ip.oninput = tot; tot(); (i || ip).focus(); if (!i) ip.select();
     go.onclick = function () { var q = i ? readQ(i) : 1, v = readPrice(ip); if (!(q >= 1 && q <= g.q)) return fail(el, "You have " + num(g.q) + ".", i); if (!(v > 0)) return fail(el, BADP, ip); var t = dateOf($("#mi-sd", el).value); close(); ST.sel = null; change(named(g.n, q) + " sold", function (L) { return OPS.sell(L, g, q, v, t); }); };
     $$("input", el).forEach(function (z) { z.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); go.click(); } }; });
   }
@@ -410,7 +415,7 @@
   function logSale(n, q, p) {
     var G = groups(), h = G.list.concat(G.hold).filter(function (z) { return z.n === n; }), by = {}, C = [];
     h.forEach(function (g) { var k = isEq(n) ? xkey(g.x) || g.k : ""; if (!by[k]) C.push(by[k] = { n: n, q: 0, lots: [], x: g.x, p: g.p, ask: null }); by[k].q += g.q; by[k].lots = by[k].lots.concat(g.lots); by[k].ask = by[k].ask || g.ask; });
-    function sell(g) { soldSheet(Object.assign({}, g, { q: Math.max(g.q, q) }), p); var i = $("#mi-sq"); if (i) i.value = q; }
+    function sell(g) { soldSheet(Object.assign({}, g, { q: Math.max(g.q, q) }), p); var i = $("#mi-sq"); if (i) { i.value = q; i.oninput(); } }
     if (C.length < 2) return sell(C[0] || { n: n, q: q, lots: [], x: null, p: null });
     var el = body(sheet("Which one did you sell?", n), '<div class="rows">' + C.map(function (g, i) { return '<button type="button" class="row" data-c="' + i + '"><span class="n"><b>' + (g.x ? statText(n, g.x) : "No stats given") + "</b>" + (g.ask ? '<span class="sm mut">Listed at ' + money(g.ask) + "</span>" : "") + "</span></button>"; }).join("") + '<button type="button" class="row" data-c="-1"><span class="n"><b>Another one, not in My Items</b></span></button></div>');
     $$("[data-c]", el).forEach(function (b) { b.onclick = function () { sell(C[+b.dataset.c] || { n: n, q: q, lots: [], x: null, p: null }); }; }); $("[data-c]", el).focus();
