@@ -2682,7 +2682,7 @@
         $("empty").hidden = false; $("count").textContent = "Showing 0 of " + fmt(D.list.length) + " items"; return;
       }
     }
-    if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : ALTW ? "No " + WORLD + " prices yet" : "No prices yet")); $("empty").appendChild(document.createTextNode(D.list.length ? "Clear the search, pick another category or class, or open Filters." : ALTW ? " " + WORLD + " is new. Prices show here as players scan its Free Market." : "Waiting for the first scan.")); }
+    if (!shown.length) { $("empty").textContent = ""; var paused = !D.list.length && !D.preview && !ALTW && LAST_SEEN && Date.now() - LAST_SEEN > 12 * 36e5; /* only when the newest scan is old, never while loading */ $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : paused ? "Prices are paused" : ALTW ? "No " + WORLD + " prices yet" : "No prices yet")); $("empty").appendChild(document.createTextNode(D.list.length ? "Clear the search, pick another category or class, or open Filters." : paused ? pausedSince(LAST_SEEN) : ALTW ? " " + WORLD + " is new. Prices show here as players scan its Free Market." : "Waiting for the first scan.")); }
     $("count").textContent = "Showing " + shown.length + " of " + D.list.length + " items";
     fitBoard();
     document.querySelectorAll("thead button[data-k]").forEach(function (b) { if (b.dataset.k === state.sortK) b.setAttribute("aria-sort", state.sortDir < 0 ? "descending" : "ascending"); else b.removeAttribute("aria-sort"); });
@@ -6396,11 +6396,20 @@
     return { list: sm.rows, byName: byName, L: [], sales: [], active: [], latest: sm.at, who: who.slice(0, 10), whoAll: who, spotN: 0, preview: true, at: sm.at, kpi: sm.kpi || null };
   }
   function loadPreview() { return ALTW ? null : previewFrom(loadLS("fm-summary", null)); }   // the saved copy is Windia's
+  // Prices paused (Dec 22 2026, owner section 24: degrade safely, honest status). After about three days without scans the
+  // board has no prices left to show; it says since when, rather than "No prices yet. Waiting for the first scan."
+  var LAST_SEEN = 0;
+  function pausedSince(t) {
+    var d = new Date(t), when = d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    return "No new scans since " + when + " (" + ago(t) + "). Prices come back as soon as players scan again.";
+  }
   function remotePreview() {
     if (ALTW) return Promise.resolve();                   // Windia's prices: never shown as another world's
     var local = loadLS("fm-summary", null), lat = local && local.at || 0;
+    if (lat > LAST_SEEN) LAST_SEEN = lat;
     return fetch(LIVE + "data/summary-public.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (sm) {
       if (sm && sm.rows) sm.rows.forEach(function (r) { if (r && r.item && r.typ && (r.n || 0) >= 5) ITEMPAGES[r.item] = 1; });
+      if (sm && sm.at > LAST_SEEN) { LAST_SEEN = sm.at; if (D && !D.list.length) { render(); livePill(); } }   // the newest scan we know of, even when too old to show
       mark("sumIn"); if (!sm || !sm.rows || sm.at <= lat) return;
       saveLS("fm-summary", sm); SUMUB = null;
       if (scans.length || (D && D.snap)) return;   // the real build (or the server's) already landed
@@ -6446,7 +6455,8 @@
     // the quick first board (preview) may not carry a time yet: it stays "Loading" instead of flashing "No scans yet",
     // which was wide enough to wrap the header and shift the whole page (CLS 1.1 on desktop, Nov 29 2026)
     if (!lastT && D.preview) return;
-    $("livetxt").textContent = !lastT ? "No scans yet" : stale ? "Delayed" : "Live";
+    if (!lastT && LAST_SEEN && !ALTW) lastT = LAST_SEEN;   // only older scans than the board keeps: "Delayed", with their age
+    $("livetxt").textContent = !lastT ? "No scans yet" : Date.now() - lastT > 30 * 6e4 ? "Delayed" : "Live";
     $("livepill").title = lastT ? (stale ? "No new scans in the last 30 minutes. " : "Players are scanning now. ") + "Newest scan " + ago(lastT) + "." : "No scans yet";
   }
 

@@ -388,6 +388,7 @@ jobs:
           FIXTURE: market-a
         run: |
           node tests/frontdoor-ux.cjs chromium phone
+          node tests/paused-board.cjs
           node tests/frontdoor-ux.cjs chromium desktop
           node tests/header-cls.cjs
       - name: Controlled market variations (empty, one, several, 300, missing fields, expired, other world)
