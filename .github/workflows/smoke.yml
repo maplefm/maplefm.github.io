@@ -299,6 +299,8 @@ jobs:
         run: python3 tests/source-watch.py
       - name: "Twitch channels playing Zenith stay off Windia's board; the public copy has hashes only"
         run: python3 tests/stream-world.py
+      - name: "Stream reader picks channels by shops per hour, a live Zenith channel first (switches in settings.json)"
+        run: python3 tests/stream-pick.py
       - name: "No real scanner in a test or new in public code (made-up scanners only; this log is public)"
         run: python3 tests/fixture-names.py && node tests/off-ladder.cjs
       - name: "Only the partner shows as Partner, found without an install tag; ranks.json names, never tags"
