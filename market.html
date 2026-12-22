@@ -49,6 +49,7 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 .tag.under{background:var(--ok-soft);color:var(--ok)}.tag.over{background:var(--gold-soft);color:var(--warn)}.tag.hold{background:var(--gold-soft);color:var(--warn)}
 .tag.closed{background:var(--bad-soft);color:var(--bad)}
 .seller{display:flex;gap:6px;align-items:center;font-size:.85rem;color:var(--muted)}.seller img{width:20px;height:20px;border-radius:50%}
+.grid>.empty{grid-column:1/-1}
 .empty{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--muted)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px 18px;margin-bottom:12px}
 .panel h2{margin:0 0 8px;font:800 1.35rem Outfit,sans-serif;display:flex;gap:10px;align-items:center}
@@ -168,10 +169,11 @@ body{padding-bottom:70px}
     return t;
   }
   function plog(side, l, price) { return "/#positions&plog=" + side + "," + Math.round(price || l.price) + "," + (l.qty || 1) + "," + encodeURIComponent(l.item); }
-  function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.textContent = text; m.hidden = !text; }
+  function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.textContent = text; m.hidden = !text; if (text === "Sign in with Discord first.") { m.appendChild(el("br")); m.appendChild(signIn()); } }
 
   // ---- loading
-  function loadAll() { return api("/market?world=" + WORLD + "&t=" + Date.now()).then(function (j) { L = (j.listings || []).filter(function (l) { return (l.world || "Windia") === WORLD; }); }); }
+  function loadAll() { return api("/market?world=" + WORLD + "&t=" + Date.now()).then(function (j) { DOWN = !j.listings; L = (j.listings || []).filter(function (l) { return (l.world || "Windia") === WORLD; }); }); }
+  var DOWN = false;   // the list did not load: never say that nobody is selling
   function loadMine() { return api("/market?mine=1").then(function (j) {
     MINE = j.signedIn ? j : null; ME = j.signedIn ? j.me : null;
     // a member with one world role and no world picked yet: that world
@@ -264,8 +266,7 @@ body{padding-bottom:70px}
     function drawChips(src) {
       chips.textContent = "";
       var n = {}, deals = 0; src.forEach(function (l) { var c = cat(l); n[c] = (n[c] || 0) + 1; if (dealOf(l) <= 0.9) deals++; });
-      var opts = [["", "All", src.length]].concat(deals ? [["deals", "🔥 Deals", deals]] : []).concat(CATS.filter(function (c) { return n[c[0]]; }).map(function (c) { return [c[0], c[1], n[c[0]]]; }));
-      if (list.c && !opts.some(function (o) { return o[0] === list.c; })) list.c = "";
+      var opts = [["", "All", src.length]].concat(deals || list.c === "deals" ? [["deals", "🔥 Deals", deals]] : []).concat(CATS.filter(function (c) { return n[c[0]] || list.c === c[0]; }).map(function (c) { return [c[0], c[1], n[c[0]] || 0]; }));
       opts.forEach(function (o) {
         var b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", (list.c || "") === o[0]); b.appendChild(document.createTextNode(o[1] + " ")); b.appendChild(el("em", null, String(o[2])));
         b.addEventListener("click", function () { list.c = o[0]; draw(); }); chips.appendChild(b);
@@ -280,6 +281,11 @@ body{padding-bottom:70px}
       if (list.c) src = src.filter(function (l) { return list.c === "deals" ? dealOf(l) <= 0.9 : cat(l) === list.c; });
       var rows = src.slice(), deal = dealOf;
       rows.sort(so.value === "cheap" ? function (a, b) { return a.price - b.price; } : so.value === "deal" ? function (a, b) { return deal(a) - deal(b); } : function (a, b) { return b.created - a.created; });
+      if (DOWN && TAB !== "mine") {
+        var dn = el("div", "empty"), re = el("button", "btn go", "Try again"); re.type = "button"; dn.setAttribute("role", "alert");
+        dn.appendChild(el("p", null, "Listings didn't load.")); dn.appendChild(re); g.appendChild(dn);
+        re.addEventListener("click", function () { re.disabled = true; refresh().then(route); }); return;
+      }
       if (!rows.length) {
         var e = el("div", "empty");
         e.appendChild(el("p", null, TAB === "mine" ? "You haven't listed anything yet." : words.length ? "Nothing listed matches that yet." : "Nothing listed yet. Be the first."));
