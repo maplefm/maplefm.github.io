@@ -126,6 +126,9 @@ jobs:
         run: python3 tests/worldhub.py /tmp/summary-public.json /tmp/summary-zenith-public.json /tmp/ip
       - name: Quests, monsters and drops say the same thing on every page
         run: python3 tests/sitefacts.py /tmp/ip /tmp/itemguide.json /tmp/world.json
+      - name: Game fact pages say how old their facts are
+        # 872 pages said "refreshed daily" while the wiki had been down since Nov 30 (Dec 22 2026)
+        run: python3 tests/facts-date.py /tmp/ip /tmp/world.json
       # Nov 28 2026: the accuracy report counts rows by the board's own limits; fixed cases catch a limit that drifts
       - name: Accuracy checks
         run: python3 tests/accuracy.py
