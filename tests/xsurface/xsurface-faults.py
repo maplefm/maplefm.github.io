@@ -13,6 +13,9 @@ REPO = os.environ.get("REPO") or os.path.abspath(os.path.join(os.path.dirname(__
 B, W, CSS = "assets/board.js", "worker/src/index.js", "assets/board.min.css"
 
 # name, file, text to find (must be there exactly once), replacement, the check that must fail, what the fault stands for
+# Dec 22 2026: two anchors moved with the B1 card and popup changes (PRs 1037, 1050): the glove read limit is now checked
+# per line (ATT +4 a used slot) and an unread attack shows "ATT not read" in the row's tag. Price by stat is now the
+# equipment card's value table (assets/equip-view.js), so the dropped-box fault drops a row there.
 FAULTS = [
     ("short-drops-zeros", B, '(n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2).replace(/(\\.\\d*?)0+$/, "$1")', '(n / 1e6).toFixed(n >= 9.95e6 ? 0 : 2).replace(/0+$/, "")',
      "x2", "Finding A's formatter bug moved into the live board: 100M shows as 1M"),
@@ -26,11 +29,13 @@ FAULTS = [
      "x5", "a listing's own row shows a price it was not listed at"),
     ("board-row-wrong-price", B, "CL = cleanTyp(i);\n      tc.appendChild(money(i.typ));", "CL = cleanTyp(i);\n      tc.appendChild(money(i.typ * 3));",
      "x6", "the board's typical column disagrees with the card", [("sp.appendChild(el(\"span\", \"mz\", short(i.best)));", "sp.appendChild(el(\"span\", \"mz\", short(i.best * 3)));")]),
-    ("impossible-read-accepted", B, "if (x.SLOTS > b.SLOTS || (b.SLOTS - x.SLOTS) * 3 < gain)", "if (x.SLOTS > b.SLOTS || (b.SLOTS - x.SLOTS) * 9 < gain)",
+    ("impossible-read-accepted", B, "(x.ATT || 0) > used * 4", "(x.ATT || 0) > used * 12",
      "x7b", "a 30 ATT read that 5 slots cannot give is accepted as a real 30 ATT copy"),
-    ("unread-attack-is-zero", B, 'else if (x.ATT != null || x.MATT != null) s.textContent = x.ATT != null ? "ATT " + x.ATT : "MATT " + x.MATT;', 'else if (true) s.textContent = x.MATT != null ? "MATT " + x.MATT : "ATT " + (x.ATT || 0);',
+    ("row-tag-wrong-attack", B, 'et = ev != null ? ev + " " + en :', 'et = ev != null ? (ev + 1) + " " + en :',
+     "x7", "a listing row's tag shows another attack than the copy has"),
+    ("unread-attack-is-zero", B, 'x.x ? en + " not read" : ""', 'x.x ? "0 " + en : ""',
      "x8", "Finding D in the live board: an attack nobody read shows as ATT 0"),
-    ("stat-box-dropped", B, "      gr.steps.forEach(function (s0) {\n", "      gr.steps.filter(function (s0) { return !/^8 ATT/.test(s0.label); }).forEach(function (s0) {\n",
+    ("stat-box-dropped", "assets/equip-view.js", "    LD.rows.forEach(function (r) {", "    LD.rows.filter(function (r) { return r.v !== 8; }).forEach(function (r) {",
      "x9", "Price by stat loses one exact value's box (as 9 to 11 ATT were lost)"),
     ("chart-drops-a-day", B, "if (dl.length >= 2) svg.appendChild(svgEl(\"polyline\", { points: dl.map(", "if (dl.length >= 2) svg.appendChild(svgEl(\"polyline\", { points: dl.slice(1).map(",
      "x10", "the price chart leaves out a day the engine has"),
@@ -55,8 +60,13 @@ def build(d):
     # site files the page loads from this checkout: the equipment card and its registry (PR 969; the fixture serves
     # data/equip-registry.json from the copy, tests/fixture.cjs SITE_FILES). Without them the weekly run's unchanged
     # copy failed "could not answer data/equip-registry.json" (Dec 20 2026), so no planted fault could be judged.
-    site = [f for f in ("data/equip-registry.json",) if os.path.exists(os.path.join(REPO, f))]
-    site += sorted("assets/" + f for f in os.listdir(os.path.join(REPO, "assets")) if re.match(r"equip-.*\.js$", f))
+    # Every file tests/fixture.cjs serves from the checkout (its SITE_FILES list, read from there so the two can't drift):
+    # the B1 card (PR 1037) added its stylesheet and data/equip-rolls.public.json, and the weekly run's unchanged copy failed
+    # "could not answer" them (Dec 22 2026).
+    fx = open(os.path.join(REPO, "tests", "fixture.cjs"), encoding="utf-8").read()
+    site = re.findall(r'"([^"]+)"', re.search(r"const SITE_FILES = \[(.*?)\]", fx).group(1))
+    site += sorted("assets/" + f for f in os.listdir(os.path.join(REPO, "assets")) if re.match(r"equip-.*\.(js|css)$", f))
+    site = sorted(set(f for f in site if os.path.exists(os.path.join(REPO, f))))
     for f in ("tests/fixture.cjs", "tests/privacy.cjs", "index.html", B, CSS, "assets/nav.css", *site):
         os.makedirs(os.path.dirname(os.path.join(d, f)) or d, exist_ok=True)
         shutil.copy(os.path.join(REPO, f), os.path.join(d, f))

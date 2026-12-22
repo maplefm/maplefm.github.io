@@ -166,7 +166,10 @@ async function boardRow(p, n) {
   // 2. equipment: exact stats on every copy, unread never 0, Price by stat lists every sold value
   const wg = await card(V.p, "Work Gloves"); out.items["Work Gloves"] = { lis: wg.lis.map((l) => l.all.slice(0, 120)) };
   const statBad = [];
-  for (const [a] of WG.filter(([a]) => a > 0)) { const l = wg.lis.find((x) => x.shop.includes("SynWG" + a + "up") || x.all.includes("SynWG" + a + "up")); if (!l || !new RegExp("(^|\\D)" + a + " ATT\\b").test(l.tag + " " + l.xs) || !new RegExp("ATT " + a + "\\b").test(l.xs)) statBad.push([a, l ? [l.tag, l.xs] : "no row"]); }
+  for (const [a] of WG.filter(([a]) => a > 0)) { const l = wg.lis.find((x) => x.shop.includes("SynWG" + a + "up") || x.all.includes("SynWG" + a + "up")); const said = l ? [...(l.tag + " " + l.xs).matchAll(/(?:^|\D)(\d+) ATT\b|\bATT (\d+)\b/g)].map((m) => +(m[1] || m[2])) : [];
+    // the row says the copy's own attack, in its tag ("5 ATT (+5)") or its stats line ("ATT 5"), and no other attack value.
+    // Since PR 1050 (Dec 22 2026) the stats line leaves out the stat the tag already shows, so it no longer has to repeat it.
+    if (!l || !said.length || said.some((v) => v !== a)) statBad.push([a, l ? [l.tag, l.xs] : "no row"]); }
   ok("x7 listing details: each copy shows its own exact attack, 2 to 15 ATT", statBad.length === 0, statBad);
   const imp = wg.lis.find((x) => x.all.includes("SynWGimpossible"));
   ok("x7b listing details: an impossible 30 ATT read (5 glove slots add at most 20) is never shown or priced as 30 ATT", !!imp && !/\b30 ATT\b|\bATT 30\b/.test(imp.all) && !/30 ATT/.test(imp.tag), imp ? imp.all.slice(0, 120) : "impossible copy not listed");
