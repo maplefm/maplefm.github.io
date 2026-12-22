@@ -539,6 +539,14 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/board-layers.cjs
+      - name: An out-of-date tab or a late device never brings back what a player removed (page and server together)
+        # Dec 22 2026: beside the version of the site from before any of the save repairs, kept here by its commit
+        env:
+          FIXTURE: market-a
+        run: |
+          git fetch -q --depth 1 origin b84a835e3528eb9427d09ef83ca04143853d19d9
+          git worktree add -q "$RUNNER_TEMP/old" b84a835e3528eb9427d09ef83ca04143853d19d9
+          OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/saved-tabs.mjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
