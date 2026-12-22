@@ -38,6 +38,6 @@ jobs:
       - name: WebKit at 195 px (200% zoom) - does the first load hang, on the PR and on main
         continue-on-error: true
         run: |
-          for R in /tmp/site /tmp/main /tmp/site /tmp/main; do echo "=== $R"; cd $R
-            ROOT=$R FIXTURE=market-a ENGINE=webkit NODE_PATH=$(npm root -g) timeout 900 node tests/phone-layout.cjs phone 2>&1 | grep -E "loadms zoom|loadms phone|zoom|crashed|passed|failed" | head -12 || true
+          for R in /tmp/site /tmp/site /tmp/site /tmp/main; do echo "=== $R"; cd $R
+            ROOT=$R FIXTURE=market-a ENGINE=webkit NODE_PATH=$(npm root -g) timeout 900 node tests/phone-layout.cjs phone 2>&1 | grep -E "loadms zoom|loadms phone|zoom|crashed|passed|failed" || true
           done
