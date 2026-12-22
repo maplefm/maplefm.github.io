@@ -115,8 +115,14 @@ async function read(b, s, light) {
   for (const z of [130, 200]) { await p.evaluate((z) => { document.documentElement.style.fontSize = z + "%"; }, z); await p.addStyleTag({ content: `.dls, .dls * { -webkit-text-size-adjust: none } .dls{zoom:1}` }); await p.waitForTimeout(400); const c = await p.evaluate(() => { const w = document.querySelector("#mega-list"), out = []; w.querySelectorAll("button,.mz,.dl-st,.dl-s,.dl-nm b,.pin").forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && (r.right > innerWidth + 1 || r.left < -1)) out.push(e.className || e.tagName); }); return [document.documentElement.scrollWidth - innerWidth, out.slice(0, 4)]; }); ok(who, "text at " + z + "%: nothing cut off or pushed sideways", c[0] <= 0 && !c[1].length, c); }
   await p.context().close();
 }
+// the script here before its styles (Firefox does it on its own): nothing may be drawn with a list that isn't set up yet
+async function early(b, s) {
+  const p = await open(b, s), c = p.context(); await c.route(/\/assets\/deals\.css/, async (r) => { await new Promise((k) => setTimeout(k, 1500)); return r.fallback(); }); await load(p);
+  const tab = (k) => p.evaluate((k) => document.getElementById("tab-" + k).click(), k); await tab("mega"); await p.waitForFunction(() => window.FMDEALS, null, { timeout: 10000 }); await tab("deals"); await p.waitForTimeout(150); await tab("mega");
+  await p.waitForSelector("#mega-rows tr[data-item]", { timeout: 15000 }).catch(() => {}); ok(s, "switching deals tabs while the list still loads: no error, and the list comes", !p.errs.length && await p.locator("#mega-rows tr[data-item]").count() > 5, p.errs[0]); await c.close();
+}
 (async () => {
-  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, honest, visitor].map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
+  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, honest, visitor, early].map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.split("\n")[0] + (e.stack.split("\n").find((l) => /deals-list/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log("FAIL crashed: " + e.message); process.exit(1); });

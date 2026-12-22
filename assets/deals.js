@@ -118,7 +118,8 @@
     V.none = E("div", "empty dl-none"); V.none.hidden = true; h.appendChild(V.none);
     // the layout follows the width there is and the size text is set to
     V.probe = E("span", "dl-probe", "M"); V.probe.setAttribute("aria-hidden", "true"); h.appendChild(V.probe);
-    if (window.ResizeObserver) { V.ro = new ResizeObserver(function () { layout(V); }); V.ro.observe(h); V.ro.observe(V.seg); } else window.addEventListener("resize", function () { layout(V); });
+    if (window.ResizeObserver) { var due = 0; V.ro = new ResizeObserver(function () { if (!due) due = requestAnimationFrame(function () { due = 0; layout(V); }); });   // next frame: changing the layout inside the callback makes Safari report a loop
+      V.ro.observe(h); V.ro.observe(V.seg); } else window.addEventListener("resize", function () { layout(V); });
     V.say = E("div", "dl-sr"); V.say.setAttribute("role", "status"); h.appendChild(V.say);
   }
   function layout(V) {

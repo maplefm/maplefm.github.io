@@ -3155,9 +3155,8 @@
       roll: eq ? String(d.roll || "").replace(/\b(\d+) of (\d+) slots used\b/g, function (m, u, z) { return z - u + (z - u === 1 ? " slot left" : " slots left"); }) : "", s: l ? sname(l) : d.s, c: px.c, r: px.r, px: px, l: l };
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "cfc0cfa4", DL_P = null;
+  var DLV = "e599a32a", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
-    if (window.FMDEALS) return Promise.resolve(window.FMDEALS);
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
       new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "/assets/deals.js?v=" + DLV; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); })]).then(function () {
@@ -3171,14 +3170,14 @@
         value: function (r) { return r.ask ? null : { cut: 0.05 }; }, fee: function () { return Math.max(0, Math.min(50, +loadLS("fm-fee", 0) || 0)); }, setFee: function (v) { saveLS("fm-fee", v); var f = $("pf-fee"); if (f) f.value = v; },
         roll: rollLoad, clearTools: function () { $("freset").click(); },
         count: function (kind, n) { if (state.tab === (kind === "mega" ? "mega" : "deals")) $("count").textContent = fmt(n) + (n === 1 ? " deal" : " deals") + " available"; } });
-      return window.FMDEALS;
+      return DL_ON = window.FMDEALS;
     }, function () { DL_P = null; return null; });
     return DL_P;
   }
   // the shared roll model and Game Data's roll file, for the stats on an equipment deal
   function rollLoad() { return b1Load().then(function (B) { return B ? fetch("/data/equip-rolls.public.json?v=" + B1V).then(function (r) { return r.json(); }) : null; }); }
   function dealsInto(host, kind, rows, opt) {
-    var L = window.FMDEALS; if (L) { L.render(kind, host, rows(), opt); return; }
+    var L = DL_ON; if (L) { L.render(kind, host, rows(), opt); return; }
     if (!host.firstChild) host.appendChild(el("p", "note dl-wait", "Loading deals…"));
     dlLoad().then(function (L2) { if (L2) L2.render(kind, host, rows(), opt); else { host.textContent = ""; host.appendChild(el("p", "note dl-wait", "The deals list couldn't load. Reload the page to try again.")); } });
   }
@@ -7191,6 +7190,7 @@
     $("m-feedback").hidden = false; $("m-feedback").addEventListener("click", function () { closeMenus(); $("fbk").click(); });
     if (window.IntersectionObserver && $("cards")) new IntersectionObserver(function (es) { $("fbwrap").classList.toggle("fbaway", es[0].isIntersecting && innerWidth <= 760); }).observe($("cards"));
     $("fbk").addEventListener("click", function () { $("fb-ctxv").textContent = ctx(); $("fb-msg").textContent = ""; $("feedback").showModal(); setTimeout(function () { $("fb-text").focus(); }, 50); });
+    $("feedback").addEventListener("keydown", function (e) { if (e.key === "Escape") this.close(); });
     $("fb-send").addEventListener("click", function () {
       var t = $("fb-text").value.trim(), last = +loadLS("fm-fb-last", 0);
       if (t.length < 3) { $("fb-msg").textContent = "Write a few words first."; return; }

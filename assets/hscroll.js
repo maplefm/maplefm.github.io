@@ -42,7 +42,7 @@
       el.__hs = 1; el.classList.add(flex ? "hsf" : "hsk");
       // at most once a frame: reading the widths on every scroll event forced a layout each time (speed plan, Nov 28 2026)
       var q = 0; el.addEventListener("scroll", function () { if (!q) { q = 1; requestAnimationFrame(function () { q = 0; update(el); }); } }, { passive: true });
-      if (window.ResizeObserver) new ResizeObserver(function () { update(el); }).observe(el);
+      if (window.ResizeObserver) new ResizeObserver(function () { if (!q) { q = 1; requestAnimationFrame(function () { q = 0; update(el); }); } }).observe(el);   // next frame: Safari reports a loop when the callback itself changes the layout
     }
     update(el);
   }
