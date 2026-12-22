@@ -2100,6 +2100,8 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
   /* an item's whole name before anything else: it takes the width the numbers don't need */
   #prices-view td:first-child, #prices-view th:first-child { width: 70%; } #prices-view .nm { width: auto; } #prices-view .nm b { max-width: none; -webkit-line-clamp: 3; }
   #prices-view tbody td:nth-child(2) { white-space: normal; } #prices-view tbody td:nth-child(2) .num { white-space: nowrap; }
+  /* a line of its own: Safari keeps the price and the tag on one line and takes the width from the item's name */
+  #prices-view tbody td:nth-child(2) .lgt { display: block; width: fit-content; margin-left: auto; }
   .top::before, .top::after { display: none !important; }
   body.sheet .side { top: 56px !important; }
   .menu { position: fixed; top: auto; left: calc(var(--nbw, 0px) + 8px); right: 8px; bottom: calc(var(--bbh, 0px) + 8px); width: auto; max-width: 460px; margin: 0 auto; max-height: calc(100vh - 72px - var(--bbh, 0px)); overflow: auto; z-index: 81; }
@@ -2173,7 +2175,8 @@ body.sbon .side { margin-bottom: var(--sbh, 52px) !important; }
 @media (max-width: 280px) {
   .tools #chips { flex-wrap: wrap !important; overflow: visible !important; row-gap: 14px; } .tools .chips > button { flex: 0 0 40px; }
   .top { justify-content: flex-end; } .top .brand { display: none; }
-  .hero.v2 .hsearch .search { left: 8px; right: 98px; } .hero.v2 .hsearch .search > svg { display: none; } .hero.v2 .hsearch .search input { min-width: 0; width: 100%; padding-left: 10px; padding-right: 42px; }
+  #rows .itc { display: none; } #rows .mz::after { display: none !important; } #prices-view th button { padding-inline: 0; } #prices-view th button::before { inset-inline: -4px; } #rows .nm b { overflow-wrap: break-word; } #prices-view th, #prices-view td { padding-inline: 4px; } .strip a.st.kofiline { max-width: calc(100vw - 24px); white-space: normal; flex-wrap: wrap; justify-content: center; } .strip a.st.kofiline .kl-t { white-space: normal; }
+  .hero.v2 .hsearch .search { left: 8px; right: 96px; } .hero.v2 .hsearch .search > svg { display: none; } .hero.v2 .hsearch .search input { min-width: 0; width: 100%; padding-left: 10px; padding-right: 42px; }
 }
 /* fingers: controls that look smaller than 44 px answer on 44 px. Nothing here can be seen, and nothing sits inside a board row (tests/board-layers.cjs) */
 /* the box behind each ::after must be its own control (position: relative), or it covers the neighbours: phone-layout.cjs checks it */

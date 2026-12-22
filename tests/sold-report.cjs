@@ -9,6 +9,7 @@
 process.env.FIXTURE = process.env.FIXTURE || "market-a";
 const pw = require("playwright"), fs = require("fs"), path = require("path"), FX = require("./fixture.cjs");
 const ROOT = process.env.ROOT || path.join(__dirname, ".."), WHO = process.argv[2] || "phone", DEV = WHO === "phone" ? pw.devices["iPhone 14"] : { viewport: { width: 1366, height: 900 } };
+if (process.env.ENGINE === "firefox") delete DEV.isMobile;   // Playwright has no such switch for Firefox
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
 const log = []; const ok = (n, c, note) => { log.push(!!c); console.log((c ? "ok   " : "FAIL ") + WHO + " " + n + (c || !note ? "" : " | " + note)); };
 const cors = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };

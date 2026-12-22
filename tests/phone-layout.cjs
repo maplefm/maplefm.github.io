@@ -71,7 +71,7 @@ async function back(b, s) {
   ok(s, "the item card never scrolls sideways", await p.evaluate(() => { const e = document.getElementById("side"); return e.scrollWidth <= e.clientWidth + 1 || [e.scrollWidth, e.clientWidth]; }) === true); await p.context().close();
 }
 async function page(b, s, u) {
-  const p = await open(b, s, { page: u }); const r = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, bar: [...document.querySelectorAll(".nb a")].filter((a) => a.offsetHeight).length, on: document.querySelectorAll(".nb a[aria-current]").length, wide: [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > innerWidth + .01).slice(0, 3).map((e) => e.tagName + "." + e.className + " " + e.getBoundingClientRect().right) })); const f = await floats(p);
+  const p = await open(b, s, { page: u }); const r = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - Math.max(innerWidth, document.documentElement.clientWidth), bar: [...document.querySelectorAll(".nb a")].filter((a) => a.offsetHeight).length, on: document.querySelectorAll(".nb a[aria-current]").length, wide: [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > innerWidth + .01).slice(0, 3).map((e) => e.tagName + "." + e.className + " " + e.getBoundingClientRect().right) })); const f = await floats(p);
   ok(s, u + ": bar, one place lit, nothing sideways, nothing floating", r.over <= 0 && r.bar === 5 && r.on === 1 && !f.length, [r, f]);
   await hit(p, '.nb [data-nb="more"]'); await p.waitForTimeout(300); ok(s, u + ": More opens", await p.evaluate(() => { const m = document.querySelector(".nbm"); return !!m && m.offsetHeight > 100; })); ok(s, u + ": no script errors", !p.errs.length, p.errs[0]); await p.context().close();
 }
@@ -87,6 +87,11 @@ async function shops(b, s) {
     const loose = () => p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => { if (!e.offsetHeight || getComputedStyle(e).position !== "static") return false; const a = getComputedStyle(e, "::after"); return a.content === '""' && a.position === "absolute"; }).map((e) => e.tagName + "." + e.className).filter((x, i, L) => L.indexOf(x) === i));
     const L = await loose(); await p.evaluate(() => { location.hash = ""; }); await p.waitForTimeout(500); L.push(...await loose()); await p.evaluate(() => document.getElementById("tab-mega").click()); await p.waitForTimeout(700); L.push(...await loose());
     ok(s, "every invisible tap box belongs to its own control", !L.length, L);
+  }
+  if (s !== "desk" && ENG !== "firefox") {   // a pointer left lying on a shop's place (after a reload, say) opens no map over the list; a tap does
+    const q = await open(b, s, { member: true, hash: "#item=" + encodeURIComponent("Steely Throwing Knives") }); await q.waitForSelector(".lbuy .li .pin", { timeout: 20000 }); await q.waitForTimeout(500);
+    const pin = q.locator(".lbuy .li .pin").first(), map = () => q.locator(".pinpop").count(); await pin.scrollIntoViewIfNeeded(); await pin.hover(); await q.waitForTimeout(250); const lying = await map(); await pin.tap(); await q.waitForTimeout(250); const tapped = await map(); await q.context().close();
+    ok(s, "the shop map opens on a tap, never by itself", !lying && tapped === 1, [lying, tapped]);
   }
   await p.context().close();
 }
@@ -116,9 +121,11 @@ async function batches(b, s) {
   await p.context().close();
 }
 async function zoomed(b) {   // a phone's page zoomed to 200%: half as many pixels to lay out in
+  const o = await open(b, "phone", { member: true }), wide = await o.evaluate(() => { const r = [...document.querySelectorAll("#rows tr[data-item]")].find((e) => e.querySelector("td:nth-child(2) .lgt")); return r ? Math.round(r.cells[1].getBoundingClientRect().width) : -1; });
+  ok("phone", "a price and its Clean tag stay narrow, so names get the room (Safari put them side by side)", wide > 0 && wide <= 95, wide); await o.context().close();
   const p = await open(b, "phone", { member: true }); await p.setViewportSize({ width: 195, height: 332 }); await p.waitForTimeout(500);
-  const r = await p.evaluate(() => { const B = (e) => e.getBoundingClientRect(), q = B(document.querySelector(".hsearch .search")), w = B(document.querySelector("#worldsw")), k = [...document.querySelectorAll("#chips > button")].map(B); return { gap: Math.round(w.left - q.right), field: Math.round(q.width), kinds: k.length, small: k.filter((x) => x.width < 36 || x.left < 0 || x.right > innerWidth + 1).length, over: document.documentElement.scrollWidth - innerWidth }; });
-  ok("200% zoom", "search, worlds and the kinds of item keep apart and stay whole", r.gap >= 0 && r.field >= 90 && r.kinds > 5 && !r.small && r.over <= 0, r); await p.context().close();
+  const r = await p.evaluate(() => { const B = (e) => e.getBoundingClientRect(), q = B(document.querySelector(".hsearch .search")), w = B(document.querySelector("#worldsw")), k = [...document.querySelectorAll("#chips > button")].map(B); return { gap: Math.round(w.left - q.right), field: Math.round(q.width), kinds: k.length, small: k.filter((x) => x.width < 36 || x.left < 0 || x.right > innerWidth + 1).length, bar: 195 - document.documentElement.clientWidth, over: document.documentElement.scrollWidth - 195, table: ((t) => t.scrollWidth - t.clientWidth)(document.querySelector("#rows").closest(".tbox")) }; });   /* against 195, not innerWidth: Chromium widens its own idea of the screen when something sticks out */
+  ok("200% zoom", "search, worlds, the kinds of item and the prices keep apart and stay whole", r.gap >= 0 && r.field >= 90 - r.bar && r.kinds > 5 && !r.small && r.over <= 0 && r.table <= 0, r); await p.context().close();
 }
 async function desk(b) {
   const p = await open(b, "desk", { member: true }); ok("desk", "computers keep their own menu, no phone bar", await p.evaluate(() => { const e = document.querySelector(".nb"); return !e || !e.offsetHeight; }));

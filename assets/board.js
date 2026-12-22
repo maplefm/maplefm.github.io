@@ -5570,10 +5570,12 @@
     b.setAttribute("aria-label", ch + " · " + rm + ", " + sname(x) + "'s shop: " + buyWhere(x) + ". Show it on the map");   // starts with the words on it, so voice control finds it
     b.setAttribute("aria-expanded", "false");
     var shownAt = 0, show = function () { shownAt = Date.now(); openPin(b, x); }, hide = function () { closePin(b); };
-    b.addEventListener("mouseenter", show); b.addEventListener("focus", show);
+    // on a phone only a tap's click (or a keyboard) opens it: a pointer left lying there opened the map over the list, and a
+    // map that opens before the click is done takes the click
+    ["mouseenter", "focus"].forEach(function (t) { b.addEventListener(t, function () { if (!matchMedia("(hover: none)").matches || (t === "focus" && b.matches(":focus-visible"))) show(); }); });
     b.addEventListener("mouseleave", function () { if (!matchMedia("(hover: none)").matches) hide(); });
     b.addEventListener("blur", function () { if (!matchMedia("(hover: none)").matches) hide(); });
-    // a tap focuses the pin (which opens it) and then clicks it: the click right after that keeps it open
+    // a click right after it opened (a mouse coming in, a pen) keeps it open
     b.addEventListener("click", function (e) { e.stopPropagation(); if (b.getAttribute("aria-expanded") === "true" && Date.now() - shownAt > 400) hide(); else if (b.getAttribute("aria-expanded") !== "true") show(); });
     return b;
   }
