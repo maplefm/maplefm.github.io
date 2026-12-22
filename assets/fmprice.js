@@ -66,6 +66,7 @@
     if (!HOME) t.hidden = true;
   });
   if (!HOME) { unsaid("…"); say("Loading " + WORLD + "'s prices…", false); }   // the built prices are Windia's: off the page before anything loads
+  document.documentElement.classList.remove("fm-ow");   // tools/worldpages.py OTHER_WORLD hid them until here
   function fallback() {
     if (!HOME) { unsaid(WORLD + " price didn't load"); say("Couldn't load " + WORLD + "'s FM prices just now. Reload to try again.", true); return; }
     say("Couldn't load today's FM prices just now, so these are Windia's " + (builtAt ? "from " + when(builtAt) + ", when this page was built" : "from when this page was built, and may be out of date") + ". Reload to try again.", true);

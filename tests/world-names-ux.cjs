@@ -35,6 +35,7 @@ async function open(url, o) {
   if (o.pick) await ctx.addInitScript((w) => { try { if (!localStorage.getItem("fm-world")) localStorage.setItem("fm-world", w); } catch (e) {} }, o.pick);
   await ctx.addInitScript(() => { try { localStorage.setItem("fm-play", JSON.stringify({ lv: 32, fam: 4 })); } catch (e) {} });
   await ctx.route("**/*", async (r) => {
+    if (o.late && /\/assets\/fmprice\.js/.test(r.request().url())) { if (o.late < 0) return r.abort(); await new Promise((y) => setTimeout(y, o.late)); }
     const u = new URL(r.request().url()), cors = { "access-control-allow-origin": "*" }, base = path.basename(u.pathname);
     if (u.hostname === "maplefm.gg") { const f = file(u.pathname); return f ? r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); }
     if (/\/live\/data\//.test(u.pathname)) {
@@ -52,8 +53,12 @@ async function open(url, o) {
     return r.abort();
   });
   const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(String(e)));
-  await p.goto("https://maplefm.gg" + url, { waitUntil: "load" }); if (!o.now) await p.waitForTimeout(o.ms || 1200);
-  return { p, asked, errs, close: () => ctx.close() };
+  let early;
+  if (o.late > 0) {
+    await p.goto("https://maplefm.gg" + url, { waitUntil: "commit" }); await p.waitForSelector("[data-fmi]", { state: "attached" }); await p.waitForTimeout(400);
+    early = await p.$$eval("[data-fmi], [data-fmtot], .fpnote", (e) => e.filter((x) => getComputedStyle(x).visibility === "visible").map((x) => x.textContent)); await p.waitForLoadState("load");
+  } else await p.goto("https://maplefm.gg" + url, { waitUntil: "load" }); if (!o.now) await p.waitForTimeout(o.ms || 1200);
+  return { p, early, asked, errs, close: () => ctx.close() };
 }
 const fps = (p) => p.$$eval(".fp", (e) => e.map((x) => ({ i: x.dataset.fmi || "", t: x.textContent })));
 const fps2 = (p) => p.$$eval("[data-fmi]", (e) => e.map((x) => x.textContent));
@@ -86,6 +91,16 @@ const WAYS = [["saved choice", { pick: "Zenith" }, ""], ["address", {}, "?w=zeni
     s = await open(qp, { pick: "Zenith", fail: true }); f = await fps(s.p); const t = await pageText(s.p);
     ok("quest page, Zenith's prices don't load: says so, shows none", f.every((x) => x.t === "Zenith price didn't load") && /Couldn't load Zenith's FM prices just now/.test(t), f);
     ok("quest page, Zenith's prices don't load: no total", !(await s.p.$$eval("[data-fmtot]", (e) => e.some((x) => !x.hidden)))); await s.close();
+  }
+  for (const [how, o, tail] of WAYS.slice(0, 2)) { // a slow connection: the page is drawn before the price script arrives, or it never does
+    let s = await open(qp + tail, Object.assign({ late: 1500, now: true }, o)); await s.p.waitForTimeout(100);
+    const seen = () => s.p.$$eval("[data-fmi], [data-fmtot], .fpnote", (e) => e.filter((x) => !x.hidden && getComputedStyle(x).visibility === "visible" && /\d/.test(x.textContent)).map((x) => x.textContent));
+    // "load" waits for the script, so look while the page is still loading
+    ok("quest page, slow connection, Zenith by " + how + ": no built price before the script", s.early && !s.early.length, s.early);
+    await s.p.waitForTimeout(1000); const v = await seen();
+    ok("quest page, slow connection, Zenith by " + how + ": then Zenith's prices", v.length > 3 && v.every((x) => !/Windia/.test(x)), v); await s.close();
+    s = await open(qp + tail, Object.assign({ late: -1 }, o)); const f = await fps(s.p);
+    ok("quest page, price script never arrives, Zenith by " + how + ": says so, shows none", f.length && f.every((x) => /^price didn.t load$/.test(x.t)) && !(await seen()).length, f); await s.close();
   }
   { // Windia, picked or by default, is named too
     const s = await open(qp, {}), f = await fps(s.p);

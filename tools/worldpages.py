@@ -209,6 +209,13 @@ def quest_slugs(quests):
 OG = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/og/"
 
 
+# Prices are built with Windia's numbers and assets/fmprice.js swaps in the visitor's world's. On a slow connection the
+# page is drawn before that file arrives, so a visitor of another world doesn't see the built ones at all until it has run
+# (the same guard as tools/itempages.py OTHER_WORLD; owner, Dec 22 2026)
+OTHER_WORLD = """<style>.fm-ow [data-fmi],.fm-ow [data-fmtot],.fm-ow .fpnote{visibility:hidden}</style><script>(function(){try{var m=/[?&]w=([a-z]+)/i.exec(location.search);if((m?m[1]:localStorage.getItem("fm-world")||"").toLowerCase()==="zenith")document.documentElement.classList.add("fm-ow")}catch(e){}})()</script>"""
+OTHER_WORLD_ERR = "var h=document.documentElement;if(h.classList.contains('fm-ow')){document.querySelectorAll('[data-fmi]').forEach(function(e){e.textContent='price didn’t load'});document.querySelectorAll('[data-fmtot],.fpnote').forEach(function(e){e.hidden=true});h.classList.remove('fm-ow')}"
+
+
 def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     canon = SITE + path
     ld = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
@@ -220,6 +227,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     # and assets/trail.js swaps it for the page you came from when you got here from another guide page
     up = trail[-2] if len(trail) > 1 else None
     detail = path.count("/") == 3
+    one = 'data-fmi=' in body and 'data-fmworld=' not in body   # shows the visitor's world, unless the page keeps to one
     nav = f'<a class="backchip" href="{up[1]}"><span class="bk">Back to </span>{E(up[0])}</a>' if up and detail else ''
     body = body.replace('.gif" alt="', '.gif" onerror="this.remove()" alt="')   # a monster with no picture on file: no broken frame
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -227,11 +235,11 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=13"><link rel="stylesheet" href="/item/world.css?v=11"><link rel="stylesheet" href="/assets/nav.css?v=13"><link rel="stylesheet" href="/assets/pages.css?v=3">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
-{NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
+{OTHER_WORLD if one else ''}{NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
 {f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>
 <p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0), refreshed daily.</p>
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/fmprice.js?v=3" defer></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=1" defer></script>{f'<script src="/assets/fmprice.js?v=3" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
 
 def write(out, path, text):
