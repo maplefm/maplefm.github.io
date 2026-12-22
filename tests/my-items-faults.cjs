@@ -42,6 +42,10 @@ exports.FAULTS = [
   { n: "a full browser says added", from: "toast(H.room() || msg,", to: "toast(msg," },
   { n: "older entries are put in the world on screen", from: "if (!t.w) t.w = b.dataset.w;", to: "t.w = H.world();" },
   { n: "buttons too small for a thumb", file: C, from: ".mi .link { color: var(--accent-ink); font-weight: 700; min-height: 44px;", to: ".mi .link { color: var(--accent-ink); font-weight: 700; min-height: 24px;" },
+  { n: "Back leaves the page while an item is open", from: 'history.pushState({ fmitems: 1 }, "");', to: "" },
+  { n: "closing an item leaves a step behind for Back", from: "BACKING = true; history.back();", to: "" },
+  { n: "a slow download shows an empty page", file: B, from: "Opening My Items\\u2026", to: "" },
+  { n: "a download that stops leaves the page waiting", file: B, from: /setTimeout\(function\(\)\{\(!window\.FMItems\|\|!window\.FMItems\.on\)&&\(\w+=!0,\w+\(\)\)\},2e4\)/, to: "0" },
   { n: "the page is wider than the phone", file: C, from: ".mi .grid { display: grid;", to: ".mi .grid { min-width: 900px; display: grid;" }
 ].map((f) => Object.assign({ file: J }, f));
 if (require.main === module) {

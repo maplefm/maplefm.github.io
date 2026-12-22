@@ -317,13 +317,21 @@
 
   /* ---------- sheets ---------- */
   var LASTF = null;
-  function sheetRaw() { shut(); hideToast(); if (!LASTF) LASTF = document.activeElement; var v = document.createElement("div"); v.className = "mi veil"; v.innerHTML = '<div class="m-sheet" role="dialog" aria-modal="true"></div>'; document.body.appendChild(v); document.documentElement.classList.add("mi-open"); v.addEventListener("pointerdown", function (e) { if (e.target === v) { close(); if (ST.sel) { ST.sel = null; render(); } } }); return $(".m-sheet", v); }
+  function sheetRaw() { shut(); hideToast(); step1(); if (!LASTF) LASTF = document.activeElement; var v = document.createElement("div"); v.className = "mi veil"; v.innerHTML = '<div class="m-sheet" role="dialog" aria-modal="true"></div>'; document.body.appendChild(v); document.documentElement.classList.add("mi-open"); v.addEventListener("pointerdown", function (e) { if (e.target === v) { close(); if (ST.sel) { ST.sel = null; render(); } } }); return $(".m-sheet", v); }
   function sheet(title, n) { var el = sheetRaw(); el.innerHTML = '<div class="m-sh">' + (n ? icon(n, 1) : "") + "<h2>" + esc(title) + '</h2><button type="button" class="m-x closer" aria-label="Close">×</button></div>'; $(".closer", el).onclick = close; label(el); icons(el); focusSheet(); return el; }
   function body(el, h) { el.insertAdjacentHTML("beforeend", h); icons(el); return el; }
   function label(el) { var h = $("h2", el); if (h) { h.id = "mi-st"; el.setAttribute("aria-labelledby", "mi-st"); } }
   function focusSheet() { var x = $(".mi.veil .closer"); if (x) x.focus({ preventScroll: true }); }
   function shut() { var v = $(".mi.veil"); if (v) v.remove(); document.documentElement.classList.remove("mi-open"); }
-  function close() { shut(); if (LASTF && document.contains(LASTF)) LASTF.focus({ preventScroll: true }); LASTF = null; }
+  // the phone's Back button closes an open sheet instead of leaving the page: a sheet puts one step in the history, and closing it any other way takes that step back out
+  var BACKING = false, mine = function () { return !!(history.state && history.state.fmitems); };
+  function step1() { if (!mine()) try { history.pushState({ fmitems: 1 }, ""); } catch (e) {} }
+  function unstep() { setTimeout(function () { if (!$(".mi.veil") && mine()) { BACKING = true; history.back(); } }, 0); }
+  window.addEventListener("popstate", function () {
+    var open = $(".mi.veil"); if (BACKING) { BACKING = false; if (open) step1(); return; }
+    if (open && !mine()) { close(); if (ST.sel) { ST.sel = null; render(); } }
+  });
+  function close() { shut(); unstep(); if (LASTF && document.contains(LASTF)) LASTF.focus({ preventScroll: true }); LASTF = null; }
   document.addEventListener("keydown", function (e) {
     var s = $(".mi.veil .m-sheet"); if (!s) return; if (e.key === "Escape") { e.stopPropagation(); close(); if (ST.sel) { ST.sel = null; render(); } }
     if (e.key === "Tab") { var f = $$("button:not(:disabled),input,summary,select", s).filter(function (n) { return n.offsetParent; }); if (!f.length) return; if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }

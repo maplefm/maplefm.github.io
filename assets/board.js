@@ -6492,7 +6492,7 @@
     // My Items is a page of its own: the board's tabs move above it, so the way back stays where it was
     var tb = $("tab-prices").parentNode, iv = $("items-view"), tl = $("chips").parentNode, fc = document.activeElement; if (state.tab === "items" ? tb.nextElementSibling !== iv : tb.nextElementSibling === iv) { if (state.tab === "items") iv.before(tb); else tl.before(tb); if (fc && tb.contains(fc)) fc.focus({ preventScroll: true }); }
     $("tab-items").setAttribute("aria-selected", state.tab === "items"); if (state.tab === "items") ["prices", "deals", "mega", "sell", "pos"].forEach(function (t) { $("tab-" + t).setAttribute("aria-selected", "false"); });
-    if (state.tab === "items") { miLoad().then(function (M) { if (M) { if (state.tab === "items") M.render(); } else { ITEMSNEW = false; state.tab = "pos"; render(); } }); renderItem(); livePill(); return; }
+    if (state.tab === "items") { var ir = $("items-view"); if (!ir.firstChild) { var lp = el("p", null, "Opening My Items…"); lp.setAttribute("role", "status"); lp.style.cssText = "margin:48px 16px;text-align:center;font-size:16px;color:var(--muted)"; ir.appendChild(lp); } miLoad().then(function (M) { if (M) { if (state.tab === "items") M.render(); } else { ITEMSNEW = false; state.tab = "pos"; render(); } }); renderItem(); livePill(); return; }
     ["prices", "deals", "mega", "sell", "pos"].forEach(function (t) { $(t + "-view").hidden = state.tab !== t; $("tab-" + t).setAttribute("aria-selected", state.tab === t); });
     $("chips").parentNode.hidden = state.tab === "sell" || state.tab === "pos" || state.tab === "mega";
     if (state.tab === "prices") renderPrices(); else if (state.tab === "deals") renderDeals(); else if (state.tab === "mega") renderMega(); else if (state.tab === "sell") renderSell(); else renderPos();
@@ -7763,14 +7763,16 @@
   // the page is opened (or, for someone with items saved, once the board is idle, to note the day's value). It keeps no
   // list of its own: everything is read from and saved to the trade journal through this door. ?items=old, or a failed
   // download, shows the two pages before it.
-  var MIV = "fe40a9f8", MI_P = null, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
+  var MIV = "ebc993b1", MI_P = null, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
   function miLoad() {
-    if (window.FMItems) return Promise.resolve(window.FMItems);
+    if (window.FMItems && window.FMItems.on) return Promise.resolve(window.FMItems);
     if (MI_P) return MI_P;
     var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/my-items.css?v=" + MIV;
     var css = new Promise(function (ok, no) { lk.onload = ok; lk.onerror = no; }), add = function (src) { return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); };
     document.head.appendChild(lk);
-    MI_P = Promise.all([css, add("/assets/equip-roll.js?v=" + B1V), add("/assets/my-items.js?v=" + MIV)]).then(function () { window.FMItems.init(MIH); return window.FMItems; }).catch(function () { MI_P = null; return null; });
+    // a download that never finishes counts as failed after 20 seconds; once the old pages are open, a late one is not started beside them
+    var late = false, slow = new Promise(function (ok, no) { setTimeout(function () { if (!window.FMItems || !window.FMItems.on) { late = true; no(); } }, 20000); });
+    MI_P = Promise.race([Promise.all([css, add("/assets/equip-roll.js?v=" + B1V), add("/assets/my-items.js?v=" + MIV)]), slow]).then(function () { if (late) throw 0; window.FMItems.init(MIH); window.FMItems.on = true; return window.FMItems; }).catch(function () { MI_P = null; return null; });
     return MI_P;
   }
   // what one of an item sells for, from the board's own numbers. Equipment only by copies with the same stats and slots

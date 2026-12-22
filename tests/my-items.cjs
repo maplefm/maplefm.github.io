@@ -8,6 +8,7 @@
 const pw = require("playwright"), fx = require("./fixture.cjs"), fs = require("fs"), path = require("path"), R = path.join(__dirname, "..");
 if (fx.mode !== "replay") { console.log("FAIL my-items needs FIXTURE=<pack>"); process.exit(1); }
 const FAULT = process.env.FAULT ? require("./my-items-faults.cjs").FAULTS[+process.env.FAULT] : null;
+const on = (k) => !process.env.PART || process.env.PART.includes(String(k));   // PART=34 runs parts 3 and 4 only
 const WHERE = process.env.BROWSER || "chromium";   // Firefox has no phone mode in Playwright: there it is the size and touch only
 const TYPE = { ".json": "application/json", ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png" };
 let fails = 0, n = 0; const ok = (name, c, x) => { n++; console.log((c ? "ok   " : "FAIL ") + name + (c ? "" : " | " + JSON.stringify(x))); if (!c) { fails++; if (FAULT) process.exit(1); } };   // with a fault planted the first named check that notices ends the run
@@ -22,9 +23,11 @@ const val = (s) => { const m = /([\u2212-]?)\s*([\d.,]+)\s*([KMB]?)/.exec(s || "
     await c.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/(assets\/|data\/)/, (r) => {
       const u = new URL(r.request().url()), f = path.join(R, u.pathname === "/" ? "index.html" : u.pathname); if (!fs.existsSync(f) || (o.no && u.pathname.endsWith(o.no))) return r.fulfill({ status: 404, body: "" });
       let body = fs.readFileSync(f); if (FAULT && u.pathname.endsWith(FAULT.file || "/my-items.js")) { const t = body.toString("utf8"); if (t.split(FAULT.from).length !== 2) { console.log("FAULT-NOT-PLANTED"); process.exit(3); } body = t.replace(FAULT.from, () => FAULT.to); }
+      if (o.stall && u.pathname.endsWith("/my-items.js")) return o.stall.push(() => r.fulfill({ status: 200, contentType: TYPE[".js"], body }).catch(() => 0));
       r.fulfill({ status: 200, contentType: TYPE[path.extname(f)] || "text/plain", body });
     });
     await c.addInitScript((s) => { if (location.protocol !== "https:") return; if (localStorage.getItem("seeded")) return; localStorage.setItem("seeded", "1"); for (const k in s) localStorage.setItem(k, typeof s[k] === "string" ? s[k] : JSON.stringify(s[k])); }, o.seed || {});
+    if (o.hurry) await c.addInitScript(() => { const s = window.setTimeout; window.setTimeout = (f, ms, ...a) => s(f, ms === 20000 ? 1200 : ms, ...a); });   // the page's 20 second limit, shortened
     const p = await c.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message)); p.on("request", (r) => { if (r.method() !== "GET") sent.push(r.method() + " " + r.url() + " " + (r.postData() || "").length); });
     await go(p, o.at === undefined ? "#items" : o.at, o.old); return p;
   }
@@ -70,7 +73,7 @@ const val = (s) => { const m = /([\u2212-]?)\s*([\d.,]+)\s*([KMB]?)/.exec(s || "
   const has = async (p, s, re) => re.test(await p.locator(s).first().innerText());
 
   // 1. adding by typing: the owner's Steely test, and every quantity as typed
-  {
+  if (on(1)) {
     const p = await open(); ok("an empty page asks for the first item", /What's in your bag/.test(await txt(p, "#items-view")));
     for (const q of [1, 2, 10, 11, 100000]) {
       await type(p, q + (q === 100000 ? " sets of steely" : " steely")); const L = await saved(p);
@@ -99,7 +102,7 @@ const val = (s) => { const m = /([\u2212-]?)\s*([\d.,]+)\s*([KMB]?)/.exec(s || "
   // 2. purchases, part sales, listing, editing, undo
   const SEED = () => ({ "fm-trades": [{ id: "a1", i: KN, side: "buy", q: 9, p: null, t: T - 6 * DAY, w: "Windia" }, { id: "a2", i: KN, side: "buy", q: 2, p: 9.8e6, t: T - 2 * DAY, w: "Windia" }, { id: "b1", i: WG, side: "buy", q: 1, p: 9e6, t: T - 5 * DAY, w: "Windia", x: { ATT: 8, CRIT: 2, SLOTS: 0 } }, { id: "b2", i: WG, side: "buy", q: 1, p: null, t: T - DAY, w: "Windia" },
     { id: "c1", i: PE, side: "buy", q: 300, p: 2000, t: T - 4 * DAY, w: "Windia" }, { id: "c2", i: PE, side: "sell", q: 100, p: 2500, t: T - DAY, w: "Windia" }, { id: "z1", i: KN, side: "buy", q: 50, p: 1e6, t: T - DAY, w: "Zenith" }] });
-  {
+  if (on(2)) {
     const p = await open({ seed: SEED() }), all = async () => JSON.stringify((await saved(p)).sort((a, z) => (a.id < z.id ? -1 : 1))); await agrees(p, "a full list");
     ok("Zenith's sets are not in Windia's", !(await p.evaluate(() => FMItems.test.groups().hold.some((g) => g.n === "Steely Throwing Knives" && g.q !== 11))));
     ok("every profit says before fees", await p.evaluate(() => { const t = document.getElementById("items-view").innerText; return /Before fees\. Only items with a cost count/.test(t) && /Profit before fees/.test(t); }));
@@ -124,7 +127,7 @@ const val = (s) => { const m = /([\u2212-]?)\s*([\d.,]+)\s*([KMB]?)/.exec(s || "
   }
 
   // 3. selling prices: for every item on the board, and none made up
-  {
+  if (on(3)) {
     const p = await open({ seed: { "fm-trades": SEED()["fm-trades"].concat({ id: "gs", i: GS, side: "buy", q: 5, p: null, t: T - DAY, w: "Windia" }) } }), r = await p.evaluate(() => { const b = window.fmD().byName, bad = [], c = { n: 0, q: 0, pat: 0 }; Object.keys(b).forEach((n) => { const r = FMItems.test.price(n, null); if (!r || !r.typ) return; c.n++; if (r.quick != null) c.q++; if (r.pat) c.pat++; if ((r.quick != null && !(r.quick > 0 && r.quick <= r.typ)) || (r.pat && !(r.pat > r.typ)) || (r.pat && r.n < 8) || (r.quick != null && r.quick < r.typ && r.n < 3)) bad.push([n, r.quick, r.typ, r.pat, r.n]); }); return { bad, c }; });
     ok(`Quick is never above Typical, Patient never below, and neither without the sales for it (${r.c.n} items, ${r.c.q} with Quick, ${r.c.pat} with Patient)`, !r.bad.length && r.c.n > 200 && r.c.pat > 20, r);
     await pick(p, "Steely"); const s = await txt(p, "#mi-side"); ok("three ways to sell, and the cheapest shop as a fact beside them", (await p.locator("#mi-side [data-px]").count()) === 3 && /\d shops? asks? less than this|You would be the cheapest|Cheapest shop now/.test(s) && !/first in line/i.test(s), s);
@@ -136,7 +139,7 @@ const val = (s) => { const m = /([\u2212-]?)\s*([\d.,]+)\s*([KMB]?)/.exec(s || "
   }
 
   // 4. what was there before: the sell list, older entries, links, a full browser
-  {
+  if (on(4)) {
     const p = await open({ at: "#sell", seed: { "fm-sell": [{ i: KN, q: 11, t: T - DAY }, { i: WG, q: 2, t: T - DAY }], "fm-trades": [{ id: "o1", i: WG, side: "buy", q: 1, p: 5e6, t: T - 3 * DAY }] } }); await p.waitForTimeout(250); let L = await saved(p);
     ok("the old sell list comes in with an unknown cost, once", L.filter((t) => t.i === KN).length === 1 && L.find((t) => t.i === KN).q === 11 && L.find((t) => t.i === KN).p === null, L); ok("  an item already held is asked about, not added", L.filter((t) => t.i === WG).length === 1 && /already here/.test(await txt(p, "#items-view")), L);
     ok("  the old list itself is still there", (await p.evaluate(() => JSON.parse(localStorage.getItem("fm-sell")).length)) === 2); await go(p, "#items"); ok("  and a second visit adds nothing", (await saved(p)).filter((t) => t.i === KN).length === 1);
@@ -150,7 +153,7 @@ const val = (s) => { const m = /([\u2212-]?)\s*([\d.,]+)\s*([KMB]?)/.exec(s || "
   }
 
   // 5. what a sync set aside: seen, put back or left out, never deleted
-  {
+  if (on(5)) {
     const left = [{ k: "fm-trades", mine: { id: "d1", i: KN, side: "buy", q: 14, p: 8e6, t: T - 2 * DAY, w: "Windia" }, theirs: { id: "d1", i: KN, side: "buy", q: 9, p: 8e6, t: T - 2 * DAY, w: "Windia" }, at: 1 }, { k: "fm-trades", mine: { id: "d2", i: PE, side: "buy", q: 40, p: 1000, t: T - 2 * DAY, w: "Windia" }, theirs: null, at: 1 }];
     const p = await open({ seed: { "fm-trades": [left[0].theirs], "fm-sync-left": left } }); ok("entries set aside are announced", /2 entries from this device/.test(await txt(p, "#items-view"))); await p.click('[data-act="aside"]'); const s = await sheet(p).innerText(); ok("  both versions are shown", /14 sets/.test(s) && /9 sets/.test(s) && /Your list has nothing/.test(s), s);
     await p.locator("[data-back]").nth(1).click(); await p.waitForTimeout(120); let L = await saved(p); ok("  Put it back brings back exactly that one", L.length === 2 && L.find((t) => t.id === "d2").q === 40 && L.find((t) => t.id === "d1").q === 9, L); ok("  and answering one keeps every set-aside copy", JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem("fm-sync-left")))) === JSON.stringify(left)); await p.locator("[data-skip]").first().click(); await p.waitForTimeout(120); L = await saved(p);
@@ -167,7 +170,7 @@ const val = (s) => { const m = /([\u2212-]?)\s*([\d.,]+)\s*([KMB]?)/.exec(s || "
 
   // 6. the owner's sums (Dec 22 2026): more of what is already held, for every kind of item, and Undo. Items put in are never
   // a gain, items sold or taken out are never a loss, and copies with different stats never become one
-  {
+  if (on(6)) {
     const TB = "Tobi Throwing Stars", D6 = T - 6 * DAY, x8 = { ATT: 8, CRIT: 1, SLOTS: 0 }, e = (id, i, q, pr, x) => Object.assign({ id, i, side: "buy", q, p: pr, t: D6, w: "Windia" }, x ? { x } : {});
     const p = await open({ seed: { "fm-trades": [e("k", KN, 11, 9e6)] } }), snap = () => p.evaluate(() => { const g = FMItems.test.groups(), s = FMItems.test.series(0); return { q: g.hold.map((h) => [h.n, h.q]), rows: document.querySelectorAll(".mi .m-card > .row").length, tab: +document.querySelector('.mi [data-tab="hold"] small').textContent, worth: document.getElementById("mi-worth").textContent, profit: document.getElementById("mi-profit").textContent, days: s.length, last: s[s.length - 1], prices: (document.getElementById("mi-mp") || {}).textContent, list: localStorage.getItem("fm-trades") }; });
     const u = await price(p, KN), a = await snap(); await type(p, "11 steely"); const z = await snap();
@@ -192,17 +195,27 @@ const val = (s) => { const m = /([\u2212-]?)\s*([\d.,]+)\s*([KMB]?)/.exec(s || "
   }
 
   // 7. nothing about reading screenshots is in this release: no words, no way in, no files
-  {
+  if (on(7)) {
     const p = await open({ seed: SEED() }), seen = []; const look = async () => seen.push(await p.evaluate(() => document.getElementById("items-view").innerText + " " + [...document.querySelectorAll(".mi.veil")].map((v) => v.innerText).join(" ") + " " + [...document.querySelectorAll("#items-view input, .mi.veil input")].map((i) => i.type + " " + i.placeholder).join(" "))); await look(); await type(p, "10 att work gloves"); await p.waitForTimeout(250); await look(); await esc(p); await p.click('[data-act="game"]'); await look(); await esc(p);
     ok("no word and no button about scanning a picture", !seen.some((t) => /screenshot|picture|scan inventory|\bfile\b/i.test(t)), seen.map((t) => (t.match(/.{20}(screenshot|picture|scan inventory|\bfile\b).{20}/i) || [""])[0]));
     ok("  and no reader among the site's files", !fs.readdirSync(path.join(R, "assets")).some((f) => /^inv-|items-scan/.test(f)) && !/createImageBitmap|ItemRead|type="file"/.test(fs.readFileSync(path.join(R, "assets/my-items.js"), "utf8"))); await p.context().close();
   }
 
   // 8. on a phone: everything on the screen, big enough to tap, nothing sideways
-  for (const land of [false, true]) {
+  if (on(8)) for (const land of [false, true]) {
     const p = await open({ phone: 1, land, seed: Object.assign(SEED(), { "fm-watch": { "Tobi Throwing Stars": { t: 1 } } }) }), who = land ? "phone sideways" : "phone", fit = async (name) => { const r = await p.evaluate((w) => { const v = document.querySelector(".mi.veil .m-sheet") || document.getElementById("items-view"), bad = [];   /* w is the phone's own width: a page that is too wide makes innerWidth grow with it */ [...v.querySelectorAll("button,input,summary,select")].filter((e) => e.offsetParent).forEach((e) => { const b = e.getBoundingClientRect(); if (b.right > w + 1 || b.left < -1 || b.height < 43.5 || b.width < 43.5) bad.push([(e.textContent || e.id).trim().slice(0, 24), Math.round(b.left), Math.round(b.width), Math.round(b.height)]); if (e.scrollWidth > e.clientWidth + 2 && e.tagName === "BUTTON") bad.push(["clipped", e.textContent.slice(0, 30)]); }); return { bad, side: Math.max(document.documentElement.scrollWidth, innerWidth) - w }; }, p.viewportSize().width); ok(`${who}: ${name} fits, and every control is at least 44 px`, !r.bad.length && r.side <= 0, r); };
     await fit("the page"); await pick(p, "Steely"); await fit("one item"); await p.click('.mi.veil [data-do="sold"]'); await fit("Sold"); await esc(p); await p.click('[data-act="game"]'); await fit("Items hovered in the game"); await esc(p); await p.fill("#mi-q", "11 steely"); await fit("the suggestions"); await p.keyboard.press("Enter"); await p.waitForTimeout(100); ok(`${who}: "11 steely" and Enter adds 11 more`, (await saved(p)).filter((t) => t.i === KN && t.w === "Windia").reduce((a, t) => a + t.q, 0) === 22);
     await type(p, "10 att work gloves"); await p.waitForTimeout(250); await fit("the stats"); await esc(p); await p.evaluate(() => { document.getElementById("mi-watch").open = true; }); await p.waitForTimeout(150); await fit("the watch list"); ok(`${who}: the watch list has the starred item and its alert price, not what is held again`, (await p.locator("#watch-rows tr").count()) === 1 && (await p.locator("#watch-rows .under-in").isVisible())); ok(`${who}: no script errors`, !p.errs.length, p.errs); await p.context().close();
+  }
+  // 9. the Back button closes what is open and stays on the page; a slow download says so, and one that stops gives the old pages
+  if (on(9)) {
+    const p = await open({ phone: 1, seed: SEED() }), at = () => p.evaluate(() => [location.hash, !document.getElementById("items-view").hidden, document.querySelectorAll(".mi.veil").length]), back = async () => { await p.evaluate(() => history.back()); await p.waitForTimeout(250); };
+    await pick(p, "Steely"); await p.waitForTimeout(100); const h1 = await p.evaluate(() => history.length); await back(); ok("Back closes an open item and stays on My Items", JSON.stringify(await at()) === '["#items",true,0]', await at());
+    for (let k = 0; k < 3; k++) { await pick(p, "Steely"); await p.waitForTimeout(80); await esc(p); await p.waitForTimeout(150); } ok("  opening and closing leaves nothing behind in the history", (await p.evaluate(() => history.length)) === h1 && !(await p.evaluate(() => history.state && history.state.fmitems)), await p.evaluate(() => [history.length, history.state]));
+    await pick(p, "Steely"); await p.click('.mi.veil [data-do="sold"]'); await p.waitForTimeout(100); await back(); ok("  also from the second window, with nothing saved", JSON.stringify(await at()) === '["#items",true,0]' && JSON.stringify(await saved(p)) === JSON.stringify(SEED()["fm-trades"]), await at()); ok("no script errors", !p.errs.length, p.errs); await p.context().close();
+    const st = [], q = await open({ stall: st, at: "", old: 1, seed: SEED(), hurry: 1 }); await q.evaluate(() => document.getElementById("tab-items").click()); ok("while the page is on its way it says so", /Opening My Items/.test(await txt(q, "#items-view"))); await q.waitForTimeout(1500);
+    ok("  a download that stops gives the old list", await q.evaluate(() => document.getElementById("items-view").hidden && document.getElementById("pos-view").offsetParent !== null)); st.forEach((f) => f()); await q.waitForTimeout(500);
+    ok("  and one that arrives after that starts nothing and changes nothing", await q.evaluate(() => document.getElementById("items-view").hidden) && JSON.stringify(await saved(q)) === JSON.stringify(SEED()["fm-trades"]), await saved(q)); await q.context().close();
   }
   await b.close(); console.log(fails ? `${fails} of ${n} checks failed` : `all ${n} checks passed`); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("CRASH " + (e.stack || e)); process.exit(2); });
