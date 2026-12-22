@@ -88,6 +88,8 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   await p2.route(/data\/itemdb\.json/, async (r) => { await new Promise((z) => setTimeout(z, 6000)); r.continue(); });
   await p2.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 90000 });
   await p2.waitForFunction(() => document.querySelectorAll("#picks .pk").length > 0, null, { timeout: 60000 }).catch(() => {});
+  // wait for the late list itself, not only a fixed time: on a busy runner it can take longer than the 9 s
+  await p2.waitForFunction(() => performance.getEntriesByType("resource").some((e) => /data\/itemdb\.json/.test(e.name)), null, { timeout: 60000 }).catch(() => {});
   await p2.waitForTimeout(9000);
   const crops = await p2.evaluate(() => [...document.querySelectorAll("#picks img, #rows img")].filter((im) => /^data:|\/shard|crop/.test(im.getAttribute("src") || "")).map((im) => (im.closest("[data-item]") || {}).dataset ? im.closest("[data-item]").dataset.item : "?"));
   // Stage 5: "known" means the game data has an icon for it. An item listed in /i/missing.json has no icon anywhere (the

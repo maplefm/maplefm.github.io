@@ -227,7 +227,7 @@
       V.none.appendChild(document.createTextNode(ms && !V.rows.length ? ms[1] || "" : C.length && hid ? "Raise your budget or clear a filter." : "New deals show here as soon as a scanner finds them."));
       if (ms && ms[2] && !V.rows.length) V.none.appendChild(btn("dl-again", "Try again", ms[2])); }
     V.say.textContent = V.rows.length ? R.on.length + " deals available, " + KEY[S.k][S.dir < 0 ? 3 : 4].toLowerCase() + " first" : "";
-    V.shown = { on: R.on, off: old }; if (H.count) H.count(V.kind, V.unknown ? null : R.on.length, V.rows.length);
+    V.shown = { on: R.on, off: old }; if (H.count) H.count(V.kind, !V.rows.length ? null : R.on.length, V.rows.length);
   }
   window.FMDEALS = {
     init: function (h) { H = h; },
@@ -236,7 +236,7 @@
     render: function (kind, host, rows, opt) {
       var V = VIEWS[kind]; opt = opt || {};
       if (!V || V.host !== host) { V = VIEWS[kind] = { kind: kind, host: host, S: saved(kind), open: false, exp: null, rows: [] }; build(V); }
-      V.rows = rows.filter(function (r) { return r.p > 0 && r.typ > 0; }); V.msg = opt.msg; V.unknown = !!opt.unknown; V.tools = opt.tools || null;
+      V.rows = rows.filter(function (r) { return r.p > 0 && r.typ > 0; }); V.msg = opt.msg; V.tools = opt.tools || null;
       if (V.tools && V.tools.parentNode !== V.fp) V.fp.insertBefore(V.tools, V.fp.firstChild);
       draw(V);
     },
