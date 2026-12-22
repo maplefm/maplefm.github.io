@@ -1669,7 +1669,9 @@
       // middle of one vote per seller. When no step has 2 sellers, the item is priced from shop asks like any item
       // without sales, and says so ("typical asking").
       var sellersOf = function (S) { var o = {}; S.forEach(function (x) { o[String(x.s || "").toLowerCase()] = 1; }); return Object.keys(o).length; };
-      if (it.kind === "sale" && ONE_VOTE) {
+      // equipment is left alone: its copies differ by roll, and the equipment card and the exact-stat engine price it
+      var oneVote = ONE_VOTE && it.cat !== "Weapons" && it.cat !== "Equips";
+      if (it.kind === "sale" && oneVote) {
         var oldSet = it.sales.filter(function (x) { return !x.pricey; }).slice(0, 10); if (!oldSet.length) oldSet = it.sales.slice(0, 10);
         if (day.length >= 5 && sellersOf(day) >= 2) { set = day; basis = "24h"; }
         else if (d3.length >= 3 && sellersOf(d3.slice(0, 10)) >= 2) { set = d3.slice(0, 10); basis = "3d"; }
@@ -1693,8 +1695,11 @@
       }
       var su = set.map(function (x) { return x.u; });
       var votes1 = null;
-      if (ONE_VOTE && it.kind === "sale") { var byS = {}; set.forEach(function (x) { var k = String(x.s || "").toLowerCase(); (byS[k] || (byS[k] = [])).push(x.u); }); votes1 = Object.keys(byS).map(function (k) { return median(byS[k]); }); }
-      it.typ = votes1 ? median(votes1) : median(su); it.lo = quant(su, .25); it.hi = quant(su, .75); it.typN = su.length; it.typDay = basis === "24h";
+      if (oneVote && it.kind === "sale") { var byS = {}; set.forEach(function (x) { var k = String(x.s || "").toLowerCase(); (byS[k] || (byS[k] = [])).push(x.u); }); votes1 = Object.keys(byS).map(function (k) { return median(byS[k]); }); }
+      // two sellers who disagree make no middle: their average is a price nobody paid (Hollow Nest Bed, Zenith: one
+      // seller at about 6.9K, another at 50K, middle 28.5K). With exactly two, the lower one stands, the safe side for
+      // "Good buy under" and Mega Deals
+      it.typ = votes1 ? (votes1.length === 2 ? Math.min(votes1[0], votes1[1]) : median(votes1)) : median(su); it.lo = quant(su, .25); it.hi = quant(su, .75); it.typN = su.length; it.typDay = basis === "24h";
       it.typSet = set; it.basis = basis; it.moved = false;
       // who supplied the sales behind the typical: a deal announced by the only person who set the price is no deal
       var tw = {}, strm = false; set.forEach(function (x) { if (x.who && trusted(x.who)) tw[String(x.who).toLowerCase()] = 1; if (x.stream) strm = true; }); it.typWho = Object.keys(tw).slice(0, 8);
