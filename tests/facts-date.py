@@ -20,6 +20,17 @@ ok("a newer build does not make old wiki facts look new", "November 29" in W.wik
 ok("wiki back: today's read", "December 30, 2026" in W.wiki_note({"built": "2026-12-30", "wiki_built": "2026-12-30"}))
 ok("no date known: nothing is claimed", W.wiki_note({}) == "" and W.wiki_note({"built": "soon"}) == "")
 
+# hand-built pages (items/stars, the build guides, ...): nothing the daily job writes, so nothing may claim it
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+BUILT = {"quest", "map", "monster", "training", "crafting", "quests", "maps", "monsters", ".git", "node_modules", "data", "tests", "proto"}
+hand = []
+for d, subs, files in os.walk(ROOT):
+    if d == ROOT: subs[:] = [x for x in subs if x not in BUILT]
+    for f in files:
+        if f.endswith(".html") and "refreshed daily" in open(os.path.join(d, f), encoding="utf-8", errors="replace").read():
+            hand.append(os.path.relpath(os.path.join(d, f), ROOT))
+ok("no hand-built page in this checkout says refreshed daily", not hand, hand[:5])
+
 if len(sys.argv) > 2:
     root, world = sys.argv[1], json.load(open(sys.argv[2]))
     note = W.wiki_note(world).strip()
