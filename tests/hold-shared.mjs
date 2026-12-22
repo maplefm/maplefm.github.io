@@ -234,7 +234,7 @@ if (!process.env.HOLD_FAULT && !process.env.WORKER_SRC) {
     ["an unclear answer read as not posted", "hold.js", "maybe: d.sent ? 0 : d.maybe ||", "maybe: d.sent ? 0 : 0 &&", /FAIL Windia \/data\/fast: Discord gave no clear answer/],
     ["the last of two posts counts", "hold.js", "p.sent < was.sent", "p.sent > was.sent", /FAIL Windia \/data\/fast: sent twice/],
     ["a stack's post not found", "hold.js", "holdKey(d.s, d.item, d.ask || d.p)", "holdKey(d.s, d.item, d.p)", /FAIL Windia \/data\/fast: and it keeps its 10 minutes when it was posted late/],
-    ["a link's code opened by its own clock", "index.js", "held = !rec.sold && isHeld(row, R.table, R.posts, nowS)", "held = !rec.sold && nowS - t < 600", /FAIL Zenith \/link \(private message\): could still be posted/],
+    ["a link's code opened by its own clock", "index.js", "held = isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R.table, R.posts, nowS)", "held = !rec.sold && nowS - t < 600", /FAIL Zenith \/link \(private message\): could still be posted/],
     ["a job that went quiet read as not posted", "hold.js", "if (rec.asof < start + WIN_S) return start + MAX_S;", "", /FAIL Windia: the posting job last reported before minute 12/],
     ["a restart forgotten", "hold.js", "rec.gaps.forEach(", "[].forEach(", /FAIL Zenith: restarted 7 minutes ago/],
     ["one second early", "hold.js", "if (!h || nowS >= h.end) return false;", "if (!h || nowS + 1 >= h.end) return false;", /FAIL Windia: never posted: held at 14:59(?=[^]*FAIL Zenith: accepted at 15:00)/],

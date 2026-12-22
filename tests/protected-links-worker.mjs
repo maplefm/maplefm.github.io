@@ -85,9 +85,30 @@ ok("never posted: open at 15 minutes from the scan", r.body.s === "SellerQq", r.
     ok("25 minutes after the scan every code is open, even with no prices to judge by (" + k.slice(0, 5) + ")", r.body.s === "SellerQq", r.body); }
   r = await open(e4, "DealDealDealDeal", { now: () => t0 + 1499, holdRule: async () => ({ table: null, posts: null, feed: null }) });
   ok("with no prices or feed to judge by, a fresh code is held (late is better than early)", r.body.held === true, r.body); }
+// the owner, Dec 22 (second review): a link marked sold, while the same seller has another copy under protection at that price.
+// Nothing marks a link sold today, so the records are written here by hand
+for (const w of ["Windia", "Zenith"]) {
+  const t0 = NOW - 300, e5 = { ACCOUNTS: kv() }, post = [{ item: "Work Gloves", s: "SellerQq", p: 12345, start: t0, sent: t0 + 60 }], key = HD.holdKey("SellerQq", "Work Gloves", 12345);
+  // copies: how many of that seller's at that price the board still shows open. The other world has nothing of theirs
+  const R = (copies, at) => async (e, x) => { const f = (x === w ? post : []).concat({ asof: at, gaps: [] });
+    return { table: HD.holdTable({ rows: [{ item: "Work Gloves", typ: 100000 }], held: x === w ? { [key]: [t0, 5, copies] } : {} }), posts: HD.holdPosts(f, at), feed: f }; };
+  e5.ACCOUNTS.m.set("link:SoldSoldSoldSold", JSON.stringify({ item: "Work Gloves", w, s: "SellerQq", p: 12345, q: 1, t: t0, sold: true }));
+  e5.ACCOUNTS.m.set("link:SoldElseSoldElse", JSON.stringify({ item: "Work Gloves", w, s: "SellerQq", p: 12399, q: 1, t: t0, sold: true }));
+  e5.ACCOUNTS.m.set("acct:1", JSON.stringify({ id: "1" })); e5.ACCOUNTS.m.set("acct:2", JSON.stringify({ id: "2" })); e5.ACCOUNTS.m.set("acct:3", JSON.stringify({ id: "3", locked: true }));
+  const club = async (a) => a.id !== "1", as = (id, more) => Object.assign({ now: () => t0 + 659, holdRule: R(1, t0 + 659), sessionId: async () => id, isClub: club }, more);
+  for (const [who, id] of [["a visitor", null], ["an account without the role", "1"], ["a locked member", "3"]]) {
+    r = await open(e5, "SoldSoldSoldSold", as(id));
+    ok(w + ": sold, another copy still protected: " + who + " gets the item only, and until when", r.body.held === true && r.body.until === t0 + 660 && !r.body.sold && !leaks(r.body), r.body);
+  }
+  r = await open(e5, "SoldSoldSoldSold", as("2")); ok(w + ": the same link opens for a member", !r.body.held && r.body.sold === true && r.body.s === "SellerQq", r.body);
+  r = await open(e5, "SoldSoldSoldSold", as(null, { now: () => t0 + 660, holdRule: R(1, t0 + 660) })); ok(w + ": and for everyone at the post + 10 minutes", !r.body.held && r.body.sold === true && r.body.s === "SellerQq", r.body);
+  r = await open(e5, "SoldSoldSoldSold", as(null, { holdRule: R(0, t0 + 659) })); ok(w + ": sold and no other copy left: public at once", !r.body.held && r.body.sold === true && r.body.s === "SellerQq", r.body);
+  r = await open(e5, "SoldElseSoldElse", as(null)); ok(w + ": sold at another price than the protected copy: public at once", !r.body.held && r.body.s === "SellerQq" && r.body.p === 12399, r.body);
+  r = await open(e5, "SoldSoldSoldSold", as(null, { holdRule: async () => ({ table: null, posts: null, feed: null }) })); ok(w + ": sold, but nothing to tell by: held", r.body.held === true && !leaks(r.body), r.body);
+}
 { // one rule for every public path: the link asks hold.js and isClub, exactly as /data/live does
   const src = fs.readFileSync(path.join(SRC, "index.js"), "utf8"), lo = src.slice(src.indexOf("export async function linkOpen"), src.indexOf("export function siteLink"));
-  ok("/link uses the board's hold rule (holdRule, isHeld, heldUntil) and no private timer", /holdRule\)\(env, w\)/.test(lo) && /isHeld\(row/.test(lo) && /heldUntil\(row/.test(lo) && !/<\s*HOLD_S\b/.test(lo), lo.slice(0, 120));
+  ok("/link uses the board's hold rule (holdRule, isHeld, heldUntil) and no private timer", /holdRule\)\(env, w\)/.test(lo) && /isHeld\(rec\.sold && R\.table \? Object\.assign\(\{ so: true \}, row\) : row, R\.table, R\.posts, nowS\)/.test(lo) && /heldUntil\(row/.test(lo) && !/<\s*HOLD_S\b/.test(lo), lo.slice(0, 120));
   ok("/link and /data/live decide members with the same isClub", /isClub\)\(acct, env\)/.test(lo) && /const club = acct \? await isClub\(acct, env\)/.test(src), "");
 }
 
