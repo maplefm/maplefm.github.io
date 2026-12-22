@@ -73,7 +73,7 @@ PAGES = {"index.html": ("prices", True), "market.html": ("market", False), "shop
 # the help pages say where they sit, like every built page: Prices › How prices work. Width matches each page's column.
 CRUMBS = {"how-it-works.html": ([("Prices", "/"), ("How prices work", "")], 720), "streamers.html": ([("Earn by scanning", "/contribute.html"), ("For streamers", "")], 720),
           "shortcuts.html": ([("Prices", "/"), ("Shortcuts", "")], 892), "terms.html": ([("Club FM", "/"), ("Terms of use", "")], 792),
-          "bot/index.html": ([("Prices", "/"), ("Add /price to Discord", "")], 792), "report.html": ([("Prices", "/"), ("Report a wrong price", "")], 1120),
+          "bot/index.html": ([("Prices", "/"), ("Add /price to Discord", "")], 792), "report.html": ([("Prices", "/"), ("Market Close", "")], 1120),
           "404.html": ([("Club FM", "/"), ("Page not found", "")], 720)}
 
 
