@@ -10,7 +10,7 @@ Needs Node 22+ (node:sqlite) and Playwright with Chromium. About 2 minutes a fau
 import os, re, shutil, subprocess, sys, tempfile
 
 REPO = os.environ.get("REPO") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-B, W, CSS = "assets/board.js", "worker/src/index.js", "assets/board.min.css"
+B, W, CSS, B1 = "assets/board.js", "worker/src/index.js", "assets/board.min.css", "assets/equip-b1.js"
 
 # name, file, text to find (must be there exactly once), replacement, the check that must fail, what the fault stands for
 FAULTS = [
@@ -42,6 +42,18 @@ FAULTS = [
      "x21", "search suggestions show a price the card does not"),
     ("phone-overflow", CSS, None, "\nbody{min-width:620px}\n",
      "x20", "the item card is wider than a phone screen"),
+    # the B1 card (Dec 22 2026), agreed with thread 02: each must fail its own check for the intended reason
+    ("b1-ask-off", B1, "(o.low ? fmt(o.low.u) :", "(o.low ? fmt(o.low.u * 1.02) :",
+     "xb1", "the B1 card's Lowest ask is 2% off the copy's price"),
+    # worlds are kept apart twice too (the Worker sends Zenith's board only Zenith's file, the board keeps only its own
+    # world's scans): the mix is both failing, the second edit in the board
+    ("b1-other-world", W, 'const WORLD_FILES = { zenith: ["inbox-zenith.json"] };', 'const WORLD_FILES = { zenith: ["inbox-zenith.json", "inbox.json"] };',
+     "xb2", "Zenith's board (and its B1 card) also takes Windia's listings, so Windia's cheaper prices show",
+     [(B, '(s.world || "Windia") === WORLD && (!ALTW || s.world)', '(ALTW || (s.world || "Windia") === WORLD)')]),
+    # the head start is kept twice (the Worker holds the deal back, the board leaves it out of visitors' listings): the
+    # leak is both failing at once, the second edit in the board
+    ("b1-held-leaks", W, "return !(unit > 0 && unit < ty * HOLD_CUT);", "return true;",
+     "xb3", "a members' head-start deal reaches the public B1 card", [(B, "if (!DEALS_ON && it.typ && x.u < it.typ * 0.75 && now - x.t < HOLD)", "if (false && it.typ && x.u < it.typ * 0.75 && now - x.t < HOLD)")]),
 ]
 
 
@@ -56,7 +68,9 @@ def build(d):
     # data/equip-registry.json from the copy, tests/fixture.cjs SITE_FILES). Without them the weekly run's unchanged
     # copy failed "could not answer data/equip-registry.json" (Dec 20 2026), so no planted fault could be judged.
     site = [f for f in ("data/equip-registry.json",) if os.path.exists(os.path.join(REPO, f))]
-    site += sorted("assets/" + f for f in os.listdir(os.path.join(REPO, "assets")) if re.match(r"equip-.*\.js$", f))
+    site += sorted("assets/" + f for f in os.listdir(os.path.join(REPO, "assets")) if re.match(r"equip-.*\.(js|css)$", f))
+    # the B1 card's reference data (Dec 22 2026), served from the copy like the registry
+    site += [f for f in ("data/equip-rolls.public.json",) if os.path.exists(os.path.join(REPO, f))]
     for f in ("tests/fixture.cjs", "tests/privacy.cjs", "index.html", B, CSS, "assets/nav.css", *site):
         os.makedirs(os.path.dirname(os.path.join(d, f)) or d, exist_ok=True)
         shutil.copy(os.path.join(REPO, f), os.path.join(d, f))
@@ -82,17 +96,20 @@ def main():
         name, path, old, new, want, why = f[:6]
         extra = f[6] if len(f) > 6 else []
         d = tempfile.mkdtemp(prefix="xsf-"); build(d)
-        p = os.path.join(d, path); s = open(p).read()
-        bad = False
-        for o, n in [(old, new)] + extra:
+        # an extra edit is (old, new) in the same file, or (file, old, new) in another one
+        edits = [(path, old, new)] + [e if len(e) == 3 else (path,) + tuple(e) for e in extra]
+        files, bad = {}, False
+        for fp, o, n in edits:
+            if fp not in files: files[fp] = open(os.path.join(d, fp)).read()
             if o is None:
-                s = s + n; continue
-            if s.count(o) != 1:
-                print("SETUP   %-26s the text to change is there %d times, not once" % (name, s.count(o))); bad = True; break
-            s = s.replace(o, n)
+                files[fp] += n; continue
+            if files[fp].count(o) != 1:
+                print("SETUP   %-26s the text to change is there %d times, not once" % (name, files[fp].count(o))); bad = True; break
+            files[fp] = files[fp].replace(o, n)
         if bad:
             shutil.rmtree(d, ignore_errors=True); continue
-        open(p, "w").write(s)
+        for fp, s in files.items():
+            open(os.path.join(d, fp), "w").write(s)
         rc, out = run(d)
         lines = out.splitlines()
         crashed = rc not in (0, 1) or not re.search(r"(all passed.*|\d+ failed)\s*$", out.strip())
