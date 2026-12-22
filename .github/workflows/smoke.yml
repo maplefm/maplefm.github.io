@@ -458,7 +458,7 @@ jobs:
       - name: My Items (typed entries, totals, prices, profit, part sales, the graph, imports and old lists always agree)
         env:
           FIXTURE: market-a
-        run: node tests/my-items.cjs && node tests/my-items-money.cjs && node --experimental-sqlite tests/my-items-sync.mjs
+        run: node tests/my-items.cjs && node tests/my-items-money.cjs && node --experimental-sqlite tests/my-items-sync.mjs && node --experimental-sqlite tests/my-items-lost.mjs
       - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
         # owner approved B1 Dec 22 2026: what it promises, on the real board and the recorded market
         env:

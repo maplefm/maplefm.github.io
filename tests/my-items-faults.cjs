@@ -2,6 +2,7 @@
 // the whole check runs, and it must fail on a named check. A crash, or a fault that no longer fits the code, is not a catch.
 //   FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/my-items-faults.cjs [numbers]
 const J = "/my-items.js", C = "/my-items.css", B = "/board.min.js";
+const L = "my-items-lost.mjs";   // on the real page and the real Worker: old lists, two devices, a save that fails
 const M = "my-items-money.cjs";   // these are looked for by the checks on costs, sales and Undo
 exports.FAULTS = [
   { n: "10 or more becomes 1", from: 'P.q = +m[1].replace(/,/g, "");', to: 'P.q = +m[1].replace(/,/g, "") > 9 ? 1 : +m[1];' },
@@ -93,12 +94,24 @@ exports.FAULTS = [
   { test: M, n: "Undo writes over what was corrected elsewhere since", from: "if (!d[2] || canon(JSON.parse(d[2])) !== canon(t)) { kept++; return out.push(t); }", to: "" },
   { test: M, n: "one kind of item still has to be picked", from: "if (A.length === 1) return soldSheet(A[0], A[0].ask || null); if (A.length && one)", to: "if (false)" },
   { test: M, n: "a cost added on a sale is not saved", from: "if (t.id === id) t.p = p; }); return L; },", to: "}); return L; }," },
-  { n: "a button on the phone is announced under another name than the words on it", part: "8", from: 'data-act="sale">', to: 'data-act="sale" aria-label="Record a sale">' }
+  { n: "a button on the phone is announced under another name than the words on it", part: "8", from: 'data-act="sale">', to: 'data-act="sale" aria-label="Record a sale">' },
+  { part: "d", n: "a page drawn again takes the keyboard back to the top", from: "if (foc) refocus(foc);", to: "" },
+  { part: "d", n: "an item opened from the keyboard stays unreached", from: "if (h2) h2.focus(); return;", to: "return;" },
+  { part: "d", n: "Undo from its message drops the keyboard", from: 'if (had && !$(".mi.veil")) refocus(AT);', to: "" },
+  { part: "d", n: "Undo by touch brings up the phone's keys", from: 'e = KEYS && $("#mi-q", ROOT);', to: 'e = $("#mi-q", ROOT);' },
+  { part: "d", n: "Undo vanishes while the keyboard is on it", from: "if (t.contains(document.activeElement)) TT = setTimeout(wait, 3000); else hideToast();", to: "hideToast();" },
+  { part: "d", n: "selling some moves the player to another item", from: "close(); if (innerWidth <= 1000) ST.sel = null; change(", to: "close(); ST.sel = null; change(" },
+  { part: "d", n: "how many have no cost counts purchases, not items", from: "return b + (l.p == null ? l.q : 0);", to: "return b + (l.p == null ? 1 : 0);" },
+  { part: "d", n: "a sale changed in another tab is undone all the same", from: "if (!d[2] || canon(JSON.parse(d[2])) !== canon(t)) { kept++; return out.push(t); }", to: "" },
+  { test: L, arg: "unsaved", n: "a change the account did not take is not said", from: "return u ? '<div class=\"m-ask\" id=\"mi-unsaved\">", to: "return false ? '<div class=\"m-ask\" id=\"mi-unsaved\">" },
+  { test: L, arg: "adoptlate", file: B, n: "an old item another device took off comes back", from: /\.filter\(function\(\w+\)\{return!\w+\(\w+\)\}\)(?=,\w+\?\w+:null,\w+\["fm-trades"\])/, to: "" },
+  { test: L, arg: "adoptsold", file: B, n: "the purchase behind a sale made offline is dropped", from: /&&!\w+\.some\(function\(\w+\)\{return\(\w+\.of\|\|\[\]\)\.some\(function\(\w+\)\{return \w+\[0\]===\w+\.id\}\)\}\)/, to: "" },
+  { test: L, arg: "fullbrowser", n: "the old list is marked as brought over though the browser had no room", from: "if (!H.room()) { S.forEach(", to: "{ S.forEach(" }
 ].map((f) => Object.assign({ file: J }, f));
 if (require.main === module) {
   const { spawnSync } = require("child_process"), only = process.argv.slice(2).map(Number); let bad = 0;
   exports.FAULTS.forEach((f, i) => {
-    if (only.length && !only.includes(i)) return; const r = spawnSync(process.execPath, [require("path").join(__dirname, f.test || "my-items.cjs")], { env: Object.assign({}, process.env, { FAULT: String(i) }, f.part ? { PART: f.part } : {}), encoding: "utf8", timeout: 240000 }), out = r.stdout || "", hit = (out.match(/^FAIL .*/m) || [""])[0];
+    if (only.length && !only.includes(i)) return; const r = spawnSync(process.execPath, (/mjs$/.test(f.test) ? ["--experimental-sqlite"] : []).concat(require("path").join(__dirname, f.test || "my-items.cjs"), f.arg || []), { env: Object.assign({}, process.env, { FAULT: String(i) }, f.part ? { PART: f.part } : {}), encoding: "utf8", timeout: 240000 }), out = r.stdout || "", hit = (out.match(/^FAIL .*/m) || [""])[0];
     const caught = r.status === 1 && hit; if (!caught) bad++; console.log((caught ? "caught " : "MISSED ") + i + ". " + f.n + (caught ? "  <- " + hit.slice(5, 110) : " | exit " + r.status + " " + out.split("\n").filter((l) => /CRASH|NOT-PLANTED/.test(l)).join(" ").slice(0, 200)));
   });
   console.log(bad ? bad + " faults not caught" : "every planted fault was caught"); process.exit(bad ? 1 : 0);

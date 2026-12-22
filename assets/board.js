@@ -6382,6 +6382,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     else if (k === "fm-sell") { if (!Array.isArray(L) || v === JSON.stringify(SELL)) return; SELL.length = 0; L.forEach(function (x) { SELL.push(x); }); }
     else if (k === "fm-watch" || k === "fm-sell-hide") { old = k === "fm-watch" ? WATCH : HIDE; if (!L || v === JSON.stringify(old)) return; Object.keys(old).forEach(function (n) { delete old[n]; }); Object.assign(old, L); }
     else return;
+    if (window.FMItems) FMItems.changed();
     if (D && (k === "fm-trades" ? state.tab === "pos" : k === "fm-watch" ? state.tab === "watch" : state.tab === "sell")) render();
   }
   // someone else signed in, in another tab: what this page holds is not theirs, and its next save would put it in their lists
@@ -6447,7 +6448,10 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (base && was) passedOver(s.settings, was, sums);
     // a browser that has never written down a removal: what is missing here and was in both had been taken off here
     if (base && localStorage.getItem("fm-trades-was") == null && !Object.keys(ODD).length) { var mine = byName("fm-trades", TRADES); noteGone("fm-trades", Object.keys(sums).filter(function (n) { return !mine[n]; }), []); ["fm-sell", "fm-watch"].forEach(function (k) { var b = byName(k, readJ((was || {})[k])), m = byName(k, readJ(localStorage.getItem(k))); noteGone(k, Object.keys(b).filter(function (n) { return !m[n]; }), []); }); }
-    if (th && setTrades(mergeTrades(th, TRADES, base ? sums : null, ODD["fm-trades"]))) ch = true;
+    // an item from the old sell list that another device had already brought over to My Items (its "in") and has taken off
+    // since: this browser made the same entry before it heard. It goes too, unless the player has already worked on it
+    var over = byName("fm-sell", readJ(s.settings["fm-sell"])), has = byName("fm-trades", th), late = function (t) { var m = /^s[0-9a-z]+-(\d+)$/.exec(t.id); return !!m && !has[t.id] && !sums[t.id] && !!over[t.i] && over[t.i].in > +m[1] && t.p == null && !t.ask && !t.x && t.q === over[t.i].in - m[1] && !TRADES.some(function (z) { return (z.of || []).some(function (o) { return o[0] === t.id; }); }); };
+    if (th && setTrades(mergeTrades(th, TRADES.filter(function (t) { return !late(t); }), base ? sums : null, ODD["fm-trades"]))) ch = true;
     Object.keys(s.settings).forEach(function (k) {
       if (k === "fm-trades" || k === "fm-pos" || SYNC_KEYS.indexOf(k) < 0) return;
       var here = localStorage.getItem(k), v = s.settings[k], old = arrived(k) ? v : was ? was[k] : null, list = /^fm-(watch|sell|sell-hide|sold)$/.test(k), touched = was || arrived(k) ? here != null && here !== old : list && here != null || DIRTY_KEYS[k];
@@ -6480,8 +6484,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // Saving says which copy it started from (base). If another device saved in between, the server sends that newer copy
   // back instead of losing it, and the changes here go on top of it. Until a save is confirmed the account menu says so.
-  var SYNC_BAD = "", syncWait = 0, syncBusy = false, syncAgain = false;
-  function syncState(bad) { if (bad === SYNC_BAD) return; SYNC_BAD = bad; acctMenu(); }
+  var SYNC_BAD = "", SYNC_WHY = "", syncWait = 0, syncBusy = false, syncAgain = false;
+  function syncState(bad, why) { why = bad ? why || "late" : ""; if (bad === SYNC_BAD && why === SYNC_WHY) return; SYNC_BAD = bad; SYNC_WHY = why; acctMenu(); if (window.FMItems) FMItems.changed(); }
   function syncPush() {
     if (!ME_ACCT || SYNC_OFF) return; if (syncBusy) { syncAgain = true; return; }
     syncBusy = true; clearTimeout(syncTimer);
@@ -6517,8 +6521,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     fetch(ACCT + "/me/settings", { credentials: "include" }).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); })
       .then(function (s) { if (!s.signedIn) throw new Error("signed out"); return post(s, 4); })
       .then(function () { syncWait = 0; syncState(""); }, function (e) {
-        if (SYNC_OFF) { syncState("signed in as someone else, reload the page"); return; }
-        syncState(e.message === "no room" ? "not saving, this browser is full" : e.big ? "too much to save, new changes are only in this browser" : "last change not saved to your account yet");
+        if (SYNC_OFF) { syncState("signed in as someone else, reload the page", "other"); return; }
+        syncState(e.message === "no room" ? "not saving, this browser is full" : e.big ? "too much to save, new changes are only in this browser" : "last change not saved to your account yet", e.message === "no room" ? "full" : e.big ? "big" : e.message === "signed out" ? "out" : "late");
         if (!e.big) { syncWait = Math.min(600, (syncWait || 10) * 2); syncTimer = setTimeout(syncPush, syncWait * 1000); }
       }).then(function () { syncBusy = false; if (syncAgain) { syncAgain = false; syncPush(); } });
   }
@@ -6548,7 +6552,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     fetch(ACCT + "/me", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (m) {
       if (!m.signedIn) { ME_ACCT = null; acctMenu(); return; }
       var sw = otherAccount(String(m.account.id)); if (sw) { location.reload(); return; }
-      ME_ACCT = m.account; if (sw === null) { SYNC_OFF = true; SYNC_BAD = "not saving, this browser is full"; } acctMenu(); try { digestBtn(); } catch (e) {}
+      ME_ACCT = m.account; if (sw === null) { SYNC_OFF = true; SYNC_BAD = "not saving, this browser is full"; SYNC_WHY = "full"; if (window.FMItems) FMItems.changed(); } acctMenu(); try { digestBtn(); } catch (e) {}
       if (ME_ACCT.club && !DEALS_ON) setClub(true);   // the Club role in the Discord unlocks club features, no key needed
       if ((ME_ACCT.watchers || []).length) { try { localStorage.setItem("fm-gatherer", "1"); } catch (e) {} }   // a linked watcher makes you a gatherer on every PC
       if (SYNC_OFF) return;
@@ -8127,7 +8131,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // the page is opened (or, for someone with items saved, once the board is idle, to note the day's value). It keeps no
   // list of its own: everything is read from and saved to the trade journal through this door. ?items=old, or a failed
   // download, shows the two pages before it.
-  var MIV = "57f334fd", MI_P = null, ITEMSY = 0, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
+  var MIV = "9b70c474", MI_P = null, ITEMSY = 0, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
   function miLoad() {
     if (window.FMItems && window.FMItems.on) return Promise.resolve(window.FMItems);
     if (MI_P) return MI_P;
@@ -8195,7 +8199,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function dayKey(t) { var d = new Date(t); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   var MIH = {
     ready: function () { return !!(D && !D.preview && D.list.length); }, world: function () { return WORLD; }, trades: function () { return TRADES; },
-    save: function (L) { TRADES = L; saveTrades(); }, ledger: function () { return ledger(WORLD); }, room: function () { return noRoom() ? NOROOM_SAY : ""; },
+    save: function (L) { TRADES = L; saveTrades(); }, ledger: function () { return ledger(WORLD); }, room: function () { return noRoom() ? NOROOM_SAY : ""; }, unsaved: function () { return ME_ACCT && !noRoom() ? SYNC_WHY : ""; }, again: function () { clearTimeout(syncTimer); syncPush(); },
     sell: function () { return SELL; }, saveSell: saveSell, price: itemPrice, gaps: statGaps, past: pastPrices, day: dayKey, isEquip: isEquipName,
     known: function (n) { return !!(dbRow(n) || (D && D.byName[n])); }, show: showName, short: short, parse: parseMesos, icon: loadIcon, base: function (n) { return fullBase(n).s; }, id: idOf,
     search: function (q, max) { var keep = QROLL; try { return searchItems(q, max || 6); } catch (e) { return []; } finally { QROLL = keep; } },

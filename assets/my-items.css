@@ -14,6 +14,7 @@ html.mi-open { overflow: hidden; }
 .mi p { margin: 0; }
 .mi button { cursor: pointer; border: 0; background: none; padding: 0; text-align: inherit; }
 .mi :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.mi button, .mi summary, .mi h1, .mi h2 { scroll-margin: 14px; }
 .mi .mut { color: var(--muted); } .mi .up { color: var(--upc); } .mi .down { color: var(--dnc); } .mi .blue { color: var(--bluec); } .mi .warn { color: var(--warnc); }
 .mi .sm { font-size: 14px; font-weight: 500; } .mi .nw { white-space: nowrap; } .mi .blk { display: block; } .mi .pad { padding: 12px 10px; } .mi .mid { margin: 0 auto; }
 .mi .btn { min-height: 46px; padding: 0 18px; border-radius: 14px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--soft); border: 1px solid var(--line2); white-space: nowrap; }

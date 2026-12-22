@@ -66,19 +66,21 @@
   function change(msg, fn) {
     var J = JSON.stringify, was = {}, at = {}, L = H.trades().map(function (t, k) { was[t.id] = J(t); at[t.id] = k; return JSON.parse(was[t.id]); }), out = fn(L) || L, now = {}, diff = [];
     out.forEach(function (t) { now[t.id] = J(t); if (now[t.id] !== was[t.id]) diff.push([t.id, was[t.id] || null, now[t.id]]); }); Object.keys(was).forEach(function (id) { if (!now[id]) diff.push([id, was[id], null, at[id]]); });
-    H.save(out); ST.q = null; keepUndo(diff.length ? { who: whose(), msg: msg, d: diff } : null); render(); toast(H.room() || msg, !!diff.length); return diff.length;
+    H.save(out); ST.q = null; keepUndo(diff.length ? { who: whose(), msg: msg, d: diff } : null); IDS = touched(diff); render(); if (lost()) refocus(AT); toast(H.room() || msg, !!diff.length); return diff.length;
   }
   // The last change can be undone after a refresh too: it is kept for this tab (sessionStorage), and only for the player who made it
   function whose() { try { return localStorage.getItem("fm-sync-who") || ""; } catch (e) { return ""; } }
   function keepUndo(u) { UNDO = u; try { if (u) sessionStorage.setItem("fm-items-undo", JSON.stringify(u)); else sessionStorage.removeItem("fm-items-undo"); } catch (e) {} }
   function lastUndo() { if (UNDO === undefined) { UNDO = null; try { UNDO = JSON.parse(sessionStorage.getItem("fm-items-undo")); } catch (e) {} } if (UNDO && (!Array.isArray(UNDO.d) || UNDO.who !== whose())) keepUndo(null); return UNDO; }
   function canon(t) { return JSON.stringify(t, function (k, v) { return v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().reduce(function (o, z) { o[z] = v[z]; return o; }, {}) : v; }); }
+  // the entries a change was about, with the purchases behind a sale
+  function touched(D) { return D.reduce(function (a, d) { return a.concat(d[0], (JSON.parse(d[1] || d[2]).of || []).map(function (f) { return f[0]; })); }, []); }
   function undo() {
     var U = lastUndo(); if (!U) return; var u = {}, kept = 0; U.d.forEach(function (d) { u[d[0]] = d; }); keepUndo(null);
     var L = H.trades().slice(), have = {}, out = []; L.forEach(function (t) { have[t.id] = 1; var d = u[t.id]; if (!d) return out.push(t); if (!d[2] || canon(JSON.parse(d[2])) !== canon(t)) { kept++; return out.push(t); } if (d[1]) out.push(JSON.parse(d[1])); });
     // what was removed goes back to its old place: of two purchases with one date, the first in the list is the older one
     U.d.forEach(function (d) { if (have[d[0]]) return; if (d[1] && !d[2]) out.splice(Math.min(d[3], out.length), 0, JSON.parse(d[1])); else kept++; });
-    ST.q = null; H.save(out); hideToast(); render(); if (kept) toast(kept === U.d.length ? "Not undone. It has changed since." : "Undone, except " + plural(kept, "entry") + " that changed since"); else say("Undone: " + U.msg);
+    ST.q = null; IDS = touched(U.d); H.save(out); render(); AT = AT && AT.bar ? AT : null; hideToast(); if (kept) toast(kept === U.d.length ? "Not undone. It has changed since." : "Undone, except " + plural(kept, "entry") + " that changed since"); else say("Undone: " + U.msg);
   }
   var OPS = {
     add: function (L, o) { var t = { id: o.id || uid(), i: o.n, side: "buy", q: o.q, p: o.p == null ? null : o.p, t: o.t || Date.now(), w: o.w || H.world() }; if (o.x) t.x = o.x; if (o.ask) t.ask = o.ask; L.push(t); return L; },
@@ -192,40 +194,73 @@
     box.onkeydown = function (ev) { var d = ev.key === "ArrowLeft" ? -1 : ev.key === "ArrowRight" ? 1 : 0; if (!d) return; ev.preventDefault(); show(tip.hidden ? now : Math.max(0, Math.min(e, now + d))); };
   }
 
+  /* ---------- where the keyboard is ---------- */
+  // The page is written afresh after every change, which used to throw the keyboard, and a screen reader, back to the top.
+  // A control is remembered by what it is, and the same one gets the focus again. When it is gone (its item was sold, the
+  // question was answered) the row of the item that changed gets it, else the row that took its place, else the tab above.
+  // The typing bar only gets it back from someone at a keyboard: on a phone it would push the keys up over the page.
+  var AT = null, IDS = [], KEYS = false, MARKS = ["data-k", "data-act", "data-tab", "data-rng", "data-w", "data-px", "data-do", "data-edit", "data-cost", "data-esale", "data-st"];
+  document.addEventListener("keydown", function () { KEYS = true; }, true); document.addEventListener("pointerdown", function () { KEYS = false; }, true);
+  function rowsK() { return $$(".row[data-k],.m-slot[data-k]", ROOT); }
+  function markOf(e) {
+    if (!e || !ROOT || e === ROOT || !ROOT.contains(e)) return null; if (e.closest(".bar")) return { bar: 1 };
+    var b = e.closest("button,input,select,summary,a,[tabindex]"); if (!b || b === ROOT) return null;
+    var side = b.closest("#mi-side"), a = MARKS.filter(function (n) { return b.hasAttribute(n); })[0], d = b.tagName === "SUMMARY" && b.parentNode, item = side ? side.getAttribute("data-item") : b.getAttribute("data-k");
+    return { item: item, side: !!side, at: item ? rowsK().map(function (r) { return r.dataset.k; }).indexOf(item) : -1, sel: b.id ? "#" + b.id : a ? "[" + a + "=" + JSON.stringify(b.getAttribute(a)) + "]" : d ? "." + d.className.split(" ").pop() + ">summary" : b.className ? "." + b.className.split(" ")[0] : b.tagName };
+  }
+  function listen() {
+    if (ROOT.fmAt) return; ROOT.fmAt = 1; ["focusin", "click"].forEach(function (ev) { ROOT.addEventListener(ev, function (e) { AT = markOf(e.target) || AT; }, true); });
+    // Escape in the item beside the list goes back to its row
+    ROOT.addEventListener("keydown", function (e) { var s = e.key === "Escape" && e.target.closest("#mi-side"); if (s) refocus({ item: s.getAttribute("data-item"), at: -1 }); });
+  }
+  function seen(e) { return e && !e.disabled && e.getClientRects().length ? e : null; }
+  function refocus(m) {
+    if (!ROOT || !H.on()) return; var side = $("#mi-side", ROOT), box = m && m.side ? (side && side.getAttribute("data-item") === m.item ? side : null) : ROOT, rows = rowsK(), G, k, e = null;
+    if (m && m.bar) e = KEYS && $("#mi-q", ROOT); else if (m && m.sel && box) e = seen($(m.sel, box));
+    if (!e && m && m.item) e = rows.filter(function (r) { return r.dataset.k === m.item; })[0];
+    if (!e && IDS.length) { G = groups(); k = G.hold.concat(G.list, G.sold).filter(function (g) { return (g.lots || []).map(function (l) { return l.tr.id; }).concat(g.st === "sold" ? g.tr.id : []).some(function (id) { return IDS.indexOf(id) >= 0; }); }).map(function (g) { return g.k; }); e = rows.filter(function (r) { return k.indexOf(r.dataset.k) >= 0; })[0]; }
+    if (!e && m && m.at >= 0) e = rows[Math.min(m.at, rows.length - 1)];
+    e = e || $('[data-tab][aria-selected="true"]', ROOT) || (KEYS ? $("#mi-q", ROOT) : $("h1", ROOT)); if (!e) return;
+    e.focus({ preventScroll: true }); if (KEYS && e.scrollIntoView) e.scrollIntoView({ block: "nearest" });
+  }
+  // the focus went with what was closed or taken away
+  function lost() { var a = document.activeElement; return !a || a === document.body; }
+
   /* ---------- the page ---------- */
   var BAR = '<form class="bar" autocomplete="off"><div class="barin"><input type="search" id="mi-q" placeholder="Add items: 11 steely, 2 tobi" aria-label="Add items. Type how many first, for example 11 steely. Put a comma between items to add several" enterkeyhint="done" autocapitalize="off" spellcheck="false"><div class="m-sugg res" id="mi-sugg" hidden></div></div><button type="submit" class="btn pri">Add</button></form>';
   function render() { cancelAnimationFrame(DRAW); DRAW = 0; if (!ROOT || !H.on()) return; draw(); }
   function changed() { if (!ROOT || !H.on() || DRAW) return; DRAW = requestAnimationFrame(function () { DRAW = 0; if (H.on()) draw(); }); }
   function draw() {
     if (!REF) refs().then(changed);
-    var keep = $("#mi-q", ROOT), typed = keep ? keep.value : "", had = keep && document.activeElement === keep, ready = H.ready();
+    var keep = $("#mi-q", ROOT), typed = keep ? keep.value : "", had = keep && document.activeElement === keep, foc = had ? null : markOf(document.activeElement), ready = H.ready();
     if (ready && adopt()) return;
     var G = groups(), t = totals(G), any = G.hold.length + G.list.length + G.sold.length; if (ready) note(G);
     var g = G[ST.tab], wide = innerWidth > 1000, small = innerWidth < 700, graph = !!(any && ready && ST.graph !== "off"), cur = ST.sel && find(G, ST.sel); if (!cur) ST.sel = null; if (wide && !cur && g.length) cur = g[0];
     var pf = profits(G, t);   // on a phone the list comes before the profit, so what is owned is on the first screen
-    ROOT.innerHTML = '<div class="m-top"><h1>My Items</h1>' + BAR + "</div>" + notices(G) + '<div class="grid' + (any ? "" : " one") + '"><div class="col">' + (any ? '<section class="m-card" aria-label="What your items are worth"><div class="m-hero' + (graph ? "" : " nog") + '"><div class="hv"><span class="mut">Worth about</span><div class="m-big" id="mi-worth">' + (ready || t.v ? money(Math.round(t.v)) || "0" : "…") + '</div></div><div class="m-gt">' + (graph ? rngs() : spark()) + graphBtn(graph) + "</div>" + (graph ? '<div id="mi-ch"></div>' + movesBox() : "") + "</div>" + (small ? "" : pf) + unpriced(t) + "</section>" : "") +
-      '<section class="m-card" aria-label="Your items">' + (any ? '<div class="tabs2">' + tabs(G) + (!small && ST.tab === "hold" && g.length > 3 ? viewBtn() : "") + (G.hold.length + G.list.length ? '<button type="button" class="btn vs" data-act="sale">' + (small ? "I sold…" : "Record a sale") + "</button>" : "") + "</div>" : "") + (ST.tab === "sold" && t.rk ? '<div class="sm mut colh">Profit ' + feeWord(G) + "</div>" : "") + (g.length ? items(g, cur) : none(any)) + foot(small && any && g.length > 3) + "</section>" + (small && pf ? '<section class="m-card m-pf" aria-label="Your profit">' + pf + "</section>" : "") + more(G, t) + watchBox() + "</div>" + (any && wide ? '<aside class="m-card m-panel" id="mi-side" aria-label="The item you picked">' + (cur ? detail(cur, G) : '<p class="mut">Pick an item to see what to ask for it.</p>') + "</aside>" : "") + "</div>";
+    ROOT.innerHTML = '<div class="m-top"><h1 tabindex="-1">My Items</h1>' + BAR + "</div>" + notices(G) + '<div class="grid' + (any ? "" : " one") + '"><div class="col">' + (any ? '<section class="m-card" aria-label="What your items are worth"><div class="m-hero' + (graph ? "" : " nog") + '"><div class="hv"><span class="mut">Worth about</span><div class="m-big" id="mi-worth">' + (ready || t.v ? money(Math.round(t.v)) || "0" : "…") + '</div></div><div class="m-gt">' + (graph ? rngs() : spark()) + graphBtn(graph) + "</div>" + (graph ? '<div id="mi-ch"></div>' + movesBox() : "") + "</div>" + (small ? "" : pf) + unpriced(t) + "</section>" : "") +
+      '<section class="m-card" aria-label="Your items">' + (any ? '<div class="tabs2">' + tabs(G) + (!small && ST.tab === "hold" && g.length > 3 ? viewBtn() : "") + (G.hold.length + G.list.length ? '<button type="button" class="btn vs" data-act="sale">' + (small ? "I sold…" : "Record a sale") + "</button>" : "") + "</div>" : "") + (ST.tab === "sold" && t.rk ? '<div class="sm mut colh">Profit ' + feeWord(G) + "</div>" : "") + (g.length ? items(g, cur) : none(any)) + foot(small && any && g.length > 3) + "</section>" + (small && pf ? '<section class="m-card m-pf" aria-label="Your profit">' + pf + "</section>" : "") + more(G, t) + watchBox() + "</div>" + (any && wide ? '<aside class="m-card m-panel" id="mi-side" aria-label="The item you picked"' + (cur ? ' data-item="' + esc(cur.k) + '"' : "") + ">" + (cur ? detail(cur, G) : '<p class="mut">Pick an item to see what to ask for it.</p>') + "</aside>" : "") + "</div>";
     ROOT.setAttribute("data-ready", ready ? "1" : "0");
     if ($("#mi-ch", ROOT)) chart($("#mi-ch", ROOT), ST.rng, innerHeight < 480 ? 92 : small ? innerHeight < 700 ? 72 : 92 : 156);
     icons(ROOT); wire(G); if (wide && cur) wireDetail($("#mi-side", ROOT), cur);
     var q = $("#mi-q", ROOT); if (typed) { q.value = typed; if (had) suggest(); } if (had) q.focus({ preventScroll: true });
+    if (foc) refocus(foc);
     var wb = $("#mi-watch", ROOT); if (wb && wb.open) H.watch($("#mi-watchin", ROOT));
   }
   function foot(view) {
     var U = lastUndo(), h = (U ? '<button type="button" class="link" data-act="undo" aria-label="Undo last change: ' + esc(U.msg) + '">Undo last change</button>' : "") + (ST.tab === "hold" ? '<button type="button" class="link m-game" data-act="game">Add items you hovered in the game</button>' + (view ? '<button type="button" class="link" data-act="view">' + (ST.view === "grid" ? "Show as a list" : "Show as a grid") + "</button>" : "") : "");
     return h ? '<div class="m-foot">' + h + "</div>" : "";
   }
-  function rngs() { var d = series(0); if (d.length < 2) return ""; var span = (Date.now() - dayMs(d[0][0])) / DAY, r = [[7, "7D", "7D, 7 days"], [30, "30D", "30D, 30 days"], [90, "90D", "90D, 90 days"], [0, "All", "All of it"]].filter(function (x) { return !x[0] || span > x[0] || x[0] === 7; }).filter(function (x, k, a) { return !(x[0] === 90 && a.length > 3 && innerWidth < 700); }); if (span <= 7) return ""; if (!r.some(function (x) { return x[0] === ST.rng; })) ST.rng = 0; return '<div class="m-rng" role="group" aria-label="Period">' + r.map(function (x) { return '<button type="button" data-rng="' + x[0] + '" aria-label="' + x[2] + '" aria-pressed="' + (ST.rng === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>"; }
+  function rngs() { var d = series(0); if (d.length < 2) return ""; var span = (Date.now() - dayMs(d[0][0])) / DAY, r = [[7, "7D", "7D, 7 days"], [30, "30D", "30D, 30 days"], [90, "90D", "90D, 90 days"], [0, "All", "All of it"]].filter(function (x) { return !x[0] || span > x[0] || x[0] === 7; }); if (span <= 7) return ""; if (!r.some(function (x) { return x[0] === ST.rng; })) ST.rng = 0; return '<div class="m-rng" role="group" aria-label="Period">' + r.map(function (x) { return '<button type="button" data-rng="' + x[0] + '" aria-label="' + x[2] + '" aria-pressed="' + (ST.rng === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>"; }
   function graphBtn(on) { return '<button type="button" class="btn m-gb" data-act="graph" aria-expanded="' + on + '" aria-label="' + (on ? "Hide" : "Show") + ' graph"><span class="gw">' + (on ? "Hide graph" : "Graph") + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (on ? "M6 15l6-6 6 6" : "M4 17l5-6 4 3 7-8") + '"/></svg></button>'; }
   function spark() { var s = series(ST.rng), mx = Math.max.apply(0, s.map(function (p) { return p[1]; })) || 1; if (s.length < 2) return ""; var t0 = dayMs(s[0][0]), t1 = dayMs(s[s.length - 1][0]); return '<svg class="m-spark" viewBox="0 0 120 34" aria-hidden="true"><polyline points="' + s.map(function (p) { return (2 + 116 * (dayMs(p[0]) - t0) / (t1 - t0)).toFixed(1) + "," + (31 - 28 * p[1] / mx).toFixed(1); }).join(" ") + '"/></svg>'; }
   // why the line moved. Items that came in are not a gain and items that left are not a loss, so only prices are coloured
   function movesBox() { var S = series(ST.rng), small = innerWidth < 700; if (S.length < 2) return ""; var m = moves(ST.rng), T = S[S.length - 1][1], c = function (a, b, id) { return '<div><span class="sm mut">' + a + '</span><span id="' + id + '">' + b + "</span></div>"; }; return '<div class="mv' + (m.n ? " m4" : "") + '">' + (small ? "" : c("Worth on " + dayText(dayMs(S[0][0])), "<b>" + part(S[0][1], T) + "</b>", "mi-m0")) + c("Price changes", signed(m.p, T), "mi-mp") + c(small ? "Added" : "Items added", "<b>" + part(m.a, T, 1) + "</b>", "mi-ma") + c(small ? "Sold, removed" : "Sold or removed", "<b>" + part(m.o, T, 1) + "</b>", "mi-mo") + (m.n ? c("Newly priced", "<b>" + part(m.n, T, 1) + "</b>", "mi-mn") : "") + "</div>"; }
   // profit already made and profit there would be are never one number: the second is an estimate and says so
   function profits(G, t) {
-    var none = "<b>–</b>", w = feeWord(G), nq = G.hold.concat(G.list).reduce(function (a, g) { return a + g.lots.filter(function (l) { return l.p == null; }).length; }, 0), ns = G.sold.filter(function (z) { return z.c.matched < z.q; }).length, c = function (a, id, v, z) { return '<div><span class="sm mut">' + a + '</span><span id="' + id + '">' + v + '</span><span class="sm mut m-su">' + z + "</span></div>"; };
+    var none = "<b>–</b>", w = feeWord(G), nq = G.hold.concat(G.list).reduce(function (a, g) { return a + g.lots.reduce(function (b, l) { return b + (l.p == null ? l.q : 0); }, 0); }, 0), ns = G.sold.reduce(function (a, z) { return a + z.q - z.c.matched; }, 0), c = function (a, id, v, z) { return '<div><span class="sm mut">' + a + '</span><span id="' + id + '">' + v + '</span><span class="sm mut m-su">' + z + "</span></div>"; };
     if (!t.rk && !t.gk) return "";   // nothing sold and no cost given: no row of dashes
-    return '<div class="stats2">' + c("Profit made", "mi-profit", t.rk ? signed(t.real) : none, t.rk ? plural(t.rk, "sale") + ", " + w : "no sale with a cost yet") + c("Profit if sold now", "mi-unreal", t.gk ? signed(t.gain) : none, t.gk ? "estimate, " + w : "no cost set") + "</div>" +
-      (nq || ns ? '<button type="button" class="m-note m-soft" id="mi-nc" data-act="nocost"><span>' + [nq ? plural(nq, "purchase") : "", ns ? plural(ns, "sale") : ""].filter(Boolean).join(" and ") + (nq + ns === 1 ? " has" : " have") + " no cost. Not counted.</span></button>" : "");
+    return '<div class="stats2">' + c("Profit made", "mi-profit", t.rk ? signed(t.real) : none, t.rk ? plural(t.rk, "sale") + ", " + w : G.sold.length ? "no sale with a cost yet" : "no sales yet") + c("Profit if sold now", "mi-unreal", t.gk ? signed(t.gain) : none, t.gk ? "estimate, " + w : G.hold.length + G.list.length ? "no cost set" : "nothing held") + "</div>" +
+      (nq || ns ? '<button type="button" class="m-note m-soft" id="mi-nc" data-act="nocost"><span>Not in the profit: ' + [ns ? num(ns) + " sold" : "", nq ? num(nq) + " held" : ""].filter(Boolean).join(" and ") + " with no cost</span></button>" : "");
   }
   function unpriced(t) { if (!t.un || !H.ready()) return ""; var o = t.un - t.stats; return '<button type="button" class="m-note" id="mi-un" data-act="unpriced"><span>' + [t.stats ? plural(t.stats, "item") + (t.stats === 1 ? " needs" : " need") + " stats" : "", o ? (t.stats ? num(o) : plural(o, "item")) + (o === 1 ? " has" : " have") + " no price yet" : ""].filter(Boolean).join(", ") + ". Not in the total.</span></button>"; }
   function more(G, t) {
@@ -256,8 +291,12 @@
   // removed here but changed elsewhere (mine is null), or lowered the same way on two devices (mine.was): only a question while the entry is still there
   function aside() { var done = H.get("fm-sync-left-done", []) || []; return (H.get("fm-sync-left", []) || []).filter(function (e) { return e && (e.mine || e.theirs) && (e.k === "fm-trades" || e.k === "fm-sell") && done.indexOf(asideId(e)) < 0 && ((e.mine && !twice(e)) || asideNow(e)); }); }
   function twice(e) { return !!(e.mine && e.theirs && e.mine.was > 0 && e.mine.q === e.theirs.q); }
+  // the account did not take the last save: what that means, and the one thing to do about it
+  var UNSAVED = { late: ["Your last change isn't in your account yet. It is kept in this browser.", "again", "Try again"], big: ["Your list is too long for your account to save. New changes are only in this browser.", "csv", "Export CSV"],
+    full: ["This browser has no room left, so changes don't reach your account."], out: ["You were signed out. Your last change is only in this browser.", "reload", "Reload"], other: ["Someone else signed in on this browser.", "reload", "Reload"] }, UNS = "";
+  function unsaved() { var k = H.unsaved(), u = UNSAVED[k]; if (k !== UNS) { UNS = k; if (u) say(u[0]); } return u ? '<div class="m-ask" id="mi-unsaved"><span>' + u[0] + "</span>" + (u[1] ? '<button type="button" class="btn m-sml" data-act="' + u[1] + '">' + u[2] + "</button>" : "") + "</div>" : ""; }
   function notices(G) {
-    var h = "", a = aside(), nw = H.trades().filter(function (t) { return !t.w; }), dup = pending(), r = H.room(); if (r) h += '<div class="m-ask" role="alert"><span>' + esc(r) + "</span></div>";
+    var h = "", a = aside(), nw = H.trades().filter(function (t) { return !t.w; }), dup = pending(), r = H.room(); if (r) h += '<div class="m-ask" role="alert"><span>' + esc(r) + "</span></div>"; h += unsaved();
     if (a.length) h += '<div class="m-ask"><span>' + plural(a.length, "entry") + " from this device didn't match your account, so " + (a.length === 1 ? "it was" : "they were") + ' set aside.</span><button type="button" class="btn m-sml" data-act="aside">Look</button></div>'.replace("entrys", "entries");
     if (nw.length && H.ready()) h += '<div class="m-ask"><span>Which world ' + (nw.length === 1 ? "is your older entry" : "are your " + num(nw.length) + " older entries") + ' from?</span><span class="two"><button type="button" class="btn m-sml" data-w="Windia">Windia</button><button type="button" class="btn m-sml" data-w="Zenith">Zenith</button></span></div>';
     if (dup.length && H.ready()) h += '<div class="m-ask"><span>' + plural(dup.length, "item") + " on your old sell list " + (dup.length === 1 ? "is" : "are") + ' already here.</span><button type="button" class="btn m-sml" data-act="dup">Look</button></div>';
@@ -266,19 +305,24 @@
   // Sell my items becomes part of this list. An item the journal doesn't have comes in with an unknown cost; its id and
   // contents are made from the saved entry alone, so two devices doing this make the same one. One that is already held is
   // never added by itself: it could be the same copies. The old list is left as it is, marked with how many came over.
-  function pending() { var have = {}; H.trades().forEach(function (t) { have[t.i] = 1; }); return H.sell().filter(function (s) { return s && s.i && (s.q || 1) > (s.in || 0) && have[s.i]; }); }
+  function pending() { if (H.room()) return []; var have = {}; H.trades().forEach(function (t) { have[t.i] = 1; }); return H.sell().filter(function (s) { return s && s.i && (s.q || 1) > (s.in || 0) && have[s.i]; }); }
   function sid(s) { var h = 5381; for (var i = 0; i < s.i.length; i++) h = ((h * 33) ^ s.i.charCodeAt(i)) >>> 0; return "s" + h.toString(36) + "-" + (s.in || 0); }
   function fromSell(s) { return { id: sid(s), i: s.i, side: "buy", q: (s.q || 1) - (s.in || 0), p: null, t: s.t || 1 }; }
   function adopt() {
-    var have = {}, L = H.trades(); L.forEach(function (t) { have[t.i] = 1; }); var S = H.sell().filter(function (s) { return s && s.i && (s.q || 1) > (s.in || 0) && !have[s.i]; }); if (!S.length) return false;
-    var ids = {}; L.forEach(function (t) { ids[t.id] = 1; }); var add = S.map(fromSell).filter(function (t) { return !ids[t.id]; }); S.forEach(function (s) { s.in = s.q || 1; });
-    H.save(L.concat(add)); H.saveSell(); setTimeout(function () { render(); toast(plural(add.length, "item") + " from your sell list " + (add.length === 1 ? "is" : "are") + " here now"); }, 0); return true;
+    var L = H.trades(), late = H.room() ? [] : H.sell().filter(function (s) { return s && s.i && (s.q || 1) > (s.in || 0) && L.some(function (t) { return t.id === sid(s) && t.t === (s.t || 1) && t.q === (s.q || 1) - (s.in || 0); }); });
+    if (late.length) { late.forEach(function (s) { s.in = s.q || 1; }); H.saveSell(); }   // came over while the browser was full, and could not be marked then
+    var have = {}; L.forEach(function (t) { have[t.i] = 1; }); var S = H.sell().filter(function (s) { return s && s.i && (s.q || 1) > (s.in || 0) && !have[s.i]; }); if (!S.length) return false;
+    var ids = {}; L.forEach(function (t) { ids[t.id] = 1; }); var add = S.map(fromSell).filter(function (t) { return !ids[t.id]; });
+    // the old list is marked only once the new entries are saved: with a full browser they are gone at the next visit, and come in then
+    H.save(L.concat(add)); if (!H.room()) { S.forEach(function (s) { s.in = s.q || 1; }); H.saveSell(); } setTimeout(function () { render(); toast(H.room() || plural(add.length, "item") + " from your sell list " + (add.length === 1 ? "is" : "are") + " here now"); }, 0); return true;
   }
   function dupSheet() {
     var el = sheet("Already here"), held = {}; H.ledger().lots.forEach(function (l) { held[l.i] = (held[l.i] || 0) + l.q; });
     body(el, '<p>Add these only if they are more copies, not the same ones.</p><div class="rows">' + pending().map(function (s, k) { return '<div class="row">' + icon(s.i) + '<span class="n"><b>' + esc(H.show(s.i)) + '</b><span class="sm mut">sell list ' + num((s.q || 1) - (s.in || 0)) + " · here " + num(held[s.i] || 0) + '</span></span><button type="button" class="btn m-sml" data-dy="' + k + '">Add</button><button type="button" class="btn m-sml" data-dn="' + k + '">Same ones</button></div>'; }).join("") + "</div>");
     var P = pending(), next = function () { if (pending().length) dupSheet(); else { close(); render(); } };
-    $$("[data-dy]", el).forEach(function (b) { b.onclick = function () { var s = P[+b.dataset.dy], t = fromSell(s); t.w = H.world(); s.in = s.q || 1; H.saveSell(); change(named(t.i, t.q) + " added", function (L) { return L.filter(function (z) { return z.id !== t.id; }).concat(t); }); next(); }; });
+    $$("[data-dy]", el).forEach(function (b) { b.onclick = function () { var s = P[+b.dataset.dy], t = fromSell(s); t.w = H.world();
+      // taken off the old list and put on it again, it has the id of the copies that came over the first time: these are more
+      change(named(t.i, t.q) + " added", function (L) { while (L.some(function (z) { return z.id === t.id; })) t.id += "+"; return L.concat(t); }); if (!H.room()) { s.in = s.q || 1; H.saveSell(); } next(); }; });
     $$("[data-dn]", el).forEach(function (b) { b.onclick = function () { var s = P[+b.dataset.dn]; s.in = s.q || 1; H.saveSell(); next(); }; });
   }
   function entryText(k, e) { if (!e) return "nothing"; if (k === "fm-sell") return named(e.i, e.q || 1); return (e.side === "sell" ? "Sold " : "") + named(e.i, e.q) + (e.x ? ", " + statText(e.i, e.x, 1) : "") + (e.p != null ? ", " + (e.side === "sell" ? "for " : "paid ") + money(e.p) + (e.q > 1 ? " each" : "") : "") + ", " + dayText(e.t); }
@@ -300,7 +344,7 @@
       var e = A[+b.dataset.back], now = asideNow(e), m, left;
       if (!e.mine) return put(e, "Removed", function (L) { return L.filter(function (t) { return t.id !== now.id; }); });
       if (twice(e)) { left = e.mine.q + e.theirs.q - e.mine.was; return put(e, left > 0 ? "Now " + num(left) : "Removed", function (L) { if (left <= 0) return L.filter(function (t) { return t.id !== now.id; }); L.forEach(function (t) { if (t.id === now.id) t.q = left; }); return L; }); }
-      m = JSON.parse(JSON.stringify(e.mine)); if (e.k === "fm-sell") { m = fromSell({ i: m.i, q: m.q || 1, t: m.t }); m.w = H.world(); }
+      m = JSON.parse(JSON.stringify(e.mine)); if (e.k === "fm-sell") { left = m.q || 1; m = now ? JSON.parse(JSON.stringify(now)) : fromSell({ i: m.i, q: left, t: m.t }); m.q = left; if (!now) m.w = H.world(); }   // its cost and price stay
       put(e, "Put back", function (L) { return L.filter(function (t) { return t.id !== m.id; }).concat(m); }); }; });
     $$("[data-skip]", el).forEach(function (b) { b.onclick = function () { mark(A[+b.dataset.skip]); next(); }; });
   }
@@ -339,7 +383,7 @@
     var c = g.c, h = c.from.map(function (f) { var l = f[0]; return '<div class="lot"><span>' + (g.q > 1 ? num(f[1]) + " · " : "") + (l.p == null ? '<span class="mut">cost not set</span>' : "paid " + eachText(l.p, f[1]) + (f[1] > 1 ? " each" : "")) + (l.tr.t > 1e10 ? ' <span class="mut">· ' + dayText(l.t) + "</span>" : "") + "</span>" + (l.p == null ? '<button type="button" class="link" data-cost="' + esc(l.tr.id) + '">Add cost</button>' : "") + "</div>"; }).join("");
     if (c.took < g.q) h += '<div class="lot"><span>' + (g.q > 1 ? num(g.q - c.took) + " · " : "") + '<span class="mut">cost not set</span></span><button type="button" class="link" data-cost="">Add cost</button></div>'; return '<div class="lots">' + h + "</div>";
   }
-  function head(g) { return '<div class="m-sh">' + icon(g.n, 1) + '<div class="n"><h2>' + esc(H.show(g.n)) + '</h2><span class="sm mut">' + [statText(g.n, g.x), qtyText(g.n, g.q)].filter(Boolean).join(" · ") + "</span>" + (g.st === "hold" ? " " + trend(g.p) : "") + '</div><button type="button" class="m-x closer" aria-label="Close">×</button></div>'; }
+  function head(g) { return '<div class="m-sh">' + icon(g.n, 1) + '<div class="n"><h2 tabindex="-1">' + esc(H.show(g.n)) + '</h2><span class="sm mut">' + [statText(g.n, g.x), qtyText(g.n, g.q)].filter(Boolean).join(" · ") + "</span>" + (g.st === "hold" ? " " + trend(g.p) : "") + '</div><button type="button" class="m-x closer" aria-label="Close">×</button></div>'; }
   function detail(g, G) {
     var h = head(g), led = G.led;
     if (g.st === "sold") { var c = g.c; return h + '<div class="sum"><span class="mut">Sold for' + (g.q > 1 ? " each" : "") + "</span><b>" + eachText(g.tr.p, g.q) + '</b></div>' + (g.q > 1 ? '<div class="lot"><span>All ' + num(g.q) + "</span><b>" + money(g.tr.p * g.q) + "</b></div>" : "") + '<div class="lot"><span>Profit made, ' + feeWord(G) + (c.matched && c.matched < g.q ? '<span class="sm mut blk">on the ' + num(c.matched) + " with a cost</span>" : "") + "</span>" + (c.matched ? signed(c.pl) : '<span class="mut">cost not set</span>') + '</div><div class="lot"><span>Sold</span><span>' + dayText(g.tr.t) + "</span></div>" + came(g) + '<div class="two"><button type="button" class="btn" data-esale="' + esc(g.tr.id) + '">Edit</button><button type="button" class="btn" data-do="unsell">Not sold after all</button></div>'; }
@@ -363,7 +407,7 @@
   function fail(el, m, i) { var e = $(".err", el); e.textContent = m; e.hidden = false; if (i) { i.setAttribute("aria-invalid", "true"); i.focus(); } }
   function wireDetail(el, g, redo) {
     var again = redo || render, inp = $("#mi-ask", el), iq = $("#mi-aq", el) ? wireQ(el, "mi-aq", g.q, upd) : null;
-    $$("[data-px]", el).forEach(function (b) { b.onclick = function () { var v = meso(+b.dataset.v); if (g.st === "list") { change("You ask " + exact(v) + " now", function (L) { return OPS.list(L, g.lots, g.q, v); }); ST.sel = g.k.replace(/^l\|\d+/, "l|" + v); again(); return; } ST.pick[g.k] = { k: b.dataset.px, v: v }; again(b.dataset.px); }; });
+    $$("[data-px]", el).forEach(function (b) { b.onclick = function () { var v = meso(+b.dataset.v); if (g.st === "list") { change("You ask " + exact(v) + " now", function (L) { return OPS.list(L, g.lots, g.q, v); }); ST.sel = g.k.replace(/^l\|\d+/, "l|" + v); again(); } else { ST.pick[g.k] = { k: b.dataset.px, v: v }; again(b.dataset.px); } var n = $('[data-px="' + b.dataset.px + '"]', redo ? el : $("#mi-side", ROOT)); if (n) n.focus({ preventScroll: true }); }; });
     function upd() {
       var v = readPrice(inp), led = H.ledger(), q; if (iq) { q = readQ(iq); ST.q = q >= 1 && q <= g.q ? { k: g.k, q: q } : null; } q = askQn(g); inp.removeAttribute("aria-invalid"); $(".askf .err", el).hidden = true;
       $$("[data-px]", el).forEach(function (b) { b.setAttribute("aria-pressed", v && meso(+b.dataset.v) === v ? "true" : "false"); });
@@ -383,11 +427,11 @@
     }; });
     var c = $(".closer", el); if (c) c.onclick = function () { ST.sel = null; close(); render(); };
   }
-  function openItem(k) { ST.sel = k; ST.q = null; if (innerWidth > 1000) { render(); return; } var G = groups(); if (!find(G, k)) return; var el = sheetRaw(); (function draw() { var G2 = groups(), g = find(G2, ST.sel || k); if (!g) { close(); return; } el.innerHTML = detail(g, G2); icons(el); label(el); wireDetail(el, g, draw); })(); focusSheet(); }
+  function openItem(k) { ST.sel = k; ST.q = null; if (innerWidth > 1000) { render(); var h2 = KEYS && $("#mi-side h2", ROOT); if (h2) h2.focus(); return; } var G = groups(); if (!find(G, k)) return; var el = sheetRaw(); (function draw() { var G2 = groups(), g = find(G2, ST.sel || k); if (!g) { close(); return; } el.innerHTML = detail(g, G2); icons(el); label(el); wireDetail(el, g, draw); })(); focusSheet(); }
 
   /* ---------- sheets ---------- */
   var LASTF = null;
-  function sheetRaw() { shut(); hideToast(); step1(); if (!LASTF) LASTF = document.activeElement; var v = document.createElement("div"); v.className = "mi veil"; v.innerHTML = '<div class="m-sheet" role="dialog" aria-modal="true"></div>'; document.body.appendChild(v); lift(); document.documentElement.classList.add("mi-open"); v.addEventListener("pointerdown", function (e) { if (e.target === v) { close(); if (ST.sel) { ST.sel = null; render(); } } }); return $(".m-sheet", v); }
+  function sheetRaw() { shut(); hideToast(); step1(); if (!LASTF && !lost()) LASTF = document.activeElement; var v = document.createElement("div"); v.className = "mi veil"; v.innerHTML = '<div class="m-sheet" role="dialog" aria-modal="true"></div>'; document.body.appendChild(v); lift(); document.documentElement.classList.add("mi-open"); v.addEventListener("pointerdown", function (e) { if (e.target === v) { close(); if (ST.sel) { ST.sel = null; render(); } } }); return $(".m-sheet", v); }
   // a phone's keyboard lies over the page, not beside it: the window is kept in the part still seen, so its button never
   // hides behind the keys
   function lift() { var v = $(".mi.veil"), w = window.visualViewport; if (!v || !w || w.scale > 1.01) return; var up = innerHeight - w.height > 80; v.style.top = up ? w.offsetTop + "px" : ""; v.style.height = up ? w.height + "px" : ""; v.style.bottom = up ? "auto" : ""; v.classList.toggle("m-keys", up); if (up) { var a = document.activeElement; if (a && v.contains(a) && a.scrollIntoView) a.scrollIntoView({ block: "nearest" }); } }
@@ -405,13 +449,13 @@
     var open = $(".mi.veil"); if (BACKING) { BACKING = false; if (open) step1(); return; }
     if (open && !mine()) { close(); if (ST.sel) { ST.sel = null; render(); } }
   });
-  function close() { shut(); unstep(); if (LASTF && document.contains(LASTF)) LASTF.focus({ preventScroll: true }); LASTF = null; }
+  function close() { shut(); unstep(); if (LASTF && document.contains(LASTF) && !ROOT.contains(LASTF)) LASTF.focus({ preventScroll: true }); else if (H.on()) refocus(AT); LASTF = null; }
   document.addEventListener("keydown", function (e) {
     var s = $(".mi.veil .m-sheet"); if (!s) return; if (e.key === "Escape") { e.stopPropagation(); close(); if (ST.sel) { ST.sel = null; render(); } }
     if (e.key === "Tab") { var f = $$("button:not(:disabled),input,summary,select", s).filter(function (n) { return n.offsetParent; }); if (!f.length) return; if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
   });
-  function toast(m, un) { hideToast(); var t = document.createElement("div"); t.className = "mi toast"; t.innerHTML = "<span>" + esc(m) + "</span>" + (un ? '<button type="button" id="mi-undo">Undo</button>' : ""); document.body.appendChild(t); if (un) $("#mi-undo").onclick = undo; say(m); TT = setTimeout(hideToast, 9000); }
-  function hideToast() { clearTimeout(TT); $$(".mi.toast").forEach(function (t) { t.remove(); }); }
+  function toast(m, un) { hideToast(); var t = document.createElement("div"); t.className = "mi toast"; t.innerHTML = "<span>" + esc(m) + "</span>" + (un ? '<button type="button" id="mi-undo">Undo</button>' : ""); document.body.appendChild(t); if (un) $("#mi-undo").onclick = undo; say(m); TT = setTimeout(function wait() { if (t.contains(document.activeElement)) TT = setTimeout(wait, 3000); else hideToast(); }, 9000); }
+  function hideToast() { clearTimeout(TT); var had = false; $$(".mi.toast").forEach(function (t) { had = had || t.contains(document.activeElement); t.remove(); }); if (had && !$(".mi.veil")) refocus(AT); }
   // the line a screen reader hears. It has to be on the page before its words are, and changes even when the words don't
   function live() { var l = $("#mi-live"); if (!l) { l = document.createElement("div"); l.id = "mi-live"; l.setAttribute("role", "status"); l.setAttribute("aria-live", "polite"); document.body.appendChild(l); } return l; }
   function say(m) { var l = live(); l.textContent = l.textContent === m ? m + "\u00a0" : m; }
@@ -461,7 +505,7 @@
       $("#mi-sg", el).innerHTML = "<span>Profit " + feeWord({ led: led }) + (fine ? '<span class="sm mut blk">' + fromText(T, q) + "</span>" : "") + "</span>" + (!fine ? "<span>–</span>" : knownIn(T) ? "<span>" + signed(gainFrom(T, v, led.fee)) + "</span>" : '<span class="mut">cost not set</span>');
     }
     ip.oninput = tot; tot(); (i || ip).focus(); if (!i) ip.select();
-    go.onclick = function () { var q = i ? readQ(i) : 1, v = readPrice(ip); if (!(q >= 1 && q <= g.q)) return fail(el, "You have " + num(g.q) + ".", i); if (!(v > 0)) return fail(el, BADP, ip); var t = dateOf($("#mi-sd", el).value); close(); ST.sel = null; change(named(g.n, q) + " sold", function (L) { return OPS.sell(L, g, q, v, t); }); };
+    go.onclick = function () { var q = i ? readQ(i) : 1, v = readPrice(ip); if (!(q >= 1 && q <= g.q)) return fail(el, "You have " + num(g.q) + ".", i); if (!(v > 0)) return fail(el, BADP, ip); var t = dateOf($("#mi-sd", el).value); close(); if (innerWidth <= 1000) ST.sel = null; change(named(g.n, q) + " sold", function (L) { return OPS.sell(L, g, q, v, t); }); };
     $$("input", el).forEach(function (z) { z.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); go.click(); } }; });
   }
   // one field for the cost that is missing, of a purchase still held or already sold (id), or of a sale with no purchase (c)
@@ -656,14 +700,14 @@
     function list() {
       if (!R.length) { box.innerHTML = '<p class="err">No hovered items yet.</p>'; return; }
       box.innerHTML = '<div class="rows">' + R.map(function (r, i) { var p = H.price(r.n, r.x), t = statText(r.n, r.x); return '<div class="row">' + icon(r.n) + '<span class="n"><b>' + esc(H.show(r.n)) + '</b><span class="sm mut">' + (isEq(r.n) ? t || "no stats read" : '<label class="rq">' + (isStar(r.n) ? "Sets " : "× ") + '<input type="text" inputmode="numeric" data-q="' + i + '" value="' + r.q + '" aria-label="How many ' + esc(H.show(r.n)) + '"></label>') + '</span></span><span class="v">' + (p && p.typ ? "<b>" + money(p.typ * r.q) + "</b>" : '<span class="sm mut">No price yet</span>') + '</span><button type="button" class="m-x" data-rm="' + i + '" aria-label="Leave out ' + esc(H.show(r.n)) + '">×</button></div>'; }).join("") + '</div><button type="button" class="btn pri wide" id="mi-gs">Add ' + plural(R.length, "item") + "</button>"; icons(box);
-      $$("[data-rm]", box).forEach(function (b) { b.onclick = function () { R.splice(+b.dataset.rm, 1); list(); }; }); $$("[data-q]", box).forEach(function (i) { i.onfocus = function () { i.select(); }; i.onchange = function () { var v = readQ(i); if (v >= 1) R[+i.dataset.q].q = v; list(); }; });
+      $$("[data-rm]", box).forEach(function (b) { b.onclick = function () { R.splice(+b.dataset.rm, 1); list(); var n = $$("[data-rm]", box)[Math.min(+b.dataset.rm, R.length - 1)]; if (n) n.focus(); else focusSheet(); }; }); $$("[data-q]", box).forEach(function (i) { i.onfocus = function () { i.select(); }; i.onchange = function () { var v = readQ(i); if (v >= 1) R[+i.dataset.q].q = v; list(); }; });
       $("#mi-gs", box).onclick = function () { var L = R; L.forEach(function (r) { H.hide(r.g); }); close(); ST.tab = "hold"; change(plural(L.length, "item") + " added", function (J) { L.forEach(function (r) { OPS.add(J, { n: r.n, q: r.q, p: null, x: r.x }); }); return J; }); };
     }
     $("#mi-game", el).onclick = function () { H.source($("#mi-src", el).value).then(function () { R = H.game().map(function (z) { var x = null; if (z.x && isEq(z.n)) { x = {}; STATS.concat("SLOTS").forEach(function (k) { if (typeof z.x[k] === "number") x[k] = z.x[k]; }); if (!Object.keys(x).length) x = null; } return { n: z.n, q: 1, x: x, g: z.g }; }); list(); }); };
   }
 
   /* ---------- wiring ---------- */
-  function act(a) { if (a === "game") gameSheet(); if (a === "sale") pickSale(); if (a === "graph") { ST.graph = ST.graph === "off" ? "on" : "off"; H.put("fm-items-graph", ST.graph); render(); var gb = $(".m-gb", ROOT); if (gb) gb.focus({ preventScroll: true }); } if (a === "unpriced") leftSheet("price"); if (a === "nocost") leftSheet("cost"); if (a === "undo") undo(); if (a === "csv") H.csv(); if (a === "aside") asideSheet(); if (a === "dup") dupSheet(); if (a === "all") { ST.all[ST.tab] = 1; render(); } if (a === "view") { ST.view = ST.view === "grid" ? "list" : "grid"; H.put("fm-items-view", ST.view); render(); } }
+  function act(a) { if (a === "game") gameSheet(); if (a === "sale") pickSale(); if (a === "graph") { ST.graph = ST.graph === "off" ? "on" : "off"; H.put("fm-items-graph", ST.graph); render(); var gb = $(".m-gb", ROOT); if (gb) gb.focus({ preventScroll: true }); } if (a === "unpriced") leftSheet("price"); if (a === "nocost") leftSheet("cost"); if (a === "undo") undo(); if (a === "csv") H.csv(); if (a === "again") H.again(); if (a === "reload") location.reload(); if (a === "aside") asideSheet(); if (a === "dup") dupSheet(); if (a === "all") { ST.all[ST.tab] = 1; render(); var r1 = rowsK()[100]; if (r1) r1.focus({ preventScroll: true }); } if (a === "view") { ST.view = ST.view === "grid" ? "list" : "grid"; H.put("fm-items-view", ST.view); render(); } }
   function wire() {
     var q = $("#mi-q", ROOT), box = $("#mi-sugg", ROOT); live(); q.oninput = suggest; $(".bar", ROOT).onsubmit = function (e) { e.preventDefault(); fresh(); var so = soldText(q.value), T = parts(so || q.value); if (so) { if (T.length > 1) return suggest(); var P = parse(T[0]), O = fillSale(box, P); if (O.n) sellTyped(O.n, P); else if ($(".row", box)) $(".row", box).focus(); return; } if (T.length > 1) { fillAll(box, T, 1); $("#mi-all", box).click(); } else enter(box, parse(T[0])); };
     q.onpaste = function (e) { var t = e.clipboardData && e.clipboardData.getData("text"); if (!t || !/\n/.test(t.trim())) return; e.preventDefault(); q.setRangeText(t.trim().replace(/\s*\n\s*/g, ", "), q.selectionStart, q.selectionEnd, "end"); suggest(); };   // a list copied from somewhere: one item a line
@@ -680,7 +724,7 @@
   addEventListener("resize", function () { if (ROOT && H.on() && !$(".mi.veil") && ST.w !== innerWidth) { ST.w = innerWidth; changed(); } });
 
   window.FMItems = {
-    init: function (h) { H = h; UNDO = undefined; NOTED = ""; ROOT = document.getElementById("items-view"); ST.view = H.get("fm-items-view", "list"); ST.graph = H.get("fm-items-graph", "on"); ST.w = innerWidth; var m = /[?&#]view=(listed|sold)/.exec(location.href); if (m) ST.tab = m[1] === "listed" ? "list" : "sold"; },
+    init: function (h) { H = h; UNDO = undefined; NOTED = ""; ROOT = document.getElementById("items-view"); ST.view = H.get("fm-items-view", "list"); ST.graph = H.get("fm-items-graph", "on"); listen(); ST.w = innerWidth; var m = /[?&#]view=(listed|sold)/.exec(location.href); if (m) ST.tab = m[1] === "listed" ? "list" : "sold"; },
     render: render, changed: changed, note: function () { note(); },
     add: function (n) { refs(); itemSheet({ n: n }); },
     // a link from the Player Market: the form opens filled in, nothing is saved until the player says so
