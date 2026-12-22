@@ -62,7 +62,7 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .tile b{font:800 .90625rem/1.25 Inter,system-ui,sans-serif}
 .tile small{font:600 .75rem/1.35 Inter,system-ui,sans-serif;color:var(--muted)}
 .tile .lvb{align-self:flex-start;font:800 .75rem Inter,system-ui,sans-serif;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--accent-ink)}
-.tile.ended{opacity:.7}.tile.ended .lvb{background:var(--panel2);color:var(--muted)}
+.tile.ended .lvb{background:var(--panel2);color:var(--muted)}
 .qf{margin:10px 0 6px}
 .qf input{width:100%;box-sizing:border-box;font:600 .90625rem Inter,system-ui,sans-serif;padding:11px 14px;border-radius:10px;border:1px solid var(--line2);margin:0 0 10px;background:var(--panel);color:var(--ink)}
 .qf input:focus{outline:none;border-color:var(--accent)}

@@ -43,7 +43,7 @@
 /* where you are on deep pages: Prices › All items › Work Gloves */
 .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:4px 0 10px;font:600 .85rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188)}
 .crumbs a{color:var(--accent,#6d3fd1);text-decoration:none;font-weight:700}.crumbs a:hover{text-decoration:underline}
-.crumbs i{font-style:normal;opacity:.6}
+.crumbs i{font-style:normal}
 .crumbs span{color:var(--ink,#22183d);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
 /* the same footer everywhere: every part of the site, one tap away */
 .clubfoot{max-width:1100px;margin:28px auto 0;padding:18px 16px 26px;border-top:1px solid var(--line,#e6ddf6);font:500 .85rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);box-sizing:border-box}
