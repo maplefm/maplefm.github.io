@@ -14,7 +14,7 @@
 (function () {
   "use strict";
   var H, ROOT, REF = null, REFP = null, DAY = 864e5;
-  var ST = { tab: "hold", rng: 30, sel: null, pick: {}, all: {}, view: "list" }, UNDO = null, TT = 0, DRAW = 0, NOTED = "";
+  var ST = { tab: "hold", rng: 30, sel: null, pick: {}, all: {}, view: "list" }, UNDO, TT = 0, DRAW = 0, NOTED = "";
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
   var num = function (n) { return Number(n).toLocaleString("en-US"); };
@@ -64,15 +64,21 @@
   // Every change is made on the newest list and saved at once. Undo puts back only the entries it changed, and only where
   // nothing else has changed them since (another device, another tab).
   function change(msg, fn) {
-    var J = JSON.stringify, was = {}, L = H.trades().map(function (t) { was[t.id] = J(t); return JSON.parse(was[t.id]); }), out = fn(L) || L, now = {}, diff = [];
-    out.forEach(function (t) { now[t.id] = J(t); if (now[t.id] !== was[t.id]) diff.push([t.id, was[t.id] || null, now[t.id]]); }); Object.keys(was).forEach(function (id) { if (!now[id]) diff.push([id, was[id], null]); });
-    H.save(out); UNDO = diff; render(); toast(H.room() || msg, !!diff.length); return diff.length;
+    var J = JSON.stringify, was = {}, at = {}, L = H.trades().map(function (t, k) { was[t.id] = J(t); at[t.id] = k; return JSON.parse(was[t.id]); }), out = fn(L) || L, now = {}, diff = [];
+    out.forEach(function (t) { now[t.id] = J(t); if (now[t.id] !== was[t.id]) diff.push([t.id, was[t.id] || null, now[t.id]]); }); Object.keys(was).forEach(function (id) { if (!now[id]) diff.push([id, was[id], null, at[id]]); });
+    H.save(out); ST.q = null; keepUndo(diff.length ? { who: whose(), msg: msg, d: diff } : null); render(); toast(H.room() || msg, !!diff.length); return diff.length;
   }
+  // The last change can be undone after a refresh too: it is kept for this tab (sessionStorage), and only for the player who made it
+  function whose() { try { return localStorage.getItem("fm-sync-who") || ""; } catch (e) { return ""; } }
+  function keepUndo(u) { UNDO = u; try { if (u) sessionStorage.setItem("fm-items-undo", JSON.stringify(u)); else sessionStorage.removeItem("fm-items-undo"); } catch (e) {} }
+  function lastUndo() { if (UNDO === undefined) { UNDO = null; try { UNDO = JSON.parse(sessionStorage.getItem("fm-items-undo")); } catch (e) {} } if (UNDO && (!Array.isArray(UNDO.d) || UNDO.who !== whose())) keepUndo(null); return UNDO; }
+  function canon(t) { return JSON.stringify(t, function (k, v) { return v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().reduce(function (o, z) { o[z] = v[z]; return o; }, {}) : v; }); }
   function undo() {
-    if (!UNDO) return; var u = {}, kept = 0; UNDO.forEach(function (d) { u[d[0]] = d; }); UNDO = null;
-    var L = H.trades().slice(), have = {}, out = []; L.forEach(function (t) { have[t.id] = 1; var d = u[t.id]; if (!d) return out.push(t); if (d[2] !== JSON.stringify(t)) { kept++; return out.push(t); } if (d[1]) out.push(JSON.parse(d[1])); });
-    Object.keys(u).forEach(function (id) { if (!have[id] && u[id][1] && !u[id][2]) out.push(JSON.parse(u[id][1])); });
-    H.save(out); hideToast(); render(); say(kept ? "Undone, except " + plural(kept, "entry") + " that changed since" : "Undone");
+    var U = lastUndo(); if (!U) return; var u = {}, kept = 0; U.d.forEach(function (d) { u[d[0]] = d; }); keepUndo(null);
+    var L = H.trades().slice(), have = {}, out = []; L.forEach(function (t) { have[t.id] = 1; var d = u[t.id]; if (!d) return out.push(t); if (!d[2] || canon(JSON.parse(d[2])) !== canon(t)) { kept++; return out.push(t); } if (d[1]) out.push(JSON.parse(d[1])); });
+    // what was removed goes back to its old place: of two purchases with one date, the first in the list is the older one
+    U.d.forEach(function (d) { if (have[d[0]]) return; if (d[1] && !d[2]) out.splice(Math.min(d[3], out.length), 0, JSON.parse(d[1])); else kept++; });
+    ST.q = null; H.save(out); hideToast(); render(); if (kept) toast(kept === U.d.length ? "Not undone. It has changed since." : "Undone, except " + plural(kept, "entry") + " that changed since"); else say("Undone: " + U.msg);
   }
   var OPS = {
     add: function (L, o) { var t = { id: o.id || uid(), i: o.n, side: "buy", q: o.q, p: o.p == null ? null : o.p, t: o.t || Date.now(), w: o.w || H.world() }; if (o.x) t.x = o.x; if (o.ask) t.ask = o.ask; L.push(t); return L; },
@@ -82,8 +88,21 @@
     // listing some of a purchase splits it, so the rest stays in Holding with its own cost and date
     list: function (L, lots, q, ask) { var by = {}, left = q; L.forEach(function (t) { by[t.id] = t; }); lots.forEach(function (l) { var t = by[l.tr.id], k = Math.min(left, l.q); if (!t || !(k > 0)) return; left -= k; if (k === l.q) { t.ask = ask; return; } t.q -= k; var c = JSON.parse(JSON.stringify(t)); c.id = uid(); c.q = k; c.ask = ask; L.push(c); }); return L; },
     unlist: function (L, ids) { L.forEach(function (t) { if (ids.indexOf(t.id) >= 0) delete t.ask; }); return L; },
-    sell: function (L, g, q, p, t) { var left = q, of = []; g.lots.forEach(function (l) { var k = Math.min(left, l.q); if (k > 0) { of.push([l.tr.id, k]); left -= k; } }); var s = { id: uid(), i: g.n, side: "sell", q: q, p: p, t: t || Date.now(), w: H.world(), of: of }; if (g.x) s.x = g.x; L.push(s); return L; }
+    // oldest purchase first (take), written on the sale, so nothing bought or added later changes what this one cost
+    sell: function (L, g, q, p, t) { var of = take(g.lots, q).map(function (f) { return [f[0].tr.id, f[1]]; }); var s = { id: uid(), i: g.n, side: "sell", q: q, p: p, t: t || Date.now(), w: H.world(), of: of }; if (g.x) s.x = g.x; L.push(s); return L; },
+    // the cost of one purchase; for a sale with no purchase behind (some of) it, the purchase it came from is written down with it
+    cost: function (L, id, p) { L.forEach(function (t) { if (t.id === id) t.p = p; }); return L; },
+    costOf: function (L, c, p) { var id = uid(), n = c.tr.q - c.took, b = { id: id, i: c.tr.i, side: "buy", q: n, p: p, t: c.tr.t - 1, w: c.tr.w || H.world() }; if (c.tr.x) b.x = c.tr.x; L.forEach(function (t) { if (t.id === c.tr.id) t.of = c.from.map(function (f) { return [f[0].tr.id, f[1]]; }).concat([[id, n]]); }); L.push(b); return L; }
   };
+  function take(lots, q) { var left = q, T = []; lots.forEach(function (l) { var k = Math.min(left, l.q); if (k > 0) { T.push([l, k]); left -= k; } }); return T; }
+  // "9 with no cost, 2 at 9.8M": which purchases a sale takes, oldest first
+  function fromText(T, q) {
+    var P = [], n = 0; T.forEach(function (f) { var z = P[P.length - 1]; n += f[1]; if (z && z[0] === f[0].p) z[1] += f[1]; else P.push([f[0].p, f[1]]); }); if (q > n) P.push([undefined, q - n]);
+    var one = P.length === 1, more = P.length > 3 ? P.slice(3).reduce(function (a, z) { return a + z[1]; }, 0) : 0;
+    return (one ? "" : "Oldest first: ") + P.slice(0, 3).map(function (z) { return z[0] === undefined ? (one ? "not in your items" : num(z[1]) + " not in your items") : z[0] == null ? (one ? "no cost set" : num(z[1]) + " with no cost") : one ? "paid " + eachText(z[0], z[1]) + (z[1] > 1 ? " each" : "") : num(z[1]) + " at " + eachText(z[0], z[1]); }).join(", ") + (more ? " and " + num(more) + " more" : "");
+  }
+  function gainFrom(T, ask, fee) { return T.reduce(function (s, f) { return s + (f[0].p == null ? 0 : (ask * (1 - fee) - f[0].p) * f[1]); }, 0); }
+  function knownIn(T) { return T.reduce(function (s, f) { return s + (f[0].p != null ? f[1] : 0); }, 0); }
   // says how many there are now when some were already held: the new ones join that row
   function add(o) {
     var k = xkey(o.x), had = 0; groups().hold.forEach(function (g) { if (g.n === o.n && (!isEq(o.n) || (o.x && xkey(g.x) === k))) had += g.q; }); ST.tab = "hold";
@@ -114,22 +133,28 @@
   // no trace, and buying is never a gain.
   function book() { var b = H.get("fm-worth", null); return b && b.v === 1 ? b : { v: 1 }; }
   function step(last, now) {
-    var o = { dp: 0, di: 0, dn: 0, out: 0 }, ks = {}; Object.keys(last).concat(Object.keys(now)).forEach(function (k) { ks[k] = 1; });
+    var o = { dp: 0, di: 0, dn: 0, out: 0 }, ks = {}, at = {}, fix = {}; Object.keys(last).concat(Object.keys(now)).forEach(function (k) { ks[k] = 1; });
+    // the same piece under other stats was put right, not sold and bought: that is neither in nor out
+    Object.keys(last).forEach(function (k) { var c = last[k][2]; if (c) Object.keys(c).forEach(function (id) { at[id] = k; }); });
+    Object.keys(now).forEach(function (k) { var c = now[k][2]; if (c) Object.keys(c).forEach(function (id) { var a = at[id], m; if (!a || a === k) return; m = Math.min(c[id], last[a][2][id]); fix[a] = (fix[a] || 0) + m; fix[k] = (fix[k] || 0) + m; o.dn += m * (now[k][0] - last[a][0]); }); });
     Object.keys(ks).forEach(function (k) {
-      var a = last[k] || [0, 0], b = now[k] || [0, 0], p0 = a[0], q0 = a[1], p1 = b[0], q1 = b[1], m = Math.min(q0, q1);
+      var a = last[k] || [0, 0], b = now[k] || [0, 0], p0 = a[0], p1 = b[0], q0 = a[1], q1 = b[1], f = fix[k] || 0; if (f) { if (last[k]) q0 = Math.max(0, q0 - f); if (now[k]) q1 = Math.max(0, q1 - f); } var m = Math.min(q0, q1);
       if (q0 && q1 && (!p0 || !p1)) { o.dn += q1 * p1 - q0 * p0; return; }
       o.dp += m * (p1 - p0); o.di += (q1 - q0) * (q1 > q0 ? p1 : p0); if (q1 < q0) o.out += (q1 - q0) * p0;
     }); return o;
   }
+  // a day of the line in whole mesos: what is left after rounding goes to the price change, so a day before plus its moves is
+  // that day to the meso, and so is any stretch of days
+  function point(day, v, s, before) { var R = Math.round, e = [day, R(v), 0, R(s.di), R(s.dn), R(s.out)]; e[2] = before == null ? R(s.dp) : e[1] - before - e[3] - e[4]; return e; }
   function note(G) {
-    if (!H.ready()) return; G = G || groups(); var all = G.hold.concat(G.list); if (!all.length && !G.sold.length) return;
-    var b = book(), w = H.world(), W = b[w], today = H.day(Date.now()), now = {}, v = 0;
-    all.forEach(function (g) { var k = g.n + "|" + (g.x ? xkey(g.x) : ""), e = now[k] || (now[k] = [0, 0]); e[0] = g.v == null ? 0 : g.p.typ; e[1] += g.q; if (g.v != null) v += g.v; });
-    if (!W) { W = past(G); W = b[w] = { d: W.d, prev: null, last: W.end }; }
-    var sig = JSON.stringify(now), e = W.d[W.d.length - 1]; if (NOTED === w + today + sig && e && e[0] === today) return; NOTED = w + today + sig;
+    if (!H.ready()) return; G = G || groups(); var all = G.hold.concat(G.list), b = book(), w = H.world(), W = b[w], none = !all.length && !G.sold.length; if (none && !W) return;
+    var today = H.day(Date.now()), now = {}, v = 0;
+    all.forEach(function (g) { var k = g.n + "|" + (g.x ? xkey(g.x) : ""), e = now[k] || (now[k] = isEq(g.n) ? [0, 0, {}] : [0, 0]); e[0] = g.v == null ? 0 : g.p.typ; e[1] += g.q; if (e[2]) g.lots.forEach(function (l) { e[2][l.tr.id] = l.q; }); if (g.v != null) v += g.v; });
+    var sig = JSON.stringify(now), e = W && W.d[W.d.length - 1]; if (NOTED === w + today + sig && e && e[0] === today) return; NOTED = w + today + sig;
+    // all of the first day the line is worked out again from the list, days before included: what is undone was never there
+    if (!W || W.on === today) { if (none) { delete b[w]; H.put("fm-worth", b); return; } W = past(G); W = b[w] = { on: today, d: W.d, prev: null, last: W.end }; e = W.d[W.d.length - 1]; }
     if (!e || e[0] !== today) { W.prev = W.last; W.d.push(e = [today]); }
-    var s = step(W.prev || {}, now), R = Math.round; e[1] = R(v); e[2] = R(s.dp); e[3] = R(s.di); e[4] = R(s.dn); e[5] = R(s.out);
-    W.last = now; H.put("fm-worth", b);
+    var y = W.d[W.d.length - 2]; W.d[W.d.length - 1] = point(today, v, step(W.prev || {}, now), y ? y[1] : null); W.last = now; H.put("fm-worth", b);
   }
   // the days just before the first note, only where every item held that day had a sale that day or up to three days before.
   // An item with no price today is left out of those days too, as it is left out of today's total
@@ -140,11 +165,11 @@
     var sold = {}; G.led.closed.forEach(function (c) { c.from.forEach(function (f) { (sold[f[0].tr.id] || (sold[f[0].tr.id] = [])).push([c.tr.t, f[1]]); }); });
     days.forEach(function (d) {
       var now = {}, v = 0, ok = true, any = false; L.forEach(function (l) { if (!ok || l.t > end(d)) return; var q = l.tr.q; (sold[l.tr.id] || []).forEach(function (s) { if (s[0] <= end(d)) q -= s[1]; }); if (!(q > 0)) return; var p = price(l, d); if (!p) { ok = false; return; } any = true; var k = l.i + "|" + xkey(l.tr.x), e = now[k] || (now[k] = [p, 0]); e[1] += q; v += p * q; });
-      if (!ok || !any) { prev = null; if (!ok) out = []; return; } var s = step(prev || {}, now); out.push([d, Math.round(v), Math.round(s.dp), Math.round(s.di), 0, Math.round(s.out)]); prev = now;
+      if (!ok) { prev = null; out = []; return; } if (!any && !out.length) return; out.push(point(d, v, step(prev || {}, now), out.length ? out[out.length - 1][1] : null)); prev = now;
     }); return { d: out, end: prev };
   }
   function series(days) { var W = book()[H.world()], d = W ? W.d : []; if (!days) return d; var from = H.day(Date.now() - days * DAY); var k = 0; while (k < d.length && d[k][0] < from) k++; if (k && (k === d.length || d[k][0] > from)) k--; return d.slice(k); }
-  // what moved the line: prices, items that came in (a), items that went out (o), items that got or lost a price (n)
+  // what moved the line: prices, items that came in (a), items that went out (o), items whose price or stats were filled in (n)
   function moves(days) { var o = { p: 0, a: 0, o: 0, n: 0 }; series(days).forEach(function (e, k) { if (!k) return; o.p += e[2]; o.a += e[3] - (e[5] || 0); o.o += e[5] || 0; o.n += e[4] || 0; }); return o; }
   function chart(el, days, h) {
     var s = series(days), W = Math.max(280, el.clientWidth || 600), HH = h, L = 46, B = 22, T = 8;
@@ -154,8 +179,10 @@
     for (i = 0; i * stp <= top + 1; i++) g += '<line x1="' + L + '" x2="' + W + '" y1="' + Y(i * stp) + '" y2="' + Y(i * stp) + '" class="m-gl"/><text x="' + (L - 8) + '" y="' + (Y(i * stp) + 4) + '" text-anchor="end">' + (i ? H.short(i * stp) : "0") + "</text>";
     var xy = function (f) { return s.map(function (p, j) { return X(j).toFixed(1) + "," + Y(f(p, j)).toFixed(1); }).join(" "); }, pts = xy(function (p) { return p[1]; }), run = 0;
     var flat = s.map(function (p, j) { run = j ? run + p[3] + (p[4] || 0) : p[1]; return Math.max(0, run); }), moved = Math.abs(s[e][1] - flat[e]) > 0.5;   // the same items at the prices they came in at
-    el.innerHTML = '<div class="ch"><svg viewBox="0 0 ' + W + " " + HH + '" role="img" aria-label="What your items were worth, from ' + money(s[0][1]) + " on " + dayText(t0) + " to " + money(s[e][1]) + " on " + dayText(t1) + (moved ? ". Without price changes it would be " + money(flat[e]) : "") + '">' + '<defs><linearGradient id="mi-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0"/><stop offset="1"/></linearGradient></defs>' + g + '<text x="' + L + '" y="' + (HH - 5) + '">' + dayText(t0) + '</text><text x="' + (W - 2) + '" y="' + (HH - 5) + '" text-anchor="end">' + dayText(t1) + '</text><polygon points="' + L + "," + Y(0) + " " + pts + " " + X(e) + "," + Y(0) + '"/>' + (moved ? '<polyline class="m-flat" points="' + xy(function (p, j) { return flat[j]; }) + '"/>' : "") + '<polyline points="' + pts + '"/><line class="cx" y1="' + T + '" y2="' + (HH - B) + '" opacity="0"/><circle cx="' + X(e) + '" cy="' + Y(s[e][1]) + '" r="4.5"/></svg><div class="m-tip" hidden></div></div>' + (moved ? '<div class="m-key sm mut"><span><i></i>Worth</span><span><i class="f"></i>If prices had not changed</span></div>' : "");
-    var box = $(".ch", el), tip = $(".m-tip", el), cx = $(".cx", el), dot = $("circle", el);
+    // days nobody looked have no point: then the days that have one are marked, so a straight stretch is not taken for a flat market
+    var GAP = s.length < 40 && s.some(function (p, j) { return j && dayMs(p[0]) - dayMs(s[j - 1][0]) > 1.5 * DAY; }) ? s.map(function (p, j) { return '<circle class="m-pt" cx="' + X(j).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="2.6"/>'; }).join("") : "";
+    el.innerHTML = '<div class="ch"><svg viewBox="0 0 ' + W + " " + HH + '" role="img" aria-label="What your items were worth, from ' + money(s[0][1]) + " on " + dayText(t0) + " to " + money(s[e][1]) + " on " + dayText(t1) + (moved ? ". Without price changes it would be " + money(flat[e]) : "") + '">' + '<defs><linearGradient id="mi-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0"/><stop offset="1"/></linearGradient></defs>' + g + '<text x="' + L + '" y="' + (HH - 5) + '">' + dayText(t0) + '</text><text x="' + (W - 2) + '" y="' + (HH - 5) + '" text-anchor="end">' + dayText(t1) + '</text><polygon points="' + L + "," + Y(0) + " " + pts + " " + X(e) + "," + Y(0) + '"/>' + GAP + (moved ? '<polyline class="m-flat" points="' + xy(function (p, j) { return flat[j]; }) + '"/>' : "") + '<polyline points="' + pts + '"/><line class="cx" y1="' + T + '" y2="' + (HH - B) + '" opacity="0"/><circle cx="' + X(e) + '" cy="' + Y(s[e][1]) + '" r="4.5"/></svg><div class="m-tip" hidden></div></div>' + (moved ? '<div class="m-key sm mut"><span><i></i>Worth</span><span><i class="f"></i>If prices had not changed</span></div>' : "");
+    var box = $(".ch", el), tip = $(".m-tip", el), cx = $(".cx", el), dot = $("circle:not(.m-pt)", el);
     var now = e; function at(ev) { var r = box.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, j = 0; s.forEach(function (_, k) { if (Math.abs(X(k) - x) < Math.abs(X(j) - x)) j = k; }); show(j); }
     function show(j) { now = j; var r = box.getBoundingClientRect(), p = s[j]; tip.hidden = false; tip.innerHTML = "<b>" + money(p[1]) + "</b> · " + dayText(dayMs(p[0])) + (j ? "<br>Prices " + money(p[2], 1) + (p[3] - (p[5] || 0) ? " · Added " + money(p[3] - (p[5] || 0), 1) : "") + (p[5] ? " · Gone " + money(p[5], 1) : "") + (p[4] ? "<br>Newly priced " + money(p[4], 1) : "") : ""); tip.style.left = Math.max(80, Math.min(r.width - 80, X(j) * r.width / W)) + "px"; cx.setAttribute("x1", X(j)); cx.setAttribute("x2", X(j)); cx.setAttribute("opacity", ".5"); dot.setAttribute("cx", X(j)); dot.setAttribute("cy", Y(p[1])); }
     function off() { now = e; tip.hidden = true; cx.setAttribute("opacity", "0"); dot.setAttribute("cx", X(e)); dot.setAttribute("cy", Y(s[e][1])); }
@@ -176,27 +203,33 @@
     var g = G[ST.tab], wide = innerWidth > 1000, small = innerWidth < 700, graph = !!(any && ready && ST.graph !== "off"), cur = ST.sel && find(G, ST.sel); if (!cur) ST.sel = null; if (wide && !cur && g.length) cur = g[0];
     var pf = profits(G, t);   // on a phone the list comes before the profit, so what is owned is on the first screen
     ROOT.innerHTML = '<div class="m-top"><h1>My Items</h1>' + BAR + "</div>" + notices(G) + '<div class="grid' + (any ? "" : " one") + '"><div class="col">' + (any ? '<section class="m-card" aria-label="What your items are worth"><div class="m-hero' + (graph ? "" : " nog") + '"><div class="hv"><span class="mut">Worth about</span><div class="m-big" id="mi-worth">' + (ready || t.v ? money(Math.round(t.v)) || "0" : "…") + '</div></div><div class="m-gt">' + (graph ? rngs() : spark()) + graphBtn(graph) + "</div>" + (graph ? '<div id="mi-ch"></div>' + movesBox() : "") + "</div>" + (small ? "" : pf) + unpriced(t) + "</section>" : "") +
-      '<section class="m-card" aria-label="Your items">' + (any ? '<div class="tabs2">' + tabs(G) + (!small && ST.tab === "hold" && g.length > 3 ? viewBtn() : "") + (G.hold.length + G.list.length ? '<button type="button" class="btn vs" data-act="sale" aria-label="Record a sale">' + (small ? "+ Sale" : "Record a sale") + "</button>" : "") + "</div>" : "") + (ST.tab === "sold" && t.rk ? '<div class="sm mut colh">Profit ' + feeWord(G) + "</div>" : "") + (g.length ? items(g, cur) : none(any)) + (ST.tab === "hold" ? '<div class="m-foot"><button type="button" class="link m-game" data-act="game">Add items you hovered in the game</button>' + (small && any && g.length > 3 ? '<button type="button" class="link" data-act="view">' + (ST.view === "grid" ? "Show as a list" : "Show as a grid") + "</button>" : "") + "</div>" : "") + "</section>" + (small && pf ? '<section class="m-card m-pf" aria-label="Your profit">' + pf + "</section>" : "") + more(G, t) + watchBox() + "</div>" + (any && wide ? '<aside class="m-card m-panel" id="mi-side" aria-label="The item you picked">' + (cur ? detail(cur, G) : '<p class="mut">Pick an item to see what to ask for it.</p>') + "</aside>" : "") + "</div>";
+      '<section class="m-card" aria-label="Your items">' + (any ? '<div class="tabs2">' + tabs(G) + (!small && ST.tab === "hold" && g.length > 3 ? viewBtn() : "") + (G.hold.length + G.list.length ? '<button type="button" class="btn vs" data-act="sale" aria-label="Record a sale">' + (small ? "I sold…" : "Record a sale") + "</button>" : "") + "</div>" : "") + (ST.tab === "sold" && t.rk ? '<div class="sm mut colh">Profit ' + feeWord(G) + "</div>" : "") + (g.length ? items(g, cur) : none(any)) + foot(small && any && g.length > 3) + "</section>" + (small && pf ? '<section class="m-card m-pf" aria-label="Your profit">' + pf + "</section>" : "") + more(G, t) + watchBox() + "</div>" + (any && wide ? '<aside class="m-card m-panel" id="mi-side" aria-label="The item you picked">' + (cur ? detail(cur, G) : '<p class="mut">Pick an item to see what to ask for it.</p>') + "</aside>" : "") + "</div>";
     ROOT.setAttribute("data-ready", ready ? "1" : "0");
     if ($("#mi-ch", ROOT)) chart($("#mi-ch", ROOT), ST.rng, innerHeight < 480 ? 92 : small ? innerHeight < 700 ? 72 : 92 : 156);
     icons(ROOT); wire(G); if (wide && cur) wireDetail($("#mi-side", ROOT), cur);
     var q = $("#mi-q", ROOT); if (typed) { q.value = typed; if (had) suggest(); } if (had) q.focus({ preventScroll: true });
     var wb = $("#mi-watch", ROOT); if (wb && wb.open) H.watch($("#mi-watchin", ROOT));
   }
+  function foot(view) {
+    var U = lastUndo(), h = (U ? '<button type="button" class="link" data-act="undo" aria-label="Undo: ' + esc(U.msg) + '">Undo last change</button>' : "") + (ST.tab === "hold" ? '<button type="button" class="link m-game" data-act="game">Add items you hovered in the game</button>' + (view ? '<button type="button" class="link" data-act="view">' + (ST.view === "grid" ? "Show as a list" : "Show as a grid") + "</button>" : "") : "");
+    return h ? '<div class="m-foot">' + h + "</div>" : "";
+  }
   function rngs() { var d = series(0); if (d.length < 2) return ""; var span = (Date.now() - dayMs(d[0][0])) / DAY, r = [[7, "7D", "7D, 7 days"], [30, "30D", "30D, 30 days"], [90, "90D", "90D, 90 days"], [0, "All", "All of it"]].filter(function (x) { return !x[0] || span > x[0] || x[0] === 7; }).filter(function (x, k, a) { return !(x[0] === 90 && a.length > 3 && innerWidth < 700); }); if (span <= 7) return ""; if (!r.some(function (x) { return x[0] === ST.rng; })) ST.rng = 0; return '<div class="m-rng" role="group" aria-label="Period">' + r.map(function (x) { return '<button type="button" data-rng="' + x[0] + '" aria-label="' + x[2] + '" aria-pressed="' + (ST.rng === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>"; }
   function graphBtn(on) { return '<button type="button" class="btn m-gb" data-act="graph" aria-expanded="' + on + '" aria-label="' + (on ? "Hide" : "Show") + ' graph"><span class="gw">' + (on ? "Hide graph" : "Graph") + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (on ? "M6 15l6-6 6 6" : "M4 17l5-6 4 3 7-8") + '"/></svg></button>'; }
   function spark() { var s = series(ST.rng), mx = Math.max.apply(0, s.map(function (p) { return p[1]; })) || 1; if (s.length < 2) return ""; var t0 = dayMs(s[0][0]), t1 = dayMs(s[s.length - 1][0]); return '<svg class="m-spark" viewBox="0 0 120 34" aria-hidden="true"><polyline points="' + s.map(function (p) { return (2 + 116 * (dayMs(p[0]) - t0) / (t1 - t0)).toFixed(1) + "," + (31 - 28 * p[1] / mx).toFixed(1); }).join(" ") + '"/></svg>'; }
   // why the line moved. Items that came in are not a gain and items that left are not a loss, so only prices are coloured
-  function movesBox() { var S = series(ST.rng), small = innerWidth < 700; if (S.length < 2) return ""; var m = moves(ST.rng), T = S[S.length - 1][1], c = function (a, b, id) { return '<div><span class="sm mut">' + a + '</span><span id="' + id + '">' + b + "</span></div>"; }; return '<div class="mv">' + (small ? "" : c("Worth on " + dayText(dayMs(S[0][0])), "<b>" + part(S[0][1], T) + "</b>", "mi-m0")) + c("Price changes", signed(m.p, T), "mi-mp") + (small ? c("Added minus sold", "<b>" + part(m.a + m.o, T, 1) + "</b>", "mi-mio") : c("Items added", "<b>" + part(m.a, T, 1) + "</b>", "mi-ma") + c("Sold or removed", "<b>" + part(m.o, T, 1) + "</b>", "mi-mo") + (m.n ? c("Newly priced", "<b>" + part(m.n, T, 1) + "</b>", "mi-mn") : "")) + "</div>"; }
+  function movesBox() { var S = series(ST.rng), small = innerWidth < 700; if (S.length < 2) return ""; var m = moves(ST.rng), T = S[S.length - 1][1], c = function (a, b, id) { return '<div><span class="sm mut">' + a + '</span><span id="' + id + '">' + b + "</span></div>"; }; return '<div class="mv' + (m.n ? " m4" : "") + '">' + (small ? "" : c("Worth on " + dayText(dayMs(S[0][0])), "<b>" + part(S[0][1], T) + "</b>", "mi-m0")) + c("Price changes", signed(m.p, T), "mi-mp") + c(small ? "Added" : "Items added", "<b>" + part(m.a, T, 1) + "</b>", "mi-ma") + c(small ? "Sold, removed" : "Sold or removed", "<b>" + part(m.o, T, 1) + "</b>", "mi-mo") + (m.n ? c("Newly priced", "<b>" + part(m.n, T, 1) + "</b>", "mi-mn") : "") + "</div>"; }
+  // profit already made and profit there would be are never one number: the second is an estimate and says so
   function profits(G, t) {
-    var none = "<b>–</b>", part = (t.rn && t.rk < t.rn) || t.gk < t.q, w = feeWord(G), c = function (a, id, v) { return '<div><span class="sm mut">' + a + '</span><span id="' + id + '">' + v + "</span></div>"; };
+    var none = "<b>–</b>", w = feeWord(G), nq = t.q - t.known, ns = G.sold.filter(function (z) { return z.c.matched < z.q; }).length, c = function (a, id, v, z) { return '<div><span class="sm mut">' + a + '</span><span id="' + id + '">' + v + '</span><span class="sm mut m-su">' + z + "</span></div>"; };
     if (!t.rk && !t.gk) return "";   // nothing sold and no cost given: no row of dashes
-    return '<div class="stats2">' + c("Profit from sales", "mi-profit", t.rk ? signed(t.real) : none) + c("Unsold profit, est.", "mi-unreal", t.gk ? signed(t.gain) : none) + '<p class="sm mut" id="mi-pnote">' + "All time, " + w + "." + (part ? " Only items with a cost count." : "") + "</p></div>";
+    return '<div class="stats2">' + c("Profit made", "mi-profit", t.rk ? signed(t.real) : none, t.rk ? "from " + plural(t.rk, "sale") + ", " + w : "no sale with a cost yet") + c("Profit if sold now", "mi-unreal", t.gk ? signed(t.gain) : none, t.gk ? "estimate, " + w : "no cost set") + "</div>" +
+      (nq || ns ? '<button type="button" class="m-note m-soft" id="mi-nc" data-act="nocost"><span>' + [nq ? num(nq) + (nq === 1 ? " item" : " items") + " held" : "", ns ? plural(ns, "sale") : ""].filter(Boolean).join(" and ") + (nq + ns === 1 ? " has" : " have") + " no cost. Not in the profit.</span></button>" : "");
   }
   function unpriced(t) { if (!t.un || !H.ready()) return ""; var o = t.un - t.stats; return '<button type="button" class="m-note" id="mi-un" data-act="unpriced"><span>' + [t.stats ? plural(t.stats, "item") + (t.stats === 1 ? " needs" : " need") + " stats" : "", o ? (t.stats ? num(o) : plural(o, "item")) + (o === 1 ? " has" : " have") + " no price yet" : ""].filter(Boolean).join(", ") + ". Not in the total.</span></button>"; }
   function more(G, t) {
     if (!G.hold.length && !G.list.length) return ""; var r = function (a, b) { return '<div class="lot"><span>' + a + "</span><b>" + b + "</b></div>"; }, m = moves(ST.rng), S = series(ST.rng), full = function (v, sign) { v = Math.round(v); return (v < 0 ? "\u2212" : sign && v > 0 ? "+" : "") + num(Math.abs(v)); };
-    return '<details class="m-card m-more"' + (ST.more ? " open" : "") + '><summary>All the numbers</summary><div>' + r("If all sold at Quick prices", full(t.quick)) + r("If all sold at Typical prices", full(t.v)) + r("If all sold at Patient prices", full(t.pat)) + (t.known ? r("Paid for " + (t.known < t.q ? "the " + num(t.known) + " with a cost" : "all of it"), full(t.cost)) : r("Paid", '<span class="mut">no costs set</span>')) + (S.length > 1 ? '<h3 class="lab">From ' + dayText(dayMs(S[0][0])) + " to " + dayText(dayMs(S[S.length - 1][0])) + "</h3>" + r("Worth on " + dayText(dayMs(S[0][0])), full(S[0][1])) + r("Price changes", full(m.p, 1)) + r("Items added", full(m.a, 1)) + r("Items sold or removed", full(m.o, 1)) + (m.n ? r("Items that got or lost a price", full(m.n, 1)) : "") + r("Worth on " + dayText(dayMs(S[S.length - 1][0])), full(S[S.length - 1][1])) : "") + '<p class="sm mut">The line has one point for each day you open Club FM in this browser.' + (t.ask ? " " + plural(t.ask, "price") + (t.ask === 1 ? " comes" : " come") + " from asking prices, because no recent sale was seen." : "") + (t.few ? " An item with too few sales for a Quick or Patient price counts at Typical." : "") + '</p><div class="two"><label class="feel">Sale fee, % <input type="text" inputmode="decimal" id="mi-fee" value="' + (G.led.fee ? Math.round(G.led.fee * 1000) / 10 : "") + '" placeholder="none"></label><button type="button" class="btn m-sml" data-act="csv">Export CSV</button></div></div></details>';
+    return '<details class="m-card m-more"' + (ST.more ? " open" : "") + '><summary>All the numbers</summary><div>' + r("If all sold at Quick prices", full(t.quick)) + r("If all sold at Typical prices", full(t.v)) + r("If all sold at Patient prices", full(t.pat)) + (t.known ? r("Paid for " + (t.known < t.q ? "the " + num(t.known) + " with a cost" : "all of it"), full(t.cost)) : r("Paid", '<span class="mut">no costs set</span>')) + (S.length > 1 ? '<h3 class="lab">From ' + dayText(dayMs(S[0][0])) + " to " + dayText(dayMs(S[S.length - 1][0])) + "</h3>" + r("Worth on " + dayText(dayMs(S[0][0])), full(S[0][1])) + r("Price changes", full(m.p, 1)) + r("Items added", full(m.a, 1)) + r("Items sold or removed", full(m.o, 1)) + (m.n ? r("Prices or stats filled in", full(m.n, 1)) : "") + r("Worth on " + dayText(dayMs(S[S.length - 1][0])), full(S[S.length - 1][1])) : "") + '<p class="sm mut" id="mi-about">The line gets one point for each day you open Club FM in this browser. After days away, a straight line joins the two visits, and all that changed in between counts on the day you are back. An item bought and sold again on one day counts as neither added nor sold. Another phone or computer has its own line, which starts up to 7 days back. Your items, sales and profits are the same wherever you sign in.</p><p class="sm mut">' + (t.ask ? " " + plural(t.ask, "price") + (t.ask === 1 ? " comes" : " come") + " from asking prices, because no recent sale was seen." : "") + (t.few ? " An item with too few sales for a Quick or Patient price counts at Typical." : "") + '</p><div class="two"><label class="feel">Sale fee, % <input type="text" inputmode="decimal" id="mi-fee" value="' + (G.led.fee ? Math.round(G.led.fee * 1000) / 10 : "") + '" placeholder="none"></label><button type="button" class="btn m-sml" data-act="csv">Export CSV</button></div></div></details>';
   }
   function tabs(G) { return '<div class="m-seg" role="tablist" aria-label="Your items">' + [["hold", "Holding"], ["list", "Listed"], ["sold", "Sold"]].map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (ST.tab === t[0]) + '">' + t[1] + " <small>" + num(G[t[0]].length) + "</small></button>"; }).join("") + "</div>"; }
   function viewBtn() { var gr = ST.view === "grid"; return '<button type="button" class="btn vw" data-act="view" aria-label="' + (gr ? "Show as a list" : "Show as a grid") + '" title="' + (gr ? "List" : "Grid") + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (gr ? "M4 6h16M4 12h16M4 18h16" : "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z") + '"/></svg></button>'; }
@@ -205,7 +238,7 @@
     var v, w = qtyText(g.n, g.q), s = [statText(g.n, g.x), w && '<b class="m-qty">' + w + "</b>"].filter(Boolean).join(" · ");
     if (g.st === "hold") { v = g.v == null ? '<span class="mut sm">' + (bare(g) ? "Add stats" : H.ready() ? "No price yet" : "…") + "</span>" : "<b>" + money(g.v) + "</b>" + trend(g.p); if (g.v != null && g.q > 1) s += " at " + eachText(g.p.typ, g.q); }
     else if (g.st === "list") { v = "<b>" + money(g.ask * g.q) + "</b>" + rank(g); if (g.q > 1) s += " at " + eachText(g.ask, g.q); }
-    else { var c = g.c; s = [s + (g.q > 1 ? " at " + eachText(g.tr.p, g.q) : ""), dayText(g.tr.t)].filter(Boolean).join(" · "); v = "<b>" + money(g.tr.p * g.q) + "</b>" + (c.matched ? '<span class="sm ' + (c.pl >= 0 ? "up" : "down") + '">' + money(c.pl, 1) + "</span>" : '<span class="sm mut">cost not set</span>'); }
+    else { var c = g.c; s = [s + (g.q > 1 ? " at " + eachText(g.tr.p, g.q) : ""), dayText(g.tr.t)].filter(Boolean).join(" · "); v = "<b>" + money(g.tr.p * g.q) + "</b>" + (c.matched ? '<span class="sm ' + (c.pl >= 0 ? "up" : "down") + '">' + money(c.pl, 1) + (c.matched < g.q ? '<span class="mut"> on ' + num(c.matched) + " of " + num(g.q) + "</span>" : "") + "</span>" : '<span class="sm mut">cost not set</span>'); }
     return '<button type="button" class="row' + (g.k === k ? " m-sel" : "") + '" data-k="' + esc(g.k) + '">' + icon(g.n) + '<span class="n"><b>' + esc(H.show(g.n)) + '</b><span class="sm mut">' + s + '</span></span><span class="v">' + v + "</span></button>";
   }
   function slot(g, k) { var x = g.x ? statText(g.n, g.x, 1).split(" · ")[0] : ""; return '<button type="button" class="m-slot' + (g.k === k ? " m-sel" : "") + '" data-k="' + esc(g.k) + '"><span class="m-vh">' + esc(named(g.n, g.q) + (g.x ? ", " + statText(g.n, g.x, 1) : "") + ", " + (g.v == null ? "no price yet" : money(g.v))) + "</span>" + (g.q > 1 ? '<span class="q" aria-hidden="true">' + num(g.q) + "</span>" : "") + icon(g.n) + (x ? '<span class="sm mut" aria-hidden="true">' + esc(x) + "</span>" : "") + '<b aria-hidden="true">' + (g.v == null ? '<span class="mut">–</span>' : money(g.v)) + "</b></button>"; }
@@ -281,9 +314,9 @@
   function priceOf(g) { var a = ST.pick[g.k]; if (a && a.v) return a; return { k: "typ", v: meso(each(g.p.typ, g.q)) }; }
   function market(g, ask, led) {
     var p = g.p, h = "", r = function (a, b) { return '<div class="lot"><span>' + a + "</span>" + b + "</div>"; };
-    if (ask && (g.q > 1 || led.fee)) h += '<div class="lot sum"><span>' + (g.q > 1 ? "All " + num(g.q) + " at this price" : "After your fee") + '</span><b id="mi-get">' + money(Math.round(ask * g.q * (1 - led.fee))) + "</b></div>";
+    var q = askQn(g); if (ask && (g.q > 1 || led.fee)) h += '<div class="lot sum"><span id="mi-getl">' + getText(g, q) + '</span><b id="mi-get">' + money(Math.round(ask * q * (1 - led.fee))) + "</b></div>";
     h += '<div class="lot" id="mi-shops">' + shopsRow(g, ask) + "</div>";
-    if (ask) { h += r("Profit " + feeWord({ led: led }) + knownNote(g), '<span id="mi-gain">' + gainOf(g, ask, led) + "</span>"); }
+    if (ask) { h += '<div class="lot" id="mi-gain">' + gainRow(g, ask, led, q) + "</div>"; }
     if (p.npc && p.npc >= p.typ * 0.9) h += r("An NPC shop pays", "<b>" + money(p.npc) + "</b>"); return '<div class="mk">' + h + "</div>";
   }
   // the shops up now against the price picked: when some ask less, that is said first, whichever of the three it is
@@ -292,49 +325,64 @@
     var b = ask ? p.low.filter(function (z) { return z.u < ask; }).length : 0, d = p.typ ? pct(low.u, p.typ) : 0, sub = Math.abs(d) >= 2 ? '<span class="sm mut blk">' + (b ? "the cheapest is " : "") + Math.abs(d) + "% " + (d > 0 ? "over" : "under") + " recent " + (p.basis === "sold" ? "sales" : "asks") + "</span>" : "";
     return "<span>" + (b ? '<b class="warn">' + num(b) + (b === 1 ? " shop asks" : " shops ask") + " less than " + (g.st === "list" ? "you" : "this") + "</b>" : ask ? "You would be the cheapest" : "Cheapest shop now") + sub + "</span><span>" + (b ? "from " : ask ? "next " : "") + "<b>" + money(low.u) + "</b></span>";
   }
-  function knownQ(g) { return g.lots.reduce(function (s, l) { return s + (l.p != null ? l.q : 0); }, 0); }
-  function knownNote(g) { var k = knownQ(g); return k && k < g.q ? '<span class="sm mut blk">on the ' + num(k) + " with a cost</span>" : ""; }
-  function gainOf(g, ask, led) { if (!knownQ(g)) return '<span class="mut">cost not set</span>'; return signed(g.lots.reduce(function (s, l) { return s + (l.p == null ? 0 : (ask * (1 - led.fee) - l.p) * l.q); }, 0)); }
+  // how many the price below is for: all of them unless the player says fewer
+  function askQn(g) { return ST.q && ST.q.k === g.k && ST.q.q >= 1 && ST.q.q <= g.q ? ST.q.q : g.q; }
+  function getText(g, q) { return g.q > 1 ? (q === g.q ? "All " : "") + num(q) + " at this price" : "After your fee"; }
+  function gainRow(g, ask, led, q) { var T = take(g.lots, q); return "<span>Estimated profit " + feeWord({ led: led }) + '<span class="sm mut blk">' + fromText(T, q) + "</span></span>" + (knownIn(T) ? "<span>" + signed(gainFrom(T, ask, led.fee)) + "</span>" : '<span class="mut">cost not set</span>'); }
   function why(g) {
     var p = g.p, eq = isEq(g.n); return '<details class="m-why"><summary>How these prices are worked out</summary><p class="sm mut">' + (p.basis === "sold" ? (eq ? "From " + plural(p.n, "recent sale") + " of copies with these exact stats and slots left. " : "From " + (p.n ? plural(p.n, "recent sale") : "recent sales") + " on " + H.world() + ". ") + "Typical is the middle one." : "No recent sale was seen, so Typical is the middle asking price.") + " Quick is just under the cheapest shop, but never under the low end of recent sales or over Typical. " + (p.pat ? "Patient is what the best quarter of recent sales got (" + num(p.over) + " of " + num(p.n) + ")." : "Patient needs more sales than we have seen.") + (g.v != null && g.q > 1 ? " To the meso: " + num(Math.round(g.p.typ)) + " each, " + num(Math.round(g.v)) + " for all " + num(g.q) + "." : "") + " These are past prices, not a promise that yours will sell.</p></details>";
   }
   function lots(g) { return '<div class="lots">' + g.lots.map(function (l) { return '<div class="lot"><span>' + (g.q > 1 ? num(l.q) + " · " : "") + (l.p == null ? '<span class="mut">cost not set</span>' : "paid " + eachText(l.p, l.q) + (l.q > 1 ? " each" : "")) + (l.tr.t > 1e10 ? ' <span class="mut">· ' + dayText(l.t) + "</span>" : "") + '</span><button type="button" class="link" data-edit="' + esc(l.tr.id) + '" aria-label="' + (l.p == null ? "Add cost" : "Edit") + ", " + num(l.q) + ", " + (l.p == null ? "cost not set" : "paid " + eachText(l.p, l.q)) + '">' + (l.p == null ? "Add cost" : "Edit") + "</button></div>"; }).join("") + "</div>"; }
+  // the purchases behind one sale. One with no cost can still be given it here
+  function came(g) {
+    var c = g.c, h = c.from.map(function (f) { var l = f[0]; return '<div class="lot"><span>' + (g.q > 1 ? num(f[1]) + " · " : "") + (l.p == null ? '<span class="mut">cost not set</span>' : "paid " + eachText(l.p, f[1]) + (f[1] > 1 ? " each" : "")) + (l.tr.t > 1e10 ? ' <span class="mut">· ' + dayText(l.t) + "</span>" : "") + "</span>" + (l.p == null ? '<button type="button" class="link" data-cost="' + esc(l.tr.id) + '">Add cost</button>' : "") + "</div>"; }).join("");
+    if (c.took < g.q) h += '<div class="lot"><span>' + (g.q > 1 ? num(g.q - c.took) + " · " : "") + '<span class="mut">cost not set</span></span><button type="button" class="link" data-cost="">Add cost</button></div>'; return '<div class="lots">' + h + "</div>";
+  }
   function head(g) { return '<div class="m-sh">' + icon(g.n, 1) + '<div class="n"><h2>' + esc(H.show(g.n)) + '</h2><span class="sm mut">' + [statText(g.n, g.x), qtyText(g.n, g.q)].filter(Boolean).join(" · ") + "</span>" + (g.st === "hold" ? " " + trend(g.p) : "") + '</div><button type="button" class="m-x closer" aria-label="Close">×</button></div>'; }
   function detail(g, G) {
     var h = head(g), led = G.led;
-    if (g.st === "sold") { var c = g.c; return h + '<div class="sum"><span class="mut">Sold for' + (g.q > 1 ? " each" : "") + "</span><b>" + eachText(g.tr.p, g.q) + '</b></div>' + (g.q > 1 ? '<div class="lot"><span>All ' + num(g.q) + "</span><b>" + money(g.tr.p * g.q) + "</b></div>" : "") + '<div class="lot"><span>Profit ' + feeWord(G) + (c.matched && c.matched < g.q ? '<span class="sm mut blk">on the ' + num(c.matched) + " with a cost</span>" : "") + "</span>" + (c.matched ? signed(c.pl) : '<span class="mut">cost not set</span>') + '</div><div class="lot"><span>Sold</span><span>' + dayText(g.tr.t) + '</span></div><div class="two"><button type="button" class="btn" data-esale="' + esc(g.tr.id) + '">Edit</button><button type="button" class="btn" data-do="unsell">Not sold after all</button></div>'; }
+    if (g.st === "sold") { var c = g.c; return h + '<div class="sum"><span class="mut">Sold for' + (g.q > 1 ? " each" : "") + "</span><b>" + eachText(g.tr.p, g.q) + '</b></div>' + (g.q > 1 ? '<div class="lot"><span>All ' + num(g.q) + "</span><b>" + money(g.tr.p * g.q) + "</b></div>" : "") + '<div class="lot"><span>Profit made, ' + feeWord(G) + (c.matched && c.matched < g.q ? '<span class="sm mut blk">on the ' + num(c.matched) + " with a cost</span>" : "") + "</span>" + (c.matched ? signed(c.pl) : '<span class="mut">cost not set</span>') + '</div><div class="lot"><span>Sold</span><span>' + dayText(g.tr.t) + "</span></div>" + came(g) + '<div class="two"><button type="button" class="btn" data-esale="' + esc(g.tr.id) + '">Edit</button><button type="button" class="btn" data-do="unsell">Not sold after all</button></div>'; }
     if (!g.p || !g.p.typ) {
       var nost = bare(g); h += '<div class="nop">' + (nost ? "<p>Its price depends on its stats" + (g.x ? " and slots left" : "") + '.</p><button type="button" class="btn pri wide" data-do="stats">Add stats</button>' : !H.ready() ? "<p>Loading prices…</p>" : g.p && g.p.n ? "<p>" + (g.p.n === 1 ? "One like this sold for " + money(g.p.seen[0]) : "Two like this sold, for " + g.p.seen.map(function (v) { return money(v); }).join(" and ")) + ". That is too few to call a price.</p>" : "<p>No sale of " + (isEq(g.n) ? "a copy like this" : "this") + " was seen lately, so there is no fair price to show yet.</p>") + "</div>";
       if (g.p && g.p.low.length) h += '<div class="mk"><div class="lot"><span>Cheapest shop now</span><b>' + money(g.p.low[0].u) + "</b></div></div>";
       if (g.st === "hold" && !nost) h += askForm(g, null); if (g.st === "list") h += '<div class="lot"><span>You ask' + (g.q > 1 ? " for each" : "") + "</span><b>" + eachText(g.ask, g.q) + "</b></div>";
-      return h + (g.st === "list" ? '<div class="two"><button type="button" class="btn pri" data-do="sold">Sold</button><button type="button" class="btn" data-do="back">Stop listing</button></div>' : '<button type="button" class="btn wide" data-do="sold">Sold</button>') + lots(g) + goto(g);
+      return h + (g.st === "list" ? '<div class="two"><button type="button" class="btn pri" data-do="sold">I sold it</button><button type="button" class="btn" data-do="back">Stop listing</button></div>' : '<button type="button" class="btn wide" data-do="sold">I sold it</button>') + lots(g) + goto(g);
     }
     if (g.st === "hold") { var a = priceOf(g); return h + strat(g, a.k) + market(g, a.v, led) + askForm(g, a.v) + why(g) + lots(g) + goto(g); }
-    return h + '<div class="sum"><span class="mut">You ask' + (g.q > 1 ? " for each" : "") + "</span><b>" + eachText(g.ask, g.q) + "</b></div>" + strat(g, null) + market(g, g.ask, led) + '<div class="two"><button type="button" class="btn pri" data-do="sold">Sold</button><button type="button" class="btn" data-do="back">Stop listing</button></div>' + why(g) + lots(g) + goto(g);
+    return h + '<div class="sum"><span class="mut">You ask' + (g.q > 1 ? " for each" : "") + "</span><b>" + eachText(g.ask, g.q) + "</b></div>" + strat(g, null) + market(g, g.ask, led) + '<div class="two"><button type="button" class="btn pri" data-do="sold">I sold it</button><button type="button" class="btn" data-do="back">Stop listing</button></div>' + why(g) + lots(g) + goto(g);
   }
-  function askForm(g, v) { return '<div class="askf"><label class="lab" for="mi-ask">Ask' + (g.q > 1 ? " for each" : "") + '</label><div class="askr"><input type="text" id="mi-ask" inputmode="decimal" autocomplete="off" value="' + (v ? exact(v) : "") + '" data-v="' + (v || "") + '" placeholder="11.3M"><button type="button" class="btn pri" data-do="list">List</button><button type="button" class="btn" data-do="sold">Sold</button></div><p class="err" role="alert" hidden></p></div>'; }
-  function goto(g) { return '<button type="button" class="link" data-do="open">See it on the Price Board</button>'; }
+  function askForm(g, v) {
+    var i = '<div><label class="lab" for="mi-ask">Your price' + (g.q > 1 ? " for each" : "") + '</label><input type="text" id="mi-ask" inputmode="decimal" autocomplete="off" value="' + (v ? exact(v) : "") + '" data-v="' + (v || "") + '" placeholder="11.3M"></div>';
+    return '<div class="askf">' + (g.q > 1 ? '<div class="askr">' + i + qtyBox("mi-aq", askQn(g), isStar(g.n) ? "Sets" : "How many", g.q) + "</div>" : i) + '<p class="err" role="alert" hidden></p><div class="two"><button type="button" class="btn pri" data-do="list">List for sale</button><button type="button" class="btn" data-do="sold">I sold it</button></div><p class="sm mut">Listing is a note for you. Open your shop in the game.</p></div>';
+  }
+  function goto(g) { return '<button type="button" class="link" data-do="open">See it in Prices</button>'; }
   // a price typed as "11.3M" that still reads as the number it came from is that number, not 11,300,000
   function readPrice(i) { var t = i.value.trim(), v = +i.getAttribute("data-v"); if (!t) return null; if (v && t === exact(v)) return v; var p = /^\d?\.\d+$/.test(t) ? meso(+t) : H.parse(t); return p > 0 ? p : NaN; }
   var BADP = "Write the price like 9.8M or 9800000.";
   function fail(el, m, i) { var e = $(".err", el); e.textContent = m; e.hidden = false; if (i) { i.setAttribute("aria-invalid", "true"); i.focus(); } }
   function wireDetail(el, g, redo) {
-    var again = redo || render, inp = $("#mi-ask", el);
+    var again = redo || render, inp = $("#mi-ask", el), iq = $("#mi-aq", el) ? wireQ(el, "mi-aq", g.q, upd) : null;
     $$("[data-px]", el).forEach(function (b) { b.onclick = function () { var v = meso(+b.dataset.v); if (g.st === "list") { change("You ask " + exact(v) + " now", function (L) { return OPS.list(L, g.lots, g.q, v); }); ST.sel = g.k.replace(/^l\|\d+/, "l|" + v); again(); return; } ST.pick[g.k] = { k: b.dataset.px, v: v }; again(b.dataset.px); }; });
-    if (inp) inp.oninput = function () { var v = readPrice(inp), led = H.ledger(); inp.removeAttribute("aria-invalid"); $(".askf .err", el).hidden = true; $$("[data-px]", el).forEach(function (b) { b.setAttribute("aria-pressed", v && meso(+b.dataset.v) === v ? "true" : "false"); }); if ($("#mi-get", el)) { $("#mi-get", el).textContent = v ? money(Math.round(v * g.q * (1 - led.fee))) : "–"; $("#mi-gain", el).innerHTML = v ? gainOf(g, v, led) : "–"; } else if ($("#mi-gain", el)) $("#mi-gain", el).innerHTML = v ? gainOf(g, v, led) : "–"; if ($("#mi-shops", el)) $("#mi-shops", el).innerHTML = shopsRow(g, v > 0 ? v : 0); };
-    $$("[data-edit]", el).forEach(function (b) { b.onclick = function () { itemSheet({ edit: b.dataset.edit }); }; });
+    function upd() {
+      var v = readPrice(inp), led = H.ledger(), q; if (iq) { q = readQ(iq); ST.q = q >= 1 && q <= g.q ? { k: g.k, q: q } : null; } q = askQn(g); inp.removeAttribute("aria-invalid"); $(".askf .err", el).hidden = true;
+      $$("[data-px]", el).forEach(function (b) { b.setAttribute("aria-pressed", v && meso(+b.dataset.v) === v ? "true" : "false"); });
+      if ($("#mi-get", el)) { $("#mi-get", el).textContent = v ? money(Math.round(v * q * (1 - led.fee))) : "–"; $("#mi-getl", el).textContent = getText(g, q); } if ($("#mi-gain", el)) $("#mi-gain", el).innerHTML = gainRow(g, v || 0, led, q); if (!v && $("#mi-gain", el)) $("#mi-gain", el).lastChild.textContent = "–"; if ($("#mi-shops", el)) $("#mi-shops", el).innerHTML = shopsRow(g, v > 0 ? v : 0);
+    }
+    if (inp) inp.oninput = upd;
+    $$("[data-cost]", el).forEach(function (b) { b.onclick = function () { costSheet(g.n, b.dataset.cost, g.c); }; });
+    $$("[data-edit]", el).forEach(function (b) { b.onclick = function () { var l = g.lots.filter(function (z) { return z.tr.id === b.dataset.edit; })[0]; if (l && l.p == null) costSheet(g.n, b.dataset.edit); else itemSheet({ edit: b.dataset.edit }); }; });
     $$("[data-esale]", el).forEach(function (b) { b.onclick = function () { saleSheet(g); }; });
     $$("[data-do]", el).forEach(function (b) { b.onclick = function () {
-      var d = b.dataset.do, v = inp ? readPrice(inp) : null;
-      if (d === "sold") return soldSheet(g, v > 0 ? v : g.ask || null); if (d === "open") { close(); H.open(g.n); return; }
+      var d = b.dataset.do, v = inp ? readPrice(inp) : null, q = iq ? readQ(iq) : g.q; if ((d === "list" || d === "sold") && !(q >= 1 && q <= g.q)) return fail($(".askf", el), "You have " + num(g.q) + ".", iq);
+      if (d === "sold") return soldSheet(g, v > 0 ? v : g.ask || null, q); if (d === "open") { close(); H.open(g.n); return; }
       if (d === "stats") return statSheet(g.n, g.x, function (x) { close(); change("Stats saved", function (L) { var ids = g.lots.map(function (l) { return l.tr.id; }); L.forEach(function (t) { if (ids.indexOf(t.id) >= 0) t.x = x; }); }); });
-      if (d === "list") { if (!(v > 0)) return fail($(".askf", el), v == null ? "What do you ask" + (g.q > 1 ? " for each?" : "?") : BADP, inp); if (g.q > 1) return listSheet(g, v); close(); ST.sel = null; change(H.show(g.n) + " listed at " + exact(v), function (L) { return OPS.list(L, g.lots, g.q, v); }); return; }
+      if (d === "list") { if (!(v > 0)) return fail($(".askf", el), v == null ? "What is your price" + (g.q > 1 ? " for each?" : "?") : BADP, inp); close(); ST.sel = null; change((g.q > 1 ? named(g.n, q) : H.show(g.n)) + " listed at " + exact(v), function (L) { return OPS.list(L, g.lots, q, v); }); return; }
       if (d === "back") { close(); ST.sel = null; change(H.show(g.n) + " is back in Holding", function (L) { return OPS.unlist(L, g.lots.map(function (l) { return l.tr.id; })); }); }
       if (d === "unsell") { close(); ST.sel = null; change("Back in Holding", function (L) { return L.filter(function (t) { return t.id !== g.tr.id; }); }); }
     }; });
     var c = $(".closer", el); if (c) c.onclick = function () { ST.sel = null; close(); render(); };
   }
-  function openItem(k) { ST.sel = k; if (innerWidth > 1000) { render(); return; } var G = groups(); if (!find(G, k)) return; var el = sheetRaw(); (function draw() { var G2 = groups(), g = find(G2, ST.sel || k); if (!g) { close(); return; } el.innerHTML = detail(g, G2); icons(el); label(el); wireDetail(el, g, draw); })(); focusSheet(); }
+  function openItem(k) { ST.sel = k; ST.q = null; if (innerWidth > 1000) { render(); return; } var G = groups(); if (!find(G, k)) return; var el = sheetRaw(); (function draw() { var G2 = groups(), g = find(G2, ST.sel || k); if (!g) { close(); return; } el.innerHTML = detail(g, G2); icons(el); label(el); wireDetail(el, g, draw); })(); focusSheet(); }
 
   /* ---------- sheets ---------- */
   var LASTF = null;
@@ -402,17 +450,33 @@
     }
     form();
   }
-  function listSheet(g, v) {
-    var el = body(sheet("List at " + exact(v), g.n), qtyBox("mi-lq", g.q, isStar(g.n) ? "How many sets?" : "How many?", g.q) + '<p class="err" role="alert" hidden></p><button type="button" class="btn pri wide" id="mi-ls">List</button>'), i = wireQ(el, "mi-lq", g.q);
-    $("#mi-ls", el).onclick = function () { var q = readQ(i); if (!(q >= 1 && q <= g.q)) return fail(el, "You have " + num(g.q) + ".", i); close(); ST.sel = null; change(named(g.n, q) + " listed at " + exact(v), function (L) { return OPS.list(L, g.lots, q, v); }); }; i.onkeydown = function (e) { if (e.key === "Enter") $("#mi-ls", el).click(); }; i.focus();
-  }
-  function soldSheet(g, ask) {
-    ask = ask || (g.p && g.p.typ ? meso(each(g.p.typ, g.q)) : null);
-    var el = body(sheet("Sold", g.n), '<p class="m-nm">' + esc(H.show(g.n)) + (g.x ? ' <span class="mut sm">' + statText(g.n, g.x) + "</span>" : "") + "</p>" + (g.q > 1 ? qtyBox("mi-sq", g.q, isStar(g.n) ? "Sets sold" : "How many?", g.q) : "") + '<div class="two">' + price("mi-sp", "Sold for" + (g.q > 1 ? " each" : ""), ask) + '<div><label class="lab" for="mi-sd">Date</label><input type="date" id="mi-sd" max="' + H.day(Date.now()) + '" value="' + H.day(Date.now()) + '"></div></div><p class="err" role="alert" hidden></p><button type="button" class="btn pri wide" id="mi-ss">Save sale</button>');
+  function soldSheet(g, ask, q0) {
+    ask = ask || (g.p && g.p.typ ? meso(each(g.p.typ, g.q)) : null); var led = H.ledger();
+    var el = body(sheet("Record your sale", g.n), '<p class="m-nm">' + esc(H.show(g.n)) + (g.x ? ' <span class="mut sm">' + statText(g.n, g.x) + "</span>" : "") + "</p>" + (g.q > 1 ? qtyBox("mi-sq", q0 || g.q, isStar(g.n) ? "Sets sold" : "How many?", g.q) : "") + '<div class="two">' + price("mi-sp", "Sold for" + (g.q > 1 ? " each" : ""), ask) + '<div><label class="lab" for="mi-sd">Date</label><input type="date" id="mi-sd" max="' + H.day(Date.now()) + '" value="' + H.day(Date.now()) + '"></div></div><div class="lot" id="mi-sg"></div><p class="err" role="alert" hidden></p><button type="button" class="btn pri wide" id="mi-ss">Save sale</button><p class="sm mut">Only you see your sales.</p>');
     var i = g.q > 1 ? wireQ(el, "mi-sq", g.q, tot) : null, ip = $("#mi-sp", el), go = $("#mi-ss", el);
-    function tot() { var q = i ? readQ(i) : 1, v = readPrice(ip); go.textContent = "Save sale" + (q > 1 && q <= g.q && v > 0 ? " · " + money(v * q) : ""); $(".err", el).hidden = true; } ip.oninput = tot; tot(); (i || ip).focus(); if (!i) ip.select();
+    function tot() {
+      var q = i ? readQ(i) : 1, v = readPrice(ip), fine = q >= 1 && q <= g.q && v > 0, T = fine ? take(g.lots, q) : [];
+      go.textContent = "Save sale" + (q > 1 && fine ? " · " + money(v * q) : ""); $(".err", el).hidden = true;
+      $("#mi-sg", el).innerHTML = "<span>Profit " + feeWord({ led: led }) + (fine ? '<span class="sm mut blk">' + fromText(T, q) + "</span>" : "") + "</span>" + (!fine ? "<span>–</span>" : knownIn(T) ? "<span>" + signed(gainFrom(T, v, led.fee)) + "</span>" : '<span class="mut">cost not set</span>');
+    }
+    ip.oninput = tot; tot(); (i || ip).focus(); if (!i) ip.select();
     go.onclick = function () { var q = i ? readQ(i) : 1, v = readPrice(ip); if (!(q >= 1 && q <= g.q)) return fail(el, "You have " + num(g.q) + ".", i); if (!(v > 0)) return fail(el, BADP, ip); var t = dateOf($("#mi-sd", el).value); close(); ST.sel = null; change(named(g.n, q) + " sold", function (L) { return OPS.sell(L, g, q, v, t); }); };
     $$("input", el).forEach(function (z) { z.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); go.click(); } }; });
+  }
+  // one field for the cost that is missing, of a purchase still held or already sold (id), or of a sale with no purchase (c)
+  function costSheet(n, id, c) {
+    var l = id && H.ledger().lots.filter(function (z) { return z.tr.id === id; })[0], q = l ? l.tr.q : c ? c.tr.q - c.took : 0; if (!q) return;
+    var el = body(sheet("What did you pay?", n), '<p class="m-nm">' + esc(named(n, q)) + (l && l.tr.t > 1e10 ? ' <span class="mut sm">' + dayText(l.t) + "</span>" : "") + "</p>" + price("mi-c", "Paid" + (q > 1 ? " for each" : ""), null) + '<p class="err" role="alert" hidden></p><button type="button" class="btn pri wide" id="mi-save">Save</button>' + (l && l.q > 0 ? '<button type="button" class="link" id="mi-all2">Change how many, or remove</button>' : "")), i = $("#mi-c", el);
+    $("#mi-save", el).onclick = function () { var v = readPrice(i); if (!(v > 0)) return fail(el, BADP, i); close(); change("Cost saved", function (L) { return l ? OPS.cost(L, id, v) : OPS.costOf(L, c, v); }); };
+    if ($("#mi-all2", el)) $("#mi-all2", el).onclick = function () { itemSheet({ edit: id }); }; i.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); $("#mi-save", el).click(); } }; i.focus();
+  }
+  // what the total and the profit leave out, one tap from being put right
+  function leftSheet(what) {
+    var G = groups(), A = what === "price" ? G.hold.concat(G.list).filter(function (g) { return g.v == null; }).sort(function (a, b) { return bare(b) - bare(a); }) : [], C = [];
+    if (what === "cost") { G.hold.concat(G.list).forEach(function (g) { g.lots.forEach(function (l) { if (l.p == null) C.push({ n: g.n, x: g.x, q: l.q, id: l.tr.id, t: l.t, w: "held" }); }); }); G.sold.forEach(function (g) { g.c.from.forEach(function (f) { if (f[0].p == null) C.push({ n: g.n, x: g.x, q: f[1], id: f[0].tr.id, t: g.tr.t, w: "sold" }); }); if (g.c.took < g.q) C.push({ n: g.n, x: g.x, q: g.q - g.c.took, id: "", c: g.c, t: g.tr.t, w: "sold" }); }); }
+    if (A.length === 1) { ST.tab = A[0].st; return openItem(A[0].k); } if (C.length === 1) return costSheet(C[0].n, C[0].id, C[0].c); if (!A.length && !C.length) return;
+    var el = body(sheet(what === "price" ? "Not in the total" : "Not in the profit"), '<div class="rows">' + (A.length ? A.map(function (g) { return row(g); }) : C.map(function (z, k) { return '<button type="button" class="row" data-l="' + k + '">' + icon(z.n) + '<span class="n"><b>' + esc(H.show(z.n)) + '</b><span class="sm mut">' + [statText(z.n, z.x), qtyText(z.n, z.q), z.w + (z.t > 1e10 && z.w === "sold" ? " " + dayText(z.t) : "")].filter(Boolean).join(" · ") + '</span></span><span class="v"><span class="blue sm">Add cost</span></span></button>'; })).join("") + "</div>");
+    $$(".row", el).forEach(function (b, k) { b.onclick = function () { if (A.length) { ST.tab = A[k].st; openItem(A[k].k); if (innerWidth > 1000) close(); } else costSheet(C[k].n, C[k].id, C[k].c); }; });
   }
   // a sale logged from the market: it comes from the copies held, the listed ones first. Copies with different stats are
   // different items, so the player says which one it was.
@@ -426,7 +490,10 @@
   }
   // "Record a sale": what is listed comes first, then what is held, as in the lists
   function pickSale() {
-    var G = groups(), A = G.list.concat(G.hold), el = body(sheet("What did you sell?"), (A.length > 8 ? '<input type="search" id="mi-pf" placeholder="Find it in your items" aria-label="Find it in your items" autocomplete="off">' : "") + '<div class="rows"></div><p class="sm mut">Typing “sold 4 steely 14m” in the bar does the same.</p>'), box = $(".rows", el), f = $("#mi-pf", el);
+    var G = groups(), A = G.list.concat(G.hold), one = A.every(function (g) { return g.n === A[0].n && xkey(g.x) === xkey(A[0].x) && !(isEq(g.n) && !g.x); });
+    // one kind of item, held or listed or both: there is nothing to pick
+    if (A.length === 1) return soldSheet(A[0], A[0].ask || null); if (A.length && one) return logSale(A[0].n, A.reduce(function (a, g) { return a + g.q; }, 0), A[0].ask || null);
+    var el = body(sheet("What did you sell?"), (A.length > 8 ? '<input type="search" id="mi-pf" placeholder="Find it in your items" aria-label="Find it in your items" autocomplete="off">' : "") + '<div class="rows"></div><p class="sm mut">Typing “sold 4 steely 14m” in the bar does the same.</p>'), box = $(".rows", el), f = $("#mi-pf", el);
     function list() { var w = f ? f.value.toLowerCase().trim().split(/\s+/) : [], M = A.filter(function (g) { var a = " " + H.show(g.n).toLowerCase() + " " + g.n.toLowerCase(); return w.every(function (z) { return a.indexOf(z) >= 0; }); }); box.innerHTML = M.map(function (g) { return row(g).replace('class="row"', 'class="row" data-s="' + A.indexOf(g) + '"'); }).join("") || '<p class="mut pad">Nothing you own has that name.</p>'; icons(box); $$("[data-s]", box).forEach(function (b) { b.onclick = function () { var g = A[+b.dataset.s]; soldSheet(g, g.ask || null); }; }); }
     if (f) { f.oninput = list; f.onkeydown = function (e) { if (e.key === "Enter") { var b = $("[data-s]", box); if (b) b.click(); } }; } list(); if (f && matchMedia("(pointer:fine)").matches) f.focus();
   }
@@ -595,7 +662,7 @@
   }
 
   /* ---------- wiring ---------- */
-  function act(a) { if (a === "game") gameSheet(); if (a === "sale") pickSale(); if (a === "graph") { ST.graph = ST.graph === "off" ? "on" : "off"; H.put("fm-items-graph", ST.graph); render(); var gb = $(".m-gb", ROOT); if (gb) gb.focus({ preventScroll: true }); } if (a === "unpriced") { var U = groups(), u = U.hold.concat(U.list).filter(function (g) { return g.v == null; }).sort(function (a, b) { return bare(b) - bare(a); })[0]; if (u) { ST.tab = u.st; openItem(u.k); } } if (a === "csv") H.csv(); if (a === "aside") asideSheet(); if (a === "dup") dupSheet(); if (a === "all") { ST.all[ST.tab] = 1; render(); } if (a === "view") { ST.view = ST.view === "grid" ? "list" : "grid"; H.put("fm-items-view", ST.view); render(); } }
+  function act(a) { if (a === "game") gameSheet(); if (a === "sale") pickSale(); if (a === "graph") { ST.graph = ST.graph === "off" ? "on" : "off"; H.put("fm-items-graph", ST.graph); render(); var gb = $(".m-gb", ROOT); if (gb) gb.focus({ preventScroll: true }); } if (a === "unpriced") leftSheet("price"); if (a === "nocost") leftSheet("cost"); if (a === "undo") undo(); if (a === "csv") H.csv(); if (a === "aside") asideSheet(); if (a === "dup") dupSheet(); if (a === "all") { ST.all[ST.tab] = 1; render(); } if (a === "view") { ST.view = ST.view === "grid" ? "list" : "grid"; H.put("fm-items-view", ST.view); render(); } }
   function wire() {
     var q = $("#mi-q", ROOT), box = $("#mi-sugg", ROOT); live(); q.oninput = suggest; $(".bar", ROOT).onsubmit = function (e) { e.preventDefault(); fresh(); var so = soldText(q.value), T = parts(so || q.value); if (so) { if (T.length > 1) return suggest(); var P = parse(T[0]), O = fillSale(box, P); if (O.n) sellTyped(O.n, P); else if ($(".row", box)) $(".row", box).focus(); return; } if (T.length > 1) { fillAll(box, T, 1); $("#mi-all", box).click(); } else enter(box, parse(T[0])); };
     q.onpaste = function (e) { var t = e.clipboardData && e.clipboardData.getData("text"); if (!t || !/\n/.test(t.trim())) return; e.preventDefault(); q.setRangeText(t.trim().replace(/\s*\n\s*/g, ", "), q.selectionStart, q.selectionEnd, "end"); suggest(); };   // a list copied from somewhere: one item a line
@@ -612,12 +679,12 @@
   addEventListener("resize", function () { if (ROOT && H.on() && !$(".mi.veil") && ST.w !== innerWidth) { ST.w = innerWidth; changed(); } });
 
   window.FMItems = {
-    init: function (h) { H = h; ROOT = document.getElementById("items-view"); ST.view = H.get("fm-items-view", "list"); ST.graph = H.get("fm-items-graph", "on"); ST.w = innerWidth; var m = /[?&#]view=(listed|sold)/.exec(location.href); if (m) ST.tab = m[1] === "listed" ? "list" : "sold"; },
+    init: function (h) { H = h; UNDO = undefined; NOTED = ""; ROOT = document.getElementById("items-view"); ST.view = H.get("fm-items-view", "list"); ST.graph = H.get("fm-items-graph", "on"); ST.w = innerWidth; var m = /[?&#]view=(listed|sold)/.exec(location.href); if (m) ST.tab = m[1] === "listed" ? "list" : "sold"; },
     render: render, changed: changed, note: function () { note(); },
     add: function (n) { refs(); itemSheet({ n: n }); },
     // a link from the Player Market: the form opens filled in, nothing is saved until the player says so
     log: function (side, n, q, p) { if (!H.known(n)) { toast("Couldn't find " + n + "."); return; } if (side === "buy") return itemSheet({ n: n, q: q, p: p || null }); logSale(n, q, p); },
     // for the checks: what the page works from
-    test: { money: money, eachText: eachText, base: function (n) { return H.base(n); }, price: function (n, x) { return H.price(n, x); }, groups: groups, totals: totals, series: series, step: step, parse: parse, sure: function (s) { var P = parse(s); return sure(look(P), P); }, xkey: xkey }
+    test: { money: money, eachText: eachText, base: function (n) { return H.base(n); }, price: function (n, x) { return H.price(n, x); }, groups: groups, totals: totals, series: series, step: step, ops: OPS, change: change, undo: undo, host: function () { return H; }, parse: parse, sure: function (s) { var P = parse(s); return sure(look(P), P); }, xkey: xkey }
   };
 })();

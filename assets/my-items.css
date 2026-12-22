@@ -131,7 +131,7 @@ html.mi-open { overflow: hidden; }
 .mi .px button { border: 1.5px solid var(--line2); border-radius: 14px; padding: 11px 4px; text-align: center; background: var(--panel); min-height: 92px; min-width: 0; }
 .mi .px b { display: block; font: 700 20px var(--display); margin: 1px 0; } .mi .px small { display: block; font-size: 13px; line-height: 1.25; color: var(--muted); }
 .mi .px button[aria-pressed=true] { border-color: var(--accent); background: var(--sel1); } .mi .px button:disabled { cursor: default; } .mi .px button:disabled b { color: var(--muted); }
-.mi .askr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; } .mi .askr .btn { height: 50px; } .mi .askf .err { margin-top: 8px; }
+.mi .askf { display: grid; gap: 10px; } .mi .askr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 10px; } .mi .askr .step { gap: 6px; } .mi .askr .step .btn { width: 44px; flex: none; } .mi .askr .step input[type=text] { font-size: 17px; padding: 0 4px; min-width: 0; }
 .mi .lab { font-weight: 700; font-size: 14px; margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px; } .mi .lab span { color: var(--muted); font-weight: 500; }
 .mi .nop { display: grid; gap: 12px; }
 .mi .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .mi .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
@@ -184,3 +184,5 @@ html.mi-open { overflow: hidden; }
 .mi #mi-as { position: sticky; bottom: 0; box-shadow: 0 0 0 10px var(--panel); }
 .mi .m-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 620px) and (max-height: 700px) { .mi .mv { padding: 0 0 4px; } .mi .m-key { margin-top: -2px; } .mi .tabs2 { padding: 8px 10px 6px; } }
+.mi .m-note.m-soft { color: var(--muted); } .mi .m-pt { fill: var(--accent); stroke: none; } .mi .stats2 .m-su { font-weight: 400; }
+@media (max-width: 699px) { .mi .mv { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 6px 10px; } .mi .mv.m4 { grid-template-columns: 1fr 1fr; } }
