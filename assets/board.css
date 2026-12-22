@@ -166,7 +166,7 @@ button, input, select { font: inherit; color: inherit; }
 #deal-rows tr.pinned { background: var(--accent-soft); box-shadow: inset 4px 0 0 var(--gold); }
 #deal-rows tr.pinned td { animation: pinglow 1.6s ease-out 1; }
 @keyframes pinglow { 0% { background: rgba(240,194,74,.45); } 100% { background: transparent; } }
-.tg.pin { background: linear-gradient(135deg, var(--accent), #3b1a7a); color: #fff; border: 0; }
+.tg.pin { background: linear-gradient(135deg, var(--fill), #3b1a7a); color: #fff; border: 0; }
 .alert-row[data-k] > span { cursor: pointer; }
 .alert-row[data-k]:hover > span { text-decoration: underline; text-decoration-color: var(--line2); }
 .xs.upx { color: var(--up); } .xs.downx { color: var(--down); }
@@ -1114,9 +1114,9 @@ dialog h3 { color: var(--accent-ink); }
 .cta:hover, .addbtn:hover { background: var(--fill-hover); }
 #alert { background: linear-gradient(135deg, var(--accent-soft), var(--gold-soft)); border-color: var(--accent); }
 #alert .dot { background: var(--accent); box-shadow: 0 0 0 3px var(--gold-soft); }
-#alert .alert-new { background: linear-gradient(135deg, var(--accent), #3b1a7a); color: #fff; }
+#alert .alert-new { background: linear-gradient(135deg, var(--fill), #3b1a7a); color: #fff; }
 #alert.fresh { animation: royalflash .9s ease-in-out 6; }
-@keyframes royalflash { 50% { background: linear-gradient(135deg, var(--accent), #3b1a7a); color: #fff; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(240,194,74,.35), 0 10px 30px rgba(109,63,209,.45) !important; } }
+@keyframes royalflash { 50% { background: linear-gradient(135deg, var(--fill), #3b1a7a); color: #fff; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(240,194,74,.35), 0 10px 30px rgba(109,63,209,.45) !important; } }
 @media (prefers-reduced-motion: reduce) { #alert.fresh { animation: none; } }
 ::selection { background: var(--accent-soft); color: var(--accent-ink); }
 .sitefoot { max-width: 1100px; margin: 8px auto 90px; padding: 0 16px; text-align: center; font-size: .74rem; color: var(--muted, #6b5a8c); line-height: 1.6; }
@@ -1208,7 +1208,7 @@ dialog h3 { color: var(--accent-ink); }
 .nudge { position: fixed; z-index: 46; right: 16px; bottom: 64px; width: min(360px, calc(100% - 32px)); display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: center;
   background: var(--panel); border: 2px solid var(--accent, var(--wood)); border-radius: 14px; padding: 10px 34px 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.22); animation: hookin .3s ease; }
 .nudge b { display: block; font-size: .9rem; } .nudge span { display: block; color: var(--muted); font-size: .76rem; font-weight: 600; margin-top: 2px; }
-.nudge .ngo { border: 0; cursor: pointer; font-family: inherit; grid-column: 1 / -1; justify-self: start; background: var(--accent, var(--wood)); color: #fff; text-decoration: none; font-weight: 800; font-size: .84rem; padding: 6px 12px; border-radius: 10px; }
+.nudge .ngo { border: 0; cursor: pointer; font-family: inherit; grid-column: 1 / -1; justify-self: start; background: var(--fill); color: #fff; text-decoration: none; font-weight: 800; font-size: .84rem; padding: 6px 12px; border-radius: 10px; }
 .nudge .nx { position: absolute; top: 6px; right: 8px; border: 0; background: none; font-size: 1.2rem; line-height: 1; color: var(--muted); cursor: pointer; padding: 4px; }
 body.sheet .nudge, body.bigcard .nudge { display: none; }
 @media (max-width: 700px) { .nudge { left: 16px; right: 16px; width: auto; bottom: 62px; } }
@@ -1982,7 +1982,7 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .wtb .ltab:focus-visible, .pbhide:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .salesw.ltab-sales { margin-top: 6px; }
 /* the Price by stat button reads as a button: filled, bold */
-.pbjump { background: var(--accent, #7c4de6); color: #fff; border-color: transparent; font-size: .84rem; padding: 8px 14px; box-shadow: 0 2px 8px rgba(124,77,230,.35); }
+.pbjump { background: var(--fill); color: #fff; border-color: transparent; font-size: .84rem; padding: 8px 14px; box-shadow: 0 2px 8px rgba(124,77,230,.35); }
 .pbjump:hover { filter: brightness(1.08); }
 .pbjump.on { background: transparent; color: var(--ink); border-color: var(--line2); box-shadow: none; }
 .pbstat .pbmode { font-size: .74rem; font-weight: 800; color: var(--muted); white-space: nowrap; }

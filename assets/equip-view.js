@@ -250,7 +250,7 @@
       ".eqv .eq-sum b{color:var(--ink)}",
       ".eqv .eq-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}",
       ".eqv .eq-chip{border:1px solid var(--line2);background:var(--panel);border-radius:999px;padding:6px 12px;min-height:36px;font:600 13.5px Inter,sans-serif;color:var(--ink);cursor:pointer}",
-      ".eqv .eq-chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}",
+      ".eqv .eq-chip[aria-pressed=true]{background:var(--fill,#6d3fd1);border-color:var(--fill,#6d3fd1);color:#fff}",
       ".eqv .eq-f{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:4px 0 10px}",
       ".eqv .eq-f label{display:flex;gap:6px;align-items:center;font-size:13.5px;color:var(--muted);min-height:36px}",
       ".eqv .eq-f input[type=text],.eqv .eq-f select{font:14px Inter,sans-serif;min-height:36px;border:1px solid var(--line2);border-radius:10px;padding:4px 8px;background:var(--panel);color:var(--ink)}",

@@ -53,7 +53,6 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .me #ign{width:9em}
 /* phones, upright or sideways: one box takes a level or a character name; the class and the progress come once there is a level */
 @media (max-width:760px),(max-height:500px){.me #ign{display:none}.me #lv{flex:1 1 auto;width:auto;text-align:left;font:700 1rem Inter,system-ui,sans-serif}.me.nolv #cls,.me.nolv .bar,.me.nolv #ptxt,.me.nolv #acct{display:none}#tabs.quiet,#tabs button.zero{display:none}#tabs.quiet+.ctl{margin-top:8px}}
-@media (min-width:761px) and (max-width:1000px){.ctl input[type=search]{flex-basis:11rem}}
 @media (max-height:500px){.hero p,.me #acct{display:none}}
 .me small{display:block;color:var(--muted);font-size:.75rem}
 .me a{color:var(--accent);font-weight:700}
@@ -75,6 +74,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .fltb{display:none}
 @media (max-width:760px),(max-height:500px){.ctl input[type=search]{flex:1 1 calc(100% - 140px)}.fltb{display:inline-flex;align-items:center;gap:6px;flex:none;font:700 .90625rem Inter,system-ui,sans-serif;border:1px solid var(--field);border-radius:10px;background:var(--card);color:var(--ink);padding:9px 13px;min-height:40px;cursor:pointer}.fltb[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}.fltb b{background:var(--fill);color:var(--on-fill);border-radius:99px;min-width:18px;padding:0 5px;font-size:.75rem;line-height:18px;box-sizing:border-box;text-align:center}.ctl:not(.open) select{display:none}.ctl select{flex:1 1 40%}}
 @media (min-width:761px){.ctl input[type=search]{flex:1 1 300px}.ctl select{flex:0 0 auto}}
+@media (min-width:761px) and (max-width:1000px){.ctl input[type=search]{flex-basis:11rem}}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
 @media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
 .lbl{font:700 .75rem Inter,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:10px 2px 6px}
