@@ -364,9 +364,12 @@
     render: function (name, opt) {
       opt = Object.assign({ view: "desktop", sort: "B1" }, opt || {});
       return load().then(function () {
-        var m = model(name, opt), s = defaults(opt), root = opt.host || document.querySelector("#ip");
-        if (!opt.cond && !(m.band > 0)) s.cond = "any";
-        if (!s.pk && m.fam.length > 1) s.pk = MAINS(m) ? "all" : m.fam[0];   // gloves and other scroll-only stats: clean copies are not what is bought
+        var m = model(name, opt), root = opt.host || document.querySelector("#ip");
+        // the board redraws the open item on every live update: the same item keeps what the visitor picked (value,
+        // condition, filters, order, open panels); a different item starts fresh
+        var keep = ST && ST.m && ST.m.name === name && !opt.fresh && !opt.state && !opt.cond, s = keep ? ST.s : defaults(opt);
+        if (!keep && !opt.cond && !(m.band > 0)) s.cond = "any";
+        if (!keep && !s.pk && m.fam.length > 1) s.pk = MAINS(m) ? "all" : m.fam[0];   // gloves and other scroll-only stats: clean copies are not what is bought
         if (opt.state) Object.keys(opt.state).forEach(function (k) { if (k === "f") Object.assign(s.f, opt.state.f); else s[k] = opt.state[k]; });
         ST = { m: m, s: s, opt: opt };
         draw(root, m, s, opt); bind(root, m, s, opt);

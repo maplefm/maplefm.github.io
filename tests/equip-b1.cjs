@@ -39,6 +39,8 @@ const cells = (p) => p.$$eval("#ip .eqb1 [data-row] .b2-stat > .b2-v:first-of-ty
   const titles = await p.evaluate((n) => [...new Set((window.fmD().byName[n].buy || []).map((l) => l.sh).filter((s) => s && s.length > 3))], SL);
   const names = await p.$$eval("#ip .eqb1 .b2-shop .b2-wh small", (e) => e.map((x) => x.textContent));
   ok("each shop shows the seller's in-game name or 'name not read', never the shop's title", names.length === shops.length && names.every((n) => n && n.trim()) && !titles.some((s) => shops.some((x) => x.indexOf(s) >= 0)), names.slice(0, 4).join(", ") + " (" + titles.length + " shop titles in the data)");
+  const kept = await p.evaluate((n) => window.FMEQB.render(n, { host: document.querySelector("#ip > .eqb1"), view: "phone" }).then(() => window.FMEQB.state().sel), SL);
+  ok("a live redraw of the same item keeps the chosen value", kept === "35", kept);
   let ls = await p.evaluate(() => window.FMEQB.listings());
   ok("Cheapest first by default", ls.length > 1 && ls.every((c, k) => !k || ls[k - 1].u <= c.u), ls.slice(0, 4).map((c) => c.u).join(" ≤ "));
   await p.click('#ip .eqb1 button[data-sort="recent"]');
