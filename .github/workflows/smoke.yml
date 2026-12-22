@@ -381,7 +381,7 @@ jobs:
     concurrency:
       group: market-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 25
+    timeout-minutes: 35       # Dec 22 2026: main takes 21 min and the deals and phone layout checks 3.5 more; a run with nothing failed was cut at 25. More time, no test dropped
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -473,6 +473,16 @@ jobs:
         run: |
           node tests/sold-report.cjs phone & P=$!
           node tests/sold-report.cjs desktop; D=$?
+          wait $P && exit $D
+      # Dec 22 2026, the owner's approved designs: every sort, filter, budget and status in the deals lists, and the phone
+      # layout with nothing over the listings. New, so report only (H10/M14 rule)
+      - name: "Report only: deals lists and phone layout do what they say (seven screen sizes)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/deals-list.cjs phone,foldL,desk & P=$!
+          node tests/phone-layout.cjs small,phone,phoneL,fold,foldL,tablet,desk; D=$?
           wait $P && exit $D
       - name: "Report only: item pictures keep their size and place (four screen sizes), and every icon file meets the standard"
         continue-on-error: true

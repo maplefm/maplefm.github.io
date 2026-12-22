@@ -15,7 +15,7 @@ let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n
     const hits = [];
     await ctx.route(/api\.maplefm\.gg\/hit/, (r) => { hits.push(r.request().postData() || ""); r.fulfill({ status: 204, body: "" }); });
     await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));
-    await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|sitesearch\.js|advsearch\.js|hscroll\.js|kofigoal\.js|hit\.js)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : "text/javascript", body: fs.readFileSync(R + f) }); });
+    await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|deals\.js|deals\.css|sitesearch\.js|advsearch\.js|hscroll\.js|kofigoal\.js|hit\.js)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : "text/javascript", body: fs.readFileSync(R + f) }); });
     const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(url, { waitUntil: "domcontentloaded" });
     return { ctx, p, hits, errs };

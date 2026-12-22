@@ -12,11 +12,14 @@ facts about the token and the archive only:
 GitHub not answering, or too busy for us (its rate limits answer 403 as well as 429), says nothing about the token: that
 part is "missed", not failed. tools/watchdog.py turns red once something was missed for 6 hours on end.
 
-  python3 tools/archivewatch.py OUT.json     writes {"at", "ok", "detail", "missed"} for tools/watchdog.py
+It also passes on, from the pump's private scan report (tools/sourcewatch.py), how long each world's main scan feed has been
+silent: one number per world, nothing else. The watchdog's "Windia listings" and "Zenith listings" read it.
+
+  python3 tools/archivewatch.py OUT.json     writes {"at", "ok", "detail", "missed", "scans"} for tools/watchdog.py
 
 The token is sent to api.github.com only. It is never printed or written, nor is anything GitHub answers beyond the times
 and yes/no facts above: watchdog.json and the job log are public. It changes nothing."""
-import calendar, json, os, re, sys, time, urllib.error, urllib.request
+import base64, calendar, json, os, re, sys, time, urllib.error, urllib.request
 
 ARCHIVE = "https://api.github.com/repos/maplefm/clubfm-archive"
 WARN_DAYS, SAVE_H, COPY_H = 30, 2, 5
@@ -58,6 +61,17 @@ def verdict(ask, now, missed=None):
     return True, ", ".join(good)
 
 
+def silence(ask, missed):
+    """{"at": when the scan report was made, "min": {world: minutes without a new row then, None = none for a week}}, or None
+    when GitHub didn't answer. A report that is missing or can't be read is {"at": 0}: the watchdog calls that a failure."""
+    st, c, _ = ask("/contents/data/source-watch.json?ref=live")
+    if st not in (200, 404): missed.append("scan report"); return None
+    try:
+        r = json.loads(base64.b64decode(c["content"]))
+        return {"at": int(r["at"]), "min": {w: None if x["partner_last_min"] is None else int(x["partner_last_min"]) for w, x in r["worlds"].items() if "partner_last_min" in x}}
+    except Exception: return {"at": 0, "min": {}}
+
+
 def busy(e):
     """A 403 that is GitHub's rate limit, not a refusal: no calls left, asked to wait, or said in words."""
     if e.code != 403: return False
@@ -87,9 +101,10 @@ def asker(token):
 
 def main(out):
     token = os.environ.get("ARCHIVE_TOKEN", "")
-    missed = []
+    missed, scans = [], None
     ok, detail = verdict(asker(token), time.time(), missed) if token else (False, "the archive token is not set")
-    json.dump({"at": int(time.time()), "ok": ok, "detail": detail, "missed": missed}, open(out, "w"))
+    if token: scans = silence(asker(token), missed)
+    json.dump({"at": int(time.time()), "ok": ok, "detail": detail, "missed": missed, "scans": scans}, open(out, "w"))
     print("Private archive:", "ok" if ok else "BAD", "|", detail)
 
 
