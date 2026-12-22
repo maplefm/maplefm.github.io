@@ -54,7 +54,8 @@ ok("a scanner over the daily ping cap posts nothing", not outbox(), outbox())
 sent = os.path.join(tmp, "sent.txt")
 r = run(None, os.path.join(data, "sw.json"), fd, hooks={"mega_deals": "http://127.0.0.1:9/never"})
 ok("Windia's fast check never reads the Zenith row", "ZenSeller" not in r.stdout + r.stderr and not os.path.exists(box), r.stdout[-300:])
-ok("but does see its own Windia row", "winseller" in json.dumps(json.load(open(os.path.join(data, "sw.json")))), open(os.path.join(data, "sw.json")).read()[:300])
+wf = json.load(open(os.path.join(data, "discord_dealfeed.json")))
+ok("but does see its own Windia row (nobody answers at this address, so it isn't marked posted)", "winseller" in json.dumps(wf) and not any(e.get("sent") for e in wf), wf)
 # 6. tools/zflush.py sends only Mega Deals from the last 10 minutes, and never without a key
 sys.path.insert(0, os.path.join(ROOT, "tools")); import zflush
 json.dump([{"id": "a", "t": now - 30, "kind": "mega_deals", "embeds": []}, {"id": "b", "t": now - 3600, "kind": "mega_deals"}, {"id": "c", "t": now - 30, "kind": "big_sales"}], open(box, "w"))

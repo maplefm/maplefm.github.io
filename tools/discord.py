@@ -19,7 +19,7 @@ With the secret missing every job exits quietly, so the data workflows never fai
 
 STATE.json is kept on the live branch so nothing is posted twice.
 """
-import sys, os, json, math, glob, datetime, subprocess, urllib.request, time, re, hashlib
+import sys, os, json, math, glob, datetime, socket, subprocess, urllib.request, time, re, hashlib
 
 try:
     from zoneinfo import ZoneInfo
@@ -86,19 +86,26 @@ def board_link(kind, item, seller=None, price=None, sold=False, t=None):
 def item_link(kind, item):
     return f"{SITE}/item/{item_slug(item)}/?w={wl()}&ref={ref(kind)}"
 
-def outbox(kind, embeds, thread):
+def outbox(kind, embeds, thread, until=0):
+    global LAST
     p = os.environ.get("DISCORD_OUTBOX")
-    if not p: return False
+    if not p:
+        LAST = {"status": "failed", "code": "no_destination"}
+        return False
     box = load(p, [])
     if not isinstance(box, list): box = []
     now = time.time()
-    box.append({"id": f"{int(now * 1000)}-{len(box)}", "t": int(now), "kind": kind, "embeds": (embeds or [])[:10], "thread": thread or ""})
+    e = {"id": f"{int(now * 1000)}-{len(box)}", "t": int(now), "kind": kind, "embeds": (embeds or [])[:10], "thread": thread or ""}
+    if until: e["until"] = int(until)         # the Worker drops it unposted after this
+    box.append(e)
     save(p, box[-60:])
+    LAST = {"status": "queued", "id": e["id"]}
     return True
 
 # What the last webhook post came to (Dec 14 2026). status is "delivered" (Discord answered with the message),
 # "failed" (Discord refused it, or there is nowhere to send it) or "uncertain" (no clear answer: it may or may not
-# have arrived). It never holds the webhook address.
+# have arrived), or "queued" (in another world's outbox: the Worker posts it and tools/zflush.py brings back when). It
+# never holds the webhook address.
 LAST = {}
 
 def _delivered(raw):
@@ -107,13 +114,13 @@ def _delivered(raw):
     except Exception: m = {}
     LAST = {"status": "delivered", "id": str(m.get("id") or ""), "channel": str(m.get("channel_id") or ""), "at": str(m.get("timestamp") or "")}
 
-def post(kind, content=None, embeds=None, thread=None, once=False):
+def post(kind, content=None, embeds=None, thread=None, once=False, until=0):
     """A webhook post. once=True sends a single time and never retries after an unclear answer, for posts where a
     repeat would be worse than a miss. thread names the post when the webhook's channel is a forum (#mega-deals is one from Nov 29
     2026: each deal its own post, members reply inside it); a text channel refuses a thread name, so the post is sent
     again without one."""
     global LAST
-    if WORLD: return outbox(kind, embeds, thread)
+    if WORLD: return outbox(kind, embeds, thread, until)
     url = hooks().get(kind)
     if not url:
         LAST = {"status": "failed", "code": "no_destination"}
@@ -138,7 +145,9 @@ def post(kind, content=None, embeds=None, thread=None, once=False):
             LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}
             print("discord", kind, e.code, msg); return False
         except Exception as e:
-            LAST = {"status": "uncertain", "code": type(e).__name__}
+            # nobody answered the door: it can't have arrived, so sending it again is safe
+            shut = isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror))
+            LAST = {"status": "failed" if shut else "uncertain", "code": type(e).__name__}
             print("discord", kind, type(e).__name__)
             if once: return False
             time.sleep(2)
@@ -1194,6 +1203,16 @@ def line_held(it, d):
     return bool(best and best[1] >= 3 and best[0] > 0 and float(d.get("typ") or 0) > 1.5 * best[0])
 
 
+# When a deal's 10 minutes start (owner, Dec 22 2026: from the successful post). Every entry in the deal feed gets "sent",
+# the moment members had it, only once that is certain: Discord's own answer in Windia, the Worker's receipt in the other
+# worlds (tools/zflush.py). The hold (worker/src/hold.js, assets/board.js heldUntil) reads "sent" and nothing else.
+#   refused or no connection: not posted. Tried again by the next runs, DEAL_TRIES times at most, while the listing is
+#     under 12 minutes old. After that members keep it in their Mega Deals tab and no late post goes out.
+#   no clear answer: it may have arrived, so it is never sent twice, and never counted as sent.
+# Without "sent" a listing goes public 15 minutes after its scan, and nothing is ever held past 25 minutes.
+# TAB_LAG: a small deal gets no post, only the members' tab, which has it within two minutes.
+DEAL_TRIES, TAB_LAG = 40, 120
+
 def job_deals(data_dir, summary_path, state_path):
     st = load(state_path, {})
     seen = st.get("deals_seen") or {}
@@ -1288,7 +1307,7 @@ def job_deals(data_dir, summary_path, state_path):
             roll += f' ({"+" if g > 0 else ""}{int(g)})' if g else ""
             if d.get("slots") is not None: roll += f', {int(d["slots"])} slots left'
             if d.get("grade"): roll = str(d["grade"])[:60]          # the copy's own line ("clean, +1 crit rate"), priced from its own sales
-            r = {"i": it["item"], "s": d.get("s"), "p": u, "q": q, "r": d.get("r"), "c": d.get("c"), "x": True, "roll": roll, "rolln": int(d.get("n") or 0), "line": bool(d.get("line"))}
+            r = {"i": it["item"], "s": d.get("s"), "p": u, "q": q, "r": d.get("r"), "c": d.get("c"), "t": t, "x": True, "roll": roll, "rolln": int(d.get("n") or 0), "line": bool(d.get("line"))}
             hot.append((flip, off, r, dict(it, typ=typ), d.get("by") or who_caught(docs, d), key))
     hot.sort(key=lambda x: -x[0])
     # Repeats: the fast lane runs this every 15 seconds, so "one per item per run" let one seller's three copies of an
@@ -1309,15 +1328,12 @@ def job_deals(data_dir, summary_path, state_path):
         if flip < PING_FLIP_MIN:
             if not repeat(r):
                 q0 = int(r.get("q") or 1)
-                feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q0, "where": spot(r).strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "ping": False})
+                feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q0, "where": spot(r).strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "ping": False, "sent": now + TAB_LAG})
             seen[key] = now; continue
         if len(items_done) >= 6 or str(r.get("i")).lower() in items_done: continue   # one ping per item per run
         if repeat(r): seen[key] = now; continue
         items_done.add(str(r.get("i")).lower())
-        seen[key] = now
-        last[f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}'] = [now, int(r.get("p") or 0)]
-        ik = f'{day}|{str(r.get("i")).lower()}'; per_item[ik] = per_item.get(ik, 0) + 1
-        pk = f"{day}|{str(who).lower()}"; pinged[pk] = pinged.get(pk, 0) + 1
+        ik = f'{day}|{str(r.get("i")).lower()}'; pk = f"{day}|{str(who).lower()}"
         q = int(r.get("q") or 1)
         where = spot(r)
         roll = (f"\nSold {r['rolln']} in 14 days: **{plain(r['roll'], 60)}**, median {mz(int(it['typ']))}" if r.get("line")
@@ -1336,9 +1352,23 @@ def job_deals(data_dir, summary_path, state_path):
                "footer": {"text": "Profit assumes you relist 5% under typical. Listed in the last 12 minutes; it may already be gone."}}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
-        post("mega_deals", embeds=[emb], thread=f'{shown(r.get("i"))} · {meso(int(r["p"]))}' + (f" ×{q}" if q > 1 else ""))
+        LAST.clear()
+        done = post("mega_deals", embeds=[emb], thread=f'{shown(r.get("i"))} · {meso(int(r["p"]))}' + (f" ×{q}" if q > 1 else ""), once=True, until=int(r.get("t") or now) + DEAL_WIN)
+        how = LAST.get("status") or ("delivered" if done else "failed")
         # the public deal feed: the Worker reads it to DM Mega Deals holders watching the item
-        feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who})
+        e = next((x for x in feed if isinstance(x, dict) and x.get("key") == key and x.get("tries")), None)
+        if e is None:
+            e = {"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who}
+            feed.append(e)
+        if how == "delivered": e["sent"] = int(time.time())
+        elif how == "queued": e["oid"] = LAST.get("id")
+        if how == "failed":
+            e["tries"] = int(e.get("tries") or 0) + 1
+            if e["tries"] < DEAL_TRIES: continue       # not seen yet: the next run tries again
+        e.pop("tries", None)
+        seen[key] = now
+        last[f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}'] = [now, int(r.get("p") or 0)]
+        per_item[ik] = per_item.get(ik, 0) + 1; pinged[pk] = pinged.get(pk, 0) + 1
     save(feed_path, feed[-400:])
     cutoff = now - 86400
     st["deals_seen"] = {k: v for k, v in seen.items() if v >= cutoff}
