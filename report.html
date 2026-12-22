@@ -45,6 +45,8 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .nav { display: flex; gap: 6px; align-items: center; }
 .nav button, .nav a { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; font-size: .86rem; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
 .nav button:disabled { opacity: .35; cursor: default; }
+#sub button { all: unset; cursor: pointer; font-weight: 600; text-decoration: underline; }
+#sub button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; width: max-content; max-width: 100%; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
 .tabs button { all: unset; cursor: pointer; padding: 7px 13px; border-radius: 10px; font-weight: 600; font-size: .88rem; color: var(--muted); }
 .tabs button:hover { color: var(--ink); background: var(--panel2); }
@@ -230,6 +232,7 @@ body > .wrap{min-height:100vh;align-content:start}
     if (rsub) r.appendChild(el("small", null, rsub)); a.appendChild(r); return a;
   }
   function show() {
+    if (!R) return;   // nothing loaded: the tabs and arrows have nothing to show
     var day = DAYS[at], r, range = TAB !== "daily" && R.ranges && R.ranges[TAB];
     document.querySelectorAll("#tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.k === TAB); });
     $("prev").hidden = $("next").hidden = !!range;
@@ -269,9 +272,18 @@ body > .wrap{min-height:100vh;align-content:start}
     b.appendChild(wrap); drawSparks();
     try { history.replaceState(null, "", "#" + (range ? TAB : day)); } catch (e) {}
   }
+  // "No report yet" only when every copy answered that there is none (404). A copy that couldn't be reached is a failed load.
+  var missing = 0;
   function load(i) {
-    if (i >= SRC.length) { $("sub").textContent = "No report yet. The first one is made at midnight Eastern."; $("body").textContent = ""; return; }
-    fetch(SRC[i] + "?t=" + Date.now()).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+    if (i >= SRC.length) {
+      $("tabs").hidden = $("prev").hidden = $("next").hidden = true; $("body").textContent = "";
+      if (missing === SRC.length) { $("sub").textContent = "No report yet. The first one is made at midnight Eastern."; return; }
+      $("sub").textContent = "The report didn't load. ";
+      var again = el("button", "btn", "Try again"); again.type = "button";
+      again.addEventListener("click", function () { missing = 0; $("tabs").hidden = $("prev").hidden = $("next").hidden = false; $("sub").textContent = "Loading the report…"; load(0); });
+      $("sub").appendChild(again); return;
+    }
+    fetch(SRC[i] + "?t=" + Date.now()).then(function (r) { if (r.status === 404) missing++; if (!r.ok) throw 0; return r.json(); }).then(function (j) {
       R = j; DAYS = Object.keys(j.days || {}).sort(); if (!DAYS.length) DAYS = [j.day];
       var want = location.hash.slice(1); if (j.ranges && j.ranges[want]) TAB = want;
       at = DAYS.indexOf(want); if (at < 0) at = DAYS.indexOf(j.day); if (at < 0) at = DAYS.length - 1;

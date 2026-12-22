@@ -7641,7 +7641,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       try { history.replaceState(null, "", location.pathname + "#positions"); } catch (e) {}
     }, 900);
   })();
-  (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) state.sel = decodeURIComponent(m[1]); })();
+  (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) { try { state.sel = decodeURIComponent(m[1]); } catch (e) { /* a damaged link opens the board without an item */ } } })();
   // "See X on the price board" links (#item=Name): once prices load, open that item's card and scroll to it
   var first = true;
   function itemHash() {
