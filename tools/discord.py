@@ -118,6 +118,11 @@ def outbox(kind, embeds, thread, until=0):
 # never holds the webhook address.
 LAST = {}
 
+def _say(kind, *what):
+    """to the job's log, which anyone can read. Never about a Mega Deal: that one exists is the members' news for its first
+    minutes. Its record keeps the reason instead (job_deals, "why")"""
+    if kind != "mega_deals": print("discord", kind, *what)
+
 def _delivered(raw):
     global LAST
     try: m = json.loads(raw.decode("utf-8")) if raw else {}
@@ -153,12 +158,12 @@ def post(kind, content=None, embeds=None, thread=None, once=False, until=0):
                 body.pop("thread_name"); continue
             # a 5xx is Discord failing part way: the post may still have landed
             LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}
-            print("discord", kind, e.code, msg); return False
+            _say(kind, e.code, msg); return False
         except Exception as e:
             LAST = {"status": "uncertain", "code": type(e).__name__}
             # nobody answered the door: it can't have arrived, so a deal may be sent again (job_deals)
             if isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror)): LAST["unsent"] = True
-            print("discord", kind, type(e).__name__)
+            _say(kind, type(e).__name__)
             if once: return False
             time.sleep(2)
     return False
@@ -1239,7 +1244,7 @@ DEAL_TRIES, TAB_LAG = 40, 120
 def job_deals(data_dir, summary_path, state_path):
     feed_path = os.path.join(os.path.dirname(state_path) or ".", "discord_dealfeed" + ("_" + WORLD.lower() if WORLD else "") + ".json")
     box_path = os.environ.get("DISCORD_OUTBOX") if WORLD else None
-    if hold.journal(feed_path, [state_path, box_path], back=True): print("deals: the last run's record had not been pushed, taken from the journal")
+    if hold.journal(feed_path, [state_path, box_path], back=True): print("deals: the record was taken from the journal")
     st = load(state_path, {})
     seen = st.get("deals_seen") or {}
     now = int(time.time())
@@ -1396,6 +1401,8 @@ def job_deals(data_dir, summary_path, state_path):
             e = {"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who}
             feed.append(e)
         e["start"], e["lid"] = when["start"], lid
+        if how in ("failed", "uncertain"): e["why"] = str(LAST.get("code") or "")[:40]
+        else: e.pop("why", None)
         if r.get("ask") and r["ask"] != r["p"]: e["ask"] = r["ask"]      # p is the price each here; the hold goes by the price asked
         if how == "delivered": e["sent"] = int(time.time())
         elif how == "uncertain": e["maybe"] = int(time.time())

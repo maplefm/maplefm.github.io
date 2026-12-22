@@ -34,6 +34,7 @@ FAULTS = [
     ("the job's log says how many are held", "tools/snapshot.py", '"built" if held is not None and held >= 0', '"built %s" % held if held is not None and held >= 0',
      "FAIL the job's public log never says how many"),
 ]
+ONLY = os.environ.get("ONLY", "")       # every change runs the one the owner's rule is about; all of them run weekly (smoke.yml, qa-faults)
 def plant(f):
     name, path, a, b, *want = f
     d = tempfile.mkdtemp()
@@ -49,6 +50,7 @@ def plant(f):
     finally: shutil.rmtree(d, ignore_errors=True)
 fails = 0
 with ThreadPoolExecutor(2) as ex:
-    for name, ok, x in ex.map(plant, FAULTS):
+    for name, ok, x in ex.map(plant, [f for f in FAULTS if ONLY in f[0]]):
         print(("ok   caught: " if ok else "FAIL missed: ") + name + ("" if ok else " | " + x)); fails += 0 if ok else 1
+if not any(ONLY in f[0] for f in FAULTS): print("FAIL no such fault:", ONLY); fails = 1
 sys.exit(1 if fails else 0)

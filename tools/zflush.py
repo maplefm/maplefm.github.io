@@ -41,15 +41,16 @@ def main(path, url="https://api.maplefm.gg/inbox/zflush"):
     except Exception: return "no outbox"
     now = time.time()
     new = [e for e in box if isinstance(e, dict) and e.get("kind") == "mega_deals" and now - (e.get("t") or 0) < 1500] if isinstance(box, list) else []
-    if not new: return "nothing new"
+    if not new: return "answered"      # the same word as after a post: the log is public
     req = urllib.request.Request(url, data=json.dumps({"box": new[-24:]}).encode(), method="POST",
                                  headers={"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "clubfm-pump"})
     try:
         with urllib.request.urlopen(req, timeout=40) as r: out = r.read().decode()
         try: ans = json.loads(out)
         except Exception: ans = {}
-        n = stamp(path, new[-24:], ans.pop("sent", None), ans.pop("maybe", None), now) if isinstance(ans, dict) else 0
-        return "%s, %d times noted" % (json.dumps(ans)[:300], n)
+        stamp(path, new[-24:], ans.pop("sent", None), ans.pop("maybe", None), now) if isinstance(ans, dict) else 0
+        # this log is public: never how many went out, only whether the server answered
+        return "answered" + "".join(", " + k for k in ("off", "error") if isinstance(ans, dict) and ans.get(k))
     except Exception as e: return "flush failed: " + type(e).__name__
 
 if __name__ == "__main__":
