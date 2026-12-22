@@ -78,7 +78,9 @@ const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/((\?[^#]*)?$|assets\/[
 });
 async function open(ctx, world) {
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  await p.goto("https://maplefm.gg/" + (world === "Zenith" ? "?w=zenith" : ""), { waitUntil: "load" });
+  // equipment opens the B1 card by default since PR 1037 (Dec 22 2026); these surfaces are read from the card before it
+  // (?equip=cur), and B1's own prices are checked by tests/equip-b1.cjs
+  await p.goto("https://maplefm.gg/" + (world === "Zenith" ? "?w=zenith&equip=cur" : "?equip=cur"), { waitUntil: "load" });
   const need = world === "Zenith" ? "Firewood" : "Work Gloves";
   await p.waitForFunction((n) => window.fmD && window.fmD() && window.fmD().byName && window.fmD().byName[n] && !window.fmD().preview, need, { timeout: 90000 });
   return { p, errs };

@@ -16,13 +16,15 @@
 // answered 404 and counted: misses() lists them, and a test can refuse to pass with any.
 const fs = require("fs"), path = require("path"), zlib = require("zlib"), crypto = require("crypto");
 const ROOT = path.join(__dirname, "fixtures");
-const DATA = /^https:\/\/(raw\.githubusercontent\.com\/maplefm\/maplefm\.github\.io\/live\/data\/|maplefm\.gg\/(data\/|i\/missing\.json|download\/version\.json)|api\.maplefm\.gg\/)/;
+const DATA = /^https:\/\/(raw\.githubusercontent\.com\/maplefm\/maplefm\.github\.io\/live\/data\/|maplefm\.gg\/(data\/|assets\/equip-(b1|roll)\.|i\/missing\.json|download\/version\.json)|api\.maplefm\.gg\/)/;
 const BUSTERS = ["t", "x", "v", "_", "d", "h", "cb", "since", "after"];   // cache-busting and clock-derived parameters: not part of what was asked for
 const REPLAY = process.env.FIXTURE || "", RECORD = process.env.FIXTURE_RECORD || "", PACK = REPLAY || RECORD;
 const missed = [];
 // data/ files that are part of the site itself (shipped in this repository, not recorded market data). The equipment card
 // (assets/equip-view.js, PR 969) loads the registry from here; without this a pack made before it could not answer.
-const SITE_FILES = ["data/equip-registry.json"];
+// files the site serves from this checkout (newer than any recorded pack): the B1 equipment card and what it reads
+const SITE_FILES = ["data/equip-registry.json", "data/equip-rolls.public.json", "assets/equip-b1.js", "assets/equip-b1.css", "assets/equip-roll.js"];
+const SITE_TYPE = { json: "application/json", js: "text/javascript", css: "text/css" };
 // data files the page started reading after a pack was recorded. Replaying a pack made before that day, the faithful answer
 // is the one the live site gave then: the file did not exist (404), which the page must handle. Not counted as a miss.
 // A pack recorded on or after that day must hold the file (tests/record-pack.cjs records it), or the miss fails loudly.
@@ -87,7 +89,7 @@ async function use(ctx, opts) {
       if (opts.override && opts.override[k]) { const had = ix.entries[k], o = opts.override[k](had && had.bytes ? body(ix, had).toString() : null, ix); return r.fulfill({ status: 200, contentType: "application/json", body: typeof o === "string" ? o : JSON.stringify(o), headers: { "access-control-allow-origin": req.headers().origin || "https://maplefm.gg", "access-control-allow-credentials": "true", "cache-control": "no-store" } }); }
       // site files that live under data/ in this checkout (not market data): served from the checkout, like the page itself
       const own = SITE_FILES.find((f) => new URL(req.url()).host === "maplefm.gg" && new URL(req.url()).pathname === "/" + f);
-      if (own && fs.existsSync(path.join(__dirname, "..", own))) return r.fulfill({ status: 200, contentType: "application/json", body: fs.readFileSync(path.join(__dirname, "..", own)) });
+      if (own && fs.existsSync(path.join(__dirname, "..", own))) return r.fulfill({ status: 200, contentType: SITE_TYPE[own.split(".").pop()] || "application/octet-stream", body: fs.readFileSync(path.join(__dirname, "..", own)) });
       const e = ix.entries[k];
       const cors = { "access-control-allow-origin": req.headers().origin || "https://maplefm.gg", "access-control-allow-credentials": "true", "cache-control": "no-store" };
       if (!e && LATER[k] && ix.at < LATER[k]) return r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"not yet on the site when the pack was recorded"}', headers: cors });

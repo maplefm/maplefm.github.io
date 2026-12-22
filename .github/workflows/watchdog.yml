@@ -14,6 +14,8 @@ jobs:
   check:
     runs-on: ubuntu-24.04   # Playwright WebKit (the iPhone check) has no build for 26.04 yet
     timeout-minutes: 14
+    env:
+      ACCOUNTS_BACKUP_ON: "1"   # the accounts backup Worker is live (worker-backup/). "0" stops the check, not the backup
     steps:
       - uses: actions/checkout@v4
         with:
@@ -101,6 +103,27 @@ jobs:
         with:
           path: ~/webkit-debs
           key: webkit-debs-noble-pw1.56.0-${{ steps.month.outputs.month }}-${{ github.run_id }}
+      # The accounts backup (tools/backupwatch.py). On since the first copy, Dec 22 2026. The pump's key reaches this
+      # one step only, and with it only the names of the backup's files can be listed.
+      - name: Accounts backup
+        if: ${{ always() && env.ACCOUNTS_BACKUP_ON == '1' }}
+        continue-on-error: true
+        env:
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+        run: |
+          rm -f /tmp/accounts_backup.json
+          git fetch -q origin main && git show FETCH_HEAD:tools/backupwatch.py > /tmp/backupwatch.py
+          python3 /tmp/backupwatch.py /tmp/accounts_backup.json
+      # The private archive and the token that saves it (tools/archivewatch.py). The token reaches this one step only.
+      - name: Private archive
+        if: always()
+        continue-on-error: true
+        env:
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: |
+          rm -f /tmp/private_archive.json
+          git fetch -q origin main && git show FETCH_HEAD:tools/archivewatch.py > /tmp/archivewatch.py
+          python3 /tmp/archivewatch.py /tmp/private_archive.json
       - name: Check and repair
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -121,3 +144,16 @@ jobs:
               for i in 1 2 3; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 5; done
             fi
           fi
+      # A monitor outside GitHub, Cloudflare and Discord hears what this run found (tools/heartbeat.py, Dec 22 2026). If this
+      # job stops running, that monitor e-mails the owner by itself. The published copy is read back: saved, and not older
+      # than a later run's.
+      - name: Outside monitor
+        if: always()
+        continue-on-error: true
+        env:
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
+        run: |
+          rm -f /tmp/wd_published.json
+          git fetch -q origin main && git show FETCH_HEAD:tools/heartbeat.py > /tmp/heartbeat.py
+          git fetch -q origin live && git show FETCH_HEAD:data/watchdog.json > /tmp/wd_published.json
+          timeout 180 python3 /tmp/heartbeat.py watchdog data/watchdog.json /tmp/wd_published.json
