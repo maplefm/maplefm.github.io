@@ -54,7 +54,10 @@ rowsW.push(row("Lupin Doll", "SynOld", 55000, 8 * 86400, { so: true }));
 // worlds: the same item in both, priced apart
 for (let j = 0; j < 3; j++) { rowsW.push(row("Firewood", "SynFwW" + j, 3100, 3600 * (j + 2), { so: j > 0 })); rowsZ.push(row("Firewood", "SynFwZ" + j, 7300, 3600 * (j + 2), { so: j > 0, w: "Zenith" })); }
 const doc = (rows, w) => Object.assign({ at: new Date(NOW - 60e3).toISOString(), src: "watcher-shop", who: "Synthetic Watcher", inbox: "syn1", day: new Date(NOW).toISOString().slice(0, 10), rows }, w ? { world: w } : {});
-const sumW = { at: NOW - 120e3, world: "Windia", rows: [{ item: "Tablecloth", typ: 100000, kind: "sale", salesN: 4, basis: "all" }, { item: "Firewood", typ: 3100, kind: "sale", salesN: 2 }] };
+const sumW = { at: NOW - 120e3, world: "Windia", rows: [{ item: "Tablecloth", typ: 100000, kind: "sale", salesN: 4, basis: "all" }, { item: "Firewood", typ: 3100, kind: "sale", salesN: 2 },
+  // Work Gloves are priced too, as on the live site: since PR 1057 a fresh copy of an item the summary has no price for is
+  // held from visitors (hold.js rule 6), which hid every glove copy from the visitor. None of these copies is a deal.
+  { item: "Work Gloves", typ: 2000, kind: "sale", salesN: 12, hl: [] }] };
 const sumZ = { at: NOW - 120e3, world: "Zenith", rows: [{ item: "Firewood", typ: 7300, kind: "sale", salesN: 2 }] };
 
 // ---------------------------------------------------------------- independent expectations
