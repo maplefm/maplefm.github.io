@@ -95,7 +95,8 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   const crops = await p2.evaluate(() => [...document.querySelectorAll("#picks img, #rows img")].filter((im) => /^data:|\/shard|crop/.test(im.getAttribute("src") || "")).map((im) => (im.closest("[data-item]") || {}).dataset ? im.closest("[data-item]").dataset.item : "?"));
   // Stage 5: "known" means the game data has an icon for it. An item listed in /i/missing.json has no icon anywhere (the
   // seven Dec 9 patch items, for now), and a crop is the picture it is meant to show; it is drawn as a marked full tile.
-  let why = ""; const noicon = await p2.evaluate(async (u) => { try { const [db, miss] = await Promise.all([fetch(u).then((r) => r.json()), fetch("/i/missing.json").then((r) => r.json())]);
+  let why = ""; const noicon = await p2.evaluate(async (u) => { try { const read = (x) => fetch(x).then(async (r) => { const t = await r.text(); try { return JSON.parse(t); } catch (e) { throw new Error(r.status + " " + r.headers.get("content-type") + " from " + r.url + ": " + t.slice(0, 160).replace(/\s+/g, " ")); } });   // a wrong answer names itself
+    const [db, miss] = await Promise.all([read(u), read("/i/missing.json")]);
     const m = new Set((Array.isArray(miss) ? miss : Object.keys(miss)).map(String)), out = {}; db.items.forEach((r) => { if (m.has(String(r[1]))) out[r[0]] = 1; }); return { out, files: performance.getEntriesByType("resource").length }; } catch (e) { return { why: String(e) }; } }, listUrl).then((r) => { why = (r.why || r.files + " files loaded") + " | " + listUrl; return r.out || null; });
   ok("slow item list: the list of items with no icon anywhere could be read", !!noicon, why);
   const wrong = crops.filter((n) => !(noicon || {})[n]);
