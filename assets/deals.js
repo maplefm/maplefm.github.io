@@ -244,7 +244,7 @@
     // one line: how many can be bought now, the way to the rest, and the filters that are on
     var hid = V.rows.length - R.on.length - R.off.length, C = chips(V), inf = V.info; inf.textContent = "";
     if (V.rows.length) {
-      inf.appendChild(E("span", "dl-n", R.on.length + " available now")); inf.appendChild(E("span", "dl-fw", "Est. profit " + feeWord()));
+      inf.appendChild(E("span", "dl-n", R.on.length + (R.on.length === 1 ? " deal" : " deals") + " available now")); inf.appendChild(E("span", "dl-fw", "Est. profit " + feeWord()));
       if (R.off.length) { var sh = btn("dl-all", S.all ? "Hide older and sold" : "Show " + R.off.length + " older or sold", function () { S.all = !S.all; keep(V); redo(V); V.info.querySelector(".dl-all").focus({ preventScroll: true }); }); sh.setAttribute("aria-pressed", S.all); inf.appendChild(sh); }
     }
     C.forEach(function (c) { var b = btn("dl-chip", c[0] + " \u2715", function () { c[1](); keep(V); redo(V); V.fb.focus({ preventScroll: true }); }); b.setAttribute("aria-label", "Remove filter: " + c[0]); inf.appendChild(b); });

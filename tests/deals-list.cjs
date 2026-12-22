@@ -114,6 +114,13 @@ async function qualifier(b) {
       const cut = [...document.querySelectorAll("#deal-rows .dl-s0")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).length; return { n, bad: bad.slice(0, 3), cut, wide: document.documentElement.scrollWidth > innerWidth }; });
     ok(s, "before fees beside every profit at " + w + " px" + (fs > 16 ? ", text twice as large" : ""), z.n > 5 && !z.bad.length && !z.cut && !z.wide, z); await p.context().close(); }
 }
+// one view is no choice: without Mega Deals a phone shows no tab row, a member has both, and a member's next visit has them from the start
+async function tabs(b, s) {
+  const see = (p) => p.evaluate(() => { const t = document.querySelector(".tabs"); return [t.offsetHeight > 0, [...t.querySelectorAll("button")].filter((e) => e.offsetParent).map((e) => e.textContent).join()]; });
+  const p = await open(b, s, { member: false }); await (s === "desk" ? p.locator('.sn-links [data-nb="deals"]').click() : p.locator('.nb [data-nb="deals"]').tap()); await p.waitForSelector("#deal-rows tr[data-item]"); let v = await see(p); ok(s, "signed out: no row for a lone tab on phones", s === "desk" ? v[1] === "Best deals" : !v[0], v); await p.context().close();
+  const q = await open(b, s); await go(q, s); v = await see(q); ok(s, "a member has both views", v[0] && v[1] === "Best deals,Mega Deals", v);
+  await q.context().route(/^https:\/\/api\.maplefm\.gg\/me$/, () => new Promise(() => {})); await q.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); ok(s, "a member's next visit keeps the row before the account answers", await q.evaluate(() => !document.documentElement.classList.contains("onetab"))); await q.context().close();
+}
 async function kinds(b, s) {
   const p = await open(b, s), press = async (l) => { await (s === "desk" ? l.click() : l.tap()); await p.waitForTimeout(400); }, on = s === "desk" ? ".sn-links" : ".nb";
   await go(p, s, "best"); const all = (await list(p, "best")).rows.length; await press(p.locator(on + ' [data-nb="prices"]')); await press(p.locator('#chips .cchip[aria-label^="Scrolls"]')); await press(p.locator(on + ' [data-nb="deals"]'));
@@ -211,7 +218,7 @@ async function states(b, s) {
   await c.close();
 }
 (async () => {
-  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, kinds, searchKeys, honest, visitor, early, states, many, evidence].concat(s === "desk" ? [keys] : s === "phone" ? [qualifier] : []).map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
+  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, kinds, searchKeys, honest, visitor, early, states, many, evidence, tabs].concat(s === "desk" ? [keys] : s === "phone" ? [qualifier] : []).map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
   // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /deals-list/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
