@@ -1,4 +1,7 @@
 import { worldChannel, worldIds, channelWorld, memberWorlds } from "./worlds.js";
+import { sendKept, tally } from "./outbox.js";
+import { switches } from "./messages.js";
+import { shopSync } from "./shoppost.js";
 // ---------------------------------------------------------------- the player market
 // Signed-in members list their own items for mesos. Listings live in D1 (env.INBOX_DB), never in the price data:
 // the board's prices come only from shops seen in game, so a fake or silly listing can't move them.
@@ -93,7 +96,7 @@ async function ensure(env) {
     env.INBOX_DB.prepare(`CREATE TABLE IF NOT EXISTS market_reports (id TEXT PRIMARY KEY, listing_id TEXT, reporter_id TEXT, why TEXT, created INTEGER)`),
   ]);
   // columns added after launch; adding one that's already there just fails quietly
-  for (const c of ["confirmed INTEGER", "seen_at INTEGER", "seen_price INTEGER", "deal_sent INTEGER", "sold_at INTEGER", "detail TEXT", "shot INTEGER", "world TEXT"])
+  for (const c of ["confirmed INTEGER", "seen_at INTEGER", "seen_price INTEGER", "deal_sent INTEGER", "sold_at INTEGER", "detail TEXT", "shot INTEGER", "world TEXT", "shop INTEGER"])
     await env.INBOX_DB.prepare("ALTER TABLE market_listings ADD COLUMN " + c).run().catch(() => {});
   READY = true;
 }
@@ -273,7 +276,7 @@ async function create(env, me, b, ctx) {
   await run(env, `INSERT INTO market_listings (id, seller_id, seller_name, seller_avatar, ign, item, qty, price, stats, note, created, updated, expires, status, source, detail, world)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, l.id, l.seller_id, l.seller_name, l.seller_avatar, l.ign, l.item, l.qty, l.price, l.stats, l.note, l.created, l.updated, l.expires, l.status, l.source, l.detail, l.world);
   if (b.shot) await shotSave(env, l, b.shot);
-  const th = await threadOpen(env, l).catch((e) => ({ err: String(e.message || e) }));
+  const th = (await queued(env)) ? { err: "queued" } : await threadOpen(env, l).catch((e) => ({ err: String(e.message || e) }));
   if (th && th.id) { await run(env, "UPDATE market_listings SET thread_id = ?, title = ? WHERE id = ?", th.id, th.name || "", id); l.thread_id = th.id; }
   else if (th && th.err) await run(env, "UPDATE market_listings SET dsc_err = ? WHERE id = ?", th.err.slice(0, 200), id);
   return j({ ok: true, listing: pub(l) });
@@ -291,7 +294,8 @@ async function edit(env, l, b, ctx) {
     await run(env, "UPDATE market_listings SET world = ?, updated = ?, deal_sent = NULL WHERE id = ?", f.world, now(), l.id);
     if (l.thread_id && l.source === "site") await safe(threadClose(env, l, "Moved to " + f.world + "'s market."));
     l.world = f.world; l.thread_id = null;
-    const th = await threadOpen(env, l).catch((e) => ({ err: String(e.message || e) }));
+    if (l.shop) { l.shop = 0; await run(env, "UPDATE market_listings SET shop = 0 WHERE id = ?", l.id); }
+    const th = (await queued(env)) ? { err: "queued" } : await threadOpen(env, l).catch((e) => ({ err: String(e.message || e) }));
     await run(env, "UPDATE market_listings SET thread_id = ?, title = ?, dsc_err = ? WHERE id = ?", th && th.id || null, th && th.name || "", th && th.err ? th.err.slice(0, 200) : null, l.id);
     if (th && th.id) l.thread_id = th.id;
     if (!keys.length) return j({ ok: true, listing: pub(l), moved: was + " to " + f.world });
@@ -327,8 +331,9 @@ async function close(env, l, act, me, owner) {
     Object.assign(l, { status: "active", expires: t + LIFE, updated: t });
     if (was !== "active") {
       if (l.source === "site" && (!l.thread_id || was !== "active")) {
-        const th = await threadOpen(env, l).catch(() => null);
-        if (th && th.id) await run(env, "UPDATE market_listings SET thread_id = ?, title = ? WHERE id = ?", th.id, th.name || "", l.id);
+        const th = (await queued(env)) ? { err: "queued" } : await threadOpen(env, l).catch((e) => ({ err: String(e.message || e) }));
+        if (th && th.id) await run(env, "UPDATE market_listings SET thread_id = ?, title = ?, dsc_err = NULL, shop = 0 WHERE id = ?", th.id, th.name || "", l.id);
+        else await run(env, "UPDATE market_listings SET thread_id = NULL, dsc_err = ?, shop = 0 WHERE id = ?", th.err.slice(0, 200), l.id);
       }
     }
     return j({ ok: true, listing: pub(l) });
@@ -371,7 +376,7 @@ async function buy(env, me, l, b) {
   if (!r.meta || !r.meta.changes) return j({ error: "Someone else got to it first." }, 409);
   const sent = await dm(env, l.seller_id, "<@" + me.id + "> (in game: **" + ign + "**) wants to **buy it now**: " + label(l) + " for " + meso(l.price) + (l.qty > 1 ? " each" : "") +
     ".\nMessage them on Discord to set up the trade. When it's done, mark it sold: " + listingUrl(l.id)).catch(() => false);
-  await safe(threadSay(env, l, "A buyer used Buy it now. The seller has been messaged."));
+  await safe(threadSay(env, l, "A buyer used Buy it now. " + (sent ? "The seller has been messaged." : "The seller couldn't be messaged yet, so if this is yours, open it on maplefm.gg: " + listingUrl(l.id))));
   return j({ ok: true, dm: !!sent, seller: { id: l.seller_id, name: l.seller_name, ign: l.ign }, thread: l.thread_id ? "https://discord.com/channels/" + GUILD + "/" + l.thread_id : "" });
 }
 
@@ -519,6 +524,12 @@ async function forumTags(env, item, sold, forum) {
   const t = F.tags.find((x) => x.name.toLowerCase() === want.toLowerCase()) || F.tags.find((x) => /^etc/i.test(x.name)) || F.tags.find((x) => !/sold/i.test(x.name));
   return t ? [t.id] : [];
 }
+// with group_selling on, a listing's post is made by the 5-minute run, which puts a batch in one post (shoppost.js)
+const queued = async (env) => (await switches(env).catch(() => ({}))).group_selling === true;
+async function call(env, path, method, body) {
+  const x = await fetch(api(env) + path, { method, headers: H(env), body: JSON.stringify(body) }).catch(() => null);
+  return x ? { ok: x.ok, code: x.status, j: await x.json().catch(() => ({})) } : { ok: false, code: 0, j: {} };
+}
 async function threadOpen(env, l) {
   if (!env.DISCORD_BOT_TOKEN) return null;
   // each world's listings in its own world's selling forum, by id (both forums are named "selling")
@@ -531,7 +542,7 @@ async function threadOpen(env, l) {
   return { id: d.id, name: d.name };
 }
 async function threadEdit(env, l, note) {
-  if (!env.DISCORD_BOT_TOKEN || !l.thread_id) return;
+  if (!env.DISCORD_BOT_TOKEN || !l.thread_id || l.shop) return;      // a grouped post is rewritten by the next run
   if (l.source === "site") {
     // the bot wrote the post, so it can rewrite it
     await fetch(api(env) + "/channels/" + l.thread_id, { method: "PATCH", headers: H(env), body: JSON.stringify({ name: title(l) }) });
@@ -541,22 +552,48 @@ async function threadEdit(env, l, note) {
   await threadSay(env, l, note);
 }
 async function threadSay(env, l, msg) {
-  if (!env.DISCORD_BOT_TOKEN || !l.thread_id || !msg) return;
+  if (!env.DISCORD_BOT_TOKEN || !l.thread_id || !msg || l.shop) return;
   await fetch(api(env) + "/channels/" + l.thread_id + "/messages", { method: "POST", headers: H(env), body: JSON.stringify({ content: msg, allowed_mentions: { parse: [] } }) });
 }
 async function threadClose(env, l, msg) {
-  if (!env.DISCORD_BOT_TOKEN || !l.thread_id) return;
-  await threadSay(env, l, msg);
-  // a sale gets the Sold tag first: tags can't change once the post is archived
-  if (/^Sold/.test(msg)) await fetch(api(env) + "/channels/" + l.thread_id, { method: "PATCH", headers: H(env), body: JSON.stringify({ applied_tags: await forumTags(env, l.item, true, await sellForum(env, worldOf(l))) }) });
-  await fetch(api(env) + "/channels/" + l.thread_id, { method: "PATCH", headers: H(env), body: JSON.stringify(l.source === "site" ? { archived: true, locked: true } : { archived: true }) });
+  if (!env.DISCORD_BOT_TOKEN || !l.thread_id || l.shop) return;
+  await threadSay(env, l, msg).catch(() => {});
+  if (!(await threadShut(env, l, /^Sold/.test(msg)))) await run(env, "UPDATE market_listings SET dsc_err = ? WHERE id = ?", /^Sold/.test(msg) ? "close sold" : "close", l.id);
 }
+// false when Discord wouldn't close it. The listing remembers, and marketSync tries again: a sold item's post used to
+// stay open when one call failed.
+async function threadShut(env, l, sold) {
+  // a sale gets the Sold tag first: tags can't change once the post is archived
+  if (sold) await call(env, "/channels/" + l.thread_id, "PATCH", { applied_tags: await forumTags(env, l.item, true, await sellForum(env, worldOf(l))) });
+  const x = await call(env, "/channels/" + l.thread_id, "PATCH", l.source === "site" ? { archived: true, locked: true } : { archived: true });
+  await tally(env, "market post closed", x.ok ? "sent" : x.code === 404 ? "gone" : "refused");
+  return x.ok || x.code === 404;
+}
+// posts that Discord refused to open or close, tried again; and the grouped posts
+async function postsAgain(env) {
+  const t = now(), out = {};
+  for (const l of await all(env, "SELECT * FROM market_listings WHERE dsc_err IN ('close', 'close sold') AND updated > ? LIMIT 3", t - DAY)) if (await threadShut(env, l, l.dsc_err === "close sold")) await run(env, "UPDATE market_listings SET dsc_err = NULL WHERE id = ?", l.id);
+  // "forum post <status>": Discord said no, so nothing is up. Four tries, at every run
+  for (const l of await all(env, "SELECT * FROM market_listings WHERE source = 'site' AND status = 'active' AND thread_id IS NULL AND (dsc_err LIKE 'forum post 4%' OR dsc_err LIKE '%| forum post 4%') AND updated > ? LIMIT 3", t - DAY)) {
+    const n = Number((/^(\d)\|/.exec(l.dsc_err) || [])[1]) || 1; if (n >= 4) continue;
+    await openAlone(env, l, n + 1);
+  }
+  if (await queued(env)) out.shops = await shopSync(env, { one, all, run, call: (p, m, b) => call(env, p, m, b), forum: (w) => sellForum(env, w), tags: (i, sold, forum) => forumTags(env, i, sold, forum), single: (l) => openAlone(env, l) },
+    { shown, meso, url: listingUrl, world: worldOf, sellerUrl: (l) => SITE_URL + "/market.html?w=" + worldOf(l).toLowerCase() });
+  // switched off with some still waiting: they get a post each, as before
+  else for (const l of await all(env, "SELECT * FROM market_listings WHERE source = 'site' AND status = 'active' AND thread_id IS NULL AND dsc_err = 'queued' LIMIT 5")) await openAlone(env, l);
+  return out;
+}
+async function openAlone(env, l, tries) {
+  const th = await threadOpen(env, l).catch((e) => ({ err: String(e.message || e) })), ok = !!(th && th.id);
+  await run(env, "UPDATE market_listings SET thread_id = ?, title = ?, dsc_err = ? WHERE id = ?", ok ? th.id : null, (th && th.name) || "", ok ? null : (tries ? tries + "| " : "") + String((th && th.err) || "no answer").slice(0, 200), l.id);
+  await tally(env, "market post", ok ? "sent" : "refused");
+  return ok;
+}
+// true only when Discord took it. Kept and tried again for a day when Discord is busy (outbox.js).
 async function dm(env, id, content) {
   if (!env.DISCORD_BOT_TOKEN || !id) return false;
-  const c = await (await fetch(api(env) + "/users/@me/channels", { method: "POST", headers: H(env), body: JSON.stringify({ recipient_id: String(id) }) })).json().catch(() => null);
-  if (!c || !c.id) return false;
-  const r = await fetch(api(env) + "/channels/" + c.id + "/messages", { method: "POST", headers: H(env), body: JSON.stringify({ content, allowed_mentions: { users: [String(id)] } }) });
-  return r.ok;
+  return (await sendKept(env, id, { content, allowed_mentions: { users: [String(id)] } }, "market|" + id + "|" + content, "market")) === "sent";
 }
 
 // ---------------------------------------------------------------- posts made straight in #selling
@@ -640,6 +677,7 @@ export async function marketSync(env, ctx) {
     await run(env, "UPDATE market_offers SET status = 'closed' WHERE listing_id = ? AND status = 'open'", k.id);
     out.closed++;
   }
+  Object.assign(out, await postsAgain(env).catch((e) => ({ posts: "error " + (e && e.message || e) })));
   out.deals = await dealAlerts(env, ctx).catch((e) => "error " + (e && e.message || e));
   await env.ACCOUNTS.put("mk:sync", JSON.stringify({ at: now(), out })).catch(() => {});
   return out;
@@ -688,10 +726,11 @@ export async function dealAlerts(env, ctx) {
     // equips go by their busiest grade (usually Clean), the price the item card shows, not one number mixing grades
     const ref = r ? ladTop(r) || r.typ : 0;
     const isDeal = r && ref && !l.stats && l.price <= ref * DEAL_CUT;
-    await run(env, "UPDATE market_listings SET deal_sent = ? WHERE id = ?", isDeal ? 1 : 0, l.id);
+    if (!isDeal) await run(env, "UPDATE market_listings SET deal_sent = 0 WHERE id = ?", l.id);
     if (isDeal) deals.push(Object.assign({}, l, { typ: ref, off: 1 - l.price / ref }));
   }
   if (!deals.length) return 0;
+  let posted = 0;
   // each world's mega-deals by id once the worlds setup ran (both are named "mega-deals"); Windia's by name until then
   const chFor = {};
   for (const w of WORLDS) {
@@ -704,7 +743,11 @@ export async function dealAlerts(env, ctx) {
       description: "**" + meso(d.price) + "**" + (d.qty > 1 ? " each" : "") + " · " + Math.round(d.off * 100) + "% under " + worldOf(d) + "'s typical " + meso(d.typ) +
         "\nListed on maplefm.gg by " + (d.ign || d.seller_name || "a member") + ". Buy it now or make an offer there; the seller gets a DM.",
       footer: { text: "Member listings never change the board's prices" } };
-    if (ch) await safe(chPost(env, ch, shown(d.item) + " · " + meso(d.price) + " (member listing)", { embeds: [emb] }));
+    // marked once Discord took it or gave no clear answer; busy (429) or no channel yet, the next run tries again
+    const x = ch ? await chPost(env, ch, shown(d.item) + " · " + meso(d.price) + " (member listing)", { embeds: [emb] }).catch(() => ({ status: 0 })) : { status: 429 };
+    if (x.status !== 429) await run(env, "UPDATE market_listings SET deal_sent = ? WHERE id = ?", x.ok ? 1 : x.status && x.status < 500 ? 3 : 2, d.id);
+    if (ch) await tally(env, "member deal " + worldOf(d), x.ok ? "sent" : x.status && x.status < 500 ? "refused" : "unclear");
+    if (x.ok) posted++;
   }
   const ch = chFor.Windia;
   // everyone who stars one of these items on the board, except the seller
@@ -728,7 +771,7 @@ export async function dealAlerts(env, ctx) {
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
-  return { posted: deals.length, dms, channel: ch ? "ok" : "not found" };
+  return { posted, dms, channel: ch ? "ok" : "not found" };
 }
 
 // ---------------------------------------------------------------- shops, as the scanners saw them

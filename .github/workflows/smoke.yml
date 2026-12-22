@@ -262,6 +262,8 @@ jobs:
       # Dec 22: one rule for what counts as a deal and when it goes public, on the Worker's routes and in the pump's files
       - name: "Members' head start: no public route or file shows a deal before its time (both worlds, planted faults)"
         run: node tests/hold-core.mjs && python3 tests/public-counts.py && node --experimental-sqlite tests/hold-shared.mjs && python3 tests/deal-delivery.py && ONLY="no longer looks like one" python3 tests/held-public-faults.py
+      - name: Discord messages (what counts as delivered, the grouped deals, market close, alerts, thank-yous and selling posts, all switched off on main; notes for players are fit to post)
+        run: python3 tests/discord-new.py && node --experimental-sqlite tests/dm.mjs && node --experimental-sqlite tests/discord-new.mjs && node --experimental-sqlite tests/kofi-access.mjs && python3 tools/sitenotes.py
       # Dec 10: the owner's admin page. Every admin route is tried signed out, as another account, as a username squatter
       # and with forged and expired sign-ins; none may answer
       - name: Admin routes are owner only

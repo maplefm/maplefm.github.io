@@ -21,9 +21,13 @@ import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memb
 import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW, etDay } from "./fast.js";
-import { dmSend } from "./dm.js";
 import { holdTable, holdDeals, holdPosts, heldUntil, isHeld, itemOf, markHeld, mayHold } from "./hold.js";
 import { shownName } from "./names.js";
+import { dmSend } from "./dm.js";
+import { sendKept, linkNote, flushKept, tally, tallies } from "./outbox.js";
+import { feedCheck } from "./feedcheck.js";
+import { switches, alertFor, alertEmbeds, urgentChecks, laterChecks, morningReport, morningMore, streamerNote, thanksText, ownerLines } from "./messages.js";
+import { accessReport, accessLine, toEnd, nameState, nameButtons, nameAsk, nameAnswer, notNamed, MEGA_TIER } from "./kofi.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
 import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId, channelByName, chPost } from "./market.js";
@@ -42,16 +46,18 @@ export default {
     ctx.waitUntil(notifyWatchers(env).catch((e) => env.ACCOUNTS.put("dm:err", String(e && e.stack || e).slice(0, 300))));
     ctx.waitUntil(surpriseDMs(env).catch((e) => env.ACCOUNTS.put("sdm:err", String(e && e.stack || e).slice(0, 300))));
     ctx.waitUntil(watchdogAlert(env).catch(() => {}));
+    ctx.waitUntil(flushKept(env).catch((e) => env.ACCOUNTS.put("dmwait:err", String(e && e.stack || e).slice(0, 300))));   // private messages Discord wouldn't take earlier
     ctx.waitUntil(dealFeedPublic(env).catch(() => {}));
     ctx.waitUntil(zenithOutbox(env).catch(() => {}));
     ctx.waitUntil(kofiRoleWatch(env).catch(() => {}));
+    ctx.waitUntil(streamerWeek(env).catch((e) => env.ACCOUNTS.put("streamer-week:err", String(e && e.stack || e).slice(0, 300), { expirationTtl: 30 * DAY })));
     ctx.waitUntil(earnCron(env, { summaryRows, etParts, dmAdmins: async (embeds) => ownerNote(env, "scanners", embeds) }).catch((e) => env.ACCOUNTS.put("earn:err", String(e && e.stack || e).slice(0, 500))));
     ctx.waitUntil(trafficPost(env).catch(() => {}));
     ctx.waitUntil(marketSync(env, mkCtx(env)).catch(() => {}));
     // the stat check no longer DMs on its own: its findings ride in the 8:30 AM morning summary (owner, Nov 29 2026)
     ctx.waitUntil(statReport(env, { dm: (m) => env.ACCOUNTS.put("morning:stat:" + etParts(Date.now()).day, String(m), { expirationTtl: 3 * DAY }).then(() => 1), acc: () => accuracyReport(env) }).catch(() => {}));
     ctx.waitUntil((async () => { const et = etParts(Date.now()); if ((et.hour === 8 && et.minute >= 30) || (et.hour > 8 && et.hour < 12)) await morningScore(env); })().catch((e) => env.ACCOUNTS.put("score:err", String(e && e.stack || e).slice(0, 500))));
-    if (!ev.cron || /^17 /.test(ev.cron)) { ctx.waitUntil(syncRoles(env)); ctx.waitUntil(syncWorldRoles(env, GUILD).then((r) => env.ACCOUNTS.put("worlds:sync", JSON.stringify(Object.assign({ at: now() }, r)))).catch((e) => env.ACCOUNTS.put("worlds:sync", JSON.stringify({ at: now(), error: String(e) })))); }
+    if (!ev.cron || /^17 /.test(ev.cron)) { ctx.waitUntil(syncRoles(env)); ctx.waitUntil(worldIds(env).then((w) => feedCheck(env, GUILD, w, now())).catch(() => {})); ctx.waitUntil(syncWorldRoles(env, GUILD).then((r) => env.ACCOUNTS.put("worlds:sync", JSON.stringify(Object.assign({ at: now() }, r)))).catch((e) => env.ACCOUNTS.put("worlds:sync", JSON.stringify({ at: now(), error: String(e) })))); }
   },
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -99,6 +105,10 @@ async function route(req, env, url) {
   if (p === "/admin/worlds/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await syncWorldRoles(env, GUILD), 200, { "Cache-Control": "no-store" }); }
   // the Zenith fast posting switch: off at once if Zenith's world labels go wrong again (the 5-minute path stays)
   if (p === "/admin/zfast" && (req.method === "GET" || req.method === "POST")) { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); if (req.method === "POST") { const on = url.searchParams.get("on") !== "0"; if (on) await env.ACCOUNTS.delete("zfast:off"); else await env.ACCOUNTS.put("zfast:off", JSON.stringify({ t: now(), by: me.id })); } return json(await zfastStatus(env), 200, { "Cache-Control": "no-store" }); }
+  // the same counts for the pump's own report on the new messages (tools/msgreport.py)
+  if (p === "/inbox/msgcounts" && req.method === "GET") { if (!(await pullOK(req, env))) return json({ error: "no" }, 403); return json({ counts: await tallies(env, 40) }, 200, { "Cache-Control": "no-store" }); }
+  // what the check of the automatic posts found, and how many messages of each kind Discord took, refused or left unclear
+  if (p === "/admin/feeds" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json({ check: await env.ACCOUNTS.get("feed:check", "json").catch(() => null), counts: await tallies(env, 40).catch(() => []) }, 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/worlds" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await worldIds(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketCheck(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/market/sync" && req.method === "POST") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await marketSync(env, mkCtx(env))); }
@@ -118,9 +128,10 @@ async function route(req, env, url) {
   if (p === "/data/card" && req.method === "GET") return dataCard(env, url);
   // Discord feed health for the watchdog: world channels set up, last world role sync, last feed post errors (no ids or secrets)
   if (p === "/data/feed-status" && req.method === "GET") {
-    const [ids, sync, df, zo] = await Promise.all(["worlds:ids", "worlds:sync", "dealfeed:err", "zout:err"].map((k) => env.ACCOUNTS.get(k, "json").catch(() => null)));
+    const [ids, sync, df, zo, fc] = await Promise.all(["worlds:ids", "worlds:sync", "dealfeed:err", "zout:err", "feed:check"].map((k) => env.ACCOUNTS.get(k, "json").catch(() => null)));
     const pick = (e) => e ? { t: e.t, status: e.status } : null;
-    return json({ worlds: !!(ids && ids.Windia && ids.Zenith && ids.Windia.feed && ids.Zenith.feed), sync: sync ? { at: sync.at, members: sync.members, changed: sync.changed, failed: sync.failed, error: sync.error ? String(sync.error).slice(0, 120) : undefined } : null, dealFeedErr: pick(df), zenithErr: pick(zo) }, 200, { "Cache-Control": "no-store" });
+    return json({ worlds: !!(ids && ids.Windia && ids.Zenith && ids.Windia.feed && ids.Zenith.feed), sync: sync ? { at: sync.at, members: sync.members, changed: sync.changed, failed: sync.failed, error: sync.error ? String(sync.error).slice(0, 120) : undefined } : null, dealFeedErr: pick(df), zenithErr: pick(zo),
+      posts: fc ? { at: fc.at, faults: (fc.faults || []).length, error: fc.error } : null }, 200, { "Cache-Control": "no-store" });
   }
   if (p === "/data/snap-status" && req.method === "GET") return json((await env.ACCOUNTS.get("snap:last" + snapWorld(url), "json")) || {}, 200, { "Cache-Control": "no-store" });
   if (p === "/snap" && req.method === "POST") return snapPut(req, env);
@@ -183,6 +194,7 @@ async function route(req, env, url) {
   if (p === "/admin/feed" || p === "/admin/feed/quiet") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return adminFeed(req, env, url); }
   if (p === "/admin/hub" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(ADMIN_HUB, 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin" && req.method === "GET") return admin(req, env);
+  if (p === "/admin/kofi" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await kofiAdmin(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/note" && req.method === "POST") return adminNote(req, env);
   if (p === "/admin/markcheck" && req.method === "POST") return markCheck(req, env);
   if (p === "/admin/channels" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await channelAccess(env), 200, { "Cache-Control": "no-store" }); }
@@ -456,8 +468,12 @@ async function publicLinks(env) {
 const KOFI_TIERS = ["beta tester", "fangblade", "tiger", "curryishott", "suuushi"];
 function tierLabel(t) { return t.replace(/\b\w/g, c => c.toUpperCase()).replace("Fangblade", "FangBlade").replace("Curryishott", "curryishott"); }
 async function publicSupporters(env) {
-  const out = [], seen = new Set();
+  const out = [], seen = new Set(), hidden = new Set(), named = {};
   if (env.DISCORD_BOT_TOKEN) {
+    // whoever pressed "Don't show my name" is nowhere in this list; shown is the name they said yes to for the market close
+    const said = await env.ACCOUNTS.list({ prefix: "kofi-name:" });
+    for (const k of said.keys) { const r = await env.ACCOUNTS.get(k.name, "json"); if (r && r.ok === false) hidden.add(k.name.slice(10)); }
+    if (said.keys.length) for (const x of await supporterNames(env)) if (x.name) named[x.id] = { shown: x.name, nk: x.nk };
     const roles = await (await fetch(DISCORD + "/guilds/" + GUILD + "/roles", { headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN }, cf: { cacheTtl: 600 } })).json().catch(() => []);
     const byId = {}; if (Array.isArray(roles)) for (const r of roles) byId[r.id] = r.name.toLowerCase();
     let cursor;
@@ -471,7 +487,8 @@ async function publicSupporters(env) {
         const lifetime = Number(a.kofiTotal || 0) >= KOFI_MEGA;
         if (!tier && !lifetime) continue;
         seen.add(a.id);
-        out.push({ ign: a.ign || "", name: a.name || "", tier: tier ? tierLabel(tier) : "", lifetime });
+        if (hidden.has(a.id)) continue;
+        out.push({ ign: a.ign || "", name: a.name || "", tier: tier ? tierLabel(tier) : "", lifetime, ...named[a.id] });
       }
       cursor = page.list_complete ? null : page.cursor;
     } while (cursor);
@@ -484,8 +501,8 @@ async function publicSupporters(env) {
         if (!m.user || m.user.bot || seen.has(m.user.id)) continue;
         const names = (m.roles || []).map(id => byId[id]).filter(Boolean);
         const tier = KOFI_TIERS.find(t => names.includes(t));
-        if (!tier) continue;
-        out.push({ ign: "", name: m.nick || m.user.global_name || m.user.username || "", tier: tierLabel(tier), lifetime: false });
+        if (!tier || hidden.has(m.user.id)) continue;
+        out.push({ ign: "", name: m.nick || m.user.global_name || m.user.username || "", tier: tierLabel(tier), lifetime: false, ...named[m.user.id] });
       }
       after = ms[ms.length - 1].user.id;
       if (ms.length < 1000) break;
@@ -2255,6 +2272,7 @@ async function interactions(req, env) {
   const it = JSON.parse(body);
   if (it.type === 1) return json({ type: 1 });
   if (it.type === 3 && it.data && /^fm(claim|usual):/.test(String(it.data.custom_id || ""))) return json(await earnInteraction(env, it));
+  if ((it.type === 3 || it.type === 5) && it.data && /^fmname:/.test(String(it.data.custom_id || ""))) return json(await kofiNamePress(env, it));
   if (it.type === 2 && it.data && it.data.name === "crew") return json(await crewCommand(env, it));
   const opt = ((it.data && it.data.options) || []).find((o) => o.name === "item");
   const q = opt ? String(opt.value || "") : "";
@@ -2427,7 +2445,8 @@ async function chatPrice(req, env, url) {
   chan = chan || req.headers.get("x-fossabot-channellogin") || "";
   if (!chan) { const ua = req.headers.get("User-Agent") || ""; chan = "via:" + (/mozilla/i.test(ua) ? "browser" : (/^[\w.-]+/.exec(ua) || ["unknown"])[0]); }
   // counted together with the answer: a write left running after the reply can be cut off before it lands
-  const [line] = await Promise.all([priceLine(env, String(url.searchParams.get("q") || "")), logHit(env, "!price", chan.toLowerCase().slice(0, 40), "", ip).catch(() => {})]);
+  const about = {}, [line] = await Promise.all([priceLine(env, String(url.searchParams.get("q") || ""), about), logHit(env, "!price", chan.toLowerCase().slice(0, 40), "", ip).catch(() => {})]);
+  await countAsked(env, about.item);
   return txt(line);
 }
 // "5 att wg", "work gloves +3 att": the roll comes off before the name is matched, and the answer points at the
@@ -2557,7 +2576,9 @@ function ladderGrade(r, sr, rawG) {
   }
   return null;
 }
-async function priceLine(env, raw) {
+// seen, when given, is told which item the answer is about
+async function priceLine(env, raw, seen) {
+  seen = seen || {};
   let q = String(raw || "");
   // the query arrives decoded already; decode again only when it still looks encoded ("work%20gloves")
   if (/%[0-9a-f]{2}/i.test(q) && !/%25/i.test(q) && !/\s/.test(q)) { try { q = decodeURIComponent(q); } catch (e) {} }
@@ -2599,6 +2620,7 @@ async function priceLine(env, raw) {
   q = sr.q;
   if (!sr.roll) hits = findRows(rows, q, ab);
   if (hits.length && sr.roll) {
+    seen.item = hits[0].item;
     // the item card's price ladder first, read the way the site's search reads it, so chat and the card agree
     const lg = ladderGrade(hits[0], sr, rawG);
     if (lg) {
@@ -2628,12 +2650,14 @@ async function priceLine(env, raw) {
   // a real item nobody has sold lately ("ilbi", "zakum helm"): say so, instead of answering with a different item
   const known = await knownItem(env, expandQuery(q, ab));
   if (known && (!hits.length || hits[0].item.toLowerCase() !== known.toLowerCase())) {
+    seen.item = known;
     return shown(known) + ": no sales caught in the last few days, so no price yet. Star it on maplefm.gg to get told when one shows up.";
   }
   // asked for a scroll, don't answer with a robe
   if (hits.length && /\bscr(oll)?s?\b/i.test(q) && !/scroll/i.test(hits[0].item)) return "No recent listings for " + q + ". Try the full name, like gloves attack scroll 60, or check maplefm.gg";
   if (!hits.length) return "No recent listings for " + q + ". Check maplefm.gg";
   const r = hits[0], bits = [shown(r.item) + ":"];
+  seen.item = r.item;
   // equips answer with their price ladder (the grades on the item card), busiest stat first, so a chat doesn't get one
   // number that mixes clean and scrolled copies
   const lad = Array.isArray(r.lad) && Array.isArray(r.lad[0]) && Array.isArray(r.lad[0][1]) ? r.lad[0][1].filter((g) => g[1] === "sold" || g[1] === "asking") : [];
@@ -2724,6 +2748,43 @@ async function tbSubscribe(env, origin, broadcasterId, botId) {
   if (r.status === 409) return { ok: true, id: "existing" };
   return { ok: false, why: (r.j && r.j.message) || String(r.status) };
 }
+// How often stream chats asked about each item, one number per item and Eastern day. Never who asked or in which channel
+// (owner, Dec 22 2026: "Keep individual streamer information private"). A count that can't be written never stops an answer.
+let ASKED_READY = false;
+async function countAsked(env, item) {
+  if (!item || !env.INBOX_DB) return;
+  try {
+    if (!ASKED_READY) { await env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS asked (day TEXT NOT NULL, item TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, item))").run(); ASKED_READY = true; }
+    await env.INBOX_DB.prepare("INSERT INTO asked (day, item, n) VALUES (?, ?, 1) ON CONFLICT(day, item) DO UPDATE SET n = n + 1").bind(etParts(Date.now()).day, String(item).slice(0, 100)).run();
+  } catch (e) {}
+}
+// Monday, 10 AM Eastern: the week's totals for the private streamers' room (messages.js streamerNote). Off until
+// data/messages.json says streamer_week.
+export async function streamerWeek(env) {
+  if (!env.DISCORD_BOT_TOKEN || !env.INBOX_DB) return "off";
+  const et = etParts(Date.now()); if (et.hour < 10 || et.hour > 12 || new Date(Date.parse(et.day + "T12:00:00Z")).getUTCDay() !== 1) return "not now";
+  if (!(await switches(env)).streamer_week) return "off";
+  const key = "streamer-week:" + et.day; if (await env.ACCOUNTS.get(key)) return "done";
+  const from = dayShift(et.day, -7), last = dayShift(et.day, -1), q = (sql, ...a) => env.INBOX_DB.prepare(sql).bind(...a).all().then((r) => r.results || []);
+  await hitsTable(env);
+  const chans = await q("SELECT r k, COUNT(*) n FROM hits WHERE t >= ? AND t < ? AND p LIKE '!%' GROUP BY r", etMidnight(from), etMidnight(et.day));
+  const [b] = await q("SELECT COUNT(*) n FROM hits WHERE t >= ? AND t < ? AND p LIKE '!%'", etMidnight(dayShift(et.day, -14)), etMidnight(from));
+  const items = await q("SELECT item, SUM(n) n FROM asked WHERE day >= ? AND day <= ? GROUP BY item ORDER BY n DESC, item LIMIT 5", from, last).catch(() => []);
+  const rows = Object.fromEntries((await summaryRows(env)).map((r) => [r.item, r]));
+  const price = (item) => { const r = rows[item]; if (!r || !firmRow(r) || r.equip) return null; const d = (r.daily || []).filter((x) => x && x[1]), o = d[Math.max(0, d.length - 8)]; return { typ: r.typ, chg: d.length >= 5 && (r.salesN || 0) >= 25 ? r.typ / o[1] - 1 : 0 }; };
+  // what players were told is new in that week, in the words they were told it
+  const notes = await fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/main/data/site-notes.json", { cf: { cacheTtl: 600 } }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+  const said = ((await vaultJSON(env, "data/discord_news.json", 600).catch(() => null)) || {}).record || [];
+  const news = (Array.isArray(notes) ? notes : []).filter((n) => said.some((r) => r.kind === "note" && r.name === n.id && /^posted/.test(r.status) && r.day >= from && r.day <= last)).map((n) => n.changed + " " + n.helps);
+  const say = (day, m) => new Date(Date.parse(day + "T12:00:00Z")).toLocaleDateString("en-US", m ? { month: "short", day: "numeric", timeZone: "UTC" } : { day: "numeric", timeZone: "UTC" });
+  const emb = streamerNote({ from: say(from, true), to: say(last, from.slice(5, 7) !== last.slice(5, 7)), n: chans.reduce((a, c) => a + c.n, 0), before: (b && b.n) || 0, channels: chans.filter((c) => c.k && !/^via:/.test(c.k)).length, items, price, news, shown, meso });
+  if (!emb) { await env.ACCOUNTS.put(key, "quiet week", { expirationTtl: 8 * DAY }); return "nothing to say"; }
+  const r = await fetch((env.DISCORD_API || DISCORD) + "/channels/" + PARTNER_LOUNGE + "/messages", { method: "POST", headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ embeds: [emb], allowed_mentions: { parse: [] } }) }).catch(() => null);
+  const st = !r || r.status >= 500 ? "unclear" : r.ok ? "sent" : "refused";
+  await tally(env, "streamers' weekly note", st);
+  if (st !== "refused") await env.ACCOUNTS.put(key, st, { expirationTtl: 8 * DAY });       // refused: the next run tries again, until 1 PM
+  return st;
+}
 async function tbEventsub(req, env) {
   const raw = await req.text();
   const id = req.headers.get("Twitch-Eventsub-Message-Id") || "", ts = req.headers.get("Twitch-Eventsub-Message-Timestamp") || "";
@@ -2744,9 +2805,10 @@ async function tbEventsub(req, env) {
   if (Date.now() - (TBLAST.get(b) || 0) < 3000 || overLimit("tbmin:" + b, 20, 60)) return new Response("ok");
   TBLAST.set(b, Date.now());
   await env.ACCOUNTS.put("tbseen:" + id, "1", { expirationTtl: 900 });
-  const line = await priceLine(env, said);
+  const about = {}, line = await priceLine(env, said, about);
   await logHit(env, "!price bot", e.broadcaster_user_login || "", "", "tb:" + e.chatter_user_id).catch(() => {});
   await helix(env, "POST", "/chat/messages", { broadcaster_id: b, sender_id: bot.id, message: line, reply_parent_message_id: e.message_id });
+  await countAsked(env, about.item);
   const day = new Date().toISOString().slice(0, 10), k = "tbuse:" + b + ":" + day;
   await env.ACCOUNTS.put(k, String(Number(await env.ACCOUNTS.get(k) || 0) + 1), { expirationTtl: 400 * 86400 });
   return new Response("ok");
@@ -3173,7 +3235,7 @@ async function trafficStats(env, from, to) {
   const refs = await q(`SELECT r, COUNT(DISTINCT v) n FROM hits WHERE t >= ? AND t < ? AND ${web} AND r != '' GROUP BY r ORDER BY n DESC LIMIT 6`, from, to);
   const tags = await q(`SELECT q, COUNT(DISTINCT v) n FROM hits WHERE t >= ? AND t < ? AND q != '' GROUP BY q ORDER BY n DESC LIMIT 6`, from, to);
   const price = await q(`SELECT p, COUNT(*) n FROM hits WHERE t >= ? AND t < ? AND p LIKE '!%' GROUP BY p`, from, to);
-  const opens = await q(`SELECT substr(p, 7) i, COUNT(DISTINCT v) n FROM hits WHERE t >= ? AND t < ? AND p LIKE '#open:%' GROUP BY i ORDER BY n DESC LIMIT 3`, from, to);
+  const opens = await q(`SELECT substr(p, 7) i, COUNT(DISTINCT v) n FROM hits WHERE t >= ? AND t < ? AND p LIKE '#open:%' GROUP BY i ORDER BY n DESC LIMIT 5`, from, to);
   const [ev] = await q(`SELECT SUM(p LIKE '#find:%') f, SUM(p LIKE '#pick:%') k FROM hits WHERE t >= ? AND t < ?`, from, to);
   const [rt] = await q(`SELECT COUNT(DISTINCT CASE WHEN ret = 1 THEN v END) back, COUNT(DISTINCT CASE WHEN ret IS NOT NULL THEN v END) known FROM hits WHERE t >= ? AND t < ? AND ${web}`, from, to);
   const [si] = await q(`SELECT COUNT(DISTINCT id) n FROM signin WHERE t >= ? AND t < ?`, from, to);
@@ -3208,7 +3270,7 @@ function trafficEmbed(st, prev, title, from, to, extra) {
   f.push({ name: "Signed in with Discord", value: "**" + st.signedIn + "**" + d(st.signedIn, prev && prev.signedIn) + (st.accounts != null ? "\n" + st.accounts + " accounts all time" : ""), inline: true });
   if (st.scan) f.push({ name: "Scanners", value: "**" + st.scan.n + "**" + d(st.scan.n, prev && prev.scan && prev.scan.n) + "\n⬇ FM Watcher " + st.scan.w + " · 🌐 Browser " + st.scan.b, inline: true });
   if (st.pages.length) f.push({ name: "Top pages", value: st.pages.map((x) => x[0] + " · " + x[1]).join("\n") + (st.items.length ? "\nMost viewed items: " + st.items.join(", ") : "") });
-  if (st.opens && st.opens.length) f.push({ name: "Most opened on the board", value: st.opens.map((x) => x.i + " · " + x.n).join("\n") + "\nSearches " + st.finds + " · quick picks clicked " + st.picks });
+  if (st.opens && st.opens.length) f.push({ name: "Most opened on the board", value: st.opens.slice(0, 3).map((x) => x.i + " · " + x.n).join("\n") + "\nSearches " + st.finds + " · quick picks clicked " + st.picks });
   if (st.refs.length) f.push({ name: "Came from", value: st.refs.map((x) => x.r + " · " + x.n).join("\n"), inline: true });
   if (st.tags.length) f.push({ name: "Partner links", value: st.tags.map((x) => x.q + " · " + x.n).join("\n"), inline: true });
   (extra || []).forEach((x) => f.push({ name: x[0], value: totalsLine(x[1]), inline: false }));
@@ -3230,7 +3292,7 @@ async function trafficSend(env, from, to, title, dayStart) {
   const extra = [];
   if (dayStart != null && dayStart < from) extra.push(["Today so far", await trafficStats(env, dayStart, to)]);
   extra.push(["All time (since Oct 24)", await trafficStats(env, 0, to)]);
-  const r = await fetch(DISCORD + "/channels/" + TRAFFIC_CH + "/messages", { method: "POST", headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ embeds: [trafficEmbed(st, prev, title, from, to, extra)] }) });
+  const r = await fetch((env.DISCORD_API || DISCORD) + "/channels/" + TRAFFIC_CH + "/messages", { method: "POST", headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ embeds: [trafficEmbed(st, prev, title, from, to, extra)] }) }).catch(() => ({ status: 0 }));
   return { status: r.status, st };
 }
 function etParts(ms) {
@@ -3238,27 +3300,33 @@ function etParts(ms) {
   const o = {}; f.formatToParts(new Date(ms)).forEach((x) => { o[x.type] = x.value; });
   return { day: o.year + "-" + o.month + "-" + o.day, hour: Number(o.hour) % 24, minute: Number(o.minute) };
 }
-async function trafficPost(env) {
+export async function trafficPost(env) {
   if (!env.DISCORD_BOT_TOKEN || !env.INBOX_DB ) return;
   const nowMs = Date.now(), et = etParts(nowMs);
   if (et.minute > 14) return;
   const top = nowMs - et.minute * 60e3 - (new Date(nowMs).getUTCSeconds()) * 1e3;   // the top of this hour
   const key = "traffic:posted:" + et.day + ":" + et.hour;
   if (await env.ACCOUNTS.get(key)) return;
+  // the hour's other jobs run once even when its post is tried again
+  const posts = et.hour === 0 || et.hour >= 8, again = posts && (await env.ACCOUNTS.get(key + ":jobs"));
+  if (posts && !again) await env.ACCOUNTS.put(key + ":jobs", "1", { expirationTtl: 2 * DAY });
+  // The hour used to be marked done before the post, so a refused one was lost (Dec 21 2026, 9 to 10 PM). Now it is marked
+  // once Discord took it, or gave no clear answer; a refusal is tried again on the next run, for 15 minutes.
+  const post = async (...a) => { const st = await trafficSend(env, ...a).then((x) => x.status, () => 499);   // 499: it broke before anything was sent
+    if (!st || st < 300 || st >= 500) await env.ACCOUNTS.put(key, "1", { expirationTtl: 2 * DAY }); await tally(env, "traffic report", st >= 200 && st < 300 ? "sent" : !st || st >= 500 ? "unclear" : "refused"); };
   const midnight = top - et.hour * 3600e3;
-  if (et.hour === 0) {
+  if ((await switches(env)).morning_report) await env.ACCOUNTS.put(key, "1", { expirationTtl: 2 * DAY });   // traffic is in the morning report
+  else if (et.hour === 0) {
     // end of day: the whole day that just finished, plus all time
-    await env.ACCOUNTS.put(key, "1", { expirationTtl: 2 * DAY });
     const y = etParts(top - 3600e3).day;
-    await trafficSend(env, top - 24 * 3600e3, top, "End of day " + y + ": full day's traffic");
+    await post(top - 24 * 3600e3, top, "End of day " + y + ": full day's traffic");
   } else if (et.hour === 8) {
-    await env.ACCOUNTS.put(key, "1", { expirationTtl: 2 * DAY });
-    await trafficSend(env, top - 9 * 3600e3, top, "Overnight traffic, 11 PM to 8 AM", midnight);
+    await post(top - 9 * 3600e3, top, "Overnight traffic, 11 PM to 8 AM", midnight);
   } else if (et.hour >= 9 && et.hour <= 23) {
-    await env.ACCOUNTS.put(key, "1", { expirationTtl: 2 * DAY });
     const h = et.hour - 1, lab = (x) => (x % 12 || 12) + (x < 12 ? " AM" : " PM");
-    await trafficSend(env, top - 3600e3, top, "Traffic, " + lab(h) + " to " + lab(et.hour), midnight);
+    await post(top - 3600e3, top, "Traffic, " + lab(h) + " to " + lab(et.hour), midnight);
   }
+  if (again) return;
   if (et.hour === 10) await watchDigest(env).catch((e) => env.ACCOUNTS.put("digest:err", String(e && e.stack || e).slice(0, 500)));
   if (et.hour === 4) await env.INBOX_DB.prepare("DELETE FROM hits WHERE t < ?").bind(nowMs - 120 * 864e5).run();
   const dow = new Date(top - 4 * 3600e3).getUTCDay();   // 0 Sunday, Eastern near enough at these hours
@@ -3353,25 +3421,29 @@ async function ghSchedule(env, et, dow) {
 // changed, before and now, and a numbered list). The first hourly run after it lands DMs it to the admins with the
 // picture, ready to post on Ko-fi. Nothing is posted on Ko-fi by itself.
 async function kofiWeekDraft(env) {
-  if (!env.DISCORD_BOT_TOKEN) return;
+  if (!env.DISCORD_BOT_TOKEN || (await switches(env)).fewer_repeats) return;   // it reused the site note's internal wording
   const j = await vaultJSON(env, "data/shots/kofi-week.json", 300);
   if (!j || !j.day) return;
   const key = "kofiweek:sent:" + j.day;
   if (await env.ACCOUNTS.get(key)) return;
-  await env.ACCOUNTS.put(key, "1", { expirationTtl: 30 * DAY });
+  const tries = Number(await env.ACCOUNTS.get(key + ":tries")) || 0;
+  if (tries >= 4) return;
+  await env.ACCOUNTS.put(key + ":tries", String(tries + 1), { expirationTtl: 30 * DAY });
   const r = j.png ? await archFetch(env, "data/shots/kofi-week.png", 300) : null;
   const png = r ? await r.arrayBuffer() : null;
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN };
+  let open = 0;
   for (const id of await wdAdmins(env)) {
-    const c = await (await fetch((env.DISCORD_API || DISCORD) + "/users/@me/channels", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, H), body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null);
-    if (!c || !c.id) continue;
+    if (await env.ACCOUNTS.get(key + ":" + id)) continue;
     const fd = new FormData();
     fd.append("payload_json", JSON.stringify({ embeds: [{ title: "Ko-fi update for the week", color: 0xf6c94a, url: "https://ko-fi.com/maplefm",
-      description: ("Ready for a Ko-fi post (ko-fi.com/maplefm, Create, Post something, Blog post). Nothing has been posted. Tell Claude \"post it\" or paste it yourself.\n\n**Title**\n```" + j.title + "```\n**Text**\n```" + j.text + "```").slice(0, 4000),
+      description: ("Ready for a Ko-fi post (ko-fi.com/maplefm, Create, Post something, Blog post). Nothing has been posted. Copy it from here if you want it.\n\n**Title**\n```" + j.title + "```\n**Text**\n```" + j.text + "```").slice(0, 4000),
       ...(png ? { image: { url: "attachment://club-fm-week.png" } } : {}) }] }));
     if (png) fd.append("files[0]", new Blob([png], { type: "image/png" }), "club-fm-week.png");
-    await fetch((env.DISCORD_API || DISCORD) + "/channels/" + c.id + "/messages", { method: "POST", headers: H, body: fd });
+    const st = (await dmSend(env, id, fd)).status;
+    await tally(env, "owner:kofi-week", st);
+    if (st === "later" || st === "refused") open++; else await env.ACCOUNTS.put(key + ":" + id, "1", { expirationTtl: 30 * DAY });
   }
+  if (!open) await env.ACCOUNTS.put(key, "1", { expirationTtl: 30 * DAY });     // done only once nobody is left to hear it
 }
 
 // ---------------------------------------------------------------- Monday report: the week, and search health
@@ -3560,12 +3632,28 @@ export function unreadLines(hj) {
   });
   return out.map((x, i) => (i + 1) + ". " + x).join("\n");
 }
-async function morningScore(env, force) {
+// what the morning report says about supporters: access that doesn't match a membership, and a mention that was missed
+async function kofiMorning(env, today) {
+  const out = [], line = accessLine(await env.ACCOUNTS.get("kofi-access", "json"), now()); if (line) out.push(line);
+  if ((await switches(env)).kofi_names) {
+    const st = await vaultJSON(env, "data/discord_close.json", 300).catch(() => null), late = notNamed((await supporterNames(env)).map((x) => ({ shown: x.name, nk: x.nk })), st && (st.named || {}), today);
+    if (late.length) out.push(late.length + (late.length === 1 ? " supporter hasn't" : " supporters haven't") + " been thanked in the market close this month. It's tried again every night.");
+  }
+  return out;
+}
+export async function morningScore(env, force) {
   if (!env.DISCORD_BOT_TOKEN || !env.INBOX_DB) return { error: "offline" };
   const today = etParts(Date.now()).day, Y = dayShift(today, -1), P = dayShift(Y, -1), W = dayShift(Y, -7);
   const key = "score:sent:" + today;
   if (!force && (await env.ACCOUNTS.get(key))) return { skipped: true };
+  // kept from here on by ownerNote when Discord won't take it; only a crash while adding it up gives the day back
+  const tries = Number(await env.ACCOUNTS.get(key + ":tries")) || 0;
+  if (!force && tries >= 4) return { skipped: "tried 4 times" };
+  await env.ACCOUNTS.put(key + ":tries", String(tries + 1), { expirationTtl: 3 * DAY });
   await env.ACCOUNTS.put(key, "1", { expirationTtl: 3 * DAY });
+  try { return await morningSend(env, today, Y, P, W); } catch (e) { if (!force) await env.ACCOUNTS.delete(key); throw e; }
+}
+async function morningSend(env, today, Y, P, W) {
   const [y, p, w] = await Promise.all([siteDay(env, Y), siteDay(env, P), siteDay(env, W)]);
   const pulse = await vaultJSON(env, "data/pulse.json", 300);
   const sy = scanDay(pulse, Y), sp = scanDay(pulse, P), sw = scanDay(pulse, W);
@@ -3617,7 +3705,21 @@ async function morningScore(env, force) {
   if (fixed.length) f.push({ name: "The watchdog fixed on its own", value: fixed.map((x, i) => (i + 1) + ". " + x.what).join("\n").slice(0, 1024) });
   // pings only on a day with something to act on: a drop, a scanner or job problem, or a clean copy reading 6 off base
   const loud = flags.length > 0 || scanTx.length > 0 || other.length > 0 || /6 off base/i.test(stat || "") || !!(hl && hl.loud);
-  const sent = await ownerNote(env, loud ? "morning-flag" : "morning", [{ title: "Club FM morning summary", color: flags.length ? 0xe67e22 : 0x2ecc71, fields: f, footer: { text: "Visitors once a day each. Coverage from the pulse file; hours Eastern." } }]);
+  const full = [{ title: "Club FM morning summary", color: flags.length ? 0xe67e22 : 0x2ecc71, fields: f, footer: { text: "Visitors once a day each. Coverage from the pulse file; hours Eastern." } }];
+  let sent = 0;
+  if ((await switches(env)).morning_report) {
+    // one short report every morning; every number goes to the admin inbox without a message
+    const traffic = await trafficStats(env, etMidnight(Y), etMidnight(today)).catch(() => null), last = wd || {};
+    const says = (n) => { const c = (last.checks || []).find((x) => x.name === n); return n + (c && c.detail ? ": " + c.detail : ""); };
+    full[0].fields = morningMore(y, p, traffic).concat(full[0].fields).slice(0, 25);
+    await ownerNote(env, "morning", full, "", { keep: true });
+    // is the site up and are the prices fresh, as the checks and the board itself say right now
+    const board = await fetch(LIVE_RAW + "data/summary-public.json", { headers: { Range: "bytes=0-300" } }).then((r) => (r.ok ? r.text() : "")).catch(() => ""), at = Number((/"at":\s*(\d{10,13})/.exec(board) || [])[1]) || 0;
+    const told = await env.INBOX_DB.prepare("SELECT COUNT(*) n FROM ownerfeed WHERE kind = 'alert' AND t > ? AND title LIKE '⚠️%'").bind(now() - DAY).first().catch(() => null);
+    const site = { checked: last.at && now() - last.at < 6 * 3600 ? last.at : 0, down: urgentChecks(last), fresh: at > 1e12 ? Math.floor(at / 1000) : at, alerts: (told && told.n) || 0 };
+    sent = await ownerNote(env, "morning-flag", [morningReport({ day: Y, last: new Date(Date.parse(W + "T12:00:00Z")).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }), y, p, w, sy, sp, sw, site,
+      urgent: urgentChecks(last), later: laterChecks(last).filter((n) => !/^scanner health/i.test(n)).map(says), stat, scanners: scanTx, report: await vaultJSON(env, "data/discord_report.json", 300).then((r) => (r && r.day === today ? r : null)).catch(() => null), held: hl, kofi: await kofiMorning(env, today).catch(() => []) })]);
+  } else sent = await ownerNote(env, loud ? "morning-flag" : "morning", full);
   await env.ACCOUNTS.put("score:last", JSON.stringify({ day: Y, y, sy: sy && Object.assign({}, sy, { hrs: undefined }), flags, sent }), { expirationTtl: 40 * DAY });
   return { day: Y, sent, flags, y, sy: sy && Object.assign({}, sy, { hrs: undefined }) };
 }
@@ -3668,6 +3770,7 @@ export async function dealFeedPublic(env, opts) {
   // tab and in watchlist DMs. Dec 5 2026: the public feed was posting +11 and +23 meso flips on snail shells
   const t = opts.now || now(), due = feed.filter((d) => d && d.item && d.key && d.ping !== false && d.t <= t - 30 * 60 && d.t > t - 3 * 3600).sort((a, b) => a.t - b.t);
   if (!due.length) return;
+  if ((opts.on || await switches(env)).deal_digest) return;      // the pump's grouped post every 3 hours instead (tools/dealdigest.py)
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
   const C = await coinE(env);
   // Windia's market-feed by id once the worlds setup ran; the old #deal-feed until then
@@ -3685,8 +3788,14 @@ export async function dealFeedPublic(env, opts) {
     const iid = await kindId(env, d.item).catch(() => 0); if (iid) emb.thumbnail = { url: "https://maplefm.gg/i/" + iid + ".png" };   // the item's own picture
     const r = await fetch(DISCORD + "/channels/" + feedCh + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) }).catch((e) => ({ ok: false, status: 0, text: () => String(e) }));
     // marked done only once Discord took it: Nov 28 the Sai 499,999 deal was marked first, its post failed, and it never showed
-    if (!r.ok) { await env.ACCOUNTS.put("dealfeed:err", JSON.stringify({ t, key: d.key, status: r.status, body: String(await r.text().catch(() => "")).slice(0, 300) }), { expirationTtl: 14 * DAY }); break; }
-    await env.ACCOUNTS.put(k, "1", { expirationTtl: 3 * DAY });
+    const how = r.ok ? "sent" : r.status && r.status < 500 ? "refused" : "unclear";
+    await tally(env, "public deal Windia", how, how === "sent" ? t - d.t : 0);
+    if (!r.ok) await env.ACCOUNTS.put("dealfeed:err", JSON.stringify({ t, key: d.key, status: r.status, body: String(await r.text().catch(() => "")).slice(0, 300) }), { expirationTtl: 14 * DAY });
+    // refused: nothing is up. Busy, everything waits for the next run; refused for itself, only this one does, and the
+    // rest go out (one bad post used to hold back all the others). No clear answer: it may be up, so never again
+    if (r.status === 429) break;
+    if (how === "refused") continue;
+    await env.ACCOUNTS.put(k, how === "sent" ? "1" : "0", { expirationTtl: 3 * DAY });
     n++;
   }
 }
@@ -3719,6 +3828,10 @@ export async function zenithOutbox(env, opts) {
   const feed = feedId || old;
   if (!feed) return { skipped: "no Zenith channel" };
   const t = opts.now || now(), t0 = Date.now(); let n = 0;
+  const grouped = !opts.megaOnly && (opts.on || await switches(env)).deal_digest;
+  // for the day's totals: what kind of post this is, and how long after it was queued Discord took it
+  let cur = null;
+  const kindOf = (k, embeds) => { const x = String((embeds[0] || {}).title || ""); return k.startsWith("zout:m:") ? (cur.kind === "recap" ? "Zenith weekly recap" : "Zenith member deal") : cur.kind === "mega_deals" ? "Zenith public deal" : x === "Zenith deals" ? "Zenith deal digest" : /market close/.test(x) ? "Zenith market close" : /wrap/.test(x) ? "Zenith daily wrap" : /^The week in/.test(x) ? "Zenith weekly recap (public)" : "Zenith sale"; };
   const at = () => t + Math.floor((Date.now() - t0) / 1000);      // the moment Discord answered, not the moment this began
   // true: done with it. false: stop here (rate limited, or the channel itself refuses). null: Discord won't take this one
   // post (400), so the ones after it go on (Dec 22 2026: one such post held up all the others for 3 hours)
@@ -3736,6 +3849,7 @@ export async function zenithOutbox(env, opts) {
       r = await chPost(env, ch, title, { embeds, allowed_mentions: { parse: [] } }).catch(() => null);
     }
     // no clear answer (Discord failing part way, or none at all): it may have arrived, so it is never sent twice, and
+    await tally(env, kindOf(k, embeds), !r || !r.status || r.status >= 500 ? "unclear" : r.ok ? "sent" : "refused", r && r.ok ? at() - cur.t : 0);
     // the minus keeps its time from counting as sent
     if (!r || !r.status || r.status >= 500) { await env.ACCOUNTS.put(k, "-" + at(), { expirationTtl: 2 * DAY }); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return true; }
     if (!r.ok) { if (claimed) await zUnclaim(env, k); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return r.status === 400 ? null : false; }
@@ -3744,7 +3858,11 @@ export async function zenithOutbox(env, opts) {
   for (const e of box.slice().sort((a, b) => a.t - b.t)) {
     if (n >= 6) break;
     if (!e || !e.id || t - e.t > 3 * 3600) continue;
-    const deal = e.kind === "mega_deals";
+    const deal = e.kind === "mega_deals"; cur = e;
+    if (e.kind === "recap") {            // members' weekly recap: their channel only, never the public one
+      if (!opts.megaOnly && megaId && (await one("zout:m:" + e.id, megaId + "|forum", e.thread || "The week in the FM", e.embeds || [])) === false) break;
+      continue;
+    }
     // a deal goes to Zenith's mega-deals forum at once (Mega Deals members), and to market-feed 30 minutes later
     // not after the listing's 12 minutes (until): it is about to be public, and a late post would only disappoint
     const m = deal && megaId && !(e.until && t > e.until) ? await one("zout:m:" + e.id, megaId + "|forum", e.thread || "Zenith deal", (e.embeds || []).map((m) => Object.assign({}, m, { title: "Mega deal" }))) : true;
@@ -3752,6 +3870,7 @@ export async function zenithOutbox(env, opts) {
     if (m === null) continue;
     if (deal && (opts.megaOnly || t - e.t < 30 * 60)) continue;
     if (opts.megaOnly) continue;
+    if (deal && grouped) continue;          // no public copy of each deal: tools/dealdigest.py posts the best few together
     const embeds = (e.embeds || []).map((m) => deal ? Object.assign({}, m, { title: "Zenith deal", url: m.url ? String(m.url).replace("ref=dc-mega-", "ref=dc-feed-") : m.url, footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } })
       : m);   // sales and the daily wrap keep their own titles (surprise kind, "Zenith daily wrap")
     if ((await one(feedId ? "zout:f:" + e.id : "zout:" + e.id, feed, e.thread || "Zenith", embeds)) === false) break;
@@ -3830,22 +3949,38 @@ export async function noteQuiet(env) {
   for (const k of NOTE_KINDS) out[k.id] = typeof saved[k.id] === "boolean" ? saved[k.id] : k.quiet;
   return out;
 }
-// returns how many DMs went out; a quiet kind returns 0 and is still kept
-export async function ownerNote(env, kind, embeds, text) {
-  const quiet = (await noteQuiet(env).catch(() => ({})))[kind] === true;
+// returns how many DMs went out; a quiet kind returns 0 and is still kept. opts.keep: only for the inbox, never a DM
+export async function ownerNote(env, kind, embeds, text, opts) {
+  opts = opts || {};
+  const quiet = opts.keep || (await noteQuiet(env).catch(() => ({})))[kind] === true, has = !!(embeds && embeds.length), kept = [[], []];
   let sent = 0;
-  if (!quiet) { const ids = await wdAdmins(env); if (embeds && embeds.length) sent = await wdDM(env, ids, embeds); if (text) await wdText(env, ids, text); }
+  if (!quiet) {
+    const ids = await wdAdmins(env), stamp = Date.now();
+    const to = async (id, body, part) => {
+      const key = "owner|" + kind + "|" + id + "|" + stamp + "|" + part, st = await sendKept(env, id, body, key, "owner:" + kind, { retry: opts.retry, replace: kind === "alert" && !part });
+      if (st === "waiting") kept[part].push(key);
+      return st === "sent";
+    };
+    for (const id of ids) {
+      if (has && (await to(id, { embeds }, 0))) sent++;
+      if (text && (await to(id, { content: String(text).slice(0, 1900), allowed_mentions: { parse: [] }, flags: 4 }, 1)) && !has) sent++;
+    }
+  }
   try {
     await feedReady(env);
     const t = Math.floor(Date.now() / 1000);
-    for (const e of (embeds && embeds.length ? embeds : [{ description: String(text || "") }])) {
-      const body = { description: e.description || "", fields: (e.fields || []).map((f) => ({ name: f.name, value: f.value })), url: e.url || "", footer: (e.footer && e.footer.text) || "", text: embeds && embeds.length ? "" : "" };
-      await env.INBOX_DB.prepare("INSERT INTO ownerfeed (t, kind, title, body, pinged) VALUES (?, ?, ?, ?, ?)").bind(t, kind, String(e.title || "").slice(0, 200), JSON.stringify(body).slice(0, 12000), sent ? 1 : 0).run();
-    }
-    if (text && embeds && embeds.length) await env.INBOX_DB.prepare("INSERT INTO ownerfeed (t, kind, title, body, pinged) VALUES (?, ?, ?, ?, ?)").bind(t, kind, "Draft reply", JSON.stringify({ description: String(text).slice(0, 4000), fields: [] }), sent ? 1 : 0).run();
+    const keep = async (title, body, part) => {
+      const x = await env.INBOX_DB.prepare("INSERT INTO ownerfeed (t, kind, title, body, pinged) VALUES (?, ?, ?, ?, ?)").bind(t, kind, String(title || "").slice(0, 200), JSON.stringify(body).slice(0, 12000), sent ? 1 : 0).run();
+      for (const key of kept[part]) await linkNote(env, key, x && x.meta && x.meta.last_row_id);
+    };
+    for (const e of (has ? embeds : [{ description: String(text || "") }])) await keep(e.title, { description: e.description || "", fields: (e.fields || []).map((f) => ({ name: f.name, value: f.value })), url: e.url || "", footer: (e.footer && e.footer.text) || "", text: "" }, has ? 0 : 1);
+    if (text && has) await keep("Draft reply", { description: String(text).slice(0, 4000), fields: [] }, 1);
     await env.INBOX_DB.prepare("DELETE FROM ownerfeed WHERE t < ?").bind(t - 90 * 86400).run();
   } catch (e) { await env.ACCOUNTS.put("feed:err", String(e && e.stack || e).slice(0, 300)).catch(() => {}); }
   return sent;
+}
+async function saidLately(env, title, secs) {
+  try { return !!(await env.INBOX_DB.prepare("SELECT 1 x FROM ownerfeed WHERE title = ? AND t > ? AND pinged > 0 LIMIT 1").bind(title, now() - secs).first()); } catch (e) { return false; }
 }
 async function adminFeed(req, env, url) {
   if (req.method === "POST") {
@@ -3901,22 +4036,9 @@ const ADMIN_JOBS = [
     { name: "Weekly growth", when: "Weekly", what: "Traffic and growth review. Its report is saved in the Claude project." },
     { name: "Patch follow-up", when: "4:23 PM Eastern, through Dec 14", what: "Checks whether the game files have the v3.0.0 numbers still missing." } ] },
 ];
-async function wdText(env, ids, content) {
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
-  for (const id of ids) {
-    const c = await (await fetch((env.DISCORD_API || DISCORD) + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null);
-    if (c && c.id) await fetch((env.DISCORD_API || DISCORD) + "/channels/" + c.id + "/messages", { method: "POST", headers: H, body: JSON.stringify({ content: String(content).slice(0, 1900), allowed_mentions: { parse: [] }, flags: 4 }) });
-  }
-}
 async function wdDM(env, ids, embeds) {
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
   let sent = 0;
-  for (const id of ids) {
-    const c = await (await fetch((env.DISCORD_API || DISCORD) + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null);
-    if (!c || !c.id) continue;
-    const r = await fetch((env.DISCORD_API || DISCORD) + "/channels/" + c.id + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds }) });
-    if (r.ok) sent++;
-  }
+  for (const id of ids) if ((await dmSend(env, id, { embeds })).status === "sent") sent++;
   return sent;
 }
 // One DM per incident: when a check starts failing that wasn't failing before, when everything is green again after a
@@ -3934,7 +4056,7 @@ export function wdWorth(wd, prev) {
   const clear = before.size > 0 && now.size === 0;
   return fresh || clear;
 }
-async function watchdogAlert(env) {
+export async function watchdogAlert(env) {
   if (!env.DISCORD_BOT_TOKEN) return;
   const r = await fetch(WD_URL + "?b=" + Math.floor(Date.now() / 60000), { headers: { "User-Agent": "clubfm-worker" } });
   if (!r.ok) return;
@@ -3944,7 +4066,20 @@ async function watchdogAlert(env) {
   if (prev && prev.at >= wd.at) return;
   const sig = (wd.failing || []).join("|") + "#" + (wd.repairs || []).map((x) => x.what).join("|");
   const prevSig = prev ? (prev.failing || []).join("|") + "#" + (prev.repairs || []).map((x) => x.what).join("|") : null;
-  await env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [] }));
+  const plainOn = (await switches(env)).plain_alerts, news = plainOn ? alertFor(wd, prev) : null;
+  // since: when the urgent trouble began, for the message that says it is over
+  const urgent = urgentChecks(wd), since = urgent.length ? (prev && prev.since) || wd.at : 0;
+  const reminded = urgent.length ? (news === "still" ? wd.at : (prev && prev.reminded) || 0) : 0;
+  await env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [], urgent, since, reminded, checks: (wd.checks || []).filter((c) => c && c.ok === false).map((c) => ({ name: c.name, ok: false, detail: c.detail })) }));
+  if (plainOn) {
+    // the silence alert (wd:silent) says "stopped updating" and "updating again" itself. While it stands, no reminder on
+    // top of it; once it said it's over, or is still trying to, no second all-clear
+    const quiet = (await env.ACCOUNTS.get("wd:silent", "json").catch(() => null)) || {};
+    if (news === "still" && quiet.told) return;
+    if (news === "over" && (quiet.over || await saidLately(env, "✅ Club FM is updating again", 2 * 3600))) return;
+    if (news) await ownerNote(env, "alert", alertEmbeds(wd, prev));
+    return;
+  }
   if (prevSig === null || sig === prevSig) return;
   if (!wdWorth(wd, prev)) return;
   await ownerNote(env, "alert", wdEmbeds(wd, prev));
@@ -4133,6 +4268,7 @@ const ADMIN_HUB = { tabs: [
     { name: "Open the Discord server", what: "The Club FM server.", link: "https://discord.com/channels/1562552872606892132" },
     { name: "Channel access", what: "Which roles can see and post in each channel.", report: "/admin/channels" },
     { name: "World roles", what: "The Windia and Zenith roles and channels.", report: "/admin/worlds" },
+    { name: "Mega Deals and Ko-fi", what: "Who has Mega Deals and why, who has it after leaving, who should have it, and who may be named in the market close.", report: "/admin/kofi" },
     { name: "Brand check", what: "Server icon, bot names and avatars against the Club FM look.", report: "/admin/brand" },
     { name: "Price bot on Twitch", what: "Where the !price bot is running and its last replies.", report: "/admin/twitchbot" } ] },
   { id: "links", title: "Dashboards", blurb: "Everything that lives outside the site.", items: [
@@ -4160,12 +4296,13 @@ async function admin(req, env) {
   const me = await whoami(req, env);
   if (!isAdmin(me, env)) return json({ error: "admin only" }, 403);
   const rows = [];
+  const rolesAt = Number(await env.ACCOUNTS.get("roles:at")) || 0;
   let cursor;
   do {
     const page = await env.ACCOUNTS.list({ prefix: "acct:", cursor });
     for (const k of page.keys) {
       const a = await env.ACCOUNTS.get(k.name, "json");
-      if (a) rows.push({ ...publicView(a), username: a.username, paypal: a.paypal, kofiTotal: a.kofiTotal || 0, roles: a.roles || [], rolesSynced: a.rolesSynced || 0, rolesFailed: a.rolesFailed || 0, inGuild: a.inGuild, discordCreated: a.discordCreated, lastSeen: a.lastSeen, note: a.note || "" });
+      if (a) rows.push({ ...publicView(a), username: a.username, paypal: a.paypal, kofiTotal: a.kofiTotal || 0, roles: a.roles || [], rolesSynced: Math.max(a.rolesSynced || 0, a.inGuild === false ? 0 : rolesAt), rolesFailed: a.rolesFailed || 0, inGuild: a.inGuild, discordCreated: a.discordCreated, lastSeen: a.lastSeen, note: a.note || "" });
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
@@ -4189,48 +4326,144 @@ async function adminNote(req, env) {
 // Hourly, with the bot token set: every account that set an in-game name gets the tier role its sales
 // caught earn (Scout up to Mythic), the number one scanner gets Crown. Roles are matched by name, so
 // renaming a role in Discord is enough to change what is handed out. Nothing is removed from the owner.
-async function syncRoles(env) {
+// What Discord says about everyone is read first, in one list, and saved before anything else is needed: a role taken away
+// (Mega Deals above all) has to show on the site within the hour, also when the ranks can't be read (Dec 22 2026: it was
+// one question per account, answered "too many" part of the way, and none at all without the ranks).
+async function serverMembers(H) {
+  const out = new Map(); let after = "0";
+  for (let page = 0; page < 20; page++) {
+    let r = null;
+    for (let i = 0; i < 3; i++) {
+      r = await fetch(DISCORD + "/guilds/" + GUILD + "/members?limit=1000&after=" + after, { headers: H }).catch(() => null);
+      if (!r || r.status !== 429) break;
+      const j = await r.json().catch(() => ({})); await new Promise((ok) => setTimeout(ok, Math.min(Number(j.retry_after) || 1, 10) * 1000 + 50));
+    }
+    const ms = r && r.ok ? await r.json().catch(() => null) : null;
+    if (!Array.isArray(ms)) return null;                 // half a list would read as people who left
+    for (const m of ms) if (m.user && !m.user.bot) out.set(String(m.user.id), { roles: (m.roles || []).map(String), name: m.nick || m.user.global_name || m.user.username || "" });
+    if (ms.length < 1000) return out.size ? out : null;
+    after = ms[ms.length - 1].user.id;
+  }
+  return null;
+}
+const sameRoles = (a, b) => (a || []).length === b.length && b.every((x) => (a || []).includes(x));
+export async function syncRoles(env) {
   if (!env.DISCORD_BOT_TOKEN) return;
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
-  const roles = await (await fetch(DISCORD + "/guilds/" + GUILD + "/roles", { headers: H })).json();
+  const roles = await (await fetch(DISCORD + "/guilds/" + GUILD + "/roles", { headers: H })).json().catch(() => null);
+  const members = await serverMembers(H);
+  if (!members) { await env.ACCOUNTS.put("roles:err", String(now()), { expirationTtl: 30 * DAY }); return; }      // the next hour tries again; what the site knew stays
+  const accounts = []; let cursor;
+  do {
+    const page = await env.ACCOUNTS.list({ prefix: "acct:", cursor });
+    for (const k of page.keys) {
+      const a = await env.ACCOUNTS.get(k.name, "json");
+      if (!a) continue;
+      const m = members.get(String(a.id)), have = m ? m.roles : [];
+      if (!sameRoles(a.roles, have) || (a.inGuild !== false) !== !!m) { a.roles = have; a.inGuild = !!m; await env.ACCOUNTS.put(k.name, JSON.stringify(a)); }
+      if (m) accounts.push({ key: k.name, id: String(a.id), ign: a.ign || "", total: a.kofiTotal || 0, failedBefore: a.rolesFailedBefore || 0 });
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  await env.ACCOUNTS.put("roles:at", String(now()));
   if (!Array.isArray(roles)) return;
   const byName = {}; for (const r of roles) byName[r.name.toLowerCase()] = r.id;
   const tierIds = TIERS.map(t => byName[t[1].toLowerCase()]).filter(Boolean);
   const crownId = byName["crown"], megaId = byName["mega deals"];
   const ranks = await (await fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/ranks.json", { cf: { cacheTtl: 300 } })).json().catch(() => null);
-  if (!ranks || !ranks.who) return;
-  const sales = {}; for (const [n, days] of Object.entries(ranks.who)) { let t = 0; for (const v of Object.values(days)) t += v[0] || 0; const k = n.toLowerCase(); sales[k] = Math.max(sales[k] || 0, t); }
-  const top = Object.entries(sales).sort((a, b) => b[1] - a[1])[0];
-  let cursor;
-  do {
-    const page = await env.ACCOUNTS.list({ prefix: "acct:", cursor });
-    for (const k of page.keys) {
-      const a = await env.ACCOUNTS.get(k.name, "json");
-      if (!a || a.inGuild === false) continue;
-      // refresh what Discord says about this member, so a role taken away shows on the site within the hour
-      const mr = await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + a.id, { headers: H });
-      if (mr.ok) { const m = await mr.json(); a.roles = Array.isArray(m.roles) ? m.roles : []; a.inGuild = true; await env.ACCOUNTS.put(k.name, JSON.stringify(a)); }
-      else if (mr.status === 404) { a.inGuild = false; a.roles = []; await env.ACCOUNTS.put(k.name, JSON.stringify(a)); continue; }
-      if (!a.ign || !a.inGuild) continue;
-      const n = sales[a.ign.toLowerCase()] || 0;
-      const tier = TIERS.find(t => n >= t[0]);
-      const want = new Set(); if (tier && byName[tier[1].toLowerCase()]) want.add(byName[tier[1].toLowerCase()]);
-      if (crownId && top && top[0] === a.ign.toLowerCase() && n > 0) want.add(crownId);
-      const have = new Set(a.roles || []);
-      // Mega Deals is earned by scanning; a Ko-fi supporter who holds it keeps it (Ko-fi takes it back itself)
-      const lifetime = Number(await env.ACCOUNTS.get("kofi:" + a.id) || 0);
-      if (megaId && (n >= MEGA_AT || lifetime >= KOFI_MEGA)) want.add(megaId);
-      let changed = false, failed = 0;
-      const managed = tierIds.concat(crownId ? [crownId] : []).concat(megaId && want.has(megaId) ? [megaId] : []);
-      for (const id of managed) {
-        if (want.has(id) && !have.has(id)) { const r = await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + a.id + "/roles/" + id, { method: "PUT", headers: H }); if (r.ok) { have.add(id); changed = true; } else failed++; }
-        if (!want.has(id) && have.has(id) && !isAdmin(a, env)) { const r = await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + a.id + "/roles/" + id, { method: "DELETE", headers: { Authorization: H.Authorization } }); if (r.ok) { have.delete(id); changed = true; } else failed++; }
-      }
-      a.roles = [...have]; a.rolesSynced = now(); a.rolesFailed = failed;   // a failed call (bot role below the tier roles, say) is retried next hour
-      if (changed || failed !== (a.rolesFailedBefore || 0)) { a.rolesFailedBefore = failed; await env.ACCOUNTS.put(k.name, JSON.stringify(a)); }
+  const sales = ranks && ranks.who ? {} : null;
+  if (sales) for (const [n, days] of Object.entries(ranks.who)) { let t = 0; for (const v of Object.values(days)) t += v[0] || 0; const k = n.toLowerCase(); sales[k] = Math.max(sales[k] || 0, t); }
+  const top = sales && Object.entries(sales).sort((a, b) => b[1] - a[1])[0];
+  if (sales) for (const a of accounts) {
+    if (!a.ign) continue;
+    const n = sales[a.ign.toLowerCase()] || 0;
+    const tier = TIERS.find(t => n >= t[0]);
+    const want = new Set(); if (tier && byName[tier[1].toLowerCase()]) want.add(byName[tier[1].toLowerCase()]);
+    if (crownId && top && top[0] === a.ign.toLowerCase() && n > 0) want.add(crownId);
+    const m = members.get(a.id), have = new Set(m.roles);
+    // Mega Deals is earned by scanning, or by $100 on Ko-fi; it is never taken here (kofiAccess below looks after that)
+    const lifetime = Number(await env.ACCOUNTS.get("kofi:" + a.id) || 0);
+    if (megaId && (n >= MEGA_AT || lifetime >= KOFI_MEGA)) want.add(megaId);
+    let changed = false, failed = 0;
+    const managed = tierIds.concat(crownId ? [crownId] : []).concat(megaId && want.has(megaId) ? [megaId] : []);
+    for (const id of managed) {
+      if (want.has(id) && !have.has(id)) { if (await setRole(H, a.id, id, true)) { have.add(id); changed = true; } else failed++; }
+      if (!want.has(id) && have.has(id) && !isAdmin(a, env)) { if (await setRole(H, a.id, id, false)) { have.delete(id); changed = true; } else failed++; }
     }
-    cursor = page.list_complete ? null : page.cursor;
-  } while (cursor);
+    m.roles = [...have];
+    // a failed call (bot role below the tier roles, say) is retried next hour. Read again first: the player may have saved
+    // something while Discord was answering
+    if (changed || failed !== a.failedBefore) await patchAccount(env, a.key, { roles: m.roles, rolesSynced: now(), rolesFailed: failed, rolesFailedBefore: failed });
+  }
+  await kofiAccess(env, H, roles, members, accounts, sales).catch((e) => env.ACCOUNTS.put("kofi-access:err", String(e && e.stack || e).slice(0, 300), { expirationTtl: 30 * DAY }));
+}
+async function setRole(H, uid, rid, on) {
+  const r = await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + uid + "/roles/" + rid, { method: on ? "PUT" : "DELETE", headers: on ? H : { Authorization: H.Authorization } }).catch(() => ({}));
+  return !!r.ok;
+}
+async function patchAccount(env, key, what) {
+  const a = await env.ACCOUNTS.get(key, "json"); if (a) await env.ACCOUNTS.put(key, JSON.stringify(Object.assign(a, what)));
+}
+// Hourly, after the roles: everyone with Mega Deals and what stands behind it (kofi.js). It only counts, unless a switch
+// says more. kofi_truth: whoever is owed Mega Deals and hasn't got it gets it (Ko-fi's bot can add the tier role to someone
+// who comes back long after the thank-you went out). kofi_end: a role left behind by a membership that ended is taken
+// back after 3 days. A role someone was given by hand is never touched.
+async function kofiAccess(env, H, roles, members, accounts, sales) {
+  const id = (n) => (roles.find((r) => r.name.toLowerCase() === n.toLowerCase()) || {}).id, ids = { mega: id("Mega Deals"), club: id("Club"), tiers: KOFI_PERKS.map((t) => id(t[0])) };
+  if (!ids.mega) return;
+  const on = await switches(env), subs = {}, totals = {}, knew = {}, caught = sales ? {} : null;
+  if (sales) for (const a of accounts) if (a.ign) caught[a.id] = sales[a.ign.toLowerCase()] || 0;
+  // only the people this is about are looked up: holders, tier members, and everyone Ko-fi ever told us about
+  const known = new Set(); let cursor;
+  do { const p = await env.ACCOUNTS.list({ prefix: "kofi:", cursor }); p.keys.forEach((k) => known.add(k.name.slice(5))); cursor = p.list_complete ? null : p.cursor; } while (cursor);
+  const flat = new Map([...members].map(([u, m]) => [u, m.roles]));
+  for (const [u, r] of flat) if (known.has(u) || r.includes(ids.mega) || ids.tiers.some((x) => x && r.includes(x))) {
+    subs[u] = await env.ACCOUNTS.get("kofi-sub:" + u, "json"); totals[u] = known.has(u) ? Number(await env.ACCOUNTS.get("kofi:" + u) || 0) : 0;
+    for (const t of KOFI_PERKS.slice(MEGA_TIER)) if (await env.ACCOUNTS.get("kofi-welcomed:" + u + ":" + t[0])) knew[u] = true;
+  }
+  const rep = accessReport({ now: now(), members: flat, ids, subs, totals, knew, sales: caught, owners: await wdAdmins(env), was: await env.ACCOUNTS.get("kofi-access", "json") });
+  const move = async (list, want) => { const ok = []; for (const u of list.slice(0, 10)) if (await setRole(H, u, ids.mega, want)) { ok.push(u); await patchAccountRole(env, u, ids.mega, want); } return ok; };
+  if (on.kofi_truth) { rep.given = await move(rep.missing, true); rep.missing = rep.missing.filter((u) => !rep.given.includes(u)); }
+  if (on.kofi_end) { rep.taken = await move(toEnd(rep), false); rep.ended = rep.ended.filter((u) => !rep.taken.includes(u)); rep.taken.forEach((u) => delete rep.since[u]); }
+  await env.ACCOUNTS.put("kofi-access", JSON.stringify(rep));
+  if ((rep.taken || []).length) await ownerNote(env, "kofi", [{ title: "Mega Deals ended for " + (rep.taken.length === 1 ? "1 former member" : rep.taken.length + " former members"), color: 0xf6c94a, description: rep.taken.map((u) => "<@" + u + ">").join(", ") + "\nTheir Ko-fi membership is over. If one of them should keep it, give the Club role by hand." }]).catch(() => {});
+}
+async function patchAccountRole(env, id, role, on) {
+  const a = await env.ACCOUNTS.get("acct:" + id, "json"); if (!a) return;
+  const r = (a.roles || []).filter((x) => x !== role); if (on) r.push(role); await env.ACCOUNTS.put("acct:" + id, JSON.stringify(Object.assign(a, { roles: r })));
+}
+// the owner's view of it, names included: /admin/kofi. Reading it changes nothing.
+async function kofiAdmin(env) {
+  const rep = (await env.ACCOUNTS.get("kofi-access", "json")) || null, names = await supporterNames(env), at = await env.ACCOUNTS.get("roles:at");
+  if (!rep) return { checked: "Not yet. It runs once an hour." };
+  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN }, who = (await serverMembers(H)) || new Map();
+  const list = (a) => a.map((id) => ({ name: (who.get(id) || {}).name || "left the server", since: rep.since[id] ? new Date(rep.since[id] * 1000).toISOString().slice(0, 10) : "" }));
+  return { checked: new Date(rep.at * 1000).toISOString(), rolesReadFromDiscord: at ? new Date(Number(at) * 1000).toISOString() : "", haveMegaDeals: rep.holders, because: rep.why,
+    membershipEndedButStillHaveIt: list(rep.ended), givenByHand: list(rep.byHand), shouldHaveItAndDont: list(rep.missing), noPaymentIn35Days: list(rep.unpaid), noPaymentSeenYet: list(rep.unseen), couldntTell: list(rep.unsure),
+    marketCloseNames: names.map((x) => ({ supporter: (who.get(x.id) || {}).name || "", tier: x.tier, shownAs: x.name || "", why: x.why || "" })) };
+}
+// every supporter in a tier that comes with a mention: the name to print, or why there is none
+async function supporterNames(env, members, roles) {
+  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN };
+  roles = roles || await (await fetch(DISCORD + "/guilds/" + GUILD + "/roles", { headers: H })).json().catch(() => null); members = members || await serverMembers(H);
+  if (!Array.isArray(roles) || !members) return [];
+  const tiers = KOFI_PERKS.map((t) => (roles.find((r) => r.name.toLowerCase() === t[0].toLowerCase()) || {}).id), out = [];
+  for (const [id, m] of members) {
+    const ti = Math.max(-1, ...tiers.map((r, i) => (r && m.roles.includes(r) ? i : -1)));
+    if (ti < MEGA_TIER) continue;
+    const [sub, rec, a] = await Promise.all([env.ACCOUNTS.get("kofi-sub:" + id, "json"), env.ACCOUNTS.get("kofi-name:" + id, "json"), env.ACCOUNTS.get("acct:" + id, "json")]);
+    out.push(Object.assign({ id, tier: KOFI_PERKS[ti][0], nk: (await hmac(env.SESSION_SECRET || "x", "kofi-name|" + id)).slice(0, 12) }, nameState(ti, sub, rec, a && a.ign, now())));
+  }
+  return out;
+}
+async function kofiNamePress(env, it) {
+  const id = String(((it.member && it.member.user) || it.user || {}).id || ""); if (!id) return { type: 4, data: { content: "Discord didn't say who pressed it. Try again.", flags: 64 } };
+  const a = await env.ACCOUNTS.get("acct:" + id, "json"), r = nameAnswer(it, a && a.ign, now());
+  if (r.save) {
+    await env.ACCOUNTS.put("kofi-name:" + id, JSON.stringify(r.save));
+    await ownerNote(env, "kofi", [{ title: "💛 A supporter answered about their name", color: 0xf6c94a, description: "<@" + id + "> " + (r.save.ok ? "may be named in the market close as **" + (r.save.name || a.ign) + "**." : "doesn't want their name shown.") }]).catch(() => {});
+  }
+  return r.reply;
 }
 
 // The roles the site and Ko-fi hand out, created once if missing. Tier roles come from TIERS; the rest are
@@ -4320,7 +4553,7 @@ async function setupRoles(env) {
 // Discord on Ko-fi add up under their Discord id; at KOFI_MEGA lifetime dollars they get the Mega Deals role for
 // good. Ko-fi hands it to the Tiger tier and up while the membership runs. Nothing but the running total is kept.
 const KOFI_MEGA = 100;
-async function kofi(req, env) {
+export async function kofi(req, env) {
   if (!env.KOFI_TOKEN) return json({ error: "not set up" }, 503);
   let d;
   try {
@@ -4332,7 +4565,12 @@ async function kofi(req, env) {
   const id = String(d.discord_userid || "");
   // one payment is at most $500 and in USD: the token is a shared secret, not a signature, so the amounts are bounded
   const amount = Math.min(500, Number(d.amount || 0));
-  if (d.currency && String(d.currency).toUpperCase() !== "USD") return json({ ok: true, skipped: "currency" });
+  if (d.currency && String(d.currency).toUpperCase() !== "USD") {      // can't be added to a dollar total, but never lost in silence
+    const k = "kofi-cur:" + String(d.kofi_transaction_id || d.message_id || "");
+    if (!(await env.ACCOUNTS.get(k))) { await env.ACCOUNTS.put(k, "1", { expirationTtl: 90 * DAY });
+      await ownerNote(env, "kofi", [{ title: "💛 Ko-fi payment in " + String(d.currency).slice(0, 5).toUpperCase(), color: 0xf6c94a, description: "**" + String(d.from_name || "Someone").slice(0, 60) + "** paid in another currency, so the bot didn't count it, thank them or give roles. Please do those by hand.", url: "https://ko-fi.com/manage/supportreceived" }]).catch(() => {}); }
+    return json({ ok: true, skipped: "currency" });
+  }
   const seenKey = "kofi-tx:" + String(d.kofi_transaction_id || d.message_id || "");
   if (!(amount > 0) || await env.ACCOUNTS.get(seenKey)) return json({ ok: true, dup: true });
   // no more than 30 payments an hour, whatever ids they claim
@@ -4345,20 +4583,24 @@ async function kofi(req, env) {
   const log = (await env.ACCOUNTS.get(logKey, "json")) || [];
   log.push({ t: now(), a: amount, m: d.is_subscription_payment ? "sub" : "tip" });
   await env.ACCOUNTS.put(logKey, JSON.stringify(log.slice(-5000)), { expirationTtl: 400 * DAY });
-  await kofiAlert(env, d, amount, id).catch(() => {});
+  const on = await switches(env);
+  if (!on.kofi_truth || !id) await kofiAlert(env, d, amount, id).catch(() => {});
   if (!id) return json({ ok: true, unlinked: true });   // a tip without Discord linked on Ko-fi can't earn a role
   const key = "kofi:" + id;
   const total = Number(await env.ACCOUNTS.get(key) || 0) + amount;
   await env.ACCOUNTS.put(key, String(total));
   const a = await env.ACCOUNTS.get("acct:" + id, "json");
   if (a) { a.kofiTotal = total; await env.ACCOUNTS.put("acct:" + id, JSON.stringify(a)); }
+  // the last membership payment: Ko-fi never tells us that a membership ended, so this is how we know one is still paid
+  if (d.is_subscription_payment && kofiTier(d) >= 0) await env.ACCOUNTS.put("kofi-sub:" + id, JSON.stringify({ ti: kofiTier(d), t: now() }), { expirationTtl: 400 * DAY });
   if (total >= KOFI_MEGA && env.DISCORD_BOT_TOKEN) {
-    const ids = await clubRoleIds(env);
     const roles = await (await fetch(DISCORD + "/guilds/" + GUILD + "/roles", { headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN } })).json().catch(() => []);
     const mega = Array.isArray(roles) ? roles.find(r => r.name.toLowerCase() === "mega deals") : null;
     if (mega) await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + id + "/roles/" + mega.id, { method: "PUT", headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN } });
   }
-  await kofiWelcome(env, d, id, total).catch(() => {});
+  // with kofi_truth on, the owner's note comes after the thank-you, so it can say what really happened
+  const done = await kofiWelcome(env, d, id, total, on).catch(() => ({ error: true }));
+  if (on.kofi_truth) await kofiAlert(env, d, amount, id, done, on).catch(() => {});
   return json({ ok: true });
 }
 
@@ -4378,14 +4620,14 @@ function kofiTier(d) {
 // Ko-fi's own bot hands out the tier role when a supporter connects Discord, which can be well after they paid (the
 // webhook then had no Discord id to thank). Every 5 minutes: anyone holding a Ko-fi tier role who hasn't been thanked
 // for that tier gets the thank-you DM and Mega Deals for Tiger and up. The first run only records who already holds one.
-async function kofiRoleWatch(env) {
+export async function kofiRoleWatch(env) {
   if (!env.DISCORD_BOT_TOKEN) return;
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN };
   const roles = await (await fetch(DISCORD + "/guilds/" + GUILD + "/roles", { headers: H })).json().catch(() => null);
   if (!Array.isArray(roles)) return;
   const tierOf = {}; for (const r of roles) { const i = KOFI_PERKS.findIndex(t => t[0].toLowerCase() === r.name.toLowerCase()); if (i >= 0) tierOf[r.id] = i; }
   const megaId = (roles.find(r => r.name.toLowerCase() === "mega deals") || {}).id;
-  const seeded = await env.ACCOUNTS.get("kofi-rolewatch:seeded");
+  const seeded = await env.ACCOUNTS.get("kofi-rolewatch:seeded"), on = await switches(env);
   let after = "0", sent = 0;
   for (let page = 0; page < 10; page++) {
     const ms = await (await fetch(DISCORD + "/guilds/" + GUILD + "/members?limit=1000&after=" + after, { headers: H })).json().catch(() => null);
@@ -4395,11 +4637,26 @@ async function kofiRoleWatch(env) {
       const ti = Math.max(-1, ...(m.roles || []).map(r => (r in tierOf ? tierOf[r] : -1)));
       if (ti < 0) continue;
       const key = "kofi-welcomed:" + m.user.id + ":" + KOFI_PERKS[ti][0];
-      if (await env.ACCOUNTS.get(key)) continue;
+      if (await env.ACCOUNTS.get(key)) {
+        // thanked before anyone was asked about their name: one question, once
+        if (on.kofi_names && ti >= MEGA_TIER && sent < 5 && !(await env.ACCOUNTS.get("kofi-asked:" + m.user.id)) && !(await env.ACCOUNTS.get("kofi-name:" + m.user.id))) {
+          await env.ACCOUNTS.put("kofi-asked:" + m.user.id, String(now()), { expirationTtl: 400 * DAY }); sent++;
+          const a = await env.ACCOUNTS.get("acct:" + m.user.id, "json").catch(() => null);
+          await sendKept(env, m.user.id, { embeds: [{ title: "💛 A question from Club FM", color: 0xf6c94a, description: nameAsk() }], components: nameButtons(ti, a && a.ign) }, "kofi-ask|" + m.user.id, "supporter name question");
+        }
+        continue;
+      }
       await env.ACCOUNTS.put(key, "1", { expirationTtl: 400 * DAY });
       if (!seeded || sent >= 5) continue;
       const mega = ti >= 2;
-      if (mega && megaId && !(m.roles || []).includes(megaId)) await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + m.user.id + "/roles/" + megaId, { method: "PUT", headers: H });
+      let gave = (m.roles || []).includes(megaId);
+      if (mega && megaId && !gave) gave = !!(await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + m.user.id + "/roles/" + megaId, { method: "PUT", headers: H }).catch(() => ({}))).ok;
+      if (on.kofi_truth) {
+        const got = { role: true, mega: mega && gave && await openMega(env, H, m.user.id), ign: await hasIgn(env, m.user.id), failed: mega && !gave ? ["Mega Deals"] : [] };
+        const dm = await kofiThanks(env, m.user.id, ti, mega, on, got);
+        await ownerNote(env, "kofi", [{ title: "💛 Ko-fi supporter connected Discord", color: 0xf6c94a, description: ["<@" + m.user.id + "> now holds the " + KOFI_PERKS[ti][0] + " role."].concat(ownerLines(ti, on, got, dm)).join("\n").slice(0, 4000) }]);
+        sent++; continue;
+      }
       await kofiThanks(env, m.user.id, ti, mega);
       await ownerNote(env, "kofi", [{ title: "💛 Ko-fi supporter connected Discord", color: 0xf6c94a, description: "<@" + m.user.id + "> now holds the " + KOFI_PERKS[ti][0] + " role. The Club FM bot sent them the thank-you and perks" + (mega ? " and Mega Deals." : ".") }]);
       sent++;
@@ -4410,7 +4667,7 @@ async function kofiRoleWatch(env) {
   if (!seeded) await env.ACCOUNTS.put("kofi-rolewatch:seeded", String(now()));
 }
 // The owner hears about every payment right away: who, how much, which tier, and whether the supporter can be reached.
-async function kofiAlert(env, d, amount, id) {
+async function kofiAlert(env, d, amount, id, done, on) {
   if (!env.DISCORD_BOT_TOKEN) return;
   const ti = kofiTier(d), tier = ti >= 0 ? KOFI_PERKS[ti][0] : "";
   const kind = d.is_subscription_payment ? (d.is_first_subscription_payment ? "New member" : "Membership renewed") : "New tip";
@@ -4418,13 +4675,27 @@ async function kofiAlert(env, d, amount, id) {
     "**" + String(d.from_name || "Someone").slice(0, 60) + "**, $" + amount + (tier ? ", " + tier + " tier" : ""),
     id ? "Discord linked: <@" + id + ">. The Club FM bot sent the thank-you and perks, and gave the roles." : "Discord not linked on Ko-fi, so the bot can't reach them. Ko-fi showed them the tier's welcome message; a personal note goes through ko-fi.com, Messages.",
   ];
+  if (done) lines.splice(1, 1, ...(done.got ? ["Discord linked: <@" + id + ">."].concat(ownerLines(done.ti, on, done.got, done.dm)) : done.error ? ["Discord linked: <@" + id + ">. **The thank-you and roles failed.** Check their roles by hand."] : ["Discord linked: <@" + id + ">. Thanked before, so no new message."]));
   if (d.message) lines.push("Their message: " + String(d.message).slice(0, 300));
   await ownerNote(env, "kofi", [{ title: "💛 " + kind + " on Ko-fi", color: 0xf6c94a, description: lines.join("\n"), url: "https://ko-fi.com/manage/supportreceived" }]);
 }
 // A supporter who linked Discord on Ko-fi gets a thank-you DM from the bot with every perk of their tier, and their
 // roles straight away (Ko-fi's own bot hands out the tier roles too; this covers a slow or missed hand-off). Once per
 // supporter per tier, on the first payment, so renewals don't repeat it.
-async function kofiWelcome(env, d, id, total) {
+async function hasIgn(env, id) { const a = await env.ACCOUNTS.get("acct:" + id, "json").catch(() => null); return !!(a && a.ign); }
+// The Mega Deals role alone opens nothing yet: the channel goes by the role of each world and the site by the roles saved
+// with the account, both from the hourly run. This does both now, so "On now" in the thank-you is true when it's read.
+// false: something isn't open yet, and the hourly run will do it
+async function openMega(env, H, id) {
+  try {
+    const m = await (await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + id, { headers: H })).json(); if (!m || !Array.isArray(m.roles)) return false;
+    const w = await worldIds(env), roles = m.roles.map(String); let all = !!(w && w.roles && w.roles.mega);
+    if (all) for (const world of memberWorlds(w, roles)) { const r = w.roles.mega[world]; if (r && !roles.includes(String(r))) { if (await setRole(H, id, r, true)) roles.push(String(r)); else all = false; } }
+    const a = await env.ACCOUNTS.get("acct:" + id, "json"); if (a) await env.ACCOUNTS.put("acct:" + id, JSON.stringify(Object.assign(a, { roles, inGuild: true })));
+    return all;
+  } catch (e) { return false; }
+}
+async function kofiWelcome(env, d, id, total, on) {
   if (!env.DISCORD_BOT_TOKEN || !id) return;
   const ti = kofiTier(d), sub = !!d.is_subscription_payment;
   if (sub && ti < 0) return;
@@ -4436,14 +4707,20 @@ async function kofiWelcome(env, d, id, total) {
   const rid = (n) => (Array.isArray(roles) ? (roles.find(r => r.name.toLowerCase() === n.toLowerCase()) || {}).id : null);
   const mega = sub ? ti >= 2 : total >= KOFI_MEGA;
   const give = sub ? [KOFI_PERKS[ti][0]] : []; if (mega) give.push("Mega Deals");
-  for (const n of give) { const r = rid(n); if (r) await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + id + "/roles/" + r, { method: "PUT", headers: H }); }
+  const failed = [];
+  for (const n of give) { const r = rid(n); const x = r ? await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + id + "/roles/" + r, { method: "PUT", headers: H }).catch(() => ({})) : {}; if (!x.ok) failed.push(n); }
+  if (on && on.kofi_truth) {
+    const t = sub ? ti : -1, got = { role: sub && !failed.includes(KOFI_PERKS[ti][0]), mega: mega && !failed.includes("Mega Deals") && await openMega(env, H, id), ign: await hasIgn(env, id), failed };
+    return { ti: t, got, dm: await kofiThanks(env, id, t, mega, on, got) };
+  }
   await kofiThanks(env, id, sub ? ti : -1, mega);
 }
 // The thank-you DM: the tier's whole perk list, with the Mega Deals congrats when it comes with it. ti -1 is a tip.
-async function kofiThanks(env, id, ti, mega) {
+async function kofiThanks(env, id, ti, mega, on, got) {
   const sub = ti >= 0;
   let desc;
-  if (sub) {
+  if (on && on.kofi_truth) desc = thanksText(ti, mega, on, got);
+  else if (sub) {
     const t = KOFI_PERKS[ti], perks = [];
     // the tier's own role, then its perks, then every lower tier's perks (one role: the tier's own)
     perks.push(t[1]);
@@ -4458,7 +4735,13 @@ async function kofiThanks(env, id, ti, mega) {
       (mega ? "\n\n🔔 **Congrats, your support passed $100, so Mega Deals is yours for good.** Open the private #mega-deals channel, or sign in with Discord on maplefm.gg to see them on the board." : "") +
       "\n\nSee you in the FM.\nMaya";
   }
-  await wdDM(env, [id], [{ title: "💛 Thank you from Club FM", color: 0xf6c94a, description: desc.slice(0, 4000), url: "https://maplefm.gg/?ref=kofi" }]);
+  const body = { embeds: [{ title: "💛 Thank you from Club FM", color: 0xf6c94a, description: desc.slice(0, 4000), url: "https://maplefm.gg/?ref=kofi" }] };
+  if (on && on.kofi_names && ti >= 0) {
+    const a = await env.ACCOUNTS.get("acct:" + id, "json").catch(() => null);
+    if (ti >= MEGA_TIER) { body.embeds.push({ color: 0xf6c94a, description: nameAsk() }); await env.ACCOUNTS.put("kofi-asked:" + id, String(now()), { expirationTtl: 400 * DAY }); }
+    body.components = nameButtons(ti, a && a.ign);
+  }
+  return sendKept(env, id, body, "kofi|" + id + "|" + ti + "|" + (mega ? 1 : 0), "supporter thank-you");
 }
 
 // ---------------------------------------------------------------- helpers

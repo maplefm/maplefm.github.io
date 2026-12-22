@@ -21,6 +21,9 @@ STATE.json is kept on the live branch so nothing is posted twice.
 """
 import sys, os, json, math, glob, datetime, socket, subprocess, urllib.request, time, re, hashlib, secrets
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path: sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+try: import messages                  # which of the new messages are on (data/messages.json)
+except ImportError:                   # the maintenance job runs a copy of this file alone: today's messages, nothing new
+    class messages: on = staticmethod(lambda *a: False); count = staticmethod(lambda *a: None)
 import hold                 # the members' head start: worker/src/hold.js, asked from here
 
 try:
@@ -38,6 +41,7 @@ REC_OVER = 1.10       # a record: 10% over the highest sale of the item we've se
 REC_SALES = 10
 REC_MIN = 100000
 FIRST_MIN = 100000    # a first sale: an item never seen sold before, at this price or more
+SUR_WAIT = 90 * 60     # with "best_sales" on: how long a sale can wait for a place before it is old news
 SUR_DAY = 10          # live surprise posts per world per Eastern day, one per item; the rest show in the daily wrap
 ROOMS, CHANNELS = 20, 40
 WORKER = "https://api.maplefm.gg"
@@ -109,7 +113,7 @@ def outbox(kind, embeds, thread, until=0):
     if until: e["until"] = int(until)         # the Worker drops it unposted after this
     box.append(e)
     save(p, box[-60:])
-    LAST = {"status": "queued", "id": e["id"]}
+    LAST = {"status": "queued", "id": e["id"]}         # the Worker posts it: queued is not delivered
     return True
 
 # What the last webhook post came to (Dec 14 2026). status is "delivered" (Discord answered with the message),
@@ -117,6 +121,16 @@ def outbox(kind, embeds, thread, until=0):
 # have arrived), or "queued" (in another world's outbox: the Worker posts it and tools/zflush.py brings back when). It
 # never holds the webhook address.
 LAST = {}
+
+def landed(ok):
+    """Whether a post may be written down as done: Discord took it, or gave no clear answer. The second kind may be there,
+    so sending it again could show it twice. Only a clear no is tried again."""
+    return bool(ok) or LAST.get("status") == "uncertain"
+
+def _unsent(e):
+    """The connection never opened, so Discord got nothing and trying again is safe."""
+    why = getattr(e, "reason", e)
+    return isinstance(why, (socket.gaierror, ConnectionRefusedError))
 
 def _say(kind, *what):
     """to the job's log, which anyone can read. Never about a Mega Deal: that one exists is the members' news for its first
@@ -130,8 +144,8 @@ def _delivered(raw):
     LAST = {"status": "delivered", "id": str(m.get("id") or ""), "channel": str(m.get("channel_id") or ""), "at": str(m.get("timestamp") or "")}
 
 def post(kind, content=None, embeds=None, thread=None, once=False, until=0):
-    """A webhook post. once=True sends a single time and never retries after an unclear answer, for posts where a
-    repeat would be worse than a miss. thread names the post when the webhook's channel is a forum (#mega-deals is one from Nov 29
+    """A webhook post. After an unclear answer (a timeout, a dropped connection) it is never sent again: it may have
+    arrived. once=True also gives up when the connection never opened. thread names the post when the webhook's channel is a forum (#mega-deals is one from Nov 29
     2026: each deal its own post, members reply inside it); a text channel refuses a thread name, so the post is sent
     again without one."""
     global LAST
@@ -160,11 +174,12 @@ def post(kind, content=None, embeds=None, thread=None, once=False, until=0):
             LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}
             _say(kind, e.code, msg); return False
         except Exception as e:
+            # nobody answered the door: it can't have arrived, so it may be sent again. "unsent" tells job_deals; to a site
+            # note sent once it stays "uncertain" (a person looks at it)
             LAST = {"status": "uncertain", "code": type(e).__name__}
-            # nobody answered the door: it can't have arrived, so a deal may be sent again (job_deals)
-            if isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror)): LAST["unsent"] = True
+            if _unsent(e): LAST.update({"unsent": True}, **({} if once else {"status": "failed"}))
             _say(kind, type(e).__name__)
-            if once: return False
+            if once or not LAST.get("unsent"): return False
             time.sleep(2)
     return False
 
@@ -177,6 +192,33 @@ def _mapnames():
         try: _MAPN = set(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "mapnames.json"), encoding="utf-8")))
         except Exception: _MAPN = set()
     return _MAPN
+
+def short(n):
+    """a price the way the site writes it on its boards (assets/board.js short): 3.2M, 13.9M, 780K, 1.24B; under 10,000 in full"""
+    n = int(n or 0)
+    for at, size, unit, more in ((999.5e6, 1e9, "B", None), (999.5e3, 1e6, "M", 9.95e6), (1e4, 1e3, "K", 99.95e3)):
+        if n < at: continue
+        places = 2 if more is None else (1 if n >= more else 2) if unit == "M" else (0 if n >= more else 1)
+        x = f"{n / size + 1e-9:.{places}f}"           # a half goes up, as on the site: 312,500 is 313K
+        return (x.rstrip("0").rstrip(".") if "." in x else x) + unit
+    return f"{n:,}"
+
+def place(r):
+    """Where a listing is, as the board writes it: "CH 12, Free Market 4". Anything not read cleanly is left out."""
+    room = re.fullmatch(r"FM(\d{1,2})", str(r.get("r") or "").strip())
+    return ", ".join(x for x in (f"CH {int(r['c'])}" if str(r.get("c") or "").isdigit() else "", f"Free Market {room[1]}" if room else "") if x)
+
+def scan_hours(data_dir, start, end):
+    """How many hours of a day the shop scanners read anything in this world. A world whose scanners stopped at 6 AM must
+    not get a post that reads like a whole day (Dec 22 2026: Zenith's stopped at 5:58 AM)."""
+    seen = set()
+    for who, doc in scan_docs(data_dir):
+        src = str(doc.get("src") or "")
+        if not src.startswith("watcher") or "chat" in src: continue
+        for r in doc["rows"]:
+            for t in (int(r.get("t") or 0), int(r.get("ss") or 0)):
+                if start <= t < end: seen.add((t - start) // 3600)
+    return len(seen)
 
 def spot(r):
     """Where a listing was: "FM7 ch5". A room the watcher couldn't read cleanly is left out rather than shown as junk."""
@@ -436,7 +478,7 @@ def note_surprises(data_dir, found, hiw, now):
     sp = os.path.join(data_dir, "discord_surprises.json")
     box = [x for x in load(sp, []) if isinstance(x, dict) and now - int(x.get("t") or 0) < 6 * 3600]
     have = {x.get("key") for x in box}
-    for p, r, who, key, why in found:
+    for p, r, who, key, why, *_ in found:
         q = int(r.get("q") or 1); item = str(r.get("i")); u = p / q
         when = int(r.get("ss") or r.get("t") or now)
         if why == "record" and u > float((recs.get(item) or {}).get("p") or 0):
@@ -519,24 +561,33 @@ def job_sales(data_dir, state_path):
         if key in seen and now - seen[key] < 86400: continue
         it = board.get(r.get("i")); k = str(r.get("i"))
         why = surprise(r, it, hiw.get(k), r.get("i") in names)
-        if why: new.append((p, r, who, key, why))
+        if why: new.append((p, r, who, key, why, when))
     new.sort(key=lambda x: -x[0])
     today = datetime.datetime.now(ET).strftime("%Y-%m-%d")
     days = {d: v for d, v in (st.get("sales_days") or {}).items() if d >= (datetime.datetime.now(ET) - datetime.timedelta(days=3)).strftime("%Y-%m-%d")}
     dn = days.setdefault(today, {"n": 0, "items": []})
     picked = []
-    for x in new:
-        if len(picked) >= MAX_SALES or dn["n"] + len(picked) >= SUR_DAY: break
+    # Windia finds 40 to 200 of these a day and spent all ten by about 3 AM, on whatever sold first. Spread out, a new
+    # place opens about every 2.7 hours and the biggest sale of the last 90 minutes takes it. The sale is over either
+    # way, so nobody loses by the wait, and people who star the item still hear at once (note_surprises).
+    room = SUR_DAY
+    if messages.on("best_sales") and not WORLD:
+        for x in new:
+            if now - x[5] > SUR_WAIT: seen[x[3]] = now
+        new_ = [x for x in new if now - x[5] <= SUR_WAIT]
+        t = datetime.datetime.now(ET); room = min(SUR_DAY, 2 + int((t.hour * 60 + t.minute) / 1440 * 9))
+    else: new_ = new
+    for x in new_:
+        if len(picked) >= MAX_SALES or dn["n"] + len(picked) >= room: break
         it = str(x[1].get("i")).lower()
         if it in dn["items"] or any(str(y[1].get("i")).lower() == it for y in picked): seen[x[3]] = now; continue
         picked.append(x)
     if dn["n"] + len(picked) >= SUR_DAY:
         for x in new: seen[x[3]] = now          # the day is full: the rest go to the daily wrap, not tomorrow's posts
     note_surprises(data_dir, new, hiw, now)
+    tries = {k: v for k, v in (st.get("sales_tries") or {}).items() if now - v[1] < 86400}
     picked = [x for x, held in zip(picked, still_held(data_dir, [x[1] for x in picked], now)) if not held]     # posted once its head start is over
-    for p, r, who, key, why in picked:
-        dn["n"] += 1; dn["items"].append(str(r.get("i")).lower())
-        seen[key] = now
+    for p, r, who, key, why, _ in picked:
         q = int(r.get("q") or 1)
         where = spot(r)
         it = board.get(r.get("i"))
@@ -555,7 +606,12 @@ def job_sales(data_dir, state_path):
                "url": board_link("sale", r.get("i"), r.get("s"), p, sold=True, t=now)}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
-        post("big_sales", embeds=[emb])
+        # Discord said no: it doesn't count toward the day and the next pass tries again, three times at most
+        if not landed(post("big_sales", embeds=[emb])) and tries.get(key, [0])[0] < 2:
+            tries[key] = [tries.get(key, [0])[0] + 1, now]; continue
+        tries.pop(key, None)
+        dn["n"] += 1; dn["items"].append(str(r.get("i")).lower())
+        seen[key] = now
     # every trusted sale raises its item's high, posted or not, so the next record is measured against the true high
     for p, r, who, key, when in sold_today:
         u = p / max(1, int(r.get("q") or 1)); k = str(r.get("i"))
@@ -564,6 +620,7 @@ def job_sales(data_dir, state_path):
     st["sales_seen"] = {k: v for k, v in seen.items() if v >= cutoff}
     st["sales_hi"] = hiw
     st["sales_days"] = days
+    st["sales_tries"] = tries
     st["sales_mark"] = latest
     save(state_path, st)
 
@@ -591,9 +648,37 @@ def trusted_sales(data_dir):
     return list(out.values())
 
 
+def sane_sales(data_dir, board, start, end):
+    """the trusted sales between two times that pass the live posts' misread guard, highest first"""
+    def sane(p, r):
+        it = board.get(r.get("i")); u = p / max(1, int(r.get("q") or 1))
+        if not firm(it): return p >= FIRST_MIN and r.get("i") in board
+        sure = it.get("equip") and isinstance(r.get("x"), dict) and r["x"].get("_ok")
+        return u <= it["typ"] * 8 or sure
+    return sorted((x for x in trusted_sales(data_dir) if start <= x[3] < end and sane(x[0], x[1])), key=lambda x: -x[0])
+
+def best_lines(sold, board, most, kind):
+    out, names = [], set()
+    for p, r, who, when in sold:
+        if str(r.get("i")) in names: continue
+        names.add(str(r.get("i"))); q = int(r.get("q") or 1)
+        # a scrolled or rolled equip says so, so a +12 ATT Steel Slain at 10.8M doesn't read as the item's price (Dec 5 2026)
+        it = board.get(r.get("i")) or {}
+        how, words = copy_kind(r, it) if it.get("equip") else ("", "")
+        tag = f" ({plain(words, 32)})" if words else " (clean)" if how == "plain" else ""
+        out.append(f"[{plain(shown(r.get('i')), 48)}]({board_link(kind, r.get('i'), r.get('s'), p, sold=True)}){tag} " + (f"×{q} " if q > 1 else "") + f"**{meso(p)}**")
+        if len(out) >= most: break
+    return out
+
+def top_sales(data_dir, board, start, end, most, kind, now=None):
+    sold = sane_sales(data_dir, board, start, end)[:most * 8]
+    # the links name the seller and the price, so a sale waits while the same seller has another copy in the head start
+    return best_lines([x for x, held in zip(sold, still_held(data_dir, [x[1] for x in sold], int(now or time.time()))) if not held], board, most, kind)
+
 def job_wrap(data_dir, state_path):
     """The daily wrap, one post per world after 1 AM Eastern for the day before: the top sales, the biggest movers, how
     many sales our scanners caught and who caught the most. The live channel only gets surprises; this is the rest."""
+    if messages.on("one_close"): return          # it is part of the market close (tools/marketclose.py)
     st = load(state_path, {})
     nowet = datetime.datetime.now(ET)
     if nowet.hour < 1: return
@@ -603,12 +688,7 @@ def job_wrap(data_dir, state_path):
         st["wrap_day"] = str(day); save(state_path, st); return
     start = int(datetime.datetime.combine(day, datetime.time(0), ET).timestamp()); end = start + 86400
     board = {r.get("item"): r for r in (load(os.path.join(data_dir, "summary-" + WORLD.lower() + ".json" if WORLD else "summary.json"), {}).get("rows") or []) if isinstance(r, dict)}
-    def sane(p, r):
-        it = board.get(r.get("i")); u = p / max(1, int(r.get("q") or 1))
-        if not firm(it): return p >= FIRST_MIN and r.get("i") in board
-        sure = it.get("equip") and isinstance(r.get("x"), dict) and r["x"].get("_ok")
-        return u <= it["typ"] * 8 or sure                       # the live posts' misread guard
-    sold = [x for x in trusted_sales(data_dir) if start <= x[3] < end and sane(x[0], x[1])]
+    sold = sane_sales(data_dir, board, start, end)
     # how busy the day was: every scanner's sold rows, one per seller, item and price (not only the ones two saw)
     caught = {}
     for who, d in scan_docs(data_dir):
@@ -619,32 +699,25 @@ def job_wrap(data_dir, state_path):
                 caught.setdefault(f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}|{r.get("p")}', who)
     if not sold:
         st["wrap_day"] = str(day); save(state_path, st); return
-    sold.sort(key=lambda x: -x[0])
     by = {}
     for who in caught.values(): by[who] = by.get(who, 0) + 1
     topw = sorted(by.items(), key=lambda x: -x[1])
     lines = [f"**{len(caught):,}** sales caught by **{len(by)}** scanner{'s' if len(by) != 1 else ''}" + (f" · most by **{plain(topw[0][0], 24)}** ({topw[0][1]:,})" if topw else "")]
-    top = []; names = set()
-    for p, r, who, when in sold:
-        if str(r.get("i")) in names: continue
-        names.add(str(r.get("i"))); q = int(r.get("q") or 1)
-        # a scrolled or rolled equip says so, so a +12 ATT Steel Slain at 10.8M doesn't read as the item's price (Dec 5 2026)
-        it = board.get(r.get("i")) or {}
-        kind, words = copy_kind(r, it) if it.get("equip") else ("", "")
-        tag = f" ({plain(words, 32)})" if words else " (clean)" if kind == "plain" else ""
-        top.append(f"{len(top) + 1}. [{plain(shown(r.get('i')), 48)}]({board_link("wrap", r.get('i'), r.get('s'), p, sold=True)}){tag} " + (f"×{q} " if q > 1 else "") + f"**{meso(p)}**")
-        if len(top) >= 5: break
+    top = [f"{i}. {x}" for i, x in enumerate(best_lines(sold, board, 5, "wrap"), 1)]
     mv = []
     for it in board.values():
         m = (it.get("mv") or [None])[0]
         if firm(it) and (it.get("salesN") or 0) >= 10 and isinstance(m, (int, float)) and abs(m) >= 0.1: mv.append((abs(m), m, it))
     mv.sort(key=lambda x: -x[0])
     movers = [f"{'▲' if m > 0 else '▼'} {plain(shown(it['item']), 40)} {pct(m)} to {mz(int(it['typ']))}" for _, m, it in mv[:3]]
+    hours = scan_hours(data_dir, start, end)
+    if messages.on("short_day") and hours < 12:             # not a whole day: say so, and claim no price changes from it
+        movers = []; lines.append(f"The scanners only read {WORLD or 'Windia'} for {hours} hour{'' if hours == 1 else 's'} of this day.")
     fields = [{"name": "Top sales", "value": "\n".join(top)[:1024], "inline": False}]
     if movers: fields.append({"name": "Biggest movers, 24h", "value": "\n".join(movers)[:1024], "inline": False})
     emb = {"title": f"{WORLD or 'Windia'} daily wrap · {day.strftime('%b %-d')}", "description": "\n".join(lines), "color": GOLD, "fields": fields,
            "footer": {"text": "Scan while you shop and your name lands here · maplefm.gg/contribute.html"}}
-    if post("big_sales", embeds=[emb]):
+    if landed(post("big_sales", embeds=[emb])):
         st["wrap_day"] = str(day); save(state_path, st)
 
 
@@ -700,9 +773,14 @@ def job_ranks(ranks_path, state_path):
             ph = photo_of(w["name"])
             if ph: emb["thumbnail"] = {"url": ph}
         embeds.append(emb)
-    if embeds:
-        post("ranks", embeds=embeds)
-    st["ranks"] = {w["name"].lower(): {"sales": w["sales"], "rank": w["rank"]} for w in board}
+    new = {w["name"].lower(): {"sales": w["sales"], "rank": w["rank"]} for w in board}
+    st["rank_tries"] = st.get("rank_tries", 0) + 1 if embeds and not landed(post("ranks", embeds=embeds)) else 0
+    if 0 < st["rank_tries"] < 4:
+        # Discord said no: the people in the post keep their old standing, so the next run finds the same news again
+        for w, _ in events[:10]:
+            if old.get(w["name"].lower()): new[w["name"].lower()] = old[w["name"].lower()]
+            else: new.pop(w["name"].lower(), None)
+    st["ranks"] = new
     save(state_path, st)
 
 # ---------------------------------------------------------------- market close
@@ -715,6 +793,9 @@ def job_report(report_path, state_path, pdf_path=""):
     day = rep.get("day")
     if not day or st.get("report_day") == day:
         return
+    if messages.on("one_close"):
+        # tools/marketclose.py posts it with the day's best sales. The day is still marked: the partner's post waits for it
+        st["report_day"] = day; save(state_path, st); return
     m, s = rep.get("market") or {}, rep.get("stats") or {}
     up = (m.get("chg") or 0) >= 0
     big_icon = None
@@ -741,13 +822,24 @@ def job_report(report_path, state_path, pdf_path=""):
         if pdf_path and os.path.isfile(pdf_path) and 1000 < os.path.getsize(pdf_path) < 8 * 1024 * 1024: pdf = open(pdf_path, "rb").read()
         elif pdf_path: print("market close: no PDF to attach", pdf_path)
     except Exception as e: print("market close pdf", e)
-    sent = post_files("market_close", [(f"club-fm-market-close-{day}.pdf", pdf)], [emb]) if pdf else False
-    if sent or post("market_close", embeds=[emb]):
+    # without the PDF only when Discord clearly refused it with one: after no clear answer it may be there already
+    if (pdf and landed(post_files("market_close", [(f"club-fm-market-close-{day}.pdf", pdf)], [emb]))) or landed(post("market_close", embeds=[emb])):
         st["report_day"] = day
         save(state_path, st)
 
+def kofi_names():
+    """The names of supporters (Tiger and up, while the membership runs) who said yes to being named in the market close,
+    as they asked to be shown: "shown" in the server's list. Being on the supporters wall is not that yes (owner, Dec 22
+    2026: confirm the preferred name and consent first), so until the server keeps those answers this is empty.
+    {nk: name}; nk is the server's own mark for that person, which says nothing about who they are."""
+    try:
+        l = json.load(urllib.request.urlopen(urllib.request.Request(f"{WORKER}/public/supporters", headers={"User-Agent": "clubfm"}), timeout=20))
+        return {str(x.get("nk") or x["shown"]): plain(x["shown"], 24) for x in l if x.get("tier") in ("Tiger", "FangBlade", "Beta Tester") and isinstance(x.get("shown"), str) and x["shown"].strip()}
+    except Exception: return {}                  # nobody is marked as thanked, so the next night tries again
+
 # ---------------------------------------------------------------- coverage
 def job_coverage(data_dir, state_path):
+    if messages.on("fewer_repeats"): return            # the coverage map already says it
     st = load(state_path, {})
     # the day being closed, the same rule as the market report: a run before noon closes the day before
     nowet = datetime.datetime.now(ET)
@@ -786,8 +878,8 @@ def job_coverage(data_dir, state_path):
             fields.append({"name": "Needs scanning", "value": f"{len(gaps)} of {ROOMS} rooms barely touched. Open FM Watcher and pick any room.", "inline": False})
         elif gaps:
             fields.append({"name": "Needs scanning", "value": ", ".join(gaps)[:1000], "inline": False})
-    if post("coverage", embeds=[{"title": f"Coverage · {today}", "description": desc, "color": BLUE, "fields": fields,
-                                 "url": f"{SITE}/contribute.html"}]):
+    if landed(post("coverage", embeds=[{"title": f"Coverage · {today}", "description": desc, "color": BLUE, "fields": fields,
+                                 "url": f"{SITE}/contribute.html"}])):
         st["coverage_day"] = today
         save(state_path, st)
 
@@ -799,11 +891,10 @@ _PRIVATE_WORDS = re.compile(r"\b(reddit|ko-?fi|supporters?|tiers?|outreach|whisp
 
 # people's names stay out too; they are kept here only as hashes so the public repo never spells them
 _PRIVATE_NAMES = {'a1840631abf6', '3f7a4e57eaa3', '0e484982a843'}
+def private_name(s):
+    return any(hashlib.sha256(("clubfm:" + w.lower()).encode()).hexdigest()[:12] in _PRIVATE_NAMES for w in re.findall(r"[A-Za-z]+", str(s or "")))
 class _Private:
-    def search(self, s):
-        s = str(s or "")
-        if _PRIVATE_WORDS.search(s): return True
-        return any(hashlib.sha256(("clubfm:" + w.lower()).encode()).hexdigest()[:12] in _PRIVATE_NAMES for w in re.findall(r"[A-Za-z]+", s))
+    def search(self, s): return bool(_PRIVATE_WORDS.search(str(s or ""))) or private_name(s)
 PRIVATE = _Private()
 
 def plain_change(subj):
@@ -1051,6 +1142,8 @@ def job_news(state_path, rng=None, digest=False, catchup=False):
     held = st.get("held") if isinstance(st.get("held"), dict) else None
     ev = {"mode": mode, "state": note, "pending": len(st["pending"]), "held": len((held or {}).get("changes") or []), "anchor": anchor}
 
+    if messages.on("site_notes"): return notes_run(st, state_path, job, slot, t0, digest, unfinished, ev)
+
     if catchup:
         if not held or not held.get("changes"):
             news_record(st, job, slot, t0, "skipped", "post the held backlog", "nothing is held", ev)
@@ -1080,6 +1173,31 @@ def job_news(state_path, rng=None, digest=False, catchup=False):
                     f"nothing new to post; {ev['held']} older changes are held for review" if ev["held"] else "nothing changed that visitors can see", ev)
         news_persist(state_path, st); return "skipped"
     return deliver(st, state_path, job, slot, t0, list(st["pending"]), list(st["pending_pages"]))
+
+def notes_run(st, state_path, job, slot, t0, digest, unfinished, ev):
+    """The daily note from data/site-notes.json, written for players. Code changes only go in the record. There is no
+    catch-up post any more: what the old note left behind is out of date and is recorded as left out."""
+    import sitenotes
+    sitenotes.shelve(st, slot[:10])
+    ev.update(pending=0, held=0)
+    def end(status, said, out=None, err=None):
+        news_record(st, job, slot, t0, status, "post the day's notes for players", said, ev, err)
+        return (out or status) if news_persist(state_path, st) else "unsaved"
+    if unfinished:
+        # the last post may have arrived. Its notes were marked before it was sent, so they are not sent again
+        return end("uncertain", "the last send has no recorded outcome: it was not sent again", err="delivery_uncertain")
+    if not digest: return end("collected", "code changes recorded, nothing to post from them")
+    if (st.get("last_delivery") or {}).get("slot") == slot: return end("skipped", "today's note already went out")
+    notes = sitenotes.due(st, slot, load(sitenotes.FILE, []))
+    ev["waiting"] = sum(1 for r in st.get("record") or [] if r.get("status") in ("waiting", "needs a rewrite"))
+    if not notes: return end("skipped", "nothing to announce")
+    how = "posted" if len(notes) == 1 else "posted together"
+    for n in notes: sitenotes.note(st, slot, "note", n["id"], "sent, no clear answer")
+    out = deliver(st, state_path, job, slot, t0, [sitenotes.line(n) for n in notes], [], "New on Club FM")
+    if out in ("delivered", "failed"):
+        for n in notes: sitenotes.note(st, slot, "note", n["id"], how if out == "delivered" else "waiting", "" if out == "delivered" else "Discord refused the post")
+        if not news_persist(state_path, st): out = "unsaved"
+    return out
 
 def news_preview(state_path):
     """Prints what the daily note and the held backlog would say. Sends nothing and saves nothing."""
@@ -1117,11 +1235,20 @@ def post_files(kind, files, embeds, once=False):
             LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}
             print("discord", kind, e.code, e.read()[:200]); return False
         except Exception as e:
-            LAST = {"status": "uncertain", "code": type(e).__name__}
+            LAST = {"status": "failed" if _unsent(e) and not once else "uncertain", "code": type(e).__name__}
             print("discord", kind, type(e).__name__)
-            if once: return False
+            if LAST["status"] == "uncertain": return False
             time.sleep(2)
     return False
+
+JOB = ""            # which job is posting, for the day's totals (messages.count)
+def _counted(send):
+    def counted(kind, *a, **k):
+        ok = send(kind, *a, **k)
+        messages.count(JOB or kind, WORLD or "Windia", LAST.get("status"))
+        return ok
+    return counted
+post, post_files = _counted(post), _counted(post_files)
 
 def digest_embed(pending, title=None, more=0):
     lines = ["• " + x for x in pending[:12]]
@@ -1472,7 +1599,15 @@ def job_weekly(report_path, ranks_path, state_path):
     sale, the scanners who caught the most this week, new supporters. Posts to the digest hook, else site-updates."""
     st = load(state_path, {})
     rep, ranks = load(report_path, {}), load(ranks_path, {})
-    today = datetime.datetime.now(ET).date()
+    now = datetime.datetime.now(ET); today = now.date()
+    if messages.on("weekly_card"):
+        # Sunday 6 PM Eastern, from the pump alone (owner, Dec 22 2026: a consistent time). GitHub's own schedule ran it
+        # anywhere from Sunday evening to Monday 5 AM, and its state was never saved. Late only if the pump was down.
+        if os.environ.get("WEEKLY_SENDER") != "pump": return
+        today -= datetime.timedelta(days=(today.weekday() + 1) % 7)            # the Sunday this card is for
+        start = datetime.datetime.combine(today, datetime.time(18), ET)
+        if not start <= now < start + datetime.timedelta(hours=18): return
+    elif os.environ.get("WEEKLY_SENDER") == "pump": return
     wk = today.isoformat()
     if st.get("weekly") == wk or not rep.get("market"): return
     def week_chg(series):
@@ -1520,7 +1655,27 @@ def job_weekly(report_path, ranks_path, state_path):
            "footer": {"text": "Full report at maplefm.gg/report.html · ranks at maplefm.gg"}}
     ic = icon_url(big["item"]) if big else None
     if ic: emb["thumbnail"] = {"url": ic}
-    if post("digest" if hooks().get("digest") else "site", embeds=[emb]):
+    if messages.on("weekly_card"):
+        # in players' words, one world named, nothing said twice
+        first = today - datetime.timedelta(days=6)
+        money = f"{vol / 1e9:.1f}B" if vol >= 1e9 else f"{vol / 1e6:,.0f}M"
+        change = "" if mc is None else "\nPrices overall: " + (f"{'up' if mc > 0 else 'down'} {abs(mc) * 100:.1f}%" if abs(mc) >= 0.005 else "steady")
+        keep = [f for f in fields if f["name"] not in ("FM index, 7 days", "Watched sales", "Categories", "Top scanners this week", "Supporters on Ko-fi")]
+        types = next((f["value"].replace(" · Down most", "\nDown most") for f in fields if f["name"] == "Categories"), "")
+        if types: keep.insert(0, {"name": "Item types", "value": types, "inline": False})
+        if top: keep.append({"name": "Most sales caught, both worlds", "value": "\n".join(f"{i}. **{plain(w, 20)}** {n:,}" for i, (w, n) in enumerate(top, 1)), "inline": False})
+        # supporters are thanked in the market close, by the name they said yes to (kofi_names), so not here
+        until = f"{today.day}" if first.month == today.month else f"{today.strftime('%b')} {today.day}"
+        emb.update(title=f"The week in Windia · {first.strftime('%b')} {first.day} to {until}",
+                   description=(f"**{sales:,}** sales seen, worth **{money}** {coin()}" if sales else "") + change,
+                   fields=keep)
+        emb.pop("footer")
+    where = "digest" if hooks().get("digest") else "site"
+    if messages.on("weekly_card"):
+        if not messages.once("weekly " + wk): return
+        if not landed(post(where, embeds=[emb], once=True)): messages.undo("weekly " + wk); return
+        st["weekly"] = wk; save(state_path, st)
+    elif landed(post(where, embeds=[emb])):
         st["weekly"] = wk; save(state_path, st)
 
 def job_note(title, text, image=""):
@@ -1538,7 +1693,14 @@ def job_members(summary_path, feed_path, state_path):
     """Sunday: the item-level week for members (signed-in site members hold the Members role): the biggest movers by
     typical price over 7 days, and the best deals scanners caught. Nothing about contributor pay."""
     st = load(state_path, {})
-    wk = datetime.datetime.now(ET).date().isoformat()
+    now_ = datetime.datetime.now(ET); wk = now_.date().isoformat(); card = messages.on("weekly_card")
+    if card:
+        # with the weekly card: Sunday 6 PM Eastern, one for each world, from the pump alone
+        if os.environ.get("WEEKLY_SENDER") != "pump": return
+        sun = now_.date() - datetime.timedelta(days=(now_.weekday() + 1) % 7); wk = sun.isoformat()
+        start = datetime.datetime.combine(sun, datetime.time(18), ET)
+        if not start <= now_ < start + datetime.timedelta(hours=18): return
+    elif os.environ.get("WEEKLY_SENDER") == "pump": return
     if st.get("members_week") == wk: return
     sm = load(summary_path, {}); feed = load(feed_path, [])
     moves = []
@@ -1547,44 +1709,44 @@ def job_members(summary_path, feed_path, state_path):
         d = [x for x in (r.get("daily") or []) if x and x[1]]
         if len(d) < 4 or not d[0][1]: continue
         ch = d[-1][1] / d[0][1] - 1
+        if card:
+            # a week against the same day a week before, on items enough people trade: a test run once showed a common
+            # arrow "up 39,900%" off one odd first day
+            back = next((x for x in d if abs(d[-1][0] - 7 * 86400000 - x[0]) <= 86400000), None)
+            if not back or (r.get("salesN") or 0) < 25 or (r.get("typ") or 0) < 10000: continue
+            ch = d[-1][1] / back[1] - 1
+            if abs(ch) > 1: continue
         if abs(ch) >= 0.05: moves.append((ch, r))
     moves.sort(key=lambda x: x[0])
     def line(ch, r): return f"{plain(shown(r['item']), 48)} · {mz(int(r['typ']))} ({'+' if ch > 0 else ''}{int(round(ch * 100))}%)"
     up = [line(c, r) for c, r in reversed(moves[-5:]) if c > 0]
     dn = [line(c, r) for c, r in moves[:5] if c < 0]
     now = time.time(); week = [f for f in (feed if isinstance(feed, list) else []) if isinstance(f, dict) and f.get("t", 0) >= now - 7 * 86400]
+    # the deal list keeps the newest few hundred: "best of the week" only when it goes back nearly that far
+    if card and not any(f["t"] <= now - 6 * 86400 for f in week): week = []
     week.sort(key=lambda f: -(f.get("flip") or 0))
     best = [f"{plain(shown(f.get('item')), 40)} at {mz(int(f.get('p') or 0))} · {int(round((f.get('off') or 0) * 100))}% under, +{mz(int(f.get('flip') or 0))}" for f in week[:5]]
     fields = []
     if up: fields.append({"name": "Rising", "value": "\n".join(up)[:1000], "inline": False})
     if dn: fields.append({"name": "Falling", "value": "\n".join(dn)[:1000], "inline": False})
-    if best: fields.append({"name": "Best deals caught", "value": "\n".join(best)[:1000], "inline": False})
+    if best: fields.append({"name": "Best deals caught" + (" (estimated profit, before fees)" if card else ""), "value": "\n".join(best)[:1000], "inline": False})
     if not fields: return
     emb = {"title": "The week in the FM", "color": PURPLE, "fields": fields, "url": f"{SITE}/?w={wl()}&ref={ref('members')}",
            "description": "Typical prices over the last 7 days from watched sales. Every listing behind these is on the board for Mega Deals holders.",
            "footer": {"text": "Club FM · Mega Deals weekly recap"}}
-    if post("mega_deals", embeds=[emb], thread="The week in the FM · " + wk):
+    if card:
+        emb.update(title=f"Your week in the {WORLD or 'Windia'} market", description="How typical prices moved over 7 days, for items with 25 or more sales.")
+        if not messages.once(f"members {wl()} {wk}"): return
+        # Zenith's goes out through its outbox, where only this kind is kept to the members' channel
+        if not landed(post("recap" if WORLD else "mega_deals", embeds=[emb], thread="The week in the FM · " + wk, once=True)): messages.undo(f"members {wl()} {wk}"); return
+        st["members_week"] = wk; save(state_path, st); return
+    if landed(post("mega_deals", embeds=[emb], thread="The week in the FM · " + wk)):
         st["members_week"] = wk; save(state_path, st)
 
 # ---------------------------------------------------------------- coverage map, every two hours
 def post_file(kind, png, fname, embeds):
     """a webhook post with one picture attached; the embed shows it with attachment://fname"""
-    url = hooks().get(kind)
-    if not url: return False
-    b = "----clubfm" + str(int(time.time() * 1000))
-    payload = json.dumps({"allowed_mentions": {"parse": []}, "embeds": embeds[:10]})
-    body = (f"--{b}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{payload}\r\n"
-            f"--{b}\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"{fname}\"\r\nContent-Type: image/png\r\n\r\n").encode() + png + f"\r\n--{b}--\r\n".encode()
-    req = urllib.request.Request(url + "?wait=true", body, {"Content-Type": "multipart/form-data; boundary=" + b, "User-Agent": "maplefm.gg"})
-    for i in range(3):
-        try:
-            urllib.request.urlopen(req, timeout=30).read(); return True
-        except urllib.error.HTTPError as e:
-            if e.code == 429: time.sleep(2 + i * 3); continue
-            print("discord", kind, e.code, e.read()[:200]); return False
-        except Exception as e:
-            print("discord", kind, e); time.sleep(2)
-    return False
+    return post_files(kind, [(fname, png)], embeds)
 
 COV_BANDS = [(30 * 60, (87, 242, 135), "last 30 min"), (2 * 3600, (46, 160, 98), "30 min to 2 h"), (None, (40, 80, 62), "earlier today")]
 COV_EMPTY = (52, 54, 61)
@@ -1634,6 +1796,8 @@ def job_covmap(data_dir, state_path):
     st = load(state_path, {})
     now = time.time()
     if now - (st.get("covmap_at") or 0) < 100 * 60: return
+    # once a day, at noon or later, when there is a day to show (it was about nine times a day)
+    if messages.on("fewer_repeats") and (datetime.datetime.now(ET).hour < 12 or et_day(st.get("covmap_at") or 0) == et_day(now)): return
     today_s = datetime.datetime.now(ET).date().isoformat()
     last, by = {}, {}
     for who, d in scan_docs(data_dir):
@@ -1677,7 +1841,7 @@ def job_covmap(data_dir, state_path):
         fields.append({"name": "Needs scanning", "value": need[:1000], "inline": True})
     emb = {"title": "Coverage map", "description": desc, "color": BLUE, "fields": fields, "image": {"url": "attachment://coverage.png"},
            "url": f"{SITE}/contribute.html", "footer": {"text": "Pick a dark spot and run FM Watcher there."}}
-    if post_file("covmap", png, "coverage.png", [emb]):
+    if landed(post_file("covmap", png, "coverage.png", [emb])):
         st["covmap_at"] = int(now); save(state_path, st)
 
 
@@ -1687,6 +1851,7 @@ def job_potd(summary_path, state_path):
     its page. No item twice in three weeks."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from itempages import slug, shown as pshown
+    if messages.on("one_close"): return          # one line of the market close (tools/marketclose.py)
     st = load(state_path, {})
     day = datetime.datetime.now(ET).strftime("%Y-%m-%d")
     if st.get("day") == day:
@@ -1712,7 +1877,7 @@ def job_potd(summary_path, state_path):
     emb = {"title": f"Price of the day · {nm}", "url": url, "color": GOLD, "fields": fields,
            "description": f"[Price history, live listings and drops]({url})",
            **({"thumbnail": {"url": icon_url(r["item"])}} if icon_url(r["item"]) else {}), "footer": {"text": "From sales players watched happen · maplefm.gg"}}
-    if post("market_close", embeds=[emb]):
+    if landed(post("market_close", embeds=[emb])):
         st["day"] = day; st["seen"] = (st.get("seen", []) + [r["item"]])[-60:]
         save(state_path, st)
 

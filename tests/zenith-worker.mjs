@@ -35,9 +35,9 @@ for (const [name, status, others, tries] of [["one post refused for itself (400)
   const got = []; let asked = 0; for (const k of Object.keys(kv)) delete kv[k];
   globalThis.fetch = async (url, o) => { asked++; const b = String(o.body); if (/Bad one/.test(b)) return new Response("{}", { status }); got.push(b); return new Response("{}", { status: 200 }); };
   const q = [["x", "Bad one"], ["y", "Next one"], ["z", "Last one"]].map(([id, d], i) => ({ id, t: t - 100 + i, kind: "mega_deals", embeds: [{ title: "Mega deal", description: d }], thread: d }));
-  await zenithOutbox(env, { box: q, now: t, feed: "FEED", mega: "MEGA" });
+  await zenithOutbox(env, { box: q, now: t, feed: "FEED", mega: "MEGA", on: {} });
   ok(name + (others ? ": the others still go out" : ": the run stops there"), asked === tries && got.length === (others ? 2 : 0) && !kv["zout:m:x"], [asked, got.length]);
   globalThis.fetch = async (url, o) => { got.push(String(o.body)); return new Response("{}", { status: 200 }); };
-  await zenithOutbox(env, { box: q, now: t + 60, feed: "FEED", mega: "MEGA" }); ok(name + ": the next run sends what is left, each once", got.length === 3 && new Set(got).size === 3, got.length);
+  await zenithOutbox(env, { box: q, now: t + 60, feed: "FEED", mega: "MEGA", on: {} }); ok(name + ": the next run sends what is left, each once", got.length === 3 && new Set(got).size === 3, got.length);
 }
 process.exit(fails ? 1 : 0);

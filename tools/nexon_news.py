@@ -15,7 +15,7 @@ COLORS = {"maintenance": 0xff5c5c, "update": 0x7c4dff, "updates": 0x7c4dff, "eve
 FIRST_RUN_POSTS = 3
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from discord import post, hooks, load, save   # noqa: E402
+from discord import post, landed, hooks, load, save   # noqa: E402
 
 def get(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
@@ -73,7 +73,7 @@ def main(state_path):
         if when:
             try: emb["timestamp"] = datetime.datetime.fromisoformat(str(when).replace("Z", "+00:00")).isoformat()
             except Exception: pass
-        if post("news", embeds=[emb]):
+        if landed(post("news", embeds=[emb])):
             seen.add(n["id"]); posted += 1
     if first:
         seen |= {n["id"] for n in items}   # everything older than the first posts is history, not news

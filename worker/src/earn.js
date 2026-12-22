@@ -6,6 +6,7 @@
 // over in game by the owner, who marks it paid from /admin/payouts. No dollar figure leaves the server.
 
 import { CREW_DEFAULTS, crewShares, unlockDepth, levelsBelow, lineOf } from "./crew.js";
+import { sendKept } from "./outbox.js";
 
 export const MESO = {
   from: "2026-11-30",          // the first week paid in mesos (Monday, Eastern)
@@ -253,14 +254,14 @@ async function mesoEmoji(env) {
 }
 
 // ---------------------------------------------------------------- payday: Friday 8:30 AM Eastern
-async function dm(env, userId, content, components) {
+// What became of it: "sent" (Discord took it), "waiting" (Discord was busy; outbox.js tries again for a day), "unclear" (no
+// answer, never sent twice), "nodm" (this person takes no messages: the Earn page has the same Claim button), or "held"
+// (messages about pay aren't approved yet). key names the message for good.
+async function dm(env, userId, content, components, key, opts) {
   if (!env.DISCORD_BOT_TOKEN || !(await env.ACCOUNTS.get("earn:dm_ok"))) return "held";
   content = await withMeso(env, content);
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
-  const ch = await (await fetch("https://discord.com/api/v10/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: userId }) })).json().catch(() => null);
-  if (!ch || !ch.id) return "nodm";
-  const r = await fetch("https://discord.com/api/v10/channels/" + ch.id + "/messages", { method: "POST", headers: H, body: JSON.stringify({ content, components: components || [], allowed_mentions: { parse: [] } }) }).catch(() => null);
-  return r && r.ok ? "sent" : "nodm";   // 50007: DMs closed; the Earn page has the same Claim button
+  const how = await sendKept(env, userId, { content, components: components || [], allowed_mentions: { parse: [] } }, "earn|" + key + "|" + userId, "pay message", opts);
+  return how === "closed" || how === "refused" ? "nodm" : how;
 }
 const claimBtn = (week) => [{ type: 1, components: [{ type: 2, style: 3, label: "Claim", custom_id: "fmclaim:" + week }] }];
 function label(week) { const s = new Date(week.start + "T12:00:00Z"), e = new Date(week.end + "T12:00:00Z"); const f = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); return f(s) + " to " + f(e); }
@@ -370,7 +371,7 @@ export async function payday(env, opts = {}) {
     await env.INBOX_DB.prepare("INSERT OR IGNORE INTO claims (week, acct, world, ign, credits, mesos, rate, status, t_open, crew) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(r.week, r.acct, r.world, r.ign, r.credits, r.mesos, r.rate, r.status, t, r.crew || 0).run();
     if (r.acct.startsWith("p:")) continue;
     const ctx = { label: label(week), mesos: r.mesos, crew: r.crew || 0, ign: r.ign, world: r.world, by: byDate(t) };
-    const how = await dm(env, r.acct, r.status === "open" ? CLAIM_TEXT.open(ctx) : CLAIM_TEXT.setup(ctx), r.status === "open" ? claimBtn(r.week) : []);
+    const how = await dm(env, r.acct, r.status === "open" ? CLAIM_TEXT.open(ctx) : CLAIM_TEXT.setup(ctx), r.status === "open" ? claimBtn(r.week) : [], r.status + "|" + r.week);
     await env.INBOX_DB.prepare("UPDATE claims SET dm = ? WHERE week = ? AND acct = ?").bind(how, r.week, r.acct).run();
   }
   for (const w of WORLDS) await env.ACCOUNTS.put("nxlock:" + w, JSON.stringify({ rate: rates[w].rate, week: week.start, why: rates[w].why }));
@@ -389,7 +390,7 @@ export async function payday(env, opts = {}) {
       `New recruits in the last 4 weeks: ${watch.newLinks}, ${watch.newActive} active this week.` + (pc && pc.n ? ` Last week's claims: ${pc.got || 0} of ${pc.n} claimed.` : "")]
       .concat(watch.same.length ? ["Same hours as their recruiter, worth a look: " + watch.same.join(", ") + "."] : [])
       .concat(watch.alerts.map((x) => "Watch: " + x));
-    for (const id of String(env.ADMIN_IDS || "").split(",").map((x) => x.trim()).filter(Boolean)) await dm(env, id, lines.join("\n"));
+    for (const id of String(env.ADMIN_IDS || "").split(",").map((x) => x.trim()).filter(Boolean)) await dm(env, id, lines.join("\n"), [], "payday|" + week.start);
   }
   return { week: week.start, rows: out };
 }
@@ -402,7 +403,7 @@ async function sweep(env) {
     if (t - c.t_open > MESO.claimDays * DAY) {
       await env.INBOX_DB.prepare("UPDATE claims SET status = 'expired' WHERE week = ? AND acct = ?").bind(c.week, c.acct).run();
       await plog(env, "cron", "expired", c.acct, { week: c.week, mesos: c.mesos });
-      if (!c.acct.startsWith("p:")) await dm(env, c.acct, CLAIM_TEXT.expired(ctx));
+      if (!c.acct.startsWith("p:")) await dm(env, c.acct, CLAIM_TEXT.expired(ctx), [], "expired|" + c.week);
       continue;
     }
     if (c.status === "setup") {
@@ -410,12 +411,15 @@ async function sweep(env) {
       const st = await status(env, a);
       if (st.ready) {
         await env.INBOX_DB.prepare("UPDATE claims SET status = 'open', world = ?, ign = ? WHERE week = ? AND acct = ?").bind(st.payTo.world, st.payTo.ign, c.week, c.acct).run();
-        await dm(env, c.acct, CLAIM_TEXT.open(Object.assign(ctx, { ign: st.payTo.ign, world: st.payTo.world })), claimBtn(c.week));
+        const how = await dm(env, c.acct, CLAIM_TEXT.open(Object.assign(ctx, { ign: st.payTo.ign, world: st.payTo.world })), claimBtn(c.week), "open|" + c.week);
+        await env.INBOX_DB.prepare("UPDATE claims SET dm = ? WHERE week = ? AND acct = ?").bind(how, c.week, c.acct).run();
       }
     }
     if (c.status === "open" && t - c.t_open > (MESO.claimDays - 1) * DAY && !/remind/.test(c.dm || "")) {
-      await dm(env, c.acct, CLAIM_TEXT.remind(ctx), claimBtn(c.week));
-      await env.INBOX_DB.prepare("UPDATE claims SET dm = ? WHERE week = ? AND acct = ?").bind((c.dm || "") + ",remind", c.week, c.acct).run();
+      // "last day tomorrow" is no use a day late, so it isn't kept: refused, the next sweep tries it again, and it only
+      // counts as reminded once Discord took it, gave no clear answer, or the person takes no messages
+      const how = await dm(env, c.acct, CLAIM_TEXT.remind(ctx), claimBtn(c.week), "remind|" + c.week, { retry: false, soft: true });
+      if (how !== "later") await env.INBOX_DB.prepare("UPDATE claims SET dm = ? WHERE week = ? AND acct = ?").bind((c.dm || "") + ",remind", c.week, c.acct).run();
     }
   }
 }
@@ -430,7 +434,7 @@ async function crewSweep(env) {
     const up = byId.get(a.crew.by), st = await status(env, up), rate = (await rateNow(env, st.payTo ? st.payTo.world : "Windia")).rate;
     const held = Math.floor((Number(await env.ACCOUNTS.get("crewhold:" + up.id + "|" + a.id)) || 0) * rate);
     a.crew.toldClear = t; await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
-    await dm(env, up.id, CREW_TEXT.cleared({ name: crewName(a), held }));
+    await dm(env, up.id, CREW_TEXT.cleared({ name: crewName(a), held }), [], "cleared|" + a.id);
     await plog(env, "cron", "crew-cleared", a.id, { up: up.id, held });
   }
 }
@@ -644,7 +648,7 @@ export async function crewJoin(env, me, code, how, H) {
   me.crew = who ? { by: who.id, at: nowS(), how } : null;
   await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me));
   await tables(env); await plog(env, how === "admin" ? "admin" : me.id, "crew-" + (who ? "join" : "clear"), me.id, { by: who && who.id, before, how });
-  if (who && how !== "admin") await dm(env, who.id, CREW_TEXT.joined({ name: crewName(me) })).catch(() => {});
+  if (who && how !== "admin") await dm(env, who.id, CREW_TEXT.joined({ name: crewName(me) }), [], "joined|" + me.id + "|" + me.crew.at).catch(() => {});
   return { ok: true, crew: who ? { name: who.name } : null };
 }
 
@@ -864,7 +868,7 @@ export async function earnRoute(req, env, url, H) {
     await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me));
     await plog(env, me.id, "char-confirmed", me.id, { ign: cand.ign, world, lookup: found });
     const st2 = await status(env, me);
-    if (st2.ready && !me.welcomed) { const r = await rateNow(env, world); await dm(env, me.id, CLAIM_TEXT.welcome({ per100: perRate(r.rate).per100 })); me.welcomed = nowS(); await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me)); }
+    if (st2.ready && !me.welcomed) { const r = await rateNow(env, world); await dm(env, me.id, CLAIM_TEXT.welcome({ per100: perRate(r.rate).per100 }), [], "welcome"); me.welcomed = nowS(); await env.ACCOUNTS.put("acct:" + me.id, JSON.stringify(me)); }
     return J({ ok: true, status: st2 });
   }
   if (p === "/earn/crew/join" && req.method === "POST") {
@@ -1001,8 +1005,9 @@ async function admin(req, env, url, me, H) {
     if (c.status === "paid") return J({ ok: true, already: true });
     await env.INBOX_DB.prepare("UPDATE claims SET status = 'paid', t_paid = ? WHERE week = ? AND acct = ? AND status != 'paid'").bind(nowS(), c.week, c.acct).run();
     await plog(env, me.id, "paid", c.acct, { week: c.week, mesos: c.mesos, ign: c.ign, world: c.world });
-    if (!c.acct.startsWith("p:")) await dm(env, c.acct, CLAIM_TEXT.sent({ mesos: c.mesos, ign: c.ign }));
-    return J({ ok: true });
+    // told: whether the scanner's "Sent" message arrived, for the page
+    const told = c.acct.startsWith("p:") ? "" : await dm(env, c.acct, CLAIM_TEXT.sent({ mesos: c.mesos, ign: c.ign }), [], "sent|" + c.week);
+    return J({ ok: true, told });
   }
   if (p === "/admin/payouts/assign" && req.method === "POST") {
     // a held week from someone with no account: the owner gives it to the account it belongs to

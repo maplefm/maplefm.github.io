@@ -93,6 +93,16 @@ def accounts_backup(path="/tmp/accounts_backup.json", on=None, now=None):
     except Exception: return False, "the check of the account backups did not run"
 
 
+def feed_posts(fj, now=None):
+    """The server's 6-hourly look at the automatic Discord posts (worker/src/feedcheck.js): missing, doubled or in the wrong
+    world's channel. Nothing to say while the live server doesn't have the check yet, or when Discord didn't answer it."""
+    if "posts" not in fj: return []
+    g = fj["posts"] or {}; age = ((now or NOW) - (g.get("at") or 0)) / 3600
+    if age > 30: return ["the automatic posts were last checked %d hours ago" % age if g.get("at") else "the automatic posts were never checked"]
+    n = int(g.get("faults") or 0)     # how many, no more: this record is public
+    return ["%d thing%s wrong with the automatic posts" % (n, "" if n == 1 else "s")] if n else []
+
+
 def private_archive(read=0, path="/tmp/private_archive.json", now=None, hours=6):
     """The private archive and its access token, as tools/archivewatch.py found them a moment ago. Silence is a failure.
     read: when everything could last be read (archive_read in the last status file). Unreadable once is GitHub being busy,
@@ -218,7 +228,7 @@ st, body, ms = get("https://api.maplefm.gg/data/feed-status")
 try:
     fj = json.loads(body); sy = fj.get("sync") or {}; sage = (NOW - (sy.get("at") or 0)) / 60
     errs = [f"{k} failed {((NOW - e['t']) / 60):.0f} min ago (status {e.get('status')})" for k, e in (("deal feed", fj.get("dealFeedErr")), ("Zenith feed", fj.get("zenithErr"))) if e and NOW - (e.get("t") or 0) < 2 * 3600]
-    bad = ([] if fj.get("worlds") else ["world channels not set up"]) + ([] if sage < 150 else [f"world role sync last ran {sage:.0f} min ago"]) + ([f"world role sync: {sy.get('failed')} failed"] if sy.get("failed") else []) + ([f"world role sync: {sy['error']}"] if sy.get("error") else []) + errs
+    bad = ([] if fj.get("worlds") else ["world channels not set up"]) + ([] if sage < 150 else [f"world role sync last ran {sage:.0f} min ago"]) + ([f"world role sync: {sy.get('failed')} failed"] if sy.get("failed") else []) + ([f"world role sync: {sy['error']}"] if sy.get("error") else []) + errs + feed_posts(fj)
     check("Discord feeds", st == 200 and not bad, f"both worlds set up, role sync {sage:.0f} min ago, no feed errors" if st == 200 and not bad else "; ".join(bad) or f"status {st}", ms)
 except Exception:
     check("Discord feeds", False, f"no answer (status {st})", ms)
