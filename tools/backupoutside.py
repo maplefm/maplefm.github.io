@@ -8,7 +8,7 @@ as one file of the release "account-backups". Neither GitHub nor this job can op
   python3 tools/backupoutside.py check OUT.json  is there a fresh one? writes {"ok", "detail"} for tools/watchdog.py
 
 Release files, not files in git: they can be thinned out (git keeps everything for good) and don't make the archive bigger.
-Kept: every one for 31 days, then the first of each week for 26 weeks, never fewer than 8. Nothing is thinned out unless a
+Kept: every one for 31 days, then one of each week for 26 weeks (its first complete one, if any), never fewer than 8. Nothing is thinned out unless a
 complete backup has just been stored and read back. How to use one: worker-backup/RECOVERY.md, part F.
 
 Does nothing until ACCOUNTS_OUTSIDE_ON is "1". The job's log is public: it gets times, sizes and states, no names, no counts."""
@@ -17,11 +17,14 @@ import calendar
 
 STORE = "https://api.maplefm.gg"
 REPO = "https://api.github.com/repos/maplefm/clubfm-archive"
+PAUSE = 5
 if os.environ.get("OUTSIDE_TEST_PORT", "").isdigit():       # the rehearsal: made-up servers on this computer, nowhere else
     STORE = REPO = "http://127.0.0.1:" + os.environ["OUTSIDE_TEST_PORT"]
+    PAUSE = 0.02
 TAG, V1, ST = "account-backups", "accounts-backup/v1/", "accounts-backup/status/"
 ID, PART = r"\d{8}T\d{6}Z-[0-9a-f]{8}", re.compile(r"part-\d{4}\Z")
 DAY = 86400
+SEEN = "read back and compared"
 LATE_H = 50                     # one a day; two missed in a row are reported
 MOST = 200 * 1024 * 1024        # a backup is about 1 MB: something this big is not one
 
@@ -52,7 +55,7 @@ def web(method, url, token=None, body=None, kind=None, accept=None, tries=3, sle
             if e.code < 500 and e.code != 429: return e.code, b"", e.headers
         except Stop: raise
         except Exception: pass
-        if method == "GET": sleep(5 * (i + 1))
+        if method == "GET": sleep(PAUSE * (i + 1))
     return 0, b"", {}
 
 
@@ -98,8 +101,8 @@ def asset_name(cid, state): return cid + "." + state + ".zip"
 
 
 def stored(assets):
-    """{backup id: file} of what is there whole."""
-    return {a["name"][:25]: a for a in assets if re.fullmatch(ID + r"\.(ok|incomplete|review)\.zip", a.get("name", "")) and a.get("state") == "uploaded" and a.get("size")}
+    """{backup id: file} of what is there whole. Only a file that was read back and compared carries the label SEEN."""
+    return {a["name"][:25]: a for a in assets if re.fullmatch(ID + r"\.(ok|incomplete|review)\.zip", a.get("name", "")) and a.get("state") == "uploaded" and a.get("size") and a.get("label") == SEEN}
 
 
 class Archive:
@@ -145,24 +148,33 @@ class Archive:
     def drop(self, a): return self.ask("DELETE", "/releases/assets/%d" % a["id"])[0] == 204
 
     def put(self, name, blob):
-        for a in self.assets():                                    # half an upload from an earlier try blocks its name
-            if a["name"] == name and a.get("state") != "uploaded": self.drop(a)
+        old = next((a for a in self.assets() if a["name"] == name), None)      # from an earlier try that ended half-way
+        if old and old.get("state") == "uploaded" and self.read(old) == blob: return self.seen(old)
+        if old: self.drop(old)
         web("POST", self.up + "?name=" + urllib.parse.quote(name), self.t, blob, "application/zip", "application/vnd.github+json", sleep=self.sleep)
         a = next((a for a in self.assets() if a["name"] == name and a.get("state") == "uploaded"), None)      # what is there counts, not the answer
         if not a: raise Stop("the copy did not arrive in the archive")
         back = self.read(a)
         if back != blob:
             if back is not None: self.drop(a)
-            raise Stop("the stored copy is not the same as what was sent")
+            raise Stop("the stored copy is not the same as what was sent" if back is not None else "the stored copy could not be read back")
+        self.seen(a)
+
+    def seen(self, a):
+        if self.ask("PATCH", "/releases/assets/%d" % a["id"], {"name": a["name"], "label": SEEN})[0] != 200: raise Stop("the stored copy could not be marked as compared")
 
 
-def too_old(ids, now):
+def too_old(have, now):
     """Same rule as the backup itself (worker-backup/src/copy.js toDelete)."""
-    week, out = set(), []
-    for i in sorted(ids):
-        at = made(i); w = (at // DAY + 3) // 7; first = w not in week; week.add(w)
-        if now - at > 31 * DAY and not (first and now - at <= 26 * 7 * DAY): out.append(i)
-    keep = set(sorted(ids)[-8:])
+    ids, week, out = sorted(have), {}, []
+    good, of = (lambda i: have[i]["name"].endswith(".ok.zip")), (lambda i: (made(i) // DAY + 3) // 7)
+    for i in ids:
+        k = week.get(of(i))
+        if k is None or (not good(k) and good(i)): week[of(i)] = i
+    for i in ids:
+        at = made(i)
+        if now - at > 31 * DAY and not (week[of(i)] == i and now - at <= 26 * 7 * DAY): out.append(i)
+    keep = set(ids[-8:])
     return [i for i in out if i not in keep]
 
 
