@@ -54,6 +54,7 @@ main{max-width:1600px;margin:0 auto;padding:14px 16px 40px}
 .mob b{font-size:.86rem}.mob small{display:block;color:var(--muted)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0}
 .stat{background:var(--bg);border-radius:12px;padding:8px 10px}.stat.hi{outline:2px solid var(--accent,#6d3fd1)}
+#routes{scroll-margin-top:72px}
 .seg{scroll-margin-top:150px;display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}.seg button{border:1.5px solid var(--line,#ddd3f7);background:var(--card,#fff);color:inherit;border-radius:999px;padding:7px 14px;font:700 .9rem inherit;cursor:pointer}.seg button.on{background:#6d3fd1;border-color:#6d3fd1;color:#fff}
 .stat b{display:block;font:800 1.1rem Outfit,sans-serif}.stat small{color:var(--muted);font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .why{margin:6px 0 0;font-size:.9rem}
@@ -761,7 +762,7 @@ table.tw{border-collapse:collapse;width:100%}
     det.appendChild(nl);
     var bb = el("div", "row"); bb.style.marginTop = "6px";
     var r1 = el("button", "btn pri", "Route here"); r1.type = "button"; r1.addEventListener("click", function () { TO = c.pg; showTab("route"); $("to").value = c.pg; if (FROM) findRoute(); else $("from").focus(); });
-    var o = el("button", "btn", "Open map"); o.type = "button"; o.addEventListener("click", function () { showMap(c.pg); });
+    var o = el("button", "btn", "Open map"); o.type = "button"; o.addEventListener("click", function () { showMap(c.pg, true); });
     bb.appendChild(r1); bb.appendChild(o); det.appendChild(bb);
     det.addEventListener("toggle", function () { if (det.open && !det.dataset.mm) { det.dataset.mm = 1; det.appendChild(minimap(m, { size: 260, maxh: 280 })); } });
     left.appendChild(det);
@@ -888,14 +889,17 @@ table.tw{border-collapse:collapse;width:100%}
     try { k.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
     [].slice.call(document.querySelectorAll("#mapview li")).forEach(function (li) { if (li.textContent.indexOf(door || name) === 0) li.classList.add("npchl"); });
   }
-  function showMap(pg) { showTab("maps"); $("mapq").value = pg; renderMap(pg); }
-  function renderMap(pg) {
+  function showMap(pg, step) { showTab("maps"); $("mapq").value = pg; renderMap(pg, step); }
+  // step: the visitor chose this map, so it is a step Back can return from (SA-65, Dec 22 2026: Back from a second map
+  // left the maps page). Opening from the address, or coming back with Back, changes no history.
+  function renderMap(pg, step) {
     var v = $("mapview"); v.textContent = ""; var m = MAPS[pg]; if (!m) return;
-    try { history.replaceState(null, "", "#map=" + encodeURIComponent(pg)); } catch (e) {}
+    var want = "#map=" + encodeURIComponent(pg);
+    try { if (step && location.hash !== want) history.pushState({ fmmap: 1 }, "", want); else history.replaceState(history.state, "", want); } catch (e) {}
     var c = el("div", "card"), g = el("div", "grid2"), left = el("div"), right = el("div");
     var h = el("div", "row"); h.appendChild(el("h2", null, pg)); if (m.type) h.appendChild(el("span", "chip", m.type)); if (m.region) h.appendChild(el("span", "chip", m.region)); if (m.lv[0]) h.appendChild(el("span", "chip gold", "Level " + m.lv[0] + (m.lv[1] ? "–" + m.lv[1] : "+")));
     left.appendChild(h);
-    left.appendChild(minimap(m, { size: 640, maxh: 520, onPortal: function (to) { $("mapq").value = to; renderMap(to); } }));
+    left.appendChild(minimap(m, { size: 640, maxh: 520, onPortal: function (to) { $("mapq").value = to; renderMap(to, true); } }));
     left.appendChild(legend());
     left.appendChild(el("p", "note", "Click a portal on the minimap to jump to that map."));
     var st = mapStats(m);
@@ -905,7 +909,7 @@ table.tw{border-collapse:collapse;width:100%}
       left.appendChild(el("h3", null, "Monsters")); left.appendChild(ms);
     }
     var pl = el("ul", "list");
-    m.portals.forEach(function (p) { var li = el("li"); var a = el("a", null, p[0]); a.href = "#map=" + encodeURIComponent(p[0]); a.addEventListener("click", function (e) { e.preventDefault(); if (MAPS[p[0]]) { $("mapq").value = p[0]; renderMap(p[0]); } }); li.appendChild(a); var tg = el("span", "chip" + (p[1] === "hidden" ? " hid" : ""), p[1] === "hidden" ? "Hidden portal" : p[1] === "door" ? "Door" : "Portal"); if (p[5]) tg.textContent += " · Lv " + p[5] + "+"; li.appendChild(tg); pl.appendChild(li); });
+    m.portals.forEach(function (p) { var li = el("li"); var a = el("a", null, p[0]); a.href = "#map=" + encodeURIComponent(p[0]); a.addEventListener("click", function (e) { e.preventDefault(); if (MAPS[p[0]]) { $("mapq").value = p[0]; renderMap(p[0], true); } }); li.appendChild(a); var tg = el("span", "chip" + (p[1] === "hidden" ? " hid" : ""), p[1] === "hidden" ? "Hidden portal" : p[1] === "door" ? "Door" : "Portal"); if (p[5]) tg.textContent += " · Lv " + p[5] + "+"; li.appendChild(tg); pl.appendChild(li); });
     right.appendChild(el("h3", null, "Exits")); right.appendChild(pl);
     if (m.npcs.length) { right.appendChild(el("h3", null, "NPCs")); right.lastChild.style.marginTop = "10px"; var nl = el("ul", "list"); m.npcs.forEach(function (n) { nl.appendChild(el("li", null, n[0] + (n[3] ? " · " + n[3] : ""))); }); right.appendChild(nl); }
     if (m.shops.length) right.appendChild(el("p", "note", "Shops: " + m.shops.join(", ")));
@@ -1047,14 +1051,22 @@ table.tw{border-collapse:collapse;width:100%}
     if (dn.length) { var dd = defDay(W.mobs[dn[0]].defnew); $("defnote").textContent = "The " + dd + " update changed defense on " + dn.length + " monsters (" + dn.join(", ") + ") without publishing the new numbers. Hits and kill times on their maps use the old defense until the new game data is out."; $("defnote").hidden = false; }
     suggest($("from"), function (p) { if (p) { FROM = p; if ($("to").value) findRoute(); else $("to").focus(); } });
     suggest($("to"), function (p) { if (p && $("from").value) findRoute(); });
-    suggest($("mapq"), function (p) { if (p) renderMap(p); });
+    suggest($("mapq"), function (p) { if (p) renderMap(p, true); });
     worldMap();
     if (FROM) $("from").value = FROM;
     if (ME.lv) $("lv").value = ME.lv; if (ME.cls) $("cls").value = ME.cls;
     renderTrain();
     var h = location.hash, mr = /^#route=([^|]*)\|(.+)$/.exec(h), mm = /^#map=([^&]+)((?:&[a-z]+=[^&]*)*)$/.exec(h);
-    if (mr) { showTab("route"); $("from").value = decodeURIComponent(mr[1]) || FROM; $("to").value = decodeURIComponent(mr[2]); findRoute(); }
+    if (mr) { showTab("route"); $("from").value = decodeURIComponent(mr[1]) || FROM; $("to").value = decodeURIComponent(mr[2]); findRoute();
+      // a shared route opens at its directions, not at the empty form above them (SA-68)
+      setTimeout(function () { var r = $("routes"); if (r && r.firstChild) try { r.scrollIntoView({ block: "start" }); } catch (e) {} }, 60); }
     else if (mm) { showMap(decodeURIComponent(mm[1])); var q = {}; (mm[2] || "").split("&").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); }); if (q.npc || q.door) flashNpc(q.npc, q.door); }
+    window.addEventListener("popstate", function () {
+      var h = location.hash, m2 = /^#map=([^&]+)/.exec(h);
+      if (m2) { var pg = decodeURIComponent(m2[1]); if (MAPS[pg]) { showTab("maps"); $("mapq").value = pg; renderMap(pg); } }
+      else if (/^#route=/.test(h)) showTab("route");
+      else if (h === "#train" || !h) showTab("train");
+    });
     loadAccountBuild();
     meIgn.then(function (ign) { var saved = ""; try { saved = localStorage.getItem("fm-me") || ""; } catch (e) {} if (ign || saved) { $("ign").value = ign || saved; pullLevel(ign || saved); } });
   }).catch(function (e) { $("v-train").appendChild(el("div", "card note", "Couldn't load the map data. Try again in a minute.")); console.error(e); });

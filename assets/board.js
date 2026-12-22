@@ -8328,7 +8328,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (meta && !meta.querySelector(".cgo")) {
         var mk = function (t, href) { var a = el("a", "cgo", t); a.href = href; a.setAttribute("data-go", ""); return a; };
         var pg = /[?&]page=([a-z0-9-]+)/.exec(location.search);   // the page around the card knows when the item has its own page
-        if (pg || ITEMPAGES[CARD]) meta.insertBefore(mk("Full page", "/item/" + (pg ? pg[1] : itemSlug(CARD)) + "/"), meta.firstChild);
+        if (pg || ITEMPAGES[CARD]) meta.insertBefore(mk("Full page", "/item/" + (pg ? pg[1] : itemSlug(CARD)) + "/" + (WORLD !== "Windia" ? "?w=" + WORLD.toLowerCase() : "")), meta.firstChild);   // in the card's world (SA-74)
         meta.insertBefore(mk("Price board", "/" + (WORLD !== "Windia" ? "?w=" + WORLD.toLowerCase() : "") + "#item=" + encodeURIComponent(CARD)), meta.firstChild);
       }
       cardSay({ ready: 1, at: d.snapAt || 0 }); return;

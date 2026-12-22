@@ -118,6 +118,12 @@ jobs:
           node tests/maple-island-faults.cjs /tmp/world.json
           node tests/maple-island-ux.cjs desktop
           node tests/maple-island-ux.cjs phone
+      # Dec 22 2026 (site audit SA-65, 68, 69, 74): Back between maps, shared routes, quest links under the top bar, and the
+      # item window's Full page in Zenith. Uses /tmp/world.json from the step above.
+      - name: Back, shared links and the top bar keep the visitor's place (maps, routes, quest links, Zenith item window)
+        env:
+          FIXTURE: market-a
+        run: node tests/nav-place.cjs /tmp/world.json
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
