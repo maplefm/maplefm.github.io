@@ -7004,6 +7004,9 @@
     var L = LHL; L.stage = "waiting";
     var n = 0, t = setInterval(function () {
       if (++n > 240) { L.stage = "gave up: " + (state.sel !== name ? "another item" : !document.querySelector("#side .list") ? "no card" : "no listings"); return clearInterval(t); }   // up to a minute: the listings arrive with the full board, after the quick preview
+      // the B1 equipment card drawn before the link was read: draw the item again, which lands the link on the card before
+      // B1 (the one that puts the linked listing first), Dec 22 2026
+      if (state.sel === name && !document.querySelector("#side .list") && document.querySelector("#ip > .eqb1")) { renderItem(); return; }
       if (state.sel !== name || !document.querySelector("#side .list")) return;
       var it = D && D.byName && D.byName[name];
       if (!it || (!sold && !(it.buy || []).length && n < 40)) return;   // the full listings, not the preview, when they're coming
