@@ -42,6 +42,10 @@ FAULTS = [
     # since PR 1057 the public hold is one rule in worker/src/hold.js (isHeld), no longer a price cut in index.js
     ("no-member-head-start", "worker/src/hold.js", "if (!h || nowS >= h.end) return false;", "return false;",
      "x11", "the Worker stops holding fresh deals back from the public"),
+    # the old fault's closest match (thread 02, Dec 22): the Worker's price rule judges no listing a possible deal
+    ("hold-price-rule-off", "worker/src/hold.js", "function by(price, bit) { if (u < price * HOLD_CUT) b |= B_COULD; if (price > 0 && u <= price * DEAL_CUT + 1) b |= bit; }",
+     "function by(price, bit) { }",
+     "x11", "the Worker's price rule no longer sees a cheap fresh listing as a possible deal, so it goes public at once"),
     ("club-loses-head-start", W, "const club = acct ? await isClub(acct, env) : false;", "const club = false;",
      "x13", "Club members stop getting the held deal"),
     ("search-wrong-price", B, "if (r.it && r.it.typ) { var sp = el(\"span\", \"sp\"); sp.appendChild(money(r.it.typ));", "if (r.it && r.it.typ) { var sp = el(\"span\", \"sp\"); sp.appendChild(money(r.it.typ * 10));",
