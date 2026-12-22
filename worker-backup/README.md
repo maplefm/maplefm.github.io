@@ -1,6 +1,6 @@
 # Accounts backup
 
-Status: built and rehearsed with made-up accounts (Dec 22 2026). **Not switched on.** `src/key.js` holds the owner's public key (fingerprint `5cd6d0b51ae5780a`), but nothing is deployed.
+Switched on Dec 22 2026 on the owner's yes, locked to the owner's public key (fingerprint `5cd6d0b51ae5780a`). Whether it is running right now: the watchdog's "Accounts backup" line and `accounts-backup/status/` in the private bucket, never this file.
 
 A small Cloudflare Worker of its own. Every 6 hours it copies what players saved, seals the copy, stores it in the private bucket, reads it back and only then lists it. In the hours between, it re-reads stored copies. It has no web address and holds no secret.
 
