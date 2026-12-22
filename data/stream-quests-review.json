@@ -1,5 +1,5 @@
 {
- "at": 1797862851,
+ "at": 1797958450,
  "review": [
   {
    "id": 10103,
@@ -282,6 +282,43 @@
    "why": "fewer lines than the guide"
   },
   {
+   "id": 10405,
+   "n": "Searching for Fossils",
+   "guide": {
+    "need": [
+     [
+      "Animal Fossil",
+      12
+     ],
+     [
+      "Plant Fossil",
+      12
+     ]
+    ],
+    "kill": [
+     [
+      "Axe Stump",
+      25
+     ],
+     [
+      "Green Mushroom",
+      25
+     ]
+    ]
+   },
+   "stream": {
+    "need": [
+     [
+      "Plant Fossil",
+      12
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
+  {
    "id": 10501,
    "n": "Hungry Ronnie",
    "guide": {
@@ -363,62 +400,6 @@
     "need": [
      [
       "Mithril Ingot",
-      1
-     ]
-    ],
-    "kill": []
-   },
-   "channels": 1,
-   "why": "fewer lines than the guide"
-  },
-  {
-   "id": 80011,
-   "n": "Mr. Thunder in Need of an Apprentice",
-   "guide": {
-    "need": [
-     [
-      "Bronze Ingot",
-      1
-     ],
-     [
-      "Iron Ingot",
-      1
-     ]
-    ],
-    "kill": []
-   },
-   "stream": {
-    "need": [
-     [
-      "Bronze Ingot",
-      41
-     ]
-    ],
-    "kill": []
-   },
-   "channels": 1,
-   "why": "names differ"
-  },
-  {
-   "id": 80011,
-   "n": "Mr. Thunder in Need of an Apprentice",
-   "guide": {
-    "need": [
-     [
-      "Bronze Ingot",
-      1
-     ],
-     [
-      "Iron Ingot",
-      1
-     ]
-    ],
-    "kill": []
-   },
-   "stream": {
-    "need": [
-     [
-      "Bronze Ingot",
       1
      ]
     ],
