@@ -97,6 +97,7 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 /* the floating Sell button never sits on the last listing: room for it under the list */
 #view{padding-bottom:76px}
 body{padding-bottom:70px}
+@media (max-width:700px){.fab{bottom:calc(12px + var(--bbh,0px))}}   /* above the bottom bar (nav.css), which covered it */
 @media (max-width:600px){.hero h1{font-size:1.55rem}.panel{padding:14px}.btn{padding:9px 12px}}
 .shotprev{display:flex;gap:12px;align-items:flex-start;margin-top:10px;flex-wrap:wrap}.shotprev img{max-width:220px;max-height:260px;border-radius:8px;border:1px solid var(--line)}.shotprev .full{font-weight:700;margin:0 0 6px}.shotprev>div{flex:1 1 180px;min-width:0}
 .btn.sm{padding:6px 10px;font-size:.82rem}
@@ -150,7 +151,7 @@ body{padding-bottom:70px}
   function signIn() { var a = el("a", "btn gold", "Sign in with Discord"); a.href = API + "/login?back=market"; return a; }
   function icon(n) { var id = IDS[String(n).toLowerCase()]; if (!id || NOICON[id]) return null; var i = el("img"); i.alt = ""; i.loading = "lazy"; i.src = "/i/" + id + ".png"; i.onerror = function () { if (i.dataset.io) { i.src = i.dataset.io; i.dataset.io = ""; } else i.remove(); }; i.dataset.io = "https://maplestory.io/api/MCW/1/item/" + id + "/icon"; return i; }
   function vsTyp(l) {
-    var r = ROWS[l.item], rt = refOf(r); if (!rt || l.stats) return null;
+    var rt = typOf(l); if (!rt) return null;
     var d = l.price / rt - 1;
     var t, pc = Math.round(Math.abs(d) * 100);
     if (Math.abs(d) < 0.03) t = el("span", "tag", "fair price");
@@ -213,7 +214,12 @@ body{padding-bottom:70px}
     if (!c) { var k = KIND[String(l.item).toLowerCase()] || ""; c = /Scroll/.test(l.item) ? "Scrolls" : /^Equip:Cash/.test(k) ? "Cash" : /^Equip/.test(k) ? "Equips" : /^Use/.test(k) ? "Use" : /^Cash/.test(k) ? "Cash" : /^Etc/.test(k) ? "Etc" : "Other"; }
     return c === "Weapons" ? "Equips" : c === "Stars" ? "Use" : c;
   }
-  function dealOf(l) { var rt = refOf(ROWS[l.item]); return rt && !l.stats ? l.price / rt : 9; }
+  // The typical price this listing can fairly be put beside, or 0. Gear that rolls or takes scrolls is priced by its stats, and
+  // a seller's stats are free text: beside a clean price, a scrolled copy read as a wild overcharge (Dec 22 2026), and gear with
+  // no stats given is not known to be clean. Gear with no slots (cash items: no `equip` on the board's row) has one price.
+  function typOf(l) { var r = ROWS[l.item]; return !r || r.equip || l.stats || l.detail ? 0 : refOf(r); }
+  function statPriced(l) { var r = ROWS[l.item]; return !!(l.stats || l.detail || (r && r.equip)); }
+  function dealOf(l) { var rt = typOf(l); return rt ? l.price / rt : 9; }
   // equips: the price of the grade most copies sell at (the item card's price ladder), not one number mixing grades
   function refOf(r) { if (!r) return 0; var t = 0; (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (!t && g[7] && g[1] === "sold" && g[4] > 0) t = g[4]; }); }); return t || r.typ || 0; }
 
@@ -396,7 +402,7 @@ body{padding-bottom:70px}
       var stt = { active: ["Listed · " + left(l.expires), "tag"], pending: ["Buyer on it", "tag hold"], sold: ["Sold", "tag closed"], cancelled: ["Taken down", "tag closed"], expired: ["Ended", "tag closed"] }[l.status] || [l.status, "tag"];
       t.appendChild(el("span", stt[1], stt[0])); if (l.source === "discord") t.appendChild(el("span", "tag", "From #selling"));
       var sn = seenTag(l); if (sn) t.appendChild(sn); var tt = tradesTag(l.seller); if (tt) t.appendChild(tt); p.appendChild(t);
-      var kv = el("dl", "kv"); [["Seller", (l.seller.name || "") + (l.ign ? " · in game: " + l.ign : "") + (l.seller.trades ? " · " + l.seller.trades + (l.seller.trades === 1 ? " confirmed trade" : " confirmed trades") : " · no confirmed trades yet")], ["Listed", ago(l.created)], ["Typical on the board", refOf(ROWS[l.item]) ? meso(refOf(ROWS[l.item])) + (l.stats ? " (clean)" : "") : "not enough sales yet"]].forEach(function (x) { kv.appendChild(el("dt", null, x[0])); kv.appendChild(el("dd", null, x[1])); });
+      var kv = el("dl", "kv"); [["Seller", (l.seller.name || "") + (l.ign ? " · in game: " + l.ign : "") + (l.seller.trades ? " · " + l.seller.trades + (l.seller.trades === 1 ? " confirmed trade" : " confirmed trades") : " · no confirmed trades yet")], ["Listed", ago(l.created)]].concat(statPriced(l) ? [] : [["Typical on the board", typOf(l) ? meso(typOf(l)) : "not enough sales yet"]]).forEach(function (x) { kv.appendChild(el("dt", null, x[0])); kv.appendChild(el("dd", null, x[1])); });
       p.appendChild(kv);
       if (l.shot || l.detail) {
         var tw = el("div", "tipwrap");
