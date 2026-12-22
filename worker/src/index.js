@@ -3285,19 +3285,23 @@ async function partnerMarket(env) {
   const real = (x) => x && x.item && (x.seen || 0) >= 5 && Math.max(x.price || 0, x.was || 0) >= 5000;
   const g = (rep.gainers || []).filter(real).slice(0, 4), l = (rep.losers || []).filter(real).slice(0, 4);
   const m = rep.market, s2 = rep.stats || {}, b = rep.biggest_sale || {};
+  // CF-054 (Dec 22 2026): the chained index is withdrawn until its method is fixed. Shown only where report.json says
+  // index_shown: true, so a file without the mark shows none; the colour then follows how many items rose and fell
+  const shown = rep.index_shown === true && m.value != null;
+  const upDay = shown ? (m.chg || 0) >= 0 : (Number.isInteger(m.rose) && Number.isInteger(m.fell) ? m.rose >= m.fell : g.length >= l.length);
   const fields = [
-    { name: "FM index", value: Number(m.value || 0).toFixed(2) + " (" + pct(m.chg || 0) + ")", inline: true },
+    ...(shown ? [{ name: "FM index", value: Number(m.value || 0).toFixed(2) + " (" + pct(m.chg || 0) + ")", inline: true }] : []),
     { name: "Sales caught", value: (s2.sales || 0).toLocaleString("en-US") + " for " + k(s2.volume) + " meso", inline: true },
     { name: "For sale", value: (s2.listings || 0).toLocaleString("en-US") + " listings", inline: true }];
   if (g.length) fields.push({ name: "📈 Up", value: g.map((x) => x.item + " " + pct(x.chg) + " (" + k(x.price) + ")").join("\n"), inline: true });
   if (l.length) fields.push({ name: "📉 Down", value: l.map((x) => x.item + " " + pct(x.chg) + " (" + k(x.price) + ")").join("\n"), inline: true });
   if (b.item) fields.push({ name: "Biggest sale", value: b.item + " for " + k(b.price) + " meso", inline: false });
-  const cats = (rep.categories || []).filter((c) => c && c.name);
+  const cats = shown ? (rep.categories || []).filter((c) => c && c.name) : [];
   if (cats.length) fields.push({ name: "By category", value: cats.map((c) => c.name + " " + pct(c.chg || 0)).join(" · ").slice(0, 1000), inline: false });
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
   for (const p of todo) {
     const url = "https://maplefm.gg/report.html?ref=" + p.ref;
-    const emb = { title: "Classic market close · " + day, url, color: (m.chg || 0) >= 0 ? 0x2ecc71 : 0xe74c3c, fields,
+    const emb = { title: "Classic market close · " + day, url, color: upDay ? 0x2ecc71 : 0xe74c3c, fields,
       ...(b.item && ids[String(b.item).toLowerCase()] ? { thumbnail: { url: "https://maplefm.gg/i/" + ids[String(b.item).toLowerCase()] + ".png" } } : {}),
       footer: { text: "From real FM sales caught by Club FM scanners · full report and every item at maplefm.gg" } };
     const r = await fetch(DISCORD + "/channels/" + p.channel + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb], allowed_mentions: { parse: [] } }) });
