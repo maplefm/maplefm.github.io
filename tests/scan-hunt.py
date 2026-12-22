@@ -23,10 +23,11 @@ rows = [r("SomeName", "Work Gloves", 2500000, now - 300),                       
         r("NoRoom", "Work Gloves", 600000, now - 100, room="chat"),
         r("Potion", "Elixir", 900, now - 100),
         r("Deal", "Work Gloves", 1000, now - 60),
+        r("Near", "Work Gloves", 1550, now - 800), r("PartRead", "Work Gloves", 1900000, now - 800, x={"ATT": 9}), r("Waited", "Work Gloves", 1550, now - 1000),
         r("SlotsOnly", "Work Gloves", 650000, now - 100, x={"SLOTS": 5})]                    # slots alone isn't a full read
 json.dump([{"at": "x", "src": "watcher-shop", "who": "A", "rows": rows}], open(os.path.join(data, "watcher.json"), "w"))
 json.dump([{"at": "x", "src": "watcher-shop", "who": "P", "rows": [r("ZenSeller", "Work Gloves", 4000000, now - 100, w="Zenith")]}], open(os.path.join(data, "inbox-zenith.json"), "w"))
-summ = {"rows": [{"item": "Work Gloves", "typ": 2000, "basis": "clean"}]}
+summ = {"rows": [{"item": "Work Gloves", "typ": 2000, "basis": "clean", "hl": [[2600000, 5, 0, {"ATT": 9}]]}]}
 L = hunt.build(data, summ, ROOT)
 names = [e["seller"] for e in L]
 ok("an unread copy still up is listed, in the asked shape", L and L[0] == {"seller": "SomeName", "channel": 5, "room": 12, "item": "Work Gloves", "price": 2500000, "seen": now - 300, "clean": 2000, "read": None, "statItem": True}, L[:1])
@@ -37,6 +38,8 @@ ok("12 hours unseen takes it off", "OldOne" not in names, names)
 ok("no channel and room, not listed", "NoRoom" not in names, names)
 ok("non-equipment never listed", "Potion" not in names, names)
 ok("a fresh deal stays in the Mega Deals hold", "Deal" not in names, names)
+ok("nor anything the board still holds: 20% under, 13 minutes old, or half read and cheap for a good line", "Near" not in names and "PartRead" not in names, names)
+ok("and it is listed once its wait is over", "Waited" in names, names)
 ok("slots alone isn't a full read", "SlotsOnly" in names, names)
 ok("Zenith never in Windia's list", "ZenSeller" not in names, names)
 Z = hunt.build(data, {"rows": []}, ROOT, "Zenith")

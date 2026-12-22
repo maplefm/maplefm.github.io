@@ -6,10 +6,11 @@ One entry per listing: seller, channel, room, item, price (each), seen. Left out
 2. a listing any scanner has sent with its stats read (a full read: the slots and at least one stat);
 3. a listing that sold, or whose shop was seen again in the same room without it, or not seen for 12 hours;
 4. a listing with no channel and FM room read (nobody can walk to it);
-5. a fresh deal still inside the 10-minute Mega Deals hold (25% or more under typical, seen in the last 10 minutes)."""
+5. a listing the board itself still holds back as a possible Mega Deal (the same line and wait as worker/src/hold.js:
+   20% under the item's price, or under a priced line for a copy read only in part, seen in the last 15 minutes)."""
 import json, os, re, sys, time
 
-KEEP_S, HOLD_S, HOLD_CUT = 12 * 3600, 600, 0.75
+KEEP_S, HOLD_S, HOLD_CUT = 12 * 3600, 900, 0.8
 WINDIA_FILES = ("watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", "streams.json", "streams-vods.json", "inbox.json")
 
 def load(p, d):
@@ -18,6 +19,11 @@ def load(p, d):
 
 def full_read(x):
     return isinstance(x, dict) and "SLOTS" in x and any(isinstance(v, (int, float)) and k not in ("SLOTS", "UP") and not k.startswith("_") for k, v in x.items())
+
+def could_be(x, u, lines):
+    """hold.js dealish for a copy with stats: cheap for a line its read stats fit (unread slots or scrolls fit any)"""
+    return isinstance(x, dict) and any(u < p * HOLD_CUT and x.get("SLOTS") in (None, left) and x.get("UP") in (None, up)
+                                       and all((x.get(k) or 0) == v for k, v in (tot or {}).items()) for p, left, up, tot, *_ in lines or [])
 
 def equips(root):
     db = load(os.path.join(root, "data", "itemdb.json"), {})
@@ -69,7 +75,9 @@ def docs(data_dir, world):
 def build(data_dir, summary, root, world=None, now=None):
     now = int(now or time.time())
     eq = equips(root)
-    typ = {r.get("item"): r.get("typ") for r in (summary.get("rows") or []) if isinstance(r, dict)}
+    # what a possible deal is judged by: the item's price, and for a copy with some stats read the priced lines it could be
+    ref = {r.get("item"): max(r.get("typ") or 0, r.get("typHead") or 0) for r in (summary.get("rows") or []) if isinstance(r, dict)}
+    lines = {r.get("item"): r["hl"] for r in (summary.get("rows") or []) if isinstance(r, dict) and isinstance(r.get("hl"), list)}
     L, shop = {}, {}
     readp = {}                                     # item -> prices of copies whose stats were read
     statk = stat_kinds(root)
@@ -89,6 +97,7 @@ def build(data_dir, summary, root, world=None, now=None):
             o = L.setdefault(k, {"seller": s, "item": i, "p": p, "q": q, "t": 0, "fs": t, "c": None, "r": None, "read": False, "sold": False})
             o["fs"] = min(o["fs"], int(r.get("fs") or t) or t)
             if r.get("so"): o["sold"] = True
+            if isinstance(r.get("x"), dict): o["x"] = r["x"]
             if full_read(r.get("x")): o["read"] = True; readp.setdefault(i, {})[k] = p / max(1, q) if q > 1 else p
             if t >= o["t"]:
                 o["t"] = t
@@ -98,8 +107,7 @@ def build(data_dir, summary, root, world=None, now=None):
         if o["read"] or o["sold"] or not o["c"] or now - o["t"] > KEEP_S: continue
         if shop.get((k[0], o["c"], o["r"]), 0) > o["t"] + 60: continue          # the shop was seen again without it
         u = o["p"] / max(1, o["q"]) if o["q"] > 1 else o["p"]
-        ty = typ.get(o["item"])
-        if ty and u < ty * HOLD_CUT and now - o["fs"] < HOLD_S: continue          # Mega Deals see it first
+        if (u < (ref.get(o["item"]) or 0) * HOLD_CUT or could_be(o.get("x"), u, lines.get(o["item"]))) and now - o["t"] < HOLD_S: continue          # Mega Deals see it first
         rp = list((readp.get(o["item"]) or {}).values())
         spread = len(rp) >= 6 and sorted(rp)[(3 * len(rp)) // 4] >= 5 * max(1, sorted(rp)[len(rp) // 4])
         out.append({"seller": o["seller"], "channel": int(o["c"]), "room": int(o["r"][2:]), "item": o["item"], "price": int(u), "seen": o["t"],

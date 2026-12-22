@@ -8,6 +8,7 @@
 // Run: node --experimental-sqlite tests/hold-shared.mjs            WORKER_SRC=<dir> checks another copy of worker/src
 import { DatabaseSync } from "node:sqlite";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -43,13 +44,16 @@ const db = new DatabaseSync(":memory:");
 const D1 = { prepare: (sql) => { const st = { args: [], bind: (...a) => { st.args = a; return st; },
   all: async () => ({ results: db.prepare(sql).all(...st.args) }), first: async () => db.prepare(sql).get(...st.args) || null,
   run: async () => { db.prepare(sql).run(...st.args); return {}; } }; return st; }, batch: async (l) => { for (const s of l) await s.run(); return []; } };
-const env = { INBOX_DB: D1, ARCHIVE_READ: "t", SESSION_SECRET: "synthetic", ACCOUNTS: { get: async () => null, put: async () => {}, delete: async () => {} } };
+// made-up accounts: a member, an account without the role, a locked member
+const KV = { clubroles2: '["900"]', "acct:1": '{"id":"1","roles":["900"]}', "acct:2": '{"id":"2","roles":["901"]}', "acct:3": '{"id":"3","roles":["900"],"locked":true}' };
+const token = (id, secret = "synthetic") => { const p = id + "|" + (nowS() + 3600); return btoa(p) + "." + createHmac("sha256", secret).update(p).digest("hex"); };
+const env = { INBOX_DB: D1, ARCHIVE_READ: "t", SESSION_SECRET: "synthetic", ACCOUNTS: { get: async (k, t) => { const v = KV[k]; return v === undefined ? null : t === "json" ? JSON.parse(v) : v; }, put: async () => {}, delete: async () => {} } };
 const ctx = { waitUntil: () => {}, passThroughOnException: () => {} };
 globalThis.caches = { default: { match: async () => undefined, put: async () => {} } };
 let files = {};
 globalThis.fetch = async (u) => { const m = /\/data\/([\w-]+\.json)/.exec(String(u && u.url || u)); return m && files[m[1]] !== undefined ? new Response(JSON.stringify(files[m[1]])) : new Response("", { status: 404 }); };
 // every request comes well after the last, so nothing is answered from the Worker's own short memory
-const get = async (path) => { const r = await W.fetch(new Request("https://api.maplefm.gg" + path, { headers: { "User-Agent": "Mozilla/5.0", "CF-Connecting-IP": "192.0.2.1" } }), env, ctx); return [r.status, await r.text()]; };
+const get = async (path, tok) => { const r = await W.fetch(new Request("https://api.maplefm.gg" + path, { headers: { "User-Agent": "Mozilla/5.0", "CF-Connecting-IP": "192.0.2.1", ...(tok ? { Authorization: "Bearer " + tok } : {}) } }), env, ctx); return [r.status, await r.text()]; };
 await get("/data/fast"); await get("/public/gone");                        // both make their own tables
 function setUp(world, opt = {}) {
   clock += 3 * 3600e3;
@@ -78,6 +82,17 @@ for (const world of ["Windia", "Zenith"]) {
   setUp(world, { noPosts: true });
   [, b] = await get(routes(world)[0][1]);
   ok(`${world}: with the record of posts unreadable, a possible deal waits the longest`, !b.includes("DonePost") && !b.includes("Never\"") && b.includes("PlainFair"), b.slice(0, 200));
+}
+// who sees what: members have every deal at once, nobody else does, whatever they send. Both worlds
+for (const world of ["Windia", "Zenith"]) {
+  const q = world === "Zenith" ? "world=zenith" : "world=windia", held = F.filter((f) => !f.show).map((f) => f.s);
+  const WHO = [["a member", () => token(1), true], ["an account without the role", () => token(2), false], ["a visitor", () => "", false], ["a forged sign-in", () => token(1, "guess"), false], ["a locked member", () => token(3), false]];
+  for (const [who, tok, sees] of WHO) {
+    setUp(world);
+    const [, a] = await get("/data/fast?club=1&" + q, tok()), [, b] = await get("/data/live" + (world === "Zenith" ? "?" + q : ""), tok()), [st, c] = await get("/deals/mega?" + q, tok());
+    const n = (t) => held.filter((s) => t.includes('"' + s + '"')).length;
+    ok(`${world}: ${who} ${sees ? "has every deal at once" : "gets nothing of a held deal"}, live listings, download and deals tab`, sees ? n(a) === held.length && n(b) === held.length && st === 200 && c.includes("LatePost") : n(a) + n(b) + n(c) === 0 && (st === 401 || st === 403), [who, n(a), n(b), n(c), st, held.length]);
+  }
 }
 // Sold marks
 setUp("Windia"); db.exec("DELETE FROM gone");
@@ -110,6 +125,7 @@ if (!process.env.HOLD_FAULT && !process.env.WORKER_SRC) {
     ["Zenith judged by Windia's prices", "index.js", 'z = world === "Zenith" ? "-zenith" : ""', 'z = ""', /FAIL Zenith \/data\/fast: a/],
     ["the bundle's fast lane not held", "index.js", "if (hp) holdDeals(fd, hp.table, hp.posts);", "", /FAIL Windia \/data\/live's fast lane: a plain deal waits/],
     ["the archive files not held", "index.js", "if (hp) { const a = docAt(t);", "if (false) { const a = docAt(t);", /FAIL Zenith \/data\/live's archive files: a plain deal waits/],
+    ["any signed-in account counted as a member", "index.js", "return (a.roles || []).some(r => ids.includes(r));", "return true;", /FAIL Windia: an account without the role/],
     ["Sold marks listed as they come", "index.js", "if (!markHeld(x.k, x.t, tables, t)) ", "", /FAIL Sold marks: a mark on a deal/],
   ];
   const res = await Promise.all(FAULTS.map(async ([name, file, a, b, want]) => {
