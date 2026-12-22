@@ -565,5 +565,15 @@
   "test_on_main": true,
   "pr": null,
   "status": "guarded on main"
+ },
+ {
+  "id": "C8-SAVE-ROOM",
+  "cycle": 8,
+  "description": "A browser with no room left could not keep a trade or sell-list item, but the page showed it as saved; it was gone after a refresh.",
+  "where": "assets/board.js saveLS()",
+  "test": "tests/my-items-data.mjs",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
  }
 ]

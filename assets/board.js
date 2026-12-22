@@ -2690,7 +2690,16 @@
 
   // ---------- positions and watchlist
   function loadLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
-  function saveLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (window.syncTouch) syncTouch(k); }
+  // A browser with no room left (or none allowed) can't keep a change: it used to show as saved and be gone after a
+  // refresh (Dec 22 2026). For the lists a player types in, the page now says so.
+  var NOROOM = {}, NOROOM_SAY = "This browser has no room to save this. It will be gone when you close the page.";
+  function noRoom() { return Object.keys(NOROOM).length > 0; }
+  function saveLS(k, v) {
+    var was = noRoom();
+    try { localStorage.setItem(k, JSON.stringify(v)); delete NOROOM[k]; } catch (e) { if (/^fm-(trades|sell|sell-hide|watch)$/.test(k)) NOROOM[k] = 1; }
+    if (noRoom() !== was && window.syncRoom) window.syncRoom();
+    if (window.syncTouch) syncTouch(k);
+  }
   var POS = loadLS("fm-pos", []), WATCH = loadLS("fm-watch", {}), WSEEN = loadLS("fm-watch-seen", {});
   (function () { var x = document.querySelector("#eqnote .eqx"); if (x) x.addEventListener("click", function () { saveLS("fm-eqnote", 1); $("eqnote").hidden = true; }); })();
   // ---------- My positions: a trade journal. Every buy and sell is logged; each sale is matched to the oldest copies
@@ -2983,7 +2992,7 @@
     rich($("count"), rows.length && !D.preview ? rows.length + " items, about " + M(total) + " at sell fast prices" : "");
     $("sell-clear").disabled = !rows.length;
     if (SELL_NEW) { SELL_NEW = null; var ja = tb.querySelector("tr.justadded"); if (ja && ja.getBoundingClientRect().top < 0) ja.scrollIntoView({ block: "center", behavior: "smooth" }); }
-    $("sell-help").textContent = "From the game: pick your watcher, then hover each inventory item for a second. They show up within minutes." + (junk ? " " + junk + (junk === 1 ? " hovered item" : " hovered items") + " didn't read cleanly; hover again." : "");
+    $("sell-help").textContent = noRoom() ? NOROOM_SAY : "From the game: pick your watcher, then hover each inventory item for a second. They show up within minutes." + (junk ? " " + junk + (junk === 1 ? " hovered item" : " hovered items") + " didn't read cleanly; hover again." : "");
   }
   var SELL_NEW = null;
   function addSell(name, q) {
@@ -6003,6 +6012,7 @@
   // the lists this page holds open follow what is saved, or its next save would bring the old ones back: after the
   // account's copy comes in, when another tab saves, and when a page left in the background is shown again
   function followLists(k) {
+    if (NOROOM[k]) return;   // what is on the page is newer than what this browser could keep
     var v = localStorage.getItem(k), L = readJ(v), old;
     if (k === "fm-trades") { if (!Array.isArray(L) || v === JSON.stringify(TRADES)) return; TRADES = L; POS = loadLS("fm-pos", []); }
     else if (k === "fm-sell") { if (!Array.isArray(L) || v === JSON.stringify(SELL)) return; SELL.length = 0; L.forEach(function (x) { SELL.push(x); }); }
@@ -6088,9 +6098,10 @@
   window.addEventListener("online", function () { if (SYNC_BAD) syncPush(); });
   function saveLSRaw(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   window.syncTouch = function (k) { if (SYNC_KEYS.indexOf(k) < 0) return; DIRTY_KEYS[k] = 1; if (!ME_ACCT) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 2500); };
+  window.syncRoom = function () { acctMenu(); };
   function acctMenu() {
     var b = $("m-acct"); if (!b) return;
-    b.textContent = ME_ACCT ? "Signed in as " + ME_ACCT.name + (ME_ACCT.club ? " · club member" : "") + " · " + (SYNC_BAD || "settings saved") : "Sign in with Discord to keep your settings";
+    b.textContent = ME_ACCT ? "Signed in as " + ME_ACCT.name + (ME_ACCT.club ? " · club member" : "") + " · " + (noRoom() ? "last change not saved, this browser has no room" : SYNC_BAD || "settings saved") : "Sign in with Discord to keep your settings";
     var sp = $("signpill"); if (!sp) return;
     // the owner's Admin button: only when the server's /me says admin (it never does for anyone else), and the admin
     // page it opens loads its list from an owner-only route, so the button alone gives nothing away
@@ -6552,6 +6563,7 @@
     var n = $("pos-item").value.trim(), i = n && posItem(n), h = $("pf-hint"), bits = [];
     if (i && i.typ) bits.push("Typical " + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most sales " + short(i.lo) + " to " + M(i.hi) + ")" : ""));
     if (PSIDE === "sell" && i) { var held = ledger().hold.filter(function (x) { return x.i === i.item; })[0]; bits.push(held ? "You hold " + held.q + " at " + M(Math.round(held.paid)) + " each" : "Not logged as bought, so this sale won't count toward profit"); }
+    if (noRoom()) bits = [NOROOM_SAY];
     rich(h, bits.join(" · "));
   }
   $("pf-buy").addEventListener("click", function () { pform("buy"); });
@@ -6563,7 +6575,7 @@
     if (!(p > 0)) { $("pos-paid").focus(); return; }
     var hit = posItem(n); if (hit) n = hit.item;
     TRADES.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), i: n, side: PSIDE, q: q, p: p, t: Date.now() }); saveTrades();
-    $("pos-item").value = ""; $("pos-qty").value = 1; $("pos-paid").value = ""; $("pf-hint").textContent = ""; render();
+    $("pos-item").value = ""; $("pos-qty").value = 1; $("pos-paid").value = ""; pfHint(); render();
   });
   $("pos-paid").addEventListener("keydown", function (e) { if (e.key === "Enter") $("pos-add").click(); });
   $("pf-period").value = String(loadLS("fm-pf-period", 0));
