@@ -29,17 +29,17 @@
 --up:#3ccf91;--up-soft:#12291f;--down:#ff7a6b;--down-soft:#331a1a;--warn:#f0b45a;
 --gold:#f6c94a;--gold-hi:#f6c94a;--gold-soft:#3a2f12;--slot:#5d5088;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.35);color-scheme:dark}
 /*endlook*/
-:root { --glow1: rgba(124,77,230,.17); --glow2: rgba(240,190,60,.13); --gold-line: #e7c46b; --up-fill: rgba(15,122,84,.16); --down-fill: rgba(185,52,37,.14); }
-:root[data-theme="dark"] { --glow1: rgba(140,90,255,.19); --glow2: rgba(240,190,60,.07); --gold-line: #8a6a24; --up-fill: rgba(60,207,145,.14); --down-fill: rgba(255,122,107,.13); }
+:root { --gold-line: #e7c46b; --up-fill: rgba(15,122,84,.16); --down-fill: rgba(185,52,37,.14); }
+:root[data-theme="dark"] { --gold-line: #8a6a24; --up-fill: rgba(60,207,145,.14); --down-fill: rgba(255,122,107,.13); }
 body { font-family: var(--body); color: var(--ink); font-size: .90625rem; line-height: 1.4; min-height: 100vh; -webkit-font-smoothing: antialiased;
   background: var(--bg); }
 /* the glow sits on its own fixed layer: a fixed body background made the browser repaint the whole page on
    every scroll frame, which is what made phones stutter */
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(1100px 600px at 8% -10%, var(--glow1), transparent 60%), radial-gradient(900px 600px at 100% 0%, var(--glow2), transparent 60%); }
 a { color: inherit; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 22px 16px 60px; display: grid; gap: 16px; }
 .wrap { grid-template-columns: minmax(0, 1fr); }
 .wrap > * { min-width: 0; }
+.wrap > nav.crumbs { margin: 0 !important; padding: 0; justify-self: start; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
 .brand i { width: 28px; height: 28px; border-radius: 10px; background: url("assets/superstar@4x.png") center/84% no-repeat, linear-gradient(135deg, #8b5cf6, #3b1a7a); box-shadow: 0 6px 16px rgba(109,63,209,.38);  image-rendering: pixelated; }

@@ -41,7 +41,7 @@
     if (old) ensureNotes();
     notes.forEach(function (n) {
       n.textContent = text;
-      if (old) { n.classList.add("fpold"); n.style.color = "#8a5a00"; n.style.fontWeight = "600"; } else { n.classList.remove("fpold"); n.style.color = ""; n.style.fontWeight = ""; }
+      if (old) { n.classList.add("fpold"); n.style.color = "var(--warn,#8a5a00)"; n.style.fontWeight = "600"; } else { n.classList.remove("fpold"); n.style.color = ""; n.style.fontWeight = ""; }
     });
   }
   function fallback() {

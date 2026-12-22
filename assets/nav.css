@@ -72,7 +72,7 @@
 .playbar,.tabs,.chips,.seg{--hsbg:var(--bg,#f4effc)}
 .window .chips,.window .tabs,.window .seg,.panel .chips,.card .seg{--hsbg:var(--panel,var(--card,#fff))}
 .hsb{display:none;cursor:pointer;user-select:none;-webkit-user-select:none;align-items:center;z-index:6}
-.hsb i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent,#6d3fd1);color:#fff;font:800 1.05rem/1 system-ui,sans-serif;font-style:normal;box-shadow:0 2px 6px rgba(40,20,90,.25);padding-bottom:2px;box-sizing:border-box}
+.hsb i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--fill,var(--accent,#6d3fd1));color:var(--on-fill,#fff);font:800 1.05rem/1 system-ui,sans-serif;font-style:normal;box-shadow:0 2px 6px rgba(40,20,90,.25);padding-bottom:2px;box-sizing:border-box}
 .hsf>.hsb{position:sticky;flex:0 0 46px;width:46px;align-self:stretch;margin:0}
 .hsf>.hsl{left:calc(-1 * var(--hspl,0px));margin-right:-46px;justify-content:flex-start;padding-left:3px;background:linear-gradient(to right,var(--hsbg,#fff) 31px,transparent)}
 .hsf>.hsr{right:calc(-1 * var(--hspr,0px));margin-left:-46px;justify-content:flex-end;padding-right:3px;background:linear-gradient(to left,var(--hsbg,#fff) 31px,transparent)}
@@ -92,7 +92,7 @@
 
 /* your path through the guide pages (assets/trail.js): back to where you started in one tap */
 .trail{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;padding:8px 10px;border-radius:14px;background:var(--card,var(--panel,#fff));border:1px solid var(--line,#e6ddf6);font:600 .85rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188)}
-.trail .tr-start{display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:999px;background:var(--accent,#6d3fd1);color:#fff;text-decoration:none;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trail .tr-start{display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:999px;background:var(--fill,var(--accent,#6d3fd1));color:var(--on-fill,#fff);text-decoration:none;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trail .tr-start:hover{filter:brightness(1.1)}
 .trail .tr-path{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0}
 .trail .tr-path a{color:var(--accent,#6d3fd1);text-decoration:none;font-weight:700;white-space:nowrap}.trail .tr-path a:hover{text-decoration:underline}
@@ -141,7 +141,7 @@ html.ss-open{overflow:hidden}
 .ss-txt{margin:2px 0 0;font-size:.86rem}
 .ss-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .ss-btn{display:inline-flex;align-items:center;border:1px solid var(--line,#e6ddf6);border-radius:999px;padding:7px 13px;font-weight:700;font-size:.82rem;color:var(--ink,#22183d);text-decoration:none}
-.ss-btn.main{background:var(--accent,#6d3fd1);border-color:transparent;color:#fff}
+.ss-btn.main{background:var(--fill,var(--accent,#6d3fd1));border-color:transparent;color:var(--on-fill,#fff)}
 .ss-note{margin:10px 0 0;font-size:.72rem;color:var(--muted,#6c6188)}
 @media (max-width:760px){.ss-list .ss-pv .ss-note{display:none}.ss-list .ss-pv .ss-ph .ss-ic{width:44px;height:44px}.ss-list .ss-pv .ss-ph .ss-ic img{max-width:44px;max-height:44px}.ss-list .ss-pv{box-shadow:none;border:1.5px solid #bfe0cd;margin:2px 4px 10px;padding:12px}.ss-dlg{margin-top:8px}.ss-box{max-height:calc(100vh - 16px)}.ss-body{grid-template-columns:1fr}.ss-pv{position:static}.ss-chip{display:none}}
 /* Getting back (Nov 19 2026): bigger menu taps on phones, a Top button on long pages, and the board's menu sliding
@@ -151,7 +151,7 @@ html.ss-open{overflow:hidden}
   .crumbs a{padding:6px 0}
 }
 .sn-top{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:85;display:inline-flex;align-items:center;gap:6px;
-  border:0;border-radius:999px;padding:10px 15px;background:var(--accent,#6d3fd1);color:#fff;font:800 .88rem Inter,system-ui,sans-serif;cursor:pointer;
+  border:0;border-radius:999px;padding:10px 15px;background:var(--fill,var(--accent,#6d3fd1));color:var(--on-fill,#fff);font:800 .88rem Inter,system-ui,sans-serif;cursor:pointer;
   box-shadow:0 6px 18px rgba(60,30,120,.28)}
 .sn-top[hidden]{display:none}
 .sn-top:focus-visible{outline:3px solid var(--gold,#e0a91c);outline-offset:2px}

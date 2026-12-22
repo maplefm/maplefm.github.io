@@ -39,7 +39,7 @@ a.lv{font-size:.75rem;font-weight:800;text-decoration:none;background:var(--pane
 .need{border-top:1px solid var(--line2);padding:8px 0}.need:first-of-type{border-top:0}
 .nl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.nl .n{margin-left:auto;font-weight:800;white-space:nowrap}.nl .n small{font-weight:600;color:var(--muted)}
 /* an item in a table or a list: the picture beside its name, also when the name takes two lines */
-.il{display:inline-flex;align-items:center;vertical-align:middle;max-width:calc(100% - 18px)}.il .gi{flex:none}td .il{margin:1px 0}
+.il{display:inline-flex;align-items:center;vertical-align:middle;max-width:calc(100% - 18px)}.il .gi{flex:none}td .il{margin:1px 0;max-width:none}
 .srcs{font-size:.8125rem;color:var(--muted);margin:3px 0 0 30px}.srcs img{width:24px;height:24px;object-fit:contain;vertical-align:middle}
 .crt{font-size:.8125rem;color:var(--muted);margin:2px 0 0 30px}.crt b{color:var(--ink)}
 .tk{margin:4px 0 0 18px;padding-left:10px;border-left:2px dashed var(--line2)}
