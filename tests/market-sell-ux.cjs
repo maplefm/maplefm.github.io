@@ -8,7 +8,7 @@ const t = Math.floor(Date.now() / 1000);
 const L = (i, item, price, o) => Object.assign({ id: ("000000c0" + i).padEnd(10, "0"), item, qty: 1, price, stats: "", note: "", detail: "", shot: "", ign: ["MoMaple", "TestSeller", "ClawTester"][i % 3], seller: { id: String(i), name: "maplemo", avatar: "", trades: 0 }, seen: null, created: t - 3600 * (i + 1), updated: t - 7200, expires: t + 5e5, status: "active", source: "site", thread: "", world: "Windia" }, o);
 const LIST = [["Steel Slain", 1500000, { stats: "34 ATT, clean" }], ["Claw Attack Scroll: Intermediate", 690000, { qty: 3 }], ["Dark Manute", 3300000, { stats: "+16 MATT" }], ["Power Elixir", 4900, { qty: 100 }], ["Work Gloves", 6500000, { stats: "10 ATT" }], ["Maple Leaf", 5200000], ["White Label Ring", 2200000], ["Maple Racing Glove", 900000], ["Gloves Attack Scroll: Intermediate", 8800000], ["Orange Mushroom Cap", 120, { qty: 200 }], ["Overall Armor DEX Scroll: Intermediate", 740000], ["Steel Slain", 2450000, { stats: "35 ATT, clean" }]].map((a, i) => L(i + 1, a[0], a[1], a[2]));
 const ROWS = [{ item: "Claw Attack Scroll: Intermediate", cat: "Scrolls", typ: 710000 }, { item: "White Label Ring", cat: "Cash", typ: 2600000 }];
-const VIEWS = [["phone", 390, 844, 1], ["small-phone", 360, 640, 1], ["phone-sideways", 844, 390, 1], ["foldable", 669, 835, 1], ["foldable-sideways", 871, 547, 1], ["laptop", 1024, 768, 0], ["computer", 1440, 900, 0]];
+const VIEWS = [["phone", 390, 844, 1], ["small-phone", 360, 640, 1], ["phone-sideways", 844, 390, 1], ["foldable", 669, 835, 1], ["foldable-sideways", 871, 547, 1], ["phone-with-browser-bars", 390, 620, 1], ["phone-sideways-with-browser-bars", 844, 330, 1], ["foldable-sideways-with-browser-bars", 871, 440, 1], ["narrowest-phone", 320, 568, 1], ["laptop", 1024, 768, 0], ["computer", 1440, 900, 0]];
 (async () => {
   const b = await pw[eng].launch(), json = (r, x) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" }, body: JSON.stringify(x) });
   async function one([name, width, height, touch], me, dark, shot) {
@@ -50,6 +50,9 @@ const VIEWS = [["phone", 390, 844, 1], ["small-phone", 360, 640, 1], ["phone-sid
     await p.evaluate(() => scrollTo(0, 0)); const w = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(n + ": nothing sticks out sideways", w <= 0, w);
     const c = await p.evaluate(() => { const e = [].find.call(document.querySelectorAll("a[href='#new']"), (x) => x.offsetWidth), r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     await (touch ? p.touchscreen.tap(c[0], c[1]) : p.mouse.click(c[0], c[1])); await p.waitForTimeout(250); ok(n + ": a tap opens the selling page", p.url().endsWith("/market.html#new"), p.url());
+    // what opens is the form itself for a seller, and the way in for anyone else
+    const form = await p.evaluate(() => ({ item: !!(document.querySelector(".form input[name=item]") || {}).offsetWidth, signin: [].some.call(document.querySelectorAll(".panel a, .panel button"), (e) => e.offsetWidth && /sign in/i.test(e.textContent)) }));
+    ok(n + (me ? ": the form is there" : ": it says to sign in, with the button"), me ? form.item : form.signin, form);
     await p.goBack().catch(() => 0); await p.goto("https://maplefm.gg/market.html#l=" + LIST[1].id); await p.waitForSelector(".dt .price"); const on = await p.$$eval("a[href='#new']", (a) => a.filter((e) => e.offsetWidth).length); ok(n + ": not on an opened listing", on === 0, on);
     ok(n + ": no script errors", !errs.length, errs); await ctx.close();
   }
