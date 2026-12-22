@@ -10,6 +10,7 @@ For the owner, or any engineer the owner asks. It needs no AI. You need: the **r
 | One player's lists are wrong or gone | [C](#c-one-players-records) | The last copy, up to 6 hours old |
 | A mistake damaged the database minutes or days ago | [E](#e-the-database-alone-cloudflares-time-travel) | Any minute of the last 30 days, database only |
 | The accounts store or the database is gone | [D](#d-everything) | The last copy, up to 6 hours old |
+| The whole Cloudflare account is lost or closed | [F](#f-the-cloudflare-account-is-gone) | The last daily copy on GitHub, up to about a day old |
 | You only want to know the backups work | [A](#a-are-the-backups-running) and [B](#b-does-a-copy-open) | |
 
 ## A. Are the backups running
@@ -81,6 +82,14 @@ Built into Cloudflare, always on. It holds saved lists only once the site keeps 
 2. `npx wrangler d1 time-travel restore <database name> --timestamp=<time, for example 2026-12-22T08:00:00Z>`
 
 It turns back the **whole** database, scanner posts and claims too, and everything saved after that time is undone. For one player use C. It does not help when the database itself was deleted.
+
+## F. The Cloudflare account is gone
+**Only once the daily copy on GitHub is switched on** (`ACCOUNTS_OUTSIDE_ON` is `"1"` in `accounts-outside.yml`). It needs the recovery key and a sign-in to GitHub, nothing from Cloudflare.
+1. GitHub, the private repository `clubfm-archive`, Releases, **Account backups**. Download the newest file that ends in `.ok.zip` (its name starts with its UTC time). `.incomplete.zip` means something was left out. After a yearly split of the archive, older ones are in the repository named after the year.
+2. Unpack it. You get one folder with `manifest.json` and `part-0001`, `part-0002` and so on. Test it on the recovery page as in B. This works without any Cloudflare account.
+3. The site's sign-in and saved lists run only on Cloudflare. Create a new account there, a store, a database and a private bucket, and name them in `../recover.toml`.
+4. `recover.mjs all --from FOLDER` counts, with `--apply` it writes. FOLDER is the unpacked one. Run it a second time: `would write: 0` means everything is there.
+5. The site server itself, its secrets and the web address have to be set up again too. That is not covered here.
 
 ## What a restore leaves behind
 Whenever a restore replaces something, the old state is first sealed in `accounts-backup/before/<copy name>/`. A recovery into empty stores replaces nothing and leaves nothing. That folder is not locked and is never cleaned up by itself: when a restore has been good for a month, its folder can be deleted by hand.

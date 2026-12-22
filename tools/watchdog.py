@@ -102,7 +102,7 @@ def backup_reminder(path="/tmp/accounts_backup.json", now=None):
 def accounts_backup(path="/tmp/accounts_backup.json", on=None, now=None):
     """The accounts backup, as tools/backupwatch.py found it a moment ago. None while it is switched off. Switched on, a
     missing or old result is a failure: silence is never read as fine."""
-    if (os.environ.get("ACCOUNTS_BACKUP_ON") if on is None else on) != "1": return None
+    if (os.environ.get("ACCOUNTS_BACKUP_ON") if on is None else on) != "1": return None      # the copy outside Cloudflare is read the same way
     try:
         r = json.load(open(path))
         if (now or NOW) - r["at"] > 3600: return False, "the check of the account backups did not run"
@@ -471,6 +471,10 @@ if TOKEN:
 _ab = accounts_backup()
 if _ab: check("Accounts backup", *_ab)
 if _ab and not _ab[0] and backup_reminder(): check(backup_reminder(), False, "still no complete account backup. What to do: worker-backup/RECOVERY.md, part A")
+
+# 4c2b. The daily copy of it outside Cloudflare (tools/backupoutside.py). Off until the owner says so
+_ab = accounts_backup("/tmp/accounts_outside.json", os.environ.get("ACCOUNTS_OUTSIDE_ON", "0"))
+if _ab: check("Accounts backup elsewhere", *_ab)
 
 # 4c3. The private archive and its token (Dec 22 2026): price updates stop without them
 try: _read = json.load(open(OUT)).get("archive_read")

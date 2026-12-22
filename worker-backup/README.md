@@ -34,6 +34,13 @@ A small Cloudflare Worker of its own. Every 6 hours it copies what players saved
 
 Going back: delete the Worker's timer (or the Worker). Stored copies stay.
 
+## A second home (built Dec 22 2026, switched off)
+`tools/backupoutside.py`, daily from `accounts-outside.yml`: the newest finished copy, still sealed, goes into the private archive on GitHub as a file of the release `account-backups`, is read back and compared. The site server hands out finished sealed copies to the pump's key for this (`SEALED_KEY`), read only. The watchdog's line is "Accounts backup elsewhere".
+- Kept: 31 days, then weekly for 26 weeks, never fewer than 8. No lock: whoever can write to the archive can delete them. They protect against losing Cloudflare; the lock in the bucket protects against deletion.
+- Same recovery key. Losing it makes these useless too.
+- Switching on (the owner's yes): deploy the site server with `SEALED_KEY`, set `ACCOUNTS_OUTSIDE_ON` to "1" in both workflows, run the job once by hand, look at the watchdog's line.
+- Going back: both switches to "0", take `SEALED_KEY` out with the next deploy. Stored files can be deleted under Releases.
+
 ## Recovering
 Step by step, for a person without any AI: [RECOVERY.md](RECOVERY.md). In short:
 Putting real records back is always the owner's separate decision. `tools/recover.mjs` counts first and writes only with `--apply`.

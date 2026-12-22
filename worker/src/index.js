@@ -1347,6 +1347,9 @@ async function pullOK(req, env) {
 // Keys are archive paths ("archive/data/inbox.json"); each object carries the file's sha1 so the pump uploads only
 // what changed and the nightly check can compare both copies file by file.
 const STORE_KEY = /^(archive|public)\/[A-Za-z0-9_\-][A-Za-z0-9_.\-\/]{0,300}$/;
+// A finished, sealed accounts backup may be read, never written, so a copy can lie outside Cloudflare too (tools/backupoutside.py).
+// Only the owner's recovery key opens one. Its status files and the copies kept before a restore stay out of reach.
+const SEALED_KEY = /^accounts-backup\/v1\/\d{8}T\d{6}Z-[0-9a-f]{8}\/(manifest\.json|part-\d{4})$/;
 async function storeList(req, env, url) {
   if (!(await pullOK(req, env))) return json({ error: "no" }, 403);
   if (!env.DATA) return json({ error: "no bucket bound" }, 503);
@@ -1363,7 +1366,7 @@ async function storeOne(req, env, key) {
   if (!(await pullOK(req, env))) return json({ error: "no" }, 403);
   if (!env.DATA) return json({ error: "no bucket bound" }, 503);
   key = decodeURIComponent(key);
-  if (!STORE_KEY.test(key) || key.includes("..") || key.includes("//")) return json({ error: "bad key" }, 400);
+  if (!(STORE_KEY.test(key) || (req.method === "GET" && SEALED_KEY.test(key))) || key.includes("..") || key.includes("//")) return json({ error: "bad key" }, 400);
   if (req.method === "GET") {
     const o = await env.DATA.get(key);
     if (!o) return json({ error: "not found" }, 404);

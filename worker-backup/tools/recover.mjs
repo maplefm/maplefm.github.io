@@ -12,9 +12,11 @@
 //                    ACCOUNTS and INBOX_DB. Start from recover.example.toml (its "remote = true" lines matter: without
 //                    them wrangler opens empty stores on this computer). To rehearse, name scratch stores there
 //   --copy ID        this copy instead of the newest
+//   --from FOLDER    a copy lying in a folder on this computer (manifest.json and every part), for example one downloaded
+//                    from the private archive when Cloudflare's copies are gone. DATA is then only used to keep what is replaced
 // Reaches Cloudflare through wrangler's own sign-in: npm i --no-save wrangler, npx wrangler login.
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { leftOut, openCopy, oneAccount, putBack, sealKept, testKey } from "../src/open.js";
 import { pubOf } from "../src/seal.js";
@@ -26,11 +28,11 @@ if (what === "one" && !/^\d{5,25}$/.test(a[1] || "")) stop("give the account's i
 const { getPlatformProxy } = createRequire(join(process.env.NODE_PATH || process.cwd(), "x.js"))("wrangler");
 const p = await getPlatformProxy({ configPath: resolve(opt("config")), ...(process.env.RECOVER_PERSIST ? { persist: { path: process.env.RECOVER_PERSIST } } : {}) }), e = p.env; let code = 0;
 try {
-  const key = readFileSync(opt("key"), "utf8").trim(), ids = (await listAll(e.DATA, V1)).filter((f) => f.key.endsWith("/manifest.json")).map((f) => f.key.slice(V1.length, -14)).filter(idTime).sort(), id = opt("copy") || ids.pop();
+  const key = readFileSync(opt("key"), "utf8").trim(), folder = opt("from") && resolve(opt("from")), local = (n) => (/^(manifest\.json|part-\d{4})$/.test(n) && existsSync(join(folder, n)) ? new Uint8Array(readFileSync(join(folder, n))) : null), ids = folder ? [] : (await listAll(e.DATA, V1)).filter((f) => f.key.endsWith("/manifest.json")).map((f) => f.key.slice(V1.length, -14)).filter(idTime).sort(), given = folder && local("manifest.json"), id = folder ? given && JSON.parse(new TextDecoder().decode(given)).id : opt("copy") || ids.pop();
   if (!id) throw new Error("no_copy_found");
-  let from = V1, o = await e.DATA.get(V1 + id + "/manifest.json"); if (!o && opt("copy")) { from = BEFORE; o = await e.DATA.get(BEFORE + id + "/manifest.json"); }
+  let from = V1, o = folder ? { json: async () => JSON.parse(new TextDecoder().decode(given)) } : await e.DATA.get(V1 + id + "/manifest.json"); if (!o && opt("copy")) { from = BEFORE; o = await e.DATA.get(BEFORE + id + "/manifest.json"); }
   if (!o) throw new Error("no_copy_found"); const m = await o.json();
-  await testKey(m, key); const part = (at) => async (n) => { const x = await e.DATA.get(at + n); return x && new Uint8Array(await x.arrayBuffer()); }, recs = await openCopy(m, part(from + id + "/"), key);
+  await testKey(m, key); const part = (at) => async (n) => { const x = await e.DATA.get(at + n); return x && new Uint8Array(await x.arrayBuffer()); }, recs = await openCopy(m, folder ? async (n) => local(n) : part(from + id + "/"), key);
   console.log("copy " + id + " (" + m.state + ") opens: " + recs.length + " records, all parts whole");
   const lacks = leftOutOf(m); if (lacks.records || lacks.tables) console.log("INCOMPLETE copy: " + lacks.records + " records and " + lacks.tables + " whole tables were left out when it was made");
   const left = await leftOut(m, key), mine = what === "one" ? left.filter((n) => n.split(":").includes(a[1])) : left;

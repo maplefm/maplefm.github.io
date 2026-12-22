@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 14
     env:
       ACCOUNTS_BACKUP_ON: "1"   # the accounts backup Worker is live (worker-backup/). "0" stops the check, not the backup
+      ACCOUNTS_OUTSIDE_ON: "0"  # the daily copy outside Cloudflare (accounts-outside.yml). Both switches together
     steps:
       - uses: actions/checkout@v4
         with:
@@ -114,6 +115,16 @@ jobs:
           rm -f /tmp/accounts_backup.json
           git fetch -q origin main && git show FETCH_HEAD:tools/backupwatch.py > /tmp/backupwatch.py
           python3 /tmp/backupwatch.py /tmp/accounts_backup.json
+      # The daily copy of it outside Cloudflare (tools/backupoutside.py)
+      - name: Accounts backup elsewhere
+        if: ${{ always() && env.ACCOUNTS_OUTSIDE_ON == '1' }}
+        continue-on-error: true
+        env:
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: |
+          rm -f /tmp/accounts_outside.json
+          git fetch -q origin main && git show FETCH_HEAD:tools/backupoutside.py > /tmp/backupoutside.py
+          python3 /tmp/backupoutside.py check /tmp/accounts_outside.json
       # The private archive and the token that saves it (tools/archivewatch.py). The token reaches this one step only.
       - name: Private archive
         if: always()
