@@ -13,7 +13,7 @@ const { makeRig } = await import("./signedin/rig.mjs");
 if (fx.mode !== "replay") { console.log("FAIL saved-tabs needs FIXTURE=<pack>"); process.exit(1); }
 let fails = 0, id = ""; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + id + ": " + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
 const TYPE = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".json": "application/json" };
-const NAMES = ["oldtab", "olddevice", "oldserver", "offline", "sametrade", "quantities", "twopeople", "retries", "tabs", "itempage"];
+const NAMES = ["oldtab", "olddevice", "oldserver", "offline", "sametrade", "quantities", "twopeople", "retries", "tabs", "cleared", "oldcleared", "itempage"];
 // most of the time is waiting for the page to save, so the cases run three at a time, each in a process of its own
 if (!process.argv[2]) {
   const todo = NAMES.slice(); let bad = 0;
@@ -37,6 +37,7 @@ async function browser(rig, st) {
     const res = await rig.call(u.pathname + u.search, st.who, { method: q.method(), headers: { "Content-Type": "application/json" }, body: post ? q.postData() || "" : undefined });
     if (/settings/.test(u.pathname) && post) (st.posts = st.posts || []).push(res.status);
     if (st.mode === "deaf" && post) return route.abort();
+    if (st.slow && post && /settings/.test(u.pathname)) { st.held = 1; await new Promise((r) => setTimeout(r, st.slow)); }
     await route.fulfill({ status: res.status, headers: h, body: await res.text() });
   });
   return c;
@@ -155,6 +156,19 @@ const CASES = {
     await untrade(q, A); await sell(r, KN, 1); await unsell(p, C); await trade(r, "Dark Shadow"); await trade(q, "Red Whip"); await wait(PUSH + 1500);
     const want = { trades: "Dark Shadow,Red Whip," + B, sell: KN + " 15" }; ok("three tabs, each changing something: all of it, in the browser and the account", eq(await here(p), want) && eq(await acct(rig), want) && !(await left(p)).length, [await here(p), await acct(rig), await left(p)]);
   },
+  // site data cleared under an open page (a cleaner, the browser's own button): what is missing was not removed by the player
+  async cleared(root) {
+    const all = { trades: B + "," + A, sell: C + " 5," + KN + " 14" }, star = async (p) => { await tab(p, "prices"); await p.waitForSelector(".star"); await p.evaluate(() => document.querySelector(".star").click()); };
+    for (const [when, slow] of [["then the page saves something else", 0], ["while a save's answer is on its way", 1], ["the same, and the page is refreshed before it saves again", 2]]) {
+      const rig = await rigOf(root), st = { who: "member" }, c = await browser(rig, st), p = await open(c); await start(rig, p);
+      if (slow) { st.slow = 1500; await star(p); while (!st.held) await wait(50); }
+      await p.evaluate(() => localStorage.clear()); if (!slow) await star(p);
+      await wait(PUSH + 2 * (st.slow || 0)); st.slow = 0; if (slow === 1) { await star(p); await wait(PUSH); } if (slow === 2) await again(p);
+      const got = await acct(rig); ok("site data cleared, " + when + ": the account keeps every trade and item", eq(got, all), got);
+      await again(p); ok("... and so does the browser after a refresh", eq(await here(p), all) && eq(await acct(rig), all), [await here(p), await acct(rig)]);
+    }
+  },
+  oldcleared: () => CASES.cleared(OLD),   // the same with the previous server
   // stop watching from an item's own page, which the board must not take for an old tab
   async itempage() {
     const rig = await rigOf(), c = await browser(rig, { who: "member" }), p = await open(c); await put(rig, { "fm-watch": J({ [A]: { t: 1 }, [B]: { t: 1 } }) }); await again(p); const x = await c.newPage();

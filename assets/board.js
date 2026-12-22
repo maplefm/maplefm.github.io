@@ -6262,11 +6262,17 @@
       // the browser has signed in to another account since this page opened: nothing here belongs in it
       if (s.id && ME_ACCT && String(s.id) !== String(ME_ACCT.id)) { SYNC_OFF = true; throw new Error("other account"); }
       SYNC_FULL = false; takeNewer(s); if (SYNC_FULL) throw new Error("no room");
+      // site data cleared under this open page: its trades are missing from the browser, not removed by the player
+      if (localStorage.getItem("fm-trades") == null && TRADES.length) keepList("fm-trades", JSON.stringify(TRADES));
       var sent = DIRTY_KEYS, blob = syncBlob(); DIRTY_KEYS = {}; sending(blob);
       var back = function () { Object.keys(sent).forEach(function (k) { DIRTY_KEYS[k] = 1; }); };
       return fetch(ACCT + "/me/settings", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: blob, base: Number(s.updated || 0), who: ME_ACCT ? String(ME_ACCT.id) : undefined, again: left < 4 ? 1 : undefined }) })
         .then(function (r) { return r.json().then(function (j) {
-          if (r.ok && j.updated) { syncedBase(blob, j.updated); return; }
+          if (r.ok && j.updated) {
+            // cleared while the answer was on its way: noting what was sent would make the missing lists look removed
+            if (!Object.keys(blob).some(function (k) { return LISTKEY.test(k) && localStorage.getItem(k) == null; })) syncedBase(blob, j.updated);
+            return;
+          }
           back(); sent = {};
           if (r.status === 409 && left) return post(j, left - 1);
           var e = new Error(j.error || "not saved"); e.big = r.status === 413; throw e;
