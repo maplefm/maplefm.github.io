@@ -23,7 +23,11 @@
   function chg(v) { if (v === -9) v = null; var up = v > 0, e = el("span", "fc " + (v == null || Math.abs(v) < .005 ? "flat" : up ? "up" : "down")); e.textContent = v == null ? "–" : Math.abs(v) < .005 ? "0%" : (up ? "▲ " : "▼ ") + Math.abs(Math.round(v * 100)) + "%"; return e; }
   function place(l) { return (l.c ? "Ch " + l.c : "") + (l.r ? (l.c ? " · " : "") + String(l.r).replace(/^FM/, "FM ") : ""); }
   function who(l) { return (l.stream && l.ns) || l.nu ? "name not read" : l.s; }
-  function count() { var e = document.querySelector("#chips .all em"); return e ? +e.textContent : D().list.length; }
+  function count() { var e = document.querySelector("#chips .all em"), q = document.getElementById("q"), n = e ? +e.textContent : D().list.length; if (!COUNT || !(q && q.value.trim())) COUNT = n; return COUNT; }
+  var COUNT = 0;
+  // the kind picked on Prices must not quietly shorten Deals: its page would show 19 where the button said 95
+  function allKinds() { var a = document.querySelector("#chips .cchip.all"); if (a && a.getAttribute("aria-pressed") !== "true") a.click(); }
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest('[data-nb="deals"], #tab-deals')) allKinds(); }, true);
   function D() { return window.fmD && fmD(); }
   function openItem(n) { var h = "#item=" + encodeURIComponent(n); if (location.hash === h) window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = h; }
   function act(e, f, label) { e.addEventListener("click", f); if (label) e.setAttribute("aria-label", label); return e; }
@@ -103,7 +107,7 @@
     });
   }
   function box(cls, title, sub, link, go) { var b = el("section", "fr-box " + cls), h = el("div", "fr-h"); h.appendChild(el("h2", null, title)); if (link) h.appendChild(act(el("button", "fr-link", link), go)); b.appendChild(h); if (sub) b.appendChild(el("p", "fr-sub", sub)); var l = el("div", "fr-l"); b.appendChild(l); b.list = l; return b; }
-  function navTo(k) { var a = document.querySelector('.nb [data-nb="' + k + '"]'); if (k === "deals") { if (window.FMNAV) FMNAV("deals", function () { scrollTo(0, 0); }); } else if (a) a.click(); }
+  function navTo(k) { var a = document.querySelector('.nb [data-nb="' + k + '"]'); if (k === "deals") { allKinds(); if (window.FMNAV) FMNAV("deals", function () { scrollTo(0, 0); }); } else if (a) a.click(); }
   function heading() { var h = el("div", "fhead"), t = el("h2"); t.innerHTML = "<b></b> <span>Free Market prices</span>"; t.firstChild.textContent = world(); h.appendChild(t); h.appendChild(el("p", "fcap", "Typical Free Market prices")); return h; }
 
   // the computer header is one row: logo, the site's pages, the world, sign in, menu
@@ -193,5 +197,8 @@
       }
     }
   };
-  var go = setInterval(function () { if (!D() || !D().snap || !document.querySelector("#rows tr")) return; clearInterval(go); R.classList.add("fr-ready"); build[V](); [].forEach.call(document.querySelectorAll("footer a"), function (a) { if (a.textContent.trim() === "Price board") a.textContent = "All prices"; }); kinds(); chaos(); if (window.FMFIT) FMFIT(); window.dispatchEvent(new Event("resize")); }, 50);
+  // until prices arrive: grey rows, and after eight seconds an honest message instead of "waiting for the first scan"
+  var LD = el("div", "fr-load"); LD.setAttribute("role", "status"); LD.setAttribute("aria-label", "Loading prices"); for (var li = 0; li < 12; li++) LD.appendChild(el("i")); document.body.appendChild(LD);
+  setTimeout(function () { if (R.classList.contains("fr-ready")) return; LD.textContent = ""; LD.className = "fr-load bad"; LD.removeAttribute("aria-label"); LD.appendChild(el("b", null, "Prices aren't loading right now")); LD.appendChild(el("p", null, "Your connection or our price server may be down. This page keeps trying.")); LD.appendChild(act(el("button", "fr-btn", "Try again"), function () { location.reload(); })); }, 8000);
+  var go = setInterval(function () { if (!D() || !D().snap || !document.querySelector("#rows tr")) return; clearInterval(go); LD.remove(); R.classList.add("fr-ready"); build[V](); [].forEach.call(document.querySelectorAll("footer a"), function (a) { if (a.textContent.trim() === "Price board") a.textContent = "All prices"; }); kinds(); chaos(); if (window.FMFIT) FMFIT(); window.dispatchEvent(new Event("resize")); }, 50);
 })();
