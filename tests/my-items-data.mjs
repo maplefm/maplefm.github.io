@@ -1,7 +1,8 @@
-// What a player saves in Sell my items and My positions stays what they saved (Dec 22 2026). Three defects, found while
+// What a player saves in Sell my items and My positions stays what they saved (Dec 22 2026). Four defects, found while
 // auditing both pages, each reproduced here on made-up data through the real page and the real Worker:
 //   A. 10 or more sets of throwing stars or knives were shown and priced as one set (the saved number was right).
 //   B. two devices on one account: the one that saved last wiped the trades logged on the other, for good.
+//   E. coming back to Sell my items with items saved: a script error, and the page never got past loading.
 //   C. a saved item this world has no price for was shown, and valued, as the nearest search hit ("Flaming" became
 //      Flaming Feather).
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/my-items-data.mjs
@@ -26,6 +27,7 @@ async function open(c, hash) {
 }
 const ready = (p) => p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 50, null, { timeout: 60000 }).then(() => p.waitForTimeout(800));
 // contexts first: the rig moves this process's clock (tests/signedin/rig.mjs)
+const cE = await ctx({ "fm-sell": JSON.stringify([{ i: "Work Gloves", q: 2, t: 1797000000000 }, { i: KN, q: 11, t: 1797000000001 }]) });
 const cA = await ctx(), cPC = await ctx(), cPH = await ctx(), cC = await ctx({ "fm-trades": JSON.stringify([{ id: "c1", i: "Flaming", side: "buy", q: 1, p: 1000, t: 1797000000000 }, { id: "c2", i: KN, side: "buy", q: 2, p: 1000, t: 1797000000000 }]) });
 
 // A. quantities
@@ -50,6 +52,13 @@ const cA = await ctx(), cPC = await ctx(), cPH = await ctx(), cC = await ctx({ "
   const f = rows.find((r) => /^Flaming/.test(r[0])), k = rows.find((r) => r[0] === KN);
   ok("C. an item with no price here keeps its own name and says so", f && f[0] === "Flaming" && /no price/.test(f[1]), rows);
   ok("C. an item with a price still shows it", k && /\d/.test(k[1]), rows);
+}
+// E. the second visit starts from the saved copy of the board
+{
+  const p = await open(cE, "#sell"), errs = []; p.on("pageerror", (e) => errs.push(e.message)); await p.waitForFunction(() => localStorage.getItem("fm-summary"), null, { timeout: 20000 });
+  await p.reload(); const up = await p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview, null, { timeout: 20000 }).then(() => true, () => false); await p.waitForTimeout(500);
+  const r = await p.evaluate(() => [...document.querySelectorAll("#sell-rows tr[data-item]")].map((t) => [t.dataset.item, t.children[2].innerText, /\d/.test(t.children[3].innerText)].join())).catch(() => []);
+  ok("E. back on Sell my items with items saved: prices load and both items are there", up && !errs.length && same(r, ["Work Gloves,2,true", KN + ",11,true"]), { up, errs, r });
 }
 // B. one account, a PC left open and a phone
 {

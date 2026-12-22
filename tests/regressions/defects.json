@@ -515,5 +515,15 @@
   "test_on_main": true,
   "pr": null,
   "status": "guarded on main"
+ },
+ {
+  "id": "C8-MYITEMS-REOPEN",
+  "cycle": 8,
+  "description": "Coming back to Sell my items with items saved: a script error while the saved copy of the board was showing stopped the page, which never got past loading and showed none of the saved items. Seen on the live site Dec 22 2026.",
+  "where": "assets/board.js renderSell()",
+  "test": "tests/my-items-data.mjs",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
  }
 ]
