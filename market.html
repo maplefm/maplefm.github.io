@@ -154,6 +154,7 @@ body{padding-bottom:70px}
     var d = l.price / rt - 1;
     var t, pc = Math.round(Math.abs(d) * 100);
     if (Math.abs(d) < 0.03) t = el("span", "tag", "fair price");
+    else if (shaky(l)) t = el("span", "tag", pc + "% " + (d < 0 ? "under" : "over"));
     else if (d <= -0.15) t = el("span", "tag hot", "🔥 " + pc + "% under");
     else t = el("span", "tag " + (d < 0 ? "under" : "over"), pc + "% " + (d < 0 ? "under" : "over"));
     t.title = "Typical price " + meso(rt);
@@ -218,20 +219,25 @@ body{padding-bottom:70px}
   // clean. Gear with no slots (cash items: no `equip` on the board's row) has one price. A scroll, potion or star has one price
   // whatever its seller typed.
   function typOf(l) { var r = ROWS[l.item]; return !r ? 0 : r.equip ? sameClean(r, l) : (l.stats || l.detail) && !/^(Scrolls|Stars|Use|Etc)$/.test(r.cat) ? 0 : refOf(r); }
+  // Some rows on the board have no sales behind them, only what shops ask. "Under" an asking price says nothing about a deal.
+  function fromAsks(r) { return r.kind === "ask" || /^(ask|asks|asknow|chat)$/.test(r.basis || ""); }
+  // Fewer than 5 seen sales, or none lately: the comparison is said without a colour and is never counted as a deal
+  function shaky(l) { var r = ROWS[l.item]; return !!r && (r.basis === "old" || (r.equip ? cleanStep(r, l)[5] < 5 : r.salesN < 5)); }
   // Gear has a true equal on the board in one case: a weapon whose seller wrote "clean" and its attack and nothing else ("34 ATT,
   // clean"), when the board prices exactly that copy from 3 sales or more ("Clean 34 ATT", never "35 ATT or more"). Not armor:
   // its plain "Clean" price says nothing about an extra stat. "Clean" is the seller's word, so the page names the copy it means.
-  function sameClean(r, l) {
-    if (r.cat !== "Weapons") return 0;
-    var t = String(l.stats || "").toLowerCase(), m = /\bclean\b/.test(t) && !l.detail && /^\W*(\d+)\s*(w\.?\s?|m\.?\s?)?att(?:ack)?\W*$/.exec(t.replace(/\bclean\b/, " ")), p = 0;
-    if (!m) return 0; var k = (m[2] || "").charAt(0) === "m" ? "MATT" : "ATT";
-    (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (sv[0] === k && g[0] === "Clean " + (+m[1]) + " " + k && g[1] === "sold" && g[5] >= 3 && g[4] > 0) p = g[4]; }); });
+  function sameClean(r, l) { return cleanStep(r, l)[4] || 0; }
+  function cleanStep(r, l) {
+    if (r.cat !== "Weapons") return [];
+    var t = String(l.stats || "").toLowerCase(), m = /\bclean\b/.test(t) && !l.detail && /^\W*(\d+)\s*(w\.?\s?|m\.?\s?)?att(?:ack)?\W*$/.exec(t.replace(/\bclean\b/, " ")), p = [];
+    if (!m) return p; var k = (m[2] || "").charAt(0) === "m" ? "MATT" : "ATT";
+    (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (sv[0] === k && g[0] === "Clean " + (+m[1]) + " " + k && g[1] === "sold" && g[5] >= 3 && g[4] > 0) p = g; }); });
     return p;
   }
   function statPriced(l) { var r = ROWS[l.item]; return !!(l.stats || l.detail || (r && r.equip)); }
-  function dealOf(l) { var rt = typOf(l); return rt ? l.price / rt : 9; }
+  function dealOf(l) { var rt = typOf(l); return rt && !shaky(l) ? l.price / rt : 9; }
   // equips: the price of the grade most copies sell at (the item card's price ladder), not one number mixing grades
-  function refOf(r) { if (!r) return 0; var t = 0; (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (!t && g[7] && g[1] === "sold" && g[4] > 0) t = g[4]; }); }); return t || r.typ || 0; }
+  function refOf(r) { if (!r) return 0; var t = 0; (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (!t && g[7] && g[1] === "sold" && g[4] > 0) t = g[4]; }); }); return t || (fromAsks(r) ? 0 : r.typ) || 0; }
 
   var CATS = [["Scrolls", "📜 Scrolls"], ["Equips", "⚔️ Equips"], ["Use", "🧪 Use"], ["Etc", "📦 Etc"], ["Cash", "💎 Cash"], ["Other", "Other"]];
   function fab(on) {

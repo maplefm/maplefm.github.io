@@ -19,8 +19,11 @@ const LIST = [
   L("e", "Steel Slain", 1500000, { stats: "34 ATT" }), L("f", "Steel Slain", 1500000, { stats: "34 ATT, clean", detail: "W.ATT 41 · 0 slots" }),
   L("10", "Steel Slain", 1500000, { stats: "34 ATT, clean, 5 slots" }), L("11", "Steel Slain", 1500000, { stats: "34 MATT, clean" }), L("12", "Steel Slain", 1500000, { stats: "33 ATT, clean" }), L("13", "Steel Slain", 1500000, { stats: "scrolled 34 ATT" }), L("14", "Steel Slain", 1500000, { stats: "not clean 34 ATT" }), L("15", "Steel Slain", 1500000, { stats: "36 ATT, clean" }), L("16", "Work Gloves", 1500000, { stats: "2 ATT, clean" }),
   L("b", "White Label Ring", 2200000),                                                  // a cash ring: no slots, no rolls, one price
+  // cash items whose board row has no sales, few sales, or none lately
+  L("20", "Asked Only Hat", 100000), L("21", "Few Sales Hat", 100000), L("22", "Old Sales Hat", 100000), L("23", "Five Sales Hat", 100000),
 ].concat([5, 6, 7, 8, 9].map((n) => L(n, "Claw Attack Scroll: Intermediate", 700000 + n)));
-const ROWS = [{ item: "Work Gloves", equip: true, cat: "Equips", typ: 2000, lad: [["ATT", [["Clean 2 ATT", "sold", 1e6, 13e5, 1190000, 9, 20, 0]]]] }, { item: "Dark Manute", equip: true, cat: "Equips", typ: 49999 }, { item: "Steel Slain", equip: true, cat: "Weapons", typ: 1894443, lad: [["ATT", [["Clean 33 ATT", "asking", 7e5, 1e6, 869999, 0, 11, 0], ["Clean 34 ATT", "sold", 1325000, 1962500, 1894443, 8, 20, 0], ["Clean 36 ATT", "sold", 27e5, 299e4, 2888888, 2, 9, 0], ["Clean 35 ATT or more", "sold", 27e5, 299e4, 2888888, 13, 15, 0]]]] }, { item: "Claw Attack Scroll: Intermediate", cat: "Scrolls", typ: 710000 }, { item: "White Label Ring", cat: "Cash", typ: 2600000 }];
+const ROWS = [{ item: "Work Gloves", equip: true, cat: "Equips", typ: 2000, lad: [["ATT", [["Clean 2 ATT", "sold", 1e6, 13e5, 1190000, 9, 20, 0]]]] }, { item: "Dark Manute", equip: true, cat: "Equips", typ: 49999 }, { item: "Steel Slain", equip: true, cat: "Weapons", typ: 1894443, lad: [["ATT", [["Clean 33 ATT", "asking", 7e5, 1e6, 869999, 0, 11, 0], ["Clean 34 ATT", "sold", 1325000, 1962500, 1894443, 8, 20, 0], ["Clean 36 ATT", "sold", 27e5, 299e4, 2888888, 2, 9, 0], ["Clean 35 ATT or more", "sold", 27e5, 299e4, 2888888, 13, 15, 0]]]] }, { item: "Claw Attack Scroll: Intermediate", cat: "Scrolls", typ: 710000 }, { item: "White Label Ring", cat: "Cash", typ: 2600000 },
+  { item: "Asked Only Hat", cat: "Cash", typ: 200000, kind: "ask", basis: "ask", salesN: 1 }, { item: "Few Sales Hat", cat: "Cash", typ: 200000, kind: "sale", basis: "3d", salesN: 4 }, { item: "Old Sales Hat", cat: "Cash", typ: 200000, kind: "sale", basis: "old", salesN: 9 }, { item: "Five Sales Hat", cat: "Cash", typ: 200000, kind: "sale", basis: "24h", salesN: 5 }];
 const json = (r, b) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" }, body: JSON.stringify(b) });
 (async () => {
   const b = await pw[eng].launch();
@@ -60,7 +63,13 @@ const json = (r, b) => r.fulfill({ status: 200, contentType: "application/json",
   ok("list: no gear tile says under, over or fair, or is lit up as a deal", ["1", "2", "4", "a", "e", "f", "10", "11", "12", "13", "14", "15", "16"].every((id) => tile(id).t && !cmp.test(tile(id).t) && !tile(id).hot), tiles.filter((x) => cmp.test(x.t)));
   ok("list: scrolls and cash items still do", cmp.test(tile("3").t) && /15% under/.test(tile("b").t), [tile("3"), tile("b")]);
   ok("list: clean gear with an exact equal keeps its comparison", /21% under/.test(tile("c").t) && /29% over/.test(tile("d").t), [tile("c"), tile("d")]);
+  const tags = await p.$$eval("a.tile", (a) => Object.fromEntries(a.map((e) => [e.hash.replace(/^#l=0+a/, ""), [...e.querySelectorAll(".tag")].map((x) => x.className + "=" + x.textContent)])));
+  ok("list: a price that is only asked is never compared with", !cmp.test(tile("20").t) && tile("20").t.includes("Asked Only"), tile("20"));
+  ok("list: few or old sales are said without a colour, and not lit up", ["21", "22"].every((i) => tags[i].join() === "tag=50% under" && !tile(i).hot), [tags["21"], tags["22"]]);
+  ok("list: five sales are enough for a deal", /tag hot=.*50% under/.test(tags["23"].join()) && tile("23").hot, tags["23"]);
   if (SHOTS) await p.screenshot({ path: path.join(SHOTS, "list-computer.png") });
+  const dl = p.locator("button", { hasText: /Deals/ }).first();
+  if (await dl.count()) { await dl.click(); await p.waitForTimeout(150); const in_ = await p.$$eval("a.tile", (a) => a.map((e) => e.hash.replace(/^#l=0+a/, ""))); ok("the deals filter leaves out asked, few and old", in_.includes("23") && !in_.some((i) => ["20", "21", "22"].includes(i)), in_); } else ok("there is a deals filter", false, 0);
   await p.context().close();
   p = await open({ viewport: { width: 1440, height: 900 } }, "#l=00000000ac"); let y = await p.innerText(".dt");
   ok("clean gear with an exact equal: its typical price, and which copy it is for", /Typical for a clean 34 ATT copy\s*1\.89M/.test(y) && /21% under/.test(y), y.slice(0, 300)); await p.context().close();
@@ -70,5 +79,7 @@ const json = (r, b) => r.fulfill({ status: 200, contentType: "application/json",
   ok("a scroll keeps its comparison: typical price and the share under or over", /Typical on the board\s*710K/.test(x) && /fair price|% (under|over)/.test(x), x.slice(0, 300));
   await p.context().close(); p = await open({ viewport: { width: 1440, height: 900 } }, "#l=" + ID("17")); x = await p.innerText(".dt");
   ok("a scroll with words in the stats box keeps it too", /Typical on the board\s*710K/.test(x) && /fair price|% (under|over)/.test(x), x.slice(0, 300));
+  await p.context().close(); p = await open({ viewport: { width: 1440, height: 900 } }, "#l=" + ID("20")); x = await p.innerText(".dt");
+  ok("opened: no typical price from asking prices", /Typical on the board\s*not enough sales yet/.test(x) && !/% (under|over)|fair price/i.test(x), (x.match(/.*(typical|under|over).*/gi) || []).join(" / "));
   await b.close(); console.log(log.join("\n")); process.exit(log.some((l) => l.startsWith("FAIL")) ? 1 : 0);
 })().catch((e) => { console.log(log.join("\n")); console.error("CRASH (not a pass, not a catch)", e); process.exit(2); });
