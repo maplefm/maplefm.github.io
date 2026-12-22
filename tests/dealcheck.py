@@ -29,6 +29,10 @@ f = flags(day(posted=0)); ok("scans all day and not one deal: noticed", len(f) =
 ok("a quiet world is not", not flags(day(posted=0, scans=100)))
 r = dealcheck.run(day(wait=400), NOW); ok("posts that come late are noticed, with how late", len(r["flags"]) == 2 and all("over 6.7 minutes" in x for x in r["flags"]) and r["worlds"]["Zenith"]["wait"]["half"] == 6.7, r)
 ok("posts within minutes are not", not flags(day(wait=170)))
+d = day(); fp = d + "/discord_dealfeed.json"; fd = json.load(open(fp)); big = [x for x in fd if x.get("ping") is not False]; json.dump(fd + [dict(x) for x in big[:6]], open(fp, "w"))
+f = flags(d); ok("deals posted twice are noticed", f == ["Windia: 6 Mega Deals were posted twice"], f)
+d = day(posted=20, quiet=0); sp = d + "/discord_deals.json"; s = json.load(open(sp)); s["deals_skip"] = {"a|x|1": [NOW - 9000, "repeat"], "b|x|1": [NOW - 9000, "cap"], "c|x|1": [NOW - 9000, "late"], "d|x|1": [NOW - 60, "late"], "seller3|made up item|1003": [NOW - 9000, "late"]}; json.dump(s, open(sp, "w"))
+w = dealcheck.run(d, NOW)["worlds"]["Windia"]; ok("every deal found is counted once, with why it wasn't posted", w["found"] == 23 and w["skipped"] == {"cap": 1, "late": 1, "repeat": 1} and not w["doubled"], w)
 r = dealcheck.run(day(fresh=20), NOW); ok("deals from the last 45 minutes are never counted (some are still the members' own)", not r["flags"] and r["worlds"]["Windia"]["posted"] == 60, r)
 ok("the day this starts, older posts aren't held against it", not flags(day(keep=lambda k: k < 25, full=NOW - 3600 - 24 * 1300)))
 d = day(); os.remove(d + "/discord_dealfeed_zenith.json"); f = flags(d); ok("a list that is gone altogether is noticed", len(f) == 1 and f[0].startswith("Zenith: 60 of 60"), f)
@@ -61,7 +65,7 @@ for k in range(26):
 src = open(ROOT + "/tools/hold.py", encoding="utf-8").read(); bad = src.replace("KEEP_S, KEEP_MAX = 25 * 3600, 5000", "KEEP_S, KEEP_MAX = 25 * 3600, 400")
 for world in ("", "Zenith"):
     n = world or "Windia"; r = job(world); w = r["worlds"].get(n) or {}
-    ok(f"{n}: the real job's own records agree over a day of 1,000 deals", w.get("posted", 0) >= 10 and w["posted"] == w["listed"] and w["wait"]["n"] == w["posted"] and not r["flags"], r)
+    ok(f"{n}: the real job's own records agree over a day of 1,000 deals", w.get("posted", 0) >= 10 and w["posted"] == w["listed"] and w["wait"]["n"] == w["posted"] and w["wait"]["p95"] >= w["wait"]["half"] and w["found"] == w["posted"] + w["small"] + sum(w["skipped"].values()) and not r["flags"], r)
     r = job(world, lose_feed=True); ok(f"{n}: the list not saved by the quick checks: noticed", any("missing from the site's list" in x for x in r["flags"]), r)
     r = job(world, bad); ok(f"{n}: the list cut to 400 again: noticed", bad != src and any("missing from the site's list" in x for x in r["flags"]), r)
 

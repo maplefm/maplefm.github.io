@@ -1385,11 +1385,14 @@ def job_deals(data_dir, summary_path, state_path):
     # when the price drops another 25% or more, and at most ITEM_CAP posts per item a day across all sellers.
     last = st.get("deals_last") or {}
     per_item = st.get("deals_item") or {}
+    # why a deal found was not posted, kept a day so the counts add up (tools/dealcheck.py): repeat (this seller's item was
+    # posted today), cap (the item's posts for the day), late (its 12 minutes were over)
+    skips = st.get("deals_skip") or {}
     def repeat(r):
         k2 = f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}'
         was = last.get(k2)
-        if was and now - int(was[0]) < 86400 and int(r.get("p") or 0) > int(was[1]) * 0.75: return True
-        return per_item.get(f'{day}|{str(r.get("i")).lower()}', 0) >= ITEM_CAP
+        if was and now - int(was[0]) < 86400 and int(r.get("p") or 0) > int(was[1]) * 0.75: return "repeat"
+        return "cap" if per_item.get(f'{day}|{str(r.get("i")).lower()}', 0) >= ITEM_CAP else ""
     items_done = set()
     raw = load(feed_path, [])
     feed, was = (hold.deals(raw), hold.report(raw)) if isinstance(raw, list) else ([], None)
@@ -1401,15 +1404,18 @@ def job_deals(data_dir, summary_path, state_path):
     try: plan = hold.ask("post", [{"s": r.get("s"), "i": r.get("i"), "p": int(r.get("ask") or r["p"]), "q": int(r.get("q") or 1), "t": int(r.get("t") or now), "line": "roll" in r} for _, _, r, *_ in hot], summ, raw, now)
     except Exception as e: print("deals: no answer from the hold policy, nothing posted:", e); hot, plan = [], []
     for (flip, off, r, it, who, key), when in zip(hot, plan):
-        if not when["ok"] or key in seen: continue
+        if key in seen: continue
+        if not when["ok"]: skips.setdefault(key, [now, "late"]); continue
+        why = repeat(r)
         if flip < PING_FLIP_MIN:
-            if not repeat(r):
+            if not why:
                 q0 = int(r.get("q") or 1)
                 feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q0, "where": spot(r).strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "ping": False, "start": when["start"], "sent": now + TAB_LAG})
                 if r.get("ask") and r["ask"] != r["p"]: feed[-1]["ask"] = r["ask"]
+            else: skips[key] = [now, why]
             seen[key] = now; continue
         if len(items_done) >= 6 or str(r.get("i")).lower() in items_done: continue   # one ping per item per run
-        if repeat(r): seen[key] = now; continue
+        if why: seen[key] = now; skips[key] = [now, why]; continue
         items_done.add(str(r.get("i")).lower())
         ik = f'{day}|{str(r.get("i")).lower()}'; pk = f"{day}|{str(who).lower()}"
         q = int(r.get("q") or 1)
@@ -1459,6 +1465,7 @@ def job_deals(data_dir, summary_path, state_path):
     if done: save(feed_path, done)
     cutoff = now - 86400
     st["deals_seen"] = {k: v for k, v in seen.items() if v >= cutoff}
+    st["deals_skip"] = {k: v for k, v in skips.items() if int(v[0]) >= cutoff}
     st.setdefault("deals_full", now)      # from here on the record above is whole (tools/dealcheck.py compares the two)
     st["deals_by"] = {k: v for k, v in pinged.items() if k.startswith(day)}
     st["deals_last"] = {k: v for k, v in last.items() if int(v[0]) >= cutoff}

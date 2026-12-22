@@ -35,10 +35,14 @@ run({"Korean Fan": [rd("Chimte", 110000, 280000)]}); run({"Korean Fan": [rd("Chi
 ok("a small price cut does not post again", len(sent) == 1, len(sent))
 run({"Korean Fan": [rd("Chimte", 65000, 280000)]})
 ok("a 25%+ price cut posts again", len(sent) == 2, len(sent))
+why = lambda: {k.split("|")[0]: v[1] for k, v in json.load(open(state)).get("deals_skip", {}).items()}
+ok("why a deal found was not posted is on record: the seller's item was posted today", why() == {"lonaim": "repeat", "chimte": "repeat"}, why())
 # 3. item cap: six different sellers of one item in a day
 sent.clear()
 for k in range(6): run({"Blue Sauna Robe": [rd("seller%d" % k, 200000)]})
-ok("no item posts more than ITEM_CAP times a day", len(sent) == D.ITEM_CAP, len(sent))
+ok("no item posts more than ITEM_CAP times a day", len(sent) == D.ITEM_CAP, len(sent)); ok("... and the ones over it are on record", [why().get("seller%d" % k) for k in range(6)] == [None] * 3 + ["cap"] * 3, why())
+n0 = len(sent); D.hold.ask, ask = lambda op, rows, *a, **k: [{"start": 0, "ok": False} for _ in rows], D.hold.ask; run({"Later Cape": [rd("latest", 200000)]}); D.hold.ask = ask
+ok("one whose 12 minutes are over is not posted, and on record as late", len(sent) == n0 and why().get("latest") == "late", why())
 # 4. the day is an Eastern one: the limit starts again at midnight there, not at 7 PM (UTC's midnight), clock changes included
 import calendar
 real = time.time

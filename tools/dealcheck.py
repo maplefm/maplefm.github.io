@@ -6,6 +6,7 @@ nothing is posted twice) and the list the tab shows (discord_dealfeed*.json). Th
 can go missing without the other. This compares them, per world, over the last 24 hours, and says so when
   - 5 or more posted deals, and over a tenth of them, are missing from the list;
   - Discord never confirmed 5 or more posted deals, and over a fifth of them (they may not have arrived);
+  - 5 or more deals were posted twice;
   - thousands of shops were scanned and not one deal was posted;
   - half the posts came over SLOW minutes after their scan (Dec 22 2026: 6 minutes for equipment, and nothing measured it).
 The last SETTLE seconds are left out: a deal still inside the members' head start is never counted here.
@@ -33,8 +34,17 @@ def one(data, sfx, now):
     keys = {str(x.get("key")) for x in rows}
     big = [x for x in rows if x.get("ping") is not False and not x.get("tries") and since <= int(x.get("t") or 0) <= until]
     out = {"posted": len(posted), "listed": len(posted & keys), "confirmed": sum(1 for x in big if x.get("sent")), "of": len(big), "hours": round(max(0, now - since) / 3600, 1)}
+    # every deal found: posted, small (the members' tab only), not accepted by Discord, or skipped and why.
+    # A scanner over its daily limit or not trusted yet calls no deals, so those are not among the found
+    part = [x for x in rows if since <= int(x.get("t") or 0) <= until]
+    skip = {k: v[1] for k, v in (st.get("deals_skip") or {}).items() if since <= int(v[0]) <= until and k not in keys}
+    out["found"] = len({x.get("key") for x in part} | set(skip) | posted)
+    out["small"] = len({x.get("key") for x in part if x.get("ping") is False})
+    out["unposted"] = len({x.get("key") for x in part if x.get("tries")})
+    out["skipped"] = {w: sum(1 for v in skip.values() if v == w) for w in sorted(set(skip.values()))}
+    out["doubled"] = len(big) - len({x.get("key") for x in big})
     wait = sorted(int(x["sent"]) - int(x["scan"]) for x in big if x.get("sent") and x.get("scan") and x["sent"] >= x["scan"])
-    if wait: out["wait"] = {"n": len(wait), "half": round(wait[len(wait) // 2] / 60, 1), "most": round(wait[min(len(wait) - 1, len(wait) * 9 // 10)] / 60, 1)}      # minutes: half within, 9 in 10 within
+    if wait: out["wait"] = {"n": len(wait), "half": round(wait[len(wait) // 2] / 60, 1), "most": round(wait[min(len(wait) - 1, len(wait) * 9 // 10)] / 60, 1), "p95": round(wait[min(len(wait) - 1, len(wait) * 95 // 100)] / 60, 1)}      # minutes: half within, 9 in 10 within, 95 in 100 within
     scans = 0
     for d in load(os.path.join(data, "inbox%s.json" % sfx.replace("_", "-")), []) or []:
         if isinstance(d, dict) and d.get("src") == "watcher-shop": scans += sum(1 for r in d.get("rows") or [] if now - int(r.get("t") or 0) <= DAY)
@@ -44,6 +54,7 @@ def one(data, sfx, now):
 
 def judge(world, r):
     out, gap, lost = [], r["posted"] - r["listed"], r["of"] - r["confirmed"]
+    if r["doubled"] >= MIN_GAP: out.append("%s: %d Mega Deals were posted twice" % (world, r["doubled"]))
     if gap >= MIN_GAP and gap > GAP * r["posted"]: out.append("%s: %d of %d Mega Deals posted in the last %g hours are missing from the site's list" % (world, gap, r["posted"], r["hours"]))
     if lost >= MIN_GAP and lost > LOST * r["of"]: out.append("%s: Discord never confirmed %d of %d Mega Deals" % (world, lost, r["of"]))
     w = r.get("wait") or {}
