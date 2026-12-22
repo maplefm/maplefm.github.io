@@ -381,7 +381,7 @@ jobs:
     concurrency:
       group: market-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 25
+    timeout-minutes: 35       # Dec 22 2026: passing runs take 20-24 min (saved-things test ~7) and PR 1081's and 1079's runs were cut at 25 by the limit alone, after every blocking step passed. More time, no test dropped; a hung step still stops at 35. Matters more once market is a required check (PR 1076)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
