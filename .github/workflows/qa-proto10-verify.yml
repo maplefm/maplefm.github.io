@@ -1,5 +1,5 @@
 # One-time (thread 02, Dec 22 2026): the defects thread's build of the owner's Dec 22 picks (Mega Deals A, phone layout 1,
-# Sold 1), on Chromium, WebKit and Firefox. The build is tests/qa/proto-10/build.patch on top of 89e0e6b3c (main),
+# Sold 1), on Chromium, WebKit and Firefox (overlay-2 build from ~05:00Z). The build is tests/qa/proto-10/build.patch on top of 89e0e6b3c (main),
 # with board.min.js rebuilt by the repo's own esbuild command (byte-identical to the defects thread's copy; kept out
 # of the patch because a minified line carries the whole file); nothing here touches main or the live site. Runs that thread's own checks and thread 02's independent journeys.
 # All emulated: WebKit is Safari's engine, not Safari or an iPhone. Removed again before any merge.
