@@ -239,4 +239,13 @@ a.lk.lk:hover,p.foot a:not([class]):hover{border-color:var(--accent,#6d3fd1);tex
   main .card a:not([class]):not(:has(div,b,small,img,span)),a.lk.lk,p.foot a:not([class]){padding-top:2px;padding-bottom:3px}
   main .card table a:not([class]):not(:has(div,b,small,img,span)){padding-top:4px;padding-bottom:4px}
   .navh.navh{padding-top:4px;padding-bottom:4px}
+  /* links that stand on their own (map, monster and quest chips, Directions, next steps, list names, the page foot): 44 px.
+     Links inside a sentence keep the line's height */
+  .clubfoot .sf-cols a{display:flex;align-items:center;min-height:44px}
+  main .relchip,main .nextbar a,main .mlist>*,main .toc a,main a.snm{min-height:44px;box-sizing:border-box;align-items:center}main .toc a{display:inline-flex}
+  /* the Top button is a round arrow over the pictures' column, not over the names, and stays away while you read down */
+  .sn-top{left:max(8px,env(safe-area-inset-left,0px));width:44px;min-height:44px;padding:0;justify-content:center;font-size:0}.sn-top span{font-size:1.125rem}
+  body:has(.sitenav.sn-hide) .sn-top{display:none}
+  main .navh.navh,main .mchip a,main a.npc,main .npc a,main h3>a{position:relative}
+  main .navh.navh::after,main h3>a::after,main .mchip a::after,main a.npc::after,main .npc a::after{content:"";position:absolute;inset:-9px -2px}
 }

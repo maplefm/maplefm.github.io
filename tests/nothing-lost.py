@@ -3,7 +3,8 @@
 
 A redesign once dropped four buttons from the equipment card without anyone noticing. This reads the source of each
 page and script and lists what a player can use there: controls, words on buttons, saved settings, keys, links that
-open a place on the page, and what is read or sent. A function that is on the list and gone from the page fails.
+open a place on the page, links, menu choices, and what is read or sent. It reads the source, so it cannot see
+a control that is there and hidden or dead: tests/feature-list.cjs (PR 1115) and the page tests press things in a browser. A function that is on the list and gone from the page fails.
 
   python3 tests/nothing-lost.py            check
   python3 tests/nothing-lost.py --write    write the list again, after removing or renaming something on purpose
@@ -13,25 +14,31 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST = os.path.join(ROOT, "tests", "functions.json")
 PAGES = """index.html market.html quests.html quests/route/index.html map.html shop.html contribute.html streamers.html
 report.html scan/index.html shortcuts.html terms.html how-it-works.html bot/index.html 404.html
-assets/board.js assets/equip-view.js assets/quickcard.js assets/questreport.js assets/sitesearch.js assets/hit.js
-assets/fmprice.js assets/mapnav.js assets/pagetabs.js assets/navback.js assets/scrollback.js""".split()
+tools/nav.py""".split() + sorted("assets/" + f for f in os.listdir(os.path.join(ROOT, "assets")) if f.endswith(".js") and not f.endswith(".min.js"))
 KINDS = {
     "saved": r'(?:get|set|remove)Item\(\s*["\']([^"\']+)["\']',
     "keys": r'\.key\s*={2,3}\s*["\']([^"\']+)["\']',
     "place links": r'(?:/\^#|location\.hash\s*=\s*["\']#|["\']#)([a-z][a-z-]*[=-]?)(?=["\'(&\\+)]|$)',
     "reads and sends": r'fetch\(\s*((?:[A-Z]+ \+ )?["\'][^"\'?]+)',
     "controls": r'<(?:button|select|input|textarea)\b[^>]*\bid="([\w-]+)"',
+    "links": r'\bhref\s*=\s*\\?["\']([^"\'?${}<>\s]+)|",\s*"(/[\w/.#=-]*)"\s*[,)\]]',
+    "menu choices": r'<option\b[^>]*>([^<]+)<|\[\s*"[\w-]*",\s*"([A-Z][^"]{1,40})"',
     "listens for": r'addEventListener\(\s*["\'](\w+)["\']',
 }
 
 
 def functions(text):
-    out = {k: sorted(set(re.findall(p, text))) for k, p in KINDS.items()}
+    out = {k: sorted({"".join(x) if isinstance(x, tuple) else x for x in re.findall(p, text)}) for k, p in KINDS.items()}
+    # files of the page itself, and the marks of a made-up address, are not places to go
+    out["links"] = [x for x in out["links"] if not re.search(r"\.(css|png|ico|js|woff2)\b|fonts\.g|^[#'+]?$", x)]
     # colours such as "#fff" are not places
     out["place links"] = [x for x in out["place links"] if not re.fullmatch(r"[a-f]{3}|[a-f]{6}", x)]
     words = {html.unescape(re.sub(r"<[^>]*>", " ", w)) for w in re.findall(r"<button\b[^>]*>(.*?)</button>", text, re.S)}
     words |= set(re.findall(r'el\(\s*"button",\s*(?:"[^"]*"|null),\s*"([^"]+)"', text))
-    out["button words"] = sorted({" ".join(w.split()) for w in words if re.search(r"[A-Za-z]{2}", w) and len(w) < 80 and "+" not in w})
+    # words a script puts on something to press: el("button", "x", on ? "Watching" : "Watch"), btn("Sell list", ...), { label: "Log a trade" }
+    for m in re.findall(r'(?:el\(\s*"(?:button|a)",[^,]*,|\b\w*[bB]tn\w*\(|\b(?:label|text)\s*:)([^\n]{0,160})', text):
+        words |= {w for w in re.findall(r'"([^"\\]{2,40})"', m) if re.match(r"[^a-z]*[A-Z]", w)}
+    out["button words"] = sorted({" ".join(w.split()) for w in words if re.search(r"[A-Za-z]{2}", w) and len(w) < 80 and not re.search(r"\+ *$|^ *\+$|['\"] *\+", w)})
     return {k: v for k, v in out.items() if v}
 
 

@@ -41,18 +41,18 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .hero{padding:2px 0 0;display:grid;grid-template-columns:auto 1fr;gap:10px 28px;align-items:center}
 .hero h1{font:800 1.625rem/1.1 Outfit,sans-serif;margin:0}
 .hero p{margin:4px 0 0;color:var(--muted);font-size:.90625rem}
-.qrow .rwd{grid-column:2/-1;margin-top:-4px;display:flex;align-items:center;gap:5px;font-size:.8125rem;color:var(--ink);white-space:nowrap;overflow:hidden;min-width:0}
+.qrow .rwd{grid-column:2/-1;margin-top:-4px;display:flex;align-items:center;gap:5px;font-size:.8125rem;color:var(--ink);flex-wrap:wrap;min-width:0}
 .qrow .rwd em{font-style:normal;font-weight:700;color:var(--muted);margin-right:2px}
 .qrow .rwd img{width:20px;height:20px}
-.qrow .rwd .rn{overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.qrow .rwd .rn{font-weight:600;overflow-wrap:anywhere}.qrow .rwd .rg{display:inline-flex;align-items:center;gap:5px;min-width:0}
 .qrow .rwd .rv{color:var(--muted);font-weight:600}
-.me{display:grid;gap:6px;min-width:0}
+.me{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
 .me .lvrow{display:flex;align-items:center;gap:6px;font-weight:700;flex-wrap:wrap}
 .me input,.me select{font:700 .90625rem Inter,sans-serif;border:1px solid var(--field);border-radius:10px;padding:7px 9px;background:var(--card);color:var(--ink)}
 .me #lv{width:64px;text-align:center;font:800 1rem Outfit,sans-serif}
 .me #ign{width:9em}
-/* phones, upright or sideways: one box takes a level or a character name; the class and the progress come once there is a level */
-@media (max-width:760px),(max-height:500px){.me #ign{display:none}.me #lv{flex:1 1 auto;width:auto;text-align:left;font:700 1rem Inter,system-ui,sans-serif}.me.nolv #cls,.me.nolv .bar,.me.nolv #ptxt,.me.nolv #acct{display:none}#tabs.quiet,#tabs button.zero{display:none}#tabs.quiet+.ctl{margin-top:8px}}
+/* phones, upright or sideways: level, class and name share one row; the class and the progress come once there is a level */
+@media (max-width:760px),(max-height:500px){.me .lvrow{flex-wrap:nowrap}.me #lv{flex:0 0 62px;padding-left:4px;padding-right:4px}.me #cls{flex:1 1 104px;min-width:0;padding-left:5px;padding-right:0}.me #ign{flex:1 1 100px;width:auto;min-width:0}.me.nolv #cls,.me.nolv .bar,.me.nolv #ptxt,.me.nolv #acct{display:none}#tabs.quiet,#tabs button.zero{display:none}#tabs.quiet+.ctl{margin-top:8px}}
 @media (max-height:500px){.hero p,.me #acct{display:none}}
 .me small{display:block;color:var(--muted);font-size:.75rem}
 .me a{color:var(--accent);font-weight:700}
@@ -177,12 +177,12 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .navh::before{content:"";width:0;height:0;border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
-</style><link rel="stylesheet" href="/assets/nav.css?v=14"></head><body><main>
+</style><link rel="stylesheet" href="/assets/nav.css?v=15"></head><body><main>
 <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html" aria-current="page"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><nav class="playbar" aria-label="Quests"><a href="/quests.html" aria-current="page">Quest log</a><a href="/quests/route/">Quest route</a><a href="/quests/">All quests</a><a href="/crafting/">Crafting</a></nav><script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
 <section class="hero">
   <div><h1>Quests</h1><p>What's open at your level, what to bring and what it costs.</p></div>
   <div class="me nolv">
-    <div class="lvrow"><label for="lv">Lv</label><input type="text" id="lv" maxlength="16" placeholder="?" data-ph="Your level or character name|Level or character name|Level or name|?" autocomplete="off" aria-label="Your level, or your character name to look it up"><select id="cls" aria-label="Class"><option value="0">Any class</option><option value="1">Warrior</option><option value="2">Magician</option><option value="3">Bowman</option><option value="4">Thief</option><option value="5">Pirate</option></select><input type="text" id="ign" placeholder="or your IGN" maxlength="16" autocomplete="off" aria-label="Your character name, fills your level from classicrank.com"></div>
+    <div class="lvrow"><label for="lv">Lv</label><input type="number" id="lv" min="1" max="250" placeholder="?" inputmode="numeric" aria-label="Your level"><select id="cls" aria-label="Class"><option value="0">Any class</option><option value="1">Warrior</option><option value="2">Magician</option><option value="3">Bowman</option><option value="4">Thief</option><option value="5">Pirate</option></select><input type="text" id="ign" placeholder="or name" data-ph="or your character name|or your name|or name" maxlength="16" autocomplete="off" aria-label="Your character name, fills your level from classicrank.com"></div>
     <small id="lvsrc" hidden></small>
     <div class="bar"><i id="pbar" style="width:0"></i></div>
     <small id="ptxt">Set your level to see what's open.</small>
@@ -455,7 +455,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
     var rw = null;
     if ((q.get || []).length) {
       rw = el("span", "rwd"); rw.appendChild(el("em", null, oneOf(q) ? "Gives one of " + q.get.length : "Gives"));
-      q.get.slice(0, 3).forEach(function (x) { var i = itemImg(x[0]); if (i) rw.appendChild(i); rw.appendChild(el("span", "rn", shown(x[0]) + (x[1] > 1 ? " ×" + x[1] : ""))); });
+      q.get.slice(0, 3).forEach(function (x) { var g = el("span", "rg"), i = itemImg(x[0]); if (i) g.appendChild(i); g.appendChild(el("span", "rn", shown(x[0]) + (x[1] > 1 ? " ×" + x[1] : ""))); rw.appendChild(g); });
       if (q.get.length > 3) rw.appendChild(el("span", "rn", "+" + (q.get.length - 3) + " more"));
       var rv = rewardValue(q) - (+q.meso || 0); if (rv > 0) rw.appendChild(el("span", "rv", (oneOf(q) ? "up to " : "worth ") + M(rv)));
     }
@@ -605,9 +605,9 @@ img.px{image-rendering:pixelated;object-fit:contain}
   }
   // your level straight from classicrank.com: from your account's IGN when signed in, else the IGN you type here
   var HANDLV = false;
-  function pullLevel(ign) {
+  function pullLevel(ign, auto) {   // auto: asked by the page, not by the reader, so a failure stays quiet
     ign = String(ign || "").trim(); if (!/^[A-Za-z0-9]{2,16}$/.test(ign)) return;
-    fetch("https://classicrank.com/api/v1/characters/" + encodeURIComponent(ign) + "?fields=name,level,job,family").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    fetch("https://classicrank.com/api/v1/characters/" + encodeURIComponent(ign) + "?fields=name,level,job,family").then(function (r) { if (!r.ok && r.status !== 404) throw new Error(r.status); return r.ok ? r.json() : null; }).then(function (j) {
       var d = j && j.data; if (!d || !d.level) { var s0 = $("lvsrc"); s0.hidden = false; s0.textContent = "No character named " + ign + " on classicrank.com yet."; return; }
       try { localStorage.setItem("fm-me", d.name); } catch (e) {}
       $("ign").value = d.name;
@@ -617,7 +617,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
       var fam = { Warrior: 1, Magician: 2, Bowman: 3, Thief: 4, Pirate: 5 }[d.family] || 0; if (fam && LOG.fam !== fam) { LOG.fam = fam; $("cls").value = fam; saveLocal(); render(); }
       if (HANDLV || LOG.level === d.level) return;
       LOG.level = d.level; $("lv").value = d.level; push(null, d.level); render();
-    }).catch(function () {});
+    }).catch(function () { if (auto) return; var s = $("lvsrc"); s.hidden = false; s.textContent = "Couldn't reach classicrank.com. Try again, or type your level."; });
   }
   $("ign").addEventListener("change", function () { pullLevel(this.value); });
   function accountLine() {
@@ -627,7 +627,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
     else if (!KEPT) a.appendChild(document.createTextNode("This browser's storage is full, so new marks aren't saved."));
     else { a.appendChild(document.createTextNode("Saved on this device. ")); var l = el("a", "lk", "Sign in with Discord"); l.href = ACCT + "/login?back=quests"; a.appendChild(l); a.appendChild(document.createTextNode(" to keep it everywhere.")); }
   }
-  $("lv").addEventListener("change", function () { if (/[A-Za-z]/.test(this.value) || this.value.trim().length > 3) { var who = this.value; this.value = LOG.level || ""; pullLevel(who); return; } HANDLV = true; var v = Math.max(0, Math.min(250, parseInt(this.value, 10) || 0)); LOG.level = v; saveLocal(); push(null, v); render(); });
+  $("lv").addEventListener("change", function () { HANDLV = true; var v = Math.max(0, Math.min(250, parseInt(this.value, 10) || 0)); LOG.level = v; saveLocal(); push(null, v); render(); });
   $("cls").addEventListener("change", function () { LOG.fam = +this.value || 0; saveLocal(); render(); });
   var tmr = 0;
   $("s").addEventListener("input", function () { FOCUS = 0; SHOWN = 40; clearTimeout(tmr); tmr = setTimeout(render, 120); });
@@ -696,7 +696,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
     accountLine();
     if (LOG.level) $("lv").value = LOG.level;
     if (LOG.fam) $("cls").value = LOG.fam;
-    meIgn.then(function (ign) { var saved = ""; try { saved = localStorage.getItem("fm-me") || ""; } catch (e) {} pullLevel(ign || saved); });
+    meIgn.then(function (ign) { var saved = ""; try { saved = localStorage.getItem("fm-me") || ""; } catch (e) {} pullLevel(ign || saved, true); });
     var regions = {}; Q.forEach(function (q) { if (q.a) regions[q.a] = 1; });
     Object.keys(regions).sort().forEach(function (r) { var o = el("option", null, r); o.value = r; $("rg").appendChild(o); });
     route(true);

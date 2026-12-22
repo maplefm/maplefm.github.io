@@ -85,12 +85,12 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .stats em { font-style: normal; color: var(--muted); font-size: .8125rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .list h3 { margin: 0; padding: 14px 16px; font-family: var(--display); font-weight: 700; font-size: 1rem; border-bottom: 1px solid var(--line); }
-.row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); text-decoration: none; }
+.row { display: grid; grid-template-columns: 30px minmax(8rem, 1fr) minmax(0, auto); gap: 0 10px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); text-decoration: none; }
 .row:last-child { border-bottom: 0; }
 .row:hover { background: var(--panel2); }
 .row .ic { grid-row: 1 / span 2; width: 30px; height: 30px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; }
 .row .ic img { max-width: 24px; max-height: 24px; image-rendering: auto; }
-.row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .90625rem; }
+.row b { font-weight: 600; overflow-wrap: anywhere; line-height: 1.25; font-size: .90625rem; }
 .row small { grid-column: 2; color: var(--muted); font-size: .75rem; }
 .row .r { grid-row: 1 / span 2; grid-column: 3; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .row .r small { display: block; font-weight: 500; }
@@ -157,7 +157,7 @@ body > .wrap{min-height:100vh;align-content:start}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
 </style>
-<link rel="stylesheet" href="/assets/nav.css?v=14"></head>
+<link rel="stylesheet" href="/assets/nav.css?v=15"></head>
 <body>
 <main class="wrap">
   <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/" aria-current="page"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><nav class="crumbs" aria-label="You are here" style="max-width:1120px;margin:0 auto 10px;box-sizing:border-box"><a href="/">Prices</a> <i>›</i> <span aria-current="page">Market Close</span></nav><!--/nav-->

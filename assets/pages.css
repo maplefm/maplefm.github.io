@@ -121,7 +121,7 @@ h2::before{display:none}h2{padding-left:0}
 
 /* map pages (assets/mapnav.js): every exit labeled on the minimap with its number */
 .mmap .in{overflow:visible}
-.pchip{position:absolute;transform:translate(-50%,-140%);display:inline-flex;align-items:center;gap:5px;background:var(--fill);color:var(--on-fill)!important;font:700 .75rem Inter,system-ui,sans-serif;padding:3px 9px 3px 4px;border-radius:999px;white-space:nowrap;text-decoration:none!important;box-shadow:0 3px 10px rgba(40,10,90,.45);z-index:3;max-width:220px}
+.pchip{position:absolute;transform:translate(-50%,-140%);display:inline-flex;align-items:center;gap:5px;background:var(--fill);color:var(--on-fill)!important;font:700 .75rem Inter,system-ui,sans-serif;padding:3px 9px 3px 4px;border-radius:999px;white-space:nowrap;text-decoration:none!important;min-height:24px;min-width:24px;box-sizing:border-box;box-shadow:0 3px 10px rgba(40,10,90,.45);z-index:3;max-width:220px}
 .pchip span{overflow:hidden;text-overflow:ellipsis}
 .pchip:hover{background:var(--fill-hover,var(--fill))}.pchip:focus-visible{outline:3px solid #fff;outline-offset:0;box-shadow:0 0 0 6px #22183d;z-index:3}
 .pchip.dn{transform:translate(-50%,40%)}

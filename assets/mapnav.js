@@ -29,13 +29,13 @@
     if (!NUM[to]) { EXITS.push({ to: to, mk: m }); NUM[to] = EXITS.length; }
   });
   // the exits table and the hidden portals show the same numbers as the minimap
-  [].forEach.call(card.querySelectorAll(".exits table tr"), function (tr) { var a = tr.cells[0] && tr.cells[0].querySelector("a"); if (a && NUM[a.textContent.trim()] && NUM[a.textContent.trim()] <= 9) a.insertAdjacentHTML("beforebegin", '<kbd class="xk">' + NUM[a.textContent.trim()] + "</kbd> "); });
+  [].forEach.call(card.querySelectorAll(".exits table tr"), function (tr) { var a = tr.cells[0] && tr.cells[0].querySelector("a"); if (a && NUM[a.textContent.trim()]) a.insertAdjacentHTML("beforebegin", '<kbd class="xk">' + NUM[a.textContent.trim()] + "</kbd> "); });
   marks.forEach(function (m) {
     var n = NUM[m.dataset.to]; if (!n) return;
     var c = el("a", "pchip"); c.href = href(m.dataset.to); c.style.left = m.style.left; c.style.top = m.style.top;
     var L = parseFloat(m.style.left); if (L < 12) c.classList.add("l"); else if (L > 88) c.classList.add("r");
     if (parseFloat(m.style.top) > 55) c.classList.add("dn");
-    if (n <= 9) c.appendChild(el("kbd", null, String(n))); c.appendChild(el("span", null, m.dataset.to)); c.title = "Go to " + m.dataset.to;
+    c.appendChild(el("kbd", null, String(n))); c.appendChild(el("span", null, m.dataset.to)); c.title = "Go to " + m.dataset.to;
     c.addEventListener("click", function () { ev("#portal:" + HERE + ">" + m.dataset.to); });
     m.parentNode.appendChild(c); m.chip = c;
   });
@@ -43,9 +43,18 @@
   (function () {
     var cs = [].slice.call(mm ? mm.querySelectorAll(".pchip") : []), boxes = [];
     cs.forEach(function (c) { var r = c.getBoundingClientRect(); if (boxes.some(function (b) { return r.left < b.right + 4 && r.right > b.left - 4 && r.top < b.bottom + 2 && r.bottom > b.top - 2; })) c.classList.add("short"); else boxes.push(r); });
+    // and numbers still on top of each other step aside, so a finger can hit each one
+    var put = [], fr = mm && mm.getBoundingClientRect(), MOVES = [[0, 0]]; [26, 52, 78].forEach(function (d) { [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]].forEach(function (v) { MOVES.push([v[0] * d, v[1] * d]); }); });
+    cs.map(function (c) { return [c, c.getBoundingClientRect()]; }).sort(function (a, b) { return b[1].width - a[1].width; }).forEach(function (x) {
+      var r = x[1], v = MOVES.filter(function (v) {
+        var L = r.left + v[0], T = r.top + v[1]; if ((v[0] || v[1]) && (L < fr.left || L + r.width > fr.right || T < fr.top - 26 || T + r.height > fr.bottom + 26)) return false;
+        return !put.some(function (b) { return L < b[2] + 1 && L + r.width > b[0] - 1 && T < b[3] + 1 && T + r.height > b[1] - 1; });
+      })[0] || [0, 0];
+      if (v[0] || v[1]) x[0].style.translate = v[0] + "px " + v[1] + "px"; put.push([r.left + v[0], r.top + v[1], r.right + v[0], r.bottom + v[1]]);
+    });
   })();
   if (mm && EXITS.length) {
-    var hint = el("p", "note mhint"); hint.innerHTML = PHONE ? "Tap a portal to open that map." : "Click a portal or press its number to open that map. <kbd>Backspace</kbd> goes back.";
+    var hint = el("p", "note mhint"); hint.innerHTML = PHONE ? "Tap a portal to open that map." : "Click a portal or press its number" + (EXITS.length > 9 ? " (1 to 9)" : "") + " to open that map. <kbd>Backspace</kbd> goes back.";
     var lg = mm.parentNode.nextElementSibling, after = lg && lg.classList.contains("lg") ? lg : mm.parentNode; after.parentNode.insertBefore(hint, after.nextSibling);
   }
 

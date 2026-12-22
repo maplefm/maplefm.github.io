@@ -184,6 +184,7 @@ jobs:
           python3 tests/watcher-world.py
           node tests/scan-first-ux.cjs chromium
           node tests/quest-report-ux.cjs chromium
+          node tests/level-and-name.cjs
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
