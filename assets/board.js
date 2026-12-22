@@ -2901,7 +2901,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var foc = document.activeElement, fr = foc && foc.closest ? foc.closest("#rows > tr, .rowg > tr") : null, fk = fr ? [fr.dataset.item || "", foc === fr ? "" : foc.classList.contains("star") ? ".star" : "button"] : null;
     var tb = $("rows"), tbl = tb.parentNode; tb.textContent = ""; tbl.querySelectorAll(".rowg").forEach(function (g) { g.remove(); });
     if (priceIO) priceIO.disconnect();
-    var upto = Math.max(PAGE, keepRows);
+    var upto = Math.max(PAGE, keepRows), countLine = "Showing " + fmt(shown.length) + " of " + fmt(D.list.length) + " items";
     function row(i) {
       var tr = el("tr"); if (i.n < MIN) tr.className = "thin"; if (state.sel === i.item) tr.classList.add("sel");
       tr.tabIndex = -1; tr.dataset.item = i.item;   // one Tab stop for the whole list: arrow keys go through it (assets/front.js)
@@ -2948,6 +2948,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       // the next prices start where the button was: some browsers keep what is under the list in place instead, 80 rows on
       if (tb.__at != null && first) { var gap = first.getBoundingClientRect().top - tb.__at; if (Math.abs(gap) > 1) window.scrollBy(0, gap); } tb.__at = null;
       if (tb.__next) { tb.__next = false; if (first) first.focus({ preventScroll: true }); }   // the button is gone: a keyboard goes on from the first new row
+      if (state.tab === "prices") $("count").textContent = countLine;
       if (b < shown.length) {
         var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show more prices"); mb.type = "button"; td.colSpan = 7; td.appendChild(mb); more.appendChild(td); last.appendChild(more);
         var on = false, go = function () {
@@ -2960,6 +2961,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         // the button brings more: rows that came by themselves pushed the popular items, Scanner Ranks and the footer away
         // for as long as anyone scrolled, about 100 screens (Dec 22 2026)
         var tbx = tb.closest(".tbox"), ownScroll = tbx && (getComputedStyle(tbx).maxHeight !== "none" || !matchMedia("(max-width: 999px), (orientation: landscape) and (max-height: 600px) and (max-width: 1100px)").matches && tbx.scrollHeight > tbx.clientHeight + 99);   // a phone never scrolls the list in a box of its own, and a small overflow is a hidden label
+        if (!ownScroll && state.tab === "prices") $("count").textContent = "Showing " + fmt(b) + " of " + fmt(shown.length) + " items";   // what is on the page, since the rest waits for the button
         if (ownScroll && "IntersectionObserver" in window) {
           mb.tabIndex = -1;   // more rows come as the arrow keys near the end; a Tab stop here only moved away as it was reached
           priceIO = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) go(); }, { root: tbx, rootMargin: "0px 0px 2400px" });
@@ -2982,7 +2984,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       }
     }
     if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : ALTW ? "No " + WORLD + " prices yet" : "Prices aren't loading right now")); $("empty").appendChild(document.createTextNode(D.list.length ? "Clear the search, pick another category or class, or open Filters." : ALTW ? " " + WORLD + " is new. Prices show here as players scan its Free Market." : "Your connection or our price server may be down. This page keeps trying.")); }
-    $("count").textContent = "Showing " + shown.length + " of " + D.list.length + " items";
+    if (!shown.length) $("count").textContent = countLine;
     fitBoard();
     document.querySelectorAll("thead button[data-k]").forEach(function (b) { var th = b.closest("th"); if (b.dataset.k === state.sortK) th.setAttribute("aria-sort", state.sortDir < 0 ? "descending" : "ascending"); else th.removeAttribute("aria-sort"); });
   }
@@ -6752,7 +6754,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         if (theirs > mine && s.settings && Object.keys(s.settings).length) {
           var changed = takeNewer(s), now = syncBlob(), extra = Object.keys(now).some(function (k) { return k !== "fm-pos" && now[k] !== s.settings[k]; });
           if (extra) syncPush();
-          if (changed && !sessionStorage.getItem("fm-synced")) { sessionStorage.setItem("fm-synced", "1"); location.reload(); }
+          if (changed && !sessionStorage.getItem("fm-synced")) { sessionStorage.setItem("fm-synced", "1"); if (!$("mega-ask").hidden && location.hash === "#deals") history.replaceState(null, "", "#mega"); location.reload(); }   // the reload answers a link to Mega Deals again
         } else if (Object.keys(syncBlob()).length) syncPush();
       });
     }).catch(function () {});
