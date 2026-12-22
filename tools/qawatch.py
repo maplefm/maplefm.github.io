@@ -53,13 +53,14 @@ def hidden_findings(gh):
     failure annotations; plus the number of jobs read and the workflows GitHub didn't answer for."""
     found, jobs_read, unknown = [], 0, []
     for wf, only in REPORT_ONLY.items():
-        s, d = gh(f"/actions/workflows/{wf}/runs?per_page=10&exclude_pull_requests=true&status=success")
+        s, d = gh(f"/actions/workflows/{wf}/runs?branch=main&per_page=10&exclude_pull_requests=true&status=success")
         if s == 404:
             continue
         if s != 200:
             unknown.append(wf)
             continue
-        runs = [r for r in (d.get("workflow_runs") or []) if r.get("event") != "pull_request"]
+        # main only: a green run of a test branch (a rehearsal) must never hide a failed run of the real job
+        runs = [r for r in (d.get("workflow_runs") or []) if r.get("event") != "pull_request" and r.get("head_branch") == "main"]
         if not runs:
             continue
         run = runs[0]
@@ -71,9 +72,10 @@ def hidden_findings(gh):
         for job in j.get("jobs") or []:
             if only and job.get("name") not in only:
                 continue
-            if job.get("conclusion") == "failure":
+            if job.get("conclusion") in ("failure", "timed_out"):
                 # a job marked continue-on-error at job level (e.g. Smoke's live-market, the scan vault's
-                # "Ledger vs backup") fails while the run stays green
+                # "Ledger vs backup" and "Resale predictions") fails, or runs past its time limit, while the run
+                # stays green
                 bad.append(job.get("name"))
                 continue
             if job.get("conclusion") != "success":
