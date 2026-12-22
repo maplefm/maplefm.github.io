@@ -21,4 +21,21 @@ r=M([bag([E(0)]),pop("Work Gloves",{ATT:8})]);t("gloves without a popup have no 
 const sh=(rows)=>({kind:"shop",sig:Math.random()+"",rows}),sr=(s,i,p)=>it(s,i,1,{price:p,per:1,tab:undefined});
 r=M([sh([0,1,2,3,4,5].map(s=>sr(s,s,100+s))),sh([0,1,2,3,4,5].map(s=>sr(s,s+3,103+s)))]);t("a scrolled shop: 3 repeats",r.filter(x=>x.dup).length===3,r.filter(x=>x.dup).length);
 const inp=JSON.stringify(full);M([full,full]);t("the caller's results are left as they were",JSON.stringify(full)===inp);
+// a second scan of the same things: only what is new is to be saved
+const C=(rows,held)=>{const o=ItemRead.compare(rows,held);return o.verdict+" "+o.rows.map(r=>r.kind+r.add).join(" ")},st=(n,q)=>({n,q,x:null,eq:false}),eqp=(n,x)=>({n,q:1,x,eq:true}),is=(n,got,want)=>t(n,got===want,got);
+const B=[st("Red Potion",100),st("Elixir",42),st("Meat",7),st("Lemon",3)];
+is("the same inventory scanned again adds nothing",C(B,B),"same same0 same0 same0 same0");
+is("the next day: 11 more, 40 used, one new",C([st("Red Potion",60),st("Elixir",53),st("Meat",7),st("Lemon",3),st("White Potion",9),st("Blue Potion",5)],[...B,st("Blue Potion",5)]),"same less0 more11 same0 same0 new9 same0");
+is("nothing held yet: no question",C(B,[]),"none new100 new42 new7 new3");
+is("another character's inventory is asked about, not taken for the same",C([st("Red Potion",80),st("Elixir",10),st("Meat",7)],B),"some less0 less0 same0");
+is("two stacks of one item against one held lot",C([st("Red Potion",100),st("Red Potion",50)],[st("Red Potion",100)]),"some more0 more50");
+is("one stack against two held lots",C([st("Red Potion",150)],[st("Red Potion",100),st("Red Potion",50)]),"some same0");
+is("single items are no proof of the same inventory",C([st("Meat",1),st("Lemon",1),st("Elixir",1)],[st("Meat",1),st("Lemon",1),st("Elixir",1)]),"some same0 same0 same0");
+is("the same gloves are not added again, others are",C([eqp("Work Gloves",{ATT:8,SLOTS:0}),eqp("Work Gloves",{ATT:10,SLOTS:0})],[eqp("Work Gloves",{SLOTS:0,ATT:8})]),"some same0 new1");
+is("gloves with unread stats are asked about",C([eqp("Work Gloves",null)],[eqp("Work Gloves",{ATT:8})]),"some maybe0");
+is("two unread gloves, one held: one asked about, one new",C([eqp("Work Gloves",null),eqp("Work Gloves",null)],[eqp("Work Gloves",{ATT:8})]),"some maybe0 new1");
+is("the held one is already matched, so the unread one is new",C([eqp("Work Gloves",null),eqp("Work Gloves",{ATT:8})],[eqp("Work Gloves",{ATT:8})]),"some new1 same0");
+is("held without stats, now read",C([eqp("Work Gloves",{ATT:8})],[eqp("Work Gloves",null)]),"some maybe0");
+is("held without stats twice, two read now",C([eqp("Work Gloves",{ATT:8}),eqp("Work Gloves",{ATT:9}),eqp("Work Gloves",{ATT:9})],[eqp("Work Gloves",null),eqp("Work Gloves",null)]),"some maybe0 maybe0 new1");
+is("a name that only starts the same is another item",C([eqp("Lemona",null)],[st("Lemon",5)]),"none new1");
 console.log(bad?bad+" failed":"all passed");process.exit(bad?1:0);

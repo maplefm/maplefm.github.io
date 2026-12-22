@@ -556,6 +556,7 @@
 //   ItemRead.read(imageData) -> { kind: "bag" | "shop" | "popup" | "none", rows, hidden, sig, why, world }
 //   ItemRead.readAway(imageData, folder, version) -> promise of the same, read off the page's own thread; loads by itself
 //   ItemRead.merge([result, ...]) -> all rows, with pic, and dup / maybeDup where two pictures show the same slots
+//   ItemRead.compare(rows, held) -> which of them the player already has, so a second scan adds nothing twice
 // A row: { slot, state, name, id, choices, q, qSure, left, timed, sold, per, price, stats, slots, statsSure, unread, crop, from }
 //   state "sure": one item, name is set · "pick": the picture is shared by the choices · "unsure": best guesses · "unread"
 //   name is only ever set when sure. Equipment read from its icon alone has stats null: that means not read, never clean.
@@ -653,6 +654,28 @@
     all.forEach(function (p) { if (p.from !== "popup" || p.slot != null || p.dup) return; var own = all.filter(function (r) { return r.slot != null && !r.dup && !r.from && r.per == null && fits(r, p); }); if (own.length) { stick(own[0], p); p.dup = true; return; } if (all.some(function (r) { return r !== p && !r.dup && r.from === "popup" && r.pic < p.pic && r.name === p.name && p.name && JSON.stringify(r.stats) === JSON.stringify(p.stats) && r.slots === p.slots; })) p.maybeDup = true; });
     return all;
   }
+  // what the player already has, so the same inventory scanned again isn't added twice. rows and held: { n, q, x, eq }, x being
+  // the stats (null = not read) and eq equipment. -> { verdict, rows: [{ kind, have, add }] } in the order of rows
+  //   kind "new" · "same" · "more" (add the difference) · "less" (nothing is taken away) · "maybe" (that equipment is held, but
+  //   the stats are missing on one side: ask) · add: how many to save when only new things are wanted
+  //   verdict "same": three or more different stacks have exactly the count already held · "some": a few names match · "none"
+  function compare(rows, held) {
+    function key(r) { return r.n + "|" + (r.eq ? r.x ? Object.keys(r.x).filter(function (k) { return r.x[k] != null; }).sort().map(function (k) { return k + ":" + r.x[k]; }).join() : "?" : ""); }
+    function count(L) { var o = {}; L.forEach(function (r) { var k = key(r); o[k] = (o[k] || 0) + (r.q || 1); }); return o; }
+    var have = count(held), pic = count(rows), left = {}, free = {}, equal = 0, any = false, out;
+    Object.keys(have).forEach(function (k) { left[k] = have[k]; });
+    out = rows.map(function (r) {   // the same piece first, so that an unread one can only stand for what is left over
+      var k = key(r), h = have[k] || 0, q = r.q || 1, t; if (r.eq && !r.x) return null; t = Math.min(left[k] || 0, q); left[k] = (left[k] || 0) - t;
+      return { kind: !h ? "new" : pic[k] === h ? "same" : pic[k] > h ? "more" : "less", have: h, add: q - t };
+    });
+    held.forEach(function (r) { if (r.eq) free[r.n] = 0; }); Object.keys(free).forEach(function (n) { Object.keys(left).forEach(function (k) { if (k.slice(0, n.length + 1) === n + "|") free[n] += left[k]; }); });
+    rows.forEach(function (r, i) {
+      var o = out[i], bare = left[r.n + "|?"] || 0; if (!r.eq || o && (o.kind !== "new" || !bare)) return;
+      var f = r.x ? bare : free[r.n] || 0; if (f > 0) { out[i] = { kind: "maybe", have: f, add: 0 }; free[r.n]--; if (r.x) left[r.n + "|?"]--; } else out[i] = { kind: "new", have: 0, add: r.q || 1 };
+    });
+    Object.keys(pic).forEach(function (k) { if (have[k] === pic[k] && pic[k] > 1) equal++; }); any = out.some(function (o) { return o.have > 0; });
+    return { verdict: equal >= 3 ? "same" : any ? "some" : "none", rows: out };
+  }
   // the same as load + read, but on a thread of its own, so the page keeps moving while a picture is read. Where the browser
   // can't do that, it is read in the page. -> promise of read()'s result
   var SELF = typeof document !== "undefined" && document.currentScript ? document.currentScript.src : null, W = null, wait = {}, num = 0;
@@ -669,5 +692,5 @@
     });
   }
   if (typeof document === "undefined" && typeof WorkerGlobalScope !== "undefined") root.onmessage = function (e) { var q = e.data; load(q.at, q.v).then(function () { return read(q.im); }).catch(function () { return null; }).then(function (out) { root.postMessage({ id: q.id, out: out }); }); };
-  root.ItemRead = { load: load, read: read, readAway: readAway, away: function () { return !!W; }, merge: merge };
+  root.ItemRead = { load: load, read: read, readAway: readAway, away: function () { return !!W; }, merge: merge, compare: compare };
 })(typeof window !== "undefined" ? window : globalThis);
