@@ -144,3 +144,16 @@ jobs:
               for i in 1 2 3; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 5; done
             fi
           fi
+      # A monitor outside GitHub, Cloudflare and Discord hears what this run found (tools/heartbeat.py, Dec 22 2026). If this
+      # job stops running, that monitor e-mails the owner by itself. The published copy is read back: saved, and not older
+      # than a later run's.
+      - name: Outside monitor
+        if: always()
+        continue-on-error: true
+        env:
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
+        run: |
+          rm -f /tmp/wd_published.json
+          git fetch -q origin main && git show FETCH_HEAD:tools/heartbeat.py > /tmp/heartbeat.py
+          git fetch -q origin live && git show FETCH_HEAD:data/watchdog.json > /tmp/wd_published.json
+          timeout 180 python3 /tmp/heartbeat.py watchdog data/watchdog.json /tmp/wd_published.json
