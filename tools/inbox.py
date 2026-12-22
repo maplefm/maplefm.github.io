@@ -107,7 +107,7 @@ def fetch_worker_rows(get=None, start=0):
     for _ in range(PULL_PAGES):
         j = get(after); pages += 1
         rows = j.get("rows") or []
-        out += [[x[0], x[1]] for x in rows]; ids += [x[2] for x in rows]
+        out += [[x[0], x[1]] for x in rows]; ids += [x[2] if len(x) > 2 else 0 for x in rows]      # no id: "next" stays 0, a full read
         after = j.get("last") or after
         if len(rows) < 2000: capped = False; break
     ts = [post_t(x) for x in out]; newest = max(ts, default=0)

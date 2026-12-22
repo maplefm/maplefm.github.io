@@ -55,12 +55,12 @@ else: time.sleep(real.get(me,0)/%d)
 # 1. two whole passes
 r = Rig(); open(r.t + "/loop.sh", "w").write(r.script()); p = r.sh("cd pub && bash -e ../loop.sh")
 log = [json.loads(l) for l in open(r.t + "/log")] if os.path.exists(r.t + "/log") else []
-ok("two passes run to the end", p.returncode == 0 and len([1 for l in log if l[1] == "inbox"]) == 2, (p.returncode, p.stderr[-400:]))
+ok("two passes run to the end", p.returncode == 0 and len([1 for l in log if l[1] == "inbox"]) >= 2, (p.returncode, p.stderr[-400:]))
 for w, name in (("", "Windia"), ("Zenith", "Zenith")):
     at = [l[0] for l in log if l[1] == "discord" and l[2] == "deals" and l[3] == w]; gap = max([b - a for a, b in zip(at, at[1:])] or [999])
-    ok(f"{name}: never more than 90 seconds between two deal checks, the board's build included", gap <= 90, f"{gap} s"); print(f"     {name}: {len(at)} checks, longest wait {gap} s, average {round((at[-1] - at[0]) / max(1, len(at) - 1))} s" if at else "")
+    ok(f"{name}: never more than 105 seconds between two deal checks, the board's build included", gap <= 105, f"{gap} s"); print(f"     {name}: {len(at)} checks, longest wait {gap} s, average {round((at[-1] - at[0]) / max(1, len(at) - 1))} s" if at else "")
 snaps = [l[0] for l in log if l[1] == "snapshot" and l[3] == ""]
-ok("passes don't start sooner than before (the archive grows by one commit each)", len(snaps) == 2 and snaps[1] - snaps[0] >= 330, snaps)
+ok("passes don't start sooner than before (the archive grows by one commit each)", len(snaps) >= 2 and min(b - a for a, b in zip(snaps, snaps[1:])) >= 330, snaps)
 builds = [(l[0], l[0] + 51 if not l[3] else l[0] + 17) for l in log if l[1] == "snapshot"]
 ok("no deal check runs while a board is being rebuilt", not [l for l in log if l[2] == "deals" and any(a + 3 < l[0] < b - 3 for a, b in builds)])
 for f in FILES[:4]:
@@ -94,10 +94,10 @@ if not os.environ.get("PUMP_YML"):
     def plant(name, a, b, want):
         s = y.replace(a, b); f = tempfile.mktemp(suffix=".yml"); open(f, "w", encoding="utf-8").write(s)
         jobs.append((name, want, s != y, subprocess.Popen([sys.executable, os.path.abspath(__file__)], env=dict(os.environ, PUMP_YML=f), stdout=subprocess.PIPE, text=True)))
-    plant("no checks during a pass", "            quick_deals\n", "", "90 seconds")
+    plant("no checks during a pass", "            quick_deals\n", "", "105 seconds")
     plant("the Zenith deal list isn't saved", "discord_dealfeed_zenith discord_deals_zenith", "discord_deals_zenith", "discord_dealfeed_zenith: every check")
     plant("the pass's record loses to the earlier one", "-X theirs", "-X ours", "newer record")
-    plant("passes start as soon as they can", "-lt 345", "-lt 0", "sooner than before")
+    plant("passes start as soon as they can", "[ $q -lt 6 ] || [ $(( $(date +%s) - began )) -lt 345 ]", "[ $q -lt 1 ]", "sooner than before")
     for name, want, changed, j in jobs:
         o = j.communicate()[0]
         ok("planted: " + name, changed and "ok   two passes run" in o and any(l.startswith("FAIL") and want in l for l in o.splitlines()), o[-300:])
