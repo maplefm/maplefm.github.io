@@ -685,7 +685,7 @@ def build(world, guide, summary, notes, out):
             # really stands on several maps keeps them all, its start town first
             _best = min(map(_rank, where_g))
             where_g = [p for p in where_g if _rank(p) == 0] if _best == 0 else sorted(where_g, key=_rank)
-        desc = ((f"{q['arc']}: " if q.get("arc") else "") + f"{q['n']}, a level {q['lv']} MapleStory Classic quest from {q['g']}" + (f" in {where_g[0]}" if where_g else "") + ": " +
+        desc = ((f"{q['arc']}: " if q.get("arc") else "") + f"{q['n']}, a level {q['lv']} MapleStory Classic quest" + (f" from {q['g']}" if q.get("g") else "") + (f" in {where_g[0]}" if where_g else "") + ": " +
                 # every item it needs, so a search for any one of them finds the quest
                 (", ".join(f"{c} {i}" for i, c in q.get("need", [])) or ", ".join(f"hunt {c} {k}" for k, c, *_ in q.get("kill", [])[:2]) or "what to do") +
                 (f", rewards {fmt(q['exp'])} EXP" if q.get("exp") else "") + ".")
@@ -703,7 +703,7 @@ def build(world, guide, summary, notes, out):
         if extra: hd += '<div class="tip">' + "<br>".join(extra) + "</div>"
         hd += '<div class="grid">' + "".join(f"<div><span>{k}</span><b>{v}</b></div>" for k, v in [
             ("Start from", (f'<a href="/map/{MSLUG[where_g[0]]}/" title="Where {E(q["g"])} stands">{E(q["g"])}</a>' if where_g and where_g[0] in MSLUG else E(q["g"]))), ("Level", f"{q['lv']}+"), ("Class", jobs_text(q.get("jobs") or [])),
-            ("EXP", fmt(q.get("exp"))), ("Mesos", fmt(q.get("meso"))), ("Fame", fmt(q.get("fame")))] if v not in ("0",)).replace(f"<span>Mesos</span><b>{fmt(q.get('meso'))}</b>", f'<span>Mesos</span><b class="mz">{fmt(q.get("meso"))}</b>') + "</div>"
+            ("EXP", fmt(q.get("exp"))), ("Mesos", fmt(q.get("meso"))), ("Fame", fmt(q.get("fame")))] if v not in ("0", "")).replace(f"<span>Mesos</span><b>{fmt(q.get('meso'))}</b>", f'<span>Mesos</span><b class="mz">{fmt(q.get("meso"))}</b>') + "</div>"
         if where_g:
             npic = f'<img class="npcpic" src="{IO}/npc/{q["gid"]}/icon" alt="" loading="lazy">' if q.get("gid") is not None else ""
             st += f'<p class="npcat">{npic}<span>{E(q["g"])} stands in</span> ' + " ".join(mchip(p) for p in where_g[:4]) + "</p>"
