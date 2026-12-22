@@ -440,7 +440,7 @@ if TOKEN:
 # 4c2. The accounts backup (Dec 22 2026): its own small step lists the backup's file names with the pump's key
 _ab = accounts_backup()
 if _ab: check("Accounts backup", *_ab)
-if _ab and not _ab[0] and backup_reminder(): check(backup_reminder(), False, "still no good account backup. What to do: worker-backup/RECOVERY.md, part A")
+if _ab and not _ab[0] and backup_reminder(): check(backup_reminder(), False, "still no complete account backup. What to do: worker-backup/RECOVERY.md, part A")
 
 # 4c3. The private archive and its token (Dec 22 2026): price updates stop without them
 try: _read = json.load(open(OUT)).get("archive_read")

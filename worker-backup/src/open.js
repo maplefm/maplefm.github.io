@@ -43,7 +43,7 @@ export async function openCopy(m, get, recoveryKey) {
     for (const l of lines) {
       const r = JSON.parse(l); let kind;
       if (r.k != null) { const name = matchKind(r.k, names); if (!name || keyKind(r.k)[1] === "code" || typeof r.v !== "string" || (r.enc !== undefined && r.enc !== "base64") || seen.has(r.k)) bad("record_damaged"); seen.add(r.k); kind = name; }
-      else { if (typeof r.t !== "string" || (!r.sql && !r.row)) bad("record_damaged"); kind = r.sql ? "d1.schema" : "d1." + r.t; }
+      else { if (typeof r.t !== "string" || /^(sqlite_|_cf_|d1_)/.test(r.t) || (!r.sql && !r.row) || (!r.sql && !m.kinds["d1." + r.t])) bad("record_damaged"); kind = r.sql ? "d1.schema" : "d1." + r.t; }
       kinds[kind] = (kinds[kind] || 0) + 1; out.push(r);
     }
   }
@@ -131,7 +131,7 @@ export async function putBack(records, target, { apply = false, now = Math.floor
 export async function sealKept(records, pub, now = Math.floor(Date.now() / 1000)) {
   const id = makeId(now), k = crypto.getRandomValues(new Uint8Array(32)), files = [], parts = [], kinds = {};
   for (let i = 0; i < records.length;) {
-    const lines = []; for (let size = 0; i < records.length && (!lines.length || size < 6e6); i++) { const l = JSON.stringify(records[i]) + "\n"; lines.push(l); size += l.length; const r = records[i], kind = r.k != null ? keyKind(r.k)[0] : "d1." + r.t, c = kinds[kind] || (kinds[kind] = { n: 0, size: 0 }); c.n++; c.size += l.length; }
+    const lines = []; for (let size = 0; i < records.length && (!lines.length || size < 6e6); i++) { const l = JSON.stringify(records[i]) + "\n"; lines.push(l); size += l.length; const r = records[i], kind = r.k == null ? "d1." + r.t : keyKind(r.k)[1] === "unknown" ? r.k.replace(/:.*/s, ":") : keyKind(r.k)[0], c = kinds[kind] || (kinds[kind] = { n: 0, size: 0 }); c.n++; c.size += l.length; }
     const name = "part-" + String(parts.length + 1).padStart(4, "0"), plain = te.encode(lines.join("")), blob = await sealPart(k, id, name, plain);
     parts.push({ name, records: lines.length, bytes: blob.length, sha256: await sha256(blob), plain: await sha256(plain) }); files.push([name, blob]);
   }
