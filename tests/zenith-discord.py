@@ -39,6 +39,9 @@ ok("Windia deal links carry Windia, the post time and a ref", dw.board_link("meg
 ok("item page links carry the world and a ref", dw.item_link("wrap", "Work Gloves") == "https://maplefm.gg/item/work-gloves/?w=windia&ref=dc-wrap-windia", dw.item_link("wrap", "Work Gloves"))
 dw.WORLD = "Zenith"
 ok("Zenith links carry Zenith", dw.board_link("mega", "Cromi", "X", 5) .endswith("&w=zenith&ref=dc-mega-zenith") and dw.item_link("potd", "Cromi").endswith("?w=zenith&ref=dc-potd-zenith"))
+# Dec 22 2026: a deal link carries the stats it was priced on (&x=), known names and whole numbers only
+ok("deal links carry the listing's stats", "&x=ATT35.SLOTS7&w=" in dw.board_link("mega", "Steel Slain", "Bob", 2700000, t=1796000000, x={"ATT": 35, "SLOTS": 7}))
+ok("junk stats never ride along", dw.link_x({"ATT": 35.5, "evil": 1, "SLOTS": True, "HP": 99999, "LUK": 3}) == "LUK3" and dw.board_link("mega", "Cromi", "X", 5).find("&x=") < 0)
 src = open(os.path.join(ROOT, "tools", "discord.py")).read()
 ok("no bot post links an item page or the board without its world", "/item/{item_slug(r.get('i'))}/\"" not in src and "/?q=\" + urllib" not in src and "?ref=potd" not in src)
 os.remove(box)
