@@ -2879,6 +2879,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (k === "chg" || k === "trend") { var ax = x === -9, bx = y === -9; if (ax !== bx) return ax ? 1 : -1; }   // rows with no data sit last either way
       return dir * (x - y) || b.n - a.n || a.item.localeCompare(b.item);
     });
+    // a redraw (prices update every 20 seconds) puts the keyboard back on the row, star or button it was on
+    var foc = document.activeElement, fr = foc && foc.closest ? foc.closest("#rows > tr, .rowg > tr") : null, fk = fr ? [fr.dataset.item || "", foc === fr ? "" : foc.classList.contains("star") ? ".star" : "button"] : null;
     var tb = $("rows"), tbl = tb.parentNode; tb.textContent = ""; tbl.querySelectorAll(".rowg").forEach(function (g) { g.remove(); });
     if (priceIO) priceIO.disconnect();
     var upto = Math.max(PAGE, keepRows);
@@ -2948,6 +2950,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       }
     }
     addRows(0, upto);
+    if (fk) { var fn = [].filter.call(document.querySelectorAll("#rows > tr, .rowg > tr"), function (e) { return (e.dataset.item || "") === fk[0]; })[0]; if (fn && fk[1]) fn = fn.querySelector(fk[1]); if (fn) fn.focus({ preventScroll: true }); }
     $("empty").hidden = shown.length > 0;
     // one line over the table while equipment is in the list: its prices are for clean copies (owner's call, Nov 30 2026)
     var eqn = $("eqnote"); if (eqn && (shown.length || D && D.snap)) { if (boardQ()) window.__lq = false; if (!window.__lq) document.documentElement.classList.remove("noeq"); eqn.hidden = !!loadLS("fm-eqnote", 0) || !shown.slice(0, upto).some(function (i) { return cleanTyp(i); }); }   // before the prices are in it keeps its place, or stays away (.noeq, set in the page's head) when it was closed, or until the search a link asks for is in the list

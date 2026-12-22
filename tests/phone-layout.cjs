@@ -119,6 +119,13 @@ async function batches(b, s) {
     const end = await q.evaluate(async () => { for (let k = 0; k < 90; k++) { scrollBy(0, 300); await new Promise((ok) => setTimeout(ok, 30)); } const f = document.querySelector("#clubfoot").getBoundingClientRect(); return { n: document.querySelectorAll("#rows tr[data-item], .rowg tr[data-item]").length, foot: f.top < innerHeight && f.bottom > 0, screens: +(document.documentElement.scrollHeight / innerHeight).toFixed(1) }; }); ok(s, "scrolling on reaches the foot of the page: no price comes by itself", end.foot && end.n === a.n, end);
     await q.evaluate(() => document.querySelector(".rowmore").scrollIntoView({ block: "center" })); await q.waitForTimeout(300); const top = await q.evaluate(() => Math.round(document.querySelector(".more-row").getBoundingClientRect().top)); await q.locator(".rowmore").tap(); await q.waitForTimeout(1500);
     const m = await q.evaluate(() => { const L = [...document.querySelectorAll("#rows tr[data-item], .rowg tr[data-item]")]; return { n: L.length, next: Math.round(L[80].getBoundingClientRect().top), more: document.querySelectorAll(".rowmore").length }; }); ok(s, "Show more prices adds the next 80, starting where the button was", m.n === a.n + 80 && Math.abs(m.next - top) < 3 && m.more === 1, [a.n, top, m]);
+    // a made-up listing lands (the page asks every 20 seconds) and the list is drawn again: the keyboard stays on the star it was on
+    let docs = []; const CORS = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" }, now = await q.evaluate(() => Date.now());
+    await q.context().route(/\/data\/fast/, (r) => { const d = docs; docs = []; return r.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ at: now, docs: d }) }); });
+    docs = [{ src: "watcher-shop", who: "Guest", at: now, rows: [{ i: "Steely Throwing Knives", p: 13500000, q: 1, s: "MadeUp", r: 3, c: 2, t: Math.floor(now / 1000) }] }];
+    const kept = await q.evaluate(() => new Promise((done) => { const L = () => [...document.querySelectorAll("#rows tr[data-item], .rowg tr[data-item]")], old = L()[5], it = old.dataset.item; old.querySelector(".star").focus({ preventScroll: true });
+      const t0 = Date.now(), w = setInterval(() => { if (!old.isConnected || Date.now() - t0 > 40000) { clearInterval(w); setTimeout(() => { const n = L().find((x) => x.dataset.item === it); done([!old.isConnected, !!n && document.activeElement === n.querySelector(".star")]); }, 200); } }, 50); }));
+    ok(s, "a price update keeps the keyboard on the star it was on", kept.every(Boolean), kept);
     await q.context().close();
   }
   await p.context().close();
