@@ -1,24 +1,200 @@
 {
   "schema": "resalewatch-config/1",
-  "version": "2026-12-22.2",
-  "about": "Resale prediction methods and alert thresholds for tools/resalewatch.py. Thread 07 (pricing research) owns the methods and numbers; thread 06 owns the job. Changing this file changes only predictions sealed AFTER the change: every sealed file carries its own copy and is always scored by what it sealed. Bump version on every change.",
+  "version": "2026-12-22.4",
+  "about": "Resale prediction methods and alert thresholds for tools/resalewatch.py. Thread 07 (pricing research) owns the methods and numbers (dev-cycle-8/07/10-ADAPTIVE-RESALE.md, held-back test Dec 22); thread 06 owns the job. Changing this file changes only predictions sealed AFTER the change: every sealed file carries its own copy and is always scored by what it sealed. Bump version on every change.",
   "methods": [
-    {"id": "prod-fast-5", "production": true, "keep": 0.95,
-     "about": "What the site does today: Mega Deals (tools/discord.py DEAL_FAST) and the board's sell-fast and deal profit (assets/board.js FASTPCT, default 5) relist 5% under the published typical, for rows priced from sales (kind sale)."},
-    {"id": "flat-10", "keep": 0.90, "about": "Candidate: 10% under typical for every sale-priced row."},
-    {"id": "var-5-15", "keep": 0.95, "keep_other": 0.85, "liquid": {"salesN_min": 20, "typ_max": 100000, "equip": false},
-     "about": "Candidate (thread 07, 09-RESALE-ASSUMPTION.md): 5% under typical for non-equipment that sells often (published salesN 20+) and costs under 100K, 15% for every other sale-priced row. Ask-priced rows get no resale price."}
+    {
+      "id": "prod-fast-5",
+      "production": true,
+      "keep": 0.95,
+      "about": "What the site does today: Mega Deals (tools/discord.py DEAL_FAST) and the board's sell-fast and deal profit (assets/board.js FASTPCT, default 5) relist 5% under the published typical, for rows priced from sales (kind sale)."
+    },
+    {
+      "id": "flat-10",
+      "keep": 0.9,
+      "about": "Candidate: 10% under typical for every sale-priced row."
+    },
+    {
+      "id": "var-5-15",
+      "keep": 0.95,
+      "keep_other": 0.85,
+      "liquid": {
+        "salesN_min": 20,
+        "typ_max": 100000,
+        "equip": false
+      },
+      "about": "Candidate (thread 07): 5% under typical for non-equipment with published salesN 20+ under 100K, 15% for every other sale-priced row. Ask-priced rows get no resale price."
+    }
   ],
-  "horizons_h": [24, 72],
+  "horizons_h": [
+    24,
+    72
+  ],
   "grace_h": 2,
   "max_wait_days": 7,
   "stale_source_h": 6,
   "drift": {
-    "window_days": 7, "baseline_days": 28, "basis": ["24h", "3d"], "margin": 0.10, "min_item_days": 500,
-    "baseline_72h_hit": {"Windia": {"prod-fast-5": 0.961}, "Zenith": {"prod-fast-5": 0.873}},
-    "about": "Placeholders from thread 07's Dec 21 measurement: of every deal-eligible item-day (published basis 24h or 3d), the share with a sale at or above the resale price within 72 hours; an item-day with no later sale is a miss. Final numbers follow 07's held-back test."
+    "window_days": 7,
+    "baseline_days": 28,
+    "basis": [
+      "24h",
+      "3d"
+    ],
+    "equip": false,
+    "metric_h": 24,
+    "alert_below": {
+      "Windia": {
+        "prod-fast-5": 0.82
+      },
+      "Zenith": {
+        "prod-fast-5": 0.65
+      }
+    },
+    "baseline": {
+      "Windia": {
+        "prod-fast-5": 0.9
+      },
+      "Zenith": {
+        "prod-fast-5": 0.79
+      }
+    },
+    "decline_margin": 0.1,
+    "min_item_days": 500,
+    "about": "Thread 07, held-back test: of every deal-eligible non-equipment item-day (published basis 24h or 3d), the share with a sale at or above the resale price within 24 hours (no later sale = a miss). Baselines 90% Windia / 79% Zenith excluding the Dec 17 patch day; alert on the 7-day value below 82% / 65%. Patch and outage days are left out of every rolling value and listed apart."
   },
-  "overestimate": {"ratio_below": 0.95, "days": 3, "of_days": 7, "min_item_days": 100,
-    "about": "A slice is flagged when the median 24-hour sale divided by the resale price is under 0.95 on 3 of the last 7 sealed days, counting only days with 100+ scored item-days in that slice."},
-  "bands": {"price": [10000, 100000, 1000000, 10000000], "salesN": [5, 20, 100]}
+  "overestimate": {
+    "ratio_below": 0.95,
+    "days": 3,
+    "of_days": 7,
+    "min_item_days": 100,
+    "about": "A slice is flagged when the median 24-hour sale divided by the resale price is under 0.95 on 3 of the last 7 sealed days, counting only days with 100+ scored item-days in that slice."
+  },
+  "excluded_days": {
+    "outage_ratio": 0.5,
+    "outage_lookback": 7,
+    "outage_min_days": 3,
+    "about": "A UTC day is an outage day for a world when its ledger sold sightings are under half the median of the previous 7 days that have any (at least 3 such days); a patch day is a game patch date in tools/gamepatch.json. Both are left out of rolling values and listed in the report, never counted as drift."
+  },
+  "deals": {
+    "basis": [
+      "24h",
+      "3d"
+    ],
+    "off_min": 0.25,
+    "off_max": 0.85,
+    "near_s": 600,
+    "recent_h": 24,
+    "recent_sellers_min": 3,
+    "after_h": 72,
+    "window_days": 7,
+    "catch_up_days": 3,
+    "methods": [
+      {
+        "id": "prod-fast-5",
+        "production": true
+      },
+      {
+        "id": "flat-10"
+      },
+      {
+        "id": "var-5-15-true"
+      },
+      {
+        "id": "safe"
+      },
+      {
+        "id": "safe-withhold"
+      }
+    ],
+    "alert_methods": [
+      "safe-withhold"
+    ],
+    "baseline": {
+      "Windia": {
+        "over_high": 0.054,
+        "mid_le_buy": 0.013,
+        "resold": 0.987,
+        "coverage": 0.87
+      },
+      "Zenith": {
+        "over_high": 0.074,
+        "mid_le_buy": 0.026,
+        "resold": 0.979,
+        "coverage": 0.81
+      }
+    },
+    "alert": {
+      "Windia": {
+        "over_high": 0.12,
+        "mid_le_buy": 0.05,
+        "resold": 0.92,
+        "coverage": 0.75,
+        "min_deals": 300
+      },
+      "Zenith": {
+        "over_high": 0.15,
+        "mid_le_buy": 0.07,
+        "resold": 0.88,
+        "coverage": 0.65,
+        "min_deals": 150
+      }
+    },
+    "about": "Thread 07's FINAL-SPEC-v1 methods (definitions in tools/resaledeals.py). Deals counted once per world, item and UTC day; alerts on 7-day rolling values of the alert_methods with 07's Dec 22 thresholds; below min_deals the report says not enough data, never fine. Baselines are safe-withhold on 07's development days (Dec 15-18). Today's 5% is reported side by side (it ran 14.8% / 19.6% over-high there, so it would alert at once)."
+  },
+  "bands": {
+    "price": [
+      10000,
+      100000,
+      1000000,
+      10000000
+    ],
+    "salesN": [
+      5,
+      20,
+      100
+    ],
+    "liquidity": [
+      1,
+      5,
+      20,
+      100
+    ]
+  },
+  "final_eval": {
+    "id": "maplefm-resale-final-eval-v1",
+    "frozen": true,
+    "spec": "dev-cycle-8/07/results/resale-adaptive/FINAL-SPEC-v1.json",
+    "spec_sha256": "beca4f1e7c386f7605ec3ca66f6099fe4f81731112382934e5fd10a06a0a5a8a",
+    "amendments": [
+      {
+        "n": 1,
+        "file": "FINAL-SPEC-v1-AMENDMENT-1.md",
+        "sha256": "f36590c7ac5f88e4029a9cbb95365a1bcf45fe0fc072e8b3bed200803490a839"
+      }
+    ],
+    "sealed_from": "2026-12-23",
+    "sealed_to": "2027-01-05",
+    "score_after": "2027-01-09T00:00:00Z",
+    "start_rule": "Amendment 1: if the monitor is not activated and verified with its final code before 2026-12-23 00:00 UTC, the window starts 00:00 UTC on the first day after, runs 14 days and is scored 4 days after it ends; thread 06 records the actual dates here before any of that day's data exists.",
+    "baseline_method": "prod-fast-5",
+    "candidate_method": "safe-withhold",
+    "methods": [
+      "prod-fast-5",
+      "flat-10",
+      "var-5-15-true",
+      "safe",
+      "safe-withhold"
+    ],
+    "primary_measure": "over_high",
+    "min_drop": 0.03,
+    "max_within25_loss": 0.02,
+    "min_coverage": {
+      "Windia": 0.75,
+      "Zenith": 0.65
+    },
+    "bootstrap_draws": 2000,
+    "bootstrap_seed": 1,
+    "exclusions": "outage days (sold markers under 50% of the trailing 7-day median) and patch days are scored and reported apart, never pooled; deal days whose 72 h the vault did not fully store are counted as not scoreable",
+    "integrity": "every deals file in the window must carry the same final_eval and deals settings and the same code hash; otherwise the report says the window ended (a storage, locking or alerting fix keeps it only with a replay showing every sealed number byte-identical, amendment 1 point 3)"
+  }
 }

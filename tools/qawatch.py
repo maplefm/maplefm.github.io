@@ -68,9 +68,10 @@ def hidden_findings(gh):
         for job in j.get("jobs") or []:
             if only and job.get("name") not in only:
                 continue
-            if job.get("conclusion") == "failure":
+            if job.get("conclusion") in ("failure", "timed_out"):
                 # a job marked continue-on-error at job level (e.g. Smoke's live-market, the scan vault's
-                # "Ledger vs backup") fails while the run stays green
+                # "Ledger vs backup" and "Resale predictions") fails, or runs past its time limit, while the run
+                # stays green
                 bad.append(job.get("name"))
                 continue
             if job.get("conclusion") != "success":

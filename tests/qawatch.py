@@ -90,6 +90,20 @@ r2b, _ = qawatch.run(gh_for(w2), NOW, None)
 f = item(r2b, "report-only-findings")
 ok("planted: a failed report-only job inside a green run is found by its job name", f["ok"] is False and "live-market" in f["detail"], f["detail"])
 
+# 2c. the resale monitor (job "Resale predictions" in the scan vault workflow, continue-on-error): a night that exits 1
+# (a new flag) or 2 (could not finish), and one that runs past its time limit, are all found
+for concl in ("failure", "timed_out"):
+    w2 = world()
+    rid2 = w2["runs"]["scanvault.yml"][0]["id"]
+    w2["jobs"][rid2] = w2["jobs"][rid2] + [{"id": rid2 * 10 + 1, "name": "Resale predictions", "conclusion": concl}]
+    f = item(qawatch.run(gh_for(w2), NOW, None)[0], "report-only-findings")
+    ok("planted: the resale monitor's job %s inside a green scan vault run is found by name" % concl.replace("_", " "),
+       f["ok"] is False and "Resale predictions" in f["detail"] and "scanvault" in f["detail"], f["detail"])
+w2 = world()
+rid2 = w2["runs"]["scanvault.yml"][0]["id"]
+w2["jobs"][rid2] = w2["jobs"][rid2] + [{"id": rid2 * 10 + 1, "name": "Resale predictions", "conclusion": "skipped"}]
+ok("the resale job skipped (switched off) is not a finding", item(qawatch.run(gh_for(w2), NOW, None)[0], "report-only-findings")["ok"] is True)
+
 # 3. the same finding 15 minutes later: kept, first seen carried over, not printed again
 recs3, loud3 = qawatch.run(gh_for(w), NOW + 900, recs2)
 ok("the same finding again is not printed again (one note per incident)", loud3 == [], loud3)

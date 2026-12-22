@@ -54,7 +54,7 @@ with first and last seen dates):
   chain          a sealed file whose name or chain link does not match its content
 Exit codes: 0 ok (pending is ok), 1 a new flag, 2 something could not be done (store or inputs unreadable).
 """
-import argparse, datetime, gzip, hashlib, importlib.util, json, os, re, statistics, sys, time
+import argparse, datetime, gzip, hashlib, importlib.util, json, os, re, statistics, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -63,6 +63,8 @@ PRE = "archive/resale/"
 WORLDS = (("Windia", "data/summary-public.json"), ("Zenith", "data/summary-zenith-public.json"))
 NAME = re.compile(r"^(?:.*/)?(\d{4}-\d{2}-\d{2}T\d{6}Z)-([0-9a-f]{10})\.json\.gz\.enc$")
 SCHEMA_PRED, SCHEMA_SCORE, SCHEMA_REPORT = "resale-pred/1", "resale-score/1", "resale-report/1"
+SCHEMA_DEALS, SCHEMA_DEAL_SCORE = "resale-deals/1", "resale-deal-score/1"
+import resaledeals as RD
 
 
 # ---------------------------------------------------------------- store
@@ -127,6 +129,96 @@ def _from_stamp(s): return int(datetime.datetime.strptime(s, "%Y-%m-%dT%H%M%SZ")
 def _day(t): return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%d")
 
 
+SNAME = re.compile(r"^(?:.*/)?(\d{4}-\d{2}-\d{2}T\d{6}Z)-([0-9a-f]{10})\.([0-9a-f]{10})\.json\.gz\.enc$")
+RNAME = re.compile(r"^(?:.*/)?report/(\d{4}-\d{2}-\d{2})\.([0-9a-f]{10})\.json\.gz\.enc$")
+SCHEMAS = {"pred": "resale-pred/1", "deals": "resale-deals/1"}
+CODE_FILES = ("resalewatch.py", "resaledeals.py")
+
+
+def code_sha():
+    """sha256 of the two files that compute predictions, outcomes and scores (sealed with every file, so the final
+    evaluation can show its window ran on one version of the code)"""
+    h = hashlib.sha256()
+    for f in CODE_FILES:
+        with open(os.path.join(HERE, f), "rb") as fh: h.update(f.encode() + b"\0" + fh.read() + b"\0")
+    return h.hexdigest()
+
+
+# ---------------------------------------------------------------- one authoritative file per world and day
+# The store (the Worker's /store route over R2) writes unconditionally, so it cannot refuse a second file for a day by
+# itself. Three things together give exactly one authoritative record per world and day:
+#  1. every run of the job is in the workflow's concurrency group "scanvault", so GitHub never runs two at once
+#     (scheduled and manual runs queue behind each other);
+#  2. names are content-addressed (<stamp>-<sha10>), so two writers can never write over each other: each file stays
+#     exactly what its writer sealed;
+#  3. if two files for one world and day ever exist anyway (a run outside the workflow, a store listing that missed a
+#     file), every reader elects the SAME one: the first file of that day, in (time, hash) order, that reads back,
+#     matches its name and is of the right world and kind. Only that file is chained to, scored and reported; the
+#     others are never scored and are flagged "duplicate-run" (an invalid file: "invalid-file").
+# A file of an earlier day can never be added later (a seal for a day before the latest sealed one is refused), so by
+# the time a day is chained to (a day later) or scored (3 days later) its set of files is final.
+def by_day(listing, kind):
+    """{day: [keys in (time, hash) order]} for one world's files of a kind"""
+    out = {}
+    for k in listing:
+        m = NAME.match(k)
+        if m: out.setdefault(m.group(1)[:10], []).append(k)
+    for v in out.values(): v.sort(key=lambda k: NAME.match(k).group(1, 2))
+    return out
+
+
+def valid(store, key, kind, world, docs=None):
+    """(doc, None) or (None, why) for one sealed file: it reads back, its content hash matches its name, and it is the
+    world, kind, time and day its name says"""
+    if docs is not None and key in docs: return docs[key], None
+    m = NAME.match(key)
+    try: d = store.read(key)
+    except Exception as e: return None, "does not open (%s)" % type(e).__name__
+    if d is None: return None, "missing"
+    if _sha(d)[:10] != m.group(2): return None, "content does not match the name"
+    if d.get("schema") != SCHEMAS[kind] or d.get("world") != world: return None, "not a %s file of %s" % (kind, world)
+    if kind == "pred" and _stamp(d.get("at") or 0) != m.group(1): return None, "time does not match the name"
+    if kind == "deals" and d.get("day") != m.group(1)[:10]: return None, "day does not match the name"
+    if docs is not None: docs[key] = d
+    return d, None
+
+
+def authority(store, kind, world, keys, docs=None):
+    """{"key", "doc", "dups": [other valid keys], "invalid": [(key, why)]} for one day's keys (in (time, hash) order)"""
+    out = {"key": None, "doc": None, "dups": [], "invalid": []}
+    for k in keys:
+        d, why = valid(store, k, kind, world, docs)
+        if why: out["invalid"].append((k, why))
+        elif out["key"] is None: out["key"], out["doc"] = k, d
+        else: out["dups"].append(k)
+    return out
+
+
+def last_authoritative(store, kind, world, days, before, docs=None):
+    """(key, doc) of the latest authoritative file of a day before `before`, or (None, None)"""
+    for day in sorted((d for d in days if d < before), reverse=True):
+        a = authority(store, kind, world, days[day], docs)
+        if a["key"]: return a["key"], a["doc"]
+    return None, None
+
+
+def write_verified(store, key, doc, listing=None):
+    """write once, then read it back: a write the store did not keep whole is an error, never a sealed file"""
+    store.write_once(key, doc, listing)
+    if store.read(key) != json.loads(_canon(doc)): raise RuntimeError("a written file does not read back the same")
+    return key
+
+
+def scores_of(listing):
+    """{(stamp, sha10) of the scored file: [score keys in hash order]}"""
+    out = {}
+    for k in listing:
+        m = SNAME.match(k)
+        if m: out.setdefault(m.group(1, 2), []).append(k)
+    for v in out.values(): v.sort()
+    return out
+
+
 def load_config(path=CONFIG):
     with open(path) as f: return json.load(f)
 
@@ -155,15 +247,16 @@ def game_version(at):
     return v
 
 
-def seal(store, world, summary, at, source, cfg, listing=None):
-    """write one sealed prediction file for a world; returns its key, or None when the world is already sealed that UTC day"""
+def seal(store, world, summary, at, source, cfg, listing=None, liq=None):
+    """write one sealed prediction file for a world; returns its key, or None when the world already has an
+    authoritative file that UTC day (a second run that night, sequential or overlapping, adds nothing to the report)"""
     if summary.get("world") not in (None, world): raise ValueError("summary is for %s, not %s" % (summary.get("world"), world))
     listing = store.ls("pred/%s/" % world) if listing is None else listing
-    prev = sorted(listing, key=lambda k: NAME.match(k).group(1) if NAME.match(k) else "")
-    prev_key = prev[-1] if prev else None
-    if prev_key and NAME.match(prev_key).group(1)[:10] == _day(at): return None     # once per world per UTC day: a second run that night (a manual dispatch, a re-run) seals nothing, so no item-day counts twice
-    if prev_key and NAME.match(prev_key).group(1) >= _stamp(at): raise ValueError("a sealed file at or after this time exists: " + prev_key)
-    prev_doc = store.read(prev_key) if prev_key else None
+    days, today, docs = by_day(listing, "pred"), _day(at), {}
+    if today in days and authority(store, "pred", world, days[today], docs)["key"]: return None
+    later = [d for d in days if d > today]
+    if later: raise ValueError("a sealed file of a later day exists: " + days[max(later)][-1])
+    prev_key, prev_doc = last_authoritative(store, "pred", world, days, today, docs)
     rows = []
     for r in summary.get("rows") or []:
         if not r.get("item"): continue
@@ -173,15 +266,135 @@ def seal(store, world, summary, at, source, cfg, listing=None):
             if R is None: why[m["id"]] = w
             else: pred[m["id"]] = R
         rows.append({"i": r["item"], "c": r.get("cat"), "k": r.get("kind"), "b": r.get("basis"), "eq": bool(r.get("equip")),
-                     "typ": r.get("typ"), "sn": r.get("salesN"), "rk": r.get("rk"), "p": pred, "why": why})
+                     "typ": r.get("typ"), "sn": r.get("salesN"), "rk": r.get("rk"), "p": pred, "why": why,
+                     "lq": None if liq is None else liq.get(r["item"], 0)})
     sat = summary.get("at")
     sat = sat / 1000 if isinstance(sat, (int, float)) and sat > 1e11 else sat
-    doc = {"schema": SCHEMA_PRED, "world": world, "at": int(at), "gv": game_version(at), "config": cfg,
+    doc = {"schema": SCHEMA_PRED, "world": world, "at": int(at), "gv": game_version(at), "config": cfg, "code": code_sha(),
            "source": dict(source, summary_at=sat, age_h=round((at - sat) / 3600, 2) if sat else None),
            "prev": {"key": prev_key, "sha256": _sha(prev_doc)} if prev_doc is not None else None, "rows": rows}
     key = "%spred/%s/%s-%s.json.gz.enc" % (PRE, world, _stamp(at), _sha(doc)[:10])
-    store.write_once(key, doc)
-    return key
+    return write_verified(store, key, doc, listing)
+
+
+# ---------------------------------------------------------------- deals (tools/resaledeals.py)
+def seal_deals(store, world, day, deals, source, cfg, now):
+    """one sealed file of a UTC day's deals for a world: archive/resale/deals/<World>/<day>T000000Z-<sha10>. Returns its
+    key, or None when that day already has an authoritative file. A day before the latest sealed one is refused."""
+    listing = store.ls("deals/%s/" % world)
+    days, docs = by_day(listing, "deals"), {}
+    if day in days and authority(store, "deals", world, days[day], docs)["key"]: return None
+    later = [d for d in days if d > day]
+    if later: raise ValueError("deals of a later day are already sealed: " + days[max(later)][-1])
+    prev_key, prev_doc = last_authoritative(store, "deals", world, days, day, docs)
+    doc = {"schema": SCHEMA_DEALS, "world": world, "day": day, "sealed_at": int(now), "config": cfg, "code": code_sha(),
+           "gv": game_version(RD._t(day)), "source": source,
+           "prev": {"key": prev_key, "sha256": _sha(prev_doc)} if prev_doc is not None else None, "deals": deals}
+    key = "%sdeals/%s/%s-%s.json.gz.enc" % (PRE, world, _stamp(RD._t(day)), _sha(doc)[:10])
+    return write_verified(store, key, doc, listing)
+
+
+class Vault:
+    """the scan vault's sightings days (read only), as compact per-day listings, one day in memory at a time.
+    days: day -> records or None (tests); without it, the inbox sightings copy in R2 through tools/scanvault.py."""
+    def __init__(self, cats, days=None):
+        self.cats, self.days, self.cache, self.key = cats, days, {}, RD.seller_key()
+        if days is None:
+            import scanvault as SV
+            self.SV = SV
+            raw = SV.get_file(SV.PRE_SIGHT + "index.json")
+            self.index = json.loads(raw) if raw else {}
+
+    def has(self, day):
+        if self.days is not None: return self.days.get(day) is not None
+        return bool(self.SV._current(day, self.index.get(day)))
+
+    def listings(self, day):
+        """{world: {identity: entry}} of one day, or None when the vault holds no current copy of it"""
+        if day not in self.cache:
+            if not self.has(day): return None
+            if self.days is not None: recs = self.days[day]
+            else:
+                cur = self.SV._current(day, self.index.get(day))
+                _, recs, _ = self.SV.open_sightings(day, self.SV.get_file(cur["key"]), cur)
+            self.cache[day] = RD.day_listings(day, recs, self.cats, self.key)
+            if len(self.cache) > 8: self.cache.pop(next(iter(self.cache)))
+        return self.cache[day]
+
+    def world(self, world, days):
+        got = [(d, self.listings(d)) for d in days]
+        if any(L is None for _, L in got): return None
+        return RD.merge([(d, L.get(world, {})) for d, L in got])
+
+
+def deals_to_seal(store, world, today, cfg):
+    """the UTC days (oldest first) whose deals may be sealed tonight: the last catch_up_days finished days after the
+    latest sealed one"""
+    days = by_day(store.ls("deals/%s/" % world), "deals")
+    last = max((d for d in days if authority(store, "deals", world, days[d])["key"]), default="")
+    out = []
+    for j in range(cfg["deals"]["catch_up_days"], 0, -1):
+        d = RD._nx(today, -j)
+        if d > last: out.append(d)
+    return out
+
+
+def score_deals(store, vault, now):
+    """score each day's authoritative deals file once its 72 hours have passed and its vault days are all saved"""
+    st = {"scored": 0, "pending": 0, "missing": 0}
+    for world, _ in WORLDS:
+        slist = store.ls("deal-score/%s/" % world)
+        done = scores_of(slist)
+        days = by_day(store.ls("deals/%s/" % world), "deals")
+        for day in sorted(days):
+            if any(NAME.match(k).group(1, 2) in done for k in days[day]): continue
+            a = authority(store, "deals", world, days[day])
+            if not a["key"]: continue                    # no valid file: the report flags it, nothing is scored
+            key, doc = a["key"], a["doc"]; C = doc["config"]
+            m = NAME.match(key)
+            end = RD._t(day) + RD.DAY + C["deals"]["after_h"] * 3600
+            if now < end + C["grace_h"] * 3600: st["pending"] += 1; continue
+            vdays = [RD._nx(day, j) for j in range(0, (end - RD._t(day) + RD.DAY - 1) // RD.DAY)]
+            missing = [d for d in vdays if not vault.has(d)]
+            if missing:
+                if now < end + C["max_wait_days"] * 86400: st["pending"] += 1; continue
+                sdoc = {"schema": SCHEMA_DEAL_SCORE, "deals": key, "deals_sha256": _sha(doc), "world": world, "status": "missing",
+                        "why": "scan vault has no copy of " + ", ".join(missing), "at": int(now), "rows": None}
+                st["missing"] += 1
+            else:
+                for d in doc["deals"]:          # R is a formula of inputs sealed with it: recompute, never trust
+                    for mid, R in d["R"].items():
+                        if RD.resale(mid, d) != R: raise ValueError("a sealed deal's resale price does not follow from its inputs: " + key)
+                L = vault.world(world, vdays)
+                if L is None: st["pending"] += 1; continue      # a vault day went away between the two reads: next night
+                S = RD.sales_of(L)
+                rows = [dict(RD.score_deal(d, S.get(d["i"].lower(), ()), C["deals"]), i=d["i"]) for d in doc["deals"]]
+                sdoc = {"schema": SCHEMA_DEAL_SCORE, "deals": key, "deals_sha256": _sha(doc), "world": world, "status": "scored",
+                        "at": int(now), "rows": rows}
+                st["scored"] += 1
+            write_verified(store, "%sdeal-score/%s/%s-%s.%s.json.gz.enc" % (PRE, world, m.group(1), m.group(2), _sha(sdoc)[:10]), sdoc, slist)
+    return st
+
+
+# ---------------------------------------------------------------- excluded days (patch, outage)
+def excluded_days(ledger_root, world, cfg):
+    """{day: "patch" | "outage"} for a world: game patch dates, and days whose ledger sold sightings fell under
+    outage_ratio x the median of the previous outage_lookback days that have any"""
+    E = cfg["excluded_days"]; out = {}
+    try:
+        with open(os.path.join(HERE, "gamepatch.json")) as f:
+            for p in json.load(f)["patches"]:
+                if p.get("date"): out[p["date"]] = "patch"
+    except (OSError, ValueError, KeyError): pass
+    try:
+        with open(os.path.join(ledger_root, world, "index.json")) as f: days = json.load(f).get("days") or {}
+    except (OSError, ValueError, TypeError): days = {}
+    sold = {d: (e or {}).get("sold") or 0 for d, e in days.items()}
+    ds = sorted(sold)
+    for i, d in enumerate(ds):
+        prev = [sold[x] for x in ds[max(0, i - E["outage_lookback"]):i] if sold[x] > 0]
+        if len(prev) >= E["outage_min_days"] and sold[d] < E["outage_ratio"] * statistics.median(prev): out.setdefault(d, "outage")
+    return out
 
 
 # ---------------------------------------------------------------- scoring
@@ -260,39 +473,42 @@ def ledger_days(ledger_root, world, lo, hi):
 
 
 def score(store, ledger_root, now, read_events=None):
-    """score every sealed file whose window has closed. Returns {"scored", "pending", "missing", "errors"}."""
+    """score each day's authoritative prediction file once its window has closed. Returns {"scored", "pending", "missing"}."""
     if read_events is None:
         from salesledger import ledger
         read_events = lambda world, since, until: ledger.read(ledger_root, world, since=since, until=until, count="best")
     st = {"scored": 0, "pending": 0, "missing": 0, "q_unread": 0}
     for world, _ in WORLDS:
-        preds = store.ls("pred/%s/" % world)
-        scores = store.ls("score/%s/" % world)
-        done = {NAME.match(k).group(1, 2) for k in scores if NAME.match(k)}
+        days = by_day(store.ls("pred/%s/" % world), "pred")
+        slist = store.ls("score/%s/" % world)
+        done = scores_of(slist)
         thru = ledger_through(ledger_root, world)
         cache = None
-        for key in sorted(preds):
+        for day in sorted(days):
+            if any(NAME.match(k).group(1, 2) in done for k in days[day]): continue     # a day is scored once
+            a = authority(store, "pred", world, days[day])
+            if not a["key"]: continue                    # no valid file: the report flags it, nothing is scored
+            key, doc = a["key"], a["doc"]
             m = NAME.match(key)
-            if not m or m.group(1, 2) in done: continue
-            doc = store.read(key)
             cfg = doc["config"]
             end = doc["at"] + max(cfg["horizons_h"]) * 3600
             if now < end + cfg["grace_h"] * 3600: st["pending"] += 1; continue
-            skey = "%sscore/%s/%s-%s.json.gz.enc" % (PRE, world, m.group(1), m.group(2))
             gap = "ledger off" if thru is None else "ledger processed only up to %s" % _stamp(thru) if thru < end + cfg["grace_h"] * 3600 \
                 else ledger_days(ledger_root, world, doc["at"], end)
             if gap:
                 if now < end + cfg["max_wait_days"] * 86400: st["pending"] += 1; continue
-                store.write_once(skey, {"schema": SCHEMA_SCORE, "pred": key, "pred_sha256": _sha(doc), "world": world, "status": "missing",
-                                        "why": gap, "at": int(now), "rows": None}, scores)
-                st["missing"] += 1; continue
-            if cache is None or cache[0] > doc["at"] or cache[1] < end:
-                lo = doc["at"]; hi = max(end, int(now))
-                cache = (lo, hi, read_events(world, lo, hi))
-            rows, qu = score_rows(doc, cache[2])
-            store.write_once(skey, {"schema": SCHEMA_SCORE, "pred": key, "pred_sha256": _sha(doc), "world": world, "status": "scored",
-                                    "at": int(now), "outcomes_through": thru, "q_unread": qu, "rows": rows}, scores)
-            st["scored"] += 1; st["q_unread"] += qu
+                sdoc = {"schema": SCHEMA_SCORE, "pred": key, "pred_sha256": _sha(doc), "world": world, "status": "missing",
+                        "why": gap, "at": int(now), "rows": None}
+                st["missing"] += 1
+            else:
+                if cache is None or cache[0] > doc["at"] or cache[1] < end:
+                    lo = doc["at"]; hi = max(end, int(now))
+                    cache = (lo, hi, read_events(world, lo, hi))
+                rows, qu = score_rows(doc, cache[2])
+                sdoc = {"schema": SCHEMA_SCORE, "pred": key, "pred_sha256": _sha(doc), "world": world, "status": "scored",
+                        "at": int(now), "outcomes_through": thru, "q_unread": qu, "rows": rows}
+                st["scored"] += 1; st["q_unread"] += qu
+            write_verified(store, "%sscore/%s/%s-%s.%s.json.gz.enc" % (PRE, world, m.group(1), m.group(2), _sha(sdoc)[:10]), sdoc, slist)
     return st
 
 
@@ -336,74 +552,132 @@ def _summ(xs, H):
 def _rate(a, n): return round(a / n, 4) if n else None
 
 
-def build_report(store, now, cfg, prev=None):
-    """the night's report from the last window+baseline days of sealed files and scores. Returns (report, new_flags)."""
-    D = cfg["drift"]; O = cfg["overestimate"]; B = cfg["bands"]
+def _history(store, kind, world, now, span, flags, label):
+    """the authoritative file of each recent day of one world's sealed files of a kind, with every integrity problem
+    flagged: files that do not read back or match their name, extra files for a day, broken chain links.
+    Returns (all days -> keys, {recent day: (key, doc)})."""
+    days = by_day(store.ls("%s/%s/" % (kind, world)), kind)
+    recent = sorted(d for d in days if d >= _day(now - span))
+    docs, auth = {}, {}
+    for d in recent:
+        a = authority(store, kind, world, days[d], docs)
+        for k, why in a["invalid"]: flags.append(("invalid-file", world, "%s %s" % (label, d), why))
+        if a["dups"]:
+            differ = any(docs[k].get("config") != a["doc"].get("config") or docs[k].get("code") != a["doc"].get("code") for k in a["dups"])
+            flags.append(("duplicate-run", world, "%s %s" % (label, d), "%d more file(s) for this day; only the first valid one counts%s"
+                          % (len(a["dups"]), "; their settings or code differ" if differ else "")))
+        if a["key"]: auth[d] = (a["key"], a["doc"])
+    if recent:
+        pk, pd = last_authoritative(store, kind, world, days, recent[0], docs)
+        for d in recent:
+            if d not in auth: continue
+            k, doc = auth[d]
+            if doc.get("prev") != ({"key": pk, "sha256": _sha(pd)} if pd is not None else None):
+                flags.append(("chain", world, "%s %s" % (label, d), "the chain link does not match the file before it"))
+            pk, pd = k, doc
+    return days, auth
+
+
+def _scored(store, kind, world, auth, flags, label):
+    """{day: score doc} for the authoritative files in auth: one score per file (extra scores of one file flagged
+    "duplicate-score" and never counted twice; a score of any other file is never counted)"""
+    link, shaf = ("pred", "pred_sha256") if kind == "score" else ("deals", "deals_sha256")
+    groups = scores_of(store.ls("%s/%s/" % (kind, world)))
+    out = {}
+    for d, (k, doc) in auth.items():
+        ks = groups.get(NAME.match(k).group(1, 2))
+        if not ks: continue
+        good = []
+        for sk in ks:
+            try: s_ = store.read(sk)
+            except Exception: s_ = None
+            if s_ is None or _sha(s_)[:10] != SNAME.match(sk).group(3) or s_.get(link) != k or s_.get(shaf) != _sha(doc):
+                flags.append(("invalid-file", world, "%s %s score" % (label, d), "a score that does not read back or does not match its file")); continue
+            good.append(s_)
+        if len(good) > 1: flags.append(("duplicate-score", world, "%s %s" % (label, d), "%d scores of one file; only the first counts" % len(good)))
+        if good: out[d] = good[0]
+    return out
+
+
+def final_evaluation(F, world, now, ddays_all, dauth, dres, excl):
+    """thread 07's pre-registered final evaluation for one world: the window's status every night, the result once
+    score_after has passed. Never pooled across worlds; outage and patch days apart; unscoreable days counted."""
+    days = [RD._nx(F["sealed_from"], j) for j in range((datetime.date.fromisoformat(F["sealed_to"]) - datetime.date.fromisoformat(F["sealed_from"])).days + 1)]
+    out = {"id": F["id"], "window": [F["sealed_from"], F["sealed_to"]], "score_after": F["score_after"]}
+    sealed = [d for d in days if d in dauth]
+    keyset = lambda doc: (json.dumps(doc["config"].get("final_eval"), sort_keys=True), json.dumps(doc["config"].get("deals"), sort_keys=True), doc.get("code"))
+    sets = {keyset(dauth[d][1]) for d in sealed}
+    out.update(days_sealed=len(sealed), days_not_sealed=len([d for d in days if d not in dauth and d < _day(now)]),
+               same_settings_and_code=len(sets) <= 1)
+    if len(sets) > 1:
+        out["status"] = "window ended: the settings or code changed inside it (see amendment 1 point 3)"; return out
+    if now < int(datetime.datetime.fromisoformat(F["score_after"].replace("Z", "+00:00")).timestamp()):
+        out["status"] = "open"; return out
+    groups = {"headline": [d for d in days if d in dres and d not in excl],
+              "outage days": [d for d in days if d in dres and excl.get(d) == "outage"],
+              "patch days": [d for d in days if d in dres and excl.get(d) == "patch"]}
+    out["days_not_scoreable"] = len([d for d in sealed if d not in dres])
+    spec = dict(F, min_coverage=F["min_coverage"][world])
+    out["results"] = {}
+    for g, ds in groups.items():
+        per = [r["m"] for d in ds for r in dres[d]]
+        res = RD.final_eval(per, spec, F["bootstrap_seed"]) if per else {"deals": 0, "result": "no days"}
+        res["methods"] = {m: RD.summarize([x[m] for x in per if m in x]) for m in F["methods"]}
+        res["days"] = len(ds)
+        out["results"][g] = res
+    out["status"] = "scored: " + out["results"]["headline"]["result"]
+    return out
+
+
+def _liq(v, edges):
+    if v is None: return "not recorded"
+    return "0" if v < edges[0] else _nband(v, edges)
+
+
+def build_report(store, now, cfg, prev=None, ledger_root=None):
+    """the night's report from the last window+baseline days of sealed files and scores. Returns (report, new_flags).
+    A flag is (kind, world, subject, detail): one incident is one subject, so a changing number never re-alerts."""
+    D = cfg["drift"]; O = cfg["overestimate"]; B = cfg["bands"]; DL = cfg["deals"]
     span = (D["window_days"] + D["baseline_days"]) * 86400
     today = _day(now)
-    rep = {"schema": SCHEMA_REPORT, "day": today, "at": int(now), "config_version": cfg["version"], "worlds": {}, "flags": []}
+    rep = {"schema": SCHEMA_REPORT, "day": today, "at": int(now), "config_version": cfg["version"], "worlds": {}, "flags": [], "notes": []}
     flags = []
     for world, _ in WORLDS:
-        preds, scores = store.ls("pred/%s/" % world), store.ls("score/%s/" % world)
-        W = {"sealed_files": len(preds), "scored_files": 0, "missing_files": 0, "pending_files": 0, "q_unread": 0,
-             "methods": {}, "paired_with_production": {}, "slices": {}, "game_versions": {}, "equipment_stat": {}}
-        # chain and names (every sealed file name; content read for the recent ones)
-        keys = sorted(k for k in preds if NAME.match(k))
-        recent = [k for k in keys if _from_stamp(NAME.match(k).group(1)) >= now - span]
-        docs = {}
-        for i, k in enumerate(keys):
-            if k not in recent and (i + 1 >= len(keys) or keys[i + 1] not in recent): continue
-            d = store.read(k)
-            docs[k] = d
-            if _sha(d)[:10] != NAME.match(k).group(2): flags.append(("chain", world, "content does not match the name of " + k))
-        for i, k in enumerate(keys):
-            if k not in docs or i == 0: continue
-            want = docs.get(keys[i - 1])
-            got = docs[k].get("prev") or {}
-            if want is not None and (got.get("key") != keys[i - 1] or got.get("sha256") != _sha(want)):
-                flags.append(("chain", world, "the chain link of %s does not match the file before it" % k))
-        # sealed every day since the first seal
-        if keys:
-            first = _day(_from_stamp(NAME.match(keys[0]).group(1)))
-            have = {_day(_from_stamp(NAME.match(k).group(1))) for k in keys}
+        excl = excluded_days(ledger_root, world, cfg) if ledger_root else excluded_days("", world, cfg)
+        days_all, auth = _history(store, "pred", world, now, span, flags, "predictions")
+        sc = _scored(store, "score", world, auth, flags, "predictions")
+        W = {"sealed_days": len([d for d in days_all]), "scored_files": 0, "missing_files": 0, "q_unread": 0, "excluded_days": {},
+             "methods": {}, "paired_with_production": {}, "slices": {}, "game_versions": {}, "equipment_stat": {}, "deals": {}}
+        if days_all:      # an authoritative file every day since the first seal
+            first = min(days_all)
             d0 = max(datetime.date.fromisoformat(first), datetime.date.fromisoformat(today) - datetime.timedelta(days=D["window_days"]))
             for j in range((datetime.date.fromisoformat(today) - d0).days):
                 day = (d0 + datetime.timedelta(days=j)).isoformat()
-                if day not in have: flags.append(("not-sealed", world, day))
-        # scores
-        per = {}          # method -> list of (seal day, slice keys, result)
-        paired = {}
-        daily_slice = {}  # (method, slice) -> day -> ratios
-        for sk in sorted(scores):
-            m = NAME.match(sk)
-            if not m or _from_stamp(m.group(1)) < now - span: continue
-            s = store.read(sk)
-            pk = s["pred"]
+                if day not in auth: flags.append(("not-sealed", world, day, ""))
+        per, paired, daily_slice = {}, {}, {}
+        for day in sorted(sc):
+            s = sc[day]; d = auth[day][1]
             if s["status"] == "missing":
                 W["missing_files"] += 1
-                flags.append(("unscored", world, "%s: %s" % (m.group(1), s.get("why")))); continue
+                flags.append(("unscored", world, "predictions " + day, s.get("why") or "")); continue
             W["scored_files"] += 1; W["q_unread"] += s.get("q_unread") or 0
-            d = docs.get(pk) or store.read(pk)
-            if d is None or _sha(d) != s["pred_sha256"]:
-                flags.append(("chain", world, "the sealed file scored as %s is missing or changed" % m.group(1))); continue
             H = d["config"]["horizons_h"]
-            day = _day(d["at"])
-            last = day          # which days count as "last" is settled once every score is read
             rows = {r["i"]: r for r in d["rows"]}
-            W["game_versions"].setdefault(str(d.get("gv")), 0)
-            W["game_versions"][str(d.get("gv"))] += 1
+            W["game_versions"][str(d.get("gv"))] = W["game_versions"].get(str(d.get("gv")), 0) + 1
             for res in s["rows"]:
                 r = rows.get(res["i"])
                 if r is None: continue
                 sl = {"category": r["c"] or "unknown", "price": _pband(r["typ"], B["price"]), "salesN": _nband(r["sn"], B["salesN"]),
+                      "liquidity (sales in the 24 h before)": _liq(r.get("lq"), B["liquidity"]),
                       "equipment": "equipment" if r["eq"] else "other", "basis": r["b"] or "unknown", "game version": str(d.get("gv"))}
+                pop = (r["b"] in D["basis"]) and (D.get("equip", True) or not r["eq"])
                 for mid, o in res["m"].items():
-                    per.setdefault(mid, []).append((day, last, sl, o))
+                    per.setdefault(mid, []).append((day, sl, pop, o))
                     if o["ratio%d" % H[0]] is not None:
                         for name, v in sl.items():
                             daily_slice.setdefault((mid, name, v), {}).setdefault(day, []).append(o["ratio%d" % H[0]])
-                    if mid in res["m"] and "prod-fast-5" in res["m"] and mid != "prod-fast-5":
-                        paired.setdefault(mid, []).append((last, o, res["m"]["prod-fast-5"]))
+                    if "prod-fast-5" in res["m"] and mid != "prod-fast-5":
+                        paired.setdefault(mid, []).append((day, o, res["m"]["prod-fast-5"]))
                 if res.get("stat"):
                     known = {int(k): v for k, v in res["stat"].items() if k != "?" and k.lstrip("-").isdigit()}
                     mode = max(known.items(), key=lambda kv: (kv[1][0], -kv[0]))[0] if known else None
@@ -414,88 +688,132 @@ def build_report(store, now, cfg, prev=None):
                         e["sales"] += n
                         if R: e["ratios"].append(med / R)
         H = cfg["horizons_h"]
-        # "last N days" = the N most recent sealed days that have scores (scores trail the seal by the 72-hour window)
-        days = sorted({d for xs in per.values() for d, _, _, _ in xs})
-        lastdays = set(days[-D["window_days"]:])
-        per = {mid: [(d, d in lastdays, sl, o) for d, _, sl, o in xs] for mid, xs in per.items()}
-        paired = {mid: [(l in lastdays, o, p) for l, o, p in xs] for mid, xs in paired.items()}
+        # "last N days" = the N most recent scored days that are not patch or outage days (listed apart, never drift)
+        alldays = sorted({d for xs in per.values() for d, _, _, _ in xs})
+        for d in alldays:
+            if d in excl: W["excluded_days"][d] = excl[d]
+        days = [d for d in alldays if d not in excl]
+        lastdays = set(days[-D["window_days"]:]); priordays = set(days[:-D["window_days"]])
         W["last_days"] = sorted(lastdays)
         for g, e in W["equipment_stat"].items():
             rs = e.pop("ratios"); e["median_sale_to_production_resale"] = round(statistics.median(rs), 4) if rs else None
+        hb = "hit_%dh_of_all" % D["metric_h"]
         for mid, xs in per.items():
-            last = [o for _, l, _, o in xs if l]; prior = [o for _, l, _, o in xs if not l]
+            last = [o for d, _, _, o in xs if d in lastdays]; prior = [o for d, _, _, o in xs if d in priordays]
             W["methods"][mid] = {"last_%dd" % D["window_days"]: _summ(last, H), "prior": _summ(prior, H)}
-            for name in ("category", "price", "salesN", "equipment", "basis", "game version"):
+            for name in xs[0][1] if xs else ():
                 g = {}
-                for _, l, sl, o in xs:
-                    if l: g.setdefault(sl[name], []).append(o)
+                for d, sl, _, o in xs:
+                    if d in lastdays: g.setdefault(sl[name], []).append(o)
                 W["slices"].setdefault(name, {})[mid] = {k: _summ(v, H) for k, v in sorted(g.items())}
-            # drift against the baseline, and decline against its own prior days, on thread 07's population: every
-            # deal-eligible item-day (published basis in drift.basis), an item-day with no later sale counting as a miss
-            hb = "hit_%dh_of_all" % H[-1]
-            pop = set(D["basis"])
-            cur = _summ([o for _, l, sl, o in xs if l and sl["basis"] in pop], H)
-            pr = _summ([o for _, l, sl, o in xs if not l and sl["basis"] in pop], H)
+            # thread 07's item-day measure: every deal-eligible non-equipment item-day, no later sale = a miss
+            cur = _summ([o for d, _, pop, o in xs if pop and d in lastdays], H)
+            pr = _summ([o for d, _, pop, o in xs if pop and d in priordays], H)
             W["methods"][mid]["deal_eligible_last_%dd" % D["window_days"]], W["methods"][mid]["deal_eligible_prior"] = cur, pr
-            base = (D.get("baseline_72h_hit") or {}).get(world, {}).get(mid)
-            if base is not None and cur["item_days"] >= D["min_item_days"] and cur[hb] is not None and cur[hb] < base - D["margin"]:
-                flags.append(("drift", world, "%s %s %.1f%% vs baseline %.1f%%" % (mid, hb, cur[hb] * 100, base * 100)))
+            lim = (D.get("alert_below") or {}).get(world, {}).get(mid)
+            if lim is not None and cur["item_days"] >= D["min_item_days"] and cur[hb] is not None and cur[hb] < lim:
+                flags.append(("drift", world, "%s %s" % (mid, hb), "%.1f%% (alert below %.1f%%, baseline %s)" % (
+                    cur[hb] * 100, lim * 100, (D.get("baseline") or {}).get(world, {}).get(mid))))
             if pr["item_days"] >= D["min_item_days"] and cur["item_days"] >= D["min_item_days"] \
-                    and cur[hb] is not None and pr[hb] is not None and cur[hb] < pr[hb] - D["margin"]:
-                flags.append(("decline", world, "%s %s %.1f%% vs %.1f%% the %d days before" % (mid, hb, cur[hb] * 100, pr[hb] * 100, D["baseline_days"])))
+                    and cur[hb] is not None and pr[hb] is not None and cur[hb] < pr[hb] - D["decline_margin"]:
+                flags.append(("decline", world, "%s %s" % (mid, hb), "%.1f%% vs %.1f%% the %d days before" % (cur[hb] * 100, pr[hb] * 100, D["baseline_days"])))
         for mid, xs in paired.items():
-            last = [(o, p) for l, o, p in xs if l]
+            last = [(o, p) for d, o, p in xs if d in lastdays]
             W["paired_with_production"][mid] = {"item_days": len(last), "candidate": _summ([o for o, _ in last], H), "production": _summ([p for _, p in last], H)}
-        # overestimate: a slice whose median sale / R is under the line on enough recent days
         for (mid, name, v), byday in daily_slice.items():
             bad = [d for d in days[-O["of_days"]:] if len(byday.get(d, ())) >= O["min_item_days"] and statistics.median(byday[d]) < O["ratio_below"]]
             if len(bad) >= O["days"]:
-                flags.append(("overestimate", world, "%s %s=%s: median sale under %.2f x resale price on %d days" % (mid, name, v, O["ratio_below"], len(bad))))
+                flags.append(("overestimate", world, "%s %s=%s" % (mid, name, v), "median sale under %.2f x resale price on %d of the last %d days" % (O["ratio_below"], len(bad), O["of_days"])))
+        # deals (thread 07's section 8): the last 7 scored deal days that are not patch or outage days
+        ddays_all, dauth = _history(store, "deals", world, now, span, flags, "deals")
+        if ddays_all:     # an authoritative deals file for every finished day since the first, once the catch-up has passed
+            d = max(min(ddays_all), RD._nx(today, -(DL["window_days"] + DL["catch_up_days"])))
+            while d < RD._nx(today, -DL["catch_up_days"]):
+                if d not in dauth: flags.append(("not-sealed", world, "deals " + d, ""))
+                d = RD._nx(d, 1)
+        dres = {}
+        for day, s in _scored(store, "deal-score", world, dauth, flags, "deals").items():
+            if s["status"] == "missing":
+                flags.append(("unscored", world, "deals " + day, s.get("why") or "")); continue
+            dres[day] = s["rows"]
+        ddays = [d for d in sorted(dres) if d not in excl]
+        for d in sorted(dres):
+            if d in excl: W["excluded_days"][d] = excl[d]
+        dlast = ddays[-DL["window_days"]:]
+        summ = {}
+        for mid in {k for d in dlast for r in dres[d] for k in r["m"]}:
+            summ[mid] = RD.summarize([r["m"][mid] for d in dlast for r in dres[d] if mid in r["m"]])
+        A = DL["alert"][world]
+        W["deals"] = {"days": dlast, "methods": summ, "baseline": DL["baseline"].get(world), "alert": A}
+        enough = {mid: s_["deals"] >= A["min_deals"] for mid, s_ in summ.items()}
+        W["deals"]["status"] = {mid: ("checked" if ok_ else "not enough data (%d of %d deals)" % (summ[mid]["deals"], A["min_deals"])) for mid, ok_ in enough.items()}
+        for key, text in RD.alerts(world, {m_: v for m_, v in summ.items() if m_ in DL["alert_methods"]}, DL):
+            flags.append(("deals", world, "%s %s" % (text.split(" ")[0], key), text))
+        if cfg.get("final_eval"): W["final_eval"] = final_evaluation(cfg["final_eval"], world, now, ddays_all, dauth, dres, excl)
         rep["worlds"][world] = W
-    # one incident, one alert: carry first-seen dates from the previous report
-    before = {(f["kind"], f["world"], f["what"]): f for f in (prev or {}).get("flags", [])}
-    new = []
-    for k, w, what in sorted(set(flags)):
-        f = before.get((k, w, what))
-        if f: rep["flags"].append(dict(f, last_seen=today))
+    # one incident, one alert: carry first-seen dates from the previous report (keyed without the changing numbers)
+    before = {(f["kind"], f["world"], f["what"]): f for f in (prev or {}).get("flags", []) if "what" in f}
+    new, seen = [], set()
+    for k, w, subj, detail in sorted(flags):
+        if (k, w, subj) in seen: continue
+        seen.add((k, w, subj))
+        f = before.get((k, w, subj))
+        if f: rep["flags"].append(dict(f, detail=detail, last_seen=today))
         else:
-            f = {"kind": k, "world": w, "what": what, "first_seen": today, "last_seen": today}
+            f = {"kind": k, "world": w, "what": subj, "detail": detail, "first_seen": today, "last_seen": today}
             rep["flags"].append(f); new.append(f)
     return rep, new
 
 
 def last_report(store, now):
-    ks = sorted(k for k in store.ls("report/") if k.endswith(".json.gz.enc") and k.split("/")[-1][:10] < _day(now))
-    return store.read(ks[-1]) if ks else None
+    """the newest report of an earlier day (several the same day: the one written last, by its own time)"""
+    ks = [k for k in store.ls("report/") if RNAME.match(k) and RNAME.match(k).group(1) < _day(now)]
+    if not ks: return None
+    day = max(RNAME.match(k).group(1) for k in ks)
+    reps = []
+    for k in ks:
+        if RNAME.match(k).group(1) != day: continue
+        try: r = store.read(k)
+        except Exception: continue
+        if r is not None and _sha(r)[:10] == RNAME.match(k).group(2): reps.append(r)
+    return max(reps, key=lambda r: (r.get("at") or 0, _sha(r))) if reps else None
 
 
 def write_report(store, rep):
-    key = "%sreport/%s.json.gz.enc" % (PRE, rep["day"])
+    """report/<day>.<sha10>: content-named, so a second run the same day (or an overlapping one) adds a file and never
+    writes over one"""
+    key = "%sreport/%s.%s.json.gz.enc" % (PRE, rep["day"], _sha(rep)[:10])
     listing = store.ls("report/")
-    if key in listing:      # a second run the same day keeps both
-        n = 2
-        while "%sreport/%s.%d.json.gz.enc" % (PRE, rep["day"], n) in listing: n += 1
-        key = "%sreport/%s.%d.json.gz.enc" % (PRE, rep["day"], n)
-    store.write_once(key, rep, listing)
-    return key
+    if key in listing: return key
+    return write_verified(store, key, rep, listing)
 
 
 def check(store):
-    """read every stored file back: names, chain, scores pointing at unchanged sealed files. Returns problems."""
+    """read every stored file back: names, one authoritative file per world and day, chains, scores pointing at the
+    authoritative file unchanged, one score per file. Returns (files read, problems)."""
     problems, n = [], 0
     for world, _ in WORLDS:
-        keys = sorted(k for k in store.ls("pred/%s/" % world) if NAME.match(k))
-        prev = None
-        for k in keys:
-            d = store.read(k); n += 1
-            if _sha(d)[:10] != NAME.match(k).group(2): problems.append("name " + k)
-            want = {"key": prev[0], "sha256": _sha(prev[1])} if prev else None
-            if d.get("prev") != want: problems.append("chain " + k)
-            prev = (k, d)
-        for k in sorted(store.ls("score/%s/" % world)):
-            s = store.read(k); n += 1
-            p = store.read(s["pred"])
-            if p is None or _sha(p) != s["pred_sha256"]: problems.append("score of a missing or changed file " + k)
+        for kind, skind, link in (("pred", "score", "pred"), ("deals", "deal-score", "deals")):
+            days = by_day(store.ls("%s/%s/" % (kind, world)), kind)
+            docs, auth, pk, pd = {}, {}, None, None
+            for d in sorted(days):
+                a = authority(store, kind, world, days[d], docs); n += len(days[d])
+                problems += ["invalid %s %s %s: %s" % (kind, world, d, why) for _, why in a["invalid"]]
+                if a["dups"]: problems.append("duplicate %s %s %s: %d extra" % (kind, world, d, len(a["dups"])))
+                if not a["key"]: continue
+                if a["doc"].get("prev") != ({"key": pk, "sha256": _sha(pd)} if pd is not None else None):
+                    problems.append("chain %s %s %s" % (kind, world, d))
+                auth[NAME.match(a["key"]).group(1, 2)] = (a["key"], a["doc"]); pk, pd = a["key"], a["doc"]
+            for (stamp, sha), ks in scores_of(store.ls("%s/%s/" % (skind, world))).items():
+                if len(ks) > 1: problems.append("duplicate %s %s %s" % (skind, world, stamp[:10]))
+                for sk in ks:
+                    n += 1
+                    try: s_ = store.read(sk)
+                    except Exception: s_ = None
+                    f = auth.get((stamp, sha))
+                    if s_ is None or _sha(s_)[:10] != SNAME.match(sk).group(3): problems.append("invalid %s %s %s" % (skind, world, stamp[:10]))
+                    elif f is None or s_.get(link) != f[0] or s_.get(link + "_sha256") != _sha(f[1]):
+                        problems.append("%s of a missing, changed or non-authoritative file %s %s" % (skind, world, stamp[:10]))
     return n, problems
 
 
@@ -503,7 +821,7 @@ def check(store):
 def _print_counts(rep):
     """counts and rates only: no item, seller or price ever reaches the log"""
     for w, W in rep["worlds"].items():
-        print("  %s: sealed %d, scored %d, missing %d" % (w, W["sealed_files"], W["scored_files"], W["missing_files"]))
+        print("  %s: sealed %d, scored %d, missing %d" % (w, W["sealed_days"], W["scored_files"], W["missing_files"]))
         for mid, M in W["methods"].items():
             c = M["last_7d"] if "last_7d" in M else next(iter(M.values()))
             e = M.get("deal_eligible_last_7d") or {}
@@ -513,15 +831,158 @@ def _print_counts(rep):
         print("  flag %s %s (since %s)" % (f["kind"], f["world"], f["first_seen"]))
 
 
+def liquidity(ledger_root, world, now, read_events=None):
+    """{item: true sales in the 24 h before now} from the ledger, for the liquidity slice (thread 07: slices only)"""
+    if read_events is None:
+        if ledger_through(ledger_root, world) is None: return None
+        from salesledger import ledger
+        read_events = lambda w, a, b: ledger.read(ledger_root, w, since=a, until=b, count="best")
+    out = {}
+    for e in read_events(world, now - 86400, now):
+        if e.get("i"): out[e["i"]] = out.get(e["i"], 0) + 1
+    return out
+
+
+def summary_before(archive, rel, t):
+    """(commit, rows) of the summary file as published before unix time t, from the archive's git history"""
+    sha = subprocess.run(["git", "-C", archive, "log", "-1", "--format=%H", "--before=@%d" % int(t), "HEAD", "--", rel],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    if not sha: raise ValueError("no %s before %s in the archive history" % (rel, _stamp(t)))
+    body = subprocess.run(["git", "-C", archive, "show", "%s:%s" % (sha, rel)], capture_output=True, check=True).stdout
+    return sha, json.loads(body).get("rows") or []
+
+
+def true_sales_counter(ledger_root, world, lo, hi, read_events=None):
+    """true24(item, t0): sales ledger sales of the item in the 24 hours before t0, or None when the ledger is off or has
+    not processed that time"""
+    thru = ledger_through(ledger_root, world) if ledger_root else None
+    if read_events is None:
+        if thru is None: return lambda i, t0: None
+        from salesledger import ledger
+        read_events = lambda w, a, b: ledger.read(ledger_root, w, since=a, until=b, count="best")
+    ev = {}
+    for e in read_events(world, lo - 86400, hi):
+        t = e.get("fs") or e.get("t")
+        if e.get("i") and t: ev.setdefault(e["i"].lower(), []).append(t)
+    return lambda i, t0: None if thru is not None and thru < t0 else sum(1 for t in ev.get(i.lower(), ()) if t0 - 86400 < t <= t0)
+
+
+def seal_deal_days(store, vault, now, cfg, before, true24_for=None):
+    """seal each world's finished deal days not yet sealed (oldest first; stops at the first day the vault lacks, so a
+    late vault day is sealed the next night instead of being skipped; only a day about to leave the catch-up window is
+    passed over, and the report flags it as not sealed). before(world, t) -> (commit, summary rows)."""
+    out = []
+    for world, _ in WORLDS:
+        todo = deals_to_seal(store, world, _day(now), cfg)
+        for n, day in enumerate(todo):
+            prev = RD._nx(day, -1)
+            L = vault.world(world, [prev, day])
+            if L is None:
+                if n == 0 and len(todo) == cfg["deals"]["catch_up_days"]:   # about to leave the catch-up window: the
+                    out.append((world, day, "the scan vault never held it: left unsealed (flagged)")); continue   # report flags it
+                out.append((world, day, "waiting for the scan vault")); break
+            commit, rows = before(world, RD._t(day))
+            t24 = true24_for(world, RD._t(day), RD._t(day) + RD.DAY) if true24_for else None
+            deals = RD.find_deals(world, day, rows, L, cfg["deals"], t24)
+            k = seal_deals(store, world, day, deals, {"vault_days": [prev, day], "summary_commit": commit}, cfg, now)
+            out.append((world, day, "%d deals sealed" % len(deals) if k else "already sealed"))
+    return out
+
+
+def rehearse(store, tag, now, fail=False):
+    """synthetic records through the real store, under archive/resale-rehearsal/<tag>/ (never read by the nightly job,
+    whose files are all under archive/resale/): overlapping seals of both worlds, a rerun, a second day, scoring,
+    deals, a report and a full read-back. Counts only in the log. Returns 0 when every expectation holds; 1 when one
+    does not, or when fail=True (a deliberate failure, to show it reaches the QA outcome watch)."""
+    global PRE
+    import threading, tempfile
+    PRE = "archive/resale-rehearsal/%s/" % re.sub(r"[^A-Za-z0-9_-]", "", tag)[:40]
+    cfg = load_config()
+    rows = [{"item": "Rehearsal item %d" % i, "cat": "Use", "kind": "sale", "basis": "24h", "typ": 1000 + i, "salesN": 50} for i in range(12)]
+    summ = lambda w, t: {"at": t * 1000 - 60000, "world": w, "rows": rows}
+    bad = []
+    def expect(cond, what):
+        print(("  ok    " if cond else "  FAIL  ") + what, flush=True)
+        if not cond: bad.append(what)
+    t0 = now - now % 86400 + 3600           # 01:00 UTC today
+    # 1. two overlapping runs per world: both list the store before either writes
+    gate = threading.Barrier(4); real_ls = store.ls
+    def ls_then_wait(prefix):
+        out = real_ls(prefix)
+        if prefix.startswith("pred/") and threading.current_thread().name.startswith("seal"):
+            try: gate.wait(timeout=60)
+            except threading.BrokenBarrierError: pass
+        return out
+    store.ls = ls_then_wait
+    errs = []
+    def run(w, dt):
+        try: seal(store, w, summ(w, t0), t0 + dt, {"file": "rehearsal"}, cfg)
+        except Exception as e: errs.append(type(e).__name__)
+    ts = [threading.Thread(target=run, args=(w, dt), name="seal-%s-%d" % (w, dt)) for w in ("Windia", "Zenith") for dt in (0, 1)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    store.ls = real_ls
+    expect(not errs, "overlapping seals ran without errors (%d errors)" % len(errs))
+    for w, _ in WORLDS:
+        days = by_day(store.ls("pred/%s/" % w), "pred")
+        a = authority(store, "pred", w, days.get(_day(t0), []))
+        expect(len(days.get(_day(t0), [])) == 2 and a["key"] and len(a["dups"]) == 1 and not a["invalid"],
+               "%s: overlapping runs left %d files in R2, exactly one authoritative" % (w, len(days.get(_day(t0), []))))
+        expect(seal(store, w, summ(w, t0 + 60), t0 + 60, {"file": "rehearsal"}, cfg) is None, "%s: a later run the same day writes nothing" % w)
+        k2 = seal(store, w, summ(w, t0 + 86400), t0 + 86400, {"file": "rehearsal"}, cfg)
+        expect(bool(k2) and store.read(k2)["prev"]["key"] == a["key"], "%s: the next day chains to the authoritative file" % w)
+    # 2. scoring with a synthetic ledger: every item sells at its typical an hour after the seal
+    led = tempfile.mkdtemp(prefix="resale-rehearsal-")
+    end = t0 + 86400 + 4 * 86400
+    with open(os.path.join(led, "checkpoint.json"), "w") as f: json.dump({"t": end, "state": {w: "%d-x" % end for w, _ in WORLDS}}, f)
+    for w, _ in WORLDS:
+        os.makedirs(os.path.join(led, w)); days = {}
+        for j in range(-1, 7):
+            d = _day(t0 + j * 86400); days[d] = {"closed": True, "records": 1, "sold": 1}
+            os.makedirs(os.path.join(led, w, d[:7]), exist_ok=True); open(os.path.join(led, w, d[:7], d + ".jsonl.gz"), "wb").close()
+        with open(os.path.join(led, w, "index.json"), "w") as f: json.dump({"days": days}, f)
+    evs = [{"i": r["item"], "p": r["typ"], "q": 1, "fs": t + 3600, "t": t + 3600, "e": "%s-%d" % (r["item"], t)} for r in rows for t in (t0, t0 + 86400)]
+    st = score(store, led, end, lambda w, lo, hi: evs)
+    expect(st["scored"] == 4 and st["missing"] == 0, "scored 4 authoritative files (2 days x 2 worlds), the extra files never")
+    expect(score(store, led, end + 60, lambda w, lo, hi: evs)["scored"] == 0, "a second scoring pass scores nothing again")
+    # 3. deals: one synthetic deal day per world, scored from a synthetic vault
+    dday = _day(t0)
+    V = {RD._nx(dday, j): [] for j in range(-1, 4)}
+    V[dday] = [{"r": {"s": "rehearsal seller %d" % n, "i": rows[0]["item"], "p": 1000, "t": t0 + 600 * n, "so": 1}} for n in range(4)] + \
+              [{"r": {"s": "rehearsal dealer", "i": rows[0]["item"], "p": 500, "t": t0 + 5000, "w": w}} for w in ("Windia", "Zenith")]
+    V[RD._nx(dday, 1)] = [{"r": {"s": "rehearsal buyer", "i": rows[0]["item"], "p": 990, "t": t0 + 86400 + 100, "so": 1, "w": w}} for w in ("Windia", "Zenith")]
+    vault = Vault({r["item"].lower(): r["cat"] for r in rows}, V)
+    sealed = seal_deal_days(store, vault, t0 + 86400 + 16 * 3600, dict(cfg, deals=dict(cfg["deals"], catch_up_days=1)), lambda w, t: ("rehearsal", rows))
+    expect(len([x for x in sealed if "deals sealed" in x[2]]) == 2, "deal days sealed for both worlds")
+    sd = score_deals(store, vault, t0 + 86400 + 72 * 3600 + 3 * 3600 + 86400)
+    expect(sd["scored"] == 2, "deal days scored for both worlds")
+    # 4. the report and a full read-back of everything in R2
+    rep, new = build_report(store, end + 120, cfg, None, led)
+    k = write_report(store, rep)
+    expect(store.read(k) == json.loads(_canon(rep)), "the report reads back from R2")
+    kinds = sorted({f["kind"] for f in rep["flags"]})
+    expect(kinds.count("duplicate-run") == 1 and sum(1 for f in rep["flags"] if f["kind"] == "duplicate-run") == 2,
+           "the report flags the two extra files (one per world) and nothing else of that kind")
+    n, probs = check(store)
+    expect(n > 0 and len(probs) == 2 and all(p.startswith("duplicate pred") for p in probs),
+           "read back %d files from R2: the only problems are the two deliberate duplicates" % n)
+    print("rehearsal files under %s: %d" % (PRE, len(store.ls(""))), flush=True)
+    if fail: print("deliberate failure requested: exit 1, so the QA outcome watch should list this job", flush=True)
+    return 1 if bad or fail else 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=("seal", "score", "report", "check", "run"))
+    ap.add_argument("cmd", choices=("seal", "score", "report", "check", "run", "rehearse"))
     ap.add_argument("archive", nargs="?")
     ap.add_argument("--local", help="a folder instead of Cloudflare R2 (tests, offline trials)")
     ap.add_argument("--now", type=int, help="pretend time (unix seconds), offline trials only")
     ap.add_argument("--config", default=CONFIG)
+    ap.add_argument("--tag", default="local", help="rehearse: a name for this rehearsal's folder (the workflow passes its run id)")
+    ap.add_argument("--fail", action="store_true", help="rehearse: exit 1 at the end on purpose (shows the failure reaches the QA watch)")
+    ap.add_argument("--vault-local", help="with --local: a folder of <day>.jsonl scan-vault records instead of the real vault")
     a = ap.parse_args(argv)
     if a.now and not a.local: ap.error("--now is for offline trials (--local) only")
+    if a.vault_local and not a.local: ap.error("--vault-local is for offline trials (--local) only")
     now = a.now or int(time.time())
     cfg = load_config(a.config)
     try: store = Store(a.local)
@@ -537,19 +998,47 @@ def main(argv=None):
             print("%s could not finish: %s %s" % (name, type(e).__name__, str(e)[:160])); code = 2; return
         if r: code = max(code, r)
 
+    ledger_root = os.path.join(a.archive, "data", "ledger") if a.archive else None
+
     def do_seal():
         commit = os.popen("git -C '%s' rev-parse HEAD 2>/dev/null" % a.archive).read().strip() or None
         for world, rel in WORLDS:
             with open(os.path.join(a.archive, rel)) as f: summ = json.load(f)
-            k = seal(store, world, summ, now, {"file": rel, "archive_commit": commit}, cfg)
+            liq = liquidity(ledger_root, world, now)
+            k = seal(store, world, summ, now, {"file": rel, "archive_commit": commit}, cfg, liq=liq)
             print(("sealed %s: %d rows" % (world, len(summ.get("rows") or []))) if k else "%s: already sealed today, nothing written" % world)
 
     def do_score():
-        st = score(store, os.path.join(a.archive, "data", "ledger"), now)
+        st = score(store, ledger_root, now)
         print("scored %(scored)d, pending %(pending)d, missing %(missing)d" % st)
 
+    vault = []
+
+    def get_vault():
+        if not vault:
+            with open(os.path.join(a.archive, WORLDS[0][1])) as f: rows = json.load(f).get("rows") or []
+            cats = {r["item"].lower(): r.get("cat") for r in rows if isinstance(r, dict) and r.get("item")}
+            days = None
+            if a.vault_local:
+                days = {}
+                for fn in os.listdir(a.vault_local):
+                    if fn.endswith(".jsonl"):
+                        with open(os.path.join(a.vault_local, fn)) as f: days[fn[:-6]] = [json.loads(x) for x in f if x.strip()]
+            vault.append(Vault(cats, days))
+        return vault[0]
+
+    def do_deals():
+        rel = dict(WORLDS)
+        for world, day, what in seal_deal_days(store, get_vault(), now, cfg, lambda w, t: summary_before(a.archive, rel[w], t),
+                                               lambda w, lo, hi: true_sales_counter(ledger_root, w, lo, hi)):
+            print("deals %s %s: %s" % (world, day, what))
+
+    def do_deal_scores():
+        st = score_deals(store, get_vault(), now)
+        print("deals scored %(scored)d, pending %(pending)d, missing %(missing)d" % st)
+
     def do_report():
-        rep, new = build_report(store, now, cfg, last_report(store, now))
+        rep, new = build_report(store, now, cfg, last_report(store, now), ledger_root)
         write_report(store, rep)
         _print_counts(rep)
         if new: print("new flags: %d (report only: nothing was changed)" % len(new)); return 1
@@ -563,8 +1052,13 @@ def main(argv=None):
     if a.cmd in ("seal", "score", "run") and not a.archive: ap.error("%s needs ARCHIVE_DIR" % a.cmd)
     if a.cmd in ("seal", "run"): stage("seal", do_seal)
     if a.cmd in ("score", "run"): stage("score", do_score)
+    deals_on = not a.local or a.vault_local       # offline trials without a vault folder leave the deal stages out
+    if a.local and not a.vault_local and a.cmd in ("seal", "score", "run"): print("deals: no vault folder given (offline trial), left out")
+    if a.cmd in ("seal", "run") and deals_on: stage("deals", do_deals)
+    if a.cmd in ("score", "run") and deals_on: stage("deal scores", do_deal_scores)
     if a.cmd in ("report", "run"): stage("report", do_report)
     if a.cmd == "check": stage("check", do_check)
+    if a.cmd == "rehearse": stage("rehearse", lambda: rehearse(store, a.tag, now, a.fail))
     return code
 
 
