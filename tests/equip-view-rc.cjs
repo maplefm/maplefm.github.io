@@ -3,11 +3,14 @@
 // file's own code, never by calling the view's functions.
 //   NODE_PATH=$(npm root -g) node tests/equip-view-rc.cjs          (SITE_OVERLAY=<dir> plants a faulty file; see tests/equip-view-faults.cjs)
 "use strict";
+// Dec 22 2026: equipment opens the B1 card by default (PR 1037); this test is about the card before it, so it asks
+// for that card with ?equip=cur (B1 has its own test, tests/equip-b1.cjs)
 const S = require("./qa/site.cjs");
 const results = []; function ok(name, pass, info) { results.push([name, !!pass, info]); console.log((pass ? "ok   " : "FAIL ") + name + (pass ? "" : "  " + String(info).slice(0, 300))); }
 const DAY = 864e5;
 async function card(open, item, view, qs) {
-  const p = await open("/" + (qs || "") + "#item=" + encodeURIComponent(item), view);
+  qs = qs || ""; if (!/equip=/.test(qs)) qs += (qs ? "&" : "?") + "equip=cur";   // the card before B1 (see the note at the top)
+  const p = await open("/" + qs + "#item=" + encodeURIComponent(item), view);
   await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#ip .ih"); }, null, { timeout: 40000 });
   await p.waitForFunction(() => document.querySelector(".eqv .eq-vt") || /equip=old/.test(location.search), null, { timeout: 20000 }).catch(() => {});
   return p;
@@ -100,7 +103,8 @@ function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, 
   }
   // the search: "10+ att work gloves" opens the card already narrowed to 10 or more ATT
   for (const view of ["desktop", "phone"]) {
-    const p = await open("/", view); await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview; }, null, { timeout: 40000 });
+    const p = await open("/?equip=cur", view);   // the card before B1 (see the note at the top)
+    await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview; }, null, { timeout: 40000 });
     await p.fill("#q", "10+ att work gloves"); await p.waitForTimeout(1500);
     await p.evaluate(() => { location.hash = "item=Work%20Gloves"; }); await p.waitForSelector(".eqv .eq-ct", { timeout: 20000 });
     const st = await p.evaluate(() => ({ min: document.querySelector(".eqv .eq-f input").value, rows: [...document.querySelectorAll(".eqv .eq-ct tbody tr .eq-c-s")].map((e) => e.innerText) }));
