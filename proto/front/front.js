@@ -90,6 +90,11 @@
   if (ip) new MutationObserver(function () { var s2 = ip.querySelector("#ip select"); if (!s2 || s2.dataset.fr) return; var o = [].find.call(s2.options, function (x) { return /lowest price/i.test(x.text); }); if (!o) return; s2.dataset.fr = "1"; if (s2.value !== o.value) setTimeout(function () { s2.value = o.value; s2.dispatchEvent(new Event("change", { bubbles: true })); }, 0); }).observe(ip, { childList: true, subtree: true });
   // Enter searches the words in the box, never a list still showing for the letters before. The site redraws its list at
   // once when the box gets a focus event, so asking for that first makes the list match the words, however slow the phone is
+  // Back from an item found by searching returns to the front page, not to a list still narrowed to that one item.
+  // An item pressed in the list of results keeps the search, so Back returns to the results.
+  var found = false; $("sugg").addEventListener("click", function () { found = true; }, true); document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#rows")) found = false; }, true);
+  q.addEventListener("keydown", function (e) { if (e.key === "Enter") found = true; }, true);
+  addEventListener("popstate", function () { if (!found || /item=/.test(location.hash)) return; found = false; if (q.value) { q.value = ""; q.dispatchEvent(new Event("input", { bubbles: true })); q.blur(); } });
   var arrows = false, wantEnter = 0; q.addEventListener("input", function () { arrows = false; clearInterval(wantEnter); });
   q.addEventListener("keydown", function (e) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { arrows = true; return; } if (e.key !== "Enter" || arrows || !q.value.trim()) return;
@@ -245,7 +250,7 @@
         var draw = function () { var a = featured(), n = deals().length; bd.list.textContent = ""; a.slice(0, 14).forEach(function (d) { bd.list.appendChild(dealRow(d)); }); while (bd.list.children.length > 3 && bd.list.scrollHeight > bd.list.clientHeight + 1) bd.list.lastChild.remove(); all.textContent = "All " + n; all.setAttribute("aria-label", "All " + n + " deals"); }; CB.push(draw); draw(); setInterval(draw, 30000); addEventListener("resize", draw);
         // resting on a row shows that item's facts in the side column, so nothing in the list is covered
         var peek = el("div", "fr-box fc-peek"); peek.hidden = true; peek.setAttribute("aria-hidden", "true"); side.appendChild(peek); var on = "", pt = 0;
-        $("rows").addEventListener("mouseover", function (e) { var r = e.target.closest("tr[data-item]"); if (!r || r.dataset.item === on) return; on = r.dataset.item; clearTimeout(pt); pt = setTimeout(function () { var i = D().byName[on]; if (!i) return; facts(peek, i, innerHeight > 860 ? 4 : 2, false); peek.hidden = false; }, peek.hidden ? 280 : 90); });
+        $("rows").addEventListener("mouseover", function (e) { var r = e.target.closest("tr[data-item]"); if (!r || r.dataset.item === on) return; on = r.dataset.item; clearTimeout(pt); pt = setTimeout(function () { var i = D().byName[on]; if (!i) return; facts(peek, i, innerHeight > 1000 ? 9 : innerHeight > 860 ? 7 : 4, false); peek.hidden = false; }, peek.hidden ? 280 : 90); });
         $("rows").addEventListener("mouseleave", function () { on = ""; clearTimeout(pt); pt = setTimeout(function () { peek.hidden = true; }, 160); });
       } else {
         hd.appendChild(sortSelect()); hd.appendChild(document.querySelector(".fwrap"));
