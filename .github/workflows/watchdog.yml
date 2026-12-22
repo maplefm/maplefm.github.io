@@ -114,6 +114,16 @@ jobs:
           rm -f /tmp/accounts_backup.json
           git fetch -q origin main && git show FETCH_HEAD:tools/backupwatch.py > /tmp/backupwatch.py
           python3 /tmp/backupwatch.py /tmp/accounts_backup.json
+      # The private archive and the token that saves it (tools/archivewatch.py). The token reaches this one step only.
+      - name: Private archive
+        if: always()
+        continue-on-error: true
+        env:
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: |
+          rm -f /tmp/private_archive.json
+          git fetch -q origin main && git show FETCH_HEAD:tools/archivewatch.py > /tmp/archivewatch.py
+          python3 /tmp/archivewatch.py /tmp/private_archive.json
       - name: Check and repair
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
