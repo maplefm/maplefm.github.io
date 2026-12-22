@@ -201,9 +201,9 @@
   // [short note, longer sentence, is a warning]. Known single, known stack, or a count that wasn't read.
   // Setup items (ids 3,000,000 to 3,999,999: chairs, furniture, crafting stations) hold one per slot, like equipment:
   // our watchers read 90 of their sales Nov 21-Dec 17, all singles. So they never get a count note.
-  function canStack(i) { var id = idOf(i.item); return !i.equip && id >= 2000000 && !(id >= 3000000 && id < 4000000); }
+  function saleStacks(i) { var id = idOf(i.item); return !i.equip && id >= 2000000 && !(id >= 3000000 && id < 4000000); }
   function saleCount(i, x) {
-    if (!x || !canStack(i)) return null;
+    if (!x || !saleStacks(i)) return null;
     var q = x.q || 1;
     if (countUnread(x)) return maybeStack(i, x) ? ["count not read · may be a stack", "The count of this sale wasn't read, and its price is 2x or more the usual: it may be several sold together.", 1]
       : ["count not read", "The count of this sale wasn't read: the price is most likely for one, but that isn't confirmed.", 1];
@@ -211,7 +211,7 @@
     return ["1 sold", "A single item was read with this sale.", 0];
   }
   function maybeStack(i, x) {
-    return !!x && countUnread(x) && i.typ >= 100 && canStack(i) && !AMMO[subKind(i.item)] && x.u >= 2 * i.typ;
+    return !!x && countUnread(x) && i.typ >= 100 && saleStacks(i) && !AMMO[subKind(i.item)] && x.u >= 2 * i.typ;
   }
   function priceV2(it, now, sellerLast, itemLast) {
     var H = 36e5, DAYms = 24 * H, back = {};
@@ -5674,7 +5674,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var whole = !(x.n > 1) && x.q > 1 && x.q < 50;
     var p = el("div", "p"); p.appendChild(money(whole ? x.p : x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
     // a count the feed didn't send is not shown as 1 (owner, v06 section 5): say it wasn't read, as the Where column does
-    var unread = !(x.n > 1) && countUnread(x) && canStack(i);
+    var unread = !(x.n > 1) && countUnread(x) && saleStacks(i);
     var lq = el("span", "lq" + (unread ? " lqn" : "") + (buy ? "" : " lqs"), unread ? null : whole ? "1 stack" : fmt(x.n > 1 ? 1 : x.q || 1)); if (unread) lq.appendChild(el("small", "unk", "not read")); li.appendChild(lq);
     var shop = el("div", "lshop"), nb = sellerEl(x); shop.appendChild(nb);
     if (x.sh) shop.appendChild(el("small", "lsh", "“" + x.sh + "”"));

@@ -14,11 +14,18 @@ const done = () => { console.log(`\n${checks - fails.length}/${checks} passed`);
 const a = src.indexOf("var AMMO = {"), b = src.indexOf("function priceV2(");
 ok(a > 0 && b > a, "board.js has the card's Last sold rules (newestSale, maybeStack)");
 if (!(a > 0 && b > a)) done();
+// every rule this test runs is declared once in the whole file: a second function with the same name later in board.js
+// wins (hoisting), and the test, which cuts the rules out by text, would never see it (Dec 22 2026: a second canStack(name,
+// cat) at line 1236 replaced the card's, so equipment cards said "count not read")
+for (const f of ["saleStacks", "saleCount", "maybeStack", "newestSale", "countUnread"]) {
+  const n = (src.match(new RegExp("function " + f + "\\(", "g")) || []).length;
+  ok(n === 1, "function " + f + " is declared exactly once in board.js", n);
+}
 const card = src.slice(src.indexOf("var lastS = "), src.indexOf("var lastS = ") + 1200);
 ok(/var lastS = newestSale\(i\);/.test(card), "the card's Last sold is the newest sale");
 ok(/maybeStack\(i, lastS\)/.test(card) && /var lnote = saleCount\(i, lastS\);/.test(card) && /if \(lnote\) hs\.lastChild\.insertBefore\(el\("small", "hnote" \+ \(lnote\[2\] \? "" : " hinfo"\), lnote\[0\]\)/.test(card), "the card writes what is known of the count under its label, visible without hover");
 const row = src.slice(src.indexOf("function listRow("), src.indexOf("function listRow(") + 2000);
-ok(/var unread = !\(x\.n > 1\) && countUnread\(x\) && canStack\(i\);/.test(row) && /if \(unread\) lq\.appendChild\(el\("small", "unk", "not read"\)\)/.test(row) && /"lq" \+ \(unread \? " lqn" : ""\)/.test(row) && /\.lq\.lqn::before \{ content: "count "; \}/.test(css) && /\.lq\.lqs::after \{ content: " sold"; \}/.test(css), "sales and listing tables say a count was not read instead of showing 1");
+ok(/var unread = !\(x\.n > 1\) && countUnread\(x\) && saleStacks\(i\);/.test(row) && /if \(unread\) lq\.appendChild\(el\("small", "unk", "not read"\)\)/.test(row) && /"lq" \+ \(unread \? " lqn" : ""\)/.test(row) && /\.lq\.lqn::before \{ content: "count "; \}/.test(css) && /\.lq\.lqs::after \{ content: " sold"; \}/.test(css), "sales and listing tables say a count was not read instead of showing 1");
 ok(/lsk \? "lsk" : null/.test(card), "a possible stack gets its own class (styled, testable)");
 ok(/if \(!lsk && \(lastS\.q \|\| 1\) > 1/.test(card) && /short\(lastS\.u\) \+ " each"/.test(card), "a sale whose count was read shows the price each");
 ok(!/lastSold\(/.test(src), "nothing swaps the newest sale for an older one (no lastSold skip)");
