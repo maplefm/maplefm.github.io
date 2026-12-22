@@ -70,7 +70,7 @@ export function alertEmbeds(wd, prev) {
   }
   const fixed = (wd.repairs || []).filter((r) => r && r.ok).map((r) => r.what);
   const fresh = now.filter((n) => !was.includes(n)), order = fresh.concat(now.filter((n) => was.includes(n)));
-  const steps = [], what = order.map((n) => { const p = plain(n), d = detailOf(wd, n); p[2].forEach((s) => { if (!steps.includes(s)) steps.push(s); }); return "**" + p[0] + ".** " + p[1] + (d ? "\nThe check says: " + d.slice(0, 200) : ""); });
+  const steps = [], what = order.map((n) => { const p = plain(n), d = detailOf(wd, n); p[2].forEach((s) => { if (!steps.includes(s)) steps.push(s); }); return (order.length > 1 || news === "still" ? "**" + p[0] + ".** " : "") + p[1] + (d ? (p[1] ? "\n" : "") + "The check says: " + d.slice(0, 200) : ""); });
   const title = news === "still" ? "⏰ Not fixed yet: " + (now.length === 1 ? low(plain(now[0])[0]) : now.length + " problems")
     : "⚠️ " + (fresh.length === 1 ? plain(fresh[0])[0] : fresh.length + " things broke at once");
   return [{ title, color: 0xe5484d,
@@ -85,9 +85,9 @@ const versus = (a, b, what) => (b == null || !b ? "" : a === b ? "same as " + wh
 // d: { day, last: "Sun", y, p, w (site days), sy, sp (scanning days or null), traffic (trafficStats of the day or null),
 //      urgent, later: ["name: detail"], stat, scanners: [..], drops: [..], unread, held: {text, loud}, fixed: [..] }
 export function morningReport(d) {
-  const needs = [], know = [];
+  const needs = [], small = [], know = [];
   (d.urgent || []).forEach((n) => needs.push(plain(n)[0] + ". It's still broken this morning."));
-  (d.later || []).forEach((x) => needs.push(x));
+  (d.later || []).forEach((x) => small.push(x));
   if (/6 off base/i.test(d.stat || "")) needs.push("The stat check found unscrolled equipment reading far off its base. The details are in the admin page.");
   if (d.held && d.held.loud) needs.push("Turned-away partner scans: " + d.held.text);
   (d.drops || []).forEach((x) => know.push(x));
@@ -110,9 +110,10 @@ export function morningReport(d) {
     .map(([what, a, b]) => num(a) + " " + what + (b == null ? "" : " (" + num(b) + ")")).join(" · ");
   f.push({ name: "What they did" + (d.p ? ", day before in brackets" : ""), value: did });
   if (d.sy) f.push({ name: "Scanning", value: num(d.sy.shops) + " shops read" + (d.sp && d.sp.shops ? " (" + versus(d.sy.shops, d.sp.shops, "the day before") + ")" : "") + " · " + num(d.sy.watchers) + " scanners · " + d.sy.pct + "% of the busy spots read each hour" });
-  return { title: needs.length ? "Good morning. " + (needs.length === 1 ? "One thing needs you." : needs.length + " things need you.") : "Good morning. Nothing needs you.",
+  const parts = [["Needs you", needs], ["When you have time", small], ["Worth knowing", know]].filter((x) => x[1].length);
+  return { title: "Good morning. " + (needs.length ? (needs.length === 1 ? "One thing needs you." : needs.length + " things need you.") : small.length ? "Nothing urgent." : "Nothing needs you."),
     color: needs.length ? 0xe67e22 : 0x2ecc71,
-    description: ((needs.length ? "**Needs you**\n" + list(needs, 5) : "") + (know.length ? (needs.length ? "\n\n" : "") + "**Worth knowing**\n" + list(know, 5) : "")) || "All steady.",
+    description: parts.map((x) => "**" + x[0] + "**\n" + list(x[1], 5)).join("\n\n") || "All steady.",
     fields: f.map((x) => ({ name: x.name, value: x.value.slice(0, 1024) })), footer: { text: "Yesterday, Eastern time. All the numbers are in the admin page." } };
 }
 
@@ -122,7 +123,7 @@ export function morningReport(d) {
 export const PERKS = [
   ["Suuushi", [["Suuushi role and name color in the Club FM Discord", "role"], ["Your name on the supporters wall at maplefm.gg", "site"], ["A supporter heart next to your name on the ranks board, if you scan", "ign"]]],
   ["curryishott", [["curryishott role and name color in the Club FM Discord", "role"], ["A vote on every new custom server emoji", "you"]]],
-  ["Tiger", [["Tiger role and name color in the Club FM Discord", "role"], ["Mega Deals while your membership runs: underpriced listings the moment they're caught, on maplefm.gg and in #mega-deals", "mega"], ["One custom server emoji of your choosing", "you"], ["Your name in the nightly market close once a month", "names"]]],
+  ["Tiger", [["Tiger role and name color in the Club FM Discord", "role"], ["Mega Deals while your membership runs: underpriced listings the moment they're caught, in #mega-deals and on maplefm.gg when you sign in with Discord", "mega"], ["One custom server emoji of your choosing", "you"], ["Your name in the nightly market close once a month", "names"]]],
   ["FangBlade", [["FangBlade role, shown at the top of the member list", "role"], ["A server sticker of your character", "you"], ["A shoutout in #announcements", "none"]]],
   ["Beta Tester", [["Beta Tester role, at the very top of the member list", "role"], ["A gold card at the top of the supporters wall at maplefm.gg", "site"], ["Your character's picture on that card", "none"], ["Mega Deals for good once your support reaches $100 in total", "mega"]]],
 ];
@@ -147,8 +148,8 @@ export function thanksText(ti, mega, on, got) {
     + (mega ? "\n\n" + (got.mega ? "🔔 **Your support passed $100, so Mega Deals is yours for good.** " + deals : "🔔 **Your support passed $100, so Mega Deals is yours for good.** Discord wouldn't add the role just now. Maya has been told and will turn it on.") : "") + "\n\nSee you in the FM.\nMaya";
   const p = perksOf(ti, on, got), n = (a) => a.map((x, i) => (i + 1) + ". " + x).join("\n");
   return "Thank you so much for joining the **" + PERKS[ti][0] + " tier**. It keeps the FM Watchers scanning, and it honestly means a lot.\n\n"
-    + (p.now.length ? "**On now**\n" + n(p.now) + "\n\n" : "") + (got.mega ? "🔔 Mega Deals is unlocked. " + deals + "\n\n" : "")
-    + (p.soon.length ? "**Still to do**\n" + n(p.soon) + "\n\n" : "")
+    + (p.now.length ? "**On now**\n" + n(p.now) + "\n\n" : "")
+    + (p.soon.length ? "**Coming up**\n" + n(p.soon) + "\n\n" : "")
     + (ti >= 2 ? "Reply here or DM Maya with the emoji you want added" + (ti >= 3 ? " and a picture of your character for the sticker" : "") + ".\n\n" : "") + "Thanks again, see you in the FM.\nMaya";
 }
 // the owner's copy: what really happened, then what is theirs to do. dm: sendKept's answer

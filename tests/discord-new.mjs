@@ -68,10 +68,12 @@ ok("searches, sources, most viewed and what people did are there, and it's short
 ok("nothing wrong: it says so first", /Nothing needs you/.test(rep.title));
 ok("a broken check comes first and is counted", /One thing needs you/.test(M.morningReport({ day: "2026-12-22", last: "Tue", y: day, urgent: ["Fresh prices"], later: [], fixed: [] }).title));
 
+ok("a small check is never called something that needs the owner", ((x) => /Nothing urgent/.test(x.title) && /When you have time/.test(x.description) && !/Needs you/.test(x.description))(M.morningReport({ day: "2026-12-22", last: "Tue", y: day, urgent: [], later: ["Scanner health: x"], fixed: [] })));
+
 // ---------------------------------------------------------------- the supporter thank-you
 const yes = { role: true, mega: true, ign: true, failed: [] }, no = { role: false, mega: false, ign: false, failed: ["Tiger", "Mega Deals"] };
-let tx = M.thanksText(2, true, {}, no); ok("roles Discord refused aren't called on", !/roles are on now/i.test(tx) && !/Mega Deals is unlocked/.test(tx) && tx.indexOf("Tiger role") > tx.indexOf("Still to do"), tx);
-tx = M.thanksText(2, true, {}, yes); ok("roles Discord gave are", tx.indexOf("Tiger role") < tx.indexOf("Still to do") && /Mega Deals is unlocked/.test(tx), tx);
+let tx = M.thanksText(2, true, {}, no); ok("roles Discord refused aren't called on", !/roles are on now/i.test(tx) && tx.indexOf("Mega Deals") > tx.indexOf("Coming up") && tx.indexOf("Tiger role") > tx.indexOf("Coming up"), tx);
+tx = M.thanksText(2, true, {}, yes); ok("roles Discord gave are", tx.indexOf("Tiger role") < tx.indexOf("Coming up") && (tx.match(/Mega Deals/g) || []).length === 1 && tx.indexOf("Mega Deals") < tx.indexOf("Coming up"), tx);
 ok("a perk nothing delivers is never promised to someone new", !/market close|announcements/.test(M.thanksText(4, true, {}, yes)), M.thanksText(4, true, {}, yes));
 ok("but the owner is told it may be owed", /Not built yet/.test(M.ownerLines(3, {}, yes, "sent").join("\n")) && /announcements/.test(M.ownerLines(3, {}, yes, "sent").join("\n")));
 for (const [how, want] of [["sent", /reached them/], ["waiting", /hasn't reached/], ["closed", /couldn't be delivered/], ["unclear", /didn't confirm/], ["refused", /didn't reach/]]) ok("the owner reads the truth: " + how, want.test(M.ownerLines(0, {}, yes, how)[0]) && (how === "sent" || !/^The thank-you reached/.test(M.ownerLines(0, {}, yes, how)[0])));

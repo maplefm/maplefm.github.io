@@ -58,13 +58,13 @@ def movers(board, sales, day):
     return [x for x in out if x[0] > 0][:3], [x for x in out if x[0] < 0][:3]
 
 
-def spotlight(board, seen):
-    """the price of the day: a well-traded item with a real price story, not one of the last 21"""
+def spotlight(board, seen, skip=()):
+    """the price of the day: a well-traded item with a real price story, not one of the last 21, nor one the post already names"""
     def week(r):
         d = [x for x in (r.get("daily") or []) if x and x[1]]
         return d[-1][1] / d[max(0, len(d) - 8)][1] - 1 if len(d) >= 5 else 0
     pool = [(r, week(r)) for r in board.values() if r.get("kind") == "sale" and not r.get("equip") and (r.get("salesN") or 0) >= 15
-            and (r.get("typ") or 0) >= 20000 and D.firm(r) and r["item"] not in seen[-21:]]
+            and (r.get("typ") or 0) >= 20000 and D.firm(r) and r["item"] not in seen[-21:] and r["item"] not in skip]
     pool = [x for x in pool if abs(x[1]) <= MAX_MOVE]
     return max(pool, key=lambda x: (x[0].get("salesN") or 0) ** 0.5 * (1 + abs(x[1])), default=None)
 
@@ -114,7 +114,7 @@ def run(data_dir, summary_path, state_path, report_path=None, now=None):
     end = int(datetime.datetime.combine(day + datetime.timedelta(days=1), datetime.time(0), D.ET).timestamp())   # 23 or 25 hours on a clock change
     sales = days_sales(data_dir, start, end)
     if not sales or not board: return "no sales"
-    spot = spotlight(board, st.get("seen") or [])
+    spot = spotlight(board, st.get("seen") or [], {it["item"] for side in movers(board, sales, day) for _, it, _, _ in side})
     month = str(day)[:7]
     thanks = D.kofi_names() if messages.on("kofi_names") and not D.WORLD and st.get("thanked") != month else []
     emb = build(day, board, sales, D.top_sales(data_dir, board, start, end, 5, "close"), rep, spot, thanks)
