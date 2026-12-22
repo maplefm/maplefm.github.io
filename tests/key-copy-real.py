@@ -39,6 +39,8 @@ F = [("a wrong key is sealed", J, "if (!(await sampleOpens(key, { name: e.key, b
      ("only the oldest copy is tried", J, "[days.at(-1), days[0]]", "[days[0]]"),
      ("only the newest copy is tried", J, "[days.at(-1), days[0]]", "[days.at(-1)]"),
      ("the throwaway lock is stored too", J, "f.locks = f.locks.filter((l) => l.to === to); if (f.locks.length !== 1)", "if (!f.locks.length)"),
+     ("the throwaway lock is not taken out", J, "f.locks = f.locks.filter((l) => l.to === to); ", ""),
+     ("requests may be passed on to another address", J, '{ ...o, redirect: "error", ', "{ ...o, "),
      ("the stored file is not read back", J, "if (!back || !same(back, body))", "if (false)"),
      ("error text is passed on", J, 'new Stop(what + " failed")', "new Stop(what + e.message)"),
      ("the key is logged", J, 'log("sealed to the recovery key', 'log(key + "sealed to the recovery key'),

@@ -46,7 +46,9 @@ const rig = (o = {}) => { const mk = (m) => ({ m, puts: 0, async get(k) { return
   const files = []; for (const dir of ["sightings", "streams"]) { const ix = {}; for (const day of [N, "2026-12-10", old]) { const k = (o.keys || {})[dir + (day === N ? " new" : day === old ? " old" : "")] || o.stored || KEY; files.push([at(dir, day), stored(k, ...L[dir], day, "head\nrow 1\n")]); ix[day] = { key: at(dir, day), sha1: "x", bytes: 1 }; } files.push([`archive/${dir}/index.json`, te.encode(JSON.stringify(ix))]); }
   const store = mk(new Map(files)), archive = mk(new Map()), logs = []; if (o.gone) store.m.delete(at("sightings", N));
   return { store, archive, logs, go: () => run({ key: "key" in o ? o.key : KEY, pub: owner.pub, store, archive, now: 1798000000000, log: (x) => logs.push(x) }) }; };
-let r = rig(); const before = new Map([...r.store.m].map(([k, v]) => [k, Buffer.from(v).toString("hex")])), res = await r.go(), at = "archive/keys/" + res.name;
+let r = rig(); const before = new Map([...r.store.m].map(([k, v]) => [k, Buffer.from(v).toString("hex")])), res = await r.go().catch((e) => ({ err: e.message }));
+ok("the job seals and stores", !res.err, res.err); if (res.err) process.exit(1);
+const at = "archive/keys/" + res.name;
 ok("it stores one new file in both places, the same bytes", r.store.puts === 1 && r.archive.puts === 1 && Buffer.compare(r.store.m.get(at), r.archive.m.get("keys/" + res.name)) === 0);
 ok("nothing that was there changed", [...before].every(([k, v]) => Buffer.from(r.store.m.get(k)).toString("hex") === v) && r.store.m.size === before.size + 1);
 const kept = JSON.parse(td.decode(r.store.m.get(at))); ok("the stored file opens with the owner's recovery key", (await openSealed(kept, owner.key)) === KEY);
@@ -79,7 +81,7 @@ calls.length = 0; await repo("t", net([[200, {}], [201, {}]])).put("keys/b.json"
   const dir = mkdtempSync(join(tmpdir(), "kj-")), N = "2026-12-20", ix = {}, files = {}, TOKENS = ["made-up-pull-token-123", "made-up-archive-token-456"];
   for (const [d, m, l] of [["sightings", "CFMS1", "clubfm-sightings-v1"], ["streams", "CFMT1", "clubfm-stream-sightings-v1"]]) { ix[d] = {}; for (const day of [D, N]) { const k = `archive/${d}/${day}.v1-0123456789.jsonl.gz.enc`; ix[d][day] = { key: k, sha1: "x" }; files[k] = Buffer.from(stored(KEY, m, l, day, "a\n")).toString("base64"); } files[`archive/${d}/index.json`] = Buffer.from(JSON.stringify(ix[d])).toString("base64"); }
   writeFileSync(join(dir, "net.mjs"), `import { readFileSync, writeFileSync } from "node:fs"; const F = JSON.parse(readFileSync(process.env.FAKE + "/files.json")), sent = [], gh = {}; let ref = false;
-globalThis.fetch = async (u, o = {}) => { const m = o.method || "GET", b = o.body === undefined ? null : typeof o.body === "string" ? o.body : Buffer.from(o.body).toString("utf8"); sent.push([m, u, b]); writeFileSync(process.env.FAKE + "/sent.json", JSON.stringify(sent)); const R = (s, x) => new Response(x === undefined ? null : x, { status: s });
+globalThis.fetch = async (u, o = {}) => { const m = o.method || "GET", b = o.body === undefined ? null : typeof o.body === "string" ? o.body : Buffer.from(o.body).toString("utf8"); if (o.redirect !== "error") throw new Error("may be sent on"); sent.push([m, u, b]); writeFileSync(process.env.FAKE + "/sent.json", JSON.stringify(sent)); const R = (s, x) => new Response(x === undefined ? null : x, { status: s });
   if (process.env.BREAK) throw new Error("broken " + process.env.INBOX_KEY);
   if (u.startsWith("https://api.maplefm.gg/store/")) { const k = u.slice(29); if (m === "PUT") { F[k] = Buffer.from(o.body).toString("base64"); return R(200, "{}"); } return F[k] ? R(200, Buffer.from(F[k], "base64")) : R(404); }
   const p = u.replace("https://api.github.com/repos/maplefm/clubfm-archive/", ""); if (p === "git/ref/heads/key-copy") return ref ? R(200, "{}") : R(404);
@@ -90,7 +92,9 @@ globalThis.fetch = async (u, o = {}) => { const m = o.method || "GET", b = o.bod
   const j = start(), out = j.stdout + j.stderr, sent = JSON.parse(readFileSync(join(dir, "sent.json"), "utf8")), clean = (t) => hides(t, KEY) && !TOKENS.some((x) => t.includes(x));
   ok("the whole program runs, and ends well", j.status === 0 && /^done\. /m.test(out) && (out.match(/opens the stored/g) || []).length === 4 && (out.match(/stored and read back/g) || []).length === 2, out);
   ok("nothing it prints holds a key, a token or a held-back line", clean(out) && !out.includes("held back"), "(not shown)");
+  ok("no address may pass its request on to another (made-up network refuses otherwise)", sent.length >= 10, sent.length);
   ok("nothing it sends holds the key: addresses, bodies and all", hides(JSON.stringify(sent), KEY) && !TOKENS.some((x) => JSON.stringify(sent).includes(x)));
+  const got = [sent.find((x) => x[0] === "PUT")[2], JSON.parse(sent.find((x) => x[1].endsWith("git/trees"))[2]).tree[0].content]; ok("both places got the same file, with one lock: the owner's", got[0] === got[1] && JSON.parse(got[0]).locks.map((l) => l.to).join() === "5cd6d0b51ae5780a");
   ok("it writes one new file in each place and nothing else", sent.filter((x) => x[0] !== "GET").map((x) => x[0] + " " + x[1].replace(/inbox-key.*/, "")).join() === "PUT https://api.maplefm.gg/store/archive/keys/," + ["trees", "commits", "refs"].map((x) => "POST https://api.github.com/repos/maplefm/clubfm-archive/git/" + x).join());
   const w = start({ BREAK: "1" }), wo = w.stdout + w.stderr; ok("a network error that carries the key in its message: only fixed words", w.status === 1 && wo.trim() === "stopped: opening a stored scan copy failed", wo.length);
   rmSync(dir, { recursive: true, force: true });

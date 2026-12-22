@@ -54,12 +54,12 @@ export async function run({ key, pub, store, archive, now, log }) {
 }
 
 export const bucket = (token, f = fetch) => ({
-  async get(k) { const r = await f(API + k.split("/").map(encodeURIComponent).join("/"), { headers: { Authorization: "Bearer " + token, "User-Agent": "clubfm-key-copy" } }); if (r.status === 404) return null; if (!r.ok) throw new Error("get"); return new Uint8Array(await r.arrayBuffer()); },
-  async put(k, u) { const r = await f(API + k.split("/").map(encodeURIComponent).join("/"), { method: "PUT", body: u, headers: { Authorization: "Bearer " + token, "User-Agent": "clubfm-key-copy", "X-Sha1": createHash("sha1").update(u).digest("hex"), "Content-Length": String(u.length), "Content-Type": "application/octet-stream" } }); if (!r.ok) throw new Error("put"); },
+  async get(k) { const r = await f(API + k.split("/").map(encodeURIComponent).join("/"), { redirect: "error", headers: { Authorization: "Bearer " + token, "User-Agent": "clubfm-key-copy" } }); if (r.status === 404) return null; if (!r.ok) throw new Error("get"); return new Uint8Array(await r.arrayBuffer()); },
+  async put(k, u) { const r = await f(API + k.split("/").map(encodeURIComponent).join("/"), { redirect: "error", method: "PUT", body: u, headers: { Authorization: "Bearer " + token, "User-Agent": "clubfm-key-copy", "X-Sha1": createHash("sha1").update(u).digest("hex"), "Content-Length": String(u.length), "Content-Type": "application/octet-stream" } }); if (!r.ok) throw new Error("put"); },
 });
 // the archive through GitHub's own file API, on a branch of its own: the pump's branch is never touched
 export const repo = (token, f = fetch) => {
-  const call = async (path, o = {}) => { const r = await f(GH + path, { ...o, headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "User-Agent": "clubfm-key-copy", ...(o.headers || {}) } }); if (r.status === 404) return null; if (!r.ok) throw new Error("github"); return r; };
+  const call = async (path, o = {}) => { const r = await f(GH + path, { ...o, redirect: "error", headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "User-Agent": "clubfm-key-copy", ...(o.headers || {}) } }); if (r.status === 404) return null; if (!r.ok) throw new Error("github"); return r; };
   const post = async (path, body, method = "POST") => { const r = await call(path, { method, body: JSON.stringify(body) }); if (!r) throw new Error("github"); return r.json(); };
   return {
     async get(p) { const r = await call("contents/" + p + "?ref=" + BRANCH, { headers: { Accept: "application/vnd.github.raw" } }); return r && new Uint8Array(await r.arrayBuffer()); },
