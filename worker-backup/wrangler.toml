@@ -1,0 +1,27 @@
+# The accounts backup Worker. No route, no workers.dev address, no preview address: nothing on the internet can call it.
+# The three values marked FILL are copied from the live site server's settings on the day it is first deployed (not
+# secrets, but nothing here should guess them). Cloudflare refuses the deploy while any still says FILL.
+name = "clubfm-backup"
+main = "src/index.js"
+compatibility_date = "2026-08-06"
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["41 * * * *"]          # hourly: a copy every 6 hours, otherwise a check of the stored ones
+
+[observability]
+enabled = true                  # its log lines hold counts and fixed words only
+
+[[kv_namespaces]]
+binding = "ACCOUNTS"
+id = "51bbedbc9e234b7481f7692af6945abd"
+
+[[d1_databases]]
+binding = "INBOX_DB"
+database_name = "FILL"
+database_id = "FILL"
+
+[[r2_buckets]]
+binding = "DATA"
+bucket_name = "FILL"

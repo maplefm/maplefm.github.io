@@ -613,6 +613,7 @@
       else { D0[tk] = dec(D0[tk]); yield; }
     }
     var d = D0; d.L = L; d.byName = {}; d.list.forEach(function (i) { d.byName[i.item] = i; if (i.bestL && !i.bestAt) i.bestAt = j.at;   /* a board built before Dec 15 2026 carries no pick clock: its own build time stands in */ if (!i.bestL && Array.isArray(i.buy) && i.buy.length) heldPick(i, j.at); if (Array.isArray(i.rolls)) i.rolls = i.rolls.filter(function (r) { return r && r.l; }); if (i._lad && typeof i._lad === "object" && Array.isArray(i.sales)) i._lad.at = (i.buy || []).length + "|" + i.sales.length + "|snap"; }); d.snap = true; d.snapAt = j.at;
+    applyMarks(d);
     return d;
   }
   function snapDecode(j) { var g = snapDecodeGen(j), r; do { r = g.next(); } while (!r.done); return r.value; }
@@ -1170,12 +1171,12 @@
     // moment on the network) tries its icon once more instead of showing a crop from someone's screen
     function cap() {
       if (list.length) { if (!again) { again = true; k = 0; setTimeout(function () { im.src = list[0] + (list[0].indexOf("?") < 0 ? "?r=1" : ""); }, 2500); } else im.remove(); return; }
-      if (triedCap) { im.remove(); return; } triedCap = true; capturedAsync(name).then(function (src) { if (src) { im.className = "cap"; im.src = src; } else im.remove(); });
+      if (triedCap) { im.remove(); return; } triedCap = true; capturedAsync(name).then(function (src) { if (src) { im.classList.add("cap"); im.src = src; } else im.remove(); });
     }
     // Stage 5 (Dec 15 2026): a crop cut from a shop window is marked, so it can be drawn as a full tile. It is a
     // screenshot of the game's item slot (slot background, sometimes a sliver of the window's edge), not a clean
     // sprite, and it looked clipped sitting small inside the icon box. Seven new patch items had only a crop.
-    function put(src) { if (src === ICONS[name] && typeof src === "string") im.className = "cap"; im.src = src; }
+    function put(src) { if (src === ICONS[name] && typeof src === "string") im.classList.add("cap"); im.src = src; }
     im.onerror = function () { k++; if (k < list.length) put(list[k]); else cap(); };
     if (list.length) put(list[0]); else cap();
     return true;
@@ -1817,8 +1818,7 @@
         // gone only after a later visit with the item missing for over an hour: watchers re-send an unchanged listing
         // once an hour, so a visit sooner than that can't tell a listing that left from one that wasn't re-sent yet
         x.st = !x.chat && lastShop - lastItem > 65 * 6e4 ? "gone" : now - x.t < 2 * H ? "up" : "old";   // over 2 hours unseen: dimmed, may be gone
-        var gv = GONE.items[soldKey(x)]; x.sold = gv && gv[1] > x.t ? gv[0] : 0;
-        if (x.sold >= GONE.need || (MYSOLD[soldKey(x)] || 0) > x.t) x.st = "sold";
+        markOne(x);
       });
       // Mega Deals first: a listing that could be a deal stays off the public board for its first 10 minutes, so Club and
       // Mega Deals holders see it first. Then it goes public.
@@ -2350,8 +2350,10 @@
       if (navigator.sendBeacon) navigator.sendBeacon(u, new Blob([d], { type: "text/plain" })); else fetch(u, { method: "POST", body: d, keepalive: true, mode: "no-cors" });
     } catch (e) {}
   }
-  // Sold buttons: anyone can mark a listing in Where to buy as sold. Enough players (the Worker says how many) and it
-  // drops out of Cheapest now, deals and alerts until a scan sees it again. Your own mark hides it for you at once.
+  // Sold buttons: anyone can report a listing in Where to buy as sold. It is a report, never a sale: it adds nothing to
+  // sales, typical prices or the price history. Your own report takes the listing out of your Cheapest now at once; for
+  // everyone else it takes several players (the Worker says how many). A scan that sees the listing again after the
+  // report brings it back.
   var HOLD = 10 * 6e4, HELD = Infinity;   // when the next held-back deal goes public
   // One decision, for the Mega Deals list and for the hold (Dec 22 2026). A deal on an equip is judged against the price
   // of that copy's own line (dealLine), anything else against the item's price. The hold used to look at the item's
@@ -2395,23 +2397,73 @@
   var GONE = { need: 2, items: {} }, GONE_AT = 0, MYSOLD = {};
   try { MYSOLD = JSON.parse(localStorage.getItem("fm-sold") || "{}"); } catch (e) {}
   function soldKey(x) { return (String(x.s) + "|" + x.i + "|" + x.u).toLowerCase(); }
+  // your own mark is per copy: a shop with three identical listings has three (l.oc counts them), and marking one sold
+  // leaves the other two up. The first copy keeps the plain key, so marks saved before Dec 22 2026 still count.
+  function myKey(x) { return soldKey(x) + (x.oc > 0 ? "|" + x.oc : ""); }
+  function mySold(x) { return (MYSOLD[myKey(x)] || 0) > x.t; }
+  // st is what the scans say (up, old, gone); a report on top of it makes it "sold". The scans' own word is kept in st0
+  // meanwhile, so taking the report away, or a later scan of the same listing, puts it back.
+  function markOne(x) {
+    var scan = x.st !== "sold" ? x.st : x.st0 || (Date.now() - x.t < 2 * H ? "up" : "old");
+    var gv = GONE.items[soldKey(x)]; x.sold = gv && gv[1] > x.t ? gv[0] : 0;
+    if (!x.chat && scan !== "gone" && (x.sold >= GONE.need || mySold(x))) { x.st = "sold"; x.st0 = scan; }
+    else { x.st = scan; if (x.st0) x.st0 = undefined; }
+  }
+  // The server's board is never rebuilt in the page, so reports have to be put on its listings here: when the board
+  // lands, when the list of reports changes, and when you make one. Only items a report names are touched. Before Dec 22
+  // 2026 nothing did this: a listing you marked kept "Likely still up" and stayed Cheapest now.
+  function applyMarks(d) {
+    if (!d || !d.list || d.preview) return;
+    if (!d._lc) { var lc = {}; d.list.forEach(function (i) { lc[String(i.item).toLowerCase()] = i; }); Object.defineProperty(d, "_lc", { value: lc }); }
+    var hit = {}, add = function (k) { var i = d._lc[k.split("|")[1]]; if (i) hit[i.item] = i; };
+    Object.keys(GONE.items).forEach(add); Object.keys(MYSOLD).forEach(add);
+    Object.keys(d._mk || {}).forEach(function (n) { if (d.byName[n]) hit[n] = d.byName[n]; });
+    Object.defineProperty(d, "_mk", { value: hit, configurable: true });
+    Object.keys(hit).forEach(function (n) {
+      var i = hit[n], was = "", is = ""; if (!Array.isArray(i.buy)) return;
+      i.buy.forEach(function (x) { was += x.st + ","; markOne(x); is += x.st + ","; });
+      if (was !== is) repick(i, Date.now());
+    });
+  }
+  // Cheapest now, its deal and the prices by stat, worked out again after a listing's status changed
+  function repick(i, now) {
+    var p = cheapestNow(i, now); i.bestAt = now;
+    if (p !== i.bestL) {
+      i.bestL = p; i.best = p ? p.u : 0;
+      if (!i.equip) { var solid = i.basis === "24h" || i.basis === "3d"; i.deal = solid && p && i.typ ? 1 - p.u / i.typ : -1; }
+    }
+    if (i.equip && Array.isArray(i.rd)) {   // an equip's deals are its own listings: a sold one is not a deal
+      if (!i._rd0) Object.defineProperty(i, "_rd0", { value: i.rd, configurable: true });
+      i.rd = i._rd0.filter(function (r) { return !r.l || r.l.st !== "sold"; }); i.deal = i.rd.length ? i.rd[0].off : -1;
+    }
+    i._cb = undefined; i._lad = null;
+  }
   function loadGone(force) {
     if (!force && Date.now() - GONE_AT < 60e3) return; GONE_AT = Date.now();
     fetch(ACCT + "/public/gone").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.items) return; var sig = JSON.stringify(j); if (sig === JSON.stringify(GONE)) return;
-      GONE = j; if (D) { DIRTY = true; render(); }
+      GONE = j; if (D) { applyMarks(D); DIRTY = true; render(); }
     }).catch(function () {});
+  }
+  function saveSold() {
+    var keep = {}; Object.keys(MYSOLD).forEach(function (q) { if (Date.now() - MYSOLD[q] < 2 * DAY) keep[q] = MYSOLD[q]; }); MYSOLD = keep;
+    try { localStorage.setItem("fm-sold", JSON.stringify(keep)); } catch (er) {}
   }
   function soldBtn(x, mine) {
     var b = el("button", "soldbtn" + (mine ? " on" : ""), mine ? "✓ Sold" : "Sold?"); b.type = "button";
     b.title = mine ? "You marked this sold. It comes back if a scan sees it again." : "Went to buy it and it's gone? Mark it sold. Once " + GONE.need + " players do, it drops off the list until a scan sees it again.";
     b.setAttribute("aria-label", mine ? "You marked this listing sold" : "Mark " + x.s + "'s listing as sold");
     b.addEventListener("click", function (e) {
-      e.stopPropagation(); if (mine) return;
-      var k = soldKey(x); MYSOLD[k] = Date.now();
-      try { var keep = {}; Object.keys(MYSOLD).forEach(function (q) { if (Date.now() - MYSOLD[q] < 2 * DAY) keep[q] = MYSOLD[q]; }); MYSOLD = keep; localStorage.setItem("fm-sold", JSON.stringify(keep)); } catch (er) {}
-      b.disabled = true; b.textContent = "✓ Sold";
-      fetch(ACCT + "/gone", { method: "POST", body: JSON.stringify({ k: k }) }).then(function (r) { return r.json(); }).catch(function () { return null; }).then(function () { loadGone(true); DIRTY = true; render(); });
+      e.stopPropagation(); if (mine || b.disabled) return;
+      b.disabled = true; b.setAttribute("aria-busy", "true");
+      // sold only once the server has taken the report: a failed one leaves the listing as it was, and the button works again
+      var stop = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (stop) stop.abort(); }, 12000);
+      fetch(ACCT + "/gone", { method: "POST", body: JSON.stringify({ k: soldKey(x) }), signal: stop ? stop.signal : undefined }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return !!(j && j.ok); }, function () { return false; }).then(function (ok) {
+        clearTimeout(to);
+        if (!ok) { b.disabled = false; b.removeAttribute("aria-busy"); b.title = "That didn't go through. Try again."; b.setAttribute("aria-label", "Not marked: that didn't go through. Try again, " + x.s + "'s listing"); return; }
+        MYSOLD[myKey(x)] = Math.max(Date.now(), x.t + 1);   // a computer whose clock runs behind the scans still counts
+        saveSold(); applyMarks(D); loadGone(true); DIRTY = true; render();
+      });
     });
     return b;
   }
@@ -3065,13 +3117,14 @@
     var each = d.p, s = String(d.s || "").toLowerCase();
     var hits = (i.buy || []).filter(function (x) { return String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - each) < 1; });
     if (hits.length) {
-      if (hits.some(function (x) { return x.st === "sold"; })) return ["Sold", "mg-sold"];
+      if (hits.some(function (x) { return x.st === "sold" && x.sold >= GONE.need; })) return ["Sold", "mg-sold"];
       if (hits.every(function (x) { return x.st === "gone"; })) return ["Gone", "mg-gone"];
       // still listed: up if a scanner saw it in the last hour, else when it was last seen (never before the post itself)
       var last = Math.max(d.t * 1000, Math.max.apply(null, hits.map(function (x) { return x.t || 0; })));
       return Date.now() - last < 36e5 ? ["Still up", "mg-up"] : ["Last seen " + ago(last), "mg-gone"];
     }
-    var sold = (i.sales || []).some(function (x) { return String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - each) < 1; });
+    // a sale from before the deal was posted is another copy's
+    var sold = (i.sales || []).some(function (x) { return (x.t || 0) > d.t * 1000 - 6e5 && String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - each) < 1; });
     return sold ? ["Sold", "mg-sold"] : ["Not seen since", "mg-gone"];
   }
   function renderMega(fromLoad) {
@@ -3085,7 +3138,7 @@
       var tr = el("tr"); tr.tabIndex = 0; tr.dataset.item = d.item;
       // the roll in the board's words ("1 of 5 slots used, 0 passed" reads as "slots used, no gain", like the posts)
       var rl = String(d.roll || "").replace(/\b\d+ of \d+ slots used, 0 passed\b/g, "slots used, no gain").replace(/^clean, base stats$/, "clean");
-      var it = el("td", "it"), ic = iconImg(d.item); if (ic) { ic.className = "mg-ic"; it.appendChild(ic); }
+      var it = el("td", "it"), ic = iconImg(d.item); if (ic) { ic.classList.add("mg-ic"); it.appendChild(ic); }
       var nm = el("span", "mg-nm"); nm.appendChild(el("b", null, showName(d.item) + ((d.q || 1) > 1 ? " ×" + fmt(d.q) : ""))); if (rl) nm.appendChild(el("small", "mg-roll", " " + rl)); it.appendChild(nm); tr.appendChild(it);
       tr.appendChild(el("td", "n", MF(d.p) + ((d.q || 1) > 1 ? " ea" : "")));
       tr.appendChild(el("td", "n up", "+" + M(d.flip)));
@@ -3994,7 +4047,7 @@
   function buyList(i, S) {
     var seenS = {};
     // one listing per shop, and it is that shop's cheapest: sorted here so that holds whatever order the list is in
-    return (i.buy || []).slice().sort(function (a, b) { return a.u - b.u || b.t - a.t; }).filter(function (x) { if (S && !S.set.has(x)) return false; if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold" && !((MYSOLD[soldKey(x)] || 0) > x.t)) return false; if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
+    return (i.buy || []).slice().sort(function (a, b) { return a.u - b.u || b.t - a.t; }).filter(function (x) { if (S && !S.set.has(x)) return false; if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold") return mySold(x); if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
   }
   function saleList(i, S) {
     var sOnce = {};
@@ -4006,7 +4059,7 @@
     (i.buy || []).concat(i.sales || []).forEach(function (l) { var q = l.q || 1; if (l.n > 1 || l.b) return; (by[q] || (by[q] = { q: q, all: [] })).all.push(l); });
     var sizes = Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (q) {
       var g = by[q], set = { set: new Set(g.all) };
-      g.asks = buyList(i, set).filter(function (l) { return !l.chat; }); g.sold = saleList(i, set); return g;
+      g.asks = buyList(i, set).filter(function (l) { return !l.chat && l.st !== "sold"; }); g.sold = saleList(i, set); return g;
     }).filter(function (g) { return g.asks.length + g.sold.length >= 2; });
     if (sizes.length < 2 || !sizes.some(function (g) { return g.q > 1; })) return null;
     sizes.forEach(function (g) { g.id = "q|" + g.q; g.label = g.q === 1 ? "One at a time" : "Stack of " + fmt(g.q); });
@@ -5423,7 +5476,9 @@
   // one row: Price, Stock, Shop (seller, shop title, roll tags), Where (the map pin), Seen, and Sold? on listings
   function listRow(i, x, mode, LD) {
     var buy = mode === "buy";
-    var li = el("div", "li" + (buy && (x.st === "gone" || x.st === "sold") ? " gone" : buy && x.st === "old" ? " stale" : ""));
+    // a listing only you reported keeps the look the scans give it: how it should look is the owner's design choice (Dec 22 2026)
+    var st = x.st === "sold" && x.sold < GONE.need ? x.st0 : x.st;
+    var li = el("div", "li" + (buy && (st === "gone" || st === "sold") ? " gone" : buy && st === "old" ? " stale" : ""));
     // a small stack (crates in 11s) sells whole: its price leads, with the price each under it (owner, Nov 30 2026)
     var whole = !(x.n > 1) && x.q > 1 && x.q < 50;
     var p = el("div", "p"); p.appendChild(money(whole ? x.p : x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
@@ -5441,11 +5496,11 @@
     if (x.stream) { var tv = streamLink(x); tv.textContent = "📺"; tv.classList.add("tv"); tv.title = "Seen on " + x.who + "'s stream. " + tv.title; tv.setAttribute("aria-label", tv.title); sn.appendChild(document.createTextNode(" ")); sn.appendChild(tv); }
     li.appendChild(sn);
     if (buy) {
-      var act = el("div", "lact"), mine = (MYSOLD[soldKey(x)] || 0) > x.t;
+      var act = el("div", "lact"), mine = mySold(x);
       if (x.st !== "gone" && !x.chat) act.appendChild(soldBtn(x, mine));
       li.appendChild(act);
-      var sttx = x.st === "sold" ? (mine && x.sold < GONE.need ? "You marked this sold" : "Marked sold by " + x.sold + (x.sold === 1 ? " player" : " players")) : x.st === "gone" ? "Not seen on the shop's later visit" : (x.st === "up" ? "Likely still up" : "") + (x.sold ? (x.st === "up" ? " · " : "") + x.sold + " said sold" : "");
-      if (sttx) shop.appendChild(el("span", "stt " + (x.st === "sold" ? "gone" : x.st), sttx));
+      var sttx = st === "sold" ? "Marked sold by " + x.sold + (x.sold === 1 ? " player" : " players") : st === "gone" ? "Not seen on the shop's later visit" : (st === "up" ? "Likely still up" : "") + (x.sold ? (st === "up" ? " · " : "") + x.sold + " said sold" : "");
+      if (sttx) shop.appendChild(el("span", "stt " + (st === "sold" ? "gone" : st), sttx));
     }
     if (x.spot) shop.appendChild(el("span", "stt gone", "Spot holder"));
     tipAttach(li, x, i.item);   // hover (or tap) for the item as the game shows it
@@ -5674,7 +5729,8 @@
     var sales = saleList(i, SSEL);
     var soldView = state.list === "sales";
     var wt = el("div", "wtb"), tabs = el("div", "ltabs"); tabs.setAttribute("role", "tablist");
-    [["buy", "Where to buy", buyRows.length], ["sales", "Recent sales", sales.length]].forEach(function (t) {
+    var upN = buyRows.filter(function (x) { return x.st !== "sold"; }).length;   // the count is of listings you can still buy
+    [["buy", "Where to buy", upN], ["sales", "Recent sales", sales.length]].forEach(function (t) {
       var on = (t[0] === "sales") === soldView, b = el("button", "ltab" + (on ? " on" : "")); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", on);
       b.appendChild(el("b", null, t[1])); b.appendChild(el("small", null, t[2] ? fmt(t[2]) : "none"));
       b.addEventListener("click", function () { if (on) return; state.list = t[0]; renderItem(); });
@@ -5687,7 +5743,7 @@
     ip.appendChild(listHead("buy"));
     var ls = el("div", "list lbuy");
     if (soldView) { ip.lastChild.hidden = true; ls.hidden = true; }
-    var cheapest = buyRows.filter(function (x) { return !x.chat; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
+    var cheapest = buyRows.filter(function (x) { return !x.chat && x.st !== "sold"; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
     // the highlighted row is the one the headline shows, when it is in the list (Stage 5); an equip priced clean keeps its own
     if (!cleanTyp(i) && cheap && buyRows.indexOf(cheap) >= 0) cheapest = cheap;
     buyRows.slice(0, 40).forEach(function (x) { var r0 = listRow(i, x, "buy", LD); if (x === cheapest) r0.classList.add("cheap"); linkMark(i, x, r0, false); ls.appendChild(r0); });
@@ -7880,7 +7936,7 @@
         var k = freshKey(r.s, name, u, set ? 1 : qty);
         // already on the board: the same seller, item, price and bundle seen in the last day is the same listing, now seen again
         var same = null; (i.buy || i.asks).some(function (x) { if (!x.chat && freshKey(x.s, x.i, x.u, x.q) === k && Math.abs(x.t - t) < DAY) { same = x; return true; } return false; });
-        if (same) { if (t > same.t) { same.t = t; if (same.st !== "sold") same.st = "up"; touched.push(i); } return; }   // seen in the shop again: still up
+        if (same) { if (t > same.t) { same.t = t; same.st = "up"; markOne(same); touched.push(i); } return; }   // seen in the shop again: still up, also after a report older than this scan
         if (FRESH_KEYS[k]) return;
         var room = fixRoom(r.r) || "";
         var l = { i: name, raw: r.i, tl: cn.tl, s: r.s, p: r.p, q: set ? 1 : qty, u: u, n: set ? qty : 0, so: false, b: false, r: room, c: r.c || 0, t: t, tx: !!r.t, chat: false, ns: false,
