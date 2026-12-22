@@ -506,6 +506,12 @@ jobs:
       - name: "Report only: every independently found defect (Cycles 4-7) still has its test, and the test still runs"
         continue-on-error: true
         run: python3 tests/regressions/check-defects.py tests/regressions/defects.json .
+      # Owner, Dec 22 2026 (section 15): no redesign may lose a function by accident. New, so report only like the checks above.
+      - name: "Report only: every action in tests/feature-list.json is still on the site, visitor and Club member, phone and computer"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/feature-list.cjs
       # Cycle 7 Stage C (PR 969, equipment card). New, so report only like the checks above (owner's H10/M14 rule).
       - name: "Report only: equipment card on the recorded pack, both worlds, desktop, tablet, phone"
         continue-on-error: true
