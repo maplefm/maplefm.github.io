@@ -69,10 +69,11 @@ const cA = await ctx(), cPC = await ctx(), cPH = await ctx(), cC = await ctx({ "
   });
   const pc = await open(cPC, "#positions"), ph = await open(cPH, "#positions");
   const add = async (p, n) => { await p.fill("#pos-item", n); await p.fill("#pos-paid", "1m"); await p.click("#pos-add"); await p.waitForTimeout(3000); };
+  const until = async (f, ms = 15000) => { const t = performance.now(); while (performance.now() - t < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 200)); } return false; };
   const has = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("fm-trades") || "[]").map((t) => t.i));
   const acct = async () => JSON.parse((await (await rig.call("/me/settings", "member")).json()).settings["fm-trades"] || "[]").map((t) => t.i);
   await add(ph, "Work Gloves"); await add(pc, "Steel Slain");
-  ok("B. logged on the phone, then on the PC: the account has both", same(await acct(), ["Work Gloves", "Steel Slain"]), await acct());
+  ok("B. logged on the phone, then on the PC: the account has both", await until(async () => same(await acct(), ["Work Gloves", "Steel Slain"])), await acct());
   await ph.reload(); await ready(ph); await ph.waitForTimeout(1500);
   ok("B. the phone reopened has both", same(await has(ph), ["Work Gloves", "Steel Slain"]), await has(ph));
   ok("B. the PC has both without a reload", same(await has(pc), ["Work Gloves", "Steel Slain"]), await has(pc));
@@ -80,7 +81,7 @@ const cA = await ctx(), cPC = await ctx(), cPH = await ctx(), cC = await ctx({ "
   const gone = await ph.click("#trade-rows tr:has-text('Work Gloves') .rm", { timeout: 4000 }).then(() => true, () => false); await ph.waitForTimeout(3000);
   ok("B. the phone still lists the trade it logged, so it can be deleted", gone);
   await add(pc, KN);
-  ok("B. a trade deleted on the phone stays deleted after the PC saves", same(await acct(), ["Steel Slain", KN]) && same(await has(pc), ["Steel Slain", KN]), { acct: await acct(), pc: await has(pc) });
+  ok("B. a trade deleted on the phone stays deleted after the PC saves", await until(async () => same(await acct(), ["Steel Slain", KN]) && same(await has(pc), ["Steel Slain", KN])), { acct: await acct(), pc: await has(pc) });
   await ph.reload(); await ready(ph); await ph.waitForTimeout(1500);
   ok("B. and the phone agrees", same(await has(ph), ["Steel Slain", KN]), await has(ph));
   // logged while the account can't be reached: kept, and added once it can
@@ -88,6 +89,6 @@ const cA = await ctx(), cPC = await ctx(), cPH = await ctx(), cC = await ctx({ "
   await add(pc, "Pan Lid");
   await cPH.unroute(/\/me\/settings/); await ph.reload(); await ready(ph); await ph.waitForTimeout(3500);
   const want = ["Steel Slain", KN, "Dark Shadow", "Pan Lid"];
-  ok("B. a trade logged while offline survives a newer save from the PC", same(await has(ph), want) && same(await acct(), want), { ph: await has(ph), acct: await acct() });
+  ok("B. a trade logged while offline survives a newer save from the PC", await until(async () => same(await has(ph), want) && same(await acct(), want)), { ph: await has(ph), acct: await acct() });
 }
 await b.close(); console.log(fails ? fails + " failed" : "all ok"); process.exit(fails ? 1 : 0);

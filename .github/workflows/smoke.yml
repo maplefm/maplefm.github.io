@@ -401,6 +401,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node --experimental-sqlite tests/my-items-data.mjs
+      - name: Saved things reach the account, or the page says they did not (failed saves, overlapping edits, two tabs, two people)
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/settings-save.mjs
       - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
         # owner approved B1 Dec 22 2026: what it promises, on the real board and the recorded market
         env:

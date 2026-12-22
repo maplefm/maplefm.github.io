@@ -525,5 +525,45 @@
   "test_on_main": true,
   "pr": null,
   "status": "guarded on main"
+ },
+ {
+  "id": "C8-SAVE-LISTS",
+  "cycle": 8,
+  "description": "The sell list and watch list were kept whole: on two devices the one that saved last replaced the other device's whole list.",
+  "where": "assets/board.js takeNewer()",
+  "test": "tests/settings-save.mjs",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
+ },
+ {
+  "id": "C8-SAVE-TABS",
+  "cycle": 8,
+  "description": "Two tabs of one browser: a save in the second tab dropped the trade just logged in the first, and then removed it from the account too.",
+  "where": "assets/board.js followLists()",
+  "test": "tests/settings-save.mjs",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
+ },
+ {
+  "id": "C8-SAVE-PEOPLE",
+  "cycle": 8,
+  "description": "Someone else signing in on the same browser had the last person's lists shown to them and saved over their account.",
+  "where": "assets/board.js otherAccount()",
+  "test": "tests/settings-save.mjs",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
+ },
+ {
+  "id": "C8-SAVE-FALSE",
+  "cycle": 8,
+  "description": "A save the account refused or never got still read \"settings saved\" in the account menu, and was not tried again.",
+  "where": "assets/board.js syncPush()",
+  "test": "tests/settings-save.mjs",
+  "test_on_main": true,
+  "pr": null,
+  "status": "guarded on main"
  }
 ]
