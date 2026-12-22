@@ -8,7 +8,7 @@
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function btn(c, x, f) { var b = el("button", c, x); b.type = "button"; b.addEventListener("click", f); return b; }
   var PHONE = matchMedia("(max-width: 999px), (orientation: landscape) and (max-height: 600px) and (max-width: 1100px)");
-  var D = function () { return window.fmD && fmD(); }, q = $("q"), rows = $("rows"), NB = "\u00a0";
+  var D = function () { return window.fmD && fmD(); }, q = $("q"), firstRows = $("rows"), rows = firstRows.parentNode, NB = "\u00a0";
   function ago(t) { var m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 1 ? "just" + NB + "now" : m < 60 ? m + NB + "min" + NB + "ago" : m < 1440 ? Math.round(m / 60) + NB + "h" + NB + "ago" : Math.round(m / 1440) + NB + "d" + NB + "ago"; }
   function place(l) { return ((l.c ? "Ch " + l.c : "") + (l.r ? (l.c ? " · " : "") + String(l.r).replace(/^FM/, "FM ") : "")).replace(/ /g, NB); }
   // "Gloves Attack Scroll 60%": the rate is a small tag beside the name, as in the list
@@ -157,5 +157,5 @@
   function old() { var o = $("oldline"), t = +$("livepill").dataset.last || 0, d = D(), late = t && d && d.list.length && Date.now() - t > 18e5; if (o.hidden !== !late) { o.hidden = !late; drawDeals(true); } if (late) o.textContent = "Prices may be out of date. Last scan " + ago(t) + "."; }
   drawDeals(); setInterval(tick, 100); setInterval(function () { if (!document.hidden) { drawDeals(); old(); } }, 30000); setTimeout(old, 4000); addEventListener("resize", function () { words(); drawDeals(); }); words();
   // no prices after ten seconds: say so, and offer the one thing that helps
-  setTimeout(function () { var e = $("empty"); if (rows.children.length || !e) return; document.body.classList.add("noprices"); new MutationObserver(function (m, o) { if (rows.children.length) { o.disconnect(); document.body.classList.remove("noprices"); } }).observe(rows, { childList: true }); e.hidden = false; e.textContent = ""; e.appendChild(el("strong", null, "Prices aren't loading right now")); e.appendChild(document.createTextNode("Your connection or our price server may be down. This page keeps trying. ")); e.appendChild(btn("cta", "Try again", function () { location.reload(); })); }, 10000);
+  setTimeout(function () { var e = $("empty"); if (firstRows.children.length || !e) return; document.body.classList.add("noprices"); new MutationObserver(function (m, o) { if (firstRows.children.length) { o.disconnect(); document.body.classList.remove("noprices"); } }).observe(firstRows, { childList: true }); e.hidden = false; e.textContent = ""; e.appendChild(el("strong", null, "Prices aren't loading right now")); e.appendChild(document.createTextNode("Your connection or our price server may be down. This page keeps trying. ")); e.appendChild(btn("cta", "Try again", function () { location.reload(); })); }, 10000);
 })();

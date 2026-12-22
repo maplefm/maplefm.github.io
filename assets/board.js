@@ -1194,7 +1194,8 @@
   // cause of the choppy board). Loading a row's icon with the row puts them all in one burst before the reader gets there.
   function iconBox(name, cls, eager) {
     var b = el("span", "itc" + (cls ? " " + cls : ""));
-    var im = new Image(); im.alt = ""; im.decoding = "async"; if (!eager) im.loading = "lazy"; loadIcon(im, name); b.appendChild(im);
+    var im = new Image(); im.alt = ""; im.decoding = "async"; if (!eager) im.loading = "lazy"; im.addEventListener("load", function () { if (im.classList.contains("cap")) b.classList.add("capb"); });   // only a crop needs the box to cut it off
+    loadIcon(im, name); b.appendChild(im);
     return b;
   }
   function iconImg(name) { var im = new Image(); im.alt = ""; return loadIcon(im, name) ? im : null; }
@@ -2582,18 +2583,32 @@ function holdNote(seen, post, bits, t, open, rec) {
   // -> "ok", "no" (refused), "wait" (too many), "lost" (no answer: it may or may not have arrived; sending again is safe)
   function sendGone(x, n, undo) {
     var stop = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (stop) stop.abort(); }, 12000);
-    return fetch(ACCT + "/gone", { method: "POST", body: JSON.stringify(undo ? { k: soldKey(x), n: n, undo: true } : { k: soldKey(x), n: n }), signal: stop ? stop.signal : undefined }).then(function (r) { return r.status === 429 ? "wait" : r.ok ? r.json().then(function (j) { return j && j.ok ? "ok" : "no"; }) : "no"; }).catch(function () { return "lost"; }).then(function (z) { clearTimeout(to); return z; });
+    return fetch(ACCT + "/gone", { method: "POST", body: JSON.stringify(undo ? { k: soldKey(x), n: n, undo: true } : { k: soldKey(x), n: n }), keepalive: true, signal: stop ? stop.signal : undefined }).then(function (r) { return r.status === 429 ? "wait" : r.ok ? r.json().then(function (j) { return j && j.ok ? "ok" : "no"; }) : "no"; }).catch(function () { return "lost"; }).then(function (z) { clearTimeout(to); return z; });
   }
+  // A press waits a few seconds before it is sent, so an Undo in that time really is one: nothing has left the page
+  // (Dec 22 2026). It waits longer while someone is on the Undo button, and goes at once when the page is left or another
+  // listing is reported. The listing stays on the list until the server has the report, as before
+  var PRESSED = null, HOLDMS = window.FM_HOLD == null ? 5000 : +window.FM_HOLD;
   function reportSold(x) {
-    var q = myKey(x); if (mySold(x) || REPS[q] === "busy") return;
-    REPS[q] = "busy"; redrawItem();
+    var q = myKey(x); if (mySold(x) || REPS[q] === "busy" || REPS[q] === "hold") return;
+    if (PRESSED) PRESSED.go();
+    var retry = REPS[q] === "bad", t0 = Date.now(), me = { go: function () { if (PRESSED !== me) return; PRESSED = null; clearTimeout(me.t); sendSold(x); } };
+    if (retry || !HOLDMS) return sendSold(x);   // a retry was meant
+    PRESSED = me; REPS[q] = "hold"; redrawItem();
+    dock(x.i, "Reporting it sold…", "Undo", function () { if (PRESSED !== me) return; PRESSED = null; clearTimeout(me.t); delete REPS[q]; redrawItem(); dock(x.i, "Not reported. Nothing was sent."); });
+    var wait = function () { var d = $("sbar"); if (d && Date.now() - t0 < 20000 && (d.matches(":hover") || d.contains(document.activeElement))) me.t = setTimeout(wait, 1000); else me.go(); }; me.t = setTimeout(wait, HOLDMS);
+  }
+  window.addEventListener("pagehide", function () { if (PRESSED) PRESSED.go(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden && PRESSED) PRESSED.go(); });
+  function sendSold(x) {
+    var q = myKey(x); REPS[q] = "busy"; redrawItem(); if (!PRESSED) dock();
     sendGone(x, myCount(x) + 1).then(function (z) {
       var i = D.byName[x.i], was = i && i.best;
-      if (z !== "ok") { REPS[q] = "bad"; redrawItem(); dock(x.i, z === "wait" ? "Too many reports at once. Try again in a few minutes." : z === "lost" ? "No answer from the server. Still on your list." : "Not reported. The listing is unchanged.", z === "wait" ? "" : "Retry", function () { reportSold(x); }, true); return; }
+      if (z !== "ok") { REPS[q] = "bad"; redrawItem(); if (!PRESSED) dock(x.i, z === "wait" ? "Too many reports at once. Try again in a few minutes." : z === "lost" ? "No answer from the server. Still on your list." : "Not reported. The listing is unchanged.", z === "wait" ? "" : "Retry", function () { reportSold(x); }, true); return; }
       delete REPS[q]; MYSOLD[q] = Math.max(Date.now(), x.t + 1);   // a computer whose clock runs behind the scans still counts
       saveSold(); applyMarks(D); loadGone(true); DIRTY = true; render(); i = D.byName[x.i];
       var same = i ? (i.buy || []).filter(function (y) { return y !== x && soldKey(y) === soldKey(x) && y.st !== "sold" && y.st !== "gone"; }).length : 0;
-      dock(x.i, "Reported sold." + (same ? " This shop has " + same + " more at this price." : i && !cleanTyp(i) && i.best && i.best !== was ? " Cheapest is now " + short(i.best) + "." : ""), "Undo", function () { undoSold(x); });
+      if (!PRESSED) dock(x.i, "Reported sold." + (same ? " This shop has " + same + " more at this price." : i && !cleanTyp(i) && i.best && i.best !== was ? " Cheapest is now " + short(i.best) + "." : ""), "Undo", function () { undoSold(x); });
     });
   }
   // back on your list at once; the server is told too, and only a server that can take a report back (v2) is said to have
@@ -2622,9 +2637,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     return w;
   }
   function soldBtn(x) {
-    var z = REPS[myKey(x)], b = el("button", "soldbtn" + (z === "bad" ? " bad" : ""), z === "busy" ? "Sending…" : z === "bad" ? "Retry" : "Report sold"); b.type = "button";
-    b.title = "Went to buy it and it's gone? Report it sold. It leaves your list, and everyone's once " + GONE.need + " players say so."; b.disabled = z === "busy"; if (b.disabled) b.setAttribute("aria-busy", "true");
-    b.setAttribute("aria-label", (z === "bad" ? "Retry: report " + x.s + "'s listing sold, the last try did not arrive" : z === "busy" ? "Sending… " + x.s + "'s listing" : "Report sold: " + x.s + "'s listing"));
+    var z = REPS[myKey(x)], b = el("button", "soldbtn" + (z === "bad" ? " bad" : ""), z === "busy" ? "Sending…" : z === "hold" ? "Reporting…" : z === "bad" ? "Retry" : "Report sold"); b.type = "button";
+    b.title = "Went to buy it and it's gone? Report it sold. It leaves your list, and everyone's once " + GONE.need + " players say so."; b.disabled = z === "busy" || z === "hold"; if (b.disabled) b.setAttribute("aria-busy", "true");
+    b.setAttribute("aria-label", (z === "bad" ? "Retry: report " + x.s + "'s listing sold, the last try did not arrive" : z === "busy" || z === "hold" ? "Reporting " + x.s + "'s listing" : "Report sold: " + x.s + "'s listing"));
     b.addEventListener("click", function (e) { e.stopPropagation(); reportSold(x); });
     return b;
   }
@@ -2882,7 +2897,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (k === "chg" || k === "trend") { var ax = x === -9, bx = y === -9; if (ax !== bx) return ax ? 1 : -1; }   // rows with no data sit last either way
       return dir * (x - y) || b.n - a.n || a.item.localeCompare(b.item);
     });
-    var tb = $("rows"); tb.textContent = "";
+    var tb = $("rows"), tbl = tb.parentNode; tb.textContent = ""; tbl.querySelectorAll(".rowg").forEach(function (g) { g.remove(); });
     if (priceIO) priceIO.disconnect();
     var upto = Math.max(PAGE, keepRows);
     function row(i) {
@@ -2916,33 +2931,38 @@ function holdNote(seen, post, bits, t, open, rec) {
     var gen = tb.__gen = (tb.__gen || 0) + 1;
     function addRows(a, b, chunked, made) {
       if (tb.__gen !== gen) return; b = Math.min(b, shown.length);
-      var frag = made || document.createDocumentFragment(), n = a + frag.childNodes.length, n0 = n, t0 = performance.now(), old = tb.querySelector(".more-row"), ms = old && old.getBoundingClientRect().top < innerHeight ? 30 : 3;
+      var frag = made || document.createDocumentFragment(), n = a + frag.childNodes.length, n0 = n, t0 = performance.now(), old = tbl.querySelector(".more-row"), ms = old && old.getBoundingClientRect().top < innerHeight ? 30 : 3;
       while (n < b && (!chunked || n < n0 + 1 || performance.now() - t0 < ms)) frag.appendChild(row(shown[n++]));
       if (n < b) { requestAnimationFrame(function () { addRows(a, b, true, frag); }); return; }
-      var first = frag.firstChild; if (old) old.remove(); tb.appendChild(frag);
+      var first = frag.firstChild; if (old) old.remove();
+      // Each 80 rows are a group of their own (the first is #rows, the others tbody.rowg after it): scrolling redraws the
+      // list every few hundred pixels, and a browser can skip a whole group that didn't change, but not single rows of one
+      // long group (Dec 22 2026: 4 to 9% slow frames on a slowed phone, about 1% in groups)
+      var last = tb; while (frag.firstChild) {
+        if (a) { last = el("tbody", "rowg"); tbl.appendChild(last); }
+        for (var z = 0; z < PAGE && frag.firstChild; z++) last.appendChild(frag.firstChild);
+        a += PAGE;
+      }
+      // the next prices start where the button was: some browsers keep what is under the list in place instead, 80 rows on
+      if (tb.__at != null && first) { var gap = first.getBoundingClientRect().top - tb.__at; if (Math.abs(gap) > 1) window.scrollBy(0, gap); } tb.__at = null;
       if (tb.__next) { tb.__next = false; if (first) first.focus({ preventScroll: true }); }   // the button is gone: a keyboard goes on from the first new row
       if (b < shown.length) {
-        var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show more prices"); mb.type = "button"; td.colSpan = 7; td.appendChild(mb); more.appendChild(td); tb.appendChild(more);
+        var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show more prices"); mb.type = "button"; td.colSpan = 7; td.appendChild(mb); more.appendChild(td); last.appendChild(more);
         var on = false, go = function () {
           if (!more.isConnected || on) return; on = true; if (priceIO) priceIO.disconnect();
           if (more.getBoundingClientRect().top < innerHeight) { mb.disabled = true; mb.textContent = "Loading more…"; }   // only where it can be read: a new word in the table is a new layout of the table, and scrolling showed it
           addRows(b, b + PAGE, true);
         };
-        mb.addEventListener("click", function () { tb.__next = document.activeElement === mb; go(); });
-        if ("IntersectionObserver" in window) {
-          // the table box only scrolls on its own on wide screens; on phones the page scrolls, so the screen is the
-          // root (with the box as root every row loaded at once, 1,000+ rows with charts, and phones stuttered)
-          var tbx = tb.closest(".tbox"), ownScroll = tbx && getComputedStyle(tbx).maxHeight !== "none";
-          // Whoever is reading what is under the list (popular items, the day's numbers) is left there: rows that come by
-          // themselves would push it away. The button, or scrolling back up a little, brings more
-          if (ownScroll) mb.tabIndex = -1;   // more rows come as the arrow keys near the end; a Tab stop here only moved away as it was reached
-          var foot = function () { return !ownScroll && more.getBoundingClientRect().top < innerHeight / 2; };
-          priceIO = new IntersectionObserver(function (es) {
-            if (!es.some(function (e) { return e.isIntersecting; })) return; if (!foot()) return go();
-            var up = function () { if (more.isConnected && !on && foot()) return; removeEventListener("scroll", up); go(); }; addEventListener("scroll", up, { passive: true });
-          }, { root: ownScroll ? tbx : null, rootMargin: "0px 0px 2400px" });   // a batch takes up to 80 frames on a slow phone, so it starts well ahead
+        mb.addEventListener("click", function () { tb.__next = document.activeElement === mb; if (!ownScroll) tb.__at = more.getBoundingClientRect().top; go(); });
+        // On a computer the list scrolls in its own box and goes on by itself. Where the page scrolls (phones, tablets) only
+        // the button brings more: rows that came by themselves pushed the popular items, Scanner Ranks and the footer away
+        // for as long as anyone scrolled, about 100 screens (Dec 22 2026)
+        var tbx = tb.closest(".tbox"), ownScroll = tbx && (getComputedStyle(tbx).maxHeight !== "none" || tbx.scrollHeight > tbx.clientHeight + 1);
+        if (ownScroll && "IntersectionObserver" in window) {
+          mb.tabIndex = -1;   // more rows come as the arrow keys near the end; a Tab stop here only moved away as it was reached
+          priceIO = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) go(); }, { root: tbx, rootMargin: "0px 0px 2400px" });
           priceIO.observe(more);
-        } else addRows(b, shown.length);
+        }
       }
     }
     addRows(0, upto); if (tb.firstChild && tb.firstChild.dataset.item) tb.firstChild.tabIndex = 0;
@@ -3355,8 +3375,30 @@ function holdNote(seen, post, bits, t, open, rec) {
     return { id: "m" + d.t + "|" + d.s + "|" + d.item + "|" + d.p, item: d.item, name: showName(d.item), p: d.p, typ: typ, q: d.q || 1, t: d.t * 1000, seen: n.seen, st: n.st, eq: eq, x: eq ? x : null, sure: sure(l),
       roll: eq ? String(d.roll || "").replace(/\b(\d+) of (\d+) slots used\b/g, function (m, u, z) { return z - u + (z - u === 1 ? " slot left" : " slots left"); }) : "", s: l ? sname(l) : d.s, c: px.c, r: px.r, px: px, l: l };
   }
+  // Why a deal gets no profit estimate, or "" when its resale price stands up (Dec 22 2026). The estimate itself is
+  // unchanged, 5% under typical; what other sellers are doing right now has to back it. Without another shop open at or above
+  // this price, or 3 other sellers' sales in the last day, nothing fresh does. And when the cheapest such shop, or the
+  // price a quarter of those sellers took or less, is over 10% under the estimate, a resale would have to beat it. An equip is
+  // compared only with copies on its own line. Tested by thread 07: dev-cycle-8/07/12-WITHHOLD-ONLY.md
+  var RSALLOW = 0.1, RSMEMO = null;
+  function resaleNo(r) {
+    if (r.ask) return "The price rests on asking prices, not sales, so there is no profit estimate.";
+    var at = Math.floor(Date.now() / 6e4), k = r.id + "|" + r.typ; if (!RSMEMO || RSMEMO.d !== D || RSMEMO.at !== at) RSMEMO = { d: D, at: at, v: {} };
+    return RSMEMO.v[k] != null ? RSMEMO.v[k] : (RSMEMO.v[k] = resaleWhy(r));
+  }
+  function resaleWhy(r) {
+    var few = "Too few other shops and sales in the last day to estimate a resale.", i = D && D.byName[r.item], now = Date.now(), l = r.l; if (!i || D.preview) return few;
+    var me = String((l || r.px || {}).s || "").toLowerCase(), eq = !!i.equip, line = eq && l && l.x ? rollKey(i.item, l, slotsUsed(i.item, l)) : "", by = {}, ask = Infinity; if (eq && !line) return few;
+    var other = function (x) { return !x.chat && x.u > 0 && String(x.s || "").toLowerCase() !== me && (!eq || !!x.x && rollKey(i.item, x, slotsUsed(i.item, x)) === line); };
+    (i.buy || []).forEach(function (x) { if (x.u >= r.p && x.u < ask && x.st !== "gone" && x.st !== "sold" && now - x.t <= 2 * H && other(x)) ask = x.u; });
+    (i.sales || []).forEach(function (x) { if (now - x.t <= DAY && other(x)) { var w = String(x.s || "").toLowerCase(); (by[w] = by[w] || []).push(x.u); } });
+    // one vote per seller, however many they sold
+    var v = Object.keys(by).map(function (w) { return quant(by[w].sort(function (a, b) { return a - b; }), .5); }).sort(function (a, b) { return a - b; }), low = v.length >= 3 ? v[Math.round((v.length - 1) / 4)] : Infinity, back = r.typ * 0.95 * (1 - RSALLOW);
+    if (ask === Infinity && low === Infinity) return few;
+    return ask * 0.99 < back ? "Another shop is asking " + M(ask).replace(/[\ue000\ue001]/g, "") + ", well under typical, so there is no profit estimate." : low < back ? "Recent sales are well under typical, so there is no profit estimate." : "";
+  }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "5ad9fbd6", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "5bc3d74b", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -3368,7 +3410,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         // kept in one place because it is being tested against real sales
         // (thread 07 supplies the tested method, how sure it is and how long a sale takes: {cut, conf, speed, rank}). A price
         // that rests on asking prices alone is no reliable valuation, so those deals show no profit
-        value: function (r) { return r.ask ? null : { cut: 0.05 }; }, fee: function () { return Math.max(0, Math.min(50, +loadLS("fm-fee", 0) || 0)); }, setFee: function (v) { saveLS("fm-fee", v); var f = $("pf-fee"); if (f) f.value = v; },
+        value: function (r) { var no = resaleNo(r); return no ? { no: no } : { cut: 0.05 }; }, fee: function () { return Math.max(0, Math.min(50, +loadLS("fm-fee", 0) || 0)); }, setFee: function (v) { saveLS("fm-fee", v); var f = $("pf-fee"); if (f) f.value = v; },
         roll: rollLoad, clearTools: function () { state.cat = "All"; state.sub = ""; $("freset").click(); },
         count: function (kind, n) { if (state.tab === (kind === "mega" ? "mega" : "deals")) $("count").textContent = n == null ? "" : fmt(n) + (n === 1 ? " deal" : " deals") + " available"; } });
       return DL_ON = window.FMDEALS;
@@ -3397,10 +3439,18 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!host.firstChild) host.appendChild(el("p", "note dl-wait", "Loading deals…"));
     dlLoad().then(function (L2) { if (L2) L2.render(kind, host, rows(), opt); else { host.textContent = ""; host.appendChild(el("p", "note dl-wait", "The deals list couldn't load. Reload the page to try again.")); } });
   }
+  // the quick first prices carry no shops and sales, so nothing can back an estimate yet: the lists wait for the full
+  // board instead of showing "No estimate" on every row and reordering a moment later. 10 seconds at most.
+  var DWAIT = 0;
+  function dealsWait() {
+    if (!D || !D.preview || DWAIT < 0) return false;
+    if (!DWAIT) DWAIT = setTimeout(function () { DWAIT = -1; if (state.tab === "deals" || state.tab === "mega") render(); }, 1e4); return true;
+  }
   function renderMega(fromLoad) {
     if (!fromLoad) loadMega();
     $("count").textContent = "";
-    dealsInto($("mega-list"), "mega", function () { return (MEGA || []).map(megaRow); }, { msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
+    var wait = dealsWait(); RSMEMO = null;
+    dealsInto($("mega-list"), "mega", function () { return wait ? [] : (MEGA || []).map(megaRow); }, { msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA && !wait ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
   }
   function bestRows(basel, all) {
     // a gap of a few mesos (arrows at 0.3 each) isn't a deal anyone would cross the market for
@@ -3436,7 +3486,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function renderDeals() {
     var basel = visible(); renderChips(basel); $("count").textContent = "";
-    dealsInto($("deal-list"), "best", function () { return bestRows(visible()); }, { tools: dealTools(true), tags: dealTags(), msg: ["No deals in view", "Nothing for sale under typical in the last day."] });
+    var wait = dealsWait(); RSMEMO = null; dealsInto($("deal-list"), "best", function () { return wait ? [] : bestRows(visible()); }, { tools: dealTools(true), tags: dealTags(), msg: wait ? ["Loading deals\u2026", ""] : ["No deals in view", "Nothing for sale under typical in the last day."] });
     // searching on this tab: say which matching items exist but aren't under typical right now, so none seem missing
     var also = $("deal-also"); also.textContent = ""; also.hidden = true;
     if (boardQ().trim()) {
@@ -4874,7 +4924,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function hideHov() { clearTimeout(hovTimer); hovName = null; hovRow = null; var h = $("hov"); if (h && !h.hidden) h.hidden = true; }   // runs on every scroll: no write when already hidden
   document.addEventListener("mouseover", function (e) {
-    var tr = e.target.closest && e.target.closest("#rows tr[data-item], #deal-rows tr[data-item]:not(.gtipable)");
+    var tr = e.target.closest && e.target.closest("#rows tr[data-item], .rowg tr[data-item], #deal-rows tr[data-item]:not(.gtipable)");
     if (!tr) { if (hovName) hideHov(); return; }
     if (tr === hovRow) return;
     if (document.documentElement.classList.contains("fm-scrolling")) { if (hovName) hideHov(); return; }   // rows passing under a wheel
@@ -6663,12 +6713,24 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (ME_ACCT.club) { var ct = el("span", "clubtag", "Club"); ct.title = "Club role in the Club FM Discord"; sp.appendChild(ct); sp.title = "Signed in as " + ME_ACCT.name + " · Club member. " + (bad ? bad.charAt(0).toUpperCase() + bad.slice(1) + ". " : "") + "Opens your account page."; }
     } else { sp.classList.remove("in"); }
   }
+  // a link to Mega Deals opened by someone without them lands on Best deals and says why, instead of on the price list
+  // without a word. Never how many there are, or anything else about them (Dec 22 2026)
+  function megaNo() {
+    if (!state.wantMega || DEALS_ON) return;
+    state.wantMega = false; if (state.tab !== "prices") return;
+    var n = $("mega-ask"); n.textContent = "";
+    n.appendChild(el("span", null, "Mega Deals are for members. These are the Best deals, open to everyone."));
+    var add = function (t, h) { var a = el("a", null, t); a.href = h; n.appendChild(a); };
+    if (!ME_ACCT) add("Sign in with Discord", ACCT + "/login?back=home"); add("How to get Mega Deals", "/contribute.html#ladder");
+    n.hidden = false; $("tab-deals").click();
+  }
   function acctLoad() {
     fetch(ACCT + "/me", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (m) {
-      if (!m.signedIn) { ME_ACCT = null; acctMenu(); return; }
+      if (!m.signedIn) { ME_ACCT = null; acctMenu(); megaNo(); return; }
       var sw = otherAccount(String(m.account.id)); if (sw) { location.reload(); return; }
       ME_ACCT = m.account; if (sw === null) { SYNC_OFF = true; SYNC_BAD = "not saving, this browser is full"; } acctMenu(); try { digestBtn(); } catch (e) {}
       if (ME_ACCT.club && !DEALS_ON) setClub(true);   // the Club role in the Discord unlocks club features, no key needed
+      megaNo();
       if ((ME_ACCT.watchers || []).length) { try { localStorage.setItem("fm-gatherer", "1"); } catch (e) {} }   // a linked watcher makes you a gatherer on every PC
       if (SYNC_OFF) return;
       return fetch(ACCT + "/me/settings", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (s) {
@@ -6923,7 +6985,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // how many item rows the price table shows now (not the "Loading more" row), so a refresh keeps the reader's place
   // without growing the table by the extra rows each time
-  function shownRows() { var r = $("rows"); return r ? r.querySelectorAll("tr[data-item]").length : 0; }
+  function shownRows() { var r = $("rows"); return r ? r.parentNode.querySelectorAll("tr[data-item]").length : 0; }
   function hasRaw() { return scans.length > base.length; }
   function render(rebuild) {
     if (ENGINE) return;   // the engine only builds; the page draws
@@ -7516,7 +7578,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   try { $("sound").checked = localStorage.getItem("fm-sound") === "1"; } catch (e) {}
   $("scrim").addEventListener("click", function () { closeCard(); });
   // searching again from an open item: start fresh instead of editing the last search
-  function freshQ() { if (cardOpen()) { var q = $("q"); q.select(); setTimeout(function () { if (document.activeElement === q) q.select(); }, 0); } }   // never takes the keyboard back from the card Enter has just moved to
+  // once more after the click has put its caret, unless a key or Enter got there first: selecting again then typed over it
+  function freshQ() { if (cardOpen()) { var q = $("q"), v = q.value; q.select(); setTimeout(function () { if (document.activeElement === q && q.value === v) q.select(); }, 0); } }
   $("q").addEventListener("focus", freshQ); $("q").addEventListener("click", freshQ);
   // close the item panel: on a phone it slides the sheet away; on a wide screen it hides the panel and the price
   // list takes the full width until you pick another item
@@ -8209,7 +8272,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "ae9d9efe", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "92fe6ebb", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {
@@ -8471,7 +8534,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var TINT = {};
   function tint() {
     var names = TINT; TINT = {}; if (!Object.keys(names).length) return;
-    [].filter.call(document.querySelectorAll("#rows > tr[data-item]"), function (tr) {
+    [].filter.call(document.querySelectorAll("#rows > tr[data-item], .rowg > tr[data-item]"), function (tr) {
       if (!names[tr.getAttribute("data-item")]) return false;
       var b = tr.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight;
     }).forEach(function (tr) { tr.classList.add("justin"); });

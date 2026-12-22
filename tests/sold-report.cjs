@@ -17,6 +17,7 @@ const GONE = "https://api.maplefm.gg/public/gone", FAST = "https://api.maplefm.g
 
 async function open(b, item, o = {}) {
   const c = await b.newContext(Object.assign({}, DEV, { serviceWorkers: "block" }));
+  await c.addInitScript((ms) => { if (ms != null) window.FM_HOLD = ms; }, "hold" in o ? o.hold : 0);   // the seconds a press waits before it is sent are left out, except where they are what is tested
   c.reports = 0; c.sent = []; c.gone = o.gone || { need: 3, items: {} }; c.answer = o.answer || ((r) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: '{"ok":true,"n":1}' }));
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { let f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (f.endsWith(path.sep)) f += "index.html"; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: MIME[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
   await FX.use(c, { override: { [GONE]: () => c.gone, [FAST]: (had) => { const j = JSON.parse(had || '{"docs":[]}'); return c.fast ? { at: j.at, docs: [c.fast] } : { at: j.at, docs: [] }; } } });
@@ -133,6 +134,19 @@ const press = async (p, w = 700) => { await p.locator("#sbar button").click(); a
     const p = await open(b, "", {}), name = await p.evaluate(() => { const i = fmD().list.find((i) => i.equip && i.buy && i.buy.filter((x) => x.st === "up" && x.x).length > 3); return i.item; }); await p.evaluate((n) => { location.hash = "item=" + encodeURIComponent(n); }, name); await p.waitForSelector(".eqb1 .b2-rep .soldbtn", { timeout: 30000 }); await p.waitForTimeout(500);
     const cnt = () => p.evaluate(() => [+(/\d+/.exec(document.querySelector(".b2-count").innerText) || [0])[0], Math.round(document.getElementById("side").scrollTop)]); await p.evaluate(() => document.querySelector(".b2-rep .soldbtn").scrollIntoView({ block: "center" })); await p.waitForTimeout(200); const a = await cnt(); await p.locator(".b2-rep .soldbtn").first().click(); await p.waitForTimeout(1000); const z = await cnt(), c = await bar(p);
     ok("an equipment listing can be reported: it leaves, the count drops, the page stays put", z[0] === a[0] - 1 && Math.abs(z[1] - a[1]) < 60 && c && c.b === "Undo" && !c.over, JSON.stringify([name, a, z, c])); await press(p); ok("and Undo brings it back", (await cnt())[0] === a[0]); ok("no script errors on equipment", !p.errs.length, p.errs[0]); await p.context().close();
+  });
+  // 12. a press waits five seconds before it is sent: Undo in that time means nothing was ever sent
+  tasks.push(async () => {
+    const p = await open(b, item, { hold: null }), a = await see(p, item), btn = p.locator(".lbuy .li.cheap .soldbtn").first(); await btn.click(); await p.waitForTimeout(800); const c = await bar(p), w = await btn.evaluate((e) => [e.innerText, e.disabled]), z = await see(p, item);
+    ok("a press says it is being reported, offers Undo, and nothing is sent or taken off yet", c && /^Reporting it sold/.test(c.t) && c.b === "Undo" && !c.over && w[0] === "Reporting…" && w[1] && !p.ctx.reports && z.tab === a.tab && z.best === a.best, JSON.stringify([c, w, p.ctx.reports]));
+    await press(p); const d = await bar(p); await p.waitForTimeout(6500); const u = await see(p, item); ok("Undo in time: no report ever leaves, and the page says so", d.t === "Not reported. Nothing was sent." && !p.ctx.reports && u.tab === a.tab && u.best === a.best && await p.evaluate(() => !localStorage.getItem("fm-sold")), JSON.stringify([d, p.ctx.reports]));
+    await p.mouse.move(5, 5); await btn.click(); await p.waitForTimeout(3500); const early = p.ctx.reports; await p.waitForFunction(() => /^Reported sold/.test((document.getElementById("sbar") || {}).innerText || ""), null, { timeout: 9000 }).catch(() => {}); ok("left alone, it is sent once, after the wait", !early && p.ctx.reports === 1 && (await see(p, item)).tab === a.tab - 1, JSON.stringify([early, p.ctx.reports, await bar(p)]));
+    await p.context().close();
+  });
+  tasks.push(async () => {
+    const p = await open(b, item, { hold: null }), a = await see(p, item); await p.locator(".lbuy .soldbtn").nth(0).click(); await p.waitForTimeout(300); await p.locator(".lbuy .soldbtn:not([disabled])").nth(0).click(); await p.waitForTimeout(900);
+    const z = await p.evaluate(() => [Object.keys(JSON.parse(localStorage.getItem("fm-sold") || "{}")).length, [...document.querySelectorAll(".lbuy .soldbtn")].filter((e) => /Reporting/.test(e.innerText)).length]), d = await bar(p); ok("reporting another listing sends the first at once, and the Undo on screen is the new one's", p.ctx.reports === 1 && z[0] === 1 && z[1] === 1 && d && /^Reporting it sold/.test(d.t) && d.b === "Undo", JSON.stringify([p.ctx.sent, z, d]));
+    await p.evaluate(() => { dispatchEvent(new Event("pagehide")); }); await p.waitForTimeout(700); ok("leaving the page sends what was waiting", p.ctx.reports === 2 && new Set(p.ctx.sent.map((x) => x.k)).size === 2, JSON.stringify(p.ctx.sent)); ok("no script errors with the wait", !p.errs.length, p.errs[0]); await p.context().close();
   });
   const run = async () => { while (tasks.length) await tasks.shift()(); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); const bad = log.filter((x) => !x).length; console.log(bad ? bad + " of " + log.length + " failed" : "all " + log.length + " passed"); process.exit(bad ? 1 : 0);
