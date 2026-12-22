@@ -47,6 +47,12 @@ function painter(sheet, icons, text) {
         if (r[3]) { const d = g.getImageData(4, y, 210, 38); for (let i = 0; i < d.data.length; i++) if (i % 4 < 3) d.data[i] = 187 + d.data[i] * 68 / 255; g.putImageData(d, 4, y); } });
       return c;
     },
+    stats(len, pitch, red) {   // a red line lying over a window of pale rows
+      const c = P.make(420, 420, "rgb(120,100,90)"), g = c.getContext("2d"), R = (x, y, w, h, s) => { g.fillStyle = s; g.fillRect(x, y, w, h); };
+      R(100, 90, 220, 300, "rgb(245,246,247)");
+      for (let k = 0; k < 16; k++) { const y = Math.round(96 + pitch * k), h = Math.floor(pitch - 2); R(106, y, 40, h, "rgb(70,120,180)"); R(148, y, 160, h, "rgb(206,201,190)"); R(149, y + 1, 159, h - 1, "rgb(225,223,213)"); P.letters(g, text.font, [...String(k * 37 + 5)], 152, y, [40, 40, 40], 4); }
+      R(110 + red, 86, len, 3, "rgb(204,34,51)"); return c;
+    },
     async out(c, o) {   // on a game-coloured ground, then cut, resized or compressed like a player's picture
       o = o || {}; const k = o.cut || [0, 0, 0], w = c.width - k[0], h = c.height - k[1] - k[2], t = P.make(w + (k[0] ? 20 : 40), h + (k[1] || k[2] ? 10 : 30));
       t.getContext("2d").drawImage(c, k[0], k[1], w, h, k[0] ? 0 : 20, k[1] ? 0 : 15 - (k[2] ? 5 : 0), w, h);
@@ -87,11 +93,14 @@ const CASES = [
   ["a DEF scroll's popup is not read as DEX", ["popup", "Overall Armor DEF Scroll: Lesser", []], null, r => { const z = r.rows[0] || {}; return z.name === "Overall Armor DEF Scroll: Lesser" ? "" : z.state === "sure" ? z.name : "not sure: " + JSON.stringify((z.choices || []).slice(0, 2)); }],
   ["a shop: names, bundles, prices, and which row is sold", ["shop", [["Red Potion", 1, 1500], ["Lemon", 100, 14999], ["Lemona", 1, 14999], ["Work Gloves", 1, 3200000, 1], ["Blue Potion", 11, 71000]]], null, r => { const w = "Red Potion/1/1500/0 Lemon/100/14999/0 Lemona/1/14999/0 Work Gloves/1/3200000/1 Blue Potion/11/71000/0", g = r.rows.map(x => [x.name, x.per, x.price, +!!x.sold].join("/")).join(" "); return r.kind === "shop" && g === w ? "" : r.kind + " " + g + JSON.stringify(r.rows.filter(x => !x.name).map(x => [x.state, x.choices.slice(0, 3)])); }],
   ["a shop in a resized picture", ["shop", [["Red Potion", 1, 1500], ["Lemon", 100, 14999], ["Blue Potion", 11, 71000]]], { zoom: 1.25 }, r => { const bad = r.rows.filter((x, i) => x.state === "sure" && x.name !== ["Red Potion", "Lemon", "Blue Potion"][i] || x.price != null && x.price !== [1500, 14999, 71000][i]); return r.kind === "shop" && r.rows.length === 3 && !bad.length ? "" : r.kind + JSON.stringify(r.rows.map(x => [x.name, x.price])); }],
+  ["an inventory of nothing but unknown items is still shown, each to be named", ["bag", 1, ODD], null, r => r.kind === "bag" && r.rows.length === ODD.length && !names(r).length ? "" : r.kind + " " + r.rows.length + " " + names(r).join()],
+  ["the Character Stat window's pale rows are not an inventory", ["stats", 160, 13.5, 0], null, r => r.kind === "none" && !r.rows.length ? "" : r.kind + " with " + r.rows.length + " rows"],
   ["a picture with nothing in it: no items, and says so", ["make", 300, 300], null, r => r.kind === "none" && !r.rows.length && r.why ? "" : r.kind + r.rows.length]
 ];
 
 // each old mistake, put back into a copy of the reader: [what, text to find, text to put, the check that has to fail]
 const FAULTS = [
+  ["any pale rows taken for an inventory", "w.side > 15", "w.side > -99", "the Character Stat window's pale rows are not an inventory"],
   ["the unknown-item rule left out", "function worstPatch(sl, A, N, a, clk) {", "function worstPatch(sl, A, N, a, clk) { return 0;", "an unknown item that differs from a known one only in a small patch is never sure"],
   ["the slot finder left out", "function lattice(d0, W0, H0, f) {", "function lattice(d0, W0, H0, f) { return null;", "the tabs and top hidden behind something: still found"],
   ["the clock mark's old limit", /(<|>) 60(;| \?|\))/, null, "a time-limited item is marked in a resized picture too"],
@@ -105,17 +114,17 @@ async function run(src, only, away) {
   const asked = [], srv = http.createServer((q, r) => {
     const u = q.url.split("?")[0]; if (u === "/") { r.setHeader("content-type", "text/html"); return r.end("<script src=/assets/inv-read.js></script>"); }
     if (u === "/assets/inv-read.js") { r.setHeader("content-type", "text/javascript"); return r.end(src); }
-    const f = path.join(A, path.basename(u)); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } if (f.endsWith(".webp")) r.setHeader("content-type", "image/webp"); r.end(fs.readFileSync(f));
+    const f = path.join(__dirname, "..", path.normalize(u)); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } if (f.endsWith(".webp")) r.setHeader("content-type", "image/webp"); r.end(fs.readFileSync(f));
   });
   await new Promise(k => srv.listen(0, "127.0.0.1", k)); const base = "http://127.0.0.1:" + srv.address().port, b = await pw.chromium.launch(), L = CASES.filter(c => !only || only.includes(c[0])), res = {}; let k = 0;
   await Promise.all([0, 1, 2].slice(0, L.length).map(async () => {
     const p = await b.newPage(); p.on("request", q => asked.push(q.method() + " " + q.url())); p.on("pageerror", e => asked.push("ERROR " + e.message)); await p.goto(base);
-    await p.evaluate(async s => { const j = u => fetch(u).then(r => r.json()), i = new Image(); i.src = "/assets/inv-icons.webp"; await i.decode(); window.P = (0, eval)("(" + s + ")")(i, await j("/assets/inv-icons.json"), await j("/assets/inv-read.json")); await ItemRead.load("/assets/"); }, painter.toString());
+    await p.evaluate(async s => { const j = u => fetch(u).then(r => r.json()), i = new Image(); i.src = "/assets/inv-icons.webp"; await i.decode(); window.P = (0, eval)("(" + s + ")")(i, await j("/data/inv-icons.json"), await j("/assets/inv-read.json")); await ItemRead.load("/assets/"); }, painter.toString());
     while (k < L.length) { const c = L[k++]; let r; try { r = await p.evaluate(async ([d, o]) => ItemRead.read(await P.out(P[d[0]](...d.slice(1)), o)), [c[1], c[2]]); res[c[0]] = c[3](r); } catch (e) { res[c[0]] = "CRASH " + e.message.split("\n")[0]; } }
   }));
   // the same picture read in the page and on a thread of its own: same answer, and the page is not held up
   if (away) { const p = await b.newPage(); p.on("request", q => asked.push(q.method() + " " + q.url())); await p.goto(base); res.away = await p.evaluate(async ([s, items]) => {
-    const j = u => fetch(u).then(r => r.json()), i = new Image(); i.src = "/assets/inv-icons.webp"; await i.decode(); const P = (0, eval)("(" + s + ")")(i, await j("/assets/inv-icons.json"), await j("/assets/inv-read.json")), im = await P.out(P.bag(1, items)), plain = JSON.stringify;
+    const j = u => fetch(u).then(r => r.json()), i = new Image(); i.src = "/assets/inv-icons.webp"; await i.decode(); const P = (0, eval)("(" + s + ")")(i, await j("/data/inv-icons.json"), await j("/assets/inv-read.json")), im = await P.out(P.bag(1, items)), plain = JSON.stringify;
     let last = performance.now(), held = 0, on = true; (function tick() { const n = performance.now(); held = Math.max(held, n - last); last = n; if (on) setTimeout(tick, 5); })();
     const a = await ItemRead.readAway(im, "/assets/"); on = false; const inWorker = ItemRead.away(); await ItemRead.load("/assets/"); const b = ItemRead.read(im);
     return plain(a) !== plain(b) ? "different answers" : !inWorker ? "read in the page" : held > 400 ? "page held for " + Math.round(held) + " ms" : ""; }, [painter.toString(), away]); }

@@ -69,6 +69,12 @@
       e += Math.max(-15, Math.min(45, a - b)) + Math.max(-15, Math.min(45, f - g)); n += 2; } }
     return n < 60 ? 0 : e / n;
   }
+  // how clearly the slots' left edges stand out: pale rows have none
+  function sideFit(d, W, H, B) {
+    function at(x, y) { x = Math.round(B.x + (x + 0.5) * B.s - 0.5); y = Math.round(B.y + (y + 0.5) * B.s - 0.5); return x < 0 || y < 0 || x >= W || y >= H ? -1 : d[(y * W + x) * 4 + 1]; }
+    var e = 0, n = 0; for (var r = 0; r < 6; r++) for (var c = 0; c < 5; c++) for (var t = 3; t < 30; t += 3) { var a = at(OX + c * PX - 1, OY + r * PY + t), b = at(OX + c * PX, OY + r * PY + t); if (a < 0 || b < 0) continue; e += Math.max(-15, Math.min(45, a - b)); n++; }
+    return n ? e / n : 0;
+  }
   // draw a digit on the working picture (rgb, N x N), and read a whole number off a slot when we know what is under it
   function stamp(o, N, D, x, oy) { for (var y = 0; y < D.h; y++) for (var i = 0; i < D.w; i++) { var q = D.p[y * D.w + i], al = q[3] / 255; if (!al || x + i >= N || oy + y >= N) continue; var z = ((oy + y) * N + x + i) * 3; for (var c = 0; c < 3; c++) o[z + c] = q[c] * al + o[z + c] * (1 - al); } }
   // error of the drawn picture against the slot inside a box, after the same softening the screenshot went through
@@ -141,7 +147,7 @@
     slots.forEach(function (z) { if (z.spot > limit && (z.state === "sure" || z.state === "pick")) z.state = "unsure"; });
     // a red ribbon in the scenery can look like the window's line: no lit tab, a weak grid and nothing recognised means it isn't a bag
     if ((tab < 0 || guessed) && B.f < 12 && slots.filter(function (z) { return z.state === "unread" || z.state === "unsure"; }).length >= slots.length * 0.7) return null;
-    return { tab: tab, box: { x: bx, y: by, w: WW * s, h: WH * s, s: s }, fit: B.f, soft: soft, slots: slots, hidden: hidden, cut: away };
+    return { tab: tab, box: { x: bx, y: by, w: WW * s, h: WH * s, s: s }, fit: B.f, side: sideFit(d, W, H, B), soft: soft, slots: slots, hidden: hidden, cut: away };
   }
   // how many of a slot's four sides look like a slot: light strip outside, darker inside
   function sides(o, X, Y) { function g(x, y) { return o[(y * WW + x) * 3 + 1]; } var n = [0, 0, 0, 0], t; for (t = 4; t < 30; t += 2) { n[0] += g(X - 1, Y + t) > 228 ? 1 : 0; n[1] += g(X + t, Y - 1) > 228 ? 1 : 0; n[2] += g(X + 34, Y + t) > 228 ? 1 : 0; n[3] += g(X + t, Y + 33) > 228 ? 1 : 0; } return n.filter(function (z) { return z >= 10; }).length; }
@@ -243,10 +249,13 @@
   }
   function read(im, lib) {
     var out = [], d = im.data, W = im.width, H = im.height, G = null;
-    function add(L) { var w = readWindow(d, W, H, L, lib); if (w && !out.some(function (v) { return Math.abs(v.box.x - w.box.x) < w.box.w / 2 && Math.abs(v.box.y - w.box.y) < w.box.h / 2; })) out.push(w); }
+    // other game windows have pale rows too (Character Stat). Where nothing is recognised, only slots with clear left edges are an
+    // inventory: 21 and up on real screenshots, 9 at most on the others. Its unknown items are then still listed
+    function real(w) { return w.side > 15 || w.slots.some(function (z) { return z.state === "sure" || z.state === "pick"; }); }
+    function add(L) { var w = readWindow(d, W, H, L, lib); if (w && real(w) && !out.some(function (v) { return Math.abs(v.box.x - w.box.x) < w.box.w / 2 && Math.abs(v.box.y - w.box.y) < w.box.h / 2; })) out.push(w); }
     [1, 2, 3, 4].forEach(function (f) { if (f > 1 && (Math.min(W, H) < 170 * f || G && G.w > 13)) return; if (W * H / f / f > 9e6) return; var g = lattice(d, W, H, f); if (g && (!G || g.w > G.w)) G = g; });
     if (G) add({ x0: 0, x1: 203, bot: 0, at: G });
-    if (out.length && !out[0].slots.some(function (z) { return z.state === "sure" || z.state === "pick"; })) out = [];
+
     lines(d, W, H).forEach(function (L) { var x = (L.x0 + L.x1) / 2; if (!out.some(function (w) { return x > w.box.x - 20 && x < w.box.x + w.box.w + 20 && L.bot > w.box.y - 20 && L.bot < w.box.y + w.box.h + 20; })) add(L); });
     return { windows: out };
   }
@@ -558,7 +567,7 @@
   function load(at, v) {
     if (busy) return busy; at = at || "/assets/"; v = v ? "?v=" + v : "";
     function j(f) { return fetch(at + f + v).then(function (r) { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); }); }
-    busy = Promise.all([j("inv-icons.json"), root.InvRead.pixels(at + "inv-icons.webp" + v), j("inv-read.json")]).then(function (a) {
+    busy = Promise.all([j("../data/inv-icons.json"), root.InvRead.pixels(at + "inv-icons.webp" + v), j("inv-read.json")]).then(function (a) {
       var lib = root.InvRead.build(a[0], a[1].data, a[1].width, a[2].digits); lib.clock = a[2].clock;
       a[0].items.forEach(function (r) { var n = tidy(r[0]); if (!(n in names)) names[n] = r[1]; });
       L = { lib: lib, pop: root.PopRead.prep(a[2].text, a[0].items, {}), shop: root.ShopRead.prep(a[2].font, a[0].items) }; return true;

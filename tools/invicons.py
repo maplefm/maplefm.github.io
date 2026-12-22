@@ -1,5 +1,5 @@
 """The item pictures the inventory reader compares with: one sheet (assets/inv-icons.webp, lossless) and its list
-(assets/inv-icons.json), made from the site's own i/ pictures and data/itemdb.json. No network, no AI.
+(data/inv-icons.json), made from the site's own i/ pictures and data/itemdb.json. No network, no AI.
 
   python3 tools/invicons.py          rebuild both files (after new items or new pictures)
   python3 tools/invicons.py --check  how many items with a picture the sheet doesn't have yet; fails above 1 in 50
@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "")
-OUT = R + "assets/inv-icons"
+SHEET, LIST = R + "assets/inv-icons.webp", R + "data/inv-icons.json"
 COLS, SIDE = 80, 40
 
 
@@ -36,13 +36,13 @@ def build():
         rows.append([name, i, place[h], k])
     sheet = Image.new("RGBA", (COLS * SIDE, (len(tiles) + COLS - 1) // COLS * SIDE))
     for n, t in enumerate(tiles): sheet.paste(t, (n % COLS * SIDE, n // COLS * SIDE))
-    sheet.save(OUT + ".webp", lossless=True, quality=100, method=6)
-    json.dump({"cols": COLS, "sz": [[t.width, t.height] for t in tiles], "items": rows}, open(OUT + ".json", "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
-    print("%d items, %d different pictures, %.1f MB" % (len(rows), len(tiles), os.path.getsize(OUT + ".webp") / 1e6))
+    sheet.save(SHEET, lossless=True, quality=100, method=6)
+    json.dump({"cols": COLS, "sz": [[t.width, t.height] for t in tiles], "items": rows}, open(LIST, "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
+    print("%d items, %d different pictures, %.1f MB" % (len(rows), len(tiles), os.path.getsize(SHEET) / 1e6))
 
 
 def check():
-    have = {r[1] for r in json.load(open(OUT + ".json", encoding="utf-8"))["items"]}
+    have = {r[1] for r in json.load(open(LIST, encoding="utf-8"))["items"]}
     want = {i for _, i, *_ in pictures()}; new = want - have
     print("%s %d of %d items with a picture are not in the inventory reader's sheet%s" % ("FAIL" if len(new) > len(want) / 50 else "ok  ", len(new), len(want), "; run tools/invicons.py" if new else ""))
     return len(new) > len(want) / 50
