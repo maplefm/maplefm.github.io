@@ -18,6 +18,15 @@ const te = new TextEncoder(), create = () => ({ onlyIf: new Headers({ "If-None-M
 export class Stop extends Error { constructor(why) { super(why); this.why = why; } }
 const again = async (what, fn) => { for (let i = 0; ; i++) try { return await fn(); } catch (e) { if (e instanceof Stop) throw e; if (i >= 2) throw new Stop(what); await new Promise((r) => setTimeout(r, 300 * (i + 1))); } };
 
+// A stored value exactly: { v } when its bytes are text, { v, enc: "base64" } when they aren't. The mark U+FFFD in a text
+// answer means either that somebody saved that very character, or that bytes were lost in reading: only the bytes tell.
+const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+export function exact(buf) {
+  const u = new Uint8Array(buf); try { return { v: strict.decode(u) }; } catch {}
+  let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return { v: btoa(s), enc: "base64" };
+}
+export const stored = (r) => (r.enc === "base64" ? Uint8Array.from(atob(r.v), (c) => c.charCodeAt(0)) : r.v);
+
 export async function listAll(bucket, prefix) {
   const out = []; let cursor;
   do { const l = await again("bucket_list", () => bucket.list({ prefix, cursor, limit: 1000 })); out.push(...l.objects.map((o) => ({ key: o.key, size: o.size, at: Math.floor(new Date(o.uploaded).getTime() / 1000) }))); cursor = l.truncated ? l.cursor : null; } while (cursor);
@@ -29,7 +38,7 @@ async function listKeys(kv) {
   return out;
 }
 
-export async function makeCopy(env, { pub, now, id, prev }) {
+export async function makeCopy(env, { pub, now, id, prev, at = {} }) {
   if (!pub) throw new Stop("no_recovery_key");
   const mark = await fingerprint(pub).catch(() => { throw new Stop("no_recovery_key"); }), t0 = now(), base = V1 + id + "/";
   const dataKey = crypto.getRandomValues(new Uint8Array(32)), kinds = {}, skipped = {}, parts = [];
@@ -50,20 +59,23 @@ export async function makeCopy(env, { pub, now, id, prev }) {
   const skip = (k) => { skipped[k] = (skipped[k] || 0) + 1; };
 
   // ---- the accounts store
+  at.step = "accounts";
   const first = await listKeys(env.ACCOUNTS), seen = new Set(), win = { added: 0, gone: 0, lapsed: 0 };
+  // one answer holds at most 25 MB: a group that fails is asked for in halves, and only a single record that fails stops the copy
+  const ask = (some) => env.ACCOUNTS.get(some, { type: "text", cacheTtl: 30 });
+  const many = async (some) => { if (some.length === 1) return again("kv_get", () => ask(some)); try { return await ask(some); } catch { const h = some.length >> 1; return new Map([...await many(some.slice(0, h)), ...await many(some.slice(h))]); } };
   const read = async (names, from) => {
     const by = new Map();
     for (const n of names) { const [p, kind] = keyKind(n); if (kind !== "copy") { skip(kind); continue; } if (!by.has(p)) by.set(p, []); by.get(p).push(n); }
     for (const [p, list] of by) {
       const step = p === "settings:" ? 8 : 50;      // one bulk answer holds 25 MB; a settings record can be 1.5 MB
       for (let i = 0; i < list.length; i += step) {
-        const some = list.slice(i, i + step), got = await again("kv_get", () => env.ACCOUNTS.get(some, { type: "text", cacheTtl: 30 }));
+        const some = list.slice(i, i + step), got = await many(some);
         for (const n of some) {
-          const v = got.get(n), k = from.get(n);
-          if (v == null) { win.gone++; continue; }                                  // deleted or lapsed since the listing
+          const k = from.get(n), t = got.get(n), odd = t != null && t.includes("\ufffd"), b = odd ? await again("kv_get", () => env.ACCOUNTS.get(n, { type: "arrayBuffer" })) : null, x = odd && b ? exact(b) : { v: t };
+          if (t == null || (odd && !b)) { win.gone++; continue; }                                  // deleted or lapsed since the listing
           if (k.expiration && k.expiration <= now()) { win.lapsed++; continue; }
-          if (v.includes("\ufffd")) throw new Stop("not_text");                     // a binary value would be damaged by this
-          seen.add(n); await add(p, { k: n, v, ...(k.expiration ? { exp: k.expiration } : {}), ...(k.metadata != null ? { meta: k.metadata } : {}) });
+          seen.add(n); await add(p, { k: n, ...x, ...(k.expiration ? { exp: k.expiration } : {}), ...(k.metadata != null ? { meta: k.metadata } : {}) });
         }
       }
     }
@@ -74,6 +86,7 @@ export async function makeCopy(env, { pub, now, id, prev }) {
   if (!seen.size) throw new Stop("empty_store");
 
   // ---- the database: each table's own definition, then its rows
+  at.step = "tables";
   const master = (await again("db_list", () => env.INBOX_DB.prepare("SELECT name, type, tbl_name, sql FROM sqlite_master WHERE type IN ('table','index')").all())).results;
   for (const t of master.filter((x) => x.type === "table")) {
     const kind = tableKind(t.name); if (kind !== "copy") { if (!/^(sqlite_|_cf_|d1_)/.test(t.name)) skip(kind === "unknown" ? "unknown_table" : kind); continue; }
@@ -85,7 +98,7 @@ export async function makeCopy(env, { pub, now, id, prev }) {
       if (rows.length < step) break;
     }
   }
-  await flush();
+  await flush(); at.step = "reading_back";
 
   // ---- read back what was stored, open it, and count it, before anything lists it
   let n = 0;
