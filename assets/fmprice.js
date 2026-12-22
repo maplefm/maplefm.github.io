@@ -5,8 +5,8 @@
 // who picked Zenith gets Zenith's prices, never Windia's in their place, and every price says which world it is from.
 (function () {
   // the picked world, read the way the price board and the item card read it: this visit's address, then the saved choice.
-  // A page whose other numbers are all one world's says so on this script's tag (data-world), and keeps to it.
-  var FIXED = (document.currentScript && document.currentScript.dataset.world) || "";
+  // A page whose other numbers are all one world's says so in its markup (data-fmworld), and keeps to it.
+  var own = document.querySelector("[data-fmworld]"), FIXED = own ? own.dataset.fmworld : "";
   function world() {
     if (FIXED) return FIXED;
     try { var m = /[?&]w=([a-z]+)/i.exec(location.search); return String(m ? m[1] : localStorage.getItem("fm-world") || "").toLowerCase() === "zenith" ? "Zenith" : "Windia"; } catch (e) { return "Windia"; }

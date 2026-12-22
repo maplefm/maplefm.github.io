@@ -102,7 +102,7 @@ def build():
     lux_txt = ", ".join(f"{n.split()[0]} about {price_of(n)}" + (" from asking prices" if fm(n)["sales"] < 3 else "") for n in lux)
     first = shops(npc_stars[0])[0] if npc_stars else None
 
-    body = (f'<style>{CSS}</style><div class="gw"><div class="st-hero"><div><h1>Throwing stars and arrows</h1>'
+    body = (f'<style>{CSS}</style><div class="gw" data-fmworld="Windia"><div class="st-hero"><div><h1>Throwing stars and arrows</h1>'
             '<p>Every star, and the arrows for bows and crossbows, with attack, set size, where an NPC sells them and what they go for on the Windia Free Market.</p></div></div>'
             '<div class="win"><h2>What to buy</h2><div class="in note"><div>'
             + (f'<p style="margin:0 0 8px">Buy {" and ".join(n.split()[0] for n in npc_stars)} from an NPC and recharge them there. {E(first[0])} in {E(first[1])} sells Subi for {mesos(first[2])} a set.</p>' if first else "")
@@ -112,7 +112,7 @@ def build():
             '<div class="win"><h2>Arrows for bows</h2><div class="in">' + table("Bow", "each") + "</div></div>"
             '<div class="win"><h2>Arrows for crossbows</h2><div class="in">' + table("Crossbow", "each") + "</div></div>"
             '<div class="win"><h2>Build guides that use them</h2><div class="in"><div class="cmp"><a href="/builds/assassin/"><b>Assassin</b><small>Lucky Seven with a claw, all the way to 70</small><div class="go">Open the guide →</div></a><a href="/builds/sindit/"><b>Sindit</b><small>Lucky Seven to 39, then a dagger</small><div class="go">Open the guide →</div></a><a href="/builds/hunter/"><b>Hunter</b><small>Arrows for bows</small><div class="go">Open the guide →</div></a></div></div></div>'
-            '</div><script src="/assets/fmprice.js?v=3" data-world="Windia" defer></script>')
+            '</div>')   # the page's frame loads assets/fmprice.js itself; data-fmworld keeps it to Windia, like the sales counts here
     title = "Throwing Star and Arrow Prices | MapleStory Classic"
     desc = "Every MapleStory Classic throwing star and arrow: attack, set size, which NPC sells it and today's Free Market price."
     assert len(title) < 60 and len(desc) < 155

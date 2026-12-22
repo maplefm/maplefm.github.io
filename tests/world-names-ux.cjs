@@ -56,6 +56,7 @@ async function open(url, o) {
   return { p, asked, errs, close: () => ctx.close() };
 }
 const fps = (p) => p.$$eval(".fp", (e) => e.map((x) => ({ i: x.dataset.fmi || "", t: x.textContent })));
+const fps2 = (p) => p.$$eval("[data-fmi]", (e) => e.map((x) => x.textContent));
 const pageText = (p) => p.evaluate(() => (document.querySelector("main") || document.body).textContent);
 const WAYS = [["saved choice", { pick: "Zenith" }, ""], ["address", {}, "?w=zenith"], ["address over the saved choice", { pick: "Windia" }, "?w=zenith"]];
 
@@ -105,7 +106,7 @@ const WAYS = [["saved choice", { pick: "Zenith" }, ""], ["address", {}, "?w=zeni
   for (const [how, o, tail] of WAYS) {
     const s = await open("/quests.html" + tail + "#q-" + Q.id, Object.assign({ ms: 1800 }, o)), f = await fps(s.p), t = await pageText(s.p);
     ok("quest log, Zenith by " + how + ": every price is Zenith's and says so", f.length > 2 && f.every((x) => /Zenith FM/.test(x.t) && !/about 7\b/.test(x.t)), f);
-    ok("quest log, Zenith by " + how + ": the list says whose prices its costs are", /Costs and reward values are Zenith Free Market prices\./.test(t) && !/Windia/.test(t), t.match(/.{40}Windia.{40}/));
+    ok("quest log, Zenith by " + how + ": the list says whose prices its costs are", /Costs and reward values are Zenith Free Market prices\./.test(t) && !/Windia/.test(t) && await s.p.isVisible("#wn"), t.match(/.{40}Windia.{40}/));
     ok("quest log, Zenith by " + how + ": buying it all names Zenith", /Buy it all on the Zenith Free Market/.test(t) && !/on the Free Market:/.test(t));
     ok("quest log, Zenith by " + how + ": only Zenith's prices are fetched", s.asked.length && s.asked.every((x) => /zenith/.test(x)), s.asked);
     const links = await s.p.$$eval(".q.open a[href^='/item/'], .q.focus a[href^='/item/']", (a) => a.map((x) => x.getAttribute("href")));
@@ -136,6 +137,10 @@ const WAYS = [["saved choice", { pick: "Zenith" }, ""], ["address", {}, "?w=zeni
     s = await open("/map.html", { pick: "Zenith", fail: true, ms: 3000 }); t = await pots(s);
     ok("training map, Zenith's prices don't load: says so", /Zenith's prices didn't load/.test(t) && /monster drops aren't counted/.test(t) && !/Zenith FM \d/.test(t), t.match(/Zenith.{0,80}/)); await s.close();
   }
+  { // the stars page keeps to Windia: its sales counts are Windia's
+    const s = await open("/items/stars/", { pick: "Zenith" }), f = await fps2(s.p);
+    ok("stars page, Zenith picked: every price is Windia's and says so", f.length > 3 && f.every((x) => /about 7 ?on the Windia FM/.test(x)) && s.asked.every((x) => !/zenith/.test(x)), [f, s.asked]); await s.close();
+  }
   await browser.close();
 
   // ---- pages with built prices only, and link previews: always Windia's, always by name
@@ -164,7 +169,7 @@ const WAYS = [["saved choice", { pick: "Zenith" }, ""], ["address", {}, "?w=zeni
   const og = fs.readFileSync(path.join(ROOT, "tools/ogimages.py"), "utf8");
   ok("link preview pictures: the price line names Windia", /"Typical price in Windia"/.test(og) && !/"Typical Free Market price"/.test(og));
   const st = fs.readFileSync(path.join(ROOT, "builds/tools/starspage.py"), "utf8");
-  ok("stars page: Windia's prices by name, and never swapped for another world's", /data-world="Windia"/.test(st) && /<th>Windia Free Market<\/th>/.test(st));
+  ok("stars page: Windia's prices by name, and never swapped for another world's", /data-fmworld="Windia"/.test(st) && /<th>Windia Free Market<\/th>/.test(st));
 
   console.log(fails ? fails + " of " + n + " FAILED" : "all " + n + " ok"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });
