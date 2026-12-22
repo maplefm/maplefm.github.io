@@ -123,6 +123,7 @@ async function early(b, s) {
 }
 (async () => {
   const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, honest, visitor, early].map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
-  const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.split("\n")[0] + (e.stack.split("\n").find((l) => /deals-list/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
+  // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
+  const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /deals-list/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log("FAIL crashed: " + e.message); process.exit(1); });

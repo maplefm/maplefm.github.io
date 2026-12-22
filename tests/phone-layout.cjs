@@ -37,8 +37,11 @@ async function home(b, s, member) {
   const first = await p.evaluate(() => { const r = document.querySelector("#rows tr").getBoundingClientRect(); return [Math.round(r.top), innerHeight]; }); ok(who, "the first item shows without scrolling", first[0] < first[1] - (side ? 40 : 110), first);
   // a thumb that lands beside the star still stars the item (and doesn't open it), and one just off a heading still sorts
   const beside = async (q) => { let r = null; for (let i = 0; !r && i < 20; i++) { r = await p.evaluate((q) => { const e = document.querySelector(q), b = e && e.getBoundingClientRect(); if (!b || !b.width) return null; const c = getComputedStyle(e), k = e.matches(".star") ? 1 : 0;   // the star you see, not the room around it
-        return { x: (b.left + b.right + k * (parseFloat(c.paddingLeft) - parseFloat(c.paddingRight))) / 2, y: b.bottom - k * parseFloat(c.paddingBottom) + 7 }; }, q); if (!r) await p.waitForTimeout(100); }   // the list may be redrawing
+        return { x: (b.left + b.right + k * (parseFloat(c.paddingLeft) - parseFloat(c.paddingRight))) / 2, y: b.bottom - k * parseFloat(c.paddingBottom) + (k ? 4 : 7) }; }, q); if (!r) await p.waitForTimeout(100); }   // the list may be redrawing
     await p.touchscreen.tap(r.x, r.y); await p.waitForTimeout(300); };
+  // Chromium 130 (the one the site checks use) moves a touch more than about 5 px off the star to the next row by itself, so the tap is 4 px off and the full area is measured
+  const area = await p.evaluate(() => { const e = document.querySelector("#rows .star"), r = e.getBoundingClientRect(), c = getComputedStyle(e), x = (r.left + r.right) / 2, on = (y) => document.elementFromPoint(x, y) === e; return [on(r.top + parseFloat(c.paddingTop) - 7), on(r.bottom - parseFloat(c.paddingBottom) + 7), Math.round(r.height)]; });
+  ok(who, "the star answers 7 px above and below what you see", area[0] && area[1] && area[2] >= 44, area);
   await beside("#rows .star"); const st = await p.evaluate(() => [document.querySelector("#rows .star").getAttribute("aria-pressed"), location.hash]); await beside("#rows .star");
   const heads = () => p.evaluate(() => [...document.querySelectorAll("thead button")].filter((e) => e.offsetHeight).map((e) => e.innerText.trim() + ":" + (e.closest("th").getAttribute("aria-sort") || "none")).join()); const h0 = await heads(); await beside("#prices-view thead th:nth-child(2) button"); const h1 = await heads();
   ok(who, "a tap just beside the star stars the item, and one just off a heading sorts", st[0] === "true" && !/item=/.test(st[1]) && h0 !== h1, { star: st, before: h0, after: h1 });
@@ -97,6 +100,7 @@ async function desk(b) {
 (async () => {
   const b = await pw[ENG].launch(), want = (process.argv[2] || "small,phone,phoneL,fold,foldL,tablet,desk").split(","), T = [];
   for (const s of want) { if (s === "desk") { T.push(() => desk(b)); T.push(() => shops(b, s)); continue; } T.push(() => home(b, s, false)); if (s !== "small") T.push(() => home(b, s, true)); T.push(() => back(b, s)); T.push(() => shops(b, s)); if (s === "phone") T.push(() => zoomed(b)); if (s === "phone" || s === "foldL") for (const u of ["market.html", "quests.html", "map.html", "shop.html", "earn.html", "how-it-works.html"]) T.push(() => page(b, s, u)); }
-  const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.split("\n")[0] + (e.stack.split("\n").find((l) => /phone-layout/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
+  // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
+  const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /phone-layout/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log("FAIL crashed: " + e.message); process.exit(1); });
