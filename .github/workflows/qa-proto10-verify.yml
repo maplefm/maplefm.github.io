@@ -1,0 +1,44 @@
+# One-time (thread 02, Dec 22 2026): the defects thread's build of the owner's Dec 22 picks (Mega Deals A, phone layout 1,
+# Sold 1), on Chromium, WebKit and Firefox. The build is tests/qa/proto-10/build.patch on top of 3b2b0beb5 (PR 1039's
+# head), with board.min.js rebuilt by the repo's own esbuild command (byte-identical to the defects thread's copy; kept out
+# of the patch because a minified line carries the whole file); nothing here touches main or the live site. Runs that thread's own checks and thread 02's independent journeys.
+# All emulated: WebKit is Safari's engine, not Safari or an iPhone. Removed again before any merge.
+name: QA proto-10 verify (one-time)
+on:
+  push:
+    branches: [claude/project-thread-qmew2p]
+    paths: [".github/workflows/qa-proto10-verify.yml", "tests/qa/proto-10/**"]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit, firefox]
+    runs-on: ubuntu-24.04    # WebKit's libraries don't install on ubuntu-latest (Dec 22)
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Site = PR 1039's head + the build
+        run: |
+          git fetch -q origin claude/project-thread-5kjef3
+          git worktree add -q --detach /tmp/site 3b2b0beb5
+          git -C /tmp/site apply --unidiff-zero $GITHUB_WORKSPACE/tests/qa/proto-10/build.patch
+          cd /tmp/site && npx -y esbuild@0.24.0 assets/board.js --minify --log-level=error --target=es2017 --outfile=assets/board.min.js
+          git -C /tmp/site status --short | wc -l
+      - name: Browser
+        run: |
+          npm i -g playwright@1.48.2 >/dev/null
+          npx -y playwright@1.48.2 install --with-deps ${{ matrix.engine }}
+      - name: The defects thread's checks (check.cjs)
+        continue-on-error: true
+        run: cd /tmp/site && ENGINE=${{ matrix.engine }} NODE_PATH=$(npm root -g) node $GITHUB_WORKSPACE/tests/qa/proto-10/check.cjs /tmp/site
+      - name: Thread 02 journeys on the build (independent)
+        continue-on-error: true
+        run: SITE_ROOT=/tmp/site QA_ENGINE=${{ matrix.engine }} FIXTURE=market-a QA_VIEWS=desktop,tablet,phone,phone-land,narrow NODE_PATH=$(npm root -g) node tests/qa/journeys.cjs --json /tmp/j.json
+      - name: Thread 02 timed tasks on the build
+        continue-on-error: true
+        run: SITE_ROOT=/tmp/site QA_ENGINE=${{ matrix.engine }} FIXTURE=market-a QA_VIEWS=desktop,phone NODE_PATH=$(npm root -g) node tests/qa/tasks.cjs

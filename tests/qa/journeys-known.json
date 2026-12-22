@@ -642,5 +642,35 @@
    "desktop",
    "phone"
   ]
+ },
+ "mega.gross-net-return-told-apart": {
+  "issue": "UX-MEGA-FILTERS"
+ },
+ "mega.profit-not-promised": {
+  "issue": "UX-MEGA-FILTERS"
+ },
+ "mega.min-max-filters": {
+  "issue": "UX-MEGA-FILTERS"
+ },
+ "mega.old-deal-not-shown-as-available": {
+  "issue": "UX-MEGA-FILTERS"
+ },
+ "mega.history-can-be-shown": {
+  "issue": "UX-MEGA-FILTERS"
+ },
+ "mega.history-rows-labelled-not-buyable": {
+  "issue": "UX-MEGA-FILTERS"
+ },
+ "nav.phone.bottom-bar": {
+  "issue": "UX-PHONE-TABS",
+  "why": "no bottom bar on today's site; waits on the phone layout build (owner's pick 1)"
+ },
+ "nav.phone.bar-has-deals-my-items-more": {
+  "issue": "UX-PHONE-TABS",
+  "why": "no bottom bar on today's site; waits on the phone layout build (owner's pick 1)"
+ },
+ "nav.phone.more-reaches-every-page": {
+  "issue": "UX-PHONE-TABS",
+  "why": "no bottom bar on today's site; waits on the phone layout build (owner's pick 1)"
  }
 }

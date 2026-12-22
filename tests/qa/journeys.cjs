@@ -71,8 +71,18 @@ async function groupSold(S, view) {
     rec("sold.ok.cheapest-moves", /Brightmoss/.test(before.cheapRow) && !!after.cheapRow && !/Brightmoss/.test(after.cheapRow), "before: " + before.cheapest + " [" + before.cheapRow.slice(0, 40) + "] / after: " + after.cheapest + " [" + after.cheapRow.slice(0, 40) + "]", view);
     const both = after.rows.filter((r) => /sold/i.test(r.t + " " + r.btn) && /still up/i.test(r.t));
     rec("sold.ok.no-contradictory-labels", both.length === 0, both.map((r) => r.t.slice(0, 80)).join(" || "), view);
-    rec("sold.ok.same-price-other-shop-untouched", !!rowOf(after, "Duskwillow") && !/✓|sold/i.test(rowOf(after, "Duskwillow").btn.replace("Sold?", "")), (rowOf(after, "Duskwillow") || {}).t, view);
-    rec("sold.ok.undo-offered", await p.locator("#ip .lbuy, #ip").getByRole("button", { name: /undo|restore|not sold|put back/i }).count() > 0, "", view);
+    // untouched: still listed, its button reads as it did before the report (whatever the design calls it)
+    const dB = rowOf(before, "Duskwillow"), dA = rowOf(after, "Duskwillow");
+    rec("sold.ok.same-price-other-shop-untouched", !!dA && !!dB && dA.btn.trim() === dB.btn.trim() && !/✓|marked sold|reported/i.test(dA.t.replace(dA.btn, "")), (dA || {}).t, view);
+    const undo = p.getByRole("button", { name: /undo|restore|not sold|put back/i }).filter({ visible: true });
+    rec("sold.ok.undo-offered", await undo.count() > 0, "", view);
+    // Undo really undoes: the row is back, Cheapest now returns, and the server is told
+    if (await undo.count()) { const n0 = p.fake.writes.length; await undo.first().click(); await p.waitForTimeout(1500); const u = await cardState(p);
+      rec("sold.ok.undo-restores", !!rowOf(u, "Brightmoss") && /Brightmoss/.test(u.cheapRow), "after undo: " + u.rows.map((r) => r.t.slice(0, 40)).join(" || "), view);
+      // honest undo: either the server is asked to take the report back, or the player is told it can't be (a server without undo)
+      const sent = p.fake.writes.slice(n0).some((w) => w.path === "/gone" && /"undo":true/.test(w.body || "")), said = await p.evaluate(() => (document.querySelector("#sbar") || document.body).innerText);
+      rec("sold.ok.undo-tells-the-server-or-says-so", sent || /expires|wasn't taken back|not taken back/i.test(said), (sent ? "undo sent" : "no undo sent; bar: " + said.replace(/\s+/g, " ").slice(0, 120)), view);
+      await openCard(p, N).catch(() => {}); await p.locator("#ip .lbuy .li", { hasText: "Brightmoss" }).locator(".soldbtn").first().click().catch(() => {}); await p.waitForTimeout(2000); }
     rec("sold.ok.report-is-not-a-sale", after.sales === before.sales && after.typ === before.typ, "sales " + before.sales + "->" + after.sales + ", typical " + before.typ + "->" + after.typ, view);
     // 5: a reload keeps the state
     await p.reload({ waitUntil: "load" }); await p.waitForFunction(ready(N), null, { timeout: 60000 }); await openCard(p, N);
@@ -112,11 +122,15 @@ async function groupSold(S, view) {
   });
   // two copies of the same item at the same price from one shop: reporting one leaves the other
   await guard("sold.twin", view, async () => {
-    const twin = steely([{ s: "Brightmoss", i: N, p: 8800, q: 1, t: T - 1400, r: "FM9", c: 1 }]);
+    // two identical copies in ONE shop: the same seller, shop and price, read in the same scan. (A second shop of the same
+    // seller is not a twin: a character keeps one shop, so an older sighting elsewhere is the same item before a move.)
+    const twin = steely([{ s: "Brightmoss", i: N, p: 8800, q: 1, t: T - 300, r: "FM3", c: 7 }]);
     const { p, before, after } = await soldPress(S, view, "ok", twin);
-    const nb = before.rows.filter((r) => r.t.includes("Brightmoss")).length, na = after.rows.filter((r) => r.t.includes("Brightmoss") && !/marked sold|✓/i.test(r.t + r.btn)).length;
-    rec("sold.twin.shows-both-copies", nb >= 2, nb + " Brightmoss rows before the report", view);
-    rec("sold.twin.reports-one-copy", nb >= 2 && na === nb - 1, nb + " rows before, " + na + " still available after", view);
+    const copies = (st) => st.rows.filter((r) => r.t.includes("Brightmoss") && !/marked sold|✓/i.test(r.t + r.btn)).reduce((n, r) => n + (+((r.t.match(/[×x]\s?(\d+)\b/) || [])[1]) || 1), 0);
+    const bar = await p.evaluate(() => (document.querySelector("#sbar") || document.body).innerText.replace(/\s+/g, " "));
+    const nb = copies(before), na = copies(after);
+    rec("sold.twin.shows-both-copies", nb >= 2, nb + " Brightmoss copies shown before the report", view);
+    rec("sold.twin.reports-one-copy", (nb >= 2 && na === nb - 1) || (na >= 1 && /1 more at this price/.test(bar)), nb + " before, " + na + " still shown after; bar: " + bar.slice(0, 90), view);
     await p.context().close();
   });
   // 8: a genuine relisting comes back: after the report a scan visits the shop without it (another item only), then a
@@ -136,32 +150,58 @@ const MEGA = (() => { const t = T; const d = (item, p, flip, off, typ, s, ago, q
   return [d("Work Gloves", 9000000, 1200000, 0.40, 15000000, "SynMegaA", 60), d("Steely Throwing Knives", 9000, 900000, 0.30, 1300000, "SynMegaB", 600),
     d("Heavenpiercer", 1200000000, 300000000, 0.20, 1500000000, "SynMegaC", 1200), d("Steel Slain", 450000, 2500000, 0.85, 2950000, "SynMegaD", 30),
     d("Mithril Ore", 999, 95000, 0.50, 2000, "SynMegaE", 3000, 50), d("Esther Shield", 85000000, 15000000, 0.15, 100000000, "SynMegaF", 90)]; })();
+// Mega Deals sits behind the bottom bar's Deals button on phones in the new layout; today's site shows the tab directly
+async function openMega(p) {
+  if (!(await p.locator("#tab-mega").isVisible().catch(() => false))) { const nb = p.locator(".nb [data-nb=deals]"); if (await nb.isVisible().catch(() => false)) { await nb.click(); await p.waitForTimeout(600); } }
+  await p.click("#tab-mega", { timeout: 15000 });
+}
 async function groupMega(S, view) {
   await guard("mega", view, async () => {
     const p = await S.open("/", view, { member: true, mega: MEGA, live: E.bundle(steely()) }, ready(N));
     await p.waitForFunction(() => !document.getElementById("tab-mega").hidden, null, { timeout: 30000 });
-    await p.click("#tab-mega"); await p.waitForFunction(() => document.querySelectorAll("#mega-rows tr").length >= 6, null, { timeout: 30000 });
+    await openMega(p); await p.waitForFunction(() => document.querySelectorAll("#mega-rows tr").length >= 6, null, { timeout: 30000 });
     const order = () => p.evaluate(() => [...document.querySelectorAll("#mega-rows tr")].map((tr) => tr.dataset.item));
     const byProfit = MEGA.slice().sort((a, b) => b.flip - a.flip).map((d) => d.item), byPrice = MEGA.slice().sort((a, b) => a.p - b.p).map((d) => d.item);
-    const heads = await p.evaluate(() => [...document.querySelectorAll("#mega-view thead th")].map((th) => ({ t: th.innerText.trim(), sortable: !!(th.querySelector("button") || th.getAttribute("aria-sort") !== null || th.getAttribute("role") === "button" || th.tabIndex >= 0) })));
+    const heads = await p.evaluate(() => { const th = [...document.querySelectorAll("#mega-view thead th")].filter((e) => e.offsetParent).map((th) => ({ t: th.innerText.trim(), sortable: !!(th.querySelector("button") || th.getAttribute("aria-sort") !== null || th.getAttribute("role") === "button" || th.tabIndex >= 0) }));
+      const seg = [...document.querySelectorAll("#mega-view .dl-seg button, #mega-view [role=radiogroup] button")].filter((e) => e.offsetParent).map((b) => ({ t: b.innerText.trim(), sortable: true })); return th.concat(seg); });
     const want = ["Item", "Price", "Profit", "Under typical", "Posted"];
-    const missing = want.filter((w) => !heads.some((h) => h.t.toLowerCase().startsWith(w.toLowerCase()) && h.sortable));
-    rec("mega.columns-sortable", missing.length === 0, "not sortable: " + missing.join(", "), view);
-    const clickHead = async (name) => { const th = p.locator("#mega-view thead th", { hasText: name }).first(); const b = th.locator("button"); await ((await b.count()) ? b.first() : th).click(); await p.waitForTimeout(400); };
+    const missing = want.filter((w) => !heads.some((h) => h.t.toLowerCase().includes(w.toLowerCase()) && h.sortable));
+    // the owner asked for every DESKTOP column to sort; a phone layout with no column headings sorts from buttons and a list (owner-sort-options)
+    const theadShown = await p.evaluate(() => [...document.querySelectorAll("#mega-view thead th")].some((e) => e.offsetParent));
+    if (theadShown) rec("mega.columns-sortable", missing.length === 0, "not sortable: " + missing.join(", "), view);
+    // a column heading (desktop) or, where the page sorts from a row of buttons instead (phones), the button with that name
+    const clickHead = async (name) => { const th = p.locator("#mega-view thead th", { hasText: name }).first();
+      if (await th.count() && await th.isVisible()) { const b = th.locator("button"); await ((await b.count()) ? b.first() : th).click(); }
+      else { const sb = p.locator("#mega-view .dl-seg button, #mega-view [role=radiogroup] button", { hasText: name }).filter({ visible: true }).first();
+        if (await sb.count()) await sb.click({ timeout: 3000 });
+        else { // a sort list: pick the next option naming it (so a second call flips the direction, as a heading would)
+          const sel = p.locator("#mega-view select").filter({ visible: true }).first(); const syn = { price: ["price", "cheapest", "dearest"], profit: ["profit"], posted: ["posted", "newest", "oldest"] }[name.toLowerCase()] || [name.toLowerCase()];
+          const opts = await sel.locator("option").evaluateAll((os, w) => os.filter((o) => w.some((x) => o.textContent.toLowerCase().includes(x))).map((o) => o.value), syn);
+          if (!opts.length) throw new Error("no sort for " + name); const cur = await sel.inputValue(); await sel.selectOption(opts[(opts.indexOf(cur) + 1) % opts.length]); } }
+      await p.waitForTimeout(400); };
+    // the profit numbers the page shows, in row order (column under the Profit heading, or the profit cell of a card)
+    const shownProfit = () => p.evaluate(() => { const ths = [...document.querySelectorAll("#mega-view thead th")]; const ix = ths.findIndex((t) => t.offsetParent && /profit/i.test(t.innerText));
+      const num = (t) => { const m = (t || "").replace(/,/g, "").match(/([+\-\u2212]?)(\d+(?:\.\d+)?)\s*([KMB]?)/i); if (!m) return null; return (m[1] && m[1] !== "+" ? -1 : 1) * +m[2] * ({ k: 1e3, m: 1e6, b: 1e9 }[m[3].toLowerCase()] || 1); };
+      return [...document.querySelectorAll("#mega-rows tr[data-item]")].map((tr) => { const c = tr.querySelector(".c-net") || (ix >= 0 ? tr.children[ix] : null); return c ? num(c.innerText) : null; }); });
+    const ordered = (v, dir) => { const n = v.filter((x) => x != null); return n.length >= 3 && new Set(n).size >= 3 && n.every((x, i) => i === 0 || (dir < 0 ? x <= n[i - 1] : x >= n[i - 1])) && v.slice(0, n.length).every((x) => x != null); };
     let o = []; try { await clickHead("Profit"); o = await order(); } catch (e) {}
-    const top = o[0] === byProfit[0]; let desc = JSON.stringify(o) === JSON.stringify(byProfit);
-    if (!desc) { try { await clickHead("Profit"); o = await order(); desc = JSON.stringify(o) === JSON.stringify(byProfit); } catch (e) {} }
-    rec("mega.profit-highest-first", desc, "got " + o.join(", "), view);
-    let asc = false; try { await clickHead("Profit"); const o2 = await order(); asc = JSON.stringify(o2) === JSON.stringify(byProfit.slice().reverse()); } catch (e) {}
+    // judged on the profit the page SHOWS when it shows one (the new build estimates a resale; today's board shows the server's flip)
+    const isDesc = async () => { const v = await shownProfit(); return v.some((x) => x != null) ? ordered(v, -1) : JSON.stringify(await order()) === JSON.stringify(byProfit); };
+    const isAsc = async () => { const v = await shownProfit(); return v.some((x) => x != null) ? ordered(v, 1) : JSON.stringify(await order()) === JSON.stringify(byProfit.slice().reverse()); };
+    let desc = false; try { desc = await isDesc(); } catch (e) {}
+    if (!desc) { try { await clickHead("Profit"); o = await order(); desc = await isDesc(); } catch (e) {} }
+    rec("mega.profit-highest-first", desc, "got " + o.join(", ") + " | shown " + JSON.stringify(await shownProfit().catch(() => [])), view);
+    let asc = false; try { await clickHead("Profit"); asc = await isAsc(); } catch (e) {}
     rec("mega.profit-both-ways", asc, "", view);
     let pr = []; try { await clickHead("Price"); pr = await order(); if (JSON.stringify(pr) !== JSON.stringify(byPrice) && JSON.stringify(pr) !== JSON.stringify(byPrice.slice().reverse())) { await clickHead("Price"); pr = await order(); } } catch (e) {}
     rec("mega.price-sorts-by-number", JSON.stringify(pr) === JSON.stringify(byPrice) || JSON.stringify(pr) === JSON.stringify(byPrice.slice().reverse()), "got " + pr.join(", "), view);
     // the sort holds across a refresh of the feed and a trip to another tab
-    let held = false; try { await clickHead("Profit"); let o3 = await order(); if (o3[0] !== byProfit[0]) { await clickHead("Profit"); o3 = await order(); }
-      await p.click("#tab-prices"); await p.waitForTimeout(400); await p.click("#tab-mega"); await p.waitForTimeout(800); const o4 = await order(); held = o3[0] === byProfit[0] && JSON.stringify(o4) === JSON.stringify(o3); } catch (e) {}
+    let held = false; try { await clickHead("Profit"); if (!(await isDesc())) await clickHead("Profit"); const sorted = await isDesc(); let o3 = await order();
+      await p.click("#tab-prices").catch(() => p.click(".nb [data-nb=prices]")); await p.waitForTimeout(400); await openMega(p); await p.waitForTimeout(800); const o4 = await order(); held = sorted && o3.length >= 6 && JSON.stringify(o4) === JSON.stringify(o3); } catch (e) {}
     rec("mega.sort-survives-tab-switch", held, "", view);
-    let kept = false; try { const o5 = await order(); await p.reload({ waitUntil: "load" }); await p.waitForFunction(() => !document.getElementById("tab-mega").hidden, null, { timeout: 30000 }); await p.click("#tab-mega");
-      await p.waitForFunction(() => document.querySelectorAll("#mega-rows tr").length >= 6, null, { timeout: 30000 }); const o6 = await order(); kept = o5[0] === byProfit[0] && JSON.stringify(o6) === JSON.stringify(o5); } catch (e) {}
+    // a sort that is NOT the default (lowest price) must come back after a reload
+    let kept = false; try { await clickHead("Price"); let o5 = await order(); if (JSON.stringify(o5) !== JSON.stringify(byPrice)) { await clickHead("Price"); o5 = await order(); } await p.reload({ waitUntil: "load" }); await p.waitForFunction(() => !document.getElementById("tab-mega").hidden, null, { timeout: 30000 }); await openMega(p);
+      await p.waitForFunction(() => document.querySelectorAll("#mega-rows tr").length >= 6, null, { timeout: 30000 }); const o6 = await order(); kept = JSON.stringify(o5) === JSON.stringify(byPrice) && JSON.stringify(o6) === JSON.stringify(o5); } catch (e) {}
     rec("mega.sort-remembered-after-reload", kept, "", view);
     // the owner's sort list (Dec 22): net profit, % return, discount, lowest price, newest
     const words = await p.evaluate(() => { const v = document.getElementById("mega-view"), root = (v && v.closest("section, .tabpane, main")) || document.body; return [...root.querySelectorAll("th, option, button, [role=option], [role=menuitemradio], label")].map((e) => (e.innerText || e.textContent || "").trim().toLowerCase()).join(" | "); });
@@ -169,11 +209,55 @@ async function groupMega(S, view) {
     const lack = Object.keys(need).filter((k) => !need[k].test(words));
     rec("mega.owner-sort-options", lack.length === 0, "missing: " + lack.join(", "), view);
     // a purchase budget typed as 500K / 15M / 1.5B keeps exactly the deals at or under it
-    const budget = p.locator("input[name*=budget i], input[aria-label*=budget i], input[placeholder*=budget i], input[id*=budget i]").first();
+    let budget = p.locator("#mega-view [data-f=budget], input[name*=budget i], input[aria-label*=budget i], input[placeholder*=budget i], input[id*=budget i]").first();
+    if ((await budget.count()) && !(await budget.isVisible())) { await p.locator("#mega-view .dl-fb, #mega-view button", { hasText: /filter/i }).first().click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(400); }
     if (!(await budget.count())) rec("mega.budget-accepts-500k-15m-1.5b", false, "no budget box on Mega Deals", view);
     else { const res = []; for (const [txt, lim] of [["500K", 5e5], ["15M", 15e6], ["1.5B", 1.5e9]]) { await budget.fill(""); await budget.type(txt); await budget.press("Enter").catch(() => {}); await p.waitForTimeout(500);
         const got = (await order()).filter(Boolean).sort(), want = MEGA.filter((d) => d.p <= lim).map((d) => d.item).sort(); res.push(txt + (JSON.stringify(got) === JSON.stringify(want) ? " ok" : " shows " + got.join("/"))); }
       rec("mega.budget-accepts-500k-15m-1.5b", res.every((r) => / ok$/.test(r)), res.join(" | "), view); }
+    await p.context().close();
+  });
+  // the owner's other Mega Deals asks (Dec 22): min and max filters, Clear all, filters remembered, older and sold deals
+  // never read as buyable, and gross margin, net profit and % return told apart
+  await guard("mega.more", view, async () => {
+    const OLD = Object.assign({}, MEGA[0], { item: "Brown Work Gloves", s: "SynMegaG", t: T - 3 * 3600, p: 3000000, typ: 6000000, flip: 1500000, off: 0.5 });
+    const p = await S.open("/", view, { member: true, mega: MEGA.concat([OLD]), live: E.bundle(steely()) }, ready(N));
+    await p.waitForFunction(() => !document.getElementById("tab-mega").hidden, null, { timeout: 30000 }); await openMega(p);
+    await p.waitForFunction(() => document.querySelectorAll("#mega-rows tr[data-item]").length >= 6, null, { timeout: 30000 }); await p.waitForTimeout(500);
+    const rows = () => p.evaluate(() => [...document.querySelectorAll("#mega-rows tr[data-item]")].filter((tr) => tr.offsetParent).map((tr) => ({ item: tr.dataset.item, t: tr.innerText.replace(/\s+/g, " "), cls: tr.className, aria: tr.getAttribute("aria-label") || "" })));
+    // an old deal (3 h unseen) is either kept out of the default list or plainly marked as maybe gone
+    let r0 = await rows(); const oldRow = r0.find((r) => r.item === OLD.item), fresh = (r) => /\b(seen|posted)\s+\d+\s*(s|m|min)\b/i.test(r.t) && !/may be gone|last seen|gone|sold/i.test(r.t + r.aria);
+    rec("mega.old-deal-not-shown-as-available", !oldRow || /may be gone|last seen|no longer|gone|sold/i.test(oldRow.t + " " + oldRow.aria), oldRow ? oldRow.t.slice(0, 120) : "kept out of the default list", view);
+    if (!oldRow) { const sh = p.locator("#mega-view .dl-all").first(); let shown = false, labelled = false;
+      if (await sh.count()) { await sh.click(); await p.waitForTimeout(500); const r1 = await rows(), o = r1.find((r) => r.item === OLD.item); shown = !!o; labelled = !!o && !fresh(o) && /may be gone|last seen|gone|sold/i.test(o.t + " " + o.aria); await sh.click().catch(() => {}); await p.waitForTimeout(300); }
+      rec("mega.history-can-be-shown", shown, "", view); rec("mega.history-rows-labelled-not-buyable", labelled, "", view); }
+    // gross margin, estimated net profit and % return are three different, named numbers
+    const words = await p.evaluate(() => { const v = document.getElementById("mega-view"); return v ? v.innerText : ""; });
+    let detail = "";   // open the first deal's details
+    const row1 = p.locator("#mega-rows tr[data-item]").filter({ visible: true }).first(), xb = row1.locator(".dl-x").first();   // the details button (not the shop pin, which also has aria-expanded)
+    const opened = (await row1.count()) > 0 && (await xb.count()) > 0;
+    if (opened) { await row1.hover().catch(() => {}); await xb.click({ force: true, timeout: 4000 }).catch(() => {}); await p.waitForTimeout(800);
+      detail = await p.evaluate(() => [...document.querySelectorAll(".dl-xr")].filter((e) => e.offsetParent).map((e) => e.innerText).join(" ")); }
+    const all = (words + " " + detail).toLowerCase();
+    rec("mega.gross-net-return-told-apart", /gross/.test(all) && /(net|est\.?|estimated) profit/.test(all) && /return/.test(all), ["gross", "profit", "return"].filter((w) => !all.includes(w)).map((w) => "no '" + w + "'").join(", ") + (opened ? (detail ? "" : " (details button pressed, nothing opened)") : " (no details button)"), view);
+    rec("mega.profit-not-promised", !/guaranteed|sure profit|risk.free/i.test(all) && /before fees|after your|estimate|not a promise/i.test(all), "", view);
+    // min and max price filters, then Clear all, then a filter kept across a reload
+    const f = (k) => p.locator("#mega-view [data-f=" + k + "]").first();
+    const openF = async () => { if ((await f("p0").count()) && !(await f("p0").isVisible())) { await p.locator("#mega-view .dl-fb").first().click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(300); } };
+    await openF();
+    if (!(await f("p0").count()) || !(await f("p1").count())) { rec("mega.min-max-filters", false, "no minimum and maximum price boxes", view); }
+    else {
+      await f("p0").fill("1M"); await f("p0").press("Tab"); await f("p1").fill("100M"); await f("p1").press("Tab"); await p.waitForTimeout(500);
+      const got = (await rows()).map((r) => r.item).filter((i) => i !== OLD.item).sort(), want = MEGA.filter((d) => d.p >= 1e6 && d.p <= 1e8).map((d) => d.item).sort();
+      rec("mega.min-max-filters", JSON.stringify(got) === JSON.stringify(want), "1M to 100M shows " + got.join("/"), view);
+      await p.reload({ waitUntil: "load" }); await p.waitForFunction(() => !document.getElementById("tab-mega").hidden, null, { timeout: 30000 }); await openMega(p); await p.waitForTimeout(1200);
+      const kept = (await rows()).map((r) => r.item).filter((i) => i !== OLD.item).sort();
+      rec("mega.filters-remembered-after-reload", JSON.stringify(kept) === JSON.stringify(want), "after reload " + kept.join("/"), view);
+      const clr = p.locator("#mega-view .dl-clr, #mega-view button", { hasText: /clear all/i }).first();
+      if (await clr.count()) { await clr.click(); await p.waitForTimeout(500); }
+      const back = (await rows()).map((r) => r.item).filter((i) => i !== OLD.item).length;
+      rec("mega.clear-all-brings-everything-back", back === MEGA.length, back + " of " + MEGA.length + " after Clear all", view);
+    }
     await p.context().close();
   });
 }
@@ -249,7 +333,7 @@ async function openScreen(S, view, sc) {
   // a member sees it (about 1,900 items), so tables, rows and pictures are judged at real length.
   const [id, url, extra] = sc, member = ["card", "deals", "mega", "sell", "positions"].includes(id) || id === "board", synth = /^card/.test(id);
   const p = await S.open(url, view, synth ? { member, mega: MEGA, live: E.bundle(steely()) } : { member, mega: MEGA }, url === "/" || url.startsWith("/#") ? (synth ? ready(N) : BOARD_READY) : null);
-  if (extra === "@mega") { await p.waitForFunction(() => !document.getElementById("tab-mega").hidden, null, { timeout: 30000 }).catch(() => {}); await p.click("#tab-mega").catch(() => {}); await p.waitForTimeout(1200); }
+  if (extra === "@mega") { await p.waitForFunction(() => !document.getElementById("tab-mega").hidden, null, { timeout: 30000 }).catch(() => {}); await openMega(p).catch(() => {}); await p.waitForTimeout(1200); }
   else if (extra) await openCard(p, extra);
   return p;
 }
@@ -270,15 +354,38 @@ async function groupLayout(S, view) {
 }
 // Coming back from an item keeps the player's place in the list (owner, Dec 22): open the 15th board row, close the
 // card with the phone's Back, and the list is where it was
+// Phone navigation (owner's pick, Dec 22): a bar at the bottom with the main places, and every other page one tap away
+// under More. Judged on phones only; each place must be reachable without a sideways swipe.
+async function groupPhoneNav(S, view) {
+  await guard("nav.phone", view, async () => {
+    const p = await S.open("/", view, { member: true, mega: MEGA }, BOARD_READY); await p.waitForTimeout(800);
+    const W = await p.evaluate(() => innerWidth), H = await p.evaluate(() => innerHeight);
+    const bar = await p.evaluate(([W, H]) => { const cands = [...document.querySelectorAll("nav, .nb, [role=navigation], [role=tablist]")].filter((e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); const fixed = cs.position === "fixed" || cs.position === "sticky", bottom = r.height > 0 && r.bottom >= H - 4 && r.top > H * 0.6, rail = r.height >= H * 0.8 && r.width < W * 0.2 && (r.left <= 1 || r.right >= W - 1);   // landscape: a rail down one side
+        return fixed && (bottom || rail); });
+      const b = cands[0]; if (!b) return null; return [...b.querySelectorAll("a, button")].filter((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.right <= W + 1 && r.left >= -1; }).map((x) => x.innerText.trim().replace(/\s+/g, " ")); }, [W, H]);
+    rec("nav.phone.bottom-bar", !!bar && bar.length >= 4, bar ? bar.join(" | ") : "no bar along the bottom (or, in landscape, down the side)", view);
+    const main = ["Deals", "My Items", "More"], lack = bar ? main.filter((w) => !bar.some((b) => b.toLowerCase().includes(w.toLowerCase()))) : main;
+    rec("nav.phone.bar-has-deals-my-items-more", !lack.length, lack.length ? "missing: " + lack.join(", ") : "", view);
+    // under More: Training, Quests, Earn, Recent sales, Feedback, each a visible link or button
+    let under = [];
+    const more = p.locator(".nb [data-nb=more], nav button, nav a", { hasText: /^\s*More\s*$/ }).filter({ visible: true }).first();
+    if (await more.count()) { await more.click().catch(() => {}); await p.waitForTimeout(500);
+      under = await p.evaluate(() => [...document.querySelectorAll("a, button")].filter((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }).map((x) => x.innerText.trim().toLowerCase())); }
+    const want = { training: /train/, quests: /quest/, earn: /earn/, "recent sales": /recent sales|sales/, feedback: /feedback/ };
+    const miss = Object.keys(want).filter((k) => !under.some((u) => want[k].test(u)));
+    rec("nav.phone.more-reaches-every-page", (await more.count()) > 0 && !miss.length, (await more.count()) ? (miss.length ? "not under More: " + miss.join(", ") : "") : "no More button", view);
+    await p.context().close();
+  });
+}
 async function groupReturn(S, view) {
   await guard("nav.return", view, async () => {
     const p = await S.open("/", view, { member: true }, BOARD_READY);
     await p.waitForFunction(() => document.querySelectorAll("#rows tr").length >= 20, null, { timeout: 30000 });
     const row = p.locator("#rows tr").nth(14); await row.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(400);
     const y0 = await p.evaluate(() => scrollY), item = await row.evaluate((e) => e.dataset.item || e.innerText.split("\n")[0]);
-    await row.click(); await p.waitForFunction(() => { const ip = document.querySelector("#ip"); return ip && ip.querySelector(".ih"); }, null, { timeout: 20000 });
+    await row.click(); await p.waitForFunction(() => { const ip = document.querySelector("#ip"); return ip && ip.querySelector(".ih, .eqb1 .b2"); }, null, { timeout: 20000 });
     await p.goBack(); await p.waitForTimeout(900);
-    const st = await p.evaluate(() => ({ y: scrollY, open: (() => { const ip = document.querySelector("#ip"); if (!ip || !ip.querySelector(".ih")) return false; const r = ip.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right <= 0 || r.left >= innerWidth || r.bottom <= 0 || r.top >= innerHeight) return false;
+    const st = await p.evaluate(() => ({ y: scrollY, open: (() => { const ip = document.querySelector("#ip"); if (!ip || !ip.querySelector(".ih, .eqb1 .b2")) return false; const r = ip.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right <= 0 || r.left >= innerWidth || r.bottom <= 0 || r.top >= innerHeight) return false;
       const x = Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 1), y = Math.min(Math.max(r.top + 40, 1), innerHeight - 1), hit = document.elementFromPoint(x, y); return !!hit && ip.contains(hit); })(), url: location.href }));
     rec("nav.board.back-closes-item", !st.open && /maplefm\.gg/.test(st.url), st.open ? "the card is still open after Back" : st.url, view);
     rec("nav.board.return-keeps-place", Math.abs(st.y - y0) <= 40, "scroll " + y0 + " -> " + st.y + " (row " + String(item).slice(0, 30) + ")", view);
@@ -333,6 +440,7 @@ async function groupText(S, view) {
     if (ONLY.includes("mega") && ["desktop", "phone"].includes(view)) await groupMega(S, view);
     if (ONLY.includes("layout")) await groupLayout(S, view);
     if (ONLY.includes("nav") && ["desktop", "phone", "phone-land"].includes(view)) await groupReturn(S, view);
+    if (ONLY.includes("nav") && ["phone", "phone-land", "narrow"].includes(view)) await groupPhoneNav(S, view);
     if (ONLY.includes("images") && ["desktop", "phone"].includes(view)) await groupImages(S, view);
     if (ONLY.includes("text") && ["desktop", "phone"].includes(view)) await groupText(S, view);
   }
