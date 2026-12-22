@@ -7763,7 +7763,7 @@
   // the page is opened (or, for someone with items saved, once the board is idle, to note the day's value). It keeps no
   // list of its own: everything is read from and saved to the trade journal through this door. ?items=old, or a failed
   // download, shows the two pages before it.
-  var MIV = "533ba053", MI_P = null, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
+  var MIV = "e43cc24a", MI_P = null, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
   function miLoad() {
     if (window.FMItems && window.FMItems.on) return Promise.resolve(window.FMItems);
     if (MI_P) return MI_P;
