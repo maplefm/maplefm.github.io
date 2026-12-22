@@ -111,7 +111,7 @@ const unit = (v) => { v = Math.abs(v); return v >= 999.5e6 ? 1e7 : v >= 9.95e6 ?
   if (on(2)) {
     const p = await open({ seed: SEED() }), all = async () => JSON.stringify((await saved(p)).sort((a, z) => (a.id < z.id ? -1 : 1))); await agrees(p, "a full list");
     ok("Zenith's sets are not in Windia's", !(await p.evaluate(() => FMItems.test.groups().hold.some((g) => g.n === "Steely Throwing Knives" && g.q !== 11))));
-    ok("every profit says before fees", await p.evaluate(() => { const t = document.getElementById("items-view").innerText; return /Profit made/.test(t) && /from \d+ sales?, before fees/.test(t) && /Profit if sold now/.test(t) && /estimate, before fees/.test(t) && /no cost\. Not in the profit/.test(t) && /Estimated profit before fees/.test(t); }));
+    ok("every profit says before fees", await p.evaluate(() => { const t = document.getElementById("items-view").innerText; return /Profit made/.test(t) && /\d+ sales?, before fees/.test(t) && /Profit if sold now/.test(t) && /estimate, before fees/.test(t) && /no cost\. Not counted/.test(t) && /Estimated profit before fees/.test(t); }));
     const was = await all(); await pick(p, "Steely"); await p.click('#mi-side [data-do="sold"]'); await p.fill("#mi-sq", "10"); await p.fill("#mi-sp", "12m"); await p.click("#mi-ss"); await p.waitForTimeout(100);
     let S = sums(await saved(p)); ok("selling 10 of 11 leaves 1, and its cost", S.left.a1 === 0 && S.left.a2 === 1, S.left); await agrees(p, "after a part sale");
     ok("  the profit counts only the one with a known cost", near(S.real, 2.2e6 + 5e4), S.real); await undo(p); ok("  Undo puts everything back as it was", (await all()) === was);
