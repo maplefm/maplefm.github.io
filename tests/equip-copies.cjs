@@ -59,7 +59,8 @@ const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\
   const b = fx.attach(await pw.chromium.launch()), ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" })); await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' })); await local(ctx);
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  await p.goto("https://maplefm.gg/", { waitUntil: "load" });
+  // ?equip=cur: cases 7-8 check the card before B1 (assets/equip-view.js), still the fallback; B1 has its own check
+  await p.goto("https://maplefm.gg/?equip=cur", { waitUntil: "load" });
   await p.waitForFunction((n) => window.fmD && window.fmD() && !window.fmD().snap && !window.fmD().preview && window.fmD().byName[n] && window.fmD().L, SL, { timeout: 90000 });
   const got = await p.evaluate(() => {
     const L = window.fmD().L || [], pick = (s, so) => L.filter((l) => l.s === s && !l.chat && (so == null || !!l.so === so));

@@ -397,6 +397,11 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/equip-no-cap.cjs
+      - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
+        # owner approved B1 Dec 22 2026: what it promises, on the real board and the recorded market
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-b1.cjs
       - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
         env:
           FIXTURE: market-a
