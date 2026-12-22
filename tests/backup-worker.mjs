@@ -179,4 +179,5 @@ for (const v of new Set([...src.matchAll(/ACCOUNTS\.(?:get|put|delete|getWithMet
 ok("  also one that is passed on as a variable", names.includes("dm-off:") && names.includes("ch2:"));
 ok("every kind of record the server's code names is classified (" + new Set(names).size + " names)", names.length > 60 && names.every((k) => keyKind(k)[1] !== "unknown"), [...new Set(names)].filter((k) => keyKind(k)[1] === "unknown"));
 const tables = [...src.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/g)].map((y) => y[1]); ok("and every table it makes (" + new Set(tables).size + ")", tables.length > 15 && tables.every((t) => tableKind(t) !== "unknown"), tables.filter((t) => tableKind(t) === "unknown"));
+ok("people's own records are copied, counts and short notes are not", ["kofi-sub:1", "kofi-name:1", "kofi-asked:1", "kofi-cur:1"].every((k) => keyKind(k)[1] === "copy") && ["roles:at", "kofi-access", "kofi-access:err", "streamer-week:2026-12-28"].every((k) => keyKind(k)[1] === "short") && tableKind("market_deals") === "copy" && ["uses", "asked"].every((t) => tableKind(t) === "made"));
 console.log(`\n${n} checks, ${bad} failed`); process.exit(bad ? 1 : 0);
