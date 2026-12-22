@@ -21,7 +21,7 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
   function full(n) { return n > 0 && n < 10 && Math.round(n) !== n ? meso(n) : Math.round(n || 0).toLocaleString("en-US"); }
   function set(id, v) { var e = document.getElementById(id); if (e && v) e.textContent = v; }
   var other = FM_WORLD !== "Windia";
-  fetch(fmWorldFile("prices")).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch(fmWorldFile("summary")).then(function (r) { return r.ok ? r.json() : null; }); }).then(function (s) {
+  fetch(fmWorldFile("prices")).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (!j || !j.rows) throw 0; return j; }).catch(function () { return fetch(fmWorldFile("summary")).then(function (r) { return r.ok ? r.json() : null; }); }).then(function (s) {
     if (!s || !s.rows) return;
     var r = s.rows.filter(function (x) { return x && x.item === name; })[0];
     // another world with no price for this item yet: say so, and leave the page's Windia numbers labeled as Windia's

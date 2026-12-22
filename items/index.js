@@ -42,7 +42,7 @@
   draw();
   // today's numbers: the page is rebuilt daily, the board updates every few minutes
   var DATA = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/", M5 = "?m=" + Math.floor(Date.now() / 3e5);
-  fetch(DATA + "prices-windia.json" + M5).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch(DATA + "summary-public.json" + M5).then(function (r) { return r.ok ? r.json() : null; }); }).then(function (s) {
+  fetch(DATA + "prices-windia.json" + M5).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (!j || !j.rows) throw 0; return j; }).catch(function () { return fetch(DATA + "summary-public.json" + M5).then(function (r) { return r.ok ? r.json() : null; }); }).then(function (s) {
     if (!s || !s.rows) return; var by = {}; s.rows.forEach(function (r) { if (r && r.item) by[r.item] = r; });
     [].forEach.call(document.querySelectorAll(".it"), function (a) {
       var r = by[a.dataset.k]; if (!r || !r.typ) return; a.dataset.p = Math.round(r.typ); a.dataset.v = Math.round(r.vol || 0); a.querySelector(".pr").textContent = meso(r.typ);

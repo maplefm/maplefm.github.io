@@ -619,7 +619,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
     return c.g;
   });
   var m5 = "?m=" + Math.floor(Date.now() / 3e5);   // the small price file first; the whole public summary only when that can't be had
-  var sumP = getJSON(LIVE + "data/prices-windia.json" + m5, 1).catch(function () { return getJSON(LIVE + "data/summary-public.json" + m5, 2); }).catch(function () {
+  var sumP = getJSON(LIVE + "data/prices-windia.json" + m5, 1).then(function (j) { if (!j || !j.rows) throw 0; return j; }).catch(function () { return getJSON(LIVE + "data/summary-public.json" + m5, 2); }).catch(function () {
     STALE_NOTE.push("Couldn't load today's FM prices, so quest costs aren't shown. Reload to try again."); return {};
   });
   function staleBanner() {
