@@ -2883,7 +2883,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var foc = document.activeElement, fr = foc && foc.closest ? foc.closest("#rows > tr, .rowg > tr") : null, fk = fr ? [fr.dataset.item || "", foc === fr ? "" : foc.classList.contains("star") ? ".star" : "button"] : null;
     var tb = $("rows"), tbl = tb.parentNode; tb.textContent = ""; tbl.querySelectorAll(".rowg").forEach(function (g) { g.remove(); });
     if (priceIO) priceIO.disconnect();
-    var upto = Math.max(PAGE, keepRows);
+    var upto = Math.max(PAGE, keepRows), countLine = "Showing " + fmt(shown.length) + " of " + fmt(D.list.length) + " items";
     function row(i) {
       var tr = el("tr"); if (i.n < MIN) tr.className = "thin"; if (state.sel === i.item) tr.classList.add("sel");
       tr.tabIndex = 0; tr.dataset.item = i.item;
@@ -2931,6 +2931,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       // the next prices start where the button was: some browsers keep what is under the list in place instead, 80 rows on
       if (tb.__at != null && first) { var gap = first.getBoundingClientRect().top - tb.__at; if (Math.abs(gap) > 1) window.scrollBy(0, gap); } tb.__at = null;
       if (tb.__next) { tb.__next = false; if (first) first.focus({ preventScroll: true }); }   // the button is gone: a keyboard goes on from the first new row
+      if (state.tab === "prices") $("count").textContent = countLine;
       if (b < shown.length) {
         var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show more prices"); mb.type = "button"; td.colSpan = 7; td.appendChild(mb); more.appendChild(td); last.appendChild(more);
         var on = false, go = function () {
@@ -2943,6 +2944,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         // the button brings more: rows that came by themselves pushed the popular items, Scanner Ranks and the footer away
         // for as long as anyone scrolled, about 100 screens (Dec 22 2026)
         var tbx = tb.closest(".tbox"), ownScroll = tbx && getComputedStyle(tbx).maxHeight !== "none";
+        if (!ownScroll && state.tab === "prices") $("count").textContent = "Showing " + fmt(b) + " of " + fmt(shown.length) + " items";   // what is on the page, since the rest waits for the button
         if (ownScroll && "IntersectionObserver" in window) {
           priceIO = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) go(); }, { root: tbx, rootMargin: "0px 0px 2400px" });
           priceIO.observe(more);
@@ -2964,7 +2966,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       }
     }
     if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : ALTW ? "No " + WORLD + " prices yet" : "No prices yet")); $("empty").appendChild(document.createTextNode(D.list.length ? "Clear the search, pick another category or class, or open Filters." : ALTW ? " " + WORLD + " is new. Prices show here as players scan its Free Market." : "Waiting for the first scan.")); }
-    $("count").textContent = "Showing " + shown.length + " of " + D.list.length + " items";
+    if (!shown.length) $("count").textContent = countLine;
     fitBoard();
     document.querySelectorAll("thead button[data-k]").forEach(function (b) { var th = b.closest("th"); if (b.dataset.k === state.sortK) th.setAttribute("aria-sort", state.sortDir < 0 ? "descending" : "ascending"); else th.removeAttribute("aria-sort"); });
   }
