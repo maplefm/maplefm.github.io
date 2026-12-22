@@ -1605,9 +1605,11 @@ td:has(> .lgt) { white-space: nowrap; }
 .xs.tot em { margin-left: 3px; }
 .tg.unread { background: transparent; color: var(--muted); border: 1px dashed var(--line2); font-weight: 700; }
 .xs.tot, .xs.tot.upx, .xs.tot.downx { color: var(--ink); gap: 0; }
-.xs.tot em.up { color: var(--up); } .xs.tot em.down { color: var(--down); }
+.xs.tot em.up, .xs em.up { color: var(--up); } .xs.tot em.down, .xs em.down { color: var(--down); }
 /* a difference scrolls must have added: blue, as on the new card (Dec 22 2026) */
 .xs em.scr { font-style: normal; color: #1f5fd6; } :root[data-theme="dark"] .xs em.scr { color: #8db4ff; }
+.pbtag em { font-style: normal; font-weight: 800; } .pbtag em.up { color: var(--up); } .pbtag em.down { color: var(--down); }
+.pbtag em.scr { color: #1f5fd6; } :root[data-theme="dark"] .pbtag em.scr { color: #8db4ff; }
 
 /* channel and room stand out on every listing line */
 .li small .wh, .lgl small .wh { font-weight: 900; color: var(--ink); }
