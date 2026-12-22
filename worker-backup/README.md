@@ -35,18 +35,20 @@ A small Cloudflare Worker of its own. Every 6 hours it copies what players saved
 Going back: delete the Worker's timer (or the Worker). Stored copies stay.
 
 ## Recovering
+Step by step, for a person without any AI: [RECOVERY.md](RECOVERY.md). In short:
 Putting real records back is always the owner's separate decision. `tools/recover.mjs` counts first and writes only with `--apply`.
 - It removes nothing the copy doesn't have. Before it writes over anything, it seals what is there now (a player may have saved since the copy) with the same key, stores it under `accounts-backup/before/<id>/`, opens it again, and only then writes. If that fails, nothing is written. To undo: the same command with `--copy <id>`.
 - A record that changes again after that is left alone and counted. Run it again.
 - `before/` is never cleaned up by itself, the bucket lock doesn't cover it, and the hourly watch doesn't look at it.
 - One player: `recover.mjs one ACCOUNT_ID`. Their lists go back as the newest save, or their own devices would put the damaged ones back.
-- Everything: create a new store and database, name them in the config, `recover.mjs all --apply`, check, then point the site server at them.
+- Everything: create a new store and database, name them in the config, `recover.mjs all --apply`, check, then point the site server at them. It refuses stores that already hold accounts, unless `--over-live` is added (the owner's decision).
 - The database alone, last 30 days: Cloudflare's Time Travel is quicker.
 
 ## Limits
 - A copy is not one instant: each record is read at some moment during the run (seconds).
 - Up to 6 hours of changes can fall between two copies. `settings_old` covers part of that for saved lists.
 - Copies live in the same Cloudflare account as the originals. They protect against mistakes, bugs and damage, not against losing the whole account. A second place is a later decision.
+- A saved value that starts with a UTF-8 byte order mark may lose those three bytes. The server writes none.
 - Lose the recovery key and no copy can be opened. That is why it is saved twice and tested.
 - Whoever can deploy to this Cloudflare account could store a false copy. The lock stops them changing an old one.
-- Not yet seen on real Cloudflare: everything here ran in Cloudflare's runtime on a test machine.
+- `tools/cloud-test.mjs` rehearses a recovery on the real Cloudflare in test stores of its own.
