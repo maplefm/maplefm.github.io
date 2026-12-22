@@ -115,26 +115,22 @@ jobs:
           rm -f /tmp/accounts_backup.json
           git fetch -q origin main && git show FETCH_HEAD:tools/backupwatch.py > /tmp/backupwatch.py
           python3 /tmp/backupwatch.py /tmp/accounts_backup.json
-      # The daily copy of it outside Cloudflare (tools/backupoutside.py)
-      - name: Accounts backup elsewhere
-        if: ${{ always() && env.ACCOUNTS_OUTSIDE_ON == '1' }}
-        continue-on-error: true
-        env:
-          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
-        run: |
-          rm -f /tmp/accounts_outside.json
-          git fetch -q origin main && git show FETCH_HEAD:tools/backupoutside.py > /tmp/backupoutside.py
-          python3 /tmp/backupoutside.py check /tmp/accounts_outside.json
-      # The private archive and the token that saves it (tools/archivewatch.py). The token reaches this one step only.
+      # The private archive and the token that saves it (tools/archivewatch.py), and the accounts copy kept there
+      # (tools/backupoutside.py, once switched on). The token reaches this one step only.
       - name: Private archive
         if: always()
         continue-on-error: true
         env:
           ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
         run: |
-          rm -f /tmp/private_archive.json
+          rm -f /tmp/private_archive.json /tmp/accounts_outside.json
           git fetch -q origin main && git show FETCH_HEAD:tools/archivewatch.py > /tmp/archivewatch.py
-          python3 /tmp/archivewatch.py /tmp/private_archive.json
+          bad=0; python3 /tmp/archivewatch.py /tmp/private_archive.json || bad=1
+          if [ "$ACCOUNTS_OUTSIDE_ON" = 1 ]; then
+            git show FETCH_HEAD:tools/backupoutside.py > /tmp/backupoutside.py
+            python3 /tmp/backupoutside.py check /tmp/accounts_outside.json || bad=1
+          fi
+          exit $bad
       - name: Check and repair
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
