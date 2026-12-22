@@ -149,7 +149,7 @@
   }
 
   /* ---------- the page ---------- */
-  var BAR = '<form class="bar" autocomplete="off"><div class="barin"><input type="search" id="mi-q" placeholder="Add an item: 11 steely" aria-label="Add an item. You can type how many first, for example 11 steely" enterkeyhint="done" autocapitalize="off" spellcheck="false"><div class="m-sugg res" id="mi-sugg" hidden></div></div><button type="submit" class="btn pri">Add</button></form>';
+  var BAR = '<form class="bar" autocomplete="off"><div class="barin"><input type="search" id="mi-q" placeholder="Add items: 11 steely, 2 tobi" aria-label="Add items. Type how many first, for example 11 steely. Put a comma between items to add several" enterkeyhint="done" autocapitalize="off" spellcheck="false"><div class="m-sugg res" id="mi-sugg" hidden></div></div><button type="submit" class="btn pri">Add</button></form>';
   function render() { cancelAnimationFrame(DRAW); DRAW = 0; if (!ROOT || !H.on()) return; draw(); }
   function changed() { if (!ROOT || !H.on() || DRAW) return; DRAW = requestAnimationFrame(function () { DRAW = 0; if (H.on()) draw(); }); }
   function draw() {
@@ -193,7 +193,7 @@
   // how the item's price moved, over the longest stretch the board can compare: 7 days, else 3, else 24 hours. The stretch is always said
   function trend(p) { var c = p && p.chg; if (!c || Math.abs(c[1]) < 0.01) return ""; var pc = Math.round(Math.abs(c[1]) * 100) + "%"; return '<span class="m-vh">' + (c[1] > 0 ? "up " : "down ") + pc + " in " + (c[0] === 1 ? "24 hours" : c[0] + " days") + '</span><span aria-hidden="true" class="sm ' + (c[1] > 0 ? "up" : "down") + '" title="Its price now against ' + (c[0] === 1 ? "a day" : c[0] + " days") + ' ago">' + (c[1] > 0 ? "▲" : "▼") + " " + pc + '<span class="mut"> ' + (c[0] === 1 ? "24h" : c[0] + "d") + "</span></span>"; }
   function rank(g) { if (!g.p || !g.p.low.length) return H.ready() ? '<span class="sm mut">no other shop seen</span>' : ""; var b = g.p.low.filter(function (z) { return z.u < g.ask; }).length; return '<span class="sm mut">' + (b ? num(b) + (b === 1 ? " shop" : " shops") + " cheaper" : "cheapest now") + "</span>"; }
-  function none(any) { return '<div class="m-empty"><h2>' + (ST.tab === "list" ? "Nothing listed" : ST.tab === "sold" ? "No sales yet" : any ? "Nothing in Holding" : "What's in your bag?") + "</h2>" + (ST.tab === "hold" ? '<p class="mut">Type it above with how many you have, like <b>11 steely</b> or <b>300 power elixir</b>.</p>' : ST.tab === "list" ? '<p class="mut">Pick an item in Holding and choose what to ask.</p>' : "") + "</div>"; }
+  function none(any) { return '<div class="m-empty"><h2>' + (ST.tab === "list" ? "Nothing listed" : ST.tab === "sold" ? "No sales yet" : any ? "Nothing in Holding" : "What's in your bag?") + "</h2>" + (ST.tab === "hold" ? '<p class="mut">Type it above with how many you have, like <b>11 steely</b>. Several at once works too: <b>11 steely, 5 gfa 60, 300 power elixir</b>.</p>' : ST.tab === "list" ? '<p class="mut">Pick an item in Holding and choose what to ask.</p>' : "") + "</div>"; }
   function watchBox() { return '<details class="m-card m-watch" id="mi-watch"' + (ST.watch ? " open" : "") + '><summary>Watchlist and price alerts</summary><div id="mi-watchin"></div></details>'; }
 
   /* ---------- things that need the player's word ---------- */
