@@ -24,7 +24,7 @@ for (const f of ["saleStacks", "saleCount", "maybeStack", "newestSale", "countUn
 const card = src.slice(src.indexOf("var lastS = "), src.indexOf("var lastS = ") + 1200);
 ok(/var lastS = newestSale\(i\);/.test(card), "the card's Last sold is the newest sale");
 ok(/maybeStack\(i, lastS\)/.test(card) && /var lnote = saleCount\(i, lastS\);/.test(card) && /if \(lnote\) hs\.lastChild\.insertBefore\(el\("small", "hnote" \+ \(lnote\[2\] \? "" : " hinfo"\), lnote\[0\]\)/.test(card), "the card writes what is known of the count under its label, visible without hover");
-const row = src.slice(src.indexOf("function listRow("), src.indexOf("function listRow(") + 2000);
+const row = src.slice(src.indexOf("function listRow("), src.indexOf("function listRow(") + 2600);
 ok(/var unread = !\(x\.n > 1\) && countUnread\(x\) && saleStacks\(i\);/.test(row) && /if \(unread\) lq\.appendChild\(el\("small", "unk", "not read"\)\)/.test(row) && /"lq" \+ \(unread \? " lqn" : ""\)/.test(row) && /\.lq\.lqn::before \{ content: "count "; \}/.test(css) && /\.lq\.lqs::after \{ content: " sold"; \}/.test(css), "sales and listing tables say a count was not read instead of showing 1");
 ok(/lsk \? "lsk" : null/.test(card), "a possible stack gets its own class (styled, testable)");
 ok(/if \(!lsk && \(lastS\.q \|\| 1\) > 1/.test(card) && /short\(lastS\.u\) \+ " each"/.test(card), "a sale whose count was read shows the price each");
@@ -71,6 +71,16 @@ ok(C({ item: "Shades D", typ: 5e6, equip: true, sales: [P(9e6, 0.1)] }) === null
 ok(C({ item: "Rack C", typ: 100, sales: [P(100, 0.1)] }) === null && M({ item: "Rack C", typ: 100, sales: [P(1000, 0.1)] }) === false, "setup items (furniture, chairs) never stack: no count note, no may-be-a-stack");
 ok(C({ item: "Ore E", typ: 100, sales: [P(100, 0.1)] }) === "count not read" && C({ item: "Unknown F", typ: 100, sales: [P(100, 0.1)] }) === null, "items without a game id get no count note");
 ok(ctx.saleCount(charm([]), null) === null, "no sale: no count note");
+// a count the sale didn't carry but the board filled in (Dec 22 2026, thread 09 found 26 in Windia): guessed from the
+// item's usual stack (qg 1) says "may be", as a warning; read for the same listing by another look (qg 2) is a read count
+const G = (q, qg) => Object.assign(P(4000, 0.1, q), { qg });
+const g1 = ctx.saleCount(charm([G(10, 1)]), G(10, 1)) || [], g2 = ctx.saleCount(charm([G(10, 2)]), G(10, 2)) || [];
+ok(g1[0] === "may be a stack of 10" && g1[2] === 1 && /isn't confirmed/.test(g1[1]), "a count guessed from the usual stack: may be a stack of N, a warning", g1);
+ok(g2[0] === "stack of 10" && g2[2] === 0 && /another scanner/.test(g2[1]), "a count read for the same listing by another look: stack of N, says by whom", g2);
+const build = src.slice(src.indexOf("var cat0 = category(name), qty = r.q || 1;"), src.indexOf("var cat0 = category(name), qty = r.q || 1;") + 2500);
+ok(/qty = bundleSeen\[sl \+ "\|" \+ name \+ "\|" \+ r\.p\]; qg = 2;/.test(build) && /\{ qty = ub\.n; qg = 1; \}/.test(build) && /qty: qty, cat: cat0, qg: qg \}/.test(build), "the board marks where a filled-in count came from");
+ok(/if \(o\.qg\) l\.qg = o\.qg;/.test(src) && /if \(qg\) seen\[key\]\.qg = qg;/.test(src), "the mark reaches every sale and listing the board builds");
+ok(/var guessed = !\(x\.n > 1\) && x\.q > 1 && x\.qg === 1 && saleStacks\(i\);/.test(row) && /\(guessed \? "may be " : ""\)/.test(row) && /else if \(guessed\) lq\.appendChild\(el\("small", "unk", "not read"\)\)/.test(row), "sales and listing tables say may be and not read for a guessed count");
 const S = charm([P(108000, 0.1), P(37899, 0.5)]), before = JSON.stringify(S); ctx.maybeStack(S, ctx.newestSale(S));
 ok(JSON.stringify(S) === before, "the sales list is not changed");
 done();

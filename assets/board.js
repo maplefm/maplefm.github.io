@@ -207,7 +207,8 @@
     var q = x.q || 1;
     if (countUnread(x)) return maybeStack(i, x) ? ["count not read · may be a stack", "The count of this sale wasn't read, and its price is 2x or more the usual: it may be several sold together.", 1]
       : ["count not read", "The count of this sale wasn't read: the price is most likely for one, but that isn't confirmed.", 1];
-    if (q > 1) return [q < 50 ? "stack of " + fmt(q) : fmt(q) + " sold · price each", "A stack of " + fmt(q) + " was read with this sale.", 0];
+    if (q > 1 && x.qg === 1) return ["may be a stack of " + fmt(q), "The count of this sale wasn't read. Its price fits this item's usual stack of " + fmt(q) + ", so it is counted as " + fmt(q) + ", but that isn't confirmed.", 1];
+    if (q > 1) return [q < 50 ? "stack of " + fmt(q) : fmt(q) + " sold · price each", x.qg === 2 ? "A stack of " + fmt(q) + " was read for this listing by another scanner." : "A stack of " + fmt(q) + " was read with this sale.", 0];
     return ["1 sold", "A single item was read with this sale.", 0];
   }
   function maybeStack(i, x) {
@@ -1294,14 +1295,17 @@
         var cat0 = category(name), qty = r.q || 1;
         // The other way round for real bundles: arrows read once as 975 and once as 1 at the same price are the bundle.
         // A bundle of 50 or more is never a misread 1; only small counts ("4 for") fall back to 1.
-        if (qty === 1 && bundleSeen[sl + "|" + name + "|" + r.p] && canStack(name, cat0)) qty = bundleSeen[sl + "|" + name + "|" + r.p];
+        // qg (CF-030, Dec 22 2026): where the count came from when this row didn't carry it. 2 = read for the same listing
+        // by another look, 1 = only guessed from the item's usual stack. A guess is never shown as a read count
+        var qg = 0;
+        if (qty === 1 && bundleSeen[sl + "|" + name + "|" + r.p] && canStack(name, cat0)) { qty = bundleSeen[sl + "|" + name + "|" + r.p]; qg = 2; }
         else if (qty > 1 && qty < 50 && (oneSeen[sl + "|" + name + "|" + r.p] || !canStack(name, cat0))) qty = 1;
         else if (qty >= 50 && !canStack(name, cat0)) qty = 1;
-        else if (qty === 1 && usualBundle[name] && canStack(name, cat0)) { var ub = usualBundle[name], pe = r.p / ub.n; if (r.p > ub.each * 4 && pe >= ub.each / 2 && pe <= ub.each * 2) qty = ub.n; }
+        else if (qty === 1 && usualBundle[name] && canStack(name, cat0)) { var ub = usualBundle[name], pe = r.p / ub.n; if (r.p > ub.each * 4 && pe >= ub.each / 2 && pe <= ub.each * 2) { qty = ub.n; qg = 1; } }
         var key = r.s + "|" + name + "|" + r.p + "|" + qty + "|" + (r.k || "");
         if (!chat && r.k !== "b") {
           var g = G[key]; if (!g) { g = G[key] = { obs: {}, x: null }; GO.push(key); }
-          var ok = si + "|" + t, o = g.obs[ok] || (g.obs[ok] = { t: t, S: 0, U: 0, s: s, by: by, stream: stream, cn: cn, name: name, qty: qty, cat: cat0 });
+          var ok = si + "|" + t, o = g.obs[ok] || (g.obs[ok] = { t: t, S: 0, U: 0, s: s, by: by, stream: stream, cn: cn, name: name, qty: qty, cat: cat0, qg: qg });
           // one look at a shop can reach us under two spellings of the same item (a watcher kept "Mystery Paletle
           // Exchange" and "Mystery Palette Exchange Coupon" both): each spelling is the whole count, never added up
           var rk = (r.so ? "S|" : "U|") + r.i; o.n = o.n || {}; o.n[rk] = (o.n[rk] || 0) + 1;
@@ -1320,7 +1324,7 @@
           if (chat) { var sv = chatSrc.get(prev) || {}; if (!sv[by]) { sv[by] = 1; chatSrc.set(prev, sv); prev.sn = (prev.sn || 1) + 1; } if (prev.ns && !r.ns) prev.ns = false; if (!prev.mg && /^(sm|m|im)$/.test(r.mg || "")) prev.mg = r.mg; if (!prev.c && r.c) prev.c = r.c; }
           return;
         }
-        L.push(seen[key] = mk(r, s, name, cn, qty, cat0, t, chat, by, stream, !!r.so));
+        L.push(seen[key] = mk(r, s, name, cn, qty, cat0, t, chat, by, stream, !!r.so)); if (qg) seen[key].qg = qg;
         if (chat) { var o0 = {}; o0[by] = 1; chatSrc.set(seen[key], o0); }
       });
     });
@@ -1339,7 +1343,7 @@
         for (var k = 0, out = []; k < n; k++) out.push(fresh[k] || rows[rows.length - 1 - (k % rows.length)]);
         return out;
       };
-      var add = function (o, so, n, t0) { pick(o, so, n).forEach(function (r) { var l = mk(r, o.s, o.name, o.cn, o.qty, o.cat, o.t, false, o.by, o.stream, so); l.oc = oc++; if (PUMP_BUILD && t0) l.t0 = t0; if (so) paid[sig(r)] = (paid[sig(r)] || 0) + 1; if (!l.x && one && g.x && g.x.x) { l.x = g.x.x; l.xt = g.x.xt || []; l.xj = g.x.xj || ""; } L.push(l); }); };
+      var add = function (o, so, n, t0) { pick(o, so, n).forEach(function (r) { var l = mk(r, o.s, o.name, o.cn, o.qty, o.cat, o.t, false, o.by, o.stream, so); if (o.qg) l.qg = o.qg; l.oc = oc++; if (PUMP_BUILD && t0) l.t0 = t0; if (so) paid[sig(r)] = (paid[sig(r)] || 0) + 1; if (!l.x && one && g.x && g.x.x) { l.x = g.x.x; l.xt = g.x.xt || []; l.xj = g.x.xj || ""; } L.push(l); }); };
       obs.forEach(function (o) {
         if (o.S < cur && o.t - hiT > 30 * 6e4) { cur = 0; paid = {}; }   // the shop was reopened: earlier sales stay counted
         if (o.S > cur) { add(o, true, o.S - cur); cur = o.S; }   // new sold slots since the last look are new sales
@@ -5672,10 +5676,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     var li = el("div", "li" + (buy && (st === "gone" || st === "sold") ? " gone" : buy && st === "old" ? " stale" : ""));
     // a small stack (crates in 11s) sells whole: its price leads, with the price each under it (owner, Nov 30 2026)
     var whole = !(x.n > 1) && x.q > 1 && x.q < 50;
-    var p = el("div", "p"); p.appendChild(money(whole ? x.p : x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
+    // a count only guessed from the item's usual stack (qg 1) says so, here as on the card (CF-030, Dec 22 2026)
+    var guessed = !(x.n > 1) && x.q > 1 && x.qg === 1 && saleStacks(i);
+    var p = el("div", "p"); p.appendChild(money(whole ? x.p : x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, (guessed ? "may be " : "") + (x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p)))); li.appendChild(p);
     // a count the feed didn't send is not shown as 1 (owner, v06 section 5): say it wasn't read, as the Where column does
     var unread = !(x.n > 1) && countUnread(x) && saleStacks(i);
-    var lq = el("span", "lq" + (unread ? " lqn" : "") + (buy ? "" : " lqs"), unread ? null : whole ? "1 stack" : fmt(x.n > 1 ? 1 : x.q || 1)); if (unread) lq.appendChild(el("small", "unk", "not read")); li.appendChild(lq);
+    var lq = el("span", "lq" + (unread ? " lqn" : "") + (buy ? "" : " lqs"), unread ? null : whole ? "1 stack" : fmt(x.n > 1 ? 1 : x.q || 1)); if (unread) lq.appendChild(el("small", "unk", "not read")); else if (guessed) lq.appendChild(el("small", "unk", "not read")); li.appendChild(lq);
     var shop = el("div", "lshop"), nb = sellerEl(x); shop.appendChild(nb);
     if (x.sh) shop.appendChild(el("small", "lsh", "“" + x.sh + "”"));
     li.appendChild(shop);
