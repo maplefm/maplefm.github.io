@@ -25,7 +25,7 @@ jobs:
           git config --global user.name maplefm
           git config --global user.email maplefm@users.noreply.github.com
           git fetch -q origin main && git worktree add -q /tmp/main origin/main
-          git clone -q -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
+          git clone -q --depth 5 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch   # the newest state only: the whole history is over 10 GB
           cd /tmp/arch && mkdir -p data
           python3 /tmp/main/tools/report.py data /tmp/main/data/itemdb.json data/report.json
           timeout 240 python3 /tmp/main/tools/reportpdf.py /tmp/main data/report.json /tmp/market-close.pdf || echo "no PDF this time"
