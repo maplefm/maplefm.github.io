@@ -4550,12 +4550,16 @@
     placeCard();
   }
   function placeCard() {
-    var hs = $("hsearch"), rs = document.documentElement.style; if (!hs || !cardOpen()) return;
+    // the two offsets are set on the two boxes that use them (.hsearch, .side), not on the page root: a custom property
+    // on the root is inherited by every element, so the first open restyled the whole page (about 3,000 elements, 100 ms
+    // on a slowed phone; Dec 22 2026)
+    var hs = $("hsearch"), sd = $("side"); if (!hs || !cardOpen()) return;
+    var put = function (k, v) { [hs, sd].forEach(function (e) { if (e && e.style.getPropertyValue(k) !== v) e.style.setProperty(k, v); }); };
     if (window.innerWidth > (CARD ? 860 : 1180)) {
       var tp = document.querySelector(".top"), tb = tp ? Math.max(0, tp.getBoundingClientRect().bottom) : 0;
-      rs.setProperty("--srchtop", Math.round(tb + 4) + "px");
-      rs.setProperty("--cardtop", Math.round(tb + 4 + hs.offsetHeight + 12) + "px");
-    } else rs.setProperty("--cardtop", Math.round(hs.getBoundingClientRect().bottom) + "px");
+      put("--srchtop", Math.round(tb + 4) + "px");
+      put("--cardtop", Math.round(tb + 4 + hs.offsetHeight + 12) + "px");
+    } else put("--cardtop", Math.round(hs.getBoundingClientRect().bottom) + "px");
   }
   function closeCard(nav) {
     if (CARD) { if (!nav) cardSay({ close: 1 }); return; }
@@ -7436,7 +7440,7 @@
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "5091eaa7", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "6943d1bd", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {
