@@ -187,4 +187,7 @@ html.mi-open { overflow: hidden; }
 @media (max-width: 620px) and (max-height: 700px) { .mi .mv { padding: 0 0 4px; } .mi .m-key { margin-top: -2px; } .mi .tabs2 { padding: 8px 10px 6px; } }
 .mi .m-note.m-soft { color: var(--muted); } .mi .m-pt { fill: var(--accent); stroke: none; } .mi .stats2 .m-su { font-weight: 400; }
 @media (max-width: 699px) { .mi .mv { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 6px 10px; } .mi .mv.m4 { grid-template-columns: 1fr 1fr; } }
+/* with four periods to choose from (over 90 days of history) they get a line of their own on a phone */
+@media (max-width: 620px) { .mi .r4 .hv { grid-column: 1 / -1; } .mi .r4 .m-gt { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; } .mi .r4 .m-rng, .mi .r4 .m-rng button { flex: 1; } .mi .m-hero.r4 #mi-ch { grid-row: 3; } .mi .m-hero.r4 .mv { grid-row: 4; } }
+@media (max-width: 375px) { .mi .m-seg button { padding: 0 4px; } .mi .m-seg small { margin-left: 3px; } .mi .vs { padding: 0 8px; } }
 @media (max-width: 350px) { .mi .tabs2 { flex-wrap: wrap; } .mi .tabs2 .m-seg { flex: 1 0 100%; } .mi .vs { flex: 1; } .mi .mv { align-items: end; } }
