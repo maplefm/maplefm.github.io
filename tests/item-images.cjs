@@ -15,7 +15,7 @@ const log = []; const ok = (n, c, note) => { log.push(!!c); console.log((c ? "ok
 const cors = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };
 const J = (r, j) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(j) });
 const ocrKey = (s) => s.toLowerCase().replace(/ri/g, "n").replace(/rn/g, "m").replace(/vv/g, "w").replace(/[^a-z0-9|]/g, "").replace(/[l1|]/g, "i").replace(/t/g, "f").replace(/[vy]/g, "w").replace(/0/g, "o").replace(/5/g, "s");
-const ITEM = "Work Gloves", ITEM_ID = 1082000;   // a popular item, treated here as one with no icon: it shows in every place pictures do
+const ITEM = "Steely Throwing Knives", ITEM_ID = 2070005;   // a popular item, treated here as one with no icon: it shows in every place pictures do (not an equip: their card draws its own picture)
 
 (async () => {
   const b = await pw[process.env.ENGINE || "chromium"].launch();
