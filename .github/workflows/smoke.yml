@@ -89,6 +89,8 @@ jobs:
         run: python3 tests/qawatch.py
       - name: Private archive and its token are watched
         run: python3 tests/archive-watch.py
+      - name: Outside monitor hears only checked results, and its key goes nowhere else
+        run: python3 tests/heartbeat.py
       # Dec 22 2026 (owner rule): production runs without any AI service. Fails if an AI host, SDK, key, binding or
       # workflow step enters the site, server, scanners or jobs. The self-test plants one of each kind.
       - name: Nothing in production needs an AI service
