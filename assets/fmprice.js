@@ -48,8 +48,10 @@
     say("Couldn't load today's FM prices just now, so these are " + (builtAt ? "from " + when(builtAt) + ", when this page was built" : "from when this page was built, and may be out of date") + ". Reload to try again.", true);
   }
   var done = false, timer = setTimeout(function () { if (!done) { done = true; fallback(); } }, 12000);
-  fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json?m=" + Math.floor(Date.now() / 3e5))
-    .then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+  // the small price file first; the whole public summary, four times the size, only when that one can't be had
+  var data = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/", m5 = "?m=" + Math.floor(Date.now() / 3e5);
+  fetch(data + "prices-windia.json" + m5).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+    .catch(function () { return fetch(data + "summary-public.json" + m5).then(function (r) { return r.ok ? r.json() : null; }); }).then(function (s) {
       if (done) return; done = true; clearTimeout(timer);
       if (!s || !s.rows) { fallback(); return; }
       var P = {}; s.rows.forEach(function (r) { if (r && r.item && r.typ) P[r.item] = r.typ; });

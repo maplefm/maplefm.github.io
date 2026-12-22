@@ -90,7 +90,7 @@ def ok(n, c, d=""):
     global P, F
     if c: P += 1; print("ok  ", n)
     else: F += 1; print("FAIL", n, "|", str(d)[:700])
-PUBLIC = ["snap.json", "summary-public.json", "cheap-windia.json", "hoverwanted.json", "names.json"]
+PUBLIC = ["snap.json", "summary-public.json", "prices-windia.json", "cheap-windia.json", "hoverwanted.json", "names.json"]
 NOWS, LOGS = {}, {}
 def scrub(o, t0, path=""):
     """Two runs are built seconds apart, so clock readings are made comparable and nothing else is touched: a time is
@@ -203,7 +203,7 @@ at = lambda s, i, p: round((NOWS[R] / 1000 - (hr.get(key(s, i, p)) or [0])[0]) /
 ok("when each protection began is carried to the next build unchanged, and a new one is written down", (at(HELD_S, ITEM, HELD_P), at(EQ_S, EQ, EQ_P), at(ROLL_S, ROLL, ROLL_P)) == (16, 14, 1), hr)
 ok("no public file carries the protections", not any(('"%s"' % k) in open(os.path.join(x, f)).read() for x in (B, R, S, ZS) for f in PUBLIC + ["summary-zenith-public.json", "cheap-zenith.json"] for k in ("held", "heldNames", "heldOld", "t0") if os.path.isfile(os.path.join(x, f))), None)
 # the owner's list, one situation at a time and then all together
-for w, d, d0, files in (("Windia", S, S0, PUBLIC), ("Zenith", ZS, ZS0, ["snap.json", "summary-zenith-public.json", "cheap-zenith.json", "names.json"])):
+for w, d, d0, files in (("Windia", S, S0, PUBLIC), ("Zenith", ZS, ZS0, ["snap.json", "summary-zenith-public.json", "prices-zenith.json", "cheap-zenith.json", "names.json"])):
     texts = {f: open(os.path.join(d, f)).read() for f in files if os.path.isfile(os.path.join(d, f))}
     snap = texts["snap.json"]
     for c in CASES:
@@ -217,7 +217,7 @@ ok("nine minutes after the post, the public prices file is the same as if they h
 spc = json.load(open(os.path.join(C, "summary-public.json"))); spa = json.load(open(os.path.join(A, "summary-public.json")))
 ok("eleven minutes after the post, the public prices count it like any other listing", [r["n"] for r in spc["rows"] if r["item"] == ITEM] > [r["n"] for r in spa["rows"] if r["item"] == ITEM], ([r["n"] for r in spc["rows"]], [r["n"] for r in spa["rows"]]))
 # Zenith's board has its own scans, posts and public files
-for f in ("snap.json", "summary-zenith-public.json", "cheap-zenith.json"):
+for f in ("snap.json", "summary-zenith-public.json", "prices-zenith.json", "cheap-zenith.json"):
     d = diffs(load(ZA, f), load(ZB, f)); marks = exact(json.load(open(os.path.join(ZB, f))))
     ok(f"Zenith, {f}: nine minutes after the post, the file is the same as if the deals had never been seen", not d and not marks, (marks[:4], d[:4]))
 xz = exact(json.load(open(os.path.join(ZC, "snap.json")))); qz = quoted(ZB)

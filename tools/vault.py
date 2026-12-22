@@ -17,7 +17,7 @@ import base64, gzip, json, os, sys, time
 
 MAGIC = b"FMV1"
 # plain on purpose: what every visitor already sees on the board or the public pages
-PUBLIC = {"itemdb.json", "names.json", "summary-public.json", "cheap-windia.json", "cheap-zenith.json", "ranks.json", "report.json", "credits.json",
+PUBLIC = {"itemdb.json", "names.json", "summary-public.json", "cheap-windia.json", "cheap-zenith.json", "prices-windia.json", "prices-zenith.json", "ranks.json", "report.json", "credits.json",
           "maintenance.json", "nexon_news.json", "live.sig", "hoverwanted.json"}
 # what a signed-in member's board loads, in one file
 MEMBER = ["watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", "streams.json",
@@ -58,6 +58,25 @@ def public_summary(j):
                   and not str(r.get("item") or "").rstrip().endswith(("…", "..."))]
     pub["public"] = True
     return pub
+
+
+# The small public price file (Dec 22 2026). The item, quest, crafting, map and training pages each show a handful of
+# prices and downloaded the whole public summary for them: about 246 KB, four fifths of an item page. This is the same
+# file with only what those pages read, a quarter of the size. It is cut from the public summary, so it can never hold
+# anything that one doesn't. Same shape on purpose: a page that can't get it reads the big one instead.
+PRICES = ("item", "typ", "lo", "hi", "n", "kind", "check", "conf", "salesN", "vol", "equip", "basis", "v2p")
+
+
+def public_prices(pub):
+    rows = []
+    for r in pub["rows"]:
+        o = {k: r[k] for k in PRICES if r.get(k)}
+        rough = [f for f in (r.get("flags") or []) if str(f).startswith("Rough price")]      # all a page asks of the flags
+        if rough: o["flags"] = rough
+        day = (r.get("mv") or [None])[0]                                                     # the one-day move
+        if isinstance(day, (int, float)): o["mv"] = [round(day, 4)]
+        rows.append(o)
+    return {k: v for k, v in {"at": pub.get("at"), "world": pub.get("world"), "rows": rows, "public": True}.items() if v is not None}
 
 
 # what is left of an item when the board without held deals isn't there: what its sales say, nothing an open listing does

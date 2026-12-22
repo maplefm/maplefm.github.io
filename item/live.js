@@ -1,7 +1,8 @@
 // Item pages are built once a day; this swaps in the board's current numbers when the page opens.
 // Worlds (Nov 29 2026): the page shows the visitor's world, the one they picked on the board (fm-world, or ?w=).
 // Each world's files follow one rule, so a new world needs only its name here and on the board: prices in
-// summary-<world>-public.json (Windia: summary-public.json), records in records-<world>.json.
+// prices-<world>.json (a quarter of summary-<world>-public.json, which is read instead when it is missing), records in
+// records-<world>.json.
 var FM_WORLDS = ["Windia", "Zenith"];
 var FM_WORLD = (function () {
   try { var m = /[?&]w=([a-z]+)/i.exec(location.search), w = m ? m[1] : localStorage.getItem("fm-world") || ""; w = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); return FM_WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; }
@@ -20,7 +21,7 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
   function full(n) { return n > 0 && n < 10 && Math.round(n) !== n ? meso(n) : Math.round(n || 0).toLocaleString("en-US"); }
   function set(id, v) { var e = document.getElementById(id); if (e && v) e.textContent = v; }
   var other = FM_WORLD !== "Windia";
-  fetch(fmWorldFile("summary")).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+  fetch(fmWorldFile("prices")).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch(fmWorldFile("summary")).then(function (r) { return r.ok ? r.json() : null; }); }).then(function (s) {
     if (!s || !s.rows) return;
     var r = s.rows.filter(function (x) { return x && x.item === name; })[0];
     // another world with no price for this item yet: say so, and leave the page's Windia numbers labeled as Windia's

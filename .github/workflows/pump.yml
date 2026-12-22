@@ -169,7 +169,7 @@ jobs:
             [ -f $T/hunt.py ] && { python3 $T/hunt.py /tmp/arch/data /tmp/arch/data/summary.json /tmp/arch/data/hunt.json || true; python3 $T/hunt.py /tmp/arch/data /tmp/arch/data/summary-zenith.json /tmp/arch/data/hunt-zenith.json Zenith || true; }
             # credits.json stays private in the archive (Nov 30 2026): only signed-in scanners see earnings, through the Worker
             rm -f data/credits.json
-            for f in hunt hunt-zenith summary-public summary-zenith-public ranks report names covhours health lifetime-public cheap-windia cheap-zenith stream-worlds-public; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
+            for f in hunt hunt-zenith summary-public summary-zenith-public ranks report names covhours health lifetime-public cheap-windia cheap-zenith prices-windia prices-zenith stream-worlds-public; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
             for f in /tmp/arch/data/*-icons.json; do [ -f "$f" ] && cp "$f" data/; done
             # quest needs read off streams: the public copy carries how many channels agree, never which ones
             [ -f $T/streamquests.py ] && [ -f /tmp/arch/data/stream-quests.json ] && { python3 $T/streamquests.py public /tmp/arch/data/stream-quests.json data/stream-quests.json || true; }
@@ -178,6 +178,8 @@ jobs:
             git add -A data
             git add -f data/stream-quests.json 2>/dev/null || true
             git add -f data/covhours.json data/health.json data/lifetime-public.json data/summary-zenith-public.json data/hunt.json data/hunt-zenith.json data/cheap-windia.json data/cheap-zenith.json data/stream-worlds-public.json 2>/dev/null || true
+            # the small price files, on their own line: one missing name makes git add nothing at all
+            for w in windia zenith; do [ -f data/prices-$w.json ] && git add -f data/prices-$w.json; done; true
             for f in /tmp/arch/data/records-*.json; do [ -f "$f" ] && cp "$f" data/ && git add -f "data/$(basename "$f")"; done; true   # ignored by the live branch's .gitignore otherwise
             if ! git diff --cached --quiet; then
               git commit -q -m "Live pump: prices and ranks"

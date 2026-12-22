@@ -126,11 +126,12 @@ with sync_playwright() as p:
     if ALT and j.get("world") != "Zenith":
         print("not a Zenith board, not saved"); sys.exit(1)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from vault import public_summary, private_summary
+    from vault import public_summary, private_summary, public_prices
     if not notes: notes = {"held": before["held"]}
     json.dump(dict(private_summary(j, jp if PUBLIC_OK else None), **notes), open(OUT, "w", encoding="utf-8"), separators=(",", ":"))
     if ALT:
         if PUBLIC_OK: json.dump(public_summary(jp), open(os.path.join(os.path.dirname(OUT) or ".", "summary-zenith-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
+        if PUBLIC_OK: json.dump(public_prices(public_summary(jp)), open(os.path.join(os.path.dirname(OUT) or ".", "prices-zenith.json"), "w", encoding="utf-8"), separators=(",", ":"))
         key = os.environ.get("INBOX_PULL_KEY") or ""
         if snap and key:
             import urllib.request
@@ -145,6 +146,7 @@ with sync_playwright() as p:
         sys.exit(0)
     # the public copy: prices only (tools/vault.py decides what stays for signed-in members)
     if PUBLIC_OK: json.dump(public_summary(jp), open(os.path.join(os.path.dirname(OUT) or ".", "summary-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
+    if PUBLIC_OK: json.dump(public_prices(public_summary(jp)), open(os.path.join(os.path.dirname(OUT) or ".", "prices-windia.json"), "w", encoding="utf-8"), separators=(",", ":"))
     # equips that need a hover, for FM Watcher's "hover these" nudge: item names and typical prices only
     hw = jp.get("hw") or []
     if PUBLIC_OK: json.dump({"at": int(time.time()), "items": hw}, open(os.path.join(os.path.dirname(OUT) or ".", "hoverwanted.json"), "w", encoding="utf-8"), separators=(",", ":"))

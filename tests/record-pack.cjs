@@ -8,7 +8,7 @@
 const fx = require("./fixture.cjs");
 const RAW = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/", API = "https://api.maplefm.gg/", SITE = "https://maplefm.gg/";
 const LIST = [
-  ...["summary-public", "ranks", "lifetime-public", "itemdb", "names", "itemguide", "nx_prices", "maintenance", "mapnames", "abbr", "stream-worlds-public"].map((n) => RAW + n + ".json"),
+  ...["summary-public", "prices-windia", "prices-zenith", "ranks", "lifetime-public", "itemdb", "names", "itemguide", "nx_prices", "maintenance", "mapnames", "abbr", "stream-worlds-public"].map((n) => RAW + n + ".json"),
   ...["data/mobs.json", "i/missing.json", "download/version.json"].map((n) => SITE + n),
   ...["me", "public/stats", "public/scanners", "public/popular", "public/kofi-income", "public/gone", "public/supporters", "market?world=Windia", "market?world=Zenith",
     "data/snap", "data/snap?w=zenith", "data/snap-status", "data/snap-status?w=zenith", "data/fast", "data/fast?club=1", "data/fast?world=zenith"].map((n) => API + n),
