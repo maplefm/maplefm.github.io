@@ -153,7 +153,8 @@ if (on("page") || on("race") || on("two") || on("one") || on("old") || on("share
   // the first person's page logs a trade in the instant after the change, before it has loaded again
   await signIn("member"); let typed = ""; await p1.exposeFunction("typed", (v) => { typed = v; }); await p1.goto("about:blank"); await signIn("member");
   await p1.evaluate(() => { localStorage.setItem("fm-sync-who", "someone-else"); localStorage.setItem("fm-trades", "[]"); document.getElementById("tab-pos").click(); document.getElementById("pos-item").value = "Red Whip"; document.getElementById("pos-paid").value = "1m"; document.getElementById("pos-add").click(); window.typed(localStorage.getItem("fm-trades")); }).catch(() => {});
-  await until(async () => typed !== ""); ok("K. a page that is out of date writes nothing into the other person's lists", typed === "[]", typed.length); await p1.goto("about:blank");
+  await until(async () => typed !== ""); ok("K. a page that is out of date writes nothing into the other person's lists", typed === "[]", typed.length);
+  await until(() => p1.goto("about:blank").then(() => true, () => false));   // (the page is loading itself again just then, and that can cut this off)
   }
   if (on("old")) {
   // H. a browser that last saved with the page before this change: it knows when that was (fm-sync-at), not what
