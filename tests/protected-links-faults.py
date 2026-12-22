@@ -21,7 +21,7 @@ W = [  # (name, file, from, to)
  ("answer can be cached", "index.js", 'const H = { "Cache-Control": "no-store" };', "const H = {};"),
  ("codes kept forever", "index.js", "x: linkStats(rec.x) }), { expirationTtl: 30 * DAY });", "x: linkStats(rec.x) }), {});"),
  ("watch DM link names seller and price", "index.js", 'o.code ? "&L=" + o.code : (', '(o.code ? "&L=" + o.code : "") + ('),
- ("watch DM built from seller and price", "index.js", 'url: siteLink("watch", d.world || "Windia", { item: d.item, t: d.t, code: await linkCode(env, { item: d.item, w: d.world || "Windia", s: d.s, p: d.p, ask: d.ask, q: d.q, t: d.start || d.t }) })', 'url: siteLink("watch", d.world || "Windia", { item: d.item, s: d.s, p: d.p, t: d.t })'),
+ ("watch DM built from seller and price", "index.js", 'url: siteLink("watch", d.world, { item: d.item, t: d.t, code: await linkCode(env, { item: d.item, w: d.world, s: d.s, p: d.p, ask: d.ask, q: d.q, t: d.start || d.t }) })', 'url: siteLink("watch", d.world, { item: d.item, s: d.s, p: d.p, t: d.t })'),
  ("stat alert link names seller and price", "alerts.js", 'code ? "&L=" + code : (', '(code ? "&L=" + code : "") + ('),
 ]
 P = [
