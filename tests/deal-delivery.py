@@ -137,7 +137,7 @@ if not os.environ.get("DISCORD_PY"):
         ("the clock starts when the run began", 'e["sent"] = int(time.time())', 'e["sent"] = now', "FAIL accepted: sent is when Discord answered"),
         ("a refused post is dropped", "if e[\"tries\"] < DEAL_TRIES: continue", "if False: continue", "FAIL refused: the next run posts it"),
         ("an unclear answer is sent again", 'how = "failed" if LAST.get("unsent") else', 'how = "failed" if LAST.get("status") == "uncertain" else', "FAIL timed out: it may have arrived"),
-        ("posts long after protection began", 'if not when["ok"] or key in seen: continue', "if key in seen: continue", "FAIL Windia: seen a minute ago, protected for 12:01"),
+        ("posts long after protection began", 'if not when["ok"]: skips.setdefault(key, [now, "late"]); continue', "", "FAIL Windia: seen a minute ago, protected for 12:01"),
         ("an unclear answer isn't written down", 'elif how == "uncertain": e["maybe"] = int(time.time())', "", "FAIL timed out: and the public is held off"),
         ("the journal is never read", "if hold.journal(feed_path, [state_path, box_path], back=True)", "if False", "FAIL a post whose record was lost")):
         d = tempfile.mkdtemp(); shutil.copytree(os.path.join(ROOT, "tools"), d + "/tools", ignore=shutil.ignore_patterns("__pycache__")); p = d + "/tools/discord.py"

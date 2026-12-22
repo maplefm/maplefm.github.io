@@ -109,11 +109,11 @@ async function back(b, s) {
   await p.locator("#sugg .so").nth(1).click(); await p.waitForFunction(() => /item=/.test(location.hash)); await p.goBack(); await p.waitForTimeout(700); const c = await st(); ok(s, "Back from an item opened out of a search returns to that search", a[0] === "glove" && a[1] > 5 && JSON.stringify(a) === JSON.stringify(c), [a, c]); await p.context().close();
 }
 // the deals beside the prices are ones the Deals page gives a profit for, and each opens the item with that very shop marked
-async function dealing(b, s) {
-  const p = await open(b, s), q = s === "phone" ? "#fstrip .fd" : "#fdl .fd"; await p.waitForSelector(q);
+async function dealing(b, s) {   // no tip of the visit here: it takes the place of the last deals
+  const p = await open(b, s, { ls: { "fm-nudge": JSON.stringify({ v: 1, s: 0, o: 0, off: 1, done: { stream: 1, watch: 1, dm: 1, earn: 1, discord: 1 } }) } }), q = s === "phone" ? "#fstrip .fd" : "#fdl .fd"; await p.waitForSelector(q);
   const L = await p.evaluate((q) => { const by = {}; FMFRONT.rows().forEach((r) => { (by[r.item] = by[r.item] || []).push(FMDEALS._.est(r).net); }); return [...document.querySelectorAll(q)].map((e) => [e.dataset.item, by[e.dataset.item] || []]); }, q);
   ok(s, "every deal beside the prices has a profit estimate on the Deals page", L.length > 0 && L.every((x) => x[1].some((n) => n > 0)), L.filter((x) => !x[1].some((n) => n > 0)));
-  const bad = []; for (let k = 0; k < L.length; k++) { await p.locator(q + ":nth-child(" + (k + 1) + ")").click(); const e = p.locator(".came, .b2-came").first(); const on = await e.waitFor({ timeout: 6000 }).then(() => p.waitForTimeout(300)).then(() => e.evaluate((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })).catch(() => false); if (!on) bad.push(L[k][0]); await p.goBack(); await p.waitForTimeout(250); }
+  const bad = []; for (let k = 0; k < L.length; k++) { await p.locator(q + ":nth-child(" + (k + 1) + ")").click(); const on = await p.waitForFunction(() => { const x = document.querySelector(".came, .b2-came"), r = x && x.getBoundingClientRect(); return !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; }, null, { timeout: 6000 }).then(() => true, () => false); if (!on) bad.push(L[k][0]); await p.goBack(); await p.waitForTimeout(250); }
   ok(s, "each deal opens with its own shop on the screen and marked", !bad.length, bad); await press(p, "#rows tr[data-item]"); await p.waitForTimeout(800); ok(s, "an item opened from the list marks no shop", !(await p.locator(".came, .b2-came").count())); await p.context().close();
 }
 // "This page keeps trying": when the prices can be had again, they come without a press

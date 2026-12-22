@@ -84,6 +84,12 @@ table.rows .spn{white-space:nowrap;font-weight:600;color:var(--muted,#6b6280);ma
 @media (max-width:560px){main table.rows td,main table.rows th{padding-left:5px;padding-right:5px}table.rows a.lv{font-size:0;width:8px;height:8px;padding:6px;margin:-6px -6px -6px -3px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}}
 table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:none;font-weight:700;background:none;border:0;padding:0}
 table.rows td:first-child a:not(.lv)::after{content:"";position:absolute;inset:0}
+/* Safari before its spring 2026 repair ignores position:relative on a table row, so the tap area above covered the whole screen and
+   any tap opened the last row's link (SA-76, Dec 22 2026). For Safari's engine only (the one that knows -webkit-hyphens) the first
+   cell holds the area, and it is as wide as the box around the table. Without container units only the first cell is the button.
+   fitline.js takes the area away while it measures names. Test: tests/row-taps.cjs */
+@supports (-webkit-hyphens:none){table.rows tr{position:static}table.rows td:first-child{position:relative}table.rows.fitting td:first-child a::after{display:none}}
+@supports (-webkit-hyphens:none) and (width:1cqw){:has(>table.rows){container-type:inline-size}table.rows td:first-child a:not(.lv)::after{right:auto;width:100cqw}}
 table.rows tr:has(td:first-child a:not(.lv)){cursor:pointer}
 table.rows tr:has(td:first-child a:not(.lv)):hover td{background:var(--panel2,#f7f2ff)}
 table.rows tr:has(td:first-child a:not(.lv)) td:first-child{box-shadow:inset 3px 0 0 transparent}

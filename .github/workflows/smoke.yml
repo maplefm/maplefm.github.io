@@ -150,6 +150,9 @@ jobs:
       # Dec 4 2026: an item click opens its live card over the page; Back, Escape and the phone handle close it in place
       - name: Item card popup opens and closes in place
         run: node tests/quickcard-ux.cjs
+      # Dec 22 2026 (SA-76): in older Safari any tap on the first screen of 499 pages opened the last row's link
+      - name: A tap on a list row opens that row's page, also in older Safari
+        run: node tests/row-taps.cjs
       # Search by stats used like a person on a phone: shipped once with a + button that piled "1 att" into the box
       # Nov 16: the Biggest mover showed Two-Handed Sword at 149K, built from scroll listings whose cut-off name was read as
       # the sword. What a strip, pick or badge shows must be what it opens, and only sure prices headline.
@@ -274,6 +277,10 @@ jobs:
         run: python3 tests/world-css.py
       - name: Each Mega Deal is posted once (the pump's record of posted deals always reaches the archive)
         run: python3 tests/pump-saves.py
+      # Dec 22: a deal waited 6 minutes on average. Equipment is judged on the last board's lines, deals are looked for during
+      # the pump's pass too, most passes read only new posts, and watchlist messages reach both worlds
+      - name: "Mega Deals reach members soon, in both worlds, once each (planted faults)"
+        run: python3 tests/quick-deals.py && python3 tests/pump-fast.py && python3 tests/inbox-incremental.py && node tests/dm.mjs && node tests/watch-dms.mjs && node tests/stat-alert-dms.mjs && python3 tests/dealcheck.py
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
         run: python3 tests/bundle-misread.py
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
@@ -384,7 +391,7 @@ jobs:
     concurrency:
       group: market-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 35       # Dec 22 2026: main takes 21 min and the deals and phone layout checks 3.5 more; a run with nothing failed was cut at 25. More time, no test dropped
+    timeout-minutes: 35       # Dec 22 2026: the job runs 24-25 min and the limit alone cut the report-only steps at its end on several PRs. More time, no test dropped; a hung step still stops at 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -624,6 +631,11 @@ jobs:
       - name: "Report only: the ${{ matrix.engine }} browser"
         continue-on-error: true
         run: npm i --no-save playwright@1.52.0 && timeout -k 10 600 npx playwright install --with-deps ${{ matrix.engine }}
+      - name: "Report only: list rows on ${{ matrix.engine }}"
+        continue-on-error: true
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: node tests/row-taps.cjs
       - name: "Report only: saved lists on ${{ matrix.engine }}"
         continue-on-error: true
         env:
