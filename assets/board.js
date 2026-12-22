@@ -145,8 +145,8 @@
     if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100);
     n = Math.round(n);
     // a number that would print as 1000K or 10000K rolls up: 999,999 is 1M, not 1000K
-    // rounded in whole numbers before printing (Dec 22 2026): toFixed on 9.95 gave "9.9" (9.95 is 9.9499... in floating
-    // point), so 9,950,000 printed as 9.9M while the smaller 9,949,999 printed as 9.95M
+    // rounded in whole numbers before printing (Dec 22 2026, owner approved as CF-044): toFixed on 9.95 gave "9.9" (9.95
+    // is 9.9499... in floating point), so 9,950,000 printed as 9.9M while the smaller 9,949,999 printed as 9.95M
     var dec = function (v, unit, d) { var f = Math.pow(10, d), r = Math.round(v * f / unit); return (r / f).toFixed(d).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""); };
     if (n >= 999.5e6) return dec(n, 1e9, 2) + "B";
     if (n >= 999.5e3) return dec(n, 1e6, n >= 9.995e6 ? 1 : 2) + "M";
@@ -183,10 +183,9 @@
   // Each stack size that sells at its own price gets its own Sells for (crates: one at a time vs a stack of 11).
   // Backtest Dec 1 2026: within 10% of the next day's middle sale 80.7% (old typical 77.6%), worst 5% 22.5% (28.6%).
   var V2_LIVE = true;
-  // one vote per seller on the older typical too (see "One seller never sets the price"); off = today's rule
-  // the price labels that say what a number rests on (asking prices, few sales, a doubted price, profit before fees)
+  // the price labels that say what a number rests on: asking prices, few sales seen, a doubted price (CF-029 parts 1 to 3,
+  // owner approved Dec 22 2026 with release conditions); ?labels=0 shows today's labels
   var LABELFIX = true; try { if (/[?&]labels=0/.test(location.search)) LABELFIX = false; } catch (e) {}
-  var ONE_VOTE = true; try { if (/[?&]onevote=0/.test(location.search)) ONE_VOTE = false; } catch (e) {}
   // 4x-off prices someone has looked at and found the new one right (guard 2 below):
   // Super Megaphone, Dec 2 2026: singles sold at 60K and 66.7K and a stack of 30 at 30K each; the 555K to 1.1M asks the
   // old price followed are stacks read as one megaphone.
@@ -1661,26 +1660,7 @@
       var askNow = it.asks.filter(function (x) { return now - x.t <= DAY && !x.chat && !x.pricey; }).map(function (x) { return x.u; });
       var set, basis;
       if (it.cat === "Weapons" || it.cat === "Equips") { day = day.filter(function (x) { return !x.pricey; }); d3 = d3.filter(function (x) { return !x.pricey; }); }
-      // One seller never sets the price by themselves (proposed Dec 22 2026, review branch; needs the owner's yes before
-      // release, and not before the resale evaluation is scored, because the sealed predictions read this number).
-      // PR 1018 gave the new price (v2) one vote per seller; this older path still took the plain middle of the sales,
-      // so one seller's three 1-meso sales made Blue-Ribboned Giftbox "Typical 1" while the NPC paid 75 and every shop
-      // asked 77 or more. Now a step counts only when its sales come from 2 or more sellers, and the price is the
-      // middle of one vote per seller. When no step has 2 sellers, the item is priced from shop asks like any item
-      // without sales, and says so ("typical asking").
-      var sellersOf = function (S) { var o = {}; S.forEach(function (x) { o[String(x.s || "").toLowerCase()] = 1; }); return Object.keys(o).length; };
-      // equipment is left alone: its copies differ by roll, and the equipment card and the exact-stat engine price it
-      var oneVote = ONE_VOTE && it.cat !== "Weapons" && it.cat !== "Equips";
-      if (it.kind === "sale" && oneVote) {
-        var oldSet = it.sales.filter(function (x) { return !x.pricey; }).slice(0, 10); if (!oldSet.length) oldSet = it.sales.slice(0, 10);
-        if (day.length >= 5 && sellersOf(day) >= 2) { set = day; basis = "24h"; }
-        else if (d3.length >= 3 && sellersOf(d3.slice(0, 10)) >= 2) { set = d3.slice(0, 10); basis = "3d"; }
-        else if (sellersOf(oldSet) >= 2) { set = oldSet; basis = "old"; }
-        else if (it.asks.some(function (x) { return !x.chat && !x.pricey; })) { it.kind = "ask"; it.oneSeller = true; }
-        else { set = oldSet; basis = "old"; }
-      }
-      if (set) {}
-      else if (it.kind === "sale") {
+      if (it.kind === "sale") {
         if (day.length >= 5) { set = day; basis = "24h"; }
         else if (d3.length >= 3) { set = d3.slice(0, 10); basis = "3d"; }
         else { set = it.sales.filter(function (x) { return !x.pricey; }).slice(0, 10); if (!set.length) set = it.sales.slice(0, 10); basis = "old"; }
@@ -1694,12 +1674,7 @@
         else set = it.asks.length ? it.asks.slice(0, 10) : it.sales.slice(0, 10);
       }
       var su = set.map(function (x) { return x.u; });
-      var votes1 = null;
-      if (oneVote && it.kind === "sale") { var byS = {}; set.forEach(function (x) { var k = String(x.s || "").toLowerCase(); (byS[k] || (byS[k] = [])).push(x.u); }); votes1 = Object.keys(byS).map(function (k) { return median(byS[k]); }); }
-      // two sellers who disagree make no middle: their average is a price nobody paid (Hollow Nest Bed, Zenith: one
-      // seller at about 6.9K, another at 50K, middle 28.5K). With exactly two, the lower one stands, the safe side for
-      // "Good buy under" and Mega Deals
-      it.typ = votes1 ? (votes1.length === 2 ? Math.min(votes1[0], votes1[1]) : median(votes1)) : median(su); it.lo = quant(su, .25); it.hi = quant(su, .75); it.typN = su.length; it.typDay = basis === "24h";
+      it.typ = median(su); it.lo = quant(su, .25); it.hi = quant(su, .75); it.typN = su.length; it.typDay = basis === "24h";
       it.typSet = set; it.basis = basis; it.moved = false;
       // who supplied the sales behind the typical: a deal announced by the only person who set the price is no deal
       var tw = {}, strm = false; set.forEach(function (x) { if (x.who && trusted(x.who)) tw[String(x.who).toLowerCase()] = 1; if (x.stream) strm = true; }); it.typWho = Object.keys(tw).slice(0, 8);
@@ -1742,9 +1717,7 @@
       //    100+ sell at under a twentieth of the single price, the stack's price each is the price;
       // 2. any other new price 4x away from the old one is left alone and marked (v2.odd) until someone has looked at it.
       // Items under 3 counted sales keep the old number for now.
-      // ...and the new price goes live only when 2 or more sellers stand behind it (the seller cap above gives one seller
-      // all the weight when they are the only one)
-      if (V2_LIVE && it.v2 && !it.v2.thin && it.v2.sf > 0 && (!ONE_VOTE || it.v2.sellers >= 2)) {
+      if (V2_LIVE && it.v2 && !it.v2.thin && it.v2.sf > 0) {
         var sf2 = it.v2.sf, sk2 = it.v2.stacks || [], one2 = sk2.filter(function (q) { return q[0] === 1; })[0];
         var big2 = sk2.filter(function (q) { return q[0] >= 100 && q[1] > 0; }).sort(function (a, b) { return b[3] - a[3]; })[0];
         if (one2 && big2 && big2[1] < one2[1] / 20) { sf2 = big2[1]; it.v2.bundle = true; it.v2.sf = sf2; it.v2.la = big2[2] || sf2; it.v2.gb = Math.round(sf2 * 75) / 100; }
@@ -1753,7 +1726,7 @@
           it.typOld = it.typ; if (it.v2.capped) { it.typSales = it.typSales || it.typ; it.cappedN = it.v2.shops; }
           it.typ = sf2; it.lo = it.v2.bundle ? sf2 : Math.min(it.v2.q1 || sf2, sf2); it.hi = it.v2.bundle ? sf2 : Math.max(it.v2.q3 || sf2, sf2);
           it.basis = it.v2.d1 >= 5 ? "24h" : it.v2.d3 >= 3 ? "3d" : "old"; it.typN = it.basis === "24h" ? it.v2.d1 : it.basis === "3d" ? it.v2.d3 : it.v2.n;
-          it.capped = !!it.v2.capped; it.moved = false; it.v2.live = true; if (it.oneSeller) { it.kind = "sale"; it.oneSeller = false; }
+          it.capped = !!it.v2.capped; it.moved = false; it.v2.live = true;
         }
       }
       // Equips: one name, very different items. Prices split into low, average and high rolls; known rolls
@@ -5985,16 +5958,17 @@ function holdNote(seen, post, bits, t, open, rec) {
       // the three numbers (the owner OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
       // price under which it is a good buy. Items still on the old typical keep that one number.
       if (i.v2 && i.v2.live && i.typ) {
-        // thin or old evidence says so on the label itself (proposed Dec 22 2026, needs the owner's visual yes): a phone
-        // shows no tooltip, and "Sells for 150K" off 2 sales two days old read like a busy market's price
+        // thin or old evidence says so on the label itself (CF-029 part 2, Dec 22 2026): a phone shows no tooltip, and
+        // "Sells for 150K" off 2 sales two days old read like a busy market's price. "seen sold": our scanners saw the
+        // listing go as sold, which is not a confirmed trade (owner, Dec 22 2026)
         var thinS = i.basis === "old" || (i.typN || 0) <= 3, newestS = i.sales.reduce(function (m, x) { return Math.max(m, x.t); }, 0);
-        hstat(thinS && LABELFIX ? "Sells for · " + (i.typN || 0) + (i.typN === 1 ? " sale" : " sales") + (newestS ? ", newest " + ago(newestS) : "") : "Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
+        hstat(thinS && LABELFIX ? "Sells for · seen sold " + ((i.typN || 0) === 1 ? "once" : (i.typN || 0) + " times") + (newestS ? ", newest " + ago(newestS) : "") : "Sells for", i.typ, null, "Recent sales, the newest counting most. Sales are listings our scanners saw go as sold. " + full);
         if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
         if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals.");
       } else if (i.typ) hstat(LABELFIX && i.kind !== "sale" ? "Typical asking" : "Typical", i.typ, null, full);
     }
-    // the board's own doubts about this price, which only Mega Deals used to see (proposed Dec 22 2026, needs the
-    // owner's visual yes): one plain line, shown only when the check doubts the typical itself
+    // the board's own doubts about this price, which only Mega Deals used to see (CF-029 part 3, Dec 22 2026): one plain
+    // line, shown only when the check doubts the typical itself
     var doubt = LABELFIX && !i.equip && (i.flags || []).filter(function (f) { return /under what it was last week|x what it was last week|may be out of date/.test(f); })[0];
     var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
     if (lastS) hstat("Last sold · " + ago(lastS.t), lastS.u, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
@@ -6699,8 +6673,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     // the title says what's actually in the list (Nov 29 2026): it used to promise "50K+ profit" while an NPC flip of
     // 2,160 sat under it, since NPC flips count from 1K whatever the minimum. Now the count, what kind, and the best one.
     var goods = hot.filter(function (r) { return !r.check; }), npcOnly = goods.length && goods.every(function (r) { return /^NPC/.test(r.why); }), best = goods.reduce(function (m0, r) { return Math.max(m0, r.profit); }, 0);
-    rich($("alert-count"), good ? "💰 " + good + (npcOnly ? (good === 1 ? " NPC flip" : " NPC flips") : (good === 1 ? " flip" : " flips")) + " ready · " + (good === 1 ? "+" : "best +") + M(best) + (LABELFIX ? " est. profit before fees" : " profit") : "👀 Too good to be true? Double check these");
-    $("alert-count").title = "Listed in the last 10 minutes, biggest profit first. Profit assumes you relist " + FASTPCT + "% under typical." + (LABELFIX ? " Selling fees are not taken off." : "");
+    rich($("alert-count"), good ? "💰 " + good + (npcOnly ? (good === 1 ? " NPC flip" : " NPC flips") : (good === 1 ? " flip" : " flips")) + " ready · " + (good === 1 ? "+" : "best +") + M(best) + " profit" : "👀 Too good to be true? Double check these");
+    $("alert-count").title = "Listed in the last 10 minutes, biggest profit first. Profit assumes you relist " + FASTPCT + "% under typical.";
     var ul = $("alert-list"); ul.textContent = "";
     var ALERTN = window.matchMedia && matchMedia("(max-width: 640px)").matches ? 2 : 3;
     hot.slice(0, ALERTN).forEach(function (r) {
