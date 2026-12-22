@@ -1,0 +1,47 @@
+// The owner's recovery page and the recovery command, tried for real with made-up accounts: the page in Chromium from a
+// file, the command against wrangler's local stores. Offline.
+//   npm i --no-save esbuild wrangler playwright   then   node --experimental-sqlite worker-backup/tools/recovery-check.mjs [picture folder]
+import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { tick } from "../src/index.js";
+import { V1 } from "../src/copy.js";
+import { fill, A, fakeEnv } from "../../tests/backup-fake.mjs";
+const req = createRequire(join(process.env.NODE_PATH || process.cwd(), "x.js")), here = fileURLToPath(new URL("./", import.meta.url)), dir = mkdtempSync(join(tmpdir(), "cfm-rec-")), T = Math.floor(Date.now() / 1000); let bad = 0;
+const ok = (w, x, s) => { console.log((x ? "ok   " : "FAIL ") + w + (x ? "" : "  saw: " + JSON.stringify(s))); if (!x) bad++; };
+// ---- the page
+const page0 = join(dir, "key.html"); const b0 = spawnSync(process.execPath, [here + "recovery-page.mjs", page0], { encoding: "utf8" }); ok("the page builds", b0.status === 0, b0.stderr);
+const br = await (globalThis.PW || req("playwright")).chromium.launch(), ctx = await br.newContext({ viewport: { width: 900, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(), asked = [], errs = [];
+p.on("request", (r) => { if (!r.url().startsWith("file:")) asked.push(r.url()); }); p.on("pageerror", (e) => errs.push(e.message)); await p.goto("file://" + page0);
+await p.click("#make"); await p.waitForSelector("#made:not([hidden])"); const key = await p.inputValue("#key"), pub = await p.inputValue("#pub");
+ok("it makes a key, and holds the public one back until the key is saved", /^CFMKEY1-.{130}$/.test(key) && /^CFMPUB1-.{87}$/.test(pub) && await p.isHidden("#pubbox"));
+await p.fill("#again", key.slice(0, -1)); ok("a key saved short is caught", /isn't the same/.test(await p.textContent("#match")) && await p.isHidden("#pubbox"));
+if (process.argv[2]) await p.screenshot({ path: join(process.argv[2], "recovery-page-1.png"), fullPage: true });
+await p.fill("#again", key.replace(/(.{40})/g, "$1\n")); ok("the whole key, even with line breaks from a print, is accepted", await p.isVisible("#pubbox"));
+await p.click("#make"); ok("a second press doesn't throw the first key away", (await p.inputValue("#key")) === key);
+const clock = { t: T }, f = fakeEnv(clock); await fill((k, v, o) => f.env.ACCOUNTS.put(k, v, o), async (s, ...a) => f.env.INBOX_DB.sq.prepare(s).run(...a), T, 40, [600, 9000, 9000, 9000]); const m = await tick(f.env, { pub, now: () => clock.t, log() {} });
+const files = [...f.env.DATA.b].filter(([k]) => k.startsWith(V1)).map(([k, v]) => ({ name: k.split("/").pop(), mimeType: "application/octet-stream", buffer: Buffer.from(v.u) })), result = async () => { await p.click("#test"); await p.waitForSelector("#test:not([disabled])"); return p.innerText("#result"); };
+await p.setInputFiles("#files", files.filter((x) => x.name === "manifest.json")); await p.fill("#tkey", key); let s = await result(); ok("manifest alone: the key is tested", /opens this backup/.test(s), s);
+await p.setInputFiles("#files", files); s = await result(); ok("the whole backup: opens, complete, right totals", /complete/.test(s) && /Accounts: 40/.test(s) && !/9000000/.test(s), s); if (process.argv[2]) await p.screenshot({ path: join(process.argv[2], "recovery-page-2.png"), fullPage: true });
+await p.setInputFiles("#files", files.slice(0, -1).concat(files.at(-1).name === "manifest.json" ? [] : [])); s = await result(); ok("a file left out is said plainly", /missing|manifest/.test(s), s);
+await p.fill("#tkey", "CFMKEY1-abc"); await p.setInputFiles("#files", files); s = await result(); ok("half a key is said plainly", /complete recovery key/.test(s), s);
+ok("the page asked the network for nothing and had no errors", !asked.length && !errs.length, [asked, errs]);
+ok("and is forbidden to", await p.evaluate(() => fetch("https://example.com/").then(() => false, () => true)));
+await p.setViewportSize({ width: 360, height: 740 }); ok("it fits a phone", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await br.close();
+// ---- the command
+const cfg = join(dir, "wrangler.toml"), keyFile = join(dir, "key.txt"), store = join(dir, "state"); writeFileSync(keyFile, key + "\n"); writeFileSync(join(dir, "x.js"), "export default {}");
+writeFileSync(cfg, 'name = "scratch"\nmain = "x.js"\ncompatibility_date = "2026-08-06"\n[[kv_namespaces]]\nbinding = "ACCOUNTS"\nid = "scratch"\n[[d1_databases]]\nbinding = "INBOX_DB"\ndatabase_name = "scratch"\ndatabase_id = "scratch"\n[[r2_buckets]]\nbinding = "DATA"\nbucket_name = "scratch"\n');
+process.env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV = "false"; process.env.WRANGLER_SEND_METRICS = "false";
+const { getPlatformProxy } = req("wrangler"), look = async (fn) => { const x = await getPlatformProxy({ configPath: cfg, persist: { path: store } }); try { return await fn(x.env); } finally { await x.dispose(); } };
+await look(async (e) => { for (const [k, v] of f.env.DATA.b) await e.DATA.put(k, v.u); });
+const run = (...a) => { const r = spawnSync(process.execPath, [here + "recover.mjs", ...a, "--key", keyFile, "--config", cfg], { encoding: "utf8", env: { ...process.env, RECOVER_PERSIST: store }, timeout: 90000 }); return { code: r.status, out: r.stdout + r.stderr }; };
+let r = run("check"); ok("check: opens and counts", r.code === 0 && /all parts whole/.test(r.out) && /acct:\s+40/.test(r.out) && !/9000000/.test(r.out), r);
+r = run("one", A(6)); ok("one, without --apply: only counts", r.code === 0 && /nothing written/.test(r.out) && await look(async (e) => !(await e.ACCOUNTS.list()).keys.length), r);
+r = run("all", "--apply"); ok("all --apply: everything back", r.code === 0 && await look(async (e) => (await e.ACCOUNTS.get("acct:" + A(40))) === f.env.ACCOUNTS.m.get("acct:" + A(40)).v), r);
+await look((e) => e.ACCOUNTS.put("settings:" + A(6), JSON.stringify({ settings: { "fm-trades": "[]" }, updated: T + 5 }))); r = run("one", A(6), "--apply"); const back = await look((e) => e.ACCOUNTS.get("settings:" + A(6), "json"));
+ok("one --apply: that player's list is back as the newest save, nobody else's touched", r.code === 0 && JSON.parse(back.settings["fm-trades"]).length === 6 && back.updated > T + 5 - 60 && /written: \d\D/.test(r.out), [r, back.updated]);
+writeFileSync(keyFile, "CFMKEY1-wrong"); r = run("check"); ok("a wrong key: stops, writes nothing", r.code === 1 && /bad recovery key/.test(r.out), r);
+rmSync(dir, { recursive: true, force: true }); console.log(bad ? bad + " failed" : "all passed"); process.exit(bad ? 1 : 0);

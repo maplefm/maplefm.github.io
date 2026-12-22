@@ -1,0 +1,41 @@
+"""Planted faults for the accounts backup: each breaks one safety rule in a scratch copy, and tests/backup-worker.mjs must
+FAIL on a check (a crash doesn't count).  Run: python3 tests/backup-faults.py"""
+import os, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts) {", "let n = records;\n  for (const p of []) {"),
+     ("quest logs forgotten", "kinds.js", " quests: build: alerts:", " alerts:"),
+     ("unknown kinds copied silently", "kinds.js", ': ["?", "unknown"]', ': ["?", "copy"]'),
+     ("codes copied", "kinds.js", '"code: tb:apptoken", "code"', '"code: tb:apptoken", "copy"'),
+     ("parts can be written over", "copy.js", "blob, create())))", "blob)))"),
+     ("shrinking not noticed", "copy.js", "prev ? concerns(prev, man) : []", "[]"),
+     ("old copies deleted during a review", "index.js", 'if (man.state !== "review") await tidy', "await tidy"),
+     ("retention keeps only 14 days", "copy.js", "KEEP_ALL = 31 * DAY", "KEEP_ALL = 14 * DAY"),
+     ("no limit on deletions in a run", "index.js", ".slice(0, 8), have", ", have"),
+     ("a failed run leaves no mark", "index.js", 'await mark(id + ".failed-" + why);', ""),
+     ("error text kept in the marker", "index.js", 'e instanceof Stop ? e.why : "error"', "String(e.message || e)"),
+     ("error text of an outage passed on", "copy.js", "throw new Stop(what);", "throw new Stop(e.message);"),
+     ("stored copies not hashed again", "index.js", "!== p.sha256) { ok = false; break; }", "=== 0) { ok = false; break; }"),
+     ("late accounts missed", "copy.js", "await read(late, second);", ""),
+     ("only the first page of rows read", "copy.js", "if (rows.length < step) break;", "break;"),
+     ("lapsed records put back", "open.js", "if (r.exp && r.exp <= now + 300) { rep.lapsed++; continue; }", ""),
+     ("dry run writes", "open.js", "if (!apply) { rep.would++; continue; }\n      await target", "await target"),
+     ("restore ignores a damaged part", "open.js", "if (b.length !== p.bytes || (await sha256(b)) !== p.sha256) bad(\"part_damaged\");", ""),
+     ("restored list keeps its old save time", "open.js", "j.updated = fresh;", ""),
+     ("an empty store counts as a copy", "copy.js", 'if (!seen.size) throw new Stop("empty_store");', "")]
+def one(f):
+    name, file, a, b = f; d = tempfile.mkdtemp()
+    try:
+        for x in ("worker-backup", "worker"): shutil.copytree(os.path.join(ROOT, x), os.path.join(d, x))
+        os.mkdir(os.path.join(d, "tests"))
+        for x in ("backup-worker.mjs", "backup-fake.mjs"): shutil.copy(os.path.join(ROOT, "tests", x), os.path.join(d, "tests"))
+        p = os.path.join(d, "worker-backup", "src", file); s = open(p).read()
+        if s.count(a) < 1: return name, "NOT PLANTED", ""
+        open(p, "w").write(s.replace(a, b))
+        r = subprocess.run(["node", "--no-warnings", "--experimental-sqlite", os.path.join(d, "tests", "backup-worker.mjs")], capture_output=True, text=True, timeout=300)
+        fails = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
+        return name, "caught" if fails else ("CRASHED" if r.returncode else "MISSED"), fails[0][:130] if fails else r.stderr[-200:]
+    finally: shutil.rmtree(d, ignore_errors=True)
+with ThreadPoolExecutor(3) as ex: out = list(ex.map(one, F))
+for n, s, x in out: print("%-12s %s | %s" % (s, n, x))
+bad = [n for n, s, _ in out if s != "caught"]; print("%d planted, %d not caught" % (len(out), len(bad))); sys.exit(1 if bad else 0)

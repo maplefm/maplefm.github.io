@@ -1,0 +1,38 @@
+// Reading a backup and putting it back (Dec 22 2026). For a person at a computer; nothing automatic calls it.
+//   node worker-backup/tools/recover.mjs check                    does the newest copy open, and what is in it (counts)
+//   node worker-backup/tools/recover.mjs one ACCOUNT_ID           one player's records against the live store
+//   node worker-backup/tools/recover.mjs all                      everything against the live store
+// "one" and "all" only COUNT what they would write, until --apply is added. Nothing is ever deleted.
+//   --key FILE       the recovery key in a text file (needed). It is read, never shown
+//   --config FILE    wrangler settings naming the stores (needed). Copies are read from its DATA, records go to its
+//                    ACCOUNTS and INBOX_DB. To rehearse, name scratch stores there
+//   --copy ID        this copy instead of the newest
+// Reaches Cloudflare through wrangler's own sign-in: npm i --no-save wrangler, npx wrangler login.
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { openCopy, oneAccount, putBack, testKey } from "../src/open.js";
+import { V1, listAll, idTime } from "../src/copy.js";
+const a = process.argv.slice(2), opt = (n) => { const i = a.indexOf("--" + n); return i < 0 ? null : a[i + 1]; }, what = a[0], apply = a.includes("--apply");
+const stop = (m) => { console.error(m); process.exit(2); };
+if (!["check", "one", "all"].includes(what) || !opt("key") || !opt("config")) stop("usage: recover.mjs check|one ACCOUNT_ID|all --key FILE --config FILE [--copy ID] [--apply]");
+if (what === "one" && !/^\d{5,25}$/.test(a[1] || "")) stop("give the account's id after 'one'");
+const { getPlatformProxy } = createRequire(join(process.env.NODE_PATH || process.cwd(), "x.js"))("wrangler");
+const p = await getPlatformProxy({ configPath: resolve(opt("config")), ...(process.env.RECOVER_PERSIST ? { persist: { path: process.env.RECOVER_PERSIST } } : {}) }), e = p.env; let code = 0;
+try {
+  const key = readFileSync(opt("key"), "utf8").trim(), ids = (await listAll(e.DATA, V1)).filter((f) => f.key.endsWith("/manifest.json")).map((f) => f.key.slice(V1.length, -14)).filter(idTime).sort(), id = opt("copy") || ids.pop();
+  if (!id) throw new Error("no_copy_found");
+  const o = await e.DATA.get(V1 + id + "/manifest.json"); if (!o) throw new Error("no_copy_found"); const m = await o.json();
+  await testKey(m, key);
+  const recs = await openCopy(m, async (n) => { const x = await e.DATA.get(V1 + id + "/" + n); return x && new Uint8Array(await x.arrayBuffer()); }, key);
+  console.log("copy " + id + " (" + m.state + ") opens: " + recs.length + " records, all parts whole");
+  if (what === "check") for (const [k, v] of Object.entries(m.kinds).sort()) console.log("  " + k.padEnd(20) + v.n);
+  else {
+    const one = what === "one" ? oneAccount(recs, a[1]) : null, now = Math.floor(Date.now() / 1000);
+    // one player's lists go back as the newest save, or their own devices would put the damaged ones over them again
+    const r = await putBack(one ? one.mine : recs, e, { apply, now, fresh: one ? now : 0 });
+    console.log((apply ? "written: " + r.wrote : "would write: " + r.would + " (nothing written; add --apply)") + ", already the same: " + r.same + ", lapsed since: " + r.lapsed);
+    if (one) console.log("linked records on other keys, left alone: " + one.linked.length);
+  }
+} catch (x) { console.error("stopped: " + (/^[a-z_]+$/.test(x.message) ? x.message.replace(/_/g, " ") : "the stores could not be reached (" + x.name + ")")); code = 1; }
+await p.dispose(); process.exit(code);

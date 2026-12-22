@@ -1,0 +1,131 @@
+// One backup copy of the accounts (Dec 22 2026): read, seal, store, read back, only then list it.
+//   accounts-backup/v1/<id>/part-0001 ...     sealed records, never written over (create-only)
+//   accounts-backup/v1/<id>/manifest.json     written last. Without it the copy never happened. Counts only, no names.
+//   accounts-backup/status/...                empty marker files whose NAMES say how it went: the watchdog reads only names
+// The prefix is outside archive/ and public/, the only two the site server's /store routes read or write, so the job key
+// kept in GitHub can list these files' names but can neither open nor replace one.
+//
+// What a copy is: every record that existed for the whole run, each read at some moment inside it. Not one instant.
+// Ids start with the UTC time and never repeat, so there is no "latest" pointer that an older run could move back.
+import { keyKind, tableKind, CORE } from "./kinds.js";
+import { sealPart, openPart, lockTo, sha256, fingerprint } from "./seal.js";
+export const ROOT = "accounts-backup/", V1 = ROOT + "v1/", STATUS = ROOT + "status/", ACCEPT = ROOT + "accept/";
+export const FORMAT = "clubfm-accounts-backup", VERSION = 1, HOUR = 3600, DAY = 86400;
+const PART = 6e6;              // characters of records per part, so a run never holds much of the store in memory
+const OLD_ROWS = 26 * HOUR;    // settings_old: earlier versions of players' lists. Each copy takes the ones made in the last 26 hours, and copies are 6 hours apart, so every one is in several
+const te = new TextEncoder(), create = () => ({ onlyIf: new Headers({ "If-None-Match": "*" }) });
+export class Stop extends Error { constructor(why) { super(why); this.why = why; } }
+const again = async (what, fn) => { for (let i = 0; ; i++) try { return await fn(); } catch (e) { if (e instanceof Stop) throw e; if (i >= 2) throw new Stop(what); await new Promise((r) => setTimeout(r, 300 * (i + 1))); } };
+
+export async function listAll(bucket, prefix) {
+  const out = []; let cursor;
+  do { const l = await again("bucket_list", () => bucket.list({ prefix, cursor, limit: 1000 })); out.push(...l.objects.map((o) => ({ key: o.key, size: o.size, at: Math.floor(new Date(o.uploaded).getTime() / 1000) }))); cursor = l.truncated ? l.cursor : null; } while (cursor);
+  return out;
+}
+async function listKeys(kv) {
+  const out = new Map(); let cursor;
+  do { const l = await again("kv_list", () => kv.list({ cursor, limit: 1000 })); for (const k of l.keys) out.set(k.name, k); cursor = l.list_complete ? null : l.cursor; } while (cursor);
+  return out;
+}
+
+export async function makeCopy(env, { pub, now, id, prev }) {
+  if (!pub) throw new Stop("no_recovery_key");
+  const mark = await fingerprint(pub).catch(() => { throw new Stop("no_recovery_key"); }), t0 = now(), base = V1 + id + "/";
+  const dataKey = crypto.getRandomValues(new Uint8Array(32)), kinds = {}, skipped = {}, parts = [];
+  let buf = [], size = 0, records = 0;
+  const flush = async () => {
+    if (!buf.length && parts.length) return;
+    const name = "part-" + String(parts.length + 1).padStart(4, "0"), plain = te.encode(buf.join("")), blob = await sealPart(dataKey, id, name, plain);
+    const p = { name, records: buf.length, bytes: blob.length, sha256: await sha256(blob), plain: await sha256(plain) }; buf = []; size = 0;
+    // a write that was stored but whose answer was lost is refused the second time: then what is there must be this part
+    await again("save", async () => { if (!(await env.DATA.put(base + name, blob, create()))) { const o = await env.DATA.get(base + name); if (!o || (await sha256(await o.arrayBuffer())) !== p.sha256) throw new Stop("already_there"); } });
+    parts.push(p);
+  };
+  const add = async (kind, rec) => {
+    const line = JSON.stringify(rec) + "\n"; const c = kinds[kind] || (kinds[kind] = { n: 0, size: 0 }); c.n++; c.size += line.length; records++;
+    if (size + line.length > PART && buf.length) await flush();
+    buf.push(line); size += line.length;
+  };
+  const skip = (k) => { skipped[k] = (skipped[k] || 0) + 1; };
+
+  // ---- the accounts store
+  const first = await listKeys(env.ACCOUNTS), seen = new Set(), win = { added: 0, gone: 0, lapsed: 0 };
+  const read = async (names, from) => {
+    const by = new Map();
+    for (const n of names) { const [p, kind] = keyKind(n); if (kind !== "copy") { skip(kind); continue; } if (!by.has(p)) by.set(p, []); by.get(p).push(n); }
+    for (const [p, list] of by) {
+      const step = p === "settings:" ? 8 : 50;      // one bulk answer holds 25 MB; a settings record can be 1.5 MB
+      for (let i = 0; i < list.length; i += step) {
+        const some = list.slice(i, i + step), got = await again("kv_get", () => env.ACCOUNTS.get(some, { type: "text", cacheTtl: 30 }));
+        for (const n of some) {
+          const v = got.get(n), k = from.get(n);
+          if (v == null) { win.gone++; continue; }                                  // deleted or lapsed since the listing
+          if (k.expiration && k.expiration <= now()) { win.lapsed++; continue; }
+          if (v.includes("\ufffd")) throw new Stop("not_text");                     // a binary value would be damaged by this
+          seen.add(n); await add(p, { k: n, v, ...(k.expiration ? { exp: k.expiration } : {}), ...(k.metadata != null ? { meta: k.metadata } : {}) });
+        }
+      }
+    }
+  };
+  await read([...first.keys()], first);
+  const second = await listKeys(env.ACCOUNTS), late = [...second.keys()].filter((n) => !first.has(n));
+  win.added = late.length; await read(late, second);
+  if (!seen.size) throw new Stop("empty_store");
+
+  // ---- the database: each table's own definition, then its rows
+  const master = (await again("db_list", () => env.INBOX_DB.prepare("SELECT name, type, tbl_name, sql FROM sqlite_master WHERE type IN ('table','index')").all())).results;
+  for (const t of master.filter((x) => x.type === "table")) {
+    const kind = tableKind(t.name); if (kind !== "copy") { if (!/^(sqlite_|_cf_|d1_)/.test(t.name)) skip(kind === "unknown" ? "unknown_table" : kind); continue; }
+    for (const x of master.filter((m) => m.tbl_name === t.name && m.sql)) await add("d1.schema", { t: t.name, sql: x.sql });
+    const where = t.name === "settings_old" ? " AND at >= " + (t0 - OLD_ROWS) : "", step = /^settings/.test(t.name) ? 8 : 500;
+    for (let at = -1; ;) {
+      const rows = (await again("db_read", () => env.INBOX_DB.prepare(`SELECT rowid AS _r, * FROM "${t.name}" WHERE rowid > ?${where} ORDER BY rowid LIMIT ${step}`).bind(at).all())).results;
+      for (const { _r, ...row } of rows) { at = _r; await add("d1." + t.name, { t: t.name, row }); }
+      if (rows.length < step) break;
+    }
+  }
+  await flush();
+
+  // ---- read back what was stored, open it, and count it, before anything lists it
+  let n = 0;
+  for (const p of parts) {
+    const o = await again("read_back", () => env.DATA.get(base + p.name)); if (!o) throw new Stop("read_back");
+    const blob = new Uint8Array(await o.arrayBuffer()); if ((await sha256(blob)) !== p.sha256) throw new Stop("read_back");
+    const plain = await openPart(dataKey, id, p.name, blob).catch(() => { throw new Stop("read_back"); }); if ((await sha256(plain)) !== p.plain) throw new Stop("read_back");
+    n += plain.reduce((c, x) => c + (x === 10), 0);
+  }
+  if (n !== records) throw new Stop("read_back");
+  const lock = await lockTo(pub, id, dataKey), test = await sealPart(dataKey, id, "test", te.encode("Club FM recovery test " + id));
+  const man = { format: FORMAT, version: VERSION, id, started: t0, finished: now(), records, parts, kinds, skipped, window: win, locks: [lock], key: mark, test: btoa(String.fromCharCode(...test)), previous: prev ? prev.id : null };
+  man.concerns = prev ? concerns(prev, man) : [];
+  man.state = man.concerns.length ? "review" : skipped.unknown || skipped.unknown_table ? "incomplete" : "ok";
+  if (!(await again("save", () => env.DATA.put(base + "manifest.json", JSON.stringify(man, null, 1), create())))) { const o = await env.DATA.get(base + "manifest.json"), j = o && await o.json(); if (!j || JSON.stringify(j) !== JSON.stringify(man)) throw new Stop("already_there"); }
+  return man;
+}
+
+// Reasons this copy looks wrong next to the last good one. The copy is kept either way; nothing old is deleted meanwhile.
+export function concerns(prev, man) {
+  const out = [];
+  for (const k of CORE) {
+    const a = prev.kinds[k] || { n: 0, size: 0 }, b = man.kinds[k] || { n: 0, size: 0 };
+    if (a.n >= 5 && !b.n) out.push(k + " is empty");
+    else if (a.n >= 20 && b.n < a.n * 0.9) out.push(k + " has over 10% fewer records");
+    else if (a.size > 50000 && b.size < a.size * 0.75) out.push(k + " holds over 25% less");
+  }
+  return out;
+}
+
+// Which copies stay: every one for 31 days, then the first of each week for 26 weeks, and always the newest 8.
+export const KEEP_ALL = 31 * DAY, KEEP_WEEKLY = 26 * 7 * DAY;
+export const idTime = (id) => { const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z-[0-9a-f]{8}$/.exec(id); return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5], m[6]) / 1000 : null; };
+export const makeId = (t) => new Date(t * 1000).toISOString().replace(/[-:]|\.\d+/g, "") + "-" + [...crypto.getRandomValues(new Uint8Array(4))].map((x) => x.toString(16).padStart(2, "0")).join("");
+export function toDelete(ids, t) {
+  const week = new Set(), out = [];
+  for (const id of [...ids].sort()) {
+    const at = idTime(id); if (at == null) continue;
+    const w = Math.floor((at / DAY + 3) / 7), firstOfWeek = !week.has(w); week.add(w);
+    if (t - at > KEEP_ALL && !(firstOfWeek && t - at <= KEEP_WEEKLY)) out.push(id);
+  }
+  const newest = new Set([...ids].sort().slice(-8));
+  return out.filter((x) => !newest.has(x));
+}
