@@ -85,18 +85,19 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   ok("no script errors", !errs.length, errs.slice(0, 2).join("; "));
   // 5. the item list arriving late (a slow phone connection): no shop-window crop stands in for a known item's icon
   const p2 = await ctx.newPage();
-  await p2.route(/data\/itemdb\.json/, async (r) => { await new Promise((z) => setTimeout(z, 6000)); r.continue(); });
+  let listUrl = ""; await p2.route(/data\/itemdb\.json/, async (r) => { await new Promise((z) => setTimeout(z, 6000)); listUrl = listUrl || r.request().url(); r.continue(); });
   await p2.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 90000 });
   await p2.waitForFunction(() => document.querySelectorAll("#picks .pk").length > 0, null, { timeout: 60000 }).catch(() => {});
-  // wait for the late list itself, not only a fixed time: on a busy runner it can take longer than the 9 s
-  await p2.waitForFunction(() => performance.getEntriesByType("resource").some((e) => /data\/itemdb\.json/.test(e.name)), null, { timeout: 60000 }).catch(() => {});
+  // wait for the late list itself, not only a fixed time. Its address comes from the request: the browser's own record of
+  // what it loaded stops at 250 files, and a busy live front page can pass that before the late list arrives
+  for (let i = 0; i < 120 && !listUrl; i++) await p2.waitForTimeout(500);
   await p2.waitForTimeout(9000);
   const crops = await p2.evaluate(() => [...document.querySelectorAll("#picks img, #rows img")].filter((im) => /^data:|\/shard|crop/.test(im.getAttribute("src") || "")).map((im) => (im.closest("[data-item]") || {}).dataset ? im.closest("[data-item]").dataset.item : "?"));
   // Stage 5: "known" means the game data has an icon for it. An item listed in /i/missing.json has no icon anywhere (the
   // seven Dec 9 patch items, for now), and a crop is the picture it is meant to show; it is drawn as a marked full tile.
-  const noicon = await p2.evaluate(async () => { try { const u = performance.getEntriesByType("resource").map((e) => e.name).find((n) => /data\/itemdb\.json/.test(n)); const [db, miss] = await Promise.all([fetch(u).then((r) => r.json()), fetch("/i/missing.json").then((r) => r.json())]);
-    const m = new Set((Array.isArray(miss) ? miss : Object.keys(miss)).map(String)), out = {}; db.items.forEach((r) => { if (m.has(String(r[1]))) out[r[0]] = 1; }); return out; } catch (e) { return null; } });
-  ok("slow item list: the list of items with no icon anywhere could be read", !!noicon, "");
+  let why = ""; const noicon = await p2.evaluate(async (u) => { try { const [db, miss] = await Promise.all([fetch(u).then((r) => r.json()), fetch("/i/missing.json").then((r) => r.json())]);
+    const m = new Set((Array.isArray(miss) ? miss : Object.keys(miss)).map(String)), out = {}; db.items.forEach((r) => { if (m.has(String(r[1]))) out[r[0]] = 1; }); return { out, files: performance.getEntriesByType("resource").length }; } catch (e) { return { why: String(e) }; } }, listUrl).then((r) => { why = (r.why || r.files + " files loaded") + " | " + listUrl; return r.out || null; });
+  ok("slow item list: the list of items with no icon anywhere could be read", !!noicon, why);
   const wrong = crops.filter((n) => !(noicon || {})[n]);
   ok("slow item list: no crops on known items", wrong.length === 0, wrong.slice(0, 5).join(", ") + (crops.length ? " (" + crops.length + " crops on items with no icon anywhere, as intended)" : ""));
   const unmarked = await p2.evaluate(() => [...document.querySelectorAll("#picks img, #rows img")].filter((im) => /^data:/.test(im.getAttribute("src") || "") && !im.classList.contains("cap")).length);
