@@ -39,7 +39,8 @@ FAULTS = [
      "x9", "Price by stat loses one exact value's box (as 9 to 11 ATT were lost)"),
     ("chart-drops-a-day", B, "if (dl.length >= 2) svg.appendChild(svgEl(\"polyline\", { points: dl.map(", "if (dl.length >= 2) svg.appendChild(svgEl(\"polyline\", { points: dl.slice(1).map(",
      "x10", "the price chart leaves out a day the engine has"),
-    ("no-member-head-start", W, "return !(unit > 0 && unit < ty * HOLD_CUT);", "return true;",
+    # since PR 1057 the public hold is one rule in worker/src/hold.js (isHeld), no longer a price cut in index.js
+    ("no-member-head-start", "worker/src/hold.js", "if (!h || nowS >= h.end) return false;", "return false;",
      "x11", "the Worker stops holding fresh deals back from the public"),
     ("club-loses-head-start", W, "const club = acct ? await isClub(acct, env) : false;", "const club = false;",
      "x13", "Club members stop getting the held deal"),
