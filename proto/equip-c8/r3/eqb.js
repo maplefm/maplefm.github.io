@@ -50,7 +50,7 @@
         // what else a buyer checks comes from Game Data's per-item presentation (shown, hidden), never a table kept here
     var secAll = H.filter(function (k) { return fam.indexOf(k) < 0; }).concat(pres.show || [])
       .filter(function (k, i, a) { return SN[k] && fam.indexOf(k) < 0 && a.indexOf(k) === i && HIDE.indexOf(k) < 0; });
-    var copies = [], seen = new Set(), ids = {};
+    var copies = [], seen = new Set(), ids = {}; var held = [];   // unconfirmed odd readings: kept for review, not shown
     function add(l, kind) {
       if (!l || l.chat || l.b || seen.has(l)) return; seen.add(l);
       var x = l.x || {}, stats = {};
@@ -61,9 +61,17 @@
       var c = { id: copies.length, kind: kind, u: l.u, t: l.t, stats: stats, left: left, ch: l.c || null, room: l.r ? String(l.r).replace(/^FM(\d)/, "FM $1") : null,
         shop: l.sh || null, seller: l.s, fresh: l.st === "up", fake: !!l.fake };
       c.P = pickP(stats);
-      c.read = rg ? EquipRoll.split(rg, { slotsLeft: left, stats: stats }, c.P) : { cls: "unverified-reference", stat: c.P, value: stats[c.P] == null ? null : stats[c.P], base_known: false };
-      c.sec = {}; secAll.forEach(function (k) { if (stats[k] != null) c.sec[k] = rg ? EquipRoll.split(rg, { slotsLeft: left, stats: stats }, k) : { cls: "unverified-reference", value: stats[k] }; });
+      // partner scans are confirmed (owner Dec 22); the shared model needs exactly true
+      var cf = l.who === "Partner" || l.who === "VioletScanner" ? true : undefined;
+      c.read = rg ? EquipRoll.split(rg, { slotsLeft: left, stats: stats, confirmed: cf }, c.P) : { cls: "unverified-reference", stat: c.P, value: stats[c.P] == null ? null : stats[c.P], base_known: false };
+      c.sec = {}; secAll.forEach(function (k) { if (stats[k] != null) c.sec[k] = rg ? EquipRoll.split(rg, { slotsLeft: left, stats: stats, confirmed: cf }, k) : { cls: "unverified-reference", value: stats[k] }; });
       c.cond = c.read.condition || (left == null ? "unknown" : rg && left === rg.slots ? "clean" : "scrolled");
+      // owner Dec 22: a reading outside what the item is expected to roll is never shown to visitors unless it is
+      // confirmed (partner scans count as confirmed). It is kept, counted and left for review, never deleted or capped.
+      // the shared model decides (EquipRoll.publishable): a withheld headline keeps the whole copy back; a withheld
+      // secondary stat is simply not drawn and never feeds a row, a filter or a price
+      if (c.read.value != null && rg && !EquipRoll.publishable(c.read)) { held.push({ id: c.id, stats: stats, left: left, cls: c.read.cls }); return; }
+      Object.keys(c.sec).forEach(function (k) { if (rg && !EquipRoll.publishable(c.sec[k])) delete c.sec[k]; });
       copies.push(c);
     }
     (it.buy || []).forEach(function (l) { if (l.st !== "gone" && l.st !== "sold") add(l, "ask"); });
@@ -79,7 +87,7 @@
     var sec = secAll.filter(function (k) { var v = {}; copies.forEach(function (c) { if (c.sec[k] && c.sec[k].value != null) v[c.sec[k].value] = 1; }); return Object.keys(v).length > 1; }).slice(0, 2);
     var base = rg && rg.base_status && /^VERIFIED/.test(rg.base_status) ? (rg.base || {})[P] || 0 : null;
     var fams = {}; copies.forEach(function (c) { if (c.read.value != null) fams[c.P] = 1; });
-    return { name: name, it: it, rg: rg, P: P, fam: fam, multi: Object.keys(fams).length > 1 || fam.length > 1 && MAIN.indexOf(P) >= 0, sec: sec, base: base, band: base != null ? EquipRoll.band(base) : null, slots: rg ? rg.slots : null, copies: copies,
+    return { held: held, name: name, it: it, rg: rg, P: P, fam: fam, multi: Object.keys(fams).length > 1 || fam.length > 1 && MAIN.indexOf(P) >= 0, sec: sec, base: base, band: base != null ? EquipRoll.band(base) : null, slots: rg ? rg.slots : null, copies: copies,
       hide: HIDE, verified: !!(rg && /^VERIFIED/.test(rg.base_status || "")), lv: rg && rg.req_level, cls: rg && rg.classes, cat: rg && rg.category };
   }
 
@@ -91,20 +99,29 @@
   var TONE = { green: "hi", neutral: "base", red: "lo", blue: "scr", grey: "unk" };
   var sgn = function (n) { return n > 0 ? "+" + n : n < 0 ? "\u2212" + Math.abs(n) : "0"; };
   function cell(o, P, small, named) {
-    if (!o || o.value == null) return small ? "" : '<span class="b2-v b2-unk"><b>?</b><i>not read</i></span>';
+    if (!o || o.value == null) return small ? "" : '<span class="b2-v b2-unk"><b>\u2014</b><i>not read</i></span>';
     if (o.cls === "invalid-input") return '<span class="b2-v b2-unk"><b>' + esc(o.value) + '</b><i>unreadable</i></span>';
     var d = EquipRoll.display(o), tone = TONE[d.tone] || "unk", tag = "";
     // outside what the item is expected to roll: shown as read, grey, the difference marked unconfirmed. Never hidden,
     // never capped, never coloured as a real roll (owner section 4: no artificial limits)
-    if (o.cls === "suspicious") { tone = "unk"; tag = o.vs_base != null && o.base ? sgn(o.vs_base) + "?" : "?"; }
+    if (d.withheld) return "";   // never drawn (the copy is normally held back before it gets here)
+    // a reading past the expected range reaches here only when confirmed (partner scan): grey, as read, its difference, no "?"
+    if (o.cls === "suspicious") { tone = "unk"; tag = o.vs_base != null && o.base_known ? sgn(o.vs_base) : ""; }
     else if (!o.base_known) tone = "plain";
     else if (d.roll) { tag = d.roll.text === "Base" ? "Base" : d.roll.text; if (d.scrolls) tag += ' <em class="b2-scrt">' + d.scrolls.text + " scr</em>"; }
     else if (d.scrolls && !o.base) { tone = "scr"; tag = d.scrolls.text + " scr"; }   // a stat the item has none of: all from scrolls, said in words too
-    else if (o.cls === "unknown-roll" && o.vs_base != null) tag = o.vs_base === 0 ? (small ? "" : "Base?") : d.vs_base + "?";
+    // scrolled, and how much came from scrolls can't be told: the actual stat only, no guessed breakdown (owner Dec 22)
+    else if (o.cls === "unknown-roll") { tone = "plain"; tag = ""; }
     var lab = small || named ? SN[o.stat] + " " : "";
     return '<span class="b2-v b2-' + tone + (small ? " b2-sm" : "") + '"><b>' + lab + o.value + '</b>' + (tag ? '<i>(' + tag + ')</i>' : "") + "</span>";
   }
-  function sayCell(o) { return !o || o.value == null ? "not read" : o.cls === "suspicious" ? (SAY[o.stat] || SN[o.stat]) + " " + o.value + ", outside the expected range, unconfirmed" : EquipRoll.display(o).say.replace(/^(\w+) /, function (m0, k) { return (SAY[k] || SN[k] || k) + " "; }); }
+  function sayCell(o) {
+    if (!o || o.value == null) return "not read";
+    var nm = (SAY[o.stat] || SN[o.stat]) + " " + o.value;
+    if (o.cls === "suspicious") return nm + (o.vs_base ? ", " + Math.abs(o.vs_base) + (o.vs_base > 0 ? " above" : " below") + " base" : "") + ", outside the usual range, confirmed scan";
+    if (o.cls === "unknown-roll") return nm + ", scrolled";
+    return EquipRoll.display(o).say.replace(/^(\w+) /, function (m0, k) { return (SAY[k] || SN[k] || k) + " "; });
+  }
 
   // ---------- state: condition, chosen value, sort, filters. Sort is remembered on this device only
   function defaults(o) {
@@ -260,7 +277,7 @@
     m.sec.forEach(function (k) { var v = {}; ls.forEach(function (c) { v[c.sec[k] ? c.sec[k].value : "?"] = 1; }); if (Object.keys(v).length > 1) vary[k] = 1; });
     var showLeft = s.cond !== "clean" && (!row || ls.some(function (c) { return c.left !== ls[0].left; }));
     var items = ls.slice(0, cap).map(function (c) {
-      var a = avail(c), diff = Object.keys(vary).map(function (k) { return k !== m.P ? cell(c.sec[k], k, true) : c.read.value == null ? '<span class="b2-v b2-unk b2-sm"><b>' + (m.fam.length > 2 ? "Stat" : SN[m.P]) + ' ?</b></span>' : cell(c.read, k, !!row, m.multi); }).join("") + (showLeft ? '<span class="b2-left">' + (c.left == null ? "slots ?" : c.left + " left") + "</span>" : "");
+      var a = avail(c), diff = Object.keys(vary).map(function (k) { return k !== m.P ? cell(c.sec[k], k, true) : c.read.value == null ? '<span class="b2-v b2-unk b2-sm"><b>' + (m.fam.length > 2 ? "Stat" : SN[m.P]) + ' \u2014</b></span>' : cell(c.read, k, !!row, m.multi); }).join("") + (showLeft ? '<span class="b2-left">' + (c.left == null ? "slots ?" : c.left + " left") + "</span>" : "");
       return '<li class="b2-shop"><span class="b2-pr">' + fmt(c.u) + (c.fake ? '<i class="b2-fk">\u25c7</i>' : "") + "</span>" +
         '<span class="b2-wh"><b>' + where(c) + "</b>" + (c.shop ? '<small>' + esc(c.shop) + "</small>" : "") + (diff ? '<span class="b2-diff">' + diff + "</span>" : "") + "</span>" +
         '<span class="b2-av b2-av-' + a.k + '"><b>' + ago(c.t) + '</b><small>' + a.s + "</small></span></li>";
@@ -339,6 +356,7 @@
   }
 
   window.EQB = {
+    current: function () { return ST && ST.m; },   // for tests: what was kept back for review (held) is checked here
     render: function (name, opt) {
       opt = Object.assign({ view: "desktop", sort: "B1" }, opt || {});
       return load().then(function () {

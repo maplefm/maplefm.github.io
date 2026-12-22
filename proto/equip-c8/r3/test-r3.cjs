@@ -94,8 +94,8 @@ const sorted = (a, f) => a.every((x, i) => i === 0 || f(a[i - 1], x) <= 0);
   // ---- the shared model decides every colour (finding P) and unknown stays unknown (finding Q)
   const X = [{ s: "SynthP", u: 45e6, p: 45e6, q: 1, t: NOW - 3e6, c: 9, r: "FM7", st: "up", x: { ATT: 39, SLOTS: 7, UP: 0 } }, { s: "SynthTop", u: 30e6, p: 30e6, q: 1, t: NOW - 3e6, c: 9, r: "FM7", st: "up", x: { ATT: 38, SLOTS: 7, UP: 0 } }];
   p = await card(open, "Steel Slain", "desktop", { extra: X });
-  const r39 = await rowOf(p, '#ip [data-row="39"]');
-  ok("finding P: a clean 39 ATT Slain (past what it is expected to roll) is shown as read, grey, '39 (+5?)', never hidden", /b2-unk/.test(r39.c) && /39\s*\(\+5\?\)/.test(r39.t), r39.t.split("\n")[0]);
+  const r39 = await rowOf(p, '#ip [data-row="39"]'), held = await p.evaluate(() => (window.EQB.current ? window.EQB.current().held : null));
+  ok("owner Dec 22: an unconfirmed clean 39 ATT Slain (past what it is expected to roll) is not shown, but kept for review", r39.t === "(missing)" && Array.isArray(held) && held.some((h) => h.stats.ATT === 39), r39.t.split("\n")[0] + " held " + JSON.stringify(held));
   const r38 = await rowOf(p, '#ip [data-row="38"]');
   ok("a clean 38 ATT Slain is green '38 (+4)': colour and a signed difference, nothing else", /b2-hi/.test(r38.c) && /38\s*\(\+4\)/.test(r38.t), r38.t.split("\n")[0]);
   const card1 = await p.$eval("#ip", (e) => ({ t: e.innerText, h: e.innerHTML, gold: !!e.querySelector(".b2-gold"), leg: !!e.querySelector(".b2-leg") }));
@@ -104,25 +104,33 @@ const sorted = (a, f) => a.every((x, i) => i === 0 || f(a[i - 1], x) <= 0);
   ok("header: 'Level 50 · Thief · Claw' and 'Base 34 ATT · 7 slots', no roll range printed", /^Level 50 · Thief · Claw$/.test(meta) && /^Base 34 ATT · 7 slots$/.test(ref.trim()), meta + " / " + ref);
   const noOwn = await p.evaluate(() => /rollOf|d >= m\.band|>= *m\.band/.test(String(window.EQB.render)) ); ok("no roll rule of its own in the prototype", !noOwn);
   await p.close();
+  // ---- the same 39 from a partner scan is confirmed: shown as read, green with its difference, no "?"
+  p = await card(open, "Steel Slain", "desktop", { extra: [Object.assign({}, X[0], { s: "SynthPartner", who: "Partner" })] });
+  const p39 = await rowOf(p, '#ip [data-row="39"]');
+  ok("a partner-scanned 39 ATT Slain is confirmed: shown as read, '39 (+5)' grey (no roll colour), no question mark", /b2-unk/.test(p39.c) && /39\s*\(\+5\)/.test(p39.t) && !/\?/.test(p39.t.split("\n")[0]), p39.t.split("\n")[0]);
+  const anyQ = await p.$eval("#ip", (e) => /\?/.test(e.innerText));
+  ok("no question mark anywhere on the card", !anyQ);
+  await p.close();
   // ---- clean vs scrolled: a confirmed history splits (natural green, scrolls blue); an unknown one is not invented
   const SC = [{ s: "SynthK", u: 9e7, p: 9e7, q: 1, t: NOW - 3e6, c: 4, r: "FM3", st: "up", x: { ATT: 48, SLOTS: 5, UP: 2 } }, { s: "SynthU", u: 6e7, p: 6e7, q: 1, t: NOW - 3e6, c: 6, r: "FM3", st: "up", x: { ATT: 46, SLOTS: 5, UP: 2 } }];
   p = await card(open, "Steel Slain", "desktop", { extra: SC, cond: "scrolled" });
   const k48 = await rowOf(p, '#ip [data-row^="48"]');
   ok("scrolled, history confirmed: '48 (+4 +10 scr)', natural part green, scroll part blue", /b2-hi/.test(k48.c) && k48.scr && /48\s*\(\+4 \+10 scr\)/.test(k48.t), k48.t.split("\n")[0]);
   const k46 = await rowOf(p, '#ip [data-row^="46"]');
-  ok("scrolled, history unknown: '46 (+12?)' grey with slots, no invented split", /b2-unk/.test(k46.c) && /46\s*\(\+12\?\)/.test(k46.t) && /5\/7 left/.test(k46.t) && !/scr\)/.test(k46.t), k46.t.split("\n")[0]);
+  ok("scrolled, history unknown: the actual '46' and its slots only, no breakdown, no '?'", /b2-plain/.test(k46.c) && /^46\b/.test(k46.t) && !/\(/.test(k46.t.split("\n")[0]) && !/\?/.test(k46.t) && /5\/7 left/.test(k46.t), k46.t.split("\n")[0]);
   await p.close();
-  // ---- no artificial limits: Work Gloves 9 to 25 ATT all get their own row, the unexpected one grey but shown
+  // ---- no artificial limits: Work Gloves 9 to 20 ATT all get their own row; an unconfirmed 25 is held for review, not shown
   const WG = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25].map((v, k) => ({ s: "SynthG" + k, u: 1e6 * (k + 1), p: 1e6 * (k + 1), q: 1, t: NOW - 3e6, c: 1 + k, r: "FM1", st: "up", x: { ATT: v, CRIT: 1, SLOTS: 0, UP: 5 } }));
   p = await card(open, "Work Gloves", "desktop", { extra: WG, state: { rowsAll: true } });
   const wv = await p.evaluate(() => window.EQB.rows().map((o) => o.c0.read.value));
-  ok("no cap: Work Gloves 9 through 20 and 25 ATT each have a row", [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25].every((v) => wv.indexOf(v) >= 0), wv.filter((v) => v >= 9).sort((a, b) => a - b).join(","));
+  ok("no cap: Work Gloves 9 through 20 ATT each have a row", [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].every((v) => wv.indexOf(v) >= 0), wv.filter((v) => v >= 9).sort((a, b) => a - b).join(","));
   const w25 = await p.$$eval("#ip .b2-tr[data-row] .b2-stat > .b2-v:first-of-type", (e) => e.filter((x) => /^(ATT )?25$/.test(x.querySelector("b").textContent)).map((x) => x.className + " " + x.innerText));
   const w14 = await p.$$eval("#ip .b2-tr[data-row] .b2-stat > .b2-v:first-of-type", (e) => e.filter((x) => /^(ATT )?14$/.test(x.querySelector("b").textContent)).map((x) => x.className + " " + x.innerText.replace(/\s+/g, " ")));
   ok("gloves ATT is all from scrolls: blue and said in words, '14 (+14 scr)', never colour alone", w14.length >= 1 && w14.every((t) => /b2-scr/.test(t) && /14 \(\+14 scr\)/.test(t)), w14.join(" | "));
   const hdr = await p.$$eval("#ip .b2-th span", (e) => e.map((x) => x.textContent).join(" | "));
   ok("gloves: Crit is shown, W.DEF (hidden by Game Data) is not", /Crit/.test(hdr) && !/W\.DEF/.test(hdr), hdr);
-  ok("an unexpected 25 ATT glove is shown as read, grey, marked unconfirmed", w25.length === 1 && /b2-unk/.test(w25[0]) && /\?/.test(w25[0]), w25.join());
+  const gheld = await p.evaluate(() => window.EQB.current().held.map((h) => h.stats.ATT));
+  ok("an unexpected, unconfirmed 25 ATT glove is not shown, but kept for review (never capped or deleted)", w25.length === 0 && gheld.indexOf(25) >= 0, w25.join() + " held " + gheld.join(","));
   await p.close();
   p = await card(open, "Red Ribbon", "desktop", { extra: [{ s: "SynthQ", u: 5e5, p: 5e5, q: 1, t: NOW - 3e6, c: 2, r: "FM1", st: "up", x: { SPEED: 3, JUMP: 2, SLOTS: 0, UP: 0 } }] });
   const rr = await p.$$eval("#ip .b2-tr[data-row] .b2-v", (e) => e.map((x) => x.className));

@@ -1,4 +1,7 @@
 /* Shared equipment roll model: natural roll vs scrolls for one stat of one equipment copy (thread 04).
+   v5, Dec 22 2026 (owner rule): a reading that cannot be confirmed is never published. display() withholds
+   suspicious readings unless the copy is confirmed (copy.confirmed === true: partner scans, or a reading checked
+   in game), and always withholds invalid input. Withheld readings stay in split() for private review.
    v4, Dec 21 2026 (owner Visual Review 3): no stars, rarity marks or percentages for visitors. split() and display()
    no longer carry rarity at all; it lives only in EquipRoll.internal.rarity() for analysis and anomaly work.
    A reading outside the expected natural range is "suspicious": kept, shown grey with a "?" difference, never
@@ -6,7 +9,9 @@
    call it instead of keeping their own rule (finding P: a prototype's own rule gave a 39 ATT Steel Slain a gold star).
 
    item: a record from equip-rolls.json (base, base_status, slots, rolls, scroll_lines).
-   copy: {slotsLeft: integer | null, stats: {ATT: 9, ...}}. null or absent = not read. Never guess, never coerce.
+   copy: {slotsLeft: integer | null, stats: {ATT: 9, ...}, confirmed: true | absent}. null or absent = not read.
+   Never guess, never coerce. confirmed must be exactly true (the caller sets it for partner scans); anything else
+   counts as unconfirmed.
 
    Every result keeps the observed value. Classes (field `cls`), in the order they are decided:
      invalid-input         the copy's slots or value cannot be real (negative, fractional, text, more slots than the item has)
@@ -21,7 +26,7 @@
    `enhanced: true` is also set beside a roll class when scrolls certainly added to the stat.
  */
 (function (root) {
-  var VERSION = "equip-roll/4 2026-12-21";
+  var VERSION = "equip-roll/5 2026-12-22";
   var KNOWN = {VERIFIED: 1, VERIFIED_CLIENT_ONLY: 1};
   function band(b) { return b > 0 ? Math.min(Math.floor(b / 10) + 1, 5) : 0; }
   function isCount(x) { return typeof x === "number" && isFinite(x) && x >= 0 && Math.floor(x) === x; }
@@ -42,7 +47,8 @@
   function split(item, copy, k) {
     var stats = (copy && copy.stats) || {}, v = stats[k] === undefined ? null : stats[k];
     var out = {model: VERSION, stat: k, value: v, base: null, base_known: false, vs_base: null, condition: "unknown",
-               used_slots: null, roll: null, scrolls: null, cls: "not-read", enhanced: false, notes: []};
+               used_slots: null, roll: null, scrolls: null, cls: "not-read", enhanced: false,
+               confirmed: !!copy && copy.confirmed === true, notes: []};
     var slots = item && item.slots, left = copy ? copy.slotsLeft : null;
     if (left === undefined) left = null;
     // 1. the copy's own readings must be possible numbers
@@ -130,10 +136,15 @@
   // blue = confirmed scroll gain (kept apart from the roll), grey = unknown or unconfirmed. No gold, no stars, no
   // rarity. Never a price or market colour. Every tone has signed numbers or words beside it, never colour alone.
   function sgn(n) { return n === 0 ? "0" : (n > 0 ? "+" : "\u2212") + Math.abs(n); }
+  // Owner rule (Dec 22 2026): bad data is never given out. Invalid input is never published; a reading outside the
+  // expected range is published only when the copy is confirmed (partner scans). Everything else read is published.
+  function publishable(o) { return o.cls !== "invalid-input" && (o.cls !== "suspicious" || o.confirmed === true); }
   function display(o) {
-    var d = {stat: o.stat, value: o.value, base: o.base_known ? o.base : null, base_known: !!o.base_known,
+    if (!publishable(o)) return {stat: o.stat, withheld: true, value: null, base: null, base_known: false, vs_base: null,
+                                  roll: null, scrolls: null, tone: null, unconfirmed: true, review: true, text: "", say: ""};
+    var d = {stat: o.stat, withheld: false, value: o.value, base: o.base_known ? o.base : null, base_known: !!o.base_known,
              vs_base: o.vs_base == null ? null : sgn(o.vs_base), roll: null, scrolls: null, tone: "grey",
-             unconfirmed: false, review: !!o.review, text: label(o), say: ""};
+             unconfirmed: false, review: !!o.review, text: o.cls === "suspicious" ? o.value + " (" + sgn(o.vs_base) + ")" : label(o), say: ""};
     var r = o.roll && o.roll.exact != null ? o.roll.exact : null;
     if (r != null && band(o.base) > 0) {
       d.roll = {text: r === 0 ? "Base" : sgn(r), tone: r > 0 ? "green" : r < 0 ? "red" : "neutral"};
@@ -142,14 +153,14 @@
     else if (o.cls === "enhanced") d.tone = "blue";
     if (o.scrolls && o.scrolls.exact != null && o.scrolls.exact > 0) d.scrolls = {text: "+" + o.scrolls.exact, tone: "blue"};
     else if (o.scrolls && o.scrolls.max > 0) d.scrolls = {text: "+" + Math.max(o.scrolls.min, 0) + "\u2013" + o.scrolls.max, tone: "blue", range: true};
-    d.unconfirmed = d.tone === "grey";
+    d.unconfirmed = d.tone === "grey" && !(o.cls === "suspicious" && o.confirmed === true);
     // words for screen readers and colour-blind visitors
     var w = [o.stat + " " + (o.value == null ? "not read" : o.value)];
     if (o.cls === "invalid-input") w = [o.stat + " unreadable"];
     else if (!o.base_known) { if (o.value != null) w.push("no verified base to compare"); }
     else {
       w.push("base " + o.base);
-      if (o.cls === "suspicious") w.push(sgn(o.vs_base) + " versus base, outside the expected range, unconfirmed");
+      if (o.cls === "suspicious") w.push(sgn(o.vs_base) + " versus base, outside the usual range, confirmed scan");
       else {
         if (d.roll) w.push(r === 0 ? "natural roll at base" : "natural roll " + Math.abs(r) + (r > 0 ? " above" : " below") + " base");
         if (d.scrolls) w.push("plus " + d.scrolls.text.slice(1) + " from scrolls");
@@ -159,7 +170,7 @@
     d.say = w.join(", ");
     return d;
   }
-  var api = {VERSION: VERSION, band: band, split: split, classify: classify, label: label, display: display,
+  var api = {VERSION: VERSION, band: band, split: split, classify: classify, label: label, display: display, publishable: publishable,
              internal: {rarity: internalRarity}};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.EquipRoll = api;
 })(this);
