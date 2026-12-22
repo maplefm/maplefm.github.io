@@ -49,15 +49,20 @@
   var tb = document.querySelector('thead [data-k="typ"]'); if (tb) tb.textContent = "Typical price";
   var th7 = document.querySelector("thead .col-trend"); if (th7) { var tb7 = th7.querySelector("button") || th7; tb7.textContent = "7-day trend"; }
   function signText() { var s = $("signtxt"); if (s && /^Sign in with Discord$/.test(s.textContent)) { s.textContent = "Sign in"; } } signText(); new MutationObserver(signText).observe($("signtxt"), { childList: true });
-  if (!desk.matches && V !== "a") { $("advbtn").classList.add("wtxt"); $("advbtn").appendChild(el("span", "stx", "Stats")); }
+  if (!desk.matches) { $("advbtn").classList.add("wtxt"); $("advbtn").appendChild(el("span", "stx", "Stats")); }
   // labels on the kind buttons (the site draws icons with counts)
   var KN = ["All", "Scrolls", "Weapons", "Equips", "Stars", "Use", "Etc", "Cash", "Other"];
-  function kinds() { [].forEach.call(document.querySelectorAll("#chips .cchip"), function (c, i) { if (!c.querySelector(".kl")) c.appendChild(el("span", "kl", KN[i] || "")); }); if (KSEL) KSEL.value = String(Math.max(0, [].findIndex.call(document.querySelectorAll("#chips .cchip"), function (c) { return c.getAttribute("aria-pressed") === "true"; }))); }
+  // the site leaves out kinds with nothing to show, so a button is known by its own name, never by its place in the row
+  function kindOf(c) { if (c.classList.contains("all")) return 0; var t = c.title.split(":")[0].trim().toLowerCase(), i = KN.findIndex(function (k) { return k.toLowerCase() === t; }); if (i < 1) i = KN.findIndex(function (k) { return k !== "All" && t.indexOf(k.toLowerCase().replace(/s$/, "")) >= 0; }); return i > 0 ? i : KN.length - 1; }
+  function kinds() {
+    var on = 0, have = {}; [].forEach.call(document.querySelectorAll("#chips .cchip"), function (c) { var i = kindOf(c); have[i] = 1; if (c.getAttribute("aria-pressed") === "true") on = i; if (!c.querySelector(".kl")) c.appendChild(el("span", "kl", KN[i])); });
+    if (KSEL) { [].forEach.call(KSEL.options, function (o) { o.disabled = !have[+o.value]; }); KSEL.value = String(on); }
+  }
   var KSEL = null; new MutationObserver(kinds).observe($("chips"), { childList: true }); 
   function kindSelect() {
     var p = el("span", "selpill fkind"); KSEL = el("select"); KSEL.id = "fkind"; KSEL.setAttribute("aria-label", "Kind of item");
     KN.forEach(function (k, i) { var o = el("option", null, i ? k === "Cash" ? "Cash Shop" : k : "All kinds"); o.value = i; KSEL.appendChild(o); });
-    KSEL.addEventListener("change", function () { var c = document.querySelectorAll("#chips .cchip")[+KSEL.value]; if (c) c.click(); setTab("vol"); }); p.appendChild(KSEL); return p;
+    KSEL.addEventListener("change", function () { var c = [].filter.call(document.querySelectorAll("#chips .cchip"), function (b) { return kindOf(b) === +KSEL.value; })[0]; if (c) c.click(); setTab("vol"); }); p.appendChild(KSEL); return p;
   }
   // phones have no column heads to press, so sorting gets its own list
   var SORT = null; function sortSelect() {
