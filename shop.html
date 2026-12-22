@@ -9,85 +9,98 @@
 <link rel="preconnect" href="https://api.maplefm.gg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#f4effc;--card:#fff;--ink:#22183d;--muted:#6c6188;--line:#e6ddf6;--accent:#6d3fd1;--soft:#efe8ff;--gold:#e0a91c;--gold-soft:#fff3d1;--ok:#12895f;--ok-soft:#dcf5ea;--warn:#b0570a;--bad:#c0392b;--bad-soft:#fde7e4;--shadow:0 2px 0 rgba(60,30,120,.06),0 8px 24px rgba(60,30,120,.08)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#f0a35a;--bad:#ff8a7a;--bad-soft:#3a1d1d;--shadow:0 2px 0 rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35)}}
-:root[data-theme="dark"]{--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#f0a35a;--bad:#ff8a7a;--bad-soft:#3a1d1d;--shadow:0 2px 0 rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35)}
+<script>try{var n=JSON.parse(localStorage.getItem("fm-night"));if(n!=null)document.documentElement.setAttribute("data-theme",n?"dark":"light")}catch(e){}</script><style>
+/*look*/
+:root{--bg:#f6f3fc;--panel:#fff;--panel2:#f5f1fc;--line:#e8e1f4;--line2:#d7cbec;--ink:#1d1430;--muted:#6a6184;
+--accent:#6d3fd1;--fill:#6d3fd1;--on-fill:#fff;--soft:#f1eafe;--accent-ink:#4c22a6;
+--up:#0f7a54;--up-soft:#e3f3ec;--down:#b93425;--down-soft:#fbe9e6;--warn:#8f4a00;
+--gold:#d9a520;--gold-hi:#8a5f00;--gold-soft:#fff4d6;--slot:#f1ecfa;--shadow:0 1px 2px rgba(16,18,24,.05),0 8px 24px rgba(16,18,24,.06);
+--card:var(--panel);--wood:var(--line);--accent2:var(--accent);--accent-soft:var(--soft);--ok:var(--up);--ok-soft:var(--up-soft);
+--bad:var(--down);--bad-soft:var(--down-soft);--no:var(--down);--no-soft:var(--down-soft);
+--display:Outfit,Inter,system-ui,sans-serif;--body:Inter,system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d0916;--panel:#161025;--panel2:#1e1733;--line:#2a2142;--line2:#3a2f56;--ink:#ece8f7;--muted:#a49bc0;
+--accent:#a57cff;--fill:#7447d6;--on-fill:#fff;--soft:#251a40;--accent-ink:#cbb4ff;
+--up:#3ccf91;--up-soft:#12291f;--down:#ff7a6b;--down-soft:#331a1a;--warn:#f0b45a;
+--gold:#f6c94a;--gold-hi:#f6c94a;--gold-soft:#3a2f12;--slot:#5d5088;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.35);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d0916;--panel:#161025;--panel2:#1e1733;--line:#2a2142;--line2:#3a2f56;--ink:#ece8f7;--muted:#a49bc0;
+--accent:#a57cff;--fill:#7447d6;--on-fill:#fff;--soft:#251a40;--accent-ink:#cbb4ff;
+--up:#3ccf91;--up-soft:#12291f;--down:#ff7a6b;--down-soft:#331a1a;--warn:#f0b45a;
+--gold:#f6c94a;--gold-hi:#f6c94a;--gold-soft:#3a2f12;--slot:#5d5088;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.35);color-scheme:dark}
+/*endlook*/
 [hidden]{display:none!important}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:.90625rem/1.45 Inter,system-ui,sans-serif}
 a{color:var(--accent)}
 main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
-.hero{background:linear-gradient(135deg,#3b1a7a,#6d3fd1 60%,#8b5cf6);color:#fff;border-radius:18px;padding:18px 20px;box-shadow:var(--shadow);display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
-.hero h1{font:800 1.9rem/1.1 Outfit,sans-serif;margin:0}
-.hero p{margin:6px 0 0;opacity:.92;max-width:620px}
+.hero{padding:2px 0 0;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.hero h1{font:800 2rem/1.1 Outfit,sans-serif;margin:0}
+.hero p{margin:6px 0 0;color:var(--muted);max-width:620px}
 .hero .who{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.btn{white-space:nowrap;font:700 .9rem Inter,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-.btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
-.btn.gold{background:#ffd34d;border-color:#ffd34d;color:#2b2140}
+.btn{white-space:nowrap;font:700 .90625rem Inter,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:10px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.go{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+.btn.gold{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
 .btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
 .btn.bad{color:var(--bad);border-color:var(--bad)}
 .btn.arm{background:var(--bad);border-color:var(--bad);color:#fff}
 .btn:disabled{opacity:.55;cursor:default}
-.hero .btn{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff}.hero .btn.gold{background:#ffd34d;color:#2b2140;border-color:#ffd34d}
 .me{font-weight:700;display:flex;gap:6px;align-items:center}.me img{width:26px;height:26px;border-radius:50%}
 .tabs{display:flex;gap:6px;margin:16px 0 10px;flex-wrap:wrap}
-.tabs button{font:700 .9rem Inter;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;cursor:pointer;display:flex;gap:6px;align-items:center}
-.tabs button em{font-style:normal;background:var(--soft);color:var(--accent);border-radius:99px;padding:0 8px;font-size:.8rem}
-.tabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}.tabs button[aria-pressed="true"] em{background:rgba(255,255,255,.25);color:#fff}
+.tabs button{font:700 .90625rem Inter,system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.tabs button em{font-style:normal;background:var(--soft);color:var(--accent);border-radius:99px;padding:0 8px;font-size:.8125rem}
+.tabs button[aria-pressed="true"]{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}.tabs button[aria-pressed="true"] em{background:rgba(255,255,255,.25);color:#fff}
 .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.ctl input,.ctl select{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.ctl input,.ctl select{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .ctl input[type=search]{flex:1 1 240px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:12px 14px;display:grid;gap:6px;text-decoration:none;color:inherit;cursor:pointer}
 .card:hover{border-color:var(--accent)}
-.card h3{margin:0;font:700 1.05rem/1.25 Outfit,sans-serif;display:flex;gap:8px;align-items:center}
+.card h3{margin:0;font:700 1rem/1.25 Outfit,sans-serif;display:flex;gap:8px;align-items:center}
 .card h3 img,.dt h2 img{width:32px;height:32px;object-fit:contain;image-rendering:pixelated;flex:0 0 auto}
-.price{font:800 1.35rem Outfit,sans-serif}.price small{font:600 .8rem Inter;color:var(--muted)}
+.price{font:800 1.25rem Outfit,sans-serif}.price small{font:600 .8125rem Inter,system-ui,sans-serif;color:var(--muted)}
 .tags{display:flex;gap:6px;flex-wrap:wrap}
-.tag{font-size:.74rem;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--accent)}
+.tag{font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--accent)}
 .tag.under{background:var(--ok-soft);color:var(--ok)}.tag.over{background:var(--gold-soft);color:var(--warn)}.tag.hold{background:var(--gold-soft);color:var(--warn)}
 .tag.closed{background:var(--bad-soft);color:var(--bad)}
-.seller{display:flex;gap:6px;align-items:center;font-size:.85rem;color:var(--muted)}.seller img{width:20px;height:20px;border-radius:50%}
+.seller{display:flex;gap:6px;align-items:center;font-size:.8125rem;color:var(--muted)}.seller img{width:20px;height:20px;border-radius:50%}
 .empty{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--muted)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px 18px;margin-bottom:12px}
-.panel h2{margin:0 0 8px;font:800 1.35rem Outfit,sans-serif;display:flex;gap:10px;align-items:center}
+.panel h2{margin:0 0 8px;font:800 1.25rem Outfit,sans-serif;display:flex;gap:10px;align-items:center}
 .panel h3{margin:14px 0 6px;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .back{display:inline-block;margin:14px 0 8px;font-weight:700;text-decoration:none}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-.form label{display:grid;gap:4px;font-size:.8rem;font-weight:700;color:var(--muted)}
+.form label{display:grid;gap:4px;font-size:.8125rem;font-weight:700;color:var(--muted)}
 .form label.wide{grid-column:1/-1}
-.form input,.form textarea{font:inherit;font-size:.95rem;font-weight:500;color:var(--ink);padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);width:100%}
+.form input,.form textarea{font:inherit;font-size:.90625rem;font-weight:500;color:var(--ink);padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);width:100%}
 .form textarea{min-height:60px;resize:vertical}
-.hint{font-size:.8rem;color:var(--muted);font-weight:600;margin:4px 0 0}
+.hint{font-size:.8125rem;color:var(--muted);font-weight:600;margin:4px 0 0}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.msg{margin:10px 0 0;padding:9px 12px;border-radius:10px;font-weight:600;font-size:.9rem}
+.msg{margin:10px 0 0;padding:9px 12px;border-radius:10px;font-weight:600;font-size:.90625rem}
 .msg.err{background:var(--bad-soft);color:var(--bad)}.msg.ok{background:var(--ok-soft);color:var(--ok)}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.92rem}.kv dt{color:var(--muted);font-weight:600}.kv dd{margin:0;font-weight:700}
-.offers{display:grid;gap:6px}.offer{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
-.offer b{font:800 1.05rem Outfit}.offer .sp{flex:1}
-.note{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:8px 10px;font-size:.9rem}
-.trust{margin:14px 0 0;font-size:.82rem;color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.90625rem}.kv dt{color:var(--muted);font-weight:600}.kv dd{margin:0;font-weight:700}
+.offers{display:grid;gap:6px}.offer{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.offer b{font:800 1rem Outfit,Inter,sans-serif}.offer .sp{flex:1}
+.note{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:8px 10px;font-size:.90625rem}
+.trust{margin:14px 0 0;font-size:.8125rem;color:var(--muted)}
 .tag.seen{background:var(--ok-soft);color:var(--ok)}.tag.rep{background:var(--gold-soft);color:var(--warn)}
-.box{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px dashed var(--line);background:var(--bg)}
+.box{margin-top:12px;padding:10px 12px;border-radius:10px;border:1px dashed var(--line);background:var(--bg)}
 .box.admin{border-color:var(--bad)}
-.copied{color:var(--ok);font-weight:700;font-size:.85rem}
+.copied{color:var(--ok);font-weight:700;font-size:.8125rem}
 .shop{display:grid;grid-template-columns:220px 1fr;gap:12px}
 @media (max-width:700px){.shop{grid-template-columns:1fr}}
 .owner{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px;display:grid;gap:8px;align-content:start}
-.owner h2{margin:0;font:800 1.4rem Outfit,sans-serif}
+.owner h2{margin:0;font:800 1.25rem Outfit,sans-serif}
 .where{display:flex;gap:6px;flex-wrap:wrap}
 .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
-.it{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:center;text-decoration:none;color:inherit}
+.it{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:center;text-decoration:none;color:inherit}
 .it img{width:36px;height:36px;object-fit:contain;image-rendering:pixelated}
-.it .nm{font-weight:700;line-height:1.2}.it .pr{font:800 1.05rem Outfit}.it .pr small{font:600 .78rem Inter;color:var(--muted)}
-.it .st{font-size:.78rem;font-weight:700;color:var(--accent)}
+.it .nm{font-weight:700;line-height:1.2}.it .pr{font:800 1rem Outfit,Inter,sans-serif}.it .pr small{font:600 .75rem Inter,system-ui,sans-serif;color:var(--muted)}
+.it .st{font-size:.75rem;font-weight:700;color:var(--accent)}
 .sugg{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.foot{margin-top:24px;font-size:.78rem;color:var(--muted)}
-@media (max-width:600px){.hero h1{font-size:1.55rem}.panel{padding:14px}.btn{padding:9px 12px}}
+.foot{margin-top:24px;font-size:.75rem;color:var(--muted)}
+@media (max-width:600px){.hero h1{font-size:1.625rem}.panel{padding:14px}.btn{padding:9px 12px}}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
 </style>
-<link rel="stylesheet" href="/assets/nav.css?v=13"></head><body>
+<link rel="stylesheet" href="/assets/nav.css?v=14"></head><body>
 <main>
 <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html" aria-current="page"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
 <nav class="crumbs" aria-label="You are here"><a href="/market.html">Market</a> <i>›</i> <span aria-current="page">Shops</span></nav>
@@ -207,4 +220,4 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
   meP.then(function () { if (!location.hash && ME && ME.ign) location.hash = "#" + encodeURIComponent(ME.ign); else route(); });
 })();
 </script>
-<!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body></html>
+<!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/windia/">Windia market</a><a href="/zenith/">Zenith market</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body></html>

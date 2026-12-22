@@ -8,76 +8,89 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#f4effc;--card:#fff;--ink:#22183d;--muted:#6c6188;--line:#e6ddf6;--accent:#6d3fd1;--accent2:#8b5cf6;--soft:#efe8ff;--gold:#e0a91c;--gold-soft:#fff3d1;--ok:#12895f;--ok-soft:#dcf5ea;--warn:#b0570a;--bad:#c0392b;--shadow:0 1px 0 rgba(60,30,120,.05),0 6px 18px rgba(60,30,120,.07)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--accent2:#c4b5fd;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#fbbf24;--bad:#f87171;--shadow:0 1px 0 rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.35)}}
-:root[data-theme="dark"]{--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--accent2:#c4b5fd;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#fbbf24;--bad:#f87171;--shadow:0 1px 0 rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.35)}
+<script>try{var n=JSON.parse(localStorage.getItem("fm-night"));if(n!=null)document.documentElement.setAttribute("data-theme",n?"dark":"light")}catch(e){}</script><style>
+/*look*/
+:root{--bg:#f6f3fc;--panel:#fff;--panel2:#f5f1fc;--line:#e8e1f4;--line2:#d7cbec;--ink:#1d1430;--muted:#6a6184;
+--accent:#6d3fd1;--fill:#6d3fd1;--on-fill:#fff;--soft:#f1eafe;--accent-ink:#4c22a6;
+--up:#0f7a54;--up-soft:#e3f3ec;--down:#b93425;--down-soft:#fbe9e6;--warn:#8f4a00;
+--gold:#d9a520;--gold-hi:#8a5f00;--gold-soft:#fff4d6;--slot:#f1ecfa;--shadow:0 1px 2px rgba(16,18,24,.05),0 8px 24px rgba(16,18,24,.06);
+--card:var(--panel);--wood:var(--line);--accent2:var(--accent);--accent-soft:var(--soft);--ok:var(--up);--ok-soft:var(--up-soft);
+--bad:var(--down);--bad-soft:var(--down-soft);--no:var(--down);--no-soft:var(--down-soft);
+--display:Outfit,Inter,system-ui,sans-serif;--body:Inter,system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d0916;--panel:#161025;--panel2:#1e1733;--line:#2a2142;--line2:#3a2f56;--ink:#ece8f7;--muted:#a49bc0;
+--accent:#a57cff;--fill:#7447d6;--on-fill:#fff;--soft:#251a40;--accent-ink:#cbb4ff;
+--up:#3ccf91;--up-soft:#12291f;--down:#ff7a6b;--down-soft:#331a1a;--warn:#f0b45a;
+--gold:#f6c94a;--gold-hi:#f6c94a;--gold-soft:#3a2f12;--slot:#5d5088;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.35);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d0916;--panel:#161025;--panel2:#1e1733;--line:#2a2142;--line2:#3a2f56;--ink:#ece8f7;--muted:#a49bc0;
+--accent:#a57cff;--fill:#7447d6;--on-fill:#fff;--soft:#251a40;--accent-ink:#cbb4ff;
+--up:#3ccf91;--up-soft:#12291f;--down:#ff7a6b;--down-soft:#331a1a;--warn:#f0b45a;
+--gold:#f6c94a;--gold-hi:#f6c94a;--gold-soft:#3a2f12;--slot:#5d5088;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.35);color-scheme:dark}
+/*endlook*/
 [hidden]{display:none!important}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:.90625rem/1.45 Inter,system-ui,sans-serif}
 a{color:var(--accent)}
 main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 img.px{image-rendering:pixelated;object-fit:contain}
 /* header: name, one line, then your level and class, saved for Quests and Training */
-.hero{background:linear-gradient(135deg,#3b1a7a,#6d3fd1 60%,#8b5cf6);color:#fff;border-radius:18px;padding:14px 16px;box-shadow:var(--shadow);display:grid;grid-template-columns:1fr auto;gap:10px 16px;align-items:center}
-.hero h1{font:800 1.6rem/1.1 Outfit,sans-serif;margin:0}
-.hero p{margin:4px 0 0;opacity:.92;font-size:.92rem}
-.hero a.lk.lk{color:#fff;background:rgba(255,255,255,.2)}
-.qrow .rwd{grid-column:2/-1;margin-top:-4px;display:flex;align-items:center;gap:5px;font-size:.8rem;color:var(--ink);white-space:nowrap;overflow:hidden;min-width:0}
+.hero{padding:2px 0 0;display:grid;grid-template-columns:1fr auto;gap:10px 16px;align-items:center}
+.hero h1{font:800 1.625rem/1.1 Outfit,sans-serif;margin:0}
+.hero p{margin:4px 0 0;color:var(--muted);font-size:.90625rem}
+.qrow .rwd{grid-column:2/-1;margin-top:-4px;display:flex;align-items:center;gap:5px;font-size:.8125rem;color:var(--ink);white-space:nowrap;overflow:hidden;min-width:0}
 .qrow .rwd em{font-style:normal;font-weight:700;color:var(--muted);margin-right:2px}
 .qrow .rwd img{width:20px;height:20px}
 .qrow .rwd .rn{overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .qrow .rwd .rv{color:var(--muted);font-weight:600}
 .me{display:grid;gap:6px;min-width:0}
 .me .lvrow{display:flex;align-items:center;gap:6px;font-weight:700;flex-wrap:wrap}
-.me input,.me select{font:700 .95rem Inter,sans-serif;border:0;border-radius:10px;padding:7px 9px;background:rgba(255,255,255,.95);color:#2b2140}
-.me #lv{width:64px;text-align:center;font:800 1.05rem Outfit,sans-serif}
+.me input,.me select{font:700 .90625rem Inter,sans-serif;border:1px solid var(--line2);border-radius:10px;padding:7px 9px;background:var(--card);color:var(--ink)}
+.me #lv{width:64px;text-align:center;font:800 1rem Outfit,sans-serif}
 .me #ign{width:9em}
-.me small{display:block;opacity:.88;font-size:.76rem}
-.me a{color:#ffe08a;font-weight:700}
-.bar{height:6px;background:rgba(255,255,255,.22);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:#ffd34d;border-radius:99px}
+.me small{display:block;color:var(--muted);font-size:.75rem}
+.me a{color:var(--accent);font-weight:700}
+.bar{height:6px;background:var(--line);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--fill);border-radius:99px}
 @media (max-width:760px){.hero{grid-template-columns:1fr}}
 /* tabs and filters: one row each, nothing to scroll past */
 .tabs{display:flex;gap:6px;margin:12px 0 8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;min-height:35px;box-sizing:border-box}.tabs::-webkit-scrollbar{display:none}
-.tabs button{flex:0 0 auto;font:700 .88rem Inter;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px;cursor:pointer;display:flex;gap:6px;align-items:center;white-space:nowrap}
-.tabs button em{font-style:normal;color:var(--muted);font-size:.78rem}
-.tabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}.tabs button[aria-pressed="true"] em{color:rgba(255,255,255,.85)}
+.tabs button{flex:0 0 auto;font:700 .90625rem Inter,system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px;cursor:pointer;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.tabs button em{font-style:normal;color:var(--muted);font-size:.75rem}
+.tabs button[aria-pressed="true"]{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}.tabs button[aria-pressed="true"] em{color:rgba(255,255,255,.85)}
 .ctl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.ctl input,.ctl select{font:inherit;font-size:.92rem;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);min-width:0}
+.ctl input,.ctl select{font:inherit;font-size:.90625rem;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-width:0}
 .ctl input[type=search]{flex:1 1 100%}
 .ctl select{flex:1 1 140px}
 @media (min-width:761px){.ctl input[type=search]{flex:1 1 300px}.ctl select{flex:0 0 auto}}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
 @media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
-.lbl{font:700 .7rem Inter,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:10px 2px 6px}
+.lbl{font:700 .75rem Inter,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:10px 2px 6px}
 /* one quest: a compact row; tap it for everything */
-.q{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);margin-bottom:8px;overflow:hidden}
+.q{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);margin-bottom:8px;overflow:hidden}
 .q.doing{border-color:var(--accent)}.q.done .qrow{opacity:.62}
 .q.win{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold-soft),var(--shadow)}
 .q.focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(224,169,28,.35),var(--shadow)}
 .qrow{all:unset;box-sizing:border-box;display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:8px 12px;cursor:pointer}
-.qrow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:14px}
-.npc{width:46px;height:46px;border-radius:12px;background:var(--soft);display:grid;place-items:center;overflow:hidden}
+.qrow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:16px}
+.npc{width:46px;height:46px;border-radius:10px;background:var(--soft);display:grid;place-items:center;overflow:hidden}
 .npc img{max-width:42px;max-height:42px}
 .qt{min-width:0}
 .qt b{display:block;font:700 1rem/1.2 Outfit,sans-serif;overflow-wrap:anywhere}
-.qt small{display:block;color:var(--muted);font-size:.78rem;margin-top:1px}
+.qt small{display:block;color:var(--muted);font-size:.75rem;margin-top:1px}
 .strip{display:flex;gap:4px;align-items:center;margin-top:4px;flex-wrap:wrap}
 .strip img{width:22px;height:22px}
-.strip .t{font-size:.7rem;font-weight:700;color:var(--muted);background:var(--bg);border-radius:6px;padding:1px 6px}
-.strip .st{font-size:.7rem;font-weight:800;border-radius:6px;padding:1px 6px;background:var(--soft);color:var(--accent)}
+.strip .t{font-size:.75rem;font-weight:700;color:var(--muted);background:var(--bg);border-radius:6px;padding:1px 6px}
+.strip .st{font-size:.75rem;font-weight:800;border-radius:6px;padding:1px 6px;background:var(--soft);color:var(--accent)}
 .strip .st.done{background:var(--ok-soft);color:var(--ok)}
 .qr{text-align:right}
-.qr b{display:block;font:800 .95rem Outfit,sans-serif;white-space:nowrap}
+.qr b{display:block;font:800 .90625rem Outfit,sans-serif;white-space:nowrap}
 .qr small{display:block;color:var(--muted);font-size:.75rem;white-space:nowrap}
 .qr .chev{display:inline-block;margin-top:2px;color:var(--muted);transition:transform .15s}
 .q.open .qr .chev{transform:rotate(180deg)}
 .qbody{padding:2px 12px 12px;border-top:1px solid var(--line)}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.acts button,.acts a{font:700 .82rem Inter;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 11px;border-radius:10px;cursor:pointer;text-decoration:none}
-.acts button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.acts button,.acts a{font:700 .8125rem Inter,system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 11px;border-radius:10px;cursor:pointer;text-decoration:none}
+.acts button.on{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
 .acts button.ok.on{background:var(--ok);border-color:var(--ok)}
 .sec{margin-top:12px}
-.sec h4{margin:0 0 6px;font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.sec h4{margin:0 0 6px;font-size:.75rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .row{display:grid;grid-template-columns:22px 36px minmax(0,1fr);gap:8px;align-items:start;padding:7px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}
 .row input{width:18px;height:18px;margin:9px 0 0;accent-color:var(--accent)}
@@ -85,73 +98,73 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .ic img{max-width:32px;max-height:32px}
 .row a{text-decoration:none;font-weight:700}
 .row.got .ic,.row.got a,.row.got b{opacity:.55}
-.qty{text-align:right;font-weight:800;white-space:nowrap}.qty small{display:block;font-weight:600;color:var(--muted);font-size:.74rem}
-.tag{display:inline-block;margin-left:6px;background:var(--accent);color:#fff;font-weight:800;font-size:.62rem;letter-spacing:.05em;text-transform:uppercase;border-radius:6px;padding:1px 6px;vertical-align:2px}
+.qty{text-align:right;font-weight:800;white-space:nowrap}.qty small{display:block;font-weight:600;color:var(--muted);font-size:.75rem}
+.tag{display:inline-block;margin-left:6px;background:var(--fill);color:var(--on-fill);font-weight:800;font-size:.75rem;letter-spacing:.05em;text-transform:uppercase;border-radius:6px;padding:1px 6px;vertical-align:2px}
 .src{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
-.src span,.src a{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;color:var(--muted);background:var(--bg);border-radius:8px;padding:2px 7px;text-decoration:none;font-weight:600}
+.src span,.src a{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;color:var(--muted);background:var(--bg);border-radius:10px;padding:2px 7px;text-decoration:none;font-weight:600}
 .src img{height:20px;max-width:28px}
 /* the craft tree: every crafted item opened down to what you gather, amounts multiplied out */
 .tree{margin-top:6px;display:grid;gap:4px}
 .tk{margin-left:10px;padding-left:8px;border-left:2px dashed var(--line);display:grid;gap:4px}
-.tl{display:flex;align-items:center;gap:6px;font-size:.84rem;min-width:0}
+.tl{display:flex;align-items:center;gap:6px;font-size:.8125rem;min-width:0}
 .tl img{width:22px;height:22px;flex:0 0 22px}
 .tl a{font-weight:700}
 .ql,.tl{display:grid;grid-template-columns:var(--nmw,230px) 60px minmax(0,1fr);align-items:center;gap:2px 10px;min-width:0}
 .ql .nm,.tl .nm{display:flex;align-items:center;gap:6px;min-width:0}.ql .nm a,.tl .nm a{overflow:hidden;text-overflow:ellipsis}
 .qn{font-weight:800;white-space:nowrap;text-align:right}
-.fp{font-size:.8rem;color:var(--muted);font-weight:600}.fp b{color:var(--ink)}.fp.fpn{font-style:italic}
+.fp{font-size:.8125rem;color:var(--muted);font-weight:600}.fp b{color:var(--ink)}.fp.fpn{font-style:italic}
 .tk .tl{--nmw:210px}.tk .tk .tl{--nmw:190px}.tk .tk .tk .tl{--nmw:170px}.tk .tk .tk .tk .tl{--nmw:150px}
 .panel .ql{grid-template-columns:minmax(0,1fr) auto}.panel .ql .fp{grid-column:1 / -1}
 @media (max-width:640px){.ql,.tl{grid-template-columns:minmax(0,1fr) auto}.ql .fp,.tl .fp{grid-column:1 / -1}}
-.tm{font-size:.73rem;color:var(--muted);margin:0 0 0 28px}
+.tm{font-size:.75rem;color:var(--muted);margin:0 0 0 28px}
 .tm b{color:var(--ink)}
-.alt{font-size:.74rem;color:var(--muted);margin-top:4px}
-.base{background:var(--gold-soft);border-radius:12px;padding:9px 11px;margin-top:10px;font-size:.84rem;display:grid;gap:5px}
-.base b{font:800 .9rem Outfit,sans-serif}
+.alt{font-size:.75rem;color:var(--muted);margin-top:4px}
+.base{background:var(--gold-soft);border-radius:10px;padding:9px 11px;margin-top:10px;font-size:.8125rem;display:grid;gap:5px}
+.base b{font:800 .90625rem Outfit,sans-serif}
 .bi{display:flex;flex-wrap:wrap;gap:4px 10px}
 .bi span{display:inline-flex;align-items:center;gap:4px;font-weight:700}
 .bi img{width:22px;height:22px}
 .vs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
-.vs div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:.76rem;color:var(--muted)}
-.vs strong{display:block;font:800 1.02rem Outfit,sans-serif;color:var(--ink)}
+.vs div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:.75rem;color:var(--muted)}
+.vs strong{display:block;font:800 1rem Outfit,sans-serif;color:var(--ink)}
 .vs .best{border-color:var(--ok);background:var(--ok-soft)}
-.cost{margin-top:8px;font-size:.84rem;color:var(--muted)}
+.cost{margin-top:8px;font-size:.8125rem;color:var(--muted)}
 .cost b{color:var(--ink)}
 .rw{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.rw span{display:inline-flex;gap:5px;align-items:center;font-weight:700;font-size:.85rem;background:var(--bg);border-radius:10px;padding:3px 9px}
+.rw span{display:inline-flex;gap:5px;align-items:center;font-weight:700;font-size:.8125rem;background:var(--bg);border-radius:10px;padding:3px 9px}
 .rw img{height:22px;max-width:28px}
 .rw a{color:inherit;text-decoration:none}
 .rw small{font-weight:600;color:var(--muted)}
-.pre{font-size:.82rem;color:var(--muted);margin-top:8px}
-.warn{font-size:.82rem;background:var(--gold-soft);border-radius:10px;padding:6px 10px;margin-top:10px}
-.talk{font-size:.84rem;color:var(--muted);margin-top:10px}
-.fill{margin:0 0 10px;font-size:.86rem;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;color:var(--muted)}
+.pre{font-size:.8125rem;color:var(--muted);margin-top:8px}
+.warn{font-size:.8125rem;background:var(--gold-soft);border-radius:10px;padding:6px 10px;margin-top:10px}
+.talk{font-size:.8125rem;color:var(--muted);margin-top:10px}
+.fill{margin:0 0 10px;font-size:.8125rem;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;color:var(--muted)}
 .fill button{font:inherit;font-weight:700;padding:6px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:inherit;cursor:pointer}
 .fill input{font:inherit;padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);min-width:0;flex:1 1 12em;background:var(--card);color:inherit}
-.fill button.yes{background:var(--accent);border-color:var(--accent);color:#fff}
+.fill button.yes{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
 .side{position:sticky;top:64px;display:grid;gap:12px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:12px 14px}
 .panel h2{margin:0 0 8px;font:700 1rem Outfit,sans-serif}
 .panel .row{grid-template-columns:30px minmax(0,1fr)}.panel .ic{width:30px;height:30px}
 .tot{font-weight:800;margin-top:8px}
-.note{color:var(--muted);font-size:.84rem}
+.note{color:var(--muted);font-size:.8125rem}
 .empty{text-align:center;padding:30px 10px;color:var(--muted)}
-.foot{color:var(--muted);font-size:.78rem;margin-top:20px}
-.ph{width:26px;height:26px;border-radius:8px;background:var(--line);display:grid;place-items:center;color:var(--muted);font:800 .8rem Outfit,sans-serif}
-.npc .ph{width:40px;height:40px;font-size:1.1rem}
-.more{display:block;width:100%;font:700 .95rem Inter;padding:12px;border-radius:14px;border:1px dashed var(--accent);background:var(--card);color:var(--accent);cursor:pointer;margin-top:4px}
+.foot{color:var(--muted);font-size:.75rem;margin-top:20px}
+.ph{width:26px;height:26px;border-radius:10px;background:var(--line);display:grid;place-items:center;color:var(--muted);font:800 .8125rem Outfit,sans-serif}
+.npc .ph{width:40px;height:40px;font-size:1rem}
+.more{display:block;width:100%;font:700 .90625rem Inter,system-ui,sans-serif;padding:12px;border-radius:16px;border:1px dashed var(--accent);background:var(--card);color:var(--accent);cursor:pointer;margin-top:4px}
 #qs{min-height:70vh}
 #tabs:empty{min-height:35px}
 @media (prefers-reduced-motion: reduce){.qr .chev{transition:none}}
 @media (max-width:480px){.tk{margin-left:6px;padding-left:7px}.tm{margin-left:0}.tn .src{margin-left:0!important}.me #acct{display:none}}
-.navh{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 9px 1px 7px;border-radius:999px;background:var(--accent);color:#fff!important;font-size:.72rem;font-weight:800;text-decoration:none!important;white-space:nowrap;vertical-align:1px}
+.navh{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 9px 1px 7px;border-radius:999px;background:var(--fill);color:var(--on-fill)!important;font-size:.75rem;font-weight:800;text-decoration:none!important;white-space:nowrap;vertical-align:1px}
 .navh::before{content:"";width:0;height:0;border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
-</style><link rel="stylesheet" href="/assets/nav.css?v=13"></head><body><main>
+</style><link rel="stylesheet" href="/assets/nav.css?v=14"></head><body><main>
 <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html" aria-current="page"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><nav class="playbar" aria-label="Quests"><a href="/quests.html" aria-current="page">Quest log</a><a href="/quests/route/">Quest route</a><a href="/quests/">All quests</a><a href="/crafting/">Crafting</a></nav><script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
 <section class="hero">
-  <div><h1>Quests</h1><p><b>What's open</b> at your level, <b>what to bring</b> down to the last ore, and <b>what it costs</b>.</p></div>
+  <div><h1>Quests</h1><p>What's open at your level, what to bring and what it costs.</p></div>
   <div class="me">
     <div class="lvrow"><label for="lv">Lv</label><input type="number" id="lv" min="1" max="250" placeholder="?" inputmode="numeric"><select id="cls" aria-label="Class"><option value="0">Any class</option><option value="1">Warrior</option><option value="2">Magician</option><option value="3">Bowman</option><option value="4">Thief</option><option value="5">Pirate</option></select><input type="text" id="ign" placeholder="or your IGN" maxlength="16" autocomplete="off" aria-label="Your character name, fills your level from classicrank.com"></div>
     <small id="lvsrc" hidden></small>
@@ -419,7 +432,6 @@ img.px{image-rendering:pixelated;object-fit:contain}
     q.kill.slice(0, 3).forEach(function (k) { if (k[2] != null) sp.appendChild(mobImg(k[2], k[0])); });
     if (q.rep) sp.appendChild(el("span", "t", "repeatable"));
     if (q.ended) sp.appendChild(el("span", "t", "event ended"));
-    if (!q.custom && !q.need.length && !q.kill.length) sp.appendChild(el("span", "t", "talk only"));
     if (q.need.some(function (x) { return recipe(x[0]); })) sp.appendChild(el("span", "t", "crafted item"));
     if (sp.childNodes.length) t.appendChild(sp);
     // what it gives: item rewards as one short line (Dec 4 2026, with the Rewards filter), worth at today's typical price
@@ -432,7 +444,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
     }
     h.appendChild(t);
     var r = el("span", "qr"); r.appendChild(el("b", null, q.exp ? q.exp.toLocaleString() + " EXP" : q.get.length ? "item reward" : ""));
-    var c = costOf(q); r.appendChild(el("small", null, !q.need.length ? "free" : c ? (priced(q) ? "~" : "from ") + M(c) + " to buy" : "gather"));
+    var c = costOf(q); r.appendChild(el("small", null, !q.need.length ? (q.custom || q.kill.length ? "free" : "talk only") : c ? (priced(q) ? "~" : "from ") + M(c) + " to buy" : "gather"));
     r.appendChild(el("span", "chev", "▾")); h.appendChild(r);
     if (rw) h.appendChild(rw);   // its own row under the title, across the card, so a long scroll name fits on a phone
     h.addEventListener("click", function () { if (OPEN[q.id] || FOCUS === q.id) { delete OPEN[q.id]; if (FOCUS === q.id) FOCUS = 0; } else OPEN[q.id] = 1; var n = card(q, win); d.parentNode.replaceChild(n, d); });
@@ -668,4 +680,4 @@ img.px{image-rendering:pixelated;object-fit:contain}
 <script src="/assets/scrollback.js?v=1" defer></script>
 <script src="/assets/hit.js" defer></script>
 <script src="/assets/fmprice.js?v=2"></script>
-<!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body></html>
+<!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/windia/">Windia market</a><a href="/zenith/">Zenith market</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body></html>

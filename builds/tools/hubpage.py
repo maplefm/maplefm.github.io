@@ -55,7 +55,7 @@ def build():
                      else f'<div class="tile btile soon"><span><b>{E(n)}</b><small>Guide coming</small></span></div>' for n, s in builds)
         secs.append(f'<h2>{E(cls)}</h2><div class="tiles">{ts}</div>')
     secs.append('<h2>Stars and arrows</h2><div class="tiles">' + tile("/items/stars/", "Every star and arrow", "Attack, set size, NPC and FM prices", 2070000) + '</div>')
-    css = ('<style>.btile{flex-direction:row!important;align-items:center;gap:12px!important}.btile img{width:32px;height:32px;flex:none;image-rendering:pixelated}'
+    css = ('<style>.btile{flex-direction:row!important;align-items:center;gap:12px!important}.btile img{width:44px;height:44px;box-sizing:border-box;padding:6px;border-radius:10px;background:var(--slot);object-fit:scale-down;flex:none}'
            '.btile span{display:flex;flex-direction:column;gap:3px;min-width:0}.btile.soon{opacity:.6}@media(max-width:560px){.tiles:has(.btile){grid-template-columns:1fr}}</style>')
     body = (css + '<div class="card"><h1>Build guides</h1><p class="sub">AP and SP for every level from 1 to 70, the weapon for each level and where to get it, and where to train</p>'
             + "".join(secs) + '</div>')

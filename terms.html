@@ -8,21 +8,34 @@
 <meta name="description" content="How you may use Club FM, the player-scanned MapleStory Classic Free Market price board, and how it treats your data."><meta property="og:title" content="Terms of Use · Club FM"><meta property="og:description" content="How you may use Club FM, the player-scanned MapleStory Classic Free Market price board, and how it treats your data."><meta property="og:image" content="https://maplefm.gg/og.png"><meta property="og:url" content="https://maplefm.gg/terms.html"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<style>
-:root { --bg: #f7f1ff; --panel: #fff8e7; --ink: #2a1c4a; --muted: #6b5a8c; --line: #e0c08a; --accent: #6d3fd1; --wood: #7a3b0c; }
-:root:not([data-theme="light"]) { color-scheme: light dark; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #1b1430; --panel: #2a2140; --ink: #f1e9ff; --muted: #b6a7d6; --line: #4a3a6a; --accent: #b89bff; --wood: #c58a4d; } }
-:root[data-theme="dark"] { --bg: #1b1430; --panel: #2a2140; --ink: #f1e9ff; --muted: #b6a7d6; --line: #4a3a6a; --accent: #b89bff; --wood: #c58a4d; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 Inter, system-ui, sans-serif; }
+<script>try{var n=JSON.parse(localStorage.getItem("fm-night"));if(n!=null)document.documentElement.setAttribute("data-theme",n?"dark":"light")}catch(e){}</script><style>
+/*look*/
+:root{--bg:#f6f3fc;--panel:#fff;--panel2:#f5f1fc;--line:#e8e1f4;--line2:#d7cbec;--ink:#1d1430;--muted:#6a6184;
+--accent:#6d3fd1;--fill:#6d3fd1;--on-fill:#fff;--soft:#f1eafe;--accent-ink:#4c22a6;
+--up:#0f7a54;--up-soft:#e3f3ec;--down:#b93425;--down-soft:#fbe9e6;--warn:#8f4a00;
+--gold:#d9a520;--gold-hi:#8a5f00;--gold-soft:#fff4d6;--slot:#f1ecfa;--shadow:0 1px 2px rgba(16,18,24,.05),0 8px 24px rgba(16,18,24,.06);
+--card:var(--panel);--wood:var(--line);--accent2:var(--accent);--accent-soft:var(--soft);--ok:var(--up);--ok-soft:var(--up-soft);
+--bad:var(--down);--bad-soft:var(--down-soft);--no:var(--down);--no-soft:var(--down-soft);
+--display:Outfit,Inter,system-ui,sans-serif;--body:Inter,system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d0916;--panel:#161025;--panel2:#1e1733;--line:#2a2142;--line2:#3a2f56;--ink:#ece8f7;--muted:#a49bc0;
+--accent:#a57cff;--fill:#7447d6;--on-fill:#fff;--soft:#251a40;--accent-ink:#cbb4ff;
+--up:#3ccf91;--up-soft:#12291f;--down:#ff7a6b;--down-soft:#331a1a;--warn:#f0b45a;
+--gold:#f6c94a;--gold-hi:#f6c94a;--gold-soft:#3a2f12;--slot:#5d5088;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.35);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d0916;--panel:#161025;--panel2:#1e1733;--line:#2a2142;--line2:#3a2f56;--ink:#ece8f7;--muted:#a49bc0;
+--accent:#a57cff;--fill:#7447d6;--on-fill:#fff;--soft:#251a40;--accent-ink:#cbb4ff;
+--up:#3ccf91;--up-soft:#12291f;--down:#ff7a6b;--down-soft:#331a1a;--warn:#f0b45a;
+--gold:#f6c94a;--gold-hi:#f6c94a;--gold-soft:#3a2f12;--slot:#5d5088;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.35);color-scheme:dark}
+/*endlook*/
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.6 Inter, system-ui, sans-serif; }
 main { max-width: 760px; margin: 0 auto; padding: 28px 16px 80px; }
 .back { display: inline-block; margin-bottom: 18px; color: var(--accent); font-weight: 700; text-decoration: none; }
-.card { background: var(--panel); border: 3px solid var(--wood); border-radius: 16px; padding: 22px 24px; }
-h1 { margin: 0 0 4px; font-size: 1.7rem; } .when { color: var(--muted); font-size: .9rem; margin: 0 0 18px; }
-h2 { font-size: 1.1rem; margin: 22px 0 6px; } p, li { margin: 6px 0; } ol { padding-left: 22px; }
-.short { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 14px 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; }
+h1 { margin: 0 0 4px; font-size: 1.625rem; } .when { color: var(--muted); font-size: .90625rem; margin: 0 0 18px; }
+h2 { font-size: 1rem; margin: 22px 0 6px; } p, li { margin: 6px 0; } ol { padding-left: 22px; }
+.short { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 14px 0; }
 a { color: var(--accent); }
 </style>
-<link rel="stylesheet" href="/assets/nav.css?v=13"></head>
+<link rel="stylesheet" href="/assets/nav.css?v=14"></head>
 <body>
 <main>
 <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><nav class="crumbs" aria-label="You are here" style="max-width:792px;margin:0 auto 10px;padding:0 16px;box-sizing:border-box"><a href="/">Club FM</a> <i>›</i> <span aria-current="page">Terms of use</span></nav><!--/nav-->
@@ -78,5 +91,5 @@ a { color: var(--accent); }
 </div>
 </main>
 <script src="/assets/hit.js" defer></script>
-<!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body>
+<!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/windia/">Windia market</a><a href="/zenith/">Zenith market</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body>
 </html>

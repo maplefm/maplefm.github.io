@@ -1,0 +1,52 @@
+"""One set of colours, fonts and sizes for every page (Dec 2026).
+
+The pages that load no shared stylesheet of their own (quests, map, shop, terms, ...) each used to carry a private copy of
+the colours, and the copies had drifted into five different looks. The values now live here once. This writes them between
+the /*look*/ and /*endlook*/ marks of every page and stylesheet that has the marks, so no page needs an extra request.
+
+    python3 tools/look.py           write the values
+    python3 tools/look.py --check   exit 1 if a page is out of date (tests/look.py runs this)
+"""
+import glob, os, re, sys
+
+LIGHT = """--bg:#f6f3fc;--panel:#fff;--panel2:#f5f1fc;--line:#e8e1f4;--line2:#d7cbec;--ink:#1d1430;--muted:#6a6184;
+--accent:#6d3fd1;--fill:#6d3fd1;--on-fill:#fff;--soft:#f1eafe;--accent-ink:#4c22a6;
+--up:#0f7a54;--up-soft:#e3f3ec;--down:#b93425;--down-soft:#fbe9e6;--warn:#8f4a00;
+--gold:#d9a520;--gold-hi:#8a5f00;--gold-soft:#fff4d6;--slot:#f1ecfa;--shadow:0 1px 2px rgba(16,18,24,.05),0 8px 24px rgba(16,18,24,.06)"""
+DARK = """--bg:#0d0916;--panel:#161025;--panel2:#1e1733;--line:#2a2142;--line2:#3a2f56;--ink:#ece8f7;--muted:#a49bc0;
+--accent:#a57cff;--fill:#7447d6;--on-fill:#fff;--soft:#251a40;--accent-ink:#cbb4ff;
+--up:#3ccf91;--up-soft:#12291f;--down:#ff7a6b;--down-soft:#331a1a;--warn:#f0b45a;
+--gold:#f6c94a;--gold-hi:#f6c94a;--gold-soft:#3a2f12;--slot:#5d5088;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.35)"""
+# the names older pages use for the same things
+SAME = """--card:var(--panel);--wood:var(--line);--accent2:var(--accent);--accent-soft:var(--soft);--ok:var(--up);--ok-soft:var(--up-soft);
+--bad:var(--down);--bad-soft:var(--down-soft);--no:var(--down);--no-soft:var(--down-soft);
+--display:Outfit,Inter,system-ui,sans-serif;--body:Inter,system-ui,sans-serif"""
+
+BLOCK = (f":root{{{LIGHT};\n{SAME};color-scheme:light}}\n"
+         f"@media (prefers-color-scheme:dark){{:root:not([data-theme=\"light\"]){{{DARK};color-scheme:dark}}}}\n"
+         f":root[data-theme=\"dark\"]{{{DARK};color-scheme:dark}}")
+MARKS = re.compile(r"/\*look\*/.*?/\*endlook\*/", re.S)
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+FILES = ["*.html", "assets/pages.css", "bot/index.html", "scan/index.html", "quests/route/index.html"]
+
+
+def stamp(text):
+    return MARKS.sub(lambda m: "/*look*/\n" + BLOCK + "\n/*endlook*/", text)
+
+
+def main(check=False):
+    stale, seen = [], 0
+    for pat in FILES:
+        for p in sorted(glob.glob(os.path.join(ROOT, pat))):
+            s = open(p, encoding="utf-8").read()
+            if "/*look*/" not in s: continue
+            seen += 1; n = stamp(s)
+            if n == s: continue
+            stale.append(os.path.relpath(p, ROOT))
+            if not check: open(p, "w", encoding="utf-8").write(n)
+    print(("out of date: " if check else "written: ") + (", ".join(stale) or "none"), f"({seen} files use the shared look)")
+    return 1 if check and stale else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main("--check" in sys.argv))

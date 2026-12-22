@@ -9,7 +9,7 @@ training/. Returns (from build()) the list of page paths for the sitemap. Plain 
 """
 import html, json, math, os, re, sys, datetime, shutil, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from nav import nav_html as NAV, foot_html as FOOT
+from nav import nav_html as NAV, foot_html as FOOT, THEME_JS
 import itempages
 
 SITE = "https://maplefm.gg"
@@ -18,60 +18,62 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import mcwver
 IO = mcwver.base()   # the newest Classic World game data on maplestory.io (MCW/1 until a new set appears)
 E = html.escape
 
-CSS = """.wn{display:flex;gap:10px;flex-wrap:wrap;font-weight:700;font-size:.9rem}
-.mmap{position:relative;display:block;max-width:100%;background:#0c1220;border-radius:12px;padding:6px;margin:12px 0;box-sizing:border-box}
+CSS = """.wn{display:flex;gap:10px;flex-wrap:wrap;font-weight:700;font-size:.90625rem}
+.mmap{position:relative;display:block;max-width:100%;background:#0c1220;border-radius:10px;padding:6px;margin:12px 0;box-sizing:border-box}
 .mmap .in{position:relative;margin:0 auto;max-width:100%}.mmap img{display:block;width:100%;height:100%;image-rendering:pixelated}
 .mk{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0008}
 .mk.p{width:10px;height:10px;background:#4fc3ff}.mk.h{width:11px;height:11px;border-radius:2px;background:#b45cff;transform:translate(-50%,-50%) rotate(45deg)}
 .mk.d{width:10px;height:10px;border-radius:2px;background:#ffb547}.mk.n{width:8px;height:8px;background:#ffe14d;border-width:1.5px}.mk.s{width:6px;height:6px;background:#ff5d5d;border:0;opacity:.8}
-.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}.lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:.8125rem;color:var(--muted)}.lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .mobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:8px 0}
-.mob{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:6px 10px 6px 6px;text-decoration:none;color:var(--ink)}
+.mob{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:6px 10px 6px 6px;text-decoration:none;color:var(--ink)}
 .mob img{width:56px;height:56px;object-fit:contain;image-rendering:pixelated}.mob b{display:block}.mob small{color:var(--muted)}
 .hid{background:#b45cff22;border-left:4px solid #b45cff;border-radius:10px;padding:8px 12px;margin:8px 0}
 .tip{background:var(--panel2);border-left:4px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0}
-.pick{border:1px solid var(--line2);border-radius:14px;padding:12px 14px;margin:10px 0;background:var(--panel2)}.pick h3{margin:0 0 4px;font-size:1.05rem}
+.pick{border:1px solid var(--line2);border-radius:16px;padding:12px 14px;margin:10px 0;background:var(--panel2)}.pick h3{margin:0 0 4px;font-size:1rem}
 .toc{columns:2;column-gap:20px;padding-left:18px}@media (max-width:560px){.toc{columns:1}}.toc li{break-inside:avoid;margin:2px 0}
-.sprite{width:96px;height:96px;object-fit:contain;image-rendering:pixelated;background:var(--panel2);border-radius:14px;padding:6px}
+.sprite{width:96px;height:96px;object-fit:contain;image-rendering:pixelated;background:var(--panel2);border-radius:16px;padding:6px}
 .mk.you{width:14px;height:14px;background:#2ee08a;border:3px solid #fff;box-shadow:0 0 0 2px #0a5}
-a.lv{font-size:.72rem;font-weight:800;text-decoration:none;background:var(--panel2);border:1px solid var(--line2);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:1px}
-.cta{display:block;margin:18px 0 0;padding:12px 14px;border-radius:14px;background:var(--panel2);border:1px solid var(--line2);color:var(--ink)}.cta a{font-weight:800}
+a.lv{font-size:.75rem;font-weight:800;text-decoration:none;background:var(--panel2);border:1px solid var(--line2);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:1px}
+.cta{display:block;margin:18px 0 0;padding:12px 14px;border-radius:16px;background:var(--panel2);border:1px solid var(--line2);color:var(--ink)}.cta a{font-weight:800}
 .need{border-top:1px solid var(--line2);padding:8px 0}.need:first-of-type{border-top:0}
 .nl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.nl .n{margin-left:auto;font-weight:800;white-space:nowrap}.nl .n small{font-weight:600;color:var(--muted)}
-.gi{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-right:4px}
-.srcs{font-size:.82rem;color:var(--muted);margin:3px 0 0 30px}.srcs img{width:22px;height:22px;object-fit:contain;image-rendering:pixelated;vertical-align:middle}
-.crt{font-size:.8rem;color:var(--muted);margin:2px 0 0 30px}.crt b{color:var(--ink)}
+/* an item in a table or a list: the picture beside its name, also when the name takes two lines */
+.il{display:inline-flex;align-items:center;vertical-align:middle;max-width:calc(100% - 18px)}.il .gi{flex:none}td .il{margin:1px 0}
+.srcs{font-size:.8125rem;color:var(--muted);margin:3px 0 0 30px}.srcs img{width:24px;height:24px;object-fit:contain;vertical-align:middle}
+.crt{font-size:.8125rem;color:var(--muted);margin:2px 0 0 30px}.crt b{color:var(--ink)}
 .tk{margin:4px 0 0 18px;padding-left:10px;border-left:2px dashed var(--line2)}
-.tk .nl{font-size:.92rem}
-.basebox{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin:10px 0}.basebox b{display:block;margin-bottom:4px}
+.tk .nl{font-size:.90625rem}
+.basebox{background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin:10px 0}.basebox b{display:block;margin-bottom:4px}
 .basebox span{display:inline-flex;align-items:center;margin:2px 10px 2px 0;font-weight:700}
 .ms{width:40px;height:40px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-right:6px}
 .npcpic{width:44px;height:44px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-right:8px;background:var(--panel2);border-radius:10px}
-.nextbar{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}.nextbar a{background:var(--accent);color:#fff;text-decoration:none;font-weight:800;padding:9px 14px;border-radius:999px}.nextbar a.alt{background:var(--panel2);color:var(--accent);border:1px solid var(--line2)}
+.nextbar{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}.nextbar a{background:var(--fill);color:var(--on-fill);text-decoration:none;font-weight:800;padding:9px 14px;border-radius:999px}.nextbar a.alt{background:var(--panel2);color:var(--accent);border:1px solid var(--line2)}
 /* Nav here: a real button to the route finder, next to every map a player has to get to */
-.navh{display:inline-flex;align-items:center;gap:5px;margin-left:6px;padding:3px 11px 3px 9px;border-radius:999px;background:var(--accent,#6a3df0);color:#fff!important;font-size:.78rem;font-weight:800;line-height:1.3;text-decoration:none!important;white-space:nowrap;vertical-align:1px;box-shadow:0 1px 3px rgba(40,20,90,.25)}
+.navh{display:inline-flex;align-items:center;gap:5px;margin-left:6px;padding:3px 11px 3px 9px;border-radius:999px;background:var(--fill);color:var(--on-fill)!important;font-size:.75rem;font-weight:800;line-height:1.3;text-decoration:none!important;white-space:nowrap;vertical-align:1px;box-shadow:0 1px 3px rgba(40,20,90,.25)}
 .navh::before{content:"";width:0;height:0;border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent}
 .navh:hover{filter:brightness(1.1)}
-@media (prefers-color-scheme:dark){.navh{color:#1b1430!important}.navh::before{border-left-color:#1b1430}}
-.navh.big{font-size:.9rem;padding:6px 15px 6px 13px;margin:0 6px 0 0}
-td .navh{font-size:.7rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:none}
+.navh.big{font-size:.90625rem;padding:6px 15px 6px 13px;margin:0 6px 0 0}
+td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:none}
 /* tiles for the quest and training hubs (the owner OK'd the mockup Dec 1 2026): bigger tap targets than a link list */
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:8px 0 18px;padding:0;list-style:none}
-.tile{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1.5px solid #e3d6f7;border-radius:14px;background:#f8f4ff;text-decoration:none;color:#24104d;min-width:0}
-.tile:hover,.tile:focus-visible{border-color:#7b4fe0;background:#f2ebff}
-.tile b{font:800 15px/1.25 Inter,system-ui,sans-serif}
-.tile small{font:600 12.5px/1.35 Inter,system-ui,sans-serif;color:#6b5a8c}
-.tile .lvb{align-self:flex-start;font:800 11.5px Inter,system-ui,sans-serif;padding:2px 8px;border-radius:999px;background:#ffe9a8;color:#5a4000}
-.tile.ended{opacity:.7}.tile.ended .lvb{background:#eee;color:#555}
+.tile{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--line2);border-radius:16px;background:var(--panel);text-decoration:none;color:var(--ink);min-width:0}
+.tile:hover,.tile:focus-visible{border-color:var(--accent);background:var(--panel2)}
+.tile b{font:800 .90625rem/1.25 Inter,system-ui,sans-serif}
+.tile small{font:600 .75rem/1.35 Inter,system-ui,sans-serif;color:var(--muted)}
+.tile .lvb{align-self:flex-start;font:800 .75rem Inter,system-ui,sans-serif;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--accent-ink)}
+.tile.ended{opacity:.7}.tile.ended .lvb{background:var(--panel2);color:var(--muted)}
 .qf{margin:10px 0 6px}
-.qf input{width:100%;box-sizing:border-box;font:600 15px Inter,system-ui,sans-serif;padding:11px 14px;border-radius:12px;border:1.5px solid #d9d0f2;margin:0 0 10px;background:#fff;color:#24104d}
-.qf input:focus{outline:none;border-color:#7b4fe0}
+.qf input{width:100%;box-sizing:border-box;font:600 .90625rem Inter,system-ui,sans-serif;padding:11px 14px;border-radius:10px;border:1px solid var(--line2);margin:0 0 10px;background:var(--panel);color:var(--ink)}
+.qf input:focus{outline:none;border-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chips button{font:700 13px Inter,system-ui,sans-serif;padding:7px 12px;border-radius:999px;border:1.5px solid #d9d0f2;background:#fff;color:#24104d;cursor:pointer;min-height:36px}
-.chips button[aria-pressed="true"]{background:#24104d;color:#fff;border-color:#24104d}
-.qnone{color:#6b5a8c;font-weight:600}
-@media (max-width:560px){.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px 11px}.tile b{font-size:14px}}
+.chips button{font:700 .8125rem Inter,system-ui,sans-serif;padding:7px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer;min-height:36px}
+.chips button[aria-pressed="true"]{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
+.qnone{color:var(--muted);font-weight:600}
+@media (max-width:560px){.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px 11px}.tile b{font-size:.90625rem}}
 @media (max-width:360px){.tiles{grid-template-columns:1fr}}
+.tiles.sm{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.tiles.sm .tile{padding:9px 12px;border-radius:10px}
+@media (max-width:560px){.tiles.sm{grid-template-columns:1fr 1fr}}
 .tile[hidden],.qarea[hidden]{display:none}
 
 /* rows as buttons (design D, Dec 3 2026): the whole row opens what it names, other buttons in the row still work */
@@ -80,7 +82,7 @@ table.rows.one td:first-child{white-space:nowrap}
 table.exits .where{display:none}
 table.rows .spn{white-space:nowrap;font-weight:600;color:var(--muted,#6b6280);margin-left:3px}
 @media (max-width:560px){table.exits th:nth-child(3),table.exits td:nth-child(3){display:none}table.exits .where{display:block;font-weight:400;color:var(--muted,#6b6280);margin-top:1px}}
-.qtag{font-size:.7rem;font-weight:700;color:var(--muted,#6b6280);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
+.qtag{font-size:.75rem;font-weight:700;color:var(--muted,#6b6280);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
 @media (max-width:560px){main table.rows td,main table.rows th{padding-left:5px;padding-right:5px}table.rows a.lv{font-size:0;width:8px;height:8px;padding:6px;margin:-6px -6px -6px -3px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}}
 table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:none;font-weight:700;background:none;border:0;padding:0}
 table.rows td:first-child a:not(.lv)::after{content:"";position:absolute;inset:0}
@@ -90,13 +92,13 @@ table.rows tr:has(td:first-child a:not(.lv)) td:first-child{box-shadow:inset 3px
 table.rows tr:has(td:first-child a:not(.lv)):hover td:first-child{box-shadow:inset 3px 0 0 var(--accent,#6d3fd1)}
 table.rows .lv,table.rows .navh,table.rows td:not(:first-child) a{position:relative;z-index:1}
 ul.rows{list-style:none;padding:0;margin:6px 0;display:flex;flex-direction:column;gap:6px}
-ul.rows li{position:relative;background:var(--panel2,#f7f2ff);border:1px solid var(--line2,#e3d6f7);border-radius:12px;padding:9px 12px}
+ul.rows li{position:relative;background:var(--panel2,#f7f2ff);border:1px solid var(--line2,#e3d6f7);border-radius:10px;padding:9px 12px}
 ul.rows li:hover{border-color:var(--accent,#6d3fd1)}
 ul.rows li>a:first-child{color:var(--ink,#22183d);text-decoration:none;font-weight:700;background:none;border:0;padding:0}
-ul.rows li>a:first-child::after{content:"";position:absolute;inset:0;border-radius:12px}
-h2 small{font:600 .8rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);margin-left:6px}
+ul.rows li>a:first-child::after{content:"";position:absolute;inset:0;border-radius:10px}
+h2 small{font:600 .8125rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);margin-left:6px}
 .backrow{margin:4px 0 10px}
-.backchip{display:inline-flex;align-items:center;gap:6px;padding:6px 14px 6px 11px;border-radius:999px;background:var(--panel2,#efe6ff);border:1px solid var(--line2,#e3d6f7);color:var(--accent,#4a23a3);font:800 .88rem Inter,system-ui,sans-serif;text-decoration:none}
+.backchip{display:inline-flex;align-items:center;gap:6px;padding:6px 14px 6px 11px;border-radius:999px;background:var(--panel2,#efe6ff);border:1px solid var(--line2,#e3d6f7);color:var(--accent,#4a23a3);font:800 .90625rem Inter,system-ui,sans-serif;text-decoration:none}
 .backchip::before{content:"";width:7px;height:7px;border-left:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin-right:1px}
 .backchip:hover{border-color:var(--accent,#6d3fd1)}
 
@@ -104,11 +106,11 @@ h2 small{font:600 .8rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);ma
 .relrow{display:flex;gap:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding:2px 0}
 .relrow::-webkit-scrollbar{display:none}
 .backchip,.relchip{flex:none}
-.relchip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;border-radius:999px;background:var(--panel,#fff);border:1px solid var(--line2,#e3d6f7);color:var(--ink,#22183d);font:700 .85rem Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap}
-.relchip img{width:26px;height:26px;object-fit:contain;image-rendering:pixelated}
+.relchip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;border-radius:999px;background:var(--panel,#fff);border:1px solid var(--line2,#e3d6f7);color:var(--ink,#22183d);font:700 .8125rem Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap}
+.relchip img{width:26px;height:26px;object-fit:contain}
 .relchip small{font-weight:600;color:var(--muted,#6c6188)}
 .relchip:hover{border-color:var(--accent,#6d3fd1)}
-@media (max-width:640px){.relchip{font-size:.8rem;padding:3px 10px 3px 4px}.relchip img{width:22px;height:22px}.backchip .bk{display:none}.backchip{font-size:.82rem;padding:5px 12px 5px 10px}}
+@media (max-width:640px){.relchip{font-size:.8125rem;padding:3px 10px 3px 4px}.relchip img{width:22px;height:22px}.backchip .bk{display:none}.backchip{font-size:.8125rem;padding:5px 12px 5px 10px}}
 """
 
 JOBNAME = {0: "Beginner", 1: "Warrior", 2: "Magician", 3: "Bowman", 4: "Thief", 5: "Pirate"}
@@ -225,12 +227,12 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=13"><link rel="stylesheet" href="/item/world.css?v=11"><link rel="stylesheet" href="/assets/nav.css?v=13"><link rel="stylesheet" href="/assets/pages.css?v=3">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/item/world.css?v=12"><link rel="stylesheet" href="/assets/nav.css?v=14"><link rel="stylesheet" href="/assets/pages.css?v=4">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
 {NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
 {f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>
-<p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0), refreshed daily.</p>
+<p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0).</p>
 </main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/fmprice.js?v=2" defer></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
 
@@ -262,7 +264,7 @@ def build(world, guide, summary, notes, out):
     def ilink(n, c=None):
         t = E(itempages.shown(n)) + (f" ×{c:,}" if c else "")
         ic = f'<img class="gi" src="https://maplefm.gg/i/{IDS[n]}.png" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{IDS[n]}/icon&#39;" alt="" loading="lazy">' if n in IDS else ""
-        return f'{ic}<a href="/item/{itempages.slug(n)}/">{t}</a>' if n in ITEMPAGE else f'{ic}{t}'
+        return f'<span class="il">{ic}' + (f'<a href="/item/{itempages.slug(n)}/">{t}</a>' if n in ITEMPAGE else f'<span>{t}</span>') + '</span>'
     def live(n):   # straight to the item on the live board: who is selling it right now, and where
         return f' <a class="lv" href="/#item={urllib.parse.quote(n)}" title="Live listings for {E(itempages.shown(n))} on the price board">live</a>' if n in PRICE else ""
     def recipe(n):
@@ -322,12 +324,15 @@ def build(world, guide, summary, notes, out):
     def qlink(q): return f'<a href="/quest/{QSLUG[q["id"]]}/">{E(q["n"])}</a>'
     def sprite_url(n): return f"{LIVE}data/sprite/{MOB[n]['id']}.gif" if n in MOB and MOB[n].get("id") and not MOB[n].get("nosprite") else ""
     built = world.get("built") or datetime.date.today().isoformat()
+    def day_txt(d):
+        try: return datetime.date.fromisoformat(str(d)[:10]).strftime("%B %-d, %Y")
+        except ValueError: return str(d)
+    built_txt = day_txt(built)
     paths, quiet = [], []   # quiet: pages built for visitors but kept out of search and the sitemap
     try: QKEEP = set(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "seo_keep.json"))).get("quests") or [])
     except Exception: QKEEP = None
     if QKEEP is None: QKEEP = {s for s in QSLUG.values()}   # no list: keep every page in search, as before
-    BOARD_CTA = ('<div class="cta"><b>What does it sell for right now?</b> Every Free Market listing seen today, with channel and room. '
-                 '<a href="/">Open the price board</a></div>')
+    BOARD_CTA = '<p class="note"><a href="/">Free Market prices today</a></p>'
 
     # mesos a kill from world.json: [min, max, chance %, "wiki" (measured) or "reported" (player reports), kills sampled]
     MESOS = {n: mb["meso"] for n, mb in MOB.items() if mb.get("meso")}
@@ -579,7 +584,7 @@ def build(world, guide, summary, notes, out):
         hd += f'<p class="note"><a href="/map.html#map={E(p)}">Open {E(p)} in the interactive map</a> · <a href="/map.html#route=|{E(p)}">Find the fastest route here</a></p>'
         # Map B: minimap, monsters and NPCs on the left, the way out (exits) and quests on the right
         b = lay("map", [sec(hd, "head", "Map") + sec(mo, "", "Monsters") + sec(vmh) + sec(npch, "npcs", "NPCs"), sec(ex, "exits", "Exits") + sec(dv, "", "Drops") + sec(qh + hunt_h, "qlist", "Quests")], tabs=True, first="Exits")
-        b += f'<p class="note">Updated {max([built] + [x for x in (m.get("mobs_day"), m.get("rate_day")) if x])}.</p>' + BOARD_CTA
+        b += f'<p class="note">Updated {day_txt(max([built] + [x for x in (m.get("mobs_day"), m.get("rate_day")) if x]))}.</p>' + BOARD_CTA
         crumbs = [("Maps", "/maps/"), (p, f"/map/{MSLUG[p]}/")]
         write(out, f"map/{MSLUG[p]}", page(itempages.fit_title(f"{p} map, portals & monsters", "MapleStory Classic", "Club FM"), desc, f"/map/{MSLUG[p]}/", crumbs, b, f"{OG}map/{MSLUG[p]}.png", related=related_maps(p))); paths.append(f"/map/{MSLUG[p]}/")
 
@@ -643,7 +648,7 @@ def build(world, guide, summary, notes, out):
             qs = f"<h2>Quests that need it</h2><ul class=\"rows\">{rows}</ul>"
         # Monster A: stats on the left, every drop with its price in the middle, where it lives and quests on the right
         b = lay("mob", [sec(head, "head", "Stats"), sec(dr, "", "Drops"), sec(wh, "", "Where") + sec(qs, "", "Quests")], tabs=True)
-        b += f'<p class="note">Updated {max(built, mb.get("since") or "", WHERE_SINCE.get(n, ""))}.</p>' + BOARD_CTA
+        b += f'<p class="note">Updated {day_txt(max(built, mb.get("since") or "", WHERE_SINCE.get(n, "")))}.</p>' + BOARD_CTA
         crumbs = [("Monsters", "/monsters/"), (n, f"/monster/{BSLUG[n]}/")]
         write(out, f"monster/{BSLUG[n]}", page(itempages.fit_title(f"{n} drops, stats & location", "MapleStory Classic", "Club FM"), desc, f"/monster/{BSLUG[n]}/", crumbs, b, f"{OG}monster/{BSLUG[n]}.png" if mb.get("id") else None, related=related_mobs(n))); paths.append(f"/monster/{BSLUG[n]}/")
 
@@ -752,7 +757,7 @@ def build(world, guide, summary, notes, out):
         stt = (f"<h2>Talk to {E(q['g'])}</h2>" + st) if st else ""
         if rw and not rw.startswith("<h2>"): rw = "<h2>What's next</h2>" + rw
         b = sec(hd, "head band", "") + lay("quest", [sec(stt, "", "Start"), sec(hu, "", "Hunt"), sec(br_, "", "Bring"), sec(rw, "", "Rewards")], tabs=True) + nb
-        b += f'<p class="note">Updated {built}.</p>' + BOARD_CTA
+        b += f'<p class="note">Updated {built_txt}.</p>' + BOARD_CTA
         crumbs = [("All quests", "/quests/"), (q["n"], f"/quest/{s}/")]
         # a quest that is only talking (nothing to bring, hunt or win) stays out of search unless people found it there
         thin = not (q.get("need") or q.get("kill") or q.get("get") or q.get("get2")) and s not in QKEEP
@@ -821,7 +826,7 @@ def build(world, guide, summary, notes, out):
         picks = {x["map"]: x for x in br.get("picks") or []}
         s = f"level-{lo}-{hi}"
         b = (f"<h1>Where to train from level {lo} to {hi} in MapleStory Classic</h1><p class=\"sub\">Best training spots and grinding maps for level "
-             + (f"{lo}, {L}, {hi} and in between" if hi - lo <= 15 else f"{lo} to {hi}") + f" · every job · updated {built}</p>")
+             + (f"{lo}, {L}, {hi} and in between" if hi - lo <= 15 else f"{lo} to {hi}") + f" · every job · updated {built_txt}</p>")
         b += "".join(f'<div class="tip">{E(t)}</div>' for t in br.get("tips") or [])
         hd, b = b, "<h2>Players recommend</h2>"
         for x in br.get("picks") or []:
@@ -839,7 +844,7 @@ def build(world, guide, summary, notes, out):
         write(out, f"training/{s}", page(itempages.fit_title(f"MapleStory Classic training spots, level {lo} to {hi}", "Club FM"), desc, f"/training/{s}/", crumbs, b)); paths.append(f"/training/{s}/")
         tr_links.append((lo, hi, s, list(picks)[:3]))
     for cls in CLASSES:
-        b = f"<h1>{cls} training guide for MapleStory Classic</h1><p class=\"sub\">Where a {cls.lower()} should train at every level · updated {built}</p>"
+        b = f"<h1>{cls} training guide for MapleStory Classic</h1><p class=\"sub\">Where a {cls.lower()} should train at every level · updated {built_txt}</p>"
         b += BAR + ("<p class=\"note\">Mages hit magic defense and use elements: maps differ by 2nd job.</p>" if cls == "Magician" else "<p class=\"note\">Physical attacks hit weapon defense: high-defense monsters like Iron Hogs are slow for every physical job.</p>")
         bs = ""
         for br in brackets:
@@ -854,7 +859,7 @@ def build(world, guide, summary, notes, out):
         paths.append(f"/training/{cls.lower()}/")
 
     # ---------------------------------------------------------- hubs
-    b = "<h1>MapleStory Classic training guide</h1><p class=\"sub\">Training spots and where to train at every level, for every class · updated " + built + "</p>"
+    b = "<h1>MapleStory Classic training guide</h1><p class=\"sub\">Training spots and where to train at every level, for every class · updated " + built_txt + "</p>"
     b += "<p>From the game files and the MapleStory Classic Wiki: monsters, spawns, respawn times and elements. Maps ranked by EXP an hour for each job's typical build, only where it hits and kills reliably.</p>"
     b += "<h2>By level</h2><div class=\"tiles\">" + "".join(f'<a class="tile" href="/training/{s}/"><b>Level {lo} to {hi}</b><small>Top spots: {E(", ".join(p))}</small></a>' for lo, hi, s, p in tr_links) + "</div>"
     b += "<h2>By class</h2><div class=\"tiles\">" + "".join(f'<a class="tile" href="/training/{c.lower()}/"><b>{c}</b><small>Best maps, builds and skills at every level</small></a>' for c in CLASSES) + "</div>"
@@ -865,21 +870,21 @@ def build(world, guide, summary, notes, out):
 
     regions = {}
     for p, m in M.items(): regions.setdefault(m.get("region") or "Other", []).append(p)
-    b = "<h1>MapleStory Classic maps</h1><p class=\"sub\">" + f"{len(M)} maps with minimaps, hidden portals, monsters and exits · updated {built}</p>"
+    b = "<h1>MapleStory Classic maps</h1><p class=\"sub\">" + f"{len(M)} maps with minimaps, hidden portals, monsters and exits · updated {built_txt}</p>"
     hidc = sum(1 for m in M.values() for x in m["portals"] if x[1] == "hidden")
     b += f"<p>Every map with its in-game minimap. {hidc} hidden portals marked. <a href=\"/map.html#train\">The route finder</a> gives the fastest way and the free way.</p>"
     for r in sorted(regions, key=lambda r: -len(regions[r])):
-        b += f"<h2>{E(r)} <small>{len(regions[r])}</small></h2><ul class=\"toc\">" + "".join(
-            f'<li>{mlink(p)}{" <small>· Lv " + str(M[p]["lv"][0]) + "+</small>" if M[p].get("lv") and M[p]["lv"][0] else ""}</li>' for p in sorted(regions[r])) + "</ul>"
+        b += f"<h2>{E(r)} <small>{len(regions[r])}</small></h2><div class=\"tiles sm\">" + "".join(
+            f'<a class="tile" href="/map/{MSLUG[p]}/"><b>{E(p)}</b>{"<small>Lv " + str(M[p]["lv"][0]) + "+</small>" if M[p].get("lv") and M[p]["lv"][0] else ""}</a>' if p in MSLUG else f'<span class="tile"><b>{E(p)}</b></span>' for p in sorted(regions[r])) + "</div>"
     write(out, "maps", page("MapleStory Classic maps, hidden portals and monsters · Club FM", f"Every MapleStory Classic map: in-game minimaps, {hidc} hidden portals, monsters, NPCs and exits.", "/maps/", [("Maps", "/maps/")], b)); paths.append("/maps/")
 
     mons = sorted([n for n in MOB if n in BSLUG and not MOB[n].get("variant") and f"/monster/{BSLUG[n]}/" in paths], key=lambda n: (MOB[n]["lv"], n))
-    b = f"<h1>MapleStory Classic monsters</h1><p class=\"sub\">{len(mons)} monsters with stats, drops and where to find them · updated {built}</p><div class=\"mobs\">" + "".join(mobcard(n) for n in mons) + "</div>"
+    b = f"<h1>MapleStory Classic monsters</h1><p class=\"sub\">{len(mons)} monsters with stats, drops and where to find them · updated {built_txt}</p><div class=\"mobs\">" + "".join(mobcard(n) for n in mons) + "</div>"
     write(out, "monsters", page("All MapleStory Classic monsters · drops, stats and locations · Club FM", "Every MapleStory Classic monster: level, HP, EXP, drops with rates and Free Market value, and the maps they spawn on.", "/monsters/", [("Monsters", "/monsters/")], b)); paths.append("/monsters/")
 
     areas = {}
     for q in QS: areas.setdefault(q.get("a") or "Other", []).append(q)
-    b = f"<h1>MapleStory Classic quests</h1><p class=\"sub\">{len(QS)} quests with what to bring, what to hunt and the rewards · updated {built}</p>"
+    b = f"<h1>MapleStory Classic quests</h1><p class=\"sub\">{len(QS)} quests with what to bring, what to hunt and the rewards · updated {built_txt}</p>"
     b += '<p><a href="/quests.html">The Quest Log</a> shows what is open at your level and tracks what you have done.</p>'
     # tiles with a level filter and a finder (the owner OK'd the mockup Dec 1 2026); every quest stays a plain link for search
     def qtile(q):
@@ -913,7 +918,7 @@ def build(world, guide, summary, notes, out):
         lab = f"level {lo} to {hi}" if hi < 200 else f"level {lo} and up"
         rows = "".join(f'<tr><td>{qlink(q)}<br><small>Lv {q["lv"]} · {E(q["g"])}{(" · " + E(q.get("town"))) if q.get("town") else ""}</small></td><td class="n">{fmt(q.get("exp"))}</td>'
                        f'<td class="n">{"talk only" if not q.get("need") and not q.get("kill") else (mzs(qcost(q)) if qcost(q) else "gather")}</td></tr>' for q in band)
-        b = (f"<h1>MapleStory Classic quests for {lab}</h1><p class=\"sub\">{len(band)} quests, most EXP first · updated {built}</p>"
+        b = (f"<h1>MapleStory Classic quests for {lab}</h1><p class=\"sub\">{len(band)} quests, most EXP first · updated {built_txt}</p>"
              f'<p>Tap a quest for what to bring, crafted items broken down to base materials, and rewards. <a href="/quests.html">Track them in your Quest Log</a>.</p>'
              f"<table class=\"rows\"><tr><th>Quest</th><th>EXP</th><th>Buy it all</th></tr>{rows}</table>"
              + '<p class="note">' + " · ".join(f'<a href="/quests/level-{a}-{z}/">Level {a} to {z if z < 200 else str(a) + "+"}</a>'.replace(f"{a} to {a}+", f"{a}+") for a, z in QBANDS if (a, z) != (lo, hi)) + "</p>")
@@ -932,14 +937,14 @@ def build(world, guide, summary, notes, out):
             rows = "".join(f'<tr><td>{ilink(n)}{(" ×" + str(r[4])) if (r[4] or 1) > 1 else ""}<br><small>Lv {r[1]}{(" · catalyst " + E(itempages.shown(r[5][0]))) if r[5] else ""}</small></td>'
                            f'<td>{"<br>".join(ilink(i, c) for i, c in r[2])}</td><td class="n">{mzs(r[3]) if r[3] else "free"}</td></tr>' for n, r in recs)
             ps = slug(pf)
-            b = (f"<h1>MapleStory Classic {E(pf)} recipes</h1><p class=\"sub\">{len(recs)} recipes by crafting level · updated {built}</p>"
+            b = (f"<h1>MapleStory Classic {E(pf)} recipes</h1><p class=\"sub\">{len(recs)} recipes by crafting level · updated {built_txt}</p>"
                  f"<table class=\"rows\"><tr><th>Makes</th><th>Needs</th><th>Fee</th></tr>{rows}</table>"
                  + '<p class="note">' + " · ".join(f'<a href="/crafting/{slug(x)}/">{E(x)}</a>' for x in sorted(profs) if x != pf) + "</p>")
             write(out, f"crafting/{ps}", page(itempages.fit_title(f"{pf} recipes", "MapleStory Classic crafting", "Club FM"),
                   f"Every MapleStory Classic {pf} recipe: what it makes, the materials, crafting level and fee.", f"/crafting/{ps}/", [("Crafting", "/crafting/"), (pf, f"/crafting/{ps}/")], b))
             paths.append(f"/crafting/{ps}/")
-        b = (f"<h1>MapleStory Classic crafting recipes</h1><p class=\"sub\">{sum(len(v) for v in profs.values())} recipes in {len(profs)} professions · updated {built}</p><ul>"
-             + "".join(f'<li><a href="/crafting/{slug(pf)}/">{E(pf)}</a> <small>· {len(recs)} recipes</small></li>' for pf, recs in sorted(profs.items())) + "</ul>"
+        b = (f"<h1>MapleStory Classic crafting recipes</h1><p class=\"sub\">{sum(len(v) for v in profs.values())} recipes in {len(profs)} professions · updated {built_txt}</p><div class=\"tiles\">"
+             + "".join(f'<a class="tile" href="/crafting/{slug(pf)}/"><b>{E(pf)}</b><small>{len(recs)} recipes</small></a>' for pf, recs in sorted(profs.items())) + "</div>"
              + '<p>Quests that need a crafted item show the whole recipe down to base materials in the <a href="/quests.html">Quest Log</a>.</p>')
         write(out, "crafting", page("MapleStory Classic crafting recipes · every profession · Club FM", "Every MapleStory Classic crafting recipe by profession: materials, crafting level and meso fee.", "/crafting/", [("Crafting", "/crafting/")], b))
         paths.append("/crafting/")

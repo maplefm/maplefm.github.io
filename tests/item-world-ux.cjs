@@ -24,7 +24,7 @@ const files = {
     await c.route(/raw\.githubusercontent\.com\/.*\/live\/data\/([^?]+)/, (r) => { const f = r.request().url().split("/data/")[1].split("?")[0]; const body = files[f]; r.fulfill(body ? { status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) } : { status: 404, body: "" }); });
     await c.route(/api\.maplefm\.gg|maplestory\.io/, (r) => r.fulfill({ status: 204, body: "" })); await local(c);
     await p.goto(`https://maplefm.gg/item/work-gloves/?w=${w}`); await p.waitForTimeout(1500);
-    const typ = await p.textContent("#typ").catch(() => ""), rec = await p.textContent(".rec").catch(() => ""), upd = await p.textContent("#upd").catch(() => "");
+    const typ = await p.textContent("#t2").catch(() => ""), rec = await p.textContent(".rec").catch(() => ""), upd = await p.textContent("#upd").catch(() => "");
     ok(`${w}: typical is ${w}'s`, typ.trim() === expect.typ, typ);
     ok(`${w}: record line is ${w}'s`, rec.startsWith(expect.rec), rec);
     ok(`${w}: labeled`, expect.upd.test(upd.trim()), upd);
