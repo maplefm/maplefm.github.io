@@ -50,7 +50,8 @@ def fresh(now, age):
             {"s": EQ_S, "i": EQ, "p": EQ_P, "q": 1, "t": now - age, "fs": now - age, "r": "FM21", "c": 18, "x": {"CRITDMG": 2, "MDEF": 27, "SLOTS": 5, "UP": 0, "_ex": 1, "_ok": 1}},
             {"s": ROLL_S, "i": ROLL, "p": ROLL_P, "q": 1, "t": now - age, "fs": now - age, "r": "FM22", "c": 16, "x": GLOVES(4)},
             {"s": HEAD_S, "i": HEAD, "p": HEAD_P, "q": 1, "t": now - age, "fs": now - age, "r": "FM20", "c": 15}]
-def run(name, age, posted=None, world=""):
+def run(name, age, posted=None, world="", seen=None):
+    # seen: the last build's first scans, {seller: (minutes ago, on its own line?)}, for a listing seen again since
     now = int(time.time()); extra = fresh(now, age) if age is not None else []      # each run's own clock, so "two minutes old" is true when its board is built
     live = os.path.join(outd, name); os.makedirs(live + "/data", exist_ok=True)
     doc = [{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 10)), "src": "watcher-shop", "who": "Synth", "inbox": "aaaa", "day": "x", "u": 1, "rows": base_rows(now) + extra}]
@@ -60,6 +61,7 @@ def run(name, age, posted=None, world=""):
     json.dump([{"t": now - posted, "sent": now - posted, "item": r["i"], "s": r["s"], "p": r["p"]} for r in extra] if posted is not None else [], open(live + "/data/discord_dealfeed%s.json" % world.replace("-", "_"), "w"))
     env = dict(os.environ, SNAP_OUT=live + "/snap.json"); env.pop("INBOX_PULL_KEY", None)
     if world: env["SNAP_WORLD"] = "zenith"
+    if seen: json.dump({"held": {"%s|%s|%s" % (r["s"].lower(), r["i"].lower(), r["p"]) + ("|x" if seen[r["s"]][1] else ""): now - seen[r["s"]][0] * 60 for r in extra if r["s"] in seen}}, open(live + "/summary.json", "w"))
     r = subprocess.run([sys.executable, root + "/tools/snapshot.py", root, live, live + "/summary.json"], capture_output=True, text=True, timeout=900, env=env)
     if not os.path.isfile(live + "/snap.json"): print("the builder made no board for", name, r.stdout[-400:], r.stderr[-400:]); sys.exit(2)
     NOWS[live] = now * 1000; LOGS[live] = r.stdout + r.stderr
@@ -110,9 +112,11 @@ def buckets(n):
     a base sale can land in another hour or day in one run than in another and the with/without comparison differs for
     a reason that has nothing to do with the held listings (seen Dec 19: daily average 10070 vs 10100)."""
     return [(r[k] // 3600, r[k] // 86400) for r in base_rows(n) for k in ("t", "fs", "ss") if isinstance(r.get(k), int)]
+# seen again a minute ago: first seen as deals 16 and 14 minutes ago; the gloves were up for hours before their stats were read
+SEEN = {HELD_S: (16, False), EQ_S: (14, True), ROLL_S: (300, False), HEAD_S: (16, False)}
 for attempt in (1, 2):
     with ThreadPoolExecutor(3) as ex:
-        A, B, C, E, G, ZA, ZB, ZC = [f.result() for f in [ex.submit(run, *a) for a in (("without", None), ("with-held", 120), ("after-hold", 690, 660), ("edge-just-inside", 690, 540), ("never-posted", 960),
+        A, B, C, E, G, R, ZA, ZB, ZC = [f.result() for f in [ex.submit(run, *a) for a in (("without", None), ("with-held", 120), ("after-hold", 690, 660), ("edge-just-inside", 690, 540), ("never-posted", 960), ("seen-again", 60, None, "", SEEN),
                                                                                         ("zenith-without", None, None, "-zenith"), ("zenith-held", 690, 540, "-zenith"), ("zenith-after", 690, 660, "-zenith"))]]
     if len({str(buckets(n // 1000)) for n in NOWS.values()}) == 1: break
     print("note: the builds straddled an hour boundary for a base sale; building them again (attempt %d)" % attempt)
@@ -149,6 +153,12 @@ ok("eleven minutes after the post, the same listings ARE on the public board (pr
 ok("nine minutes after the post, nothing of them is on the public board, though the scan is over 11 minutes old", not xe, xe[:6])
 xg = exact(json.load(open(os.path.join(G, "snap.json"))))
 ok("never posted and too old to be: public 16 minutes after the scan", all(any(x in y for y in xg) for x in SELLERS), xg[:9])
+xr = exact(json.load(open(os.path.join(R, "snap.json")))); hr = json.load(open(os.path.join(R, "summary.json"))).get("held") or {}
+ok("seen again: public 15 minutes after the first scan, and seeing it again doesn't restart the wait", any(HELD_S in y for y in xr) and any(HEAD_S in y for y in xr), xr[:9])
+ok("seen again: still held 14 minutes after the first scan, and a copy whose stats were only now read waits from now", not any(EQ_S in y or ROLL_S in y for y in xr), xr[:9])
+at = lambda s, i, p, x="": round((NOWS[R] / 1000 - (hr.get("%s|%s|%d" % (s.lower(), i.lower(), p) + x) or 0)) / 60)
+ok("the first scans are carried to the next build unchanged, and a new wait is written down", (at(HELD_S, ITEM, HELD_P), at(EQ_S, EQ, EQ_P, "|x"), at(ROLL_S, ROLL, ROLL_P), at(ROLL_S, ROLL, ROLL_P, "|x")) == (16, 14, 300, 1), hr)
+ok("no public file carries the first scans", not any('"held"' in open(os.path.join(x, f)).read() for x in (B, R) for f in PUBLIC), None)
 d = diffs(load(A, "summary-public.json"), load(E, "summary-public.json"))
 ok("nine minutes after the post, the public prices file is the same as if they had never been seen", not d, d[:6])
 spc = json.load(open(os.path.join(C, "summary-public.json"))); spa = json.load(open(os.path.join(A, "summary-public.json")))
@@ -161,12 +171,12 @@ xz = exact(json.load(open(os.path.join(ZC, "snap.json")))); qz = quoted(ZB)
 ok("Zenith: the price command has nothing of them either, and eleven minutes after the post they are public", not exact(qz) and all(any(x in y for y in xz) for x in SELLERS), (exact(qz), xz[:6]))
 # the Worker's own answer on the same listings, from the summary and posts of each run
 JS = """import { readFileSync as f } from "node:fs"; const H = await import(process.argv[1]); const out = {};
-for (const d of process.argv.slice(2)) { const j = (n) => JSON.parse(f(d + "/" + n, "utf8")); const t = H.holdTable(j("summary.json").rows), p = H.postTimes(j("data/discord_dealfeed.json")), doc = j("data/inbox.json")[0];
+for (const d of process.argv.slice(2)) { const j = (n) => JSON.parse(f(d + "/" + n, "utf8")); const S = j("summary.json"), t = H.holdTable(S.rows, S.held), p = H.postTimes(j("data/discord_dealfeed.json")), doc = j("data/inbox.json")[0];
   out[d] = doc.rows.filter((r) => H.isHeld(r, t, p, Math.floor(Date.parse(doc.at) / 1000) + 10)).map((r) => r.s); } console.log(JSON.stringify(out));"""
-r = subprocess.run(["node", "--input-type=module", "-e", JS, "file://" + root + "/worker/src/hold.js", B, C, E, G], capture_output=True, text=True)
+r = subprocess.run(["node", "--input-type=module", "-e", JS, "file://" + root + "/worker/src/hold.js", B, C, E, G, R], capture_output=True, text=True)
 try: wk = {k: sorted(v) for k, v in json.loads(r.stdout).items()}
 except Exception: wk = {}
-ok("the Worker holds back the same listings as the board, and nothing else", wk == {B: sorted(SELLERS), C: [], E: sorted(SELLERS), G: []}, wk or r.stderr[-300:])
+ok("the Worker holds back the same listings as the board, and nothing else", wk == {B: sorted(SELLERS), C: [], E: sorted(SELLERS), G: [], R: sorted((EQ_S, ROLL_S))}, wk or r.stderr[-300:])
 # when the public board can't be built, the private summary keeps nothing the price command could quote
 sys.path.insert(0, root + "/tools")
 try:

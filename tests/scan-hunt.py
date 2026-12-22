@@ -42,6 +42,8 @@ ok("nor anything the board still holds: 20% under, 13 minutes old, or half read 
 ok("and it is listed once its wait is over", "Waited" in names, names)
 ok("slots alone isn't a full read", "SlotsOnly" in names, names)
 ok("Zenith never in Windia's list", "ZenSeller" not in names, names)
+L2 = [e["seller"] for e in hunt.build(data, dict(summ, held={"near|work gloves|1550": now - 1000, "partread|work gloves|1900000|x": now - 1000, "deal|work gloves|1000": now - 800}), ROOT)]
+ok("seen again: listed once 15 minutes have passed since the first scan, not before", "Near" in L2 and "PartRead" in L2 and "Deal" not in L2, L2)
 Z = hunt.build(data, {"rows": []}, ROOT, "Zenith")
 ok("Zenith has its own list", [e["seller"] for e in Z] == ["ZenSeller"], Z)
 ok("dearest first", [e["price"] for e in L] == sorted([e["price"] for e in L], reverse=True), L)

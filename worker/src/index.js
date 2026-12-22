@@ -1053,7 +1053,7 @@ function liveRow(r, d, hold, names, nowS) {
   else if (ty >= 2000 && each < ty * 0.03) { flag = "away"; why = "under 3% of typical: read as a misread"; }
   else if (ty && !equip && each < ty * 0.15) { flag = "check"; why = "under 15% of typical, likely a misread: listed, never cheapest or a deal"; }
   else if (ty && !equip && each > ty * 10) { flag = "check"; why = "over 10x typical: likely a spot holder, hidden on the board unless spot holders are shown"; }
-  else if (isHeld(r, hold.table, hold.posts, nowS)) { flag = "held"; why = "deal, public at " + new Date(heldUntil(r, hold.posts, nowS) * 1000).toISOString().slice(11, 16) + " UTC"; }
+  else if (isHeld(r, hold.table, hold.posts, nowS)) { flag = "held"; why = "deal, public at " + new Date(heldUntil(r, hold.table, hold.posts, nowS) * 1000).toISOString().slice(11, 16) + " UTC"; }
   return { item: r.i, each, stack: q, set, sold: !!r.so, seller: r.s, ch: r.c || 0, room: r.r || "", store: r.sh || "", xy: r.sx != null ? [r.sx, r.sy] : null, world: r.w || "Windia", stats: r.x || null, t: r.t || 0, typ: ty || 0, flag, why };
 }
 // the pump's hourly accuracy report (tools/accuracy.py, private archive): per source, the share of the last 24 hours'
@@ -1599,7 +1599,7 @@ export async function holdRule(env, world) {
   const [v, feed] = await Promise.all([
     c && Date.now() - c.at < 60e3 ? null : vaultJSON(env, "data/summary" + z + ".json", 60).catch(() => null),
     vaultJSON(env, "data/discord_dealfeed" + z.replace("-", "_") + ".json", 30).catch(() => null)]);
-  const t = v && (world === "Windia" || v.world === "Zenith") ? holdTable(v.rows) : null;
+  const t = v && (world === "Windia" || v.world === "Zenith") ? holdTable(v.rows, v.held) : null;
   if (t) HOLD_T[world] = { at: Date.now(), table: t };
   return { table: HOLD_T[world] ? HOLD_T[world].table : null, posts: postTimes(feed) };
 }

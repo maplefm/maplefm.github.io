@@ -5,7 +5,7 @@ import os, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FAULTS = [
-    ("the hold judges an equip by its item's price only, as before Dec 22", "assets/board.js", "var r = dealLine(it, l); return !!r && l.u < r.typ * HOLD_CUT;", "return false;",
+    ("the hold judges an equip by its item's price only, as before Dec 22", "assets/board.js", "if (r && l.u < r.typ * HOLD_CUT) return 2;", "",
      "FAIL snap.json: nothing a held listing carries"),
     ("the 10 minutes run from the scan, not the post", "assets/board.js", "if (!PUMP_BUILD) return l.t + HOLD;", "return l.t + HOLD;",
      "FAIL nine minutes after the post, nothing of them is on the public board"),
@@ -15,6 +15,10 @@ FAULTS = [
      "FAIL and none of them is a held listing's price or seller"),
     ("the deals list waits out the hold too, so members get equipment deals late", "assets/board.js", "var pool = PUMP_BUILD ? ", "var pool = false ? ",
      "FAIL control: the members' deals list has the equipment deals at once"),
+    ("seeing a listing again restarts its wait", "tools/snapshot.py", "json.dumps(first()))", '"{}")',
+     "FAIL seen again: public 15 minutes after the first scan"),
+    ("the first scans go into the public prices", "tools/vault.py", '    pub["public"] = True\n', '    pub["public"] = True; pub["held"] = {}\n',
+     "FAIL no public file carries the first scans"),
     ("the job's log says how many are held", "tools/snapshot.py", '"built" if held is not None and held >= 0', '"built %s" % held if held is not None and held >= 0',
      "FAIL the job's public log never says how many"),
 ]
