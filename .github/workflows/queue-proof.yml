@@ -1,0 +1,23 @@
+name: Queue proof (one-time, removed before the merge)
+# Does GitHub keep every waiting job with queue: max? "line" uses it, "old" is the old rule for comparison.
+on:
+  push:
+    branches: [claude/project-thread-mpp0gh]
+    paths: [".github/workflows/queue-proof.yml"]
+permissions: {}
+jobs:
+  line:
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency:
+      group: queue-proof-line
+      queue: max
+    steps: [{ run: sleep 20 }]
+  old:
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency:
+      group: queue-proof-old
+    steps: [{ run: sleep 20 }]
