@@ -35,7 +35,7 @@ const ITEM = "Steel Slain";
     else {
       const r = await draw(C.cheaper);
       ok(view + ": live link: its own box, labelled", !!r.box && /From your link/.test(r.box), (r.box || "").slice(0, 90));
-      ok(view + ": the cheaper equivalent is pointed out", /Cheaper: /.test(r.box || "") && (C.cheaper.cheaperFresh > 1 ? new RegExp("\\(" + C.cheaper.cheaperFresh + " cheaper\\)").test(r.box) : true), C.cheaper.cheaperFresh + " fresh cheaper");
+      ok(view + ": the cheaper equivalent is pointed out, without a count the list could contradict", /Cheaper: /.test(r.box || "") && !/\d+ cheaper/.test(r.box), (r.box.match(/Cheaper: [^×]*?ago/) || [""])[0]);
       if (view === "desktop") {
         ok("desktop: the linked value is opened beside the table", r.sel != null && r.rowAsks != null);
         ok("desktop: the linked listing is not in the sorted shops", !r.listTxt.some((t) => t.toLowerCase().includes(C.cheaper.s) && t.includes(String(C.cheaper.p).slice(0, 2))), "");
@@ -52,8 +52,15 @@ const ITEM = "Steel Slain";
     { const r = await draw({ s: "nobodyhere", seller: "NobodyHere", p: 1234567, sold: true, t: 0, ready: true, held: false }); ok(view + ": a sale link with no recorded sale never says sold", !!r.box && !/Sold/.test(r.box), (r.box || "").slice(0, 60)); }
     { const r = await draw({ s: "nobodyhere", seller: "NobodyHere", p: 1234567, sold: false, t: 0, ready: true, held: false });
       ok(view + ": a gone listing says so and borrows no other copy's details", /No longer listed/.test(r.box || "") && !/like this|Ch \d/.test(r.box || ""), (r.box || "").slice(0, 120)); }
-    { const r = await draw({ s: "nobodyhere", seller: "NobodyHere", p: 1234567, sold: false, t: Math.floor(Date.now() / 1000), ready: true, held: true });
-      ok(view + ": a held deal shows nothing about it (price, seller, place, count)", !!r.box && !/NobodyHere|1\.23M|1,234,567|Ch \d|listings? like/.test(r.box), r.box); }
+    // a gone listing whose link carries its stats (&x=): those stats, and equivalents only when the condition is known
+    { const r = await draw({ s: "nobodyhere", seller: "NobodyHere", p: 1234567, sold: false, t: Math.floor(Date.now() / 1000) - 7200, ready: true, held: false, x: { ATT: 35, SLOTS: 7, UP: 0 } });
+      ok(view + ": a gone listing with stats in its link shows them, clean, and listings like it", /No longer listed/.test(r.box || "") && /35 \(\+1\)/.test(r.box) && /clean/.test(r.box) && (view === "phone" ? /listings? like this from/.test(r.box) : r.sel != null && /^\d+ shops?,/.test(r.count)) && !/Ch \d/.test(r.box), (r.box || "").slice(0, 140) + " / " + r.count); }
+    { const r = await draw({ s: "nobodyhere", seller: "NobodyHere", p: 1234567, sold: false, t: 0, ready: true, held: false, x: { ATT: 35 } });
+      ok(view + ": stats without slots never make listings 'like this'", /35 \(\+1\)/.test(r.box || "") && !/like this/.test(r.box), (r.box || "").slice(0, 140)); }
+    { const r = await draw({ s: "nobodyhere", seller: "NobodyHere", p: 1234567, sold: false, t: 0, ready: true, held: false, x: { ATT: 39, SLOTS: 7, UP: 0 } });
+      ok(view + ": a link's unconfirmed odd reading (clean 39) is never shown", !/39/.test(r.box || ""), (r.box || "").slice(0, 140)); }
+    { const r = await draw({ s: "nobodyhere", seller: "NobodyHere", p: 1234567, sold: false, t: Math.floor(Date.now() / 1000), ready: true, held: true, x: { ATT: 35, SLOTS: 7, UP: 0 } });
+      ok(view + ": a held deal shows nothing about it (price, seller, place, stats, count)", !!r.box && !/NobodyHere|1\.23M|1,234,567|Ch \d|listings? like|35/.test(r.box), r.box); }
     { const r = await draw({ s: "nobodyhere", seller: "NobodyHere", p: 1234567, sold: false, t: 0, ready: false, held: false }); ok(view + ": still looking says so", /Looking for this listing/.test(r.box || "")); }
     ok(view + ": no page errors", p.errs.length === 0, p.errs.join(" | ").slice(0, 200));
     await p.close();

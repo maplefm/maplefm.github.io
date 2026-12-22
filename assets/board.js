@@ -6903,10 +6903,10 @@
   (function qParam() {
     var q = "", sel = "", pr = 0, sold = false;
     var adv = "";
-    var lw = "", lt = 0;
+    var lw = "", lt = 0, lx = null;
     // the link's partner tag, kept for the visit counter (assets/hit.js): the address is tidied below before the visit counts
     try { window.FM_REF = (location.search.match(/[?&]ref=([\w-]{1,24})/) || [])[1] || ""; } catch (e) {}
-    try { var sp = new URLSearchParams(location.search); q = sp.get("q") || ""; sel = sp.get("s") || ""; pr = +sp.get("p") || 0; sold = sp.get("k") === "sold"; adv = sp.get("a") || ""; lw = sp.get("w") || ""; lt = +sp.get("t") || 0; } catch (e) {}
+    try { var sp = new URLSearchParams(location.search); q = sp.get("q") || ""; sel = sp.get("s") || ""; pr = +sp.get("p") || 0; sold = sp.get("k") === "sold"; adv = sp.get("a") || ""; lw = sp.get("w") || ""; lt = +sp.get("t") || 0; lx = linkStats(sp.get("x")); } catch (e) {}
     q = q.trim().slice(0, 80);
     // a search link is never a page of its own for search engines
     if (q || adv) { try { var rb = document.createElement("meta"); rb.name = "robots"; rb.content = "noindex,follow"; document.head.appendChild(rb); } catch (e) {} }
@@ -6944,7 +6944,7 @@
           // the listing the post was about
           pick(hits[0].n); jumpToCard(); if (box) { box.value = showName(hits[0].n); box.blur(); }
           var dd = $("sugg"); if (dd) dd.hidden = true;
-          if (sel) showListing(hits[0].n, sel, pr, sold, { w: lw, t: lt });
+          if (sel) showListing(hits[0].n, sel, pr, sold, { w: lw, t: lt, x: lx });
           return;
         }
         if (box) { box.dispatchEvent(new Event("input", { bubbles: true })); }
@@ -6996,9 +6996,16 @@
     note.appendChild(sm); ls.insertBefore(note, ls.firstChild);
   }
   var REDUCED = (function () { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
+  // a link's stats (&x=ATT35.SLOTS7.UP0, Discord posts from Dec 2026): read only for a listing the board no longer has, so
+  // the card can say what it was; never used for a held deal. Unknown keys and odd values are dropped
+  function linkStats(v) {
+    if (!v || v.length > 120) return null; var o = {}, n = 0;
+    String(v).split(".").forEach(function (p) { var m = /^([A-Z]{2,6})(-?\d{1,4})$/.exec(p); if (m && n < 12) { o[m[1]] = +m[2]; n++; } });
+    return n ? o : null;
+  }
   function showListing(name, seller, price, sold, opts) {
     opts = opts || {};
-    LHL = { n: name, s: String(seller).toLowerCase(), seller: seller, p: price, sold: !!sold, at: Date.now(), t: opts.t || 0, found: false, ready: false };
+    LHL = { n: name, s: String(seller).toLowerCase(), seller: seller, p: price, sold: !!sold, at: Date.now(), t: opts.t || 0, x: opts.x || null, found: false, ready: false };
     var L = LHL; L.stage = "waiting";
     var n = 0, t = setInterval(function () {
       if (++n > 240) { L.stage = "gave up: " + (state.sel !== name ? "another item" : !document.querySelector("#side .list, #ip > .eqb1 .b2") ? "no card" : "no listings"); return clearInterval(t); }   // up to a minute: the listings arrive with the full board, after the quick preview
@@ -7431,14 +7438,15 @@
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "c719eaab", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "aad3bc5f", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   // a shared link for the B1 card: what the link says (seller, price, posted time, sale or listing) and whether the
   // board has finished looking. "held": a listing still in the members' head start for a visitor without Mega Deals;
   // the card then shows nothing about it (no price, seller, place, status or count)
   function b1Link(name) {
     if (!LHL || LHL.n !== name) return null;
-    return { s: LHL.s, seller: LHL.seller, p: LHL.p, sold: LHL.sold, t: LHL.t, ready: !!LHL.ready, held: !LHL.sold && !!LHL.t && Date.now() / 1000 - LHL.t < 11 * 60 && !DEALS_ON };
+    var held = !LHL.sold && !!LHL.t && Date.now() / 1000 - LHL.t < 11 * 60 && !DEALS_ON;
+    return { s: LHL.s, seller: LHL.seller, p: LHL.p, sold: LHL.sold, t: LHL.t, ready: !!LHL.ready, held: held, x: held ? null : LHL.x || null };
   }
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {

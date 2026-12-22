@@ -77,8 +77,9 @@
       // confirmed (partner scans count as confirmed). It is kept, counted and left for review, never deleted or capped.
       // the shared model decides (EquipRoll.publishable): a withheld headline keeps the whole copy back; a withheld
       // secondary stat is simply not drawn and never feeds a row, a filter or a price
-      if (c.read.value != null && rg && !EquipRoll.publishable(c.read)) { held.push({ id: c.id, stats: stats, left: left, cls: c.read.cls }); return; }
+      if (c.read.value != null && rg && !EquipRoll.publishable(c.read)) { if (kind === "link") return null; held.push({ id: c.id, stats: stats, left: left, cls: c.read.cls }); return; }
       Object.keys(c.sec).forEach(function (k) { if (rg && !EquipRoll.publishable(c.sec[k])) delete c.sec[k]; });
+      if (kind === "link") return c;                   // built from a shared link's own stats: never added to the card
       if (kind === "past") { past.push(c); return; }   // a listing the board saw end: only a shared link to it reads these
       copies.push(c);
     }
@@ -97,7 +98,7 @@
     var sec = secAll.filter(function (k) { var v = {}; copies.forEach(function (c) { if (c.sec[k] && c.sec[k].value != null) v[c.sec[k].value] = 1; }); return Object.keys(v).length > 1; }).slice(0, 2);
     var base = rg && rg.base_status && /^VERIFIED/.test(rg.base_status) ? (rg.base || {})[P] || 0 : null;
     var fams = {}; copies.forEach(function (c) { if (c.read.value != null) fams[c.P] = 1; });
-    return { held: held, past: past, name: name, it: it, rg: rg, P: P, fam: fam, multi: Object.keys(fams).length > 1 || fam.length > 1 && MAIN.indexOf(P) >= 0, sec: sec, base: base, band: base != null ? EquipRoll.band(base) : null, slots: rg ? rg.slots : null, copies: copies,
+    return { mk: function (l) { return add(l, "link") || null; }, held: held, past: past, name: name, it: it, rg: rg, P: P, fam: fam, multi: Object.keys(fams).length > 1 || fam.length > 1 && MAIN.indexOf(P) >= 0, sec: sec, base: base, band: base != null ? EquipRoll.band(base) : null, slots: rg ? rg.slots : null, copies: copies,
       hide: HIDE, verified: !!(rg && /^VERIFIED/.test(rg.base_status || "")), lv: rg && rg.req_level, cls: rg && rg.classes, cat: rg && rg.category };
   }
 
@@ -319,7 +320,11 @@
     else if (sold.length) { r.state = "sold"; r.orig = sold.sort(function (a, b) { return b.t - a.t; })[0]; }
     else if (L.held) r.state = "held";                                   // a members' head start: nothing about it is shown
     else if (!L.ready) r.state = "looking";
-    else { r.state = "gone"; r.orig = past.sort(function (a, b) { return b.t - a.t; })[0] || null; }
+    else {
+      r.state = "gone"; r.orig = past.sort(function (a, b) { return b.t - a.t; })[0] || null;
+      // the board no longer has it: the stats the link itself carries (&x=), if any, never another copy's
+      if (!r.orig && L.x && m.mk) { r.orig = m.mk({ s: L.seller, u: L.p, p: L.p, t: (L.t || 0) * 1000, x: L.x }); if (r.orig) r.orig.fromLink = true; }
+    }
     var ref = r.orig && r.orig.read.value != null && r.orig.cond !== "unknown" ? r.orig : null;
     r.eq = ref ? m.copies.filter(function (c) { return c.kind === "ask" && c !== r.hit && same(c, ref); }).sort(function (a, b) { return a.u - b.u || b.t - a.t; }) : [];
     r.cheaper = r.hit ? r.eq.filter(function (c) { return c.u < r.hit.u && avail(c).k === "now"; }) : [];
@@ -333,8 +338,8 @@
       var cond = c.cond === "clean" ? "clean" : c.cond === "scrolled" ? slotsLeft(c.left) : "";
       return '<div class="b2-lk-item"><span class="b2-pr">' + fmt(c.u) + "</span>" +
         '<span class="b2-wh"><span class="b2-lk-st">' + stat + (cond ? '<span class="b2-cond">' + cond + "</span>" : "") + "</span>" +
-        "<b>" + (c.ch || c.room ? where(c) : "Location not recorded") + "</b>" + (c.ign ? '<small class="b2-ign">' + esc(c.ign) + "</small>" : '<small class="b2-mut">name not read</small>') + "</span>" +
-        '<span class="b2-av b2-av-' + (sold ? "sold" : a.k) + '"><b>' + ago(c.t) + "</b><small>" + (sold ? "sold" : a.s) + "</small></span></div>";
+        (c.ch || c.room ? "<b>" + where(c) + "</b>" : "") + (c.ign ? '<small class="b2-ign">' + esc(c.ign) + "</small>" : '<small class="b2-mut">name not read</small>') + "</span>" +
+        (c.fromLink ? '<span class="b2-av"><small>' + (c.t ? "posted " + ago(c.t) + " ago" : "") + "</small></span></div>" : '<span class="b2-av b2-av-' + (sold ? "sold" : a.k) + '"><b>' + ago(c.t) + "</b><small>" + (sold ? "sold" : a.s) + "</small></span></div>");
     };
     var head, body = "", say = "";
     if (k.state === "live" || k.state === "uncertain") { head = "From your link"; body = line(k.hit); }
@@ -346,7 +351,7 @@
     // called equivalent. Cheaper ones are pointed out only when they were seen within the hour
     var act = "";
     if (k.ref && k.eq.length) {
-      if (k.cheaper.length) say = '<button type="button" class="b2-lk-cheap" data-act="lkrow">' + "Cheaper: " + fmt(k.cheaper[0].u) + " for the same stats, seen " + ago(k.cheaper[0].t) + " ago" + (k.cheaper.length > 1 ? " (" + k.cheaper.length + " cheaper)" : "") + "</button>";
+      if (k.cheaper.length) say = '<button type="button" class="b2-lk-cheap" data-act="lkrow">' + "Cheaper: " + fmt(k.cheaper[0].u) + " for the same stats, seen " + ago(k.cheaper[0].t) + " ago" + "</button>";
       // desktop: the same value's shops are already open beside the table, right below this box
       if (!(opt.view !== "phone" && s.sel === rowKey(m, s, k.ref))) act = '<button type="button" class="b2-lk-go" data-act="lkrow">' + k.eq.length + (k.hit ? " other" : "") + (k.eq.length === 1 ? " listing" : " listings") + " like this from " + fmt(k.eq[0].u) + "</button>";
     } else if (k.state !== "held" && k.state !== "looking") {
