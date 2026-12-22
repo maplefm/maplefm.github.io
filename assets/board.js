@@ -5476,7 +5476,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     [t0, (t0 + t1) / 2, t1].forEach(function (t, k) { svg.appendChild(txt(k === 0 ? pl : k === 1 ? (pl + W - pr) / 2 : W - pr, Hh - 6, new Date(t).toLocaleString("en-US", multi ? { month: "short", day: "numeric" } : { hour: "numeric", minute: "2-digit" }), { "text-anchor": k === 0 ? "start" : k === 1 ? "middle" : "end" })); });
     var box = el("div", "subw bchartw"), hd = el("h4"); hd.appendChild(document.createTextNode("Price over time"));
     var sm0 = el("small", null, pts.length ? "dots: sales and asks · line: typical by day" : "typical price by day");
-    glines.forEach(function (gl) { var k0 = el("span", "glk"); k0.style.color = gl[1]; k0.textContent = " · " + gl[0]; sm0.appendChild(k0); });
+    glines.forEach(function (gl) { var k0 = el("span", "glk"); k0.style.color = gl[1] === "#1f9d55" ? "var(--up)" : gl[1]; k0.textContent = " · " + gl[0]; sm0.appendChild(k0); });
     hd.appendChild(sm0); box.appendChild(hd); box.appendChild(svg);
     return box;
   }
