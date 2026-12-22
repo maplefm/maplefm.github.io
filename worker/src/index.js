@@ -3039,29 +3039,39 @@ async function goneTable(env) {
   if (GONE_READY || !env.INBOX_DB) return;
   await env.INBOX_DB.prepare("CREATE TABLE IF NOT EXISTS gone (k TEXT, v TEXT, t INTEGER, PRIMARY KEY (k, v))").run();
   await env.INBOX_DB.prepare("CREATE INDEX IF NOT EXISTS gone_t ON gone (t)").run();
+  // c: how many of a shop's identical copies this visitor says are sold (Dec 22 2026). Adding it is safe to roll back:
+  // the Worker before this one never names the column, and its rows count as one copy
+  await env.INBOX_DB.prepare("ALTER TABLE gone ADD COLUMN c INTEGER DEFAULT 1").run().catch((e) => { if (!/duplicate column/i.test(String(e && e.message))) throw e; });
   GONE_READY = true;
 }
+// {k, n?, undo?}. n: how many identical copies this visitor says are sold (1 when left out, as older pages send).
+// undo: the visitor takes a report back; n is then how many they still mean, and 0 removes their vote. Only their own
+// vote, ever: the voter is the hashed address, never something the page sends.
 async function gonePost(req, env) {
   const h = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
   const ua = req.headers.get("User-Agent") || "", ip = req.headers.get("CF-Connecting-IP") || "";
   if (!ua || /bot|crawl|spider|headless|python|curl/i.test(ua)) return json({ ok: false }, 200, h);
   if (overLimit("gone:" + ip, 20, 600) || await edgeOver(env, "gone:" + ip)) return json({ ok: false, error: "slow down" }, 429, h);
-  let b = {}; try { b = JSON.parse(await req.text()); } catch (e) { return json({ ok: false }, 400, h); }
-  const k = String(b.k || "").toLowerCase().slice(0, 160);
-  if (!/^[^|]{1,40}\|[^|]{1,100}\|\d{1,12}$/.test(k) || !env.INBOX_DB) return json({ ok: false }, 400, h);
+  let b = {}; try { b = JSON.parse(await req.text()) || {}; } catch (e) { return json({ ok: false }, 400, h); }
+  const k = String(b.k || "").toLowerCase().slice(0, 160), undo = b.undo === true, n = b.n === undefined ? (undo ? 0 : 1) : b.n;
+  if (!/^[^|]{1,40}\|[^|]{1,100}\|\d{1,12}$/.test(k) || !Number.isInteger(n) || n < (undo ? 0 : 1) || n > 50 || !env.INBOX_DB) return json({ ok: false }, 400, h);
   await goneTable(env);
-  const v = (await hmac(env.SESSION_SECRET || "x", "gone|" + ip)).slice(0, 16);
-  await env.INBOX_DB.prepare("INSERT INTO gone (k, v, t) VALUES (?, ?, ?) ON CONFLICT (k, v) DO UPDATE SET t = excluded.t").bind(k, v, Date.now()).run();
-  const r = await env.INBOX_DB.prepare("SELECT COUNT(*) n FROM gone WHERE k = ? AND t >= ?").bind(k, Date.now() - 48 * 3600e3).first();
-  return json({ ok: true, n: (r && r.n) || 1 }, 200, h);
+  const v = (await hmac(env.SESSION_SECRET || "x", "gone|" + ip)).slice(0, 16), db = env.INBOX_DB;
+  if (undo && !n) await db.prepare("DELETE FROM gone WHERE k = ? AND v = ?").bind(k, v).run();
+  else if (undo) await db.prepare("UPDATE gone SET c = MIN(COALESCE(c, 1), ?) WHERE k = ? AND v = ?").bind(n, k, v).run();   // the reports left keep their time
+  else await db.prepare("INSERT INTO gone (k, v, t, c) VALUES (?, ?, ?, ?) ON CONFLICT (k, v) DO UPDATE SET t = excluded.t, c = excluded.c").bind(k, v, Date.now(), n).run();
+  const r = await db.prepare("SELECT COUNT(*) n FROM gone WHERE k = ? AND t >= ?").bind(k, Date.now() - 48 * 3600e3).first();
+  return json({ ok: true, n: (r && r.n) || 0 }, 200, h);
 }
+// v 2: each listing is [votes, first vote's time, [[time, copies], ...]]. The first two are what pages before Dec 22 2026
+// read. The times are per vote so that votes from before a relisting stop counting without hiding the ones after it.
 async function goneList(env) {
   const h = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=30" };
-  const need = Number(await env.ACCOUNTS.get("gone:need")) || 3, out = { need, items: {} };
+  const need = Number(await env.ACCOUNTS.get("gone:need")) || 3, out = { v: 2, need, items: {} };
   if (env.INBOX_DB) {
     await goneTable(env);
-    const r = await env.INBOX_DB.prepare("SELECT k, COUNT(*) n, MIN(t) t FROM gone WHERE t >= ? GROUP BY k").bind(Date.now() - 48 * 3600e3).all().catch(() => ({ results: [] }));
-    (r.results || []).forEach((x) => { out.items[x.k] = [x.n, x.t]; });
+    const r = await env.INBOX_DB.prepare("SELECT k, t, COALESCE(c, 1) c FROM gone WHERE t >= ? ORDER BY t").bind(Date.now() - 48 * 3600e3).all().catch(() => ({ results: [] }));
+    (r.results || []).forEach((x) => { const i = out.items[x.k] = out.items[x.k] || [0, x.t, []]; i[0]++; i[2].push([x.t, x.c]); if (i[2].length > 12) i[2].shift(); });
   }
   return json(out, 200, h);
 }
