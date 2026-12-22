@@ -7650,9 +7650,14 @@ function holdNote(seen, post, bits, t, open, rec) {
     var tries = 0, asked = location.hash, t = setInterval(function () {
       if (++tries > 120 || location.hash !== asked) return clearInterval(t);
       if (!D || !D.list || !D.list.length) return;
+      if (!DBN && tries < 40) return;   // the list of every known item usually follows the prices within seconds
       clearInterval(t);
-      var hit = null;
+      var hit = null, lk = name.toLowerCase();
       for (var i = 0; i < D.list.length; i++) if (D.list[i].item === name) { hit = name; break; }
+      // AC-3 (Dec 22 2026): a known item nobody is selling opened the nearest listed name instead (Glowing Mushroom gave
+      // Glowing Mushroom Spore and its prices). It opens itself; only a name no list knows goes to the nearest match.
+      if (!hit) for (i = 0; i < D.list.length; i++) if (D.list[i].item.toLowerCase() === lk) { hit = D.list[i].item; break; }
+      if (!hit && DB[lk]) hit = DB[lk][0];
       if (!hit) { var h = searchItems(name, 1); if (h.length) hit = h[0].n; }
       if (hit && (hit !== state.sel || !cardOpen())) { try { pick(hit, first ? "load" : true); jumpToCard(); } catch (e) {} }
       else if (hit) { try { jumpToCard(); } catch (e) {} }

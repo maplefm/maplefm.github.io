@@ -6,6 +6,8 @@
 //   SA-14  The quest route was wider than a phone: long "Also bring" lines pushed the page sideways.
 //   SA-31  An item link cut inside a % code stopped the whole board (an unguarded decodeURIComponent).
 //   SA-45  The quest route's share picture named a file that doesn't exist.
+//   AC-3   A link to a known item nobody is selling opened the nearest listed name and its prices (Glowing Mushroom
+//          gave Glowing Mushroom Spore). It opens the item itself; a misspelt name still finds the nearest match.
 //   Q-LINK Opening a second item link within about 250 ms of the first could put the card and the address back on the
 //          first item: the first link's wait wasn't dropped when the address changed (thread 14, Dec 22). Two quick presses
 //          of Back are checked the same way.
@@ -118,6 +120,32 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       const r = await watch(names[0], 1500);
       ok("Q-LINK: Back twice, quickly, ends on the first item, card and address, and stays there, " + view, r.reached && !r.left, JSON.stringify({ want: names[0], got: r }));
       ok("Q-LINK: no page errors, " + view, !errs.length, errs.join(" | "));
+      await c.close();
+    }
+    // AC-3: known items with no listings open themselves, not the nearest listed name
+    {
+      const db = JSON.parse(read("data/itemdb.json")).items.map((r) => r[0]);
+      const c = await context("desktop"), p = await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" });
+      await p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 50, null, { timeout: 60000 }).catch(() => {});
+      const listed = new Set((await p.evaluate(() => window.fmD().list.map((i) => i.item.toLowerCase()))));
+      // names that share their start with a listed item are the ones the nearest match got wrong
+      const unl = db.filter((n) => !listed.has(n.toLowerCase()) && !/^Scroll: /.test(n) && [...listed].some((l) => l !== n.toLowerCase() && l.startsWith(n.toLowerCase())));
+      const pickN = ["Glowing Mushroom"].concat(unl.filter((n) => n !== "Glowing Mushroom").slice(0, 7)).filter((n) => db.includes(n));
+      ok("AC-3: found known unlisted items whose name starts a listed one (or this proves nothing)", pickN.length >= 4, pickN.join(", "));
+      const wrong = [];
+      for (const n of pickN.concat([pickN[0].toLowerCase()])) {
+        await p.evaluate((n) => { location.hash = "item=" + encodeURIComponent(n); }, n);
+        await p.waitForFunction((n) => { const ip = document.getElementById("ip"); return ip && ip.dataset.item && ip.dataset.item.toLowerCase() === n.toLowerCase(); }, n, { timeout: 6000 }).catch(() => {});
+        const got = await p.evaluate(() => (document.getElementById("ip") || {}).dataset.item);
+        if (!got || got.toLowerCase() !== n.toLowerCase()) wrong.push(n + " -> " + got);
+        await p.evaluate(() => { location.hash = ""; }); await p.waitForTimeout(300);
+      }
+      ok("AC-3: each opens its own card (any case), never another item's", !wrong.length, wrong.join(" | "));
+      await p.evaluate(() => { location.hash = "item=" + encodeURIComponent("Wrok Gloves"); });
+      await p.waitForFunction(() => (document.getElementById("ip") || {}).dataset.item === "Work Gloves", null, { timeout: 6000 }).catch(() => {});
+      ok("AC-3: a misspelt name still opens the nearest match", (await p.evaluate(() => (document.getElementById("ip") || {}).dataset.item)) === "Work Gloves");
+      ok("AC-3: no page errors", !errs.length, errs.join(" | "));
       await c.close();
     }
     // SA-45: every share picture the quest route names exists in this checkout
