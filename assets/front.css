@@ -1,8 +1,8 @@
 /* The front page, design C "Prices and deals" (owner's choice, Dec 22 2026). Loaded after board.css and nav.css; every rule
    sits under <html class="fr">, so taking the class off gives the older page back. Script: front.js.
    Filled buttons are the deeper purple with white words (owner's choice B). */
-.fr { --fill: #6d3fd1; --fill-hover: #5a2fbf; --on-fill: #fff; --slot: #f1ecfa; --up: #0f7a54; --down: #b93425; }
-.fr[data-theme="dark"] { --fill: #7447d6; --fill-hover: #8055e6; --slot: #5d5088; --up: #3ccf91; --down: #ff7a6b; }
+.fr { --fill: #6d3fd1; --fill-hover: #5a30b5; --on-fill: #fff; --slot: #f1ecfa; --field: #8d81a9; --up: #0f7a54; --up-soft: #e3f3ec; --down: #b93425; --down-soft: #fbe9e6; }
+.fr[data-theme="dark"] { --fill: #7447d6; --fill-hover: #7d52df; --slot: #5d5088; --field: #6f6394; --up: #3ccf91; --up-soft: #12291f; --down: #ff7a6b; --down-soft: #331a1a; }
 
 /* members: flips from the last 10 minutes sit on one line at the top of the best deals on a computer, under the prices on a phone */
 .fr .fdeals #alert { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 0; width: auto; margin: 0 10px 8px; padding: 7px 10px; border: 1px solid var(--line2); border-radius: 10px; background: var(--accent-soft); box-shadow: none !important; } .fr .fdeals #alert[hidden] { display: none; }
@@ -10,8 +10,16 @@
 .fr .fdeals #alert.none .alert-list, .fr .fdeals #alert .alert-row > .n, .fr .fdeals #alert .alert-row > .pc, .fr .fdeals #alert .alert-row > .wh { display: none; }
 @media (min-width: 1000px) { .fr .wrap > #alert { display: none; } }
 /* ---------- not on the front page: a second search box, helper lines, counters, floating bits. Their places: Recent sales, Feedback, Ko-fi and Discord are in the menu, all items in the menu and the footer */
-.fr .ssf, .fr .hero.v2 .hrow, .fr .hero.v2 .life, .fr #eqnote, .fr .bdtools, .fr #fbwrap, .fr .fbwrap, .fr #scanpill, .fr #kofitab, .fr .clouds, .fr .hero.v2 .htitle, .fr kbd, .fr .sbtns .sgo, .fr .sbtns .advbtn, .fr .main > .window:first-child > .wtitle, .fr .drawer:not(.open), .fr .legendbox:not(.nbo) { display: none !important; }
+.fr .ssf, .fr .hero.v2 .hrow, .fr #eqnote, .fr .bdtools, .fr #fbwrap, .fr .fbwrap, .fr #scanpill, .fr #kofitab, .fr .clouds, .fr .hero.v2 .htitle, .fr kbd, .fr .sbtns .sgo, .fr .sbtns .advbtn, .fr .main > .window:first-child > .wtitle, .fr .drawer:not(.open), .fr .legendbox:not(.nbo) { display: none !important; }
 .fr .fmore a[aria-current="true"] { background: var(--accent-soft); }
+/* Nexon's maintenance, only while there is some: one line under the search box */
+.fr .wrap > .mbar { order: 1; margin: 0 0 10px; padding: 8px 14px; flex-wrap: nowrap; font: 500 14px/1.35 var(--body); box-shadow: none !important; } .fr .wrap > .mbar[hidden], .fr body:not([data-tab="prices"]) .wrap > .mbar { display: none; }
+@media (max-width: 999px) { .fr .wrap > .mbar { margin: 0 12px 8px; } }
+.fr .wrap > p.mbar { display: block; margin-top: 0; } .fr .wrap > p.mbar[hidden] { display: none; }
+/* nothing loaded: no empty boxes around the message, and the one button on a line of its own */
+.fr body.noprices :is(#fstrip, .fdeals, .fkinds, .fnow) { display: none; } .fr .empty .cta { display: flex; width: max-content; margin: 14px auto 0; background: var(--fill); color: var(--on-fill); box-shadow: none; } .fr .empty .cta:hover { background: var(--fill-hover); }
+/* links at the foot: 24 px each, enough for a thumb */
+.fr .sf-cols a { min-height: 24px; line-height: 24px; }
 /* the watchlist star is in the item's own card */
 .fr .share .cstar { color: var(--ink); } .fr .share .cstar[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); }
 .fr #rows .star, .fr #rows .conf, .fr #rows .nm small { display: none; }
@@ -27,7 +35,8 @@
 .fr .worldsw button[aria-pressed="true"], .fr .cchip[aria-pressed="true"], .fr .schip[aria-pressed="true"], .fr .fchip[aria-pressed="true"], .fr #fbox .wbtn[aria-pressed="true"], .fr .fdone, .fr .presets button[aria-pressed="true"] { background: var(--fill) !important; border-color: var(--fill) !important; color: var(--on-fill) !important; }
 .fr .worldsw button[aria-pressed="true"]:hover, .fr .cchip[aria-pressed="true"]:hover, .fr .schip[aria-pressed="true"]:hover, .fr .fchip[aria-pressed="true"]:hover, .fr .fdone:hover { background: var(--fill-hover) !important; }
 .fr .cchip:hover, .fr .fbtn:hover, .fr .fchip:hover, .fr .schip:hover { border-color: var(--accent); }
-.fr :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; } .fr #rows tr:focus-visible, .fr .fd:focus-visible { outline-offset: -3px; }
+.fr button:disabled:disabled { opacity: 1; cursor: default; background: var(--soft); color: var(--muted); border-color: var(--line); box-shadow: none; } .fr :is(input, select):disabled { opacity: .55; }
+.fr :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; } .fr #rows tr:focus-visible, .fr .fd:focus-visible { outline-offset: -3px; }
 .fr .good { color: var(--up); font-weight: 600; }
 .fr .fr-none { margin: 0; padding: 16px; color: var(--muted); }
 .fr .fr-wait { display: grid; gap: 10px; padding: 12px; } .fr .fr-wait i { height: 46px; border-radius: 10px; background: var(--panel2); }
@@ -157,6 +166,9 @@
 /* a phone zoomed to 200%: the logo alone, the worlds as pictures, and prices straight after the kinds */
 @media (max-width: 259px) { .fr body[data-tab="prices"]:not(.sheet) .top .brand h1 { font-size: 0; } .fr body[data-tab="prices"]:not(.sheet) .top .brand p { display: none !important; } .fr #rows tr[data-item] { column-gap: 8px; padding: 7px 10px; grid-template-columns: 34px minmax(0, 1fr) auto; } .fr #rows .itc { width: 34px; height: 34px; } .fr .fstrip { display: none; } .fr .worldsw button[aria-pressed="true"] { width: 44px; padding: 0 !important; font-size: 0 !important; gap: 0; } }
 
-/* Scan from this tab and Support sit under everything else, on the page and for the Tab key */
+/* the day's totals with the way into the coverage map, then Scan from this tab and Support, sit under everything else, on the page and for the Tab key */
+.fr .wrap > .life { order: 9; display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 14px 12px; padding: 0; border: 0; background: none; font-size: 13.5px; color: var(--muted); text-align: center; } .fr .life > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; } .fr .life b { color: var(--ink); font-weight: 600; } .fr .life .hcov { min-height: 24px; padding: 0; border: 0; background: none; color: var(--accent-ink); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .fr body:not([data-tab="prices"]) .life { display: none !important; }
 .fr .wrap > .cards.strip { order: 9; justify-content: center; border-top: 0; padding: 0; margin: 4px 0 20px; gap: 8px 18px; }
 @media (max-width: 760px) { .fr .wrap > .cards.strip { display: grid; grid-template-columns: minmax(0, 1fr); margin: 12px 12px 16px; } .fr body:not([data-tab="prices"]) .wrap > .cards.strip { display: none; } }
+/* big screens: the room at the sides goes to twice as many deals, not to empty margins */
+@media (min-width: 1760px) { .fr .wrap { max-width: 1720px; } .fr body[data-tab="prices"] .wrap { grid-template-columns: minmax(0, 1fr) 740px; } .fr .fdl:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(70px, auto); align-content: start; } .fr .fdl > :is(.fr-wait, .fr-none) { grid-column: 1 / -1; } .fr .fd:nth-child(odd) { border-right: 1px solid var(--line); } }

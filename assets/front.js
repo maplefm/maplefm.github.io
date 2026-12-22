@@ -43,12 +43,12 @@
   function drawDeals(force) {
     var L = deals(), ph = PHONE.matches; if (!L) { if (!sig || force) { sig = "wait"; box.textContent = ""; strip.textContent = ""; (ph ? strip : box).appendChild(waiting(ph ? 1 : 9)); } return; }
     // drawn again only when something in it changed, so a pointer or a keyboard resting on a deal is left alone
-    var s = [ph, innerHeight, innerWidth].concat(L.slice(0, 16).map(function (r) { return r.id + r.typ + ago(r.seen) + said(r); })).join("|"); if (s === sig) return; sig = s;
+    var s = [ph, innerHeight, innerWidth].concat(L.slice(0, 40).map(function (r) { return r.id + r.typ + ago(r.seen) + said(r); })).join("|"); if (s === sig && !force) return; sig = s;
     var was = document.activeElement, at = was && was.classList.contains("fd") ? was.dataset.item : ""; box.textContent = ""; strip.textContent = ""; strip.hidden = !L.length;
     if (ph) { if (L[0]) { var o = dealRow(L[0]); o.setAttribute("aria-label", "Best deal now: " + F.name(L[0].item) + ", " + o.querySelector(".num").textContent + ", " + under(L[0]) + " typical, " + (L[0].say ? said(L[0]) + ", " : "") + place(L[0]) + ", seen " + ago(L[0].seen)); strip.appendChild(o); } }
     else {
-      L.slice(0, 16).forEach(function (r) { box.appendChild(dealRow(r)); }); while (box.children.length > 3 && box.scrollHeight > box.clientHeight + 1) box.lastChild.remove();
-      if (!L.length) box.appendChild(el("p", "fr-none", "Nothing for sale well under its typical price right now."));
+      L.slice(0, 40).forEach(function (r) { box.appendChild(dealRow(r)); }); while (box.children.length > 3 && box.scrollHeight > box.clientHeight + 1) box.lastChild.remove();
+      if (!L.length) box.appendChild(el("p", "fr-none", $("oldline").hidden ? "Nothing for sale well under its typical price right now." : "No fresh deals until new scans come in."));
       roving(box, ".fd");
     }
     if (at) { var b = [].filter.call(document.querySelectorAll(".fd"), function (x) { return x.dataset.item === at; })[0]; if (b) b.focus({ preventScroll: true }); }
@@ -153,7 +153,9 @@
   // ---------- keeping up: the deals follow the data and the world, a moment after they change
   var last = null, lw = "", asked = false;
   function tick() { var d = D(); if (!d || !d.snap) { if (F.world() !== lw) { lw = F.world(); drawDeals(true); } return; } if (!asked) { asked = true; F.deals().then(function (L) { DL = L; if (L) L._.refs().then(function () { drawDeals(); }); }); } if (d !== last || F.world() !== lw) { last = d; lw = F.world(); away(); drawDeals(); } }
-  drawDeals(); setInterval(tick, 100); setInterval(function () { if (!document.hidden) drawDeals(); }, 30000); addEventListener("resize", function () { words(); drawDeals(); }); words();
+  // no new scans for half an hour: the page says how old its prices are, in words, on phones too
+  function old() { var o = $("oldline"), t = +$("livepill").dataset.last || 0, d = D(), late = t && d && d.list.length && Date.now() - t > 18e5; if (o.hidden !== !late) { o.hidden = !late; drawDeals(true); } if (late) o.textContent = "Prices may be out of date. Last scan " + ago(t) + "."; }
+  drawDeals(); setInterval(tick, 100); setInterval(function () { if (!document.hidden) { drawDeals(); old(); } }, 30000); setTimeout(old, 4000); addEventListener("resize", function () { words(); drawDeals(); }); words();
   // no prices after ten seconds: say so, and offer the one thing that helps
-  setTimeout(function () { var e = $("empty"); if (rows.children.length || !e) return; e.hidden = false; e.textContent = ""; e.appendChild(el("strong", null, "Prices aren't loading right now")); e.appendChild(document.createTextNode("Your connection or our price server may be down. This page keeps trying. ")); e.appendChild(btn("cta", "Try again", function () { location.reload(); })); }, 10000);
+  setTimeout(function () { var e = $("empty"); if (rows.children.length || !e) return; document.body.classList.add("noprices"); new MutationObserver(function (m, o) { if (rows.children.length) { o.disconnect(); document.body.classList.remove("noprices"); } }).observe(rows, { childList: true }); e.hidden = false; e.textContent = ""; e.appendChild(el("strong", null, "Prices aren't loading right now")); e.appendChild(document.createTextNode("Your connection or our price server may be down. This page keeps trying. ")); e.appendChild(btn("cta", "Try again", function () { location.reload(); })); }, 10000);
 })();

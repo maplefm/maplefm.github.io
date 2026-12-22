@@ -6959,7 +6959,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // (owner's header, Nov 28 2026)
     var lastT = D.preview ? D.at || 0 : (Lstat() || {}).lastT || 0;
     var stale = !lastT || Date.now() - lastT > 30 * 6e4;
-    $("livepill").classList.toggle("stale", stale);
+    $("livepill").classList.toggle("stale", stale); $("livepill").dataset.last = lastT;   // the front page says it in words when it is old (front.js)
     // the quick first board (preview) may not carry a time yet: it stays "Loading" instead of flashing "No scans yet",
     // which was wide enough to wrap the header and shift the whole page (CLS 1.1 on desktop, Nov 29 2026)
     if (!lastT && D.preview) return;
@@ -7953,7 +7953,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var sh = kind === "down" ? (b && now > b.getTime() ? "Maint. running late" : "Down" + (b ? " until " + tt(b) : " now")) : kind === "soon" ? "Maint. " + (a.toDateString() === new Date().toDateString() ? "today" : a.toLocaleDateString("en-US", { weekday: "short" })) + " " + tt(a) : "Servers back up";
     bar.className = "mbar " + kind; bar.href = pick.url; bar.hidden = false; bar.title = t + " Tap for Nexon's notice.";
     bar.setAttribute("aria-label", t + " Opens Nexon's notice.");
-    $("mtext").textContent = sh;
+    $("mtext").textContent = bar.closest(".hrow") ? sh : t;   // on the front page it has a line of its own, so it says it in full
   }
   var lastSig = "";
   // Live listings come from the Club FM Worker, open to everyone (rate limited and marked per copy).
