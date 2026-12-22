@@ -8360,6 +8360,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   document.addEventListener("visibilitychange", function () { if (!document.hidden) freshPoll(); });
   (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
   SNAP_DONE = SNAP_P.then(function (j) { return snapDecodeAsync(j); }).then(function (d) {
+    SNAP_P = Promise.resolve(null);   // let go of the download: it kept the first board (some 50 MB) for the whole visit, beside each newer one
     if (D && D.engine) return;   // the club engine's board already landed
     if (CARD && !d) { cardSay({ failed: 1 }); return; }   // a card never builds the whole board itself
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
