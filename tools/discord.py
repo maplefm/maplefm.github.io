@@ -709,6 +709,14 @@ def job_ranks(ranks_path, state_path):
 def pct(x):
     return f"{x * 100:+.1f}%"
 
+def rose_fell_up(rep):
+    """Green or red for a Market Close post without the index: more items rose than fell that day (report.json
+    market.rose / market.fell, every priced item), else the old lists as a last resort."""
+    m = rep.get("market") or {}
+    if isinstance(m.get("rose"), int) and isinstance(m.get("fell"), int): return m["rose"] >= m["fell"]
+    return len(rep.get("gainers") or []) >= len(rep.get("losers") or [])
+
+
 def job_report(report_path, state_path, pdf_path=""):
     st = load(state_path, {})
     rep = load(report_path, {})
@@ -716,9 +724,13 @@ def job_report(report_path, state_path, pdf_path=""):
     if not day or st.get("report_day") == day:
         return
     m, s = rep.get("market") or {}, rep.get("stats") or {}
-    up = (m.get("chg") or 0) >= 0
+    # CF-054 (Dec 22 2026): the chained index is withdrawn until its method is fixed. It shows only where report.json says
+    # index_shown: true, so a file made before the change (no mark) shows none either. The colour then follows how many
+    # items rose and fell that day, not the gainers and losers lists, which both stop at 8
+    idx_on = rep.get("index_shown") is True and m.get("value") is not None
+    up = (m.get("chg") or 0) >= 0 if idx_on else rose_fell_up(rep)
     big_icon = None
-    fields = [{"name": "FM index", "value": f'{m.get("value", 0):.2f} ({pct(m.get("chg") or 0)})', "inline": True},
+    fields = ([{"name": "FM index", "value": f'{m.get("value", 0):.2f} ({pct(m.get("chg") or 0)})', "inline": True}] if idx_on else []) + [
               {"name": "Sales", "value": f'{s.get("sales", 0):,} for {mz(s.get("volume"))}', "inline": True},
               {"name": "Listings", "value": f'{s.get("listings", 0):,} across {s.get("items", 0):,} items', "inline": True}]
     g = ", ".join(f'{plain(x["item"], 48)} {pct(x["chg"])}' for x in (rep.get("gainers") or [])[:4])
@@ -729,7 +741,7 @@ def job_report(report_path, state_path, pdf_path=""):
     if b.get("item"):
         fields.append({"name": "Biggest sale", "value": f'{plain(b["item"], 64)} for {mz(b.get("price"))}' + (f' by {plain(b["seller"], 24)}' if b.get("seller") else ""), "inline": False})
         big_icon = icon_url(b.get("item"))
-    cats = [c for c in (rep.get("categories") or []) if c.get("value")]
+    cats = [c for c in (rep.get("categories") or []) if c.get("value")] if idx_on else []
     if cats:
         fields.append({"name": "Categories", "value": " · ".join(f'{c["name"]} {pct(c.get("chg") or 0)}' for c in cats)[:1000], "inline": False})
     emb = {"title": f"Market close · {day}", "color": GREEN if up else RED, "fields": fields,
@@ -1441,13 +1453,14 @@ def job_weekly(report_path, ranks_path, state_path):
         base = next((p[1] for p in pts if p[0] >= ago), pts[0][1])
         return pts[-1][1] / base - 1 if base else None
     m = rep["market"]; mc = week_chg(m.get("series"))
-    fields = [{"name": "FM index, 7 days", "value": f'{m.get("value", 0):.2f} ({pct(mc)})' if mc is not None else f'{m.get("value", 0):.2f}', "inline": True}]
+    idx_on = rep.get("index_shown") is True and m.get("value") is not None   # CF-054: see job_report
+    fields = [{"name": "FM index, 7 days", "value": f'{m.get("value", 0):.2f} ({pct(mc)})' if mc is not None else f'{m.get("value", 0):.2f}', "inline": True}] if idx_on else []
     days = rep.get("days") or {}
     week_days = [d for d in days if d >= (today - datetime.timedelta(days=6)).isoformat()]
     sales = sum(int((days[d].get("stats") or {}).get("sales") or 0) for d in week_days)
     vol = sum(int((days[d].get("stats") or {}).get("volume") or 0) for d in week_days)
     if sales: fields.append({"name": "Watched sales", "value": f"{sales:,} for {vol / 1e6:,.0f}M meso", "inline": True})
-    cats = [(c["name"], week_chg(c.get("series"))) for c in (rep.get("categories") or []) if c.get("series")]
+    cats = [(c["name"], week_chg(c.get("series"))) for c in (rep.get("categories") or []) if c.get("series")] if idx_on else []
     cats = [(n, c) for n, c in cats if c is not None]
     if cats:
         up = max(cats, key=lambda x: x[1]); dn = min(cats, key=lambda x: x[1])
