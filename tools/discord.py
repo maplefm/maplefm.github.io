@@ -1578,10 +1578,15 @@ def job_weekly(report_path, ranks_path, state_path):
         first = today - datetime.timedelta(days=6)
         money = f"{vol / 1e9:.1f}B" if vol >= 1e9 else f"{vol / 1e6:,.0f}M"
         change = "" if mc is None else "\nPrices overall: " + (f"{'up' if mc > 0 else 'down'} {abs(mc) * 100:.1f}%" if abs(mc) >= 0.005 else "steady")
-        names = {"Categories": "Item types", "Top scanners this week": "Most sales caught", "Supporters on Ko-fi": "Thank you to our Ko-fi supporters"}
-        emb.update(title=f"The week in Windia · {first.strftime('%b')} {first.day} to {today.strftime('%b')} {today.day}",
+        keep = [f for f in fields if f["name"] not in ("FM index, 7 days", "Watched sales", "Categories", "Top scanners this week", "Supporters on Ko-fi")]
+        types = next((f["value"].replace(" · Down most", "\nDown most") for f in fields if f["name"] == "Categories"), "")
+        if types: keep.insert(0, {"name": "Item types", "value": types, "inline": False})
+        if top: keep.append({"name": "Most sales caught", "value": "\n".join(f"{i}. **{plain(w, 20)}** {n:,}" for i, (w, n) in enumerate(top, 1)), "inline": False})
+        # supporters are thanked in the market close, by the name they said yes to (kofi_names), so not here
+        until = f"{today.day}" if first.month == today.month else f"{today.strftime('%b')} {today.day}"
+        emb.update(title=f"The week in Windia · {first.strftime('%b')} {first.day} to {until}",
                    description=(f"**{sales:,}** sales seen, worth **{money}** {coin()}" if sales else "") + change,
-                   fields=[dict(f, name=names.get(f["name"], f["name"])) for f in fields if f["name"] not in ("FM index, 7 days", "Watched sales")])
+                   fields=keep)
         emb.pop("footer")
     where = "digest" if hooks().get("digest") else "site"
     if messages.on("weekly_card"):

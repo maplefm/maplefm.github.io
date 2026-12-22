@@ -75,7 +75,7 @@ eq = row("Work Gloves", 9000000, equip=True, rd=[{"s": "ShopE", "p": 2000000, "t
 c = Case([E], rows=[eq]).go(); ok("equipment counts by its own copy's price", "12 ATT" in c.text and "50% under" in c.text, c.text)
 c = Case([E], rows=[dict(eq, rd=[])]).go(); ok("left out: equipment the board no longer lists as a deal", not SENT, SENT)
 many = [deal(f"Item {i}", f"Shop{i}", 100000 + i, 200000 + i * 40000) for i in range(9)]
-c = Case(many).go(); ok("five at most", c.text.count("\n") == 9 and "5. " in c.text and "6. " not in c.text, c.text)
+c = Case(many).go(); ok("five at most", c.text.count("% under") == 5 and "5. " in c.text and "6. " not in c.text, c.text)
 two = [deal("Cromi", "ShopA", 500000, 1000000), deal("Cromi", "ShopB", 450000, 1000000)]
 c = Case(two).go(); ok("one line for an item: its best listing", c.text.count("Cromi") >= 1 and "2. " not in c.text and "ShopB" in c.text, c.text)
 order = lambda c: [x.split("[")[1].split("]")[0] for x in c.text.split("\n") if ". **[" in x]
@@ -110,7 +110,7 @@ ok("switched off: no market close", close(rows, sales)[0] == "off" and not SENT)
 switch(one_close=True); out, e, d = close(rows, sales)
 F = {f["name"]: f["value"] for f in (e or {}).get("fields", [])}
 ok("posted once a day, with the world and the day in the title", out == "posted" and e["title"] == "Windia market close · Tue, Dec 22", (out, e))
-ok("a 20% move on 20 sales is shown, with its sales", "Cromi" in F.get("Going up", "") and "+20%, 20 sales" in F["Going up"], F)
+ok("a 20% move on 20 sales is shown, and the post says how many sales a move needs", "Cromi" in F.get("Going up", "") and "+20%" in F["Going up"] and "10 or more sales" in e["footer"]["text"], [F, e.get("footer")])
 ok("not shown: 3 sales, a move over 100%, or 60% on 12 sales", all(x not in F.get("Going up", "") for x in ("Thin", "Odd", "Wild")), F)
 ok("the totals are the day's own", f"**{len(sales)}** sales" in e["description"], e["description"])
 ok("the biggest sales and the price of the day are in the same post", "Biggest sales" in F and "Price of the day" in F, list(F))
@@ -146,7 +146,8 @@ def weekly(t, sender="pump", st=None):
 switch(); ok("switched off: today's weekly card still comes from its own job, never the pump", weekly(at(2026, 12, 20, 18, 5), "job") and not weekly(at(2026, 12, 20, 18, 5)))
 switch(weekly_card=True)
 ok("on: only the pump sends it, from Sunday 6 PM", not weekly(at(2026, 12, 20, 18, 5), "job") and not weekly(at(2026, 12, 20, 17, 55)) and weekly(at(2026, 12, 20, 18, 5)))
-e = weekly(at(2026, 12, 20, 18, 5)); ok("the week and the world are named, and nothing says index", e["title"] == "The week in Windia · Dec 14 to Dec 20" and "index" not in json.dumps(e).lower() and "7,000" in e["description"] and "1.4B" in e["description"], e)
+e = weekly(at(2026, 12, 20, 18, 5)); ok("the week and the world are named, and nothing says index", e["title"] == "The week in Windia · Dec 14 to 20" and "index" not in json.dumps(e).lower() and "7,000" in e["description"] and "1.4B" in e["description"], e)
+ok("the weekly card names no supporter: only the market close does, with their yes", "supporter" not in json.dumps(e).lower(), e)
 ok("late only if the pump was down, and never twice", weekly(at(2026, 12, 21, 9)) and not weekly(at(2026, 12, 21, 13)) and not weekly(at(2026, 12, 20, 19), st={"weekly": "2026-12-20"}))
 def members(rows, feed, world=""):
     for f in os.listdir(W):

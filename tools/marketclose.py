@@ -85,7 +85,7 @@ def build(day, board, sales, tops, rep, spot, thanks=()):
     if tops: fields.append({"name": "Biggest sales", "value": "\n".join(f"{i}. {x}" for i, x in enumerate(tops, 1))[:1024], "inline": False})
     up, down = movers(board, sales, day)
     for name, rows in (("Going up", up), ("Going down", down)):
-        if rows: fields.append({"name": name, "value": "\n".join(f"{link(it['item'])} {D.meso(int(p))} ({m * 100:+.0f}%, {k} sales)" for m, it, k, p in rows)[:1024], "inline": False})
+        if rows: fields.append({"name": name, "value": "\n".join(f"**{m * 100:+.0f}%** {link(it['item'])} {D.meso(int(p))}" for m, it, _, p in rows)[:1024], "inline": False})
     if spot:
         r, w = spot
         fields.append({"name": "Price of the day", "value": f"{link(r['item'])} sells for about **{D.meso(int(r['typ']))}** {D.coin()}, "

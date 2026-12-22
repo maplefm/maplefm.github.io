@@ -133,10 +133,10 @@ def embed(deals):
     for n, d in enumerate(deals, 1):
         q = int(d.get("q") or 1)
         roll = f" ({D.plain(d['roll'], 40)})" if d.get("roll") else ""
-        lines.append(f"{n}. **[{D.plain(D.shown(d['item']), 64)}]({D.board_link('digest', d['item'], d.get('s'), d['p'], t=d['t'])})**{roll}"
-                     + f"\n{D.meso(d['p'])}" + (f" each ×{q}" if q > 1 else "") + f" · **+{D.meso(d['worth'])}** · {d['off'] * 100:.0f}% under · {d['spot']}")
+        lines.append(f"{n}. **[{D.plain(D.shown(d['item']), 64)}]({D.board_link('digest', d['item'], d.get('s'), d['p'], t=d['t'])})**{roll} · {d['spot']}"
+                     + f"\n{D.meso(d['p'])}" + (f" each ×{q}" if q > 1 else "") + f" · **+{D.meso(d['worth'])}** · {d['off'] * 100:.0f}% under")
     return {"title": f"{D.WORLD or 'Windia'} deals", "color": D.GOLD, "url": f"{D.SITE}/?w={D.wl()}&ref={D.ref('digest')}",
-            "description": "\n".join(lines), "footer": {"text": "+ is estimated profit before fees. All were still for sale when last scanned."}}
+            "description": "\n\n".join(lines), "footer": {"text": "+ is estimated profit before fees. All were still for sale when last scanned."}}
 
 
 def run(data_dir, summary_path, state_path, now=None):
