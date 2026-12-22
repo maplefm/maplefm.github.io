@@ -115,7 +115,7 @@ export async function savesStatus(env) {
 export async function getSettings(env, a) {
   if (!a) return say({ signedIn: false });
   let s; try { s = await readSettings(env, a.id); } catch (e) { return say({ error: "try again" }, 503); }
-  return say({ signedIn: true, id: a.id, settings: s.settings, updated: s.updated });
+  return say({ signedIn: true, id: a.id, settings: s.settings, updated: s.updated, now: now() });
 }
 // page: a short mark of the sign-in the save came from, to keep one out-of-date copy for each
 export async function putSettings(req, env, a, page) {
@@ -138,7 +138,7 @@ export async function putSettings(req, env, a, page) {
         await keep(env, a.id, "page" + page + new Date(now() * 1000).toISOString().slice(0, 10), cur.updated, JSON.stringify(b.settings), true); await count(env, "oldpage");
         return say({ error: "This page is out of date. Reload it to save.", reload: true }, 409);
       }
-      if (b.base != null && Number(b.base) !== cur.updated) { await count(env, "conflict"); return say({ error: "changed", id: a.id, settings: cur.settings, updated: cur.updated }, 409); }
+      if (b.base != null && Number(b.base) !== cur.updated) { await count(env, "conflict"); return say({ error: "changed", id: a.id, settings: cur.settings, updated: cur.updated, now: now() }, 409); }
       if (size(body) > SETTINGS_MAX) { await count(env, "toobig"); return big(); }
       // always later than the copy it replaces, so two saves in one second still differ
       const updated = Math.max(now(), cur.updated + 1);

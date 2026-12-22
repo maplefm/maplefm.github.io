@@ -12,7 +12,7 @@ const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), SITE
 const rq = createRequire(import.meta.url), pw = rq("playwright"), fx = rq("./fixture.cjs");
 const { makeRig } = await import(pathToFileURL(path.join(SITE, "tests/signedin/rig.mjs")).href);
 // one process holds several made-up stores in turn, and the Worker remembers that it made its tables: made here for each
-const newRig = async (o) => { const r = await makeRig(o); r.DB.sq.exec("CREATE TABLE IF NOT EXISTS settings (id TEXT PRIMARY KEY, updated INTEGER NOT NULL, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS settings_old (id TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL, updated INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (id, k))"); return r; };
+const newRig = async (o) => { const r = await makeRig(o); r.DB.sq.exec("CREATE TABLE IF NOT EXISTS settings (id TEXT PRIMARY KEY, updated INTEGER NOT NULL, body TEXT NOT NULL, mirrored INTEGER NOT NULL DEFAULT 0, kvseen TEXT NOT NULL DEFAULT ''); CREATE TABLE IF NOT EXISTS settings_old (id TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL, updated INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (id, k))"); return r; };
 if (fx.mode !== "replay") { console.log("FAIL saved-data needs FIXTURE=<pack>"); process.exit(1); }
 const ONLY = (process.env.ONLY || "").split(",").filter(Boolean), out = [];
 const ok = (id, n, c, x) => { out.push({ id, n, ok: !!c }); console.log((c ? "ok   " : "FAIL ") + id + " " + n + (c ? "" : " | " + JSON.stringify(x))); };
@@ -92,22 +92,27 @@ const CASES = {
     const t = { start, pc: await kept(p, "fm-trades"), phone: await kept(q, "fm-trades"), account: await acct(rig, "member", "fm-trades") }, want = [B, C, DD];
     ok("conflict", "both logged offline, one also deleted: both new trades kept, the deleted one gone, everywhere the same", same(t.pc, want) && same(t.phone, want) && same(t.account, want), t);
     const sl = JSON.parse((await (await rig.call("/me/settings", "member")).json()).settings["fm-sell"] || "[]").map((x) => x.i + " x" + x.q);
-    ok("conflict", "sell list: 2 more added on each device make 6, the one taken off stays off", same(sl, [A + " x6"]), sl);
+    // the same number on both sides can be one sale entered twice or two of them, so it isn't added up: it is noted
+    ok("conflict", "sell list: 2 more added on each device: 4 with a note that it may be 6, the one taken off stays off", same(sl, [A + " x4"]) && (await q.evaluate(() => (JSON.parse(localStorage.getItem("fm-sync-left")) || []).map((x) => x.k + " " + x.mine.i + " " + x.mine.q + " was " + x.mine.was).join())) === "fm-sell " + A + " 4 was 2", sl);
   },
-  // an older version of the page left open on the PC while the phone uses the new one
+  // an older version of the page left open on the PC while the phone uses the new one. It can't say what it started from,
+  // so its save doesn't change the account; what was logged in it arrives once that PC opens the new page
   async oldpage(cs) {
     if (!OLD) return console.log("     oldpage not run (no OLD_ROOT)");
     const rig = await newRig({}), pc = { who: "member" }, ph = { who: "member" }; await link(cs[3], rig, pc); await link(cs[1], rig, ph);
-    const p = await open(cs[3]), q = await open(cs[1]); await trade(q, A); await wait(PUSH + 1100); await trade(p, B); await wait(PUSH + 1100); const a1 = await acct(rig, "member", "fm-trades"); await reload(q); await wait(PUSH);
-    ok("oldpage", "an old page left open saves after the phone: both trades kept", same(await acct(rig, "member", "fm-trades"), [A, B]) && same(await kept(q, "fm-trades"), [A, B]), { afterOldPage: a1, phone: await kept(q, "fm-trades"), account: await acct(rig, "member", "fm-trades") });
+    const p = await open(cs[3]), q = await open(cs[1]); await trade(q, A); await wait(PUSH + 1100); await trade(p, B); await wait(PUSH + 1100);
+    ok("oldpage", "an old page left open saves after the phone: the phone's trade stays", same(await acct(rig, "member", "fm-trades"), [A]), await acct(rig, "member", "fm-trades"));
+    cs[3].useRoot(SITE); await reload(p); await wait(PUSH); await reload(q); await wait(PUSH);
+    ok("oldpage", "the PC opens the new page: both trades everywhere", same(await acct(rig, "member", "fm-trades"), [A, B]) && same(await kept(q, "fm-trades"), [A, B]) && same(await kept(p, "fm-trades"), [A, B]), { phone: await kept(q, "fm-trades"), pc: await kept(p, "fm-trades"), account: await acct(rig, "member", "fm-trades") });
   },
-  // a trade already wiped from the account by the old page, but still in the phone that logged it: the new page brings it back
+  // a trade wiped from the account by the old page and the old server, but still in the phone that logged it. From here
+  // it looks the same as one deleted on purpose, so it isn't put back by itself: it is kept in the phone, set aside
   async recovers(cs) {
     if (!OLD) return console.log("     recovers not run (no OLD_ROOT)");
-    const rig = await newRig({}), pc = { who: "member" }, ph = { who: "member" }; await link(cs[0], rig, pc); await link(cs[1], rig, ph); cs[0].useRoot(OLD); cs[1].useRoot(OLD);
+    const rig = await (await import(pathToFileURL(path.join(OLD, "tests/signedin/rig.mjs")).href)).makeRig({}), pc = { who: "member" }, ph = { who: "member" }; await link(cs[0], rig, pc); await link(cs[1], rig, ph); cs[0].useRoot(OLD); cs[1].useRoot(OLD);
     const p = await open(cs[0]), q = await open(cs[1]); await trade(q, A); await wait(PUSH + 1100); await trade(p, B); await wait(PUSH + 1100); const lost = await acct(rig, "member", "fm-trades");
-    await p.close(); cs[1].useRoot(SITE); await reload(q); await wait(PUSH); const now = await acct(rig, "member", "fm-trades");
-    ok("recovers", "after an old page saved over the phone's trade (account then: " + lost.join() + "), the phone opens the new page: the account has both", same(now, [A, B]) && same(await kept(q, "fm-trades"), [A, B]), { lost, now, phone: await kept(q, "fm-trades") });
+    await p.close(); cs[1].useRoot(SITE); await reload(q); await wait(PUSH); const left = await q.evaluate(() => (JSON.parse(localStorage.getItem("fm-sync-left")) || []).map((x) => x.mine && x.mine.i));
+    ok("recovers", "after an old page saved over the phone's trade (account then: " + lost.join() + "), the phone opens the new page: the wiped trade is still in the phone, set aside", same(lost, [B]) && (await kept(q, "fm-trades")).includes(B) && ((await kept(q, "fm-trades")).includes(A) || left.includes(A)), { lost, phone: await kept(q, "fm-trades"), left });
   },
   // two devices, a history far past the old limit
   async bighistory(cs) {
@@ -157,7 +162,7 @@ const CASES = {
   async failed(cs) {
     const rig = await newRig({}), st = { who: "member", mode: "500" }; await link(cs[0], rig, st); const p = await open(cs[0]); await trade(p, A); await wait(PUSH);
     const says = await p.evaluate(() => document.getElementById("m-acct").textContent + " / " + document.getElementById("signpill").title);
-    ok("failed", "the server failed the save: the page doesn't say saved", !/saved/i.test(says), says);
+    ok("failed", "the server failed the save: the page doesn't say saved", !/settings (are )?saved/i.test(says) && says.split(" / ").every((x) => /not saved/i.test(x)), says);
     st.mode = ""; await reload(p); await wait(PUSH); ok("failed", "and the trade reaches the account on the next visit", same(await acct(rig, "member", "fm-trades"), [A]), await acct(rig, "member", "fm-trades"));
   },
   // changed, and the page closed before the 2.5 s are up, while another device saved
