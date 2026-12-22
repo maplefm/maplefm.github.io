@@ -1,6 +1,7 @@
 // The accounts backup Worker (worker-backup/), offline, with made-up accounts. No network, no real key.
 // Run: node --experimental-sqlite tests/backup-worker.mjs            planted faults: add "faults"
-import { readFileSync, readdirSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os"; import { join } from "node:path"; import { pathToFileURL } from "node:url";
 import { fakeEnv, fill, A, trades, ODD } from "./backup-fake.mjs";
 import { tick } from "../worker-backup/src/index.js";
 import worker from "../worker-backup/src/index.js";
@@ -125,8 +126,14 @@ r = await rig(small); x = await r.go(); recs = await open(x); e = fakeEnv(r.cloc
 e = fakeEnv(r.clock); e.env.ACCOUNTS.refuse = () => true; ok("  a store that refuses everything stops it", (await throws(() => putBack(recs, e.env, { now: T0, apply: true }))) === "made-up refusal");
 
 // ---- things nobody has classified, and a store that suddenly shrinks
-r = await rig(small); await r.env.ACCOUNTS.put("newthing:" + A(1), "secret words"); r.env.INBOX_DB.sq.exec("CREATE TABLE newtable (a TEXT)"); x = await r.go(); recs = await openCopy(x, r.get(x.id), owner.key);
+r = await rig(small); await r.env.ACCOUNTS.put("newthing:" + A(1), "secret words"); r.env.INBOX_DB.sq.exec("CREATE TABLE newtable (a TEXT)"); x = await r.go(); recs = await open(x).catch(() => []);
 ok("a new kind of record: the copy says incomplete, and its name and value stay out", x.state === "incomplete" && x.skipped.unknown === 1 && x.skipped.unknown_table === 1 && !recs.some((y) => JSON.stringify(y).includes("secret words")) && !JSON.stringify(x).includes("newthing"), x.skipped);
+const later = mkdtempSync(join(tmpdir(), "later-")); cpSync(new URL("../worker-backup/src", import.meta.url), later, { recursive: true }); const kf = join(later, "kinds.js");
+writeFileSync(join(later, "package.json"), '{"type":"module"}'); writeFileSync(kf, readFileSync(kf, "utf8").replace('all("acct: ', 'all("newthing: tb:newer: acct: ').replace('all("settings settings_old ', 'all("newtable settings settings_old '));
+r = await rig(small); await r.env.ACCOUNTS.put("newthing:" + A(1), "kept words"); await r.env.ACCOUNTS.put("tb:newer:1", "kept too"); r.env.INBOX_DB.sq.exec("CREATE TABLE newtable (a TEXT); INSERT INTO newtable VALUES ('row')");
+x = await (await import(pathToFileURL(join(later, "index.js")).href)).tick(r.env, { pub: owner.pub, now: () => r.clock.t, log: () => {} }); rmSync(later, { recursive: true }); recs = []; const late1 = await throws(async () => { recs = await openCopy(x, r.get(x.id), owner.key); });
+ok("a page saved today opens a copy made later, with kinds of record it has never heard of", x.state === "ok" && !late1 && recs.some((y) => y.k === "newthing:" + A(1) && y.v === "kept words") && recs.some((y) => y.k === "tb:newer:1") && recs.some((y) => y.t === "newtable" && y.row && y.row.a === "row"), [x.state, x.why, late1]);
+ok("  and still refuses one whose counts don't add up", (await throws(() => openCopy({ ...x, kinds: { ...x.kinds, "newthing:": { ...x.kinds["newthing:"], n: 2 }, "acct:": { ...x.kinds["acct:"], n: x.kinds["acct:"].n - 1 } } }, r.get(x.id), owner.key))) === "count_differs");
 r = await rig(small); await r.go(); r.env.ACCOUNTS.m.forEach((v, k) => { if (k.startsWith("quests:")) r.env.ACCOUNTS.m.delete(k); }); r.clock.t += 6 * 3600; x = await r.go(); ok("a kind of record that vanished: marked for review, both copies kept", x.state === "review" && r.copies().length === 2, x.concerns);
 const first = r.copies()[0]; r.clock.t += 40 * 86400; x = await r.go(); ok("and while it is under review nothing old is deleted", x.state === "review" && r.copies().includes(first) && r.env.DATA.deletes === 0, x.concerns);
 await r.env.DATA.put("accounts-backup/accept/" + x.id, ""); r.clock.t += 6 * 3600; x = await r.go(); ok("once a person accepts it, it is the new normal", x.state === "ok", x.concerns);

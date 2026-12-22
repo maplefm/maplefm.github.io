@@ -38,6 +38,13 @@ def verdict(files, now):
     return True, "newest account backup %d hours old, stored copies re-read" % hours
 
 
+def last_good(files):
+    """When the newest copy that went well was made. Without one, when the backup first left any mark. None: never."""
+    good = [k[len(ST):-len(".ok")] for k in files if k.startswith(ST) and k.endswith(".ok")]
+    if good: return calendar.timegm(time.strptime(max(good)[:16], "%Y%m%dT%H%M%SZ"))
+    return min([when(f["at"]) for k, f in files.items() if k.startswith(ST) and ".failed-" in k], default=None)
+
+
 def fetch():
     r = urllib.request.Request(LIST, headers={"Authorization": "Bearer " + os.environ.get("INBOX_PULL_KEY", ""), "User-Agent": "clubfm-watchdog"})
     with urllib.request.urlopen(r, timeout=60) as x: return json.loads(x.read())["files"]
@@ -46,12 +53,13 @@ def fetch():
 def main(out, fetch=fetch, sleep=time.sleep):
     if os.environ.get("ACCOUNTS_BACKUP_ON") != "1":
         print("the accounts backup is not switched on"); return
+    good = None
     for i in range(3):
-        try: ok, detail = verdict(fetch(), time.time()); break
+        try: files = fetch(); ok, detail = verdict(files, time.time()); good = last_good(files); break
         except Exception as e:                        # the error's kind only: its text could hold an address
             ok, detail = False, "the list of account backups could not be read (%s)" % type(e).__name__
             if i < 2: sleep(20)
-    json.dump({"ok": ok, "detail": detail, "at": int(time.time())}, open(out, "w")); print(("ok: " if ok else "PROBLEM: ") + detail)
+    json.dump({"ok": ok, "detail": detail, "at": int(time.time()), "good": good}, open(out, "w")); print(("ok: " if ok else "PROBLEM: ") + detail)
 
 
 if __name__ == "__main__": main(sys.argv[1])

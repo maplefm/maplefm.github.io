@@ -91,6 +91,14 @@ def ledger_vs_backup(gh, last=None):
     return False, f"{what} (scan vault run of {when}; counts in that run's annotation)"
 
 
+def backup_reminder(path="/tmp/accounts_backup.json", now=None):
+    """A second line while the backup stays broken: its name changes once a day. The server sends a message only for a name
+    that wasn't failing before, so one message a night ago would otherwise be the last word on it."""
+    try: r = json.load(open(path)); days = int(((now or NOW) - r["good"]) // 86400)
+    except Exception: return None
+    return f"Accounts backup, day {days + 1}" if not r.get("ok") and days >= 1 else None
+
+
 def accounts_backup(path="/tmp/accounts_backup.json", on=None, now=None):
     """The accounts backup, as tools/backupwatch.py found it a moment ago. None while it is switched off. Switched on, a
     missing or old result is a failure: silence is never read as fine."""
@@ -432,6 +440,7 @@ if TOKEN:
 # 4c2. The accounts backup (Dec 22 2026): its own small step lists the backup's file names with the pump's key
 _ab = accounts_backup()
 if _ab: check("Accounts backup", *_ab)
+if _ab and not _ab[0] and backup_reminder(): check(backup_reminder(), False, "still no good account backup. What to do: worker-backup/RECOVERY.md, part A")
 
 # 4c3. The private archive and its token (Dec 22 2026): price updates stop without them
 try: _read = json.load(open(OUT)).get("archive_read")

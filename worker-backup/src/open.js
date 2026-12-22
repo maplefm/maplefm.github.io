@@ -3,7 +3,7 @@
 // Nothing leaves a copy until every part of it has been checked. Putting back is a dry run unless told otherwise, skips
 // records whose own expiry has passed, removes nothing the copy doesn't have, and writes over something only after what
 // was there has been kept.
-import { keyKind, tableKind } from "./kinds.js";
+import { keyKind, matchKind } from "./kinds.js";
 import { unlock, openPart, sealPart, lockTo, fingerprint, sha256 } from "./seal.js";
 import { FORMAT, VERSION, idTime, makeId, exact, stored } from "./copy.js";
 const td = new TextDecoder(), te = new TextEncoder();
@@ -33,7 +33,8 @@ export async function leftOut(m, recoveryKey) {
 // get(name) -> Uint8Array of that part, or null
 export async function openCopy(m, get, recoveryKey) {
   checkManifest(m);
-  const k = await unlock(recoveryKey, m.id, m.locks), out = [], kinds = {}, seen = new Set();
+  // The kinds are the ones this copy names itself, not today's list: a page saved years ago has to open tomorrow's copy.
+  const k = await unlock(recoveryKey, m.id, m.locks), out = [], kinds = {}, seen = new Set(), names = Object.keys(m.kinds).filter((x) => !x.startsWith("d1."));
   for (const p of m.parts) {
     const b = await get(p.name); if (!b) bad("part_missing");
     if (b.length !== p.bytes || (await sha256(b)) !== p.sha256) bad("part_damaged");
@@ -41,8 +42,8 @@ export async function openCopy(m, get, recoveryKey) {
     const lines = td.decode(plain).split("\n"); if (lines.pop() !== "" || lines.length !== p.records) bad("part_damaged");
     for (const l of lines) {
       const r = JSON.parse(l); let kind;
-      if (r.k != null) { const [name, what] = keyKind(r.k); if (what !== "copy" || typeof r.v !== "string" || (r.enc !== undefined && r.enc !== "base64") || seen.has(r.k)) bad("record_damaged"); seen.add(r.k); kind = name; }
-      else { if (tableKind(r.t) !== "copy" || (!r.sql && !r.row)) bad("record_damaged"); kind = r.sql ? "d1.schema" : "d1." + r.t; }
+      if (r.k != null) { const name = matchKind(r.k, names); if (!name || keyKind(r.k)[1] === "code" || typeof r.v !== "string" || (r.enc !== undefined && r.enc !== "base64") || seen.has(r.k)) bad("record_damaged"); seen.add(r.k); kind = name; }
+      else { if (typeof r.t !== "string" || (!r.sql && !r.row)) bad("record_damaged"); kind = r.sql ? "d1.schema" : "d1." + r.t; }
       kinds[kind] = (kinds[kind] || 0) + 1; out.push(r);
     }
   }

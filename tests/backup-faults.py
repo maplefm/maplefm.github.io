@@ -19,6 +19,8 @@ F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts
      ("late accounts missed", "copy.js", "await read(late, second);", ""),
      ("only the first page of rows read", "copy.js", "if (rows.length < step) break;", "break;"),
      ("lapsed records put back", "open.js", "if (r.exp && r.exp <= now + 300) { rep.lapsed++; continue; }", ""),
+     ("an old page refuses a copy with newer kinds", "open.js", "const name = matchKind(r.k, names);", 'const [name] = keyKind(r.k);'),
+     ("counts by kind not compared", "open.js", "kinds[x] !== (m.kinds[x] || {}).n", "false"),
      ("dry run writes", "open.js", "if (!apply) return rep;", ""),
      ("restore ignores a damaged part", "open.js", "if (b.length !== p.bytes || (await sha256(b)) !== p.sha256) bad(\"part_damaged\");", ""),
      ("restored list keeps its old save time", "open.js", "j.updated = fresh;", ""),

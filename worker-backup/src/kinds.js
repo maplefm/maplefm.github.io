@@ -26,10 +26,12 @@ export const TABLES = new Map([
   // scanner posts and refused rows have their own backup (tools/scanvault.py); signin and hits are visit counts
   ...all("posts heldrows heldstat rejlog scanhr hits signin speed ownerfeed", "made"),
 ]);
-const PREFIXES = [...KEYS.keys()].sort((a, b) => b.length - a.length);
+// The longest of these names that fits. A name without ":" has to match whole: "stats" must not swallow a new "statsheet:"
+const byLength = (names) => [...names].sort((a, b) => b.length - a.length), PREFIXES = byLength(KEYS.keys());
+const fits = (name, x) => (x.endsWith(":") ? name.startsWith(x) : name === x || name.startsWith(x + ":") || name.startsWith(x + "_"));
+export const matchKind = (name, names) => byLength(names).find((x) => fits(name, x));
 export function keyKind(name) {
-  // a name without ":" has to match whole: "stats" must not swallow a new "statsheet:"
-  const p = PREFIXES.find((x) => (x.endsWith(":") ? name.startsWith(x) : name === x || name.startsWith(x + ":") || name.startsWith(x + "_")));
+  const p = PREFIXES.find((x) => fits(name, x));
   return p ? [p, KEYS.get(p)] : ["?", "unknown"];
 }
 export const tableKind = (name) => (/^(sqlite_|_cf_|d1_)/.test(name) ? "made" : TABLES.get(name) || "unknown");
