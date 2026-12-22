@@ -19,9 +19,13 @@ F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts
      ("late accounts missed", "copy.js", "await read(late, second);", ""),
      ("only the first page of rows read", "copy.js", "if (rows.length < step) break;", "break;"),
      ("lapsed records put back", "open.js", "if (r.exp && r.exp <= now + 300) { rep.lapsed++; continue; }", ""),
-     ("dry run writes", "open.js", "if (!apply) { rep.would++; continue; }\n      await target", "await target"),
+     ("dry run writes", "open.js", "if (!apply) return rep;", ""),
      ("restore ignores a damaged part", "open.js", "if (b.length !== p.bytes || (await sha256(b)) !== p.sha256) bad(\"part_damaged\");", ""),
      ("restored list keeps its old save time", "open.js", "j.updated = fresh;", ""),
+     ("a restore writes over newer saves without keeping them", "open.js", 'if (over.length) { if (!keep) bad("nothing_kept"); await keep(over); }', ""),
+     ("newer saves are kept only after the writing", "open.js", 'if (!keep) bad("nothing_kept"); await keep(over); }', 'if (!keep) bad("nothing_kept"); setTimeout(() => keep(over), 0); }'),
+     ("a save during a restore is written over", "open.js", "{ rep.moved++; continue; }", "{ rep.moved++; }"),
+     ("only the main key of a table is looked at", "open.js", "if (c.length && c.every(Boolean)) sets.push(c);", ""),
      ("an empty store counts as a copy", "copy.js", 'if (!seen.size) throw new Stop("empty_store");', "")]
 def one(f):
     name, file, a, b = f; d = tempfile.mkdtemp()

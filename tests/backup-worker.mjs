@@ -4,8 +4,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fakeEnv, fill, A, trades } from "./backup-fake.mjs";
 import { tick } from "../worker-backup/src/index.js";
 import worker from "../worker-backup/src/index.js";
-import { makeRecoveryKey, unlock } from "../worker-backup/src/seal.js";
-import { openCopy, testKey, putBack, oneAccount } from "../worker-backup/src/open.js";
+import { makeRecoveryKey, unlock, pubOf } from "../worker-backup/src/seal.js";
+import { openCopy, testKey, putBack, oneAccount, sealKept } from "../worker-backup/src/open.js";
 import { toDelete, makeId, idTime, V1, STATUS } from "../worker-backup/src/copy.js";
 import { keyKind, tableKind } from "../worker-backup/src/kinds.js";
 let bad = 0, n = 0; const ok = (what, x, seen) => { n++; if (!x) { bad++; console.log("FAIL " + what + (seen === undefined ? "" : "  saw: " + JSON.stringify(seen).slice(0, 300))); } else console.log("ok   " + what); };
@@ -50,8 +50,22 @@ e.writes.kv = e.writes.db = 0; rep = await putBack(recs, e.env, { now: T0, apply
 await e.env.ACCOUNTS.put("acct:" + A(999), "{}"); await putBack(recs, e.env, { now: T0, apply: true }); ok("a record the copy doesn't have is left alone", e.env.ACCOUNTS.m.has("acct:" + A(999)));
 await e.env.ACCOUNTS.delete("kofi-tx:x1"); rep = await putBack(recs, e.env, { now: T0 + 91 * 86400, apply: true }); ok("a record that has lapsed since stays gone", !e.env.ACCOUNTS.m.has("kofi-tx:x1") && rep.lapsed === 1, rep.lapsed);
 const one = oneAccount(recs, A(6)); ok("one player's things can be taken out alone", one.mine.some((x) => x.k === "settings:" + A(6)) && one.mine.some((x) => x.t === "claims") && one.mine.filter((x) => x.t === "paylog").length === 3 && one.linked.some((x) => x.k === "watcher:hid6") && !one.mine.some((x) => (x.k || "").includes(A(5))), one.mine.map((x) => x.k || x.t));
-await e.env.ACCOUNTS.put("settings:" + A(6), JSON.stringify({ settings: {}, updated: T0 + 50, v: T0 + 50 })); await putBack(one.mine, e.env, { now: T0 + 100, apply: true, fresh: T0 + 100 });
+// the player has saved since the copy: a new trade, in both places, and one record more in the older-versions table's own slot
+const newer = { "fm-trades": trades(1, "since-the-copy") }, kv6 = JSON.stringify({ settings: newer, updated: T0 + 50, v: T0 + 50 }), q = (sql, ...a) => e.env.INBOX_DB.sq.prepare(sql).all(...a).map((x) => ({ ...x }));
+await e.env.ACCOUNTS.put("settings:" + A(6), kv6); e.env.INBOX_DB.sq.prepare("UPDATE settings SET body = ?, updated = ? WHERE id = ?").run(JSON.stringify(newer), T0 + 50, A(6)); const was6 = q("SELECT * FROM settings WHERE id = ?", A(6));
+e.writes.kv = e.writes.db = 0; const dry = await putBack(one.mine, e.env, { now: T0 + 100, fresh: T0 + 100 }); ok("the dry run says how many newer records a restore would replace", dry.over === 2 && e.writes.kv + e.writes.db === 0, dry);
+ok("with nowhere to keep them, a restore over newer records stops before the first write", (await throws(() => putBack(one.mine, e.env, { now: T0 + 100, apply: true, fresh: T0 + 100 }))) === "nothing_kept" && e.writes.kv + e.writes.db === 0, e.writes);
+ok("so it does when keeping them fails", (await throws(() => putBack(one.mine, e.env, { now: T0 + 100, apply: true, fresh: T0 + 100, keep: async () => { throw new Error("bucket down"); } }))) === "bucket down" && e.writes.kv + e.writes.db === 0, e.writes);
+let held = null, early = -1; rep = await putBack(one.mine, e.env, { now: T0 + 100, apply: true, fresh: T0 + 100, keep: async (old) => { early = e.writes.kv + e.writes.db; held = await sealKept(old, await pubOf(owner.key), T0 + 100); } });
+const keptFiles = new Map(held.files), prior = await openCopy(JSON.parse(new TextDecoder().decode(keptFiles.get("manifest.json"))), async (n) => keptFiles.get(n), owner.key);
+ok("the newer save is kept, sealed, before anything is written over it", early === 0 && prior.length === 2 && prior.some((x) => x.k === "settings:" + A(6) && x.v === kv6) && prior.some((x) => x.t === "settings" && JSON.stringify(x.row) === JSON.stringify(was6[0])), prior.length);
+ok("and the kept file names nobody", !/90000000000000\d{4}|since-the-copy/.test([...keptFiles].map(([n, b]) => n + new TextDecoder("latin1").decode(b)).join()));
 const s6 = JSON.parse(e.env.ACCOUNTS.m.get("settings:" + A(6)).v); ok("a player's list goes back as the newest save, in both places", s6.updated === T0 + 100 && JSON.parse(s6.settings["fm-trades"]).length === 6 && e.env.INBOX_DB.sq.prepare("SELECT updated u FROM settings WHERE id = ?").get(A(6)).u === T0 + 100, s6.updated);
+await putBack(oneAccount(prior, A(6)).mine, e.env, { now: T0 + 200, apply: true, keep: async () => {} }); ok("what was kept can be put back: the restore is undone", e.env.ACCOUNTS.m.get("settings:" + A(6)).v === kv6 && JSON.stringify(q("SELECT * FROM settings WHERE id = ?", A(6))) === JSON.stringify(was6));
+const kv7 = JSON.stringify({ settings: newer, updated: T0 + 260, v: T0 + 260 }); rep = await putBack(one.mine, e.env, { now: T0 + 250, apply: true, fresh: T0 + 250, keep: async () => { await e.env.ACCOUNTS.put("settings:" + A(6), kv7); } });
+ok("a save that lands while a restore is running is left alone and counted", e.env.ACCOUNTS.m.get("settings:" + A(6)).v === kv7 && rep.moved === 1, rep);
+{ const z = fakeEnv(r.clock); z.env.INBOX_DB.sq.exec("CREATE TABLE market_listings (id TEXT PRIMARY KEY, slot TEXT UNIQUE, price INTEGER); INSERT INTO market_listings VALUES ('new', 's1', 7)"); let got = []; await putBack([{ t: "market_listings", row: { id: "old", slot: "s1", price: 5 } }], z.env, { now: T0, apply: true, keep: async (x) => { got = x; } });
+  ok("a row that would go because it shares another unique column is kept too", got.length === 1 && got[0].row.id === "new", got); }
 
 // ---- the timetable
 r.clock.t += 3600; let x = await r.go(); ok("an hour later: no new copy, the stored one is re-read", x.state === "checked" && x.bad === 0 && r.copies().length === 1 && r.marks().includes("checked"), x);

@@ -26,6 +26,7 @@ async function openPrivate(s) {
   const key = await S.importKey("jwk", { kty: "EC", crv: "P-256", d: b64(u.slice(0, 32)), x: b64(u.slice(33, 65)), y: b64(u.slice(65, 97)), ext: false }, EC, false, ["deriveBits"]).catch(() => { throw new Error("bad_recovery_key"); });
   return { key, pub: "CFMPUB1-" + b64(pub) };
 }
+export const pubOf = async (recoveryKey) => (await openPrivate(recoveryKey)).pub;
 async function lockKey(priv, pubRaw, salt, id) {
   const bits = await S.deriveBits({ name: "ECDH", public: await S.importKey("raw", pubRaw, EC, false, []) }, priv, 256);
   return S.deriveKey({ name: "HKDF", hash: "SHA-256", salt, info: te.encode("clubfm-accounts-backup-v1|" + id) }, await S.importKey("raw", bits, "HKDF", false, ["deriveKey"]), { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);

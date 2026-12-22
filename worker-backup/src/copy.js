@@ -2,6 +2,7 @@
 //   accounts-backup/v1/<id>/part-0001 ...     sealed records, never written over (create-only)
 //   accounts-backup/v1/<id>/manifest.json     written last. Without it the copy never happened. Counts only, no names.
 //   accounts-backup/status/...                empty marker files whose NAMES say how it went: the watchdog reads only names
+//   accounts-backup/before/<id>/...           what a restore wrote over (tools/recover.mjs puts it there, never this Worker)
 // The prefix is outside archive/ and public/, the only two the site server's /store routes read or write, so the job key
 // kept in GitHub can list these files' names but can neither open nor replace one.
 //
@@ -9,7 +10,7 @@
 // Ids start with the UTC time and never repeat, so there is no "latest" pointer that an older run could move back.
 import { keyKind, tableKind, CORE } from "./kinds.js";
 import { sealPart, openPart, lockTo, sha256, fingerprint } from "./seal.js";
-export const ROOT = "accounts-backup/", V1 = ROOT + "v1/", STATUS = ROOT + "status/", ACCEPT = ROOT + "accept/";
+export const ROOT = "accounts-backup/", V1 = ROOT + "v1/", STATUS = ROOT + "status/", ACCEPT = ROOT + "accept/", BEFORE = ROOT + "before/";
 export const FORMAT = "clubfm-accounts-backup", VERSION = 1, HOUR = 3600, DAY = 86400;
 const PART = 6e6;              // characters of records per part, so a run never holds much of the store in memory
 const OLD_ROWS = 26 * HOUR;    // settings_old: earlier versions of players' lists. Each copy takes the ones made in the last 26 hours, and copies are 6 hours apart, so every one is in several

@@ -16,6 +16,7 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 <p>This page works on this computer only. It can't send anything anywhere.</p>
 <section><h2>1. Make the recovery key</h2>
 <p>The recovery key is the only thing that can open the account backups. Nobody else has it, and it can't be made again. Keep it in two places, such as your password manager and a printed page.</p>
+<p>Copying puts the key on the clipboard. If this computer keeps a clipboard history or shares it with other devices, turn that off first (Windows: Settings, System, Clipboard), or print the key instead.</p>
 <button class="main" id="make">Make my recovery key</button>
 <div id="made" hidden>
 <label for="key">Recovery key (secret, never send it to anyone, Claude included)</label><textarea id="key" rows="4" readonly spellcheck="false"></textarea>

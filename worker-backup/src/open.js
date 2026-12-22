@@ -1,10 +1,12 @@
-// Opening a copy and putting it back (Dec 22 2026). Used by recovery.html, tools/recover.mjs and the rehearsal.
-// Nothing leaves a copy until every part of it has been checked. Putting back never deletes anything, is a dry run unless
-// told otherwise, and skips records whose own expiry has passed.
+// Opening a copy and putting it back (Dec 22 2026). Used by the recovery page, tools/recover.mjs and the rehearsal. The
+// backup Worker never imports this file: it is the only one here that can write to the accounts store or the database.
+// Nothing leaves a copy until every part of it has been checked. Putting back is a dry run unless told otherwise, skips
+// records whose own expiry has passed, removes nothing the copy doesn't have, and writes over something only after what
+// was there has been kept.
 import { keyKind, tableKind } from "./kinds.js";
-import { unlock, openPart, sha256 } from "./seal.js";
-import { FORMAT, VERSION, idTime } from "./copy.js";
-const td = new TextDecoder();
+import { unlock, openPart, sealPart, lockTo, fingerprint, sha256 } from "./seal.js";
+import { FORMAT, VERSION, idTime, makeId } from "./copy.js";
+const td = new TextDecoder(), te = new TextEncoder();
 const bad = (why) => { throw new Error(why); };
 
 export function checkManifest(m) {
@@ -56,37 +58,79 @@ export function oneAccount(records, id) {
 }
 
 const ident = (s) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(s) ? '"' + s + '"' : bad("record_damaged"));
+// What writing this record would replace, in the copy's own form. A database row is replaced when it shares any unique key.
+async function current(r, target, keys) {
+  if (r.k != null) {
+    const c = await target.ACCOUNTS.getWithMetadata(r.k, { type: "text" }); if (c.value == null) return [];
+    const l = r.exp ? (await target.ACCOUNTS.list({ prefix: r.k, limit: 1 })).keys.find((x) => x.name === r.k) : null;
+    return [{ k: r.k, v: c.value, ...(l && l.expiration ? { exp: l.expiration } : {}), ...(c.metadata != null ? { meta: c.metadata } : {}) }];
+  }
+  const db = target.INBOX_DB, t = ident(r.t), out = new Map();
+  if (!keys.has(r.t)) {
+    const cols = (await db.prepare(`PRAGMA table_info(${t})`).all()).results.filter((c) => c.pk).map((c) => c.name), sets = cols.length ? [cols] : [];
+    for (const x of (await db.prepare(`PRAGMA index_list(${t})`).all()).results.filter((x) => x.unique)) { const c = (await db.prepare(`PRAGMA index_info(${ident(x.name)})`).all()).results.map((y) => y.name); if (c.length && c.every(Boolean)) sets.push(c); }
+    keys.set(r.t, sets);
+  }
+  for (const set of keys.get(r.t)) {
+    if (set.some((c) => r.row[c] == null)) continue;
+    for (const row of (await db.prepare(`SELECT * FROM ${t} WHERE ${set.map((c) => ident(c) + " = ?").join(" AND ")}`).bind(...set.map((c) => r.row[c])).all()).results) out.set(JSON.stringify(row), { t: r.t, row });
+  }
+  return [...out.values()];
+}
 // Compares a copy with a target and, with apply, writes what is missing or different. target = { ACCOUNTS, INBOX_DB }.
 // fresh: a time. Saved settings go back with that save time, so every device takes them as the newest instead of
 // putting its own older copy over them.
-export async function putBack(records, target, { apply = false, now = Math.floor(Date.now() / 1000), fresh = 0 } = {}) {
-  const rep = { looked: 0, same: 0, wrote: 0, would: 0, lapsed: 0 }, db = target.INBOX_DB;
+// keep(records): called once, before the first write, with everything that would be written over (a player may have saved
+// since the copy). It must store them or throw. Without it nothing is written over. A record that changes again after
+// that is left alone and counted as moved.
+export async function putBack(records, target, { apply = false, now = Math.floor(Date.now() / 1000), fresh = 0, keep = null } = {}) {
+  const rep = { looked: 0, same: 0, wrote: 0, would: 0, over: 0, moved: 0, lapsed: 0 }, db = target.INBOX_DB, make = [], todo = [], keys = new Map(), count = {};
   const have = new Set((await db.prepare("SELECT name FROM sqlite_master").all()).results.map((x) => x.name));
   for (const r of records.filter((x) => x.sql).sort((a, b) => /^CREATE (UNIQUE )?INDEX/i.test(a.sql) - /^CREATE (UNIQUE )?INDEX/i.test(b.sql))) {
     const name = (/^CREATE (?:UNIQUE )?(?:TABLE|INDEX) (?:IF NOT EXISTS )?["`\[]?([A-Za-z0-9_]+)/i.exec(r.sql) || [])[1] || bad("record_damaged");
-    rep.looked++; if (have.has(name)) rep.same++; else if (!apply) rep.would++; else { await db.prepare(r.sql).run(); have.add(name); rep.wrote++; }
+    rep.looked++; if (have.has(name)) rep.same++; else make.push(r.sql);
   }
-  const pk = {};
-  for (const r of records) {
-    if (r.sql) continue; rep.looked++;
+  for (const r0 of records) {
+    if (r0.sql) continue; rep.looked++; let r = r0;
     if (r.k != null) {
       if (r.exp && r.exp <= now + 300) { rep.lapsed++; continue; }
-      let v = r.v; if (fresh && r.k.startsWith("settings:")) { const j = JSON.parse(v); if (j && "updated" in j) { j.updated = fresh; if ("v" in j) j.v = fresh; v = JSON.stringify(j); } }
-      const cur = await target.ACCOUNTS.getWithMetadata(r.k, { type: "text" });
-      if (cur.value === v && JSON.stringify(cur.metadata ?? null) === JSON.stringify(r.meta ?? null)) { rep.same++; continue; }
-      if (!apply) { rep.would++; continue; }
-      await target.ACCOUNTS.put(r.k, v, { ...(r.exp ? { expiration: r.exp } : {}), ...(r.meta != null ? { metadata: r.meta } : {}) }); rep.wrote++;
+      if (fresh && r.k.startsWith("settings:")) { const j = JSON.parse(r.v); if (j && "updated" in j) { j.updated = fresh; if ("v" in j) j.v = fresh; r = { ...r, v: JSON.stringify(j) }; } }
+      const old = await current(r, target, keys);
+      if (old.length && old[0].v === r.v && JSON.stringify(old[0].meta ?? null) === JSON.stringify(r.meta ?? null)) { rep.same++; continue; }
+      todo.push({ r, old });
     } else {
-      const row = fresh && r.t === "settings" ? { ...r.row, updated: fresh, ...("mirrored" in r.row ? { mirrored: fresh } : {}) } : r.row, cols = Object.keys(row), t = ident(r.t), is = cols.map((c) => ident(c) + " IS ?").join(" AND ");
-      const exists = have.has(r.t);
-      if (exists && (await db.prepare(`SELECT 1 AS x FROM ${t} WHERE ${is} LIMIT 1`).bind(...cols.map((c) => row[c])).first())) {
-        // a table without a key of its own (the pay log) can hold two equal rows: count them
-        const n = (await db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${is}`).bind(...cols.map((c) => row[c])).first()).n, key = r.t + JSON.stringify(row);
-        pk[key] = (pk[key] || 0) + 1; if (pk[key] <= n) { rep.same++; continue; }
-      } else pk[r.t + JSON.stringify(row)] = 1;
-      if (!apply) { rep.would++; continue; }
-      await db.prepare(`INSERT OR REPLACE INTO ${t} (${cols.map(ident).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).bind(...cols.map((c) => row[c])).run(); rep.wrote++;
+      if (fresh && r.t === "settings") r = { ...r, row: { ...r.row, updated: fresh, ...("mirrored" in r.row ? { mirrored: fresh } : {}) } };
+      const cols = Object.keys(r.row), is = cols.map((c) => ident(c) + " IS ?").join(" AND "), t = ident(r.t);
+      if (!have.has(r.t)) { todo.push({ r, old: [] }); continue; }
+      // a table without a key of its own (the pay log) can hold two equal rows: count them
+      const n = (await db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${is}`).bind(...cols.map((c) => r.row[c])).first()).n, key = r.t + JSON.stringify(r.row);
+      count[key] = (count[key] || 0) + 1; if (count[key] <= n) { rep.same++; continue; }
+      todo.push({ r, old: await current(r, target, keys) });
     }
   }
+  const over = [...new Map(todo.flatMap((x) => x.old).map((x) => [JSON.stringify(x), x])).values()];
+  rep.would = make.length + todo.length; rep.over = over.length; if (!apply) return rep;
+  if (over.length) { if (!keep) bad("nothing_kept"); await keep(over); }
+  for (const q of make) { await db.prepare(q).run(); rep.wrote++; }
+  for (const { r, old } of todo) {
+    if (JSON.stringify(await current(r, target, keys)) !== JSON.stringify(old)) { rep.moved++; continue; }
+    if (r.k != null) await target.ACCOUNTS.put(r.k, r.v, { ...(r.exp ? { expiration: r.exp } : {}), ...(r.meta != null ? { metadata: r.meta } : {}) });
+    else { const cols = Object.keys(r.row); await db.prepare(`INSERT OR REPLACE INTO ${ident(r.t)} (${cols.map(ident).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).bind(...cols.map((c) => r.row[c])).run(); }
+    rep.wrote++;
+  }
   return rep;
+}
+// What a restore is about to write over, sealed like any copy, so the same key and the same command open it and put it
+// back. Returns [name, bytes] pairs, the manifest last.
+export async function sealKept(records, pub, now = Math.floor(Date.now() / 1000)) {
+  const id = makeId(now), k = crypto.getRandomValues(new Uint8Array(32)), files = [], parts = [], kinds = {};
+  for (let i = 0; i < records.length;) {
+    const lines = []; for (let size = 0; i < records.length && (!lines.length || size < 6e6); i++) { const l = JSON.stringify(records[i]) + "\n"; lines.push(l); size += l.length; const r = records[i], kind = r.k != null ? keyKind(r.k)[0] : "d1." + r.t, c = kinds[kind] || (kinds[kind] = { n: 0, size: 0 }); c.n++; c.size += l.length; }
+    const name = "part-" + String(parts.length + 1).padStart(4, "0"), plain = te.encode(lines.join("")), blob = await sealPart(k, id, name, plain);
+    parts.push({ name, records: lines.length, bytes: blob.length, sha256: await sha256(blob), plain: await sha256(plain) }); files.push([name, blob]);
+  }
+  const test = await sealPart(k, id, "test", te.encode("Club FM recovery test " + id));
+  const man = { format: FORMAT, version: VERSION, id, started: now, finished: now, records: records.length, parts, kinds, skipped: {}, locks: [await lockTo(pub, id, k)], key: await fingerprint(pub), test: btoa(String.fromCharCode(...test)), previous: null, concerns: [], state: "ok", why: "before a restore" };
+  files.push(["manifest.json", te.encode(JSON.stringify(man, null, 1))]);
+  return { id, man, files };
 }
