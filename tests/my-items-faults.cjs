@@ -2,14 +2,15 @@
 // the whole check runs, and it must fail on a named check. A crash, or a fault that no longer fits the code, is not a catch.
 //   FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/my-items-faults.cjs [numbers]
 const J = "/my-items.js", C = "/my-items.css", B = "/board.min.js";
+const M = "my-items-money.cjs";   // these are looked for by the checks on costs, sales and Undo
 exports.FAULTS = [
   { n: "10 or more becomes 1", from: 'P.q = +m[1].replace(/,/g, "");', to: 'P.q = +m[1].replace(/,/g, "") > 9 ? 1 : +m[1];' },
   { n: "an unknown cost is saved as 0", from: "p: o.p == null ? null : o.p, t: o.t", to: "p: o.p || 0, t: o.t" },
-  { n: "an unknown cost counts as 0 in the profit shown", from: "s + (l.p == null ? 0 : (ask", to: "s + ((ask" },
+  { n: "an unknown cost counts as 0 in the profit shown", from: 's + (f[0].p == null ? 0 : (ask * (1 - fee) - f[0].p) * f[1])', to: 's + (ask * (1 - fee) - (f[0].p || 0)) * f[1]' },
   { n: "an item without a price is hidden from the count", from: "if (g.v == null) { t.un++;", to: "if (g.v == null) { t.un += 0;" },
   { n: "the total leaves out listed items", from: "G.hold.concat(G.list).forEach(function (g) {\n      if", to: "G.hold.forEach(function (g) {\n      if" },
-  { n: "Undo does nothing", from: "H.save(out); hideToast(); render(); say(kept", to: "hideToast(); render(); say(kept" },
-  { n: "Undo takes back what another tab did", from: "return out.push(t); if (d[2] !== JSON.stringify(t)) { kept++; return out.push(t); }", to: "return; if (d[2] !== JSON.stringify(t)) { kept++; return out.push(t); }" },
+  { n: "Undo does nothing", from: 'var U = lastUndo(); if (!U) return;', to: 'var U = lastUndo(); hideToast(); return;' },
+  { n: "Undo takes back what another tab did", from: "if (!d) return out.push(t);", to: "if (!d) return;" },
   { n: "listing some loses the rest", from: "t.q -= k; var c =", to: "t.q = 0; var c =" },
   { n: "a listed part loses its cost", from: "c.q = k; c.ask = ask;", to: "c.q = k; c.p = null; c.ask = ask;" },
   { n: "removing also removes the sale's purchase", from: "if (!sold) return false; t.q = sold;", to: "return false; t.q = sold;" },
@@ -23,14 +24,14 @@ exports.FAULTS = [
   { n: "a second 11 sets replaces the first", from: 'if (o.ask) t.ask = o.ask; L.push(t); return L;', to: 'if (o.ask) t.ask = o.ask; L = L.filter(function (z) { return z.i !== t.i; }); L.push(t); return L;' },
   { n: "the message says the number added as the number held", from: 'num(had + o.q) + " now"', to: 'num(o.q) + " now"' },
   { n: "what was sold is shown as a price fall", from: "o.di += (q1 - q0) * (q1 > q0 ? p1 : p0); if (q1 < q0)", to: "if (q1 > q0) o.di += (q1 - q0) * p1; else o.dp += (q1 - q0) * p0; if (q1 < q0)" },
-  { n: "the graph keeps what was undone", from: "var s = step(W.prev || {}, now), R = Math.round;", to: "var s = step(W.prev || {}, now), R = Math.round; if (e[3] > s.di) s.di = e[3];" },
+  { test: M, n: "the graph counts today only from the last change", from: 'point(today, v, step(W.prev || {}, now), y ? y[1] : null); W.last = now;', to: 'point(today, v, step(W.last || W.prev || {}, now), y ? y[1] : null); W.last = now;' },
   { n: "unknown costs count as profit on what is unsold", from: "if (l.p == null) return; t.known += l.q;", to: "t.known += l.q;" },
   { n: "a price above other shops isn't said", from: "var b = ask ? p.low.filter(function (z) { return z.u < ask; }).length : 0, d", to: "var b = 0, d" },
   { n: "scanning is offered before it is ready", from: '<button type="submit" class="btn pri">Add</button>', to: '<button type="submit" class="btn pri">Add</button><button type="button" class="btn">Scan inventory</button>' },
   { n: "the hidden graph comes back by itself", from: 'H.put("fm-items-graph", ST.graph);', to: "" },
   { n: "an unclear name takes the first hit", from: "return all.length === 1 && all[0].n === f.n ? f.n : null;", to: "return f.n;" },
   { n: "200 stars are added without asking", from: 'return star && q >= 100 && !P.sets ? "Is "', to: 'return false ? "Is "' },
-  { n: "the graph ends on another number", from: "e[1] = R(v);", to: "e[1] = R(v * 0.9);" },
+  { n: "the graph ends on another number", from: 'e = [day, R(v), 0,', to: 'e = [day, R(v * 1.1), 0,' },
   { n: "added items are shown as price changes", from: "o.dp += m * (p1 - p0); o.di += (q1 - q0) * (q1 > q0 ? p1 : p0);", to: "o.dp += m * (p1 - p0) + (q1 > q0 ? (q1 - q0) * p1 : 0);" },
   { n: "Profit no longer says before fees", from: '"% fee" : "before fees"; }', to: '"% fee" : ""; }' },
   { n: "an overruled removal is never asked about", from: "e && (e.mine || e.theirs) &&", to: "e && e.mine &&" },
@@ -66,7 +67,7 @@ exports.FAULTS = [
   { part: "4", n: "a link from the market is lost while the item names load", file: B, from: /!\w+\.known\(\w+\)&&\w+\+\+<300/, to: "false" },
   { part: "b", n: "a sale from the market with two different copies takes neither", from: "if (C.length < 2) return sell(C[0]", to: "if (true) return sell(C.length < 2 && C[0]" },
   { part: "b", n: "a sale from the market takes the copy that was not picked", from: "sell(C[+b.dataset.c] ||", to: "sell(C[1 - b.dataset.c] ||" },
-  { part: "8", n: "the phone's one figure for added and sold leaves out what was sold", from: "money(m.a + m.o, 1)", to: "money(m.a, 1)" },
+  { part: "8", n: "the figure for what was sold under the graph is empty", from: '"Sold or removed", "<b>" + part(m.o, T, 1)', to: '"Sold or removed", "<b>" + part(0, T, 1)' },
   { part: "8", n: "All the numbers no longer shows what was sold on a phone", from: 'r("Items sold or removed", full(m.o, 1))', to: '""' },
   { part: "2", n: "a stack shows its price each cut short, so it no longer multiplies to the total", from: 'if (g.v != null && g.q > 1) s += " at " + eachText(g.p.typ, g.q);', to: 'if (g.v != null && g.q > 1) s += " at " + money(g.p.typ);' },
   { part: "c", n: "the Typical price in the item window is cut short", from: "v = v ? meso(each(v, g.q)) : v;", to: "v = v ? meso(+v.toPrecision(3)) : v;" },
@@ -79,12 +80,24 @@ exports.FAULTS = [
   { part: "c", n: "the stats read back are not the ones typed", from: "o.x ? statText(n, o.x) : \"\"; on0();", to: "\"\"; on0();" },
   { part: "8", n: "the save button hides behind the phone's keyboard", from: "var up = innerHeight - w.height > 80;", to: "var up = false;" },
   { part: "8", n: "the profit pushes the list off a phone's first screen", from: '(small ? "" : pf)', to: "pf" },
-  { part: "c", n: "the figures under the graph no longer add up as shown", from: "if (v && Math.abs(v) < u * 100) r =", to: "r =" }
+  { part: "c", n: "the figures under the graph no longer add up as shown", from: "if (v && Math.abs(v) < u * 100) r =", to: "r =" },
+  { test: M, n: "a sale takes the newest purchase first", from: "var left = q, T = []; lots.forEach(", to: "var left = q, T = []; lots.slice().reverse().forEach(" },
+  { test: M, n: "a purchase with no cost counts as bought for nothing", from: "t.rk++; t.real += s.c.pl;", to: "t.rk++; t.real += s.c.pl + s.tr.p * (s.q - s.c.matched);" },
+  { test: M, n: "a sale's profit does not say it covers only some of what was sold", from: '(c.matched < g.q ? \'<span class="mut"> on \'', to: '(false ? \'<span class="mut"> on \'' },
+  { test: M, n: "Undo is gone after a refresh", from: 'if (u) sessionStorage.setItem("fm-items-undo", JSON.stringify(u));', to: "if (u) 0;" },
+  { test: M, n: "Undo puts a removed purchase back as the newest", from: "out.splice(Math.min(d[3], out.length), 0, JSON.parse(d[1]));", to: "out.push(JSON.parse(d[1]));" },
+  { test: M, n: "Undo of the first thing added leaves it in the graph", from: "if (none && !W) return;", to: "if (none) return;" },
+  { test: M, n: "the graph is a few mesos off after rounding", from: "before == null ? R(s.dp) :", to: "true ? R(s.dp) :" },
+  { test: M, n: "stats put right look like a sale and a purchase", from: "if (!a || a === k) return;", to: "return;" },
+  { test: M, n: "a day with nothing held is left out of the days before", from: "if (!any && !out.length) return;", to: "if (!any) { prev = null; return; }" },
+  { test: M, n: "Undo writes over what was corrected elsewhere since", from: "if (!d[2] || canon(JSON.parse(d[2])) !== canon(t)) { kept++; return out.push(t); }", to: "" },
+  { test: M, n: "one kind of item still has to be picked", from: "if (A.length === 1) return soldSheet(A[0], A[0].ask || null); if (A.length && one)", to: "if (false)" },
+  { test: M, n: "a cost added on a sale is not saved", from: "if (t.id === id) t.p = p; }); return L; },", to: "}); return L; }," }
 ].map((f) => Object.assign({ file: J }, f));
 if (require.main === module) {
   const { spawnSync } = require("child_process"), only = process.argv.slice(2).map(Number); let bad = 0;
   exports.FAULTS.forEach((f, i) => {
-    if (only.length && !only.includes(i)) return; const r = spawnSync(process.execPath, [require("path").join(__dirname, "my-items.cjs")], { env: Object.assign({}, process.env, { FAULT: String(i) }, f.part ? { PART: f.part } : {}), encoding: "utf8", timeout: 240000 }), out = r.stdout || "", hit = (out.match(/^FAIL .*/m) || [""])[0];
+    if (only.length && !only.includes(i)) return; const r = spawnSync(process.execPath, [require("path").join(__dirname, f.test || "my-items.cjs")], { env: Object.assign({}, process.env, { FAULT: String(i) }, f.part ? { PART: f.part } : {}), encoding: "utf8", timeout: 240000 }), out = r.stdout || "", hit = (out.match(/^FAIL .*/m) || [""])[0];
     const caught = r.status === 1 && hit; if (!caught) bad++; console.log((caught ? "caught " : "MISSED ") + i + ". " + f.n + (caught ? "  <- " + hit.slice(5, 110) : " | exit " + r.status + " " + out.split("\n").filter((l) => /CRASH|NOT-PLANTED/.test(l)).join(" ").slice(0, 200)));
   });
   console.log(bad ? bad + " faults not caught" : "every planted fault was caught"); process.exit(bad ? 1 : 0);
