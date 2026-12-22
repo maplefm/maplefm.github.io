@@ -488,6 +488,21 @@ d, st = fresh(); xd["config"] = c; xd["at"] = T0
 xk = "%spred/Windia/%s-%s.json.gz.enc" % (rw.PRE, rw._stamp(T0), rw._sha(xd)[:10]); st.write_once(xk, xd)
 rep, new = night(st)
 ok(items(rep) == 0 and "unclaimed-file" in kinds(rep), "a day with only a file no claim names: never scored, flagged unclaimed")
+# a run that claims a day and dies before writing its file (killed, timed out)
+d, st = fresh(); real_put3 = st._put
+def die(k, b): raise SystemExit("killed")
+st._put = die
+try: rw.seal(st, "Windia", summary(rows=rows12), T0, {"file": "x"}, c)
+except SystemExit: pass
+st._put = real_put3
+ok(st.claims.get(rw.cname("pred", "Windia", rw._day(T0))) is not None and len(st.ls("pred/Windia/")) == 0, "(setup) the day is claimed and no file was written")
+ok(rw.seal(st, "Windia", summary(rows=rows12), T0 + 60, {"file": "x"}, c) is None, "a later run that night writes nothing (the day stays claimed)")
+rep, new = night(st)
+fl = {(f["kind"], f["what"]) for f in new}
+ok(items(rep) == 0 and ("invalid-file", "predictions " + rw._day(T0)) in fl,
+   "claimed, then died before writing: the day shows as missing (a NEW flag, so the step fails and the QA watch lists it), never as done")
+n_, probs = rw.check(st)
+ok(any("missing" in p_ for p_ in probs), "check lists the claimed-but-missing file")
 # a claim that names the file of another day (a store fault or tampering)
 d, st = fresh(); k0 = rw.seal(st, "Windia", summary(rows=rows12), T0, {"file": "x"}, c)
 st.claims.claim(rw.cname("pred", "Windia", rw._day(T0 + 86400)), {"key": k0, "sha256": rw._sha(st.read(k0))})
