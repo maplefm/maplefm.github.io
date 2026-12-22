@@ -251,7 +251,7 @@ body{padding-bottom:70px}
     if (TAB !== "all" && !MINE) { var e0 = el("div", "empty"); e0.appendChild(el("p", null, "Sign in with Discord to see your listings and offers.")); e0.appendChild(signIn()); v.appendChild(e0); return; }
     if (TAB === "offers") return offersTab(v);
     var ctl = el("div", "ctl"), q = el("input"); q.type = "search"; q.placeholder = "Search items, like claw 60"; q.setAttribute("data-ph", "Search items, like claw 60|Search items"); q.value = list.q || "";
-    var so = el("select"); [["new", "Newest"], ["cheap", "Cheapest"], ["deal", "Best deal"]].forEach(function (x) { var o = el("option", null, x[1]); o.value = x[0]; so.appendChild(o); }); so.value = list.s || "new";
+    var so = el("select"); [["new", "Newest"], ["cheap", "Cheapest"], ["deal", "Best deal"]].forEach(function (x) { var o = el("option", null, x[1]); o.value = x[0]; so.appendChild(o); }); so.value = list.s || "new"; so.setAttribute("aria-label", "Sort");
     ctl.appendChild(q); ctl.appendChild(so); v.appendChild(ctl); if (window.fitPh) setTimeout(window.fitPh);
     var chips = el("div", "chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Show"); v.appendChild(chips);
     var g = el("div", "grid tiles"); v.appendChild(g);
@@ -267,11 +267,12 @@ body{padding-bottom:70px}
     }
     function draw() {
       list.q = q.value; list.s = so.value; g.textContent = "";
-      var src = TAB === "mine" ? MINE.listings : L; drawChips(src);
-      if (list.c) src = src.filter(function (l) { return list.c === "deals" ? dealOf(l) <= 0.9 : cat(l) === list.c; });
+      var src = TAB === "mine" ? MINE.listings : L;
       var words = q.value.toLowerCase().replace(/%/g, "").split(/\s+/).filter(Boolean);
-      var rows = src.filter(function (l) { var t = (shown(l.item) + " " + l.item + " " + (l.stats || "") + " " + (l.seller.name || "") + " " + (l.ign || "")).toLowerCase().replace(/%/g, ""); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
-      var deal = dealOf;
+      src = src.filter(function (l) { var t = (shown(l.item) + " " + l.item + " " + (l.stats || "") + " " + (l.seller.name || "") + " " + (l.ign || "")).toLowerCase().replace(/%/g, ""); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
+      drawChips(src);   // counts say what the search left
+      if (list.c) src = src.filter(function (l) { return list.c === "deals" ? dealOf(l) <= 0.9 : cat(l) === list.c; });
+      var rows = src.slice(), deal = dealOf;
       rows.sort(so.value === "cheap" ? function (a, b) { return a.price - b.price; } : so.value === "deal" ? function (a, b) { return deal(a) - deal(b); } : function (a, b) { return b.created - a.created; });
       if (!rows.length) {
         var e = el("div", "empty");
@@ -621,7 +622,13 @@ body{padding-bottom:70px}
     if ((m = /^#q=(.+)/.exec(h))) { TAB = "all"; try { list.q = decodeURIComponent(m[1]); } catch (e) {} }
     list();
   }
-  window.addEventListener("hashchange", function () { route(); window.scrollTo(0, 0); });
+  // Back from a listing returns to the same place in the list
+  var LISTY = 0;
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("a.tile")) LISTY = window.scrollY; }, true);
+  window.addEventListener("hashchange", function (e) {
+    var back = /#l=/.test(e.oldURL || "") && !/^#(l|new|q)\b/.test(location.hash);
+    route(); window.scrollTo(0, back ? LISTY : 0);
+  });
   if (/signed-in/.test(location.hash)) try { history.replaceState(null, "", location.pathname); } catch (e) {}
   Promise.all([refresh(), rowsP]).then(function () { idsP.then(function () {}); route(); });
   window.fmMarket = { reload: function () { return refresh().then(route); } };
