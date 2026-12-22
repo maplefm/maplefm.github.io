@@ -179,7 +179,7 @@ a.mp:hover{border-color:var(--gw-acc)}.mp small{display:block;color:var(--gw-mut
 
 JS = r"""
 const E=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const fmt=n=>{n=+n||0;if(n>0&&n<10&&Math.round(n)!==n)return String(Math.round(n*100)/100);n=Math.round(n);const t=s=>s.indexOf(".")<0?s:s.replace(/0+$/,"").replace(/\.$/,"");return n>=999.5e6?t((n/1e9).toFixed(2))+"B":n>=999.5e3?t((n/1e6).toFixed(n>=9.95e6?1:2))+"M":n>=1e4?t((n/1e3).toFixed(n>=99.95e3?0:1))+"K":n.toLocaleString("en-US")};
+const fmt=n=>{n=+n||0;if(n>0&&n<10&&Math.round(n)!==n)return String(Math.round(n*100)/100);n=Math.round(n);const t=s=>s.indexOf(".")<0?s:s.replace(/0+$/,"").replace(/\.$/,"");return n>=999.5e6?t((Math.round(n * Math.pow(10, (2)) / 1e9) / Math.pow(10, (2))).toFixed(2))+"B":n>=999.5e3?t((Math.round(n * Math.pow(10, (n>=9.995e6?1:2)) / 1e6) / Math.pow(10, (n>=9.995e6?1:2))).toFixed(n>=9.995e6?1:2))+"M":n>=1e4?t((Math.round(n * Math.pow(10, (n>=99.95e3?0:1)) / 1e3) / Math.pow(10, (n>=99.95e3?0:1))).toFixed(n>=99.95e3?0:1))+"K":n.toLocaleString("en-US")};
 const ab=n=>n.split(" ").map(w=>w[0]).join("").slice(0,2);
 function skFail(img){const b=document.createElement("b");b.textContent=img.dataset.ab;img.replaceWith(b)}
 const ski=n=>{const id=D.sid[n];return`<span class="ski">${id?`<img src="${D.skimg(id)}" alt="" data-ab="${ab(n)}" onerror="skFail(this)">`:`<b>${ab(n)}</b>`}</span>`};
@@ -188,7 +188,7 @@ const S=D.stats;let book="1st job",touched=0;
 // cheapest of the day), else today's typical.
 // Both refresh on their own while the page is open; only the price rows change, so nobody's place on the page moves.
 const LP={typ:{},cheap:{},at:0},AGE=24*36e5,FMW=(()=>{try{const m=/[?&]w=([a-z]+)/i.exec(location.search);const w=((m?m[1]:localStorage.getItem("fm-world"))||"").toLowerCase();return w=="zenith"?"zenith":"windia"}catch(e){return"windia"}})();
-function meso(n){const f=(x,d)=>x.toFixed(d).replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"");return n>=999.5e6?f(n/1e9,2)+"B":n>=999.5e3?f(n/1e6,n>=9.95e6?1:2)+"M":n>=1e4?f(n/1e3,n>=99.95e3?0:1)+"K":Math.round(n).toLocaleString("en-US")}
+function meso(n){const f=(x,d)=>x.toFixed(d).replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"");return n>=999.5e6?f(Math.round(n * Math.pow(10, (2)) / 1e9) / Math.pow(10, (2)), 2)+"B":n>=999.5e3?f(Math.round(n * Math.pow(10, (n>=9.995e6?1:2)) / 1e6) / Math.pow(10, (n>=9.995e6?1:2)), n>=9.995e6?1:2)+"M":n>=1e4?f(Math.round(n * Math.pow(10, (n>=99.95e3?0:1)) / 1e3) / Math.pow(10, (n>=99.95e3?0:1)), n>=99.95e3?0:1)+"K":Math.round(n).toLocaleString("en-US")}
 function liveCheap(n){const c=LP.cheap[n];return c&&Date.now()-c[1]<=AGE?c:null}
 function fmRefresh(){const w=eqw.querySelector(".ways"),g=eqw.dataset.w&&D.gear.find(x=>x.item==eqw.dataset.w);if(w&&g)w.outerHTML=waysHtml(g);
  document.querySelectorAll("[data-fmw]").forEach(e=>{const n=e.dataset.fmw,c=liveCheap(n),t=LP.typ[n]||+e.dataset.typ||0;e.innerHTML=c?`cheapest now <b class="mz">${meso(c[0])}</b>`:t?`typical <b class="mz">${meso(t)}</b>`:""})}

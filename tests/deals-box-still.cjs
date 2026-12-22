@@ -2,12 +2,13 @@
 // whole page). Loads the live board with this branch's files as a member (a test key swapped into the served script),
 // then feeds the box 0, 1, 2, 3, 5 and 9 deals and checks its height and where the board under it sits never change,
 // that nothing in it wraps or spills, and that the browser records no layout shift.
-// Run: NODE_PATH=$(npm root -g) node tests/deals-box-still.cjs [desktop|phone] [shot.png]
+// Run: NODE_PATH=$(npm root -g) node tests/deals-box-still.cjs [desktop|phone|phone360] [shot.png]
+// phone360 is a 360 px Android-size phone, the narrowest the owner asked the price labels to be checked at (Dec 22 2026)
 const pw = require("playwright"), fs = require("fs"), crypto = require("crypto"), R = require("path").join(__dirname, "..") + "/";
-const PHONE = process.argv[2] === "phone", SHOT = process.argv[3];
+const P360 = process.argv[2] === "phone360", PHONE = process.argv[2] === "phone" || P360, SHOT = process.argv[3];
 const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n + (note ? " | " + note : ""));
 (async () => {
-  const b = require("./fixture.cjs").attach(await pw.chromium.launch()), ctx = await b.newContext(PHONE ? Object.assign({}, pw.devices["iPhone 13"]) : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOT ? 2 : 1 });
+  const b = require("./fixture.cjs").attach(await pw.chromium.launch()), ctx = await b.newContext(PHONE ? Object.assign({}, pw.devices[P360 ? "Galaxy S8" : "iPhone 13"]) : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOT ? 2 : 1 });
   const KEY = "test-key", HASH = crypto.createHash("sha256").update("maplefm-club:" + KEY).digest("hex");
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
   await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css)/, (r) => {
@@ -28,6 +29,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
     const a = document.getElementById("alert"), ul = document.getElementById("alert-list"), mk = (t, c, x) => { const e = document.createElement(t); e.className = c; e.textContent = x; return e; };
     const N = matchMedia("(max-width: 640px)").matches ? 2 : 3; a.classList.toggle("none", !n); ul.textContent = "";
     document.getElementById("alert-count").textContent = n ? "💰 " + n + " flips ready · best +1,234,567 profit and a long tail of words to fill the line on a phone" : "No flips right now";
+    const fee = document.getElementById("alert-fee"); if (fee) { fee.textContent = ""; fee.hidden = !n; if (n) { fee.appendChild(mk("span", "sep", "· ")); fee.appendChild(mk("span", "", "best +1,234,567 est. profit before fees")); } }
     if (!n) ul.appendChild(mk("span", "alert-row more", "New ones show here the moment they're listed."));
     for (let k = 0; k < Math.min(n, N); k++) { const li = mk("span", "alert-row", ""); li.dataset.k = k;
       li.appendChild(mk("span", "n", "3m ago")); li.appendChild(mk("span", "it", "Ink-and-Wash Thought Bubble Ring Coupon of Great Length ×" + (k + 1)));
@@ -37,7 +39,8 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
     document.getElementById("alert-new").hidden = !n;
     const r = a.getBoundingClientRect(), nx = document.querySelector(".main") || a.nextElementSibling, lr = ul.getBoundingClientRect();
     const spill = [...ul.querySelectorAll(".alert-row > span, .alert-row.more")].filter((e) => { const q = e.getBoundingClientRect(); return q.width && (q.bottom > lr.bottom + 1 || q.right > r.right + 1); }).length;
-    return { h: Math.round(r.height * 10) / 10, next: Math.round(nx.getBoundingClientRect().top * 10) / 10, spill, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, head: Math.round(a.querySelector(".alert-head").getBoundingClientRect().height) };
+    return { h: Math.round(r.height * 10) / 10, next: Math.round(nx.getBoundingClientRect().top * 10) / 10, spill, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, head: Math.round(a.querySelector(".alert-head").getBoundingClientRect().height),
+      fee: fee && !fee.hidden ? (() => { const q = fee.getBoundingClientRect(), h = a.querySelector(".alert-head").getBoundingClientRect(); return q.width > 0 && document.getElementById("alert-count").clientWidth >= 120 && fee.scrollWidth <= fee.clientWidth + 1 && q.right <= r.right + 1 && q.bottom <= h.bottom + 1 && q.top >= h.top - 1; })() : null };
   }, n);
   await p.evaluate(() => { window.scrollTo(0, 0); window.__ls.length = 0; });
   const got = []; for (const n of [0, 1, 2, 3, 5, 9, 1, 0, 9]) { got.push(Object.assign({ n }, await draw(n))); await p.waitForTimeout(250); }
@@ -46,7 +49,10 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   ok("the box is one height for 0 to 9 deals", hs.length === 1, JSON.stringify(got.map((g) => g.n + ":" + g.h)));
   ok("the board under it never moves", ns.length === 1, ns.join(","));
   ok("nothing spills out of the box", got.every((g) => !g.spill), JSON.stringify(got.map((g) => g.spill)));
-  ok("the headline stays on one line", new Set(got.map((g) => g.head)).size === 1);
+  ok("the headline keeps one height", new Set(got.map((g) => g.head)).size === 1);
+  // CF-029 part 4 (Dec 22 2026): "est. profit before fees" is never cut off or pushed out of the headline, phone or computer,
+  // and never squeezes the deal count and best profit beside it to nothing
+  ok("\"est. profit before fees\" shows whole whenever a profit does", got.every((g) => g.fee !== false) && got.some((g) => g.fee === true), JSON.stringify(got.map((g) => g.fee)));
   ok("no sideways scroll", got.every((g) => g.sw <= g.cw + 1));
   const ls = await p.evaluate(() => window.__ls.reduce((a, v) => a + v, 0));
   ok("the browser saw no layout shift while deals came and went", ls < 0.001, "shift " + ls.toFixed(4));

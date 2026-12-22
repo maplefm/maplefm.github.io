@@ -2194,7 +2194,7 @@ export function siteLink(kind, world, o) {
 // scrolls are shown by success rate, as on the board: Lesser 100%, Intermediate 60%, Greater 10%
 const shown = (name) => String(name || "").replace(/ Scroll: (Lesser|Intermediate|Greater|Chaos|Superior)$/, (m, t) => " Scroll " + ({ Lesser: "100%", Intermediate: "60%", Greater: "10%", Chaos: "Chaos", Superior: "Superior" })[t]);
 // exact under 10K (1,888 not 2K), then 12.5K, 790K, 1.15M, 1.2B
-const meso = (n) => n > 0 && n < 10 && Math.round(n) !== n ? n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "") : n >= 999.5e6 ? (n / 1e9).toFixed(2).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "B" : n >= 999.5e3 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 2).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "M" : n >= 99.95e3 ? Math.round(n / 1e3) + "K" : n >= 9999.5 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : Math.round(n).toLocaleString("en-US");
+const meso = (n) => n > 0 && n < 10 && Math.round(n) !== n ? n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "") : n >= 999.5e6 ? (Math.round(n * Math.pow(10, (2)) / 1e9) / Math.pow(10, (2))).toFixed(2).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "B" : n >= 999.5e3 ? (Math.round(n * Math.pow(10, (n >= 1e7 ? 0 : 2)) / 1e6) / Math.pow(10, (n >= 1e7 ? 0 : 2))).toFixed(n >= 1e7 ? 0 : 2).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "M" : n >= 99.95e3 ? Math.round(n / 1e3) + "K" : n >= 9999.5 ? (Math.round(n * Math.pow(10, (1)) / 1e3) / Math.pow(10, (1))).toFixed(1).replace(/\.0$/, "") + "K" : Math.round(n).toLocaleString("en-US");
 
 function findRows(rows, q, abbr) {
   q = expandQuery(String(q || "").replace(/[^\p{L}\p{N}\s%:'+.&-]/gu, " "), abbr || {});   // emoji and symbols out
@@ -2921,7 +2921,7 @@ async function redditReply(env, p) {
     if (found.some((f) => f.includes(n))) continue;
     found.push(n); if (found.length >= 2) break;
   }
-  const k = (n) => { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); const t = (s) => (s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, "")); return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); };
+  const k = (n) => { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); const t = (s) => (s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, "")); return n >= 999.5e6 ? t((Math.round(n * Math.pow(10, (2)) / 1e9) / Math.pow(10, (2))).toFixed(2)) + "B" : n >= 999.5e3 ? t((Math.round(n * Math.pow(10, (n >= 9.995e6 ? 1 : 2)) / 1e6) / Math.pow(10, (n >= 9.995e6 ? 1 : 2))).toFixed(n >= 9.995e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((Math.round(n * Math.pow(10, (n >= 99.95e3 ? 0 : 1)) / 1e3) / Math.pow(10, (n >= 99.95e3 ? 0 : 1))).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); };
   // roll prices live in the members' summary: rt = sold typical per "roll|slots", ra = cheapest listed per roll
   const vault = found.length ? await vaultJSON(env, "data/summary.json", 600).catch(() => null) : null;
   const vrows = {}; for (const r of (vault && vault.rows) || []) if (r && r.item) vrows[r.item.toLowerCase()] = r;
@@ -3280,7 +3280,7 @@ async function partnerMarket(env) {
   if (!rep || rep.day !== day || !rep.market) return;
   const idb = await fetch(LIVE + "itemdb.json", { cf: { cacheTtl: 3600, cacheEverything: true } }).then((r) => r.json()).catch(() => null);
   const ids = {}; for (const r of (idb && idb.items) || []) ids[String(r[0]).toLowerCase()] = r[1];
-  const k = (n) => { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); const t = (s) => (s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, "")); return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); };
+  const k = (n) => { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); const t = (s) => (s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, "")); return n >= 999.5e6 ? t((Math.round(n * Math.pow(10, (2)) / 1e9) / Math.pow(10, (2))).toFixed(2)) + "B" : n >= 999.5e3 ? t((Math.round(n * Math.pow(10, (n >= 9.995e6 ? 1 : 2)) / 1e6) / Math.pow(10, (n >= 9.995e6 ? 1 : 2))).toFixed(n >= 9.995e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((Math.round(n * Math.pow(10, (n >= 99.95e3 ? 0 : 1)) / 1e3) / Math.pow(10, (n >= 99.95e3 ? 0 : 1))).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); };
   const pct = (x) => (x >= 0 ? "+" : "") + (Math.abs(x) <= 5 ? x * 100 : x).toFixed(1).replace(/\.0$/, "") + "%";
   const real = (x) => x && x.item && (x.seen || 0) >= 5 && Math.max(x.price || 0, x.was || 0) >= 5000;
   const g = (rep.gainers || []).filter(real).slice(0, 4), l = (rep.losers || []).filter(real).slice(0, 4);

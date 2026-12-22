@@ -417,6 +417,7 @@ jobs:
           node tests/price-by-stat-ux.cjs chromium phone
           node tests/deals-box-still.cjs desktop
           node tests/deals-box-still.cjs phone
+          node tests/deals-box-still.cjs phone360
           node tests/patch-items.cjs
       - name: Discord links land on their listing, in their world
         env:
@@ -705,6 +706,7 @@ jobs:
           node tests/price-by-stat-ux.cjs chromium phone
           node tests/deals-box-still.cjs desktop
           node tests/deals-box-still.cjs phone
+          node tests/deals-box-still.cjs phone360
           node tests/patch-items.cjs
       - name: Live market · Discord links land on their listing, in their world
         run: |

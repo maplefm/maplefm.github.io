@@ -145,9 +145,12 @@
     if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100);
     n = Math.round(n);
     // a number that would print as 1000K or 10000K rolls up: 999,999 is 1M, not 1000K
-    if (n >= 999.5e6) return (n / 1e9).toFixed(2).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "B";
-    if (n >= 999.5e3) return (n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "M";
-    if (n >= 1e4) return (n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1).replace(/\.0$/, "") + "K";
+    // rounded in whole numbers before printing (Dec 22 2026, owner approved as CF-044): toFixed on 9.95 gave "9.9" (9.95
+    // is 9.9499... in floating point), so 9,950,000 printed as 9.9M while the smaller 9,949,999 printed as 9.95M
+    var dec = function (v, unit, d) { var f = Math.pow(10, d), r = Math.round(v * f / unit); return (r / f).toFixed(d).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""); };
+    if (n >= 999.5e6) return dec(n, 1e9, 2) + "B";
+    if (n >= 999.5e3) return dec(n, 1e6, n >= 9.995e6 ? 1 : 2) + "M";
+    if (n >= 1e4) return dec(n, 1e3, n >= 99.95e3 ? 0 : 1) + "K";
     return n.toLocaleString("en-US");
   }
   function ago(t) {
@@ -180,6 +183,12 @@
   // Each stack size that sells at its own price gets its own Sells for (crates: one at a time vs a stack of 11).
   // Backtest Dec 1 2026: within 10% of the next day's middle sale 80.7% (old typical 77.6%), worst 5% 22.5% (28.6%).
   var V2_LIVE = true;
+  // the price labels that say what a number rests on: asking prices, sales seen by our scanners, a doubted price, profit
+  // before fees (CF-029 parts 1 to 4; owner approved parts 1 and 3 on Dec 22 2026 and parts 2 and 4 in the v06 answers, each
+  // with release conditions); ?labels=0 shows today's labels
+  var LABELFIX = true; try { if (/[?&]labels=0/.test(location.search)) LABELFIX = false; } catch (e) {}
+  // a typical worked out from asking prices: no sales behind it, or (equipment) today's asks standing in for stale sales
+  function askTyp(i) { return LABELFIX && !!i && (i.kind !== "sale" || (i.basis === "asknow" && !(i.v2 && i.v2.live))); }
   // 4x-off prices someone has looked at and found the new one right (guard 2 below):
   // Super Megaphone, Dec 2 2026: singles sold at 60K and 66.7K and a stack of 30 at 30K each; the 555K to 1.1M asks the
   // old price followed are stacks read as one megaphone.
@@ -5492,7 +5501,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var nb = el("div", "nbar"); nb.setAttribute("aria-hidden", "true");
     nb.appendChild(iconBox(i.item)); var t = el("div", "nbt"); t.appendChild(el("b", null, showName(i.item)));
     var NL = i.equip && ladderOf(i), NT = NL && NL.top && NL.top.basis === "sold" ? NL.top : null;
-    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : "Typical " + M(i.typ)) + (i.salesN ? " · " + fmt(i.salesN) + " sales" : ""))); nb.appendChild(t);
+    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : (askTyp(i) ? "Typical asking " : "Typical ") + M(i.typ)) + (i.salesN ? " · " + fmt(i.salesN) + " sales" : ""))); nb.appendChild(t);
     var nbr = el("span", "nbrand"); var nbi = el("img"); nbi.src = "/clubfm-icon-512.png"; nbi.alt = ""; nbr.appendChild(nbi); nbr.appendChild(document.createTextNode("maplefm.gg")); nb.appendChild(nbr);
     w.insertBefore(nb, w.querySelector(".meta"));
     nbIO = new IntersectionObserver(function (es) { var e = es[es.length - 1]; w.classList.toggle("named", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 80); }, { root: $("side"), rootMargin: "-56px 0px 0px 0px" });
@@ -5952,11 +5961,18 @@ function holdNote(seen, post, bits, t, open, rec) {
       // the three numbers (the owner OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
       // price under which it is a good buy. Items still on the old typical keep that one number.
       if (i.v2 && i.v2.live && i.typ) {
-        hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
+        // thin or old evidence says so on the label itself (CF-029 part 2, Dec 22 2026): a phone shows no tooltip, and
+        // "Sells for 150K" off 2 sales two days old read like a busy market's price. "seen sold": our scanners saw the
+        // listing go as sold, which is not a confirmed trade (owner, Dec 22 2026)
+        var thinS = i.basis === "old" || (i.typN || 0) <= 3, newestS = i.sales.reduce(function (m, x) { return Math.max(m, x.t); }, 0);
+        hstat(thinS && LABELFIX ? "Sells for · seen sold " + ((i.typN || 0) === 1 ? "once" : (i.typN || 0) + " times") + (newestS ? ", newest " + ago(newestS) : "") : "Sells for", i.typ, null, "Recent sales, the newest counting most. Sales are listings our scanners saw go as sold. " + full);
         if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
         if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals.");
-      } else if (i.typ) hstat("Typical", i.typ, null, full);
+      } else if (i.typ) hstat(askTyp(i) ? "Typical asking" : "Typical", i.typ, null, full);
     }
+    // the board's own doubts about this price, which only Mega Deals used to see (CF-029 part 3, Dec 22 2026): one plain
+    // line, shown only when the check doubts the typical itself
+    var doubt = LABELFIX && !i.equip && (i.flags || []).filter(function (f) { return /under what it was last week|x what it was last week|may be out of date/.test(f); })[0];
     var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
     if (lastS) hstat("Last sold · " + ago(lastS.t), lastS.u, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
     if (LD && i.equip && !EQNEW) {
@@ -5965,6 +5981,11 @@ function holdNote(seen, post, bits, t, open, rec) {
       var pjd = el("div", "hsv hsjump"); pjd.appendChild(pj); hs.appendChild(pjd);
     }
     if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("24h", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
+    // inside the numbers' box, so it moves with them into the card's header
+    if (doubt) {
+      var dm1 = /ask a median (\S+), well under/.exec(doubt), dm2 = /(\d+)% under what it was last week \((\S+)\)/.exec(doubt), dm3 = /([\d.]+)x what it was last week \((\S+)\)/.exec(doubt);
+      hs.appendChild(el("div", "hdoubt", "⚠ May be out of date: " + (dm1 ? "shops today ask about " + dm1[1] + "." : dm2 ? dm2[1] + "% under last week's " + dm2[2] + "." : dm3 ? dm3[1] + " times last week's " + dm3[2] + "." : doubt + ".")));
+    }
     ip.appendChild(hs);
     // our extras: watch, sell, positions, moves, offers, base stats, price by roll
     var btns = el("div", "panelbtns");
@@ -6599,6 +6620,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   })();
   function renderAlert() {
     if (!DEALS_ON) { $("alert").hidden = true; return; }
+    if ($("alert-fee")) $("alert-fee").hidden = true;   // shown again below only beside a profit
     // A deal is a listing from the last 10 minutes you can flip for real money:
     // 1. profit = (typical less 5%, so the relist sells) minus their price, times how many are in the row; at least MINPROF;
     // 2. and at least 25% under typical, the Mega Deals line, so normal price swings on pricey items don't set it off;
@@ -6655,8 +6677,13 @@ function holdNote(seen, post, bits, t, open, rec) {
     // the title says what's actually in the list (Nov 29 2026): it used to promise "50K+ profit" while an NPC flip of
     // 2,160 sat under it, since NPC flips count from 1K whatever the minimum. Now the count, what kind, and the best one.
     var goods = hot.filter(function (r) { return !r.check; }), npcOnly = goods.length && goods.every(function (r) { return /^NPC/.test(r.why); }), best = goods.reduce(function (m0, r) { return Math.max(m0, r.profit); }, 0);
-    rich($("alert-count"), good ? "💰 " + good + (npcOnly ? (good === 1 ? " NPC flip" : " NPC flips") : (good === 1 ? " flip" : " flips")) + " ready · " + (good === 1 ? "+" : "best +") + M(best) + " profit" : "👀 Too good to be true? Double check these");
-    $("alert-count").title = "Listed in the last 10 minutes, biggest profit first. Profit assumes you relist " + FASTPCT + "% under typical.";
+    var flips = good ? "💰 " + good + (npcOnly ? (good === 1 ? " NPC flip" : " NPC flips") : (good === 1 ? " flip" : " flips")) + " ready" : "", prof = (good === 1 ? "+" : "best +") + M(best);
+    rich($("alert-count"), good ? (LABELFIX ? flips : flips + " · " + prof + " profit") : "👀 Too good to be true? Double check these");
+    // the profit and "est. profit before fees" (CF-029 part 4) are one piece of the headline: on a computer it follows the
+    // count on the same line, on a phone it has a line of its own, so neither the profit nor its qualifier is ever cut off
+    var afee = $("alert-fee");
+    if (afee) { afee.textContent = ""; afee.hidden = !(good && LABELFIX); if (good && LABELFIX) { afee.appendChild(el("span", "sep", "· ")); var ap = el("span"); rich(ap, prof + " est. profit before fees"); afee.appendChild(ap); } }
+    $("alert-count").title = "Listed in the last 10 minutes, biggest profit first. Profit assumes you relist " + FASTPCT + "% under typical." + (LABELFIX ? " Selling fees are not taken off." : "");
     var ul = $("alert-list"); ul.textContent = "";
     var ALERTN = window.matchMedia && matchMedia("(max-width: 640px)").matches ? 2 : 3;
     hot.slice(0, ALERTN).forEach(function (r) {
@@ -6994,7 +7021,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function pfHint() {
     var n = $("pos-item").value.trim(), i = n && posItem(n), h = $("pf-hint"), bits = [];
-    if (i && i.typ) bits.push("Typical " + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most sales " + short(i.lo) + " to " + M(i.hi) + ")" : ""));
+    if (i && i.typ) bits.push((askTyp(i) ? "Typical asking " : "Typical ") + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most " + (askTyp(i) ? "asks " : "sales ") + short(i.lo) + " to " + M(i.hi) + ")" : ""));
     if (PSIDE === "sell" && i) { var held = ledger().hold.filter(function (x) { return x.i === i.item; })[0]; bits.push(held ? "You hold " + held.q + " at " + M(Math.round(held.paid)) + " each" : "Not logged as bought, so this sale won't count toward profit"); }
     if (noRoom()) bits = [NOROOM_SAY];
     rich(h, bits.join(" · "));
@@ -8036,7 +8063,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "c2407d74", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "f77432a3", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {

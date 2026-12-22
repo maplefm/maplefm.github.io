@@ -4,9 +4,9 @@
 (function () {
   function meso(n) {
     var f = function (x, d) { return x.toFixed(d).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""); };
-    if (n >= 999.5e6) return f(n / 1e9, 2) + "B";
-    if (n >= 999.5e3) return f(n / 1e6, n >= 9.95e6 ? 1 : 2) + "M";
-    if (n >= 1e4) return f(n / 1e3, n >= 99.95e3 ? 0 : 1) + "K";
+    if (n >= 999.5e6) return f(Math.round(n * Math.pow(10, (2)) / 1e9) / Math.pow(10, (2)), 2) + "B";
+    if (n >= 999.5e3) return f(Math.round(n * Math.pow(10, (n >= 9.995e6 ? 1 : 2)) / 1e6) / Math.pow(10, (n >= 9.995e6 ? 1 : 2)), n >= 9.995e6 ? 1 : 2) + "M";
+    if (n >= 1e4) return f(Math.round(n * Math.pow(10, (n >= 99.95e3 ? 0 : 1)) / 1e3) / Math.pow(10, (n >= 99.95e3 ? 0 : 1)), n >= 99.95e3 ? 0 : 1) + "K";
     return n >= 10 ? Math.round(n).toLocaleString("en-US") : f(n, 2);
   }
   // one rule for every list: the price each, then the total when there's more than one

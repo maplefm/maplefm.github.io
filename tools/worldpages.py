@@ -191,9 +191,11 @@ def mzf(n): return f'<span class="mz">{fmt(n)}</span>'
 
 def meso(n):
     n = float(n or 0)
-    if n >= 999.5e6: return _trim(f"{n / 1e9:.2f}") + "B"
-    if n >= 999.5e3: return _trim(f"{n / 1e6:.1f}" if n >= 9.95e6 else f"{n / 1e6:.2f}") + "M"
-    if n >= 1e4: return _trim(f"{n / 1e3:.0f}" if n >= 99.95e3 else f"{n / 1e3:.1f}") + "K"
+    # round half up in whole numbers before printing (CF-044, Dec 22 2026): "%.1f" % 9.95 is "9.9" in floating point
+    _r = lambda u, d: f"{int(n * 10 ** d / u + 0.5) / 10 ** d:.{d}f}"
+    if n >= 999.5e6: return _trim(_r(1e9, 2)) + "B"
+    if n >= 999.5e3: return _trim(_r(1e6, 1) if n >= 9.995e6 else _r(1e6, 2)) + "M"
+    if n >= 1e4: return _trim(_r(1e3, 0) if n >= 99.95e3 else _r(1e3, 1)) + "K"
     return f"{n:,.0f}" if n >= 10 or n == int(n) else _trim(f"{n:.2f}")
 
 
