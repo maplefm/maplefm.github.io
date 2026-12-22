@@ -1586,6 +1586,8 @@ td:has(> .lgt) { white-space: nowrap; }
 @keyframes linkpulse { 0% { box-shadow: inset 5px 0 0 var(--gold), 0 0 0 2px var(--gold), 0 0 0 0 rgba(246, 201, 74, .7); } 100% { box-shadow: inset 5px 0 0 var(--gold), 0 0 0 2px var(--gold), 0 0 0 12px rgba(246, 201, 74, 0); } }
 @media (prefers-reduced-motion: reduce) { .li.linkhit { animation: none; } }
 .li.dealgone a { font-weight: 600; }
+/* the link's note spans the whole row (Dec 22 2026: it sat in the price column, ten short lines on a phone) */
+.list .li.dealgone, .ip .lbuy .li.dealgone, .ip .lsales .li.dealgone { display: block; min-height: 0; padding: 8px 10px; white-space: normal; }
 
 /* card v3: buying on the left, worth on the right; our name on the card's title bar; letter icons gone from rows */
 .wtitle h2.cbrand { gap: 8px; font-size: 1.05rem; }
