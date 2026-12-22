@@ -427,6 +427,12 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/market-variants.cjs
+      # Dec 22 2026 (Zenith stopped for a day): "for sale now" and the movement arrows count back from the clock, not
+      # from the newest scan, so when scans stop they drop out instead of showing yesterday's market as today's
+      - name: Figures that mean "now" go quiet when scans stop, in both worlds
+        env:
+          FIXTURE: market-a
+        run: node tests/stale-figures.cjs
       - name: Separate equipment copies keep their own stats, and one copy seen again stays one (finding O)
         env:
           FIXTURE: market-a

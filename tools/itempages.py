@@ -754,7 +754,10 @@ def main():
     for r in db: dbrow.setdefault(r[0], r)
     KINDS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "itemdb.json"))).get("kinds") or []
     rows = [r for r in (summ.get("rows") or []) if isinstance(r, dict) and r.get("item") in ids and (r.get("n") or 0) >= 5 and r.get("typ")]
-    when = datetime.datetime.fromtimestamp((summ.get("at") or 0) / 1000, datetime.timezone.utc).strftime("%B %-d, %Y")
+    # "updated" is the newest scan the summary holds (kpi.last), not when the summary was built: the board uploads one
+    # every run even while scans are stopped, so its own time says nothing about how fresh the prices are (Dec 22 2026)
+    def fresh(sm): return ((sm.get("kpi") or {}).get("last") or sm.get("at") or 0) if sm else 0
+    when = datetime.datetime.fromtimestamp(fresh(summ) / 1000, datetime.timezone.utc).strftime("%B %-d, %Y")
     bycat = {}
     for r in rows: bycat.setdefault(r.get("cat") or "Other", []).append(r)
     for c in bycat.values(): c.sort(key=lambda r: -(r.get("vol") or 0))
@@ -992,7 +995,7 @@ def main():
         open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(page(title, desc, f"{SITE}/items/{hs}/", body, ld, crumbs=[("Prices", "/"), ("All items", "/items/"), (what[0].upper() + what[1:], "")]))
         hubs.append((hs, what))
     # one page per world (Dec 4 2026): /windia/ and /zenith/
-    zwhen = datetime.datetime.fromtimestamp((zsumm.get("at") or 0) / 1000, datetime.timezone.utc).strftime("%B %-d, %Y") if zsumm else when
+    zwhen = datetime.datetime.fromtimestamp(fresh(zsumm) / 1000, datetime.timezone.utc).strftime("%B %-d, %Y") if zsumm else when
     world_hubs = [world_hub(out, "Windia", summ, ids, page_of, when, hubs)] + ([world_hub(out, "Zenith", zsumm, ids, page_of, zwhen, hubs)] if zsumm else [])
     # guides and items-by-class pages, from the same summary (tools/guidepages.py)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

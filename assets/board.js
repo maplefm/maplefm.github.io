@@ -1625,7 +1625,7 @@
       it.all.push(l);
       if (l.b) it.bids.push(l); else if (l.so) it.sales.push(l); else it.asks.push(l);
     });
-    var ref = latest;
+    var ref = now;   // movement counts back from the clock, not from the newest scan: when scans stop, old moves drop out (Dec 22 2026)
     var list = Object.keys(items).map(function (k) {
       var it = items[k];
       var tn = splitTier(k); it.baseName = tn.b; it.tier = tn.t;
@@ -1906,7 +1906,7 @@
     });
     var byName = {}; list.forEach(function (i) { byName[i.item] = i; });
     selfCheck(list, byName, now);
-    var sales = L.filter(function (l) { return l.so && !l.b; }), active = L.filter(function (l) { return !l.so && !l.b && (now - l.t <= DAY || latest - l.t <= DAY); });
+    var sales = L.filter(function (l) { return l.so && !l.b; }), active = L.filter(function (l) { return !l.so && !l.b && now - l.t <= DAY; });   // seen in the last day by the clock
     var whoAll = rankAll(), whoList = whoAll.slice(0, 10);     // the top 10 of everyone: club watchers, streams and the inbox
     return { list: list, byName: byName, L: L, sales: sales, active: active, latest: latest, who: whoList, whoAll: whoAll, spotN: spotN };
   }
@@ -6614,7 +6614,8 @@
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut) || heldL(l, Date.now())) return;   /* a deal inside the members' head start is not quoted by /price either */ var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
       if (i.rd && i.rd.length) o.rd = i.rd.slice(0, 5).map(function (d) { var c = {}; Object.keys(d).forEach(function (k) { if (k !== "l") c[k] = d[k]; }); return c; }); return o; });
     var who = (D.whoAll || []).map(function (w) { return { name: w.name, rank: w.rank, sales: w.sales, week: w.week, rows: w.rows, shopsN: w.shopsN, daysN: w.daysN, stream: w.stream, club: w.club }; });
-    var big = D.sales.slice().sort(function (a, b) { return b.p - a.p; })[0];
+    // "Biggest sale today" on the world pages: the last 24 hours by the clock, not the whole window
+    var bigCut = Date.now() - DAY, big = D.sales.filter(function (l) { return l.t >= bigCut; }).sort(function (a, b) { return b.p - a.p; })[0];
     return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0 }, hw: hoverWanted() };
   }
   function saveSummary() {
