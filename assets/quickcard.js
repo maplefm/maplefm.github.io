@@ -76,6 +76,19 @@
     var w = world();
     return "/?card=1" + (w ? "&w=" + w : "") + (page ? "&page=" + page : "") + "#item=" + encodeURIComponent(name);
   }
+  // Two of these addresses often differ only after the #, and then the browser keeps the old card and loads nothing: the
+  // second item opened from Market Close never came (SA-64, Dec 22 2026). So the new address has n=1 when the card in
+  // the frame hasn't, and the other way round. Each one is a real load, from two cached copies of the page at most.
+  var turn = false;
+  function turned() { return /[?&]n=1(&|$)/.test(frame.contentWindow.location.search); }
+  function go(u) {
+    readyU = ""; frame.setAttribute("data-u", u);
+    try { turn = !turned(); } catch (e) { turn = !turn; }
+    var a = turn ? u.replace("card=1", "card=1&n=1") : u;
+    try { frame.contentWindow.location.replace(a); } catch (e) { frame.src = a; }
+  }
+  // is the card in the frame the one last asked for? The card before it can still say "ready" while it is being replaced
+  function current() { try { return turned() === turn; } catch (e) { return true; } }
   function load(name, page) {
     cur = { name: name, page: page }; prefetch(name);
     dlg.classList.remove("on", "fail");
@@ -87,8 +100,7 @@
     var u = src(name, page);
     clearTimeout(dropT);
     if (pre && pre.name === name && frame.getAttribute("data-u") === u) { if (readyU === u) { clearTimeout(failT); dlg.classList.add("on"); } return; }   // already loading from the hover
-    readyU = ""; frame.setAttribute("data-u", u);
-    try { frame.contentWindow.location.replace(u); } catch (e) { frame.src = u; }
+    go(u);
   }
 
   function open(name, page, from, quiet) {
@@ -136,6 +148,7 @@
   window.addEventListener("message", function (e) {
     if (e.origin !== location.origin || !e.data || !e.data.fmcard || !frame || e.source !== frame.contentWindow) return;
     var m = e.data;
+    if ((m.ready || m.failed) && !current()) return;
     if (m.ready) { readyU = frame.getAttribute("data-u") || ""; if (dlg.open) { clearTimeout(failT); dlg.classList.add("on"); } }
     else if (m.failed) dlg.classList.add("fail");
     else if (m.close) close();
@@ -179,8 +192,8 @@
     if (e.pointerType !== "mouse" || (dlg && dlg.open)) return;
     var a = e.target && e.target.closest ? e.target.closest("a[href], [data-card]") : null; if (!a) return;
     var t = target(a); if (!t) return;
-    var go = function (n) { if (!n || (dlg && dlg.open)) return; build(); prefetch(n); var u = src(n, t.slug || ""); if (frame.getAttribute("data-u") === u) return; pre = { name: n }; readyU = ""; frame.setAttribute("data-u", u); try { frame.contentWindow.location.replace(u); } catch (er) { frame.src = u; } clearTimeout(dropT); dropT = setTimeout(function () { if (!dlg.open) unload(); }, 30000); };
-    clearTimeout(a._qcT); a._qcT = setTimeout(function () { if (t.name) go(t.name); else nameOf(t.slug).then(go); }, 120);
+    var rest = function (n) { if (!n || (dlg && dlg.open)) return; build(); prefetch(n); var u = src(n, t.slug || ""); if (frame.getAttribute("data-u") === u) return; pre = { name: n }; go(u); clearTimeout(dropT); dropT = setTimeout(function () { if (!dlg.open) unload(); }, 30000); };
+    clearTimeout(a._qcT); a._qcT = setTimeout(function () { if (t.name) rest(t.name); else nameOf(t.slug).then(rest); }, 120);
   });
   document.addEventListener("pointerout", function (e) { var a = e.target && e.target.closest ? e.target.closest("a[href], [data-card]") : null; if (a) clearTimeout(a._qcT); });
   // a shared link (?open=Name) opens the popup over the page
