@@ -207,6 +207,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .strip small { display: block; font: 800 .78rem var(--body); color: var(--muted); margin-top: 2px; }
 @media (max-width: 700px) { .strip { grid-template-columns: 1fr 1fr; } .strip b { font-size: 1.3rem; } .strip div:first-child { grid-column: 1 / -1; } }
 .herobtn { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+.herobtn[hidden] { display: none; }
 .btnx { display: inline-block; text-decoration: none; font: 700 .95rem var(--display); padding: 9px 16px; border-radius: 12px; background: var(--accent); color: #fff; box-shadow: 0 3px 0 rgba(20,6,50,.35); border: 0; cursor: pointer; }
 .btnx.ghost { background: transparent; color: var(--accent-ink); border: 2px solid var(--accent); box-shadow: none; }
 .btnx.light { color: #fff3c4; border-color: rgba(255,243,196,.6); }
@@ -293,12 +294,17 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .yay { border: 2px solid var(--gold); background: linear-gradient(135deg, rgba(217,165,32,.18), var(--panel2)); border-radius: 12px; padding: 10px 14px; font-weight: 800; margin: 0 0 12px; animation: pop .5s ease-out; }
 @keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .yay { animation: none; } }
+/* Earn status that couldn't load: said plainly, with a way to try again (Dec 22 2026) */
+.hero .loaderr { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; max-width: 640px; margin: 12px auto 0; padding: 10px 14px; border-radius: 12px; background: var(--no-soft); border: 1.5px solid var(--no); color: var(--ink); font-weight: 700; text-align: left; }
+.hero .loaderr[hidden] { display: none; }
+.hero .loaderr span { color: var(--ink); font-size: 1rem; }
 </style>
 
   <div class="hero">
     <h1>Earn by <b>scanning</b></h1>
     <p class="pitch"><b>Get paid in mesos for the shops you already browse.</b> Claimed in one tap every Friday.</p>
     <div class="herobtn" id="herobtn"><a class="btnx" id="hstart" href="#setup">Start earning</a></div>
+    <p class="loaderr" id="loaderr" role="alert" hidden><span id="loaderrt"></span> <button type="button" class="btnx ghost" id="loadretry">Try again</button></p>
   </div>
   <div class="strip" id="strip">
     <div class="gold"><b id="r100" class="mz">…</b><small>mesos per 100 credits today</small></div>
@@ -660,7 +666,24 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   $("tab-scan").onclick = function () { tab("scan"); try { history.replaceState(null, "", "#mine"); } catch (e) {} };
   $("tab-crew").onclick = function () { tab("crew"); try { history.replaceState(null, "", "#crew"); } catch (e) {} };
   if (location.hash === "#crew") { tab("crew"); setTimeout(function () { var m = $("mine"); if (m && !m.hidden) m.scrollIntoView(); }, 600); }
-  function load() { return fetch(API + "/earn/status", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (j) { ST = j; draw(); mzify(document.body); }).catch(function () { draw(); }); }
+  // Your Earn status. If it can't be read (server down, network, an error answer), say so and offer a retry: never draw
+  // the signed-out page for someone who may be signed in, and keep what loaded before on screen (Dec 22 2026)
+  var LOADED = 0;
+  function load() {
+    return fetch(API + "/earn/status", { credentials: "include" })
+      .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
+      .then(function (j) { if (!j || typeof j !== "object" || j.error) throw new Error("bad answer"); ST = j; LOADED = Date.now(); loadErr(false); draw(); mzify(document.body); })
+      .catch(function () { loadErr(true); });
+  }
+  function loadErr(on) {
+    var e = $("loaderr"); e.hidden = !on;
+    $("herobtn").hidden = on && !ST;   // nothing to start or finish until we know who you are: the message's button is the one way on
+    if (!on) return;
+    $("loaderrt").textContent = ST
+      ? "Couldn't refresh your Earn status. Showing what loaded at " + new Date(LOADED).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "."
+      : "Couldn't load your Earn status, so your setup and earnings aren't shown. Nothing is lost.";
+  }
+  $("loadretry").addEventListener("click", function () { var b = this; b.disabled = true; load().then(function () { b.disabled = false; }); });
   load();
   // the account page counts a scanner as linked a minute or two after its first start: check again while setting up
   setInterval(function () { if (ST && ST.signedIn && !ST.ready && document.visibilityState === "visible") load(); }, 30000);
