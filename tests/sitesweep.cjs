@@ -46,7 +46,9 @@ function pages() {
 }
 
 async function serve(ctx) {
-  // other sites are refused, so nothing leaves the machine; the page must cope as it would with a blocked request
+  // a beacon sent as a page closes (visit counts, page speed) can leave after the page's routes are gone, and would count
+  // a test visit on the live site: beacons here go nowhere and report success
+  await ctx.addInitScript(() => { try { Object.defineProperty(navigator, "sendBeacon", { value: () => true, configurable: true }); } catch (e) {} });
   // nothing reaches the network: other sites are refused, and an address of ours that no route below serves gets a 404
   // (registered first, so it runs last, after every route below has passed the request on)
   await ctx.route((u) => !/^(data|blob|about):/.test(u.href), (r) => fx.DATA.test(r.request().url()) ? r.fallback()   // the pack's own route (fixture.cjs) answers
@@ -187,8 +189,13 @@ if (require.main === module) (async () => {
   const list = pages(), sizes = (process.env.SIZES || Object.keys(SIZES).join(",")).split(",");
   console.log(`${list.length} pages at ${sizes.length} sizes (${sizes.join(", ")}), accessibility ${axeSrc ? "on" : "off"}`);
   const { problems, res } = await sweep(list, sizes, axeSrc);
-  const known = KNOWN.problems || {}, now = Object.keys(problems);
-  const fresh = now.filter((k) => !known[k]), gone = Object.keys(known).filter((k) => !problems[k] && list.includes(k.split(" | ")[1]) && sizes.includes(k.split(" | ")[2]));
+  // a page that is named after a person (a streamer's page) is listed by the start of its address's sha256, "sha256:" + 12
+  // hex, so no real name goes into the test files (tests/fixture-names.py checks them)
+  const sha = (pg) => "sha256:" + require("crypto").createHash("sha256").update(pg).digest("hex").slice(0, 12);
+  const asKnown = (k) => { const p = k.split(" | "); if (KNOWN.problems && KNOWN.problems[k]) return k; p[1] = sha(p[1]); return p.join(" | "); };
+  const known = KNOWN.problems || {}, now = Object.keys(problems), pageOf = (k) => { const p = k.split(" | ")[1]; return p.startsWith("sha256:") ? list.find((x) => sha(x) === p) : p; };
+  const fresh = now.filter((k) => !known[asKnown(k)]), seen = new Set(now.map(asKnown));
+  const gone = Object.keys(known).filter((k) => !seen.has(k) && list.includes(pageOf(k)) && sizes.includes(k.split(" | ")[2]));
   const byCheck = {}; now.forEach((k) => { const c = k.split(" | ")[0]; byCheck[c] = (byCheck[c] || 0) + 1; });
   fs.writeFileSync(OUT, JSON.stringify({ at: new Date().toISOString(), pages: list, sizes, byCheck, problems: now, fresh, gone, results: res }, null, 1));
   Object.keys(byCheck).sort().forEach((c) => console.log(`  ${c}: ${byCheck[c]}`));
