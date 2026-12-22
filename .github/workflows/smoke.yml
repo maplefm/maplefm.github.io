@@ -427,6 +427,12 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/market-variants.cjs
+      # Dec 22 2026 (owner, section 12E): no broken-picture box while an item picture's sources fail, and no roll-grade
+      # wording in the hover titles of the card before B1 (?equip=cur, B1's fallback)
+      - name: Item pictures never show a broken box, and the older equipment card's hover words follow the stat rules
+        env:
+          FIXTURE: market-a
+        run: node tests/icon-hover-words.cjs
       - name: Separate equipment copies keep their own stats, and one copy seen again stays one (finding O)
         env:
           FIXTURE: market-a

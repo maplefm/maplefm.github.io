@@ -1177,7 +1177,10 @@
     // screenshot of the game's item slot (slot background, sometimes a sliver of the window's edge), not a clean
     // sprite, and it looked clipped sitting small inside the icon box. Seven new patch items had only a crop.
     function put(src) { if (src === ICONS[name] && typeof src === "string") im.classList.add("cap"); im.src = src; }
-    im.onerror = function () { k++; if (k < list.length) put(list[k]); else cap(); };
+    // a failed source would show the browser's broken-picture box until the next one loads (the retry waits 2.5 s, Dec 22
+    // 2026): the picture stays invisible until a source actually loads, and keeps its place meanwhile
+    im.style.visibility = "hidden"; im.addEventListener("load", function () { im.style.visibility = ""; });
+    im.onerror = function () { im.style.visibility = "hidden"; k++; if (k < list.length) put(list[k]); else cap(); };
     if (list.length) put(list[0]); else cap();
     return true;
   }
@@ -5690,7 +5693,7 @@
     // the popup card over another page has no world switch in sight: it names its world (Dec 5 2026)
     ht.appendChild(el("p", null, (CARD ? WORLD + " · " : "") + fmt(i.asksN != null ? i.asksN : i.asks.length) + " listings · " + fmt(i.salesN) + " sales"));
     var ll = levelLine(i); if (ll) ht.appendChild(el("p", null, ll));
-    if (i.equip) { var bt = baseText(i.item); if (bt) { var bl = el("p", "baseln"); bl.appendChild(el("b", null, "Base ")); bl.appendChild(document.createTextNode(bt.t)); bl.title = "The stats this item comes with, before any roll. From the item database" + (bt.from === "hovers" ? "; attack from hovers in the game where the data leaves it out (a ? means only one hover so far)" : "") + "."; ht.appendChild(bl); } }
+    if (i.equip) { var bt = baseText(i.item); if (bt) { var bl = el("p", "baseln"); bl.appendChild(el("b", null, "Base ")); bl.appendChild(document.createTextNode(bt.t)); bl.title = "The item's base stats, from the item database" + (bt.from === "hovers" ? "; attack from hovers in the game where the data leaves it out (a ? means only one hover so far)" : "") + "."; ht.appendChild(bl); } }
     var vp = vendor(i.item), nxp = nxOf(i.item);
     if (nxp) { var nl = el("p", "vend"); nl.title = "What this costs in the Cash Shop, and what a thousand NX comes to in mesos at this item's typical sale."; nl.appendChild(document.createTextNode("Cash Shop " + fmt(nxp) + " NX")); if (i.typ) { var per = i.typ / nxp, rate = nxRate(); nl.appendChild(el("span", null, " · " + M(Math.round(per * 1000)) + " per 1,000 NX")); if (rate && Math.abs(per / rate - 1) >= 0.15) nl.appendChild(el("span", "tg " + (per > rate ? "ok" : "ask"), (per > rate ? "above" : "below") + " the board rate of " + M(Math.round(rate * 1000)))); } ht.appendChild(nl); }
     if (vp) { var vl = el("p", "vend"); vl.title = "What an NPC shop pays you for one. Don't list it for less than this."; vl.appendChild(document.createTextNode("Vendor price ")); vl.appendChild(money(vp)); vl.appendChild(document.createTextNode(" each")); if (i.typ && firm(i) && i.typ < vp * 1.1) vl.appendChild(el("span", "tg deal", "Sell to NPC")); else if (i.typ && vp >= 100 && firm(i)) { var mult = i.typ / vp; vl.appendChild(el("span", "tg ok", mult >= 2 ? "FM pays " + (mult >= 10 ? Math.round(mult) : Math.round(mult * 10) / 10) + "× more" : "FM pays " + Math.round((mult - 1) * 100) + "% more")); vl.title += " The Free Market typical is " + fmt(i.typ) + ", so listing it beats the NPC."; } ht.appendChild(vl); }
@@ -5725,9 +5728,9 @@
       ip.appendChild(eb);
       eb.appendChild(el("span", "tg roll etg", HG.name.toLowerCase()));      // which grade this price is for
     }
-    var why = { "24h": "sales in the last 24 hours", "3d": "the last " + i.typN + " sales in 3 days", "old": "the last " + i.typN + " sales, some older than 3 days", "asknow": "today's asking prices, since they sit well above older sales", "ask": "asking prices, not enough sales yet", "chat": "megaphone and trade chat asking prices: no shop listings or sales seen yet", "rolls": "listings with an average roll (within 1 of average)", "asks": "the third-cheapest ask up now, since the cheapest asks sit under the recent sales", "clean": "the last " + i.typN + " sales of plain copies: average roll, no scrolls used", "hovered": "the last " + i.typN + " sales whose stats were read in game, scrolled and odd rolls left out" }[i.basis] || "recent sales";
-    var SHORTWHY = { "24h": "24h sales", "3d": "3 days of sales", "old": "older sales", "asknow": "today's asks", "ask": "asking prices", "chat": "chat asks", "rolls": "average rolls", "asks": "asking prices" };
-    var full = "Typical " + fmt(i.typ) + " from " + why + (i.typOff ? ", " + i.typOff + " scrolled or rolled " + (i.typOff === 1 ? "copy" : "copies") + " left out" : "") + "." + (i.equip ? " Equips are priced by roll, each against its own sales." : "");
+    var why = { "24h": "sales in the last 24 hours", "3d": "the last " + i.typN + " sales in 3 days", "old": "the last " + i.typN + " sales, some older than 3 days", "asknow": "today's asking prices, since they sit well above older sales", "ask": "asking prices, not enough sales yet", "chat": "megaphone and trade chat asking prices: no shop listings or sales seen yet", "rolls": "listings within 1 of the item's base stats", "asks": "the third-cheapest ask up now, since the cheapest asks sit under the recent sales", "clean": "the last " + i.typN + " sales of clean copies at the item's base stats", "hovered": "the last " + i.typN + " sales whose stats were read in game, scrolled and odd rolls left out" }[i.basis] || "recent sales";
+    var SHORTWHY = { "24h": "24h sales", "3d": "3 days of sales", "old": "older sales", "asknow": "today's asks", "ask": "asking prices", "chat": "chat asks", "rolls": "base-stat copies", "asks": "asking prices" };
+    var full = "Typical " + fmt(i.typ) + " from " + why + (i.typOff ? ", " + i.typOff + " scrolled or rolled " + (i.typOff === 1 ? "copy" : "copies") + " left out" : "") + "." + (i.equip ? " Equipment is priced by its stats: each copy against sales of copies like it." : "");
     // the typical price once: when the big number already is the typical, this line only says where it comes from
     var tnote = el("p", "tline"), oneNum = !(i.hi > i.lo);
     if (!oneNum) { tnote.appendChild(el("span", null, "Typical ")); tnote.appendChild(el("b", "mz", short(i.typ))); }
