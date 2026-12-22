@@ -2931,6 +2931,7 @@ function holdNote(seen, post, bits, t, open, rec) {
           var tbx = tb.closest(".tbox"), ownScroll = tbx && getComputedStyle(tbx).maxHeight !== "none";
           // Whoever is reading what is under the list (popular items, the day's numbers) is left there: rows that come by
           // themselves would push it away. The button, or scrolling back up a little, brings more
+          if (ownScroll) mb.tabIndex = -1;   // more rows come as the arrow keys near the end; a Tab stop here only moved away as it was reached
           var foot = function () { return !ownScroll && more.getBoundingClientRect().top < innerHeight / 2; };
           priceIO = new IntersectionObserver(function (es) {
             if (!es.some(function (e) { return e.isIntersecting; })) return; if (!foot()) return go();
@@ -6984,9 +6985,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   $("fbtn").addEventListener("click", function () {
     var f = $("fbox"); f.hidden = !f.hidden; this.setAttribute("aria-expanded", String(!f.hidden));
     if (!f.hidden && !matchMedia(PHONE).matches) {      // fit on screen, above the recent sales bar, scrolling the page up a little when needed
-      f.style.maxHeight = ""; var want = Math.min(f.scrollHeight, 560), top = f.getBoundingClientRect().top, need = top + want + 70 - window.innerHeight;
+      f.style.maxHeight = ""; var want = Math.min(f.scrollHeight, 560), top = f.getBoundingClientRect().top, need = Math.min(want, 300) + top + 24 - window.innerHeight;
       if (need > 0) { window.scrollBy(0, Math.min(need, Math.max(0, top - 80))); top = f.getBoundingClientRect().top; }
-      f.style.maxHeight = Math.max(200, Math.min(want, window.innerHeight - top - 70)) + "px";
+      f.style.maxHeight = Math.max(200, Math.min(want, window.innerHeight - top - 24)) + "px";
     }
   });
   var qTimer = null;

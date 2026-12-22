@@ -18,7 +18,7 @@
   }
   function update(el) { show(el, el.scrollWidth - el.clientWidth, el.scrollLeft); }
   function show(el, max, x) {
-    el.classList.toggle("hs-on", max > 4); if (max > 4 && !el.hasAttribute("tabindex")) el.tabIndex = 0;   // the arrow keys can move it too
+    el.classList.toggle("hs-on", max > 4); if (max > 4 && !el.hasAttribute("tabindex")) { el.tabIndex = 0; el.__ht = 1; } else if (max <= 4 && el.__ht) { el.removeAttribute("tabindex"); el.__ht = 0; }   // the arrow keys can move it too; a row that fits is no stop
     el.classList.toggle("hs-l", max > 4 && x > 4);
     el.classList.toggle("hs-r", max > 4 && max - x > 4);
   }
