@@ -1,0 +1,225 @@
+"""The new Discord posts (Dec 22 2026), all switched off on main: the grouped deals, the merged market close, the weekly
+cards, the counts and the 7 and 30 day report. Made-up items and sellers, no network: Discord is a stand-in.
+Then faults are planted in a copy of the tools, and these checks have to name each one.
+Run: python3 tests/discord-new.py            TOOLS=<folder> checks another copy"""
+import copy, datetime, importlib, io, json, os, shutil, subprocess, sys, tempfile, time, urllib.error
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.environ.get("TOOLS") or os.path.join(ROOT, "tools")
+sys.path.insert(0, TOOLS)
+fails = 0
+def ok(n, c, x=""):
+    global fails
+    print(("ok   " if c else "FAIL ") + n + ("" if c else " | " + str(x)[:400])); fails += 0 if c else 1
+os.environ["DISCORD_HOOKS"] = json.dumps({k: "https://discord.invalid/" + k for k in ("big_sales", "market_close", "mega_deals", "site")})
+W = tempfile.mkdtemp(); os.environ["RUNNER_TEMP"] = W; os.environ["MESSAGES_FILE"] = W + "/messages.json"; os.environ["DISCORD_COUNTS"] = W + "/counts.json"
+def switch(**on): json.dump(on, open(W + "/messages.json", "w"))
+switch()
+import discord as D, messages as M, dealdigest as G, marketclose as C, msgreport as R
+time.sleep = lambda s: None
+SENT, ANSWER = [], [None]
+def urlopen(req, timeout=0):
+    u = str(getattr(req, "full_url", req))
+    if "discord.invalid" not in u: raise OSError("no network in this check")
+    SENT.append((u.split("/")[-1].split("?")[0], json.loads(req.data)["embeds"][0]))
+    if ANSWER[0]: raise ANSWER[0]
+    return io.BytesIO(b'{"id":"1","channel_id":"2"}')
+D.urllib.request.urlopen = urlopen; D.icon_url = lambda n: ""
+http = lambda code: urllib.error.HTTPError("u", code, "x", {}, io.BytesIO(b"{}"))
+at = lambda y, mo, d, h=0, mi=0: int(datetime.datetime(y, mo, d, h, mi, tzinfo=D.ET).timestamp())
+
+# ---------------------------------------------------------------- the grouped deals
+NOW = at(2026, 12, 23, 12, 5)
+def deal(item, seller, p, typ, ago=40, **kw):
+    d = {"t": NOW - ago * 60, "sent": NOW - ago * 60, "key": f"{seller}|{item}|{p}".lower(), "item": item, "s": seller, "p": p, "q": 1, "where": "FM2 ch3", "flip": int(typ * .95 - p), "off": 1 - p / typ, "typ": typ}
+    d.update(kw); return d
+def row(item, typ, n=30, **kw): return dict({"item": item, "kind": "sale", "typ": typ, "salesN": n, "basis": "24h", "conf": "watched"}, **kw)
+def scan(d, ago=5, **kw): return dict({"s": d["s"], "i": d["item"], "p": d["p"], "q": d["q"], "t": NOW - ago * 60, "r": "FM2", "c": 3}, **kw)
+class Case:
+    def __init__(s, deals, rows=None, scans=None, held=None, state=None):
+        s.d = tempfile.mkdtemp(); s.st = s.d + "/discord_digest.json"
+        json.dump(deals, open(s.d + "/discord_dealfeed.json", "w"))
+        json.dump({"rows": rows if rows is not None else [row(i, t) for i, t in {(x["item"], x["typ"]) for x in deals}], "held": held or {}}, open(s.d + "/summary.json", "w"))
+        json.dump([{"at": "2026-12-23T17:00:00+00:00", "src": "watcher-shop", "who": "Brann", "rows": scans if scans is not None else [scan(x) for x in deals]}], open(s.d + "/inbox.json", "w"))
+        if state: json.dump(state, open(s.st, "w"))
+    def go(s, now=NOW, fresh=True):
+        if fresh:
+            for f in os.listdir(W):
+                if f.startswith("clubfm-sent-"): os.remove(W + "/" + f)
+        SENT.clear(); s.out = G.run(s.d, s.d + "/summary.json", s.st, now); s.text = SENT[0][1]["description"] if SENT else ""; return s
+A = deal("Cromi", "ShopA", 500000, 1000000)
+c = Case([A]).go(); ok("switched off: nothing is posted", c.out == "off" and not SENT, c.out)
+switch(deal_digest=True)
+c = Case([A]).go(); ok("a good deal is posted, to the public feed", c.out == "posted 1" and SENT[0][0] == "big_sales", (c.out, SENT))
+ok("item, price, profit, discount and spot, and the title names the world", all(x in c.text for x in ("Cromi", "**+", "50% under", "FM2 ch3", "500")) and SENT[0][1]["title"] == "Windia deals", SENT)
+ok("the link opens that listing", "s=ShopA" in c.text and "p=500000" in c.text and "w=windia" in c.text, c.text)
+ok("profit is called estimated and before fees", "estimated profit before fees" in SENT[0][1]["footer"]["text"])
+ok("nothing says how long ago members saw it, and nobody is pinged", "ago" not in json.dumps(SENT[0][1]) and "@" not in json.dumps(SENT[0][1]), SENT)
+c.go(NOW + 600); ok("one post for each three hours", c.out == "done" and not SENT, c.out)
+c.go(NOW + 3 * 3600 - 300); ok("the same listing is never posted twice", not SENT, (c.out, SENT))
+for name, d, kw in (
+    ("a post members got 20 minutes ago", deal("Cromi", "ShopA", 500000, 1000000, 20), {}),
+    ("no record of the members' post, found 40 minutes ago", dict(A, sent=None), {}),
+    ("the board first saw it 20 minutes ago", A, {"held": {A["key"]: NOW - 20 * 60}}),
+    ("seen sold", A, {"scans": [scan(A, 20), scan(A, 5, so=1, r="")]}),
+    ("the shop was looked at later and it was gone", A, {"scans": [scan(A, 20), scan(dict(A, item="Pan Lid", key="x"), 5)]}),
+    ("not seen for over two hours", dict(A, t=NOW - 4 * 3600, sent=NOW - 4 * 3600), {"scans": [scan(A, 130)]}),
+    ("no longer under its price", A, {"rows": [row("Cromi", 600000)]}),
+    ("only two sales behind the price", A, {"rows": [row("Cromi", 1000000, 2)]}),
+    ("an old price", A, {"rows": [row("Cromi", 1000000, basis="14d")]}),
+    ("under 10,000 of profit", deal("Cromi", "ShopA", 20000, 30000), {}),
+    ("a small deal that never went to members", dict(A, ping=False), {}),
+    ("the same item from the same shop that day", A, {"state": {"pairs": {"shopa|cromi": NOW - 7200}}})):
+    c = Case([d], **kw).go(); ok("left out: " + name, not SENT and c.out == "nothing worth posting", (c.out, SENT))
+E = dict(deal("Work Gloves", "ShopE", 2000000, 4000000), roll="12 ATT")
+eq = row("Work Gloves", 9000000, equip=True, rd=[{"s": "ShopE", "p": 2000000, "typ": 4000000, "n": 9}])
+c = Case([E], rows=[eq]).go(); ok("equipment counts by its own copy's price", "12 ATT" in c.text and "50% under" in c.text, c.text)
+c = Case([E], rows=[dict(eq, rd=[])]).go(); ok("left out: equipment the board no longer lists as a deal", not SENT, SENT)
+many = [deal(f"Item {i}", f"Shop{i}", 100000 + i, 200000 + i * 40000) for i in range(9)]
+c = Case(many).go(); ok("five at most", c.text.count("\n") == 9 and "5. " in c.text and "6. " not in c.text, c.text)
+two = [deal("Cromi", "ShopA", 500000, 1000000), deal("Cromi", "ShopB", 450000, 1000000)]
+c = Case(two).go(); ok("one line for an item: its best listing", c.text.count("Cromi") >= 1 and "2. " not in c.text and "ShopB" in c.text, c.text)
+order = lambda c: [x.split("[")[1].split("]")[0] for x in c.text.split("\n") if ". **[" in x]
+thin, busy = deal("Rare Thing", "ShopA", 500000, 1000000), deal("Pan Lid", "ShopB", 550000, 1000000)
+c = Case([thin, busy], rows=[row("Rare Thing", 1000000, 3), row("Pan Lid", 1000000, 60)]).go(); ok("a price 60 sales stand behind beats a slightly bigger profit on 3", order(c) == ["Pan Lid", "Rare Thing"], c.text)
+old, new = deal("Cromi", "ShopA", 500000, 1000000), deal("Pan Lid", "ShopB", 500000, 1000000)
+c = Case([old, new], scans=[scan(old, 100), scan(new, 3)]).go(); ok("seen 3 minutes ago beats seen 100 minutes ago", order(c)[0] == "Pan Lid", c.text)
+c = Case([dict(old, key="shopa|cromi|500000"), new], state={"posted": {"shopz|cromi|490000": NOW - 5 * 3600}}).go(); ok("an item already shown today gives way", order(c) == ["Pan Lid", "Cromi"], c.text)
+ok("a small world still gets its deals: 12,000 of profit is enough", Case([deal("Cromi", "ShopA", 20000, 34000)]).go().out == "posted 1")
+ANSWER[0] = http(400); c = Case([A]).go(); ok("refused: not written down as posted", c.out == "refused" and not os.path.exists(c.st), c.out)
+ANSWER[0] = None; c.go(NOW + 120, fresh=False); ok("and the next pass posts it", c.out == "posted 1", c.out)
+ANSWER[0] = TimeoutError(); c = Case([A]).go(); n = len(SENT); c.go(NOW + 120, fresh=False); ok("no clear answer: sent once, never again", n == 1 and not SENT, (n, c.out)); ANSWER[0] = None
+ok("an hour and a half late is too late", Case([A]).go(at(2026, 12, 23, 13, 40)).out.startswith("too late"))
+
+# ---------------------------------------------------------------- the market close
+DAY = datetime.date(2026, 12, 22); T0 = at(2026, 12, 22); MID = at(2026, 12, 23, 1, 20)
+ms = lambda d: int(datetime.datetime.combine(d, datetime.time(0), datetime.timezone.utc).timestamp() * 1000)
+def board(item, a, b, n=40, **kw): return row(item, a, n, daily=[[ms(DAY - datetime.timedelta(days=1)), b], [ms(DAY), a]], **kw)
+def sold(item, p, n, sellers=5): return [{"s": f"Sh{i % sellers}", "i": item, "p": p + i, "q": 1, "t": T0 + 3600 + i * 60, "so": 1, "r": "FM1", "c": 1} for i in range(n)]
+def close(rows, sales, now=MID, state=None, rep=None):
+    for f in os.listdir(W):
+        if f.startswith("clubfm-sent-"): os.remove(W + "/" + f)
+    d = tempfile.mkdtemp(); SENT.clear(); json.dump({"rows": rows}, open(d + "/summary.json", "w"))
+    json.dump([{"at": "2026-12-22T23:00:00+00:00", "src": "watcher-shop", "who": "Maya", "rows": sales}], open(d + "/inbox.json", "w"))
+    if state: json.dump(state, open(d + "/st.json", "w"))
+    rp = d + "/rep.json" if rep is not None else None
+    if rp: json.dump(rep, open(rp, "w"))
+    out = C.run(d, d + "/summary.json", d + "/st.json", rp, now); return out, (SENT[0][1] if SENT else None), d
+rows = [board("Cromi", 1200000, 1000000), board("Thin", 120000, 100000), board("Odd", 900000, 100000), board("Wild", 160000, 100000)]
+sales = sold("Cromi", 1200000, 20) + sold("Thin", 120000, 3) + sold("Odd", 900000, 40) + sold("Wild", 160000, 12)
+ok("switched off: no market close", close(rows, sales)[0] == "off" and not SENT)
+switch(one_close=True); out, e, d = close(rows, sales)
+F = {f["name"]: f["value"] for f in (e or {}).get("fields", [])}
+ok("posted once a day, with the world and the day in the title", out == "posted" and e["title"] == "Windia market close · Tue, Dec 22", (out, e))
+ok("a 20% move on 20 sales is shown, with its sales", "Cromi" in F.get("Going up", "") and "+20%, 20 sales" in F["Going up"], F)
+ok("not shown: 3 sales, a move over 100%, or 60% on 12 sales", all(x not in F.get("Going up", "") for x in ("Thin", "Odd", "Wild")), F)
+ok("the totals are the day's own", f"**{len(sales)}** sales" in e["description"], e["description"])
+ok("the biggest sales and the price of the day are in the same post", "Biggest sales" in F and "Price of the day" in F, list(F))
+ok("nothing about coverage", "coverage" not in json.dumps(e).lower())
+g = board("Work Gloves", 700000, 1000000, equip=True); g["daily"] = [x + [30] for x in g["daily"]]; g.update(dailyC=[[ms(DAY - datetime.timedelta(days=1)), 500000, 9], [ms(DAY), 500000, 8]])
+_, e, _ = close([g], sold("Work Gloves", 700000, 30)); ok("equipment moves by its usual copy, not by which stats sold", "Going down" not in {f["name"] for f in e["fields"]}, e)
+ok("too early, and too late to matter", close(rows, sales, at(2026, 12, 23, 0, 30))[0] == "too early" and close(rows, sales, at(2026, 12, 23, 13))[0] == "too late")
+ok("waits for the day's report until 4 AM", close(rows, sales, rep={"day": "2026-12-21"})[0] == "waiting for the report" and close(rows, sales, at(2026, 12, 23, 4, 5), rep={"day": "2026-12-21"})[0] == "posted")
+ok("never twice", close(rows, sales, state={"day": "2026-12-22"})[0] == "done")
+ANSWER[0] = http(403); out, _, d = close(rows, sales); ok("refused: the day isn't written down", out == "refused" and not os.path.exists(d + "/st.json"), out); ANSWER[0] = None
+
+# ---------------------------------------------------------------- the weekly cards
+class When(datetime.datetime):
+    T = None
+    @classmethod
+    def now(cls, tz=None): return cls.fromtimestamp(cls.T, tz)
+D.datetime = type("dt", (), {**{k: getattr(datetime, k) for k in ("date", "time", "timedelta", "timezone")}, "datetime": When})
+real = time.time; D.time.time = lambda: When.T
+wk = datetime.date(2026, 12, 20)
+rep = {"market": {"value": 1.0, "series": [[(wk - datetime.timedelta(days=i)).isoformat(), 1 + (6 - i) * .01] for i in range(7, -1, -1)]}, "days": {(wk - datetime.timedelta(days=i)).isoformat(): {"stats": {"sales": 1000, "volume": 2e8}} for i in range(7)}, "categories": []}
+def weekly(t, sender="pump", st=None):
+    for f in os.listdir(W):
+        if f.startswith("clubfm-sent-"): os.remove(W + "/" + f)
+    d = tempfile.mkdtemp(); SENT.clear(); When.T = t; os.environ["WEEKLY_SENDER"] = sender
+    json.dump(rep, open(d + "/r.json", "w")); json.dump({}, open(d + "/k.json", "w"))
+    if st: json.dump(st, open(d + "/s.json", "w"))
+    D.job_weekly(d + "/r.json", d + "/k.json", d + "/s.json"); os.environ.pop("WEEKLY_SENDER"); return SENT[0][1] if SENT else None
+switch(); ok("switched off: today's weekly card still comes from its own job, never the pump", weekly(at(2026, 12, 20, 18, 5), "job") and not weekly(at(2026, 12, 20, 18, 5)))
+switch(weekly_card=True)
+ok("on: only the pump sends it, from Sunday 6 PM", not weekly(at(2026, 12, 20, 18, 5), "job") and not weekly(at(2026, 12, 20, 17, 55)) and weekly(at(2026, 12, 20, 18, 5)))
+e = weekly(at(2026, 12, 20, 18, 5)); ok("the week and the world are named, and nothing says index", e["title"] == "The week in Windia · Dec 14 to Dec 20" and "index" not in json.dumps(e).lower() and "7,000" in e["description"] and "1.4B" in e["description"], e)
+ok("late only if the pump was down, and never twice", weekly(at(2026, 12, 21, 9)) and not weekly(at(2026, 12, 21, 13)) and not weekly(at(2026, 12, 20, 19), st={"weekly": "2026-12-20"}))
+def members(rows, feed, world=""):
+    for f in os.listdir(W):
+        if f.startswith("clubfm-sent-"): os.remove(W + "/" + f)
+    d = tempfile.mkdtemp(); SENT.clear(); When.T = at(2026, 12, 20, 18, 5); os.environ["WEEKLY_SENDER"] = "pump"
+    json.dump({"rows": rows}, open(d + "/s.json", "w")); json.dump(feed, open(d + "/f.json", "w")); D.job_members(d + "/s.json", d + "/f.json", d + "/m.json"); return SENT[0][1] if SENT else None
+day7 = [[ms(wk - datetime.timedelta(days=i)), 100000 + (7 - i) * 2000] for i in range(7, -1, -1)]
+R1 = [row("Cromi", 114000, 60, daily=day7), row("Arrow", 114000, 60, daily=[[ms(wk - datetime.timedelta(days=7)), 1]] + day7[1:]), row("Quiet", 114000, 9, daily=day7)]
+short = [deal("Cromi", "ShopA", 500000, 1000000)]; short[0]["t"] = at(2026, 12, 20, 12)
+e = members(R1, short); T = json.dumps(e)
+ok("the members' week: a real move is there, one odd first day and 9 sales are not", "Cromi" in T and "Arrow" not in T and "Quiet" not in T, e)
+ok("'best deals' isn't claimed from a list that only goes back hours", "Best deals" not in T, T)
+ok("and is there when the list covers the week", "Best deals" in json.dumps(members(R1, short + [dict(short[0], t=at(2026, 12, 14, 12), key="z")])))
+D.time.time = real; D.datetime = datetime
+
+# ---------------------------------------------------------------- site notes and surprise sales
+import sitenotes as N
+good = {"id": "2026-12-23-search", "changed": "Search finds items by their short names.", "helps": "Type wg to open Work Gloves.", "do": "", "link": "https://maplefm.gg/shortcuts.html"}
+ok("a note written for players is fine", N.problem(good) is None, N.problem(good))
+for what, bad in (("a merge marker", "<<<<<<< HEAD the search box"), ("a commit id", "Search box fix 3f9a2bc1 is out now"), ("a file name", "Changed board.js so search works"), ("a change number", "Search works again, see #1041 for it"),
+                  ("an instruction to an assistant", "Ask Claude to check the search box"), ("pay", "Payouts are now shown on the page"), ("nothing", "")):
+    ok("held back: " + what, N.problem(dict(good, changed=bad)) is not None)
+st = {"pending": ["Fix the thing in tools"], "held": {"changes": ["Old one"], "total": 14}}; N.shelve(st, "2026-12-23"); rec = {r["name"]: r["status"] for r in st["record"]}
+ok("nothing is dropped without a trace: every old entry is in the record as left out", len(rec) == 3 and set(rec.values()) == {"left out"} and "13 more" in " ".join(rec), rec)
+st = {}; ns = [dict(good, id=f"2026-12-23-note{i}") for i in range(5)] + [dict(good, id="2026-12-23-quiet", post=False)]; got = N.due(st, "2026-12-23", ns)
+ok("three a day, the rest wait, and one marked not to post is recorded", len(got) == 3 and sorted(r["status"] for r in st["record"]) == ["left out", "waiting", "waiting"], st)
+def sales(hour, prices, day=None, ago=5):
+    d = tempfile.mkdtemp(); SENT.clear(); When.T = at(2026, 12, 23, hour, 10); D.time.time = lambda: When.T; D.datetime = type("dt", (), {**{k: getattr(datetime, k) for k in ("date", "time", "timedelta", "timezone")}, "datetime": When})
+    json.dump({"rows": [row(f"Item {i}", 100000, 40) for i in range(len(prices))]}, open(d + "/summary.json", "w"))
+    json.dump([{"at": "2026-12-23T00:00:00+00:00", "src": "watcher-shop", "who": "Maya", "rows": [{"s": f"Sh{i}", "i": f"Item {i}", "p": p, "q": 1, "t": When.T - ago * 60, "ss": When.T - ago * 60, "so": 1, "r": "FM1", "c": 1} for i, p in enumerate(prices)]}], open(d + "/inbox.json", "w"))
+    json.dump({"sales_v3": 1, "sales_mark": 1, "sales_hi": {f"Item {i}": 1 for i in range(len(prices))}, "sales_days": {"2026-12-23": day} if day else {}}, open(d + "/s.json", "w"))
+    here = os.getcwd(); os.chdir(d)
+    try: D.job_sales(d, d + "/s.json")
+    finally: os.chdir(here); D.time.time = real; D.datetime = datetime
+    return [x[1]["description"].split("**")[1] for x in SENT], json.load(open(d + "/s.json"))
+PR = [500000 + i * 10000 for i in range(12)]
+switch(); a, _ = sales(0, PR); switch(best_sales=True); b, _ = sales(0, PR); c12, _ = sales(12, PR); late, _ = sales(0, PR, ago=100)
+ok("switched off: as many as fit, as today", len(a) == 8, a)
+ok("on: the two biggest just after midnight, more as the day goes on", b == ["Item 11", "Item 10"] and len(c12) == 6, (b, c12))
+ok("a sale over 90 minutes old isn't posted as news", not late, late)
+full, _ = sales(23, PR, day={"n": 10, "items": []}); ok("ten a day is still the most", not full, full)
+ANSWER[0] = http(400); r_, st = sales(12, PR[:1]); ok("refused: the sale isn't counted and is tried again", st["sales_days"]["2026-12-23"]["n"] == 0 and len(st["sales_tries"]) == 1 and not st["sales_seen"], st); ANSWER[0] = None
+
+# ---------------------------------------------------------------- the counts, and the report after 7 and 30 days
+cn = json.load(open(W + "/counts.json")); flat = [k for v in cn.values() for k in v]
+ok("the counts name kinds, worlds and answers, never an item or a shop", flat and all(len(k.split("|")) == 3 for k in flat) and not any(x in json.dumps(cn) for x in ("Cromi", "Shop")), cn)
+ok("refused and unclear are counted as what they were", any(k.endswith("|failed") for k in flat) and any(k.endswith("|uncertain") for k in flat), flat)
+def report(day, start="2026-12-23", srv=True, counts=None, st=None):
+    d = tempfile.mkdtemp(); json.dump(counts or {}, open(d + "/c", "w")); json.dump(st or {"since": start}, open(d + "/o", "w"))
+    if srv: json.dump({"counts": [{"day": "2026-12-25", "kind": "Zenith member deal", "status": "sent", "n": 700}, {"day": "2026-12-25", "kind": "owner alert", "status": "refused", "n": 2}]}, open(d + "/s", "w"))
+    out = R.run(d + "/c", d + "/s", d + "/o", at(*day)); return out, json.load(open(d + "/o"))
+cc = {f"2026-12-{x}": {"deal digest|Windia|delivered": 8, "deals|Windia|delivered": 160, "deals|Zenith|queued": 100} for x in range(24, 31)}
+ok("not before seven full days", report((2026, 12, 30, 9))[0] == "not due")
+out, r = report((2026, 12, 31, 9), counts=cc); L = "\n".join(r.get("lines", []))
+ok("after 7 days: per day, beside the numbers from before", out == "7 days written" and "Windia 8.0 a day" in L and "about 166 and 111" in L and "Zenith 100" in L, r)
+ok("what Discord refused is said", "refused 2" in L and "owner alert (2)" in L, L)
+ok("the server didn't answer: wait, then say so", report((2026, 12, 31, 9), srv=False)[0].startswith("no answer") and "couldn't be read" in "\n".join(report((2027, 1, 3, 9), srv=False)[1]["lines"]))
+ok("30 days once, and 7 only once", report((2027, 1, 23, 9), st={"since": "2026-12-23", "made": {"7": "x"}})[0] == "30 days written" and report((2027, 1, 5, 9), st={"since": "2026-12-23", "made": {"7": "x"}})[0] == "not due")
+sw = json.load(open(os.path.join(ROOT, "data", "messages.json"))); ok("on main every switch is off", all(v is False for k, v in sw.items() if k != "about"), sw)
+json.dump({"deal_digest": "true"}, open(W + "/messages.json", "w")); ok("anything but a plain true is off", not M.on("deal_digest"))
+
+# ---------------------------------------------------------------- planted faults
+if not os.environ.get("TOOLS"):
+    for name, f, a, b, want in (
+        ("the members' 30 minutes are cut", "dealdigest.py", "AFTER_POST, AFTER_FOUND, LONGEST_HOLD = 30 * 60, 45 * 60, 25 * 60", "AFTER_POST, AFTER_FOUND, LONGEST_HOLD = 60, 60, 60", "a post members got 20 minutes ago"),
+        ("the first scan is ignored", "dealdigest.py", "at = max(at, f + LONGEST_HOLD)", "pass", "the board first saw it 20 minutes ago"),
+        ("sold listings go out", "dealdigest.py", 'if not o or o["sold"] or', "if not o or", "left out: seen sold"),
+        ("a gone listing goes out", "dealdigest.py", 'or o["gone"] or', "or", "it was gone"),
+        ("ranked by profit alone", "dealdigest.py", 'key=lambda d: (-d["rank"], d["key"])', 'key=lambda d: (-d["worth"], d["key"])', "beats a slightly bigger profit"),
+        ("a refused post counts as sent", "dealdigest.py", "if not D.landed(ok): messages", "if False: messages", "refused: not written down as posted"),
+        ("an unclear post is sent again", "discord.py", 'return bool(ok) or LAST.get("status") == "uncertain"', "return bool(ok)", "no clear answer: sent once"),
+        ("three sales make a market move", "marketclose.py", "SALES, SELLERS, WORTH, MOVE, BIG_MOVE, BIG_SALES, MAX_MOVE, KIND_SALES = 10, 3,", "SALES, SELLERS, WORTH, MOVE, BIG_MOVE, BIG_SALES, MAX_MOVE, KIND_SALES = 1, 1,", "not shown: 3 sales"),
+        ("equipment by its overall middle", "marketclose.py", '"dailyC" if it.get("equip") else "daily"', '"daily"', "not by which stats sold"),
+        ("a refused sale is written off", "discord.py", 'if not landed(post("big_sales", embeds=[emb])) and', 'if not post("big_sales", embeds=[emb]) and False and', "refused: the sale isn't counted"),
+        ("commit ids reach players", "sitenotes.py", '("commit id", re.compile(', '("commit id", re.compile("zzzz" + ', "held back: a commit id"),
+        ("a broken switch file turns posts on", "messages.py", ".get(name) is True", ".get(name)", "anything but a plain true")):
+        d = tempfile.mkdtemp(); shutil.copytree(TOOLS, d + "/tools", ignore=shutil.ignore_patterns("__pycache__")); p = d + "/tools/" + f; src = open(p, encoding="utf-8").read()
+        if src.count(a) != 1: ok("planted fault caught: " + name, False, "could not be planted"); continue
+        open(p, "w", encoding="utf-8").write(src.replace(a, b)); r = subprocess.run([sys.executable, os.path.abspath(__file__)], capture_output=True, text=True, env=dict(os.environ, TOOLS=d + "/tools"))
+        ok("planted fault caught: " + name, any(x.startswith("FAIL") and want in x for x in r.stdout.splitlines()) and "checks ran" in r.stdout, r.stdout[-300:] + r.stderr[-300:])
+print((str(fails) + " failed" if fails else "all passed") + ", checks ran"); sys.exit(1 if fails else 0)
