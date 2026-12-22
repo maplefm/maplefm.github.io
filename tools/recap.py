@@ -16,6 +16,9 @@ def main():
     rows, up, down = [], [], []
     for r in summ.get("rows") or []:
         if not isinstance(r, dict) or not r.get("typ") or (r.get("salesN") or 0) < 8 or r.get("kind") != "sale": continue
+        # Market Close's rule (tools/report.py firm()): only prices the board is sure of. Dec 22 2026: the recap named
+        # Arrows for Crossbows +277% while the board flagged it "a quantity may be misread" (check) and Market Close left it out
+        if r.get("check") or r.get("conf") == "lead" or any(str(f).startswith("Rough price") for f in (r.get("flags") or [])): continue
         dl = [d for d in (r.get("daily") or []) if d and d[1]]
         # a week ago = the middle of the daily prices 5.5 to 8.5 days back, so one odd day can't fake a move
         old = sorted(d[1] for d in dl if 5.5 * 86400 <= now - d[0] / 1000 <= 8.5 * 86400)
@@ -62,7 +65,7 @@ def main():
     weeks = sorted([d for d in os.listdir(os.path.join(out, "recap")) if re.match(r"^\d{4}-\d{2}-\d{2}$", d)] if os.path.isdir(os.path.join(out, "recap")) else [], reverse=True)
     weeks = [d for d in weeks if d != et0.strftime("%Y-%m-%d")]
     if weeks: b += "<h2>Earlier weeks</h2><p>" + " · ".join(f'<a href="/recap/{d}/">Week ending {datetime.datetime.strptime(d, "%Y-%m-%d").strftime("%b %-d")}</a>' for d in weeks) + "</p>"
-    b += f'<p class="note">Typical sale now against about a week ago. Items with 8 or more sales only. Updated {end.strftime("%B %-d, %Y")}.</p></div>'
+    b += f'<p class="note">Typical sale now against about a week ago. Items with 8 or more sales whose price the board is sure of. Updated {end.strftime("%B %-d, %Y")}.</p></div>'
     desc = f"MapleStory Classic Windia Free Market, {rng}: " + (", ".join(f"{itempages.shown(x['item'])} {'up' if x['chg'] > 0 else 'down'} {abs(round(x['chg'] * 100))}%" for x in (up[:2] + down[:2])) or "the week's prices") + "."
     pg = itempages.page("This week on the MapleStory Classic Free Market · Club FM", desc, itempages.SITE + "/recap/", b, None, itempages.OG + "recap.png", active="prices", crumbs=[("Prices", "/"), ("Weekly recap", "/recap/")])
     os.makedirs(os.path.join(out, "recap"), exist_ok=True)
