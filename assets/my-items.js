@@ -14,7 +14,7 @@
 (function () {
   "use strict";
   var H, ROOT, REF = null, REFP = null, DAY = 864e5;
-  var ST = { tab: "hold", rng: 30, sel: null, pick: {}, all: {}, view: "list" }, UNDO, TT = 0, DRAW = 0, NOTED = "";
+  var ST = { tab: "hold", rng: 30, sel: null, pick: {}, all: {}, view: "list" }, UNDO, TT = 0, UK = null, DRAW = 0, NOTED = "";
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
   var num = function (n) { return Number(n).toLocaleString("en-US"); };
@@ -454,8 +454,20 @@
     var s = $(".mi.veil .m-sheet"); if (!s) return; if (e.key === "Escape") { e.stopPropagation(); close(); if (ST.sel) { ST.sel = null; render(); } }
     if (e.key === "Tab") { var f = $$("button:not(:disabled),input,summary,select", s).filter(function (n) { return n.offsetParent; }); if (!f.length) return; if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
   });
-  function toast(m, un) { hideToast(); var t = document.createElement("div"); t.className = "mi toast"; t.innerHTML = "<span>" + esc(m) + "</span>" + (un ? '<button type="button" id="mi-undo">Undo</button>' : ""); document.body.appendChild(t); if (un) $("#mi-undo").onclick = undo; say(m); TT = setTimeout(function wait() { if (t.contains(document.activeElement)) TT = setTimeout(wait, 3000); else hideToast(); }, 9000); }
-  function hideToast() { clearTimeout(TT); var had = false; $$(".mi.toast").forEach(function (t) { had = had || t.contains(document.activeElement); t.remove(); }); if (had && !$(".mi.veil")) refocus(AT); }
+  function toast(m, un) { hideToast(); var t = document.createElement("div"); t.className = "mi toast"; t.innerHTML = "<span>" + esc(m) + "</span>" + (un ? '<button type="button" id="mi-undo">Undo</button>' : ""); document.body.appendChild(t); if (un) { $("#mi-undo").onclick = undo; UK = undoKey(); document.addEventListener("keydown", UK, true); } say(m); TT = setTimeout(function wait() { if (t.contains(document.activeElement)) TT = setTimeout(wait, 3000); else hideToast(); }, 9000); }
+  // the message is the last thing in the page, so with the keyboard Undo comes right after the control the player is on:
+  // one Tab to it, Shift and Tab back, or Tab again and on from where they were
+  function undoKey() {
+    var from = null, met = false;
+    return function (e) {
+      if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;
+      var u = $("#mi-undo"), a = document.activeElement; if (!u) return;
+      if (a === u) { if (from && from.isConnected) from.focus({ preventScroll: true }); else refocus(AT); if (e.shiftKey) e.preventDefault(); return; }
+      if (met || e.shiftKey || $(".mi.veil")) return;
+      met = true; from = a && a !== document.body ? a : null; e.preventDefault(); u.focus();
+    };
+  }
+  function hideToast() { clearTimeout(TT); if (UK) document.removeEventListener("keydown", UK, true); UK = null; var had = false; $$(".mi.toast").forEach(function (t) { had = had || t.contains(document.activeElement); t.remove(); }); if (had && !$(".mi.veil")) refocus(AT); }
   // the line a screen reader hears. It has to be on the page before its words are, and changes even when the words don't
   function live() { var l = $("#mi-live"); if (!l) { l = document.createElement("div"); l.id = "mi-live"; l.setAttribute("role", "status"); l.setAttribute("aria-live", "polite"); document.body.appendChild(l); } return l; }
   function say(m) { var l = live(); l.textContent = l.textContent === m ? m + "\u00a0" : m; }

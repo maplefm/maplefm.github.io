@@ -99,6 +99,7 @@ exports.FAULTS = [
   { part: "d", n: "an item opened from the keyboard stays unreached", from: "if (h2) h2.focus(); return;", to: "return;" },
   { part: "d", n: "Undo from its message drops the keyboard", from: 'if (had && !$(".mi.veil")) refocus(AT);', to: "" },
   { part: "d", n: "Undo by touch brings up the phone's keys", from: 'e = KEYS && $("#mi-q", ROOT);', to: 'e = $("#mi-q", ROOT);' },
+  { part: "d", n: "Undo is at the far end of the page for the keyboard", from: "met = true; from =", to: "return; from =" },
   { part: "d", n: "Undo vanishes while the keyboard is on it", from: "if (t.contains(document.activeElement)) TT = setTimeout(wait, 3000); else hideToast();", to: "hideToast();" },
   { part: "d", n: "selling some moves the player to another item", from: "close(); if (innerWidth <= 1000) ST.sel = null; change(", to: "close(); ST.sel = null; change(" },
   { part: "d", file: C, n: "sideways, an item needs scrolling to reach its buttons", from: ".mi .m-2 > .askf { grid-column: 2; grid-row: 2 / span 2; align-self: start; }", to: "" },
