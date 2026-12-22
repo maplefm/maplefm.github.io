@@ -128,7 +128,7 @@ h2::before{display:none}h2{padding-left:0}
 .pchip.r{transform:translate(calc(-100% + 12px),-140%)}.pchip.r.dn{transform:translate(calc(-100% + 12px),40%)}
 .pchip.short span{display:none}.pchip.short{padding:3px 4px}
 .pchip kbd{background:#fff;color:var(--accent);border-radius:50%;width:17px;height:17px;display:inline-grid;place-items:center;font:800 .75rem Inter,system-ui,sans-serif;flex:none}
-.pchip:hover{filter:brightness(1.12);z-index:6}
+.pchip:hover{z-index:6}
 .xk{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:6px;background:var(--panel2);border:1px solid var(--line2);font:800 .75rem Inter,system-ui,sans-serif;color:var(--accent);margin-right:2px;vertical-align:1px}
 .mhint{margin:6px 0 0}.mhint kbd,.dnext kbd{border:1px solid var(--line2);border-radius:5px;padding:0 5px;background:var(--panel2);font-size:.75rem}
 .minibtn{margin-left:8px;border:1px solid var(--line2);background:var(--panel);color:var(--accent);font:700 .8125rem Inter,system-ui,sans-serif;border-radius:999px;padding:6px 12px;cursor:pointer}

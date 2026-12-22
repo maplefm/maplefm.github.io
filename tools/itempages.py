@@ -150,7 +150,7 @@ a{color:var(--accent)} .top{display:flex;justify-content:space-between;align-ite
 .hd{display:flex;gap:14px;align-items:center}.hd img{width:36px;height:36px;zoom:2;flex:none;box-sizing:border-box;padding:2px;image-rendering:pixelated;background:var(--slot);border-radius:8px;object-fit:scale-down}.hd img.sprite{zoom:1;width:80px;height:80px;border-radius:16px;padding:6px}
 h1{margin:0;font-size:1.625rem;line-height:1.15}.sub{color:var(--muted);font-weight:700;font-size:.90625rem;margin:2px 0 0}
 .sum{margin:12px 0 0;padding-left:20px;font-size:.90625rem}.sum li{margin:4px 0}
-.faq{margin:22px 0 0;border:1px solid var(--line2);border-radius:10px;padding:10px 14px;background:var(--panel2)}.faq summary{cursor:pointer;font-weight:800}.faq h3{font-size:1rem;margin:12px 0 2px}.faq p{margin:0}
+.blk>.faq:first-child{margin-top:0!important}.faq{margin:22px 0 0;border:1px solid var(--line2);border-radius:10px;padding:10px 14px;background:var(--panel2)}.faq summary{cursor:pointer;font-weight:800}.faq h3{font-size:1rem;margin:12px 0 2px}.faq p{margin:0}
 .ans{margin:12px 0 0;font-weight:600;line-height:1.45}.big{font-size:2rem;font-weight:900;margin:16px 0 0;display:flex;flex-wrap:wrap;align-items:center;column-gap:8px}.big .chg{margin-left:0}.big small{font-size:.90625rem;color:var(--muted);font-weight:700}
 .chg{display:inline-block;white-space:nowrap;font-size:.8125rem;font-weight:800;padding:2px 10px;border-radius:999px;margin-left:8px;vertical-align:middle}.chg.up{color:var(--up);background:var(--up-soft)}.chg.down{color:var(--down);background:var(--down-soft)}
 .note{color:var(--muted);font-size:.90625rem;margin:6px 0 0}
@@ -886,6 +886,12 @@ def main():
         # it on the right. No grades: how to get it takes the middle.
         mid, right = (lad, eqh + guide) if lad else (guide, eqh)
         cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith price") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
+        # no grades and no stats (most Cash Shop items, scrolls): the days sit beside the price instead of under it, so the
+        # right half of a computer screen isn't empty. The order on a phone stays the same.
+        if not lad and not eqh:
+            left, day = _sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith price") if ZEN else ""), _sec(stk, "", "Stacks") + _sec(days, "", "History")
+            last = _sec(faq + more, "", "More")
+            cols = [left, day, _sec(guide, "", "How to get") + last] if guide and day else [left, day + _sec(guide, "", "How to get") + last]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
 <script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=8" defer></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
