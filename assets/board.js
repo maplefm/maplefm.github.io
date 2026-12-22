@@ -5974,8 +5974,7 @@
   // The trade journal is merged, never replaced (Dec 22 2026). The account used to keep whichever device saved last, so
   // a trade logged on a phone was gone for good once a PC left open saved its own older list. fm-trades-base holds the
   // trade ids both sides had at the last save: a trade in it that one side no longer has was deleted there, a trade not
-  // in it is new. Without it (nothing saved from here yet, or the save was refused) every trade on either side is kept: one
-  // deleted elsewhere may come back and can be deleted again, one that is lost can't be brought back.
+  // in it is new. Without it, see firstMeet.
   var DIRTY_KEYS = {};
   function tradesOf(v) { try { var a = JSON.parse(v || "null"); return Array.isArray(a) ? a : null; } catch (e) { return null; } }
   function mergeTrades(theirs, mine, base) {
@@ -5997,10 +5996,23 @@
       if (v != null) o[n] = v;
     }); return o;
   }
+  // what a merge leaves out is kept in this browser, for this account: fm-sync-left, a list of { k, mine, theirs, at }.
+  // It is only ever added to. False when there is no room, and then nothing may be left out.
+  function setAside(l) {
+    if (!l.length) return true; var was = readJ(localStorage.getItem("fm-sync-left")) || [], at = Date.now();
+    try { localStorage.setItem("fm-sync-left", JSON.stringify(was.concat(l.map(function (x) { return { k: x.k, mine: x.mine, theirs: x.theirs || null, at: at }; })))); return true; } catch (e) { return false; }
+  }
   function mergeSell(th, me, was) {
     var by = function (l) { var o = {}; (l || []).forEach(function (s) { o[s.i] = s; }); return o; }, a = by(th), b = by(me), w = by(was), m = mergeMap(a, b, w);
-    // copies added on both devices add up
-    return Object.keys(m).map(function (n) { var x = a[n], y = b[n], z = w[n], o = Object.assign({}, m[n]); if (x && y) o.q = z ? Math.max(1, x.q + y.q - z.q) : Math.max(x.q, y.q); return o; }).sort(function (x, y) { return (x.t || 0) - (y.t || 0); });
+    // copies added or taken off on two devices add up. Not when both hold the same number (one change, made twice), and
+    // not when it would leave none or neither had it before: then the account's number stays, or the later one, and the
+    // other is set aside
+    var no = [], L = Object.keys(m).map(function (n) {
+      var x = a[n], y = b[n], z = w[n], o = Object.assign({}, m[n]); if (!x || !y || x.q === y.q) return o;
+      var sum = z ? x.q + y.q - z.q : 0, mine = !z && (y.t || 0) > (x.t || 0); if (sum > 0) { o.q = sum; return o; }
+      no.push({ k: "fm-sell", mine: y, theirs: x }); return Object.assign({}, mine ? y : x);
+    });
+    setAside(no); return L.sort(function (x, y) { return (x.t || 0) - (y.t || 0); });
   }
   // A save can arrive and its answer be lost. What was last sent is remembered (as a short sum of each setting), so when
   // the account turns out to hold exactly that, it counts as seen, and nothing is added a second time.
@@ -6029,10 +6041,10 @@
   // Someone else signed in on this browser: the lists here belong to the last account. They are cleared for the new one
   // and never saved to it; what that account hadn't received yet is set aside here until it signs in again.
   function otherAccount(id) {
-    var was = localStorage.getItem("fm-sync-who"), M = ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try"];
+    var was = localStorage.getItem("fm-sync-who"), M = ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try", "fm-sync-left"];
     if (!was || was === id) { saveLSRaw("fm-sync-who", id); return false; }
     var mine = syncBlob(), base = readJ(localStorage.getItem("fm-sync-base")) || {}, ids = JSON.stringify((tradesOf(mine["fm-trades"]) || []).map(function (t) { return t.id; }));
-    if (ids !== (localStorage.getItem("fm-trades-base") || "[]") || Object.keys(mine).some(function (k) { return k !== "fm-trades" && k !== "fm-pos" && mine[k] !== base[k]; })) {
+    if (ids !== (localStorage.getItem("fm-trades-base") || "[]") || Object.keys(mine).some(function (k) { return k !== "fm-trades" && k !== "fm-pos" && mine[k] !== base[k]; }) || localStorage.getItem("fm-sync-left")) {
       M.forEach(function (k) { var v = localStorage.getItem(k); if (v != null) mine[k] = v; });
       try { localStorage.setItem("fm-aside-" + was, JSON.stringify(mine)); } catch (e) { return null; }   // no room to set it aside: nothing is cleared, and nothing is sent
     }
@@ -6040,19 +6052,47 @@
     var back = readJ(localStorage.getItem("fm-aside-" + id)); if (back) { Object.keys(back).forEach(function (k) { saveLSRaw(k, back[k]); }); localStorage.removeItem("fm-aside-" + id); }
     saveLSRaw("fm-sync-who", id); return true;
   }
+  // A browser that last saved with an older page has no record of what both sides held, only when that was (fm-sync-at,
+  // set after a save or load that worked). What it lists from before then was in the account at that time. If the account
+  // has dropped it since, it stays dropped, and where both list an item the later change counts, never the larger number.
+  // The account may also have lost it to the old last-one-wins saves, so what is left out here is not thrown away: it
+  // stays in this browser as fm-sync-left. With no room for that nothing is left out.
+  function firstMeet(acc, at) {
+    var out = {}, no = [], old = function (x) { return at && (x.t || 0) <= at; }, th = tradesOf(acc["fm-trades"]), there = {};
+    if (th) { th.forEach(function (t) { there[t.id] = 1; }); out.gone = TRADES.filter(function (t) { return !there[t.id] && old(t); }); out.gone.forEach(function (t) { no.push({ k: "fm-trades", mine: t }); }); }
+    ["fm-sell", "fm-watch"].forEach(function (k) {
+      var a = readJ(acc[k]), b = readJ(localStorage.getItem(k)), arr = k === "fm-sell", o = {}; if (!a || !b) return;
+      var by = function (l) { if (!arr) return l; var m = {}; l.forEach(function (x) { m[x.i] = x; }); return m; }, bare = function (x) { return JSON.stringify(Object.assign({}, x, { t: 0 })); }; a = by(a); b = by(b);
+      var name = function (n, x) { return x && !arr ? Object.assign({ i: n }, x) : x; };
+      Object.keys(Object.assign({}, a, b)).forEach(function (n) {
+        var x = a[n], y = b[n], mine = y && (x ? (y.t || 0) > (x.t || 0) : !old(y));
+        if (mine || x) o[n] = mine ? y : x;
+        if (y && (x ? bare(x) !== bare(y) : !mine)) no.push({ k: k, mine: name(n, y), theirs: name(n, x) });
+      });
+      out[k] = JSON.stringify(arr ? Object.keys(o).map(function (n) { return o[n]; }).sort(function (x, y) { return (x.t || 0) - (y.t || 0); }) : o);
+    });
+    return setAside(no) ? out : {};
+  }
   // brings in what the account holds that this browser has not seen; true when something here changed. An answer older
   // than the last save is a late copy and is left alone.
   function takeNewer(s) {
     if (!s.settings || !Object.keys(s.settings).length || Number(s.updated || 0) < Number(localStorage.getItem("fm-sync-at") || 0)) return false;
     var ch = false, was = readJ(localStorage.getItem("fm-sync-base")), th = tradesOf(s.settings["fm-trades"]), base = tradesOf(localStorage.getItem("fm-trades-base")), sent = readJ(localStorage.getItem("fm-sync-try")) || {};
     var arrived = function (k) { return sent[k] && sent[k] === sumOf(s.settings[k]); };
-    if (th && arrived("fm-trades")) base = th.map(function (t) { return t.id; });
+    // (the account's time is in whole seconds, an entry's in thousandths. A trade logged in the seconds before that save
+    // may be another device's, so it isn't taken for one deleted here)
+    var at = Number(localStorage.getItem("fm-sync-at") || 0), ms = at && at < 1e11 ? at * 1000 + 999 : at, first = {};
+    if (!was && at && Number(s.updated) === at) { was = s.settings; base = th && th.filter(function (t) { return (t.t || 0) < ms - 5000; }); }   // the account is as this browser left it
+    else if (!was) { first = firstMeet(s.settings, ms); if (first.gone) base = first.gone; }
+    if (th && arrived("fm-trades")) base = th;
+    base = base && base.map(function (t) { return t && t.id || t; });
     if (th && setTrades(mergeTrades(th, TRADES, base))) ch = true;
     Object.keys(s.settings).forEach(function (k) {
       if (k === "fm-trades" || k === "fm-pos" || SYNC_KEYS.indexOf(k) < 0) return;
       var here = localStorage.getItem(k), v = s.settings[k], old = arrived(k) ? v : was ? was[k] : null, list = /^fm-(watch|sell|sell-hide|sold)$/.test(k), touched = was || arrived(k) ? here != null && here !== old : list && here != null || DIRTY_KEYS[k];
+      if (first[k]) v = first[k];
       if (here === v) return;
-      if (touched) {
+      if (touched && !first[k]) {
         var a = readJ(v), b = readJ(here), c = readJ(old);
         if (k === "fm-sell" && Array.isArray(a) && Array.isArray(b)) v = JSON.stringify(mergeSell(a, b, c));
         else if (k === "fm-sold" && a && b) v = JSON.stringify(mergeSold(a, b));

@@ -4,11 +4,12 @@
 //   E. two tabs: the second one's save dropped the trade logged in the first, here and in the account.
 //   F. someone else signing in on the same browser got the first person's lists saved over their account.
 //   G. a list that had never been saved was replaced by whatever the account held.
+//   H. a browser last used with the older page brought back what another device had deleted, and the larger quantity won.
 //   C. a save that failed still read "settings saved" in the account menu, and wasn't tried again.
-// Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/settings-save.mjs [page|two|one]
+// Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/settings-save.mjs [page|two|one|old]
 // (no word: all the parts, one after the other, each in a process of its own: each starts from an empty account)
 import { createRequire } from "module"; import { fileURLToPath } from "url"; import fs from "fs"; import path from "path"; import { spawnSync } from "child_process";
-if (!process.argv[2]) process.exit(["page", "two", "one"].map((p) => spawnSync(process.execPath, ["--experimental-sqlite", fileURLToPath(import.meta.url), p], { stdio: "inherit" }).status).some((x) => x !== 0) ? 1 : 0);
+if (!process.argv[2]) process.exit(["page", "two", "one", "old"].map((p) => spawnSync(process.execPath, ["--experimental-sqlite", fileURLToPath(import.meta.url), p], { stdio: "inherit" }).status).some((x) => x !== 0) ? 1 : 0);
 const rq = createRequire(import.meta.url), pw = rq("playwright"), R = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), fx = rq("./fixture.cjs");
 const { makeRig } = await import("./signedin/rig.mjs");
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
@@ -32,7 +33,7 @@ const held = (s) => { try { return JSON.parse(s.settings["fm-trades"]); } catch 
 
 const on = (x) => process.argv[2] === x;
 // ---- the page
-if (on("page") || on("two") || on("one")) {
+if (on("page") || on("two") || on("one") || on("old")) {
   const rg = rig; let who = "member", mode = "", posts = 0;
   for (const c of [c1, c2]) await c.route(/^https:\/\/api\.maplefm\.gg\/me/, async (route) => {
     const q = route.request(), u = new URL(q.url()), h = { "content-type": "application/json", "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };
@@ -72,6 +73,51 @@ if (on("page") || on("two") || on("one")) {
   // a journal this browser could never save, and a newer copy from a phone
   await p1.evaluate((l) => { ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try"].forEach((k) => localStorage.removeItem(k)); localStorage.setItem("fm-trades", JSON.stringify(l)); }, many(300)); await p1.reload(); await ready(p1); await p1.waitForTimeout(1500);
   ok("G. 300 trades that had never been saved are kept when the account holds others: all of both", (await names(p1)).split(",").length === 303, (await names(p1)).split(",").length);
+  }
+  if (on("old")) {
+  // H. a browser that last saved with the page before this change: it knows when that was (fm-sync-at), not what
+  const KN = "Steely Throwing Knives", save = async (o) => (await rg.call("/me/settings", "member", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, JSON.stringify(v)])) }) })).json();
+  const T = (id, i, t) => ({ id, i, side: "buy", q: 1, p: 1000000, t }), S = (i, q, t) => ({ i, q, t });
+  const start = async (p, o) => { await p.goto("about:blank"); const c = p.context(); const s = await c.newPage(); await s.route("https://maplefm.gg/set", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "" })); await s.goto("https://maplefm.gg/set"); await s.evaluate((o) => { localStorage.clear(); for (const k in o) localStorage.setItem(k, typeof o[k] === "string" ? o[k] : JSON.stringify(o[k])); }, o); await s.close(); await p.goto("https://maplefm.gg/#positions"); await ready(p); await p.waitForTimeout(4500); };
+  const see = (p) => p.evaluate(() => { const J = (k) => JSON.parse(localStorage.getItem(k) || "null"); return { trades: (J("fm-trades") || []).map((t) => t.id).sort().join(), sell: (J("fm-sell") || []).map((x) => x.i + " " + x.q).sort().join(), watch: Object.keys(J("fm-watch") || {}).sort().join(), left: J("fm-sync-left") }; });
+  const inAcct = async () => { const s = (await get(rg)).settings, J = (k) => JSON.parse(s[k] || "null"); return { trades: (J("fm-trades") || []).map((t) => t.id).sort().join(), sell: (J("fm-sell") || []).map((x) => x.i + " " + x.q).sort().join(), watch: Object.keys(J("fm-watch") || {}).sort().join() }; };
+  const both = async (p, w) => { const a = await see(p), c = await inAcct(); return ["trades", "sell", "watch"].every((k) => a[k] === w[k] && c[k] === w[k]); };
+  const left = async (p) => ((await see(p)).left || []).map((x) => x.k + " " + (x.mine.id || x.mine.i + (x.mine.q ? " " + x.mine.q : "")) + (x.theirs && x.theirs.q ? " / " + x.theirs.q : "")).sort().join();
+  await p2.goto("about:blank"); await p1.goto("about:blank"); const old = Date.now() - 3e6, wait = () => new Promise((r) => setTimeout(r, 1100));   // the account's time is in whole seconds
+  // the browser and the account held the same; then another device deleted a trade, went from 14 sets to 9, stopped watching an item and logged a trade
+  const A = { "fm-trades": [T("keep", "Pan Lid", old), T("gone", "Work Gloves", old + 1)], "fm-sell": [S(KN, 14, old + 2), S("Pan Lid", 2, old + 3)], "fm-watch": { "Pan Lid": { t: old }, "Work Gloves": { t: old } } };
+  const t0 = (await save(A)).updated, was = { ...A, "fm-sync-at": String(t0) }, after = (t0 + 5) * 1000; await wait();
+  const now = { "fm-trades": [T("keep", "Pan Lid", old), T("new", "Steel Slain", after)], "fm-sell": [S(KN, 9, after)], "fm-watch": { "Pan Lid": { t: old } } }, want = { trades: "keep,new", sell: KN + " 9", watch: "Pan Lid" };
+  await save(now); await start(p1, was); const LEFT = "fm-sell Pan Lid 2,fm-sell " + KN + " 14 / 9,fm-trades gone,fm-watch Work Gloves";
+  ok("H. an older browser opens the page: the deleted trade stays deleted, 9 sets stay 9, the new trade arrives", await both(p1, want), [await see(p1), await inAcct()]);
+  ok("H. what was left out is still in this browser", (await left(p1)) === LEFT, await left(p1));
+  await p1.reload(); await ready(p1); await add(p1, "Red Whip"); await p1.waitForTimeout(4000); const a1 = await inAcct();
+  ok("H. a refresh and the next save bring nothing back", a1.sell === want.sell && a1.watch === want.watch && a1.trades.split(",").length === 3 && !/gone/.test(a1.trades) && (await left(p1)) === LEFT, [a1, await left(p1)]);
+  // someone else signs in here and leaves again: the set-aside list is the first person's, not seen by the other, and still there after
+  const visit = async (n) => { who = n; await p1.goto("about:blank"); await p1.goto("https://maplefm.gg/#positions"); await ready(p1); await p1.waitForTimeout(1500); await ready(p1); return left(p1); };
+  const theirs = await visit("kofi"), again = await visit("member"); ok("H. another person on this browser doesn't see what was set aside, and its owner finds it again", theirs === "" && again === LEFT, [theirs, again]);
+  // a trade the older page's saves wiped from the account looks the same from here as one that was deleted: it is never lost
+  await save(A); await wait(); await p1.evaluate(() => { ["fm-sync-base", "fm-trades-base", "fm-sync-try"].forEach((k) => localStorage.removeItem(k)); });
+  const t2 = (await save({ ...A, "fm-trades": A["fm-trades"].concat([T("wiped", "Steel Slain", old + 9)]) })).updated; await wait(); await save(A);
+  await p1.evaluate(([o, at]) => { localStorage.setItem("fm-trades", o); localStorage.setItem("fm-sync-at", at); }, [JSON.stringify(A["fm-trades"].concat([T("wiped", "Steel Slain", old + 9)])), String(t2)]);
+  await p1.reload(); await ready(p1); await p1.waitForTimeout(4500);
+  ok("H. a trade wiped by an older page's save is set aside whole, next to what was there", /fm-trades gone/.test(await left(p1)) && /fm-trades wiped/.test(await left(p1)) && (await see(p1)).left.some((x) => x.mine.id === "wiped" && x.mine.p === 1000000 && x.mine.i === "Steel Slain"), await left(p1));
+  // the same, with changes of its own that never reached the account
+  await wait(); await save(now); await start(p1, { ...was, "fm-trades": A["fm-trades"].concat([T("mine", "Dark Cleave", after + 9)]), "fm-sell": [S(KN, 16, after + 9), S("Dark Cleave", 3, after + 9)] });
+  ok("H. what it added after its last save is kept, and the later quantity counts", await both(p1, { trades: "keep,mine,new", sell: "Dark Cleave 3," + KN + " 16", watch: "Pan Lid" }), [await see(p1), await inAcct()]);
+  // nothing changed in the account since: a deletion and a lower quantity made here stand
+  await wait(); const t1 = (await save(A)).updated;
+  await start(p1, { "fm-trades": [A["fm-trades"][0]], "fm-sell": [S(KN, 9, (t1 + 5) * 1000)], "fm-watch": { "Pan Lid": { t: old } }, "fm-sync-at": String(t1) });
+  ok("H. changes made here just before the new page: deleted stays deleted, 9 stays 9, nothing set aside", await both(p1, { trades: "keep", sell: KN + " 9", watch: "Pan Lid" }) && !(await see(p1)).left, [await see(p1), await inAcct()]);
+  // two devices that both know the last shared copy: 14 sets, 5 Pan Lids
+  const meet = async (mine, other) => { await wait(); const s = { "fm-trades": [], "fm-sell": [S(KN, 14, old), S("Pan Lid", 5, old)] }, at = (await save(s)).updated; await wait(); await save({ ...s, "fm-sell": other }); await start(p1, { "fm-trades": [], "fm-trades-base": [], "fm-sell": mine, "fm-sync-at": String(at), "fm-sync-base": { "fm-sell": JSON.stringify(s["fm-sell"]) } }); return [(await inAcct()).sell, await left(p1)]; };
+  const m1 = await meet([S(KN, 9, after), S("Pan Lid", 2, after)], [S(KN, 9, after), S("Pan Lid", 1, after)]);
+  ok("H. 14 to 9 on both devices is 9. 5 to 2 here and 5 to 1 there: the account's 1 stays, the 2 is set aside", m1[0] === "Pan Lid 1," + KN + " 9" && m1[1] === "fm-sell Pan Lid 2 / 1", m1);
+  const m2 = await meet([S(KN, 11, after), S("Pan Lid", 5, old)], [S(KN, 12, after), S("Pan Lid", 4, after)]);
+  ok("H. 3 sold here and 2 there: 9 of 14 left. Lowered there only: lowered", m2[0] === "Pan Lid 4," + KN + " 9" && m2[1] === "", m2);
+  // no room to set anything aside: nothing may be left out
+  await wait(); await save(now); await p1.addInitScript(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === "fm-sync-left") throw new DOMException("full", "QuotaExceededError"); return s.call(this, k, v); }; });
+  await start(p1, was); ok("H. no room to set it aside: every trade is kept", (await see(p1)).trades === "gone,keep,new", await see(p1));
   }
   if (on("two")) {
   // D. overlapping edits and removals, each device saving without having seen the other's change
