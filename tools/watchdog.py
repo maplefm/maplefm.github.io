@@ -111,7 +111,8 @@ def private_archive(read=0, path="/tmp/private_archive.json", now=None, hours=6)
 def world_listings(world, pumping, path="/tmp/private_archive.json", now=None, hours=2):
     """Is this world still getting listings? "Fresh prices" can't tell: Windia alone keeps it green. On Dec 22 2026 Zenith
     stopped at 5:58 AM Eastern and nothing said so. 2 hours: from Nov 28 to Dec 22 that would have told 9 stops in Windia and
-    10 in Zenith, each of 4 hours or more, and no ordinary quiet spell. The time is the scan report's own, made every half hour.
+    10 in Zenith, each of 4 hours or more, and no ordinary quiet spell. Only the main feed counts: a few rows from streams don't
+    make a world covered. The time is the scan report's own, made every half hour.
     pumping: prices are being built. When they are not, "Fresh prices" is the alarm and an old report here is not a second one."""
     now = now or NOW
     try:
@@ -121,8 +122,8 @@ def world_listings(world, pumping, path="/tmp/private_archive.json", now=None, h
         if now - s["at"] > 3 * 3600: return (True, "not known while prices are stopped") if not pumping else (False, "the scan report is missing or over 3 hours old")
         if world not in s["min"]: return False, "the stored scans could not be read"
         m = s["min"][world]
-        if m is None or m >= hours * 60: return False, "no new %s listings for %s. Check that the scanners are on and signed in to %s" % (world, "over a week" if m is None else "%d hours" % (m / 60), world)
-        return True, "newest listing was %d min old at the last report" % m
+        if m is None or m >= hours * 60: return False, "the main scan feed has sent no %s shops for %s. Check that the scanners are on and signed in to %s" % (world, "over a week" if m is None else "%d hours" % (m / 60), world)
+        return True, "the main scan feed's newest shop was %d min old at the last report" % m
     except Exception: return False, "the check of the scan feeds did not run"
 
 
