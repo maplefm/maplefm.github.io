@@ -97,6 +97,23 @@ ok("watchdog: both worlds are checked on every run, each under its own name", 'f
 late = re.search(r"const LATER = new Set\(\[(.*?)\]", open(os.path.join(ROOT, "worker", "src", "index.js"), encoding="utf-8").read()).group(1)
 ok("the server sends these to the owner at once, not with the morning report", "listings" not in late and "scanner health" in late)
 
+# "Price data" reads both worlds' price files (Dec 22 2026: it read Windia's only, so Zenith's could stop unseen)
+exec(re.search(r"def price_data\(.*?(?=\n\n\n)", src, re.S).group(0), ns)
+def P(w=(500, 5), z=(300, 5), pumping=False):          # (items, minutes old), or None: not readable
+    def get(url, timeout=25):
+        x = z if "zenith" in url else w
+        return (200, json.dumps({"at": (NOW - x[1] * 60) * 1000, "rows": [{}] * x[0]}), 7) if x else (404, "", 7)
+    return ns["price_data"](get, NOW, pumping)
+ok("prices of both worlds fine", P()[0] is True and "Windia 500 items" in P()[1] and "Zenith 300 items" in P()[1] and P()[2] == 14, P()[1])
+ok("Zenith's prices stop while Windia's go on: red, and it says which", P(z=(300, 70))[0] is False and P(z=(300, 70))[1] == "Zenith prices are 70 min old", P(z=(300, 70))[1])
+ok("and the other way round", P(w=(500, 70))[0] is False and "Windia" in P(w=(500, 70))[1])
+ok("the longest pause seen, 28 minutes, and 59: fine", P(z=(300, 28))[0] and P(z=(300, 59))[0])
+ok("both old and no scans taken in: Fresh prices tells that, not this", P((500, 70), (300, 70))[0] is True)
+both = P((500, 70), (300, 70), True); ok("both old while scans are taken in: the board isn't being built, red", both[0] is False and "Windia" in both[1] and "Zenith" in both[1], both[1])
+ok("scans taken in and prices current: fine", P(pumping=True)[0] and P(z=(300, 59), pumping=True)[0])
+ok("a file missing, or nearly empty: red, with the world", not P(z=None)[0] and "Zenith prices can't be read" in P(z=None)[1] and not P(w=None)[0] and not P(w=(99, 5))[0] and not P(z=(99, 5))[0] and P(z=(100, 5))[0])
+ok("watchdog uses it", 'check("Price data", *price_data(get, NOW, fresh))' in src and "summary-public.json" not in src.replace(re.search(r"def price_data\(.*?(?=\n\n\n)", src, re.S).group(0), ""))
+
 yml = open(os.path.join(ROOT, ".github", "workflows", "watchdog.yml"), encoding="utf-8").read()
 ok("the archive token reaches exactly one step of the watchdog, and not the browser or repair steps",
    yml.count("secrets.ARCHIVE_TOKEN") == 1 and "archivewatch.py /tmp/private_archive.json" in yml.split("secrets.ARCHIVE_TOKEN")[1].split("- name:")[0])

@@ -127,6 +127,22 @@ def world_listings(world, pumping, path="/tmp/private_archive.json", now=None, h
     except Exception: return False, "the check of the scan feeds did not run"
 
 
+def price_data(get, now, pumping, base="https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"):
+    """Each world's public price file: readable, 100 items or more, and not left behind by the other world's. Both are
+    rebuilt every pass (longest gap Dec 21 to 22: 28 minutes). pumping: scans are being taken in ("Fresh prices" is green).
+    Both old while pumping: the board isn't being built, and only this can see it. Both old and not pumping: "Fresh prices"
+    is the alarm, so it isn't told twice. Returns (ok, detail, ms)."""
+    bad, said, ages, total = [], [], {}, 0
+    for world, name in (("Windia", "summary-public.json"), ("Zenith", "summary-zenith-public.json")):
+        st, body, ms = get(base + name + "?t=" + str(int(now))); total += ms or 0
+        try: d = json.loads(body); n, ages[world] = len(d["rows"]), (now - d["at"] / 1000) / 60
+        except Exception: bad.append("%s prices can't be read (status %s)" % (world, st)); continue
+        if n < 100: bad.append("%s has only %d items" % (world, n))
+        said.append("%s %d items, %.0f min old" % (world, n, ages[world]))
+    if pumping or (ages and min(ages.values()) < 45): bad += ["%s prices are %.0f min old" % (w, a) for w, a in ages.items() if a > 60]
+    return not bad, "; ".join(bad or said), total
+
+
 checks, repairs = [], []
 
 
@@ -352,12 +368,7 @@ except Exception:
 fresh = age is not None and age < 45
 check("Fresh prices", fresh, f"updated {age:.0f} min ago" if age is not None else f"no signature (status {st})", ms, None if fresh else "pump")
 
-st, body, ms = get("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json?t=" + str(int(NOW)))
-try:
-    n = len(json.loads(body).get("rows") or json.loads(body))
-except Exception:
-    n = 0
-check("Price data", n > 100, f"{n} items" if n else f"unreadable (status {st})", ms)
+check("Price data", *price_data(get, NOW, fresh))
 
 # 3b. Scanners: the pump's hourly health check (tools/health.py): a watcher that stops reading rooms, falls behind or
 # runs an old release
