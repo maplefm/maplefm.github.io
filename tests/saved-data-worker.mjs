@@ -48,6 +48,31 @@ await run("lock", async () => {
   const rig = await newRig({}); slow(rig); const r = await Promise.all([rig.call("/admin/note", "admin", J({ id: IDS.member, locked: true })), rig.call("/me", "member", J({ ign: "SynthName" }))]), a = await acct(rig);
   ok("lock", "an account locked while its player saves a name, both answered ok: it stays locked and the name is kept", a.locked === true && a.ign === "SynthName", { answered: r.map((x) => x.status), locked: a.locked, ign: a.ign || "" });
 });
+// the hourly job that puts missing alerts back reads every player's list, which can take longer than one turn lasts
+await run("alerthour", async () => {
+  const rig = await newRig({}), { reindex, reindexAll } = await import(pathToFileURL(path.join(R, "worker/src/alerts.js")).href), w = (ms) => new Promise((r) => setTimeout(r, ms)), al = (item) => [{ id: "a1", item, on: true }];
+  for (let i = 0; i < 130; i++) await rig.KV.put("alerts:8000000000" + String(i).padStart(8, "0"), JSON.stringify(al("Item " + i)));
+  const g = rig.KV.get; rig.KV.get = async (k, t) => { if (/^alerts:\d/.test(k)) await w(50); return g(k, t); };
+  const t0 = Date.now(), all = reindexAll(rig.env); await w(5400); const t1 = Date.now(); await rig.KV.put("alerts:" + IDS.member, JSON.stringify(al("Work Gloves"))); await reindex(rig.env, IDS.member, al("Work Gloves")); const waited = Date.now() - t1;
+  await all; rig.KV.get = g; const idx = JSON.parse(await rig.KV.get("alerts:index") || "{}");
+  ok("alerthour", "an alert saved while the hourly job is still reading: it stays on the list, and so do the ones the job found", (idx["work gloves"] || []).includes(IDS.member) && (idx["item 0"] || []).length === 1 && (idx["item 129"] || []).length === 1, { kept: (idx["work gloves"] || []).length, jobMs: Date.now() - t0 });
+  ok("alerthour", "and the player's save didn't wait for the job", waited < 1000, { ms: waited });
+});
+// a scanner linked in the second a sign-in takes: linking uses up the code and makes a new one
+await run("signin", async () => {
+  const rig = await newRig({}), was = globalThis.fetch; await rig.KV.put("acct:" + IDS.member, JSON.stringify({ id: IDS.member, name: "Synthetic 01", code: "ABC234", watchers: [] })); await rig.KV.put("code:ABC234", IDS.member); let who = IDS.member, linked = 0;
+  globalThis.fetch = async (u, o) => {
+    const url = String(u && u.url || u), js = (x) => new Response(JSON.stringify(x), { status: 200, headers: { "Content-Type": "application/json" } });
+    if (/oauth2\/token$/.test(url)) return js({ access_token: "synthetic-not-real" });
+    if (/users\/@me$/.test(url)) return js({ id: who, username: "synthetic" });
+    if (/users\/@me\/guilds\//.test(url)) { if (who === IDS.member) linked = (await rig.call("/link", "visitor", J({ code: "ABC234", hid: "aaaaaaaaaaaaaaaa" }))).status; return js({ roles: [], user: { id: who } }); }
+    return was(u, o);
+  };
+  const go = () => rig.call("/callback?code=x&state=s", "visitor", { headers: { Cookie: "fm_state=s" }, redirect: "manual" }), r = await go(), a = await acct(rig);
+  ok("signin", "a scanner linked while its player signs in: both stay, and the page shows the new code, not the used one", r.status === 302 && linked === 200 && (a.watchers || []).length === 1 && a.code !== "ABC234" && (await rig.KV.get("code:" + a.code)) === IDS.member, { answered: [r.status, linked], scanners: (a.watchers || []).length, usedCodeBack: a.code === "ABC234" });
+  who = "800000000000000099"; const q = await go(); globalThis.fetch = was; const b = JSON.parse(await rig.KV.get("acct:" + who) || "{}");
+  ok("signin", "a first sign-in still gets a working code", q.status === 302 && !!b.created && (await rig.KV.get("code:" + b.code)) === who, { answered: q.status, code: !!b.code });
+});
 // two scanners linked at once, and the database that hands out turns not answering
 await run("turns", async () => {
   const rig = await newRig({}); await rig.KV.put("code:ABC234", IDS.member); await rig.KV.put("code:DEF567", IDS.member); slow(rig);
@@ -57,8 +82,10 @@ await run("turns", async () => {
   const r = await rig.call("/me", "member", J({ ign: "NoTurn" })); rig.DB.prepare = p;
   ok("turns", "the database doesn't answer: the player's save still goes through", r.ok && (await acct(rig)).ign === "NoTurn", { answered: r.status });
   try { rig.DB.sq.prepare("INSERT OR REPLACE INTO turns (k, who, until) VALUES (?, 'crashed', ?)").run("acct:" + IDS.member, Date.now() + 5000); } catch (e) {}
-  const t = Date.now(), q = await rig.call("/me", "member", J({ ign: "AfterCrash" })), took = Date.now() - t;
+  let asks = 0; rig.DB.prepare = (x) => { asks++; return p(x); };
+  const t = Date.now(), q = await rig.call("/me", "member", J({ ign: "AfterCrash" })), took = Date.now() - t; rig.DB.prepare = p;
   ok("turns", "a turn left behind by a crash: the next save waits at most 7 seconds and is kept", q.ok && took < 7500 && (await acct(rig)).ign === "AfterCrash", { answered: q.status, ms: took });
+  ok("turns", "and it asks the database fewer than 50 times, Cloudflare's lowest limit for one request", asks < 50, { asks });
 });
 // the hourly Discord role job reads an account, asks Discord, then writes the whole account back
 await run("rolesync", async () => {

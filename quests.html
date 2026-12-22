@@ -639,8 +639,9 @@ img.px{image-rendering:pixelated;object-fit:contain}
       // a log last matched with someone else's account (a shared computer) is set aside, never sent to this one
       if (LOG.acct && a.id && LOG.acct !== a.id) { try { localStorage.setItem("fm-qlog-" + LOG.acct, JSON.stringify(LOG)); LOG = JSON.parse(localStorage.getItem("fm-qlog-" + a.id) || "null") || { fam: 0 }; } catch (e) { LOG = {}; } LOG.done = LOG.done || {}; LOG.doing = LOG.doing || {}; LOG.wait = LOG.wait || {}; LOG.level = LOG.level || 0; }
       var has = Object.keys(a.done).length + Object.keys(a.doing).length, up = LOG.wait.set || {};
-      // first time with this account, or the account came back empty: anything marked here and not there goes up
-      if (!LOG.acct || !has) { up = {}; Object.keys(LOG.done).forEach(function (n) { if (!a.done[n]) up[n] = "done"; }); Object.keys(LOG.doing).forEach(function (n) { if (!a.done[n] && !a.doing[n] && !LOG.done[n]) up[n] = "doing"; }); Object.assign(up, LOG.wait.set || {}); }
+      // first time with this account, or it has never held a log: anything marked here and not there goes up. One that was
+      // emptied on another device has a time on it, and stays empty
+      if (!LOG.acct || (!has && !a.updated)) { up = {}; Object.keys(LOG.done).forEach(function (n) { if (!a.done[n]) up[n] = "done"; }); Object.keys(LOG.doing).forEach(function (n) { if (!a.done[n] && !a.doing[n] && !LOG.done[n]) up[n] = "doing"; }); Object.assign(up, LOG.wait.set || {}); }
       // the account, with the changes made here that it hasn't confirmed yet on top: a mark taken off on another device stays off
       var here = LOG.done, nd = Object.assign({}, a.done), ng = Object.assign({}, a.doing);
       Object.keys(up).forEach(function (n) { delete nd[n]; delete ng[n]; if (up[n] === "done") nd[n] = here[n] || Date.now(); else if (up[n] === "doing") ng[n] = LOG.doing[n] || Date.now(); });

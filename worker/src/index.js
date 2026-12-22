@@ -248,8 +248,9 @@ async function callback(req, env, url) {
     const j = await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + u.id, { method: "PUT", headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ access_token: tok.access_token }) }).catch(() => null);
     if (j && (j.status === 201 || j.status === 204)) { acct.inGuild = true; acct.joinedVia = "signin"; }
   }
-  if (!acct.code) acct.code = await newCode(env, u.id);
-  await saveAcct(env, acct, ["name", "username", "avatar", "discordCreated", "lastSeen", "roles", "inGuild", "joinedVia", "code"]);
+  const fields = ["name", "username", "avatar", "discordCreated", "lastSeen", "roles", "inGuild", "joinedVia"];
+  if (!acct.code) { acct.code = await newCode(env, u.id); fields.push("code"); }   // only a new one: a scanner linked meanwhile has already replaced the old one
+  await saveAcct(env, acct, fields);
   const ref = cookie(req, "fm_ref");
   if (ref && !(acct.crew && acct.crew.by)) await crewJoin(env, acct, ref, "link", { isAdmin, env }).catch(() => {});
   const session = await sign(env.SESSION_SECRET, u.id + "|" + (now() + 30 * DAY));
@@ -1867,7 +1868,7 @@ async function getBuild(req, env) {
   const a = await whoami(req, env);
   if (!a) return json({ signedIn: false });
   const raw = await env.ACCOUNTS.get(BKEY(a.id));
-  return json({ signedIn: true, id: a.id, build: raw ? JSON.parse(raw) : null }, 200, { "Cache-Control": "no-store" });
+  return json({ signedIn: true, id: a.id, now: now(), build: raw ? JSON.parse(raw) : null }, 200, { "Cache-Control": "no-store" });
 }
 async function putBuild(req, env) {
   const a = await whoami(req, env);

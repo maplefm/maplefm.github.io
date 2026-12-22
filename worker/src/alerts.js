@@ -125,20 +125,25 @@ export async function reindex(env, id, alerts) {
 }
 // once an hour the saved alerts themselves are read and any the index misses are put back. It only adds: a list read just
 // after a save elsewhere may not show that save yet, and an entry too many does no harm (the saved list decides).
+// The reading is done before the turn, however long it takes, so no player's save waits for it.
 export async function reindexAll(env) {
+  const want = []; let cursor;
+  do {
+    const page = await env.ACCOUNTS.list({ prefix: "alerts:", cursor });
+    for (const { name } of page.keys) {
+      const id = name.slice(7); if (!/^\d+$/.test(id)) continue;
+      const l = await env.ACCOUNTS.get(name, "json");
+      for (const a of Array.isArray(l) ? l : []) if (a && a.item) want.push([a.item.toLowerCase(), id]);
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  const missing = (idx) => want.filter(([k, id]) => !(idx[k] || []).includes(id));
+  if (!missing((await env.ACCOUNTS.get("alerts:index", "json")) || {}).length) return 0;
   return inTurn(env, "alerts:index", async () => {
-    const idx = (await env.ACCOUNTS.get("alerts:index", "json")) || {}, was = JSON.stringify(idx); let cursor;
-    do {
-      const page = await env.ACCOUNTS.list({ prefix: "alerts:", cursor });
-      for (const { name } of page.keys) {
-        const id = name.slice(7); if (!/^\d+$/.test(id)) continue;
-        const l = await env.ACCOUNTS.get(name, "json");
-        for (const a of Array.isArray(l) ? l : []) { if (!a || !a.item) continue; const k = a.item.toLowerCase(), v = idx[k] || (idx[k] = []); if (!v.includes(id)) v.push(id); }
-      }
-      cursor = page.list_complete ? null : page.cursor;
-    } while (cursor);
-    if (JSON.stringify(idx) !== was) await env.ACCOUNTS.put("alerts:index", JSON.stringify(idx));
-    return Object.keys(idx).length;
+    const idx = (await env.ACCOUNTS.get("alerts:index", "json")) || {}, add = missing(idx); let n = 0;
+    for (const [k, id] of add) { const v = idx[k] || (idx[k] = []); if (!v.includes(id)) { v.push(id); n++; } }
+    if (n) await env.ACCOUNTS.put("alerts:index", JSON.stringify(idx));
+    return n;
   });
 }
 

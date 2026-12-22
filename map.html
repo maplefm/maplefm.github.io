@@ -393,6 +393,7 @@ table.tw{border-collapse:collapse;width:100%}
       if (!j || !j.signedIn) return; ACCT.signedIn = true;
       var there = j.build && j.build.job ? j.build : null, t = there ? j.build.updated || 0 : 0, w = +marked("fm-build-wait") / 1000, at = +marked("fm-build-at"), whose = marked("fm-build-acct"), other = !!(whose && j.id && whose !== j.id);
       var edited = BUILD && BUILD.updated > 1e12 ? BUILD.updated / 1000 : 0, stale = !whose && !w && edited && t > edited;   // a build from before these marks were kept: its own time decides
+      if (w && j.now) w += j.now - Date.now() / 1000;   // by the server's clock: this device's may be wrong
       if (j.id) mark("fm-build-acct", j.id);
       if (other) { mark("fm-build-wait", ""); mark("fm-build-at", ""); }   // someone else's build on a shared computer never goes to this account
       if (BUILD && !there && !other) saveBuild(BUILD);

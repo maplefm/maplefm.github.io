@@ -52,6 +52,12 @@ const CASES = {
     await p.reload(); await wait(1500); await done(p, Q[0]); await wait(1200); await q.reload(); await wait(2000);
     ok("unmark", "a mark taken off on one device doesn't come back from another", same(await there(rig), [Q[1], Q[2]]) && same(await here(q), [Q[1], Q[2]]), { account: await there(rig), other: await here(q) });
   },
+  async cleared(c) {
+    const rig = await makeRig({}), a = { who: "member" }, z = { who: "member" }; await link(c[0], rig, a); await link(c[1], rig, z);
+    const p = await quests(c[0]); await done(p, Q[0]); await done(p, Q[1]); await wait(1200); const q = await quests(c[1]); await wait(800); const had = await here(q);
+    await done(p, Q[0]); await done(p, Q[1]); await wait(1200); await q.reload(); await wait(2000);
+    ok("cleared", "every mark taken off on one device: they don't come back from another", had.length === 2 && !(await there(rig)).length && !(await here(q)).length, { before: had, account: await there(rig), other: await here(q) });
+  },
   async failed(c) {
     const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); const p = await quests(c[0]); st.mode = "500"; await done(p, Q[0]); await wait(1200);
     const says = await p.innerText("#acct"); ok("failed", "the server failed the save: the page doesn't say it is on the account", !/^Synced/.test(says), says);
@@ -79,6 +85,13 @@ const CASES = {
     const p = await build(c[0]); await level(p, 44); await wait(800); const q = await build(c[1]); ok("build", "a second device shows the account's build", (await str(q)) === 44, await str(q));
     await wait(1100); await level(q, 55); await wait(800); await p.reload(); await wait(3500);
     ok("build", "the first device, reopened, shows the newer build from the second", (await str(p)) === 55 && (await strThere(rig)) === 55, { browser: await str(p), account: await strThere(rig) });
+  },
+  async buildclock(c) {
+    const rig = await makeRig({}), a = { who: "member" }, z = { who: "member" }; await link(c[0], rig, a); await link(c[1], rig, z);
+    await c[0].addInitScript(() => { const D = Date, off = 36e5; window.Date = class extends D { constructor(...x) { if (x.length) super(...x); else super(D.now() - off); } static now() { return D.now() - off; } }; });   // an hour slow
+    const p = await build(c[0]); await level(p, 44); await wait(1200); const q = await build(c[1]); await level(q, 55); await wait(1500);
+    a.mode = "off"; await level(p, 66); await wait(500); await p.close(); a.mode = ""; const r = await build(c[0]); await wait(1200);
+    ok("buildclock", "a device whose clock is an hour slow made the last change, unsent: it isn't dropped for the older build", (await strThere(rig)) === 66 && (await str(r)) === 66, { account: await strThere(rig), browser: await str(r) });
   },
   async buildoffline(c) {
     const rig = await makeRig({}), a = { who: "member" }; await link(c[0], rig, a); const p = await build(c[0]); await level(p, 44); await wait(1500); a.mode = "off"; await level(p, 66); await wait(500); const said = await p.evaluate(() => (document.getElementById("bsave") || {}).textContent || "");

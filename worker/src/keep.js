@@ -13,14 +13,15 @@ let made = null;
 const table = (db) => made === db ? null : db.prepare("CREATE TABLE IF NOT EXISTS turns (k TEXT PRIMARY KEY, who TEXT NOT NULL, until INTEGER NOT NULL)").run().then(() => { made = db; });
 
 export async function inTurn(env, key, change) {
-  const who = crypto.randomUUID(), start = Date.now(); let mine = false;
+  const who = crypto.randomUUID(), start = Date.now(); let mine = false, nap = 20;
   try {
     await table(env.INBOX_DB);
     while (!mine && Date.now() - start < WAIT) {
       const t = Date.now();
       const r = await env.INBOX_DB.prepare("INSERT INTO turns (k, who, until) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET who = excluded.who, until = excluded.until WHERE turns.until < ? RETURNING who").bind(key, who, t + HOLD, t).first();
       mine = !!r && r.who === who;
-      if (!mine) await new Promise((ok) => setTimeout(ok, 15 + Math.random() * 35));
+      // quick at first, then slower: about 35 tries at most, as a request may only make so many database calls
+      if (!mine) { await new Promise((ok) => setTimeout(ok, nap * (0.5 + Math.random()))); nap = Math.min(250, nap * 1.6); }
     }
   } catch (e) { /* the database didn't answer: save without a turn, as before, rather than refuse the player's save */ }
   try { return await change(); }
