@@ -26,7 +26,9 @@ async function run(env, { pub, now, log }) {
     const files = await listAll(env.DATA, ROOT), copies = files.filter((f) => f.key.startsWith(V1) && f.key.endsWith("/manifest.json")).map((f) => f.key.slice(V1.length, -14)).filter(idTime).sort();
     if (copies.length && t - idTime(copies[copies.length - 1]) < EVERY - SLACK) return await recheck(env, files, copies, t, mark, log);
     const accepted = files.filter((f) => f.key.startsWith(ACCEPT)).map((f) => f.key.slice(ACCEPT.length)).sort().pop();
-    const man = await makeCopy(env, { pub, now, id, prev: await lastGood(env, copies, accepted), at });
+    // records that stay unreadable: after two failed runs in a row, or a copy that already lacked more than a few
+    const prev = await lastGood(env, copies, accepted), lasting = (prev && prev.unread > 5) || files.filter((f) => /\.failed-(kv_get|db_read)$/.test(f.key) && t - f.at < 2.5 * HOUR).length >= 2;
+    const man = await makeCopy(env, { pub, now, id, prev, at, lasting });
     await mark(id + "." + man.state);
     log("copy " + man.state + ", " + man.records + " records, " + man.parts.length + " parts" + (man.unread ? ", " + man.unread + " records could not be read" : "") + ", " + ops.n + " requests, " + (man.finished - man.started) + " s");
     if (man.state !== "review") await tidy(env, files, copies, t);

@@ -25,6 +25,11 @@ export async function testKey(m, recoveryKey) {
   const k = await unlock(recoveryKey, m.id, m.locks);
   return td.decode(await openPart(k, m.id, "test", Uint8Array.from(atob(m.test), (c) => c.charCodeAt(0)))) === "Club FM recovery test " + m.id;
 }
+// the names of the records that could not be read when the copy was made
+export async function leftOut(m, recoveryKey) {
+  if (!m.left) return [];
+  return JSON.parse(td.decode(await openPart(await unlock(recoveryKey, m.id, m.locks), m.id, "left", Uint8Array.from(atob(m.left), (c) => c.charCodeAt(0)))));
+}
 // get(name) -> Uint8Array of that part, or null
 export async function openCopy(m, get, recoveryKey) {
   checkManifest(m);

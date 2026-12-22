@@ -5,10 +5,11 @@ import { fakeEnv, fill, A, trades, ODD } from "./backup-fake.mjs";
 import { tick } from "../worker-backup/src/index.js";
 import worker from "../worker-backup/src/index.js";
 import { makeRecoveryKey, unlock, pubOf, fingerprint } from "../worker-backup/src/seal.js";
-import { openCopy, testKey, putBack, oneAccount, sealKept } from "../worker-backup/src/open.js";
+import { leftOut, openCopy, testKey, putBack, oneAccount, sealKept } from "../worker-backup/src/open.js";
 import { toDelete, makeId, idTime, V1, STATUS, stored } from "../worker-backup/src/copy.js";
 import { RECOVERY_PUBLIC_KEY } from "../worker-backup/src/key.js";
 import { keyKind, tableKind } from "../worker-backup/src/kinds.js";
+const wait = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...x) => wait(f, ms / 50, ...x);      // the pauses between tries, made short
 let bad = 0, n = 0; const ok = (what, x, seen) => { n++; if (!x) { bad++; console.log("FAIL " + what + (seen === undefined ? "" : "  saw: " + JSON.stringify(seen).slice(0, 300))); } else console.log("ok   " + what); };
 const throws = async (fn) => { try { await fn(); return ""; } catch (e) { return e.message; } };
 const owner = await makeRecoveryKey(), other = await makeRecoveryKey(), T0 = 1798000000;
@@ -111,7 +112,13 @@ rep = await tryBack(oneAccount(recs, A(2)).mine, e.env, { now: T0, apply: true, 
 r = await rig(small); r.env.ACCOUNTS.bad = new Set(["acct:" + A(7)]); x = await r.go(); recs = await open(x); ok("a record that can't be read: left out and counted, everybody else is in the copy", x.state === "incomplete" && x.unread === 1 && !recs.some((y) => y.k === "acct:" + A(7)) && others(recs, ["acct:" + A(7)]), [x.state, x.unread, x.why]);
 ok("  it isn't silent: the marker and the page file say so, without naming it", r.marks().includes(x.id + ".incomplete") && r.last().last_copy.unread === 1 && /1 records could not be read/.test(r.logs.join()) && !/90000/.test([...r.b.keys()].join() + r.logs.join() + JSON.stringify([x, r.last()])), r.last());
 r.env.ACCOUNTS.bad = null; r.clock.t += 6 * 3600; x = await r.go(); ok("  once it can be read again, the next copy is whole", x.state === "ok" && x.unread === 0, x.state);
-r = await rig(small); r.env.ACCOUNTS.bad = new Set([1, 2, 3, 4, 5, 6].map((i) => "acct:" + A(i))); x = await r.go(); ok("six that can't be read is an outage: no copy, marked failed", x.why === "kv_get" && !r.copies().length && r.marks().some((k) => k.endsWith(".failed-kv_get")), x.why);
+r = await rig(small); r.env.ACCOUNTS.bad = new Set([1, 2, 3, 4, 5, 6].map((i) => "acct:" + A(i))); x = await r.go(); ok("six that can't be read looks like an outage: no copy, marked failed", x.why === "kv_get" && !r.copies().length && r.marks().some((k) => k.endsWith(".failed-kv_get")), x.why);
+r.clock.t += 3600; x = await r.go(); ok("  so does the next hour", x.why === "kv_get" && !r.copies().length, x);
+r.clock.t += 3600; x = await r.go(); recs = await open(x); const gone6 = [...r.env.ACCOUNTS.bad]; ok("  the third time everybody else is copied, and the six are counted", x.state === "incomplete" && x.unread === 6 && others(recs, gone6), [x.state, x.why, x.unread]);
+ok("  which six is in the copy, sealed, and nowhere else", JSON.stringify((await leftOut(x, owner.key).catch(() => [])).sort()) === JSON.stringify(gone6.sort()) && !/90000/.test(JSON.stringify([x, r.last()]) + r.logs.join()));
+r.clock.t += 6 * 3600; x = await r.go(); ok("  six hours later it doesn't wait two hours again", x.state === "incomplete" && r.copies().length === 2, [x.state, x.why]);
+r.env.ACCOUNTS.bad = new Set([...r.env.ACCOUNTS.m.keys()].filter((k) => /^(acct|quests):/.test(k))); r.clock.t += 6 * 3600; x = await r.go(); ok("  more than a tenth missing is never called a copy", x.state === "failed" && r.copies().length === 2, x);
+r = await rig(small); r.env.ACCOUNTS.bad = new Set([1, 2, 3, 4, 5].map((i) => "acct:" + A(i))); x = await r.go(); ok("five is still a copy", x.state === "incomplete" && x.unread === 5, [x.state, x.why]);
 r = await rig(small); r.env.INBOX_DB.bad = (y) => y.acct === A(6) && y.week; x = await r.go(); recs = await open(x); ok("a database row that can't be read: left out and counted, its table's other rows are in", x.state === "incomplete" && x.unread === 1 && recs.filter((y) => y.t === "claims" && y.row).length === 4 && others(recs, []), [x.state, x.unread, x.why]);
 r = await rig(small); r.env.INBOX_DB.sq.prepare("UPDATE claims SET note = ? WHERE acct = ?").run(ODD, A(12)); x = await r.go(); ok("raw bytes in a database row: said, not copied wrongly", x.state === "incomplete" && x.unread === 1 && x.kinds["d1.claims"].n === 4, [x.state, x.unread]);
 r = await rig(small); x = await r.go(); recs = await open(x); e = fakeEnv(r.clock); e.env.ACCOUNTS.refuse = (k) => k === "acct:" + A(4); rep = await tryBack(recs, e.env, { now: T0, apply: true }); ok("a restore where the store refuses one record: said, the rest is back", rep.failed === 1 && e.env.ACCOUNTS.m.has("acct:" + A(30)) && dump(r, "claims") === dump(e, "claims"), rep);

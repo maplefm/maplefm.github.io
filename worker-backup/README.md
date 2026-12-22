@@ -22,7 +22,7 @@ A small Cloudflare Worker of its own. Every 6 hours it copies what players saved
 - `v1/<time>-<random>/part-0001 ...`: records, gzip, AES-256-GCM with a key made for this copy.
 - `v1/<id>/manifest.json`: written last. Counts per kind, hashes, and the copy's key locked to the public key (ECDH P-256, HKDF-SHA256, AES-256-GCM).
 - `status/`: empty files whose names say how each run went, and `last.json` with counts for the owner's totals page.
-- States: `ok`. `incomplete`: good, but something is left out. Either the store holds a kind nobody classified (its value was not read; add it to `src/kinds.js`), or up to 5 records could not be read (`unread` in the manifest). More than 5 is an outage: no copy, tried again the next hour. `review`: complete, but a core kind is empty, has over 10% fewer records or holds over 25% less. After a person has looked, an empty file `accept/<id>` makes it the new normal.
+- States: `ok`. `incomplete`: good, but something is left out. Either the store holds a kind nobody classified (its value was not read; add it to `src/kinds.js`), or up to 5 records could not be read (`unread` in the manifest). More than 5 looks like an outage: no copy, tried again the next hour. If two runs in a row fail that way, the third accepts up to a tenth of all records missing. Their names are in the manifest's `left`, sealed; `recover.mjs check` counts them. `review`: complete, but a core kind is empty, has over 10% fewer records or holds over 25% less. After a person has looked, an empty file `accept/<id>` makes it the new normal.
 
 ## Switching on (each step needs the owner's yes)
 1. The owner opens the recovery page (built by `tools/recovery-page.mjs`), makes the key, saves it twice, sends the PUBLIC key.

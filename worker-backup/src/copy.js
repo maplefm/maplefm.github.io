@@ -16,7 +16,7 @@ const PART = 6e6;              // characters of records per part, so a run never
 const OLD_ROWS = 26 * HOUR;    // settings_old: earlier versions of players' lists. Each copy takes the ones made in the last 26 hours, and copies are 6 hours apart, so every one is in several
 const te = new TextEncoder(), create = () => ({ onlyIf: new Headers({ "If-None-Match": "*" }) });
 export class Stop extends Error { constructor(why) { super(why); this.why = why; } }
-const UNREAD = 5;              // records that can't be read are left out and counted, so one of them can't cost everybody else the copy. More than this is an outage: no copy, try again next hour
+const UNREAD = 5;              // records that can't be read are left out and counted, so one of them can't cost everybody else the copy. More than this looks like an outage: no copy, try again next hour. When it lasts, index.js lets a tenth of all records be missing: most of the accounts is better than none
 export const ops = { n: 0 };   // requests to the stores in this run, for the log
 const again = async (what, fn) => { for (let i = 0; ; i++) try { ops.n++; return await fn(); } catch (e) { if (e instanceof Stop) throw e; if (i >= 2) throw new Stop(what); await new Promise((r) => setTimeout(r, 300 * (i + 1))); } };
 
@@ -40,7 +40,7 @@ async function listKeys(kv) {
   return out;
 }
 
-export async function makeCopy(env, { pub, now, id, prev, at = {} }) {
+export async function makeCopy(env, { pub, now, id, prev, at = {}, lasting = false }) {
   if (!pub) throw new Stop("no_recovery_key");
   const mark = await fingerprint(pub).catch(() => { throw new Stop("no_recovery_key"); }), t0 = now(), base = V1 + id + "/";
   const dataKey = crypto.getRandomValues(new Uint8Array(32)), kinds = {}, skipped = {}, parts = [];
@@ -58,14 +58,14 @@ export async function makeCopy(env, { pub, now, id, prev, at = {} }) {
     if (size + line.length > PART && buf.length) await flush();
     buf.push(line); size += line.length;
   };
-  let unread = 0; const miss = (why) => { if (++unread > UNREAD) throw new Stop(why); };
+  let unread = 0, most = UNREAD; const left = [], miss = (why, name) => { left.push(name); if (++unread > most) throw new Stop(why); };
   const skip = (k) => { skipped[k] = (skipped[k] || 0) + 1; };
 
   // ---- the accounts store
   at.step = "accounts";
   const first = await listKeys(env.ACCOUNTS), seen = new Set(), win = { added: 0, gone: 0, lapsed: 0 };
   // one answer holds at most 25 MB: a group that fails is asked for in halves, down to the single record that can't be read
-  const lost = new Set(), leave = (n) => { lost.add(n); miss("kv_get"); return new Map(); };
+  const lost = new Set(), leave = (n) => { lost.add(n); miss("kv_get", n); return new Map(); };
   const ask = (some) => env.ACCOUNTS.get(some, { type: "text", cacheTtl: 30 });
   const many = async (some) => { if (some.length === 1) return again("kv_get", () => ask(some)).catch(() => leave(some[0])); try { ops.n++; return await ask(some); } catch { const h = some.length >> 1; return new Map([...await many(some.slice(0, h)), ...await many(some.slice(h))]); } };
   const read = async (names, from) => {
@@ -86,6 +86,7 @@ export async function makeCopy(env, { pub, now, id, prev, at = {} }) {
       }
     }
   };
+  if (lasting) most = Math.max(UNREAD, Math.floor([...first.keys()].filter((n) => keyKind(n)[1] === "copy").length / 10));
   await read([...first.keys()], first);
   const second = await listKeys(env.ACCOUNTS), late = [...second.keys()].filter((n) => !first.has(n));
   win.added = late.length; await read(late, second);
@@ -101,11 +102,11 @@ export async function makeCopy(env, { pub, now, id, prev, at = {} }) {
     for (let at = -1; ;) {
       const ask = (what, how, v) => again("db_read", () => env.INBOX_DB.prepare(`SELECT ${what} FROM "${t.name}" WHERE ${how}`).bind(v).all()).then((x) => x.results), next = `rowid > ?${where} ORDER BY rowid LIMIT ${step}`;
       let rows; try { rows = await ask("rowid AS _r, *", next, at); } catch {      // one by one, leaving out what can't be read
-        rows = await ask("rowid AS _r", next, at); for (let i = 0; i < rows.length; i++) rows[i] = await ask("rowid AS _r, *", "rowid = ?", rows[i]._r).then((x) => x[0] || { _r: rows[i]._r, _gone: 1 }, () => { miss("db_read"); return { _r: rows[i]._r, _gone: 1 }; });
+        rows = await ask("rowid AS _r", next, at); for (let i = 0; i < rows.length; i++) rows[i] = await ask("rowid AS _r, *", "rowid = ?", rows[i]._r).then((x) => x[0] || { _r: rows[i]._r, _gone: 1 }, () => { miss("db_read", t.name + " row " + rows[i]._r); return { _r: rows[i]._r, _gone: 1 }; });
       }
       for (const { _r, _gone, ...row } of rows) {
         at = _r; if (_gone) continue;
-        if (Object.values(row).some((v) => v !== null && typeof v === "object")) { unread++; continue; }      // raw bytes: no table here holds any, and written as text they would come back wrong
+        if (Object.values(row).some((v) => v !== null && typeof v === "object")) { unread++; left.push(t.name + " row " + _r); continue; }      // raw bytes: no table here holds any, and written as text they would come back wrong. No outage, so not held against the limit
         await add("d1." + t.name, { t: t.name, row });
       }
       if (rows.length < step) break;
@@ -124,6 +125,8 @@ export async function makeCopy(env, { pub, now, id, prev, at = {} }) {
   if (n !== records) throw new Stop("read_back");
   const lock = await lockTo(pub, id, dataKey), test = await sealPart(dataKey, id, "test", te.encode("Club FM recovery test " + id));
   const man = { format: FORMAT, version: VERSION, id, started: t0, finished: now(), records, parts, kinds, skipped, unread, window: win, locks: [lock], key: mark, test: btoa(String.fromCharCode(...test)), previous: prev ? prev.id : null };
+  // which records were left out: sealed like the records, because names hold account ids
+  if (left.length) man.left = btoa(String.fromCharCode(...await sealPart(dataKey, id, "left", te.encode(JSON.stringify(left.slice(0, 1000))))));
   man.concerns = prev ? concerns(prev, man) : [];
   man.state = man.concerns.length ? "review" : skipped.unknown || skipped.unknown_table || unread ? "incomplete" : "ok";
   if (!(await again("save", () => env.DATA.put(base + "manifest.json", JSON.stringify(man, null, 1), create())))) { const o = await env.DATA.get(base + "manifest.json"), j = o && await o.json(); if (!j || JSON.stringify(j) !== JSON.stringify(man)) throw new Stop("already_there"); }
