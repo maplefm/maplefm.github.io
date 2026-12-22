@@ -19,7 +19,7 @@ With the secret missing every job exits quietly, so the data workflows never fai
 
 STATE.json is kept on the live branch so nothing is posted twice.
 """
-import sys, os, json, math, glob, datetime, subprocess, urllib.request, time, re, hashlib
+import sys, os, json, math, glob, datetime, subprocess, urllib.request, time, re, hashlib, socket
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try: import messages                  # which of the new messages are on (data/messages.json)
 except ImportError:                   # the maintenance job runs a copy of this file alone: today's messages, nothing new
@@ -40,6 +40,7 @@ REC_OVER = 1.10       # a record: 10% over the highest sale of the item we've se
 REC_SALES = 10
 REC_MIN = 100000
 FIRST_MIN = 100000    # a first sale: an item never seen sold before, at this price or more
+SUR_WAIT = 90 * 60     # with "best_sales" on: how long a sale can wait for a place before it is old news
 SUR_DAY = 10          # live surprise posts per world per Eastern day, one per item; the rest show in the daily wrap
 ROOMS, CHANNELS = 20, 40
 WORKER = "https://api.maplefm.gg"
@@ -91,19 +92,33 @@ def item_link(kind, item):
     return f"{SITE}/item/{item_slug(item)}/?w={wl()}&ref={ref(kind)}"
 
 def outbox(kind, embeds, thread):
+    global LAST
     p = os.environ.get("DISCORD_OUTBOX")
-    if not p: return False
+    if not p:
+        LAST = {"status": "failed", "code": "no_destination"}
+        return False
     box = load(p, [])
     if not isinstance(box, list): box = []
     now = time.time()
     box.append({"id": f"{int(now * 1000)}-{len(box)}", "t": int(now), "kind": kind, "embeds": (embeds or [])[:10], "thread": thread or ""})
     save(p, box[-60:])
+    LAST = {"status": "queued"}         # the Worker posts it: queued is not delivered
     return True
 
 # What the last webhook post came to (Dec 14 2026). status is "delivered" (Discord answered with the message),
 # "failed" (Discord refused it, or there is nowhere to send it) or "uncertain" (no clear answer: it may or may not
 # have arrived). It never holds the webhook address.
 LAST = {}
+
+def landed(ok):
+    """Whether a post may be written down as done: Discord took it, or gave no clear answer. The second kind may be there,
+    so sending it again could show it twice. Only a clear no is tried again."""
+    return bool(ok) or LAST.get("status") == "uncertain"
+
+def _unsent(e):
+    """The connection never opened, so Discord got nothing and trying again is safe."""
+    why = getattr(e, "reason", e)
+    return isinstance(why, (socket.gaierror, ConnectionRefusedError))
 
 def _delivered(raw):
     global LAST
@@ -112,8 +127,8 @@ def _delivered(raw):
     LAST = {"status": "delivered", "id": str(m.get("id") or ""), "channel": str(m.get("channel_id") or ""), "at": str(m.get("timestamp") or "")}
 
 def post(kind, content=None, embeds=None, thread=None, once=False):
-    """A webhook post. once=True sends a single time and never retries after an unclear answer, for posts where a
-    repeat would be worse than a miss. thread names the post when the webhook's channel is a forum (#mega-deals is one from Nov 29
+    """A webhook post. After an unclear answer (a timeout, a dropped connection) it is never sent again: it may have
+    arrived. once=True also gives up when the connection never opened. thread names the post when the webhook's channel is a forum (#mega-deals is one from Nov 29
     2026: each deal its own post, members reply inside it); a text channel refuses a thread name, so the post is sent
     again without one."""
     global LAST
@@ -142,9 +157,9 @@ def post(kind, content=None, embeds=None, thread=None, once=False):
             LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}
             print("discord", kind, e.code, msg); return False
         except Exception as e:
-            LAST = {"status": "uncertain", "code": type(e).__name__}
+            LAST = {"status": "failed" if _unsent(e) and not once else "uncertain", "code": type(e).__name__}
             print("discord", kind, type(e).__name__)
-            if once: return False
+            if LAST["status"] == "uncertain": return False
             time.sleep(2)
     return False
 
@@ -416,7 +431,7 @@ def note_surprises(data_dir, found, hiw, now):
     sp = os.path.join(data_dir, "discord_surprises.json")
     box = [x for x in load(sp, []) if isinstance(x, dict) and now - int(x.get("t") or 0) < 6 * 3600]
     have = {x.get("key") for x in box}
-    for p, r, who, key, why in found:
+    for p, r, who, key, why, *_ in found:
         q = int(r.get("q") or 1); item = str(r.get("i")); u = p / q
         when = int(r.get("ss") or r.get("t") or now)
         if why == "record" and u > float((recs.get(item) or {}).get("p") or 0):
@@ -489,23 +504,32 @@ def job_sales(data_dir, state_path):
         if key in seen and now - seen[key] < 86400: continue
         it = board.get(r.get("i")); k = str(r.get("i"))
         why = surprise(r, it, hiw.get(k), r.get("i") in names)
-        if why: new.append((p, r, who, key, why))
+        if why: new.append((p, r, who, key, why, when))
     new.sort(key=lambda x: -x[0])
     today = datetime.datetime.now(ET).strftime("%Y-%m-%d")
     days = {d: v for d, v in (st.get("sales_days") or {}).items() if d >= (datetime.datetime.now(ET) - datetime.timedelta(days=3)).strftime("%Y-%m-%d")}
     dn = days.setdefault(today, {"n": 0, "items": []})
     picked = []
-    for x in new:
-        if len(picked) >= MAX_SALES or dn["n"] + len(picked) >= SUR_DAY: break
+    # Windia finds 40 to 200 of these a day and spent all ten by about 3 AM, on whatever sold first. Spread out, a new
+    # place opens about every 2.7 hours and the biggest sale of the last 90 minutes takes it. The sale is over either
+    # way, so nobody loses by the wait, and people who star the item still hear at once (note_surprises).
+    room = SUR_DAY
+    if messages.on("best_sales") and not WORLD:
+        for x in new:
+            if now - x[5] > SUR_WAIT: seen[x[3]] = now
+        new_ = [x for x in new if now - x[5] <= SUR_WAIT]
+        t = datetime.datetime.now(ET); room = min(SUR_DAY, 2 + int((t.hour * 60 + t.minute) / 1440 * 9))
+    else: new_ = new
+    for x in new_:
+        if len(picked) >= MAX_SALES or dn["n"] + len(picked) >= room: break
         it = str(x[1].get("i")).lower()
         if it in dn["items"] or any(str(y[1].get("i")).lower() == it for y in picked): seen[x[3]] = now; continue
         picked.append(x)
     if dn["n"] + len(picked) >= SUR_DAY:
         for x in new: seen[x[3]] = now          # the day is full: the rest go to the daily wrap, not tomorrow's posts
     note_surprises(data_dir, new, hiw, now)
-    for p, r, who, key, why in picked:
-        dn["n"] += 1; dn["items"].append(str(r.get("i")).lower())
-        seen[key] = now
+    tries = {k: v for k, v in (st.get("sales_tries") or {}).items() if now - v[1] < 86400}
+    for p, r, who, key, why, _ in picked:
         q = int(r.get("q") or 1)
         where = spot(r)
         it = board.get(r.get("i"))
@@ -524,7 +548,12 @@ def job_sales(data_dir, state_path):
                "url": board_link("sale", r.get("i"), r.get("s"), p, sold=True, t=now)}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
-        post("big_sales", embeds=[emb])
+        # Discord said no: it doesn't count toward the day and the next pass tries again, three times at most
+        if not landed(post("big_sales", embeds=[emb])) and tries.get(key, [0])[0] < 2:
+            tries[key] = [tries.get(key, [0])[0] + 1, now]; continue
+        tries.pop(key, None)
+        dn["n"] += 1; dn["items"].append(str(r.get("i")).lower())
+        seen[key] = now
     # every trusted sale raises its item's high, posted or not, so the next record is measured against the true high
     for p, r, who, key, when in sold_today:
         u = p / max(1, int(r.get("q") or 1)); k = str(r.get("i"))
@@ -533,6 +562,7 @@ def job_sales(data_dir, state_path):
     st["sales_seen"] = {k: v for k, v in seen.items() if v >= cutoff}
     st["sales_hi"] = hiw
     st["sales_days"] = days
+    st["sales_tries"] = tries
     st["sales_mark"] = latest
     save(state_path, st)
 
@@ -613,7 +643,7 @@ def job_wrap(data_dir, state_path):
     if movers: fields.append({"name": "Biggest movers, 24h", "value": "\n".join(movers)[:1024], "inline": False})
     emb = {"title": f"{WORLD or 'Windia'} daily wrap · {day.strftime('%b %-d')}", "description": "\n".join(lines), "color": GOLD, "fields": fields,
            "footer": {"text": "Scan while you shop and your name lands here · maplefm.gg/contribute.html"}}
-    if post("big_sales", embeds=[emb]):
+    if landed(post("big_sales", embeds=[emb])):
         st["wrap_day"] = str(day); save(state_path, st)
 
 
@@ -669,9 +699,14 @@ def job_ranks(ranks_path, state_path):
             ph = photo_of(w["name"])
             if ph: emb["thumbnail"] = {"url": ph}
         embeds.append(emb)
-    if embeds:
-        post("ranks", embeds=embeds)
-    st["ranks"] = {w["name"].lower(): {"sales": w["sales"], "rank": w["rank"]} for w in board}
+    new = {w["name"].lower(): {"sales": w["sales"], "rank": w["rank"]} for w in board}
+    st["rank_tries"] = st.get("rank_tries", 0) + 1 if embeds and not landed(post("ranks", embeds=embeds)) else 0
+    if 0 < st["rank_tries"] < 4:
+        # Discord said no: the people in the post keep their old standing, so the next run finds the same news again
+        for w, _ in events[:10]:
+            if old.get(w["name"].lower()): new[w["name"].lower()] = old[w["name"].lower()]
+            else: new.pop(w["name"].lower(), None)
+    st["ranks"] = new
     save(state_path, st)
 
 # ---------------------------------------------------------------- market close
@@ -712,8 +747,8 @@ def job_report(report_path, state_path, pdf_path=""):
         if pdf_path and os.path.isfile(pdf_path) and 1000 < os.path.getsize(pdf_path) < 8 * 1024 * 1024: pdf = open(pdf_path, "rb").read()
         elif pdf_path: print("market close: no PDF to attach", pdf_path)
     except Exception as e: print("market close pdf", e)
-    sent = post_files("market_close", [(f"club-fm-market-close-{day}.pdf", pdf)], [emb]) if pdf else False
-    if sent or post("market_close", embeds=[emb]):
+    # without the PDF only when Discord clearly refused it with one: after no clear answer it may be there already
+    if (pdf and landed(post_files("market_close", [(f"club-fm-market-close-{day}.pdf", pdf)], [emb]))) or landed(post("market_close", embeds=[emb])):
         st["report_day"] = day
         if thanks: st["thanks_month"] = day[:7]
         save(state_path, st)
@@ -767,8 +802,8 @@ def job_coverage(data_dir, state_path):
             fields.append({"name": "Needs scanning", "value": f"{len(gaps)} of {ROOMS} rooms barely touched. Open FM Watcher and pick any room.", "inline": False})
         elif gaps:
             fields.append({"name": "Needs scanning", "value": ", ".join(gaps)[:1000], "inline": False})
-    if post("coverage", embeds=[{"title": f"Coverage · {today}", "description": desc, "color": BLUE, "fields": fields,
-                                 "url": f"{SITE}/contribute.html"}]):
+    if landed(post("coverage", embeds=[{"title": f"Coverage · {today}", "description": desc, "color": BLUE, "fields": fields,
+                                 "url": f"{SITE}/contribute.html"}])):
         st["coverage_day"] = today
         save(state_path, st)
 
@@ -780,11 +815,10 @@ _PRIVATE_WORDS = re.compile(r"\b(reddit|ko-?fi|supporters?|tiers?|outreach|whisp
 
 # people's names stay out too; they are kept here only as hashes so the public repo never spells them
 _PRIVATE_NAMES = {'a1840631abf6', '3f7a4e57eaa3', '0e484982a843'}
+def private_name(s):
+    return any(hashlib.sha256(("clubfm:" + w.lower()).encode()).hexdigest()[:12] in _PRIVATE_NAMES for w in re.findall(r"[A-Za-z]+", str(s or "")))
 class _Private:
-    def search(self, s):
-        s = str(s or "")
-        if _PRIVATE_WORDS.search(s): return True
-        return any(hashlib.sha256(("clubfm:" + w.lower()).encode()).hexdigest()[:12] in _PRIVATE_NAMES for w in re.findall(r"[A-Za-z]+", s))
+    def search(self, s): return bool(_PRIVATE_WORDS.search(str(s or ""))) or private_name(s)
 PRIVATE = _Private()
 
 def plain_change(subj):
@@ -1032,6 +1066,8 @@ def job_news(state_path, rng=None, digest=False, catchup=False):
     held = st.get("held") if isinstance(st.get("held"), dict) else None
     ev = {"mode": mode, "state": note, "pending": len(st["pending"]), "held": len((held or {}).get("changes") or []), "anchor": anchor}
 
+    if messages.on("site_notes"): return notes_run(st, state_path, job, slot, t0, digest, unfinished, ev)
+
     if catchup:
         if not held or not held.get("changes"):
             news_record(st, job, slot, t0, "skipped", "post the held backlog", "nothing is held", ev)
@@ -1061,6 +1097,31 @@ def job_news(state_path, rng=None, digest=False, catchup=False):
                     f"nothing new to post; {ev['held']} older changes are held for review" if ev["held"] else "nothing changed that visitors can see", ev)
         news_persist(state_path, st); return "skipped"
     return deliver(st, state_path, job, slot, t0, list(st["pending"]), list(st["pending_pages"]))
+
+def notes_run(st, state_path, job, slot, t0, digest, unfinished, ev):
+    """The daily note from data/site-notes.json, written for players. Code changes only go in the record. There is no
+    catch-up post any more: what the old note left behind is out of date and is recorded as left out."""
+    import sitenotes
+    sitenotes.shelve(st, slot[:10])
+    ev.update(pending=0, held=0)
+    def end(status, said, out=None, err=None):
+        news_record(st, job, slot, t0, status, "post the day's notes for players", said, ev, err)
+        return (out or status) if news_persist(state_path, st) else "unsaved"
+    if unfinished:
+        # the last post may have arrived. Its notes were marked before it was sent, so they are not sent again
+        return end("uncertain", "the last send has no recorded outcome: it was not sent again", err="delivery_uncertain")
+    if not digest: return end("collected", "code changes recorded, nothing to post from them")
+    if (st.get("last_delivery") or {}).get("slot") == slot: return end("skipped", "today's note already went out")
+    notes = sitenotes.due(st, slot, load(sitenotes.FILE, []))
+    ev["waiting"] = sum(1 for r in st.get("record") or [] if r.get("status") in ("waiting", "needs a rewrite"))
+    if not notes: return end("skipped", "nothing to announce")
+    how = "posted" if len(notes) == 1 else "posted together"
+    for n in notes: sitenotes.note(st, slot, "note", n["id"], "sent, no clear answer")
+    out = deliver(st, state_path, job, slot, t0, [sitenotes.line(n) for n in notes], [], "New on Club FM")
+    if out in ("delivered", "failed"):
+        for n in notes: sitenotes.note(st, slot, "note", n["id"], how if out == "delivered" else "waiting", "" if out == "delivered" else "Discord refused the post")
+        if not news_persist(state_path, st): out = "unsaved"
+    return out
 
 def news_preview(state_path):
     """Prints what the daily note and the held backlog would say. Sends nothing and saves nothing."""
@@ -1098,9 +1159,9 @@ def post_files(kind, files, embeds, once=False):
             LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}
             print("discord", kind, e.code, e.read()[:200]); return False
         except Exception as e:
-            LAST = {"status": "uncertain", "code": type(e).__name__}
+            LAST = {"status": "failed" if _unsent(e) and not once else "uncertain", "code": type(e).__name__}
             print("discord", kind, type(e).__name__)
-            if once: return False
+            if LAST["status"] == "uncertain": return False
             time.sleep(2)
     return False
 
@@ -1431,7 +1492,7 @@ def job_weekly(report_path, ranks_path, state_path):
         LAST.clear()
         if not post(where, embeds=[emb], once=True) and LAST.get("status") != "uncertain": messages.undo("weekly " + wk); return
         st["weekly"] = wk; save(state_path, st)
-    elif post(where, embeds=[emb]):
+    elif landed(post(where, embeds=[emb])):
         st["weekly"] = wk; save(state_path, st)
 
 def job_note(title, text, image=""):
@@ -1474,28 +1535,13 @@ def job_members(summary_path, feed_path, state_path):
     emb = {"title": "The week in the FM", "color": PURPLE, "fields": fields, "url": f"{SITE}/?w={wl()}&ref={ref('members')}",
            "description": "Typical prices over the last 7 days from watched sales. Every listing behind these is on the board for Mega Deals holders.",
            "footer": {"text": "Club FM · Mega Deals weekly recap"}}
-    if post("mega_deals", embeds=[emb], thread="The week in the FM · " + wk):
+    if landed(post("mega_deals", embeds=[emb], thread="The week in the FM · " + wk)):
         st["members_week"] = wk; save(state_path, st)
 
 # ---------------------------------------------------------------- coverage map, every two hours
 def post_file(kind, png, fname, embeds):
     """a webhook post with one picture attached; the embed shows it with attachment://fname"""
-    url = hooks().get(kind)
-    if not url: return False
-    b = "----clubfm" + str(int(time.time() * 1000))
-    payload = json.dumps({"allowed_mentions": {"parse": []}, "embeds": embeds[:10]})
-    body = (f"--{b}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{payload}\r\n"
-            f"--{b}\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"{fname}\"\r\nContent-Type: image/png\r\n\r\n").encode() + png + f"\r\n--{b}--\r\n".encode()
-    req = urllib.request.Request(url + "?wait=true", body, {"Content-Type": "multipart/form-data; boundary=" + b, "User-Agent": "maplefm.gg"})
-    for i in range(3):
-        try:
-            urllib.request.urlopen(req, timeout=30).read(); return True
-        except urllib.error.HTTPError as e:
-            if e.code == 429: time.sleep(2 + i * 3); continue
-            print("discord", kind, e.code, e.read()[:200]); return False
-        except Exception as e:
-            print("discord", kind, e); time.sleep(2)
-    return False
+    return post_files(kind, [(fname, png)], embeds)
 
 COV_BANDS = [(30 * 60, (87, 242, 135), "last 30 min"), (2 * 3600, (46, 160, 98), "30 min to 2 h"), (None, (40, 80, 62), "earlier today")]
 COV_EMPTY = (52, 54, 61)
@@ -1590,7 +1636,7 @@ def job_covmap(data_dir, state_path):
         fields.append({"name": "Needs scanning", "value": need[:1000], "inline": True})
     emb = {"title": "Coverage map", "description": desc, "color": BLUE, "fields": fields, "image": {"url": "attachment://coverage.png"},
            "url": f"{SITE}/contribute.html", "footer": {"text": "Pick a dark spot and run FM Watcher there."}}
-    if post_file("covmap", png, "coverage.png", [emb]):
+    if landed(post_file("covmap", png, "coverage.png", [emb])):
         st["covmap_at"] = int(now); save(state_path, st)
 
 
@@ -1625,7 +1671,7 @@ def job_potd(summary_path, state_path):
     emb = {"title": f"Price of the day · {nm}", "url": url, "color": GOLD, "fields": fields,
            "description": f"[Price history, live listings and drops]({url})",
            **({"thumbnail": {"url": icon_url(r["item"])}} if icon_url(r["item"]) else {}), "footer": {"text": "From sales players watched happen · maplefm.gg"}}
-    if post("market_close", embeds=[emb]):
+    if landed(post("market_close", embeds=[emb])):
         st["day"] = day; st["seen"] = (st.get("seen", []) + [r["item"]])[-60:]
         save(state_path, st)
 

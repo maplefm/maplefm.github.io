@@ -3101,7 +3101,7 @@ async function trafficStats(env, from, to) {
   const refs = await q(`SELECT r, COUNT(DISTINCT v) n FROM hits WHERE t >= ? AND t < ? AND ${web} AND r != '' GROUP BY r ORDER BY n DESC LIMIT 6`, from, to);
   const tags = await q(`SELECT q, COUNT(DISTINCT v) n FROM hits WHERE t >= ? AND t < ? AND q != '' GROUP BY q ORDER BY n DESC LIMIT 6`, from, to);
   const price = await q(`SELECT p, COUNT(*) n FROM hits WHERE t >= ? AND t < ? AND p LIKE '!%' GROUP BY p`, from, to);
-  const opens = await q(`SELECT substr(p, 7) i, COUNT(DISTINCT v) n FROM hits WHERE t >= ? AND t < ? AND p LIKE '#open:%' GROUP BY i ORDER BY n DESC LIMIT 3`, from, to);
+  const opens = await q(`SELECT substr(p, 7) i, COUNT(DISTINCT v) n FROM hits WHERE t >= ? AND t < ? AND p LIKE '#open:%' GROUP BY i ORDER BY n DESC LIMIT 5`, from, to);
   const [ev] = await q(`SELECT SUM(p LIKE '#find:%') f, SUM(p LIKE '#pick:%') k FROM hits WHERE t >= ? AND t < ?`, from, to);
   const [rt] = await q(`SELECT COUNT(DISTINCT CASE WHEN ret = 1 THEN v END) back, COUNT(DISTINCT CASE WHEN ret IS NOT NULL THEN v END) known FROM hits WHERE t >= ? AND t < ? AND ${web}`, from, to);
   const [si] = await q(`SELECT COUNT(DISTINCT id) n FROM signin WHERE t >= ? AND t < ?`, from, to);
@@ -3136,7 +3136,7 @@ function trafficEmbed(st, prev, title, from, to, extra) {
   f.push({ name: "Signed in with Discord", value: "**" + st.signedIn + "**" + d(st.signedIn, prev && prev.signedIn) + (st.accounts != null ? "\n" + st.accounts + " accounts all time" : ""), inline: true });
   if (st.scan) f.push({ name: "Scanners", value: "**" + st.scan.n + "**" + d(st.scan.n, prev && prev.scan && prev.scan.n) + "\n⬇ FM Watcher " + st.scan.w + " · 🌐 Browser " + st.scan.b, inline: true });
   if (st.pages.length) f.push({ name: "Top pages", value: st.pages.map((x) => x[0] + " · " + x[1]).join("\n") + (st.items.length ? "\nMost viewed items: " + st.items.join(", ") : "") });
-  if (st.opens && st.opens.length) f.push({ name: "Most opened on the board", value: st.opens.map((x) => x.i + " · " + x.n).join("\n") + "\nSearches " + st.finds + " · quick picks clicked " + st.picks });
+  if (st.opens && st.opens.length) f.push({ name: "Most opened on the board", value: st.opens.slice(0, 3).map((x) => x.i + " · " + x.n).join("\n") + "\nSearches " + st.finds + " · quick picks clicked " + st.picks });
   if (st.refs.length) f.push({ name: "Came from", value: st.refs.map((x) => x.r + " · " + x.n).join("\n"), inline: true });
   if (st.tags.length) f.push({ name: "Partner links", value: st.tags.map((x) => x.q + " · " + x.n).join("\n"), inline: true });
   (extra || []).forEach((x) => f.push({ name: x[0], value: totalsLine(x[1]), inline: false }));
@@ -3779,7 +3779,7 @@ export async function ownerNote(env, kind, embeds, text, opts) {
   return sent;
 }
 async function saidLately(env, title, secs) {
-  try { return !!(await env.INBOX_DB.prepare("SELECT 1 x FROM ownerfeed WHERE title = ? AND t > ? LIMIT 1").bind(title, now() - secs).first()); } catch (e) { return false; }
+  try { return !!(await env.INBOX_DB.prepare("SELECT 1 x FROM ownerfeed WHERE title = ? AND t > ? AND pinged > 0 LIMIT 1").bind(title, now() - secs).first()); } catch (e) { return false; }
 }
 async function adminFeed(req, env, url) {
   if (req.method === "POST") {

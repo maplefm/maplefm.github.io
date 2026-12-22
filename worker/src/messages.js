@@ -17,9 +17,10 @@ export async function switches(env, get) {
 }
 
 // ---------------------------------------------------------------- site problems
-// What waits for the morning report. Everything else, and any check added later, alerts at once.
-const LATER = new Set(["scanner health", "search basics", "visitors' browsers", "scheduled jobs", "jobs on schedule", "discord feeds",
-  "for streamers", "how it works", "weekly recap", "partner link", "sitemap"]);
+// What waits for the morning report: the same list as wdWorth in index.js. Everything else, and any check added later,
+// alerts at once.
+const LATER = new Set(["scanner health", "search basics", "visitors' browsers", "scheduled jobs", "jobs on schedule", "discord feeds"]);
+export const REMIND = 4 * 3600;     // an urgent problem still there this long after its message gets one reminder
 export const checkName = (x) => String(x).split(":")[0].trim();
 const detailOf = (wd, name) => String((((wd && wd.checks) || []).find((c) => c.name === name && c.ok === false) || {}).detail || "");
 export function urgentChecks(wd) {
@@ -47,30 +48,35 @@ const PLAIN = {
   "Ledger vs backup": ["The sales record and its backup don't match", "Visitors notice nothing.", ["Nothing to restart. A developer needs to compare the two before anything is deleted."]],
   "Jobs still failing": ["A job keeps failing", "Parts of the site may get old.", ["Open [the site's jobs](" + RUNS + ") and look for a red mark.", "Press Re-run on the job named above. If it fails again, a developer needs to look."]],
 };
+const low = (x) => x.charAt(0).toLowerCase() + x.slice(1);
 const plain = (n) => PLAIN[n] || [n + " isn't working", "", ["Open the page yourself to see what visitors see.", PUMP[0]]];
 
-// null: nothing to say. One message when an urgent check starts failing, one when the last of them is over, and that one
-// says so even if a small check is still failing.
+// null: nothing to say. One message when an urgent check starts failing, one reminder if it is still failing hours
+// later (after that the morning report has it every day), and one when the last of them is over. That one says so even
+// if a small check is still failing.
 export function alertFor(wd, prev) {
   const now = urgentChecks(wd), was = prev ? urgentChecks(prev) : [];
   if (now.some((n) => !was.includes(n))) return "problem";
-  return was.length && !now.length ? "over" : null;
+  if (was.length && !now.length) return "over";
+  return now.length && prev.since && !prev.reminded && wd.at - prev.since >= REMIND ? "still" : null;
 }
 export function alertEmbeds(wd, prev) {
-  const now = urgentChecks(wd), was = urgentChecks(prev), later = laterChecks(wd).length;
+  const now = urgentChecks(wd), was = prev ? urgentChecks(prev) : [], news = alertFor(wd, prev), later = laterChecks(wd).length;
   const small = later ? [{ name: "Can wait", value: (later === 1 ? "One smaller check needs" : later + " smaller checks need") + " a look. It will be in the morning report." }] : [];
-  if (alertFor(wd, prev) === "over") {
+  if (news === "over") {
     const since = (prev && prev.since) || 0, one = was.length === 1 ? plain(was[0])[0] : "";
-    return [{ title: "✅ " + (was.includes("Fresh prices") ? "Prices are updating again" : one ? "Fixed: " + one.charAt(0).toLowerCase() + one.slice(1) : "Everything urgent is fixed"), color: 0x2ecc71,
+    return [{ title: "✅ " + (was.includes("Fresh prices") ? "Prices are updating again" : one ? "Fixed: " + low(one) : "Everything urgent is fixed"), color: 0x2ecc71,
       description: (since ? "It lasted from <t:" + since + ":t> to <t:" + wd.at + ":t>. " : "") + "You don't need to do anything.", fields: small }];
   }
   const fixed = (wd.repairs || []).filter((r) => r && r.ok).map((r) => r.what);
   const fresh = now.filter((n) => !was.includes(n)), order = fresh.concat(now.filter((n) => was.includes(n)));
   const steps = [], what = order.map((n) => { const p = plain(n), d = detailOf(wd, n); p[2].forEach((s) => { if (!steps.includes(s)) steps.push(s); }); return "**" + p[0] + ".** " + p[1] + (d ? "\nThe check says: " + d.slice(0, 200) : ""); });
-  return [{ title: "⚠️ " + (fresh.length === 1 ? plain(fresh[0])[0] : fresh.length + " things broke at once"), color: 0xe5484d,
-    description: what.join("\n\n").slice(0, 3000),
+  const title = news === "still" ? "⏰ Not fixed yet: " + (now.length === 1 ? low(plain(now[0])[0]) : now.length + " problems")
+    : "⚠️ " + (fresh.length === 1 ? plain(fresh[0])[0] : fresh.length + " things broke at once");
+  return [{ title, color: 0xe5484d,
+    description: ((news === "still" ? "It started <t:" + prev.since + ":R>.\n\n" : "") + what.join("\n\n")).slice(0, 3000),
     fields: [{ name: "What to do", value: (fixed.length ? ["Give it an hour. The site already tried: " + fixed.join(", ") + "."] : []).concat(steps).map((s, i) => (i + 1) + ". " + s).join("\n").slice(0, 1000) }].concat(small),
-    footer: { text: "The checks run about once an hour. You'll get one message when it's over." } }];
+    footer: { text: news === "still" ? "This is the only reminder. The morning report will list it until it's over." : "The checks run about once an hour. You'll get one message when it's over." } }];
 }
 
 // ---------------------------------------------------------------- the morning report
@@ -93,11 +99,15 @@ export function morningReport(d) {
   const y = d.y, cmp = [versus(y.visitors, d.p && d.p.visitors, "the day before"), versus(y.visitors, d.w && d.w.visitors, "last " + d.last)].filter(Boolean).join(", ");
   const src = Object.entries(y.src || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map((x) => x[0] + " " + num(x[1])).join(" · ");
   const f = [{ name: "Visitors, " + new Date(Date.parse(d.day + "T12:00:00Z")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }),
-    value: "**" + num(y.visitors) + "**" + (cmp ? " (" + cmp + ")" : "") + "\n" + num(y.returning) + " came back · " + num(y.fresh) + " new · " + num(y.signedIn) + " signed in" + (d.traffic ? " · " + num(d.traffic.views) + " pages opened" : "") }];
+    value: "**" + num(y.visitors) + "**" + (cmp ? " (" + cmp + ")" : "") + "\n" + num(y.returning) + " came back · " + num(y.fresh) + " new" + (d.traffic ? " · " + num(d.traffic.views) + " pages opened" : "") }];
   if (src) f.push({ name: "Came from", value: src });
-  const top = d.traffic ? (d.traffic.pages || []).slice(0, 4).map((x) => x[0] + " " + num(x[1])).join(" · ") : "";
-  if (top) f.push({ name: "Most opened", value: top });
-  f.push({ name: "Price checks", value: num(y.bang) + " in stream chat · " + num(y.dprice) + " in Discord" });
+  const t = d.traffic, most = ((t && t.opens) || []).slice(0, 5).map((x) => x.i + " " + num(x.n)).join(" · ");
+  if (most) f.push({ name: "Items looked at most", value: most });
+  f.push({ name: "Searches", value: (t ? num(t.finds) + " on the board · " : "") + num(y.bang) + " price checks in stream chat · " + num(y.dprice) + " in Discord" });
+  // what visitors went on to do
+  const did = [["signed in", y.signedIn, d.p && d.p.signedIn], ["downloaded FM Watcher", y.dl, d.p && d.p.dl], ["opened the Earn page", y.earn, d.p && d.p.earn]]
+    .map(([what, a, b]) => num(a) + " " + what + (b == null ? "" : " (" + num(b) + ")")).join(" · ");
+  f.push({ name: "What they did" + (d.p ? ", day before in brackets" : ""), value: did });
   if (d.sy) f.push({ name: "Scanning", value: num(d.sy.shops) + " shops read" + (d.sp && d.sp.shops ? " (" + versus(d.sy.shops, d.sp.shops, "the day before") + ")" : "") + " · " + num(d.sy.watchers) + " scanners · " + d.sy.pct + "% of the busy spots read each hour" });
   return { title: needs.length ? "Good morning. " + (needs.length === 1 ? "One thing needs you." : needs.length + " things need you.") : "Good morning. Nothing needs you.",
     color: needs.length ? 0xe67e22 : 0x2ecc71,
