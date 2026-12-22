@@ -28,7 +28,10 @@
   // a price a player can set: whole mesos, except for things that cost next to nothing each (an arrow at 0.6)
   function meso(v) { return v < 10 ? Math.round(v * 100) / 100 : Math.round(v); }
   function eachText(v, q) { return exact(each(v, q)); }
-  function signed(v) { return '<b class="' + (Math.round(v) > 0 ? "up" : Math.round(v) < 0 ? "down" : "") + '">' + money(v, 1) + "</b>"; }
+  function signed(v, tot) { return '<b class="' + (Math.round(v) > 0 ? "up" : Math.round(v) < 0 ? "down" : "") + '">' + (tot ? part(v, tot, 1) : money(v, 1)) + "</b>"; }
+  // the lines that lead from one total to the next carry one digit more than the total, so that adding them up gives the
+  // total shown: at three digits each they could come to 133 beside a total of 132.9
+  function part(v, tot, sign) { var a = Math.abs(tot), u = a >= 999.5e6 ? 1e6 : a >= 9.95e6 ? 1e4 : a >= 999.5e3 ? 1e3 : a >= 99.95e3 ? 100 : 1, r = Math.round(v / u) * u; if (v && Math.abs(v) < u * 100) r = +Math.round(v).toPrecision(3); return (r < 0 ? "\u2212" : sign && r > 0 ? "+" : "") + exact(Math.abs(r)); }
   function dayText(t) { return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
   function dayMs(d) { var p = d.split("-"); return new Date(+p[0], p[1] - 1, +p[2], 12).getTime(); }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -184,7 +187,7 @@
   function graphBtn(on) { return '<button type="button" class="btn m-gb" data-act="graph" aria-expanded="' + on + '" aria-label="' + (on ? "Hide" : "Show") + ' graph"><span class="gw">' + (on ? "Hide graph" : "Graph") + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (on ? "M6 15l6-6 6 6" : "M4 17l5-6 4 3 7-8") + '"/></svg></button>'; }
   function spark() { var s = series(ST.rng), mx = Math.max.apply(0, s.map(function (p) { return p[1]; })) || 1; if (s.length < 2) return ""; var t0 = dayMs(s[0][0]), t1 = dayMs(s[s.length - 1][0]); return '<svg class="m-spark" viewBox="0 0 120 34" aria-hidden="true"><polyline points="' + s.map(function (p) { return (2 + 116 * (dayMs(p[0]) - t0) / (t1 - t0)).toFixed(1) + "," + (31 - 28 * p[1] / mx).toFixed(1); }).join(" ") + '"/></svg>'; }
   // why the line moved. Items that came in are not a gain and items that left are not a loss, so only prices are coloured
-  function movesBox() { var S = series(ST.rng), small = innerWidth < 700; if (S.length < 2) return ""; var m = moves(ST.rng), c = function (a, b, id) { return '<div><span class="sm mut">' + a + '</span><span id="' + id + '">' + b + "</span></div>"; }; return '<div class="mv">' + (small ? "" : c("Worth on " + dayText(dayMs(S[0][0])), "<b>" + money(S[0][1]) + "</b>", "mi-m0")) + c("Price changes", signed(m.p), "mi-mp") + (small ? c("Added minus sold", "<b>" + money(m.a + m.o, 1) + "</b>", "mi-mio") : c("Items added", "<b>" + money(m.a, 1) + "</b>", "mi-ma") + c("Sold or removed", "<b>" + money(m.o, 1) + "</b>", "mi-mo") + (m.n ? c("Newly priced", "<b>" + money(m.n, 1) + "</b>", "mi-mn") : "")) + "</div>"; }
+  function movesBox() { var S = series(ST.rng), small = innerWidth < 700; if (S.length < 2) return ""; var m = moves(ST.rng), T = S[S.length - 1][1], c = function (a, b, id) { return '<div><span class="sm mut">' + a + '</span><span id="' + id + '">' + b + "</span></div>"; }; return '<div class="mv">' + (small ? "" : c("Worth on " + dayText(dayMs(S[0][0])), "<b>" + part(S[0][1], T) + "</b>", "mi-m0")) + c("Price changes", signed(m.p, T), "mi-mp") + (small ? c("Added minus sold", "<b>" + part(m.a + m.o, T, 1) + "</b>", "mi-mio") : c("Items added", "<b>" + part(m.a, T, 1) + "</b>", "mi-ma") + c("Sold or removed", "<b>" + part(m.o, T, 1) + "</b>", "mi-mo") + (m.n ? c("Newly priced", "<b>" + part(m.n, T, 1) + "</b>", "mi-mn") : "")) + "</div>"; }
   function profits(G, t) {
     var none = "<b>–</b>", part = (t.rn && t.rk < t.rn) || t.gk < t.q, w = feeWord(G), c = function (a, id, v) { return '<div><span class="sm mut">' + a + '</span><span id="' + id + '">' + v + "</span></div>"; };
     if (!t.rk && !t.gk) return "";   // nothing sold and no cost given: no row of dashes
