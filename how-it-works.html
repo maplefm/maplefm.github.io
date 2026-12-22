@@ -41,7 +41,7 @@ h2{font:700 1.2rem Outfit,sans-serif;margin:0 0 6px}ol{padding-left:20px;margin:
 <li><b>Under 3 sales this week:</b> the item keeps its Typical price, the middle of older sales, or asking prices when nothing has sold.</li>
 <li><b>Equips are priced by roll.</b> 10 attack Work Gloves and a clean pair are each judged against sales with the same stats and slots.</li>
 <li><b>Filtered:</b> outliers and misreads. A <b>check mark</b> means a second scanner or a stream saw the same sale.</li>
-<li><b>Refresh:</b> about every 15 minutes. Prices can be wrong or late, so check before a big trade.</li>
+<li><b>Refresh:</b> usually every 5 to 10 minutes.<span id="lastup"></span> Prices can be wrong or late, so check before a big trade.</li>
 </ol>
 </section>
 <section id="grades"><h2>Grades and confidence</h2>
@@ -81,5 +81,12 @@ h2{font:700 1.2rem Outfit,sans-serif;margin:0 0 6px}ol{padding-left:20px;margin:
 <li>Run by Maya, a MapleStory Classic player. Questions, wrong prices or ideas: find me in the <a class="lk" href="https://discord.gg/cXnVBTUUPk">Club FM Discord</a>.</li>
 </ol>
 </section>
-</main><script src="/assets/hit.js" defer></script>
+</main><script>
+// when the Windia price list was last rebuilt, as the server recorded it; says nothing when that can't be read
+fetch("https://api.maplefm.gg/data/snap-status", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+  if (!s || !s.ok || !(s.at > 0)) return;
+  var m = Math.max(0, Math.round((Date.now() - s.at) / 6e4)), h = Math.round(m / 60), n = m < 60 ? m : h, u = m < 60 ? "minute" : "hour";
+  document.getElementById("lastup").textContent = " Last update: " + (m < 1 ? "just now" : n + " " + u + (n === 1 ? "" : "s") + " ago") + (m > 30 ? ", later than usual." : ".");
+}).catch(function () {});
+</script><script src="/assets/hit.js" defer></script>
 <!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body></html>

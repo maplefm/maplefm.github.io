@@ -6829,6 +6829,10 @@ function holdNote(seen, post, bits, t, open, rec) {
     var lastT = D.preview ? D.at || 0 : (Lstat() || {}).lastT || 0;
     var stale = !lastT || Date.now() - lastT > 30 * 6e4;
     $("livepill").classList.toggle("stale", stale);
+    // the ranks say LIVE only while scans are landing, the board they are drawn from was built in the last 30 minutes and
+    // their own totals (counted about every 2 hours) are recent; the badge keeps its space, so nothing moves (owner, Dec 22 2026)
+    var rkT = RANKS && Date.parse(RANKS.updated) || 0, built = D.snap ? D.snapAt || 0 : Date.now();
+    $("blive").style.visibility = !stale && Date.now() - built < 30 * 6e4 && Date.now() - rkT < 5 * 36e5 ? "" : "hidden";
     // the quick first board (preview) may not carry a time yet: it stays "Loading" instead of flashing "No scans yet",
     // which was wide enough to wrap the header and shift the whole page (CLS 1.1 on desktop, Nov 29 2026)
     if (!lastT && D.preview) return;
@@ -7563,7 +7567,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     } else if (held) {
       // the owner, Dec 22 2026: a held listing's seller and price are never shown to a visitor before the hold ends, even
       // when the link itself carries them, so the note names neither
-      sm.appendChild(document.createTextNode("This listing is new: Mega Deals members see it for its first 10 minutes. "));
+      sm.appendChild(document.createTextNode("This listing is new. New deals usually reach everyone 10 to 25 minutes after a scanner first sees them. Mega Deals members can see them sooner. "));
       var a = el("a", null, ME_ACCT ? "See how to get Mega Deals" : "Sign in with Mega Deals to see this one now"); a.href = ME_ACCT ? "/contribute.html#ladder" : ACCT + "/login?back=home"; sm.appendChild(a);
     } else if (sold && LHL.t && Date.now() / 1000 - LHL.t < 30 * 60) {
       // a sale posted minutes ago reaches the board with its next rebuild, a few minutes after the Discord post
