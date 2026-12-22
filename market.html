@@ -93,10 +93,6 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 .tag.hot{background:#ffedd5;color:#c2410c}
 :root[data-theme="dark"] .tag.hot{background:#3d2410;color:#fdba74}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tag.hot{background:#3d2410;color:#fdba74}}
-.fab{position:fixed;right:16px;bottom:16px;z-index:40;background:var(--accent);color:#fff;font:800 .95rem Inter,sans-serif;padding:13px 18px;border-radius:999px;text-decoration:none;box-shadow:0 8px 22px rgba(60,20,140,.35)}
-.fab:hover{filter:brightness(1.08)}
-/* the floating Sell button never sits on the last listing: room for it under the list */
-#view{padding-bottom:76px}
 body{padding-bottom:70px}
 @media (max-width:600px){.hero h1{font-size:1.55rem}.panel{padding:14px}.btn{padding:9px 12px}}
 .shotprev{display:flex;gap:12px;align-items:flex-start;margin-top:10px;flex-wrap:wrap}.shotprev img{max-width:220px;max-height:260px;border-radius:8px;border:1px solid var(--line)}.shotprev .full{font-weight:700;margin:0 0 6px}.shotprev>div{flex:1 1 180px;min-width:0}
@@ -104,10 +100,15 @@ body{padding-bottom:70px}
 .tipwrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin:12px 0}.tipshot{max-width:min(100%,320px);border-radius:10px;border:1px solid var(--line);display:block}.tipstats{margin:0;padding-left:18px;font-weight:600}.tipstats li{margin:2px 0}.tipwrap h3{margin:0 0 6px}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
-.worldbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.worldbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
 .worldbar .wl{font-weight:800}
 .worldbar .btn.sm{padding:5px 12px;font-size:.85rem}
 .worldbar .btn.on{background:var(--accent,#6d3fd1);color:#fff;border-color:transparent}
+/* selling starts here: in the page above the listings, never floating over them */
+.worldbar .sell{margin-left:auto;background:var(--accent,#6d3fd1);color:#fff;border-color:transparent;min-height:40px;padding:8px 14px;display:inline-flex;align-items:center;font-size:.92rem}
+.worldbar .sell[hidden]{display:none}
+/* narrow phones: the pressed world button already names the world */
+@media (max-width:480px){.worldbar .wl.sw{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}}
 .wpick{border:1px solid var(--line,#e3dcf1);border-radius:10px;padding:8px 12px;display:flex;gap:16px;align-items:center;margin:0 0 8px}
 .wpick legend{font-weight:700;padding:0 4px}
 .wpick label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
@@ -183,13 +184,15 @@ body{padding-bottom:70px}
   function worldBar() {
     var b = $("worldbar"); if (!b) return; b.textContent = "";
     var canSwitch = !ME || !MYW || MYW.length !== 1 || savedWorld();
-    b.appendChild(el("span", "wl", WORLD + " market"));
-    if (!canSwitch) return;
-    WORLDS.forEach(function (w) { var x = el("button", "btn sm" + (w === WORLD ? " on" : ""), w); x.type = "button"; x.setAttribute("aria-pressed", w === WORLD); x.addEventListener("click", function () { setWorld(w); }); b.appendChild(x); });
+    b.appendChild(el("span", canSwitch ? "wl sw" : "wl", WORLD + " market"));
+    if (canSwitch) WORLDS.forEach(function (w) { var x = el("button", "btn sm" + (w === WORLD ? " on" : ""), w); x.type = "button"; x.setAttribute("aria-pressed", w === WORLD); x.addEventListener("click", function () { setWorld(w); }); b.appendChild(x); });
+    var s = el("a", "btn sell", "+ Sell an item"); s.id = "sell"; s.href = "#new"; s.hidden = !SELL; b.appendChild(s);
   }
+  var SELL = false;   // the Sell button is there with the list, not on a listing or the form
+  function sellBtn(on) { SELL = on; var s = $("sell"); if (s) s.hidden = !on; }
   function who() {
     var w = $("who"); w.textContent = "";
-    if (ME) { var m = el("span", "me", ME.name + (ME.ign ? " · " + ME.ign : "") + (MINE && MINE.trades ? " · " + MINE.trades + (MINE.trades === 1 ? " trade" : " trades") : "")); w.appendChild(m); var n = el("a", "btn gold", "+ List an item"); n.href = "#new"; w.appendChild(n); }
+    if (ME) { var m = el("span", "me", ME.name + (ME.ign ? " · " + ME.ign : "") + (MINE && MINE.trades ? " · " + MINE.trades + (MINE.trades === 1 ? " trade" : " trades") : "")); w.appendChild(m); }
     else w.appendChild(signIn());
     var sp = el("a", "btn", ME && ME.ign ? "My shop" : "Find a shop"); sp.href = "/shop.html" + (ME && ME.ign ? "#" + encodeURIComponent(ME.ign) : ""); w.appendChild(sp);
   }
@@ -242,14 +245,9 @@ body{padding-bottom:70px}
   function refOf(r) { if (!r) return 0; var t = 0; (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (!t && g[7] && g[1] === "sold" && g[4] > 0) t = g[4]; }); }); return t || (fromAsks(r) ? 0 : r.typ) || 0; }
 
   var CATS = [["Scrolls", "📜 Scrolls"], ["Equips", "⚔️ Equips"], ["Use", "🧪 Use"], ["Etc", "📦 Etc"], ["Cash", "💎 Cash"], ["Other", "Other"]];
-  function fab(on) {
-    var f = $("fab");
-    if (!f) { f = el("a", "fab", "+ Sell an item"); f.id = "fab"; f.href = "#new"; document.body.appendChild(f); }
-    f.hidden = !on;
-  }
   function list() {
     var v = $("view"); v.textContent = "";
-    fab(true);
+    sellBtn(true);
     var tabs = el("div", "tabs"), mineN = MINE ? MINE.listings.filter(function (l) { return l.status === "active" || l.status === "pending"; }).length : 0;
     [["all", "All listings", L.length], ["mine", "My listings", mineN], ["offers", "My offers", MINE ? MINE.offers.filter(function (o) { return o.status === "open"; }).length : 0]].forEach(function (t) {
       var b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", TAB === t[0]); b.appendChild(document.createTextNode(t[1] + " ")); b.appendChild(el("em", null, String(t[2])));
@@ -627,7 +625,7 @@ body{padding-bottom:70px}
   }
   function refresh() { return Promise.all([loadAll(), loadMine()]); }
   function route() {
-    var h = location.hash, m; fab(false);
+    var h = location.hash, m; sellBtn(false);
     if ((m = /^#l=([0-9a-f]{10})(&new)?/.exec(h))) return detail(m[1], !!m[2]);
     if ((m = /^#new(?:=(.+))?/.exec(h))) return rowsP.then(function () { newForm(m[1] ? decodeURIComponent(m[1]) : ""); });
     if (h === "#mine") TAB = "mine";
