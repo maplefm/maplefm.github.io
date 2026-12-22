@@ -1365,6 +1365,7 @@ def job_deals(data_dir, summary_path, state_path):
     feed = load(feed_path, [])
     if not isinstance(feed, list): feed = []
     for flip, off, r, it, who, key in hot:
+        if key in seen: continue      # two scanners read the same listing: one entry (32 of Zenith's 400 were second copies, Dec 22 2026)
         if flip < PING_FLIP_MIN:
             if not repeat(r):
                 q0 = int(r.get("q") or 1)

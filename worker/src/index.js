@@ -2050,7 +2050,8 @@ export async function megaFeed(req, env, opts) {
   // A busy Windia day has about 1,300, most of them small ones Discord never pinged (ping false). Today's tab draws every
   // row at once, which froze a slow phone for 3 seconds at that many, so it gets MEGA_ROWS: every deal posted to members
   // first, then the newest small ones. ?all=1 is the whole day, for a page that draws them a part at a time.
-  const day = (Array.isArray(feed) ? feed : []).filter((x) => x && x.item && x.t && t - x.t <= 86400).sort((a, b) => b.t - a.t);
+  const had = new Set(), once = (x) => { const k = [x.t, x.s, x.item, x.p].join("|"); return !had.has(k) && !!had.add(k); };
+  const day = (Array.isArray(feed) ? feed : []).filter((x) => x && x.item && x.t && t - x.t <= 86400 && once(x)).sort((a, b) => b.t - a.t);
   const all = new URL(req.url).searchParams.get("all") === "1", small = (x) => x.ping === false;
   const deals = (all ? day.slice(0, 5000) : day.filter((x) => !small(x)).concat(day.filter(small)).slice(0, MEGA_ROWS).sort((a, b) => b.t - a.t))
     .map((x) => ({ t: x.t, item: x.item, s: x.s, p: x.p, q: x.q || 1, where: x.where || "", flip: x.flip || 0, off: x.off || 0, typ: x.typ || 0, roll: x.roll || "" }));

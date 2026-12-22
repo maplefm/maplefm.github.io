@@ -21,6 +21,7 @@ ok("then the newest small ones, 400 in all, newest first", got.length === 400 &&
 ok("and the answer says how many there were", j.total === 1300, j.total);
 r = await megaFeed(req("?all=1"), env, { acct: { kofiTotal: 1e9 }, feed: many, now: NOW }); j = await r.json(); ok("?all=1: the whole day", j.deals.length === 1300, j.deals.length);
 r = await megaFeed(req(), env, { acct: { kofiTotal: 1e9 }, feed: many.slice(0, 300), now: NOW }); j = await r.json(); ok("an ordinary day shows whole", j.deals.length === 300, j.deals.length);
+r = await megaFeed(req("?all=1"), env, { acct: { kofiTotal: 1e9 }, feed: many.slice(0, 9).concat(many.slice(0, 5)), now: NOW }); j = await r.json(); ok("the same listing recorded twice shows once", j.deals.length === 9 && j.total === 9, j.deals.length);
 r = await megaFeed(req("?all=1"), env, { acct: { kofiTotal: 0, roles: ["r-other"] }, feed: many, now: NOW }); ok("?all=1 without Mega Deals: 403", r.status === 403, r.status);
 r = await megaFeed(req(), env, { acct: { kofiTotal: 0, roles: ["r-other"] }, feed, now: NOW });
 ok("no Mega Deals: 403", r.status === 403, r.status);
