@@ -148,7 +148,7 @@ jobs:
               git add -A data
             fi
             # after the board: the hour-by-hour pulse for the morning scoreboard and the 7-day coverage file
-            # (pulse.json stays private; covhours.json, spots and counts only, goes public). Rewritten only on change.
+            # (pulse.json stays private; covhours.json, spots and counts only, and covnow.json, spot and last read 30+ min ago, go public). Rewritten only on change.
             python3 $T/pulse.py data data/pulse.json || true; git add -A data
             # lifetime totals for the front page (tools/lifetime.py): per-scanner days stay private, totals go public
             python3 $T/lifetime.py data data/lifetime.json data/lifetime-public.json /tmp/main/data/lifetime-seed.json || true; git add -A data
@@ -169,7 +169,7 @@ jobs:
             [ -f $T/hunt.py ] && { python3 $T/hunt.py /tmp/arch/data /tmp/arch/data/summary.json /tmp/arch/data/hunt.json || true; python3 $T/hunt.py /tmp/arch/data /tmp/arch/data/summary-zenith.json /tmp/arch/data/hunt-zenith.json Zenith || true; }
             # credits.json stays private in the archive (Nov 30 2026): only signed-in scanners see earnings, through the Worker
             rm -f data/credits.json
-            for f in hunt hunt-zenith summary-public summary-zenith-public ranks report names covhours health lifetime-public cheap-windia cheap-zenith stream-worlds-public; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
+            for f in hunt hunt-zenith summary-public summary-zenith-public ranks report names covhours covnow health lifetime-public cheap-windia cheap-zenith stream-worlds-public; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
             for f in /tmp/arch/data/*-icons.json; do [ -f "$f" ] && cp "$f" data/; done
             # quest needs read off streams: the public copy carries how many channels agree, never which ones
             [ -f $T/streamquests.py ] && [ -f /tmp/arch/data/stream-quests.json ] && { python3 $T/streamquests.py public /tmp/arch/data/stream-quests.json data/stream-quests.json || true; }
@@ -177,7 +177,7 @@ jobs:
             if [ "$sig" != "$lastsig" ]; then echo "{\"at\":$(date +%s%3N),\"v\":\"$sig\"}" > data/live.sig; lastsig="$sig"; fi
             git add -A data
             git add -f data/stream-quests.json 2>/dev/null || true
-            git add -f data/covhours.json data/health.json data/lifetime-public.json data/summary-zenith-public.json data/hunt.json data/hunt-zenith.json data/cheap-windia.json data/cheap-zenith.json data/stream-worlds-public.json 2>/dev/null || true
+            git add -f data/covhours.json data/covnow.json data/health.json data/lifetime-public.json data/summary-zenith-public.json data/hunt.json data/hunt-zenith.json data/cheap-windia.json data/cheap-zenith.json data/stream-worlds-public.json 2>/dev/null || true
             for f in /tmp/arch/data/records-*.json; do [ -f "$f" ] && cp "$f" data/ && git add -f "data/$(basename "$f")"; done; true   # ignored by the live branch's .gitignore otherwise
             if ! git diff --cached --quiet; then
               git commit -q -m "Live pump: prices and ranks"

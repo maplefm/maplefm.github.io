@@ -2,9 +2,11 @@
 // Checks what a visitor does there on a computer and a phone, light and dark, offline:
 //   Help: three groups, search filters as you type (also ?q=), nothing found offers the Discord, Enter opens the first
 //         row, Back comes back to the same search, every row leads to a page that exists, the footer links to Help.
-//   Earn: the new section sits right after the setup steps; "Most needed this hour" and "Gaps by hour" from the 7-day
-//         file; the map is open on computers and closed on phones, and the big board is only fetched once the map is
-//         open; failures say so and offer Try again; every old address on Earn (#setup, #crew, #pay, ...) still lands.
+//   Earn: the new section sits right after the setup steps; cold rooms first (they pay the bounty), from the small
+//         covnow.json; "Usually missed at this hour" and "Gaps by hour" from the 7-day file (Windia only, so a Zenith
+//         player is told so); the big board is never fetched for Windia, and for Zenith only on a tap; the map opens on
+//         computers, stays closed on phones, a tap on a square says when it was read; it fits at 320 px; links land
+//         below the pinned bar; failures say so and offer Try again; every old address on Earn still lands.
 //   The map's own reader gives the same last-read time for every spot as the price list's decoder (window.fmSnapDec).
 //   axe-core: no serious or critical findings (AXE=path to axe.min.js; skipped and reported if missing).
 // The board is the recorded pack tests/fixtures/market-a; the 7-day file is made up here (spots and counts only).
@@ -23,6 +25,12 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
 const AXE = process.env.AXE || ["/tmp/axe/node_modules/axe-core/axe.min.js", path.join(ROOT, "node_modules/axe-core/axe.min.js")].find((p) => fs.existsSync(p));
 const PACK = fx.load("market-a"), SNAP = PACK.entries["https://api.maplefm.gg/data/snap"], AT = PACK.at;
 // a made-up 7-day file: 800 spots, FM3 ch 7 never read at any hour, FM12 ch 2 read on 2 of 7 days
+function covnow(o = {}) {
+  const last = {}, base = Math.floor((AT - 2 * 3600e3) / 1000);
+  for (let r = 1; r <= 20; r++) for (let c = 1; c <= 40; c++) if (r !== 3) last[r + "|" + c] = base;
+  last["12|2"] = Math.floor((AT - 30 * 3600e3) / 1000);
+  return JSON.stringify({ v: 1, world: "Windia", asof: base, last });
+}
 function covhours() {
   const spots = {};
   for (let r = 1; r <= 20; r++) for (let c = 1; c <= 40; c++) spots[r + "|" + c] = { m: Array(24).fill(r === 3 && c === 7 ? 7 : r === 12 && c === 2 ? 5 : 1), e: Array(24).fill(r === 3 ? 9 : 4) };
@@ -32,6 +40,7 @@ async function routes(c, o = {}) {
   const snapAsked = []; c.snapAsked = snapAsked;
   await c.route(/raw\.githubusercontent\.com|api\.maplefm\.gg|classicrank\.com|ko-fi\.com|discord\.gg|fonts\.g/, (r) => {
     const u = r.request().url();
+    if (/\/data\/covnow\.json/.test(u)) return o.noNow ? r.fulfill({ status: 404, body: "nf" }) : r.fulfill({ status: 200, contentType: "application/json", body: covnow(), headers: { "access-control-allow-origin": "*" } });
     if (/\/data\/covhours\.json/.test(u)) return o.noHours ? r.fulfill({ status: 404, body: "nf" }) : r.fulfill({ status: 200, contentType: "application/json", body: covhours(), headers: { "access-control-allow-origin": "*" } });
     if (/api\.maplefm\.gg\/data\/snap(\?|$)/.test(u)) { snapAsked.push(u); return o.noSnap ? r.fulfill({ status: 503, body: "down" }) : r.fulfill({ status: 200, contentType: "application/json", body: fx.body(PACK, SNAP), headers: { "access-control-allow-origin": "*" } }); }
     return r.fulfill({ status: 404, contentType: "application/json", body: "{}", headers: { "access-control-allow-origin": "*" } });
@@ -56,14 +65,14 @@ srv.listen(PORT, async () => {
     const h = await p.evaluate(() => ({ groups: [...document.querySelectorAll(".hg")].filter((g) => !g.hidden).map((g) => g.querySelector("h2").textContent), rows: [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).length,
       over: document.documentElement.scrollWidth - innerWidth, minH: Math.min(...[...document.querySelectorAll(".hg li:not([hidden]) a")].map((a) => a.getBoundingClientRect().height)),
       foot: !!document.querySelector('footer a[href="/help/"]'), crumbs: (document.querySelector(".crumbs") || {}).textContent || "" }));
-    ok(`${tag} help: three groups, 14 rows`, h.groups.join() === "Prices,Tools,About Club FM" && h.rows === 14, JSON.stringify(h.groups) + " " + h.rows);
+    ok(`${tag} help: three groups, 15 rows`, h.groups.join() === "Prices,Tools,About Club FM" && h.rows === 15, JSON.stringify(h.groups) + " " + h.rows);
     ok(`${tag} help: no sideways scroll`, h.over <= 0, h.over + "px");
     ok(`${tag} help: rows are at least 44 px tall`, h.minH >= 44, h.minH + "px");
     ok(`${tag} help: footer links to Help, page says where it sits`, h.foot && /Club FM.*Help/.test(h.crumbs), h.crumbs);
     const hl0 = await p.evaluate(() => history.length);
     await p.fill("#hq", "banned");
     const s1 = await p.evaluate(() => ({ rows: [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).map((l) => l.querySelector("b").textContent), url: location.search, hl: history.length }));
-    ok(`${tag} help: search finds the scanner safety answers`, s1.rows.includes("Can I get banned for scanning?") && s1.rows.length <= 4, s1.rows.join(" | "));
+    ok(`${tag} help: search finds the scanner safety answers`, s1.rows.includes("Is scanning safe?") && s1.rows.length <= 4, s1.rows.join(" | "));
     ok(`${tag} help: the address follows the search without new Back steps`, s1.url === "?q=banned" && s1.hl === hl0, s1.url + " " + s1.hl + "/" + hl0);
     await p.fill("#hq", "qwertyzz");
     const s2 = await p.evaluate(() => ({ none: !document.getElementById("none").hidden, discord: !!document.querySelector("#none a[href*='discord']"), groups: [...document.querySelectorAll(".hg")].filter((g) => !g.hidden).length }));
@@ -72,7 +81,15 @@ srv.listen(PORT, async () => {
     ok(`${tag} help: Enter opens the first match`, /shortcuts\.html$/.test(p.url()), p.url());
     await p.goBack(); await p.waitForTimeout(300);
     const s3 = await p.evaluate(() => ({ q: document.getElementById("hq").value, rows: [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).length, url: location.search }));
-    ok(`${tag} help: Back returns to the same search`, s3.q === "shortcuts" && s3.rows >= 1 && s3.rows < 14 && s3.url === "?q=shortcuts", JSON.stringify(s3));
+    ok(`${tag} help: Back returns to the same search`, s3.q === "shortcuts" && s3.rows >= 1 && s3.rows < 15 && s3.url === "?q=shortcuts", JSON.stringify(s3));
+    if (dn === "computer" && scheme === "light") {
+      const qs = { "is it safe": "Is scanning safe?", "payout": "How pay works", "when do i get paid": "How pay works", "install": "How to scan and earn", "sign in": "How to scan and earn", "wrong price": "Report a wrong price", "delete my account": "What we collect", "what does typical mean": "How to read the price list", "how does it work": "How prices work", "who made this": "Who runs it", "cancel": "Supporting on Ko-fi", "member": "Mega Deals", "mega deals": "Mega Deals", "alerts": "Deal alerts and the weekly digest", "twich": "!price on Twitch" };
+      const miss = [];
+      for (const [w, want] of Object.entries(qs)) { await p.fill("#hq", w); const got = await p.evaluate(() => [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).map((l) => l.querySelector("b").textContent)); if (!got.includes(want)) miss.push(w + " -> " + got.slice(0, 3).join("/")); }
+      ok("help: plain questions and a typo find their answer", !miss.length, miss.join("; "));
+      await p.fill("#hq", ""); const before = p.url(); await p.press("#hq", "Enter"); await p.waitForTimeout(300);
+      ok("help: Enter in the empty box goes nowhere", p.url() === before, p.url());
+    }
     await p.goto(U("/help/?q=discord")); await p.waitForTimeout(200);
     const s4 = await p.evaluate(() => [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).map((l) => l.querySelector("b").textContent));
     ok(`${tag} help: a link with ?q= opens already searched`, s4.includes("/price in Discord") && s4.includes("Ask a question"), s4.join(" | "));
@@ -86,57 +103,78 @@ srv.listen(PORT, async () => {
         if (!fs.existsSync(f)) { bad.push(l); continue; }
         if (hash && !new RegExp(`id="${hash}"`).test(fs.readFileSync(f, "utf8"))) bad.push(l);
       }
-      ok("help: every row leads to a page and place that exist", !bad.length && links.length === 24, bad.join(", ") + " (" + links.length + " rows)");
+      ok("help: every row leads to a page and place that exist", !bad.length && links.length === 28, bad.join(", ") + " (" + links.length + " rows)");
     }
     await p.goto(U("/help/")); await axe(p, `${tag} help`);
     // ---------------- Earn
     await p.goto(U("/contribute.html")); await p.waitForTimeout(800);
     const e1 = await p.evaluate(() => { const w = document.getElementById("where"), s = document.getElementById("setup"); let n = s.nextElementSibling; while (n && n.tagName !== "SECTION") n = n.nextElementSibling;
-      return { after: n === w, chips: document.querySelectorAll("#wh-hr span").length, hot: document.querySelectorAll("#wh-hr span.hot").length, first: (document.querySelector("#wh-hr span") || {}).textContent, bars: document.querySelectorAll("#wh-hrs i").length, now: document.querySelectorAll("#wh-hrs i.now").length,
-        mapOpen: document.getElementById("wh-mapbox").open, over: document.documentElement.scrollWidth - innerWidth }; });
+      const hs = [...w.querySelectorAll("h3")].map((h) => h.firstChild.textContent.trim());
+      return { after: n === w, hs, cold: [...document.querySelectorAll("#wh-cold span")].filter((x) => x.offsetParent).map((x) => x.textContent), hr: [...document.querySelectorAll("#wh-hr span")].filter((x) => x.offsetParent).map((x) => x.textContent),
+        bars: document.querySelectorAll("#wh-hrs i").length, now: document.querySelectorAll("#wh-hrs i.now").length, mapOpen: document.getElementById("wh-mapbox").open, over: document.documentElement.scrollWidth - innerWidth }; });
     ok(`${tag} earn: Where to scan now comes right after the setup steps`, e1.after);
-    ok(`${tag} earn: most needed this hour lists the never-read spot first`, e1.chips >= 2 && e1.hot >= 1 && /^FM3 ch 7 · 9 shops/.test(e1.first), JSON.stringify(e1));
+    ok(`${tag} earn: cold rooms come first, then usually missed`, e1.hs.join() === "Cold rooms,Usually missed at this hour", e1.hs.join());
+    ok(`${tag} earn: cold rooms list the room nobody walks and the day-old spot`, e1.cold[0] === "FM3 · every channel" && e1.cold.some((x) => /^FM12 ch 2 · 1d ago/.test(x)), e1.cold.slice(0, 3).join(" | "));
+    ok(`${tag} earn: usually missed keeps the ~ average`, e1.hr.length >= 2 && /^FM3 ch 7 · ~9 shops/.test(e1.hr[0]) && e1.hr.length <= (dn === "phone" ? 6 : 12), e1.hr.slice(0, 2).join(" | "));
     ok(`${tag} earn: gaps by hour has 24 bars, one marked now`, e1.bars === 24 && e1.now === 1);
     ok(`${tag} earn: no sideways scroll`, e1.over <= 0, e1.over + "px");
-    if (dn === "phone") {
-      ok(`${tag} earn: the map is closed on a phone`, !e1.mapOpen);
-      await p.locator("#wh-mapbox").scrollIntoViewIfNeeded(); await p.waitForTimeout(400);
-      ok(`${tag} earn: nothing big is fetched until the map is opened`, c.snapAsked.length === 0, c.snapAsked.join());
-      const sum = await p.locator("#wh-mapbox > summary").boundingBox();
-      ok(`${tag} earn: the map's row is easy to tap`, sum && sum.height >= 44, sum && sum.height + "px");
-      await p.locator("#wh-mapbox > summary").tap();
-    } else ok(`${tag} earn: the map is open on a computer`, e1.mapOpen);
-    await p.locator("#wh-grid").scrollIntoViewIfNeeded();
-    await p.waitForFunction(() => document.querySelectorAll("#wh-grid .c").length === 800, null, { timeout: 30000 }).catch(() => {});
-    const e2 = await p.evaluate(() => ({ cells: document.querySelectorAll("#wh-grid .c").length, warm: document.querySelectorAll("#wh-grid .c:not(.c0)").length, sub: document.getElementById("wh-mapsub").textContent, cold: document.querySelectorAll("#wh-cold span").length,
-      over: document.documentElement.scrollWidth - innerWidth, grid: document.getElementById("wh-grid").getBoundingClientRect().width, card: document.getElementById("where").getBoundingClientRect().width }));
-    ok(`${tag} earn: the map draws 800 spots and says how many were read`, e2.cells === 800 && e2.warm > 0 && new RegExp("Windia: " + e2.warm + " of 800").test(e2.sub), e2.sub);
-    ok(`${tag} earn: cold rooms listed`, e2.cold > 0 && e2.cold <= 40, e2.cold);
-    ok(`${tag} earn: the open map fits the screen`, e2.over <= 0 && e2.grid <= e2.card, JSON.stringify(e2));
-    ok(`${tag} earn: the board was fetched once`, c.snapAsked.length === 1, c.snapAsked.length);
+    ok(`${tag} earn: the map is ${dn === "phone" ? "closed on a phone" : "open on a computer"}`, e1.mapOpen === (dn !== "phone"));
+    if (dn === "phone") { const sum = await p.locator("#wh-mapbox > summary").boundingBox(); ok(`${tag} earn: the map's row is easy to tap`, sum && sum.height >= 44, sum && sum.height + "px"); await p.locator("#wh-mapbox > summary").tap(); await p.waitForTimeout(300); }
+    const e2 = await p.evaluate(() => ({ cells: document.querySelectorAll("#wh-grid .c").length, warm: document.querySelectorAll("#wh-grid .c:not(.c0)").length, sub: document.getElementById("wh-mapsub").textContent,
+      over: document.documentElement.scrollWidth - innerWidth, grid: document.getElementById("wh-grid").getBoundingClientRect().width, wrap: document.querySelector("#where .covwrap").getBoundingClientRect().width }));
+    ok(`${tag} earn: the map draws 800 spots and says how many were read`, e2.cells === 800 && e2.warm === 759 && /Windia: 759 of 800/.test(e2.sub), e2.sub);
+    ok(`${tag} earn: the open map fits the screen`, e2.over <= 0 && e2.grid <= e2.wrap + 0.5, JSON.stringify(e2));
+    await p.locator("#wh-grid .c").nth(2 * 20 + 2).click(); await p.waitForTimeout(100);
+    ok(`${tag} earn: a tap on a square says when it was read`, /Free Market 3, channel 3: not read/.test(await p.textContent("#wh-tip")), await p.textContent("#wh-tip"));
+    ok(`${tag} earn: the big board was never fetched (Windia)`, c.snapAsked.length === 0, c.snapAsked.join());
     await axe(p, `${tag} earn`);
     // old addresses on Earn still land where they did
     if (scheme === "light") for (const h of ["setup", "crew", "pay", "safety", "update", "wall", "where"]) {
       await p.goto(U("/contribute.html#" + h)); await p.waitForTimeout(300);
-      const there = await p.evaluate((h) => { const t = document.getElementById(h === "crew" ? "mine" : h); if (!t) return false; if (h === "crew") return true; const b = t.getBoundingClientRect(); return b.top >= -2 && b.top < innerHeight - 40; }, h);
-      ok(`${tag} earn: #${h} still lands on screen`, there);
+      const there = await p.evaluate((h) => { const t = document.getElementById(h === "crew" ? "mine" : h); if (!t) return false; if (h === "crew") return true; const b = t.getBoundingClientRect(), bar = document.querySelector(".sitenav.sn-pin"), bb = bar ? bar.getBoundingClientRect().bottom : 0; return b.top >= bb - 2 && b.top < innerHeight - 40; }, h);
+      ok(`${tag} earn: #${h} still lands on screen, below the top bar`, there);
       if (/^(pay|safety|update|wall)$/.test(h)) ok(`${tag} earn: #${h} opens its fold`, await p.evaluate((h) => document.getElementById(h).open, h));
     }
     ok(`${tag}: no script errors`, !errs.length, errs.join(" | "));
     await c.close();
   }
-  // failures: the 7-day file missing, the board down
+  // failures and Zenith: the small file missing and the board down, then back; a Zenith player; 320 px wide
   {
-    const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); await routes(c, { noHours: true, noSnap: true });
-    const p = await c.newPage(); const errs = []; p.on("pageerror", (e) => { if (!/Transition was aborted|ViewTransition/.test(e.message)) errs.push(e.message); });   // the page fade cut short is not an error (same rule as pages-ux)
-    await p.goto(U("/contribute.html#where")); await p.waitForTimeout(1500);
-    const f = await p.evaluate(() => ({ hr: document.getElementById("wh-hr").textContent, hrsHidden: document.getElementById("wh-hrsbox").hidden, sub: document.getElementById("wh-mapsub").textContent, retry: !!document.querySelector("#wh-mapsub button"), cells: document.querySelectorAll("#wh-grid .c").length }));
-    ok("failure: the 7-day file missing says so and hides Gaps by hour", /Not available/.test(f.hr) && f.hrsHidden, JSON.stringify(f));
-    ok("failure: the board down says so, offers Try again, draws no made-up map", /couldn't load/.test(f.sub) && f.retry && f.cells === 0, f.sub);
-    await routes(c); await p.locator("#wh-mapsub button").click();
-    await p.waitForFunction(() => document.querySelectorAll("#wh-grid .c").length === 800, null, { timeout: 30000 }).catch(() => {});
-    ok("failure: Try again draws the map once the board is back", await p.evaluate(() => document.querySelectorAll("#wh-grid .c").length) === 800);
+    const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); await routes(c, { noHours: true, noSnap: true, noNow: true });
+    const p = await c.newPage(); const errs = []; p.on("pageerror", (e) => { if (!/Transition was aborted|ViewTransition/.test(e.message)) errs.push(e.message); });
+    await p.goto(U("/contribute.html#where")); await p.waitForTimeout(1200);
+    const f0 = await p.evaluate(() => ({ hr: document.getElementById("wh-hr").textContent, hrsHidden: document.getElementById("wh-hrsbox").hidden, btn: (document.querySelector("#wh-cold button") || {}).textContent }));
+    ok("failure: the 7-day file missing says so and hides Gaps by hour", /Not available/.test(f0.hr) && f0.hrsHidden, JSON.stringify(f0));
+    ok("failure: without the small file, cold rooms are one tap away and nothing big loads by itself", f0.btn === "Show Windia's cold rooms" && c.snapAsked.length === 0, f0.btn + " " + c.snapAsked.length);
+    await p.locator("#wh-cold button").click(); await p.waitForTimeout(1500);
+    const f1 = await p.evaluate(() => ({ txt: document.getElementById("wh-cold").textContent, btn: (document.querySelector("#wh-cold button") || {}).textContent, cells: document.querySelectorAll("#wh-grid .c").length }));
+    ok("failure: the board down says so, offers Try again, draws no made-up map", /couldn't load/.test(f1.txt) && f1.btn === "Try again" && f1.cells === 0, JSON.stringify(f1));
+    await routes(c, { noHours: true, noNow: true }); await p.locator("#wh-cold button").click();
+    await p.waitForFunction(() => document.querySelectorAll("#wh-cold span").length > 3, null, { timeout: 30000 }).catch(() => {});
+    ok("failure: Try again lists cold rooms once the board is back", await p.evaluate(() => document.querySelectorAll("#wh-cold span").length) > 3);
     ok("failure: no script errors", !errs.length, errs.join(" | "));
+    await c.close();
+  }
+  {
+    const c = await b.newContext({ ...pw.devices["iPhone 13"] }); await routes(c);
+    await c.addInitScript(() => localStorage.setItem("fm-world", "zenith"));
+    const p = await c.newPage(); await p.clock.setFixedTime(AT + 60e3);
+    await p.goto(U("/contribute.html#where")); await p.waitForTimeout(800);
+    const z = await p.evaluate(() => ({ world: document.getElementById("wh-world").textContent, hrHidden: document.getElementById("wh-hr").hidden, note: document.getElementById("wh-hrnote").textContent, btn: (document.querySelector("#wh-cold button") || {}).textContent }));
+    ok("zenith: no Windia spots for a Zenith player, said plainly", z.world === "Zenith" && z.hrHidden && /Windia only/.test(z.note), JSON.stringify(z));
+    ok("zenith: cold rooms one tap away, nothing big loaded before", z.btn === "Show Zenith's cold rooms" && c.snapAsked.length === 0);
+    await p.locator("#wh-cold button").tap(); await p.waitForFunction(() => document.querySelectorAll("#wh-cold span").length > 3, null, { timeout: 30000 }).catch(() => {});
+    ok("zenith: the tap loads Zenith's board once and lists cold rooms", c.snapAsked.length === 1 && /w=zenith/.test(c.snapAsked[0]) && await p.evaluate(() => document.querySelectorAll("#wh-cold span").length) > 3, c.snapAsked.join());
+    await c.close();
+  }
+  for (const w of [320, 344]) {
+    const c = await b.newContext({ viewport: { width: w, height: 700 }, isMobile: true, hasTouch: true }); await routes(c);
+    const p = await c.newPage(); await p.clock.setFixedTime(AT + 60e3);
+    await p.goto(U("/contribute.html#where")); await p.waitForTimeout(600); await p.locator("#wh-mapbox > summary").tap(); await p.waitForTimeout(300);
+    const m = await p.evaluate(() => { const cs = [...document.querySelectorAll("#wh-grid .c")], wr = document.querySelector("#where .covwrap").getBoundingClientRect(); return { over: document.documentElement.scrollWidth - innerWidth, right: Math.max(...cs.map((x) => x.getBoundingClientRect().right)), wrap: wr.right, grid: document.getElementById("wh-grid").scrollWidth, wrapW: wr.width }; });
+    ok(`${w} px: Earn doesn't slide sideways and the map fits`, m.over <= 0 && m.right <= m.wrap + 0.5 && m.grid <= m.wrapW + 0.5, JSON.stringify(m));
+    await p.goto(U("/help/")); await p.waitForTimeout(300);
+    ok(`${w} px: Help doesn't slide sideways`, await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0);
     await c.close();
   }
   // the map's reader against the price list's own decoder, on the recorded board

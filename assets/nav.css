@@ -227,3 +227,5 @@ a.lk.lk:hover,p.foot a:not([class]):hover{border-color:var(--accent,#6d3fd1);tex
 :root[data-theme="dark"] .sitenav .sn-links a[aria-current="page"]{color:var(--on-fill,#1b1430)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sitenav .sn-links a[aria-current="page"]{color:var(--on-fill,#1b1430)}}
 .clubfoot p a{text-decoration:none;color:var(--accent,#6d3fd1)}.clubfoot p a:hover{text-decoration:none;opacity:.85}
+/* a link into a page lands below the pinned bar, not under it (Dec 22 2026) */
+html:has(.sitenav.sn-pin){scroll-padding-top:72px}

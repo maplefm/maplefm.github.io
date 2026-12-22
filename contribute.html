@@ -193,7 +193,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 #where .cold { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 #where .cold span { font: 600 13px var(--body); padding: 6px 8px; text-align: center; white-space: nowrap; border-radius: 999px; background: var(--soft); color: var(--accent-ink); border: 1px solid var(--line); }
 #where .cold span.hot { background: var(--down-soft); color: var(--down); border-color: var(--down); }
-@media (max-width: 520px) { #wh-hr span:nth-child(n+9), #wh-cold span:nth-child(n+13) { display: none; } }
+@media (max-width: 520px) { #wh-hr span:nth-child(n+7), #wh-cold span:nth-child(n+13) { display: none; } #where .whf:last-child { margin-bottom: 56px; } }
+#where .cold .btnx { grid-column: 1 / -1; justify-self: start; }
 #where .whf { border-top: 1px solid var(--line); margin-top: 12px; }
 #where .whf > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font: 700 16px var(--display); list-style: none; }
 #where .whf > summary::-webkit-details-marker { display: none; }
@@ -201,10 +202,14 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 #where .whf[open] > summary::after { transform: rotate(-135deg); }
 #where .whf > summary small { font: 400 13px var(--body); color: var(--muted); }
 #where .note .btnx { margin-left: 6px; }
-.covgrid { --ch: 12px; display: grid; column-gap: 3px; row-gap: 2px; font-size: 12px; font-weight: 700; color: var(--muted); margin: 6px 0 8px; }
+.covwrap { max-width: 100%; overflow: hidden; }
+.covgrid { --ch: 12px; display: grid; column-gap: 2px; row-gap: 2px; font-size: 12px; font-weight: 700; color: var(--muted); margin: 6px 0 8px; }
 .covgrid .h { text-align: center; line-height: 16px; } .covgrid .h.fm { text-align: right; padding-right: 4px; color: var(--ink); }
-.covgrid .h.g5, .covgrid .c.g5 { margin-right: 4px; }
-.covgrid .r { padding-right: 4px; text-align: right; line-height: var(--ch); font-size: 10px; white-space: nowrap; }
+.covgrid .h.g5, .covgrid .c.g5 { margin-right: 3px; }
+.covgrid .r { padding-right: 4px; text-align: right; line-height: var(--ch); font-size: 12px; white-space: nowrap; }
+.covgrid > * { min-width: 0; } .covgrid .h { overflow: visible; white-space: nowrap; }
+@media (max-width: 380px) { .covgrid { column-gap: 1px; font-size: 11px; } .covgrid .h.g5, .covgrid .c.g5 { margin-right: 2px; } }
+.covgrid .c { cursor: pointer; } .covgrid .c.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
 .covgrid .c { width: 100%; height: var(--ch); border-radius: 3px; background: var(--panel2); border: 1px solid var(--line); box-sizing: border-box; }
 .covgrid .c.c1, .covleg .c1 { background: #f3d58a; border-color: #d9b45a; } .covgrid .c.c2, .covleg .c2 { background: #8fd9a8; border-color: #5fbf7f; } .covgrid .c.c3, .covleg .c3 { background: #2ecc71; border-color: #1f9d55; }
 .covleg { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); } .covleg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; background: var(--panel2); border: 1px solid var(--line); }
@@ -213,7 +218,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .covhrl { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-weight: 700; }
 @media (min-width: 900px) { .covgrid { --ch: 14px; } }
 </style>
-<link rel="stylesheet" href="/assets/nav.css?v=14"></head>
+<link rel="stylesheet" href="/assets/nav.css?v=15"></head>
 <body>
 <div class="wrap" role="main">
   <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn" aria-current="page"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
@@ -350,15 +355,17 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 
   <section class="card" id="where" aria-labelledby="where-t">
     <h2 id="where-t">Where to scan now</h2>
-    <h3 class="covh">Most needed this hour <small>Windia, last 7 days</small></h3>
+    <h3 class="covh">Cold rooms <small id="wh-world">Windia</small></h3>
+    <p class="note">Not read for a day. Sales caught here earn the cold-room bounty.</p>
+    <div class="cold" id="wh-cold"><span>Loading…</span></div>
+    <h3 class="covh" id="wh-hrh">Usually missed at this hour <small>Windia, last 7 days</small></h3>
+    <p class="note" id="wh-hrnote">Busy spots nobody usually reads at this hour, with the shops a visit usually finds. Scans there help the prices most.</p>
     <div class="cold" id="wh-hr"><span>Loading…</span></div>
-    <details class="whf" id="wh-mapbox"><summary>Coverage map <small id="wh-count">rooms across, channels down</small></summary>
-      <p class="note" id="wh-mapsub">Opens the price list's map of every room and channel.</p>
-      <div class="covgrid" id="wh-grid" role="img" aria-label="Rooms and channels read in the last day"></div>
+    <details class="whf" id="wh-mapbox"><summary>Coverage map <small>rooms across, channels down</small></summary>
+      <p class="note" id="wh-mapsub"></p>
+      <div class="covwrap"><div class="covgrid" id="wh-grid" role="img" aria-label="Rooms and channels read in the last day"></div></div>
+      <p class="note" id="wh-tip" aria-live="polite">Tap a square to see when it was last read.</p>
       <div class="covleg"><span><i class="c3"></i>under 1h</span><span><i class="c2"></i>under 6h</span><span><i class="c1"></i>under 24h</span><span><i class="c0"></i>cold</span></div>
-      <h3 class="covh">Cold rooms right now</h3>
-      <p class="note">Unread for a day. Sales caught here earn the cold-room bounty.</p>
-      <div class="cold" id="wh-cold"></div>
     </details>
     <details class="whf" id="wh-hrsbox"><summary>Gaps by hour <small>Windia, Eastern</small></summary>
       <p class="note">Share of busy spots left unread, each hour of the day. Lower is better. <span id="wh-hrsnow"></span></p>
@@ -398,7 +405,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       <div><b>Hover equips</b><p>Hover an equip's icon for a second so its stats are read. That pays the most: 2 credits each at 10K and up.</p></div>
       <div><b>Claim Friday</b><p>Every Friday the Club FM bot sends your mesos for the week before. One tap to claim, within 7 days.</p></div>
     </div>
-    <p class="note" style="margin:10px 0 0"><a class="lk" href="/how-it-works.html">How Club FM works</a> · <a class="lk" href="/guides/scan-and-earn/">Scanning guide</a></p>
+    <p class="note" style="margin:10px 0 0"><a class="lk" href="/how-it-works.html">How Club FM works</a> · <a class="lk" href="/guides/scan-and-earn/">Scanning guide</a> · <a class="lk" href="/help/">All help</a></p>
   </section>
 
   <section class="card folds" aria-label="More">
@@ -732,7 +739,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 })();
 </script>
 <div class="kofitab" id="kofitab"><button type="button" class="kx" aria-label="Hide for now" onclick="this.parentNode.hidden=true">×</button><a href="https://ko-fi.com/maplefm" target="_blank" rel="noopener" title="Support Club FM on Ko-fi"><i>☕</i><b>Support Club FM</b><span>Donations keep Club FM free for everyone.</span></a></div>
-<script src="/assets/scanwhere.js?v=1" defer></script>
+<script src="/assets/scanwhere.js?v=2" defer></script>
 <script src="/assets/hit.js" defer></script>
 <script>
   // download clicks counted for the owner's scoreboard (the page and a tag only, like every visit)

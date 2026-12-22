@@ -1,21 +1,42 @@
 // Help search: filters the rows on this page as you type. No network call.
+// Small words ("is", "my") are ignored, and one wrong letter in a longer word still matches ("twich").
 // ?q=word opens the page already searched, and the address follows the box without adding Back steps.
 (function () {
-  var q = document.getElementById("hq"), none = document.getElementById("none"), nq = document.getElementById("nq"), more = document.getElementById("more");
+  var q = document.getElementById("hq"), none = document.getElementById("none"), nq = document.getElementById("nq");
   var rows = [].slice.call(document.querySelectorAll(".hg li"));
-  function norm(s) { return (s || "").toLowerCase().replace(/[^a-z0-9!/ ]+/g, " ").replace(/\s+/g, " ").trim(); }
+  var SMALL = /^(a|an|the|is|it|its|i|im|my|me|do|does|did|to|of|for|on|in|at|can|what|whats|when|where|why|how|get|got|you|your|are|be|and|or|this|that|with|about)$/;
+  var toks = rows.map(function (li) { return li.getAttribute("data-k").split(/[^a-z0-9!/-]+/).filter(Boolean); });
+  function norm(s) { return (s || "").toLowerCase().replace(/[^a-z0-9!/ -]+/g, " ").replace(/\s+/g, " ").trim(); }
+  function near(a, b) {   // at most one letter added, dropped or changed
+    if (Math.abs(a.length - b.length) > 1) return false;
+    var i = 0, j = 0, d = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++d > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return d + (a.length - i) + (b.length - j) <= 1;
+  }
+  function hit(w, ts, k) {
+    if (k.indexOf(w) >= 0) return true;
+    return w.length >= 4 && ts.some(function (t) { return t.length >= 4 && near(w, t); });
+  }
+  function words() {
+    var all = norm(q.value).split(" ").filter(Boolean), big = all.filter(function (w) { return !SMALL.test(w); });
+    return big.length ? big : all;
+  }
   function run(push) {
-    var words = norm(q.value).split(" ").filter(Boolean), shown = 0, deepShown = 0;
-    rows.forEach(function (li) {
+    var ws = words(), shown = 0;
+    rows.forEach(function (li, i) {
       var deep = li.hasAttribute("data-deep"), k = li.getAttribute("data-k");
-      var ok = words.length ? words.every(function (w) { return k.indexOf(w) >= 0; }) : !deep;
-      li.hidden = !ok; if (ok) { shown++; if (deep) deepShown++; }
+      var ok = ws.length ? ws.every(function (w) { return hit(w, toks[i], k); }) : !deep;
+      li.hidden = !ok; if (ok) shown++;
     });
     [].forEach.call(document.querySelectorAll(".hg"), function (g) { g.hidden = !g.querySelector("li:not([hidden])"); });
-    none.hidden = !(words.length && !shown); nq.textContent = q.value.trim();
+    none.hidden = !(ws.length && !shown); nq.textContent = q.value.trim();
     if (push) {
       var u = new URL(location.href);
-      if (words.length) u.searchParams.set("q", q.value.trim()); else u.searchParams.delete("q");
+      if (q.value.trim()) u.searchParams.set("q", q.value.trim()); else u.searchParams.delete("q");
       history.replaceState(history.state, "", u.pathname + u.search + u.hash);
     }
   }
@@ -23,7 +44,7 @@
   if (start) q.value = start;
   q.addEventListener("input", function () { run(true); });
   q.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { var a = document.querySelector(".hg li:not([hidden]) a"); if (a) { e.preventDefault(); a.click(); } }
+    if (e.key === "Enter") { e.preventDefault(); if (!q.value.trim()) return; var a = document.querySelector(".hg li:not([hidden]) a"); if (a) a.click(); }
     if (e.key === "Escape" && q.value) { q.value = ""; run(true); }
   });
   // Back restores what was typed; the list must match it
