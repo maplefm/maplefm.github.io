@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-22T06:02:31Z",
+ "checked": "2026-12-22T08:27:00Z",
  "shadow": true,
  "counts": {
   "ok": 7,
@@ -14,11 +14,11 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-22T05:58:28Z",
-   "age_h": 0.07,
+   "result_at": "2026-12-22T08:18:09Z",
+   "age_h": 0.15,
    "evidence": {
-    "rows": 1906,
-    "newest_scan_h": 0.1
+    "rows": 1905,
+    "newest_scan_h": 0.2
    },
    "intervention": false
   },
@@ -29,10 +29,10 @@
    "fresh_within_h": 1,
    "stale_after_h": 3,
    "verdict": "ok",
-   "result_at": "2026-12-22T05:10:26Z",
-   "age_h": 0.87,
+   "result_at": "2026-12-22T08:08:57Z",
+   "age_h": 0.3,
    "evidence": {
-    "scanners": 1082
+    "scanners": 1086
    },
    "intervention": false
   },
@@ -43,16 +43,17 @@
    "fresh_within_h": 2,
    "stale_after_h": 4,
    "verdict": "degraded",
-   "result_at": "2026-12-22T05:34:19Z",
-   "age_h": 0.47,
+   "result_at": "2026-12-22T07:41:39Z",
+   "age_h": 0.76,
    "evidence": {
-    "checks": 32,
+    "checks": 34,
     "failing": [
      "Scanner health",
-     "Ledger vs backup"
+     "Ledger vs backup",
+     "Accounts backup"
     ]
    },
-   "degraded": "the watchdog ran and reports: Scanner health, Ledger vs backup",
+   "degraded": "the watchdog ran and reports: Scanner health, Ledger vs backup, Accounts backup",
    "degraded_since": null,
    "degraded_days": null,
    "intervention": false
@@ -65,7 +66,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-22T05:53:55Z",
-   "age_h": 0.14,
+   "age_h": 2.55,
    "evidence": {
     "day": "2026-12-21",
     "sales": 16166,
@@ -81,7 +82,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-21T20:01:43Z",
-   "age_h": 10.01,
+   "age_h": 12.42,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -101,7 +102,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-21T19:29:38Z",
-   "age_h": 10.55,
+   "age_h": 12.96,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
@@ -123,7 +124,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-21T23:59:59Z",
-   "age_h": 6.04,
+   "age_h": 8.45,
    "evidence": {
     "urls": 2548,
     "newest": "2026-12-21"
@@ -137,7 +138,7 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-22T06:02:31Z",
+   "result_at": "2026-12-22T08:27:00Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
@@ -154,7 +155,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-21T09:21:33Z",
-   "age_h": 20.68,
+   "age_h": 23.09,
    "evidence": {
     "items": 8463,
     "started_by": "pump",
@@ -170,13 +171,13 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-22T05:22:50Z",
-   "age_h": 0.66,
+   "result_at": "2026-12-22T08:01:00Z",
+   "age_h": 0.43,
    "evidence": {
     "last_note": "delivered",
     "last_note_day": "2026-12-21",
     "last_delivered_day": "2026-12-21",
-    "waiting": 9,
+    "waiting": 11,
     "held": 40
    },
    "degraded": "40 changes are held for the owner and will not post by themselves",
@@ -192,7 +193,7 @@
    "stale_after_h": 240,
    "verdict": "ok",
    "result_at": "2026-12-21T06:49:58Z",
-   "age_h": 23.21,
+   "age_h": 25.62,
    "evidence": {
     "files": 3
    },
@@ -1608,6 +1609,22 @@
   },
   {
    "at": "2026-12-22T06:02:31Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "ok"
+   }
+  },
+  {
+   "at": "2026-12-22T08:27:00Z",
    "verdicts": {
     "pump:summary-public.json": "ok",
     "pump:ranks.json": "ok",
