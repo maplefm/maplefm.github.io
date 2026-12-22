@@ -19,7 +19,7 @@ export async function switches(env, get) {
 // ---------------------------------------------------------------- site problems
 // What waits for the morning report: the same list as wdWorth in index.js. Everything else, and any check added later,
 // alerts at once.
-const LATER = new Set(["scanner health", "search basics", "visitors' browsers", "scheduled jobs", "jobs on schedule", "discord feeds"]);
+const LATER = new Set(["scanner health", "search basics", "visitors' browsers", "scheduled jobs", "jobs on schedule", "discord feeds", "windia listings", "zenith listings"]);     // the last two have an alert of their own (worldAlert)
 export const REMIND = 4 * 3600;     // an urgent problem still there this long after its message gets one reminder
 export const checkName = (x) => String(x).split(":")[0].trim();
 const detailOf = (wd, name) => String((((wd && wd.checks) || []).find((c) => c.name === name && c.ok === false) || {}).detail || "");
@@ -87,50 +87,88 @@ export function alertEmbeds(wd, prev) {
 // ---------------------------------------------------------------- the morning report
 const num = (n) => Number(n || 0).toLocaleString("en-US");
 const versus = (a, b, what) => (b == null || !b ? "" : a === b ? "same as " + what : (a > b ? "up " : "down ") + Math.abs(Math.round((a - b) / b * 100)) + "% on " + what);
-// d: { day, last: "Sun", y, p, w (site days), sy, sp (scanning days or null), traffic (trafficStats of the day or null),
-//      urgent, later: ["name: detail"], stat, scanners: [..], drops: [..], unread, held: {text, loud}, fixed: [..] }
+// It answers four questions, in this order: does anything need me, is the site up and fresh, how many people came, did
+// anything grow or fall a lot. Every other number is in the admin page (owner, Dec 22 2026: "Place secondary breakdowns in
+// the private administrative dashboard").
+const BIG = 0.2, ENOUGH = 20;           // a change worth a line: a fifth or more, on a number that isn't tiny
+// d: { day, last: "Tue", y, p, w (site days), sy, sp, sw (scanning days or null), site: { checked, down: [name], fresh (seconds
+//      of the newest prices or 0), alerts (problems told about in the last day) }, urgent, later: ["name: detail"], stat,
+//      scanners: [..], held: {text, loud}, kofi: [..], report }
 export function morningReport(d) {
-  const needs = [], small = [], know = [];
-  (d.urgent || []).forEach((n) => needs.push(plain(n)[0] + ". It's still broken this morning."));
+  const needs = [], small = [], out = [];
+  (d.urgent || []).forEach((n) => needs.push("**" + plain(n)[0] + ".** It's still broken this morning. " + plain(n)[2][0]));
+  if (/6 off base/i.test(d.stat || "")) needs.push("**Some equipment stats read wrong.** The stat read report in the admin page has the items.");
+  if (d.held && d.held.loud) needs.push("**Partner scans are being turned away.** " + d.held.text);
+  (d.scanners || []).forEach((x) => small.push("Scanning: " + x));
   (d.later || []).forEach((x) => small.push(x));
-  if (/6 off base/i.test(d.stat || "")) needs.push("The stat check found unscrolled equipment reading far off its base. The details are in the admin page.");
-  if (d.held && d.held.loud) needs.push("Turned-away partner scans: " + d.held.text);
-  (d.drops || []).forEach((x) => know.push(x));
-  (d.scanners || []).forEach((x) => know.push("Scanning: " + x));
-  if (d.unread) know.push(d.unread);
-  if ((d.fixed || []).length) know.push("Fixed on its own: " + d.fixed.join(", "));
-  if (!d.sy) know.push("No scanning numbers for this day.");
-  const list = (a, n) => a.slice(0, n).map((x, i) => (i + 1) + ". " + String(x).slice(0, /^The new Discord/.test(x) ? 1500 : 220)).join("\n") + (a.length > n ? "\nand " + (a.length - n) + " more in the admin page" : "");
-  if (d.report && (d.report.lines || []).length) know.unshift("The new Discord messages after " + d.report.days + " days:\n" + d.report.lines.map((x) => "• " + x).join("\n"));
+  (d.kofi || []).forEach((x) => small.push(x));
+  const list = (a, n) => a.slice(0, n).map((x, i) => (i + 1) + ". " + String(x).slice(0, 260)).join("\n") + (a.length > n ? "\nand " + (a.length - n) + " more in the admin page" : "");
+  // the site
+  const st = d.site || {}, up = [];
+  if (!st.checked) up.push("The checks haven't reported, so this is unknown.");
+  else {
+    up.push((st.down || []).length ? "Not working at <t:" + st.checked + ":t>: " + st.down.map((n) => low(plain(n)[0])).join(", ") + "." : "Working when last checked, at <t:" + st.checked + ":t>.");
+    if (st.alerts && !(st.down || []).length) up.push(st.alerts === 1 ? "One problem in the last day, now over." : st.alerts + " problems in the last day, now over.");
+  }
+  up.push(st.fresh ? "Newest prices: <t:" + st.fresh + ":t>." : "The age of the prices couldn't be read.");
+  // visitors, then whatever else moved a lot
   const y = d.y, cmp = [versus(y.visitors, d.p && d.p.visitors, "the day before"), versus(y.visitors, d.w && d.w.visitors, "last " + d.last)].filter(Boolean).join(", ");
-  const src = Object.entries(y.src || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map((x) => x[0] + " " + num(x[1])).join(" · ");
-  const f = [{ name: "Visitors, " + new Date(Date.parse(d.day + "T12:00:00Z")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }),
-    value: "**" + num(y.visitors) + "**" + (cmp ? " (" + cmp + ")" : "") + "\n" + num(y.returning) + " came back · " + num(y.fresh) + " new" + (d.traffic ? " · " + num(d.traffic.views) + " pages opened" : "") }];
+  const moves = [];
+  for (const [what, k, a, b] of [["Signed in", "signedIn", y, d.w], ["Price checks in stream chat", "bang", y, d.w], ["Price checks in Discord", "dprice", y, d.w], ["FM Watcher downloads", "dl", y, d.w], ["Shops scanned", "shops", d.sy, d.sw], ["Scanners at work", "watchers", d.sy, d.sw]]) {
+    const n = a && a[k], o = b && b[k];
+    if (n == null || !o || Math.max(n, o) < (k === "watchers" ? 5 : ENOUGH) || Math.abs(n - o) / o < BIG) continue;
+    moves.push([Math.abs(n - o) / o, "**" + what + "** " + num(n) + ", " + versus(n, o, "last " + d.last)]);
+  }
+  moves.sort((x, z) => z[0] - x[0]);
+  if (!d.sy) small.push("There are no scanning numbers for this day.");
+  if (needs.length) out.push("**Needs you**\n" + list(needs, 5));
+  out.push("**The site**\n" + up.join(" "));
+  out.push("**Visitors yesterday**\n" + num(y.visitors) + (cmp ? ", " + cmp : ""));
+  if (moves.length) out.push("**Big changes**\n" + moves.slice(0, 3).map((x) => x[1]).join("\n"));
+  if (d.report && (d.report.lines || []).length) out.push("**The new Discord messages after " + d.report.days + " days**\n" + d.report.lines.map((x) => "• " + x).join("\n").slice(0, 1400));
+  if (small.length) out.push("**When you have time**\n" + list(small, 3));
+  return { title: "Good morning. " + (needs.length ? (needs.length === 1 ? "One thing needs you." : needs.length + " things need you.") : small.length ? "Nothing urgent." : "Nothing needs you."),
+    color: needs.length ? 0xe67e22 : 0x2ecc71, description: out.join("\n\n").slice(0, 4000), url: "https://maplefm.gg/admin/",
+    footer: { text: "Yesterday is " + new Date(Date.parse(d.day + "T12:00:00Z")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }) + ", Eastern time. Everything else is in the admin page." } };
+}
+// what the short report leaves out, kept in the admin page beside the full numbers
+export function morningMore(y, p, t) {
+  const f = [], src = Object.entries(y.src || {}).sort((a, b) => b[1] - a[1]).slice(0, 8).map((x) => x[0] + " " + num(x[1])).join(" · ");
   if (src) f.push({ name: "Came from", value: src });
-  const t = d.traffic, most = ((t && t.opens) || []).slice(0, 3).map((x) => x.i + " " + num(x.n)).join(" · ");
+  const most = ((t && t.opens) || []).slice(0, 10).map((x) => x.i + " " + num(x.n)).join(" · ");
   if (most) f.push({ name: "Items looked at most", value: most });
   f.push({ name: "Searches", value: (t ? num(t.finds) + " on the board · " : "") + num(y.bang) + " price checks in stream chat · " + num(y.dprice) + " in Discord" });
-  // what visitors went on to do
-  const did = [["signed in", y.signedIn, d.p && d.p.signedIn], ["downloaded FM Watcher", y.dl, d.p && d.p.dl], ["opened Earn", y.earn, d.p && d.p.earn]]
-    .map(([what, a, b]) => num(a) + " " + what + (b == null ? "" : " (" + num(b) + ")")).join(" · ");
-  f.push({ name: "What they did" + (d.p ? " (the day before)" : ""), value: did });
-  if (d.sy) f.push({ name: "Scanning", value: num(d.sy.shops) + " shops read" + (d.sp && d.sp.shops ? ", " + versus(d.sy.shops, d.sp.shops, "the day before") : "") + " · " + num(d.sy.watchers) + " scanners · " + d.sy.pct + "% of busy spots each hour" });
-  const parts = [["Needs you", needs], ["When you have time", small], ["Worth knowing", know]].filter((x) => x[1].length);
-  return { title: "Good morning. " + (needs.length ? (needs.length === 1 ? "One thing needs you." : needs.length + " things need you.") : small.length ? "Nothing urgent." : "Nothing needs you."),
-    color: needs.length ? 0xe67e22 : 0x2ecc71,
-    description: parts.map((x) => "**" + x[0] + "**\n" + list(x[1], 5)).join("\n\n") || "All steady.",
-    fields: f.map((x) => ({ name: x.name, value: x.value.slice(0, 1024) })), footer: { text: "Yesterday, Eastern time. All the numbers are in the admin page." } };
+  if (t) f.push({ name: "Pages opened", value: num(t.views) });
+  return f.map((x) => ({ name: x.name, value: x.value.slice(0, 1024) }));
+}
+
+// ---------------------------------------------------------------- the streamers' weekly note
+// Monday 10 AM Eastern, in the private streamers' room: totals of every channel together. No channel, viewer or streamer is
+// ever named or can be worked out: nothing is posted for a week in which fewer than 3 channels used !price, and an item
+// is listed only from 10 questions up.
+// d: { from: "Dec 14", to: "20", n, before (the week before, or null), channels, items: [{ item, n }], price(item) -> { typ, chg } or null, news: [text], shown, meso }
+export function streamerNote(d) {
+  if (!d.n || d.channels < 3) return null;
+  const top = d.items.filter((x) => x.n >= 10).slice(0, 5);
+  const f = [];
+  if (top.length) f.push({ name: "Asked about most", value: top.map((x, i) => (i + 1) + ". **" + d.shown(x.item) + "** " + num(x.n) + " times").join("\n") });
+  const m = top.map((x) => [x, d.price(x.item)]).filter((x) => x[1] && x[1].typ && Math.abs(x[1].chg || 0) >= 0.05 && Math.abs(x[1].chg) <= 1).sort((a, b) => Math.abs(b[1].chg) - Math.abs(a[1].chg))[0];
+  if (m) f.push({ name: "Worth mentioning on stream", value: d.shown(m[0].item) + " is " + (m[1].chg > 0 ? "up " : "down ") + Math.round(Math.abs(m[1].chg) * 100) + "% in Windia this week, to about " + d.meso(m[1].typ) + "." });
+  if ((d.news || []).length) f.push({ name: "New on Club FM", value: d.news.slice(0, 2).join("\n") });
+  return { title: "!price last week · " + d.from + " to " + d.to, color: 0x9b59b6,
+    description: "Your chats asked for **" + num(d.n) + "** prices" + (d.before ? ", " + versus(d.n, d.before, "the week before") : "") + ".",
+    fields: f.map((x) => ({ name: x.name, value: x.value.slice(0, 1024) })), footer: { text: "Totals for all channels together. Ask Maya for your own channel's numbers." } };
 }
 
 // ---------------------------------------------------------------- Ko-fi
 // What each tier gets. by: "site" happens on its own, "you" the owner does by hand, "none" nothing does it yet. A "none"
 // perk is never listed to a new supporter; whoever joined while it was on the Ko-fi page is still owed it.
 export const PERKS = [
-  ["Suuushi", [["Suuushi role and name color in the Club FM Discord", "role"], ["Your name on the supporters wall at maplefm.gg", "site"], ["A supporter heart next to your name on the ranks board, if you scan", "ign"]]],
-  ["curryishott", [["curryishott role and name color in the Club FM Discord", "role"], ["A vote on every new custom server emoji", "you"]]],
-  ["Tiger", [["Tiger role and name color in the Club FM Discord", "role"], ["Mega Deals while your membership runs: underpriced listings the moment they're caught, in #mega-deals and on maplefm.gg when you sign in with Discord", "mega"], ["One custom server emoji of your choosing", "you"], ["Your name in the nightly market close once a month", "names"]]],
-  ["FangBlade", [["FangBlade role, shown at the top of the member list", "role"], ["A server sticker of your character", "you"], ["A shoutout in #announcements", "none"]]],
-  ["Beta Tester", [["Beta Tester role, at the very top of the member list", "role"], ["A gold card at the top of the supporters wall at maplefm.gg", "site"], ["Your character's picture on that card", "none"], ["Mega Deals for good once your support reaches $100 in total", "mega"]]],
+  ["Suuushi", [["Suuushi role and name color", "role"], ["Your name on the supporters wall at maplefm.gg", "site"], ["A heart by your name on the ranks board", "ign"]]],
+  ["curryishott", [["curryishott role and name color", "role"], ["A vote whenever we add a server emoji", "you"]]],
+  ["Tiger", [["Tiger role and name color", "role"], ["Mega Deals while your membership runs: #mega-deals here, and maplefm.gg when you sign in with Discord", "mega"], ["A server emoji you choose. Reply here with it", "you"], ["Your name in the Windia market close once a month, if you say yes below", "names"]]],
+  ["FangBlade", [["FangBlade role, at the top of the member list", "role"], ["A server sticker of your character. Reply here with a picture", "you"], ["A shoutout in #announcements", "none"]]],
+  ["Beta Tester", [["Beta Tester role, at the very top of the member list", "role"], ["A gold card at the top of the supporters wall", "site"], ["Your character's picture on that card", "none"], ["Mega Deals for good once your support reaches $100 in total", "mega"]]],
 ];
 // a tier's own list and every tier below it: { now, soon, owed (the owner's to do), missing (promised, nothing does it) }
 export function perksOf(ti, on, got) {
@@ -139,9 +177,9 @@ export function perksOf(ti, on, got) {
     if (by === "role") { if (i === ti) (got.role ? out.now : out.soon).push(text); }
     else if (by === "mega") { if (i !== ti && out.now.concat(out.soon).some((x) => /^Mega Deals/.test(x))) continue; (got.mega ? out.now : out.soon).push(text); }
     else if (by === "site") out.now.push(text);
-    else if (by === "ign") (got.ign ? out.now : out.soon).push(got.ign ? text : text + ". Sign in with Discord on maplefm.gg and add your in-game name to turn it on");
+    else if (by === "ign") (got.ign ? out.now : out.soon).push(got.ign ? text : text + ", once you add your in-game name on maplefm.gg");
     else if (by === "you") { out.soon.push(text); out.owed.push(text); }
-    else if (by === "names" && on.kofi_names) out.now.push(text);
+    else if (by === "names" && on.kofi_names) out.soon.push(text);         // theirs to say yes to: never "on" before they do
     else out.missing.push(text);
   }
   return out;
@@ -149,13 +187,11 @@ export function perksOf(ti, on, got) {
 // got: { role, mega, ign } as Discord and the account answered. ti -1: a tip.
 export function thanksText(ti, mega, on, got) {
   const deals = "Open #mega-deals in the Club FM Discord, or sign in with Discord on maplefm.gg.";
-  if (ti < 0) return "Thank you so much for the support on Ko-fi. It keeps the FM Watchers scanning, and it honestly means a lot."
+  if (ti < 0) return "Thank you for the support on Ko-fi. It keeps the scanners running, and it means a lot."
     + (mega ? "\n\n" + (got.mega ? "🔔 **Your support passed $100, so Mega Deals is yours for good.** " + deals : "🔔 **Your support passed $100, so Mega Deals is yours for good.** Discord wouldn't add the role just now. Maya has been told and will turn it on.") : "") + "\n\nSee you in the FM.\nMaya";
-  const p = perksOf(ti, on, got), n = (a) => a.map((x, i) => (i + 1) + ". " + x).join("\n");
-  return "Thank you so much for joining the **" + PERKS[ti][0] + " tier**. It keeps the FM Watchers scanning, and it honestly means a lot.\n\n"
-    + (p.now.length ? "**On now**\n" + n(p.now) + "\n\n" : "")
-    + (p.soon.length ? "**Coming up**\n" + n(p.soon) + "\n\n" : "")
-    + (ti >= 2 ? "Reply here or DM Maya with the emoji you want added" + (ti >= 3 ? " and a picture of your character for the sticker" : "") + ".\n\n" : "") + "Thanks again, see you in the FM.\nMaya";
+  const p = perksOf(ti, on, got), n = (a, mark) => a.map((x) => mark + " " + x).join("\n");
+  return "Thank you for joining the **" + PERKS[ti][0] + " tier**. It keeps the scanners running, and it means a lot.\n\n"
+    + (p.now.length ? "**On now**\n" + n(p.now, "✅") + "\n\n" : "") + (p.soon.length ? "**Still to come**\n" + n(p.soon, "⏳") + "\n\n" : "") + "See you in the FM.\nMaya";
 }
 // the owner's copy: what really happened, then what is theirs to do. dm: sendKept's answer
 export function ownerLines(ti, on, got, dm) {
@@ -164,7 +200,7 @@ export function ownerLines(ti, on, got, dm) {
     || "**The thank-you didn't reach them.** Discord refused it."];
   if (got.failed && got.failed.length) lines.push("**Discord wouldn't add: " + got.failed.join(", ") + ".** Give it by hand in Server Settings, Members.");
   if (ti >= 0) {
-    const p = perksOf(ti, on, got), n = (a) => a.map((x, i) => (i + 1) + ". " + x).join("\n");
+    const p = perksOf(ti, on, got), n = (a) => a.map((x, i) => (i + 1) + ". " + x.replace(/\. Reply here.*$|, if you say yes below$/, "").replace("you choose", "they choose")).join("\n");
     if (p.owed.length) lines.push("\n**Yours to do**\n" + n(p.owed));
     if (p.missing.length) lines.push("\n**Not built yet.** If your Ko-fi page listed these when they joined, they're owed them:\n" + n(p.missing));
   }

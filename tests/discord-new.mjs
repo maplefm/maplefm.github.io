@@ -62,16 +62,20 @@ ok("while the silence alert speaks, no reminder and no second all-clear", a.leng
   const { readFileSync } = await import("node:fs"), names = [...readFileSync(new URL("../tools/watchdog.py", import.meta.url), "utf8").matchAll(/^\s*(?:.*[ :])?check\("([^"]+)"/gm)].map((m) => m[1]).concat("Windia listings", "Zenith listings");
   const bare = [...new Set(names)].filter((n) => { const e = M.alertEmbeds(wd(t0, n), wd(t0 - 1)); return M.urgentChecks(wd(t0, n)).length && JSON.stringify(e).includes(n + " isn't working"); });
   ok("every urgent check has plain words of its own", names.length > 12 && !bare.length, bare);
-  const back = M.alertEmbeds(wd(t0), Object.assign(wd(t0 - 1, "Zenith listings"), { since: t0 - 7200 }))[0].title;
-  ok("one world's listings coming back says which world", back === "✅ Fixed: no new listings from Zenith", back);
+  // the server's own two-hour check tells about these (PR 1073), so the hourly one must not tell it a second time
+  ok("a world without listings isn't alerted twice: here it waits for the morning report", M.alertFor(wd(t0, "Zenith listings"), wd(t0 - 1)) === null && M.laterChecks(wd(t0, "Zenith listings")).length === 1);
 }
 ok("no message tells the owner to ask an assistant", !/claude|chatgpt|\bAI\b/i.test(JSON.stringify(M.alertEmbeds(wd(t0, "Fresh prices", "Main site", "Accounts backup"), wd(t0 - 1)))));
 
 // ---------------------------------------------------------------- the morning report
 const day = { visitors: 1200, returning: 700, fresh: 500, signedIn: 20, dl: 4, earn: 60, bang: 472, dprice: 1, src: { google: 600, direct: 400 } };
-const rep = M.morningReport({ day: "2026-12-22", last: "Tue", y: day, p: { ...day, visitors: 1000 }, w: { ...day, visitors: 1500 }, sy: {}, sp: {}, traffic: { views: 5000, finds: 900, opens: Array.from({ length: 8 }, (_, i) => ({ i: "Item " + i, n: 80 - i })) }, urgent: [], later: [], fixed: [] });
+const rep = M.morningReport({ day: "2026-12-22", last: "Tue", y: day, p: { ...day, visitors: 1000 }, w: { ...day, visitors: 1500 }, sy: {}, sp: {}, site: { checked: sec() - 600, down: [], fresh: sec() - 300, alerts: 1 }, urgent: [], later: [], fixed: [] });
 const R = JSON.stringify(rep); ok("visitors with both comparisons, right ones", /1,200/.test(R) && /up 20% on the day before/.test(R) && /down 20% on last Tue/.test(R), rep);
-ok("searches, sources, most viewed and what people did are there, and it's short", /900 on the board/.test(R) && /472 price checks/.test(R) && /google 600/.test(R) && /Item 2/.test(R) && !/Item 3/.test(R) && /downloaded FM Watcher/.test(R) && R.length < 1800, R.length);
+ok("whether the site works and how old the prices are, then visitors, and little else", /Working when last checked/.test(R) && /Newest prices: <t:\d+:t>/.test(R) && /now over/.test(R) && !/google|Price checks|most viewed/i.test(R) && R.length < 900, rep);
+{ const quiet = JSON.stringify(M.morningReport({ day: "2026-12-22", last: "Tue", y: { ...day, dl: 90, bang: 500 }, w: { ...day, dl: 30 }, site: {}, urgent: [], later: [] }));
+  ok("a big change is named, a small one isn't", /FM Watcher downloads\*\* 90, up 200% on last Tue/.test(quiet) && !/Price checks in stream chat/.test(quiet), quiet);
+  ok("checks that never reported aren't called fine", /this is unknown/.test(quiet) && /couldn't be read/.test(quiet) && !/Working when/.test(quiet), quiet); }
+{ const more = JSON.stringify(M.morningMore(day, day, { views: 5000, finds: 900, opens: Array.from({ length: 8 }, (_, i) => ({ i: "Item " + i, n: 80 - i })) })); ok("searches, sources and most viewed went to the admin page", /900/.test(more) && /google/.test(more) && /Item 2/.test(more), more); }
 ok("nothing wrong: it says so first", /Nothing needs you/.test(rep.title));
 ok("a broken check comes first and is counted", /One thing needs you/.test(M.morningReport({ day: "2026-12-22", last: "Tue", y: day, urgent: ["Fresh prices"], later: [], fixed: [] }).title));
 
@@ -79,8 +83,8 @@ ok("a small check is never called something that needs the owner", ((x) => /Noth
 
 // ---------------------------------------------------------------- the supporter thank-you
 const yes = { role: true, mega: true, ign: true, failed: [] }, no = { role: false, mega: false, ign: false, failed: ["Tiger", "Mega Deals"] };
-let tx = M.thanksText(2, true, {}, no); ok("roles Discord refused aren't called on", !/roles are on now/i.test(tx) && tx.indexOf("Mega Deals") > tx.indexOf("Coming up") && tx.indexOf("Tiger role") > tx.indexOf("Coming up"), tx);
-tx = M.thanksText(2, true, {}, yes); ok("roles Discord gave are", tx.indexOf("Tiger role") < tx.indexOf("Coming up") && (tx.match(/Mega Deals/g) || []).length === 1 && tx.indexOf("Mega Deals") < tx.indexOf("Coming up"), tx);
+let tx = M.thanksText(2, true, {}, no); ok("roles Discord refused aren't called on", !/roles are on now/i.test(tx) && tx.indexOf("Mega Deals") > tx.indexOf("Still to come") && tx.indexOf("Tiger role") > tx.indexOf("Still to come"), tx);
+tx = M.thanksText(2, true, {}, yes); ok("roles Discord gave are", tx.indexOf("Tiger role") < tx.indexOf("Still to come") && (tx.match(/Mega Deals/g) || []).length === 1 && tx.indexOf("Mega Deals") < tx.indexOf("Still to come"), tx);
 ok("a perk nothing delivers is never promised to someone new", !/market close|announcements/.test(M.thanksText(4, true, {}, yes)), M.thanksText(4, true, {}, yes));
 ok("but the owner is told it may be owed", /Not built yet/.test(M.ownerLines(3, {}, yes, "sent").join("\n")) && /announcements/.test(M.ownerLines(3, {}, yes, "sent").join("\n")));
 for (const [how, want] of [["sent", /reached them/], ["waiting", /hasn't reached/], ["closed", /couldn't be delivered/], ["unclear", /didn't confirm/], ["refused", /didn't reach/]]) ok("the owner reads the truth: " + how, want.test(M.ownerLines(0, {}, yes, how)[0]) && (how === "sent" || !/^The thank-you reached/.test(M.ownerLines(0, {}, yes, how)[0])));
@@ -100,15 +104,15 @@ w = market(false); for (let i = 0; i < 4; i++) await list(w, i); ok("switched of
 w = market(true); await list(w, 0); await list(w, 1, { qty: 3 }); await run(w); ok("one or two items still get their own post", threads(w).length === 2 && /^WTS Item 0/.test(threads(w)[0].body.name), threads(w).map((x) => x.body.name));
 w = market(true); const L = []; for (let i = 0; i < 6; i++) L.push((await list(w, i, i === 2 ? { qty: 5, stats: "+5 ATT" } : {})).listing); await list(w, 7, { world: "Zenith" }); await run(w);
 let th = threads(w).filter((x) => x.ch === K.SELL_FORUM), D = th[0] && th[0].body.message.embeds[0].description;
-ok("six items: one post, every item on its own line with its price and link", th.length === 1 && D.split("\n").length === 6 && L.every((l) => D.includes(l.id)) && /1\.005M|1,005,000|1M/.test(D), th.map((x) => x.body));
-ok("amounts and stats stay with their item", /Item 2 \(\+5 ATT\)\]\([^)]*\) ×5 · \*\*[^*]+\*\* each/.test(D), D);
+ok("six items: one post, every item on its own line with its price and link", th.length === 1 && D.split("\n").filter((x) => /^\[Item/.test(x)).length === 6 && L.every((l) => D.includes(l.id)) && /1\.005M|1,005,000|1M/.test(D), th.map((x) => x.body));
+ok("amounts and stats stay with their item", /Item 2 \(\+5 ATT\)\]\([^)]*\) · 5 at \*\*[^*]+\*\* each/.test(D), D);
 ok("the items are in the title, so a search finds them; the other world has its own post", /Item \d/.test(th[0].body.name) && threads(w).filter((x) => x.ch === "SZ").length === 1, threads(w).map((x) => [x.ch, x.body.name]));
 let before = w.sent.length; await run(w); ok("nothing changed: nothing is sent", w.sent.length === before, w.sent.slice(before));
 await call(w, "/market/" + L[0].id + "/edit", { price: 777000 }); await call(w, "/market/" + L[1].id + "/sold"); await call(w, "/market/" + L[3].id + "/delete"); before = w.sent.length; await run(w);
 let up = w.sent.slice(before).filter((x) => x.to === "patch" && /messages/.test(x.ch)), U = up[0] && up[0].body.embeds[0].description;
-ok("a new price, a sale and a removal change the same post", threads(w).filter((x) => x.ch === K.SELL_FORUM).length === 1 && up.length === 1 && /777/.test(U) && /~~Item 1~~ sold/.test(U) && !/Item 3/.test(U), U);
+ok("a new price, a sale and a removal change the same post", threads(w).filter((x) => x.ch === K.SELL_FORUM).length === 1 && up.length === 1 && /777/.test(U) && U.indexOf("no longer available") > U.indexOf("[Item 5") && U.indexOf("~~Item 1~~") > U.indexOf("no longer available") && !/Item 3/.test(U), U);
 await list(w, 8); before = w.sent.length; await run(w); ok("a later item joins the shop's post", threads(w).filter((x) => x.ch === K.SELL_FORUM).length === 1 && /Item 8/.test(JSON.stringify(w.sent.slice(before))));
-w.patch = 500; await call(w, "/market/" + L[4].id + "/sold"); await run(w); w.patch = 200; before = w.sent.length; await run(w); ok("Discord refused the change: tried again", /~~Item 4~~ sold/.test(JSON.stringify(w.sent.slice(before))), w.sent.slice(before));
+w.patch = 500; await call(w, "/market/" + L[4].id + "/sold"); await run(w); w.patch = 200; before = w.sent.length; await run(w); ok("Discord refused the change: tried again", /no longer available[^]*~~Item 4~~/.test(JSON.stringify(w.sent.slice(before))), w.sent.slice(before));
 for (const l of w.db.prepare("SELECT id FROM market_listings WHERE status = 'active' AND shop = 1").all()) await call(w, "/market/" + l.id + "/cancel"); before = w.sent.length; await run(w);
 ok("the last item goes: the post is closed", w.sent.slice(before).some((x) => x.to === "patch" && x.body.archived && x.body.locked), w.sent.slice(before));
 w = market(true); w.ch = 0; for (let i = 0; i < 4; i++) await list(w, i); await run(w); const once = w.sent.filter((x) => x.to === "thread").length; await run(w); await run(w); ok("no clear answer to the new post: never a second one", once === 1 && w.sent.filter((x) => x.to === "thread").length === 1, w.sent.length);

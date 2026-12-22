@@ -11,17 +11,17 @@ const all = (names, kind) => names.trim().split(/\s+/).map((n) => [n, kind]);
 export const KEYS = new Map([
   ...all("acct: char: settings: quests: build: alerts: watcher: fm-inbox: twitch:", "copy"),
   ...all("earn: ref: refseen: crewdays: crewhold: carry: rollusd: nxlock: fmclaim: fmusual:", "copy"),
-  ...all("worlds: inbox: ctl: bot: kofi: kofi-log: kofi-tx: kofi-welcomed: kofiweek: kofi-rolewatch: feed: reddit:", "copy"),
+  ...all("worlds: inbox: ctl: bot: kofi: kofi-sub: kofi-name: kofi-asked: kofi-log: kofi-tx: kofi-welcomed: kofiweek: kofi-rolewatch: feed: reddit:", "copy"),
   ...all("qrep: tb: mk: buyer: gone: zout: wd: sdm: weekly: stataudit:", "copy"),
   // tb:apptoken is a sign-in token for Twitch; the longer name wins over tb:
   ...all("code: tb:apptoken", "code"),
   ...all("inbox:rej: wrongcnt: wrongdm: misscnt: miss: wrong: qrepcnt: qrepdm: mkdm: mkc: alertdm: alertday: dm: dm-day: sdm-day: kofi-hour: tbseen: tbmin: tbuse: ghsched: hit: stats_sent: stats_blank: clubroles clubroles2 morning: score: digest: dealfeed: rdraft: tipimg: mshot: partnermkt: ip: link:", "short"),      // link: a protected link's code, gone after 30 days
   // messages: is a copy of the public data/messages.json; dmwait: a message Discord was too busy for, dropped after a day
-  ...all("messages: dmwait:", "short"),
+  ...all("messages: dmwait: roles: kofi-access streamer-week:", "short"),
   ...all("snap: zfast: stats popular acctcount speed: data: stream: traffic:", "made"),
 ]);
 export const TABLES = new Map([
-  ...all("settings settings_old saves_log claims paylog nxrate hud market_listings market_offers market_reports market_seen market_shops msgcount", "copy"),
+  ...all("settings settings_old saves_log claims paylog nxrate hud market_listings market_offers market_reports market_seen market_shops msgcount asked", "copy"),
   ...all("turns fast fastmeta seen zposted presence gone dmwait", "short"),
   // scanner posts and refused rows have their own backup (tools/scanvault.py); signin and hits are visit counts
   ...all("posts heldrows heldstat rejlog scanhr hits signin speed ownerfeed", "made"),

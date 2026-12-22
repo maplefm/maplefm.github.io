@@ -10,5 +10,9 @@
   "one_close": false,
   "best_sales": false,
   "site_notes": false,
-  "group_selling": false
+  "group_selling": false,
+  "zenith_week": false,
+  "streamer_week": false,
+  "kofi_end": false,
+  "short_day": false
 }

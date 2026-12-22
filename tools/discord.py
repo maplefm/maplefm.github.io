@@ -193,6 +193,33 @@ def _mapnames():
         except Exception: _MAPN = set()
     return _MAPN
 
+def short(n):
+    """a price the way the site writes it on its boards (assets/board.js short): 3.2M, 13.9M, 780K, 1.24B; under 10,000 in full"""
+    n = int(n or 0)
+    for at, size, unit, more in ((999.5e6, 1e9, "B", None), (999.5e3, 1e6, "M", 9.95e6), (1e4, 1e3, "K", 99.95e3)):
+        if n < at: continue
+        places = 2 if more is None else (1 if n >= more else 2) if unit == "M" else (0 if n >= more else 1)
+        x = f"{n / size + 1e-9:.{places}f}"           # a half goes up, as on the site: 312,500 is 313K
+        return (x.rstrip("0").rstrip(".") if "." in x else x) + unit
+    return f"{n:,}"
+
+def place(r):
+    """Where a listing is, as the board writes it: "CH 12, Free Market 4". Anything not read cleanly is left out."""
+    room = re.fullmatch(r"FM(\d{1,2})", str(r.get("r") or "").strip())
+    return ", ".join(x for x in (f"CH {int(r['c'])}" if str(r.get("c") or "").isdigit() else "", f"Free Market {room[1]}" if room else "") if x)
+
+def scan_hours(data_dir, start, end):
+    """How many hours of a day the shop scanners read anything in this world. A world whose scanners stopped at 6 AM must
+    not get a post that reads like a whole day (Dec 22 2026: Zenith's stopped at 5:58 AM)."""
+    seen = set()
+    for who, doc in scan_docs(data_dir):
+        src = str(doc.get("src") or "")
+        if not src.startswith("watcher") or "chat" in src: continue
+        for r in doc["rows"]:
+            for t in (int(r.get("t") or 0), int(r.get("ss") or 0)):
+                if start <= t < end: seen.add((t - start) // 3600)
+    return len(seen)
+
 def spot(r):
     """Where a listing was: "FM7 ch5". A room the watcher couldn't read cleanly is left out rather than shown as junk."""
     room = str(r.get("r") or "").strip()
@@ -683,6 +710,9 @@ def job_wrap(data_dir, state_path):
         if firm(it) and (it.get("salesN") or 0) >= 10 and isinstance(m, (int, float)) and abs(m) >= 0.1: mv.append((abs(m), m, it))
     mv.sort(key=lambda x: -x[0])
     movers = [f"{'▲' if m > 0 else '▼'} {plain(shown(it['item']), 40)} {pct(m)} to {mz(int(it['typ']))}" for _, m, it in mv[:3]]
+    hours = scan_hours(data_dir, start, end)
+    if messages.on("short_day") and hours < 12:             # not a whole day: say so, and claim no price changes from it
+        movers = []; lines.append(f"The scanners only read {WORLD or 'Windia'} for {hours} hour{'' if hours == 1 else 's'} of this day.")
     fields = [{"name": "Top sales", "value": "\n".join(top)[:1024], "inline": False}]
     if movers: fields.append({"name": "Biggest movers, 24h", "value": "\n".join(movers)[:1024], "inline": False})
     emb = {"title": f"{WORLD or 'Windia'} daily wrap · {day.strftime('%b %-d')}", "description": "\n".join(lines), "color": GOLD, "fields": fields,
@@ -800,11 +830,12 @@ def job_report(report_path, state_path, pdf_path=""):
 def kofi_names():
     """The names of supporters (Tiger and up, while the membership runs) who said yes to being named in the market close,
     as they asked to be shown: "shown" in the server's list. Being on the supporters wall is not that yes (owner, Dec 22
-    2026: confirm the preferred name and consent first), so until the server keeps those answers this is empty."""
+    2026: confirm the preferred name and consent first), so until the server keeps those answers this is empty.
+    {nk: name}; nk is the server's own mark for that person, which says nothing about who they are."""
     try:
         l = json.load(urllib.request.urlopen(urllib.request.Request(f"{WORKER}/public/supporters", headers={"User-Agent": "clubfm"}), timeout=20))
-        return [plain(x["shown"], 24) for x in l if x.get("tier") in ("Tiger", "FangBlade", "Beta Tester") and isinstance(x.get("shown"), str) and x["shown"].strip()]
-    except Exception: return []
+        return {str(x.get("nk") or x["shown"]): plain(x["shown"], 24) for x in l if x.get("tier") in ("Tiger", "FangBlade", "Beta Tester") and isinstance(x.get("shown"), str) and x["shown"].strip()}
+    except Exception: return {}                  # nobody is marked as thanked, so the next night tries again
 
 # ---------------------------------------------------------------- coverage
 def job_coverage(data_dir, state_path):
@@ -1632,7 +1663,7 @@ def job_weekly(report_path, ranks_path, state_path):
         keep = [f for f in fields if f["name"] not in ("FM index, 7 days", "Watched sales", "Categories", "Top scanners this week", "Supporters on Ko-fi")]
         types = next((f["value"].replace(" · Down most", "\nDown most") for f in fields if f["name"] == "Categories"), "")
         if types: keep.insert(0, {"name": "Item types", "value": types, "inline": False})
-        if top: keep.append({"name": "Most sales caught", "value": "\n".join(f"{i}. **{plain(w, 20)}** {n:,}" for i, (w, n) in enumerate(top, 1)), "inline": False})
+        if top: keep.append({"name": "Most sales caught, both worlds", "value": "\n".join(f"{i}. **{plain(w, 20)}** {n:,}" for i, (w, n) in enumerate(top, 1)), "inline": False})
         # supporters are thanked in the market close, by the name they said yes to (kofi_names), so not here
         until = f"{today.day}" if first.month == today.month else f"{today.strftime('%b')} {today.day}"
         emb.update(title=f"The week in Windia · {first.strftime('%b')} {first.day} to {until}",

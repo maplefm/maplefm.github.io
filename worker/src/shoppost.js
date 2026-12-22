@@ -22,10 +22,12 @@ export function shopTitle(ls, f) {
 }
 // the open ones by price, highest first, then what sold in the last day
 export function shopLines(ls, f, t) {
-  const line = (l) => "[" + f.shown(l.item) + (l.stats ? " (" + l.stats + ")" : "") + "](" + f.url(l.id) + ")" + (l.qty > 1 ? " ×" + l.qty : "") + " · **" + f.meso(l.price) + "**" + (l.qty > 1 ? " each" : "");
+  const line = (l) => "[" + f.shown(l.item) + (l.stats ? " (" + l.stats + ")" : "") + "](" + f.url(l.id) + ")" + " · " + (l.qty > 1 ? l.qty + " at " : "") + "**" + f.meso(l.price) + "**" + (l.qty > 1 ? " each" : "");
   const open = ls.filter((l) => OPEN.includes(l.status)).sort((a, b) => b.price - a.price || (a.id < b.id ? -1 : 1));
   const sold = ls.filter((l) => l.status === "sold" && (l.sold_at || l.updated || 0) > t - DAY).sort((a, b) => (b.sold_at || 0) - (a.sold_at || 0));
-  return open.map((l) => line(l) + (l.status === "pending" ? " · on hold for a buyer" : "")).concat(sold.map((l) => "~~" + f.shown(l.item) + (l.stats ? " (" + l.stats + ")" : "") + "~~ sold"));
+  // two lists, never mixed: what can be bought, then what is gone, with no link and no price to act on
+  return (open.length ? ["**For sale**"] : []).concat(open.map((l) => line(l) + (l.status === "pending" ? " · on hold for a buyer" : "")),
+    sold.length ? ["\n**Sold in the last day, no longer available**"].concat(sold.map((l) => "~~" + f.shown(l.item) + (l.stats ? " (" + l.stats + ")" : "") + (l.qty > 1 ? " ×" + l.qty : "") + "~~")) : []);
 }
 export function shopEmbeds(ls, f, t) {
   const lines = shopLines(ls, f, t), open = ls.filter((l) => OPEN.includes(l.status)), out = [];
@@ -39,7 +41,7 @@ export function shopEmbeds(ls, f, t) {
   }
   if (cur) out.push(cur);
   return out.map((d, i) => ({ color: 0xffb020, description: d + (i === out.length - 1 && left ? "\nand " + left + " more on maplefm.gg" : ""),
-    ...(i ? {} : { title: open.length + (open.length === 1 ? " item" : " items") + " for sale in " + f.world(ls[0]), url: f.sellerUrl(ls[0]) }),
+    ...(i ? {} : { title: (ls[0].ign || ls[0].seller_name || "This shop") + ": " + open.length + (open.length === 1 ? " item" : " items") + " for sale in " + f.world(ls[0]), url: f.sellerUrl(ls[0]) }),
     ...(i === out.length - 1 ? { footer: { text: "Open an item to buy it or make an offer. Prices here follow maplefm.gg." } } : {}) }));
 }
 const sign = (x) => { let h = 5381; for (const c of JSON.stringify(x)) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); };

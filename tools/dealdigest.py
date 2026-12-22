@@ -69,7 +69,7 @@ def on_sale(data_dir, wanted):
             if not k or r.get("k") == "b": continue
             o = out.setdefault(k, {"t": 0, "sold": False, "place": None, "where": ""})
             if r.get("so"): o["sold"] = True
-            elif t >= o["t"]: o.update(t=t, place=place, where=D.spot(r))
+            elif t >= o["t"]: o.update(t=t, place=place, where=D.place(r))
     for o in out.values(): o["gone"] = o["place"] is None or shops[o["place"]] > o["t"] + 60
     return out
 
@@ -149,10 +149,12 @@ def embed(deals):
     for n, d in enumerate(deals, 1):
         q = int(d.get("q") or 1)
         roll = f" ({D.plain(d['roll'], 40)})" if d.get("roll") else ""
-        lines.append(f"{n}. **[{D.plain(D.shown(d['item']), 64)}]({D.board_link('digest', d['item'], d.get('s'), d['p'], t=d['t'])})**{roll} · {d['spot']}"
-                     + f"\n{D.meso(d['p'])}" + (f" each ×{q}" if q > 1 else "") + f" · **+{D.meso(d['worth'])}** · {d['off'] * 100:.0f}% under")
+        # the item, then what it costs, what it could earn and how good the price is, each figure with its own word
+        lines.append(f"{n}. **[{D.plain(D.shown(d['item']), 64)}]({D.board_link('digest', d['item'], d.get('s'), d['p'], t=d['t'])})**{roll}"
+                     + f"\nPrice **{D.short(d['p'])}**" + (f" each, {q} for sale" if q > 1 else "") + f" · Profit **+{D.short(d['worth'])}** · {d['off'] * 100:.0f}% off"
+                     + (f"\n{d['spot']}" if d["spot"] else ""))
     return {"title": f"{D.WORLD or 'Windia'} deals", "color": D.GOLD, "url": f"{D.SITE}/?w={D.wl()}&ref={D.ref('digest')}",
-            "description": "\n\n".join(lines), "footer": {"text": "+ is estimated profit before fees. All were still for sale when last scanned."}}
+            "description": "\n\n".join(lines), "footer": {"text": "Profit is estimated, before fees. % off is against the usual price. All were for sale when last scanned."}}
 
 
 def run(data_dir, summary_path, state_path, now=None):
