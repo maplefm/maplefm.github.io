@@ -1,4 +1,5 @@
-# One-time (thread 02, Dec 22 2026): PR 1060 at 4b534e5c8b6 (was 677ae4400b8, 15004f5c2eb, bbefebaeb6d) on Chromium, WebKit and Firefox, against main 0db7a9db731
+# One-time (thread 02, Dec 22 2026). Now: only the 200% zoom check in WebKit (it crashed on a first-load timeout in run 51063943761).
+# Full three-engine run on 5f832cc585c was run 51063943761. Earlier: PR 1060 at 4b534e5c8b6 (was 677ae4400b8, 15004f5c2eb, bbefebaeb6d) on Chromium, WebKit and Firefox, against main 0db7a9db731
 # (the main commit already merged into that version). Runs the defects thread's own checks plus thread 02's
 # independent probes (tests/qa/pr1060/). All emulated: WebKit is Safari's engine, not Safari or an iPhone; Firefox
 # has no touch emulation in Playwright, so its touch probes are expected to skip or fail to start.
@@ -11,53 +12,30 @@ on:
 permissions:
   contents: read
 jobs:
-  verify:
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [chromium, webkit, firefox]
+  zoom-webkit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 40
     env:
       PR: 5f832cc585cabfc7d2739ea3e2447d7a027491c5
-      MAIN: a817eac82c4
+      OLD: cfb55bd20c0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Sites = PR 1060 (built files committed) and main
+      - name: Sites = PR 1060 and the version before the zoom repair (with the PR's check)
         run: |
-          git fetch -q origin $PR main
+          git fetch -q origin $PR
+          git fetch -q origin $OLD || git fetch -q origin "+refs/pull/1060/head:refs/remotes/origin/pr1060"
           git worktree add -q --detach /tmp/site $PR
-          git worktree add -q --detach /tmp/main $(git rev-parse --verify "$MAIN^{commit}")
-          git -C /tmp/site log -1 --format='PR %H' ; git -C /tmp/main log -1 --format='main %H'
+          git worktree add -q --detach /tmp/old $(git rev-parse --verify "$OLD^{commit}")
+          cp /tmp/site/tests/phone-layout.cjs /tmp/old/tests/phone-layout.cjs
       - name: Browser
         run: |
           npm i -g playwright@1.48.2 >/dev/null
-          npx -y playwright@1.48.2 install --with-deps ${{ matrix.engine }}
-      - name: deals-list (PR)
-        continue-on-error: true
-        run: cd /tmp/site && ROOT=/tmp/site FIXTURE=market-a ENGINE=${{ matrix.engine }} NODE_PATH=$(npm root -g) node tests/deals-list.cjs phone,foldL,desk
-      - name: phone-layout (PR)
-        continue-on-error: true
-        run: cd /tmp/site && ROOT=/tmp/site FIXTURE=market-a ENGINE=${{ matrix.engine }} NODE_PATH=$(npm root -g) node tests/phone-layout.cjs small,phone,phoneL,fold,foldL,tablet,desk
-      - name: sold-report (PR)
+          npx -y playwright@1.48.2 install --with-deps webkit
+      - name: Zoom check in WebKit, 3 times on the PR, once on the old version (must fail there)
         continue-on-error: true
         run: |
-          cd /tmp/site
-          ROOT=/tmp/site FIXTURE=market-a ENGINE=${{ matrix.engine }} NODE_PATH=$(npm root -g) node tests/sold-report.cjs phone
-          ROOT=/tmp/site FIXTURE=market-a ENGINE=${{ matrix.engine }} NODE_PATH=$(npm root -g) node tests/sold-report.cjs desktop
-      - name: Thread 02 journeys (PR)
-        continue-on-error: true
-        run: SITE_ROOT=/tmp/site QA_ENGINE=${{ matrix.engine }} FIXTURE=market-a QA_VIEWS=desktop,tablet,phone,phone-land,narrow NODE_PATH=$(npm root -g) node tests/qa/journeys.cjs
-      - name: Thread 02 journeys (main, for "control covered" comparison)
-        continue-on-error: true
-        run: SITE_ROOT=/tmp/main QA_ENGINE=${{ matrix.engine }} FIXTURE=market-a QA_VIEWS=desktop,tablet,phone,phone-land,narrow NODE_PATH=$(npm root -g) node tests/qa/journeys.cjs
-      - name: Thread 02 probes (PR, then main)
-        continue-on-error: true
-        run: |
-          for R in /tmp/site /tmp/main; do echo "=== $R"; cd $R
-            for t in cardtabs:small,phone keyround:desk,tablet,phone staticbox:phone,tablet tapsteal:small,phone,foldL,tablet; do
-              ROOT=$R FIXTURE=market-a ENGINE=${{ matrix.engine }} NODE_PATH=$(npm root -g) node $GITHUB_WORKSPACE/tests/qa/pr1060/${t%%:*}.cjs ${t#*:} || true
-            done
+          for R in /tmp/site /tmp/site /tmp/site /tmp/old; do echo "=== $R"; cd $R
+            ROOT=$R FIXTURE=market-a ENGINE=webkit NODE_PATH=$(npm root -g) timeout 600 node tests/phone-layout.cjs phone 2>&1 | grep -E "zoom|crashed|passed|failed" || true
           done
