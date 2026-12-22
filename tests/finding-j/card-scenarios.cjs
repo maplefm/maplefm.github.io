@@ -1,3 +1,5 @@
+// Dec 22 2026: equipment opens the B1 card by default (PR 1037); this test is about the card before it, so it asks
+// for that card with ?equip=cur (B1 has its own test, tests/equip-b1.cjs)
 // Finding J, every card case in the owner's Cycle 7 section 6, on the real board (recorded market pack, offline). For
 // each case a synthetic copy of Work Gloves is drawn by assets/equip-view.js: its listings and sales are made up here
 // (made-up sellers, no real data) and its "ex" field is a public exact-stat copy made by the real engine and public.py
@@ -42,7 +44,7 @@ const DRAW = async (c) => {
   const page = {};
   async function pg(view) {
     if (page[view]) return page[view];
-    const p = await open("/#item=" + encodeURIComponent("Work Gloves"), view);
+    const p = await open("/?equip=cur#item=" + encodeURIComponent("Work Gloves"), view);
     await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#ip .ih"); }, null, { timeout: 40000 });
     await p.waitForFunction(() => document.querySelector(".eqv .eq-vt"), null, { timeout: 20000 });
     return (page[view] = p);
