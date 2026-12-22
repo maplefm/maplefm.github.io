@@ -238,6 +238,10 @@ jobs:
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           python3 tests/streamvault.py && python3 tests/streamvault-faults.py && python3 tests/accounting.py
+      - name: "Resale prediction monitor (Cycle 8 owner section 7, off until approved): sealing, scoring, flags, planted faults"
+        run: |
+          python3 -m pip install -q --break-system-packages cryptography==44.0.0
+          python3 tests/resalewatch.py && python3 tests/resalewatch-faults.py
       - name: "Exact-stat engine (offline, not public): unit tests and the shared Python/JS evidence vectors (findings B-F, J, O)"
         run: |
           python3 -m unittest tools/equipprice/tests/test_engine.py tools/equipprice/tests/test_contract.py tools/equipprice/tests/test_vectors.py tools/equipprice/tests/test_finding_j.py tools/equipprice/tests/test_manipulation.py
