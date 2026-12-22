@@ -14,6 +14,8 @@ jobs:
   check:
     runs-on: ubuntu-24.04   # Playwright WebKit (the iPhone check) has no build for 26.04 yet
     timeout-minutes: 14
+    env:
+      ACCOUNTS_BACKUP_ON: "1"   # the accounts backup Worker is live (worker-backup/). "0" stops the check, not the backup
     steps:
       - uses: actions/checkout@v4
         with:
@@ -101,6 +103,17 @@ jobs:
         with:
           path: ~/webkit-debs
           key: webkit-debs-noble-pw1.56.0-${{ steps.month.outputs.month }}-${{ github.run_id }}
+      # The accounts backup (tools/backupwatch.py). On since the first copy, Dec 22 2026. The pump's key reaches this
+      # one step only, and with it only the names of the backup's files can be listed.
+      - name: Accounts backup
+        if: ${{ always() && env.ACCOUNTS_BACKUP_ON == '1' }}
+        continue-on-error: true
+        env:
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+        run: |
+          rm -f /tmp/accounts_backup.json
+          git fetch -q origin main && git show FETCH_HEAD:tools/backupwatch.py > /tmp/backupwatch.py
+          python3 /tmp/backupwatch.py /tmp/accounts_backup.json
       - name: Check and repair
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -49,6 +49,10 @@ jobs:
       - name: Item card popup slices
         # each item's slice of the board holds only its rows, renumbered right, and ends with its name (Dec 4 2026)
         run: python3 tests/cardslice.py
+      - name: Accounts backup
+        # worker-backup/ with made-up accounts: what a copy holds, that it opens only with the recovery key, every failure
+        # said, nothing lost to thinning, and a restore that gives back every record (Dec 22 2026)
+        run: node --experimental-sqlite tests/backup-worker.mjs && python3 tests/backup-watch.py
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
         run: python3 tests/report-copies.py
@@ -424,6 +428,23 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/cheapest-now-shared.cjs
+      # Dec 22 2026: reporting a listing sold confirmed before the server answered and left it "Likely still up"; a shop
+      # window crop drew at 76 px over the next Mega Deals row. New, so report only (owner's H10/M14 rule)
+      - name: "Report only: Sold on a shop listing does what it says (phone and desktop)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/sold-report.cjs phone & P=$!
+          node tests/sold-report.cjs desktop; D=$?
+          wait $P && exit $D
+      - name: "Report only: item pictures keep their size and place (four screen sizes), and every icon file meets the standard"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/item-images.cjs; I=$?
+          python3 tools/iconcheck.py && exit $I
       - name: The pack replays the same every time, and a page read it cannot answer fails
         run: node tests/fixture-selftest.cjs
       - name: Fixture serves the site's own data/ files (equipment registry) from the checkout
@@ -475,6 +496,29 @@ jobs:
       - name: "Report only: watchdog visitor check (confirmed crashes alert at 2, unconfirmed shown and alert at 3)"
         continue-on-error: true
         run: python3 tests/watchdog-visitors.py
+  backup-rehearsal:
+    # Weekly (and by hand): a whole accounts backup and restore in Cloudflare's own runtime, with made-up accounts, then the
+    # owner's recovery page and the recovery command. Needs no key and no Cloudflare access. A failure fails the run, so
+    # the watchdog says so.
+    if: github.event.schedule == '43 8 * * 0' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_PATH: ${{ github.workspace }}/node_modules
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Tools
+        run: |
+          npm i --no-save miniflare@4.20260730.0 esbuild@0.28.2 wrangler@4.176.2 playwright@1.48.2
+          npx playwright install chromium
+      - name: Back up, lose everything, put it back
+        run: node worker-backup/tools/rehearse.mjs 300
+      - name: The recovery page and the recovery command
+        run: node --experimental-sqlite worker-backup/tools/recovery-check.mjs
+      - name: Planted faults
+        run: python3 tests/backup-faults.py
   qa-faults:
     # Weekly (and by hand): planted-fault runs prove the report-only checks above still catch what they were built to
     # catch, each for the intended reason; a crash or a skipped check never counts as a catch. About 60 minutes.
