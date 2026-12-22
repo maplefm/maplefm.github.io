@@ -6,5 +6,9 @@
   "weekly_card": false,
   "kofi_truth": false,
   "kofi_names": false,
-  "fewer_repeats": false
+  "fewer_repeats": false,
+  "one_close": false,
+  "best_sales": false,
+  "site_notes": false,
+  "group_selling": false
 }

@@ -590,9 +590,35 @@ def trusted_sales(data_dir):
     return list(out.values())
 
 
+def sane_sales(data_dir, board, start, end):
+    """the trusted sales between two times that pass the live posts' misread guard, highest first"""
+    def sane(p, r):
+        it = board.get(r.get("i")); u = p / max(1, int(r.get("q") or 1))
+        if not firm(it): return p >= FIRST_MIN and r.get("i") in board
+        sure = it.get("equip") and isinstance(r.get("x"), dict) and r["x"].get("_ok")
+        return u <= it["typ"] * 8 or sure
+    return sorted((x for x in trusted_sales(data_dir) if start <= x[3] < end and sane(x[0], x[1])), key=lambda x: -x[0])
+
+def best_lines(sold, board, most, kind):
+    out, names = [], set()
+    for p, r, who, when in sold:
+        if str(r.get("i")) in names: continue
+        names.add(str(r.get("i"))); q = int(r.get("q") or 1)
+        # a scrolled or rolled equip says so, so a +12 ATT Steel Slain at 10.8M doesn't read as the item's price (Dec 5 2026)
+        it = board.get(r.get("i")) or {}
+        how, words = copy_kind(r, it) if it.get("equip") else ("", "")
+        tag = f" ({plain(words, 32)})" if words else " (clean)" if how == "plain" else ""
+        out.append(f"[{plain(shown(r.get('i')), 48)}]({board_link(kind, r.get('i'), r.get('s'), p, sold=True)}){tag} " + (f"×{q} " if q > 1 else "") + f"**{meso(p)}**")
+        if len(out) >= most: break
+    return out
+
+def top_sales(data_dir, board, start, end, most, kind):
+    return best_lines(sane_sales(data_dir, board, start, end), board, most, kind)
+
 def job_wrap(data_dir, state_path):
     """The daily wrap, one post per world after 1 AM Eastern for the day before: the top sales, the biggest movers, how
     many sales our scanners caught and who caught the most. The live channel only gets surprises; this is the rest."""
+    if messages.on("one_close"): return          # it is part of the market close (tools/marketclose.py)
     st = load(state_path, {})
     nowet = datetime.datetime.now(ET)
     if nowet.hour < 1: return
@@ -602,12 +628,7 @@ def job_wrap(data_dir, state_path):
         st["wrap_day"] = str(day); save(state_path, st); return
     start = int(datetime.datetime.combine(day, datetime.time(0), ET).timestamp()); end = start + 86400
     board = {r.get("item"): r for r in (load(os.path.join(data_dir, "summary-" + WORLD.lower() + ".json" if WORLD else "summary.json"), {}).get("rows") or []) if isinstance(r, dict)}
-    def sane(p, r):
-        it = board.get(r.get("i")); u = p / max(1, int(r.get("q") or 1))
-        if not firm(it): return p >= FIRST_MIN and r.get("i") in board
-        sure = it.get("equip") and isinstance(r.get("x"), dict) and r["x"].get("_ok")
-        return u <= it["typ"] * 8 or sure                       # the live posts' misread guard
-    sold = [x for x in trusted_sales(data_dir) if start <= x[3] < end and sane(x[0], x[1])]
+    sold = sane_sales(data_dir, board, start, end)
     # how busy the day was: every scanner's sold rows, one per seller, item and price (not only the ones two saw)
     caught = {}
     for who, d in scan_docs(data_dir):
@@ -618,21 +639,11 @@ def job_wrap(data_dir, state_path):
                 caught.setdefault(f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}|{r.get("p")}', who)
     if not sold:
         st["wrap_day"] = str(day); save(state_path, st); return
-    sold.sort(key=lambda x: -x[0])
     by = {}
     for who in caught.values(): by[who] = by.get(who, 0) + 1
     topw = sorted(by.items(), key=lambda x: -x[1])
     lines = [f"**{len(caught):,}** sales caught by **{len(by)}** scanner{'s' if len(by) != 1 else ''}" + (f" · most by **{plain(topw[0][0], 24)}** ({topw[0][1]:,})" if topw else "")]
-    top = []; names = set()
-    for p, r, who, when in sold:
-        if str(r.get("i")) in names: continue
-        names.add(str(r.get("i"))); q = int(r.get("q") or 1)
-        # a scrolled or rolled equip says so, so a +12 ATT Steel Slain at 10.8M doesn't read as the item's price (Dec 5 2026)
-        it = board.get(r.get("i")) or {}
-        kind, words = copy_kind(r, it) if it.get("equip") else ("", "")
-        tag = f" ({plain(words, 32)})" if words else " (clean)" if kind == "plain" else ""
-        top.append(f"{len(top) + 1}. [{plain(shown(r.get('i')), 48)}]({board_link("wrap", r.get('i'), r.get('s'), p, sold=True)}){tag} " + (f"×{q} " if q > 1 else "") + f"**{meso(p)}**")
-        if len(top) >= 5: break
+    top = [f"{i}. {x}" for i, x in enumerate(best_lines(sold, board, 5, "wrap"), 1)]
     mv = []
     for it in board.values():
         m = (it.get("mv") or [None])[0]
@@ -719,6 +730,9 @@ def job_report(report_path, state_path, pdf_path=""):
     day = rep.get("day")
     if not day or st.get("report_day") == day:
         return
+    if messages.on("one_close"):
+        # tools/marketclose.py posts it with the day's best sales. The day is still marked: the partner's post waits for it
+        st["report_day"] = day; save(state_path, st); return
     m, s = rep.get("market") or {}, rep.get("stats") or {}
     up = (m.get("chg") or 0) >= 0
     big_icon = None
@@ -736,8 +750,6 @@ def job_report(report_path, state_path, pdf_path=""):
     cats = [c for c in (rep.get("categories") or []) if c.get("value")]
     if cats:
         fields.append({"name": "Categories", "value": " · ".join(f'{c["name"]} {pct(c.get("chg") or 0)}' for c in cats)[:1000], "inline": False})
-    thanks = kofi_names() if messages.on("kofi_names") and st.get("thanks_month") != day[:7] else []
-    if thanks: fields.append({"name": "Thank you to our Ko-fi supporters", "value": ", ".join(thanks)[:1000], "inline": False})
     emb = {"title": f"Market close · {day}", "color": GREEN if up else RED, "fields": fields,
            **({"thumbnail": {"url": big_icon}} if big_icon else {}),
            "url": f"{SITE}/report.html?ref={ref('close')}", "footer": {"text": "Full report at maplefm.gg/report.html"}}
@@ -750,7 +762,6 @@ def job_report(report_path, state_path, pdf_path=""):
     # without the PDF only when Discord clearly refused it with one: after no clear answer it may be there already
     if (pdf and landed(post_files("market_close", [(f"club-fm-market-close-{day}.pdf", pdf)], [emb]))) or landed(post("market_close", embeds=[emb])):
         st["report_day"] = day
-        if thanks: st["thanks_month"] = day[:7]
         save(state_path, st)
 
 def kofi_names():
@@ -1510,7 +1521,14 @@ def job_members(summary_path, feed_path, state_path):
     """Sunday: the item-level week for members (signed-in site members hold the Members role): the biggest movers by
     typical price over 7 days, and the best deals scanners caught. Nothing about contributor pay."""
     st = load(state_path, {})
-    wk = datetime.datetime.now(ET).date().isoformat()
+    now_ = datetime.datetime.now(ET); wk = now_.date().isoformat(); card = messages.on("weekly_card")
+    if card:
+        # with the weekly card: Sunday 6 PM Eastern, one for each world, from the pump alone
+        if os.environ.get("WEEKLY_SENDER") != "pump": return
+        sun = now_.date() - datetime.timedelta(days=(now_.weekday() + 1) % 7); wk = sun.isoformat()
+        start = datetime.datetime.combine(sun, datetime.time(18), ET)
+        if not start <= now_ < start + datetime.timedelta(hours=18): return
+    elif os.environ.get("WEEKLY_SENDER") == "pump": return
     if st.get("members_week") == wk: return
     sm = load(summary_path, {}); feed = load(feed_path, [])
     moves = []
@@ -1519,6 +1537,13 @@ def job_members(summary_path, feed_path, state_path):
         d = [x for x in (r.get("daily") or []) if x and x[1]]
         if len(d) < 4 or not d[0][1]: continue
         ch = d[-1][1] / d[0][1] - 1
+        if card:
+            # a week against the same day a week before, on items enough people trade: a test run once showed a common
+            # arrow "up 39,900%" off one odd first day
+            back = next((x for x in d if abs(d[-1][0] - 7 * 86400000 - x[0]) <= 86400000), None)
+            if not back or (r.get("salesN") or 0) < 25 or (r.get("typ") or 0) < 10000: continue
+            ch = d[-1][1] / back[1] - 1
+            if abs(ch) > 1: continue
         if abs(ch) >= 0.05: moves.append((ch, r))
     moves.sort(key=lambda x: x[0])
     def line(ch, r): return f"{plain(shown(r['item']), 48)} · {mz(int(r['typ']))} ({'+' if ch > 0 else ''}{int(round(ch * 100))}%)"
@@ -1530,11 +1555,17 @@ def job_members(summary_path, feed_path, state_path):
     fields = []
     if up: fields.append({"name": "Rising", "value": "\n".join(up)[:1000], "inline": False})
     if dn: fields.append({"name": "Falling", "value": "\n".join(dn)[:1000], "inline": False})
-    if best: fields.append({"name": "Best deals caught", "value": "\n".join(best)[:1000], "inline": False})
+    if best: fields.append({"name": "Best deals caught" + (" (estimated profit, before fees)" if card else ""), "value": "\n".join(best)[:1000], "inline": False})
     if not fields: return
     emb = {"title": "The week in the FM", "color": PURPLE, "fields": fields, "url": f"{SITE}/?w={wl()}&ref={ref('members')}",
            "description": "Typical prices over the last 7 days from watched sales. Every listing behind these is on the board for Mega Deals holders.",
            "footer": {"text": "Club FM · Mega Deals weekly recap"}}
+    if card:
+        emb.update(title=f"Your week in the {WORLD or 'Windia'} market", description="How typical prices moved over 7 days, for items with 25 or more sales.")
+        if not messages.once(f"members {wl()} {wk}"): return
+        # Zenith's goes out through its outbox, where only this kind is kept to the members' channel
+        if not landed(post("recap" if WORLD else "mega_deals", embeds=[emb], thread="The week in the FM · " + wk, once=True)): messages.undo(f"members {wl()} {wk}"); return
+        st["members_week"] = wk; save(state_path, st); return
     if landed(post("mega_deals", embeds=[emb], thread="The week in the FM · " + wk)):
         st["members_week"] = wk; save(state_path, st)
 
@@ -1646,6 +1677,7 @@ def job_potd(summary_path, state_path):
     its page. No item twice in three weeks."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from itempages import slug, shown as pshown
+    if messages.on("one_close"): return          # one line of the market close (tools/marketclose.py)
     st = load(state_path, {})
     day = datetime.datetime.now(ET).strftime("%Y-%m-%d")
     if st.get("day") == day:

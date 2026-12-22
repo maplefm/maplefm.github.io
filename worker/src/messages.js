@@ -150,9 +150,11 @@ export function thanksText(ti, mega, on, got) {
     + (p.soon.length ? "**Still to do**\n" + n(p.soon) + "\n\n" : "")
     + (ti >= 2 ? "Reply here or DM Maya with the emoji you want added" + (ti >= 3 ? " and a picture of your character for the sticker" : "") + ".\n\n" : "") + "Thanks again, see you in the FM.\nMaya";
 }
-// the owner's copy: what really happened, then what is theirs to do
+// the owner's copy: what really happened, then what is theirs to do. dm: sendKept's answer
 export function ownerLines(ti, on, got, dm) {
-  const lines = [dm ? "The thank-you reached them." : "**The thank-you didn't reach them.** Discord refused it; their DMs may be closed."];
+  const lines = [{ sent: "The thank-you reached them.", waiting: "**The thank-you hasn't reached them yet.** Discord was busy; it's tried again on its own for a day.",
+    unclear: "**Discord didn't confirm the thank-you.** It may have arrived; it won't be sent twice.", closed: "**The thank-you couldn't be delivered.** They don't take messages from the bot." }[dm]
+    || "**The thank-you didn't reach them.** Discord refused it."];
   if (got.failed && got.failed.length) lines.push("**Discord wouldn't add: " + got.failed.join(", ") + ".** Give it by hand in Server Settings, Members.");
   if (ti >= 0) {
     const p = perksOf(ti, on, got), n = (a) => a.map((x, i) => (i + 1) + ". " + x).join("\n");

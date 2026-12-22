@@ -22,6 +22,8 @@ import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
 import { shownName } from "./names.js";
+import { dmSend } from "./dm.js";
+import { sendKept, linkNote, flushKept, tally, tallies } from "./outbox.js";
 import { switches, alertFor, alertEmbeds, urgentChecks, laterChecks, morningReport, thanksText, ownerLines } from "./messages.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
@@ -41,6 +43,7 @@ export default {
     ctx.waitUntil(notifyWatchers(env));
     ctx.waitUntil(surpriseDMs(env).catch((e) => env.ACCOUNTS.put("sdm:err", String(e && e.stack || e).slice(0, 300))));
     ctx.waitUntil(watchdogAlert(env).catch(() => {}));
+    ctx.waitUntil(flushKept(env).catch((e) => env.ACCOUNTS.put("dmwait:err", String(e && e.stack || e).slice(0, 300))));   // private messages Discord wouldn't take earlier
     ctx.waitUntil(dealFeedPublic(env).catch(() => {}));
     ctx.waitUntil(zenithOutbox(env).catch(() => {}));
     ctx.waitUntil(kofiRoleWatch(env).catch(() => {}));
@@ -3158,7 +3161,7 @@ async function trafficSend(env, from, to, title, dayStart) {
   const extra = [];
   if (dayStart != null && dayStart < from) extra.push(["Today so far", await trafficStats(env, dayStart, to)]);
   extra.push(["All time (since Oct 24)", await trafficStats(env, 0, to)]);
-  const r = await fetch(DISCORD + "/channels/" + TRAFFIC_CH + "/messages", { method: "POST", headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ embeds: [trafficEmbed(st, prev, title, from, to, extra)] }) });
+  const r = await fetch((env.DISCORD_API || DISCORD) + "/channels/" + TRAFFIC_CH + "/messages", { method: "POST", headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ embeds: [trafficEmbed(st, prev, title, from, to, extra)] }) }).catch(() => ({ status: 0 }));
   return { status: r.status, st };
 }
 function etParts(ms) {
@@ -3173,21 +3176,26 @@ export async function trafficPost(env) {
   const top = nowMs - et.minute * 60e3 - (new Date(nowMs).getUTCSeconds()) * 1e3;   // the top of this hour
   const key = "traffic:posted:" + et.day + ":" + et.hour;
   if (await env.ACCOUNTS.get(key)) return;
+  // the hour's other jobs run once even when its post is tried again
+  const posts = et.hour === 0 || et.hour >= 8, again = posts && (await env.ACCOUNTS.get(key + ":jobs"));
+  if (posts && !again) await env.ACCOUNTS.put(key + ":jobs", "1", { expirationTtl: 2 * DAY });
+  // The hour used to be marked done before the post, so a refused one was lost (Dec 21 2026, 9 to 10 PM). Now it is marked
+  // once Discord took it, or gave no clear answer; a refusal is tried again on the next run, for 15 minutes.
+  const post = async (...a) => { const st = await trafficSend(env, ...a).then((x) => x.status, () => 499);   // 499: it broke before anything was sent
+    if (!st || st < 300 || st >= 500) await env.ACCOUNTS.put(key, "1", { expirationTtl: 2 * DAY }); await tally(env, "traffic report", st >= 200 && st < 300 ? "sent" : !st || st >= 500 ? "unclear" : "refused"); };
   const midnight = top - et.hour * 3600e3;
   if ((await switches(env)).morning_report) await env.ACCOUNTS.put(key, "1", { expirationTtl: 2 * DAY });   // traffic is in the morning report
   else if (et.hour === 0) {
     // end of day: the whole day that just finished, plus all time
-    await env.ACCOUNTS.put(key, "1", { expirationTtl: 2 * DAY });
     const y = etParts(top - 3600e3).day;
-    await trafficSend(env, top - 24 * 3600e3, top, "End of day " + y + ": full day's traffic");
+    await post(top - 24 * 3600e3, top, "End of day " + y + ": full day's traffic");
   } else if (et.hour === 8) {
-    await env.ACCOUNTS.put(key, "1", { expirationTtl: 2 * DAY });
-    await trafficSend(env, top - 9 * 3600e3, top, "Overnight traffic, 11 PM to 8 AM", midnight);
+    await post(top - 9 * 3600e3, top, "Overnight traffic, 11 PM to 8 AM", midnight);
   } else if (et.hour >= 9 && et.hour <= 23) {
-    await env.ACCOUNTS.put(key, "1", { expirationTtl: 2 * DAY });
     const h = et.hour - 1, lab = (x) => (x % 12 || 12) + (x < 12 ? " AM" : " PM");
-    await trafficSend(env, top - 3600e3, top, "Traffic, " + lab(h) + " to " + lab(et.hour), midnight);
+    await post(top - 3600e3, top, "Traffic, " + lab(h) + " to " + lab(et.hour), midnight);
   }
+  if (again) return;
   if (et.hour === 10) await watchDigest(env).catch((e) => env.ACCOUNTS.put("digest:err", String(e && e.stack || e).slice(0, 500)));
   if (et.hour === 4) await env.INBOX_DB.prepare("DELETE FROM hits WHERE t < ?").bind(nowMs - 120 * 864e5).run();
   const dow = new Date(top - 4 * 3600e3).getUTCDay();   // 0 Sunday, Eastern near enough at these hours
@@ -3287,20 +3295,24 @@ async function kofiWeekDraft(env) {
   if (!j || !j.day) return;
   const key = "kofiweek:sent:" + j.day;
   if (await env.ACCOUNTS.get(key)) return;
-  await env.ACCOUNTS.put(key, "1", { expirationTtl: 30 * DAY });
+  const tries = Number(await env.ACCOUNTS.get(key + ":tries")) || 0;
+  if (tries >= 4) return;
+  await env.ACCOUNTS.put(key + ":tries", String(tries + 1), { expirationTtl: 30 * DAY });
   const r = j.png ? await archFetch(env, "data/shots/kofi-week.png", 300) : null;
   const png = r ? await r.arrayBuffer() : null;
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN };
+  let open = 0;
   for (const id of await wdAdmins(env)) {
-    const c = await (await fetch((env.DISCORD_API || DISCORD) + "/users/@me/channels", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, H), body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null);
-    if (!c || !c.id) continue;
+    if (await env.ACCOUNTS.get(key + ":" + id)) continue;
     const fd = new FormData();
     fd.append("payload_json", JSON.stringify({ embeds: [{ title: "Ko-fi update for the week", color: 0xf6c94a, url: "https://ko-fi.com/maplefm",
-      description: ("Ready for a Ko-fi post (ko-fi.com/maplefm, Create, Post something, Blog post). Nothing has been posted. Tell Claude \"post it\" or paste it yourself.\n\n**Title**\n```" + j.title + "```\n**Text**\n```" + j.text + "```").slice(0, 4000),
+      description: ("Ready for a Ko-fi post (ko-fi.com/maplefm, Create, Post something, Blog post). Nothing has been posted. Copy it from here if you want it.\n\n**Title**\n```" + j.title + "```\n**Text**\n```" + j.text + "```").slice(0, 4000),
       ...(png ? { image: { url: "attachment://club-fm-week.png" } } : {}) }] }));
     if (png) fd.append("files[0]", new Blob([png], { type: "image/png" }), "club-fm-week.png");
-    await fetch((env.DISCORD_API || DISCORD) + "/channels/" + c.id + "/messages", { method: "POST", headers: H, body: fd });
+    const st = (await dmSend(env, id, fd)).status;
+    await tally(env, "owner:kofi-week", st);
+    if (st === "later" || st === "refused") open++; else await env.ACCOUNTS.put(key + ":" + id, "1", { expirationTtl: 30 * DAY });
   }
+  if (!open) await env.ACCOUNTS.put(key, "1", { expirationTtl: 30 * DAY });     // done only once nobody is left to hear it
 }
 
 // ---------------------------------------------------------------- Monday report: the week, and search health
@@ -3494,7 +3506,14 @@ export async function morningScore(env, force) {
   const today = etParts(Date.now()).day, Y = dayShift(today, -1), P = dayShift(Y, -1), W = dayShift(Y, -7);
   const key = "score:sent:" + today;
   if (!force && (await env.ACCOUNTS.get(key))) return { skipped: true };
+  // kept from here on by ownerNote when Discord won't take it; only a crash while adding it up gives the day back
+  const tries = Number(await env.ACCOUNTS.get(key + ":tries")) || 0;
+  if (!force && tries >= 4) return { skipped: "tried 4 times" };
+  await env.ACCOUNTS.put(key + ":tries", String(tries + 1), { expirationTtl: 3 * DAY });
   await env.ACCOUNTS.put(key, "1", { expirationTtl: 3 * DAY });
+  try { return await morningSend(env, today, Y, P, W); } catch (e) { if (!force) await env.ACCOUNTS.delete(key); throw e; }
+}
+async function morningSend(env, today, Y, P, W) {
   const [y, p, w] = await Promise.all([siteDay(env, Y), siteDay(env, P), siteDay(env, W)]);
   const pulse = await vaultJSON(env, "data/pulse.json", 300);
   const sy = scanDay(pulse, Y), sp = scanDay(pulse, P), sw = scanDay(pulse, W);
@@ -3624,8 +3643,14 @@ export async function dealFeedPublic(env, opts) {
     const iid = await kindId(env, d.item).catch(() => 0); if (iid) emb.thumbnail = { url: "https://maplefm.gg/i/" + iid + ".png" };   // the item's own picture
     const r = await fetch(DISCORD + "/channels/" + feedCh + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) }).catch((e) => ({ ok: false, status: 0, text: () => String(e) }));
     // marked done only once Discord took it: Nov 28 the Sai 499,999 deal was marked first, its post failed, and it never showed
-    if (!r.ok) { await env.ACCOUNTS.put("dealfeed:err", JSON.stringify({ t, key: d.key, status: r.status, body: String(await r.text().catch(() => "")).slice(0, 300) }), { expirationTtl: 14 * DAY }); break; }
-    await env.ACCOUNTS.put(k, "1", { expirationTtl: 3 * DAY });
+    const how = r.ok ? "sent" : r.status && r.status < 500 ? "refused" : "unclear";
+    await tally(env, "public deal Windia", how, how === "sent" ? t - d.t : 0);
+    if (!r.ok) await env.ACCOUNTS.put("dealfeed:err", JSON.stringify({ t, key: d.key, status: r.status, body: String(await r.text().catch(() => "")).slice(0, 300) }), { expirationTtl: 14 * DAY });
+    // refused: nothing is up. Busy, everything waits for the next run; refused for itself, only this one does, and the
+    // rest go out (one bad post used to hold back all the others). No clear answer: it may be up, so never again
+    if (r.status === 429) break;
+    if (how === "refused") continue;
+    await env.ACCOUNTS.put(k, how === "sent" ? "1" : "0", { expirationTtl: 3 * DAY });
     n++;
   }
 }
@@ -3678,6 +3703,10 @@ export async function zenithOutbox(env, opts) {
     if (n >= 6) break;
     if (!e || !e.id || t - e.t > 3 * 3600) continue;
     const deal = e.kind === "mega_deals";
+    if (e.kind === "recap") {            // members' weekly recap: their channel only, never the public one
+      if (!opts.megaOnly && megaId && !(await one("zout:m:" + e.id, megaId + "|forum", e.thread || "The week in the FM", e.embeds || []))) break;
+      continue;
+    }
     // a deal goes to Zenith's mega-deals forum at once (Mega Deals members), and to market-feed 30 minutes later
     if (deal && megaId && !(await one("zout:m:" + e.id, megaId + "|forum", e.thread || "Zenith deal", (e.embeds || []).map((m) => Object.assign({}, m, { title: "Mega deal" }))))) break;
     if (deal && (opts.megaOnly || t - e.t < 30 * 60)) continue;
@@ -3763,17 +3792,30 @@ export async function noteQuiet(env) {
 }
 // returns how many DMs went out; a quiet kind returns 0 and is still kept. opts.keep: only for the inbox, never a DM
 export async function ownerNote(env, kind, embeds, text, opts) {
-  const quiet = (opts && opts.keep) || (await noteQuiet(env).catch(() => ({})))[kind] === true;
+  opts = opts || {};
+  const quiet = opts.keep || (await noteQuiet(env).catch(() => ({})))[kind] === true, has = !!(embeds && embeds.length), kept = [[], []];
   let sent = 0;
-  if (!quiet) { const ids = await wdAdmins(env); if (embeds && embeds.length) sent = await wdDM(env, ids, embeds); if (text) await wdText(env, ids, text); }
+  if (!quiet) {
+    const ids = await wdAdmins(env), stamp = Date.now();
+    const to = async (id, body, part) => {
+      const key = "owner|" + kind + "|" + id + "|" + stamp + "|" + part, st = await sendKept(env, id, body, key, "owner:" + kind, { retry: opts.retry, replace: kind === "alert" && !part });
+      if (st === "waiting") kept[part].push(key);
+      return st === "sent";
+    };
+    for (const id of ids) {
+      if (has && (await to(id, { embeds }, 0))) sent++;
+      if (text && (await to(id, { content: String(text).slice(0, 1900), allowed_mentions: { parse: [] }, flags: 4 }, 1)) && !has) sent++;
+    }
+  }
   try {
     await feedReady(env);
     const t = Math.floor(Date.now() / 1000);
-    for (const e of (embeds && embeds.length ? embeds : [{ description: String(text || "") }])) {
-      const body = { description: e.description || "", fields: (e.fields || []).map((f) => ({ name: f.name, value: f.value })), url: e.url || "", footer: (e.footer && e.footer.text) || "", text: embeds && embeds.length ? "" : "" };
-      await env.INBOX_DB.prepare("INSERT INTO ownerfeed (t, kind, title, body, pinged) VALUES (?, ?, ?, ?, ?)").bind(t, kind, String(e.title || "").slice(0, 200), JSON.stringify(body).slice(0, 12000), sent ? 1 : 0).run();
-    }
-    if (text && embeds && embeds.length) await env.INBOX_DB.prepare("INSERT INTO ownerfeed (t, kind, title, body, pinged) VALUES (?, ?, ?, ?, ?)").bind(t, kind, "Draft reply", JSON.stringify({ description: String(text).slice(0, 4000), fields: [] }), sent ? 1 : 0).run();
+    const keep = async (title, body, part) => {
+      const x = await env.INBOX_DB.prepare("INSERT INTO ownerfeed (t, kind, title, body, pinged) VALUES (?, ?, ?, ?, ?)").bind(t, kind, String(title || "").slice(0, 200), JSON.stringify(body).slice(0, 12000), sent ? 1 : 0).run();
+      for (const key of kept[part]) await linkNote(env, key, x && x.meta && x.meta.last_row_id);
+    };
+    for (const e of (has ? embeds : [{ description: String(text || "") }])) await keep(e.title, { description: e.description || "", fields: (e.fields || []).map((f) => ({ name: f.name, value: f.value })), url: e.url || "", footer: (e.footer && e.footer.text) || "", text: "" }, has ? 0 : 1);
+    if (text && has) await keep("Draft reply", { description: String(text).slice(0, 4000), fields: [] }, 1);
     await env.INBOX_DB.prepare("DELETE FROM ownerfeed WHERE t < ?").bind(t - 90 * 86400).run();
   } catch (e) { await env.ACCOUNTS.put("feed:err", String(e && e.stack || e).slice(0, 300)).catch(() => {}); }
   return sent;
@@ -3835,22 +3877,9 @@ const ADMIN_JOBS = [
     { name: "Weekly growth", when: "Weekly", what: "Traffic and growth review. Its report is saved in the Claude project." },
     { name: "Patch follow-up", when: "4:23 PM Eastern, through Dec 14", what: "Checks whether the game files have the v3.0.0 numbers still missing." } ] },
 ];
-async function wdText(env, ids, content) {
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
-  for (const id of ids) {
-    const c = await (await fetch((env.DISCORD_API || DISCORD) + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null);
-    if (c && c.id) await fetch((env.DISCORD_API || DISCORD) + "/channels/" + c.id + "/messages", { method: "POST", headers: H, body: JSON.stringify({ content: String(content).slice(0, 1900), allowed_mentions: { parse: [] }, flags: 4 }) });
-  }
-}
 async function wdDM(env, ids, embeds) {
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
   let sent = 0;
-  for (const id of ids) {
-    const c = await (await fetch((env.DISCORD_API || DISCORD) + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null);
-    if (!c || !c.id) continue;
-    const r = await fetch((env.DISCORD_API || DISCORD) + "/channels/" + c.id + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds }) });
-    if (r.ok) sent++;
-  }
+  for (const id of ids) if ((await dmSend(env, id, { embeds })).status === "sent") sent++;
   return sent;
 }
 // One DM per incident: when a check starts failing that wasn't failing before, when everything is green again after a
@@ -3881,10 +3910,13 @@ export async function watchdogAlert(env) {
   const plainOn = (await switches(env)).plain_alerts, news = plainOn ? alertFor(wd, prev) : null;
   // since: when the urgent trouble began, for the message that says it is over
   const urgent = urgentChecks(wd), since = urgent.length ? (prev && prev.since) || wd.at : 0;
-  await env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [], urgent, since, checks: (wd.checks || []).filter((c) => c && c.ok === false).map((c) => ({ name: c.name, ok: false, detail: c.detail })) }));
+  const reminded = urgent.length ? (news === "still" ? wd.at : (prev && prev.reminded) || 0) : 0;
+  await env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [], urgent, since, reminded, checks: (wd.checks || []).filter((c) => c && c.ok === false).map((c) => ({ name: c.name, ok: false, detail: c.detail })) }));
   if (plainOn) {
     // the silence alert says "updating again" itself: one all-clear, not two
-    if (news === "problem" || (news === "over" && !(await saidLately(env, "✅ Club FM is updating again", 2 * 3600)))) await ownerNote(env, "alert", alertEmbeds(wd, prev));
+    // and while its "stopped updating" message stands, no reminder on top of it
+    if (news === "still" && ((await env.ACCOUNTS.get("wd:silent", "json").catch(() => null)) || {}).told) return;
+    if (news === "problem" || news === "still" || (news === "over" && !(await saidLately(env, "✅ Club FM is updating again", 2 * 3600)))) await ownerNote(env, "alert", alertEmbeds(wd, prev));
     return;
   }
   if (prevSig === null || sig === prevSig) return;
@@ -4409,7 +4441,7 @@ async function kofiThanks(env, id, ti, mega, on, got) {
       (mega ? "\n\n🔔 **Congrats, your support passed $100, so Mega Deals is yours for good.** Open the private #mega-deals channel, or sign in with Discord on maplefm.gg to see them on the board." : "") +
       "\n\nSee you in the FM.\nMaya";
   }
-  return wdDM(env, [id], [{ title: "💛 Thank you from Club FM", color: 0xf6c94a, description: desc.slice(0, 4000), url: "https://maplefm.gg/?ref=kofi" }]);
+  return sendKept(env, id, { embeds: [{ title: "💛 Thank you from Club FM", color: 0xf6c94a, description: desc.slice(0, 4000), url: "https://maplefm.gg/?ref=kofi" }] }, "kofi|" + id + "|" + ti + "|" + (mega ? 1 : 0), "supporter thank-you");
 }
 
 // ---------------------------------------------------------------- helpers
