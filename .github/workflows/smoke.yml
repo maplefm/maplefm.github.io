@@ -282,6 +282,14 @@ jobs:
         run: node tests/partner-links.cjs
       # Nov 29: Zenith Mega Deals post from the 15-second check, once across both paths, and each board takes only its
       # own world's fast rows
+      # Dec 22 2026 (owner directive section 14): links sent inside the Mega Deals hold carry a random code, never the
+      # seller or price; the Worker's /link/<code> keeps them back until the hold ends, and the board lands on them
+      - name: Protected shared links
+        run: |
+          node tests/protected-links-worker.mjs
+          python3 tests/protected-links-faults.py
+          FIXTURE=market-a node tests/protected-links-page.cjs desktop
+          FIXTURE=market-a node tests/protected-links-page.cjs phone
       - name: Zenith fast lane
         run: |
           python3 tests/zenith-fast.py

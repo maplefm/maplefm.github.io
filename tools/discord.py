@@ -19,7 +19,7 @@ With the secret missing every job exits quietly, so the data workflows never fai
 
 STATE.json is kept on the live branch so nothing is posted twice.
 """
-import sys, os, json, math, glob, datetime, subprocess, urllib.request, time, re, hashlib
+import sys, os, json, math, glob, datetime, subprocess, urllib.request, time, re, hashlib, secrets
 
 try:
     from zoneinfo import ZoneInfo
@@ -75,10 +75,18 @@ def ref(kind):
 def q_(s, n=64):
     return urllib.request.quote(str(s or "")[:n], safe="")
 
-def board_link(kind, item, seller=None, price=None, sold=False, t=None):
+# code (Dec 22 2026, owner directive section 14): a link posted inside the members' hold (#mega-deals) names no seller
+# and no price. It carries a random 16-character code instead; the deal feed keeps the code with the deal (lid), and
+# the Worker's /link/<code> gives the seller and price only once the hold ends, or to a member.
+def link_code():
+    return secrets.token_urlsafe(12)
+
+def board_link(kind, item, seller=None, price=None, sold=False, t=None, code=None):
     u = f"{SITE}/?q={q_(item)}"
-    if seller: u += f"&s={q_(seller, 24)}"
-    if price: u += f"&p={int(price)}"
+    if code: u += f"&L={code}"
+    else:
+        if seller: u += f"&s={q_(seller, 24)}"
+        if price: u += f"&p={int(price)}"
     if sold: u += "&k=sold"
     if t: u += f"&t={int(t)}"
     return u + f"&w={wl()}&ref={ref(kind)}"
@@ -1328,17 +1336,18 @@ def job_deals(data_dir, summary_path, state_path):
         if r.get("chat"):
             where = (mgw.capitalize() if mgw else "Trade chat") + ((", CH " + str(int(r["c"]))) if str(r.get("c") or "").isdigit() else "")
             line += "\nPosted " + ("by " + mgw if mgw else "in trade chat") + ": whisper the seller in game."
+        lid = link_code()
         emb = {"title": "Mega deal" + ((" by " + mgw) if mgw else " in trade chat" if r.get("chat") else ""), "description": line, "color": GREEN,
                "fields": [{"name": "Seller", "value": ("`" + plain(r.get("s"), 24) + "`") if r.get("chat") else plain(r.get("s"), 24), "inline": True},
                           {"name": "Spot", "value": where.strip() or "?", "inline": True},
                           {"name": "Caught by", "value": plain(who, 24), "inline": True}],
-               "url": board_link("mega", r.get("i"), r.get("s"), int(r["p"]), t=now),
+               "url": board_link("mega", r.get("i"), t=now, code=lid),
                "footer": {"text": "Profit assumes you relist 5% under typical. Listed in the last 12 minutes; it may already be gone."}}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
         post("mega_deals", embeds=[emb], thread=f'{shown(r.get("i"))} · {meso(int(r["p"]))}' + (f" ×{q}" if q > 1 else ""))
         # the public deal feed: the Worker reads it to DM Mega Deals holders watching the item
-        feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who})
+        feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "lid": lid})
     save(feed_path, feed[-400:])
     cutoff = now - 86400
     st["deals_seen"] = {k: v for k, v in seen.items() if v >= cutoff}
