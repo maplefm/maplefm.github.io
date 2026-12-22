@@ -656,7 +656,7 @@
       (function step() {
         var end = performance.now() + 12, r;
         try { do { r = g.next(); } while (!r.done && performance.now() < end); } catch (e) { ok(null); return; }
-        if (r.done) ok(r.value); else setTimeout(step, 0);
+        if (r.done) setTimeout(function () { ok(r.value); }, 0); else setTimeout(step, 0);   // the drawing that follows gets a turn of its own
       })();
     });
   }
