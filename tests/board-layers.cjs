@@ -36,8 +36,8 @@ const COUNT = () => {
     await p.waitForTimeout(1500);
     const a = await p.evaluate(COUNT);
     ok(view + ": first rows draw without layers of their own", a.rows > 10 && !Object.keys(a.bad).length, a.rows + " rows" + (Object.keys(a.bad).length ? ", " + JSON.stringify(a.bad) : ""));
-    // scroll to the end of the loaded rows a few times, so rows added while scrolling are checked too
-    for (let k = 0; k < 6; k++) { await p.evaluate(() => { const t = [...document.querySelectorAll("#rows > tr:last-child, .rowg > tr:last-child")].pop(); if (t) t.scrollIntoView({ block: "end" }); }); await p.waitForTimeout(500); }
+    // scroll to the end of the loaded rows a few times, so the rows added are checked too (phones add them with Show more prices)
+    for (let k = 0; k < 6; k++) { await p.evaluate(() => { const t = [...document.querySelectorAll("#rows > tr:last-child, .rowg > tr:last-child")].pop(); if (t) t.scrollIntoView({ block: "end" }); const m = document.querySelector(".rowmore"); if (m && m.offsetParent && innerWidth < 1000) m.click(); }); await p.waitForTimeout(500); }
     const b = await p.evaluate(COUNT);
     ok(view + ": rows added while scrolling draw without layers of their own", b.rows > a.rows && !Object.keys(b.bad).length, a.rows + " → " + b.rows + " rows" + (Object.keys(b.bad).length ? ", " + JSON.stringify(b.bad) : ""));
     ok(view + ": no script errors", !errs.length, errs.slice(0, 2).join("; "));
