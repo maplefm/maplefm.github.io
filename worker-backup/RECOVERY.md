@@ -69,7 +69,7 @@ Never put a whole copy over stores that still work: every player would lose what
 2. `recover.mjs all` counts. `recover.mjs all --apply` writes. A few hundred accounts took under a minute in tests on one machine; over the internet expect longer.
 3. Run `recover.mjs all` once more after two minutes. `would write: 0` means everything is there. If step 2 stopped halfway, run it again with `--over-live` added: these are the new stores, not the live ones, so nothing is lost.
 4. **This step changes the live site. The owner decides.** Dashboard, Workers & Pages, `clubfm-accounts`, Settings, Bindings: write down the store behind `ACCOUNTS` and behind `INBOX_DB`, then edit each to the new one and deploy. Do the same for `clubfm-backup`, and put the new ids in `worker-backup/wrangler.toml`, or its next deploy goes back to the old ones.
-   - Check: sign in on the site in a private window with a test account (without one, the owner's own) and look at its saved lists. Then look at `status/last.json` after the next copy.
+   - Check: sign in on the site in a private window with a test account and look at its saved lists. Without one, ask the owner to look at their own; nobody else signs in as the owner. Then look at `status/last.json` after the next copy.
    - Going back: set the same two bindings to the stores you wrote down. Don't delete the old ones.
 5. Players sign in again if asked. Scanner posts and other working tables that aren't account data start empty and fill up by themselves. `src/kinds.js` lists what isn't copied and why.
 
