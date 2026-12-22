@@ -1,0 +1,809 @@
+{
+ "index.html": {
+  "reads and sends": [
+   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/lifetime-public.json"
+  ],
+  "controls": [
+   "actx",
+   "advbtn",
+   "alert",
+   "bq",
+   "btog",
+   "cls",
+   "club-go",
+   "club-key",
+   "drawerbtn",
+   "f-bids",
+   "f-cash",
+   "f-low",
+   "f-sold",
+   "f-spot",
+   "fast-pct",
+   "fb-ctx",
+   "fb-send",
+   "fb-text",
+   "fbk",
+   "fbtn",
+   "fbtuck",
+   "freset",
+   "legendx",
+   "lv-max",
+   "lv-min",
+   "m-about",
+   "m-acct",
+   "m-activity",
+   "m-bot",
+   "m-club",
+   "m-contrib",
+   "m-feedback",
+   "m-items",
+   "m-minprof",
+   "m-night",
+   "m-short",
+   "m-sources",
+   "menubtn",
+   "pf-buy",
+   "pf-csv",
+   "pf-fee",
+   "pf-period",
+   "pf-sell",
+   "pos-add",
+   "pos-item",
+   "pos-paid",
+   "pos-qty",
+   "q",
+   "sc-go",
+   "scanpill",
+   "sell-add",
+   "sell-clear",
+   "sell-item",
+   "sell-qty",
+   "sell-refresh",
+   "sell-src",
+   "sgo",
+   "sheetback",
+   "sheetx",
+   "sound",
+   "tab-deals",
+   "tab-mega",
+   "tab-pos",
+   "tab-prices",
+   "tab-sell",
+   "ubarx",
+   "walert",
+   "walerts",
+   "watch-th",
+   "wdm",
+   "win",
+   "wonly",
+   "worldback"
+  ],
+  "button words": [
+   "About this site",
+   "Add",
+   "Add /price to Discord",
+   "Add trade",
+   "All item prices",
+   "Back to Windia",
+   "Best deals",
+   "Board",
+   "Bought",
+   "By stats",
+   "Chat shortcuts",
+   "Cheapest",
+   "Cheapest now",
+   "Clear list",
+   "Club member sign in",
+   "Daily market close report",
+   "Earn by scanning",
+   "Export CSV",
+   "Gap",
+   "Item",
+   "Mega Deals",
+   "My positions",
+   "NEW",
+   "Recent sales Close ✕",
+   "Reset filters",
+   "Sales",
+   "Scanning",
+   "Search",
+   "Seen",
+   "Sell my items",
+   "Send",
+   "Sign in",
+   "Sign in with Discord to keep your settings",
+   "Sold",
+   "Start scanning",
+   "Trend",
+   "Typical",
+   "Under typical",
+   "Volume",
+   "Where",
+   "Where prices come from",
+   "Windia",
+   "Zenith New",
+   "‹ Back",
+   "↻ Load hovered items",
+   "★ Watchlist 0",
+   "🏆 Scanner Ranks LIVE",
+   "💬 Feedback",
+   "💬 Send feedback",
+   "📬 Daily DM",
+   "🔔 Stat alerts"
+  ]
+ },
+ "market.html": {
+  "saved": [
+   "fm-night",
+   "fm-world"
+  ],
+  "place links": [
+   "l=",
+   "mine",
+   "new",
+   "q="
+  ],
+  "reads and sends": [
+   "\"/data/itemdb.json",
+   "\"/i/missing.json",
+   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"
+  ],
+  "listens for": [
+   "change",
+   "click",
+   "dragleave",
+   "dragover",
+   "drop",
+   "hashchange",
+   "input",
+   "paste",
+   "scroll",
+   "submit"
+  ],
+  "button words": [
+   "Accept",
+   "Admin: delete",
+   "Admin: take it down",
+   "Buy it now ·",
+   "Decline",
+   "No, it didn't happen",
+   "Post listing",
+   "Remove picture and stats",
+   "Save changes",
+   "Send offer",
+   "Send report",
+   "Share listing",
+   "Withdraw",
+   "Yes, I got it",
+   "📷 Read it from a screenshot"
+  ]
+ },
+ "quests.html": {
+  "saved": [
+   "fm-me",
+   "fm-night",
+   "fm-play",
+   "fm-qcheck",
+   "fm-qlog",
+   "fm-qlog-",
+   "fm-qtab"
+  ],
+  "keys": [
+   "Enter",
+   "fm-qlog"
+  ],
+  "place links": [
+   "q-",
+   "q="
+  ],
+  "reads and sends": [
+   "\"/data/play.json",
+   "\"https://classicrank.com/api/v1/characters/",
+   "ACCT + \"/me",
+   "ACCT + \"/me/quests"
+  ],
+  "controls": [
+   "addb",
+   "addn",
+   "cls",
+   "fltb",
+   "ign",
+   "lv",
+   "rg",
+   "rw",
+   "s",
+   "sort"
+  ],
+  "listens for": [
+   "change",
+   "click",
+   "hashchange",
+   "input",
+   "keydown",
+   "online",
+   "scroll",
+   "storage"
+  ],
+  "button words": [
+   "Add it",
+   "Cancel",
+   "Clear search and filters",
+   "Filters",
+   "Mark the rest done up to Lv",
+   "Show",
+   "Yes, mark them"
+  ]
+ },
+ "quests/route/index.html": {
+  "saved": [
+   "fm-night",
+   "fm-play",
+   "fm-route",
+   "fm-route-hide"
+  ],
+  "keys": [
+   "fm-route"
+  ],
+  "reads and sends": [
+   "\"/data/questroute.json"
+  ],
+  "controls": [
+   "cls",
+   "follow",
+   "hide",
+   "jump",
+   "lv"
+  ],
+  "listens for": [
+   "change",
+   "click",
+   "pagehide",
+   "scroll",
+   "storage"
+  ],
+  "button words": [
+   "Back one",
+   "Done, next step",
+   "Follow along",
+   "Go to my next step",
+   "Hide done steps"
+  ]
+ },
+ "map.html": {
+  "saved": [
+   "fm-build",
+   "fm-build-mode",
+   "fm-build-type",
+   "fm-dir",
+   "fm-map-from",
+   "fm-map-me",
+   "fm-me",
+   "fm-night",
+   "fm-play",
+   "fm-qlog",
+   "fm-train-f",
+   "fm-train-island",
+   "fm-train-sort"
+  ],
+  "keys": [
+   " ",
+   "ArrowDown",
+   "ArrowUp",
+   "Enter",
+   "Escape"
+  ],
+  "place links": [
+   "map=",
+   "maps",
+   "route",
+   "route=",
+   "train"
+  ],
+  "reads and sends": [
+   "\"/assets/classic-skills.json",
+   "\"/assets/training-notes.json",
+   "\"/assets/worldmap/worldmap.json",
+   "\"/data/mobs.json",
+   "\"/data/play.json",
+   "\"/data/trainruns.json",
+   "\"https://classicrank.com/api/v1/characters/",
+   "LIVE + \"data/itemguide.json",
+   "LIVE + \"data/summary-public.json",
+   "LIVE + \"data/world.json"
+  ],
+  "controls": [
+   "cls",
+   "from",
+   "go",
+   "ign",
+   "lv",
+   "mapq",
+   "swap",
+   "to",
+   "wm-from",
+   "wm-to"
+  ],
+  "listens for": [
+   "blur",
+   "change",
+   "click",
+   "focus",
+   "input",
+   "keydown",
+   "mousedown",
+   "mouseenter",
+   "mouseleave",
+   "scroll",
+   "toggle"
+  ],
+  "button words": [
+   "Directions",
+   "Find route",
+   "I'm here",
+   "Open map",
+   "Route here",
+   "Show",
+   "Start over from typical",
+   "● Where I am",
+   "★ Where I'm going"
+  ]
+ },
+ "shop.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "keys": [
+   "Enter"
+  ],
+  "reads and sends": [
+   "\"/data/itemdb.json",
+   "\"/i/missing.json",
+   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json"
+  ],
+  "controls": [
+   "go",
+   "q"
+  ],
+  "listens for": [
+   "click",
+   "hashchange",
+   "keydown",
+   "scroll"
+  ],
+  "button words": [
+   "Look up",
+   "Put",
+   "This is my shop"
+  ]
+ },
+ "contribute.html": {
+  "saved": [
+   "fm-crew-ref",
+   "fm-crew-seen",
+   "fm-night"
+  ],
+  "place links": [
+   "crew",
+   "dl",
+   "mine",
+   "setup"
+  ],
+  "reads and sends": [
+   "\"download/version.json",
+   "API + \"/earn/crew/who",
+   "API + \"/earn/rate",
+   "API + \"/earn/status",
+   "API + \"/public/supporters"
+  ],
+  "controls": [
+   "showall",
+   "tab-crew",
+   "tab-scan"
+  ],
+  "listens for": [
+   "click",
+   "scroll"
+  ],
+  "button words": [
+   "Claim",
+   "Copy a Discord message",
+   "Copy link",
+   "Crew earnings",
+   "Join",
+   "Join their crew",
+   "My scanning",
+   "No",
+   "Yes, that's me"
+  ]
+ },
+ "streamers.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "reads and sends": [
+   "API + \"/chat/price"
+  ],
+  "controls": [
+   "copy"
+  ],
+  "listens for": [
+   "click",
+   "scroll"
+  ],
+  "button words": [
+   "Copy",
+   "Fossabot",
+   "Nightbot",
+   "StreamElements"
+  ]
+ },
+ "report.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "keys": [
+   "ArrowLeft",
+   "ArrowRight"
+  ],
+  "reads and sends": [
+   "\"data/itemdb.json",
+   "\"https://api.maplefm.gg/admin/reddit",
+   "\"https://api.maplefm.gg/me"
+  ],
+  "controls": [
+   "next",
+   "pdf",
+   "prev"
+  ],
+  "listens for": [
+   "click",
+   "keydown",
+   "resize",
+   "scroll"
+  ],
+  "button words": [
+   "Export PDF",
+   "Next ›",
+   "‹ Prev"
+  ]
+ },
+ "scan/index.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "controls": [
+   "copylink",
+   "holdgo",
+   "name",
+   "popout",
+   "shot",
+   "sound",
+   "start",
+   "stop",
+   "world"
+  ],
+  "listens for": [
+   "scroll"
+  ],
+  "button words": [
+   "Copy this page's link",
+   "Pop out beside the game",
+   "Start scanning",
+   "Stop"
+  ]
+ },
+ "shortcuts.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "reads and sends": [
+   "\"data/nick.json"
+  ],
+  "controls": [
+   "q"
+  ],
+  "listens for": [
+   "input",
+   "scroll"
+  ]
+ },
+ "terms.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "listens for": [
+   "scroll"
+  ]
+ },
+ "how-it-works.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "place links": [
+   "data",
+   "math",
+   "safe",
+   "sources",
+   "who"
+  ],
+  "listens for": [
+   "scroll"
+  ]
+ },
+ "bot/index.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "listens for": [
+   "scroll"
+  ]
+ },
+ "404.html": {
+  "saved": [
+   "fm-night"
+  ],
+  "listens for": [
+   "scroll"
+  ]
+ },
+ "assets/board.js": {
+  "saved": [
+   "fm-aside-",
+   "fm-board-q",
+   "fm-boot",
+   "fm-boot-tab",
+   "fm-club",
+   "fm-fb-tuck",
+   "fm-gatherer",
+   "fm-gone",
+   "fm-legend",
+   "fm-lists-by",
+   "fm-lists-odd",
+   "fm-maint",
+   "fm-map-me",
+   "fm-me",
+   "fm-nudge",
+   "fm-sell-src",
+   "fm-sold",
+   "fm-sound",
+   "fm-sync-at",
+   "fm-sync-base",
+   "fm-sync-left",
+   "fm-sync-try",
+   "fm-sync-who",
+   "fm-synced",
+   "fm-tiers-seen",
+   "fm-tip",
+   "fm-trades",
+   "fm-trades-base",
+   "fm-trades-was",
+   "fm-visit",
+   "fm-world",
+   "fm-worth"
+  ],
+  "keys": [
+   " ",
+   "/",
+   "ArrowDown",
+   "ArrowUp",
+   "Enter",
+   "Escape",
+   "c",
+   "f",
+   "fm-sync-who",
+   "wc"
+  ],
+  "place links": [
+   "deals",
+   "item=",
+   "mega",
+   "positions",
+   "sell",
+   "side"
+  ],
+  "reads and sends": [
+   "\"/data/mobs.json",
+   "\"/data/payouts.json",
+   "\"/i/missing.json",
+   "\"data/abbr.json",
+   "\"data/fmrooms.json",
+   "\"data/itemdb.json",
+   "\"data/mapnames.json",
+   "\"data/nx_prices.json",
+   "\"download/version.json",
+   "\"https://api.maplefm.gg/data/fast",
+   "\"https://api.maplefm.gg/data/snap-status",
+   "\"https://api.maplefm.gg/market",
+   "\"https://api.maplefm.gg/public/popular",
+   "\"https://api.maplefm.gg/public/stats",
+   "\"https://api.maplefm.gg/public/supporters",
+   "\"https://api.maplefm.gg/wrongprice",
+   "\"https://classicrank.com/api/v1/characters",
+   "ACCT + \"/data/live",
+   "ACCT + \"/data/sig",
+   "ACCT + \"/deals/mega",
+   "ACCT + \"/gone",
+   "ACCT + \"/link/",
+   "ACCT + \"/logout",
+   "ACCT + \"/me",
+   "ACCT + \"/me/alerts",
+   "ACCT + \"/me/settings",
+   "ACCT + \"/public/gone",
+   "LIVE + \"data/icons/",
+   "LIVE + \"data/icons/index.json",
+   "LIVE + \"data/itemdb.json",
+   "LIVE + \"data/itemguide.json",
+   "LIVE + \"data/live.sig",
+   "LIVE + \"data/names.json",
+   "LIVE + \"data/stream-worlds-public.json",
+   "LIVE + \"data/summary-public.json"
+  ],
+  "listens for": [
+   "DOMContentLoaded",
+   "blur",
+   "change",
+   "click",
+   "error",
+   "focus",
+   "hashchange",
+   "input",
+   "keydown",
+   "load",
+   "mousedown",
+   "mouseenter",
+   "mouseleave",
+   "mouseover",
+   "online",
+   "pagehide",
+   "pageshow",
+   "pointerdown",
+   "pointermove",
+   "pointerover",
+   "popstate",
+   "resize",
+   "scroll",
+   "storage",
+   "touchstart",
+   "unhandledrejection",
+   "visibilitychange"
+  ],
+  "button words": [
+   "Cancel",
+   "Delete",
+   "Hide",
+   "Report a wrong price",
+   "Save alert",
+   "See item info",
+   "Sell",
+   "Send",
+   "Show all",
+   "Show every copy",
+   "Show every size",
+   "🔔 Stat alert"
+  ]
+ },
+ "assets/equip-view.js": {
+  "listens for": [
+   "change"
+  ],
+  "button words": [
+   "Clear",
+   "Jump to Where to buy",
+   "Show",
+   "Show all values"
+  ]
+ },
+ "assets/quickcard.js": {
+  "saved": [
+   "fm-world"
+  ],
+  "place links": [
+   "item="
+  ],
+  "reads and sends": [
+   "\"/c/"
+  ],
+  "listens for": [
+   "DOMContentLoaded",
+   "cancel",
+   "click",
+   "message",
+   "pointercancel",
+   "pointerdown",
+   "pointermove",
+   "pointerout",
+   "pointerover",
+   "pointerup",
+   "popstate"
+  ]
+ },
+ "assets/questreport.js": {
+  "saved": [
+   "fm-tok"
+  ],
+  "listens for": [
+   "click"
+  ],
+  "button words": [
+   "Cancel",
+   "Remove",
+   "Report what this quest gave you",
+   "Send report"
+  ]
+ },
+ "assets/sitesearch.js": {
+  "keys": [
+   "ArrowDown",
+   "ArrowUp",
+   "Enter"
+  ],
+  "reads and sends": [
+   "\"/data/sitesearch.json"
+  ],
+  "listens for": [
+   "click",
+   "close",
+   "input",
+   "keydown",
+   "mouseenter",
+   "submit"
+  ]
+ },
+ "assets/hit.js": {
+  "saved": [
+   "fm-first"
+  ],
+  "listens for": [
+   "pagehide",
+   "prerenderingchange",
+   "visibilitychange"
+  ]
+ },
+ "assets/fmprice.js": {
+  "reads and sends": [
+   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json"
+  ]
+ },
+ "assets/mapnav.js": {
+  "saved": [
+   "fm-map-from"
+  ],
+  "keys": [
+   " ",
+   "Backspace",
+   "Enter",
+   "Escape"
+  ],
+  "reads and sends": [
+   "\"/data/sitesearch.json"
+  ],
+  "listens for": [
+   "click",
+   "input",
+   "keydown"
+  ],
+  "button words": [
+   "End",
+   "Open as a mini window"
+  ]
+ },
+ "assets/pagetabs.js": {
+  "listens for": [
+   "click"
+  ]
+ },
+ "assets/navback.js": {
+  "listens for": [
+   "click",
+   "scroll"
+  ]
+ },
+ "assets/scrollback.js": {
+  "listens for": [
+   "load",
+   "pagehide",
+   "pageshow",
+   "visibilitychange"
+  ]
+ }
+}
