@@ -3580,25 +3580,56 @@
     if (b.known && /^(HP|MP|ACC|AVOID|SPEED|JUMP|CRIT|CRITDMG)$/.test(k)) return 0;               // our item data now has every line: none is none
     return null;
   }
-  function statChip(name, x, xj) {
+  function statChip(name, x, xj, skip) {
     if (!x) return null;
     if (x._tip && x.SUCCESS == null) {
-      var gg = rollShown(name, { x: x }), cs = totalsChip(name, x, gg);
-      cs.title = "From the tooltip: " + Object.keys(x._tip).map(function (k) { return k + " " + x[k] + (x._tip[k] ? " (" + x[k + "_b"] + (x._tip[k] > 0 ? " +" : " ") + x._tip[k] + ")" : ""); }).join(", ");
-      return slotTag(cs, name, x);
+      var gg = rollShown(name, { x: x }), cs = totalsChip(name, x, gg, skip);
+      cs.title = "From the tooltip: " + Object.keys(x._tip).map(function (k) { var bk = baseRef(name, k), d = bk != null && x[k] != null ? x[k] - bk : 0; return k + " " + x[k] + (d ? " (" + (d > 0 ? "+" : "\u2212") + Math.abs(d) + ")" : ""); }).join(", ");
+      slotTag(cs, name, x); return cs.textContent ? cs : null;
     }
     var k = keyStat(name, x, xj), g = rollShown(name, { x: x, xj: xj }), s = el("span", "xs");
+    // owner rule (Dec 22 2026): the stat and its difference from the item's base, never a roll grade ("avg") or the
+    // drop's own roll apart from its scrolls
+    var sk = k && x[k] != null ? k : x.ATT != null ? "ATT" : x.MATT != null ? "MATT" : null;
+    if (sk && sk === skip) { slotTag(s, name, x); return s.textContent ? s : null; }
     if (k && x[k] != null) s.textContent = (k === "SUCCESS" ? x[k] + "%" : (GAMENAME[k] && k !== "WDEF" && k !== "MDEF" ? GAMENAME[k] : k) + " " + x[k]);
-    else if (x.ATT != null || x.MATT != null) s.textContent = x.ATT != null ? "ATT " + x.ATT : "MATT " + x.MATT;
-    else if (g != null) s.textContent = "Roll";
+    else if (sk) s.textContent = sk + " " + x[sk];
     else if (x.clean) s.textContent = "Clean";
-    else return null;
-    if (g != null && k !== "SUCCESS") s.appendChild(el("em", g > 0 ? "up" : g < 0 ? "down" : "", g === 0 ? "avg" : (g > 0 ? "+" : "") + g));
-    return slotTag(s, name, x);
+    else if (g == null) return null;
+    if (sk && sk !== "SUCCESS") { var tn = diffTone(name, sk, x[sk], slotsUsed(name, { x: x })); if (tn) s.appendChild(diffEm(tn)); }
+    slotTag(s, name, x);
+    return s.textContent ? s : null;
   }
   // a read copy's totals in plain text, so a glance is enough: weapons their attack, gloves attack then crit, other
   // equips each main stat they have, then what buyers pay for on that slot. The gap from the item's base is coloured.
   var TOTLAB = { ATT: "ATT", MATT: "MATT", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", CRIT: "Crit Rate", CRITDMG: "Crit Damage", ACC: "ACC", AVOID: "AVOID", SPEED: "Speed", JUMP: "Jump", HP: "HP", MP: "MP", WDEF: "WDEF", MDEF: "MDEF" };
+  // a stat's base for the difference shown beside it (owner rule, Dec 22 2026: value and difference from base, nothing
+  // else): the shared equipment reference when it has loaded, where a stat missing from a verified base is a real 0;
+  // the board's own item data until then; null when neither knows it
+  var BREF_ASKED = false;
+  function baseRef(name, k) {
+    // the previous card (shared links, ?equip=cur) doesn't load the new one: fetch the reference once, then draw again
+    if (!window.FMEQB && !BREF_ASKED) {
+      BREF_ASKED = true;
+      b1Load().then(function (B) { return B && B.ref ? B.ref() : null; }).then(function () { try { if (state.sel) renderItem(); } catch (er) {} }, function () {});
+    }
+    var e = null; try { e = window.FMEQB && window.FMEQB.baseNow ? window.FMEQB.baseNow(name) : null; } catch (er) {}
+    if (e && e.known) return e.base[k] != null ? e.base[k] : 0;
+    var b = fullBase(name).s; return b[k] != null ? b[k] : null;
+  }
+  // the difference's colour, as on the new card: red under base; green over base only on a clean copy (its own roll);
+  // blue on a scrolled copy only when scrolls must have added it (above the item's natural spread, or a stat the item
+  // has none of); plain when a scrolled copy's gain could be either
+  function diffTone(name, k, v, su) {
+    var bk = baseRef(name, k); if (bk == null || v == null) return null;
+    var d = v - bk; if (!d) return null;
+    if (d < 0) return { d: d, c: "down" };
+    if (su === 0) return { d: d, c: "up" };
+    var e = null; try { e = window.FMEQB && window.FMEQB.baseNow ? window.FMEQB.baseNow(name) : null; } catch (er) {}
+    var band = e && e.known ? (e.rolls && e.rolls[k] ? e.rolls[k].band || 0 : e.base[k] == null ? 0 : null) : null;
+    return { d: d, c: su != null && band != null && v > bk + band ? "scr" : "" };
+  }
+  function diffEm(t) { return el("em", t.c, " (" + (t.d > 0 ? "+" : "\u2212") + Math.abs(t.d) + ")"); }
   function totalKeys(name, x) {
     var wep = isWeapon(name), mag = /^(Wand|Staff)$/.test(subKind(name)), vs = valSet(name), ks = [];
     var add = function (k) { if (ks.indexOf(k) < 0 && x[k] != null && (x[k] !== 0 || k === "ATT" || k === "MATT")) ks.push(k); };
@@ -3611,15 +3642,14 @@
     if (subKind(name) === "Shield") { add("WDEF"); }
     return ks;
   }
-  function totalsChip(name, x, gg) {
-    var cs = el("span", "xs tot " + (gg > 0 ? "upx" : gg < 0 ? "downx" : "")), b = fullBase(name).s, ks = totalKeys(name, x);
-    if (!ks.length) { cs.textContent = "average roll"; return cs; }
+  function totalsChip(name, x, gg, skip) {
+    var cs = el("span", "xs tot"), ks = totalKeys(name, x).filter(function (k) { return k !== skip; });   // coloured by each stat's difference, not by the drop's roll
+    if (!ks.length) return cs;   // no grade words ("average roll"): the slots that are left still show
     ks.forEach(function (k, n) {
       if (n) cs.appendChild(document.createTextNode(" · "));
       var v = x[k] != null ? x[k] : 0;
       cs.appendChild(document.createTextNode(v + " " + TOTLAB[k]));
-      var d = b[k] != null ? v - b[k] : (x._tip && x._tip[k]) || 0;
-      if (d) cs.appendChild(el("em", d > 0 ? "up" : "down", (d > 0 ? "+" : "−") + Math.abs(d)));
+      var tn = diffTone(name, k, v, slotsUsed(name, { x: x })); if (tn) cs.appendChild(diffEm(tn));
     });
     return cs;
   }
@@ -3629,8 +3659,10 @@
     var su = slotsUsed(name, { x: x }), b = fullBase(name).s.SLOTS;
     if (su == null || !b) return s;
     var up = scrollsPassed(name, { x: x });
-    var t = el("em", "slot" + (su === 0 ? " clean" : ""), su === 0 ? "clean, " + b + " slots" : su + "/" + b + " used" + (up != null ? ", " + up + " passed" : ""));
-    t.title = su === 0 ? "No scrolls used: all " + b + " upgrade slots left" : su + " of " + b + " upgrade slots used (passed or failed scrolls), " + x.SLOTS + " left";
+    // owner rule (Dec 22 2026): slots left in words, never "1/5 used" or how many scrolls passed
+    var left = b - su, words = (left === 1 ? "1 slot" : left > 0 ? left + " slots" : "no slots") + " left";
+    var t = el("em", "slot" + (su === 0 ? " clean" : ""), su === 0 ? "clean, " + words : words);
+    t.title = left + " of " + b + " upgrade slots left";
     s.appendChild(t); return s;
   }
   // The game's tooltip shows a stat that rolled off its base as "Critical Rate: +2 (1 +1)": base 1, one above.
@@ -4970,8 +5002,11 @@
       var k = t[0], v = read && x[k] != null ? x[k] : b[k]; if (v == null || (!(read && x[k] != null) && !v)) return;
       var line = el("div", "gt-l"); line.appendChild(document.createTextNode(t[1] + ": +" + v)); any = true;
       if (read && x[k] == null) { line.className += " gt-dim"; line.appendChild(el("span", "gt-dim", " (base, not read)")); }
-      var bv = read && x[k] != null ? (x[k + "_b"] != null ? x[k + "_b"] : b[k] != null ? b[k] : null) : null;
-      if (bv != null && bv !== v) { var d = v - bv; line.appendChild(el("span", d > 0 ? "gt-up" : "gt-dn", " (" + bv + (d > 0 ? " +" : " −") + Math.abs(d) + ")")); }
+      var bv = read && x[k] != null ? (x[k + "_b"] != null ? x[k + "_b"] : baseRef(name, k)) : null;
+      // owner rule (Dec 22 2026): a stat reads as its value and its difference from the base, "+132 (+2)"
+      var t2 = bv != null && bv !== v ? diffTone(name, k, v, slotsUsed(name, l)) : null;
+      var tn = bv != null && bv !== v ? { d: v - bv, c: t2 && (t2.d > 0) === (v > bv) ? t2.c : v < bv ? "down" : "" } : null;
+      if (tn) line.appendChild(el("span", { up: "gt-up", down: "gt-dn", scr: "gt-scr" }[tn.c] || "", " (" + (tn.d > 0 ? "+" : "\u2212") + Math.abs(tn.d) + ")"));
       box.appendChild(line);
     });
     if (b.KB) { box.appendChild(el("div", "gt-l", "Knockback Chance: " + b.KB + "%")); any = true; }
@@ -4998,12 +5033,9 @@
       var w = l.chat ? (l.mg ? megaWord(l) + (l.c ? " from CH " + l.c : "") : "trade chat") : where(l); f.appendChild(el("div", null, (w ? w + " · " : "") + (l.so ? "sold " : "seen ") + ago(pubT(l)) + (l.stream ? " · on " + l.who + "'s stream" : "")));
       var spl = read ? scrollSplit(name, l) : null;
       // passed is null when no read stat could be explained at all (Blue Moon, Dec 20 2026: a script error on hover)
-      if (spl && spl.ok && spl.su > 0 && spl.passed) {
-        var pw = spl.passed[0] === spl.passed[1] ? spl.passed[0] + " passed, " + (spl.su - spl.passed[0]) + " failed" : spl.passed[0] + " to " + spl.passed[1] + " passed";
-        var gw = []; Object.keys(spl.gain).forEach(function (k) { var g0 = spl.gain[k]; if (g0[1]) gw.push((g0[0] === g0[1] ? "+" + g0[0] : "+" + g0[0] + " to +" + g0[1]) + " " + (STATWORD[k] || k)); });
-        f.appendChild(el("div", "gt-dim", "Scrolls: " + pw + (gw.length ? ", adding " + gw.join(", ") : "") + ". " + (naturalWords(name, spl, true) ? naturalWords(name, spl, true).replace(/^n/, "N") + " (the drop's own roll)." : "The stats buyers pay for are at the item's base apart from that.")));
-      }
-      else if (spl && !spl.ok) f.appendChild(el("div", "gt-dn", "These stats don't add up for any mix of scrolls, so the read is kept out of roll prices."));
+      // owner rule (Dec 22 2026): no natural roll / scroll breakdown anywhere visitors see it, so the popup no longer
+      // says how many scrolls passed or which part of a stat is the drop's own roll; the split still prices copies
+      if (spl && !spl.ok) f.appendChild(el("div", "gt-dn", "These stats don't add up for any mix of scrolls, so the read is kept out of roll prices."));
       f.appendChild(el("div", "gt-dim", read ? "Stats read from this copy's popup in game" : "Not hovered in game yet: these are the item's base stats"));
       box.appendChild(f);
     }
@@ -5568,15 +5600,17 @@
     tipAttach(li, x, i.item);   // hover (or tap) for the item as the game shows it
     // Cycle 6 (A+B view): the copy's own exact key stat ("11 ATT"), never a merged grade's box; "ATT not read" when
     // the read is incomplete (finding D: never 0)
-    if (EQNEW && i.equip) { var eks = keyStat(i.item, x.x, x.xj) || keyStat(i.item, null, ""); if (eks && eks !== "SUCCESS") { var ev = statTotal(i.item, x, eks), en = STATABBR[eks] || eks, et = ev != null ? ev + " " + en : x.x ? en + " not read" : ""; if (et) { var eb = el("span", "lgt pbtag", et); eb.title = ev != null ? "This copy's own " + (GAMENAME[eks] || en) + ". Its row in the equipment table is priced from copies with the same value only." : "This copy's " + (GAMENAME[eks] || en) + " line wasn't read. Hover it in game to check."; nb.appendChild(eb); } } }
+    if (EQNEW && i.equip) { var eks = keyStat(i.item, x.x, x.xj) || keyStat(i.item, null, ""); if (eks && eks !== "SUCCESS") { var ev = statTotal(i.item, x, eks), en = STATABBR[eks] || eks, et = ev != null ? ev + " " + en : x.x ? en + " not read" : ""; if (et) { var eb = el("span", "lgt pbtag", et); if (ev != null) { var etn = diffTone(i.item, eks, ev, x.x ? slotsUsed(i.item, { x: x.x }) : null); if (etn) eb.appendChild(diffEm(etn)); } eb.title = ev != null ? "This copy's own " + (GAMENAME[eks] || en) + ". Its row in the equipment table is priced from copies with the same value only." : "This copy's " + (GAMENAME[eks] || en) + " line wasn't read. Hover it in game to check."; nb.appendChild(eb); } } }
     else if (LD) { var bx = statModel(i, LD).of.get(x), psel = statSel(i); if (psel && psel.tag && psel.set.has(x)) bx = psel.tag + (psel.low && psel.low.has(x) ? " · price looks wrong" : ""); if (bx) { var bt = el("span", "lgt pbtag", bx); bt.title = "Its box in Price by stat"; nb.appendChild(bt); } }
-    if (x.x) { var chip = statChip(i.item, x.x, x.xj); if (chip) nb.appendChild(chip); li.classList.add("hasx"); var ksx = keyStat(i.item, x.x, x.xj); if (ksx && x.x[ksx] != null) li.dataset.sv = String(x.x[ksx]); }
+    // each stat once (Dec 22 2026): the copy's own value tag ("3 ATT (+3)") says the key stat, so the chip beside it
+    // leaves it out and keeps the rest (other stats, slots left)
+    if (x.x) { var chip = statChip(i.item, x.x, x.xj, eb && ev != null ? eks : null); if (chip) nb.appendChild(chip); li.classList.add("hasx"); var ksx = keyStat(i.item, x.x, x.xj); if (ksx && x.x[ksx] != null) li.dataset.sv = String(x.x[ksx]); }
     var rr = i.rolls && i.rolls.filter(function (r) { return r.l === x; })[0]; if (rr) li.dataset.g = String(rr.g);
     else if (i.equip && !(x.x && x.x._tip) && !x.pricey && !(x.x && statChip(i.item, x.x, x.xj))) nb.appendChild(el("span", "tg unread", "stats not read"));
     else if (x.unreadHi) { var uh = el("span", "tg unread", "stats not read, check before buying"); uh.title = "Priced above most copies whose stats were read, and nobody read this one's. It could be a good scroll job or a wrong price. It's left out of the price until it's read."; nb.appendChild(uh); }
     // read, but not the stat that prices it (crit on gloves and earrings, attack on weapons): left out of Price by stat
     else if (LD && x.x && missKey(i, LD, x.x)) nb.appendChild(el("span", "tg unread", "stats not read"));
-    else if (x.pricey) { var pt = el("span", "tg roll", "scrolled? hover it"); pt.title = "Far above the usual price for this item. Could be a good roll or a scroll job, or a spot holder. Hover it in game to read its stats."; nb.appendChild(pt); }
+    else if (x.pricey && !chip) { var pt = el("span", "tg roll", "scrolled? hover it"); pt.title = "Far above the usual price for this item. Could be a good roll or a scroll job, or a spot holder. Hover it in game to read its stats."; nb.appendChild(pt); }
     return li;
   }
   // a fold under the listings: a full-width button with a short summary; open or closed is remembered in this browser
@@ -7914,7 +7948,7 @@
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "8eca7e07", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "ae9d9efe", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {

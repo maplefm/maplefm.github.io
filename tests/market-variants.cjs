@@ -98,7 +98,9 @@ const card = async (p, name) => {
   ok("the other world: the card's Cheapest now is that world's board pick", agree(zen), "card " + zen.cheap + ", board " + zen.bestL);
   ok("multiple: where to buy lists lowest price first among what is still up", M.prices.length >= 5 && M.prices.every((u, i) => i === 0 || u >= M.prices[i - 1]) || /Last seen/.test(M.txt), M.prices.join());
   ok("multiple: a roll over base and a roll under base are marked against base 28", /WDEF 30\s*\|?\s*\+2|30 Weapon Defense/.test(M.txt.replace(/\n+/g, " | ")) && /26 Weapon Defense/.test(M.txt));
-  ok("multiple: the scrolled copy is not called clean", /FxD[\s\S]{0,80}2\/7 used, 2 passed/.test(M.txt) && !/FxD[\s\S]{0,80}clean, 7 slots[\s\S]{0,40}FxD/.test(M.txt), (M.txt.match(/FxD[\s\S]{0,90}/) || [""])[0].replace(/\n+/g, " | "));
+  // owner rule (Dec 22 2026): slots left in words; never "2/7 used", how many scrolls passed, or a roll grade
+  ok("multiple: no scroll breakdown or roll grade on the rows", !/\d\/\d+ used|\d+ passed|none passed|\bavg\b|average roll/i.test(M.txt), (M.txt.match(/[^\n]{0,40}(used|passed|avg)[^\n]{0,20}/i) || [""])[0]);
+  ok("multiple: the scrolled copy is not called clean", /FxD[\s\S]{0,80}5 slots left/.test(M.txt) && !/FxD[\s\S]{0,80}clean, 7 slots[\s\S]{0,40}FxD/.test(M.txt), (M.txt.match(/FxD[\s\S]{0,90}/) || [""])[0].replace(/\n+/g, " | "));
   ok("multiple: typical sits inside the range of what is listed", M.typ >= 120000 && M.typ <= 900000 && M.lo <= M.typ && M.typ <= M.hi, [M.lo, M.typ, M.hi].join());
   // large
   ok("large: 300 listings are all counted and all offered", L.asks === 300 && L.buy === 300 && L.where === "300" && /300 listings/.test(L.txt), L.asks + "/" + L.buy + "/" + L.where);

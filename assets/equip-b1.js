@@ -368,7 +368,16 @@
   }
 
   window.FMEQB = window.EQB = {
-    current: function () { return ST && ST.m; },   // for tests: what was kept back for review (held) is checked here
+    current: function () { return ST && ST.m; },
+    // the item's base from the shared reference, for the board's own chips and popup (Dec 22 2026): null until the
+    // reference has loaded (asking starts the load); known is false when the base isn't verified, so a stat missing
+    // from a verified base is a real 0 and a stat missing from an unverified one stays unknown
+    ref: function () { return load(); },   // resolves once the shared reference has loaded
+    baseNow: function (name) {
+      if (!REF) { load().catch(function () {}); return null; }
+      var it = REF.byName[name]; if (!it) return { known: false, base: {} };
+      return { known: it.base_status === "VERIFIED" || it.base_status === "VERIFIED_CLIENT_ONLY", base: it.base || {}, rolls: it.rolls || {} };
+    },   // for tests: what was kept back for review (held) is checked here
     render: function (name, opt) {
       opt = Object.assign({ view: "desktop", sort: "B1" }, opt || {});
       return load().then(function () {
