@@ -10,6 +10,8 @@ as one file of the release "account-backups". Neither GitHub nor this job can op
 Release files, not files in git: they can be thinned out (git keeps everything for good) and don't make the archive bigger.
 Kept: every one for 31 days, then one of each week for 26 weeks (its first complete one, if any), never fewer than 8. Nothing is thinned out unless a
 complete backup has just been stored and read back. How to use one: worker-backup/RECOVERY.md, part F.
+Every day the newest stored one and the 6 not read for longest are read again. One that is damaged or gone is fetched from
+Cloudflare again while it still lies there. The release's text lists what must be there, so a file that disappears is noticed.
 
 Does nothing until ACCOUNTS_OUTSIDE_ON is "1". The job's log is public: it gets times, sizes and states, no names, no counts."""
 import hashlib, io, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request, zipfile
@@ -17,19 +19,23 @@ import calendar
 
 STORE = "https://api.maplefm.gg"
 REPO = "https://api.github.com/repos/maplefm/clubfm-archive"
-PAUSE = 5
+PAUSE, CHECK_S = 5, 40
 if os.environ.get("OUTSIDE_TEST_PORT", "").isdigit():       # the rehearsal: made-up servers on this computer, nowhere else
     STORE = REPO = "http://127.0.0.1:" + os.environ["OUTSIDE_TEST_PORT"]
-    PAUSE = 0.02
+    PAUSE, CHECK_S = 0.02, 3
 TAG, V1, ST = "account-backups", "accounts-backup/v1/", "accounts-backup/status/"
 ID, PART = r"\d{8}T\d{6}Z-[0-9a-f]{8}", re.compile(r"part-\d{4}\Z")
 DAY = 86400
-SEEN = "read back and compared"
-LATE_H = 50                     # one a day; two missed in a row are reported
+SEEN = "read back and compared"  # then the day, the size and the sha256: "read back and compared 2026-12-22 903524 ab12..."
+LABEL = re.compile(SEEN + r" (\d{4}-\d\d-\d\d) (\d+) ([0-9a-f]{64})")
+LATE_H = 62                     # one a day, up to 7 hours late, of a backup up to 6 hours old: one missed day is quiet, two never
+AGAIN, UNREAD_DAYS, LOST_DAYS = 6, 21, 3
+PATIENCE, UNTIL = 120, [None]   # seconds for one answer; the check has a time by which it ends (a hanging GitHub must not take the watchdog along)
 MOST = 200 * 1024 * 1024        # a backup is about 1 MB: something this big is not one
 
 
 class Stop(Exception): pass
+class Busy(Stop): pass          # no answer: says nothing about the copies
 
 
 class Stay(urllib.request.HTTPRedirectHandler):             # a key must not follow a redirect to another host
@@ -46,8 +52,10 @@ def web(method, url, token=None, body=None, kind=None, accept=None, tries=3, sle
     if kind: h["Content-Type"] = kind
     if accept: h["Accept"] = accept
     for i in range(tries if method == "GET" else 1):
+        left = UNTIL[0] - time.time() if UNTIL[0] else PATIENCE
+        if left < 1: break
         try:
-            with OPEN.open(urllib.request.Request(url, data=body, headers=h, method=method), timeout=120) as r:
+            with OPEN.open(urllib.request.Request(url, data=body, headers=h, method=method), timeout=min(left, PATIENCE)) as r:
                 b = r.read(MOST + 1)
                 if len(b) > MOST: raise Stop("an answer was far too big")
                 return r.status, b, r.headers
@@ -111,8 +119,18 @@ def asset_name(cid, state): return cid + "." + state + ".zip"
 
 
 def stored(assets):
-    """{backup id: file} of what is there whole. Only a file that was read back and compared carries the label SEEN."""
-    return {a["name"][:25]: a for a in assets if re.fullmatch(ID + r"\.(ok|incomplete|review)\.zip", a.get("name", "")) and a.get("state") == "uploaded" and a.get("size") and a.get("label") == SEEN}
+    """{backup id: file} of what is there whole. Only a file that was read back and compared carries the label, with its size
+    and sha256 at that time. GitHub's own size and fingerprint must still be the same."""
+    out = {}
+    for a in assets:
+        m = LABEL.fullmatch(a.get("label") or "")
+        if not m or not re.fullmatch(ID + r"\.(ok|incomplete|review)\.zip", a.get("name", "")) or a.get("state") != "uploaded": continue
+        if a.get("size") != int(m.group(2)) or a.get("digest") not in (None, "sha256:" + m.group(3)): continue
+        out[a["name"][:25]] = a
+    return out
+
+
+def read_on(a): return LABEL.fullmatch(a["label"]).group(1)
 
 
 class Archive:
@@ -131,21 +149,35 @@ class Archive:
             st, r = self.ask("POST", "/releases", {"tag_name": TAG, "name": "Account backups", "make_latest": "false", "body": "Sealed copies of the accounts backup. Only the owner's recovery key opens them. How: worker-backup/RECOVERY.md in the site's repository, part F."})
             if st != 201: st, r = self.ask("GET", "/releases/tags/" + TAG)      # made, but the answer was lost
         if st == 404: return False
+        if st == 0: raise Busy("the private archive did not answer (status 0)")
         if st not in (200, 201) or not r: raise Stop("the private archive did not answer (status %d)" % st)
-        self.id, self.up = r["id"], r["upload_url"].split("{")[0]
+        self.id, self.up, self.body = r["id"], r["upload_url"].split("{")[0], r.get("body") or ""
         host = urllib.parse.urlsplit(self.up).netloc
         if host not in ("uploads.github.com", urllib.parse.urlsplit(REPO).netloc): raise Stop("the archive named an unknown upload address")
         return True
 
+    def index(self):
+        """What must be there, and what was lost lately, from the release's text. Nothing there yet: ([], {})."""
+        m = re.search(r"<!-- held (\{.*\}) -->", self.body)
+        try: j = json.loads(m.group(1)); return list(j["held"]), dict(j["lost"])
+        except (AttributeError, ValueError, KeyError, TypeError): return [], {}
+
+    def write_index(self, held, lost):
+        line = "<!-- held " + json.dumps({"held": sorted(held), "lost": lost}, sort_keys=True) + " -->"
+        body = re.sub(r"\s*<!-- held .* -->", "", self.body) + "\n\n" + line
+        if self.ask("PATCH", "/releases/%d" % self.id, {"body": body})[0] != 200: raise Stop("the list of stored copies could not be written")
+        self.body = body
+
     def private(self):
         st, repo = self.ask("GET", "")
+        if st == 0: raise Busy("the private archive did not answer (status 0)")
         if st != 200 or repo.get("private") is not True: raise Stop("the archive is not a private repository, or could not be read")
 
     def assets(self):
         out = []
         for page in range(1, 11):
             st, r = self.ask("GET", "/releases/%d/assets?per_page=100&page=%d" % (self.id, page))
-            if st != 200: raise Stop("the list of stored copies could not be read (status %d)" % st)
+            if st != 200: raise (Stop if st else Busy)("the list of stored copies could not be read (status %d)" % st)
             out += r
             if len(r) < 100: return out
         raise Stop("far too many stored copies")
@@ -159,7 +191,7 @@ class Archive:
 
     def put(self, name, blob):
         old = next((a for a in self.assets() if a["name"] == name), None)      # from an earlier try that ended half-way
-        if old and old.get("state") == "uploaded" and self.read(old) == blob: return self.seen(old)
+        if old and old.get("state") == "uploaded" and self.read(old) == blob: return self.seen(old, blob)
         if old: self.drop(old)
         web("POST", self.up + "?name=" + urllib.parse.quote(name), self.t, blob, "application/zip", "application/vnd.github+json", sleep=self.sleep)
         a = next((a for a in self.assets() if a["name"] == name and a.get("state") == "uploaded"), None)      # what is there counts, not the answer
@@ -168,10 +200,19 @@ class Archive:
         if back != blob:
             if back is not None: self.drop(a)
             raise Stop("the stored copy is not the same as what was sent" if back is not None else "the stored copy could not be read back")
-        self.seen(a)
+        self.seen(a, blob)
 
-    def seen(self, a):
-        if self.ask("PATCH", "/releases/assets/%d" % a["id"], {"name": a["name"], "label": SEEN})[0] != 200: raise Stop("the stored copy could not be marked as compared")
+    def seen(self, a, blob):
+        label = "%s %s %d %s" % (SEEN, time.strftime("%Y-%m-%d", time.gmtime()), len(blob), hashlib.sha256(blob).hexdigest())
+        if self.ask("PATCH", "/releases/assets/%d" % a["id"], {"name": a["name"], "label": label})[0] != 200: raise Stop("the stored copy could not be marked as compared")
+
+    def again(self, a):
+        """A stored copy, read once more. True: the same as when it was stored. False: not. None: no answer."""
+        b = self.read(a)
+        if b is None: return None
+        if hashlib.sha256(b).hexdigest() != LABEL.fullmatch(a["label"]).group(3):
+            self.ask("PATCH", "/releases/assets/%d" % a["id"], {"name": a["name"], "label": "DAMAGED"}); return False
+        self.seen(a, b); return True
 
 
 def too_old(have, now):
@@ -189,31 +230,50 @@ def too_old(have, now):
 
 
 def copy(names, get, arch, now, log=print):
-    arch.find(True); arch.private(); have, fresh_whole = stored(arch.assets()), False
+    arch.find(True); arch.private(); have, fresh_whole, bad = stored(arch.assets()), False, []
+    held, lost = arch.index(); lost = {i: t for i, t in lost.items() if now - t < LOST_DAYS * DAY and i not in have}
+    # read again: the newest, and those not read for longest
+    for i in list(dict.fromkeys(sorted(have)[-1:] + sorted(have, key=lambda i: (read_on(have[i]), i))[:AGAIN])):
+        same = arch.again(have[i])
+        if same is None: bad.append("a stored copy could not be read again")
+        if same is False: log("damaged since it was stored: " + i[:16]); have.pop(i)
     for cid in wanted(names):
         if cid in have: log("already stored: " + cid[:16]); continue
         state, files = fetch(cid, get); blob = pack(cid, files)
         arch.put(asset_name(cid, state), blob); log("stored and read back: %s, %s, %d KB" % (cid[:16], state, len(blob) // 1024))
         fresh_whole = fresh_whole or state == "ok"
-    if not fresh_whole: return
+    # damaged or gone since the last run: fetched again while Cloudflare still has it, five a run at most
+    have = stored(arch.assets()); gone = [i for i in held if i not in have]
+    for i in gone[:5]:
+        if V1 + i + "/manifest.json" in names:
+            state, files = fetch(i, get); arch.put(asset_name(i, state), pack(i, files)); log("brought back: " + i[:16])
+        else: lost[i] = int(now); log("lost, and no longer at Cloudflare: " + i[:16]); bad.append("a stored copy was lost")
     have = stored(arch.assets())
-    for i in too_old(have, now)[:5]:                               # at most 5 a run: a wrong clock can't empty the archive
+    out = too_old(have, now)[:5] if fresh_whole else []            # at most 5 a run: a wrong clock can't empty the archive
+    arch.write_index((set(have) | set(gone[5:])) - set(out), lost)  # before anything goes, so what is thinned out isn't missed
+    for i in out:
         if arch.drop(have[i]): log("thinned out: " + i[:16])
+    if bad: raise Stop(bad[0])
 
 
 def check(arch, now):
     if not arch.find(False): return False, "no account backup is stored outside Cloudflare"
-    have = stored(arch.assets()); whole = [i for i in have if have[i]["name"].endswith(".ok.zip")]
+    arch.private(); have = stored(arch.assets()); whole = [i for i in have if have[i]["name"].endswith(".ok.zip")]; held, lost = arch.index()
     if not have: return False, "no account backup is stored outside Cloudflare"
     if not whole: return False, "no complete account backup is stored outside Cloudflare"
-    h = (now - made(max(whole))) / 3600
+    if made(max(have)) > now + 3600: return False, "an account backup outside Cloudflare is dated in the future"
+    h, gone = (now - made(max(whole))) / 3600, sum(i not in have for i in held)
     if h > LATE_H: return False, "the newest complete account backup outside Cloudflare is %d hours old" % h
+    if gone: return False, "%d stored account backups outside Cloudflare are damaged or gone; the next daily run tries to bring them back" % gone
+    if any(now - t < LOST_DAYS * DAY for t in lost.values()): return False, "%d stored account backups outside Cloudflare were lost for good. The newest one is fine" % len(lost)
+    if now - min(calendar.timegm(time.strptime(read_on(a), "%Y-%m-%d")) for a in have.values()) > UNREAD_DAYS * DAY: return False, "stored account backups outside Cloudflare are no longer read again"
     return True, "newest account backup outside Cloudflare %d hours old" % h
 
 
 def main(a):
     if os.environ.get("ACCOUNTS_OUTSIDE_ON") != "1": print("the copy outside Cloudflare is not switched on"); return 0
-    arch = Archive(os.environ.get("ARCHIVE_TOKEN", ""))
+    arch, busy = Archive(os.environ.get("ARCHIVE_TOKEN", "")), False
+    if a[:1] == ["check"]: UNTIL[0] = time.time() + CHECK_S
     try:
         if a[:1] == ["copy"]:
             key = os.environ.get("INBOX_PULL_KEY", "")
@@ -227,9 +287,9 @@ def main(a):
             narrow(names, lambda k: web("GET", STORE + "/store/" + urllib.parse.quote(k, safe=""), key)[0])
             copy(names, get, arch, time.time()); return 0
         ok, detail = check(arch, time.time())
-    except Stop as e: ok, detail = False, str(e)
+    except Stop as e: ok, detail, busy = False, str(e), isinstance(e, Busy)
     except Exception as e: ok, detail = False, "the copy outside Cloudflare could not be looked at (%s)" % type(e).__name__      # never the error's words
-    if a[:1] == ["check"]: json.dump({"ok": ok, "detail": detail, "at": int(time.time())}, open(a[1], "w"))
+    if a[:1] == ["check"]: json.dump({"ok": ok, "detail": detail, "busy": busy, "at": int(time.time())}, open(a[1], "w"))
     print(("ok: " if ok else "PROBLEM: ") + detail); return 0 if ok or a[:1] == ["check"] else 1
 
 
