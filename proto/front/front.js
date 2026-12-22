@@ -13,7 +13,7 @@
     if (n >= 1e4) return f(n / 1e3, n >= 99.95e3 ? 0 : 1) + "K"; return n >= 10 ? Math.round(n).toLocaleString("en-US") : f(n, 2);
   }
   function money(n, c) { return el("span", "num mz" + (c ? " " + c : ""), meso(n)); }
-  function ago(t) { var m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; }
+  function ago(t) { var m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 1 ? "just now" : m < 60 ? m + "\u00a0min\u00a0ago" : m < 1440 ? Math.round(m / 60) + "\u00a0h\u00a0ago" : Math.round(m / 1440) + "\u00a0d\u00a0ago"; }
   var TIER = { Lesser: "100%", Intermediate: "60%", Greater: "10%", Chaos: "Chaos", Superior: "Superior" };
   function split(n) { var m = /^(.*Scroll): (\w+)$/.exec(n); return m && TIER[m[2]] ? [m[1], TIER[m[2]]] : [n, ""]; }
   function full(n) { var s = split(n); return s[1] ? s[0] + " " + s[1] : n; }
@@ -21,7 +21,7 @@
   function icon(n, s) { var b = el("span", "fi"), i = new Image(); i.alt = ""; var set = function () { var id = IDS[n.toLowerCase()]; if (id) i.src = "/i/" + id + ".png"; }; var tries = 0; i.onerror = function () { if (!tries++ && IDS[n.toLowerCase()]) i.src = "https://maplestory.io/api/MCW/1/item/" + IDS[n.toLowerCase()] + "/icon"; else i.remove(); }; if (waiting) waiting.push(set); else set(); if (s === 2) b.classList.add("big"); b.appendChild(i); return b; }
   function name(n) { var s = split(n), b = el("span", "fn"); b.appendChild(document.createTextNode(s[0])); if (s[1]) b.appendChild(el("span", "ft", s[1])); return b; }
   function chg(v) { if (v === -9) v = null; var up = v > 0, e = el("span", "fc " + (v == null || Math.abs(v) < .005 ? "flat" : up ? "up" : "down")); e.textContent = v == null ? "–" : Math.abs(v) < .005 ? "0%" : (up ? "▲ " : "▼ ") + Math.abs(Math.round(v * 100)) + "%"; return e; }
-  function place(l) { return (l.c ? "Ch " + l.c : "") + (l.r ? (l.c ? " · " : "") + String(l.r).replace(/^FM/, "FM ") : ""); }
+  function place(l) { return ((l.c ? "Ch " + l.c : "") + (l.r ? (l.c ? " · " : "") + String(l.r).replace(/^FM/, "FM ") : "")).replace(/ /g, "\u00a0"); }
   function who(l) { return (l.stream && l.ns) || l.nu ? "name not read" : l.s; }
   function count() { var e = document.querySelector("#chips .all em"), q = document.getElementById("q"), n = e ? +e.textContent : D().list.length; if (!COUNT || !(q && q.value.trim())) COUNT = n; return COUNT; }
   var COUNT = 0;
@@ -29,6 +29,9 @@
   function allKinds() { var a = document.querySelector("#chips .cchip.all"); if (a && a.getAttribute("aria-pressed") !== "true") a.click(); }
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest('[data-nb="deals"], #tab-deals')) allKinds(); }, true);
   function D() { return window.fmD && fmD(); }
+  // the site shows typical prices first and the shops a moment later: whole() is true once the shops are in too
+  function whole() { return !!(D() && D().snap); }
+  function wait(n) { var w = el("div", "fr-wait"); w.setAttribute("aria-hidden", "true"); while (n--) w.appendChild(el("i")); return w; }
   function openItem(n) { var h = "#item=" + encodeURIComponent(n); if (location.hash === h) window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = h; }
   function act(e, f, label) { e.addEventListener("click", f); if (label) e.setAttribute("aria-label", label); return e; }
   function rowKeys(e, f) { e.tabIndex = 0; e.addEventListener("click", f); e.addEventListener("keydown", function (k) { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); f(k); } }); }
@@ -102,12 +105,14 @@
     e.preventDefault(); e.stopImmediatePropagation(); clearInterval(wantEnter); wantEnter = setInterval(function () { if (!D() || !D().list || !D().list.length) return; clearInterval(wantEnter); q.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); }, 60);
   }, true);
   // one way to write a scroll: "Gloves Attack Scroll" with its rate beside it, Chaos too
-  function chaos() { [].forEach.call(document.querySelectorAll("#rows .nm b"), function (b) { var m = /^(.*Scroll): (Chaos|Superior)$/.exec(b.textContent); if (m) { b.textContent = m[1]; b.parentNode.appendChild(el("span", "tg tier", m[2])); } }); } new MutationObserver(chaos).observe($("rows"), { childList: true });
+  function chaos() { [].forEach.call(document.querySelectorAll("#rows .nm b"), function (b) { var m = /^(.*Scroll): (Chaos|Superior)$/.exec(b.textContent); if (m) { b.textContent = m[1]; b.parentNode.appendChild(el("span", "tg tier", m[2])); } });
+    // the site's one-word tag for a price that no sale backs up, said in words
+    [].forEach.call(document.querySelectorAll("#rows .tg.ask"), function (t) { if (t.textContent.trim() === "Ask") { t.textContent = "asking price"; t.title = "No sale seen yet. This is what sellers ask."; } }); } new MutationObserver(chaos).observe($("rows"), { childList: true });
   // best deals: the site's Best Deals rule (15% or more under typical, enough data), only those seen in the last 2 hours
   function deals() {
-    var out = []; D().list.forEach(function (i) {
+    if (!whole()) return []; var out = []; D().list.forEach(function (i) {
       if (i.n < 5 || !(i.deal >= .15) || i.kind === "ask") return;
-      if (i.equip) { var r = i.rd && i.rd[0]; if (r && r.l && r.p && r.typ && r.g != null) out.push({ item: i.item, p: r.p, typ: r.typ, l: r.l, eq: true }); }
+      if (i.equip) { var r = i.rd && i.rd[0]; if (r && r.l && r.p && r.typ && r.g != null) out.push({ item: i.item, p: r.p, typ: r.typ, l: r.l, eq: true, k: r.k, g: r.g }); }
       else if (i.bestL && i.typ - i.best >= 100) out.push({ item: i.item, p: i.best, typ: i.typ, l: i.bestL });
     }); out.forEach(function (d) { d.q = d.l.q > 1 ? d.l.q : 1; d.off = 1 - d.p / d.typ; d.gain = (d.typ * .95 - d.p) * d.q; }); return out.filter(function (d) { return d.gain > 0 && Date.now() - d.l.t <= 2 * H; }).sort(function (a, b) { return b.gain - a.gain; });
   }
@@ -121,16 +126,38 @@
     if (ckOn) return; var B = window.FMEQB, need = L.filter(function (d) { return d.eq && CK[ckey(d)] === undefined; }).slice(0, 24); if (!need.length) return; ckOn = 1;
     if (!B) { setTimeout(function () { ckOn = 0; check(L); }, 500); return; }
     Promise.all(need.map(function (d) { return B.model(d.item).then(function (m) {
-      var c = m.copies.filter(function (x) { return x.kind === "ask" && !x.fake && x.u === d.p && String(x.ch) === String(d.l.c) && String(x.room).replace(/\D/g, "") === String(d.l.r).replace(/\D/g, ""); })[0], v = c && c.read && c.read.value != null ? window.EquipRoll.display(c.read) : null;
-      CK[ckey(d)] = v && !v.withheld && c.left != null ? (c.P === "MATT" ? "M.ATT" : c.P) + " " + v.value + (v.base_known && v.vs_base != null && v.vs_base !== "0" ? " (" + v.vs_base + ")" : "") + ", " + c.left + (c.left === 1 ? " slot" : " slots") + " left" : ""; }, function () { CK[ckey(d)] = ""; }); })).then(function () { ckOn = 0; CB.forEach(function (f) { f(); }); });
+      var ask = m.copies.filter(function (x) { return x.kind === "ask" && !x.fake && x.read && x.read.value != null; }), num = function (x) { return String(x).replace(/\D/g, ""); };
+      var c = ask.filter(function (x) { return x.u === d.p && String(x.ch) === String(d.l.c) && num(x.room) === num(d.l.r); })[0]; CK[ckey(d)] = "";
+      // the usual price is that of a never scrolled copy, so only a never scrolled one can be under it
+      if (!c || c.cond !== "clean" || c.left == null) return;
+      var S = Object.keys(c.sec), val = function (x, k) { return x.sec[k] && x.sec[k].value != null ? x.sec[k].value : null; };
+      // the stat the usual price was worked out for has to be one the card shows
+      if (d.g && d.k !== c.P && S.indexOf(d.k) < 0) return;
+      // not the best when a copy at least as good is listed for less or the same
+      if (ask.some(function (x) { return x !== c && x.P === c.P && x.u < c.u && x.left != null && x.left >= c.left && x.read.value >= c.read.value && S.every(function (k) { return val(x, k) != null && val(x, k) >= val(c, k); }); })) return;
+      var say = function (k, rd) { var v = window.EquipRoll.display(rd); return !v || v.withheld ? null : { t: (k === "MATT" ? "M.ATT" : k === "CRIT" ? "Crit" : k) + " " + v.value + (v.base_known && v.vs_base != null && v.vs_base !== "0" ? " (" + v.vs_base + ")" : ""), off: v.base_known && v.vs_base !== "0" }; };
+      var a = say(c.P, c.read); if (!a) return; var more = S.map(function (k) { return say(k, c.sec[k]); }).filter(function (x) { return x && x.off; }).map(function (x) { return x.t; });
+      CK[ckey(d)] = [a.t].concat(more).join(", ") + ", " + c.left + (c.left === 1 ? " slot" : " slots") + " left";
+    }, function () { CK[ckey(d)] = ""; }); })).then(function () { ckOn = 0; CB.forEach(function (f) { f(); }); });
+  }
+  // pressing an equipment deal opens the item with that copy's stats picked, so its shop is the first in the list
+  function openDeal(d) {
+    openItem(d.item); if (!d.eq) return; var n = 0, num = function (x) { return String(x).replace(/\D/g, ""); };
+    var t = setInterval(function () {
+      if (n++ > 100) return clearInterval(t); var B = window.FMEQB, m = B && B.current(), R = m && m.name === d.item && B.rows(); if (!R || !document.querySelector("#ip [data-row]")) return;
+      var row = R.filter(function (o) { return o.asks.some(function (c) { return c.u === d.p && String(c.ch) === String(d.l.c) && num(c.room) === num(d.l.r); }); })[0];
+      if (!row) { clearInterval(t); return; } if (B.state().sel === row.k) { clearInterval(t); return; }
+      var find = function () { return [].filter.call(document.querySelectorAll("#ip [data-row]"), function (e) { return e.getAttribute("data-row") === row.k; })[0]; }, e = find();
+      if (!e) { var all = document.querySelector('#ip [data-act="rows"]'); if (all) all.click(); e = find(); } if (e) { e.click(); clearInterval(t); e = find(); if (e && !desk.matches) e.scrollIntoView({ block: "center" }); }
+    }, 60);
   }
   function featured() {
     var L = deals().filter(function (d) { return !unsure(d.l) && d.l.c && d.l.r; }); check(L);
-    return L.filter(function (d) { if (!d.eq) return true; d.roll = CK[ckey(d)]; return !!d.roll; });
+    return L.filter(function (d) { if (!d.eq) return !(D().byName[d.item].buy || []).some(function (l) { return !l.so && !l.b && l.u > 0 && l.u < d.p; }); d.roll = CK[ckey(d)]; return !!d.roll; });
   }
   function dealRow(d) {
     var r = el("div", "fr-row fr-deal"); r.setAttribute("role", "button"); r.dataset.item = d.item; r.appendChild(icon(d.item, 32)); var t = el("div", "fr-t"); t.appendChild(name(d.item)); if (d.roll) t.appendChild(el("small", "st", d.roll)); t.appendChild(el("small", null, place(d.l) + " · " + ago(d.l.t))); r.appendChild(t);
-    var p = el("div", "fr-p"); p.appendChild(money(d.p)); var gd = el("small", "good", Math.round(d.off * 100) + "% under"); gd.appendChild(el("i", null, " typical")); p.appendChild(gd); r.appendChild(p); rowKeys(r, function () { openItem(d.item); }); return r;
+    var p = el("div", "fr-p"); p.appendChild(money(d.p)); var gd = el("small", "good", Math.round(d.off * 100) + "% under"); gd.appendChild(el("i", null, " typical")); p.appendChild(gd); r.appendChild(p); rowKeys(r, function () { openDeal(d); }); return r;
   }
   function soldRows(n, cls) {
     var seen = {};   // the newest sale of each item, so a shop selling out one stack does not fill the list
@@ -141,7 +168,7 @@
   }
   function box(cls, title, sub, link, go) { var b = el("section", "fr-box " + cls), h = el("div", "fr-h"); h.appendChild(el("h2", null, title)); if (link) h.appendChild(act(el("button", "fr-link", link), go)); b.appendChild(h); if (sub) b.appendChild(el("p", "fr-sub", sub)); var l = el("div", "fr-l"); b.appendChild(l); b.list = l; return b; }
   function navTo(k) { var a = document.querySelector('.nb [data-nb="' + k + '"]'); if (k === "deals") { allKinds(); if (window.FMNAV) FMNAV("deals", function () { scrollTo(0, 0); }); } else if (a) a.click(); }
-  function heading() { var h = el("div", "fhead"), t = el("h2"); t.innerHTML = "<b></b> <span>Free Market prices</span>"; t.firstChild.textContent = world(); h.appendChild(t); h.appendChild(el("p", "fcap", V === "b" ? "Free Market prices" : desk.matches ? "" : "MapleStory Classic, from player shops")); return h; }
+  function heading() { var h = el("div", "fhead"), t = el("h2"); t.innerHTML = "<b></b> <span>Free Market prices</span>"; t.firstChild.textContent = world(); h.appendChild(t); h.appendChild(el("p", "fcap", V === "b" ? "MapleStory Classic prices" : desk.matches ? "" : "MapleStory Classic, from player shops")); return h; }
   // what the order is, in words: the column it follows is not always on screen
   var BY = { vol: ["Most mesos traded first", ""], typ: ["Highest price first", "Lowest price first"], chg: ["Rising most first", "Falling most first"], salesN: ["Most sold first", "Least sold first"], item: ["Z to A", "A to Z"], best: ["Dearest cheapest shop first", "Cheapest shop first"], trend: ["Rising week first", "Falling week first"] };
   function order() { var h = document.querySelector('#prices-view thead th[aria-sort="ascending"], #prices-view thead th[aria-sort="descending"]'), b = h && h.querySelector("[data-k]"), o = b && BY[b.dataset.k]; return o ? o[h.getAttribute("aria-sort") === "ascending" ? 1 : 0] : ""; }
@@ -163,7 +190,7 @@
     pane.textContent = ""; pane.dataset.item = i.item;
     var h = el("div", "fb-h"); h.appendChild(icon(i.item, 2)); var t = el("div"); t.appendChild(name(i.item)); t.lastChild.setAttribute("role", "heading"); t.lastChild.setAttribute("aria-level", "2"); t.appendChild(el("small", null, (i.cat === "Cash" ? "Cash Shop" : i.cat) + " · " + i.salesN + " sold in 7 days")); h.appendChild(t); pane.appendChild(h);
     var p = el("div", "fb-price"); p.appendChild(el("small", null, i.kind === "ask" ? "Asking price, no sales seen yet" : i.equip ? "Typical price, never scrolled" : "Typical price")); var pr = el("div"); if (i.typ) pr.appendChild(money(i.typ)); pr.appendChild(chg(i.chg)); pr.appendChild(el("span", "fb-d", "in 24 h")); p.appendChild(pr);
-    if (i.lo && i.hi && i.hi > i.lo) { var rg = el("p", null, "Most sell for "); rg.appendChild(money(i.lo)); rg.appendChild(document.createTextNode(" to ")); rg.appendChild(money(i.hi)); p.appendChild(rg); } pane.appendChild(p); if (!i.equip) pane.appendChild(chart(i));
+    if (i.lo && i.hi && i.hi > i.lo) { var rg = el("p", null, "Most sell for "); rg.appendChild(money(i.lo)); rg.appendChild(document.createTextNode(" to ")); rg.appendChild(money(i.hi)); p.appendChild(rg); } pane.appendChild(p); if (!whole()) { pane.appendChild(wait(6)); return; } if (!i.equip) pane.appendChild(chart(i));
     var b = (i.buy || []).filter(function (l) { return !l.so && !l.b && l.u > 0; }).slice().sort(function (x, y) { return x.u - y.u; }); var known = b.filter(function (l) { return l.c && l.r; }); if (known.length > 2) b = known;
     if (i.equip) { var eq = el("div", "fb-eq"); pane.appendChild(eq); byStat(eq, i, shops + 3); }
     else { var s = el("div", "fb-shops"); s.appendChild(el("h3", null, "Cheapest shops")); b.slice(0, shops).forEach(function (l, k) { var r = el("div", "fb-shop"), odd = unsure(l) && b[k + 1] && l.u < b[k + 1].u * .75; r.appendChild(money(l.u)); var x = el("div"); x.appendChild(el("b", null, place(l) || "Place not read")); x.appendChild(el("small", null, who(l) + " · seen " + ago(l.t))); if (odd) x.appendChild(el("small", "warn", "Far under the rest: check it in the shop")); r.appendChild(x); s.appendChild(r); }); if (!b.length) s.appendChild(el("p", "fr-none", "Nobody is selling one right now.")); pane.appendChild(s); }
@@ -205,10 +232,10 @@
         var d = D(); if (!d) return; g.textContent = "";
         var rec = recents().filter(function (n) { return d.byName[n] && d.byName[n].typ; }), pk = [].map.call(document.querySelectorAll("#picks .pk"), function (x) { return x.dataset.item; }), top8 = d.list.slice().sort(function (a, b) { return (b.vol || 0) - (a.vol || 0); }).map(function (i) { return i.item; });
         function tiles(t, names, n) { var b = el("div", "fa-b"); b.appendChild(el("h3", null, t)); if (/^Most/.test(t)) b.lastChild.appendChild(el("small", null, "Typical price and 24 h change")); var c = el("div", "fa-tiles"); names.filter(function (x, i, a) { return a.indexOf(x) === i && d.byName[x] && d.byName[x].typ; }).slice(0, n).forEach(function (n2) { var i = d.byName[n2], e = el("button", "fa-tile"); e.dataset.item = n2; e.appendChild(icon(n2, 40)); var tx = el("span", "fa-x"); tx.appendChild(name(n2)); var p = el("span", "fa-p"); p.appendChild(money(i.typ)); p.appendChild(chg(i.chg)); if (i.equip) p.appendChild(el("small", null, "clean")); else if (i.kind === "ask") p.appendChild(el("small", null, "asking")); tx.appendChild(p); e.appendChild(tx); act(e, function () { openItem(n2); }); c.appendChild(e); }); b.appendChild(c); g.appendChild(b); }
-        function dealTiles() { var a = featured().slice(0, desk.matches ? 4 : 2); if (!a.length) return; var b = el("div", "fa-b"); b.appendChild(el("h3", null, "Under the usual price now")); var c = el("div", "fa-tiles"); a.forEach(function (x) { var e = el("button", "fa-tile"); e.dataset.deal = x.item; e.appendChild(icon(x.item, 40)); var t = el("span", "fa-x"); t.appendChild(name(x.item)); var p = el("span", "fa-p"); p.appendChild(money(x.p)); p.appendChild(el("span", "fc up", Math.round(x.off * 100) + "% under")); t.appendChild(p); t.appendChild(el("small", "fa-w", (x.roll ? x.roll + " · " : "") + place(x.l) + " · " + ago(x.l.t))); e.appendChild(t); act(e, function () { openItem(x.item); }); c.appendChild(e); }); b.appendChild(c); g.appendChild(b); }
+        function dealTiles() { if (!whole()) { var wb = el("div", "fa-b"); wb.appendChild(el("h3", null, "Under the usual price now")); wb.appendChild(wait(2)); g.appendChild(wb); return; } var a = featured().slice(0, desk.matches ? 4 : 2); if (!a.length) return; var b = el("div", "fa-b"); b.appendChild(el("h3", null, "Under the usual price now")); var c = el("div", "fa-tiles"); a.forEach(function (x) { var e = el("button", "fa-tile"); e.dataset.deal = x.item; e.appendChild(icon(x.item, 40)); var t = el("span", "fa-x"); t.appendChild(name(x.item)); var p = el("span", "fa-p"); p.appendChild(money(x.p)); p.appendChild(el("span", "fc up", Math.round(x.off * 100) + "% under")); t.appendChild(p); t.appendChild(el("small", "fa-w", (x.roll ? x.roll + " · " : "") + place(x.l) + " · " + ago(x.l.t))); e.appendChild(t); act(e, function () { openDeal(x); }); c.appendChild(e); }); b.appendChild(c); g.appendChild(b); }
         if (rec.length) tiles("Your last look-ups", rec, desk.matches ? 4 : 2);
         tiles("Most mesos traded in " + world(), top8.filter(function (n) { return rec.indexOf(n) < 0; }), rec.length ? 4 : desk.matches ? 8 : 6); dealTiles();
-        all.textContent = "See all " + count().toLocaleString("en-US") + " prices"; dl.textContent = "All " + deals().length + " deals";
+        all.textContent = whole() ? "See all " + count().toLocaleString("en-US") + " prices" : "See all prices"; dl.textContent = whole() ? "All " + deals().length + " deals" : "All deals";
       };
       CB.push(function () { drawA(); }); drawA(); setInterval(drawA, 30000);
     },
@@ -236,9 +263,13 @@
       function mark() { [].forEach.call(document.querySelectorAll("#rows tr[data-item], .fb-alt [data-item]"), function (r) { r.classList.toggle("fb-on", r.dataset.item === sel); }); }
       main.addEventListener("click", function (e) { var r = e.target.closest("#rows tr[data-item]"); if (!r || !desk.matches || e.target.closest(".star")) return; e.stopPropagation(); e.preventDefault(); choose(r.dataset.item); }, true);
       main.addEventListener("keydown", function (e) { var r = e.target.closest && e.target.closest("#rows tr[data-item]"); if (!r || !desk.matches || e.key !== "Enter") return; e.stopPropagation(); e.preventDefault(); choose(r.dataset.item); }, true);
-      new MutationObserver(mark).observe($("rows"), { childList: true });
+      new MutationObserver(function () {   // while searching, the panel shows the first result, not the item from before
+        if (q.value.trim() && sel && cur === "vol" && desk.matches) { var R = document.querySelectorAll("#rows tr[data-item]"); if (R.length && ![].some.call(R, function (x) { return x.dataset.item === sel; })) { sel = R[0].dataset.item; drawPane(); } }
+        mark();
+      }).observe($("rows"), { childList: true });
       function drawPane() { var i = D() && D().byName[sel]; if (i) facts(pane, i, innerHeight > 1000 ? 7 : innerHeight > 860 ? 5 : 3, true); }
-      setTab("vol"); var t0 = setInterval(function () { var r = document.querySelector("#rows tr[data-item]"); if (r && D() && D().snap) { clearInterval(t0); firstSel = r.dataset.item; var m0 = /#look=([^&]+)/.exec(location.hash), n0 = m0 && decodeURIComponent(m0[1]); sel = n0 && D().byName[n0] ? n0 : firstSel; mark(); drawPane(); } }, 200); setInterval(function () { if (sel) drawPane(); }, 30000);
+      if (!desk.matches && /#look=/.test(location.hash)) { var ln = decodeURIComponent(/#look=([^&]+)/.exec(location.hash)[1]); history.replaceState(null, "", location.pathname + location.search); openItem(ln); }
+      setTab("vol"); var t0 = setInterval(function () { var r = document.querySelector("#rows tr[data-item]"); if (r && D()) { clearInterval(t0); firstSel = r.dataset.item; var m0 = /#look=([^&]+)/.exec(location.hash), n0 = m0 && decodeURIComponent(m0[1]); sel = n0 && D().byName[n0] ? n0 : firstSel; mark(); drawPane(); } }, 60); CB.push(function () { if (!sel) return; if (D() && !D().byName[sel]) { var r0 = document.querySelector("#rows tr[data-item]"); if (!r0) return; sel = firstSel = r0.dataset.item; } mark(); drawPane(); if (cur !== "vol") setTab(cur); }); setInterval(function () { if (sel) drawPane(); }, 30000);
     },
     c: function () {
       oneRow();
@@ -247,7 +278,7 @@
         hd.insertBefore(mascot("sm"), hd.firstChild); var cap = hd.querySelector(".fcap"); onOrder(function () { cap.textContent = "MapleStory Classic prices, read from player shops. " + (order() ? order() + ". " : "") + "“Clean” means never scrolled."; });
         var side = el("aside", "fc-side"); side.setAttribute("aria-label", "Best deals"); main.appendChild(side); list.insertBefore(hs, list.firstChild);
         var bd = box("fc-deals", "Best deals now", "", "", null), all = act(el("button", "fr-link"), function () { navTo("deals"); }); bd.querySelector(".fr-h").appendChild(all); side.appendChild(bd);
-        var draw = function () { var a = featured(), n = deals().length; bd.list.textContent = ""; a.slice(0, 14).forEach(function (d) { bd.list.appendChild(dealRow(d)); }); while (bd.list.children.length > 3 && bd.list.scrollHeight > bd.list.clientHeight + 1) bd.list.lastChild.remove(); all.textContent = "All " + n; all.setAttribute("aria-label", "All " + n + " deals"); }; CB.push(draw); draw(); setInterval(draw, 30000); addEventListener("resize", draw);
+        var draw = function () { bd.list.textContent = ""; if (!whole()) { bd.list.appendChild(wait(10)); all.textContent = "All deals"; return; } var a = featured(), n = deals().length; a.slice(0, 14).forEach(function (d) { bd.list.appendChild(dealRow(d)); }); while (bd.list.children.length > 3 && bd.list.scrollHeight > bd.list.clientHeight + 1) bd.list.lastChild.remove(); all.textContent = "All " + n; all.setAttribute("aria-label", "All " + n + " deals"); }; CB.push(draw); draw(); setInterval(draw, 30000); addEventListener("resize", draw);
         // resting on a row shows that item's facts in the side column, so nothing in the list is covered
         var peek = el("div", "fr-box fc-peek"); peek.hidden = true; peek.setAttribute("aria-hidden", "true"); side.appendChild(peek); var on = "", pt = 0;
         $("rows").addEventListener("mouseover", function (e) { var r = e.target.closest("tr[data-item]"); if (!r || r.dataset.item === on) return; on = r.dataset.item; clearTimeout(pt); pt = setTimeout(function () { var i = D().byName[on]; if (!i) return; facts(peek, i, innerHeight > 1000 ? 9 : innerHeight > 860 ? 7 : 4, false); peek.hidden = false; }, peek.hidden ? 280 : 90); });
@@ -256,8 +287,8 @@
         hd.appendChild(sortSelect()); hd.appendChild(document.querySelector(".fwrap"));
         var strip = el("div", "fc-strip"); list.insertBefore(strip, pv); var note = el("p", "fc-note"); note.appendChild(el("span", null, "Clean = never scrolled")); note.appendChild(el("span", null, "Typical price, 24 h change")); list.insertBefore(note, pv);
         var ds = function () {
-          var d = featured()[0], n = deals().length; strip.textContent = ""; strip.hidden = !d; if (!d) return;
-          var b = act(el("button", "fc-one"), function () { openItem(d.item); }); b.appendChild(icon(d.item)); var t = el("span", "fc-x"), l1 = el("span", "fc-1"), l2 = el("span", "fc-2"); l1.appendChild(name(d.item)); l1.appendChild(money(d.p)); l2.appendChild(el("small", "good", Math.round(d.off * 100) + "% under")); l2.appendChild(el("small", null, (d.roll ? d.roll.split(",")[0] + " · " : "") + place(d.l) + " · " + ago(d.l.t))); t.appendChild(l1); t.appendChild(l2); b.appendChild(t); b.setAttribute("aria-label", "Best deal now: " + full(d.item) + ", " + meso(d.p) + ", " + Math.round(d.off * 100) + "% under typical, " + place(d.l)); strip.appendChild(b);
+          if (!whole()) { strip.textContent = ""; strip.appendChild(wait(1)); return; } var d = featured()[0], n = deals().length; strip.textContent = ""; strip.hidden = !d; if (!d) return;
+          var b = act(el("button", "fc-one"), function () { openDeal(d); }); b.appendChild(icon(d.item)); var t = el("span", "fc-x"), l1 = el("span", "fc-1"), l2 = el("span", "fc-2"); l1.appendChild(name(d.item)); l1.appendChild(money(d.p)); l2.appendChild(el("small", "good", Math.round(d.off * 100) + "% under")); l2.appendChild(el("small", null, (d.roll ? d.roll.split(", ").slice(0, -1).join(", ") + " · " : "") + place(d.l) + " · " + ago(d.l.t))); t.appendChild(l1); t.appendChild(l2); b.appendChild(t); b.setAttribute("aria-label", "Best deal now: " + full(d.item) + ", " + meso(d.p) + ", " + Math.round(d.off * 100) + "% under typical, " + place(d.l)); strip.appendChild(b);
           var a = act(el("button", "fc-all"), function () { navTo("deals"); }, "All " + n + " deals"); a.appendChild(el("b", null, "All " + n)); a.appendChild(el("span", null, "deals")); strip.appendChild(a);
         }; CB.push(ds); ds(); setInterval(ds, 30000);
       }
@@ -266,5 +297,6 @@
   // until prices arrive: grey rows, and after eight seconds an honest message instead of "waiting for the first scan"
   var LD = el("div", "fr-load"); LD.setAttribute("role", "status"); LD.setAttribute("aria-label", "Loading prices"); for (var li = 0; li < 12; li++) LD.appendChild(el("i")); document.body.appendChild(LD);
   setTimeout(function () { if (R.classList.contains("fr-ready")) return; LD.textContent = ""; LD.className = "fr-load bad"; LD.removeAttribute("aria-label"); LD.appendChild(el("b", null, "Prices aren't loading right now")); LD.appendChild(el("p", null, "Your connection or our price server may be down. This page keeps trying.")); LD.appendChild(act(el("button", "fr-btn", "Try again"), function () { location.reload(); })); }, 8000);
-  var go = setInterval(function () { if (!D() || !D().snap || !document.querySelector("#rows tr")) return; clearInterval(go); LD.remove(); R.classList.add("fr-ready"); build[V](); [].forEach.call(document.querySelectorAll("footer a"), function (a) { if (a.textContent.trim() === "Price board") a.textContent = "All prices"; }); var tl = document.querySelector("nav.toplinks"); if (tl && V !== "a") { var dt = el("details", "fr-top"); dt.appendChild(el("summary", null, "Item pages people open most")); tl.parentNode.insertBefore(dt, tl); dt.appendChild(tl); } kinds(); chaos(); if (window.FMFIT) FMFIT(); window.dispatchEvent(new Event("resize")); }, 50);
+  var go = setInterval(function () { if (!D() || !(D().snap || D().preview) || !document.querySelector("#rows tr[data-item]")) return; clearInterval(go); // everything we add is drawn again the moment the site's data or the world changes, never on a timer alone
+    var lastD = null, lastW = "", lastF = null; setInterval(function () { var d = D(), w = world(), f = whole(); if (d === lastD && w === lastW && f === lastF) return; lastD = d; lastW = w; lastF = f; [].forEach.call(document.querySelectorAll(".fhead h2 b"), function (b) { b.textContent = w; }); CB.forEach(function (f) { f(); }); }, 100); LD.remove(); R.classList.add("fr-ready"); build[V](); [].forEach.call(document.querySelectorAll("footer a"), function (a) { if (a.textContent.trim() === "Price board") a.textContent = "All prices"; }); var tl = document.querySelector("nav.toplinks"); if (tl && V !== "a") { var dt = el("details", "fr-top"); dt.appendChild(el("summary", null, "Item pages people open most")); tl.parentNode.insertBefore(dt, tl); dt.appendChild(tl); } kinds(); chaos(); if (window.FMFIT) FMFIT(); window.dispatchEvent(new Event("resize")); }, 50);
 })();

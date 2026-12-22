@@ -234,3 +234,9 @@
 .fr #side.window:not(.open):not(.on) { box-shadow: none; }
 /* footer links are at least 28 px tall, so a thumb can hit one */
 .fr footer div > a { display: block; padding: 4px 0; line-height: 20px; } .fr footer p a { display: inline; padding: 0; }
+/* a place kept for what comes a moment later, so nothing jumps */
+.fr .fr-wait { display: grid; gap: 10px; width: 100%; } .fr .fr-wait i { display: block; height: 38px; border-radius: 10px; background: var(--panel2); opacity: .75; } .fr .fc-strip .fr-wait i { height: 58px; opacity: .5; } .fr .fa-b .fr-wait { grid-template-columns: 1fr 1fr; } .fr .fa-b .fr-wait i { height: 84px; } .fr .fc-deals .fr-wait { padding: 10px 14px; box-sizing: border-box; }
+.fr #rows .tg.ask { text-transform: none; letter-spacing: 0; }
+@media (max-width: 999px) { .fr .worldsw button { height: 44px !important; min-height: 44px; } }
+.fr .fa-tile .ft { margin-left: 4px; } .fr .fa-tile .fn { white-space: normal; }
+@media (min-width: 1000px) and (max-width: 1240px) { .fr[data-front="c"] .fhead { flex-wrap: nowrap; } .fr[data-front="c"] .fhead h2 { white-space: nowrap; flex: none; font-size: 18px; } .fr[data-front="c"] .fhead h2 span { display: none; } .fr[data-front="c"] .fhead .fcap { font-size: 13px; } .fr[data-front="c"] .fc-deals .fr-t small { white-space: nowrap; } .fr[data-front="c"] .fc-deals .fr-row { gap: 6px; padding-left: 8px; padding-right: 8px; } .fr[data-front="c"] body[data-tab="prices"] .main { grid-template-columns: minmax(0, 1fr) 324px; gap: 10px; } .fr[data-front="c"] .fc-deals .fr-t small.st { white-space: normal; } .fr[data-front="c"] #chips .cchip { padding: 0 8px; } .fr[data-front="c"] #chips { gap: 5px; } .fr[data-front="c"] .tools { gap: 8px; } }
