@@ -1,6 +1,11 @@
 name: Item pages
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Test the checked merge: build, open the PR, run the checks on it, then close it unmerged (nothing published)"
+        type: boolean
+        default: false
   schedule:
     - cron: "29 10 * * *"
 concurrency: itempages
@@ -8,9 +13,14 @@ permissions:
   contents: write
   pull-requests: write
   pages: write
+  actions: write    # Dec 22 2026: start Smoke on this job's own PR (tools/prgate.py)
+  checks: read      # and read its results on the PR's head
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      pr: ${{ steps.publish.outputs.pr }}
+      branch: ${{ steps.publish.outputs.branch }}
     # Dec 15 2026: a hung run is stopped here, not after GitHub's 6 hours. Of the last 100 runs the longest 9.7 minutes.
     # It publishes in its last step, so a stopped run leaves nothing half done and the next run starts clean.
     timeout-minutes: 25
@@ -20,8 +30,10 @@ jobs:
         with:
           ref: main
       # one page per priced item for search engines; the numbers refresh live on open, this keeps the baked copy close
-      - env:
+      - id: publish
+        env:
           GH_TOKEN: ${{ github.token }}
+          DRY: ${{ inputs.dry_run && 'true' || 'false' }}
         run: |
           git config user.name maplefm
           git config user.email maplefm@users.noreply.github.com
@@ -40,7 +52,7 @@ jobs:
           cp /tmp/live/data/summary-zenith-public.json /tmp/summary-zenith.json || echo '{}' > /tmp/summary-zenith.json
           python3 tools/itempages.py /tmp/summary.json . /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith.json
           # Cycle 7 QA schedule (owner approved H10/M14): the pages just built, read back against the summary that built them.
-          # Report only: it prints what disagrees and never stops the build (these daily PRs merge without Smoke).
+          # Report only: it prints what disagrees and never stops the build (Smoke checks the PR before it merges, see "merge").
           python3 tools/xsurfacecheck.py /tmp/summary.json . --zenith /tmp/summary-zenith.json --out /tmp/xsurface-report.json || echo "cross-surface check (report only) exit $?"
           python3 tools/recap.py /tmp/summary.json . /tmp/recap.json
           # the stars and arrows page: its luxury price line is baked in, so it is rebuilt with the rest
@@ -56,8 +68,11 @@ jobs:
           python3 tools/ogimages.py /tmp/summary.json /tmp/live /tmp/recap.json /tmp/world.json
           # the site's own copy of every item icon (/i/<id>.png): only new items are fetched
           python3 tools/iconmirror.py /tmp/live/data/itemdb.json i /tmp/itemguide.json || true
-          (cd /tmp/live && git add og && (git diff --cached --quiet || (git commit -q -m "Share images" && for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done)))
-          python3 tools/indexnow.py sitemap.xml /tmp/sitemap.old.xml || true
+          # a dry run (testing the checked merge) publishes nothing: no share images, no search engine ping, no merge
+          if [ "$DRY" != true ]; then
+            (cd /tmp/live && git add og && (git diff --cached --quiet || (git commit -q -m "Share images" && for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done)))
+            python3 tools/indexnow.py sitemap.xml /tmp/sitemap.old.xml || true
+          fi
           git add -A windia zenith item c items guides map monster quest training maps monsters quests crafting recap sitemap.xml data/item_pages_ever.json data/lastmod.json data/lastmod_pages.json data/seo_batches.json data/mobs.json index.html i data/play.json data/itemdb.json data/sitesearch.json data/questroute.json
           git diff --cached --quiet && exit 0
           b=item-pages-$(date -u +%Y%m%d-%H%M%S)
@@ -74,11 +89,44 @@ jobs:
             sleep 10
           done
           [ -n "$n" ] || { echo "could not open the pull request"; exit 1; }
-          ok=
-          for i in 1 2 3 4 5; do
-            gh api -X PUT $R/pulls/$n/merge -f merge_method=rebase >/dev/null && { ok=1; break; }
-            sleep 10
-          done
-          if [ -z "$ok" ]; then gh api -X PATCH $R/pulls/$n -f state=closed >/dev/null || true; gh api -X DELETE "$R/git/refs/heads/$b" || true; exit 1; fi
-          gh api -X DELETE "$R/git/refs/heads/$b" || true
-          gh api -X POST repos/${{ github.repository }}/pages/builds || true
+          echo "pr=$n" >> "$GITHUB_OUTPUT"; echo "branch=$b" >> "$GITHUB_OUTPUT"
+  # Dec 22 2026 (owner, review section 12A): the PR above merges only after the checks main requires pass on its exact
+  # head. Pull requests a job opens start no checks by themselves (GitHub's rule against loops), so tools/prgate.py starts
+  # Smoke on the PR's branch, waits for smoke, market and stability, and merges naming that head. With the rule on main
+  # switched on, this job needs no exemption from it. A failed or timed-out check merges nothing: the PR is closed, the
+  # branch deleted, the run fails and the watchdog sees stale item pages as before. Off switch: set CHECKED_MERGE "0"
+  # to merge as before (only while the rule on main is off: with it on, an unchecked merge is refused by GitHub).
+  merge:
+    needs: build
+    if: ${{ needs.build.outputs.pr != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 200   # up to 3 rounds of Smoke (22-35 min each) plus queueing
+    env:
+      CHECKED_MERGE: "1"
+      GH_TOKEN: ${{ github.token }}
+      N: ${{ needs.build.outputs.pr }}
+      B: ${{ needs.build.outputs.branch }}
+      DRY: ${{ inputs.dry_run && 'true' || 'false' }}
+    steps:
+      # the gate from the same commit as this workflow file
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/prgate.py
+      - name: Merge once the required checks pass on the PR's head
+        run: |
+          R=repos/${{ github.repository }}
+          rc=0
+          if [ "$CHECKED_MERGE" = 1 ]; then
+            python3 tools/prgate.py --repo ${{ github.repository }} --pr "$N" --input required_only=true --wait-min 60 --rounds 3 --method squash $([ "$DRY" = true ] && echo --dry-run) || rc=$?
+          else
+            ok=
+            for i in 1 2 3 4 5; do gh api -X PUT $R/pulls/$N/merge -f merge_method=rebase >/dev/null && { ok=1; break; }; sleep 10; done
+            [ -n "$ok" ] || rc=1
+          fi
+          if [ "$rc" != 0 ] || [ "$DRY" = true ]; then
+            gh api -X PATCH $R/pulls/$N -f state=closed >/dev/null || true
+            gh api -X DELETE "$R/git/refs/heads/$B" || true
+            exit $rc
+          fi
+          gh api -X DELETE "$R/git/refs/heads/$B" || true
+          gh api -X POST $R/pages/builds || true
