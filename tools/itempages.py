@@ -254,10 +254,10 @@ def noicon(text):
     if not _NOICON: return text
     return re.sub(r'<img ([^>]*?)src="https://maplefm\.gg/i/(\d+)\.png"[^>]*>', lambda m: '<span class="gi"></span>' if m.group(2) in _NOICON else m.group(0), text)
 
-def page(title, desc, canon, body, ld=None, og=None, active="items", crumbs=None, robots=None):
+def page(title, desc, canon, body, ld=None, og=None, active="catalog", crumbs=None, robots=None):
     return noicon(page0(title, desc, canon, body, ld, og, active, crumbs, robots))
 
-def page0(title, desc, canon, body, ld=None, og=None, active="items", crumbs=None, robots=None):
+def page0(title, desc, canon, body, ld=None, og=None, active="catalog", crumbs=None, robots=None):
     t, d = html.escape(title), html.escape(desc)
     if robots: ld = f'<meta name="robots" content="{robots}">' + (ld or "")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

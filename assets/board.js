@@ -3864,7 +3864,7 @@
     if (QR_T) return;
     var go = function () {
       if (document.documentElement.classList.contains("fm-scrolling")) { QR_T = setTimeout(go, 300); return; }
-      QR_T = 0; if (!D) return; keepRows = shownRows(); render(); keepRows = 0;
+      QR_T = 0; if (!D) return; keepRows = shownRows(); render(); keepRows = 0; tint();
     };
     QR_T = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1000 }); else go(); }, 0);
   }
@@ -6737,7 +6737,8 @@
     $("chips").parentNode.hidden = state.tab === "sell" || state.tab === "pos" || state.tab === "mega";
     if (state.tab !== "deals") dealTools(false);
     document.body.dataset.tab = state.tab; var nbk = NBK[state.tab];
-    document.querySelectorAll(".nb a").forEach(function (b) { if (b.dataset.nb === nbk) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    $("ptitle").textContent = nbk === "deals" ? "Deals" : nbk === "items" ? "My Items" : "Prices";
+    document.querySelectorAll(".nb a, .sn-links a[data-nb]").forEach(function (b) { if (b.dataset.nb === nbk) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     if (state.tab === "prices") renderPrices(); else if (state.tab === "deals") renderDeals(); else if (state.tab === "mega") renderMega(); else if (state.tab === "sell") renderSell(); else renderPos();
     if (state.sel && !D.byName[state.sel]) { var c = canon(state.sel).n; if (D.byName[c]) state.sel = c; }
     renderItem(); livePill(); try { renderMaint(); } catch (e) {}
@@ -7603,7 +7604,9 @@
   function rollTo(b, from, to, key) {
     var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     var fmt0 = function (v) { return Math.round(v).toLocaleString("en-US"); };
-    if (reduce || !(to > from) || to - from > 5000) { b.textContent = fmt0(to); return; }
+    // counting up is a new layout of the page on every frame: only where it can be seen, and never while the page scrolls
+    var bx = b.getBoundingClientRect(), seen = bx.bottom > 0 && bx.top < innerHeight && !document.documentElement.classList.contains("fm-scrolling");
+    if (reduce || !seen || !(to > from) || to - from > 5000) { b.textContent = fmt0(to); return; }
     var t0 = performance.now(), dur = Math.min(1800, 500 + (to - from) * 40);
     var step = function (now) { var f = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - f, 3); b.textContent = fmt0(from + (to - from) * e); if (f < 1 && b.isConnected) requestAnimationFrame(step); };
     requestAnimationFrame(step);
@@ -8198,17 +8201,22 @@
       // the live pill reads the newest scan from Lstat, which the server's board caches for minutes: fresh rows move it
       // at once, or a member's pill said "Updated 22m ago" while scans landed every minute (Nov 28 2026)
       if (D._lst) { var mt = D._lst.lastT || 0; for (var q = D.L.length - 1, z = 0; q >= 0 && z < 5000; q--, z++) if (D.L[q].t > mt) mt = D.L[q].t; D._lst.lastT = mt; }
-      quietRender();
       // a soft tint on the rows that just got a new listing, so an update is noticed without anything jumping
-      var names = {}; touched.forEach(function (i) { names[i.item] = 1; });
-      requestAnimationFrame(function () {
-        [].forEach.call(document.querySelectorAll("#rows > tr[data-item]"), function (tr) {
-          if (!names[tr.getAttribute("data-item")]) return;
-          tr.classList.remove("justin"); void tr.offsetWidth; tr.classList.add("justin");
-        });
-      });
+      touched.forEach(function (i) { TINT[i.item] = 1; }); quietRender();
     }
     return added;
+  }
+  // The tint comes with that redraw, so after a scroll has stopped, and goes only on rows on the screen. It fades on every
+  // frame for 2.4 seconds, and each of those frames draws the whole list again: with 20 rows tinted anywhere in the list, a
+  // phone scrolling through a price update dropped about a quarter of its frames (Dec 22 2026; the third pass of
+  // tests/speed-budget.cjs showed it)
+  var TINT = {};
+  function tint() {
+    var names = TINT; TINT = {}; if (!Object.keys(names).length) return;
+    [].filter.call(document.querySelectorAll("#rows > tr[data-item]"), function (tr) {
+      if (!names[tr.getAttribute("data-item")]) return false;
+      var b = tr.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight;
+    }).forEach(function (tr) { tr.classList.add("justin"); });
   }
   var FRESH_T = 0;
   function freshPoll() {

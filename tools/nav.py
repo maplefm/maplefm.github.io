@@ -2,13 +2,18 @@
 hand-written pages: it replaces whatever sits between <!--nav--> and <!--/nav--> with the current links."""
 import os, re, sys
 
-LINKS = [("prices", "/", "Prices", "Prices"), ("market", "/market.html", "Player market", "Market"), ("quests", "/quests.html", "Quests", "Quests"),
-         ("training", "/map.html", "Training and maps", "Training"), ("earn", "/contribute.html", "Earn by scanning", "Earn")]
+# My Items opens the board's selling list until its own page is released (PR 1056): the one place to change is here
+ITEMS_HREF = "/#sell"
+# The four places players use most, with the same names, order and pictures on a computer (the top row) and a phone (the bar)
+MAIN = [("prices", "/", "Prices", "M4 5h16M4 12h16M4 19h16"), ("deals", "/#deals", "Deals", "M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"),
+        ("items", ITEMS_HREF, "My Items", "M5 8h14l1 12H4zM9 8a3 3 0 016 0"), ("market", "/market.html", "Trade", "M4 10l1-6h14l1 6M5 10v10h14V10M10 20v-6h4v6")]
+# and the rest: after them on a computer, under More on a phone (assets/navback.js)
+REST = [("quests", "/quests.html", "Quests", "M6 3h12v18l-6-4-6 4z"), ("training", "/map.html", "Training", "M4 18l5-7 4 4 7-10"), ("earn", "/contribute.html", "Earn by scanning", "M12 3v18M8 7h6a2.5 2.5 0 010 5h-4a2.5 2.5 0 000 5h6")]
 # each section's own row, on every page in it: quests with quests by level and crafting; training with maps and monsters
 SUB = {"quests": [("quests", "/quests.html", "Quest log"), ("qroute", "/quests/route/", "Quest route"), ("qlevels", "/quests/", "All quests"), ("crafting", "/crafting/", "Crafting")],
        "training": [("training", "/map.html", "Where to train"), ("guides", "/training/", "Training guides"), ("maps", "/maps/", "Maps"), ("monsters", "/monsters/", "Monsters")]}
-# pages that belong under one of the top links: the item catalog and item pages live under Prices
-ALIAS = {"items": "prices", "shop": "market", "qroute": "quests", "qlevels": "quests", "crafting": "quests", "guides": "training", "maps": "training", "monsters": "training"}
+# pages that belong under one of the top links: the item catalog and item pages ("catalog") live under Prices; "items" is My Items
+ALIAS = {"catalog": "prices", "shop": "market", "qroute": "quests", "qlevels": "quests", "crafting": "quests", "guides": "training", "maps": "training", "monsters": "training"}
 
 # One search box on every page but the board (the owner OK'd the mockup Dec 1 2026): it finds items with their price,
 # quests, maps and monsters (assets/sitesearch.js, data/sitesearch.json). Before, a price box and a "Search the site"
@@ -33,15 +38,18 @@ PIN_JS = ('<script>(function(){var n=document.querySelector(".sitenav.sn-pin");i
 # Phones and small tablets (owner approved Dec 22 2026, layout 1): one bar for the whole site, along the bottom, or down the
 # left side when a phone is turned. It is in the page itself, so nothing jumps while scripts load, and without scripts More
 # goes to the footer's links. assets/navback.js opens More and drives the price board's own pages.
-BAR = [("prices", "/", "Prices", "M4 5h16M4 12h16M4 19h16"), ("deals", "/#deals", "Deals", "M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"),
-       ("items", "/#sell", "My Items", "M5 8h14l1 12H4zM9 8a3 3 0 016 0"), ("market", "/market.html", "Trade", "M4 10l1-6h14l1 6M5 10v10h14V10M10 20v-6h4v6"), ("more", "#clubfoot", "More", "M5 12h.01M12 12h.01M19 12h.01")]
+BAR = MAIN + [("more", "#clubfoot", "More", "M5 12h.01M12 12h.01M19 12h.01")]
+
+
+def icon(d):
+    return f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{d}"/></svg>'
 
 
 def bar_html(active):
     at = active if active in ("prices", "market") else "more" if active else ""
     return '<nav class="nb" aria-label="Main">' + "".join(
         f'<a href="{href}" data-nb="{k}"' + (' aria-current="' + ("page" if k != "more" else "true") + '"' if k == at else "") + (' role="button" aria-expanded="false"' if k == "more" else "")
-        + f'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{d}"/></svg><span>{name}</span></a>' for k, href, name, d in BAR) + '</nav>'
+        + f'>{icon(d)}<span>{name}</span></a>' for k, href, name, d in BAR) + '</nav>'
 
 
 def play_html(top, sub):
@@ -53,10 +61,13 @@ def nav_html(active="", home=False, sub_row=True):
     sub = active
     active = ALIAS.get(active, active)
     out = []
-    for k, href, long, short in LINKS:
+    for k, href, name, d in MAIN + REST:
         cur = ' aria-current="page"' if k == active else ""
-        cls = ' class="sn-earn"' if k == "earn" else ""
-        out.append(f'<a href="{href}"{cls}{cur}><span class="sn-l">{long}</span><span class="sn-s">{short}</span></a>')
+        # on the board the first three are one page: assets/navback.js swaps the view in place
+        nb = f' data-nb="{k}"' if k in ("prices", "deals", "items") else ""
+        cls = ' class="sn-rest"' if k == REST[0][0] else ""
+        name = 'Earn<span class="sn-l"> by scanning</span>' if k == "earn" else name
+        out.append(f'<a href="{href}"{cls}{nb}{cur}>{icon(d)}<span>{name}</span></a>')
     # every page but the board itself keeps the menu and a price search pinned at the top
     return ('<!--nav--><nav class="sitenav sn-nb' + (' sn-home' if home else ' sn-pin') + '" aria-label="Club FM">'
             '<a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a>'

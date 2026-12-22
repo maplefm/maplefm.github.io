@@ -63,6 +63,8 @@
     var k = a.dataset.nb; if (home && window.FMNAV && k !== "market") { e.preventDefault(); window.FMNAV(k, up); return; }
     if (a.getAttribute("aria-current") === "page" && location.pathname === a.getAttribute("href")) { e.preventDefault(); up(); }
   });
+  // computers: the same three places in the top row, on the board itself
+  if (home) document.querySelectorAll(".sn-links [data-nb]").forEach(function (a) { a.addEventListener("click", function (e) { if (!window.FMNAV || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); window.FMNAV(a.dataset.nb, up); }); });
   // "/#feedback" and the others, from another page's More
   var h = /^#(sales|feedback|account|menu)$/.exec(location.hash);
   if (home && h) { var n = 0, w = setInterval(function () { var ok = h[1] === "sales" ? $("drawer") && !$("drawer").hidden : $("fbwrap") && !$("fbwrap").hidden; if (ok || ++n > 80) { clearInterval(w); if (ok) { try { history.replaceState(null, "", "/" + location.search); } catch (e) {} ACT[h[1]](); } } }, 150); }
