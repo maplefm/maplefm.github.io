@@ -226,6 +226,10 @@ jobs:
         run: python3 tests/deals-partner-cap.py
       - name: Mega Deals tab feed is for holders only
         run: node tests/mega-feed-worker.mjs
+      - name: "The quest log and training build are still there afterwards (two devices, two tabs, failed saves, a shared computer)"
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/saved-quests.mjs
       - name: Every !price answer is counted, with who asked
         run: node tests/counters-worker.mjs
       - name: New listings since a time are streamed, only what changed
@@ -570,6 +574,30 @@ jobs:
         run: python3 tests/xsurface/xsurface-faults.py
       - name: Price and equipment integrity checks, price-label calibration, planted faults
         run: python3 tests/equip-integrity-faults.py && python3 tests/labelcalib-faults.py
+  # Dec 22 2026 (owner: Chrome, Firefox and WebKit). New, so report only; the same cases are required on Chromium in stability
+  saves-engines:   # once a day and by hand, not on every change: two more jobs per change made the queue longer for everyone
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '13 8 * * *'
+    runs-on: ubuntu-24.04   # Playwright has no Firefox or WebKit for 26.04 yet
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { engine: [firefox, webkit] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: "Report only: the ${{ matrix.engine }} browser"
+        continue-on-error: true
+        run: npm i --no-save playwright@1.52.0 && timeout -k 10 600 npx playwright install --with-deps ${{ matrix.engine }}
+      - name: "Report only: saved lists on ${{ matrix.engine }}"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          git fetch -q --depth 1 origin b84a835e3528eb9427d09ef83ca04143853d19d9
+          git worktree add -q "$RUNNER_TEMP/old" b84a835e3528eb9427d09ef83ca04143853d19d9
+          OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/saved-tabs.mjs
   stability:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
@@ -611,6 +639,18 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/board-layers.cjs
+      - name: An out-of-date tab or a late device never brings back what a player removed (the page with the server code of this checkout)
+        # Dec 22 2026: beside the version of the site from before any of the save repairs, kept here by its commit
+        env:
+          FIXTURE: market-a
+        run: |
+          git fetch -q --depth 1 origin b84a835e3528eb9427d09ef83ca04143853d19d9
+          git worktree add -q "$RUNNER_TEMP/old" b84a835e3528eb9427d09ef83ca04143853d19d9
+          OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/saved-tabs.mjs
+          # and beside the page that was live right before this one (PR 1068)
+          git fetch -q --depth 1 origin aac76543c28c21c906a169b1750f64da72385a1f
+          git worktree add -q "$RUNNER_TEMP/last" aac76543c28c21c906a169b1750f64da72385a1f
+          for c in oldtab olddevice oldserver oldcleared oldrace; do OLD_ROOT="$RUNNER_TEMP/last" node --experimental-sqlite tests/saved-tabs.mjs $c; done
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
