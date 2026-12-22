@@ -7,6 +7,10 @@
 const pw = require("playwright"), fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
 const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n + (note ? " | " + note : ""));
 const ITEMS = ["Work Gloves", "Gloves Attack Scroll: Intermediate", "Elixir"];
+// equipment opens the B1 card (Dec 22 2026). Its time counts only when the B1 card itself is drawn: the card before it is
+// the fallback when B1 can't load, and a fallback must never pass as the new card (it did on PR 1037's run, which fetched
+// the B1 files from the live site before they were there)
+const EQUIP = ["Work Gloves"];
 (async () => {
   const b = await pw.chromium.launch();
   for (const prof of ["desktop", "phone"]) {
@@ -33,12 +37,16 @@ const ITEMS = ["Work Gloves", "Gloves Attack Scroll: Intermediate", "Elixir"];
     await p.evaluate(() => { window.scrollTo(0, 0); const t = document.querySelector("#prices-view .tbox"); if (t) t.scrollTop = 0; });
     const cards = [];
     for (const it of ITEMS) for (let k = 0; k < 4; k++) {   // best of 4 (Dec 1 2026): a shared CI runner missed 400 ms by 107 ms on one try in 2
-      const ms = await p.evaluate((it) => new Promise((ok) => { const t0 = performance.now(); location.hash = "item=" + encodeURIComponent(it);
-        const chk = () => { const h = document.querySelector("#ip .ih, #ip .eqb1 .b2-hd"); if (h && h.getBoundingClientRect().height > 0 && h.textContent.indexOf(it.split(":")[0]) >= 0) requestAnimationFrame(() => requestAnimationFrame((t) => ok(Math.round(t - t0)))); else if (performance.now() - t0 > 10000) ok(99999); else requestAnimationFrame(chk); };
-        requestAnimationFrame(chk); }), it);
-      cards.push([it, ms]); await p.keyboard.press("Escape"); await p.waitForTimeout(1200);
+      const r = await p.evaluate(([it, eq]) => new Promise((ok) => { const t0 = performance.now(); location.hash = "item=" + encodeURIComponent(it);
+        const sel = eq ? "#ip .eqb1 .b2-hd" : "#ip .ih", name = it.split(":")[0];
+        const shown = (q) => { const h = document.querySelector(q); return h && h.getBoundingClientRect().height > 0 && h.textContent.indexOf(name) >= 0; };
+        const chk = () => { if (shown(sel)) requestAnimationFrame(() => requestAnimationFrame((t) => ok({ ms: Math.round(t - t0), card: eq ? "B1" : "card" })));
+          else if (performance.now() - t0 > 10000) ok({ ms: 99999, card: eq && shown("#ip .ih") ? "fallback" : "none" }); else requestAnimationFrame(chk); };
+        requestAnimationFrame(chk); }), [it, EQUIP.includes(it)]);
+      cards.push([it, r.ms, r.card]); await p.keyboard.press("Escape"); await p.waitForTimeout(1200);
     }
     const climit = prof === "desktop" ? 300 : 400;
+    EQUIP.forEach((it) => { const k = cards.filter((c) => c[0] === it).map((c) => c[2]); ok(prof + ": " + it + " opens the B1 card, not the fallback", k.every((x) => x === "B1"), k.join(", ")); });
     ITEMS.forEach((it) => { const t = Math.min.apply(null, cards.filter((c) => c[0] === it).map((c) => c[1])); ok(prof + ": " + it + " card within " + climit + " ms", t <= climit, t + " ms"); });
     ok(prof + ": no script errors", !errs.length, errs.slice(0, 2).join("; "));
     await ctx.close();

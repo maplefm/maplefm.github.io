@@ -7447,10 +7447,14 @@
   }
   // the first equipment card must open as fast as any other (speed plan: 300 ms desktop, 400 ms slowed phone): once the
   // page is idle, fetch the B1 card and its reference data (about 100 KB compressed) so the first open has nothing to wait for
-  if (EQB1) window.addEventListener("load", function () {
-    var go = function () { b1Load().then(function (B) { if (B && B.warm) B.warm().catch(function () {}); }); };
-    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
-  });
+  // A visitor who lands on an item or shared link starts the fetch at once, in parallel with the board's data; anyone
+  // else starts it at their first tap or key press (they may be about to open an item), or once the page is idle
+  if (EQB1) (function () {
+    var done = false, go = function () { if (done) return; done = true; b1Load().then(function (B) { if (B && B.warm) B.warm().catch(function () {}); }); };
+    if (/[#&?](item|q)=/.test(location.hash + location.search)) { go(); return; }
+    ["pointerdown", "keydown", "touchstart"].forEach(function (ev) { window.addEventListener(ev, go, { once: true, passive: true, capture: true }); });
+    window.addEventListener("load", function () { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 1000); });
+  })();
   function eqLoad() {
     if (window.FMEQ) return Promise.resolve(window.FMEQ);
     if (EQ_P) return EQ_P;
