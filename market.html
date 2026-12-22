@@ -27,7 +27,7 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 .btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
 .btn.bad{color:var(--bad);border-color:var(--bad)}
 .btn.arm{background:var(--bad);border-color:var(--bad);color:#fff}
-.btn:disabled{opacity:.55;cursor:default}
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.55;cursor:default}
 .hero .btn{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff}.hero .btn.gold{background:#ffd34d;color:#2b2140;border-color:#ffd34d}
 .me{font-weight:700;display:flex;gap:6px;align-items:center}.me img{width:26px;height:26px;border-radius:50%}
 .tabs{display:flex;gap:6px;margin:16px 0 10px;flex-wrap:wrap}
@@ -476,21 +476,26 @@ body{padding-bottom:70px}
     if (l.qty > 1 && l.status === "active") p.appendChild(rich(el("p", "hint"), "Buying takes all " + l.qty + ". For fewer, make an offer."));
     // First tap: load the listing again, so the total asked about is the one it sells at now. The second tap only counts after
     // a moment (a double tap is one tap), and only for 15 seconds. While a buy is on its way the button is off: one tap, one buy.
-    function rest() { clearTimeout(buy.t); buy.dataset.arm = ""; buy.disabled = false; rich(buy, buyLabel(l)); }
+    // Off by aria-disabled, never `disabled`: that drops the keyboard's focus, and a second Enter then does nothing.
+    var busy = false;
+    function hold(on) { busy = on; if (on) buy.setAttribute("aria-disabled", "true"); else buy.removeAttribute("aria-disabled"); }
+    function rest() { clearTimeout(buy.t); buy.dataset.arm = ""; hold(false); rich(buy, buyLabel(l)); }
+    buy.addEventListener("keydown", function (e) { if (e.repeat) e.preventDefault(); });   // Enter held down is one press
     buy.addEventListener("click", function () {
+      if (busy) return;
       if (buy.dataset.arm !== "1") {
-        buy.disabled = true;
+        hold(true);
         api("/market/" + l.id).then(function (n) {
           if (n._s === 200 && (n.status !== "active" || n.price !== l.price || n.qty !== l.qty || n.item !== l.item || n.stats !== l.stats))
             return detail(l.id, "", n.status === "active" ? "The seller just changed this listing. Check it again before you buy." : "This listing just changed. Nothing was bought.");
           if (n._s === 404) return detail(l.id);
           if (n._s !== 200) { rest(); return msg(p, "Couldn't check the listing. Try again."); }
           buy.dataset.arm = "1"; rich(buy, buyAgain(l));
-          setTimeout(function () { buy.disabled = false; }, 450); buy.t = setTimeout(rest, 15000);
+          setTimeout(function () { hold(false); }, 450); buy.t = setTimeout(rest, 15000);
         });
         return;
       }
-      clearTimeout(buy.t); buy.disabled = true;
+      clearTimeout(buy.t); hold(true);
       api("/market/" + l.id + "/buy", { ign: ig.value.trim(), saw: { price: l.price, qty: l.qty, item: l.item, stats: l.stats } }).then(function (j) {
         if (!j.ok && j._s === 409) return detail(l.id, "", j.error);
         if (!j.ok) { rest(); return msg(p, j.error || "That didn't go through."); }
