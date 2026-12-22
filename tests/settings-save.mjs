@@ -13,13 +13,14 @@ const rq = createRequire(import.meta.url), pw = rq("playwright"), R = path.join(
 const { makeRig } = await import("./signedin/rig.mjs");
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
 if (fx.mode !== "replay") { console.log("FAIL settings-save needs FIXTURE=<pack>"); process.exit(1); }
-const TYPE = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png" };
+// the site's own lists are served too: a reload cuts off the first request for one, and the page then asks here
+const TYPE = { ".json": "application/json", ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png" };
 const b = fx.attach(await pw.chromium.launch()), many = (n, k = "m") => Array.from({ length: n }, (_, i) => ({ id: k + i, i: "Steely Throwing Knives", side: "buy", q: 1, p: 13000000, t: 1797000000000 + i }));
 async function ctx() {
   const c = await b.newContext({ viewport: { width: 1280, height: 900 } });
   await c.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));
   await c.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
-  await c.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\//, (r) => { const u = new URL(r.request().url()), f = path.join(R, u.pathname === "/" ? "index.html" : u.pathname); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: "" }); r.fulfill({ status: 200, contentType: TYPE[path.extname(f)] || "text/plain", body: fs.readFileSync(f) }); });
+  await c.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/(assets\/|data\/(itemdb|abbr|mapnames|nx_prices)\.json)/, (r) => { const u = new URL(r.request().url()), f = path.join(R, u.pathname === "/" ? "index.html" : u.pathname); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: "" }); r.fulfill({ status: 200, contentType: TYPE[path.extname(f)] || "text/plain", body: fs.readFileSync(f) }); });
   return c;
 }
 // contexts first: the rig moves this process's clock (tests/signedin/rig.mjs)
