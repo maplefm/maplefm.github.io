@@ -207,6 +207,9 @@ main .card table small a:not([class]){color:var(--accent);font-weight:600}
 main .card table.rows tr{position:relative}
 main .card table.rows tr:hover td{background:var(--panel2,#f7f2ff)}
 main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{content:"";position:absolute;inset:0}
+/* Safari's engine: the first cell holds the tap area, not the row. See the note in world.css (SA-76, Dec 22 2026) */
+@supports (-webkit-hyphens:none){main .card table.rows tr{position:static}main .card table.rows td:first-child{position:relative}main .card table.rows.fitting td:first-child a:first-child::after{display:none}}
+@supports (-webkit-hyphens:none) and (width:1cqw){main .card:has(>table.rows),main .card :has(>table.rows){container-type:inline-size}main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{right:auto;width:100cqw}}
 main .card table.rows small a,main .card table.rows td:not(:first-child) a{position:relative;z-index:1}
 main .card table td>a:has(>img[width]:first-child){display:inline-flex;align-items:center}main .card table td>a>img[width]{flex:none;width:30px;height:30px;border-radius:8px;background:var(--slot);object-fit:scale-down;vertical-align:middle;margin-right:6px}
 .backrow{display:flex;align-items:center;gap:8px;min-width:0;margin:4px 0 10px}
@@ -266,7 +269,7 @@ def page0(title, desc, canon, body, ld=None, og=None, active="items", crumbs=Non
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/assets/nav.css?v=14"><link rel="stylesheet" href="/assets/pages.css?v=4">{ld or ''}</head><body><main>
 {NAV(active)}
 {crumbs_html(crumbs)}{body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=2" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
 
 
 NX = {}

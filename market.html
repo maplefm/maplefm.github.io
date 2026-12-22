@@ -279,7 +279,7 @@ body{padding-bottom:70px}
     if (l.source === "discord") t.appendChild(el("span", "tag", "From #selling"));
     var sn = seenTag(l); if (sn) t.appendChild(sn); var tt = tradesTag(l.seller); if (tt) t.appendChild(tt);
     if (t.firstChild) c.appendChild(t);
-    var s = el("div", "seller"); if (l.seller.avatar) { var im = el("img"); im.src = l.seller.avatar; im.alt = ""; s.appendChild(im); }
+    var s = el("div", "seller"); if (l.seller.avatar) { var im = el("img"); im.src = l.seller.avatar; im.alt = ""; im.onerror = function () { im.remove(); }; s.appendChild(im); }
     s.appendChild(el("span", "sn", (l.ign || l.seller.name) + " · " + ago(l.created))); c.appendChild(s);
     return c;
   }
@@ -416,7 +416,8 @@ body{padding-bottom:70px}
   }
   function discordLinks(box, l) {
     var a = el("div", "acts");
-    var dm = el("a", "btn", "Message seller on Discord"); dm.href = "https://discord.com/users/" + l.seller.id; dm.target = "_blank"; dm.rel = "noopener"; a.appendChild(dm);
+    // only the buyer in a deal is told who the seller is on Discord; anyone else writes in the #selling post
+    if (l.seller.id) { var dm = el("a", "btn", "Message seller on Discord"); dm.href = "https://discord.com/users/" + l.seller.id; dm.target = "_blank"; dm.rel = "noopener"; a.appendChild(dm); }
     if (l.thread) { var th = el("a", "btn", "Open the #selling post"); th.href = l.thread; th.target = "_blank"; th.rel = "noopener"; a.appendChild(th); }
     box.appendChild(a);
   }
