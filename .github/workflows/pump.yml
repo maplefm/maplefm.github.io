@@ -179,7 +179,7 @@ jobs:
             git add -f data/stream-quests.json 2>/dev/null || true
             git add -f data/covhours.json data/health.json data/lifetime-public.json data/summary-zenith-public.json data/hunt.json data/hunt-zenith.json data/cheap-windia.json data/cheap-zenith.json data/stream-worlds-public.json 2>/dev/null || true
             # the small price files, on their own line: one missing name makes git add nothing at all
-            for w in windia zenith; do [ -f data/prices-$w.json ] && git add -f data/prices-$w.json; done; true
+            git add -f data/prices-windia.json 2>/dev/null || true; git add -f data/prices-zenith.json 2>/dev/null || true
             for f in /tmp/arch/data/records-*.json; do [ -f "$f" ] && cp "$f" data/ && git add -f "data/$(basename "$f")"; done; true   # ignored by the live branch's .gitignore otherwise
             if ! git diff --cached --quiet; then
               git commit -q -m "Live pump: prices and ranks"
