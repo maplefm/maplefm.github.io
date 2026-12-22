@@ -49,10 +49,21 @@ def fresh():
     return d, rw.Store(d)
 
 
-def ledger_dir(base, through):
+def ledger_dir(base, through, worlds=("Windia", "Zenith"), sold=1, files=True):
+    """a ledger whose checkpoint is at `through`, with every UTC day from T0 - 1 day to `through` indexed (sold sightings
+    = sold) and its closed-day file on disk when files is True. Outcomes themselves come from the injected reader."""
     p = os.path.join(base, "ledger"); os.makedirs(p, exist_ok=True)
     with open(os.path.join(p, "checkpoint.json"), "w") as f:
         json.dump({"t": through, "state": {"Windia": "%d-aaaaaa" % through, "Zenith": "%d-bbbbbb" % through}}, f)
+    for w in worlds:
+        days, t = {}, T0 - 86400
+        while t <= through + 86400:
+            day = rw._day(t); days[day] = {"closed": True, "records": 1, "sold": sold}
+            if files:
+                os.makedirs(os.path.join(p, w, day[:7]), exist_ok=True)
+                open(os.path.join(p, w, day[:7], day + ".jsonl.gz"), "wb").close()
+            t += 86400
+        json.dump({"days": days}, open(os.path.join(p, w, "index.json") if os.path.isdir(os.path.join(p, w)) else (os.makedirs(os.path.join(p, w)) or os.path.join(p, w, "index.json")), "w"))
     return p
 
 
@@ -137,6 +148,16 @@ ok(r4["missing"] == 1 and st.read(sk[0])["status"] == "missing" and st.read(sk[0
    "ledger still behind after max_wait_days: recorded as missing with the reason, never as unsold")
 rep, new = rw.build_report(st, end + 8 * 86400, c)
 ok(any(f["kind"] == "unscored" for f in new), "a missing score is a flag")
+for why, kw in (("no world folder", {"worlds": ("Zenith",)}), ("days indexed with no sold sightings", {"sold": 0}),
+                ("day files missing", {"files": False})):
+    d, st = fresh()
+    rw.seal(st, "Windia", summary(), T0, {"file": "x"}, c)
+    lb = tempfile.mkdtemp()
+    a = rw.score(st, ledger_dir(lb, end + 3 * H, **kw), end + 4 * H, reader)
+    b = rw.score(st, ledger_dir(lb, end + 3 * H, **kw), end + 8 * 86400, reader)
+    s0 = st.read(list(st.ls("score/Windia/"))[0]) if st.ls("score/Windia/") else {}
+    ok(a["pending"] == 1 and a["scored"] == 0 and b["missing"] == 1 and s0.get("status") == "missing",
+       "checkpoint past the window but %s: pending, then missing, never scored as unsold" % why)
 open(os.path.join(base, "ledger", "OFF"), "w").close()
 ok(rw.ledger_through(os.path.join(base, "ledger"), "Windia") is None, "the ledger's off switch means no outcomes, so nothing is scored")
 
@@ -252,8 +273,12 @@ ok(before == after, "the archive (summaries, ledger) is read, never written")
 ok("Synth" not in out.getvalue(), "the log carries counts only, no item names")
 with contextlib.redirect_stdout(io.StringIO()):
     code = rw.main(["run", arch, "--local", os.path.join(d, "store"), "--now", str(T0)])
-ok(code == 2 and len(os.listdir(os.path.join(d, "store", "archive", "resale", "report"))) == 2,
-   "a second seal at the same second is refused (2), and scoring and the report still run")
+ok(code == 0 and len(os.listdir(os.path.join(d, "store", "archive", "resale", "pred", "Windia"))) == 1
+   and len(os.listdir(os.path.join(d, "store", "archive", "resale", "report"))) == 2,
+   "a second run the same UTC day seals nothing (no item-day counted twice), and scoring and the report still run")
+with contextlib.redirect_stdout(io.StringIO()):
+    code = rw.main(["seal", arch, "--local", os.path.join(d, "store"), "--now", str(T0 + 86400)])
+ok(code == 0 and len(os.listdir(os.path.join(d, "store", "archive", "resale", "pred", "Windia"))) == 2, "the next UTC day seals again")
 os.remove(os.path.join(arch, "data", "summary-zenith-public.json"))
 with contextlib.redirect_stdout(io.StringIO()):
     code = rw.main(["seal", arch, "--local", os.path.join(d, "store2"), "--now", str(T0)])

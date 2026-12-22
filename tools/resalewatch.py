@@ -15,7 +15,8 @@ and data/ledger/. Without --local the files go to Cloudflare R2 through the scan
 the existing INBOX_KEY / INBOX_PULL_KEY secrets, no new credential), encrypted (AES-256-GCM, key = HMAC-SHA256(INBOX_KEY,
 "clubfm-resale-v1")):
 
-  archive/resale/pred/<World>/<stamp>-<sha10>.json.gz.enc    one sealed prediction file per world per run
+  archive/resale/pred/<World>/<stamp>-<sha10>.json.gz.enc    one sealed prediction file per world per UTC day (a second
+                                                             run that day seals nothing)
   archive/resale/score/<World>/<stamp>-<sha10>.json.gz.enc   its scores, written once, when its window has closed
   archive/resale/report/<YYYY-MM-DD>.json.gz.enc             the night's report (counts and rates only)
 
@@ -29,7 +30,8 @@ written over: an existing name is refused. Changing the config changes only pred
 Scoring. Outcomes are the sales ledger's sale events (tools/salesledger, count "best": scanner-observed sold markers,
 not confirmed trades, every seller) whose first sold sighting is after the seal time and within 24 or 72 hours, per
 unit as the published typical is (price / quantity, Stars per stack as the board does). A file is scored only when the
-ledger has processed every pass up to the window's end plus a grace period; until then it is pending. If the ledger is
+ledger has processed every pass up to the window's end plus a grace period AND every UTC day of the window is in that
+world's ledger (indexed with sold sightings, files on disk); until then it is pending. If the ledger is
 still behind max_wait_days after the window closed, the file is scored as "missing" with the reason, counted and
 flagged, never silently dropped and never counted as unsold.
 
@@ -154,11 +156,12 @@ def game_version(at):
 
 
 def seal(store, world, summary, at, source, cfg, listing=None):
-    """write one sealed prediction file for a world; returns its key"""
+    """write one sealed prediction file for a world; returns its key, or None when the world is already sealed that UTC day"""
     if summary.get("world") not in (None, world): raise ValueError("summary is for %s, not %s" % (summary.get("world"), world))
     listing = store.ls("pred/%s/" % world) if listing is None else listing
     prev = sorted(listing, key=lambda k: NAME.match(k).group(1) if NAME.match(k) else "")
     prev_key = prev[-1] if prev else None
+    if prev_key and NAME.match(prev_key).group(1)[:10] == _day(at): return None     # once per world per UTC day: a second run that night (a manual dispatch, a re-run) seals nothing, so no item-day counts twice
     if prev_key and NAME.match(prev_key).group(1) >= _stamp(at): raise ValueError("a sealed file at or after this time exists: " + prev_key)
     prev_doc = store.read(prev_key) if prev_key else None
     rows = []
@@ -237,6 +240,25 @@ def ledger_through(ledger_root, world):
     except (OSError, ValueError): return None
 
 
+def ledger_days(ledger_root, world, lo, hi):
+    """None when every UTC day touching (lo, hi] is in the world's ledger: listed in its index with sold sightings AND its
+    file (closed day) or segments (open day) on disk. Else why not. The checkpoint alone is not enough: a checkpoint
+    past the window with a world's days absent or empty would read as "nothing sold" (thread 02 review, Dec 22)."""
+    try:
+        with open(os.path.join(ledger_root, world, "index.json")) as f: days = json.load(f).get("days") or {}
+    except (OSError, ValueError): return "no ledger index for " + world
+    d, last = datetime.date.fromisoformat(_day(lo)), datetime.date.fromisoformat(_day(hi))
+    while d <= last:
+        day = d.isoformat(); e = days.get(day) or {}
+        if not (e.get("sold") or 0) > 0: return "ledger has no sold sightings for %s %s" % (world, day)
+        md = os.path.join(ledger_root, world, day[:7])
+        seg = os.path.join(md, day)
+        if not (os.path.exists(os.path.join(md, day + ".jsonl.gz")) or (os.path.isdir(seg) and any(fn.endswith(".jsonl") for fn in os.listdir(seg)))):
+            return "ledger files missing for %s %s" % (world, day)
+        d += datetime.timedelta(days=1)
+    return None
+
+
 def score(store, ledger_root, now, read_events=None):
     """score every sealed file whose window has closed. Returns {"scored", "pending", "missing", "errors"}."""
     if read_events is None:
@@ -257,11 +279,12 @@ def score(store, ledger_root, now, read_events=None):
             end = doc["at"] + max(cfg["horizons_h"]) * 3600
             if now < end + cfg["grace_h"] * 3600: st["pending"] += 1; continue
             skey = "%sscore/%s/%s-%s.json.gz.enc" % (PRE, world, m.group(1), m.group(2))
-            if thru is None or thru < end + cfg["grace_h"] * 3600:
+            gap = "ledger off" if thru is None else "ledger processed only up to %s" % _stamp(thru) if thru < end + cfg["grace_h"] * 3600 \
+                else ledger_days(ledger_root, world, doc["at"], end)
+            if gap:
                 if now < end + cfg["max_wait_days"] * 86400: st["pending"] += 1; continue
                 store.write_once(skey, {"schema": SCHEMA_SCORE, "pred": key, "pred_sha256": _sha(doc), "world": world, "status": "missing",
-                                        "why": "ledger off" if thru is None else "ledger processed only up to %s" % _stamp(thru),
-                                        "at": int(now), "rows": None}, scores)
+                                        "why": gap, "at": int(now), "rows": None}, scores)
                 st["missing"] += 1; continue
             if cache is None or cache[0] > doc["at"] or cache[1] < end:
                 lo = doc["at"]; hi = max(end, int(now))
@@ -518,8 +541,8 @@ def main(argv=None):
         commit = os.popen("git -C '%s' rev-parse HEAD 2>/dev/null" % a.archive).read().strip() or None
         for world, rel in WORLDS:
             with open(os.path.join(a.archive, rel)) as f: summ = json.load(f)
-            seal(store, world, summ, now, {"file": rel, "archive_commit": commit}, cfg)
-            print("sealed %s: %d rows" % (world, len(summ.get("rows") or [])))
+            k = seal(store, world, summ, now, {"file": rel, "archive_commit": commit}, cfg)
+            print(("sealed %s: %d rows" % (world, len(summ.get("rows") or []))) if k else "%s: already sealed today, nothing written" % world)
 
     def do_score():
         st = score(store, os.path.join(a.archive, "data", "ledger"), now)
