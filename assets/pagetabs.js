@@ -21,8 +21,15 @@
     secs.forEach(function (s) { s.classList.toggle("on", s.getAttribute("data-tab") === n); });
     btns.forEach(function (b) { b.setAttribute("aria-selected", b.textContent === n ? "true" : "false"); });
   }
-  // the bar goes right after the header card; on desktops pages.css keeps it hidden and every card shows
-  var head = lay.querySelector("section.blk.head");
-  if (head && head.parentNode) head.parentNode.insertBefore(bar, head.nextSibling); else lay.insertBefore(bar, lay.firstChild);
-  lay.classList.add("tabbed"); show(want);
+  // the bar goes right after the header card. Computers never see it (pages.css), so it is only put in at phone width:
+  // adding it while a computer's browser puts the reader back after Back moved them hundreds of pixels (site audit SA-66).
+  var phone = matchMedia("(max-width: 760px)"), done = false;
+  function setUp() {
+    if (done || !phone.matches) return; done = true;
+    var head = lay.querySelector("section.blk.head");
+    if (head && head.parentNode) head.parentNode.insertBefore(bar, head.nextSibling); else lay.insertBefore(bar, lay.firstChild);
+    lay.classList.add("tabbed"); show(want);
+  }
+  setUp();
+  if (!done) { if (phone.addEventListener) phone.addEventListener("change", setUp); else if (phone.addListener) phone.addListener(setUp); }
 })();

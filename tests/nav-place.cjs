@@ -3,6 +3,8 @@
 //   SA-65  Choosing a second map added no step to the browser's history, so Back left the maps page.
 //   SA-68  A shared route (/map.html#route=A|B) opened at the empty form, above its directions.
 //   SA-69  A link to one quest (/quests.html#q-1003) put the quest under the fixed top bar.
+//   SA-66  Back from a link on a training guide put a computer reader up to ~560 px from where they were: the phone tab
+//          bar (hidden on computers) was added while the browser was putting them back.
 //   SA-74  "Full page" in a Zenith item window opened the item's page in Windia.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/nav-place.cjs /tmp/world.json   (exit 1 on any failure)
 // world.json from the live branch (the Smoke job downloads it first): the maps page needs it and the pack does not hold it.
@@ -58,6 +60,27 @@ const bar = (p) => p.evaluate(() => { const b = document.querySelector(".sitenav
         ok("SA-68: no page errors, " + view, !errs.length, errs.join(" | "));
         await c.close();
       }
+    }
+    // SA-66: Back from a link on a training guide returns the reader to where they were (a computer), and phones still get tabs
+    for (const pg of ["/training/level-21-30/", "/training/bowman/"]) {
+      const c = await context("desktop"), p = await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto("https://maplefm.gg" + pg, { waitUntil: "load" }); await p.waitForTimeout(800);
+      await p.evaluate(() => window.scrollTo(0, 1281)); await p.waitForTimeout(400);
+      const y0 = await p.evaluate(() => Math.round(scrollY));
+      const l = await p.evaluate(() => { const a = [...document.querySelectorAll("main a[href^='/']")].find((a) => { const r = a.getBoundingClientRect(); return r.top > 80 && r.bottom < innerHeight - 20 && r.width > 0; }); if (!a) return null; const r = a.getBoundingClientRect(); return { h: a.getAttribute("href"), x: r.left + 4, y: r.top + r.height / 2 }; });
+      if (l) { await p.mouse.click(l.x, l.y); await p.waitForURL((u) => !u.pathname.endsWith(pg) || u.hash, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(800); await p.goBack({ waitUntil: "load" }); await p.waitForTimeout(1000); }
+      const y1 = await p.evaluate(() => Math.round(scrollY));
+      ok("SA-66: the guide was scrolled and a link followed (or this proves nothing), " + pg, l && y0 > 1000, JSON.stringify({ y0, l }));
+      ok("SA-66: Back from a link returns to the same place on " + pg, Math.abs(y1 - y0) <= 40, JSON.stringify({ left: y0, back: y1, link: l && l.h }));
+      ok("SA-66: no page errors, " + pg, !errs.length, errs.join(" | "));
+      await c.close();
+    }
+    {
+      const c = await context("phone"), p = await c.newPage();
+      await p.goto("https://maplefm.gg/training/level-21-30/", { waitUntil: "load" }); await p.waitForTimeout(600);
+      const t = await p.evaluate(() => { const b = document.querySelector(".ptabs"); return { tabs: b ? b.querySelectorAll("button").length : 0, shown: b ? getComputedStyle(b).display : "none", hidden: [...document.querySelectorAll(".lay section.blk[data-tab]:not(.head)")].filter((s) => getComputedStyle(s).display === "none").length }; });
+      ok("SA-66: phones still show a guide's parts as tabs, one at a time", t.tabs >= 2 && t.shown !== "none" && t.hidden >= 1, JSON.stringify(t));
+      await c.close();
     }
     // SA-74: the item window's Full page link keeps the window's world
     for (const [w, want] of [["zenith", "/item/work-gloves/?w=zenith"], ["", "/item/work-gloves/"]]) {
