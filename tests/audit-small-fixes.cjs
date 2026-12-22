@@ -148,6 +148,24 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       ok("AC-3: no page errors", !errs.length, errs.join(" | "));
       await c.close();
     }
+    // AC-3 / SA-99: the same links opened FRESH (a shared link, a new tab): the item list may arrive before or after the
+    // prices, so a page that stays open, as above, can't see this. Each name twice on a computer and once on a phone.
+    for (const [dev, times] of [["desktop", 2], ["phone", 1]]) {
+      const c = await context(dev), wrong = [], errs = [];
+      const names = ["Glowing Mushroom"].concat(JSON.parse(read("data/itemdb.json")).items.map((r) => r[0]).filter((n) => /^Gold Brist$|^A Gift for JM$/.test(n)));
+      for (let t = 0; t < times; t++) for (const n of names) {
+        const p = await c.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+        await p.goto("https://maplefm.gg/#item=" + encodeURIComponent(n), { waitUntil: "domcontentloaded" });
+        await p.waitForFunction((n) => { const ip = document.getElementById("ip"); return ip && ip.dataset.item && ip.dataset.item.toLowerCase() === n.toLowerCase(); }, n, { timeout: 15000 }).catch(() => {});
+        await p.waitForTimeout(1500);   // and it stays that item once the prices are in
+        const got = await p.evaluate(() => (document.getElementById("ip") || {}).dataset.item);
+        if (!got || got.toLowerCase() !== n.toLowerCase()) wrong.push(n + " -> " + got);
+        await p.close();
+      }
+      ok("AC-3 (" + dev + "): a fresh link to an unlisted item opens that item, every time (" + names.length * times + " loads)", names.length >= 2 && !wrong.length, wrong.join(" | ") || names.join(", "));
+      ok("AC-3 (" + dev + "): no page errors on fresh links", !errs.length, errs.slice(0, 3).join(" | "));
+      await c.close();
+    }
     // SA-45: every share picture the quest route names exists in this checkout
     {
       const html = read("quests/route/index.html"), imgs = [...html.matchAll(/<meta[^>]+(?:property|name)="(?:og|twitter):image"[^>]+content="https:\/\/maplefm\.gg\/([^"]+)"/g)].map((m) => m[1]);
