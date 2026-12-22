@@ -3117,7 +3117,7 @@
   function loadMega(force) {
     if (!force && Date.now() - MEGA_AT < 3e4) return;
     MEGA_AT = Date.now();
-    fetch(ACCT + "/deals/mega" + (ALTW ? "?world=zenith" : ""), { credentials: "include" }).then(function (r) {
+    fetch(ACCT + "/deals/mega?all=1" + (ALTW ? "&world=zenith" : ""), { credentials: "include" }).then(function (r) {
       return r.json().then(function (j) { return { st: r.status, j: j }; });
     }).then(function (x) {
       // a passing server fault keeps the list that is there; only a lost sign-in or role empties it
@@ -3129,7 +3129,7 @@
   }
   function megaListing(d) {
     var i = D && D.byName[d.item]; if (!i) return null; var s = String(d.s || "").toLowerCase();
-    return (i.buy || []).filter(function (x) { return String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - d.p) < 1; }).sort(function (a, b) { return (b.t || 0) - (a.t || 0); })[0] || null;
+    return (i.buy || []).filter(function (x) { return Math.abs((x.u || 0) - d.p) < 1 && String(x.s || "").toLowerCase() === s; }).sort(function (a, b) { return (b.t || 0) - (a.t || 0); })[0] || null;
   }
   // One deal as the deals list shows it (assets/deals.js). Status: "up" seen in the last 15 minutes, "recent" in the last
   // 2 hours, "maybe" longer ago; "reported" or "mine" a player's report, "gone" a scan that no longer found it, "sold" a
@@ -3139,7 +3139,7 @@
   function megaNow(d) {
     // the same listing on the board now: same seller, item and price each
     var i = D && D.byName[d.item], at = d.t * 1000; if (!i) return { st: ageSt(at), seen: at };
-    var s = String(d.s || "").toLowerCase(), same = function (x) { return String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - d.p) < 1; };
+    var s = String(d.s || "").toLowerCase(), same = function (x) { return Math.abs((x.u || 0) - d.p) < 1 && String(x.s || "").toLowerCase() === s; };
     // a sale from before the deal was posted is another copy's
     var sale = (i.sales || []).filter(function (x) { return (x.t || 0) > at - 6e5 && same(x); }).sort(function (a, b) { return b.t - a.t; })[0];
     var hits = (i.buy || []).filter(same).sort(function (a, b) { return (b.t || 0) - (a.t || 0); }), open = hits.filter(function (x) { return x.st !== "gone" && x.st !== "sold"; })[0], x = open || hits[0];
@@ -3157,7 +3157,7 @@
       roll: eq ? String(d.roll || "").replace(/\b(\d+) of (\d+) slots used\b/g, function (m, u, z) { return z - u + (z - u === 1 ? " slot left" : " slots left"); }) : "", s: l ? sname(l) : d.s, c: px.c, r: px.r, px: px, l: l };
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "7692d17d", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "2a786eaf", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),

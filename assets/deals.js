@@ -106,7 +106,7 @@
     QUICK.forEach(function (k) { var b = btn("", "", function () { sortBy(V, k); }); b.dataset.k = k; seg.appendChild(b); });
     var sel = E("select"); sel.setAttribute("aria-label", "More ways to sort"); var o0 = E("option", null, "More"); o0.value = ""; sel.appendChild(o0);
     MORE.forEach(function (k) { var d = KEY[k][2]; [d, -d].forEach(function (dir) { var o = E("option", null, KEY[k][dir < 0 ? 3 : 4]); o.value = k + ":" + dir; sel.appendChild(o); }); });
-    sel.addEventListener("change", function () { var v = sel.value.split(":"); if (v[1]) { V.S.k = v[0]; V.S.dir = +v[1]; keep(V); draw(V); } else paint(V); });
+    sel.addEventListener("change", function () { var v = sel.value.split(":"); if (v[1]) { V.S.k = v[0]; V.S.dir = +v[1]; keep(V); redo(V); } else paint(V); });
     var sw = E("span", "dl-more"); sw.appendChild(sel); seg.appendChild(sw); bar.appendChild(seg);
     V.fb = btn("dl-fb", "Filter", function () { V.open = !V.open; paint(V); if (V.open && V.tools) V.fp.insertBefore(V.tools, V.fp.firstChild); }); V.fb.setAttribute("aria-controls", "dl-fp-" + V.kind); bar.appendChild(V.fb);
     V.seg = seg; V.sel = sel; V.info = E("div", "dl-info"); bar.insertBefore(V.info, V.fb); h.appendChild(bar);
@@ -115,6 +115,9 @@
     COLS.forEach(function (k) { var c = E("th", "c-" + k), b = btn("", "", function () { sortBy(V, k); }); c.scope = "col"; b.dataset.k = k; c.appendChild(b); V.heads[k] = c; tr.appendChild(c); });
     var x = E("th", "c-x"); x.appendChild(E("span", "dl-sr", "Details")); tr.appendChild(x); th.appendChild(tr); t.appendChild(th);
     V.tb = E("tbody"); V.tb.id = V.kind === "mega" ? "mega-rows" : "deal-rows"; t.appendChild(V.tb); h.appendChild(t);
+    // more rows as the end of the list comes near; the button is there for a browser that can't watch for it, and for the keyboard
+    V.next = btn("dl-next", "Show more deals", function () { more(V); }); V.next.hidden = true; h.appendChild(V.next);
+    if (window.IntersectionObserver) { V.io = new IntersectionObserver(function (L) { if (L[L.length - 1].isIntersecting && !V.next.hidden) { more(V); V.io.unobserve(V.next); V.io.observe(V.next); } }, { rootMargin: "900px 0px" }); V.io.observe(V.next); }
     V.none = E("div", "empty dl-none"); V.none.hidden = true; h.appendChild(V.none);
     // the layout follows the width there is and the size text is set to
     V.probe = E("span", "dl-probe", "M"); V.probe.setAttribute("aria-hidden", "true"); h.appendChild(V.probe);
@@ -152,9 +155,9 @@
     fi.addEventListener("input", function () { var v = amount(fi.value); if (v !== v) { fi.setAttribute("aria-invalid", "true"); return; } fi.removeAttribute("aria-invalid"); H.setFee(Math.max(0, Math.min(50, v || 0))); draw(V); }); fe.appendChild(fi); fe.appendChild(E("small", null, "No fee is confirmed yet, so profits are shown before fees. Enter yours to take it off.")); f.appendChild(fe); V.inputs.push(fi);
     return f;
   }
-  function changed(V) { keep(V); draw(V); }
-  function sortBy(V, k) { var S = V.S; if (S.k === k) S.dir = -S.dir; else { S.k = k; S.dir = KEY[k][2]; } keep(V); draw(V); }
-  function clear(V) { var S = V.S; S.budget = 0; S.age = 0; S.f = {}; if (H.clearTools && V.tools) H.clearTools(); keep(V); draw(V); }
+  function changed(V) { keep(V); redo(V); }
+  function sortBy(V, k) { var S = V.S; if (S.k === k) S.dir = -S.dir; else { S.k = k; S.dir = KEY[k][2]; } keep(V); redo(V); }
+  function clear(V) { var S = V.S; S.budget = 0; S.age = 0; S.f = {}; if (H.clearTools && V.tools) H.clearTools(); keep(V); redo(V); }
   function chips(V) {
     var S = V.S, a = [], add = function (t, f) { a.push([t, f]); };
     if (S.budget) add("Budget " + M(S.budget), function () { S.budget = 0; });
@@ -174,7 +177,7 @@
   function td(c, kid) { var t = E("td", "c-" + c); if (kid != null) t.appendChild(typeof kid === "string" ? document.createTextNode(kid) : kid); return t; }
   function mz(v, plus, f) { return E("span", "num mz", (plus && v > 0 ? "+" : "") + (f || M)(v)); }
   function row(V, w) {
-    var r = w.r, ok = can(r.st), gone = dead(r.st), tr = E("tr", (gone ? "dl-dead " : "") + "dl-" + r.st + (r.pin ? " pinned" : "")); tr.dataset.item = r.item; tr.dataset.id = r.id; tr.tabIndex = 0;
+    var r = w.r, gone = dead(r.st), tr = E("tr", (gone ? "dl-dead " : "") + "dl-" + r.st + (r.pin ? " pinned" : "")); tr.dataset.item = r.item; tr.dataset.id = r.id; tr.tabIndex = 0;
     var it = E("div", "dl-it"), ic = E("span", "dl-ic"), im = H.icon(r.item); if (im) ic.appendChild(im); it.appendChild(ic);
     var nm = E("div", "dl-nm"), b = E("b", null, r.name + (r.q > 1 ? " \u00d7" + r.q.toLocaleString("en-US") : "")); nm.appendChild(b);
     if (r.eq || r.roll) { var ss = E("small", "dl-ss"); stats(r, ss); nm.appendChild(ss); }
@@ -186,12 +189,21 @@
     var of = E("span", "dl-off", Math.abs(Math.round(w.off * 100)) + "%"); of.appendChild(E("i", w.off < 0 ? "" : "dl-ph", w.off < 0 ? " over" : " under")); of.appendChild(E("i", "dl-ph dl-ty", " " + M(r.typ))); tr.appendChild(td("off", of));
     tr.appendChild(td("typ", mz(r.typ))); tr.appendChild(td("q", r.q.toLocaleString("en-US")));
     var wh = E("div", "dl-wh"); wh.appendChild(H.pin(r)); wh.appendChild(E("span", "dl-s", r.s || "Name not read")); tr.appendChild(td("where", wh));
-    tr.appendChild(td("t", span(Date.now() - r.t))); tr.appendChild(td("seen", E("span", "dl-st", when(r))));
+    tr.appendChild(td("t", "")); tr.appendChild(td("seen", E("span", "dl-st")));
     var x = btn("dl-x", "", function (e) { e.stopPropagation(); V.exp = V.exp === r.id ? null : r.id; draw(V); var a = V.tb.querySelector('tr[data-id="' + r.id + '"] .dl-x'); if (a) a.focus({ preventScroll: true }); }); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'; x.setAttribute("aria-label", "How the profit for " + r.name + " is worked out"); x.setAttribute("aria-expanded", V.exp === r.id); tr.appendChild(td("x", x));
-    tr.setAttribute("aria-label", r.name + ", " + M(r.p) + " mesos" + (r.q > 1 ? " each" : "") + ", " + (gone ? "no longer available, was " : ok ? "" : "may be gone, ") + (w.net == null ? "no profit estimate" : "estimated profit " + feeWord() + " " + M(w.net)) + ", " + Math.abs(Math.round(w.off * 100)) + (w.off < 0 ? "% over typical, " : "% under typical, ") + when(r, true));
+    clock(tr, w);
     var open = function (e) { if (e.target.closest && e.target.closest("button, a, .pin, .pinpop")) return; H.open(r); };
     tr.addEventListener("click", open); tr.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target === tr) open(e); }); if (H.tip && V.exp !== r.id) H.tip(it, r);   // over the item only: on the row it covered the prices and the open details
     return tr;
+  }
+  // the parts of a row that change by the minute
+  function clock(tr, w) {
+    var r = w.r, set = function (e, t) { if (e.textContent !== t) e.textContent = t; }; set(tr.querySelector(".c-t"), span(Date.now() - r.t)); set(tr.querySelector(".dl-st"), when(r));
+    tr.setAttribute("aria-label", r.name + ", " + M(r.p) + " mesos" + (r.q > 1 ? " each" : "") + ", " + (dead(r.st) ? "no longer available, was " : can(r.st) ? "" : "may be gone, ") + (w.net == null ? "no profit estimate" : "estimated profit " + feeWord() + " " + M(w.net)) + ", " + Math.abs(Math.round(w.off * 100)) + (w.off < 0 ? "% over typical, " : "% under typical, ") + when(r, true));
+  }
+  // everything else a row shows: while this stays the same the row on the page is kept as it is
+  function face(V, w) {
+    var r = w.r, L = statsOf(r); return JSON.stringify([r.st, !!r.pin, r.q, r.name, r.roll, !!r.ask, r.p, r.typ, w.net, w.ret, w.off, r.s, r.c, r.r, r.l ? r.l.t : 0, r.x ? !!REF : 0, L && L.map(function (s) { return [s.t, s.tone]; }), V.exp === r.id]);
   }
   function stats(r, box) {
     var L = statsOf(r); if (r.x && !REF) refs(); box.textContent = "";
@@ -206,20 +218,36 @@
       .filter(Boolean).forEach(function (x) { var d = E("div", x[2] ? "dl-nx" : ""); d.appendChild(E("dt", null, x[0])); d.appendChild(E("dd", null, x[1])); dl.appendChild(d); });
     t.appendChild(dl); t.appendChild(E("p", null, w.net == null ? "No profit is estimated here: the price rests on asking prices, not sales." : "An estimate if resold at " + M(w.back) + ", not a promise. Prices move and it may take time to sell.")); tr.appendChild(t); return tr;
   }
+  var PAGE = 60;
+  function nodes(V, from, to, kept) {
+    var out = []; for (var i = from; i < to; i++) { var w = V.todo[i]; if (!w.r) { out.push(w); continue; }
+      var k = face(V, w), tr = kept && kept[w.r.id]; if (tr && tr.face === k) { clock(tr, w); delete kept[w.r.id]; } else { tr = row(V, w); tr.face = k; } out.push(tr); if (V.exp === w.r.id) out.push(detail(V, w)); }
+    V.drawn = to; V.next.hidden = to >= V.todo.length; return out;
+  }
+  function more(V) { var fr = document.createDocumentFragment(); nodes(V, V.drawn, Math.min(V.todo.length, V.drawn + PAGE)).forEach(function (e) { fr.appendChild(e); }); V.tb.appendChild(fr); }
+  // rows that still say the same stay where they are, so a refresh far down a long list doesn't stall the page
+  function place(V, n) {
+    var tb = V.tb, kept = {}, L, cur; [].forEach.call(tb.children, function (e) { if (e.dataset.id) kept[e.dataset.id] = e; });
+    L = nodes(V, 0, Math.min(V.todo.length, n), kept); L.forEach(function (e) { e.stay = true; });
+    [].slice.call(tb.children).forEach(function (e) { if (!e.stay) tb.removeChild(e); }); cur = tb.firstChild;
+    L.forEach(function (e) { e.stay = false; if (e === cur) cur = cur.nextSibling; else tb.insertBefore(e, cur); });
+  }
+  // a new order or filter starts again from the first page
+  function redo(V) { V.drawn = 0; draw(V); }
   function draw(V) {
-    var S = V.S, R = pickRows(V), old = S.all ? R.off : [], tb = V.tb, a = document.activeElement, was = a && a.tagName === "TR" && tb.contains(a) ? a.dataset.id : null; layout(V); paint(V); tb.className = "dl-by-" + S.k;
-    tb.textContent = ""; var fr = document.createDocumentFragment(), put = function (w) { fr.appendChild(row(V, w)); if (V.exp === w.r.id) fr.appendChild(detail(V, w)); };
-    R.on.forEach(put);
+    var S = V.S, R = pickRows(V), old = S.all ? R.off : [], tb = V.tb, a = document.activeElement, was = a && a.tagName === "TR" && tb.contains(a) ? a.dataset.id : null; if (!V.lay) layout(V); paint(V); tb.className = "dl-by-" + S.k;
+    // the whole list, in order; a busy day holds over a thousand deals, so only the first PAGE are drawn and more() adds the rest on the way down
+    var todo = R.on.slice();
     [["Not seen in the last 2 hours", function (w) { return !dead(w.r.st); }], ["Sold or gone", function (w) { return dead(w.r.st); }]].forEach(function (g) {
-      var L = old.filter(g[1]); if (!L.length) return; var d = E("tr", "dl-div"), c = E("th", null, g[0] + " (" + L.length + ")"); c.colSpan = COLS.length + 1; c.scope = "rowgroup"; d.appendChild(c); fr.appendChild(d); L.forEach(put); });
-    tb.appendChild(fr); if (was) { var f = tb.querySelector('tr[data-id="' + was + '"]'); if (f) f.focus({ preventScroll: true }); }
+      var L = old.filter(g[1]); if (!L.length) return; var d = E("tr", "dl-div"), c = E("th", null, g[0] + " (" + L.length + ")"); c.colSpan = COLS.length + 1; c.scope = "rowgroup"; d.appendChild(c); todo.push(d); todo = todo.concat(L); });
+    var n = Math.max(PAGE, V.drawn || 0), hold = V.exp ? todo.findIndex(function (w) { return w.r && w.r.id === V.exp; }) + 1 : 0; V.todo = todo; place(V, Math.max(n, hold)); if (was && document.activeElement !== a) { var f = tb.querySelector('tr[data-id="' + was + '"]'); if (f) f.focus({ preventScroll: true }); }
     // one line: how many can be bought now, the way to the rest, and the filters that are on
     var hid = V.rows.length - R.on.length - R.off.length, C = chips(V), inf = V.info; inf.textContent = "";
     if (V.rows.length) {
       inf.appendChild(E("span", "dl-n", R.on.length + " available now")); inf.appendChild(E("span", "dl-fw", "Profit is " + feeWord()));
-      if (R.off.length) { var sh = btn("dl-all", S.all ? "Hide older and sold" : "Show " + R.off.length + " older or sold", function () { S.all = !S.all; keep(V); draw(V); V.info.querySelector(".dl-all").focus({ preventScroll: true }); }); sh.setAttribute("aria-pressed", S.all); inf.appendChild(sh); }
+      if (R.off.length) { var sh = btn("dl-all", S.all ? "Hide older and sold" : "Show " + R.off.length + " older or sold", function () { S.all = !S.all; keep(V); redo(V); V.info.querySelector(".dl-all").focus({ preventScroll: true }); }); sh.setAttribute("aria-pressed", S.all); inf.appendChild(sh); }
     }
-    C.forEach(function (c) { var b = btn("dl-chip", c[0] + " \u2715", function () { c[1](); keep(V); draw(V); V.fb.focus({ preventScroll: true }); }); b.setAttribute("aria-label", "Remove filter: " + c[0]); inf.appendChild(b); });
+    C.forEach(function (c) { var b = btn("dl-chip", c[0] + " \u2715", function () { c[1](); keep(V); redo(V); V.fb.focus({ preventScroll: true }); }); b.setAttribute("aria-label", "Remove filter: " + c[0]); inf.appendChild(b); });
     if (C.length) inf.appendChild(btn("dl-clr", "Clear all", function () { clear(V); V.fb.focus({ preventScroll: true }); }));
     inf.hidden = !V.rows.length; V.seg.hidden = !V.rows.length; V.fb.hidden = !V.rows.length && !V.tools; if (V.fb.hidden) V.fp.hidden = true;   // nothing to sort or filter yet
     var none = !R.on.length && !old.length; V.none.hidden = !none; tb.parentNode.hidden = none;

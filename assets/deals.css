@@ -111,7 +111,8 @@
 .dl-w0 tr[data-item] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "item" "net" "p" "off" "ret" "where" "seen"; } .dl-w0 tr[data-item] td.c-seen { grid-area: seen; justify-self: start; } .dl-w0 .c-where { padding-right: 0 !important; } .dl-w0 tr td.c-net, .dl-w0 tr td.c-ret, .dl-w0 tr td.c-seen { text-align: left !important; } .dl-w0 .dl-wh { flex-wrap: wrap; } .dl-w0 .dl-seg { flex-wrap: wrap; } .dl-w0 .dl-s, .dl-w0 .dl-st, .dl-w0 .dls .pin { white-space: normal; } .dl-w0 .dl-seg select { max-width: none; } .dl-w0 .dl-bud, .dl-w0 .dl-fee { grid-template-columns: minmax(0, 1fr); } .dl-w0 .dl-r { grid-template-columns: 1fr 1fr; } .dl-w0 .dl-r span { grid-column: 1 / -1; }
 .dls .dl-none { padding: 30px 16px; text-align: center; } .dl-none strong { display: block; margin-bottom: 4px; }
 .dls .dl-seg[hidden], .dls .dl-fb[hidden] { display: none; }
-.dls .dl-again { margin-top: 12px; min-height: 44px; padding: 0 18px; border: 1px solid var(--accent); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.dls .dl-next { display: block; margin: 12px auto; } .dls .dl-next[hidden] { display: none; }
+.dls .dl-next, .dls .dl-again { margin-top: 12px; min-height: 44px; padding: 0 18px; border: 1px solid var(--accent); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 @media (hover: hover) { .dls tbody tr[data-item]:hover { background: var(--panel2); } }
 @media (prefers-reduced-motion: reduce) { .dl-x svg { transition: none; } }
 /* fees are unknown until confirmed (owner, Dec 22 2026): the words sit with the figures, once per screen */

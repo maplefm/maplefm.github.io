@@ -31,7 +31,7 @@ function make() {
   return out.sort((a, b) => b.t - a.t);
 }
 // what the list shows, and the numbers behind each row
-const list = (p, k = "mega") => p.evaluate((k) => { const V = FMDEALS._.views[k], by = {}; V.shown.on.concat(V.shown.off).forEach((w) => { by[w.r.id] = w; }); const tb = document.getElementById(k === "mega" ? "mega-rows" : "deal-rows"); let past = false; const rows = [];
+const list = (p, k = "mega") => p.evaluate((k) => { const V = FMDEALS._.views[k], by = {}, nx = V.host.querySelector(".dl-next"); for (let i = 0; i < 99 && !nx.hidden; i++) nx.click();   /* the whole list, as someone who scrolls to its end gets it */ V.shown.on.concat(V.shown.off).forEach((w) => { by[w.r.id] = w; }); const tb = document.getElementById(k === "mega" ? "mega-rows" : "deal-rows"); let past = false; const rows = [];
   [...tb.children].forEach((e) => { if (e.classList.contains("dl-div")) { past = true; return; } if (!e.dataset.id) return; const w = by[e.dataset.id], t = e.innerText.replace(/\s+/g, " "); rows.push({ id: e.dataset.id, past, t, st: w.r.st, p: w.r.p, typ: w.r.typ, q: w.r.q, t0: w.r.t, seen: w.r.seen, name: w.r.name.toLowerCase(), c: w.r.c, units: w.units, net: w.net, ret: w.ret, off: w.off, ask: !!w.r.ask, buy: getComputedStyle(e.querySelector(".c-p")).textDecorationLine }); });
   return { rows, info: tb.closest(".dls").querySelector(".dl-info").innerText.replace(/\s+/g, " "), n: V.rows.length, now: Date.now() }; }, k);
 const go = async (p, s, k = "mega") => { if (s !== "desk") { await p.locator('.nb [data-nb="deals"]').tap(); await p.waitForTimeout(300); } await p.locator("#tab-" + (k === "mega" ? "mega" : "deals")).click(); await p.waitForSelector((k === "mega" ? "#mega-rows" : "#deal-rows") + " tr[data-item]", { timeout: 20000 }); await p.waitForTimeout(400); };
@@ -121,6 +121,18 @@ async function early(b, s) {
   const tab = (k) => p.evaluate((k) => document.getElementById("tab-" + k).click(), k); await tab("mega"); await p.waitForFunction(() => window.FMDEALS, null, { timeout: 10000 }); await tab("deals"); await p.waitForTimeout(150); await tab("mega");
   await p.waitForSelector("#mega-rows tr[data-item]", { timeout: 15000 }).catch(() => {}); ok(s, "switching deals tabs while the list still loads: no error, and the list comes", !p.errs.length && await p.locator("#mega-rows tr[data-item]").count() > 5, p.errs[0]); await c.close();
 }
+// a busy day: over a thousand deals, sorted as a whole, drawn a part at a time
+async function many(b, s) {
+  const p = await open(b, s), c = p.context(), base = c.deals; let asked = ""; c.deals = []; for (let i = 0; i < 1200; i++) { const d = base[i % base.length], q = Math.max(1, Math.round(d.p * (1 - (i % 40) / 100))); c.deals.push(Object.assign({}, d, { t: d.t - i, p: q })); }
+  p.on("request", (r) => { if (/\/deals\/mega/.test(r.url())) asked = r.url(); }); await load(p); await go(p, s); ok(s, "it asks for the whole day", /[?&]all=1/.test(asked), asked);
+  const S = () => p.evaluate(() => { const V = FMDEALS._.views.mega, ids = [...document.querySelectorAll("#mega-rows tr[data-item]")].map((e) => e.dataset.id), want = V.shown.on.map((w) => w.r.id); return { n: ids.length, all: want.length, right: ids.every((x, i) => x === want[i]), top: V.shown.on[0].net, max: Math.max(...V.rows.filter((r) => /up|recent/.test(r.st)).map((r) => FMDEALS._.work(r, V.S, 0).net)), y: Math.round(scrollY) }; });
+  let v = await S(); ok(s, "only the first part is drawn, the count is of all of them, and the best of the whole day is first", v.n < 200 && v.all > 250 && v.right && Math.abs(v.top - v.max) < 1, v);
+  const d0 = v.n; for (let i = 0; i < 6; i++) { await p.evaluate(() => scrollTo(0, document.querySelector("#mega-list .dl-t").getBoundingClientRect().bottom + scrollY - innerHeight)); await p.waitForTimeout(250); } v = await S(); ok(s, "more come on the way down, in order", v.n > d0 + 100 && v.right, [d0, v]);
+  const y = v.y, keepN = v.n; await p.evaluate(() => { const V = FMDEALS._.views.mega, t = document.querySelectorAll("#mega-rows tr[data-item]"); t[100].mark = 1; FMDEALS.render("mega", V.host, V.rows.slice(), { msg: V.msg }); }); await p.waitForTimeout(200); v = await S(); ok(s, "a refresh keeps the rows and the place", v.n === keepN && v.right && Math.abs(v.y - y) < 3 && await p.evaluate(() => document.querySelectorAll("#mega-rows tr[data-item]")[100].mark === 1), [y, keepN, v]);
+  // one deal goes and one gets cheaper: only those rows change, and the order stays right
+  await p.evaluate(() => { const V = FMDEALS._.views.mega, L = V.rows.slice(), g = V.shown.on[3].r.id, h = V.shown.on[5].r.id; FMDEALS.render("mega", V.host, L.filter((r) => r.id !== g).map((r) => (r.id === h ? Object.assign({}, r, { p: r.p * .5 }) : r)), { msg: V.msg }); }); await p.waitForTimeout(150); v = await S(); const now = await p.evaluate(() => { const V = FMDEALS._.views.mega, w = V.shown.on; return [...document.querySelectorAll("#mega-rows tr[data-item]")].every((e, i) => e.querySelector(".c-net").innerText.replace(/[^\d.KMB]/g, "").startsWith(FMDEALS._.M(w[i].net).replace(/[^\d.KMB]/g, "").slice(0, 2))); }); ok(s, "after a change every row shows its own deal", v.right && now, [v, now]);
+  await p.evaluate(() => scrollTo(0, 0)); await p.locator(s === "desk" ? '#mega-list thead button[data-k="off"]' : '#mega-list .dl-seg button[data-k="off"]').click(); await p.waitForTimeout(200); v = await S(); ok(s, "a new order starts from the top part again", v.n < 200 && v.right, v); ok(s, "no script errors with a full day", !p.errs.length, p.errs[0]); await c.close();
+}
 // what the list says while it loads, when it fails, when it is empty and when a refresh fails
 async function states(b, s) {
   const p = await open(b, s), c = p.context(); let mode = "wait", real = null, asked = 0; const cors = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };
@@ -135,7 +147,7 @@ async function states(b, s) {
   await c.close();
 }
 (async () => {
-  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, honest, visitor, early, states].map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
+  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, honest, visitor, early, states, many].map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
   // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /deals-list/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
