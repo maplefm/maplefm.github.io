@@ -771,11 +771,12 @@ def job_report(report_path, state_path, pdf_path=""):
         save(state_path, st)
 
 def kofi_names():
-    """The Tiger tier and up get their name in the nightly market close once a month (their tier's list on Ko-fi). The same
-    public list the supporters wall shows. If it can't be read, the next night tries again."""
+    """The names of supporters (Tiger and up, while the membership runs) who said yes to being named in the market close,
+    as they asked to be shown: "shown" in the server's list. Being on the supporters wall is not that yes (owner, Dec 22
+    2026: confirm the preferred name and consent first), so until the server keeps those answers this is empty."""
     try:
         l = json.load(urllib.request.urlopen(urllib.request.Request(f"{WORKER}/public/supporters", headers={"User-Agent": "clubfm"}), timeout=20))
-        return [n for n in (plain(x.get("ign") or x.get("name"), 24) for x in l if x.get("tier") in ("Tiger", "FangBlade", "Beta Tester")) if n != "?"]
+        return [plain(x["shown"], 24) for x in l if x.get("tier") in ("Tiger", "FangBlade", "Beta Tester") and isinstance(x.get("shown"), str) and x["shown"].strip()]
     except Exception: return []
 
 # ---------------------------------------------------------------- coverage

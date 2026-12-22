@@ -4328,7 +4328,12 @@ export async function kofi(req, env) {
   const id = String(d.discord_userid || "");
   // one payment is at most $500 and in USD: the token is a shared secret, not a signature, so the amounts are bounded
   const amount = Math.min(500, Number(d.amount || 0));
-  if (d.currency && String(d.currency).toUpperCase() !== "USD") return json({ ok: true, skipped: "currency" });
+  if (d.currency && String(d.currency).toUpperCase() !== "USD") {      // can't be added to a dollar total, but never lost in silence
+    const k = "kofi-cur:" + String(d.kofi_transaction_id || d.message_id || "");
+    if (!(await env.ACCOUNTS.get(k))) { await env.ACCOUNTS.put(k, "1", { expirationTtl: 90 * DAY });
+      await ownerNote(env, "kofi", [{ title: "💛 Ko-fi payment in " + String(d.currency).slice(0, 5).toUpperCase(), color: 0xf6c94a, description: "**" + String(d.from_name || "Someone").slice(0, 60) + "** paid in another currency, so the bot didn't count it, thank them or give roles. Please do those by hand.", url: "https://ko-fi.com/manage/supportreceived" }]).catch(() => {}); }
+    return json({ ok: true, skipped: "currency" });
+  }
   const seenKey = "kofi-tx:" + String(d.kofi_transaction_id || d.message_id || "");
   if (!(amount > 0) || await env.ACCOUNTS.get(seenKey)) return json({ ok: true, dup: true });
   // no more than 30 payments an hour, whatever ids they claim

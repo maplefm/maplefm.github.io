@@ -76,6 +76,9 @@ ok("a perk nothing delivers is never promised to someone new", !/market close|an
 ok("but the owner is told it may be owed", /Not built yet/.test(M.ownerLines(3, {}, yes, "sent").join("\n")) && /announcements/.test(M.ownerLines(3, {}, yes, "sent").join("\n")));
 for (const [how, want] of [["sent", /reached them/], ["waiting", /hasn't reached/], ["closed", /couldn't be delivered/], ["unclear", /didn't confirm/], ["refused", /didn't reach/]]) ok("the owner reads the truth: " + how, want.test(M.ownerLines(0, {}, yes, how)[0]) && (how === "sent" || !/^The thank-you reached/.test(M.ownerLines(0, {}, yes, how)[0])));
 
+w = world(); w.env.KOFI_TOKEN = "made-up-token"; const pay = (o) => I.kofi(new Request("https://api.test/kofi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ verification_token: "made-up-token", amount: "15", message_id: "m1", from_name: "Someone Made Up", ...o }) }), w.env);
+await pay({ currency: "EUR" }); await pay({ currency: "EUR" }); ok("a payment in another currency reaches the owner, once, and isn't counted", w.msgs().length === 1 && /EUR/.test(w.msgs()[0].body.embeds[0].title) && !Object.keys(w.kv).some((k) => /^kofi-log/.test(k)), [w.msgs(), Object.keys(w.kv)]);
+
 // ---------------------------------------------------------------- the grouped selling post
 const IDS = { at: 1, roles: { Windia: "RW", Zenith: "RZ", Both: "RB", mega: {} }, Windia: { selling: K.SELL_FORUM, mega: "MW", talk: "TW", feed: "FW" }, Zenith: { selling: "SZ", mega: "MZ", talk: "TZ", feed: "FZ" } };
 let NAMES = Array.from({ length: 12 }, (_, i) => "Item " + i), me = { id: "111", name: "Seller", ign: "Sellerguy", discordCreated: 1 };

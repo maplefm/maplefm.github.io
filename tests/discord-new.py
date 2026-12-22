@@ -115,6 +115,11 @@ ok("not shown: 3 sales, a move over 100%, or 60% on 12 sales", all(x not in F.ge
 ok("the totals are the day's own", f"**{len(sales)}** sales" in e["description"], e["description"])
 ok("the biggest sales and the price of the day are in the same post", "Biggest sales" in F and "Price of the day" in F, list(F))
 ok("nothing about coverage", "coverage" not in json.dumps(e).lower())
+def names(l):
+    keep = D.urllib.request.urlopen; D.urllib.request.urlopen = lambda r, timeout=0: io.BytesIO(json.dumps(l).encode())
+    try: return D.kofi_names()
+    finally: D.urllib.request.urlopen = keep
+ok("a supporter is named only after saying yes, by the name they chose, and only while their tier has it", names([{"tier": "Tiger", "ign": "NeverAsked", "name": "x"}, {"tier": "Tiger", "ign": "a", "shown": "Chosen"}, {"tier": "Suuushi", "shown": "TooLow"}, {"tier": "", "shown": "Left"}]) == ["Chosen"])
 g = board("Work Gloves", 700000, 1000000, equip=True); g["daily"] = [x + [30] for x in g["daily"]]; g.update(dailyC=[[ms(DAY - datetime.timedelta(days=1)), 500000, 9], [ms(DAY), 500000, 8]])
 _, e, _ = close([g], sold("Work Gloves", 700000, 30)); ok("equipment moves by its usual copy, not by which stats sold", "Going down" not in {f["name"] for f in e["fields"]}, e)
 ok("too early, and too late to matter", close(rows, sales, at(2026, 12, 23, 0, 30))[0] == "too early" and close(rows, sales, at(2026, 12, 23, 13))[0] == "too late")
