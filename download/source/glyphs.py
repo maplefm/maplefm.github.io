@@ -194,6 +194,15 @@ def decode(gl, table):
 def read_name(tile):
     """The item name on a shop row (first line), exactly as drawn, or None if any letter isn't one the table knows.
     A cut-off name ends in '...'."""
+    return read_name_x(tile)[0]
+
+def read_name_x(tile):
+    """read_name, and whether a stray mark was cut off its end: (text, cut). A name read with its end cut may be a
+    longer name's start ("Lemona" with its "a" half covered reads "Lemon"), so the caller checks that (Dec 22 2026)."""
+    r = _read_name(tile)
+    return r if isinstance(r, tuple) else (r, False)
+
+def _read_name(tile):
     try:
         m = ink_mask(tile)
         if m is None: return None
@@ -207,7 +216,7 @@ def read_name(tile):
         for i in range(len(gl) - 1, 0, -1):
             if gl[i][0] - gl[i - 1][1] >= 4:
                 if all(t.get(g[2]) is not None for g in gl[:i]) and any(t.get(g[2]) is None for g in gl[i:]) and len(gl) - i <= 2:
-                    return decode(gl[:i], t)
+                    return decode(gl[:i], t), True
                 break
         return None
     except Exception:

@@ -42,9 +42,13 @@ def stats_fit(name, stats):
     stats = dict(stats)
     # only where no scroll passed (all slots left, or a white name) and the value is out of a drop's reach (more than 2 off)
     noscroll = stats.get("UP") == 0 or (vals.get("SLOTS") is not None and stats.get("SLOTS") == vals.get("SLOTS"))
+    slips = []
     for k, bv in vals.items():
         v = stats.get(k)
-        if k != "SLOTS" and noscroll and v is not None and stats.get(k + "_b") is None and bv <= 5 and abs(v - bv) > 2 and _slip(v, bv): stats[k] = bv
+        if k != "SLOTS" and noscroll and v is not None and stats.get(k + "_b") is None and bv <= 5 and abs(v - bv) > 2 and _slip(v, bv):
+            stats[k] = bv; slips.append(k + ":" + str(v))
+    # the value as read is kept beside the fix, never thrown away (owner, Visual Review 3): the caller sends it as "xo"
+    if slips: stats["_o"] = ",".join(slips)[:40]
     allow = set(base)
     if not cash: allow |= set((_SCROLLABLE.get(sub) or ("ATT" if _WEAPON.search(sub) else "")).split())
     out = dict(stats)
@@ -400,6 +404,41 @@ def hover_nudge(res):
         nudge()
         return
 
+# The read checklist (Cycle 8 R13): when a shop with equipment opens, say how many of its equips have been read in full
+# (slots left and, with slots used, scrolls passed) and which rows still need the pointer to rest on them. Said once per
+# shop and again as reads come in. Only words in this window: the watcher never moves the pointer or clicks.
+CHECK = {"seller": None, "read": -1, "t": 0.0}
+def shop_checklist(res, store):
+    """(read, total, [(row number, item), ...still to read]) for this shop's open equipment rows."""
+    S = fmparse.SHOP; seller = store._seller_peek(res.get("seller") or "")
+    day = datetime.date.fromtimestamp(res.get("when") or time.time()).isoformat()
+    total, done, todo, seen = 0, 0, [], set()
+    for r in res.get("rows") or []:
+        if r.get("so") or not r.get("known") or not needs_stats(r.get("i")): continue
+        k = json.dumps([day, seller, r["i"], r["p"], r["q"]])
+        if (k, r.get("y")) in seen: continue
+        seen.add((k, r.get("y"))); total += 1
+        x = (store.d["shop"].get(k) or {}).get("x") or {}
+        if "SLOTS" in x and (x.get("UP") is not None or x["SLOTS"] == item_slots(r["i"])): done += 1
+        elif isinstance(r.get("y"), int): todo.append((int(round((r["y"] - S["row0"]) / S["pitch"])) + 1, r["i"]))
+    return done, total, todo
+def read_checklist(cfg, res, store, now=None):
+    if not cfg.get("read_checklist", True): return None
+    now = now or time.time()
+    done, total, todo = shop_checklist(res, store)
+    if not total: return None
+    seller = res.get("seller") or ""
+    new_shop = seller != CHECK["seller"]
+    if not new_shop and (done == CHECK["read"] or now - CHECK["t"] < 8): return None
+    if new_shop and not todo: CHECK.update(seller=seller, read=done, t=now); return None   # nothing left to read here
+    CHECK.update(seller=seller, read=done, t=now)
+    if not todo:
+        line = f"checklist: all {total} equips in this shop read in full. Thanks!"
+    else:
+        rest = ", ".join(f"row {n} {i}" for n, i in todo[:4]) + (f" and {len(todo) - 4} more" if len(todo) > 4 else "")
+        line = f"checklist: {done} of {total} equips in this shop read in full. Rest your mouse on {rest} until the popup shows."
+    log(line); return line
+
 def log(*a):
     line = datetime.datetime.now().strftime("%H:%M:%S ") + " ".join(str(x) for x in a)
     if HOOKS["log"]: HOOKS["log"](line); return
@@ -536,6 +575,31 @@ def _cursor_raw():
         pass
     return None
 
+ROW_EDGE = 4   # pixels (1920 x 1080 picture): closer than this to the line between two rows, the row isn't sure
+def pointer_row(game, shop_box):
+    """The shop row under the pointer (0 to 5), how far the pointer is from the nearest line between rows, and its
+    height; or None. The game shows the popup of the row the pointer is on when the picture is taken, so a popup
+    taken while the pointer crossed into the next row is that row's: the stats of a seller's other copy."""
+    c = cursor_pos()
+    if not c: return None
+    cy = c[1] - game[1]; S = fmparse.SHOP
+    ry = cy - shop_box[1] - S["row0"]
+    if not (0 <= ry < S["pitch"] * S["rows"]): return None
+    idx = int(ry // S["pitch"]); off = ry - idx * S["pitch"]
+    return idx, min(off, S["pitch"] - off), cy
+
+def pointer_steady(before, after):
+    """True when the pointer stayed on one row, away from its edges, while the popup was taken."""
+    if not before or not after: return False
+    return before[0] == after[0] and abs(before[2] - after[2]) <= 3 and min(before[1], after[1]) >= ROW_EDGE
+
+def take_popup(sct, game, shop_box, idx, tbox):
+    """The popup's picture, and True when it may not be row idx's: the pointer moved, left that row or sat on the line
+    between two rows while it was taken (Dec 19: a seller's two Aqua Braces got each other's stats)."""
+    p0 = pointer_row(game, shop_box)
+    img = grab(sct, game, tbox)
+    return img, not (pointer_steady(p0, pointer_row(game, shop_box)) and p0[0] == idx)
+
 def hovered_row(game, shop_box):
     """Which shop row the pointer is over (0 to 5), and the tooltip area next to it, in window pixels."""
     c = cursor_pos()
@@ -638,7 +702,13 @@ def shop_room(r):
 # Hover telemetry: counts only, no pictures, sent with the day's shop post as "hv" so Club FM can tell an equip that
 # was never hovered from one hovered too briefly, one whose popup never showed (pointer off the icon), and one whose
 # popup was read but couldn't be matched. Nothing here changes what gets read.
-HV_KEYS = ("rest", "brief", "panel", "nopanel", "busy", "shots", "read", "unread", "matched", "nomatch", "got", "nostats", "cut")
+HV_KEYS = ("rest", "brief", "panel", "nopanel", "busy", "shots", "read", "unread", "matched", "nomatch", "got", "nostats", "cut",
+           # where and on what window (Cycle 8): rests and cut-off popups by shop row band, rests by game window height,
+           # and rests while the window's bottom edge was below the screen. Counts only, never a picture or a size.
+           "rest_top", "rest_mid", "rest_bot", "cut_top", "cut_mid", "cut_bot", "g_s", "g_m", "g_l", "g_xl", "scrlow",
+           # Cycle 8 R13: a popup dropped because the pointer moved, or sat on the line between two rows, while it was
+           # taken; and a read whose upgrade count (scrolls passed) is still unknown
+           "moved", "upunk")
 HV = {"day": "", "c": {}}
 HV_GOT = set()
 HV_LOCK = threading.Lock()
@@ -653,6 +723,19 @@ def hv(k, n=1):
         day = datetime.date.today().isoformat()
         if HV["day"] != day: HV["day"] = day; HV["c"] = {}; HV_GOT.clear()
         HV["c"][k] = HV["c"].get(k, 0) + n
+def row_band(idx):
+    """Shop rows 1-3, 4-6 or 7 and below: popups on the lower rows are the ones that run off the window."""
+    return "top" if not isinstance(idx, int) or idx < 3 else "mid" if idx < 6 else "bot"
+def win_class(game):
+    """The game window's height as one of four sizes (under 700, 700-799, 800-899, 900 pixels or more)."""
+    try: h = int(game[3])
+    except Exception: return None
+    return "g_s" if h < 700 else "g_m" if h < 800 else "g_l" if h < 900 else "g_xl"
+def hv_rest(game, idx):
+    hv("rest"); hv("rest_" + row_band(idx))
+    wc = win_class(game)
+    if wc: hv(wc)
+    if SCREEN.get("low"): hv("scrlow")
 def hv_hid(st={"n": 0}):
     st["n"] += 1; return st["n"]
 
@@ -699,7 +782,7 @@ def tip_ready(game, shop_box, t, sct=None, st={"row": None, "since": 0, "shots":
             except Exception: seen = False
         if seen or t - st["since"] >= 1.0:      # the panel is up (or a second has passed: read anyway)
             st["shots"] = 1; st["fired"] = t; tip_ready.early = seen
-            st["hid"] = hv_hid(); tip_ready.hid = st["hid"]; hv("rest"); hv("panel" if seen else "nopanel")
+            st["hid"] = hv_hid(); tip_ready.hid = st["hid"]; hv_rest(game, idx); hv("panel" if seen else "nopanel")
             return idx, tbox
         return None
     due = (0.6, 1.5)
@@ -816,6 +899,7 @@ class Store:
         self.hot = False
         self.fresh = False
         self.pending = {}
+        self.last_ok = False; self.last_upunk = False
         self.hot_fraction = 0.5
         self.inv_changed = True
 
@@ -967,6 +1051,9 @@ class Store:
                     return "pending"
                 return None
         r = cands[0]
+        # another copy of the same item in this shop at another row (a seller's two Aqua Braces at two prices): a read
+        # here needs a second read that agrees before its stats stand, unless it was read exactly and checked
+        twin = any(o.get("y") != r.get("y") and fmparse.norm(o.get("i") or "") == fmparse.norm(r["i"]) for o in res["rows"])
         a, b = fmparse.norm(r["i"]).replace("namecutoff", ""), fmparse.norm(tip["name"])
         if not (b.startswith(a[:10]) or difflib.SequenceMatcher(None, a, b[:len(a) + 2]).ratio() >= 0.7):
             # The pointer sits on this exact row. A scrolled item's title often reads badly ("mr Guardian ruta" for
@@ -998,12 +1085,20 @@ class Store:
             if fixed is None:
                 log("hover skipped: those stats can't be on", r["i"])
                 return None
-            tip = dict(tip, stats=fixed)
+            slip = fixed.pop("_o", None)
+            tip = dict(tip, stats=fixed, xo=slip) if slip else dict(tip, stats=fixed)
+        # every upgrade slot still there: no scroll was used on this copy, so none passed (a clean copy, known for sure).
+        # With slots used and no count of scrolls passed, clean and scrolled can't be told apart: the read stays open.
+        mx = item_slots(r["i"])
+        if "SLOTS" in tip["stats"] and tip["stats"].get("UP") is None:
+            if mx is not None and tip["stats"]["SLOTS"] == mx: tip = dict(tip, stats=dict(tip["stats"], UP=0))
+            else: self.last_upunk = True
         key = json.dumps([day, seller, r["i"], r["p"], r["q"]])
         with self.lock:
             o = self.d["shop"].get(key)
             if not o:
                 return None
+            if tip.get("xo"): o["xo"] = tip["xo"]      # a digit slip fixed to the item's base: the value as read
             # A trusted exact read is the listing's stats, whole, and nothing weaker replaces it. Otherwise the same popup
             # read several times votes per stat, and a stat only counts when most reads have it (one stray misread used
             # to add a stat the item doesn't have).
@@ -1023,8 +1118,10 @@ class Store:
                 # majority, twice the next value, or the stat waits for another read.
                 def settled(c):
                     top = sorted(c.values(), reverse=True)
+                    if twin and top[0] < 2: return False      # one read of one of two copies: wait for a second
                     return len(top) == 1 or top[0] >= 2 * top[1]
                 o["x"] = {k: max(c, key=lambda v: (c[v], v)) for k, c in vote.items() if settled(c)}
+            if o["x"]: o.pop("xw", None)
             if o["x"] and not o.get("xat"): o["xat"] = time.time(); self.fresh = True   # first time this listing's stats were read
             if not o.get("xt") or len(tip["lines"]) >= len(o.get("xt", [])): o["xt"] = tip["lines"]
             if tip.get("job"): o["xj"] = tip["job"]
@@ -1054,6 +1151,21 @@ class Store:
                     r = dict(r, i=tname)
             self.dirty = True
         return r["i"], r["p"]
+
+    def mark_unread(self, res, row, why):
+        """Why the hovered row's listing has no stats yet (mv pointer moved, cut popup cut off, ur popup not readable,
+        nm read but not matched to a row). Kept until the listing is read; sent with it as "xw". Codes only."""
+        try:
+            S = fmparse.SHOP; y = int(round(S["row0"] + S["pitch"] * row))
+            r = next((r for r in res.get("rows") or [] if r.get("y") == y), None)
+            if not r or not needs_stats(r["i"]): return
+            day = datetime.date.fromtimestamp(res.get("when") or time.time()).isoformat()
+            key = json.dumps([day, self._seller_peek(res["seller"]), r["i"], r["p"], r["q"]])
+            with self.lock:
+                o = self.d["shop"].get(key)
+                if o is not None and not o.get("x"): o["xw"] = why; self.dirty = True
+        except Exception:
+            pass
 
     def flush_pending(self, res):
         """Stats read from a tooltip before its row read clearly: attach them now that the row is in."""
@@ -1127,7 +1239,7 @@ class Store:
             icons[r["i"]] = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
             self.dirty = True
 
-    def add_chat(self, player, side, item, price, x=None, unsure=False):
+    def add_chat(self, player, side, item, price, x=None, unsure=False, xo=""):
         now = time.time(); day = datetime.date.today().isoformat()
         item, price = chat_price(item, price)
         with self.lock:
@@ -1139,6 +1251,7 @@ class Store:
                 o["reads"] += 1; o["last_read"] = now
             o["last"] = now
             if x: o["x"] = x                    # the roll written in the message, like (+3) or 55 att
+            if xo: o["xo"] = xo                 # stats written that weren't taken ("ATT:4"): kept, never priced
             if unsure: o["ns"] = 1
             elif o.get("ns"): del o["ns"]       # read sure once: the name stands
             # a sell post is a deal someone wants to whisper now: send it as soon as it has been read twice
@@ -1172,6 +1285,7 @@ class Store:
         return best
 
     def _attach_chat(self, key, o, tip, stats):
+        if tip.get("xo"): o["xo"] = tip["xo"]
         if stats:
             x = dict(o.get("x") or {}); x.update(stats); o["x"] = x
         if tip.get("lines"): o["xt"] = tip["lines"]
@@ -1192,6 +1306,8 @@ class Store:
         stats = stats_fit(known, {k: v for k, v in tip["stats"].items() if k != "REQLV"})
         if stats is None:
             return "stats that item can't have, so the popup was misread"
+        slip = stats.pop("_o", None)
+        if slip: tip = dict(tip, xo=slip)
         now = time.time()
         with self.lock:
             best = self._chat_match(tn, now, 900)
@@ -1249,6 +1365,8 @@ class Store:
                 if o.get("c"): row["c"] = o["c"]
                 if o.get("v"): row["v"] = o["v"]; row["vt"] = o.get("vt", 0)
                 if o.get("x"): row["x"] = dict(o["x"], _img=o["xi"]) if o.get("xi") else o["x"]; row["xt"] = o.get("xt", [])
+                elif needs_stats(item): row["xw"] = o.get("xw") or "nh"     # an equip without stats: why (nh: no hover read it)
+                if o.get("xo"): row["xo"] = o["xo"]
                 if o.get("xj"): row["xj"] = o["xj"]
                 if o.get("xn"): row["xn"] = o["xn"]
                 if o.get("w"): row["w"] = o["w"]
@@ -1280,6 +1398,7 @@ class Store:
                 if side == "B": row["k"] = "b"
                 if o.get("ns"): row["ns"] = 1               # the sender's name wasn't sure
                 if o.get("x"): row["x"] = dict(o["x"], _img=o["xi"]) if o.get("xi") else o["x"]
+                if o.get("xo"): row["xo"] = o["xo"]
                 if o.get("xt"): row["xt"] = o["xt"]
                 if o.get("xj"): row["xj"] = o["xj"]
                 if o.get("w"): row["w"] = o["w"]
@@ -1487,6 +1606,12 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
     log("sent", total, "new prices to Club FM (on the site in about 10 minutes)")
     state["started"] = True
     return True
+
+def item_slots(item):
+    """The upgrade slots a fresh copy of this equip has (statfit), or None when not known."""
+    f = _FIT_LOW.get(re.sub(r"\s*\(.*$", "", str(item)).strip().lower())
+    v = (f[3] or {}).get("SLOTS") if f and len(f) > 3 else None
+    return v if isinstance(v, int) else None
 
 def needs_stats(item):
     """An equip with upgrade slots has stats to read off its popup; ores, potions, scrolls and NX cosmetics don't."""
@@ -1892,9 +2017,17 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
                     # (Nov 6: Dankke on the last two rows of a shop, its popup running under the chat box)
                     if tip and not fmparse.popup_whole(tip.get("name"), tip.get("stats")): cut = True
                     if cut: tip = None
+                    # the pointer moved, or sat on the line between two rows, while the popup was taken: it may be the
+                    # next row's popup. Dropped, never attached; the next look at this row reads it again.
+                    moved = bool(extra.get("moved")) and tip is not None
+                    if moved: tip = None
+                    # why this hover gave no stats, kept on its listing and sent with it (Cycle 8 R13)
+                    res["why"] = None if tip else (extra.get("row"), "mv" if moved else "cut" if cut else None if fmparse.stat_item(hint) is False else "ur")
                     # a popup with nothing to read (a cash item, a potion, a throwing star) isn't a miss: counting
                     # those as unread made half of all hovers look like reader failures (Nov 6: 106 of 235 misses)
-                    if extra.get("hid"): hv("read" if tip else "cut" if cut else "nostats" if fmparse.stat_item(hint) is False else "unread")
+                    if extra.get("hid"):
+                        hv("read" if tip else "moved" if moved else "cut" if cut else "nostats" if fmparse.stat_item(hint) is False else "unread")
+                        if cut and not tip: hv("cut_" + row_band(extra.get("row")))
                     if cut: cut_note()
                     if tip:
                         tip["row"] = extra["row"]; res["tip"] = tip; res["tipimg"] = extra["tip"]
@@ -1904,10 +2037,10 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
                             rws = res.get("rows") or []; rn = rws[extra["row"]]["i"] if isinstance(extra.get("row"), int) and 0 <= extra["row"] < len(rws) else ""
                             send_miss(cfg, extra["tip"], "tip", f"not exact | row {extra.get('row')} | {rn}")
                     # only a popup with stats on it that the reader missed is worth a picture (20 a day)
-                    if not tip and extra.get("hid") and not cut and fmparse.stat_item(hint) is not False:
+                    if not tip and extra.get("hid") and not cut and not moved and fmparse.stat_item(hint) is not False:
                         rws = res.get("rows") or []; rn = rws[extra["row"]]["i"] if isinstance(extra.get("row"), int) and 0 <= extra["row"] < len(rws) else ""
                         send_miss(cfg, extra["tip"], "tip", f"row {extra.get('row')} | {rn}")
-                    if not tip and extra.get("hover"):
+                    if not tip and extra.get("hover") and not moved:
                         review_save(cfg, "tipmiss", extra["tip"], {"row": extra["row"]}); chime(False)
                         log(f"hover: couldn't read a tooltip on row {extra['row'] + 1} yet")
                 except Exception as e:
@@ -1934,10 +2067,12 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
                             S = fmparse.SHOP; send_miss(cfg, img.crop((S["x0"] - 34, r["y"], S["x1"], r["y"] + 38)), "row", f"{r['i']} | {r['q']} for {r['p']}"); break
                 except Exception: pass
                 store.add_shop(res)
+                if res.get("why") and res["why"][1]: store.mark_unread(res, res["why"][0], res["why"][1])
                 if res["tip"]:
-                    store.last_ok = False
+                    store.last_ok = False; store.last_upunk = False
                     hit = store.add_tooltip(res)
                     if hit and hit != "pending" and store.last_ok and extra.get("since"): tip_ready.done = extra["since"]
+                    if not hit: store.mark_unread(res, res["tip"].get("row"), "nm")
                     if extra.get("hid"):
                         hv("matched" if hit else "nomatch")
                         if hit and extra["hid"] not in HV_GOT: HV_GOT.add(extra["hid"]); hv("got")
@@ -1945,8 +2080,10 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
                     elif hit:
                         log(f"read  {hit[0]} {hit[1]}: " + " ".join(f"{k} {v}" for k, v in res['tip']['stats'].items() if not k.endswith("_b")))
                         chime(True)
-                        # a read without the upgrades line isn't done: the hover list may ask for this one again
-                        if "SLOTS" in res["tip"].get("stats", {}) or not any(k in res["tip"].get("stats", {}) for k in ("ATT", "MATT", "WDEF", "MDEF", "STR", "DEX", "INT", "LUK")):
+                        # a read without the upgrades line isn't done: the hover list may ask for this one again. Nor is
+                        # one with slots used and no count of scrolls passed: clean and scrolled can't be told apart yet
+                        if store.last_upunk and extra.get("hid"): hv("upunk")
+                        if ("SLOTS" in res["tip"].get("stats", {}) and not store.last_upunk) or not any(k in res["tip"].get("stats", {}) for k in ("ATT", "MATT", "WDEF", "MDEF", "STR", "DEX", "INT", "LUK")):
                             NUDGED[(res.get("seller") or "", res["tip"].get("name") or "")] = time.time() + 86400
                             READ_HERE[(res.get("room") or "", res.get("ch"), hit[0])] = time.time()
                     else: log(f"hover: read {res['tip']['name']} but couldn't match it to a row in this shop")
@@ -1954,6 +2091,8 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
                     log(f"stats {hit[0]} {hit[1]} (from an earlier hover)")
                 try: hover_nudge(res)
                 except Exception as e: log("hover list error:", e)
+                try: read_checklist(cfg, res, store)
+                except Exception as e: log("checklist error:", e)
                 try: store.add_icons(img, res)
                 except Exception as e: log("icon error:", e)
                 behind = backlog
@@ -2005,7 +2144,7 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
         known = list(store.d.get("sellers", {}).keys())
         for player, msg, votes in lines:
             store.add_chat_mentions(player, msg)
-            rows = fmparse.parse_chat_message_x(msg)
+            rows = fmparse.parse_chat_message_xo(msg)
             if not rows: continue
             name_sample(cfg, player, votes)
             # the sender's name has to be sure: a wrong name sends buyers to the wrong person. A post whose name
@@ -2013,8 +2152,8 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
             name = fmparse.sure_name(player, votes, known)
             shown = name or fmparse.maybe_name(player, votes)
             if not shown: continue                  # no name we can stand behind, even marked unsure
-            for side, item, price, x in rows:
-                store.add_chat(shown, side, item, price, x, unsure=not name)
+            for side, item, price, x, xo in rows:
+                store.add_chat(shown, side, item, price, x, unsure=not name, xo=xo)
                 found.append([shown, side, item, price] + ([x] if x else []) + ([] if name else ["name unsure"]))
         review_save(cfg, kind, img, {"messages": msgs, "rows": found})
         if found:
@@ -2085,7 +2224,8 @@ def look(cfg, sct, game, t, L, jobs, store):
                 L.nudge_at = t; log("No channel known yet: open the Change Channel window once (Esc, then Change Channel) so these scans land on the right channel.")
             idx, tbox = tr if tr else hovered_row(game, shop_box)
             if idx is not None:
-                extra["row"] = idx; extra["tip"] = grab(sct, game, tbox); extra["hover"] = bool(tr) and not tip_ready.early   # a first quick look that misses stays quiet
+                extra["row"] = idx; extra["tip"], moved = take_popup(sct, game, shop_box, idx, tbox); extra["hover"] = bool(tr) and not tip_ready.early   # a first quick look that misses stays quiet
+                if moved: extra["moved"] = True
                 if tr: extra["hid"] = tip_ready.hid; hv("shots")
             extra["h"] = h; extra["ph"] = quick_hash(shop.crop(fmparse.SHOP["plate"]), (30, 8))
             if tr: extra["since"] = tip_ready.since

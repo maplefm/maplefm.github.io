@@ -391,6 +391,38 @@ def _fold(s):
     return norm(s.replace("I", "l"))
 _ITEM_FOLD = None
 
+_PREFIXED = None
+def has_longer(name):
+    """True when another item's name starts with this one ("Lemon": "Lemona", "Rib": "Ribbon"). A read that lost
+    the end of the line can't tell the two apart, so such a name only counts when read whole (Dec 22 2026)."""
+    global _PREFIXED
+    if _PREFIXED is None or _PREFIXED[0] != len(_ITEM_NORM):
+        ks = sorted({_fold(v) for v in _ITEM_NORM.values()})
+        _PREFIXED = (len(_ITEM_NORM), {a for a, b in zip(ks, ks[1:]) if b.startswith(a)})
+    return bool(name) and _fold(re.sub(r"(: \w+| \(tier cut off\))$", "", name)) in _PREFIXED[1]
+
+def strip_tail_item(tname):
+    """A stray letter or two read off the pointer or the row's edge after the name ("Star Earrings re"): the name
+    without them, only when that is a real item and no longer item starts with it ("Lemon ai" could be a Lemona)."""
+    t2 = re.sub(r"(\s+\S{1,2})+\s*$", "", (tname or "").strip())
+    if not t2 or t2 == (tname or "").strip(): return None
+    n3, k3 = clean_item(t2)
+    return n3 if k3 and not has_longer(n3) else None
+
+def maybe_longer(tname, name):
+    """The second reader named an item a longer item starts with ("Lemon") while the first saw more letters on the
+    row ("Lemon ai"): it may be the longer one, so neither counts."""
+    return bool(tname) and has_longer(name) and len(_fold(tname)) > len(_fold(name))
+
+def shop_name(tile):
+    """A shop row's name read off the pixels, to the item list: (name, known). A name whose end was cut off as a
+    stray mark doesn't count when a longer item starts with it: "Lemona" half covered by the pointer is not Lemon."""
+    text, cut = glyphs.read_name_x(tile)
+    name, known = glyph_item(text)
+    if known and cut and has_longer(name):
+        return None, False
+    return name, known
+
 def glyph_item(text):
     """An item name read off the pixels (capital I comes back as l) to the item list: (name, True) or (None, False)."""
     global _ITEM_FOLD
@@ -439,7 +471,7 @@ def same_rows(region, rows):
         tile = region.crop((S["x0"], y, S["x1"], y + 38))
         gp = glyphs.read_price(tile)
         if not gp: continue
-        name, known = glyph_item(glyphs.read_name(tile))
+        name, known = shop_name(tile)
         if not known: continue
         o = old.get(y)
         if not o or base(o.get("i")) != base(name) or o.get("p") != gp[1] or o.get("q") != gp[0]: return False
@@ -459,7 +491,7 @@ def read_shop_fast(region):
         tile = region.crop((S["x0"], y, S["x1"], y + 38))
         gp = glyphs.read_price(tile)
         if not gp: return None
-        name, known = glyph_item(glyphs.read_name(tile))
+        name, known = shop_name(tile)
         if not known: return None
         rows.append({"i": name, "p": gp[1], "q": gp[0], "so": bool(grey), "known": True, "y": y})
     if not rows:
@@ -584,16 +616,12 @@ def read_shop_checked(region):
                     out["dropped"] += 1; continue
             elif rq != qty:
                 out["dropped"] += 1; continue
-        gname, gk = glyph_item(glyphs.read_name(region.crop((S["x0"], meta[i][2], S["x1"], meta[i][2] + 38))))
-        if not gk and alt is not None: gname, gk = glyph_item(glyphs.read_name(alt.crop((S["x0"], meta[i][2], S["x1"], meta[i][2] + 38))))
+        gname, gk = shop_name(region.crop((S["x0"], meta[i][2], S["x1"], meta[i][2] + 38)))
+        if not gk and alt is not None: gname, gk = shop_name(alt.crop((S["x0"], meta[i][2], S["x1"], meta[i][2] + 38)))
         name, known = (gname, True) if gk else clean_item(tname)
         if not known and tname:
-            # a stray letter or two read off the pointer or the row's edge after the name ("Star Earrings re"):
-            # the name without them, only when that is a real item
-            t2 = re.sub(r"(\s+\S{1,2})+\s*$", "", tname.strip())
-            if t2 != tname.strip():
-                n3, k3 = clean_item(t2)
-                if k3: name, known = n3, True
+            n3 = strip_tail_item(tname)
+            if n3: name, known = n3, True
         if known and not gk:
             # not read exactly: when the second reader names a different real item, neither can be trusted
             rn2, rk2 = clean_item(re.split(r"\d+\s*[ft1l]?[o0]?r?\s*\d", rjoin)[0])
@@ -602,6 +630,8 @@ def read_shop_checked(region):
         if not known:
             rname = re.split(r"\d+\s*[ft1l]?[o0]?r?\s*\d", rjoin)[0]
             n2, k2 = clean_item(rname)
+            if k2 and maybe_longer(tname, n2):
+                out["dropped"] += 1; continue
             if k2:
                 name, known = n2, True
             elif not name or not n2 or difflib.SequenceMatcher(None, norm(name), norm(n2)).ratio() < 0.8:
@@ -786,6 +816,26 @@ _STATO_KEY = {"str": "STR", "dex": "DEX", "int": "INT", "luk": "LUK", "luck": "L
 _STATO_W = r"(crit\s?dmg|crit\s?damage|crit\s?rate|cdmg|crit|cri|cr|cd|str|dex|int|luck|luk|accuracy|acc|avoid|avo|speed|spd|jump|w\s?def|m\s?def|hp|mp)"
 _STATO = re.compile(r"(?<![\d.%])\+?(\d{1,3})\s?" + _STATO_W + r"\b(?!\s?%)|\b" + _STATO_W + r"\s?:?\s?\+?(\d{1,3})(?![\d%])", re.I)
 
+# a stat written in chat that the reading ranges above don't take ("4 att", "250 att", "70 dex"): never used as a stat,
+# never dropped either (owner, Visual Review 3: no limit may stop a real value being kept). parse_chat_message_xo hands it on
+# as a fifth field ("ATT:4,DEX:70"); the watcher sends it as the row's "xo", which nothing prices from (Dec 21 2026)
+_STATV1 = re.compile(r"(?<![\d.+])(\d)\s?(m\.?\s?att|matt|magic\s?att(?:ack)?|m\s?atk|w?att(?:ack)?|w?atk)\b(?!\s?(?:scroll|%))"
+                     r"|\b(m\.?\s?att|matt|magic\s?att(?:ack)?|w?att|w?atk)\s?:\s?(\d)(?![\d%])", re.I)
+def chat_unkept(t, x):
+    out = []
+    for m in list(_STATV.finditer(t)) + list(_STATV1.finditer(t)):
+        v, k = (m.group(1), m.group(2)) if m.group(1) else (m.group(4), m.group(3))
+        k = "MATT" if re.match(r"m|magic", k, re.I) else "ATT"
+        if x.get(k) != int(v) and not (5 <= int(v) <= 200 and k not in x): out.append(k + ":" + str(int(v)))
+    for mm in _STATO.finditer(t):
+        v, w = (mm.group(1), mm.group(2)) if mm.group(1) else (mm.group(4), mm.group(3))
+        k = _STATO_KEY.get(re.sub(r"\s+", " ", w.lower()))
+        if k and x.get(k) != int(v): out.append(k + ":" + str(int(v)))
+    seen = []
+    for o in out:
+        if o not in seen: seen.append(o)
+    return ",".join(seen)[:40]
+
 def chat_roll(text):
     """The roll people write next to an equip: "(+3)", "-3", "55 att", "att65", "56 Magic Attack".
     Returns a dict like {"ATT": 65, "g": 3}, or None. Grade g is how far above or below an average roll."""
@@ -814,10 +864,19 @@ def chat_roll(text):
     if re.search(r"\bclean\b", t, re.I): x["clean"] = 1
     # a bare "+7" next to a weapon with its attack written out is the upgrade count, not a grade
     if "g" in x and g and not g.group(1) and not av and ("ATT" in x or "MATT" in x): del x["g"]
+    o = chat_unkept(t, x)
+    if o and x: x["_o"] = o
     return x or None
 
 def parse_chat_message_x(msg):
     """Like parse_chat_message, with a fourth field: the roll written next to an equip, or None."""
+    return [(s, i, p, ({k: v for k, v in x.items() if k != "_o"} or None) if x else x) for s, i, p, x in _parse_chat(msg)]
+
+def parse_chat_message_xo(msg):
+    """Like parse_chat_message_x, with a fifth field: stats written in the post that weren't taken ("ATT:4"), or ""."""
+    return [(s, i, p, ({k: v for k, v in x.items() if k != "_o"} or None) if x else x, (x or {}).get("_o", "")) for s, i, p, x in _parse_chat(msg)]
+
+def _parse_chat(msg):
     out = []
     marks = [(m.start(), m.end(), m.group(1)) for m in _SIDE.finditer(msg)]
     if not marks:
@@ -888,7 +947,11 @@ def parse_chat_message_x(msg):
             for it in chosen:
                 x = None
                 if "Scroll" not in it[2] and len(chosen) == 1:
-                    x = chat_roll(clause[:ps]) if it[0] == -1 else chat_roll(clause[max(0, prev_end, it[0] - 12):pe])
+                    seg = clause[:ps] if it[0] == -1 else clause[max(0, prev_end, it[0] - 12):pe]
+                    x = chat_roll(seg)
+                    if x is None:
+                        o = chat_unkept(re.sub(r"\b(?:lv|lvl|level)\s?\d+", " ", seg, flags=re.I), {})
+                        if o: x = {"_o": o}       # nothing taken as a stat, but what was written is kept for review
                 out.append((side, it[2], val, x))
     return out
 
