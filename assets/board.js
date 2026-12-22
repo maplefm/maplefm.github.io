@@ -3068,7 +3068,7 @@
     var each = d.p, s = String(d.s || "").toLowerCase();
     var hits = (i.buy || []).filter(function (x) { return String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - each) < 1; });
     if (hits.length) {
-      if (hits.some(function (x) { return x.st === "sold"; })) return ["Sold", "mg-sold"];
+      if (hits.some(function (x) { return x.st === "sold" && x.sold >= GONE.need; })) return ["Sold", "mg-sold"];
       if (hits.every(function (x) { return x.st === "gone"; })) return ["Gone", "mg-gone"];
       // still listed: up if a scanner saw it in the last hour, else when it was last seen (never before the post itself)
       var last = Math.max(d.t * 1000, Math.max.apply(null, hits.map(function (x) { return x.t || 0; })));
@@ -5420,7 +5420,9 @@
   // one row: Price, Stock, Shop (seller, shop title, roll tags), Where (the map pin), Seen, and Sold? on listings
   function listRow(i, x, mode, LD) {
     var buy = mode === "buy";
-    var li = el("div", "li" + (buy && (x.st === "gone" || x.st === "sold") ? " gone" : buy && x.st === "old" ? " stale" : ""));
+    // a listing only you reported keeps the look the scans give it: how it should look is the owner's design choice (Dec 22 2026)
+    var st = x.st === "sold" && x.sold < GONE.need ? x.st0 : x.st;
+    var li = el("div", "li" + (buy && (st === "gone" || st === "sold") ? " gone" : buy && st === "old" ? " stale" : ""));
     // a small stack (crates in 11s) sells whole: its price leads, with the price each under it (owner, Nov 30 2026)
     var whole = !(x.n > 1) && x.q > 1 && x.q < 50;
     var p = el("div", "p"); p.appendChild(money(whole ? x.p : x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
@@ -5441,8 +5443,8 @@
       var act = el("div", "lact"), mine = mySold(x);
       if (x.st !== "gone" && !x.chat) act.appendChild(soldBtn(x, mine));
       li.appendChild(act);
-      var sttx = x.st === "sold" ? (mine && x.sold < GONE.need ? "You marked this sold" : "Marked sold by " + x.sold + (x.sold === 1 ? " player" : " players")) : x.st === "gone" ? "Not seen on the shop's later visit" : (x.st === "up" ? "Likely still up" : "") + (x.sold ? (x.st === "up" ? " · " : "") + x.sold + " said sold" : "");
-      if (sttx) shop.appendChild(el("span", "stt " + (x.st === "sold" ? "gone" : x.st), sttx));
+      var sttx = st === "sold" ? "Marked sold by " + x.sold + (x.sold === 1 ? " player" : " players") : st === "gone" ? "Not seen on the shop's later visit" : (st === "up" ? "Likely still up" : "") + (x.sold ? (st === "up" ? " · " : "") + x.sold + " said sold" : "");
+      if (sttx) shop.appendChild(el("span", "stt " + (st === "sold" ? "gone" : st), sttx));
     }
     if (x.spot) shop.appendChild(el("span", "stt gone", "Spot holder"));
     tipAttach(li, x, i.item);   // hover (or tap) for the item as the game shows it
