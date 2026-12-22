@@ -1,5 +1,5 @@
 {
- "at": 1797940858,
+ "at": 1797946874,
  "ok": false,
  "failing": [
   "Accounts backup",
@@ -10,119 +10,119 @@
    "name": "Price board",
    "ok": true,
    "detail": "loads",
-   "ms": 171,
+   "ms": 205,
    "fix": null
   },
   {
    "name": "For streamers",
    "ok": true,
    "detail": "loads",
-   "ms": 140,
+   "ms": 163,
    "fix": null
   },
   {
    "name": "How it works",
    "ok": true,
    "detail": "loads",
-   "ms": 136,
+   "ms": 110,
    "fix": null
   },
   {
    "name": "Quest log",
    "ok": true,
    "detail": "loads",
-   "ms": 133,
+   "ms": 230,
    "fix": null
   },
   {
    "name": "Earn by scanning",
    "ok": true,
    "detail": "loads",
-   "ms": 147,
+   "ms": 223,
    "fix": null
   },
   {
    "name": "Maps and training",
    "ok": true,
    "detail": "loads",
-   "ms": 177,
+   "ms": 301,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "loads",
-   "ms": 127,
+   "ms": 141,
    "fix": null
   },
   {
    "name": "Shops",
    "ok": true,
    "detail": "loads",
-   "ms": 146,
+   "ms": 200,
    "fix": null
   },
   {
    "name": "Training guide",
    "ok": true,
    "detail": "loads",
-   "ms": 150,
+   "ms": 121,
    "fix": null
   },
   {
    "name": "Quest page",
    "ok": true,
    "detail": "loads",
-   "ms": 99,
+   "ms": 162,
    "fix": null
   },
   {
    "name": "Training level page",
    "ok": true,
    "detail": "loads",
-   "ms": 107,
+   "ms": 175,
    "fix": null
   },
   {
    "name": "Map page",
    "ok": true,
    "detail": "loads",
-   "ms": 255,
+   "ms": 170,
    "fix": null
   },
   {
    "name": "Weekly recap",
    "ok": true,
    "detail": "loads",
-   "ms": 85,
+   "ms": 226,
    "fix": null
   },
   {
    "name": "Item list",
    "ok": true,
    "detail": "loads",
-   "ms": 2846,
+   "ms": 139,
    "fix": null
   },
   {
    "name": "Item page",
    "ok": true,
    "detail": "loads",
-   "ms": 137,
+   "ms": 184,
    "fix": null
   },
   {
    "name": "Sitemap",
    "ok": true,
    "detail": "loads",
-   "ms": 122,
+   "ms": 182,
    "fix": null
   },
   {
    "name": "Partner link",
    "ok": true,
    "detail": "loads",
-   "ms": 188,
+   "ms": 102,
    "fix": null
   },
   {
@@ -135,71 +135,71 @@
   {
    "name": "!price (api.maplefm.gg)",
    "ok": true,
-   "detail": "Work Gloves: clean 1,574 to 2,000 (72 sold) · clean +1 Crit Rate 1.11M to 1.29M (33 sold) ",
-   "ms": 461,
+   "detail": "Work Gloves: clean 1,613 to 2,000 (66 sold) · clean +1 Crit Rate 1.1M to 1.3M (29 sold) · ",
+   "ms": 527,
    "fix": null
   },
   {
    "name": "Server-built board",
    "ok": true,
-   "detail": "uploaded 6 min ago",
-   "ms": 58,
+   "detail": "uploaded 2 min ago",
+   "ms": 115,
    "fix": null
   },
   {
    "name": "Discord feeds",
    "ok": true,
-   "detail": "both worlds set up, role sync 44 min ago, no feed errors",
-   "ms": 154,
+   "detail": "both worlds set up, role sync 24 min ago, no feed errors",
+   "ms": 162,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
-   "detail": "23 open listings, #selling synced 0 min ago",
-   "ms": 501,
+   "detail": "23 open listings, #selling synced 1 min ago",
+   "ms": 232,
    "fix": null
   },
   {
    "name": "Visitors' browsers",
    "ok": true,
    "detail": "5 visits, 0 crashed",
-   "ms": 106,
+   "ms": 105,
    "fix": null
   },
   {
    "name": "Board on a phone",
    "ok": true,
-   "detail": "loads, card and search work (35s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (37s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
   {
    "name": "Board on a desktop",
    "ok": true,
-   "detail": "loads, card and search work (33s, 101 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (33s, 112 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
   {
    "name": "Fresh prices",
    "ok": true,
-   "detail": "updated 5 min ago",
-   "ms": 154,
+   "detail": "updated 2 min ago",
+   "ms": 118,
    "fix": null
   },
   {
    "name": "Price data",
    "ok": true,
-   "detail": "1904 items",
-   "ms": 216,
+   "detail": "1905 items",
+   "ms": 85,
    "fix": null
   },
   {
    "name": "Scanner health",
    "ok": true,
    "detail": "all scanners within the bars",
-   "ms": 92,
+   "ms": 142,
    "fix": null
   },
   {
@@ -240,7 +240,7 @@
   {
    "name": "Private archive",
    "ok": true,
-   "detail": "the archive token ends in 304 days, last save 5 min ago, last second copy 109 min ago",
+   "detail": "the archive token ends in 304 days, last save 1 min ago, last second copy 97 min ago",
    "ms": null,
    "fix": null
   }
@@ -746,16 +746,16 @@
    "repairs": []
   }
  ],
- "beat": 1797940858,
+ "beat": 1797946874,
  "qa": [
   {
    "key": "report-only-findings",
    "name": "Report-only findings",
    "ok": false,
-   "detail": "Smoke test run 51039958775: market (method: failed jobs or failure annotations in the latest green run; 11 jobs read)",
+   "detail": "Smoke test run 51056730904: market (method: failed jobs or failure annotations in the latest green run; 11 jobs read)",
    "count": 1,
    "first_seen": 1797821204,
-   "last_seen": 1797940858
+   "last_seen": 1797946874
   },
   {
    "key": "qa-schedules",
@@ -764,7 +764,7 @@
    "detail": "all started in time (method: newest scheduled run per schedule)",
    "count": 0,
    "first_seen": 1797821204,
-   "last_seen": 1797940858
+   "last_seen": 1797946874
   },
   {
    "key": "main-tests-stopped",
@@ -773,16 +773,16 @@
    "count": 0,
    "detail": "none cancelled (method: cancelled Smoke runs on main, last 48 h)",
    "first_seen": 1797938835,
-   "last_seen": 1797940858
+   "last_seen": 1797946874
   },
   {
    "key": "stream-worlds",
    "name": "Stream worlds file",
    "ok": true,
-   "detail": "written 0.1 h ago; 63 Windia and 3 Zenith channels, 173 entries, all hashes (method: the public file on the live branch: version, hashes only, age)",
+   "detail": "written 0.6 h ago; 64 Windia and 3 Zenith channels, 169 entries, all hashes (method: the public file on the live branch: version, hashes only, age)",
    "first_seen": 1797840557,
-   "last_seen": 1797940858
+   "last_seen": 1797946874
   }
  ],
- "archive_read": 1797940858
+ "archive_read": 1797946874
 }
