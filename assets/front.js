@@ -36,7 +36,7 @@
     var b = btn("fd", null, function () { F.open(r); }), t = el("span", "fd-t"); b.dataset.item = r.item; b.appendChild(F.icon(r.item));
     var a = el("span", "fd-1"); a.appendChild(name(r.item)); a.appendChild(F.money(r.p)); t.appendChild(a);
     if (r.say) t.appendChild(el("span", "fd-s", said(r)));
-    var c = el("span", "fd-2"); c.appendChild(el("span", null, place(r) + " · " + ago(r.seen) + (r.q > 1 ? " · " + r.q + NB + "in" + NB + "stock" : ""))); c.appendChild(el("span", "good", under(r) + (PHONE.matches ? " typical" : ""))); t.appendChild(c); b.appendChild(t); return b;
+    var c = el("span", "fd-2"); c.appendChild(el("span", null, place(r) + " · " + ago(r.seen) + (r.q > 1 ? " · " + r.q + NB + "in" + NB + "stock" : ""))); var g = el("span", "good", under(r)); if (PHONE.matches) g.appendChild(el("span", "ty", " typical")); c.appendChild(g); t.appendChild(c); b.appendChild(t); return b;
   }
   function waiting(n) { var w = el("div", "fr-wait"); w.setAttribute("aria-hidden", "true"); while (n--) w.appendChild(el("i")); return w; }
   var box = $("fdl"), strip = $("fstrip"), sig = "";
