@@ -186,6 +186,8 @@
   // the price labels that say what a number rests on: asking prices and a doubted price (CF-029 parts 1 and 3, owner
   // approved Dec 22 2026 with release conditions); ?labels=0 shows today's labels
   var LABELFIX = true; try { if (/[?&]labels=0/.test(location.search)) LABELFIX = false; } catch (e) {}
+  // a typical worked out from asking prices: no sales behind it, or (equipment) today's asks standing in for stale sales
+  function askTyp(i) { return LABELFIX && !!i && (i.kind !== "sale" || (i.basis === "asknow" && !(i.v2 && i.v2.live))); }
   // 4x-off prices someone has looked at and found the new one right (guard 2 below):
   // Super Megaphone, Dec 2 2026: singles sold at 60K and 66.7K and a stack of 30 at 30K each; the 555K to 1.1M asks the
   // old price followed are stacks read as one megaphone.
@@ -5498,7 +5500,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var nb = el("div", "nbar"); nb.setAttribute("aria-hidden", "true");
     nb.appendChild(iconBox(i.item)); var t = el("div", "nbt"); t.appendChild(el("b", null, showName(i.item)));
     var NL = i.equip && ladderOf(i), NT = NL && NL.top && NL.top.basis === "sold" ? NL.top : null;
-    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : (LABELFIX && i.kind !== "sale" ? "Typical asking " : "Typical ") + M(i.typ)) + (i.salesN ? " · " + fmt(i.salesN) + " sales" : ""))); nb.appendChild(t);
+    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : (askTyp(i) ? "Typical asking " : "Typical ") + M(i.typ)) + (i.salesN ? " · " + fmt(i.salesN) + " sales" : ""))); nb.appendChild(t);
     var nbr = el("span", "nbrand"); var nbi = el("img"); nbi.src = "/clubfm-icon-512.png"; nbi.alt = ""; nbr.appendChild(nbi); nbr.appendChild(document.createTextNode("maplefm.gg")); nb.appendChild(nbr);
     w.insertBefore(nb, w.querySelector(".meta"));
     nbIO = new IntersectionObserver(function (es) { var e = es[es.length - 1]; w.classList.toggle("named", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 80); }, { root: $("side"), rootMargin: "-56px 0px 0px 0px" });
@@ -5961,7 +5963,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
         if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
         if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals.");
-      } else if (i.typ) hstat(LABELFIX && i.kind !== "sale" ? "Typical asking" : "Typical", i.typ, null, full);
+      } else if (i.typ) hstat(askTyp(i) ? "Typical asking" : "Typical", i.typ, null, full);
     }
     // the board's own doubts about this price, which only Mega Deals used to see (CF-029 part 3, Dec 22 2026): one plain
     // line, shown only when the check doubts the typical itself
@@ -7008,7 +7010,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function pfHint() {
     var n = $("pos-item").value.trim(), i = n && posItem(n), h = $("pf-hint"), bits = [];
-    if (i && i.typ) bits.push((LABELFIX && i.kind !== "sale" ? "Typical asking " : "Typical ") + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most sales " + short(i.lo) + " to " + M(i.hi) + ")" : ""));
+    if (i && i.typ) bits.push((askTyp(i) ? "Typical asking " : "Typical ") + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most " + (askTyp(i) ? "asks " : "sales ") + short(i.lo) + " to " + M(i.hi) + ")" : ""));
     if (PSIDE === "sell" && i) { var held = ledger().hold.filter(function (x) { return x.i === i.item; })[0]; bits.push(held ? "You hold " + held.q + " at " + M(Math.round(held.paid)) + " each" : "Not logged as bought, so this sale won't count toward profit"); }
     if (noRoom()) bits = [NOROOM_SAY];
     rich(h, bits.join(" · "));
@@ -8050,7 +8052,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "c2407d74", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "f77432a3", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {

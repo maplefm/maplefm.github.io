@@ -12,7 +12,7 @@
   function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
   function norm(s) { return String(s || "").toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9%]+/g, " ").trim(); }
   function fmt(n) { return Number(n || 0).toLocaleString("en-US"); }
-  function short(n) { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); var t = function (s) { return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }; return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); }
+  function short(n) { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); var t = function (s) { return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }; return n >= 999.5e6 ? t((Math.round(n * Math.pow(10, (2)) / 1e9) / Math.pow(10, (2))).toFixed(2)) + "B" : n >= 999.5e3 ? t((Math.round(n * Math.pow(10, (n >= 9.995e6 ? 1 : 2)) / 1e6) / Math.pow(10, (n >= 9.995e6 ? 1 : 2))).toFixed(n >= 9.995e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((Math.round(n * Math.pow(10, (n >= 99.95e3 ? 0 : 1)) / 1e3) / Math.pow(10, (n >= 99.95e3 ? 0 : 1))).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); }
   // the same visit counter the board uses: what people look for, never who (automated browsers don't count)
   function ev(p) {
     try {

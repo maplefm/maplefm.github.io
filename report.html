@@ -179,7 +179,7 @@ body > .wrap{min-height:100vh;align-content:start}
     b.addEventListener("click", function () { TAB = t[0]; show(); }); document.getElementById("tabs").appendChild(b);
   });
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
-  function short(n) { n = Math.round(n || 0); var a = Math.abs(n); return a >= 999.5e6 ? (n / 1e9).toFixed(2) + "B" : a >= 999.5e3 ? (n / 1e6).toFixed(a >= 9.95e6 ? 1 : 2) + "M" : a >= 1e4 ? (n / 1e3).toFixed(a >= 99.95e3 ? 0 : 1) + "K" : n.toLocaleString("en-US"); }
+  function short(n) { n = Math.round(n || 0); var a = Math.abs(n), t = function (x) { return x.indexOf(".") < 0 ? x : x.replace(/0+$/, "").replace(/\.$/, ""); }; return a >= 999.5e6 ? t((Math.round(n * Math.pow(10, (2)) / 1e9) / Math.pow(10, (2))).toFixed(2)) + "B" : a >= 999.5e3 ? t((Math.round(n * Math.pow(10, (a >= 9.995e6 ? 1 : 2)) / 1e6) / Math.pow(10, (a >= 9.995e6 ? 1 : 2))).toFixed(a >= 9.995e6 ? 1 : 2)) + "M" : a >= 1e4 ? t((Math.round(n * Math.pow(10, (a >= 99.95e3 ? 0 : 1)) / 1e3) / Math.pow(10, (a >= 99.95e3 ? 0 : 1))).toFixed(a >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); }
   function pct(v) { return v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v * 100).toFixed(1) + "%"; }
   function cls(v) { return v == null || Math.abs(v) < 0.0005 ? "flat" : v > 0 ? "up" : "down"; }
   function money(n) { return el("span", "mz", short(n)); }

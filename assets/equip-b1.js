@@ -19,13 +19,13 @@
     // a number that would round up to 1000 of a unit is said in the next one: 999,999 is 1M, never 1000K (the board's
     // short() does the same)
     var a = Math.abs(n), s;
-    if (a >= 999.5e6) s = (n / 1e9).toFixed(a >= 9.995e9 ? 1 : 2).replace(/\.?0+$/, "") + "B";
-    else if (a >= 999.5e3) s = (n / 1e6).toFixed(a >= 9.995e6 ? 1 : 2).replace(/\.?0+$/, "") + "M";
-    else if (a >= 1e3) s = (n / 1e3).toFixed(a >= 99.95e3 ? 0 : 1).replace(/\.0$/, "") + "K";
+    if (a >= 999.5e6) s = (Math.round(n * Math.pow(10, (a >= 9.995e9 ? 1 : 2)) / 1e9) / Math.pow(10, (a >= 9.995e9 ? 1 : 2))).toFixed(a >= 9.995e9 ? 1 : 2).replace(/\.?0+$/, "") + "B";
+    else if (a >= 999.5e3) s = (Math.round(n * Math.pow(10, (a >= 9.995e6 ? 1 : 2)) / 1e6) / Math.pow(10, (a >= 9.995e6 ? 1 : 2))).toFixed(a >= 9.995e6 ? 1 : 2).replace(/\.?0+$/, "") + "M";
+    else if (a >= 1e3) s = (Math.round(n * Math.pow(10, (a >= 99.95e3 ? 0 : 1)) / 1e3) / Math.pow(10, (a >= 99.95e3 ? 0 : 1))).toFixed(a >= 99.95e3 ? 0 : 1).replace(/\.0$/, "") + "K";
     else s = String(Math.round(n));
     return s;
   }
-  var spoken = function (n) { return n == null ? "none" : n >= 1e6 ? (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + " million" : n >= 1e3 ? Math.round(n / 1e3) + " thousand" : String(n); };
+  var spoken = function (n) { return n == null ? "none" : n >= 1e6 ? (Math.round(n * Math.pow(10, (2)) / 1e6) / Math.pow(10, (2))).toFixed(2).replace(/\.?0+$/, "") + " million" : n >= 1e3 ? Math.round(n / 1e3) + " thousand" : String(n); };
   // "2.5m", "800k", "1,200,000" -> mesos; anything else -> null
   function parsePrice(s) {
     var m = String(s || "").trim().toLowerCase().replace(/,/g, "").match(/^(\d+(?:\.\d+)?)\s*([kmb])?$/); if (!m) return null;

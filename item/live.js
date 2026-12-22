@@ -12,9 +12,9 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
   var name = window.FM_ITEM; if (!name) return;
   function meso(n) {
     var f = function (x, d) { return x.toFixed(d).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""); };
-    if (n >= 999.5e6) return f(n / 1e9, 2) + "B";
-    if (n >= 999.5e3) return f(n / 1e6, n >= 9.95e6 ? 1 : 2) + "M";
-    if (n >= 1e4) return f(n / 1e3, n >= 99.95e3 ? 0 : 1) + "K";
+    if (n >= 999.5e6) return f(Math.round(n * Math.pow(10, (2)) / 1e9) / Math.pow(10, (2)), 2) + "B";
+    if (n >= 999.5e3) return f(Math.round(n * Math.pow(10, (n >= 9.995e6 ? 1 : 2)) / 1e6) / Math.pow(10, (n >= 9.995e6 ? 1 : 2)), n >= 9.995e6 ? 1 : 2) + "M";
+    if (n >= 1e4) return f(Math.round(n * Math.pow(10, (n >= 99.95e3 ? 0 : 1)) / 1e3) / Math.pow(10, (n >= 99.95e3 ? 0 : 1)), n >= 99.95e3 ? 0 : 1) + "K";
     return n >= 10 ? Math.round(n).toLocaleString("en-US") : f(n, 2);
   }
   function full(n) { return n > 0 && n < 10 && Math.round(n) !== n ? meso(n) : Math.round(n || 0).toLocaleString("en-US"); }
@@ -48,7 +48,7 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
   var name = window.FM_ITEM, big = document.querySelector(".big"); if (!name || !big) return;
   fetch(fmWorldFile("records")).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
     var x = d && d[name]; if (!x || !(x.p > 0)) return;
-    var f = function (n) { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); var t = function (s) { return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }; return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); };
+    var f = function (n) { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); var t = function (s) { return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }; return n >= 999.5e6 ? t((Math.round(n * Math.pow(10, (2)) / 1e9) / Math.pow(10, (2))).toFixed(2)) + "B" : n >= 999.5e3 ? t((Math.round(n * Math.pow(10, (n >= 9.995e6 ? 1 : 2)) / 1e6) / Math.pow(10, (n >= 9.995e6 ? 1 : 2))).toFixed(n >= 9.995e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((Math.round(n * Math.pow(10, (n >= 99.95e3 ? 0 : 1)) / 1e3) / Math.pow(10, (n >= 99.95e3 ? 0 : 1))).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); };
     var p = document.createElement("p"); p.className = "note rec";
     p.textContent = (FM_WORLD !== "Windia" ? FM_WORLD + " record sale: " : "Record sale: ") + f(x.p) + (x.q > 1 ? " each" : "") + " on " + new Date(x.t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) + (x.by ? ", caught by " + x.by : "") + ".";
     big.parentNode.insertBefore(p, big.nextSibling);

@@ -50,9 +50,11 @@ def mesos(v):
     if v is None: return None
     if 0 < v < 10 and round(v) != v: return f"{round(v * 100) / 100:g}"
     n = int(v + 0.5) if v >= 0 else int(round(v))
-    if n >= 999.5e6: return _trim(f"{n / 1e9:.2f}") + "B"
-    if n >= 999.5e3: return _trim(f"{n / 1e6:.{1 if n >= 9.95e6 else 2}f}") + "M"
-    if n >= 1e4: return _trim(f"{n / 1e3:.{0 if n >= 99.95e3 else 1}f}") + "K"
+    # round half up in whole numbers before printing (CF-044, Dec 22 2026): "%.1f" % 9.95 is "9.9" in floating point
+    _r = lambda u, d: f"{int(n * 10 ** d / u + 0.5) / 10 ** d:.{d}f}"
+    if n >= 999.5e6: return _trim(_r(1e9, 2)) + "B"
+    if n >= 999.5e3: return _trim(_r(1e6, 1 if n >= 9.995e6 else 2)) + "M"
+    if n >= 1e4: return _trim(_r(1e3, 0 if n >= 99.95e3 else 1)) + "K"
     return f"{n:,}"
 
 
