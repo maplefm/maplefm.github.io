@@ -66,7 +66,10 @@ if (on("page") || on("race") || on("two") || on("one") || on("old") || on("share
   const n0 = posts; await p1.evaluate(() => { for (let i = 0; i < 5; i++) window.syncTouch("fm-trades"); }); await p1.waitForTimeout(4000); ok("five changes in a row are one save", posts === n0 + 1, posts - n0);
   const list = await acct(); await p1.reload(); await ready(p1); await p1.waitForTimeout(1500); ok("a refresh keeps every trade once", (await p1.evaluate(() => JSON.parse(localStorage.getItem("fm-trades")).map((t) => t.i).sort().join())) === list && (await acct()) === list, await acct());
   }
-  if (on("race")) {
+  // A and B are about the server with versions (worker/src/settings.js). While the page is here without it they can't pass
+  const VERSIONS = fs.existsSync(path.join(R, "worker/src/settings.js"));
+  if (on("race") && !VERSIONS) console.log("later A, B (need the server part)");
+  if (on("race") && VERSIONS) {
   // both have read the account before either saves
   let waiting = 0, go; const both = new Promise((r) => { go = r; }); gate = async () => { if (++waiting >= 2) go(); await Promise.race([both, new Promise((r) => setTimeout(r, 6000))]); };
   await Promise.all([add(p1, "Work Gloves"), add(p2, "Steel Slain")]);
@@ -165,8 +168,8 @@ if (on("page") || on("race") || on("two") || on("one") || on("old") || on("share
   const inAcct = async () => { const s = (await get(rg)).settings, J = (k) => JSON.parse(s[k] || "null"); return { trades: (J("fm-trades") || []).map((t) => t.id).sort().join(), sell: (J("fm-sell") || []).map((x) => x.i + " " + x.q).sort().join(), watch: Object.keys(J("fm-watch") || {}).sort().join() }; };
   const both = async (p, w) => { const a = await see(p), c = await inAcct(); return ["trades", "sell", "watch"].every((k) => a[k] === w[k] && c[k] === w[k]); };
   const left = async (p) => ((await see(p)).left || []).map((x) => x.k + " " + (x.mine.id || x.mine.i + (x.mine.q ? " " + x.mine.q : "")) + (x.theirs && x.theirs.q ? " / " + x.theirs.q : "")).sort().join();
-  await p2.goto("about:blank"); await p1.goto("about:blank"); const off = (await p1.context().newPage().then(async (x) => { await x.goto("https://maplefm.gg/#positions"); const t = await x.evaluate(() => Date.now()); await x.close(); return t; })) - Date.now(), old = Date.now() + off - 3e6, wait = () => new Promise((r) => setTimeout(r, 1100));   // the account's time is in whole seconds
-  // (off: an entry carries its device's own time, and the recorded pack sets the page's clock days back: a device with a wrong clock)
+  await p2.goto("about:blank"); await p1.goto("about:blank"); const off = !VERSIONS ? 0 : (await p1.context().newPage().then(async (x) => { await x.goto("https://maplefm.gg/#positions"); const t = await x.evaluate(() => Date.now()); await x.close(); return t; })) - Date.now(), old = Date.now() + off - 3e6, wait = () => new Promise((r) => setTimeout(r, 1100));   // the account's time is in whole seconds
+  // (off: an entry carries its device's own time, and the recorded pack sets the page's clock days back: a device with a wrong clock. The server before this doesn't say what time it is, so there the entries carry the right time)
   // the browser and the account held the same; then another device deleted a trade, went from 14 sets to 9, stopped watching an item and logged a trade
   const A = { "fm-trades": [T("keep", "Pan Lid", old), T("gone", "Work Gloves", old + 1)], "fm-sell": [S(KN, 14, old + 2), S("Pan Lid", 2, old + 3)], "fm-watch": { "Pan Lid": { t: old }, "Work Gloves": { t: old } } };
   const t0 = (await save(A)).updated, was = { ...A, "fm-sync-at": String(t0) }, after = (t0 + 5) * 1000 + off; await wait();

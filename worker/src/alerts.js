@@ -4,7 +4,6 @@
 // were read with full confidence (the board's own x, never a set-aside read) and a match gets a Discord DM from the
 // Club FM bot. Only exact reads (x._ok: every line read pixel for pixel and checked against the item) can match. 25 alerts per account, one DM per listing, 20 DMs a day. Losing access pauses alerts, nothing is
 // deleted. Someone without access can never save one or be sent one.
-import { inTurn } from "./keep.js";
 export const ALERT_MAX = 25, ALERT_DM_DAY = 20;
 export const ALERT_STATS = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "HP", "MP", "WDEF", "MDEF", "ACC", "AVOID", "SPEED", "JUMP", "CRIT", "CRITDMG"];
 const FRESH_S = 30 * 60;           // only listings seen in the last 30 minutes can trigger
@@ -113,38 +112,11 @@ export async function runAlerts(env, snap, ctx) {
 }
 
 // keep the item -> accounts index in step with one account's alerts
-// The index is one record for every player, so two players saving at once must take turns, or one of them would see the
-// alert as saved and never get a message.
 export async function reindex(env, id, alerts) {
-  return inTurn(env, "alerts:index", async () => {
   const idx = (await env.ACCOUNTS.get("alerts:index", "json")) || {};
   Object.keys(idx).forEach((k) => { idx[k] = idx[k].filter((x) => x !== id); if (!idx[k].length) delete idx[k]; });
   alerts.forEach((a) => { const k = a.item.toLowerCase(); (idx[k] || (idx[k] = [])).includes(id) || idx[k].push(id); });
   await env.ACCOUNTS.put("alerts:index", JSON.stringify(idx));
-  });
-}
-// once an hour the saved alerts themselves are read and any the index misses are put back. It only adds: a list read just
-// after a save elsewhere may not show that save yet, and an entry too many does no harm (the saved list decides).
-// The reading is done before the turn, however long it takes, so no player's save waits for it.
-export async function reindexAll(env) {
-  const want = []; let cursor;
-  do {
-    const page = await env.ACCOUNTS.list({ prefix: "alerts:", cursor });
-    for (const { name } of page.keys) {
-      const id = name.slice(7); if (!/^\d+$/.test(id)) continue;
-      const l = await env.ACCOUNTS.get(name, "json");
-      for (const a of Array.isArray(l) ? l : []) if (a && a.item) want.push([a.item.toLowerCase(), id]);
-    }
-    cursor = page.list_complete ? null : page.cursor;
-  } while (cursor);
-  const missing = (idx) => want.filter(([k, id]) => !(idx[k] || []).includes(id));
-  if (!missing((await env.ACCOUNTS.get("alerts:index", "json")) || {}).length) return 0;
-  return inTurn(env, "alerts:index", async () => {
-    const idx = (await env.ACCOUNTS.get("alerts:index", "json")) || {}, add = missing(idx); let n = 0;
-    for (const [k, id] of add) { const v = idx[k] || (idx[k] = []); if (!v.includes(id)) { v.push(id); n++; } }
-    if (n) await env.ACCOUNTS.put("alerts:index", JSON.stringify(idx));
-    return n;
-  });
 }
 
 // the stat alert's link (Nov 29 2026): the board in the listing's world, that item open, that listing first and

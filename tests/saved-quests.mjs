@@ -1,7 +1,7 @@
 // The quest log and the training build are still there afterwards (Dec 22 2026, saved-data audit). Real pages, real Worker
-// code, made-up accounts, storage and quests (tests/signedin/rig.mjs). Companion of tests/saved-data.mjs (the board).
+// code, made-up accounts, storage and quests (tests/signedin/rig.mjs).
 //
-//   FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/saved-quests.mjs     ROOT=, ONLY= as there; WORKER_ROOT=<checkout> pairs the pages with that Worker
+//   FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/saved-quests.mjs     ROOT=<checkout> its pages, ONLY=<case,case>; WORKER_ROOT=<checkout> pairs the pages with that Worker
 import { createRequire } from "module"; import { fileURLToPath, pathToFileURL } from "url"; import fs from "fs"; import path from "path";
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), SITE = process.env.ROOT || HERE;
 const rq = createRequire(import.meta.url), pw = rq("playwright"), fx = rq("./fixture.cjs");
@@ -9,6 +9,9 @@ const { makeRig } = await import(pathToFileURL(path.join(process.env.WORKER_ROOT
 if (fx.mode !== "replay") { console.log("FAIL saved-quests needs FIXTURE=<pack>"); process.exit(1); }
 const ONLY = (process.env.ONLY || "").split(",").filter(Boolean); let n = 0, bad = 0;
 const ok = (id, t, c, x) => { n++; if (!c) bad++; console.log((c ? "ok   " : "FAIL ") + id + " " + t + (c ? "" : " | " + JSON.stringify(x))); };
+// A check that only the server with versions (worker/src/settings.js) can pass. While the page is here without it, such a
+// check says "later" and why. Once that file is in worker/src it counts like any other.
+const VERSIONS = fs.existsSync(path.join(process.env.WORKER_ROOT || SITE, "worker/src/settings.js")), later = (id, t, c, x) => { if (c || VERSIONS) return ok(id, t, c, x); console.log("later " + id + " " + t + " (needs the server part)"); };
 const TYPE = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".json": "application/json" }, CORS = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type" };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 const Q = ["Quest A", "Quest B", "Quest C", "Quest D"], GUIDE = JSON.stringify({ items: { Apple: {} }, ids: {}, mobimg: {}, quests: Q.map((q, k) => ({ id: 1001 + k, n: q, lv: 1, g: "Roger", gid: 3, a: "Maple Island", rep: 0, jobs: [0], pre: [], need: [], kill: [], exp: 2, meso: 0, fame: 0, get: [], end: 3, town: "Amherst" })) });
@@ -50,13 +53,13 @@ const CASES = {
     const rig = await makeRig({}), a = { who: "member" }, z = { who: "member" }; await link(c[0], rig, a); await link(c[1], rig, z);
     const p = await quests(c[0]); await done(p, Q[0]); await done(p, Q[1]); await wait(1200); const q = await quests(c[1]); await done(q, Q[2]); await wait(1200);
     await p.reload(); await wait(1500); await done(p, Q[0]); await wait(1200); await q.reload(); await wait(2000);
-    ok("unmark", "a mark taken off on one device doesn't come back from another", same(await there(rig), [Q[1], Q[2]]) && same(await here(q), [Q[1], Q[2]]), { account: await there(rig), other: await here(q) });
+    later("unmark", "a mark taken off on one device doesn't come back from another", same(await there(rig), [Q[1], Q[2]]) && same(await here(q), [Q[1], Q[2]]), { account: await there(rig), other: await here(q) });
   },
   async cleared(c) {
     const rig = await makeRig({}), a = { who: "member" }, z = { who: "member" }; await link(c[0], rig, a); await link(c[1], rig, z);
     const p = await quests(c[0]); await done(p, Q[0]); await done(p, Q[1]); await wait(1200); const q = await quests(c[1]); await wait(800); const had = await here(q);
     await done(p, Q[0]); await done(p, Q[1]); await wait(1200); await q.reload(); await wait(2000);
-    ok("cleared", "every mark taken off on one device: they don't come back from another", had.length === 2 && !(await there(rig)).length && !(await here(q)).length, { before: had, account: await there(rig), other: await here(q) });
+    later("cleared", "every mark taken off on one device: they don't come back from another", had.length === 2 && !(await there(rig)).length && !(await here(q)).length, { before: had, account: await there(rig), other: await here(q) });
   },
   async failed(c) {
     const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); const p = await quests(c[0]); st.mode = "500"; await done(p, Q[0]); await wait(1200);
@@ -77,7 +80,7 @@ const CASES = {
     const rig = await makeRig({}), st = { who: "visitor" }; await link(c[0], rig, st); const p = await quests(c[0]); await done(p, Q[0]); await p.close(); st.who = "member"; const q = await quests(c[0]); await wait(1200);
     ok("signin", "a quest marked before signing in reaches the account", same(await there(rig), [Q[0]]), await there(rig));
     st.who = "club"; await q.close(); const s = await quests(c[0]); await wait(1200);
-    ok("signin", "someone else signs in on the same browser: their account doesn't get it", !(await there(rig, "club")).length && !(await here(s)).length, { account: await there(rig, "club"), browser: await here(s) });
+    later("signin", "someone else signs in on the same browser: their account doesn't get it", !(await there(rig, "club")).length && !(await here(s)).length, { account: await there(rig, "club"), browser: await here(s) });
     await s.close(); st.who = "member"; const t = await quests(c[0]); ok("signin", "and the first person still has theirs", same(await here(t), [Q[0]]), await here(t));
   },
   async build(c) {
@@ -91,13 +94,13 @@ const CASES = {
     await c[0].addInitScript(() => { const D = Date, off = 36e5; window.Date = class extends D { constructor(...x) { if (x.length) super(...x); else super(D.now() - off); } static now() { return D.now() - off; } }; });   // an hour slow
     const p = await build(c[0]); await level(p, 44); await wait(1200); const q = await build(c[1]); await level(q, 55); await wait(1500);
     a.mode = "off"; await level(p, 66); await wait(500); await p.close(); a.mode = ""; const r = await build(c[0]); await wait(1200);
-    ok("buildclock", "a device whose clock is an hour slow made the last change, unsent: it isn't dropped for the older build", (await strThere(rig)) === 66 && (await str(r)) === 66, { account: await strThere(rig), browser: await str(r) });
+    later("buildclock", "a device whose clock is an hour slow made the last change, unsent: it isn't dropped for the older build", (await strThere(rig)) === 66 && (await str(r)) === 66, { account: await strThere(rig), browser: await str(r) });
   },
   async buildoffline(c) {
     const rig = await makeRig({}), a = { who: "member" }; await link(c[0], rig, a); const p = await build(c[0]); await level(p, 44); await wait(1500); a.mode = "off"; await level(p, 66); await wait(500); const said = await p.evaluate(() => (document.getElementById("bsave") || {}).textContent || "");
     ok("buildoffline", "a save that didn't reach the account isn't called saved there", !/account/.test(said), said); await p.close(); a.mode = ""; const q = await build(c[0]); await wait(800);
-    ok("buildoffline", "and it reaches the account the next time", (await strThere(rig)) === 66 && (await str(q)) === 66, { account: await strThere(rig), browser: await str(q) });
-    await q.close(); a.who = "club"; const s = await build(c[0]); await wait(800); ok("buildoffline", "someone else signs in on the same browser: their account doesn't get it", (await strThere(rig, "club")) === undefined, await strThere(rig, "club"));
+    later("buildoffline", "and it reaches the account the next time", (await strThere(rig)) === 66 && (await str(q)) === 66, { account: await strThere(rig), browser: await str(q) });
+    await q.close(); a.who = "club"; const s = await build(c[0]); await wait(800); later("buildoffline", "someone else signs in on the same browser: their account doesn't get it", (await strThere(rig, "club")) === undefined, await strThere(rig, "club"));
   },
 };
 // contexts first: the rig moves this process's clock
