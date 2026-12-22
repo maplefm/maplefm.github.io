@@ -62,7 +62,7 @@ export function freshRows(snap, since) {
     const t = Math.floor((T - (c.t ? c.t[i] || 0 : 0) * 1000) / 1000);
     if (t <= since || nowS - t > FRESH_S) continue;
     const item = word("i", i), s = word("s", i); if (!item || !s) continue;
-    out.push({ item, s, x, t, u: (c.u && c.u[i]) || (c.p && c.p[i]) || 0, q: (c.q && c.q[i]) || 1, r: word("r", i), c: (c.c && c.c[i]) || 0, ci: !!(c.ci && c.ci[i]) });
+    out.push({ item, s, x, t, u: (c.u && c.u[i]) || (c.p && c.p[i]) || 0, p: (c.p && c.p[i]) || 0, q: (c.q && c.q[i]) || 1, r: word("r", i), c: (c.c && c.c[i]) || 0, ci: !!(c.ci && c.ci[i]) });
   }
   return out;
 }
@@ -98,7 +98,7 @@ export async function runAlerts(env, snap, ctx) {
       const dk = "alertday:" + id + ":" + day, n = Number(await env.ACCOUNTS.get(dk) || 0);
       if (n >= ALERT_DM_DAY) continue;
       const where = [r.c ? "CH " + r.c + (r.ci ? " (likely)" : "") : "", /^FM\d+$/.test(r.r || "") ? "Free Market " + r.r.slice(2) : ""].filter(Boolean).join(", ") || "spot not read";
-      const emb = { title: "Stat alert: " + r.item.slice(0, 80), color: 0x6d3fd1, url: alertLink(r),
+      const emb = { title: "Stat alert: " + r.item.slice(0, 80), color: 0x6d3fd1, url: alertLink(r, ctx.linkCode ? await ctx.linkCode({ item: r.item, w: r.w || "Windia", s: r.s, p: r.u, ask: r.p || r.u * r.q, q: r.q, x: r.x, t: r.t }) : ""),
         description: "**" + statLine(r.x) + "**\nListed at **" + ctx.meso(r.u) + "**" + (r.q > 1 ? " each ×" + r.q : ""),
         fields: [{ name: "Seller", value: String(r.s).slice(0, 24), inline: true }, { name: "Spot", value: where.slice(0, 40), inline: true }, { name: "Seen", value: "<t:" + r.t + ":R>", inline: true }],
         footer: { text: "Your alert: " + alertLabel(hit).slice(0, 180) + ". It may already be gone." } };
@@ -149,7 +149,8 @@ export async function reindexAll(env) {
 
 // the stat alert's link (Nov 29 2026): the board in the listing's world, that item open, that listing first and
 // highlighted; the same shape as index.js siteLink, with a ref tag for counting clicks from Discord
-export function alertLink(r) {
+// code (Dec 22 2026): an alert is sent inside the members' hold, so its link carries a random code, never the seller or price
+export function alertLink(r, code) {
   const w = String((r && r.w) || "Windia").toLowerCase(), e = (v, n) => encodeURIComponent(String(v == null ? "" : v).slice(0, n));
-  return "https://maplefm.gg/?q=" + e(r.item, 64) + (r.s ? "&s=" + e(r.s, 24) : "") + (r.u ? "&p=" + Math.round(r.u) : "") + (r.t ? "&t=" + Math.floor(r.t > 1e12 ? r.t / 1000 : r.t) : "") + "&w=" + w + "&ref=dc-stat-" + w;
+  return "https://maplefm.gg/?q=" + e(r.item, 64) + (code ? "&L=" + code : (r.s ? "&s=" + e(r.s, 24) : "") + (r.u ? "&p=" + Math.round(r.u) : "")) + (r.t ? "&t=" + Math.floor(r.t > 1e12 ? r.t / 1000 : r.t) : "") + "&w=" + w + "&ref=dc-stat-" + w;
 }

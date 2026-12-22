@@ -63,15 +63,24 @@ def ledger_vs_backup(gh, last=None):
     pass. When GitHub doesn't answer, the last known result is kept (last: the previous status's check), never a pass."""
     def unknown():
         return (bool(last.get("ok")), (last.get("detail") or "") + " (GitHub didn't answer; last known)") if last else (False, "GitHub didn't answer; not read yet")
-    s, rr = gh("/actions/workflows/scanvault.yml/runs?per_page=5&exclude_pull_requests=true")
+    # main only: a scan vault dispatched on a working branch is that branch's test, not the backup (Dec 22 2026)
+    s, rr = gh("/actions/workflows/scanvault.yml/runs?branch=main&per_page=10&exclude_pull_requests=true")
     if s != 200: return unknown()
-    done = [r for r in (rr.get("workflow_runs") or []) if r.get("status") == "completed" and r.get("event") != "pull_request"]
+    done = [r for r in (rr.get("workflow_runs") or []) if r.get("status") == "completed" and r.get("event") != "pull_request"
+            and r.get("head_branch", "main") == "main"]
     if not done: return False, "no finished scan vault run"
-    run = done[0]
+    for run in done[:5]:
+        s, jj = gh(f"/actions/runs/{run['id']}/jobs?per_page=20")
+        if s != 200: return unknown()
+        jobs = jj.get("jobs") or []
+        save = next((j for j in jobs if j.get("name") == "save"), None)
+        # a resale rehearsal run (resale_rehearsal input) skips the save on purpose and so the comparison: not a backup run
+        if save is not None and save.get("conclusion") == "skipped": continue
+        break
+    else:
+        return False, "the last %d scan vault runs on main were rehearsals; no backup run to read" % len(done[:5])
     when = str(run.get("created_at") or "")[:16].replace("T", " ") + " UTC"
-    s, jj = gh(f"/actions/runs/{run['id']}/jobs?per_page=20")
-    if s != 200: return unknown()
-    job = next((j for j in (jj.get("jobs") or []) if j.get("name") == "Ledger vs backup"), None)
+    job = next((j for j in jobs if j.get("name") == "Ledger vs backup"), None)
     if job is None:
         if str(run.get("created_at") or "") < LEDGER_JOB_SINCE:    # runs from before the job existed (no alert on rollout)
             return True, f"no comparison yet: the scan vault run of {when} predates the comparison job"
