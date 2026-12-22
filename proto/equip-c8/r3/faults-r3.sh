@@ -2,15 +2,15 @@
 # Planted faults for the Option B round 3 prototype: each copy of eqb.js breaks one promise; test-r3.cjs must FAIL
 # (exit 1). A crash (exit 2) does not count as caught. FIXTURE=market-a NODE_PATH=$(npm root -g) sh faults-r3.sh
 D=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); caught=0; n=0
-plant() { n=$((n+1)); sed "$2" "$D/eqb.js" > "$T/f$n.js"; if cmp -s "$D/eqb.js" "$T/f$n.js"; then echo "NOT PLANTED $1"; return; fi
+plant() { n=$((n+1)); if [ "$n" -lt "${FROM:-1}" ] || [ "$n" -gt "${TO:-999}" ]; then return; fi; sed "$2" "$D/eqb.js" > "$T/f$n.js"; if cmp -s "$D/eqb.js" "$T/f$n.js"; then echo "NOT PLANTED $1"; return; fi
   PROTO_JS="$T/f$n.js" node "$D/test-r3.cjs" > "$T/out$n.txt" 2>&1; r=$?
   if [ $r -eq 1 ]; then caught=$((caught+1)); echo "caught  $1 ($(grep -c '^FAIL' "$T/out$n.txt") FAIL)"; else echo "MISSED  $1 (exit $r)"; fi; }
 plant "O: copies merged by seller, price and ATT" 's/if (!l || l.chat || l.b || seen.has(l)) return; seen.add(l);/var kk = l.s + "|" + l.u + "|" + (l.x || {}).ATT; if (!l || l.chat || l.b || seen.has(kk)) return; seen.add(kk);/'
 plant "scroll-only stat in colour alone (no signed difference)" 's/{ tone = "scr"; tag = d.scrolls.text + " scr"; }/{ tone = "scr"; }/'
-plant "a stat Game Data hides is shown (W.DEF on gloves)" 's/\&\& HIDE.indexOf(k) < 0; });/; });/'
+plant "a stat Game Data hides is shown (ATT in the Wizard Wand header)" 's/if (m.hide.indexOf(k) >= 0) return false; //'
 plant "P: suspicious reading shown as a normal roll" 's/if (o.cls === "suspicious") { tone = "unk";/if (false) { tone = "unk";/'
 plant "suspicious reading hidden" 's/var k = rowKey(m, s, c), o = g\[k\]/if (c.read.cls === "suspicious") return; var k = rowKey(m, s, c), o = g[k]/'
-plant "values capped at 15" 's/}).filter(function (o) { return !s.f.listed || o.asks.length; })/}).filter(function (o) { return (o.c0.read.value == null || o.c0.read.value <= 15) \&\& (!s.f.listed || o.asks.length); })/'
+plant "values capped at 15 over base (the old board window)" 's/}).filter(function (o) { return !s.f.listed || o.asks.length; })/}).filter(function (o) { return (o.c0.read.vs_base == null || o.c0.read.vs_base <= 15) \&\& (!s.f.listed || o.asks.length); })/'
 plant "roll range printed in the header" 's/return "<b>" + b\[k\] + " " + SN\[k\] + "<\/b>";/return "<b>" + b[k] + " " + SN[k] + "<\/b> (" + (b[k] - EquipRoll.band(b[k])) + "-" + (b[k] + EquipRoll.band(b[k])) + ")";/'
 plant "unknown history split invented" 's/else if (o.cls === "unknown-roll" \&\& o.vs_base != null) tag/else if (o.cls === "unknown-roll" \&\& o.vs_base != null) tag = "+2 +10 scr"; else if (0) tag/'
 plant "Q: unknown base coloured like a known one" 's/else if (!o.base_known) tone = "plain";/else if (!o.base_known) tone = "hi";/'

@@ -1,0 +1,25 @@
+Planted faults, round 3 prototype (Dec 21-22 2026). Each fault is one edited copy of eqb.js; test-r3.cjs must exit 1 (a crash, exit 2, is not caught).
+Run in batches with FROM/TO (the full run is longer than one session step). test-r3.cjs alone: 43/43 ok.
+
+caught  O: copies merged by seller, price and ATT (1 FAIL)
+caught  scroll-only stat in colour alone (no signed difference) (1 FAIL)
+caught  a stat Game Data hides is shown (ATT in the Wizard Wand header) (1 FAIL)
+caught  P: suspicious reading shown as a normal roll (2 FAIL)
+caught  suspicious reading hidden (3 FAIL)
+caught  values capped at 15 over base (the old board window) (2 FAIL)
+caught  roll range printed in the header (2 FAIL)
+caught  unknown history split invented (1 FAIL)
+caught  Q: unknown base coloured like a known one (1 FAIL)
+caught  Most recent sorts by price (1 FAIL)
+caught  ties broken at random (1 FAIL)
+caught  sort not remembered (1 FAIL)
+caught  switching the order forgets the chosen value (1 FAIL)
+caught  max price ignored (1 FAIL)
+caught  Clear all keeps filters (1 FAIL)
+caught  different crit pooled in one row (1 FAIL)
+caught  filter removes the chosen value but its shops stay (1 FAIL)
+17 of 17 caught.
+
+Fixed on the way: the hidden-stat fault used to target a list hidden stats never reach (MISSED); it now removes the header's hide filter
+(Wizard Wand would show ATT). The cap fault used to drop every value above 15, which removed all Steel Slain rows and crashed the
+test; it now drops rows more than 15 over base, like the old board window, and is caught cleanly.
