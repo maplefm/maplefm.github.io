@@ -2,6 +2,8 @@
 //   node worker-backup/tools/recover.mjs check                    does the newest copy open, and what is in it (counts)
 //   node worker-backup/tools/recover.mjs one ACCOUNT_ID           one player's records against the live store
 //   node worker-backup/tools/recover.mjs all                      everything against the live store
+//   node worker-backup/tools/recover.mjs all --apply --over-live  the same into stores that already hold accounts: every
+//                    player goes back to the copy, newer saves too. The owner decides. Without it "all --apply" refuses
 // "one" and "all" only COUNT what they would write, until --apply is added. Before anything is
 // written over, what was there is sealed with the same key, stored in the bucket under accounts-backup/before/ and opened
 // again. To undo a restore, run it again with --copy and the id it printed.
@@ -19,7 +21,7 @@ import { pubOf } from "../src/seal.js";
 import { V1, BEFORE, listAll, idTime } from "../src/copy.js";
 const a = process.argv.slice(2), opt = (n) => { const i = a.indexOf("--" + n); return i < 0 ? null : a[i + 1]; }, what = a[0], apply = a.includes("--apply");
 const stop = (m) => { console.error(m); process.exit(2); };
-if (!["check", "one", "all"].includes(what) || !opt("key") || !opt("config")) stop("usage: recover.mjs check|one ACCOUNT_ID|all --key FILE --config FILE [--copy ID] [--apply]");
+if (!["check", "one", "all"].includes(what) || !opt("key") || !opt("config")) stop("usage: recover.mjs check|one ACCOUNT_ID|all --key FILE --config FILE [--copy ID] [--apply] [--over-live]");
 if (what === "one" && !/^\d{5,25}$/.test(a[1] || "")) stop("give the account's id after 'one'");
 const { getPlatformProxy } = createRequire(join(process.env.NODE_PATH || process.cwd(), "x.js"))("wrangler");
 const p = await getPlatformProxy({ configPath: resolve(opt("config")), ...(process.env.RECOVER_PERSIST ? { persist: { path: process.env.RECOVER_PERSIST } } : {}) }), e = p.env; let code = 0;
@@ -34,6 +36,10 @@ try {
   else {
     const one = what === "one" ? oneAccount(recs, a[1]) : null, now = Math.floor(Date.now() / 1000);
     // one player's lists go back as the newest save, or their own devices would put the damaged ones over them again
+    if (!one && apply && !a.includes("--over-live")) {
+      const used = async (prefix) => (await e.ACCOUNTS.list({ prefix, limit: 1 })).keys.length, rows = await e.INBOX_DB.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'settings'").first() && await e.INBOX_DB.prepare("SELECT 1 FROM settings LIMIT 1").first();
+      if (await used("acct:") || await used("settings:") || rows) throw new Error("these_stores_already_hold_accounts");
+    }
     let kept = null; const keep = async (old) => {
       const k = await sealKept(old, await pubOf(key), now), at = BEFORE + k.id + "/"; for (const [n, b] of k.files) await e.DATA.put(at + n, b);
       const back = await e.DATA.get(at + "manifest.json"); if (!back || JSON.stringify(await openCopy(await back.json(), part(at), key)) !== JSON.stringify(old)) throw new Error("nothing_kept"); kept = k.id;
@@ -43,5 +49,6 @@ try {
     console.log((apply ? "written: " + r.wrote : "would write: " + r.would + " (nothing written; add --apply)") + ", already the same: " + r.same + ", lapsed since: " + r.lapsed + (apply ? ", changed again meanwhile and left alone: " + r.moved : ", would replace: " + r.over + " (kept first)"));
     if (one) console.log("linked records on other keys, left alone: " + one.linked.length);
   }
-} catch (x) { console.error("stopped: " + (/^[a-z_]+$/.test(x.message) ? x.message.replace(/_/g, " ") : "the stores could not be reached (" + x.name + ")")); code = 1; }
+} catch (x) { console.error("stopped: " + (/^[a-z_]+$/.test(x.message) ? x.message.replace(/_/g, " ") : "the stores could not be reached (" + x.name + ")")); code = 1;
+  if (x.message === "these_stores_already_hold_accounts") console.error("Nothing was written. Putting a whole copy over them would undo every save made since it. Use new, empty stores. If a recovery into new stores stopped halfway, or the owner decided to turn everyone back, add --over-live."); }
 await p.dispose(); process.exit(code);

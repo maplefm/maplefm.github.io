@@ -1,6 +1,6 @@
 # For tools/recover.mjs. Copy this file somewhere outside the repository, fill the five values, and pass it with --config.
 # Where they are: Cloudflare dashboard, Workers & Pages, clubfm-backup, Settings, Bindings. None of them is a secret.
-# It names the LIVE stores when filled from there. For a recovery into new stores, put the new accounts store and the new
+# It names the LIVE stores when filled from there: right for one player, wrong for "all". For a recovery into new stores, put the new accounts store and the new
 # database here and leave the bucket as it is.
 name = "recover"
 main = "recover.mjs"
