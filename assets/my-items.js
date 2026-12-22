@@ -411,7 +411,7 @@
     function upd() {
       var v = readPrice(inp), led = H.ledger(), q; if (iq) { q = readQ(iq); ST.q = q >= 1 && q <= g.q ? { k: g.k, q: q } : null; } q = askQn(g); inp.removeAttribute("aria-invalid"); $(".askf .err", el).hidden = true;
       $$("[data-px]", el).forEach(function (b) { b.setAttribute("aria-pressed", v && meso(+b.dataset.v) === v ? "true" : "false"); });
-      if ($("#mi-get", el)) { $("#mi-get", el).textContent = v ? money(Math.round(v * q * (1 - led.fee))) : "–"; $("#mi-getl", el).textContent = getText(g, q); } if ($("#mi-gain", el)) $("#mi-gain", el).innerHTML = gainRow(g, v || 0, led, q); if (!v && $("#mi-gain", el)) $("#mi-gain", el).lastChild.textContent = "–"; if ($("#mi-shops", el)) $("#mi-shops", el).innerHTML = shopsRow(g, v > 0 ? v : 0);
+      if ($("#mi-get", el)) { $("#mi-get", el).textContent = v ? money(Math.round(v * q * (1 - led.fee))) : "–"; $("#mi-getl", el).textContent = getText(g, q); } if ($("#mi-gain", el)) $("#mi-gain", el).innerHTML = gainRow(g, v || 0, led, q); if (!v && $("#mi-gain", el)) $("#mi-gain", el).lastChild.textContent = "–"; if (v) sums(el, ["#mi-getl", "#mi-get", "#mi-gain"]); if ($("#mi-shops", el)) $("#mi-shops", el).innerHTML = shopsRow(g, v > 0 ? v : 0);
     }
     if (inp) inp.oninput = upd;
     $$("[data-cost]", el).forEach(function (b) { b.onclick = function () { costSheet(g.n, b.dataset.cost, g.c); }; });
@@ -427,7 +427,7 @@
     }; });
     var c = $(".closer", el); if (c) c.onclick = function () { ST.sel = null; close(); render(); };
   }
-  function openItem(k) { ST.sel = k; ST.q = null; if (innerWidth > 1000) { render(); var h2 = KEYS && $("#mi-side h2", ROOT); if (h2) h2.focus(); return; } var G = groups(); if (!find(G, k)) return; var el = sheetRaw(); (function draw() { var G2 = groups(), g = find(G2, ST.sel || k); if (!g) { close(); return; } el.innerHTML = detail(g, G2); icons(el); label(el); wireDetail(el, g, draw); })(); focusSheet(); }
+  function openItem(k) { ST.sel = k; ST.q = null; if (innerWidth > 1000) { render(); var h2 = KEYS && $("#mi-side h2", ROOT); if (h2) h2.focus(); return; } var G = groups(); if (!find(G, k)) return; var el = sheetRaw(); (function draw() { var G2 = groups(), g = find(G2, ST.sel || k); if (!g) { close(); return; } el.innerHTML = detail(g, G2); el.classList.toggle("m-2", !!($(".px", el) && $(".askf", el))); icons(el); label(el); wireDetail(el, g, draw); })(); focusSheet(); }
 
   /* ---------- sheets ---------- */
   var LASTF = null;
@@ -460,13 +460,16 @@
   function live() { var l = $("#mi-live"); if (!l) { l = document.createElement("div"); l.id = "mi-live"; l.setAttribute("role", "status"); l.setAttribute("aria-live", "polite"); document.body.appendChild(l); } return l; }
   function say(m) { var l = live(); l.textContent = l.textContent === m ? m + "\u00a0" : m; }
   var HT = 0;
+  // a sum that follows what is typed is read out once the typing stops
+  function words(e) { var w = e ? document.createTreeWalker(e, NodeFilter.SHOW_TEXT) : null, T = []; while (w && w.nextNode()) if (w.currentNode.data.trim()) T.push(w.currentNode.data.trim()); return T.join(", "); }
+  function sums(el, ids) { clearTimeout(HT); HT = setTimeout(function () { if (document.contains(el)) say(ids.map(function (i) { return words($(i, el)); }).filter(Boolean).join(". ").replace("Save sale · ", "Total ")); }, 900); }
   function hear(box) {
     clearTimeout(HT); HT = setTimeout(function () {
       if (box.hidden || !document.contains(box)) return; var R = $$(".row", box), all = $("#mi-all", box), f = R[0] && $(".n b", R[0]).textContent;
       say(all ? all.textContent : !R.length ? "No item with that name" : R.length === 1 ? f + ", " + $(".v", R[0]).textContent : num(R.length) + " items match. First: " + f);
     }, 700);
   }
-  function qtyBox(id, q, lab, max) { return '<div><label class="lab" for="' + id + '">' + lab + (max ? "<span>of " + num(max) + "</span>" : "") + '</label><div class="step"><button type="button" class="btn" data-st="-1" aria-label="One fewer">−</button><input type="text" inputmode="numeric" id="' + id + '" value="' + (q || "") + '" autocomplete="off"><button type="button" class="btn" data-st="1" aria-label="One more">+</button></div></div>'; }
+  function qtyBox(id, q, lab, max) { return '<div class="m-qb"><label class="lab" for="' + id + '">' + lab + (max ? "<span>of " + num(max) + "</span>" : "") + '</label><div class="step"><button type="button" class="btn" data-st="-1" aria-label="One fewer">−</button><input type="text" inputmode="numeric" id="' + id + '" value="' + (q || "") + '" autocomplete="off"><button type="button" class="btn" data-st="1" aria-label="One more">+</button></div></div>'; }
   function readQ(i) { var t = i.value.trim(); return /^\d{1,3}(,\d{3})+$|^\d+$/.test(t) ? +t.replace(/,/g, "") : NaN; }
   function wireQ(el, id, max, on) { var i = $("#" + id, el); $$(".step [data-st]", el).forEach(function (b) { b.onclick = function () { var v = (readQ(i) || 0) + +b.dataset.st; i.value = Math.max(1, max ? Math.min(max, v) : v); if (on) on(); }; }); i.onfocus = function () { i.select(); }; if (on) i.oninput = on; return i; }
   function dateVal(t) { return t > 1e10 ? H.day(t) : ""; }
@@ -483,6 +486,7 @@
       if (eq) F = statFields(n, x, o.clean);
       body(el, (F ? F.html : "") + qtyBox("mi-n", q, star ? "How many sets?" : "How many?") + (o.ask ? '<p class="askq">' + esc(o.ask) + "</p>" : "") +
         '<div class="two">' + price("mi-c", "Paid" + (eq && q === 1 ? "" : " for each"), p, 1) + '<div><label class="lab" for="mi-d">Date<span>optional</span></label><input type="date" id="mi-d" max="' + H.day(Date.now()) + '" value="' + day + '"></div></div><div class="sum"><span class="mut" id="mi-each"></span><b id="mi-tot"></b></div><p class="err" role="alert" hidden></p><button type="button" class="btn pri wide" id="mi-save"></button>' + (lot ? '<button type="button" class="btn wide" id="mi-del">Remove</button>' : ""));
+      if (!eq) el.classList.add("m-2s");
       var iq = wireQ(el, "mi-n", 0, upd), ic = $("#mi-c", el), id = $("#mi-d", el), save = $("#mi-save", el);
       function upd() { var v = readQ(iq), sx = F ? F.read(el) : { x: null }, P = eq && !sx.x ? null : H.price(n, sx.x), ty = P && P.typ; $("#mi-each", el).textContent = !(v > 0) ? "" : ty ? (star ? qtyText(n, v || 0) : num(v || 0)) + " × " + eachText(ty, v) : eq && (!sx.x || H.gaps(n, sx.x).length) ? (sx.x ? "" : "No price without its stats") : P && P.n ? "Too few sales like it for a price" : H.ready() ? "No price yet" : "Loading prices…"; $("#mi-tot", el).textContent = ty && v ? money(ty * v) : ""; save.textContent = lot ? "Save" : "Add" + (star && v > 0 ? " " + qtyText(n, v) : v > 1 ? " " + num(v) : ""); save.disabled = !(v > 0); $(".err", el).hidden = true; return v; }
       if (F) F.wire(el, upd);
@@ -498,13 +502,13 @@
   function soldSheet(g, ask, q0) {
     ask = ask || (g.p && g.p.typ ? meso(each(g.p.typ, g.q)) : null); var led = H.ledger();
     var el = body(sheet("Record your sale", g.n), '<p class="m-nm">' + esc(H.show(g.n)) + (g.x ? ' <span class="mut sm">' + statText(g.n, g.x) + "</span>" : "") + "</p>" + (g.q > 1 ? qtyBox("mi-sq", q0 || g.q, isStar(g.n) ? "Sets sold" : "How many?", g.q) : "") + '<div class="two">' + price("mi-sp", "Sold for" + (g.q > 1 ? " each" : ""), ask) + '<div><label class="lab" for="mi-sd">Date</label><input type="date" id="mi-sd" max="' + H.day(Date.now()) + '" value="' + H.day(Date.now()) + '"></div></div><div class="lot" id="mi-sg"></div><p class="err" role="alert" hidden></p><button type="button" class="btn pri wide" id="mi-ss">Save sale</button><p class="sm mut">Only you see your sales.</p>');
-    var i = g.q > 1 ? wireQ(el, "mi-sq", g.q, tot) : null, ip = $("#mi-sp", el), go = $("#mi-ss", el);
+    if (g.q > 1) el.classList.add("m-2s"); var i = g.q > 1 ? wireQ(el, "mi-sq", g.q, tot) : null, ip = $("#mi-sp", el), go = $("#mi-ss", el);
     function tot() {
       var q = i ? readQ(i) : 1, v = readPrice(ip), fine = q >= 1 && q <= g.q && v > 0, T = fine ? take(g.lots, q) : [];
       go.textContent = "Save sale" + (q > 1 && fine ? " · " + money(v * q) : ""); $(".err", el).hidden = true;
-      $("#mi-sg", el).innerHTML = "<span>Profit " + feeWord({ led: led }) + (fine ? '<span class="sm mut blk">' + fromText(T, q) + "</span>" : "") + "</span>" + (!fine ? "<span>–</span>" : knownIn(T) ? "<span>" + signed(gainFrom(T, v, led.fee)) + "</span>" : '<span class="mut">cost not set</span>');
+      $("#mi-sg", el).innerHTML = "<span>Profit " + feeWord({ led: led }) + (fine ? '<span class="sm mut blk">' + fromText(T, q) + "</span>" : "") + "</span>" + (!fine ? "<span>–</span>" : knownIn(T) ? "<span>" + signed(gainFrom(T, v, led.fee)) + "</span>" : '<span class="mut">cost not set</span>'); if (fine) sums(el, ["#mi-ss", "#mi-sg"]);
     }
-    ip.oninput = tot; tot(); (i || ip).focus(); if (!i) ip.select();
+    ip.oninput = tot; tot(); clearTimeout(HT); (i || ip).focus(); if (!i) ip.select();
     go.onclick = function () { var q = i ? readQ(i) : 1, v = readPrice(ip); if (!(q >= 1 && q <= g.q)) return fail(el, "You have " + num(g.q) + ".", i); if (!(v > 0)) return fail(el, BADP, ip); var t = dateOf($("#mi-sd", el).value); close(); if (innerWidth <= 1000) ST.sel = null; change(named(g.n, q) + " sold", function (L) { return OPS.sell(L, g, q, v, t); }); };
     $$("input", el).forEach(function (z) { z.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); go.click(); } }; });
   }

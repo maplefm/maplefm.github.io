@@ -171,6 +171,10 @@ html.mi-open { overflow: hidden; }
 @media (orientation: landscape) and (max-height: 480px) {
   .mi .m-top h1 { display: none; } .mi .m-hero .m-big { font-size: 30px; } .mi.veil { padding: 0; align-items: stretch; } .mi .m-sheet { max-height: 100dvh; border-radius: 0; width: min(720px, 100%); }
   .mi.toast { bottom: 12px; }
+  /* a window uses the width it has: the prices beside the form, and how many beside the price, so the button is in sight */
+  .mi .m-2, .mi .m-2s { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 18px; align-content: start; padding: 12px 18px; } .mi .m-2 { width: min(844px, 100%); }
+  .mi .m-2 > *, .mi .m-2s > * { grid-column: 1 / -1; } .mi .m-2 > .px { grid-column: 1; grid-row: 2; align-self: start; } .mi .m-2 > .mk { grid-column: 1; grid-row: 3 / span 2; align-self: start; } .mi .m-2 > .askf { grid-column: 2; grid-row: 2 / span 2; align-self: start; } .mi .m-2 > .m-why { grid-column: 2; grid-row: 4; }
+  .mi .m-2 .px button { min-height: 76px; padding: 6px 4px; } .mi .m-2s > .m-qb { grid-column: 1; } .mi .m-2s > .two { grid-column: 2; } .mi .m-2s > .askq ~ .two { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: no-preference) { .mi .m-sheet { animation: mi-up .16s ease-out; } @keyframes mi-up { from { transform: translateY(14px); opacity: .4; } } }
 /* the watch list on a phone: what to follow and the price to be told at, with nothing off the side */
