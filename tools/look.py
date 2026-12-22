@@ -34,7 +34,7 @@ BLOCK = (f":root{{{LIGHT};\n{SAME};color-scheme:light}}\n"
          ".nextbar a:hover,.fill button.yes:hover,.dgo:hover{background:var(--fill-hover)}}")
 MARKS = re.compile(r"/\*look\*/.*?/\*endlook\*/", re.S)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-FILES = ["*.html", "assets/pages.css", "bot/index.html", "scan/index.html", "quests/route/index.html"]
+FILES = ["*.html", "assets/pages.css", "bot/index.html", "scan/index.html", "quests/route/index.html", "help/index.html"]
 
 
 def stamp(text):

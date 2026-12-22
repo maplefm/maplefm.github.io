@@ -188,6 +188,30 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .kofitab[hidden] { display: none !important; }
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
+/* Where to scan now (F1d): the price list's coverage window, on Earn */
+#where h3.covh { font: 700 16px var(--display); margin: 12px 0 6px; } #where h3.covh small { font: 400 13px var(--body); color: var(--muted); margin-left: 6px; }
+#where .cold { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+#where .cold span { font: 600 13px var(--body); padding: 6px 8px; text-align: center; white-space: nowrap; border-radius: 999px; background: var(--soft); color: var(--accent-ink); border: 1px solid var(--line); }
+#where .cold span.hot { background: var(--down-soft); color: var(--down); border-color: var(--down); }
+@media (max-width: 520px) { #wh-hr span:nth-child(n+9), #wh-cold span:nth-child(n+13) { display: none; } }
+#where .whf { border-top: 1px solid var(--line); margin-top: 12px; }
+#where .whf > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font: 700 16px var(--display); list-style: none; }
+#where .whf > summary::-webkit-details-marker { display: none; }
+#where .whf > summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; }
+#where .whf[open] > summary::after { transform: rotate(-135deg); }
+#where .whf > summary small { font: 400 13px var(--body); color: var(--muted); }
+#where .note .btnx { margin-left: 6px; }
+.covgrid { --ch: 12px; display: grid; column-gap: 3px; row-gap: 2px; font-size: 12px; font-weight: 700; color: var(--muted); margin: 6px 0 8px; }
+.covgrid .h { text-align: center; line-height: 16px; } .covgrid .h.fm { text-align: right; padding-right: 4px; color: var(--ink); }
+.covgrid .h.g5, .covgrid .c.g5 { margin-right: 4px; }
+.covgrid .r { padding-right: 4px; text-align: right; line-height: var(--ch); font-size: 10px; white-space: nowrap; }
+.covgrid .c { width: 100%; height: var(--ch); border-radius: 3px; background: var(--panel2); border: 1px solid var(--line); box-sizing: border-box; }
+.covgrid .c.c1, .covleg .c1 { background: #f3d58a; border-color: #d9b45a; } .covgrid .c.c2, .covleg .c2 { background: #8fd9a8; border-color: #5fbf7f; } .covgrid .c.c3, .covleg .c3 { background: #2ecc71; border-color: #1f9d55; }
+.covleg { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); } .covleg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; background: var(--panel2); border: 1px solid var(--line); }
+.covhrs { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; align-items: end; height: 64px; margin: 6px 0 2px; }
+.covhrs i { display: block; background: var(--gold); border-radius: 2px 2px 0 0; min-height: 2px; } .covhrs i.now { background: #e8634a; }
+.covhrl { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-weight: 700; }
+@media (min-width: 900px) { .covgrid { --ch: 14px; } }
 </style>
 <link rel="stylesheet" href="/assets/nav.css?v=14"></head>
 <body>
@@ -322,6 +346,25 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     </ol>
     <div class="party" id="party" hidden>You're earning. Every shop you scan counts toward Friday.</div>
     <div class="ask" id="crewjoin" hidden></div>
+  </section>
+
+  <section class="card" id="where" aria-labelledby="where-t">
+    <h2 id="where-t">Where to scan now</h2>
+    <h3 class="covh">Most needed this hour <small>Windia, last 7 days</small></h3>
+    <div class="cold" id="wh-hr"><span>Loading…</span></div>
+    <details class="whf" id="wh-mapbox"><summary>Coverage map <small id="wh-count">rooms across, channels down</small></summary>
+      <p class="note" id="wh-mapsub">Opens the price list's map of every room and channel.</p>
+      <div class="covgrid" id="wh-grid" role="img" aria-label="Rooms and channels read in the last day"></div>
+      <div class="covleg"><span><i class="c3"></i>under 1h</span><span><i class="c2"></i>under 6h</span><span><i class="c1"></i>under 24h</span><span><i class="c0"></i>cold</span></div>
+      <h3 class="covh">Cold rooms right now</h3>
+      <p class="note">Unread for a day. Sales caught here earn the cold-room bounty.</p>
+      <div class="cold" id="wh-cold"></div>
+    </details>
+    <details class="whf" id="wh-hrsbox"><summary>Gaps by hour <small>Windia, Eastern</small></summary>
+      <p class="note">Share of busy spots left unread, each hour of the day. Lower is better. <span id="wh-hrsnow"></span></p>
+      <div class="covhrs" id="wh-hrs" role="img" aria-label="Unread share by hour of day"></div>
+      <div class="covhrl"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>11p</span></div>
+    </details>
   </section>
 
   <section class="card" id="mine" aria-labelledby="mine-t" hidden>
@@ -689,10 +732,11 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 })();
 </script>
 <div class="kofitab" id="kofitab"><button type="button" class="kx" aria-label="Hide for now" onclick="this.parentNode.hidden=true">×</button><a href="https://ko-fi.com/maplefm" target="_blank" rel="noopener" title="Support Club FM on Ko-fi"><i>☕</i><b>Support Club FM</b><span>Donations keep Club FM free for everyone.</span></a></div>
+<script src="/assets/scanwhere.js?v=1" defer></script>
 <script src="/assets/hit.js" defer></script>
 <script>
   // download clicks counted for the owner's scoreboard (the page and a tag only, like every visit)
   (function () { var b = document.getElementById("dlbtn"); if (!b) return; b.addEventListener("click", function () { try { navigator.sendBeacon("https://api.maplefm.gg/hit", new Blob([JSON.stringify({ p: "#dl", r: "", q: "" })], { type: "text/plain" })); } catch (e) {} }); })();
 </script>
-<!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/windia/">Windia prices</a><a href="/zenith/">Zenith prices</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body>
+<!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/windia/">Windia prices</a><a href="/zenith/">Zenith prices</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="/help/">Help</a><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body>
 </html>
