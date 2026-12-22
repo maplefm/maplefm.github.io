@@ -69,6 +69,12 @@ ok("a save that lands while a restore is running is left alone and counted", e.e
 { const z = fakeEnv(r.clock); z.env.INBOX_DB.sq.exec("CREATE TABLE market_listings (id TEXT PRIMARY KEY, slot TEXT UNIQUE, price INTEGER); INSERT INTO market_listings VALUES ('new', 's1', 7)"); let got = []; await putBack([{ t: "market_listings", row: { id: "old", slot: "s1", price: 5 } }], z.env, { now: T0, apply: true, keep: async (x) => { got = x; } });
   ok("a row that would go because it shares another unique column is kept too", got.length === 1 && got[0].row.id === "new", got); }
 
+// ---- the first real copy is made before the saved-data update has created its tables
+{ const z = await rig({ n: 40, big: [600] }); for (const t of ["settings", "settings_old", "saves_log", "turns"]) z.env.INBOX_DB.sq.exec("DROP TABLE " + t); const a = await z.go();
+  ok("tables that don't exist yet are normal: the copy is ok and every saved list is in it", a.state === "ok" && a.kinds["settings:"].n === 40 && !a.kinds["d1.settings"], [a.state, a.why, a.concerns]);
+  z.env.INBOX_DB.sq.exec("CREATE TABLE settings (id TEXT PRIMARY KEY, updated INTEGER NOT NULL, body TEXT NOT NULL); INSERT INTO settings VALUES ('" + A(3) + "', 1, '{}')"); z.clock.t += 6 * 3600; const c = await z.go();
+  ok("and once they appear they are picked up without a change here", c.state === "ok" && c.kinds["d1.settings"].n === 1, [c.state, c.why, c.concerns]); }
+
 // ---- the timetable
 r.clock.t += 3600; let x = await r.go(); ok("an hour later: no new copy, the stored one is re-read", x.state === "checked" && x.bad === 0 && r.copies().length === 1 && r.marks().includes("checked"), x);
 r.clock.t += 5 * 3600; x = await r.go(); ok("six hours later: a second copy, the first untouched", x.state === "ok" && r.copies().length === 2 && r.env.DATA.over === 0 && x.previous === m.id, x);
