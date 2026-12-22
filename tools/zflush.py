@@ -12,9 +12,10 @@ import json, os, sys, time, urllib.request
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import hold
 
-def stamp(path, box, sent, maybe, now):
+def stamp(path, sent, maybe=None, box=(), now=None):
     """the Worker's receipts into the deal feed, matched by the outbox entry's id"""
     if not isinstance(sent, dict): return 0
+    now = now or time.time()
     maybe = maybe if isinstance(maybe, dict) else {}
     fp = os.path.join(os.path.dirname(path) or ".", "discord_dealfeed_zenith.json")
     try: feed = json.load(open(fp, encoding="utf-8"))
@@ -48,7 +49,7 @@ def main(path, url="https://api.maplefm.gg/inbox/zflush"):
         with urllib.request.urlopen(req, timeout=40) as r: out = r.read().decode()
         try: ans = json.loads(out)
         except Exception: ans = {}
-        stamp(path, new[-24:], ans.pop("sent", None), ans.pop("maybe", None), now) if isinstance(ans, dict) else 0
+        stamp(path, ans.pop("sent", None), ans.pop("maybe", None), new[-24:], now) if isinstance(ans, dict) else 0
         # this log is public: never how many went out, only whether the server answered
         return "answered" + "".join(", " + k for k in ("off", "error") if isinstance(ans, dict) and ans.get(k))
     except Exception as e: return "flush failed: " + type(e).__name__
