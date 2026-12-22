@@ -63,17 +63,22 @@ if (on("page") || on("two") || on("one") || on("old")) {
   await p2.context().close(); const t2 = await open(c1); await add(p1, "Work Gloves"); await p1.waitForTimeout(300); await add(t2, "Steel Slain");
   ok("E. a trade in one tab, then one in another tab that was already open: the browser and the account have both", await until(async () => (await names(p1)) === "Steel Slain,Work Gloves" && (await acct()) === "Steel Slain,Work Gloves"), [await names(p1), await acct()]);
   ok("E. and the first tab shows both", /Steel Slain/.test(await rows(p1)) && /Work Gloves/.test(await rows(p1)), await rows(p1)); await t2.close();
-  mode = "500"; await add(p1, "Pan Lid"); await p1.waitForTimeout(3200);   // the first person's last trade never reached the account
-  mode = ""; who = "kofi"; await p1.goto("about:blank"); await p1.goto("https://maplefm.gg/#positions"); await ready(p1); await p1.waitForTimeout(1500); await ready(p1);
+  // (a page left open for the first person while someone else signs in is another matter: tests/saved-tabs.mjs, PR 1046)
+  mode = "500"; const n1 = posts; await add(p1, "Pan Lid"); await until(async () => posts > n1 && /not saved/.test(await menu(p1)));   // the first person's last trade never reached the account
+  await p1.goto("about:blank"); mode = ""; who = "kofi"; await p1.goto("https://maplefm.gg/#positions"); await ready(p1); await p1.waitForTimeout(1500); await ready(p1);
   ok("F. someone else signs in on this browser: they don't see the first person's trades", (await names(p1)) === "", await names(p1));
-  await add(p1, "Dark Cleave"); await p1.waitForTimeout(3500); const other = held(await (await rg.call("/me/settings", "kofi")).json()).map((t) => t.i).join();
+  const kofis = async () => held(await (await rg.call("/me/settings", "kofi")).json()).map((t) => t.i).join(); await add(p1, "Dark Cleave"); await until(async () => (await kofis()) !== "" && /settings saved/.test(await menu(p1))); const other = await kofis();
   ok("F. their account holds only their own trade, and the first person's account is unchanged", other === "Dark Cleave" && (await acct()) === "Steel Slain,Work Gloves", [other, await acct()]);
-  who = "member"; await p1.goto("about:blank"); await p1.goto("https://maplefm.gg/#positions"); await ready(p1); await p1.waitForTimeout(1500); await ready(p1);
+  await p1.goto("about:blank"); who = "member"; await p1.goto("https://maplefm.gg/#positions"); await ready(p1); await p1.waitForTimeout(1500); await ready(p1);
   ok("F. the first person signs in again: their trades are back, with the one that had not been saved, now saved", await until(async () => (await names(p1)) === "Pan Lid,Steel Slain,Work Gloves" && (await acct()) === "Pan Lid,Steel Slain,Work Gloves"), [await names(p1), await acct()]);
   // a journal this browser could never save, and a newer copy from a phone
-  await p1.evaluate((l) => { ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try"].forEach((k) => localStorage.removeItem(k)); localStorage.setItem("fm-trades", JSON.stringify(l)); }, many(300)); await p1.reload(); await ready(p1);
-  // the account's answer can take longer than any fixed wait on a busy machine: 300 until it is in, then 303
-  ok("G. 300 trades that had never been saved are kept when the account holds others: all of both", await until(async () => (await names(p1)).split(",").length === 303), (await names(p1)).split(",").length);
+  // (written while no page of the site is open: an open one may still be waiting for the answer to its last save, and that
+  // answer notes what the account holds. With the notes back, the account's three count as deleted here: 300, not 303)
+  await p1.goto("about:blank"); const w = await c1.newPage(); await w.route("https://maplefm.gg/set", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "" })); await w.goto("https://maplefm.gg/set");
+  await w.evaluate((l) => { ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try"].forEach((k) => localStorage.removeItem(k)); localStorage.setItem("fm-trades", JSON.stringify(l)); }, many(300));
+  ok("G. (a browser that has never saved, holding 300 trades; the account holds 3 others)", (await w.evaluate(() => [localStorage.getItem("fm-sync-at"), localStorage.getItem("fm-trades-base"), JSON.parse(localStorage.getItem("fm-trades")).length].join())) === ",,300" && (await acct()).split(",").length === 3, await acct()); await w.close();
+  await p1.goto("https://maplefm.gg/#positions"); await ready(p1); const count = async () => [(await names(p1)).split(",").length, (await acct()).split(",").length].join(); await until(async () => (await count()) === "303,303");
+  ok("G. 300 trades that had never been saved are kept when the account holds others: all of both", (await count()) === "303,303", await count());
   }
   if (on("old")) {
   // H. a browser that last saved with the page before this change: it knows when that was (fm-sync-at), not what
