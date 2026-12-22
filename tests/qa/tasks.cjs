@@ -69,6 +69,25 @@ async function task(name, view, fn) { try { await fn(); } catch (e) { rec(name, 
       await p.context().close();
     });
     // 7. find a monster from the home page with the site search
+    // 8. the owner's headline task (Dec 22): the most profitable deal I can afford (budget 15M), its stats and its shop.
+    // 30 made-up deals. Where the page has a budget box and a profit sort, the script uses them; where it has neither,
+    // the player has to read every row, and the measure is how many rows and how far they scroll to see them all.
+    await task("best-affordable-deal", view, async () => {
+      const deals = []; for (let k = 0; k < 30; k++) { const p = [450e3, 2.5e6, 9e6, 14e6, 18e6, 85e6, 1.2e9][k % 7] * (1 + (k % 5) / 20); deals.push({ item: ["Work Gloves", "Steel Slain", "Esther Shield", "Steely Throwing Knives", "Mithril Ore", "Heavenpiercer"][k % 6], p: Math.round(p), flip: Math.round(p * (0.05 + (k * 7 % 23) / 100)), off: 0.2 + (k % 6) / 20, typ: Math.round(p * 1.4), s: "SynDeal" + String.fromCharCode(65 + k % 26) + (k >= 26 ? "x" : ""), where: "FM" + (1 + k % 9) + " ch" + (1 + k % 20), t: T - 60 * (k + 1), q: 1, roll: "" }); }
+      const want = deals.filter((d) => d.p <= 15e6).sort((a, b) => b.flip - a.flip)[0];
+      const q = await S.open("/", view, { member: true, mega: deals, live: LIVE() }, ready); const t0 = Date.now(); let presses = 0, typed = 0, how = [];
+      await q.waitForFunction(() => !document.getElementById("tab-mega").hidden, null, { timeout: 30000 }); await q.click("#tab-mega"); presses++;
+      await q.waitForFunction(() => document.querySelectorAll("#mega-rows tr").length >= 20, null, { timeout: 30000 });
+      const budget = q.locator("input[name*=budget i], input[aria-label*=budget i], input[placeholder*=budget i], input[id*=budget i]").first();
+      if (await budget.count()) { await budget.click(); presses++; await budget.type("15M"); typed++; await budget.press("Enter").catch(() => {}); how.push("budget box"); }
+      const th = q.locator("#mega-view thead th", { hasText: /profit/i }).first();
+      if (await th.count() && (await th.locator("button").count() || await th.getAttribute("aria-sort") !== null)) { for (let k = 0; k < 2; k++) { await (await th.locator("button").count() ? th.locator("button").first() : th).click(); presses++; await q.waitForTimeout(300);
+          const first = await q.evaluate(() => (document.querySelector("#mega-rows tr") || {}).dataset ? document.querySelector("#mega-rows tr").dataset.item : ""); if (first === want.item) break; } how.push("profit sort"); }
+      const r = await q.evaluate((w) => { const trs = [...document.querySelectorAll("#mega-rows tr")]; const i = trs.findIndex((tr) => tr.innerText.includes(w)); const tb = document.getElementById("mega-view"); return { idx: i, rows: trs.length, tall: tb ? Math.max(0, tb.getBoundingClientRect().bottom - innerHeight) : null }; }, want.s);
+      const direct = how.length === 2 && r.idx === 0;
+      rec("best-affordable-deal", view, { done: direct, presses, typed, ms: direct ? Date.now() - t0 : null, scroll: direct ? 0 : r.tall, note: direct ? "budget box, then sort by profit: the answer is the first row" : "no " + ["budget box", "profit sort"].filter((x) => !how.includes(x)).join(" and no ") + ": the player must read all " + r.rows + " rows and work out profit within budget themselves (answer is row " + (r.idx + 1) + ")" });
+      await q.context().close();
+    });
     await task("find-monster", view, async () => {
       const q = await S.open("/", view, { member: false }, null); const t0 = Date.now(); let presses = 0;
       const box = q.locator("[data-ssin]").first(); await box.scrollIntoViewIfNeeded(); await box.click(); presses++; await box.type("Mushmom", { delay: 30 });

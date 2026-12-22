@@ -166,6 +166,7 @@
   "views": [
    "narrow",
    "phone",
+   "phone-land",
    "zoom125"
   ]
  },
@@ -284,35 +285,40 @@
   "issue": "UX-FEEDBACK-BUBBLE",
   "why": "the feedback bubble sits under page text",
   "views": [
-   "phone"
+   "phone",
+   "phone-land"
   ]
  },
  "layout.deals.no-control-covered": {
   "issue": "UX-FEEDBACK-BUBBLE",
-  "why": "",
+  "why": "the Legend button sits under the Recent Sales bar in phone landscape",
   "views": [
-   "phone"
+   "phone",
+   "phone-land"
   ]
  },
  "layout.mega.no-control-covered": {
   "issue": "UX-FEEDBACK-BUBBLE",
-  "why": "",
+  "why": "the Legend button sits under the Recent Sales bar in phone landscape",
   "views": [
-   "phone"
+   "phone",
+   "phone-land"
   ]
  },
  "layout.sell.no-control-covered": {
   "issue": "UX-FEEDBACK-BUBBLE",
-  "why": "",
+  "why": "the Legend button sits under the Recent Sales bar in phone landscape",
   "views": [
-   "phone"
+   "phone",
+   "phone-land"
   ]
  },
  "layout.positions.no-control-covered": {
   "issue": "UX-FEEDBACK-BUBBLE",
-  "why": "",
+  "why": "the Legend button sits under the Recent Sales bar in phone landscape",
   "views": [
-   "phone"
+   "phone",
+   "phone-land"
   ]
  },
  "layout.board.touch-targets-24px": {
@@ -443,6 +449,198 @@
   "views": [
    "narrow",
    "zoom125"
+  ]
+ },
+ "layout.board.no-floating-button-over-rows": {
+  "issue": "UX-FLOATING",
+  "why": "Recent Sales bar, Feedback bubble, Top button and Legend drawn over listings (owner Dec 22: none may cover listings)"
+ },
+ "layout.board.primary-nav-all-on-screen": {
+  "issue": "UX-PHONE-TABS",
+  "why": "My positions past the right edge of the view tabs",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.card.no-floating-button-over-rows": {
+  "issue": "UX-FLOATING",
+  "why": "Recent Sales bar, Feedback bubble, Top button and Legend drawn over listings (owner Dec 22: none may cover listings)"
+ },
+ "layout.card.primary-nav-all-on-screen": {
+  "issue": "UX-PHONE-TABS",
+  "why": "My positions past the right edge of the view tabs",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.deals.no-floating-button-over-rows": {
+  "issue": "UX-FLOATING",
+  "why": "Recent Sales bar, Feedback bubble, Top button and Legend drawn over listings (owner Dec 22: none may cover listings)"
+ },
+ "layout.deals.primary-nav-all-on-screen": {
+  "issue": "UX-PHONE-TABS",
+  "why": "My positions past the right edge of the view tabs",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.mega.no-floating-button-over-rows": {
+  "issue": "UX-FLOATING",
+  "why": "Recent Sales bar, Feedback bubble, Top button and Legend drawn over listings (owner Dec 22: none may cover listings)"
+ },
+ "layout.mega.primary-nav-all-on-screen": {
+  "issue": "UX-PHONE-TABS",
+  "why": "My positions past the right edge of the view tabs",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.sell.no-floating-button-over-rows": {
+  "issue": "UX-FLOATING",
+  "why": "Recent Sales bar, Feedback bubble, Top button and Legend drawn over listings (owner Dec 22: none may cover listings)"
+ },
+ "layout.sell.primary-nav-all-on-screen": {
+  "issue": "UX-PHONE-TABS",
+  "why": "My positions past the right edge of the view tabs",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.positions.no-floating-button-over-rows": {
+  "issue": "UX-FLOATING",
+  "why": "Recent Sales bar, Feedback bubble, Top button and Legend drawn over listings (owner Dec 22: none may cover listings)"
+ },
+ "layout.positions.primary-nav-all-on-screen": {
+  "issue": "UX-PHONE-TABS",
+  "why": "My positions past the right edge of the view tabs",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.item-page.no-floating-button-over-rows": {
+  "issue": "UX-FLOATING",
+  "why": "Recent Sales bar, Feedback bubble, Top button and Legend drawn over listings (owner Dec 22: none may cover listings)"
+ },
+ "layout.item-page.primary-nav-all-on-screen": {
+  "issue": "UX-PHONE-TABS",
+  "why": "My positions past the right edge of the view tabs",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.equip-page.no-floating-button-over-rows": {
+  "issue": "UX-FLOATING",
+  "why": "Recent Sales bar, Feedback bubble, Top button and Legend drawn over listings (owner Dec 22: none may cover listings)"
+ },
+ "layout.equip-page.primary-nav-all-on-screen": {
+  "issue": "UX-PHONE-TABS",
+  "why": "My positions past the right edge of the view tabs",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.market.no-floating-button-over-rows": {
+  "issue": "UX-FLOATING",
+  "why": "Recent Sales bar, Feedback bubble, Top button and Legend drawn over listings (owner Dec 22: none may cover listings)"
+ },
+ "layout.market.primary-nav-all-on-screen": {
+  "issue": "UX-PHONE-TABS",
+  "why": "My positions past the right edge of the view tabs",
+  "views": [
+   "narrow",
+   "phone",
+   "zoom125"
+  ]
+ },
+ "layout.card.no-control-covered": {
+  "issue": "UX-FLOATING",
+  "why": "the Legend button sits under the Recent Sales bar in phone landscape",
+  "views": [
+   "phone-land"
+  ]
+ },
+ "layout.board.last-row-above-bottom-bar": {
+  "issue": "UX-FLOATING",
+  "why": "the last listing ends under the Recent Sales bar"
+ },
+ "layout.deals.last-row-above-bottom-bar": {
+  "issue": "UX-FLOATING",
+  "why": "the last listing ends under the Recent Sales bar"
+ },
+ "layout.mega.last-row-above-bottom-bar": {
+  "issue": "UX-FLOATING",
+  "why": "the last listing ends under the Recent Sales bar"
+ },
+ "layout.sell.last-row-above-bottom-bar": {
+  "issue": "UX-FLOATING",
+  "why": "the last listing ends under the Recent Sales bar"
+ },
+ "layout.positions.last-row-above-bottom-bar": {
+  "issue": "UX-FLOATING",
+  "why": "the last listing ends under the Recent Sales bar"
+ },
+ "sold.slow.no-confirmation-before-answer": {
+  "issue": "UX-SOLD",
+  "why": "the check mark shows before the server answers",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "sold.twin.shows-both-copies": {
+  "issue": "UX-SOLD-TWIN",
+  "why": "identical copies from one shop merge into one row",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "sold.twin.reports-one-copy": {
+  "issue": "UX-SOLD-TWIN",
+  "why": "",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "mega.sort-remembered-after-reload": {
+  "issue": "UX-MEGA-FILTERS",
+  "why": "",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "mega.owner-sort-options": {
+  "issue": "UX-MEGA-FILTERS",
+  "why": "no % return sort",
+  "views": [
+   "desktop",
+   "phone"
+  ]
+ },
+ "mega.budget-accepts-500k-15m-1.5b": {
+  "issue": "UX-MEGA-FILTERS",
+  "why": "no budget box",
+  "views": [
+   "desktop",
+   "phone"
   ]
  }
 }

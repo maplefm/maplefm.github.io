@@ -2,7 +2,7 @@
 // something and then checks what that did: the list, the price, the saved state, what is on screen and reachable.
 // How a button looks afterwards is never the evidence.
 //
-//   QA_ENGINE=chromium|webkit|firefox  QA_VIEWS=desktop,phone,...  QA_ONLY=sold,mega,layout,images,text
+//   QA_ENGINE=chromium|webkit|firefox  QA_VIEWS=desktop,phone,...  QA_ONLY=sold,mega,layout,nav,images,text
 //   NODE_PATH=$(npm root -g) node tests/qa/journeys.cjs [--json out.json]
 //
 // Groups:
@@ -18,7 +18,7 @@
 // an issue id; they are printed as KNOWN and still counted, so a fixed one shows up as "fixed, remove from known".
 "use strict";
 const fs = require("fs"), path = require("path"), E = require("./e2e.cjs");
-const ONLY = (process.env.QA_ONLY || "sold,mega,layout,images,text").split(",");
+const ONLY = (process.env.QA_ONLY || "sold,mega,layout,nav,images,text").split(",");
 const VIEWS_ALL = (process.env.QA_VIEWS || "desktop,tablet,phone,phone-land,narrow,zoom125").split(",");
 const OUT = process.argv.includes("--json") ? process.argv[process.argv.indexOf("--json") + 1] : null;
 const KNOWN = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "journeys-known.json"), "utf8")); } catch (e) { return {}; } })();
@@ -31,6 +31,7 @@ function rec(id, pass, note, view) {
 }
 async function guard(id, view, fn) { try { await fn(); } catch (e) { rec(id, "error", "the check could not run: " + String(e && e.message || e).split("\n")[0], view); } }
 const N = "Steely Throwing Knives";
+const BOARD_READY = "window.fmD && window.fmD() && window.fmD().list && window.fmD().list.length > 100 && document.querySelectorAll('#rows tr').length > 5";
 const ready = (n) => "window.fmD && window.fmD() && window.fmD().byName && (window.fmD().byName[" + JSON.stringify(n) + "] || {}).buy";
 async function openCard(p, n) {
   await p.evaluate((n) => { location.hash = "#item=" + encodeURIComponent(n); }, n);
@@ -90,6 +91,34 @@ async function groupSold(S, view) {
     rec("sold." + mode + ".error-shown", said || told, said ? after.alerts.join(" | ").slice(0, 120) : told ? "only in the button's hover title, which a touch screen never shows: " + why.trim().slice(0, 80) : "", view);
     await p.context().close();
   });
+  // a slow line: nothing may claim success before the server has answered, and the answer must then show
+  await guard("sold.slow", view, async () => {
+    const p = await S.open("/", view, { member: true, gone: "slow", live: E.bundle(steely()) }, ready(N));
+    await openCard(p, N); await p.locator("#ip .lbuy .li", { hasText: "Brightmoss" }).locator(".soldbtn").first().click(); await p.waitForTimeout(1500);
+    const mid = await cardState(p), a = rowOf(mid, "Brightmoss");
+    rec("sold.slow.no-confirmation-before-answer", !!a && !/✓/.test(a.btn) && !/marked sold|reported/i.test(a.t), a ? a.btn + " | " + a.t.slice(0, 60) : "row already gone before the server answered", view);
+    await p.waitForTimeout(6500); const end = await cardState(p), b = rowOf(end, "Brightmoss");
+    rec("sold.slow.confirms-after-answer", !b || /✓|marked sold|you marked/i.test(b.btn + " " + b.t), b ? b.btn + " | " + b.t.slice(0, 60) : "row left the list", view);
+    await p.context().close();
+  });
+  // a double tap sends one report, not two
+  await guard("sold.double-tap", view, async () => {
+    const p = await S.open("/", view, { member: true, live: E.bundle(steely()) }, ready(N));
+    await openCard(p, N); const b = p.locator("#ip .lbuy .li", { hasText: "Brightmoss" }).locator(".soldbtn").first();
+    await b.click(); await b.click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(2000);
+    const n = p.fake.writes.filter((w) => w.path === "/gone").length;
+    rec("sold.double-tap.one-report", n === 1, n + " reports sent", view);
+    await p.context().close();
+  });
+  // two copies of the same item at the same price from one shop: reporting one leaves the other
+  await guard("sold.twin", view, async () => {
+    const twin = steely([{ s: "Brightmoss", i: N, p: 8800, q: 1, t: T - 1400, r: "FM9", c: 1 }]);
+    const { p, before, after } = await soldPress(S, view, "ok", twin);
+    const nb = before.rows.filter((r) => r.t.includes("Brightmoss")).length, na = after.rows.filter((r) => r.t.includes("Brightmoss") && !/marked sold|✓/i.test(r.t + r.btn)).length;
+    rec("sold.twin.shows-both-copies", nb >= 2, nb + " Brightmoss rows before the report", view);
+    rec("sold.twin.reports-one-copy", nb >= 2 && na === nb - 1, nb + " rows before, " + na + " still available after", view);
+    await p.context().close();
+  });
   // 8: a genuine relisting comes back: after the report a scan visits the shop without it (another item only), then a
   // later scan sees it listed again at the same price
   await guard("sold.relist", view, async () => {
@@ -131,6 +160,20 @@ async function groupMega(S, view) {
     let held = false; try { await clickHead("Profit"); let o3 = await order(); if (o3[0] !== byProfit[0]) { await clickHead("Profit"); o3 = await order(); }
       await p.click("#tab-prices"); await p.waitForTimeout(400); await p.click("#tab-mega"); await p.waitForTimeout(800); const o4 = await order(); held = o3[0] === byProfit[0] && JSON.stringify(o4) === JSON.stringify(o3); } catch (e) {}
     rec("mega.sort-survives-tab-switch", held, "", view);
+    let kept = false; try { const o5 = await order(); await p.reload({ waitUntil: "load" }); await p.waitForFunction(() => !document.getElementById("tab-mega").hidden, null, { timeout: 30000 }); await p.click("#tab-mega");
+      await p.waitForFunction(() => document.querySelectorAll("#mega-rows tr").length >= 6, null, { timeout: 30000 }); const o6 = await order(); kept = o5[0] === byProfit[0] && JSON.stringify(o6) === JSON.stringify(o5); } catch (e) {}
+    rec("mega.sort-remembered-after-reload", kept, "", view);
+    // the owner's sort list (Dec 22): net profit, % return, discount, lowest price, newest
+    const words = await p.evaluate(() => { const v = document.getElementById("mega-view"), root = (v && v.closest("section, .tabpane, main")) || document.body; return [...root.querySelectorAll("th, option, button, [role=option], [role=menuitemradio], label")].map((e) => (e.innerText || e.textContent || "").trim().toLowerCase()).join(" | "); });
+    const need = { "net profit": /net profit|profit/, "% return": /return|roi/, discount: /under typical|discount|below/, "lowest price": /price/, newest: /newest|posted|seen/ };
+    const lack = Object.keys(need).filter((k) => !need[k].test(words));
+    rec("mega.owner-sort-options", lack.length === 0, "missing: " + lack.join(", "), view);
+    // a purchase budget typed as 500K / 15M / 1.5B keeps exactly the deals at or under it
+    const budget = p.locator("input[name*=budget i], input[aria-label*=budget i], input[placeholder*=budget i], input[id*=budget i]").first();
+    if (!(await budget.count())) rec("mega.budget-accepts-500k-15m-1.5b", false, "no budget box on Mega Deals", view);
+    else { const res = []; for (const [txt, lim] of [["500K", 5e5], ["15M", 15e6], ["1.5B", 1.5e9]]) { await budget.fill(""); await budget.type(txt); await budget.press("Enter").catch(() => {}); await p.waitForTimeout(500);
+        const got = (await order()).filter(Boolean).sort(), want = MEGA.filter((d) => d.p <= lim).map((d) => d.item).sort(); res.push(txt + (JSON.stringify(got) === JSON.stringify(want) ? " ok" : " shows " + got.join("/"))); }
+      rec("mega.budget-accepts-500k-15m-1.5b", res.every((r) => / ok$/.test(r)), res.join(" | "), view); }
     await p.context().close();
   });
 }
@@ -139,7 +182,7 @@ const SCREENS = [
   ["board", "/", null], ["card", "/", N], ["deals", "/#deals", null], ["mega", "/", "@mega"], ["sell", "/#sell", null], ["positions", "/#positions", null],
   ["item-page", "/item/steely-throwing-knives/", null], ["equip-page", "/item/work-gloves/", null], ["market", "/market.html", null],
 ];
-const LAYOUT_PROBE = (touchView) => {
+const LAYOUT_PROBE = async (touchView) => {
   const W = innerWidth, H = innerHeight, vis = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && +s.opacity !== 0; };
   const name = (e) => (e.id ? "#" + e.id : e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/).slice(0, 2).join(".") : "")) + (e.innerText ? " '" + e.innerText.trim().replace(/\s+/g, " ").slice(0, 24) + "'" : "");
   const pageOver = document.documentElement.scrollWidth - W;
@@ -165,18 +208,47 @@ const LAYOUT_PROBE = (touchView) => {
     if (!vis(c) || c.closest("[hidden]") || (top && !top.contains(c))) continue;
     let hit = coveredAt(c); if (!hit) continue;
     c.scrollIntoView({ block: "center", inline: "nearest" }); hit = coveredAt(c); window.scrollTo(sx, sy);
-    if (hit) covered.push(name(c) + " under " + name(hit));
+    if (hit) { const hr = hit.getBoundingClientRect(), hs = getComputedStyle(hit); covered.push(name(c) + " under " + name(hit) + " [" + Math.round(hr.left) + "," + Math.round(hr.top) + " " + Math.round(hr.width) + "x" + Math.round(hr.height) + " " + hs.position + " " + hs.display + (hit.parentElement ? " in " + name(hit.parentElement).slice(0, 40) : "") + "]"); }
   }
   // judged on every phone or tablet size, also where the engine cannot emulate touch (Firefox)
   const touch = touchView || matchMedia("(pointer: coarse)").matches;
   // WCAG 2.2 target size (minimum) is 24 x 24 CSS px; a checkbox inside a bigger label counts as the label, a link in a
   // line of text is exempt (the standard's inline exception)
   const small = touch ? [...document.querySelectorAll("button, a[href], input:not([type=hidden]), select, [role=tab]")].filter((c) => { if (!vis(c)) return false; const t = c.closest("label") || c, r = t.getBoundingClientRect(); return r.top >= 0 && r.bottom <= H && (r.width < 24 || r.height < 24) && !(c.tagName === "A" && getComputedStyle(c).display === "inline"); }).slice(0, 8).map((c) => name(c) + (c.tagName === "INPUT" ? "[" + (c.type || "text") + (c.id ? " #" + c.id : "") + "]" : "") + " " + Math.round(c.getBoundingClientRect().width) + "x" + Math.round(c.getBoundingClientRect().height)) : [];
-  return { pageOver, hidden, cut, covered: covered.slice(0, 8), small };
+  // Floating things (feedback bubble, back-to-top, legend, sales ticker, sell button) drawn over list rows, judged at the
+  // top, middle and bottom of the page. A header pinned to the top (the content scrolls under it, normal) and a bottom
+  // navigation bar (full width, three or more links) are not floating; a full-width ticker at the bottom is.
+  const rowSel = "tbody tr, .li, li.row, .lrow";
+  const fx = [...document.querySelectorAll("body *")].filter((e) => { const st = getComputedStyle(e); return (st.position === "fixed" || st.position === "sticky") && !(top && top.contains(e)) && !e.closest("[aria-modal=true], dialog[open]"); });
+  const isBar = (e) => { const r = e.getBoundingClientRect(); if (r.width < W * 0.9) return false; if (r.top <= H * 0.25 && r.height < H * 0.4) return true;
+    return r.bottom >= H - 1 && e.querySelectorAll("a[href], button").length >= 3; };
+  const over = new Set(), wait = () => new Promise((ok) => setTimeout(ok, 450));
+  const lay = () => { const v = fx.filter(vis), bars = v.filter(isBar); return { bars, floats: v.filter((e) => !bars.includes(e) && !bars.some((b) => b.contains(e)) && !v.some((o) => o !== e && o.contains(e)) && e.getBoundingClientRect().width * e.getBoundingClientRect().height < W * H * 0.5) }; };
+  for (const frac of [0, 0.5, 1]) {
+    if (top) break; window.scrollTo(sx, Math.max(0, (document.documentElement.scrollHeight - H) * frac)); await wait();   // buttons that fade in on scroll (back to top)
+    for (const f of lay().floats) { const fr = f.getBoundingClientRect(); if (fr.bottom <= 0 || fr.top >= H) continue;
+      const rw = [...document.querySelectorAll(rowSel)].find((rw) => { if (!vis(rw) || f.contains(rw) || rw.contains(f)) return false; const r = rw.getBoundingClientRect(); const ix = Math.min(r.right, fr.right) - Math.max(r.left, fr.left), iy = Math.min(r.bottom, fr.bottom) - Math.max(r.top, fr.top); if (ix <= 4 || iy <= 4) return false;
+        const hit = document.elementFromPoint((Math.max(r.left, fr.left) + Math.min(r.right, fr.right)) / 2, (Math.max(r.top, fr.top) + Math.min(r.bottom, fr.bottom)) / 2); return hit && f.contains(hit); });
+      if (rw) over.add(name(f) + " over " + name(rw)); }
+  }
+  // the last row of the page ends above anything fixed to the bottom of the screen (a list that loads more as you
+  // scroll is followed to its end, up to 6 times)
+  let lastHidden = "";
+  if (!top) { let last = null;
+    for (let k = 0; k < 6; k++) { window.scrollTo(sx, document.documentElement.scrollHeight); await wait(); const rows = [...document.querySelectorAll(rowSel)].filter(vis); last = rows[rows.length - 1]; if (!last || last.getBoundingClientRect().bottom <= H + 1) break; }
+    const bot = fx.filter((e) => vis(e) && e.getBoundingClientRect().bottom >= H - 1 && e.getBoundingClientRect().top > H / 2);
+    if (last && last.getBoundingClientRect().bottom <= H + 1 && bot.length) { const lb = last.getBoundingClientRect().bottom, bt = Math.min(...bot.map((b) => b.getBoundingClientRect().top)); if (lb > bt + 1) lastHidden = name(last) + " ends " + Math.round(lb - bt) + " px under " + name(bot.find((b) => b.getBoundingClientRect().top === bt)); } }
+  window.scrollTo(sx, sy);
+  // the site's primary navigation: every destination fully on screen without a sideways scroll
+  const navs = [...document.querySelectorAll("nav a, nav button, .tabs button, .tabs a, [role=tablist] [role=tab]")].filter((c) => vis(c) && !c.closest("#ip, footer, .ptabs"));
+  const navOff = navs.filter((c) => { const r = c.getBoundingClientRect(); return r.right > W + 1 || r.left < -1; }).map(name);
+  return { pageOver, hidden, cut, covered: covered.slice(0, 8), small, over: [...over].slice(0, 6), lastHidden, navOff: navOff.slice(0, 6) };
 };
 async function openScreen(S, view, sc) {
-  const [id, url, extra] = sc, member = ["card", "deals", "mega", "sell", "positions"].includes(id) || id === "board";
-  const p = await S.open(url, view, { member, mega: MEGA, live: E.bundle(steely()) }, url === "/" || url.startsWith("/#") ? ready(N) : null);
+  // Item cards use the synthetic shops (made-up sellers, known prices). Every other screen uses the recorded market as
+  // a member sees it (about 1,900 items), so tables, rows and pictures are judged at real length.
+  const [id, url, extra] = sc, member = ["card", "deals", "mega", "sell", "positions"].includes(id) || id === "board", synth = /^card/.test(id);
+  const p = await S.open(url, view, synth ? { member, mega: MEGA, live: E.bundle(steely()) } : { member, mega: MEGA }, url === "/" || url.startsWith("/#") ? (synth ? ready(N) : BOARD_READY) : null);
   if (extra === "@mega") { await p.waitForFunction(() => !document.getElementById("tab-mega").hidden, null, { timeout: 30000 }).catch(() => {}); await p.click("#tab-mega").catch(() => {}); await p.waitForTimeout(1200); }
   else if (extra) await openCard(p, extra);
   return p;
@@ -188,8 +260,28 @@ async function groupLayout(S, view) {
     rec("layout." + sc[0] + ".nothing-hidden-in-inner-scroller", m.hidden.length === 0, m.hidden.join(" || "), view);
     rec("layout." + sc[0] + ".no-control-cut-off", m.cut.length === 0, m.cut.join(" || "), view);
     rec("layout." + sc[0] + ".no-control-covered", m.covered.length === 0, m.covered.join(" || "), view);
+    rec("layout." + sc[0] + ".no-floating-button-over-rows", m.over.length === 0, m.over.join(" || "), view);
+    rec("layout." + sc[0] + ".last-row-above-bottom-bar", !m.lastHidden, m.lastHidden, view);
+    rec("layout." + sc[0] + ".primary-nav-all-on-screen", m.navOff.length === 0, m.navOff.join(" || "), view);
     if (m.small.length || /phone|tablet|narrow|zoom/.test(view)) rec("layout." + sc[0] + ".touch-targets-24px", m.small.length === 0, m.small.join(" || "), view);
     if (sc[0] === "card" || sc[0] === "board" || sc[0] === "mega") rec("text." + sc[0] + ".no-script-errors", p.errs.length === 0, p.errs.join(" | "), view);
+    await p.context().close();
+  });
+}
+// Coming back from an item keeps the player's place in the list (owner, Dec 22): open the 15th board row, close the
+// card with the phone's Back, and the list is where it was
+async function groupReturn(S, view) {
+  await guard("nav.return", view, async () => {
+    const p = await S.open("/", view, { member: true }, BOARD_READY);
+    await p.waitForFunction(() => document.querySelectorAll("#rows tr").length >= 20, null, { timeout: 30000 });
+    const row = p.locator("#rows tr").nth(14); await row.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(400);
+    const y0 = await p.evaluate(() => scrollY), item = await row.evaluate((e) => e.dataset.item || e.innerText.split("\n")[0]);
+    await row.click(); await p.waitForFunction(() => { const ip = document.querySelector("#ip"); return ip && ip.querySelector(".ih"); }, null, { timeout: 20000 });
+    await p.goBack(); await p.waitForTimeout(900);
+    const st = await p.evaluate(() => ({ y: scrollY, open: (() => { const ip = document.querySelector("#ip"); if (!ip || !ip.querySelector(".ih")) return false; const r = ip.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right <= 0 || r.left >= innerWidth || r.bottom <= 0 || r.top >= innerHeight) return false;
+      const x = Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 1), y = Math.min(Math.max(r.top + 40, 1), innerHeight - 1), hit = document.elementFromPoint(x, y); return !!hit && ip.contains(hit); })(), url: location.href }));
+    rec("nav.board.back-closes-item", !st.open && /maplefm\.gg/.test(st.url), st.open ? "the card is still open after Back" : st.url, view);
+    rec("nav.board.return-keeps-place", Math.abs(st.y - y0) <= 40, "scroll " + y0 + " -> " + st.y + " (row " + String(item).slice(0, 30) + ")", view);
     await p.context().close();
   });
 }
@@ -240,6 +332,7 @@ async function groupText(S, view) {
     if (ONLY.includes("sold") && ["desktop", "phone"].includes(view)) await groupSold(S, view);
     if (ONLY.includes("mega") && ["desktop", "phone"].includes(view)) await groupMega(S, view);
     if (ONLY.includes("layout")) await groupLayout(S, view);
+    if (ONLY.includes("nav") && ["desktop", "phone", "phone-land"].includes(view)) await groupReturn(S, view);
     if (ONLY.includes("images") && ["desktop", "phone"].includes(view)) await groupImages(S, view);
     if (ONLY.includes("text") && ["desktop", "phone"].includes(view)) await groupText(S, view);
   }

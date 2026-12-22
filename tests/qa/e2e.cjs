@@ -66,6 +66,7 @@ function fakeServer(o) {
       if (p === "/gone") {
         if (S.goneMode === "fail") return json(500, { error: "synthetic failure" });
         if (S.goneMode === "offline") return r.abort("failed");
+        if (S.goneMode === "slow") await new Promise((ok) => setTimeout(ok, 6000));   // a slow line: the answer comes after 6 s
         try { const k = JSON.parse(req.postData() || "{}").k; const cur = S.gone.items[k] || [0, 0]; S.gone.items[k] = [cur[0] + 1, Math.floor(fixture.now() / 1000)]; } catch (e) {}
         return json(200, { ok: true });
       }
