@@ -5063,6 +5063,9 @@
     renderItem0();
     loadGuide();
     var gb = state.sel && guideBox(state.sel); if (gb) $("ip").appendChild(gb);
+    // the B1 equipment card lays itself out (its shops sit beside the table on wide screens): the price chart and the
+    // guide go underneath it, and the old card's ordering, folds and two-column split are not applied
+    if ($("ip").querySelector(":scope > .eqb1")) { var bch = state.sel && D && D.byName && D.byName[state.sel] && !D.preview && bigChart(D.byName[state.sel]); if (bch) $("ip").insertBefore(bch, $("ip").querySelector(":scope > .eqb1").nextSibling); credit(); return; }
     if (cardW() <= 1180 && !$("ip").querySelector(":scope > .wtb")) { var pch = state.sel && D && D.byName && D.byName[state.sel] && !D.preview && bigChart(D.byName[state.sel]); if (pch) $("ip").appendChild(pch); }
     if ($("ip").querySelector(":scope > .wtb")) cardV2($("ip"));
     else { orderCard($("ip")); foldLists($("ip")); foldStats($("ip")); splitCard(); }
@@ -5537,6 +5540,16 @@
     }
     if (!i) { ip.appendChild(el("p", "note", "Pick an item to see its price, recent sales and where to buy it.")); return; }
     $("wiki").appendChild(shareBox(i));
+    // equipment: the B1 card (owner approved Dec 22 2026). If it can't load or draw, the card before it is shown instead
+    if (i.equip && EQB1) {
+      var b1h = el("div", "eqb1"); b1h.appendChild(el("p", "note", "Loading the equipment view…")); ip.appendChild(b1h);
+      b1Load().then(function (B) {
+        if (!b1h.isConnected) return;
+        if (!B) { EQB1 = false; renderItem0(); return; }
+        B.render(i.item, { host: b1h, view: (b1h.clientWidth || window.innerWidth) >= 900 ? "desktop" : "phone" }).catch(function () { EQB1 = false; renderItem0(); });
+      });
+      return;
+    }
     var hd = el("div", "ih"); hd.appendChild(iconBox(i.item)); var ht = el("div"); ht.appendChild(el("h3", null, showName(i.item)));
     // the popup card over another page has no world switch in sight: it names its world (Dec 5 2026)
     ht.appendChild(el("p", null, (CARD ? WORLD + " · " : "") + fmt(i.asksN != null ? i.asksN : i.asks.length) + " listings · " + fmt(i.salesN) + " sales"));
@@ -7448,6 +7461,18 @@
   var ADVV = "0817a69d", ADV_P = null;
   // the equipment view: assets/equip-view.js with its evidence rules and registry, fetched the first time an equip opens
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
+  // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
+  // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
+  var B1V = "30b1a7cc", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  function b1Load() {
+    if (window.FMEQB) return Promise.resolve(window.FMEQB);
+    if (B1_P) return B1_P;
+    window.__B1V = B1V;
+    var add = function (src) { return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = src + "?v=" + B1V; sc.async = false; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); };
+    if (!document.getElementById("eqb1css")) { var lk = document.createElement("link"); lk.id = "eqb1css"; lk.rel = "stylesheet"; lk.href = "/assets/equip-b1.css?v=" + B1V; document.head.appendChild(lk); }
+    B1_P = add("/assets/equip-roll.js").then(function () { return add("/assets/equip-b1.js"); }).then(function () { return window.FMEQB || null; }, function () { B1_P = null; return null; });
+    return B1_P;
+  }
   function eqLoad() {
     if (window.FMEQ) return Promise.resolve(window.FMEQ);
     if (EQ_P) return EQ_P;
