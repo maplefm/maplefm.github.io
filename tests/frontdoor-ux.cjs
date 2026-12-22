@@ -59,7 +59,8 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
     if (!(await p.locator("#picks .pk[data-item=" + JSON.stringify(picks[k].item) + "]").count())) continue;
     await tapIt("#picks .pk[data-item=" + JSON.stringify(picks[k].item) + "] >> nth=0");
     const t = await title();
-    ok("Popular pick " + k + " opens itself", t && picks[k].label.indexOf(t) === 0, picks[k].label + " -> " + t); await close();
+    // a chip with a short name reads it first, then the full one: "Shoes Speed 60%: Shoes Speed Scroll 60%, about 180K mesos"
+    ok("Popular pick " + k + " opens itself", t && (picks[k].label.indexOf(t) === 0 || picks[k].label.indexOf(": " + t + ",") > 0), picks[k].label + " -> " + t); await close();
   }
   // 3. Big sales: only items the board is sure of
   // the owner took the Big sales strip off the header (Nov 28 2026): what's checked now is that it stays off
