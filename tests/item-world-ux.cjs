@@ -71,6 +71,7 @@ const money = (t) => t.match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
         grid: [...document.querySelectorAll(".head .grid > div")].map((d) => d.firstElementChild.textContent + " " + d.lastElementChild.textContent).filter((x) => !/^(NPC pays|Cash Shop)/.test(x)).join("|"), npc: [...document.querySelectorAll(".head .grid > div")].map((d) => d.textContent).filter((x) => /^NPC pays/.test(x)).join(),
         // the parts that are the same in every world are left out of the search for Windia's numbers
         text: (() => { const k = lay.cloneNode(true); k.querySelectorAll('[data-tab="How to get"], [data-tab="Stats"]').forEach((e) => e.remove()); return k.innerHTML; })(),
+        coin: [...document.querySelectorAll(".head .mz")].map((x) => x.textContent).filter((x) => !/^\d/.test(x)).join("|"), more: [...document.querySelectorAll('[data-tab="More"] h2')].map((x) => x.textContent).join("|"),
         tabs: [...document.querySelectorAll(".ptabs button")].map((x) => x.textContent), secs: [...document.querySelectorAll(".lay-item section[data-tab]")].map((x) => x.dataset.tab), cols: [...lay.children].filter((x) => x.classList.contains("col")).length + " " + lay.className, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
@@ -94,6 +95,7 @@ const money = (t) => t.match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
       ok(`${n}: what the page says last`, (zen === "500" || zen === "hang" ? /^See Windia's price$/ : /^Zenith prices, live as of .*\. See Windia's price$/).test(g.upd), g.upd);
       ok(`${n}: record line`, zen && typeof zen === "object" ? g.rec.startsWith("Zenith record sale: 9.33M") : !g.rec, g.rec);
       ok(`${n}: only parts that are the same in every world`, !g.secs.some((s) => /Zenith|Stacks|History|Grades/.test(s)) && g.tabs.every((t) => g.secs.includes(t)) && new RegExp("\\bn" + g.cols.split(" ")[0] + "\\b").test(g.cols), JSON.stringify([g.secs, g.tabs, g.cols]));
+      ok(`${n}: a meso coin only beside an amount, and no "prices" over a list without them`, !g.coin && !/prices/.test(g.more), g.coin + " " + g.more);
       ok(`${n}: no script errors, nothing wider than the screen`, !g.errs.length && g.wide <= 0, g.errs.join("; ") + " " + g.wide);
     }
     for (const how of ["none", "saved", "link"]) {
@@ -104,6 +106,27 @@ const money = (t) => t.match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
       ok(`${n}: record and time`, g.rec.startsWith("Record sale: 9.11M") && /^Live as of/.test(g.upd) && g.cta.startsWith("/#item="), JSON.stringify([g.rec, g.upd, g.cta]));
       ok(`${n}: no script errors`, !g.errs.length, g.errs.join("; "));
     }
+  }
+  // the ways in and out: from Zenith's page to Windia's by its link, and the world picked on the board while a page is
+  // open (in another tab, or before pressing Back, when the browser shows the page it kept)
+  {
+    const c = await b.newContext({ viewport: { width: 1280, height: 900 } }), serve = (r) => {
+      const u = new URL(r.request().url()), f = path.join(R, u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname);
+      if (/summary-/.test(u.pathname)) return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ at: Date.now(), rows: [row(PLAIN.name, /zenith/.test(u.pathname) ? {} : { typ: 3330333, lo: 2220222, hi: 4440444 })] }) });
+      return u.hostname === "maplefm.gg" && fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "application/javascript" : f.endsWith(".css") ? "text/css" : "text/html", body: fs.readFileSync(f) }) : r.fulfill({ status: 204, body: "" });
+    };
+    await c.route(/^https?:\/\//, serve);
+    const p = await c.newPage(), url = `https://maplefm.gg/item/${PLAIN.slug}/`, big = async (q) => { await (q || p).waitForTimeout(900); return ((await (q || p).textContent(".head .sub")) + " " + (await (q || p).textContent("#rng").catch(() => ""))).replace(/\s+/g, " "); };
+    await p.goto(url); let t = await big(); ok("no world picked: Windia", /Windia.*2\.22M/.test(t), t);
+    const p2 = await c.newPage(); await p2.goto(url + "?w=windia"); await big(p2);
+    await p2.evaluate(() => localStorage.setItem("fm-world", "Zenith"));
+    t = await big(); ok("Zenith picked in another tab: this page follows", /Zenith.*6\.66M/.test(t), t);
+    t = await big(p2); ok("a page opened with ?w= keeps the world in its address", /Windia.*2\.22M/.test(t), t);
+    await p.click("#upd a"); t = await big(); ok("See Windia's price opens Windia's page, not the card popup", /\?w=windia/.test(p.url()) && !/open=/.test(p.url()) && /Windia.*2\.22M/.test(t), p.url() + " " + t);
+    await p.goto(url); await big();
+    await p.evaluate(() => { localStorage.setItem("fm-world", "Windia"); dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
+    t = await big(); ok("Windia picked before pressing Back: the kept page follows", /Windia.*2\.22M/.test(t), t);
+    await c.close();
   }
   await b.close(); console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

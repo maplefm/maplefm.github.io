@@ -3,8 +3,15 @@
 // Each world's files follow one rule, so a new world needs only its name here and on the board: prices in
 // summary-<world>-public.json (Windia: summary-public.json), records in records-<world>.json.
 var FM_WORLDS = ["Windia", "Zenith"];
-var FM_WORLD = (function () {
+function fmWorldNow() {
   try { var m = /[?&]w=([a-z]+)/i.exec(location.search), w = m ? m[1] : localStorage.getItem("fm-world") || ""; w = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); return FM_WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; }
+}
+var FM_WORLD = fmWorldNow();
+// the other world picked on the board since this page opened (Back to it, or another tab): the page starts over in it
+(function () {
+  var again = function () { if (fmWorldNow() !== FM_WORLD) location.reload(); };
+  addEventListener("pageshow", function (e) { if (e.persisted) again(); });
+  addEventListener("storage", function (e) { if (e.key === "fm-world") again(); });
 })();
 var FM_LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/";
 function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD === "Windia" ? "summary-public.json" : "summary-" + FM_WORLD.toLowerCase() + "-public.json") : kind + "-" + FM_WORLD.toLowerCase() + ".json"); }
@@ -67,13 +74,14 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     all(".faq h3", lay).forEach(function (e) { if (/^How much is /.test(e.textContent)) { off(e.nextElementSibling); off(e); } });
     all(".faq", lay).forEach(function (e) { if (!e.querySelector("h3")) off(e); });
     all(".rel a", lay).forEach(function (e) { var t = e.lastChild, i = t && t.nodeType === 3 ? t.data.lastIndexOf(" · ") : -1; if (i > 0) t.data = t.data.slice(0, i); });
+    all('section[data-tab="More"] h2', lay).forEach(function (e) { e.textContent = e.textContent.replace(/ prices$/, " items"); });
     all(".col", lay).forEach(function (e) { if (!e.children.length) off(e); });
     lay.className = lay.className.replace(/\bn\d\b/, "n" + lay.querySelectorAll(".col").length);
     function span(id, v) { var e = document.createElement("span"); e.className = "mz"; e.id = id; e.textContent = v; return e; }
     function put(e, parts) { e.textContent = ""; parts.forEach(function (x) { e.appendChild(typeof x === "string" ? document.createTextNode(x) : x); }); }
-    function say(top, text, foot) { if (big) put(big, [top]); if (note) put(note, [text]); if (upd) { upd.textContent = foot ? foot + " " : ""; var a = document.createElement("a"); a.href = "?w=windia"; a.textContent = "See Windia's price"; upd.appendChild(a); } gridDone(); }
+    function say(top, text, foot) { if (big) put(big, [top]); if (note) put(note, [text]); if (upd) { upd.textContent = foot ? foot + " " : ""; var a = document.createElement("a"); a.href = "?w=windia"; a.setAttribute("data-nocard", ""); a.textContent = "See Windia's price"; upd.appendChild(a); } gridDone(); }
     function gridDone() { if (grid) grid.style.display = grid.children.length ? "" : "none"; }
-    function cell(label, v, id, before) { var d = document.createElement("div"), s = document.createElement("span"), b = document.createElement("b"); s.textContent = label; b.id = id; if (id !== "sn" && id !== "ln") b.className = "mz"; b.textContent = v; d.appendChild(s); d.appendChild(b); grid.insertBefore(d, before); }
+    function cell(label, v, id, before) { var d = document.createElement("div"), s = document.createElement("span"), b = document.createElement("b"); s.textContent = label; b.id = id; if (/^\d.*[\dKMB]$|^\d$/.test(v) && id !== "sn" && id !== "ln") b.className = "mz"; b.textContent = v; d.appendChild(s); d.appendChild(b); grid.insertBefore(d, before); }
     say("…", "Loading " + W + "'s price.");
     fetch(fmWorldFile("summary")).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (s) {
       if (!s || !s.rows || (s.world && s.world !== W)) throw 0;
