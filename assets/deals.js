@@ -189,7 +189,7 @@
     var of = E("span", "dl-off", Math.abs(Math.round(w.off * 100)) + "%"); of.appendChild(E("i", w.off < 0 ? "" : "dl-ph", w.off < 0 ? " over" : " under")); of.appendChild(E("i", "dl-ph dl-ty", " " + M(r.typ))); tr.appendChild(td("off", of));
     tr.appendChild(td("typ", mz(r.typ))); tr.appendChild(td("q", r.q.toLocaleString("en-US")));
     var wh = E("div", "dl-wh"); wh.appendChild(H.pin(r)); wh.appendChild(E("span", "dl-s" + (!r.s || /^name not read$/i.test(r.s) ? " dl-s0" : ""), r.s || "Name not read")); tr.appendChild(td("where", wh));
-    tr.appendChild(td("t", "")); tr.appendChild(td("seen", E("span", "dl-st")));
+    tr.appendChild(td("t", "")); var sn = td("seen", E("span", "dl-st")), tv = H.tv && H.tv(r); if (tv) { sn.appendChild(tv); tr.classList.add("dl-tv"); } tr.appendChild(sn);   // read from a stream: the broadcast at that moment
     var x = btn("dl-x", "", function (e) { e.stopPropagation(); V.exp = V.exp === r.id ? null : r.id; draw(V); var a = V.tb.querySelector('tr[data-id="' + r.id + '"] .dl-x'); if (a) a.focus({ preventScroll: true }); }); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'; x.setAttribute("aria-label", "How the profit for " + r.name + " is worked out"); x.setAttribute("aria-expanded", V.exp === r.id); tr.appendChild(td("x", x));
     clock(tr, w);
     var open = function (e) { if (e.target.closest && e.target.closest("button, a, .pin, .pinpop")) return; H.open(r); };
@@ -203,7 +203,7 @@
   }
   // everything else a row shows: while this stays the same the row on the page is kept as it is
   function face(V, w) {
-    var r = w.r, L = statsOf(r); return JSON.stringify([r.st, !!r.pin, r.q, r.name, r.roll, !!r.ask, r.p, r.typ, w.net, w.ret, w.no, feeWord(), w.off, r.s, r.c, r.r, r.l ? r.l.t : 0, r.x ? !!REF : 0, L && L.map(function (s) { return [s.t, s.tone]; }), V.exp === r.id]);
+    var r = w.r, L = statsOf(r); return JSON.stringify([r.st, !!r.pin, r.q, r.name, r.roll, !!r.ask, r.p, r.typ, w.net, w.ret, w.no, feeWord(), w.off, r.s, r.c, r.r, r.l ? r.l.t : 0, r.l && r.l.stream ? r.l.v || 1 : 0, r.x ? !!REF : 0, L && L.map(function (s) { return [s.t, s.tone]; }), V.exp === r.id]);
   }
   function stats(r, box) {
     var L = statsOf(r); if (r.x && !REF) refs(); box.textContent = "";

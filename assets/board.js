@@ -3380,12 +3380,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     return ask * 0.99 < back ? "Another shop is asking " + M(ask).replace(/[\ue000\ue001]/g, "") + ", well under typical, so there is no profit estimate." : low < back ? "Recent sales are well under typical, so there is no profit estimate." : "";
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "358f9c62", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "558d8674", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
       new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "/assets/deals.js?v=" + DLV; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); })]).then(function () {
-      window.FMDEALS.init({ icon: iconImg, pin: function (r) { return pinBtn(r.px); }, open: function (r) { pick(r.item); },
+      window.FMDEALS.init({ icon: iconImg, pin: function (r) { return pinBtn(r.px); }, tv: function (r) { return r.l && r.l.stream ? tvLink(r.l) : null; }, open: function (r) { pick(r.item); },
         // the game popup is for a mouse resting on a row; a tap opens the item, and the popup would land on top of it
         tip: function (tr, r) { if (r.l && r.l.s && !matchMedia("(hover: none)").matches) tipAttach(tr, r.l, r.item); },
         // what a resale is assumed to bring under typical: the Mega Deals posts' own 5% (tools/discord.py DEAL_FAST),
@@ -4807,6 +4807,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     a.addEventListener("click", function (e) { e.stopPropagation(); });
     return a;
   }
+  // the same link as a small TV, where there is no room for the streamer's name
+  function tvLink(l) { var tv = streamLink(l); tv.textContent = "📺"; tv.classList.add("tv"); tv.title = "Seen on " + l.who + "'s stream. " + tv.title; tv.setAttribute("aria-label", tv.title); return tv; }
   function tipBox(l) {
     var box = el("div", "tipbox"), x = l.x || {};
     box.appendChild(el("b", null, String(l.xn || l.i).replace(/\s*\(tier cut off\)/, "")));
@@ -5795,7 +5797,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     li.appendChild(wh);
     var sn = el("small", "lseen", ago(buy ? pubT(x) : x.t));
     // seen on a stream: a small TV that opens the broadcast at that moment; the streamer's name is on hover
-    if (x.stream) { var tv = streamLink(x); tv.textContent = "📺"; tv.classList.add("tv"); tv.title = "Seen on " + x.who + "'s stream. " + tv.title; tv.setAttribute("aria-label", tv.title); sn.appendChild(document.createTextNode(" ")); sn.appendChild(tv); }
+    if (x.stream) { var tv = tvLink(x); sn.appendChild(document.createTextNode(" ")); sn.appendChild(tv); }
     li.appendChild(sn);
     if (buy) {
       var act = el("div", "lact");
@@ -5838,7 +5840,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var b = el("button", "pin"); b.type = "button";
     var ch = x.c ? "Ch " + x.c + (x.ci ? "?" : "") : "Ch ?", rm = /^FM\d+$/.test(x.r || "") ? "FM " + x.r.slice(2) + (x.ri ? "?" : "") : x.r === "FM Entrance" ? "Entrance" : x.r ? roomLabel(x.r) : "room ?";
     b.appendChild(el("span", "pinic")); b.appendChild(document.createTextNode(ch + " · " + rm));
-    b.setAttribute("aria-label", ch + " · " + rm + ", " + sname(x) + "'s shop: " + buyWhere(x) + ". Show it on the map");   // starts with the words on it, so voice control finds it
+    b.setAttribute("aria-label", ch + " · " + rm + ", " + (sname(x) === "name not read" ? "shop whose name wasn't read" : sname(x) + "'s shop") + ": " + buyWhere(x) + ". Show it on the map");   // starts with the words on it, so voice control finds it
     b.setAttribute("aria-expanded", "false");
     var shownAt = 0, show = function () { shownAt = Date.now(); openPin(b, x); }, hide = function () { closePin(b); };
     // on a phone only a tap's click (or a keyboard) opens it: a pointer left lying there opened the map over the list, and a
@@ -6665,7 +6667,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function acctMenu() {
     var b = $("m-acct"); if (!b) return;
     var bad = noRoom() ? "last change not saved, this browser has no room" : SYNC_BAD;
-    b.textContent = ME_ACCT ? "Signed in as " + ME_ACCT.name + (ME_ACCT.club ? " · club member" : "") + " · " + (bad || "settings saved") : "Sign in with Discord to keep your settings";
+    b.textContent = ME_ACCT ? "Sign out · " + ME_ACCT.name + (ME_ACCT.club ? " · club member" : "") + " · " + (bad || "settings saved") : "Sign in with Discord to keep your settings";
     var sp = $("signpill"); if (!sp) return;
     // the owner's Admin button: only when the server's /me says admin (it never does for anyone else), and the admin
     // page it opens loads its list from an owner-only route, so the button alone gives nothing away

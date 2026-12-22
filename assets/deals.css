@@ -67,6 +67,7 @@
 .dls .c-net.dn { color: var(--lo); }
 .dl-off { font-weight: 700; }
 .dls .pin { min-height: 36px; font-size: 13px; white-space: nowrap; margin: 0; }
+.c-seen .tv { display: inline-block; font-size: 13px; line-height: 20px; padding: 12px 8px; margin: -12px -8px -12px -3px; text-decoration: none; }
 .dl-wh { display: flex; align-items: center; gap: 8px; min-width: 0; } .dl-s { font-size: 13px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dl-st { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; } .dl-st::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; border: 2px solid var(--muted); vertical-align: 0; }
 .dl-up .dl-st { color: var(--ink); } .dl-up .dl-st::before { background: var(--g); border-color: var(--g); } .dl-recent .dl-st { color: var(--ink); } .dl-recent .dl-st::before { border-color: var(--g); }
@@ -100,7 +101,7 @@
 .dl-w1 tr td.c-p, .dl-w2 tr td.c-p { font-size: 15px; font-weight: 700; } .dls .c-p small { font-size: 13px; color: var(--muted); }
 .dl-w1 tr[data-item] { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; row-gap: 3px; grid-template-areas: "item item net" "p off ret" "where where where"; padding-left: 62px; padding-right: 40px; position: relative; }
 .dl-w1 .c-item { grid-area: item; align-self: start; } .dl-w1 .c-net { grid-area: net; align-self: start; } .dl-w1 .c-p { grid-area: p; } .dl-w1 .c-off { grid-area: off; } .dl-w1 .c-ret { grid-area: ret; }
-.dl-w1 tr[data-item] td.c-where, .dl-w1 tr[data-item] td.c-seen { grid-area: where; margin-right: -28px; } .dl-w1 .c-where { padding-right: 7.7em !important; } .dl-w1 .dl-maybe .c-where { padding-right: 9.6em !important; } .dl-w1 .dl-dead .c-where { padding-right: 11em !important; } .dl-w1 tr[data-item] td.c-seen { justify-self: end; }
+.dl-w1 tr[data-item] td.c-where, .dl-w1 tr[data-item] td.c-seen { grid-area: where; margin-right: -28px; } .dl-w1 { --tv: 0px; } .dl-w1 .dl-tv { --tv: 24px; } .dl-w1 .c-where { padding-right: calc(7.7em + var(--tv)) !important; } .dl-w1 .dl-maybe .c-where { padding-right: calc(9.6em + var(--tv)) !important; } .dl-w1 .dl-dead .c-where { padding-right: calc(11em + var(--tv)) !important; } .dl-nr .dl-tv .dl-st { font-size: 12px; letter-spacing: -.01em; } .dl-nr .c-seen .tv { margin-left: -7px; } .dl-w1 tr[data-item] td.c-seen { justify-self: end; }
 .dl-w1 .dl-ic { position: absolute; left: 12px; top: 9px; } .dl-w1 tr[data-item] td.c-x { position: absolute; right: 0; top: 7px; } .dl-w1 .dl-x { height: 44px; }
 .dl-w2 tr[data-item] { grid-template-columns: minmax(0, 1.05fr) minmax(104px, auto) minmax(104px, auto) minmax(0, 1fr) 40px; column-gap: 14px; row-gap: 2px; grid-template-areas: "item p net where x" "item off ret seen x"; padding-top: 7px; padding-bottom: 7px; }
 .dl-w2 .c-item { grid-area: item; } .dl-w2 .c-net { grid-area: net; } .dl-w2 .c-p { grid-area: p; } .dl-w2 .c-off { grid-area: off; } .dl-w2 .c-ret { grid-area: ret; } .dl-w2 .c-where { grid-area: where; } .dl-w2 .c-seen { grid-area: seen; } .dl-w2 .c-x { grid-area: x; } .dls .dl-ty { display: none; }
