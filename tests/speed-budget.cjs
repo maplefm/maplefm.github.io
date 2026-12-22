@@ -1,6 +1,7 @@
 // The speed plan's targets, held on every build (Nov 28 2026). This checkout's board on the live data, Chromium:
 // 1. scrolling the board: under 5% of frames over 16 ms on a desktop, under 10% on a phone with the CPU slowed 4x
-// 2. an item card shows within 300 ms on a desktop, 400 ms on the slowed phone
+// 2. an item card shows within 300 ms on a desktop, 400 ms on the slowed phone (equipment: the B1 card's header, from
+//    this checkout like the board)
 // Each is the better of two runs (CI machines are shared). Switching worlds is held by tests/worlds-switch.cjs.
 // Run: NODE_PATH=$(npm root -g) node tests/speed-budget.cjs   (exit 1 on any failure)
 const pw = require("playwright"), fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
@@ -13,7 +14,7 @@ const ITEMS = ["Work Gloves", "Gloves Attack Scroll: Intermediate", "Elixir"];
     const ctx = await b.newContext(Object.assign({ serviceWorkers: "block" }, o));
     await ctx.route(/api\.maplefm\.gg\/hit|api\.maplefm\.gg\/speed/, (r) => r.fulfill({ status: 204, body: "" }));
     await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));
-    await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|sitesearch\.js|advsearch\.js|hscroll\.js|kofigoal\.js|hit\.js)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : "application/javascript", body: fs.readFileSync(R + f) }); });
+    await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|sitesearch\.js|advsearch\.js|hscroll\.js|kofigoal\.js|hit\.js|equip-b1\.js|equip-b1\.css|equip-roll\.js)|^https:\/\/maplefm\.gg\/data\/equip-rolls\.public\.json/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : "application/javascript", body: fs.readFileSync(R + f) }); });
     const p = await ctx.newPage(); const cdp = await ctx.newCDPSession(p); if (prof === "phone") await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
     const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto("https://maplefm.gg/", { waitUntil: "load" });
@@ -33,7 +34,7 @@ const ITEMS = ["Work Gloves", "Gloves Attack Scroll: Intermediate", "Elixir"];
     const cards = [];
     for (const it of ITEMS) for (let k = 0; k < 4; k++) {   // best of 4 (Dec 1 2026): a shared CI runner missed 400 ms by 107 ms on one try in 2
       const ms = await p.evaluate((it) => new Promise((ok) => { const t0 = performance.now(); location.hash = "item=" + encodeURIComponent(it);
-        const chk = () => { const h = document.querySelector("#ip .ih"); if (h && h.getBoundingClientRect().height > 0 && h.textContent.indexOf(it.split(":")[0]) >= 0) requestAnimationFrame(() => requestAnimationFrame((t) => ok(Math.round(t - t0)))); else if (performance.now() - t0 > 10000) ok(99999); else requestAnimationFrame(chk); };
+        const chk = () => { const h = document.querySelector("#ip .ih, #ip .eqb1 .b2-hd"); if (h && h.getBoundingClientRect().height > 0 && h.textContent.indexOf(it.split(":")[0]) >= 0) requestAnimationFrame(() => requestAnimationFrame((t) => ok(Math.round(t - t0)))); else if (performance.now() - t0 > 10000) ok(99999); else requestAnimationFrame(chk); };
         requestAnimationFrame(chk); }), it);
       cards.push([it, ms]); await p.keyboard.press("Escape"); await p.waitForTimeout(1200);
     }
