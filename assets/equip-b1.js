@@ -79,9 +79,12 @@
       // secondary stat is simply not drawn and never feeds a row, a filter or a price
       if (c.read.value != null && rg && !EquipRoll.publishable(c.read)) { held.push({ id: c.id, stats: stats, left: left, cls: c.read.cls }); return; }
       Object.keys(c.sec).forEach(function (k) { if (rg && !EquipRoll.publishable(c.sec[k])) delete c.sec[k]; });
+      if (kind === "past") { past.push(c); return; }   // a listing the board saw end: only a shared link to it reads these
       copies.push(c);
     }
+    var past = [];
     (it.buy || []).forEach(function (l) { if (l.st !== "gone" && l.st !== "sold") add(l, "ask"); });
+    (it.buy || []).forEach(function (l) { if (l.st === "gone" || l.st === "sold") add(l, "past"); });
     (it.sales || []).forEach(function (l) { if (now - l.t <= 14 * DAY) add(l, "sold"); });
     (opt.extra || []).forEach(function (l) { add(l, l.so ? "sold" : "ask"); });
     // nothing read on the headline (a base not confirmed, a reader that skips the stat): show what was read instead
@@ -94,7 +97,7 @@
     var sec = secAll.filter(function (k) { var v = {}; copies.forEach(function (c) { if (c.sec[k] && c.sec[k].value != null) v[c.sec[k].value] = 1; }); return Object.keys(v).length > 1; }).slice(0, 2);
     var base = rg && rg.base_status && /^VERIFIED/.test(rg.base_status) ? (rg.base || {})[P] || 0 : null;
     var fams = {}; copies.forEach(function (c) { if (c.read.value != null) fams[c.P] = 1; });
-    return { held: held, name: name, it: it, rg: rg, P: P, fam: fam, multi: Object.keys(fams).length > 1 || fam.length > 1 && MAIN.indexOf(P) >= 0, sec: sec, base: base, band: base != null ? EquipRoll.band(base) : null, slots: rg ? rg.slots : null, copies: copies,
+    return { held: held, past: past, name: name, it: it, rg: rg, P: P, fam: fam, multi: Object.keys(fams).length > 1 || fam.length > 1 && MAIN.indexOf(P) >= 0, sec: sec, base: base, band: base != null ? EquipRoll.band(base) : null, slots: rg ? rg.slots : null, copies: copies,
       hide: HIDE, verified: !!(rg && /^VERIFIED/.test(rg.base_status || "")), lv: rg && rg.req_level, cls: rg && rg.classes, cat: rg && rg.category };
   }
 
@@ -178,6 +181,8 @@
   function listings(m, s, R) {
     var row = s.sel != null ? R.filter(function (o) { return o.k === s.sel; })[0] : null;
     var ls = row ? row.asks.slice() : [].concat.apply([], R.map(function (o) { return o.asks; }));
+    // a shared link's listing sits in its own box above: never in the sorted list, never counted twice
+    if (s.lk && s.lk.hit && !s.lk.closed) ls = ls.filter(function (c) { return c !== s.lk.hit; });
     var tie = function (a, b) { var x = (a.seller || "") + "|" + (a.ch || 0) + "|" + (a.room || "") + "|" + a.id, y = (b.seller || "") + "|" + (b.ch || 0) + "|" + (b.room || "") + "|" + b.id; return x < y ? -1 : x > y ? 1 : 0; };
     ls.sort(s.sort === "recent" ? function (a, b) { return b.t - a.t || a.u - b.u || tie(a, b); } : function (a, b) { return a.u - b.u || b.t - a.t || tie(a, b); });
     return { row: row, ls: ls };
@@ -290,18 +295,89 @@
     }).join("");
     var more = n > cap ? '<button type="button" class="b2-more" data-act="more">Show ' + (n - cap) + " more</button>" : "";
     var none = n ? "" : '<div class="b2-empty">' + (row && row.sold.length ? "None listed now. Last sold " + fmt(row.sold[0].u) + " " + ago(row.sold[0].t) + " ago." : "None listed now.") + (activeFilters(m, s).length ? ' <button type="button" class="b2-link" data-act="clear">Clear filters</button>' : "") + "</div>";
-    var count = '<div class="b2-count" role="status" aria-live="polite">' + n + (n === 1 ? " shop" : " shops") + ", " + (s.sort === "recent" ? "most recent first" : "cheapest first") + "</div>";
+    var other = s.lk && s.lk.hit && !s.lk.closed && row && row.asks.indexOf(s.lk.hit) >= 0 ? " other" : "";
+    var count = '<div class="b2-count" role="status" aria-live="polite">' + n + other + (n === 1 ? " shop" : " shops") + ", " + (s.sort === "recent" ? "most recent first" : "cheapest first") + "</div>";
     return '<section class="b2-shops" aria-label="Where to buy">' + title + controls(m, s, opt) + panel(m, s) + count + '<ul class="b2-list">' + items + "</ul>" + more + none + "</section>";
   }
+  // ---------- a shared link (Discord deal posts, shared market links, deal alerts, sale links). The link carries the
+  // item, the seller's name, the price, when it was posted and the world; never stats, channel or room. Owner Dec 22:
+  // phone, the listing pinned under the header; desktop, its value opened with the listing in its own box above the
+  // sorted shops; only genuinely equivalent copies are compared; a gone or sold listing says so and never stands in for
+  // another; a held deal is never revealed. Ordinary browsing (no link) never draws any of this.
+  function same(a, b) {   // equivalent copies: same headline stat and value, every stat read and equal, same condition and slots left
+    if (!a || !b || a.read.value == null || b.read.value == null || a.P !== b.P || a.read.value !== b.read.value) return false;
+    if (a.cond === "unknown" || a.cond !== b.cond || a.left !== b.left) return false;
+    var ka = Object.keys(a.stats).filter(function (k) { return k !== "SLOTS" && k !== "UP"; }).sort(), kb = Object.keys(b.stats).filter(function (k) { return k !== "SLOTS" && k !== "UP"; }).sort();
+    return ka.join() === kb.join() && ka.every(function (k) { return a.stats[k] === b.stats[k]; });
+  }
+  function linkFind(m, L) {
+    var who = String(L.s || "").toLowerCase(), near = function (v) { return v > 0 && L.p > 0 && Math.abs(v - L.p) <= Math.max(1, L.p * 0.002); };
+    var mine = function (c) { return c.ign && c.ign.toLowerCase() === who && (!L.p || near(c.u)); };
+    var asks = m.copies.filter(function (c) { return c.kind === "ask" && mine(c); }), sold = m.copies.filter(function (c) { return c.kind === "sold" && mine(c); }), past = (m.past || []).filter(mine);
+    var r = { L: L };
+    if (!L.sold && asks.length) { r.hit = asks.sort(function (a, b) { return b.t - a.t; })[0]; r.state = avail(r.hit).k === "now" ? "live" : "uncertain"; r.orig = r.hit; }
+    else if (sold.length) { r.state = "sold"; r.orig = sold.sort(function (a, b) { return b.t - a.t; })[0]; }
+    else if (L.held) r.state = "held";                                   // a members' head start: nothing about it is shown
+    else if (!L.ready) r.state = "looking";
+    else { r.state = "gone"; r.orig = past.sort(function (a, b) { return b.t - a.t; })[0] || null; }
+    var ref = r.orig && r.orig.read.value != null && r.orig.cond !== "unknown" ? r.orig : null;
+    r.eq = ref ? m.copies.filter(function (c) { return c.kind === "ask" && c !== r.hit && same(c, ref); }).sort(function (a, b) { return a.u - b.u || b.t - a.t; }) : [];
+    r.cheaper = r.hit ? r.eq.filter(function (c) { return c.u < r.hit.u && avail(c).k === "now"; }) : [];
+    r.ref = ref;
+    return r;
+  }
+  function linkBox(m, s, opt) {
+    var k = s.lk; if (!k || k.closed) return "";
+    var line = function (c, sold) {
+      var a = avail(c), stat = c.read.value == null ? '<span class="b2-mut">' + SN[m.P] + " not read</span>" : cell(c.read, m.P, false, m.multi) + m.sec.map(function (q) { return cell(c.sec[q], q, true); }).join("");
+      var cond = c.cond === "clean" ? "clean" : c.cond === "scrolled" ? slotsLeft(c.left) : "";
+      return '<div class="b2-lk-item"><span class="b2-pr">' + fmt(c.u) + "</span>" +
+        '<span class="b2-wh"><span class="b2-lk-st">' + stat + (cond ? '<span class="b2-cond">' + cond + "</span>" : "") + "</span>" +
+        "<b>" + (c.ch || c.room ? where(c) : "Location not recorded") + "</b>" + (c.ign ? '<small class="b2-ign">' + esc(c.ign) + "</small>" : '<small class="b2-mut">name not read</small>') + "</span>" +
+        '<span class="b2-av b2-av-' + (sold ? "sold" : a.k) + '"><b>' + ago(c.t) + "</b><small>" + (sold ? "sold" : a.s) + "</small></span></div>";
+    };
+    var head, body = "", say = "";
+    if (k.state === "live" || k.state === "uncertain") { head = "From your link"; body = line(k.hit); }
+    else if (k.state === "sold") { head = "Sold " + ago(k.orig.t) + " ago"; body = line(k.orig, true); }
+    else if (k.state === "gone") { head = "No longer listed"; body = k.orig ? line(k.orig) : '<p class="b2-lk-note">' + esc(k.L.seller || "This seller") + "\u2019s listing" + (k.L.p ? " at " + fmt(k.L.p) : "") + " isn\u2019t in the shops now.</p>"; }
+    else if (k.state === "held") { head = "From your link"; body = '<p class="b2-lk-note">This listing can\u2019t be shown yet. Check back in a few minutes.</p>'; }
+    else { head = "From your link"; body = '<p class="b2-lk-note">Looking for this listing\u2026</p>'; }
+    // the comparison: equivalent copies only (same stats, condition and slots); a copy with any stat unread is never
+    // called equivalent. Cheaper ones are pointed out only when they were seen within the hour
+    var act = "";
+    if (k.ref && k.eq.length) {
+      if (k.cheaper.length) say = '<button type="button" class="b2-lk-cheap" data-act="lkrow">' + "Cheaper: " + fmt(k.cheaper[0].u) + " for the same stats, seen " + ago(k.cheaper[0].t) + " ago" + (k.cheaper.length > 1 ? " (" + k.cheaper.length + " cheaper)" : "") + "</button>";
+      // desktop: the same value's shops are already open beside the table, right below this box
+      if (!(opt.view !== "phone" && s.sel === rowKey(m, s, k.ref))) act = '<button type="button" class="b2-lk-go" data-act="lkrow">' + k.eq.length + (k.hit ? " other" : "") + (k.eq.length === 1 ? " listing" : " listings") + " like this from " + fmt(k.eq[0].u) + "</button>";
+    } else if (k.state !== "held" && k.state !== "looking") {
+      var all = m.copies.filter(function (c) { return c.kind === "ask" && c !== k.hit; });
+      act = all.length ? (k.ref ? '<p class="b2-lk-note">No other listings with these exact stats.</p>' : "") + '<button type="button" class="b2-lk-go" data-act="lkall">All ' + all.length + " listings of this item</button>" : '<p class="b2-lk-note">No other listings of this item now.</p>';
+    }
+    var tone = k.state === "live" ? "" : " b2-lk-" + k.state;
+    return '<section class="b2-lk' + tone + '" aria-label="' + head + '"><div class="b2-lk-h"><b>' + head + '</b><button type="button" class="b2-x" data-act="lkclose" aria-label="Close">\u00d7</button></div>' + body + say + act + "</section>";
+  }
+  function linkApply(m, s, opt, R) {
+    if (!opt.link) { s.lk = null; return; }
+    var first = !s.lk || s.lk.L.s !== opt.link.s || s.lk.L.p !== opt.link.p, closed = !first && s.lk.closed, applied = !first && s.lk.applied;
+    s.lk = linkFind(m, opt.link); s.lk.closed = closed; s.lk.applied = applied;
+    // once the listing is found: the linked copy's condition, and on desktop its value opened beside the table
+    if (!applied && s.lk.ref) {
+      s.lk.applied = true;
+      if (!passStat(m, s, s.lk.ref)) s.cond = s.lk.ref.cond === "clean" || s.lk.ref.cond === "scrolled" ? s.lk.ref.cond : "any";
+      if (opt.view !== "phone") s.sel = rowKey(m, s, s.lk.ref);
+    }
+  }
   function draw(root, m, s, opt) {
+    linkApply(m, s, opt);
     var R = rows(m, s);
     if (s.sel != null && !R.some(function (o) { return o.k === s.sel; })) s.sel = null;   // a filter took the chosen value away
     // gloves: ATT or M.ATT, never mixed in one list; earrings and armour: any main stat, or just the one a class wants
     var pks = m.fam.filter(function (k) { return m.copies.some(function (c) { return c.P === k && c.read.value != null; }); });
     var famSeg = pks.length > 1 ? seg("pk", (MAINS(m) ? [["all", "All"]] : []).concat(pks.map(function (k) { return [k, SN[k]]; })), s.pk, "Stat") : "";
     var condSeg = (m.band > 0 || m.verified) ? seg("cond", [["clean", "Clean"], ["scrolled", "Scrolled"], ["any", "All"]], s.cond, "Condition") : "";
-    var left = '<div class="b2-main">' + header(m, opt) + '<div class="b2-bar">' + famSeg + condSeg + "</div>" + table(m, s, R, opt) + "</div>";
-    var html = opt.view === "phone" ? left + (s.sel == null ? shops(m, s, R, opt) : "") : '<div class="b2-split">' + left + '<div class="b2-side">' + shops(m, s, R, opt) + "</div></div>";
+    var pinned = linkBox(m, s, opt);
+    var left = '<div class="b2-main">' + header(m, opt) + (opt.view === "phone" ? pinned : "") + '<div class="b2-bar">' + famSeg + condSeg + "</div>" + table(m, s, R, opt) + "</div>";
+    var html = opt.view === "phone" ? left + (s.sel == null ? shops(m, s, R, opt) : "") : '<div class="b2-split">' + left + '<div class="b2-side">' + pinned + shops(m, s, R, opt) + "</div></div>";
     var fake = m.copies.some(function (c) { return c.fake; }) ? '<div class="b2-fake">\u25c7 made-up example copies for this review (values the recorded market did not have).</div>' : "";
     var focus = document.activeElement && root.contains(document.activeElement) ? focusKey(document.activeElement) : null;
     root.innerHTML = '<div class="b2 b2-' + opt.view + " b2-" + (opt.sort || "B1") + '">' + html + fake + "</div>";
@@ -346,6 +422,14 @@
       if (a === "all") { s.sel = null; return redraw(); }
       if (a === "more") { s.more = true; return redraw(); }
       if (a === "rows") { s.rowsAll = true; return redraw(); }
+      if (a === "lkclose" && s.lk) { s.lk.closed = true; return redraw(); }
+      if ((a === "lkrow" || a === "lkall") && s.lk) {
+        if (a === "lkrow" && s.lk.ref) { if (!passStat(m, s, s.lk.ref)) s.cond = "any"; s.sel = rowKey(m, s, s.lk.ref); } else { s.sel = null; s.cond = "any"; s.f = defaults({}).f; }
+        s.more = false; redraw();
+        var go = root.querySelector(a === "lkrow" && opt.view === "phone" ? ".b2-inline" : ".b2-shops");
+        if (go && go.scrollIntoView) try { go.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) {}
+        return;
+      }
     };
     if (!window.__b2esc) { window.__b2esc = 1; window.addEventListener("keydown", function (e) { if (e.key === "Escape" && ST && ST.s.open) { e.stopImmediatePropagation(); e.preventDefault(); ST.s.open = false; var rt = ST.opt.host || document.querySelector("#ip"); draw(rt, ST.m, ST.s, ST.opt); var fb = rt.querySelector('[data-act="filters"]'); if (fb) fb.focus(); } }, true); }   // capture: Escape closes the filters first, not the whole card
     root.onkeydown = function (e) {

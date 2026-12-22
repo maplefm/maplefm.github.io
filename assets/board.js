@@ -5540,14 +5540,12 @@
     if (!i) { ip.appendChild(el("p", "note", "Pick an item to see its price, recent sales and where to buy it.")); return; }
     $("wiki").appendChild(shareBox(i));
     // equipment: the B1 card (owner approved Dec 22 2026). If it can't load or draw, the card before it is shown instead
-    // a shared listing link (Discord, a deal or sale link) is landed by the card before B1, which puts the linked listing
-    // first and highlights it; B1 has no such view yet (Dec 22 2026)
-    if (i.equip && EQB1 && !(LHL && LHL.n === i.item)) {
+    if (i.equip && EQB1) {
       var b1h = el("div", "eqb1"); b1h.appendChild(el("p", "note", "Loading the equipment view…")); ip.appendChild(b1h);
       b1Load().then(function (B) {
         if (!b1h.isConnected) return;
         if (!B) { EQB1 = false; renderItem0(); return; }
-        B.render(i.item, { host: b1h, view: (b1h.clientWidth || window.innerWidth) >= 900 ? "desktop" : "phone", icon: b1Icon }).catch(function () { EQB1 = false; renderItem0(); });
+        B.render(i.item, { host: b1h, view: (b1h.clientWidth || window.innerWidth) >= 900 ? "desktop" : "phone", icon: b1Icon, link: b1Link(i.item) }).catch(function () { EQB1 = false; renderItem0(); });
       });
       return;
     }
@@ -7003,11 +7001,8 @@
     LHL = { n: name, s: String(seller).toLowerCase(), seller: seller, p: price, sold: !!sold, at: Date.now(), t: opts.t || 0, found: false, ready: false };
     var L = LHL; L.stage = "waiting";
     var n = 0, t = setInterval(function () {
-      if (++n > 240) { L.stage = "gave up: " + (state.sel !== name ? "another item" : !document.querySelector("#side .list") ? "no card" : "no listings"); return clearInterval(t); }   // up to a minute: the listings arrive with the full board, after the quick preview
-      // the B1 equipment card drawn before the link was read: draw the item again, which lands the link on the card before
-      // B1 (the one that puts the linked listing first), Dec 22 2026
-      if (state.sel === name && !document.querySelector("#side .list") && document.querySelector("#ip > .eqb1")) { renderItem(); return; }
-      if (state.sel !== name || !document.querySelector("#side .list")) return;
+      if (++n > 240) { L.stage = "gave up: " + (state.sel !== name ? "another item" : !document.querySelector("#side .list, #ip > .eqb1 .b2") ? "no card" : "no listings"); return clearInterval(t); }   // up to a minute: the listings arrive with the full board, after the quick preview
+      if (state.sel !== name || !document.querySelector("#side .list, #ip > .eqb1 .b2")) return;   // the card before B1, or B1
       var it = D && D.byName && D.byName[name];
       if (!it || (!sold && !(it.buy || []).length && n < 40)) return;   // the full listings, not the preview, when they're coming
       clearInterval(t);
@@ -7436,8 +7431,15 @@
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "5091eaa7", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "c719eaab", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
+  // a shared link for the B1 card: what the link says (seller, price, posted time, sale or listing) and whether the
+  // board has finished looking. "held": a listing still in the members' head start for a visitor without Mega Deals;
+  // the card then shows nothing about it (no price, seller, place, status or count)
+  function b1Link(name) {
+    if (!LHL || LHL.n !== name) return null;
+    return { s: LHL.s, seller: LHL.seller, p: LHL.p, sold: LHL.sold, t: LHL.t, ready: !!LHL.ready, held: !LHL.sold && !!LHL.t && Date.now() / 1000 - LHL.t < 11 * 60 && !DEALS_ON };
+  }
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {
     if (window.FMEQB) return Promise.resolve(window.FMEQB);
