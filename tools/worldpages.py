@@ -230,6 +230,17 @@ def quest_slugs(quests):
 OG = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/og/"
 
 
+# The day the wiki facts were last read, for the line at the foot of every page. The daily job keeps the last good facts
+# when the wiki is down, so "refreshed daily" was untrue from Nov 30 2026 on. Empty (nothing is claimed) when unknown.
+WIKI_NOTE = ""
+
+
+def wiki_note(world):
+    try: d = datetime.date.fromisoformat(str(world.get("wiki_built") or world.get("built"))[:10])
+    except ValueError: return ""
+    return f" Wiki facts as of {d.strftime('%B')} {d.day}, {d.year}."
+
+
 def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     canon = SITE + path
     ld = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
@@ -251,7 +262,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
 {NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
 {f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>
-<p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0).</p>
+<p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0).{WIKI_NOTE}</p>
 </main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/fmprice.js?v=2" defer></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=3" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
 
@@ -342,6 +353,8 @@ def build(world, guide, summary, notes, out):
     def blink(n): return f'<a href="/monster/{BSLUG[n]}/">{E(n)}</a>' if n in BSLUG else E(n)
     def qlink(q): return f'<a href="/quest/{QSLUG[q["id"]]}/">{E(q["n"])}</a>'
     def sprite_url(n): return f"{LIVE}data/sprite/{MOB[n]['id']}.gif" if n in MOB and MOB[n].get("id") and not MOB[n].get("nosprite") else ""
+    global WIKI_NOTE
+    WIKI_NOTE = wiki_note(world)
     built = world.get("built") or datetime.date.today().isoformat()
     def day_txt(d):
         try: return datetime.date.fromisoformat(str(d)[:10]).strftime("%B %-d, %Y")
@@ -885,7 +898,7 @@ def build(world, guide, summary, notes, out):
     if notes and notes.get("economy"): b += "<h2>Potions and money</h2><ul>" + "".join(f"<li>{E(t)}</li>" for t in notes["economy"]) + "</ul>"
     if notes and notes.get("party"): b += "<h2>Party play</h2><ul>" + "".join(f"<li>{E(t)}</li>" for t in notes["party"]) + "</ul>"
     b += '<p style="margin-top:16px"><a href="/map.html#train">Your level, your class: get a personal list</a></p>'
-    write(out, "training", page(itempages.fit_title("MapleStory Classic training spots by level, 1 to 100", "Club FM"), "Where to train in MapleStory Classic at every level and for every class: the best training spots and grinding maps by job with EXP an hour, monsters and potion costs, updated daily.", "/training/", [("Training guide", "/training/")], b)); paths.append("/training/")
+    write(out, "training", page(itempages.fit_title("MapleStory Classic training spots by level, 1 to 100", "Club FM"), "Where to train in MapleStory Classic at every level and for every class: the best training spots and grinding maps by job with EXP an hour, monsters and potion costs.", "/training/", [("Training guide", "/training/")], b)); paths.append("/training/")
 
     regions = {}
     for p, m in M.items(): regions.setdefault(m.get("region") or "Other", []).append(p)

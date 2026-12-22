@@ -30,6 +30,8 @@ KINDS = {
 def functions(text):
     out = {k: sorted({"".join(x) if isinstance(x, tuple) else x for x in re.findall(p, text)}) for k, p in KINDS.items()}
     # files of the page itself, and the marks of a made-up address, are not places to go
+    # which items the front page links to changes every day; that it links to item pages does not
+    out["links"] = sorted({re.sub(r"^((?:https://maplefm\.gg)?/(?:item|c|quest|monster|map)/)[a-z0-9-]+/$", r"\1", x) for x in out["links"]})
     out["links"] = [x for x in out["links"] if not re.search(r"\.(css|png|ico|js|woff2)\b|fonts\.g|^[#'+]?$", x)]
     # colours such as "#fff" are not places
     out["place links"] = [x for x in out["place links"] if not re.fullmatch(r"[a-f]{3}|[a-f]{6}", x)]
