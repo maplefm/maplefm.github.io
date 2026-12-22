@@ -22,6 +22,8 @@ function j(obj, status = 200) { return new Response(JSON.stringify(obj), { statu
 const meso = (n) => { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); const t = (s) => (s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, "")); return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); };
 const shown = (name) => String(name || "").replace(/ Scroll: (Lesser|Intermediate|Greater)$/, (m, t) => " Scroll " + ({ Lesser: "100%", Intermediate: "60%", Greater: "10%" })[t]);
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>@`]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+// words a player typed, for anyone to read: an account number in them (a Discord mention pasted into a post) is left out
+const noIds = (s) => String(s || "").replace(/(?<!\d)\d{17,20}(?!\d)/g, " ").replace(/\s+/g, " ").trim();
 export const listingUrl = (id) => SITE_URL + "/market.html#l=" + id;
 // The meso coin in Discord posts: the server's in-game coin emoji (meso_coin), or the older meso one until that exists.
 // Looked up by name, so a re-uploaded emoji is picked up without a deploy.
@@ -135,11 +137,11 @@ const SEEN_FOR = 3 * DAY;
 // what anyone may see of a listing. Never the seller's Discord ID, nor their picture's Discord address, which has the ID in it
 // (Dec 22 2026): the picture is handed on from /market/<id>/face
 function pub(l, T) {
-  return { id: l.id, item: l.item, qty: l.qty, price: l.price, stats: l.stats || "", note: l.note || "", ign: l.ign || "",
-    seller: { name: l.seller_name || "", avatar: FACE.test(l.seller_avatar || "") ? API_URL + "/market/" + l.id + "/face" : "", trades: (T && T[l.seller_id]) || 0 },
+  return { id: l.id, item: l.item, qty: l.qty, price: l.price, stats: noIds(l.stats), note: noIds(l.note), ign: l.ign || "",
+    seller: { name: noIds(l.seller_name), avatar: FACE.test(l.seller_avatar || "") ? API_URL + "/market/" + l.id + "/face" : "", trades: (T && T[l.seller_id]) || 0 },
     seen: l.seen_at && now() - l.seen_at < SEEN_FOR ? { at: l.seen_at, price: l.seen_price || 0 } : null, created: l.created, updated: l.updated, expires: l.expires,
     status: l.status, source: l.source, thread: l.thread_id ? "https://discord.com/channels/" + GUILD + "/" + l.thread_id : "", url: listingUrl(l.id),
-    detail: l.detail || "", shot: shotUrl(l), world: worldOf(l) };
+    detail: noIds(l.detail), shot: shotUrl(l), world: worldOf(l) };
 }
 
 // ---------------------------------------------------------------- routes
@@ -847,6 +849,7 @@ export async function marketShare(env, id) {
     if (k) { img = "https://maplestory.io/api/MCW/1/item/" + k + "/icon"; card = "summary"; }
     if (l.shot) { img = shotUrl(l); card = "summary_large_image"; }
     if (l.detail) desc = l.detail + ". " + desc;
+    title = noIds(title); desc = noIds(desc);
   }
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}">
