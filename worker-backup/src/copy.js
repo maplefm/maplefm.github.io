@@ -149,16 +149,18 @@ export function concerns(prev, man) {
   return out;
 }
 
-// Which copies stay: every one for 31 days, then the first of each week for 26 weeks, and always the newest 8.
+// Which copies stay: every one for 31 days, then one of each week for 26 weeks, and always the newest 8. The week's one is
+// its first complete, undamaged copy (good); only a week without any keeps its first.
 export const KEEP_ALL = 31 * DAY, KEEP_WEEKLY = 26 * 7 * DAY;
 export const idTime = (id) => { const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z-[0-9a-f]{8}$/.exec(id); return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5], m[6]) / 1000 : null; };
 export const makeId = (t) => new Date(t * 1000).toISOString().replace(/[-:]|\.\d+/g, "") + "-" + [...crypto.getRandomValues(new Uint8Array(4))].map((x) => x.toString(16).padStart(2, "0")).join("");
-export function toDelete(ids, t) {
-  const week = new Set(), out = [];
+export function toDelete(ids, t, good = () => true) {
+  const week = new Map(), out = [], of = (id) => Math.floor((idTime(id) / DAY + 3) / 7);
+  for (const id of [...ids].sort()) { if (idTime(id) == null) continue; const w = of(id), k = week.get(w); if (!k || (!good(k) && good(id))) week.set(w, id); }
   for (const id of [...ids].sort()) {
     const at = idTime(id); if (at == null) continue;
-    const w = Math.floor((at / DAY + 3) / 7), firstOfWeek = !week.has(w); week.add(w);
-    if (t - at > KEEP_ALL && !(firstOfWeek && t - at <= KEEP_WEEKLY)) out.push(id);
+    const keeper = week.get(of(id)) === id;
+    if (t - at > KEEP_ALL && !(keeper && t - at <= KEEP_WEEKLY)) out.push(id);
   }
   const newest = new Set([...ids].sort().slice(-8));
   return out.filter((x) => !newest.has(x));
