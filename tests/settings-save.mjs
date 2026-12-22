@@ -3,13 +3,15 @@
 //   D. a sell list or watch list open on two devices: the one that saved last replaced the other's whole list.
 //   E. two tabs: the second one's save dropped the trade logged in the first, here and in the account.
 //   F. someone else signing in on the same browser got the first person's lists saved over their account.
+//   K. a page left open for one person saved that person's lists into the account of the next one to sign in.
+//   I. the browser's storage emptied under an open page: its next save emptied the account's trades.
 //   G. a list that had never been saved was replaced by whatever the account held.
 //   H. a browser last used with the older page brought back what another device had deleted, and the larger quantity won.
 //   C. a save that failed still read "settings saved" in the account menu, and wasn't tried again.
-// Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/settings-save.mjs [page|two|one|old]
+// Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/settings-save.mjs [page|two|one|old|share]
 // (no word: all the parts, one after the other, each in a process of its own: each starts from an empty account)
 import { createRequire } from "module"; import { fileURLToPath } from "url"; import fs from "fs"; import path from "path"; import { spawnSync } from "child_process";
-if (!process.argv[2]) process.exit(["page", "two", "one", "old"].map((p) => spawnSync(process.execPath, ["--experimental-sqlite", fileURLToPath(import.meta.url), p], { stdio: "inherit" }).status).some((x) => x !== 0) ? 1 : 0);
+if (!process.argv[2]) process.exit(["page", "two", "one", "old", "share"].map((p) => spawnSync(process.execPath, ["--experimental-sqlite", fileURLToPath(import.meta.url), p], { stdio: "inherit" }).status).some((x) => x !== 0) ? 1 : 0);
 const rq = createRequire(import.meta.url), pw = rq("playwright"), R = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), fx = rq("./fixture.cjs");
 const { makeRig } = await import("./signedin/rig.mjs");
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
@@ -33,8 +35,10 @@ const held = (s) => { try { return JSON.parse(s.settings["fm-trades"]); } catch 
 
 const on = (x) => process.argv[2] === x;
 // ---- the page
-if (on("page") || on("two") || on("one") || on("old")) {
-  let hold = null, held1 = 0; const rg = rig; let who = "member", mode = "", posts = 0;
+if (on("page") || on("two") || on("one") || on("old") || on("share")) {
+  let hold = null, held1 = 0; const rg = rig; let who = "member", mode = "", posts = 0, lastMe = Date.now();
+  // (the server knows who asks by the cookie of that moment, so nobody is switched here while a page is still talking to it)
+  for (const c of [c1, c2]) for (const ev of ["request", "requestfinished", "requestfailed"]) c.on(ev, (q) => { if (/api\.maplefm\.gg\/me/.test(q.url())) lastMe = Date.now(); });
   for (const c of [c1, c2]) await c.route(/^https:\/\/api\.maplefm\.gg\/me/, async (route) => {
     const q = route.request(), u = new URL(q.url()), h = { "content-type": "application/json", "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };
     if (q.method() === "POST") { posts++; if (mode === "500") return route.fulfill({ status: 500, headers: h, body: "error" }); if (mode === "cut") return route.abort(); if (mode === "deaf") { await rg.call(u.pathname + u.search, who, { method: "POST", headers: { "Content-Type": "application/json" }, body: q.postData() }); return route.abort(); } }
@@ -95,6 +99,46 @@ if (on("page") || on("two") || on("one") || on("old")) {
   ok("J. all three removed: none in the browser, none in the account", await until(async () => (await sizes()) === "0,0"), await sizes());
   await p1.reload(); await ready(p1); await p1.waitForTimeout(4000); ok("J. and none come back after a refresh", (await sizes()) === "0,0", await sizes());
   const c3 = await ctx(), p3 = await open(c3); await p3.waitForTimeout(4000); ok("J. or on another device", (await names(p3)) === "" && (await sizes()) === "0,0", [await names(p3), await sizes()]); await c3.close(); who = "member";
+  // I. again, on an account that holds no trades yet: one is logged and storage is emptied before it could be saved
+  await p1.goto("about:blank"); who = "kofi"; await p1.goto("https://maplefm.gg/#positions"); await ready(p1); await add(p1, "Pan Lid"); await p1.evaluate(() => { localStorage.clear(); window.syncTouch("fm-watch"); });
+  ok("I. one trade logged on an empty account, storage emptied before the save: it is saved", await until(async () => (await sizes()) === "1,1"), await sizes()); await rm(); await until(async () => (await sizes()) === "0,0"); who = "member";
+  }
+  if (on("share")) {
+  // K. two people share this browser, and pages of the first person stay open while the second signs in
+  const names = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("fm-trades") || "[]").map((t) => t.i).sort().join()), rows = (p) => p.evaluate(() => document.getElementById("trade-rows").innerText); let answer;
+  await p2.context().close(); await p1.goto("about:blank"); await rg.call("/me/settings", "member", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: { "fm-trades": JSON.stringify(many(30)) } }) });
+  const list = async (w) => held(await (await rg.call("/me/settings", w)).json()).map((t) => t.i).sort().join(), len = (l) => l.split(",").filter(Boolean).length, mine = await list("member"), quiet = async () => { lastMe = Date.now(); while (Date.now() - lastMe < 3600) await new Promise((r) => setTimeout(r, 200)); };
+  const loads = []; p1.on("load", () => loads.push(1));
+  const signIn = async (w) => { await p1.goto("about:blank"); who = w; await p1.goto("https://maplefm.gg/#positions"); await until(async () => (await names(p1).catch(() => "")) === (await list(w)) && /settings saved/.test(await menu(p1).catch(() => ""))); await quiet(); await ready(p1); loads.length = 0; };
+  const all = async (...ps) => { const o = []; for (const p of ps) o.push(await names(p)); return o; };
+  await signIn("member"); who = "kofi"; await add(p1, "Red Whip"); await until(async () => loads.length > 0); await quiet(); await ready(p1);   // signed in elsewhere, no page of theirs open yet
+  ok("K. the first person's open page saves nothing into the second person's account", (await list("kofi")) === "" && (await list("member")) === mine, [len(await list("kofi")), len(await list("member"))]);
+  ok("K. and then shows the second person's list, not the first's", (await names(p1)) === "", len(await names(p1)));
+  await add(p1, "Work Gloves"); await until(async () => (await list("kofi")) === "Work Gloves"); await p1.goto("about:blank"); who = "member"; await p1.goto("https://maplefm.gg/#positions"); await until(async () => len(await list("member")) === 31); await quiet(); await ready(p1);
+  const firsts = await list("member"); ok("K. the first person signs in again: all their trades and the one that was never saved, nothing of the other's", (await names(p1)) === firsts && len(firsts) === 31 && (await list("kofi")) === "Work Gloves", [len(await names(p1)), len(firsts), await list("kofi")]);
+  loads.length = 0; who = "kofi"; const p4 = await open(c1); await until(async () => loads.length > 0); await quiet(); await ready(p1);
+  ok("K. the second person opens their own page beside it: both pages show only the second person's list", (await all(p1, p4)).every((x) => x === "Work Gloves") && !/Pan Lid|m\d+/.test(await rows(p1)), (await all(p1, p4)).map(len));
+  await add(p1, "Steel Slain"); await until(async () => (await list("kofi")) === "Steel Slain,Work Gloves"); await quiet(); const theirs = "Steel Slain,Work Gloves";
+  ok("K. and what is logged there goes to the second person only", (await list("kofi")) === theirs && (await list("member")) === firsts, [len(await list("kofi")), len(await list("member"))]); await p4.close();
+  const deafTo = (p) => p.addInitScript(() => window.addEventListener("storage", (e) => e.stopImmediatePropagation(), true));   // (the note from another tab comes too late)
+  const same = async (...ps) => (await all(...ps)).every((x) => x === theirs) && (await list("kofi")) === theirs && (await list("member")) === firsts, sizesK = async (...ps) => [...(await all(...ps)).map(len), len(await list("kofi")), len(await list("member"))];
+  // a save of the first person still waits for its answer when the second person's page opens
+  await signIn("member"); await p1.goto("about:blank"); const p7 = await c1.newPage(); await deafTo(p7); await p7.goto("https://maplefm.gg/#positions"); await quiet(); await ready(p7);
+  const n3 = held1, keys = await p7.evaluate(() => Object.keys(localStorage).filter((k) => localStorage.getItem(k) != null).join()); hold = new Promise((r) => { answer = r; }); await p7.evaluate(() => window.syncTouch("fm-watch")); ok("K. (a save of the first person is waiting for its answer)", await until(async () => held1 > n3), held1);
+  hold = null; who = "kofi"; const p5 = await open(c1); await quiet(); await p5.evaluate((l) => l.split(",").forEach((k) => { if (localStorage.getItem(k) == null) localStorage.setItem(k, "{}"); }), keys);   // (both have used the same parts of the site)
+  const notes = () => p5.evaluate(() => ["fm-sync-who", "fm-trades-base"].map((k) => localStorage.getItem(k)).join("|")).catch(() => "the page is loading again"), n0 = await notes(); answer(); await until(async () => (await notes()) !== n0, 2500);
+  ok("K. its late answer leaves the second person's notes alone", (await notes()) === n0, (await notes()).length); await quiet(); await p5.reload(); await quiet(); await ready(p5); await ready(p7);
+  ok("K. and changes nothing for the second person: lists and accounts are as before", await same(p7, p5), await sizesK(p7, p5)); await p5.close(); await p7.close();
+  // two tabs open at the same moment after the change, both started with the first person's lists: one changes over first
+  await signIn("member"); await p1.goto("about:blank"); who = "kofi"; let go; const gate = new Promise((r) => { go = r; }), p6 = await c1.newPage(); let asked = 0;
+  await deafTo(p6);
+  await p6.route(/^https:\/\/api\.maplefm\.gg\/me$/, async (route) => { asked++; await gate; await route.fallback(); }); await p6.goto("https://maplefm.gg/#positions"); await until(async () => asked > 0);
+  await p1.goto("https://maplefm.gg/#positions"); await until(async () => /Synthetic 05/.test(await menu(p1).catch(() => "")) && (await names(p1).catch(() => "")) === theirs); go(); await quiet(); await ready(p1); await ready(p6);
+  ok("K. two tabs opened at the same moment after the change: neither shows the first person's trades or brings them along", await same(p1, p6) && !/Pan Lid|Steely/.test(await rows(p1)) && !/Pan Lid|Steely/.test(await rows(p6)), [...await sizesK(p1, p6), (await rows(p6)).split("\n").length]); await p6.close();
+  // the first person's page logs a trade in the instant after the change, before it has loaded again
+  await signIn("member"); let typed = ""; await p1.exposeFunction("typed", (v) => { typed = v; }); await p1.goto("about:blank"); await signIn("member");
+  await p1.evaluate(() => { localStorage.setItem("fm-sync-who", "someone-else"); localStorage.setItem("fm-trades", "[]"); document.getElementById("tab-pos").click(); document.getElementById("pos-item").value = "Red Whip"; document.getElementById("pos-paid").value = "1m"; document.getElementById("pos-add").click(); window.typed(localStorage.getItem("fm-trades")); }).catch(() => {});
+  await until(async () => typed !== ""); ok("K. a page that is out of date writes nothing into the other person's lists", typed === "[]", typed.length); await p1.goto("about:blank");
   }
   if (on("old")) {
   // H. a browser that last saved with the page before this change: it knows when that was (fm-sync-at), not what
