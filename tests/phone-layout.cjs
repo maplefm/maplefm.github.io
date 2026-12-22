@@ -100,13 +100,20 @@ async function batches(b, s) {
     const by = [...document.querySelectorAll("#prices-view thead button")].find((x) => /typical/i.test(x.textContent));
     for (const wait of [2, 6, 12]) {
       const more = document.querySelector("#rows .more-row"); if (!more) { out.push({ wait, all: rows().length }); break; }
-      more.scrollIntoView(); await F(wait); by.click(); await calm(); scrollTo(0, document.documentElement.scrollHeight); await calm();
+      more.scrollIntoView({ block: "end" }); await F(wait); by.click(); await calm(); scrollTo(0, document.documentElement.scrollHeight); await calm();
       const L = rows().map((e) => e.dataset.item), T = L.map((n) => (fmD().list.find((i) => i.item === n) || {}).typ || 0);
       out.push({ wait, n: L.length, twice: L.length - new Set(L).size, order: T.every((x, k) => !k || x >= T[k - 1]) || T.every((x, k) => !k || x <= T[k - 1]) });
     }
     return out;
   });
-  ok(s, "a new order while rows are arriving: none missing, none twice, in order, and never the whole list at once", r.length === 3 && r.every((x) => x.n >= 80 && x.n <= 400 && !x.twice && x.order), r); await p.context().close();
+  ok(s, "a new order while rows are arriving: none missing, none twice, in order, and never the whole list at once", r.length === 3 && r.every((x) => x.n >= 80 && x.n <= 400 && !x.twice && x.order), r);
+  if (s === "phone") { const q = await open(b, s, { member: true });   // what is under the list can be read and tapped: it stays put, and the list goes on when asked
+    const at = () => q.evaluate(() => ({ y: Math.round(document.querySelector("#picks .pk").getBoundingClientRect().top), n: document.querySelectorAll("#rows tr[data-item]").length }));
+    await q.locator("#picks .pk").first().scrollIntoViewIfNeeded(); await q.waitForTimeout(300); const a = await at(); await q.waitForTimeout(1500); const c = await at(); ok(s, "popular items under the list stay where they are", a.y > 0 && a.y < q.viewportSize().height && a.y === c.y && a.n === c.n, [a, c]);
+    await q.evaluate(() => document.querySelector(".rowmore").scrollIntoView({ block: "center" })); await q.waitForTimeout(300); const n = (await at()).n, k = await q.locator(".rowmore").count(); if (k) await q.locator(".rowmore").tap().catch(() => {}); await q.waitForTimeout(1500); const m = (await at()).n; ok(s, "Show more prices, or scrolling on, brings the next prices", m >= n && m > a.n, [a.n, n, m]);
+    await q.context().close();
+  }
+  await p.context().close();
 }
 async function zoomed(b) {   // a phone's page zoomed to 200%: half as many pixels to lay out in
   const p = await open(b, "phone", { member: true }); await p.setViewportSize({ width: 195, height: 332 }); await p.waitForTimeout(500);

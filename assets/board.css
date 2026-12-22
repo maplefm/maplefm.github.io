@@ -1033,6 +1033,7 @@ dialog h3 { color: var(--accent-ink); }
 .wbtn em { font-style: normal; font-size: .74rem; color: var(--muted); }
 .wbtn[aria-pressed="true"] { background: var(--gold-soft); border-color: var(--gold); }
 .more-row td { text-align: center !important; color: var(--muted); font-size: .8rem; height: 40px; }
+.rowmore { min-height: 44px; margin: 6px 0; padding: 0 18px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel2); color: var(--ink); font: 600 14px var(--body); cursor: pointer; } .rowmore:disabled { border-color: transparent; background: none; color: var(--muted); cursor: default; }
 
 /* recent sales drawer, bottom of the screen */
 .drawer { position: fixed; left: 50%; bottom: 0; z-index: 45; width: min(760px, calc(100% - 24px)); transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); border-bottom: 0;
@@ -1779,7 +1780,7 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
   .hero.v2 .sgo { display: none; }
   .hero.v2 .sbtns .advbtn { width: 44px; height: 44px; padding: 0; justify-content: center; }
   .hero.v2 .sbtns .advbtn .abt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .hero.v2 .picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: none; justify-content: stretch; }
+  .hero.v2 .picks { display: grid; width: calc(100% + 8px); grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: none; justify-content: stretch; }
   .hero.v2 .picks .pk { min-width: 0; }
   /* Dec 2 2026: a long name wraps to two lines instead of "Gloves ATT …", which hid whether it was the 10% or the 60% */
   .hero.v2 .picks .pk { height: auto; min-height: 44px; padding-top: 4px; padding-bottom: 4px; }

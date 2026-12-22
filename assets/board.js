@@ -2762,18 +2762,27 @@
       var frag = made || document.createDocumentFragment(), n = a + frag.childNodes.length, n0 = n, t0 = performance.now(), old = tb.querySelector(".more-row"), ms = old && old.getBoundingClientRect().top < innerHeight ? 30 : 3;
       while (n < b && (!chunked || n < n0 + 1 || performance.now() - t0 < ms)) frag.appendChild(row(shown[n++]));
       if (n < b) { requestAnimationFrame(function () { addRows(a, b, true, frag); }); return; }
-      // Someone looking at the end of the rows stays where they are and sees the new ones. The browser would rather hold on
-      // to whatever is under the table, which puts the end back in view and loads batch after batch, to the last row
-      var at = old && old.getBoundingClientRect(), root = document.documentElement;
-      if (at && at.top < innerHeight && at.bottom >= 0) { root.style.overflowAnchor = "none"; requestAnimationFrame(function () { requestAnimationFrame(function () { root.style.overflowAnchor = ""; }); }); }
-      if (old) old.remove(); tb.appendChild(frag);
+      var first = frag.firstChild; if (old) old.remove(); tb.appendChild(frag);
+      if (tb.__next) { tb.__next = false; if (first) first.focus({ preventScroll: true }); }   // the button is gone: a keyboard goes on from the first new row
       if (b < shown.length) {
-        var more = el("tr", "more-row"), td = el("td", null, "Loading more…"); td.colSpan = 7; more.appendChild(td); tb.appendChild(more);
+        var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show more prices"); mb.type = "button"; td.colSpan = 7; td.appendChild(mb); more.appendChild(td); tb.appendChild(more);
+        var on = false, go = function () {
+          if (!more.isConnected || on) return; on = true; if (priceIO) priceIO.disconnect();
+          if (more.getBoundingClientRect().top < innerHeight) { mb.disabled = true; mb.textContent = "Loading more…"; }   // only where it can be read: a new word in the table is a new layout of the table, and scrolling showed it
+          addRows(b, b + PAGE, true);
+        };
+        mb.addEventListener("click", function () { tb.__next = document.activeElement === mb; go(); });
         if ("IntersectionObserver" in window) {
           // the table box only scrolls on its own on wide screens; on phones the page scrolls, so the screen is the
           // root (with the box as root every row loaded at once, 1,000+ rows with charts, and phones stuttered)
           var tbx = tb.closest(".tbox"), ownScroll = tbx && getComputedStyle(tbx).maxHeight !== "none";
-          priceIO = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { priceIO.disconnect(); addRows(b, b + PAGE, true); } }, { root: ownScroll ? tbx : null, rootMargin: "0px 0px 2400px" });   // a batch takes up to 80 frames on a slow phone, so it starts well ahead
+          // Whoever is reading what is under the list (popular items, the day's numbers) is left there: rows that come by
+          // themselves would push it away. The button, or scrolling back up a little, brings more
+          var foot = function () { return !ownScroll && more.getBoundingClientRect().top < innerHeight / 2; };
+          priceIO = new IntersectionObserver(function (es) {
+            if (!es.some(function (e) { return e.isIntersecting; })) return; if (!foot()) return go();
+            var up = function () { if (more.isConnected && !on && foot()) return; removeEventListener("scroll", up); go(); }; addEventListener("scroll", up, { passive: true });
+          }, { root: ownScroll ? tbx : null, rootMargin: "0px 0px 2400px" });   // a batch takes up to 80 frames on a slow phone, so it starts well ahead
           priceIO.observe(more);
         } else addRows(b, shown.length);
       }
