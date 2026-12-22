@@ -49,6 +49,9 @@ jobs:
       - name: Item card popup slices
         # each item's slice of the board holds only its rows, renumbered right, and ends with its name (Dec 4 2026)
         run: python3 tests/cardslice.py
+      - name: Daily report counts each copy once
+        # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
+        run: python3 tests/report-copies.py
       - name: Board ships the minified, hash-stamped files
         # a debug switch (board.js?dbg=1) sat on the live board for four days in Oct and Nov: bigger download, no cache stamp
         run: |
