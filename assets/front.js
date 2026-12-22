@@ -112,7 +112,7 @@
     // a kind whose own button is lit in the row above needs no tag
     if (!PHONE.matches || ["Scrolls", "Equips", "Weapons"].indexOf(F.cat()) >= 0) tags = tags.filter(function (t) { return F.cat() === "All" || t !== tags[0]; });
     h.textContent = ""; h.hidden = !tags.length; tags.forEach(function (t) { var b3 = btn("ftag", t[0], t[1]); b3.setAttribute("aria-label", "Remove " + t[0]); h.appendChild(b3); });
-    var c = /Showing (\d+)/.exec($("count").textContent); $("fdone").textContent = c ? "Show " + (+c[1]).toLocaleString("en-US") + (c[1] === "1" ? " price" : " prices") : "Show prices";
+    var c = F.found(); $("fdone").textContent = c == null ? "Show prices" : "Show " + c.toLocaleString("en-US") + (c === 1 ? " price" : " prices");
     if (D() && $("fbtn")) $("fbtn").querySelector(".fbl").textContent = PHONE.matches ? innerWidth < 350 ? "Filter" : "Sort & filter" : "Filter";
   }
   new MutationObserver(words).observe($("count"), { childList: true, characterData: true, subtree: true });

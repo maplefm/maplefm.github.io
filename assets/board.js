@@ -2878,7 +2878,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function renderPrices() {
     if (D && D.list.length) { mark("rows"); if (!D.preview) mark("live"); }
     var basel = visible(); renderChips(basel);
-    var shown = basel.filter(function (i) { return inCat(i) && (!state.wonly || WATCH[i.item]); });
+    var shown = basel.filter(function (i) { return inCat(i) && (!state.wonly || WATCH[i.item]); }); MATCH = shown.length;
     // equips show (and sort by) the price of their busiest grade once it has 3+ sales; the rest keep the typical
     // Working out every equip's grades at once froze the page for most of a second after the board arrived, so a grade
     // not worked out yet for this board is done in short slices after this render (ladLater), then the list redraws.
@@ -3441,7 +3441,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     }, 60);
   }
   // what the front page's own script needs from the board (assets/front.js)
-  window.FMFRONT = { icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && D.snap ? bestRows(D.list, true) : null; }, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure,
+  window.FMFRONT = { found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && D.snap ? bestRows(D.list, true) : null; }, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure,
     sort: function (k, dir) { if (k) { state.sortK = k; state.sortDir = dir; renderView(); } return [state.sortK, state.sortDir]; }, cat: function (k) { if (k) { state.cat = k; state.sub = ""; renderView(); } return state.cat; }, cats: function () { return CATS; }, world: function () { return WORLD; }, stats: function () { $("advbtn").click(); } };
   // the shared roll model and Game Data's roll file, for the stats on an equipment deal
   function rollLoad() { return b1Load().then(function (B) { return B ? fetch("/data/equip-rolls.public.json?v=" + B1V).then(function (r) { return r.json(); }) : null; }); }
@@ -6924,7 +6924,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
 
   // ---------- render
-  var DIRTY = true, lastBuild = 0, PAGE = 80, keepRows = 0;
+  var DIRTY = true, lastBuild = 0, PAGE = 80, keepRows = 0, MATCH = null;   // MATCH = how many items the kinds and filters leave, on the page or not
   // The table from the last visit is kept in this browser, so it shows the moment the page opens; the live
   // prices take over as soon as they arrive, and rows move to their new places.
   var SUMK = ["item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "best", "deal", "daily", "salesN", "vol", "equip", "move", "basis", "typWho", "conf", "last3", "v2", "typOld", "typHead"];
