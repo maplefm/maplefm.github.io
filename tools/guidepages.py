@@ -176,7 +176,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
 <ul>
 <li><b>Board:</b> every item, searchable, with category and class filters.</li>
 <li><b>Best deals:</b> listings well under their typical. Public deals show 10 minutes after they're caught; Mega Deals members see them live.</li>
-<li><b>My Items:</b> what you own, what it is worth, what to ask for it and your profit. Type an item or scan a screenshot of your bag.</li>
+<li><b>My Items:</b> what you own, what it is worth, what to ask for it and your profit. Type an item with how many you have.</li>
 </ul>
 <h2>The item card</h2>
 <ul>

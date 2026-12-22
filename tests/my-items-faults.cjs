@@ -15,15 +15,24 @@ exports.FAULTS = [
   { n: "removing also removes the sale's purchase", from: "if (!sold) return false; t.q = sold;", to: "return false; t.q = sold;" },
   { n: "editing a part sold purchase drops what was sold", from: "t.q = o.q + sold;", to: "t.q = o.q;" },
   { n: "a sale of more than is held goes through", from: 'if (!(q >= 1 && q <= g.q)) return fail(el, "You have " + num(g.q) + ".", i); if (!(v > 0))', to: "if (!(v > 0))" },
-  { n: "slots left are taken as none used", from: 'k === "SLOTS") need = need || i; return; }', to: "false) need = need || i; return; }" },
+{ n: "slots left are taken as none used", from: 'if (k === "SLOTS" || K.need.indexOf(k) >= 0) need = need || k; return; }', to: 'if (k === "SLOTS") o.SLOTS = K.slots; else if (K.need.indexOf(k) >= 0) need = need || k; return; }' },
+  { n: "a base stat left empty is filled in without a word", from: 'if (k === "SLOTS" || K.need.indexOf(k) >= 0) need = need || k; return; }', to: 'if (k === "SLOTS") need = need || k; else if (K.need.indexOf(k) >= 0) o[k] = K.base[k]; return; }' },
+  { n: "a copy with a stat missing is priced as if at base", file: B, from: /\|\|\w+\(\w+,\w+\)\.length(?=\)\)return null;if\(\w+\.preview)/, to: "" },
+  { n: "gloves with other stats join the same row", from: 'k = (on ? "l|" + tr.ask + "|" : "h|") + l.i + "|" + xkey(tr.x)', to: 'k = (on ? "l|" + tr.ask + "|" : "h|") + l.i + "|" + (tr.x ? tr.x.ATT : "")' },
+  { n: "a second 11 sets becomes a row of its own", from: '(isEq(l.i) && !tr.x ? "|" + tr.id : "")', to: '"|" + tr.id' },
+  { n: "a second 11 sets replaces the first", from: 'if (o.ask) t.ask = o.ask; L.push(t); return L;', to: 'if (o.ask) t.ask = o.ask; L = L.filter(function (z) { return z.i !== t.i; }); L.push(t); return L;' },
+  { n: "the message says the number added as the number held", from: 'num(had + o.q) + " now"', to: 'num(o.q) + " now"' },
+  { n: "what was sold is shown as a price fall", from: "o.di += (q1 - q0) * (q1 > q0 ? p1 : p0); if (q1 < q0)", to: "if (q1 > q0) o.di += (q1 - q0) * p1; else o.dp += (q1 - q0) * p0; if (q1 < q0)" },
+  { n: "the graph keeps what was undone", from: "var s = step(W.prev || {}, now), R = Math.round;", to: "var s = step(W.prev || {}, now), R = Math.round; if (e[3] > s.di) s.di = e[3];" },
+  { n: "unknown costs count as profit on what is unsold", from: "if (l.p == null) return; t.known += l.q;", to: "t.known += l.q;" },
+  { n: "a price above other shops isn't said", from: "var b = ask ? p.low.filter(function (z) { return z.u < ask; }).length : 0, d", to: "var b = 0, d" },
+  { n: "scanning is offered before it is ready", from: '<button type="submit" class="btn pri">Add</button>', to: '<button type="submit" class="btn pri">Add</button><button type="button" class="btn">Scan inventory</button>' },
+  { n: "the hidden graph comes back by itself", from: 'H.put("fm-items-graph", ST.graph);', to: "" },
   { n: "an unclear name takes the first hit", from: "return all.length === 1 && all[0].n === f.n ? f.n : null;", to: "return f.n;" },
   { n: "200 stars are added without asking", from: "if (star && q >= 100 && !P.sets)", to: "if (false)" },
-  { n: "the graph ends on another number", from: "W.d.push([today, Math.round(v),", to: "W.d.push([today, Math.round(v * 0.9)," },
-  { n: "added items are shown as price changes", from: "o.dp += m * (p1 - p0); o.di += (q1 - q0) * (q1 > q0 ? p1 : p0);", to: "o.dp += m * (p1 - p0);" },
+  { n: "the graph ends on another number", from: "e[1] = R(v);", to: "e[1] = R(v * 0.9);" },
+  { n: "added items are shown as price changes", from: "o.dp += m * (p1 - p0); o.di += (q1 - q0) * (q1 > q0 ? p1 : p0);", to: "o.dp += m * (p1 - p0) + (q1 > q0 ? (q1 - q0) * p1 : 0);" },
   { n: "Profit no longer says before fees", from: '"% fee" : "before fees"; }', to: '"% fee" : ""; }' },
-  { n: "a slot in two pictures counts twice", from: "if (r.dup) { READ.dup++; return; }", to: "if (r.dup) { READ.dup++; }" },
-  { n: "identical gloves become one", from: 'if (!r.n || !isStar(r.n) || r.ask) return true;', to: "if (!r.n || r.ask) return true;" },
-  { n: "the scan says one more than it saved", from: "change(plural(k, \"item\") + \" added\"", to: "change(plural(k + 1, \"item\") + \" added\"" },
   { n: "an overruled removal is never asked about", from: "e && (e.mine || e.theirs) &&", to: "e && e.mine &&" },
   { n: "one drop made on two devices keeps the higher count", from: "if (t.id === now.id) t.q = left;", to: "if (t.id === now.id) t.q = e.mine.q;" },
   { n: "a set-aside entry is deleted once looked at", from: 'var mark = function (e) {', to: 'var mark = function (e) { H.put("fm-sync-left", []);' },
@@ -32,10 +41,9 @@ exports.FAULTS = [
   { n: "an item already held is added again without asking", from: "&& (s.q || 1) > (s.in || 0) && !have[s.i]; }); if (!S.length)", to: "&& (s.q || 1) > (s.in || 0); }); if (!S.length)" },
   { n: "a full browser says added", from: "toast(H.room() || msg,", to: "toast(msg," },
   { n: "older entries are put in the world on screen", from: "if (!t.w) t.w = b.dataset.w;", to: "t.w = H.world();" },
-  { n: "an NPC-low shop price is called Quick on any evidence", file: B, from: null },
   { n: "buttons too small for a thumb", file: C, from: ".mi .link { color: var(--accent-ink); font-weight: 700; min-height: 44px;", to: ".mi .link { color: var(--accent-ink); font-weight: 700; min-height: 24px;" },
-  { n: "the page is wider than the phone", file: C, from: ".mi .pt { display: flex;", to: ".mi .pt { min-width: 900px; display: flex;" }
-].filter((f) => f.from).map((f) => Object.assign({ file: J }, f));
+  { n: "the page is wider than the phone", file: C, from: ".mi .grid { display: grid;", to: ".mi .grid { min-width: 900px; display: grid;" }
+].map((f) => Object.assign({ file: J }, f));
 if (require.main === module) {
   const { spawnSync } = require("child_process"), only = process.argv.slice(2).map(Number); let bad = 0;
   exports.FAULTS.forEach((f, i) => {

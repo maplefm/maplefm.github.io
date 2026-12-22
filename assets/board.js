@@ -7763,7 +7763,7 @@
   // the page is opened (or, for someone with items saved, once the board is idle, to note the day's value). It keeps no
   // list of its own: everything is read from and saved to the trade journal through this door. ?items=old, or a failed
   // download, shows the two pages before it.
-  var MIV = "9911209e", MI_P = null, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
+  var MIV = "fe40a9f8", MI_P = null, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
   function miLoad() {
     if (window.FMItems) return Promise.resolve(window.FMItems);
     if (MI_P) return MI_P;
@@ -7776,7 +7776,7 @@
   // what one of an item sells for, from the board's own numbers. Equipment only by copies with the same stats and slots
   // left: no stats, no price. low: every shop up now with one, cheapest first, one each, without the player's own.
   function itemPrice(n, x) {
-    var i = D && D.byName[n], eq = isEquipName(n); if (!i || (eq && !x)) return null;
+    var i = D && D.byName[n], eq = isEquipName(n); if (!i || (eq && (!x || statGaps(n, x).length))) return null;
     if (D.preview) return eq || !i.typ ? null : { typ: i.typ, basis: i.kind === "sale" ? "sold" : "asking", low: [], n: 0, loading: true };
     var me = ""; try { me = (localStorage.getItem("fm-me") || "").toLowerCase(); } catch (e) {}
     var shops = function (L) { var by = {}; return L.filter(function (l) { var k = String(l.s).toLowerCase(); if ((me && k === me) || by[k]) return false; by[k] = 1; return true; }).map(function (l) { return { u: l.u, t: l.t, c: l.c || 0, r: l.r || "" }; }); };
@@ -7814,6 +7814,12 @@
       return ks.every(function (k) { var v = x[k] != null ? x[k] : b[k] || 0, w = l.x[k] != null ? l.x[k] : b[k] > 0 ? null : 0; return v === w; });
     };
   }
+  // what is still missing before a copy can be priced: each stat its base gives it (one left out would be taken as base,
+  // which is a guess) and the slots left
+  function statGaps(n, x) {
+    var b = fullBase(n).s, sh = subKind(n) === "Shield"; x = x || {};
+    return BSTATS.filter(function (k) { return k !== "SLOTS" && k !== "MDEF" && (k !== "WDEF" || sh) && b[k] > 0 && x[k] == null; }).concat(x.SLOTS == null ? ["SLOTS"] : []);
+  }
   // the middle sale of each of the last days, for days the value line has no note of its own yet
   function pastPrices(n, x) {
     var i = D && D.byName[n], o = {}, eq = isEquipName(n); if (!i || D.preview || (eq && !x)) return o; var same = eq ? sameCopy(n, x) : null, by = {};
@@ -7824,7 +7830,7 @@
   var MIH = {
     ready: function () { return !!(D && !D.preview && D.list.length); }, world: function () { return WORLD; }, trades: function () { return TRADES; },
     save: function (L) { TRADES = L; saveTrades(); }, ledger: function () { return ledger(WORLD); }, room: function () { return noRoom() ? NOROOM_SAY : ""; },
-    sell: function () { return SELL; }, saveSell: saveSell, price: itemPrice, past: pastPrices, day: dayKey, isEquip: isEquipName,
+    sell: function () { return SELL; }, saveSell: saveSell, price: itemPrice, gaps: statGaps, past: pastPrices, day: dayKey, isEquip: isEquipName,
     known: function (n) { return !!(dbRow(n) || (D && D.byName[n])); }, show: showName, short: short, parse: parseMesos, icon: loadIcon, base: function (n) { return fullBase(n).s; }, id: idOf,
     search: function (q, max) { var keep = QROLL; try { return searchItems(q, max || 6); } catch (e) { return []; } finally { QROLL = keep; } },
     sold: function (n) { var i = D && D.byName[n]; return i && i.sales ? i.sales.length : 0; }, names: function () { return Object.keys(DB).map(function (k) { return DB[k][0]; }); },
