@@ -2709,18 +2709,21 @@
     TRADES = (POS || []).map(function (p, k) { return { id: "m" + k + "-" + (p.t || 0), i: p.i, side: "buy", q: p.q || 1, p: p.paid, t: p.t || Date.now() }; });
     saveLS("fm-trades", TRADES);
   }
-  function ledger() {
-    var fee = Math.max(0, +loadLS("fm-fee", 0) || 0) / 100, lots = {}, closed = [];
-    TRADES.slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (tr) {
-      var L = lots[tr.i] || (lots[tr.i] = []);
-      if (tr.side === "buy") { L.push({ q: tr.q, p: tr.p, t: tr.t }); return; }
-      var left = tr.q, cost = 0, held = 0, got = 0;
-      while (left > 0 && L.length) { var lot = L[0], take = Math.min(left, lot.q); cost += take * lot.p; held += take * (tr.t - lot.t); got += take; lot.q -= take; left -= take; if (!lot.q) L.shift(); }
-      var net = tr.p * (1 - fee);
-      closed.push({ tr: tr, matched: got, cost: cost, pl: got ? net * got - cost : 0, held: got ? held / got : 0, unmatched: left });
+  // My Items keeps the same journal and adds to an entry only what the player said: p null is a cost they don't know (never
+  // 0), w the world, x a copy's stats, ask what they list it for, and on a sale "of", the purchases it came from. A sale
+  // that names its purchases takes from those; any other takes the oldest copies bought before it. Profit counts only the
+  // copies with a known cost: "matched" is how many of those a sale had, "took" every copy it used up.
+  function ledger(w) {
+    var fee = Math.max(0, +loadLS("fm-fee", 0) || 0) / 100, lots = [], by = {}, id = {}, closed = [], J = TRADES.filter(function (t) { return t && t.i && (!w || !t.w || t.w === w); }).sort(function (a, b) { return a.t - b.t; });
+    J.forEach(function (tr) { if (tr.side !== "buy") return; var l = { tr: tr, i: tr.i, q: tr.q, p: tr.p == null ? null : tr.p, t: tr.t }; lots.push(l); id[tr.id] = l; (by[tr.i] || (by[tr.i] = [])).push(l); });
+    var use = function (c, l, max) { var k = Math.min(c.unmatched, l.q, max == null ? Infinity : max); if (!(k > 0)) return; l.q -= k; c.unmatched -= k; c.took += k; if (l.p != null) { c.matched += k; c.cost += k * l.p; } c.held += k * Math.max(0, c.tr.t - l.t); c.from.push([l, k]); };
+    J.forEach(function (tr) { if (tr.side === "buy") return; var c = { tr: tr, matched: 0, took: 0, cost: 0, pl: 0, held: 0, unmatched: tr.q, from: [] }; closed.push(c); (tr.of || []).forEach(function (o) { var l = id[o[0]]; if (l && l.i === tr.i) use(c, l, o[1]); }); });
+    closed.forEach(function (c) {
+      if (!c.tr.of) (by[c.tr.i] || []).forEach(function (l) { if (l.t <= c.tr.t) use(c, l); });
+      if (c.took) c.held /= c.took; if (c.matched) c.pl = c.tr.p * (1 - fee) * c.matched - c.cost;
     });
-    var hold = Object.keys(lots).map(function (n) { var q = 0, c = 0, t0 = Infinity; lots[n].forEach(function (l) { q += l.q; c += l.q * l.p; t0 = Math.min(t0, l.t); }); return q ? { i: n, q: q, paid: c / q, cost: c, t: t0 } : null; }).filter(Boolean);
-    return { hold: hold, closed: closed, fee: fee };
+    var hold = Object.keys(by).map(function (n) { var q = 0, c = 0, kq = 0, t0 = Infinity; by[n].forEach(function (l) { if (!l.q) return; q += l.q; if (l.p != null) { c += l.q * l.p; kq += l.q; } t0 = Math.min(t0, l.t); }); return q ? { i: n, q: q, paid: kq ? c / kq : null, cost: c, known: kq, t: t0 } : null; }).filter(Boolean);
+    return { hold: hold, closed: closed, fee: fee, lots: lots };
   }
   // the board's own name for what was typed: exact, the shown scroll name ("Gloves Attack Scroll 60%"), or the best search hit
   // saved: a name already in the journal is that item or nothing. An item this world has no price for used to take the
@@ -2733,61 +2736,12 @@
     var keepQ = QROLL; try { var s = searchItems(n, 1)[0]; QROLL = keepQ; if (s && s.score >= 600 && D.byName[s.n]) return D.byName[s.n]; } catch (e) { QROLL = keepQ; }
     return null;
   }
-  function syncPOS() { POS = ledger().hold.map(function (h) { return { i: h.i, q: h.q, paid: Math.round(h.paid), t: h.t }; }); saveLS("fm-pos", POS); }
+  function syncPOS() { POS = ledger().hold.map(function (h) { return { i: h.i, q: h.q, paid: h.paid == null ? null : Math.round(h.paid), t: h.t }; }); saveLS("fm-pos", POS); if (window.FMItems) FMItems.changed(); }
   function saveTrades() { saveLS("fm-trades", TRADES); syncPOS(); }
   syncPOS();
   function watched() { var w = {}; Object.keys(WATCH).forEach(function (k) { w[k] = 1; }); POS.forEach(function (p) { w[p.i] = 1; }); return Object.keys(w); }
   function plSpan(v) { return el("span", "num mz pl " + (v >= 0 ? "up" : "down"), (v >= 0 ? "+" : "−") + short(Math.abs(v))); }
-  function renderPos() {
-    fillNames();
-    var lg = ledger(), days = +($("pf-period").value || 0), since = days ? (days === 1 ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : Date.now() - days * DAY) : 0;
-    var tb = $("pos-rows"); tb.textContent = ""; var unreal = 0, inv = 0, worth = 0;
-    lg.hold.sort(function (a, b) { return b.cost - a.cost; }).forEach(function (h) {
-      var i = posItem(h.i, true), tr = el("tr"); tr.dataset.item = i ? i.item : h.i;
-      var now = i && i.typ ? i.typ : 0, pl = now ? (now * (1 - lg.fee) - h.paid) * h.q : 0;
-      if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, h.i));
-      tr.appendChild(el("td", null, fmt(h.q)));
-      var pc = el("td"); pc.appendChild(money(Math.round(h.paid))); tr.appendChild(pc);
-      var nc = el("td"); if (now) nc.appendChild(money(now)); else nc.appendChild(el("span", "tfd", "no price yet")); tr.appendChild(nc);
-      var mc = el("td"); if (i && i.mv[0] != null) mc.appendChild(moveTag(i.mv[0], "1d")); else if (i && i.mv[1] != null) mc.appendChild(moveTag(i.mv[1], "3d")); tr.appendChild(mc);
-      var uc = el("td"); if (now) { uc.appendChild(plSpan(pl)); uc.appendChild(el("small", null, " " + (pl >= 0 ? "+" : "") + Math.round(pl / h.cost * 100) + "%")); } tr.appendChild(uc);
-      if (now) { unreal += pl; worth += now * h.q; } inv += h.cost;
-      if (now && pl < 0) tr.classList.add("under");
-      var ac = el("td", "pact"), sb = el("button", "pbtn", "Sell"); sb.type = "button";
-      sb.addEventListener("click", function (e) { e.stopPropagation(); pform("sell", h.i, h.q, now); });
-      ac.appendChild(sb); tr.appendChild(ac); tb.appendChild(tr);
-    });
-    $("pos-empty").hidden = lg.hold.length > 0;
-    // trades in the period, newest first, each sale with what it made
-    var tb2 = $("trade-rows"); tb2.textContent = "";
-    var byTr = {}; lg.closed.forEach(function (c) { byTr[c.tr.id] = c; });
-    var inP = TRADES.filter(function (t) { return t.t >= since; }).sort(function (a, b) { return b.t - a.t; });
-    inP.forEach(function (t) {
-      var tr = el("tr"), c = byTr[t.id];
-      tr.appendChild(el("td", "pwhen", new Date(t.t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + new Date(t.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
-      var i = posItem(t.i, true); if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, t.i));
-      tr.appendChild(el("td", null, "")).appendChild(el("span", "pside-tag " + t.side, t.side === "buy" ? "Bought" : "Sold"));
-      tr.appendChild(el("td", null, fmt(t.q)));
-      var pc = el("td"); pc.appendChild(money(t.p)); tr.appendChild(pc);
-      var plc = el("td"); if (c && c.matched) { plc.appendChild(plSpan(c.pl)); plc.appendChild(el("small", null, " " + (c.pl >= 0 ? "+" : "") + Math.round(c.pl / c.cost * 100) + "%")); if (c.unmatched) plc.title = c.unmatched + " sold that weren't logged as bought, so they don't count"; } else if (c) plc.appendChild(el("small", "tfd", "no buy logged")); tr.appendChild(plc);
-      var rc = el("td"), rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Delete this trade");
-      rm.addEventListener("click", function (e) { e.stopPropagation(); TRADES = TRADES.filter(function (x) { return x.id !== t.id; }); saveTrades(); render(); }); rc.appendChild(rm); tr.appendChild(rc);
-      tb2.appendChild(tr);
-    });
-    $("trade-empty").hidden = inP.length > 0;
-    // the scoreboard
-    var sold = lg.closed.filter(function (c) { return c.matched && c.tr.t >= since; }), real = 0, wins = 0, best = null, worst = null, held = 0;
-    sold.forEach(function (c) { real += c.pl; if (c.pl > 0) wins++; if (!best || c.pl > best.pl) best = c; if (!worst || c.pl < worst.pl) worst = c; held += c.held; });
-    var sm = $("psum"); sm.textContent = "";
-    function card(lbl, val, sub, cls) { var d = el("div", "pcard" + (cls ? " " + cls : "")); d.appendChild(el("small", null, lbl)); var b = el("b"); if (typeof val === "number") b.appendChild(plSpan(val)); else rich(b, val); d.appendChild(b); if (sub) d.appendChild(el("span", null, sub)); sm.appendChild(d); }
-    var pname = { 1: "today", 7: "7 days", 30: "30 days", 0: "all time" }[days];
-    card("Profit, " + pname, real, sold.length ? sold.length + (sold.length === 1 ? " sale" : " sales") : "no sales yet", real >= 0 ? "up" : "down");
-    card("Win rate", sold.length ? Math.round(wins / sold.length * 100) + "%" : "–", sold.length ? wins + " of " + sold.length + " sales made money" : "");
-    card("Holding", M(Math.round(inv)), lg.hold.length ? lg.hold.length + (lg.hold.length === 1 ? " item" : " items") + (worth ? " · worth " + M(Math.round(worth)) : "") : "nothing right now");
-    card("If you sold today", unreal, "on what you're holding", unreal >= 0 ? "up" : "down");
-    if (best && best.pl > 0) card("Best flip", best.pl, showName(best.tr.i));
-    if (worst && worst.pl < 0) card("Worst", worst.pl, showName(worst.tr.i));
-    if (sold.length) { var hh = held / sold.length / 36e5; card("Average hold", hh < 48 ? Math.round(hh) + " hours" : Math.round(hh / 24) + " days", "from buy to sale"); }
+  function renderWatchRows() {
     var wb = $("watch-rows"); wb.textContent = "";
     watched().forEach(function (name) {
       var i = D.byName[name], tr = el("tr"); tr.dataset.item = name;
@@ -2818,6 +2772,58 @@
       tr.appendChild(rc); wb.appendChild(tr);
     });
     $("watch-empty").hidden = watched().length > 0;
+  }
+  function renderPos() {
+    fillNames();
+    var lg = ledger(), days = +($("pf-period").value || 0), since = days ? (days === 1 ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : Date.now() - days * DAY) : 0;
+    var tb = $("pos-rows"); tb.textContent = ""; var unreal = 0, inv = 0, worth = 0;
+    lg.hold.sort(function (a, b) { return b.cost - a.cost; }).forEach(function (h) {
+      var i = posItem(h.i, true), tr = el("tr"); tr.dataset.item = i ? i.item : h.i;
+      var now = i && i.typ ? i.typ : 0, pl = now && h.known ? (now * (1 - lg.fee) - h.paid) * h.known : 0;
+      if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, h.i));
+      tr.appendChild(el("td", null, fmt(h.q)));
+      var pc = el("td"); if (h.known) pc.appendChild(money(Math.round(h.paid))); else pc.appendChild(el("span", "tfd", "not set")); tr.appendChild(pc);
+      var nc = el("td"); if (now) nc.appendChild(money(now)); else nc.appendChild(el("span", "tfd", "no price yet")); tr.appendChild(nc);
+      var mc = el("td"); if (i && i.mv[0] != null) mc.appendChild(moveTag(i.mv[0], "1d")); else if (i && i.mv[1] != null) mc.appendChild(moveTag(i.mv[1], "3d")); tr.appendChild(mc);
+      var uc = el("td"); if (now && h.known) { uc.appendChild(plSpan(pl)); uc.appendChild(el("small", null, " " + (pl >= 0 ? "+" : "") + Math.round(pl / h.cost * 100) + "%")); } tr.appendChild(uc);
+      if (now) { unreal += pl; worth += now * h.q; } inv += h.cost;
+      if (now && pl < 0) tr.classList.add("under");
+      var ac = el("td", "pact"), sb = el("button", "pbtn", "Sell"); sb.type = "button";
+      sb.addEventListener("click", function (e) { e.stopPropagation(); pform("sell", h.i, h.q, now); });
+      ac.appendChild(sb); tr.appendChild(ac); tb.appendChild(tr);
+    });
+    $("pos-empty").hidden = lg.hold.length > 0;
+    // trades in the period, newest first, each sale with what it made
+    var tb2 = $("trade-rows"); tb2.textContent = "";
+    var byTr = {}; lg.closed.forEach(function (c) { byTr[c.tr.id] = c; });
+    var inP = TRADES.filter(function (t) { return t.t >= since; }).sort(function (a, b) { return b.t - a.t; });
+    inP.forEach(function (t) {
+      var tr = el("tr"), c = byTr[t.id];
+      tr.appendChild(el("td", "pwhen", new Date(t.t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + new Date(t.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
+      var i = posItem(t.i, true); if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, t.i));
+      tr.appendChild(el("td", null, "")).appendChild(el("span", "pside-tag " + t.side, t.side === "buy" ? "Bought" : "Sold"));
+      tr.appendChild(el("td", null, fmt(t.q)));
+      var pc = el("td"); if (t.p == null) pc.appendChild(el("span", "tfd", "not set")); else pc.appendChild(money(t.p)); tr.appendChild(pc);
+      var plc = el("td"); if (c && c.matched) { plc.appendChild(plSpan(c.pl)); plc.appendChild(el("small", null, " " + (c.pl >= 0 ? "+" : "") + Math.round(c.pl / c.cost * 100) + "%")); if (c.unmatched) plc.title = c.unmatched + " sold that weren't logged as bought, so they don't count"; } else if (c) plc.appendChild(el("small", "tfd", c.took ? "cost not set" : "no buy logged")); tr.appendChild(plc);
+      var rc = el("td"), rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Delete this trade");
+      rm.addEventListener("click", function (e) { e.stopPropagation(); TRADES = TRADES.filter(function (x) { return x.id !== t.id; }); saveTrades(); render(); }); rc.appendChild(rm); tr.appendChild(rc);
+      tb2.appendChild(tr);
+    });
+    $("trade-empty").hidden = inP.length > 0;
+    // the scoreboard
+    var sold = lg.closed.filter(function (c) { return c.matched && c.tr.t >= since; }), real = 0, wins = 0, best = null, worst = null, held = 0;
+    sold.forEach(function (c) { real += c.pl; if (c.pl > 0) wins++; if (!best || c.pl > best.pl) best = c; if (!worst || c.pl < worst.pl) worst = c; held += c.held; });
+    var sm = $("psum"); sm.textContent = "";
+    function card(lbl, val, sub, cls) { var d = el("div", "pcard" + (cls ? " " + cls : "")); d.appendChild(el("small", null, lbl)); var b = el("b"); if (typeof val === "number") b.appendChild(plSpan(val)); else rich(b, val); d.appendChild(b); if (sub) d.appendChild(el("span", null, sub)); sm.appendChild(d); }
+    var pname = { 1: "today", 7: "7 days", 30: "30 days", 0: "all time" }[days];
+    card("Profit, " + pname, real, sold.length ? sold.length + (sold.length === 1 ? " sale" : " sales") : "no sales yet", real >= 0 ? "up" : "down");
+    card("Win rate", sold.length ? Math.round(wins / sold.length * 100) + "%" : "–", sold.length ? wins + " of " + sold.length + " sales made money" : "");
+    card("Holding", M(Math.round(inv)), lg.hold.length ? lg.hold.length + (lg.hold.length === 1 ? " item" : " items") + (worth ? " · worth " + M(Math.round(worth)) : "") : "nothing right now");
+    card("If you sold today", unreal, "on what you're holding", unreal >= 0 ? "up" : "down");
+    if (best && best.pl > 0) card("Best flip", best.pl, showName(best.tr.i));
+    if (worst && worst.pl < 0) card("Worst", worst.pl, showName(worst.tr.i));
+    if (sold.length) { var hh = held / sold.length / 36e5; card("Average hold", hh < 48 ? Math.round(hh) + " hours" : Math.round(hh / 24) + " days", "from buy to sale"); }
+    renderWatchRows();
     rich($("count"), TRADES.length ? (sold.length ? (real >= 0 ? "Up " : "Down ") + M(Math.abs(Math.round(real))) + " on " + sold.length + (sold.length === 1 ? " sale" : " sales") + ", " + pname : "No sales " + (days ? "in this period" : "logged yet")) + (lg.hold.length ? " · holding " + lg.hold.length : "") : "");
   }
   // ---- price alerts: a starred item listed at or under the price you set. A browser notification (when allowed)
@@ -2877,7 +2883,7 @@
       var li = el("span", "alert-row"); li.appendChild(el("span", "n", POS.some(function (p) { return p.i === i.item; }) ? "position" : "watching"));
       li.appendChild(el("span", "it", i.item)); li.appendChild(el("span", "pr mz", fmt(i.typ))); var m = moveTag(i.mv[0], "1d"); m.className += " pc"; li.appendChild(m);
       var p = POS.filter(function (x) { return x.i === i.item; })[0];
-      li.appendChild(el("span", "wh", p ? "you paid " + MF(p.paid) + ", " + (i.typ >= p.paid ? "up " : "down ") + M(Math.abs(i.typ - p.paid)) + " each" : ""));
+      li.appendChild(el("span", "wh", p && p.paid != null ? "you paid " + MF(p.paid) + ", " + (i.typ >= p.paid ? "up " : "down ") + M(Math.abs(i.typ - p.paid)) + " each" : ""));
       // clear this one: it stays hidden until it moves again on another day or turns the other way
       var x = el("span", "wx", "\u00d7"); x.setAttribute("role", "button"); x.tabIndex = 0; x.title = "Clear this alert"; x.setAttribute("aria-label", "Clear the alert for " + i.item);
       var clear = function (e) { e.stopPropagation(); e.preventDefault(); WHIDE[mkey(i)] = Date.now(); saveLS("fm-watch-hide", pruneHide()); renderWatchAlert(); };
@@ -5711,11 +5717,12 @@
     var btns = el("div", "panelbtns");
     var stb = el("button", "pbtn", WATCH[i.item] ? "★ Watching" : "☆ Watch"); stb.type = "button"; stb.setAttribute("aria-pressed", !!WATCH[i.item]);
     stb.addEventListener("click", function () { if (WATCH[i.item]) delete WATCH[i.item]; else WATCH[i.item] = { t: Date.now() }; saveLS("fm-watch", WATCH); render(); }); btns.appendChild(stb);
+    if (ITEMSNEW) { var mb = el("button", "pbtn", "+ My Items"); mb.type = "button"; mb.addEventListener("click", function () { mb.disabled = true; miLoad().then(function (M) { mb.disabled = false; if (M) M.add(i.item); else { ITEMSNEW = false; render(); } }); }); btns.appendChild(mb); }
     var as = el("button", "pbtn", SELL.some(function (s) { return s.i === i.item; }) ? "In sell list ✓" : "+ Sell list"); as.type = "button";
-    as.addEventListener("click", function () { addSell(i.item, 1); render(); }); btns.appendChild(as);
+    as.addEventListener("click", function () { addSell(i.item, 1); render(); }); if (!ITEMSNEW) btns.appendChild(as);
     if (i.equip) { var ab = el("button", "pbtn", "🔔 Stat alert"); ab.type = "button"; ab.title = "Get a Discord DM when this item is read with the stats you want (Mega Deals)"; ab.addEventListener("click", function () { alertDlg(i.item); }); btns.appendChild(ab); }
     var pb = el("button", "pbtn", "+ Log a trade"); pb.type = "button"; pb.title = "Log that you bought or sold this, to track your profit in My positions";
-    pb.addEventListener("click", function () { state.tab = "pos"; render(); pform("buy", i.item, 1, 0); $("pos-view").scrollIntoView({ behavior: "smooth", block: "start" }); }); btns.appendChild(pb);
+    pb.addEventListener("click", function () { state.tab = "pos"; render(); pform("buy", i.item, 1, 0); $("pos-view").scrollIntoView({ behavior: "smooth", block: "start" }); }); if (!ITEMSNEW) btns.appendChild(pb);
     ip.appendChild(btns);
     var mvs = el("div", "mvs"); [["3 days", 1], ["7 days", 2]].forEach(function (x) { if (i.mv[x[1]] == null) return; var s = el("span"); s.appendChild(el("span", "lbl", x[0] + " ")); s.appendChild(moveTag(i.mv[x[1]])); mvs.appendChild(s); });
     if (!LD && mvs.childNodes.length) ip.appendChild(mvs);
@@ -6421,6 +6428,12 @@
     }
     nxRate(); renderCards(); renderAlert(); renderWatchAlert();
 
+    if (ITEMSNEW && (state.tab === "sell" || state.tab === "pos")) state.tab = "items";
+    document.documentElement.classList.toggle("items-on", state.tab === "items"); $("items-view").hidden = state.tab !== "items"; $("tab-items").hidden = !ITEMSNEW; $("tab-sell").hidden = $("tab-pos").hidden = ITEMSNEW;
+    // My Items is a page of its own: the board's tabs move above it, so the way back stays where it was
+    var tb = $("tab-prices").parentNode, iv = $("items-view"), tl = $("chips").parentNode, fc = document.activeElement; if (state.tab === "items" ? tb.nextElementSibling !== iv : tb.nextElementSibling === iv) { if (state.tab === "items") iv.before(tb); else tl.before(tb); if (fc && tb.contains(fc)) fc.focus({ preventScroll: true }); }
+    $("tab-items").setAttribute("aria-selected", state.tab === "items"); if (state.tab === "items") ["prices", "deals", "mega", "sell", "pos"].forEach(function (t) { $("tab-" + t).setAttribute("aria-selected", "false"); });
+    if (state.tab === "items") { miLoad().then(function (M) { if (M) { if (state.tab === "items") M.render(); } else { ITEMSNEW = false; state.tab = "pos"; render(); } }); renderItem(); livePill(); return; }
     ["prices", "deals", "mega", "sell", "pos"].forEach(function (t) { $(t + "-view").hidden = state.tab !== t; $("tab-" + t).setAttribute("aria-selected", state.tab === t); });
     $("chips").parentNode.hidden = state.tab === "sell" || state.tab === "pos" || state.tab === "mega";
     if (state.tab === "prices") renderPrices(); else if (state.tab === "deals") renderDeals(); else if (state.tab === "mega") renderMega(); else if (state.tab === "sell") renderSell(); else renderPos();
@@ -6598,6 +6611,7 @@
   $("tab-deals").addEventListener("click", function () { state.tab = "deals"; state.dealTop = null; try { history.replaceState(null, "", "#deals"); } catch (e) {} render(); });
   $("tab-mega").addEventListener("click", openMega);
   $("tab-sell").addEventListener("click", function () { state.tab = "sell"; try { history.replaceState(null, "", "#sell"); } catch (e) {} render(); });
+  $("tab-items").addEventListener("click", function () { state.tab = "items"; try { history.replaceState(null, "", "#items"); } catch (e) {} render(); window.scrollTo(0, 0); });
   $("tab-pos").addEventListener("click", function () { state.tab = "pos"; try { history.replaceState(null, "", "#positions"); } catch (e) {} render(); });
   function pform(side, item, q, price) {
     PSIDE = side; $("pf-buy").setAttribute("aria-pressed", side === "buy"); $("pf-sell").setAttribute("aria-pressed", side === "sell");
@@ -6608,7 +6622,7 @@
   function pfHint() {
     var n = $("pos-item").value.trim(), i = n && posItem(n), h = $("pf-hint"), bits = [];
     if (i && i.typ) bits.push("Typical " + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most sales " + short(i.lo) + " to " + M(i.hi) + ")" : ""));
-    if (PSIDE === "sell" && i) { var held = ledger().hold.filter(function (x) { return x.i === i.item; })[0]; bits.push(held ? "You hold " + held.q + " at " + M(Math.round(held.paid)) + " each" : "Not logged as bought, so this sale won't count toward profit"); }
+    if (PSIDE === "sell" && i) { var held = ledger().hold.filter(function (x) { return x.i === i.item; })[0]; bits.push(held ? "You hold " + held.q + (held.known ? " at " + M(Math.round(held.paid)) + " each" : "") : "Not logged as bought, so this sale won't count toward profit"); }
     if (noRoom()) bits = [NOROOM_SAY];
     rich(h, bits.join(" · "));
   }
@@ -6631,12 +6645,12 @@
   $("pf-csv").addEventListener("click", function () {
     var lg = ledger(), byTr = {}; lg.closed.forEach(function (c) { byTr[c.tr.id] = c; });
     var rows = [["date", "item", "side", "qty", "price each", "profit"]].concat(TRADES.slice().sort(function (a, b) { return a.t - b.t; }).map(function (t) { var c = byTr[t.id]; return [new Date(t.t).toISOString(), t.i, t.side, t.q, t.p, c && c.matched ? Math.round(c.pl) : ""]; }));
-    var csv = rows.map(function (r) { return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n");
+    var csv = rows.map(function (r) { return r.map(function (v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n");
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "club-fm-trades.csv"; document.body.appendChild(a); a.click(); a.remove();
   });
   $("watch-th").value = loadLS("fm-watch-th", 15);
   $("watch-th").addEventListener("change", function () { saveLS("fm-watch-th", +this.value || 15); render(); });
-  $("walert").addEventListener("click", function () { $("walert-new").hidden = true; clearInterval(titleTimer); document.title = baseTitle; state.tab = "pos"; render(); $("pos-view").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  $("walert").addEventListener("click", function () { $("walert-new").hidden = true; clearInterval(titleTimer); document.title = baseTitle; state.tab = "pos"; render(); $(ITEMSNEW ? "items-view" : "pos-view").scrollIntoView({ behavior: "smooth", block: "start" }); });
   $("sell-add").addEventListener("click", function () { addSell($("sell-item").value, Math.max(1, +$("sell-qty").value || 1)); $("sell-item").value = ""; $("sell-qty").value = 1; render(); });
   $("sell-item").addEventListener("keydown", function (e) { if (e.key === "Enter") $("sell-add").click(); });
   $("fast-pct").value = FASTPCT;
@@ -7052,7 +7066,7 @@
     if (!FEEDBACK.form) return;                                    // hidden until the form is set up
     var topic = "Idea", tp = $("fb-topic");
     ["Wrong price", "Bug", "Idea", "Other"].forEach(function (t) { var b = el("button", null, t); b.type = "button"; b.setAttribute("aria-pressed", t === topic); b.addEventListener("click", function () { topic = t; [].forEach.call(tp.children, function (c) { c.setAttribute("aria-pressed", c === b); }); }); tp.appendChild(b); });
-    var ctx = function () { return (state.tab === "deals" ? "Best deals" : state.tab === "sell" ? "Sell my items" : state.tab === "pos" ? "My positions" : "Board") + (state.sel ? " · " + state.sel : ""); };
+    var ctx = function () { return (state.tab === "deals" ? "Best deals" : state.tab === "sell" ? "Sell my items" : state.tab === "pos" ? "My positions" : state.tab === "items" ? "My Items" : "Board") + (state.sel ? " · " + state.sel : ""); };
     $("fbwrap").hidden = false;
     var fbT = false; try { fbT = localStorage.getItem("fm-fb-tuck") === "1"; } catch (e) {}
     function fbTuck(on) { fbT = on; $("fbwrap").classList.toggle("tucked", on); $("fbtuck").textContent = on ? "💬" : "›"; $("fbtuck").title = on ? "Show the feedback button" : "Tuck away"; $("fbtuck").setAttribute("aria-label", on ? "Show the feedback button" : "Tuck the feedback button away"); try { localStorage.setItem("fm-fb-tuck", on ? "1" : ""); } catch (e) {} }
@@ -7219,11 +7233,12 @@
     var m = /[#&]plog=([bs]),(\d+),(\d+),([^&]+)/.exec(location.hash); if (!m) return;
     var item = ""; try { item = decodeURIComponent(m[4]); } catch (e) { return; }
     setTimeout(function () {
-      try { pform(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); } catch (e) {}
+      if (ITEMSNEW) miLoad().then(function (M) { if (M) M.log(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); });
+      else try { pform(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); } catch (e) {}
       try { history.replaceState(null, "", location.pathname + "#positions"); } catch (e) {}
     }, 900);
   })();
-  (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) state.sel = decodeURIComponent(m[1]); })();
+  (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; if (/^#items\b/.test(h)) state.tab = ITEMSNEW ? "items" : "pos"; var m = /item=([^&]+)/.exec(h); if (m) state.sel = decodeURIComponent(m[1]); })();
   // "See X on the price board" links (#item=Name): once prices load, open that item's card and scroll to it
   var first = true;
   function itemHash() {
@@ -7685,6 +7700,86 @@
     },
     openItem: function (name) { QROLL = null; window.__ladroll = null; PICK_COPY = true; pick(name); jumpToCard(); }
   };
+  // ---------- My Items (Cycle 8): one page in place of Sell my items and My positions. assets/my-items.js is fetched when
+  // the page is opened (or, for someone with items saved, once the board is idle, to note the day's value). It keeps no
+  // list of its own: everything is read from and saved to the trade journal through this door. ?items=old, or a failed
+  // download, shows the two pages before it.
+  var MIV = "86188282", MI_P = null, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
+  function miLoad() {
+    if (window.FMItems) return Promise.resolve(window.FMItems);
+    if (MI_P) return MI_P;
+    var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/my-items.css?v=" + MIV;
+    var css = new Promise(function (ok, no) { lk.onload = ok; lk.onerror = no; }), add = function (src) { return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); };
+    document.head.appendChild(lk);
+    MI_P = Promise.all([css, add("/assets/equip-roll.js?v=" + B1V), add("/assets/my-items.js?v=" + MIV)]).then(function () { window.FMItems.init(MIH); return window.FMItems; }).catch(function () { MI_P = null; return null; });
+    return MI_P;
+  }
+  // what one of an item sells for, from the board's own numbers. Equipment only by copies with the same stats and slots
+  // left: no stats, no price. low: every shop up now with one, cheapest first, one each, without the player's own.
+  function itemPrice(n, x) {
+    var i = D && D.byName[n], eq = isEquipName(n); if (!i || (eq && !x)) return null;
+    if (D.preview) return eq || !i.typ ? null : { typ: i.typ, basis: i.kind === "sale" ? "sold" : "asking", low: [], n: 0, loading: true };
+    var me = ""; try { me = (localStorage.getItem("fm-me") || "").toLowerCase(); } catch (e) {}
+    var shops = function (L) { var by = {}; return L.filter(function (l) { var k = String(l.s).toLowerCase(); if ((me && k === me) || by[k]) return false; by[k] = 1; return true; }).map(function (l) { return { u: l.u, t: l.t, c: l.c || 0, r: l.r || "" }; }); };
+    var o, su;
+    if (eq) {
+      var same = sameCopy(n, x), once = {}, all = i.sales.filter(function (l) { if (l.b || !same(l)) return false; var k = l.s + "|" + l.u + "|" + Math.floor(l.t / 6e5); if (once[k]) return false; once[k] = 1; return true; }), m0 = all.length ? median(all.map(function (l) { return l.u; })) : 0;
+      su = all.filter(function (l) { return all.length < 3 || (l.u <= m0 * 4 && l.u >= m0 / 4); }).map(function (l) { return l.u; });
+      var up = nowEligibleAll(i).filter(function (l) { return !l.b && same(l) && (su.length < 3 || l.u >= m0 / 4); });
+      if (su.length < 3) return { typ: null, n: su.length, seen: su, low: shops(up) };
+      o = { typ: median(su), basis: "sold", n: su.length, low: shops(up) };
+    } else {
+      if (!i.typ) return null;
+      su = i.kind === "sale" ? (i.typSet || []).map(function (l) { return l.u; }) : [];
+      o = { typ: i.typ, basis: i.kind === "sale" ? "sold" : "asking", n: su.length, low: shops(nowEligible(i)), npc: vendor(n) || 0, d7: i.kind === "sale" && i.mv && i.mv[2] != null ? i.mv[2] : null };
+      if (i.moved || i.capped) su = [];
+    }
+    // Quick: just under the cheapest shop, never under the low end of recent sales and never over typical.
+    // Under three sales there is no low end to hold it up, so a shop far too cheap can't set it: no Quick then.
+    // Patient: what the best quarter of recent sales got, only where there are enough of them. Neither is a promise.
+    var lo = su.length >= 3 ? quant(su, 0.25) : 0, hi = su.length >= 8 ? quant(su, 0.75) : 0, c = o.low[0] ? o.low[0].u : 0;
+    o.quick = !c || c > o.typ ? o.typ : lo ? Math.min(o.typ, Math.max(lo, c - Math.max(1, c * 0.01))) : null; if (o.quick != null) o.quick = o.quick < o.typ ? Math.max(nice(o.quick), o.npc || 0) : o.typ;
+    if (o.quick > o.typ) o.quick = o.typ;
+    o.pat = hi && nice(hi) >= o.typ * 1.03 ? nice(hi) : null; if (o.pat) o.over = su.filter(function (u) { return u >= o.pat; }).length;
+    return o;
+  }
+  // equipment whose copies differ. A cosmetic one (a label ring, a beanie) has no stats and no slots: one price fits all
+  function isEquipName(n) { var r = dbRow(n), i = D && D.byName[n]; if (r && !/^Equip/.test(DBK[r[5]] || "")) return false; return !!(i && i.equip) || Object.keys(fullBase(n).s).length > 0; }
+  function nowEligibleAll(i) { var now = Date.now(); return (i.buy || []).filter(function (l) { return l.st !== "gone" && l.st !== "sold" && !l.chat && now - l.t < 2 * DAY; }).sort(function (a, b) { return a.u - b.u || b.t - a.t; }); }
+  // a copy like mine: every stat that sets its price reads the same, and the slots left. Defense is left out except on
+  // shields; a line that was not read is never taken as a match.
+  function sameCopy(n, x) {
+    var b = fullBase(n).s, sh = subKind(n) === "Shield", ks = BSTATS.filter(function (k) { return k !== "SLOTS" && k !== "MDEF" && (k !== "WDEF" || sh); });
+    return function (l) {
+      if (!l.x || l.chat || x.SLOTS == null || l.x.SLOTS !== x.SLOTS || !copyOk(n, l)) return false;
+      return ks.every(function (k) { var v = x[k] != null ? x[k] : b[k] || 0, w = l.x[k] != null ? l.x[k] : b[k] > 0 ? null : 0; return v === w; });
+    };
+  }
+  // the middle sale of each of the last days, for days the value line has no note of its own yet
+  function pastPrices(n, x) {
+    var i = D && D.byName[n], o = {}, eq = isEquipName(n); if (!i || D.preview || (eq && !x)) return o; var same = eq ? sameCopy(n, x) : null, by = {};
+    (i.sales || []).forEach(function (l) { if (l.b || l.chat || (same && !same(l))) return; var d = dayKey(l.t); (by[d] || (by[d] = [])).push(l.u); });
+    Object.keys(by).forEach(function (d) { o[d] = median(by[d]); }); return o;
+  }
+  function dayKey(t) { var d = new Date(t); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  var MIH = {
+    ready: function () { return !!(D && !D.preview && D.list.length); }, world: function () { return WORLD; }, trades: function () { return TRADES; },
+    save: function (L) { TRADES = L; saveTrades(); }, ledger: function () { return ledger(WORLD); }, room: function () { return noRoom() ? NOROOM_SAY : ""; },
+    sell: function () { return SELL; }, saveSell: saveSell, price: itemPrice, past: pastPrices, day: dayKey, isEquip: isEquipName,
+    known: function (n) { return !!(dbRow(n) || (D && D.byName[n])); }, show: showName, short: short, parse: parseMesos, icon: loadIcon, base: function (n) { return fullBase(n).s; }, id: idOf,
+    search: function (q, max) { var keep = QROLL; try { return searchItems(q, max || 6); } catch (e) { return []; } finally { QROLL = keep; } },
+    sold: function (n) { var i = D && D.byName[n]; return i && i.sales ? i.sales.length : 0; }, names: function () { return Object.keys(DB).map(function (k) { return DB[k][0]; }); },
+    game: function () { return GAME.filter(function (g) { return !(HIDE[gameKey(g)] && g.t <= HIDE[gameKey(g)]); }).map(function (g) { return { n: canon(g.i).n, x: g.x || null, t: g.t || 0, g: g }; }).filter(function (g) { return MIH.known(g.n); }); },
+    hide: function (g) { HIDE[gameKey(g)] = Math.max(g.t || 0, Math.floor(Date.now() / 1000)); saveLS("fm-sell-hide", HIDE); },
+    sources: function () { return [].map.call($("sell-src").options, function (o) { return { v: o.value, t: o.textContent, on: o.selected }; }); },
+    source: function (v) { $("sell-src").value = v; $("sell-src").dispatchEvent(new Event("change")); return loadGame(); },
+    watch: function (box) {   // the watch list and its alerts, moved into the page as they are
+      var t = $("watch-rows").closest(".tbox"), c = document.querySelector(".watchcfg"); if (t.parentNode !== box) { box.appendChild(c); box.appendChild(t); } renderWatchRows(); return watched().length; },
+    csv: function () { $("pf-csv").click(); }, fee: function (v) { if (v != null) { saveLS("fm-fee", v); $("pf-fee").value = v; syncPOS(); } return ledger(WORLD).fee; },
+    get: function (k, d) { return loadLS(k, d); }, put: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+    open: function (n) { FMS.openItem(n); }, prices: function () { $("tab-prices").click(); }, on: function () { return state.tab === "items"; }, b1v: function () { return B1V; }, miv: function () { return MIV; }
+  };
+  if (ITEMSNEW) window.addEventListener("load", function () { setTimeout(function idle() { if (!MIH.ready()) return setTimeout(idle, 4000); if (TRADES.length) miLoad().then(function (M) { if (M) M.note(); }); }, 6000); });
   var dbReady = Promise.race([loadDB(), new Promise(function (ok) { setTimeout(ok, 2500); })]);
   // the lifetime totals don't need the item list: draw them now rather than after it (up to 2.5 s on a slow phone)
   try { lifeLoad(); } catch (e) {}

@@ -411,6 +411,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node --experimental-sqlite tests/settings-save.mjs
+      - name: My Items (typed entries, totals, prices, profit, part sales, the graph, imports and old lists always agree)
+        env:
+          FIXTURE: market-a
+        run: node tests/my-items.cjs
       - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
         # owner approved B1 Dec 22 2026: what it promises, on the real board and the recorded market
         env:
@@ -499,6 +503,10 @@ jobs:
         run: python3 tests/xsurface/xsurface-faults.py
       - name: Price and equipment integrity checks, price-label calibration, planted faults
         run: python3 tests/equip-integrity-faults.py && python3 tests/labelcalib-faults.py
+      - name: My Items, planted faults
+        env:
+          FIXTURE: market-a
+        run: node tests/my-items-faults.cjs
   stability:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest

@@ -430,7 +430,7 @@ body{padding-bottom:70px}
         yes.addEventListener("click", function () { ans(true); }); no.addEventListener("click", function () { ans(false); });
         ca.appendChild(yes); ca.appendChild(no); cb.appendChild(ca);
       } else cb.appendChild(el("p", null, l.confirmed === 1 ? "You confirmed this trade. Thanks." : "You said this trade didn't happen. Club FM has been told."));
-      if (l.confirmed !== -1) { var lg = el("a", "btn", "Log this buy in My positions →"); lg.href = plog("b", l, l.dealPrice); var la = el("div", "acts"); la.appendChild(lg); cb.appendChild(la); }
+      if (l.confirmed !== -1) { var lg = el("a", "btn", "Log this buy in My Items →"); lg.href = plog("b", l, l.dealPrice); var la = el("div", "acts"); la.appendChild(lg); cb.appendChild(la); }
       p.appendChild(cb); return;
     }
     if (!open) { p.appendChild(el("p", "msg err", "This listing isn't for sale anymore.")); return; }
@@ -510,7 +510,7 @@ body{padding-bottom:70px}
       p.appendChild(a);
     } else {
       p.appendChild(el("p", "hint", l.status === "sold" ? "Sold. Nice trade." + (l.confirmed === 1 ? " Your buyer confirmed it, so it counts on your record." : l.confirmed === 0 ? " Waiting on your buyer to confirm it for your record." : l.confirmed === -1 ? " Your buyer said it didn't happen; Club FM will look into it." : "") : "This listing is down. Renew it to put it back up for a week."));
-      if (l.status === "sold") { var lg = el("a", "btn", "Log this sale in My positions →"); lg.href = plog("s", l, l.dealPrice); var la = el("div", "acts"); la.appendChild(lg); p.appendChild(la); }
+      if (l.status === "sold") { var lg = el("a", "btn", "Log this sale in My Items →"); lg.href = plog("s", l, l.dealPrice); var la = el("div", "acts"); la.appendChild(lg); p.appendChild(la); }
       var a2 = el("div", "acts");
       if (l.status !== "sold") a2.appendChild(confirmBtn("Renew for a week", "go", null, "/renew"));
       a2.appendChild(confirmBtn("Delete", "bad", "Tap again to delete", "/delete", function () { location.hash = ""; }));
