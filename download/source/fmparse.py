@@ -391,6 +391,38 @@ def _fold(s):
     return norm(s.replace("I", "l"))
 _ITEM_FOLD = None
 
+_PREFIXED = None
+def has_longer(name):
+    """True when another item's name starts with this one ("Lemon": "Lemona", "Rib": "Ribbon"). A read that lost
+    the end of the line can't tell the two apart, so such a name only counts when read whole (Dec 22 2026)."""
+    global _PREFIXED
+    if _PREFIXED is None or _PREFIXED[0] != len(_ITEM_NORM):
+        ks = sorted({_fold(v) for v in _ITEM_NORM.values()})
+        _PREFIXED = (len(_ITEM_NORM), {a for a, b in zip(ks, ks[1:]) if b.startswith(a)})
+    return bool(name) and _fold(re.sub(r"(: \w+| \(tier cut off\))$", "", name)) in _PREFIXED[1]
+
+def strip_tail_item(tname):
+    """A stray letter or two read off the pointer or the row's edge after the name ("Star Earrings re"): the name
+    without them, only when that is a real item and no longer item starts with it ("Lemon ai" could be a Lemona)."""
+    t2 = re.sub(r"(\s+\S{1,2})+\s*$", "", (tname or "").strip())
+    if not t2 or t2 == (tname or "").strip(): return None
+    n3, k3 = clean_item(t2)
+    return n3 if k3 and not has_longer(n3) else None
+
+def maybe_longer(tname, name):
+    """The second reader named an item a longer item starts with ("Lemon") while the first saw more letters on the
+    row ("Lemon ai"): it may be the longer one, so neither counts."""
+    return bool(tname) and has_longer(name) and len(_fold(tname)) > len(_fold(name))
+
+def shop_name(tile):
+    """A shop row's name read off the pixels, to the item list: (name, known). A name whose end was cut off as a
+    stray mark doesn't count when a longer item starts with it: "Lemona" half covered by the pointer is not Lemon."""
+    text, cut = glyphs.read_name_x(tile)
+    name, known = glyph_item(text)
+    if known and cut and has_longer(name):
+        return None, False
+    return name, known
+
 def glyph_item(text):
     """An item name read off the pixels (capital I comes back as l) to the item list: (name, True) or (None, False)."""
     global _ITEM_FOLD
@@ -439,7 +471,7 @@ def same_rows(region, rows):
         tile = region.crop((S["x0"], y, S["x1"], y + 38))
         gp = glyphs.read_price(tile)
         if not gp: continue
-        name, known = glyph_item(glyphs.read_name(tile))
+        name, known = shop_name(tile)
         if not known: continue
         o = old.get(y)
         if not o or base(o.get("i")) != base(name) or o.get("p") != gp[1] or o.get("q") != gp[0]: return False
@@ -459,7 +491,7 @@ def read_shop_fast(region):
         tile = region.crop((S["x0"], y, S["x1"], y + 38))
         gp = glyphs.read_price(tile)
         if not gp: return None
-        name, known = glyph_item(glyphs.read_name(tile))
+        name, known = shop_name(tile)
         if not known: return None
         rows.append({"i": name, "p": gp[1], "q": gp[0], "so": bool(grey), "known": True, "y": y})
     if not rows:
@@ -584,16 +616,12 @@ def read_shop_checked(region):
                     out["dropped"] += 1; continue
             elif rq != qty:
                 out["dropped"] += 1; continue
-        gname, gk = glyph_item(glyphs.read_name(region.crop((S["x0"], meta[i][2], S["x1"], meta[i][2] + 38))))
-        if not gk and alt is not None: gname, gk = glyph_item(glyphs.read_name(alt.crop((S["x0"], meta[i][2], S["x1"], meta[i][2] + 38))))
+        gname, gk = shop_name(region.crop((S["x0"], meta[i][2], S["x1"], meta[i][2] + 38)))
+        if not gk and alt is not None: gname, gk = shop_name(alt.crop((S["x0"], meta[i][2], S["x1"], meta[i][2] + 38)))
         name, known = (gname, True) if gk else clean_item(tname)
         if not known and tname:
-            # a stray letter or two read off the pointer or the row's edge after the name ("Star Earrings re"):
-            # the name without them, only when that is a real item
-            t2 = re.sub(r"(\s+\S{1,2})+\s*$", "", tname.strip())
-            if t2 != tname.strip():
-                n3, k3 = clean_item(t2)
-                if k3: name, known = n3, True
+            n3 = strip_tail_item(tname)
+            if n3: name, known = n3, True
         if known and not gk:
             # not read exactly: when the second reader names a different real item, neither can be trusted
             rn2, rk2 = clean_item(re.split(r"\d+\s*[ft1l]?[o0]?r?\s*\d", rjoin)[0])
@@ -602,6 +630,8 @@ def read_shop_checked(region):
         if not known:
             rname = re.split(r"\d+\s*[ft1l]?[o0]?r?\s*\d", rjoin)[0]
             n2, k2 = clean_item(rname)
+            if k2 and maybe_longer(tname, n2):
+                out["dropped"] += 1; continue
             if k2:
                 name, known = n2, True
             elif not name or not n2 or difflib.SequenceMatcher(None, norm(name), norm(n2)).ratio() < 0.8:

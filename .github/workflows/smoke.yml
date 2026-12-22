@@ -252,6 +252,8 @@ jobs:
         run: python3 tests/hover-display.py
       - name: "FM Watcher stat reads: no popup from a moving pointer, twin copies need two reads, reason codes, read checklist"
         run: python3 tests/watcher-stat-reads.py
+      - name: "FM Watcher shop names: a name with its end cut off is never a shorter item (Lemona is not Lemon)"
+        run: python3 tests/shop-name-prefix.py
       - name: "No real scanner in a test or new in public code (made-up scanners only; this log is public)"
         run: python3 tests/fixture-names.py && node tests/off-ladder.cjs
       - name: "Only the partner shows as Partner, found without an install tag; ranks.json names, never tags"
