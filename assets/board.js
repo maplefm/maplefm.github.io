@@ -6714,7 +6714,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         if (theirs > mine && s.settings && Object.keys(s.settings).length) {
           var changed = takeNewer(s), now = syncBlob(), extra = Object.keys(now).some(function (k) { return k !== "fm-pos" && now[k] !== s.settings[k]; });
           if (extra) syncPush();
-          if (changed && !sessionStorage.getItem("fm-synced")) { sessionStorage.setItem("fm-synced", "1"); location.reload(); }
+          if (changed && !sessionStorage.getItem("fm-synced")) { sessionStorage.setItem("fm-synced", "1"); if (!$("mega-ask").hidden && location.hash === "#deals") history.replaceState(null, "", "#mega"); location.reload(); }   // the reload answers a link to Mega Deals again
         } else if (Object.keys(syncBlob()).length) syncPush();
       });
     }).catch(function () {});
