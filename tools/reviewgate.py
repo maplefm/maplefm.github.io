@@ -36,12 +36,99 @@ test is always a person's. HEAD must be the pull request's own head commit, not 
 Every record, an automated-tests one too, names the thread that BUILT the change as --builder (for test results the
 reviewer is e.g. "GitHub Actions"); a record whose builder is missing or equals its reviewer is refused.
 
-STORE is a folder of records, <pr>/<fingerprint>-<kind>.json. Where the records will live once active (a branch of
-the private archive, written only by the reviewing thread) is part of what comes back to the owner.
-"""
-import argparse, datetime, hashlib, json, os, re, subprocess, sys
+STORE is a folder of records (<pr>/<name>.json, for tests) or "github": refs in the private archive,
+refs/reviews/site/<pr>/<name>, each a parentless commit whose message is the record (the same way the resale monitor
+claims a day). They are not branches: no clone sees them, nothing is added to any branch, and GitHub refuses to create a
+name twice, so a record is never overwritten. Reading and writing use ARCHIVE_TOKEN (the jobs' existing key) or, in a
+reviewer's session, its own GitHub sign-in. The repository is named by its id, so the Dec 31 rename keeps them.
 
+Automatic page refreshes (owner, Dec 22 v08: "Restrict the generated-page exception to verified automatic content
+refreshes. Changes to templates, generators, calculations and functionality still require review"): a pull request is
+left out only when ALL of these hold: it comes from the item pages job's own branch (item-pages-YYYYMMDD-HHMMSS), it was
+opened by GitHub Actions, and every file it changes is a generated page (item/, map/, monster/, quest/ pages,
+sitemap.xml). Templates, generators and calculations live elsewhere (tools/, assets/), so touching any of them needs a
+review even on that branch.
+"""
+import argparse, datetime, hashlib, json, os, re, subprocess, sys, time, urllib.error, urllib.request
+
+GENERATED = re.compile(r"^(item|map|monster|quest)/[^/]+/index\.html$|^sitemap\.xml$")
+REFRESH_BRANCH = re.compile(r"^item-pages-\d{8}-\d{6}$")
 KINDS = ("automated-tests", "ai-review", "independent-engineering", "human-usability")
+
+
+class GitHubStore:
+    """records as refs in the private archive (see the module notes)"""
+    API = "https://api.github.com/repositories/1409445613"          # maplefm/clubfm-archive, by id
+    NS = "refs/reviews/site/"
+    def __init__(self, token=None):
+        self.token = token or os.environ.get("ARCHIVE_TOKEN") or os.environ.get("GH_TOKEN")
+        if not self.token:
+            try: self.token = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, check=True).stdout.strip()
+            except (OSError, subprocess.CalledProcessError): pass
+        if not self.token: raise SystemExit("no key to read the review records (ARCHIVE_TOKEN)")
+        self.tree = None
+    def _api(self, method, path, body=None):
+        data = None if body is None else json.dumps(body).encode()
+        for attempt in range(4):
+            req = urllib.request.Request(self.API + path, data=data, method=method, headers={"Authorization": "Bearer " + self.token,
+                  "Accept": "application/vnd.github+json", "User-Agent": "clubfm-reviewgate", "Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=30) as r: return r.status, json.loads(r.read().decode() or "null")
+            except urllib.error.HTTPError as e:
+                if e.code >= 500 and attempt < 3: time.sleep(3 * (attempt + 1)); continue
+                try: return e.code, json.loads(e.read().decode() or "null")
+                except ValueError: return e.code, None
+            except (urllib.error.URLError, OSError):
+                if attempt < 3: time.sleep(3 * (attempt + 1)); continue
+                raise
+    def records(self, pr):
+        out, page = [], 1
+        while True:
+            s, r = self._api("GET", "/git/matching-refs/%s%d/?per_page=100&page=%d" % (self.NS[5:], int(pr), page))
+            if s != 200 or not isinstance(r, list): raise SystemExit("review records unreadable (%s)" % s)
+            for x in r:
+                s2, c = self._api("GET", "/git/commits/" + x["object"]["sha"])
+                if s2 != 200: out.append((x["ref"], None)); continue
+                try: out.append((x["ref"].rsplit("/", 1)[1], json.loads(c["message"].strip())))
+                except ValueError: out.append((x["ref"].rsplit("/", 1)[1], None))
+            if len(r) < 100: break
+            page += 1
+        return out
+    def add(self, pr, name, rec):
+        if self.tree is None:
+            s, r = self._api("GET", "/git/ref/heads/live")
+            if s != 200: raise SystemExit("archive unreadable (%s)" % s)
+            s, c = self._api("GET", "/git/commits/" + r["object"]["sha"]); self.tree = c["tree"]["sha"]
+        s, c = self._api("POST", "/git/commits", {"message": json.dumps(rec, sort_keys=True), "tree": self.tree, "parents": []})
+        if s != 201: raise SystemExit("review record not written (%s)" % s)
+        s, r = self._api("POST", "/git/refs", {"ref": "%s%d/%s" % (self.NS, int(pr), name), "sha": c["sha"]})
+        if s != 201: raise SystemExit("review record refused (%s %s)" % (s, str((r or {}).get("message", ""))[:80]))
+        return self.NS + "%d/%s" % (int(pr), name)
+
+
+class FolderStore:
+    def __init__(self, path): self.path = path
+    def records(self, pr):
+        folder, out = os.path.join(self.path, str(pr)), []
+        for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            try: out.append((name, json.load(open(os.path.join(folder, name)))))
+            except (OSError, ValueError): out.append((name, None))
+        return out
+    def add(self, pr, name, rec):
+        os.makedirs(os.path.join(self.path, str(pr)), exist_ok=True)
+        path, n = os.path.join(self.path, str(pr), name + ".json"), 2
+        while os.path.exists(path): path = os.path.join(self.path, str(pr), "%s-%d.json" % (name, n)); n += 1
+        with open(path, "w") as f: json.dump(rec, f, indent=1, sort_keys=True)
+        return path
+
+
+def store_of(s): return s if hasattr(s, "records") else GitHubStore() if s == "github" else FolderStore(s)
+
+
+def refresh_only(files, branch, author):
+    """a verified automatic content refresh: the item pages job's branch, opened by GitHub Actions, generated pages only"""
+    return bool(files) and bool(REFRESH_BRANCH.match(branch or "")) and author in ("github-actions[bot]", "app/github-actions") \
+        and all(GENERATED.match(p) for p, _ in files)
 
 
 def git(d, *a):
@@ -85,27 +172,23 @@ def record(store, pr, d, base, head, kind, builder, reviewer, verdict, evidence,
     rec = {"pr": int(pr), "head": git(d, "rev-parse", head).strip(), "tree": tree(d, head), "fingerprint": fp, "files": [list(f) for f in files],
            "kind": kind, "builder": builder, "reviewer": reviewer, "reviewer_type": reviewer_type, "verdict": verdict, "evidence": evidence,
            "visitor_facing": bool(visitor), "at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-    os.makedirs(os.path.join(store, str(pr)), exist_ok=True)
-    # one file per record: two reviews of the same kind for one version never overwrite each other
-    path = os.path.join(store, str(pr), "%s-%s-%s-%s.json" % (fp[:16], kind, re.sub(r"[^a-z0-9]+", "-", who(reviewer)), rec["at"].replace(":", "")))
-    n = 2
-    while os.path.exists(path): path = re.sub(r"(-\d+)?\.json$", "-%d.json" % n, path); n += 1
-    with open(path, "w") as f: json.dump(rec, f, indent=1, sort_keys=True)
+    name = "%s-%s-%s-%s" % (fp[:16], kind, re.sub(r"[^a-z0-9]+", "-", who(reviewer)), rec["at"].replace(":", "").replace("-", ""))
+    path = store_of(store).add(pr, name, rec)   # one record per name; a folder adds -2, GitHub refuses a second create
     return path, rec
 
 
-def check(store, pr, d, base, head, visitor, ai_counts):
+def check(store, pr, d, base, head, visitor, ai_counts, branch="", author=""):
     """(ok, lines). Counts: an independent-engineering pass on this change by someone other than the builder (by an AI
     only if the owner's policy ai_counts says so), plus a person's usability test for a visitor-facing change. If main has
     moved since that review (same change, different whole version), the exact version also needs passing automated
     tests and a second look, of any kind, by someone other than the builder: what is released is the whole version."""
     fp, files = fingerprint(d, base, head)
     now = tree(d, head)
+    if refresh_only(files, branch, author):
+        return True, ["fingerprint %s over %d changed file(s), version %s; left out: an automatic page refresh (item pages job, generated pages only)" % (fp[:16], len(files), now[:10])]
     lines, found, stale = [], {}, []
-    folder = os.path.join(store, str(pr))
-    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
-        try: rec = json.load(open(os.path.join(folder, name)))
-        except (OSError, ValueError): lines.append("unreadable record: %s" % name); continue
+    for name, rec in store_of(store).records(pr):
+        if not isinstance(rec, dict): lines.append("unreadable record: %s" % name); continue
         if rec.get("pr") != int(pr): lines.append("record for another pull request: %s" % name); continue
         if rec.get("fingerprint") != fp: stale.append(rec); continue
         if rec.get("kind") not in KINDS: lines.append("record of an unknown kind: %s" % name); continue
@@ -141,6 +224,9 @@ def main():
     a.add_argument("rest", nargs="*")
     for o in ("--pr", "--repo-dir", "--base", "--head", "--kind", "--builder", "--reviewer", "--verdict", "--evidence", "--reviewer-type"): a.add_argument(o)
     a.add_argument("--ai-counts", choices=("yes", "no"), help="the owner's policy: does an AI's independent engineering review count")
+    a.add_argument("--branch", default=""); a.add_argument("--author", default="")
+    a.add_argument("--report-only", action="store_true", help="always exit 0 (the one-week trial, owner v08 section 9)")
+    a.add_argument("--json", help="also write the result to this file")
     a.add_argument("--visitor-facing", action="store_true")
     x = a.parse_args()
     if x.cmd == "fingerprint":
@@ -150,8 +236,11 @@ def main():
         path, rec = record(x.store_or_dir, x.pr, x.repo_dir, x.base, x.head, x.kind, x.builder, x.reviewer, x.verdict, x.evidence, x.visitor_facing, x.reviewer_type)
         print("recorded %s" % path); return 0
     if not x.ai_counts: raise SystemExit("check needs --ai-counts yes|no (the owner's policy; there is no default)")
-    ok, lines = check(x.store_or_dir, x.pr, x.repo_dir, x.base, x.head, x.visitor_facing, x.ai_counts == "yes")
-    print("\n".join(lines)); return 0 if ok else 1
+    ok, lines = check(x.store_or_dir, x.pr, x.repo_dir, x.base, x.head, x.visitor_facing, x.ai_counts == "yes", x.branch, x.author)
+    print("\n".join(lines))
+    if x.json:
+        with open(x.json, "w") as f: json.dump({"pr": int(x.pr), "head": git(x.repo_dir, "rev-parse", x.head).strip(), "reviewed": ok, "lines": lines}, f, indent=1)
+    return 0 if ok or x.report_only else 1
 
 
 if __name__ == "__main__":

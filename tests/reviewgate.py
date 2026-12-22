@@ -2,7 +2,7 @@
 
 Made-up repositories in a temporary folder; no network. Each case states what the gate must say.
   python3 tests/reviewgate.py"""
-import os, subprocess, sys, tempfile
+import json, os, subprocess, sys, tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 import reviewgate as rg
@@ -131,6 +131,50 @@ with tempfile.TemporaryDirectory() as t:
         if not f.startswith("forged"): os.remove(os.path.join(store, "7", f))
     good, lines = C()
     ok("a record whose fingerprint is not this version's does not count", not good, lines)
+
+    # automatic page refreshes (owner v08 section 9): only the item pages job's branch, by GitHub Actions, generated pages only
+    G = lambda files, branch="item-pages-20261222-180012", author="github-actions[bot]": rg.refresh_only([(f, "x") for f in files], branch, author)
+    ok("an item pages run that changes only generated pages is left out", G(["item/red-potion/index.html", "monster/snail/index.html", "sitemap.xml"]))
+    ok("  not when it also changes a template or generator", not G(["item/red-potion/index.html", "tools/build_items.py"]))
+    ok("  not when it changes the stylesheet", not G(["item/red-potion/index.html", "assets/site.css"]))
+    ok("  not from another branch, even with only generated pages", not G(["item/red-potion/index.html"], branch="claude/item-tweak"))
+    ok("  not when a person or thread opened it on a look-alike branch", not G(["item/red-potion/index.html"], author="maplefm"))
+    ok("  not when nothing changed", not G([]))
+    ok("  not a generated-looking path one level deeper", not G(["item/red-potion/extra/index.html"]))
+    good, lines = rg.check(store, 9, d, "main", "pr", False, True, "item-pages-20261222-180012", "github-actions[bot]")
+    ok("a refresh-looking branch whose changes are code still needs a review", not good, lines)
+
+    # the GitHub store, against a stand-in for the API: one record per name, a second create is refused, records read back
+    class FakeAPI(rg.GitHubStore):
+        def __init__(self): self.token, self.tree, self.refs, self.commits = "t", None, {}, {}
+        def _api(self, method, path, body=None):
+            if path == "/git/ref/heads/live": return 200, {"object": {"sha": "L"}}
+            if method == "GET" and path.startswith("/git/commits/"):
+                sha = path.rsplit("/", 1)[1]; return (200, {"tree": {"sha": "T"}, "message": self.commits.get(sha, "")}) if sha in self.commits or sha == "L" else (404, None)
+            if method == "POST" and path == "/git/commits":
+                sha = "c%d" % len(self.commits); self.commits[sha] = body["message"]; return 201, {"sha": sha}
+            if method == "POST" and path == "/git/refs":
+                if body["ref"] in self.refs: return 422, {"message": "Reference already exists"}
+                self.refs[body["ref"]] = body["sha"]; return 201, {}
+            if method == "GET" and path.startswith("/git/matching-refs/"):
+                pre = "refs/" + path[len("/git/matching-refs/"):].split("?")[0]
+                return 200, [{"ref": r, "object": {"sha": s}} for r, s in sorted(self.refs.items()) if r.startswith(pre)]
+            return 404, None
+    gs = FakeAPI()
+    sh(d, "reset", "-q", "--hard", head)
+    rg.record(gs, 7, d, "main", "pr", "independent-engineering", "thread 01", "thread 02", "pass", "x", False, "ai")
+    ok("records written to the archive are read back and count", rg.check(gs, 7, d, "main", "pr", False, True)[0])
+    ok("  under refs/reviews/site/7/, not on any branch", all(r.startswith("refs/reviews/site/7/") for r in gs.refs), list(gs.refs))
+    try: gs.add(7, list(gs.refs)[0].rsplit("/", 1)[1], {}); twice = True
+    except SystemExit: twice = False
+    ok("  and a record name can never be written twice", not twice)
+    ok("  another pull request's records are not read", not rg.check(gs, 70, d, "main", "pr", False, True)[0])
+
+    # report-only: the command always succeeds but says what it found
+    out = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "reviewgate.py"), "check", os.path.join(t, "empty"),
+                          "--pr", "7", "--repo-dir", d, "--base", "main", "--head", "pr", "--ai-counts", "yes", "--report-only", "--json", os.path.join(t, "r.json")], capture_output=True, text=True)
+    res = json.load(open(os.path.join(t, "r.json"))) if os.path.exists(os.path.join(t, "r.json")) else {}
+    ok("report-only never fails the job, and writes what it found", out.returncode == 0 and res.get("reviewed") is False and res.get("pr") == 7, (out.returncode, out.stderr[-300:], res))
 
 print("%d failed" % fails if fails else "all passed")
 sys.exit(1 if fails else 0)
