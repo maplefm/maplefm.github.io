@@ -289,7 +289,8 @@ def facts(name, GUIDE):
 
 
 STATN = {"ATT": "Weapon attack", "MATT": "Magic attack", "STR": "STR", "DEX": "DEX", "INT": "INT", "LUK": "LUK", "HP": "Max HP", "MP": "Max MP",
-         "WDEF": "Weapon defense", "MDEF": "Magic defense", "ACC": "Accuracy", "AVOID": "Avoidability", "SPEED": "Speed", "JUMP": "Jump"}
+         "WDEF": "Weapon defense", "MDEF": "Magic defense", "ACC": "Accuracy", "AVOID": "Avoidability", "SPEED": "Speed", "JUMP": "Jump",
+         "CRIT": "Crit rate", "CRITDMG": "Crit damage"}   # site audit SA-75: 89 pages left out the item's own crit lines
 
 
 def equip_html(row, kinds):
