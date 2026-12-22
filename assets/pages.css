@@ -189,6 +189,7 @@ html.mini .exits h2{font-size:.8125rem;text-transform:uppercase;letter-spacing:.
 .its{grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr))}
 @media (max-width:1180px){.lay-train{grid-template-columns:1fr}}
 @media (max-width:760px){.picks,.lay-brk{grid-template-columns:minmax(0,1fr)}.picks .mobs{grid-template-columns:1fr 1fr}}
+@media (max-width:400px){.picks .mobs{grid-template-columns:minmax(0,1fr)}}
 /* small phones: the exits table drops its Kind column (hidden portals keep their own tag) and never pushes the page sideways */
 @media (max-width:480px){.exits th:nth-child(2),.exits td:nth-child(2){display:none}.exits{overflow-x:auto}}
 /* small print is never under 12px, and what you tap on a phone is at least 40px tall */

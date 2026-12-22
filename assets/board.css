@@ -1029,8 +1029,8 @@ dialog h3 { color: var(--accent-ink); }
 
 /* watch star in the price list */
 .star { all: unset; cursor: pointer; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; color: var(--field); font-size: 1rem; flex: 0 0 22px; }
-.star:hover { color: var(--gold); background: var(--panel2); }
-.star[aria-pressed="true"] { color: var(--gold); }
+.star:hover { color: var(--star); background: var(--panel2); }
+.star[aria-pressed="true"] { color: var(--star); }
 .wbtn { all: unset; cursor: pointer; display: inline-flex; white-space: nowrap; gap: 6px; align-items: center; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); font-weight: 600; font-size: .86rem; }
 .wbtn em { font-style: normal; font-size: .74rem; color: var(--muted); }
 .wbtn[aria-pressed="true"] { background: var(--gold-soft); border-color: var(--gold); }
@@ -1080,7 +1080,7 @@ dialog h3 { color: var(--accent-ink); }
 /* royal theme, after the Crown: deep purple with gold */
 :root {
   /* a button's own purple, so white letters stay readable in both looks (tools/look.py has the same values) */
-  --fill: #6d3fd1; --fill-hover: #5a30b5; --on-fill: #fff; --field: #8d81a9;
+  --fill: #6d3fd1; --fill-hover: #5a30b5; --on-fill: #fff; --field: #8d81a9; --focus: #6d3fd1; --star: #a06f00;
   --up: #0f7a54; --up-soft: #e3f3ec; --down: #b93425; --down-soft: #fbe9e6;
   --bg: #f6f3fc; --glow1: rgba(124,77,230,.17); --glow2: rgba(240,190,60,.13);
   --panel: #ffffff; --panel2: #f5f1fc; --th: #f9f6fe; --line: #e8e1f4; --line2: #d7cbec;
@@ -1092,7 +1092,7 @@ dialog h3 { color: var(--accent-ink); }
   --ask: #8a5a12; --tip: #1a1230; --tip-line: #3a2c5c; --tip-ink: #eee9fb; --tip-hi: #f6c94a;
 }
 :root[data-theme="dark"] {
-  --fill: #7447d6; --fill-hover: #7d52df; --on-fill: #fff; --field: #6f6394;
+  --fill: #7447d6; --fill-hover: #7d52df; --on-fill: #fff; --field: #6f6394; --focus: #a57cff; --star: #f0c24a;
   --bg: #0d0916; --glow1: rgba(140,90,255,.19); --glow2: rgba(240,190,60,.07);
   --panel: #161025; --panel2: #1e1732; --th: #191329; --line: #2a2242; --line2: #3a2f58;
   --ink: #ece8f7; --muted: #a49bc0; --white: #1e1732;
@@ -1761,7 +1761,7 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .hero.v2 .sbtns .advbtn[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .hero.v2 .sgo { height: 42px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--fill); color: #fff; font: 800 .95rem var(--body); cursor: pointer; }
 .hero.v2 .sgo:hover { background: var(--fill-hover); }
-.hero.v2 .sgo:focus-visible, .hero.v2 .sbtns .advbtn:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+.hero.v2 .sgo:focus-visible, .hero.v2 .sbtns .advbtn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* Popular now: chips with the item's icon, wrapping, two rows */
 .hero.v2 .hrow { flex-direction: column; align-items: stretch; gap: 10px; }
 .hero.v2 .plbl { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: baseline; text-transform: none; letter-spacing: 0; gap: 12px; }

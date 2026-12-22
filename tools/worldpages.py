@@ -75,6 +75,8 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .qnone{color:var(--muted);font-weight:600}
 @media (max-width:560px){.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px 11px}.tile b{font-size:.90625rem}}
 @media (max-width:360px){.tiles{grid-template-columns:1fr}}
+@media (max-width:380px){main table.rows td,main table.rows th{padding-left:3px;padding-right:3px;font-size:.8125rem}main table.rows .gi{width:22px;height:22px;object-fit:contain}main table.rows .il{min-width:0}}
+@media (max-width:345px){main table.rows td,main table.rows th{padding-left:1px;padding-right:2px}main table.rows .gi{width:18px;height:18px;margin-right:3px}}
 .tiles.sm{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.tiles.sm .tile{padding:9px 12px;border-radius:10px}
 @media (max-width:560px){.tiles.sm{grid-template-columns:1fr 1fr}}
 .tile[hidden],.qarea[hidden]{display:none}
@@ -89,7 +91,7 @@ table.rows tr{position:relative}
 table.rows.one td:first-child{white-space:nowrap}
 table.exits .where{display:none}
 table.rows .spn{white-space:nowrap;font-weight:600;color:var(--muted,#6b6280);margin-left:3px}
-@media (max-width:560px){table.exits th:nth-child(3),table.exits td:nth-child(3){display:none}table.exits .where{display:block;font-weight:400;color:var(--muted,#6b6280);margin-top:1px}}
+@media (max-width:560px),(min-width:760px) and (max-width:1060px){table.exits th:nth-child(3),table.exits td:nth-child(3){display:none}table.exits .where{display:block;font-weight:400;color:var(--muted,#6b6280);margin-top:1px}}
 .qtag{font-size:.75rem;font-weight:700;color:var(--muted,#6b6280);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
 @media (max-width:560px){main table.rows td,main table.rows th{padding-left:5px;padding-right:5px}table.rows a.lv{font-size:0;width:8px;height:8px;padding:8px;margin:-8px -8px -8px -4px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}}
 table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:none;font-weight:700;background:none;border:0;padding:0}
