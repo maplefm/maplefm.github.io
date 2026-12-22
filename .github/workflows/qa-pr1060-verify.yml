@@ -19,8 +19,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      PR: 4b534e5c8b6095eb27388d8b0762ea294ae031f0
-      MAIN: 0db7a9db731
+      PR: 5f832cc585cabfc7d2739ea3e2447d7a027491c5
+      MAIN: a817eac82c4
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,13 +38,6 @@ jobs:
       - name: deals-list (PR)
         continue-on-error: true
         run: cd /tmp/site && ROOT=/tmp/site FIXTURE=market-a ENGINE=${{ matrix.engine }} NODE_PATH=$(npm root -g) node tests/deals-list.cjs phone,foldL,desk
-      - name: Click hangs on main too? (PR's deals-list.cjs run against main; only the "performing click action" timeouts matter)
-        continue-on-error: true
-        run: |
-          cd /tmp/site
-          ROOT=/tmp/main FIXTURE=market-a ENGINE=${{ matrix.engine }} NODE_PATH=$(npm root -g) timeout 900 node tests/deals-list.cjs phone,foldL,desk > /tmp/main-dl.txt 2>&1 || true
-          echo "main: click timeouts after 'performing click action': $(grep -o 'performing click action' /tmp/main-dl.txt | wc -l); goto timeouts: $(grep -c 'page.goto: Timeout' /tmp/main-dl.txt)"
-          grep -E "^(ok|FAIL)|passed|failed" /tmp/main-dl.txt | tail -25
       - name: phone-layout (PR)
         continue-on-error: true
         run: cd /tmp/site && ROOT=/tmp/site FIXTURE=market-a ENGINE=${{ matrix.engine }} NODE_PATH=$(npm root -g) node tests/phone-layout.cjs small,phone,phoneL,fold,foldL,tablet,desk
