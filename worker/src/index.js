@@ -19,7 +19,7 @@
 
 import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memberWorlds } from "./worlds.js";
 import { statReport, densify, itemdb } from "./statcheck.js";
-import { cleanAlert, runAlerts, reindex, ALERT_MAX, linkX } from "./alerts.js";
+import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
 import { shownName } from "./names.js";
 import { rewardRoute } from "./rewards.js";
@@ -2118,13 +2118,10 @@ async function zenithPriceRows(env) {
 // Every bot link carries its world and a ref tag by post type and world (Nov 29 2026). A deal or sale link names the
 // seller and price, so the board opens that item with that listing first and highlighted; t is when it was posted, so
 // a listing still inside the 10-minute Mega Deals hold says so instead of looking gone.
-// Dec 22 2026: a listing's stats ride along (&x=, alerts.js linkX), so a link opened after the listing is gone can still say
-// what it was and offer copies with the same stats
 export function siteLink(kind, world, o) {
   o = o || {}; const w = String(world || "Windia").toLowerCase(), e = (v, n) => encodeURIComponent(String(v == null ? "" : v).slice(0, n));
   let u = "https://maplefm.gg/";
-  const xs = linkX(o.x);
-  if (o.item) u += "?q=" + e(o.item, 64) + (o.s ? "&s=" + e(o.s, 24) : "") + (o.p ? "&p=" + Math.round(o.p) : "") + (o.sold ? "&k=sold" : "") + (o.t ? "&t=" + Math.floor(o.t) : "") + (xs ? "&x=" + xs : "") + "&";
+  if (o.item) u += "?q=" + e(o.item, 64) + (o.s ? "&s=" + e(o.s, 24) : "") + (o.p ? "&p=" + Math.round(o.p) : "") + (o.sold ? "&k=sold" : "") + (o.t ? "&t=" + Math.floor(o.t) : "") + "&";
   else u += "?";
   return u + "w=" + w + "&ref=dc-" + kind + "-" + w;
 }
@@ -3608,7 +3605,7 @@ export async function dealFeedPublic(env, opts) {
     const k = "dealfeed:" + d.key;
     if (await env.ACCOUNTS.get(k)) continue;
     // the item's name as the site shows it: "Hat HP Scroll 10%", not the game's "Hat HP Scroll: Greater" (Dec 5 2026)
-    const emb = { title: shown(d.item).slice(0, 80), color: 0xf5c542, url: siteLink("feed", "Windia", { item: d.item, s: d.s, p: d.p, t: d.t, x: d.xs }),
+    const emb = { title: shown(d.item).slice(0, 80), color: 0xf5c542, url: siteLink("feed", "Windia", { item: d.item, s: d.s, p: d.p, t: d.t }),
       description: "Listed at **" + meso(d.p) + "** " + C + (d.q > 1 ? " each ×" + d.q : "") + " · " + Math.round((d.off || 0) * 100) + "% under typical " + meso(d.typ) + " " + C + (d.flip ? "\n**+" + meso(d.flip) + "** " + C + " to flip" : "") + (d.roll ? " · " + d.roll : ""),
       fields: [{ name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }, { name: "Spotted", value: "<t:" + d.t + ":R>", inline: true }],
       footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } };
@@ -3979,7 +3976,7 @@ async function notifyWatchers(env) {
         const emb = { title: "Watchlist deal: " + shown(d.item).slice(0, 80), color: 0x2ecc71,
           description: "**" + shown(d.item).slice(0, 64) + "** listed at **" + meso(d.p) + "**" + (d.q > 1 ? " each ×" + d.q : "") + "\n**+" + meso(d.flip) + "** to flip · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) + (d.roll ? " · " + d.roll : ""),
           fields: [{ name: "Seller", value: String(d.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }],
-          url: siteLink("watch", d.world || "Windia", { item: d.item, s: d.s, p: d.p, t: d.t, x: d.xs }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
+          url: siteLink("watch", d.world || "Windia", { item: d.item, s: d.s, p: d.p, t: d.t }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
         const r = await fetch(DISCORD + "/channels/" + dm + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) });
         if (r.status === 403) break;   // DMs closed; try again another day
         await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY }); sent++;
