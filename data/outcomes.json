@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-22T03:06:47Z",
+ "checked": "2026-12-22T06:02:31Z",
  "shadow": true,
  "counts": {
   "ok": 7,
@@ -14,11 +14,11 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-22T03:01:33Z",
-   "age_h": 0.09,
+   "result_at": "2026-12-22T05:58:28Z",
+   "age_h": 0.07,
    "evidence": {
-    "rows": 1905,
-    "newest_scan_h": 0.2
+    "rows": 1906,
+    "newest_scan_h": 0.1
    },
    "intervention": false
   },
@@ -29,8 +29,8 @@
    "fresh_within_h": 1,
    "stale_after_h": 3,
    "verdict": "ok",
-   "result_at": "2026-12-22T02:15:02Z",
-   "age_h": 0.86,
+   "result_at": "2026-12-22T05:10:26Z",
+   "age_h": 0.87,
    "evidence": {
     "scanners": 1082
    },
@@ -43,15 +43,16 @@
    "fresh_within_h": 2,
    "stale_after_h": 4,
    "verdict": "degraded",
-   "result_at": "2026-12-22T02:02:59Z",
-   "age_h": 1.06,
+   "result_at": "2026-12-22T05:34:19Z",
+   "age_h": 0.47,
    "evidence": {
     "checks": 32,
     "failing": [
-     "Scanner health"
+     "Scanner health",
+     "Ledger vs backup"
     ]
    },
-   "degraded": "the watchdog ran and reports: Scanner health",
+   "degraded": "the watchdog ran and reports: Scanner health, Ledger vs backup",
    "degraded_since": null,
    "degraded_days": null,
    "intervention": false
@@ -63,12 +64,12 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-21T13:11:52Z",
-   "age_h": 13.92,
+   "result_at": "2026-12-22T05:53:55Z",
+   "age_h": 0.14,
    "evidence": {
-    "day": "2026-12-20",
-    "sales": 9941,
-    "items": 1562
+    "day": "2026-12-21",
+    "sales": 16166,
+    "items": 1580
    },
    "intervention": false
   },
@@ -80,7 +81,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-21T20:01:43Z",
-   "age_h": 7.08,
+   "age_h": 10.01,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -100,7 +101,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-21T19:29:38Z",
-   "age_h": 7.62,
+   "age_h": 10.55,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
@@ -122,7 +123,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-21T23:59:59Z",
-   "age_h": 3.11,
+   "age_h": 6.04,
    "evidence": {
     "urls": 2548,
     "newest": "2026-12-21"
@@ -136,7 +137,7 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-22T03:06:47Z",
+   "result_at": "2026-12-22T06:02:31Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
@@ -153,7 +154,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-21T09:21:33Z",
-   "age_h": 17.75,
+   "age_h": 20.68,
    "evidence": {
     "items": 8463,
     "started_by": "pump",
@@ -169,13 +170,13 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-22T03:01:13Z",
-   "age_h": 0.09,
+   "result_at": "2026-12-22T05:22:50Z",
+   "age_h": 0.66,
    "evidence": {
     "last_note": "delivered",
-    "last_note_day": "2026-12-20",
-    "last_delivered_day": "2026-12-20",
-    "waiting": 15,
+    "last_note_day": "2026-12-21",
+    "last_delivered_day": "2026-12-21",
+    "waiting": 9,
     "held": 40
    },
    "degraded": "40 changes are held for the owner and will not post by themselves",
@@ -191,7 +192,7 @@
    "stale_after_h": 240,
    "verdict": "ok",
    "result_at": "2026-12-21T06:49:58Z",
-   "age_h": 20.28,
+   "age_h": 23.21,
    "evidence": {
     "files": 3
    },
@@ -1591,6 +1592,22 @@
   },
   {
    "at": "2026-12-22T03:06:47Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "ok"
+   }
+  },
+  {
+   "at": "2026-12-22T06:02:31Z",
    "verdicts": {
     "pump:summary-public.json": "ok",
     "pump:ranks.json": "ok",
