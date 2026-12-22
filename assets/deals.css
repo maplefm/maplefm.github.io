@@ -101,7 +101,7 @@
 .dl-w1 tr td.c-p, .dl-w2 tr td.c-p { font-size: 15px; font-weight: 700; } .dls .c-p small { font-size: 13px; color: var(--muted); }
 .dl-w1 tr[data-item] { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; row-gap: 3px; grid-template-areas: "item item net" "p off ret" "where where where"; padding-left: 62px; padding-right: 40px; position: relative; }
 .dl-w1 .c-item { grid-area: item; align-self: start; } .dl-w1 .c-net { grid-area: net; align-self: start; } .dl-w1 .c-p { grid-area: p; } .dl-w1 .c-off { grid-area: off; } .dl-w1 .c-ret { grid-area: ret; }
-.dl-w1 tr[data-item] td.c-where, .dl-w1 tr[data-item] td.c-seen { grid-area: where; margin-right: -28px; } .dl-w1 { --tv: 0px; } .dl-w1 .dl-tv { --tv: 24px; } .dl-w1 .c-where { padding-right: calc(7.7em + var(--tv)) !important; } .dl-w1 .dl-maybe .c-where { padding-right: calc(9.6em + var(--tv)) !important; } .dl-w1 .dl-dead .c-where { padding-right: calc(11em + var(--tv)) !important; } .dl-nr .dl-tv .dl-st { font-size: 12px; letter-spacing: -.01em; } .dl-nr .c-seen .tv { margin-left: -7px; } .dl-w1 tr[data-item] td.c-seen { justify-self: end; }
+.dl-w1 tr[data-item] td.c-where, .dl-w1 tr[data-item] td.c-seen { grid-area: where; margin-right: -28px; } .dl-w1 { --tv: 0px; } .dl-w1 a.slink.tv::after { right: -4px; } .dl-w1 .dl-tv { --tv: 24px; } .dl-w1 .c-where { padding-right: calc(7.7em + var(--tv)) !important; } .dl-w1 .dl-maybe .c-where { padding-right: calc(9.6em + var(--tv)) !important; } .dl-w1 .dl-dead .c-where { padding-right: calc(11em + var(--tv)) !important; } .dl-nr .dl-tv .dl-st { font-size: 12px; letter-spacing: -.01em; } .dl-nr .c-seen .tv { margin-left: -7px; } .dl-w1 tr[data-item] td.c-seen { justify-self: end; }
 .dl-w1 .dl-ic { position: absolute; left: 12px; top: 9px; } .dl-w1 tr[data-item] td.c-x { position: absolute; right: 0; top: 7px; } .dl-w1 .dl-x { height: 44px; }
 .dl-w2 tr[data-item] { grid-template-columns: minmax(0, 1.05fr) minmax(104px, auto) minmax(104px, auto) minmax(0, 1fr) 40px; column-gap: 14px; row-gap: 2px; grid-template-areas: "item p net where x" "item off ret seen x"; padding-top: 7px; padding-bottom: 7px; }
 .dl-w2 .c-item { grid-area: item; } .dl-w2 .c-net { grid-area: net; } .dl-w2 .c-p { grid-area: p; } .dl-w2 .c-off { grid-area: off; } .dl-w2 .c-ret { grid-area: ret; } .dl-w2 .c-where { grid-area: where; } .dl-w2 .c-seen { grid-area: seen; } .dl-w2 .c-x { grid-area: x; } .dls .dl-ty { display: none; }
@@ -127,6 +127,6 @@
 /* fingers: 44 px to hit, whatever the control looks like */
 @media (pointer: coarse) {
   .dls .dl-all, .dls .pin, .dls .dl-x { position: relative; } .dls .dl-all::after, .dls .pin::after { content: ""; position: absolute; inset: -5px 0; } .dls td .pin::after { inset: 0 0 -9px; }   /* downwards only: upwards it took taps meant for the price */
-  .dls .dl-x::after { content: ""; position: absolute; inset: -2px -3px; }
+  .dls .dl-x::after { content: ""; position: absolute; inset: -2px 0 -2px -4px; }
 }
 @media (forced-colors: active) { .dl-st::before { forced-color-adjust: none; } .dl-up .dl-st::before { background: CanvasText; border-color: CanvasText; } .dl-recent .dl-st::before { border-color: CanvasText; } }

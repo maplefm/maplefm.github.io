@@ -147,7 +147,10 @@ async function honest(b, s) {
   ok(s, "no script errors", !p.errs.length, p.errs[0]); await c.close();
 }
 // a visitor gets nothing of the members' deals: no tab, no rows, and nothing asked of the server for them
-async function visitor(b, s) { const p = await open(b, s, { member: false }); if (s !== "desk") { await p.locator('.nb [data-nb="deals"]').tap(); await p.waitForTimeout(900); } ok(s, "signed out: no Mega Deals rows, and the Mega tab stays shut", await p.evaluate(() => document.getElementById("tab-mega").hidden && !document.querySelector("#mega-rows tr[data-item]"))); await p.context().close(); }
+async function visitor(b, s) { const p = await open(b, s, { member: false }); if (s !== "desk") { await p.locator('.nb [data-nb="deals"]').tap(); await p.waitForTimeout(900); } ok(s, "signed out: no Mega Deals rows, and the Mega tab stays shut", await p.evaluate(() => document.getElementById("tab-mega").hidden && !document.querySelector("#mega-rows tr[data-item]"))); 
+  // signed out, Best deals is the first list a visitor opens: nothing in it, an invisible tap area included, may reach past its edge, or a scroll arrow covers the sort buttons
+  await p.waitForSelector("#deal-rows tr[data-item]", { timeout: 20000 }).catch(() => {}); const w = await p.evaluate(() => [...document.querySelectorAll(".tbox")].filter((e) => e.offsetHeight && e.querySelector("#deal-rows, .dls")).map((e) => [e.scrollWidth - e.clientWidth, e.className, e.querySelectorAll("a.slink.tv").length]));
+  if (s !== "desk") ok(s, "signed out: the deals list ends at the screen's edge, with no scroll arrow over the sort buttons", w.length > 0 && w.every((x) => x[0] <= 0 && !/hs-on/.test(x[1])) && w.some((x) => x[2] > 0), w); await p.context().close(); }
 // text and marks readable in both themes, and nothing cut off when text is set larger
 async function read(b, s, light) {
   const p = await open(b, s, { light }), who = s + (light ? " light" : " dark"); await go(p, s); await p.locator("#mega-list .dl-all").click(); await p.locator("#mega-list .dl-fb").click(); await p.waitForTimeout(300);
