@@ -613,6 +613,7 @@
       else { D0[tk] = dec(D0[tk]); yield; }
     }
     var d = D0; d.L = L; d.byName = {}; d.list.forEach(function (i) { d.byName[i.item] = i; if (i.bestL && !i.bestAt) i.bestAt = j.at;   /* a board built before Dec 15 2026 carries no pick clock: its own build time stands in */ if (!i.bestL && Array.isArray(i.buy) && i.buy.length) heldPick(i, j.at); if (Array.isArray(i.rolls)) i.rolls = i.rolls.filter(function (r) { return r && r.l; }); if (i._lad && typeof i._lad === "object" && Array.isArray(i.sales)) i._lad.at = (i.buy || []).length + "|" + i.sales.length + "|snap"; }); d.snap = true; d.snapAt = j.at;
+    applyMarks(d);
     return d;
   }
   function snapDecode(j) { var g = snapDecodeGen(j), r; do { r = g.next(); } while (!r.done); return r.value; }
@@ -1170,12 +1171,12 @@
     // moment on the network) tries its icon once more instead of showing a crop from someone's screen
     function cap() {
       if (list.length) { if (!again) { again = true; k = 0; setTimeout(function () { im.src = list[0] + (list[0].indexOf("?") < 0 ? "?r=1" : ""); }, 2500); } else im.remove(); return; }
-      if (triedCap) { im.remove(); return; } triedCap = true; capturedAsync(name).then(function (src) { if (src) { im.className = "cap"; im.src = src; } else im.remove(); });
+      if (triedCap) { im.remove(); return; } triedCap = true; capturedAsync(name).then(function (src) { if (src) { im.classList.add("cap"); im.src = src; } else im.remove(); });
     }
     // Stage 5 (Dec 15 2026): a crop cut from a shop window is marked, so it can be drawn as a full tile. It is a
     // screenshot of the game's item slot (slot background, sometimes a sliver of the window's edge), not a clean
     // sprite, and it looked clipped sitting small inside the icon box. Seven new patch items had only a crop.
-    function put(src) { if (src === ICONS[name] && typeof src === "string") im.className = "cap"; im.src = src; }
+    function put(src) { if (src === ICONS[name] && typeof src === "string") im.classList.add("cap"); im.src = src; }
     im.onerror = function () { k++; if (k < list.length) put(list[k]); else cap(); };
     if (list.length) put(list[0]); else cap();
     return true;
@@ -1818,8 +1819,7 @@
         // gone only after a later visit with the item missing for over an hour: watchers re-send an unchanged listing
         // once an hour, so a visit sooner than that can't tell a listing that left from one that wasn't re-sent yet
         x.st = !x.chat && lastShop - lastItem > 65 * 6e4 ? "gone" : now - x.t < 2 * H ? "up" : "old";   // over 2 hours unseen: dimmed, may be gone
-        var gv = GONE.items[soldKey(x)]; x.sold = gv && gv[1] > x.t ? gv[0] : 0;
-        if (x.sold >= GONE.need || (MYSOLD[soldKey(x)] || 0) > x.t) x.st = "sold";
+        markOne(x);
       });
       // Where to buy, Cheapest now and deals use only shops you can walk to: an FM room on a channel a scanner actually
       // read. Trade chat, megaphones, FM Entrance boards and streams without a room still feed the prices in the
@@ -2345,8 +2345,10 @@
       if (navigator.sendBeacon) navigator.sendBeacon(u, new Blob([d], { type: "text/plain" })); else fetch(u, { method: "POST", body: d, keepalive: true, mode: "no-cors" });
     } catch (e) {}
   }
-  // Sold buttons: anyone can mark a listing in Where to buy as sold. Enough players (the Worker says how many) and it
-  // drops out of Cheapest now, deals and alerts until a scan sees it again. Your own mark hides it for you at once.
+  // Sold buttons: anyone can report a listing in Where to buy as sold. It is a report, never a sale: it adds nothing to
+  // sales, typical prices or the price history. Your own report takes the listing out of your Cheapest now at once; for
+  // everyone else it takes several players (the Worker says how many). A scan that sees the listing again after the
+  // report brings it back.
   var HOLD = 10 * 6e4, HELD = Infinity;   // when the next held-back deal goes public
   // The time a listing is shown with. Club and Mega Deals members see deals 20%+ under typical as soon as they're seen;
   // everyone else gets them 10 minutes later, and for them the listing is new when it reaches them, so its clock starts
@@ -2359,23 +2361,73 @@
   var GONE = { need: 2, items: {} }, GONE_AT = 0, MYSOLD = {};
   try { MYSOLD = JSON.parse(localStorage.getItem("fm-sold") || "{}"); } catch (e) {}
   function soldKey(x) { return (String(x.s) + "|" + x.i + "|" + x.u).toLowerCase(); }
+  // your own mark is per copy: a shop with three identical listings has three (l.oc counts them), and marking one sold
+  // leaves the other two up. The first copy keeps the plain key, so marks saved before Dec 22 2026 still count.
+  function myKey(x) { return soldKey(x) + (x.oc > 0 ? "|" + x.oc : ""); }
+  function mySold(x) { return (MYSOLD[myKey(x)] || 0) > x.t; }
+  // st is what the scans say (up, old, gone); a report on top of it makes it "sold". The scans' own word is kept in st0
+  // meanwhile, so taking the report away, or a later scan of the same listing, puts it back.
+  function markOne(x) {
+    var scan = x.st !== "sold" ? x.st : x.st0 || (Date.now() - x.t < 2 * H ? "up" : "old");
+    var gv = GONE.items[soldKey(x)]; x.sold = gv && gv[1] > x.t ? gv[0] : 0;
+    if (!x.chat && scan !== "gone" && (x.sold >= GONE.need || mySold(x))) { x.st = "sold"; x.st0 = scan; }
+    else { x.st = scan; if (x.st0) x.st0 = undefined; }
+  }
+  // The server's board is never rebuilt in the page, so reports have to be put on its listings here: when the board
+  // lands, when the list of reports changes, and when you make one. Only items a report names are touched. Before Dec 22
+  // 2026 nothing did this: a listing you marked kept "Likely still up" and stayed Cheapest now.
+  function applyMarks(d) {
+    if (!d || !d.list || d.preview) return;
+    if (!d._lc) { var lc = {}; d.list.forEach(function (i) { lc[String(i.item).toLowerCase()] = i; }); Object.defineProperty(d, "_lc", { value: lc }); }
+    var hit = {}, add = function (k) { var i = d._lc[k.split("|")[1]]; if (i) hit[i.item] = i; };
+    Object.keys(GONE.items).forEach(add); Object.keys(MYSOLD).forEach(add);
+    Object.keys(d._mk || {}).forEach(function (n) { if (d.byName[n]) hit[n] = d.byName[n]; });
+    Object.defineProperty(d, "_mk", { value: hit, configurable: true });
+    Object.keys(hit).forEach(function (n) {
+      var i = hit[n], was = "", is = ""; if (!Array.isArray(i.buy)) return;
+      i.buy.forEach(function (x) { was += x.st + ","; markOne(x); is += x.st + ","; });
+      if (was !== is) repick(i, Date.now());
+    });
+  }
+  // Cheapest now, its deal and the prices by stat, worked out again after a listing's status changed
+  function repick(i, now) {
+    var p = cheapestNow(i, now); i.bestAt = now;
+    if (p !== i.bestL) {
+      i.bestL = p; i.best = p ? p.u : 0;
+      if (!i.equip) { var solid = i.basis === "24h" || i.basis === "3d"; i.deal = solid && p && i.typ ? 1 - p.u / i.typ : -1; }
+    }
+    if (i.equip && Array.isArray(i.rd)) {   // an equip's deals are its own listings: a sold one is not a deal
+      if (!i._rd0) Object.defineProperty(i, "_rd0", { value: i.rd, configurable: true });
+      i.rd = i._rd0.filter(function (r) { return !r.l || r.l.st !== "sold"; }); i.deal = i.rd.length ? i.rd[0].off : -1;
+    }
+    i._cb = undefined; i._lad = null;
+  }
   function loadGone(force) {
     if (!force && Date.now() - GONE_AT < 60e3) return; GONE_AT = Date.now();
     fetch(ACCT + "/public/gone").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.items) return; var sig = JSON.stringify(j); if (sig === JSON.stringify(GONE)) return;
-      GONE = j; if (D) { DIRTY = true; render(); }
+      GONE = j; if (D) { applyMarks(D); DIRTY = true; render(); }
     }).catch(function () {});
+  }
+  function saveSold() {
+    var keep = {}; Object.keys(MYSOLD).forEach(function (q) { if (Date.now() - MYSOLD[q] < 2 * DAY) keep[q] = MYSOLD[q]; }); MYSOLD = keep;
+    try { localStorage.setItem("fm-sold", JSON.stringify(keep)); } catch (er) {}
   }
   function soldBtn(x, mine) {
     var b = el("button", "soldbtn" + (mine ? " on" : ""), mine ? "✓ Sold" : "Sold?"); b.type = "button";
     b.title = mine ? "You marked this sold. It comes back if a scan sees it again." : "Went to buy it and it's gone? Mark it sold. Once " + GONE.need + " players do, it drops off the list until a scan sees it again.";
     b.setAttribute("aria-label", mine ? "You marked this listing sold" : "Mark " + x.s + "'s listing as sold");
     b.addEventListener("click", function (e) {
-      e.stopPropagation(); if (mine) return;
-      var k = soldKey(x); MYSOLD[k] = Date.now();
-      try { var keep = {}; Object.keys(MYSOLD).forEach(function (q) { if (Date.now() - MYSOLD[q] < 2 * DAY) keep[q] = MYSOLD[q]; }); MYSOLD = keep; localStorage.setItem("fm-sold", JSON.stringify(keep)); } catch (er) {}
-      b.disabled = true; b.textContent = "✓ Sold";
-      fetch(ACCT + "/gone", { method: "POST", body: JSON.stringify({ k: k }) }).then(function (r) { return r.json(); }).catch(function () { return null; }).then(function () { loadGone(true); DIRTY = true; render(); });
+      e.stopPropagation(); if (mine || b.disabled) return;
+      b.disabled = true; b.setAttribute("aria-busy", "true");
+      // sold only once the server has taken the report: a failed one leaves the listing as it was, and the button works again
+      var stop = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (stop) stop.abort(); }, 12000);
+      fetch(ACCT + "/gone", { method: "POST", body: JSON.stringify({ k: soldKey(x) }), signal: stop ? stop.signal : undefined }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return !!(j && j.ok); }, function () { return false; }).then(function (ok) {
+        clearTimeout(to);
+        if (!ok) { b.disabled = false; b.removeAttribute("aria-busy"); b.title = "That didn't go through. Try again."; b.setAttribute("aria-label", "Not marked: that didn't go through. Try again, " + x.s + "'s listing"); return; }
+        MYSOLD[myKey(x)] = Math.max(Date.now(), x.t + 1);   // a computer whose clock runs behind the scans still counts
+        saveSold(); applyMarks(D); loadGone(true); DIRTY = true; render();
+      });
     });
     return b;
   }
@@ -2690,7 +2742,16 @@
 
   // ---------- positions and watchlist
   function loadLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
-  function saveLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (window.syncTouch) syncTouch(k); }
+  // A browser with no room left (or none allowed) can't keep a change: it used to show as saved and be gone after a
+  // refresh (Dec 22 2026). For the lists a player types in, the page now says so.
+  var NOROOM = {}, NOROOM_SAY = "This browser has no room to save this. It will be gone when you close the page.";
+  function noRoom() { return Object.keys(NOROOM).length > 0; }
+  function saveLS(k, v) {
+    var was = noRoom();
+    try { localStorage.setItem(k, JSON.stringify(v)); delete NOROOM[k]; } catch (e) { if (/^fm-(trades|sell|sell-hide|watch)$/.test(k)) NOROOM[k] = 1; }
+    if (noRoom() !== was && window.syncRoom) window.syncRoom();
+    if (window.syncTouch) syncTouch(k);
+  }
   var POS = loadLS("fm-pos", []), WATCH = loadLS("fm-watch", {}), WSEEN = loadLS("fm-watch-seen", {});
   (function () { var x = document.querySelector("#eqnote .eqx"); if (x) x.addEventListener("click", function () { saveLS("fm-eqnote", 1); $("eqnote").hidden = true; }); })();
   // ---------- My positions: a trade journal. Every buy and sell is logged; each sale is matched to the oldest copies
@@ -2714,11 +2775,13 @@
     return { hold: hold, closed: closed, fee: fee };
   }
   // the board's own name for what was typed: exact, the shown scroll name ("Gloves Attack Scroll 60%"), or the best search hit
-  function posItem(n) {
+  // saved: a name already in the journal is that item or nothing. An item this world has no price for used to take the
+  // name and price of the nearest search hit ("Flaming" showed as Flaming Feather, 230K).
+  function posItem(n, saved) {
     if (!D || !n) return null; var lo = String(n).toLowerCase();
     if (D.byName[n]) return D.byName[n];
     var hit = D.list.filter(function (i) { return i.item.toLowerCase() === lo || String(showName(i.item)).toLowerCase() === lo; })[0];
-    if (hit) return hit;
+    if (hit || saved) return hit || null;
     var keepQ = QROLL; try { var s = searchItems(n, 1)[0]; QROLL = keepQ; if (s && s.score >= 600 && D.byName[s.n]) return D.byName[s.n]; } catch (e) { QROLL = keepQ; }
     return null;
   }
@@ -2732,7 +2795,7 @@
     var lg = ledger(), days = +($("pf-period").value || 0), since = days ? (days === 1 ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : Date.now() - days * DAY) : 0;
     var tb = $("pos-rows"); tb.textContent = ""; var unreal = 0, inv = 0, worth = 0;
     lg.hold.sort(function (a, b) { return b.cost - a.cost; }).forEach(function (h) {
-      var i = posItem(h.i), tr = el("tr"); tr.dataset.item = i ? i.item : h.i;
+      var i = posItem(h.i, true), tr = el("tr"); tr.dataset.item = i ? i.item : h.i;
       var now = i && i.typ ? i.typ : 0, pl = now ? (now * (1 - lg.fee) - h.paid) * h.q : 0;
       if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, h.i));
       tr.appendChild(el("td", null, fmt(h.q)));
@@ -2754,7 +2817,7 @@
     inP.forEach(function (t) {
       var tr = el("tr"), c = byTr[t.id];
       tr.appendChild(el("td", "pwhen", new Date(t.t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + new Date(t.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
-      var i = posItem(t.i); if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, t.i));
+      var i = posItem(t.i, true); if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, t.i));
       tr.appendChild(el("td", null, "")).appendChild(el("span", "pside-tag " + t.side, t.side === "buy" ? "Bought" : "Sold"));
       tr.appendChild(el("td", null, fmt(t.q)));
       var pc = el("td"); pc.appendChild(money(t.p)); tr.appendChild(pc);
@@ -2944,10 +3007,12 @@
     rows.sort(function (a, b) { return b.at - a.at; });
     rows.forEach(function (s) {
       var i = D.byName[s.i], tr = el("tr"); tr.dataset.item = s.i; if (SELL_NEW && s.i === SELL_NEW && !s.g) tr.className = "justadded";
-      if (i && i.cat === "Stars" && s.q >= 10) s.q = 1;     // a star count typed in means one set
       var rmc = el("td", "c"), rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Remove " + s.i); rm.title = "Remove";
       rmc.appendChild(rm); tr.appendChild(rmc);
       if (!i) { tr.appendChild(el("td", null, s.i)); tr.appendChild(el("td", null, s.q)); var td = el("td", "why", "Not seen in the market yet, so no price to suggest."); td.colSpan = 5; tr.appendChild(td); }
+      // the saved copy of the board that shows while the prices load has no listings to advise from. It was asked anyway:
+      // the script stopped, and whoever came back to this page with items saved never got past the loading screen.
+      else if (D.preview) { tr.appendChild(nameCell(i)); tr.appendChild(el("td", null, fmt(s.q))); var lt = el("td", "why", "Loading the latest prices…"); lt.colSpan = 5; tr.appendChild(lt); }
       else {
         var a = advice(i), vp = vendor(i.item), fast = Math.max(nice(i.typ * (1 - FASTPCT / 100)), vp);
         var nc = nameCell(i);
@@ -2960,7 +3025,7 @@
       }
       rm.addEventListener("click", function (e) { e.stopPropagation(); if (s.g) { HIDE[gameKey(s.g)] = Math.max(s.g.t || 0, Math.floor(Date.now() / 1000)); saveLS("fm-sell-hide", HIDE); } else { SELL.splice(s.k, 1); saveSell(); } render(); }); 
       tb.appendChild(tr);
-      if (i) {
+      if (i && !D.preview) {
         var ad = advice(i), why = ad.why;
         why += "; sell fast at " + FASTPCT + "% under typical " + M(i.typ) + (ad.low && ad.low < i.typ * (1 - FASTPCT / 100) ? " (someone is listed cheaper, at " + M(ad.low) + ")" : "");
         why += "; patient price " + M(ad.patient) + (ad.bid ? "; a buyer offered " + M(ad.bid) + " in chat" : "");
@@ -2976,10 +3041,10 @@
       }
     });
     $("sell-empty").hidden = rows.length > 0;
-    rich($("count"), rows.length ? rows.length + " items, about " + M(total) + " at sell fast prices" : "");
+    rich($("count"), rows.length && !D.preview ? rows.length + " items, about " + M(total) + " at sell fast prices" : "");
     $("sell-clear").disabled = !rows.length;
     if (SELL_NEW) { SELL_NEW = null; var ja = tb.querySelector("tr.justadded"); if (ja && ja.getBoundingClientRect().top < 0) ja.scrollIntoView({ block: "center", behavior: "smooth" }); }
-    $("sell-help").textContent = "From the game: pick your watcher, then hover each inventory item for a second. They show up within minutes." + (junk ? " " + junk + (junk === 1 ? " hovered item" : " hovered items") + " didn't read cleanly; hover again." : "");
+    $("sell-help").textContent = noRoom() ? NOROOM_SAY : "From the game: pick your watcher, then hover each inventory item for a second. They show up within minutes." + (junk ? " " + junk + (junk === 1 ? " hovered item" : " hovered items") + " didn't read cleanly; hover again." : "");
   }
   var SELL_NEW = null;
   function addSell(name, q) {
@@ -3016,13 +3081,14 @@
     var each = d.p, s = String(d.s || "").toLowerCase();
     var hits = (i.buy || []).filter(function (x) { return String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - each) < 1; });
     if (hits.length) {
-      if (hits.some(function (x) { return x.st === "sold"; })) return ["Sold", "mg-sold"];
+      if (hits.some(function (x) { return x.st === "sold" && x.sold >= GONE.need; })) return ["Sold", "mg-sold"];
       if (hits.every(function (x) { return x.st === "gone"; })) return ["Gone", "mg-gone"];
       // still listed: up if a scanner saw it in the last hour, else when it was last seen (never before the post itself)
       var last = Math.max(d.t * 1000, Math.max.apply(null, hits.map(function (x) { return x.t || 0; })));
       return Date.now() - last < 36e5 ? ["Still up", "mg-up"] : ["Last seen " + ago(last), "mg-gone"];
     }
-    var sold = (i.sales || []).some(function (x) { return String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - each) < 1; });
+    // a sale from before the deal was posted is another copy's
+    var sold = (i.sales || []).some(function (x) { return (x.t || 0) > d.t * 1000 - 6e5 && String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - each) < 1; });
     return sold ? ["Sold", "mg-sold"] : ["Not seen since", "mg-gone"];
   }
   function renderMega(fromLoad) {
@@ -3036,7 +3102,7 @@
       var tr = el("tr"); tr.tabIndex = 0; tr.dataset.item = d.item;
       // the roll in the board's words ("1 of 5 slots used, 0 passed" reads as "slots used, no gain", like the posts)
       var rl = String(d.roll || "").replace(/\b\d+ of \d+ slots used, 0 passed\b/g, "slots used, no gain").replace(/^clean, base stats$/, "clean");
-      var it = el("td", "it"), ic = iconImg(d.item); if (ic) { ic.className = "mg-ic"; it.appendChild(ic); }
+      var it = el("td", "it"), ic = iconImg(d.item); if (ic) { ic.classList.add("mg-ic"); it.appendChild(ic); }
       var nm = el("span", "mg-nm"); nm.appendChild(el("b", null, showName(d.item) + ((d.q || 1) > 1 ? " ×" + fmt(d.q) : ""))); if (rl) nm.appendChild(el("small", "mg-roll", " " + rl)); it.appendChild(nm); tr.appendChild(it);
       tr.appendChild(el("td", "n", MF(d.p) + ((d.q || 1) > 1 ? " ea" : "")));
       tr.appendChild(el("td", "n up", "+" + M(d.flip)));
@@ -3945,7 +4011,7 @@
   function buyList(i, S) {
     var seenS = {};
     // one listing per shop, and it is that shop's cheapest: sorted here so that holds whatever order the list is in
-    return (i.buy || []).slice().sort(function (a, b) { return a.u - b.u || b.t - a.t; }).filter(function (x) { if (S && !S.set.has(x)) return false; if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold" && !((MYSOLD[soldKey(x)] || 0) > x.t)) return false; if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
+    return (i.buy || []).slice().sort(function (a, b) { return a.u - b.u || b.t - a.t; }).filter(function (x) { if (S && !S.set.has(x)) return false; if (x.st === "gone" || (x.st === "sold" && x.sold >= GONE.need)) return false; if (x.st === "sold") return mySold(x); if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
   }
   function saleList(i, S) {
     var sOnce = {};
@@ -3957,7 +4023,7 @@
     (i.buy || []).concat(i.sales || []).forEach(function (l) { var q = l.q || 1; if (l.n > 1 || l.b) return; (by[q] || (by[q] = { q: q, all: [] })).all.push(l); });
     var sizes = Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (q) {
       var g = by[q], set = { set: new Set(g.all) };
-      g.asks = buyList(i, set).filter(function (l) { return !l.chat; }); g.sold = saleList(i, set); return g;
+      g.asks = buyList(i, set).filter(function (l) { return !l.chat && l.st !== "sold"; }); g.sold = saleList(i, set); return g;
     }).filter(function (g) { return g.asks.length + g.sold.length >= 2; });
     if (sizes.length < 2 || !sizes.some(function (g) { return g.q > 1; })) return null;
     sizes.forEach(function (g) { g.id = "q|" + g.q; g.label = g.q === 1 ? "One at a time" : "Stack of " + fmt(g.q); });
@@ -5374,7 +5440,9 @@
   // one row: Price, Stock, Shop (seller, shop title, roll tags), Where (the map pin), Seen, and Sold? on listings
   function listRow(i, x, mode, LD) {
     var buy = mode === "buy";
-    var li = el("div", "li" + (buy && (x.st === "gone" || x.st === "sold") ? " gone" : buy && x.st === "old" ? " stale" : ""));
+    // a listing only you reported keeps the look the scans give it: how it should look is the owner's design choice (Dec 22 2026)
+    var st = x.st === "sold" && x.sold < GONE.need ? x.st0 : x.st;
+    var li = el("div", "li" + (buy && (st === "gone" || st === "sold") ? " gone" : buy && st === "old" ? " stale" : ""));
     // a small stack (crates in 11s) sells whole: its price leads, with the price each under it (owner, Nov 30 2026)
     var whole = !(x.n > 1) && x.q > 1 && x.q < 50;
     var p = el("div", "p"); p.appendChild(money(whole ? x.p : x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
@@ -5392,11 +5460,11 @@
     if (x.stream) { var tv = streamLink(x); tv.textContent = "📺"; tv.classList.add("tv"); tv.title = "Seen on " + x.who + "'s stream. " + tv.title; tv.setAttribute("aria-label", tv.title); sn.appendChild(document.createTextNode(" ")); sn.appendChild(tv); }
     li.appendChild(sn);
     if (buy) {
-      var act = el("div", "lact"), mine = (MYSOLD[soldKey(x)] || 0) > x.t;
+      var act = el("div", "lact"), mine = mySold(x);
       if (x.st !== "gone" && !x.chat) act.appendChild(soldBtn(x, mine));
       li.appendChild(act);
-      var sttx = x.st === "sold" ? (mine && x.sold < GONE.need ? "You marked this sold" : "Marked sold by " + x.sold + (x.sold === 1 ? " player" : " players")) : x.st === "gone" ? "Not seen on the shop's later visit" : (x.st === "up" ? "Likely still up" : "") + (x.sold ? (x.st === "up" ? " · " : "") + x.sold + " said sold" : "");
-      if (sttx) shop.appendChild(el("span", "stt " + (x.st === "sold" ? "gone" : x.st), sttx));
+      var sttx = st === "sold" ? "Marked sold by " + x.sold + (x.sold === 1 ? " player" : " players") : st === "gone" ? "Not seen on the shop's later visit" : (st === "up" ? "Likely still up" : "") + (x.sold ? (st === "up" ? " · " : "") + x.sold + " said sold" : "");
+      if (sttx) shop.appendChild(el("span", "stt " + (st === "sold" ? "gone" : st), sttx));
     }
     if (x.spot) shop.appendChild(el("span", "stt gone", "Spot holder"));
     tipAttach(li, x, i.item);   // hover (or tap) for the item as the game shows it
@@ -5625,7 +5693,8 @@
     var sales = saleList(i, SSEL);
     var soldView = state.list === "sales";
     var wt = el("div", "wtb"), tabs = el("div", "ltabs"); tabs.setAttribute("role", "tablist");
-    [["buy", "Where to buy", buyRows.length], ["sales", "Recent sales", sales.length]].forEach(function (t) {
+    var upN = buyRows.filter(function (x) { return x.st !== "sold"; }).length;   // the count is of listings you can still buy
+    [["buy", "Where to buy", upN], ["sales", "Recent sales", sales.length]].forEach(function (t) {
       var on = (t[0] === "sales") === soldView, b = el("button", "ltab" + (on ? " on" : "")); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", on);
       b.appendChild(el("b", null, t[1])); b.appendChild(el("small", null, t[2] ? fmt(t[2]) : "none"));
       b.addEventListener("click", function () { if (on) return; state.list = t[0]; renderItem(); });
@@ -5638,7 +5707,7 @@
     ip.appendChild(listHead("buy"));
     var ls = el("div", "list lbuy");
     if (soldView) { ip.lastChild.hidden = true; ls.hidden = true; }
-    var cheapest = buyRows.filter(function (x) { return !x.chat; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
+    var cheapest = buyRows.filter(function (x) { return !x.chat && x.st !== "sold"; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
     // the highlighted row is the one the headline shows, when it is in the list (Stage 5); an equip priced clean keeps its own
     if (!cleanTyp(i) && cheap && buyRows.indexOf(cheap) >= 0) cheapest = cheap;
     buyRows.slice(0, 40).forEach(function (x) { var r0 = listRow(i, x, "buy", LD); if (x === cheapest) r0.classList.add("cheap"); linkMark(i, x, r0, false); ls.appendChild(r0); });
@@ -5960,18 +6029,181 @@
   // Signed in, the board's own settings (watchlist, positions, filters, theme, club key...) are kept with the
   // account, so a cleared browser or another PC gets them back. Nothing is sent when you are not signed in.
   var ACCT = "https://api.maplefm.gg", ME_ACCT = null, syncTimer = null;
-  var SYNC_KEYS = ["fm-watch", "fm-watch-th", "fm-watch-seen", "fm-pos", "fm-trades", "fm-fee", "fm-pf-period", "fm-sell", "fm-sell-hide", "fm-min-profit", "fm-night", "fm-activity", "fm-fast-pct", "fm-sound", "fm-me", "fm-sell-src", "fm-buy-sort", "fm-tiers-seen", "fm-club", "fm-fb-tuck", "fm-ranks-open", "fm-gatherer", "fm-upd-hide", "fm-digest"];
+  var SYNC_KEYS = ["fm-watch", "fm-watch-th", "fm-watch-seen", "fm-pos", "fm-trades", "fm-fee", "fm-pf-period", "fm-sell", "fm-sell-hide", "fm-sold", "fm-min-profit", "fm-night", "fm-activity", "fm-fast-pct", "fm-sound", "fm-me", "fm-sell-src", "fm-buy-sort", "fm-tiers-seen", "fm-club", "fm-fb-tuck", "fm-ranks-open", "fm-gatherer", "fm-upd-hide", "fm-digest"];
   function syncBlob() { var o = {}; SYNC_KEYS.forEach(function (k) { try { var v = localStorage.getItem(k); if (v != null) o[k] = v; } catch (e) {} }); return o; }
-  function syncPush() {
-    if (!ME_ACCT) return;
-    fetch(ACCT + "/me/settings", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: syncBlob() }) })
-      .then(function (r) { return r.json(); }).then(function (r) { if (r.updated) saveLSRaw("fm-sync-at", String(r.updated)); }).catch(function () {});
+  // The trade journal is merged, never replaced (Dec 22 2026). The account used to keep whichever device saved last, so
+  // a trade logged on a phone was gone for good once a PC left open saved its own older list. fm-trades-base holds the
+  // trade ids both sides had at the last save: a trade in it that one side no longer has was deleted there, a trade not
+  // in it is new. Without it, see firstMeet.
+  var DIRTY_KEYS = {};
+  function tradesOf(v) { try { var a = JSON.parse(v || "null"); return Array.isArray(a) ? a : null; } catch (e) { return null; } }
+  function mergeTrades(theirs, mine, base) {
+    if (!theirs) return mine;
+    var was = {}, has = {}, there = {}; (base || []).forEach(function (id) { was[id] = 1; }); theirs.forEach(function (t) { there[t.id] = 1; }); mine.forEach(function (t) { has[t.id] = 1; });
+    return mine.filter(function (t) { return there[t.id] || !was[t.id]; }).concat(theirs.filter(function (t) { return !has[t.id] && !was[t.id]; }));
   }
+  function setTrades(list) {
+    if (JSON.stringify(list) === JSON.stringify(TRADES)) return false;
+    TRADES = list; saveLSRaw("fm-trades", JSON.stringify(TRADES)); syncPOS(); if (state.tab === "pos" && D) render(); return true;
+  }
+  // The other settings merge the same way, against the copy both sides last had (fm-sync-base): what changed only there
+  // is taken, what changed only here is kept. The watch list, the sell list and its hidden rows merge entry by entry, so
+  // an entry changed on one device and removed on the other stays: nothing a player entered is lost to a tie.
+  function readJ(v) { try { return JSON.parse(v || "null"); } catch (e) { return null; } }
+  function mergeMap(th, me, was) {
+    var o = {}, J = JSON.stringify; Object.keys(Object.assign({}, th, me)).forEach(function (n) {
+      var a = th[n], b = me[n], w = was[n], v = J(b) === J(w) ? a : J(a) === J(w) || a == null ? b : b == null ? a : b;
+      if (v != null) o[n] = v;
+    }); return o;
+  }
+  // what a merge leaves out is kept in this browser, for this account: fm-sync-left, a list of { k, mine, theirs, at }.
+  // It is only ever added to. False when there is no room, and then nothing may be left out.
+  function setAside(l) {
+    if (!l.length) return true; var was = readJ(localStorage.getItem("fm-sync-left")) || [], at = Date.now();
+    try { localStorage.setItem("fm-sync-left", JSON.stringify(was.concat(l.map(function (x) { return { k: x.k, mine: x.mine, theirs: x.theirs || null, at: at }; })))); return true; } catch (e) { return false; }
+  }
+  function mergeSell(th, me, was) {
+    var by = function (l) { var o = {}; (l || []).forEach(function (s) { o[s.i] = s; }); return o; }, a = by(th), b = by(me), w = by(was), m = mergeMap(a, b, w);
+    // copies added or taken off on two devices add up. Not when both hold the same number (one change, made twice), and
+    // not when it would leave none or neither had it before: then the account's number stays, or the later one, and the
+    // other is set aside
+    var no = [], L = Object.keys(m).map(function (n) {
+      var x = a[n], y = b[n], z = w[n], o = Object.assign({}, m[n]); if (!x || !y || x.q === y.q) return o;
+      var sum = z ? x.q + y.q - z.q : 0, mine = !z && (y.t || 0) > (x.t || 0); if (sum > 0) { o.q = sum; return o; }
+      no.push({ k: "fm-sell", mine: y, theirs: x }); return Object.assign({}, mine ? y : x);
+    });
+    setAside(no); return L.sort(function (x, y) { return (x.t || 0) - (y.t || 0); });
+  }
+  // A save can arrive and its answer be lost. What was last sent is remembered (as a short sum of each setting), so when
+  // the account turns out to hold exactly that, it counts as seen, and nothing is added a second time.
+  function sumOf(v) { var a = 5381, b = 52711; v = String(v); for (var i = 0; i < v.length; i++) { var c = v.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; } return v.length + "." + (a >>> 0).toString(36) + "." + (b >>> 0).toString(36); }
+  function sending(o) { var t = {}; Object.keys(o).forEach(function (k) { t[k] = sumOf(o[k]); }); saveLSRaw("fm-sync-try", JSON.stringify(t)); }
+  // listings marked sold: per listing the later mark or undo wins (an undo is a negative time), two days are kept
+  function mergeSold(th, me) {
+    var o = {}, now = Date.now(), at = function (v) { v = Math.abs(Number(v) || 0); return v < 1e11 ? v * 1000 : v; };
+    Object.keys(Object.assign({}, th, me)).forEach(function (n) { var v = at(me[n]) >= at(th[n]) ? me[n] : th[n]; if (now - at(v) < 1728e5) o[n] = v; }); return o;
+  }
+  // the lists this page holds open follow what is saved, or its next save would bring the old ones back: after the
+  // account's copy comes in, when another tab saves, and when a page left in the background is shown again
+  function followLists(k) {
+    if (NOROOM[k]) return;   // what is on the page is newer than what this browser could keep
+    var v = localStorage.getItem(k), L = readJ(v), old;
+    if (k === "fm-trades") { if (!Array.isArray(L) || v === JSON.stringify(TRADES)) return; TRADES = L; POS = loadLS("fm-pos", []); }
+    else if (k === "fm-sell") { if (!Array.isArray(L) || v === JSON.stringify(SELL)) return; SELL.length = 0; L.forEach(function (x) { SELL.push(x); }); }
+    else if (k === "fm-watch" || k === "fm-sell-hide") { old = k === "fm-watch" ? WATCH : HIDE; if (!L || v === JSON.stringify(old)) return; Object.keys(old).forEach(function (n) { delete old[n]; }); Object.assign(old, L); }
+    else return;
+    if (D && (k === "fm-trades" ? state.tab === "pos" : k === "fm-watch" ? state.tab === "watch" : state.tab === "sell")) render();
+  }
+  function followAll() { ["fm-trades", "fm-sell", "fm-watch", "fm-sell-hide"].forEach(followLists); }
+  window.addEventListener("storage", function (e) { if (e.key) followLists(e.key); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) followAll(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) followAll(); });
+  // Someone else signed in on this browser: the lists here belong to the last account. They are cleared for the new one
+  // and never saved to it; what that account hadn't received yet is set aside here until it signs in again.
+  function otherAccount(id) {
+    var was = localStorage.getItem("fm-sync-who"), M = ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try", "fm-sync-left"];
+    if (!was || was === id) { saveLSRaw("fm-sync-who", id); return false; }
+    var mine = syncBlob(), base = readJ(localStorage.getItem("fm-sync-base")) || {}, ids = JSON.stringify((tradesOf(mine["fm-trades"]) || []).map(function (t) { return t.id; }));
+    if (ids !== (localStorage.getItem("fm-trades-base") || "[]") || Object.keys(mine).some(function (k) { return k !== "fm-trades" && k !== "fm-pos" && mine[k] !== base[k]; }) || localStorage.getItem("fm-sync-left")) {
+      M.forEach(function (k) { var v = localStorage.getItem(k); if (v != null) mine[k] = v; });
+      try { localStorage.setItem("fm-aside-" + was, JSON.stringify(mine)); } catch (e) { return null; }   // no room to set it aside: nothing is cleared, and nothing is sent
+    }
+    SYNC_KEYS.concat(M).forEach(function (k) { localStorage.removeItem(k); });
+    var back = readJ(localStorage.getItem("fm-aside-" + id)); if (back) { Object.keys(back).forEach(function (k) { saveLSRaw(k, back[k]); }); localStorage.removeItem("fm-aside-" + id); }
+    saveLSRaw("fm-sync-who", id); return true;
+  }
+  // A browser that last saved with an older page has no record of what both sides held, only when that was (fm-sync-at,
+  // set after a save or load that worked). What it lists from before then was in the account at that time. If the account
+  // has dropped it since, it stays dropped, and where both list an item the later change counts, never the larger number.
+  // The account may also have lost it to the old last-one-wins saves, so what is left out here is not thrown away: it
+  // stays in this browser as fm-sync-left. With no room for that nothing is left out.
+  function firstMeet(acc, at) {
+    var out = {}, no = [], old = function (x) { return at && (x.t || 0) <= at; }, th = tradesOf(acc["fm-trades"]), there = {};
+    if (th) { th.forEach(function (t) { there[t.id] = 1; }); out.gone = TRADES.filter(function (t) { return !there[t.id] && old(t); }); out.gone.forEach(function (t) { no.push({ k: "fm-trades", mine: t }); }); }
+    ["fm-sell", "fm-watch"].forEach(function (k) {
+      var a = readJ(acc[k]), b = readJ(localStorage.getItem(k)), arr = k === "fm-sell", o = {}; if (!a || !b) return;
+      var by = function (l) { if (!arr) return l; var m = {}; l.forEach(function (x) { m[x.i] = x; }); return m; }, bare = function (x) { return JSON.stringify(Object.assign({}, x, { t: 0 })); }; a = by(a); b = by(b);
+      var name = function (n, x) { return x && !arr ? Object.assign({ i: n }, x) : x; };
+      Object.keys(Object.assign({}, a, b)).forEach(function (n) {
+        var x = a[n], y = b[n], mine = y && (x ? (y.t || 0) > (x.t || 0) : !old(y));
+        if (mine || x) o[n] = mine ? y : x;
+        if (y && (x ? bare(x) !== bare(y) : !mine)) no.push({ k: k, mine: name(n, y), theirs: name(n, x) });
+      });
+      out[k] = JSON.stringify(arr ? Object.keys(o).map(function (n) { return o[n]; }).sort(function (x, y) { return (x.t || 0) - (y.t || 0); }) : o);
+    });
+    return setAside(no) ? out : {};
+  }
+  // brings in what the account holds that this browser has not seen; true when something here changed. An answer older
+  // than the last save is a late copy and is left alone.
+  function takeNewer(s) {
+    if (!s.settings || !Object.keys(s.settings).length || Number(s.updated || 0) < Number(localStorage.getItem("fm-sync-at") || 0)) return false;
+    var ch = false, was = readJ(localStorage.getItem("fm-sync-base")), th = tradesOf(s.settings["fm-trades"]), base = tradesOf(localStorage.getItem("fm-trades-base")), sent = readJ(localStorage.getItem("fm-sync-try")) || {};
+    var arrived = function (k) { return sent[k] && sent[k] === sumOf(s.settings[k]); };
+    // (the account's time is in whole seconds, an entry's in thousandths. A trade logged in the seconds before that save
+    // may be another device's, so it isn't taken for one deleted here)
+    var at = Number(localStorage.getItem("fm-sync-at") || 0), ms = at && at < 1e11 ? at * 1000 + 999 : at, first = {};
+    if (!was && at && Number(s.updated) === at) { was = s.settings; base = th && th.filter(function (t) { return (t.t || 0) < ms - 5000; }); }   // the account is as this browser left it
+    else if (!was) { first = firstMeet(s.settings, ms); if (first.gone) base = first.gone; }
+    if (th && arrived("fm-trades")) base = th;
+    base = base && base.map(function (t) { return t && t.id || t; });
+    if (th && setTrades(mergeTrades(th, TRADES, base))) ch = true;
+    Object.keys(s.settings).forEach(function (k) {
+      if (k === "fm-trades" || k === "fm-pos" || SYNC_KEYS.indexOf(k) < 0) return;
+      var here = localStorage.getItem(k), v = s.settings[k], old = arrived(k) ? v : was ? was[k] : null, list = /^fm-(watch|sell|sell-hide|sold)$/.test(k), touched = was || arrived(k) ? here != null && here !== old : list && here != null || DIRTY_KEYS[k];
+      if (first[k]) v = first[k];
+      if (here === v) return;
+      if (touched && !first[k]) {
+        var a = readJ(v), b = readJ(here), c = readJ(old);
+        if (k === "fm-sell" && Array.isArray(a) && Array.isArray(b)) v = JSON.stringify(mergeSell(a, b, c));
+        else if (k === "fm-sold" && a && b) v = JSON.stringify(mergeSold(a, b));
+        else if (list && a && b) v = JSON.stringify(c ? mergeMap(a, b, c) : Object.assign({}, b, a));
+        else return;
+        if (v === here) return;
+      }
+      saveLSRaw(k, v); ch = true;
+      followLists(k);
+    });
+    syncedBase(s.settings, s.updated);
+    return ch;
+  }
+  // what both sides are known to hold: after a save, and after the account's copy was brought in
+  function syncedBase(o, at) {
+    var b = {}; Object.keys(o).forEach(function (k) { if (k !== "fm-trades" && k !== "fm-pos") b[k] = o[k]; });
+    saveLSRaw("fm-sync-at", String(at)); saveLSRaw("fm-sync-base", JSON.stringify(b)); saveLSRaw("fm-trades-base", JSON.stringify((tradesOf(o["fm-trades"]) || []).map(function (t) { return t.id; })));
+  }
+  // Saving says which copy it started from (base). If another device saved in between, the server sends that newer copy
+  // back instead of losing it, and the changes here go on top of it. Until a save is confirmed the account menu says so.
+  var SYNC_OFF = false, SYNC_BAD = "", syncWait = 0, syncBusy = false, syncAgain = false;
+  function syncState(bad) { if (bad === SYNC_BAD) return; SYNC_BAD = bad; acctMenu(); }
+  function syncPush() {
+    if (!ME_ACCT || SYNC_OFF) return; if (syncBusy) { syncAgain = true; return; }
+    syncBusy = true; clearTimeout(syncTimer);
+    var post = function (s, left) {
+      takeNewer(s);
+      var sent = DIRTY_KEYS, blob = syncBlob(); DIRTY_KEYS = {}; sending(blob);
+      var back = function () { Object.keys(sent).forEach(function (k) { DIRTY_KEYS[k] = 1; }); };
+      return fetch(ACCT + "/me/settings", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: blob, base: Number(s.updated || 0) }) })
+        .then(function (r) { return r.json().then(function (j) {
+          if (r.ok && j.updated) { syncedBase(blob, j.updated); return; }
+          back(); sent = {};
+          if (r.status === 409 && left) return post(j, left - 1);
+          var e = new Error(j.error || "not saved"); e.big = r.status === 413; throw e;
+        }); }).catch(function (e) { back(); throw e; });
+    };
+    fetch(ACCT + "/me/settings", { credentials: "include" }).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); })
+      .then(function (s) { if (!s.signedIn) throw new Error("signed out"); return post(s, 4); })
+      .then(function () { syncWait = 0; syncState(""); }, function (e) {
+        syncState(e.big ? "too much to save, new changes are only in this browser" : "last change not saved to your account yet");
+        if (!e.big) { syncWait = Math.min(600, (syncWait || 10) * 2); syncTimer = setTimeout(syncPush, syncWait * 1000); }
+      }).then(function () { syncBusy = false; if (syncAgain) { syncAgain = false; syncPush(); } });
+  }
+  window.addEventListener("online", function () { if (SYNC_BAD) syncPush(); });
   function saveLSRaw(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  window.syncTouch = function (k) { if (!ME_ACCT || SYNC_KEYS.indexOf(k) < 0) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 2500); };
+  window.syncTouch = function (k) { if (SYNC_KEYS.indexOf(k) < 0) return; DIRTY_KEYS[k] = 1; if (!ME_ACCT) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 2500); };
+  window.syncRoom = function () { acctMenu(); };
   function acctMenu() {
     var b = $("m-acct"); if (!b) return;
-    b.textContent = ME_ACCT ? "Signed in as " + ME_ACCT.name + (ME_ACCT.club ? " · club member" : "") + " · settings saved" : "Sign in with Discord to keep your settings";
+    b.textContent = ME_ACCT ? "Signed in as " + ME_ACCT.name + (ME_ACCT.club ? " · club member" : "") + " · " + (noRoom() ? "last change not saved, this browser has no room" : SYNC_BAD || "settings saved") : "Sign in with Discord to keep your settings";
     var sp = $("signpill"); if (!sp) return;
     // the owner's Admin button: only when the server's /me says admin (it never does for anyone else), and the admin
     // page it opens loads its list from an owner-only route, so the button alone gives nothing away
@@ -5989,15 +6221,16 @@
   function acctLoad() {
     fetch(ACCT + "/me", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (m) {
       if (!m.signedIn) { ME_ACCT = null; acctMenu(); return; }
-      ME_ACCT = m.account; acctMenu(); try { digestBtn(); } catch (e) {}
+      var sw = otherAccount(String(m.account.id)); if (sw) { location.reload(); return; }
+      ME_ACCT = m.account; if (sw === null) { SYNC_OFF = true; SYNC_BAD = "not saving, this browser is full"; } acctMenu(); try { digestBtn(); } catch (e) {}
       if (ME_ACCT.club && !DEALS_ON) setClub(true);   // the Club role in the Discord unlocks club features, no key needed
       if ((ME_ACCT.watchers || []).length) { try { localStorage.setItem("fm-gatherer", "1"); } catch (e) {} }   // a linked watcher makes you a gatherer on every PC
+      if (SYNC_OFF) return;
       return fetch(ACCT + "/me/settings", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (s) {
         var mine = Number(localStorage.getItem("fm-sync-at") || 0), theirs = Number(s.updated || 0);
         if (theirs > mine && s.settings && Object.keys(s.settings).length) {
-          var changed = false;
-          Object.keys(s.settings).forEach(function (k) { if (SYNC_KEYS.indexOf(k) >= 0 && localStorage.getItem(k) !== s.settings[k]) { saveLSRaw(k, s.settings[k]); changed = true; } });
-          saveLSRaw("fm-sync-at", String(theirs));
+          var changed = takeNewer(s), now = syncBlob(), extra = Object.keys(now).some(function (k) { return k !== "fm-pos" && now[k] !== s.settings[k]; });
+          if (extra) syncPush();
           if (changed && !sessionStorage.getItem("fm-synced")) { sessionStorage.setItem("fm-synced", "1"); location.reload(); }
         } else if (Object.keys(syncBlob()).length) syncPush();
       });
@@ -6432,6 +6665,7 @@
     var n = $("pos-item").value.trim(), i = n && posItem(n), h = $("pf-hint"), bits = [];
     if (i && i.typ) bits.push("Typical " + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most sales " + short(i.lo) + " to " + M(i.hi) + ")" : ""));
     if (PSIDE === "sell" && i) { var held = ledger().hold.filter(function (x) { return x.i === i.item; })[0]; bits.push(held ? "You hold " + held.q + " at " + M(Math.round(held.paid)) + " each" : "Not logged as bought, so this sale won't count toward profit"); }
+    if (noRoom()) bits = [NOROOM_SAY];
     rich(h, bits.join(" · "));
   }
   $("pf-buy").addEventListener("click", function () { pform("buy"); });
@@ -6443,7 +6677,7 @@
     if (!(p > 0)) { $("pos-paid").focus(); return; }
     var hit = posItem(n); if (hit) n = hit.item;
     TRADES.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), i: n, side: PSIDE, q: q, p: p, t: Date.now() }); saveTrades();
-    $("pos-item").value = ""; $("pos-qty").value = 1; $("pos-paid").value = ""; $("pf-hint").textContent = ""; render();
+    $("pos-item").value = ""; $("pos-qty").value = 1; $("pos-paid").value = ""; pfHint(); render();
   });
   $("pos-paid").addEventListener("keydown", function (e) { if (e.key === "Enter") $("pos-add").click(); });
   $("pf-period").value = String(loadLS("fm-pf-period", 0));
@@ -7656,7 +7890,7 @@
         var k = freshKey(r.s, name, u, set ? 1 : qty);
         // already on the board: the same seller, item, price and bundle seen in the last day is the same listing, now seen again
         var same = null; (i.buy || i.asks).some(function (x) { if (!x.chat && freshKey(x.s, x.i, x.u, x.q) === k && Math.abs(x.t - t) < DAY) { same = x; return true; } return false; });
-        if (same) { if (t > same.t) { same.t = t; if (same.st !== "sold") same.st = "up"; touched.push(i); } return; }   // seen in the shop again: still up
+        if (same) { if (t > same.t) { same.t = t; same.st = "up"; markOne(same); touched.push(i); } return; }   // seen in the shop again: still up, also after a report older than this scan
         if (FRESH_KEYS[k]) return;
         var room = fixRoom(r.r) || "";
         var l = { i: name, raw: r.i, tl: cn.tl, s: r.s, p: r.p, q: set ? 1 : qty, u: u, n: set ? qty : 0, so: false, b: false, r: room, c: r.c || 0, t: t, tx: !!r.t, chat: false, ns: false,
