@@ -1,0 +1,24 @@
+name: Outside monitor setup
+# By hand only. setup: makes the outside checks and their e-mail times. test: a real alarm and a real all-clear on a test
+# check, never on a real one. status: what the monitor says now. tools/heartbeat_setup.py explains each.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        type: choice
+        options: [setup, test, status]
+        default: status
+permissions:
+  contents: read
+concurrency: monitor-setup
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outside monitor
+        env:
+          HC_API_KEY: ${{ secrets.HC_API_KEY }}
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
+        run: python3 tools/heartbeat_setup.py "${{ inputs.what }}"
