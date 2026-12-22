@@ -108,7 +108,7 @@ for path, f in pages.items():
                     if nm and nm not in MAPS: badhash["map:" + nm].append(path)
             elif target == "/map.html" and h.startswith("map="):
                 if h[4:] not in MAPS: badhash["map:" + h[4:]].append(path)
-            elif target == path and not re.search(r"[=&]", h) and h not in p.ids and h not in ("top", "", "positions", "new"):   # #positions and #new are read by the page's script
+            elif target == path and not re.search(r"[=&]", h) and h not in p.ids and h not in ("top", "", "positions", "items", "new"):   # #positions and #new are read by the page's script
                 badhash["anchor:" + path + "#" + h].append(path)
         if t and t in pages and t != path:
             graph[path].add(t); out += 1

@@ -34,6 +34,14 @@ if all(os.path.exists(f) for f in _b1):
     _bp = os.path.join(A, "board.js"); _bs = open(_bp, encoding="utf-8").read()
     _bs2 = re.sub(r'var B1V = "[^"]*"', 'var B1V = "' + _m.hexdigest()[:8] + '"', _bs, count=1)
     if _bs2 != _bs: open(_bp, "w", encoding="utf-8").write(_bs2)
+# My Items loads on demand: its page and its style, one hash, stamped as MIV
+_mi = [os.path.join(A, f) for f in ("my-items.js", "my-items.css") if os.path.exists(os.path.join(A, f))]
+if _mi:
+    _m = hashlib.md5()
+    for f in _mi: _m.update(open(f, "rb").read())
+    _bp = os.path.join(A, "board.js"); _bs = open(_bp, encoding="utf-8").read()
+    _bs2 = re.sub(r'var MIV = "[^"]*"', 'var MIV = "' + _m.hexdigest()[:8] + '"', _bs, count=1)
+    if _bs2 != _bs: open(_bp, "w", encoding="utf-8").write(_bs2)
 for src, dst, loader in (("board.js", "board.min.js", "js"), ("board.css", "board.min.css", "css")):
     s, d = os.path.join(A, src), os.path.join(A, dst)
     try:

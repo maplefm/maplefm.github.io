@@ -94,7 +94,7 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); };
           return r < 3 ? r.toFixed(1) : "";
         });
         ok(!chipC, `${tag} picked category count readable ${chipC}`);
-        for (const t of ["tab-sell", "tab-pos", "tab-deals", "tab-prices"]) {
+        for (const t of ["tab-items", "tab-deals", "tab-prices"]) {   // Sell my items and My positions are My Items now (tests/my-items.cjs)
           await p.evaluate((id) => document.getElementById(id).click(), t); await p.waitForTimeout(300);
           ok(await p.evaluate((id) => document.getElementById(id).getAttribute("aria-selected") === "true" || document.getElementById(id).classList.contains("on") || document.getElementById(id).getAttribute("aria-pressed") === "true", t), `${tag} board tab ${t} switches`);
         }
@@ -130,9 +130,9 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); };
           JSON.stringify(window.fmQA.statsFix("Work Gloves", { ATT: 5, WDEF: 6, SLOTS: 2 })), JSON.stringify(window.fmQA.statsFix("Korean Fan", { ATT: 58, ATT_b: 55, LUK: 70, SLOTS: 7 }))]);
         ok(sf[0] === "null" && sf[1] === '{"ATT":5,"WDEF":6,"SLOTS":2}' && sf[2] === '{"ATT":58,"ATT_b":55,"SLOTS":7}', `${tag} impossible stats are thrown out, real ones kept ${sf.join(" ")}`);
         // searching from another tab lands back on the board
-        await p.evaluate(() => document.getElementById("tab-pos").click()); await p.waitForTimeout(300);
+        await p.evaluate(() => document.getElementById("tab-deals").click()); await p.waitForTimeout(300);
         await p.fill("#q", "pan lid"); await p.waitForTimeout(500); await p.keyboard.press("Enter"); await p.waitForTimeout(900);
-        ok(await p.evaluate(() => document.getElementById("tab-prices").getAttribute("aria-selected") === "true"), `${tag} search from My positions switches to the board`);
+        ok(await p.evaluate(() => document.getElementById("tab-prices").getAttribute("aria-selected") === "true"), `${tag} search from Best deals switches to the board`);
       }
       if (pg === "/market.html") {
         // Dec 1 2026: the menu's one box searches items, quests, maps and monsters; Enter opens the first result's page

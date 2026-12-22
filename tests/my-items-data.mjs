@@ -25,7 +25,7 @@ async function ctx(init) {
   return c;
 }
 async function open(c, hash) {
-  const p = await c.newPage(); await p.goto("https://maplefm.gg/" + hash, { waitUntil: "load" }); await ready(p); return p;
+  const p = await c.newPage(); await p.goto("https://maplefm.gg/?items=old" + hash, { waitUntil: "load" }); await ready(p); return p;
 }
 const ready = (p) => p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 50, null, { timeout: 60000 }).then(() => p.waitForTimeout(800));
 // contexts first: the rig moves this process's clock (tests/signedin/rig.mjs)

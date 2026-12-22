@@ -48,7 +48,7 @@ async function browser(rig, st) {
   return c;
 }
 const ready = (p) => p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 50, null, { timeout: 60000 }).then(() => p.waitForTimeout(700));
-const open = async (c) => { const p = await c.newPage(); await p.goto("https://maplefm.gg/#positions", { waitUntil: "load" }); await ready(p); await p.waitForTimeout(1200); await ready(p); return p; };
+const open = async (c) => { const p = await c.newPage(); await p.goto("https://maplefm.gg/?items=old#positions", { waitUntil: "load" }); await ready(p); await p.waitForTimeout(1200); await ready(p); return p; };
 const again = async (p) => { await p.evaluate(() => history.replaceState(null, "", "#positions")); await p.reload(); await ready(p); await wait(PUSH); await ready(p); };
 // does something and has the page save it at once instead of after its usual 2.5 seconds
 const quick = async (p, act) => { await p.evaluate(() => { window.__fast = 1; }); const done = p.waitForResponse((r) => /me\/settings/.test(r.url()) && r.request().method() === "POST" && r.status() === 200, { timeout: 15000 }); await act(); await done; await wait(60); await p.evaluate(() => { window.__fast = 0; }); };
@@ -125,7 +125,7 @@ const CASES = {
       if (f === "price") l.forEach((t) => { if (t.i === n) t.p = arg; }); else l = l.filter((t) => t.i !== n || ((g["fm-trades"] = g["fm-trades"] || {})[t.id] = Math.floor(Date.now() / 864e5), false));
       const v = JSON.stringify(l); by["fm-trades"] = [sum(v)]; localStorage.setItem("fm-gone", JSON.stringify(g)); localStorage.setItem("fm-lists-by", JSON.stringify(by)); localStorage.setItem("fm-trades", v);
     }, [f, n, arg]); await x.close(); })();
-    const shut = async () => { await p.goto("https://maplefm.gg/empty"); await q.goto("https://maplefm.gg/empty"); }, back = async (x) => { await x.goto("https://maplefm.gg/#positions"); await ready(x); await wait(PUSH); await ready(x); };
+    const shut = async () => { await p.goto("https://maplefm.gg/empty"); await q.goto("https://maplefm.gg/empty"); }, back = async (x) => { await x.goto("https://maplefm.gg/?items=old#positions"); await ready(x); await wait(PUSH); await ready(x); };
     await shut(); await change(c1, "price", A, 2e6); await back(p); await back(q); ok("changed on one device: the change reaches the other", (await here(q)).trades === B + "," + A + " @2000000" && !(await left(q)).length, [await here(q), await left(q)]);
     await shut(); await change(c1, "price", A, 3e6); await change(c2, "price", A, 4e6); await back(p); await back(q); await again(p);
     ok("changed on both: the first to save stays everywhere, the other's is set aside with both values", (await acct(rig)).trades === B + "," + A + " @3000000" && (await here(p)).trades === (await acct(rig)).trades && (await here(q)).trades === (await acct(rig)).trades && (await left(q)).join() === A + " 1 @4000000 / " + A + " 1 @3000000", [await acct(rig), await here(q), await left(q)]);
