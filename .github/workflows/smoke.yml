@@ -401,6 +401,23 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/cheapest-now-shared.cjs
+      # Dec 22 2026: reporting a listing sold confirmed before the server answered and left it "Likely still up"; a shop
+      # window crop drew at 76 px over the next Mega Deals row. New, so report only (owner's H10/M14 rule)
+      - name: "Report only: Sold on a shop listing does what it says (phone and desktop)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/sold-report.cjs phone & P=$!
+          node tests/sold-report.cjs desktop; D=$?
+          wait $P && exit $D
+      - name: "Report only: item pictures keep their size and place (four screen sizes), and every icon file meets the standard"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/item-images.cjs; I=$?
+          python3 tools/iconcheck.py && exit $I
       - name: The pack replays the same every time, and a page read it cannot answer fails
         run: node tests/fixture-selftest.cjs
       - name: Fixture serves the site's own data/ files (equipment registry) from the checkout
