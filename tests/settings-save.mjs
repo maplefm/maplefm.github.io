@@ -86,7 +86,9 @@ if (on("page") || on("race") || on("two") || on("one") || on("old")) {
   ok("F. the first person signs in again: their trades are back, with the one that had not been saved, now saved", await until(async () => (await names(p1)) === "Pan Lid,Steel Slain,Work Gloves" && (await acct()) === "Pan Lid,Steel Slain,Work Gloves"), [await names(p1), await acct()]);
   // a journal this browser could never save, and a newer copy from a phone
   await p1.evaluate((l) => { ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try"].forEach((k) => localStorage.removeItem(k)); localStorage.setItem("fm-trades", JSON.stringify(l)); }, many(300)); await p1.reload(); await ready(p1); await p1.waitForTimeout(1500);
-  ok("G. 300 trades that had never been saved are kept when the account holds others: all of both", (await names(p1)).split(",").length === 303, (await names(p1)).split(",").length);
+  // a slow runner answered after the fixed wait (market job on ea48aded5: 300, the account's 3 not in yet): wait for the end state, in both places
+  // (the page reloads itself once when the account's copy arrives, and can't be read in that moment)
+  ok("G. 300 trades that had never been saved are kept when the account holds others: all of both, in the browser and the account", await until(async () => (await names(p1).catch(() => "")).split(",").length === 303 && (await acct()).split(",").length === 303), [(await names(p1)).split(",").length, (await acct()).split(",").length]);
   }
   if (on("old")) {
   // H. a browser that last saved with the page before this change: it knows when that was (fm-sync-at), not what
