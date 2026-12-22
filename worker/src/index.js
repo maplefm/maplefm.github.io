@@ -3654,6 +3654,8 @@ export async function zenithOutbox(env, opts) {
   const feed = feedId || old;
   if (!feed) return { skipped: "no Zenith channel" };
   const t = opts.now || now(); let n = 0;
+  // true: done with it. false: stop here (rate limited, or the channel itself refuses). null: Discord won't take this one
+  // post (400), so the ones after it go on (Dec 22 2026: one such post held up all the others for 3 hours)
   const one = async (k, ch, title, embeds) => {
     if (await env.ACCOUNTS.get(k)) return true;
     // one shared record for the fast and 5-minute paths: a claim in D1 (one copy, unlike KV, so two Workers can't
@@ -3670,7 +3672,7 @@ export async function zenithOutbox(env, opts) {
     // no clear answer (Discord failing part way, or none at all): it may have arrived, so it is never sent twice, and
     // "0" keeps it from counting as sent
     if (!r || !r.status || r.status >= 500) { await env.ACCOUNTS.put(k, "0", { expirationTtl: 2 * DAY }); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return true; }
-    if (!r.ok) { if (claimed) await zUnclaim(env, k); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return false; }
+    if (!r.ok) { if (claimed) await zUnclaim(env, k); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return r.status === 400 ? null : false; }
     await env.ACCOUNTS.put(k, String(opts.now || now()), { expirationTtl: 2 * DAY }); n++; return true;
   };
   for (const e of box.slice().sort((a, b) => a.t - b.t)) {
@@ -3679,12 +3681,14 @@ export async function zenithOutbox(env, opts) {
     const deal = e.kind === "mega_deals";
     // a deal goes to Zenith's mega-deals forum at once (Mega Deals members), and to market-feed 30 minutes later
     // not after the listing's 12 minutes (until): it is about to be public, and a late post would only disappoint
-    if (deal && megaId && !(e.until && t > e.until) && !(await one("zout:m:" + e.id, megaId + "|forum", e.thread || "Zenith deal", (e.embeds || []).map((m) => Object.assign({}, m, { title: "Mega deal" }))))) break;
+    const m = deal && megaId && !(e.until && t > e.until) ? await one("zout:m:" + e.id, megaId + "|forum", e.thread || "Zenith deal", (e.embeds || []).map((m) => Object.assign({}, m, { title: "Mega deal" }))) : true;
+    if (m === false) break;
+    if (m === null) continue;
     if (deal && (opts.megaOnly || t - e.t < 30 * 60)) continue;
     if (opts.megaOnly) continue;
     const embeds = (e.embeds || []).map((m) => deal ? Object.assign({}, m, { title: "Zenith deal", url: m.url ? String(m.url).replace("ref=dc-mega-", "ref=dc-feed-") : m.url, footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } })
       : m);   // sales and the daily wrap keep their own titles (surprise kind, "Zenith daily wrap")
-    if (!(await one(feedId ? "zout:f:" + e.id : "zout:" + e.id, feed, e.thread || "Zenith", embeds))) break;
+    if ((await one(feedId ? "zout:f:" + e.id : "zout:" + e.id, feed, e.thread || "Zenith", embeds)) === false) break;
   }
   return { posted: n };
 }
