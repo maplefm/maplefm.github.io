@@ -108,6 +108,24 @@ def private_archive(read=0, path="/tmp/private_archive.json", now=None, hours=6)
     except Exception: return False, "the check of the private archive did not run", read
 
 
+def world_listings(world, pumping, path="/tmp/private_archive.json", now=None, hours=2):
+    """Is this world still getting listings? "Fresh prices" can't tell: Windia alone keeps it green. On Dec 22 2026 Zenith
+    stopped at 5:58 AM Eastern and nothing said so. 2 hours: from Nov 28 to Dec 22 that would have told 9 stops in Windia and
+    10 in Zenith, each of 4 hours or more, and no ordinary quiet spell. The time is the scan report's own, made every half hour.
+    pumping: prices are being built. When they are not, "Fresh prices" is the alarm and an old report here is not a second one."""
+    now = now or NOW
+    try:
+        r = json.load(open(path)); s = r["scans"]
+        if now - r["at"] > 3600: return False, "the check of the scan feeds did not run"
+        if s is None: return True, "not read this time"          # for how long is watched by "Private archive"
+        if now - s["at"] > 3 * 3600: return (True, "not known while prices are stopped") if not pumping else (False, "the scan report is missing or over 3 hours old")
+        if world not in s["min"]: return False, "the stored scans could not be read"
+        m = s["min"][world]
+        if m is None or m >= hours * 60: return False, "no new %s listings for %s. Check that the scanners are on and signed in to %s" % (world, "over a week" if m is None else "%d hours" % (m / 60), world)
+        return True, "newest listing was %d min old at the last report" % m
+    except Exception: return False, "the check of the scan feeds did not run"
+
+
 checks, repairs = [], []
 
 
@@ -429,6 +447,8 @@ try: _read = json.load(open(OUT)).get("archive_read")
 except Exception: _read = 0
 _ok, _detail, archive_read = private_archive(_read)
 check("Private archive", _ok, _detail)
+# 4c4. Each world's listings by itself (Dec 22 2026)
+for _w in ("Windia", "Zenith"): check(_w + " listings", *world_listings(_w, fresh))
 
 # 4d. QA outcome watch (Cycle 8, tools/qawatch.py), REPORT ONLY: report-only steps that failed inside a green run, and
 # QA schedules that stopped starting. Kept under "qa", never in "failing", so it sends no DM and repairs nothing.

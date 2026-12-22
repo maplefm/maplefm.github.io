@@ -1,5 +1,5 @@
 """tools/archivewatch.py and the watchdog's "Private archive" check, with made-up GitHub answers and a made-up token. No network."""
-import contextlib, io, json, os, re, sys, tempfile, time, urllib.error, urllib.request
+import base64, contextlib, io, json, os, re, sys, tempfile, time, urllib.error, urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); sys.path.insert(0, os.path.join(ROOT, "tools"))
 import archivewatch as A
 fails = 0
@@ -75,6 +75,28 @@ put(at=NOW - 60, ok=True, detail="x", missed=[]); ok("watchdog: a fresh good ans
 put(at=NOW - 60, ok=False, detail="y", missed=[]); ok("watchdog: a bad answer is red with its words", w(p) == (False, "y"))
 put(at=NOW - 4000, ok=True, detail="x", missed=[]); ok("watchdog: an hour-old answer is red", w(p)[0] is False)
 ok("watchdog: the check is made on every run", 'private_archive(_read)\ncheck("Private archive", _ok, _detail)' in src and '"archive_read": int(archive_read)' in src)
+
+# each world's listings by itself. Dec 22 2026: Zenith stopped at 5:58 AM Eastern, Windia went on, and nothing said so
+rep = lambda st=200, at=NOW - 600, **w: (lambda path: (st, {"content": base64.b64encode(json.dumps({"at": at, "sellers": "made-up name", "worlds": {k: {"partner_last_min": v, "ours_last_min": 5, "note": "made-up name"} for k, v in w.items()}}).encode()).decode()}, None))
+m = []; s = A.silence(rep(Windia=3, Zenith=148), m)
+ok("scan report: only a time and one number per world are passed on", s == {"at": int(NOW - 600), "min": {"Windia": 3, "Zenith": 148}} and not m, s)
+ok("scan report: GitHub not answering is missed, not a fault", A.silence(rep(st=0), m) is None and m == ["scan report"])
+ok("scan report: missing or unreadable is said", A.silence(rep(st=404, at="x"), []) == A.silence(lambda p: (200, {"content": "%%%"}, None), []) == {"at": 0, "min": {}})
+exec(re.search(r"def world_listings\(.*?(?=\n\n\n)", src, re.S).group(0), ns); L = lambda world, pumping=True: ns["world_listings"](world, pumping, p)
+def day22(z, wi=3, at=600): put(at=NOW - 60, ok=True, detail="x", missed=[], scans={"at": NOW - at, "min": {"Windia": wi, "Zenith": z}})
+day22(58); ok("Dec 22, one hour in: no alarm yet", L("Zenith")[0] and L("Windia")[0])
+day22(118); ok("Dec 22, just under two hours: no alarm yet", L("Zenith")[0])
+day22(148); ok("Dec 22, over two hours: Zenith is red, Windia is not", L("Zenith")[0] is False and L("Windia")[0] is True, L("Zenith")[1])
+day22(2, wi=200); ok("and the other way round", L("Windia")[0] is False and L("Zenith")[0] is True)
+day22(None); ok("nothing for a week: red", L("Zenith")[0] is False, L("Zenith")[1])
+day22(5, at=4 * 3600); ok("an old report is red while prices are built, and no second alarm when they aren't", L("Zenith")[0] is False and L("Zenith", False)[0] is True)
+put(at=NOW - 60, ok=True, detail="x", missed=[], scans={"at": NOW - 60, "min": {"Windia": 3}}); ok("a world missing from the report: red", L("Zenith")[0] is False)
+put(at=NOW - 60, ok=True, detail="x", missed=["scan report"], scans=None); ok("GitHub busy once: not a fault", L("Zenith")[0] is True)
+put(at=NOW - 4000, ok=True, detail="x", missed=[], scans={"at": NOW - 60, "min": {"Zenith": 3}}); ok("an hour-old answer, or none: red", L("Zenith")[0] is False and ns["world_listings"]("Zenith", True, "/none")[0] is False)
+ok("watchdog: both worlds are checked on every run, each under its own name", 'for _w in ("Windia", "Zenith"): check(_w + " listings", *world_listings(_w, fresh))' in src)
+late = re.search(r"const LATER = new Set\(\[(.*?)\]", open(os.path.join(ROOT, "worker", "src", "index.js"), encoding="utf-8").read()).group(1)
+ok("the server sends these to the owner at once, not with the morning report", "listings" not in late and "scanner health" in late)
+
 yml = open(os.path.join(ROOT, ".github", "workflows", "watchdog.yml"), encoding="utf-8").read()
 ok("the archive token reaches exactly one step of the watchdog, and not the browser or repair steps",
    yml.count("secrets.ARCHIVE_TOKEN") == 1 and "archivewatch.py /tmp/private_archive.json" in yml.split("secrets.ARCHIVE_TOKEN")[1].split("- name:")[0])
