@@ -16,10 +16,12 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   function fmt(n) {
     if (n == null || isNaN(n)) return "—";
+    // a number that would round up to 1000 of a unit is said in the next one: 999,999 is 1M, never 1000K (the board's
+    // short() does the same)
     var a = Math.abs(n), s;
-    if (a >= 1e9) s = (n / 1e9).toFixed(a >= 1e10 ? 1 : 2).replace(/\.?0+$/, "") + "B";
-    else if (a >= 1e6) s = (n / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace(/\.?0+$/, "") + "M";
-    else if (a >= 1e3) s = (n / 1e3).toFixed(a >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "K";
+    if (a >= 999.5e6) s = (n / 1e9).toFixed(a >= 9.995e9 ? 1 : 2).replace(/\.?0+$/, "") + "B";
+    else if (a >= 999.5e3) s = (n / 1e6).toFixed(a >= 9.995e6 ? 1 : 2).replace(/\.?0+$/, "") + "M";
+    else if (a >= 1e3) s = (n / 1e3).toFixed(a >= 99.95e3 ? 0 : 1).replace(/\.0$/, "") + "K";
     else s = String(Math.round(n));
     return s;
   }
@@ -475,5 +477,6 @@
     listings: function () { return ST ? listings(ST.m, ST.s, rows(ST.m, ST.s)).ls.map(function (c) { return { u: c.u, t: c.t, v: c.read.value, cls: c.read.cls, left: c.left, ch: c.ch, room: c.room, sec: Object.keys(c.sec).reduce(function (o, k) { o[k] = c.sec[k].value; return o; }, {}) }; }) : null; },
     warm: function () { return load(); },   // the board fetches the reference data while idle, so the first card opens at once
     parsePrice: parsePrice,
+    fmt: fmt,   // for tests: 999,999 must read 1M, never 1000K
   };
 })();

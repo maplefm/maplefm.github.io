@@ -77,6 +77,10 @@ const cells = (p) => p.$$eval("#ip .eqb1 [data-row] .b2-stat > .b2-v:first-of-ty
   await p.waitForTimeout(1500);
   const pic = await p.evaluate(() => { const im = document.querySelector("#ip .eqb1 .b2-hd img"); return !im ? "none" : im.complete && !im.naturalWidth ? "broken" : "ok"; });
   ok("desktop: the header picture is drawn or left out, never an empty box", pic !== "broken", pic);
+  // Dec 22 2026: 999,999 read "1000K" on the card (Steel Slain 39 ATT's lowest ask): a price that rounds up to 1000 of a
+  // unit is said in the next unit, the way the board's short() does
+  const F = await p.evaluate(() => [999999, 999500, 99999, 9995000, 999999999, 999499, 2700000].map((v) => window.FMEQB.fmt(v)));
+  ok("prices never read 1000K or 1000M", F.join() === "1M,1M,100K,10M,1B,999K,2.7M", F.join());
   ok("desktop: no page errors", p.errs.length === 0, p.errs.join(" | ").slice(0, 200));
   await p.context().close();
   // ---- the card before B1: on ?equip=cur, and whenever B1 can't load
