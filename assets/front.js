@@ -25,10 +25,10 @@
     var L = F.rows(); if (!L || !DL) return null;
     return L.filter(function (r) {
       if (!(r.st === "up" || r.st === "recent") || !r.c || !r.r || !r.s || r.s === "name not read") return false;
-      r.gain = (r.typ * .95 - r.p) * r.q; if (!(r.gain > 0)) return false;
+      r.gain = DL._.est(r).net; if (!(r.gain > 0)) return false;   // no estimate on the Deals page: not one of the best here either
       if (r.eq) { r.say = DL._.stats(r); if (!r.say || !r.say.length || (r.k && r.say[0].t.indexOf(DL._.SN[r.k] + " ") !== 0)) return false; }   // the stat its price rests on has to be one we can show
       return true;
-    }).sort(function (a, b) { return b.gain - a.gain; });
+    }).sort(function (a, b) { return b.gain - a.gain || b.t - a.t; });
   }
   function under(r) { return Math.round((1 - r.p / r.typ) * 100) + "% under"; }
   function said(r) { return r.say ? r.say.map(function (x) { return x.t.replace(/ /g, NB); }).join(", ") : ""; }
@@ -154,9 +154,12 @@
     if (D() && D().list && D().list.length) { q.dispatchEvent(new Event("focus")); return; }
     e.preventDefault(); e.stopImmediatePropagation(); clearInterval(want); want = setInterval(function () { if (!D() || !D().list || !D().list.length) return; clearInterval(want); q.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); }, 60);
   }, true);
-  // Back from an item found by its name returns to the whole list; from a row of results, to those results
-  var found = false; sugg.addEventListener("click", function () { found = true; }, true); rows.addEventListener("click", function () { found = false; }, true); q.addEventListener("keydown", function (e) { if (e.key === "Enter") found = true; }, true);
-  addEventListener("popstate", function () { if (!found || /item=/.test(location.hash)) return; found = false; if (q.value) { q.value = ""; q.dispatchEvent(new Event("input", { bubbles: true })); if (matchMedia("(pointer: coarse)").matches) q.blur(); } });
+
+  // the one tip per visit (earning, the watchlist, Discord): at the foot of the best deals on a computer, under the prices on
+  // a phone. It used to float over the prices
+  var tip = null; function tipPlace() { if (tip) { (PHONE.matches ? document.querySelector(".main > section.window") : $("fdeals")).appendChild(tip); drawDeals(true); } }
+  window.FMTIP = function (c) { tip = c; tipPlace(); c.addEventListener("click", function () { setTimeout(function () { if (!c.isConnected) { tip = null; drawDeals(true); } }, 0); }); };
+  PHONE.addEventListener("change", tipPlace);
 
   // ---------- keeping up: the deals follow the data and the world, a moment after they change
   var last = null, lw = "", asked = false;
@@ -167,5 +170,17 @@
   function old() { var o = $("oldline"), t = +$("livepill").dataset.last || 0, d = D(), late = t && d && d.list.length && Date.now() - t > 18e5; if (o.hidden !== !late) { o.hidden = !late; drawDeals(true); } if (late) o.textContent = "Prices may be out of date. Last scan " + ago(t) + "."; }
   drawDeals(); setInterval(tick, 100); setInterval(function () { if (!document.hidden) { drawDeals(); old(); } }, 30000); setTimeout(old, 4000); addEventListener("resize", function () { words(); drawDeals(); }); words();
   // no prices after ten seconds: say so, and offer the one thing that helps
-  setTimeout(function () { var e = $("empty"); if (firstRows.children.length || !e) return; document.body.classList.add("noprices"); new MutationObserver(function (m, o) { if (firstRows.children.length) { o.disconnect(); document.body.classList.remove("noprices"); } }).observe(firstRows, { childList: true }); e.hidden = false; e.textContent = ""; e.appendChild(el("strong", null, "Prices aren't loading right now")); e.appendChild(document.createTextNode("Your connection or our price server may be down. This page keeps trying. ")); e.appendChild(btn("cta", "Try again", function () { location.reload(); })); }, 10000);
+  setTimeout(function () { var e = $("empty"); if (firstRows.children.length || !e) return; document.body.classList.add("noprices"); new MutationObserver(function (m, o) { if (firstRows.children.length) { o.disconnect(); document.body.classList.remove("noprices"); } }).observe(firstRows, { childList: true }); e.hidden = false; e.textContent = ""; e.appendChild(el("strong", null, "Prices aren't loading right now")); e.appendChild(document.createTextNode("Your connection or our price server may be down. This page keeps trying. ")); e.appendChild(btn("cta", "Try again", function () { location.reload(); })); keepTrying(); }, 10000);
+  // what the page says it does: a small file is asked for every 20 seconds, and once the site and the prices both answer the
+  // page loads again, as the button does. Not while someone is typing or the tab is out of sight, and further apart each time
+  // it didn't help, up to 5 minutes
+  function keepTrying() {
+    var n = 0; try { n = +sessionStorage.getItem("fm-again") || 0; } catch (e) {}
+    var from = Date.now() + (n ? Math.min(300, 20 * Math.pow(2, n)) * 1000 : 0), t = setInterval(function () {
+      if (firstRows.children.length) { clearInterval(t); try { sessionStorage.removeItem("fm-again"); } catch (e) {} return; }
+      if (document.hidden || q.value || Date.now() < from) return;
+      Promise.all(["https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/lifetime-public.json", "/robots.txt"].map(function (u) { return fetch(u, { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; }); }))
+        .then(function () { if (firstRows.children.length || q.value) return; clearInterval(t); try { sessionStorage.setItem("fm-again", n + 1); } catch (e) {} location.reload(); }, function () {});
+    }, 20000);
+  }
 })();

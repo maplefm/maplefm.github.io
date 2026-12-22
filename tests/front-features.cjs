@@ -93,10 +93,34 @@ async function watching(b, s) {
   await p.evaluate(() => { document.getElementById("scanpill").hidden = false; document.getElementById("scanpill-t").textContent = "Scanning · CH 3 · 12 shops"; }); a = await seen(p, "#scanpill"); ok(s, "while a tab scans, the page says so on the first screen", a && a.on && a.y < p.viewportSize().height / 2, a);
   ok(s, "and that line covers nothing", await p.evaluate(() => { const r = document.getElementById("scanpill").getBoundingClientRect(); return [...document.querySelectorAll("#q, #chips .cchip, #fbtn, #rows tr[data-item], .fd")].filter((e) => e.getClientRects().length).every((e) => { const q = e.getBoundingClientRect(); return q.bottom <= r.top + 1 || q.top >= r.bottom - 1 || q.right <= r.left || q.left >= r.right; }); })); await press(p, "#scanpill"); ok(s, "pressing it opens the scanner's window", await p.locator("#scandlg").isVisible());
   await p.context().close();
+  // the one tip per visit: there for a returning visitor, over no price, deal or button, and gone for good once closed
+  p = await open(b, s, { ls: { "fm-nudge": JSON.stringify({ v: 2, s: 3, o: 0, off: 0, done: {} }) } }); await p.waitForSelector("#nudge", { state: "attached", timeout: 20000 }); await p.locator("#nudge").scrollIntoViewIfNeeded();
+  if (s === "phone") { const m = await p.evaluate(() => { const b = document.querySelector(".rowmore").getBoundingClientRect(), e = document.querySelector("#prices-view .tbox"), t = e.getBoundingClientRect(); return [Math.round(t.bottom - b.bottom), Math.round(b.left + b.right - 2 * t.left - e.clientWidth), e.scrollHeight - e.clientHeight, e.offsetWidth - e.clientWidth]; }); ok(s, "Show more prices is whole and in the middle", m[0] >= 0 && Math.abs(m[1]) < 4 && m[2] < 2, m); }
+  ok(s, "the tip of the visit lies over nothing", await p.evaluate(() => { const r = document.getElementById("nudge").getBoundingClientRect(); return r.height > 40 && ![...document.querySelectorAll("#q, #chips .cchip, #fbtn, #rows tr[data-item], .rowg tr[data-item], .rowmore, .fd")].some((e) => { const x = e.getBoundingClientRect(); return x.height && x.top < r.bottom - 1 && x.bottom > r.top + 1 && x.left < r.right - 1 && x.right > r.left + 1; }); }));
+  await press(p, "#nudge .nx"); ok(s, "and closing it is remembered", !(await p.locator("#nudge").count()) && await p.evaluate(() => !!JSON.parse(localStorage.getItem("fm-nudge")).done.earn)); await p.context().close();
 }
 async function worlds(b, s) {
   const p = await open(b, s), price = () => p.evaluate(() => (fmD().byName["Steely Throwing Knives"] || {}).typ), w = await price(); await press(p, '[data-world="Zenith"]'); await p.waitForFunction((x) => window.fmD && fmD() && fmD().snap && (fmD().byName["Steely Throwing Knives"] || {}).typ !== x && document.querySelector("#rows tr[data-item]"), w, { timeout: 30000 }).catch(() => {});
   ok(s, "the other world has its own prices", await price() !== w); ok(s, "and the choice is kept", await p.evaluate(() => localStorage.getItem("fm-world")) === "Zenith" || /w=zenith/.test(p.url())); await p.context().close();
+}
+// Back from an item opened out of a search returns to that search, not to the whole list
+async function back(b, s) {
+  const p = await open(b, s), st = () => p.evaluate(() => [document.getElementById("q").value, document.querySelectorAll("#rows tr[data-item]").length, location.hash]); await p.locator("#q").click(); await p.keyboard.type("glove", { delay: 40 }); await p.waitForTimeout(500); const a = await st();
+  await p.locator("#sugg .so").nth(1).click(); await p.waitForFunction(() => /item=/.test(location.hash)); await p.goBack(); await p.waitForTimeout(700); const c = await st(); ok(s, "Back from an item opened out of a search returns to that search", a[0] === "glove" && a[1] > 5 && JSON.stringify(a) === JSON.stringify(c), [a, c]); await p.context().close();
+}
+// the deals beside the prices are ones the Deals page gives a profit for, and each opens the item with that very shop marked
+async function dealing(b, s) {
+  const p = await open(b, s), q = s === "phone" ? "#fstrip .fd" : "#fdl .fd"; await p.waitForSelector(q);
+  const L = await p.evaluate((q) => { const by = {}; FMFRONT.rows().forEach((r) => { (by[r.item] = by[r.item] || []).push(FMDEALS._.est(r).net); }); return [...document.querySelectorAll(q)].map((e) => [e.dataset.item, by[e.dataset.item] || []]); }, q);
+  ok(s, "every deal beside the prices has a profit estimate on the Deals page", L.length > 0 && L.every((x) => x[1].some((n) => n > 0)), L.filter((x) => !x[1].some((n) => n > 0)));
+  const bad = []; for (let k = 0; k < L.length; k++) { await press(p, q + ":nth-child(" + (k + 1) + ")"); const e = p.locator(".came, .b2-came").first(); const on = await e.waitFor({ timeout: 6000 }).then(() => p.waitForTimeout(300)).then(() => e.evaluate((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })).catch(() => false); if (!on) bad.push(L[k][0]); await p.goBack(); await p.waitForTimeout(250); }
+  ok(s, "each deal opens with its own shop on the screen and marked", !bad.length, bad); await press(p, "#rows tr[data-item]"); await p.waitForTimeout(800); ok(s, "an item opened from the list marks no shop", !(await p.locator(".came, .b2-came").count())); await p.context().close();
+}
+// "This page keeps trying": when the prices can be had again, they come without a press
+async function outage(b, s) {
+  const p = await open(b, s); let dead = true; await p.context().route(/api\.maplefm\.gg|raw\.githubusercontent|\/data\/itemdb/, (r) => dead ? r.abort() : r.fallback()); await p.evaluate(() => localStorage.clear()); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" });
+  await p.locator("#empty button").waitFor({ timeout: 20000 }); ok(s, "no prices at all: the page says so, with a Try again", /keeps trying/.test(await p.locator("#empty").innerText())); dead = false;
+  ok(s, "and brings them back by itself within a minute", await p.waitForFunction(() => document.querySelectorAll("#rows tr[data-item]").length > 5, null, { timeout: 60000 }).then(() => true, () => false)); await p.context().close();
 }
 // the best deals come a moment after the first prices: until then their place says so in words, and filling it moves no price
 async function loading(b, s) {
@@ -108,7 +132,7 @@ async function loading(b, s) {
   ok(s, "deals that can't load say so", true); await p.context().unroute(/\/assets\/deals\.js/, no); await press(p, h + " button"); await p.waitForSelector(h + " .fd", { timeout: 15000 }); ok(s, "and Try again brings them", true); await p.context().close();
 }
 (async () => {
-  const b = await pw[ENG].launch(), PARTS = { finding, choosing, places, links, watching, worlds, loading }, only = (process.env.PART || Object.keys(PARTS).join()).split(",");
+  const b = await pw[ENG].launch(), PARTS = { finding, choosing, places, links, watching, worlds, back, loading, dealing, outage }, only = (process.env.PART || Object.keys(PARTS).join()).split(",");
   for (const s of (process.argv[2] || "phone,desk").split(",")) for (const k of only) { try { await PARTS[k](b, s); } catch (e) { ok(s, k + " ran to its end", false, String(e.message).slice(0, 300)); } }
   await b.close(); console.log(bad ? bad + " of " + n + " FAILED" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
 })();

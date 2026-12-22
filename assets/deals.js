@@ -272,6 +272,6 @@
       if (V.tools && V.tools.parentNode !== V.fp) V.fp.insertBefore(V.tools, V.fp.firstChild);
       draw(V);
     },
-    _: { stats: statsOf, refs: refs, SN: SN, amount: amount, work: work, M: M, can: can, views: VIEWS, val: val, KEY: KEY }
+    _: { est: function (r) { return work(r, { budget: 0 }, H.fee()); }, stats: statsOf, refs: refs, SN: SN, amount: amount, work: work, M: M, can: can, views: VIEWS, val: val, KEY: KEY }
   };
 })();

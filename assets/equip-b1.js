@@ -11,7 +11,7 @@
 //   FMEQB.render(name, { host: element, view: "phone" | "desktop" })
 (function () {
   "use strict";
-  var REF = null, DAY = 864e5, H = 36e5, ST = null;
+  var REF = null, DAY = 864e5, H = 36e5, ST = null, CAME = null;   // CAME: the deal this card was opened from, so its shop can be marked
   var LS_SORT = "fm-eq-sort";
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   function fmt(n) {
@@ -276,7 +276,7 @@
     return out.length ? '<span class="b2-cmp">' + out.join(" \u00b7 ") + "</span>" : "";
   }
   function shops(m, s, R, opt) {
-    var L = listings(m, s, R), row = L.row, ls = L.ls, n = ls.length, cap = s.more ? n : 8;
+    var L = listings(m, s, R), row = L.row, ls = L.ls, n = ls.length, cap = s.more || (CAME && CAME.item === m.name && ls.slice(8).some(CAME.is)) ? n : 8;
     var title = row
       ? '<div class="b2-for"><span class="b2-forl">Shops for</span>' + cell(row.c0.read, m.P, false, true) + m.sec.map(function (k) { return cell(row.c0.sec[k], k, true); }).join("") + '<span class="b2-cond">' + (s.cond === "clean" ? "clean" : slotsLeft(row.c0.left)) + "</span>" + '<button type="button" class="b2-link b2-all" data-act="all">All listings</button>' + vsBase(m, s, R, row) + "</div>"
       : '<div class="b2-for"><span class="b2-forl">All listings</span><span class="b2-cond">' + (s.cond === "any" ? "any condition" : s.cond) + '</span><span class="b2-mut">Pick a value to narrow</span></div>';
@@ -286,8 +286,9 @@
     var showLeft = s.cond !== "clean" && (!row || ls.some(function (c) { return c.left !== ls[0].left; }));
     var items = ls.slice(0, cap).map(function (c) {
       var a = avail(c), diff = Object.keys(vary).map(function (k) { return k !== m.P ? cell(c.sec[k], k, true) : c.read.value == null ? '<span class="b2-v b2-unk b2-sm"><b>' + (m.fam.length > 2 ? "Stat" : SN[m.P]) + ' \u2014</b></span>' : cell(c.read, k, !!row, m.multi); }).join("") + (showLeft ? '<span class="b2-left">' + slotsLeft(c.left) + "</span>" : "");
-      return '<li class="b2-shop"><span class="b2-pr">' + fmt(c.u) + (c.fake ? '<i class="b2-fk">\u25c7</i>' : "") + "</span>" +
-        '<span class="b2-wh"><b>' + where(c) + "</b>" + (c.ign ? '<small class="b2-ign">' + esc(c.ign) + "</small>" : '<small class="b2-mut">name not read</small>') + (diff ? '<span class="b2-diff">' + diff + "</span>" : "") + "</span>" +
+      var hot = CAME && CAME.item === m.name && CAME.is(c);
+      return '<li class="b2-shop' + (hot ? " b2-came" : "") + '"><span class="b2-pr">' + fmt(c.u) + (c.fake ? '<i class="b2-fk">\u25c7</i>' : "") + "</span>" +
+        '<span class="b2-wh"><b>' + where(c) + "</b>" + (c.ign ? '<small class="b2-ign">' + esc(c.ign) + "</small>" : '<small class="b2-mut">name not read</small>') + (diff ? '<span class="b2-diff">' + diff + "</span>" : "") + (hot ? '<small class="b2-camet">This deal</small>' : "") + "</span>" +
         '<span class="b2-av b2-av-' + a.k + '"><b>' + ago(c.t) + '</b><small>' + a.s + "</small></span>" + (opt.sold && c.l ? '<span class="b2-rep" data-rep="' + c.id + '"></span>' : "") + "</li>";
     }).join("");
     var more = n > cap ? '<button type="button" class="b2-more" data-act="more">Show ' + (n - cap) + " more</button>" : "";
@@ -369,6 +370,7 @@
 
   window.FMEQB = window.EQB = {
     current: function () { return ST && ST.m; },
+    came: function (o) { CAME = o; },
     // the item's base from the shared reference, for the board's own chips and popup (Dec 22 2026): null until the
     // reference has loaded (asking starts the load); known is false when the base isn't verified, so a stat missing
     // from a verified base is a real 0 and a stat missing from an unverified one stays unknown

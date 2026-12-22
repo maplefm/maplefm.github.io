@@ -3398,7 +3398,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     return ask * 0.99 < back ? "Another shop is asking " + M(ask).replace(/[\ue000\ue001]/g, "") + ", well under typical, so there is no profit estimate." : low < back ? "Recent sales are well under typical, so there is no profit estimate." : "";
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "d45067c3", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "75d2fce6", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -3418,15 +3418,21 @@ function holdNote(seen, post, bits, t, open, rec) {
     return DL_P;
   }
   // A deal on a piece of equipment opens the item on that very copy's stats, so its shop is the first one listed
+  // that shop is marked, wherever the order puts it. CAME = the deal the open item was reached from
+  var CAME = null;
+  function came(i, x) { return !!CAME && CAME.item === i.item && x.u === CAME.p && x.c === CAME.c && x.r === CAME.r && sname(x) === CAME.s; }
   function openCopy(r) {
-    pick(r.item); if (!r.eq || !r.c) return; var n = 0, num = function (x) { return String(x).replace(/\D/g, ""); };
+    pick(r.item); CAME = r.c ? r : null; if (CAME && !r.eq) renderItem(); if (!r.eq || !r.c) return; var n = 0, num = function (x) { return String(x).replace(/\D/g, ""); }, mine = function (c) { return c.u === r.p && String(c.ch) === String(r.c) && num(c.room) === num(r.r); };
     var t = setInterval(function () {
       if (n++ > 100 || state.sel !== r.item) return clearInterval(t); var B = window.FMEQB, m = B && B.current(), R = m && m.name === r.item && B.rows(); if (!R || !document.querySelector("#ip [data-row]")) return;
-      var w = R.filter(function (o) { return o.asks.some(function (c) { return c.u === r.p && String(c.ch) === String(r.c) && num(c.room) === num(r.r); }); })[0];
-      if (!w || B.state().sel === w.k) return clearInterval(t);
+      if (B.came) B.came({ item: r.item, is: mine });
+      var w = R.filter(function (o) { return o.asks.some(mine); })[0];
+      // the card opens on clean copies: a deal with used slots is on the list of every copy
+      if (!w && B.state().cond !== "any") { var any = document.querySelector('#ip [data-cond="any"]'); if (any) return any.click(); }
+      if (!w) return clearInterval(t);
       var find = function () { return [].filter.call(document.querySelectorAll("#ip [data-row]"), function (e) { return e.getAttribute("data-row") === w.k; })[0]; }, e = find();
       if (!e) { var all = document.querySelector('#ip [data-act="rows"]'); if (all) all.click(); e = find(); }
-      if (e) { clearInterval(t); e.click(); e = find(); if (e && matchMedia("(max-width: 999px)").matches) e.scrollIntoView({ block: "center" }); }
+      if (e) { clearInterval(t); if (B.state().sel === w.k) e.click(); e = find(); if (e) e.click(); e = find(); if (e && matchMedia("(max-width: 999px)").matches) e.scrollIntoView({ block: "center" }); }
     }, 60);
   }
   // what the front page's own script needs from the board (assets/front.js)
@@ -4939,7 +4945,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var PICK_COPY = false;
   function pick(name, nav) {
     if (CARD && name !== CARD) { cardSay({ open: name }); return; }
-    if (LHL && LHL.n !== name) LHL = null;          // another item: the Discord link's highlight is done
+    CAME = null; if (window.FMEQB && FMEQB.came) FMEQB.came(null); if (LHL && LHL.n !== name) LHL = null;          // another item: the Discord link's highlight is done
     earnNudge(1);
     var was = cardOpen(), h = "#item=" + encodeURIComponent(name) + (state.tab === "deals" ? "&deals" : "");
     // the roll typed with the item ("wg 4 att") can be cleared by a board refresh between typing and opening: read it
@@ -5821,6 +5827,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var p = el("div", "p"); p.appendChild(money(whole ? x.p : x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
     li.appendChild(el("span", "lq", whole ? "1 stack" : fmt(x.n > 1 ? 1 : x.q || 1)));
     var shop = el("div", "lshop"), nb = sellerEl(x); shop.appendChild(nb);
+    if (buy && came(i, x)) { li.className += " came"; shop.appendChild(el("small", "camet", "This deal")); }
     if (x.sh) shop.appendChild(el("small", "lsh", "“" + x.sh + "”"));
     li.appendChild(shop);
     var wh = el("div", "lwhere");
@@ -6235,7 +6242,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var a = el(tip.href ? "a" : "button", "ngo", label);
     if (tip.href) { a.href = tip.href; if (/^https?:/.test(tip.href)) { a.target = "_blank"; a.rel = "noopener"; } a.addEventListener("click", function () { done("go"); }); }
     else { a.type = "button"; a.addEventListener("click", function () { done("go"); tip.act(arg); }); }
-    c.appendChild(t); c.appendChild(a); c.appendChild(x); document.body.appendChild(c);
+    c.appendChild(t); c.appendChild(a); c.appendChild(x); if (window.FMTIP) window.FMTIP(c); else document.body.appendChild(c);   // the front page has its own place for it, over nothing
   }
   setTimeout(function () { earnNudge(0); }, 8000);
   // under the card: the item's full page (price history, quests, drops) and, quietly, where the price came from
@@ -8279,7 +8286,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "92fe6ebb", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "f26eaafc", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {
