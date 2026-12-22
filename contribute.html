@@ -195,7 +195,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 #where .cold span { font: 600 13px var(--body); padding: 6px 8px; text-align: center; white-space: nowrap; border-radius: 999px; background: var(--soft); color: var(--accent-ink); border: 1px solid var(--line); }
 #where .cold span.hot { background: var(--down-soft); color: var(--down); border-color: var(--down); }
 @media (max-width: 520px) { #wh-hr span:nth-child(n+7), #wh-cold span:nth-child(n+13) { display: none; } #where .whf:last-child { margin-bottom: 56px; } }
-#where .cold .btnx { grid-column: 1 / -1; justify-self: start; }
+#where .cold .btnx { grid-column: 1 / -1; justify-self: start; } #where .cold [hidden] { display: none; }
 #where .whf { border-top: 1px solid var(--line); margin-top: 12px; }
 #where .whf > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font: 700 16px var(--display); list-style: none; }
 #where .whf > summary::-webkit-details-marker { display: none; }
@@ -209,7 +209,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .covgrid .h.g5, .covgrid .c.g5 { margin-right: 3px; }
 .covgrid .r { padding-right: 4px; text-align: right; line-height: var(--ch); font-size: 12px; white-space: nowrap; }
 .covgrid > * { min-width: 0; } .covgrid .h { overflow: visible; white-space: nowrap; }
-@media (max-width: 380px) { .covgrid { column-gap: 1px; font-size: 11px; } .covgrid .h.g5, .covgrid .c.g5 { margin-right: 2px; } }
+@media (max-width: 380px) { .covgrid { column-gap: 1px; font-size: 12px; } .covgrid .h.g5, .covgrid .c.g5 { margin-right: 2px; } }
 .covgrid .c { cursor: pointer; } .covgrid .c.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
 .covgrid .c { width: 100%; height: var(--ch); border-radius: 3px; background: var(--panel2); border: 1px solid var(--line); box-sizing: border-box; }
 .covgrid .c.c1, .covleg .c1 { background: #f3d58a; border-color: #d9b45a; } .covgrid .c.c2, .covleg .c2 { background: #8fd9a8; border-color: #5fbf7f; } .covgrid .c.c3, .covleg .c3 { background: #2ecc71; border-color: #1f9d55; }
@@ -364,8 +364,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     <div class="cold" id="wh-hr"><span>Loading…</span></div>
     <details class="whf" id="wh-mapbox"><summary>Coverage map <small>rooms across, channels down</small></summary>
       <p class="note" id="wh-mapsub"></p>
-      <div class="covwrap"><div class="covgrid" id="wh-grid" role="img" aria-label="Rooms and channels read in the last day"></div></div>
       <p class="note" id="wh-tip" aria-live="polite">Tap a square to see when it was last read.</p>
+      <div class="covwrap"><div class="covgrid" id="wh-grid" role="img" tabindex="0" aria-label="Rooms and channels read in the last day. Arrow keys pick a square."></div></div>
       <div class="covleg"><span><i class="c3"></i>under 1h</span><span><i class="c2"></i>under 6h</span><span><i class="c1"></i>under 24h</span><span><i class="c0"></i>cold</span></div>
     </details>
     <details class="whf" id="wh-hrsbox"><summary>Gaps by hour <small>Windia, Eastern</small></summary>
@@ -407,6 +407,20 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       <div><b>Claim Friday</b><p>Every Friday the Club FM bot sends your mesos for the week before. One tap to claim, within 7 days.</p></div>
     </div>
     <p class="note" style="margin:10px 0 0"><a class="lk" href="/how-it-works.html">How Club FM works</a> · <a class="lk" href="/guides/scan-and-earn/">Scanning guide</a> · <a class="lk" href="/help/">All help</a></p>
+  </section>
+
+  <section class="card" id="ladder" aria-labelledby="ladder-t">
+    <h2 id="ladder-t">Mega Deals</h2>
+    <p>When a scanner finds an item far below its usual price, Mega Deals members can see it early. It usually opens to everyone 10 to 25 minutes later. Not every deal reaches every member first.</p>
+    <h3 class="covh">Three ways to qualify</h3>
+    <ol class="steps">
+      <li>Catch 50,000 sales with the free scanner</li>
+      <li>A Ko-fi membership, Tiger tier or higher, while it runs</li>
+      <li>$100 of Ko-fi support in total, kept for good. Tips and memberships both count, also from before you connected Discord</li>
+    </ol>
+    <h3 class="covh">How to receive it</h3>
+    <p>For 2 and 3, connect Discord on Ko-fi, because Mega Deals is a Discord role. If you gave before connecting, or the role isn't there after a day, message Maya. Your support is checked on Ko-fi and the role is added by hand.</p>
+    <p class="note" style="margin:10px 0 0"><a class="lk" href="https://ko-fi.com/maplefm/tiers" rel="noopener">What each tier includes</a> · <a class="lk" href="https://discord.gg/cXnVBTUUPk" rel="noopener">Message Maya on Discord</a></p>
   </section>
 
   <section class="card folds" aria-label="More">
@@ -740,7 +754,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 })();
 </script>
 <div class="kofitab" id="kofitab"><button type="button" class="kx" aria-label="Hide for now" onclick="this.parentNode.hidden=true">×</button><a href="https://ko-fi.com/maplefm" target="_blank" rel="noopener" title="Support Club FM on Ko-fi"><i>☕</i><b>Support Club FM</b><span>Donations keep Club FM free for everyone.</span></a></div>
-<script src="/assets/scanwhere.js?v=2" defer></script>
+<script src="/assets/scanwhere.js?v=4" defer></script>
 <script src="/assets/hit.js" defer></script>
 <script>
   // download clicks counted for the owner's scoreboard (the page and a tag only, like every visit)

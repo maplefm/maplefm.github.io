@@ -87,6 +87,9 @@ srv.listen(PORT, async () => {
       const miss = [];
       for (const [w, want] of Object.entries(qs)) { await p.fill("#hq", w); const got = await p.evaluate(() => [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).map((l) => l.querySelector("b").textContent)); if (!got.includes(want)) miss.push(w + " -> " + got.slice(0, 3).join("/")); }
       ok("help: plain questions and a typo find their answer", !miss.length, miss.join("; "));
+      await p.fill("#hq", "where to scan"); await p.press("#hq", "Enter"); await p.waitForTimeout(500);
+      ok("help: Enter opens the row whose title matches", /contribute\.html#where$/.test(p.url()), p.url());
+      await p.goto(U("/help/")); await p.waitForTimeout(200);
       await p.fill("#hq", ""); const before = p.url(); await p.press("#hq", "Enter"); await p.waitForTimeout(300);
       ok("help: Enter in the empty box goes nowhere", p.url() === before, p.url());
     }
@@ -113,6 +116,7 @@ srv.listen(PORT, async () => {
       return { after: n === w, hs, cold: [...document.querySelectorAll("#wh-cold span")].filter((x) => x.offsetParent).map((x) => x.textContent), hr: [...document.querySelectorAll("#wh-hr span")].filter((x) => x.offsetParent).map((x) => x.textContent),
         bars: document.querySelectorAll("#wh-hrs i").length, now: document.querySelectorAll("#wh-hrs i.now").length, mapOpen: document.getElementById("wh-mapbox").open, over: document.documentElement.scrollWidth - innerWidth }; });
     ok(`${tag} earn: Where to scan now comes right after the setup steps`, e1.after);
+    if (scheme === "light") { const md = await p.evaluate(() => (document.getElementById("ladder") || {}).textContent || ""); ok(`${tag} earn: Mega Deals part lists the three ways (approved CF-018 wording)`, /Catch 50,000 sales with the free scanner/.test(md) && /Tiger tier or higher, while it runs/.test(md) && /\$100 of Ko-fi support in total, kept for good/.test(md) && /10 to 25 minutes later/.test(md)); }
     ok(`${tag} earn: cold rooms come first, then usually missed`, e1.hs.join() === "Cold rooms,Usually missed at this hour", e1.hs.join());
     ok(`${tag} earn: cold rooms list the room nobody walks and the day-old spot`, e1.cold[0] === "FM3 · every channel" && e1.cold.some((x) => /^FM12 ch 2 · 1d ago/.test(x)), e1.cold.slice(0, 3).join(" | "));
     ok(`${tag} earn: usually missed keeps the ~ average`, e1.hr.length >= 2 && /^FM3 ch 7 · ~9 shops/.test(e1.hr[0]) && e1.hr.length <= (dn === "phone" ? 6 : 12), e1.hr.slice(0, 2).join(" | "));
@@ -126,12 +130,18 @@ srv.listen(PORT, async () => {
     ok(`${tag} earn: the open map fits the screen`, e2.over <= 0 && e2.grid <= e2.wrap + 0.5, JSON.stringify(e2));
     await p.locator("#wh-grid .c").nth(2 * 20 + 2).click(); await p.waitForTimeout(100);
     ok(`${tag} earn: a tap on a square says when it was read`, /Free Market 3, channel 3: not read/.test(await p.textContent("#wh-tip")), await p.textContent("#wh-tip"));
+    if (dn === "computer") { await p.locator("#wh-grid").focus(); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowRight");
+      ok(`${tag} earn: arrow keys pick a square and say when it was read`, /Free Market 4, channel 4/.test(await p.textContent("#wh-tip")), await p.textContent("#wh-tip")); }
+    const tipAbove = await p.evaluate(() => document.getElementById("wh-tip").getBoundingClientRect().bottom <= document.getElementById("wh-grid").getBoundingClientRect().top + 1);
+    ok(`${tag} earn: the answer shows above the map`, tipAbove);
+    await p.goto(U("/contribute.html#where-map")); await p.waitForTimeout(1200);
+    ok(`${tag} earn: a link to the map uses the small file, not the board`, c.snapAsked.length === 0 && await p.evaluate(() => document.querySelectorAll("#wh-grid .c").length) === 800, c.snapAsked.join());
     ok(`${tag} earn: the big board was never fetched (Windia)`, c.snapAsked.length === 0, c.snapAsked.join());
     await axe(p, `${tag} earn`);
     // old addresses on Earn still land where they did
-    if (scheme === "light") for (const h of ["setup", "crew", "pay", "safety", "update", "wall", "where"]) {
+    if (scheme === "light") for (const h of ["setup", "crew", "pay", "safety", "update", "wall", "where", "ladder", "earn", "download", "gatherer"]) {
       await p.goto(U("/contribute.html#" + h)); await p.waitForTimeout(300);
-      const there = await p.evaluate((h) => { const t = document.getElementById(h === "crew" ? "mine" : h); if (!t) return false; if (h === "crew") return true; const b = t.getBoundingClientRect(), bar = document.querySelector(".sitenav.sn-pin"), bb = bar ? bar.getBoundingClientRect().bottom : 0; return b.top >= bb - 2 && b.top < innerHeight - 40; }, h);
+      const there = await p.evaluate((h) => { const t = document.getElementById({ crew: "mine", earn: "setup", download: "s2", gatherer: "setup" }[h] || h); if (!t) return false; if (h === "crew") return true; const b = t.getBoundingClientRect(), bar = document.querySelector(".sitenav.sn-pin"), bb = bar ? bar.getBoundingClientRect().bottom : 0; return b.top >= bb - 2 && b.top < innerHeight - 40; }, h);
       ok(`${tag} earn: #${h} still lands on screen, below the top bar`, there);
       if (/^(pay|safety|update|wall)$/.test(h)) ok(`${tag} earn: #${h} opens its fold`, await p.evaluate((h) => document.getElementById(h).open, h));
     }
@@ -152,6 +162,9 @@ srv.listen(PORT, async () => {
     await routes(c, { noHours: true, noNow: true }); await p.locator("#wh-cold button").click();
     await p.waitForFunction(() => document.querySelectorAll("#wh-cold span").length > 3, null, { timeout: 30000 }).catch(() => {});
     ok("failure: Try again lists cold rooms once the board is back", await p.evaluate(() => document.querySelectorAll("#wh-cold span").length) > 3);
+    const sa = await p.evaluate(() => ({ btn: (document.querySelector("#wh-cold button") || {}).textContent || "", vis: [...document.querySelectorAll("#wh-cold span")].filter((x) => !x.hidden).length }));
+    ok("cold rooms: two rows on a computer, then Show all", /^Show all \d+$/.test(sa.btn) && sa.vis === 10, JSON.stringify(sa));
+    if (sa.btn) { await p.locator("#wh-cold button").click(); ok("cold rooms: Show all shows every one", await p.evaluate(() => [...document.querySelectorAll("#wh-cold span")].every((x) => !x.hidden) && !document.querySelector("#wh-cold button"))); }
     ok("failure: no script errors", !errs.length, errs.join(" | "));
     await c.close();
   }
@@ -160,8 +173,8 @@ srv.listen(PORT, async () => {
     await c.addInitScript(() => localStorage.setItem("fm-world", "zenith"));
     const p = await c.newPage(); await p.clock.setFixedTime(AT + 60e3);
     await p.goto(U("/contribute.html#where")); await p.waitForTimeout(800);
-    const z = await p.evaluate(() => ({ world: document.getElementById("wh-world").textContent, hrHidden: document.getElementById("wh-hr").hidden, note: document.getElementById("wh-hrnote").textContent, btn: (document.querySelector("#wh-cold button") || {}).textContent }));
-    ok("zenith: no Windia spots for a Zenith player, said plainly", z.world === "Zenith" && z.hrHidden && /Windia only/.test(z.note), JSON.stringify(z));
+    const z = await p.evaluate(() => ({ world: document.getElementById("wh-world").textContent, hrHidden: document.getElementById("wh-hr").hidden && document.getElementById("wh-hrh").hidden && document.getElementById("wh-hrnote").hidden, btn: (document.querySelector("#wh-cold button") || {}).textContent }));
+    ok("zenith: no Windia spots and no empty heading for a Zenith player", z.world === "Zenith" && z.hrHidden, JSON.stringify(z));
     ok("zenith: cold rooms one tap away, nothing big loaded before", z.btn === "Show Zenith's cold rooms" && c.snapAsked.length === 0);
     await p.locator("#wh-cold button").tap(); await p.waitForFunction(() => document.querySelectorAll("#wh-cold span").length > 3, null, { timeout: 30000 }).catch(() => {});
     ok("zenith: the tap loads Zenith's board once and lists cold rooms", c.snapAsked.length === 1 && /w=zenith/.test(c.snapAsked[0]) && await p.evaluate(() => document.querySelectorAll("#wh-cold span").length) > 3, c.snapAsked.join());

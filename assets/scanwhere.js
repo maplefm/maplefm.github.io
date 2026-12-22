@@ -64,12 +64,11 @@
   var W = world();
   $("wh-world").textContent = W;
   if (W === "Zenith") {   // the 7-day file is Windia only: say so instead of listing Windia spots to a Zenith player
-    $("wh-hr").hidden = true; $("wh-hrsbox").hidden = true;
-    $("wh-hrnote").textContent = "Windia only for now.";
+    $("wh-hr").hidden = true; $("wh-hrsbox").hidden = true; $("wh-hrh").hidden = true; $("wh-hrnote").hidden = true;
   } else fetch(LIVE + "data/covhours.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(hours, function () { hours(null); });
 
   // ---- last read per spot: the small file for Windia; the board (on request) for Zenith or when the file is missing
-  var LAST = null, asked = false;
+  var LAST = null, asked = false, SMALL = W === "Zenith" ? "none" : "waiting";   // the small file: waiting, ok or none
   function useLast(last, how) { LAST = last; drawCold(); if ($("wh-mapbox").open) drawMap(); $("wh-mapsub").textContent = how; }
   function fromBoard() {
     if (asked) return; asked = true;
@@ -103,6 +102,13 @@
     Object.keys(byRoom).forEach(function (rm) { var xs = byRoom[rm]; if (xs.length === CHANS) chips.push({ t: "FM" + rm + " · every channel", hot: true, k: 0 }); else xs.slice(0, 6).forEach(function (x) { chips.push({ t: "FM" + x[0] + " ch " + x[1] + (x[2] ? " · " + ago(x[2]) : " · not seen"), hot: !x[2], k: x[2] || 0 }); }); });
     chips.sort(function (a, b) { return a.k - b.k; }).slice(0, 40).forEach(function (c) { cl.appendChild(el("span", c.hot ? "hot" : "", c.t)); });
     if (!cold.length) cl.appendChild(el("span", "", "Every spot was read in the last day."));
+    var shown = window.matchMedia && window.matchMedia("(min-width: 900px)").matches ? 10 : 6, n = cl.children.length;
+    if (n > shown + 2) {
+      for (var i = shown; i < n; i++) cl.children[i].hidden = true;
+      var more = el("button", "btnx ghost", "Show all " + n); more.type = "button";
+      more.onclick = function () { [].forEach.call(cl.children, function (x) { x.hidden = false; }); more.remove(); };
+      cl.appendChild(more);
+    }
   }
   function drawMap() {
     if (!LAST) return;
@@ -121,27 +127,45 @@
     g.setAttribute("aria-label", W + ": " + warm + " of " + ROOMS * CHANS + " spots read in the last day");
     $("wh-mapsub").textContent = W + ": " + warm + " of " + ROOMS * CHANS + " spots read in the last day.";
   }
-  // a phone has no mouse-over: a tap on a square says when it was read
+  // a phone has no mouse-over: a tap anywhere on the map picks the nearest square and says when it was read, above
+  // the map; on a keyboard the arrows move the pick
+  var SEL = -1;
+  function pick(i) {
+    var cs = $("wh-grid").querySelectorAll(".c"); if (!cs.length) return;
+    i = Math.max(0, Math.min(cs.length - 1, i)); var o = $("wh-grid").querySelector(".c.sel"); if (o) o.classList.remove("sel");
+    cs[i].classList.add("sel"); SEL = i; $("wh-tip").textContent = cs[i].getAttribute("data-t") + ".";
+  }
   $("wh-grid").addEventListener("click", function (e) {
-    var c = e.target.closest && e.target.closest(".c"); if (!c) return;
-    var o = this.querySelector(".c.sel"); if (o) o.classList.remove("sel"); c.classList.add("sel");
-    $("wh-tip").textContent = c.getAttribute("data-t") + ".";
+    var cs = this.querySelectorAll(".c"), best = -1, bd = Infinity;
+    for (var i = 0; i < cs.length; i++) { var r = cs[i].getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } }
+    if (best >= 0 && bd < 900) pick(best);
   });
+  $("wh-grid").addEventListener("keydown", function (e) {
+    var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -ROOMS, ArrowDown: ROOMS }[e.key]; if (!step) return;
+    e.preventDefault(); pick(SEL < 0 ? 0 : SEL + step);
+  });
+  $("wh-grid").addEventListener("focus", function () { if (SEL < 0) pick(0); });
   var mapBox = $("wh-mapbox");
-  mapBox.addEventListener("toggle", function () { if (!mapBox.open) return; if (LAST) drawMap(); else if (!asked) fromBoard(); });
+  mapBox.addEventListener("toggle", function () { if (!mapBox.open) return; if (LAST) drawMap(); else if (SMALL === "none" && !asked) fromBoard(); });
   if (W === "Zenith") offerBoard("");
   else fetch(LIVE + "data/covnow.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
     if (!j || !j.last || j.world !== "Windia") throw 0;
     var last = {}; Object.keys(j.last).forEach(function (k) { last[k] = j.last[k] * 1000; });
-    useLast(last, "");
+    SMALL = "ok"; useLast(last, "");
     if (window.matchMedia && window.matchMedia("(min-width: 900px)").matches) mapBox.open = true;   // small file: open on computers
-  }).catch(function () { offerBoard(""); });
+  }).catch(function () { SMALL = "none"; if (mapBox.open) fromBoard(); else offerBoard(""); });
 
   // a link to a fold on Earn (#pay, #safety, #update, #wall, #where-map) opens it, so a help search lands on the answer
+  // Older addresses with no part of their own go to the nearest one: #earn (the board's link for a signed-in
+  // scanner) to "Your earnings" when it shows, else the setup steps; #download to the scanner step; #gatherer (the
+  // Discord rank-up post) to "Who's earning this week".
   function openTarget() {
     var id = location.hash.slice(1); if (id === "where-map") id = "wh-mapbox";
-    var t = id && /^[\w-]+$/.test(id) && document.getElementById(id);
-    if (t && t.tagName === "DETAILS" && !t.open) { t.open = true; t.scrollIntoView(); }
+    var alias = { earn: $("mine") && !$("mine").hidden ? "mine" : "setup", download: "s2", gatherer: $("rank") && !$("rank").hidden ? "rank" : "setup" };
+    var t = id && /^[\w-]+$/.test(id) && document.getElementById(alias[id] || id);
+    if (!t) return;
+    if (t.tagName === "DETAILS" && !t.open) t.open = true;
+    if (alias[id] || t.tagName === "DETAILS") t.scrollIntoView();
   }
   openTarget(); window.addEventListener("hashchange", openTarget);
 })();
