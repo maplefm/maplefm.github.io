@@ -96,7 +96,7 @@
 .dl-w1 tr[data-item] td, .dl-w2 tr[data-item] td { display: block; padding: 0; border: 0; min-width: 0; text-align: left; white-space: normal; font-size: 14px; height: auto; }
 .dl-w1 .c-typ, .dl-w1 .c-q, .dl-w1 .c-t, .dl-w2 .c-typ, .dl-w2 .c-q, .dl-w2 .c-t { display: none !important; }
 .dl-w1 tr td.c-net, .dl-w2 tr td.c-net { font-size: 17px; text-align: right; line-height: 1.2; } .dl-w1 tr td.c-net small, .dl-w2 tr td.c-net small, .dls .c-net .dl-ph { font-size: 12.5px; font-weight: 600; color: var(--muted); }
-.dl-w1 tr td.c-ret, .dl-w2 tr td.c-ret { text-align: right; font-size: 13px; } .dls .c-off .dl-ph { font-weight: 500; } .dls .c-off .dl-ty { color: var(--muted); }
+.dl-w1 tr td.c-ret, .dl-w2 tr td.c-ret { text-align: right; font-size: 13px; } .dls .c-ret b { font-weight: inherit; } .dls .c-ret .dl-ph { font-size: 12.5px; font-weight: 600; color: var(--muted); } .dls .c-off .dl-ph { font-weight: 500; } .dls .c-off .dl-ty { color: var(--muted); }
 .dl-w1 tr td.c-p, .dl-w2 tr td.c-p { font-size: 15px; font-weight: 700; } .dls .c-p small { font-size: 13px; color: var(--muted); }
 .dl-w1 tr[data-item] { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; row-gap: 3px; grid-template-areas: "item item net" "p off ret" "where where where"; padding-left: 62px; padding-right: 40px; position: relative; }
 .dl-w1 .c-item { grid-area: item; align-self: start; } .dl-w1 .c-net { grid-area: net; align-self: start; } .dl-w1 .c-p { grid-area: p; } .dl-w1 .c-off { grid-area: off; } .dl-w1 .c-ret { grid-area: ret; }
@@ -105,8 +105,11 @@
 .dl-w2 tr[data-item] { grid-template-columns: minmax(0, 1.05fr) minmax(104px, auto) minmax(104px, auto) minmax(0, 1fr) 40px; column-gap: 14px; row-gap: 2px; grid-template-areas: "item p net where x" "item off ret seen x"; padding-top: 7px; padding-bottom: 7px; }
 .dl-w2 .c-item { grid-area: item; } .dl-w2 .c-net { grid-area: net; } .dl-w2 .c-p { grid-area: p; } .dl-w2 .c-off { grid-area: off; } .dl-w2 .c-ret { grid-area: ret; } .dl-w2 .c-where { grid-area: where; } .dl-w2 .c-seen { grid-area: seen; } .dl-w2 .c-x { grid-area: x; } .dls .dl-ty { display: none; }
 .dls .dl-t tr[data-item] td.c-off, .dls .dl-t tr[data-item] td.c-ret { white-space: nowrap; } .dl-w1 .dl-ss { margin-right: -7em; }
+.dl-w1 .dl-s0 { white-space: normal; font-size: 12.5px; line-height: 1.15; color: var(--muted); }   /* two short lines, never cut */
 /* a very narrow phone: the return and the seller move into the details; the one you sort by always shows */
-.dl-nr dl .dl-nx, .dl-xr .dl-nx { display: none; } .dl-nr .dl-xr .dl-nx { display: flex; } .dl-nr .dl-s, .dl-nr .c-ret, .dl-nr .dl-by-ret .c-off, .dl-nr .c-net .dl-ph { display: none !important; } .dl-nr .dl-by-ret .c-ret { display: block !important; }
+.dl-nr dl .dl-nx, .dl-xr .dl-nx { display: none; } .dl-w1 .dl-xr .dl-nx { display: flex; } .dl-nr .dl-s, .dl-nr .c-ret, .dl-nr .dl-by-ret .c-off, .dl-nr .c-net .dl-ph { display: none !important; } .dl-nr .dl-by-ret .c-ret { display: block !important; }
+/* where "before fees" sits: after the return, or under the profit where a row is too narrow for that */
+.dls .dl-f2, .dls .dl-rw { display: none; } .dl-sm .dl-f1 { display: none; } .dl-sm .dl-ss { margin-right: 0; } .dl-ss span { white-space: nowrap; } .dl-sm .dl-rw { display: inline; } .dl-sm .c-net .dl-f2 { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
 .dl-nr .dl-seg > * { padding: 0 5px; } .dl-nr .dl-seg select { width: 50px; }
 /* very large text or a very narrow phone: every fact on its own line instead of squeezed */
 .dl-w0 tr[data-item] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "item" "net" "p" "off" "ret" "where" "seen"; } .dl-w0 tr[data-item] td.c-seen { grid-area: seen; justify-self: start; } .dl-w0 .c-where { padding-right: 0 !important; } .dl-w0 tr td.c-net, .dl-w0 tr td.c-ret, .dl-w0 tr td.c-seen { text-align: left !important; } .dl-w0 .dl-wh { flex-wrap: wrap; } .dl-w0 .dl-seg { flex-wrap: wrap; } .dl-w0 .dl-s, .dl-w0 .dl-st, .dl-w0 .dls .pin { white-space: normal; } .dl-w0 .dl-seg select { max-width: none; } .dl-w0 .dl-bud, .dl-w0 .dl-fee { grid-template-columns: minmax(0, 1fr); } .dl-w0 .dl-r { grid-template-columns: 1fr 1fr; } .dl-w0 .dl-r span { grid-column: 1 / -1; }
@@ -116,7 +119,7 @@
 .dls .dl-next, .dls .dl-again { margin-top: 12px; min-height: 44px; padding: 0 18px; border: 1px solid var(--accent); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 @media (hover: hover) { .dls tbody tr[data-item]:hover { background: var(--panel2); } }
 @media (prefers-reduced-motion: reduce) { .dl-x svg { transition: none; } }
-/* fees are unknown until confirmed (owner, Dec 22 2026): the words sit with the figures, once per screen */
+/* fees are unknown until confirmed (owner, Dec 22 2026): the words sit beside every figure */
 .dl-fw { white-space: nowrap; } .dl-w3 .dl-fw { display: none; } .dl-w3 thead .c-net small, .dl-w3 thead .c-ret small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 
 @media (max-width: 280px) { .dl-w1 .dl-info { flex-basis: 100%; } .dl-seg { flex-wrap: wrap; } }

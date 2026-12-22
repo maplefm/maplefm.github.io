@@ -3357,8 +3357,30 @@ function holdNote(seen, post, bits, t, open, rec) {
     return { id: "m" + d.t + "|" + d.s + "|" + d.item + "|" + d.p, item: d.item, name: showName(d.item), p: d.p, typ: typ, q: d.q || 1, t: d.t * 1000, seen: n.seen, st: n.st, eq: eq, x: eq ? x : null, sure: sure(l),
       roll: eq ? String(d.roll || "").replace(/\b(\d+) of (\d+) slots used\b/g, function (m, u, z) { return z - u + (z - u === 1 ? " slot left" : " slots left"); }) : "", s: l ? sname(l) : d.s, c: px.c, r: px.r, px: px, l: l };
   }
+  // Why a deal gets no profit estimate, or "" when its resale price stands up (Dec 22 2026). The estimate itself is
+  // unchanged, 5% under typical; what other sellers are doing right now has to back it. Without another shop open at or above
+  // this price, or 3 other sellers' sales in the last day, nothing fresh does. And when the cheapest such shop, or the
+  // price a quarter of those sellers took or less, is over 10% under the estimate, a resale would have to beat it. An equip is
+  // compared only with copies on its own line. Tested by thread 07: dev-cycle-8/07/12-WITHHOLD-ONLY.md
+  var RSALLOW = 0.1, RSMEMO = null;
+  function resaleNo(r) {
+    if (r.ask) return "The price rests on asking prices, not sales, so there is no profit estimate.";
+    var at = Math.floor(Date.now() / 6e4), k = r.id + "|" + r.typ; if (!RSMEMO || RSMEMO.d !== D || RSMEMO.at !== at) RSMEMO = { d: D, at: at, v: {} };
+    return RSMEMO.v[k] != null ? RSMEMO.v[k] : (RSMEMO.v[k] = resaleWhy(r));
+  }
+  function resaleWhy(r) {
+    var few = "Too few other shops and sales in the last day to estimate a resale.", i = D && D.byName[r.item], now = Date.now(), l = r.l; if (!i || D.preview) return few;
+    var me = String((l || r.px || {}).s || "").toLowerCase(), eq = !!i.equip, line = eq && l && l.x ? rollKey(i.item, l, slotsUsed(i.item, l)) : "", by = {}, ask = Infinity; if (eq && !line) return few;
+    var other = function (x) { return !x.chat && x.u > 0 && String(x.s || "").toLowerCase() !== me && (!eq || !!x.x && rollKey(i.item, x, slotsUsed(i.item, x)) === line); };
+    (i.buy || []).forEach(function (x) { if (x.u >= r.p && x.u < ask && x.st !== "gone" && x.st !== "sold" && now - x.t <= 2 * H && other(x)) ask = x.u; });
+    (i.sales || []).forEach(function (x) { if (now - x.t <= DAY && other(x)) { var w = String(x.s || "").toLowerCase(); (by[w] = by[w] || []).push(x.u); } });
+    // one vote per seller, however many they sold
+    var v = Object.keys(by).map(function (w) { return quant(by[w].sort(function (a, b) { return a - b; }), .5); }).sort(function (a, b) { return a - b; }), low = v.length >= 3 ? v[Math.round((v.length - 1) / 4)] : Infinity, back = r.typ * 0.95 * (1 - RSALLOW);
+    if (ask === Infinity && low === Infinity) return few;
+    return ask * 0.99 < back ? "Another shop is asking " + M(ask).replace(/[\ue000\ue001]/g, "") + ", well under typical, so there is no profit estimate." : low < back ? "Recent sales are well under typical, so there is no profit estimate." : "";
+  }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "349a8d1e", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "c735b7a5", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -3370,7 +3392,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         // kept in one place because it is being tested against real sales
         // (thread 07 supplies the tested method, how sure it is and how long a sale takes: {cut, conf, speed, rank}). A price
         // that rests on asking prices alone is no reliable valuation, so those deals show no profit
-        value: function (r) { return r.ask ? null : { cut: 0.05 }; }, fee: function () { return Math.max(0, Math.min(50, +loadLS("fm-fee", 0) || 0)); }, setFee: function (v) { saveLS("fm-fee", v); var f = $("pf-fee"); if (f) f.value = v; },
+        value: function (r) { var no = resaleNo(r); return no ? { no: no } : { cut: 0.05 }; }, fee: function () { return Math.max(0, Math.min(50, +loadLS("fm-fee", 0) || 0)); }, setFee: function (v) { saveLS("fm-fee", v); var f = $("pf-fee"); if (f) f.value = v; },
         roll: rollLoad, clearTools: function () { state.cat = "All"; state.sub = ""; $("freset").click(); },
         count: function (kind, n) { if (state.tab === (kind === "mega" ? "mega" : "deals")) $("count").textContent = n == null ? "" : fmt(n) + (n === 1 ? " deal" : " deals") + " available"; } });
       return DL_ON = window.FMDEALS;
@@ -3384,10 +3406,18 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!host.firstChild) host.appendChild(el("p", "note dl-wait", "Loading deals…"));
     dlLoad().then(function (L2) { if (L2) L2.render(kind, host, rows(), opt); else { host.textContent = ""; host.appendChild(el("p", "note dl-wait", "The deals list couldn't load. Reload the page to try again.")); } });
   }
+  // the quick first prices carry no shops and sales, so nothing can back an estimate yet: the lists wait for the full
+  // board instead of showing "No estimate" on every row and reordering a moment later. 10 seconds at most.
+  var DWAIT = 0;
+  function dealsWait() {
+    if (!D || !D.preview || DWAIT < 0) return false;
+    if (!DWAIT) DWAIT = setTimeout(function () { DWAIT = -1; if (state.tab === "deals" || state.tab === "mega") render(); }, 1e4); return true;
+  }
   function renderMega(fromLoad) {
     if (!fromLoad) loadMega();
     $("count").textContent = "";
-    dealsInto($("mega-list"), "mega", function () { return (MEGA || []).map(megaRow); }, { msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
+    var wait = dealsWait(); RSMEMO = null;
+    dealsInto($("mega-list"), "mega", function () { return wait ? [] : (MEGA || []).map(megaRow); }, { msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA && !wait ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
   }
   function bestRows(basel) {
     // a gap of a few mesos (arrows at 0.3 each) isn't a deal anyone would cross the market for
@@ -3423,7 +3453,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function renderDeals() {
     var basel = visible(); renderChips(basel); $("count").textContent = "";
-    dealsInto($("deal-list"), "best", function () { return bestRows(visible()); }, { tools: dealTools(true), tags: dealTags(), msg: ["No deals in view", "Nothing for sale under typical in the last day."] });
+    var wait = dealsWait(); RSMEMO = null; dealsInto($("deal-list"), "best", function () { return wait ? [] : bestRows(visible()); }, { tools: dealTools(true), tags: dealTags(), msg: wait ? ["Loading deals\u2026", ""] : ["No deals in view", "Nothing for sale under typical in the last day."] });
     // searching on this tab: say which matching items exist but aren't under typical right now, so none seem missing
     var also = $("deal-also"); also.textContent = ""; also.hidden = true;
     if (boardQ().trim()) {
@@ -7514,7 +7544,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   try { $("sound").checked = localStorage.getItem("fm-sound") === "1"; } catch (e) {}
   $("scrim").addEventListener("click", function () { closeCard(); });
   // searching again from an open item: start fresh instead of editing the last search
-  function freshQ() { if (cardOpen()) { var q = $("q"); q.select(); setTimeout(function () { q.select(); }, 0); } }
+  // once more after the click has put its caret, unless a key or Enter got there first: selecting again then typed over it
+  function freshQ() { if (cardOpen()) { var q = $("q"), v = q.value; q.select(); setTimeout(function () { if (document.activeElement === q && q.value === v) q.select(); }, 0); } }
   $("q").addEventListener("focus", freshQ); $("q").addEventListener("click", freshQ);
   // close the item panel: on a phone it slides the sheet away; on a wide screen it hides the panel and the price
   // list takes the full width until you pick another item
