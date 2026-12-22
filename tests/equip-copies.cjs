@@ -29,6 +29,9 @@ const look1 = [
   // 6. two copies, the second one's stats not read: it stays unread, never borrows the first one's
   row(GL, "SynthHalfRead", 1400000, { _o: 0, x: { ATT: 2, CRIT: 1, WDEF: 6, SLOTS: 4, UP: 1 } }),
   row(GL, "SynthHalfRead", 1400000, { _o: 1 }),
+  // 8. two identical copies sold in one look: the card shows them as one copy of two, and the price evidence counts two sales
+  row(SL, "SynthTwins", 2500000, { _o: 0, so: 1, x: st({ ATT: 37 }) }),
+  row(SL, "SynthTwins", 2500000, { _o: 1, so: 1, x: st({ ATT: 37 }) }),
   // 7. one copy whose stats one pass did not read: the other pass's read belongs to it
   row(SL, "SynthOneCopy", 2100000, { x: st({ ATT: 35 }) }),
 ];
@@ -51,7 +54,7 @@ fx.attach.override = { "https://api.maplefm.gg/data/snap": nul, "https://api.map
   "https://api.maplefm.gg/data/fast": () => ({ at: ix.at, docs: [] }), "https://api.maplefm.gg/data/fast?world=zenith": () => ({ at: ix.at, docs: [] }),
   "https://api.maplefm.gg/data/live": () => ({ "data/inbox.json": [doc(look1, "Partner", ix.at - 600e3), doc(look2, "Partner", ix.at - 300e3), doc(look3, "Partner", ix.at - 200e3), doc(otherScanner, "SynthScanner", ix.at - 290e3)] }),
   "https://api.maplefm.gg/data/live?world=zenith": () => ({ "data/inbox-zenith.json": [] }) };
-const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : "application/javascript", body: fs.readFileSync(R + f) }); });
+const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|equip-[a-z-]+\.js)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : "application/javascript", body: fs.readFileSync(R + f) }); });
 (async () => {
   const b = fx.attach(await pw.chromium.launch()), ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" })); await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' })); await local(ctx);
@@ -61,7 +64,7 @@ const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\
   const got = await p.evaluate(() => {
     const L = window.fmD().L || [], pick = (s, so) => L.filter((l) => l.s === s && !l.chat && (so == null || !!l.so === so));
     const sx = (l) => { const x = l.x || {}; return ["ATT", "CRIT", "LUK", "WDEF", "SLOTS"].filter((k) => typeof x[k] === "number").map((k) => k + x[k]).join(" ") || "unread"; };
-    const out = {}; ["SynthGlover", "SynthTriple", "SynthRepeat", "SynthSeller", "SynthHalfRead", "SynthOneCopy"].forEach((s) => { out[s] = { open: pick(s, false).map(sx).sort(), sold: pick(s, true).map(sx).sort() }; });
+    const out = {}; ["SynthGlover", "SynthTriple", "SynthRepeat", "SynthSeller", "SynthHalfRead", "SynthOneCopy", "SynthTwins"].forEach((s) => { out[s] = { open: pick(s, false).map(sx).sort(), sold: pick(s, true).map(sx).sort() }; });
     return out;
   });
   if (process.argv[2] === "print") console.log(JSON.stringify(got, null, 1));
@@ -76,5 +79,10 @@ const local = (ctx) => ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\
   await p.evaluate((n) => { location.hash = "#item=" + encodeURIComponent(n); }, SL); await p.waitForTimeout(1500);
   const cardTxt = await p.evaluate(() => (document.querySelector("#ip") || {}).innerText || "");
   ok("card opens without errors", cardTxt.length > 50 && !errs.length, errs.join("; ").slice(0, 200));
+  // 8. the card's price evidence: identical sold copies are each their own row for the engine (copy numbers 0 and 1)
+  const tw = await p.evaluate((n) => { const T = window.FMEQ && window.FMEQ._t; const i = window.fmD().byName[n]; if (!T || !T.evRows) return "card code not loaded";
+    const cs = T.copies(i).filter((c) => c.l.s === "SynthTwins"); const rows = T.evRows(n, cs);
+    return { cardCopies: cs.map((c) => c.kind + "x" + c.n), rows: rows.map((r) => (r.so ? "sold" : "open") + ":" + r._o).sort() }; }, SL);
+  ok("8. two identical copies sold: one card copy of two, two engine rows with copy numbers 0 and 1", tw && eq(tw.cardCopies, ["soldx2"]) && eq(tw.rows, ["sold:0", "sold:1"]), JSON.stringify(tw));
   await b.close(); console.log(log.join("\n")); process.exit(log.some((l) => l.startsWith("FAIL")) ? 1 : 0);
 })().catch((e) => { console.error("FAIL equip-copies crashed: " + e.message); process.exit(2); });
