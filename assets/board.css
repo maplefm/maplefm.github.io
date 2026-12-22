@@ -2198,7 +2198,9 @@ body.sbon .side { margin-bottom: var(--sbh, 52px) !important; }
 @media (pointer: coarse) {
   .sheetback, .wtb .ltab, .lsort, .side .sh, .fbtn, .wbtn, .cchip, .eqx, .advbtn, .soldbtn, .side .pin, .fullh, .cfb, .worldsw button, .allitems, .hcov, .strip button.st.scannow { position: relative; }
   .sheetback::after, .ltab::after, .lsort::after, .side .sh::after, .fbtn::after, .wbtn::after, .cchip::after, .eqx::after, .advbtn::after, .soldbtn::after, .side .pin::after, .fullh::after, .cfb::after, .worldsw button::after, .allitems::after, .hcov::after, .scannow::after { content: ""; position: absolute; inset: -5px 0; }
-  .cchip::after, .eqx::after, .soldbtn::after, .advbtn::after { inset: -3px -1px; } .fbtn::after { inset: -5px -4px; } .side .sh::after { inset: -9px -4px; } .fullh::after, .cfb::after { inset: -9px 0; } .worldsw button::after { inset: -1px 0; } .allitems::after, .hcov::after, .scannow::after { inset: -13px 0; } .side .pin::after { inset: -4px 0; }
+  .cchip::after, .eqx::after, .soldbtn::after, .advbtn::after { inset: -3px -1px; } .fbtn::after { inset: -5px -4px; } .side .share { gap: 14px; } .side .share .sh { width: 30px; height: 30px; } .side .sh::after { inset: -7px; } .fullh::after, .cfb::after { inset: -9px 0; } .worldsw button::after { inset: -1px 0; } .allitems::after, .hcov::after, .scannow::after { inset: -13px 0; } .side .pin::after { inset: -4px 0; }
+  a.slink.tv { position: relative; margin-left: 8px; } a.slink.tv::after { content: ""; position: absolute; inset: -15px; } .ifoot .wrongl { position: relative; } .ifoot .wrongl::after { content: ""; position: absolute; inset: -10px 0; }
+  .toplinks { row-gap: 0; } .toplinks a { padding: 5px 0; }
 }
 #side:focus { outline: none; }
 /* a reader's own high contrast colours: keep what only a fill or a tint said */
