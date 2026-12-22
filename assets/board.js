@@ -3338,7 +3338,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       roll: eq ? String(d.roll || "").replace(/\b(\d+) of (\d+) slots used\b/g, function (m, u, z) { return z - u + (z - u === 1 ? " slot left" : " slots left"); }) : "", s: l ? sname(l) : d.s, c: px.c, r: px.r, px: px, l: l };
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "3edb667f", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "349a8d1e", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -3351,7 +3351,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         // (thread 07 supplies the tested method, how sure it is and how long a sale takes: {cut, conf, speed, rank}). A price
         // that rests on asking prices alone is no reliable valuation, so those deals show no profit
         value: function (r) { return r.ask ? null : { cut: 0.05 }; }, fee: function () { return Math.max(0, Math.min(50, +loadLS("fm-fee", 0) || 0)); }, setFee: function (v) { saveLS("fm-fee", v); var f = $("pf-fee"); if (f) f.value = v; },
-        roll: rollLoad, clearTools: function () { $("freset").click(); },
+        roll: rollLoad, clearTools: function () { state.cat = "All"; state.sub = ""; $("freset").click(); },
         count: function (kind, n) { if (state.tab === (kind === "mega" ? "mega" : "deals")) $("count").textContent = n == null ? "" : fmt(n) + (n === 1 ? " deal" : " deals") + " available"; } });
       return DL_ON = window.FMDEALS;
     }, function () { DL_P = null; return null; });
@@ -3389,9 +3389,21 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (on) { if (!DTOOLS.at.parentNode) DTOOLS.el.parentNode.insertBefore(DTOOLS.at, DTOOLS.el); return DTOOLS.el; }
     if (DTOOLS.at.parentNode) { DTOOLS.at.parentNode.insertBefore(DTOOLS.el, DTOOLS.at); DTOOLS.at.remove(); } return null;
   }
+  // those controls sit in the closed Filter here, and Prices shares them: each one that leaves deals out shows as a tag
+  // beside the count, so a kind picked on Prices never shortens this list unsaid (Dec 22 2026)
+  function dealTags() {
+    var a = [], lr = lvRange(), c = $("cls"), add = function (t, f) { a.push([t, function () { f(); syncPresets(); render(); }]); };
+    if (state.cat !== "All") add((CATNAME[state.cat] || state.cat) + (state.sub ? ": " + state.sub : ""), function () { state.cat = "All"; state.sub = ""; });
+    if (c.value) add(c.options[c.selectedIndex].text, function () { c.value = ""; });
+    if (lr[0] != null || lr[1] != null) add("Level " + (lr[0] == null ? "up to " + lr[1] : lr[1] == null ? lr[0] + " or more" : lr[0] + " to " + lr[1]), function () { $("lv-min").value = ""; $("lv-max").value = ""; });
+    if (!$("f-cash").checked) add("No Cash Shop items", function () { $("f-cash").checked = true; });
+    if ($("f-sold").checked) add("Only items with sales", function () { $("f-sold").checked = false; });
+    if ($("f-bids").checked) add("Only items people are buying", function () { $("f-bids").checked = false; });
+    return a;
+  }
   function renderDeals() {
     var basel = visible(); renderChips(basel); $("count").textContent = "";
-    dealsInto($("deal-list"), "best", function () { return bestRows(visible()); }, { tools: dealTools(true), msg: ["No deals in view", "Nothing for sale under typical in the last day."] });
+    dealsInto($("deal-list"), "best", function () { return bestRows(visible()); }, { tools: dealTools(true), tags: dealTags(), msg: ["No deals in view", "Nothing for sale under typical in the last day."] });
     // searching on this tab: say which matching items exist but aren't under typical right now, so none seem missing
     var also = $("deal-also"); also.textContent = ""; also.hidden = true;
     if (boardQ().trim()) {

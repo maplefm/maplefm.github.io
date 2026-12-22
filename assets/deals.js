@@ -159,7 +159,7 @@
   function sortBy(V, k) { var S = V.S; if (S.k === k) S.dir = -S.dir; else { S.k = k; S.dir = KEY[k][2]; } keep(V); redo(V); }
   function clear(V) { var S = V.S; S.budget = 0; S.age = 0; S.f = {}; if (H.clearTools && V.tools) H.clearTools(); keep(V); redo(V); }
   function chips(V) {
-    var S = V.S, a = [], add = function (t, f) { a.push([t, f]); };
+    var S = V.S, a = (V.tags || []).slice(), add = function (t, f) { a.push([t, f]); };   // what the board's own controls leave out comes first
     if (S.budget) add("Budget " + M(S.budget), function () { S.budget = 0; });
     RANGE.forEach(function (x) { var v = S.f[x[0]]; if (v) add(x[1] + " " + (v[0] != null && v[1] != null ? x[2](v[0]) + " to " + x[2](v[1]) : v[0] != null ? x[2](v[0]) + " or more" : "up to " + x[2](v[1])), function () { delete S.f[x[0]]; }); });
     if (S.age) add((V.kind === "mega" ? "Posted" : "Seen") + " in the last " + AGE.filter(function (g) { return g[0] === S.age; })[0][1], function () { S.age = 0; });
@@ -249,10 +249,11 @@
     }
     C.forEach(function (c) { var b = btn("dl-chip", c[0] + " \u2715", function () { c[1](); keep(V); redo(V); V.fb.focus({ preventScroll: true }); }); b.setAttribute("aria-label", "Remove filter: " + c[0]); inf.appendChild(b); });
     if (C.length) inf.appendChild(btn("dl-clr", "Clear all", function () { clear(V); V.fb.focus({ preventScroll: true }); }));
-    inf.hidden = !V.rows.length; V.seg.hidden = !V.rows.length; V.fb.hidden = !V.rows.length && !V.tools; if (V.fb.hidden) V.fp.hidden = true;   // nothing to sort or filter yet
+    inf.hidden = !V.rows.length && !C.length; V.seg.hidden = !V.rows.length; V.fb.hidden = !V.rows.length && !V.tools; if (V.fb.hidden) V.fp.hidden = true;   // nothing to sort or filter yet
     var none = !R.on.length && !old.length; V.none.hidden = !none; tb.parentNode.hidden = none;
-    if (none) { V.none.textContent = ""; var ms = V.msg, st = E("strong", null, ms && !V.rows.length ? ms[0] : C.length && hid ? "No deals match your filters" : "Nothing available right now"); V.none.appendChild(st);
-      V.none.appendChild(document.createTextNode(ms && !V.rows.length ? ms[1] || "" : C.length && hid ? "Raise your budget or clear a filter." : "New deals show here as soon as a scanner finds them."));
+    var cut = C.length && (hid || !V.rows.length && V.tags && V.tags.length);   // filters are why nothing shows
+    if (none) { V.none.textContent = ""; var ms = cut ? null : V.msg, st = E("strong", null, ms && !V.rows.length ? ms[0] : cut ? "No deals match your filters" : "Nothing available right now"); V.none.appendChild(st);
+      V.none.appendChild(document.createTextNode(ms && !V.rows.length ? ms[1] || "" : cut ? (S.budget ? "Raise your budget or clear a filter." : "Clear a filter to see more.") : "New deals show here as soon as a scanner finds them."));
       if (ms && ms[2] && !V.rows.length) V.none.appendChild(btn("dl-again", "Try again", ms[2])); }
     V.say.textContent = V.rows.length ? R.on.length + " deals available, " + KEY[S.k][S.dir < 0 ? 3 : 4].toLowerCase() + " first" : "";
     V.shown = { on: R.on, off: old }; if (H.count) H.count(V.kind, !V.rows.length ? null : R.on.length, V.rows.length);
@@ -260,12 +261,12 @@
   window.FMDEALS = {
     init: function (h) { H = h; },
     // kind: mega or best. rows: see board.js dealRow(). opt.msg: what to say when there are none. opt.tools: the board's
-    // own kind, class and watchlist controls, shown inside Filter
+    // own kind, class and watchlist controls, shown inside Filter. opt.tags: what those controls leave out, [words, undo]
     render: function (kind, host, rows, opt) {
       var V = VIEWS[kind]; opt = opt || {};
       if (!V || V.host !== host) { V = VIEWS[kind] = { kind: kind, host: host, S: saved(kind), open: false, exp: null, rows: [] }; build(V); }
       // two scanners reading one deal at the same moment can record it twice: one row for it
-      var had = {}; V.rows = rows.filter(function (r) { if (!(r.p > 0 && r.typ > 0) || had[r.id]) return false; return had[r.id] = true; }); V.msg = opt.msg; V.tools = opt.tools || null;
+      var had = {}; V.rows = rows.filter(function (r) { if (!(r.p > 0 && r.typ > 0) || had[r.id]) return false; return had[r.id] = true; }); V.msg = opt.msg; V.tools = opt.tools || null; V.tags = opt.tags || [];
       if (V.tools && V.tools.parentNode !== V.fp) V.fp.insertBefore(V.tools, V.fp.firstChild);
       draw(V);
     },

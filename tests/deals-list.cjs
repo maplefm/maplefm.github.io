@@ -93,6 +93,19 @@ async function best(b, s) {
   ok(s, "Best deals: the kind, class and watchlist controls sit in Filter", await p.evaluate(() => !!document.querySelector("#deal-list .dl-fp .tools"))); await p.locator(s === "desk" ? '.sn-links [data-nb="prices"]' : '.nb [data-nb="prices"]').click(); await p.waitForTimeout(400); ok(s, "and are back on the Board after", await p.evaluate(() => { const t = document.querySelector(".tools"); return t && !t.closest(".dls") && t.offsetHeight > 0; }));
   ok(s, "no script errors", !p.errs.length, p.errs[0]); await p.context().close();
 }
+// Prices and Best deals share the kind, class and level controls, and here those sit inside the closed Filter: whatever
+// they leave out must be said beside the count, and come back with one press. (A deal can turn two hours old meanwhile
+// and move to the older ones, so the full count may drop by one or two)
+async function kinds(b, s) {
+  const p = await open(b, s), press = async (l) => { await (s === "desk" ? l.click() : l.tap()); await p.waitForTimeout(400); }, on = s === "desk" ? ".sn-links" : ".nb";
+  await go(p, s, "best"); const all = (await list(p, "best")).rows.length; await press(p.locator(on + ' [data-nb="prices"]')); await press(p.locator('#chips .cchip[aria-label^="Scrolls"]')); await press(p.locator(on + ' [data-nb="deals"]'));
+  let z = await list(p, "best"); const f = () => p.locator("#deal-list .dl-fb").textContent(); ok(s, "Scrolls picked on Prices: Best deals says only scrolls are shown", z.rows.length < all && /Scrolls ✕/.test(z.info) && /1/.test(await f()), [all, z.rows.length, z.info]);
+  await press(p.locator("#deal-list .dl-chip", { hasText: "Scrolls" })); z = await list(p, "best"); ok(s, "its tag brings every kind back", z.rows.length <= all && z.rows.length >= all - 2 && !/✕/.test(z.info), [all, z.rows.length, z.info]);
+  await p.evaluate(() => { document.querySelector('#chips .cchip[aria-label^="Weapons"]').click(); const c = document.getElementById("cls"); c.value = "8"; c.dispatchEvent(new Event("change", { bubbles: true })); const l = document.getElementById("lv-min"); l.value = "199"; l.dispatchEvent(new Event("input", { bubbles: true })); l.dispatchEvent(new Event("change", { bubbles: true })); }); await p.waitForTimeout(500);
+  const none = await p.evaluate(() => { const h = document.getElementById("deal-list"); return { tags: [...h.querySelectorAll(".dl-chip")].filter((e) => e.offsetHeight).map((e) => e.textContent), text: h.innerText, over: document.documentElement.scrollWidth - innerWidth }; });
+  ok(s, "a kind, class and level with no deals: all three are named, and the page says the filters did it", none.tags.length === 3 && /No deals match your filters/.test(none.text) && none.over <= 0, none);
+  await press(p.locator("#deal-list .dl-clr")); z = await list(p, "best"); ok(s, "Clear all clears those too", z.rows.length <= all && z.rows.length >= all - 2 && !/✕|Clear all/.test(z.info), [all, z.rows.length, z.info]); ok(s, "no script errors", !p.errs.length, p.errs[0]); await p.context().close();
+}
 // two things a list like this could quietly get wrong: a deal that has sold since, and a resale nobody can estimate
 async function honest(b, s) {
   const p = await open(b, s), c = p.context();
@@ -167,7 +180,7 @@ async function states(b, s) {
   await c.close();
 }
 (async () => {
-  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, honest, visitor, early, states, many].concat(s === "desk" ? [keys] : []).map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
+  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, kinds, honest, visitor, early, states, many].concat(s === "desk" ? [keys] : []).map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
   // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /deals-list/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
