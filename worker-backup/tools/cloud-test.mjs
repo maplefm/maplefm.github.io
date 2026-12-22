@@ -48,7 +48,7 @@ try {
   await settle();
   const want = [...f.env.ACCOUNTS.m].filter(([k]) => keyKind(k)[1] === "copy"), rows = (q) => q.map((x) => JSON.stringify(x)).sort().join("\n");
   const diff = await look(async (e) => {
-    const out = []; for (let i = 0; i < want.length; i += 5) await Promise.all(want.slice(i, i + 5).map(async ([k, v]) => { const g = await e.ACCOUNTS.getWithMetadata(k, { type: "text" }); if (g.value !== v.v || JSON.stringify(g.metadata ?? null) !== JSON.stringify(v.meta ?? null)) out.push(k.split(":")[0]); }));
+    const out = []; for (let i = 0; i < want.length; i += 5) await Promise.all(want.slice(i, i + 5).map(async ([k, v]) => { const g = await e.ACCOUNTS.getWithMetadata(k, { type: "arrayBuffer" }); if (!g.value || Buffer.compare(Buffer.from(g.value), Buffer.from(v.v)) || JSON.stringify(g.metadata ?? null) !== JSON.stringify(v.meta ?? null)) out.push(k.split(":")[0]); }));
     let n = 0, cursor; do { const l = await e.ACCOUNTS.list({ cursor }); n += l.keys.length; cursor = l.list_complete ? null : l.cursor; } while (cursor); if (n !== want.length) out.push("count " + n);
     for (const [t, kind] of TABLES) { if (kind !== "copy") continue; let a; try { a = f.env.INBOX_DB.sq.prepare(`SELECT * FROM ${t}${t === "settings_old" ? " WHERE at > " + (T - 26 * 3600) : ""}`).all(); } catch { continue; } const b = (await e.INBOX_DB.prepare(`SELECT * FROM ${t}`).all()).results; if (rows(a) !== rows(b)) out.push("table " + t); }
     return out; });

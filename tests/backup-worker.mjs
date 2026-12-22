@@ -1,12 +1,12 @@
 // The accounts backup Worker (worker-backup/), offline, with made-up accounts. No network, no real key.
 // Run: node --experimental-sqlite tests/backup-worker.mjs            planted faults: add "faults"
 import { readFileSync, readdirSync } from "node:fs";
-import { fakeEnv, fill, A, trades } from "./backup-fake.mjs";
+import { fakeEnv, fill, A, trades, ODD } from "./backup-fake.mjs";
 import { tick } from "../worker-backup/src/index.js";
 import worker from "../worker-backup/src/index.js";
 import { makeRecoveryKey, unlock, pubOf, fingerprint } from "../worker-backup/src/seal.js";
 import { openCopy, testKey, putBack, oneAccount, sealKept } from "../worker-backup/src/open.js";
-import { toDelete, makeId, idTime, V1, STATUS } from "../worker-backup/src/copy.js";
+import { toDelete, makeId, idTime, V1, STATUS, stored } from "../worker-backup/src/copy.js";
 import { RECOVERY_PUBLIC_KEY } from "../worker-backup/src/key.js";
 import { keyKind, tableKind } from "../worker-backup/src/kinds.js";
 let bad = 0, n = 0; const ok = (what, x, seen) => { n++; if (!x) { bad++; console.log("FAIL " + what + (seen === undefined ? "" : "  saw: " + JSON.stringify(seen).slice(0, 300))); } else console.log("ok   " + what); };
@@ -22,7 +22,8 @@ ok("a first copy is made and marked ok", m.state === "ok" && r.copies().length =
 ok("nothing is written to the accounts store or the database", r.writes.kv === 0 && r.writes.db === 0, r.writes);
 ok("a long history is spread over parts, none read whole into one", m.parts.length > 1, m.parts.length);
 let recs = await openCopy(m, r.get(m.id), owner.key); const keys = new Set(recs.filter((x) => x.k).map((x) => x.k));
-ok("every lasting record is in it, character for character", [...r.env.ACCOUNTS.m].filter(([k]) => keyKind(k)[1] === "copy").every(([k, v]) => (recs.find((x) => x.k === k) || {}).v === v.v));
+ok("every lasting record is in it, character for character", [...r.env.ACCOUNTS.m].filter(([k]) => keyKind(k)[1] === "copy").every(([k, v]) => JSON.stringify(stored(recs.find((x) => x.k === k) || {})) === JSON.stringify(v.v)));
+ok("a name with an unreadable character saved in it is copied as the text it is; a value that isn't text, byte for byte", recs.some((x) => x.k === "acct:" + A(3) && !x.enc && x.v.includes("Synth\ufffdtic 3")) && recs.some((x) => x.k === "feed:bytes" && x.enc === "base64" && String(stored(x)) === String(ODD)));
 ok("quest logs and training builds are in it (the earlier backup left them out)", keys.has("quests:" + A(1)) && keys.has("build:" + A(3)));
 ok("sign-in codes, tokens, counters and pictures are not", !["code:123456", "tb:apptoken", "hit:skip:1", "snap:board", "tipimg:0123"].some((k) => keys.has(k)));
 ok("the database's own account tables are in it, turns, posts and visit days are not", recs.some((x) => x.t === "settings" && x.row) && recs.some((x) => x.t === "claims") && !recs.some((x) => ["turns", "posts", "signin"].includes(x.t)));
@@ -85,7 +86,7 @@ for (const [what, set, why] of [["the accounts store is down", (q) => { q.fail.g
   r.fail.get = r.fail.list = r.fail.db = r.fail.put = 0; r.clock.t += 3600; ok("  the next hour makes the copy", (await r.go()).state === "ok" && r.last().last_copy);
 }
 r = await rig(small); await r.go(); r.clock.t += 6 * 3600; const g0 = r.env.DATA.get; r.env.DATA.get = async (k) => { if (k.endsWith("manifest.json")) throw new Error("unexpected, about acct:" + A(1)); return g0(k); }; x = await r.go();
-ok("an error nobody foresaw: marked failed, and its words stay out", x.why === "error" && r.marks().some((k) => k.endsWith(".failed-error")) && !/90000/.test([...r.b.keys()].join() + r.logs.join() + JSON.stringify(r.last())), [x, r.marks()]);
+ok("an error nobody foresaw: marked failed, and its words stay out", x.why === "error_start" && r.marks().some((k) => k.endsWith(".failed-error_start")) && !/90000/.test([...r.b.keys()].join() + r.logs.join() + JSON.stringify(r.last())), [x, r.marks()]);
 r = await rig(small); r.fail.get = 2; r.fail.db = 1; r.fail.list = 1; ok("short outages are ridden out in the same run", (await r.go()).state === "ok");
 r = await rig(small); r.fail.lost = 1; x = await r.go(); ok("a write whose answer was lost: still one good copy, nothing written over", x.state === "ok" && r.env.DATA.over === 0, x);
 r = await rig(small); r.env.DATA.onPut = (k) => { if (k.endsWith("part-0001")) { const o = r.b.get(k); o.u = flip(o.u, 60); } }; x = await r.go(); ok("a part the bucket stored wrongly: the copy is never listed", x.why === "read_back" && !r.copies().length, x);
