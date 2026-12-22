@@ -2742,8 +2742,8 @@
   function watched() { var w = {}; Object.keys(WATCH).forEach(function (k) { w[k] = 1; }); POS.forEach(function (p) { w[p.i] = 1; }); return Object.keys(w); }
   function plSpan(v) { return el("span", "num mz pl " + (v >= 0 ? "up" : "down"), (v >= 0 ? "+" : "−") + short(Math.abs(v))); }
   function renderWatchRows() {
-    var wb = $("watch-rows"); wb.textContent = "";
-    watched().forEach(function (name) {
+    var wb = $("watch-rows"), names = $("items-view").contains(wb) ? Object.keys(WATCH) : watched(); wb.textContent = "";   // My Items already lists what is held
+    names.forEach(function (name) {
       var i = D.byName[name], tr = el("tr"); tr.dataset.item = name;
       if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, name));
       var tc = el("td"); if (i) tc.appendChild(money(i.typ)); tr.appendChild(tc);
@@ -2771,7 +2771,7 @@
       else rc.appendChild(el("small", null, "position"));
       tr.appendChild(rc); wb.appendChild(tr);
     });
-    $("watch-empty").hidden = watched().length > 0;
+    $("watch-empty").hidden = names.length > 0;
   }
   function renderPos() {
     fillNames();
@@ -7704,7 +7704,7 @@
   // the page is opened (or, for someone with items saved, once the board is idle, to note the day's value). It keeps no
   // list of its own: everything is read from and saved to the trade journal through this door. ?items=old, or a failed
   // download, shows the two pages before it.
-  var MIV = "86188282", MI_P = null, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
+  var MIV = "9911209e", MI_P = null, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
   function miLoad() {
     if (window.FMItems) return Promise.resolve(window.FMItems);
     if (MI_P) return MI_P;
@@ -7774,7 +7774,7 @@
     sources: function () { return [].map.call($("sell-src").options, function (o) { return { v: o.value, t: o.textContent, on: o.selected }; }); },
     source: function (v) { $("sell-src").value = v; $("sell-src").dispatchEvent(new Event("change")); return loadGame(); },
     watch: function (box) {   // the watch list and its alerts, moved into the page as they are
-      var t = $("watch-rows").closest(".tbox"), c = document.querySelector(".watchcfg"); if (t.parentNode !== box) { box.appendChild(c); box.appendChild(t); } renderWatchRows(); return watched().length; },
+      var t = $("watch-rows").closest(".tbox"), c = document.querySelector(".watchcfg"); if (t.parentNode !== box) { c.querySelector("label").firstChild.data = "Ping me when a starred item, or one I hold, moves more than "; $("watch-empty").lastChild.data = "Star an item on its card to follow it. What you hold is watched already."; box.appendChild(c); box.appendChild(t); } renderWatchRows(); return watched().length; },
     csv: function () { $("pf-csv").click(); }, fee: function (v) { if (v != null) { saveLS("fm-fee", v); $("pf-fee").value = v; syncPOS(); } return ledger(WORLD).fee; },
     get: function (k, d) { return loadLS(k, d); }, put: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
     open: function (n) { FMS.openItem(n); }, prices: function () { $("tab-prices").click(); }, on: function () { return state.tab === "items"; }, b1v: function () { return B1V; }, miv: function () { return MIV; }

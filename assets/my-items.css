@@ -60,7 +60,8 @@ html.mi-open { overflow: hidden; }
 .mi details summary::after { content: ""; width: 7px; height: 7px; margin: -3px 4px 0 10px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .mi details[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
 .mi .m-more { border-top: 1px solid var(--line); padding: 0 16px; } .mi .m-more > div { padding-bottom: 14px; display: grid; gap: 0; } .mi .m-more p { padding: 10px 0; }
-.mi .m-watch { padding: 2px 16px; } .mi .m-watch[open] { padding-bottom: 14px; } #mi-watchin { overflow-x: auto; }
+.mi .m-watch { padding: 2px 16px; } .mi .m-watch[open] { padding-bottom: 14px; } #mi-watchin .tbox { overflow: visible; border: 0; box-shadow: none; background: none; } #mi-watchin table { width: 100%; }
+#mi-watchin input { min-height: 44px; box-sizing: border-box; } #mi-watchin .rm { min-width: 44px; min-height: 44px; }
 .mi .feel { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; font-size: 14px; }
 .mi .lot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); min-height: 48px; }
 .mi .lot > :first-child { flex: 1; min-width: 0; }
@@ -163,3 +164,8 @@ html.mi-open { overflow: hidden; }
   .mi.toast { bottom: 12px; }
 }
 @media (prefers-reduced-motion: no-preference) { .mi .m-sheet { animation: mi-up .16s ease-out; } @keyframes mi-up { from { transform: translateY(14px); opacity: .4; } } }
+/* the watch list on a phone: what to follow and the price to be told at, with nothing off the side */
+@media (max-width: 700px) {
+  #mi-watchin th:nth-child(4), #mi-watchin td:nth-child(4), #mi-watchin th:nth-child(5), #mi-watchin td:nth-child(5), #mi-watchin th:nth-child(6), #mi-watchin td:nth-child(6), #mi-watchin th:nth-child(3), #mi-watchin td:nth-child(3) { display: none; }
+  #mi-watchin table { min-width: 0; } #mi-watchin td, #mi-watchin th { padding-left: 4px; padding-right: 4px; } #mi-watchin .under-in { width: 84px; }
+}
