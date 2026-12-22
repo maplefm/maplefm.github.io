@@ -19,9 +19,10 @@
 
 import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memberWorlds } from "./worlds.js";
 import { statReport, densify, itemdb } from "./statcheck.js";
-import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
+import { cleanAlert, runAlerts, reindex, reindexAll, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
 import { shownName } from "./names.js";
+import { inTurn, saveAcct } from "./keep.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
 import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId, channelByName, chPost } from "./market.js";
@@ -49,7 +50,7 @@ export default {
     // the stat check no longer DMs on its own: its findings ride in the 8:30 AM morning summary (owner, Nov 29 2026)
     ctx.waitUntil(statReport(env, { dm: (m) => env.ACCOUNTS.put("morning:stat:" + etParts(Date.now()).day, String(m), { expirationTtl: 3 * DAY }).then(() => 1), acc: () => accuracyReport(env) }).catch(() => {}));
     ctx.waitUntil((async () => { const et = etParts(Date.now()); if ((et.hour === 8 && et.minute >= 30) || (et.hour > 8 && et.hour < 12)) await morningScore(env); })().catch((e) => env.ACCOUNTS.put("score:err", String(e && e.stack || e).slice(0, 500))));
-    if (!ev.cron || /^17 /.test(ev.cron)) { ctx.waitUntil(syncRoles(env)); ctx.waitUntil(syncWorldRoles(env, GUILD).then((r) => env.ACCOUNTS.put("worlds:sync", JSON.stringify(Object.assign({ at: now() }, r)))).catch((e) => env.ACCOUNTS.put("worlds:sync", JSON.stringify({ at: now(), error: String(e) })))); }
+    if (!ev.cron || /^17 /.test(ev.cron)) { ctx.waitUntil(syncRoles(env)); ctx.waitUntil(reindexAll(env).catch(() => {})); ctx.waitUntil(syncWorldRoles(env, GUILD).then((r) => env.ACCOUNTS.put("worlds:sync", JSON.stringify(Object.assign({ at: now() }, r)))).catch((e) => env.ACCOUNTS.put("worlds:sync", JSON.stringify({ at: now(), error: String(e) })))); }
   },
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -246,7 +247,7 @@ async function callback(req, env, url) {
     if (j && (j.status === 201 || j.status === 204)) { acct.inGuild = true; acct.joinedVia = "signin"; }
   }
   if (!acct.code) acct.code = await newCode(env, u.id);
-  await env.ACCOUNTS.put(key, JSON.stringify(acct));
+  await saveAcct(env, acct, ["name", "username", "avatar", "discordCreated", "lastSeen", "roles", "inGuild", "joinedVia", "code"]);
   const ref = cookie(req, "fm_ref");
   if (ref && !(acct.crew && acct.crew.by)) await crewJoin(env, acct, ref, "link", { isAdmin, env }).catch(() => {});
   const session = await sign(env.SESSION_SECRET, u.id + "|" + (now() + 30 * DAY));
@@ -336,15 +337,14 @@ async function updateMe(req, env) {
   const a = await whoami(req, env);
   if (!a) return json({ error: "sign in first" }, 401);
   const b = await req.json().catch(() => ({}));
-  if (typeof b.ign === "string") a.ign = b.ign.replace(/[^A-Za-z0-9]/g, "").slice(0, 13);
-  if (typeof b.paypal === "string") {
-    const v = b.paypal.trim().toLowerCase();
-    if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return json({ error: "That doesn't look like an email address." }, 400);
-    if (v !== a.paypal) { a.paypal = v; a.paypalChanged = now(); }   // a changed handle holds payouts for 7 days
-  }
-  if (typeof b.adult === "boolean") a.adult = b.adult;
-  a.updated = now();
-  await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
+  const pay = typeof b.paypal === "string" ? b.paypal.trim().toLowerCase() : null;
+  if (pay && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pay)) return json({ error: "That doesn't look like an email address." }, 400);
+  await saveAcct(env, a, (k) => {
+    if (typeof b.ign === "string") k.ign = b.ign.replace(/[^A-Za-z0-9]/g, "").slice(0, 13);
+    if (pay !== null && pay !== k.paypal) { k.paypal = pay; k.paypalChanged = now(); }   // a changed handle holds payouts for 7 days
+    if (typeof b.adult === "boolean") k.adult = b.adult;
+    k.updated = now();
+  });
   return json({ ok: true, account: publicView(a) });
 }
 
@@ -384,7 +384,7 @@ async function twitchCallback(req, env, url) {
   if (owner && owner !== a.id) return text("That Twitch channel is already connected to another account.", 409);
   if (a.twitch && a.twitch.login && a.twitch.login !== me.login.toLowerCase()) await env.ACCOUNTS.delete("twitch:" + a.twitch.login);
   a.twitch = { login: me.login.toLowerCase(), id: me.id, name: me.display_name || me.login, at: now() };
-  await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
+  await saveAcct(env, a, ["twitch"]);
   await env.ACCOUNTS.put("twitch:" + a.twitch.login, a.id);
   const h = new Headers({ Location: env.SITE + "/earn.html#signed-in" });
   h.append("Set-Cookie", `fm_tstate=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`);
@@ -396,7 +396,7 @@ async function twitchUnlink(req, env) {
   if (!a) return json({ error: "sign in first" }, 401);
   if (a.twitch && a.twitch.login) await env.ACCOUNTS.delete("twitch:" + a.twitch.login);
   delete a.twitch;
-  await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
+  await saveAcct(env, a, ["twitch"]);
   return json({ ok: true, account: publicView(a) });
 }
 
@@ -412,10 +412,8 @@ async function link(req, env) {
   if (!a) return json({ error: "account missing" }, 404);
   const owner = await env.ACCOUNTS.get("watcher:" + hid);
   if (owner && owner !== id) return json({ error: "This watcher is already linked to another account." }, 409);
-  a.watchers = a.watchers || [];
-  if (!a.watchers.some(w => w.hid === hid)) a.watchers.push({ hid, at: now() });
-  a.code = await newCode(env, id, code);   // a code works once
-  await env.ACCOUNTS.put("acct:" + id, JSON.stringify(a));
+  const next = await newCode(env, id, code);   // a code works once
+  await saveAcct(env, a, (k) => { k.watchers = k.watchers || []; if (!k.watchers.some(w => w.hid === hid)) k.watchers.push({ hid, at: now() }); k.code = next; });
   await env.ACCOUNTS.put("watcher:" + hid, id);
   return json({ ok: true, name: a.name, ign: a.ign });
 }
@@ -1816,24 +1814,28 @@ function cleanName(n) { return String(n || "").replace(/[\u0000-\u001f<>]/g, "")
 async function getQuests(req, env) {
   const a = await whoami(req, env);
   if (!a) return json({ signedIn: false });
-  return json(Object.assign({ signedIn: true }, await loadQ(env, a.id)), 200, { "Cache-Control": "no-store" });
+  return json(Object.assign({ signedIn: true, id: a.id }, await loadQ(env, a.id)), 200, { "Cache-Control": "no-store" });
 }
 async function putQuests(req, env) {
   const a = await whoami(req, env);
   if (!a) return json({ error: "sign in first" }, 401);
   const raw = await req.text(); if (raw.length > 40000) return json({ error: "too big" }, 413);
   let b; try { b = JSON.parse(raw); } catch (e) { return json({ error: "bad json" }, 400); }
-  const q = await loadQ(env, a.id), t = now();
-  // set: {"Quest name": "done" | "doing" | null}
-  for (const [k0, v] of Object.entries(b.set || {}).slice(0, 400)) {
-    const k = cleanName(k0); if (!k) continue;
-    delete q.done[k]; delete q.doing[k];
-    if (v === "done") q.done[k] = t; else if (v === "doing") q.doing[k] = t;
-  }
-  if (b.level != null) { const lv = Math.max(0, Math.min(250, parseInt(b.level, 10) || 0)); q.level = lv; }
-  q.updated = t;
-  await env.ACCOUNTS.put(QKEY(a.id), JSON.stringify(q));
-  return json(Object.assign({ ok: true }, q));
+  if (!b || typeof b !== "object") return json({ error: "bad body" }, 400);
+  const set = Object.entries(b.set || {});   // all of them: the body's size is the limit, so "ok" never leaves one out
+  return inTurn(env, QKEY(a.id), async () => {
+    const q = await loadQ(env, a.id), t = now();
+    // set: {"Quest name": "done" | "doing" | null}
+    for (const [k0, v] of set) {
+      const k = cleanName(k0); if (!k) continue;
+      delete q.done[k]; delete q.doing[k];
+      if (v === "done") q.done[k] = t; else if (v === "doing") q.doing[k] = t;
+    }
+    if (b.level != null) { const lv = Math.max(0, Math.min(250, parseInt(b.level, 10) || 0)); q.level = lv; }
+    q.updated = t;
+    await env.ACCOUNTS.put(QKEY(a.id), JSON.stringify(q));
+    return json(Object.assign({ ok: true }, q));
+  });
 }
 // the training build: level, job, build type, stats, weapons and skill levels. Only known fields, only numbers and
 // short names, so nothing else can be stored under it.
@@ -1863,7 +1865,7 @@ async function getBuild(req, env) {
   const a = await whoami(req, env);
   if (!a) return json({ signedIn: false });
   const raw = await env.ACCOUNTS.get(BKEY(a.id));
-  return json({ signedIn: true, build: raw ? JSON.parse(raw) : null }, 200, { "Cache-Control": "no-store" });
+  return json({ signedIn: true, id: a.id, build: raw ? JSON.parse(raw) : null }, 200, { "Cache-Control": "no-store" });
 }
 async function putBuild(req, env) {
   const a = await whoami(req, env);
@@ -1884,6 +1886,7 @@ async function watcherQuests(req, env) {
   if (overLimit("wq:" + hid, 60, 600) || overLimit("wqi:" + ip, 120, 600)) return json({ error: "slow down" }, 429);
   const id = await env.ACCOUNTS.get("watcher:" + hid);
   if (!id) return json({ error: "not linked" }, 404);
+  return inTurn(env, QKEY(id), async () => {
   const q = await loadQ(env, id), t = now();
   for (const n of (Array.isArray(b.done) ? b.done : []).slice(0, 400)) { const k = cleanName(n); if (k) { delete q.doing[k]; q.done[k] = q.done[k] || t; } }
   for (const n of (Array.isArray(b.doing) ? b.doing : []).slice(0, 100)) { const k = cleanName(n); if (k && !q.done[k]) q.doing[k] = q.doing[k] || t; }
@@ -1891,6 +1894,7 @@ async function watcherQuests(req, env) {
   q.updated = t; q.fromWatcher = t;
   await env.ACCOUNTS.put(QKEY(id), JSON.stringify(q));
   return json({ ok: true, done: Object.keys(q.done).length, doing: Object.keys(q.doing).length });
+  });
 }
 
 // ---------------------------------------------------------------- timestamp marks
@@ -4001,8 +4005,19 @@ async function alertsPut(req, env) {
   const b = await req.json().catch(() => ({}));
   const list = (Array.isArray(b.alerts) ? b.alerts : []).map(cleanAlert).filter(Boolean);
   if (list.length > ALERT_MAX) return json({ error: "Up to " + ALERT_MAX + " alerts." }, 400);
-  const seen = new Set(), out = list.filter((x) => !seen.has(x.id) && seen.add(x.id));
-  await env.ACCOUNTS.put("alerts:" + a.id, JSON.stringify(out));
+  const seen = new Set(), mine = list.filter((x) => !seen.has(x.id) && seen.add(x.id));
+  // was: the list as the page last loaded it. With it, only what this page changed is changed, so an alert another
+  // device added or removed meanwhile stays as that device left it. A page without it sends its whole list, as before.
+  const was = Array.isArray(b.was) ? new Map(b.was.map(cleanAlert).filter(Boolean).map((x) => [x.id, JSON.stringify(x)])) : null;
+  const out = await inTurn(env, "alerts:" + a.id, async () => {
+    const kept = was ? ((await env.ACCOUNTS.get("alerts:" + a.id, "json")) || []) : [], byId = new Map(mine.map((x) => [x.id, x]));
+    const all = !was ? mine : kept.filter((x) => byId.has(x.id) || !was.has(x.id)).map((x) => { const m = byId.get(x.id); return m && was.get(x.id) !== JSON.stringify(m) ? m : x; })
+      .concat(mine.filter((x) => !was.has(x.id) && !kept.some((k) => k.id === x.id)));
+    if (all.length > ALERT_MAX) return null;
+    await env.ACCOUNTS.put("alerts:" + a.id, JSON.stringify(all));
+    return all;
+  });
+  if (!out) return json({ error: "Up to " + ALERT_MAX + " alerts." }, 400);
   await reindex(env, String(a.id), out);
   return json({ ok: true, alerts: out });
 }
@@ -4087,9 +4102,7 @@ async function adminNote(req, env) {
   const b = await req.json().catch(() => ({}));
   const a = await env.ACCOUNTS.get("acct:" + String(b.id || ""), "json");
   if (!a) return json({ error: "no such account" }, 404);
-  if (typeof b.note === "string") a.note = b.note.slice(0, 500);
-  if (typeof b.locked === "boolean") a.locked = b.locked;
-  await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
+  await saveAcct(env, a, (k) => { if (typeof b.note === "string") k.note = b.note.slice(0, 500); if (typeof b.locked === "boolean") k.locked = b.locked; });
   return json({ ok: true });
 }
 
@@ -4117,8 +4130,10 @@ async function syncRoles(env) {
       if (!a || a.inGuild === false) continue;
       // refresh what Discord says about this member, so a role taken away shows on the site within the hour
       const mr = await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + a.id, { headers: H });
-      if (mr.ok) { const m = await mr.json(); a.roles = Array.isArray(m.roles) ? m.roles : []; a.inGuild = true; await env.ACCOUNTS.put(k.name, JSON.stringify(a)); }
-      else if (mr.status === 404) { a.inGuild = false; a.roles = []; await env.ACCOUNTS.put(k.name, JSON.stringify(a)); continue; }
+      // stored only when it changed, and only these two fields: the account read above may be out of date by now
+      const had = JSON.stringify([a.roles || null, a.inGuild]), keepRoles = () => JSON.stringify([a.roles || null, a.inGuild]) === had ? null : saveAcct(env, a, ["roles", "inGuild"]);
+      if (mr.ok) { const m = await mr.json(); a.roles = Array.isArray(m.roles) ? m.roles : []; a.inGuild = true; await keepRoles(); }
+      else if (mr.status === 404) { a.inGuild = false; a.roles = []; await keepRoles(); continue; }
       if (!a.ign || !a.inGuild) continue;
       const n = sales[a.ign.toLowerCase()] || 0;
       const tier = TIERS.find(t => n >= t[0]);
@@ -4135,7 +4150,7 @@ async function syncRoles(env) {
         if (!want.has(id) && have.has(id) && !isAdmin(a, env)) { const r = await fetch(DISCORD + "/guilds/" + GUILD + "/members/" + a.id + "/roles/" + id, { method: "DELETE", headers: { Authorization: H.Authorization } }); if (r.ok) { have.delete(id); changed = true; } else failed++; }
       }
       a.roles = [...have]; a.rolesSynced = now(); a.rolesFailed = failed;   // a failed call (bot role below the tier roles, say) is retried next hour
-      if (changed || failed !== (a.rolesFailedBefore || 0)) { a.rolesFailedBefore = failed; await env.ACCOUNTS.put(k.name, JSON.stringify(a)); }
+      if (changed || failed !== (a.rolesFailedBefore || 0)) { a.rolesFailedBefore = failed; await saveAcct(env, a, ["roles", "rolesSynced", "rolesFailed", "rolesFailedBefore"]); }
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
@@ -4256,10 +4271,9 @@ async function kofi(req, env) {
   await kofiAlert(env, d, amount, id).catch(() => {});
   if (!id) return json({ ok: true, unlinked: true });   // a tip without Discord linked on Ko-fi can't earn a role
   const key = "kofi:" + id;
-  const total = Number(await env.ACCOUNTS.get(key) || 0) + amount;
-  await env.ACCOUNTS.put(key, String(total));
+  const total = await inTurn(env, key, async () => { const t = Number(await env.ACCOUNTS.get(key) || 0) + amount; await env.ACCOUNTS.put(key, String(t)); return t; });
   const a = await env.ACCOUNTS.get("acct:" + id, "json");
-  if (a) { a.kofiTotal = total; await env.ACCOUNTS.put("acct:" + id, JSON.stringify(a)); }
+  if (a) { a.kofiTotal = total; await saveAcct(env, a, ["kofiTotal"]); }
   if (total >= KOFI_MEGA && env.DISCORD_BOT_TOKEN) {
     const ids = await clubRoleIds(env);
     const roles = await (await fetch(DISCORD + "/guilds/" + GUILD + "/roles", { headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN } })).json().catch(() => []);

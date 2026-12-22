@@ -367,17 +367,37 @@ table.tw{border-collapse:collapse;width:100%}
   }
   function saveBuild(b) {
     BUILD = b; try { localStorage.setItem("fm-build", JSON.stringify(b)); localStorage.setItem("fm-build-mode", MODE); } catch (e) {}
-    var send = b;
-    if (ACCT.signedIn) fetch(window.FM_API + "/me/build", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(send) })
-      .then(function (r) { ACCT.synced = r.ok; var s = $("bsave"); if (s) s.textContent = r.ok ? "Saved on this device and to your Discord account" : "Saved on this device"; }).catch(function () {});
+    mark("fm-build-wait", Date.now()); sendBuild();
   }
-  // the build from the Discord account, when the account has one and this device doesn't
+  // Which build is newer, this device's or the account's? fm-build-at: when the account last had this very build.
+  // fm-build-wait: when it was changed here since, until the account says yes. fm-build-acct: whose account that is.
+  function mark(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+  function marked(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+  // one save at a time, so an older one can't arrive last
+  var SENDB = false;
+  function sendBuild() {
+    var w = marked("fm-build-wait"), said = function (ok) { ACCT.synced = ok; var s = $("bsave"); if (s) s.textContent = ok ? "Saved on this device and to your Discord account" : "Saved on this device"; };
+    if (!ACCT.signedIn || SENDB) return; SENDB = true;
+    fetch(window.FM_API + "/me/build", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(BUILD) })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        SENDB = false; if (!j) return said(false);
+        if (j.build) mark("fm-build-at", j.build.updated);
+        if (marked("fm-build-wait") !== w) return sendBuild();   // changed again meanwhile
+        mark("fm-build-wait", ""); said(true);
+      }).catch(function () { SENDB = false; said(false); });
+  }
+  // the build from the Discord account, when this device has none or another device has saved a newer one
   function loadAccountBuild() {
     if (!window.FM_API) return;
     fetch(window.FM_API + "/me/build", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.signedIn) return; ACCT.signedIn = true;
-      if (BUILD && !j.build) saveBuild(BUILD);
-      if (j.build && j.build.job && !BUILD) { BUILD = j.build; MODE = "mine"; try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); } catch (e) {} if (TAB === "train") renderTrain(); }
+      var there = j.build && j.build.job ? j.build : null, t = there ? j.build.updated || 0 : 0, w = +marked("fm-build-wait") / 1000, at = +marked("fm-build-at"), whose = marked("fm-build-acct"), other = !!(whose && j.id && whose !== j.id);
+      var edited = BUILD && BUILD.updated > 1e12 ? BUILD.updated / 1000 : 0, stale = !whose && !w && edited && t > edited;   // a build from before these marks were kept: its own time decides
+      if (j.id) mark("fm-build-acct", j.id);
+      if (other) { mark("fm-build-wait", ""); mark("fm-build-at", ""); }   // someone else's build on a shared computer never goes to this account
+      if (BUILD && !there && !other) saveBuild(BUILD);
+      else if (BUILD && there && !other && whose && w && (t <= at || w >= t)) sendBuild();   // changed here and not there yet; if both changed, the later one stays
+      else if (there && (!BUILD || other || stale || (whose && t > at))) { mark("fm-build-at", t); mark("fm-build-wait", ""); BUILD = there; MODE = "mine"; try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); } catch (e) {} if (TAB === "train") renderTrain(); }
     }).catch(function () {});
   }
   // for the screenshot reader later: hand it the numbers it read and the form fills in
