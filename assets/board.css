@@ -237,7 +237,7 @@ button, input, select { font: inherit; color: inherit; }
 .gt-l { white-space: nowrap; } .gt-l.gt-dim { white-space: normal; }
 .gt-pic { padding: 4px; } .gt-real { display: block; max-width: 100%; height: auto; border-radius: 3px; image-rendering: pixelated; }
 .gt-pic .gt-foot { margin: 6px 6px 3px; }
-.gt-up { color: #7ee2a8; font-weight: 800; } .gt-dn { color: #ff9a8a; font-weight: 800; }
+.gt-up { color: #7ee2a8; font-weight: 800; } .gt-dn { color: #ff9a8a; font-weight: 800; } .gt-scr { color: #8db4ff; font-weight: 800; }
 .gt-dim { color: #9aa3c0; font-weight: 600; }
 .gt-foot { margin-top: 7px; padding-top: 6px; border-top: 1px dashed rgba(255, 255, 255, .28); display: grid; gap: 1px; font-size: .7rem; color: #dfe4f5; }
 .gt-foot b { color: #ffd66e; } .gt-foot .num { color: #fff; } .gt-foot .coin { width: 11px; height: 11px; }
@@ -1606,6 +1606,8 @@ td:has(> .lgt) { white-space: nowrap; }
 .tg.unread { background: transparent; color: var(--muted); border: 1px dashed var(--line2); font-weight: 700; }
 .xs.tot, .xs.tot.upx, .xs.tot.downx { color: var(--ink); gap: 0; }
 .xs.tot em.up { color: var(--up); } .xs.tot em.down { color: var(--down); }
+/* a difference scrolls must have added: blue, as on the new card (Dec 22 2026) */
+.xs em.scr { font-style: normal; color: #1f5fd6; } :root[data-theme="dark"] .xs em.scr { color: #8db4ff; }
 
 /* channel and room stand out on every listing line */
 .li small .wh, .lgl small .wh { font-weight: 900; color: var(--ink); }
