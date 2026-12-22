@@ -18,6 +18,9 @@ Checks (method and sample size in every detail):
   continue-on-error). Sample = jobs read.
 - "QA runs on schedule": the newest scheduled run of each QA schedule started within its window, and the job that
   schedule exists for was not skipped. A run still going counts as on time.
+- "Main's tests never stopped": no Smoke run on main, on the clock or by hand was cancelled in the last 2 days. Since
+  Dec 22 2026 the test jobs wait in line for 3 places (queue: max in smoke.yml). If GitHub ever dropped a waiting job
+  instead, main would lose its check without a word.
 - A lookup GitHub doesn't answer is "unknown" (ok=None), never "ok" and never "failing".
 
 Run alone (needs GITHUB_TOKEN with actions:read and checks:read):  python3 tools/qawatch.py
@@ -131,6 +134,17 @@ def schedules(gh, now):
     return late, sorted(set(unknown))
 
 
+STOPPED_H = 48
+
+
+def stopped(gh, now):
+    """[(run id, event)] of Smoke runs outside pull requests that ended cancelled lately; None: GitHub didn't answer"""
+    s, d = gh("/actions/workflows/smoke.yml/runs?per_page=50&branch=main&status=cancelled")
+    if s != 200: return None
+    return [(r["id"], r["event"]) for r in d.get("workflow_runs") or [] if r.get("event") != "pull_request" and r.get("head_branch") == "main"
+            and r.get("conclusion") == "cancelled" and now - ts(r["created_at"]) < STOPPED_H * 3600]
+
+
 def merge(old, items, now):
     """Carry first_seen across runs. Returns (records, new_or_back) where new_or_back are keys to print."""
     prev = {x.get("key"): x for x in (old or []) if isinstance(x, dict) and x.get("key")}
@@ -199,6 +213,12 @@ def run(gh, now=None, old=None, get=None):
         items.append({"key": "qa-schedules", "name": "QA runs on schedule", "ok": (None if unk and not late else not late), "detail": detail, "count": len(late)})
     except Exception as e:
         items.append({"key": "qa-schedules", "name": "QA runs on schedule", "ok": None, "detail": "could not run: %s" % type(e).__name__})
+    try:
+        cut = stopped(gh, now)
+        items.append({"key": "main-tests-stopped", "name": "Main's tests never stopped", "ok": None if cut is None else not cut, "count": len(cut or []),
+                      "detail": ("GitHub didn't answer" if cut is None else "; ".join("run %s (%s) was cancelled" % x for x in cut) or "none cancelled") + " (method: cancelled Smoke runs on main, last %d h)" % STOPPED_H})
+    except Exception as e:
+        items.append({"key": "main-tests-stopped", "name": "Main's tests never stopped", "ok": None, "detail": "could not run: %s" % type(e).__name__})
     if get is not None:
         try:
             ok, detail = stream_worlds(get, now)

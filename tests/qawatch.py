@@ -27,7 +27,7 @@ def iso(h_ago):
 def world(**kw):
     """A synthetic GitHub: every report-only workflow has one green run with one green job and no annotations;
     Smoke has a daily scheduled run 5 h ago and a weekly one 2 days ago."""
-    w = {"runs": {}, "jobs": {}, "ann": {}, "sched": [], "status": {}}
+    w = {"runs": {}, "jobs": {}, "ann": {}, "sched": [], "status": {}, "cancelled": []}
     rid = 100
     for wf in qawatch.REPORT_ONLY:
         rid += 1
@@ -48,6 +48,8 @@ def gh_for(w):
             return w["status"][path], {}
         if "event=schedule" in path:
             return 200, {"workflow_runs": w["sched"]}
+        if "status=cancelled" in path:
+            return 200, {"workflow_runs": w["cancelled"]}
         if path.startswith("/actions/workflows/"):
             wf = path.split("/")[3]
             return (200, {"workflow_runs": w["runs"][wf]}) if wf in w["runs"] else (404, {})
@@ -69,7 +71,7 @@ recs, loud = qawatch.run(gh_for(world()), NOW, None)
 ok("healthy: no report-only finding (a deprecation warning is not one)", item(recs, "report-only-findings")["ok"] is True, item(recs, "report-only-findings")["detail"])
 ok("healthy: both QA schedules on time", item(recs, "qa-schedules")["ok"] is True, item(recs, "qa-schedules")["detail"])
 ok("healthy: method and sample size are in the detail", "jobs read" in item(recs, "report-only-findings")["detail"] and "method" in item(recs, "qa-schedules")["detail"])
-ok("first sight of every item is printed once", sorted(loud) == ["qa-schedules", "report-only-findings"], loud)
+ok("first sight of every item is printed once", sorted(loud) == ["main-tests-stopped", "qa-schedules", "report-only-findings"], loud)
 
 # 2. planted: the ledger-vs-vault comparison fails inside a green Scan vault run (Dec 20 2026, run 50642998527)
 w = world()
@@ -162,6 +164,15 @@ w["status"]["/actions/workflows/scanvault.yml/runs?branch=main&per_page=10&exclu
 r10, _ = qawatch.run(gh_for(w), NOW, None)
 ok("GitHub not answering for the schedules: unknown (None), not ok", item(r10, "qa-schedules")["ok"] is None, item(r10, "qa-schedules")["detail"])
 ok("GitHub not answering for one workflow: unknown, and says which", item(r10, "report-only-findings")["ok"] is None and "scanvault.yml" in item(r10, "report-only-findings")["detail"], item(r10, "report-only-findings")["detail"])
+
+# 10b. planted: a test run on main was cancelled (a waiting job dropped by GitHub); a pull request's older run is normal
+cut = lambda i, ev, h, b="main": {"id": i, "head_branch": b, "event": ev, "created_at": iso(h), "status": "completed", "conclusion": "cancelled"}
+m = item(qawatch.run(gh_for(world(cancelled=[cut(950, "push", 3), cut(951, "pull_request", 1), cut(952, "push", 60)])), NOW, None)[0], "main-tests-stopped")
+ok("planted: a cancelled test run on main is reported, and only that one", m["ok"] is False and m["count"] == 1 and "950" in m["detail"], m["detail"])
+m = item(qawatch.run(gh_for(world(cancelled=[cut(951, "pull_request", 1), cut(952, "push", 60), cut(953, "workflow_dispatch", 2, "stack-b")])), NOW, None)[0], "main-tests-stopped")
+ok("a pull request's stopped run, an old one and one by hand on another branch are not findings", m["ok"] is True, m["detail"])
+w = world(status={"/actions/workflows/smoke.yml/runs?per_page=50&branch=main&status=cancelled": 502})
+ok("GitHub not answering about stopped runs: unknown, not ok", item(qawatch.run(gh_for(w), NOW, None)[0], "main-tests-stopped")["ok"] is None)
 
 # 11. a broken answer never crashes the caller
 def boom(path):

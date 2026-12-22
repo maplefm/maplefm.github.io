@@ -11,6 +11,11 @@ on:
     - cron: "43 8 * * 0"          # Cycle 7 QA schedule: weekly planted-fault run (qa-faults job only), Sundays ~3:43 AM ET
 permissions:
   contents: read
+# A newer push to the same pull request ends the tests of the older one: nobody needs that answer any more (102 of 250 runs
+# on Dec 20 to 22 2026). Runs on main, by hand and on the clock each have a group of their own and are never stopped.
+concurrency:
+  group: smoke-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # Dec 15 2026: the checks run as four jobs.
   #   smoke        every page and every rule that does not depend on what the market holds right now
@@ -22,6 +27,11 @@ jobs:
   smoke:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
+    # At most 3 of these at a time, so 12 of GitHub's 20 places for tests and 8 for the live site's own jobs. On Dec 22 2026 the
+    # tests filled all 20 and the price job waited 19 minutes for one. The rest wait in line, none is dropped (queue: max)
+    concurrency:
+      group: smoke-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
+      queue: max
     timeout-minutes: 35       # Dec 20 2026: the job runs 22-25 min (tools/smoke.cjs ~6 min, world switch ~3.5, ledger ~1.5) and PR 985's run was cut at 25m08s by the limit alone. More time, no test dropped; a hung step still stops at 35
     steps:
       - uses: actions/checkout@v4
@@ -89,6 +99,8 @@ jobs:
         run: python3 tests/qawatch.py
       - name: Private archive and its token are watched
         run: python3 tests/archive-watch.py
+      - name: Tests leave room for the live site's jobs, and saving places weakens no test
+        run: python3 tests/ci-queue.py
       - name: Outside monitor hears only checked results, and its key goes nowhere else
         run: python3 tests/heartbeat.py
       # Dec 22 2026 (owner rule): production runs without any AI service. Fails if an AI host, SDK, key, binding or
@@ -351,6 +363,9 @@ jobs:
   market:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
+    concurrency:
+      group: market-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
+      queue: max
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -556,6 +571,9 @@ jobs:
   stability:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
+    concurrency:
+      group: stability-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
+      queue: max
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -596,6 +614,9 @@ jobs:
   live-market:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
+    concurrency:
+      group: live-market-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
+      queue: max
     timeout-minutes: 25
     continue-on-error: true
     steps:
