@@ -1,0 +1,43 @@
+name: Site sweep
+# Once a day, never on a pull request (directive v3.0 section 25, Dec 22 2026): every page template at four sizes on the
+# recorded market pack. Checks phone overflow, controls off the screen or covered, same-site pictures that don't load,
+# script errors and accessibility (axe-core, WCAG 2.2 A and AA). It runs on the clock in a quiet hour so it never queues
+# ahead of the live site's jobs (PR 1071), and uses one job place for about 15 minutes.
+# Known problems are listed with their finding id in tests/sitesweep-known.json; a new one fails the run.
+# Test-only packages, fixed versions, downloaded inside this run: nothing is added to the site, the Worker or any computer.
+on:
+  schedule:
+    - cron: "37 6 * * *"          # ~1:37 AM ET
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sitesweep
+  cancel-in-progress: false
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      FIXTURE: market-a
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Browser and accessibility rules (test only)
+        run: |
+          npm i --no-save playwright@1.48.2 axe-core@4.14.1
+          npx playwright install chromium
+          node -e "require('playwright').chromium.launch().then(b=>b.close())" || timeout -k 10 600 sudo -E env "PATH=$PATH" npx playwright install-deps chromium
+      - name: Planted problems are each caught; a clean page passes at every size
+        run: node tests/sitesweep.cjs --selftest
+      - name: Every page template, phone, narrow phone, tablet and desktop
+        run: node tests/sitesweep.cjs "$RUNNER_TEMP/sitesweep.json"
+      - name: Keep the details for 14 days
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sitesweep
+          path: ${{ runner.temp }}/sitesweep.json
+          retention-days: 14
+          if-no-files-found: ignore

@@ -141,6 +141,10 @@ jobs:
           print(len(u),'item pages in the sitemap,',len(bad),'noindex:',bad[:5]); sys.exit(1 if bad or len(u)<1000 else 0)"
       - name: Built pages link only to pages that exist
         run: python3 tests/links.py /tmp/ip
+      # Dec 22 2026 (directive v3.0 section 25): every tracked page, not only the built ones, and the pictures and
+      # stylesheets it loads; the self-test plants each kind of broken link and demands it is caught. About 3 seconds.
+      - name: Every page links to and loads only files that exist
+        run: python3 tests/sitelinks.py --selftest && python3 tests/sitelinks.py
       - name: Built pages show columns, phone tabs, numbered exits and Directions
         run: node tests/pages-ux.cjs /tmp/ip
       - run: node tools/smoke.cjs
