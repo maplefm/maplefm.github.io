@@ -2074,4 +2074,4 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
 .list .li.ncnote, .ip .lbuy .li.ncnote { display: block; min-height: 0; font-size: .8rem; color: var(--muted); padding: 6px 10px; white-space: normal; }
 
 /* a doubted price says so under the numbers (proposed Dec 22 2026) */
-.hstat .hdoubt { flex: 1 1 100%; grid-column: 1 / -1; margin: 2px 0 0; font-size: .8rem; font-weight: 600; line-height: 1.35; color: var(--muted); }
+.hstat .hdoubt { flex: 1 1 100%; width: 0; min-width: 100%; grid-column: 1 / -1; margin: 2px 0 0; font-size: .8rem; font-weight: 600; line-height: 1.35; color: var(--muted); }
