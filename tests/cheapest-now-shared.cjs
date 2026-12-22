@@ -8,6 +8,8 @@
 //      on the board while the card kept the fresh one. Both keep the fresh one.
 //   5. a fresh deal is held back from the public board for 10 minutes. When it was the item's pick, the board's row
 //      showed nothing while the card showed the next listing. Both now show the next listing.
+// The card here is the one before B1 (?equip=cur): equipment items now open the B1 card, which lists the same
+// Where to buy rows (it.buy) with no Cheapest now figure of its own; tests/equip-b1.cjs covers it.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/cheapest-now-shared.cjs      ASSETS=<dir> tests another build
 const pw = require("playwright"), fs = require("fs"), R = require("path").join(__dirname, "..") + "/", A = (process.env.ASSETS || R).replace(/\/?$/, "/"), fx = require("./fixture.cjs");
 const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n + (note !== undefined && note !== "" ? " | " + note : ""));
@@ -38,7 +40,7 @@ const card = async (p, n) => { await p.evaluate((n) => { location.hash = "#item=
   const b = fx.attach(await pw.chromium.launch()), ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" })); await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' })); await local(ctx);
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  await p.goto("https://maplefm.gg/", { waitUntil: "load" }); await p.waitForFunction((n) => window.fmD && window.fmD() && !window.fmD().snap && !window.fmD().preview && window.fmD().byName[n], TWO, { timeout: 90000 });
+  await p.goto("https://maplefm.gg/?equip=cur", { waitUntil: "load" }); await p.waitForFunction((n) => window.fmD && window.fmD() && !window.fmD().snap && !window.fmD().preview && window.fmD().byName[n], TWO, { timeout: 90000 });
   const ore = await card(p, ORE), two = await card(p, TWO), late0 = await card(p, LATE);
   if (process.argv[2] === "print") console.log(JSON.stringify({ ore, two, late0 }, null, 1));
   ok("3. a stack: the card shows what the stack costs and the price each, both labelled", ore.num === "40K" && ore.each === "4,000 each" && /stack of 10/.test(ore.label || ""), ore.label + " = " + ore.num + " / " + ore.each);
@@ -59,7 +61,7 @@ const card = async (p, n) => { await p.evaluate((n) => { location.hash = "#item=
     // the misread comes in the way they do in practice, through a live update; 15 minutes old, so it is past the members' head start
     row(FLOOR, "FxMisread", 20000, { t: Math.floor(fx.now() / 1000) - 15 * 60, x: { WDEF: 28, SLOTS: 7, UP: 0 } })])] });
   const q = await ctx.newPage(); q.on("pageerror", (e) => errs.push("server-built: " + e.message));
-  await q.goto("https://maplefm.gg/", { waitUntil: "load" }); await q.waitForFunction((n) => window.fmD && window.fmD() && window.fmD().snap && window.fmD().byName[n], LATE, { timeout: 90000 });
+  await q.goto("https://maplefm.gg/?equip=cur", { waitUntil: "load" }); await q.waitForFunction((n) => window.fmD && window.fmD() && window.fmD().snap && window.fmD().byName[n], LATE, { timeout: 90000 });
   const arrived = await q.waitForFunction((n) => (window.fmD().byName[n].buy || []).some((x) => x.s === "FxLate"), LATE, { timeout: 60000, polling: 250 }).then(() => true).catch(() => false);
   ok("4. the live update arrived on the server-built board", arrived && (await q.evaluate(() => window.fmD().snap === true)));
   const late1 = await card(q, LATE);
