@@ -262,6 +262,10 @@ async function boardRow(p, n) {
   ok("xb4 B1 card: a value with sales but nothing listed now (13 ATT) shows no Lowest ask, never 0", r13.length > 0 && r13.every((r) => !/\d/.test(r.ask) && r.n === "0" && /Lowest ask none/.test(r.say)), r13);
   const dP = rP.filter((r, i) => !rV[i] || rV[i].stat !== r.stat || rV[i].ask !== r.ask);   // row by row, in the card's own order
   ok("xb5 B1 card on a phone (390 px): the same Lowest ask on every row as on desktop", rP.length === rV.length && !dP.length, dP);
+  // a copy whose attack nobody read (SynWGunread, 2,100, far under every real copy) is not a 0 ATT glove and not the
+  // cheapest of any value: it may only sit in the card's own "not read" row (thread 02's review, Dec 22 2026)
+  const unr = [["visitor", rV], ["member", rC], ["phone", rP]].flatMap(([who, rs]) => rs.filter((r) => r.a != null && (r.a === 0 || near(r.ask, 2100))).map((r) => [who, r.a, r.ask]));
+  ok("xb6 B1 card: the copy whose attack was not read is never a numbered value row or a value's Lowest ask (visitor, member, phone)", rV.length > 0 && !unr.length, unr);
   ok("x18 no page errors", [V, C, Z, P, BV, BC, BZ, BP].every((x) => !x.errs.length), [V, C, Z, P, BV, BC, BZ, BP].flatMap((x) => x.errs).slice(0, 3));
   ok("x19 nothing left for the real site: every market answer came from the rig", rig.outside.length === 0, rig.outside.slice(0, 5));
   await b.close(); rig.restore();

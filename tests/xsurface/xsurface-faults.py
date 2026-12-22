@@ -43,6 +43,8 @@ FAULTS = [
     ("phone-overflow", CSS, None, "\nbody{min-width:620px}\n",
      "x20", "the item card is wider than a phone screen"),
     # the B1 card (Dec 22 2026), agreed with thread 02: each must fail its own check for the intended reason
+    ("b1-unread-is-zero", B1, "      c.P = pickP(stats);", "      if (stats.ATT == null && stats.MATT == null) stats.ATT = 0;\n      c.P = pickP(stats);",
+     "xb6", "the B1 card reads a copy whose attack nobody read as 0 ATT, so its low price becomes a value's Lowest ask"),
     ("b1-ask-off", B1, "(o.low ? fmt(o.low.u) :", "(o.low ? fmt(o.low.u * 1.02) :",
      "xb1", "the B1 card's Lowest ask is 2% off the copy's price"),
     # worlds are kept apart twice too (the Worker sends Zenith's board only Zenith's file, the board keeps only its own
