@@ -203,6 +203,18 @@ evs = days_of(st, c, 37, lambda j: 1.0)
 rw.score(st, ledger_dir(tempfile.mkdtemp(), now), now, lambda w, lo, hi: evs)
 rep, new = rw.build_report(st, now, c)
 ok(not any(f["kind"] in ("drift", "decline", "overestimate") for f in new), "steady results: no drift, decline or overestimate flag")
+def pop_case(basis, sells):
+    """37 days of 12 items with the given published basis; they sell at typical for 30 days, then as `sells` says"""
+    d, st = fresh()
+    for j in range(37):
+        t = T0 + j * 86400
+        rows = [{"item": "Synth %d" % i, "cat": "Use", "kind": "sale", "basis": basis, "typ": 1000, "salesN": 50} for i in range(12)]
+        rw.seal(st, "Windia", summary("Windia", rows, t), t, {"file": "x"}, c)
+    evs = [ev("Synth %d" % i, 1000, T0 + j * 86400 + H) for j in range(37) for i in range(12) if j < 30 or sells]
+    rw.score(st, ledger_dir(tempfile.mkdtemp(), now), now, lambda w, lo, hi: evs)
+    return {f["kind"] for f in rw.build_report(st, now, c)[1]}
+ok("drift" in pop_case("24h", False), "deal-eligible items that stop selling: drift (an item-day with no later sale is a miss)")
+ok("drift" not in pop_case("old", False), "items outside the deal-eligible population never move the drift rate")
 d2 = tempfile.mkdtemp(); a2 = os.path.join(d2, "arch"); os.makedirs(os.path.join(a2, "data"))
 for w, rel in rw.WORLDS: json.dump(summary(w, at=T0 + 4 * 86400), open(os.path.join(a2, rel), "w"))
 ledger_dir(os.path.join(a2, "data"), T0)

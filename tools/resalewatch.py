@@ -43,7 +43,8 @@ band, equipment, price basis, game version), plus each candidate paired with pro
 
 Flags (report only; the job step fails only when a NEW flag opens, so one incident is one alert; open flags stay listed
 with first and last seen dates):
-  drift          a method's 72-hour hit rate over the last 7 sealed days is margin under its baseline (needs N item-days)
+  drift          a method's 72-hour hit rate over the last 7 sealed days is margin under its baseline (needs N item-days).
+                 Population (thread 07's): every deal-eligible item-day, published basis 24h or 3d; no later sale = a miss
   decline        the same, against the method's own 28 days before
   overestimate   a slice's median sale / R under 0.95 on 3 of the last 7 days (each day with 100+ item-days)
   unscored       a sealed file whose outcomes could not be read in time
@@ -406,14 +407,17 @@ def build_report(store, now, cfg, prev=None):
                 for _, l, sl, o in xs:
                     if l: g.setdefault(sl[name], []).append(o)
                 W["slices"].setdefault(name, {})[mid] = {k: _summ(v, H) for k, v in sorted(g.items())}
-            # drift against the baseline, and decline against its own prior days
-            hb = "hit_%dh_of_sold" % H[-1]
-            cur = W["methods"][mid]["last_%dd" % D["window_days"]]
+            # drift against the baseline, and decline against its own prior days, on thread 07's population: every
+            # deal-eligible item-day (published basis in drift.basis), an item-day with no later sale counting as a miss
+            hb = "hit_%dh_of_all" % H[-1]
+            pop = set(D["basis"])
+            cur = _summ([o for _, l, sl, o in xs if l and sl["basis"] in pop], H)
+            pr = _summ([o for _, l, sl, o in xs if not l and sl["basis"] in pop], H)
+            W["methods"][mid]["deal_eligible_last_%dd" % D["window_days"]], W["methods"][mid]["deal_eligible_prior"] = cur, pr
             base = (D.get("baseline_72h_hit") or {}).get(world, {}).get(mid)
-            if base is not None and cur["with_sale_%dh" % H[-1]] >= D["min_item_days"] and cur[hb] is not None and cur[hb] < base - D["margin"]:
+            if base is not None and cur["item_days"] >= D["min_item_days"] and cur[hb] is not None and cur[hb] < base - D["margin"]:
                 flags.append(("drift", world, "%s %s %.1f%% vs baseline %.1f%%" % (mid, hb, cur[hb] * 100, base * 100)))
-            pr = W["methods"][mid]["prior"]
-            if pr["with_sale_%dh" % H[-1]] >= D["min_item_days"] and cur["with_sale_%dh" % H[-1]] >= D["min_item_days"] \
+            if pr["item_days"] >= D["min_item_days"] and cur["item_days"] >= D["min_item_days"] \
                     and cur[hb] is not None and pr[hb] is not None and cur[hb] < pr[hb] - D["margin"]:
                 flags.append(("decline", world, "%s %s %.1f%% vs %.1f%% the %d days before" % (mid, hb, cur[hb] * 100, pr[hb] * 100, D["baseline_days"])))
         for mid, xs in paired.items():
@@ -479,8 +483,9 @@ def _print_counts(rep):
         print("  %s: sealed %d, scored %d, missing %d" % (w, W["sealed_files"], W["scored_files"], W["missing_files"]))
         for mid, M in W["methods"].items():
             c = M["last_7d"] if "last_7d" in M else next(iter(M.values()))
-            print("    %-12s item-days %6d  hit72(sold) %s  hit24(all) %s  overestimated24 %s" % (
-                mid, c["item_days"], c.get("hit_72h_of_sold"), c.get("hit_24h_of_all"), c.get("overestimated_24h")))
+            e = M.get("deal_eligible_last_7d") or {}
+            print("    %-12s item-days %6d  hit72(all) %s  deal-eligible hit72 %s (%s)  overestimated24 %s" % (
+                mid, c["item_days"], c.get("hit_72h_of_all"), e.get("hit_72h_of_all"), e.get("item_days"), c.get("overestimated_24h")))
     for f in rep["flags"]:
         print("  flag %s %s (since %s)" % (f["kind"], f["world"], f["first_seen"]))
 

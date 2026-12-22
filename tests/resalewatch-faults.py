@@ -85,6 +85,14 @@ FAULTS = [
      '        if new: print("new flags: %d (report only: nothing was changed)" % len(new)); return 1',
      '        if new: print("new flags: %d (report only: nothing was changed)" % len(new)); return 0',
      "a night with a new flag exits 1 (the existing QA outcome watch lists it)"),
+    ("drift counts only items that sold (unsold item-days vanish from the rate)",
+     '            hb = "hit_%dh_of_all" % H[-1]',
+     '            hb = "hit_%dh_of_sold" % H[-1]',
+     "deal-eligible items that stop selling: drift (an item-day with no later sale is a miss)"),
+    ("drift is measured on every item, not the deal-eligible population",
+     '            pop = set(D["basis"])',
+     '            pop = {"24h", "3d", "old", "clean", "ask", "hovered", "unknown"}',
+     "items outside the deal-eligible population never move the drift rate"),
 ]
 
 

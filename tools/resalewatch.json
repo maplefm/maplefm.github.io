@@ -1,6 +1,6 @@
 {
   "schema": "resalewatch-config/1",
-  "version": "2026-12-22.1",
+  "version": "2026-12-22.2",
   "about": "Resale prediction methods and alert thresholds for tools/resalewatch.py. Thread 07 (pricing research) owns the methods and numbers; thread 06 owns the job. Changing this file changes only predictions sealed AFTER the change: every sealed file carries its own copy and is always scored by what it sealed. Bump version on every change.",
   "methods": [
     {"id": "prod-fast-5", "production": true, "keep": 0.95,
@@ -14,9 +14,9 @@
   "max_wait_days": 7,
   "stale_source_h": 6,
   "drift": {
-    "window_days": 7, "baseline_days": 28, "margin": 0.10, "min_item_days": 500,
+    "window_days": 7, "baseline_days": 28, "basis": ["24h", "3d"], "margin": 0.10, "min_item_days": 500,
     "baseline_72h_hit": {"Windia": {"prod-fast-5": 0.961}, "Zenith": {"prod-fast-5": 0.873}},
-    "about": "Placeholders from thread 07's Dec 21 measurement (share of items with a sale at or above the resale price within 72 hours). Final numbers follow 07's held-back test."
+    "about": "Placeholders from thread 07's Dec 21 measurement: of every deal-eligible item-day (published basis 24h or 3d), the share with a sale at or above the resale price within 72 hours; an item-day with no later sale is a miss. Final numbers follow 07's held-back test."
   },
   "overestimate": {"ratio_below": 0.95, "days": 3, "of_days": 7, "min_item_days": 100,
     "about": "A slice is flagged when the median 24-hour sale divided by the resale price is under 0.95 on 3 of the last 7 sealed days, counting only days with 100+ scored item-days in that slice."},
