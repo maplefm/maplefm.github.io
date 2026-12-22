@@ -232,3 +232,5 @@
 @media (min-width: 700px) and (max-width: 999px) { .fr .fa-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
 .fr .fc-deals .fr-l small { white-space: normal; }
 .fr #side.window:not(.open):not(.on) { box-shadow: none; }
+/* footer links are at least 28 px tall, so a thumb can hit one */
+.fr footer div > a { display: block; padding: 4px 0; line-height: 20px; } .fr footer p a { display: inline; padding: 0; }
