@@ -1,5 +1,5 @@
 {
- "at": 1797403522,
+ "at": 1797970221,
  "checked": {
   "quests": 390,
   "monsters": 108,
@@ -13,7 +13,7 @@
    "field": "exp",
    "ours": 3150,
    "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/20002"
+   "url": "https://maplestory.io/api/MCW/3.1/quest/20002"
   },
   {
    "kind": "quest",
@@ -21,7 +21,7 @@
    "field": "exp",
    "ours": 3150,
    "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/20003"
+   "url": "https://maplestory.io/api/MCW/3.1/quest/20003"
   },
   {
    "kind": "quest",
@@ -29,7 +29,7 @@
    "field": "exp",
    "ours": 3150,
    "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/20102"
+   "url": "https://maplestory.io/api/MCW/3.1/quest/20102"
   },
   {
    "kind": "quest",
@@ -37,7 +37,7 @@
    "field": "exp",
    "ours": 3150,
    "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/20103"
+   "url": "https://maplestory.io/api/MCW/3.1/quest/20103"
   },
   {
    "kind": "quest",
@@ -45,7 +45,7 @@
    "field": "exp",
    "ours": 3150,
    "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/20202"
+   "url": "https://maplestory.io/api/MCW/3.1/quest/20202"
   },
   {
    "kind": "quest",
@@ -53,7 +53,7 @@
    "field": "exp",
    "ours": 3150,
    "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/20203"
+   "url": "https://maplestory.io/api/MCW/3.1/quest/20203"
   },
   {
    "kind": "quest",
@@ -61,7 +61,7 @@
    "field": "exp",
    "ours": 3150,
    "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/20302"
+   "url": "https://maplestory.io/api/MCW/3.1/quest/20302"
   },
   {
    "kind": "quest",
@@ -69,7 +69,7 @@
    "field": "exp",
    "ours": 3150,
    "source": 0,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/20303"
+   "url": "https://maplestory.io/api/MCW/3.1/quest/20303"
   },
   {
    "kind": "quest",
@@ -77,7 +77,7 @@
    "field": "ended",
    "ours": false,
    "source": true,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/500012",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500012",
    "note": "event window per the game's endTime 2026-12-09T00:00:00"
   },
   {
@@ -86,7 +86,7 @@
    "field": "ended",
    "ours": false,
    "source": true,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/500013",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500013",
    "note": "event window per the game's endTime 2026-12-09T00:00:00"
   },
   {
@@ -95,7 +95,7 @@
    "field": "ended",
    "ours": false,
    "source": true,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/500014",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500014",
    "note": "event window per the game's endTime 2026-12-09T00:00:00"
   },
   {
@@ -104,8 +104,87 @@
    "field": "ended",
    "ours": false,
    "source": true,
-   "url": "https://maplestory.io/api/MCW/1.2/quest/500015",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500015",
    "note": "event window per the game's endTime 2026-12-10T00:00:00"
+  },
+  {
+   "kind": "quest",
+   "id": 500016,
+   "field": "ended",
+   "ours": false,
+   "source": true,
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500016",
+   "note": "event window per the game's endTime 2026-12-16T23:59:00"
+  },
+  {
+   "kind": "map",
+   "id": 10003093,
+   "field": "spawns",
+   "ours": {
+    "Croco": 15,
+    "Ligator": 13,
+    "Jr. Necki": 6,
+    "Slime": 1
+   },
+   "source": {
+    "game_spawn_points": {
+     "Ligator": 8,
+     "Croco": 20,
+     "Slime": 1,
+     "Jr. Necki": 6
+    }
+   },
+   "url": [
+    "https://mapleclassic.wiki/index.php?title=Dangerous_Croko_I",
+    "https://maplestory.io/api/MCW/3.1/map/10003093"
+   ],
+   "note": "the game files and the wiki disagree; ours follows the authority. If that's confirmed, add it to tools/factcheck_known.json"
+  },
+  {
+   "kind": "map",
+   "id": 10003094,
+   "field": "spawns",
+   "ours": {
+    "Croco": 34,
+    "Jr. Necki": 6,
+    "Slime": 1
+   },
+   "source": {
+    "game_spawn_points": {
+     "Jr. Necki": 4,
+     "Slime": 1,
+     "Croco": 34
+    }
+   },
+   "url": [
+    "https://mapleclassic.wiki/index.php?title=Dangerous_Croko_II",
+    "https://maplestory.io/api/MCW/3.1/map/10003094"
+   ],
+   "note": "the game files and the wiki disagree; ours follows the authority. If that's confirmed, add it to tools/factcheck_known.json"
+  },
+  {
+   "kind": "map",
+   "id": 10005090,
+   "field": "spawns",
+   "ours": {
+    "Drake": 23,
+    "Wild Kargo": 10,
+    "Cold Eye": 9,
+    "Snail": 1
+   },
+   "source": {
+    "game_spawn_points": {
+     "Drake": 12,
+     "Cold Eye": 11,
+     "Wild Kargo": 7,
+     "Snail": 1
+    }
+   },
+   "url": [
+    "https://mapleclassic.wiki/index.php?title=Drake%27s_Meal_Table",
+    "https://maplestory.io/api/MCW/3.1/map/10005090"
+   ],
+   "note": "the game files and the wiki disagree; ours follows the authority. If that's confirmed, add it to tools/factcheck_known.json"
   }
  ],
  "new": [
@@ -113,33 +192,305 @@
    "kind": "quest",
    "id": 7707,
    "name": "Midnight Rest Quest",
-   "url": "https://maplestory.io/api/MCW/1.2/quest/7707",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/7707",
    "lv": null
+  },
+  {
+   "kind": "quest",
+   "id": 10012,
+   "name": "A Quiet Watch",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10012",
+   "lv": 11
+  },
+  {
+   "kind": "quest",
+   "id": 10013,
+   "name": "The Unsent Letter",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10013",
+   "lv": 11
+  },
+  {
+   "kind": "quest",
+   "id": 10014,
+   "name": "Athena's Arrowhead",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10014",
+   "lv": 11
+  },
+  {
+   "kind": "quest",
+   "id": 10131,
+   "name": "Jenny's Big Show",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10131",
+   "lv": 29
+  },
+  {
+   "kind": "quest",
+   "id": 10132,
+   "name": "Prizes, Please!",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10132",
+   "lv": 29
+  },
+  {
+   "kind": "quest",
+   "id": 10133,
+   "name": "A Judge Who Can't See",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10133",
+   "lv": 29
+  },
+  {
+   "kind": "quest",
+   "id": 10134,
+   "name": "Stored Under \"NOT JENNY\"",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10134",
+   "lv": 29
+  },
+  {
+   "kind": "quest",
+   "id": 10135,
+   "name": "Chew Toys for the Winners",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10135",
+   "lv": 29
+  },
+  {
+   "kind": "quest",
+   "id": 10219,
+   "name": "Overdue Storybooks",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10219",
+   "lv": 33
+  },
+  {
+   "kind": "quest",
+   "id": 10220,
+   "name": "The Faded Scrolls",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10220",
+   "lv": 33
+  },
+  {
+   "kind": "quest",
+   "id": 10221,
+   "name": "The Missing Codex",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10221",
+   "lv": 33
+  },
+  {
+   "kind": "quest",
+   "id": 10222,
+   "name": "Bound by Thread",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10222",
+   "lv": 33
+  },
+  {
+   "kind": "quest",
+   "id": 10223,
+   "name": "A Cover for the Codex",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10223",
+   "lv": 33
+  },
+  {
+   "kind": "quest",
+   "id": 10224,
+   "name": "Axes in the North Forest",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10224",
+   "lv": 18
+  },
+  {
+   "kind": "quest",
+   "id": 10225,
+   "name": "Kindling for the Stewpot",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10225",
+   "lv": 18
+  },
+  {
+   "kind": "quest",
+   "id": 10226,
+   "name": "A Stew With a Kick",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10226",
+   "lv": 22
+  },
+  {
+   "kind": "quest",
+   "id": 10227,
+   "name": "Hot Off the Field",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10227",
+   "lv": 22
+  },
+  {
+   "kind": "quest",
+   "id": 10605,
+   "name": "Light for the Road",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10605",
+   "lv": 41
+  },
+  {
+   "kind": "quest",
+   "id": 10606,
+   "name": "The Road Home",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10606",
+   "lv": 41
+  },
+  {
+   "kind": "quest",
+   "id": 10704,
+   "name": "Word from the Docks",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10704",
+   "lv": 37
+  },
+  {
+   "kind": "quest",
+   "id": 10705,
+   "name": "Two Stalls, One Beach",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10705",
+   "lv": 37
+  },
+  {
+   "kind": "quest",
+   "id": 10706,
+   "name": "A Taste of Rivalry",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10706",
+   "lv": 37
+  },
+  {
+   "kind": "quest",
+   "id": 10707,
+   "name": "One Teacher, Two Stalls",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10707",
+   "lv": 37
+  },
+  {
+   "kind": "quest",
+   "id": 10708,
+   "name": "The Florina Cook-Off",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10708",
+   "lv": 37
+  },
+  {
+   "kind": "quest",
+   "id": 10709,
+   "name": "Sacrifice to King Clang",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10709",
+   "lv": 49
+  },
+  {
+   "kind": "quest",
+   "id": 10710,
+   "name": "A brave warrior to defeat King Clang appears!",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10710",
+   "lv": 49
+  },
+  {
+   "kind": "quest",
+   "id": 10711,
+   "name": "Helping Riel",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10711",
+   "lv": 49
+  },
+  {
+   "kind": "quest",
+   "id": 10712,
+   "name": "Helping Roel",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10712",
+   "lv": 49
+  },
+  {
+   "kind": "quest",
+   "id": 10713,
+   "name": "Helping Rael",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/10713",
+   "lv": 49
+  },
+  {
+   "kind": "quest",
+   "id": 80031,
+   "name": "A Summons from Guild Headquarters",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/80031",
+   "lv": 25
+  },
+  {
+   "kind": "quest",
+   "id": 500018,
+   "name": "[Event] Welcome to Happyville!",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500018",
+   "lv": 10
+  },
+  {
+   "kind": "quest",
+   "id": 500019,
+   "name": "[Event] Decorating the Christmas Tree",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500019",
+   "lv": 10
+  },
+  {
+   "kind": "quest",
+   "id": 500020,
+   "name": "[Event] In preparation for the Party",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500020",
+   "lv": 10
+  },
+  {
+   "kind": "quest",
+   "id": 500021,
+   "name": "[Event] Find the Lost Rudolph",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500021",
+   "lv": 10
+  },
+  {
+   "kind": "quest",
+   "id": 500022,
+   "name": "[Event] Torr's Antlers",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500022",
+   "lv": 10
+  },
+  {
+   "kind": "quest",
+   "id": 500023,
+   "name": "[Event] Tasty Snowball from Happyville",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500023",
+   "lv": 10
+  },
+  {
+   "kind": "quest",
+   "id": 500024,
+   "name": "[Event] Tasty Snowball from Happyville",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500024",
+   "lv": 10
+  },
+  {
+   "kind": "quest",
+   "id": 500025,
+   "name": "[Event] A Gift From Cliff",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500025",
+   "lv": 10
+  },
+  {
+   "kind": "quest",
+   "id": 500026,
+   "name": "[Event] Maple Claws' Gift Box",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500026",
+   "lv": 10
+  },
+  {
+   "kind": "quest",
+   "id": 500028,
+   "name": "[Event] Winter Box",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500028",
+   "lv": 10
+  },
+  {
+   "kind": "quest",
+   "id": 500029,
+   "name": "[Event] Winter Box",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500029",
+   "lv": 10
+  },
+  {
+   "kind": "quest",
+   "id": 500030,
+   "name": "[Event] New Year's Celebration",
+   "url": "https://maplestory.io/api/MCW/3.1/quest/500030",
+   "lv": 10
   }
  ],
  "unconfirmed": [
-  {
-   "kind": "map",
-   "id": 10006160,
-   "field": "spawns",
-   "ours": {
-    "Rotten Mushroom": 15,
-    "Duskmander": 9,
-    "Zombie Lupin": 7,
-    "Zombie Mushroom": 6
-   },
-   "source": {
-    "game_spawn_points": {
-     "Duskmander": 9,
-     "Zombie Lupin": 7,
-     "Rotten Mushroom": 15
-    }
-   },
-   "url": [
-    "https://mapleclassic.wiki/index.php?title=Precipice_of_Darkness",
-    "https://maplestory.io/api/MCW/1.2/map/10006160"
-   ]
-  },
   {
    "kind": "map",
    "id": 80003000,
@@ -157,7 +508,7 @@
    },
    "url": [
     "https://mapleclassic.wiki/index.php?title=Primrose_Hill",
-    "https://maplestory.io/api/MCW/1.2/map/80003000"
+    "https://maplestory.io/api/MCW/3.1/map/80003000"
    ]
   }
  ],
@@ -174,7 +525,7 @@
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=monster_spawns&fields=monster_id%2Cmap_id%2Cspawn_count%2Cvariant",
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=portals&fields=_pageName%3Dsrc%2Cto_map"
  ],
- "seconds": 640,
+ "seconds": 722,
  "sources": [
   "maplestory.io MCW game data",
   "MapleStory Classic Wiki (mapleclassic.wiki, CC BY-NC-SA 4.0)"
