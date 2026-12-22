@@ -4550,12 +4550,16 @@
     placeCard();
   }
   function placeCard() {
-    var hs = $("hsearch"), rs = document.documentElement.style; if (!hs || !cardOpen()) return;
+    // the two offsets are set on the two boxes that use them (.hsearch, .side), not on the page root: a custom property
+    // on the root is inherited by every element, so the first open restyled the whole page (about 3,000 elements, 100 ms
+    // on a slowed phone; Dec 22 2026)
+    var hs = $("hsearch"), sd = $("side"); if (!hs || !cardOpen()) return;
+    var put = function (k, v) { [hs, sd].forEach(function (e) { if (e && e.style.getPropertyValue(k) !== v) e.style.setProperty(k, v); }); };
     if (window.innerWidth > (CARD ? 860 : 1180)) {
       var tp = document.querySelector(".top"), tb = tp ? Math.max(0, tp.getBoundingClientRect().bottom) : 0;
-      rs.setProperty("--srchtop", Math.round(tb + 4) + "px");
-      rs.setProperty("--cardtop", Math.round(tb + 4 + hs.offsetHeight + 12) + "px");
-    } else rs.setProperty("--cardtop", Math.round(hs.getBoundingClientRect().bottom) + "px");
+      put("--srchtop", Math.round(tb + 4) + "px");
+      put("--cardtop", Math.round(tb + 4 + hs.offsetHeight + 12) + "px");
+    } else put("--cardtop", Math.round(hs.getBoundingClientRect().bottom) + "px");
   }
   function closeCard(nav) {
     if (CARD) { if (!nav) cardSay({ close: 1 }); return; }
