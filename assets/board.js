@@ -2580,18 +2580,32 @@ function holdNote(seen, post, bits, t, open, rec) {
   // -> "ok", "no" (refused), "wait" (too many), "lost" (no answer: it may or may not have arrived; sending again is safe)
   function sendGone(x, n, undo) {
     var stop = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (stop) stop.abort(); }, 12000);
-    return fetch(ACCT + "/gone", { method: "POST", body: JSON.stringify(undo ? { k: soldKey(x), n: n, undo: true } : { k: soldKey(x), n: n }), signal: stop ? stop.signal : undefined }).then(function (r) { return r.status === 429 ? "wait" : r.ok ? r.json().then(function (j) { return j && j.ok ? "ok" : "no"; }) : "no"; }).catch(function () { return "lost"; }).then(function (z) { clearTimeout(to); return z; });
+    return fetch(ACCT + "/gone", { method: "POST", body: JSON.stringify(undo ? { k: soldKey(x), n: n, undo: true } : { k: soldKey(x), n: n }), keepalive: true, signal: stop ? stop.signal : undefined }).then(function (r) { return r.status === 429 ? "wait" : r.ok ? r.json().then(function (j) { return j && j.ok ? "ok" : "no"; }) : "no"; }).catch(function () { return "lost"; }).then(function (z) { clearTimeout(to); return z; });
   }
+  // A press waits a few seconds before it is sent, so an Undo in that time really is one: nothing has left the page
+  // (Dec 22 2026). It waits longer while someone is on the Undo button, and goes at once when the page is left or another
+  // listing is reported. The listing stays on the list until the server has the report, as before
+  var PRESSED = null, HOLDMS = window.FM_HOLD == null ? 5000 : +window.FM_HOLD;
   function reportSold(x) {
-    var q = myKey(x); if (mySold(x) || REPS[q] === "busy") return;
-    REPS[q] = "busy"; redrawItem();
+    var q = myKey(x); if (mySold(x) || REPS[q] === "busy" || REPS[q] === "hold") return;
+    if (PRESSED) PRESSED.go();
+    var retry = REPS[q] === "bad", t0 = Date.now(), me = { go: function () { if (PRESSED !== me) return; PRESSED = null; clearTimeout(me.t); sendSold(x); } };
+    if (retry || !HOLDMS) return sendSold(x);   // a retry was meant
+    PRESSED = me; REPS[q] = "hold"; redrawItem();
+    dock(x.i, "Reporting it sold…", "Undo", function () { if (PRESSED !== me) return; PRESSED = null; clearTimeout(me.t); delete REPS[q]; redrawItem(); dock(x.i, "Not reported. Nothing was sent."); });
+    var wait = function () { var d = $("sbar"); if (d && Date.now() - t0 < 20000 && (d.matches(":hover") || d.contains(document.activeElement))) me.t = setTimeout(wait, 1000); else me.go(); }; me.t = setTimeout(wait, HOLDMS);
+  }
+  window.addEventListener("pagehide", function () { if (PRESSED) PRESSED.go(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden && PRESSED) PRESSED.go(); });
+  function sendSold(x) {
+    var q = myKey(x); REPS[q] = "busy"; redrawItem(); if (!PRESSED) dock();
     sendGone(x, myCount(x) + 1).then(function (z) {
       var i = D.byName[x.i], was = i && i.best;
-      if (z !== "ok") { REPS[q] = "bad"; redrawItem(); dock(x.i, z === "wait" ? "Too many reports at once. Try again in a few minutes." : z === "lost" ? "No answer from the server. Still on your list." : "Not reported. The listing is unchanged.", z === "wait" ? "" : "Retry", function () { reportSold(x); }, true); return; }
+      if (z !== "ok") { REPS[q] = "bad"; redrawItem(); if (!PRESSED) dock(x.i, z === "wait" ? "Too many reports at once. Try again in a few minutes." : z === "lost" ? "No answer from the server. Still on your list." : "Not reported. The listing is unchanged.", z === "wait" ? "" : "Retry", function () { reportSold(x); }, true); return; }
       delete REPS[q]; MYSOLD[q] = Math.max(Date.now(), x.t + 1);   // a computer whose clock runs behind the scans still counts
       saveSold(); applyMarks(D); loadGone(true); DIRTY = true; render(); i = D.byName[x.i];
       var same = i ? (i.buy || []).filter(function (y) { return y !== x && soldKey(y) === soldKey(x) && y.st !== "sold" && y.st !== "gone"; }).length : 0;
-      dock(x.i, "Reported sold." + (same ? " This shop has " + same + " more at this price." : i && !cleanTyp(i) && i.best && i.best !== was ? " Cheapest is now " + short(i.best) + "." : ""), "Undo", function () { undoSold(x); });
+      if (!PRESSED) dock(x.i, "Reported sold." + (same ? " This shop has " + same + " more at this price." : i && !cleanTyp(i) && i.best && i.best !== was ? " Cheapest is now " + short(i.best) + "." : ""), "Undo", function () { undoSold(x); });
     });
   }
   // back on your list at once; the server is told too, and only a server that can take a report back (v2) is said to have
@@ -2620,9 +2634,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     return w;
   }
   function soldBtn(x) {
-    var z = REPS[myKey(x)], b = el("button", "soldbtn" + (z === "bad" ? " bad" : ""), z === "busy" ? "Sending…" : z === "bad" ? "Retry" : "Report sold"); b.type = "button";
-    b.title = "Went to buy it and it's gone? Report it sold. It leaves your list, and everyone's once " + GONE.need + " players say so."; b.disabled = z === "busy"; if (b.disabled) b.setAttribute("aria-busy", "true");
-    b.setAttribute("aria-label", (z === "bad" ? "Retry: report " + x.s + "'s listing sold, the last try did not arrive" : z === "busy" ? "Sending… " + x.s + "'s listing" : "Report sold: " + x.s + "'s listing"));
+    var z = REPS[myKey(x)], b = el("button", "soldbtn" + (z === "bad" ? " bad" : ""), z === "busy" ? "Sending…" : z === "hold" ? "Reporting…" : z === "bad" ? "Retry" : "Report sold"); b.type = "button";
+    b.title = "Went to buy it and it's gone? Report it sold. It leaves your list, and everyone's once " + GONE.need + " players say so."; b.disabled = z === "busy" || z === "hold"; if (b.disabled) b.setAttribute("aria-busy", "true");
+    b.setAttribute("aria-label", (z === "bad" ? "Retry: report " + x.s + "'s listing sold, the last try did not arrive" : z === "busy" || z === "hold" ? "Reporting " + x.s + "'s listing" : "Report sold: " + x.s + "'s listing"));
     b.addEventListener("click", function (e) { e.stopPropagation(); reportSold(x); });
     return b;
   }
