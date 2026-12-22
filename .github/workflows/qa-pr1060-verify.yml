@@ -1,4 +1,4 @@
-# One-time (thread 02, Dec 22 2026): PR 1060 at bbefebaeb6d on Chromium, WebKit and Firefox, against main 0db7a9db731
+# One-time (thread 02, Dec 22 2026): PR 1060 at 15004f5c2eb (was bbefebaeb6d) on Chromium, WebKit and Firefox, against main 0db7a9db731
 # (the main commit already merged into that version). Runs the defects thread's own checks plus thread 02's
 # independent probes (tests/qa/pr1060/). All emulated: WebKit is Safari's engine, not Safari or an iPhone; Firefox
 # has no touch emulation in Playwright, so its touch probes are expected to skip or fail to start.
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      PR: bbefebaeb6d08a48ecbdd56887ab7c9885ef98bd
+      PR: 15004f5c2eb594f4f3d44aa0d5a8d409ca0de64c
       MAIN: 0db7a9db731
     steps:
       - uses: actions/checkout@v4
