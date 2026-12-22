@@ -90,6 +90,24 @@ async function shops(b, s) {
   }
   await p.context().close();
 }
+// rows arrive in batches: a new order while one is on its way must leave no row out, twice or in the wrong place, and being
+// at the page's foot must not pull in the whole list
+async function batches(b, s) {
+  const p = await open(b, s, { member: true });
+  const r = await p.evaluate(async () => {
+    const F = (n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); }), rows = () => [...document.querySelectorAll("#rows tr[data-item]")], out = [];
+    const calm = async () => { for (let k = 0, n = -1; k < 25; k++) { await F(3); const m = rows().length; if (m !== n) k = 0; n = m; } };
+    const by = [...document.querySelectorAll("#prices-view thead button")].find((x) => /typical/i.test(x.textContent));
+    for (const wait of [2, 6, 12]) {
+      const more = document.querySelector("#rows .more-row"); if (!more) { out.push({ wait, all: rows().length }); break; }
+      more.scrollIntoView(); await F(wait); by.click(); await calm(); scrollTo(0, document.documentElement.scrollHeight); await calm();
+      const L = rows().map((e) => e.dataset.item), T = L.map((n) => (fmD().list.find((i) => i.item === n) || {}).typ || 0);
+      out.push({ wait, n: L.length, twice: L.length - new Set(L).size, order: T.every((x, k) => !k || x >= T[k - 1]) || T.every((x, k) => !k || x <= T[k - 1]) });
+    }
+    return out;
+  });
+  ok(s, "a new order while rows are arriving: none missing, none twice, in order, and never the whole list at once", r.length === 3 && r.every((x) => x.n >= 80 && x.n <= 400 && !x.twice && x.order), r); await p.context().close();
+}
 async function zoomed(b) {   // a phone's page zoomed to 200%: half as many pixels to lay out in
   const p = await open(b, "phone", { member: true }); await p.setViewportSize({ width: 195, height: 332 }); await p.waitForTimeout(500);
   const r = await p.evaluate(() => { const B = (e) => e.getBoundingClientRect(), q = B(document.querySelector(".hsearch .search")), w = B(document.querySelector("#worldsw")), k = [...document.querySelectorAll("#chips > button")].map(B); return { gap: Math.round(w.left - q.right), field: Math.round(q.width), kinds: k.length, small: k.filter((x) => x.width < 36 || x.left < 0 || x.right > innerWidth + 1).length, over: document.documentElement.scrollWidth - innerWidth }; });
@@ -111,7 +129,7 @@ async function desk(b) {
 }
 (async () => {
   const b = await pw[ENG].launch(), want = (process.argv[2] || "small,phone,phoneL,fold,foldL,tablet,desk").split(","), T = [];
-  for (const s of want) { if (s === "desk") { T.push(() => desk(b)); T.push(() => shops(b, s)); continue; } T.push(() => home(b, s, false)); if (s !== "small") T.push(() => home(b, s, true)); T.push(() => back(b, s)); T.push(() => shops(b, s)); if (s === "phone") T.push(() => zoomed(b)); if (s === "phone" || s === "foldL") for (const u of ["market.html", "quests.html", "map.html", "shop.html", "earn.html", "how-it-works.html"]) T.push(() => page(b, s, u)); }
+  for (const s of want) { if (s === "desk") { T.push(() => desk(b)); T.push(() => shops(b, s)); T.push(() => batches(b, s)); continue; } T.push(() => home(b, s, false)); if (s !== "small") T.push(() => home(b, s, true)); T.push(() => back(b, s)); T.push(() => shops(b, s)); if (s === "phone") T.push(() => batches(b, s)); if (s === "phone") T.push(() => zoomed(b)); if (s === "phone" || s === "foldL") for (const u of ["market.html", "quests.html", "map.html", "shop.html", "earn.html", "how-it-works.html"]) T.push(() => page(b, s, u)); }
   // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /phone-layout/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);

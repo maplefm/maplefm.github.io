@@ -2762,6 +2762,10 @@
       var frag = made || document.createDocumentFragment(), n = a + frag.childNodes.length, n0 = n, t0 = performance.now(), old = tb.querySelector(".more-row"), ms = old && old.getBoundingClientRect().top < innerHeight ? 30 : 3;
       while (n < b && (!chunked || n < n0 + 1 || performance.now() - t0 < ms)) frag.appendChild(row(shown[n++]));
       if (n < b) { requestAnimationFrame(function () { addRows(a, b, true, frag); }); return; }
+      // Someone looking at the end of the rows stays where they are and sees the new ones. The browser would rather hold on
+      // to whatever is under the table, which puts the end back in view and loads batch after batch, to the last row
+      var at = old && old.getBoundingClientRect(), root = document.documentElement;
+      if (at && at.top < innerHeight && at.bottom >= 0) { root.style.overflowAnchor = "none"; requestAnimationFrame(function () { requestAnimationFrame(function () { root.style.overflowAnchor = ""; }); }); }
       if (old) old.remove(); tb.appendChild(frag);
       if (b < shown.length) {
         var more = el("tr", "more-row"), td = el("td", null, "Loading more…"); td.colSpan = 7; more.appendChild(td); tb.appendChild(more);
@@ -2769,7 +2773,7 @@
           // the table box only scrolls on its own on wide screens; on phones the page scrolls, so the screen is the
           // root (with the box as root every row loaded at once, 1,000+ rows with charts, and phones stuttered)
           var tbx = tb.closest(".tbox"), ownScroll = tbx && getComputedStyle(tbx).maxHeight !== "none";
-          priceIO = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { priceIO.disconnect(); addRows(b, b + PAGE, true); } }, { root: ownScroll ? tbx : null, rootMargin: "2400px" });   // a batch takes up to 80 frames on a slow phone to build: a fast scroll must not reach the end first
+          priceIO = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { priceIO.disconnect(); addRows(b, b + PAGE, true); } }, { root: ownScroll ? tbx : null, rootMargin: "0px 0px 2400px" });   // a batch takes up to 80 frames on a slow phone, so it starts well ahead
           priceIO.observe(more);
         } else addRows(b, shown.length);
       }
