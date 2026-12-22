@@ -2753,24 +2753,23 @@
       var vc = el("td", "col-vol"); if (i.vol) vc.appendChild(money(i.vol)); tr.appendChild(vc);
       return tr;
     }
-    // Rows that arrive while scrolling are built 16 to a frame, not 80 at once: one 80-row batch held the screen for
-    // 100 ms on a desktop and 230 ms on a slow phone, a visible hitch mid-scroll (speed plan, Nov 28 2026)
+    // Rows that arrive while scrolling are built a few to a frame, off the page, then put on it together (Dec 22 2026).
+    // Building and adding 80 at once held a slow phone for 230 ms (speed plan, Nov 28 2026); adding 16 a frame made the
+    // browser lay out and paint the whole table five frames in a row. Someone already at the end gets them faster.
     var gen = tb.__gen = (tb.__gen || 0) + 1;
-    function addRows(a, b, chunked) {
-      if (tb.__gen !== gen) return;
-      var old = tb.querySelector(".more-row"); if (old) old.remove();
-      var upTo = chunked ? Math.min(b, a + 16) : b;
-      var frag = document.createDocumentFragment();
-      shown.slice(a, upTo).forEach(function (i) { frag.appendChild(row(i)); });
-      tb.appendChild(frag);
-      if (upTo < b) { requestAnimationFrame(function () { addRows(upTo, b, true); }); return; }
+    function addRows(a, b, chunked, made) {
+      if (tb.__gen !== gen) return; b = Math.min(b, shown.length);
+      var frag = made || document.createDocumentFragment(), n = a + frag.childNodes.length, n0 = n, t0 = performance.now(), old = tb.querySelector(".more-row"), ms = old && old.getBoundingClientRect().top < innerHeight ? 30 : 3;
+      while (n < b && (!chunked || n < n0 + 1 || performance.now() - t0 < ms)) frag.appendChild(row(shown[n++]));
+      if (n < b) { requestAnimationFrame(function () { addRows(a, b, true, frag); }); return; }
+      if (old) old.remove(); tb.appendChild(frag);
       if (b < shown.length) {
         var more = el("tr", "more-row"), td = el("td", null, "Loading more…"); td.colSpan = 7; more.appendChild(td); tb.appendChild(more);
         if ("IntersectionObserver" in window) {
           // the table box only scrolls on its own on wide screens; on phones the page scrolls, so the screen is the
           // root (with the box as root every row loaded at once, 1,000+ rows with charts, and phones stuttered)
           var tbx = tb.closest(".tbox"), ownScroll = tbx && getComputedStyle(tbx).maxHeight !== "none";
-          priceIO = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { priceIO.disconnect(); addRows(b, b + PAGE, true); } }, { root: ownScroll ? tbx : null, rootMargin: "600px" });
+          priceIO = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) { priceIO.disconnect(); addRows(b, b + PAGE, true); } }, { root: ownScroll ? tbx : null, rootMargin: "2400px" });   // a batch takes up to 80 frames on a slow phone to build: a fast scroll must not reach the end first
           priceIO.observe(more);
         } else addRows(b, shown.length);
       }
