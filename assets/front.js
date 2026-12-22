@@ -77,9 +77,11 @@
   }
   function look(n, wait) { if (PHONE.matches) return; on = n; clearTimeout(pt); pt = setTimeout(function () { var i = D() && D().byName[n]; if (!i || !D().snap || !i.typ) return; facts(i); peek.hidden = false; }, wait); }
   function away() { on = ""; clearTimeout(pt); peek.hidden = true; }
+  // what a screen reader says when the arrow keys reach a row: the item, its price, its change and its sales
+  function spoken(r) { var t = function (q) { var e = r.querySelector(q); return e ? e.textContent.trim() : ""; }, p = r.cells[1].querySelector(".num"), c = t(".col-chg"), n = t(".col-sales").replace(/\D/g, ""); return [F.name(r.dataset.item), p ? p.textContent.trim() + " mesos" + (r.cells[1].querySelector(".lgt") ? " unscrolled" : "") : "", /\d/.test(c) ? c + " in 24 hours" : "", n ? n + " sold in 7 days" : ""].filter(Boolean).join(", "); }
   rows.addEventListener("mouseover", function (e) { var r = e.target.closest("tr[data-item]"); if (r && r.dataset.item !== on && !document.documentElement.classList.contains("fm-scrolling")) look(r.dataset.item, peek.hidden ? 260 : 80); });
   rows.addEventListener("mouseleave", away);
-  rows.addEventListener("focusin", function (e) { var r = e.target.closest("tr[data-item]"); if (!r) return; [].forEach.call(rows.querySelectorAll('tr[tabindex="0"]'), function (x) { if (x !== r) x.tabIndex = -1; }); r.tabIndex = 0; if (r.matches(":focus-visible")) look(r.dataset.item, 120); });
+  rows.addEventListener("focusin", function (e) { var r = e.target.closest("tr[data-item]"); if (!r) return; [].forEach.call(rows.querySelectorAll('tr[tabindex="0"]'), function (x) { if (x !== r) x.tabIndex = -1; }); r.tabIndex = 0; r.setAttribute("aria-label", spoken(r)); if (r.matches(":focus-visible")) look(r.dataset.item, 120); });
   rows.addEventListener("focusout", function (e) { if (!e.relatedTarget || !rows.contains(e.relatedTarget)) away(); });
 
   // ---------- keyboard: one Tab stop for the kinds, one for the list, one for the deals; arrow keys move inside them
