@@ -153,6 +153,12 @@ const ids = []; for (let t = T0; t < T0 + 400 * 86400; t += 6 * 3600) ids.push(m
 ok("a year on: every copy of the last 31 days", ids.filter((i) => age(i) <= 31).every((i) => !gone.has(i)));
 ok("one a week back to 26 weeks, none older", left.filter((i) => age(i) > 31).length >= 20 && left.filter((i) => age(i) > 31).length <= 23 && left.every((i) => age(i) <= 182.01), [left.length, Math.max(...left.map(age))]);
 ok("if copies stopped long ago, the newest 8 stay", toDelete(ids.slice(0, 20), end).length === 12);
+// ---- an incomplete copy is never taken for a complete one, and never costs one
+r = await rig({ n: 30, big: [] }); x = await r.go(); const good1 = x.id; ok("a complete copy: called complete, nothing marked as left out", r.last().last_copy.complete === true && !r.marks().some((k) => k.includes(".left-")));
+r.env.ACCOUNTS.bad = new Set(["acct:" + A(7), "quests:" + A(1)]); await r.env.ACCOUNTS.put("newthing:1", "x"); r.env.INBOX_DB.sq.exec("CREATE TABLE newtable (a TEXT)"); r.clock.t += 6 * 3600; x = await r.go();
+ok("an incomplete one: the count is in the marker and the page file, and it isn't called complete", x.state === "incomplete" && r.marks().includes(x.id + ".left-3-1") && !r.marks().includes(x.id + ".ok") && r.last().last_copy.complete === false && r.last().last_copy.left_out.records === 3 && r.last().last_copy.left_out.tables === 1, [r.marks(), r.last()]);
+for (let d = 0; d < 40 * 4; d++) { r.clock.t += 6 * 3600; await r.go(); } ok("40 days of incomplete copies: nothing is deleted, the last complete one is still there", r.copies().includes(good1) && r.env.DATA.deletes === 0 && r.last().last_copy.complete === false, [r.copies().length, r.env.DATA.deletes]);
+r.env.ACCOUNTS.bad = null; r.env.ACCOUNTS.m.delete("newthing:1"); r.env.INBOX_DB.sq.exec("DROP TABLE newtable"); r.clock.t += 6 * 3600; x = await r.go(); ok("  once a complete one is made, old ones are thinned again", x.state === "ok" && r.last().last_copy.complete === true && r.env.DATA.deletes > 0, [x.state, r.env.DATA.deletes]);
 r = await rig({ n: 10, big: [] }); for (let d = 0; d < 45 * 4; d++) { await r.go(); r.clock.t += 6 * 3600; } ok("45 days of running: old ones thinned, none in the window lost", r.copies().length >= 125 && r.copies().length <= 135 && r.last().state === "ok", r.copies().length);
 r.clock.t += 5 * 365 * 86400; const before = r.copies().length; await r.go(); ok("a clock years off can delete at most 8 copies in a run", before + 1 - r.copies().length <= 8, [before, r.copies().length]);
 

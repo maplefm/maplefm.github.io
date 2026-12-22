@@ -5,6 +5,8 @@ It lists file NAMES, sizes and times under accounts-backup/ in the private bucke
 public/. The names say how each run went (worker-backup/src/index.js), so nothing about an account is ever fetched.
 
   python3 tools/backupwatch.py OUT.json     writes {"ok", "detail"} for tools/watchdog.py; no counts of accounts, no names
+  python3 tools/backupwatch.py --ready LAST.json [HOURS]     may a release that needs a fresh complete backup go ahead?
+      LAST.json is accounts-backup/status/last.json from the bucket. Ends with 0 only for a complete copy under HOURS (6) old
 
 Off until the backup is switched on: watchdog.yml sets ACCOUNTS_BACKUP_ON to "1" then. From that moment silence is a
 failure too: no copy, no answer and a missing result all read as failed, never as fine."""
@@ -32,9 +34,11 @@ def verdict(files, now):
     bad = {k[:-len(".damaged")] for k, t in marks.items() if k.endswith(".damaged") and now - t < 26 * 3600}
     if bad & set(copies): return False, "%d stored account backups are damaged" % len(bad & set(copies))
     if min(copies.values()) < now - 6 * 3600 and now - marks.get("checked", 0) > LATE_H * 3600: return False, "stored account backups are not being re-read"
-    if newest + ".review" in marks: return False, "the newest account backup is much smaller than the one before, a person needs to look"
-    if newest + ".incomplete" in marks: return False, "account backups are made, but leave something out: a new kind of record, or records that can't be read"
-    if newest + ".ok" not in marks: return False, "the newest account backup has no result"
+    lacks = next((k.rsplit(".left-", 1)[1].split("-") for k in marks if k.startswith(newest + ".left-")), None)
+    lacks = " (%s records, %s whole tables)" % tuple(lacks) if lacks and len(lacks) == 2 and all(x.isdigit() for x in lacks) else ""
+    if newest + ".review" in marks: return False, "the newest account backup is much smaller than the one before, a person needs to look" + (", and it leaves something out" + lacks if lacks else "")
+    if newest + ".incomplete" in marks: return False, "account backups are made, but leave something out" + lacks + ": a new kind of record, or records that can't be read"
+    if lacks or newest + ".ok" not in marks: return False, "the newest account backup has no result"
     return True, "newest account backup %d hours old, stored copies re-read" % hours
 
 
@@ -43,6 +47,18 @@ def last_good(files):
     good = [k[len(ST):-len(".ok")] for k in files if k.startswith(ST) and k.endswith(".ok")]
     if good: return calendar.timegm(time.strptime(max(good)[:16], "%Y%m%dT%H%M%SZ"))
     return min([when(f["at"]) for k, f in files.items() if k.startswith(ST) and ".failed-" in k], default=None)
+
+
+def ready(last, now, hours=6):
+    """Returns (yes, why). For a release that has to have a complete backup right before it. An incomplete copy is never enough."""
+    c = (last or {}).get("last_copy") or {}
+    left, age = c.get("left_out") or {}, (now - c.get("at", 0)) / 3600
+    if not c: return False, "there is no backup"
+    if c.get("state") != "ok" or c.get("complete") is False or c.get("unread") or left.get("records") or left.get("tables"): return False, "the newest backup is not complete (%s)" % c.get("state")
+    if not 0 <= age <= hours: return False, "the newest complete backup is %.1f hours old, %g is the limit" % (age, hours)
+    if last.get("state") not in ("ok", "checked"): return False, "the last run ended with: %s" % last.get("state")
+    if (last.get("last_check") or {}).get("damaged"): return False, "a stored backup is damaged"
+    return True, "complete backup, %.1f hours old, %s accounts, %s records" % (age, c.get("accounts"), c.get("records"))
 
 
 def fetch():
@@ -62,4 +78,7 @@ def main(out, fetch=fetch, sleep=time.sleep):
     json.dump({"ok": ok, "detail": detail, "at": int(time.time()), "good": good}, open(out, "w")); print(("ok: " if ok else "PROBLEM: ") + detail)
 
 
-if __name__ == "__main__": main(sys.argv[1])
+if __name__ == "__main__":
+    if sys.argv[1] != "--ready": main(sys.argv[1]); sys.exit()
+    yes, why = ready(json.load(open(sys.argv[2], encoding="utf-8")), time.time(), float(sys.argv[3]) if len(sys.argv) > 3 else 6)
+    print(("READY: " if yes else "NOT READY: ") + why); sys.exit(0 if yes else 1)

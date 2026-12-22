@@ -1,6 +1,6 @@
 """The accounts backup's outside check (tools/backupwatch.py and its line in tools/watchdog.py). Offline, made-up names.
 Run: python3 tests/backup-watch.py"""
-import json, os, sys, tempfile, time
+import json, os, subprocess, sys, tempfile, time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")); sys.path.insert(0, os.path.join(ROOT, "tools"))
 import backupwatch as B
 fails = 0
@@ -40,6 +40,16 @@ put(ok=False, good=NOW - 30 * 3600); a = g(tmp, NOW); ok("  one name for the sec
 put(ok=True, good=NOW - 90 * 86400); ok("  none while all is well", g(tmp, NOW) is None); put(ok=False, good=None); ok("  none without a date", g(tmp, NOW) is None)
 ok("the last good copy is found by its mark", B.last_good(mark(store((30, 40)), cid(NOW - 3600) + ".failed-kv_get", 1)) == NOW - 30 * 3600); ok("  with none, the first failure", B.last_good(mark(mark({}, "a.failed-x", 9), "b.failed-x", 3)) == NOW - 9 * 3600)
 ok("the reminder is a line of its own, so the outside monitor still finds the check by its name", 'check("Accounts backup", *_ab)' in src and "check(backup_reminder(), False" in src)
+r = v(mark(store(state="incomplete"), cid(NOW - 2 * 3600) + ".left-3-1", 2)); ok("an incomplete copy: the alert says how much is missing", not r[0] and "3 records, 1 whole tables" in r[1], r)
+r = v(mark(store(state="review"), cid(NOW - 2 * 3600) + ".left-3-0", 2)); ok("  also when it is much smaller as well", not r[0] and "smaller" in r[1] and "3 records" in r[1], r)
+ok("  and a mark that something is missing outweighs an ok", not v(mark(store(), cid(NOW - 2 * 3600) + ".left-1-0", 2))[0]); ok("  what an older copy lacked is no alarm now", v(mark(store(), cid(NOW - 8 * 3600) + ".left-1-0", 8))[0])
+L = lambda state="ok", h=2, run="ok", **k: {"state": run, "last_copy": {"at": NOW - h * 3600, "state": state, "accounts": 60, "records": 400, **k}, "last_check": {"at": NOW, "damaged": 0}}
+w = lambda x, *a: B.ready(x, NOW, *a)[0]
+ok("release gate: a fresh complete backup passes, also in the first version's words", w(L()) and w(L(run="checked", complete=True, unread=0, left_out={"records": 0, "tables": 0})))
+for n, x in [("incomplete", L("incomplete", complete=False, unread=1)), ("smaller than before", L("review")), ("called ok but lacking a record", L(unread=1)), ("called ok but lacking a table", L(left_out={"records": 0, "tables": 1})), ("called ok but not complete", L(complete=False)), ("7 hours old", L(h=7)), ("from the future", L(h=-1)), ("followed by a failed run", L(run="failed")), ("no copy", {"state": "failed", "last_copy": None}), ("an empty file", {}), ("a damaged stored copy", {**L(), "last_check": {"damaged": 1}})]: ok("  " + n + ": refused", not w(x), B.ready(x, NOW))
+ok("  the limit can be set", w(L(h=7), 8) and not w(L(h=2), 1))
+g = open(tmp + ".l", "w"); json.dump({**L(), "last_copy": {**L()["last_copy"], "at": time.time() - 60}}, g); g.close(); run = lambda *a: subprocess.run([sys.executable, os.path.join(ROOT, "tools", "backupwatch.py"), "--ready", tmp + ".l", *a], capture_output=True, text=True)
+a, b = run(), run("0.001"); ok("  the command ends with 0 only when ready", a.returncode == 0 and a.stdout.startswith("READY") and b.returncode == 1 and b.stdout.startswith("NOT READY"), [a, b])
 y = open(os.path.join(ROOT, ".github/workflows/watchdog.yml")).read(); ok("the pump's key reaches one step of the watchdog", y.count("secrets.INBOX_PULL_KEY") == 1 and y.count("ACCOUNTS_BACKUP_ON: ") == 1)
 w = open(os.path.join(ROOT, "worker/src/index.js")).read(); ok("the server's /store still can't open or replace a backup", r"const STORE_KEY = /^(archive|public)\/" in w and B.V1.startswith("accounts-backup/"))
 print("%d failed" % fails); sys.exit(1 if fails else 0)

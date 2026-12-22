@@ -134,6 +134,10 @@ export async function makeCopy(env, { pub, now, id, prev, at = {}, lasting = fal
 }
 
 // Reasons this copy looks wrong next to the last good one. The copy is kept either way; nothing old is deleted meanwhile.
+// What a copy lacks: records that couldn't be read or are of a kind nobody classified, and whole tables nobody classified.
+export function leftOutOf(m) { const s = m.skipped || {}; return { records: (m.unread || 0) + (s.unknown || 0), tables: s.unknown_table || 0 }; }
+export const whole = (m) => { const l = leftOutOf(m); return m.state === "ok" && !l.records && !l.tables; };
+
 export function concerns(prev, man) {
   const out = [];
   for (const k of CORE) {

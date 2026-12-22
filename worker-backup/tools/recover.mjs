@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { leftOut, openCopy, oneAccount, putBack, sealKept, testKey } from "../src/open.js";
 import { pubOf } from "../src/seal.js";
-import { V1, BEFORE, listAll, idTime } from "../src/copy.js";
+import { V1, BEFORE, leftOutOf, listAll, idTime } from "../src/copy.js";
 const a = process.argv.slice(2), opt = (n) => { const i = a.indexOf("--" + n); return i < 0 ? null : a[i + 1]; }, what = a[0], apply = a.includes("--apply");
 const stop = (m) => { console.error(m); process.exit(2); };
 if (!["check", "one", "all"].includes(what) || !opt("key") || !opt("config")) stop("usage: recover.mjs check|one ACCOUNT_ID|all --key FILE --config FILE [--copy ID] [--apply] [--over-live]");
@@ -32,6 +32,7 @@ try {
   if (!o) throw new Error("no_copy_found"); const m = await o.json();
   await testKey(m, key); const part = (at) => async (n) => { const x = await e.DATA.get(at + n); return x && new Uint8Array(await x.arrayBuffer()); }, recs = await openCopy(m, part(from + id + "/"), key);
   console.log("copy " + id + " (" + m.state + ") opens: " + recs.length + " records, all parts whole");
+  const lacks = leftOutOf(m); if (lacks.records || lacks.tables) console.log("INCOMPLETE copy: " + lacks.records + " records and " + lacks.tables + " whole tables were left out when it was made");
   const left = await leftOut(m, key), mine = what === "one" ? left.filter((n) => n.split(":").includes(a[1])) : left;
   if (mine.length) console.log("NOT in this copy, they could not be read when it was made: " + mine.length + " records" + (what === "one" ? " of this player (" + mine.map((n) => n.split(":")[0]).join(", ") + ")" : "") + ". An earlier copy may have them: --copy");
   if (what === "check") for (const [k, v] of Object.entries(m.kinds).sort()) console.log("  " + k.padEnd(20) + v.n);
