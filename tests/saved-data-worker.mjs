@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "url"; import path from "path";
 const R = process.env.ROOT || path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { makeRig, IDS } = await import(pathToFileURL(path.join(R, "tests/signedin/rig.mjs")).href);
 // one process holds several made-up stores in turn, and the Worker remembers that it made its tables: made here for each
-const newRig = async (o) => { const r = await makeRig(o); r.DB.sq.exec("CREATE TABLE IF NOT EXISTS settings (id TEXT PRIMARY KEY, updated INTEGER NOT NULL, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS settings_old (id TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL, updated INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (id, k))"); return r; };
+const newRig = async (o) => { const r = await makeRig(o); r.DB.sq.exec("CREATE TABLE IF NOT EXISTS settings (id TEXT PRIMARY KEY, updated INTEGER NOT NULL, body TEXT NOT NULL, mirrored INTEGER NOT NULL DEFAULT 0, kvseen TEXT NOT NULL DEFAULT ''); CREATE TABLE IF NOT EXISTS settings_old (id TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL, updated INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (id, k))"); return r; };
 let n = 0, bad = 0; const ok = (id, t, c, x) => { n++; if (!c) bad++; console.log((c ? "ok   " : "FAIL ") + id + " " + t + (c ? "" : " | " + JSON.stringify(x))); };
 const J = (b) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
 const acct = async (rig) => JSON.parse(await rig.KV.get("acct:" + IDS.member));
@@ -167,12 +167,12 @@ await run("overlap", async () => {
 });
 await run("size", async () => {
   const rig = await newRig({}); for (const k of [500, 600, 700, 5000, 10000]) {
-    const v = JSON.stringify([...Array(k)].map((_, i) => ({ id: "mc" + i.toString(36).padStart(10, "0"), i: "Steely Throwing Knives", side: "buy", q: 1, p: 13000000, t: 1797000000000 + i }))), r = await rig.call("/me/settings", "member", J({ settings: { "fm-trades": v } }));
+    const v = JSON.stringify([...Array(k)].map((_, i) => ({ id: "mc" + i.toString(36).padStart(10, "0"), i: "Steely Throwing Knives", side: "buy", q: 1, p: 13000000, t: 1797000000000 + i }))), at = (await (await rig.call("/me/settings", "member")).json()).updated, r = await rig.call("/me/settings", "member", J({ settings: { "fm-trades": v }, base: at }));
     ok("size", k + " trades (" + Math.round(JSON.stringify({ settings: { "fm-trades": v } }).length / 1000) + " KB sent) are accepted", r.ok, { answered: r.status });
   }
   // past whatever the limit is: said no to, and what was there is still there
   const kept = async () => JSON.parse(((await (await rig.call("/me/settings", "member")).json()).settings || {})["fm-trades"] || "[]").length, was = await kept();
-  const r = await rig.call("/me/settings", "member", J({ settings: { "fm-trades": JSON.stringify([...Array(40000)].map((_, i) => ({ id: "zz" + i, i: "Steely Throwing Knives", side: "buy", q: 1, p: 13000000, t: 1797000000000 + i }))) } }));
+  const r = await rig.call("/me/settings", "member", J({ settings: { "fm-trades": JSON.stringify([...Array(40000)].map((_, i) => ({ id: "zz" + i, i: "Steely Throwing Knives", side: "buy", q: 1, p: 13000000, t: 1797000000000 + i }))) }, base: (await (await rig.call("/me/settings", "member")).json()).updated }));
   ok("size", "40,000 trades are refused, not half kept, and the account still has its " + was, r.status === 413 && was > 0 && (await kept()) === was, { answered: r.status, kept: await kept() });
 });
 console.log(bad ? bad + " of " + n + " failed" : "all " + n + " ok"); process.exit(bad ? 1 : 0);

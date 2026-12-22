@@ -24,6 +24,7 @@ import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
 import { shownName } from "./names.js";
 import { inTurn, saveAcct } from "./keep.js";
 import { savedCheck } from "./savedcheck.js";
+import { getSettings, putSettings, repairMirrors, savesStatus } from "./settings.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
 import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId, channelByName, chPost } from "./market.js";
@@ -45,6 +46,7 @@ export default {
     ctx.waitUntil(dealFeedPublic(env).catch(() => {}));
     ctx.waitUntil(zenithOutbox(env).catch(() => {}));
     ctx.waitUntil(kofiRoleWatch(env).catch(() => {}));
+    ctx.waitUntil(repairMirrors(env, !ev.cron || /^17 /.test(ev.cron)).catch(() => {}));   // a player's second copy that failed is written again
     ctx.waitUntil(earnCron(env, { summaryRows, etParts, dmAdmins: async (embeds) => ownerNote(env, "scanners", embeds) }).catch((e) => env.ACCOUNTS.put("earn:err", String(e && e.stack || e).slice(0, 500))));
     ctx.waitUntil(trafficPost(env).catch(() => {}));
     ctx.waitUntil(marketSync(env, mkCtx(env)).catch(() => {}));
@@ -84,8 +86,9 @@ async function route(req, env, url) {
   if (p === "/watcher/quests" && req.method === "POST") return watcherQuests(req, env);
   if (p === "/me/alerts" && req.method === "GET") return alertsGet(req, env);
   if (p === "/me/alerts" && req.method === "POST") return alertsPut(req, env);
-  if (p === "/me/settings" && req.method === "GET") return getSettings(req, env);
-  if (p === "/me/settings" && req.method === "POST") return putSettings(req, env);
+  if (p === "/me/settings" && req.method === "GET") return getSettings(env, await whoami(req, env));
+  if (p === "/me/settings" && req.method === "POST") return putSettings(req, env, await whoami(req, env), await sessionMark(req));
+  if (p === "/data/saves-status") return savesStatus(env);
   if (p === "/link" && req.method === "POST") return link(req, env);
   if (p === "/twitch/login") return twitchLogin(req, env, url);
   if (p === "/twitch/callback") return twitchCallback(req, env, url);
@@ -279,24 +282,7 @@ async function whoami(req, env) {
 // ---------------------------------------------------------------- site settings, kept with the account
 // The price board's own settings (watchlist, positions, filters, theme...) as one small JSON blob, so a
 // cleared browser or a second PC gets them back after signing in.
-async function getSettings(req, env) {
-  const a = await whoami(req, env);
-  if (!a) return json({ signedIn: false });
-  const s = (await env.ACCOUNTS.get("settings:" + a.id, "json")) || { settings: {}, updated: 0 };
-  return json({ signedIn: true, settings: s.settings || {}, updated: s.updated || 0 });
-}
-
-async function putSettings(req, env) {
-  const a = await whoami(req, env);
-  if (!a) return json({ error: "sign in first" }, 401);
-  const raw = await req.text();
-  if (raw.length > 60000) return json({ error: "too big" }, 413);
-  let b; try { b = JSON.parse(raw); } catch (e) { return json({ error: "bad json" }, 400); }
-  if (!b || typeof b.settings !== "object") return json({ error: "bad body" }, 400);
-  const updated = now();
-  await env.ACCOUNTS.put("settings:" + a.id, JSON.stringify({ settings: b.settings, updated }));
-  return json({ ok: true, updated });
-}
+async function sessionMark(req) { const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(cookie(req, COOKIE)))); return "-" + [...h.slice(0, 4)].map((x) => x.toString(16).padStart(2, "0")).join("") + "-"; }
 
 // ---------------------------------------------------------------- the account page
 // Club access on the site comes from one Discord role only: the one named "Club". Nothing else counts,

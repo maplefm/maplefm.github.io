@@ -207,6 +207,16 @@ try:
 except Exception:
     check("Player market", False, f"no answer (status {st})", ms)
 
+# 2c2. Players' saves: every save is stored in the database first; its second copy (the daily messages and a server
+# rollback read it) is written again within 5 minutes when it fails. Late for half an hour means that repair isn't working.
+st, body, ms = get("https://api.maplefm.gg/data/saves-status")
+if st != 404:   # 404: a server from before this check
+    try:
+        vj = json.loads(body); ok = st == 200 and bool(vj.get("ok"))
+        check("Players' saves", ok, "stored, second copies up to date" if ok and not vj.get("late") else (vj.get("error") or f"{vj.get('late')} second copies late, the oldest {vj.get('seconds', 0) / 60:.0f} min"), ms)
+    except Exception:
+        check("Players' saves", False, f"no answer (status {st})", ms)
+
 # 2d. Real visitors: crashes (a phone browser closing the page) and script errors reported by the board itself in the
 # last 15 minutes. Two different visitors crashing, or three hitting the same script error, is an outage.
 # Cycle 8 (finding N): the board tells a confirmed crash (the same tab came back to a visit that died: phone, desktop)
