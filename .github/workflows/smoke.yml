@@ -556,8 +556,8 @@ jobs:
       - name: Price and equipment integrity checks, price-label calibration, planted faults
         run: python3 tests/equip-integrity-faults.py && python3 tests/labelcalib-faults.py
   # Dec 22 2026 (owner: Chrome, Firefox and WebKit). New, so report only; the same cases are required on Chromium in stability
-  saves-engines:
-    if: github.event.schedule != '43 8 * * 0'
+  saves-engines:   # once a day and by hand, not on every change: two more jobs per change made the queue longer for everyone
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '13 8 * * *'
     runs-on: ubuntu-24.04   # Playwright has no Firefox or WebKit for 26.04 yet
     continue-on-error: true
     timeout-minutes: 20
