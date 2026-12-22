@@ -116,6 +116,8 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
     const txt = await p.waitForFunction(() => { const g = document.querySelector("#side .lbuy .dealgone"); return g && g.textContent; }, null, { timeout: 90000 }).then((h) => h.jsonValue(), () => "");
     ok(name + " listing: says " + (name === "held" ? "sign in to see it" : "it's gone"), want.test(txt), txt);
     if (name === "held") ok("held listing: never says it's gone", !/isn't up any more|gone/i.test(txt), txt);
+    // the owner, Dec 22 2026: the page never repeats a held listing's seller or price, even though the link carries them
+    if (name === "held") ok("held listing: the note names neither the seller nor the price", !/NoSuchShopZz|12,?345|12\.3K|12K/i.test(txt), txt);
     await ctx.close();
   }
 

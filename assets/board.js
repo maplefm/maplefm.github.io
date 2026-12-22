@@ -6992,7 +6992,9 @@
     var held = !sold && LHL.t && Date.now() / 1000 - LHL.t < 11 * 60 && !DEALS_ON;
     var note = el("div", "li dealgone"), sm = el("small");
     if (held) {
-      sm.appendChild(document.createTextNode(LHL.seller + "'s listing" + (LHL.p ? " at " + short(LHL.p) : "") + " is new: Mega Deals members see it for its first 10 minutes. "));
+      // the owner, Dec 22 2026: a held listing's seller and price are never shown to a visitor before the hold ends, even
+      // when the link itself carries them, so the note names neither
+      sm.appendChild(document.createTextNode("This listing is new: Mega Deals members see it for its first 10 minutes. "));
       var a = el("a", null, ME_ACCT ? "See how to get Mega Deals" : "Sign in with Mega Deals to see this one now"); a.href = ME_ACCT ? "/contribute.html#ladder" : ACCT + "/login?back=home"; sm.appendChild(a);
     } else if (sold && LHL.t && Date.now() / 1000 - LHL.t < 30 * 60) {
       // a sale posted minutes ago reaches the board with its next rebuild, a few minutes after the Discord post
