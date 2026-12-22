@@ -1,0 +1,44 @@
+ok   B1: opens on Cheapest | 7 shops
+ok   B1: every shop listed is the chosen value (35, clean)
+ok   B1: one tap to Most recent, newest seen first
+ok   B1: the chosen value stays chosen after switching the order
+ok   B1: the active order is marked for screen readers
+ok   sort remembered on this device
+ok   equal price and time: the same order every time, both sorts | 12,11,13,10 / r12,11,13,10
+ok   B2: a new card opens on the remembered order
+ok   B2: the menu changes the order in one step
+ok   Filters open on request, closed before
+ok   Minimum ATT steps through real values and filters the shops | 30 then 31, 54 shops
+ok   Exactly: only that ATT | ATT 31: 4
+ok   Max price keeps only shops at or under it (and some were dearer) | 4 -> 3
+ok   prices typed as 2.5m, 800k or 1,200,000 are understood
+ok   Seen within 6h drops older sightings
+ok   active filters show as chips with a remove button each | ATT = 31 × | ≤ 300K × | seen < 6h ×
+ok   the Filters button counts them
+ok   one chip removes one filter
+ok   Escape closes the panel (focus back on Filters)
+ok   Clear all removes every filter
+ok   a filter that keeps the chosen value keeps it chosen
+ok   a filter that removes it goes back to all listings, never to someone else's shops
+ok   keyboard: arrows move, Enter opens the row's shops under it | row 36
+ok   rows carry a spoken summary and an expanded state
+ok   the shop count is announced politely
+ok   phone: every control is at least 30 px tall | 0 smaller
+ok   finding P: a clean 39 ATT Slain (past what it is expected to roll) is shown as read, grey, '39 (+5?)', never hidden | 39
+ok   a clean 38 ATT Slain is green '38 (+4)': colour and a signed difference, nothing else | 38
+ok   owner, Visual Review 3: no stars, no rarity words, no gold, no legend anywhere on the card
+ok   header: 'Level 50 · Thief · Claw' and 'Base 34 ATT · 7 slots', no roll range printed | Level 50 · Thief · Claw / Base 34 ATT · 7 slots
+ok   no roll rule of its own in the prototype
+ok   scrolled, history confirmed: '48 (+4 +10 scr)', natural part green, scroll part blue | 48
+ok   scrolled, history unknown: '46 (+12?)' grey with slots, no invented split | 46
+ok   no cap: Work Gloves 9 through 20 and 25 ATT each have a row | 9,10,10,11,12,13,14,15,16,17,18,19,20,25
+ok   gloves ATT is all from scrolls: blue and said in words, '14 (+14 scr)', never colour alone | b2-v b2-scr 14 (+14 scr)
+ok   gloves: Crit is shown, W.DEF (hidden by Game Data) is not | ATT · Crit | Lowest ask | Last sold | Listed
+ok   an unexpected 25 ATT glove is shown as read, grey, marked unconfirmed | b2-v b2-unk 25
+(?)
+ok   finding Q: base not confirmed (Red Ribbon): no roll colours, says so | 3 rows
+ok   finding O: both copies kept, each with its own shop and LUK | ["3|1","5|3"]
+ok   Work Gloves: crit is its own column and every row holds one crit value | 46 rows
+ok   Emerald Earrings: each row names its main stat (DEX 9, LUK 11) | LUK 11, INT 11, DEX 11, STR 11
+ok   Wizard Wand: 'Base 62 M.ATT · 7 slots', rows by M.ATT, no hidden ATT | Base 62 M.ATT · 7 slots / M.ATT
+ok   Zenith: the card reads the Zenith board only | {"w":"","n":7}
