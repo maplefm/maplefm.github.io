@@ -4719,7 +4719,7 @@
     // the card; a link straight to #item= gets a board step put under it for the same reason
     try {
       if (nav === "load" && !was) { var base = location.pathname + location.search + (state.tab === "deals" ? "#deals" : state.tab === "mega" ? "#mega" : ""); history.replaceState(null, "", base); history.pushState({ fmcard: 1 }, "", h); }
-      else if (!was && !nav) history.pushState({ fmcard: 1 }, "", h);
+      else if (!was && !nav) { navStamp(); history.pushState({ fmcard: 1 }, "", h); }
       else history.replaceState(history.state, "", h);
     } catch (e) {}
     document.querySelectorAll("tbody tr.sel").forEach(function (r) { r.classList.remove("sel"); });
@@ -6912,14 +6912,38 @@
   syncPresets();
   $("freset").addEventListener("click", function () { $("f-low").checked = false; $("f-sold").checked = false; $("f-bids").checked = false; $("f-cash").checked = true; $("f-spot").checked = false; $("win").value = "7"; $("lv-min").value = ""; $("lv-max").value = ""; $("cls").value = ""; syncPresets(); render(); });
   document.querySelectorAll("thead button[data-k]").forEach(function (b) { b.addEventListener("click", function () { if (state.sortK === b.dataset.k) state.sortDir = -state.sortDir; else { state.sortK = b.dataset.k; state.sortDir = b.dataset.k === "item" || b.dataset.k === "best" ? 1 : -1; } renderView(); }); });
-  // the phone bar (assets/navback.js): Board, Deals and My Items. Each keeps its place on the page and the view last open
+  // the phone bar and the computer row (assets/navback.js): Prices, Deals and My Items. Each keeps its place on the page
+  // and the view last open. Each change is one step in the browser's history, so Back returns to the view before it
+  // instead of leaving the site (Dec 22 2026). A step carries its view (fmv) and its place (y)
+  var NAVHASH = { "#deals": "deals", "#mega": "mega", "#sell": "sell", "#positions": "pos" };
+  function navStamp() { try { history.replaceState({ fmv: state.tab, y: Math.round(window.scrollY) }, "", location.href); } catch (e) {} }
+  function navShow(t, y) {
+    if (t === "mega" && $("tab-mega").hidden) t = "deals";
+    // to the top before the page changes length: Safari's engine, scrolled below the end of a shorter page, stays off by
+    // that much on every later scroll, and the last rows can't be reached
+    window.scrollTo(0, 0); $("tab-" + t).click(); window.scrollTo(0, y); CARD_Y = y; navStamp();
+    // a list can finish growing, and Safari can put its own remembered place back, a moment later: this place again,
+    // unless the player moved meanwhile
+    var on = true, off = function () { on = false; }, ev = ["wheel", "touchstart", "keydown", "pointerdown"];
+    ev.forEach(function (e) { window.addEventListener(e, off, { once: true, passive: true, capture: true }); });
+    var keep = function () { if (on && state.tab === t && !cardOpen() && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y); };
+    requestAnimationFrame(keep); setTimeout(function () { keep(); ev.forEach(function (e) { window.removeEventListener(e, off, true); }); }, 250);
+  }
   window.FMNAV = function (k, up) {
-    if (cardOpen()) closeCard();
-    if (NBK[state.tab] === k) { up(); return; }
-    NBAT[NBK[state.tab]] = { y: scrollY, t: state.tab };
-    var was = NBAT[k], t = was ? was.t : k === "prices" ? "prices" : k === "items" ? "sell" : $("tab-mega").hidden ? "deals" : "mega";
-    if (t === "mega" && $("tab-mega").hidden) t = "deals"; $("tab-" + t).click(); window.scrollTo(0, was ? was.y : 0);
+    var from = NBK[state.tab], card = cardOpen();
+    if (from === k) { if (card) closeCard(); up(); return; }
+    // an open card already added its own step over this view: the new view takes that step
+    if (card) closeCard(true); else navStamp();
+    NBAT[from] = { y: window.scrollY, t: state.tab };
+    if (!card) try { history.pushState(null, "", location.href); } catch (e) {}
+    var was = NBAT[k]; navShow(was ? was.t : k === "prices" ? "prices" : k === "items" ? "sell" : "mega", was ? was.y : 0);
   };
+  // Back or Forward to a step of another view: that view again, at the place it was left
+  function navBack() {
+    var s = history.state, t = s && s.fmv || NAVHASH[location.hash]; if (!t || t === state.tab || !NBK[t]) return;
+    NBAT[NBK[state.tab]] = { y: window.scrollY, t: state.tab };
+    var was = NBAT[NBK[t]]; navShow(t, was && was.t === t ? was.y : s && s.y || 0);
+  }
   $("tab-prices").addEventListener("click", function () { state.tab = "prices"; try { history.replaceState(null, "", state.sel ? "#item=" + encodeURIComponent(state.sel) : "#"); } catch (e) {} render(); });
   $("tab-deals").addEventListener("click", function () { state.tab = "deals"; state.dealTop = null; try { history.replaceState(null, "", "#deals"); } catch (e) {} render(); });
   $("tab-mega").addEventListener("click", openMega);
@@ -7303,7 +7327,7 @@
   }, true);
   // back and forward: a step without #item= closes the card, a step with one opens that item
   window.addEventListener("popstate", function () {
-    var m = /item=([^&]+)/.exec(location.hash); if (!m) { closeCard(true); return; }
+    var m = /item=([^&]+)/.exec(location.hash); if (!m) { closeCard(true); navBack(); return; }
     var n = ""; try { n = decodeURIComponent(m[1]); } catch (e) { return; }
     if (D && D.byName && D.byName[n] && (n !== state.sel || !cardOpen())) pick(n, true);
   });
