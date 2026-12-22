@@ -112,6 +112,10 @@ jobs:
       # Dec 18 2026: a character who has left Maple Island never gets an island map (ranking, static pages, quest route,
       # build guides, every sort on the training tab); a Beginner still there gets island maps only. Uses /tmp/world.json
       # from the step above. The fault run plants 4 breaks in a copy of the engine and each must be caught by name.
+      - name: The training build form stays open while the player changes numbers, and the field keeps the focus (SA-83)
+        run: |
+          node tests/build-form-open.cjs desktop
+          node tests/build-form-open.cjs phone
       - name: Training never sends a character back to Maple Island
         run: |
           node tests/maple-island.cjs /tmp/world.json

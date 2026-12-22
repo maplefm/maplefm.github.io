@@ -345,7 +345,7 @@ table.tw{border-collapse:collapse;width:100%}
   // The damage engine (assets/classic-dmg.js) works out how hard a build hits each monster, how often it lands and how
   // fast it kills, from the game files' skills and weapons. "Typical gear" is a clean weapon for the level and the usual
   // skill order; "My build" is what the player types (or, later, reads from a screenshot of the Stats and Skills windows).
-  var CD = window.ClassicDmg, ENG = null, BUILD = null, MODE = "typical";
+  var CD = window.ClassicDmg, ENG = null, BUILD = null, MODE = "typical"; var FORM_OPEN = null;
   try { BUILD = JSON.parse(localStorage.getItem("fm-build") || "null"); MODE = localStorage.getItem("fm-build-mode") || (BUILD ? "mine" : "typical"); } catch (e) {}
   // a build type the site no longer offers (STR Bandit) falls back to its plain job build
   if (BUILD && BUILD.type && window.CD && CD.BUILDS && !CD.BUILDS[BUILD.type]) BUILD.type = /bandit/i.test(BUILD.type) ? "bandit" : "pure";
@@ -470,9 +470,12 @@ table.tw{border-collapse:collapse;width:100%}
   function bestAtk(b) { var a = ENG.attacks(b).filter(function (o) { return !o.undeadOnly; }); a.sort(function (x, y) { return y.avgHit * y.lines / y.ms - x.avgHit * x.lines / x.ms; }); return a[0]; }
   function fillGear(b) { [b.w, b.w2].forEach(function (cl) { if (cl && !(b.gear || {})[cl]) { var t = ENG.typical(b.job, b.lv, b.type, b.swap); b.gear = b.gear || {}; b.gear[cl] = (t.gear || {})[cl] || { watk: 0, spd: 6 }; } }); }
   // the editable build. Every field has data-build so the screenshot reader can fill it.
+  // a change in the form redraws after the browser has moved the focus (Tab, a click on the next field), so that field keeps it
+  var redrawT = 0; function redrawSoon() { clearTimeout(redrawT); redrawT = setTimeout(renderTrain, 0); }
   function buildForm(b) {
-    var f = el("details", "tmore"); f.open = !BUILD || !BUILD.updated; var sm = el("summary", null, "Edit my build"); f.appendChild(sm);
-    var fam = famOf(b.job), J = CD.JOBS[b.job] || CD.JOBS.Beginner, set = function (k) { return function (v) { b[k] = v; b.updated = Date.now(); saveBuild(b); renderTrain(); }; };
+    // open or shut as the player left it: every change redraws the card, so the fold must not snap shut after each number (SA-83)
+    var f = el("details", "tmore"); f.open = FORM_OPEN != null ? FORM_OPEN : !BUILD || !BUILD.updated; f.addEventListener("toggle", function () { FORM_OPEN = f.open; }); var sm = el("summary", null, "Edit my build"); f.appendChild(sm);
+    var fam = famOf(b.job), J = CD.JOBS[b.job] || CD.JOBS.Beginner, set = function (k) { return function (v) { b[k] = v; b.updated = Date.now(); saveBuild(b); redrawSoon(); }; };
     f.appendChild(el("h3", null, "Stats"));
     var g1 = el("div", "grid");
     [["STR", "str"], ["DEX", "dex"], ["INT", "int"], ["LUK", "luk"]].forEach(function (x) { g1.appendChild(numIn(x[0], b[x[1]], set(x[1]), { min: 4, max: 999, key: x[1] })); });
@@ -484,19 +487,19 @@ table.tw{border-collapse:collapse;width:100%}
       if (!cl) return; var g = (b.gear || {})[cl] || {};
       f.appendChild(el("h3", null, k ? "Second weapon (from level " + (b.swap || "?") + ")" : "Weapon"));
       var g2 = el("div", "grid");
-      g2.appendChild(selIn("Type", J.w.map(function (x) { return [x, x]; }), cl, function (v) { if (k) b.w2 = v; else b.w = v; fillGear(b); b.updated = Date.now(); saveBuild(b); renderTrain(); }, k ? "w2" : "w"));
-      g2.appendChild(numIn("Weapon attack (with scrolls)", g.watk, function (v) { g.watk = v || 0; b.gear[cl] = g; b.updated = Date.now(); saveBuild(b); renderTrain(); }, { max: 999, key: "watk" + (k ? "2" : "") }));
+      g2.appendChild(selIn("Type", J.w.map(function (x) { return [x, x]; }), cl, function (v) { if (k) b.w2 = v; else b.w = v; fillGear(b); b.updated = Date.now(); saveBuild(b); redrawSoon(); }, k ? "w2" : "w"));
+      g2.appendChild(numIn("Weapon attack (with scrolls)", g.watk, function (v) { g.watk = v || 0; b.gear[cl] = g; b.updated = Date.now(); saveBuild(b); redrawSoon(); }, { max: 999, key: "watk" + (k ? "2" : "") }));
       if (cl === "Claw" || cl === "Bow" || cl === "Crossbow") {
         var am = (ENG && window.__CDATA && window.__CDATA.ammo[cl]) || [];
-        g2.appendChild(selIn(cl === "Claw" ? "Stars" : "Arrows", am.map(function (a) { return [a[0], a[0].replace(/ Throwing Stars| Throwing Knives| for Bows| for Crossbows/, "") + " +" + a[1]]; }), g.ammo, function (v) { var a = am.filter(function (x) { return x[0] === v; })[0]; g.ammo = v; g.ammoAtk = a ? a[1] : 0; b.gear[cl] = g; b.updated = Date.now(); saveBuild(b); renderTrain(); }, "ammo"));
+        g2.appendChild(selIn(cl === "Claw" ? "Stars" : "Arrows", am.map(function (a) { return [a[0], a[0].replace(/ Throwing Stars| Throwing Knives| for Bows| for Crossbows/, "") + " +" + a[1]]; }), g.ammo, function (v) { var a = am.filter(function (x) { return x[0] === v; })[0]; g.ammo = v; g.ammoAtk = a ? a[1] : 0; b.gear[cl] = g; b.updated = Date.now(); saveBuild(b); redrawSoon(); }, "ammo"));
       }
-      g2.appendChild(selIn("Attack speed", [[2, "Faster (2)"], [3, "Faster (3)"], [4, "Fast (4)"], [5, "Fast (5)"], [6, "Normal (6)"], [7, "Slow (7)"], [8, "Slow (8)"], [9, "Slower (9)"]], g.spd || 6, function (v) { g.spd = +v || 6; b.gear[cl] = g; b.updated = Date.now(); saveBuild(b); renderTrain(); }, "spd" + (k ? "2" : "")));
+      g2.appendChild(selIn("Attack speed", [[2, "Faster (2)"], [3, "Faster (3)"], [4, "Fast (4)"], [5, "Fast (5)"], [6, "Normal (6)"], [7, "Slow (7)"], [8, "Slow (8)"], [9, "Slower (9)"]], g.spd || 6, function (v) { g.spd = +v || 6; b.gear[cl] = g; b.updated = Date.now(); saveBuild(b); redrawSoon(); }, "spd" + (k ? "2" : "")));
       f.appendChild(g2);
     });
     f.appendChild(el("h3", null, "Damage range in game (optional)"));
     var g3 = el("div", "grid"), rw = fam === "Magician" ? "magic" : ENG.weaponAt(b, b.lv), rg = b.range || [];
-    g3.appendChild(numIn("Min", rg[0], function (v) { b.range = [v || 0, (b.range || [])[1] || 0]; b.rangeW = rw; b.updated = Date.now(); saveBuild(b); renderTrain(); }, { max: 99999, key: "rangeMin" }));
-    g3.appendChild(numIn("Max", rg[1], function (v) { b.range = [(b.range || [])[0] || 0, v || 0]; b.rangeW = rw; b.updated = Date.now(); saveBuild(b); renderTrain(); }, { max: 99999, key: "rangeMax" }));
+    g3.appendChild(numIn("Min", rg[0], function (v) { b.range = [v || 0, (b.range || [])[1] || 0]; b.rangeW = rw; b.updated = Date.now(); saveBuild(b); redrawSoon(); }, { max: 99999, key: "rangeMin" }));
+    g3.appendChild(numIn("Max", rg[1], function (v) { b.range = [(b.range || [])[0] || 0, v || 0]; b.rangeW = rw; b.updated = Date.now(); saveBuild(b); redrawSoon(); }, { max: 99999, key: "rangeMax" }));
     f.appendChild(g3);
     f.appendChild(el("p", "note", "From your Stats window, holding the weapon you train with. Replaces the stat estimate."));
     f.appendChild(el("h3", null, "Skills"));
@@ -504,12 +507,12 @@ table.tw{border-collapse:collapse;width:100%}
     Object.keys(window.__CDATA.skills).forEach(function (id) {
       var s = window.__CDATA.skills[id]; if (books.indexOf(s.job) < 0) return;
       if (!/Strike|Blast|Rush|Bolt|Claw|Arrow|Beam|Breath|Heal|Blow|Shot|Bomb|Stab|Seven|Drain|Savage|Mastery|Booster|Precise|Nimble Body|Critical Shot|Critical Throw|Focus/.test(s.n) || /MP|HP/.test(s.n)) return;
-      g4.appendChild(numIn(s.n, b.skills[id] || 0, function (v) { if (v) b.skills[id] = Math.min(v, s.max); else delete b.skills[id]; b.updated = Date.now(); saveBuild(b); renderTrain(); }, { max: s.max, key: "skill-" + id }));
+      g4.appendChild(numIn(s.n, b.skills[id] || 0, function (v) { if (v) b.skills[id] = Math.min(v, s.max); else delete b.skills[id]; b.updated = Date.now(); saveBuild(b); redrawSoon(); }, { max: s.max, key: "skill-" + id }));
     });
     f.appendChild(g4);
     var bar = el("div", "row"); bar.style.marginTop = "8px";
     var rs = el("button", "btn", "Start over from typical"); rs.type = "button";
-    rs.addEventListener("click", function () { var t = ENG.typical(b.job, ME.lv, buildType(b.job), SWAP || null); t.generic = false; delete t.notes; t.updated = Date.now(); saveBuild(t); renderTrain(); });
+    rs.addEventListener("click", function () { var t = ENG.typical(b.job, ME.lv, buildType(b.job), SWAP || null); t.generic = false; delete t.notes; t.updated = Date.now(); saveBuild(t); redrawSoon(); });
     bar.appendChild(rs); bar.appendChild(el("small", "note", "")).id = "bsave";
     f.appendChild(bar);
     setTimeout(function () { var s = $("bsave"); if (s) s.textContent = ACCT.synced ? "Saved on this device and to your Discord account" : "Saved on this device"; }, 0);
@@ -518,7 +521,13 @@ table.tw{border-collapse:collapse;width:100%}
 
   // ---------------------------------------------------------------- where to train
   function bracket(L) { var b = null; (NOTES && NOTES.brackets || []).forEach(function (x) { if (L >= x.lo && L < x.hi + (x.hi >= 100 ? 1 : 0)) b = x; }); return b || (NOTES && NOTES.brackets ? NOTES.brackets[NOTES.brackets.length - 1] : null); }
+  // a redraw keeps the field the player is in (Tab after a change would otherwise drop the focus to the page top)
   function renderTrain() {
+    var a = document.activeElement, k = a && a.dataset && a.dataset.build;
+    drawTrain();
+    if (k) { var n = document.querySelector('#v-train [data-build="' + k + '"]'); if (n && n !== document.activeElement) try { n.focus({ preventScroll: true }); } catch (e) { n.focus(); } }
+  }
+  function drawTrain() {
     var v = $("v-train"); v.textContent = "";
     var L = ME.lv;
     if (!L) { var c0 = el("div", "card"); c0.appendChild(el("h2", null, "Set your level")); c0.appendChild(el("p", "note", "Type your level and job at the top, or your character name and it fills in from classicrank.com.")); v.appendChild(c0); return; }
