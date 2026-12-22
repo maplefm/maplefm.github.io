@@ -99,6 +99,9 @@ def main(path, itemdb=None):
         book = get(f"{IO}/job/{j}/skillbook")
         for s in book.get("skills", []):
             sid = s["id"]; lv = levels(s)
+            # a skill with no name is a game-internal helper (Dec 2026: 1301006 and 1301007, the Spearman's Final
+            # Attack heal cooldowns). Nothing to show or count, and a bare number would appear in the skill lists
+            if not (s.get("description") or {}).get("name") and sid not in HIDDEN: continue
             rec = {"n": s.get("description", {}).get("name") or str(sid), "job": j, "max": s.get("masterLevel") or len(s.get("levelProperties") or []),
                    "act": (s.get("actions") or [None])[0], "w": s.get("weapons") or [], "lv": lv}
             el = (s.get("properties") or {}).get("elemAttr") or s.get("elementalAttribute") or s.get("elemAttr")

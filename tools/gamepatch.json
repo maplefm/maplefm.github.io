@@ -2270,7 +2270,8 @@
      ]
     ]
    },
-   "recipes_new_note": "Nexon's notes name the four recipes and their levels; materials and fees are from the v3.0.0 client. tools/guidepatch.py adds one to the item guide only while the guide has no recipe for that item at that level, so the wiki's row wins once it has it."
+   "recipes_new_note": "Nexon's notes name the four recipes and their levels; materials and fees are from the v3.0.0 client. tools/guidepatch.py adds one to the item guide only while the guide has no recipe for that item at that level, so the wiki's row wins once it has it.",
+   "skills_not_applied_note": "Since Dec 22 2026 the maplestory.io MCW/1 files carry all of these (the weekly fact check found them): Amazon's Judgement 80% to 100%, Power Knockback 3 to 6 monsters, Steal 5 to 20, Rush with a dagger, no MP recovery on Critical and Nimble Recovery, Threaten up to 6. assets/classic-skills.json was refreshed from them; nothing here needs applying."
   },
   {
    "version": "3.1.0",
