@@ -2173,14 +2173,17 @@ export async function linkOpen(req, env, code, deps) {
   }
   if (!rec || !rec.item) return json({ error: "not found" }, 404, H);
   const t = Math.floor(Number(rec.t) || 0), nowS = (D.now || now)(), R = await rule(rec.w === "Zenith" ? "Zenith" : "Windia");
-  const row = { s: rec.s, i: rec.item, p: rec.ask || rec.p, q: rec.q || 1, t, x: rec.x }, held = !rec.sold && isHeld(row, R.table, R.posts, nowS);
+  // a sold copy is public (hold.js, rule 5), unless the same seller still has another at that price under protection, or
+  // there are no records to tell by
+  const row = { s: rec.s, i: rec.item, p: rec.ask || rec.p, q: rec.q || 1, t, x: rec.x };
+  const held = isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R.table, R.posts, nowS);
   let open = !held;
   if (held) {
     const id = await (D.sessionId || sessionId)(req, env);
     const acct = id ? await env.ACCOUNTS.get("acct:" + id, "json") : null;
     open = !!(acct && !acct.locked && await (D.isClub || isClub)(acct, env));
   }
-  const out = { item: rec.item, w: rec.w || "Windia", t, sold: !!rec.sold };
+  const out = { item: rec.item, w: rec.w || "Windia", t, sold: open && !!rec.sold };
   if (open) { out.s = rec.s || ""; out.p = rec.p || 0; } else { out.held = true; out.until = heldUntil(row, R.table, R.posts, nowS); }      // until: when to ask again
   return json(out, 200, H);
 }

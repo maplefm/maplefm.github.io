@@ -5,11 +5,15 @@ Run: python3 tests/protected-links-faults.py"""
 import os, shutil, subprocess, sys, tempfile
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W = [  # (name, file, from, to)
- ("hold ignored", "index.js", "held = !rec.sold && isHeld(row", "held = false && isHeld(row"),
+ ("hold ignored", "index.js", "held = isHeld(rec.sold", "held = false && isHeld(rec.sold"),
  ("a locked member sees a held deal", "index.js", "open = !!(acct && !acct.locked && await", "open = !!(acct && await"),
  ("any signed-in visitor sees a held deal", "index.js", "!acct.locked && await (D.isClub || isClub)(acct, env));", "!acct.locked);"),
- ("hold measured one minute short", "index.js", "isHeld(row, R.table, R.posts, nowS)", "isHeld(row, R.table, R.posts, nowS + 60)"),
- ("a sold flag skips the hold check wrongly", "index.js", "held = !rec.sold && isHeld", "held = !!rec.sold && isHeld"),
+ ("hold measured one minute short", "index.js", ": row, R.table, R.posts, nowS)", ": row, R.table, R.posts, nowS + 60)"),
+ ("only sold links are checked", "index.js", "held = isHeld(rec.sold", "held = !!rec.sold && isHeld(rec.sold"),
+ ("a link marked sold always opens", "index.js", "held = isHeld(rec.sold", "held = !rec.sold && isHeld(rec.sold"),
+ ("a sold link is held like an open one", "index.js", "isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R", "isHeld(row, R"),
+ ("a sold link opens when nothing can be read", "index.js", "isHeld(rec.sold && R.table ?", "isHeld(rec.sold ?"),
+ ("a held answer says it sold", "index.js", "sold: open && !!rec.sold", "sold: !!rec.sold"),
  ("held answer still names the price", "index.js", "else { out.held = true;", "else { out.held = true; out.p = rec.p || 0;"),
  ("codes too short to resist guessing", "index.js", "new Uint8Array(12)", "new Uint8Array(3)"),
  ("codes not random", "index.js", "const b = crypto.getRandomValues(new Uint8Array(12));", "const b = new Uint8Array(12);"),
