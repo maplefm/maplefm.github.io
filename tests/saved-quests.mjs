@@ -31,6 +31,7 @@ async function link(c, rig, st) {
   await c.route(/^https:\/\/api\.maplefm\.gg\/me/, async (route) => {
     const q = route.request(), u = new URL(q.url()); if (q.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
     if (st.mode === "off") return route.abort();
+    if (st.mode === "hang") { await new Promise((r) => (st.held = st.held || []).push(r)); return route.abort().catch(() => {}); }
     if (st.mode === "500" && q.method() === "POST") return route.fulfill({ status: 500, headers: CORS, body: "error code: 1101" });
     const res = await rig.call(u.pathname + u.search, st.who, { method: q.method(), headers: { "Content-Type": "application/json" }, body: q.method() === "POST" ? q.postData() || "" : undefined });
     await route.fulfill({ status: res.status, headers: Object.assign({ "content-type": "application/json" }, CORS), body: await res.text() });
@@ -64,8 +65,29 @@ const CASES = {
   async failed(c) {
     const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); const p = await quests(c[0]); st.mode = "500"; await done(p, Q[0]); await wait(1200);
     const says = await p.innerText("#acct"); ok("failed", "the server failed the save: the page doesn't say it is on the account", !/^Synced/.test(says), says);
-    st.mode = ""; await wait(6500); ok("failed", "and it is sent again by itself", same(await there(rig), [Q[0]]), await there(rig));
+    // on a phone this line used to be hidden, so a failed save showed nothing at all (Dec 22 2026)
+    await p.setViewportSize({ width: 390, height: 844 }); const bar = await p.evaluate(() => { const e = document.getElementById("savebar"), r = e.getBoundingClientRect(); return [e.textContent, r.height > 20 && r.top >= 0 && r.bottom <= innerHeight]; });
+    ok("failed", "on a phone too: said where it can be seen, with Try again", /^Not saved to your account yet.*kept in this browser.*Try again$/.test(bar[0]) && bar[1], bar);
+    st.mode = "off"; await p.reload(); await p.waitForSelector("#savebar:not([hidden])", { timeout: 9000 }).catch(() => {}); ok("failed", "the same after a refresh while the account can't be reached", /^Not saved to your account yet/.test(await p.textContent("#savebar")), await p.textContent("#savebar"));
+    st.mode = "500"; await p.click("#savebar button").catch(() => {}); await wait(2500); ok("failed", "Try again while saving still fails: it doesn't say saved", /^Still not saved/.test(await p.textContent("#savebar")), await p.textContent("#savebar"));
+    st.mode = ""; await p.click("#savebar button").catch(() => {}); await p.waitForSelector("#savebar.ok", { timeout: 9000 }).catch(() => {}); ok("failed", "Try again once it works: the account has it, and only then does it say saved", same(await there(rig), [Q[0]]) && (await p.textContent("#savebar")) === "Saved to your account", [await there(rig), await p.textContent("#savebar")]); await wait(4500); ok("failed", "and it is sent again by itself", same(await there(rig), [Q[0]]), await there(rig));
     ok("failed", "after which the page says so", /Synced/.test(await p.innerText("#acct")), await p.innerText("#acct"));
+  },
+  // "we keep trying" is true: the account couldn't be reached as the page opened, and nobody taps anything
+  async asksagain(c) {
+    const rig = await makeRig({}), a = { who: "member" }, z = { who: "member" }; await link(c[0], rig, a); await link(c[1], rig, z); const p = await quests(c[0]); await done(p, Q[0]); await wait(1200); const o = await quests(c[1]); await done(o, Q[2]); await wait(1200);
+    a.mode = "off"; await done(p, Q[1]); await wait(600); await p.reload(); await p.waitForSelector("#savebar:not([hidden])", { timeout: 9000 }).catch(() => {}); const s = await p.textContent("#savebar"); a.mode = ""; await p.waitForSelector("#savebar.ok", { timeout: 20000 }).catch(() => {}); await wait(400);
+    ok("asksagain", "saved by itself once the account answers, with what another device marked", /Changes to your quest marks are kept in this browser\. We keep trying\./.test(s) && same(await there(rig), [Q[0], Q[1], Q[2]]) && same(await here(p), [Q[0], Q[1], Q[2]]), [s, await there(rig), await here(p)]);
+  },
+  // no answer at all; long outages; what a screen reader is given
+  async hang(c) {
+    const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); const p = await quests(c[0]), bar = () => p.textContent("#savebar"), until = async (re, ms) => { for (const t = Date.now(); Date.now() - t < ms && !re.test(await bar());) await wait(100); return bar(); };
+    ok("hang", "the line for screen readers is there from the start, and empty", await p.evaluate(() => { const e = document.getElementById("savesay"); return e.getAttribute("role") === "alert" && e.textContent === "" && getComputedStyle(e).display !== "none"; }));
+    st.mode = "hang"; await done(p, Q[0]); await p.fill("#lv", "31"); await p.dispatchEvent("#lv", "change"); let s = await until(/Not saved/, 15000); ok("hang", "no answer at all: said, with what waits", /^Not saved to your account yet.*quest marks and level are kept/.test(s), s); await wait(200); ok("hang", "and spoken", /^Not saved to your account yet\. Changes to your quest marks and level/.test(await p.textContent("#savesay")), await p.textContent("#savesay"));
+    st.mode = ""; await p.click("#savebar button"); s = await until(/^Saved/, 9000); ok("hang", "Try again doesn't wait for the one that hangs: saved once it answers", s === "Saved to your account" && same(await there(rig), [Q[0]]), [s, await there(rig)]);
+    st.mode = "500"; await done(p, Q[1]); await until(/Not saved/, 9000); await p.evaluate(() => localStorage.setItem("fm-qwait-at", String(Date.now() - 864e5 * 4))); st.mode = "off"; await p.reload(); s = await until(/since/, 15000); ok("hang", "days later: since when", /Waiting since \w+ \d+\./.test(s), s);
+    st.mode = "hang"; const t = Date.now(); await p.reload(); await p.waitForFunction(() => document.querySelector('[id^="q-100"]'), null, { timeout: 30000 }).catch(() => {}); s = await until(/Not saved/, 9000); ok("hang", "opened while the account doesn't answer: the quests still come, and the warning", (await p.locator('[id^="q-100"]').count()) > 0 && /^Not saved/.test(s) && Date.now() - t < 28000, [s, Date.now() - t]);
+    (st.held || []).forEach((f) => f()); st.mode = ""; await p.click("#savebar button"); await until(/^Saved/, 9000); ok("hang", "saved in the end, and the time is forgotten", same(await there(rig), [Q[0], Q[1]]) && await p.evaluate(() => localStorage.getItem("fm-qwait-at")) === null, await there(rig));
   },
   async offline(c) {
     const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); const p = await quests(c[0]); await done(p, Q[0]); await done(p, Q[1]); await wait(1200);
