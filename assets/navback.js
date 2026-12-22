@@ -31,8 +31,10 @@
   function tiles() {
     var there = home ? function (a) { return a; } : function (a) { return "/#" + a; }, t = [["Quests", "quest", "/quests.html"], ["Training", "train", "/map.html"], ["Earn", "earn", "/contribute.html"],
       ["Recent sales", "sales", there("sales")], ["Price marks", "marks", home ? "marks" : "/how-it-works.html"], ["Feedback", "chat", there("feedback")],
-      [home && $("signtxt") && !/sign in/i.test($("signtxt").textContent) ? "Account" : "Sign in", "user", there("account")], ["Settings", "set", there("menu")]];
-    if (home) t.splice(7, 0, [document.documentElement.getAttribute("data-theme") === "dark" ? "Day mode" : "Night mode", "night", "night"]);
+      ["Sign in", "user", there("account")], ["Settings", "set", there("menu")]];
+    // signed in: Earn opens the account page and Sign out is in Settings, so a tile named Account would only be a second way to Earn
+    if (home && $("signtxt") && !/sign in/i.test($("signtxt").textContent)) { t.splice(6, 1); t[2][2] += "#earn"; }
+    if (home) t.splice(t.length - 1, 0, [document.documentElement.getAttribute("data-theme") === "dark" ? "Day mode" : "Night mode", "night", "night"]);
     return t;
   }
   function shut(back) { if (!sheet) return; sheet.remove(); sheet = null; more.setAttribute("aria-expanded", "false"); if (back) more.focus({ preventScroll: true }); }
