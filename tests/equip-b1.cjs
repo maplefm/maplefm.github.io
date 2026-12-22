@@ -72,6 +72,11 @@ const cells = (p) => p.$$eval("#ip .eqb1 [data-row] .b2-stat > .b2-v:first-of-ty
   p = await page("desktop", WG);
   t = await card(p);
   ok("desktop: Work Gloves opens the B1 card with Crit beside ATT", !!(await p.$("#ip > .eqb1 .b2")) && /Crit/i.test(await p.$eval("#ip .eqb1 .b2-th", (e) => e.innerText).catch(() => "")), t.split("\n").slice(0, 2).join(" / "));
+  // Dec 22 2026: the header picture goes through the board's loader, so an item with no icon file never shows an empty
+  // box (the board tries its other sources, then a shop-window crop, else drops the picture)
+  await p.waitForTimeout(1500);
+  const pic = await p.evaluate(() => { const im = document.querySelector("#ip .eqb1 .b2-hd img"); return !im ? "none" : im.complete && !im.naturalWidth ? "broken" : "ok"; });
+  ok("desktop: the header picture is drawn or left out, never an empty box", pic !== "broken", pic);
   ok("desktop: no page errors", p.errs.length === 0, p.errs.join(" | ").slice(0, 200));
   await p.context().close();
   // ---- the card before B1: on ?equip=cur, and whenever B1 can't load
