@@ -25,7 +25,7 @@ The watchdog looks at the same files from outside, about every hour, and sends t
 |---|---|---|
 | "no account backup has been made", "the newest account backup is N hours old", "has no result" or "has no contents" | The backup Worker is not running or keeps failing | Dashboard, Workers & Pages, `clubfm-backup`: is the timer `41 * * * *` there, what do its logs say. The names in `status/` say why a run failed |
 | "much smaller than the one before" | The last copy holds far fewer records than the one before. It was kept, and older copies are not being cleaned up | Find out where the records went first. If the drop is right, upload an empty file named `accounts-backup/accept/<copy name>` |
-| "a kind of record they don't cover yet" | The site saves something the backup doesn't know | Add it to `src/kinds.js` and deploy |
+| "leave something out" | Everything else is safe. Either the site saves a kind of record the backup doesn't know, or up to 5 records couldn't be read | Open the copy's `manifest.json`: `skipped` with `unknown` means a new kind, add it to `src/kinds.js` and deploy. `unread` above 0 means records that failed. If the next copy says the same, find them |
 | "stored account backups are damaged" | A stored copy no longer matches what was written | Use another copy. Find out who can write to the bucket |
 | "are not being re-read" | Copies arrive, but the hourly check of old ones has stopped | Look at the logs of `clubfm-backup` |
 | "the check of the account backups did not run" | The watchdog could not look. It says nothing about the copies | Look yourself, as above |

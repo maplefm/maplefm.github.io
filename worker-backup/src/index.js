@@ -3,7 +3,7 @@
 // private bucket (DATA). It never writes to the first two; tests/backup-worker.mjs checks that. No secret: it holds only
 // the owner's PUBLIC recovery key. Runs without Claude, GitHub or anyone's computer. How to recover: RECOVERY.md.
 import { RECOVERY_PUBLIC_KEY } from "./key.js";
-import { makeCopy, listAll, toDelete, makeId, idTime, Stop, ROOT, V1, STATUS, ACCEPT, HOUR, DAY } from "./copy.js";
+import { makeCopy, listAll, ops, toDelete, makeId, idTime, Stop, ROOT, V1, STATUS, ACCEPT, HOUR, DAY } from "./copy.js";
 import { sha256 } from "./seal.js";
 const EVERY = 6 * HOUR, SLACK = 10 * 60;      // a copy every 6 hours; a run that failed is tried again the next hour
 const CHECK = 6;                              // stored copies re-read each hour
@@ -14,7 +14,7 @@ export default {
 };
 
 export async function tick(env, { pub, now = () => Math.floor(Date.now() / 1000), log = console.log }) {
-  const res = await run(env, { pub, now, log });
+  ops.n = 0; const res = await run(env, { pub, now, log });
   await report(env, now(), res).catch(() => {});
   return res;
 }
@@ -28,7 +28,7 @@ async function run(env, { pub, now, log }) {
     const accepted = files.filter((f) => f.key.startsWith(ACCEPT)).map((f) => f.key.slice(ACCEPT.length)).sort().pop();
     const man = await makeCopy(env, { pub, now, id, prev: await lastGood(env, copies, accepted), at });
     await mark(id + "." + man.state);
-    log("copy " + man.state + ", " + man.records + " records, " + man.parts.length + " parts");
+    log("copy " + man.state + ", " + man.records + " records, " + man.parts.length + " parts" + (man.unread ? ", " + man.unread + " records could not be read" : "") + ", " + ops.n + " requests, " + (man.finished - man.started) + " s");
     if (man.state !== "review") await tidy(env, files, copies, t);
     return man;
   } catch (e) {
@@ -42,7 +42,7 @@ async function report(env, t, res) {
   const key = STATUS + "last.json", o = await env.DATA.get(key), was = (o && await o.json().catch(() => null)) || {}, copy = !!res.parts;
   const ids = (await listAll(env.DATA, V1)).filter((f) => f.key.endsWith("/manifest.json")).map((f) => idTime(f.key.slice(V1.length, -14))).filter(Boolean).sort((a, b) => a - b);
   await env.DATA.put(key, JSON.stringify({ v: 1, at: t, state: res.state, why: res.why || (res.concerns || []).join("; "),
-    last_copy: copy ? { at: res.finished, state: res.state, accounts: (res.kinds["acct:"] || { n: 0 }).n, records: res.records } : was.last_copy || null,
+    last_copy: copy ? { at: res.finished, state: res.state, accounts: (res.kinds["acct:"] || { n: 0 }).n, records: res.records, unread: res.unread, bytes: res.parts.reduce((n, p) => n + p.bytes, 0), seconds: res.finished - res.started, requests: ops.n } : was.last_copy || null,
     copies: ids.length, oldest: ids[0] || 0, last_check: res.state === "checked" ? { at: t, damaged: res.bad } : was.last_check || null }));
 }
 

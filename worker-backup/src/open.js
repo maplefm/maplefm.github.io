@@ -82,9 +82,9 @@ async function current(r, target, keys) {
 // putting its own older copy over them.
 // keep(records): called once, before the first write, with everything that would be written over (a player may have saved
 // since the copy). It must store them or throw. Without it nothing is written over. A record that changes again after
-// that is left alone and counted as moved.
+// that is left alone and counted as moved, one a store refuses is counted as failed.
 export async function putBack(records, target, { apply = false, now = Math.floor(Date.now() / 1000), fresh = 0, keep = null } = {}) {
-  const rep = { looked: 0, same: 0, wrote: 0, would: 0, over: 0, moved: 0, lapsed: 0 }, db = target.INBOX_DB, make = [], todo = [], keys = new Map(), count = {};
+  const rep = { looked: 0, same: 0, wrote: 0, would: 0, over: 0, moved: 0, lapsed: 0, failed: 0 }, db = target.INBOX_DB, make = [], todo = [], keys = new Map(), count = {};
   const have = new Set((await db.prepare("SELECT name FROM sqlite_master").all()).results.map((x) => x.name));
   for (const r of records.filter((x) => x.sql).sort((a, b) => /^CREATE (UNIQUE )?INDEX/i.test(a.sql) - /^CREATE (UNIQUE )?INDEX/i.test(b.sql))) {
     const name = (/^CREATE (?:UNIQUE )?(?:TABLE|INDEX) (?:IF NOT EXISTS )?["`\[]?([A-Za-z0-9_]+)/i.exec(r.sql) || [])[1] || bad("record_damaged");
@@ -94,7 +94,7 @@ export async function putBack(records, target, { apply = false, now = Math.floor
     if (r0.sql) continue; rep.looked++; let r = r0;
     if (r.k != null) {
       if (r.exp && r.exp <= now + 300) { rep.lapsed++; continue; }
-      if (fresh && !r.enc && r.k.startsWith("settings:")) { const j = JSON.parse(r.v); if (j && "updated" in j) { j.updated = fresh; if ("v" in j) j.v = fresh; r = { ...r, v: JSON.stringify(j) }; } }
+      if (fresh && !r.enc && r.k.startsWith("settings:")) { let j = null; try { j = JSON.parse(r.v); } catch {} if (j && typeof j === "object" && "updated" in j) { j.updated = fresh; if ("v" in j) j.v = fresh; r = { ...r, v: JSON.stringify(j) }; } }
       const old = await current(r, target, keys);
       if (old.length && old[0].v === r.v && old[0].enc === r.enc && JSON.stringify(old[0].meta ?? null) === JSON.stringify(r.meta ?? null)) { rep.same++; continue; }
       todo.push({ r, old });
@@ -114,8 +114,8 @@ export async function putBack(records, target, { apply = false, now = Math.floor
   for (const q of make) { await db.prepare(q).run(); rep.wrote++; }
   for (const { r, old } of todo) {
     if (JSON.stringify(await current(r, target, keys)) !== JSON.stringify(old)) { rep.moved++; continue; }
-    if (r.k != null) await target.ACCOUNTS.put(r.k, stored(r), { ...(r.exp ? { expiration: r.exp } : {}), ...(r.meta != null ? { metadata: r.meta } : {}) });
-    else { const cols = Object.keys(r.row); await db.prepare(`INSERT OR REPLACE INTO ${ident(r.t)} (${cols.map(ident).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).bind(...cols.map((c) => r.row[c])).run(); }
+    try { if (r.k != null) await target.ACCOUNTS.put(r.k, stored(r), { ...(r.exp ? { expiration: r.exp } : {}), ...(r.meta != null ? { metadata: r.meta } : {}) });
+    else { const cols = Object.keys(r.row); await db.prepare(`INSERT OR REPLACE INTO ${ident(r.t)} (${cols.map(ident).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).bind(...cols.map((c) => r.row[c])).run(); } } catch (e) { if (++rep.failed > 20) throw e; continue; }      // one record a store refuses can't keep the rest from coming back
     rep.wrote++;
   }
   return rep;

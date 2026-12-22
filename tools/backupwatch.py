@@ -33,7 +33,7 @@ def verdict(files, now):
     if bad & set(copies): return False, "%d stored account backups are damaged" % len(bad & set(copies))
     if min(copies.values()) < now - 6 * 3600 and now - marks.get("checked", 0) > LATE_H * 3600: return False, "stored account backups are not being re-read"
     if newest + ".review" in marks: return False, "the newest account backup is much smaller than the one before, a person needs to look"
-    if newest + ".incomplete" in marks: return False, "account backups are made, but the server now stores a kind of record they don't cover yet"
+    if newest + ".incomplete" in marks: return False, "account backups are made, but leave something out: a new kind of record, or records that can't be read"
     if newest + ".ok" not in marks: return False, "the newest account backup has no result"
     return True, "newest account backup %d hours old, stored copies re-read" % hours
 

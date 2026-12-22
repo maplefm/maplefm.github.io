@@ -46,7 +46,8 @@ try {
       console.log("kept first, as it was: " + old.length + " records. To undo: the same command with --copy " + kept);
     };
     const r = await putBack(one ? one.mine : recs, e, { apply, now, fresh: one ? now : 0, keep });
-    console.log((apply ? "written: " + r.wrote : "would write: " + r.would + " (nothing written; add --apply)") + ", already the same: " + r.same + ", lapsed since: " + r.lapsed + (apply ? ", changed again meanwhile and left alone: " + r.moved : ", would replace: " + r.over + " (kept first)"));
+    console.log((apply ? "written: " + r.wrote : "would write: " + r.would + " (nothing written; add --apply)") + ", already the same: " + r.same + ", lapsed since: " + r.lapsed + (apply ? ", changed again meanwhile and left alone: " + r.moved + ", refused by the store: " + r.failed : ", would replace: " + r.over + " (kept first)"));
+    if (r.failed) { console.error("Not everything is back: run the same command again."); code = 1; }
     if (one) console.log("linked records on other keys, left alone: " + one.linked.length);
   }
 } catch (x) { console.error("stopped: " + (/^[a-z_]+$/.test(x.message) ? x.message.replace(/_/g, " ") : "the stores could not be reached (" + x.name + ")")); code = 1;

@@ -30,6 +30,12 @@ F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts
      ("a saved unreadable character stops the copy", "copy.js", "x = odd && b ? exact(b) : { v: t };", "x = { v: t }; if (b) throw new Stop(\"not_text\");"),
      ("a group too big for one answer stops the copy", "copy.js", "catch { const h = some.length >> 1;", "catch { throw new Stop(\"kv_get\"); const h = some.length >> 1;"),
      ("bytes put back as their written-out form", "open.js", "stored(r), {", "r.v, {"),
+     ("one unreadable record costs everybody the copy", "copy.js", "const UNREAD = 5;", "const UNREAD = 0;"),
+     ("an outage counts as a few unreadable records", "copy.js", "const UNREAD = 5;", "const UNREAD = 5e9;"),
+     ("unreadable records are not said", "copy.js", "skipped.unknown_table || unread ?", "skipped.unknown_table ?"),
+     ("raw bytes in a row copied wrongly", "copy.js", "{ unread++; continue; }", "{}"),
+     ("one refused record stops a restore", "open.js", "if (++rep.failed > 20) throw e;", "throw e;"),
+     ("damaged settings stop a player's restore", "open.js", "try { j = JSON.parse(r.v); } catch {}", "j = JSON.parse(r.v);"),
      ("copies locked to another key", "key.js", "CFMPUB1-BGeK6VVm6qai", "CFMPUB1-BGeK6VVm6qaj"),
      ("an empty store counts as a copy", "copy.js", 'if (!seen.size) throw new Stop("empty_store");', "")]
 def one(f):

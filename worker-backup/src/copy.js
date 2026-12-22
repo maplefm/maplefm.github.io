@@ -16,7 +16,9 @@ const PART = 6e6;              // characters of records per part, so a run never
 const OLD_ROWS = 26 * HOUR;    // settings_old: earlier versions of players' lists. Each copy takes the ones made in the last 26 hours, and copies are 6 hours apart, so every one is in several
 const te = new TextEncoder(), create = () => ({ onlyIf: new Headers({ "If-None-Match": "*" }) });
 export class Stop extends Error { constructor(why) { super(why); this.why = why; } }
-const again = async (what, fn) => { for (let i = 0; ; i++) try { return await fn(); } catch (e) { if (e instanceof Stop) throw e; if (i >= 2) throw new Stop(what); await new Promise((r) => setTimeout(r, 300 * (i + 1))); } };
+const UNREAD = 5;              // records that can't be read are left out and counted, so one of them can't cost everybody else the copy. More than this is an outage: no copy, try again next hour
+export const ops = { n: 0 };   // requests to the stores in this run, for the log
+const again = async (what, fn) => { for (let i = 0; ; i++) try { ops.n++; return await fn(); } catch (e) { if (e instanceof Stop) throw e; if (i >= 2) throw new Stop(what); await new Promise((r) => setTimeout(r, 300 * (i + 1))); } };
 
 // A stored value exactly: { v } when its bytes are text, { v, enc: "base64" } when they aren't. The mark U+FFFD in a text
 // answer means either that somebody saved that very character, or that bytes were lost in reading: only the bytes tell.
@@ -56,14 +58,16 @@ export async function makeCopy(env, { pub, now, id, prev, at = {} }) {
     if (size + line.length > PART && buf.length) await flush();
     buf.push(line); size += line.length;
   };
+  let unread = 0; const miss = (why) => { if (++unread > UNREAD) throw new Stop(why); };
   const skip = (k) => { skipped[k] = (skipped[k] || 0) + 1; };
 
   // ---- the accounts store
   at.step = "accounts";
   const first = await listKeys(env.ACCOUNTS), seen = new Set(), win = { added: 0, gone: 0, lapsed: 0 };
-  // one answer holds at most 25 MB: a group that fails is asked for in halves, and only a single record that fails stops the copy
+  // one answer holds at most 25 MB: a group that fails is asked for in halves, down to the single record that can't be read
+  const lost = new Set(), leave = (n) => { lost.add(n); miss("kv_get"); return new Map(); };
   const ask = (some) => env.ACCOUNTS.get(some, { type: "text", cacheTtl: 30 });
-  const many = async (some) => { if (some.length === 1) return again("kv_get", () => ask(some)); try { return await ask(some); } catch { const h = some.length >> 1; return new Map([...await many(some.slice(0, h)), ...await many(some.slice(h))]); } };
+  const many = async (some) => { if (some.length === 1) return again("kv_get", () => ask(some)).catch(() => leave(some[0])); try { ops.n++; return await ask(some); } catch { const h = some.length >> 1; return new Map([...await many(some.slice(0, h)), ...await many(some.slice(h))]); } };
   const read = async (names, from) => {
     const by = new Map();
     for (const n of names) { const [p, kind] = keyKind(n); if (kind !== "copy") { skip(kind); continue; } if (!by.has(p)) by.set(p, []); by.get(p).push(n); }
@@ -72,7 +76,9 @@ export async function makeCopy(env, { pub, now, id, prev, at = {} }) {
       for (let i = 0; i < list.length; i += step) {
         const some = list.slice(i, i + step), got = await many(some);
         for (const n of some) {
-          const k = from.get(n), t = got.get(n), odd = t != null && t.includes("\ufffd"), b = odd ? await again("kv_get", () => env.ACCOUNTS.get(n, { type: "arrayBuffer" })) : null, x = odd && b ? exact(b) : { v: t };
+          const k = from.get(n), t = got.get(n), odd = t != null && t.includes("\ufffd"), b = odd ? await again("kv_get", () => env.ACCOUNTS.get(n, { type: "arrayBuffer" })).catch(() => leave(n)) : null;
+          if (lost.has(n)) continue;
+          const x = odd && b ? exact(b) : { v: t };
           if (t == null || (odd && !b)) { win.gone++; continue; }                                  // deleted or lapsed since the listing
           if (k.expiration && k.expiration <= now()) { win.lapsed++; continue; }
           seen.add(n); await add(p, { k: n, ...x, ...(k.expiration ? { exp: k.expiration } : {}), ...(k.metadata != null ? { meta: k.metadata } : {}) });
@@ -93,8 +99,15 @@ export async function makeCopy(env, { pub, now, id, prev, at = {} }) {
     for (const x of master.filter((m) => m.tbl_name === t.name && m.sql)) await add("d1.schema", { t: t.name, sql: x.sql });
     const where = t.name === "settings_old" ? " AND at >= " + (t0 - OLD_ROWS) : "", step = /^settings/.test(t.name) ? 8 : 500;
     for (let at = -1; ;) {
-      const rows = (await again("db_read", () => env.INBOX_DB.prepare(`SELECT rowid AS _r, * FROM "${t.name}" WHERE rowid > ?${where} ORDER BY rowid LIMIT ${step}`).bind(at).all())).results;
-      for (const { _r, ...row } of rows) { at = _r; await add("d1." + t.name, { t: t.name, row }); }
+      const ask = (what, how, v) => again("db_read", () => env.INBOX_DB.prepare(`SELECT ${what} FROM "${t.name}" WHERE ${how}`).bind(v).all()).then((x) => x.results), next = `rowid > ?${where} ORDER BY rowid LIMIT ${step}`;
+      let rows; try { rows = await ask("rowid AS _r, *", next, at); } catch {      // one by one, leaving out what can't be read
+        rows = await ask("rowid AS _r", next, at); for (let i = 0; i < rows.length; i++) rows[i] = await ask("rowid AS _r, *", "rowid = ?", rows[i]._r).then((x) => x[0] || { _r: rows[i]._r, _gone: 1 }, () => { miss("db_read"); return { _r: rows[i]._r, _gone: 1 }; });
+      }
+      for (const { _r, _gone, ...row } of rows) {
+        at = _r; if (_gone) continue;
+        if (Object.values(row).some((v) => v !== null && typeof v === "object")) { unread++; continue; }      // raw bytes: no table here holds any, and written as text they would come back wrong
+        await add("d1." + t.name, { t: t.name, row });
+      }
       if (rows.length < step) break;
     }
   }
@@ -110,9 +123,9 @@ export async function makeCopy(env, { pub, now, id, prev, at = {} }) {
   }
   if (n !== records) throw new Stop("read_back");
   const lock = await lockTo(pub, id, dataKey), test = await sealPart(dataKey, id, "test", te.encode("Club FM recovery test " + id));
-  const man = { format: FORMAT, version: VERSION, id, started: t0, finished: now(), records, parts, kinds, skipped, window: win, locks: [lock], key: mark, test: btoa(String.fromCharCode(...test)), previous: prev ? prev.id : null };
+  const man = { format: FORMAT, version: VERSION, id, started: t0, finished: now(), records, parts, kinds, skipped, unread, window: win, locks: [lock], key: mark, test: btoa(String.fromCharCode(...test)), previous: prev ? prev.id : null };
   man.concerns = prev ? concerns(prev, man) : [];
-  man.state = man.concerns.length ? "review" : skipped.unknown || skipped.unknown_table ? "incomplete" : "ok";
+  man.state = man.concerns.length ? "review" : skipped.unknown || skipped.unknown_table || unread ? "incomplete" : "ok";
   if (!(await again("save", () => env.DATA.put(base + "manifest.json", JSON.stringify(man, null, 1), create())))) { const o = await env.DATA.get(base + "manifest.json"), j = o && await o.json(); if (!j || JSON.stringify(j) !== JSON.stringify(man)) throw new Stop("already_there"); }
   return man;
 }
