@@ -42,6 +42,8 @@ exports.FAULTS = [
   { n: "a full browser says added", from: "toast(H.room() || msg,", to: "toast(msg," },
   { n: "older entries are put in the world on screen", from: "if (!t.w) t.w = b.dataset.w;", to: "t.w = H.world();" },
   { n: "buttons too small for a thumb", file: C, from: ".mi .link { color: var(--accent-ink); font-weight: 700; min-height: 44px;", to: ".mi .link { color: var(--accent-ink); font-weight: 700; min-height: 24px;" },
+  { n: "a price that fell is shown as a rise", from: '(c[1] > 0 ? "▲" : "▼")', to: '"▲"' },
+  { n: "a day's move is called a week's", from: '(c[0] === 1 ? "24h" : c[0] + "d")', to: '"7d"' },
   { n: "Back leaves the page while an item is open", from: 'history.pushState({ fmitems: 1 }, "");', to: "" },
   { n: "closing an item leaves a step behind for Back", from: "BACKING = true; history.back();", to: "" },
   { n: "a slow download shows an empty page", file: B, from: "Opening My Items\\u2026", to: "" },

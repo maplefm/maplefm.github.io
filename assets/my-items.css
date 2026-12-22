@@ -115,7 +115,7 @@ html.mi-open { overflow: hidden; }
 /* one item */
 .mi .m-sh { display: flex; align-items: center; gap: 12px; } .mi .m-sh h2 { font-size: 21px; line-height: 1.2; } .mi .m-sh > h2, .mi .m-sh .n { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mi .m-panel .closer { display: none; }
-.mi .sum { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .mi .sum > b { font: 700 24px var(--display); }
+.mi .sum { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .mi .sum > b { font: 700 24px var(--display); } .mi .mk .sum { border-top: 0; }
 .mi .px { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .mi .px button { border: 1.5px solid var(--line2); border-radius: 14px; padding: 11px 4px; text-align: center; background: var(--panel); min-height: 92px; min-width: 0; }
 .mi .px b { display: block; font: 700 20px var(--display); margin: 1px 0; } .mi .px small { display: block; font-size: 13px; line-height: 1.25; color: var(--muted); }

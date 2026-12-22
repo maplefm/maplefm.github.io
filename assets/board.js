@@ -7763,7 +7763,7 @@
   // the page is opened (or, for someone with items saved, once the board is idle, to note the day's value). It keeps no
   // list of its own: everything is read from and saved to the trade journal through this door. ?items=old, or a failed
   // download, shows the two pages before it.
-  var MIV = "ebc993b1", MI_P = null, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
+  var MIV = "533ba053", MI_P = null, ITEMSNEW = !/[?&]items=old\b/.test(location.search);
   function miLoad() {
     if (window.FMItems && window.FMItems.on) return Promise.resolve(window.FMItems);
     if (MI_P) return MI_P;
@@ -7792,7 +7792,7 @@
     } else {
       if (!i.typ) return null;
       su = i.kind === "sale" ? (i.typSet || []).map(function (l) { return l.u; }) : [];
-      o = { typ: i.typ, basis: i.kind === "sale" ? "sold" : "asking", n: su.length, low: shops(nowEligible(i)), npc: vendor(n) || 0, d7: i.kind === "sale" && i.mv && i.mv[2] != null ? i.mv[2] : null };
+      o = { typ: i.typ, basis: i.kind === "sale" ? "sold" : "asking", n: su.length, low: shops(nowEligible(i)), npc: vendor(n) || 0, chg: i.kind === "sale" && i.mv ? [[7, i.mv[2]], [3, i.mv[1]], [1, i.mv[0]]].filter(function (c) { return c[1] != null; })[0] || null : null };
       if (i.moved || i.capped) su = [];
     }
     // Quick: just under the cheapest shop, never under the low end of recent sales and never over typical.
