@@ -385,7 +385,7 @@ jobs:
     concurrency:
       group: market-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 25
+    timeout-minutes: 35       # Dec 22 2026: the job runs 23-25 min on every pull request, and PR 1072's was cut at 25m14s with every step passing. More time, no test dropped; a hung step still stops at 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
