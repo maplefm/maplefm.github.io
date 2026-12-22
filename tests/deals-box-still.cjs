@@ -10,7 +10,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   const b = require("./fixture.cjs").attach(await pw.chromium.launch()), ctx = await b.newContext(PHONE ? Object.assign({}, pw.devices["iPhone 13"]) : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOT ? 2 : 1 });
   const KEY = "test-key", HASH = crypto.createHash("sha256").update("maplefm-club:" + KEY).digest("hex");
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
-  await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|deals\.js|deals\.css)/, (r) => {
+  await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|front\.js|front\.css|deals\.js|deals\.css)/, (r) => {
     const u = new URL(r.request().url()), f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); let body = fs.readFileSync(R + f, "utf8");
     // the test's own key, and a hook to hand the box its deals
     if (/board\.min\.js$/.test(f)) { const real = /CLUB_HASH = "([0-9a-f]{64})"/.exec(fs.readFileSync(R + "assets/board.js", "utf8"))[1]; if (body.indexOf(real) < 0) throw new Error("club hash not found in the script"); body = body.split(real).join(HASH); }
@@ -44,8 +44,9 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   await p.evaluate(() => { window.scrollTo(0, 0); window.__ls.length = 0; });
   const got = []; for (const n of [0, 1, 2, 3, 5, 9, 1, 0, 9]) { got.push(Object.assign({ n }, await draw(n))); await p.waitForTimeout(250); }
   if (SHOT) { await draw(9); await p.evaluate(() => document.getElementById("alert").scrollIntoView({ block: "center" })); await p.waitForTimeout(300); await p.screenshot({ path: SHOT.replace(".png", "-9.png") }); await draw(1); await p.screenshot({ path: SHOT.replace(".png", "-1.png") }); await draw(0); await p.screenshot({ path: SHOT.replace(".png", "-0.png") }); }
-  const had = PHONE ? got.filter((g) => g.n) : got, hs = [...new Set(had.map((g) => g.h))], ns = [...new Set(got.map((g) => g.next))];
-  ok("the box is one height for " + (PHONE ? 1 : 0) + " to 9 deals", hs.length === 1, JSON.stringify(got.map((g) => g.n + ":" + g.h)));
+  const had = got.filter((g) => g.n),   // with no deal it is not drawn on a phone, and is one short line at the top of the best deals on a computer
+     hs = [...new Set(had.map((g) => g.h))], ns = [...new Set(got.map((g) => g.next))];
+  ok("the box is one height for 1 to 9 deals", hs.length === 1, JSON.stringify(got.map((g) => g.n + ":" + g.h)));
   ok("the board under it never moves", ns.length === 1, ns.join(","));
   ok("nothing spills out of the box", got.every((g) => !g.spill), JSON.stringify(got.map((g) => g.spill)));
   ok("the headline stays on one line", new Set(had.map((g) => g.head)).size === 1);

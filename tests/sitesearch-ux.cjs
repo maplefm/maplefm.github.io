@@ -13,19 +13,28 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".json": "applicat
   await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));   // automated checks stay off classicrank.com's keyless API (Nov 19 2026)
   let hits = 0; await ctx.route(/api\.maplefm\.gg\/hit/, (r) => { hits++; r.fulfill({ status: 204, body: "" }); });
   // this checkout's pages, scripts and the index; everything else (data, icons) from the live site
-  await ctx.route(/^https:\/\/maplefm\.gg\/((\?[^#]*)?$|[a-z]+\.html|assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|deals\.js|deals\.css|sitesearch\.js|kofigoal\.js)|data\/sitesearch\.json|(monster|item|quest|map)\/[^/]+\/$)/, (r) => {
+  await ctx.route(/^https:\/\/maplefm\.gg\/((\?[^#]*)?$|[a-z]+\.html|assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|front\.js|front\.css|deals\.js|deals\.css|sitesearch\.js|kofigoal\.js)|data\/sitesearch\.json|(monster|item|quest|map)\/[^/]+\/$)/, (r) => {
     const u = new URL(r.request().url()); let f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); if (f.endsWith("/")) f += "index.html";
     if (!fs.existsSync(R + f)) return r.fulfill({ status: 404, body: "" });
     r.fulfill({ status: 200, contentType: TYPES[f.slice(f.lastIndexOf("."))] || "text/plain", body: fs.readFileSync(R + f) });
   });
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => { if (!/Transition was aborted|ViewTransition/.test(e.message)) errs.push(e.message); });   // the page fade cut short by a fast click is not an error
-  for (const page of ["/", "/quests.html", "/map.html"]) {
+  // Dec 22 2026, design C: the front page has one search box, for prices and everything else. Under its items come the
+  // monsters, quests and maps whose name matches; a tap, or the arrow keys and Enter, opens the page
+  { const mon = IDX.m.find((x) => x[0] === "Echopus") || IDX.m[0], want = "/monster/" + mon[1] + "/";
+    for (const how of ["tap", "keys"]) {
+      await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForFunction(() => window.fmD && fmD() && fmD().list && fmD().list.length, null, { timeout: 60000 });
+      if (how === "tap") ok("/ has one search box", await p.evaluate(() => [...document.querySelectorAll("input[type=search], #q")].filter((e) => e.offsetHeight).length === 1));
+      await p.focus("#q"); await p.keyboard.type(mon[0].toLowerCase(), { delay: 40 }); await p.waitForSelector("#sugg .fmore a", { timeout: 15000 }).catch(() => {});
+      const l = await p.evaluate((w) => [...document.querySelectorAll("#sugg .fmore a")].map((a) => a.getAttribute("href")).indexOf(w), want); ok("/ the box finds a monster too", l >= 0, mon[0]);
+      if (l >= 0) { if (how === "tap") { const a = p.locator('#sugg .fmore a[href="' + want + '"]'); if (PHONE) await a.tap(); else await a.click(); } else { const n = await p.evaluate(() => document.querySelectorAll("#sugg .so").length); for (let k = 0; k < n + l + 1; k++) await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); }
+        await p.waitForURL(new RegExp(want), { timeout: 15000 }).catch(() => {}); ok("/ and opens its page (" + how + ")", new URL(p.url()).pathname === want, p.url()); }
+    } }
+  for (const page of ["/quests.html", "/map.html"]) {
     await p.goto("https://maplefm.gg" + page, { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForTimeout(page === "/" ? 3500 : 1200);
     // Nov 28 2026: a real search box with its own Search button; in the board's header on the home page, at the end of the
     // menu row elsewhere (a round button on a phone there)
-    // Dec 22 2026: on a phone the board's own search has the top row, and this box is the first thing under More
-    if (page === "/" && PHONE) { await p.locator('.nb [data-nb="more"]').tap(); await p.waitForTimeout(300); }
-    const g = await p.evaluate((home) => { const f = home ? document.querySelector(innerWidth < 1000 ? ".nbm .ssf" : "header.top .ssf") : document.querySelector(".sitenav [data-ssform]"); if (!f) return null;
+    const g = await p.evaluate((home) => { const f = document.querySelector(".sitenav [data-ssform]"); if (!f) return null;
       const inp = f.querySelector("input[data-ssin]"), go = f.querySelector(".ssgo"), r = f.getBoundingClientRect(), ir = inp.getBoundingClientRect();
       return { w: Math.round(r.width), inputW: Math.round(ir.width), go: go ? go.innerText.trim() : "", goW: go ? Math.round(go.getBoundingClientRect().width) : 0, over: document.documentElement.scrollWidth - innerWidth, inNav: !!f.closest(".sitenav") }; }, page === "/");
     ok(page + " has the site search box", !!g, JSON.stringify(g));
@@ -36,19 +45,17 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".json": "applicat
       ok(page + " no sideways scroll", g.over <= 0, g.over + "px");
     }
   }
-  await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForTimeout(3000);
+  await p.goto("https://maplefm.gg/quests.html", { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForTimeout(1500);
   const tap = async (sel) => { const l = p.locator(sel).first(); if (PHONE) await l.tap(); else await l.click(); };
-  const BOX = PHONE ? ".nbm .ssf" : "header.top .ssf", more = async () => { if (PHONE) { await p.locator('.nb [data-nb="more"]').tap(); await p.waitForTimeout(300); } };
+  const BOX = ".sitenav [data-ssform]";
   // typing in the header box carries on in the search window
-  await more();
   await tap(BOX + " input[data-ssin]"); await p.keyboard.type("ec", { delay: 80 }); await p.waitForTimeout(1200);
   const typed = await p.evaluate(() => ({ open: !!(document.querySelector("dialog.ss-dlg") || {}).open, v: (document.getElementById("ss-q") || {}).value, focus: document.activeElement && document.activeElement.id }));
   ok("typing in the header box opens the search with the text", typed.open && typed.v === "ec" && typed.focus === "ss-q", JSON.stringify(typed));
   await p.keyboard.press("Escape"); await p.keyboard.press("Escape"); await p.waitForTimeout(300);   // the first Esc clears the typed text
-  if (PHONE && !(await p.locator(".nbm").count())) await more(); await tap(BOX + " .ssgo"); await p.waitForTimeout(1200);
+  await tap(BOX + " input[data-ssin]"); await p.keyboard.press("Enter"); await p.waitForTimeout(1200);
   const opened = await p.evaluate(() => { const d = document.querySelector("dialog.ss-dlg"); return { open: !!(d && d.open), focus: document.activeElement && document.activeElement.id, ph: (document.getElementById("ss-q") || {}).placeholder }; });
   ok("opens with the box focused", opened.open && opened.focus === "ss-q" && /quests, monsters, maps, drops/.test(opened.ph), JSON.stringify(opened));
-  ok("price search is untouched", await p.evaluate(() => document.getElementById("q").value === ""));
   const look = async (q) => { await p.fill("#ss-q", q); await p.waitForTimeout(500);
     return p.evaluate(() => ({ groups: [...document.querySelectorAll(".ss-list .ss-h")].map((h) => h.textContent), rows: [...document.querySelectorAll(".ss-list .ss-row")].map((a) => ({ n: a.querySelector("b").textContent, href: a.getAttribute("href"), on: a.classList.contains("on") })),
       pv: (document.querySelector(".ss-pv") || {}).innerText || "", pvHidden: document.querySelector(".ss-pv").hidden, links: [...document.querySelectorAll(".ss-pv .ss-pl a")].map((a) => a.getAttribute("href")) })); };
@@ -85,8 +92,8 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".json": "applicat
   // keyboard: down and Enter opens the picked result's page; Esc closes
   await look(m[0]); await p.keyboard.press("Enter"); await p.waitForTimeout(1500);
   ok("Enter opens the monster page", new URL(p.url()).pathname === "/monster/" + m[1] + "/", p.url());
-  await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForTimeout(2500);
-  if (PHONE && !(await p.locator(".nbm").count())) await more(); await tap(BOX + " .ssgo"); await p.waitForTimeout(600); await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  await p.goto("https://maplefm.gg/quests.html", { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForTimeout(1500);
+  await tap(BOX + " input[data-ssin]"); await p.keyboard.press("Enter"); await p.waitForTimeout(600); await p.keyboard.press("Escape"); await p.waitForTimeout(300);
   ok("Esc closes it", await p.evaluate(() => !document.querySelector("dialog.ss-dlg").open && !document.documentElement.classList.contains("ss-open")));
   ok("no script errors", !errs.length, errs.slice(0, 2).join("; "));
   ok("test visits sent nothing to the visit counter", hits === 0, hits + " beacons");

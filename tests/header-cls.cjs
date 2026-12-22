@@ -11,7 +11,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
     const ctx = await b.newContext({ viewport: { width: w, height: h } });
     await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));
     await ctx.route(/api\.maplefm\.gg\/(hit|speed)/, (r) => r.fulfill({ status: 204, body: "" }));
-    await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|deals\.js|deals\.css|sitesearch\.js)/, (r) => {
+    await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|front\.js|front\.css|deals\.js|deals\.css|sitesearch\.js)/, (r) => {
       const u = new URL(r.request().url()), f = u.pathname === "/" ? "/index.html" : u.pathname;
       r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "application/javascript" : f.endsWith(".css") ? "text/css" : "text/html", body: fs.readFileSync(R + f) });
     });
@@ -37,7 +37,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   for (const w of [1280, 1366, 1440, 1536, 1600, 1920]) {
     const ctx = await b.newContext({ viewport: { width: w, height: 864 } });
     await ctx.route(/fonts\.(googleapis|gstatic)\.com|classicrank\.com|api\.maplefm\.gg\/(hit|speed)/, (r) => r.abort());
-    await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|deals\.js|deals\.css|sitesearch\.js)/, (r) => {
+    await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|front\.js|front\.css|deals\.js|deals\.css|sitesearch\.js)/, (r) => {
       const u = new URL(r.request().url()), f = u.pathname === "/" ? "/index.html" : u.pathname;
       const css = f.endsWith(".css");
       r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "application/javascript" : css ? "text/css" : "text/html", body: css ? fs.readFileSync(R + f, "utf8") + '\n*{font-family:"DejaVu Sans",Verdana,sans-serif !important}' : fs.readFileSync(R + f) });

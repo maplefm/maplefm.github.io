@@ -6,7 +6,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
 (async () => {
   const b = require("./fixture.cjs").attach(await pw.chromium.launch()), ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
-  await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|deals\.js|deals\.css)/, (r) => { const u = new URL(r.request().url()), f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ body: fs.readFileSync(R + f), contentType: f.endsWith(".js") ? "application/javascript" : f.endsWith(".css") ? "text/css" : "text/html" }); });
+  await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|front\.js|front\.css|deals\.js|deals\.css)/, (r) => { const u = new URL(r.request().url()), f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ body: fs.readFileSync(R + f), contentType: f.endsWith(".js") ? "application/javascript" : f.endsWith(".css") ? "text/css" : "text/html" }); });
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto("https://maplefm.gg/?pbsdebug=1", { waitUntil: "load", timeout: 90000 });
   await p.waitForFunction(() => window.__base && window.__pbsNames && window.__pbsNames().length > 50, null, { timeout: 120000 });

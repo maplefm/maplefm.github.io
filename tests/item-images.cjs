@@ -49,7 +49,8 @@ const ITEM = "Steely Throwing Knives", ITEM_ID = 2070005;   // a popular item, t
     judge("Mega Deals", await look("#mega-list tr[data-item] img", "tr"), 40, true);
     await p.evaluate(() => document.getElementById("tab-prices").click()); await p.waitForTimeout(400);
     judge("price board", (await look("#rows td img", ".itc")).slice(0, 80), 40, false);
-    judge("quick picks", await look("#picks .pk img", ".pk"), 40, false);
+    if (/sideways/.test(name)) ok(`${name}: held sideways the prices have the whole height, with no deal above them`, await p.evaluate(() => !document.getElementById("fstrip").offsetHeight), "");
+    else judge("best deals", await look("#fdl .fd img, #fstrip .fd img", ".itc"), 40, false);   // the deals beside the list (a computer) or above it (a phone)
     await p.evaluate((n) => { location.hash = "#item=" + encodeURIComponent(n); }, ITEM); await p.waitForFunction((s) => [...document.querySelectorAll("#ip .ih img")].some((i) => i.src === s), CROP, { timeout: 15000 }).catch(() => {});
     judge("item card", await look("#ip .ih .itc img", ".itc"), 64, true);
     ok(name + ": no script errors", !errs.length, errs[0]); await c.close();

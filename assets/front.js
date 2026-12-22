@@ -14,6 +14,10 @@
   // "Gloves Attack Scroll 60%": the rate is a small tag beside the name, as in the list
   function name(n) { var s = F.name(n), m = /^(.*Scroll) (\d+%|Chaos|Superior)$/.exec(s.replace(/: /, " ")), b = el("span", "fn", m ? m[1] : s); if (m) b.appendChild(el("span", "tg tier", m[2])); return b; }
 
+  // members: the box of flips from the last 10 minutes sits at the top of the best deals on a computer, under the prices on a phone
+  function flips() { var a = $("alert"), d = $("fdeals"); if (PHONE.matches ? a.parentNode === d : a.parentNode !== d) { if (PHONE.matches) document.querySelector(".wrap").insertBefore(a, document.querySelector(".wrap > .main")); else d.insertBefore(a, $("fdl")); } }
+  flips(); PHONE.addEventListener("change", flips);
+
   // ---------- best deals: the site's own Best deals, the ones a player can still reach. Seen in the last 2 hours, with the
   // channel, room and seller's name read, worth the most first. Equipment only once its stats can be shown
   var DL = null;
@@ -130,15 +134,21 @@
   q.addEventListener("focus", under2); q.addEventListener("input", under2); addEventListener("scroll", function () { if (!sugg.hidden) under2(); }, { passive: true }); addEventListener("resize", under2);
   // Enter finds the words in the box, never a list still showing for the letters before; pressed before the prices are in,
   // it waits for them. The board draws its matches at once when the box gets a focus event
-  var arrowed = false, want = 0; q.addEventListener("input", function () { arrowed = false; clearInterval(want); });
+  var arrowed = false, want = 0, far = -1; q.addEventListener("input", function () { arrowed = false; far = -1; clearInterval(want); });
+  // the arrow keys go on past the last item into the monsters, quests and maps under it
+  function reach(n, L) { far = n; L.forEach(function (a, k) { a.setAttribute("aria-current", k === n ? "true" : "false"); if (k === n) a.scrollIntoView({ block: "nearest" }); }); }
   q.addEventListener("keydown", function (e) {
+    var L = sugg.hidden ? [] : [].slice.call(sugg.querySelectorAll(".fmore a")), S = [].slice.call(sugg.querySelectorAll(".so")), end = S[S.length - 1], stop = function () { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (L.length && e.key === "ArrowDown" && (far >= 0 || !S.length || end.getAttribute("aria-selected") === "true")) { stop(); if (end) end.setAttribute("aria-selected", "false"); return reach(Math.min(far + 1, L.length - 1), L); }
+    if (L.length && e.key === "ArrowUp" && far >= 0) { stop(); if (!far && end) end.setAttribute("aria-selected", "true"); return reach(far - 1, L); }
+    if (L.length && e.key === "Enter" && (far >= 0 || !S.length)) { stop(); return L[Math.max(0, far)].click(); }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { arrowed = true; return; } if (e.key !== "Enter" || arrowed || !q.value.trim()) return;
     if (D() && D().list && D().list.length) { q.dispatchEvent(new Event("focus")); return; }
     e.preventDefault(); e.stopImmediatePropagation(); clearInterval(want); want = setInterval(function () { if (!D() || !D().list || !D().list.length) return; clearInterval(want); q.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); }, 60);
   }, true);
   // Back from an item found by its name returns to the whole list; from a row of results, to those results
   var found = false; sugg.addEventListener("click", function () { found = true; }, true); rows.addEventListener("click", function () { found = false; }, true); q.addEventListener("keydown", function (e) { if (e.key === "Enter") found = true; }, true);
-  addEventListener("popstate", function () { if (!found || /item=/.test(location.hash)) return; found = false; if (q.value) { q.value = ""; q.dispatchEvent(new Event("input", { bubbles: true })); q.blur(); } });
+  addEventListener("popstate", function () { if (!found || /item=/.test(location.hash)) return; found = false; if (q.value) { q.value = ""; q.dispatchEvent(new Event("input", { bubbles: true })); if (matchMedia("(pointer: coarse)").matches) q.blur(); } });
 
   // ---------- keeping up: the deals follow the data and the world, a moment after they change
   var last = null, lw = "", asked = false;

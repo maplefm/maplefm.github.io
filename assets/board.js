@@ -2199,7 +2199,10 @@
       var p = ok ? navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]) : Promise.reject();
       p.then(function () { flash(img, "✓"); }, function () { var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = i.item.replace(/[^\w]+/g, "-") + "-clubfm.png"; a.click(); flash(img, "⬇"); });
     }); });
-    box.appendChild(link); box.appendChild(img); return box;
+    // the watchlist star: the price list no longer carries one on every row, so an item is watched from its own card
+    var st = el("button", "sh cstar"); st.type = "button"; function face() { var w = !!WATCH[i.item]; st.textContent = w ? "★" : "☆"; st.setAttribute("aria-pressed", w); st.setAttribute("aria-label", "Watch " + showName(i.item)); st.title = w ? "On your watchlist. Tap to take it off" : "Add to your watchlist"; } face();
+    st.addEventListener("click", function (e) { e.stopPropagation(); if (WATCH[i.item]) delete WATCH[i.item]; else WATCH[i.item] = { t: Date.now() }; saveLS("fm-watch", WATCH); face(); $("wcount").textContent = Object.keys(WATCH).length; if (state.wonly) renderView(); });
+    box.appendChild(st); box.appendChild(link); box.appendChild(img); return box;
   }
   function priceCard(i) {
     var W = 640, Hh = 336, c = document.createElement("canvas"); c.width = W * 2; c.height = Hh * 2; var g = c.getContext("2d"); g.scale(2, 2);
@@ -2847,6 +2850,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     t.appendChild(el("small", null, CATNAME[i.cat] || i.cat));
     if (i.tier) { var tt = el("span", "tg tier", tierLabel(i.tier)); tt.title = i.tier + (TIERLBL[i.tier] && i.tier !== "Chaos" ? ": " + TIERLBL[i.tier] + " success" : ""); t.appendChild(tt); }
     if (i.n < MIN) t.appendChild(el("span", "tg low", "Low data")); else if (i.kind === "ask") t.appendChild(el("span", "tg ask", "asking price"));
+    else if (i.conf === "lead" || i.unreadTyp) { var rg = el("span", "tg ask", "rough price"); rg.title = CONFTXT.lead[1]; t.appendChild(rg); }   // in words: it was a small picture with its meaning on hover only
     var cb0 = i.n >= MIN ? confBadge(i) : null; if (cb0) t.appendChild(cb0);
     if (i.moved) { var mv = el("span", "tg ask", "Rising"); mv.title = "Recent sales are thin and today's asking prices are well above them, so typical follows today's asks"; t.appendChild(mv); }
     var vpr = vendor(i.item); if (vpr && i.typ && i.typ < vpr * 1.1) { var np = el("span", "tg deal", "NPC"); np.title = "An NPC shop pays " + short(vpr) + " each, as much as the Free Market does. Sell it to an NPC."; t.appendChild(np); }
@@ -7512,7 +7516,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   try { $("sound").checked = localStorage.getItem("fm-sound") === "1"; } catch (e) {}
   $("scrim").addEventListener("click", function () { closeCard(); });
   // searching again from an open item: start fresh instead of editing the last search
-  function freshQ() { if (cardOpen()) { var q = $("q"); q.select(); setTimeout(function () { q.select(); }, 0); } }
+  function freshQ() { if (cardOpen()) { var q = $("q"); q.select(); setTimeout(function () { if (document.activeElement === q) q.select(); }, 0); } }   // never takes the keyboard back from the card Enter has just moved to
   $("q").addEventListener("focus", freshQ); $("q").addEventListener("click", freshQ);
   // close the item panel: on a phone it slides the sheet away; on a wide screen it hides the panel and the price
   // list takes the full width until you pick another item

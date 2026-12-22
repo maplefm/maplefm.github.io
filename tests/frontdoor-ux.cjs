@@ -12,10 +12,10 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
   // the recorded pack holds no shop-window crops: say so, or a board that draws more rows asks for files it can't answer
   if (process.env.FIXTURE) await ctx.route(/\/live\/data\/icons\/index\.json/, (r) => r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "[]" }));
-  await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|deals\.js|deals\.css|sitesearch\.js|advsearch\.js|kofigoal\.js|sitesearch\.js|nav\.css)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : "text/html", body: fs.readFileSync(R + f) }); });
+  await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|front\.js|front\.css|deals\.js|deals\.css|sitesearch\.js|advsearch\.js|kofigoal\.js|sitesearch\.js|nav\.css)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : "text/html", body: fs.readFileSync(R + f) }); });
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 90000 });
-  await p.waitForFunction(() => window.fmFirm && document.querySelectorAll("#picks .pk").length > 0, null, { timeout: 60000 }).catch(() => {});
+  await p.waitForFunction(() => window.fmFirm && document.querySelectorAll("#rows tr[data-item]").length > 0, null, { timeout: 60000 }).catch(() => {});
   await p.waitForTimeout(2000);
   const title = () => p.evaluate(() => { const h = document.querySelector("#ip .ih h3, #side .ih h3, #ip .eqb1 .b2-hd h2, #side .eqb1 .b2-hd h2"); return h ? h.innerText.trim() : ""; });
   // close the card the way a person does: Back on a phone, Esc on a desktop
@@ -32,36 +32,24 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   ok("biggest mover and the Ko-fi strip are gone", !fd.mover && !fd.strip);
   ok("Ko-fi line in the stats goes to Ko-fi", fd.line && /ko-fi\.com\/maplefm/.test(fd.line.href) && /Donations keep Club FM free/.test(fd.line.text), JSON.stringify(fd.line));
   ok("Ko-fi is first in the menu", /mkofi .*ko-fi\.com\/maplefm/.test(fd.menu1), fd.menu1);
-  // Popular now (Nov 28 2026, search-first front page): icon chips, two rows on a desktop, two columns of five on a
-  // phone; every chip shows its icon and nothing is cut off or scrolls sideways
-  const row = await p.evaluate(() => { const box = document.getElementById("picks"), ks = [...box.querySelectorAll(".pk")], r = box.getBoundingClientRect();
-    const tops = new Set(ks.map((k) => Math.round(k.getBoundingClientRect().top))), lefts = new Set(ks.map((k) => Math.round(k.getBoundingClientRect().left)));
-    const shown = ks.filter((k) => k.getBoundingClientRect().bottom <= r.bottom + 1);
-    return { n: ks.length, shown: shown.length, shownRows: new Set(shown.map((k) => Math.round(k.getBoundingClientRect().top))).size, cutX: shown.filter((k) => k.getBoundingClientRect().right > r.right + 1).length, rows: tops.size, cols: lefts.size, icons: ks.filter((k) => k.querySelector("img")).length, sideways: box.scrollWidth > box.clientWidth + 1, minW: Math.round(Math.min.apply(null, ks.map((k) => k.getBoundingClientRect().width))),
-      // a label cut off ("Gloves Attack Sc…") is cramped; a short name ("Leaf") in a narrow chip is not
-      cut: ks.filter((k) => [...k.querySelectorAll("*")].concat([k]).some((e) => (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) && getComputedStyle(e).overflow !== "visible" && getComputedStyle(e).display !== "none")).map((k) => k.textContent.trim()) }; });
-  // Dec 8 2026 (owner: get the Price Board higher): one row on a desktop, the chips that fit, each whole; the rest
-  // wrap out of sight below the row
-  ok(PHONE ? "10 popular items in two columns on a phone" : "popular items are one row on a desktop", PHONE ? row.n === 10 && row.cols === 2 && row.rows === 5 : row.n >= 8 && row.shown >= 4 && row.shownRows === 1, JSON.stringify(row));
-  ok("every popular item shows its icon and none is cut off", row.icons === row.n && (PHONE ? row.shown === row.n : row.cutX === 0), JSON.stringify(row));
-  // Dec 2 2026: a fixed 100 px minimum failed whenever a short name was popular (92 px, nothing cut off); the test is
-  // now whether any name is cut off. Phones keep the 140 px: their chips sit in equal columns.
-  ok("popular items never scroll sideways and aren't cramped", !row.sideways && !row.cut.length && (PHONE ? row.minW >= 140 : row.minW >= 60), JSON.stringify(row));
-  // 2. Popular: every pick is a sure price and opens itself
-  const picks = await p.evaluate(() => [...document.querySelectorAll("#picks .pk")].map((b) => ({ item: b.dataset.item, label: b.getAttribute("aria-label") })));
-  const unsure = await p.evaluate((ps) => ps.filter((x) => !window.fmFirm(x.item)).map((x) => x.item), picks);
-  ok("Popular has picks", picks.length >= 5, picks.length + " picks");
-  ok("Popular shows only sure prices", unsure.length === 0, unsure.join(", "));
-  for (const k of [0, picks.length - 1]) {
-    if (!picks[k]) continue;
-    // tap the chip by its item, not its place: Popular can re-render between reading the picks and the tap (Dec 3 2026:
-    // pick 13 read Scimitar, the 14th chip was Iron Ore by the time it was tapped)
-    if (!(await p.locator("#picks .pk[data-item=" + JSON.stringify(picks[k].item) + "]").count())) continue;
-    await tapIt("#picks .pk[data-item=" + JSON.stringify(picks[k].item) + "] >> nth=0");
-    const t = await title();
-    // a chip with a short name reads it first, then the full one: "Shoes Speed 60%: Shoes Speed Scroll 60%, about 180K mesos"
-    ok("Popular pick " + k + " opens itself", t && (picks[k].label.indexOf(t) === 0 || picks[k].label.indexOf(": " + t + ",") > 0), picks[k].label + " -> " + t); await close();
-  }
+  // Dec 22 2026 (owner chose design C, Prices and deals): the Popular chips gave way to the price list itself, with the
+  // site's best deals beside it on a computer and the best one above the list on a phone
+  await p.waitForFunction(() => document.querySelector(".fd"), null, { timeout: 30000 }).catch(() => {});
+  const list = await p.evaluate((phone) => { const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; }, whole = (e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflow === "visible";
+    const rs = [...document.querySelectorAll("#rows tr[data-item]")].filter(vis), ds = [...document.querySelectorAll(phone ? "#fstrip .fd" : "#fdl .fd")].filter(vis), sb = document.querySelector(".hsearch .search").getBoundingClientRect();
+    return { rows: rs.length, icons: rs.filter((r) => { const im = r.querySelector(".itc img"); return im && im.complete && im.naturalWidth; }).length, priced: rs.filter((r) => /\d/.test(r.cells[1].innerText)).length, cut: rs.map((r) => r.querySelector(".nm b")).filter((e) => !whole(e)).map((e) => e.textContent),
+      searchFirst: sb.top < rs[0].getBoundingClientRect().top && sb.height >= 44, deals: ds.length, dealsWhole: ds.every((d) => d.dataset.item && /\d/.test(d.innerText) && /under/.test(d.innerText)), sideways: document.documentElement.scrollWidth > innerWidth + 1, first: rs.slice(0, 5).map((r) => r.dataset.item), dl: ds.map((d) => d.dataset.item) }; }, PHONE);
+  ok("the search box comes before the prices", list.searchFirst, JSON.stringify(list));
+  ok("prices are on the first screen, each with its picture", list.rows >= (PHONE ? 4 : 8) && list.icons === list.rows && list.priced === list.rows, list.rows + " rows, " + list.icons + " pictures, " + list.priced + " prices");
+  ok("no item name is cut off and nothing scrolls sideways", !list.cut.length && !list.sideways, list.cut.join(", "));
+  ok(PHONE ? "the best deal is above the list" : "best deals are beside the list", PHONE ? list.deals === 1 : list.deals >= 3, list.deals + " deals"); ok("every deal names its item, price and how far under typical", list.dealsWhole);
+  // 2. The most traded items lead, and a row or a deal opens its own item
+  const quiet = await p.evaluate(() => [...document.querySelectorAll("#rows tr[data-item]")].filter((r) => { const i = fmD().byName[r.dataset.item], t = r.innerText.toLowerCase(); return i && i.typ && (i.kind === "ask" ? !/asking price|low data/.test(t) : (i.conf === "lead" || i.unreadTyp) && !/rough price|low data/.test(t)); }).map((r) => r.dataset.item));
+  ok("a price that is only an asking price, or rough, says so in words", quiet.length === 0, quiet.slice(0, 5).join(", "));
+  const opens = async (sel, item) => { await tapIt(sel); const got = await p.evaluate(() => decodeURIComponent((/item=([^&]*)/.exec(location.hash) || [])[1] || "")), t = await title(); ok("a tap on " + item + " opens it", got === item && t.length > 0, got + " / " + t); await close(); };
+  for (const n of [list.first[0], list.first[3]]) await opens("#rows tr[data-item=" + JSON.stringify(n) + "]", n);
+  if (!PHONE) { await p.mouse.move(5, 300); await p.waitForTimeout(400); }   // the facts of the row under the pointer stand in for the deals until it leaves
+  if (list.dl[0]) await opens((PHONE ? "#fstrip" : "#fdl") + " .fd >> nth=0", list.dl[0]);
   // 3. Big sales: only items the board is sure of
   // the owner took the Big sales strip off the header (Nov 28 2026): what's checked now is that it stays off
   ok("Big sales strip is off the header", await p.evaluate(() => !document.getElementById("tickbar")));
@@ -87,7 +75,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   const p2 = await ctx.newPage();
   let listUrl = ""; await p2.route(/data\/itemdb\.json/, async (r) => { await new Promise((z) => setTimeout(z, 6000)); listUrl = listUrl || r.request().url(); r.continue(); });
   await p2.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 90000 });
-  await p2.waitForFunction(() => document.querySelectorAll("#picks .pk").length > 0, null, { timeout: 60000 }).catch(() => {});
+  await p2.waitForFunction(() => document.querySelectorAll("#rows tr[data-item]").length > 0, null, { timeout: 60000 }).catch(() => {});
   // wait for the late list itself, not only a fixed time. Its address comes from the request: the browser's own record of
   // what it loaded stops at 250 files, and a busy live front page can pass that before the late list arrives
   for (let i = 0; i < 120 && !listUrl; i++) await p2.waitForTimeout(500);

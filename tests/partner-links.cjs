@@ -15,7 +15,7 @@ let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n
     const hits = [];
     await ctx.route(/api\.maplefm\.gg\/hit/, (r) => { hits.push(r.request().postData() || ""); r.fulfill({ status: 204, body: "" }); });
     await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));
-    await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|deals\.js|deals\.css|sitesearch\.js|advsearch\.js|hscroll\.js|kofigoal\.js|hit\.js)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : "text/javascript", body: fs.readFileSync(R + f) }); });
+    await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|front\.js|front\.css|deals\.js|deals\.css|sitesearch\.js|advsearch\.js|hscroll\.js|kofigoal\.js|hit\.js)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : "text/javascript", body: fs.readFileSync(R + f) }); });
     const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(url, { waitUntil: "domcontentloaded" });
     return { ctx, p, hits, errs };
@@ -40,7 +40,7 @@ let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n
     ok(what + ": the By stats results show", shown);
     await t.p.waitForFunction(() => { const e = document.querySelector("#sres .ax-sum"); return e && !/Loading/.test(e.textContent); }, null, { timeout: 120000 }).catch(() => {});
     await t.p.waitForTimeout(800);
-    const v = await t.p.evaluate(() => [...document.querySelectorAll("#sres .ax-st.hit")].map((e) => { const m = /^(\d+) MATT/.exec(e.textContent.trim()); return m ? +m[1] : null; }).filter((x) => x != null));
+    const v = await t.p.evaluate(() => [...document.querySelectorAll("#sres .ax-st.hit")].map((e) => { const m = /^MATT (\d+)/.exec(e.textContent.trim()); return m ? +m[1] : null; }).filter((x) => x != null));
     const sum = await t.p.evaluate(() => (document.querySelector("#sres .ax-sum") || {}).textContent || "");
     ok(what + ": every copy shown is in range (" + v.length + " copies)", v.every((x) => x >= lo && x <= hi) && (v.length > 0 || /^0 |no cop|none/i.test(sum)), { v: v.slice(0, 20), sum });
     ok(what + ": the visit is counted with its tag", tagged(t.hits, "leafline"), t.hits);
