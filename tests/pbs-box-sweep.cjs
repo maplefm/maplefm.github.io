@@ -4,7 +4,7 @@
 // Run: LOCAL=1 NODE_PATH=$(npm root -g) node tests/pbs-box-sweep.cjs 0 25
 const pw=require("playwright"),fs=require("fs");const OFF=+process.argv[2]||0,N=+process.argv[3]||9999;
 (async()=>{const b=await pw.chromium.launch();const ctx=await b.newContext({viewport:{width:1440,height:900}});await ctx.route(/api\.maplefm\.gg\/hit/,r=>r.fulfill({status:204,body:""}));
-if(process.env.LOCAL){const R=require("path").join(__dirname,"..")+"/";await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css)/,(r)=>{const u=new URL(r.request().url());const f=u.pathname==="/"?"index.html":u.pathname.slice(1);r.fulfill({status:200,contentType:f.endsWith(".html")?"text/html":f.endsWith(".css")?"text/css":"application/javascript",body:fs.readFileSync(R+f)});});}
+if(process.env.LOCAL){const R=require("path").join(__dirname,"..")+"/";await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|deals\.js|deals\.css)/,(r)=>{const u=new URL(r.request().url());const f=u.pathname==="/"?"index.html":u.pathname.slice(1);r.fulfill({status:200,contentType:f.endsWith(".html")?"text/html":f.endsWith(".css")?"text/css":"application/javascript",body:fs.readFileSync(R+f)});});}
 const p=await ctx.newPage();const errs=[];p.on("pageerror",e=>errs.push(e.message));
 await p.goto("https://maplefm.gg/?equip=old",{waitUntil:"domcontentloaded",timeout:90000});await p.waitForFunction(()=>window.fmD&&fmD().list&&fmD().list.length&&!fmD().preview,null,{timeout:180000});await p.waitForTimeout(3000);
 await p.evaluate(()=>document.body.classList.add("club"));

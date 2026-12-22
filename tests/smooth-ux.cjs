@@ -13,7 +13,7 @@ const fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
   const b = await ENGINE.launch(); const ctx = await b.newContext(PHONE ? Object.assign({}, pw.devices["iPhone 13"]) : { viewport: { width: 1440, height: 900 } });
   await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));   // automated checks stay off classicrank.com's keyless API
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));   // never count a test as a visitor
-  await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|sitesearch\.js|advsearch\.js|kofigoal\.js)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : "text/html", body: fs.readFileSync(R + f) }); });
+  await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|deals\.js|deals\.css|sitesearch\.js|advsearch\.js|kofigoal\.js)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : "text/html", body: fs.readFileSync(R + f) }); });
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   const log = [], ok = (c, m) => log.push((c ? "ok   " : "FAIL ") + m);
   const cdp = ENGINE === pw.chromium ? await ctx.newCDPSession(p) : null;
@@ -27,7 +27,7 @@ const fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
       await p.waitForTimeout(80);
     }
   }
-  const rowsInfo = () => p.evaluate(() => { const t = [...document.querySelectorAll("#rows > tr")]; const it = t.filter((r) => r.dataset.item).map((r) => r.dataset.item); return { n: it.length, uniq: new Set(it).size, moreLast: !t.some((r, i) => r.classList.contains("more-row") && i !== t.length - 1), moreRows: t.filter((r) => r.classList.contains("more-row")).length }; });
+  const rowsInfo = () => p.evaluate(() => { const t = [...document.querySelectorAll("#rows > tr, .rowg > tr")]; const it = t.filter((r) => r.dataset.item).map((r) => r.dataset.item); return { n: it.length, uniq: new Set(it).size, moreLast: !t.some((r, i) => r.classList.contains("more-row") && i !== t.length - 1), moreRows: t.filter((r) => r.classList.contains("more-row")).length }; });
   await p.goto("https://maplefm.gg/"); await p.waitForSelector("#rows tr[data-item]", { timeout: 60000 }); await p.waitForTimeout(4000);
   const r0 = await rowsInfo();
   ok(r0.n > 0 && r0.n <= 80, "board starts with its first rows (" + r0.n + ")");
@@ -36,8 +36,9 @@ const fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
   await swipe(PHONE ? 24 : 30);
   const fr = await p.evaluate(() => { const a = window.__f.slice(1); window.__f = null; return { a, still: window.__still }; });
   await p.waitForTimeout(1200);
+  if (PHONE) { ok((await rowsInfo()).n === r0.n, "on a phone no rows come by themselves"); await p.evaluate(() => document.querySelector(".rowmore").click()); await p.waitForTimeout(1500); }   // where the page scrolls, the button brings them (Dec 22 2026)
   const r1 = await rowsInfo();
-  ok(r1.n > r0.n, "more rows arrive while scrolling (" + r0.n + " → " + r1.n + ")");
+  ok(r1.n > r0.n, "more rows arrive " + (PHONE ? "with the button" : "while scrolling") + " (" + r0.n + " → " + r1.n + ")");
   ok(r1.uniq === r1.n, "no row shows twice (" + r1.uniq + " of " + r1.n + " distinct)");
   ok(r1.moreLast && r1.moreRows <= 1, "one Loading more row at most, and it is last");
   ok(await p.evaluate(() => !document.getElementById("tickbar")), "Big sales strip stays off the header (owner, Nov 28 2026)");
@@ -58,7 +59,7 @@ const fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
   }
   ok(jank <= 0.1, "frames while scrolling (speed plan, Nov 28 2026: at most 10% over 33 ms, was 40%): " + fr.a.length + ", median " + Math.round(s[s.length >> 1]) + " ms, 95th " + Math.round(s[Math.floor(s.length * 0.95)]) + " ms, " + Math.round(jank * 100) + "% over 33 ms");
   // 2
-  const lazy = await p.evaluate(() => [...document.querySelectorAll("#rows .itc img")].filter((i) => i.loading === "lazy").length);
+  const lazy = await p.evaluate(() => [...document.querySelectorAll("#rows .itc img, .rowg .itc img")].filter((i) => i.loading === "lazy").length);
   ok(lazy === 0, "board row icons load with their row (" + lazy + " lazy)");
   // 3: back at the top, the strip slides again
   await p.evaluate(() => window.scrollTo(0, 0)); if (!PHONE) await p.evaluate(() => { const t = document.querySelector("#prices-view .tbox"); if (t) t.scrollTop = 0; });
@@ -67,7 +68,7 @@ const fs = require("fs"), R = require("path").join(__dirname, "..") + "/";
   await swipe(3);
   await p.fill("#q", "gloves"); await p.waitForTimeout(2000);
   const r2 = await rowsInfo();
-  const stray = await p.evaluate(() => [...document.querySelectorAll("#rows > tr[data-item]")].filter((r) => !/glove/i.test(r.dataset.item)).length);
+  const stray = await p.evaluate(() => [...document.querySelectorAll("#rows > tr[data-item], .rowg > tr[data-item]")].filter((r) => !/glove/i.test(r.dataset.item)).length);
   ok(r2.uniq === r2.n && r2.n > 0, "search while rows load: " + r2.n + " rows, none twice");
   log.push((stray ? "note " : "ok   ") + "rows without \"glove\" in the name after searching gloves: " + stray + " (the search also matches other words)");
   await p.fill("#q", ""); await p.waitForTimeout(2000);
