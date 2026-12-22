@@ -119,3 +119,9 @@
 .dl-fw { white-space: nowrap; } .dl-w3 .dl-fw { display: none; } .dl-w3 thead .c-net small, .dl-w3 thead .c-ret small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 
 @media (max-width: 280px) { .dl-w1 .dl-info { flex-basis: 100%; } .dl-seg { flex-wrap: wrap; } }
+/* fingers: 44 px to hit, whatever the control looks like */
+@media (pointer: coarse) {
+  .dls .dl-all, .dls .pin, .dls .dl-x { position: relative; } .dls .dl-all::after, .dls .pin::after { content: ""; position: absolute; inset: -5px 0; } .dls td .pin::after { inset: 0 0 -9px; }   /* downwards only: upwards it took taps meant for the price */
+  .dls .dl-x::after { content: ""; position: absolute; inset: -2px -3px; }
+}
+@media (forced-colors: active) { .dl-st::before { forced-color-adjust: none; } .dl-up .dl-st::before { background: CanvasText; border-color: CanvasText; } .dl-recent .dl-st::before { border-color: CanvasText; } }

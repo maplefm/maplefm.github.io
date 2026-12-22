@@ -193,7 +193,7 @@
     var x = btn("dl-x", "", function (e) { e.stopPropagation(); V.exp = V.exp === r.id ? null : r.id; draw(V); var a = V.tb.querySelector('tr[data-id="' + r.id + '"] .dl-x'); if (a) a.focus({ preventScroll: true }); }); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'; x.setAttribute("aria-label", "How the profit for " + r.name + " is worked out"); x.setAttribute("aria-expanded", V.exp === r.id); tr.appendChild(td("x", x));
     clock(tr, w);
     var open = function (e) { if (e.target.closest && e.target.closest("button, a, .pin, .pinpop")) return; H.open(r); };
-    tr.addEventListener("click", open); tr.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target === tr) open(e); }); if (H.tip && V.exp !== r.id) H.tip(it, r);   // over the item only: on the row it covered the prices and the open details
+    tr.addEventListener("click", open); if (H.tip && V.exp !== r.id) H.tip(it, r);   // over the item only: on the row it covered the prices and the open details
     return tr;
   }
   // the parts of a row that change by the minute

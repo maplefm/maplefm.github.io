@@ -3157,7 +3157,7 @@
       roll: eq ? String(d.roll || "").replace(/\b(\d+) of (\d+) slots used\b/g, function (m, u, z) { return z - u + (z - u === 1 ? " slot left" : " slots left"); }) : "", s: l ? sname(l) : d.s, c: px.c, r: px.r, px: px, l: l };
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "b5600dc6", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "c9bfcfbb", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -4682,6 +4682,7 @@
       put("--cardtop", Math.round(tb + 4 + hs.offsetHeight + 12) + "px");
     } else put("--cardtop", Math.round(hs.getBoundingClientRect().bottom) + "px");
   }
+  var KFROM = null;   // the row a keyboard opened the card from: closing goes back to it
   function closeCard(nav) {
     if (CARD) { if (!nav) cardSay({ close: 1 }); return; }
     if (!cardOpen()) return;
@@ -4689,6 +4690,7 @@
     if ($("q").value !== CARD_Q) { $("q").value = CARD_Q; render(); }
     var keepY = function () { if (!cardOpen() && Math.abs(window.scrollY - CARD_Y) > 1) window.scrollTo(0, CARD_Y); };
     keepY(); requestAnimationFrame(keepY); setTimeout(keepY, 250);   // the board redraws its rows a moment later
+    if (KFROM) { var kf = KFROM.isConnected ? KFROM : [].filter.call(document.querySelectorAll("tbody tr[data-item]"), function (t) { return KFROM.dataset.id ? t.dataset.id === KFROM.dataset.id : t.dataset.item === KFROM.dataset.item && t.offsetHeight; })[0]; if (kf) kf.focus({ preventScroll: true }); KFROM = null; $("side").setAttribute("aria-label", "Item"); }
     state.sel = null; hideHov();
     document.querySelectorAll("tbody tr.sel").forEach(function (r) { r.classList.remove("sel"); });
     if (nav) return;
@@ -6585,7 +6587,9 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") { closeMenus(); hideHov(); }
     if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $("q").focus(); return; }
-    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && e.key === "Enter") pick(tr.dataset.item);
+    var tr = e.target.closest && e.target.closest("tbody tr[data-item]");
+    // Enter on a row opens its item and moves there; on a control inside the row it does only what that control does
+    if (tr && e.key === "Enter" && (e.target === tr || !e.target.closest("button, a, input, select, .pin"))) { KFROM = tr; pick(tr.dataset.item); var sd = $("side"); if (cardOpen()) { sd.tabIndex = -1; sd.setAttribute("aria-label", showName(tr.dataset.item) + ", prices and shops"); sd.focus({ preventScroll: true }); } }
   });
   $("menubtn").addEventListener("click", function () { var m = $("menu"); m.hidden = !m.hidden; this.setAttribute("aria-expanded", String(!m.hidden)); });
   $("fbtn").addEventListener("click", function () {

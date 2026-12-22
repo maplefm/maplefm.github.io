@@ -2174,3 +2174,15 @@ body.sbon .side { margin-bottom: var(--sbh, 52px) !important; }
   .top { justify-content: flex-end; } .top .brand { display: none; }
   .hero.v2 .hsearch .search { left: 8px; right: 98px; } .hero.v2 .hsearch .search > svg { display: none; } .hero.v2 .hsearch .search input { min-width: 0; width: 100%; padding-left: 10px; padding-right: 42px; }
 }
+/* fingers: controls that look smaller than 44 px answer on 44 px. Nothing here can be seen, and nothing sits inside a board row (tests/board-layers.cjs) */
+@media (pointer: coarse) {
+  .sheetback, .ltab, .lsort, .side .sh, .fbtn, .wbtn, .cchip, .eqx, .advbtn, .soldbtn, .side .pin, .fullh, .cfb, .worldsw button, .allitems, .hcov, .scannow { position: relative; }
+  .sheetback::after, .ltab::after, .lsort::after, .side .sh::after, .fbtn::after, .wbtn::after, .cchip::after, .eqx::after, .advbtn::after, .soldbtn::after, .side .pin::after, .fullh::after, .cfb::after, .worldsw button::after, .allitems::after, .hcov::after, .scannow::after { content: ""; position: absolute; inset: -5px 0; }
+  .cchip::after, .eqx::after, .soldbtn::after, .advbtn::after { inset: -3px -1px; } .fbtn::after { inset: -5px -4px; } .side .sh::after { inset: -9px -4px; } .fullh::after, .cfb::after { inset: -9px 0; } .worldsw button::after { inset: -1px 0; } .allitems::after, .hcov::after, .scannow::after { inset: -13px 0; } .side .pin::after { inset: -4px 0; }
+}
+#side:focus { outline: none; }
+/* a reader's own high contrast colours: keep what only a fill or a tint said */
+@media (forced-colors: active) {
+  [aria-selected="true"], [aria-pressed="true"]:not(.star), .nb [aria-current], .nb .on { outline: 3px solid Highlight; outline-offset: -3px; }
+  .pinic { forced-color-adjust: none; background: CanvasText; }
+}

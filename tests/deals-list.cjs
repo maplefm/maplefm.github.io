@@ -133,6 +133,24 @@ async function many(b, s) {
   await p.evaluate(() => { const V = FMDEALS._.views.mega, L = V.rows.slice(), g = V.shown.on[3].r.id, h = V.shown.on[5].r.id; FMDEALS.render("mega", V.host, L.filter((r) => r.id !== g).map((r) => (r.id === h ? Object.assign({}, r, { p: r.p * .5 }) : r)), { msg: V.msg }); }); await p.waitForTimeout(150); v = await S(); const now = await p.evaluate(() => { const V = FMDEALS._.views.mega, w = V.shown.on; return [...document.querySelectorAll("#mega-rows tr[data-item]")].every((e, i) => e.querySelector(".c-net").innerText.replace(/[^\d.KMB]/g, "").startsWith(FMDEALS._.M(w[i].net).replace(/[^\d.KMB]/g, "").slice(0, 2))); }); ok(s, "after a change every row shows its own deal", v.right && now, [v, now]);
   await p.evaluate(() => scrollTo(0, 0)); await p.locator(s === "desk" ? '#mega-list thead button[data-k="off"]' : '#mega-list .dl-seg button[data-k="off"]').click(); await p.waitForTimeout(200); v = await S(); ok(s, "a new order starts from the top part again", v.n < 200 && v.right, v); ok(s, "no script errors with a full day", !p.errs.length, p.errs[0]); await c.close();
 }
+// without a mouse: Tab reaches the list with a ring on every stop, Enter opens the item and moves there, Escape comes back to
+// the same row; a control in a row does only its own job; high contrast colours keep every "this one is on" sign
+async function keys(b, s) {
+  const p = await open(b, s); await p.evaluate(() => document.getElementById("tab-mega").focus()); await p.keyboard.press("Enter"); await p.waitForSelector("#mega-rows tr[data-item]", { timeout: 10000 });
+  const at = () => p.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(), c = getComputedStyle(e); return { id: e.dataset.id || "", item: e.dataset.item || "", side: !!e.closest("#side"), name: (e.getAttribute("aria-label") || e.innerText || "").trim().slice(0, 40), ring: (c.outlineStyle !== "none" && parseFloat(c.outlineWidth) >= 2) || c.boxShadow !== "none", seen: r.bottom > 0 && r.top < innerHeight, hash: decodeURIComponent(location.hash) }; });
+  const bare = [], out = []; let v, row = null; for (let i = 0; i < 40 && !row; i++) { await p.keyboard.press("Tab"); v = await at(); if (!v.ring) bare.push(v.name); if (!v.seen) out.push(v.name); if (v.id) row = v; }
+  ok(s, "Tab reaches the first deal, and every stop on the way is on the screen with a ring", !!row && !bare.length && !out.length, { row, bare, out });
+  if (!row) { await p.context().close(); return; }
+  await p.keyboard.press("Enter"); await p.waitForTimeout(700); v = await at(); ok(s, "Enter opens that item and moves to it", v.side && v.hash === "#item=" + row.item && v.name.indexOf(row.item) === 0, v);
+  await p.keyboard.press("Escape"); await p.waitForTimeout(700); v = await at(); ok(s, "Escape comes back to the same deal", v.id === row.id && v.seen && !/item=/.test(v.hash), v);
+  await p.evaluate((id) => document.querySelector('#mega-rows tr[data-id="' + CSS.escape(id) + '"] .dl-x').focus(), row.id); await p.keyboard.press("Enter"); await p.waitForTimeout(400); v = await p.evaluate(() => [document.activeElement.className, document.activeElement.getAttribute("aria-expanded"), location.hash]); ok(s, "Enter on the profit button opens the working only, not the item", v[0] === "dl-x" && v[1] === "true" && !/item=/.test(v[2]), v);
+  if (ENG === "chromium") {   // the only engine that can pretend high contrast
+    await p.emulateMedia({ forcedColors: "active" }); await p.waitForTimeout(300);
+    v = await p.evaluate(() => { const o = (q) => [].filter.call(document.querySelectorAll(q), (e) => e.offsetHeight).map((e) => [(e.getAttribute("aria-label") || e.innerText).trim().slice(0, 20), getComputedStyle(e).outlineStyle]), on = o('[role="tab"][aria-selected="true"], .worldsw [aria-pressed="true"]'), d = document.querySelector(".dl-up .dl-st"), k = document.querySelector("#mega-rows .pinic"); return { on, dot: d && getComputedStyle(d, "::before").backgroundColor, page: getComputedStyle(document.body).backgroundColor, pin: k && getComputedStyle(k).backgroundColor }; });
+    ok(s, "in high contrast the open tab, the world, the seen dot and the map pin still show", v.on.length >= 2 && v.on.every((x) => x[1] !== "none") && v.dot !== v.page && v.pin !== v.page && v.dot, v);
+  }
+  ok(s, "no script error with the keyboard", !p.errs.length, p.errs); await p.context().close();
+}
 // what the list says while it loads, when it fails, when it is empty and when a refresh fails
 async function states(b, s) {
   const p = await open(b, s), c = p.context(); let mode = "wait", real = null, asked = 0; const cors = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };
@@ -147,7 +165,7 @@ async function states(b, s) {
   await c.close();
 }
 (async () => {
-  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, honest, visitor, early, states, many].map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
+  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, honest, visitor, early, states, many].concat(s === "desk" ? [keys] : []).map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
   // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /deals-list/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
