@@ -37,6 +37,9 @@ ledger has processed every pass up to the window's end plus a grace period AND e
 world's ledger (indexed with sold sightings, files on disk); until then it is pending. If the ledger is
 still behind max_wait_days after the window closed, the file is scored as "missing" with the reason, counted and
 flagged, never silently dropped and never counted as unsold.
+Duplicate sightings: the ledger merges every sighting of one listing (re-reads, several scanners, late passes, both
+sides of midnight) into one sale. One known limit of count "best" (thread 07's rule): a sold marker seen again more
+than 24 hours later with no sighting between becomes a second event ("gap>24h"); count "min" would leave it out.
 
 Measures (thread 07, 09-RESALE-ASSUMPTION.md), per item-day and method with a resale price R:
   hit24, hit72   a sale at or above R within 24 / 72 hours (no sale = 0)

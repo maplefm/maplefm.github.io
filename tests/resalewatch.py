@@ -358,6 +358,17 @@ ok(stars["R"]["safe-withhold"] is None and stars["R"]["safe"] == 285000.0,
    "no competing ask and under 3 recent sellers: safe-withhold withholds (no number); safe skips the missing terms")
 zd = RD.find_deals("Zenith", DAY1, SROWS, vault.world("Zenith", [DAY0, DAY1]), DC)
 ok([x["a"] for x in zd] == [200] and dp["a"] == 600, "each world's deals come from its own listings only")
+# duplicate observations (thread 02, Dec 22): one sold copy seen by two scanners, re-read, flagged "_ok" on one pass only
+def xrow(src, t, x, so=1):
+    return {"h": "x", "src": src, "arr": t, "r": {"s": "dupseller", "i": "Synth Gloves", "p": 9000, "t": t, "q": 1, "so": so, "x": x}}
+DUPS = [xrow("p", t1 + H, {"att": 5}, so=0), xrow("p", t1 + 2 * H, {"att": 5, "_ok": 1}), xrow("q", t1 + 2 * H + 60, {"att": 5}),
+        xrow("p", t1 + 2 * H + 300, {"att": 5, "_ok": 1})]
+DL1 = RD.day_listings(DAY1, DUPS, CATS, KEY)["Windia"]
+DS = RD.sales_of(RD.merge([(DAY1, DL1), (RD._nx(DAY1, 1), RD.day_listings(RD._nx(DAY1, 1), [xrow("q", t1 + 30 * H, {"att": 5})], CATS, KEY)["Windia"])]))
+ok(len(DL1) == 1 and [x_["t"] for x_ in DS.get("synth gloves", [])] == [t1 + 2 * H],
+   "one sold copy seen by two scanners, re-read, the next day and with or without a reading flag: one listing, one sale, at its first sold sighting")
+DL2 = RD.day_listings(DAY1, [xrow("p", t1 + 2 * H, {"att": 5}), xrow("p", t1 + 2 * H, {"att": 6})], CATS, KEY)["Windia"]
+ok(len(DL2) == 2, "copies with different stats stay separate listings")
 sales = [{"t": t1 + 10 * H, "u": 900, "s": "o1"}, {"t": t1 + 20 * H, "u": 700, "s": "o2"}, {"t": t1 + 30 * H, "u": 1000, "s": "o3"},
          {"t": t1 + 99 * H, "u": 5, "s": "o4"}, {"t": t1 + 11 * H, "u": 1, "s": dp["s"]}]
 o = RD.score_deal(dp, sales, DC)

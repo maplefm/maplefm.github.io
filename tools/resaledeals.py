@@ -82,7 +82,10 @@ def day_listings(day, recs, cats, key):
         qn = r.get("q") or 1
         sh = hmac.new(key, s.strip().lower().encode(), hashlib.sha256).hexdigest()[:16]
         x = r.get("x")
-        ident = json.dumps([sh, i, p, qn, {a: b for a, b in sorted(x.items())} if isinstance(x, dict) else None], sort_keys=True)
+        # stats only: "_" keys are reading flags ("_ok" and the like), which one copy can carry on one pass and not the
+        # next. Keyed by them, one sold copy became two listings and two sales (thread 02, Dec 22). The ledger drops them too.
+        st = {a: b for a, b in sorted(x.items()) if not str(a).startswith("_")} if isinstance(x, dict) else None
+        ident = json.dumps([sh, i, p, qn, st or None], sort_keys=True)
         u = float(p) if cats.get(i.lower()) == "Stars" else p / qn
         L = out.setdefault(w, {})
         e = L.get(ident)
