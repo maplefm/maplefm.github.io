@@ -15,6 +15,7 @@ permissions:
 env:
   DISCORD_HOOKS: ${{ secrets.DISCORD_HOOKS }}
   DISCORD_HOOK_DEALS: ${{ secrets.DISCORD_HOOK_DEALS }}
+  DISCORD_HOOK_DIGEST: ${{ secrets.DISCORD_HOOK_DIGEST }}
   INBOX_KEY: ${{ secrets.INBOX_KEY }}
   INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
   ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
@@ -80,6 +81,13 @@ jobs:
             DISCORD_WORLD=Zenith DISCORD_OUTBOX=data/discord_zenith_out.json python3 $T/discord.py deals data data/summary-zenith.json data/discord_deals_zenith.json || true
             [ -f $T/zflush.py ] && python3 $T/zflush.py data/discord_zenith_out.json || true   # Zenith Mega Deals at once, not on the Worker's 5-minute tick
             if [ $(( n % 15 )) -eq 0 ]; then python3 $T/discord.py ranks data/ranks.json data/discord_ranks.json || true; fi
+            # the grouped deals post every 3 hours and the weekly card on Sunday at 6 PM Eastern. Each does nothing until
+            # data/messages.json on main switches it on, and stops at the next pass when it is switched off.
+            [ -f $T/dealdigest.py ] && {
+              python3 $T/dealdigest.py data data/summary.json data/discord_digest.json || true
+              DISCORD_WORLD=Zenith DISCORD_OUTBOX=data/discord_zenith_out.json python3 $T/dealdigest.py data data/summary-zenith.json data/discord_digest_zenith.json || true
+              git -C "$PUB" show origin/live:data/report.json > /tmp/weekreport.json 2>/dev/null && WEEKLY_SENDER=pump python3 $T/discord.py weekly /tmp/weekreport.json data/ranks.json data/discord_weekly.json || true
+            }
             # contributor credits for the Earn board, from the rules in tools/credits.py and the rate in data/pay.json
             if [ $(( n % 15 )) -eq 0 ]; then curl -sS -m 20 https://api.maplefm.gg/public/kofi-income -o /tmp/kofi.json || echo '{}' > /tmp/kofi.json; EARNERS_JSON=/tmp/earners.json python3 -I $T/credits.py data data/credits.json /tmp/main/data/pay.json /tmp/main/data/itemdb.json /tmp/links.json data/credits_ledger.json /tmp/kofi.json || true; fi
             # the board's item list: the public copy is the one the item build keeps current

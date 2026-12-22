@@ -1,0 +1,10 @@
+{
+  "about": "Which of the new Discord messages are on. All off until the owner says yes to each. The pump, the jobs and the server read this file from main, so turning one off again needs no deploy.",
+  "deal_digest": false,
+  "morning_report": false,
+  "plain_alerts": false,
+  "weekly_card": false,
+  "kofi_truth": false,
+  "kofi_names": false,
+  "fewer_repeats": false
+}

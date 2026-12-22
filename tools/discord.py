@@ -20,6 +20,10 @@ With the secret missing every job exits quietly, so the data workflows never fai
 STATE.json is kept on the live branch so nothing is posted twice.
 """
 import sys, os, json, math, glob, datetime, subprocess, urllib.request, time, re, hashlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try: import messages                  # which of the new messages are on (data/messages.json)
+except ImportError:                   # the maintenance job runs a copy of this file alone: today's messages, nothing new
+    class messages: on = staticmethod(lambda *a: False)
 
 try:
     from zoneinfo import ZoneInfo
@@ -697,6 +701,8 @@ def job_report(report_path, state_path, pdf_path=""):
     cats = [c for c in (rep.get("categories") or []) if c.get("value")]
     if cats:
         fields.append({"name": "Categories", "value": " · ".join(f'{c["name"]} {pct(c.get("chg") or 0)}' for c in cats)[:1000], "inline": False})
+    thanks = kofi_names() if messages.on("kofi_names") and st.get("thanks_month") != day[:7] else []
+    if thanks: fields.append({"name": "Thank you to our Ko-fi supporters", "value": ", ".join(thanks)[:1000], "inline": False})
     emb = {"title": f"Market close · {day}", "color": GREEN if up else RED, "fields": fields,
            **({"thumbnail": {"url": big_icon}} if big_icon else {}),
            "url": f"{SITE}/report.html?ref={ref('close')}", "footer": {"text": "Full report at maplefm.gg/report.html"}}
@@ -709,10 +715,20 @@ def job_report(report_path, state_path, pdf_path=""):
     sent = post_files("market_close", [(f"club-fm-market-close-{day}.pdf", pdf)], [emb]) if pdf else False
     if sent or post("market_close", embeds=[emb]):
         st["report_day"] = day
+        if thanks: st["thanks_month"] = day[:7]
         save(state_path, st)
+
+def kofi_names():
+    """The Tiger tier and up get their name in the nightly market close once a month (their tier's list on Ko-fi). The same
+    public list the supporters wall shows. If it can't be read, the next night tries again."""
+    try:
+        l = json.load(urllib.request.urlopen(urllib.request.Request(f"{WORKER}/public/supporters", headers={"User-Agent": "clubfm"}), timeout=20))
+        return [n for n in (plain(x.get("ign") or x.get("name"), 24) for x in l if x.get("tier") in ("Tiger", "FangBlade", "Beta Tester")) if n != "?"]
+    except Exception: return []
 
 # ---------------------------------------------------------------- coverage
 def job_coverage(data_dir, state_path):
+    if messages.on("fewer_repeats"): return            # the coverage map already says it
     st = load(state_path, {})
     # the day being closed, the same rule as the market report: a run before noon closes the day before
     nowet = datetime.datetime.now(ET)
@@ -1353,7 +1369,15 @@ def job_weekly(report_path, ranks_path, state_path):
     sale, the scanners who caught the most this week, new supporters. Posts to the digest hook, else site-updates."""
     st = load(state_path, {})
     rep, ranks = load(report_path, {}), load(ranks_path, {})
-    today = datetime.datetime.now(ET).date()
+    now = datetime.datetime.now(ET); today = now.date()
+    if messages.on("weekly_card"):
+        # Sunday 6 PM Eastern, from the pump alone (owner, Dec 22 2026: a consistent time). GitHub's own schedule ran it
+        # anywhere from Sunday evening to Monday 5 AM, and its state was never saved. Late only if the pump was down.
+        if os.environ.get("WEEKLY_SENDER") != "pump": return
+        today -= datetime.timedelta(days=(today.weekday() + 1) % 7)            # the Sunday this card is for
+        start = datetime.datetime.combine(today, datetime.time(18), ET)
+        if not start <= now < start + datetime.timedelta(hours=18): return
+    elif os.environ.get("WEEKLY_SENDER") == "pump": return
     wk = today.isoformat()
     if st.get("weekly") == wk or not rep.get("market"): return
     def week_chg(series):
@@ -1401,7 +1425,13 @@ def job_weekly(report_path, ranks_path, state_path):
            "footer": {"text": "Full report at maplefm.gg/report.html · ranks at maplefm.gg"}}
     ic = icon_url(big["item"]) if big else None
     if ic: emb["thumbnail"] = {"url": ic}
-    if post("digest" if hooks().get("digest") else "site", embeds=[emb]):
+    where = "digest" if hooks().get("digest") else "site"
+    if messages.on("weekly_card"):
+        if not messages.once("weekly " + wk): return
+        LAST.clear()
+        if not post(where, embeds=[emb], once=True) and LAST.get("status") != "uncertain": messages.undo("weekly " + wk); return
+        st["weekly"] = wk; save(state_path, st)
+    elif post(where, embeds=[emb]):
         st["weekly"] = wk; save(state_path, st)
 
 def job_note(title, text, image=""):
@@ -1515,6 +1545,8 @@ def job_covmap(data_dir, state_path):
     st = load(state_path, {})
     now = time.time()
     if now - (st.get("covmap_at") or 0) < 100 * 60: return
+    # once a day, at noon or later, when there is a day to show (it was about nine times a day)
+    if messages.on("fewer_repeats") and (datetime.datetime.now(ET).hour < 12 or et_day(st.get("covmap_at") or 0) == et_day(now)): return
     today_s = datetime.datetime.now(ET).date().isoformat()
     last, by = {}, {}
     for who, d in scan_docs(data_dir):
