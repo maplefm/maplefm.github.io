@@ -193,7 +193,7 @@ jobs:
       - name: Mega Deals post as forum threads (pump and Worker), and still post to a text channel
         run: python3 tests/forumpost.py && node tests/forum-worker.mjs
       - name: Zenith posts go to #zenith-market through the outbox, never a Windia channel
-        run: python3 tests/zenith-discord.py && python3 tests/ranks-guest.py && node tests/zenith-worker.mjs && node tests/dealfeed-worker.mjs && node tests/worlds-discord.mjs && node tests/market-worlds.mjs
+        run: python3 tests/zenith-discord.py && python3 tests/ranks-guest.py && node tests/zenith-worker.mjs && node tests/dealfeed-worker.mjs && node tests/worlds-discord.mjs && node tests/market-worlds.mjs && node tests/market-private.mjs
       - name: Surprise sales DM people who star the item, in their own world; record sales saved for the item page
         run: node tests/surprise-dms.mjs && python3 tests/bigsales.py
       - name: GET /buyer/focus returns the item list as the site names items
@@ -314,6 +314,7 @@ jobs:
           node tests/worlds-switch.cjs chromium phone
           node tests/world-prefetch.cjs
           node tests/market-worlds-ux.cjs chromium
+          node tests/market-private-ux.cjs chromium
           node tests/item-world-ux.cjs chromium
       # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
       # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working

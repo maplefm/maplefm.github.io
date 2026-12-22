@@ -65,6 +65,18 @@ async function shotGet(env, id) {
   return new Response(r.value, { headers: { "Content-Type": (r.metadata && r.metadata.type) || "image/png", "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff" } });
 }
 
+// the seller's Discord picture under the listing's own address: Discord's address for it names the account
+const FACE = /^https:\/\/cdn\.discordapp\.com\/avatars\/\d+\/\w+\.(png|jpe?g|webp|gif)(\?size=\d+)?$/;
+async function faceGet(env, id) {
+  const l = await one(env, "SELECT seller_avatar FROM market_listings WHERE id = ? AND status != 'deleted'", id), none = () => new Response("not found", { status: 404, headers: { "Cache-Control": "public, max-age=300" } });
+  if (!l || !FACE.test(l.seller_avatar || "")) return none();
+  const r = await fetch(l.seller_avatar, { redirect: "manual", signal: AbortSignal.timeout(4000), cf: { cacheTtl: 86400, cacheEverything: true } }).catch(() => null);
+  const type = r && r.ok && (/^image\/(png|jpeg|webp|gif)/.exec(r.headers.get("Content-Type") || "") || [])[0];
+  const b = type && await r.arrayBuffer().catch(() => null);
+  if (!b || !b.byteLength || b.byteLength > SHOT_MAX) return none();
+  return new Response(b, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff" } });
+}
+
 // "15m", "2.5 mil", "800k", "1b", "15,000,000"
 export function parseMesos(s) {
   s = String(s == null ? "" : s).trim().toLowerCase().replace(/\s+/g, "");
@@ -120,10 +132,11 @@ async function trades(env) {
   return m;
 }
 const SEEN_FOR = 3 * DAY;
-// what anyone may see of a listing
+// what anyone may see of a listing. Never the seller's Discord ID, nor their picture's Discord address, which has the ID in it
+// (Dec 22 2026): the picture is handed on from /market/<id>/face
 function pub(l, T) {
   return { id: l.id, item: l.item, qty: l.qty, price: l.price, stats: l.stats || "", note: l.note || "", ign: l.ign || "",
-    seller: { id: l.seller_id, name: l.seller_name || "", avatar: l.seller_avatar || "", trades: (T && T[l.seller_id]) || 0 },
+    seller: { name: l.seller_name || "", avatar: FACE.test(l.seller_avatar || "") ? API_URL + "/market/" + l.id + "/face" : "", trades: (T && T[l.seller_id]) || 0 },
     seen: l.seen_at && now() - l.seen_at < SEEN_FOR ? { at: l.seen_at, price: l.seen_price || 0 } : null, created: l.created, updated: l.updated, expires: l.expires,
     status: l.status, source: l.source, thread: l.thread_id ? "https://discord.com/channels/" + GUILD + "/" + l.thread_id : "", url: listingUrl(l.id),
     detail: l.detail || "", shot: shotUrl(l), world: worldOf(l) };
@@ -139,6 +152,7 @@ export async function marketRoute(req, env, url, p, ctx) {
   if (req.method === "GET" && !id) return marketList(req, env, url, ctx);
   if (req.method === "GET" && id && !act) return marketOne(req, env, id, ctx);
   if (req.method === "GET" && id && act === "shot") return shotGet(env, id);
+  if (req.method === "GET" && id && act === "face") return faceGet(env, id);
   if (req.method !== "POST") return j({ error: "not found" }, 404);
   const me = await ctx.whoami(req, env);
   if (!me) return j({ error: "Sign in with Discord first." }, 401);
@@ -206,6 +220,7 @@ async function marketOne(req, env, id, ctx) {
   } else if (me) {
     out.myOffers = (await all(env, "SELECT * FROM market_offers WHERE listing_id = ? AND buyer_id = ? ORDER BY created DESC", id, me.id)).map(offPub);
     out.iAmBuyer = l.buyer_id === me.id;
+    if (out.iAmBuyer && (l.status === "pending" || l.status === "sold")) out.seller.id = l.seller_id;   // the two people in a deal can message each other
     out.reported = !!(await one(env, "SELECT id FROM market_reports WHERE listing_id = ? AND reporter_id = ?", id, String(me.id)));
   }
   // a sale waits on the buyer saying they got it: 0 waiting, 1 confirmed, -1 the buyer says no
