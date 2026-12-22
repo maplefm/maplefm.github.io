@@ -9,13 +9,13 @@ def ok(n, c, x=""):
     global fails
     print(("ok   " if c else "FAIL ") + n + ("" if c else " | " + str(x)[:400])); fails += 0 if c else 1
 NOW = int(time.time()); W = {"Windia": "", "Zenith": "_zenith"}
-def day(posted=60, keep=lambda k: True, sent=lambda k: True, quiet=200, full=NOW - 3 * 86400, scans=2500, fresh=0):
+def day(posted=60, keep=lambda k: True, sent=lambda k: True, quiet=200, full=NOW - 3 * 86400, scans=2500, fresh=0, wait=60):
     """a day's records for both worlds; keep/sent pick the entries the site's list has and Discord confirmed"""
     d = tempfile.mkdtemp()
     for sfx in W.values():
         ts = [NOW - 3600 - k * 1300 for k in range(posted)] + [NOW - 600] * fresh
         json.dump({"deals_full": full, "deals_last": {"seller%d|made up item" % k: [t, 1000 + k] for k, t in enumerate(ts)}}, open(d + "/discord_deals%s.json" % sfx, "w"))
-        feed = [dict({"t": t, "key": "seller%d|made up item|%d" % (k, 1000 + k), "item": "Made Up Item"}, **({"sent": t + 2} if sent(k) else {})) for k, t in enumerate(ts) if keep(k) and k < posted]
+        feed = [dict({"t": t, "key": "seller%d|made up item|%d" % (k, 1000 + k), "item": "Made Up Item", "scan": t + 2 - wait}, **({"sent": t + 2} if sent(k) else {})) for k, t in enumerate(ts) if keep(k) and k < posted]
         json.dump(feed + [{"t": NOW - k * 400, "key": "q%d|x|1" % k, "item": "X", "ping": False, "sent": NOW - k * 400} for k in range(quiet)], open(d + "/discord_dealfeed%s.json" % sfx, "w"))
         json.dump([{"src": "watcher-shop", "rows": [{"t": NOW - k * 30} for k in range(scans)]}], open(d + "/inbox%s.json" % sfx.replace("_", "-"), "w"))
     return d
@@ -27,6 +27,8 @@ ok("a few odd ones are not an alarm", not flags(day(keep=lambda k: k % 15 != 0))
 f = flags(day(sent=lambda k: k % 3 != 0)); ok("posts Discord never confirmed are noticed", len(f) == 2 and all("never confirmed 20 of 60" in x for x in f), f)
 f = flags(day(posted=0)); ok("scans all day and not one deal: noticed", len(f) == 2 and all("no Mega Deal posted" in x for x in f), f)
 ok("a quiet world is not", not flags(day(posted=0, scans=100)))
+r = dealcheck.run(day(wait=400), NOW); ok("posts that come late are noticed, with how late", len(r["flags"]) == 2 and all("over 6.7 minutes" in x for x in r["flags"]) and r["worlds"]["Zenith"]["wait"]["half"] == 6.7, r)
+ok("posts within minutes are not", not flags(day(wait=170)))
 r = dealcheck.run(day(fresh=20), NOW); ok("deals from the last 45 minutes are never counted (some are still the members' own)", not r["flags"] and r["worlds"]["Windia"]["posted"] == 60, r)
 ok("the day this starts, older posts aren't held against it", not flags(day(keep=lambda k: k < 25, full=NOW - 3600 - 24 * 1300)))
 d = day(); os.remove(d + "/discord_dealfeed_zenith.json"); f = flags(d); ok("a list that is gone altogether is noticed", len(f) == 1 and f[0].startswith("Zenith: 60 of 60"), f)
@@ -58,7 +60,7 @@ for k in range(26):
 src = open(ROOT + "/tools/discord.py", encoding="utf-8").read()
 for world in ("", "Zenith"):
     n = world or "Windia"; r = job(world, src); w = r["worlds"].get(n) or {}
-    ok(f"{n}: the real job's own records agree over a day of 1,000 deals", w.get("posted", 0) >= 10 and w["posted"] == w["listed"] and not r["flags"], r)
+    ok(f"{n}: the real job's own records agree over a day of 1,000 deals", w.get("posted", 0) >= 10 and w["posted"] == w["listed"] and w["wait"]["n"] == w["posted"] and not r["flags"], r)
     r = job(world, src, True); ok(f"{n}: the list not saved by the quick checks: noticed", any("missing from the site's list" in x for x in r["flags"]), r)
     bad = src.replace("<= FEED_KEEP][-FEED_MAX:]", "<= FEED_KEEP][-400:]"); r = job(world, bad); ok(f"{n}: the list cut to 400 again: noticed", bad != src and any("missing from the site's list" in x for x in r["flags"]), r)
 

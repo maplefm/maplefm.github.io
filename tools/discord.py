@@ -1400,6 +1400,7 @@ def job_deals(data_dir, summary_path, state_path):
         if e is None:
             e = {"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who}
             feed.append(e)
+        e["scan"] = int(r.get("t") or now)      # when a scanner read it: "sent" less this is the members' wait (tools/dealcheck.py)
         if how == "delivered": e["sent"] = int(time.time())
         elif how == "queued": e["oid"] = LAST.get("id")
         if how == "failed":
