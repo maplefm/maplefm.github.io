@@ -201,7 +201,7 @@ jobs:
       - name: Mega Deals tab feed is for holders only
         run: node tests/mega-feed-worker.mjs
       - name: "Saves that overlap keep each other: account details, scanner links, stat alerts, quest marks, the hourly role job"
-        run: ONLY=quests,alerts,alertindex,lock,turns,rolesync,link,market,claim node --experimental-sqlite tests/saved-data-worker.mjs
+        run: ONLY=quests,alerts,alertindex,lock,turns,rolesync,link,market,claim,savedcheck node --experimental-sqlite tests/saved-data-worker.mjs
       - name: "The quest log and training build are still there afterwards (two devices, two tabs, failed saves, a shared computer)"
         env:
           FIXTURE: market-a

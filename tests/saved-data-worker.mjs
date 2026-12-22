@@ -95,6 +95,22 @@ await run("claim", async () => {
   const r = await Promise.all([1, 2].map(() => rig.call("/earn/claim", "member", J({ week: "2026-12-18" })))), row = DB.prepare("SELECT status, mesos FROM claims").all();
   ok("claim", "pay claimed twice at once: one claim, one amount", row.length === 1 && row[0].status === "claimed" && row[0].mesos === 1000 && r.every((x) => x.ok), { answered: r.map((x) => x.status), row });
 });
+// the owner's count of affected saves: right numbers, nothing personal in the answer, nothing written, owner only
+await run("savedcheck", async () => {
+  const rig = await newRig({}), KV = rig.KV, put = (k, v) => KV.put(k, typeof v === "string" ? v : JSON.stringify(v)), tr = (n) => ({ settings: { "fm-trades": JSON.stringify([...Array(n)].map((_, i) => ({ id: "mc" + i.toString(36).padStart(10, "0"), i: "Steely Throwing Knives", side: "buy", q: 1, p: 13000000, t: 1797000000000 + i }))) }, updated: 1 });
+  await put("settings:" + IDS.member, tr(465)); await put("settings:" + IDS.club, tr(3)); await put("settings:" + IDS.kofi, { settings: {}, updated: 1 });
+  await put("acct:" + IDS.member, { id: IDS.member, name: "SecretName", paypal: "secret@example.com", watchers: [{ hid: "aaaaaaaaaaaaaaaa", at: 1 }], chars: [{ ign: "SynthOne", world: "Windia" }] });
+  await put("watcher:aaaaaaaaaaaaaaaa", IDS.member); await put("watcher:bbbbbbbbbbbbbbbb", IDS.member); await put("char:Windia:synthone", IDS.member); await put("char:Zenith:synthtwo", IDS.member); await put("twitch:synthtv", IDS.member);
+  await put("alerts:" + IDS.kofi, [{ id: "a1", item: "Work Gloves", on: true }, { id: "a2", item: "Steel Slain", on: true }]); await put("alerts:index", { "work gloves": [IDS.kofi] });
+  const before = JSON.stringify([...KV.m]), ask = async (p, who) => { const r = await rig.call("/admin/saved-check?part=" + p, who || "admin"); return [r.status, await r.json()]; };
+  const [, s] = await ask("settings"), [, a] = await ask("accounts"), [, l] = await ask("alerts"), all = JSON.stringify([s, a, l]);
+  ok("savedcheck", "sizes and trades are counted", s.accountsWithSavedSettings === 3 && s.characters["54,000 to 59,999 (at the old limit)"] === 1 && s.trades["100 to 499"] === 1 && s.trades["1 to 99"] === 1 && s.trades.none === 1, s);
+  ok("savedcheck", "links missing from an account are counted", a.scanners.kept === 2 && a.scanners.missingFromTheAccount === 1 && a.characters.missingFromTheAccount === 1 && a.twitch.missingFromTheAccount === 1, a);
+  ok("savedcheck", "alerts that never send are counted", l.alertsSwitchedOn === 2 && l.neverSent === 1 && l.accountsAffected === 1, l);
+  ok("savedcheck", "no name, id, item, address or character in the answer", !/Secret|secret|Synth|synth|Work Gloves|Steel|aaaaaaaa|9000000000/.test(all), all);
+  ok("savedcheck", "nothing was written", JSON.stringify([...KV.m]) === before, "storage changed"); const no = await Promise.all(["visitor", "member", "club"].map((w) => ask("accounts", w)));
+  ok("savedcheck", "owner only", no.every((x) => x[0] === 403 && Object.keys(x[1]).join() === "error"), no.map((x) => x[0]));
+});
 // settings: an empty or damaged body must not wipe what is there
 await run("emptybody", async () => {
   const rig = await newRig({}), set = { "fm-trades": JSON.stringify([{ id: "a1", i: "Work Gloves", side: "buy", q: 1, p: 5, t: 1 }]) }; await rig.call("/me/settings", "member", J({ settings: set }));

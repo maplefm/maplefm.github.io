@@ -173,7 +173,7 @@ const CASES = {
     const p = await open(cs[0]); await trade(p, A);
     const filled = await p.evaluate(() => { let s = "x".repeat(1 << 20), k = 0; for (; s.length;) { try { localStorage.setItem("zz" + k++, s); } catch (e) { s = s.slice(0, s.length >> 1); } } return k; });
     await trade(p, B); const shown = await p.evaluate(() => document.getElementById("trade-rows").children.length), text = await p.evaluate(() => document.body.innerText); const k = await kept(p, "fm-trades");
-    ok("full", "browser store full: a trade that wasn't kept isn't shown as logged without a warning", k.length === shown || /couldn.t (be )?save|not saved|storage is full/i.test(text), { shown, kept: k.length, filled });
+    ok("full", "browser store full: a trade that wasn't kept isn't shown as logged without a warning", k.length === shown || /couldn.t (be )?save|not saved|storage is full|no room to save this/i.test(text), { shown, kept: k.length, filled });
   },
 };
 async function twoDevices(id, key, add) {

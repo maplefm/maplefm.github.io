@@ -23,6 +23,7 @@ import { cleanAlert, runAlerts, reindex, reindexAll, ALERT_MAX } from "./alerts.
 import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
 import { shownName } from "./names.js";
 import { inTurn, saveAcct } from "./keep.js";
+import { savedCheck } from "./savedcheck.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
 import { marketRoute, marketSync, marketCheck, marketShare, marketStats, setRows, snapShops, shopGet, marketCommand, coinE, kindId, channelByName, chPost } from "./market.js";
@@ -180,6 +181,7 @@ async function route(req, env, url) {
   if (p === "/admin/feed" || p === "/admin/feed/quiet") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return adminFeed(req, env, url); }
   if (p === "/admin/hub" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(ADMIN_HUB, 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin" && req.method === "GET") return admin(req, env);
+  if (p === "/admin/saved-check" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await savedCheck(env, url.searchParams.get("part") || ""), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/note" && req.method === "POST") return adminNote(req, env);
   if (p === "/admin/markcheck" && req.method === "POST") return markCheck(req, env);
   if (p === "/admin/channels" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await channelAccess(env), 200, { "Cache-Control": "no-store" }); }
