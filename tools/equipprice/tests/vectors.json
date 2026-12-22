@@ -4047,6 +4047,374 @@
    }
   },
   {
+   "name": "M8-2: two sellers x four sales cannot set the price",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 10000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 10100000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "b",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 10200000,
+     "q": 1,
+     "so": true,
+     "t": 1799982000,
+     "fs": 1799978400,
+     "s": "c",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 30000000,
+     "q": 1,
+     "so": true,
+     "t": 1799998800,
+     "fs": 1799995200,
+     "s": "x",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 30000000,
+     "q": 1,
+     "so": true,
+     "t": 1799998200,
+     "fs": 1799994600,
+     "s": "x",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 30000000,
+     "q": 1,
+     "so": true,
+     "t": 1799997600,
+     "fs": 1799994000,
+     "s": "x",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 30000000,
+     "q": 1,
+     "so": true,
+     "t": 1799997000,
+     "fs": 1799993400,
+     "s": "x",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 30000000,
+     "q": 1,
+     "so": true,
+     "t": 1799998740,
+     "fs": 1799995140,
+     "s": "y",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 30000000,
+     "q": 1,
+     "so": true,
+     "t": 1799998140,
+     "fs": 1799994540,
+     "s": "y",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 30000000,
+     "q": 1,
+     "so": true,
+     "t": 1799997540,
+     "fs": 1799993940,
+     "s": "y",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 30000000,
+     "q": 1,
+     "so": true,
+     "t": 1799996940,
+     "fs": 1799993340,
+     "s": "y",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "sold",
+     "estimate": 10200000.0,
+     "sales": 11,
+     "sale_sellers": 5,
+     "confidence": "moderate"
+    }
+   }
+  },
+  {
+   "name": "M8-2: one seller with most of the sales is limited, not high",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 10000000,
+     "q": 1,
+     "so": true,
+     "t": 1799989200,
+     "fs": 1799985600,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 10000000,
+     "q": 1,
+     "so": true,
+     "t": 1799985600,
+     "fs": 1799982000,
+     "s": "b",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 10000000,
+     "q": 1,
+     "so": true,
+     "t": 1799982000,
+     "fs": 1799978400,
+     "s": "c",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 10000000,
+     "q": 1,
+     "so": true,
+     "t": 1799978400,
+     "fs": 1799974800,
+     "s": "d",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 10000000,
+     "q": 1,
+     "so": true,
+     "t": 1799998800,
+     "fs": 1799995200,
+     "s": "x",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 10000001,
+     "q": 1,
+     "so": true,
+     "t": 1799998200,
+     "fs": 1799994600,
+     "s": "x",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 10000002,
+     "q": 1,
+     "so": true,
+     "t": 1799997600,
+     "fs": 1799994000,
+     "s": "x",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 10000003,
+     "q": 1,
+     "so": true,
+     "t": 1799997000,
+     "fs": 1799993400,
+     "s": "x",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 10000004,
+     "q": 1,
+     "so": true,
+     "t": 1799996400,
+     "fs": 1799992800,
+     "s": "x",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 10000005,
+     "q": 1,
+     "so": true,
+     "t": 1799995800,
+     "fs": 1799992200,
+     "s": "x",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "basis": "sold",
+     "estimate": 10000000.0,
+     "sales": 10,
+     "sale_sellers": 5,
+     "confidence": "limited"
+    }
+   }
+  },
+  {
    "name": "an ask is not a sale",
    "rows": [
     {
@@ -4138,6 +4506,348 @@
      "last_prices": [
       40000000
      ]
+    }
+   }
+  },
+  {
+   "name": "O: three identical copies in one shop, first seen together, are three listings",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799996400,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 0
+    },
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799996400,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 1
+    },
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799996400,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 2
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "listings": 3,
+     "up_now": 3,
+     "asks": 3,
+     "sales": 0
+    }
+   }
+  },
+  {
+   "name": "O: the same three copies seen again in a later post stay three listings",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799989200,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 0
+    },
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799989200,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 1
+    },
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799989200,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 2
+    },
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799996400,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 0
+    },
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799996400,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 1
+    },
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799996400,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 2
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "listings": 3,
+     "up_now": 3,
+     "asks": 3
+    }
+   }
+  },
+  {
+   "name": "O: two identical copies both seen sold are two sales",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": true,
+     "t": 1799996400,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 0
+    },
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": true,
+     "t": 1799996400,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 1
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "listings": 2,
+     "sales": 2,
+     "sale_sellers": 1,
+     "basis": "few sales",
+     "estimate": null
+    }
+   }
+  },
+  {
+   "name": "O: one copy seen three times with no copy number is one listing",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799989200,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799992800,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    },
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799996400,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     }
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "listings": 1,
+     "up_now": 1,
+     "asks": 1
+    }
+   }
+  },
+  {
+   "name": "O: copy numbers keep sold and unsold copies apart",
+   "rows": [
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": true,
+     "t": 1799996400,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 0
+    },
+    {
+     "i": "Work Gloves",
+     "p": 5000000,
+     "q": 1,
+     "so": false,
+     "t": 1799996400,
+     "fs": 1799978400,
+     "s": "a",
+     "x": {
+      "WDEF": 6,
+      "CRIT": 1,
+      "SLOTS": 5,
+      "UP": 0,
+      "ATT": 9
+     },
+     "_o": 1
+    }
+   ],
+   "expect": {
+    "value": {
+     "stat": "ATT",
+     "value": 9,
+     "listings": 2,
+     "sales": 1,
+     "up_now": 1
     }
    }
   }

@@ -146,8 +146,10 @@ def normalize(r, item_info, registry=None):
     if "UP" in x and up is None: bad.append("UP")
     read = bool(stats) or slots is not None
     t = _int(r.get("t"), MIN_T, 2 ** 40)
+    # finding O: the watcher numbers identical copies in one shop (_o 0, 1, 2...); each is its own listing. A row
+    # without a usable _o is copy 0, as the pump stores it (tools/inbox.py ident()).
     rec = {"item": r["i"], "u": p / q, "sold": r.get("so") is True, "t": t, "fs": _int(r.get("fs"), MIN_T, 2 ** 40) or t,
-           "seller": seller_key(r.get("s")), "read": read, "stats": stats if read else None,
+           "copy": _int(r.get("_o"), 0, 999) or 0, "seller": seller_key(r.get("s")), "read": read, "stats": stats if read else None,
            "slots": slots if read else None, "up": up if read else None, "bad": sorted(bad)}
     # complete read: the slots line and at least one stat line, nothing malformed. Only then is a missing line a 0.
     rec["full"] = bool(read and stats and slots is not None and not bad)
@@ -175,10 +177,11 @@ def plausible_max(info, k):
 
 
 def dedupe(recs):
-    """the same listing seen in many posts is one listing; keep the latest sighting and whether it was ever seen sold"""
+    """the same listing seen in many posts is one listing; keep the latest sighting and whether it was ever seen sold.
+    Identical copies in one shop are told apart by their copy number (finding O), so they are never folded together."""
     out = {}
     for r in recs:
-        k = (r["item"], r["seller"], r["u"], json.dumps(r["stats"], sort_keys=True), r["fs"], r["slots"])
+        k = (r["item"], r["seller"], r["u"], json.dumps(r["stats"], sort_keys=True), r["fs"], r["slots"], r.get("copy", 0))
         o = out.get(k)
         if o is None: out[k] = dict(r)
         else:
@@ -205,8 +208,25 @@ def evidence(L, now, window_d=WINDOW_D):
          "last_seen": max(r["t"] for r in L) if L else None,
          "first_seen": min(r["fs"] or r["t"] for r in L) if L else None}
     if len(sold) >= SOLD_MIN and len(sellers_sold) >= SOLD_SELLERS:
-        e.update(basis="sold", estimate=_med(sold), sold_low=sold[0], sold_high=sold[-1])
-        e.update(confidence(sold, len(sellers_sold), max(r["t"] for r in sold_rows), now))
+        # PROTECTION (Cycle 8, proposed; mirrored in assets/equip-evidence.js): one vote per known seller. Each seller's sales are first reduced
+        # to that seller's own median, and the price is the median of those votes. A seller who reports many sales
+        # (or sells to their own second character again and again) counts once; sales with no seller name are kept in
+        # the counts but carry no vote. Nothing is rejected for being unusual.
+        byS = {}
+        for r in sold_rows:
+            if r["seller"]: byS.setdefault(r["seller"], []).append(r["u"])
+        votes = sorted(_med(v) for v in byS.values())
+        e.update(basis="sold", estimate=_med(votes), sold_low=sold[0], sold_high=sold[-1], seller_votes=len(votes))
+        # concentration: the biggest seller's share of the named sales, and repeat sales (same seller, same price, same day)
+        named = sum(len(v) for v in byS.values())
+        top = max(len(v) for v in byS.values()) / named if named else 1.0
+        uniq = len({(r["seller"], r["u"], int(r["t"] // DAY)) for r in sold_rows if r["seller"]})
+        e.update(top_seller_share=round(top, 3), distinct_sales=uniq)
+        c = confidence(votes, len(sellers_sold), max(r["t"] for r in sold_rows), now, n_sales=uniq)
+        c["sales_per_day"] = round(len(sold) / WINDOW_D, 2)
+        if top >= PROT["top_share_limited"] and c["confidence"] in ("high", "moderate"): c["confidence"] = "limited"; c["concentrated"] = True
+        elif top >= PROT["top_share_moderate"] and c["confidence"] == "high": c["confidence"] = "moderate"; c["concentrated"] = True
+        e.update(c)
     elif sold:
         e.update(basis="few sales", estimate=None, sales_seen=sold)
     elif asks or cur:
@@ -221,7 +241,10 @@ def evidence(L, now, window_d=WINDOW_D):
     return e
 
 
-def confidence(sold, n_sellers, last_sale, now):
+PROT = {"top_share_limited": 0.5, "top_share_moderate": 0.34}
+
+
+def confidence(sold, n_sellers, last_sale, now, n_sales=None):
     """words, never percentages. Thresholds are in rules.json; whether they mean anything is measured by the replay
     (tools/equipprice/replay.py): each level's next-day error is reported separately."""
     q = statistics.quantiles(sold, n=4) if len(sold) >= 4 else [sold[0], statistics.median(sold), sold[-1]]
@@ -229,9 +252,9 @@ def confidence(sold, n_sellers, last_sale, now):
     age_d = (now - last_sale) / DAY
     h, m = CONF["high"], CONF["moderate"]
     if age_d > CONF["outdated_after_days"]: lvl = "potentially outdated"
-    elif (len(sold) >= h["sales"] and n_sellers >= h["sellers"] and age_d <= h["last_sale_days"]
+    elif ((n_sales if n_sales is not None else len(sold)) >= h["sales"] and n_sellers >= h["sellers"] and age_d <= h["last_sale_days"]
           and spread is not None and spread <= h["max_spread"]): lvl = "high"
-    elif len(sold) >= m["sales"] and n_sellers >= m["sellers"]: lvl = "moderate"
+    elif (n_sales if n_sales is not None else len(sold)) >= m["sales"] and n_sellers >= m["sellers"]: lvl = "moderate"
     else: lvl = "limited"
     return {"confidence": lvl, "spread": round(spread, 3) if spread is not None else None, "sales_per_day": round(len(sold) / WINDOW_D, 2)}
 

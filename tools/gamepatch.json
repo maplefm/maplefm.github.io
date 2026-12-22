@@ -2137,28 +2137,23 @@
      "lv": 50,
      "hp": 53640,
      "exp": 532,
-     "atk": 0,
-     "matk": 0,
-     "acc": 0,
+     "atk": 642,
+     "matk": 706,
+     "acc": 141,
      "eva": 35,
      "wdef": 20,
      "mdef": 10,
-     "kb": 0,
+     "kb": 3750,
      "weak": "Lightning",
      "resist": "",
      "elem": "L3",
      "undead": false,
      "boss": true,
-     "unknown": [
-      "atk",
-      "matk",
-      "acc",
-      "kb"
-     ],
+     "unknown": [],
      "since": "2026-12-09"
     }
    },
-   "mobs_new_note": "King Clang's second form, the one that gives EXP and counts for quests. Attack, accuracy and knockback were not in what we could read, so pages say so. Dropped once the game files list the monster.",
+   "mobs_new_note": "King Clang's second form, the one that gives EXP and counts for quests. Attack, accuracy and knockback were not in what we could read on Dec 9; on Dec 20 2026 the v3.1.0 client files (client 1.1.0.0, Dec 17) gave them: id 700009, the form whose level, HP, EXP, avoid and defense match the entry here exactly (attack 642, magic attack 706, accuracy 141, knockback 3,750). Dropped once the game files on maplestory.io list the monster.",
    "item_level": {
     "Blossom Antennae": [
      45,
@@ -2276,6 +2271,531 @@
     ]
    },
    "recipes_new_note": "Nexon's notes name the four recipes and their levels; materials and fees are from the v3.0.0 client. tools/guidepatch.py adds one to the item guide only while the guide has no recipe for that item at that level, so the wiki's row wins once it has it."
+  },
+  {
+   "version": "3.1.0",
+   "date": "2026-12-17",
+   "map_mobs_note": "Monster counts read from the v3.1.0 client files (Dec 17 build, read Dec 20 2026): one spawn point = one monster, the same count our older source used. Nexon's notes give no numbers for these. Three maps complete the counts the Dec 9 notes gave only in part (their totals match the notes' spawn point totals exactly). The files are the game itself, so they win over the older counts; they do not say which update made each change, so pages say what the files show, not when it changed.",
+   "map_mobs_held": {
+    "10003093": "Dangerous Croko I: files Croco 20 / Ligator 8 vs Dec 9 notes Croco 15 / Ligator 13 (same total 35). CONFLICTING: notes kept.",
+    "10003094": "Dangerous Croko II: files Jr. Necki 4 (39 points) vs Dec 9 notes Jr. Necki 6 (41 points). CONFLICTING: notes kept.",
+    "10005090": "Drake's Meal Table: files 31 points (Cold Eye 11) vs Dec 9 notes 39 points (Cold Eye 9). CONFLICTING: notes kept, still partial.",
+    "80000400": "1st Accompaniment (Last Stage): party quest stage with scripted spawns; not a training map, left as is."
+   },
+   "map_mobs": {
+    "10004102": {
+     "name": "Dangerous Valley II",
+     "mobs": [
+      {
+       "Red Drake": 17,
+       "Fire Boar": 8,
+       "Copper Drake": 5
+      },
+      {
+       "Red Drake": 15,
+       "Fire Boar": 8,
+       "Copper Drake": 3
+      }
+     ],
+     "source": "files"
+    },
+    "10006130": {
+     "name": "Decayed Tunnel II",
+     "mobs": [
+      {
+       "Rafflesia": 11,
+       "Zombie Lupin": 7,
+       "Golden Stirge": 4,
+       "Jr. Boogie 2": 2
+      },
+      {
+       "Zombie Lupin": 4,
+       "Jr. Boogie 2": 2,
+       "Rafflesia": 14,
+       "Golden Stirge": 2
+      }
+     ],
+     "source": "files"
+    },
+    "10006161": {
+     "name": "Dilapidated Tomb",
+     "mobs": [
+      {
+       "Rotten Mushroom": 13,
+       "Sporewood": 8,
+       "Fairy 2": 3
+      },
+      {
+       "Sporewood": 6,
+       "Rotten Mushroom": 12,
+       "Fairy 2": 4
+      }
+     ],
+     "source": "files"
+    },
+    "10004056": {
+     "name": "East Rocky Mountain VII",
+     "mobs": [
+      {
+       "Copper Drake": 22,
+       "Fire Boar": 20,
+       "Dark Axe Stump": 5
+      },
+      {
+       "Fire Boar": 14,
+       "Copper Drake": 20,
+       "Dark Axe Stump": 5
+      }
+     ],
+     "source": "files",
+     "completes": "3.0.0"
+    },
+    "10001103": {
+     "name": "Golem's Temple I",
+     "mobs": [
+      {
+       "Stone Golem": 9,
+       "Blue Mushroom": 7,
+       "Lupin": 3,
+       "Fairy 4": 1
+      },
+      {
+       "Stone Golem": 10,
+       "Blue Mushroom": 6,
+       "Lupin": 3,
+       "Fairy 4": 1
+      }
+     ],
+     "source": "files"
+    },
+    "10007040": {
+     "name": "Hot Sand",
+     "mobs": [
+      {
+       "Tortie": 25,
+       "Clang": 13
+      },
+      {
+       "Tortie": 24,
+       "Clang": 13
+      }
+     ],
+     "source": "files"
+    },
+    "10007021": {
+     "name": "Lorang Lorang Lorang",
+     "mobs": [
+      {
+       "Lorang": 17,
+       "Tortie": 6
+      },
+      {
+       "Lorang": 24,
+       "Tortie": 1
+      }
+     ],
+     "source": "files"
+    },
+    "10003097": {
+     "name": "Monkey Swamp III",
+     "mobs": [
+      {
+       "Zombie Lupin": 31,
+       "Jr. Necki": 11
+      },
+      {
+       "Zombie Lupin": 31,
+       "Jr. Necki": 3
+      }
+     ],
+     "source": "files"
+    },
+    "10006100": {
+     "name": "Perilous Descent II",
+     "mobs": [
+      {
+       "Duskmander": 11,
+       "Echopus": 11,
+       "Zombie Mushroom": 5,
+       "Jr. Boogie 1": 2
+      },
+      {
+       "Zombie Mushroom": 4,
+       "Jr. Boogie 1": 2,
+       "Duskmander": 11,
+       "Echopus": 12
+      }
+     ],
+     "source": "files"
+    },
+    "10006160": {
+     "name": "Precipice of Darkness",
+     "mobs": [
+      {
+       "Rotten Mushroom": 15,
+       "Duskmander": 9,
+       "Zombie Lupin": 7,
+       "Zombie Mushroom": 6
+      },
+      {
+       "Rotten Mushroom": 17,
+       "Duskmander": 13,
+       "Zombie Lupin": 6,
+       "Zombie Mushroom": 2
+      }
+     ],
+     "source": "files"
+    },
+    "10006010": {
+     "name": "Primeval Forest I",
+     "mobs": [
+      {
+       "Aqumander": 9,
+       "Glowshroom": 8,
+       "Echopus": 6
+      },
+      {
+       "Aqumander": 11,
+       "Glowshroom": 3,
+       "Echopus": 6
+      }
+     ],
+     "source": "files"
+    },
+    "10004138": {
+     "name": "Remains (Cliff)",
+     "mobs": [
+      {
+       "Commander Skeleton": 14,
+       "Officer Skeleton": 3
+      },
+      {
+       "Commander Skeleton": 12,
+       "Officer Skeleton": 7
+      }
+     ],
+     "source": "files"
+    },
+    "10005102": {
+     "name": "Sanctuary Entrance II",
+     "mobs": [
+      {
+       "Cold Eye": 15,
+       "Tauromacis": 4
+      },
+      {
+       "Cold Eye": 15,
+       "Tauromacis": 3
+      }
+     ],
+     "source": "files"
+    },
+    "10005104": {
+     "name": "Sanctuary Entrance IV",
+     "mobs": [
+      {
+       "Cold Eye": 5,
+       "Taurospear": 5,
+       "Tauromacis": 2
+      },
+      {
+       "Tauromacis": 2,
+       "Taurospear": 6,
+       "Cold Eye": 6
+      }
+     ],
+     "source": "files"
+    },
+    "10005052": {
+     "name": "Sleepy Dungeon III",
+     "mobs": [
+      {
+       "Dark Stone Golem": 13,
+       "Lupin": 12,
+       "Curse Eye": 6,
+       "Jr. Necki": 4,
+       "Jr. Boogie 1": 1
+      },
+      {
+       "Jr. Necki": 2,
+       "Curse Eye": 6,
+       "Lupin": 6,
+       "Dark Stone Golem": 13,
+       "Jr. Boogie 1": 1
+      }
+     ],
+     "source": "files",
+     "completes": "3.0.0"
+    },
+    "10005054": {
+     "name": "Sleepy Dungeon V",
+     "mobs": [
+      {
+       "Dark Stone Golem": 19,
+       "Jr. Necki": 9,
+       "Lupin": 8,
+       "Curse Eye": 5,
+       "Jr. Boogie 1": 5,
+       "Jr. Boogie 2": 5,
+       "Slime": 4
+      },
+      {
+       "Curse Eye": 5,
+       "Jr. Boogie 1": 3,
+       "Lupin": 8,
+       "Jr. Boogie 2": 1,
+       "Jr. Necki": 3,
+       "Slime": 1,
+       "Dark Stone Golem": 21
+      }
+     ],
+     "source": "files",
+     "completes": "3.0.0"
+    },
+    "10001101": {
+     "name": "The Breathing Rock",
+     "mobs": [
+      {
+       "Blue Mushroom": 12,
+       "Lupin": 6,
+       "Stone Golem": 4,
+       "Fairy 4": 2
+      },
+      {
+       "Stone Golem": 9,
+       "Blue Mushroom": 5,
+       "Fairy 4": 2,
+       "Lupin": 5
+      }
+     ],
+     "source": "files"
+    },
+    "10001102": {
+     "name": "The Entrance of Golem's Temple",
+     "mobs": [
+      {
+       "Blue Mushroom": 12,
+       "Stone Golem": 9,
+       "Fairy 4": 3
+      },
+      {
+       "Stone Golem": 9,
+       "Blue Mushroom": 10,
+       "Fairy 4": 3
+      }
+     ],
+     "source": "files"
+    },
+    "10006072": {
+     "name": "The Faded Canopy",
+     "mobs": [
+      {
+       "Echopus": 12,
+       "Raffle": 12,
+       "Glowshroom": 11
+      },
+      {
+       "Glowshroom": 12,
+       "Echopus": 13,
+       "Raffle": 13
+      }
+     ],
+     "source": "files"
+    }
+   },
+   "mobs_note": "The Road Home party quest's monster forms (ids 800026-800035), read from the v3.1.0 client files (Dec 17 build) on Dec 20 2026. Our copies held older numbers. In the files every form's accuracy is 9-11 higher and its avoid 3 lower, most gain HP and EXP, and Sporewood's form has 999 defence. Knockback and Darkwood's boss flag also differ in the files but are not fields this patch can set: Glowshroom and Golden Stirge forms 525 to 350, Myewood and Sporewood forms 2,750 to 1,350, Darkwood boss.",
+   "mobs": {
+    "800026": {
+     "maxHP": [
+      3192,
+      1774
+     ],
+     "accuracy": [
+      121,
+      131
+     ],
+     "evasion": [
+      19,
+      16
+     ],
+     "name": "Glowshroom (Level 41 form)"
+    },
+    "800027": {
+     "maxHP": [
+      2556,
+      1827
+     ],
+     "accuracy": [
+      133,
+      144
+     ],
+     "evasion": [
+      20,
+      17
+     ],
+     "name": "Golden Stirge (Level 42 form)"
+    },
+    "800028": {
+     "maxHP": [
+      3762,
+      4702
+     ],
+     "exp": [
+      98,
+      171
+     ],
+     "accuracy": [
+      122,
+      132
+     ],
+     "evasion": [
+      20,
+      17
+     ],
+     "name": "Raffle (Level 43 form)"
+    },
+    "800029": {
+     "maxHP": [
+      4268,
+      5335
+     ],
+     "exp": [
+      102,
+      178
+     ],
+     "accuracy": [
+      123,
+      133
+     ],
+     "evasion": [
+      21,
+      18
+     ],
+     "name": "Aqumander (Level 44 form)"
+    },
+    "800030": {
+     "maxHP": [
+      4326,
+      5407
+     ],
+     "exp": [
+      107,
+      187
+     ],
+     "accuracy": [
+      124,
+      134
+     ],
+     "evasion": [
+      22,
+      19
+     ],
+     "name": "Rafflesia (Level 45 form)"
+    },
+    "800031": {
+     "maxHP": [
+      4452,
+      5565
+     ],
+     "exp": [
+      111,
+      194
+     ],
+     "accuracy": [
+      125,
+      135
+     ],
+     "evasion": [
+      22,
+      19
+     ],
+     "name": "Duskmander (Level 46 form)"
+    },
+    "800032": {
+     "maxHP": [
+      5940,
+      6682
+     ],
+     "exp": [
+      117,
+      204
+     ],
+     "accuracy": [
+      113,
+      122
+     ],
+     "evasion": [
+      23,
+      20
+     ],
+     "name": "Myewood (Level 47 form)"
+    },
+    "800033": {
+     "maxHP": [
+      4700,
+      5287
+     ],
+     "exp": [
+      122,
+      213
+     ],
+     "accuracy": [
+      126,
+      136
+     ],
+     "evasion": [
+      23,
+      20
+     ],
+     "name": "Rotten Mushroom (Level 48 form)"
+    },
+    "800034": {
+     "exp": [
+      127,
+      222
+     ],
+     "physicalDamage": [
+      282,
+      1192
+     ],
+     "magicDamage": [
+      282,
+      1192
+     ],
+     "accuracy": [
+      114,
+      194
+     ],
+     "evasion": [
+      24,
+      21
+     ],
+     "physicalDefense": [
+      10,
+      999
+     ],
+     "magicDefense": [
+      20,
+      999
+     ],
+     "name": "Sporewood (Level 49 form)"
+    },
+    "800035": {
+     "magicDamage": [
+      851,
+      706
+     ],
+     "accuracy": [
+      141,
+      152
+     ],
+     "evasion": [
+      25,
+      22
+     ],
+     "name": "Darkwood"
+    }
+   }
   }
  ],
  "npcs": {
@@ -2305,6 +2825,512 @@
      "why": "Halloween event host; event quests 500010 and 500011 ended 2026-11-19 in the game files"
     }
    ]
+  }
+ },
+ "item_fix": {
+  "about": "Corrections to the item list from the current game files (v3.1.0 client files, client 1.1.0.0, dump of Dec 17 2026; private research copy), for items maplestory.io's older Classic World 1.2 files name wrongly or lack. Checked Dec 20 2026 by comparing every item the client files hold (2,443) with the list. Each fix applies only while the list still holds the old value, so it switches itself off when the source catches up. Left as is: Silver / Black Stealer Pants (1060041), which the client files write without the slash; market rows use the slashed name, so it needs a check in the game first.",
+  "rename_note": "maplestory.io's letter ornaments were shifted: it gave 3991001 to 3991023 the names Red \"C\", \"E\", \"H\"... and Green ones, a 24-letter set, where the game files hold Red \"A\" to \"Z\" (3991000 to 3991025) and Green \"A\" to \"Z\" (3991026 to 3991051). So 23 of the 24 had the wrong id and the Partner's uploads of them were turned away. 3992026 is Maplemas Wreath in the game (the Worker turned away a Partner upload of it on Dec 18 2026 because the list called it Christmas wreath). Dec 21 2026: one entry goes the other way. maplestory.io's Dec 21 data (and the client files) write 1060041 without the slash, but every market row and the Worker's id check have used \"Silver / Black Stealer Pants\"; the new spelling turned away Partner uploads naming the slashed item and split it from its price history. The slashed name is kept until an in-game look decides (CONFLICTING).",
+  "rename": {
+   "3991001": [
+    "Red \"C\"",
+    "Red \"B\""
+   ],
+   "3991002": [
+    "Red \"E\"",
+    "Red \"C\""
+   ],
+   "3991003": [
+    "Red \"H\"",
+    "Red \"D\""
+   ],
+   "3991004": [
+    "Red \"I\"",
+    "Red \"E\""
+   ],
+   "3991005": [
+    "Red \"M\"",
+    "Red \"F\""
+   ],
+   "3991006": [
+    "Red \"P\"",
+    "Red \"G\""
+   ],
+   "3991007": [
+    "Red \"R\"",
+    "Red \"H\""
+   ],
+   "3991008": [
+    "Red \"S\"",
+    "Red \"I\""
+   ],
+   "3991009": [
+    "Red \"T\"",
+    "Red \"J\""
+   ],
+   "3991010": [
+    "Red \"X\"",
+    "Red \"K\""
+   ],
+   "3991011": [
+    "Red \"Y\"",
+    "Red \"L\""
+   ],
+   "3991012": [
+    "Green \"A\"",
+    "Red \"M\""
+   ],
+   "3991013": [
+    "Green \"C\"",
+    "Red \"N\""
+   ],
+   "3991014": [
+    "Green \"E\"",
+    "Red \"O\""
+   ],
+   "3991015": [
+    "Green \"H\"",
+    "Red \"P\""
+   ],
+   "3991016": [
+    "Green \"I\"",
+    "Red \"Q\""
+   ],
+   "3991017": [
+    "Green \"M\"",
+    "Red \"R\""
+   ],
+   "3991018": [
+    "Green \"P\"",
+    "Red \"S\""
+   ],
+   "3991019": [
+    "Green \"R\"",
+    "Red \"T\""
+   ],
+   "3991020": [
+    "Green \"S\"",
+    "Red \"U\""
+   ],
+   "3991021": [
+    "Green \"T\"",
+    "Red \"V\""
+   ],
+   "3991022": [
+    "Green \"X\"",
+    "Red \"W\""
+   ],
+   "3991023": [
+    "Green \"Y\"",
+    "Red \"X\""
+   ],
+   "3992026": [
+    "Christmas wreath",
+    "Maplemas Wreath"
+   ],
+   "1060041": [
+    "Silver Black Stealer Pants",
+    "Silver / Black Stealer Pants"
+   ]
+  },
+  "level_note": "Level requirement the game files give where the list has 0: throwing stars, summoning sacks and Lie Detector Tests 10, chairs 5 or 10.",
+  "level": {
+   "2070000": [
+    0,
+    10
+   ],
+   "2070001": [
+    0,
+    10
+   ],
+   "2070002": [
+    0,
+    10
+   ],
+   "2070003": [
+    0,
+    10
+   ],
+   "2070004": [
+    0,
+    10
+   ],
+   "2070005": [
+    0,
+    10
+   ],
+   "2070006": [
+    0,
+    10
+   ],
+   "2070007": [
+    0,
+    10
+   ],
+   "2070008": [
+    0,
+    10
+   ],
+   "2070009": [
+    0,
+    10
+   ],
+   "2070010": [
+    0,
+    10
+   ],
+   "2100010": [
+    0,
+    10
+   ],
+   "2100011": [
+    0,
+    10
+   ],
+   "2100012": [
+    0,
+    10
+   ],
+   "2100013": [
+    0,
+    10
+   ],
+   "2100014": [
+    0,
+    10
+   ],
+   "2100015": [
+    0,
+    10
+   ],
+   "2190000": [
+    0,
+    10
+   ],
+   "2190001": [
+    0,
+    10
+   ],
+   "2190002": [
+    0,
+    10
+   ],
+   "3010003": [
+    0,
+    5
+   ],
+   "3010004": [
+    0,
+    5
+   ],
+   "3010005": [
+    0,
+    5
+   ],
+   "3010006": [
+    0,
+    5
+   ],
+   "3010009": [
+    0,
+    10
+   ],
+   "3010010": [
+    0,
+    10
+   ]
+  },
+  "add_note": "Items the game files hold that the list lacked: the 28 missing letter ornaments, the holiday event items (coupons, Mysterious Love Letter, Happy New Year! Buff, Cliff's Magic Cane) and 23 quest items. Kind is the one the list already uses for neighbouring ids; npc is the NPC sell price from the game files.",
+  "add": {
+   "Happy New Year! Buff": {
+    "id": 2023003,
+    "kind": "Use:Consumable",
+    "npc": 1
+   },
+   "Cliff's Magic Cane": {
+    "id": 2270000,
+    "kind": "Use:Other",
+    "npc": 1
+   },
+   "Mysterious Love Letter": {
+    "id": 2430072,
+    "kind": "Use:Other",
+    "npc": 1
+   },
+   "Green Christmas Recharger Chair Exchange Coupon": {
+    "id": 2430075,
+    "kind": "Use:Other",
+    "npc": 1
+   },
+   "Red Christmas Recharger Chair Exchange Coupon": {
+    "id": 2430076,
+    "kind": "Use:Other",
+    "npc": 1
+   },
+   "Christmas Tree Exchange Coupon": {
+    "id": 2430077,
+    "kind": "Use:Other",
+    "npc": 1
+   },
+   "Snowman Exchange Coupon": {
+    "id": 2430078,
+    "kind": "Use:Other",
+    "npc": 1
+   },
+   "Red \"Y\"": {
+    "id": 3991024,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Red \"Z\"": {
+    "id": 3991025,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"A\"": {
+    "id": 3991026,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"B\"": {
+    "id": 3991027,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"C\"": {
+    "id": 3991028,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"D\"": {
+    "id": 3991029,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"E\"": {
+    "id": 3991030,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"F\"": {
+    "id": 3991031,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"G\"": {
+    "id": 3991032,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"H\"": {
+    "id": 3991033,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"I\"": {
+    "id": 3991034,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"J\"": {
+    "id": 3991035,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"K\"": {
+    "id": 3991036,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"L\"": {
+    "id": 3991037,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"M\"": {
+    "id": 3991038,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"N\"": {
+    "id": 3991039,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"O\"": {
+    "id": 3991040,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"P\"": {
+    "id": 3991041,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"Q\"": {
+    "id": 3991042,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"R\"": {
+    "id": 3991043,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"S\"": {
+    "id": 3991044,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"T\"": {
+    "id": 3991045,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"U\"": {
+    "id": 3991046,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"V\"": {
+    "id": 3991047,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"W\"": {
+    "id": 3991048,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"X\"": {
+    "id": 3991049,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"Y\"": {
+    "id": 3991050,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Green \"Z\"": {
+    "id": 3991051,
+    "kind": "Setup:Decoration",
+    "npc": 50
+   },
+   "Overdue Storybook": {
+    "id": 4031152,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Faded Spell Scroll": {
+    "id": 4031153,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Codex Page": {
+    "id": 4031154,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Sea Lark Recipe Card": {
+    "id": 4031160,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "K&B Chowder Sample": {
+    "id": 4031161,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Rael's Spice Note": {
+    "id": 4031162,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Chef's Letter": {
+    "id": 4031163,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Life-Touched Kindling": {
+    "id": 4031170,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Shane's Stew Recipe": {
+    "id": 4031171,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Estelle's Spicy Mushroom Sauce": {
+    "id": 4031172,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Worn Leather Bracer": {
+    "id": 4031180,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Kirdan's Unsent Letter": {
+    "id": 4031181,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Crested Leather Bracer": {
+    "id": 4031182,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Parade Invitation": {
+    "id": 4031185,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Natalie's Spare Glasses": {
+    "id": 4031186,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Jenny's Storage Ticket": {
+    "id": 4031187,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Blackened Bluebell": {
+    "id": 4031188,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Glowing Pollen": {
+    "id": 4031189,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Tamed Rudolph": {
+    "id": 4031251,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Torr's Antlers": {
+    "id": 4031252,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Delicious Snowball": {
+    "id": 4031253,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Cliff's Gift Box": {
+    "id": 4031255,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   },
+   "Red-Nose Gift Box": {
+    "id": 4031256,
+    "kind": "Etc:Quest Item",
+    "npc": 1
+   }
   }
  }
 }

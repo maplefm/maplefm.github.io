@@ -88,8 +88,8 @@
     function key(l) { var x = l.x || {}; return String(l.s).toLowerCase() + "|" + l.u + "|" + x.SLOTS + "|" + S.BSTATS.map(function (k) { return typeof x[k] === "number" ? x[k] : ""; }).join(","); }
     function add(l, kind) {
       if (!l || l.chat || l.b) return;
-      var k0 = kind + "|" + key(l); if (seen[k0]) { seen[k0].n++; return; }
-      var c = { l: l, kind: kind, n: 1, id: out.length };
+      var k0 = kind + "|" + key(l); if (seen[k0]) { seen[k0].n++; seen[k0].ls.push(l); return; }
+      var c = { l: l, kind: kind, n: 1, id: out.length, ls: [l] };   // ls: every identical copy, each priced as its own (finding O)
       seen[k0] = c; out.push(c);
     }
     var inBuy = new Set(i.buy || []);
@@ -104,10 +104,13 @@
   // the board's copies as the engine's rows, for EquipEvidence (same checks, same de-duplication, same rules)
   function evRows(name, cs) {
     // the board already keeps one row per seller, price, slots and stats for each kind, so repeat sightings never
-    // count twice; a seller name the board flags as misread (nu) or a placeholder is unknown, never a second seller
-    return cs.map(function (c) {
+    // count twice; identical copies (one card copy, c.ls) each become a row with their own copy number (l.oc), so the
+    // engine counts two identical sold gloves as two sales (finding O); a seller name the board flags as misread (nu) or a placeholder is unknown, never a second seller
+    var rows = [];
+    cs.forEach(function (c) { (c.ls || [c.l]).forEach(function (l) { rows.push({ l: l, kind: c.kind }); }); });
+    return rows.map(function (c) {
       var l = c.l, x = {}; if (l.x) Object.keys(l.x).forEach(function (k) { if (k === "SLOTS" || k === "UP" || S.BSTATS.indexOf(k) > -1) x[k] = l.x[k]; });
-      return { i: name, p: Math.round(l.u * (l.q || 1)), q: l.q || 1, t: Math.floor(l.t / 1000), fs: l.ft ? Math.floor(l.ft / 1000) : undefined, s: typeof l.s === "string" && !/^\s*(\?+|unknown|none|null|undefined|-+|\u2013)\s*$/i.test(l.s) && !l.nu && !(l.stream && l.ns) ? l.s : null, x: l.x ? x : null, so: c.kind === "sold", b: !!l.b };
+      return { i: name, p: Math.round(l.u * (l.q || 1)), q: l.q || 1, t: Math.floor(l.t / 1000), fs: l.ft ? Math.floor(l.ft / 1000) : undefined, s: typeof l.s === "string" && !/^\s*(\?+|unknown|none|null|undefined|-+|\u2013)\s*$/i.test(l.s) && !l.nu && !(l.stream && l.ns) ? l.s : null, x: l.x ? x : null, so: c.kind === "sold", b: !!l.b, _o: l.oc >= 0 && l.oc <= 999 ? l.oc : 0 };   // copy number: identical copies in one shop stay separate (finding O)
     });
   }
   // the exact-value table for stat k: one row per value seen, each priced only by its own copies
@@ -207,7 +210,7 @@
   // ------------------------------------------------------------------ filters, from the user's own words
   function st(i) {
     var s = STATE[i.item]; if (s) return s;
-    s = STATE[i.item] = { k: null, exact: null, min: "", max: "", left: "", cond: "", show: { now: 1, older: 1, sold: 1 }, sort: "stat", pick: [], diff: true, more: 0, minT: "", maxT: "" };
+    s = STATE[i.item] = { k: null, exact: null, min: "", max: "", left: "", cond: "", show: { now: 1, older: 1, sold: 1 }, sort: "stat", pick: [], diff: true, more: 0, minT: "", maxT: "", vopen: {} };
     // opened from a stat search ("10+ att work gloves"): start with that search's numbers
     try {
       var q = (document.getElementById("q") || {}).value || "", f = q && S.statQuery(q);
@@ -269,6 +272,9 @@
       ".eqv .eq-ln{font-size:12.5px;color:var(--muted);display:block}",
       ".eqv .eq-lns{margin:4px 0 2px 18px;padding:0;font-size:13px;color:var(--ink)}",
       ".eqv .eq-lns li{margin:2px 0;line-height:1.45;white-space:normal}",
+      ".eqv .eq-vmore,.eqv .eq-jump{border:1px solid var(--line2);background:var(--panel);color:var(--ink);border-radius:10px;padding:6px 12px;font:600 13.5px Inter,sans-serif;cursor:pointer;min-height:36px;margin:4px 0}",
+      ".eqv .eq-pkl{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;margin:-6px 0;cursor:pointer}",
+      ".eqv .eq-pk{width:20px;height:20px;margin:0;cursor:pointer}",
       ".eqv .note{font-size:13px;color:var(--muted);margin:6px 0}",
       ".eqv .eq-more{margin:8px 0;border:1px solid var(--line2);background:var(--panel);color:var(--ink);border-radius:10px;padding:8px 14px;font:600 14px Inter,sans-serif;cursor:pointer;min-height:40px}",
       ".eqv .eq-cmpbar{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--ink);color:var(--panel);border-radius:12px;padding:8px 12px;margin:10px 0}",
@@ -283,12 +289,18 @@
       ".eqv .eq-vt button.eq-vb{border:0;background:none;padding:2px 4px;margin:-2px -4px;cursor:pointer;color:var(--accent);font:700 18px Outfit,Inter,sans-serif;min-height:32px;text-decoration:underline;text-underline-offset:3px}",
       ".eqv .eq-scope{font-size:12.5px;color:var(--muted);margin:2px 0 6px}",
       "body.eqon .gladder,body.eqon .rollbox,body.eqon .pbs,body.eqon .rollmiss,body.eqon .pbstat{display:none!important}",
+      // 641-1024 px (tablets, narrow windows): the 8-column copies table keeps to its window. Headings, the full meso
+      // number and the tags wrap instead of setting column widths (it ran 106-135 px past a 641 px window, Dec 21 2026)
+      "@media (max-width:1024px){.eqv table.eq-ct th,.eqv table.eq-ct .eq-ex,.eqv table.eq-ct .eq-tag{white-space:normal}}",
+      // a shop title with no spaces (a 32-digit one seen on Zenith) can break anywhere, so "Seen / where" never widens the table
+      ".eqv table.eq-ct td.eq-c-w{overflow-wrap:anywhere}",
       "@media (max-width:640px){",
       " .eqv table.eq-ct thead{display:none}",
       " .eqv table.eq-ct,.eqv table.eq-ct tbody{display:block}",
-      " .eqv table.eq-ct tr{display:block;position:relative;padding:10px 0 10px 34px;border-bottom:1px solid var(--line)}",
+      " .eqv table.eq-ct tr{display:block;position:relative;padding:10px 0 10px 42px;border-bottom:1px solid var(--line)}",
       " .eqv table.eq-ct td{display:inline-block;border:0;padding:0 8px 2px 0;height:auto}",
-      " .eqv table.eq-ct td.eq-c-p{position:absolute;left:2px;top:12px;padding:0}",
+      " .eqv table.eq-ct td.eq-c-p{position:absolute;left:0;top:2px;padding:0}",
+      " .eqv .eq-pkl{min-width:40px;min-height:40px;margin:0}",
       " .eqv table.eq-ct td.eq-c-s{display:block;padding-right:110px;min-height:24px}",
       " .eqv table.eq-ct td.eq-c-pr{position:absolute;right:0;top:10px;text-align:right;padding:0}",
       " .eqv table.eq-ct td.eq-c-o{display:block}",
@@ -296,6 +308,7 @@
       " .eqv .eq-vt td,.eqv .eq-vt th{padding:6px 4px}",
       " .eqv .eq-vt .eq-hide-s{display:none}",
       " .eqv .eq-vt .eq-ex{white-space:normal}",
+      " .eqv .eq-vt th{white-space:normal}",
       "}"
     ].join("\n");
     document.head.appendChild(t);
@@ -328,6 +341,7 @@
   function render(i, host) {
     css();
     var name = i.item, s = st(i), k = s.k || keyOf(name), cs = copies(i);
+    var PHONE = !!(window.matchMedia && window.matchMedia("(max-width: 640px)").matches);
     host.textContent = ""; host.className = "eqv"; host.setAttribute("data-item", name);
     document.body.classList.add("eqon");
     // ---- the answer first: what is out there now, at a glance
@@ -337,6 +351,10 @@
     var a = el("span"); a.appendChild(el("b", null, nowC.length + " listed now")); a.appendChild(document.createTextNode(" · " + cs.filter(function (c) { return c.kind === "sold"; }).length + " sold in 14 days")); sum.appendChild(a);
     if (top != null) sum.appendChild(el("span", null, "Highest " + (SHORTN[k] || k) + " listed now: " + top));
     var enh = nowC.filter(function (c) { return c.cond.w === "enhanced"; }).length; if (enh) sum.appendChild(el("span", null, enh + " enhanced"));
+    // the card's shop list sits under this view: one tap gets there (Dec 20 2026, it was 3,000+ px down on a phone)
+    var jb = el("button", "eq-jump", "Jump to Where to buy"); jb.type = "button";
+    jb.onclick = function () { var t = host.parentNode && host.parentNode.querySelector(".ltabs, .wtb, .lhead, .list"); if (t) t.scrollIntoView({ block: "start" }); };
+    sum.appendChild(jb);
     host.appendChild(sum);
 
     // ---- B: the exact-value price table
@@ -354,6 +372,7 @@
     var vt = el("table", "eq-vt"), th = el("thead"), hr = el("tr");
     [SHORTN[k] || k, "Listed now", "Cheapest now", "Sold (14 days)", "Last seen"].forEach(function (x, j) { var c0 = el("th", j === 4 ? "eq-hide-s" : null, x); hr.appendChild(c0); });
     th.appendChild(hr); vt.appendChild(th); var tb = el("tbody");
+    var lnSaid = false;
     LD.rows.forEach(function (r) {
       var tr = el("tr"); if (s.exact === r.v) tr.className = "eq-sel";
       var td = el("td", "eq-vv"); var vb = el("button", "eq-vb", String(r.v)); vb.type = "button"; vb.title = "Show only " + r.v + " " + (SHORTN[k] || k);
@@ -373,9 +392,21 @@
       tb.appendChild(tr);
       if (r.lines.length > 1) {
         var tr2 = el("tr", "eq-lnrow"), t2 = el("td"); t2.colSpan = 5;
-        t2.appendChild(el("span", "eq-ln", "Not one exact match: these copies have " + r.v + " " + (SHORTN[k] || k) + " but differ in slots left, condition or other stats, so each version has its own price."));
+        // a phone says the full sentence once; later rows keep a short form that still says each version is priced alone
+        t2.appendChild(el("span", "eq-ln", PHONE && lnSaid ? "Versions with " + r.v + " " + (SHORTN[k] || k) + ", each priced on its own:" : "Not one exact match: these copies have " + r.v + " " + (SHORTN[k] || k) + " but differ in slots left, condition or other stats, so each version has its own price."));
+        lnSaid = true;
         var ul = el("ul", "eq-lns");
-        r.lines.forEach(function (ln) {
+        // a long list of versions (one clean value can hold 80+) shows the VMAX with the most copies, in their usual
+        // order, and a button for all of them: every version stays one tap away, none is merged or dropped (Dec 20 2026)
+        // on a phone the list starts at 2 (Dec 21 2026: a version line is 3-4 phone lines of text)
+        var VMAX = PHONE ? 2 : 6, many = r.lines.length > VMAX, open = !many || s.vopen[r.v], shown = r.lines;
+        if (!open) {
+          var rank = r.lines.map(function (ln, j) { return { j: j, w: (ln.now || 0) * 1e6 + (ln.sold || 0) * 1e3 + (ln.older || 0) }; });
+          rank.sort(function (a, b) { return b.w - a.w || a.j - b.j; });
+          var keep = {}; rank.slice(0, VMAX).forEach(function (q) { keep[q.j] = 1; });
+          shown = r.lines.filter(function (ln, j) { return keep[j]; });
+        }
+        shown.forEach(function (ln) {
           var li = el("li"), so = lineSold(ln); li.setAttribute("data-key", ln.key || ""); if (!ln.exact) li.className = "eq-notex";
           li.appendChild(el("b", null, ln.label));
           li.appendChild(document.createTextNode(": " + (ln.now ? ln.now + " listed now, cheapest " + S.short(ln.cheapest) + " (" + exact(ln.cheapest) + ")" : "none listed now")));
@@ -383,6 +414,12 @@
           ul.appendChild(li);
         });
         t2.appendChild(ul);
+        if (many) {
+          var vb2 = el("button", "eq-vmore", open ? "Show the " + VMAX + " with the most copies" : "Show all " + r.lines.length + " versions (" + (r.lines.length - VMAX) + " more)");
+          vb2.type = "button"; vb2.setAttribute("aria-expanded", open ? "true" : "false");
+          vb2.onclick = (function (v) { return function () { s.vopen[v] = !s.vopen[v]; render(i, host); }; })(r.v);
+          t2.appendChild(vb2);
+        }
         tr2.appendChild(t2); tb.appendChild(tr2);
       }
     });
@@ -431,18 +468,20 @@
     var ct = el("table", "eq-ct"), cth = el("thead"), chr = el("tr");
     ["Compare", SHORTN[k] || k, "Other stats", "Price", "Listing", "Slots", "Condition", "Seen / where"].forEach(function (x) { chr.appendChild(el("th", null, x)); });
     cth.appendChild(chr); ct.appendChild(cth); var ctb = el("tbody");
-    var lim = 40 + s.more;
+    // on a phone the copies start at 8, then 20 more per tap (40 copies were about 4,900 px, Dec 21 2026); desktop 40
+    var STEP = PHONE ? 20 : 40, lim = (PHONE ? 8 : 40) + s.more;
     list.slice(0, lim).forEach(function (c) {
       var tr = el("tr"); tr.setAttribute("data-copy", c.id);
       var tp = el("td", "eq-c-p"), pk = document.createElement("input"); pk.type = "checkbox"; pk.className = "eq-pk"; pk.checked = s.pick.indexOf(c.id) > -1;
       pk.setAttribute("aria-label", "Compare this copy");
+      var pkl = el("label", "eq-pkl");
       pk.addEventListener("change", function () {
         var max = window.matchMedia && window.matchMedia("(max-width: 640px)").matches ? 2 : 4;
         if (pk.checked) { if (s.pick.length >= max) { pk.checked = false; s.msg = "Compare holds " + max + " copies on this screen. Untick one first."; } else s.pick.push(c.id); }
         else s.pick = s.pick.filter(function (z) { return z !== c.id; });
         render(i, host);
       });
-      tp.appendChild(pk); tr.appendChild(tp);
+      pkl.appendChild(pk); tp.appendChild(pkl); tr.appendChild(tp);
       var ts = el("td", "eq-c-s"); ts.appendChild(statCell(name, c, k, true)); tr.appendChild(ts);
       var to = el("td", "eq-c-o"); var oo = others(name, c, k); to.appendChild(el("span", "eq-oth", oo.map(function (o) { return o.t == null ? (SHORTN[o.k] || o.k) + " not read" : o.t + " " + (SHORTN[o.k] || o.k); }).join(" · ") || "–")); tr.appendChild(to);
       var tpr = el("td", "eq-c-pr"); tpr.appendChild(el("span", "eq-pr", S.short(c.l.u))); tpr.appendChild(el("span", "eq-ex", exact(c.l.u))); tr.appendChild(tpr);
@@ -455,7 +494,7 @@
       ctb.appendChild(tr);
     });
     ct.appendChild(ctb); host.appendChild(ct);
-    if (list.length > lim) { var mb = el("button", "eq-more", "Show " + Math.min(40, list.length - lim) + " more"); mb.type = "button"; mb.onclick = function () { s.more += 40; render(i, host); }; host.appendChild(mb); }
+    if (list.length > lim) { var mb = el("button", "eq-more", "Show " + Math.min(STEP, list.length - lim) + " more (" + (list.length - lim) + " not shown yet)"); mb.type = "button"; mb.onclick = function () { s.more += STEP; render(i, host); }; host.appendChild(mb); }
     if (!list.length) {
       var near = LD.rows.filter(function (r) { return r.now; }).map(function (r) { return r.v; });
       host.appendChild(el("p", "note", "Nothing matches." + (near.length ? " Values listed now: " + near.slice(0, 8).join(", ") + "." : "") + " Older and sold copies count only when their boxes are ticked."));
@@ -559,6 +598,6 @@
     odd: function (name, l) { try { return S && REG ? condition(name, l).odd || "" : ""; } catch (e) { return ""; } },
     render: function (i, host, v) { return ready(v || "1").then(function () { if (host.isConnected !== false) render(i, host); }); },
     // for tests: the pure parts
-    _t: { fms: function () { return S; }, total: function (n, l, k) { return total(n, l, k); }, exact: exact, copies: copies, ladder: ladder, soldText: soldText, lineSold: lineSold, keyExact: keyExact, parseKey: parseKey, state: STATE, passes: passes }
+    _t: { fms: function () { return S; }, total: function (n, l, k) { return total(n, l, k); }, exact: exact, copies: copies, ladder: ladder, evRows: function (n, cs) { return evRows(n, cs); }, soldText: soldText, lineSold: lineSold, keyExact: keyExact, parseKey: parseKey, state: STATE, passes: passes }
   };
 })();

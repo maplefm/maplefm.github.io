@@ -58,13 +58,18 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
 // shows it under ★ Watchlist. One tap here, no sign-in needed.
 (function () {
   var name = window.FM_ITEM, wrap = document.querySelector(".ctaw"); if (!name || !wrap) return;
-  var load = function () { try { return JSON.parse(localStorage.getItem("fm-watch") || "{}") || {}; } catch (e) { return {}; } };
+  var read = function (k) { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } };
+  var load = function () { return read("fm-watch"); };
+  function sumOf(v) { var a = 5381, b = 52711; for (var i = 0; i < v.length; i++) { var c = v.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; } return v.length + "." + (a >>> 0).toString(36) + "." + (b >>> 0).toString(36); }
   var b = document.createElement("button"); b.type = "button"; b.className = "watchbtn";
   var note = document.createElement("span"); note.className = "watchnote";
   var draw = function () { var on = !!load()[name]; b.textContent = on ? "★ Watching" : "☆ Watch this price"; b.setAttribute("aria-pressed", on); note.innerHTML = on ? 'Saved in this browser. Find it under ★ Watchlist on <a href="/">the price board</a>.' : ""; };
   b.addEventListener("click", function () {
     var w = load(); if (w[name]) delete w[name]; else w[name] = { t: Date.now() };
-    try { localStorage.setItem("fm-watch", JSON.stringify(w)); } catch (e) {}
+    // the board's own bookkeeping (assets/board.js, noteList): the list's sum, and what was taken off by hand
+    var text = JSON.stringify(w), by = read("fm-lists-by"), gone = read("fm-gone"), off = gone["fm-watch"] || (gone["fm-watch"] = {});
+    if (w[name]) delete off[name]; else off[name] = Math.floor(Date.now() / 864e5); by["fm-watch"] = [sumOf(text)];
+    try { if (localStorage.getItem("fm-gone") != null || localStorage.getItem("fm-lists-by") != null) { localStorage.setItem("fm-gone", JSON.stringify(gone)); localStorage.setItem("fm-lists-by", JSON.stringify(by)); } localStorage.setItem("fm-watch", text); } catch (e) {}
     if (w[name]) try { navigator.sendBeacon("https://api.maplefm.gg/hit", new Blob([JSON.stringify({ p: "#watch:" + name.slice(0, 100), r: "", q: "" })], { type: "text/plain" })); } catch (e) {}
     draw();
   });

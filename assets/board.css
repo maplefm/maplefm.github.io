@@ -237,7 +237,7 @@ button, input, select { font: inherit; color: inherit; }
 .gt-l { white-space: nowrap; } .gt-l.gt-dim { white-space: normal; }
 .gt-pic { padding: 4px; } .gt-real { display: block; max-width: 100%; height: auto; border-radius: 3px; image-rendering: pixelated; }
 .gt-pic .gt-foot { margin: 6px 6px 3px; }
-.gt-up { color: #7ee2a8; font-weight: 800; } .gt-dn { color: #ff9a8a; font-weight: 800; }
+.gt-up { color: #7ee2a8; font-weight: 800; } .gt-dn { color: #ff9a8a; font-weight: 800; } .gt-scr { color: #8db4ff; font-weight: 800; }
 .gt-dim { color: #9aa3c0; font-weight: 600; }
 .gt-foot { margin-top: 7px; padding-top: 6px; border-top: 1px dashed rgba(255, 255, 255, .28); display: grid; gap: 1px; font-size: .7rem; color: #dfe4f5; }
 .gt-foot b { color: #ffd66e; } .gt-foot .num { color: #fff; } .gt-foot .coin { width: 11px; height: 11px; }
@@ -563,11 +563,13 @@ tbody td:first-child { text-align: left; white-space: normal; }
 tbody tr.sel { background: var(--sel); box-shadow: inset 4px 0 0 var(--orange); }
 tbody tr.thin { opacity: .72; }   /* one layer of fade per row, not one per cell */
 .nm { display: flex; gap: 10px; align-items: center; min-width: 200px; }
-.itc { position: relative; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 7px; background: var(--panel); border: 2px solid var(--line2); display: grid; place-items: center; overflow: hidden; }
+/* not positioned (QA-005, Dec 21 2026): a positioned icon box is a layer of its own, one per board row, and the browser
+   walks every layer to find what sits under the pointer on each scrolled frame: about a fifth of a slow phone's frame */
+.itc { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 7px; background: var(--panel); border: 2px solid var(--line2); display: grid; place-items: center; overflow: hidden; }
 .itc img { max-width: 26px; max-height: 26px; image-rendering: auto; }
 /* a shop-window crop fills the tile and is trimmed 7% along the top and right, where the window's edge sometimes shows; the stack count at bottom left stays whole */
 .itc img.cap, .ih .itc img.cap { max-width: none; max-height: none; width: 100%; height: 100%; object-fit: cover; transform: scale(1.08); transform-origin: 0 100%; }
-.itc .stag { position: absolute; left: 0; right: 0; bottom: 0; font-size: 7px; line-height: 1.15; font-weight: 900; text-align: center; color: #fff; background: rgba(74,35,6,.85); letter-spacing: .02em; }
+.itc > * { grid-area: 1 / 1; } .itc .stag { align-self: end; justify-self: stretch; font-size: 7px; line-height: 1.15; font-weight: 900; text-align: center; color: #fff; background: rgba(74,35,6,.85); letter-spacing: .02em; }
 .nm .t { min-width: 0; }
 .nm b { display: block; font-weight: 800; font-size: .92rem; line-height: 1.2; max-width: 25ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nm small { display: inline-block; color: var(--muted); font-weight: 700; font-size: .72rem; }
@@ -668,7 +670,7 @@ tbody tr.thin { opacity: .72; }   /* one layer of fade per row, not one per cell
 
 /* item panel */
 .side { position: sticky; top: 72px; max-height: calc(100vh - 84px); overflow-y: auto; overflow-x: hidden; }
-.ip { padding: 12px; display: grid; gap: 11px; }
+.ip { padding: 12px; display: grid; gap: 11px; grid-template-columns: minmax(0, 1fr); }
 .ih { display: flex; gap: 12px; align-items: center; }
 .ih { align-items: flex-start; } .ih > div:not(.itc) { flex: 1; min-width: 0; }
 .share { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: middle; } .share .sh { border: 1px solid var(--line); background: var(--panel2); border-radius: 8px; width: 26px; height: 26px; cursor: pointer; font-size: .9rem; line-height: 1; } .share .sh:hover { border-color: var(--accent); } .share .sh.done { background: var(--up-soft); border-color: var(--up); color: var(--up); font-weight: 900; }
@@ -1603,7 +1605,11 @@ td:has(> .lgt) { white-space: nowrap; }
 .xs.tot em { margin-left: 3px; }
 .tg.unread { background: transparent; color: var(--muted); border: 1px dashed var(--line2); font-weight: 700; }
 .xs.tot, .xs.tot.upx, .xs.tot.downx { color: var(--ink); gap: 0; }
-.xs.tot em.up { color: var(--up); } .xs.tot em.down { color: var(--down); }
+.xs.tot em.up, .xs em.up { color: var(--up); } .xs.tot em.down, .xs em.down { color: var(--down); }
+/* a difference scrolls must have added: blue, as on the new card (Dec 22 2026) */
+.xs em.scr { font-style: normal; color: #1f5fd6; } :root[data-theme="dark"] .xs em.scr { color: #8db4ff; }
+.pbtag em { font-style: normal; font-weight: 800; } .pbtag em.up { color: var(--up); } .pbtag em.down { color: var(--down); }
+.pbtag em.scr { color: #1f5fd6; } :root[data-theme="dark"] .pbtag em.scr { color: #8db4ff; }
 
 /* channel and room stand out on every listing line */
 .li small .wh, .lgl small .wh { font-weight: 900; color: var(--ink); }
@@ -1865,6 +1871,11 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .cfbody { padding: 0 12px 12px; }
 .cfbody > .bchartw { margin-top: 0; }
 .fullh { display: inline-block; margin: -4px 14px 8px; font-size: .8rem; font-weight: 800; }
+/* an equipment listing's stat tags ride in the seller line, which otherwise ends in "..." when long: below desktop
+   that line wraps so "9 ATT" is never cut off, also when the seller's name wasn't read (span.unk) (QA-004, Dec 21 2026) */
+@media (max-width: 1024px) {
+  .ip .li .lshop > b:has(.lgt), .ip .li .lshop > span:first-child:has(.lgt) { white-space: normal; overflow: visible; }
+}
 /* phones: the table becomes rows of price, shop and pin; headings stay as the sort bar */
 @media (max-width: 640px) {
   .lhead, .lhead.lhsales { grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 0 6px; }
@@ -1878,7 +1889,7 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .ppx:hover { background: var(--panel2); color: var(--ink); } .ppx:focus-visible { outline: 3px solid var(--focus); }
 .pinpop:not(.sheet) .ppx { display: none; }
 .pinpop.sheet .ppx { width: 44px; height: 44px; }
-@media (max-width: 640px) { .hstat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .hstat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .hstat dt { white-space: normal; } }
 .histw .bchartw { max-width: 760px; }
 /* Nov 28 2026 fixes: the By stats icon sat on top of its text; the card's numbers fill the header's right side;
    a Sort by menu people can see; every column heading shows it sorts */

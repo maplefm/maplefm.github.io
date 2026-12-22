@@ -58,6 +58,9 @@ STREAM_DEFAULTS = {
     "quest_seconds": 20,              # how long that look lasts
     "quest_max_load": 8,              # skip the look while the server is this busy (1-minute load; it idles near 4 with 10 streams)
     "quest_publish_path": "data/stream-quests.json",
+    "pick_by_shops": True,            # fill free places with the channels that showed the most shops per hour lately
+    "zenith_first": True,             # a live Zenith channel (the site's stream-worlds file) goes ahead of Windia ones
+    "worlds_url": "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/stream-worlds-public.json",
 }
 
 LOGNAME = "stream.log"
@@ -1332,6 +1335,118 @@ def run_test(cfg, url, start, seconds):
     log(f"test done: {ch.frames} pictures, {ch.shops} shops read" + (f", megaphones: {m.read} lines read, {m.reused} looks reused a reading, {ch.megas} priced posts seen, {m.dropped} dropped, CPU {m.look_cpu:.1f}s finding and {m.read_cpu:.1f}s reading" if m else "") + ". See the review_stream folder.")
 
 
+# ------------------------------------------------------------------ which channels first (Dec 22 2026, decision S2)
+# The server can watch only a few of the live Classic channels, and they differ a lot: the top 10 gave 76% of rows and
+# about half gave almost none. So free places go to the channels that showed the most shops per hour while watched
+# lately, and a live Zenith channel goes first: streams are Zenith's only source besides the partner. Viewers only
+# break ties. Turn either off with pick_by_shops / zenith_first false in download/stream/settings.json.
+YIELD_FILE = os.path.join(HERE, "stream_yield.json")     # {login: {"s": shops, "h": hours watched}}, halving each week
+YIELD_HALF_LIFE = 7 * 86400
+
+def load_yield():
+    try: d = json.load(open(YIELD_FILE, encoding="utf-8"))
+    except Exception: return {}
+    out = {}
+    for k, v in (d.items() if isinstance(d, dict) else []):
+        if isinstance(v, dict) and all(isinstance(v.get(x), (int, float)) and not isinstance(v.get(x), bool) and v.get(x) >= 0 for x in ("s", "h")):
+            out[str(k)] = {"s": float(v["s"]), "h": float(v["h"])}
+    return out
+
+def save_yield(y):
+    try:
+        tmp = YIELD_FILE + ".tmp"; json.dump(y, open(tmp, "w", encoding="utf-8")); os.replace(tmp, YIELD_FILE)
+    except OSError:
+        pass
+
+def note_yield(y, chans, dt):
+    """Count dt seconds of watching for every watched channel, and the shops each read since last time; older counts fade."""
+    if dt <= 0: return y
+    f = 0.5 ** (dt / YIELD_HALF_LIFE)
+    for e in y.values(): e["s"] *= f; e["h"] *= f
+    for login, c in chans.items():
+        e = y.setdefault(login, {"s": 0.0, "h": 0.0})
+        new = max(0, c.shops - getattr(c, "_ycount", 0)); c._ycount = c.shops
+        e["h"] += dt / 3600.0; e["s"] += new
+    for k in [k for k, e in y.items() if k not in chans and e["h"] < 0.01 and e["s"] < 0.01]: del y[k]
+    return y
+
+def prior_rate(y):
+    """What an unknown channel is assumed to give: the middle shops per hour of channels watched an hour or more."""
+    r = sorted(e["s"] / e["h"] for e in y.values() if e["h"] >= 1)
+    return r[len(r) // 2] if r else 1.0
+
+def shop_rate(y, login, prior):
+    """Shops per hour, pulled toward the prior by one made-up hour, so one lucky shop doesn't jump the queue."""
+    e = y.get(login) or {}
+    return (e.get("s", 0.0) + prior) / (e.get("h", 0.0) + 1.0)
+
+def sw_hash(text):
+    """53-bit hash, identical to board.js swHash and tools/streamworld.py cyrb53 (UTF-16 code units)."""
+    M = 0xFFFFFFFF
+    imul = lambda a, b: (a * b) & M
+    h1, h2 = 0xDEADBEEF, 0x41C6CE57
+    data = str(text).encode("utf-16-le")
+    for i in range(0, len(data), 2):
+        ch = data[i] | (data[i + 1] << 8)
+        h1 = imul(h1 ^ ch, 2654435761); h2 = imul(h2 ^ ch, 1597334677)
+    h1 = imul(h1 ^ (h1 >> 16), 2246822507) ^ imul(h2 ^ (h2 >> 13), 3266489909)
+    h2 = imul(h2 ^ (h2 >> 16), 2246822507) ^ imul(h1 ^ (h1 >> 13), 3266489909)
+    return format(4294967296 * (2097151 & h2) + (h1 & M), "x")
+
+_ZEN = {"t": -1e18, "at": -1e18, "zh": set()}
+def zenith_hashes(cfg, now=None, fetch=None):
+    """Hashes of the Zenith channels from the site's stream-worlds file, fetched at most hourly. A missing, broken or
+    stale (over 12 h) file gives none, so nothing goes first on old knowledge."""
+    now = time.time() if now is None else now
+    if now - _ZEN["t"] >= 3600:
+        _ZEN["t"] = now
+        try:
+            if fetch is None:
+                req = urllib.request.Request(cfg["streams"]["worlds_url"], headers={"User-Agent": "clubfm-stream-reader"})
+                with urllib.request.urlopen(req, timeout=20) as r: j = json.load(r)
+            else:
+                j = fetch()
+            at = datetime.datetime.fromisoformat(str(j["at"]).replace("Z", "+00:00")).timestamp()
+            if j.get("v") == 2 and isinstance(j.get("zh"), list):
+                _ZEN["zh"] = {str(k) for k in j["zh"]}; _ZEN["at"] = at
+        except Exception as e:
+            log("could not fetch stream worlds:", str(e)[:80])
+    return _ZEN["zh"] if now - _ZEN["at"] <= 12 * 3600 else set()
+
+def is_zenith(name, zh):
+    return bool(zh) and sw_hash("clubfm-stream-world:" + str(name)) in zh
+
+def rank_key(cfg, c, y, zh, prior):
+    """Sort key for a live channel: titles that say Classic first, then Zenith, then shops per hour, then viewers."""
+    st = cfg["streams"]
+    classic = wanted(cfg, c)[1] == "Classic"
+    zen = bool(st.get("zenith_first", True)) and is_zenith(c.get("name") or c["login"], zh)
+    rate = shop_rate(y, c["login"], prior) if st.get("pick_by_shops", True) else 0.0
+    return (not classic, not zen, -rate, -c.get("viewers", 0))
+
+def swap_out(cfg, chans, waiting, y, zh, prior, now):
+    """When every place is taken, the one watched channel to give up for the best waiting one, or None. A Zenith
+    channel waiting takes the place of the weakest non-Zenith one watched 10+ minutes. Any other waiting channel needs
+    a known record (an hour watched) of at least twice the shops per hour of the weakest one watched 30+ minutes."""
+    st = cfg["streams"]
+    if not waiting or len(chans) < st["max_streams"]: return None
+    best = waiting[0]
+    cand = []
+    for login, c in chans.items():
+        d = {"login": login, "name": getattr(c, "name", login), "title": getattr(c, "title", ""), "viewers": 10 ** 6}
+        cand.append((rank_key(cfg, d, y, zh, prior), login, now - getattr(c, "started", now), is_zenith(d["name"], zh)))
+    cand.sort(reverse=True)                                  # weakest first
+    if st.get("zenith_first", True) and wanted(cfg, best)[1] == "Classic" and is_zenith(best.get("name") or best["login"], zh):
+        for key, login, age, zen in cand:
+            if not zen and age >= 600: return login
+        return None
+    if not st.get("pick_by_shops", True) or (y.get(best["login"]) or {}).get("h", 0) < 1: return None
+    b = shop_rate(y, best["login"], prior)
+    for key, login, age, zen in cand:
+        if zen or age < 1800 or (y.get(login) or {}).get("h", 0) < 1: continue
+        return login if b >= 2 * shop_rate(y, login, prior) else None
+    return None
+
 # ------------------------------------------------------------------ past broadcasts
 
 def gql(q):
@@ -1695,6 +1810,7 @@ def main():
     threading.Thread(target=reddit_loop, daemon=True).start()
     log("Stream Reader started. Watching up to", st["max_streams"], "streams at 360p, switching up to", st["max_full"], "to full quality when a shop opens. Publishing is", "ON" if cfg["publish"] else "OFF")
     names, live = {}, []
+    yld = load_yield(); zh = set(); prior = 1.0
     icon_state = {}; quest_pub = 0
     last_check = 0; last_pub = time.time(); last_save = 0
     while True:
@@ -1709,7 +1825,8 @@ def main():
                 try:
                     found = live_channels(cfg)
                     pick = [c for c in found if wanted(cfg, c)[0]]
-                    pick.sort(key=lambda c: (wanted(cfg, c)[1] != "Classic", -c["viewers"]))
+                    zh = zenith_hashes(cfg, t); prior = prior_rate(yld)
+                    pick.sort(key=lambda c: rank_key(cfg, c, yld, zh, prior))
                     live = [c["login"] for c in pick]
                     for c in found: names[c["login"]] = c["name"]
                     remember_channels([c for c in pick if wanted(cfg, c)[1] == "Classic"])
@@ -1724,6 +1841,11 @@ def main():
                             c.stop = True; c.feed and c.feed.close()
                             log(f"{c.name}: moving on" + (" (no shop opened lately)" if login in live else " (went offline)"))
                             del chans[login]
+                    waiting = [c for c in pick if c["login"] not in chans]
+                    out = swap_out(cfg, chans, waiting, yld, zh, prior, t)
+                    if out:
+                        c = chans.pop(out); c.stop = True; c.feed and c.feed.close()
+                        log(f"{c.name}: moving on (making room for {waiting[0]['name']}, " + ("a Zenith channel)" if is_zenith(waiting[0]["name"], zh) else "more shops per hour)"))
                     for c in waiting:
                         if len(chans) >= st["max_streams"]:
                             break
@@ -1733,6 +1855,7 @@ def main():
                     log("could not check Twitch:", e)
                 write_status(chans, live, names)
             if t - last_save > 30:
+                note_yield(yld, chans, min(t - last_save, 120) if last_save else 0); save_yield(yld)
                 stores.save(); last_save = t
                 note_live_seen(list(chans), t)
             hot = stores.hot()

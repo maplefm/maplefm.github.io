@@ -1,3 +1,5 @@
+// Dec 22 2026: equipment opens the B1 card by default (PR 1037); this test is about the card before it, so it asks
+// for that card with ?equip=cur (B1 has its own test, tests/equip-b1.cjs)
 // Cycle 7 Stage C: the owner's section 10 demonstrations for the equipment card (PR 969), on the real board (recorded
 // market pack, offline) in both worlds. Every listing and sale below is made up here (made-up sellers "demo-…", no real
 // data). The checks read what the card SHOWS (text in the table, version lines, copies list, compare), never the view's
@@ -36,7 +38,7 @@ const DRAW = async (c) => {
   const copies = [...host.querySelectorAll(".eq-ct tbody tr")].map((t) => ({ stat: (t.querySelector(".eq-c-s") || {}).innerText || "", price: (t.querySelector(".eq-c-pr") || {}).innerText || "", text: t.innerText.replace(/\s+/g, " ").trim() }));
   const cmp = host.querySelector(".eq-cmp");
   host.scrollIntoView();
-  return { rows, copies, cmp: cmp ? cmp.innerText.replace(/\s+/g, " ") : "", all: host.innerText, wide: Math.max(host.scrollWidth - host.clientWidth, document.scrollingElement.scrollWidth - innerWidth),
+  return { rows, copies, more: (host.querySelector(".eq-more") || {}).textContent || "", cmp: cmp ? cmp.innerText.replace(/\s+/g, " ") : "", all: host.innerText, wide: Math.max(host.scrollWidth - host.clientWidth, document.scrollingElement.scrollWidth - innerWidth),
            world: (D.world || (location.search.match(/w=(\w+)/) || [0, "windia"])[1]), title: (host.querySelector("h4") || {}).textContent || "" };
 };
 
@@ -45,7 +47,7 @@ const DRAW = async (c) => {
   const pages = {};
   async function pg(view, world) {
     const key = view + world; if (pages[key]) return pages[key];
-    const p = await open((world === "zenith" ? "/?w=zenith" : "/") + "#item=" + encodeURIComponent("Work Gloves"), view);
+    const p = await open((world === "zenith" ? "/?w=zenith&equip=cur" : "/?equip=cur") + "#item=" + encodeURIComponent("Work Gloves"), view);
     await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#ip .ih"); }, null, { timeout: 40000 });
     await p.waitForFunction(() => document.querySelector(".eqv .eq-vt"), null, { timeout: 20000 });
     return (pages[key] = p);
@@ -114,11 +116,13 @@ const DRAW = async (c) => {
   // 12. readability on desktop, tablet, phone: no sideways scroll, the stat first in each copy row
   for (const view of ["desktop", "tablet", "phone"]) {
     const r = await draw({ buy: ladder }, view, "windia", "windia-12-" + view);
-    ok("12 " + view + ": nothing wider than the screen, stat first", r.wide <= 1 && r.copies.length > 10 && /^\d+ ATT/.test(r.copies[0].stat), JSON.stringify({ wide: r.wide, first: r.copies[0] }));
+    // a phone starts at 8 copies with a "Show N more" button (Dec 21 2026); larger screens start at 40
+    const many = view === "phone" ? r.copies.length === 8 && /^Show \d+ more/.test(r.more) : r.copies.length > 10;
+    ok("12 " + view + ": nothing wider than the screen, stat first", r.wide <= 1 && many && /^\d+ ATT/.test(r.copies[0].stat), JSON.stringify({ wide: r.wide, n: r.copies.length, more: r.more, first: r.copies[0] }));
   }
   // 14. worlds: the real board's copies for each world come only from that world's data
   for (const world of ["windia", "zenith"]) {
-    const p = await open((world === "zenith" ? "/?w=zenith" : "/") + "#item=" + encodeURIComponent("Work Gloves"), "desktop");
+    const p = await open((world === "zenith" ? "/?w=zenith&equip=cur" : "/?equip=cur") + "#item=" + encodeURIComponent("Work Gloves"), "desktop");
     await p.waitForFunction(() => document.querySelector(".eqv .eq-vt"), null, { timeout: 40000 });
     const w = await p.evaluate(() => { const D = fmD(), i = D.byName["Work Gloves"], C = window.FMEQ._t.copies(i); const own = new Set([...(i.buy || []), ...(i.asks || []), ...(i.sales || [])]); return { n: C.length, foreign: C.filter((c) => !own.has(c.l)).length, world: D.world || null }; });
     ok("14 " + world + ": every copy on the card is this world's own", w.n > 0 && w.foreign === 0, JSON.stringify(w));

@@ -83,7 +83,8 @@ for f in glob.glob(os.path.join(DATA, "*.json")):
             t = r.get("t") or st
             if not t:
                 continue
-            key = (r.get("s"), name, r["p"], r.get("q", 1), int(t // 3600))
+            # _o tells apart identical copies in one shop (finding O, Dec 21 2026): three at one price are three
+            key = (r.get("s"), name, r["p"], r.get("q", 1), r.get("_o", 0), int(t // 3600))
             if key in seen:
                 continue
             seen.add(key)

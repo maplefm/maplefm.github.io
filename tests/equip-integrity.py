@@ -52,7 +52,7 @@ def run(summary, prev=None, public=None, ib=None, itemdb=ITEMDB):
 def st(R, n): return R.checks.get(n, {}).get("status")
 def held(R, c): return [q for q in R.quarantine if q["check"] == c]
 EQ = [k for k in ("equip_spot_rule_hides", "equip_variant_vanished", "equip_public_ladder", "equip_sale_not_findable", "equip_variants_collapsed",
-                  "equip_grade_hides_values", "equip_digit_misread", "equip_unknown_as_clean", "equip_stat_sanity", "equip_unread_by_source", "equip_listing_conflict")]
+                  "equip_grade_hides_values", "equip_digit_misread", "equip_unknown_as_clean", "equip_stat_sanity", "equip_unread_by_source", "equip_listing_conflict", "equip_stat_plausible")]
 
 # 0. grade names: every value parses, one and two digits, "or more" and "or less", weapons' totals
 ok("grade names: +1 to +40 ATT each parse to their own value", all(EI.parse_grade("+%d ATT" % v) == ("gain", "ATT", v, v) for v in VALUES))
@@ -205,6 +205,36 @@ R = run(board([gaunt(exact_ladder())]), ib=inbox(cheap + [dict(rare[0], x=None)]
 ok("an unread copy at 80M is not reported (it may be a placeholder)", st(R, "equip_spot_rule_hides") == "ok")
 R = run(board([gaunt(exact_ladder())]), ib=inbox(cheap + [dict(rare[0], p=19_000_000)]))
 ok("a read copy under the cutoff is not reported", st(R, "equip_spot_rule_hides") == "ok")
+
+# 10c. stat plausibility by source (Cycle 8 section 9): rules from the item's own base stats, never a cap, never a drop.
+# Test Gauntlets: WDEF 3, CRIT 1, 5 slots; drop band 1 on each.
+def GX(x, s): return L("Test Gauntlets", 3000, x, so=False, s=s)
+good = [GX({"WDEF": 3, "CRIT": 1, "SLOTS": 5, "UP": 0}, "G%d" % k) for k in range(20)]
+def plaus(rows, who="sender-two"): return run(board([gaunt(exact_ladder())]), ib=inbox(rows, who))
+def pdet(R): return " ".join(R.checks["equip_stat_plausible"].get("items") or [])
+R = plaus(good + [GX({"WDEF": 2, "CRIT": 2, "SLOTS": 5, "UP": 0}, "N1"), GX({"WDEF": 4, "CRIT": 1, "SLOTS": 5, "UP": 0}, "N2")] * 3)
+ok("stat plausibility: natural rolls inside the band are fine", st(R, "equip_stat_plausible") == "ok", R.checks.get("equip_stat_plausible"))
+R = plaus(good + [GX({"WDEF": 28, "CRIT": 1, "SLOTS": 0, "UP": 5}, "S%d" % k) for k in range(5)] + [GX({"WDEF": 3, "CRIT": 26, "ATT": 40, "SLOTS": 0, "UP": 5}, "S9")])
+ok("stat plausibility: a 5-slot copy with WDEF 28 (+25) or 40 ATT is fine (no cap on legit gains)", st(R, "equip_stat_plausible") == "ok", R.checks.get("equip_stat_plausible"))
+R = plaus(good + [GX({"WDEF": 9, "CRIT": 1, "SLOTS": 5, "UP": 0}, "O%d" % k) for k in range(2)])
+ok("stat plausibility: a never-scrolled copy outside the drop band (2 of 22) is a warning, kept as read",
+   st(R, "equip_stat_plausible") == "warn" and "clean_off_band 2" in pdet(R) and len(held(R, "equip_stat_plausible")) == 2, R.checks.get("equip_stat_plausible"))
+R = plaus(good + [GX({"WDEF": 1, "CRIT": 1, "SLOTS": 0, "UP": 5}, "B1"), GX({"WDEF": 15, "CRIT": 1, "SLOTS": 4, "UP": 1}, "B2")])
+ok("stat plausibility: a stat under base minus band and a gain over 5 per used slot are both named",
+   st(R, "equip_stat_plausible") == "warn" and "below_base 1" in pdet(R) and "over_gain 1" in pdet(R), pdet(R))
+R = plaus(good + [GX({"CRIT": 1, "SLOTS": 5, "UP": 0}, "M%d" % k) for k in range(3)])
+ok("stat plausibility: reads missing a line the item always has (3 of 23) are a warning, never read as a zero",
+   st(R, "equip_stat_plausible") == "warn" and "3 miss a line" in pdet(R) and "(none)" in pdet(R), pdet(R))
+R = plaus(good * 3 + [GX({"WDEF": 9, "CRIT": 1, "SLOTS": 5, "UP": 0}, "O1")])
+ok("stat plausibility: 1 odd read in 61 stays ok (2% line)", st(R, "equip_stat_plausible") == "ok", pdet(R))
+R = plaus(good[:10] + [GX({"WDEF": 9, "CRIT": 1, "SLOTS": 5, "UP": 0}, "O%d" % k) for k in range(5)])
+ok("stat plausibility: under 20 full reads a source is not judged", st(R, "equip_stat_plausible") == "ok", pdet(R))
+R = plaus([dict(r, t=T - 2 * 86400) for r in good + [GX({"WDEF": 9, "CRIT": 1, "SLOTS": 5, "UP": 0}, "O%d" % k) for k in range(5)]])
+ok("stat plausibility: reads older than 24 hours are not judged", st(R, "equip_stat_plausible") == "ok", pdet(R))
+R = plaus(good + [GX({"WDEF": 9, "CRIT": 1, "SLOTS": 5, "UP": 0}, "O%d" % k) for k in range(2)], who="Real Scanner Name")
+ok("stat plausibility: the report names no source", "Real Scanner Name" not in json.dumps(R.checks) + json.dumps(R.quarantine) and EI.anon("Real Scanner Name") in pdet(R), pdet(R))
+R = plaus(good + [GX({"WDEF": 9, "CRIT": 1, "SLOTS": 5, "UP": 0}, "O%d" % k) for k in range(40)])
+ok("stat plausibility: at most 20 reads are held for review", len(held(R, "equip_stat_plausible")) == 20 and "clean_off_band 40" in pdet(R), len(held(R, "equip_stat_plausible")))
 
 # 11. the command line: counts only in the log, and the report is written
 tmp = os.path.join(os.environ.get("TMPDIR", "/tmp"), "equip-integrity-test"); os.makedirs(tmp, exist_ok=True)

@@ -41,7 +41,10 @@ jobs:
       - name: Loop
         env:
           GH_TOKEN: ${{ github.token }}
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
         run: |
+          # the outside monitor's key leaves the environment before anything else runs; only heartbeat.py gets it back
+          hbkey="${HC_PING_KEY:-}"; unset HC_PING_KEY
           git config --global user.name maplefm
           git config --global user.email maplefm@users.noreply.github.com
           PUB="$GITHUB_WORKSPACE"
@@ -52,7 +55,7 @@ jobs:
           # run left the board without new scans for that long; the pump only needs the latest copy (Nov 28 2026)
           git clone -q --depth 5 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
           end=$(( $(date +%s) + 330*60 ))
-          n=0; lastsig=""; lastwd=0; lastjob=0; lastcov=$(date +%s)
+          n=0; lastsig=""; lastwd=0; lastjob=0; lasthb=0; lastcov=$(date +%s)
           while [ $(date +%s) -lt $end ]; do
             cd /tmp/arch
             git fetch -q origin live && git reset -q --hard origin/live
@@ -108,10 +111,18 @@ jobs:
             # (data/integrity-*.json, never copied to the public branch, never posted) and changes no price or listing.
             # Rollback: remove tools/priceintegrity.py on main (or revert the PR); this guard skips it at the next pass.
             # Zenith next-day accuracy rides along: the same scoring tools/pricev2log.py does for Windia, own files.
+            # Price-label calibration, REPORT ONLY (Cycle 8 section 9, Dec 21 2026): each world's trust labels scored against
+            # the next day's sales (private data/labelcalib-*.json); the integrity report says when a label promises more
+            # than it delivers. Rollback: remove tools/labelcalib.py on main (both this step and --labels then skip).
             if [ $(( n % 15 )) -eq 0 ] && [ -f $T/priceintegrity.py ]; then
-              timeout 120 python3 $T/priceintegrity.py --summary data/summary.json --prev /tmp/integ-prev-windia.json --public data/summary-public.json --inbox data/inbox.json --other-inbox data/inbox-zenith.json --accuracy data/accuracy.json --itemdb data/itemdb.json --out data/integrity-windia.json || true
+              LW=; LZ=
+              if [ -f $T/labelcalib.py ]; then
+                timeout 60 python3 $T/labelcalib.py data/summary.json data/labelcalib-windia.json && LW="--labels data/labelcalib-windia.json"
+                timeout 60 python3 $T/labelcalib.py data/summary-zenith.json data/labelcalib-zenith.json && LZ="--labels data/labelcalib-zenith.json"
+              fi
+              timeout 120 python3 $T/priceintegrity.py --summary data/summary.json --prev /tmp/integ-prev-windia.json --public data/summary-public.json --inbox data/inbox.json --other-inbox data/inbox-zenith.json --accuracy data/accuracy.json --itemdb data/itemdb.json $LW --out data/integrity-windia.json || true
               cp data/summary.json /tmp/integ-prev-windia.json 2>/dev/null || true
-              timeout 120 python3 $T/priceintegrity.py --summary data/summary-zenith.json --prev /tmp/integ-prev-zenith.json --public data/summary-zenith-public.json --inbox data/inbox-zenith.json --other-inbox data/inbox.json --itemdb data/itemdb.json --out data/integrity-zenith.json || true
+              timeout 120 python3 $T/priceintegrity.py --summary data/summary-zenith.json --prev /tmp/integ-prev-zenith.json --public data/summary-zenith-public.json --inbox data/inbox-zenith.json --other-inbox data/inbox.json --itemdb data/itemdb.json $LZ --out data/integrity-zenith.json || true
               cp data/summary-zenith.json /tmp/integ-prev-zenith.json 2>/dev/null || true
               timeout 60 python3 $T/pricev2log.py data/summary-zenith.json data/pricev2-log-zenith.json data/pricev2-report-zenith.json || true
               git add -A data
@@ -154,7 +165,7 @@ jobs:
             if [ "$sig" != "$lastsig" ]; then echo "{\"at\":$(date +%s%3N),\"v\":\"$sig\"}" > data/live.sig; lastsig="$sig"; fi
             git add -A data
             git add -f data/stream-quests.json 2>/dev/null || true
-            git add -f data/covhours.json data/health.json data/lifetime-public.json data/summary-zenith-public.json data/hunt.json data/hunt-zenith.json data/cheap-windia.json data/cheap-zenith.json 2>/dev/null || true
+            git add -f data/covhours.json data/health.json data/lifetime-public.json data/summary-zenith-public.json data/hunt.json data/hunt-zenith.json data/cheap-windia.json data/cheap-zenith.json data/stream-worlds-public.json 2>/dev/null || true
             for f in /tmp/arch/data/records-*.json; do [ -f "$f" ] && cp "$f" data/ && git add -f "data/$(basename "$f")"; done; true   # ignored by the live branch's .gitignore otherwise
             if ! git diff --cached --quiet; then
               git commit -q -m "Live pump: prices and ranks"
@@ -168,6 +179,12 @@ jobs:
             if [ $(( now - lastcov )) -ge 7200 ]; then gh workflow run covmap.yml --ref main -R "$GITHUB_REPOSITORY" && lastcov=$now || true; fi
             # the market close just after midnight Eastern and the Monday search check, on time (tools/jobstart.py)
             if [ $(( now - lastjob )) -ge 600 ]; then python3 /tmp/main/tools/jobstart.py "$GITHUB_REPOSITORY" || true; lastjob=$now; fi
+            # outside monitor (tools/heartbeat.py, Dec 22 2026): are both worlds' prices fresh and really online, and did the
+            # scans arrive. At most every 10 minutes. It can't stop the pump, and a monitor that hangs costs it 20 seconds at most
+            if [ $(( now - lasthb )) -ge 600 ] && [ -f $T/heartbeat.py ]; then
+              saved=0; timeout 30 git -C "$PUB" fetch -q origin live && git -C "$PUB" merge-base --is-ancestor HEAD FETCH_HEAD && saved=1
+              HC_PING_KEY="$hbkey" timeout 20 python3 $T/heartbeat.py pump "$PUB/data" /tmp/arch/data $saved || true; lasthb=$now
+            fi
             # between passes: every 15 seconds, deals from the Worker's fast lane go to #mega-deals right away
             for q in 1 2 3 4 5 6; do
               sleep 15

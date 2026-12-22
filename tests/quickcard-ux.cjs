@@ -34,7 +34,9 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); console.log((c ? "
     const ms = Date.now() - t0;
     ok(on && (await p.evaluate(() => document.querySelector("dialog.qc").classList.contains("on"))), `${tag}: Work Gloves opens its live card over the page (${ms} ms)`);
     const fr = p.frames().find((f) => /[?&]card=1/.test(f.url()));
-    const title = fr ? await fr.evaluate(() => { const t = document.querySelector("#side .ihead h3, #side h3, #side .iname"); return t ? t.textContent : document.querySelector("#side").innerText.slice(0, 200); }) : "";
+    // an equipment item draws the B1 card once its files arrive: wait for the item's name (up to 15 s)
+    if (fr) await fr.waitForFunction(() => document.querySelector("#side .eqb1 .b2-hd h2, #side .ihead h3, #side .ih h3, #side .iname"), null, { timeout: 15000 }).catch(() => {});
+    const title = fr ? await fr.evaluate(() => { const t = document.querySelector("#side .eqb1 .b2-hd h2, #side .ihead h3, #side .ih h3, #side h3, #side .iname"); return t ? t.textContent : document.querySelector("#side").innerText.slice(0, 200); }) : "";
     ok(/Work Gloves/.test(title), `${tag}: the card is for Work Gloves`);
     ok(/[?&]open=Work(\+|%20)Gloves/.test(p.url()), `${tag}: the address names the open item`);
     await p.goBack(); await p.waitForTimeout(500);

@@ -11,6 +11,11 @@ on:
     - cron: "43 8 * * 0"          # Cycle 7 QA schedule: weekly planted-fault run (qa-faults job only), Sundays ~3:43 AM ET
 permissions:
   contents: read
+# A newer push to the same pull request ends the tests of the older one: nobody needs that answer any more (102 of 250 runs
+# on Dec 20 to 22 2026). Runs on main, by hand and on the clock each have a group of their own and are never stopped.
+concurrency:
+  group: smoke-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # Dec 15 2026: the checks run as four jobs.
   #   smoke        every page and every rule that does not depend on what the market holds right now
@@ -22,6 +27,11 @@ jobs:
   smoke:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
+    # At most 3 of these at a time, so 12 of GitHub's 20 places for tests and 8 for the live site's own jobs. On Dec 22 2026 the
+    # tests filled all 20 and the price job waited 19 minutes for one. The rest wait in line, none is dropped (queue: max)
+    concurrency:
+      group: smoke-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
+      queue: max
     timeout-minutes: 35       # Dec 20 2026: the job runs 22-25 min (tools/smoke.cjs ~6 min, world switch ~3.5, ledger ~1.5) and PR 985's run was cut at 25m08s by the limit alone. More time, no test dropped; a hung step still stops at 35
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +59,13 @@ jobs:
       - name: Item card popup slices
         # each item's slice of the board holds only its rows, renumbered right, and ends with its name (Dec 4 2026)
         run: python3 tests/cardslice.py
+      - name: Accounts backup
+        # worker-backup/ with made-up accounts: what a copy holds, that it opens only with the recovery key, every failure
+        # said, nothing lost to thinning, and a restore that gives back every record (Dec 22 2026)
+        run: node --experimental-sqlite tests/backup-worker.mjs && python3 tests/backup-watch.py
+      - name: Daily report counts each copy once
+        # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
+        run: python3 tests/report-copies.py
       - name: Board ships the minified, hash-stamped files
         # a debug switch (board.js?dbg=1) sat on the live board for four days in Oct and Nov: bigger download, no cache stamp
         run: |
@@ -76,6 +93,22 @@ jobs:
           QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs
           python3 tests/watchdog-page-retry.py
           python3 tests/watchdog-ledger-compare.py
+      # Cycle 8 (Dec 20 2026): the watchdog's QA outcome watch (tools/qawatch.py, report only) finds report-only steps
+      # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
+      - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
+        run: python3 tests/qawatch.py
+      - name: Private archive and its token are watched
+        run: python3 tests/archive-watch.py
+      - name: Tests leave room for the live site's jobs, and saving places weakens no test
+        run: python3 tests/ci-queue.py
+      - name: Outside monitor hears only checked results, and its key goes nowhere else
+        run: python3 tests/heartbeat.py
+      # Dec 22 2026 (owner rule): production runs without any AI service. Fails if an AI host, SDK, key, binding or
+      # workflow step enters the site, server, scanners or jobs. The self-test plants one of each kind.
+      - name: Nothing in production needs an AI service
+        run: |
+          python3 tests/no-ai-dependency.py --selftest
+          python3 tests/no-ai-dependency.py
       # Dec 18 2026: a character who has left Maple Island never gets an island map (ranking, static pages, quest route,
       # build guides, every sort on the training tab); a Beginner still there gets island maps only. Uses /tmp/world.json
       # from the step above. The fault run plants 4 breaks in a copy of the engine and each must be caught by name.
@@ -181,6 +214,10 @@ jobs:
         run: node --experimental-sqlite tests/fast-lane-reads.mjs
       - name: "Visitors' fast lane carries no install tag; the pump's copy keeps it"
         run: node --experimental-sqlite tests/fast-public-keys.mjs
+      - name: "Members' listings download carries no install tag; the board reloads a copy kept with the old keys"
+        run: node --experimental-sqlite tests/member-inbox-keys.mjs
+      - name: "Rows the inbox turns away are kept privately for replay, read only with the pump's key"
+        run: node --experimental-sqlite tests/held-rows.mjs
       - name: Every Price by stat box, picked, lists its own copies tagged with it (never empty, never more than it counts)
         run: LOCAL=1 STRICT=1 ITEMS="Emerald Earrings,Blue Sauna Robe,Red Viper,Pan Lid,Black Napoleon" node tests/pbs-box-sweep.cjs
       - name: Mega Deals on failed or base copies are checked against the board's grade table
@@ -189,6 +226,10 @@ jobs:
         run: python3 tests/deals-partner-cap.py
       - name: Mega Deals tab feed is for holders only
         run: node tests/mega-feed-worker.mjs
+      - name: "The quest log and training build are still there afterwards (two devices, two tabs, failed saves, a shared computer)"
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/saved-quests.mjs
       - name: Every !price answer is counted, with who asked
         run: node tests/counters-worker.mjs
       - name: New listings since a time are streamed, only what changed
@@ -209,6 +250,14 @@ jobs:
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           python3 tests/archsplit.py && python3 tests/archsplit-faults.py
+      - name: "Resale prediction monitor (Cycle 8 owner section 7, off until approved): sealing, scoring, flags, planted faults"
+        run: |
+          python3 -m pip install -q --break-system-packages cryptography==44.0.0
+          python3 tests/resalewatch.py && python3 tests/resalewatch-faults.py
+      - name: "Exact-stat engine (offline, not public): unit tests and the shared Python/JS evidence vectors (findings B-F, J, O)"
+        run: |
+          python3 -m unittest tools/equipprice/tests/test_engine.py tools/equipprice/tests/test_contract.py tools/equipprice/tests/test_vectors.py tools/equipprice/tests/test_finding_j.py tools/equipprice/tests/test_manipulation.py
+          node tools/equipprice/tests/vectors.cjs
       - name: "Sales ledger: order-independent sales, upload checkpoints, safety wrapper, ledger vs vault (finding L), planted faults"
         run: |
           python3 -m unittest discover -s tools/salesledger/tests -p 'test_*.py'
@@ -246,12 +295,16 @@ jobs:
         run: python3 tests/price-integrity.py
       - name: "Equipment price integrity (report only): every ATT value 1-15 and up to 40, vanished and merged grades, misread digits"
         run: python3 tests/equip-integrity.py
+      - name: "Price-label calibration (report only): each label against next-day sales, floors, stale runs, counts-only log"
+        run: python3 tests/labelcalib.py
       - name: "Pump integrity step: report-only, private, survives a crash, and rollback by removing the tool"
         run: python3 tests/integrity-wiring.py
       - name: "Partner feed watch (report only): outages, misreads, worlds mixed up, our scanners' overlap; no names in the report"
         run: python3 tests/source-watch.py
       - name: "Twitch channels playing Zenith stay off Windia's board; the public copy has hashes only"
         run: python3 tests/stream-world.py
+      - name: "Stream reader picks channels by shops per hour, a live Zenith channel first (switches in settings.json)"
+        run: python3 tests/stream-pick.py
       - name: "No real scanner in a test or new in public code (made-up scanners only; this log is public)"
         run: python3 tests/fixture-names.py && node tests/off-ladder.cjs
       - name: "Only the partner shows as Partner, found without an install tag; ranks.json names, never tags"
@@ -320,6 +373,9 @@ jobs:
   market:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
+    concurrency:
+      group: market-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
+      queue: max
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -375,10 +431,49 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/market-variants.cjs
+      - name: Separate equipment copies keep their own stats, and one copy seen again stays one (finding O)
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-copies.cjs
+      - name: Scrolled equipment above the old fixed window still counts
+        # no artificial stat limits (owner, Dec 21 2026): 17-20 ATT gloves and +18 M.ATT wands reach Price by roll; misreads stay out
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-no-cap.cjs
+      - name: Saved items stay what the player saved (10+ sets, two devices on one account, an item with no price here)
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/my-items-data.mjs
+      - name: Saved things reach the account, or the page says they did not (failed saves, overlapping edits, two tabs, two people)
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/settings-save.mjs
+      - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
+        # owner approved B1 Dec 22 2026: what it promises, on the real board and the recorded market
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-b1.cjs
       - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
         env:
           FIXTURE: market-a
         run: node tests/cheapest-now-shared.cjs
+      # Dec 22 2026: reporting a listing sold confirmed before the server answered and left it "Likely still up"; a shop
+      # window crop drew at 76 px over the next Mega Deals row. New, so report only (owner's H10/M14 rule)
+      - name: "Report only: Sold on a shop listing does what it says (phone and desktop)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/sold-report.cjs phone & P=$!
+          node tests/sold-report.cjs desktop; D=$?
+          wait $P && exit $D
+      - name: "Report only: item pictures keep their size and place (four screen sizes), and every icon file meets the standard"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/item-images.cjs; I=$?
+          python3 tools/iconcheck.py && exit $I
       - name: The pack replays the same every time, and a page read it cannot answer fails
         run: node tests/fixture-selftest.cjs
       - name: Fixture serves the site's own data/ files (equipment registry) from the checkout
@@ -430,6 +525,31 @@ jobs:
       - name: "Report only: watchdog visitor check (confirmed crashes alert at 2, unconfirmed shown and alert at 3)"
         continue-on-error: true
         run: python3 tests/watchdog-visitors.py
+  backup-rehearsal:
+    # Weekly (and by hand): a whole accounts backup and restore in Cloudflare's own runtime, with made-up accounts, then the
+    # owner's recovery page and the recovery command. Needs no key and no Cloudflare access. A failure fails the run, so
+    # the watchdog says so.
+    if: github.event.schedule == '43 8 * * 0' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_PATH: ${{ github.workspace }}/node_modules
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Tools
+        run: |
+          npm i --no-save miniflare@4.20260730.0 esbuild@0.28.2 wrangler@4.176.2 playwright@1.48.2
+          npx playwright install chromium
+      - name: Back up, lose everything, put it back
+        run: node worker-backup/tools/rehearse.mjs 300
+      - name: The recovery page and the recovery command
+        run: node --experimental-sqlite worker-backup/tools/recovery-check.mjs
+      - name: The written recovery steps, into empty stores
+        run: node --experimental-sqlite worker-backup/tools/cloud-test.mjs --local
+      - name: Planted faults
+        run: python3 tests/backup-faults.py
   qa-faults:
     # Weekly (and by hand): planted-fault runs prove the report-only checks above still catch what they were built to
     # catch, each for the intended reason; a crash or a skipped check never counts as a catch. About 60 minutes.
@@ -456,9 +576,38 @@ jobs:
         env:
           FIXTURE: market-a
         run: python3 tests/xsurface/xsurface-faults.py
+      - name: Price and equipment integrity checks, price-label calibration, planted faults
+        run: python3 tests/equip-integrity-faults.py && python3 tests/labelcalib-faults.py
+  # Dec 22 2026 (owner: Chrome, Firefox and WebKit). New, so report only; the same cases are required on Chromium in stability
+  saves-engines:   # once a day and by hand, not on every change: two more jobs per change made the queue longer for everyone
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '13 8 * * *'
+    runs-on: ubuntu-24.04   # Playwright has no Firefox or WebKit for 26.04 yet
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { engine: [firefox, webkit] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: "Report only: the ${{ matrix.engine }} browser"
+        continue-on-error: true
+        run: npm i --no-save playwright@1.52.0 && timeout -k 10 600 npx playwright install --with-deps ${{ matrix.engine }}
+      - name: "Report only: saved lists on ${{ matrix.engine }}"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          git fetch -q --depth 1 origin b84a835e3528eb9427d09ef83ca04143853d19d9
+          git worktree add -q "$RUNNER_TEMP/old" b84a835e3528eb9427d09ef83ca04143853d19d9
+          OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/saved-tabs.mjs
   stability:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
+    concurrency:
+      group: stability-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
+      queue: max
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -487,11 +636,33 @@ jobs:
         run: |
           node tests/smooth-ux.cjs chromium phone
           node tests/smooth-ux.cjs chromium desktop
+      # QA-005 (Dec 21 2026): a layer per board row made the phone scroll check fail on about half its runs. New, so
+      # report only like the other new checks (owner's H10/M14 rule)
+      - name: "Report only: board rows draw without layers of their own (recorded pack, phone and desktop)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/board-layers.cjs
+      - name: An out-of-date tab or a late device never brings back what a player removed (the page with the server code of this checkout)
+        # Dec 22 2026: beside the version of the site from before any of the save repairs, kept here by its commit
+        env:
+          FIXTURE: market-a
+        run: |
+          git fetch -q --depth 1 origin b84a835e3528eb9427d09ef83ca04143853d19d9
+          git worktree add -q "$RUNNER_TEMP/old" b84a835e3528eb9427d09ef83ca04143853d19d9
+          OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/saved-tabs.mjs
+          # and beside the page that was live right before this one (PR 1068)
+          git fetch -q --depth 1 origin aac76543c28c21c906a169b1750f64da72385a1f
+          git worktree add -q "$RUNNER_TEMP/last" aac76543c28c21c906a169b1750f64da72385a1f
+          for c in oldtab olddevice oldserver oldcleared oldrace; do OLD_ROOT="$RUNNER_TEMP/last" node --experimental-sqlite tests/saved-tabs.mjs $c; done
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
+    concurrency:
+      group: live-market-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
+      queue: max
     timeout-minutes: 25
     continue-on-error: true
     steps:
