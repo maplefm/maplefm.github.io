@@ -14,9 +14,22 @@
 // Known problems: tests/sitesweep-known.json lists what is already on the audit's findings list, each with its finding
 // id. A problem in that list is reported but does not fail; a new one fails. An entry that no longer happens is reported
 // as fixed, so the list only shrinks by a person removing it.
+//
+// Load budgets (phone size): for each kind of page (the first part of its address: item, map, builds, ...; a page that
+// is the only one of its kind is its own kind), how many requests it makes, how many bytes of script, style, pictures
+// and data it loads (as served, before compression), and how many elements it builds. tests/sitesweep-budgets.json holds
+// the limits; going over one is a new problem. `--budgets` prints limits measured on this checkout (20% over today) for
+// a person to review and commit: limits are never raised by the run itself.
 const fs = require("fs"), path = require("path"), cp = require("child_process");
 const pw = require("playwright"), fx = require("./fixture.cjs");
-const ROOT = path.join(__dirname, ".."), OUT = process.argv[2] || path.join(require("os").tmpdir(), "sitesweep.json");
+const ROOT = path.join(__dirname, ".."), OUT = process.argv.slice(2).find((a) => !a.startsWith("--")) || path.join(require("os").tmpdir(), "sitesweep.json");
+const BUDGETS = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "sitesweep-budgets.json"), "utf8")).kinds || {}; } catch (e) { return {}; } })();
+const SHA = (pg) => "sha256:" + require("crypto").createHash("sha256").update(pg).digest("hex").slice(0, 12);
+// pages listed by a hash in the known list (named after a person) are listed the same way in the budgets
+const HASHED = new Set(Object.keys((() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "sitesweep-known.json"), "utf8")).problems; } catch (e) { return {}; } })()).map((k) => k.split(" | ")[1]).filter((x) => x && x.startsWith("sha256:")));
+const budgetKey = (k) => HASHED.has(SHA(k)) ? SHA(k) : k;
+const kindOf = (pg) => { const m = pg.match(/^\/([^/]+)\/./); return m ? m[1] : pg; };   // /item/apple/ -> item; /market/ and /map.html are their own
+const LOAD = ["requests", "script", "stylesheet", "image", "data", "elements"];
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg",
   ".gif": "image/gif", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain", ".xml": "application/xml", ".webmanifest": "application/manifest+json" };
 const SIZES = { phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 },
@@ -130,7 +143,9 @@ async function sweep(list, sizes, axeSrc) {
   for (const size of sizes) {
     const ctx = await browser.newContext(Object.assign({ colorScheme: "light", reducedMotion: "reduce" }, SIZES[size])); await serve(ctx);
     for (const pg of list) {
-      const p = await ctx.newPage(), errs = [];
+      const p = await ctx.newPage(), errs = [], load = { requests: 0, script: 0, stylesheet: 0, image: 0, data: 0 }, sized = [];
+      if (size === "phone") p.on("requestfinished", (rq) => sized.push(rq.sizes().then((z) => { load.requests++; const t = rq.resourceType();
+        const k = t === "script" ? "script" : t === "stylesheet" ? "stylesheet" : t === "image" ? "image" : t === "fetch" || t === "xhr" ? "data" : null; if (k) load[k] += z.responseBodySize; }).catch(() => {})));
       // a script that fails only because another site was refused here (a CDN, a font) is not the page's fault
       p.on("pageerror", (e) => { const m = String(e.message).split("\n")[0]; if (!/https?:\/\/(?!maplefm\.gg|api\.maplefm\.gg|raw\.githubusercontent\.com)[^\s'"]+.*(failed to load|Failed to fetch|NetworkError)/i.test(m)) errs.push(m.slice(0, 160)); });
       let r = { page: pg, size }; const t0 = Date.now();
@@ -140,6 +155,8 @@ async function sweep(list, sizes, axeSrc) {
         await p.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {});
         await p.waitForTimeout(500);
         Object.assign(r, await measure(p, size));
+        if (size === "phone") { await Promise.all(sized); load.elements = await p.evaluate(() => document.getElementsByTagName("*").length); r.load = load;
+          const b = BUDGETS[budgetKey(kindOf(pg))]; if (b) LOAD.forEach((k) => { if (b[k] != null && load[k] > b[k]) add("over its load budget", pg, size, k); }); }
         if (axeSrc && AXE_SIZES.has(size)) {
           await p.addScriptTag({ content: axeSrc });
           r.axe = await p.evaluate(async () => { const a = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, resultTypes: ["violations"] });
@@ -168,8 +185,9 @@ async function sweep(list, sizes, axeSrc) {
 // every size; each planted page must be caught by the check named for it, at phone size. A crash never counts as a catch.
 async function selftest(axeSrc) {
   const D = "/tests/sitesweep-plants/", want = { wide: "wider than the screen", offside: "control off the side of the screen", covered: "control covered by another element",
-    picture: "picture does not load", error: "script error", noname: "accessibility critical" };
+    picture: "picture does not load", error: "script error", noname: "accessibility critical", heavy: "over its load budget" };
   if (!axeSrc) delete want.noname;
+  BUDGETS.tests = { requests: 20, script: 20000, stylesheet: 20000, image: 50000, data: 1000, elements: 400 };   // the plants' own kind (/tests/...)
   let fails = 0; const ok = (n, c, note) => { fails += !c; console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + note)); };
   const clean = await sweep([D + "clean.html"], Object.keys(SIZES), axeSrc);
   ok("the clean page passes at every size (sideways row, sticky header, labelled field, picture)", !Object.keys(clean.problems).length, Object.keys(clean.problems).join("; "));
@@ -186,12 +204,18 @@ if (require.main === module) (async () => {
   const axeSrc = process.env.AXE === "0" ? null : (() => { try { return fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8"); } catch (e) { return null; } })();
   if (process.env.AXE !== "0" && !axeSrc) { console.log("FAIL axe-core is not installed (npm i --no-save axe-core@4.14.1), or set AXE=0"); process.exit(1); }
   if (process.argv.includes("--selftest")) return selftest(axeSrc);
+  if (process.argv.includes("--budgets")) {
+    const { res } = await sweep(pages(), ["phone"], null), kinds = {};
+    res.filter((r) => r.load).forEach((r) => { const k = budgetKey(kindOf(r.page)), b = kinds[k] || (kinds[k] = {}); LOAD.forEach((x) => { b[x] = Math.max(b[x] || 0, Math.ceil(r.load[x] * 1.2)); }); });
+    console.log(JSON.stringify({ about: "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest sampled page of that kind when it was set. Raise one only in a reviewed pull request that says why.", at: new Date().toISOString().slice(0, 10), kinds: Object.fromEntries(Object.entries(kinds).sort()) }, null, 1));
+    return;
+  }
   const list = pages(), sizes = (process.env.SIZES || Object.keys(SIZES).join(",")).split(",");
   console.log(`${list.length} pages at ${sizes.length} sizes (${sizes.join(", ")}), accessibility ${axeSrc ? "on" : "off"}`);
   const { problems, res } = await sweep(list, sizes, axeSrc);
   // a page that is named after a person (a streamer's page) is listed by the start of its address's sha256, "sha256:" + 12
   // hex, so no real name goes into the test files (tests/fixture-names.py checks them)
-  const sha = (pg) => "sha256:" + require("crypto").createHash("sha256").update(pg).digest("hex").slice(0, 12);
+  const sha = SHA;
   const asKnown = (k) => { const p = k.split(" | "); if (KNOWN.problems && KNOWN.problems[k]) return k; p[1] = sha(p[1]); return p.join(" | "); };
   const known = KNOWN.problems || {}, now = Object.keys(problems), pageOf = (k) => { const p = k.split(" | ")[1]; return p.startsWith("sha256:") ? list.find((x) => sha(x) === p) : p; };
   const fresh = now.filter((k) => !known[asKnown(k)]), seen = new Set(now.map(asKnown));

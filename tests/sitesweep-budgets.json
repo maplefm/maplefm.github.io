@@ -1,0 +1,342 @@
+{
+ "about": "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest sampled page of that kind when it was set. Raise one only in a reviewed pull request that says why.",
+ "at": "2026-12-22",
+ "kinds": {
+  "/": {
+   "requests": 281,
+   "script": 613534,
+   "stylesheet": 232058,
+   "image": 292785,
+   "data": 33997392,
+   "elements": 7406
+  },
+  "/404.html": {
+   "requests": 10,
+   "script": 53141,
+   "stylesheet": 26990,
+   "image": 1623,
+   "data": 0,
+   "elements": 123
+  },
+  "/bot/": {
+   "requests": 9,
+   "script": 46763,
+   "stylesheet": 26990,
+   "image": 1623,
+   "data": 0,
+   "elements": 152
+  },
+  "/builds/": {
+   "requests": 33,
+   "script": 60194,
+   "stylesheet": 72172,
+   "image": 37461,
+   "data": 0,
+   "elements": 281
+  },
+  "/contribute.html": {
+   "requests": 16,
+   "script": 56380,
+   "stylesheet": 26990,
+   "image": 2698,
+   "data": 8271,
+   "elements": 387
+  },
+  "/crafting/": {
+   "requests": 17,
+   "script": 60194,
+   "stylesheet": 72172,
+   "image": 25265,
+   "data": 0,
+   "elements": 170
+  },
+  "/earn.html": {
+   "requests": 17,
+   "script": 56380,
+   "stylesheet": 26990,
+   "image": 2698,
+   "data": 8271,
+   "elements": 387
+  },
+  "/guides/": {
+   "requests": 15,
+   "script": 60194,
+   "stylesheet": 59694,
+   "image": 1623,
+   "data": 0,
+   "elements": 158
+  },
+  "/how-it-works.html": {
+   "requests": 10,
+   "script": 53141,
+   "stylesheet": 26990,
+   "image": 1623,
+   "data": 0,
+   "elements": 226
+  },
+  "/item/": {
+   "requests": 267,
+   "script": 66131,
+   "stylesheet": 59694,
+   "image": 293022,
+   "data": 154286,
+   "elements": 10648
+  },
+  "/items/": {
+   "requests": 266,
+   "script": 66131,
+   "stylesheet": 59694,
+   "image": 293022,
+   "data": 154286,
+   "elements": 10648
+  },
+  "/map.html": {
+   "requests": 22,
+   "script": 100810,
+   "stylesheet": 26990,
+   "image": 1623,
+   "data": 64559,
+   "elements": 236
+  },
+  "/maps/": {
+   "requests": 17,
+   "script": 60194,
+   "stylesheet": 72172,
+   "image": 25265,
+   "data": 0,
+   "elements": 1155
+  },
+  "/market.html": {
+   "requests": 30,
+   "script": 50002,
+   "stylesheet": 26990,
+   "image": 17915,
+   "data": 462446,
+   "elements": 324
+  },
+  "/market/": {
+   "requests": 32,
+   "script": 50002,
+   "stylesheet": 26990,
+   "image": 17915,
+   "data": 462446,
+   "elements": 324
+  },
+  "/monsters/": {
+   "requests": 101,
+   "script": 60194,
+   "stylesheet": 72172,
+   "image": 31152,
+   "data": 0,
+   "elements": 592
+  },
+  "/quests.html": {
+   "requests": 20,
+   "script": 73175,
+   "stylesheet": 26990,
+   "image": 1623,
+   "data": 516200,
+   "elements": 218
+  },
+  "/quests/": {
+   "requests": 17,
+   "script": 60194,
+   "stylesheet": 72172,
+   "image": 25265,
+   "data": 0,
+   "elements": 2134
+  },
+  "/recap/": {
+   "requests": 16,
+   "script": 60194,
+   "stylesheet": 59694,
+   "image": 25265,
+   "data": 0,
+   "elements": 497
+  },
+  "/report.html": {
+   "requests": 17,
+   "script": 56380,
+   "stylesheet": 26990,
+   "image": 25265,
+   "data": 449444,
+   "elements": 166
+  },
+  "/scan/": {
+   "requests": 16,
+   "script": 83692,
+   "stylesheet": 26990,
+   "image": 4922,
+   "data": 8,
+   "elements": 300
+  },
+  "/shop.html": {
+   "requests": 14,
+   "script": 50002,
+   "stylesheet": 26990,
+   "image": 1623,
+   "data": 455645,
+   "elements": 143
+  },
+  "/shortcuts.html": {
+   "requests": 11,
+   "script": 53141,
+   "stylesheet": 26990,
+   "image": 1623,
+   "data": 4671,
+   "elements": 585
+  },
+  "/streamers.html": {
+   "requests": 12,
+   "script": 56380,
+   "stylesheet": 26990,
+   "image": 1623,
+   "data": 0,
+   "elements": 198
+  },
+  "/terms.html": {
+   "requests": 10,
+   "script": 53141,
+   "stylesheet": 26990,
+   "image": 1623,
+   "data": 0,
+   "elements": 166
+  },
+  "/training/": {
+   "requests": 17,
+   "script": 60194,
+   "stylesheet": 72172,
+   "image": 25265,
+   "data": 0,
+   "elements": 210
+  },
+  "/windia/": {
+   "requests": 102,
+   "script": 60194,
+   "stylesheet": 59694,
+   "image": 93180,
+   "data": 0,
+   "elements": 940
+  },
+  "/zenith/": {
+   "requests": 102,
+   "script": 60194,
+   "stylesheet": 59694,
+   "image": 95392,
+   "data": 0,
+   "elements": 938
+  },
+  "builds": {
+   "requests": 44,
+   "script": 60194,
+   "stylesheet": 72172,
+   "image": 46323,
+   "data": 0,
+   "elements": 1944
+  },
+  "c": {
+   "requests": 293,
+   "script": 613534,
+   "stylesheet": 232058,
+   "image": 297910,
+   "data": 34016218,
+   "elements": 8162
+  },
+  "crafting": {
+   "requests": 113,
+   "script": 60194,
+   "stylesheet": 72172,
+   "image": 116042,
+   "data": 0,
+   "elements": 2098
+  },
+  "guides": {
+   "requests": 72,
+   "script": 60194,
+   "stylesheet": 59694,
+   "image": 56602,
+   "data": 0,
+   "elements": 768
+  },
+  "item": {
+   "requests": 22,
+   "script": 71561,
+   "stylesheet": 59694,
+   "image": 3914,
+   "data": 1524371,
+   "elements": 1211
+  },
+  "items": {
+   "requests": 209,
+   "script": 60194,
+   "stylesheet": 59694,
+   "image": 235560,
+   "data": 0,
+   "elements": 5648
+  },
+  "map": {
+   "requests": 34,
+   "script": 78680,
+   "stylesheet": 72172,
+   "image": 33090,
+   "data": 0,
+   "elements": 650
+  },
+  "monster": {
+   "requests": 50,
+   "script": 62806,
+   "stylesheet": 72172,
+   "image": 52614,
+   "data": 0,
+   "elements": 966
+  },
+  "quest": {
+   "requests": 48,
+   "script": 69141,
+   "stylesheet": 72172,
+   "image": 43550,
+   "data": 0,
+   "elements": 543
+  },
+  "quests": {
+   "requests": 18,
+   "script": 60194,
+   "stylesheet": 72172,
+   "image": 26340,
+   "data": 0,
+   "elements": 1443
+  },
+  "recap": {
+   "requests": 15,
+   "script": 57236,
+   "stylesheet": 59694,
+   "image": 25265,
+   "data": 0,
+   "elements": 503
+  },
+  "scan": {
+   "requests": 10,
+   "script": 50002,
+   "stylesheet": 26990,
+   "image": 1623,
+   "data": 0,
+   "elements": 196
+  },
+  "sha256:40e79c7a516b": {
+   "requests": 285,
+   "script": 616773,
+   "stylesheet": 232058,
+   "image": 292785,
+   "data": 33997388,
+   "elements": 7406
+  },
+  "training": {
+   "requests": 33,
+   "script": 62806,
+   "stylesheet": 72172,
+   "image": 31572,
+   "data": 0,
+   "elements": 950
+  }
+ }
+}

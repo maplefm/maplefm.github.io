@@ -1,0 +1,4 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Heavy page</title>
+<style>body{font:16px sans-serif;margin:0;padding:16px;color:#111;background:#fff}</style></head>
+<body><main><h1>Heavy page</h1><p>Planted: this page builds 3,000 elements, over the self-test's budget of 400 for this kind of page.</p><div id="w"></div>
+<script>var w = document.getElementById("w"); for (var i = 0; i < 3000; i++) { var s = document.createElement("span"); s.textContent = i % 10; w.appendChild(s); }</script></main></body></html>
