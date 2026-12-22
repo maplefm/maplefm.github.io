@@ -5,7 +5,9 @@
 //    Windia's before this;
 // 2. Zenith's own numbers are there and named;
 // 3. a Windia visitor's page is as it was built, with Windia's live numbers.
-// Uses real built pages from this checkout, so a new Windia number added to the template fails here too.
+// Uses real built pages, so a new Windia number added to the template fails here too: the ones in this checkout, which
+// are the pages live until the next build, and with ITEM_PAGES the ones this version's builder makes. Both matter: a line
+// the builder added once took the place of the price line, and only the new pages kept Windia's "Sells for".
 // 4. on a slow connection nothing of Windia's shows before the page's script has run.
 // Run: ITEM_PAGES=<freshly built pages> NODE_PATH=$(npm root -g) node tests/item-world-ux.cjs [chromium|webkit]
 const pw = require("playwright"), fs = require("fs"), path = require("path"), R = path.join(__dirname, "..");
@@ -14,11 +16,13 @@ let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n
 
 // the pages: one item with every plain part (List at, the answer sentence, the days, prices of other items) and one
 // piece of gear with a price by grade
-const all = fs.readdirSync(path.join(R, "item")).filter((d) => fs.existsSync(path.join(R, "item", d, "index.html")));
-const pick = (want) => { for (const d of all) { const h = fs.readFileSync(path.join(R, "item", d, "index.html"), "utf8"); if (want.every((w) => h.includes(w))) return { slug: d, html: h, name: JSON.parse(/window\.FM_ITEM=("(?:[^"\\]|\\.)*")/.exec(h)[1]) }; } throw new Error("no built page has " + want.join(" + ")); };
-const PLAIN = pick(["window.FM_ITEM", 'class="note v2p"', 'class="ans"', 'class="chg ', 'data-tab="History"', 'class="rel"', "NPC pays"]);
-const GEAR = pick(["window.FM_ITEM", 'data-tab="Grades"', "Typical clean", 'data-tab="History"', 'data-tab="Stats"']);
-console.log("pages: " + PLAIN.name + ", " + GEAR.name);
+const FRESH = process.env.ITEM_PAGES;
+const pick = (root, want) => { for (const d of fs.readdirSync(path.join(root, "item"))) { const file = path.join(root, "item", d, "index.html"); if (!fs.existsSync(file)) continue; const h = fs.readFileSync(file, "utf8"); if (want.every((w) => h.includes(w))) return { slug: d, html: h, set: root === R ? "" : ", new build", name: JSON.parse(/window\.FM_ITEM=("(?:[^"\\]|\\.)*")/.exec(h)[1]) }; } throw new Error("no built page in " + root + " has " + want.join(" + ")); };
+const plain = (root) => pick(root, ["window.FM_ITEM", 'class="note v2p"', 'class="ans"', 'class="chg ', 'data-tab="History"', 'class="rel"', "NPC pays"]);
+const gear = (root) => pick(root, ["window.FM_ITEM", 'data-tab="Grades"', "Typical clean", 'data-tab="History"', 'data-tab="Stats"']);
+const PAGES = [R].concat(FRESH ? [FRESH] : []).flatMap((root) => [plain(root), gear(root)]);
+const isPlain = (p) => PAGES.indexOf(p) % 2 === 0;
+console.log("pages: " + PAGES.map((p) => p.name + p.set).join(", "));
 
 // Zenith's numbers are ones no built page has
 const row = (item, x) => Object.assign({ item, kind: "sale", typ: 7770777, lo: 6660666, hi: 8880888, salesN: 41, n: 63, conf: "watched", flags: [], basis: "sales", v2p: null }, x);
@@ -48,6 +52,7 @@ const money = (t) => t.match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
     await c.route(/^https?:\/\//, (r) => {
       const u = new URL(r.request().url());
       if (u.hostname === "maplefm.gg") {
+        if (u.pathname === `/item/${page.slug}/`) return r.fulfill({ status: 200, contentType: "text/html", body: page.html });
         let f = u.pathname; if (f.endsWith("/")) f += "index.html"; const file = path.join(R, f);
         if (!file.startsWith(R) || !fs.existsSync(file)) return r.fulfill({ status: 204, body: "" });
         return r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "application/javascript" : f.endsWith(".css") ? "text/css" : f.endsWith(".html") ? "text/html" : "application/octet-stream", body: fs.readFileSync(file) });
@@ -79,14 +84,15 @@ const money = (t) => t.match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
     await c.close(); got.errs = errs; return got;
   };
   const built = (page) => { const t = /<div class="lay lay-item[\s\S]*?<p class="note" id="upd">/.exec(page.html)[0].replace(/<section class="blk" data-tab="(How to get|Stats)">[\s\S]*?<\/section>/g, ""); return t; };
-  for (const page of [PLAIN, GEAR]) {
+  for (const page of PAGES) {
+    const who = page.name + page.set;
     const same = new Set(money(page.name + " " + (/<p class="sub">.*?<\/p>/.exec(page.html) || [""])[0]));   // "Gloves Attack Scroll 60%" keeps its 60
     const kept = strip(built(page)).match(/(NPC pays|An NPC pays|Cash Shop) [\d.,KMB]+|(Best measured drop|Drops from)[^.]*(\.\d+[^.]*)?\./g) || []; kept.forEach((x) => money(x).forEach((m) => same.add(m)));
     const others = money((page.html.match(/<div class="rel">[\s\S]*?<\/div>/) || [""])[0].replace(/<a [\s\S]*?<\/a>/g, (a) => strip(a).replace(/ · [^·]*$/, ""))); others.forEach((m) => same.add(m));
     const windia = new Set(money(strip(built(page))).filter((m) => !same.has(m) && m.length > 1));
-    ok(`${page.name}: the built page has Windia numbers to look for`, windia.size >= 5, [...windia].join(" "));
+    ok(`${who}: the built page has Windia numbers to look for`, windia.size >= 5, [...windia].join(" "));
     for (const [kind, [zen, want]] of Object.entries(Z)) for (const how of kind === "a lead" || kind === "no price" ? ["saved", "link"] : ["saved"]) {
-      const g = await open(page, "Zenith", how, zen, which === "webkit" || how === "link"), n = `${page.name}, Zenith ${how === "link" ? "in the address" : "saved"}, ${kind}`;
+      const g = await open(page, "Zenith", how, zen, which === "webkit" || how === "link"), n = `${who}, Zenith ${how === "link" ? "in the address" : "saved"}, ${kind}`;
       const text = strip(g.text).replace(/20\d\d/g, ""), left = money(text).filter((m) => windia.has(m) && !/^(41|63|2|0)$/.test(m));
       ok(`${n}: none of Windia's numbers`, !left.length, left.join(" "));
       ok(`${n}: no other Windia words`, !/Windia/.test(text) && !g.chg && !/%/.test(g.big) && !/(sell for|Sells for \d.* to|sales seen so far|over the last)/.test(g.sum), text.slice(0, 300));
@@ -100,42 +106,42 @@ const money = (t) => t.match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
       ok(`${n}: no script errors, nothing wider than the screen`, !g.errs.length && g.wide <= 0, g.errs.join("; ") + " " + g.wide);
     }
     for (const how of ["none", "saved", "link"]) {
-      const g = await open(page, "Windia", how, null), n = `${page.name}, Windia ${how}`;
+      const g = await open(page, "Windia", how, null), n = `${who}, Windia ${how}`;
       const secs = [...page.html.matchAll(/<section class="blk[^"]*" data-tab="([^"]+)"/g)].map((m) => m[1]);
       ok(`${n}: every part still there`, g.secs.join() === secs.join() && g.sub.includes("· Windia ·"), g.secs.join() + " | " + secs.join());
-      ok(`${n}: Windia's live numbers`, g.big.startsWith("2.22M to 4.44M") && g.grid.includes("3.33M") && g.note.includes("3,330,333") && (page !== PLAIN || g.v2p === "List at 3.55M · Good buy under 2.11M"), JSON.stringify([g.big, g.grid, g.note, g.v2p]));
+      ok(`${n}: Windia's live numbers`, g.big.startsWith("2.22M to 4.44M") && g.grid.includes("3.33M") && g.note.includes("3,330,333") && (!isPlain(page) || g.v2p === "List at 3.55M · Good buy under 2.11M"), JSON.stringify([g.big, g.grid, g.note, g.v2p]));
       ok(`${n}: record and time`, g.rec.startsWith("Record sale: 9.11M") && /^Live as of/.test(g.upd) && g.cta.startsWith("/#item="), JSON.stringify([g.rec, g.upd, g.cta]));
       ok(`${n}: no script errors`, !g.errs.length, g.errs.join("; "));
     }
   }
   // the ways in and out: from Zenith's page to Windia's by its link, and the world picked on the board while a page is
   // open (in another tab, or before pressing Back, when the browser shows the page it kept)
-  {
+  for (const PLAIN of PAGES.filter(isPlain)) {
     const c = await b.newContext({ viewport: { width: 1280, height: 900 } }), serve = (r) => {
-      const u = new URL(r.request().url()), f = path.join(R, u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname);
+      const u = new URL(r.request().url()); if (u.pathname === `/item/${PLAIN.slug}/`) return r.fulfill({ status: 200, contentType: "text/html", body: PLAIN.html });
+      const f = path.join(R, u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname);
       if (/summary-/.test(u.pathname)) return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ at: Date.now(), rows: [row(PLAIN.name, /zenith/.test(u.pathname) ? {} : { typ: 3330333, lo: 2220222, hi: 4440444 })] }) });
       return u.hostname === "maplefm.gg" && fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "application/javascript" : f.endsWith(".css") ? "text/css" : "text/html", body: fs.readFileSync(f) }) : r.fulfill({ status: 204, body: "" });
     };
     await c.route(/^https?:\/\//, serve);
     const p = await c.newPage(), url = `https://maplefm.gg/item/${PLAIN.slug}/`, big = async (q) => { await (q || p).waitForTimeout(900); return ((await (q || p).textContent(".head .sub")) + " " + (await (q || p).textContent("#rng").catch(() => ""))).replace(/\s+/g, " "); };
-    await p.goto(url); let t = await big(); ok("no world picked: Windia", /Windia.*2\.22M/.test(t), t);
+    await p.goto(url); let t = await big(); ok("no world picked: Windia" + PLAIN.set, /Windia.*2\.22M/.test(t), t);
     const p2 = await c.newPage(); await p2.goto(url + "?w=windia"); await big(p2);
     await p2.evaluate(() => localStorage.setItem("fm-world", "Zenith"));
-    t = await big(); ok("Zenith picked in another tab: this page follows", /Zenith.*6\.66M/.test(t), t);
-    t = await big(p2); ok("a page opened with ?w= keeps the world in its address", /Windia.*2\.22M/.test(t), t);
-    await p.click("#upd a"); t = await big(); ok("See Windia's price opens Windia's page, not the card popup", /\?w=windia/.test(p.url()) && !/open=/.test(p.url()) && /Windia.*2\.22M/.test(t), p.url() + " " + t);
+    t = await big(); ok("Zenith picked in another tab: this page follows" + PLAIN.set, /Zenith.*6\.66M/.test(t), t);
+    t = await big(p2); ok("a page opened with ?w= keeps the world in its address" + PLAIN.set, /Windia.*2\.22M/.test(t), t);
+    await p.click("#upd a"); t = await big(); ok("See Windia's price opens Windia's page, not the card popup" + PLAIN.set, /\?w=windia/.test(p.url()) && !/open=/.test(p.url()) && /Windia.*2\.22M/.test(t), p.url() + " " + t);
     await p.goto(url); await big();
     await p.evaluate(() => { localStorage.setItem("fm-world", "Windia"); dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
-    t = await big(); ok("Windia picked before pressing Back: the kept page follows", /Windia.*2\.22M/.test(t), t);
+    t = await big(); ok("Windia picked before pressing Back: the kept page follows" + PLAIN.set, /Windia.*2\.22M/.test(t), t);
     await c.close();
   }
   // a slow connection: the page is drawn before item/live.js arrives. A Zenith visitor sees the name and "Loading", never
   // Windia's numbers, not even for a moment; a Windia visitor sees the page at once. Needs freshly built pages (the
   // smoke job's "Page builders" step makes them), since this is in the page itself.
-  const FRESH = process.env.ITEM_PAGES;
   if (!FRESH) console.log("skip  slow connection: set ITEM_PAGES to freshly built pages");
-  else for (const pg of [PLAIN, GEAR]) for (const [world, how] of [["Zenith", "saved"], ["Zenith", "link"], ["Windia", "saved"], ["Windia", ""]]) for (const fail of [false, true]) {
-    const html = fs.readFileSync(path.join(FRESH, "item", pg.slug, "index.html"), "utf8"), n = `slow connection, ${pg.name}, ${world} (${how || "nothing picked"}), page script ${fail ? "never arrives" : "late"}`;
+  else for (const pg of PAGES.filter((x) => x.set)) for (const [world, how] of [["Zenith", "saved"], ["Zenith", "link"], ["Windia", "saved"], ["Windia", ""]]) for (const fail of [false, true]) {
+    const html = pg.html, n = `slow connection, ${pg.name}, ${world} (${how || "nothing picked"}), page script ${fail ? "never arrives" : "late"}`;
     const c = await b.newContext({ viewport: { width: 390, height: 844 } }), p = await c.newPage();
     if (how === "saved") await c.addInitScript((w) => { try { localStorage.setItem("fm-world", w); } catch (e) {} }, world);
     await c.route(/^https?:\/\//, async (r) => {

@@ -61,7 +61,7 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     if (!head) return;
     var all = function (q, box) { return [].slice.call((box || head).querySelectorAll(q)); }, off = function (e) { if (e && e.parentNode) e.parentNode.removeChild(e); };
     var title = (head.querySelector("h1") || {}).textContent || name + " price", big = head.querySelector(".big"), sub = head.querySelector(".sub"), cta = head.querySelector("a.cta"), grid = head.querySelector(".grid");
-    var note = all("p.note").filter(function (e) { return !/\b(v2p|rec)\b/.test(e.className); })[0], how = note && note.querySelector('a[href^="/how-it-works"]');
+    var note = all("p.note").filter(function (e) { return e.id !== "owl" && !/\b(v2p|rec)\b/.test(e.className); })[0], how = note && note.querySelector('a[href^="/how-it-works"]');
     document.title = title + " in " + W + " · Club FM";
     if (sub) sub.textContent = sub.textContent.replace("· Windia ·", "· " + W + " ·");
     if (cta) cta.setAttribute("href", "/?w=" + W.toLowerCase() + "#item=" + encodeURIComponent(name));
