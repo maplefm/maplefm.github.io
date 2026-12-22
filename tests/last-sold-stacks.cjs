@@ -31,6 +31,8 @@ ok(L({ item: "Charm A", typ: 44444, sales: [P(10, 0.1), P(40000, 1)] }) === 10, 
 ok(L({ item: "Shades D", typ: 149999, sales: [P(999999, 0.1), P(149999, 25)] }) === 999999, "equipment never changes (it can't stack)");
 ok(L({ item: "Charm A", equip: true, typ: 44444, sales: [P(108000, 0.1), P(40000, 1)] }) === 108000, "items the board marks as equipment never change");
 ok(L({ item: "Ore E", typ: 25999, sales: [P(70000, 0.1), P(29000, 8)] }) === 29000, "etc items stack and are checked");
+ok(L({ item: "Charm A", typ: 99, sales: [P(1000, 0.1), P(90, 1)] }) === 1000, "Sells for under 100 mesos is no yardstick (1-meso Sells for), newest shows");
+ok(L({ item: "Charm A", typ: 100, sales: [P(1000, 0.1), P(90, 1)] }) === 90, "from 100 mesos the rule applies");
 ok(L({ item: "Rack C", typ: 0, sales: [P(100000, 0.1), W(19999, 9)] }) === 100000, "with no Sells for, the newest shows");
 ok(L({ item: "Unknown F", typ: 100, sales: [P(1000, 0.1), P(100, 9)] }) === 1000, "an item with no game id is left alone");
 ok(L({ item: "Charm A", typ: 44444, sales: [] }) === null, "no sales: nothing shown");

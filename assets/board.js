@@ -191,12 +191,13 @@
   // that costs 2x or more what the item sells for. The partner feed sends no quantity (every row says 1), so a stack
   // of 3 Safety Charms sold for 108K reads as one charm at 108K. Such a sale is still kept and counted everywhere else;
   // it just isn't offered as "the last price". With no other sale, the newest one stays. Only items that can stack
-  // (use, set-up, etc and cash; game ids from 2,000,000) are checked: equipment never sells in stacks.
+  // (use, set-up, etc and cash; game ids from 2,000,000) are checked: equipment never sells in stacks. Below 100 mesos
+  // Sells for is itself often one seller's 1-meso sales (Arrows for Crossbows "Sells for 1"), so it can't be the yardstick.
   function countUnread(x) { return x.who === "Partner" && (x.q || 1) === 1; }
   function lastSold(i) {
     var newest = function (a) { return a.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null); };
     var all = newest(i.sales || []);
-    if (!all || !(i.typ > 0) || i.equip || !(idOf(i.item) >= 2000000)) return all;
+    if (!all || !(i.typ >= 100) || i.equip || !(idOf(i.item) >= 2000000)) return all;
     return newest((i.sales || []).filter(function (x) { return !(countUnread(x) && x.u >= 2 * i.typ); })) || all;
   }
   function priceV2(it, now, sellerLast, itemLast) {
