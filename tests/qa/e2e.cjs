@@ -77,7 +77,7 @@ function fakeServer(o) {
     if (p === "/deals/mega") return S.member ? json(200, { deals: S.mega }) : json(401, { error: "sign in" });
     if (S.live && p === "/data/live") return S.member ? json(200, S.live) : json(401, { error: "sign in" });
     if (S.live && p === "/data/sig") return json(200, { v: 1 });
-    if (S.live && (p === "/data/snap")) return r.fulfill({ status: 200, contentType: "application/json", body: "null", headers: h });
+    if (S.live && p === "/data/snap" && !u.searchParams.get("w")) return r.fulfill({ status: 200, contentType: "application/json", body: "null", headers: h });
     if (S.live && p === "/data/fast") return json(200, { at: fixture.now(), docs: [] });
     return r.fallback();
   };

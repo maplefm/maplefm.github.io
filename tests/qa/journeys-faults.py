@@ -54,8 +54,8 @@ FAULTS = [
     ("page wider than the screen", css_add("body::after{content:'';display:block;width:1600px;height:1px}"), "layout", "desktop", "layout.board.no-sideways-page-scroll@desktop"),
     ("a fixed panel over the top of the screen", html_add('<div style="position:fixed;left:0;right:0;top:0;height:70vh;z-index:2147483647;background:rgba(0,0,0,.01)"></div>'), "layout", "desktop", "layout.board.no-control-covered@desktop"),
     ("tables pushed into a sideways scroller", css_add("#deals-view .tbox table{min-width:2400px}"), "layout", "desktop", "layout.deals.nothing-hidden-in-inner-scroller@desktop"),
-    ("controls past the right edge", css_add("#tabs,.tabs{width:2600px!important;max-width:none!important;overflow:visible!important}"), "layout", "desktop", "layout.board.no-control-cut-off@desktop"),
-    ("row icons drawn at 80 px", css_add(".itc img{width:80px!important;height:80px!important;max-width:none!important;max-height:none!important}"), "images", "desktop", "images.board.inside-their-box@desktop"),
+    ("controls past the right edge", css_add(".tabs{overflow:visible!important}.tabs #tab-prices{margin-left:calc(100vw - 90px)!important}"), "layout", "desktop", "layout.board.no-control-cut-off@desktop"),
+    ("row icons drawn at 80 px", css_add("tr img,li img,.li img{width:80px!important;height:80px!important;max-width:none!important;max-height:none!important}"), "images", "desktop", "images.mega.row-icons-at-most-48px@desktop", {"QA_CROPS": ","}),
     ("an icon with an opaque background square", opaque_icon(2070005), "images", "desktop", "images.card.no-opaque-background@desktop"),
     ("'undefined' shown to a player", html_add('<script>addEventListener("load",function(){var p=document.createElement("p");p.textContent="Cheapest: undefined mesos";document.body.prepend(p)})</script>'), "text", "desktop", "text.board.no-broken-values-shown@desktop"),
     ("a script error on the board", html_add('<script>setTimeout(function(){throw new Error("planted fault")},50)</script>'), "layout", "desktop", "text.board.no-script-errors@desktop"),
@@ -63,8 +63,10 @@ FAULTS = [
 ]
 
 
-def run(overlay, group, view):
-    out = tempfile.mktemp(suffix=".json"); env = dict(os.environ, QA_ONLY=group, QA_VIEWS=view)
+def run(overlay, group, view, extra=None):
+    # extra: settings for this fault's clean and faulted runs alike (e.g. no shop-window crops, so the Mega Deals
+    # rows start clean and the only oversized icon is the planted one)
+    out = tempfile.mktemp(suffix=".json"); env = dict(os.environ, QA_ONLY=group, QA_VIEWS=view, **(extra or {}))
     if overlay: env["SITE_OVERLAY"] = overlay
     else: env.pop("SITE_OVERLAY", None)
     p = subprocess.run(["node", J, "--json", out], cwd=ROOT, env=env, capture_output=True, text=True, timeout=1800)
@@ -74,20 +76,23 @@ def run(overlay, group, view):
 
 
 def main():
-    faults = [f for f in FAULTS if f[4]]
+    only = [x for x in os.environ.get("FAULTS_ONLY", "").split(",") if x]
+    faults = [f for f in FAULTS if f[4] and (not only or any(o in f[0] for o in only))]
     base = {}
-    for g, v in sorted(set((f[2], f[3]) for f in faults)):
-        r, err = run(None, g, v)
+    ex = lambda f: f[5] if len(f) > 5 else {}
+    for g, v, e in sorted(set((f[2], f[3], json.dumps(ex(f), sort_keys=True)) for f in faults)):
+        r, err = run(None, g, v, json.loads(e))
         if r is None: print("ERROR clean run of %s@%s could not run: %s" % (g, v, err)); sys.exit(1)
-        base.update(r)
+        base[(g, v, e)] = r
     caught = 0
-    for name, plant, g, v, target in faults:
-        b = base.get(target)
+    for f in faults:
+        name, plant, g, v, target = f[:5]; e = ex(f)
+        b = base[(g, v, json.dumps(e, sort_keys=True))].get(target)
         if not b or not b["pass"]:
             print("SKIP  %s: %s does not pass on the clean site, so it can't show a catch" % (name, target)); continue
         d = tempfile.mkdtemp()
         try:
-            plant(d); r, err = run(d, g, v)
+            plant(d); r, err = run(d, g, v, e)
         finally:
             shutil.rmtree(d, ignore_errors=True)
         x = (r or {}).get(target)

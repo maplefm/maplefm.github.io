@@ -139,7 +139,7 @@ const SCREENS = [
   ["board", "/", null], ["card", "/", N], ["deals", "/#deals", null], ["mega", "/", "@mega"], ["sell", "/#sell", null], ["positions", "/#positions", null],
   ["item-page", "/item/steely-throwing-knives/", null], ["equip-page", "/item/work-gloves/", null], ["market", "/market.html", null],
 ];
-const LAYOUT_PROBE = () => {
+const LAYOUT_PROBE = (touchView) => {
   const W = innerWidth, H = innerHeight, vis = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && +s.opacity !== 0; };
   const name = (e) => (e.id ? "#" + e.id : e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/).slice(0, 2).join(".") : "")) + (e.innerText ? " '" + e.innerText.trim().replace(/\s+/g, " ").slice(0, 24) + "'" : "");
   const pageOver = document.documentElement.scrollWidth - W;
@@ -167,7 +167,8 @@ const LAYOUT_PROBE = () => {
     c.scrollIntoView({ block: "center", inline: "nearest" }); hit = coveredAt(c); window.scrollTo(sx, sy);
     if (hit) covered.push(name(c) + " under " + name(hit));
   }
-  const touch = matchMedia("(pointer: coarse)").matches;
+  // judged on every phone or tablet size, also where the engine cannot emulate touch (Firefox)
+  const touch = touchView || matchMedia("(pointer: coarse)").matches;
   // WCAG 2.2 target size (minimum) is 24 x 24 CSS px; a checkbox inside a bigger label counts as the label, a link in a
   // line of text is exempt (the standard's inline exception)
   const small = touch ? [...document.querySelectorAll("button, a[href], input:not([type=hidden]), select, [role=tab]")].filter((c) => { if (!vis(c)) return false; const t = c.closest("label") || c, r = t.getBoundingClientRect(); return r.top >= 0 && r.bottom <= H && (r.width < 24 || r.height < 24) && !(c.tagName === "A" && getComputedStyle(c).display === "inline"); }).slice(0, 8).map((c) => name(c) + (c.tagName === "INPUT" ? "[" + (c.type || "text") + (c.id ? " #" + c.id : "") + "]" : "") + " " + Math.round(c.getBoundingClientRect().width) + "x" + Math.round(c.getBoundingClientRect().height)) : [];
@@ -182,7 +183,7 @@ async function openScreen(S, view, sc) {
 }
 async function groupLayout(S, view) {
   for (const sc of SCREENS) await guard("layout." + sc[0], view, async () => {
-    const p = await openScreen(S, view, sc), m = await p.evaluate(LAYOUT_PROBE);
+    const p = await openScreen(S, view, sc), m = await p.evaluate(LAYOUT_PROBE, /phone|tablet|narrow|zoom/.test(view));
     rec("layout." + sc[0] + ".no-sideways-page-scroll", m.pageOver <= 1, m.pageOver + " px wider than the screen", view);
     rec("layout." + sc[0] + ".nothing-hidden-in-inner-scroller", m.hidden.length === 0, m.hidden.join(" || "), view);
     rec("layout." + sc[0] + ".no-control-cut-off", m.cut.length === 0, m.cut.join(" || "), view);
@@ -203,7 +204,7 @@ const IMG_PROBE = () => {
     let corner = null;
     try { if (im.complete && im.naturalWidth > 0) { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext("2d"); g.drawImage(im, 0, 0); const px = [[0, 0], [c.width - 1, 0], [0, c.height - 1], [c.width - 1, c.height - 1]].map(([x, y]) => g.getImageData(x, y, 1, 1).data[3]); corner = Math.min(...px); } } catch (e) { corner = "tainted"; }
     out.push({ src: src.replace(/^https:\/\/maplefm\.gg/, "").slice(0, 80), cls: (im.className + " " + (im.parentElement.className || "")).trim(), item: (im.closest("[data-item]") || {}).dataset ? (im.closest("[data-item]").dataset.item || "") : "", w: Math.round(r.width), h: Math.round(r.height), nat: im.naturalWidth + "x" + im.naturalHeight, broken: im.complete && im.naturalWidth === 0,
-      spill: Math.round(Math.max(r.right - box.right, r.bottom - box.bottom, box.left - r.left, box.top - r.top)), rowSpill: rr ? Math.round(Math.max(r.bottom - rr.bottom, rr.top - r.top)) : 0, inRow: !!row && row.tagName === "TR", corner });
+      spill: Math.round(Math.max(r.right - box.right, r.bottom - box.bottom, box.left - r.left, box.top - r.top)), rowSpill: rr ? Math.round(Math.max(r.bottom - rr.bottom, rr.top - r.top)) : 0, inRow: !!(im.closest("tr, li, .li, [data-item]")) && !im.closest(".ih, .hero, header"), corner });
   }
   return out;
 };
@@ -212,6 +213,7 @@ async function groupImages(S, view) {
   for (const sc of shots) await guard("images." + sc[0], view, async () => {
     const p = await openScreen(S, view, sc); await p.waitForTimeout(3500);   // the page's own icon retry waits 2.5 s
     const ims = await p.evaluate(IMG_PROBE);
+    if (process.env.QA_IMG_DUMP) console.log("pictures " + sc[0] + "@" + view + ": " + JSON.stringify(ims.slice(0, +process.env.QA_IMG_DUMP)));
     const big = ims.filter((i) => i.inRow && (i.w > 48 || i.h > 48)), spill = ims.filter((i) => i.spill > 2), row = ims.filter((i) => i.rowSpill > 2), opaque = ims.filter((i) => i.corner !== null && i.corner !== "tainted" && i.corner > 0 && (i.inRow || /itc|ic\b|mg-ic|cap/.test(i.cls))), broken = ims.filter((i) => i.broken);
     const fmt = (l) => l.slice(0, 5).map((i) => (i.item || i.src) + " " + i.w + "x" + i.h + " (" + i.cls + ")").join(" || ");
     rec("images." + sc[0] + ".row-icons-at-most-48px", big.length === 0, fmt(big), view);

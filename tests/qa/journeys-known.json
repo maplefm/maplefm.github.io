@@ -1,5 +1,5 @@
 {
- "_about": "Checks in tests/qa/journeys.cjs that fail because of an open defect. Each still counts as a failure; the report marks it KNOWN with its issue, and FIXED when it passes so it can be taken off this list. Never add an entry to make a run green: an entry needs an open issue in dev-cycle-8/02/ux-qa/ISSUES.md.",
+ "_about": "Checks in tests/qa/journeys.cjs that fail because of an open defect. Each still counts as a failure; the report marks it KNOWN with its issue, and FIXED when it passes so it can be taken off this list. Never add an entry to make a run green: an entry needs an open issue in dev-cycle-8/02/ux-qa/ISSUES.md. Views are the union of this sandbox and GitHub runner results (Dec 22): different system fonts move a few checks between \"cut off\" and \"hidden in a sideways strip\", so a run may print FIXED for an entry that only fails under the other font set.",
  "sold.ok.leaves-available-list": {
   "issue": "UX-SOLD-ROW",
   "why": "your own mark keeps the row in Where to buy; removing it is a visible change waiting on the owner's design pick",
@@ -227,10 +227,11 @@
  },
  "layout.mega.no-control-cut-off": {
   "issue": "UX-PHONE-TABS",
-  "why": "",
+  "why": "view tabs past the edge on phones; on an 820 px tablet the Mega Deals location buttons are cut off (same table issue as UX-PHONE-TABLES)",
   "views": [
    "narrow",
    "phone",
+   "tablet",
    "zoom125"
   ]
  },
@@ -398,6 +399,7 @@
   "why": "",
   "views": [
    "narrow",
+   "phone",
    "zoom125"
   ]
  },
@@ -406,6 +408,7 @@
   "why": "",
   "views": [
    "narrow",
+   "phone",
    "zoom125"
   ]
  },
@@ -414,6 +417,7 @@
   "why": "",
   "views": [
    "narrow",
+   "phone",
    "zoom125"
   ]
  },
@@ -428,6 +432,14 @@
  "layout.equip-page.nothing-hidden-in-inner-scroller": {
   "issue": "UX-PHONE-TABS",
   "why": "",
+  "views": [
+   "narrow",
+   "zoom125"
+  ]
+ },
+ "layout.item-page.nothing-hidden-in-inner-scroller": {
+  "issue": "UX-PHONE-TABS",
+  "why": "the item page section tabs put More in a sideways strip",
   "views": [
    "narrow",
    "zoom125"
