@@ -7634,6 +7634,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // computers: the newest sale, the price marks and Feedback sit in the Price Board's title, where they cover no listing
   // (owner, Dec 22 2026: nothing may lie over the entries). They open the same drawer, legend and form as ever
   $("m-sales").addEventListener("click", function () { closeMenus(); setTimeout(function () { drawerSet(true); }, 0); });
+  $("m-marks").addEventListener("click", function () { closeMenus(); setTimeout(function () { $("pt-marks").click(); }, 0); });
   [["pt-sales", function () { drawerSet(true); }], ["pt-marks", function () { var l = $("legendbox"); l.classList.add("nbo"); l.classList.remove("closed"); }], ["pt-fb", function () { $("fbk").click(); }]].forEach(function (z) { $(z[0]).addEventListener("click", function () { setTimeout(z[1], 0); }); });
   document.addEventListener("pointerdown", function (e) { var d = $("drawer"); if (d.classList.contains("open") && !d.contains(e.target)) drawerSet(false); }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("drawer").classList.contains("open")) drawerSet(false); });
