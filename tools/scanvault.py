@@ -543,6 +543,7 @@ def main():
     print("preservation: %d problem(s) this run" % len(PROBLEMS), flush=True)
     if expiring: raise SystemExit("scan vault: %d day(s) not saved and about to leave the Worker: %s" % (len(expiring), ", ".join(expiring)))
     if PROBLEMS: raise SystemExit("scan vault: %d preservation problem(s); see the lines above" % len(PROBLEMS))
+    if os.environ.get("GITHUB_OUTPUT") and idx: open(os.environ["GITHUB_OUTPUT"], "a").write("newest=%s\n" % max(idx))    # for the outside monitor
 
 
 def check_main():

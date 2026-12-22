@@ -17,11 +17,14 @@ jobs:
   save:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      newest: ${{ steps.save.outputs.newest }}
     steps:
       - uses: actions/checkout@v4
       - name: Decryption library for the sightings copy
         run: python3 -m pip install -q --break-system-packages cryptography==44.0.0
       - name: Save finished days
+        id: save
         env:
           INBOX_KEY: ${{ secrets.INBOX_KEY }}
           INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
@@ -139,3 +142,18 @@ jobs:
           git clone -q --filter=blob:none --sparse -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
           git -C /tmp/arch sparse-checkout set --no-cone /data/ledger/ /data/inbox.json /data/inbox-zenith.json /data/stream-worlds.json /data/stream-worlds-public.json
           python3 tools/accounting.py /tmp/arch --days 3
+  # A monitor outside GitHub hears how the night went (tools/heartbeat.py, Dec 22 2026): good only when both copies ended
+  # without a problem and yesterday is saved. If this never runs, that monitor e-mails the owner by itself.
+  outside:
+    name: Outside monitor
+    needs: [save, streams]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outside monitor
+        env:
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
+        run: python3 tools/heartbeat.py vault "${{ needs.save.result }}" "${{ needs.streams.result }}" "${{ needs.save.outputs.newest }}"
