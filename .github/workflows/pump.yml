@@ -54,6 +54,10 @@ jobs:
           # shallow: the full history (every 4-minute pass of a 70 MB state file) took 35 minutes to clone, so each new
           # run left the board without new scans for that long; the pump only needs the latest copy (Nov 28 2026)
           git clone -q --depth 5 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
+          # save_deals below pushes the five deal files during a pass, so the pass's own commit meets an earlier copy of
+          # them: for these five the pass's newer one stands. Any other file two jobs changed is still a real conflict.
+          git -C /tmp/arch config merge.newest.driver 'cp -f %B %A'
+          printf 'data/%s.json merge=newest\n' discord_deals discord_dealfeed discord_dealfeed_zenith discord_deals_zenith discord_zenith_out >> /tmp/arch/.git/info/attributes
           end=$(( $(date +%s) + 330*60 ))
           n=0; lastsig=""; lastwd=0; lastjob=0; lastcov=$(date +%s)
           # The quick deal check: deals from the Worker's fast lane go to #mega-deals right away, in both worlds. It runs
@@ -188,8 +192,8 @@ jobs:
             python3 $T/lifetime.py data data/lifetime.json data/lifetime-public.json /tmp/main/data/lifetime-seed.json || true; git add -A data
             if ! git diff --cached --quiet; then
               git commit -q -m "Pump: inbox, ranks and board"
-              # -X theirs: where save_deals already pushed an earlier copy of a deal file, this pass's newer one stands
-              for i in 1 2 3 4 5; do git pull --rebase --autostash -X theirs -q origin live && git push -q origin HEAD:live && break; sleep 7; done
+              # a real conflict is called off, so the next pass starts clean instead of inside a half-done rebase
+              for i in 1 2 3 4 5; do git pull --rebase --autostash -q origin live && git push -q origin HEAD:live && break; git rebase --abort 2>/dev/null || true; sleep 7; done
             fi
             # Cloudflare R2 copy, week 1 of the move: every archive data file also goes to R2 (changed ones only), nothing
             # reads it yet; every 15 passes data/r2-status.json records the file-by-file comparison (tools/r2copy.py)

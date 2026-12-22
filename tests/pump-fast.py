@@ -72,8 +72,9 @@ ok("the pass's own files are saved too", r.archive("inbox_state").isdigit(), r.a
 fn = re.search(r"^save_deals\(\).*?^\) \|\| true; \}\n", loop, re.S | re.M)
 ok("the pump has a save step for deals", fn is not None)
 if fn:
+    setup = "".join(l + "\n" for l in loop.splitlines() if "merge.newest" in l or "info/attributes" in l)
     def rig():
-        r = Rig(); r.sh("git clone -q --depth 5 -b live file://%s/arch.git arch" % r.t); open(r.t + "/save.sh", "w").write(fn.group(0).replace("/tmp/", r.t + "/") + "save_deals\n"); return r
+        r = Rig(); r.sh("git clone -q --depth 5 -b live file://%s/arch.git arch" % r.t); r.sh(setup.replace("/tmp/", r.t + "/")); open(r.t + "/save.sh", "w").write(fn.group(0).replace("/tmp/", r.t + "/") + "save_deals\n"); return r
     def put(r, f, v): open(r.t + "/arch/data/%s.json" % f, "w").write(v)
     r = rig(); put(r, "discord_deals", '{"n":1}'); put(r, "inbox_state", "half written"); put(r, "summary", "staged"); r.sh("git -C arch add data/summary.json")
     r.sh("echo 7 > seed/data/watcher.json; cd seed; git commit -qam other; git push -q origin HEAD:live"); before = r.sh("git -C arch status --short; git -C arch rev-parse HEAD").stdout
@@ -82,9 +83,15 @@ if fn:
     ok("and nothing half written goes along, nor is this pass's own work touched", r.archive("inbox_state") == "1" and r.archive("summary") == '{"n":0}' and r.sh("git -C arch status --short; git -C arch rev-parse HEAD").stdout == before)
     n = r.sh("git -C arch.git rev-list --count live").stdout; r.sh("bash -e save.sh"); ok("nothing new, no commit", r.sh("git -C arch.git rev-list --count live").stdout == n)
     # the pass's own commit comes later, with a newer copy of the same file
-    pull = [m for m in re.findall(r"git pull --rebase[^&]*", loop)][0]
-    put(r, "discord_deals", '{"n":2}'); x = r.sh("cd arch && git add -A data && git commit -qm pass && " + pull + "&& git push -q origin HEAD:live")
+    push = [l.strip() for l in loop.splitlines() if "git pull --rebase" in l][0]
+    put(r, "discord_deals", '{"n":2}'); x = r.sh("cd arch && git add -A data && git commit -qm pass && " + push)
     ok("the pass's newer record then replaces it without a conflict", x.returncode == 0 and r.archive("discord_deals") == '{"n":2}' and r.archive("watcher") == "7", x.stderr)
+    # only the deal files: where another job changed the same other file, its copy is never written over
+    put(r, "watcher", "8"); put(r, "discord_deals", '{"n":3}'); r.sh("cd arch && git add -A data && git commit -qm pass; cd ../seed && git pull -q --rebase origin live && echo 9 > data/watcher.json && git commit -qam other && git push -q origin HEAD:live")
+    x = r.sh("cd arch; set -e; " + push)
+    ok("another job's change to any other file is never written over", r.archive("watcher") == "9" and x.returncode == 0, (r.archive("watcher"), x.stderr))
+    put(r, "discord_deals", '{"n":4}'); x = r.sh("cd arch; set -e; git fetch -q origin live && git reset -q --hard origin/live; echo '{\"n\":4}' > data/discord_deals.json; git add -A data; git commit -qm next; " + push)
+    ok("and the next pass saves again", r.archive("discord_deals") == '{"n":4}' and r.archive("watcher") == "9", x.stderr)
     r = rig(); put(r, "discord_deals", '{"n":1}'); r.sh("mv arch.git away.git"); x = r.sh("bash -e save.sh")
     ok("GitHub out of reach: the pump carries on", x.returncode == 0, x.stderr)
     r.sh("mv away.git arch.git; bash -e save.sh"); ok("and the next check saves it", r.archive("discord_deals") == '{"n":1}', r.archive("discord_deals"))
@@ -96,7 +103,9 @@ if not os.environ.get("PUMP_YML"):
         jobs.append((name, want, s != y, subprocess.Popen([sys.executable, os.path.abspath(__file__)], env=dict(os.environ, PUMP_YML=f), stdout=subprocess.PIPE, text=True)))
     plant("no checks during a pass", "            quick_deals\n", "", "105 seconds")
     plant("the Zenith deal list isn't saved", "discord_dealfeed_zenith discord_deals_zenith", "discord_deals_zenith", "discord_dealfeed_zenith: every check")
-    plant("the pass's record loses to the earlier one", "-X theirs", "-X ours", "newer record")
+    plant("the pass's record loses to the earlier one", "cp -f %B %A", "true", "newer record")
+    plant("the pass wins every file", "--autostash -q origin", "--autostash -X theirs -q origin", "never written over")
+    plant("a conflict is left half done", "git rebase --abort 2>/dev/null || true; ", "", "saves again")
     plant("passes start as soon as they can", "[ $q -lt 6 ] || [ $(( $(date +%s) - began )) -lt 345 ]", "[ $q -lt 1 ]", "sooner than before")
     for name, want, changed, j in jobs:
         o = j.communicate()[0]

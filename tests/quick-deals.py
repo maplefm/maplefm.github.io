@@ -41,14 +41,14 @@ BO = os.environ.get("BOARDS")
 if not BO:
     BO = tempfile.mkdtemp(); NOW = int(time.time()); open(BO + "/now", "w").write(str(NOW))
     with ThreadPoolExecutor(4) as ex: [f.result() for f in [ex.submit(build, BO, NOW, w, x) for w in ("", "Zenith") for x in (0, 1)]]
-NOW = int(open(BO + "/now").read()); clock = [NOW]; time.time = lambda: clock[0]; time.sleep = lambda s: None
+NOW = int(open(BO + "/now").read()); clock = [NOW]; real_time = time.time; time.time = lambda: clock[0]; time.sleep = lambda s: None
 def load(world):
     os.environ["DISCORD_HOOKS"] = json.dumps({"mega_deals": "https://discord.invalid/hook"})
     for k, v in (("DISCORD_WORLD", world), ("DISCORD_OUTBOX", OUT if world else "")):
         if v: os.environ[k] = v
         else: os.environ.pop(k, None)
     spec = importlib.util.spec_from_file_location("dq%d" % len(sys.modules), PY); D = importlib.util.module_from_spec(spec); spec.loader.exec_module(D); D.icon_url = lambda n: ""; return D
-OUT = ""
+OUT = ""; FEEDS = {}
 for world in ("", "Zenith"):
     name, z = world or "Windia", "z" if world else "w"; sfx = "-zenith" if world else ""
     J = lambda k: {r["item"]: r for r in json.load(open(BO + "/%s%d/data/summary%s.json" % (z, k, sfx)))["rows"]}
@@ -87,7 +87,40 @@ for world in ("", "Zenith"):
     n1 = job(0, 0, 1); n2 = job(0, 0, 1); f1 = feed()
     ok(f"{name}: posted from the fast lane, before any new board", n1 >= 1 and "NewGlove" in f1, (n1, f1))
     n3 = job(1, 1, 1); n4 = job(1, 1, 0); f2 = feed()
+    FEEDS[world] = d + "/data/discord_dealfeed%s.json" % ("_zenith" if world else "")
     ok(f"{name}: the board that comes after posts none of them again", n4 == n2 and sorted(f2) == sorted(set(f2)) and sorted(f1) == sorted(f2), (n1, n2, n3, n4, f1, f2))
+# A quick post is out before any board has seen the listing, so the first board that does may price its line differently.
+# It was posted: whatever prices do, it stays out of the public files for its 10 minutes, and is in them after. (Zenith's
+# post time is the Worker's receipt, so here it is set the way tools/zflush.py does.)
+def moved(now, to):
+    out = []
+    for i, p, x in ((G, {"falls": 2300000, "rises": 4600000}[to], gl(4)), (E, {"falls": 43000, "rises": 95000}[to], ee)):
+        for k in range(14): t = now - 300 - k * 240; out.append({"s": "Mv%s%d" % (i[:2], k), "i": i, "p": p + k * 100, "q": 1, "t": t - 60, "fs": t - 60, "ss": t, "so": True, "r": "FM4", "c": 3, "x": x})
+    return out
+def after_post(world, case, ago):
+    """the pump's next board, `ago` seconds after the post: what its public files say about the posted listings"""
+    now = int(real_time()); d = tempfile.mkdtemp(); os.makedirs(d + "/data"); sfx = "-zenith" if world else ""; out = d + "/summary%s.json" % sfx
+    feed = json.load(open(FEEDS[world])); told = {e["s"] for e in feed}
+    for e in feed: e["t"] = e["sent"] = now - ago
+    json.dump(feed, open(d + "/data/discord_dealfeed%s.json" % ("_zenith" if world else ""), "w"))
+    rows = [dict(x, t=now - 30, fs=now - ago - 40) for x in new(now) if x["s"] in ("NewGlove", "NewEar")]
+    if case == "reread": rows = [dict(x, x=dict(x["x"], **({"ATT": 2} if x["i"] == G else {"MDEF": 25}))) for x in rows]
+    json.dump(docs(base(now) + rows + (moved(now, case) if case in ("falls", "rises") else []), now, world), open(d + "/data/inbox%s.json" % sfx, "w"))
+    open(out, "w").write(open(BO + "/%s0/data/summary%s.json" % ("z" if world else "w", sfx)).read())      # the board the quick check used
+    env = dict(os.environ, SNAP_OUT=d + "/snap.json"); [env.pop(k, None) for k in ("INBOX_PULL_KEY", "FAST_DOCS")]
+    if world: env["SNAP_WORLD"] = "zenith"
+    r = subprocess.run([sys.executable, ROOT + "/tools/snapshot.py", ROOT, d, out], capture_output=True, text=True, timeout=600, env=env)
+    pub = [f for f in ("snap.json", "summary%s-public.json" % sfx, "cheap-windia.json", "hoverwanted.json") if os.path.isfile(d + "/" + f)]
+    typ = {x["item"]: x.get("typ") for x in json.load(open(out))["rows"]}
+    return told, "public board: built" in r.stdout and len(pub) > 1, [(f, w) for f in pub for w in ("2010007", "36133", "NewGlove", "NewEar", '"FM9"', "Free Market 9") if w in open(d + "/" + f, encoding="utf-8").read()], typ
+if not os.environ.get("DISCORD_PY"):
+    CASES = [(w, c, a) for w in ("", "Zenith") for c, a in (("falls", 240), ("rises", 240), ("reread", 240), ("rises", 560), ("same", 660))]
+    with ThreadPoolExecutor(4) as ex: got = dict(zip(CASES, ex.map(lambda c: after_post(*c), CASES)))
+    says = {"falls": "the usual price falls so it no longer looks like a deal", "rises": "the usual price rises", "reread": "it is read again with other stats"}
+    for (w, c, a), (told, built, seen, typ) in got.items():
+        name = w or "Windia"; ok(f"{name}: {c}, {a} s: the public files were built, for listings the quick check had posted", built and {"NewGlove", "NewEar"} <= told, (told, built))
+        if c == "same": ok(f"{name}: 11 minutes after the post it is public", {"2010007", "36133"} <= {x for _, x in seen}, seen)
+        else: ok(f"{name}: posted, then {says[c]}: still nothing public {a // 60} minutes after the post", not seen, seen)
 if not fails and not os.environ.get("DISCORD_PY"):
     src = open(PY, encoding="utf-8").read(); i = src.index("def quick_rolls("); j = src.index("\ndef ", i + 10); fn = src[i:j]
     def plant(name, a, b, want, whole=False):
