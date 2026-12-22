@@ -679,6 +679,10 @@ jobs:
           git fetch -q --depth 1 origin aac76543c28c21c906a169b1750f64da72385a1f
           git worktree add -q "$RUNNER_TEMP/last" aac76543c28c21c906a169b1750f64da72385a1f
           for c in oldtab olddevice oldserver oldcleared oldrace; do OLD_ROOT="$RUNNER_TEMP/last" node --experimental-sqlite tests/saved-tabs.mjs $c; done
+      - name: Small faults from the site audit stay fixed (crew link, scan page market link, Market Close load failure, quest route on phones, damaged item links, share picture)
+        env:
+          FIXTURE: market-a
+        run: node tests/audit-small-fixes.cjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
