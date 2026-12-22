@@ -14,28 +14,30 @@ permissions:
 jobs:
   zoom-webkit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 75
     env:
       PR: 5f832cc585cabfc7d2739ea3e2447d7a027491c5
-      OLD: cfb55bd20c0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Sites = PR 1060 and the version before the zoom repair (with the PR's check)
+      - name: Sites = PR 1060 and main (main gets the PR's phone-layout check, with a 180 s load limit and the load time printed)
         run: |
-          git fetch -q origin $PR
-          git fetch -q origin $OLD || git fetch -q origin "+refs/pull/1060/head:refs/remotes/origin/pr1060"
+          git fetch -q origin $PR main
           git worktree add -q --detach /tmp/site $PR
-          git worktree add -q --detach /tmp/old $(git rev-parse --verify "$OLD^{commit}")
-          cp /tmp/site/tests/phone-layout.cjs /tmp/old/tests/phone-layout.cjs
+          git worktree add -q --detach /tmp/main origin/main
+          cp /tmp/site/tests/phone-layout.cjs /tmp/main/tests/phone-layout.cjs
+          for R in /tmp/site /tmp/main; do
+            sed -i 's/await p.goto(/const T0 = Date.now(); await p.goto(/; s/{ waitUntil: "domcontentloaded" });/{ waitUntil: "domcontentloaded", timeout: 180000 }); console.log("loadms " + s + " " + (Date.now() - T0));/' $R/tests/phone-layout.cjs
+            grep -c "loadms" $R/tests/phone-layout.cjs
+          done
       - name: Browser
         run: |
           npm i -g playwright@1.48.2 >/dev/null
           npx -y playwright@1.48.2 install --with-deps webkit
-      - name: Zoom check in WebKit, 3 times on the PR, once on the old version (must fail there)
+      - name: WebKit at 195 px (200% zoom): does the first load hang, on the PR and on main?
         continue-on-error: true
         run: |
-          for R in /tmp/site /tmp/site /tmp/site /tmp/old; do echo "=== $R"; cd $R
-            ROOT=$R FIXTURE=market-a ENGINE=webkit NODE_PATH=$(npm root -g) timeout 600 node tests/phone-layout.cjs phone 2>&1 | grep -E "zoom|crashed|passed|failed" || true
+          for R in /tmp/site /tmp/main /tmp/site /tmp/main; do echo "=== $R"; cd $R
+            ROOT=$R FIXTURE=market-a ENGINE=webkit NODE_PATH=$(npm root -g) timeout 900 node tests/phone-layout.cjs phone 2>&1 | grep -E "loadms zoom|loadms phone|zoom|crashed|passed|failed" | head -12 || true
           done
