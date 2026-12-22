@@ -6128,7 +6128,9 @@ function holdNote(seen, post, bits, t, open, rec) {
           box.textContent = ""; box.appendChild(el("b", null, "Thanks, sent. We check every report."));
         }).catch(function () { go.disabled = false; msg.textContent = "Couldn't send. Try again in a minute."; });
       });
-      var foot = ip.querySelector(".ifoot"); ip.insertBefore(box, foot); ta.focus();
+      // the button can sit inside the More stats fold: the box opens right above the row the button is in
+      var foot = a.closest(".ifoot"); if (foot && foot.parentNode) foot.parentNode.insertBefore(box, foot); else ip.appendChild(box);
+      ta.focus();
     });
     return a;
   }
@@ -6164,7 +6166,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       });
       if (mine.length > 5) { var m = el("a", "mkr mkmore", "All " + mine.length + " listings →"); m.href = "/market.html#q=" + encodeURIComponent(showName(n)); box.appendChild(m); }
       if (ip.querySelector(":scope > .salesw")) { ip.insertBefore(box, ip.querySelector(":scope > .salesw")); return; }   // listings-first card: right under Where to buy
-      if (late) ip.insertBefore(box, ip.querySelector(".ifoot")); else ip.insertBefore(box, ip.children[1] || null);   // the card may have redrawn since: its own foot
+      if (late) ip.insertBefore(box, ip.querySelector(":scope > .ifoot")); else ip.insertBefore(box, ip.children[1] || null);   // the card may have redrawn since: its own foot
     };
     // already loaded: drawn with the card in the same frame; still on its way: added at the card's foot when it lands
     if (MKT.L) { addMkt(MKT.L); if (Date.now() - MKT.at > 60000) mktLoad(); } else mktLoad().then(addMkt);

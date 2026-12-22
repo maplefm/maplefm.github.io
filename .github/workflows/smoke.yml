@@ -143,6 +143,9 @@ jobs:
         run: python3 tests/links.py /tmp/ip
       - name: Built pages show columns, phone tabs, numbered exits and Directions
         run: node tests/pages-ux.cjs /tmp/ip
+      # Nov 28 to Dec 22 2026: the button opened nothing on ordinary items, and no test pressed it
+      - name: Report a wrong price opens, keeps the note when sending fails and sends once
+        run: node tests/wrong-price-report.cjs
       - run: node tools/smoke.cjs
       # Dec 4 2026: an item click opens its live card over the page; Back, Escape and the phone handle close it in place
       - name: Item card popup opens and closes in place
