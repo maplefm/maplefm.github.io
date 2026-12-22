@@ -53,5 +53,9 @@ await A.click('[data-act="undo"]'); await A.waitForTimeout(100); await both((l) 
 // a change the other device has made to the same entry since is not thrown away
 await sell(A, 1); await both((l) => l.length === 5); await B.evaluate(() => FMItems.test.change("price put right", (l) => { l.forEach((t) => { if (t.side === "sell") t.p = 21e6; }); })); await both((l) => l.some((t) => t.side === "sell" && t.p === 21e6));
 await A.click('[data-act="undo"]'); await A.waitForTimeout(100); const said = await A.locator(".mi.toast").innerText().catch(() => ""); L = await list(A); ok("a sale corrected on the phone since is not undone by the computer, and it says so", L.some((t) => t.side === "sell" && t.p === 21e6) && /Not undone\. It has changed since/.test(said), [said, L]);
+// a sale that was never bought here: both devices write down what it cost before either has seen the other's
+await A.evaluate(([KN, T0]) => { const H = FMItems.test.host(); H.save([{ id: "alone", i: KN, side: "sell", q: 2, p: 20e6, t: T0 - 1000, w: "Windia" }]); }, [KN, T0]); await both((l) => l.length === 1 && l[0].id === "alone");
+const cost = (p) => p.evaluate(() => { const t = FMItems.test, c = t.groups().sold[0].c; t.change("cost", (l) => t.ops.costOf(l, c, 15e6)); }); await Promise.all([cost(A), cost(B)]); await both((l) => l.length === 2); await A.waitForTimeout(3000); await go(A); await go(B);
+ok("the same missing cost given on both devices at once: one purchase, 10M profit on both, nothing held", (await list(A)).length === 2 && same(await list(A), await list(B)) && (await money(A)).made === 10e6 && (await money(B)).made === 10e6 && (await money(B)).held === 0, [await list(A), await list(B)]);
 ok("no script errors", !errs.length, errs);
 await b.close(); console.log(fails ? `${fails} of ${n} checks failed` : `all ${n} checks passed`); process.exit(fails ? 1 : 0);

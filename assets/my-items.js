@@ -90,9 +90,10 @@
     unlist: function (L, ids) { L.forEach(function (t) { if (ids.indexOf(t.id) >= 0) delete t.ask; }); return L; },
     // oldest purchase first (take), written on the sale, so nothing bought or added later changes what this one cost
     sell: function (L, g, q, p, t) { var of = take(g.lots, q).map(function (f) { return [f[0].tr.id, f[1]]; }); var s = { id: uid(), i: g.n, side: "sell", q: q, p: p, t: t || Date.now(), w: H.world(), of: of }; if (g.x) s.x = g.x; L.push(s); return L; },
-    // the cost of one purchase; for a sale with no purchase behind (some of) it, the purchase it came from is written down with it
+    // the cost of one purchase; for a sale with no purchase behind (some of) it, the purchase it came from is written down with it.
+    // Its id comes from the sale, so two devices doing this for one sale make one purchase, not two
     cost: function (L, id, p) { L.forEach(function (t) { if (t.id === id) t.p = p; }); return L; },
-    costOf: function (L, c, p) { var id = uid(), n = c.tr.q - c.took, b = { id: id, i: c.tr.i, side: "buy", q: n, p: p, t: c.tr.t - 1, w: c.tr.w || H.world() }; if (c.tr.x) b.x = c.tr.x; L.forEach(function (t) { if (t.id === c.tr.id) t.of = c.from.map(function (f) { return [f[0].tr.id, f[1]]; }).concat([[id, n]]); }); L.push(b); return L; }
+    costOf: function (L, c, p) { var id = "c" + c.tr.id, n = c.tr.q - c.took, b = { id: id, i: c.tr.i, side: "buy", q: n, p: p, t: c.tr.t - 1, w: c.tr.w || H.world() }; if (c.tr.x) b.x = c.tr.x; while (L.some(function (t) { return t.id === id; })) b.id = id += "+"; L.forEach(function (t) { if (t.id === c.tr.id) t.of = c.from.map(function (f) { return [f[0].tr.id, f[1]]; }).concat([[id, n]]); }); L.push(b); return L; }
   };
   function take(lots, q) { var left = q, T = []; lots.forEach(function (l) { var k = Math.min(left, l.q); if (k > 0) { T.push([l, k]); left -= k; } }); return T; }
   // "9 with no cost, 2 at 9.8M": which purchases a sale takes, oldest first
