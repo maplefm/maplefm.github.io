@@ -6,7 +6,8 @@
 // 2. Zenith's own numbers are there and named;
 // 3. a Windia visitor's page is as it was built, with Windia's live numbers.
 // Uses real built pages from this checkout, so a new Windia number added to the template fails here too.
-// Run: NODE_PATH=$(npm root -g) node tests/item-world-ux.cjs [chromium|webkit]
+// 4. on a slow connection nothing of Windia's shows before the page's script has run.
+// Run: ITEM_PAGES=<freshly built pages> NODE_PATH=$(npm root -g) node tests/item-world-ux.cjs [chromium|webkit]
 const pw = require("playwright"), fs = require("fs"), path = require("path"), R = path.join(__dirname, "..");
 const which = process.argv[2] || "chromium";
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + x)); if (!c) fails++; };
@@ -126,6 +127,33 @@ const money = (t) => t.match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
     await p.goto(url); await big();
     await p.evaluate(() => { localStorage.setItem("fm-world", "Windia"); dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
     t = await big(); ok("Windia picked before pressing Back: the kept page follows", /Windia.*2\.22M/.test(t), t);
+    await c.close();
+  }
+  // a slow connection: the page is drawn before item/live.js arrives. A Zenith visitor sees the name and "Loading", never
+  // Windia's numbers, not even for a moment; a Windia visitor sees the page at once. Needs freshly built pages (the
+  // smoke job's "Page builders" step makes them), since this is in the page itself.
+  const FRESH = process.env.ITEM_PAGES;
+  if (!FRESH) console.log("skip  slow connection: set ITEM_PAGES to freshly built pages");
+  else for (const pg of [PLAIN, GEAR]) for (const [world, how] of [["Zenith", "saved"], ["Zenith", "link"], ["Windia", "saved"], ["Windia", ""]]) for (const fail of [false, true]) {
+    const html = fs.readFileSync(path.join(FRESH, "item", pg.slug, "index.html"), "utf8"), n = `slow connection, ${pg.name}, ${world} (${how || "nothing picked"}), page script ${fail ? "never arrives" : "late"}`;
+    const c = await b.newContext({ viewport: { width: 390, height: 844 } }), p = await c.newPage();
+    if (how === "saved") await c.addInitScript((w) => { try { localStorage.setItem("fm-world", w); } catch (e) {} }, world);
+    await c.route(/^https?:\/\//, async (r) => {
+      const u = new URL(r.request().url()), f = path.join(R, u.pathname);
+      if (u.pathname === `/item/${pg.slug}/`) return r.fulfill({ status: 200, contentType: "text/html", body: html });
+      if (/summary-/.test(u.pathname)) return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ at: Date.now(), rows: [row(pg.name, /zenith/.test(u.pathname) ? {} : { typ: 3330333, lo: 2220222, hi: 4440444 })] }) });
+      if (u.pathname === "/item/live.js") { await new Promise((y) => setTimeout(y, 1500)); if (fail) return r.abort().catch(() => {}); }
+      return u.hostname === "maplefm.gg" && fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "application/javascript" : "text/css", body: fs.readFileSync(f) }).catch(() => {}) : r.fulfill({ status: 204, body: "" });
+    });
+    p.goto(`https://maplefm.gg/item/${pg.slug}/` + (how === "link" ? "?w=" + world.toLowerCase() : "")).catch(() => {});
+    await p.waitForSelector(".lay-item", { state: "attached" }); await p.waitForTimeout(500);
+    const see = () => p.evaluate(() => ({ t: document.querySelector("main .card").innerText.replace(/\s+/g, " "), title: document.title })), early = await see(); await p.waitForTimeout(2200); const late = await see();
+    const nums = money(early.t.replace(pg.name, ""));
+    if (world === "Zenith") {
+      ok(n + ": no number and no Windia before it", !nums.length && !/Windia/.test(early.t + early.title) && /Loading Zenith's price\./.test(early.t), early.t + " | " + early.title);
+      if (fail) ok(n + ": says it didn't load, still no number", /Zenith's price didn't load\. Reload the page/.test(late.t) && !money(late.t.replace(pg.name, "")).length, late.t.slice(0, 200));
+      else ok(n + ": then Zenith's price, and all of the page", /6\.66M to 8\.88M/.test(late.t) && !/Loading Zenith/.test(late.t) && !(await p.$("#owl")) && await p.evaluate(() => [...document.querySelectorAll(".lay-item section, .lay-item section *")].every((e) => getComputedStyle(e).visibility === "visible")), late.t.slice(0, 200));
+    } else ok(n + ": the page is there at once", nums.length > 3 && /Windia/.test(early.t) && !/Loading/.test(early.t), early.t.slice(0, 200));
     await c.close();
   }
   await b.close(); console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

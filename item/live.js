@@ -83,6 +83,8 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     function gridDone() { if (grid) grid.style.display = grid.children.length ? "" : "none"; }
     function cell(label, v, id, before) { var d = document.createElement("div"), s = document.createElement("span"), b = document.createElement("b"); s.textContent = label; b.id = id; if (/^\d.*[\dKMB]$|^\d$/.test(v) && id !== "sn" && id !== "ln") b.className = "mz"; b.textContent = v; d.appendChild(s); d.appendChild(b); grid.insertBefore(d, before); }
     say("…", "Loading " + W + "'s price.");
+    // Windia's numbers are off: the page can be seen (tools/itempages.py OTHER_WORLD hid it until here)
+    off(document.getElementById("owl")); document.documentElement.classList.remove("fm-ow");
     fetch(fmWorldFile("summary")).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (s) {
       if (!s || !s.rows || (s.world && s.world !== W)) throw 0;
       var r = s.rows.filter(function (x) { return x && x.item === name; })[0], live = W + " prices, live as of " + stamp(s.at) + ".";
