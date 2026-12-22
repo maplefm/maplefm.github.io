@@ -3889,9 +3889,9 @@ async function watchdogTest(me, env) {
 
 // ---------------------------------------------------------------- watchlist DMs
 // Mega Deals holders get a Discord DM when a deal lands on an item they star on the board. The board's notifier
-// writes the deals it posted to data/discord_dealfeed.json on the live branch; every account's watchlist is in
-// its synced settings (fm-watch). At most 10 DMs an account a day, one per deal.
-const FEED = "data/discord_dealfeed.json";
+// writes the deals it posted to data/discord_dealfeed.json on the live branch (another world's to its own file); every
+// account's watchlist is in its synced settings (fm-watch). At most 10 DMs an account a day, one per deal.
+const FEED = "data/discord_dealfeed.json", WATCH_FEEDS = { Windia: FEED, Zenith: "data/discord_dealfeed_zenith.json" };
 async function hasMega(a, env) {
   if (!a) return false;
   if ((a.kofiTotal || 0) >= KOFI_MEGA || isAdmin(a, env)) return true;
@@ -3951,12 +3951,20 @@ export async function surpriseDMs(env, opts) {
   return { sent };
 }
 
-async function notifyWatchers(env) {
-  if (!env.DISCORD_BOT_TOKEN) return;
-  const feed = await vaultJSON(env, FEED, 60).catch(() => null);
-  if (!Array.isArray(feed) || !feed.length) return;
-  const since = now() - 20 * 60, fresh = feed.filter((d) => d && d.t >= since && d.item);
-  if (!fresh.length) return;
+// Dec 22 2026: only deals of the member's own world(s), as with the surprise DMs (it read Windia's deals alone and sent
+// them to everyone, never saying which world); only deals members already have ("sent", tools/discord.py), so a DM never
+// comes before their post; and a DM counts as sent only when Discord took it (a refused one was never tried again).
+// opts (tests): feeds { world: [deals] }, now.
+export async function notifyWatchers(env, opts) {
+  opts = opts || {};
+  if (!env.DISCORD_BOT_TOKEN) return { skipped: "no bot" };
+  const t = opts.now || now(), fresh = []; let total = 0;
+  for (const world of Object.keys(WATCH_FEEDS)) {
+    const feed = opts.feeds ? opts.feeds[world] : await vaultJSON(env, WATCH_FEEDS[world], 60).catch(() => null);
+    if (Array.isArray(feed)) feed.forEach((d) => { if (d && d.t >= t - 20 * 60 && d.item && d.sent) fresh.push(Object.assign({}, d, { world })); });
+  }
+  if (!fresh.length) return { sent: 0 };
+  const w = await worldIds(env).catch(() => null);
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
   let cursor;
   do {
@@ -3967,30 +3975,35 @@ async function notifyWatchers(env) {
       let watch = {}; try { watch = JSON.parse((st && st.settings && st.settings["fm-watch"]) || "{}"); } catch (e) {}
       const names = Object.keys(watch || {}).map((n) => n.toLowerCase());
       if (!names.length) continue;
-      const hits = fresh.filter((d) => names.includes(String(d.item).toLowerCase()));
-      if (!hits.length) continue;
+      const starred = fresh.filter((d) => names.includes(String(d.item).toLowerCase()));
+      if (!starred.length) continue;
       const a = await env.ACCOUNTS.get("acct:" + id, "json");
-      if (!(await hasMega(a, env))) continue;
-      const dayKey = "dm-day:" + id + ":" + new Date().toISOString().slice(0, 10);
+      // their world: their Discord world role (Windia, Zenith or Both; none = Windia)
+      const worlds = memberWorlds(w, ((a && a.roles) || []).map(String)), hits = starred.filter((d) => worlds.includes(d.world));
+      if (!hits.length || !(await hasMega(a, env))) continue;
+      const dayKey = "dm-day:" + id + ":" + new Date(t * 1000).toISOString().slice(0, 10);
       let sent = Number(await env.ACCOUNTS.get(dayKey) || 0);
       let dm = null;
       for (const d of hits) {
         if (sent >= 10) break;
-        const seenKey = "dm:" + id + ":" + d.key;
+        const seenKey = "dm:" + id + ":" + (d.world === "Windia" ? "" : d.world + "|") + d.key;
         if (await env.ACCOUNTS.get(seenKey)) continue;
         if (!dm) { const c = await (await fetch(DISCORD + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null); dm = c && c.id; if (!dm) break; }
         const emb = { title: "Watchlist deal: " + shown(d.item).slice(0, 80), color: 0x2ecc71,
-          description: "**" + shown(d.item).slice(0, 64) + "** listed at **" + meso(d.p) + "**" + (d.q > 1 ? " each ×" + d.q : "") + "\n**+" + meso(d.flip) + "** to flip · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) + (d.roll ? " · " + d.roll : ""),
+          description: "**" + shown(d.item).slice(0, 64) + "** listed at **" + meso(d.p) + "**" + (d.q > 1 ? " each ×" + d.q : "") + " in " + d.world + "\n**+" + meso(d.flip) + "** to flip · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) + (d.roll ? " · " + d.roll : ""),
           fields: [{ name: "Seller", value: String(d.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }],
-          url: siteLink("watch", d.world || "Windia", { item: d.item, s: d.s, p: d.p, t: d.t }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
-        const r = await fetch(DISCORD + "/channels/" + dm + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) });
+          url: siteLink("watch", d.world, { item: d.item, s: d.s, p: d.p, t: d.t }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
+        const r = await fetch(DISCORD + "/channels/" + dm + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) }).catch(() => ({ status: 0 }));
         if (r.status === 403) break;   // DMs closed; try again another day
-        await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY }); sent++;
+        if (r.status >= 400 && r.status < 500) continue;   // refused: the next run tries again while the deal is fresh
+        await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY });   // taken, or no clear answer: it may have arrived, so never twice
+        if (r.ok) { sent++; total++; }
       }
       await env.ACCOUNTS.put(dayKey, String(sent), { expirationTtl: 2 * DAY });
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
+  return { sent: total };
 }
 
 // stat alerts (alerts.js): saved per account, only for Mega Deals holders

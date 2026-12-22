@@ -1203,6 +1203,36 @@ def line_held(it, d):
     return bool(best and best[1] >= 3 and best[0] > 0 and float(d.get("typ") or 0) > 1.5 * best[0])
 
 
+def quick_rolls(it, rows, sold, now):
+    """Equipment deals the board hasn't been rebuilt for yet (Dec 22 2026). The board prices each copy's own line and
+    lists the deals on it (rd), but only when it is rebuilt, so an equipment deal reached members 6 minutes after its scan
+    on average. This holds a new listing against the same lines, saved with the last board (hl: price, slots left, scrolls
+    passed, stats), and gives back entries in rd's shape for the same checks. It answers only when there is no doubt: an
+    exact read by the partner or a checked FM Watcher read, slots and passed scrolls read, and every stat that can tell
+    this item's lines apart (hb, with its base) equal to exactly one line. Anything else waits for the board, as before.
+    rows: this item's fresh open shop rows as (scanner, row, exact)."""
+    base, out = it.get("hb"), []
+    if not isinstance(base, dict): return out
+    typ = float(it.get("typ") or 0)
+    for who, r, exact in rows:
+        x, u, t = r.get("x"), int(r.get("p") or 0), int(r.get("t") or 0)
+        if not exact or not isinstance(x, dict) or int(r.get("q") or 1) != 1 or u <= 0 or not 0 <= now - t <= DEAL_WIN: continue
+        if not isinstance(x.get("SLOTS"), int) or not isinstance(x.get("UP"), int) or "g" in x or x.get("_dropped"): continue
+        if not x.get("_ok") and not x["SLOTS"] and not x["UP"] and not any(x.get(k) for k in x if k not in ("SLOTS", "UP") and not str(k).startswith("_")): continue   # an unread popup, not a ruined copy (inbox.py blank_slots)
+        if u < typ * 0.08: continue                                      # the board's own floor (floorOf): a misread price
+        s = str(r.get("s") or "").lower()
+        if not s or s == str(who).lower() or sold.get((s, r.get("i"), u), 0) >= t - 60: continue
+        # a stat with no line in the popup is 0 where the item doesn't come with it, and a missed read where it does
+        if any(not isinstance(x.get(k, None if b else 0), int) for k, b in base.items()): continue
+        fit = [e for e in it.get("hl") or [] if len(e) > 4 and e[1] == x["SLOTS"] and e[2] == x["UP"]
+               and all(x.get(k, 0) == (e[3] or {}).get(k, b) for k, b in base.items())]
+        if len(fit) != 1: continue
+        price, left, up, _, m = fit[0]
+        out.append({"s": r.get("s"), "p": u, "q": 1, "g": m.get("g"), "slots": left, "up": up, "line": m.get("k"), "typ": price, "n": m.get("n"),
+                    "who": m.get("who"), "grade": m.get("grade"), "by": who, "t": t, "r": r.get("r"), "c": r.get("c"), "quick": 1})
+    return out
+
+
 # When a deal's 10 minutes start (owner, Dec 22 2026: from the successful post). Every entry in the deal feed gets "sent",
 # the moment members had it, only once that is certain: Discord's own answer in Windia, the Worker's receipt in the other
 # worlds (tools/zflush.py). The hold (worker/src/hold.js, assets/board.js heldUntil) reads "sent" and nothing else.
@@ -1223,6 +1253,8 @@ def job_deals(data_dir, summary_path, state_path):
     # who may call a deal: scanners the board trusts (50+ sales caught, a stream, or the crew), and no more than
     # PING_CAP pings per scanner per day, so a flood of made-up asks under fresh shop names can't drain the channel
     trust = {str(w.get("name") or "").lower() for w in (summ.get("who") or []) if isinstance(w, dict) and (w.get("stream") or w.get("club") or int(w.get("sales") or 0) >= 50)}
+    # quick_rolls answers for the board, which counts a scanner's sales over its own 7 days
+    steady = {str(w.get("name") or "").lower() for w in (summ.get("who") or []) if isinstance(w, dict) and (w.get("stream") or w.get("club") or int(w.get("week") or 0) >= 50)}
     pinged = st.get("deals_by") or {}
     day = time.strftime("%Y-%m-%d")
     # the owner's partner is off the ladder (data/pay.json unpaid_tags) but scans for the club: trusted like the crew
@@ -1238,15 +1270,20 @@ def job_deals(data_dir, summary_path, state_path):
         if str(who).lower() in partner: return True
         return str(who).lower() in trust and pinged.get(k, 0) < PING_CAP
     # everyone asking for each item in the last day: a price 3+ other sellers also ask is the going rate, not a deal
-    asks, docs, chats = {}, [], []
+    asks, docs, chats, fresh, sold = {}, [], [], {}, {}
     for who, d in scan_docs(data_dir):
         src = str(d.get("src", ""))
         # megaphones read off a stream count like a scanner's chat read: one more reader of the same post
         if src in ("watcher-chat", "stream-chat"): chats.append((who, d)); continue
         if not src.startswith("watcher"): continue
         docs.append((who, d))
+        exact = str(who).lower() in partner
         for r in d["rows"]:
+            if r.get("so") and now - int(r.get("t") or 0) <= 86400:
+                k = (str(r.get("s")).lower(), r.get("i"), int(r.get("p") or 0)); sold[k] = max(sold.get(k, 0), int(r.get("t") or 0))
             if r.get("so") or r.get("k") == "b" or now - int(r.get("t") or 0) > 86400: continue
+            if now - int(r.get("t") or 0) <= DEAL_WIN and not r.get("spot") and isinstance(r.get("x"), dict):
+                fresh.setdefault(r.get("i"), []).append((who, r, exact or (bool(r["x"].get("_ok")) and str(who).lower() in steady)))
             asks.setdefault(str(r.get("i")), {})[str(r.get("s")).lower()] = int(r.get("p") or 0)
     # trade chat sell posts count too: the seller's name is all anyone needs to whisper. Only when the name is sure:
     # the same seller has a shop we read exactly, or two scanners read the post with the same spelling
@@ -1284,9 +1321,10 @@ def job_deals(data_dir, summary_path, state_path):
             hot.append((flip, off, r, it, who, key))
     # Equips: the board prices each roll from its own sales (two or more in two weeks) and lists the listings whose
     # stats were read and sit well under that. A 10 ATT Work Gloves at 11M against 15M for that roll is a ping;
-    # a Work Gloves nobody hovered is not, whatever the price.
+    # a Work Gloves nobody hovered is not, whatever the price. New listings are held against the same lines at once.
     for it in rows.values():
-        for d in (it.get("rd") or []):
+        had = set()
+        for d in (it.get("rd") or []) + (quick_rolls(it, fresh[it["item"]], sold, now) if it.get("equip") and it["item"] in fresh else []):
             if not isinstance(d, dict): continue
             t = int(d.get("t") or 0) // 1000 if int(d.get("t") or 0) > 10**11 else int(d.get("t") or 0)
             if now - t > DEAL_WIN: continue
@@ -1297,7 +1335,8 @@ def job_deals(data_dir, summary_path, state_path):
             if off < DEAL_OFF or off > 0.85 or flip < DEAL_MIN: continue
             if line_held(it, d): continue                                  # the line disagrees with the board's own grade price
             key = f'{str(d.get("s")).lower()}|{str(it.get("item")).lower()}|{u}'
-            if key in seen: continue
+            if key in seen or key in had: continue
+            had.add(key)
             rw = [str(w).lower() for w in (d.get("who") or [])]
             by = str(d.get("by") or "")
             if not rw or not may_ping(by): continue
