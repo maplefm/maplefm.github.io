@@ -192,8 +192,8 @@ jobs:
                 FAST_DOCS=/tmp/fastz.json FAST_LINKS=/tmp/links.json DISCORD_WORLD=Zenith DISCORD_OUTBOX=data/discord_zenith_out.json python3 $T/discord.py deals data data/summary-zenith.json data/discord_deals_zenith.json || true
                 python3 $T/zflush.py data/discord_zenith_out.json || true
               fi
-              if ! git diff --quiet -- data/discord_deals.json data/discord_dealfeed.json data/discord_deals_zenith.json data/discord_zenith_out.json 2>/dev/null; then
-                git add data/discord_deals.json data/discord_dealfeed.json data/discord_deals_zenith.json data/discord_zenith_out.json 2>/dev/null
+              if ! git diff --quiet -- data/discord_deals.json data/discord_dealfeed.json data/discord_dealfeed_zenith.json data/discord_deals_zenith.json data/discord_zenith_out.json 2>/dev/null; then
+                git add data/discord_deals.json data/discord_dealfeed.json data/discord_dealfeed_zenith.json data/discord_deals_zenith.json data/discord_zenith_out.json 2>/dev/null
                 git commit -q -m "Pump: fast deals" && for i in 1 2 3; do git pull --rebase --autostash -q origin live && git push -q origin HEAD:live && break; sleep 3; done
               fi
             done

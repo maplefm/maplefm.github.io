@@ -34,7 +34,15 @@ o = outbox()
 ok("a fast Zenith deal goes in the outbox", len(o) == 1 and o[0]["kind"] == "mega_deals" and "ZenSeller" in json.dumps(o), (o, r.stderr[-400:]))
 ok("a Windia row in the fast docs never becomes a Zenith deal", "WinSeller" not in json.dumps(o))
 u = (o[0]["embeds"][0].get("url", "") if o else "")
-ok("its link opens Zenith on that listing", "s=ZenSeller" in u and "&w=zenith" in u and "ref=dc-mega-zenith" in u and "&t=" in u, u)
+# Dec 22 2026 (owner directive section 14): a Mega Deals post is inside the members' hold, so its link names no seller
+# and no price: a random code the deal feed keeps with the deal, which the Worker's /link/<code> answers
+import re as _re
+lid = (_re.search(r"[?&]L=([A-Za-z0-9_-]{16})(&|$)", u) or [None, None])[1]
+feedz = json.load(open(os.path.join(data, "discord_dealfeed_zenith.json"))) if os.path.exists(os.path.join(data, "discord_dealfeed_zenith.json")) else []
+ok("its link opens Zenith with a code, never the seller or price", lid and "&w=zenith" in u and "ref=dc-mega-zenith" in u and "&t=" in u and "ZenSeller" not in u and not _re.search(r"[?&][sp]=", u), u)
+bl = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, %r); import discord as d; print(d.board_link('mega', 'Work Gloves', 'SellerQq', 12345, t=1, code='abcdefghijklmnop'))" % os.path.join(ROOT, "tools")], capture_output=True, text=True).stdout.strip()
+ok("the link builder never puts the seller or price beside a code", "L=abcdefghijklmnop" in bl and "SellerQq" not in bl and "12345" not in bl, bl)
+ok("the Zenith deal feed keeps that code with the deal, for the Worker to answer", any(d.get("lid") == lid and d.get("s") == "ZenSeller" for d in feedz), feedz[-1:])
 # 2. the same deal on the slow path (the pump's 5-minute pass, now in the Zenith inbox): posts nothing new
 json.dump([{"at": at, "src": "watcher-shop", "who": "Brann", "inbox": "ab12cdef", "rows": [row("ZenSeller", "Cromi", 500000, "Zenith")]}], open(os.path.join(data, "inbox-zenith.json"), "w"))
 run("Zenith", zstate)

@@ -4550,12 +4550,16 @@
     placeCard();
   }
   function placeCard() {
-    var hs = $("hsearch"), rs = document.documentElement.style; if (!hs || !cardOpen()) return;
+    // the two offsets are set on the two boxes that use them (.hsearch, .side), not on the page root: a custom property
+    // on the root is inherited by every element, so the first open restyled the whole page (about 3,000 elements, 100 ms
+    // on a slowed phone; Dec 22 2026)
+    var hs = $("hsearch"), sd = $("side"); if (!hs || !cardOpen()) return;
+    var put = function (k, v) { [hs, sd].forEach(function (e) { if (e && e.style.getPropertyValue(k) !== v) e.style.setProperty(k, v); }); };
     if (window.innerWidth > (CARD ? 860 : 1180)) {
       var tp = document.querySelector(".top"), tb = tp ? Math.max(0, tp.getBoundingClientRect().bottom) : 0;
-      rs.setProperty("--srchtop", Math.round(tb + 4) + "px");
-      rs.setProperty("--cardtop", Math.round(tb + 4 + hs.offsetHeight + 12) + "px");
-    } else rs.setProperty("--cardtop", Math.round(hs.getBoundingClientRect().bottom) + "px");
+      put("--srchtop", Math.round(tb + 4) + "px");
+      put("--cardtop", Math.round(tb + 4 + hs.offsetHeight + 12) + "px");
+    } else put("--cardtop", Math.round(hs.getBoundingClientRect().bottom) + "px");
   }
   function closeCard(nav) {
     if (CARD) { if (!nav) cardSay({ close: 1 }); return; }
@@ -5540,12 +5544,14 @@
     if (!i) { ip.appendChild(el("p", "note", "Pick an item to see its price, recent sales and where to buy it.")); return; }
     $("wiki").appendChild(shareBox(i));
     // equipment: the B1 card (owner approved Dec 22 2026). If it can't load or draw, the card before it is shown instead
-    if (i.equip && EQB1) {
+    // a shared listing link (Discord, a deal or sale link) is landed by the card before B1, which puts the linked listing
+    // first and highlights it; B1 has no such view yet (Dec 22 2026)
+    if (i.equip && EQB1 && !(LHL && LHL.n === i.item)) {
       var b1h = el("div", "eqb1"); b1h.appendChild(el("p", "note", "Loading the equipment view…")); ip.appendChild(b1h);
       b1Load().then(function (B) {
         if (!b1h.isConnected) return;
         if (!B) { EQB1 = false; renderItem0(); return; }
-        B.render(i.item, { host: b1h, view: (b1h.clientWidth || window.innerWidth) >= 900 ? "desktop" : "phone" }).catch(function () { EQB1 = false; renderItem0(); });
+        B.render(i.item, { host: b1h, view: (b1h.clientWidth || window.innerWidth) >= 900 ? "desktop" : "phone", icon: b1Icon }).catch(function () { EQB1 = false; renderItem0(); });
       });
       return;
     }
@@ -6903,10 +6909,10 @@
   (function qParam() {
     var q = "", sel = "", pr = 0, sold = false;
     var adv = "";
-    var lw = "", lt = 0;
+    var lw = "", lt = 0, lcode = "";
     // the link's partner tag, kept for the visit counter (assets/hit.js): the address is tidied below before the visit counts
     try { window.FM_REF = (location.search.match(/[?&]ref=([\w-]{1,24})/) || [])[1] || ""; } catch (e) {}
-    try { var sp = new URLSearchParams(location.search); q = sp.get("q") || ""; sel = sp.get("s") || ""; pr = +sp.get("p") || 0; sold = sp.get("k") === "sold"; adv = sp.get("a") || ""; lw = sp.get("w") || ""; lt = +sp.get("t") || 0; } catch (e) {}
+    try { var sp = new URLSearchParams(location.search); q = sp.get("q") || ""; sel = sp.get("s") || ""; pr = +sp.get("p") || 0; sold = sp.get("k") === "sold"; adv = sp.get("a") || ""; lw = sp.get("w") || ""; lt = +sp.get("t") || 0; lcode = sp.get("L") || ""; } catch (e) {}
     q = q.trim().slice(0, 80);
     // a search link is never a page of its own for search engines
     if (q || adv) { try { var rb = document.createElement("meta"); rb.name = "robots"; rb.content = "noindex,follow"; document.head.appendChild(rb); } catch (e) {} }
@@ -6945,6 +6951,7 @@
           pick(hits[0].n); jumpToCard(); if (box) { box.value = showName(hits[0].n); box.blur(); }
           var dd = $("sugg"); if (dd) dd.hidden = true;
           if (sel) showListing(hits[0].n, sel, pr, sold, { w: lw, t: lt });
+          else if (lcode) linkByCode(hits[0].n, lcode, lw, lt);
           return;
         }
         if (box) { box.dispatchEvent(new Event("input", { bubbles: true })); }
@@ -6961,7 +6968,7 @@
   var LHL = null, LHL_MS = 6500;
   function linkOn(i, sold) { return LHL && LHL.n === i.item && !!LHL.sold === !!sold; }
   function linkHit(x) {
-    if (!LHL || String(x.s || "").toLowerCase() !== LHL.s) return false;
+    if (!LHL || !LHL.s || String(x.s || "").toLowerCase() !== LHL.s) return false;
     if (!LHL.p) return true;
     var tol = function (v) { return v > 0 && Math.abs(v - LHL.p) <= Math.max(1, LHL.p * 0.002); };
     return tol(x.u) || tol(x.p) || tol(x.q > 1 ? x.p / x.q : 0);
@@ -6985,8 +6992,13 @@
     if (!linkOn(i, sold) || !LHL.ready || LHL.found) return;
     var held = !sold && LHL.t && Date.now() / 1000 - LHL.t < 11 * 60 && !DEALS_ON;
     var note = el("div", "li dealgone"), sm = el("small");
-    if (held) {
-      sm.appendChild(document.createTextNode(LHL.seller + "'s listing" + (LHL.p ? " at " + short(LHL.p) : "") + " is new: Mega Deals members see it for its first 10 minutes. "));
+    if (LHL.coded === "unknown" || LHL.coded === "unreachable") {
+      // a coded link the server doesn't know (or couldn't be asked about): never a guess at which listing it was
+      sm.appendChild(document.createTextNode(LHL.coded === "unknown" ? "We couldn't find the listing this link was for. Here are the others." : "We couldn't look up the listing this link was for just now. Here are the others."));
+    } else if (held) {
+      // the owner, Dec 22 2026: a held listing's seller and price are never shown to a visitor before the hold ends, even
+      // when the link itself carries them, so the note names neither
+      sm.appendChild(document.createTextNode("This listing is new: Mega Deals members see it for its first 10 minutes. "));
       var a = el("a", null, ME_ACCT ? "See how to get Mega Deals" : "Sign in with Mega Deals to see this one now"); a.href = ME_ACCT ? "/contribute.html#ladder" : ACCT + "/login?back=home"; sm.appendChild(a);
     } else if (sold && LHL.t && Date.now() / 1000 - LHL.t < 30 * 60) {
       // a sale posted minutes ago reaches the board with its next rebuild, a few minutes after the Discord post
@@ -6996,12 +7008,40 @@
     note.appendChild(sm); ls.insertBefore(note, ls.firstChild);
   }
   var REDUCED = (function () { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
+  // A protected link (owner directive Dec 22 2026, section 14): ?q=item&w=world&L=<code>&t=…, no seller and no price.
+  // The server says what the code was for: the seller and price once the members' hold has ended (or to a member),
+  // only "held" before that. They stay in memory, never in the address. The pump's codes reach the server a minute or
+  // two after the post, and a server that can't be reached is asked again, for up to 3 minutes; then the note says so.
+  // A held answer is asked again just after the hold ends, so the listing still lights up for a visitor who waits.
+  function linkByCode(name, code, w, t) {
+    if (!/^[A-Za-z0-9_-]{16}$/.test(code)) return;
+    var tries = 0, again = false;
+    (function ask() {
+      fetch(ACCT + "/link/" + code, { credentials: "include", cache: "no-store" })
+        .then(function (r) { return r.status === 404 ? { gone: 1 } : r.ok ? r.json() : null; }, function () { return null; })
+        .then(function (j) {
+          if (state.sel !== name) return;   // the visitor has moved on
+          if (j && j.s) return showListing(name, j.s, +j.p || 0, !!j.sold, { w: w, t: +j.t || t });
+          if (j && j.held) {
+            if (!again) showListing(name, "", 0, false, { w: w, t: +j.t || t, coded: "held" });
+            var wait = ((+j.t || t) + 605) * 1000 - Date.now();
+            if (!again && wait < 15 * 60000) { again = true; setTimeout(ask, Math.max(wait, 5000)); }   // a clock a little off: ask once more soon
+            return;
+          }
+          if (++tries < 12) return setTimeout(ask, window.__fmLinkWait || 15000);
+          showListing(name, "", 0, false, { w: w, t: 0, coded: j && j.gone ? "unknown" : "unreachable" });
+        });
+    })();
+  }
   function showListing(name, seller, price, sold, opts) {
     opts = opts || {};
-    LHL = { n: name, s: String(seller).toLowerCase(), seller: seller, p: price, sold: !!sold, at: Date.now(), t: opts.t || 0, found: false, ready: false };
+    LHL = { n: name, s: String(seller).toLowerCase(), seller: seller, p: price, sold: !!sold, at: Date.now(), t: opts.t || 0, found: false, ready: false, coded: opts.coded || "" };
     var L = LHL; L.stage = "waiting";
     var n = 0, t = setInterval(function () {
       if (++n > 240) { L.stage = "gave up: " + (state.sel !== name ? "another item" : !document.querySelector("#side .list") ? "no card" : "no listings"); return clearInterval(t); }   // up to a minute: the listings arrive with the full board, after the quick preview
+      // the B1 equipment card drawn before the link was read: draw the item again, which lands the link on the card before
+      // B1 (the one that puts the linked listing first), Dec 22 2026
+      if (state.sel === name && !document.querySelector("#side .list") && document.querySelector("#ip > .eqb1")) { renderItem(); return; }
       if (state.sel !== name || !document.querySelector("#side .list")) return;
       var it = D && D.byName && D.byName[name];
       if (!it || (!sold && !(it.buy || []).length && n < 40)) return;   // the full listings, not the preview, when they're coming
@@ -7431,7 +7471,9 @@
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "30b1a7cc", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "6943d1bd", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
+  function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {
     if (window.FMEQB) return Promise.resolve(window.FMEQB);
     if (B1_P) return B1_P;
@@ -7441,6 +7483,16 @@
     B1_P = add("/assets/equip-roll.js").then(function () { return add("/assets/equip-b1.js"); }).then(function () { return window.FMEQB || null; }, function () { B1_P = null; return null; });
     return B1_P;
   }
+  // the first equipment card must open as fast as any other (speed plan: 300 ms desktop, 400 ms slowed phone): once the
+  // page is idle, fetch the B1 card and its reference data (about 100 KB compressed) so the first open has nothing to wait for
+  // A visitor who lands on an item or shared link starts the fetch at once, in parallel with the board's data; anyone
+  // else starts it at their first tap or key press (they may be about to open an item), or once the page is idle
+  if (EQB1) (function () {
+    var done = false, go = function () { if (done) return; done = true; b1Load().then(function (B) { if (B && B.warm) B.warm().catch(function () {}); }); };
+    if (/[#&?](item|q)=/.test(location.hash + location.search)) { go(); return; }
+    ["pointerdown", "keydown", "touchstart"].forEach(function (ev) { window.addEventListener(ev, go, { once: true, passive: true, capture: true }); });
+    window.addEventListener("load", function () { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 1000); });
+  })();
   function eqLoad() {
     if (window.FMEQ) return Promise.resolve(window.FMEQ);
     if (EQ_P) return EQ_P;
