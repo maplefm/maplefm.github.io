@@ -139,3 +139,39 @@ jobs:
           git clone -q --filter=blob:none --sparse -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
           git -C /tmp/arch sparse-checkout set --no-cone /data/ledger/ /data/inbox.json /data/inbox-zenith.json /data/stream-worlds.json /data/stream-worlds-public.json
           python3 tools/accounting.py /tmp/arch --days 3
+  # Resale prediction accuracy monitor (Development Cycle 8, owner section 7; tools/resalewatch.py, methods and
+  # thresholds in tools/resalewatch.json by thread 07). Each night it seals the resale prices every method predicts from
+  # the published summaries (encrypted, content-named, hash-chained, write-once, in R2 under archive/resale/), scores
+  # sealed nights whose 72-hour window has closed against the sales ledger, and writes a counts-only report. Report
+  # only: it never changes a published price or method. A NEW flag fails this job, which the watchdog's QA outcome watch
+  # lists; the backup itself is never affected. OFF until the owner approves switching it on: set RESALEWATCH to "1".
+  # Rollback: set it back to "0" (stored files stay; nothing reads them but this job).
+  resale:
+    name: Resale predictions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    env:
+      RESALEWATCH: "0"
+    steps:
+      - uses: actions/checkout@v4
+        if: ${{ env.RESALEWATCH == '1' }}
+      - name: Decryption library
+        if: ${{ env.RESALEWATCH == '1' }}
+        run: python3 -m pip install -q --break-system-packages cryptography==44.0.0
+      - name: Seal tonight's predictions, score closed windows, report (counts only)
+        if: ${{ env.RESALEWATCH == '1' }}
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: |
+          git clone -q --filter=blob:none --sparse -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
+          git -C /tmp/arch sparse-checkout set --no-cone /data/ledger/ /data/summary-public.json /data/summary-zenith-public.json
+          python3 tools/resalewatch.py run /tmp/arch
+      - name: Read every resale file back (names, chain, scores)
+        if: ${{ always() && env.RESALEWATCH == '1' && inputs.check }}
+        env:
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+          INBOX_PULL_KEY: ${{ secrets.INBOX_PULL_KEY }}
+        run: python3 tools/resalewatch.py check

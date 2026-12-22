@@ -1,0 +1,24 @@
+{
+  "schema": "resalewatch-config/1",
+  "version": "2026-12-22.1",
+  "about": "Resale prediction methods and alert thresholds for tools/resalewatch.py. Thread 07 (pricing research) owns the methods and numbers; thread 06 owns the job. Changing this file changes only predictions sealed AFTER the change: every sealed file carries its own copy and is always scored by what it sealed. Bump version on every change.",
+  "methods": [
+    {"id": "prod-fast-5", "production": true, "keep": 0.95,
+     "about": "What the site does today: Mega Deals (tools/discord.py DEAL_FAST) and the board's sell-fast and deal profit (assets/board.js FASTPCT, default 5) relist 5% under the published typical, for rows priced from sales (kind sale)."},
+    {"id": "flat-10", "keep": 0.90, "about": "Candidate: 10% under typical for every sale-priced row."},
+    {"id": "var-5-15", "keep": 0.95, "keep_other": 0.85, "liquid": {"salesN_min": 20, "typ_max": 100000, "equip": false},
+     "about": "Candidate (thread 07, 09-RESALE-ASSUMPTION.md): 5% under typical for non-equipment that sells often (published salesN 20+) and costs under 100K, 15% for every other sale-priced row. Ask-priced rows get no resale price."}
+  ],
+  "horizons_h": [24, 72],
+  "grace_h": 2,
+  "max_wait_days": 7,
+  "stale_source_h": 6,
+  "drift": {
+    "window_days": 7, "baseline_days": 28, "margin": 0.10, "min_item_days": 500,
+    "baseline_72h_hit": {"Windia": {"prod-fast-5": 0.961}, "Zenith": {"prod-fast-5": 0.873}},
+    "about": "Placeholders from thread 07's Dec 21 measurement (share of items with a sale at or above the resale price within 72 hours). Final numbers follow 07's held-back test."
+  },
+  "overestimate": {"ratio_below": 0.95, "days": 3, "of_days": 7, "min_item_days": 100,
+    "about": "A slice is flagged when the median 24-hour sale divided by the resale price is under 0.95 on 3 of the last 7 sealed days, counting only days with 100+ scored item-days in that slice."},
+  "bands": {"price": [10000, 100000, 1000000, 10000000], "salesN": [5, 20, 100]}
+}
