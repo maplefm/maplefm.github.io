@@ -1,5 +1,5 @@
 // Runs the defects thread's own checks of the approved designs on one browser engine.
-// First copy overlay/ over a checkout of 3b2b0beb5 (PR 1039's head), then, from that checkout:
+// First copy overlay/ over a checkout of main 89e0e6b3c, then, from that checkout:
 //   ENGINE=webkit|firefox|chromium NODE_PATH=$(npm root -g) node check.cjs [checkout]
 // Emulated phones on a desktop engine: not a real iPhone.
 const { spawn } = require("child_process"), path = require("path"), ROOT = path.resolve(process.argv[2] || "."), E = process.env.ENGINE || "webkit";

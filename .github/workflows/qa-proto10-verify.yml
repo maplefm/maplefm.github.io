@@ -1,6 +1,6 @@
 # One-time (thread 02, Dec 22 2026): the defects thread's build of the owner's Dec 22 picks (Mega Deals A, phone layout 1,
-# Sold 1), on Chromium, WebKit and Firefox. The build is tests/qa/proto-10/build.patch on top of 3b2b0beb5 (PR 1039's
-# head), with board.min.js rebuilt by the repo's own esbuild command (byte-identical to the defects thread's copy; kept out
+# Sold 1), on Chromium, WebKit and Firefox. The build is tests/qa/proto-10/build.patch on top of 89e0e6b3c (main),
+# with board.min.js rebuilt by the repo's own esbuild command (byte-identical to the defects thread's copy; kept out
 # of the patch because a minified line carries the whole file); nothing here touches main or the live site. Runs that thread's own checks and thread 02's independent journeys.
 # All emulated: WebKit is Safari's engine, not Safari or an iPhone. Removed again before any merge.
 name: QA proto-10 verify (one-time)
@@ -22,10 +22,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Site = PR 1039's head + the build
+      - name: Site = main + PRs 1038 and 1039 + the build
         run: |
-          git fetch -q origin claude/project-thread-5kjef3
-          git worktree add -q --detach /tmp/site 3b2b0beb5
+          git fetch -q --depth 1 origin 89e0e6b3c14e97831e2604f7789d5395919c1dc5
+          git worktree add -q --detach /tmp/site 89e0e6b3c14e97831e2604f7789d5395919c1dc5
           git -C /tmp/site apply --unidiff-zero $GITHUB_WORKSPACE/tests/qa/proto-10/build.patch
           cd /tmp/site && npx -y esbuild@0.24.0 assets/board.js --minify --log-level=error --target=es2017 --outfile=assets/board.min.js
           git -C /tmp/site status --short | wc -l
