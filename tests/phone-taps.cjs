@@ -65,6 +65,8 @@ async function run(b, s) {
     if (u !== "/") { await p.goto("https://maplefm.gg" + u, { waitUntil: "domcontentloaded" }); await p.waitForTimeout(500); }
     const L = await p.evaluate(() => [...document.querySelectorAll('input[type="number"]')].map((i) => [i.id || i.getAttribute("aria-label"), i.inputMode])), no = L.filter((x) => !/^(numeric|decimal)$/.test(x[1]));
     ok(s, u + " every number box (" + L.length + ") asks for the number keyboard", !no.length, no);
+    // an iPhone zooms the whole page in when a box with words under 16 px is tapped, and stays there
+    if (u === "/") { const Z = await p.evaluate(() => matchMedia("(pointer: coarse)").matches ? [...document.querySelectorAll('select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"])')].map((e) => [e.id || e.getAttribute("aria-label") || e.className, parseFloat(getComputedStyle(e).fontSize)]) : null), z = Z && Z.filter((x) => x[1] < 16); if (Z) ok(s, "no box's words are under 16 px, so the page never zooms in on a tap (" + Z.length + ")", Z.length > 10 && !z.length, z); }
     // a price can be 15m, and an iPhone's number keyboard has no letters
     if (u === "/") ok(s, "the smallest profit takes K and M: the full keyboard", await p.evaluate(() => document.querySelector("#m-minprof").inputMode) === "text");
     // so can the price of an alert: its box is made for each watched item, and what is typed there must be kept
