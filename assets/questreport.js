@@ -31,7 +31,7 @@
       var items = el("div"); box.appendChild(items);
       function row(name, count) {
         var r = el("div", "qrep-row"), l = el("label", null, items.children.length ? "" : "Items"), c = el("input", "c"), i = el("input", "i"), x = el("button", "qrep-x", "Remove");
-        c.type = "number"; c.min = "1"; c.step = "1"; c.value = String(count || 1); c.setAttribute("aria-label", "How many"); i.type = "text"; i.maxLength = 60; i.value = name || ""; i.placeholder = "Item name"; i.setAttribute("aria-label", "Item name"); x.type = "button";
+        c.type = "number"; c.inputMode = "numeric"; c.min = "1"; c.step = "1"; c.value = String(count || 1); c.setAttribute("aria-label", "How many"); i.type = "text"; i.maxLength = 60; i.value = name || ""; i.placeholder = "Item name"; i.setAttribute("aria-label", "Item name"); x.type = "button";
         x.addEventListener("click", function () { r.remove(); });
         r.appendChild(l); r.appendChild(c); r.appendChild(i); r.appendChild(x); items.appendChild(r);
       }

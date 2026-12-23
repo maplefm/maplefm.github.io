@@ -431,6 +431,10 @@ jobs:
           node tests/deals-box-still.cjs desktop
           node tests/deals-box-still.cjs phone
           node tests/patch-items.cjs
+      - name: On a phone a place opens its map where it can be seen, and a number box opens the number keyboard
+        env:
+          FIXTURE: market-a
+        run: node tests/phone-taps.cjs phone,side,desk
       - name: Discord links land on their listing, in their world
         env:
           FIXTURE: market-a
