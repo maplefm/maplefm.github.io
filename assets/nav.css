@@ -1,7 +1,23 @@
 /* Club FM's own two letter types, on every page: Inter for text, Outfit for headings. Both are free to use and to serve (SIL Open Font License, texts in /assets/fonts/).
-   If a file doesn't load, the phone's or computer's own letters stay. */
-@font-face{font-family:Inter;font-style:normal;font-weight:400 800;font-display:swap;src:url(/assets/fonts/inter-1.woff2) format("woff2")}
-@font-face{font-family:Outfit;font-style:normal;font-weight:500 800;font-display:swap;src:url(/assets/fonts/outfit-1.woff2) format("woff2")}
+   Until a file is there (or if it never comes) the phone's or computer's own Arial or Roboto stands in, stretched to the same
+   width and height, so nothing on the page moves when ours arrives. The numbers come from the widths of the site's own text. The last
+   face of a weight wins once it is loaded; one whose letters aren't on the device is skipped. */
+@font-face{font-family:Inter;font-weight:400 599;src:local("DejaVu Sans"),local("DejaVuSans");size-adjust:94.6%;ascent-override:102.4%;descent-override:25.5%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:400 599;src:local("Roboto"),local("Roboto-Regular");size-adjust:107.8%;ascent-override:89.9%;descent-override:22.4%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:400 599;src:local("Arial"),local("ArialMT"),local("Liberation Sans"),local("LiberationSans");size-adjust:106.7%;ascent-override:90.8%;descent-override:22.6%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:400 599;font-display:swap;src:url(/assets/fonts/inter-1.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600 800;src:local("DejaVu Sans Bold"),local("DejaVuSans-Bold");size-adjust:85.8%;ascent-override:112.9%;descent-override:28.1%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:600 800;src:local("Roboto Bold"),local("Roboto-Bold");size-adjust:108.4%;ascent-override:89.3%;descent-override:22.2%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:600 800;src:local("Arial Bold"),local("Arial-BoldMT"),local("Liberation Sans Bold"),local("LiberationSans-Bold");size-adjust:102.1%;ascent-override:94.9%;descent-override:23.6%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:600 800;font-display:swap;src:url(/assets/fonts/inter-1.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:500 599;src:local("DejaVu Sans"),local("DejaVuSans");size-adjust:87.4%;ascent-override:114.4%;descent-override:29.8%;line-gap-override:0%}
+@font-face{font-family:Outfit;font-weight:500 599;src:local("Roboto"),local("Roboto-Regular");size-adjust:99.5%;ascent-override:100.5%;descent-override:26.1%;line-gap-override:0%}
+@font-face{font-family:Outfit;font-weight:500 599;src:local("Arial"),local("ArialMT"),local("Liberation Sans"),local("LiberationSans");size-adjust:98.5%;ascent-override:101.5%;descent-override:26.4%;line-gap-override:0%}
+@font-face{font-family:Outfit;font-weight:500 599;font-display:swap;src:url(/assets/fonts/outfit-1.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:600 800;src:local("DejaVu Sans Bold"),local("DejaVuSans-Bold");size-adjust:79.8%;ascent-override:125.3%;descent-override:32.6%;line-gap-override:0%}
+@font-face{font-family:Outfit;font-weight:600 800;src:local("Roboto Bold"),local("Roboto-Bold");size-adjust:100.9%;ascent-override:99.1%;descent-override:25.8%;line-gap-override:0%}
+@font-face{font-family:Outfit;font-weight:600 800;src:local("Arial Bold"),local("Arial-BoldMT"),local("Liberation Sans Bold"),local("LiberationSans-Bold");size-adjust:95.0%;ascent-override:105.3%;descent-override:27.4%;line-gap-override:0%}
+@font-face{font-family:Outfit;font-weight:600 800;font-display:swap;src:url(/assets/fonts/outfit-1.woff2) format("woff2")}
 /* One site navigation for every page: the same six places, in the same spot, with the current one lit. */
 .sitenav{display:flex;align-items:center;justify-content:flex-start;width:100%;box-sizing:border-box;gap:10px 14px;flex-wrap:wrap;margin:0 0 14px;padding:10px 0 0;font-family:Inter,Nunito,system-ui,sans-serif}
 .sitenav .sn-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink,#22183d);font:800 1.15rem/1 Outfit,"Fredoka",system-ui,sans-serif;white-space:nowrap}
