@@ -31,7 +31,9 @@ const seen = (p) => p.evaluate(() => { const t = document.querySelector(".sn-top
     const p = await open(b, PHONE, "/items/"); await wheel(p, 3000);
     for (let i = 0; i < 6; i++) { await wheel(p, -120); await p.waitForTimeout(250); } ok("phone: stays while still scrolling up", await seen(p));
     await p.locator(".sn-top").tap(); await p.waitForTimeout(1300); ok("phone: a tap goes to the top", (await p.evaluate(() => scrollY)) < 5); ok("phone: not there at the top", !(await seen(p)));
-    await wheel(p, 3000); await wheel(p, -200); await p.keyboard.press("Shift"); await p.evaluate(() => document.querySelector(".sn-top").focus({ focusVisible: true })); await p.waitForTimeout(3000);
+    await wheel(p, 3000); await wheel(p, -200);
+    ok("phone: while it fades it still takes the tap, not a link behind it", await p.evaluate(() => new Promise((done) => { const t = document.querySelector(".sn-top"), t0 = Date.now(); (function look() { if (t.classList.contains("sn-away") && !t.hidden) { const r = t.getBoundingClientRect(); return done(t.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))); } if (Date.now() - t0 > 4000) return done(false); requestAnimationFrame(look); })(); })));
+    await wheel(p, -120); await p.keyboard.press("Shift"); await p.evaluate(() => document.querySelector(".sn-top").focus({ focusVisible: true })); await p.waitForTimeout(3000);
     ok("phone with a keyboard: stays while the keyboard is on it", await seen(p)); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(2600); ok("phone with a keyboard: goes once it has left", !(await seen(p)));
     await p.context().close();
   }, async () => {
