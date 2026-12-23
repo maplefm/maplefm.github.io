@@ -1562,6 +1562,41 @@
    "Staff"
   ]
  },
+ "assets/craft.js": {
+  "saved": [
+   "fm-world"
+  ],
+  "controls": [
+   "cf",
+   "cn",
+   "cp",
+   "cq",
+   "cs",
+   "cv",
+   "cw"
+  ],
+  "links": [
+   "/item/"
+  ],
+  "menu choices": [
+   "\" + x[1] + \"",
+   "All professions",
+   "Costs least",
+   "Lowest level",
+   "Sells for most",
+   "Zenith"
+  ],
+  "listens for": [
+   "change",
+   "click",
+   "input"
+  ],
+  "button words": [
+   "Clear",
+   "Clear the search",
+   "Filter"
+  ]
+ },
  "assets/equip-b1.js": {
   "keys": [
    " ",

@@ -275,7 +275,8 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     # one back chip, not a trail of links (the owner picked design D on Dec 3 2026): it goes to the list this page sits in,
     # and assets/trail.js swaps it for the page you came from when you got here from another guide page
     up = trail[-2] if len(trail) > 1 else None
-    detail = path.count("/") == 3
+    craft = path.startswith("/crafting/")   # its professions are tabs on the page
+    detail = path.count("/") == 3 and not craft
     one = 'data-fmi=' in body and 'data-fmworld=' not in body   # shows the visitor's world, unless the page keeps to one
     nav = f'<a class="backchip" href="{up[1]}" aria-label="Back to {E(up[0])}"><span class="bk">Back to </span>{E(up[0])}</a>' if up and detail else ''
     body = body.replace('.gif" alt="', '.gif" onerror="this.remove()" alt="')   # a monster with no picture on file: no broken frame
@@ -286,9 +287,40 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
 {OTHER_WORLD if one else ''}{WORLD_NOW if 'class="fz"' in body else ''}{NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
-{f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>{'<script>fmBlocks()</script>' if 'class="fz"' in body else ''}
+{f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{'' if craft else itempages.BRAND}{body}</div>{'<script>fmBlocks()</script>' if 'class="fz"' in body else ''}
 <p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0).{WIKI_NOTE}</p>
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=3" defer></script>{f'<script src="/assets/fmprice.js?v=5" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=3" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=3" defer></script>{f'<script src="/assets/fmprice.js?v=5" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/fmprice.js?v=5" defer></script><script src="/assets/craft.js?v=1" defer onerror="document.documentElement.classList.remove(' + chr(39) + 'cr-wait' + chr(39) + ')"></script>' if craft else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=3" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
+
+
+# The crafting list is drawn by assets/craft.js. Until then the plain table under it isn't shown, so nothing jumps; it comes
+# back by itself where the script can't run or doesn't arrive.
+CRAFT_HEAD = """<link rel="stylesheet" href="/assets/craft.css?v=1"><style>.cr-wait #cr{visibility:hidden;max-height:100vh;overflow:hidden}</style><script>(function(){var r=document.documentElement;r.classList.add("cr-wait");setTimeout(function(){r.classList.remove("cr-wait")},6000)})()</script>"""
+
+
+def craft_data(profs, ids, dbid, itempage, sums):
+    """every recipe and what is known of its items' prices, for assets/craft.js. at: when each world's prices are from.
+    i: [name, picture, address, 1 when usually sold in bundles, [Windia, Zenith], 1 with a page of its own, name on the board]
+    r: [item, profession, level, [[material, how many], ...], fee, makes, [catalyst, how many] or 0]
+    A price is [typical, sales seen, marks]; the marks are read by grade() in assets/craft.js, the only place that judges them."""
+    rows = [{r["item"]: r for r in (s.get("rows") or []) if isinstance(r, dict) and r.get("item")} for s in sums]
+    items, at = [], {}
+
+    def price(r):
+        if not r or not (r.get("typ") or 0) > 0: return 0
+        rough = any(str(f).startswith("Rough price") for f in r.get("flags") or [])
+        return [r["typ"], r.get("salesN") or 0, (r.get("kind") != "sale") + 2 * bool(r.get("equip")) + 4 * (r.get("basis") == "clean") + 8 * bool(r.get("check")) + 16 * (r.get("conf") == "lead" or rough)]
+
+    def item(n):
+        b = n[:-7] if n.endswith(" (item)") else n      # the wiki's "Anvil (item)" is the board's "Anvil"
+        if b not in at:
+            iid = int(ids.get(n) or ids.get(b) or dbid.get(b) or 0); w = [x.get(b) for x in rows]; name = itempages.shown(b)
+            bundle = 2060000 <= iid < 2070000 or any((r or {}).get("ub") for r in w)      # arrows and bolts, and what the board knows is sold in stacks
+            at[b] = len(items); items.append([name, iid, itempages.slug(b), int(bundle), [price(r) for r in w], int(b in itempage)] + ([b] if name != b else []))
+        return at[b]
+    recipes = [[item(n), r[0], r[1], [[item(i), c] for i, c in r[2]], r[3] or 0, r[4] or 1, [item(r[5][0]), r[5][1]] if r[5] else 0]
+               for recs in profs.values() for n, r in recs]
+    recipes.sort(key=lambda x: (x[2], items[x[0]][0], x[1]))
+    return {"at": [s.get("at") or 0 for s in sums], "i": items, "r": recipes}
 
 
 def write(out, path, text):
@@ -327,8 +359,9 @@ def build(world, guide, summary, notes, out, zenith=None):
         return (f'<p class="note fpnote" data-at="{PRICE_AT}">Windia FM prices change with the market; these are from '
                 f'{d.strftime("%b")} {d.day}, {d.year}, when this page was built. Today\'s load when the page opens.</p>')
     # the same rule itempages.py uses, so every item link lands on a page that exists
-    try: DBIDS = {r[0] for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "itemdb.json")))["items"]}
-    except Exception: DBIDS = set(IDS)
+    try: DBID = {r[0]: r[1] for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "itemdb.json")))["items"]}
+    except Exception: DBID = dict(IDS)
+    DBIDS = set(DBID)
     ITEMPAGE = {r["item"] for r in (summary.get("rows") or []) if isinstance(r, dict) and r.get("item") in DBIDS and (r.get("n") or 0) >= 5 and r.get("typ")}
     ITEMPAGE |= {n for n, g in ITEMS.items() if n in DBIDS and (g.get("q") or g.get("c") or g.get("d") or g.get("g") or g.get("u"))}
     import itempages
@@ -1035,13 +1068,18 @@ def build(world, guide, summary, notes, out, zenith=None):
               f"Every MapleStory Classic quest for {lab}, most EXP first: {top}. Items to bring, crafted materials and rewards.", f"/quests/level-{lo}-{hi}/", [("Quest guides", "/quests/"), (lab.capitalize(), f"/quests/level-{lo}-{hi}/")], b))
         paths.append(f"/quests/level-{lo}-{hi}/")
 
-    # ---------------------------------------------------------- crafting recipes by profession
+    # ---------------------------------------------------------- crafting recipes, all together and by profession
+    # A plain table for search engines and readers without scripts; assets/craft.js draws the list over it, with what the
+    # materials cost and what the result sells for. Its prices are both worlds' of this moment, and today's replace them.
     profs = {}
     for n, g in ITEMS.items():
         for r in g.get("c") or []: profs.setdefault(r[0], []).append((n, r))
     if profs:
+        for recs in profs.values(): recs.sort(key=lambda x: (x[1][1], x[0]))
+        data = json.dumps(craft_data(profs, IDS, DBID, ITEMPAGE, [summary, zenith or {}]), separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+        def craft(pf, body):
+            return f'{CRAFT_HEAD}<div id="cr" data-p="{E(pf)}">{body}</div><script type="application/json" id="crd">{data}</script>'
         for pf, recs in profs.items():
-            recs.sort(key=lambda x: (x[1][1], x[0]))
             rows = "".join(f'<tr><td>{ilink(n)}{(" ×" + str(r[4])) if (r[4] or 1) > 1 else ""}<br><small>Lv {r[1]}{(" · catalyst " + E(itempages.shown(r[5][0]))) if r[5] else ""}</small></td>'
                            f'<td>{"<br>".join(ilink(i, c) for i, c in r[2])}</td><td class="n">{mzs(r[3]) if r[3] else "free"}</td></tr>' for n, r in recs)
             ps = slug(pf)
@@ -1049,12 +1087,12 @@ def build(world, guide, summary, notes, out, zenith=None):
                  f"<table class=\"rows\"><tr><th>Makes</th><th>Needs</th><th>Fee</th></tr>{rows}</table>"
                  + '<p class="note">' + " · ".join(f'<a href="/crafting/{slug(x)}/">{E(x)}</a>' for x in sorted(profs) if x != pf) + "</p>")
             write(out, f"crafting/{ps}", page(itempages.fit_title(f"{pf} recipes", "MapleStory Classic crafting", "Club FM"),
-                  f"Every MapleStory Classic {pf} recipe: what it makes, the materials, crafting level and fee.", f"/crafting/{ps}/", [("Crafting", "/crafting/"), (pf, f"/crafting/{ps}/")], b))
+                  f"Every MapleStory Classic {pf} recipe: the materials and what they cost, crafting level, fee and what the result sells for.", f"/crafting/{ps}/", [("Crafting", "/crafting/"), (pf, f"/crafting/{ps}/")], craft(pf, b)))
             paths.append(f"/crafting/{ps}/")
         b = (f"<h1>MapleStory Classic crafting recipes</h1><p class=\"sub\">{sum(len(v) for v in profs.values())} recipes in {len(profs)} professions · updated {built_txt}</p><div class=\"tiles\">"
              + "".join(f'<a class="tile" href="/crafting/{slug(pf)}/"><b>{E(pf)}</b><small>{len(recs)} recipes</small></a>' for pf, recs in sorted(profs.items())) + "</div>"
              + '<p>Quests that need a crafted item show the whole recipe down to base materials in the <a href="/quests.html">Quest Log</a>.</p>')
-        write(out, "crafting", page("MapleStory Classic crafting recipes · every profession · Club FM", "Every MapleStory Classic crafting recipe by profession: materials, crafting level and meso fee.", "/crafting/", [("Crafting", "/crafting/")], b))
+        write(out, "crafting", page("MapleStory Classic crafting recipes · every profession · Club FM", "Every MapleStory Classic crafting recipe: the materials and what they cost, crafting level, fee and what the result sells for.", "/crafting/", [("Crafting", "/crafting/")], craft("", b)))
         paths.append("/crafting/")
 
     open(os.path.join(out, "item", "world.css"), "w").write(CSS + "\n")
