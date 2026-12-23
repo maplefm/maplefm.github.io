@@ -1,0 +1,178 @@
+// Small faults the whole-site audit found in shared pages (Dec 22 2026, master review, audit/FINDINGS/site-audit.csv).
+// Offline on the recorded pack market-a, this checkout served as https://maplefm.gg.
+//   SA-05  maplefm.gg/earn#crew (the Discord bot's crew link) lost "#crew" on its way to the Earn page.
+//   SA-06  "the market" on the scan page's phone card went to /#market, which means nothing.
+//   SA-08  Market Close said "No report yet" when its file simply didn't load, and its tabs then threw errors.
+//   SA-14  The quest route was wider than a phone: long "Also bring" lines pushed the page sideways.
+//   SA-31  An item link cut inside a % code stopped the whole board (an unguarded decodeURIComponent).
+//   SA-45  The quest route's share picture named a file that doesn't exist.
+//   AC-3   A link to a known item nobody is selling opened the nearest listed name and its prices (Glowing Mushroom
+//          gave Glowing Mushroom Spore). It opens the item itself; a misspelt name still finds the nearest match.
+//   Q-LINK Opening a second item link within about 250 ms of the first could put the card and the address back on the
+//          first item: the first link's wait wasn't dropped when the address changed (thread 14, Dec 22). Two quick presses
+//          of Back are checked the same way.
+// Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/audit-small-fixes.cjs   (exit 1 on any failure)
+const fs = require("fs"), path = require("path"); process.env.FIXTURE = process.env.FIXTURE || "market-a";
+const S = require(path.join(__dirname, "qa", "site.cjs"));
+const ROOT = process.env.SITE_ROOT ? path.resolve(process.env.SITE_ROOT) : path.join(__dirname, "..");
+const OVER = process.env.SITE_OVERLAY ? path.resolve(process.env.SITE_OVERLAY) : null;
+const read = (f) => fs.readFileSync(OVER && fs.existsSync(path.join(OVER, f)) ? path.join(OVER, f) : path.join(ROOT, f), "utf8");
+const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + String(x).slice(0, 300)));
+(async () => {
+  const { browser, context } = await S.start();
+  try {
+    // SA-05: the crew link keeps its place; other addresses still land on #earn
+    for (const [from, want] of [["/earn#crew", "#crew"], ["/earn.html#crew", "#crew"], ["/earn", "#earn"], ["/earn#anything", "#earn"]]) {
+      const c = await context("phone"), p = await c.newPage();
+      await p.goto("https://maplefm.gg" + from, { waitUntil: "domcontentloaded" });
+      await p.waitForURL(/contribute\.html/, { timeout: 15000 }).catch(() => {});
+      const u = new URL(p.url());
+      ok("SA-05: " + from + " lands on the Earn page at " + want, u.pathname === "/contribute.html" && u.hash === want, p.url());
+      await c.close();
+    }
+    // SA-06: the scan page's phone card sends "the market" to the Player Market
+    {
+      const html = read("scan/index.html");
+      ok("SA-06: the scan page has no /#market link", !/href="\/#market"/.test(html), "still there");
+      const m = /<a[^>]*href="([^"]+)"[^>]*>the market<\/a>/.exec(html);
+      ok("SA-06: \"the market\" opens the Player Market", m && m[1] === "/market.html", m && m[1]);
+    }
+    // SA-08: Market Close when its report can't be reached, and when there really is none
+    for (const [name, how, want] of [["can't be reached", "abort", /didn't load/], ["doesn't exist yet (404)", 404, /No report yet/]]) {
+      const c = await context("phone");
+      await c.route(/\/data\/report\.json/, (r) => how === "abort" ? r.abort() : r.fulfill({ status: 404, contentType: "text/plain", body: "" }));
+      const p = await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto("https://maplefm.gg/report.html", { waitUntil: "domcontentloaded" });
+      await p.waitForFunction(() => !/Loading/.test(document.getElementById("sub").textContent), null, { timeout: 15000 }).catch(() => {});
+      const r = await p.evaluate(() => ({ sub: document.getElementById("sub").textContent, tabs: document.getElementById("tabs").hidden,
+        again: !!document.querySelector("#sub button"), prev: document.getElementById("prev").hidden }));
+      ok("SA-08: report " + name + ": says " + want, want.test(r.sub), r.sub);
+      ok("SA-08: report " + name + ": the range tabs and day arrows are put away", r.tabs && r.prev, JSON.stringify(r));
+      if (how === "abort") ok("SA-08: report can't be reached: a Try again button is offered", r.again, JSON.stringify(r));
+      // the tabs were the crash: press every one even though they are put away
+      await p.evaluate(() => document.querySelectorAll("#tabs button, #prev, #next").forEach((b) => b.click()));
+      await p.waitForTimeout(200);
+      ok("SA-08: report " + name + ": no script errors, even when its tabs are pressed", !errs.length, errs.join(" | "));
+      await c.close();
+    }
+    {   // Try again asks again: first the file can't be reached, then it answers (here: none made yet)
+      const c = await context("phone"); let fail = true, asked = 0;
+      await c.route(/\/data\/report\.json/, (r) => { asked++; return fail ? r.abort() : r.fulfill({ status: 404, contentType: "text/plain", body: "" }); });
+      const p = await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto("https://maplefm.gg/report.html", { waitUntil: "domcontentloaded" });
+      await p.waitForSelector("#sub button", { timeout: 15000 }).catch(() => {});
+      const before = asked; fail = false; await p.click("#sub button").catch(() => {});
+      await p.waitForFunction(() => /No report yet/.test(document.getElementById("sub").textContent), null, { timeout: 15000 }).catch(() => {});
+      const r = await p.evaluate(() => document.getElementById("sub").textContent);
+      ok("SA-08: Try again asks for the report again and shows the new answer", asked > before && before > 0 && /No report yet/.test(r), JSON.stringify([before, asked, r]));
+      ok("SA-08: Try again: no script errors", !errs.length, errs.join(" | "));
+      await c.close();
+    }
+    // SA-14: the quest route fits a phone, at 390 and 320 wide
+    for (const view of ["phone", "narrow"]) {
+      const c = await context(view), p = await c.newPage();
+      await p.goto("https://maplefm.gg/quests/route/", { waitUntil: "domcontentloaded" });
+      await p.waitForFunction(() => document.querySelectorAll(".acts .bring").length > 5, null, { timeout: 30000 }).catch(() => {});
+      const r = await p.evaluate(() => ({ n: document.querySelectorAll(".acts .bring").length, W: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth }));
+      ok("SA-14: quest route drew its \"Also bring\" lines (or this proves nothing), " + view, r.n > 5, JSON.stringify(r));
+      ok("SA-14: quest route is no wider than the screen, " + view, r.sw <= r.W, JSON.stringify(r));
+      await c.close();
+    }
+    // SA-31: a damaged item link still opens the board
+    for (const view of ["desktop", "phone"]) {
+      const c = await context(view), p = await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto("https://maplefm.gg/#item=%E0%A4%A", { waitUntil: "domcontentloaded" });
+      await p.waitForFunction(() => document.querySelectorAll("#rows tr[data-item]").length > 10, null, { timeout: 60000 }).catch(() => {});
+      const n = await p.evaluate(() => document.querySelectorAll("#rows tr[data-item]").length);
+      ok("SA-31: a link cut inside a % code still draws the board, " + view, n > 10, n);
+      ok("SA-31: no \"URI malformed\" error, " + view, !errs.some((e) => /URI/.test(e)), errs.join(" | "));
+      await c.close();
+    }
+    // Q-LINK: two item links (or two presses of Back) inside one 250 ms wait end on the last one
+    for (const view of ["desktop", "phone"]) {
+      const c = await context(view), p = await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" });
+      await p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 50, null, { timeout: 60000 }).catch(() => {});
+      const names = await p.evaluate(() => window.fmD().list.slice(5, 8).map((i) => i.item));
+      const on = () => p.evaluate(() => { const ip = document.getElementById("ip"); const m = /item=([^&]+)/.exec(location.hash);
+        return { card: ip && ip.dataset.item, hash: m ? decodeURIComponent(m[1]) : null }; });
+      const settle = (n) => p.waitForFunction((n) => { const ip = document.getElementById("ip"); return ip && ip.dataset.item === n; }, n, { timeout: 8000 }).catch(() => {});
+      ok("Q-LINK: the board loaded three items to open (or this proves nothing), " + view, names.length === 3 && names.every(Boolean), JSON.stringify(names));
+      // watch the card and the address every 15 ms: once on the item asked for last, they must never go back
+      const watch = (want, ms) => p.evaluate(([want, ms]) => new Promise((res) => { const seen = []; let reached = false, left = null; const t0 = performance.now();
+        const iv = setInterval(() => { const ip = document.getElementById("ip"); const m = /item=([^&]+)/.exec(location.hash); let h = null; try { h = m ? decodeURIComponent(m[1]) : null; } catch (e) {}
+          const c = ip && ip.dataset.item; if (c === want && h === want) reached = true; else if (reached && !left) left = { card: c, hash: h, at: Math.round(performance.now() - t0) };
+          if (performance.now() - t0 > ms) { clearInterval(iv); res({ reached, left }); } }, 15); }), [want, ms]);
+      for (let round = 0; round < 4; round++) {   // the race is a matter of timing: tries at several gaps
+        const gap = [0, 40, 120, 200][round], a = names[round % 2], b = names[2];
+        await p.evaluate(() => { location.hash = ""; }); await p.waitForTimeout(400);
+        // the first link, then the second as soon as the first item's card is up (how a quick second click happens)
+        await p.evaluate(([a, b, g]) => { location.hash = "item=" + encodeURIComponent(a);
+          const go = () => setTimeout(() => { location.hash = "item=" + encodeURIComponent(b); }, g);
+          const iv = setInterval(() => { const ip = document.getElementById("ip"); if (ip && ip.dataset.item === a) { clearInterval(iv); go(); } }, 5); setTimeout(() => clearInterval(iv), 3000); }, [a, b, gap]);
+        const r = await watch(b, 1500);
+        ok("Q-LINK: a second link " + gap + " ms after the first card ends on the second item and stays there, " + view, r.reached && !r.left, JSON.stringify(r));
+      }
+      // three items opened one after another, then Back twice, quickly: the first item, card and address, and it stays
+      await p.evaluate(() => { location.hash = ""; }); await p.waitForTimeout(400);
+      for (const n of names) { await p.evaluate((n) => { location.hash = "item=" + encodeURIComponent(n); }, n); await settle(n); await p.waitForTimeout(400); }
+      await p.evaluate(() => { history.back(); setTimeout(() => history.back(), 40); });
+      const r = await watch(names[0], 1500);
+      ok("Q-LINK: Back twice, quickly, ends on the first item, card and address, and stays there, " + view, r.reached && !r.left, JSON.stringify({ want: names[0], got: r }));
+      ok("Q-LINK: no page errors, " + view, !errs.length, errs.join(" | "));
+      await c.close();
+    }
+    // AC-3: known items with no listings open themselves, not the nearest listed name
+    {
+      const db = JSON.parse(read("data/itemdb.json")).items.map((r) => r[0]);
+      const c = await context("desktop"), p = await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" });
+      await p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 50, null, { timeout: 60000 }).catch(() => {});
+      const listed = new Set((await p.evaluate(() => window.fmD().list.map((i) => i.item.toLowerCase()))));
+      // names that share their start with a listed item are the ones the nearest match got wrong
+      const unl = db.filter((n) => !listed.has(n.toLowerCase()) && !/^Scroll: /.test(n) && [...listed].some((l) => l !== n.toLowerCase() && l.startsWith(n.toLowerCase())));
+      const pickN = ["Glowing Mushroom"].concat(unl.filter((n) => n !== "Glowing Mushroom").slice(0, 7)).filter((n) => db.includes(n));
+      ok("AC-3: found known unlisted items whose name starts a listed one (or this proves nothing)", pickN.length >= 4, pickN.join(", "));
+      const wrong = [];
+      for (const n of pickN.concat([pickN[0].toLowerCase()])) {
+        await p.evaluate((n) => { location.hash = "item=" + encodeURIComponent(n); }, n);
+        await p.waitForFunction((n) => { const ip = document.getElementById("ip"); return ip && ip.dataset.item && ip.dataset.item.toLowerCase() === n.toLowerCase(); }, n, { timeout: 6000 }).catch(() => {});
+        const got = await p.evaluate(() => (document.getElementById("ip") || {}).dataset.item);
+        if (!got || got.toLowerCase() !== n.toLowerCase()) wrong.push(n + " -> " + got);
+        await p.evaluate(() => { location.hash = ""; }); await p.waitForTimeout(300);
+      }
+      ok("AC-3: each opens its own card (any case), never another item's", !wrong.length, wrong.join(" | "));
+      await p.evaluate(() => { location.hash = "item=" + encodeURIComponent("Wrok Gloves"); });
+      await p.waitForFunction(() => (document.getElementById("ip") || {}).dataset.item === "Work Gloves", null, { timeout: 6000 }).catch(() => {});
+      ok("AC-3: a misspelt name still opens the nearest match", (await p.evaluate(() => (document.getElementById("ip") || {}).dataset.item)) === "Work Gloves");
+      ok("AC-3: no page errors", !errs.length, errs.join(" | "));
+      await c.close();
+    }
+    // AC-3 / SA-99: the same links opened FRESH (a shared link, a new tab): the item list may arrive before or after the
+    // prices, so a page that stays open, as above, can't see this. Each name twice on a computer and once on a phone.
+    for (const [dev, times] of [["desktop", 2], ["phone", 1]]) {
+      const c = await context(dev), wrong = [], errs = [];
+      const names = ["Glowing Mushroom"].concat(JSON.parse(read("data/itemdb.json")).items.map((r) => r[0]).filter((n) => /^Gold Brist$|^A Gift for JM$/.test(n)));
+      for (let t = 0; t < times; t++) for (const n of names) {
+        const p = await c.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+        await p.goto("https://maplefm.gg/#item=" + encodeURIComponent(n), { waitUntil: "domcontentloaded" });
+        await p.waitForFunction((n) => { const ip = document.getElementById("ip"); return ip && ip.dataset.item && ip.dataset.item.toLowerCase() === n.toLowerCase(); }, n, { timeout: 15000 }).catch(() => {});
+        await p.waitForTimeout(1500);   // and it stays that item once the prices are in
+        const got = await p.evaluate(() => (document.getElementById("ip") || {}).dataset.item);
+        if (!got || got.toLowerCase() !== n.toLowerCase()) wrong.push(n + " -> " + got);
+        await p.close();
+      }
+      ok("AC-3 (" + dev + "): a fresh link to an unlisted item opens that item, every time (" + names.length * times + " loads)", names.length >= 2 && !wrong.length, wrong.join(" | ") || names.join(", "));
+      ok("AC-3 (" + dev + "): no page errors on fresh links", !errs.length, errs.slice(0, 3).join(" | "));
+      await c.close();
+    }
+    // SA-45: every share picture the quest route names exists in this checkout
+    {
+      const html = read("quests/route/index.html"), imgs = [...html.matchAll(/<meta[^>]+(?:property|name)="(?:og|twitter):image"[^>]+content="https:\/\/maplefm\.gg\/([^"]+)"/g)].map((m) => m[1]);
+      ok("SA-45: the quest route names a share picture", imgs.length > 0, "none");
+      for (const f of imgs) ok("SA-45: share picture " + f + " exists", fs.existsSync(path.join(ROOT, f)), f);
+    }
+  } finally { await browser.close(); }
+  console.log(log.join("\n")); const bad = log.filter((l) => l.startsWith("FAIL")).length;
+  console.log(bad ? bad + " FAILED" : "all ok"); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log(log.join("\n")); console.log("CRASH " + (e && e.stack || e)); process.exit(2); });
