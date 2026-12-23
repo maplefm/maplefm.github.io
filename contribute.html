@@ -445,7 +445,9 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       f.appendChild(document.createTextNode(str.slice(last))); t.parentNode.replaceChild(f, t);
     });
   }
-  function post(path, body) { return fetch(API + path, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+  // a post always answers: with what the server said, or with an error the player can read. A pay button that fails in silence costs someone their week
+  var LOST = "Couldn't reach Club FM. Try again.";
+  function post(path, body) { return fetch(API + path, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) { return j || { error: LOST }; }, function () { return { error: LOST }; }); }
 
   // what 100 credits pays today, in mesos, for everyone
   var RATE = null;
@@ -491,8 +493,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
         d.appendChild(sel); d.appendChild(document.createTextNode(" "));
         var yes = el("button", "btnx ok", "Yes, that's me"), no = el("button", "btnx ghost", "No"), er = el("p", "err"); er.hidden = true;
         yes.type = no.type = "button";
-        yes.onclick = function () { yes.disabled = true; post("/earn/character", { ign: c.ign, world: sel.value }).then(function (j) { if (j.error) { er.textContent = j.error; er.hidden = false; yes.disabled = false; return; } load(); }).catch(function () { yes.disabled = false; }); };
-        no.onclick = function () { post("/earn/character", { ign: c.ign, mine: false }).then(load); };
+        yes.onclick = function () { yes.disabled = true; post("/earn/character", { ign: c.ign, world: sel.value }).then(function (j) { if (j.error) { er.textContent = j.error; er.hidden = false; yes.disabled = false; return; } load(); }); };
+        no.onclick = function () { no.disabled = true; post("/earn/character", { ign: c.ign, mine: false }).then(function (j) { if (j.error) { er.textContent = j.error; er.hidden = false; no.disabled = false; return; } load(); }); };
         d.appendChild(yes); d.appendChild(document.createTextNode(" ")); d.appendChild(no); d.appendChild(er); a3.appendChild(d);
       });
     } else if (!k.character && k.scanner) a3.appendChild(el("p", "note", s.scanned ? "Your scanner is reading. Your name shows here after about 10 minutes of play with it running." : "Waiting for your first scan. Open a few shops with your scanner running."));
@@ -515,7 +517,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
         var lab = { open: "claim by " + c.by, claimed: "claimed, Maya sends it within 3 days", paid: "sent", expired: "expired", setup: "finish setup by " + c.by }[c.status] || c.status;
         var ws = new Date(c.week + "T12:00:00Z"), we = new Date(ws.getTime() + 6 * 864e5), f = function (d) { return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); };
         li.appendChild(el("span", null, "· " + f(ws) + " to " + f(we) + " · " + lab));
-        if (c.status === "open") { var b = el("button", "btnx ok", "Claim"); b.type = "button"; b.onclick = function () { b.disabled = true; post("/earn/claim", { week: c.week }).then(load); }; li.appendChild(b); }
+        if (c.status === "open") { var b = el("button", "btnx ok", "Claim"); b.type = "button"; var er = el("p", "err"); er.hidden = true; b.onclick = function () { b.disabled = true; er.hidden = true; post("/earn/claim", { week: c.week }).then(function (j) { if (j.error) { er.textContent = j.error; er.hidden = false; b.disabled = false; return; } load(); }); }; li.appendChild(b); li.appendChild(er); }
         ul.appendChild(li);
       });
       cb.appendChild(ul);
@@ -524,8 +526,9 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     if ((s.chars || []).length > 1) {
       pb.appendChild(el("h3", null, "Paid to")); var sel = el("select");
       s.chars.forEach(function (c) { var o = el("option", null, c.ign + " on " + c.world); o.value = c.ign + "|" + c.world; if (s.payTo && s.payTo.ign === c.ign && s.payTo.world === c.world) o.selected = true; sel.appendChild(o); });
-      sel.onchange = function () { var v = sel.value.split("|"); post("/earn/payto", { ign: v[0], world: v[1] }).then(load); };
-      pb.appendChild(sel);
+      var was = sel.value, per = el("p", "err"); per.hidden = true;
+      sel.onchange = function () { var v = sel.value.split("|"); per.hidden = true; sel.disabled = true; post("/earn/payto", { ign: v[0], world: v[1] }).then(function (j) { sel.disabled = false; if (j.error) { sel.value = was; per.textContent = j.error; per.hidden = false; return; } was = sel.value; load(); }); };
+      pb.appendChild(sel); pb.appendChild(per);
     }
     var t = $("lb"); t.textContent = ""; var hr = el("tr");
     ["#", "Scanner", "Mesos so far", "Sales caught", "Equips hovered"].forEach(function (x, i) { hr.appendChild(el("th", i === 4 ? "wide" : "", x)); }); t.appendChild(hr);
@@ -545,11 +548,11 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     if (s.signedIn && !inCrew) {
       cj.hidden = false;
       var er = el("p", "err"); er.hidden = true;
-      var join = function (code) { post("/earn/crew/join", { code: code }).then(function (j) { if (j.error) { er.textContent = j.error; er.hidden = false; return; } try { localStorage.removeItem("fm-crew-ref"); } catch (e) {} load(); }); };
+      var y = null, join = function (code) { post("/earn/crew/join", { code: code }).then(function (j) { if (j.error) { er.textContent = j.error; er.hidden = false; if (y) y.disabled = false; return; } try { localStorage.removeItem("fm-crew-ref"); } catch (e) {} load(); }); };
       if (REF && (!s.crew || REF !== s.crew.code)) {
         fetch(API + "/earn/crew/who?code=" + REF).then(function (r) { return r.json(); }).then(function (w) {
           if (!w.name) return; cj.appendChild(document.createTextNode("You were invited by ")); cj.appendChild(el("b", "nm", w.name)); cj.appendChild(document.createTextNode(". "));
-          var y = el("button", "btnx ok", "Join their crew"); y.type = "button"; y.onclick = function () { y.disabled = true; join(REF); }; cj.appendChild(y); cj.appendChild(er);
+          y = el("button", "btnx ok", "Join their crew"); y.type = "button"; y.onclick = function () { y.disabled = true; join(REF); }; cj.appendChild(y); cj.appendChild(er);
         }).catch(function () {});
       } else {
         cj.appendChild(document.createTextNode("Brought in by a friend? Enter their crew code: "));
