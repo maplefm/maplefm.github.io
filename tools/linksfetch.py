@@ -25,8 +25,7 @@ def load(p):
         return None
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
-    """A redirect is a failure: the key also opens the private inbox, so it is never sent anywhere else
-    (as tools/backupoutside.py does)."""
+    """A redirect is a failure: the key is never sent anywhere else (as tools/backupoutside.py does)."""
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
 
