@@ -709,6 +709,14 @@ def job_ranks(ranks_path, state_path):
 def pct(x):
     return f"{x * 100:+.1f}%"
 
+def rose_fell_up(rep):
+    """Green or red for a Market Close post without the index: more items rose than fell that day (report.json
+    market.rose / market.fell, every priced item), else the old lists as a last resort."""
+    m = rep.get("market") or {}
+    if isinstance(m.get("rose"), int) and isinstance(m.get("fell"), int): return m["rose"] >= m["fell"]
+    return len(rep.get("gainers") or []) >= len(rep.get("losers") or [])
+
+
 def job_report(report_path, state_path, pdf_path=""):
     st = load(state_path, {})
     rep = load(report_path, {})
@@ -716,9 +724,13 @@ def job_report(report_path, state_path, pdf_path=""):
     if not day or st.get("report_day") == day:
         return
     m, s = rep.get("market") or {}, rep.get("stats") or {}
-    up = (m.get("chg") or 0) >= 0
+    # CF-054 (Dec 22 2026): the chained index is withdrawn until its method is fixed. It shows only where report.json says
+    # index_shown: true, so a file made before the change (no mark) shows none either. The colour then follows how many
+    # items rose and fell that day, not the gainers and losers lists, which both stop at 8
+    idx_on = rep.get("index_shown") is True and m.get("value") is not None
+    up = (m.get("chg") or 0) >= 0 if idx_on else rose_fell_up(rep)
     big_icon = None
-    fields = [{"name": "FM index", "value": f'{m.get("value", 0):.2f} ({pct(m.get("chg") or 0)})', "inline": True},
+    fields = ([{"name": "FM index", "value": f'{m.get("value", 0):.2f} ({pct(m.get("chg") or 0)})', "inline": True}] if idx_on else []) + [
               {"name": "Sales", "value": f'{s.get("sales", 0):,} for {mz(s.get("volume"))}', "inline": True},
               {"name": "Listings", "value": f'{s.get("listings", 0):,} across {s.get("items", 0):,} items', "inline": True}]
     g = ", ".join(f'{plain(x["item"], 48)} {pct(x["chg"])}' for x in (rep.get("gainers") or [])[:4])
@@ -729,7 +741,7 @@ def job_report(report_path, state_path, pdf_path=""):
     if b.get("item"):
         fields.append({"name": "Biggest sale", "value": f'{plain(b["item"], 64)} for {mz(b.get("price"))}' + (f' by {plain(b["seller"], 24)}' if b.get("seller") else ""), "inline": False})
         big_icon = icon_url(b.get("item"))
-    cats = [c for c in (rep.get("categories") or []) if c.get("value")]
+    cats = [c for c in (rep.get("categories") or []) if c.get("value")] if idx_on else []
     if cats:
         fields.append({"name": "Categories", "value": " · ".join(f'{c["name"]} {pct(c.get("chg") or 0)}' for c in cats)[:1000], "inline": False})
     emb = {"title": f"Market close · {day}", "color": GREEN if up else RED, "fields": fields,
@@ -1229,6 +1241,36 @@ def line_held(it, d):
     return bool(best and best[1] >= 3 and best[0] > 0 and float(d.get("typ") or 0) > 1.5 * best[0])
 
 
+def quick_rolls(it, rows, sold, now):
+    """Equipment deals the board hasn't been rebuilt for yet (Dec 22 2026). The board prices each copy's own line and
+    lists the deals on it (rd), but only when it is rebuilt, so an equipment deal reached members 6 minutes after its scan
+    on average. This holds a new listing against the same lines, saved with the last board (hl: price, slots left, scrolls
+    passed, stats), and gives back entries in rd's shape for the same checks. It answers only when there is no doubt: an
+    exact read by the partner or a checked FM Watcher read, slots and passed scrolls read, and every stat that can tell
+    this item's lines apart (hb, with its base) equal to exactly one line. Anything else waits for the board, as before.
+    rows: this item's fresh open shop rows as (scanner, row, exact)."""
+    base, out = it.get("hb"), []
+    if not isinstance(base, dict): return out
+    typ = float(it.get("typ") or 0)
+    for who, r, exact in rows:
+        x, u, t = r.get("x"), int(r.get("p") or 0), int(r.get("t") or 0)
+        if not exact or not isinstance(x, dict) or int(r.get("q") or 1) != 1 or u <= 0 or not 0 <= now - t <= DEAL_WIN: continue
+        if not isinstance(x.get("SLOTS"), int) or not isinstance(x.get("UP"), int) or "g" in x or x.get("_dropped"): continue
+        if not x.get("_ok") and not x["SLOTS"] and not x["UP"] and not any(x.get(k) for k in x if k not in ("SLOTS", "UP") and not str(k).startswith("_")): continue   # an unread popup, not a ruined copy (inbox.py blank_slots)
+        if u < typ * 0.08: continue                                      # the board's own floor (floorOf): a misread price
+        s = str(r.get("s") or "").lower()
+        if not s or s == str(who).lower() or sold.get((s, r.get("i"), u), 0) >= t - 60: continue
+        # a stat with no line in the popup is 0 where the item doesn't come with it, and a missed read where it does
+        if any(not isinstance(x.get(k, None if b else 0), int) for k, b in base.items()): continue
+        fit = [e for e in it.get("hl") or [] if len(e) > 4 and e[1] == x["SLOTS"] and e[2] == x["UP"]
+               and all(x.get(k, 0) == (e[3] or {}).get(k, b) for k, b in base.items())]
+        if len(fit) != 1: continue
+        price, left, up, _, m = fit[0]
+        out.append({"s": r.get("s"), "p": u, "q": 1, "g": m.get("g"), "slots": left, "up": up, "line": m.get("k"), "typ": price, "n": m.get("n"),
+                    "who": m.get("who"), "grade": m.get("grade"), "by": who, "t": t, "r": r.get("r"), "c": r.get("c"), "quick": 1})
+    return out
+
+
 # When a deal's 10 minutes start (owner, Dec 22 2026: from the successful post). The rules are in worker/src/hold.js; this
 # job only does what they say (tools/hold.py) and writes down what happened, one entry a deal in the deal feed:
 #   start   when the listing's protection began. Nothing is posted later than 12 minutes after it (WIN_S), however
@@ -1254,8 +1296,10 @@ def job_deals(data_dir, summary_path, state_path):
     # who may call a deal: scanners the board trusts (50+ sales caught, a stream, or the crew), and no more than
     # PING_CAP pings per scanner per day, so a flood of made-up asks under fresh shop names can't drain the channel
     trust = {str(w.get("name") or "").lower() for w in (summ.get("who") or []) if isinstance(w, dict) and (w.get("stream") or w.get("club") or int(w.get("sales") or 0) >= 50)}
+    # quick_rolls answers for the board, which counts a scanner's sales over its own 7 days
+    steady = {str(w.get("name") or "").lower() for w in (summ.get("who") or []) if isinstance(w, dict) and (w.get("stream") or w.get("club") or int(w.get("week") or 0) >= 50)}
     pinged = st.get("deals_by") or {}
-    day = time.strftime("%Y-%m-%d")
+    day = et_day(now)      # the daily limits are an Eastern day's (they were a UTC day's, so they started again at 7 PM Eastern)
     # the owner's partner is off the ladder (data/pay.json unpaid_tags) but scans for the club: trusted like the crew
     try: unpaid_tags = {str(t)[:4] for t in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "pay.json"))).get("unpaid_tags") or []}
     except Exception: unpaid_tags = set()
@@ -1269,15 +1313,20 @@ def job_deals(data_dir, summary_path, state_path):
         if str(who).lower() in partner: return True
         return str(who).lower() in trust and pinged.get(k, 0) < PING_CAP
     # everyone asking for each item in the last day: a price 3+ other sellers also ask is the going rate, not a deal
-    asks, docs, chats = {}, [], []
+    asks, docs, chats, fresh, sold = {}, [], [], {}, {}
     for who, d in scan_docs(data_dir):
         src = str(d.get("src", ""))
         # megaphones read off a stream count like a scanner's chat read: one more reader of the same post
         if src in ("watcher-chat", "stream-chat"): chats.append((who, d)); continue
         if not src.startswith("watcher"): continue
         docs.append((who, d))
+        exact = str(who).lower() in partner
         for r in d["rows"]:
+            if r.get("so") and now - int(r.get("t") or 0) <= 86400:
+                k = (str(r.get("s")).lower(), r.get("i"), int(r.get("p") or 0)); sold[k] = max(sold.get(k, 0), int(r.get("t") or 0))
             if r.get("so") or r.get("k") == "b" or now - int(r.get("t") or 0) > 86400: continue
+            if now - int(r.get("t") or 0) <= DEAL_WIN and not r.get("spot") and isinstance(r.get("x"), dict):
+                fresh.setdefault(r.get("i"), []).append((who, r, exact or (bool(r["x"].get("_ok")) and str(who).lower() in steady)))
             asks.setdefault(str(r.get("i")), {})[str(r.get("s")).lower()] = int(r.get("p") or 0)
     # trade chat sell posts count too: the seller's name is all anyone needs to whisper. Only when the name is sure:
     # the same seller has a shop we read exactly, or two scanners read the post with the same spelling
@@ -1315,9 +1364,10 @@ def job_deals(data_dir, summary_path, state_path):
             hot.append((flip, off, r, it, who, key))
     # Equips: the board prices each roll from its own sales (two or more in two weeks) and lists the listings whose
     # stats were read and sit well under that. A 10 ATT Work Gloves at 11M against 15M for that roll is a ping;
-    # a Work Gloves nobody hovered is not, whatever the price.
+    # a Work Gloves nobody hovered is not, whatever the price. New listings are held against the same lines at once.
     for it in rows.values():
-        for d in (it.get("rd") or []):
+        had = set()
+        for d in (it.get("rd") or []) + (quick_rolls(it, fresh[it["item"]], sold, now) if it.get("equip") and it["item"] in fresh else []):
             if not isinstance(d, dict): continue
             t = int(d.get("t") or 0) // 1000 if int(d.get("t") or 0) > 10**11 else int(d.get("t") or 0)
             if now - t > DEAL_WIN: continue
@@ -1328,7 +1378,8 @@ def job_deals(data_dir, summary_path, state_path):
             if off < DEAL_OFF or off > 0.85 or flip < DEAL_MIN: continue
             if line_held(it, d): continue                                  # the line disagrees with the board's own grade price
             key = f'{str(d.get("s")).lower()}|{str(it.get("item")).lower()}|{u}'
-            if key in seen: continue
+            if key in seen or key in had: continue
+            had.add(key)
             rw = [str(w).lower() for w in (d.get("who") or [])]
             by = str(d.get("by") or "")
             if not rw or not may_ping(by): continue
@@ -1346,11 +1397,14 @@ def job_deals(data_dir, summary_path, state_path):
     # when the price drops another 25% or more, and at most ITEM_CAP posts per item a day across all sellers.
     last = st.get("deals_last") or {}
     per_item = st.get("deals_item") or {}
+    # why a deal found was not posted, kept a day so the counts add up (tools/dealcheck.py): repeat (this seller's item was
+    # posted today), cap (the item's posts for the day), late (its 12 minutes were over)
+    skips = st.get("deals_skip") or {}
     def repeat(r):
         k2 = f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}'
         was = last.get(k2)
-        if was and now - int(was[0]) < 86400 and int(r.get("p") or 0) > int(was[1]) * 0.75: return True
-        return per_item.get(f'{day}|{str(r.get("i")).lower()}', 0) >= ITEM_CAP
+        if was and now - int(was[0]) < 86400 and int(r.get("p") or 0) > int(was[1]) * 0.75: return "repeat"
+        return "cap" if per_item.get(f'{day}|{str(r.get("i")).lower()}', 0) >= ITEM_CAP else ""
     items_done = set()
     raw = load(feed_path, [])
     feed, was = (hold.deals(raw), hold.report(raw)) if isinstance(raw, list) else ([], None)
@@ -1362,15 +1416,18 @@ def job_deals(data_dir, summary_path, state_path):
     try: plan = hold.ask("post", [{"s": r.get("s"), "i": r.get("i"), "p": int(r.get("ask") or r["p"]), "q": int(r.get("q") or 1), "t": int(r.get("t") or now), "line": "roll" in r} for _, _, r, *_ in hot], summ, raw, now)
     except Exception as e: print("deals: no answer from the hold policy, nothing posted:", e); hot, plan = [], []
     for (flip, off, r, it, who, key), when in zip(hot, plan):
-        if not when["ok"] or key in seen: continue
+        if key in seen: continue
+        if not when["ok"]: skips.setdefault(key, [now, "late"]); continue
+        why = repeat(r)
         if flip < PING_FLIP_MIN:
-            if not repeat(r):
+            if not why:
                 q0 = int(r.get("q") or 1)
                 feed.append({"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q0, "where": spot(r).strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who, "ping": False, "start": when["start"], "sent": now + TAB_LAG})
                 if r.get("ask") and r["ask"] != r["p"]: feed[-1]["ask"] = r["ask"]
+            else: skips[key] = [now, why]
             seen[key] = now; continue
         if len(items_done) >= 6 or str(r.get("i")).lower() in items_done: continue   # one ping per item per run
-        if repeat(r): seen[key] = now; continue
+        if why: seen[key] = now; skips[key] = [now, why]; continue
         items_done.add(str(r.get("i")).lower())
         ik = f'{day}|{str(r.get("i")).lower()}'; pk = f"{day}|{str(who).lower()}"
         q = int(r.get("q") or 1)
@@ -1404,6 +1461,7 @@ def job_deals(data_dir, summary_path, state_path):
         if how in ("failed", "uncertain"): e["why"] = str(LAST.get("code") or "")[:40]
         else: e.pop("why", None)
         if r.get("ask") and r["ask"] != r["p"]: e["ask"] = r["ask"]      # p is the price each here; the hold goes by the price asked
+        e.setdefault("scan", int(r.get("t") or now))      # when a scanner read it: "sent" less this is the members' wait (tools/dealcheck.py)
         if how == "delivered": e["sent"] = int(time.time())
         elif how == "uncertain": e["maybe"] = int(time.time())
         elif how == "queued": e["oid"], e["until"] = LAST.get("id"), when["start"] + DEAL_WIN
@@ -1419,6 +1477,8 @@ def job_deals(data_dir, summary_path, state_path):
     if done: save(feed_path, done)
     cutoff = now - 86400
     st["deals_seen"] = {k: v for k, v in seen.items() if v >= cutoff}
+    st["deals_skip"] = {k: v for k, v in skips.items() if int(v[0]) >= cutoff}
+    st.setdefault("deals_full", now)      # from here on the record above is whole (tools/dealcheck.py compares the two)
     st["deals_by"] = {k: v for k, v in pinged.items() if k.startswith(day)}
     st["deals_last"] = {k: v for k, v in last.items() if int(v[0]) >= cutoff}
     st["deals_item"] = {k: v for k, v in per_item.items() if k.startswith(day)}
@@ -1441,13 +1501,14 @@ def job_weekly(report_path, ranks_path, state_path):
         base = next((p[1] for p in pts if p[0] >= ago), pts[0][1])
         return pts[-1][1] / base - 1 if base else None
     m = rep["market"]; mc = week_chg(m.get("series"))
-    fields = [{"name": "FM index, 7 days", "value": f'{m.get("value", 0):.2f} ({pct(mc)})' if mc is not None else f'{m.get("value", 0):.2f}', "inline": True}]
+    idx_on = rep.get("index_shown") is True and m.get("value") is not None   # CF-054: see job_report
+    fields = [{"name": "FM index, 7 days", "value": f'{m.get("value", 0):.2f} ({pct(mc)})' if mc is not None else f'{m.get("value", 0):.2f}', "inline": True}] if idx_on else []
     days = rep.get("days") or {}
     week_days = [d for d in days if d >= (today - datetime.timedelta(days=6)).isoformat()]
     sales = sum(int((days[d].get("stats") or {}).get("sales") or 0) for d in week_days)
     vol = sum(int((days[d].get("stats") or {}).get("volume") or 0) for d in week_days)
     if sales: fields.append({"name": "Watched sales", "value": f"{sales:,} for {vol / 1e6:,.0f}M meso", "inline": True})
-    cats = [(c["name"], week_chg(c.get("series"))) for c in (rep.get("categories") or []) if c.get("series")]
+    cats = [(c["name"], week_chg(c.get("series"))) for c in (rep.get("categories") or []) if c.get("series")] if idx_on else []
     cats = [(n, c) for n, c in cats if c is not None]
     if cats:
         up = max(cats, key=lambda x: x[1]); dn = min(cats, key=lambda x: x[1])

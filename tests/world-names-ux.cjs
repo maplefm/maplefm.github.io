@@ -1,5 +1,5 @@
 // Every page that shows a price says which world it is from, and a visitor who picked Zenith gets Zenith's prices or a
-// plain "none yet", never Windia's in their place (SA-57 follow-up, Dec 22 2026). Quest pages, the Quest Log, the
+// plain "none yet", never Windia's in their place (Dec 22 2026). Quest pages, the Quest Log, the
 // training map, the stars page, monster and map pages, quest lists and link previews.
 //
 // Runs offline in Chromium: the pages are built into /tmp by the smoke job's "Page builders" step. The two worlds get
@@ -152,6 +152,21 @@ const WAYS = [["saved choice", { pick: "Zenith" }, ""], ["address", {}, "?w=zeni
     s = await open("/map.html", { pick: "Zenith", fail: true, ms: 3000 }); t = await pots(s);
     ok("training map, Zenith's prices don't load: says so", /Zenith's prices didn't load/.test(t) && /monster drops aren't counted/.test(t) && !/Zenith FM \d/.test(t), t.match(/Zenith.{0,80}/)); await s.close();
   }
+  // changing the world while a page is open: everything on it (prices, totals, best maps, mesos an hour) must read as on a
+  // fresh visit in the new world, and one whose address names a world stays as it is
+  // (without the letters that stand in for people's pictures, which come and go with the loading of the pictures)
+  const words = (p) => p.evaluate(() => { const k = (document.querySelector("main") || document.body).cloneNode(true); k.querySelectorAll(".ph").forEach((e) => e.remove()); return k.textContent; });
+  for (const [name, url, ms] of [["quest page", qp, 1200], ["quest log", "/quests.html#q-" + Q.id, 1800], ["training map", "/map.html", 3000]])
+    for (const [from, to] of [["Windia", "Zenith"], ["Zenith", "Windia"]]) {
+      const s = await open(url, { pick: from, ms }), ctx = s.p.context(), was = await words(s.p), other = await ctx.newPage();
+      const fixed = await ctx.newPage(); await fixed.goto("https://maplefm.gg" + url.replace(/(#|$)/, "?w=" + from.toLowerCase() + "$1"), { waitUntil: "load" }); await fixed.waitForTimeout(ms); const fwas = await words(fixed);
+      await other.goto("https://maplefm.gg/about.html"); await other.evaluate((w) => localStorage.setItem("fm-world", w), to);
+      await s.p.waitForTimeout(ms + 600); const now = await words(s.p), fnow = await words(fixed);
+      const fresh = await ctx.newPage(); await fresh.goto("https://maplefm.gg" + url, { waitUntil: "load" }); await fresh.waitForTimeout(ms); const want = await words(fresh);
+      ok(`${name}, ${from} changed to ${to} in another tab: reads as a fresh visit in ${to}`, now === want && now !== was && new RegExp(to + " (FM|Free Market|prices)").test(now) && !new RegExp(from + " (FM|Free Market|prices)").test(now), [now.length, want.length, was.length]);
+      ok(`${name}, opened with ?w=${from.toLowerCase()}: stays ${from}`, fnow === fwas && !new RegExp(to + " (FM|Free Market|prices)").test(fnow), [fnow.length, fwas.length]);
+      await s.close();
+    }
   { // the stars page keeps to Windia: its sales counts are Windia's
     const s = await open("/items/stars/", { pick: "Zenith" }), f = await fps2(s.p);
     ok("stars page, Zenith picked: every price is Windia's and says so", f.length > 3 && f.every((x) => /about 7 ?on the Windia FM/.test(x)) && s.asked.every((x) => !/zenith/.test(x)), [f, s.asked]); await s.close();

@@ -14,8 +14,11 @@
   var WORLD = world(), HOME = WORLD === "Windia";
   window.fmWorld = WORLD;
   window.fmPriceFile = "summary-" + (HOME ? "" : WORLD.toLowerCase() + "-") + "public.json";
-  // Back to a page kept from before the world was changed: load it again in the new one
-  window.addEventListener("pageshow", function (e) { if (e.persisted && world() !== WORLD) location.reload(); });
+  // the world changed in another tab, or before coming Back to a page the browser kept: load the page again, so its
+  // prices, totals and best maps are never part one world's and part the other's
+  function again() { if (world() !== WORLD) location.reload(); }
+  window.addEventListener("pageshow", function (e) { if (e.persisted) again(); });
+  window.addEventListener("storage", function (e) { if (e.key === "fm-world") again(); });
   function meso(n) {
     var f = function (x, d) { return x.toFixed(d).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""); };
     if (n >= 999.5e6) return f(n / 1e9, 2) + "B";

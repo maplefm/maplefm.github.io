@@ -207,6 +207,9 @@ main .card table small a:not([class]){color:var(--accent);font-weight:600}
 main .card table.rows tr{position:relative}
 main .card table.rows tr:hover td{background:var(--panel2,#f7f2ff)}
 main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{content:"";position:absolute;inset:0}
+/* Safari's engine: the first cell holds the tap area, not the row. See the note in world.css (SA-76, Dec 22 2026) */
+@supports (-webkit-hyphens:none){main .card table.rows tr{position:static}main .card table.rows td:first-child{position:relative}main .card table.rows.fitting td:first-child a:first-child::after{display:none}}
+@supports (-webkit-hyphens:none) and (width:1cqw){main .card:has(>table.rows),main .card :has(>table.rows){container-type:inline-size}main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{right:auto;width:100cqw}}
 main .card table.rows small a,main .card table.rows td:not(:first-child) a{position:relative;z-index:1}
 main .card table.rows td:first-child>a:first-child img{vertical-align:-6px;margin-right:4px}
 .backrow{display:flex;align-items:center;gap:8px;min-width:0;margin:4px 0 10px}
@@ -426,7 +429,7 @@ def ogt(t):
 
 # The page is built with Windia's numbers and item/live.js takes them off for a visitor of another world, but on a slow
 # connection the page is drawn before that file arrives. Until it has run, such a visitor sees the item's name and
-# "Loading", never Windia's numbers (owner, Dec 22 2026: no temporary display of the wrong world's prices). Sits right
+# "Loading", never Windia's numbers (no temporary display of the wrong world's prices). Sits right
 # after the name, before the first number, and names the worlds the way live.js does (FM_WORLDS there).
 OTHER_WORLD = """<style>.fm-ow .lay-item section>:not(.hd):not(#owl),.fm-ow .lay-item .hd .sub,.fm-ow #upd{visibility:hidden}</style><script>(function(d){try{var m=/[?&]w=([a-z]+)/i.exec(location.search),w=(m?m[1]:localStorage.getItem("fm-world")||"").toLowerCase(),W={zenith:"Zenith"}[w];if(!W)return;d.documentElement.classList.add("fm-ow");d.title=d.querySelector(".hd h1").textContent+" in "+W+" · Club FM";d.currentScript.insertAdjacentHTML("beforebegin",'<p class="note" id="owl">Loading '+W+"'s price.</p>");window.FM_OW=W}catch(e){}})(document)</script>"""
 OTHER_WORLD_ERR = "var o=document.getElementById(&#39;owl&#39;);if(o)o.textContent=FM_OW+&#39;\\&#39;s price didn\\&#39;t load. Reload the page to try again.&#39;"

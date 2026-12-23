@@ -50,10 +50,8 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
   }).catch(function () {});
   function stamp(t) { return new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
 
-  // Another world (Dec 22 2026, SA-57). The page is built from Windia's numbers, and only some of them used to be
-  // swapped: with an unsure Zenith price the range was Zenith's beside Windia's "Sells for", "List at" and "Good buy
-  // under", and with no Zenith price every number was Windia's. Now every number that belongs to Windia comes off
-  // first, before anything is fetched, and only this world's own numbers go in. What can't be had is said, never
+  // Another world (Dec 22 2026). The page is built from Windia's numbers. Every number that belongs to
+  // Windia comes off first, before anything is fetched, and only this world's own numbers go in. What can't be had is said, never
   // filled in from Windia. What an NPC pays, drops, quests, crafting and base stats are the same in every world.
   // Runs before assets/pagetabs.js, so a phone gets no tab for a part that was taken off.
   function otherWorld() {
@@ -61,7 +59,7 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     if (!head) return;
     var all = function (q, box) { return [].slice.call((box || head).querySelectorAll(q)); }, off = function (e) { if (e && e.parentNode) e.parentNode.removeChild(e); };
     var title = (head.querySelector("h1") || {}).textContent || name + " price", big = head.querySelector(".big"), sub = head.querySelector(".sub"), cta = head.querySelector("a.cta"), grid = head.querySelector(".grid");
-    var note = all("p.note").filter(function (e) { return !/\b(v2p|rec)\b/.test(e.className); })[0], how = note && note.querySelector('a[href^="/how-it-works"]');
+    var note = all("p.note").filter(function (e) { return e.id !== "owl" && !/\b(v2p|rec)\b/.test(e.className); })[0], how = note && note.querySelector('a[href^="/how-it-works"]');
     document.title = title + " in " + W + " · Club FM";
     if (sub) sub.textContent = sub.textContent.replace("· Windia ·", "· " + W + " ·");
     if (cta) cta.setAttribute("href", "/?w=" + W.toLowerCase() + "#item=" + encodeURIComponent(name));

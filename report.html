@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Close · Club FM</title>
 <link rel="canonical" href="https://maplefm.gg/report.html">
-<meta name="description" content="End of day report for the MapleStory Classic Free Market: the Club FM index, category indexes, biggest movers and most traded items."><meta property="og:title" content="Market Close · Club FM"><meta property="og:description" content="End of day report for the MapleStory Classic Free Market: the Club FM index, category indexes, biggest movers and most traded items."><meta property="og:image" content="https://maplefm.gg/og.png"><meta property="og:url" content="https://maplefm.gg/report.html"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="End of day report for the MapleStory Classic Free Market: sales seen, biggest movers and most traded items."><meta property="og:title" content="Market Close · Club FM"><meta property="og:description" content="End of day report for the MapleStory Classic Free Market: sales seen, biggest movers and most traded items."><meta property="og:image" content="https://maplefm.gg/og.png"><meta property="og:url" content="https://maplefm.gg/report.html"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -75,6 +75,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .stats b { display: block; font-family: var(--display); font-weight: 700; font-size: 1.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats em { font-style: normal; color: var(--muted); font-size: .8rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.lists.unk { grid-template-columns: minmax(0, 1fr); } .unknote { margin: 0 14px 6px; font-size: .82rem; color: var(--muted); }
 .list h3 { margin: 0; padding: 14px 16px; font-family: var(--display); font-weight: 700; font-size: 1.05rem; border-bottom: 1px solid var(--line); }
 .row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); text-decoration: none; }
 .row:last-child { border-bottom: 0; }
@@ -163,7 +164,7 @@ body > .wrap{min-height:100vh;align-content:start}
   <div class="title"><h1 id="h1">Market Close</h1><p id="sub">Loading the report…</p></div>
   <div class="tabs" id="tabs" role="tablist" aria-label="Report range"></div>
   <div id="body"><div class="panel loading">Loading the report…</div></div>
-  <p class="foot">Each index starts at 100. A day's move is the average change of every item seen that day and the day before, from watcher and stream scans. Spot holders and junk are left out. Closes at midnight Eastern.</p>
+  <p class="foot">Gainers and losers compare each item's price on the day with the day before, from watcher and stream scans, for items with enough prices on both days. Spot holders and junk are left out, and so are weapons and armor for now: their prices mix clean and scrolled copies. Closes at midnight Eastern.</p>
 </div>
 <script>
 (function () {
@@ -250,8 +251,12 @@ body > .wrap{min-height:100vh;align-content:start}
       var have = Math.round((Date.parse(range.end) - Date.parse(R.first)) / 864e5) + 1;
       wrap.appendChild(el("p", "note", "Tracking started " + shortDate(R.first) + ", so this covers the " + have + " days there are so far. It fills out as the days go by."));
     }
-    wrap.appendChild(idxCard(r.market, true));
-    var g = el("div", "grid"); r.categories.forEach(function (c) { g.appendChild(idxCard(c)); }); wrap.appendChild(g);
+    // CF-054 (Dec 22 2026): the chained index is withdrawn until its method is fixed. Shown only where report.json says
+    // "index_shown": true, so today's file, made before the change and without the mark, shows none from the first visit
+    if (R.index_shown === true && r.market && r.market.value != null) {
+      wrap.appendChild(idxCard(r.market, true));
+      var g = el("div", "grid"); r.categories.forEach(function (c) { g.appendChild(idxCard(c)); }); wrap.appendChild(g);
+    }
     var st = el("div", "panel stats"), s = r.stats || {};
     [["Sales seen", (s.sales || 0).toLocaleString("en-US"), range ? OVER[TAB] : ""], ["Meso volume", money(s.volume), ""], ["Listings read", (s.listings || 0).toLocaleString("en-US"), ""], ["Items priced", (s.items || 0).toLocaleString("en-US"), ""],
      ["Biggest sale", r.biggest_sale ? money(r.biggest_sale.price) : "–", r.biggest_sale ? r.biggest_sale.item : ""]].forEach(function (x) {
@@ -264,7 +269,11 @@ body > .wrap{min-height:100vh;align-content:start}
     ls.appendChild(list("Most traded", r.most_traded, function (x) { return itemRow(x.item, x.sales + (x.sales === 1 ? " sale" : " sales"), money(x.volume), "volume"); }));
     wrap.appendChild(ls);
     if (!range && R.unknown && R.unknown.length) {
-      var un = el("div", "lists pdfunknown"); un.appendChild(list("Not in the item list yet", R.unknown, function (x) { return itemRow(x.item, x.sellers + " sellers · " + x.listings + " listings", "", "new Nexon item or a misread that keeps coming back"); })); wrap.appendChild(un);
+      // one full-width panel, the explanation said once under the title: repeated in every row's narrow right column
+      // it squeezed the counts into a sliver ("4 / sellers / ·"), which CF-054 moved up to the first screen
+      var un = el("div", "lists pdfunknown unk"), ul = list("Not in the item list yet", R.unknown, function (x) { return itemRow(x.item, x.sellers + " sellers · " + x.listings + " listings", ""); });
+      ul.insertBefore(el("p", "unknote", "Names read in shops that the item list doesn't know: a new Nexon item, or a misread that keeps coming back."), ul.children[1] || null);
+      un.appendChild(ul); wrap.appendChild(un);
     }
     b.appendChild(wrap); drawSparks();
     try { history.replaceState(null, "", "#" + (range ? TAB : day)); } catch (e) {}
