@@ -243,7 +243,7 @@ if (!process.env.HOLD_FAULT && !process.env.WORKER_SRC) {
     ["no prices read as nothing to hold", "hold.js", "if (!e) return B_COULD;", "if (!e) return 0;", /FAIL with no prices to judge by(?=[^]*)|FAIL Windia \/data\/fast: a name with no price/],
     ["Zenith judged by Windia's prices", "index.js", 'z = world === "Zenith" ? "-zenith" : ""', 'z = ""', /FAIL Zenith \/data\/fast: a/],
     ["the bundle's fast lane not held", "index.js", "if (hp) holdDeals(fd, hp.table, hp.posts);", "", /FAIL Windia \/data\/live's fast lane: a plain deal waits/],
-    ["the archive files not held", "index.js", "if (hp && mayHold(", "if (false && mayHold(", /FAIL Zenith \/data\/live's archive files: a plain deal waits/],
+    ["the archive files not held", "index.js", "one = hp && mayHold(", "one = false && mayHold(", /FAIL Zenith \/data\/live's archive files: a plain deal waits/],
     ["any signed-in account counted as a member", "index.js", "return (a.roles || []).some(r => ids.includes(r));", "return true;", /FAIL Windia: an account without the role/],
     ["Sold marks listed as they come", "index.js", "if (!markHeld(x.k, x.t, worlds, t)) ", "", /FAIL Sold marks: a mark on a deal/],
   ];
