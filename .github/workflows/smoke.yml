@@ -358,6 +358,10 @@ jobs:
       # Dec 14: the daily site note survives a missing bookmark, never reposts a backlog and never calls a failure a success
       - name: Daily site note (no network)
         run: python3 tests/sitenews.py
+      # the news step as the job itself runs it, from the workflow file: posts new game news once, survives Nexon not
+      # answering, and fails the job when the program can't start
+      - name: Maple News job (no network)
+        run: python3 tests/maplenews-job.py
       - name: Wiki quest prerequisites
         run: python3 tests/wikiquestpre.py
       - name: Item guide status (a kept guide is on record, never passed off as a fresh build)
