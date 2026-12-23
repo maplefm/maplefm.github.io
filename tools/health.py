@@ -289,6 +289,12 @@ def main():
     unread = {"eq24": eq_all, "equnread24": un_all, "rate24": round(un_all / eq_all, 3) if eq_all else None, "tools": TOOLS}
     try: import dealcheck; deals = dealcheck.run(data, now)      # posted Mega Deals against the site's list, both worlds
     except Exception as e: deals = {"worlds": {}, "flags": ["the deal comparison could not run (%s)" % type(e).__name__]}
+    # the counts and times are the owner's: they stay beside the other private records, the public file says only what is wrong
+    try:
+        with open(os.path.join(data, "dealcheck.json"), "w", encoding="utf-8") as f: json.dump({"at": int(now * 1000), **deals}, f, indent=1)
+    except OSError: pass
+    try: deals = dealcheck.public(deals)
+    except Exception: deals = {"flags": ["the deal comparison could not run"] if deals.get("flags") else []}
     json.dump({"at": int(now * 1000), "bars": BARS, "deals": deals, "current": cur.get("version"), "scanners": S, "stream": stream, "unread": unread,
                "drops": dict(sorted(drops.items())[-7:]), "rejects": rej, "flags": flags}, open(out, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     print("scanner health:", len(S), "scanners,", len(flags), "flags")   # counts only: job logs are public
