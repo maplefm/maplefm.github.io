@@ -119,7 +119,7 @@ if os.environ.get("FAULTS"):
               ("the end line names the deals", "tools/discord.py", 'if k != "mega_deals"', "if k"),
               ("post_file keeps no record of a 503", "tools/discord.py", '            # a 5xx is Discord failing part way: the picture may still have landed\n            LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}\n', ''),
               ("post_files never says unsent", "tools/discord.py", '            # nobody answered the door: it can\'t have arrived\n            if isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror)): LAST["unsent"] = True\n            else: LOST.append(kind)\n            print("discord", kind, type(e).__name__)', '            print("discord", kind, type(e).__name__)'),
-              ("Zenith posts counted", "tools/discord.py", "        if WORLD: return ok\n        unclear", "        unclear"),
+              ("Zenith posts counted", "tools/discord.py", "        if WORLD: return ok\n        same", "        same"),
               ("> instead of >>", ".github/workflows/report.yml", '/tmp/market-close.pdf || echo "Market Close" >> "$RUNNER_TEMP/posts-failed"', '/tmp/market-close.pdf || echo "Market Close" > "$RUNNER_TEMP/posts-failed"'),
               ("report.yml hides the Market Close again", ".github/workflows/report.yml", '/tmp/market-close.pdf || echo "Market Close" >> "$RUNNER_TEMP/posts-failed"', "/tmp/market-close.pdf || true"),
               ("covmap's last step only on success", ".github/workflows/covmap.yml", "        if: always()\n", ""),

@@ -1759,7 +1759,7 @@ def job_potd(summary_path, state_path):
 # The end line names posts by kind and never the members' deals (those stay members' until their time is up).
 LOUD = os.environ.get("POSTS_LOUD") == "1"
 FAILED, UNCLEAR = [], []
-NOTES = []      # (kind, what happened) of every post that didn't simply land, loud or not: tell() leaves them with the run
+NOTES = []      # (kind, what happened, which post) of every post, loud or not: tell() leaves those that didn't simply land with the run
 def _counted(f):
     def g(kind, *a, **k):
         global LAST
@@ -1767,11 +1767,13 @@ def _counted(f):
         LOST.clear()
         ok = f(kind, *a, **k)
         if WORLD: return ok
+        same = json.dumps(k.get("embeds") or (a[-1] if a else ""), sort_keys=True, default=str)      # the same post sent another way has the same card
         unclear = not ok and (bool(LOST) or (LAST.get("status") == "uncertain" and not LAST.get("unsent")))
         if ok:
-            NOTES[:] = [x for x in NOTES if x[0] != kind or x[1] not in ("refused", "not reached")]; NOTES.append((kind, "landed"))
-        else: NOTES.append((kind, "unknown" if unclear else "not reached" if LAST.get("unsent") else "refused"))
-        if len(LOST) + bool(ok) > 1: NOTES.append((kind, "maybe sent twice"))
+            # only this very post's earlier refusal is over (the Market Close without its PDF), never another post's
+            NOTES[:] = [x for x in NOTES if x[0] != kind or x[2] != same or x[1] not in ("refused", "not reached")]; NOTES.append((kind, "landed", same))
+        else: NOTES.append((kind, "unknown" if unclear else "not reached" if LAST.get("unsent") else "refused", same))
+        if len(LOST) + bool(ok) > 1: NOTES.append((kind, "maybe sent twice", same))
         if not LOUD: return ok
         if ok: FAILED[:] = [x for x in FAILED if x != kind]; return ok
         if unclear: UNCLEAR.append(kind); return True
@@ -1785,24 +1787,26 @@ post, post_file, post_files = _counted(post), _counted(post_file), _counted(post
 #   not reached        nobody answered at all, so it can't have arrived
 #   unknown            no clear answer: it may be there
 #   maybe sent twice   an answer got lost and it was sent again
-#   dropped            refused or not reached, and nothing sends it again (a note about new quests or maps)
-# Never a word about a Mega Deal. The live pump tries again every pass, so there only the third refusal in a row counts.
+#   dropped            refused or not reached, and nothing sends it again (ONCE)
+# Never a word about a Mega Deal. The live pump tries the rest again every pass, so there only the third refusal in a row counts.
 LABELS = {"report": "Market Close", "potd": "price of the day", "coverage": "coverage text", "covmap": "coverage map", "note": "site note",
           "weekly": "weekly card", "members": "members' recap", "sales": "big sale", "wrap": "daily wrap", "ranks": "ranks", "news": "site update",
           "digest": "site update", "catchup": "site update", "gamenews": "game news"}
+ONCE = ("note", "sales", "ranks")      # these are marked done whether Discord took them or not
 def tell(job):
     try:
         keep = os.path.join(os.environ["RUNNER_TEMP"], "posts-told.json") if os.environ.get("RUNNER_TEMP") else ""
         was = load(keep, {}) if keep else {}
         told, row, need = was.get("told") or [], was.get("row") or {}, 3 if os.environ.get("GITHUB_WORKFLOW") == "Live pump" else 1
-        for kind, what in NOTES:
+        for kind, what, _ in NOTES:
             if job not in LABELS or (kind == "mega_deals" and job != "members"): continue
             post_ = LABELS[job]
             if what == "landed": row[post_] = 0; continue
             if what in ("refused", "not reached"):
-                row[post_] = row.get(post_, 0) + 1
-                if row[post_] < need: continue
-                if job == "note": what = "dropped"
+                if job in ONCE: what = "dropped"
+                else:
+                    row[post_] = row.get(post_, 0) + 1
+                    if row[post_] < need: continue
             line = post_ + ": " + what
             if line not in told: told.append(line); print("::warning title=Discord post::" + line)
         if keep: save(keep, {"told": told, "row": row})

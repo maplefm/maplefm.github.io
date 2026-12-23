@@ -28,7 +28,7 @@ s = socket.socket(); s.bind(("127.0.0.1", 0)); DEAD = "http://127.0.0.1:%d/x" % 
 def job(codes, loud=True, code='import discord as D; D.job_note("New quests", "one")', name="note", hook=HOOK, temp=None, workflow="Item guide", times=1):
     """one start of a job: a post through tools/discord.py, then what tell() leaves. (end code, notes, the whole log)"""
     CODES[:] = codes; GOT.clear(); t = temp or tempfile.mkdtemp(); logs = ""
-    env = dict(os.environ, DISCORD_HOOKS=json.dumps({k: hook for k in ("site", "market_close", "covmap", "mega_deals", "ranks", "news", "digest")}), POSTS_LOUD="1" if loud else "",
+    env = dict(os.environ, DISCORD_HOOKS=json.dumps({k: hook for k in ("site", "market_close", "covmap", "mega_deals", "ranks", "news", "digest", "big_sales")}), POSTS_LOUD="1" if loud else "",
                RUNNER_TEMP=t, GITHUB_WORKFLOW=workflow, no_proxy="*", PYTHONPATH=os.path.join(ROOT, "tools"))
     env.pop("DISCORD_WORLD", None); env.pop("DISCORD_OUTBOX", None)
     for _ in range(times):
@@ -45,7 +45,7 @@ n, log = job(["lost"] * 4); ok("four lost answers: unknown, and maybe sent twice
 POTD = 'import discord as D; D.post("market_close", embeds=[{"title": "x"}])'
 n, log = job([400], code=POTD, name="potd"); ok("a refused price of the day: refused, under its own name", n == ["price of the day: refused"], (n, log))
 n, log = job([], code=POTD, name="potd", hook=DEAD); ok("nobody at the address: not reached", n == ["price of the day: not reached"], (n, log))
-PDF = 'import discord as D; D.post_files("market_close", [("a.pdf", b"x")], []) or D.post("market_close", embeds=[{"title": "x"}])'
+PDF = 'import discord as D; e = {"title": "x"}; D.post_files("market_close", [("a.pdf", b"x")], [e]) or D.post("market_close", embeds=[e])'
 n, log = job([413, 200], code=PDF, name="report"); ok("the PDF refused, the plain Market Close taken: no note", n == [], (n, log))
 n, log = job([400], code=POTD, name="potd", loud=False); ok("a job that isn't loud leaves its note too", n == ["price of the day: refused"], (n, log))
 r = job([400], code='import discord as D; assert D.post("ranks", embeds=[{}]) is False', name="ranks", loud=False); ok("  and its program is told the truth as before", "Assertion" not in r[1], r[1])
@@ -53,10 +53,19 @@ MEGA = 'import discord as D; D.post("mega_deals", embeds=[{"title": "x"}])'
 for lo in (True, False):
     n, log = job([400], code=MEGA, name="deals", loud=lo); ok("a refused Mega Deal: not a word (loud: %s)" % lo, n == [] and "mega" not in log.lower() and "deal" not in log.lower(), (n, log))
 n, log = job([400], code=MEGA, name="sales"); ok("  whichever job posts it", n == [], (n, log))
-t = tempfile.mkdtemp(); RANK = 'import discord as D; D.post("ranks", embeds=[{"title": "x"}])'
-n, log = job([400, 400], code=RANK, name="ranks", loud=False, workflow="Live pump", temp=t, times=2); ok("the live pump tries again every pass: two refusals are no news yet", n == [], (n, log))
-n, log = job([200, 400, 400], code=RANK, name="ranks", loud=False, workflow="Live pump", temp=t, times=3); ok("  one that lands starts the count again", n == [], (n, log))
-n, log = job([400, 400, 400], code=RANK, name="ranks", loud=False, workflow="Live pump", temp=t, times=3); ok("  three in a row are, and said once", n == ["ranks: refused"], (n, log)); shutil.rmtree(t)
+TWO = 'import discord as D; [D.post(%r, embeds=[{"title": x}]) for x in ("one", "two")]'
+n, log = job([400, 200], code=TWO % "big_sales", name="sales", loud=False, workflow="Live pump"); ok("two big sales, the first refused, the second taken: the first is told, at once, as dropped (nothing sends it again)", n == ["big sale: dropped"] and GOT == [400, 200], (n, log))
+n, log = job([400, 200], code=TWO % "news", name="gamenews", loud=False, workflow="Maintenance check"); ok("  two game news posts: refused, by its right word", n == ["game news: refused"], (n, log))
+n, log = job([400, 200], code=TWO % "site", name="digest", loud=False, workflow="Site updates"); ok("  two site updates", n == ["site update: refused"], (n, log))
+n, log = job([400], code='import discord as D; D.post("ranks", embeds=[{"title": "x"}])', name="ranks", loud=False, workflow="Live pump"); ok("a refused ranks post: dropped, told at once", n == ["ranks: dropped"], (n, log))
+t = tempfile.mkdtemp(); WRAP = 'import discord as D; D.post("big_sales", embeds=[{"title": "x"}])'
+n, log = job([400, 400], code=WRAP, name="wrap", loud=False, workflow="Live pump", temp=t, times=2); ok("the live pump tries the daily wrap again every pass: two refusals are no news yet", n == [], (n, log))
+n, log = job([200, 400, 400], code=WRAP, name="wrap", loud=False, workflow="Live pump", temp=t, times=3); ok("  one that lands starts the count again", n == [], (n, log))
+n, log = job([400, 400, 400], code=WRAP, name="wrap", loud=False, workflow="Live pump", temp=t, times=3); ok("  three in a row are, and said once", n == ["daily wrap: refused"], (n, log)); shutil.rmtree(t)
+# "dropped" is true: these jobs mark a post done before they know what Discord said, and the others only when it landed
+src = open(os.path.join(ROOT, "tools", "discord.py")).read()
+ok("the jobs called dropped are the ones that don't ask whether the post landed", 'ONCE = ("note", "sales", "ranks")' in src and '\n        post("big_sales", embeds=[emb])\n' in src and '\n        post("ranks", embeds=embeds)\n' in src
+   and all(x in src for x in ('if post("big_sales", embeds=[emb]):', 'if post("mega_deals", embeds=[emb], thread="The week', 'if post("digest" if hooks()')))
 
 # ---- the made-up GitHub
 NOW = 1798000000
@@ -123,13 +132,15 @@ if os.environ.get("FAULTS"):
             ("the list forgets when a later run is good", P, 'for e in old.get("list") or []', "for e in []"),
             ("an unanswered question counts as read", P, "if whole: after.append(key)", "after.append(key)\n            if whole: pass"),
             ("refused and unknown thrown together", D, '"unknown" if unclear else', '"refused" if unclear else'),
-            ("a lost note called refused", D, 'if job == "note": what = "dropped"', "pass"),
+            ("a lost note called refused", D, 'if job in ONCE: what = "dropped"', "if False: pass"),
             ("a second sending isn't noticed", D, "if len(LOST) + bool(ok) > 1", "if False"),
             ("a lost answer isn't noted", D, "        ok = f(kind, *a, **k)\n", "        ok = f(kind, *a, **k); LOST.clear()\n"),
             ("a Mega Deal is named", D, '(kind == "mega_deals" and job != "members")', "False"),
-            ("quiet jobs leave no note", D, "        if WORLD: return ok\n        unclear", "        if WORLD or not LOUD: return ok\n        unclear"),
+            ("quiet jobs leave no note", D, "        if WORLD: return ok\n        same", "        if WORLD or not LOUD: return ok\n        same"),
             ("the pump tells every refusal", D, '3 if os.environ.get("GITHUB_WORKFLOW") == "Live pump" else 1', "1"),
             ("a landed post doesn't clear the refused try", D, 'or x[1] not in ("refused", "not reached")]', "or True]"),
+            ("a landed post clears another one's refusal", D, "or x[2] != same ", ""),
+            ("a refused big sale waits for three in a row", D, '("note", "sales", "ranks")', '("note",)'),
             ("the health check doesn't save the list", "tools/watchdog.py", '"posts": posts, ', ""),
             ("the summary's name changed", "worker/src/index.js", '"jobs on schedule", "discord feeds"])', '"jobs on schedule"])')]:
         d = tempfile.mkdtemp()
