@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-23T19:54:26Z",
+ "checked": "2026-12-23T22:08:06Z",
  "shadow": true,
  "counts": {
   "ok": 7,
@@ -14,11 +14,11 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-23T19:52:31Z",
-   "age_h": 0.03,
+   "result_at": "2026-12-23T22:05:34Z",
+   "age_h": 0.04,
    "evidence": {
-    "rows": 1953,
-    "newest_scan_h": 0.0
+    "rows": 1952,
+    "newest_scan_h": 0.2
    },
    "intervention": false
   },
@@ -29,8 +29,8 @@
    "fresh_within_h": 1,
    "stale_after_h": 3,
    "verdict": "ok",
-   "result_at": "2026-12-23T19:00:28Z",
-   "age_h": 0.9,
+   "result_at": "2026-12-23T21:56:54Z",
+   "age_h": 0.19,
    "evidence": {
     "scanners": 1091
    },
@@ -43,18 +43,16 @@
    "fresh_within_h": 2,
    "stale_after_h": 4,
    "verdict": "degraded",
-   "result_at": "2026-12-23T19:43:36Z",
-   "age_h": 0.18,
+   "result_at": "2026-12-23T21:54:01Z",
+   "age_h": 0.23,
    "evidence": {
     "checks": 39,
     "failing": [
-     "Scheduled jobs",
      "Jobs still failing",
-     "Zenith listings",
      "Weekly fact check"
     ]
    },
-   "degraded": "the watchdog ran and reports: Scheduled jobs, Jobs still failing, Zenith listings, Weekly fact check",
+   "degraded": "the watchdog ran and reports: Jobs still failing, Weekly fact check",
    "degraded_since": null,
    "degraded_days": null,
    "intervention": false
@@ -67,7 +65,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-23T12:55:52Z",
-   "age_h": 6.98,
+   "age_h": 9.2,
    "evidence": {
     "day": "2026-12-22",
     "sales": 9424,
@@ -83,7 +81,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-23T17:37:07Z",
-   "age_h": 2.29,
+   "age_h": 4.52,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -103,7 +101,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-23T16:53:46Z",
-   "age_h": 3.01,
+   "age_h": 5.24,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
@@ -124,7 +122,7 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-23T19:54:26Z",
+   "result_at": "2026-12-23T22:08:06Z",
    "age_h": 0.0,
    "evidence": {
     "urls": 2630,
@@ -139,7 +137,7 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-23T19:54:26Z",
+   "result_at": "2026-12-23T22:08:06Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
@@ -156,7 +154,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-23T09:29:51Z",
-   "age_h": 10.41,
+   "age_h": 12.64,
    "evidence": {
     "items": 8463,
     "started_by": "pump",
@@ -172,13 +170,13 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-23T19:48:17Z",
-   "age_h": 0.1,
+   "result_at": "2026-12-23T21:38:23Z",
+   "age_h": 0.5,
    "evidence": {
     "last_note": "delivered",
     "last_note_day": "2026-12-22",
     "last_delivered_day": "2026-12-22",
-    "waiting": 13,
+    "waiting": 14,
     "held": 40
    },
    "degraded": "40 changes are held for the owner and will not post by themselves",
@@ -194,7 +192,7 @@
    "stale_after_h": 240,
    "verdict": "ok",
    "result_at": "2026-12-22T22:37:56Z",
-   "age_h": 21.28,
+   "age_h": 23.5,
    "evidence": {
     "files": 3
    },
@@ -1898,6 +1896,22 @@
   },
   {
    "at": "2026-12-23T19:54:26Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "ok"
+   }
+  },
+  {
+   "at": "2026-12-23T22:08:06Z",
    "verdicts": {
     "pump:summary-public.json": "ok",
     "pump:ranks.json": "ok",
