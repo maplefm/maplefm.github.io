@@ -11,7 +11,9 @@ const ME = { id: "900000000000000303", name: "Madeother", ign: "Madeother", ok: 
 const CASES = [
   ["signed out", base({}), null, false], ["a member, nothing agreed", base({}), ME, false], ["the buyer on hold", base({ id: SELLER }, { status: "pending", iAmBuyer: true, myOffers: [] }), ME, true],
   ["no picture to load", base({}), null, false, 404], ["a listing with no post", base({}, { thread: "" }), null, false],
-  ["the server from before", base({ id: SELLER }), null, true]];
+  ["the server from before", base({ id: SELLER }), null, true],
+  // seen by somebody who looks at Windia: its link to the price board names Zenith (Dec 22 2026)
+  ["a Zenith listing", base({}, { world: "Zenith" }), null, false]];
 (async () => {
   const b = await pw[process.argv[2] || "chromium"].launch(), png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
   for (const [w, h, size] of [[390, 844, "phone"], [1280, 900, "computer"]]) for (const [name, l, me, dm, face] of CASES) {
@@ -28,12 +30,15 @@ const CASES = [
       return r.fulfill({ status: 204, body: "" });
     });
     const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message)); const T = size + ", " + name + ": ";
-    await p.goto("https://maplefm.gg/market.html"); await p.waitForSelector("#view .seller", { timeout: 15000 }); await p.waitForTimeout(600);
-    const pics = await p.$$eval("#view .seller img", (a) => a.map((i) => i.complete && i.naturalWidth > 0));
-    ok(T + (face ? "the list shows no broken picture" : "the list shows the seller's picture"), face ? !pics.length : pics.length === 1 && pics[0], pics);
+    if (l.world === "Windia") {   // the list is one world's
+      await p.goto("https://maplefm.gg/market.html"); await p.waitForSelector("#view .seller", { timeout: 15000 }); await p.waitForTimeout(600);
+      const pics = await p.$$eval("#view .seller img", (a) => a.map((i) => i.complete && i.naturalWidth > 0));
+      ok(T + (face ? "the list shows no broken picture" : "the list shows the seller's picture"), face ? !pics.length : pics.length === 1 && pics[0], pics);
+    }
     await p.goto("https://maplefm.gg/market.html#l=" + ID); await p.reload(); await p.waitForFunction(() => /Madesell/.test(document.getElementById("view").innerText) && /price board/.test(document.getElementById("view").innerText), null, { timeout: 15000 }); await p.waitForTimeout(300);
     const links = await p.$$eval("#view a", (a) => a.map((x) => [x.textContent, x.href])), msg = links.filter((x) => x[0] === "Message seller on Discord");
     ok(T + (dm ? "can message the seller" : "no message button"), dm ? msg.length === 1 && msg[0][1] === "https://discord.com/users/" + SELLER : !msg.length, msg);
+    const bl = links.filter((x) => /price board/.test(x[0])); ok(T + "the link to the price board names the listing's world", bl.length > 0 && bl.every((x) => x[1] === "https://maplefm.gg/?w=" + l.world.toLowerCase() + "#item=Cromi"), bl);
     ok(T + "no link to nobody", !links.some((x) => /undefined|null|users\/?$/.test(x[1])), links);
     ok(T + "the #selling post is there when there is one", links.some((x) => x[1] === POST) === !!l.thread, links);
     ok(T + "no script errors", !errs.length, errs);

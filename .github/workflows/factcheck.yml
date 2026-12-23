@@ -1,11 +1,15 @@
 name: Fact check
 # Weekly: our published quests, monsters and maps against the game files (maplestory.io MCW) and the MapleStory
 # Classic Wiki. Writes data/factcheck.json to the live branch. Fails (so the watchdog alerts the admins) when our data
-# differs from a source or the sources have released content we don't; a source being down is not a failure.
+# differs from a source or the sources have released content we don't. A source being down is not a difference, and
+# not a pass: data/factcheck.json says which parts could not be checked and since when (tools/factstatus.py), and the
+# watchdog's "Weekly fact check" fails until they are checked again. The second Tuesday run tries again only when the
+# first one could not check everything.
 on:
   workflow_dispatch:
   schedule:
     - cron: "17 13 * * 2"
+    - cron: "17 20 * * 2"
 concurrency: factcheck
 permissions:
   contents: write
@@ -27,6 +31,11 @@ jobs:
           git fetch -q origin live
           git worktree add -q /tmp/live origin/live
           mkdir -p /tmp/live/data
+          cp /tmp/live/data/factcheck.json /tmp/factcheck.prev.json 2>/dev/null || echo '{}' > /tmp/factcheck.prev.json
+          # the later Tuesday run is a retry: nothing to do when today's first run checked every part
+          if [ "${{ github.event.schedule }}" = "17 20 * * 2" ] && python3 -c "import json,sys,time;j=json.load(open('/tmp/factcheck.prev.json'));sys.exit(0 if j.get('verified') and time.time()-j.get('at',0)<12*3600 else 1)"; then
+            echo "today's first run checked every part: no retry needed"; exit 0
+          fi
           set +e
           python3 tools/factcheck.py /tmp/live/data/itemguide.json /tmp/live/data/world.json /tmp/factcheck.json
           code=$?
@@ -34,11 +43,17 @@ jobs:
           node tools/trainbar.cjs /tmp/live/data/world.json assets/classic-skills.json assets/training-notes.json /tmp/trainbar.json
           tcode=$?
           # skill and weapon numbers in the repo against today's game files (a patch can change them)
-          if python3 tools/skilldata.py /tmp/skills-now.json /tmp/live/data/itemdb.json; then
-            python3 -c "import json,sys;a=json.load(open('assets/classic-skills.json'));b=json.load(open('/tmp/skills-now.json'));[x.pop('built',None) for x in (a,b)];sys.exit(0 if a==b else 1)" || { echo "game files changed skill or weapon numbers: run tools/skilldata.py and commit assets/classic-skills.json"; tcode=1; }
+          # when they can't be read (maplestory.io down), the skills are "not checked", never "checked"
+          skills=checked; skwhy=""
+          if python3 tools/skilldata.py /tmp/skills-now.json /tmp/live/data/itemdb.json > /tmp/skilldata.log 2>&1; then
+            python3 -c "import json,sys;a=json.load(open('assets/classic-skills.json'));b=json.load(open('/tmp/skills-now.json'));[x.pop('built',None) for x in (a,b)];sys.exit(0 if a==b else 1)" || { echo "game files changed skill or weapon numbers: run tools/skilldata.py and commit assets/classic-skills.json"; tcode=1; skills=differs; }
+          else
+            tail -3 /tmp/skilldata.log; skills=unchecked
+            if grep -q "could not read" /tmp/skilldata.log; then skwhy="maplestory.io could not be reached"; else skwhy="the skill reader stopped with an error (see this job's log)"; fi
           fi
           set -e
           if [ ! -s /tmp/factcheck.json ]; then echo "fact check wrote nothing (exit $code)"; exit 1; fi
+          python3 tools/factstatus.py /tmp/factcheck.json /tmp/factcheck.prev.json --skills "$skills" ${skwhy:+--why "$skwhy"}
           if [ "$code" = "0" ]; then code=$tcode; fi
           cp /tmp/factcheck.json /tmp/live/data/factcheck.json
           [ -s /tmp/trainbar.json ] && cp /tmp/trainbar.json /tmp/live/data/trainbar.json

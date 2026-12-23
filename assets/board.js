@@ -184,9 +184,77 @@
   // Super Megaphone, Dec 2 2026: singles sold at 60K and 66.7K and a stack of 30 at 30K each; the 555K to 1.1M asks the
   // old price followed are stacks read as one megaphone.
   var V2_LOOKED = { "Super Megaphone": 1 };
+  // Bundle sizes known for named items (Dec 22 2026, Holiday Mystery Fashion Crate): crates sell in stacks of 11, and
+  // a crate whose "11" has never been read can't learn it for itself, so its stacks went out as one crate at the stack's
+  // price. On by the owner's yes of Dec 22 2026, for the fashion crates in both worlds; false turns it off. See "A known
+  // bundle size" above priceV2.
+  var BUNDLE_KIN = true;
+  // item -> bundle size, only where the size is known: the Mystery and Black Friday crates' counts read as 11 every
+  // time, and the owner confirmed on Dec 22 2026 that the Holiday crates sell in stacks of 11. These are one family:
+  // their prices each are compared with each other. Add an item only on that kind of proof; an item not listed is never
+  // touched (a new crate could sell one at a time).
+  var KIN_SIZE = { "Mystery Fashion Crate": 11, "Black Friday Mystery Fashion Crate": 11, "Holiday Mystery Fashion Crate": 11 };
+  var KIN_UNCLEAR = {};   // items of the list whose prices don't say which listings are stacks: flagged, never guessed
   // the pump's own headless build (tools/snapshot.py serves the site as maplefm.test): the only place the summary's
   // extra work (stack prices, equips by grade) runs, so a visitor's browser never pays for it
   var PUMP_BUILD = false; try { PUMP_BUILD = location.hostname === "maplefm.test"; } catch (e) {}
+  // A known bundle size (BUNDLE_KIN): an item of KIN_SIZE with no usual bundle of its own (its count never read) gets
+  // that size, with a price each worked out from its own "1 for" prices.
+  // 1. Singles and stacks of its own: the price each that explains the most listings, as a single (within 1.6 times
+  //    of it) or as a stack (within 1.6 times of the size times it). It needs 3+ singles, 2+ stacks and 3 of 4
+  //    listings explained, so a few joke prices, under the singles or over the stacks, can't decide it. When siblings
+  //    have a price each, this one must be within 4 times of theirs, else case 2 decides.
+  // 2. Otherwise, against the siblings' price each: every price must be a single (up to 2.5 times it) or a stack (5.5
+  //    to 22 times it); one under 1/2.5 of it or in between, or more than 2 beyond, makes the item unclear. Its price each is then its
+  //    singles' middle, or its stacks' middle / size when it shows only stacks.
+  // Siblings' price each: learned bundles and case 1, else the cheapest item whose prices are one group (where no
+  // count is ever read); any 4 times the cheapest or more is left out. With nothing to compare with, case 2 changes
+  // nothing. An unclear item gets no bundle and a self check flag: its price is not stated as a fact, and its deals
+  // don't ping.
+  // Either way the usual per-listing test still decides (priceV2): a listing only becomes a bundle when it is over 4
+  // times that price each and its price divided by the size is half to double it.
+  function kinGroup(ps) {
+    // the prices as one group (no gap of 2.5 times), up to 2 joke prices on top set aside; null when they are two groups
+    for (var j = 1; j < ps.length; j++) if (ps[j] / ps[j - 1] >= 2.5) return ps.length - j <= 2 ? ps.slice(0, j) : null;
+    return ps;
+  }
+  function kinSingles(ps, size) {
+    var best = null;
+    ps.forEach(function (e, i) {
+      if (i && e === ps[i - 1]) return;
+      var sg = ps.filter(function (p) { return p >= e / 1.6 && p <= e * 1.6; }), st = ps.filter(function (p) { return p >= size * e / 1.6 && p <= size * e * 1.6; });
+      if (sg.length >= 3 && st.length >= 2 && (!best || sg.length + st.length > best.n)) best = { n: sg.length + st.length, each: median(sg) };
+    });
+    return best && best.n >= ps.length * 0.75 && best.each >= 10000 ? best.each : 0;
+  }
+  function kinBundles(ub, b1) {
+    KIN_UNCLEAR = {};
+    var prices = function (n) { return Object.keys(b1[n] || {}).map(function (k) { return b1[n][k]; }).sort(function (a, b) { return a - b; }); };
+    var names = Object.keys(KIN_SIZE).filter(function (n) { return b1[n] || ub[n]; });
+    var own = {}, grp = {}, ref = {};
+    names.forEach(function (n) {
+      if (ub[n]) { ref[n] = ub[n].each; return; }
+      var ps = prices(n), g = kinGroup(ps);
+      own[n] = kinSingles(ps, KIN_SIZE[n]);
+      if (own[n]) ref[n] = own[n];
+      else if (g && g.length && median(g) >= 10000) grp[n] = median(g);
+    });
+    // no learned or split price each at all: the cheapest one-group item stands for singles
+    if (!Object.keys(ref).length) { var lo = ""; Object.keys(grp).forEach(function (n) { if (!lo || grp[n] < grp[lo]) lo = n; }); if (lo) ref[lo] = grp[lo]; }
+    names.forEach(function (n) {
+      if (ub[n] || !b1[n] || !canStack(n, "")) return;
+      var size = KIN_SIZE[n], es = Object.keys(ref).filter(function (m) { return m !== n; }).map(function (m) { return ref[m]; });
+      var low = es.length ? Math.min.apply(null, es) : 0; es = es.filter(function (e) { return e < low * 4; });
+      var fam = es.length ? median(es) : 0;
+      // its own price each, unless the siblings' says it took stacks for singles: then as case 2
+      if (own[n] && (!fam || (own[n] <= fam * 4 && own[n] >= fam / 4))) { ub[n] = { n: size, each: own[n], kin: 1 }; return; }
+      if (!fam) return;                                // nothing to compare with: left as it is
+      var sg = [], st = [], odd = 0, far = 0;
+      prices(n).forEach(function (p) { var r = p / fam; if (r < 0.4) odd++; else if (r <= 2.5) sg.push(p); else if (r >= 5.5 && r <= 22) st.push(p); else if (r > 22) far++; else odd++; });
+      if (odd || far > 2) { KIN_UNCLEAR[n] = 1; return; }
+      if (st.length) ub[n] = { n: size, each: sg.length ? median(sg) : median(st) / size, kin: 1 };
+    });
+  }
   function priceV2(it, now, sellerLast, itemLast) {
     var H = 36e5, DAYms = 24 * H, back = {};
     it.asks.forEach(function (x) { if (x.chat) return; var k = String(x.s).toLowerCase() + "|" + x.u; if (!(back[k] >= x.t)) back[k] = x.t; });
@@ -576,6 +644,30 @@
     return asObj ? o : JSON.stringify(o);
   }
   window.fmSnap = function () { return snapEncode(false); }; window.fmD = function () { return D; }; window.fmLink = function () { return LHL && { stage: LHL.stage, ready: LHL.ready, at: LHL.at }; }; window.fmSnapDec = function (j) { return snapDecode(j); };
+  function snapStamp(i) { return (i.buy || []).length + "|" + i.sales.length + "|snap"; }
+  // The parts of an item that came as text (snapWorkerMain): each is unpacked the first time something reads it, and is an
+  // ordinary value from then on. Writing one before it was read simply replaces it. The three pairs are shared by every
+  // item and read their text from the item itself.
+  var LAZY = {};
+  ["_lad", "rolls", "all"].forEach(function (k) {
+    var put = function (o, v) { Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true }); };
+    LAZY[k] = {
+      enumerable: true, configurable: true,
+      get: function () {
+        var z = this._z, v = z.dec(JSON.parse(z[k])); z[k] = null;
+        if (k === "rolls") v = v.filter(function (r) { return r && r.l; }); else if (k === "_lad") v.at = z.at;
+        put(this, v); return v;
+      },
+      set: function (v) { this._z[k] = null; put(this, v); }
+    };
+  });
+  function snapLazy(i, dec) {
+    var z = i._z; z.dec = dec; z.at = Array.isArray(i.sales) ? snapStamp(i) : undefined;
+    Object.defineProperty(i, "_z", { enumerable: false });
+    for (var k in LAZY) if (z[k]) Object.defineProperty(i, k, LAZY[k]);
+  }
+  // the server's grades for this item are still packed and still fit it: its top grade (ltop) came with the board
+  function ladPacked(i) { return !!(i._z && i._z._lad && i._z.at === snapStamp(i)); }
   // Decoding a board makes a hundred thousand listing objects. It runs in slices with a breath between them
   // (snapDecodeAsync), so the page keeps scrolling and clicking while a new board comes in; snapDecode runs it in one go.
   var BOOLK = /^(so|b|chat|stream|tl|scaled|pricey|unreadHi|spot|ci)$/;
@@ -609,6 +701,7 @@
     function dec(v) {
       if (v && typeof v === "object") {
         if (!Array.isArray(v) && v["@"] != null && Object.keys(v).length === 1) return L[v["@"]];
+        if (v["@@"]) { var ns = v["@@"], ls = new Array(ns.length); for (var ri = 0; ri < ns.length; ri++) ls[ri] = L[ns[ri]]; return ls; }   // row numbers (snapWorkerMain)
         if (Array.isArray(v)) { for (var i = 0; i < v.length; i++) v[i] = dec(v[i]); return v; }
         for (var kk in v) v[kk] = dec(v[kk]); return v;
       }
@@ -620,7 +713,7 @@
       if (tk === "list" && Array.isArray(D0.list)) { for (var li = 0; li < D0.list.length; li++) { D0.list[li] = dec(D0.list[li]); if (li % 150 === 149) yield; } }
       else { D0[tk] = dec(D0[tk]); yield; }
     }
-    var d = D0; d.L = L; d.byName = {}; d.list.forEach(function (i) { d.byName[i.item] = i; if (i.bestL && !i.bestAt) i.bestAt = j.at;   /* a board built before Dec 15 2026 carries no pick clock: its own build time stands in */ if (!i.bestL && Array.isArray(i.buy) && i.buy.length) heldPick(i, j.at); if (Array.isArray(i.rolls)) i.rolls = i.rolls.filter(function (r) { return r && r.l; }); if (i._lad && typeof i._lad === "object" && Array.isArray(i.sales)) i._lad.at = (i.buy || []).length + "|" + i.sales.length + "|snap"; }); d.snap = true; d.snapAt = j.at;
+    var d = D0; d.L = L; d.byName = {}; d.list.forEach(function (i) { d.byName[i.item] = i; if (i.bestL && !i.bestAt) i.bestAt = j.at;   /* a board built before Dec 15 2026 carries no pick clock: its own build time stands in */ if (!i.bestL && Array.isArray(i.buy) && i.buy.length) heldPick(i, j.at); if (i._z) { snapLazy(i, dec); return; } if (Array.isArray(i.rolls)) i.rolls = i.rolls.filter(function (r) { return r && r.l; }); if (i._lad && typeof i._lad === "object" && Array.isArray(i.sales)) i._lad.at = snapStamp(i); }); d.snap = true; d.snapAt = j.at;
     applyMarks(d);
     return d;
   }
@@ -631,7 +724,7 @@
       (function step() {
         var end = performance.now() + 12, r;
         try { do { r = g.next(); } while (!r.done && performance.now() < end); } catch (e) { ok(null); return; }
-        if (r.done) ok(r.value); else setTimeout(step, 0);
+        if (r.done) setTimeout(function () { ok(r.value); }, 0); else setTimeout(step, 0);   // the drawing that follows gets a turn of its own
       })();
     });
   }
@@ -658,6 +751,27 @@
             if (!v) parts("spv", k, c.v, 2000);
           } else if (isNum(c)) { var t = new Float64Array(c); postMessage({ tag: "col", k: k, t: t }, [t.buffer]); }
           else parts("colp", k, c, 2000);
+        });
+        // a list of listings came as one small object per listing ({"@": row}); as plain row numbers it crosses, and is
+        // looked up instead
+        var isRef = function (x) { return x && typeof x["@"] === "number"; };
+        var refs = function (v) {
+          if (!v || typeof v !== "object") return v;
+          if (Array.isArray(v)) {
+            if (v.length && v.every(isRef)) return { "@@": v.map(function (x) { return x["@"]; }) };
+            for (var i = 0; i < v.length; i++) v[i] = refs(v[i]); return v;
+          }
+          if (!isRef(v)) for (var k in v) v[k] = refs(v[k]);
+          return v;
+        };
+        (j.D.list || []).forEach(refs); if (j.D.sales) j.D.sales = refs(j.D.sales); if (j.D.active) j.D.active = refs(j.D.active);
+        // an item's grades, its rolls and its full listing history are two thirds of the board, and only an opened card
+        // or a stat search reads them: they cross as text and are unpacked per item, at the first read (snapLazy)
+        (j.D.list || []).forEach(function (i) {
+          if (!i) return;
+          var z = null;
+          ["_lad", "rolls", "all"].forEach(function (k) { if (i[k] && typeof i[k] === "object") { (z || (z = {}))[k] = JSON.stringify(i[k]); delete i[k]; } });
+          if (z) i._z = z;
         });
         Object.keys(j.D).forEach(function (k) {
           var v = j.D[k];
@@ -1234,11 +1348,13 @@
     // whole bundle (half to double its price each), is that bundle. Only for items worth 10K+ each: cheap Etc items
     // (screws, leather) have real singles priced all over the place.
     var bq = {}, bt = {};
-    ordered.forEach(function (s) { if (/chat/.test(s.src || "")) return; s.rows.forEach(function (r) { var q = r.q || 1; if (!(r.p > 0)) return; var n = snapScroll(canon(r.i).n); bt[n] = (bt[n] || 0) + 1; if (q < 2 || q >= 50) return; var b = bq[n] || (bq[n] = {}); (b[q] || (b[q] = [])).push(r.p / q); }); });
+    var b1 = {};   // the "1 for" listings of each item, one per seller and price (BUNDLE_KIN)
+    ordered.forEach(function (s) { if (/chat/.test(s.src || "")) return; s.rows.forEach(function (r) { var q = r.q || 1; if (!(r.p > 0)) return; var n = snapScroll(canon(r.i).n); bt[n] = (bt[n] || 0) + 1; if (q === 1) (b1[n] || (b1[n] = {}))[String(r.s).toLowerCase() + "|" + r.p] = r.p; if (q < 2 || q >= 50) return; var b = bq[n] || (bq[n] = {}); (b[q] || (b[q] = [])).push(r.p / q); }); });
     // a phone or a first visit loads only the last day or so of scans, too few to see the usual bundle: the server's
     // board (summary "ub", worked out from two weeks of scans) fills in what this build can't see for itself
     var usualBundle = Object.assign({}, sumUB());
     Object.keys(bq).forEach(function (n) { var best = 0, bn = 0; Object.keys(bq[n]).forEach(function (q) { if (bq[n][q].length > bn) { bn = bq[n][q].length; best = +q; } }); if (bn >= 8 && bn >= bt[n] * 0.1 && median(bq[n][best]) >= 10000) usualBundle[n] = { n: best, each: median(bq[n][best]) }; });
+    if (BUNDLE_KIN) kinBundles(usualBundle, b1);
     UB = usualBundle;
     var latest = ordered.length ? Date.parse(ordered[0].at) : now;
     // One player, one name: IGNs don't care about case, and the reader mixes up look-alike letters
@@ -1958,6 +2074,8 @@
       var single = recent.filter(function (x) { return (x.q || 1) === 1; }).map(function (x) { return x.u; }), multi = recent.filter(function (x) { return (x.q || 1) > 1; });
       if (single.length >= 3 && multi.length) { var ms = median(single), bad = multi.filter(function (x) { return x.u > ms * 4 || x.u < ms / 4; }).length; if (bad >= 2) i.flags.push(bad + " bundle listings price out very differently from singles, so a quantity may be misread"); }
       if (i.unreadTyp) i.flags.push("Rough price: the sales behind it weren't hovered, so their stats aren't known");
+      // 6. an item sold in known stacks whose prices don't say which listings are stacks (BUNDLE_KIN)
+      if (KIN_UNCLEAR[i.item]) i.flags.push("Sold in stacks of " + KIN_SIZE[i.item] + ", and these prices don't show which listings are one and which are a stack");
       i.check = i.flags.filter(function (f) { return !/^Rough price/.test(f); }).length > 0;
     });
   }
@@ -2193,7 +2311,9 @@
     var link = el("button", "sh", "🔗"); link.type = "button"; link.title = "Copy a link to this item: it opens this card, and shows the picture and price when pasted in Discord";
     var img = el("button", "sh", "🖼️"); img.type = "button"; img.title = "Copy a price card image (or download it)";
     function flash(b, t) { var o = b.textContent; b.textContent = t; b.classList.add("done"); setTimeout(function () { b.textContent = o; b.classList.remove("done"); }, 1400); }
-    link.addEventListener("click", function (e) { e.stopPropagation(); var url = ITEMPAGES[i.item] ? "https://maplefm.gg/c/" + itemSlug(i.item) : "https://maplefm.gg/#item=" + encodeURIComponent(i.item); (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { flash(link, "✓"); }, function () { prompt("Copy this link", url); }); });
+    // the link names the world: without it a friend saw their own world's price, not the one that was shared. Zenith's goes
+    // to the board, because the /c/ preview carries Windia's price
+    link.addEventListener("click", function (e) { e.stopPropagation(); var w = "?w=" + WORLD.toLowerCase(), url = !ALTW && ITEMPAGES[i.item] ? "https://maplefm.gg/c/" + itemSlug(i.item) + "/" + w : "https://maplefm.gg/" + w + "#item=" + encodeURIComponent(i.item); (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { flash(link, "✓"); }, function () { prompt("Copy this link", url); }); });
     img.addEventListener("click", function (e) { e.stopPropagation(); priceCard(i).then(function (blob) {
       var ok = window.ClipboardItem && navigator.clipboard && navigator.clipboard.write;
       var p = ok ? navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]) : Promise.reject();
@@ -2617,8 +2737,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   // one full row of popular items: as many as fit the width, 5 on a phone, 30 and more on a very wide screen
   var PICK_W = 70, PICK_GAP = 8, PICK_MAX = 40, PICK_RT = 0;
   function picksFit(box) {
+    if (innerWidth <= 700) return 10;   // before the width is read: reading it lays the whole page out
     var w = box.clientWidth || (box.parentNode && box.parentNode.clientWidth) || 0;
-    if (innerWidth <= 700) return 10;
     return Math.max(8, Math.min(18, Math.floor(w / 150) * 2 || 14));
   }
   addEventListener("resize", function () { clearTimeout(PICK_RT); PICK_RT = setTimeout(function () { var bx = $("picks"); if (bx) bx.dataset.sig = ""; if (D) renderPicks(); }, 150); });
@@ -2797,6 +2917,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // not worked out yet for this board is done in short slices after this render (ladLater), then the list redraws.
     shown.forEach(function (i) {
       if (!i.equip || D.preview) { i.ltop = null; return; }
+      if (ladPacked(i)) return;
       var L = i._lad && i._lad.at === ladStamp(i) ? i._lad : (ladLater(i), i._lad || null);
       i.ltop = L && L.top && L.top.basis === "sold" ? L.top : null;
     });
@@ -2885,13 +3006,15 @@ function holdNote(seen, post, bits, t, open, rec) {
   function getLS(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   // A browser with no room left (or none allowed) can't keep a change: it used to show as saved and be gone after a
   // refresh (Dec 22 2026). For the lists a player types in, the page now says so.
+  // Before that, the quest page's spare copy of its guide makes way: it is the one large thing kept here that loads again.
+  function setRoom(k, text) { try { localStorage.setItem(k, text); } catch (e) { if (getLS("fm-qguide") == null) throw e; localStorage.removeItem("fm-qguide"); localStorage.setItem(k, text); } }
   var NOROOM = {}, NOROOM_SAY = "This browser has no room to save this. It will be gone when you close the page.";
   function noRoom() { return Object.keys(NOROOM).length > 0; }
   function saveLS(k, v) {
     if (/^fm-(trades|sell|sell-hide|watch)$/.test(k) && !sameWho()) return;   // this browser's lists are someone else's by now: the page is loading again
     var was = noRoom();
-    try { if (LISTKEY.test(k)) putList(k, v, JSON.stringify(v)); else localStorage.setItem(k, JSON.stringify(v)); delete NOROOM[k]; } catch (e) { if (/^fm-(trades|sell|sell-hide|watch)$/.test(k)) NOROOM[k] = 1; }
-    if (noRoom() !== was && window.syncRoom) window.syncRoom();
+    try { if (LISTKEY.test(k)) putList(k, v, JSON.stringify(v)); else setRoom(k, JSON.stringify(v)); delete NOROOM[k]; } catch (e) { if (/^fm-(trades|sell|sell-hide|watch)$/.test(k)) NOROOM[k] = 1; }
+    if ((noRoom() || was) && window.syncRoom) window.syncRoom();
     if (window.syncTouch) syncTouch(k);
   }
   // What a player takes off a list is written down (fm-gone), so an entry that is merely missing is never read as removed:
@@ -2915,7 +3038,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function putList(k, v, text) {
     var now = byName(k, v), was = SNAP[k] || {}, to = sumOf(text), from = localStorage.getItem(k), had = from == null ? to : sumOf(from), odd = foreign(k);
     if (!odd) stamp(k, [to, had]);
-    try { localStorage.setItem(k, text); } catch (e) { if (!odd) stamp(k, [had]); throw e; }
+    try { setRoom(k, text); } catch (e) { if (!odd) stamp(k, [had]); throw e; }
     noteGone(k, Object.keys(was).filter(function (n) { return !now[n]; }), Object.keys(now).filter(function (n) { return !was[n]; })); SNAP[k] = now; stamp(k, [to]);
   }
   function foreign(k) { var by = loadLS("fm-lists-by", {})[k], v = getLS(k); return !!by && v != null && by.indexOf(sumOf(v)) < 0; }
@@ -5323,7 +5446,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function renderItem() {
     RIW = window.innerWidth;
     var ip = $("ip"), keep = [];
-    if (ip && state.sel) {
+    if (ip && state.sel && (cardOpen() || CARD)) {   // closed, there is no place to keep, and looking for one lays the whole page out
       for (var e = ip; e && e !== document.body; e = e.parentElement) if (e.scrollTop > 0) keep.push([e, e.scrollTop]);
       [":scope > .lbuy", ".salesw .list"].forEach(function (q) { var x = ip.querySelector(q); if (x && x.scrollTop > 0) keep.push([q, x.scrollTop]); });
     }
@@ -6126,7 +6249,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         if ((used[day] || 0) >= 10) { msg.textContent = "That's 10 reports today from this browser. Thanks, try again tomorrow."; return; }
         go.disabled = true; msg.textContent = "Sending…";
         var body = { i: n, typ: i ? Math.round(i.typ || 0) : 0, best: i ? Math.round(i.best || 0) : 0, last3: i ? Math.round(i.last3 || 0) : 0, ls: i && i.lastSale ? Math.round(i.lastSale.u || 0) : 0, note: ta.value.slice(0, 300) };
-        fetch("https://api.maplefm.gg/wrongprice", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(ALTW ? Object.assign({ w: WORLD }, body) : body) }).then(function (r) {
+        answer("https://api.maplefm.gg/wrongprice", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(ALTW ? Object.assign({ w: WORLD }, body) : body) }).then(function (r) {
           if (r.status === 429) { msg.textContent = "That's 10 reports today. Thanks, try again tomorrow."; return; }
           if (!r.ok) throw 0;
           used = {}; used[day] = (loadLS("fm-wrong", {})[day] || 0) + 1; saveLSRaw("fm-wrong", JSON.stringify(used));
@@ -6304,7 +6427,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var was = readJ(localStorage.getItem("fm-sync-left")) || [], at = Date.now(), J = JSON.stringify, had = {}; was.forEach(function (x) { had[J([x.k, x.mine, x.theirs])] = 1; });
     l = l.map(function (x) { return { k: x.k, mine: x.mine || null, theirs: x.theirs || null, at: at }; }).filter(function (x) { var n = J([x.k, x.mine, x.theirs]); return !had[n] && (had[n] = 1); });
     if (!l.length) return true;
-    try { localStorage.setItem("fm-sync-left", J(was.concat(l))); return true; } catch (e) { return false; }
+    try { setRoom("fm-sync-left", J(was.concat(l))); return true; } catch (e) { return false; }
   }
   function mergeSell(th, me, was, odd) {
     var by = function (l) { return byName("fm-sell", l); }, a = by(th), b = by(me), w = by(was), no = [], m = mergeMap(a, b, w, "fm-sell", odd, no);
@@ -6398,7 +6521,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // Someone else signed in on this browser: the lists here belong to the last account. They are cleared for the new one
   // and never saved to it; what that account hadn't received yet is set aside here until it signs in again.
   function otherAccount(id) {
-    var was = localStorage.getItem("fm-sync-who"), M = ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try", "fm-sync-left", "fm-trades-was", "fm-gone", "fm-lists-by", "fm-lists-odd", "fm-sync-left-done", "fm-worth", "fm-sync-chain", "fm-sync-undo"];
+    var was = localStorage.getItem("fm-sync-who"), M = ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try", "fm-sync-left", "fm-trades-was", "fm-gone", "fm-lists-by", "fm-lists-odd", "fm-sync-left-done", "fm-worth", "fm-sync-chain", "fm-sync-undo", "fm-unsent-at"];
     if (was === id && PAGE_WHO && PAGE_WHO !== id) return true;   // another tab has already changed over, but this page was opened with the last person's lists
     if (!was || was === id) { saveLSRaw("fm-sync-who", id); PAGE_WHO = id; return false; }
     var mine = syncBlob(), base = readJ(localStorage.getItem("fm-sync-base")) || {}, L = tradesOf(mine["fm-trades"]) || [], ids = JSON.stringify(L.map(function (t) { return t.id; }));
@@ -6484,15 +6607,110 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // Saving says which copy it started from (base). If another device saved in between, the server sends that newer copy
   // back instead of losing it, and the changes here go on top of it. Until a save is confirmed the account menu says so.
-  var SYNC_BAD = "", syncWait = 0, syncBusy = false, syncAgain = false;
-  function syncState(bad) { if (bad === SYNC_BAD) return; SYNC_BAD = bad; acctMenu(); }
-  function syncPush() {
+  var SYNC_BAD = "", SYNC_KIND = "", syncWait = 0, syncBusy = false, syncAgain = false, syncDone = [], syncLast = 0;
+  function syncState(bad, kind) { SYNC_BAD = bad; SYNC_KIND = bad ? kind || "late" : ""; acctMenu(); }
+  // Which of a player's lists hold a change the account hasn't confirmed? Only what a player enters counts: the warning is
+  // about their changes, not about what the page keeps for itself.
+  function unsentLists() {
+    var base = readJ(localStorage.getItem("fm-sync-base")) || {}, L = tradesOf(localStorage.getItem("fm-trades")) || [], ids = JSON.stringify(L.map(function (t) { return t.id; })), l = [];
+    var wait = function (k) { var v = localStorage.getItem(k); return v != null && v !== base[k] && !(base[k] == null && /^(\{\}|\[\])$/.test(v)); };
+    if (ids !== (localStorage.getItem("fm-trades-base") || "[]") || L.length && tradeSums(ids, L) !== localStorage.getItem("fm-trades-was")) l.push("trades");
+    if (wait("fm-sell") || wait("fm-sell-hide")) l.push("sell list");
+    if (wait("fm-watch") || wait("fm-watch-th")) l.push("watchlist");
+    if (wait("fm-me")) l.push("ranking name"); if (wait("fm-club")) l.push("club code");
+    if (["fm-fee", "fm-min-profit", "fm-fast-pct", "fm-sell-src", "fm-pf-period", "fm-digest", "fm-night", "fm-sound", "fm-activity"].some(wait)) l.push("settings");
+    return l;
+  }
+  function unsent() { return unsentLists().length > 0; }
+  // A connection that hangs answers neither yes nor no, and used to leave the page silent. After a minute it counts as failed.
+  var askNow = null;
+  function ask(path, o) {
+    var c = askNow = window.AbortController ? new AbortController() : null, t = c && setTimeout(function () { c.abort(); }, 60000), end = function () { clearTimeout(t); };
+    o = o || {}; o.credentials = "include"; if (c) o.signal = c.signal;
+    return fetch(ACCT + path, o).then(function (r) { return r.text().then(function (x) { end(); return { ok: r.ok, status: r.status, json: function () { return Promise.resolve().then(function () { return JSON.parse(x); }); } }; }); }).catch(function (e) { end(); throw e; });
+  }
+  // ---------- the warning when a save fails (Dec 22 2026)
+  // Until now only the closed account menu said so, which nobody on a phone could see. The bar stays while a change isn't
+  // in the account, says where that change is, and offers what helps. It says "saved" only after the server confirmed it.
+  // Closing it leaves the mark beside the name; the next change that isn't saved brings it back.
+  var SAVE_SAY = {
+    late: ["Not saved to your account yet", "Changes to your {lists} are kept in this browser. We keep trying.", "again"],
+    off: ["You're offline", "Changes to your {lists} are kept in this browser and go to your account when you're back.", "again"],
+    out: ["You're signed out", "Changes to your {lists} are only in this browser.", "login"],
+    big: ["Your account has no room for this", "Changes to your {lists} are only in this browser.", "copy", "again"],
+    full: ["This browser is out of space", "Changes to your {lists} can't go to your account. They are only in this browser.", "copy", "again"],
+    gone: ["This browser is out of space", "Your last change to your {lists} is lost if you close this page.", "copy", "again"],
+    ok: ["Saved to your account", ""], kept: ["Saved in this browser", ""]
+  }, SAVE_DO = { again: "Try again", login: "Sign in", copy: "Download a copy" };
+  var saveSeen = "", saveShut = false, saveTry = false, saveOk = 0, saveFrom = 0, saveSaid = 0;
+  // the second line: which lists, and from ten minutes on since when (it is remembered, so a page opened again knows it too)
+  function saveLine(k) {
+    var l = k === "gone" ? ["trades", "sell list", "watchlist"].filter(function (x, n) { return n === 0 ? NOROOM["fm-trades"] : n === 1 ? NOROOM["fm-sell"] || NOROOM["fm-sell-hide"] : NOROOM["fm-watch"]; }) : unsentLists();
+    var t = SAVE_SAY[k][1].replace("{lists}", l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "lists"), d = new Date(saveFrom);
+    if (k === "gone" || k === "ok" || k === "kept" || !saveFrom || Date.now() - saveFrom < 6e5) return t;
+    return t + " Waiting since " + d.toLocaleString([], d.toDateString() === new Date().toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }) + ".";
+  }
+  function saveKind() {
+    if (noRoom()) return "gone";
+    if (SYNC_OFF) return SYNC_KIND === "full" ? "full" : "";
+    if (!SYNC_KIND || !unsent()) return "";
+    return SYNC_KIND === "late" && navigator.onLine === false ? "off" : SYNC_KIND;
+  }
+  function saveBar() {
+    var b = $("savebar"); if (!b) return;
+    var k = saveKind(), was = saveSeen, sp = $("signpill"); if (sp) sp.classList.toggle("unsaved", !!k);
+    if (k) { saveFrom = saveFrom || Number(getLS("fm-unsent-at")) || Date.now(); if (saveFrom > Date.now()) saveFrom = Date.now(); if (!getLS("fm-unsent-at")) saveLSRaw("fm-unsent-at", String(saveFrom)); }
+    else if (saveFrom || getLS("fm-unsent-at")) { if (!unsent()) { saveFrom = 0; try { localStorage.removeItem("fm-unsent-at"); } catch (e) {} } }
+    if (saveTry && k) return;   // while the button says "Trying" its own answer comes next (saveAgain)
+    if (k === was && (!k || !b.hidden)) { var line = k && b.querySelector("span"), now = k && saveLine(k); if (line && line.textContent !== now) { line.textContent = now; saveTall(); } return; }
+    if (k !== was) saveShut = false;
+    saveSeen = k; clearTimeout(saveOk);
+    if (k || b.hidden) return saveDraw(saveShut ? "" : k);
+    // gone from "not saved" to nothing left to say: "saved" only when that is what happened
+    var ok = was === "gone" ? "kept" : ME_ACCT && !unsent() ? "ok" : "";
+    saveDraw(ok); if (ok) saveOk = setTimeout(function () { saveDraw(""); }, 4000);
+  }
+  function saveDraw(k, still) {
+    var b = $("savebar"), sig = k + (still ? "+" : ""), at = b.contains(document.activeElement); if (b.dataset.k === sig) return; b.dataset.k = sig;
+    b.hidden = !k; var fine = k === "ok" || k === "kept"; b.className = "savebar" + (fine ? " ok" : ""); b.textContent = "";
+    if (k) {
+      var S = SAVE_SAY[k], t = el("p"); t.appendChild(el("b", null, still ? "Still not saved" : S[0])); if (S[1]) t.appendChild(el("span", null, saveLine(k))); b.appendChild(t);
+      S.slice(2).forEach(function (d, n) { var x = el(d === "login" ? "a" : "button", n ? "sbtn two" : "sbtn", SAVE_DO[d]); if (d === "login") x.href = ACCT + "/login?back=home"; else { x.type = "button"; x.addEventListener("click", function () { if (d === "copy") listsCopy(); else saveAgain(x); }); } b.appendChild(x); });
+      if (!fine) { var c = el("button", "sbx", "×"); c.type = "button"; c.setAttribute("aria-label", "Hide this warning"); c.addEventListener("click", function () { saveShut = true; saveDraw(""); $("signpill").focus({ preventScroll: true }); }); b.appendChild(c); }
+    }
+    if (at) (b.querySelector(".sbtn") || $("signpill")).focus({ preventScroll: true });
+    document.documentElement.classList.toggle("savebaron", !!k); saveTall();
+    // a screen reader hears it from a line of its own that is always on the page: one that appears together with its words is often skipped
+    var say = $("savesay"), words = k ? (still ? "Still not saved" : S[0]) + ". " + (S[1] ? saveLine(k) : "") : ""; clearTimeout(saveSaid); say.textContent = ""; if (words) saveSaid = setTimeout(function () { say.textContent = words; }, 80);
+  }
+  function saveTall() { var b = $("savebar"); document.documentElement.style.setProperty("--savebar", b.hidden ? "0px" : b.offsetHeight + "px"); }
+  // the player's own try: the lists in this browser first, then the account
+  function saveAgain(x) {
+    if (SYNC_OFF) { location.reload(); return; }
+    if (saveTry) return; saveTry = true; x.setAttribute("aria-disabled", "true"); x.textContent = "Trying…"; syncWait = 0;
+    var keep = { "fm-trades": TRADES, "fm-sell": SELL, "fm-watch": WATCH, "fm-sell-hide": HIDE }; Object.keys(NOROOM).forEach(function (k) { if (keep[k]) saveLS(k, keep[k]); });
+    var since = Date.now(), done = function () { setTimeout(function () { saveTry = false; var k = saveKind(); if (k) { $("savebar").dataset.k = ""; saveSeen = k; saveDraw(k, k !== "out"); } else saveBar(); }, Math.max(0, 500 - (Date.now() - since))); };
+    if (noRoom()) done(); else if (ME_ACCT) { syncPush(done); if (askNow && Date.now() - syncLast > 9000) askNow.abort(); /* the one that hangs makes way */ } else if (getLS("fm-sync-who")) acctLoad(done); else done();
+  }
+  // everything a player typed in, as a file: for when this browser or the account can't take it
+  function listsCopy() {
+    var day = function (t) { return t ? new Date(t).toISOString() : ""; };
+    csvFile("club-fm-lists.csv", [["list", "date", "item", "side", "qty", "price each"]].concat(TRADES.map(function (t) { return ["trades", day(t.t), t.i, t.side, t.q, t.p]; }), SELL.map(function (x) { return ["to sell", day(x.t), x.i, "", x.q || 1, ""]; }), Object.keys(WATCH).map(function (n) { return ["watchlist", day(WATCH[n].t), n, "", "", WATCH[n].under || ""]; })));
+  }
+  window.addEventListener("beforeunload", function (e) { if (noRoom() && !SYNC_OFF) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("offline", function () { if (ME_ACCT && !SYNC_BAD && unsent()) syncState("last change not saved to your account yet"); else saveBar(); });
+  // another tab got it saved. It notes that in several places, one after the other, and the last to arrive here settles it
+  window.addEventListener("storage", function (e) { if (/^fm-(sync-at|sync-base|trades-base|trades-was)$/.test(e.key || "") && SYNC_KIND === "late" && !unsent()) syncState(""); });
+  function syncPush(done) {
+    if (typeof done === "function") syncDone.push(done);
     if (!ME_ACCT || SYNC_OFF) return; if (syncBusy) { syncAgain = true; return; }
-    syncBusy = true; clearTimeout(syncTimer);
+    syncBusy = true; clearTimeout(syncTimer); syncLast = Date.now();
+    // no answer after ten seconds: said now, while this try goes on. If it still arrives, "saved" follows by itself
+    var slow = setTimeout(function () { syncState("last change not saved to your account yet"); syncDone.splice(0).forEach(function (f) { f(); }); }, 10000);
     // a save goes to whoever is signed in by now, and that can have changed in another tab. The server before Dec 22 2026
     // can't refuse it, so the page asks first
     var isMe = function () {
-      return fetch(ACCT + "/me", { credentials: "include" }).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (m) {
+      return ask("/me").then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (m) {
         if (!m.signedIn) throw new Error("signed out"); if (String(m.account.id) === String(ME_ACCT && ME_ACCT.id) && sameWho()) return;
         if (!SYNC_OFF) { SYNC_OFF = true; location.reload(); } throw new Error("other account");
       });
@@ -6506,7 +6724,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (localStorage.getItem("fm-trades") == null && TRADES.length) keepList("fm-trades", JSON.stringify(TRADES));
       var sent = DIRTY_KEYS, blob = syncBlob(), id = markSave(blob, s.settings || {}); DIRTY_KEYS = {}; sending(blob);
       var back = function () { Object.keys(sent).forEach(function (k) { DIRTY_KEYS[k] = 1; }); };
-      return fetch(ACCT + "/me/settings", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: blob, base: Number(s.updated || 0), who: ME_ACCT ? String(ME_ACCT.id) : undefined, again: left < 4 ? 1 : undefined }) })
+      return ask("/me/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: blob, base: Number(s.updated || 0), who: ME_ACCT ? String(ME_ACCT.id) : undefined, again: left < 4 ? 1 : undefined }) })
         .then(function (r) { return r.json().then(function (j) {
           if (r.ok && j.updated) {
             // cleared while the answer was on its way: noting what was sent would make the missing lists look removed
@@ -6518,19 +6736,27 @@ function holdNote(seen, post, bits, t, open, rec) {
           var e = new Error(j.error || "not saved"); e.big = r.status === 413; throw e;
         }); }).catch(function (e) { back(); throw e; });
     };
-    fetch(ACCT + "/me/settings", { credentials: "include" }).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); })
+    ask("/me/settings").then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); })
       .then(function (s) { if (!s.signedIn) throw new Error("signed out"); return post(s, 4); })
       .then(function () { syncWait = 0; syncState(""); }, function (e) {
-        if (SYNC_OFF) { syncState("signed in as someone else, reload the page"); return; }
-        syncState(e.message === "no room" ? "not saving, this browser is full" : e.big ? "too much to save, new changes are only in this browser" : "last change not saved to your account yet");
+        if (SYNC_OFF) { syncState("signed in as someone else, reload the page", "other"); return; }
+        if (e.message === "no room") syncState("not saving, this browser is full", "full");
+        else if (e.big) syncState("too much to save, new changes are only in this browser", "big");
+        else if (e.message === "signed out") syncState("signed out, new changes are only in this browser", "out");
+        else syncState("last change not saved to your account yet");
         if (!e.big) { syncWait = Math.min(600, (syncWait || 10) * 2); syncTimer = setTimeout(syncPush, syncWait * 1000); }
-      }).then(function () { syncBusy = false; if (syncAgain) { syncAgain = false; syncPush(); } });
+      }).then(function () { clearTimeout(slow); syncBusy = false; if (syncAgain) { syncAgain = false; syncPush(); return; } syncDone.splice(0).forEach(function (f) { f(); }); });
   }
-  window.addEventListener("online", function () { if (SYNC_BAD) syncPush(); });
+  // back on the page after a while, or connected again: tried now, not at the end of the longest wait
+  function syncNow() { if (!SYNC_BAD || SYNC_OFF) return; syncLast = Date.now(); if (ME_ACCT) syncPush(); else acctLoad(); }
+  window.addEventListener("online", syncNow);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && Date.now() - syncLast > 15000) syncNow(); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) syncNow(); });
   function saveLSRaw(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  window.syncTouch = function (k) { if (SYNC_KEYS.indexOf(k) < 0) return; DIRTY_KEYS[k] = 1; if (!ME_ACCT) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 2500); };
+  window.syncTouch = function (k) { if (SYNC_KEYS.indexOf(k) < 0) return; DIRTY_KEYS[k] = 1; if (saveShut && saveSeen && saveSeen !== "out") { saveShut = false; saveBar(); } if (!ME_ACCT) { saveBar(); return; } clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 2500); };
   window.syncRoom = function () { acctMenu(); };
   function acctMenu() {
+    saveBar();
     var b = $("m-acct"); if (!b) return;
     var bad = noRoom() ? "last change not saved, this browser has no room" : SYNC_BAD;
     b.textContent = ME_ACCT ? "Signed in as " + ME_ACCT.name + (ME_ACCT.club ? " · club member" : "") + " · " + (bad || "settings saved") : "Sign in with Discord to keep your settings";
@@ -6548,28 +6774,40 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (ME_ACCT.club) { var ct = el("span", "clubtag", "Club"); ct.title = "Club role in the Club FM Discord"; sp.appendChild(ct); sp.title = "Signed in as " + ME_ACCT.name + " · Club member. " + (bad ? bad.charAt(0).toUpperCase() + bad.slice(1) + ". " : "") + "Opens your account page."; }
     } else { sp.classList.remove("in"); }
   }
-  function acctLoad() {
-    fetch(ACCT + "/me", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (m) {
-      if (!m.signedIn) { ME_ACCT = null; acctMenu(); return; }
+  var meWait = 0, meTimer = 0, meAsked = false;
+  function acctLoad(done) {
+    var first = !meAsked, late = function () { if (!ME_ACCT && getLS("fm-sync-who") && !getLS("fm-signed-out")) syncState("can't reach your account"); if (typeof done === "function") { var f = done; done = null; f(); } }, slow = setTimeout(late, 10000);
+    meAsked = true; clearTimeout(meTimer);
+    ask("/me").then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (m) {
+      meWait = 0;
+      // signed out without asking to be (it ran out, or the browser dropped it): what changes from here stays here
+      if (!m.signedIn) { ME_ACCT = null; if (getLS("fm-sync-who") && !getLS("fm-signed-out")) syncState("signed out, new changes are only in this browser", "out"); else syncState(""); return; }
+      try { localStorage.removeItem("fm-signed-out"); } catch (e) {}
       var sw = otherAccount(String(m.account.id)); if (sw) { location.reload(); return; }
-      ME_ACCT = m.account; if (sw === null) { SYNC_OFF = true; SYNC_BAD = "not saving, this browser is full"; } acctMenu(); try { digestBtn(); } catch (e) {}
+      ME_ACCT = m.account; if (sw === null) { SYNC_OFF = true; SYNC_BAD = "not saving, this browser is full"; SYNC_KIND = "full"; } acctMenu(); try { digestBtn(); } catch (e) {}
       if (ME_ACCT.club && !DEALS_ON) setClub(true);   // the Club role in the Discord unlocks club features, no key needed
       if ((ME_ACCT.watchers || []).length) { try { localStorage.setItem("fm-gatherer", "1"); } catch (e) {} }   // a linked watcher makes you a gatherer on every PC
       if (SYNC_OFF) return;
-      return fetch(ACCT + "/me/settings", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (s) {
+      return ask("/me/settings").then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (s) {
         if (s.id && String(s.id) !== String(ME_ACCT.id)) return;
         var mine = Number(localStorage.getItem("fm-sync-at") || 0), theirs = Number(s.updated || 0);
         if (theirs > mine && s.settings && Object.keys(s.settings).length) {
           var changed = takeNewer(s), now = syncBlob(), extra = Object.keys(now).some(function (k) { return k !== "fm-pos" && now[k] !== s.settings[k]; });
-          if (extra) syncPush();
-          if (changed && !sessionStorage.getItem("fm-synced")) { sessionStorage.setItem("fm-synced", "1"); location.reload(); }
-        } else if (Object.keys(syncBlob()).length) syncPush();
+          if (extra) syncPush(); else syncState("");
+          if (changed && first && !sessionStorage.getItem("fm-synced")) { sessionStorage.setItem("fm-synced", "1"); location.reload(); }
+        } else if (Object.keys(syncBlob()).length) syncPush(); else syncState("");
       });
-    }).catch(function () {});
+    }).catch(function () {
+      // signed in, but the lists couldn't be read: what waits here is sent, and otherwise it is read again later
+      if (ME_ACCT) { if (unsent()) syncPush(); else { meWait = Math.min(600, (meWait || 10) * 2); meTimer = setTimeout(acctLoad, meWait * 1000); } return; }
+      // The server didn't answer who this is. Someone who was signed in here is told if a change is waiting, and it is asked again.
+      if (!getLS("fm-sync-who") || getLS("fm-signed-out")) return;
+      syncState("can't reach your account"); meWait = Math.min(600, (meWait || 10) * 2); meTimer = setTimeout(acctLoad, meWait * 1000);
+    }).then(function () { clearTimeout(slow); if (typeof done !== "function") return; if (syncBusy) syncDone.push(done); else done(); });
   }
   $("m-acct").addEventListener("click", function () {
     closeMenus();
-    if (ME_ACCT) { fetch(ACCT + "/logout", { method: "POST", credentials: "include" }).then(function () { ME_ACCT = null; acctMenu(); }); }
+    if (ME_ACCT) { fetch(ACCT + "/logout", { method: "POST", credentials: "include" }).then(function () { ME_ACCT = null; if (unsent()) syncState("signed out, new changes are only in this browser", "out"); else { saveLSRaw("fm-signed-out", "1"); syncState(""); } }); }
     else location.href = ACCT + "/login?back=home";
   });
   if (/^#signed-in/.test(location.hash)) history.replaceState(null, "", location.pathname);
@@ -6596,7 +6834,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!k || !window.crypto || !crypto.subtle) return Promise.resolve(false);
     return clubHash(k).then(function (hex) {
       var ok = hex === CLUB_HASH;
-      if (ok) { try { syncTouch("fm-club"); localStorage.setItem("fm-club", k); } catch (e) {} setClub(true); }
+      if (ok) { try { localStorage.setItem("fm-club", k); syncTouch("fm-club"); } catch (e) {} setClub(true); }
       return ok;
     });
   }
@@ -6889,14 +7127,29 @@ function holdNote(seen, post, bits, t, open, rec) {
   // ---------- stat alerts (Mega Deals): set on an equip's card or from the watchlist, a Discord DM when a listing
   // with those stats is read. The Worker checks access on every save and every DM; this only draws the form.
   var ALERTS = null, ALERTS_OK = null, ALERT_MAX = 25, STATN2 = { ATT: "Attack", MATT: "Magic Attack", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", WDEF: "Weapon Defense", MDEF: "Magic Defense", ACC: "Accuracy", AVOID: "Avoid", SPEED: "Speed", JUMP: "Jump", CRIT: "Crit Rate", CRITDMG: "Crit Damage" };
-  function alertsLoad() {
+  function alertsLoad(ms) {
     if (ALERTS) return Promise.resolve(ALERTS);
-    return fetch(ACCT + "/me/alerts", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (j) { ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; return ALERTS; }).catch(function () { ALERTS_OK = null; return []; });
+    return answer(ACCT + "/me/alerts", { credentials: "include" }, ms).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) { ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; return ALERTS; }).catch(function () { ALERTS_OK = null; return []; });
+  }
+  // a request that always ends: no answer in 30 seconds is a failure like any other
+  function answer(url, o, ms) {
+    var c = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (c) c.abort(); }, ms || 30000), end = function () { clearTimeout(t); }; if (c) o.signal = c.signal;
+    return fetch(url, o).then(function (r) { end(); return r; }, function (e) { end(); throw e; });
   }
   // was = the list this page had, so the server can tell an alert removed here from one added on another device
   function alertsSave(list) {
-    return fetch(ACCT + "/me/alerts", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alerts: list, was: ALERTS || [] }) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Couldn't save"); ALERTS = j.alerts; return ALERTS; }); });
+    // no answer, or an error page: it may be saved all the same, so the list there is read before anything is said. With
+    // the device offline from the start nothing was sent
+    var off = navigator.onLine === false, was = ALERTS || [], by = function (l) { var o = {}; l.forEach(function (a) { o[a.id] = a.on === false ? "off" : "on"; }); return o; }, no = function () {
+      if (off) throw new Error("Couldn't reach Club FM, so that didn't save. Try again.");
+      ALERTS = null; return alertsLoad(10000).then(function (now) {
+        var a = by(was), b = by(list), c = by(now), ids = Object.keys(Object.assign({}, a, b));
+        if (!ALERTS) { ALERTS = was; ALERTS_OK = true; throw new Error("Club FM didn't answer. Reload to see if it went through before you try again."); }
+        if (ids.every(function (k) { return a[k] === b[k] || c[k] === b[k]; })) return now; throw new Error("Couldn't reach Club FM, so that didn't save. Try again.");
+      });
+    };
+    return answer(ACCT + "/me/alerts", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alerts: list, was: ALERTS || [] }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.status >= 500) return no(); if (!r.ok || !j.alerts) throw new Error(r.status === 401 ? "You're signed out, so that didn't save. Sign in again." : j.error || "That didn't save. Try again in a minute."); ALERTS = j.alerts; return ALERTS; }); }, no);
   }
   function alertText(a) {
     var p = a.stats.map(function (s) { return (s.rel ? "+" + s.min + " " : s.min + "+ ") + (STATN2[s.k] || s.k); });
@@ -6942,7 +7195,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       body.appendChild(el("p", "note", "One DM per listing, up to 20 a day. Only stats read with full confidence count. A listing may be gone by the time you get there."));
     });
   }
-  function alert0(box, msg) { var m = box.querySelector(".aerr") || box.insertBefore(el("p", "aerr"), box.firstChild); m.textContent = msg; }
+  function alert0(box, msg) { var m = box.querySelector(".aerr"); if (!m) { m = box.insertBefore(el("p", "aerr"), box.firstChild); m.setAttribute("role", "alert"); } m.textContent = msg; if (m.scrollIntoView) m.scrollIntoView({ block: "nearest" }); }
   function alertForm(item, list, done) {
     var f = el("div", "aform"), base = fullBase(item).s;
     var keys = BSTATS.filter(function (k) { return base[k]; }); ["ATT", "MATT"].forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
@@ -6965,13 +7218,25 @@ function holdNote(seen, post, bits, t, open, rec) {
     var mx = document.createElement("input"); mx.type = "text"; mx.placeholder = "Max price, like 2m"; mx.setAttribute("aria-label", "Max price");
     var r2 = el("div", "arow2"); r2.appendChild(cond); r2.appendChild(mx); f.appendChild(r2);
     var sv = el("button", "pbtn go", "Save alert"); sv.type = "button"; f.appendChild(sv);
+    // not saved yet: kept for a day in this tab, for this player only, so a reload doesn't lose it. The alert keeps its id,
+    // so pressed again after a lost answer, or after a reload, it's still this one alert
+    var DK = "fm-draft:" + (ME_ACCT && ME_ACCT.id || "") + ":alert:" + item, dr = null, forget = function () { try { sessionStorage.removeItem(DK); } catch (e) {} };
+    try { dr = JSON.parse(sessionStorage.getItem(DK) || "null"); } catch (e) {}
+    if (dr && (Date.now() - dr.at > 864e5 || list.some(function (z) { return z.id === dr.id; }))) { forget(); dr = null; }
+    var aid = dr ? dr.id : Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+    if (dr) {
+      (dr.rows || []).forEach(function (v, i) { if (i && i < 3) statRow(); var r = rows.children[i], q = r && r.querySelectorAll("select"); if (!r) return; q[0].value = v[0]; q[0].dispatchEvent(new Event("change")); q[1].value = v[1]; r.querySelector("input").value = v[2]; });
+      more.hidden = rows.children.length >= 3; cond.value = dr.cond; mx.value = dr.max;
+    }
+    var keep = function () { try { sessionStorage.setItem(DK, JSON.stringify({ at: Date.now(), id: aid, cond: cond.value, max: mx.value, rows: Array.prototype.map.call(rows.children, function (r) { var q = r.querySelectorAll("select"); return [q[0].value, q[1].value, r.querySelector("input").value]; }) })); } catch (e) {} };
+    f.addEventListener("input", keep); f.addEventListener("change", keep);
     sv.addEventListener("click", function () {
       if (list.length >= ALERT_MAX) { alert0(f, "That's " + ALERT_MAX + " alerts. Delete one first."); return; }
       var stats = Array.prototype.map.call(rows.children, function (r) { var s = r.querySelectorAll("select"), v = r.querySelector("input"); return { k: s[0].value, rel: s[1].value === "rel", min: Math.round(+v.value || 0) }; });
       var mp = mx.value.trim() ? parseMesos(mx.value) : 0; if (isNaN(mp)) { alert0(f, "Max price: a number like 500k or 2m."); return; }
-      var a = { item: item, stats: stats, clean: cond.value === "clean", used: cond.value && cond.value !== "clean" ? +cond.value : null, max: mp, on: true };
-      sv.disabled = true;
-      alertsSave(list.concat([a])).then(done, function (e) { sv.disabled = false; alert0(f, e.message); });
+      var a = { id: aid, item: item, stats: stats, clean: cond.value === "clean", used: cond.value && cond.value !== "clean" ? +cond.value : null, max: mp, on: true };
+      sv.disabled = true; keep();
+      alertsSave(list.concat([a])).then(function (l) { forget(); done(l); }, function (e) { sv.disabled = false; alert0(f, e.message); });
     });
     return f;
   }
@@ -7037,9 +7302,12 @@ function holdNote(seen, post, bits, t, open, rec) {
   $("pf-csv").addEventListener("click", function () {
     var lg = ledger(), byTr = {}; lg.closed.forEach(function (c) { byTr[c.tr.id] = c; });
     var rows = [["date", "item", "side", "qty", "price each", "profit"]].concat(TRADES.slice().sort(function (a, b) { return a.t - b.t; }).map(function (t) { var c = byTr[t.id]; return [new Date(t.t).toISOString(), t.i, t.side, t.q, t.p, c && c.matched ? Math.round(c.pl) : ""]; }));
-    var csv = rows.map(function (r) { return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n");
-    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "club-fm-trades.csv"; document.body.appendChild(a); a.click(); a.remove();
+    csvFile("club-fm-trades.csv", rows);
   });
+  function csvFile(name, rows) {
+    var csv = rows.map(function (r) { return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n");
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  }
   $("watch-th").value = loadLS("fm-watch-th", 15);
   $("watch-th").addEventListener("change", function () { saveLS("fm-watch-th", +this.value || 15); render(); });
   $("walert").addEventListener("click", function () { $("walert-new").hidden = true; clearInterval(titleTimer); document.title = baseTitle; state.tab = "pos"; render(); $("pos-view").scrollIntoView({ behavior: "smooth", block: "start" }); });
@@ -7054,7 +7322,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     GAME.forEach(function (g) { HIDE[gameKey(g)] = Math.max(g.t || 0, now); }); saveLS("fm-sell-hide", HIDE);
     SELL.length = 0; saveSell(); renderSell();
   });
-  $("sell-src").addEventListener("change", function () { try { syncTouch("fm-sell-src"); localStorage.setItem("fm-sell-src", this.value); } catch (e) {} loadGame().then(render); });
+  $("sell-src").addEventListener("change", function () { try { localStorage.setItem("fm-sell-src", this.value); syncTouch("fm-sell-src"); } catch (e) {} loadGame().then(render); });
   $("alert").addEventListener("click", function (e) {
     $("alert-new").hidden = true; clearInterval(titleTimer); document.title = baseTitle;
     // the row clicked, or the best deal when the headline was clicked
@@ -7282,7 +7550,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var pick = el("label", "rk-pick"); pick.appendChild(document.createTextNode(me ? "Not you?" : "Which one is you? Pick your name to track your climb:"));
     var sel = el("select"); sel.appendChild(new Option("Choose…", ""));
     all.forEach(function (w) { var o = new Option(w.name + (w.stream ? " (stream)" : ""), w.name); if (w.name === RK_ME) o.selected = true; sel.appendChild(o); });
-    sel.addEventListener("change", function () { RK_ME = sel.value; try { syncTouch("fm-me"); localStorage.setItem("fm-me", RK_ME); } catch (e) {} seenTiers(true); renderRanks(); });
+    sel.addEventListener("change", function () { RK_ME = sel.value; try { localStorage.setItem("fm-me", RK_ME); syncTouch("fm-me"); } catch (e) {} seenTiers(true); renderRanks(); });
     pick.appendChild(sel); mb.appendChild(pick);
     var pod = $("rk-pod"); pod.textContent = "";
     [1, 0, 2].forEach(function (k) {
@@ -7366,7 +7634,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   $("m-minprof").value = fmt(MINPROF);
   // an unreadable amount keeps the old setting and says so (it used to drop silently to 50,000)
   $("m-minprof").addEventListener("change", function () { var v = this.value.trim() ? parseMesos(this.value) : 0; if (!(v >= 0)) { this.classList.add("bad"); this.setAttribute("aria-invalid", "true"); this.title = "Couldn't read that as a price. The setting is still " + fmt(MINPROF) + "."; return; } this.classList.remove("bad"); this.removeAttribute("aria-invalid"); this.title = ""; MINPROF = v; saveLS("fm-min-profit", v); this.value = fmt(v); seenDeals = null; renderAlert(); });
-  $("sound").addEventListener("change", function () { if (this.checked) beep(); try { syncTouch("fm-sound"); localStorage.setItem("fm-sound", this.checked ? "1" : ""); } catch (e) {} });
+  $("sound").addEventListener("change", function () { if (this.checked) beep(); try { localStorage.setItem("fm-sound", this.checked ? "1" : ""); syncTouch("fm-sound"); } catch (e) {} });
   try { $("sound").checked = localStorage.getItem("fm-sound") === "1"; } catch (e) {}
   $("scrim").addEventListener("click", function () { closeCard(); });
   // searching again from an open item: start fresh instead of editing the last search
@@ -7663,11 +7931,17 @@ function holdNote(seen, post, bits, t, open, rec) {
   (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) state.sel = decodeURIComponent(m[1]); })();
   // "See X on the price board" links (#item=Name): once prices load, open that item's card and scroll to it
   var first = true;
+  var HASHT = 0;
   function itemHash() {
     var m = /item=([^&]+)/.exec(location.hash); if (!m) { first = false; return; }
     var name = ""; try { name = decodeURIComponent(m[1]); } catch (e) { return; }
-    var tries = 0, t = setInterval(function () {
+    // only the newest address opens: an item left within a quarter second used to come back over the one opened after
+    // it, and could put its own address back, so the newer item never opened (Dec 22 2026)
+    clearInterval(HASHT);
+    var tries = 0, t = HASHT = setInterval(function () {
       if (++tries > 120) return clearInterval(t);
+      var now = /item=([^&]+)/.exec(location.hash), nn = ""; try { nn = now ? decodeURIComponent(now[1]) : ""; } catch (e) {}
+      if (nn !== name) { first = false; return clearInterval(t); }
       if (!D || !D.list || !D.list.length) return;
       clearInterval(t);
       var hit = null;
@@ -8055,7 +8329,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "c2407d74", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "acd55791", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {
@@ -8131,7 +8405,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // Switching worlds swaps boards in the page, no reload: each world's finished board is fetched in a helper worker
   // and kept, the other one quietly after the first is up, so a tap is a redraw (speed plan, Nov 28 2026). A page on the
   // raw listings, or a world whose board can't be fetched, reloads the old way.
-  var WBOARD = {}, WSWITCH = 0;
+  var WBOARD = {}, WSWITCH = 0, PICKED = "", NOTESHUT = "";   // the world picked, and the note closed, also where the browser keeps nothing
   function worldUi() {
     var sw = $("worldsw");
     if (sw) [].forEach.call(sw.querySelectorAll("button[data-world]"), function (b) {
@@ -8140,15 +8414,15 @@ function holdNote(seen, post, bits, t, open, rec) {
       b.setAttribute("aria-label", on ? w + " prices, showing now" : "Show " + w + " prices");
     });
     document.body.classList.toggle("altworld", ALTW);
-    // a link (or a ?w= address) shows its world for this visit only: the saved world stays, and the note offers one tap back
-    var wn = $("worldnote"), sv = savedWorld(), visit = WORLD !== sv;
+    // a link (or a ?w= address) shows its world for this visit only: the saved world stays, and the note offers one tap
+    // back. A world the player picked needs no note, the Server switch shows it (owner, Dec 22 2026). × closes the note
+    // for this visit
+    var wn = $("worldnote"), sv = PICKED || savedWorld(), shut = ""; try { shut = sessionStorage.getItem("fm-note-shut") || ""; } catch (e) {}
     if (wn) {
-      var b = wn.querySelector("b"), sp = wn.querySelector("span"), bk = $("worldback");
-      if (!wn.getAttribute("data-t0") && sp) wn.setAttribute("data-t0", sp.textContent);
-      if (b) b.textContent = visit ? "Showing " + WORLD : WORLD + " prices";
-      if (sp) sp.textContent = visit ? "From the link you opened. Your board stays on " + sv + "." : wn.getAttribute("data-t0") || "";
-      if (bk) { bk.textContent = "Back to " + (visit ? sv : "Windia"); bk.setAttribute("data-to", visit ? sv : "Windia"); }
-      wn.hidden = !(ALTW || visit);
+      wn.querySelector("b").textContent = "Showing " + WORLD;
+      wn.querySelector("span").textContent = "From the link you opened. Your board stays on " + sv + ".";
+      var bk = $("worldback"); bk.textContent = "Back to " + sv; bk.setAttribute("data-to", sv);
+      wn.hidden = WORLD === sv || shut === WORLD || NOTESHUT === WORLD;
     }
   }
   function savedWorld() { try { var w = localStorage.getItem("fm-world"); w = w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "Windia"; return WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; } }
@@ -8184,6 +8458,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     });
     WBOARD["p" + w] = pr; return pr;
   }
+  function thinLine() { var c = navigator.connection; return !!(c && (c.saveData || /^(slow-2g|2g|3g)$/.test(c.effectiveType || ""))); }   // only some browsers say
   function switchWorld(w, visit) {
     if (w === WORLD) return;
     if (!SNAP_OK || hasRaw() || !D || !D.snap || ENGINE) { if (visit) { location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; return; } worldGo(w); return; }
@@ -8192,6 +8467,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (seq !== WSWITCH) return;
       if (!d) { if (visit) location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; else worldGo(w); return; }
       WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; MKT.L = null; MKT.at = 0;   // the player market is per world too
+      if (!visit) PICKED = w;
       try { if (!visit) localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (visit || w !== "Windia" ? "?w=" + w.toLowerCase() : "") + location.hash); } catch (e) {}
       FRESH_KEYS = {}; FRESH_T = 0; DIRTY = false; SIDX = null; lastBuild = Date.now(); worldUi(); render(); ev("#world:" + w);
       if (cardOpen() && state.sel) renderItem();
@@ -8209,6 +8485,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     });
     worldUi();
     if ($("worldback")) $("worldback").addEventListener("click", function () { switchWorld(this.getAttribute("data-to") || "Windia"); });
+    if ($("worldnotex")) $("worldnotex").addEventListener("click", function () { NOTESHUT = WORLD; try { sessionStorage.setItem("fm-note-shut", WORLD); } catch (e) {} worldUi(); var on = document.querySelector('#worldsw [aria-pressed="true"]'); if (on) on.focus({ preventScroll: true }); });
   })();
   mark("start"); render(); try { if (MAINT) renderMaint(); } catch (e) {} mark("render0"); rotateFinder(); remotePreview(); window.FM_T0 = T0;
   // the server's finished board first; the raw listings follow when the page is idle (straight away for deal holders)
@@ -8331,6 +8608,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   document.addEventListener("visibilitychange", function () { if (!document.hidden) freshPoll(); });
   (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
   SNAP_DONE = SNAP_P.then(function (j) { return snapDecodeAsync(j); }).then(function (d) {
+    SNAP_P = Promise.resolve(null);   // let go of the download: it kept the first board for the whole visit, beside each newer one
     if (D && D.engine) return;   // the club engine's board already landed
     if (CARD && !d) { cardSay({ failed: 1 }); return; }   // a card never builds the whole board itself
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
@@ -8352,7 +8630,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       }
       cardSay({ ready: 1, at: d.snapAt || 0 }); return;
     }
-    if (!(LITE && other === "Windia")) setTimeout(function () { var go = function () { if (!hasRaw()) worldBoard(other); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go(); }, 3000);
+    // Nor does anyone on data saver or a 2G or 3G line: they may never look at it, and it comes ahead of the pictures they do
+    if (!(LITE && other === "Windia") && !thinLine()) setTimeout(function () { var go = function () { if (!hasRaw()) worldBoard(other); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go(); }, 3000);
   });
   dbReady.then(function () { poll(); setInterval(poll, 60000); }); setInterval(renderMaint, 60000);
 })();
