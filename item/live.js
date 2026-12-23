@@ -53,10 +53,8 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
   }).catch(function () {});
   function stamp(t) { return new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
 
-  // Another world (Dec 22 2026, SA-57). The page is built from Windia's numbers, and only some of them used to be
-  // swapped: with an unsure Zenith price the range was Zenith's beside Windia's "Sells for", "List at" and "Good buy
-  // under", and with no Zenith price every number was Windia's. Now every number that belongs to Windia comes off
-  // first, before anything is fetched, and only this world's own numbers go in. What can't be had is said, never
+  // Another world (Dec 22 2026). The page is built from Windia's numbers. Every number that belongs to
+  // Windia comes off first, before anything is fetched, and only this world's own numbers go in. What can't be had is said, never
   // filled in from Windia. What an NPC pays, drops, quests, crafting and base stats are the same in every world.
   // Runs before assets/pagetabs.js, so a phone gets no tab for a part that was taken off.
   function otherWorld() {

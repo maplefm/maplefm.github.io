@@ -36,7 +36,7 @@
     }
   }
   // "fitting": in Safari the tap area over a row is not part of a name's width, and measuring with it takes many seconds on
-  // a long list (item/world.css, SA-76). Off before the first measuring, back on at the end whatever happens
+  // a long list (item/world.css). Off before the first measuring, back on at the end whatever happens
   function fitAll(tables) {
     tables.forEach(function (t) { t.classList.add("fitting"); });
     try { fitThem(tables); } finally { tables.forEach(function (t) { t.classList.remove("fitting"); }); }
