@@ -89,6 +89,15 @@ srv.listen(PORT, async () => {
       ok("help: plain questions and a typo find their answer", !miss.length, miss.join("; "));
       await p.fill("#hq", "where to scan"); await p.press("#hq", "Enter"); await p.waitForTimeout(500);
       ok("help: Enter opens the row whose title matches", /contribute\.html#where$/.test(p.url()), p.url());
+      for (const [qq, want] of [["how do i scan", /guides\/scan-and-earn\/$/], ["is scanning safe", /contribute\.html#safety$/], ["mega deals", /contribute\.html#ladder$/]]) {
+        await p.goto(U("/help/?q=" + encodeURIComponent(qq))); await p.waitForTimeout(200);
+        const m = await p.evaluate(() => { const vis = [...document.querySelectorAll(".hg:not([hidden]) li:not([hidden])")].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top || a.getBoundingClientRect().left - b.getBoundingClientRect().left); const e = document.querySelector("li.enter"); return { first: vis[0] === e, marked: document.querySelectorAll("li.enter").length, mark: e ? getComputedStyle(e.querySelector("b"), "::after").content : "" }; });
+        ok(`help: "${qq}": the row Enter opens is shown first and marked`, m.first && m.marked === 1 && /Enter/.test(m.mark), JSON.stringify(m));
+        await p.press("#hq", "Enter"); await p.waitForTimeout(500);
+        ok(`help: "${qq}" + Enter opens the right page`, want.test(p.url()), p.url());
+      }
+      await p.goto(U("/help/")); await p.waitForTimeout(200);
+      ok("help: no row is marked before typing", await p.evaluate(() => !document.querySelector("li.enter")));
       await p.goto(U("/help/")); await p.waitForTimeout(200);
       await p.fill("#hq", ""); const before = p.url(); await p.press("#hq", "Enter"); await p.waitForTimeout(300);
       ok("help: Enter in the empty box goes nowhere", p.url() === before, p.url());
@@ -122,8 +131,10 @@ srv.listen(PORT, async () => {
     ok(`${tag} earn: usually missed keeps the ~ average`, e1.hr.length >= 2 && /^FM3 ch 7 · ~9 shops/.test(e1.hr[0]) && e1.hr.length <= (dn === "phone" ? 6 : 12), e1.hr.slice(0, 2).join(" | "));
     ok(`${tag} earn: gaps by hour has 24 bars, one marked now`, e1.bars === 24 && e1.now === 1);
     ok(`${tag} earn: no sideways scroll`, e1.over <= 0, e1.over + "px");
-    ok(`${tag} earn: the map is ${dn === "phone" ? "closed on a phone" : "open on a computer"}`, e1.mapOpen === (dn !== "phone"));
-    if (dn === "phone") { const sum = await p.locator("#wh-mapbox > summary").boundingBox(); ok(`${tag} earn: the map's row is easy to tap`, sum && sum.height >= 44, sum && sum.height + "px"); await p.locator("#wh-mapbox > summary").tap(); await p.waitForTimeout(300); }
+    ok(`${tag} earn: the map stays closed until asked for`, e1.mapOpen === false);
+    const sum = await p.locator("#wh-mapbox > summary").boundingBox(); ok(`${tag} earn: the map's row is easy to tap`, sum && sum.height >= 44, sum && sum.height + "px");
+    if (dn === "phone") await p.locator("#wh-mapbox > summary").tap(); else await p.locator("#wh-mapbox > summary").click();
+    await p.waitForTimeout(300);
     const e2 = await p.evaluate(() => ({ cells: document.querySelectorAll("#wh-grid .c").length, warm: document.querySelectorAll("#wh-grid .c:not(.c0)").length, sub: document.getElementById("wh-mapsub").textContent,
       over: document.documentElement.scrollWidth - innerWidth, grid: document.getElementById("wh-grid").getBoundingClientRect().width, wrap: document.querySelector("#where .covwrap").getBoundingClientRect().width }));
     ok(`${tag} earn: the map draws 800 spots and says how many were read`, e2.cells === 800 && e2.warm === 759 && /Windia: 759 of 800/.test(e2.sub), e2.sub);

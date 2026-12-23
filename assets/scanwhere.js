@@ -152,7 +152,7 @@
     if (!j || !j.last || j.world !== "Windia") throw 0;
     var last = {}; Object.keys(j.last).forEach(function (k) { last[k] = j.last[k] * 1000; });
     SMALL = "ok"; useLast(last, "");
-    if (window.matchMedia && window.matchMedia("(min-width: 900px)").matches) mapBox.open = true;   // small file: open on computers
+    // the map stays closed until asked for, on every screen (K4); links to #where-map open it
   }).catch(function () { SMALL = "none"; if (mapBox.open) fromBoard(); else offerBoard(""); });
 
   // a link to a fold on Earn (#pay, #safety, #update, #wall, #where-map) opens it, so a help search lands on the answer

@@ -1,5 +1,6 @@
 // Help search: filters the rows on this page as you type. No network call.
-// Small words ("is", "my") are ignored, and one wrong letter in a longer word still matches ("twich").
+// Small words ("is", "my") are ignored for finding rows, and one wrong letter in a longer word still matches ("twich").
+// Rows whose title holds the words come first, their group moves to the top, and the row Enter opens is marked.
 // ?q=word opens the page already searched, and the address follows the box without adding Back steps.
 (function () {
   var q = document.getElementById("hq"), none = document.getElementById("none"), nq = document.getElementById("nq");
@@ -21,22 +22,40 @@
     if (k.indexOf(w) >= 0) return true;
     return w.length >= 4 && ts.some(function (t) { return t.length >= 4 && near(w, t); });
   }
+  // title score: a typed word that is a whole word of the title counts 3 (a small word 1);
+  // a longer word that starts a title word ("scan" in "scanning") counts 2. Small words never match a start.
+  var titles = rows.map(function (li) { return norm(li.querySelector("b").textContent).split(" "); });
+  function tscore(i, all) {
+    return all.reduce(function (n, w) {
+      var t = titles[i], small = SMALL.test(w);
+      if (t.indexOf(w) >= 0) return n + (small ? 1 : 3);
+      if (!small && w.length >= 3 && t.some(function (x) { return x.indexOf(w) === 0; })) return n + 2;
+      return n;
+    }, 0);
+  }
   function words() {
     var all = norm(q.value).split(" ").filter(Boolean), big = all.filter(function (w) { return !SMALL.test(w); });
     return big.length ? big : all;
   }
   function run(push) {
-    var ws = words(), all = norm(q.value).split(" ").filter(Boolean), shown = 0;
-    BEST = null; var bestScore = -1;
+    var ws = words(), all = norm(q.value).split(" ").filter(Boolean), shown = 0, score = [];
     rows.forEach(function (li, i) {
       var deep = li.hasAttribute("data-deep"), k = li.getAttribute("data-k");
       var ok = ws.length ? ws.every(function (w) { return hit(w, toks[i], k); }) : !deep;
       li.hidden = !ok; if (ok) shown++;
-      // rows whose title holds the words go first in their group, and the best one is what Enter opens
-      var title = " " + norm(li.querySelector("b").textContent) + " ", sc = ok && ws.length ? all.filter(function (w) { return title.indexOf(" " + w) >= 0; }).length : 0;
-      li.style.order = sc ? -sc : ""; if (ok && sc > bestScore) { bestScore = sc; BEST = li; }
+      li.classList.remove("enter");
+      li.style.order = ""; score[i] = ok && ws.length ? tscore(i, all) : -1;
     });
-    [].forEach.call(document.querySelectorAll(".hg"), function (g) { g.hidden = !g.querySelector("li:not([hidden])"); });
+    // best row: highest title score, ties to the first in page order; its group moves to the top
+    var bi = -1;
+    rows.forEach(function (li, i) { if (!li.hidden && (bi < 0 || score[i] > score[bi])) bi = i; });
+    BEST = ws.length && bi >= 0 ? rows[bi] : null;
+    rows.forEach(function (li, i) { if (!li.hidden && score[i] > 0) li.style.order = String(-score[i] - (li === BEST ? 100 : 0)); });
+    [].forEach.call(document.querySelectorAll(".hg"), function (g) {
+      g.hidden = !g.querySelector("li:not([hidden])");
+      g.style.order = BEST && g.contains(BEST) ? "-1" : "";
+    });
+    if (BEST) BEST.classList.add("enter");
     none.hidden = !(ws.length && !shown); nq.textContent = q.value.trim();
     if (push) {
       var u = new URL(location.href);
