@@ -7663,11 +7663,17 @@ function holdNote(seen, post, bits, t, open, rec) {
   (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) state.sel = decodeURIComponent(m[1]); })();
   // "See X on the price board" links (#item=Name): once prices load, open that item's card and scroll to it
   var first = true;
+  var HASHT = 0;
   function itemHash() {
     var m = /item=([^&]+)/.exec(location.hash); if (!m) { first = false; return; }
     var name = ""; try { name = decodeURIComponent(m[1]); } catch (e) { return; }
-    var tries = 0, t = setInterval(function () {
+    // only the newest address opens: an item left within a quarter second used to come back over the one opened after
+    // it, and could put its own address back, so the newer item never opened (Dec 22 2026)
+    clearInterval(HASHT);
+    var tries = 0, t = HASHT = setInterval(function () {
       if (++tries > 120) return clearInterval(t);
+      var now = /item=([^&]+)/.exec(location.hash), nn = ""; try { nn = now ? decodeURIComponent(now[1]) : ""; } catch (e) {}
+      if (nn !== name) { first = false; return clearInterval(t); }
       if (!D || !D.list || !D.list.length) return;
       clearInterval(t);
       var hit = null;

@@ -79,6 +79,11 @@ const card = async (p, n) => { await p.evaluate((n) => { location.hash = "#item=
   // could be shown to be a misread and 8 looked real, so it says what is done and tells the visitor to check.
   ok("1. the note does not call the listing a misread it cannot prove; it says it may be real and to check in the shop", !/almost always/.test(fl.note || "") && /may be real or a misread: check the price in the shop/.test(fl.note || ""), fl.note);
   ok("1. the row marked cheapest in the list is the one the headline shows", /FxA/.test(fl.marked) && !/FxMisread/.test(fl.marked), fl.marked.replace(/\s+/g, " "));
+  // 6. from one item straight to another: the first one used to come back a quarter second later, and now and then the
+  // second never opened (this test timed out on it, Dec 22 2026)
+  const back = await q.evaluate(([a, b]) => new Promise((done) => { const seen = []; const see = () => { const n = document.querySelector("#ip").dataset.item; if (seen[seen.length - 1] !== n) seen.push(n); };
+    location.hash = "#item=" + encodeURIComponent(a); setTimeout(() => { seen.length = 0; location.hash = "#item=" + encodeURIComponent(b); see(); const t = setInterval(see, 10); setTimeout(() => { clearInterval(t); done(seen.concat(decodeURIComponent(location.hash))); }, 1200); }, 60); }), [TWO, LATE]);
+  ok("6. from one item straight to another: the first doesn't come back, the second stays open", back[back.length - 2] === LATE && back.slice(back.indexOf(LATE)).indexOf(TWO) < 0 && back[back.length - 1] === "#item=" + LATE, back.join(" > "));
   const held = await card(q, HELD);
   ok("5. the fresh deal is not in the public board at all", !held.buy.some((x) => /^FxDeal/.test(x)) && held.buy.length === 3, held.buy.join(", "));
   ok("5. the board's row shows the next listing, not nothing", held.bestS === "FxS1" && held.bestU === 500000, held.bestS + " " + held.bestU);
