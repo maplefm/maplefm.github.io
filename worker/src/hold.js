@@ -243,11 +243,12 @@ export function holdDeals(docs, table, rec, nowMs, more) {
 }
 // Stream reads don't say their world and come with Windia's scans. Windia's rule has been applied to doc already; this is
 // Zenith's, for every row of a channel that isn't known as Windia's, and for one that Zenith knows as a listing of its own.
-// windia: the channels placed in Windia (the archive's stream-worlds.json), null when nobody can say. In place
+// windia: the channels placed in Windia (the archive's stream-worlds.json), null when nobody can say. Without Zenith's
+// prices (table null) nobody can say what Zenith knows either: every row is asked. In place
 export function holdStreams(doc, windia, table, rec, nowMs, more) {
   if (!doc || !Array.isArray(doc.rows)) return doc;
   const known = (r) => looksOf(more, r) || nameKeys(r.i).some((n) => { const k = holdKey(r.s, n, r.p); return (table && table.held[k]) || (rec && rec.posts[k]); });
-  const all = windia && windia.has(doc.by) ? doc.rows.filter((r) => r && known(r)) : doc.rows, asked = new Set(all);
+  const all = table && windia && windia.has(doc.by) ? doc.rows.filter((r) => r && known(r)) : doc.rows, asked = new Set(all);
   const left = new Set(holdDeals([Object.assign({}, doc, { rows: all })], table, rec, nowMs, more)[0].rows);
   doc.rows = doc.rows.filter((r) => !asked.has(r) || left.has(r));
   return doc;

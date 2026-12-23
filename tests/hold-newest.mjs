@@ -199,6 +199,11 @@ for (const w of ["Windia", "Zenith"]) {
   is("a Windia stream's listing that is a deal only by Zenith's prices: there at once", "S31", 0); is("an ordinary Zenith listing: there at once", "S34", 0);
   is("a Windia stream shows a listing that Zenith's scanners know as a deal: 15 minutes", "S33", 15); is("and one that Zenith's members were sent at minute 10: until minute 20", "S35", 20);
   is("a Windia deal in a Windia stream: 15 minutes, as before", "S36", 15);
+  const bare = {}; restart(true); db.exec("DELETE FROM fast"); commits = [];      // Zenith's prices can't be read
+  for (let m = 0; m <= 26; m++) { clock = t0 + m * 60e3 + 5e3; const f = files(); delete f["summary-zenith"]; commits.push({ sha: SHA("nz" + m), t: clock, files: f }); clock += 10e3;
+    const v = new Set(names(await page("/data/live"))); for (const n of [31, 35]) (bare["S" + n] = bare["S" + n] || []).push(v.has("S" + n) ? 1 : 0); }
+  const b = bare.S35.join(""); ok("without Zenith's prices: what its members were sent at minute 10 is not out before minute 20, nor hidden past 25", b.indexOf("1") >= 20 && b.indexOf("1") <= 25 && !/10/.test(b), b);
+  ok("and a Windia stream's other listings wait 25 minutes at most", bare.S31.indexOf(1) <= 25 && !/10/.test(bare.S31.join("")), bare.S31.join(""));
   restart(true); clock = t0 + 60e3; commits = [{ sha: SHA("old list"), t: t0, files: files(true) }]; ok("a list of channels from yesterday counts for nothing", !names(await page("/data/live")).includes("S31")); }
 // a listing's own link and a Sold mark ask the same rule
 { const now = nowS(), t = H.holdSure(H.holdTable({ at: clock - 600e3, rows: [{ item: "Steel Plate", typ: 100 }] }), null, clock - 60e3, clock), rec = H.holdPosts([{ asof: now }], now), row = (ago) => ({ s: "S", i: "Steel Plate", p: 99, q: 1, t: now - ago });
@@ -227,6 +232,7 @@ if (process.env.FAULTS) for (const [n, file, old, now, only, want] of [
   ["old prices: stats read later don't count", "hold.js", "&& !(table && h && h.start * 1000 >= from + MAX_S * 1000)) return false;", ") return false;", "nothing else", "hide it again"],
   ["stream reads judged by Windia's prices only", "index.js", "/^streams/.test(FILES[i])", "false", "nothing else", "a Zenith deal a stream shows"],
   ["a Windia stream's rows never asked of Zenith", "hold.js", "doc.rows.filter((r) => r && known(r))", "[]", "nothing else", "scanners know as a deal"],
+  ["without Zenith's prices a Windia stream is not asked of Zenith", "hold.js", "const all = table && windia", "const all = windia", "nothing else", "without Zenith's prices"],
   ["the stats of an earlier look are forgotten", "fast.js", "THEN ${had}\n", "THEN '[]'\n", "nothing else", "every other time"],
   ["the raw download judges each document by itself", "index.js", "if (hp) hp.looks =", "if (hp) hp.none =", "nothing else", "nor does the raw"],
   ["the clock starts again once prices were made", "hold.js", "if (table && since) t =", "if (table && since > table.at - 600e3) t =", "nothing else", "never saw"],
