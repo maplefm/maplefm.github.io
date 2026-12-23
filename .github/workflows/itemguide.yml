@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [tools/itemguide.py, tools/drops_reported.json, tools/drops_sourced.json, tools/quests_extra.json, tools/quests_seen.json, tools/streamquests.py, tools/quest_town_fix.json, tools/questseen.py, .github/workflows/itemguide.yml]
+    paths: [tools/itemguide.py, tools/drops_reported.json, tools/drops_sourced.json, tools/quests_extra.json, tools/quests_seen.json, tools/streamquests.py, tools/quest_town_fix.json, tools/questseen.py, tools/questgame.py, .github/workflows/itemguide.yml]
   schedule:
     - cron: "41 9 * * *"
 concurrency: itemguide
@@ -33,6 +33,9 @@ jobs:
           # (tools/guidestatus.py), so a wiki outage is on record and a green run can't hide a frozen guide
           if python3 tools/itemguide.py /tmp/itemguide.json /tmp/live/data/itemdb.json 2>/tmp/ig.err; then built=full; else built=fallback; cp /tmp/live/data/itemguide.json /tmp/itemguide.json; fi
           cat /tmp/ig.err >&2 || true
+          # while the wiki is down and the last good guide is kept, quests a game update added come in from the game
+          # files alone, marked as such, until the full build has them (tools/questgame.py); never fails the run
+          if [ "$built" = fallback ]; then python3 tools/questgame.py /tmp/itemguide.json /tmp/live/data/itemdb.json || echo 'game-file quests not added'; fi
           # reward reports players sent on the site that passed the trust rules; the last good copy is kept on the
           # live branch so one failed fetch never takes a confirmed fact back off the site
           if curl -sf --max-time 30 https://api.maplefm.gg/public/quest-reports -o /tmp/qreports.json && python3 -c "import json;json.load(open('/tmp/qreports.json'))['quests']"; then cp /tmp/qreports.json /tmp/live/data/quest-reports.json; else cp /tmp/live/data/quest-reports.json /tmp/qreports.json 2>/dev/null || echo '{"quests":{}}' > /tmp/qreports.json; fi

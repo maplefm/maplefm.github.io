@@ -703,6 +703,7 @@ def build(world, guide, summary, notes, out):
         elif q.get("from") or q.get("to"): extra.append("Event quest" + (f", opens {E(q['from'][:10])}" if q.get("from") else "") + (f", ends {E(q['to'][:10])}" if q.get("to") else "") + ".")
         if q.get("start"): extra.append("You're given " + ", ".join(ilink(i, c) for i, c in q["start"]) + " when you start.")
         if q.get("src") == "client": extra.append("New quest: the wiki doesn't list it yet. From the game client's quest list, with the details matched on two community quest lists.")
+        if q.get("src") == "game": extra.append("New quest: the wiki doesn't list it yet. These details come from the game files only and aren't confirmed yet.")
         if q.get("unconfirmed"): extra.append(E(disagree_txt(q)))
         if extra: hd += '<div class="tip">' + "<br>".join(extra) + "</div>"
         hd += '<div class="grid">' + "".join(f"<div><span>{k}</span><b>{v}</b></div>" for k, v in [
@@ -718,6 +719,9 @@ def build(world, guide, summary, notes, out):
         if q.get("pre"):
             pre = [QBYID[i] for i in q["pre"] if i in QBYID]
             if pre: hd += '<p class="pre"><b>Finish first:</b> ' + ", ".join(f"{qlink(x)}{(' <small>Lv ' + str(x['lv']) + '+</small>') if x['lv'] else ''}" for x in pre) + "</p>"
+        # quests that open only while another is in progress (from the game files: the Helping quests of Sacrifice to King Clang)
+        dur = [QBYID[i] for i in q.get("during") or [] if i in QBYID]
+        if dur: hd += '<p class="pre"><b>Opens while you do:</b> ' + ", ".join(qlink(x) for x in dur) + "</p>"
         # the quest window's to-do list, with the map for each step when we know it
         steps = q.get("steps") or []
         qw = QWHERE.get(str(q["id"])) or {}
@@ -757,6 +761,11 @@ def build(world, guide, summary, notes, out):
                   + "".join(f"<li>{ilink(x[0], x[1])} <small>· {E(x[2])}</small> {fp(x[0], x[1]) if x[0] in PRICE else ''}</li>" for x in q.get("get2") or [])
                   + "".join(f"<li>Skill: {E(n)}</li>" for n in q.get("skill") or [])
                   + ("<li>" + fmt(q["exp"]) + " EXP</li>" if q.get("exp") else "") + ("<li>" + mzf(q["meso"]) + "</li>" if q.get("meso") else "") + "</ul>")
+        # a quest from the game files alone (tools/questgame.py): rewards the files give only in words are shown as
+        # the game's words; none at all is said, so a missing list never reads as "no reward" by accident
+        if q.get("src") == "game" and not rw:
+            rw = ("<h2>Rewards</h2><p>As the game describes them: " + E("; ".join(q["rewtxt"])) + ".</p>") if q.get("rewtxt") else \
+                 "<h2>Rewards</h2><p>The game files list no rewards for this quest. An event can still hand some out in game.</p>"
         rv = sum(PRICE[i] * c for i, c in q.get("get") or [] if i in PRICE)
         if rv: rw += f'<p data-fmtot="{E(json.dumps(q.get("get") or []))}">The item rewards sell for <b>{"about" if all(i in PRICE for i, _ in q.get("get") or []) else "at least"} <span class="mz">{meso(rv)}</span></b> on the Free Market.</p>'
         # rewards with prices on a page with nothing to bring: the same freshness note the Bring list carries
@@ -771,7 +780,7 @@ def build(world, guide, summary, notes, out):
         stt = (f"<h2>Talk to {E(q['g'])}</h2>" + st) if st else ""
         if rw and not rw.startswith("<h2>"): rw = "<h2>What's next</h2>" + rw
         b = sec(hd, "head band", "") + lay("quest", [sec(stt, "", "Start"), sec(hu, "", "Hunt"), sec(br_, "", "Bring"), sec(rw, "", "Rewards")], tabs=True) + nb
-        b += f'<p class="note">Updated {built}.</p>' + BOARD_CTA
+        b += f'<p class="note">Updated {max(built, q.get("upd") or "")}.</p>' + BOARD_CTA
         crumbs = [("All quests", "/quests/"), (q["n"], f"/quest/{s}/")]
         # a quest that is only talking (nothing to bring, hunt or win) stays out of search unless people found it there
         thin = not (q.get("need") or q.get("kill") or q.get("get") or q.get("get2")) and s not in QKEEP
@@ -898,7 +907,9 @@ def build(world, guide, summary, notes, out):
 
     areas = {}
     for q in QS: areas.setdefault(q.get("a") or "Other", []).append(q)
-    b = f"<h1>MapleStory Classic quests</h1><p class=\"sub\">{len(QS)} quests with what to bring, what to hunt and the rewards · updated {built}</p>"
+    # quests read from the game files carry the day they were read (upd): a list holding them is as new as they are
+    def qupd(qs): return max([built] + [q.get("upd") or "" for q in qs])
+    b = f"<h1>MapleStory Classic quests</h1><p class=\"sub\">{len(QS)} quests with what to bring, what to hunt and the rewards · updated {qupd(QS)}</p>"
     b += '<p><a href="/quests.html">The Quest Log</a> shows what is open at your level and tracks what you have done.</p>'
     # tiles with a level filter and a finder (the owner OK'd the mockup Dec 1 2026); every quest stays a plain link for search
     def qtile(q):
@@ -931,8 +942,8 @@ def build(world, guide, summary, notes, out):
         if not band: continue
         lab = f"level {lo} to {hi}" if hi < 200 else f"level {lo} and up"
         rows = "".join(f'<tr><td>{qlink(q)}<br><small>Lv {q["lv"]} · {E(q["g"])}{(" · " + E(q.get("town"))) if q.get("town") else ""}</small></td><td class="n">{fmt(q.get("exp"))}</td>'
-                       f'<td class="n">{"talk only" if not q.get("need") and not q.get("kill") else (mzs(qcost(q)) if qcost(q) else "gather")}</td></tr>' for q in band)
-        b = (f"<h1>MapleStory Classic quests for {lab}</h1><p class=\"sub\">{len(band)} quests, most EXP first · updated {built}</p>"
+                       f'<td class="n">{"–" if q.get("src") == "game" and not q.get("need") and not q.get("kill") else "talk only" if not q.get("need") and not q.get("kill") else (mzs(qcost(q)) if qcost(q) else "gather")}</td></tr>' for q in band)
+        b = (f"<h1>MapleStory Classic quests for {lab}</h1><p class=\"sub\">{len(band)} quests, most EXP first · updated {qupd(band)}</p>"
              f'<p>Tap a quest for what to bring, crafted items broken down to base materials, and rewards. <a href="/quests.html">Track them in your Quest Log</a>.</p>'
              f"<table class=\"rows\"><tr><th>Quest</th><th>EXP</th><th>Buy it all</th></tr>{rows}</table>"
              + '<p class="note">' + " · ".join(f'<a href="/quests/level-{a}-{z}/">Level {a} to {z if z < 200 else str(a) + "+"}</a>'.replace(f"{a} to {a}+", f"{a}+") for a, z in QBANDS if (a, z) != (lo, hi)) + "</p>")
