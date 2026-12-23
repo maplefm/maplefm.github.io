@@ -21,6 +21,12 @@ jobs:
           git config --global user.email maplefm@users.noreply.github.com
           git clone -q --depth 1 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
           cd /tmp/arch
-          python3 "$GITHUB_WORKSPACE/tools/discord.py" covmap data data/discord_covmap.json || true
+          python3 "$GITHUB_WORKSPACE/tools/discord.py" covmap data data/discord_covmap.json || echo "coverage map" >> "$RUNNER_TEMP/posts-failed"
           git add data/discord_covmap.json 2>/dev/null || true
           if ! git diff --cached --quiet; then git commit -q -m "Coverage map posted"; for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done; fi
+      # Dec 22 2026: a Discord post that didn't go out turns the job red here, after everything else in the job has run
+      # (tools/discord.py ends with 4 when Discord refused or didn't answer; the step above writes down which post)
+      - name: Every Discord post went out
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/posts-failed" ]; then echo "::error::Not posted to Discord: $(sort -u "$RUNNER_TEMP/posts-failed" | paste -sd, - | sed 's/,/, /g')"; exit 1; fi

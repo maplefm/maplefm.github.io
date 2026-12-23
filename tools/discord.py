@@ -1737,6 +1737,19 @@ def job_potd(summary_path, state_path):
         save(state_path, st)
 
 
+# Every post Discord refused or didn't answer in this run (Dec 22 2026). The job used to end well whatever happened, so a
+# workflow could not tell a sent Market Close from a refused one. The jobs below now end with 4 when any post failed; a
+# post handed to the Zenith outbox is the server's to send and isn't counted here.
+FAILED = []
+def _counted(f):
+    def g(kind, *a, **k):
+        ok = f(kind, *a, **k)
+        if ok is False and not WORLD: FAILED.append(kind)
+        return ok
+    return g
+post, post_file, post_files = _counted(post), _counted(post_file), _counted(post_files)
+
+
 if __name__ == "__main__":
     job, a = sys.argv[1], sys.argv[2:]
     if job == "preview": news_preview(a[0]); sys.exit(0)
@@ -1745,4 +1758,8 @@ if __name__ == "__main__":
     if job in ("news", "digest", "catchup"):
         out = job_news(a[0], a[1] if job == "news" and len(a) > 1 else None, job == "digest", job == "catchup")
         sys.exit(NEWS_OUTCOMES.get(out, 3))
-    else: {"sales": job_sales, "wrap": job_wrap, "deals": job_deals, "ranks": job_ranks, "report": job_report, "coverage": job_coverage, "news": job_news, "note": job_note, "weekly": job_weekly, "members": job_members, "covmap": job_covmap, "potd": job_potd}[job](*a)
+    else:
+        {"sales": job_sales, "wrap": job_wrap, "deals": job_deals, "ranks": job_ranks, "report": job_report, "coverage": job_coverage, "news": job_news, "note": job_note, "weekly": job_weekly, "members": job_members, "covmap": job_covmap, "potd": job_potd}[job](*a)
+        if FAILED:
+            print("::error::Discord did not take %d post%s (%s)" % (len(FAILED), "" if len(FAILED) == 1 else "s", ", ".join(sorted(set(FAILED)))))
+            sys.exit(4)

@@ -60,6 +60,12 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -q -m "Refresh map and training data"
           for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
-          if [ -n "$ch" ]; then cd "$GITHUB_WORKSPACE"; python3 tools/discord.py note "New in the game: maps and training updated" "$ch\nSee them on https://maplefm.gg/map.html" || true; fi
+          if [ -n "$ch" ]; then cd "$GITHUB_WORKSPACE"; python3 tools/discord.py note "New in the game: maps and training updated" "$ch\nSee them on https://maplefm.gg/map.html" || echo "new maps note" >> "$RUNNER_TEMP/posts-failed"; fi
           # map, monster and training pages rebuild right away instead of waiting for tomorrow's run
           cd "$GITHUB_WORKSPACE"; GH_TOKEN=${{ github.token }} gh api -X POST repos/${{ github.repository }}/actions/workflows/itempages.yml/dispatches -f ref=main || true
+      # Dec 22 2026: a Discord post that didn't go out turns the job red here, after everything else in the job has run
+      # (tools/discord.py ends with 4 when Discord refused or didn't answer; the step above writes down which post)
+      - name: Every Discord post went out
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/posts-failed" ]; then echo "::error::Not posted to Discord: $(sort -u "$RUNNER_TEMP/posts-failed" | paste -sd, - | sed 's/,/, /g')"; exit 1; fi
