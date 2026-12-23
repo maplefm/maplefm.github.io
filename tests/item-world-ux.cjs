@@ -1,8 +1,7 @@
-// Item pages by world (Nov 29 2026; every number since Dec 22 2026, SA-57). A page is built from Windia's numbers and
+// Item pages by world (Nov 29 2026; every number since Dec 22 2026). A page is built from Windia's numbers and
 // item/live.js turns it into the visitor's world, the one saved on the board (fm-world) or in ?w=. With Zenith picked:
 // 1. no number of Windia's may be left on the page, whatever Zenith's price is like: sure, clean gear, unsure, asked
-//    only, missing, slow to load or not loading at all. 571 pages mixed the two worlds' prices and 368 showed only
-//    Windia's before this;
+//    only, missing, slow to load or not loading at all;
 // 2. Zenith's own numbers are there and named;
 // 3. a Windia visitor's page is as it was built, with Windia's live numbers.
 // Uses real built pages, so a new Windia number added to the template fails here too: the ones in this checkout, which

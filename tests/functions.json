@@ -76,7 +76,8 @@
    "wdm",
    "win",
    "wonly",
-   "worldback"
+   "worldback",
+   "worldnotex"
   ],
   "links": [
    "/",
@@ -141,7 +142,6 @@
    "Add /price to Discord",
    "Add trade",
    "All item prices",
-   "Back to Windia",
    "Best deals",
    "Board",
    "Bought",
@@ -195,6 +195,7 @@
    "fm-world"
   ],
   "place links": [
+   "item=",
    "l=",
    "mine",
    "new",
@@ -209,7 +210,6 @@
    "#l=",
    "#new",
    "/",
-   "/#item=",
    "/#positions",
    "/bot/",
    "/cancel",
@@ -557,8 +557,8 @@
    "\"/data/play.json",
    "\"/data/trainruns.json",
    "\"https://classicrank.com/api/v1/characters/",
+   "LIVE + \"data/",
    "LIVE + \"data/itemguide.json",
-   "LIVE + \"data/summary-public.json",
    "LIVE + \"data/world.json"
   ],
   "controls": [
@@ -1315,6 +1315,7 @@
    "fm-maint",
    "fm-map-me",
    "fm-me",
+   "fm-note-shut",
    "fm-nudge",
    "fm-qguide",
    "fm-sell-src",
@@ -1654,8 +1655,18 @@
   ]
  },
  "assets/fmprice.js": {
+  "saved": [
+   "fm-world"
+  ],
+  "keys": [
+   "fm-world"
+  ],
   "reads and sends": [
-   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json"
+   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"
+  ],
+  "listens for": [
+   "pageshow",
+   "storage"
   ]
  },
  "assets/hit.js": {
@@ -1829,7 +1840,8 @@
  },
  "assets/trail.js": {
   "saved": [
-   "fm-trail"
+   "fm-trail",
+   "fm-world"
   ]
  }
 }

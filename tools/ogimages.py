@@ -68,7 +68,7 @@ def item_card(name, r, ic):
     if len(lines) > 1 or d.textlength(nm, font=f) > 780: f = F("b", 54); lines = wrap(d, nm, f, 780)
     y = 100 if len(lines) == 1 else 70
     for ln in lines: d.text((380, y), ln, font=f, fill="white"); y += f.size + 10
-    d.text((380, y + 14), "Typical Free Market price", font=F("s", 30), fill=(205, 190, 245))
+    d.text((380, y + 14), "Typical price in Windia", font=F("s", 30), fill=(205, 190, 245))
     price = itempages.full(r["typ"]) + " mesos"
     d.text((380, y + 56), price, font=F("b", 84), fill=(255, 211, 77))
     mv = (r.get("mv") or [None])[0]; sub = f"{r.get('salesN') or 0:,} sales seen"
@@ -90,7 +90,7 @@ def item_card(name, r, ic):
 
 def recap_card(rc):
     im = bg(); d = ImageDraw.Draw(im)
-    d.text((60, 56), "This week on the Free Market", font=F("b", 58), fill="white")
+    d.text((60, 56), "This week in Windia's Free Market", font=F("b", 58), fill="white")
     d.text((60, 128), rc.get("range", ""), font=F("s", 32), fill=(205, 190, 245))
     y = 190
     for label, rows, col in (("Up", rc.get("up", [])[:3], (90, 230, 160)), ("Down", rc.get("down", [])[:3], (255, 130, 115))):
@@ -194,12 +194,12 @@ def main():
     for r in summ.get("rows") or []:
         if not isinstance(r, dict) or r.get("item") not in ids or (r.get("n") or 0) < 5 or not r.get("typ"): continue
         s = itempages.slug(r["item"]); mv = (r.get("mv") or [None])[0]
-        key = f"{itempages.full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}"
+        key = f"Windia|{itempages.full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}"
         if state.get(s) == key and os.path.exists(os.path.join(out, s + ".png")): continue
         save(item_card(r["item"], r, icon(ids[r["item"]], cache)), os.path.join(out, s + ".png")); state[s] = key; n += 1
     if len(sys.argv) > 3 and os.path.exists(sys.argv[3]):
         rc = json.load(open(sys.argv[3], encoding="utf-8"))
-        key = json.dumps([rc.get("range"), rc.get("up", [])[:3], rc.get("down", [])[:3]])
+        key = "Windia|" + json.dumps([rc.get("range"), rc.get("up", [])[:3], rc.get("down", [])[:3]])
         if state.get("_recap") != key: save(recap_card(rc), os.path.join(out, "recap.png")); state["_recap"] = key; n += 1
     if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
         n += world_cards(json.load(open(sys.argv[4], encoding="utf-8")), sys.argv[2], out, state)

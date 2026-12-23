@@ -228,6 +228,13 @@ main .card a.see:hover{border-color:var(--accent)}
 OG = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/og/"
 
 
+def fit_named(t, cap=60):
+    """The title with its price's world; what comes after the price gives way when that makes it longer than Google shows."""
+    n = ogt(t)
+    for extra in (" · Club FM", ", drops &amp; quests"):
+        if n != t and len(html.unescape(n)) > cap: n = n.replace(extra, "")
+    return n
+
 def fit_title(*parts, cap=60):
     """A title Google shows whole: the full form when it fits, else without the site name, else the main part with
     'MapleStory Classic', else the main part alone. The page's own name always comes first."""
@@ -264,12 +271,12 @@ def page0(title, desc, canon, body, ld=None, og=None, active="items", crumbs=Non
     t, d = html.escape(title), html.escape(desc)
     if robots: ld = f'<meta name="robots" content="{robots}">' + (ld or "")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{t}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
-<meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<title>{fit_named(t)}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
+<meta property="og:title" content="{ogt(t)}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/assets/nav.css?v=16"><link rel="stylesheet" href="/assets/pages.css?v=4">{ld or ''}</head><body><main>
 {NAV(active)}
 {crumbs_html(crumbs)}{body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=2" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=2" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
 
 
 NX = {}
@@ -422,9 +429,15 @@ def card_jump(name):
     return "<script>if(location.hash===\"#card\")location.replace(\"/#item=\"+encodeURIComponent(" + json.dumps(name).replace("<", "\\u003c") + "))</script>"
 
 
+def ogt(t):
+    """A page's title, in the browser tab, in search results and in the preview of a shared link: it stands alone there,
+    so its price names its world. These pages carry Windia's prices; item/live.js names Zenith for its visitors."""
+    return re.sub(r" price: (?=[\d~])", " price in Windia: ", t, count=1)
+
+
 # The page is built with Windia's numbers and item/live.js takes them off for a visitor of another world, but on a slow
 # connection the page is drawn before that file arrives. Until it has run, such a visitor sees the item's name and
-# "Loading", never Windia's numbers (owner, Dec 22 2026: no temporary display of the wrong world's prices). Sits right
+# "Loading", never Windia's numbers (no temporary display of the wrong world's prices). Sits right
 # after the name, before the first number, and names the worlds the way live.js does (FM_WORLDS there).
 OTHER_WORLD = """<style>.fm-ow .lay-item section>:not(.hd):not(#owl),.fm-ow .lay-item .hd .sub,.fm-ow #upd{visibility:hidden}</style><script>(function(d){try{var m=/[?&]w=([a-z]+)/i.exec(location.search),w=(m?m[1]:localStorage.getItem("fm-world")||"").toLowerCase(),W={zenith:"Zenith"}[w];if(!W)return;d.documentElement.classList.add("fm-ow");d.title=d.querySelector(".hd h1").textContent+" in "+W+" · Club FM";d.currentScript.insertAdjacentHTML("beforebegin",'<p class="note" id="owl">Loading '+W+"'s price.</p>");window.FM_OW=W}catch(e){}})(document)</script>"""
 OTHER_WORLD_ERR = "var o=document.getElementById(&#39;owl&#39;);if(o)o.textContent=FM_OW+&#39;\\&#39;s price didn\\&#39;t load. Reload the page to try again.&#39;"
@@ -435,7 +448,7 @@ def og_url(s, r):
     which keeps a picture by its address for weeks, fetches the new one when the price moves (it showed a GFA 60
     at 1,065,000 when the page said 1.5M)."""
     mv = (r.get("mv") or [None])[0]
-    key = f"{full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}"
+    key = f"Windia|{full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}"
     return OG + s + ".png?v=" + hashlib.md5(key.encode()).hexdigest()[:8]
 
 
@@ -446,8 +459,8 @@ def short_page(s, name, title, desc, img):
     card = "/#item=" + urllib.parse.quote(name)
     og = f'<meta property="og:image" content="{img}"><meta name="twitter:card" content="summary_large_image">' if img else ""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{t}</title><meta name="description" content="{d}"><meta name="robots" content="noindex,follow"><link rel="canonical" href="{SITE}/item/{s}/">
-<meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:url" content="{SITE}/c/{s}"><meta property="og:type" content="website">{og}
+<title>{fit_named(t)}</title><meta name="description" content="{d}"><meta name="robots" content="noindex,follow"><link rel="canonical" href="{SITE}/item/{s}/">
+<meta property="og:title" content="{ogt(t)}"><meta property="og:description" content="{d}"><meta property="og:url" content="{SITE}/c/{s}"><meta property="og:type" content="website">{og}
 <meta name="theme-color" content="#6d3fd1"><script>location.replace("/"+location.search+{json.dumps(card[1:])})</script></head>
 <body><p><a href="{html.escape(card)}">Open {html.escape(shown(name))} on Club FM</a></p></body></html>"""
 
@@ -735,7 +748,7 @@ def main():
         notes = json.load(open(sys.argv[5], encoding="utf-8")) if len(sys.argv) > 5 and os.path.exists(sys.argv[5]) else {}
         gfull = json.load(open(sys.argv[3], encoding="utf-8")) if len(sys.argv) > 3 else {}
         wj = json.load(open(sys.argv[4], encoding="utf-8"))
-        world_paths, qs, bs, ms = worldpages.build(wj, gfull, summ, notes, out)
+        world_paths, qs, bs, ms = worldpages.build(wj, gfull, summ, notes, out, zsumm)
         WBUILT[0] = str(wj.get("built") or "")
         QSLUG.update(qs); BSLUG.update(bs); MSLUG.update(ms)
         MOBID.update({n: m["id"] for n, m in (wj.get("mobs") or {}).items() if m.get("id")})
