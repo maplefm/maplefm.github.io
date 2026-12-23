@@ -6856,7 +6856,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (i.rd && i.rd.length) o.rd = i.rd.slice(0, 5).map(function (d) { var c = {}; Object.keys(d).forEach(function (k) { if (k !== "l") c[k] = d[k]; }); return c; }); return o; });
     var who = (D.whoAll || []).map(function (w) { return { name: w.name, rank: w.rank, sales: w.sales, week: w.week, rows: w.rows, shopsN: w.shopsN, daysN: w.daysN, stream: w.stream, club: w.club }; });
     var big = D.sales.slice().sort(function (a, b) { return b.p - a.p; })[0];
-    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0 }, hw: hoverWanted() };
+    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, sales: D.sales.length, active: D.active.length, last: scanLast() }, hw: hoverWanted() };
   }
   function saveSummary() {
     if (!D || D.preview || !D.list.length) return;
@@ -6913,19 +6913,30 @@ function holdNote(seen, post, bits, t, open, rec) {
     var run = function () { AFTER_P = 0; if (!D) return; renderBoard(); renderTicker(); if (RANKS && armed) seenTiers(); if ($("ranks").open) renderRanks(); renderActivity(); renderDrawer(); };
     AFTER_P = window.requestIdleCallback ? requestIdleCallback(run, { timeout: 700 }) : setTimeout(run, 60);
   }
+  // The newest time a shop was scanned, for the world on screen. Trade chat and stream rows are not shop scans, a time in the
+  // future is a misread, and when a board was built says nothing about when anyone scanned (owner, Dec 23 2026, CF-086).
+  // 0 = not known. The full board is walked once; new scans move it on (freshApply).
+  function scanLast() {
+    if (!D) return 0; if (D._scanT != null) return D._scanT;
+    var t = 0, top = Date.now() + 12e4, L = D.L;
+    if (D.preview || !L) { t = D.kpi && +D.kpi.last || 0; return t <= top ? t : 0; }   // the quick first board carries it
+    for (var k = 0; k < L.length; k++) if (!L[k].chat && !L[k].stream && L[k].t > t && L[k].t <= top) t = L[k].t;
+    return (D._scanT = t);
+  }
+  var WWAIT = false;   // another world was picked and its board is still on the way: what is known about this one says nothing about it
   function livePill() {
     if (!D) return;
     // Live while the newest scan is under 30 minutes old (green), Delayed after that (yellow); the age is in the tooltip
-    // (owner's header, Nov 28 2026)
-    var lastT = D.preview ? D.at || 0 : (Lstat() || {}).lastT || 0;
-    var stale = !lastT || Date.now() - lastT > 30 * 6e4;
+    // (owner's header, Nov 28 2026). Not known yet: Loading. Nothing after 10 seconds: No prices
+    var got = D.list.length > 0, lastT = got && !WWAIT ? scanLast() : 0, stale = !lastT || Date.now() - lastT > 30 * 6e4, slow = !WWAIT && performance.now() > 1e4;
     $("livepill").classList.toggle("stale", stale);
-    // the quick first board (preview) may not carry a time yet: it stays "Loading" instead of flashing "No scans yet",
-    // which was wide enough to wrap the header and shift the whole page (CLS 1.1 on desktop, Nov 29 2026)
-    if (!lastT && D.preview) return;
-    $("livetxt").textContent = !lastT ? "No scans yet" : stale ? "Delayed" : "Live";
-    $("livepill").title = lastT ? (stale ? "No new scans in the last 30 minutes. " : "Players are scanning now. ") + "Newest scan " + ago(lastT) + "." : "No scans yet";
+    var say = lastT ? (stale ? "Delayed" : "Live") : !slow && (!got || D.preview) || WWAIT ? "Loading" : got ? "Delayed" : "No prices";
+    if ($("livetxt").textContent !== say) $("livetxt").textContent = say;
+    $("livepill").title = lastT ? (stale ? "No new scans in the last 30 minutes. " : "Players are scanning now. ") + "Newest scan " + ago(lastT) + "." : say === "Loading" ? "Loading" : got ? "The time of the newest scan isn't known." : "Prices aren't loading right now.";
   }
+  // a page left open says so too when the scans stop or the connection goes: this needs no new prices to arrive
+  setInterval(livePill, 3e4); setTimeout(livePill, 10100);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) livePill(); }); window.addEventListener("pageshow", livePill);
 
   // ---------- events
   function closeMenus(e) {
@@ -7849,7 +7860,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var now = Date.now(), pick = null, kind = "";
     // the newest shop scan: scans landing after the maintenance started mean the game is back up, even when Nexon's
     // notice still says scheduled (they rarely update it)
-    var lastScan = (D && ((!D.preview && (Lstat() || {}).lastT) || (D.kpi && D.kpi.last))) || 0;
+    var lastScan = scanLast();
     MAINT.notices.forEach(function (n) {
       var a = n.start ? Date.parse(n.start) : 0, b = n.end ? Date.parse(n.end) : 0;
       var back = a && lastScan > a + 20 * 6e4 && (!b || lastScan > b - H);
@@ -8261,7 +8272,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!SNAP_OK || hasRaw() || !D || !D.snap || ENGINE) { if (visit) { location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; return; } worldGo(w); return; }
     var seq = ++WSWITCH; WBOARD[WORLD] = D;
     var apply = function (d) {
-      if (seq !== WSWITCH) return;
+      if (seq !== WSWITCH) return; WWAIT = false;
       if (!d) { if (visit) location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; else worldGo(w); return; }
       WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; MKT.L = null; MKT.at = 0;   // the player market is per world too
       try { if (!visit) localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (visit || w !== "Windia" ? "?w=" + w.toLowerCase() : "") + location.hash); } catch (e) {}
@@ -8270,7 +8281,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       snapRefresh(); FRESH_T = 0; freshPoll();
     };
     if (WBOARD[w]) { apply(WBOARD[w]); return; }
-    $("livetxt").textContent = "Loading"; $("livepill").classList.add("stale");
+    WWAIT = true; livePill();
     worldBoard(w).then(apply);
   }
   (function () {
@@ -8337,6 +8348,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         var ub0 = UB[name] || sumUB()[name]; if (!set && qty === 1 && ub0 && r.p > ub0.each * 4 && r.p / ub0.n >= ub0.each / 2 && r.p / ub0.n <= ub0.each * 2) qty = ub0.n;
         var u = set ? r.p : r.p / qty;
         if (now - t > DAY || t > now + 120e3) return;
+        if (r.t && t > scanLast()) D._scanT = t;
         if (i.typ >= 2000 && u < i.typ * 0.03) return;                                  // "1 for 1 mesos": a misread
         if (i.typ > 0 && u > i.typ * 1000) return;                                      // a placeholder price (111,111,111,111): the build hides these too
         var k = freshKey(r.s, name, u, set ? 1 : qty);
@@ -8374,9 +8386,6 @@ function holdNote(seen, post, bits, t, open, rec) {
       FRESH_N += added; LIVE_ADD.life += added; LIVE_ADD.active += added;
       if (added) try { renderStats(); } catch (e) {}
       D.latest = Math.max(D.latest || 0, now);
-      // the live pill reads the newest scan from Lstat, which the server's board caches for minutes: fresh rows move it
-      // at once, or a member's pill said "Updated 22m ago" while scans landed every minute (Nov 28 2026)
-      if (D._lst) { var mt = D._lst.lastT || 0; for (var q = D.L.length - 1, z = 0; q >= 0 && z < 5000; q--, z++) if (D.L[q].t > mt) mt = D.L[q].t; D._lst.lastT = mt; }
       quietRender();
       // a soft tint on the rows that just got a new listing, so an update is noticed without anything jumping
       var names = {}; touched.forEach(function (i) { names[i.item] = 1; });

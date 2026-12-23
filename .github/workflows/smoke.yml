@@ -487,6 +487,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/equip-b1.cjs
+      - name: Live, Delayed and Loading follow the newest shop scan of the world on screen (cold, saved page, world switch, left open, no answer)
+        env:
+          FIXTURE: market-a
+        run: node tests/live-pill.cjs desk,phone
       - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
         env:
           FIXTURE: market-a
