@@ -32,7 +32,7 @@ jobs:
     concurrency:
       group: smoke-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 35       # Dec 20 2026: the job runs 22-25 min (tools/smoke.cjs ~6 min, world switch ~3.5, ledger ~1.5) and PR 985's run was cut at 25m08s by the limit alone. More time, no test dropped; a hung step still stops at 35
+    timeout-minutes: 45       # Dec 23 2026: the job now runs 34-37 min (world switch ~5.5, smoke.cjs ~6.5, ledger ~3.3) and the limit alone cut it at 35. More time, no test dropped; a hung step still stops at 45. (Dec 20: 25 -> 35 for the same reason.)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,6 +66,8 @@ jobs:
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
         run: python3 tests/report-copies.py
+      - name: Top gainers and losers leave weapons and armor out
+        run: python3 tests/report-movers.py
       - name: Board ships the minified, hash-stamped files
         # a debug switch (board.js?dbg=1) sat on the live board for four days in Oct and Nov: bigger download, no cache stamp
         run: |
@@ -150,6 +152,9 @@ jobs:
       # Dec 4 2026: an item click opens its live card over the page; Back, Escape and the phone handle close it in place
       - name: Item card popup opens and closes in place
         run: node tests/quickcard-ux.cjs
+      # Dec 22 2026 (SA-76): in older Safari any tap on the first screen of 499 pages opened the last row's link
+      - name: A tap on a list row opens that row's page, also in older Safari
+        run: node tests/row-taps.cjs
       # Search by stats used like a person on a phone: shipped once with a + button that piled "1 att" into the box
       # Nov 16: the Biggest mover showed Two-Handed Sword at 149K, built from scroll listings whose cut-off name was read as
       # the sword. What a strip, pick or badge shows must be what it opens, and only sure prices headline.
@@ -196,7 +201,7 @@ jobs:
       - name: Mega Deals post as forum threads (pump and Worker), and still post to a text channel
         run: python3 tests/forumpost.py && node tests/forum-worker.mjs
       - name: Zenith posts go to #zenith-market through the outbox, never a Windia channel
-        run: python3 tests/zenith-discord.py && python3 tests/ranks-guest.py && node tests/zenith-worker.mjs && node tests/dealfeed-worker.mjs && node tests/worlds-discord.mjs && node tests/market-worlds.mjs
+        run: python3 tests/zenith-discord.py && python3 tests/ranks-guest.py && node tests/zenith-worker.mjs && node tests/dealfeed-worker.mjs && node tests/worlds-discord.mjs && node tests/market-worlds.mjs && node tests/market-private.mjs
       - name: Surprise sales DM people who star the item, in their own world; record sales saved for the item page
         run: node tests/surprise-dms.mjs && python3 tests/bigsales.py
       - name: GET /buyer/focus returns the item list as the site names items
@@ -321,7 +326,8 @@ jobs:
           node tests/worlds-switch.cjs chromium phone
           node tests/world-prefetch.cjs
           node tests/market-worlds-ux.cjs chromium
-          node tests/item-world-ux.cjs chromium
+          node tests/market-private-ux.cjs chromium
+          ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium
       # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
       # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working
       - name: Partner links keep working
@@ -462,6 +468,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node --experimental-sqlite tests/settings-save.mjs
+      - name: A long-time player's saves stay under the server's size limit (old "moves seen" marks trimmed, scanner tiers kept in the browser)
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/settings-size.mjs && node --experimental-sqlite tests/saved-size.mjs
       - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
         # owner approved B1 Dec 22 2026: what it promises, on the real board and the recorded market
         env:
@@ -609,6 +619,11 @@ jobs:
       - name: "Report only: the ${{ matrix.engine }} browser"
         continue-on-error: true
         run: npm i --no-save playwright@1.52.0 && timeout -k 10 600 npx playwright install --with-deps ${{ matrix.engine }}
+      - name: "Report only: list rows on ${{ matrix.engine }}"
+        continue-on-error: true
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: node tests/row-taps.cjs
       - name: "Report only: saved lists on ${{ matrix.engine }}"
         continue-on-error: true
         env:

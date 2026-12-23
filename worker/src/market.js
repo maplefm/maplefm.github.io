@@ -22,6 +22,8 @@ function j(obj, status = 200) { return new Response(JSON.stringify(obj), { statu
 const meso = (n) => { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); const t = (s) => (s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, "")); return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); };
 const shown = (name) => String(name || "").replace(/ Scroll: (Lesser|Intermediate|Greater)$/, (m, t) => " Scroll " + ({ Lesser: "100%", Intermediate: "60%", Greater: "10%" })[t]);
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>@`]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+// words a player typed, for anyone to read: an account number in them (a Discord mention pasted into a post) is left out
+const noIds = (s) => String(s || "").replace(/(?<!\d)\d{17,20}(?!\d)/g, " ").replace(/\s+/g, " ").trim();
 export const listingUrl = (id) => SITE_URL + "/market.html#l=" + id;
 // The meso coin in Discord posts: the server's in-game coin emoji (meso_coin), or the older meso one until that exists.
 // Looked up by name, so a re-uploaded emoji is picked up without a deploy.
@@ -63,6 +65,18 @@ async function shotGet(env, id) {
   const r = await env.ACCOUNTS.getWithMetadata("mshot:" + id, "arrayBuffer");
   if (!r || !r.value) return new Response("not found", { status: 404 });
   return new Response(r.value, { headers: { "Content-Type": (r.metadata && r.metadata.type) || "image/png", "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff" } });
+}
+
+// the seller's Discord picture under the listing's own address: Discord's address for it names the account
+const FACE = /^https:\/\/cdn\.discordapp\.com\/avatars\/\d+\/\w+\.(png|jpe?g|webp|gif)(\?size=\d+)?$/;
+async function faceGet(env, id) {
+  const l = await one(env, "SELECT seller_avatar FROM market_listings WHERE id = ? AND status != 'deleted'", id), none = () => new Response("not found", { status: 404, headers: { "Cache-Control": "public, max-age=300" } });
+  if (!l || !FACE.test(l.seller_avatar || "")) return none();
+  const r = await fetch(l.seller_avatar, { redirect: "manual", signal: AbortSignal.timeout(4000), cf: { cacheTtl: 86400, cacheEverything: true } }).catch(() => null);
+  const type = r && r.ok && (/^image\/(png|jpeg|webp|gif)/.exec(r.headers.get("Content-Type") || "") || [])[0];
+  const b = type && await r.arrayBuffer().catch(() => null);
+  if (!b || !b.byteLength || b.byteLength > SHOT_MAX) return none();
+  return new Response(b, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff" } });
 }
 
 // "15m", "2.5 mil", "800k", "1b", "15,000,000"
@@ -120,13 +134,14 @@ async function trades(env) {
   return m;
 }
 const SEEN_FOR = 3 * DAY;
-// what anyone may see of a listing
+// what anyone may see of a listing. Never the seller's Discord ID, nor their picture's Discord address, which has the ID in it
+// (Dec 22 2026): the picture is handed on from /market/<id>/face
 function pub(l, T) {
-  return { id: l.id, item: l.item, qty: l.qty, price: l.price, stats: l.stats || "", note: l.note || "", ign: l.ign || "",
-    seller: { id: l.seller_id, name: l.seller_name || "", avatar: l.seller_avatar || "", trades: (T && T[l.seller_id]) || 0 },
+  return { id: l.id, item: l.item, qty: l.qty, price: l.price, stats: noIds(l.stats), note: noIds(l.note), ign: l.ign || "",
+    seller: { name: noIds(l.seller_name), avatar: FACE.test(l.seller_avatar || "") ? API_URL + "/market/" + l.id + "/face" : "", trades: (T && T[l.seller_id]) || 0 },
     seen: l.seen_at && now() - l.seen_at < SEEN_FOR ? { at: l.seen_at, price: l.seen_price || 0 } : null, created: l.created, updated: l.updated, expires: l.expires,
     status: l.status, source: l.source, thread: l.thread_id ? "https://discord.com/channels/" + GUILD + "/" + l.thread_id : "", url: listingUrl(l.id),
-    detail: l.detail || "", shot: shotUrl(l), world: worldOf(l) };
+    detail: noIds(l.detail), shot: shotUrl(l), world: worldOf(l) };
 }
 
 // ---------------------------------------------------------------- routes
@@ -139,6 +154,7 @@ export async function marketRoute(req, env, url, p, ctx) {
   if (req.method === "GET" && !id) return marketList(req, env, url, ctx);
   if (req.method === "GET" && id && !act) return marketOne(req, env, id, ctx);
   if (req.method === "GET" && id && act === "shot") return shotGet(env, id);
+  if (req.method === "GET" && id && act === "face") return faceGet(env, id);
   if (req.method !== "POST") return j({ error: "not found" }, 404);
   const me = await ctx.whoami(req, env);
   if (!me) return j({ error: "Sign in with Discord first." }, 401);
@@ -206,6 +222,7 @@ async function marketOne(req, env, id, ctx) {
   } else if (me) {
     out.myOffers = (await all(env, "SELECT * FROM market_offers WHERE listing_id = ? AND buyer_id = ? ORDER BY created DESC", id, me.id)).map(offPub);
     out.iAmBuyer = l.buyer_id === me.id;
+    if (out.iAmBuyer && (l.status === "pending" || l.status === "sold")) out.seller.id = l.seller_id;   // the two people in a deal can message each other
     out.reported = !!(await one(env, "SELECT id FROM market_reports WHERE listing_id = ? AND reporter_id = ?", id, String(me.id)));
   }
   // a sale waits on the buyer saying they got it: 0 waiting, 1 confirmed, -1 the buyer says no
@@ -832,6 +849,7 @@ export async function marketShare(env, id) {
     if (k) { img = "https://maplestory.io/api/MCW/1/item/" + k + "/icon"; card = "summary"; }
     if (l.shot) { img = shotUrl(l); card = "summary_large_image"; }
     if (l.detail) desc = l.detail + ". " + desc;
+    title = noIds(title); desc = noIds(desc);
   }
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}">
