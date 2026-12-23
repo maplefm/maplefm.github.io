@@ -144,45 +144,6 @@ def world_listings(world, pumping, path="/tmp/private_archive.json", now=None, h
     except Exception: return False, "the check of the scan feeds did not run"
 
 
-# What a failing step means (tools/scanwatch.py), in the same words as long as it fails: the public status names no scanner,
-# no count and no reason beyond this
-SCAN_LINES = {"watcher": "FM Watcher scans", "browser": "browser scans", "streams": "stream reads", "players": "player prices"}
-SCAN_STEPS = {
-    "door": "the hourly test scan is refused or the server doesn't answer it",
-    "arrive": "the hourly test scan is taken but doesn't come out of the stored uploads",
-    "world": "scans are filed under the wrong world",
-    "lost": "uploads arrive but nothing is kept from them",
-    "file": "kept scans are missing from this world's list",
-    "board": "scans are in, but the prices don't count them",
-    "public": "the prices are built, but the public copy is older",
-    "placed": "reads can't be given a world, the list of worlds is old",
-    "refused": "the server can't store uploads",
-    "credit": "the scanning credits aren't being worked out"}
-
-
-def scan_sources(pumping, path="/tmp/private_archive.json", now=None):
-    """Is every step of scanning working, for each world and each source besides the main feed? [(name, ok, detail)], empty
-    before the first report. "Nobody is scanning" is never a failure here: the hourly test scan proves the way is open.
-    pumping: as in world_listings, stopped prices have their own alarm."""
-    now = now or NOW
-    names = [w + " " + n for w in ("Windia", "Zenith") for n in SCAN_LINES.values()] + ["Scan uploads"]
-    every = lambda ok, why: [(n, ok, why) for n in names]
-    try:
-        r = json.load(open(path)); s = r.get("steps", "off")
-        if s == "off": return []
-        if now - r["at"] > 3600: return [("Scan uploads", False, "the check of the scan steps did not run")]
-        if s is None: return every(True, "not read this time")     # for how long is watched by "Private archive"
-        if now - s["at"] > 3 * 3600: return every(True, "not known while prices are stopped") if not pumping else [("Scan uploads", False, "the scan steps report is missing or over 3 hours old")]
-        bad = {}
-        for w, t, step in s["bad"]:
-            name = w + " " + SCAN_LINES.get(t, SCAN_LINES["players"]) if w else "Scan uploads"
-            words = SCAN_STEPS[step]
-            if words not in bad.setdefault(name, []): bad[name].append(words)
-        return [(n, n not in bad, "; ".join(sorted(bad[n])) if n in bad else "every step worked at the last report") for n in names]
-    except FileNotFoundError: return []                            # "Private archive" says so
-    except Exception: return [("Scan uploads", False, "the scan steps report could not be read")]
-
-
 def factcheck_parts(get, base="https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"):
     """The weekly fact check's parts (tools/factstatus.py): (ok, detail), or None when the file can't be read or is from
     before parts were recorded (unknown, never a pass or a failure). A part its source kept it from checking fails
@@ -217,9 +178,8 @@ def price_data(get, now, pumping, base="https://raw.githubusercontent.com/maplef
 checks, repairs = [], []
 
 
-def check(name, ok, detail="", ms=None, fix=None, alert=None):
-    """alert="own": a failure that gets a message of its own when it starts and when it ends (the server reads it)."""
-    checks.append(dict({"name": name, "ok": bool(ok), "detail": detail, "ms": ms, "fix": fix}, **({"alert": alert} if alert else {})))
+def check(name, ok, detail="", ms=None, fix=None):
+    checks.append({"name": name, "ok": bool(ok), "detail": detail, "ms": ms, "fix": fix})
     return ok
 
 
@@ -538,8 +498,6 @@ _ok, _detail, archive_read = private_archive(_read)
 check("Private archive", _ok, _detail)
 # 4c4. Each world's listings by itself (Dec 22 2026)
 for _w in ("Windia", "Zenith"): check(_w + " listings", *world_listings(_w, fresh))
-# 4c4b. Every other source of scans, step by step (tools/scanwatch.py)
-for _n, _ok, _d in scan_sources(fresh): check(_n, _ok, _d, alert="own")
 # 4c5. The weekly fact check's sources (Dec 23 2026): a part it couldn't check is not a pass
 _fp = factcheck_parts(get)
 if _fp: check("Weekly fact check", *_fp)

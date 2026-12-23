@@ -281,25 +281,35 @@ SIMPLE1_FIXED = [0]
 SIMPLE1_SIDS = set()
 
 
-def clock_fix(docs, seq, arr):
-    """A scanner stamps its reads and its uploads (seq) with its own PC's clock; the server stamps the arrival. When the two
-    are far apart the PC's clock is wrong. Its times are moved by the difference, so a read keeps its real age and none is
-    ever newer than its arrival. Returns the seconds moved, 0 when left alone.
-    Ahead: over 30 minutes (nothing arrives before it is sent). Behind: only over a day, since a shorter wait can be an
-    upload that was held up, and moving that would make old reads look fresh. Never when a read is later than the
-    upload that carries it: then the two times don't come from one clock."""
-    off = seq / 1000 - arr
-    if not arr or -86400 <= off <= 1800: return 0
+def clock_fix(me, moved, up, docs, seq, arr):
+    """A scanner stamps its reads and its uploads (seq) with its own PC's clock; the server stamps the arrival. Nothing arrives
+    before it is sent, so an upload stamped over 30 minutes after its arrival comes from a clock that runs ahead. Its times
+    are moved back, so a read keeps its real age and none is newer than its arrival. Returns the seconds moved, 0 when left alone.
+
+    Times are only ever moved back, never forward. An upload stamped long before it arrived is either from a clock that runs
+    behind or an old one sent again, and those can't be told apart: its reads keep the times they came with, so an old read
+    never looks fresh. A clock that runs behind makes its reads look older than they are, which is the safe side.
+
+    How far ahead: the most this scanner's uploads have shown, measured again after two days ("clk"). One held up on its way shows less, and
+    moving it by less would make its reads too new. An upload read before is moved by the same seconds again (`moved`), so
+    reading it twice, or somebody sending it again later, changes nothing.
+    Left alone when a read is later than the upload that carries it: then the two times don't come from one clock."""
+    off = moved[up][1] if up in moved else seq / 1000 - arr
+    if not arr or off <= 1800: return 0
     ats = []
     for d in docs:
         try: ats.append(datetime.datetime.fromisoformat(str(d.get("at"))))
         except Exception: pass
     if not ats or any(a.tzinfo is None for a in ats) or max(a.timestamp() for a in ats) > seq / 1000 + 60: return 0
+    if up not in moved:
+        c = me.get("clk") or [0, 0]
+        if off > c[0] or abs(arr - c[1]) > 2 * 86400: c = me["clk"] = [int(off) + 1, arr]
+        off = c[0]
     for d in docs:
         try: d["at"] = (datetime.datetime.fromisoformat(str(d.get("at"))) - datetime.timedelta(seconds=off)).isoformat(timespec="seconds")
         except Exception: continue
         for r in d.get("rows") or []:
-            if isinstance(r, dict) and isinstance(r.get("t"), int) and not isinstance(r["t"], bool): r["t"] = int(r["t"] - off)
+            if isinstance(r, dict) and isinstance(r.get("t"), int) and not isinstance(r["t"], bool): r["t"] = r["t"] - off
     return off
 
 
@@ -336,9 +346,7 @@ def payloads(rows, block, now):
         if not isinstance(m, dict) or m.get("v") not in (1, 2, 3):
             continue
         sid, seq, k, n, z = m.get("id"), m.get("seq"), m.get("k"), m.get("n"), m.get("z")
-        if not (isinstance(sid, str) and re.fullmatch(r"[0-9a-f]{16}", sid)):
-            continue
-        if sid != scanstages.TEST_ID and (hid(sid) in block or sid in block):
+        if not (isinstance(sid, str) and re.fullmatch(r"[0-9a-f]{16}", sid)) or hid(sid) in block or sid in block:
             continue
         try: arr = int(datetime.datetime.fromisoformat(str(row[0]).replace("Z", "+00:00")).timestamp())   # when the server received it
         except Exception: arr = 0
@@ -403,18 +411,12 @@ def payloads(rows, block, now):
                 STG.bad(scanstages.upload_id(sid, seq), hid(sid), p["arr"], p["tool"], "unreadable")
     out = []
     for seq, _, sid, p, docs, blob in sorted(found, key=lambda x: (x[0], x[1])):
-        docs = [d for d in docs if isinstance(d, dict)]
+        docs = [dict(d, rows=d["rows"] if isinstance(d.get("rows"), list) else [{}] if d.get("rows") else []) for d in docs if isinstance(d, dict)]
         # the upload's id for the sales ledger (tools/salesledger/hook.py): its seq and a CRC-32 of its bytes
         uid = seq << 32 | zlib.crc32(blob)
         up = scanstages.upload_id(sid, seq); STG.up[(sid, uid)] = (up, p["tool"])
-        if clock_fix(docs, seq, p.get("arr") or 0): STG.moved[up] = p["arr"]
-        # a test scan (tools/scantest.py) goes through all of the above like a player's, and stops here: no price, count,
-        # name or list ever holds it
-        if sid == scanstages.TEST_ID:
-            STG.test(docs, p, lambda r: clean_row(r, now)); continue
         if p.get("raw_ver") == "simple.1": SIMPLE1_FIXED[0] += simple1_fix(docs); SIMPLE1_SIDS.add(sid)
         if str(p.get("raw_ver") or "").startswith("simple."): slots_fix(docs)
-        # last: the upload's id for the sales ledger (tools/salesledger/hook.py): its seq and a CRC-32 of its bytes
         out.append((sid, p["nm"], p["v"], docs, p["reg"], p["ver"], p.get("arr") or 0, uid))
     return out
 
@@ -475,22 +477,26 @@ def merge(state, rows, block=()):
     if not state.get("sales_first") and got and PULL.get("posts") and not PULL.get("capped") and PULL.get("full") is not False:
         for me in ids.values(): me.pop("trim", None)
         state["sales_first"] = int(now)
+    moved = (state.get("stages") or {}).get("moved") or {}
     before = {}   # (scanner, day copy) -> {row key: the row as it stood before this pass}, for rows this pass rewrote
     for sid, nm, v, docs, reg, ver, arr, *up in got:
         h, up = hid(sid), (up[0] if up else None)
-        sup, tool = STG.up.get((sid, up)) or ("", ""); kept, news = 0, {}
+        sup, tool = STG.up.get((sid, up)) or ("", ""); kept, news, cut = 0, {}, False
         me = ids.setdefault(h, {"nm": "", "docs": {}, "h": 1})
         # the first key a watcher registers is pinned; a post under this id with another key, or with none once
         # a key is pinned, is someone else and is dropped. Without INBOX_KEY nothing can be pinned or checked.
         if INBOX_KEY:
             if reg:
                 if me.get("key") and not hmac.compare_digest(me["key"], mask(reg, sid)):
-                    drop("key changed: " + h[:4]); STG.bad(sup, hid(sid), arr, tool, "key"); continue
+                    drop("key changed: " + h[:4]); STG.bad(sup, hid(sid), arr, tool, "key", docs); continue
                 if not me.get("key"):
                     me["key"] = mask(reg, sid)
             elif me.get("key"):
-                drop("no key: " + h[:4]); STG.bad(sup, hid(sid), arr, tool, "key"); continue
+                drop("no key: " + h[:4]); STG.bad(sup, hid(sid), arr, tool, "key", docs); continue
         if tool: me["tool"] = tool
+        sent = (up or 0) >> 32                          # the upload's number: the PC's clock when it was sent, in ms
+        off = clock_fix(me, moved, sup, docs, sent, arr) if sup else 0
+        if off: STG.moved[sup] = [arr if sup not in moved else moved[sup][0], off]
         if ver:                                         # the watcher version it runs, and when we last heard from it
             me["ver"] = ver; me["vt"] = now
         if nm:                                          # an empty name never wipes the one we already know
@@ -506,11 +512,11 @@ def merge(state, rows, block=()):
             except Exception:
                 continue
             if at[:10] < cutoff or t.timestamp() > now + 86400:
-                STG.bad(sup, hid(sid), arr, tool, "date"); continue
+                STG.bad(sup, hid(sid), arr, tool, "clock" if arr and abs(sent / 1000 - arr) > 86400 else "date", docs); continue
             key = at[:10] + "|" + d["src"]
             # a day already cut to size and over: its posts were all read while it was open (two days of slack for late ones)
             tr = (me.get("trim") or {}).get(key)
-            if tr and at[:10] < closed and arr and arr <= tr["at"]: continue
+            if tr and at[:10] < closed and arr and arr <= tr["at"]: cut = True; continue
             doc = me["docs"].setdefault(key, {"at": at, "rows": {}})
             if at > doc["at"]:
                 doc["at"] = at
@@ -554,7 +560,7 @@ def merge(state, rows, block=()):
                     if old != c: before.setdefault((h, key), {}).setdefault(ik, old)
                     doc["rows"][ik] = c
         if kept: me["kept"] = 1; STG.good(sup, arr, tool, news)
-        elif any(isinstance(d, dict) and d.get("rows") for d in docs): STG.bad(sup, hid(sid), arr, tool, "rows")
+        elif not cut and any(isinstance(d, dict) and d.get("rows") for d in docs): STG.bad(sup, hid(sid), arr, tool, "rows", docs)
     # rows taken back on the owner's word (scanner tag, from, to: unix seconds of the scan). The posts stay in the
     # Worker's inbox for 15 days, so this is a hold, not a loss.
     for tag, t0, t1, why in PURGE:
@@ -729,9 +735,6 @@ def main():
     if statep and statefile.exists(statep):
         state = statefile.load(statep)
     now = int(time.time())
-    if statep:                                              # the test scans really sent (tools/scantest.py); no other counts
-        try: STG.sent = {str(x["n"]) for x in json.load(open(os.path.join(os.path.dirname(statep), "scan-test.json"), encoding="utf-8"))}
-        except Exception: STG.sent = set()
     start = pull_after(state, now)
     rows = fetch_rows(start, state.get("late") or []) if start else fetch_rows()
     if PULL.get("full"): state.pop("need_full", None)

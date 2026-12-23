@@ -257,7 +257,7 @@ jobs:
         run: python3 tests/ranks-fold.py
       - name: Inbox state kept one file per scanner
         run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py
-      - name: "Every scan upload is kept or counted, and each step of scanning has its alarm"
+      - name: "Every scan upload is kept with its real times, or counted with the reason it was not"
         run: python3 tests/scan-stages.py && node --experimental-sqlite tests/scan-upload.mjs
       - name: "Scan vault sightings (nightly since Cycle 7): every row as sent, encrypted, completeness check"
         run: |
@@ -452,6 +452,10 @@ jobs:
           node tests/deals-box-still.cjs desktop
           node tests/deals-box-still.cjs phone
           node tests/patch-items.cjs
+      - name: On a phone a place opens its map where it can be seen, and a number box opens the number keyboard
+        env:
+          FIXTURE: market-a
+        run: node tests/phone-taps.cjs phone,side,desk
       - name: Discord links land on their listing, in their world
         env:
           FIXTURE: market-a
