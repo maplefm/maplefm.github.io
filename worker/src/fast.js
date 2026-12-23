@@ -89,7 +89,11 @@ export async function fastPut(env, msg, blocked) {
     await ensure(env);
     // nobody but the partner shows under the partner's names (worker/src/names.js, Dec 20 2026)
     const nm = String(await shownName(String(m.nm || m.ign || "").replace(/[^A-Za-z0-9 _.\-]/g, "").slice(0, 16), h, sha)).slice(0, 21);
-    const st = env.INBOX_DB.prepare("INSERT INTO fast (h, k, posted, row, nm) VALUES (?, ?, ?, ?, ?) ON CONFLICT (h, k) DO UPDATE SET posted = excluded.posted, nm = excluded.nm, row = json_set(excluded.row, '$.f', COALESCE(json_extract(fast.row, '$.f'), fast.posted))");      // f: when it first came
+    // a listing seen again keeps what the hold needs (hold.js) and nobody is sent. f: when it first came. y: the stats of an
+    // earlier look, when this one has none. g: when those stats, or the ones it shows now, were first read, if later than f
+    const old = (f) => `json_extract(fast.row, '$.${f}')`, x = "json_extract(excluded.row, '$.x')", had = `COALESCE(${old("x")}, ${old("y")})`;
+    const st = env.INBOX_DB.prepare(`INSERT INTO fast (h, k, posted, row, nm) VALUES (?, ?, ?, ?, ?) ON CONFLICT (h, k) DO UPDATE SET posted = excluded.posted, nm = excluded.nm, row = json_set(excluded.row,
+      '$.f', COALESCE(${old("f")}, fast.posted), '$.y', CASE WHEN ${x} IS NULL THEN json(${had}) END, '$.g', CASE WHEN ${x} IS NULL OR ${x} IS ${had} THEN ${old("g")} ELSE excluded.posted END)`);
     const batch = rows.slice(0, 400).map((r) => st.bind(h, JSON.stringify((r.w ? ["Z"] : []).concat(r.chat ? ["c", r.s, r.i, r.p] : [r.s, r.i, r.p, r.q, r._o || 0])), Date.now(), JSON.stringify(r), nm));
     batch.push(env.INBOX_DB.prepare("DELETE FROM fast WHERE posted < ?").bind(Date.now() - 2 * SHOW_S * 1000));
     await env.INBOX_DB.batch(batch);
@@ -156,7 +160,8 @@ export async function fastDocs(env, world, opts) {
       if (x.posted <= cut) continue;
       if (nowMs / 1000 - row.t > keep) continue;
       Object.defineProperty(row, "came", { value: row.f || x.posted });      // for the hold only: not listed, so never sent
-      delete row.f; delete row.chat; d.rows.push(row);
+      Object.defineProperties(row, { read: { value: row.g || 0 }, known: { value: row.y || null } });
+      delete row.f; delete row.g; delete row.y; delete row.chat; d.rows.push(row);
     }
     const docs = Object.values(by).map((d) => { d.at = new Date(d._m).toISOString(); d.u = Math.floor(d._m / 1000); delete d._m; return d; });
     if (opts && opts.publicKeys) {

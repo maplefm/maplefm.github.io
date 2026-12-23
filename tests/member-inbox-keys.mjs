@@ -47,7 +47,7 @@ ok("without the stand-in maker the file streams unchanged (pump and tests)", JSO
 const src = readFileSync(new URL("../worker/src/index.js", import.meta.url), "utf8");
 const dl = src.slice(src.indexOf("async function dataLive("), src.indexOf("\n}\n", src.indexOf("async function dataLive(")));
 ok("/data/live gives every archive file the stand-in keys", /pipeFile\(parts\[i\], w, enc, hp, mk, after, ib\)/.test(dl) && /inboxMasker\(env\.SESSION_SECRET\)/.test(dl));
-ok("/data/live's fast-lane documents use the public keys", /fastDocs\(env, undefined, \{ publicKeys: true, keepS: hp \? KEEP_PUB_S : 0 \}\)/.test(dl));
+ok("/data/live's fast-lane documents use the public keys", /fastDocs\(env, WORLD_FILES\[world\] \? "Zenith" : undefined, \{ publicKeys: true, keepS: hp \? KEEP_PUB_S : 0 \}\)/.test(dl) && dl.split("fastDocs(").length === 2);
 const cf = src.slice(src.indexOf("async function clubFast("), src.indexOf("export async function holdRule("));
 ok("members' /data/fast?club=1 uses the public keys too", /fastDocs\(env, world, \{ publicKeys: true \}\)/.test(cf));
 ok("the pump's /inbox/fast keeps the plain key (pay and Discord read it)", /async function inboxFast[\s\S]*?fastDocs\(env, w\)\)/.test(src));

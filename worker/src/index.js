@@ -22,7 +22,7 @@ import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW, etDay, KEEP_PUB_S } from "./fast.js";
 import { dmSend } from "./dm.js";
-import { holdTable, holdSure, holdDeals, holdPosts, heldUntil, isHeld, itemOf, markHeld, mayHold } from "./hold.js";
+import { holdTable, holdSure, holdDeals, holdPosts, heldUntil, isHeld, itemOf, listings, markHeld, mayHold } from "./hold.js";
 import { shownName } from "./names.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
@@ -1663,7 +1663,7 @@ export async function pipeFile(resp, w, enc, hp, mk, ak = 0, ib = null) {
   await eachDoc(resp, async (t) => {
     if (ak && !(docAt(t) > ak || docU(t) > ak)) return;
     // a document that should be read and can't be is left out: it could hold a deal
-    if (hp && mayHold(t, docAt(t), hp.table, Date.now())) { try { const d = JSON.parse(t); holdDeals([d], hp.table, hp.posts); t = JSON.stringify(d); } catch (e) { return; } }
+    if (hp && mayHold(t, docAt(t), hp.table, Date.now())) { try { const d = JSON.parse(t); holdDeals([d], hp.table, hp.posts, 0, hp.looks); t = JSON.stringify(d); } catch (e) { return; } }
     if (ib) t = await ib(t);
     out += (first ? "" : ",") + (mk === null ? t : markTimes(t, mk)); first = false;
     if (out.length > 1 << 16) { await w.write(enc.encode(out)); out = ""; }
@@ -1712,7 +1712,10 @@ async function dataLive(req, env) {
   const after = Number(new URL(req.url).searchParams.get("after")) || 0;
   // streamed a doc at a time like the full bundle: built whole in memory (parse, cache, parse, stringify, mark) it ran
   // the Worker out, error 1102, on most calls while the full bundle kept working (Dec 8 2026)
-  const hp = club ? null : await holdRule(env, WORLD_FILES[world] ? "Zenith" : "Windia");
+  const hp = club ? null : Object.assign({}, await holdRule(env, WORLD_FILES[world] ? "Zenith" : "Windia"));
+  // the fast lane is read first: what it knows about a listing counts for the archive's rows of it too
+  const fd = hp || !WORLD_FILES[world] ? (await fastDocs(env, WORLD_FILES[world] ? "Zenith" : undefined, { publicKeys: true, keepS: hp ? KEEP_PUB_S : 0 })).docs : [];
+  if (hp) hp.looks = listings(fd, Math.floor(Date.now() / 1000));
   const ib = inboxMasker(env.SESSION_SECRET);
   const { readable, writable } = new TransformStream();
   (async () => {
@@ -1727,7 +1730,7 @@ async function dataLive(req, env) {
     }
     // the fast lane: new rows the pump hasn't folded in yet (Windia's board only), with the public keys (no tag)
     if (!WORLD_FILES[world]) {
-      const fd = (await fastDocs(env, undefined, { publicKeys: true, keepS: hp ? KEEP_PUB_S : 0 })).docs; if (hp) holdDeals(fd, hp.table, hp.posts);
+      if (hp) holdDeals(fd, hp.table, hp.posts);
       const ft = JSON.stringify(fd);
       await w.write(enc.encode((first ? "" : ",") + '"data/fast.json":' + (mk === null ? ft : markTimes(ft, mk))));
     }
