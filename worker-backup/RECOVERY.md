@@ -17,7 +17,9 @@ Cloudflare dashboard, R2, the site's private bucket, folder `accounts-backup/`:
 - `status/last.json`: when the last copy was made, its state, how many accounts. The state should be `ok` or `checked`, and the last copy under 7 hours old.
 - `v1/`: one folder per copy, named by its UTC time.
 
-How long copies stay: every copy for 31 days, then the first of each week for half a year. The newest 8 always stay. For its first 30 days a copy can't be deleted or changed, by a person or a program, as long as the bucket's lock rule on `accounts-backup/v1/` is there (R2, the bucket, Settings, Bucket lock rules). Whoever has full access to the Cloudflare account could remove the rule first.
+Before a server release that needs a backup right before it: download `last.json`, then `python3 tools/backupwatch.py --ready last.json`. It says READY only for a complete copy under 6 hours old. An incomplete one never counts.
+
+How long copies stay: every copy for 31 days, then one of each week for half a year: its first complete, undamaged one, if the week has any. The newest 8 always stay, and nothing is deleted while the newest copy is incomplete or much smaller than the one before. For its first 30 days a copy can't be deleted or changed, by a person or a program, as long as the bucket's lock rule on `accounts-backup/v1/` is there (R2, the bucket, Settings, Bucket lock rules). Whoever has full access to the Cloudflare account could remove the rule first.
 
 The watchdog looks at the same files from outside, about every hour, and sends the owner a Discord message. The line starts with **Accounts backup**.
 
@@ -25,7 +27,7 @@ The watchdog looks at the same files from outside, about every hour, and sends t
 |---|---|---|
 | "no account backup has been made", "the newest account backup is N hours old", "has no result" or "has no contents" | The backup Worker is not running or keeps failing | Dashboard, Workers & Pages, `clubfm-backup`: is the timer `41 * * * *` there, what do its logs say. The names in `status/` say why a run failed |
 | "much smaller than the one before" | The last copy holds far fewer records than the one before. It was kept, and older copies are not being cleaned up | Find out where the records went first. If the drop is right, upload an empty file named `accounts-backup/accept/<copy name>` |
-| "a kind of record they don't cover yet" | The site saves something the backup doesn't know | Add it to `src/kinds.js` and deploy |
+| "leave something out", with the number of records and tables | Everything else is safe. Either the site saves a kind of record the backup doesn't know, or some records couldn't be read | Open the copy's `manifest.json`: `skipped` with `unknown` means a new kind, add it to `src/kinds.js` and deploy. `unread` above 0 means records that failed. `recover.mjs one ACCOUNT_ID` says whether they belong to that player, and an earlier copy may have them |
 | "stored account backups are damaged" | A stored copy no longer matches what was written | Use another copy. Find out who can write to the bucket |
 | "are not being re-read" | Copies arrive, but the hourly check of old ones has stopped | Look at the logs of `clubfm-backup` |
 | "the check of the account backups did not run" | The watchdog could not look. It says nothing about the copies | Look yourself, as above |
@@ -88,5 +90,5 @@ Existing copies can't be opened by anyone. Make a new key on the recovery page, 
 
 ## Rehearsing
 - On this computer, nothing created: `node --experimental-sqlite worker-backup/tools/cloud-test.mjs --local`
-- On the real Cloudflare, with made-up accounts in two test stores it makes and deletes: the same without `--local`. About 6 minutes.
+- On the real Cloudflare, with made-up accounts in three test stores it makes and deletes (accounts store, database, bucket): the same without `--local`. About 6 minutes.
 - Every week by itself on GitHub (`backup-rehearsal` in smoke.yml).

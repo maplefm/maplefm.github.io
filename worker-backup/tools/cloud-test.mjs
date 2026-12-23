@@ -1,9 +1,10 @@
 // Isolated recovery test on the real Cloudflare, with made-up accounts (Dec 22 2026). It never opens a real store: it makes
-// one empty accounts store and one empty database of its own, named clubfm-recovery-test-<random>, puts a sealed made-up
-// backup back into them with the same command a real recovery uses, compares every record, and deletes the two again.
+// one empty accounts store, one empty database and one empty private bucket of its own, all named clubfm-recovery-test-<random>,
+// stores a sealed made-up backup in that bucket, puts it back with the same command a real recovery uses, compares every
+// record, and deletes the three again.
 //   npm i --no-save wrangler@4   npx wrangler login   then   node --experimental-sqlite worker-backup/tools/cloud-test.mjs
 //   --local      the same steps against wrangler's own stores on this computer: no sign-in, nothing created
-//   --keep       don't delete the two test stores afterwards (their names are printed)
+//   --keep       don't delete the test stores afterwards (their names are printed)
 // With more than one Cloudflare account on the sign-in, set CLOUDFLARE_ACCOUNT_ID first. Takes about 6 minutes: Cloudflare's
 // key-value store can show an older answer for up to a minute, so the test waits before it compares.
 import { createRequire } from "node:module";
@@ -24,21 +25,22 @@ const ok = (w, x, s) => { console.log((x ? "ok   " : "FAIL ") + w + (x || s === 
 const node = (args, env = {}) => { const r = spawnSync(process.execPath, args, { encoding: "utf8", cwd: dir, env: { ...process.env, ...env }, timeout: 900000, maxBuffer: 1e8 }); return { code: r.status, out: (r.stdout || "") + (r.stderr || "") }; };
 const wrangler = (...a) => node([join(dirname(req.resolve("wrangler/package.json")), "bin", "wrangler.js"), ...a]);
 const settle = () => (local ? 0 : new Promise((r) => { console.log("     waiting 75 seconds for Cloudflare's stores to settle"); setTimeout(r, 75000); }));
-let madeKv = false, madeDb = false;
+let madeKv = false, madeDb = false, madeBucket = false, look = null;
 let kvId = "", dbId = "";
 try {
   // ---- a made-up backup, sealed to a key made for this test only. The backup Worker's own code makes it
   const owner = await makeRecoveryKey(), clock = { t: T }, f = fakeEnv(clock); await fill((k, v, o) => f.env.ACCOUNTS.put(k, v, o), async (s, ...a) => f.env.INBOX_DB.sq.prepare(s).run(...a), T, 40, [600, 9000]);
   const man = await tick(f.env, { pub: owner.pub, now: () => clock.t, log() {} }); if (!ok("a made-up backup of 40 accounts is sealed", man.state === "ok", man)) throw new Error("no backup to test with");
-  // ---- two empty stores of its own
+  // ---- empty stores of its own
   if (!local) {
     // an id is only taken from a create that worked: an error text may name somebody else's store
     let r = wrangler("kv", "namespace", "create", name); madeKv = r.code === 0; if (madeKv) kvId = (/\bid"?\s*[=:]\s*"([0-9a-f]{32})"/.exec(r.out) || [])[1] || ""; if (!ok("a test accounts store was made: " + name, madeKv && kvId)) throw new Error("the test store could not be made");
     r = wrangler("d1", "create", name); madeDb = r.code === 0; if (madeDb) dbId = (/\bdatabase_id"?\s*[=:]\s*"([0-9a-f-]{36})"/.exec(r.out) || [])[1] || ""; if (!ok("a test database was made", madeDb && dbId)) throw new Error("the test database could not be made");
+    r = wrangler("r2", "bucket", "create", name); madeBucket = r.code === 0; if (!ok("a test bucket was made", madeBucket)) throw new Error("the test bucket could not be made");
   }
   const cfg = join(dir, "wrangler.toml"), key = join(dir, "key.txt"), store = join(dir, "state"), far = local ? "" : "remote = true\n"; writeFileSync(key, owner.key); writeFileSync(join(dir, "x.js"), "export default {}");
-  writeFileSync(cfg, `name = "${name}"\nmain = "x.js"\ncompatibility_date = "2026-08-06"\n[[kv_namespaces]]\nbinding = "ACCOUNTS"\nid = "${kvId || "test"}"\n${far}[[d1_databases]]\nbinding = "INBOX_DB"\ndatabase_name = "${name}"\ndatabase_id = "${dbId || "test"}"\n${far}[[r2_buckets]]\nbinding = "DATA"\nbucket_name = "on-this-computer"\n`);
-  const { getPlatformProxy } = req("wrangler"), look = async (fn) => { const p = await getPlatformProxy({ configPath: cfg, persist: { path: store } }); try { return await fn(p.env); } finally { await p.dispose(); } };
+  writeFileSync(cfg, `name = "${name}"\nmain = "x.js"\ncompatibility_date = "2026-08-06"\n[[kv_namespaces]]\nbinding = "ACCOUNTS"\nid = "${kvId || "test"}"\n${far}[[d1_databases]]\nbinding = "INBOX_DB"\ndatabase_name = "${name}"\ndatabase_id = "${dbId || "test"}"\n${far}[[r2_buckets]]\nbinding = "DATA"\nbucket_name = "${local ? "on-this-computer" : name}"\n${far}`);
+  const { getPlatformProxy } = req("wrangler"); look = async (fn) => { const p = await getPlatformProxy({ configPath: cfg, persist: { path: store } }); try { return await fn(p.env); } finally { await p.dispose(); } };
   const recover = (...a) => node([join(here, "recover.mjs"), ...a, "--key", key, "--config", cfg], { RECOVER_PERSIST: store, NODE_PATH: process.env.NODE_PATH || join(dirname(req.resolve("wrangler/package.json")), "..") });
   if (!ok("both start empty", await look(async (e) => { for (const [k, v] of f.env.DATA.b) if (k.startsWith(V1)) await e.DATA.put(k, v.u); return !(await e.ACCOUNTS.list()).keys.length && !(await e.INBOX_DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'").all()).results.length; }))) throw new Error("not empty, so not this test's own: nothing written");
   // ---- the recovery itself, with the command a person would use
@@ -61,9 +63,11 @@ try {
 } catch (e) { ok("the test ran to its end", false, e.message); }
 finally {
   // deleted by the random name, which wrangler matches whole, never by an id
-  if (madeKv || madeDb) {
+  if (madeKv || madeDb || madeBucket) {
     if (process.argv.includes("--keep")) console.log("kept: " + name);
-    else { let r = madeKv ? wrangler("kv", "namespace", "delete", name, "-y") : { code: 0 }; ok("the test accounts store is deleted", r.code === 0, r); r = madeDb ? wrangler("d1", "delete", name, "-y") : { code: 0 }; ok("the test database is deleted", r.code === 0, r); }
+    else { let r = madeKv ? wrangler("kv", "namespace", "delete", name, "-y") : { code: 0 }; ok("the test accounts store is deleted", r.code === 0, r); r = madeDb ? wrangler("d1", "delete", name, "-y") : { code: 0 }; ok("the test database is deleted", r.code === 0, r);
+      // a bucket has to be empty first. The binding here can only be this test's own bucket
+      if (madeBucket) { if (look) await look(async (e) => { for (;;) { const l = await e.DATA.list(); if (!l.objects.length) break; for (const o of l.objects) await e.DATA.delete(o.key); } }).catch((x) => ok("the test bucket is emptied", false, x.message)); r = wrangler("r2", "bucket", "delete", name); ok("the test bucket is deleted", r.code === 0, r); } }
   }
   try { rmSync(dir, { recursive: true, force: true }); } catch {}
 }
