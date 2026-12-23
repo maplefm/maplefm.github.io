@@ -9,7 +9,9 @@ let bad = 0; const ok = (n, c, note) => { if (!c) bad++; console.log((c ? "ok   
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, DESK = { viewport: { width: 1366, height: 900 } };
 async function open(b, dev, url, o = {}) {
   const c = await b.newContext(Object.assign({ serviceWorkers: "block" }, dev, o));
-  await c.route("**/*", (r) => r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" }, body: "" }));
+  // pictures from elsewhere answer with a dot: a picture that fails is taken out, and the page would shrink under the scroll
+  const DOT = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+  await c.route("**/*", (r) => r.request().resourceType() === "image" ? r.fulfill({ contentType: "image/gif", body: DOT }) : r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" }, body: "" }));
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { let f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (f.endsWith(path.sep)) f += "index.html"; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ contentType: MIME[path.extname(f)] || "text/plain", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
   const p = await c.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
   await p.goto("https://maplefm.gg" + url); await p.waitForTimeout(700); return p;

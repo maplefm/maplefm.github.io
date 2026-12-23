@@ -314,7 +314,9 @@
    "fm-qcheck",
    "fm-qlog",
    "fm-qlog-",
-   "fm-qtab"
+   "fm-qtab",
+   "fm-qwait-at",
+   "fm-signed-out"
   ],
   "keys": [
    "Enter",
@@ -327,8 +329,7 @@
   "reads and sends": [
    "\"/data/play.json",
    "\"https://classicrank.com/api/v1/characters/",
-   "ACCT + \"/me",
-   "ACCT + \"/me/quests"
+   "ACCT + \"/me"
   ],
   "controls": [
    "addb",
@@ -414,7 +415,8 @@
    "keydown",
    "online",
    "scroll",
-   "storage"
+   "storage",
+   "visibilitychange"
   ],
   "button words": [
    "Add it",
@@ -428,9 +430,11 @@
    "Open ▾ Search and filter",
    "Quest guide",
    "Show",
+   "Sign in",
    "Sign in with Discord",
    "Start",
    "Started ✓",
+   "Try again",
    "Where each step is, with Directions",
    "Yes, mark them"
   ]
@@ -518,6 +522,7 @@
   "saved": [
    "fm-build",
    "fm-build-mode",
+   "fm-build-of-",
    "fm-build-type",
    "fm-dir",
    "fm-map-from",
@@ -643,6 +648,7 @@
    "mousedown",
    "mouseenter",
    "mouseleave",
+   "online",
    "scroll",
    "toggle"
   ],
@@ -655,7 +661,10 @@
    "Open map",
    "Route here",
    "Show",
+   "Sign in",
    "Start over from typical",
+   "Try again",
+   "Trying",
    "● Where I am",
    "★ Where I'm going"
   ]
@@ -757,6 +766,8 @@
    "/bot/",
    "/contribute.html",
    "/crafting/",
+   "/earn/crew/join",
+   "/earn/payto",
    "/guides/",
    "/guides/scan-and-earn/",
    "/how-it-works.html",
@@ -797,12 +808,14 @@
    "Claim",
    "Copy a Discord message",
    "Copy link",
+   "Crew code",
    "Crew earnings",
    "Join",
    "Join the Club FM Discord",
    "Join their crew",
    "My scanning",
    "No",
+   "Sign in",
    "Yes, that's me"
   ]
  },
@@ -1303,7 +1316,9 @@
    "fm-map-me",
    "fm-me",
    "fm-nudge",
+   "fm-qguide",
    "fm-sell-src",
+   "fm-signed-out",
    "fm-sold",
    "fm-sound",
    "fm-sync-at",
@@ -1317,7 +1332,9 @@
    "fm-trades",
    "fm-trades-base",
    "fm-trades-was",
+   "fm-unsent-at",
    "fm-visit",
+   "fm-watch-seen",
    "fm-world",
    "fm-worth"
   ],
@@ -1357,7 +1374,6 @@
    "\"https://api.maplefm.gg/public/popular",
    "\"https://api.maplefm.gg/public/stats",
    "\"https://api.maplefm.gg/public/supporters",
-   "\"https://api.maplefm.gg/wrongprice",
    "\"https://classicrank.com/api/v1/characters",
    "ACCT + \"/data/live",
    "ACCT + \"/data/sig",
@@ -1365,9 +1381,6 @@
    "ACCT + \"/gone",
    "ACCT + \"/link/",
    "ACCT + \"/logout",
-   "ACCT + \"/me",
-   "ACCT + \"/me/alerts",
-   "ACCT + \"/me/settings",
    "ACCT + \"/public/gone",
    "LIVE + \"data/icons/",
    "LIVE + \"data/icons/index.json",
@@ -1464,6 +1477,7 @@
   ],
   "listens for": [
    "DOMContentLoaded",
+   "beforeunload",
    "blur",
    "change",
    "click",
@@ -1477,6 +1491,7 @@
    "mouseenter",
    "mouseleave",
    "mouseover",
+   "offline",
    "online",
    "pagehide",
    "pageshow",
