@@ -4961,6 +4961,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var PICK_COPY = false;
   function pick(name, nav) {
     if (CARD && name !== CARD) { cardSay({ open: name }); return; }
+    $("asked").hidden = true; $("asked").textContent = "";
     CAME = null; if (window.FMEQB && FMEQB.came) FMEQB.came(null); if (LHL && LHL.n !== name) LHL = null;          // another item: the Discord link's highlight is done
     earnNudge(1);
     var was = cardOpen(), h = "#item=" + encodeURIComponent(name) + (state.tab === "deals" ? "&deals" : "");
@@ -7936,9 +7937,13 @@ function holdNote(seen, post, bits, t, open, rec) {
       // Glowing Mushroom Spore and its prices). It opens itself; only a name no list knows goes to the nearest match.
       if (!hit) for (i = 0; i < D.list.length; i++) if (D.list[i].item.toLowerCase() === lk) { hit = D.list[i].item; break; }
       if (!hit && DB[lk]) hit = DB[lk][0];
-      if (!hit) { var h = searchItems(name, 1); if (h.length) hit = h[0].n; }
+      // SA-32 (Dec 22 2026): a name nobody knows opened the nearest item as if that had been asked for, or nothing at all.
+      // The card now says it is the closest name; with nothing close, the name goes into the search, which says nothing matches.
+      var near = false; if (!hit) { var h = searchItems(name, 1); if (h.length) { hit = h[0].n; near = true; } }
+      if (!hit) { state.sel = null; try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} if (!CARD) { $("q").value = name.slice(0, 60); render(); } }
       if (hit && (hit !== state.sel || !cardOpen())) { try { pick(hit, first ? "load" : true); jumpToCard(); } catch (e) {} }
       else if (hit) { try { jumpToCard(); } catch (e) {} }
+      if (near) { $("asked").textContent = "No item is called \u201c" + name.slice(0, 60) + "\u201d. This is the closest name."; $("asked").hidden = false; }
       first = false;
     }, 250);
   }
