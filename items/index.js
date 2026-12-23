@@ -24,7 +24,7 @@
     var v = q.value.trim().toLowerCase(), k = sort.value, shown = 0, words = v.split(/\s+/).filter(Boolean);
     cats.forEach(function (c) {
       var box = c.querySelector(".its"), its = [].slice.call(box.children), more = c.querySelector(".more");
-      // only what changes is touched: moving and hiding all 1,900 items on every key kept a slow phone busy
+      // only what changes is touched: not every item on every key
       var was = its.slice(); its.sort(function (a, b) { var x = key(a, k), y = key(b, k); return x < y ? -1 : x > y ? 1 : 0; });
       if (its.some(function (a, i) { return a !== was[i]; })) { var all = document.createDocumentFragment(); its.forEach(function (a) { all.appendChild(a); }); box.appendChild(all); }
       var hits = its.filter(function (a) { return match(a.dataset.n, v); }), cap = v || open[c.dataset.c] || CAT ? 1e9 : SHOW, on = 0;

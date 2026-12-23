@@ -685,7 +685,7 @@
           else parts("colp", k, c, 2000);
         });
         // a list of listings came as one small object per listing ({"@": row}); as plain row numbers it crosses, and is
-        // looked up, several times faster
+        // looked up instead
         var isRef = function (x) { return x && typeof x["@"] === "number"; };
         var refs = function (v) {
           if (!v || typeof v !== "object") return v;
@@ -8360,7 +8360,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   document.addEventListener("visibilitychange", function () { if (!document.hidden) freshPoll(); });
   (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
   SNAP_DONE = SNAP_P.then(function (j) { return snapDecodeAsync(j); }).then(function (d) {
-    SNAP_P = Promise.resolve(null);   // let go of the download: it kept the first board (some 50 MB) for the whole visit, beside each newer one
+    SNAP_P = Promise.resolve(null);   // let go of the download: it kept the first board for the whole visit, beside each newer one
     if (D && D.engine) return;   // the club engine's board already landed
     if (CARD && !d) { cardSay({ failed: 1 }); return; }   // a card never builds the whole board itself
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
@@ -8382,7 +8382,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       }
       cardSay({ ready: 1, at: d.snapAt || 0 }); return;
     }
-    // Nor does anyone on data saver or a 2G or 3G line: 1 MB they may never look at, ahead of the pictures they do
+    // Nor does anyone on data saver or a 2G or 3G line: they may never look at it, and it comes ahead of the pictures they do
     if (!(LITE && other === "Windia") && !thinLine()) setTimeout(function () { var go = function () { if (!hasRaw()) worldBoard(other); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go(); }, 3000);
   });
   dbReady.then(function () { poll(); setInterval(poll, 60000); }); setInterval(renderMaint, 60000);

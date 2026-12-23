@@ -1,7 +1,7 @@
 // Item pages are built once a day; this swaps in the board's current numbers when the page opens.
 // Worlds (Nov 29 2026): the page shows the visitor's world, the one they picked on the board (fm-world, or ?w=).
 // Each world's files follow one rule, so a new world needs only its name here and on the board: prices in
-// prices-<world>.json (a quarter of summary-<world>-public.json, which is read instead when it is missing), records in
+// prices-<world>.json (cut from summary-<world>-public.json, which is read instead when it is missing), records in
 // records-<world>.json.
 var FM_WORLDS = ["Windia", "Zenith"];
 var FM_WORLD = (function () {

@@ -61,8 +61,8 @@ def public_summary(j):
 
 
 # The small public price file (Dec 22 2026). The item, quest, crafting, map and training pages each show a handful of
-# prices and downloaded the whole public summary for them: about 246 KB, four fifths of an item page. This is the same
-# file with only what those pages read, a quarter of the size. It is cut from the public summary, so it can never hold
+# prices and downloaded the whole public summary for them. This is the same
+# file with only what those pages read. It is cut from the public summary, so it can never hold
 # anything that one doesn't. Same shape on purpose: a page that can't get it reads the big one instead.
 PRICES = ("item", "typ", "lo", "hi", "n", "kind", "check", "conf", "salesN", "vol", "equip", "basis", "v2p")
 

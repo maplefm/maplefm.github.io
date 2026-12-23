@@ -102,7 +102,7 @@ body.follow .sitenav,body.follow .playbar,body.follow .hero,body.follow .sum,bod
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/";
   var $ = function (id) { return document.getElementById(id); };
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
-  var NF = new Intl.NumberFormat("en-US"); function fmt(n) { return NF.format(+n || 0); }   // one formatter: making a new one each time took a fifth of a second
+  var NF = new Intl.NumberFormat("en-US"); function fmt(n) { return NF.format(+n || 0); }   // one formatter for the whole list
   function itemSlug(n) { return n.replace(/: (Lesser|Intermediate|Greater)$/, function (m, t) { return " " + ({ Lesser: "100%", Intermediate: "60%", Greater: "10%" }[t]); }).toLowerCase().replace(/%/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
   var D = null, DONE = {}, HIDE = false, FOLLOW = /[?&]follow=1/.test(location.search), PIP = null;
   try { DONE = JSON.parse(localStorage.getItem("fm-route") || "{}") || {}; } catch (e) {}

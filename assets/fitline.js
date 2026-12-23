@@ -3,8 +3,8 @@
 // still match. Only a name that won't fit even then goes to a second line. Names are never cut short.
 //
 // Measuring a table makes the browser lay it out again. This used to measure after every single name, table by table,
-// and once more for the whole page after every tap: 1 to 3 seconds of a frozen phone on a long quest or crafting page
-// (Dec 22 2026). Now every table takes a step together (all the changes, then all the measuring), the number of names
+// and once more for the whole page after every tap, which
+// held long quest and crafting pages up (Dec 22 2026). Now every table takes a step together (all the changes, then all the measuring), the number of names
 // to wrap is worked out and then checked, and a table nobody touched is not fitted twice. The outcome is the same to the letter:
 // tests/fitline-same.cjs holds it to the old way.
 (function () {

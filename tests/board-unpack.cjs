@@ -1,6 +1,6 @@
 // The finished board is unpacked in the background and handed to the page in parts, with each item's grade details still
-// packed until something asks for them (assets/board.js, Dec 22 2026: receiving it took a slowed phone over a
-// second). Nothing may be lost or mixed up on the way: this opens the board on the recorded market, unpacks the same
+// packed until something asks for them (assets/board.js, Dec 22 2026).
+// Nothing may be lost or mixed up on the way: this opens the board on the recorded market, unpacks the same
 // download again in one go, the plain way, and compares every item, every listing and every link between them.
 // Also: most equips are still packed after the first screen (that is the time saved), and reading one twice, or after
 // a new sale, gives the same answer. PLANT=row|grade|sale changes one value first: the comparison must then fail.
