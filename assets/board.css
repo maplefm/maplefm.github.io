@@ -1989,7 +1989,7 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .wtb .ltab.on small { color: inherit; opacity: .75; }
 .wtb .ltab:not(.on):hover { background: var(--panel2); }
 .wtb .ltab:focus-visible, .pbhide:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.salesw.ltab-sales { margin-top: 6px; }
+.salesw.ltab-sales { margin-top: 6px; } @media (max-width: 640px) { .salesw.ltab-sales { margin-top: -11px; } }   /* as close under the Sort by box as Where to buy */
 /* the Price by stat button reads as a button: filled, bold */
 .pbjump { background: var(--accent, #7c4de6); color: #fff; border-color: transparent; font-size: .84rem; padding: 8px 14px; box-shadow: 0 2px 8px rgba(124,77,230,.35); }
 .pbjump:hover { filter: brightness(1.08); }

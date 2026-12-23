@@ -226,7 +226,7 @@
 .fr .dl-sm .dl-tv .dl-s { display: none; } @media (max-width: 356px) { .fr .dl-w1 .dl-s { display: none; } }
 /* Watch at the top of an item's window says so in words */
 .fr .share .sh.cstar.cstar { width: auto; padding: 0 10px; font: 700 13px/1 var(--body); white-space: nowrap; }
-@media (pointer: coarse) { .fr .side .share { gap: 8px; } .fr .side .share .sh { width: 44px; height: 44px; border-radius: 12px; } .fr .side .sh::after { inset: 0; } }
+@media (pointer: coarse) { .fr .side .share { gap: 8px; } .fr .side .share .sh { width: 44px; height: 44px; border-radius: 12px; } .fr .side .sh::after { inset: 0; } .fr .side .wtitle { min-height: 69px; } }   /* one height with the buttons and with the item's name, or the window slips each time it is drawn again */
 /* a shop under a stat on a phone: when it was seen and "Report sold" stand under each other, so the place keeps one line
    and the seller's name is never cut */
 .fr .b2-phone .b2-shop:has(> .b2-rep) { grid-template-columns: 58px minmax(0, 1fr) auto; row-gap: 6px; } .fr .b2-phone .b2-shop:has(> .b2-rep) > :is(.b2-pr, .b2-wh) { grid-row: 1 / 3; } .fr .b2-phone .b2-shop > .b2-rep { grid-column: 3; grid-row: 2; justify-self: end; }
