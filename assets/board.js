@@ -184,9 +184,60 @@
   // Super Megaphone, Dec 2 2026: singles sold at 60K and 66.7K and a stack of 30 at 30K each; the 555K to 1.1M asks the
   // old price followed are stacks read as one megaphone.
   var V2_LOOKED = { "Super Megaphone": 1 };
+  // A bundle size shared by a family of items (Dec 22 2026, Holiday Mystery Fashion Crate): crates sell in stacks of 11,
+  // and a new crate whose "11" has never been read can't learn it for itself, so its stacks went out as one crate at the
+  // stack's price. On by the owner's yes of Dec 22 2026, for the fashion crates (stacks of 11) in both worlds; false turns
+  // it off. See "A bundle borrowed from its family" above priceV2.
+  var BUNDLE_KIN = true;
+  // family (the end of the item's name) -> bundle size. Seed only: a size learned this build from a sibling wins.
+  // Fashion crates: whenever a crate's count is read it is 11, and the owner confirmed on Dec 22 2026 that the Holiday
+  // crates sell in stacks of 11 too. Add a family only on that kind of proof.
+  var KIN_SIZE = { "fashion crate": 11 };
   // the pump's own headless build (tools/snapshot.py serves the site as maplefm.test): the only place the summary's
   // extra work (stack prices, equips by grade) runs, so a visitor's browser never pays for it
   var PUMP_BUILD = false; try { PUMP_BUILD = location.hostname === "maplefm.test"; } catch (e) {}
+  // A bundle borrowed from its family (BUNDLE_KIN): an item with no usual bundle of its own takes its family's size.
+  // Its price each is, first, its own singles': its "1 for" listings fall in two groups with a clear gap (2.5 times or
+  // more), 5+ low ones and 2+ high ones, and the high ones' middle 0.6 to 1.6 times the size times the low ones' middle. Else (too few
+  // singles of its own, as Zenith's Mystery Fashion Crate with one listing at 1.6M) the middle of its siblings' prices
+  // each in the same world: a learned bundle's, a sibling's own singles as above, or a sibling whose "1 for" prices
+  // all sit within 2.5 times of each other; a sibling 4 times the cheapest one or more is all stacks and left out.
+  // Either way the usual per-listing test still decides (priceV2): a listing only becomes a bundle when it is over 4
+  // times that price each and its price divided by the size is half to double it, so a single stays a single.
+  function kinFamily(n) { var k = Object.keys(KIN_SIZE); for (var i = 0; i < k.length; i++) if (n.toLowerCase().slice(-k[i].length) === k[i]) return k[i]; return ""; }
+  function kinSingles(ps, size) {
+    // the singles' middle when the prices split into singles and stacks of about size: the lowest gap that passes, with
+    // 2+ prices above it (a lone joke price on top, 18,888,888 over stacks at 1.9M, looks like a stack of the stacks)
+    for (var i = 5; i < ps.length - 1; i++) {
+      if (ps[i] / ps[i - 1] < 2.5) continue;
+      var each = median(ps.slice(0, i)), r = median(ps.slice(i)) / each;
+      if (each >= 10000 && r >= size * 0.6 && r <= size * 1.6) return each;
+    }
+    return 0;
+  }
+  function kinBundles(ub, b1) {
+    var learned = {};
+    Object.keys(ub).forEach(function (n) { var f = kinFamily(n); if (f && ub[n].n > 1) learned[f] = ub[n].n; });
+    var sizeOf = function (f) { return f ? (learned[f] || KIN_SIZE[f]) : 0; };
+    var prices = function (n) { return Object.keys(b1[n] || {}).map(function (k) { return b1[n][k]; }).sort(function (a, b) { return a - b; }); };
+    var own = {}, ref = {};
+    Object.keys(b1).concat(Object.keys(ub)).forEach(function (n) {
+      var f = kinFamily(n); if (!f || (ref[f] && ref[f][n] !== undefined)) return;
+      var ps = prices(n), e = ub[n] ? ub[n].each : 0;
+      if (!e) { own[n] = kinSingles(ps, sizeOf(f)); e = own[n]; }
+      if (!e && ps.length >= 5 && ps[ps.length - 1] <= ps[0] * 2.5) e = median(ps);
+      if (e >= 10000) (ref[f] || (ref[f] = {}))[n] = e;
+    });
+    Object.keys(b1).forEach(function (n) {
+      if (ub[n]) return;
+      var f = kinFamily(n), size = sizeOf(f);
+      if (!size || !canStack(n, "")) return;
+      if (own[n]) { ub[n] = { n: size, each: own[n], kin: f }; return; }
+      var es = Object.keys(ref[f] || {}).filter(function (m) { return m !== n; }).map(function (m) { return ref[f][m]; });
+      var low = es.length ? Math.min.apply(null, es) : 0; es = es.filter(function (e) { return e < low * 4; });
+      if (es.length) ub[n] = { n: size, each: median(es), kin: f, from: "family" };
+    });
+  }
   function priceV2(it, now, sellerLast, itemLast) {
     var H = 36e5, DAYms = 24 * H, back = {};
     it.asks.forEach(function (x) { if (x.chat) return; var k = String(x.s).toLowerCase() + "|" + x.u; if (!(back[k] >= x.t)) back[k] = x.t; });
@@ -1234,11 +1285,13 @@
     // whole bundle (half to double its price each), is that bundle. Only for items worth 10K+ each: cheap Etc items
     // (screws, leather) have real singles priced all over the place.
     var bq = {}, bt = {};
-    ordered.forEach(function (s) { if (/chat/.test(s.src || "")) return; s.rows.forEach(function (r) { var q = r.q || 1; if (!(r.p > 0)) return; var n = snapScroll(canon(r.i).n); bt[n] = (bt[n] || 0) + 1; if (q < 2 || q >= 50) return; var b = bq[n] || (bq[n] = {}); (b[q] || (b[q] = [])).push(r.p / q); }); });
+    var b1 = {};   // the "1 for" listings of each item, one per seller and price (BUNDLE_KIN)
+    ordered.forEach(function (s) { if (/chat/.test(s.src || "")) return; s.rows.forEach(function (r) { var q = r.q || 1; if (!(r.p > 0)) return; var n = snapScroll(canon(r.i).n); bt[n] = (bt[n] || 0) + 1; if (q === 1) (b1[n] || (b1[n] = {}))[String(r.s).toLowerCase() + "|" + r.p] = r.p; if (q < 2 || q >= 50) return; var b = bq[n] || (bq[n] = {}); (b[q] || (b[q] = [])).push(r.p / q); }); });
     // a phone or a first visit loads only the last day or so of scans, too few to see the usual bundle: the server's
     // board (summary "ub", worked out from two weeks of scans) fills in what this build can't see for itself
     var usualBundle = Object.assign({}, sumUB());
     Object.keys(bq).forEach(function (n) { var best = 0, bn = 0; Object.keys(bq[n]).forEach(function (q) { if (bq[n][q].length > bn) { bn = bq[n][q].length; best = +q; } }); if (bn >= 8 && bn >= bt[n] * 0.1 && median(bq[n][best]) >= 10000) usualBundle[n] = { n: best, each: median(bq[n][best]) }; });
+    if (BUNDLE_KIN) kinBundles(usualBundle, b1);
     UB = usualBundle;
     var latest = ordered.length ? Date.parse(ordered[0].at) : now;
     // One player, one name: IGNs don't care about case, and the reader mixes up look-alike letters
