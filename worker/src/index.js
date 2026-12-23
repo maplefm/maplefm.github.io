@@ -22,7 +22,7 @@ import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW, etDay, KEEP_PUB_S } from "./fast.js";
 import { dmSend } from "./dm.js";
-import { holdTable, holdSure, holdDeals, holdPosts, heldUntil, isHeld, itemOf, listings, markHeld, mayHold } from "./hold.js";
+import { holdTable, holdSure, holdDeals, holdPosts, heldUntil, isHeld, itemOf, listings, looksOf, markHeld, mayHold, MAX_S } from "./hold.js";
 import { shownName } from "./names.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
@@ -1593,6 +1593,14 @@ async function publicFast(env, world) {
   }
   return new Response(FAST_PUB[world].body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=10", "Access-Control-Allow-Origin": "*" } });
 }
+// what the fast lane knows about every listing (hold.js, listings), for a listing asked about by itself. Read once per 10 seconds
+const FAST_LOOKS = {};
+async function fastLooks(env, world) {
+  world = world === "Zenith" ? "Zenith" : "Windia";
+  const c = FAST_LOOKS[world], at = Date.now();
+  if (c && at - c.at <= 10e3 && at >= c.at) return c.m;
+  return (FAST_LOOKS[world] = { at, m: listings((await fastDocs(env, world, { keepS: KEEP_PUB_S })).docs, Math.floor(at / 1000)) }).m;
+}
 // Club and Mega Deals: the same fast lane without the 10-minute deal hold, for the signed-in board's live updates
 // (Nov 28 2026: /data/live?after= ran out of CPU on the grown inbox, so members get new listings this way, like
 // everyone else, a few KB every 15 seconds). Anyone else asking gets the public copy.
@@ -1632,7 +1640,7 @@ export async function holdRule(env, world) {
   } else if (ref) holdSure(c.table, c.table, named.at, Date.now());      // still the newest
   return { table: c ? c.table : null, posts: holdPosts(feed, Math.floor(Date.now() / 1000)), feed };
 }
-export function holdForget() { delete HOLD_T.Windia; delete HOLD_T.Zenith; delete FAST_PUB.Windia; delete FAST_PUB.Zenith; }   // tests
+export function holdForget() { delete HOLD_T.Windia; delete HOLD_T.Zenith; delete FAST_PUB.Windia; delete FAST_PUB.Zenith; delete FAST_LOOKS.Windia; delete FAST_LOOKS.Zenith; }   // tests
 
 // One archive file (a JSON array of upload docs) a doc at a time, straight off the network: inbox.json is past 45 MB and
 // reading it whole (text, parse, stringify, marks) ran the Worker out of memory, which cut the full bundle off
@@ -2194,7 +2202,9 @@ export async function linkOpen(req, env, code, deps) {
   // a sold copy is public (hold.js, rule 5), unless the same seller still has another at that price under protection, or
   // there are no records to tell by
   const row = { s: rec.s, i: rec.item, p: rec.ask || rec.p, q: rec.q || 1, t, x: rec.x };
-  const held = isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R.table, R.posts, nowS);
+  // another copy of the same listing, or another look at it, can be what protects it (hold.js, listings)
+  const looks = nowS - t < 2 * MAX_S ? looksOf(await (D.fastLooks || fastLooks)(env, rec.w), row) : undefined;
+  const held = isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R.table, R.posts, nowS, 0, looks);
   let open = !held;
   if (held) {
     const id = await (D.sessionId || sessionId)(req, env);
@@ -2202,7 +2212,7 @@ export async function linkOpen(req, env, code, deps) {
     open = !!(acct && !acct.locked && await (D.isClub || isClub)(acct, env));
   }
   const out = { item: rec.item, w: rec.w || "Windia", t, sold: open && !!rec.sold };
-  if (open) { out.s = rec.s || ""; out.p = rec.p || 0; } else { out.held = true; out.until = heldUntil(row, R.table, R.posts, nowS); }      // until: when to ask again
+  if (open) { out.s = rec.s || ""; out.p = rec.p || 0; } else { out.held = true; out.until = heldUntil(row, R.table, R.posts, nowS, looks); }      // until: when to ask again
   return json(out, 200, H);
 }
 // Every bot link carries its world and a ref tag by post type and world (Nov 29 2026). A deal or sale link names the

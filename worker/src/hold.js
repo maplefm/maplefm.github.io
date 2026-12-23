@@ -135,7 +135,7 @@ export function itemOf(name, table) {
   return table.items.get(n) || (table.names[n] && table.items.get(table.names[n])) || null;
 }
 // everything the policy knows about one row, or null when it has nothing to do with it. looks: what every open row of the
-// same listing tells (listings below); without it, only the row itself
+// same listing tells (listings below)
 function look(r, table, rec, nowS, looks) {
   const names = nameKeys(r.i), n0 = String(r.i || "").toLowerCase(), e = table ? itemOf(r.i, table) : null;
   if (table && table.names[n0]) names.push(table.names[n0]);
@@ -150,7 +150,8 @@ function look(r, table, rec, nowS, looks) {
   // The clock of something the prices' own build hasn't written down runs from the first look that showed it, not from the
   // newest scan: when the listing first reached us, or, if its stats make it more of a deal, when they were first read
   const more = bits & ~plain & (plain & B_ITEM ? 0 : plain ? B_LINE : B_LINE | B_COULD);
-  const came = looks ? looks.came : r.came || 0, since = more ? Math.max(came, looks ? looks.stats.get(JSON.stringify(r.x)) || 0 : r.read || 0) : came;
+  let since = looks.came;
+  if (more) since = Math.max(since, Math.min(...[...looks.stats.values()].filter((v) => (holdBits(e, u, v.x) & more) === more).map((v) => v.at)));
   let t = last;
   if (table && since) t = Math.min(last, Math.max(Math.floor(since / 1000), seen ? holdEnd(seen[0], null, rec) : 0));
   const start = holdStart(seen, post, bits, t, rec);
@@ -159,25 +160,42 @@ function look(r, table, rec, nowS, looks) {
 // a row without its own time has its upload's
 const ownTime = (r, d, nowS) => (r && !r.t ? Object.assign({}, r, { t: Math.floor((Date.parse(d.at) || nowS * 1000) / 1000) }) : r);
 // The open rows of upload documents, by listing: when it first reached us (ms, by any scanner) and every reading of its
-// stats with the first moment we had it. A scan that shows no stats says nothing about them, so it never frees a listing
-// that another look knows to be a deal. more: what listings() found in other documents
+// stats { at, x } with the first moment we had it. One listing can be several copies with stats of their own, and the same
+// copy can be read differently: what one reading protects is protected for all of them (rule 2).
+// more: what listings() found in other documents
 export function listings(docs, nowS, more) {
   const m = new Map();
   for (const d of docs) if (d && Array.isArray(d.rows)) for (const r of d.rows) {
     if (!r || r.so || r.k === "b" || nowS - ownTime(r, d, nowS).t >= 2 * MAX_S) continue;      // (older looks change nothing)
-    const k = holdKey(r.s, r.i, r.p), x = r.x || r.known, came = r.came || ownTime(r, d, nowS).t * 1000; let o = m.get(k);
+    const k = holdKey(r.s, r.i, r.p), came = r.came || ownTime(r, d, nowS).t * 1000; let o = m.get(k);
     if (!o) { const e = more && more.get(k); m.set(k, o = { came: Math.min(came, e ? e.came : came), stats: new Map(e ? e.stats : []) }); } else o.came = Math.min(o.came, came);
-    if (x) { const j = JSON.stringify(x), at = Math.max(came, r.read || 0); o.stats.set(j, Math.min(o.stats.get(j) || Infinity, at)); }
+    addReads(o.stats, r, came);
   }
   return m;
 }
+function addReads(stats, r, came) {
+  const put = (at, x) => { const j = JSON.stringify(x), was = stats.get(j); if (!was || at < was.at) stats.set(j, { at, x }); };
+  let own = r.x && JSON.stringify(r.x);
+  for (const [at, x] of r.reads || []) { put(at, x); if (JSON.stringify(x) === own) own = null; }
+  if (own) put(came, r.x);
+  return stats;
+}
+// what listings() found about this row
+export const looksOf = (all, r) => (all && nameKeys(r.i).map((n) => all.get(holdKey(r.s, n, r.p))).find(Boolean)) || undefined;
+const alone = (r) => ({ came: r.came || 0, stats: addReads(new Map(), r, r.came || 0) });
+// the row once for each way it was read
+const readings = (r, looks) => [r.x ? r : null, ...[...looks.stats.values()].map((v) => v.x)].map((x) => (x === r ? r : Object.assign({}, r, { x })));
 // when a listing goes public (epoch seconds), 0 for "it was never protected"
-export function heldUntil(r, table, rec, nowS) { const h = look(r, table, rec, nowS); return h ? h.end : unsure(r, table, nowS) ? nowS + 60 : 0; }      // unsure: ask again in a minute
+export function heldUntil(r, table, rec, nowS, looks) {
+  looks = looks || alone(r);
+  const end = Math.max(0, ...readings(r, looks).map((y) => (look(y, table, rec, nowS, looks) || { end: 0 }).end));
+  return end || (unsure(r, table, nowS) ? nowS + 60 : 0);      // unsure: ask again in a minute
+}
 // may the public not see this row yet? table: holdTable(...), rec: holdPosts(...), both of the row's own world
 export function isHeld(r, table, rec, nowS, came, looks) {
   if (!r || r.k === "b") return false;
-  const x = r.x ? [r.x] : looks ? [null, ...[...looks.stats.keys()].map((j) => JSON.parse(j))] : [null, r.known || null];
-  return x.some((y) => held(y === r.x ? r : Object.assign({}, r, { x: y }), r, table, rec, nowS, came, looks));
+  looks = looks || alone(r);
+  return readings(r, looks).some((y) => held(y, r, table, rec, nowS, came, looks));
 }
 // r: the row with one reading of its stats, own: as it came
 function held(r, own, table, rec, nowS, came, looks) {
@@ -186,7 +204,7 @@ function held(r, own, table, rec, nowS, came, looks) {
   // nor is one that came 25 minutes ago while nobody could be sure of the prices, however often it is scanned again
   const first = own.came || came;
   if (first && (!table || first > table.sure) && nowS * 1000 - first >= MAX_S * 1000) return false;
-  const h = look(r, table, rec, nowS, looks || { came: own.came || 0, stats: new Map([[JSON.stringify(r.x), own.read || 0]]) });
+  const h = look(r, table, rec, nowS, looks);
   if (!h) return unsure(own, table, nowS, came);
   if (nowS >= h.end) return false;
   return !r.so || !!(h.seen && h.seen[2] > 0);
@@ -200,7 +218,7 @@ export function holdSure(table, was, named, nowMs) {
   table.sure = Math.max((was && was.sure) || 0, made, named && made ? Math.min(named, made + STALE_MS) : 0);
   return table;
 }
-// r.came: when the listing first reached us (ms, fast.js), r.read: when its stats were first read, if later; came: when its document did; with neither, its scan's own time
+// r.came: when the listing first reached us (ms, fast.js), r.reads: every reading of its stats, [when, stats]; came: when its document did; with neither, its scan's own time
 function unsure(r, table, nowS, came) {
   if (!table || table.sure == null || r.so) return false;
   const at = r.came || came || (r.t || nowS) * 1000;
