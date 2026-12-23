@@ -23,7 +23,7 @@ async function ctx() {
   await c.route(/api\.maplefm\.gg\/(hit|speed)/, (r) => r.fulfill({ status: 204, body: "" }));
   await c.route(/live\/data\/itemguide\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: GUIDE }));
   const json = (re, o) => c.route(re, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(o) }));
-  await json(/live\/data\/summary-public\.json/, { rows: [] }); await json(/live\/data\/world\.json/, WORLD);
+  await json(/live\/data\/(summary-public|prices-windia)\.json/, { rows: [] }); await json(/live\/data\/world\.json/, WORLD);
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { const u = new URL(r.request().url()), f = path.join(SITE, u.pathname); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" }); r.fulfill({ status: 200, contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }); });
   return c;
 }
