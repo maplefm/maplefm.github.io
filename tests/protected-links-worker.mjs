@@ -113,10 +113,14 @@ for (const w of ["Windia", "Zenith"]) {
   const see = (at, rows) => ({ now: () => at, holdRule: R(at), fastLooks: async (e, w) => (w === "Zenith" ? HD.listings([{ at: new Date(t0 * 1000).toISOString(), rows }], at) : new Map()) });
   r = await open(e6, "TwinTwinTwinTwin", see(t0 + 899, [row(X(2)), row(X(4))])); ok("another copy at that price is a deal by its stats: this copy's link is held too, and says until when", r.body.held === true && r.body.until === t0 + 900 && !leaks(r.body), r.body);
   r = await open(e6, "TwinTwinTwinTwin", see(t0 + 900, [row(X(2)), row(X(4))])); ok("and opens with it", r.body.s === "SellerQq", r.body);
+  // the other copy was scanned 5 minutes after this link was made: the link follows the listing's clock, not its own
+  const late = Object.assign(row(X(4)), { t: t0 + 300 });
+  for (const [m, held] of [[299, false], [300, true], [1199, true], [1200, false]]) { r = await open(e6, "TwinTwinTwinTwin", see(t0 + m, m < 300 ? [row(X(2))] : [row(X(2)), late]));
+    ok("a second copy, a deal, 5 minutes after the link was made: " + (held ? "held" : "open") + " at " + (m / 60).toFixed(1) + " minutes", held ? r.body.held === true && !leaks(r.body) : r.body.s === "SellerQq", r.body); }
   r = await open(e6, "TwinTwinTwinTwin", see(t0 + 60, [row(X(2))])); ok("no such copy: open at once", r.body.s === "SellerQq", r.body); }
 { // one rule for every public path: the link asks hold.js and isClub, exactly as /data/live does
   const src = fs.readFileSync(path.join(SRC, "index.js"), "utf8"), lo = src.slice(src.indexOf("export async function linkOpen"), src.indexOf("export function siteLink"));
-  ok("/link uses the board's hold rule (holdRule, isHeld, heldUntil) and no private timer", /holdRule\)\(env, w\)/.test(lo) && /isHeld\(rec\.sold && R\.table \? Object\.assign\(\{ so: true \}, row\) : row, R\.table, R\.posts, nowS, 0, looks\)/.test(lo) && /heldUntil\(row/.test(lo) && !/<\s*HOLD_S\b/.test(lo), lo.slice(0, 120));
+  ok("/link uses the board's hold rule (holdRule, isHeld, heldUntil) and no private timer", /holdRule\)\(env, w\)/.test(lo) && /isHeld\(rec\.sold && R\.table \? Object\.assign\(\{ so: true \}, row\) : row, R\.table, R\.posts, nowS, looks \? looks\.came : 0, looks\)/.test(lo) && /heldUntil\(row/.test(lo) && !/<\s*HOLD_S\b/.test(lo), lo.slice(0, 120));
   ok("/link and /data/live decide members with the same isClub", /isClub\)\(acct, env\)/.test(lo) && /const club = acct \? await isClub\(acct, env\)/.test(src), "");
 }
 

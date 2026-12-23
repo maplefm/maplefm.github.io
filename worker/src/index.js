@@ -2204,7 +2204,7 @@ export async function linkOpen(req, env, code, deps) {
   const row = { s: rec.s, i: rec.item, p: rec.ask || rec.p, q: rec.q || 1, t, x: rec.x };
   // another copy of the same listing, or another look at it, can be what protects it (hold.js, listings)
   const looks = nowS - t < 2 * MAX_S ? looksOf(await (D.fastLooks || fastLooks)(env, rec.w), row) : undefined;
-  const held = isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R.table, R.posts, nowS, 0, looks);
+  const held = isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R.table, R.posts, nowS, looks ? looks.came : 0, looks);
   let open = !held;
   if (held) {
     const id = await (D.sessionId || sessionId)(req, env);
