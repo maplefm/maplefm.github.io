@@ -139,6 +139,13 @@ const CASES = {
     await p.evaluate(() => { localStorage.setItem("fm-qguide", "x".repeat(600000)); let s = "x".repeat(1 << 20), n = 0; while (s.length) { try { localStorage.setItem("junk" + n++, s); } catch (e) { s = s.slice(0, s.length >> 1); } } }); await trade(p, C); await wait(3500);
     ok("the quest guide's spare copy makes way: nothing to warn about", (await sees(p)) !== undefined && !/out of space/.test(await sees(p)) && (await here(p)).includes(C) && (await acct(rig)).includes(C), [await sees(p), await here(p)]); await c.close(); void asked;
   },
+  // the file holds all that was typed in: trades, the sell list, and the watchlist with its alert prices
+  async copy() {
+    const { st, p } = await start(); await p.evaluate((n) => { const t = Date.UTC(2026, 11, 1); localStorage.setItem("fm-sell", JSON.stringify([{ i: n[2], q: 7, t }])); localStorage.setItem("fm-watch", JSON.stringify({ [n[1]]: { t, under: 1234567, underT: "1,234,567" }, [n[2]]: { t } })); }, [A, B, C]); await p.reload(); await ready(p); await wait(1500);
+    st.mode = "big"; await trade(p, B); await until(p, /no room/); const [d] = await Promise.all([p.waitForEvent("download"), press(p, "Download a copy")]), f = fs.readFileSync(await d.path(), "utf8"), day = "2026-12-01T00:00:00.000Z";
+    const rows = f.split("\n"), want = ["to sell," + day + "," + C + ",,7,", "watchlist," + day + "," + B + ",,,1234567", "watchlist," + day + "," + C + ",,,"];
+    ok("the copy holds both trades with what was paid, the sell list, and the alert price", rows.length === 6 && [A, B].every((n) => rows.some((r) => r.startsWith("trades,") && r.endsWith("," + n + ",buy,1,1000000"))) && want.every((r) => rows.includes(r)), f);
+  },
   // two tabs of one browser: when one of them gets it saved, the other stops warning
   async tabs() {
     const { rig, st, c, p } = await start(), q = await open(c); st.mode = "down"; await trade(p, B); await until(p, /Not saved/); st.mode = ""; await q.bringToFront(); await trade(q, C); const all = [A, B, C].sort().join(); for (let i = 0; i < 80 && (await acct(rig)) !== all; i++) await wait(150);

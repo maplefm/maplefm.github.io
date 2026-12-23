@@ -289,6 +289,8 @@ jobs:
         run: python3 tests/quick-deals.py && python3 tests/pump-fast.py && python3 tests/inbox-incremental.py && node tests/dm.mjs && node tests/watch-dms.mjs && node tests/stat-alert-dms.mjs && python3 tests/dealcheck.py
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
         run: python3 tests/bundle-misread.py
+      - name: "A new fashion crate's stacks of 11 are priced per crate, singles stay singles"
+        run: python3 tests/bundle-kin.py
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
         run: python3 tests/pair-overlap.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
@@ -699,7 +701,7 @@ jobs:
           FIXTURE: market-a
         run: |
           PHONE=1 node --experimental-sqlite tests/save-warning.mjs
-          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup
+          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup copy
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
