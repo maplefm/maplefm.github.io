@@ -253,6 +253,29 @@ srv.listen(PORT, async () => {
     ok(`phone ${dev.viewport.width}: landing on Where to scan now, the page jumps less than 0.1 while its data arrives`, cls < 0.1, cls.toFixed(3));
     await c.close();
   }
+  // H8 for Zenith: the saved world is known before the section is drawn, so nothing Windia-only appears and goes (5 tries)
+  for (const dev of [{ ...pw.devices["iPhone 13"] }, { viewport: { width: 1440, height: 900 } }]) {
+    const all = [];
+    for (let i = 0; i < 5; i++) {
+      const c = await b.newContext(dev); await routes(c);
+      await c.addInitScript(() => { try { localStorage.setItem("fm-world", "zenith"); } catch (e) {} window.__cls = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__cls += e.value; })).observe({ type: "layout-shift", buffered: true }); });
+      const p = await c.newPage(); await p.goto(U("/contribute.html#where")); await p.waitForTimeout(2000);
+      all.push(await p.evaluate(() => window.__cls)); await c.close();
+    }
+    ok(`Zenith ${dev.viewport.width}: landing on Where to scan now never jumps 0.1 or more (5 tries)`, all.every((x) => x < 0.1), all.map((x) => x.toFixed(3)).join(" "));
+  }
+  // H11: on a phone, "Show N more" really shows every place and the last line
+  {
+    const c = await b.newContext({ ...pw.devices["iPhone 13"] }); await routes(c);
+    const few = JSON.parse(covnow()); few.last = Object.fromEntries(Object.entries(few.last).slice(0, 24));
+    await c.route(/covnow/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(few), headers: { "access-control-allow-origin": "*" } }));
+    const p = await c.newPage(); await p.clock.setFixedTime(AT + 60e3); await p.goto(U("/contribute.html#where")); await p.waitForTimeout(1200);
+    const btn = await p.evaluate(() => (document.querySelector("#wh-cold button") || {}).textContent || ""); const want = +(/Show (\d+) more/.exec(btn) || [])[1];
+    await p.locator("#wh-cold button").click(); await p.waitForTimeout(200);
+    const after = await p.evaluate(() => ({ labels: [...document.querySelectorAll("#wh-cold span:not(.msg)")].filter((x) => x.offsetParent).length, last: [...document.querySelectorAll("#wh-cold span.msg")].filter((x) => x.offsetParent).map((x) => x.textContent) }));
+    ok("phone 390: Show N more shows every place in the list and the line about the rest", want > 0 && after.labels === 6 + want && after.last.some((t) => /^And \d+ more spots not read for a day/.test(t)), btn + " " + JSON.stringify(after));
+    await c.close();
+  }
   // the bounty sentence goes when the pay settings stop paying it; a stale file says it may be out of date
   {
     const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); await routes(c);

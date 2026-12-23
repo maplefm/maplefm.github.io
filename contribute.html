@@ -194,13 +194,17 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 #where .cold { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 #where .cold span { font: 600 13px var(--body); padding: 6px 8px; text-align: center; white-space: nowrap; border-radius: 999px; background: var(--soft); color: var(--accent-ink); border: 1px solid var(--line); }
 #where .cold span.hot { background: var(--down-soft); color: var(--down); border-color: var(--down); }
-@media (max-width: 520px) { #wh-hr span:nth-child(n+7), #wh-cold span:nth-child(n+13) { display: none; } #where .whf:last-child { margin-bottom: 56px; } }
+@media (max-width: 520px) { #wh-hr span:nth-child(n+7) { display: none; } #where .whf:last-child { margin-bottom: 56px; } }
 #where .cold .btnx { grid-column: 1 / -1; justify-self: start; } #where .cold [hidden] { display: none; }
 /* messages take the whole width and wrap; while loading, invisible stand-ins hold the list's usual height so nothing jumps */
 #where .cold { position: relative; }
 #where .cold span.msg { grid-column: 1 / -1; white-space: normal; text-align: left; background: none; border: 0; padding: 6px 0; font-weight: 400; color: var(--muted); }
 #where .cold span.msg.load { position: absolute; left: 0; top: 0; }
 #where .cold .ph { visibility: hidden; }
+/* a Zenith player (saved before the section is drawn, below) gets Zenith's layout from the first paint: no Windia-only
+   parts and no Windia stand-ins, just the one-line "Show Zenith's cold rooms" place */
+html.wz #wh-hrh, html.wz #wh-hrnote, html.wz #wh-hr, html.wz #wh-hrsbox, html.wz #wh-age, html.wz #where .cold .ph { display: none; }
+html.wz #where .cold span.msg.load { display: none; } html.wz #where .cold button.ph { display: inline-block; }
 @media (max-width: 899px) { #where .cold .ph:nth-of-type(n+8) { display: none; } }
 #where .whf { border-top: 1px solid var(--line); margin-top: 12px; }
 #where .whf > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font: 700 16px var(--display); list-style: none; }
@@ -360,9 +364,9 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     <div class="ask" id="crewjoin" hidden></div>
   </section>
 
-  <section class="card" id="where" aria-labelledby="where-t">
+  <section class="card" id="where" aria-labelledby="where-t"><script>try{if(/^zenith$/i.test(localStorage.getItem("fm-world")||""))document.documentElement.classList.add("wz")}catch(e){}</script>
     <h2 id="where-t">Where to scan now</h2>
-    <h3 class="covh">Cold rooms <small id="wh-world">Windia</small></h3>
+    <h3 class="covh">Cold rooms <small id="wh-world">Windia</small></h3><script>if(document.documentElement.classList.contains("wz"))document.getElementById("wh-world").textContent="Zenith"</script>
     <p class="note">Not read for a day.<span id="wh-bounty" style="visibility:hidden"> Sales caught here earn the cold-room bounty.</span></p>
     <p class="note" id="wh-age" style="visibility:hidden">As of 12:00 PM Eastern. Read times show at least 30 minutes late.</p>
     <div class="cold" id="wh-cold"><span class="msg load">Loading…</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><button type="button" class="btnx ghost ph" tabindex="-1" aria-hidden="true">Show 4 more</button></div>
@@ -818,7 +822,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 })();
 </script>
 <div class="kofitab" id="kofitab"><button type="button" class="kx" aria-label="Hide for now" onclick="this.parentNode.hidden=true">×</button><a href="https://ko-fi.com/maplefm" target="_blank" rel="noopener" title="Support Club FM on Ko-fi"><i>☕</i><b>Support Club FM</b><span>Donations keep Club FM free for everyone.</span></a></div>
-<script src="/assets/scanwhere.js?v=9" defer></script>
+<script src="/assets/scanwhere.js?v=10" defer></script>
 <script src="/assets/hit.js" defer></script>
 <script>
   // download clicks counted for the owner's scoreboard (the page and a tag only, like every visit)
