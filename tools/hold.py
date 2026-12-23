@@ -14,6 +14,9 @@ _SRC = open(os.path.join(HERE, "..", "worker", "src", "hold.js"), encoding="utf-
 def _const(n): return float(re.search(r"\b%s = ([\d.]+)" % n, _SRC).group(1))
 HOLD_S, WAIT_S, WIN_S = (int(_const(n)) for n in ("HOLD_S", "WAIT_S", "WIN_S"))
 MAX_S = WAIT_S + HOLD_S
+# how long the record keeps a deal. The Mega Deals tab shows the last 24 hours (worker/src/index.js megaFeed), so all of them. It
+# kept the last 400, which in Windia was about 7 hours: 79 of the 172 deals posted in a day (Dec 22 2026). A busy day has 1,300
+KEEP_S, KEEP_MAX = 25 * 3600, 5000
 DEAL_OFF = round(1 - _const("DEAL_CUT"), 4)
 
 def ask(op, rows, summary, feed, now, complete=True):
@@ -69,7 +72,7 @@ def sign(entries, was, summary, now, changed):
     held = summary.get("held") if isinstance(summary.get("held"), dict) else {}
     due = any(isinstance(v, list) and old < v[0] + WIN_S <= now for v in held.values())
     if not (changed or moved or due or now - old >= 600): return None
-    return entries[-400:] + [{"asof": int(now), "board": summary.get("at") or 0, "run": run, "gaps": gaps[-6:]}]
+    return [d for d in entries if now - int(d.get("t") or 0) <= KEEP_S][-KEEP_MAX:] + [{"asof": int(now), "board": summary.get("at") or 0, "run": run, "gaps": gaps[-6:]}]
 
 def _asof(path):
     try: return int((report(json.load(open(path, encoding="utf-8"))) or {}).get("asof") or 0)

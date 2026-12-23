@@ -2921,7 +2921,12 @@ function holdNote(seen, post, bits, t, open, rec) {
   function foreign(k) { var by = loadLS("fm-lists-by", {})[k], v = getLS(k); return !!by && v != null && by.indexOf(sumOf(v)) < 0; }
   var ODD = {}; ["fm-trades", "fm-sell", "fm-watch"].forEach(function (k) { if (foreign(k) || loadLS("fm-lists-odd", {})[k]) ODD[k] = 1; SNAP[k] = byName(k, loadLS(k, null)); });
   if (Object.keys(ODD).length) try { localStorage.setItem("fm-lists-odd", JSON.stringify(ODD)); } catch (e) {}   // until the account's copy has settled it
-  var POS = loadLS("fm-pos", []), WATCH = loadLS("fm-watch", {}), WSEEN = loadLS("fm-watch-seen", {});
+  // fm-watch-seen marks the watchlist moves already shown today ("item|day|up"). Only today's marks matter,
+  // so marks older than 3 days are dropped: kept forever, they filled the account's saved settings past the
+  // server's 60,000-character limit, and then nothing more was saved.
+  function pruneSeen(o) { var cut = Date.now() - 3 * DAY, keep = {}; Object.keys(o || {}).forEach(function (k) { var p = k.split("|"), t = Date.parse(p[p.length - 2]); if (!(t < cut)) keep[k] = o[k]; }); return keep; }
+  var POS = loadLS("fm-pos", []), WATCH = loadLS("fm-watch", {}), WSEEN = pruneSeen(loadLS("fm-watch-seen", {}));
+  try { if (localStorage.getItem("fm-watch-seen") != null) localStorage.setItem("fm-watch-seen", JSON.stringify(WSEEN)); } catch (e) {}
   (function () { var x = document.querySelector("#eqnote .eqx"); if (x) x.addEventListener("click", function () { saveLS("fm-eqnote", 1); $("eqnote").hidden = true; }); })();
   // ---------- My positions: a trade journal. Every buy and sell is logged; each sale is matched to the oldest copies
   // still held (first in, first out), so a win or loss is counted once, and what's left is valued at today's price.
@@ -3108,7 +3113,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     });
     var fresh = moved.filter(function (i) { var k = i.item + "|" + day + "|" + (i.mv[0] > 0 ? "up" : "down"); if (WSEEN[k]) return false; WSEEN[k] = 1; return true; });
     if (fresh.length) {
-      saveLS("fm-watch-seen", WSEEN);
+      WSEEN = pruneSeen(WSEEN); saveLS("fm-watch-seen", WSEEN);
       if (wArmed) {
         $("walert-new").hidden = false;
         var a = $("walert"); a.classList.remove("fresh"); void a.offsetWidth; a.classList.add("fresh");
@@ -6232,8 +6237,14 @@ function holdNote(seen, post, bits, t, open, rec) {
   // Signed in, the board's own settings (watchlist, positions, filters, theme, club key...) are kept with the
   // account, so a cleared browser or another PC gets them back. Nothing is sent when you are not signed in.
   var ACCT = "https://api.maplefm.gg", ME_ACCT = null, syncTimer = null;
-  var SYNC_KEYS = ["fm-watch", "fm-watch-th", "fm-watch-seen", "fm-pos", "fm-trades", "fm-fee", "fm-pf-period", "fm-sell", "fm-sell-hide", "fm-sold", "fm-min-profit", "fm-night", "fm-activity", "fm-fast-pct", "fm-sound", "fm-me", "fm-sell-src", "fm-buy-sort", "fm-tiers-seen", "fm-club", "fm-fb-tuck", "fm-ranks-open", "fm-gatherer", "fm-upd-hide", "fm-digest"];
-  function syncBlob() { var o = {}; SYNC_KEYS.forEach(function (k) { try { var v = localStorage.getItem(k); if (v != null) o[k] = v; } catch (e) {} }); return o; }
+  // fm-tiers-seen (every scanner's tier, to celebrate a move) is not kept with the account: it is a copy of public data,
+  // grew with every scanner to a quarter of a large account's settings, and was saved again on every board refresh.
+  var SYNC_KEYS = ["fm-watch", "fm-watch-th", "fm-watch-seen", "fm-pos", "fm-trades", "fm-fee", "fm-pf-period", "fm-sell", "fm-sell-hide", "fm-sold", "fm-min-profit", "fm-night", "fm-activity", "fm-fast-pct", "fm-sound", "fm-me", "fm-sell-src", "fm-buy-sort", "fm-club", "fm-fb-tuck", "fm-ranks-open", "fm-gatherer", "fm-upd-hide", "fm-digest"];
+  function syncBlob() {
+    var o = {};
+    SYNC_KEYS.forEach(function (k) { try { var v = localStorage.getItem(k); if (v != null && k === "fm-watch-seen") try { var w = JSON.stringify(pruneSeen(JSON.parse(v))); if (w !== v) { v = w; localStorage.setItem(k, w); } } catch (e) {} if (v != null) o[k] = v; } catch (e) {} });
+    return o;
+  }
   // The trade journal is merged, never replaced (Dec 22 2026). The account used to keep whichever device saved last, so
   // a trade logged on a phone was gone for good once a PC left open saved its own older list. fm-trades-base holds the
   // trade ids both sides had at the last save: a trade in it that one side no longer has was deleted there, a trade not
@@ -6745,20 +6756,28 @@ function holdNote(seen, post, bits, t, open, rec) {
     return best && best !== "SUCCESS" ? best : "";
   }
   // What the Worker needs to ask heldBy's question of a raw row: each priced line as [price, slots left, scrolls
-  // passed, {stat: total}]. Private summary only (tools/vault.py KEEP leaves it out of the public copy).
+  // passed, {stat: total}, what a deal on it says]. The last part is for the pump's quick deal check (tools/discord.py
+  // quick_rolls), which judges a new listing by these lines without waiting for the next board: the line's key, its
+  // sales, sellers and scanners, and its name in words. Private summary only (tools/vault.py KEEP leaves it out).
   function holdLines(i) {
     var b = fullBase(i.item).s || {}, out = [];
     Object.keys(i.rollTyp || {}).forEach(function (g) {
       var a = g.split("|"), r = i.rollTyp[g], mv = comboMap(a.slice(2).join("|")), tot = {}; if (!(r.n >= DEALN) || !b.SLOTS) return;
       Object.keys(mv).forEach(function (k) { tot[k] = (b[k] || 0) + mv[k]; });
-      out.push([Math.round(r.typ), b.SLOTS - a[0], +a[1], tot]);
+      out.push([Math.round(r.typ), b.SLOTS - a[0], +a[1], tot, { k: g, n: r.n, ns: r.ns, who: r.who, g: r.g, grade: lineLabel(i.item, g) }]);
     });
     return out;
+  }
+  // every stat that can tell this item's lines apart, with its base: a copy is on a line only when all of them fit it
+  function lineBase(i) {
+    var b = fullBase(i.item).s || {}, o = {};
+    LINESTATS.concat(Object.keys(valSet(i.item))).forEach(function (k) { o[k] = b[k] || 0; });
+    return o;
   }
   function summaryOf() {
     // fm-summary is Windia's quick start; another world's goes under its own key, which only the server's
     // snapshot (tools/snapshot.py, ZENITH mode) reads, so a page never shows one world's prices as another's
-    var rows = D.list.map(function (i) { var o = {}; if (PUMP_BUILD) { try { equipHeadFix(i); } catch (e) {} } SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); var SKs = PUMP_BUILD ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; if (PUMP_BUILD) o.hl = holdLines(i); }
+    var rows = D.list.map(function (i) { var o = {}; if (PUMP_BUILD) { try { equipHeadFix(i); } catch (e) {} } SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); var SKs = PUMP_BUILD ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; if (PUMP_BUILD) { o.hl = holdLines(i); if (o.hl.length) o.hb = lineBase(i); } }
       // rt: sold typical per "roll|slots used|stat|every stat that moved|scrolls passed" ("1|0|CRIT|CRIT+1|0": a clean pair with +1 crit rate), lines only (3 sales, 2 sellers);
       // the cheapest open listing for each roll, from the last 2 days, per "roll|stat|moves|slots used": what the chat bot quotes for "7 att wg"
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut) || heldL(l, Date.now())) return;   /* a deal inside the members' head start is not quoted by /price either */ var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
@@ -7300,7 +7319,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function seenTiers(reset) {
     var cur = {}; (D.whoAll || []).forEach(function (w) { cur[w.name] = [tierIdx(w.sales), w.rank]; });
     var old = null; try { old = JSON.parse(localStorage.getItem("fm-tiers-seen") || "null"); } catch (e) {}
-    try { syncTouch("fm-tiers-seen"); localStorage.setItem("fm-tiers-seen", JSON.stringify(cur)); } catch (e) {}
+    try { localStorage.setItem("fm-tiers-seen", JSON.stringify(cur)); } catch (e) {}
     if (reset || !old) return;
     var ups = [];
     (D.whoAll || []).forEach(function (w) { var o = old[w.name]; if (!o) return; if (cur[w.name][0] > o[0]) ups.push({ w: w, kind: "tier" }); else if (w.rank <= 3 && w.rank < o[1]) ups.push({ w: w, kind: "rank" }); });
