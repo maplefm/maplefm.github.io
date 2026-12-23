@@ -77,7 +77,13 @@ jobs:
           for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
           cd "$GITHUB_WORKSPACE"
           [ "$guide" = 1 ] || exit 0
-          if [ -n "$new" ]; then python3 tools/discord.py note "New quests" "$new\nSee them on https://maplefm.gg/quests.html" || true; fi
+          if [ -n "$new" ]; then POSTS_LOUD=1 python3 tools/discord.py note "New quests" "$new\nSee them on https://maplefm.gg/quests.html" || echo "new quests note" >> "$RUNNER_TEMP/posts-failed"; fi
           gh api -X POST repos/${{ github.repository }}/actions/workflows/itempages.yml/dispatches -f ref=main || true
         env:
           GH_TOKEN: ${{ github.token }}
+      # Dec 22 2026: a Discord post that didn't go out turns the job red here, after everything else in the job has run
+      # (tools/discord.py ends with 4 when Discord refused or didn't answer; the step above writes down which post)
+      - name: Every Discord post went out
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/posts-failed" ]; then echo "::error::Not posted to Discord: $(sort -u "$RUNNER_TEMP/posts-failed" | paste -sd, - | sed 's/,/, /g')"; exit 1; fi
