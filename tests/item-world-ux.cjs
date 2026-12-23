@@ -36,7 +36,7 @@ const Z = {
   "sure, without List at": [{}, { big: "6.66M to 8.88M", note: "Watched", v2p: "", grid: "Typical 7.77M|Sales seen 41|Listings seen 63" }],
   "clean gear": [{ equip: true, basis: "clean", v2p: [7990799, 5550555], best: 6110611 }, { big: "6.66M to 8.88MClean", note: "Watched", v2p: "", grid: "Typical, clean 7.77M|Sales seen 41|Listings seen 63" + (SMALL ? "" : "|Cheapest now 6.11M") }],
   "a lead": [{ conf: "lead", v2p: [7990799, 5550555] }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is what was seen", v2p: "", grid: "Typical not sure yet|Sales seen 41|Listings seen 63" }],
-  "asked only": [{ kind: "ask", salesN: 0, basis: "ask", conf: "lead" }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is what was seen", v2p: "", grid: "Typical not sure yet|Sales seen 0|Listings seen 63" }],
+  "asked only": [{ kind: "ask", salesN: 0, basis: "ask", conf: "lead" }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is from asking prices", v2p: "", grid: "Typical not sure yet|Sales seen 0|Listings seen 63" }],
   "too few sales": [{ salesN: 2 }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is what was seen", v2p: "", grid: "Typical not sure yet|Sales seen 2|Listings seen 63" }],
   "flagged": [{ check: true }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is what was seen", v2p: "", grid: "Typical not sure yet|Sales seen 41|Listings seen 63" }],
   "no price": [null, { big: "No Zenith price yet", note: "It fills in as players scan Zenith.", v2p: "", grid: "" }],

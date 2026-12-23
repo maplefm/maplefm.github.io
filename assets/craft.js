@@ -7,8 +7,8 @@
   var box = document.getElementById("cr"), src = document.getElementById("crd"), root = document.documentElement;
   if (!box || !src) return;
   var D = JSON.parse(src.textContent), ITEMS = D.i, RECIPES = D.r, WORLDS = ["Windia", "Zenith"];
-  var WORLD = window.fmWorld === "Zenith" ? 1 : 0, AT = D.at[WORLD] || 0, OLD = "", ASK = new URLSearchParams(location.search);
-  var phone = function () { return innerWidth <= 760; };
+  var WORLD = window.fmWorld === "Zenith" ? 1 : 0, AT = D.at[WORLD] || 0, OLD = "", READ = 0, ASK = new URLSearchParams(location.search);
+  var phone = function () { return innerWidth <= 1000; };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var num = function (n) { return n.toLocaleString("en-US"); };
   var mz = window.fmPriceMeso, M = function (n) { return '<span class="mz">' + mz(n) + "</span>"; };
@@ -41,7 +41,7 @@
   // ---- the recipes: an address for each, by name; a second recipe for the same item gets "-2"
   var BY = {}, KEY = [], AT_KEY = {};
   RECIPES.forEach(function (r, i) { var l = BY[r[0]] = BY[r[0]] || []; l.push(i); KEY[i] = ITEMS[r[0]][2] + (l.length > 1 ? "-" + l.length : ""); AT_KEY[KEY[i]] = i; });
-  var S = { prof: box.dataset.p || "", q: ASK.get("q") || "", lv: +ASK.get("lv") || 0, sort: /^(co|lv)$/.test(ASK.get("s")) ? ASK.get("s") : "se", open: -1, n: 1, max: Math.min(400, Math.max(40, +ASK.get("m") || 40)), pin: -1 };
+  var S = { prof: box.dataset.p || "", q: ASK.get("q") || "", lv: Math.max(0, +ASK.get("lv") || 0), sort: /^(co|lv)$/.test(ASK.get("s")) ? ASK.get("s") : "se", open: -1, n: 1, max: Math.min(400, Math.max(40, +ASK.get("m") || 40)), pin: -1 };
   var LIST = [], TOUCHED = false;
 
   function pic(i) { return '<span class="k-sl"><img src="/i/' + ITEMS[i][1] + '.png" alt="" loading="lazy" onerror="this.remove()"></span>'; }
@@ -67,7 +67,7 @@
   }
   function detail(i, n) {
     var r = RECIPES[i], notes = [], mine = grade(r[0]), makes = r[5] * n;
-    var h = '<div class="k-dt"><div class="k-d1"><div class="k-dh"><span role="status" class="k-vh" id="cy"></span><label>How many<span class="k-st"><button type="button" data-n="-1" aria-label="One fewer"' + (n < 2 ? " disabled" : "") + '>−</button><input id="cn" inputmode="numeric" autocomplete="off" value="' + n + '"><button type="button" data-n="1" aria-label="One more">+</button></span></label>' + (r[5] > 1 ? '<span class="k-mk">Makes ' + num(makes) + "</span>" : "") + '</div><ul class="k-ml">';
+    var h = '<div class="k-dt"><div class="k-d1"><div class="k-dh"><span role="status" class="k-vh" id="cy"></span><span class="k-hm">How many<span class="k-st"><button type="button" data-n="-1" aria-label="One fewer"' + (n < 2 ? " disabled" : "") + '>−</button><input id="cn" aria-label="How many" inputmode="numeric" autocomplete="off" value="' + n + '"><button type="button" data-n="1" aria-label="One more">+</button></span></span>' + (r[5] > 1 ? '<span class="k-mk">Makes ' + num(makes) + "</span>" : "") + '</div><ul class="k-ml">';
     r[3].forEach(function (m) {
       var p = grade(m[0]), q = m[1] * n, ab = sure(p) ? "" : "about ", own = craftIt(m[0]);
       if (!sure(p)) notes.push("<b>" + esc(ITEMS[m[0]][0]) + ":</b> " + LONG[p[1]]);
@@ -110,10 +110,14 @@
       : '<p class="k-none">No recipe matches. <button type="button" class="k-tx" data-clear>Clear the search</button></p>';
     document.getElementById("cc").textContent = all + (all === 1 ? " recipe" : " recipes") + (S.lv ? " up to level " + S.lv : "") + (phone() ? ", " + { se: "highest price first", co: "lowest cost first", lv: "lowest level first" }[S.sort] : "");
   }
+  // how old the prices are: until when shops were read (READ), or the day the prices were worked out where that isn't known
   function dated() {
-    var p = document.getElementById("cd"), d = new Date(AT), day = AT ? d.toLocaleDateString("en-US", { month: phone() ? "short" : "long", day: "numeric" }) : "";
-    p.classList.toggle("k-old", !!OLD);
-    p.textContent = OLD === "failed" ? "Today's " + WORLDS[WORLD] + " prices didn't load. " + (day ? "These are from " + day + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "." : "") : OLD ? "The newest " + WORLDS[WORLD] + " prices we have are from " + d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "." : (phone() ? WORLDS[WORLD] + " prices" : "Prices") + (day ? " from " + day : "");
+    var p = document.getElementById("cd"), W = WORLDS[WORLD], old = OLD || READ && Date.now() - READ > 3 * 36e5, d = new Date(OLD ? AT : READ || AT);
+    var time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }), day = OLD || READ || AT ? d.toLocaleDateString("en-US", { month: phone() ? "short" : "long", day: "numeric" }) : "";
+    var at = d.toDateString() === new Date().toDateString() ? time : day + ", " + time, t = OLD && !AT ? "" : OLD ? day + ", " + time : at;
+    p.classList.toggle("k-old", !!old);
+    p.textContent = OLD === "failed" ? "Today's " + W + " prices didn't load. " + (t ? "These are from " + t + "." : "") : OLD ? "The newest " + W + " prices we have are from " + t + "."
+      : old ? "No " + W + " shops read since " + t + ". Prices may be out of date." : (phone() ? W + " prices" : "Prices") + (READ ? (phone() ? " up to " : " from shops read up to ") + t : day ? " from " + day : "");
   }
 
   // ---- the page
@@ -186,5 +190,9 @@
   }
   function rows() { box.querySelectorAll(".k-rb").forEach(function (b) { var f = b.querySelectorAll(".k-fg"), r = RECIPES[+b.dataset.i]; f[0].innerHTML = "<i>Cost </i>" + costHtml(r); f[1].innerHTML = "<i>Sells for </i>" + sellHtml(r); }); }
   var done = false, end = function () { if (!done) { done = true; OLD = "failed"; dated(); } }, timer = setTimeout(end, 12000);
+  // when each Windia shop spot was last read (tools/pulse.py, 30 minutes behind on purpose); Zenith has no such file
+  if (!WORLD) fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/covnow.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+    if (j.world === "Windia" && j.last) READ = 1000 * Object.keys(j.last).reduce(function (a, k) { return Math.max(a, +j.last[k] || 0); }, 0); dated();
+  }).catch(function () {});
   window.fmPrices().then(function (j) { if (!j || !j.rows) throw 0; done = true; clearTimeout(timer); fresh(j); }).catch(function () { clearTimeout(timer); end(); });
 })();

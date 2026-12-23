@@ -98,7 +98,9 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
       var asks = r.kind !== "sale" || /^(asknow|ask|asks)$/.test(r.basis || ""), conf = { verified: "Verified", watched: "Watched", lead: "Lead" }[r.conf];
       say(span("rng", hi > lo && meso(lo) !== meso(hi) ? meso(lo) + " to " + meso(hi) : meso(r.typ)), "", live);
       if (clean && big) { var sm = document.createElement("small"); sm.textContent = "Clean"; big.appendChild(sm); }
-      if (note) put(note, (sure ? [(asks && !clean ? "From asking prices · " : "") + (conf || (asks && !clean ? "" : "From sales players watched"))] : ["No sure typical yet, the range is what was seen"]).concat(how ? [" · ", how] : []));
+      // the same words as tools/itempages.py; an empty part must not leave its dot behind
+      var from = !sure ? "No sure typical yet, the range is " + (asks ? "from asking prices" : "what was seen") : [asks && !clean ? "From asking prices" : "", conf || (asks ? "" : "From sales players watched")].filter(Boolean).join(" · ");
+      if (note) put(note, [from].concat(how ? [from ? " · " : "", how] : []));
       if (v2 && note) { var p = document.createElement("p"), la = document.createElement("b"), gb = document.createElement("b"); p.className = "note v2p"; la.className = gb.className = "mz"; la.id = "la"; gb.id = "gb"; la.textContent = meso(v2[0]); gb.textContent = meso(v2[1]); put(p, ["List at ", la, " · Good buy under ", gb]); note.parentNode.insertBefore(p, note.nextSibling); }
       if (grid) {
         var first = grid.firstElementChild;

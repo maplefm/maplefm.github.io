@@ -1567,6 +1567,9 @@
   "saved": [
    "fm-world"
   ],
+  "reads and sends": [
+   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/covnow.json"
+  ],
   "controls": [
    "cf",
    "cn",
@@ -1747,7 +1750,6 @@
   ],
   "button words": [
    "End",
-   "Go to",
    "Open as a mini window"
   ]
  },

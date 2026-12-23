@@ -34,7 +34,7 @@ const rowsOf = (j) => Object.fromEntries(j.rows.map((r) => [r.item, r]));
   const b = await pw[ENGINE || "chromium"].launch(), GUARD = [];
   // o: live {Windia, Zenith} the price files' answer (null: fails), late ms, js false, nocraft: the script doesn't arrive
   async function open(url, o = {}) {
-    const c = await b.newContext({ viewport: o.phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, javaScriptEnabled: o.js !== false, reducedMotion: "reduce" });
+    const c = await b.newContext({ viewport: o.phone ? { width: 390, height: 844 } : { width: o.w || 1440, height: 900 }, javaScriptEnabled: o.js !== false, reducedMotion: "reduce" });
     if (o.world) await c.addInitScript((w) => { if (!sessionStorage.getItem("t")) { localStorage.setItem("fm-world", w); sessionStorage.setItem("t", 1); } }, o.world);
     await c.route("**/*", async (r) => {
       const u = new URL(r.request().url()), cors = { "access-control-allow-origin": "*" };
@@ -44,6 +44,7 @@ const rowsOf = (j) => Object.fromEntries(j.rows.map((r) => [r.item, r]));
         if (o.late) await new Promise((y) => setTimeout(y, o.late));
         return (j ? r.fulfill({ contentType: "application/json", headers: cors, body: JSON.stringify(j) }) : r.fulfill({ status: 500, headers: cors, body: "" })).catch(() => {});
       }
+      if (/\/data\/covnow\.json$/.test(u.pathname) && o.read) return r.fulfill({ contentType: "application/json", headers: cors, body: JSON.stringify({ v: 1, world: "Windia", last: { "1|1": 5, "2|7": Math.floor(o.read / 1000) } }) });
       if (u.origin !== SITE) return r.fulfill({ status: 204, body: "" });
       if (o.nocraft && u.pathname === "/assets/craft.js") return r.abort();
       let f = decodeURIComponent(u.pathname); if (f.endsWith("/")) f += "index.html";
@@ -127,6 +128,21 @@ const rowsOf = (j) => Object.fromEntries(j.rows.map((r) => [r.item, r]));
     ok(`${v}: nothing is wider than the screen`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await p.context().close();
   }
   { const r = RECIPES.find((r) => r.mats.some(([m]) => (guide.items[m] || {}).c)), p = await open("/crafting/?o=x&q=" + encodeURIComponent(board(r.n))); await p.locator(".k-rb").first().click(); await p.locator("[data-go]").first().click(); ok("a material that can be crafted opens its own recipe", await p.locator(".k-rw.on").count() === 1 && r.mats.some(([m]) => true) && await p.locator(".k-rw.on .k-dt").isVisible()); await p.context().close(); }
+  // the amount: its box has a name, and the words beside it are only words
+  for (const ph of [true, false]) {
+    const p = await open("/crafting/?o=fairy-wand", { phone: ph }); await p.fill("#cn", "5"); await p.press("#cn", "Tab"); await p.mouse.click(...await p.evaluate(() => { const r = document.querySelector(".k-hm").getBoundingClientRect(); return [r.left + 12, r.top + r.height / 2]; }));
+    ok(`${ph ? "phone" : "computer"}: a press on the words "How many" changes nothing, and the box says its name`, await p.inputValue("#cn") === "5" && await p.getByRole("textbox", { name: "How many" }).count() === 1, await p.inputValue("#cn")); await p.context().close();
+  }
+  // tablets: rows stay low, an amount stays beside its material, every profession can be reached
+  for (const w of [768, 900, 1000, 1001, 1100]) {
+    const p = await open("/crafting/", { w }), x = await p.evaluate(() => ({ h: Math.max(...[...document.querySelectorAll(".k-rw")].slice(0, 12).map((e) => e.offsetHeight)), split: [...document.querySelectorAll(".k-m1>span")].filter((e) => e.getClientRects().length && e.firstChild && (() => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map((c) => Math.round(c.top))).size > 1; })()).length, wide: document.documentElement.scrollWidth - innerWidth, pf: (() => { const e = document.querySelector(".k-pf"); return e && e.offsetParent ? e.scrollWidth - e.clientWidth : 0; })() }));
+    ok(`${w} px wide: low rows, amounts beside their names, all professions there`, x.h <= 170 && !x.split && x.wide <= 0 && x.pf <= 1, x); await p.context().close();
+  }
+  // how old the prices are: until when shops were read, once that is known (Windia only)
+  { const at = Date.now() - 45 * 6e4, p = await open("/crafting/", { read: at }), t = await p.locator("#cd").innerText(); ok("the newest shop read is named", /^Prices from shops read up to .*\d+:\d\d [AP]M$/.test(t), t); await p.context().close();
+    const n = await open("/crafting/", { read: at, phone: true }); await n.setViewportSize({ width: 320, height: 800 }); const m = await n.locator("#cd").innerText(); ok("... on a narrow phone in fewer words, all on the screen", /^Windia prices up to .*\d+:\d\d [AP]M$/.test(m) && await n.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("cd")); return r.getBoundingClientRect().right <= innerWidth - 16; }), m); await n.context().close();
+    const q = await open("/crafting/", { read: Date.now() - 9 * 36e5 }), u = await q.locator("#cd").innerText(); ok("prices worked out ten minutes ago from shops read 9 hours ago are not called fresh", /^No Windia shops read since .*may be out of date\.$/.test(u), u); await q.context().close();
+    const z = await open("/crafting/?w=zenith", { read: at }), v = await z.locator("#cd").innerText(); ok("Zenith never shows Windia's reading time", /^Prices from [A-Z][a-z]+ \d+$/.test(v), v); await z.context().close(); }
   ok("no script errors", !GUARD.length, GUARD.slice(0, 3));
   await b.close(); console.log(bad ? bad + " FAILED" : "all passed"); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log("CRASHED", e.message); process.exit(3); });

@@ -38,7 +38,10 @@ main{max-width:720px;margin:0 auto;padding:14px 16px 48px}a{color:var(--accent)}
 .t-a{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 48px;align-items:start;margin-top:18px}
 .t-pv{padding:18px;border:1px solid var(--line2);border-radius:18px;background:var(--panel2)}
 .t-ty label{display:block;font-weight:700;margin-bottom:6px}.t-ty span{display:flex;align-items:center;gap:8px}.t-ty i{font-style:normal;font-weight:700;color:var(--muted)}.t-ty input{flex:1;min-width:0;min-height:44px;padding:0 14px;border:1px solid var(--field);border-radius:12px;background:var(--panel);color:var(--ink);font:500 1rem Inter,system-ui,sans-serif}
-.t-ch{margin-top:12px;padding:14px 16px;border-radius:14px;background:#18181b;color:#efeff1;font-size:.9375rem;line-height:1.5;min-height:112px}.t-ch p{margin:0;overflow-wrap:anywhere}.t-ch p+p{margin-top:8px}.t-ch b{margin-right:4px}.t-ch .v{color:#bf94ff}.t-ch .c{color:#4fd8b0}
+.t-ch{margin-top:12px;padding:14px 16px;border-radius:14px;background:#18181b;color:#efeff1;font-size:.9375rem;line-height:1.5;min-height:112px}
+/* room for an answer of the usual length from the start, so the button below doesn't move under a finger */
+@media (max-width:760px){.t-ch{min-height:196px}}@media (max-width:375px){.t-ch{min-height:216px}}@media (max-width:340px){.t-ch{min-height:239px}}
+.t-ch p{margin:0;overflow-wrap:anywhere}.t-ch p+p{margin-top:8px}.t-ch b{margin-right:4px}.t-ch .v{color:#bf94ff}.t-ch .c{color:#4fd8b0}
 .t-w{margin:10px 0 0;font-size:.875rem;color:var(--muted)}.t-w b{color:var(--ink)}.t-w.old{color:var(--warn);font-weight:600}
 .t-tb{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px}.t-tb button{min-height:44px;padding:0 14px;border:1px solid var(--line2);border-radius:999px;background:var(--panel);color:var(--ink);font:700 .875rem Inter,system-ui,sans-serif;cursor:pointer}.t-tb button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--ink);font:700 .9375rem Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer}.btn.go{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
@@ -86,27 +89,34 @@ main{max-width:720px;margin:0 auto;padding:14px 16px 48px}a{color:var(--accent)}
   }
   tabs.forEach(function (x) { x.addEventListener("click", function () { show(x.dataset.b); }); });
 
-  // the same answer a chat gets. from=page tells the server that somebody is trying it here, so it isn't counted as a chat
+  // the same answer a chat gets. from=page marks a try on this page, so the server can count it apart from chats
   function get(path) {
     var c = window.AbortController ? new AbortController() : null, t = c && setTimeout(function () { c.abort(); }, 8000);
-    return fetch(API + path, c ? { signal: c.signal } : {}).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (x) { clearTimeout(t); return x; }, function (e) { clearTimeout(t); throw e; });
+    return fetch(path, c ? { signal: c.signal } : {}).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (x) { clearTimeout(t); return x; }, function (e) { clearTimeout(t); throw e; });
   }
   function ask(q) {
-    var me = ++turn; $("cq").textContent = q; $("ca").textContent = "…";
-    get("/chat/price?from=page&q=" + encodeURIComponent(q)).then(function (x) { if (!x.trim()) throw 0; if (me === turn) $("ca").textContent = x.slice(0, 400); })
+    var me = ++turn, box = $("ca").closest(".t-ch"); box.style.minHeight = box.offsetHeight + "px";   // while waiting nothing below moves
+    $("cq").textContent = q; $("ca").textContent = "…";
+    get(API + "/chat/price?from=page&q=" + encodeURIComponent(q)).then(function (x) { if (!x.trim()) throw 0; if (me === turn) $("ca").textContent = x.slice(0, 400); })
       .catch(function () { if (me === turn) $("ca").textContent = "No answer just now. Try again in a moment."; });
   }
   $("tf").addEventListener("submit", function (e) { e.preventDefault(); var q = $("tq").value.trim(); if (!q) { $("tq").focus(); return; } ask(q); age(); });
 
-  // which world, and how old the prices are: when the board was last worked out, never "live". Not known: nothing is claimed
-  var AT = 0;
+  // which world, and how old the prices are: until when shops were read (covnow.json, 30 minutes behind on purpose), else
+  // when the board was last worked out (a refused update doesn't count). Neither known: nothing is claimed
+  function said(words, at, on) {   // on: "at " before a time of today
+    var w = $("tw"), b = document.createElement("b"), d = new Date(at), old = at && Date.now() - at > 3 * 36e5, today = d.toDateString() === new Date().toDateString();
+    var t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); if (!today) t = d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + ", " + t;
+    w.textContent = ""; b.textContent = "Windia"; w.appendChild(b); w.appendChild(document.createTextNode(" prices" + (at ? words + (today && on || "") + t : "") + (old ? ". They may be out of date." : "")));
+    w.classList.toggle("old", !!old);
+  }
   function age() {
-    get("/data/snap-status").then(function (x) { AT = +JSON.parse(x).at || 0; }).catch(function () {}).then(function () {
-      var w = $("tw"), old = AT && Date.now() - AT > 3 * 36e5, d = new Date(AT), today = d.toDateString() === new Date().toDateString();
-      w.textContent = ""; var b = document.createElement("b"); b.textContent = "Windia"; w.appendChild(b);
-      w.appendChild(document.createTextNode(" prices" + (AT ? ", worked out " + (today ? "at " : d.toLocaleDateString([], { month: "short", day: "numeric" }) + ", ") + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") + (old ? ". They may be out of date." : "")));
-      w.classList.toggle("old", !!old);
-    });
+    get("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/covnow.json").then(function (x) {
+      var j = JSON.parse(x), at = 1000 * Object.keys(j.last).reduce(function (a, k) { return Math.max(a, +j.last[k] || 0); }, 0);
+      if (j.world !== "Windia" || !at) throw 0; said(" from shops read up to ", at);
+    }).catch(function () {
+      return get(API + "/data/snap-status").then(function (x) { var j = JSON.parse(x); said(", worked out ", j.ok === true && +j.at || 0, "at "); });
+    }).catch(function () { said("", 0); });
   }
   $("copy").addEventListener("click", function () {
     (navigator.clipboard ? navigator.clipboard.writeText(BOTS[bot][1]) : Promise.reject()).then(function () { $("cps").textContent = "Copied."; })
