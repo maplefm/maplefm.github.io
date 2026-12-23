@@ -229,7 +229,9 @@ def main():
                 D("quest", qid, "ended", bool(o.get("ended")), over, url, "event window per the game's endTime " + str(st.get("endTime")))
             for fld, val in (("from", t_from), ("to", t_to)):
                 want = val.strftime("%Y-%m-%dT%H:%M") if val else None
-                if o.get(fld) != want: D("quest", qid, fld, o.get(fld), want, url)
+                # an event that ends at midnight may be listed by its last minute (tools/questgame.py): the same end
+                same = fld == "to" and val and (val.hour, val.minute) == (0, 0) and o.get(fld) == (val - datetime.timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M")
+                if o.get(fld) != want and not same: D("quest", qid, fld, o.get(fld), want, url)
             lv = st.get("levelMinimum")
             if lv is not None and o["lv"] != lv: D("quest", qid, "lv", o["lv"], lv, url)
             lv2 = rc.get("levelMinimum")
@@ -244,6 +246,12 @@ def main():
                 D("quest", qid, "kill", o["kill"], [[x["id"], x.get("count")] for x in (rc.get("mobs") or [])], url)
             for fld, keys in (("exp", ("exp",)), ("meso", ("meso", "money")), ("fame", ("fame", "pop"))):
                 gv = int(next((rw[k] for k in keys if rw.get(k) is not None), 0))
+                # a quest added from the game files alone (tools/questgame.py, "src": "game"): a script gives the amount
+                # and the reward summary says it ("188 EXP"); a summary kept as the game's words (rewtxt) carries it there
+                pat = {"exp": r"([\d,]+) EXP", "meso": r"([\d,]+) [Mm]esos?"}.get(fld)
+                if not gv and pat and o.get("src") == "game" and d.get("rewardSummary"):
+                    gv = sum(int(m.replace(",", "")) for m in re.findall(r"(?:^|\n|\\n)\s*" + pat + r"\s*(?=$|\n|\\n)", str(d["rewardSummary"])))
+                    if gv and not o[fld] and any(re.fullmatch(pat, x.strip()) and int(re.fullmatch(pat, x.strip()).group(1).replace(",", "")) == gv for x in o.get("rewtxt") or []): gv = 0
                 # a value the game files don't hold (a script gives it), reported on named sites or confirmed in game, is
                 # carried in the quest's 'unconfirmed' list: it is listed as unconfirmed, not as a difference
                 if o[fld] != gv:
@@ -256,7 +264,11 @@ def main():
             if not ritems and d.get("rewardSummary"):
                 ritems = [{"id": int(i), "count": int(c)} for i, c in re.findall(r"#i(\d+)#[^#]*#t\d+#\s*x\s*(\d+)", str(d["rewardSummary"]))]
             allget = bag((norm(x[0]), x[1]) for x in (o.get("get") or []) + (o.get("get2") or []))
-            if allget != bag((norm(iname(x["id"])), int(x["count"])) for x in ritems):
+            # a summary in plain words ("One random ornament") is kept as the game's words in rewtxt, not item by item
+            # (tools/questgame.py): every item the summary names must then be in those words, with its count
+            txt = norm(" ; ".join(o.get("rewtxt") or []))
+            in_txt = bool(txt) and o.get("src") == "game" and not allget and all(norm("%s x%d" % (iname(x["id"]), int(x["count"]))) in txt for x in ritems)
+            if allget != bag((norm(iname(x["id"])), int(x["count"])) for x in ritems) and not in_txt:
                 D("quest", qid, "get", {"get": o.get("get"), "get2": o.get("get2")}, [[iname(x["id"]), x["count"], x.get("job")] for x in ritems], url)
             in_get = {norm(x[0]) for x in o.get("get") or []}
             for x in ritems:
