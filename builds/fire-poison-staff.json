@@ -566,11 +566,10 @@
      ]
     },
     {
-     "map": "The Burnt Land V",
+     "map": "Lorang Lorang Lorang",
      "monsters": [
-      "Fire Boar",
-      "Lupin",
-      "Dark Axe Stump"
+      "Lorang",
+      "Tortie"
      ]
     }
    ],
@@ -587,18 +586,17 @@
      ]
     },
     {
-     "map": "Hanging Gardens of Rot",
-     "monsters": [
-      "Aqumander",
-      "Glowshroom",
-      "Rafflesia"
-     ]
-    },
-    {
      "map": "Hot Sand",
      "monsters": [
       "Tortie",
       "Clang"
+     ]
+    },
+    {
+     "map": "Remains (Tomb) I",
+     "monsters": [
+      "Skeledog",
+      "Mummydog"
      ]
     }
    ],
@@ -608,6 +606,14 @@
    "levels": "50 to 54",
    "maps": [
     {
+     "map": "Clang and Lorang",
+     "monsters": [
+      "Clang",
+      "Lorang",
+      "Tortie"
+     ]
+    },
+    {
      "map": "Line 2 (Area 2)",
      "monsters": [
       "Wraith",
@@ -616,19 +622,10 @@
      ]
     },
     {
-     "map": "Line 1 (Area 3)",
+     "map": "Hot Sand",
      "monsters": [
-      "Wraith",
-      "Jr. Wraith",
-      "Stirge"
-     ]
-    },
-    {
-     "map": "Dangerous Croko II",
-     "monsters": [
-      "Croco",
-      "Jr. Necki",
-      "Slime"
+      "Tortie",
+      "Clang"
      ]
     }
    ],
@@ -646,18 +643,16 @@
      ]
     },
     {
-     "map": "Remains (Tomb) III",
-     "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
-     ]
-    },
-    {
      "map": "Hot Sand",
      "monsters": [
       "Tortie",
       "Clang"
+     ]
+    },
+    {
+     "map": "Line 2 (Area 3)",
+     "monsters": [
+      "Wraith"
      ]
     }
    ],
@@ -667,18 +662,16 @@
    "levels": "60 to 64",
    "maps": [
     {
-     "map": "Remains (Tomb) III",
+     "map": "Line 2 (Area 3)",
      "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
+      "Wraith"
      ]
     },
     {
-     "map": "Hot Sand",
+     "map": "Wild Kargo's Area",
      "monsters": [
-      "Tortie",
-      "Clang"
+      "Wild Kargo",
+      "Cold Eye"
      ]
     },
     {
@@ -689,8 +682,7 @@
      ]
     }
    ],
-   "tip": "",
-   "split": true
+   "tip": ""
   },
   {
    "levels": "65 to 70",

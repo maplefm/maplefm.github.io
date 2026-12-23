@@ -6,7 +6,7 @@
   "build": "Fighter, sword (one-handed)",
   "pitch": "STR with DEX only to each one-handed sword's need. Power Strike and Slash Blast 20 by 23, then Sword Mastery, Rage and Final Attack.",
   "best_at": [
-   "Rage is +40 attack for you and your party",
+   "Rage is +40 attack power for you and your party",
    "Sword Mastery is +20 accuracy",
    "Final Attack: Sword hits 3 mobs"
   ],
@@ -637,18 +637,18 @@
      ]
     },
     {
+     "map": "Remains (Tomb) I",
+     "monsters": [
+      "Skeledog",
+      "Mummydog"
+     ]
+    },
+    {
      "map": "The Burnt Land IV",
      "monsters": [
       "Fire Boar",
       "Lupin",
       "Dark Axe Stump"
-     ]
-    },
-    {
-     "map": "Remains (Tomb) I",
-     "monsters": [
-      "Skeledog",
-      "Mummydog"
      ]
     }
    ],
@@ -694,14 +694,14 @@
      ]
     },
     {
-     "map": "Hot Sand",
+     "map": "The Forest of Evil II",
      "monsters": [
-      "Tortie",
-      "Clang"
+      "Malady",
+      "Zombie Lupin"
      ]
     },
     {
-     "map": "The Forest of Evil II",
+     "map": "The Forest of Evil I",
      "monsters": [
       "Malady",
       "Zombie Lupin"
@@ -796,8 +796,8 @@
   "Power Strike 20 hits one mob for 260% and Slash Blast 20 hits up to 6 for 130%. Max both first and by 23 you have a hit for one mob and a hit for groups.",
   "Precise Strikes 15 is +20 accuracy and +5% critical rate. The last 6 points of 1st job go into HP: Improved HP Recovery 5, then Max HP Increase 1, which needs it at 3 and is +10% max HP from its first point.",
   "Sword Mastery 5 opens Sword Booster, and Booster 1 already gives the full attack speed boost. Points 2 to 20 only make it last 300 seconds instead of 100 and cut its HP and MP cost from 30 to 10, so they wait.",
-  "Rage 1 goes in at 32: it's already +10 attack for 150 seconds for 1 SP, about +21% damage on a 47 attack Gladius.",
-  "Sword Mastery 20 comes before the rest of Rage. At 40 those 15 points raise your average hit about 28%, because mastery lifts your lowest hits; the other 29 points of Rage add 30 attack, about 43% on a 60 attack Traus. Per point Mastery is worth more, and it's +20 accuracy too.",
+  "Rage 1 goes in at 32: it's already +10 attack power for 150 seconds for 1 SP, for you and your party.",
+  "Sword Mastery 20 comes before the rest of Rage. At 40 those 15 points raise your average hit about 28%, because mastery lifts your lowest hits; the other 29 points of Rage add 30 attack power. Per point Mastery is worth more, and it's +20 accuracy too.",
   "Final Attack: Sword 1 goes in early: when you use an attack skill there's a 25% chance it unlocks Final Attack for 60 seconds, and while it's lit you can use it on up to 3 mobs for 140%. Points 2 to 30 raise that to 200%.",
   "Rush 1 at 33 is for getting around: it carries you forward and hits up to 6 mobs for 60%. Points 2 to 20 only raise that to 80%, so they come last.",
   "DEX only goes in when your gear needs it: 15 for Viking Sword at 20, 20 for Eloon at 25, 30 for Gladius at 30, 35 for Traus at 40, 40 for Hero's Gladius at 45 and 45 for Jeweled Katar at 50. Everything else goes into STR.",
@@ -806,7 +806,7 @@
  "mistakes": [
   "Putting points into Iron Body. It needs Max HP Increase 3, so the 3 points come out of Precise Strikes: 3 less accuracy and 1% less critical rate, for +20% weapon defense you recast every 300 seconds.",
   "Maxing Sword Booster early. Points 2 to 20 only stretch it from 100 to 300 seconds. That's 19 SP, over 6 levels, that should be in Mastery and Rage.",
-  "Leaving Rage at 0 until later. Its first point is +10 attack, about 21% on a Gladius, for 1 SP.",
+  "Leaving Rage at 0 until later. Its first point is +10 attack power, for 1 SP.",
   "Forgetting DEX before Viking Sword. It needs 15 DEX at 20, so put your AP at 19 and 20 into DEX, or you stay on Saw's 36 attack instead of 37, and a speed step slower."
  ],
  "compare": [

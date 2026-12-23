@@ -60,7 +60,7 @@ def checks(root):
     d = tempfile.mkdtemp()
     try:
         ch, rk = os.path.join(d, "c.json"), os.path.join(d, "r.json")
-        sub = {s: chars[s] for s in ("cleric", "assassin", "fighter-sword", "hunter") if s in chars}
+        sub = {s: chars[s] for s in ("cleric", "assassin", "fighter-sword", "hunter", "fire-poison") if s in chars}
         json.dump(sub, open(ch, "w"))
         p = subprocess.run(["node", os.path.join(root, "tools", "buildrank.cjs"), ch, WORLD, os.path.join(ROOT, "assets", "classic-skills.json"), rk], capture_output=True, text=True)
         ok(p.returncode == 0, "the ranking runs", p.stderr[-300:])
@@ -86,6 +86,34 @@ def checks(root):
                  and not R[s][str(int(L) + 1)].get("left_out_low")]
         ok(not falls, "with the same weapon, the best EXP an hour never falls a level later without a map listed apart", falls[:4])
         ok(any(e.get("left_out_low") for _, _, e in rows), "the test data has a level where a lower map is listed apart")
+        # party buffs in the guide count, from the game data's own numbers; Final Attack is said not to be counted
+        SKD = json.load(open(os.path.join(ROOT, "assets", "classic-skills.json")))["skills"]
+        sv = lambda i, f, lv: (lambda v: v[min(lv, len(v)) - 1] if isinstance(v, list) else v)(SKD[i]["lv"][f])
+        cs = {(s, c["lv"]): c for s in sub for c in sub[s]}
+        want = lambda s, L: [x for x in ([{"skill": "Rage", "level": cs[(s, L)]["skills"]["1101004"], "attack_power": sv("1101004", "pad", cs[(s, L)]["skills"]["1101004"])}] if cs[(s, L)]["skills"].get("1101004") else [])
+                            + [{"skill": "Meditation", "level": cs[(s, L)]["skills"][i], "magic_attack": sv(i, "mad", cs[(s, L)]["skills"][i])} for i in ("2101000", "2201000") if cs[(s, L)]["skills"].get(i)]]
+        ok(all(e.get("buffs") == want(s, int(L)) for s, L, e in rows), "Rage and Meditation are counted at the guide's own points, with the game data's numbers")
+        ok(any(e.get("buffs") for _, _, e in rows), "the test builds include a level with a buff counted")
+        # where Rage goes: beside the stats as attack power (the site's formula, like Claw Mastery), never added to the weapon's
+        # attack. The ranking's best map must be what the engine gives with Rage as attack power, and not the other reading
+        rl = [c for c in sub.get("fighter-sword", []) if c["skills"].get("1101004", 0) >= 30][:1]
+        if rl:
+            c = dict(rl[0], gearAcc=0); w = list(c["gear"].keys())[0]
+            js = ("const CD=require(%r),fs=require('fs');const E=CD.Engine(JSON.parse(fs.readFileSync(%r,'utf8')));"
+                  "try{E.calFromRuns(JSON.parse(fs.readFileSync(%r,'utf8')).runs)}catch(e){};const W=JSON.parse(fs.readFileSync(%r,'utf8'));const b=%s;"
+                  "const top=(x)=>{const f=E.rankMaps(x,W).fit.filter((h)=>(h.all||0)>=15);return f.length?Math.round(f[0].eph):0};"
+                  "const g=Object.assign({},b.gear[%r]);g.watk+=40;"
+                  "console.log(JSON.stringify({ap:top(Object.assign({},b,{apBuff:40})),wa:top(Object.assign({},b,{gear:{[%r]:g}}))}));") % (
+                  os.path.join(ROOT, "assets", "classic-dmg.js"), os.path.join(ROOT, "assets", "classic-skills.json"), os.path.join(ROOT, "data", "trainruns.json"), WORLD, json.dumps(c), w, w)
+            q = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+            v = json.loads(q.stdout) if q.returncode == 0 else {"ap": -1, "wa": -2}
+            e = R["fighter-sword"][str(c["lv"])]; got = e["maps"][0]["exp_h"] if e["maps"] else 0
+            ok(got == v["ap"] and v["ap"] < v["wa"], "Rage 30 goes in as +40 attack power beside the stats, not into the weapon's attack (best map %d an hour; as weapon attack %d)" % (v["ap"], v["wa"]), (got, v, q.stderr[-200:]))
+            ok(e["buffs"] and e["buffs"][0].get("attack_power") == 40 and "weapon_attack" not in e["buffs"][0], "the level lists Rage as attack power", e["buffs"])
+        fa = ("1101000", "1101001", "1201000", "1201001", "1301000", "1301001", "3101000", "3201000")
+        ok(all(any(cs[(s, int(L))]["skills"].get(i) for i in fa) == any(f.startswith("Final Attack") and "not counted" in f for f in e["flags"]) for s, L, e in rows),
+           "every level with Final Attack points says it is not counted")
+        ok(any(any("Final Attack" in f for f in e["flags"]) for _, _, e in rows), "the test builds include a level with Final Attack")
         # 3. the guide ranges, from that ranking (made-up ranges over the levels ranked)
         miss = 0; total = 0
         for s in R:
@@ -101,6 +129,10 @@ def checks(root):
 
 
 FAULTS = [
+    ("tools/buildrank.cjs", "Rage as weapon attack", "  for (const [k, g] of Object.entries(b.gear)) nb.gear[k] = Object.assign({}, g, { matk: g.matk != null ? g.matk + m : g.matk });",
+     "  nb.apBuff = b.apBuff || 0; for (const [k, g] of Object.entries(b.gear)) nb.gear[k] = Object.assign({}, g, { watk: (g.watk || 0) + r, matk: g.matk != null ? g.matk + m : g.matk });"),
+    ("tools/buildrank.cjs", "Rage not counted", 'const r = RAGE.map((id) => sv(id, "pad", b.skills[id]))', 'const r = RAGE.map((id) => 0 * sv(id, "pad", b.skills[id]))'),
+    ("tools/buildrank.cjs", "Final Attack flag dropped", "    if (fa) flags.push(", "    if (fa && 0) flags.push("),
     ("tools/buildrank.cjs", "lower maps dropped silently", "    if (low.length) flags.push(", "    low.length = 0; if (low.length) flags.push("),
     ("tools/buildchars.py", "skill points not capped", "n = min(need, pts); out[s[\"id\"]] = out.get(s[\"id\"], 0) + n; pts -= n", "n = need; out[s[\"id\"]] = out.get(s[\"id\"], 0) + n; pts -= n"),
     ("tools/buildchars.py", "stat goal ignored", "a = max(0, min(left, to - s[i]))", "a = 0"),

@@ -650,19 +650,18 @@
      ]
     },
     {
-     "map": "Line 1 (Area 3)",
+     "map": "Clang and Lorang",
      "monsters": [
-      "Wraith",
-      "Jr. Wraith",
-      "Stirge"
+      "Clang",
+      "Lorang",
+      "Tortie"
      ]
     },
     {
-     "map": "Dangerous Croko II",
+     "map": "Hot Sand",
      "monsters": [
-      "Croco",
-      "Jr. Necki",
-      "Slime"
+      "Tortie",
+      "Clang"
      ]
     }
    ],
@@ -672,25 +671,24 @@
    "levels": "55 to 59",
    "maps": [
     {
-     "map": "Line 2 (Area 3)",
-     "monsters": [
-      "Wraith"
-     ]
-    },
-    {
-     "map": "Remains (Tomb) III",
-     "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
-     ]
-    },
-    {
      "map": "Clang and Lorang",
      "monsters": [
       "Clang",
       "Lorang",
       "Tortie"
+     ]
+    },
+    {
+     "map": "Hot Sand",
+     "monsters": [
+      "Tortie",
+      "Clang"
+     ]
+    },
+    {
+     "map": "Line 2 (Area 3)",
+     "monsters": [
+      "Wraith"
      ]
     }
    ],
@@ -700,18 +698,16 @@
    "levels": "60 to 64",
    "maps": [
     {
-     "map": "Remains (Tomb) III",
+     "map": "Line 2 (Area 3)",
      "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
+      "Wraith"
      ]
     },
     {
-     "map": "Hot Sand",
+     "map": "Wild Kargo's Area",
      "monsters": [
-      "Tortie",
-      "Clang"
+      "Wild Kargo",
+      "Cold Eye"
      ]
     },
     {

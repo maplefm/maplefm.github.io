@@ -88,6 +88,11 @@
     var x = LV > 9 && f.low[LV], m = x && f.maps[x[0]]; if (!x) return "";
     return '<p class="t-lo">Maybe better: <a href="/map/' + m[0] + '/">' + E(m[1]) + "</a> ≈" + K(x[1]) + ". Its monsters are about " + (LV - x[2]) + " levels below you, and we haven’t confirmed that the game gives full EXP for those.</p>";
   }
+  // what the estimate takes for granted and what it leaves out, at this level
+  function says(f) {
+    var x = LV > 9 && f.says[LV]; if (!x) return "";
+    return '<p class="t-lo">' + (x[0].length ? "The estimates count " + E(x[0].join(" and ")) + " as always on. " : "") + (x[1] ? "Final Attack isn’t " + (x[0].length ? "in them" : "in the estimates") + ", because we haven’t confirmed how often it strikes. You may earn more." : "") + "</p>";
+  }
   function skill(f, n) { return f.sid[n] ? '<img src="/sk/' + f.sid[n] + '.png" alt="">' : ""; }
   function gear(f) {
     var g = weapon(f), n = f.gear.filter(function (x) { return x[0] > LV; })[0], WAY = { drop: "Dropped by ", craft: "Craft: ", quest: "Quest: " };
@@ -160,7 +165,7 @@
     if (!f || f === "loading") return '<p class="t-em t-wait" role="status">Loading…</p>';
     var early = LV < 10, M = early ? D.maps : f.maps, l = early ? D.beg[LV][0] : f.lv[LV], tip = D.tips.filter(function (t) { return LV >= t[0] && LV <= t[1] && t[2]; })[0];
     return '<div class="t-a"><section><h2>Train here <small>Estimates ' + (early ? "for a beginner" : "with the build guide’s stats and unscrolled gear") + "</small></h2>" + equal(M, l) + '<ol class="t-ls"><li>' + big(M, l[0]) + "</li>" + l.slice(1).map(function (e) { return line(M, e); }).join("") + "</ol>" +
-      lower(f) +
+      lower(f) + says(f) +
       '<p class="t-own"><a href="/map.html#train">Use my own stats and gear</a></p>' +
       (early && D.beg[LV][1].length ? '<div class="t-is"><h3>Still on Maple Island?</h3><ul class="t-ls">' + D.beg[LV][1].map(function (e) { return line(M, e); }).join("") + "</ul><p>Once you sail from Southperry you can’t go back.</p></div>" : "") +
       (tip ? '<p class="t-tip">' + E(tip[2]) + "</p>" : "") + "</section><div>" +

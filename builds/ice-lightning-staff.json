@@ -588,8 +588,45 @@
    "levels": "45 to 49",
    "maps": [
     {
-     "map": "Line 2 (Area 1)",
+     "map": "The Burnt Land V",
      "monsters": [
+      "Fire Boar",
+      "Lupin",
+      "Dark Axe Stump"
+     ]
+    },
+    {
+     "map": "Remains (Tomb) I",
+     "monsters": [
+      "Skeledog",
+      "Mummydog"
+     ]
+    },
+    {
+     "map": "Hot Sand",
+     "monsters": [
+      "Tortie",
+      "Clang"
+     ]
+    }
+   ],
+   "tip": ""
+  },
+  {
+   "levels": "50 to 54",
+   "maps": [
+    {
+     "map": "Clang and Lorang",
+     "monsters": [
+      "Clang",
+      "Lorang",
+      "Tortie"
+     ]
+    },
+    {
+     "map": "Line 2 (Area 2)",
+     "monsters": [
+      "Wraith",
       "Jr. Wraith",
       "Jr. Necki"
      ]
@@ -600,26 +637,19 @@
       "Tortie",
       "Clang"
      ]
-    },
-    {
-     "map": "Remains (Tomb) I",
-     "monsters": [
-      "Skeledog",
-      "Mummydog"
-     ]
     }
    ],
    "tip": ""
   },
   {
-   "levels": "50 to 54",
+   "levels": "55 to 59",
    "maps": [
     {
-     "map": "Line 2 (Area 2)",
+     "map": "Clang and Lorang",
      "monsters": [
-      "Wraith",
-      "Jr. Wraith",
-      "Jr. Necki"
+      "Clang",
+      "Lorang",
+      "Tortie"
      ]
     },
     {
@@ -639,50 +669,12 @@
    "tip": ""
   },
   {
-   "levels": "55 to 59",
-   "maps": [
-    {
-     "map": "Clang and Lorang",
-     "monsters": [
-      "Clang",
-      "Lorang",
-      "Tortie"
-     ]
-    },
-    {
-     "map": "Remains (Tomb) III",
-     "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
-     ]
-    },
-    {
-     "map": "Hot Sand",
-     "monsters": [
-      "Tortie",
-      "Clang"
-     ]
-    }
-   ],
-   "tip": ""
-  },
-  {
    "levels": "60 to 64",
    "maps": [
     {
-     "map": "Remains (Tomb) III",
+     "map": "Line 2 (Area 3)",
      "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
-     ]
-    },
-    {
-     "map": "Hot Sand",
-     "monsters": [
-      "Tortie",
-      "Clang"
+      "Wraith"
      ]
     },
     {
@@ -691,10 +683,15 @@
       "Officer Skeleton",
       "Skeleton Soldier"
      ]
+    },
+    {
+     "map": "Line 1 (Area 4)",
+     "monsters": [
+      "Wraith"
+     ]
     }
    ],
-   "tip": "",
-   "split": true
+   "tip": ""
   },
   {
    "levels": "65 to 70",

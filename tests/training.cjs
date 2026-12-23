@@ -5,7 +5,7 @@
 const pw = require("playwright"), fs = require("fs"), path = require("path");
 const [DIR, RF] = process.argv.slice(2), ROOT = path.join(__dirname, ".."), ENGINE = process.env.ENGINE || "chromium", RANK = JSON.parse(fs.readFileSync(RF, "utf8")).builds;
 const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2" };
-let bad = 0, LOW = null; const ok = (n, y, w) => { if (!y) bad++; console.log((y ? "ok   " : "FAIL ") + n + (y ? "" : " | " + String(JSON.stringify(w)).slice(0, 300))); };
+let bad = 0, LOW = null, SAYS = null; const ok = (n, y, w) => { if (!y) bad++; console.log((y ? "ok   " : "FAIL ") + n + (y ? "" : " | " + String(JSON.stringify(w)).slice(0, 300))); };
 const K = (n) => (n >= 99950 ? Math.round(n / 1e3) + "K" : n >= 1e4 ? Math.round(n / 100) / 10 + "K" : (Math.round(n / 10) * 10).toLocaleString("en-US"));
 
 // ---- the files against the calculation, without a browser
@@ -29,6 +29,9 @@ const page = fs.readFileSync(path.join(DIR, "training", "index.html"), "utf8"), 
   const lows = [], LOWS = []; for (const [s] of D.jobs) { const f = file(s); for (let L = 10; L <= f.last; L++) { const a = f.low[L] && [f.maps[f.low[L][0]][1], f.low[L][1]], b = RANK[s][L].left_out_low[0]; if (b) LOWS.push([s, L]); if (JSON.stringify(a || 0) !== JSON.stringify(b ? [b.map, b.exp_h] : 0)) lows.push([s, L]); } }
   if (LOWS.length) { const [s, L] = LOWS[LOWS.length - 1]; LOW = { s, L, m: RANK[s][L].left_out_low[0] }; }
   ok("maps with much lower monsters are named apart exactly where the calculation does", !lows.length, lows.slice(0, 5));
+  // what the estimate counts as always on, and what it leaves out, is said at exactly the levels where it does so
+  const says = []; for (const [s] of D.jobs) { const f = file(s); for (let L = 10; L <= f.last; L++) { const r = RANK[s][L], k = r.buffs.map((x) => x.skill), n = r.flags.some((x) => /not counted/.test(x)); if (JSON.stringify(f.says[L] || 0) !== JSON.stringify(k.length || n ? [k, +n] : 0)) says.push([s, L]); if (k.length && (!SAYS || n)) SAYS = { s, L, k, n }; if (r.flags.some((x) => !/^EXP an hour is an estimate|counted as kept up|not counted: how often|more than 15 levels below|past level 70/.test(x))) says.push([s, L, "a note the page doesn't know"]); } }
+  ok("what the estimates count and leave out is in the page's data", !says.length, says.slice(0, 5));
   ok("19 build guides in the page", D.jobs.length === 19, D.jobs.length);
   ok("every level of every guide shows the calculation's maps and numbers", !off.length, off.slice(0, 5));
   ok("the road covers every level once", !gaps.length, gaps.slice(0, 5));
@@ -78,7 +81,8 @@ const page = fs.readFileSync(path.join(DIR, "training", "index.html"), "utf8"), 
     await p.click("[data-ch]"); ok(v + " Change shows the choices with the keyboard on the class", (await foc(p)) === "magician"); await p.click("[data-c=thief]"); ok(v + " another class forgets the job and asks for one", /cl=thief&lv=60/.test(p.url()) && (await p.locator("[data-j]").count()) === 4, p.url());
     ok(v + " no script errors", !c.err.length, c.err); await c.close();
 
-    if (LOW) { [p, c] = await open(v, "?job=" + LOW.s + "&lv=" + LOW.L); await p.waitForSelector(".t-big"); const t = await p.locator(".t-lo").innerText(); ok(v + " a much lower map is a maybe, with the reason", t.startsWith("Maybe better: " + LOW.m.map + " ≈" + K(LOW.m.exp_h)) && t.includes(" " + (LOW.L - LOW.m.monster_level) + " levels below you") && /confirmed/.test(t), t); await c.close(); }
+    if (LOW) { [p, c] = await open(v, "?job=" + LOW.s + "&lv=" + LOW.L); await p.waitForSelector(".t-big"); const t = await p.locator(".t-lo").first().innerText(); ok(v + " a much lower map is a maybe, with the reason", t.startsWith("Maybe better: " + LOW.m.map + " ≈" + K(LOW.m.exp_h)) && t.includes(" " + (LOW.L - LOW.m.monster_level) + " levels below you") && /confirmed/.test(t), t); await c.close(); }
+    if (SAYS) { [p, c] = await open(v, "?job=" + SAYS.s + "&lv=" + SAYS.L); await p.waitForSelector(".t-big"); const t = await p.locator(".t-a section").first().innerText(); ok(v + " says what the estimates count and leave out", SAYS.k.every((x) => t.includes(x)) && /as always on/.test(t) && (!SAYS.n || /Final Attack isn’t/.test(t)), t.slice(-300)); await c.close(); }
     [p, c] = await open(v, "?job=sindit&lv=6"); await p.waitForSelector(".t-big");
     ok(v + " before 10: beginner maps, and the island's own for who is still there", (await h3(p)).includes(D.maps[D.beg[6][0][0][0]][1]) && (await p.locator(".t-is li").count()) === D.beg[6][1].length); await c.close();
     for (const q of ["?cl=mage", "?job=nobody&lv=20", "?cl=constructor", "?lv=999", "?lv=abc&cl=thief", "?lv=-3"]) {

@@ -623,10 +623,18 @@
    "levels": "45 to 49",
    "maps": [
     {
-     "map": "Line 2 (Area 1)",
+     "map": "The Burnt Land V",
      "monsters": [
-      "Jr. Wraith",
-      "Jr. Necki"
+      "Fire Boar",
+      "Lupin",
+      "Dark Axe Stump"
+     ]
+    },
+    {
+     "map": "Remains (Tomb) I",
+     "monsters": [
+      "Skeledog",
+      "Mummydog"
      ]
     },
     {
@@ -635,7 +643,14 @@
       "Tortie",
       "Clang"
      ]
-    },
+    }
+   ],
+   "tip": "",
+   "split": true
+  },
+  {
+   "levels": "50 to 54",
+   "maps": [
     {
      "map": "Clang and Lorang",
      "monsters": [
@@ -643,13 +658,7 @@
       "Lorang",
       "Tortie"
      ]
-    }
-   ],
-   "tip": ""
-  },
-  {
-   "levels": "50 to 54",
-   "maps": [
+    },
     {
      "map": "Line 2 (Area 2)",
      "monsters": [
@@ -664,12 +673,6 @@
       "Tortie",
       "Clang"
      ]
-    },
-    {
-     "map": "Line 2 (Area 3)",
-     "monsters": [
-      "Wraith"
-     ]
     }
    ],
    "tip": ""
@@ -678,39 +681,11 @@
    "levels": "55 to 59",
    "maps": [
     {
-     "map": "Line 2 (Area 3)",
-     "monsters": [
-      "Wraith"
-     ]
-    },
-    {
-     "map": "Remains (Tomb) III",
-     "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
-     ]
-    },
-    {
      "map": "Clang and Lorang",
      "monsters": [
       "Clang",
       "Lorang",
       "Tortie"
-     ]
-    }
-   ],
-   "tip": ""
-  },
-  {
-   "levels": "60 to 64",
-   "maps": [
-    {
-     "map": "Remains (Tomb) III",
-     "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
      ]
     },
     {
@@ -721,10 +696,35 @@
      ]
     },
     {
+     "map": "Line 2 (Area 3)",
+     "monsters": [
+      "Wraith"
+     ]
+    }
+   ],
+   "tip": ""
+  },
+  {
+   "levels": "60 to 64",
+   "maps": [
+    {
+     "map": "Line 2 (Area 3)",
+     "monsters": [
+      "Wraith"
+     ]
+    },
+    {
      "map": "Camp 3",
      "monsters": [
       "Officer Skeleton",
       "Skeleton Soldier"
+     ]
+    },
+    {
+     "map": "Camp 2",
+     "monsters": [
+      "Skeleton Soldier",
+      "Officer Skeleton"
      ]
     }
    ],
