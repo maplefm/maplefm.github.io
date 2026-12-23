@@ -106,7 +106,8 @@
 .dl-w2 tr[data-item] { grid-template-columns: minmax(0, 1.05fr) minmax(104px, auto) minmax(104px, auto) minmax(0, 1fr) 40px; column-gap: 14px; row-gap: 2px; grid-template-areas: "item p net where x" "item off ret seen x"; padding-top: 7px; padding-bottom: 7px; }
 .dl-w2 .c-item { grid-area: item; } .dl-w2 .c-net { grid-area: net; } .dl-w2 .c-p { grid-area: p; } .dl-w2 .c-off { grid-area: off; } .dl-w2 .c-ret { grid-area: ret; } .dl-w2 .c-where { grid-area: where; } .dl-w2 .c-seen { grid-area: seen; } .dl-w2 .c-x { grid-area: x; } .dls .dl-ty { display: none; }
 .dls .dl-t tr[data-item] td.c-off, .dls .dl-t tr[data-item] td.c-ret { white-space: nowrap; } .dl-w1 .dl-ss { margin-right: -7em; }
-.dl-w1 .dl-s0 { white-space: normal; font-size: 12.5px; line-height: 1.15; color: var(--muted); }   /* two short lines, never cut */
+.dl-w1 .dl-s { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; } .dl-w1 .dl-wh { gap: 6px; }   /* a long name takes a second line beside the 44 px place button instead of ending in dots */
+.dl-w1 .dl-s0 { white-space: normal; overflow-wrap: normal; font-size: 12.5px; line-height: 1.15; color: var(--muted); }   /* two short lines, never cut */
 /* a very narrow phone: the return and the seller move into the details; the one you sort by always shows */
 .dl-nr dl .dl-nx, .dl-xr .dl-nx { display: none; } .dl-w1 .dl-xr .dl-nx { display: flex; } .dl-nr .dl-s, .dl-nr .c-ret, .dl-nr .dl-by-ret .c-off, .dl-nr .c-net .dl-ph { display: none !important; } .dl-nr .dl-by-ret .c-ret { display: block !important; }
 /* where "before fees" sits: after the return, or under the profit where a row is too narrow for that */
@@ -121,7 +122,7 @@
 @media (hover: hover) { .dls tbody tr[data-item]:hover { background: var(--panel2); } }
 @media (prefers-reduced-motion: reduce) { .dl-x svg { transition: none; } }
 /* fees are unknown until confirmed (owner, Dec 22 2026): the words sit beside every figure */
-.dl-fw { white-space: nowrap; } .dl-w3 .dl-fw { display: none; } .dl-w3 thead .c-net small, .dl-w3 thead .c-ret small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.dl-fw { white-space: nowrap; } .dl-w3 .dl-fw { display: none; } .dl-w3 thead .c-net small, .dl-w3 thead .c-ret small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 
 @media (max-width: 280px) { .dl-w1 .dl-info { flex-basis: 100%; } .dl-seg { flex-wrap: wrap; } }
 /* fingers: 44 px, the control itself and not an invisible area around it. The row stays as high as it was: the button takes the space above and below it */
