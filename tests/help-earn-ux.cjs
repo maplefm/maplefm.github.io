@@ -106,7 +106,7 @@ srv.listen(PORT, async () => {
     const s3 = await p.evaluate(() => ({ q: document.getElementById("hq").value, rows: [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).length, url: location.search }));
     ok(`${tag} help: Back returns to the same search`, s3.q === "shortcuts" && s3.rows >= 1 && s3.rows < 15 && s3.url === "?q=shortcuts", JSON.stringify(s3));
     if (dn === "computer" && scheme === "light") {
-      const qs = { "is it safe": "Is scanning safe?", "payout": "How pay works", "when do i get paid": "How pay works", "install": "How to scan and earn", "sign in": "How to scan and earn", "wrong price": "Report a wrong price", "delete my account": "What we collect", "what does typical mean": "How to read the price list", "how does it work": "How prices work", "who made this": "Who runs it", "cancel": "Supporting on Ko-fi", "member": "Mega Deals", "mega deals": "Mega Deals", "alerts": "Deal alerts and the weekly digest", "twich": "!price on Twitch" };
+      const qs = { "is it safe": "Is scanning safe?", "payout": "How pay works", "when do i get paid": "How pay works", "install": "How to scan and earn", "sign in": "How to scan and earn", "wrong price": "Report a wrong price", "delete my account": "What we collect", "what does typical mean": "How to read the price list", "how does it work": "How prices work", "who made this": "Who runs it", "cancel": "Supporting on Ko-fi", "member": "Mega Deals", "mega deals": "Mega Deals", "alerts": "Deal alerts in Discord", "membership": "Supporting on Ko-fi", "twich": "!price on Twitch" };
       const miss = [];
       for (const [w, want] of Object.entries(qs)) { await p.fill("#hq", w); const got = await p.evaluate(() => [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).map((l) => l.querySelector("b").textContent)); if (!got.includes(want)) miss.push(w + " -> " + got.slice(0, 3).join("/")); }
       ok("help: plain questions and a typo find their answer", !miss.length, miss.join("; "));
@@ -162,6 +162,10 @@ srv.listen(PORT, async () => {
     ok(`${tag} earn: cold rooms list the room nobody walks and the day-old spot`, e1.cold[0] === "FM3 · every channel" && e1.cold.some((x) => /^FM12 ch 2 · 1d ago/.test(x)), e1.cold.slice(0, 3).join(" | "));
     ok(`${tag} earn: usually missed keeps the ~ average`, e1.hr.length >= 2 && /^FM3 ch 7 · ~9 shops/.test(e1.hr[0]) && e1.hr.length <= (dn === "phone" ? 6 : 12), e1.hr.slice(0, 2).join(" | "));
     ok(`${tag} earn: gaps by hour has 24 bars, one marked now`, e1.bars === 24 && e1.now === 1);
+    // owner v15: show how old the information is, keep the 30-minute delay, promise the bounty only while it pays
+    const ag = await p.evaluate(() => ({ age: document.getElementById("wh-age").textContent, hr: document.getElementById("wh-hrage").textContent, bounty: !document.getElementById("wh-bounty").hidden }));
+    ok(`${tag} earn: says how old the information is, and that read times show 30 minutes late`, /^As of \d{1,2}:\d\d [AP]M Eastern\. Read times show at least 30 minutes late\.$/.test(ag.age) && /^Updated 1m ago\.$/.test(ag.hr), JSON.stringify(ag));
+    ok(`${tag} earn: the cold-room bounty is named while the pay settings pay it`, ag.bounty, JSON.stringify(ag));
     ok(`${tag} earn: no sideways scroll`, e1.over <= 0, e1.over + "px");
     ok(`${tag} earn: the map stays closed until asked for`, e1.mapOpen === false);
     const sum = await p.locator("#wh-mapbox > summary").boundingBox(); ok(`${tag} earn: the map's row is easy to tap`, sum && sum.height >= 44, sum && sum.height + "px");
@@ -209,7 +213,19 @@ srv.listen(PORT, async () => {
     const sa = await p.evaluate(() => ({ btn: (document.querySelector("#wh-cold button") || {}).textContent || "", vis: [...document.querySelectorAll("#wh-cold span")].filter((x) => !x.hidden).length }));
     ok("cold rooms: two rows on a computer, then Show all", /^Show all \d+$/.test(sa.btn) && sa.vis === 10, JSON.stringify(sa));
     if (sa.btn) { await p.locator("#wh-cold button").click(); ok("cold rooms: Show all shows every one", await p.evaluate(() => [...document.querySelectorAll("#wh-cold span")].every((x) => !x.hidden) && !document.querySelector("#wh-cold button"))); }
+    ok("failure: cold rooms from the board say how old they are too", /^As of .* Eastern\. Read times show at least 30 minutes late\.$/.test(await p.evaluate(() => document.getElementById("wh-age").textContent)));
     ok("failure: no script errors", !errs.length, errs.join(" | "));
+    await c.close();
+  }
+  // the bounty sentence goes when the pay settings stop paying it; a stale file says it may be out of date
+  {
+    const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); await routes(c);
+    await c.route("**/data/pay.json", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ cold_bonus: 0 }) }));
+    const p = await c.newPage(); await p.clock.setFixedTime(AT + 5 * 3600e3);
+    await p.goto(U("/contribute.html#where")); await p.waitForTimeout(1200);
+    const z = await p.evaluate(() => ({ bounty: !document.getElementById("wh-bounty").hidden, note: document.getElementById("wh-bounty").parentNode.textContent, age: document.getElementById("wh-age").textContent }));
+    ok("bounty: no cold-room bounty promised when the pay settings set it to 0", !z.bounty, JSON.stringify(z));
+    ok("age: information hours old says it may be out of date", /ago: newer reads haven't arrived, so this may be out of date\./.test(z.age), z.age);
     await c.close();
   }
   {

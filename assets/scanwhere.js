@@ -16,6 +16,14 @@
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function ago(t) { var m = Math.round((Date.now() - t) / 60e3); return m < 60 ? m + "m ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago"; }
   function world() { try { var w = localStorage.getItem("fm-world"); w = w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "Windia"; return w === "Zenith" ? "Zenith" : "Windia"; } catch (e) { return "Windia"; } }
+  // a clock time in Eastern, as the rest of the site says times
+  function etTime(t) { try { return new Date(t).toLocaleTimeString("en-US", { timeZone: "America/Detroit", hour: "numeric", minute: "2-digit" }) + " Eastern"; } catch (e) { return new Date(t).toLocaleTimeString(); } }
+  // read times are never shown fresher than 30 minutes, whichever file they come from (owner decision, Dec 23 2026)
+  var HOLD = 30 * 60e3;
+  function ageLine(asof) {
+    var old = Date.now() - asof;
+    return "As of " + etTime(asof) + (old > 3 * 3600e3 ? ", " + ago(asof) + ": newer reads haven't arrived, so this may be out of date" : "") + ". Read times show at least 30 minutes late.";
+  }
   function etHour() { try { return +new Intl.DateTimeFormat("en-US", { timeZone: "America/Detroit", hour: "numeric", hour12: false }).format(new Date()) % 24; } catch (e) { return new Date().getHours(); } }
 
   // ---- the last 7 days by hour: the same rules as the price list's window (board.js coverageHours)
@@ -23,6 +31,7 @@
     var hr = $("wh-hr"), bars = $("wh-hrs"); hr.textContent = ""; bars.textContent = "";
     if (!j || !j.spots) { hr.appendChild(el("span", "", "Not available right now. It comes back by itself when the page is opened again.")); $("wh-hrsbox").hidden = true; return; }
     var h = etHour(), n = (j.days || []).length || 7, ks = Object.keys(j.spots);
+    if (j.updated) { var up = "Updated " + ago(j.updated * 1000) + "."; $("wh-hrage").textContent = up; $("wh-hrsage").textContent = up; }
     var gaps = ks.map(function (k) { var s = j.spots[k]; return { k: k, m: s.m[h], e: s.e[h] }; })
       .filter(function (g) { return g.m >= Math.max(3, n - 2) && g.e >= 1; })
       .sort(function (a, b) { return b.m * b.e - a.m * a.e; }).slice(0, 12);
@@ -69,7 +78,12 @@
 
   // ---- last read per spot: the small file for Windia; the board (on request) for Zenith or when the file is missing
   var LAST = null, asked = false, SMALL = W === "Zenith" ? "none" : "waiting";   // the small file: waiting, ok or none
-  function useLast(last, how) { LAST = last; drawCold(); if ($("wh-mapbox").open) drawMap(); $("wh-mapsub").textContent = how; }
+  function useLast(last, how, asof) {
+    // the board is live: hold its reads back like the small file's, so no read time is newer than half an hour
+    var cut = Math.floor((asof || Date.now() - HOLD) / 600e3) * 600e3;
+    Object.keys(last).forEach(function (k) { if (last[k] > cut) last[k] = cut; });
+    $("wh-age").textContent = ageLine(cut);
+    LAST = last; drawCold(); if ($("wh-mapbox").open) drawMap(); $("wh-mapsub").textContent = how; }
   function fromBoard() {
     if (asked) return; asked = true;
     var url = API + "/data/snap" + (W === "Zenith" ? "?w=zenith" : "");
@@ -151,9 +165,12 @@
   else fetch(LIVE + "data/covnow.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
     if (!j || !j.last || j.world !== "Windia") throw 0;
     var last = {}; Object.keys(j.last).forEach(function (k) { last[k] = j.last[k] * 1000; });
-    SMALL = "ok"; useLast(last, "");
+    SMALL = "ok"; useLast(last, "", j.asof ? j.asof * 1000 : 0);
     // the map stays closed until asked for, on every screen (K4); links to #where-map open it
   }).catch(function () { SMALL = "none"; if (mapBox.open) fromBoard(); else offerBoard(""); });
+
+  // the cold-room bounty is promised only while the pay settings pay it (data/pay.json, the file the pay job reads)
+  fetch("/data/pay.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (p) { $("wh-bounty").hidden = !(+p.cold_bonus > 0); }).catch(function () {});
 
   // a link to a fold on Earn (#pay, #safety, #update, #wall, #where-map) opens it, so a help search lands on the answer
   // Older addresses with no part of their own go to the nearest one: #earn (the board's link for a signed-in

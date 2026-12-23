@@ -357,10 +357,11 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   <section class="card" id="where" aria-labelledby="where-t">
     <h2 id="where-t">Where to scan now</h2>
     <h3 class="covh">Cold rooms <small id="wh-world">Windia</small></h3>
-    <p class="note">Not read for a day. Sales caught here earn the cold-room bounty.</p>
+    <p class="note">Not read for a day.<span id="wh-bounty" hidden> Sales caught here earn the cold-room bounty.</span></p>
+    <p class="note" id="wh-age"></p>
     <div class="cold" id="wh-cold"><span>Loading…</span></div>
     <h3 class="covh" id="wh-hrh">Usually missed at this hour <small>Windia, last 7 days</small></h3>
-    <p class="note" id="wh-hrnote">Busy spots nobody usually reads at this hour, with the shops a visit usually finds. Scans there help the prices most.</p>
+    <p class="note" id="wh-hrnote">Busy spots nobody usually reads at this hour, with the shops a visit usually finds. Scans there help the prices most. <span id="wh-hrage"></span></p>
     <div class="cold" id="wh-hr"><span>Loading…</span></div>
     <details class="whf" id="wh-mapbox"><summary>Coverage map <small>rooms across, channels down</small></summary>
       <p class="note" id="wh-mapsub"></p>
@@ -369,7 +370,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       <div class="covleg"><span><i class="c3"></i>under 1h</span><span><i class="c2"></i>under 6h</span><span><i class="c1"></i>under 24h</span><span><i class="c0"></i>cold</span></div>
     </details>
     <details class="whf" id="wh-hrsbox"><summary>Gaps by hour <small>Windia, Eastern</small></summary>
-      <p class="note">Share of busy spots left unread, each hour of the day. Lower is better. <span id="wh-hrsnow"></span></p>
+      <p class="note">Share of busy spots left unread, each hour of the day. Lower is better. <span id="wh-hrsnow"></span> <span id="wh-hrsage"></span></p>
       <div class="covhrs" id="wh-hrs" role="img" aria-label="Unread share by hour of day"></div>
       <div class="covhrl"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>11p</span></div>
     </details>
@@ -811,7 +812,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 })();
 </script>
 <div class="kofitab" id="kofitab"><button type="button" class="kx" aria-label="Hide for now" onclick="this.parentNode.hidden=true">×</button><a href="https://ko-fi.com/maplefm" target="_blank" rel="noopener" title="Support Club FM on Ko-fi"><i>☕</i><b>Support Club FM</b><span>Donations keep Club FM free for everyone.</span></a></div>
-<script src="/assets/scanwhere.js?v=6" defer></script>
+<script src="/assets/scanwhere.js?v=7" defer></script>
 <script src="/assets/hit.js" defer></script>
 <script>
   // download clicks counted for the owner's scoreboard (the page and a tag only, like every visit)
