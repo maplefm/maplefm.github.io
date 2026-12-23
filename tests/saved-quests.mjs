@@ -89,6 +89,16 @@ const CASES = {
     st.mode = "hang"; const t = Date.now(); await p.reload(); await p.waitForFunction(() => document.querySelector('[id^="q-100"]'), null, { timeout: 30000 }).catch(() => {}); s = await until(/Not saved/, 9000); ok("hang", "opened while the account doesn't answer: the quests still come, and the warning", (await p.locator('[id^="q-100"]').count()) > 0 && /^Not saved/.test(s) && Date.now() - t < 28000, [s, Date.now() - t]);
     (st.held || []).forEach((f) => f()); st.mode = ""; await p.click("#savebar button"); await until(/^Saved/, 9000); ok("hang", "saved in the end, and the time is forgotten", same(await there(rig), [Q[0], Q[1]]) && await p.evaluate(() => localStorage.getItem("fm-qwait-at")) === null, await there(rig));
   },
+  // a quest that got a new name: a mark under the earlier one moves over, also when the account answers late
+  async renamed(c) {
+    const rig = await makeRig({}), a = { who: "member" }, z = { who: "member" }; await link(c[0], rig, a); await link(c[1], rig, z);
+    const p = await quests(c[0]); await done(p, Q[0]); await wait(1200); const o = await quests(c[1]); await done(o, Q[1]); await wait(1200); await o.close();
+    const g = JSON.parse(GUIDE); g.quests[1].n = "Quest New"; g.quests[1].was = [Q[1]];
+    for (const x of c) await x.route(/live\/data\/itemguide\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(g) }));
+    a.mode = "off"; await p.reload(); await p.waitForFunction(() => document.querySelector('[id^="q-100"]'), null, { timeout: 30000 }); await wait(400); a.mode = ""; for (const t = Date.now(); Date.now() - t < 20000 && !(await here(p)).includes("Quest New");) await wait(200); await wait(1500);
+    ok("renamed", "the account answers late: the mark is under the new name, once, here and there", same(await there(rig), [Q[0], "Quest New"]) && same(await here(p), [Q[0], "Quest New"]), [await there(rig), await here(p)]);
+    const q = await quests(c[1]); await wait(1200); ok("renamed", "and on the other device", same(await there(rig), [Q[0], "Quest New"]) && same(await here(q), [Q[0], "Quest New"]), [await there(rig), await here(q)]);
+  },
   async offline(c) {
     const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); const p = await quests(c[0]); await done(p, Q[0]); await done(p, Q[1]); await wait(1200);
     st.mode = "off"; await done(p, Q[0]); await done(p, Q[2]); await wait(500); await p.close(); st.mode = ""; const q = await quests(c[0]); await wait(1200);

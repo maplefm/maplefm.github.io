@@ -269,6 +269,23 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     if (st === "done") LOG.done[name] = Date.now(); else if (st === "doing") LOG.doing[name] = Date.now();
     saveLocal(); var o = {}; o[name] = st || null; push(o); render();
   }
+  // a quest that changed name (the full build spelling it the wiki's way, say) lists its earlier names in "was": a mark
+  // made under one moves to the current name, here and to the account, in one save. A mark already under the current
+  // name stays as it is, and the earlier name is cleared either way, so it runs once and never lists a second quest
+  function carryNames() {
+    var now = {}, up = {}; Q.forEach(function (q) { now[q.n] = 1; });
+    Q.forEach(function (q) {
+      (q.was || []).forEach(function (old) {
+        if (now[old] || !(LOG.done[old] || LOG.doing[old])) return;
+        if (!LOG.done[q.n] && !LOG.doing[q.n]) {
+          if (LOG.done[old]) { LOG.done[q.n] = LOG.done[old]; up[q.n] = "done"; }
+          else { LOG.doing[q.n] = LOG.doing[old]; up[q.n] = "doing"; }
+        }
+        delete LOG.done[old]; delete LOG.doing[old]; up[old] = null;
+      });
+    });
+    if (Object.keys(up).length) push(up);
+  }
   // "Nothing under Available in game": at your level everything else is done, except what's in progress, the steps
   // that come after an in-progress quest, and other classes' job quests
   function fillable() {
@@ -390,6 +407,8 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   function costOf(q) { var c = 0; q.need.forEach(function (x) { if (PRICE[x[0]]) c += PRICE[x[0]] * x[1]; }); return c; }
   function priced(q) { return q.need.every(function (x) { return PRICE[x[0]]; }); }
   function preDone(q) { return !q.pre.length || q.pre.every(function (id) { var p = BYID[id]; return !p || LOG.done[p.n]; }); }
+  // a quest that opens only while another is in progress (from the game files: the Helping quests of Sacrifice to King Clang)
+  function duringOk(q) { return !(q.during || []).length || q.during.every(function (id) { var p = BYID[id]; return !p || stateOf(p.n) === "doing"; }); }
   function bucket(q) {
     var st = stateOf(q.n), lv = LOG.level || 0;
     if (st === "done") return "done"; if (st === "doing") return "doing";
@@ -397,7 +416,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     if (LOG.fam && q.jobs.length && q.jobs.indexOf(0) < 0 && !q.jobs.some(function (j) { return Math.floor(j / 100) === LOG.fam; })) return "other";   // another class's job quest
     if (q.from && Date.parse(q.from) > Date.now()) return "next";
     if (lv && q.lv > lv) return "next";
-    return preDone(q) ? "open" : "locked";
+    return preDone(q) && duringOk(q) ? "open" : "locked";
   }
   // what a quest gives (owner's call, Dec 3 2026: one Rewards dropdown and a Highest value reward sort). Kinds from the
   // item's game id: equips under 2000000, potions and food 2000000 to 2029999, scrolls for equipment 2040000 to 2049999.
@@ -435,7 +454,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     q.kill.slice(0, 3).forEach(function (k) { if (k[2] != null) sp.appendChild(mobImg(k[2], k[0])); });
     if (q.rep) sp.appendChild(el("span", "t", "repeatable"));
     if (q.ended) sp.appendChild(el("span", "t", "event ended"));
-    if (!q.custom && !q.need.length && !q.kill.length) sp.appendChild(el("span", "t", "talk only"));
+    if (!q.custom && q.src !== "game" && !q.need.length && !q.kill.length) sp.appendChild(el("span", "t", "talk only"));
     if (q.need.some(function (x) { return recipe(x[0]); })) sp.appendChild(el("span", "t", "crafted item"));
     if (sp.childNodes.length) t.appendChild(sp);
     // what it gives: item rewards as one short line (Dec 4 2026, with the Rewards filter), worth at today's typical price
@@ -469,6 +488,10 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     var where = PLAY.npc[q.g]; if (where && where.length) notes.push(["Start", q.g + " in " + where[0][0], "/map/" + where[0][1] + "/", where[0][0]]);
     if (q.cost) notes.push(["Costs", M(q.cost) + " to accept"]);
     if (q.prof) q.prof.forEach(function (p) { notes.push(["Needs", p[0] + " Lv " + p[1]]); });
+    // a quest the wiki doesn't list yet, added from the game files alone while the wiki is down (Dec 23 2026)
+    if (q.src === "game") notes.push(["New", "the wiki doesn't list it yet. These details come from the game files only and aren't confirmed yet."]);
+    if (q.src === "game" && q.rewtxt) notes.push(["Rewards", "as the game describes them: " + q.rewtxt.join("; ") + "."]);
+    else if (q.src === "game" && !q.exp && !q.meso && !q.fame && !(q.get || []).length && !(q.get2 || []).length) notes.push(["Rewards", "the game files list none for this quest. An event can still hand some out in game."]);
     if (q.ended) notes.push(["Event ended", "this quest can't be started now"]);
     else if (q.from || q.to) notes.push(["Event", (q.from ? "from " + q.from.slice(0, 10) : "") + (q.to ? " until " + q.to.slice(0, 10) : "")]);
     // a fact read on named public sites where the game files have nothing: shown, and said to be reported (Dec 3 2026)
@@ -518,9 +541,12 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     (q.skill || []).forEach(function (n) { rw.appendChild(el("span", null, "📘 " + n)); });
     if (rw.childNodes.length) { var s3 = el("div", "sec"); s3.appendChild(el("h4", null, "Rewards")); s3.appendChild(rw); b.appendChild(s3); }
     if (q.pre.length) { var pids = q.pre.filter(function (id) { return BYID[id]; }); if (pids.length) { var pp = el("p", "pre"); pp.appendChild(el("b", null, "Finish first: ")); pids.forEach(function (id, k) { if (k) pp.appendChild(document.createTextNode(", ")); pp.appendChild(questLink(qname(BYID[id]), id)); }); if (preDone(q)) pp.appendChild(document.createTextNode(" ✓")); b.appendChild(pp); } }
+    var dids = (q.during || []).filter(function (id) { return BYID[id]; });   // opens only while another quest is in progress
+    if (dids.length) { var dp = el("p", "pre"); dp.appendChild(el("b", null, "Opens while you do: ")); dids.forEach(function (id, k) { if (k) dp.appendChild(document.createTextNode(", ")); dp.appendChild(questLink(qname(BYID[id]), id)); }); b.appendChild(dp); }
     var nx = NEXT[q.id] || []; if (nx.length) { var np = el("p", "pre"); np.appendChild(el("b", null, "Opens next: ")); nx.slice(0, 3).forEach(function (x, k) { if (k) np.appendChild(document.createTextNode(", ")); np.appendChild(questLink(qname(x), x.id)); }); b.appendChild(np); }
     if (q.custom) b.appendChild(el("p", "talk", "Not in our quest list yet, so no details. Kept so your log matches the game."));
-    else if (!q.need.length && !q.kill.length) b.appendChild(el("p", "talk", "Talk and deliver: nothing to bring and nothing to hunt."));
+    // a quest read from the game files alone may still ask for something its files don't list: say nothing then
+    else if (q.src !== "game" && !q.need.length && !q.kill.length) b.appendChild(el("p", "talk", "Talk and deliver: nothing to bring and nothing to hunt."));
     return b;
   }
   function render() {
@@ -652,7 +678,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   function read() { SENT = Date.now(); return ask("/me/quests", { cache: "no-store" }, 15000).then(function (r) { NOACC = r.ok ? "" : r.status === 401 ? "out" : "down"; return r.ok ? JSON.parse(r.body) : null; }).catch(function () { NOACC = "down"; return null; }); }
   function meet(said) {
     if (ASKING || SIGNED) return; ASKING = true; clearTimeout(AGAIN);
-    read().then(function (a) { ASKING = false; if (a) { takeAcct(a); if (SIGNED) { if (LOG.level) $("lv").value = LOG.level; if (Q.length) render(); } } else later(); accountLine(); if (said) said(); });
+    read().then(function (a) { ASKING = false; if (a) { takeAcct(a); if (SIGNED) { carryNames(); if (LOG.level) $("lv").value = LOG.level; if (Q.length) render(); } } else later(); accountLine(); if (said) said(); });
   }
   function later() { if (NOACC !== "down" || !LOG.signed) return; ASKED++; clearTimeout(AGAIN); AGAIN = setTimeout(meet, Math.min(300, 5 * Math.pow(3, ASKED - 1)) * 1000); }
   var acct = read();
@@ -713,6 +739,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     Q.forEach(function (q) { BYID[q.id] = q; q.pre.forEach(function (p) { (NEXT[p] = NEXT[p] || []).push(q); }); });
     ((res[1] || {}).rows || []).forEach(function (r) { if (r && r.item && r.typ) { PRICE[r.item] = r.typ; if ((r.n || 0) >= 5) PAGE[r.item] = 1; } });
     if (res[2]) takeAcct(res[2]); else later();
+    carryNames();
     addCustoms();
     // what search looks through: names, givers, towns, items, and every material inside a crafted item
     Q.forEach(function (q) { var acc = newAcc(); q.need.forEach(function (x) { plan(x[0], x[1], {}, acc); }); q._s = (q.n + " " + qname(q) + " " + (q.arc || "") + " " + q.g + " " + q.a + " " + (q.town || "") + " " + q.need.map(function (x) { return x[0] + " " + shown(x[0]); }).join(" ") + " " + Object.keys(acc.base).join(" ") + " " + q.kill.map(function (x) { return x[0]; }).join(" ") + " " + q.get.map(function (x) { return x[0]; }).join(" ")).toLowerCase(); });

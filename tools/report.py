@@ -121,6 +121,10 @@ def prev_day(d):
     return (datetime.date.fromisoformat(d) - datetime.timedelta(days=1)).isoformat()
 
 MOVER_MIN = 10   # prices seen on each of the two days before an item can be a top gainer or loser
+# Weapons and armor are left out of the gainers and losers (Dec 22 2026): an item's day price here mixes clean and scrolled
+# copies, asking and sold, so a day with more scrolled copies on sale read as a rise (Red Shouldermail +196% in a week
+# while clean copies sold about 10% lower). They come back when movers compare clean sales with clean sales.
+MOVER_SKIP = {"Weapon", "Armor"}
 
 def move(d, cat=None):
     """Geometric mean of each item's change from the day before, and how many rose and fell."""
@@ -136,7 +140,7 @@ def move(d, cat=None):
             # a top mover needs enough prices on both days to mean something (a handful of listings swings 100%
             # on one odd ask), and a move past 4x either way is a misread, not a market
             raw = v[d][0] / v[p][0]
-            if min(v[d][1], v[p][1]) >= MOVER_MIN and 0.25 <= raw <= 4 and firm(name):
+            if min(v[d][1], v[p][1]) >= MOVER_MIN and 0.25 <= raw <= 4 and firm(name) and category(name) not in MOVER_SKIP:
                 movers.append((name, raw - 1, v[d][0], v[p][0], v[d][1]))
     if not logs:
         return None
@@ -201,14 +205,10 @@ def make(today):
                   "items": sum(1 for v in daily.values() if today in v)},
     }
 
-past = old.get("days", {})
-for d in days:
-    past[d] = make(d)          # recomputed while the raw data is still around; older days are kept as they were
 # the day being closed: today in Eastern time, or yesterday when the run lands after midnight. GitHub often starts
 # the 11:55 PM run hours late, so any run before noon closes the day before.
 now = datetime.datetime.now(ET)
 close = (now.date() - datetime.timedelta(days=1 if now.hour < 12 else 0)).isoformat()
-latest = close if close in past else max(d for d in past if d <= close) if any(d <= close for d in past) else days[-1]
 
 # ---- a lasting store of each item's daily price and each day's sales, so long ranges outlive the raw data
 STORE = os.path.join(os.path.dirname(OUT) or ".", "report-store.json")
@@ -217,15 +217,49 @@ try:
 except Exception:
     store = {}
 px = store.setdefault("px", {}); dv = store.setdefault("vol", {}); tot = store.setdefault("tot", {}); big = store.setdefault("big", {})
+
+past = old.get("days", {})
+# A saved day is replaced only by a run that counts at least as many sales. The raw data a later run reads can hold fewer
+# of a day's rows than the run that saved it. A day never saved before is always worked out.
+def saved_sales(d):
+    return max(((past.get(d) or {}).get("stats") or {}).get("sales") or 0, (tot.get(d) or {}).get("sales") or 0) if (d in past or d in tot) else None
+
+# A day saved after it had ended that suddenly counts half as many sales again, or more, is more likely counted twice
+# (the same rows in two files) than found again: it stays as saved, and the run says so. A day saved before its end
+# (the run that also saves the day just begun, or a late or missed night) may still grow without limit.
+saved_at = store.setdefault("saved", {})   # when each day's figures were saved (unix time)
+def ended(d):
+    return (datetime.datetime.fromisoformat(d) + datetime.timedelta(days=1)).replace(tzinfo=ET).timestamp()
+DOUBLE = 1.5
+made = {d: make(d) for d in days}
+def stays(d):
+    was, now_n = saved_sales(d), made[d]["stats"]["sales"]
+    if was is None: return False
+    if now_n < was: return True
+    if saved_at.get(d, 0) >= ended(d) and was >= 20 and now_n >= DOUBLE * was:
+        print("market report: %s now counts %d sales against %d saved; kept as saved" % (d, now_n, was))
+        return True
+    return False
+keep = {d for d in days if stays(d)}
+
+for d in days:
+    if d not in keep:
+        past[d] = made[d]
+latest = close if close in past else max(d for d in past if d <= close) if any(d <= close for d in past) else days[-1]
+
 for name, v in daily.items():
     for d, (m, n) in v.items():
-        px.setdefault(name, {})[d] = [round(m, 2), n]
+        if d not in keep:
+            px.setdefault(name, {})[d] = [round(m, 2), n]
 for d in days:
+    if d in keep:
+        continue
     vol = {}
     for name, u, p, sl, t in sales.get(d, []):
         x = vol.setdefault(name, [0, 0]); x[0] += 1; x[1] += p
     dv[d] = vol
     tot[d] = past[d]["stats"]
+    saved_at[d] = int(now.timestamp())
     big[d] = past[d]["biggest_sale"]
 json.dump(store, open(STORE, "w", encoding="utf-8"), separators=(",", ":"))
 
@@ -267,7 +301,7 @@ def make_range(key, label, n):
         if not a or not b: continue
         pa = statistics.median(v[d][0] for d in a); pb = statistics.median(v[d][0] for d in b)
         na = sum(v[d][1] for d in a); nb = sum(v[d][1] for d in b)
-        if min(na, nb) < MOVER_MIN or not pa or not (0.25 <= pb / pa <= 4) or not firm(name): continue
+        if min(na, nb) < MOVER_MIN or not pa or not (0.25 <= pb / pa <= 4) or not firm(name) or category(name) in MOVER_SKIP: continue
         movers.append((name, pb / pa - 1, pb, pa, na + nb))
     movers.sort(key=lambda x: x[1])
     fmt = lambda x: {"item": x[0], "chg": round(x[1], 4), "price": round(x[2]), "was": round(x[3]), "seen": x[4], "cat": category(x[0])}
@@ -290,6 +324,12 @@ def make_range(key, label, n):
 report = dict(past[latest])
 report["generated"] = datetime.datetime.now(ET).isoformat(timespec="seconds")
 report["history"] = hist
+# A day page that is kept, or older than any run touches, still follows today's rule for which items the gainers and
+# losers may name (weapons and armor are left out, Dec 22 2026)
+for d, pg in past.items():
+    for k in ("gainers", "losers"):
+        if isinstance(pg.get(k), list):
+            pg[k] = [x for x in pg[k] if (x.get("cat") or category(x.get("item") or "")) not in MOVER_SKIP]
 report["days"] = {d: past[d] for d in sorted(past)[-45:]}
 report["ranges"] = {k: make_range(k, lb, n) for k, lb, n in RANGES}
 report["first"] = first

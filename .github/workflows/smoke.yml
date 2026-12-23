@@ -66,6 +66,10 @@ jobs:
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
         run: python3 tests/report-copies.py
+      - name: Top gainers and losers leave weapons and armor out
+        run: python3 tests/report-movers.py
+      - name: Market report never replaces a saved day with fewer sales
+        run: python3 tests/report-days.py
       - name: Board ships the minified, hash-stamped files
         # a debug switch (board.js?dbg=1) sat on the live board for four days in Oct and Nov: bigger download, no cache stamp
         run: |
@@ -144,6 +148,8 @@ jobs:
           print(len(u),'item pages in the sitemap,',len(bad),'noindex:',bad[:5]); sys.exit(1 if bad or len(u)<1000 else 0)"
       - name: Built pages link only to pages that exist
         run: python3 tests/links.py /tmp/ip
+      - name: Equipment pages show the item's own stats (crit rate and crit damage too, site audit SA-75)
+        run: python3 tests/itempage-stats.py /tmp/ip .
       - name: Built pages show columns, phone tabs, numbered exits and Directions
         run: node tests/pages-ux.cjs /tmp/ip
       - run: node tools/smoke.cjs
@@ -236,12 +242,6 @@ jobs:
         env:
           FIXTURE: market-a
         run: node --experimental-sqlite tests/saved-quests.mjs
-      - name: "A save that fails is never silent: seen on a phone and a computer, kept, tried again, and saved only when it is"
-        env:
-          FIXTURE: market-a
-        run: |
-          PHONE=1 node --experimental-sqlite tests/save-warning.mjs
-          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup
       - name: Every !price answer is counted, with who asked
         run: node tests/counters-worker.mjs
       - name: New listings since a time are streamed, only what changed
@@ -274,7 +274,7 @@ jobs:
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
       - name: Quest facts confirmed in game
-        run: python3 tests/questseen.py && python3 tests/stream-quests.py
+        run: python3 tests/questseen.py && python3 tests/factcheck-unconfirmed.py && python3 tests/questgame.py && python3 tests/quest-game-release.py && python3 tests/stream-quests.py
       - name: Cloudflare R2 copy
         run: python3 tests/r2copy.py && node tests/r2copy-worker.mjs
       - name: New pricing shadow log
@@ -331,7 +331,7 @@ jobs:
           node tests/world-prefetch.cjs
           node tests/market-worlds-ux.cjs chromium
           node tests/market-private-ux.cjs chromium
-          node tests/item-world-ux.cjs chromium
+          ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium
       # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
       # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working
       - name: Partner links keep working
@@ -360,6 +360,10 @@ jobs:
       # Dec 14: the daily site note survives a missing bookmark, never reposts a backlog and never calls a failure a success
       - name: Daily site note (no network)
         run: python3 tests/sitenews.py
+      # the news step as the job itself runs it, from the workflow file: posts new game news once, survives Nexon not
+      # answering, and fails the job when the program can't start
+      - name: Maple News job (no network)
+        run: python3 tests/maplenews-job.py
       - name: Wiki quest prerequisites
         run: python3 tests/wikiquestpre.py
       - name: Item guide status (a kept guide is on record, never passed off as a fresh build)
@@ -643,7 +647,7 @@ jobs:
     concurrency:
       group: stability-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 25
+    timeout-minutes: 45       # Dec 23 2026: the save warning moved here from the smoke job, which its limit cut at 45 min. About 16 min before, 30 with it. No test dropped
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -690,6 +694,12 @@ jobs:
           git fetch -q --depth 1 origin aac76543c28c21c906a169b1750f64da72385a1f
           git worktree add -q "$RUNNER_TEMP/last" aac76543c28c21c906a169b1750f64da72385a1f
           for c in oldtab olddevice oldserver oldcleared oldrace; do OLD_ROOT="$RUNNER_TEMP/last" node --experimental-sqlite tests/saved-tabs.mjs $c; done
+      - name: "A save that fails is never silent: seen on a phone and a computer, kept, tried again, and saved only when it is"
+        env:
+          FIXTURE: market-a
+        run: |
+          PHONE=1 node --experimental-sqlite tests/save-warning.mjs
+          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:

@@ -39,6 +39,11 @@ ok("watchdog: a self-repair waits for the morning summary", !wdWorth({ failing: 
 ok("watchdog: a first job failure (re-run on its own) waits", !wdWorth({ failing: ["Scheduled jobs: failed: Pump"] }, { failing: [] }));
 ok("watchdog: a job failing twice alerts", wdWorth({ failing: ["Jobs still failing: Pump"] }, { failing: [] }));
 ok("watchdog: Discord feeds wait for the morning summary", !wdWorth({ failing: ["Discord feeds: deal feed failed"] }, { failing: [] }));
+ok("watchdog: a missing or failed accounts backup alerts at once", wdWorth({ failing: ["Accounts backup"] }, { failing: ["Scanner health"] }));
+ok("watchdog: the same one an hour later sends nothing", !wdWorth({ failing: ["Accounts backup"] }, { failing: ["Accounts backup"] }));
+ok("watchdog: still broken the next day, it reminds", wdWorth({ failing: ["Accounts backup", "Accounts backup, day 2"] }, { failing: ["Accounts backup"] }));
+ok("watchdog: good again sends the all-clear", wdWorth({ failing: [] }, { failing: ["Accounts backup"] }));
+ok("watchdog: and a new failure after that alerts again", wdWorth({ failing: ["Accounts backup"] }, { failing: [] }));
 ok("watchdog: a page down alerts", wdWorth({ failing: ["Price board: status 503"] }, { failing: [] }));
 ok("watchdog: scanner quality waits for the morning summary", !wdWorth({ failing: ["Scanner health: Brann 79% placed"] }, { failing: [] }));
 ok("watchdog: stale prices still alert at once", wdWorth({ failing: ["Fresh prices: 40 min old"] }, { failing: ["Scanner health: x"] }));
