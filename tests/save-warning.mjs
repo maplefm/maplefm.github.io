@@ -17,7 +17,7 @@ const HEAD = (x) => ({ "content-type": "application/json", "access-control-allow
 
 // st.mode: "" works, "off" no connection, "down" 500, "paused" 503, "big" 413 on a save, "out" the sign-in has ended,
 // "nome" the server can't say who this is, "deaf" the save arrives but its answer is lost, "hang" no answer, neither yes nor no,
-// "noread" signed in, but the lists can't be read.
+// "noread" signed in, but the lists can't be read. st.dark: the stat alerts can't be read.
 // st.slow holds a save back.
 async function browser(rig, st) {
   const c = await b.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 900 }, hasTouch: phone, isMobile: phone && process.env.ENGINE !== "firefox", acceptDownloads: true });
@@ -29,6 +29,8 @@ async function browser(rig, st) {
     if (set) (st.asked = st.asked || []).push(q.method());
     if (st.mode === "hang") { await new Promise((r) => (st.held = st.held || []).push(r)); return route.abort().catch(() => {}); }
     if (st.mode === "off" || st.mode === "nome" && u.pathname === "/me" && !st.known) return st.mode === "off" ? route.abort() : say(500, { error: "x" });
+    if (st.dark && /alerts/.test(u.pathname) && !post) return route.abort();
+    if (st.mode === "down" && /alerts/.test(u.pathname) && post) return route.fulfill({ status: 500, headers: HEAD(), body: "error code: 1101" });
     if (st.mode === "down" && set) return say(500, { error: "x" });
     if (st.mode === "noread" && set && !post) return say(500, { error: "x" });
     if (st.mode === "paused" && set && post) return say(503, { error: "paused" });
@@ -36,7 +38,7 @@ async function browser(rig, st) {
     if (st.mode === "out") return say(200, { signedIn: false });
     if (u.pathname === "/logout") st.who = "visitor";
     const res = await rig.call(u.pathname + u.search, st.who, { method: q.method(), headers: { "Content-Type": "application/json" }, body: post ? q.postData() || "" : undefined });
-    if (st.mode === "deaf" && set && post) return route.abort();
+    if (st.mode === "deaf" && (set || /alerts/.test(u.pathname)) && post) return route.abort();
     if (st.slow && set && post) await wait(st.slow);
     await route.fulfill({ status: res.status, headers: HEAD(), body: await res.text() });
   });
@@ -60,6 +62,58 @@ const press = (p, n) => p.click("#savebar >> text=" + n);
 const start = async (st = {}) => { const rig = await makeRig({}); st.who = "member"; st.mode = ""; const c = await browser(rig, st), p = await open(c); await trade(p, A); for (let i = 0; i < 60 && (await acct(rig)) !== A; i++) await wait(150); await wait(300); return { rig, st, c, p }; };
 
 const CASES = {
+  // stat alerts are saved on their own, from their own window: it says so there
+  async alerts() {
+    const rig = await makeRig({}), st = { who: "club", mode: "" }, c = await browser(rig, st), p = await c.newPage(), mine = async () => ((await (await rig.call("/me/alerts", "club")).json()).alerts || []);
+    const add = await rig.call("/me/alerts", "club", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alerts: [{ item: A, stats: [{ k: "ATT", min: 8 }], on: true }], was: [] }) }); if (add.status !== 200) return ok("an alert to start with", false, add.status);
+    await p.clock.install(); await p.goto("https://maplefm.gg/#item=" + encodeURIComponent(B), { waitUntil: "load" }); await p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview, null, { timeout: 60000 }); await wait(800);
+    const err = p.locator("#alertdlg .aerr"), said = async () => { await err.waitFor({ timeout: 4000 }).catch(() => {}); return (await err.count()) ? await err.first().textContent() : ""; }, plain = (s, mode) => (mode !== "down" ? /^Club FM didn't answer\. Reload to see/ : /didn't save/).test(s) && !/Failed to fetch|JSON|Unexpected/.test(s);
+    const go = async (b, mode) => { st.mode = mode; await b.click(); if (mode === "hang") { await wait(300); await p.clock.fastForward(31000); await wait(300); await p.clock.fastForward(11000); await wait(300); } return said(); };
+    await p.evaluate(() => { document.getElementById("walerts").hidden = false; document.getElementById("walerts").click(); }); await p.locator("#alertdlg .arow").waitFor();
+    for (const mode of ["off", "down", "hang"]) {
+      const s = await go(p.locator("#alertdlg button", { hasText: "Pause" }), mode); ok(mode + ": a pause that didn't save says so in plain words, out loud too, and the alert still shows as on", plain(s, mode) && (await err.first().getAttribute("role")) === "alert" && (await p.locator("#alertdlg button", { hasText: "Pause" }).count()) === 1 && (await mine())[0].on, s);
+      await p.evaluate(() => document.querySelector("#alertdlg .aerr").remove());
+    }
+    st.mode = ""; await p.locator("#alertdlg button", { hasText: "Pause" }).click(); await p.locator("#alertdlg button", { hasText: "Resume" }).waitFor({ timeout: 4000 }).catch(() => {}); ok("pressed again it is paused", !(await mine())[0].on, 0);
+    await p.locator("#alertdlg button", { hasText: "×" }).click(); const open = p.locator("#ip button", { hasText: "Stat alert" }).first(); await open.waitFor({ timeout: 5000 }).catch(() => {});
+    if (!(await open.count())) { console.log("later alerts: a new alert (the item card has no Stat alert button until #1107)"); return c.close(); }
+    await open.click(); const sv = p.locator("#alertdlg button", { hasText: "Save alert" }); await sv.waitFor(); await p.locator("#alertdlg .astat input").first().fill("9");
+    for (const mode of ["off", "down", "hang"]) { const s = await go(sv, mode); await wait(200); ok(mode + ": a new alert that didn't save says so, keeps what was typed and can be saved again", plain(s, mode) && await sv.isEnabled() && (await p.locator("#alertdlg .astat input").first().inputValue()) === "9", s); await p.evaluate(() => document.querySelector("#alertdlg .aerr").remove()); }
+    st.mode = "deaf"; await sv.click(); await wait(1200); ok("saved, the answer lost: shown as saved, and it's there once", !(await err.count()) && (await mine()).filter((a) => a.item === B).length === 1 && (await p.locator("#alertdlg .arow").count()) === 1, await mine()); await c.close();
+  },
+  // the whole way in one go, with a long history: saves that fail, tries that fail, a refresh, someone else on this browser,
+  // then the first player again. Every trade, position, sell list line, watched item and setting is there, once
+  async survive() {
+    const rig = await makeRig({}), st = { who: "member", mode: "" }, J = JSON.stringify, IT = [A, B, C], N = 400, post = (who, settings) => rig.call("/me/settings", who, { method: "POST", headers: { "Content-Type": "application/json" }, body: J({ settings, base: 0 }) });
+    const tr = Array.from({ length: N }, (_, k) => ({ id: "t" + k, i: IT[k % 3], side: "buy", q: 1 + k % 2, p: 1000 + k, t: 1790000000000 + k * 1000 })), SET = { "fm-trades": J(tr), "fm-sell": J([{ i: C, q: 3, t: 1790000000000 }]), "fm-watch": J({ [A]: { t: 1 } }), "fm-watch-th": "20" };
+    const s0 = (await post("member", SET)).status; if (s0 !== 200) return ok("an account with " + N + " trades to start with", false, s0); const got = async (who) => { const s = (await (await rig.call("/me/settings", who)).json()).settings || {}, o = {}; for (const k of Object.keys(s)) o[k] = typeof s[k] === "string" ? s[k] : J(s[k]); return o; };
+    const loc = (p) => p.evaluate(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) o[localStorage.key(i)] = localStorage.getItem(localStorage.key(i)); return o; });
+    // every position is there, as many and at the price the trades say (they are all buys)
+    const right = (o) => { const t = JSON.parse(o["fm-trades"] || "[]"), ids = t.map((x) => x.id), w = {}; for (const x of t) { const e = w[x.i] || (w[x.i] = { q: 0, c: 0 }); e.q += x.q; e.c += x.q * x.p; } let v = []; try { v = JSON.parse(o["fm-pos"]); } catch (e) {}
+      return { trades: t.length === N + 2 && new Set(ids).size === N + 2 && tr.every((x) => t.some((y) => y.id === x.id && y.q === x.q && y.p === x.p)), positions: v.length === 3 && v.every((l) => w[l.i] && l.q === w[l.i].q && l.paid === Math.round(w[l.i].c / w[l.i].q)), sell: J(JSON.parse(o["fm-sell"] || "[]").map((x) => [x.i, x.q])) === J([[C, 3]]), watch: A in JSON.parse(o["fm-watch"] || "{}"), setting: o["fm-watch-th"] === "20" }; };
+    const yes = (r) => Object.values(r).every(Boolean), signIn = async (p, who) => { st.who = who; await p.reload(); await ready(p); await wait(1500); await ready(p); };
+    const c = await browser(rig, st), p = await open(c); for (let i = 0; i < 40 && !(await loc(p))["fm-trades"]; i++) await wait(150);
+    st.mode = "down"; await trade(p, A); await until(p, /Not saved/); await press(p, "Try again"); await until(p, /^Still/); st.mode = "off"; await trade(p, B); await press(p, "Try again"); await until(p, /^Still/); const one = right(await loc(p)); ok("two trades logged while every save and every try fails: all of it is in the browser", yes(one), one);
+    st.mode = "down"; await p.reload(); await ready(p); await wait(800); const two = right(await loc(p)); ok("and after a refresh", yes(two), two); st.mode = "";
+    st.mode = "out"; await p.reload(); await ready(p); await wait(500); st.mode = ""; await signIn(p, "club"); const l2 = await loc(p), a2 = await got("club"); ok("someone else signs in on this browser: they see none of it and get none of it", !JSON.parse(l2["fm-trades"] || "[]").length && !JSON.parse(l2["fm-sell"] || "[]").length && !JSON.parse(a2["fm-trades"] || "[]").length && !JSON.parse(a2["fm-sell"] || "[]").length, [(l2["fm-trades"] || "").length, (a2["fm-trades"] || "").length]);
+    await signIn(p, "member"); let a3 = right(await got("member")); for (let i = 0; i < 80 && !yes(a3); i++) { await wait(200); a3 = right(await got("member")); } const l3 = right(await loc(p)); ok("the first player again: every trade, position, sell list line, watched item and setting is there once, in the browser and on the account", yes(l3) && yes(a3), [l3, a3]); await c.close();
+  },
+  // a new alert: what's typed survives a reload, for this player only, and it is never saved twice
+  async newalert() {
+    const rig = await makeRig({}), st = { who: "club", mode: "" }, c = await browser(rig, st), p = await c.newPage(), mine = async () => ((await (await rig.call("/me/alerts", "club")).json()).alerts || []);
+    const form = async (go) => { await go(); await p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview, null, { timeout: 60000 }); const o = p.locator("#ip button", { hasText: "Stat alert" }).first(); await o.waitFor(); await wait(800); await o.click(); await p.locator("#alertdlg button", { hasText: "Save alert" }).waitFor(); };
+    const val = () => p.evaluate(() => [...document.querySelectorAll("#alertdlg .aform select, #alertdlg .aform input")].map((x) => x.value).join()), save = () => p.locator("#alertdlg button", { hasText: "Save alert" }).click(), said = async () => { const e = p.locator("#alertdlg .aerr"); await e.waitFor({ timeout: 6000 }).catch(() => {}); return (await e.count()) ? e.first().textContent() : ""; };
+    const card = () => p.goto("https://maplefm.gg/#item=" + encodeURIComponent(B), { waitUntil: "load" }); await card(); await p.locator("#ip button", { hasText: "Stat alert" }).first().waitFor({ timeout: 20000 }).catch(() => {});
+    if (!(await p.locator("#ip button", { hasText: "Stat alert" }).count())) { console.log("later newalert: the item card has no Stat alert button until #1107"); return c.close(); }
+    await form(() => p.reload()); const empty = await val();
+    await p.locator("#alertdlg button", { hasText: "+ another stat" }).click(); await p.locator("#alertdlg .astat input").nth(0).fill("9"); await p.locator("#alertdlg .astat select").nth(2).selectOption({ index: 1 }); await p.locator("#alertdlg .astat input").nth(1).fill("4"); await p.locator("#alertdlg .arow2 select").selectOption("clean"); await p.locator("#alertdlg .arow2 input").fill("2m");
+    const typed = await val(); st.mode = "off"; await save(); const s = await said(); ok("a new alert, no connection: the page can't tell, and says to reload and see", /^Club FM didn't answer\. Reload to see if it went through before you try again\.$/.test(s) && !(await mine()).length, s);
+    st.mode = ""; await form(() => p.reload()); ok("reloaded: everything typed is still there", typed !== empty && (await val()) === typed, [typed, await val()]);
+    st.who = "admin"; await form(() => p.reload()); ok("someone else signs in here: the form is empty", (await val()) === empty, await val()); st.who = "club"; await form(() => p.reload()); ok("the first player signs in again: it is still there", (await val()) === typed, await val());
+    st.mode = "deaf"; st.dark = true; await save(); const t = await said(); ok("saved, the answer lost, and the page can't look: it says to reload and see", /Reload to see/.test(t) && (await mine()).length === 1, t);
+    st.mode = ""; await p.locator("#alertdlg .arow2 input").fill("3m"); await save(); await wait(900); ok("pressed again with another price: still one alert, with the new price", (await mine()).length === 1 && (await mine())[0].max === 3e6, await mine());
+    st.dark = false; await form(() => p.reload()); ok("reloaded: the alert is listed once and the form is empty", (await val()) === empty && (await p.locator("#alertdlg .arow").count()) === 1, await val()); await c.close();
+  },
   async works() {
     const { rig, p } = await start(); ok("a save that works shows no warning", (await acct(rig)) === A && (await sees(p)) === "" && !(await p.locator("#signpill.unsaved").count()), [await acct(rig), await sees(p)]);
   },
