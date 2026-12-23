@@ -79,7 +79,8 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); };
         ok(await p.evaluate(() => !!document.querySelector(".sitenav .sn-search input")), `${tag} ${pg}: price search in the menu`);
         // the menu stays reachable: still there after scrolling down and back up a little
         await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight / 2)); await p.waitForTimeout(1200);
-        await p.mouse.move(w / 2, h / 2); await p.mouse.wheel(0, -300); await p.waitForTimeout(900);
+        // at the edge, beside the links: on an emulated phone the wheel over a link can end as a tap, which opened an item card
+        await p.mouse.move(3, h / 2); await p.mouse.wheel(0, -300); await p.waitForTimeout(900);
         const back = await p.evaluate(() => { const n = document.querySelector(".sitenav"), r = n.getBoundingClientRect(); return r.top >= -5 && r.top < 80 && r.bottom > 30 ? "" : [Math.round(r.top), Math.round(r.bottom), Math.round(scrollY), n.className, getComputedStyle(n).position].join(" "); });
         ok(!back, `${tag} ${pg}: menu comes back on scroll up ${back}`);
         await p.evaluate(() => window.scrollTo(0, 0));
