@@ -18,7 +18,8 @@ function board(w, age, clk, plant) {
   if (!Array.isArray(t)) throw new Error("the pack keeps scan times another way now");
   const own = Math.min(...t.filter((v, n) => !talk.has(n))), first = [...talk][0];
   j.T = now; j.at = now - 6e4; j.cols.t = t.map((v, n) => talk.has(n) ? (n === first ? 5 : v) : v - own + age);
-  if (plant === "chat") { const at = (c) => { let k = -1; return c.g.map((g) => (k += g)); }, row = at(j.cols.chat).find((x, n) => j.cols.chat.v[n]); j.cols.t[row] = 5; at(j.cols.stream).forEach((x, n) => { if (x === row) j.cols.stream.v[n] = 0; }); }
+  if (plant === "chat" && w === "Windia") {   // (Zenith's recorded board has no trade chat)
+    const at = (c) => { let k = -1; return c.g.map((g) => (k += g)); }, row = at(j.cols.chat).find((x, n) => j.cols.chat.v[n]); j.cols.t[row] = 5; at(j.cols.stream).forEach((x, n) => { if (x === row) j.cols.stream.v[n] = 0; }); }
   if (plant === "ahead") j.cols.t[t.findIndex((v, n) => !talk.has(n))] = -3600;
   if (j.D._lst) { j.D._lst.at = j.at; j.D._lst.lastT = now - (talk.size ? 5e3 : age * 1e3); }
   return { body: JSON.stringify(j), talk: talk.size };
