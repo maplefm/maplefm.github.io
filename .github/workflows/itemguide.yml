@@ -72,7 +72,7 @@ jobs:
           for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
           cd "$GITHUB_WORKSPACE"
           [ "$guide" = 1 ] || exit 0
-          if [ -n "$new" ]; then python3 tools/discord.py note "New quests" "$new\nSee them on https://maplefm.gg/quests.html" || echo "new quests note" >> "$RUNNER_TEMP/posts-failed"; fi
+          if [ -n "$new" ]; then POSTS_LOUD=1 python3 tools/discord.py note "New quests" "$new\nSee them on https://maplefm.gg/quests.html" || echo "new quests note" >> "$RUNNER_TEMP/posts-failed"; fi
           gh api -X POST repos/${{ github.repository }}/actions/workflows/itempages.yml/dispatches -f ref=main || true
         env:
           GH_TOKEN: ${{ github.token }}
