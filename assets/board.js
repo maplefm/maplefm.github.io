@@ -3398,7 +3398,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         // (thread 07 supplies the tested method, how sure it is and how long a sale takes: {cut, conf, speed, rank}). A price
         // that rests on asking prices alone is no reliable valuation, so those deals show no profit
         value: function (r) { var no = resaleNo(r); return no ? { no: no } : { cut: 0.05 }; }, fee: function () { return Math.max(0, Math.min(50, +loadLS("fm-fee", 0) || 0)); }, setFee: function (v) { saveLS("fm-fee", v); var f = $("pf-fee"); if (f) f.value = v; },
-        roll: rollLoad, clearTools: function () { state.cat = "All"; state.sub = ""; $("freset").click(); },
+        roll: rollLoad, clearTools: function () { $("q").value = ""; state.cat = "All"; state.sub = ""; $("freset").click(); },
         count: function (kind, n) { if (state.tab === (kind === "mega" ? "mega" : "deals")) $("count").textContent = n == null ? "" : fmt(n) + (n === 1 ? " deal" : " deals") + " available"; } });
       return DL_ON = window.FMDEALS;
     }, function () { DL_P = null; return null; });
@@ -3448,6 +3448,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // beside the count, so a kind picked on Prices never shortens this list unsaid (Dec 22 2026)
   function dealTags() {
     var a = [], lr = lvRange(), c = $("cls"), add = function (t, f) { a.push([t, function () { f(); syncPresets(); render(); }]); };
+    var q = $("q").value.trim(); if (q) add("Search: " + q, function () { $("q").value = ""; });   // words left in the search box shorten this list too
     if (state.cat !== "All") add((CATNAME[state.cat] || state.cat) + (state.sub ? ": " + state.sub : ""), function () { state.cat = "All"; state.sub = ""; });
     if (c.value) add(c.options[c.selectedIndex].text, function () { c.value = ""; });
     if (lr[0] != null || lr[1] != null) add("Level " + (lr[0] == null ? "up to " + lr[1] : lr[1] == null ? lr[0] + " or more" : lr[0] + " to " + lr[1]), function () { $("lv-min").value = ""; $("lv-max").value = ""; });
