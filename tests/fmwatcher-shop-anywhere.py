@@ -148,7 +148,10 @@ for W in ("Windia", "Zenith"):
                              ("a page from something in between (200, not Club FM's ok)", b"<html>Sign in to this Wi-Fi</html>", "Receipt unconfirmed · 1 price saved on this PC. Will retry automatically."),
                              ("Club FM says not ok", b'{"ok":false}', "Receipt unconfirmed · 1 price saved on this PC. Will retry automatically."),
                              ("the browser loses its connection (599)", herr(599), "Can't reach Club FM · 1 price saved on this PC. Will retry automatically."),
-                             ("no connection", OSError("down"), "Can't reach Club FM · 1 price saved on this PC. Will retry automatically.")):
+                             ("no connection", urllib.error.URLError("down"), "Can't reach Club FM · 1 price saved on this PC. Will retry automatically."),
+                             ("the answer is cut off after the upload went out", ConnectionResetError("reset"), "Receipt unconfirmed · 1 price saved on this PC. Will retry automatically."),
+                             ("ok given as 1, not true", b'{"ok":1}', "Receipt unconfirmed · 1 price saved on this PC. Will retry automatically."),
+                             ("ok given as text", b'{"ok":"true"}', "Receipt unconfirmed · 1 price saved on this PC. Will retry automatically.")):
         ANSWER[0] = ans
         k, l, n, _ = play(W, (0, -60), (at[0], at[1] - 60))
         ok(W + ": " + label + ": the player is told '" + want[:40] + "...'", any(want in x for x in l), l)
@@ -195,7 +198,8 @@ def rows_of(posts):
 def strip(r): r = dict(r); r.pop("_o", None); return json.dumps(r, sort_keys=True)
 for W in ("Windia", "Zenith"):
     # Club FM stores the upload, but the answer is lost on the way back: told "unconfirmed", then the same rows go again
-    ANSWER[0] = OSError("answer lost after storing"); k, l, n, _ = play(W, (0, -60), (at[0], at[1] - 60)); first = rows_of(n)
+    ANSWER[0] = TimeoutError("answer lost after storing"); k, l, n, _ = play(W, (0, -60), (at[0], at[1] - 60)); first = rows_of(n)
+    ok(W + ": answer lost after storing: told 'Receipt unconfirmed', not 'can't reach'", any("Receipt unconfirmed · 1 price saved on this PC. Will retry automatically." in x for x in l), l)
     ANSWER[0] = b'{"ok":true}'; NET.clear(); LOG.clear(); w.send_inbox(dict(w.DEFAULTS, name="", world=W), STORE[0].published_docs()); again = rows_of(NET)
     ok(W + ": answer lost after storing: the retry sends the very same rows (same reading time), so Club FM's duplicate check sees one listing",
        first and [strip(r) for r in first] == [strip(r) for r in again], (first, again))
@@ -228,13 +232,44 @@ for W in ("Windia", "Zenith"):
     k2, l2, n2, _ = play(W, (0, -60), (at[0], at[1] - 60), L=L, t0=time.time() + 5)
     sent = json.dumps(n + n2) + json.dumps(rows_of(n2))
     ok(W + ": a private sell-list item is never in an upload", "Private Ring" not in sent and not n and len(n2) == 1, (len(n), len(n2)))
+# thread 02's F1: an orange block on sky blue is no shop, and doesn't stop a real moved shop being found
+def sky_block(d, im):
+    d.rectangle([0, 0, 1919, 1079], fill=(150, 200, 235)); d.rectangle([300, 200, 370, 230], fill=(240, 140, 40)); d.rectangle([300, 220, 370, 232], fill=(240, 140, 40))
+for W in ("Windia", "Zenith"):
+    k, l, n, L = play(W, None, None, extra=sky_block)
+    ok(W + ": an orange block on sky blue: no shop", "shop" not in k and not n and nofind(l, L), (k, l))
+    def sky_and_shop(d, im):
+        sky_block(d, im); x, y = S[0] - 150, S[1] + 40
+        d.rectangle([x, y, x + 242, y + 395], fill=(225, 225, 230)); d.rectangle([x + P[0], y + P[1], x + P[2], y + P[3]], fill=(40, 55, 110)); im.paste(BTN, (x + 142, y + 52))
+    k, l, n, L = play(W, None, (S[0] - 150 + 60, S[1] + 40 + 165), extra=sky_and_shop)
+    ok(W + ": an orange block on sky blue and a moved shop: the shop is found and sent", "shop" in k and len(n) == 1, (k, l[-3:]))
+    k, l, n, L = play(W, None, None, times=[0, 1, 2, 3], curs=[(1500, 500)] * 2 + [(1300, 520)] * 2, extra=sky_block)
+    ok(W + ": an orange block on sky blue: the player's own items still reach the sell list, with 'No shop detected'", any("added to your private sell list" in x for x in l) and any("No shop detected" in x for x in l), l)
+# a too-big upload, and the waiting count over two uploads
+w.urllib.request.urlopen = lambda r, timeout=0: (NET.append(json.loads(urllib.parse.parse_qs(r.data.decode())["m"][0])), R())[1]
+ANSWER[0] = b'{"ok":true}'; w.WORLD[0] = "Zenith"
+huge = [{"at": time.strftime("%Y-%m-%d") + "T12:00:00", "src": "shop", "rows": [{"s": "MadeUp", "i": "".join(random.choice("abcdefghijklmnopqrstuvwxyz0123456789") for _ in range(200)), "p": i, "q": 1, "t": 1} for i in range(1500)]}]
+random.seed(3); w.send_inbox.__defaults__[0].update(sent={}, full=0); NET.clear(); LOG.clear()
+w.send_inbox(dict(w.DEFAULTS, name="", world="Zenith"), huge)
+ok("a too-big upload: nothing sent, the player is told 'Too big to send · 1,500 prices kept on this PC. Nothing sent.'", not NET and any("Too big to send · 1,500 prices kept on this PC. Nothing sent." in x for x in LOG), LOG)
+two = [{"at": time.strftime("%Y-%m-%d") + "T12:00:00", "src": "shop", "rows": [{"s": "MadeUp", "i": "Item %s%d" % (tag, i), "p": i + 1, "q": 1, "t": 1} for i in range(n_)]} for n_, tag in ((1500, "A"), (7, "B"))]
+def second_fails(r, timeout=0):
+    m = json.loads(urllib.parse.parse_qs(r.data.decode())["m"][0]); NET.append(m)
+    if len(NET) > 1: raise urllib.error.URLError("down")
+    return R()
+w.urllib.request.urlopen = second_fails; w.send_inbox.__defaults__[0].update(sent={}, full=0); NET.clear(); LOG.clear()
+w.send_inbox(dict(w.DEFAULTS, name="", world="Zenith"), two)
+ok("two uploads, the second can't get through: the player is told only the 7 left are waiting", any("Can't reach Club FM · 7 prices saved on this PC" in x for x in LOG), LOG)
+w.urllib.request.urlopen = lambda r, timeout=0: (NET.append(json.loads(urllib.parse.parse_qs(r.data.decode())["m"][0])), R())[1]; NET.clear(); LOG.clear()
+w.send_inbox(dict(w.DEFAULTS, name="", world="Zenith"), two)
+ok("two uploads, then the retry: only the 7 left go again", len(rows_of(NET)) == 7 and any("confirmed receipt of 7 prices" in x for x in LOG), (len(rows_of(NET)), LOG))
 # an upload in parts where one part fails: nothing counts as received, and every part goes again
 random.seed(7); w.WORLD[0] = "Zenith"
 big = [{"at": time.strftime("%Y-%m-%d") + "T12:00:00", "src": "shop", "rows": [{"s": "MadeUp", "i": "".join(random.choice("abcdefghij") for _ in range(30)), "p": i, "q": 1, "t": 1}] } for i in range(1400)]
 calls = {"n": 0}
 def part_fail(r, timeout=0):
     m = json.loads(urllib.parse.parse_qs(r.data.decode())["m"][0]); calls["n"] += 1; NET.append(m)
-    if m["k"] == 1 and calls.get("fail", True): calls["fail"] = False; raise OSError("dropped")
+    if m["k"] == 1 and calls.get("fail", True): calls["fail"] = False; raise urllib.error.URLError("dropped")
     return R()
 w.urllib.request.urlopen = part_fail; ANSWER[0] = b'{"ok":true}'
 w.send_inbox.__defaults__[0].update(sent={}, full=0); NET.clear(); LOG.clear()

@@ -506,12 +506,39 @@ def place(cfg, game):
 
 # A shop window opens in the middle of the game, but a player can drag it anywhere, and a shop that isn't where
 # shop_region expects it would be taken for the player's own items. When the middle shows no shop, the whole
-# picture is searched for one, at most every SHOP_FIND_EVERY seconds: the top left corner of the
-# orange Buy Item button, the Leave Store button under it and the seller's name plate, all where a shop has them.
+# picture is searched for one, at most every SHOP_FIND_EVERY seconds: the top left corner of the orange Buy Item
+# button and the Leave Store button under it find places to try, and a place counts only if the shop's buttons
+# match their picture (as the stream reader matches them) and the seller's name plate is where a shop has it.
 # A shop found there is used until it closes or moves. Needs numpy; without it only the middle is looked at.
 SHOP_FIND_EVERY = 1.5
 SHOP_SIZE = (243, 396)        # the shop picture fmparse reads (shop_region on a 1920 x 1080 game)
 BUY_AT = (147, 90)            # the Buy Item button's top left corner inside that picture
+# The shop's three buttons (Seller Info, Buy Item, Leave Store) in grey, 84 x 64, as the stream reader matches them
+# (download/stream/shop_buttons.png, at TPL_AT inside the shop picture). Kept here so no new file has to ship.
+SHOP_BUTTONS = "eNrtlk1v2kgYx/M5V9oDUrPdtmEJKxKnkcEV4CEY2chOMOU1WmjsiODYicohRUqlHir1FGk/QG89gBkb+AT7zNjjQFRpi2SttLv8YP6e52X+Ehz8zNevW/4NtGMltNyJkcC0vfP2S2y83WGeMbLjBp6tGGGenS7Qod96KVeq10tCTkBKtd7p6FW9062jXC6HqignlCDq1JWqUu/qShWRtjpUUZ0eJjDPXkQzjzHOE8H4eCb1ehKWen9IQYzxDOebJPc7ZIkSJHqkyRyYp2kYpmESVXBGzOIDnBRFJeuJhiFi0TDFIMZ7KIMVEu56mXPRe+btiUgRvQzKeIppEgPDYJ5Dy7KGg6E1uDr1X0vS6RsvJanvyl7FGkqeNBhU/FTl9F3ZT5Vf+6o1rHjPfa+c937105IGbdJA8svWwBoOwYh52oDj2I5tG7Lv+7II4ndlX3ZsENuRw5jUTBK+DD/AOemgrQHMcxRhtTRNmB/OD9Wmpc610YiKBnFrqM6fzQ/7I5JLzsvqHJSkNehQ5ypzYJ7jgA/jsbmQ9eLieHGs6+fy4rhGRO+SHYnl2qJ2Ox7ri/RCvy0QhUPni6JeWHRh94GYMM+P94xRY7lcNogsl9V1Ae1B+er+vrdEy16o7MiIOTDPT4/cXbQv7kDa7QvbCMVwgti++3QHC8R2yJYk2JHIgHl+jhHm+SVGQs9Y33WuG75A3RjZzrh/iIebm4e4+2/abefbBp4/0k96Jht6/l3/g+P8uYnnD/V/m0w2+e0b92/5j94VT97Hxgm7K57ECJtHlRhhnrIsK/Iq6CidPkJIQDISBKpIJltIp49CJamgsAbzVDVNXYOfAAcHEx52v1DlSTJJ0pEmJVVKksIKmsY89bMzvbYKN01wL6aJKUd20320PxVIcl9ITBPCPhQ50CmHOJC1g2e16O7deALv7vJ77q7Lwy7Du3surzWavMuHa5cvnmXdn90krOzazbvRYJ7dpwhkqKZSrgA7QedcTqdJIVyAIrgcBBzE6zDP/lOK+FUxg1/hYr8wK9AFhNteYfayUGnlZ/mWRrS3Sr/PPC8N43KNEv6tdIjhA6qYCCPz8pI+gpVESM7CpTy4mq/DPK+eonmA1JJAy32ItCCphYvwxlMHg4FK9ZGrIfO8BuxVTF2WdZM8QG2za9IkPOiCogx/sGlHpYjra+Z5Gx83zPN9jGzvitt59D+fR8HUodMGwSMaSEEmGFO08thwlH7MfHcehVOHwB+sDiRCQVUlmlxviJQ0fGcecWS4cHTacNMX0UD6iWaUWk2AJEwmOpRYQyJU2hDOo78AcQk01A=="
+BUTTONS_AT = (142, 52)
+_BTN = []
+def buttons_match(crop):
+    """How well a 243 x 396 shop picture shows the shop's buttons where a shop has them: -1 to 1, like the stream
+    reader's matchTemplate (TM_CCOEFF_NORMED), best of a 2-pixel nudge each way. 0.7 or more is a shop."""
+    import numpy as np, zlib
+    if not _BTN:
+        t = np.frombuffer(zlib.decompress(base64.b64decode(SHOP_BUTTONS)), dtype=np.uint8).reshape(64, 84).astype(np.float32)
+        t -= t.mean(); _BTN.append((t, float(np.sqrt((t * t).sum()))))
+    t, tn = _BTN[0]
+    g = np.asarray(crop.convert("L"), dtype=np.float32)
+    best = -1.0
+    for dy in range(-2, 3):
+        for dx in range(-2, 3):
+            y, x = BUTTONS_AT[1] + dy, BUTTONS_AT[0] + dx
+            if y < 0 or x < 0 or y + 64 > g.shape[0] or x + 84 > g.shape[1]: continue
+            a = g[y:y + 64, x:x + 84]; a = a - a.mean(); an = float(np.sqrt((a * a).sum()))
+            if an > 0 and tn > 0: best = max(best, float((a * t).sum()) / (an * tn))
+    return best
+def is_shop_at(crop):
+    """The full test for a shop found away from the middle: its buttons, and the seller's name plate."""
+    try: return buttons_match(crop) >= 0.7 and fmparse.looks_like_shop(crop)
+    except Exception: return False
 def _orange(a):
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     return (r > 200) & (g > 90) & (g < 175) & (b < 100) & (r - b > 130)
@@ -538,7 +565,7 @@ def find_shop_box(img):
             continue
         if y + 23 >= H or o[y + 20:y + 23, x + 4:x + 60].mean() < 0.8:           # Leave Store, 20 pixels lower
             continue
-        if fmparse.looks_like_shop(img.crop((l, t, l + sw, t + sh))):
+        if is_shop_at(img.crop((l, t, l + sw, t + sh))):
             return [l, t, l + sw, t + sh]
     return None
 
@@ -1539,8 +1566,10 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
                 if not (isinstance(got, dict) and got.get("ok") is True): why, code = "unconfirmed", "answer without Club FM's ok: " + repr(ans[:60])
             except urllib.error.HTTPError as e:
                 why, code = {429: "slow", 413: "refused", 400: "refused", 599: "offline"}.get(e.code, "unconfirmed"), "HTTP %s" % e.code
-            except Exception as e:
-                why, code = "offline", type(e).__name__
+            except urllib.error.URLError as e:          # couldn't get the upload out: no internet, no address, refused
+                why, code = "offline", type(e).__name__ + " " + str(getattr(e, "reason", ""))[:60]
+            except Exception as e:                      # it went out, but the answer was lost or cut off
+                why, code = "unconfirmed", type(e).__name__
             if why:
                 left = plural(sum(len(d["rows"]) for b in batches[bi:] for d in b), "price")
                 log({"offline": "Can't reach Club FM · " + left + " saved on this PC. Will retry automatically.",
@@ -2163,7 +2192,7 @@ def look(cfg, sct, game, t, L, jobs, store):
         moved = None
         if L.shop_at and L.shop_at[2] <= game[2] and L.shop_at[3] <= game[3]:
             moved = grab(sct, game, L.shop_at)
-            if not fmparse.looks_like_shop(moved): moved = None; L.shop_at = None
+            if not is_shop_at(moved): moved = None; L.shop_at = None
         if moved is None and t - L.shop_find >= SHOP_FIND_EVERY:
             L.shop_find = t
             try: box = find_shop_box(grab(sct, game, [0, 0, game[2], game[3]]))
