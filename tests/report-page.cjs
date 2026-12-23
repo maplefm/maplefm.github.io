@@ -14,7 +14,7 @@ function day(d, sales, volume, unread) {
 }
 function report(on) {
   // the marks stay in the file after the switch goes off (days saved while it was on): only the flag hides them
-  const days = { "2026-11-18": day("2026-11-18", 900, 1.2e9, 300), "2026-11-19": day("2026-11-19", 1000, 1.32e9, 3158),
+  const days = { "2026-11-18": day("2026-11-18", 900, 1.2e9, 300), "2026-11-19": day("2026-11-19", 1000, 1.36e9, 3158),
     "2026-11-20": day("2026-11-20", 400, 0.4e9, 50) };   // the 20th hasn't closed: the report's own day is the 19th
   const wk = { ...day("2026-11-19", 95821, 12.72e9, 3158), key: "week", label: "Week", start: "2026-11-13", end: "2026-11-19" };
   wk.stats.days = 7; wk.stats.unread_days_missing = 6; wk.most_traded[0].unread_days_missing = 5;
@@ -53,7 +53,7 @@ async function checks(site) {
     ok("the world is named on the day view", r.sub.startsWith("Windia · "), r.sub);
     ok("the report's own day is the latest one offered", /Thursday, November 19, 2026 · latest report$/.test(r.sub) && r.next, r.sub + " next disabled " + r.next);
     ok("'Sales recorded' with the note", r.first === "Sales recorded" && r.note, r.first);
-    ok("switch on: 'At least' right before the amount", /^At least\s*1\.32B$/.test(r.vol), r.vol);
+    ok("switch on: 'At least' right before the amount", /^At least\s*1\.36B$/.test(r.vol), r.vol);
     ok("switch on: the unknown count said apart", r.nc === "Quantity unknown for 3,158 sales.", r.nc);
     ok("switch on: Most traded row says 'At least' before its volume", /At least\s*4\.00M/.test(r.ore) && /quantity unknown for 12/.test(r.ore), r.ore);
     ok("no script errors", !errs.length, errs.join("; ")); await c.close();
@@ -66,7 +66,7 @@ async function checks(site) {
     ok("week, phone: the amount isn't cut short", /^At least\s*12\.72B$/.test(r.vol) && r.volClip === false, r.vol + " clipped " + r.volClip);
     ok("week: a floor when some days have no marks", r.nc === "Quantity unknown for at least 3,158 sales.", r.nc); await c.close();
     ({ c, p } = await page(b, site, report(false), D)); r = await read(p);
-    ok("switch off: no 'At least' and no count", r.vol === "1.32B" && r.nc === "" && !/At least|quantity unknown/i.test(r.ore), r.vol + " | " + r.nc + " | " + r.ore);
+    ok("switch off: no 'At least' and no count", r.vol === "1.36B" && r.nc === "" && !/At least|quantity unknown/i.test(r.ore), r.vol + " | " + r.nc + " | " + r.ore);
     ok("switch off: 'Sales recorded' and the note still show", r.first === "Sales recorded" && r.note, r.first);
     ok("switch off: the biggest sale has no mark", r.big && r.big.t === "Test Ore of Unusually Long Name", JSON.stringify(r.big)); await c.close();
   } catch (e) { ok("the page ran", false, String(e)); }
