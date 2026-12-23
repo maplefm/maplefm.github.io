@@ -706,7 +706,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     STALE_NOTE.push("Couldn't reach the live quest list just now, so this is the copy this browser saved on " + when(c.at) + ". Reload to try again.");
     return c.g;
   });
-  var sumP = window.fmPrices(getJSON).catch(function () {
+  var sumP = (window.fmPrices ? window.fmPrices(getJSON) : Promise.reject()).catch(function () {
     NOPRICE = true; STALE_NOTE.push("Couldn't load today's " + FM + " prices, so quest costs aren't shown. Reload to try again."); return {};
   });
   function staleBanner() {

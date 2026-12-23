@@ -2,6 +2,7 @@
 //   1. they hold nothing the public summary doesn't, and are much smaller
 //   2. an item page, a quest page, the item list and the quest guide read the same with the small file as with the big one
 //   3. without the small file (before its first pass, or a failed download) the pages fall back to the big one
+//   4. when the price script itself doesn't load, the quest guide and the training map still open, without prices
 // Made-up item rows in the summary's own shape. PLANT=1 makes the small file lose the "rough price" mark: part 2 must fail.
 // PLANT=4 (or 6) rounds the one-day move to that many decimals: 2.4999% then shows as 3% on the item list, and it must fail.
 // Run: NODE_PATH=$(npm root -g) node tests/prices-file.cjs
@@ -30,7 +31,7 @@ const kb = (o) => require("zlib").gzipSync(JSON.stringify(o)).length / 1024;
 ok("at most half the size, sent", kb(slim) < kb(full) / 2);
 
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
-const GUIDE = { items: {}, ids: {}, mobimg: {}, quests: [{ id: 1, n: "A made-up quest", lv: 10, pre: [], npc: "Someone", need: [[NAMES[0], 10]], give: [], area: "Henesys" }] };
+const GUIDE = { items: {}, ids: {}, mobimg: {}, quests: [{ id: 1, n: "A made-up quest", lv: 1, g: "Someone", gid: 3, a: "Victoria Island", rep: 0, jobs: [0], pre: [], need: [[NAMES[0], 10]], kill: [], exp: 2, meso: 0, fame: 0, get: [], end: 3, town: "Henesys" }] };
 (async () => {
   const b = await pw.chromium.launch();
   const read = async (url, mode) => {
@@ -44,6 +45,7 @@ const GUIDE = { items: {}, ids: {}, mobimg: {}, quests: [{ id: 1, n: "A made-up 
         return r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" });
       }
       if (u.hostname !== "maplefm.gg") return r.abort();
+      if (mode === "noscript" && u.pathname === "/assets/fmprice.js") return r.abort();
       const f = path.join(R, u.pathname, u.pathname.endsWith("/") ? "index.html" : ""); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" });
       r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) });
     });
@@ -65,5 +67,9 @@ const GUIDE = { items: {}, ids: {}, mobimg: {}, quests: [{ id: 1, n: "A made-up 
     ok(u + " falls back to the whole summary", f.asked.includes("summary-public.json"), f.asked);
     ok(u + " has no script errors", !s.errs.length && !f.errs.length, s.errs.concat(f.errs));
   }));
+  const q = await read("/quests.html", "noscript"), m = await read("/map.html", "noscript");
+  const g = await read("/quests.html", "small"); ok("the quest guide shows its quest with a price", g.t.includes("A made-up quest") && g.t.includes("~30 to buy"), (g.t.split("A made-up quest")[1] || "").slice(0, 290));
+  ok("no price script: the quest guide still lists its quests", q.t.includes("A made-up quest") && !q.errs.length, q.errs.concat(q.t.slice(0, 200)));
+  ok("no price script: the training map still opens", !m.errs.length, m.errs);
   await b.close(); console.log(bad ? "FAIL: " + bad : "PASS"); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log("CRASHED", e.message); process.exit(3); });
