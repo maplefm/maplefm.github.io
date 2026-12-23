@@ -162,7 +162,7 @@ src = open(P("WATCHDOG", "tools", "watchdog.py"), encoding="utf-8").read()
 ns = {}
 exec(compile(src[:src.index("checks, repairs = [], []")], "watchdog-head", "exec"), ns)
 f = ns.get("factcheck_parts")
-ok("4a. the watchdog reads the fact check's parts", callable(f) and 'check("Weekly fact check", *_fp)' in src)
+ok("4a. the watchdog reads the fact check's parts", callable(f) and 'check("Weekly fact check", *(_fp or (True, "not read this time")), unknown=not _fp)' in src)
 if callable(f):
     serve = lambda doc, st=200: (lambda url, timeout=25: (st, json.dumps(doc) if doc is not None else "", 5))
     class Later:   # the watchdog a week on: the same outage must read the same

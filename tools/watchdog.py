@@ -178,8 +178,10 @@ def price_data(get, now, pumping, base="https://raw.githubusercontent.com/maplef
 checks, repairs = [], []
 
 
-def check(name, ok, detail="", ms=None, fix=None):
-    checks.append({"name": name, "ok": bool(ok), "detail": detail, "ms": ms, "fix": fix})
+def check(name, ok, detail="", ms=None, fix=None, alert=None, unknown=False):
+    """alert="own": a failure that gets a message of its own when it starts and when it ends (the server reads it).
+    unknown: it couldn't be read this time. No failure, and no all-clear either for one that was failing before."""
+    checks.append(dict({"name": name, "ok": bool(ok), "detail": detail, "ms": ms, "fix": fix}, **({"alert": alert} if alert else {}), **({"unknown": True} if unknown else {})))
     return ok
 
 
@@ -500,7 +502,7 @@ check("Private archive", _ok, _detail)
 for _w in ("Windia", "Zenith"): check(_w + " listings", *world_listings(_w, fresh))
 # 4c5. The weekly fact check's sources (Dec 23 2026): a part it couldn't check is not a pass
 _fp = factcheck_parts(get)
-if _fp: check("Weekly fact check", *_fp)
+check("Weekly fact check", *(_fp or (True, "not read this time")), unknown=not _fp)
 
 # 4d. QA outcome watch (Cycle 8, tools/qawatch.py), REPORT ONLY: report-only steps that failed inside a green run, and
 # QA schedules that stopped starting. Kept under "qa", never in "failing", so it sends no DM and repairs nothing.

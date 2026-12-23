@@ -22,8 +22,8 @@ function rig() {
     if (u.startsWith("https://discord.invalid") && o.method === "POST") { if (w.refuse) return new Response("{}", { status: 503 }); (/\/channels\/dm-/.test(u) ? w.dm : w.elsewhere).push({ to: u.split("/")[4], e: (JSON.parse(o.body).embeds || [])[0] || {} }); return new Response("{}"); }
     return new Response("", { status: 404 }); };
   // one health check, then the server's own five-minute timer
-  w.check = async (failing, own = [], min = 60) => { T += min * 60e3; const names = [...new Set([F, "Fresh prices", "Price board", ...failing])];
-    wd = { at: Math.floor(T / 1000), ok: !failing.length, failing, repairs: [], checks: names.map((n) => ({ name: n, ok: !failing.includes(n), ...(own.includes(n) ? { alert: "own" } : {}), detail: n === F ? (failing.includes(n) ? W.bad[1] : W.ok[1]) : failing.includes(n) ? "updated 52 min ago" : "loads" })) };
+  w.check = async (failing, own = [], min = 60, blind = []) => { T += min * 60e3; const names = [...new Set([F, "Fresh prices", "Price board", ...failing, ...blind])];
+    wd = { at: Math.floor(T / 1000), ok: !failing.length, failing, repairs: [], checks: names.map((n) => ({ name: n, ok: !failing.includes(n), ...(own.includes(n) ? { alert: "own" } : {}), ...(blind.includes(n) ? { unknown: true } : {}), detail: n === F ? (failing.includes(n) ? W.bad[1] : W.ok[1]) : failing.includes(n) ? "updated 52 min ago" : "loads" })) };
     const n = w.dm.length, jobs = []; await (w.server || M).default.scheduled({ cron: "*/5 * * * *", scheduledTime: T }, env, { waitUntil: (p) => jobs.push(p) }); await Promise.allSettled(jobs); return w.dm.slice(n); };
   w.kept = () => { try { return sq.prepare("SELECT title, pinged FROM ownerfeed WHERE kind = 'alert' ORDER BY id").all(); } catch { return []; } };
   return w;
@@ -82,11 +82,32 @@ r = await w.check([]); is("  its real end is told", r.length === 1 && text(r[0])
 w = rig(); await w.check([]); w.refuse = true; await w.check(["Fresh prices"]); w.refuse = false; r = await w.check([], [], 5);
 is("the retry waits half an hour", r.length === 0 && !!JSON.parse(w.kv.get("wd:last")).tried, titles(r));
 // Zenith's shops have stopped: nothing may read as if everything were fine
-const zenithOff = () => { const at = Math.floor(T / 1000); w.kv.set("wd:worlds", JSON.stringify({ at, seen: { Windia: { main: at + 86400 * 9, any: at }, Zenith: { main: at - 9000, any: 0 } }, inc: { Zenith: { n: 1, since: at - 9000, kind: "world", tried: at, told: at } } })); };
+const zenithOff = (kind = "world", over) => { const at = Math.floor(T / 1000); w.kv.set("wd:worlds", JSON.stringify({ at, seen: { Windia: { main: at + 86400 * 9, any: at }, Zenith: { main: at - 9000, any: 0 } }, inc: { Zenith: { n: 1, since: at - 9000, kind, tried: at, told: at, ...(over ? { over: at } : {}) } } })); };
 w = rig(); await w.check([]); zenithOff(); await w.check(["Fresh prices", "Zenith listings"]); r = await w.check(["Zenith listings"]);
 is("prices are back while Zenith is off: the end names Zenith as still open", r.length === 1 && /Fixed: Fresh prices/.test(r[0].e.title) && /Zenith/.test(JSON.stringify(r[0].e.fields)), titles(r));
 w = rig(); await w.check([]); zenithOff(); await w.check(["Fresh prices"]); r = await w.check([]);
 is("  also when the watchdog itself is all green", r.length === 1 && !/healthy|All checks/.test(text(r[0])) && /No Zenith shops/.test(text(r[0])), text(r[0] || { e: {} }).slice(0, 160));
 w = rig(); await w.check([]); zenithOff(); w.siteAt = T - 3 * 3600e3; await w.check([]); w.siteAt = 0; r = await w.check([]);
 is("  and when the whole site was silent and is back", r.some((m) => /updating again/.test(m.e.title) && /no Zenith shops/.test(m.e.description)) && !r.some((m) => /healthy/.test(m.e.title)), titles(r));
+w = rig(); await w.check([]); zenithOff("unread"); await w.check(["Fresh prices"]); r = await w.check([]);
+is("  when it can't be told whether Zenith's shops arrive, it says that and not more", r.length === 1 && /It can't be told whether Zenith shops/.test(text(r[0])) && !/no Zenith shops|healthy/i.test(text(r[0])), text(r[0] || { e: {} }).slice(0, 200));
+w = rig(); await w.check([]); zenithOff("feed"); await w.check(["Fresh prices"]); r = await w.check([]);
+is("  when only the main scanner has stopped there, it says that", r.length === 1 && /The main scanner sends no Zenith shops/.test(text(r[0])) && !/healthy/.test(text(r[0])), titles(r));
+w = rig(); await w.check([]); await w.check(["Fresh prices", "Price board"]); zenithOff("world", true); w.refuse = true; r = JSON.parse(w.kv.get("wd:worlds")); r.inc.Zenith.tried = Math.floor(T / 1000) + 3600; r.seen.Zenith.main = Math.floor(T / 1000) + 3600; w.kv.set("wd:worlds", JSON.stringify(r)); w.refuse = false; r = await w.check([]);
+is("  a world that is back, its own message still waiting, is not named as off", r.length === 1 && !/Zenith shops/.test(text(r[0])), text(r[0] || { e: {} }).slice(0, 200));
+// a check that can't be read is not a check that is fine
+w = rig(); await w.check([]); await w.check([F]); r = await w.check([], [], 60, [F]);
+is("what was failing can't be read: no all-clear", r.length === 0, titles(r));
+r = await w.check([F]); is("  read again and still failing: no second warning", r.length === 0, titles(r));
+await w.check([], [], 60, [F]); r = await w.check([]); is("  read again and fine: one all-clear", r.length === 1 && text(r[0]).includes(F), titles(r));
+w = rig(); await w.check([]); await w.check([F, "Fresh prices"]); r = await w.check([], [], 60, [F]);
+is("prices are back while it can't be read: their end is told, nobody says all is healthy", r.length === 1 && /Fixed: Fresh prices$/.test(r[0].e.title) && /can't be read right now/.test(text(r[0])) && !/healthy|All checks/.test(text(r[0])), titles(r));
+w = rig(); await w.check([]); await w.check(["Fresh prices", "Price board"]); r = await w.check([], [], 60, ["Fresh prices"]);
+is("the same for two ordinary checks: no shared end while one can't be read", r.length === 0, titles(r));
+r = await w.check([]); is("  then one, with both", r.length === 1 && ["Fresh prices", "Price board"].every((x) => text(r[0]).includes(x)), titles(r));
+w = rig(); await w.check([]); await w.check([F]); w.refuse = true; await w.check([F, "Fresh prices"]); await w.check(["Fresh prices"], [], 60, [F]); w.refuse = false; r = await w.check(["Fresh prices"], [], 60, [F]);
+is("unread while another message waits: that one arrives, without an end for it", r.length === 1 && /check failing/.test(r[0].e.title) && !/Back up/.test(text(r[0])), titles(r));
+w = rig(); await w.check([]); r = await w.check([], [], 60, [F]); is("never failed and can't be read: nothing", r.length === 0, titles(r));
+w = rig(); await w.check([]); await w.check(["Price board"], ["Price board"]); await w.check([], ["Price board"]); await w.check(["Price board", "Fresh prices"]); r = await w.check(["Price board"]);
+is("a check that is no longer its own kind shares the end again", r.length === 0, titles(r));
 console.log(fails ? fails + " did not hold" : "all held"); process.exit(fails ? 1 : 0);
