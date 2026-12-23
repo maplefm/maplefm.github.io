@@ -2194,6 +2194,9 @@ body.sbon .side { margin-bottom: var(--sbh, 52px) !important; }
   .tools #chips { flex-wrap: wrap !important; overflow: visible !important; row-gap: 14px; } .tools .chips > button { flex: 0 0 40px; }
   .top { justify-content: flex-end; } .top .brand { display: none; }
   :is(#rows, .rowg) .itc { display: none; } :is(#rows, .rowg) .mz::after { display: none !important; } #prices-view th button { padding-inline: 0; } #prices-view th button::before { inset-inline: -4px; } :is(#rows, .rowg) .nm b { overflow-wrap: break-word; } #prices-view th, #prices-view td { padding-inline: 4px; } .strip a.st.kofiline { max-width: calc(100vw - 24px); white-space: normal; flex-wrap: wrap; justify-content: center; } .strip a.st.kofiline .kl-t { white-space: normal; }
+  /* a shop, one thing under the other: price, place, seller, stock, then when it was seen beside Report sold */
+  .ip .lbuy .li, .ip .lsales .li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "p p" "w w" "s s" "q q" "n a"; row-gap: 6px; } .ip .li .lact { margin-top: 0; } .ip .li .lshop > .unk { white-space: normal; }
+  .ih p.vend .tg { white-space: normal; margin-left: 0; } .wtb .ltabs, .lsortm { flex-wrap: wrap; } .lsortm select { min-width: 0; max-width: 100%; }
   .hero.v2 .hsearch .search { left: 8px; right: 96px; } .hero.v2 .hsearch .search > svg { display: none; } .hero.v2 .hsearch .search input { min-width: 0; width: 100%; padding-left: 10px; padding-right: 42px; }
 }
 /* fingers: controls that look smaller than 44 px answer on 44 px. Nothing here can be seen, and nothing sits inside a board row (tests/board-layers.cjs) */

@@ -411,6 +411,8 @@
   // a stream seller the reader couldn't confirm: never shown as a name (a misread name sends buyers to the wrong
   // player); the broadcast link lets them read it off the video themselves
   function sname(l) { return (l.stream && l.ns) || l.nu ? "name not read" : l.s; }
+  // the same inside a sentence, on screen or read aloud: other words stand in for the name
+  function swho(l, other) { return sname(l) === l.s ? l.s : other; }
   function sellerEl(l, tag, cls) {
     if (l.nu && !l.stream) { var u = el("span", "unk", "seller name not read clearly"); u.title = "This shop was read under two different names. Check the name at the shop."; return u; }
     if (!(l.stream && l.ns)) { var sb = el(tag || "b", cls || null, l.s); var st = shopTip(l); if (st) sb.title = st; return sb; }
@@ -2639,7 +2641,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function soldBtn(x) {
     var z = REPS[myKey(x)], b = el("button", "soldbtn" + (z === "bad" ? " bad" : ""), z === "busy" ? "Sending…" : z === "hold" ? "Reporting…" : z === "bad" ? "Retry" : "Report sold"); b.type = "button";
     b.title = "Went to buy it and it's gone? Report it sold. It leaves your list, and everyone's once " + GONE.need + " players say so."; b.disabled = z === "busy" || z === "hold"; if (b.disabled) b.setAttribute("aria-busy", "true");
-    b.setAttribute("aria-label", (z === "bad" ? "Retry: report " + x.s + "'s listing sold, the last try did not arrive" : z === "busy" || z === "hold" ? "Reporting " + x.s + "'s listing" : "Report sold: " + x.s + "'s listing"));
+    b.setAttribute("aria-label", (z === "bad" ? "Retry: report " + swho(x, "this shop") + "'s listing sold, the last try did not arrive" : z === "busy" || z === "hold" ? "Reporting " + swho(x, "this shop") + "'s listing" : "Report sold: " + swho(x, "this shop") + "'s listing"));
     b.addEventListener("click", function (e) { e.stopPropagation(); reportSold(x); });
     return b;
   }
@@ -2716,7 +2718,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // no sales at all means the sales didn't load (the Worker or the network is down), not a quiet market
     if (!ev.length) { run.appendChild(el("span", "tq", (D.sales || []).length ? "No sales over 250K in the last 24 hours" : ALTW ? "No " + WORLD + " sales caught yet" : "Recent sales didn't load. Try again in a minute.")); return; }
     ev.forEach(function (l) {
-      var sp = el("span"); sp.dataset.item = l.i; sp.appendChild(document.createTextNode(l.s + " sold ")); sp.appendChild(el("b", null, showName(l.i)));
+      var sp = el("span"); sp.dataset.item = l.i; sp.appendChild(document.createTextNode(swho(l, "Someone") + " sold ")); sp.appendChild(el("b", null, showName(l.i)));
       sp.appendChild(document.createTextNode(" for ")); sp.appendChild(el("b", "mz", short(l.p)));
       var rm = /^FM\d+$/.test(l.r || "") || isMap(l.r) ? roomLabel(l.r) : "";
       sp.appendChild(document.createTextNode((rm ? " · " + (l.c && !l.ci ? "CH " + l.c + ", " : "") + rm : "") + " · " + ago(pubT(l))));
@@ -3181,7 +3183,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     saveLS("fm-under-seen", USEEN);
     if (!uArmed) { uArmed = true; return; }          // listings already up when the page opened don't ping
     hits.slice(0, 4).forEach(function (h) {
-      var body = h.x.s + " has it for " + fmt(h.x.u) + (where(h.x) ? " · " + where(h.x) : "");
+      var body = swho(h.x, "A shop") + " has it for " + fmt(h.x.u) + (where(h.x) ? " · " + where(h.x) : "");
       try { if (window.Notification && Notification.permission === "granted") { var n = new Notification(showName(h.name) + " under your price", { body: body, icon: "og-icon.png?v=3", tag: h.name }); n.onclick = function () { window.focus(); pick(h.name); n.close(); }; } } catch (e) {}
     });
     if (hits.length) { if ($("sound").checked) beep(); clearInterval(titleTimer); var on = false, left = 20, n = hits.length;
@@ -6408,7 +6410,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     box.appendChild(charts);
     var rh = el("div", "acthead"); rh.appendChild(el("b", null, "Recent sales")); rh.appendChild(el("small", null, "item · who sold it · when")); rh.appendChild(el("small", "r", "price each")); box.appendChild(rh);
     var rows = el("div", "actrows");
-    S.slice().sort(function (a, b) { return b.t - a.t; }).slice(0, 60).forEach(function (l) { var d = el("div"); var t = el("span"); t.appendChild(el("b", null, l.i)); t.appendChild(el("small", null, " " + l.s + " · " + ago(pubT(l)))); d.appendChild(t); d.appendChild(money(l.p)); d.dataset.item = l.i; d.style.cursor = "pointer"; d.addEventListener("click", function () { pick(l.i); }); rows.appendChild(d); });
+    S.slice().sort(function (a, b) { return b.t - a.t; }).slice(0, 60).forEach(function (l) { var d = el("div"); var t = el("span"); t.appendChild(el("b", null, l.i)); t.appendChild(el("small", null, " " + sname(l) + " · " + ago(pubT(l)))); d.appendChild(t); d.appendChild(money(l.p)); d.dataset.item = l.i; d.style.cursor = "pointer"; d.addEventListener("click", function () { pick(l.i); }); rows.appendChild(d); });
     box.appendChild(rows);
   }
 
