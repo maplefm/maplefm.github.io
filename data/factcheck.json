@@ -1,5 +1,5 @@
 {
- "at": 1797972207,
+ "at": 1797985452,
  "checked": {
   "quests": 390,
   "monsters": 108,
@@ -525,7 +525,7 @@
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=monster_spawns&fields=monster_id%2Cmap_id%2Cspawn_count%2Cvariant",
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=portals&fields=_pageName%3Dsrc%2Cto_map"
  ],
- "seconds": 547,
+ "seconds": 543,
  "sources": [
   "maplestory.io MCW game data",
   "MapleStory Classic Wiki (mapleclassic.wiki, CC BY-NC-SA 4.0)"
