@@ -543,9 +543,10 @@ def _orange(a):
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     return (r > 200) & (g > 90) & (g < 175) & (b < 100) & (r - b > 130)
 def shop_signs(img):
-    """Signs of a shop window in img (a piece of the game around the pointer), even one FM Watcher can't read: the
-    shop's two orange buttons (Buy Item, Leave Store) stacked one above the other, at any size from 0.8 to 1.6 times
-    the usual, in washed-out colours too. Returns {"at": [x, y], "w": width, "gap": rows} or None. Only used to keep
+    """Signs of a shop window in img (the piece of the game above and right of the pointer), even one FM Watcher can't
+    read: the shop's two orange buttons (Buy Item, Leave Store) stacked one above the other on the shop's light grey
+    body (light above the first button and between the two), at any size from 0.8 to 1.6 times the usual, in
+    washed-out colours too. Returns {"at": [x, y], "w": width, "gap": rows} or None. Only used to keep
     someone's shop item off the player's own sell list, so a false sign costs a sell-list entry, never a price."""
     try:
         import numpy as np
@@ -556,6 +557,8 @@ def shop_signs(img):
     if W < 70 or H < 40: return None
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     o = (r >= 170) & (r - b >= 70) & (g * 10 >= r * 3) & (g * 20 <= r * 17)
+    mx = np.maximum(np.maximum(r, g), b); mn = np.minimum(np.minimum(r, g), b)
+    lg = (mn >= 170) & (mx - mn <= 35)                # the shop's light grey body
     if int(o.sum()) < 400: return None
     c = np.zeros((H, W + 1), dtype=np.int32); c[:, 1:] = np.cumsum(o, axis=1)
     run = np.zeros((H, W), dtype=np.int32); run[:, :W - 64] = c[:, 64:W] - c[:, :W - 64]   # orange in the next 64 pixels
@@ -563,10 +566,13 @@ def shop_signs(img):
     left = np.zeros_like(o); left[:, 1:] = o[:, :-1]
     ys, xs = np.nonzero(o & ~up & ~left & (run >= 50))
     for y, x in list(zip(ys.tolist(), xs.tolist()))[:200]:
-        if y + 40 >= H or x + 44 >= W or o[y:y + 8, x + 2:x + 44].mean() < 0.8:          # a button at least 8 rows tall
+        if y + 40 >= H or x + 44 >= W or y < 14 or o[y:y + 8, x + 2:x + 44].mean() < 0.8:  # a button at least 8 rows tall
+            continue
+        if max(lg[y - k, x + 2:x + 44].mean() for k in range(2, 14)) < 0.8:       # the light body just above Buy Item
             continue
         for d in range(16, 35):                       # the second button 16 to 34 rows lower (20 at the usual size)
-            if o[y + d:y + d + 6, x + 2:x + 44].mean() >= 0.8 and o[y + d - 3, x + 2:x + 44].mean() < 0.3:
+            if o[y + d:y + d + 6, x + 2:x + 44].mean() >= 0.8 and o[y + d - 3, x + 2:x + 44].mean() < 0.3 \
+                    and max(lg[y + k, x + 2:x + 44].mean() for k in range(8, d)) >= 0.8:  # light between the two buttons
                 return {"at": [x, y], "w": int(run[y, x]), "gap": d}
     return None
 
@@ -2285,8 +2291,10 @@ def look(cfg, sct, game, t, L, jobs, store):
             tipimg = grab(sct, game, box)
             if fmparse.looks_like_tooltip(tipimg):
                 # a shop that FM Watcher can't read (covered, drawn bigger, looking different) may be open under the
-                # pointer: then this popup is someone's shop item, so it must not go on the player's own sell list
-                try: sign = shop_signs(grab(sct, game, [max(0, cx - 180), max(0, cy - 520), min(game[2], cx + 400), min(game[3], cy + 200)]))
+                # pointer: then this popup is someone's shop item, so it must not go on the player's own sell list.
+                # A pointer on a shop's rows has the shop's buttons above it, from a little left to well right of it
+                # (wherever the shop is, at 0.8 to 1.6 times the usual size), so only that piece is looked at.
+                try: sign = shop_signs(grab(sct, game, [max(0, cx - 110), max(0, cy - 520), min(game[2], cx + 310), min(game[3], cy + 10)]))
                 except Exception: sign = None
                 jobs.put(("inv", tipimg, {"maybe_shop": sign} if sign else None))
     elif boards and cfg.get("boards", True) and t - L.last_board >= cfg.get("board_every_seconds", 45) and jobs.qsize() < 2:

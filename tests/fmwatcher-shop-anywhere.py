@@ -285,6 +285,45 @@ for W in ("Windia", "Zenith"):
     L = play(W, None, cur, extra=draw)[3]
     k, l, n, L = play(W, (0, 0), at, L=L, keep_noshop=True)
     ok(W + ": a readable shop after an unreadable one is read and sent as usual", "shop" in k and len(n) == 1 and not any("Item seen" in x for x in l), (k, l))
+    # an unreadable shop anywhere in the game, the pointer on its first or last row, left or right end
+    for d_ in ((-600, -250), (650, 280), (-690, 300)):
+        for rx, ry in ((50, 160), (200, 160), (50, 360), (200, 360)):
+            sp = shop_img(); x, y = S[0] + d_[0], S[1] + d_[1]
+            def draw(d, im, sp=sp, x=x, y=y): im.paste(sp, (x, y)); d.rectangle([x, y + 110, x + 120, y + 160], fill=(200, 190, 170))
+            k, l, n, L = play(W, None, (x + rx, y + ry), extra=draw)
+            ok(W + ": an unreadable shop moved by %s, pointer on its rows at %s: kept off the sell list" % (d_, (rx, ry)),
+               "shop" not in k and not STORE[0].d.get("inv") and any("Item seen" in x_ for x_ in l), (k, l))
+    # thread 02's backgrounds: the player's own bag over red or orange-red walls is no shop
+    def bag(d, x, y):
+        d.rectangle([x, y, x + 172, y + 230], fill=(50, 60, 80))
+        for r_ in range(6):
+            for c_ in range(4): d.rectangle([x + 8 + c_ * 40, y + 8 + r_ * 36, x + 40 + c_ * 40, y + 40 + r_ * 36], fill=[(240, 140, 40), (220, 40, 40), (90, 160, 230), (240, 200, 60)][(r_ + c_) % 4])
+    def bricks(d, im):
+        for y in range(0, 1080, 23):
+            for x in range((y // 23 % 2) * -30, 1920, 63): d.rectangle([x, y, x + 60, y + 20], fill=(205, 95, 50))
+        bag(d, 1300, 500)
+    def planks(d, im):
+        for y in range(0, 1080, 26): d.rectangle([0, y, 1920, y + 22], fill=(190, 70, 50))
+        bag(d, 1300, 500)
+    def below(d, im): im.paste(BTN, (1000, 450)); im.paste(BTN, (760, 150))
+    k, l, n, L = play(W, None, (1000, 200), extra=below)
+    ok(W + ": a shop's buttons below or left of the pointer don't keep the player's own item off the sell list",
+       any("added to your private sell list" in x for x in l) and not any("Item seen" in x for x in l), (k, l))
+    for what, ex in (("an orange-red brick wall", bricks), ("red wooden planks", planks)):
+        k, l, n, L = play(W, None, (1360, 560), extra=ex)
+        ok(W + ": the player's own bag over " + what + ": the item still goes on the sell list", any("added to your private sell list" in x for x in l)
+           and not any("Item seen" in x for x in l), (k, l))
+# a found shop's place is kept only while the whole shop is still there: a navy patch left at that place is no shop
+k, l, n, L = play("Zenith", (-600, -250), (S[0] - 600 + 60, S[1] - 250 + 165))
+def patch_left(d, im): d.rectangle([S[0] - 600 + P[0], S[1] - 250 + P[1], S[0] - 600 + P[2], S[1] - 250 + P[3]], fill=(40, 55, 110))
+k2, l2, n2, L = play("Zenith", None, None, extra=patch_left, L=L)
+ok("a kept shop place with only a navy patch left: not read as a shop", "shop" in k and "shop" not in k2 and not n2, (k, k2))
+# a look-alike with plain outlined orange bars where the buttons are (no button text) is not a shop
+def lookalike(d, im):
+    x, y = S[0] - 600, S[1] - 250; d.rectangle([x, y, x + 242, y + 395], fill=(225, 225, 230)); d.rectangle([x + P[0], y + P[1], x + P[2], y + P[3]], fill=(40, 55, 110))
+    for yy in (38, 58): d.rectangle([x + 145, y + 52 + yy - 1, x + 223, y + 52 + yy + 14], outline=(0, 0, 0), fill=(216, 117, 28))
+k, l, n, L = play("Zenith", None, None, extra=lookalike)
+ok("a look-alike with plain orange bars for buttons: not read as a shop", "shop" not in k and not n and nofind(l, L), (k, l))
 # the shop-sign check itself: the usual size, 0.8 to 1.6 times, and what it must not take for a shop
 sign = getattr(w, "shop_signs", lambda im: None)
 for k_ in (0.8, 1.0, 1.25, 1.6):
@@ -294,6 +333,11 @@ im = Image.new("RGB", (580, 720), (120, 130, 120)); d = ImageDraw.Draw(im); d.re
 ok("shop signs: one big orange block is not a shop sign", sign(im) is None, sign(im))
 im = Image.new("RGB", (580, 720), (120, 130, 120)); d = ImageDraw.Draw(im); d.rectangle([100, 100, 180, 114], fill=(255, 159, 92)); d.rectangle([100, 200, 180, 214], fill=(255, 159, 92))
 ok("shop signs: two orange bars 100 rows apart are not a shop sign", sign(im) is None, sign(im))
+im = Image.new("RGB", (580, 720), (120, 130, 120)); d = ImageDraw.Draw(im)
+for y in range(0, 720, 26): d.rectangle([0, y, 580, y + 22], fill=(190, 70, 50))
+ok("shop signs: red planks with dark gaps are not a shop sign", sign(im) is None, sign(im))
+im = Image.new("RGB", (580, 720), (120, 130, 120)); d = ImageDraw.Draw(im); d.rectangle([100, 100, 180, 114], fill=(255, 159, 92)); d.rectangle([100, 122, 180, 136], fill=(255, 159, 92))
+ok("shop signs: two stacked orange bars without the shop's light body are not a shop sign", sign(im) is None, sign(im))
 # a too-big upload, and the waiting count over two uploads
 w.urllib.request.urlopen = lambda r, timeout=0: (NET.append(json.loads(urllib.parse.parse_qs(r.data.decode())["m"][0])), R())[1]
 ANSWER[0] = b'{"ok":true}'; w.WORLD[0] = "Zenith"
