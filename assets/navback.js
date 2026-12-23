@@ -1,6 +1,7 @@
 // Getting back, on every page (Nov 19 2026 battle test):
 //  1. A Top button once you are well down a long page. It brings the menu back with it. On a phone it waits for the first
-//     scroll up, so it never sits on the words a link has just opened in the middle of a page.
+//     scroll up, so it never sits on the words a link has just opened in the middle of a page, and fades two seconds after
+//     the scrolling stops, so it never stays on the words you are reading. The next scroll up brings it back.
 //  2. The board on a phone: its menu sits above the search and scrolls away with the page. Scroll up and a copy of the
 //     menu slides in at the top (the search moves down under it); scroll down and it slides away again.
 (function () {
@@ -14,6 +15,16 @@
     hideFloat();
   });
   document.body.appendChild(top);
+  var REST = 2000, FADE = 250, rest = 0;
+  function away() {
+    // a finger, a switch or the keyboard on it keeps it
+    if (top.matches(":active,:focus-visible")) { rest = setTimeout(away, REST); return; }
+    top.classList.add("sn-away"); rest = setTimeout(function () { top.hidden = true; }, reduce ? 0 : FADE);
+  }
+  function showTop(on) {
+    clearTimeout(rest); top.hidden = !on; top.classList.remove("sn-away");
+    if (on && phone()) rest = setTimeout(away, REST);
+  }
 
   var home = document.querySelector(".sitenav.sn-home"), fl = null;
   // the copy is made the first time it is needed, so the page itself still has one menu
@@ -39,8 +50,10 @@
   ["wheel", "touchmove", "keydown"].forEach(function (e) { addEventListener(e, function () { t = Date.now(); }, { passive: true }); });
   addEventListener("scroll", function () {
     var h = document.documentElement.scrollHeight, d = scrollY - y, s = scrollY - last;
-    if (Math.abs(s) > 4) { up = s < 0 && h === H && (up || Date.now() - t < 900); last = scrollY; }
-    top.hidden = !(h > innerHeight * 2.5 && scrollY > innerHeight * 1.5) || cardOpen() || (phone() && !up);
+    var moved = Math.abs(s) > 4, on;
+    if (moved) { up = s < 0 && h === H && (up || Date.now() - t < 900); last = scrollY; }
+    on = h > innerHeight * 2.5 && scrollY > innerHeight * 1.5 && !cardOpen() && (!phone() || up);
+    if (!on || moved || !phone()) showTop(on);            // a page settling by a pixel or two doesn't bring it back
     if (h !== H) { H = h; y = scrollY; return; }          // the page grew under the reader: not their scroll
     if (!home) return;
     var past = home.getBoundingClientRect().bottom < 0;
