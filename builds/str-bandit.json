@@ -423,14 +423,13 @@
      ]
     },
     {
-     "map": "Dungeon, Southern Forest III",
+     "map": "Line 1 (Area 1)",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Bubbling"
      ]
     },
     {
-     "map": "Dungeon, Southern Forest II",
+     "map": "Dungeon, Southern Forest III",
      "monsters": [
       "Green Mushroom",
       "Slime"
@@ -449,17 +448,17 @@
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "Transfer Area",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Stirge"
      ]
     },
     {
-     "map": "Dungeon, Southern Forest III",
+     "map": "The Blue Mushroom Forest",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Blue Mushroom",
+      "Slime",
+      "Blue Snail"
      ]
     }
    ],
@@ -477,17 +476,18 @@
      ]
     },
     {
+     "map": "The Land of Wild Boar II",
+     "monsters": [
+      "Wild Boar",
+      "Axe Stump",
+      "Dark Axe Stump"
+     ]
+    },
+    {
      "map": "Ant Tunnel II",
      "monsters": [
       "Zombie Mushroom",
       "Horny Mushroom"
-     ]
-    },
-    {
-     "map": "Excavation Site III",
-     "monsters": [
-      "Rocky Mask",
-      "Wooden Mask"
      ]
     }
    ],
@@ -505,35 +505,6 @@
      ]
     },
     {
-     "map": "Ant Tunnel II",
-     "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
-     ]
-    },
-    {
-     "map": "Dark Cave",
-     "monsters": [
-      "Stirge",
-      "Horny Mushroom",
-      "Zombie Mushroom"
-     ]
-    }
-   ],
-   "tip": ""
-  },
-  {
-   "levels": "30 to 34",
-   "maps": [
-    {
-     "map": "The Land of Wild Boar II",
-     "monsters": [
-      "Wild Boar",
-      "Axe Stump",
-      "Dark Axe Stump"
-     ]
-    },
-    {
      "map": "Dark Cave",
      "monsters": [
       "Stirge",
@@ -552,6 +523,34 @@
    "tip": ""
   },
   {
+   "levels": "30 to 34",
+   "maps": [
+    {
+     "map": "The Land of Wild Boar II",
+     "monsters": [
+      "Wild Boar",
+      "Axe Stump",
+      "Dark Axe Stump"
+     ]
+    },
+    {
+     "map": "The Burnt Land III",
+     "monsters": [
+      "Fire Boar",
+      "Dark Axe Stump"
+     ]
+    },
+    {
+     "map": "The Burnt Land II",
+     "monsters": [
+      "Fire Boar",
+      "Dark Axe Stump"
+     ]
+    }
+   ],
+   "tip": ""
+  },
+  {
    "levels": "35 to 39",
    "maps": [
     {
@@ -562,18 +561,17 @@
      ]
     },
     {
-     "map": "The Land of Wild Boar II",
+     "map": "Line 2 (Area 1)",
      "monsters": [
-      "Wild Boar",
-      "Axe Stump",
-      "Dark Axe Stump"
+      "Jr. Wraith",
+      "Jr. Necki"
      ]
     },
     {
-     "map": "The Burnt Land II",
+     "map": "Line 1 (Area 2)",
      "monsters": [
-      "Fire Boar",
-      "Dark Axe Stump"
+      "Jr. Wraith",
+      "Stirge"
      ]
     }
    ],
@@ -590,18 +588,19 @@
      ]
     },
     {
-     "map": "Line 1 (Area 2)",
+     "map": "The Burnt Land IV",
      "monsters": [
-      "Jr. Wraith",
-      "Stirge"
+      "Fire Boar",
+      "Lupin",
+      "Dark Axe Stump"
      ]
     },
     {
-     "map": "Forgotten Entrance III",
+     "map": "The Burnt Land V",
      "monsters": [
-      "Glowshroom",
-      "Raffle",
-      "Curse Eye"
+      "Fire Boar",
+      "Lupin",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -618,18 +617,18 @@
      ]
     },
     {
-     "map": "Line 1 (Area 2)",
+     "map": "Remains (Tomb) I",
      "monsters": [
-      "Jr. Wraith",
-      "Stirge"
+      "Skeledog",
+      "Mummydog"
      ]
     },
     {
-     "map": "The Burnt Land IV",
+     "map": "The Faded Canopy",
      "monsters": [
-      "Fire Boar",
-      "Lupin",
-      "Dark Axe Stump"
+      "Echopus",
+      "Raffle",
+      "Glowshroom"
      ]
     }
    ],
@@ -646,19 +645,18 @@
      ]
     },
     {
-     "map": "Hanging Gardens of Rot",
+     "map": "Hot Sand",
      "monsters": [
-      "Aqumander",
-      "Glowshroom",
-      "Rafflesia"
+      "Tortie",
+      "Clang"
      ]
     },
     {
-     "map": "Drake Hunting Ground",
+     "map": "Clang and Lorang",
      "monsters": [
-      "Drake",
-      "Horny Mushroom",
-      "Jr. Boogie 2"
+      "Clang",
+      "Lorang",
+      "Tortie"
      ]
     }
    ],
@@ -675,10 +673,10 @@
      ]
     },
     {
-     "map": "Remains (Tomb) I",
+     "map": "The Forest of Evil II",
      "monsters": [
-      "Skeledog",
-      "Mummydog"
+      "Malady",
+      "Zombie Lupin"
      ]
     },
     {
@@ -731,18 +729,17 @@
      ]
     },
     {
-     "map": "Dilapidated Tomb",
+     "map": "Camp 3",
      "monsters": [
-      "Rotten Mushroom",
-      "Sporewood",
-      "Fairy 2"
+      "Officer Skeleton",
+      "Skeleton Soldier"
      ]
     },
     {
-     "map": "Wild Kargo's Area",
+     "map": "Camp 2",
      "monsters": [
-      "Wild Kargo",
-      "Cold Eye"
+      "Skeleton Soldier",
+      "Officer Skeleton"
      ]
     }
    ],

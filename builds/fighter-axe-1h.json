@@ -458,19 +458,18 @@
      ]
     },
     {
+     "map": "Tree Dungeon, Forest Up North IV",
+     "monsters": [
+      "Green Mushroom",
+      "Slime"
+     ]
+    },
+    {
      "map": "The Tree That Grew II",
      "monsters": [
       "Slime",
       "Stump",
       "Dark Stump"
-     ]
-    },
-    {
-     "map": "A Hill West of Henesys",
-     "monsters": [
-      "Pig",
-      "Stump",
-      "Ribbon Pig"
      ]
     }
    ],
@@ -487,14 +486,13 @@
      ]
     },
     {
-     "map": "Dungeon, Southern Forest III",
+     "map": "Line 1 (Area 1)",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Bubbling"
      ]
     },
     {
-     "map": "Dungeon, Southern Forest II",
+     "map": "Dungeon, Southern Forest III",
      "monsters": [
       "Green Mushroom",
       "Slime"
@@ -513,14 +511,15 @@
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "Dark Cave",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     },
     {
-     "map": "Dungeon, Southern Forest III",
+     "map": "Tree Dungeon, Forest Up North IV",
      "monsters": [
       "Green Mushroom",
       "Slime"
@@ -541,18 +540,18 @@
      ]
     },
     {
-     "map": "Ant Tunnel II",
-     "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
-     ]
-    },
-    {
      "map": "Dark Cave",
      "monsters": [
       "Stirge",
       "Horny Mushroom",
       "Zombie Mushroom"
+     ]
+    },
+    {
+     "map": "Ant Tunnel II",
+     "monsters": [
+      "Zombie Mushroom",
+      "Horny Mushroom"
      ]
     }
    ],
@@ -570,18 +569,17 @@
      ]
     },
     {
-     "map": "Dark Cave",
+     "map": "The Burnt Land III",
      "monsters": [
-      "Stirge",
-      "Horny Mushroom",
-      "Zombie Mushroom"
+      "Fire Boar",
+      "Dark Axe Stump"
      ]
     },
     {
-     "map": "Excavation Site III",
+     "map": "The Burnt Land II",
      "monsters": [
-      "Rocky Mask",
-      "Wooden Mask"
+      "Fire Boar",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -606,10 +604,10 @@
      ]
     },
     {
-     "map": "The Burnt Land II",
+     "map": "Line 2 (Area 1)",
      "monsters": [
-      "Fire Boar",
-      "Dark Axe Stump"
+      "Jr. Wraith",
+      "Jr. Necki"
      ]
     }
    ],
@@ -633,11 +631,11 @@
      ]
     },
     {
-     "map": "Forgotten Entrance III",
+     "map": "The Burnt Land IV",
      "monsters": [
-      "Glowshroom",
-      "Raffle",
-      "Curse Eye"
+      "Fire Boar",
+      "Lupin",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -654,19 +652,17 @@
      ]
     },
     {
-     "map": "The Burnt Land IV",
+     "map": "Remains (Tomb) I",
      "monsters": [
-      "Fire Boar",
-      "Lupin",
-      "Dark Axe Stump"
+      "Skeledog",
+      "Mummydog"
      ]
     },
     {
-     "map": "The Faded Canopy",
+     "map": "Hot Sand",
      "monsters": [
-      "Echopus",
-      "Raffle",
-      "Glowshroom"
+      "Tortie",
+      "Clang"
      ]
     }
    ],
@@ -711,18 +707,17 @@
      ]
     },
     {
-     "map": "Clang and Lorang",
+     "map": "The Forest of Evil II",
      "monsters": [
-      "Clang",
-      "Lorang",
-      "Tortie"
+      "Malady",
+      "Zombie Lupin"
      ]
     },
     {
-     "map": "Remains (Tomb) I",
+     "map": "The Forest of Evil I",
      "monsters": [
-      "Skeledog",
-      "Mummydog"
+      "Malady",
+      "Zombie Lupin"
      ]
     }
    ],
@@ -767,19 +762,17 @@
      ]
     },
     {
-     "map": "Dilapidated Tomb",
+     "map": "Wild Kargo's Area",
      "monsters": [
-      "Rotten Mushroom",
-      "Sporewood",
-      "Fairy 2"
+      "Wild Kargo",
+      "Cold Eye"
      ]
     },
     {
-     "map": "Dangerous Valley II",
+     "map": "The Forest of Evil II",
      "monsters": [
-      "Red Drake",
-      "Fire Boar",
-      "Copper Drake"
+      "Malady",
+      "Zombie Lupin"
      ]
     }
    ],

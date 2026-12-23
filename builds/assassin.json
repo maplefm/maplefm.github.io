@@ -441,14 +441,13 @@
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "Line 1 (Area 1)",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Bubbling"
      ]
     },
     {
-     "map": "Dungeon, Southern Forest III",
+     "map": "Tree Dungeon, Forest Up North IV",
      "monsters": [
       "Green Mushroom",
       "Slime"
@@ -467,18 +466,19 @@
      ]
     },
     {
-     "map": "The Forest of Wisdom",
+     "map": "Northern Top of Construction Site",
      "monsters": [
-      "Green Mushroom",
-      "Slime",
-      "Snail"
+      "Octopus",
+      "Orange Mushroom",
+      "Blue Mushroom"
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "Dark Cave",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -495,18 +495,18 @@
      ]
     },
     {
-     "map": "Ant Tunnel II",
-     "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
-     ]
-    },
-    {
      "map": "The Land of Wild Boar II",
      "monsters": [
       "Wild Boar",
       "Axe Stump",
       "Dark Axe Stump"
+     ]
+    },
+    {
+     "map": "Ant Tunnel II",
+     "monsters": [
+      "Zombie Mushroom",
+      "Horny Mushroom"
      ]
     }
    ],
@@ -553,18 +553,18 @@
      ]
     },
     {
-     "map": "Dark Cave",
+     "map": "Sleepy Dungeon I",
      "monsters": [
-      "Stirge",
       "Horny Mushroom",
-      "Zombie Mushroom"
+      "Green Mushroom",
+      "Slime"
      ]
     },
     {
-     "map": "Excavation Site III",
+     "map": "The Cave of Evil Eye II",
      "monsters": [
-      "Rocky Mask",
-      "Wooden Mask"
+      "Evil Eye",
+      "Jr. Boogie 2"
      ]
     }
    ],
@@ -581,18 +581,19 @@
      ]
     },
     {
-     "map": "The Land of Wild Boar II",
+     "map": "The Burnt Land V",
      "monsters": [
-      "Wild Boar",
-      "Axe Stump",
+      "Fire Boar",
+      "Lupin",
       "Dark Axe Stump"
      ]
     },
     {
-     "map": "Line 1 (Area 2)",
+     "map": "The Burnt Land IV",
      "monsters": [
-      "Jr. Wraith",
-      "Stirge"
+      "Fire Boar",
+      "Lupin",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -609,17 +610,18 @@
      ]
     },
     {
+     "map": "The Burnt Land IV",
+     "monsters": [
+      "Fire Boar",
+      "Lupin",
+      "Dark Axe Stump"
+     ]
+    },
+    {
      "map": "The Cave of Evil Eye II",
      "monsters": [
       "Evil Eye",
       "Jr. Boogie 2"
-     ]
-    },
-    {
-     "map": "Line 1 (Area 2)",
-     "monsters": [
-      "Jr. Wraith",
-      "Stirge"
      ]
     }
    ],
@@ -643,11 +645,11 @@
      ]
     },
     {
-     "map": "Hanging Gardens of Rot",
+     "map": "Clang and Lorang",
      "monsters": [
-      "Aqumander",
-      "Glowshroom",
-      "Rafflesia"
+      "Clang",
+      "Lorang",
+      "Tortie"
      ]
     }
    ],
@@ -665,17 +667,18 @@
      ]
     },
     {
+     "map": "Remains (Tomb) III",
+     "monsters": [
+      "Mummydog",
+      "Skeledog",
+      "Skeleton Soldier"
+     ]
+    },
+    {
      "map": "Hot Sand",
      "monsters": [
       "Tortie",
       "Clang"
-     ]
-    },
-    {
-     "map": "Remains (Tomb) I",
-     "monsters": [
-      "Skeledog",
-      "Mummydog"
      ]
     }
    ],
@@ -720,18 +723,17 @@
      ]
     },
     {
-     "map": "Remains (Tomb) III",
+     "map": "Camp 3",
      "monsters": [
-      "Mummydog",
-      "Skeledog",
+      "Officer Skeleton",
       "Skeleton Soldier"
      ]
     },
     {
-     "map": "The Forest of Evil I",
+     "map": "Camp 2",
      "monsters": [
-      "Malady",
-      "Zombie Lupin"
+      "Skeleton Soldier",
+      "Officer Skeleton"
      ]
     }
    ],

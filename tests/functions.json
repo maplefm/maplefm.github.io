@@ -1876,5 +1876,38 @@
    "fm-trail",
    "fm-world"
   ]
+ },
+ "assets/train.js": {
+  "place links": [
+   "tl"
+  ],
+  "reads and sends": [
+   "\"/training/data/"
+  ],
+  "controls": [
+   "tl"
+  ],
+  "links": [
+   "/builds/",
+   "/item/",
+   "/map.html#route=|",
+   "/map.html#train",
+   "/map/",
+   "/training/"
+  ],
+  "menu choices": [
+   "\" + i + \"",
+   "DEX",
+   "Level",
+   "Zenith"
+  ],
+  "listens for": [
+   "change",
+   "click"
+  ],
+  "button words": [
+   "Change",
+   "Try again"
+  ]
  }
 }

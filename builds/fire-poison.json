@@ -432,10 +432,11 @@
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "Northern Top of Construction Site",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Octopus",
+      "Orange Mushroom",
+      "Blue Mushroom"
      ]
     }
    ],
@@ -453,23 +454,20 @@
      ]
     },
     {
-     "map": "Northern Top of Construction Site",
+     "map": "Line 1 (Area 1)",
      "monsters": [
-      "Octopus",
-      "Orange Mushroom",
-      "Blue Mushroom"
+      "Bubbling"
      ]
     },
     {
-     "map": "Caution Falling Down",
+     "map": "Transfer Area",
      "monsters": [
-      "Octopus",
-      "Orange Mushroom",
-      "Blue Mushroom"
+      "Stirge"
      ]
     }
    ],
-   "tip": ""
+   "tip": "",
+   "split": true
   },
   {
    "levels": "20 to 24",
@@ -483,17 +481,18 @@
      ]
     },
     {
+     "map": "The Land of Wild Boar II",
+     "monsters": [
+      "Wild Boar",
+      "Axe Stump",
+      "Dark Axe Stump"
+     ]
+    },
+    {
      "map": "Excavation Site III",
      "monsters": [
       "Rocky Mask",
       "Wooden Mask"
-     ]
-    },
-    {
-     "map": "Ant Tunnel II",
-     "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
      ]
     }
    ],
@@ -546,10 +545,10 @@
      ]
     },
     {
-     "map": "The Murky Swamp I",
+     "map": "The Cave of Evil Eye II",
      "monsters": [
-      "Ligator",
-      "Jr. Necki"
+      "Evil Eye",
+      "Jr. Boogie 2"
      ]
     }
    ],
@@ -567,18 +566,17 @@
      ]
     },
     {
-     "map": "The Cave of Evil Eye II",
+     "map": "Line 2 (Area 1)",
      "monsters": [
-      "Evil Eye",
-      "Jr. Boogie 2"
+      "Jr. Wraith",
+      "Jr. Necki"
      ]
     },
     {
-     "map": "Dark Cave",
+     "map": "Line 1 (Area 2)",
      "monsters": [
-      "Stirge",
-      "Horny Mushroom",
-      "Zombie Mushroom"
+      "Jr. Wraith",
+      "Stirge"
      ]
     }
    ],
@@ -602,11 +600,11 @@
      ]
     },
     {
-     "map": "Land of Wild Boar",
+     "map": "Forgotten Entrance III",
      "monsters": [
-      "Wild Boar",
-      "Dark Axe Stump",
-      "Jr. Boogie 1"
+      "Glowshroom",
+      "Raffle",
+      "Curse Eye"
      ]
     }
    ],
@@ -623,18 +621,18 @@
      ]
     },
     {
-     "map": "Forgotten Entrance III",
+     "map": "Hot Sand",
      "monsters": [
-      "Glowshroom",
-      "Raffle",
-      "Curse Eye"
+      "Tortie",
+      "Clang"
      ]
     },
     {
-     "map": "Lorang Lorang Lorang",
+     "map": "Line 2 (Area 2)",
      "monsters": [
-      "Lorang",
-      "Tortie"
+      "Wraith",
+      "Jr. Wraith",
+      "Jr. Necki"
      ]
     }
    ],
@@ -652,18 +650,19 @@
      ]
     },
     {
-     "map": "Hot Sand",
-     "monsters": [
-      "Tortie",
-      "Clang"
-     ]
-    },
-    {
      "map": "Line 1 (Area 3)",
      "monsters": [
       "Wraith",
       "Jr. Wraith",
       "Stirge"
+     ]
+    },
+    {
+     "map": "Dangerous Croko II",
+     "monsters": [
+      "Croco",
+      "Jr. Necki",
+      "Slime"
      ]
     }
    ],
@@ -679,17 +678,19 @@
      ]
     },
     {
-     "map": "Dangerous Croko II",
+     "map": "Remains (Tomb) III",
      "monsters": [
-      "Croco",
-      "Jr. Necki",
-      "Slime"
+      "Mummydog",
+      "Skeledog",
+      "Skeleton Soldier"
      ]
     },
     {
-     "map": "Line 1 (Area 4)",
+     "map": "Clang and Lorang",
      "monsters": [
-      "Wraith"
+      "Clang",
+      "Lorang",
+      "Tortie"
      ]
     }
    ],
@@ -707,19 +708,17 @@
      ]
     },
     {
-     "map": "Clang and Lorang",
+     "map": "Hot Sand",
      "monsters": [
-      "Clang",
-      "Lorang",
-      "Tortie"
+      "Tortie",
+      "Clang"
      ]
     },
     {
-     "map": "Another Sanctuary",
+     "map": "Camp 3",
      "monsters": [
-      "Rotten Mushroom",
-      "Sporewood",
-      "Jr. Boogie 1"
+      "Officer Skeleton",
+      "Skeleton Soldier"
      ]
     }
    ],
@@ -743,10 +742,10 @@
      ]
     },
     {
-     "map": "Camp 1",
+     "map": "Wild Kargo's Area",
      "monsters": [
-      "Skeleton Soldier",
-      "Officer Skeleton"
+      "Wild Kargo",
+      "Cold Eye"
      ]
     }
    ],

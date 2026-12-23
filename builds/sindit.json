@@ -449,14 +449,13 @@
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "Line 1 (Area 1)",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Bubbling"
      ]
     },
     {
-     "map": "Dungeon, Southern Forest III",
+     "map": "Tree Dungeon, Forest Up North IV",
      "monsters": [
       "Green Mushroom",
       "Slime"
@@ -483,11 +482,11 @@
      ]
     },
     {
-     "map": "Caution Falling Down",
+     "map": "Dark Cave",
      "monsters": [
-      "Octopus",
-      "Orange Mushroom",
-      "Blue Mushroom"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -504,18 +503,19 @@
      ]
     },
     {
-     "map": "Ant Tunnel II",
-     "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
-     ]
-    },
-    {
      "map": "The Land of Wild Boar II",
      "monsters": [
       "Wild Boar",
       "Axe Stump",
       "Dark Axe Stump"
+     ]
+    },
+    {
+     "map": "Dark Cave",
+     "monsters": [
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -533,18 +533,18 @@
      ]
     },
     {
-     "map": "Excavation Site III",
+     "map": "Sleepy Dungeon I",
      "monsters": [
-      "Rocky Mask",
-      "Wooden Mask"
+      "Horny Mushroom",
+      "Green Mushroom",
+      "Slime"
      ]
     },
     {
-     "map": "Dark Cave",
+     "map": "The Burnt Land III",
      "monsters": [
-      "Stirge",
-      "Horny Mushroom",
-      "Zombie Mushroom"
+      "Fire Boar",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -561,17 +561,17 @@
      ]
     },
     {
-     "map": "Line 1 (Area 2)",
+     "map": "Remains (Tomb) I",
      "monsters": [
-      "Jr. Wraith",
-      "Stirge"
+      "Skeledog",
+      "Mummydog"
      ]
     },
     {
-     "map": "The Land of Wild Boar II",
+     "map": "The Burnt Land IV",
      "monsters": [
-      "Wild Boar",
-      "Axe Stump",
+      "Fire Boar",
+      "Lupin",
       "Dark Axe Stump"
      ]
     }
@@ -589,18 +589,18 @@
      ]
     },
     {
-     "map": "Line 2 (Area 1)",
+     "map": "Line 2 (Area 2)",
      "monsters": [
+      "Wraith",
       "Jr. Wraith",
       "Jr. Necki"
      ]
     },
     {
-     "map": "Hanging Gardens of Rot",
+     "map": "Hot Sand",
      "monsters": [
-      "Aqumander",
-      "Glowshroom",
-      "Rafflesia"
+      "Tortie",
+      "Clang"
      ]
     }
    ],
@@ -618,16 +618,17 @@
      ]
     },
     {
+     "map": "The Forest of Evil II",
+     "monsters": [
+      "Malady",
+      "Zombie Lupin"
+     ]
+    },
+    {
      "map": "Hot Sand",
      "monsters": [
       "Tortie",
       "Clang"
-     ]
-    },
-    {
-     "map": "Line 2 (Area 3)",
-     "monsters": [
-      "Wraith"
      ]
     }
    ],
@@ -644,17 +645,17 @@
      ]
     },
     {
+     "map": "Camp 3",
+     "monsters": [
+      "Officer Skeleton",
+      "Skeleton Soldier"
+     ]
+    },
+    {
      "map": "The Forest of Evil I",
      "monsters": [
       "Malady",
       "Zombie Lupin"
-     ]
-    },
-    {
-     "map": "Hot Sand",
-     "monsters": [
-      "Tortie",
-      "Clang"
      ]
     }
    ],
@@ -691,13 +692,6 @@
    "levels": "75 to 89",
    "maps": [
     {
-     "map": "Remains (Cliff)",
-     "monsters": [
-      "Commander Skeleton",
-      "Officer Skeleton"
-     ]
-    },
-    {
      "map": "Camp 3",
      "monsters": [
       "Officer Skeleton",
@@ -705,10 +699,17 @@
      ]
     },
     {
-     "map": "Remains (Tomb) IV",
+     "map": "Remains (Cliff)",
      "monsters": [
-      "Officer Skeleton",
-      "Commander Skeleton"
+      "Commander Skeleton",
+      "Officer Skeleton"
+     ]
+    },
+    {
+     "map": "Camp 2",
+     "monsters": [
+      "Skeleton Soldier",
+      "Officer Skeleton"
      ]
     }
    ],
@@ -718,14 +719,6 @@
    "levels": "90 to 100",
    "maps": [
     {
-     "map": "Sanctuary Entrance IV",
-     "monsters": [
-      "Cold Eye",
-      "Taurospear",
-      "Tauromacis"
-     ]
-    },
-    {
      "map": "Camp 3",
      "monsters": [
       "Officer Skeleton",
@@ -736,6 +729,13 @@
      "map": "Remains (Cliff)",
      "monsters": [
       "Commander Skeleton",
+      "Officer Skeleton"
+     ]
+    },
+    {
+     "map": "Camp 2",
+     "monsters": [
+      "Skeleton Soldier",
       "Officer Skeleton"
      ]
     }

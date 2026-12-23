@@ -6,8 +6,8 @@ const pw = require("playwright"), fs = require("fs"), path = require("path"), fi
 const PAGES = (process.argv[2] || "").split(":").filter(Boolean), ENGINE = process.argv[3] || "chromium", ONLY = process.env.ONLY || "";
 const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain", ".gif": "image/gif", ".svg": "image/svg+xml" };
 const LIST = ["/", "/market.html", "/shop.html", "/map.html", "/quests.html", "/quests/route/", "/contribute.html", "/report.html", "/streamers.html", "/how-it-works.html", "/shortcuts.html", "/terms.html", "/404.html", "/bot/", "/scan/", "/scan/help.html", "/builds/", "/builds/warrior/",
-  ...["/item/work-gloves/", "/items/", "/map/henesys/", "/maps/", "/monsters/", "/monster/green-mushroom/", "/quests/", "/training/", "/training/warrior/", "/crafting/", "/crafting/smithing/", "/guides/"].filter((u) => find(u))].filter((u) => !ONLY || ONLY.split(" ").includes(u));
-function find(p) { p = p.endsWith("/") ? p + "index.html" : p; const f = [...(/\.html$/.test(p) ? PAGES : []), ROOT].map((d) => path.join(d, decodeURIComponent(p))).find((x) => fs.existsSync(x) && fs.statSync(x).isFile()); return f; }
+  ...["/item/work-gloves/", "/items/", "/map/henesys/", "/maps/", "/monsters/", "/monster/green-mushroom/", "/quests/", "/training/", "/training/?job=cleric&lv=34", "/training/warrior/", "/crafting/", "/crafting/smithing/", "/guides/"].filter((u) => find(u))].filter((u) => !ONLY || ONLY.split(" ").includes(u));
+function find(p) { p = p.split("?")[0]; p = p.endsWith("/") ? p + "index.html" : p; const f = [...(/\.html$/.test(p) ? PAGES : []), ROOT].map((d) => path.join(d, decodeURIComponent(p))).find((x) => fs.existsSync(x) && fs.statSync(x).isFile()); return f; }
 const HELD = fixture.mode === "replay" ? fixture.load(fixture.pack).entries : {}; let bad = 0; const ok = (y, m) => { if (!y) { bad++; console.log("FAIL " + m); } };
 (async () => {
   const b = await pw[ENGINE].launch(), asked = new Set(), shift = {};

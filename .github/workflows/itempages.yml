@@ -45,6 +45,10 @@ jobs:
           python3 tools/recap.py /tmp/summary.json . /tmp/recap.json
           # the stars and arrows page: its luxury price line is baked in, so it is rebuilt with the rest
           python3 builds/tools/starspage.py || echo 'stars page kept'
+          # the build guides' "Where to train" follows the game data like the training pages do (one calculation, tools/buildrank.cjs):
+          # only a guide whose maps changed is built again, and all are kept as they are if anything fails
+          (python3 builds/tools/retrain.py /tmp/world.json --write && s=$(git diff --name-only -- 'builds/*.json' | sed 's#^builds/##;s#\.json$##' | grep -v discord || true) \
+            && { [ -z "$s" ] || python3 builds/tools/gwpage.py $s; }) || { git checkout -q -- builds; echo 'build guides kept'; }
           # the quest route (maplefm.gg/quests/route/): rebuilt from the same quest and map data, kept as it was if any of
           # its checks fail (a quest twice, one before what unlocks it, one left out)
           (python3 tools/questroute.py /tmp/itemguide.json /tmp/world.json /tmp/route.json \
@@ -58,7 +62,7 @@ jobs:
           python3 tools/iconmirror.py /tmp/live/data/itemdb.json i /tmp/itemguide.json || true
           (cd /tmp/live && git add og && (git diff --cached --quiet || (git commit -q -m "Share images" && for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done)))
           python3 tools/indexnow.py sitemap.xml /tmp/sitemap.old.xml || true
-          git add -A windia zenith item c items guides map monster quest training maps monsters quests crafting recap sitemap.xml data/item_pages_ever.json data/lastmod.json data/lastmod_pages.json data/seo_batches.json data/mobs.json index.html i data/play.json data/itemdb.json data/sitesearch.json data/questroute.json
+          git add -A windia zenith item c items guides map monster quest training maps monsters quests crafting recap sitemap.xml data/item_pages_ever.json data/lastmod.json data/lastmod_pages.json data/seo_batches.json data/mobs.json index.html i data/play.json data/itemdb.json data/sitesearch.json data/questroute.json builds
           git diff --cached --quiet && exit 0
           b=item-pages-$(date -u +%Y%m%d-%H%M%S)
           git checkout -q -b "$b"

@@ -287,14 +287,26 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
 {OTHER_WORLD if one else ''}{WORLD_NOW if 'class="fz"' in body else ''}{NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
-{f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{'' if craft else itempages.BRAND}{body}</div>{'<script>fmBlocks()</script>' if 'class="fz"' in body else ''}
+{f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{'' if craft or 'id="tgd"' in body else itempages.BRAND}{body}</div>{'<script>fmBlocks()</script>' if 'class="fz"' in body else ''}
 <p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0).{WIKI_NOTE}</p>
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=3" defer></script>{f'<script src="/assets/fmprice.js?v=5" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/fmprice.js?v=5" defer></script><script src="/assets/craft.js?v=1" defer onerror="document.documentElement.classList.remove(' + chr(39) + 'cr-wait' + chr(39) + ')"></script>' if craft else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=3" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=3" defer></script>{f'<script src="/assets/fmprice.js?v=5" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/fmprice.js?v=5" defer></script><script src="/assets/craft.js?v=1" defer onerror="document.documentElement.classList.remove(' + chr(39) + 'cr-wait' + chr(39) + ')"></script>' if craft else ''}{'<script src="/assets/fmprice.js?v=5" defer></script><script src="/assets/train.js?v=1" defer onerror="document.documentElement.classList.remove(' + chr(39) + 'tg-wait' + chr(39) + ')"></script>' if 'id="tgd"' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=3" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
 
 # The crafting list is drawn by assets/craft.js. Until then the plain table under it isn't shown, so nothing jumps; it comes
 # back by itself where the script can't run or doesn't arrive.
 CRAFT_HEAD = """<link rel="stylesheet" href="/assets/craft.css?v=1"><style>.cr-wait #cr{visibility:hidden;max-height:100vh;overflow:hidden}</style><script>(function(){var r=document.documentElement;r.classList.add("cr-wait");setTimeout(function(){r.classList.remove("cr-wait")},6000)})()</script>"""
+
+
+# The training page is drawn by assets/train.js, the same way: the plain list waits, and comes back if the script can't run.
+TRAIN_HEAD = CRAFT_HEAD.replace("craft.css", "train.css").replace("#cr", "#tg").replace("cr-wait", "tg-wait")
+
+
+def price_marks(r):
+    """a price for a page that draws itself: [typical, sales seen, marks], 0 without one. Marks: 1 only asked for,
+    2 equipment, 4 unscrolled copies, 8 our sources disagree, 16 a lead or a rough price"""
+    if not r or not (r.get("typ") or 0) > 0: return 0
+    rough = any(str(f).startswith("Rough price") for f in r.get("flags") or [])
+    return [r["typ"], r.get("salesN") or 0, (r.get("kind") != "sale") + 2 * bool(r.get("equip")) + 4 * (r.get("basis") == "clean") + 8 * bool(r.get("check")) + 16 * (r.get("conf") == "lead" or rough)]
 
 
 def craft_data(profs, ids, dbid, itempage, sums, shops={}):
@@ -306,17 +318,12 @@ def craft_data(profs, ids, dbid, itempage, sums, shops={}):
     rows = [{r["item"]: r for r in (s.get("rows") or []) if isinstance(r, dict) and r.get("item")} for s in sums]
     items, at = [], {}
 
-    def price(r):
-        if not r or not (r.get("typ") or 0) > 0: return 0
-        rough = any(str(f).startswith("Rough price") for f in r.get("flags") or [])
-        return [r["typ"], r.get("salesN") or 0, (r.get("kind") != "sale") + 2 * bool(r.get("equip")) + 4 * (r.get("basis") == "clean") + 8 * bool(r.get("check")) + 16 * (r.get("conf") == "lead" or rough)]
-
     def item(n):
         b = n[:-7] if n.endswith(" (item)") else n      # the wiki's "Anvil (item)" is the board's "Anvil"
         if b not in at:
             iid = int(ids.get(n) or ids.get(b) or dbid.get(b) or 0); w = [x.get(b) for x in rows]; name = itempages.shown(b)
             bundle = 2060000 <= iid < 2070000 or any((r or {}).get("ub") for r in w)      # arrows and bolts, and what the board knows is sold in stacks
-            at[b] = len(items); items.append([name, iid, itempages.slug(b), int(bundle), [price(r) for r in w], int(b in itempage)])
+            at[b] = len(items); items.append([name, iid, itempages.slug(b), int(bundle), [price_marks(r) for r in w], int(b in itempage)])
             # the dearest of the shops that sell it: nobody pays more than that
             shop = max([int(x[2]) for x in (shops.get(n) or shops.get(b) or {}).get("s") or [] if x[2] and not x[3]] or [0])
             if name != b or shop: items[-1] += [b if name != b else 0] + ([shop] if shop else [])
@@ -892,7 +899,10 @@ def build(world, guide, summary, notes, out, zenith=None):
     # Rankings come from the damage engine (assets/classic-dmg.js through tools/trainrank.cjs), the same one map.html
     # uses: each job's typical build at the level, maps where it hits and kills reliably, ranked by EXP an hour.
     brackets = (notes or {}).get("brackets") or []
-    RANK = {}
+    # Levels 10 to 70 of a job with a build guide: the guide's own character instead (tools/buildrank.cjs), the same
+    # answer the guide itself and the page at /training/ give. The rest (Beginners, 71 and up, other builds) stays typical.
+    import trainpage
+    RANK, GUIDES = {}, {}
     try:
         import subprocess, tempfile
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -901,6 +911,7 @@ def build(world, guide, summary, notes, out, zenith=None):
             json.dump(world, open(wf, "w", encoding="utf-8"))
             subprocess.run(["node", os.path.join(root, "tools", "trainrank.cjs"), wf, os.path.join(root, "assets", "classic-skills.json"), rf], check=True, timeout=300)
             RANK = json.load(open(rf, encoding="utf-8")).get("builds") or {}
+            GUIDES = trainpage.rank(wf)
     except Exception as e:  # noqa: BLE001
         print("training ranks unavailable:", e)
     BY_FAM = {"Beginner": ["Beginner", "Beginner (Maple Island)"],   # the Beginner list leaves the island out; the island's own list after it, for players still there
@@ -910,7 +921,13 @@ def build(world, guide, summary, notes, out, zenith=None):
     HYBRIDS = {"Warrior": ["Warrior (dexless)", "Dexless Fighter", "Dexless Page", "Dexless Spearman"],
                "Magician": ["Magician (LUK)", "LUK Fire Poison Wizard", "LUK Ice Lightning Wizard", "LUK Cleric"],
                "Thief": ["Sindit (dagger at 36)", "Sindit (reset at 40)", "Thief (dexless claw)", "Dexless Assassin", "Thief (dexless dagger)", "Dexless Bandit"]}
+    GUIDE_OF = {"Warrior": "warrior", "Fighter": "fighter-sword", "Page": "page-sword", "Spearman": "spearman-spear", "Magician": "magician", "Fire Poison Wizard": "fire-poison",
+                "Ice Lightning Wizard": "ice-lightning", "Cleric": "cleric", "Bowman": "bowman", "Hunter": "hunter", "Crossbowman": "crossbowman", "Thief (claw)": "thief",
+                "Thief (dagger)": "pure-bandit", "Assassin": "assassin", "Bandit": "pure-bandit", "Sindit": "sindit"}
     def ranked(key, L, n=3):
+        own = ((GUIDES.get(GUIDE_OF.get(key)) or {}).get(str(L)) or {}) if L <= trainpage.LAST else {}
+        if own.get("maps"):
+            return own["skill"]["name"], [[m["map"], m["exp_h"], m["kills_h"], f'{m["casts"]} {"hit" if m["casts"] == 1 else "hits"} per {itempages.shown((MOB.get(m["monster"]) or {}).get("base") or m["monster"])}'] for m in own["maps"][:n]]
         lv = ((RANK.get(key) or {}).get("levels") or {}).get(str(L)) or {}
         return lv.get("atk") or "", (lv.get("top") or [])[:n]
     def rank_list(key, L, n=3):
@@ -937,7 +954,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         return (f'<div class="pick"><h3>{mlink(p)}{navbtn(p)}</h3><p class="note">{E(m.get("region") or "")}{" · nearest town " + mlink(m["near"]) if m.get("near") else ""} · {st["n"]} spawn points{(" · slow respawns: " + timers(m)) if timers(m) else ""}</p>'
                 + (f"<p>{E(why)}</p>" if why else "") + f'<div class="mobs">{mobs}</div>'
                 f'<p class="note">Touch from {blink(st["worst"])}: about {fmt(dmg)} damage at level {L} in typical gear, hits {round(hit * 100)}% of the time, about {worlds(lambda w, P, _: f"{mzf(cost * (HP if w == 'Windia' else HPZ)[1])} of {E((HP if w == 'Windia' else HPZ)[0])}", "span")} each.</p></div>')
-    BAR = '<p class="note"><b>Typical gear estimates.</b> Clean shop weapon for the level, usual stats and skill order. Every map shown lets that build land 80% of its attacks or more and kill each common monster in 8 s or less. <a href="/map.html#train">Enter your own build</a> for your numbers.</p>'
+    BAR = '<p class="note"><b>Typical gear estimates.</b> To level 70: the weapon, stats and skill points of the job\'s <a href="/builds/">build guide</a>. After that: a clean shop weapon and the usual stats. Every map shown lets that build land 80% of its attacks or more and kill each common monster in 8 s or less. <a href="/map.html#train">Enter your own build</a> for your numbers.</p>'
     # a patch changed these monsters' defense without publishing the numbers: say the ranks use the old values
     _dn = sorted(n for n, v in MOB.items() if v.get("defnew") and not v.get("base") and not v.get("region"))
     if _dn:
@@ -982,6 +999,31 @@ def build(world, guide, summary, notes, out, zenith=None):
         paths.append(f"/training/{cls.lower()}/")
 
     # ---------------------------------------------------------- hubs
+    # /training/: pick a class, a job and a level (assets/train.js). The plain list stays under it for search engines and
+    # readers without scripts. Each guide's levels are a file of their own, loaded when its job is picked.
+    def train_page(plain):
+        def info(n):
+            m = M[n]; mm = m.get("mm"); pts = []; sz = "3 / 1"
+            if mm:
+                w, h = mm[3], mm[4]; sz = f"{w} / {h}"
+                pts = sorted({(round((x + mm[0]) / w * 100), round((y + mm[1]) / h * 100)) for _, x, y in (m.get("mobpos") or [])[:60]})
+            mobs = [(x, c) for x, c in sorted(m["mobs"], key=lambda x: -x[1]) if x in MOB and not MOB[x].get("boss") and not MOB[x].get("variant")][:3]
+            return [MSLUG[n], n, m.get("near") or "", m.get("region") or "", m["id"] if mm else 0, sz, [list(p) for p in pts if 0 <= p[0] <= 100 and 0 <= p[1] <= 100],
+                    [[MOB[x].get("id") if sprite_url(x) else 0, itempages.shown(x), c, MOB[x]["lv"], MOB[x]["hp"], MOB[x]["exp"]] for x, c in mobs]]
+        rows = [{r["item"]: r for r in (sm.get("rows") or []) if isinstance(r, dict) and r.get("item")} for sm in (summary, zenith or {})]
+        built_files = trainpage.files(GUIDES, M, MOB, MSLUG, lambda n: [price_marks(x.get(n)) for x in rows], info)
+        if not all(s in built_files for s, *_ in trainpage.JOBS) or not all(c in built_files for c in trainpage.CLASS):
+            print("training page: a build guide is missing, kept the plain list"); return plain
+        beg, names = {}, []
+        def at(n):
+            if n not in names: names.append(n)
+            return names.index(n)
+        def first(key, L): return [[at(p), e, re.sub(r"^.*?: (\d+) casts? per ", lambda m: m[1] + (" hit" if m[1] == "1" else " hits") + " per ", w.split(" · ")[0])] for p, e, k, w in ((((RANK.get(key) or {}).get("levels") or {}).get(str(L)) or {}).get("top") or [])[:3]]
+        for L in range(1, 10): beg[L] = [first("Beginner", L), first("Beginner (Maple Island)", L)]
+        data = {"at": [summary.get("at") or 0, (zenith or {}).get("at") or 0], "jobs": trainpage.write(out, built_files), "beg": beg, "maps": [info(n) for n in names],
+                "tips": [[br["lo"], br["hi"], (br.get("tips") or [""])[0]] for br in brackets], "ranges": [[lo, hi, s, p] for lo, hi, s, p in tr_links],
+                "more": [[t, notes[k]] for t, k in (("Potions and money", "economy"), ("Party play", "party")) if (notes or {}).get(k)]}
+        return f'{TRAIN_HEAD}<div id="tg">{plain}</div><p id="tsay" role="status"></p><script type="application/json" id="tgd">{json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<" + chr(92) + "/")}</script>'
     b = "<h1>MapleStory Classic training guide</h1><p class=\"sub\">Training spots and where to train at every level, for every class · updated " + built_txt + "</p>"
     b += "<p>From the game files and the MapleStory Classic Wiki: monsters, spawns, respawn times and elements. Maps ranked by EXP an hour for each job's typical build, only where it hits and kills reliably.</p>"
     b += "<h2>Best spots by level</h2><div class=\"toplv\">" + "".join(f'<a href="/training/{s}/"><b>Level {upto(lo, hi)}</b><span>{E(", ".join(p))}</span><i aria-hidden="true">›</i></a>'  for lo, hi, s, p in tr_links) + "</div>"
@@ -989,6 +1031,7 @@ def build(world, guide, summary, notes, out, zenith=None):
     if notes and notes.get("economy"): b += "<h2>Potions and money</h2><ul>" + "".join(f"<li>{E(t)}</li>" for t in notes["economy"]) + "</ul>"
     if notes and notes.get("party"): b += "<h2>Party play</h2><ul>" + "".join(f"<li>{E(t)}</li>" for t in notes["party"]) + "</ul>"
     b += '<p style="margin-top:16px"><a href="/map.html#train">Your level, your class: get a personal list</a></p>'
+    b = train_page(b) if GUIDES else b
     write(out, "training", page(itempages.fit_title("MapleStory Classic training spots by level, 1 to 100", "Club FM"), "Where to train in MapleStory Classic at every level and for every class: the best training spots and grinding maps by job with EXP an hour, monsters and potion costs.", "/training/", [("Training guide", "/training/")], b)); paths.append("/training/")
 
     regions = {}
@@ -1101,7 +1144,7 @@ def build(world, guide, summary, notes, out, zenith=None):
 
     open(os.path.join(out, "item", "world.css"), "w").write(CSS + "\n")
     # pages for things that left the data go away, so nothing stale sits in search
-    keep = {x.strip("/") for x in paths + quiet}
+    keep = {x.strip("/") for x in paths + quiet} | ({"training/data"} if GUIDES else set())      # /training/'s own files
     for root in ("map", "monster", "quest", "training"):
         rd = os.path.join(out, root)
         if not os.path.isdir(rd): continue

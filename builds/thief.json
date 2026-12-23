@@ -269,14 +269,13 @@
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "Line 1 (Area 1)",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Bubbling"
      ]
     },
     {
-     "map": "Dungeon, Southern Forest III",
+     "map": "Tree Dungeon, Forest Up North IV",
      "monsters": [
       "Green Mushroom",
       "Slime"
@@ -295,18 +294,19 @@
      ]
     },
     {
-     "map": "The Forest of Wisdom",
+     "map": "Northern Top of Construction Site",
      "monsters": [
-      "Green Mushroom",
-      "Slime",
-      "Snail"
+      "Octopus",
+      "Orange Mushroom",
+      "Blue Mushroom"
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "Dark Cave",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -323,18 +323,18 @@
      ]
     },
     {
-     "map": "Ant Tunnel II",
-     "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
-     ]
-    },
-    {
      "map": "The Land of Wild Boar II",
      "monsters": [
       "Wild Boar",
       "Axe Stump",
       "Dark Axe Stump"
+     ]
+    },
+    {
+     "map": "Ant Tunnel II",
+     "monsters": [
+      "Zombie Mushroom",
+      "Horny Mushroom"
      ]
     }
    ],

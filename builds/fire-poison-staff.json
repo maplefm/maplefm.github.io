@@ -388,18 +388,19 @@
      ]
     },
     {
+     "map": "Northern Top of Construction Site",
+     "monsters": [
+      "Octopus",
+      "Orange Mushroom",
+      "Blue Mushroom"
+     ]
+    },
+    {
      "map": "The Forest of Wisdom",
      "monsters": [
       "Green Mushroom",
       "Slime",
       "Snail"
-     ]
-    },
-    {
-     "map": "Tree Dungeon, Forest Up North IV",
-     "monsters": [
-      "Green Mushroom",
-      "Slime"
      ]
     }
    ],
@@ -423,11 +424,11 @@
      ]
     },
     {
-     "map": "Caution Falling Down",
+     "map": "Dark Cave",
      "monsters": [
-      "Octopus",
-      "Orange Mushroom",
-      "Blue Mushroom"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -445,17 +446,18 @@
      ]
     },
     {
+     "map": "The Land of Wild Boar II",
+     "monsters": [
+      "Wild Boar",
+      "Axe Stump",
+      "Dark Axe Stump"
+     ]
+    },
+    {
      "map": "Excavation Site III",
      "monsters": [
       "Rocky Mask",
       "Wooden Mask"
-     ]
-    },
-    {
-     "map": "Ant Tunnel II",
-     "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
      ]
     }
    ],
@@ -480,11 +482,10 @@
      ]
     },
     {
-     "map": "Dark Cave",
+     "map": "Ant Tunnel II",
      "monsters": [
-      "Stirge",
-      "Horny Mushroom",
-      "Zombie Mushroom"
+      "Zombie Mushroom",
+      "Horny Mushroom"
      ]
     }
    ],
@@ -509,10 +510,11 @@
      ]
     },
     {
-     "map": "The Murky Swamp I",
+     "map": "Dark Cave",
      "monsters": [
-      "Ligator",
-      "Jr. Necki"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -530,18 +532,17 @@
      ]
     },
     {
-     "map": "Excavation Site III",
+     "map": "Line 2 (Area 1)",
      "monsters": [
-      "Rocky Mask",
-      "Wooden Mask"
+      "Jr. Wraith",
+      "Jr. Necki"
      ]
     },
     {
-     "map": "Dark Cave",
+     "map": "Line 1 (Area 2)",
      "monsters": [
-      "Stirge",
-      "Horny Mushroom",
-      "Zombie Mushroom"
+      "Jr. Wraith",
+      "Stirge"
      ]
     }
    ],
@@ -565,11 +566,11 @@
      ]
     },
     {
-     "map": "Forgotten Entrance III",
+     "map": "The Burnt Land V",
      "monsters": [
-      "Glowshroom",
-      "Raffle",
-      "Curse Eye"
+      "Fire Boar",
+      "Lupin",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -586,17 +587,18 @@
      ]
     },
     {
-     "map": "Lorang Lorang Lorang",
+     "map": "Hanging Gardens of Rot",
      "monsters": [
-      "Lorang",
-      "Tortie"
+      "Aqumander",
+      "Glowshroom",
+      "Rafflesia"
      ]
     },
     {
-     "map": "Line 1 (Area 2)",
+     "map": "Hot Sand",
      "monsters": [
-      "Jr. Wraith",
-      "Stirge"
+      "Tortie",
+      "Clang"
      ]
     }
    ],
@@ -614,18 +616,19 @@
      ]
     },
     {
-     "map": "Hot Sand",
-     "monsters": [
-      "Tortie",
-      "Clang"
-     ]
-    },
-    {
      "map": "Line 1 (Area 3)",
      "monsters": [
       "Wraith",
       "Jr. Wraith",
       "Stirge"
+     ]
+    },
+    {
+     "map": "Dangerous Croko II",
+     "monsters": [
+      "Croco",
+      "Jr. Necki",
+      "Slime"
      ]
     }
    ],
@@ -672,23 +675,22 @@
      ]
     },
     {
-     "map": "Clang and Lorang",
+     "map": "Hot Sand",
      "monsters": [
-      "Clang",
-      "Lorang",
-      "Tortie"
+      "Tortie",
+      "Clang"
      ]
     },
     {
-     "map": "Another Sanctuary",
+     "map": "Camp 3",
      "monsters": [
-      "Rotten Mushroom",
-      "Sporewood",
-      "Jr. Boogie 1"
+      "Officer Skeleton",
+      "Skeleton Soldier"
      ]
     }
    ],
-   "tip": ""
+   "tip": "",
+   "split": true
   },
   {
    "levels": "65 to 70",
@@ -708,10 +710,10 @@
      ]
     },
     {
-     "map": "Camp 1",
+     "map": "Wild Kargo's Area",
      "monsters": [
-      "Skeleton Soldier",
-      "Officer Skeleton"
+      "Wild Kargo",
+      "Cold Eye"
      ]
     }
    ],

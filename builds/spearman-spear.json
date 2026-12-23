@@ -452,11 +452,10 @@
      ]
     },
     {
-     "map": "L Forest I",
+     "map": "Tree Dungeon, Forest Up North IV",
      "monsters": [
-      "Ribbon Pig",
-      "Pig",
-      "Shroom"
+      "Green Mushroom",
+      "Slime"
      ]
     }
    ],
@@ -473,14 +472,13 @@
      ]
     },
     {
-     "map": "Dungeon, Southern Forest III",
+     "map": "Line 1 (Area 1)",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Bubbling"
      ]
     },
     {
-     "map": "Dungeon, Southern Forest II",
+     "map": "Dungeon, Southern Forest III",
      "monsters": [
       "Green Mushroom",
       "Slime"
@@ -499,16 +497,18 @@
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "West Rocky Mountain III",
      "monsters": [
       "Green Mushroom",
-      "Slime"
+      "Dark Axe Stump",
+      "Red Snail"
      ]
     },
     {
-     "map": "Dungeon, Southern Forest III",
+     "map": "Tree Dungeon, Forest Up North III",
      "monsters": [
       "Green Mushroom",
+      "Horny Mushroom",
       "Slime"
      ]
     }
@@ -556,15 +556,14 @@
      ]
     },
     {
-     "map": "Dark Cave",
+     "map": "The Burnt Land III",
      "monsters": [
-      "Stirge",
-      "Horny Mushroom",
-      "Zombie Mushroom"
+      "Fire Boar",
+      "Dark Axe Stump"
      ]
     },
     {
-     "map": "The Burnt Land III",
+     "map": "The Burnt Land II",
      "monsters": [
       "Fire Boar",
       "Dark Axe Stump"
@@ -584,17 +583,18 @@
      ]
     },
     {
-     "map": "The Burnt Land III",
-     "monsters": [
-      "Fire Boar",
-      "Dark Axe Stump"
-     ]
-    },
-    {
      "map": "Line 1 (Area 2)",
      "monsters": [
       "Jr. Wraith",
       "Stirge"
+     ]
+    },
+    {
+     "map": "The Land of Wild Boar II",
+     "monsters": [
+      "Wild Boar",
+      "Axe Stump",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -639,19 +639,17 @@
      ]
     },
     {
-     "map": "The Burnt Land IV",
+     "map": "Remains (Tomb) I",
      "monsters": [
-      "Fire Boar",
-      "Lupin",
-      "Dark Axe Stump"
+      "Skeledog",
+      "Mummydog"
      ]
     },
     {
-     "map": "The Faded Canopy",
+     "map": "Hot Sand",
      "monsters": [
-      "Echopus",
-      "Raffle",
-      "Glowshroom"
+      "Tortie",
+      "Clang"
      ]
     }
    ],
@@ -676,10 +674,11 @@
      ]
     },
     {
-     "map": "Remains (Tomb) I",
+     "map": "Line 2 (Area 2)",
      "monsters": [
-      "Skeledog",
-      "Mummydog"
+      "Wraith",
+      "Jr. Wraith",
+      "Jr. Necki"
      ]
     }
    ],
@@ -751,19 +750,17 @@
      ]
     },
     {
-     "map": "Dilapidated Tomb",
+     "map": "Camp 3",
      "monsters": [
-      "Rotten Mushroom",
-      "Sporewood",
-      "Fairy 2"
+      "Officer Skeleton",
+      "Skeleton Soldier"
      ]
     },
     {
-     "map": "Dangerous Valley II",
+     "map": "Wild Kargo's Area",
      "monsters": [
-      "Red Drake",
-      "Fire Boar",
-      "Copper Drake"
+      "Wild Kargo",
+      "Cold Eye"
      ]
     }
    ],

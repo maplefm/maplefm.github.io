@@ -105,6 +105,8 @@ jobs:
       # Dec 23 2026: a source that is offline during the weekly fact check means "not checked", never a pass
       - name: Weekly fact check counts an offline source as not checked
         run: python3 tests/factcheck-offline.py
+      - name: Build guides and the training guide use one calculation
+        run: python3 tests/buildrank.py && python3 tests/buildrank.py faults
       # Cycle 8 (Dec 20 2026): the watchdog's QA outcome watch (tools/qawatch.py, report only) finds report-only steps
       # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
       - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
@@ -756,6 +758,13 @@ jobs:
         run: |
           mkdir -p /tmp/cp/item && python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/cp /tmp/summary-zenith-public.json
           node tests/crafting.cjs /tmp/cp /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json
+      # the training page, Dec 2026: every level of every guide against the calculation, then used like a player does. Uses the
+      # pages built above. New, so report only
+      - name: "Report only: the training page gives the build guides' own answer at every level, on a phone and a computer"
+        continue-on-error: true
+        run: |
+          python3 tools/buildchars.py /tmp/chars.json && node tools/buildrank.cjs /tmp/chars.json /tmp/world.json assets/classic-skills.json /tmp/rank.json
+          node tests/training.cjs /tmp/cp /tmp/rank.json
       # the site's own two letter types on every kind of page, Dec 2026. Uses the pages built above. New, so report only
       - name: "Report only: our own letters load, nothing moves, and every page still fits when they are blocked or the text is twice as large"
         continue-on-error: true
