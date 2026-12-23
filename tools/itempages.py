@@ -809,6 +809,10 @@ def main():
         mv = (r.get("mv") or [None])[0] if (top or firm(r)) else None
         chg = f'<span class="chg {"up" if mv > 0 else "down"}">{"▲" if mv > 0 else "▼"} {abs(round(mv * 100))}% in 24h</span>' if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else ""
         conf = CONF.get(r.get("conf") or "", None) if (top or firm(r)) else None
+        # where the range is from; an empty part must not leave its dot behind
+        src = ["From asking prices" if asked(r) and not top else "", f'<span title="{html.escape(conf[1])}">{conf[0]}</span>' if conf else "" if asked(r) else "From sales players watched"] \
+            if top or firm(r) else ["No sure typical yet, the range is " + ("from asking prices" if asked(r) else "what was seen")]
+        src = "".join(x + " · " for x in src if x)
         basis = "from asking prices; few sales seen yet" if r.get("kind") != "sale" else "from today's asking prices, above older sales" if asked(r) else "from sales players watched happen"
         icon = f"https://maplefm.gg/i/{ids[name]}.png"
         # equips: the busiest grade's own daily middle (dailyC); the all-copies daily mixes clean and scrolled copies,
@@ -895,7 +899,7 @@ def main():
         lines = summary_lines(r, top, vp, daily, GUIDE.get(name))
         head = f"""<div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)} price</h1><p class="sub">MapleStory Classic · Windia · {html.escape(cat)}{(" · also called " + html.escape(", ".join(al))) if al else ""}</p></div></div>
 {OTHER_WORLD}{ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
-<p class="note">{"From asking prices · " if asked(r) and not top else "" if top or firm(r) else "No sure typical yet, the range is what was seen"}{f'<span title="{html.escape(conf[1])}">{conf[0]}</span>' if conf else "From sales players watched" if (top or firm(r)) and not asked(r) else ""} · <a href="/how-it-works.html#grades">how prices work</a></p>
+<p class="note">{src}<a href="/how-it-works.html#grades">how prices work</a></p>
 {f'<p class="note v2p">List at <b id="la" class="mz">{meso(v2p[0])}</b> · Good buy under <b id="gb" class="mz">{meso(v2p[1])}</b></p>' if v2p else ''}
 <ul class="sum">{"".join(f"<li>{link_line(x, name, GUIDE.get(name))}</li>" for x in (lines[1:] or lines))}</ul>
 <p class="ctaw"><a class="cta" href="/#item={urllib.parse.quote(name)}">Open live card <span>→</span></a></p>
