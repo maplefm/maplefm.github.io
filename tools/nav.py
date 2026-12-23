@@ -35,7 +35,11 @@ def play_html(top, sub):
         f'<a href="{href}"' + (' aria-current="page"' if k == sub else '') + f'>{name}</a>' for k, href, name in SUB[top]) + '</nav>')
 
 
-def nav_html(active="", home=False, sub_row=True):
+# a page with a search box of its own that also finds items leaves out the menu's, so there is one box and not two
+OWN_SEARCH = {"help/index.html"}
+
+
+def nav_html(active="", home=False, sub_row=True, own_search=False):
     sub = active
     active = ALIAS.get(active, active)
     out = []
@@ -44,9 +48,9 @@ def nav_html(active="", home=False, sub_row=True):
         cls = ' class="sn-earn"' if k == "earn" else ""
         out.append(f'<a href="{href}"{cls}{cur}><span class="sn-l">{long}</span><span class="sn-s">{short}</span></a>')
     # every page but the board itself keeps the menu and a price search pinned at the top
-    return ('<!--nav--><nav class="sitenav' + (' sn-home' if home else ' sn-pin') + '" aria-label="Club FM">'
+    return ('<!--nav--><nav class="sitenav' + (' sn-home' if home else ' sn-pin') + (' sn-own' if own_search else '') + '" aria-label="Club FM">'
             '<a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a>'
-            + ('' if home else SEARCH) +
+            + ('' if home or own_search else SEARCH) +
             '<div class="sn-links">' + "".join(out) + '</div>' + ('' if home else SITE_BTN) + '</nav>' + ('' if home else PIN_JS) + (play_html(active, sub) if active in SUB and sub_row else '') + '<script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=2" defer></script><!--/nav-->')
 
 
@@ -89,7 +93,7 @@ if __name__ == "__main__":
         p = os.path.join(root, f); s = open(p, encoding="utf-8").read()
         if "<!--nav-->" not in s: print("no nav slot in", f); continue
         cr = CRUMBS.get(f)
-        s = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda m: nav_html(act, home).replace("<!--/nav-->", (crumbs_html(*cr) if cr else "") + "<!--/nav-->"), s, flags=re.S)
+        s = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda m: nav_html(act, home, own_search=f in OWN_SEARCH).replace("<!--/nav-->", (crumbs_html(*cr) if cr else "") + "<!--/nav-->"), s, flags=re.S)
         # the old one-line footers give way to the shared one
         s = re.sub(r'<footer class="sitefoot">.*?</footer>\s*', "", s, flags=re.S)
         if "<!--foot-->" in s: s = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda m: foot_html(), s, flags=re.S)

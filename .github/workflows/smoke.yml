@@ -153,6 +153,10 @@ jobs:
       # Dec 22 2026 (SA-76): in older Safari any tap on the first screen of 499 pages opened the last row's link
       - name: A tap on a list row opens that row's page, also in older Safari
         run: node tests/row-taps.cjs
+      # Dec 22 2026: the Top button came back after a scroll up and then stood over the words for good
+      - name: "Report only: the Top button on a phone never stays on the words"
+        continue-on-error: true
+        run: node tests/top-button.cjs
       - name: Links and buttons on a phone are big enough for a finger
         run: node tests/finger-size.cjs /tmp/ip
       # Search by stats used like a person on a phone: shipped once with a + button that piled "1 att" into the box
