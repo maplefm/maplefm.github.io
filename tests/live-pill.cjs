@@ -1,0 +1,124 @@
+// The header's Live, Delayed, Loading and No prices (CF-086, owner Dec 23 2026): the word follows the newest shop scan of
+// the world on screen, from the first screen on. It never shows a green Live for a board that was merely built a moment
+// ago, for trade chat or a stream, or for the world just left, and a page left open says Delayed when the scans stop.
+// Not known, or known only from an older answer: Loading. A failed download is never "No prices". The age: by tap or keyboard.
+// Recorded market with its times moved, so nothing depends on who is scanning now.
+// Run: NODE_PATH=$(npm root -g) FIXTURE=market-a node tests/live-pill.cjs [desk,phone,slow]   (ENGINE=webkit|firefox)
+const pw = require("playwright"), fs = require("fs"), path = require("path"), R = path.join(__dirname, "..");
+process.env.FIXTURE = process.env.FIXTURE || "market-a";
+const FX = require("./fixture.cjs"), IX = FX.load(FX.pack), LV = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/", API = "https://api.maplefm.gg/data/";
+const log = []; const ok = (n, c, note) => { const l = (c ? "ok   " : "FAIL ") + n + (note && !c ? " | " + JSON.stringify(note).slice(0, 400) : ""); log.push(l); console.log(l); };
+const RAW = {}; const get = (u) => JSON.parse(RAW[u] = RAW[u] || String(FX.body(IX, IX.entries[u]))), MIN = 60;
+const HDR = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true", "cache-control": "no-store" };
+// a world's board, built a minute ago, whose newest shop scan is `age` seconds old. One trade chat or stream row is
+// always seconds old: it must not count
+// plant: "chat" = a trade chat row that isn't from a stream, seconds old; "ahead" = a shop row an hour in the future
+function board(w, age, clk, plant) {
+  const j = get(API + "snap" + (w === "Zenith" ? "?w=zenith" : "")), now = Math.floor(clk() / 1000) * 1000, talk = new Set(), t = j.cols.t;
+  for (const k of ["stream", "chat"]) { const c = j.cols[k]; if (!c) continue; if (c.g) { let at = -1; c.g.forEach((g, n) => { at += g; if (c.v[n]) talk.add(at); }); } else c.forEach((v, n) => v && talk.add(n)); }
+  if (!Array.isArray(t)) throw new Error("the pack keeps scan times another way now");
+  const own = Math.min(...t.filter((v, n) => !talk.has(n))), first = [...talk][0];
+  j.T = now; j.at = now - 6e4; j.cols.t = t.map((v, n) => talk.has(n) ? (n === first ? 5 : v) : v - own + age);
+  if (plant === "chat" && w === "Windia") {   // (Zenith's recorded board has no trade chat)
+    const at = (c) => { let k = -1; return c.g.map((g) => (k += g)); }, row = at(j.cols.chat).find((x, n) => j.cols.chat.v[n]); j.cols.t[row] = 5; at(j.cols.stream).forEach((x, n) => { if (x === row) j.cols.stream.v[n] = 0; }); }
+  if (plant === "ahead") j.cols.t[t.findIndex((v, n) => !talk.has(n))] = -3600;
+  if (j.D._lst) { j.D._lst.at = j.at; j.D._lst.lastT = now - (talk.size ? 5e3 : age * 1e3); }
+  return { body: JSON.stringify(j), talk: talk.size };
+}
+// the quick first board: "scan" is the newest shop scan; "last", which an older copy has alone, also counts trade chat (seconds old here)
+function early(age, clk, o = {}) { const j = get(LV + "summary-public.json"); j.at = clk() - (o.built || 60) * 1e3; j.kpi = Object.assign({}, j.kpi, { last: clk() - 5e3 }, o.old ? {} : { scan: clk() - age * 1e3 }); return j; }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let B;
+// o: ages in seconds per world (w, z), how late each answer comes (snapMs, zenMs, sumMs), dead: no data answers at all
+async function open(s, o) {
+  const desk = s === "desk", c = await B.newContext({ viewport: desk ? { width: 1366, height: 768 } : { width: 390, height: 844 }, hasTouch: !desk, serviceWorkers: "block" }), net = Object.assign({ fast: [] }, o);
+  const C0 = Date.now(), clk = () => IX.at + Date.now() - C0;   // the page's clock starts at the pack's moment with each new context: the answers are made on that clock
+  await FX.use(c, {});
+  const J = async (r, ms, make) => { if (ms) await wait(ms); if (net.dead) return r.abort().catch(() => {}); return r.fulfill({ status: 200, contentType: "application/json", headers: HDR, body: make() }).catch(() => {}); };
+  await c.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: HDR, body: '{"data":[]}' }));
+  await c.route(/^https:\/\/api\.maplefm\.gg\/data\/snap(\?|$)/, (r) => { const z = /w=zenith/.test(r.request().url()); return J(r, z ? net.zenMs : net.snapMs, () => { const b = board(z ? "Zenith" : "Windia", z ? net.z : net.w, clk, net.plant); if (!z) net.talk = b.talk; return b.body; }); });
+  await c.route(/^https:\/\/api\.maplefm\.gg\/data\/snap-status/, (r) => J(r, 0, () => "{}"));
+  await c.route(/^https:\/\/api\.maplefm\.gg\/data\/fast/, (r) => J(r, net.fastMs, () => JSON.stringify({ at: clk(), docs: /zenith/.test(r.request().url()) ? [] : net.fast })));
+  await c.route(/live\/data\/summary-public\.json/, (r) => J(r, net.sumMs, () => JSON.stringify(early(net.w, clk, { old: net.oldSum }))));
+  await c.route(/^https:\/\/api\.maplefm\.gg\/data\/(sig|live)/, (r) => { if (net.dead || !net.raw) return r.abort(); const g = /sig/.test(r.request().url()); return J(r, 0, () => g ? JSON.stringify({ v: 1 }) : JSON.stringify(net.raw(clk))); });
+  if (o.empty) await c.route(/^https:\/\/(raw\.githubusercontent\.com\/.*summary|api\.maplefm\.gg\/data\/snap)/, (r) => r.fulfill({ status: 404, headers: HDR, body: "" }));
+  if (o.dead) await c.route(/^https:\/\/(raw\.githubusercontent\.com|api\.maplefm\.gg)\//, (r) => net.dead || !/data\/(sig|live)/.test(r.request().url()) ? r.abort() : r.fallback());
+  await c.route(/^https:\/\/maplefm\.gg\//, (r) => { const u = new URL(r.request().url()); if (/^\/(data|i)\//.test(u.pathname)) return o.dead ? r.abort() : r.fallback(); const f = path.join(R, u.pathname === "/" ? "index.html" : decodeURIComponent(u.pathname)); return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: /\.js$/.test(f) ? "text/javascript" : /\.css$/.test(f) ? "text/css" : /\.html$/.test(f) ? "text/html" : "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
+  const p = await c.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message)); p.net = net;
+  // every word the pill ever shows, and whether it was green
+  await p.addInitScript((saved) => {
+    window.__said = []; if (saved) try { localStorage.setItem("fm-summary", saved); } catch (e) {}
+    const see = () => { const l = document.getElementById("livetxt"); if (!l) return; const s = l.textContent + (document.getElementById("livepill").classList.contains("stale") ? "" : " green"), a = window.__said; if (a[a.length - 1] !== s) { a.push(s); window.__at = Date.now(); } };
+    new MutationObserver(see).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+  }, o.saved ? JSON.stringify(early(o.saved, clk, { built: o.saved, old: o.oldSum })) : "");
+  if (s === "slow" && !process.env.ENGINE) await (await c.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await p.goto("https://maplefm.gg/" + (o.world === "Zenith" ? "?w=zenith" : ""), { waitUntil: "domcontentloaded" });
+  return p;
+}
+const said = (p) => p.evaluate(() => window.__said), full = (p) => p.waitForFunction(() => window.fmD && fmD() && fmD().snap && fmD().list.length > 20, null, { timeout: 90000 });
+const until = (p, w, ms) => p.waitForFunction((w) => { const a = window.__said; return a[a.length - 1] === w; }, w, { timeout: ms }).then(() => true, () => false);
+const at = (p) => p.evaluate(() => [window.__said, document.getElementById("livepill").title, Math.round(performance.now() / 1000), document.hidden]);
+const title = (p) => p.evaluate(() => document.getElementById("livepill").title);
+const only = (L, W) => L.every((x) => W.includes(x));
+// the age by a tap, by Enter and by Space: whole on the screen, closed by Escape, a tap elsewhere or leaving it
+async function tip(s, p) {
+  const b = p.locator("#livepill"), t = p.locator("#livetip"), press = () => s === "desk" ? b.click() : b.tap(), see = () => t.isVisible(), W = p.viewportSize();
+  await p.evaluate(() => scrollTo(0, 0)); await press(); const words = await t.innerText().catch(() => ""); ok(s + ": a tap says how old the newest scan is", /^No new scans in the last 30 minutes\. Newest shop scan in Windia: 1h ago\.$/.test(words), words);
+  for (const w of s === "desk" ? [1024, W.width] : [320, 360, W.width]) { await p.setViewportSize({ width: w, height: W.height }); await wait(150); const r = await t.evaluate((e) => { const a = e.getBoundingClientRect(), top = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2); return [Math.round(a.left), Math.round(a.right), innerWidth, e.contains(top), document.documentElement.scrollWidth - innerWidth]; }); ok(s + " " + w + " px: that line is whole and on top of the page", r[0] >= 0 && r[1] <= r[2] && r[3] && r[4] <= 0, r); }
+  await press(); ok(s + ": a second tap closes it", !(await see())); await press(); await p.mouse.click(W.width / 2, W.height - 120); ok(s + ": a tap elsewhere closes it", !(await see())); await p.keyboard.press("Escape");
+  await b.focus(); for (const k of ["Enter", "Space"]) { await p.keyboard.press(k); const on = await see(), ex = await b.getAttribute("aria-expanded"); await p.keyboard.press("Escape"); ok(s + ": " + k + " opens it, Escape closes it, the keyboard stays there", on && ex === "true" && !(await see()) && await p.evaluate(() => document.activeElement.id) === "livepill", [on, ex]); }
+  const nm = await p.getByRole("button", { name: "Delayed", exact: true }).count(); ok(s + ": it is a button called what it shows", nm === 1, nm);
+  // the words against the colour behind them
+  for (const dark of [0, 1]) for (const live of [0, 1]) { const c = await p.evaluate(([d, l]) => { const h = document.documentElement, b = document.getElementById("livepill"), was = [h.dataset.theme, b.className]; h.dataset.theme = d ? "dark" : "light"; b.classList.toggle("stale", !l); const s = getComputedStyle(b), L = (x) => { const v = x.match(/[\d.]+/g).slice(0, 3).map((n) => { n /= 255; return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }, a = [L(s.color), L(s.backgroundColor)].sort((x, y) => y - x); if (was[0]) h.dataset.theme = was[0]; else delete h.dataset.theme; b.className = was[1]; return +((a[0] + .05) / (a[1] + .05)).toFixed(2); }, [dark, live]); ok(s + (dark ? " dark" : " light") + (live ? " green" : " yellow") + ": the words stand out at least 4.5 to 1", c >= 4.5, c); }
+}
+async function run(s) {
+  let p, L;
+  for (const world of ["Windia", "Zenith"]) {
+    p = await open(s, { world, w: 60 * MIN, z: 60 * MIN, snapMs: 2500, zenMs: 2500 }); await full(p); await until(p, "Delayed", 5000); await wait(800); L = await said(p);
+    ok(s + " " + world + ": scans an hour old are Delayed from the first screen on, never Live or No scans yet", only(L, ["Loading", "Delayed"]) && L[L.length - 1] === "Delayed", L);
+    if (world === "Windia") ok(s + ": trade chat and stream rows seconds old don't count as scans (" + p.net.talk + " in the pack)", p.net.talk > 0 && L[L.length - 1] === "Delayed", L);
+    ok(s + " " + world + ": the age beside it is the newest shop scan's", (await title(p)).endsWith("Newest shop scan in " + world + ": 1h ago."), await title(p));
+    if (world === "Windia") await tip(s, p);
+    if (world === "Windia") {   // a scan lands: Live again, without a new board
+      p.net.fast = await p.evaluate(() => { const i = fmD().list.find((x) => x.typ > 1000 && !x.equip && (x.asks || []).length > 3); return [{ at: new Date().toISOString(), src: "watcher-shop", who: "Tester", inbox: "fast-test", rows: [{ s: "FreshShop", i: i.item, p: Math.round(i.typ * 2), q: 1, t: Math.floor(Date.now() / 1000) - 20 }] }]; });
+      ok(s + ": a new shop scan turns it to Live within half a minute", await until(p, "Live green", 40000), await said(p));
+    }
+    ok(s + " " + world + ": no script errors", !p.errs.length, p.errs); await p.context().close();
+    p = await open(s, { world, w: 2 * MIN, z: 2 * MIN, snapMs: 1500, zenMs: 1500 }); await full(p); await until(p, "Live green", 5000); L = await said(p);
+    ok(s + " " + world + ": fresh scans go from Loading to Live, nothing between", only(L, ["Loading", "Live green"]) && L[L.length - 1] === "Live green", L); await p.context().close();
+  }
+  for (const [plant, t] of [["chat", "a trade chat row seconds old, not from a stream"], ["ahead", "a shop row an hour in the future"]]) {   // (from thread 02's check)
+    p = await open(s, { w: 60 * MIN, z: 60 * MIN, snapMs: 1000, plant }); await full(p); await until(p, "Delayed", 5000); await wait(500); L = await said(p); ok(s + ": " + t + " doesn't make it Live", only(L, ["Loading", "Delayed"]) && L[L.length - 1] === "Delayed", L); await p.context().close(); }
+  // an older answer: a copy kept from an earlier visit, and a server file from before "scan" was in it. Loading until the server says how things are now
+  p = await open(s, { w: 60 * MIN, z: 60 * MIN, saved: 180 * MIN, sumMs: 9000, snapMs: 5000 }); await p.waitForFunction(() => window.fmD && fmD() && fmD().preview && fmD().list.length > 20, null, { timeout: 30000 }); await wait(500); L = await said(p); const T1 = await title(p); await full(p); await until(p, "Delayed", 5000); const L2 = await said(p);
+  ok(s + ": prices kept from an earlier visit say Loading until the server answers, then Delayed", only(L, ["Loading"]) && L2[L2.length - 1] === "Delayed" && only(L2, ["Loading", "Delayed"]), [L, L2]); ok(s + ": and how old those kept prices are can be read meanwhile", /Looking for newer scans\. Newest shop scan in Windia: 3h ago/.test(T1), T1); await p.context().close();
+  p = await open(s, { w: 60 * MIN, z: 60 * MIN, oldSum: true, snapMs: 5000 }); await p.waitForFunction(() => window.fmD && fmD() && fmD().preview && fmD().list.length > 20, null, { timeout: 30000 }); await wait(700); L = await said(p); await full(p); await until(p, "Delayed", 5000); const L3 = await said(p);
+  ok(s + ": a server file without the shop scan's time says Loading, not Live from trade chat", only(L, ["Loading"]) && L3[L3.length - 1] === "Delayed" && only(L3, ["Loading", "Delayed"]), [L, L3]); await p.context().close();
+  // back after a long time away: Loading while the server is asked, then what it says
+  p = await open(s, { w: 60 * MIN, z: 60 * MIN }); await full(p); await until(p, "Delayed", 8000); await wait(20000);
+  const away = (ms) => p.evaluate((ms) => { const D = fmD(); D._heard = D.snapAt = Date.now() - ms; window.__said.length = 0; document.dispatchEvent(new Event("visibilitychange")); }, ms);
+  p.net.fastMs = 1500; await away(6e5); await wait(700); L = await said(p); const back = await until(p, "Delayed", 9000); ok(s + ": back on a page left for ten minutes: Loading while it asks, then Delayed when there is nothing newer", L[L.length - 1] === "Loading" && back && !(await said(p)).includes("Live green"), [L, await said(p)]);
+  await p.context().close();
+  // the other world, while its board is on the way
+  p = await open(s, { w: 2 * MIN, z: 60 * MIN, zenMs: 15000 }); await full(p); await until(p, "Live green", 5000); await p.evaluate(() => { window.__said.length = 0; document.querySelector('#worldsw button[data-world="Zenith"]').click(); });
+  await p.waitForFunction(() => document.body.classList.contains("altworld") && fmD().snap, null, { timeout: 60000 }); await until(p, "Delayed", 3000); await wait(500); L = await said(p);
+  ok(s + ": changing world never carries the old world's Live over: Loading until the new world's own time is there", L[0] === "Loading" && !L.includes("Live green") && L[L.length - 1] === "Delayed", L);
+  await p.evaluate(() => { window.__said.length = 0; document.querySelector('#worldsw button[data-world="Windia"]').click(); }); ok(s + ": and back again it is that world's own Live", await until(p, "Live green", 5000), await said(p)); await p.context().close();
+  // left open, the connection gone: on the minute half an hour after the last scan it says so by itself
+  p = await open(s, { w: 29 * MIN + 20, z: 29 * MIN }); await full(p); const was = await until(p, "Live green", 5000); const T = await p.evaluate(() => Math.max(...fmD().L.filter((l) => !l.chat && !l.stream && l.t < Date.now()).map((l) => l.t))); p.net.dead = true;
+  const went = was && await until(p, "Delayed", 75000), late = await p.evaluate((T) => window.__at - T - 30 * 6e4, T); ok(s + ": a page left open turns to Delayed when the scans stop, with nothing new arriving", went, await at(p)); ok(s + ": exactly at 30 minutes, not at the next look", late >= 0 && late < 1500, late);
+  // cut off for longer: it can't know that nobody scanned, so it doesn't say so
+  await p.evaluate(() => { const D = fmD(); D._heard = D.snapAt = Date.now() - 18e4; document.dispatchEvent(new Event("visibilitychange")); }); await wait(9000); const cut = await title(p); ok(s + ": cut off from the server it says it can't reach the newest scans, not that there were none", /^This page can't reach the newest scans right now\. Newest shop scan in Windia: \d+m ago\.$/.test(cut), cut); await p.context().close();
+  // nothing arrives at all: that is not the same as having no prices
+  p = await open(s, { dead: true, w: 0, z: 0 }); await wait(12500); L = await said(p); const why = await title(p);
+  ok(s + ": with no answer from the server it stays Loading, never No prices, Live or No scans yet", only(L, ["Loading"]), L); ok(s + ": and says that the prices didn't load and that it tries again", why === "Prices didn't load. The page tries again every minute.", why);
+  p.net.dead = false; p.net.raw = (clk) => ({ "data/inbox.json": [{ at: new Date(clk() - 5e3).toISOString(), src: "watcher-shop", who: "Tester", inbox: "aaaa", rows: Array.from({ length: 9 }, (x, k) => ({ s: "Shop" + k, i: "Steel Plate", p: 1e5 + k, q: 1, t: Math.floor(clk() / 1000) - 60 - k * 4000, r: "FM3", c: 2 })) }] });
+  if (s !== "slow") ok(s + ": it does try again: Live once a new scan arrives", await until(p, "Live green", 80000), await at(p)); await p.context().close();
+  // the server answers and has none
+  p = await open(s, { empty: true, w: 0, z: 0, raw: () => ({}) }); const none = await until(p, "No prices", 30000); L = await said(p); ok(s + ": No prices only when the server answered and has none", none && only(L, ["Loading", "No prices"]) && (await title(p)) === "There are no prices for Windia yet.", [L, await title(p)]); await p.context().close();
+}
+(async () => {
+  B = await pw[process.env.ENGINE || "chromium"].launch();
+  for (const s of (process.argv[2] || "desk,phone").split(",")) await run(s);
+  await B.close(); const bad = log.filter((x) => x.startsWith("FAIL")).length; console.log(bad ? bad + " of " + log.length + " FAILED" : "all " + log.length + " passed"); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log("FAIL crashed: " + e.message); process.exit(1); });

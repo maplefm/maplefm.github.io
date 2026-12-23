@@ -1930,6 +1930,10 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 #livepill.stale { color: #7a5600; background: #fff6d6; border-color: #f0dc9a; }
 :root[data-theme="dark"] #livepill:not(.stale) { color: #8fe0b0; background: #16301f; border-color: #2a5a3b; }
 :root[data-theme="dark"] #livepill.stale { color: #f3d27a; background: #3a2f12; border-color: #6b5520; }
+/* a tap, or Enter, says how old the newest scan is */
+button#livepill { position: relative; font-family: inherit; cursor: pointer; } #livepill:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.livew { position: relative; display: inline-flex; } .livetip { position: absolute; z-index: 45; top: calc(100% + 8px); right: 0; width: max-content; max-width: 250px; padding: 9px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--ink); box-shadow: 0 8px 24px rgba(20, 12, 40, .22); font: 600 .84rem/1.4 var(--body); text-align: left; }
+@media (max-width: 820px) { .livetip { right: auto; left: 0; } } @media (pointer: coarse) { #livepill::after { content: ""; position: absolute; inset: -8px 0; } }
 
 /* speed plan (Nov 28 2026): each board cell paints on its own. Without it the browser re-grouped every row's drawing on
    each scrolled frame (1.5 s of a 3 s scroll with 1,400 rows), and scrolling got choppier the further you went */
