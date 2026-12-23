@@ -110,7 +110,7 @@
     MORE.forEach(function (k) { var d = KEY[k][2]; [d, -d].forEach(function (dir) { var o = E("option", null, KEY[k][dir < 0 ? 3 : 4]); o.value = k + ":" + dir; sel.appendChild(o); }); });
     sel.addEventListener("change", function () { var v = sel.value.split(":"); if (v[1]) { V.S.k = v[0]; V.S.dir = +v[1]; keep(V); redo(V); } else paint(V); });
     var sw = E("span", "dl-more"); sw.appendChild(sel); seg.appendChild(sw); bar.appendChild(seg);
-    V.fb = btn("dl-fb", "Filter", function () { V.open = !V.open; paint(V); if (V.open && V.tools) V.fp.insertBefore(V.tools, V.fp.firstChild); }); V.fb.setAttribute("aria-controls", "dl-fp-" + V.kind); bar.appendChild(V.fb);
+    V.fb = btn("dl-fb", "Filter", function () { V.open = !V.open; if (V.open) paint(V); else draw(V); if (V.open && V.tools) V.fp.insertBefore(V.tools, V.fp.firstChild); }); V.fb.setAttribute("aria-controls", "dl-fp-" + V.kind); bar.appendChild(V.fb);
     V.seg = seg; V.sel = sel; V.info = E("div", "dl-info"); bar.insertBefore(V.info, V.fb); h.appendChild(bar);
     V.fp = panel(V); V.fp.id = "dl-fp-" + V.kind; h.appendChild(V.fp);
     var t = E("table", "dl-t"), th = E("thead"), tr = E("tr"); V.heads = {};
@@ -239,8 +239,9 @@
   function redo(V) { V.drawn = 0; draw(V); }
   function draw(V) {
     var S = V.S, R = pickRows(V), old = S.all ? R.off : [], tb = V.tb, a = document.activeElement, was = a && a.tagName === "TR" && tb.contains(a) ? a.dataset.id : null; if (!V.lay) layout(V);
-    // one or two deals need no sorting. Never taken away while it has the focus, nor while the filters are open: they would jump under the finger
-    if (!V.open && !(a && a.closest && a.closest(".dl-seg, .dl-t thead") && V.host.contains(a))) V.few = R.on.length + old.length < 3; paint(V); tb.className = "dl-by-" + S.k;
+    // one or two deals need no sorting. Never taken away while it has the focus, nor while a filter is being set: they would jump under the finger. New words in the search, or closing the filters, decide again
+    var words = (V.look && V.look[2]) || "", typed = words !== V.words; V.words = words;
+    if ((!V.open || typed) && !(a && a.closest && a.closest(".dl-seg, .dl-t thead") && V.host.contains(a))) V.few = R.on.length + old.length < 3; paint(V); tb.className = "dl-by-" + S.k;
     // the whole list, in order; a busy day holds over a thousand deals, so only the first PAGE are drawn and more() adds the rest on the way down
     var todo = R.on.slice();
     [["Not seen in the last 2 hours", function (w) { return !dead(w.r.st); }], ["Sold or gone", function (w) { return dead(w.r.st); }]].forEach(function (g) {
