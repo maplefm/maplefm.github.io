@@ -11,7 +11,7 @@ async function world() {
   const w = { wd: null, sig: null, down: false, dmDown: "", onlyMsg: false, onlyFor: "", to: [], dms, writes: () => writes, kv, rows: () => kept };
   globalThis.fetch = async (u, o) => { u = String(u && u.url || u);
     if (u.includes("raw.githubusercontent.com") && w.down) throw new Error("no route");
-    if (u.includes("watchdog.json")) return new Response(JSON.stringify(w.wd)); if (u.includes("live.sig")) return new Response(JSON.stringify(w.live));
+    if (u.includes("watchdog.json")) return w.noCheck ? new Response("", { status: 503 }) : new Response(JSON.stringify(w.wd)); if (u.includes("live.sig")) return new Response(JSON.stringify(w.live));
     if (u.includes("summary-public.json")) { if ((o && o.headers || {}).Range !== "bytes=0-1023") w.whole = true; return new Response(JSON.stringify({ v: 1, ...w.sig, rows: [] }).slice(0, 1024), { status: 206 }); }
     const isMsg = /channels\/c\d+\/messages$/.test(u), who = u.endsWith("/users/@me/channels") ? JSON.parse(o.body).recipient_id : (/channels\/c(\d*)\/messages$/.exec(u) || [])[1];
     // onlyMsg: the DM channel opens and the message itself is refused. onlyFor: only this owner's DMs fail
@@ -45,6 +45,10 @@ for (const onlyMsg of [false, true]) for (const how of [500, 429, "throws"]) {
 }
 w = await world(); await w.run(3); w.dmDown = 500; w.pump(); w.check(); await w.tick(); await w.run(3); w.dmDown = ""; await w.run(1); is("silent again before the all-clear got through: told as a new silence", silent(w) === 2 && over(w) === 0, w.dms.join());
 w = await world(); w.dmDown = 500; await w.run(4); w.dmDown = ""; await w.run(1, () => { w.pump(); w.check(); }); is("never told and over by itself: no lone all-clear", w.dms.length === 0, w.dms.join());
+w = await world(); await w.run(8, () => w.pump()); w.noCheck = true; await w.run(1, () => w.pump()); is("the watchdog stopped and its file can't be read either: no all-clear", silent(w) === 1 && over(w) === 0, w.dms.join());
+w.noCheck = false; await w.run(1, () => w.pump()); is("  read again, still the old one: still none, and no second warning", silent(w) === 1 && over(w) === 0, w.dms.join());
+w.check(); await w.tick(); is("  a new one: one all-clear", over(w) === 1, w.dms.join());
+w = await world(); w.noCheck = true; await w.run(5, () => w.pump()); is("only the watchdog's file can't be read, for 5 hours: no DM yet", w.dms.length === 0, w.dms.join()); await w.run(2, () => w.pump()); is("  for over 6 hours: told once", silent(w) === 1, w.dms.join());
 const P = "222222222222222222", told = (w) => !!(JSON.parse(w.kv.get("wd:silent") || "{}").told);
 for (const onlyMsg of [false, true]) {
   w = await world(); w.kv.set("wd:admins", JSON.stringify([O, P])); w.onlyFor = O; w.onlyMsg = onlyMsg; w.dmDown = "throws"; await w.run(6);

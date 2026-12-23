@@ -74,7 +74,7 @@ put(at=NOW - 60, ok=True, detail="x", missed=[]); ok("watchdog: everything read 
 put(at=NOW - 60, ok=True, detail="x", missed=[]); ok("watchdog: a fresh good answer is green", w(p) == (True, "x"))
 put(at=NOW - 60, ok=False, detail="y", missed=[]); ok("watchdog: a bad answer is red with its words", w(p) == (False, "y"))
 put(at=NOW - 4000, ok=True, detail="x", missed=[]); ok("watchdog: an hour-old answer is red", w(p)[0] is False)
-ok("watchdog: the check is made on every run", 'private_archive(_read)\ncheck("Private archive", _ok, _detail)' in src and '"archive_read": int(archive_read)' in src)
+ok("watchdog: the check is made on every run", 'private_archive(_read)\ncheck("Private archive", _ok, _detail, unknown=_ok and archive_read != NOW)' in src and '"archive_read": int(archive_read)' in src)
 
 # each world's listings by itself. Dec 22 2026: Zenith stopped at 5:58 AM Eastern, Windia went on, and nothing said so
 rep = lambda st=200, at=NOW - 600, **w: (lambda path: (st, {"content": base64.b64encode(json.dumps({"at": at, "sellers": "made-up name", "worlds": {k: {"partner_last_min": v, "ours_last_min": 5, "note": "made-up name"} for k, v in w.items()}}).encode()).decode()}, None))

@@ -4100,12 +4100,14 @@ async function watchdogAlert(env) {
   if (!env.DISCORD_BOT_TOKEN) return;
   const r = await fetch(WD_URL + "?b=" + Math.floor(Date.now() / 60000), { headers: { "User-Agent": "clubfm-worker" } }).catch(() => null);
   const wd = r && r.ok ? await r.json().catch(() => null) : null;
-  const siteSilent = await silentAlert(env, wd && wd.at).catch(() => false);
+  const prev = (await env.ACCOUNTS.get("wd:last", "json").catch(() => null)) || null;
+  // its file can't be read, or an older copy came: what is known is the newest one seen, so that never looks like a silence that is over
+  const siteSilent = await silentAlert(env, Math.max((wd && wd.at) || 0, (prev && prev.at) || 0)).catch(() => false);
   await worldAlert(env, siteSilent).catch(() => {});
   if (!wd || !wd.at) return;
   // failing: the newest state, also read by the morning summary. told: the state the owner was last told about, kept while a
   // message waits because Discord refused it. Each try is worded from the newest state, so an old message never goes out late.
-  const prev = (await env.ACCOUNTS.get("wd:last", "json")) || null, t = Math.floor(Date.now() / 1000), waiting = !!(prev && prev.tried);
+  const t = Math.floor(Date.now() / 1000), waiting = !!(prev && prev.tried);
   if (prev && prev.at >= wd.at && !waiting) return;
   const keep = (x) => env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [], ...x }));
   if (waiting && t - prev.tried < 1800) { if (wd.at > prev.at) await keep({ told: prev.told, open: prev.open, own: prev.own, tried: prev.tried }); return; }
