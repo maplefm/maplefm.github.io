@@ -410,6 +410,17 @@ def log(*a):
     except OSError:
         pass
 
+def detail(*a):
+    """Technical detail for watcher.log only, so the window keeps to short status lines."""
+    line = datetime.datetime.now().strftime("%H:%M:%S ") + " ".join(str(x) for x in a)
+    if HOOKS.get("detail"): HOOKS["detail"](line); return
+    if HOOKS["log"]: return
+    try:
+        with open(os.path.join(HERE, "watcher.log"), "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+
 # ------------------------------------------------------------------ screen (Windows only)
 
 _W32 = []
@@ -1498,14 +1509,14 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
             cur.append(part); n += len(chunk)
     if cur:
         batches.append(cur)
-    total, worlds = 0, set()
+    total, worlds = 0, {}
     for bi, batch in enumerate(batches):
         raw = json.dumps(batch, separators=(",", ":"), sort_keys=True).encode("utf-8")
         z = base64.b64encode(zlib.compress(raw, 9)).decode()
         size = 24000                     # the inbox turns away posts over about 60,000 characters
         parts = [z[i:i + size] for i in range(0, len(z), size)] or [""]
         if len(parts) > 8:
-            log("Not sent: one upload of", plural(sum(len(d["rows"]) for d in batch), "price"), "was too big for Club FM. They stay on this PC.")
+            log("Too big to send · " + plural(sum(len(d["rows"]) for d in batch), "price") + " kept on this PC. Nothing sent.")
             continue
         seq = int(time.time() * 1000) + bi
         sid, key = anon_id(), anon_key()
@@ -1518,30 +1529,33 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
             # Club FM answers {"ok": true} only once it has stored the upload, so only that answer counts as received.
             # Anything else (no internet, a refusal, a page from something in between) keeps the prices on this PC
             # and they are sent again in a few minutes.
-            why = ""
+            why = code = ""
             try:
                 req = urllib.request.Request(INBOX_FORM, data=body, headers={"User-Agent": "fm-watcher/" + VERSION})
                 with urllib.request.urlopen(req, timeout=60) as r:
                     ans = r.read()
                 try: got = json.loads(ans.decode("utf-8", "replace") or "null")
                 except Exception: got = None
-                if not (isinstance(got, dict) and got.get("ok") is True): why = "Club FM's answer didn't confirm it got the prices"
+                if not (isinstance(got, dict) and got.get("ok") is True): why, code = "unconfirmed", "answer without Club FM's ok: " + repr(ans[:60])
             except urllib.error.HTTPError as e:
-                why = {429: "Club FM asked this PC to slow down", 413: "the upload was too big",
-                       400: "Club FM couldn't read the upload (an update of FM Watcher may fix this)",
-                       599: "Club FM couldn't be reached from this PC (check that maplefm.gg opens in a browser here)"}.get(e.code, "Club FM answered with error %s" % e.code)
-            except Exception:
-                why = "Club FM couldn't be reached from this PC (check that maplefm.gg opens in a browser here)"
+                why, code = {429: "slow", 413: "refused", 400: "refused", 599: "offline"}.get(e.code, "unconfirmed"), "HTTP %s" % e.code
+            except Exception as e:
+                why, code = "offline", type(e).__name__
             if why:
-                log("Not sent yet: " + why + ". Kept on this PC and sent again in a few minutes: " + plural(sum(len(d["rows"]) for b in batches[bi:] for d in b), "price") + "."); return False
+                left = plural(sum(len(d["rows"]) for b in batches[bi:] for d in b), "price")
+                log({"offline": "Can't reach Club FM · " + left + " saved on this PC. Will retry automatically.",
+                     "unconfirmed": "Receipt unconfirmed · " + left + " saved on this PC. Will retry automatically.",
+                     "slow": "Club FM asked us to slow down · " + left + " queued for retry.",
+                     "refused": "Club FM refused this upload · " + left + " saved on this PC. Will retry automatically; updating FM Watcher may fix this."}[why])
+                detail("send failed:", code); return False
         for d in batch:
             for r in d["rows"]:
                 base = json.dumps([r.get("s"), r.get("i"), r.get("p"), r.get("q", 1), r.get("k", "")])
                 key = d["at"][:10] + "|" + d["src"] + "|" + base + "|" + str(r["_o"])
                 if key in mark: sent[key] = mark[key]
-            total += len(d["rows"]); worlds.update(r.get("w") or WORLD[0] for r in d["rows"])
-    if total: log("Received by Club FM:", plural(total, "price"), "for", " and ".join(sorted(w for w in worlds if w)) or "your world",
-                  "(confirmed stored).")
+            total += len(d["rows"])
+            for r in d["rows"]: worlds[r.get("w") or WORLD[0]] = worlds.get(r.get("w") or WORLD[0], 0) + 1
+    for wn, k in sorted(worlds.items()): log(f"{wn} · Club FM confirmed receipt of {plural(k, 'price')}.")
     state["started"] = True
     return True
 
@@ -1897,6 +1911,8 @@ def worker(cfg, jobs, store):
         finally:
             jobs.task_done()
 
+NOSHOP = {"said": 0.0}       # when the player was last told no shop was detected (reset when a shop is read)
+
 def handle_job(cfg, kind, img, extra, store, backlog=0):
     """One reading job from the loop (a shop, a popup, trade chat, the Entrance boards, a sell-list hover). FM Watcher
     runs these on reader threads; the browser scanner calls this directly. Same code, same results."""
@@ -2021,8 +2037,12 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
                     deal_spot(res); session_tally(res)
                     if res.get("room") and res.get("ch"): cov_tip((res["room"], res["ch"]))
                 except Exception as e: log("tips error:", e)
-                log(f"shop  {res['seller'] or '?':<14} {res['room'] or 'room ?':<8} {('ch ' + str(res['ch'])) if res['ch'] else 'ch ?':<6} {len(res['rows'])} rows read, {res['dropped']} unsure" + (f"  ({behind} still to read)" if behind >= 4 else "")
-                    + ("  · saved, waiting to send" if res['rows'] and cfg.get("publish") and not has_token(cfg) else ""))
+                log(f"shop  {res['seller'] or '?':<14} {res['room'] or 'room ?':<8} {('ch ' + str(res['ch'])) if res['ch'] else 'ch ?':<6} {len(res['rows'])} rows read, {res['dropped']} unsure" + (f"  ({behind} still to read)" if behind >= 4 else ""))
+                NOSHOP["said"] = 0.0
+                if res['rows'] and cfg.get("publish") and not has_token(cfg):
+                    per = {}
+                    for r in res['rows']: per[r.get("w") or WORLD[0]] = per.get(r.get("w") or WORLD[0], 0) + 1
+                    for wn, k in sorted(per.items()): log(f"{wn} · {plural(k, 'price')} saved on this PC. Waiting to send.")
     elif kind == "chattip":
         tip = fmparse.read_tooltip(img, need_stats=False)
         if tip:
@@ -2038,7 +2058,12 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
             review_save(cfg, "inv", img, tip)
             added = store.add_inventory(tip)
             if added:
-                log("sell list +" if added is True else "sell list (again)", tip["name"], " ".join(f"{k} {v}" for k, v in tip["stats"].items() if not k.endswith("_b")))
+                now = time.time()
+                if now - NOSHOP["said"] > 600:      # said once, then quiet while the player keeps hovering, until a shop is read
+                    NOSHOP["said"] = now
+                    log("No shop detected · Nothing sent. If you're scanning a shop, keep its whole window inside the game window.")
+                if added is True: log("Sell list · " + tip["name"] + " added to your private sell list on this PC. Nothing sent.")
+                detail("sell list +" if added is True else "sell list (again)", tip["name"], " ".join(f"{k} {v}" for k, v in tip["stats"].items() if not k.endswith("_b")))
     elif kind == "board":
         hover_wanted()
         rh = quick_hash(extra["room"], (40, 8))
@@ -2108,7 +2133,7 @@ class LoopState:
         self.last_shop_hash = self.last_chat_hash = None
         self.last_shop_read = self.shop_seen = 0.0
         self.nudge_at = 0.0
-        self.shop_at = None; self.shop_find = 0.0; self.noshop_at = 0.0; self.inv_since = 0.0
+        self.shop_at = None; self.shop_find = 0.0
         self.last_chat = self.last_save = self.last_board = 0.0
         self.last_pub = time.time()
         self.chw = ChannelWatch(); self.last_chw = 0.0
@@ -2157,7 +2182,7 @@ def look(cfg, sct, game, t, L, jobs, store):
         if ((h != L.last_shop_hash and t - L.last_shop_read >= 0.9) or tr) and not jobs.full():
             L.last_shop_read = t
             extra = {"room": grab(sct, game, cfg["room_region"]), "bar": grab(sct, game, cfg.get("room_bar_region", [0, 0, 360, 30])), "ch": current_channel(cfg)}
-            if extra["ch"] is None and t - L.nudge_at > 600:
+            if extra["ch"] is None and not L.nudge_at:              # once a session: it's a hint, not a warning
                 L.nudge_at = t; log("No channel known yet: open the Change Channel window once (Esc, then Change Channel) so these scans land on the right channel.")
             idx, tbox = tr if tr else hovered_row(game, shop_box)
             if idx is not None:
@@ -2175,12 +2200,6 @@ def look(cfg, sct, game, t, L, jobs, store):
             L.last_shop_hash = h; jobs.put(("shop", shop, extra))
     elif cfg.get("sell_hover", True) and inv_ready(game, t) is not None and not jobs.full():
         cx, cy = inv_ready.at
-        # only the player's own items are being read: say so, since those stay on this PC and nothing is sent
-        if L.inv_since <= L.shop_seen: L.inv_since = t          # own items read since this moment, with no shop in between
-        if t - L.inv_since > 180 and t - L.noshop_at > 600:
-            L.noshop_at = t
-            log("No shop window seen in the last few minutes. Items you hover outside a shop go to your sell list, "
-                "which stays on this PC: nothing is sent to Club FM. Open a player's shop to scan it.")
         if getattr(main, "rest_frames", 0) < 10 and t - getattr(main, "rest_t", 0) > 60:
             main.rest_frames = getattr(main, "rest_frames", 0) + 1; main.rest_t = t
             try: frame_save(cfg, "rest", grab(sct, game, [0, 0, game[2], game[3]]), {"game": [game[2], game[3]], "cursor": [cx, cy]})
