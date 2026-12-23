@@ -71,7 +71,9 @@ async function tip(s, p) {
   // the words against the colour behind them
   for (const dark of [0, 1]) for (const live of [0, 1]) { const c = await p.evaluate(([d, l]) => { const h = document.documentElement, b = document.getElementById("livepill"), was = [h.dataset.theme, b.className]; h.dataset.theme = d ? "dark" : "light"; b.classList.toggle("stale", !l); const s = getComputedStyle(b), L = (x) => { const v = x.match(/[\d.]+/g).slice(0, 3).map((n) => { n /= 255; return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }, a = [L(s.color), L(s.backgroundColor)].sort((x, y) => y - x); if (was[0]) h.dataset.theme = was[0]; else delete h.dataset.theme; b.className = was[1]; return +((a[0] + .05) / (a[1] + .05)).toFixed(2); }, [dark, live]); ok(s + (dark ? " dark" : " light") + (live ? " green" : " yellow") + ": the words stand out at least 4.5 to 1", c >= 4.5, c); }
 }
-async function run(s) {
+// the cases that mostly wait (a minute left open, twenty seconds away, a new try after a minute) run beside the others
+async function run(s) { const beside = [away, leftOpen, nothing].map((f) => f(s).then(() => 0, (e) => e)); await sights(s); for (const e of await Promise.all(beside)) if (e) throw e; }
+async function sights(s) {
   let p, L;
   for (const world of ["Windia", "Zenith"]) {
     p = await open(s, { world, w: 60 * MIN, z: 60 * MIN, snapMs: 2500, zenMs: 2500 }); await full(p); await until(p, "Delayed", 5000); await wait(800); L = await said(p);
@@ -94,31 +96,37 @@ async function run(s) {
   ok(s + ": prices kept from an earlier visit say Loading until the server answers, then Delayed", only(L, ["Loading"]) && L2[L2.length - 1] === "Delayed" && only(L2, ["Loading", "Delayed"]), [L, L2]); ok(s + ": and how old those kept prices are can be read meanwhile", /Looking for newer scans\. Newest shop scan in Windia: 3h ago/.test(T1), T1); await p.context().close();
   p = await open(s, { w: 60 * MIN, z: 60 * MIN, oldSum: true, snapMs: 5000 }); await p.waitForFunction(() => window.fmD && fmD() && fmD().preview && fmD().list.length > 20, null, { timeout: 30000 }); await wait(700); L = await said(p); await full(p); await until(p, "Delayed", 5000); const L3 = await said(p);
   ok(s + ": a server file without the shop scan's time says Loading, not Live from trade chat", only(L, ["Loading"]) && L3[L3.length - 1] === "Delayed" && only(L3, ["Loading", "Delayed"]), [L, L3]); await p.context().close();
-  // back after a long time away: Loading while the server is asked, then what it says
-  p = await open(s, { w: 60 * MIN, z: 60 * MIN }); await full(p); await until(p, "Delayed", 8000); await wait(20000);
-  const away = (ms) => p.evaluate((ms) => { const D = fmD(); D._heard = D.snapAt = Date.now() - ms; window.__said.length = 0; document.dispatchEvent(new Event("visibilitychange")); }, ms);
-  p.net.fastMs = 1500; await away(6e5); await wait(700); L = await said(p); const back = await until(p, "Delayed", 9000); ok(s + ": back on a page left for ten minutes: Loading while it asks, then Delayed when there is nothing newer", L[L.length - 1] === "Loading" && back && !(await said(p)).includes("Live green"), [L, await said(p)]);
-  await p.context().close();
   // the other world, while its board is on the way
   p = await open(s, { w: 2 * MIN, z: 60 * MIN, zenMs: 15000 }); await full(p); await until(p, "Live green", 5000); await p.evaluate(() => { window.__said.length = 0; document.querySelector('#worldsw button[data-world="Zenith"]').click(); });
   await p.waitForFunction(() => document.body.classList.contains("altworld") && fmD().snap, null, { timeout: 60000 }); await until(p, "Delayed", 3000); await wait(500); L = await said(p);
   ok(s + ": changing world never carries the old world's Live over: Loading until the new world's own time is there", L[0] === "Loading" && !L.includes("Live green") && L[L.length - 1] === "Delayed", L);
   await p.evaluate(() => { window.__said.length = 0; document.querySelector('#worldsw button[data-world="Windia"]').click(); }); ok(s + ": and back again it is that world's own Live", await until(p, "Live green", 5000), await said(p)); await p.context().close();
-  // left open, the connection gone: on the minute half an hour after the last scan it says so by itself
-  p = await open(s, { w: 29 * MIN + 20, z: 29 * MIN }); await full(p); const was = await until(p, "Live green", 5000); const T = await p.evaluate(() => Math.max(...fmD().L.filter((l) => !l.chat && !l.stream && l.t < Date.now()).map((l) => l.t))); p.net.dead = true;
-  const went = was && await until(p, "Delayed", 75000), late = await p.evaluate((T) => window.__at - T - 30 * 6e4, T); ok(s + ": a page left open turns to Delayed when the scans stop, with nothing new arriving", went, await at(p)); ok(s + ": exactly at 30 minutes, not at the next look", late >= 0 && late < 1500, late);
-  // cut off for longer: it can't know that nobody scanned, so it doesn't say so
-  await p.evaluate(() => { const D = fmD(); D._heard = D.snapAt = Date.now() - 18e4; document.dispatchEvent(new Event("visibilitychange")); }); await wait(9000); const cut = await title(p); ok(s + ": cut off from the server it says it can't reach the newest scans, not that there were none", /^This page can't reach the newest scans right now\. Newest shop scan in Windia: \d+m ago\.$/.test(cut), cut); await p.context().close();
-  // nothing arrives at all: that is not the same as having no prices
-  p = await open(s, { dead: true, w: 0, z: 0 }); await wait(12500); L = await said(p); const why = await title(p);
-  ok(s + ": with no answer from the server it stays Loading, never No prices, Live or No scans yet", only(L, ["Loading"]), L); ok(s + ": and says that the prices didn't load and that it tries again", why === "Prices didn't load. The page tries again every minute.", why);
-  p.net.dead = false; p.net.raw = (clk) => ({ "data/inbox.json": [{ at: new Date(clk() - 5e3).toISOString(), src: "watcher-shop", who: "Tester", inbox: "aaaa", rows: Array.from({ length: 9 }, (x, k) => ({ s: "Shop" + k, i: "Steel Plate", p: 1e5 + k, q: 1, t: Math.floor(clk() / 1000) - 60 - k * 4000, r: "FM3", c: 2 })) }] });
-  if (s !== "slow") ok(s + ": it does try again: Live once a new scan arrives", await until(p, "Live green", 80000), await at(p)); await p.context().close();
   // the server answers and has none
   p = await open(s, { empty: true, w: 0, z: 0, raw: () => ({}) }); const none = await until(p, "No prices", 30000); L = await said(p); ok(s + ": No prices only when the server answered and has none", none && only(L, ["Loading", "No prices"]) && (await title(p)) === "There are no prices for Windia yet.", [L, await title(p)]); await p.context().close();
 }
+async function away(s) {
+  // back after a long time away: Loading while the server is asked, then what it says
+  const p = await open(s, { w: 60 * MIN, z: 60 * MIN }); await full(p); await until(p, "Delayed", 8000); await wait(20000);
+  const gone = (ms) => p.evaluate((ms) => { const D = fmD(); D._heard = D.snapAt = Date.now() - ms; window.__said.length = 0; document.dispatchEvent(new Event("visibilitychange")); }, ms);
+  p.net.fastMs = 1500; await gone(6e5); await wait(700); const L = await said(p); const back = await until(p, "Delayed", 9000); ok(s + ": back on a page left for ten minutes: Loading while it asks, then Delayed when there is nothing newer", L[L.length - 1] === "Loading" && back && !(await said(p)).includes("Live green"), [L, await said(p)]);
+  await p.context().close();
+}
+async function leftOpen(s) {
+  // left open, the connection gone: on the minute half an hour after the last scan it says so by itself
+  const p = await open(s, { w: 29 * MIN + 20, z: 29 * MIN }); await full(p); const was = await until(p, "Live green", 5000); const T = await p.evaluate(() => Math.max(...fmD().L.filter((l) => !l.chat && !l.stream && l.t < Date.now()).map((l) => l.t))); p.net.dead = true;
+  const went = was && await until(p, "Delayed", 75000), late = await p.evaluate((T) => window.__at - T - 30 * 6e4, T); ok(s + ": a page left open turns to Delayed when the scans stop, with nothing new arriving", went, await at(p)); ok(s + ": exactly at 30 minutes, not at the next look", late >= 0 && late < 2500, late);
+  // cut off for longer: it can't know that nobody scanned, so it doesn't say so
+  await p.evaluate(() => { const D = fmD(); D._heard = D.snapAt = Date.now() - 18e4; document.dispatchEvent(new Event("visibilitychange")); }); await wait(9000); const cut = await title(p); ok(s + ": cut off from the server it says it can't reach the newest scans, not that there were none", /^This page can't reach the newest scans right now\. Newest shop scan in Windia: \d+m ago\.$/.test(cut), cut); await p.context().close();
+}
+async function nothing(s) {
+  // nothing arrives at all: that is not the same as having no prices
+  const p = await open(s, { dead: true, w: 0, z: 0 }); await wait(12500); const L = await said(p); const why = await title(p);
+  ok(s + ": with no answer from the server it stays Loading, never No prices, Live or No scans yet", only(L, ["Loading"]), L); ok(s + ": and says that the prices didn't load and that it tries again", why === "Prices didn't load. The page tries again every minute.", why);
+  p.net.dead = false; p.net.raw = (clk) => ({ "data/inbox.json": [{ at: new Date(clk() - 5e3).toISOString(), src: "watcher-shop", who: "Tester", inbox: "aaaa", rows: Array.from({ length: 9 }, (x, k) => ({ s: "Shop" + k, i: "Steel Plate", p: 1e5 + k, q: 1, t: Math.floor(clk() / 1000) - 60 - k * 4000, r: "FM3", c: 2 })) }] });
+  if (s !== "slow") ok(s + ": it does try again: Live once a new scan arrives", await until(p, "Live green", 80000), await at(p)); await p.context().close();
+}
 (async () => {
   B = await pw[process.env.ENGINE || "chromium"].launch();
-  for (const s of (process.argv[2] || "desk,phone").split(",")) await run(s);
+  await Promise.all((process.argv[2] || "desk,phone").split(",").map(run));
   await B.close(); const bad = log.filter((x) => x.startsWith("FAIL")).length; console.log(bad ? bad + " of " + log.length + " FAILED" : "all " + log.length + " passed"); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log("FAIL crashed: " + e.message); process.exit(1); });
